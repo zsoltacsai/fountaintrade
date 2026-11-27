@@ -19,6 +19,9 @@ Prepares this git worktree for FountainTrade development in Docker:
   - composer install, npm ci and APP_KEY inside the container
   - Laravel Boost guidelines and skills (.claude/skills, .agents/skills)
   - fails if the generation changed a versioned file
+  - writes its output to storage/logs/worktree-setup.log and the result
+    (running, ok, failed <exit code>) to storage/worktree-setup.status;
+    scripts/worktree-wait.sh waits for it
 
 Options:
   --up    also build the assets, start app and web, and run the migrations
@@ -44,11 +47,38 @@ for argument in "$@"; do
 done
 
 command -v git >/dev/null || fail 'git is required'
-command -v docker >/dev/null || fail 'docker is required'
-docker compose version >/dev/null 2>&1 || fail 'docker compose v2 is required'
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
+
+readonly STATUS_FILE=storage/worktree-setup.status
+readonly LOG_FILE=storage/logs/worktree-setup.log
+
+write_status() {
+    mkdir -p "$(dirname "$STATUS_FILE")"
+    printf '%s %s
+' "$*" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$STATUS_FILE.tmp"
+    mv -f "$STATUS_FILE.tmp" "$STATUS_FILE"
+}
+
+if [ -z "${FT_WORKTREE_SETUP_LOGGED:-}" ]; then
+    mkdir -p "$(dirname "$LOG_FILE")"
+    write_status running
+    trap 'write_status failed 130; exit 130' INT TERM
+    set +e
+    FT_WORKTREE_SETUP_LOGGED=1 bash "$root/scripts/worktree-setup.sh" "$@" 2>&1 | tee "$LOG_FILE"
+    exit_code=${PIPESTATUS[0]}
+    set -e
+    if [ "$exit_code" -eq 0 ]; then
+        write_status ok
+    else
+        write_status failed "$exit_code"
+    fi
+    exit "$exit_code"
+fi
+
+command -v docker >/dev/null || fail 'docker is required'
+docker compose version >/dev/null 2>&1 || fail 'docker compose v2 is required'
 
 git_dir=$(git rev-parse --path-format=absolute --git-dir)
 common_dir=$(git rev-parse --path-format=absolute --git-common-dir)
