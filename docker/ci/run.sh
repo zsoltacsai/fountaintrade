@@ -10,6 +10,10 @@ section() {
 
 php_dependencies() {
     if [ "$php_ready" -eq 0 ]; then
+        if [ ! -f .env ]; then
+            section 'cp .env.example .env'
+            cp .env.example .env
+        fi
         section 'composer validate'
         composer validate --strict --no-check-publish
         section 'composer install'
