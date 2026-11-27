@@ -1,0 +1,52 @@
+---
+name: ft-handoff
+description: "FountainTrade: munkamenet kezdése és átadása. A központi (AGENTS.md) és a modul-szintű átadási napló formátuma, CHANGELOG, conventional commit, nincs AI-hivatkozás a commitban és a PR-leírásban, PR-alapú munka a védett main ágra, CI Gate. Használd munkamenet elején és végén, commit, push és PR előtt."
+---
+
+# Átadás, napló, commit, PR
+
+A Claude és a Codex ugyanazt a naplót olvassa és írja. A szabályok forrása a gyökér `AGENTS.md` („Munkamegállapodás”, „CI”, „Több ügynökös munka”) és a terv 20. pontja.
+
+## Munkamenet elején
+
+1. Olvasd el a gyökér `AGENTS.md`-t, az „Átadási napló” utolsó bejegyzéseit és az érintett modul `modules/<Modul>/AGENTS.md`-jét.
+2. Nézd meg, hogy a kért dolog nincs-e már kész (napló, `CHANGELOG.md`, `README.md`, `git log`). A naplóban szereplő javítást ne írd felül.
+3. A terv érintett pontjai: `docs/fountaintrade-plan.md`.
+4. Új ág a friss `origin/main`-ből: `git fetch origin`, majd `git switch -c <ág> origin/main`. Modulmunka ága: `module/<modul>/<feladat>`; más munka: `feat/...`, `fix/...`, `docs/...`, `build/...`.
+
+## Átadási napló
+
+Helye: a gyökér `AGENTS.md` „Átadási napló” szakasza (a teljes rendszert érintő munka), és ha modult érintett, a modul `AGENTS.md`-jének „Átadási napló” szakasza is. **Újabb bejegyzés legfelülre.** Magyarul.
+
+```markdown
+### 2026-11-28, Codex, Catalog: termékváz (3.1)
+- Készült: `catalog_products` tábla, `Product` modell, lista-oldal (`/app/catalog/products`), en/hu fordítás.
+- Kipróbálva: `docker compose run --rm ci`: minden lépés zöld, 84 teszt (251 assertion), kilépési kód 0.
+- Nem készült vagy nincs kipróbálva: a böngészős próba; a bérlő-elkülönítési teszt (a Core bérlőkezelése még nincs kész).
+- Következő: termékváltozatok (3.2).
+```
+
+- Fejléc: dátum, ki (`Claude (Claude Code)` vagy `Codex`), téma (és a terv feladatszáma, ha van).
+- A „Kipróbálva” pontban csak a ténylegesen futtatott parancs és a valós eredmény szerepel (`ft-testing`).
+- Döntés, eltérés a tervtől, a tulajdonos döntését igénylő kérdés: külön pontban.
+- Titok, token, a `.env` tartalma nem kerül a naplóba (`ft-security`).
+
+Modulmunka végén ezek is frissülnek: a modul `CHANGELOG.md`-je, a modul `AGENTS.md` állapot-, szerződés- és eseményszakasza, és ha a modul verziója vagy állapota változott, a gyökér `AGENTS.md` „Modul-összesítő” táblázata.
+
+## Commit
+
+- Kis, logikus commitok, angolul, conventional commit formában: `feat:`, `fix:`, `chore:`, `build:`, `docs:`, `test:`, `style:`, `refactor:` (pl. `feat: add catalog product list`).
+- **A commit üzenetben nincs AI-hivatkozás és nincs `Co-Authored-By` sor**, „Generated with …” sor sem.
+- Titkot, `.env`-et, `vendor/`-t, `node_modules/`-t, generált buildet nem commitolsz.
+- Commit előtt: `docker compose run --rm ci` zöld.
+
+## PR a védett `main`-re
+
+- A `main` védett: közvetlenül nem pusholsz rá, csak PR-rel, és csak zöld **`CI Gate`**-tel olvad be (a `CI Gate` a `lint`, `static`, `tests`, `frontend` jobok összesítője).
+- `git push -u origin <ág>`, majd `gh pr create --base main`. A PR címe conventional commit formájú, a leírása magyarul: mi készült, mi van kipróbálva (parancs és eredmény), mi nincs kipróbálva. **A PR-leírásban sincs AI-hivatkozás.**
+- Várd meg a CI-t (self-hosted runner, `docs/ci-runner.md`): `gh pr checks <szám>`. Ha piros, javítsd ugyanazon az ágon. A PR-t csak akkor olvaszd be, ha erre kifejezett kérés van.
+- Ha az `AGENTS.md` naplójában ütközés van egy másik, közben beolvadt PR-rel: `git fetch origin`, `git rebase origin/main`, a bejegyzéseket dátum szerint, mindkettőt megtartva rakd sorba (újabb felül), majd `git push --force-with-lease`.
+
+## Jelentés a tulajdonosnak
+
+Magyarul, röviden: a PR linkje, a commitok (hash + üzenet), mi készült, mi van kipróbálva (valós kimenettel), mi nincs kipróbálva, a következő javasolt lépés.
