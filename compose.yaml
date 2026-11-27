@@ -12,6 +12,8 @@ x-app: &app
             condition: service_healthy
         redis:
             condition: service_healthy
+        rustfs-init:
+            condition: service_completed_successfully
 
 services:
     app:
@@ -80,23 +82,45 @@ services:
         ports:
             - "${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025"
 
-    minio:
-        image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
-        command: ["server", "/data", "--console-address", ":9001"]
+    rustfs:
+        image: rustfs/rustfs:1.0.7
         environment:
-            MINIO_ROOT_USER: "${AWS_ACCESS_KEY_ID:-fountaintrade}"
-            MINIO_ROOT_PASSWORD: "${AWS_SECRET_ACCESS_KEY:-fountaintrade-secret}"
+            RUSTFS_ACCESS_KEY: "${AWS_ACCESS_KEY_ID:-fountaintrade}"
+            RUSTFS_SECRET_KEY: "${AWS_SECRET_ACCESS_KEY:-fountaintrade-secret}"
+            RUSTFS_REGION: "${AWS_DEFAULT_REGION:-us-east-1}"
+            RUSTFS_CONSOLE_ENABLE: "true"
+            RUSTFS_OBS_LOG_DIRECTORY: ""
         ports:
-            - "${FORWARD_MINIO_PORT:-9000}:9000"
-            - "${FORWARD_MINIO_CONSOLE_PORT:-9001}:9001"
+            - "127.0.0.1:${FORWARD_RUSTFS_PORT:-9000}:9000"
+            - "127.0.0.1:${FORWARD_RUSTFS_CONSOLE_PORT:-9001}:9001"
         volumes:
-            - minio-data:/data
+            - rustfs-data:/data
+        healthcheck:
+            test: ["CMD", "curl", "-fsS", "http://localhost:9000/health/ready"]
+            interval: 5s
+            timeout: 3s
+            retries: 20
+            start_period: 5s
+
+    rustfs-init:
+        image: rustfs/rustfs:1.0.7
+        entrypoint: ["/usr/bin/rc"]
+        command: ["bucket", "create", "--ignore-existing", "local/${AWS_BUCKET:-fountaintrade}"]
+        environment:
+            RC_CONFIG_DIR: /tmp/rc
+            RC_HOST_local: "http://${AWS_ACCESS_KEY_ID:-fountaintrade}:${AWS_SECRET_ACCESS_KEY:-fountaintrade-secret}@rustfs:9000"
+        depends_on:
+            rustfs:
+                condition: service_healthy
+        restart: "no"
 
     test:
         <<: *app
         profiles: ["test"]
         depends_on:
             mariadb-test:
+                condition: service_healthy
+            rustfs-test:
                 condition: service_healthy
         environment:
             APP_ENV: testing
@@ -108,6 +132,12 @@ services:
             DB_USERNAME: testing
             DB_PASSWORD: testing
             REDIS_HOST: redis
+            AWS_ACCESS_KEY_ID: testing
+            AWS_SECRET_ACCESS_KEY: testing-secret
+            AWS_DEFAULT_REGION: us-east-1
+            AWS_BUCKET: testing
+            AWS_ENDPOINT: "http://rustfs-test:9000"
+            AWS_USE_PATH_STYLE_ENDPOINT: "true"
         command: ["sh", "-c", "composer install --no-interaction --no-progress --quiet && php artisan test"]
 
     mariadb-test:
@@ -127,9 +157,26 @@ services:
             retries: 30
             start_period: 5s
 
+    rustfs-test:
+        image: rustfs/rustfs:1.0.7
+        profiles: ["test"]
+        environment:
+            RUSTFS_ACCESS_KEY: testing
+            RUSTFS_SECRET_KEY: testing-secret
+            RUSTFS_REGION: us-east-1
+            RUSTFS_OBS_LOG_DIRECTORY: ""
+        tmpfs:
+            - /data:uid=10001,gid=10001,mode=0750
+        healthcheck:
+            test: ["CMD", "curl", "-fsS", "http://localhost:9000/health/ready"]
+            interval: 3s
+            timeout: 3s
+            retries: 30
+            start_period: 3s
+
 volumes:
     vendor:
     node_modules:
     mariadb-data:
     redis-data:
-    minio-data:
+    rustfs-data:
