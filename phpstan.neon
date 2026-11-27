@@ -1,6 +1,7 @@
 includes:
     - vendor/larastan/larastan/extension.neon
     - vendor/nesbot/carbon/extension.neon
+    - vendor/phpat/phpat/extension.neon
 
 parameters:
     paths:
@@ -12,3 +13,12 @@ parameters:
         - modules/
 
     level: 7
+
+    phpat:
+        show_rule_names: true
+
+services:
+    -
+        class: Tests\Architecture\ModuleBoundaries
+        tags:
+            - phpat.test
