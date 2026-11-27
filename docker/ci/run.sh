@@ -1,0 +1,85 @@
+#!/bin/sh
+set -eu
+
+php_ready=0
+node_ready=0
+
+section() {
+    printf '\n==> %s\n' "$1"
+}
+
+php_dependencies() {
+    if [ "$php_ready" -eq 0 ]; then
+        section 'composer validate'
+        composer validate --strict --no-check-publish
+        section 'composer install'
+        composer install --no-interaction --no-progress --prefer-dist
+        php_ready=1
+    fi
+}
+
+node_dependencies() {
+    if [ "$node_ready" -eq 0 ]; then
+        section 'npm ci'
+        npm ci --no-audit --no-fund
+        node_ready=1
+    fi
+}
+
+lint() {
+    php_dependencies
+    section 'pint --test'
+    vendor/bin/pint --test
+}
+
+static_analysis() {
+    php_dependencies
+    section 'phpstan (larastan + phpat architecture rules)'
+    vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+}
+
+tests() {
+    php_dependencies
+    section 'phpunit'
+    php artisan test
+}
+
+frontend() {
+    php_dependencies
+    node_dependencies
+    section 'vite build'
+    npm run build
+    section 'vp check'
+    npm run check
+    section 'vue-tsc'
+    npm run types:check
+}
+
+run_step() {
+    case "$1" in
+        lint) lint ;;
+        static) static_analysis ;;
+        tests) tests ;;
+        frontend) frontend ;;
+        all)
+            lint
+            static_analysis
+            tests
+            frontend
+            ;;
+        *)
+            printf 'Unknown CI step: %s (expected: lint, static, tests, frontend, all)\n' "$1" >&2
+            exit 64
+            ;;
+    esac
+}
+
+if [ "$#" -eq 0 ]; then
+    set -- all
+fi
+
+for step in "$@"; do
+    run_step "$step"
+done
+
+section 'CI passed'

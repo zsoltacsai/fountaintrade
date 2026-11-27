@@ -2,7 +2,7 @@ x-app: &app
     build:
         context: .
         target: dev
-    image: fountaintrade-app:dev
+    image: "${APP_IMAGE:-fountaintrade-app:dev}"
     volumes:
         - .:/var/www/html
         - vendor:/var/www/html/vendor
@@ -114,7 +114,7 @@ services:
                 condition: service_healthy
         restart: "no"
 
-    test:
+    test: &test
         <<: *app
         profiles: ["test"]
         depends_on:
@@ -140,9 +140,15 @@ services:
             AWS_USE_PATH_STYLE_ENDPOINT: "true"
         command: ["sh", "-c", "composer install --no-interaction --no-progress --quiet && php artisan test"]
 
+    ci:
+        <<: *test
+        profiles: ["ci"]
+        entrypoint: ["sh", "docker/ci/run.sh"]
+        command: ["all"]
+
     mariadb-test:
         image: mariadb:12.3.3
-        profiles: ["test"]
+        profiles: ["test", "ci"]
         environment:
             MARIADB_DATABASE: testing
             MARIADB_USER: testing
@@ -159,7 +165,7 @@ services:
 
     rustfs-test:
         image: rustfs/rustfs:1.0.7
-        profiles: ["test"]
+        profiles: ["test", "ci"]
         environment:
             RUSTFS_ACCESS_KEY: testing
             RUSTFS_SECRET_KEY: testing-secret
