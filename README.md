@@ -2,7 +2,7 @@
 
 Több-bérlős (SaaS) bolt-, készlet- és webshopkezelő rendszer, kisboltok és webáruházak napi üzemeltetéséhez. A FountainTrade 1.x (`stock-manager-app`) utódja, új kódbázison: Laravel 13, PHP 8.5, Inertia + Vue 3, MariaDB, Redis, moduláris monolit.
 
-Állapot: **0. szakasz (előkészítés)**. A váz, a Docker-környezet és a modulbetöltő kész; üzleti funkció még nincs. A terv a `zsoltacsai/stock-manager-app` tár `docs/fountaintrade-2-plan` ágán van (`fountaintrade-plan.md`).
+Állapot: **0. szakasz (előkészítés)**. A váz, a Docker-környezet és a modulbetöltő kész; üzleti funkció még nincs. A terv: [`docs/fountaintrade-plan.md`](docs/fountaintrade-plan.md) (változatlan másolat a `zsoltacsai/stock-manager-app` tár `docs/fountaintrade-2-plan` ágáról).
 
 ## Követelmények
 
@@ -20,7 +20,10 @@ docker compose run --rm --no-deps app php artisan key:generate
 docker compose run --rm --no-deps app sh -c "npm ci && npm run build"
 docker compose up -d
 docker compose exec app php artisan migrate
+docker compose run --rm boost
 ```
+
+Az utolsó lépés a Laravel Boost irányelveit és skilljeit generálja az AI-ügynököknek (lásd lent); friss klónban és minden új worktree-ben kell.
 
 Ezután az alkalmazás a <http://localhost:8080> címen érhető el.
 
@@ -92,6 +95,7 @@ A workflow self-hosted runneren fut (`runs-on: [self-hosted, linux, fountaintrad
 | `vite` | Vite fejlesztői szerver (`dev` profil) | <http://localhost:5173> |
 | `test`, `mariadb-test`, `rustfs-test` | tesztfuttatás (`test` profil) | – |
 | `ci` | a helyi CI (`ci` profil, a `mariadb-test` és `rustfs-test` szolgáltatással) | – |
+| `boost` | a Laravel Boost irányelveinek és skilljeinek generálása (`tools` profil, egyszer lefut) | – |
 
 A portok a `.env`-ben átállíthatók (`APP_PORT`, `FORWARD_DB_PORT`, `FORWARD_RUSTFS_PORT`, `FORWARD_RUSTFS_CONSOLE_PORT`, `VITE_PORT` stb.).
 
@@ -113,6 +117,13 @@ docker compose -f compose.prod.yaml build
 ## Modulok
 
 A modulok a `modules/` mappában vannak, mindegyik saját Composer path-csomag (`fountaintrade/module-<név>`) és `module.json` leíróval rendelkezik. A leírót az `App\Modules\ModuleManager` olvassa fel és ellenőrzi, majd regisztrálja a modul szolgáltatóit. A szabályok és a leíró mezői az `AGENTS.md`-ben vannak.
+
+## AI-ügynökök: Laravel Boost és projekt-skillek
+
+- A `laravel/boost` (dev-függőség) a Claude Code-nak és a Codexnek ad Laravel-irányelveket, skilleket és MCP-szervert (dokumentáció-keresés a telepített verziókhoz, adatbázis-séma, napló, Artisan-információk).
+- A projekt saját skilljei a `.ai/skills/ft-*/SKILL.md` fájlokban vannak (modulváz, modulhatárok, bérlők, migrációk, fordítás, biztonság, tesztelés, átadás); a lista az [`AGENTS.md`](AGENTS.md)-ben.
+- Generálás és frissítés: `docker compose run --rm boost` (a `boost` szolgáltatás a `tools` profilban). Ez az `AGENTS.md` végén lévő generált blokkot, a `.claude/skills/` (Claude Code) és a `.agents/skills/` (Codex) mappát írja; a két mappa nincs verziózva. Teljes újratelepítés: `docker compose run --rm boost boost:install --guidelines --skills --mcp --no-interaction`.
+- Az MCP-szerver a konténerben fut: `docker compose exec -T app php artisan boost:mcp` (`.mcp.json` a Claude Code-nak, `.codex/config.toml` a Codexnek). Előfeltétel a futó `app` konténer (`docker compose up -d`).
 
 ## Fejlesztői szabályok
 

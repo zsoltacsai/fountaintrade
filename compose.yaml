@@ -146,6 +146,17 @@ services:
         entrypoint: ["sh", "docker/ci/run.sh"]
         command: ["all"]
 
+    boost:
+        <<: *app
+        profiles: ["tools"]
+        environment:
+            BOOST_PHP_EXECUTABLE_PATH: "docker compose exec -T app php"
+            BOOST_COMPOSER_EXECUTABLE_PATH: "docker compose run --rm --no-deps app composer"
+            BOOST_NPM_EXECUTABLE_PATH: "docker compose run --rm --no-deps app npm"
+            BOOST_VENDOR_BIN_EXECUTABLE_PATH: "docker compose run --rm --no-deps app vendor/bin/"
+        entrypoint: ["php", "artisan"]
+        command: ["boost:update", "--no-interaction"]
+
     mariadb-test:
         image: mariadb:12.3.3
         profiles: ["test", "ci"]

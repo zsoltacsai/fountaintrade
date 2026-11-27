@@ -30,14 +30,13 @@ yarn-error.log
 /.agents
 /.amp
 /.claude
-/.codex
+/.codex/*
+!/.codex/config.toml
 /.cursor
 /.factory
 /.grok
 /.junie
 /.kiro
 /.pi
-/.mcp.json
-/boost.json
 /opencode.json
 /opencode.jsonc
