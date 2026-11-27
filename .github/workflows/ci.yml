@@ -1,0 +1,127 @@
+name: CI
+
+on:
+    pull_request:
+        branches: [main]
+    push:
+        branches: [main]
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ci-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+    run:
+        shell: bash
+
+jobs:
+    lint:
+        name: lint
+        runs-on: [self-hosted, linux, fountaintrade]
+        timeout-minutes: 20
+        env:
+            COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-lint
+            APP_IMAGE: fountaintrade-app:ci-${{ github.run_id }}-${{ github.run_attempt }}-lint
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+            - name: Build image
+              run: docker compose build ci
+            - name: Pint
+              run: docker compose run --rm --no-deps ci lint
+            - name: Clean up
+              if: always()
+              run: |
+                  docker compose --profile ci down --volumes --remove-orphans
+                  docker image rm --force "$APP_IMAGE" || true
+
+    static:
+        name: static
+        runs-on: [self-hosted, linux, fountaintrade]
+        timeout-minutes: 20
+        env:
+            COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-static
+            APP_IMAGE: fountaintrade-app:ci-${{ github.run_id }}-${{ github.run_attempt }}-static
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+            - name: Build image
+              run: docker compose build ci
+            - name: Larastan and architecture rules
+              run: docker compose run --rm --no-deps ci static
+            - name: Clean up
+              if: always()
+              run: |
+                  docker compose --profile ci down --volumes --remove-orphans
+                  docker image rm --force "$APP_IMAGE" || true
+
+    tests:
+        name: tests
+        runs-on: [self-hosted, linux, fountaintrade]
+        timeout-minutes: 30
+        env:
+            COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-tests
+            APP_IMAGE: fountaintrade-app:ci-${{ github.run_id }}-${{ github.run_attempt }}-tests
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+            - name: Build image
+              run: docker compose build ci
+            - name: PHPUnit on MariaDB and RustFS
+              run: docker compose run --rm ci tests
+            - name: Clean up
+              if: always()
+              run: |
+                  docker compose --profile ci down --volumes --remove-orphans
+                  docker image rm --force "$APP_IMAGE" || true
+
+    frontend:
+        name: frontend
+        runs-on: [self-hosted, linux, fountaintrade]
+        timeout-minutes: 30
+        env:
+            COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-frontend
+            APP_IMAGE: fountaintrade-app:ci-${{ github.run_id }}-${{ github.run_attempt }}-frontend
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+            - name: Build image
+              run: docker compose build ci
+            - name: Build, lint and type-check the frontend
+              run: docker compose run --rm --no-deps ci frontend
+            - name: Clean up
+              if: always()
+              run: |
+                  docker compose --profile ci down --volumes --remove-orphans
+                  docker image rm --force "$APP_IMAGE" || true
+
+    gate:
+        name: CI Gate
+        if: always()
+        needs: [lint, static, tests, frontend]
+        runs-on: [self-hosted, linux, fountaintrade]
+        timeout-minutes: 5
+        steps:
+            - name: Require every job to succeed
+              env:
+                  LINT: ${{ needs.lint.result }}
+                  STATIC: ${{ needs.static.result }}
+                  TESTS: ${{ needs.tests.result }}
+                  FRONTEND: ${{ needs.frontend.result }}
+              run: |
+                  failed=0
+                  for job in LINT STATIC TESTS FRONTEND; do
+                      result="${!job}"
+                      echo "${job,,}: ${result}"
+                      if [ "$result" != "success" ]; then
+                          failed=1
+                      fi
+                  done
+                  exit "$failed"
