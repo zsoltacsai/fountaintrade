@@ -47,6 +47,8 @@ docker compose run --rm test
 
 A teljes tesztkészlet (PHPUnit) egy külön, memóriában (tmpfs) futó MariaDB tesztadatbázison (`mariadb-test`, `testing` adatbázis) fut; a fejlesztői adatbázist nem érinti. Egy teszt futtatása: `docker compose run --rm test php artisan test --filter=ModuleManagerTest`.
 
+A tesztek alapértelmezett lemeze a `local` (`phpunit.xml`). Kivétel az `s3` csoport (`tests/Feature/Storage/S3DiskIntegrationTest.php`): ez egy külön, szintén tmpfs-en futó RustFS-en (`rustfs-test`, `testing` bucket) feltölt, letölt, listáz, töröl, és aláírt (temporary) URL-t kér le és hív meg. Az alapértelmezett `docker compose run --rm test` ezt is lefuttatja. Csak ez a csoport: `docker compose run --rm test php artisan test --group=s3`; nélküle: `... php artisan test --exclude-group=s3`.
+
 ## Szolgáltatások (helyi `compose.yaml`)
 
 | Szolgáltatás | Leírás | Cím a gazdagépen |
@@ -58,15 +60,23 @@ A teljes tesztkészlet (PHPUnit) egy külön, memóriában (tmpfs) futó MariaDB
 | `mariadb` | MariaDB 12.3 LTS | `127.0.0.1:3307` |
 | `redis` | Redis 8 (cache, munkamenet, sor) | – |
 | `mailpit` | levelek elfogása | <http://localhost:8025> |
-| `minio` | S3-kompatibilis tár | <http://localhost:9000>, konzol: <http://localhost:9001> |
+| `rustfs` | RustFS 1.0.7, S3-kompatibilis objektumtár | <http://127.0.0.1:9000>, konzol: <http://127.0.0.1:9001/rustfs/console/> |
+| `rustfs-init` | egyszer lefutó bucket-létrehozás (`AWS_BUCKET`), utána leáll | – |
 | `vite` | Vite fejlesztői szerver (`dev` profil) | <http://localhost:5173> |
-| `test`, `mariadb-test` | tesztfuttatás (`test` profil) | – |
+| `test`, `mariadb-test`, `rustfs-test` | tesztfuttatás (`test` profil) | – |
 
-A portok a `.env`-ben átállíthatók (`APP_PORT`, `FORWARD_DB_PORT`, `VITE_PORT` stb.).
+A portok a `.env`-ben átállíthatók (`APP_PORT`, `FORWARD_DB_PORT`, `FORWARD_RUSTFS_PORT`, `FORWARD_RUSTFS_CONSOLE_PORT`, `VITE_PORT` stb.).
+
+## Objektumtár (S3)
+
+- **Helyben és tesztben RustFS** (Apache 2.0, `rustfs/rustfs:1.0.7`). A fájlok az `s3` lemezen vannak (`FILESYSTEM_DISK=s3`), path-style végponttal (`AWS_ENDPOINT=http://rustfs:9000`, `AWS_USE_PATH_STYLE_ENDPOINT=true`). A RustFS hozzáférési kulcsai megegyeznek az `AWS_ACCESS_KEY_ID` és `AWS_SECRET_ACCESS_KEY` értékével; a `.env.example` értékei csak fejlesztői minták.
+- A bucketet (`AWS_BUCKET`) a `rustfs-init` szolgáltatás hozza létre minden `docker compose up` alkalmával, ha még nincs meg; az alkalmazás konténerei csak ennek sikeres lefutása után indulnak.
+- **Élesben szolgáltatott S3** (pl. Contabo Object Storage, Hetzner, Backblaze B2, Cloudflare R2; a szolgáltató még nincs kiválasztva). A `compose.prod.yaml`-ban nincs objektumtár-konténer.
+- A korábbi MinIO adatai a `fountaintrade_minio-data` volume-ban maradtak; a Compose már nem használja, kézzel törölhető (`docker volume rm fountaintrade_minio-data`).
 
 ## Éles környezet
 
-Az éles környezet külön fájl: `compose.prod.yaml` (a terv 26. pontja szerint nem azonos a helyivel). A titkok környezeti változóból jönnek (`APP_KEY`, `APP_URL`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `REDIS_PASSWORD`), mailpit, vite és minio nincs benne. Ez most csak váz: a kék-zöld telepítés, a mentés és a visszaállítás a 0.12–0.13. feladat.
+Az éles környezet külön fájl: `compose.prod.yaml` (a terv 26. pontja szerint nem azonos a helyivel). A titkok környezeti változóból jönnek (`APP_KEY`, `APP_URL`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `REDIS_PASSWORD`), mailpit, vite és objektumtár-konténer nincs benne. Az S3 kizárólag környezeti változóból jön, és ezek nélkül a Compose nem indul: `AWS_ENDPOINT`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`; nem kötelező: `AWS_USE_PATH_STYLE_ENDPOINT` (alapból `false`), `AWS_URL`, `FILESYSTEM_DISK` (alapból `s3`). Ez most csak váz: a kék-zöld telepítés, a mentés és a visszaállítás a 0.12–0.13. feladat.
 
 ```sh
 docker compose -f compose.prod.yaml build

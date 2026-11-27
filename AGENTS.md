@@ -26,6 +26,7 @@ Ezt a fájlt a Claude és a Codex is olvassa, és mindkettő frissíti. A `CLAUD
 | Keretrendszer | Laravel 13, a hivatalos Vue starter kit alapján (Inertia 3 + Vue 3 + Vite+, Fortify) |
 | Adatbázis | **MariaDB** élesben és tesztben (12.3 LTS, rögzített verzió); SQLite csak gyors egységtesztekhez |
 | Cache, munkamenet, sor | Redis (`phpredis`) |
+| Objektumtár | `s3` lemez (`league/flysystem-aws-s3-v3`), path-style végponttal. **Helyben és tesztben RustFS** (`rustfs/rustfs`, rögzített verzió); **élesben szolgáltatott S3** (a szolgáltató még nincs kiválasztva), a `compose.prod.yaml`-ban nincs objektumtár-konténer. A MinIO kiesett (a hivatalos image megszűnt, a fork egyetlen szereplőtől függ). |
 | Webszerver | **php-fpm + nginx** (nem FrankenPHP) |
 | Futtatás | Docker mindenhol; a gazdagépen nem kell PHP, Composer vagy Node |
 | Tesztek | PHPUnit (a starter kit alapértelmezése), `docker compose run --rm test`, külön MariaDB tesztadatbázison |
@@ -106,6 +107,14 @@ compose.prod.yaml     éles környezet (váz)
 ## Átadási napló
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
+
+### 2026-11-27, Claude (Claude Code), objektumtár: MinIO helyett RustFS, éles S3
+- Döntés (a tulajdonosé): a MinIO kiesik; helyben és tesztben RustFS, élesben szolgáltatott S3 (Contabo, Hetzner, Backblaze B2 vagy Cloudflare R2, a választás később).
+- Készült: `league/flysystem-aws-s3-v3` 3.35.3 (`aws/aws-sdk-php` 3.408.1); `compose.yaml`: `rustfs` (`rustfs/rustfs:1.0.7`, `rustfs-data` volume, health-check a `/health/ready` végponton, portok és kulcsok a `.env`-ből, a konzol a 9001-es porton, mindkét port csak `127.0.0.1`-en) és `rustfs-init` (a képben lévő `rc` kliens, `bucket create --ignore-existing`; az `app`, `worker`, `scheduler` ennek sikeres lefutására vár); `test` profil: `rustfs-test` tmpfs-en; `.env.example`: `FILESYSTEM_DISK=s3`, `AWS_ENDPOINT=http://rustfs:9000`, `FORWARD_RUSTFS_PORT`, `FORWARD_RUSTFS_CONSOLE_PORT`; `config/filesystems.php`: az üres `AWS_URL` és `AWS_ENDPOINT` nem számít beállítottnak (üres `AWS_URL` mellett az `url()` hibás címet adott volna), a path-style kapcsoló `bool`; `phpunit.xml`: `FILESYSTEM_DISK=local`; `tests/Feature/Storage/S3DiskIntegrationTest.php` (`s3` csoport); `compose.prod.yaml`: az S3 változói kötelezők (`:?`), `AWS_USE_PATH_STYLE_ENDPOINT` alapból `false`, `FILESYSTEM_DISK` alapból `s3`.
+- A helyi `.env`-ben (nincs a tárban) is átállítottam: `FILESYSTEM_DISK=s3`, `AWS_ENDPOINT=http://rustfs:9000`, és felvettem a két `FORWARD_RUSTFS_*` portot. A régi `fountaintrade_minio-data` volume megmaradt, nincs törölve.
+- Kipróbálva: `docker compose build`; `docker compose up -d`: a `rustfs` healthy, a `rustfs-init` `Exited (0)` (`"outcome": "created"`, újrafuttatva `"existing"`), `rc ls` mutatja a `fountaintrade` bucketet; `/up` HTTP 200, a RustFS `/health/ready` HTTP 200, a konzol (`/rustfs/console/`) HTTP 200; az app konténerben `tinker`-rel az alapértelmezett (`s3`) lemezen put, get, path-style `url()`, `temporaryUrl()` HTTP-lekérése és delete sikeres; `docker compose run --rm test`: 74 teszt zöld (228 assertion), benne az `s3` csoport 3 tesztje; `--exclude-group=s3`: 71 zöld; `--group=s3`: 3 zöld (19 assertion); a manipulált aláírású URL-re a RustFS 403-at ad; Pint és Larastan hibátlan (a Larastan a `tests/` mappát nem elemzi); `docker compose -f compose.prod.yaml config` próbaértékekkel hibátlan, nincs benne `rustfs` vagy `minio`.
+- Nem készült: a `compose.prod.yaml` indítása (csak a `config` lett ellenőrizve), mert éles S3-végpont még nincs; az éles szolgáltató kiválasztása.
+- Következő: az éles S3-szolgáltató kiválasztása és bekötése (a path-style kapcsolót a szolgáltatóhoz kell igazítani); 0.6 CI.
 
 ### 2026-11-27, Claude (Claude Code), 0. szakasz: 0.1, 0.2, 0.3, 0.5
 - Készült: helyi git tár (`main`, remote nélkül, GitHub-tár nincs); Laravel 13.44.1 a hivatalos Vue starter kitből (`laravel/vue-starter-kit` `dev-main`, a Laravel 13-hoz tartozó ág; minden auth-funkció megtartva), PHP 8.5 kötelező (`^8.5`, platform 8.5.0), a `laravel/chisel` és a `laravel/sail` eltávolítva, a starter kit GitHub workflow-ja törölve (a CI a 0.6 feladata).
