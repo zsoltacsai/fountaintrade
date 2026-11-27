@@ -1,0 +1,64 @@
+name: fountaintrade-ci-runner
+
+x-logging: &logging
+    driver: json-file
+    options:
+        max-size: 10m
+        max-file: "3"
+
+x-docker-client: &docker-client
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: /certs/client
+
+services:
+    runner:
+        build:
+            context: .
+        image: fountaintrade-ci-runner:2.338.2
+        init: true
+        restart: unless-stopped
+        environment:
+            <<: *docker-client
+            RUNNER_URL: "${RUNNER_URL:-https://github.com/zsoltacsai/fountaintrade}"
+            RUNNER_NAME: "${RUNNER_NAME:-b16-docker-1}"
+            RUNNER_LABELS: fountaintrade
+            RUNNER_WORK_DIR: /runner/work
+            RUNNER_MANUALLY_TRAP_SIG: "1"
+            ACTIONS_RUNNER_HOOK_JOB_STARTED: /opt/ci-runner/hooks/job-started.sh
+            WORKSPACE_OWNER_IMAGE: busybox:1.37.0
+        volumes:
+            - state:/runner/state
+            - work:/runner/work
+            - certs-client:/certs/client:ro
+        depends_on:
+            docker:
+                condition: service_healthy
+        logging: *logging
+
+    docker:
+        image: docker:29.9.3-dind
+        privileged: true
+        restart: unless-stopped
+        command: ["--default-address-pool", "base=10.231.0.0/16,size=24"]
+        environment:
+            DOCKER_TLS_CERTDIR: /certs
+        volumes:
+            - docker-data:/var/lib/docker
+            - certs-ca:/certs/ca
+            - certs-client:/certs/client
+            - work:/runner/work
+        logging: *logging
+        healthcheck:
+            test: ["CMD", "docker", "--host", "unix:///var/run/docker.sock", "info", "--format", "{{.ServerVersion}}"]
+            interval: 5s
+            timeout: 5s
+            retries: 30
+            start_period: 10s
+
+volumes:
+    state:
+    work:
+    docker-data:
+    certs-ca:
+    certs-client:
