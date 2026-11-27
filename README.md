@@ -74,7 +74,7 @@ A modulhatár-szabályok (a Larastannal együtt futnak):
 
 A `tests/Unit/Architecture/ModulePackageConventionTest.php` azt ellenőrzi, hogy minden modul a `FountainTrade\<mappanév>\` névteret tölti be a `src/`-ből, és a tesztjei a gyökér `autoload-dev` alatt vannak; erre épülnek a fenti szabályok.
 
-A workflow self-hosted runnerre készült (`runs-on: [self-hosted, linux, fountaintrade]`), amely még nincs beállítva; a tervezett beállítás: [`docs/ci-runner.md`](docs/ci-runner.md). Workflow-ellenőrzés helyben: `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12`.
+A workflow self-hosted runneren fut (`runs-on: [self-hosted, linux, fountaintrade]`). A runner maga is Docker-konténer (`ops/ci-runner/compose.yaml`: a hivatalos `actions-runner` image Compose bővítménnyel, nem root felhasználóval, és egy külön `docker:dind` démon TLS-sel, hogy a CI ne a fejlesztői Docker-démont használja). Indítás, regisztráció, frissítés és eltávolítás: [`docs/ci-runner.md`](docs/ci-runner.md). A `main` védett: csak PR-rel és zöld `CI Gate`-tel lehet bevinni. Workflow-ellenőrzés helyben: `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12`.
 
 ## Szolgáltatások (helyi `compose.yaml`)
 

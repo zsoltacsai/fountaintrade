@@ -1,50 +1,128 @@
-# Self-hosted GitHub Actions runner (terv)
+# Self-hosted GitHub Actions runner
 
-Ez a leírás a jövőbeli CI-futtató beállítását rögzíti. **Most semmi nincs telepítve**: nincs runner és nincs GitHub-tár; a `.github/workflows/ci.yml` csak helyben ellenőrzött (`actionlint`). A GitHub által adott futtatók számlázási blokk miatt nem használhatók, ezért a CI egy saját VPS-en futó runneren fog menni.
+A CI (`.github/workflows/ci.yml`, `runs-on: [self-hosted, linux, fountaintrade]`) egy **Docker-konténerben futó** self-hosted runneren megy. A GitHub által adott futtatókat nem használjuk. A runner a tárban verziózott: [`ops/ci-runner/`](../ops/ci-runner/).
 
-## Alapelvek
+Jelenlegi példány: `b16-docker-1`, a B16G314 gépen (Windows, Docker Desktop), a `zsoltacsai/fountaintrade` privát tárhoz regisztrálva.
 
-- **Csak privát tárhoz.** Nyilvános tárhoz self-hosted runnert nem kötünk: egy idegen fork PR-je tetszőleges kódot futtatna a gépen. Ha a tár valaha nyilvános lesz, a runnert előbb le kell választani.
-- **Külön gép vagy dedikált VM.** A runner nem a production VPS-en fut, és nem fér hozzá a production titkaihoz, adatbázisához vagy Docker-démonjához.
-- **Külön, nem root felhasználó** (pl. `ghrunner`), jelszó nélküli `sudo` nélkül. A runner szolgáltatás (`svc.sh install ghrunner`) ezzel a felhasználóval fut.
-- **Nincs `docker` csoport a hoston.** A `docker` csoport tagsága gyakorlatilag root-jog. Helyette **rootless Docker** a `ghrunner` felhasználónak (`dockerd-rootless-setuptool.sh install`, `DOCKER_HOST=unix:///run/user/<uid>/docker.sock`), vagy ha ez nem megy, egy csak a CI-re használt, eldobható VM, amelyen a Docker-démon semmi mást nem lát.
-- Rootless Dockerben a konténer `root` felhasználója a hoston a `ghrunner`-re képeződik le, így a bind mounttal (`.:/var/www/html`) írt fájlok (`public/build`, `resources/js/actions`, `bootstrap/cache` stb.) a runner felhasználójáé maradnak, és a következő `actions/checkout` ki tudja takarítani a munkamappát. Rootful Dockerrel ez nem teljesülne.
+## Felépítés
 
-## Címkék
+| Elem | Tartalom |
+|---|---|
+| `ops/ci-runner/Dockerfile` | a hivatalos `ghcr.io/actions/actions-runner:2.338.2` image-re épül; hozzáadja a Docker Compose bővítményt (`docker/compose-bin:v5.7.1`), a `runner` felhasználót kiveszi a `sudo` és a `docker` csoportból, és törli a jelszó nélküli `sudo` szabályt |
+| `ops/ci-runner/entrypoint.sh` | `register`, `unregister`, `run` (alapértelmezett) parancsok |
+| `ops/ci-runner/hooks/job-started.sh` | minden job előtt a munkamappát a runner felhasználójára állítja vissza (lásd lent) |
+| `ops/ci-runner/compose.yaml` | két szolgáltatás: `runner` és `docker` (`docker:29.9.3-dind`); Compose projektnév: `fountaintrade-ci-runner` |
 
-A workflow minden jobja ezt kéri: `runs-on: [self-hosted, linux, fountaintrade]`. A `self-hosted` és a `linux` címkét a runner magától kapja; a `fountaintrade` címkét a regisztrációkor kell megadni:
+A hivatalos image-ben van Docker CLI (29.9.2) és `buildx`, de **nincs Compose bővítmény**; ezért kell a saját réteg.
 
-```sh
-./config.sh --url https://github.com/<tulajdonos>/<tár> --token <regisztrációs token> \
-    --name ft-ci-1 --labels fountaintrade --unattended --replace
+### Izoláció
+
+- A CI-futások **nem a gép fő Docker-démonját** használják (azon futnak a fejlesztői konténerek), hanem a `docker` szolgáltatásban futó külön démont (Docker-in-Docker). A runner a `DOCKER_HOST=tcp://docker:2376` címen, TLS-sel (`DOCKER_TLS_VERIFY=1`) éri el; a kliens tanúsítványát a dind generálja a `certs-client` volume-ba, a runner ezt csak olvassa. A CA kulcsa (`certs-ca`) a runner konténerből nem látszik.
+- A dind démon saját volume-on tárol (`docker-data`: image-ek, build cache, konténerek), a belső hálózatai a `10.231.0.0/16` tartományból kapnak címet, hogy ne ütközzenek a Docker Desktop hálózataival.
+- A runner konténer **nem root** (`runner`, uid 1001), nincs `sudo` joga, nem privilegizált, és nem kapja meg a gazdagép Docker-socketjét.
+- A `docker` (dind) szolgáltatás **privilegizált** konténer, ez a Docker-in-Docker feltétele. Egy CI-job ezért a dind démonon keresztül a Docker Desktop virtuális gépéhez hozzáférhet (a Windows gazdagéphez közvetlenül nem). Ezért a runner **csak privát tárhoz** köthető: idegen fork PR-je nem futtathat rajta kódot. Ha a tár valaha nyilvános lesz, a runnert előbb le kell választani.
+
+### Munkamappa és bind mountok
+
+A workflow `docker compose` lépései bind mountot használnak (`.:/var/www/html`). Az útvonalat a dind démon a saját fájlrendszerén oldja fel, ezért a `work` volume **ugyanazon az útvonalon** (`/runner/work`) van csatolva a runnerben és a dind konténerben is; a runner munkamappája (`--work /runner/work`) ez. Így a checkout helye (`/runner/work/fountaintrade/fountaintrade`) a dind számára is létezik, és a konténerek a friss checkoutot látják.
+
+A dind konténerei rootként írnak a munkamappába (`public/build`, `resources/js/actions`, `.env` stb.), ezeket a következő `actions/checkout` a `runner` felhasználóval nem tudná törölni. Ezért a runner minden job előtt lefuttatja a `hooks/job-started.sh`-t (`ACTIONS_RUNNER_HOOK_JOB_STARTED`), amely a dind-en egy `busybox:1.37.0` konténerrel (`--network none`) a teljes munkamappát a runner felhasználójára állítja.
+
+### Állapot
+
+| Volume | Tartalom |
+|---|---|
+| `state` | a regisztráció adatai (`.runner`, `.credentials`, `.credentials_rsaparams`, 0600-as joggal); indításkor az `entrypoint.sh` visszamásolja őket a runner mappájába |
+| `work` | a runner munkamappája (checkoutok, actionök) |
+| `docker-data` | a dind démon adatai |
+| `certs-ca`, `certs-client` | a dind TLS tanúsítványai |
+
+A naplók a `json-file` meghajtóval, 10 MB-os, legfeljebb 3 fájlos forgatással mennek (`docker compose logs`). A hivatalos image a runner naplóját a standard kimenetre írja (`ACTIONS_RUNNER_PRINT_LOG_TO_STDOUT=1`); a runner a titkokat ebben is maszkolja.
+
+## Kezelés
+
+Minden parancs az `ops/ci-runner` mappából fut. A regisztrációs tokent a `gh` CLI kéri le (bejelentkezett `gh` kell, `repo` jogosultsággal), és **csak környezeti változóként** megy át a konténernek (`-e RUNNER_TOKEN` érték nélkül: a hívó környezetéből veszi). A token nem kerül fájlba, parancssorba vagy a tárba; a runner a `config.sh`-nak is környezeti változóban adja át (`ACTIONS_RUNNER_INPUT_TOKEN`).
+
+### Első indítás (regisztráció)
+
+PowerShell:
+
+```powershell
+cd ops/ci-runner
+docker compose build
+docker compose up -d docker
+$env:RUNNER_TOKEN = gh api -X POST repos/zsoltacsai/fountaintrade/actions/runners/registration-token --jq .token
+docker compose run --rm -e RUNNER_TOKEN runner register
+Remove-Item Env:RUNNER_TOKEN
+docker compose up -d
 ```
 
-A `fountaintrade` címke az `.github/actionlint.yaml`-ban is szerepel, hogy az `actionlint` ismerje.
+Bash:
 
-## Ami a gépen kell
+```sh
+cd ops/ci-runner
+docker compose build
+docker compose up -d docker
+RUNNER_TOKEN="$(gh api -X POST repos/zsoltacsai/fountaintrade/actions/runners/registration-token --jq .token)" \
+    docker compose run --rm -e RUNNER_TOKEN runner register
+docker compose up -d
+```
 
-- Git, Docker Engine (rootless) Compose v2 bővítménnyel, `bash`.
-- PHP, Composer és Node **nem** kell: minden lépés a tár `Dockerfile`-jából épített `dev` image-ben fut (`docker compose run --rm ci <lépés>`).
-- Elég lemezhely a Docker build cache-nek és a MariaDB, RustFS image-eknek. Időnként `docker builder prune --filter until=168h` és `docker image prune` (pl. heti `systemd` timerrel).
+Ellenőrzés: `gh api repos/zsoltacsai/fountaintrade/actions/runners --jq '.runners[] | {name, status, labels: [.labels[].name]}'` – a `b16-docker-1` `online`, címkéi `self-hosted`, `Linux`, `X64`, `fountaintrade`. Más név: `RUNNER_NAME` környezeti változó a `register` előtt; más tár: `RUNNER_URL`.
+
+### Leállítás, indítás, naplók
+
+- Leállítás: `docker compose stop` (a futó jobot a runner megszakítja; a regisztráció megmarad).
+- Indítás: `docker compose up -d`. A `restart: unless-stopped` miatt a Docker Desktop indulásakor magától elindul, ha nem volt kézzel leállítva.
+- Naplók: `docker compose logs -f runner`, `docker compose logs -f docker`.
+
+### Frissítés
+
+- **Runner:** a `Dockerfile` `RUNNER_VERSION` értékét és a `compose.yaml` `image` tagjét az új kiadásra kell emelni (<https://github.com/actions/runner/releases>), majd `docker compose build` és `docker compose up -d`. A regisztráció a `state` volume-ban marad, újraregisztrálni nem kell. A runner önfrissítése be van kapcsolva: ha a GitHub újabb verziót kér, a konténerben frissít; a konténer újralétrehozásakor visszaáll az image verziójára, és szükség esetén újra frissít. Havonta érdemes az image-et is felhozni.
+- **Compose bővítmény:** `COMPOSE_VERSION` a `Dockerfile`-ban, utána ugyanígy build és `up -d`.
+- **Dind:** a `compose.yaml` `docker` image-tagje, utána `docker compose up -d`. A `docker-data` volume megmarad.
+- Takarítás (build cache, régi image-ek a dind-ben): `docker compose exec docker docker builder prune --force --filter until=168h` és `docker compose exec docker docker image prune --force`.
+
+### Token megújítása
+
+A regisztrációs token egy óráig érvényes, és **csak a `register` és az `unregister` parancshoz kell**; futás közben a runner a `state` volume-ban tárolt saját hitelesítő adataival dolgozik, ezt nem kell megújítani. Új token csak akkor kell, ha a runnert újra kell regisztrálni: például törölték a GitHubon, vagy a `state` volume elveszett (a GitHub a 14 napnál tovább offline self-hosted runnert magától törli). Ilyenkor:
+
+```powershell
+docker compose stop runner
+docker compose run --rm --no-deps --entrypoint sh runner -c 'rm -f /runner/state/.runner /runner/state/.credentials /runner/state/.credentials_rsaparams'
+$env:RUNNER_TOKEN = gh api -X POST repos/zsoltacsai/fountaintrade/actions/runners/registration-token --jq .token
+docker compose run --rm -e RUNNER_TOKEN runner register
+Remove-Item Env:RUNNER_TOKEN
+docker compose up -d
+```
+
+A `--replace` kapcsoló miatt az azonos nevű régi bejegyzést a GitHubon az új regisztráció lecseréli.
+
+### A runner eltávolítása
+
+```powershell
+docker compose stop runner
+$env:RUNNER_TOKEN = gh api -X POST repos/zsoltacsai/fountaintrade/actions/runners/remove-token --jq .token
+docker compose run --rm -e RUNNER_TOKEN runner unregister
+Remove-Item Env:RUNNER_TOKEN
+docker compose down --volumes
+docker image rm fountaintrade-ci-runner:2.338.2
+```
+
+Az `unregister` a GitHubról is törli a runnert. Ha a konténer már nem indítható, a GitHubról így törölhető: `gh api repos/zsoltacsai/fountaintrade/actions/runners --jq '.runners[] | "\(.id) \(.name)"'`, majd `gh api -X DELETE repos/zsoltacsai/fountaintrade/actions/runners/<id>`.
 
 ## Párhuzamos futások és takarítás
 
-- Minden job saját Compose projektnevet kap (`ft-ci-<run_id>-<attempt>-<job>`) és saját image-taget (`fountaintrade-app:ci-...`), így a párhuzamos futások volume-ai, hálózatai és konténerei nem ütköznek.
-- A jobok utolsó lépése `if: always()` mellett `docker compose --profile ci down --volumes --remove-orphans`, majd törli a job image-tagjét. Megszakított futásnál is lefut.
+- Egy runner van, ezért a jobok egymás után futnak. A dind build cache-e a jobok között megmarad, így csak az első job építi fel az image-et teljesen.
+- Minden job saját Compose projektnevet (`ft-ci-<run_id>-<attempt>-<job>`) és image-taget (`fountaintrade-app:ci-...`) kap; a jobok utolsó lépése `if: always()` mellett `docker compose --profile ci down --volumes --remove-orphans`, majd törli a job image-tagjét.
 - A `concurrency` beállítás PR-enként leállítja a régebbi futást, ha új commit érkezik; a `main` futásait nem szakítja meg.
-
-## Frissítés
-
-- A runner alkalmazás alapból önfrissítő; ezt hagyjuk bekapcsolva, és havonta ellenőrizzük, hogy a verzió nem maradt-e le (a GitHub egy idő után elutasítja a régi runnert).
-- Az operációs rendszer és a Docker biztonsági frissítései automatikusan (`unattended-upgrades`), a Docker főverzió-váltása kézzel.
-- Az actionök főverzióra rögzítettek (`actions/checkout@v6`); a főverzió-váltás külön PR, zöld `CI Gate`-tel.
 
 ## Titkok
 
 - A CI-nek most **nincs szüksége titokra**: a tesztek a `compose.yaml` tesztszolgáltatásaival (`mariadb-test`, `rustfs-test`) és a benne lévő, csak tesztre szánt kulcsokkal futnak. A workflow `permissions: contents: read`, és az `actions/checkout` `persist-credentials: false`, így a `GITHUB_TOKEN` nem marad a munkamappában.
-- Ha később titok kell (pl. registry-feltöltés a telepítéshez), az GitHub Actions secretként vagy environment secretként kerül be, csak az azt igénylő jobba, `env:` alatt; soha nem a tárba, a naplóba vagy a runner gép fájljaiba.
-- A runner regisztrációs tokenje egyszer használatos, nem kerül el sehova. A runner gépen nincs production kulcs, SSH-kulcs a production géphez vagy felhőhozzáférés.
+- Ha később titok kell (pl. registry-feltöltés a telepítéshez), az GitHub Actions secretként vagy environment secretként kerül be, csak az azt igénylő jobba, `env:` alatt; soha nem a tárba, a naplóba vagy a runner fájljaiba.
+- A runner gépen nincs production kulcs, SSH-kulcs a production géphez vagy felhőhozzáférés; a runner konténer a gazdagép fájljait nem látja.
 
 ## A `main` védelme
 
-Amikor a tár és a runner elkészül: branch protection (vagy ruleset) a `main`-en, kötelező állapot-ellenőrzés: **`CI Gate`**. A `CI Gate` job `needs:` az összes többi jobra, `if: always()`, és csak akkor zöld, ha mindegyik `success`; így egy kihagyott vagy megszakított job sem engedi be a PR-t. A telepítés később csak zöld `CI Gate` és tag után indulhat.
+Lásd az `AGENTS.md` CI-szakaszát: a `main`-be csak PR-rel és zöld `CI Gate`-tel lehet bevinni. A `CI Gate` job `needs:` az összes többi jobra, `if: always()`, és csak akkor zöld, ha mindegyik `success`; így egy kihagyott vagy megszakított job sem engedi be a PR-t.
