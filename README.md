@@ -36,7 +36,7 @@ A `vendor/` és a `node_modules/` nevesített Docker volume-ban van (nem a gazda
 | Frontend build | `docker compose run --rm --no-deps app npm run build` |
 | Vite fejlesztői szerver (HMR) | `docker compose --profile dev up -d vite` |
 | Kódstílus (Pint) | `docker compose run --rm --no-deps app vendor/bin/pint` |
-| Statikus elemzés (Larastan) | `docker compose run --rm --no-deps app vendor/bin/phpstan analyse --memory-limit=1G` |
+| Statikus elemzés (Larastan és modulhatárok) | `docker compose run --rm --no-deps app vendor/bin/phpstan analyse --memory-limit=1G` |
 | Naplók | `docker compose logs -f app worker` |
 
 ## Tesztek
@@ -48,6 +48,33 @@ docker compose run --rm test
 A teljes tesztkészlet (PHPUnit) egy külön, memóriában (tmpfs) futó MariaDB tesztadatbázison (`mariadb-test`, `testing` adatbázis) fut; a fejlesztői adatbázist nem érinti. Egy teszt futtatása: `docker compose run --rm test php artisan test --filter=ModuleManagerTest`.
 
 A tesztek alapértelmezett lemeze a `local` (`phpunit.xml`). Kivétel az `s3` csoport (`tests/Feature/Storage/S3DiskIntegrationTest.php`): ez egy külön, szintén tmpfs-en futó RustFS-en (`rustfs-test`, `testing` bucket) feltölt, letölt, listáz, töröl, és aláírt (temporary) URL-t kér le és hív meg. Az alapértelmezett `docker compose run --rm test` ezt is lefuttatja. Csak ez a csoport: `docker compose run --rm test php artisan test --group=s3`; nélküle: `... php artisan test --exclude-group=s3`.
+
+## CI (helyben is)
+
+```sh
+docker compose run --rm ci
+```
+
+Ez pontosan azokat a lépéseket futtatja, mint a GitHub Actions workflow (`.github/workflows/ci.yml`), ugyanabban a Docker-környezetben (`docker/ci/run.sh`); bármely hibánál nem nulla kilépési kóddal áll le:
+
+| Lépés | Parancs | Tartalom |
+|---|---|---|
+| `lint` | `docker compose run --rm --no-deps ci lint` | `composer validate --strict`, `composer install`, Pint (`--test`) |
+| `static` | `docker compose run --rm --no-deps ci static` | Larastan (level 7) és a modulhatár-szabályok (phpat, `tests/Architecture/ModuleBoundaries.php`) |
+| `tests` | `docker compose run --rm ci tests` | a teljes PHPUnit-készlet a `mariadb-test` és `rustfs-test` szolgáltatáson |
+| `frontend` | `docker compose run --rm --no-deps ci frontend` | `npm ci`, `npm run build`, `npm run check` (Vite+ lint és formázás), `npm run types:check` (`vue-tsc`) |
+
+Paraméter nélkül (`all`) mind a négy lefut, ebben a sorrendben. Több lépés is megadható: `docker compose run --rm ci lint static`.
+
+A modulhatár-szabályok (a Larastannal együtt futnak):
+
+- egy modul (`FountainTrade\<Modul>`) a saját névterén kívül más modulból csak a `Contracts` és az `Events` névteret használhatja;
+- az alkalmazás (`App`, `Database`) modulból csak a `Contracts` és az `Events` névteret használhatja;
+- modul nem hivatkozhat az `App\Http` alá.
+
+A `tests/Unit/Architecture/ModulePackageConventionTest.php` azt ellenőrzi, hogy minden modul a `FountainTrade\<mappanév>\` névteret tölti be a `src/`-ből, és a tesztjei a gyökér `autoload-dev` alatt vannak; erre épülnek a fenti szabályok.
+
+A workflow self-hosted runnerre készült (`runs-on: [self-hosted, linux, fountaintrade]`), amely még nincs beállítva; a tervezett beállítás: [`docs/ci-runner.md`](docs/ci-runner.md). Workflow-ellenőrzés helyben: `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12`.
 
 ## Szolgáltatások (helyi `compose.yaml`)
 
@@ -64,6 +91,7 @@ A tesztek alapértelmezett lemeze a `local` (`phpunit.xml`). Kivétel az `s3` cs
 | `rustfs-init` | egyszer lefutó bucket-létrehozás (`AWS_BUCKET`), utána leáll | – |
 | `vite` | Vite fejlesztői szerver (`dev` profil) | <http://localhost:5173> |
 | `test`, `mariadb-test`, `rustfs-test` | tesztfuttatás (`test` profil) | – |
+| `ci` | a helyi CI (`ci` profil, a `mariadb-test` és `rustfs-test` szolgáltatással) | – |
 
 A portok a `.env`-ben átállíthatók (`APP_PORT`, `FORWARD_DB_PORT`, `FORWARD_RUSTFS_PORT`, `FORWARD_RUSTFS_CONSOLE_PORT`, `VITE_PORT` stb.).
 

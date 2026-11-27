@@ -30,7 +30,8 @@ Ezt a fájlt a Claude és a Codex is olvassa, és mindkettő frissíti. A `CLAUD
 | Webszerver | **php-fpm + nginx** (nem FrankenPHP) |
 | Futtatás | Docker mindenhol; a gazdagépen nem kell PHP, Composer vagy Node |
 | Tesztek | PHPUnit (a starter kit alapértelmezése), `docker compose run --rm test`, külön MariaDB tesztadatbázison |
-| Minőség | Pint (`declare_strict_types`), Larastan (level 7) |
+| Minőség | Pint (`declare_strict_types`), Larastan (level 7), modulhatár-szabályok phpat-tel (`phpat/phpat` 0.12, a Larastannal együtt fut) |
+| CI | GitHub Actions (`.github/workflows/ci.yml`) self-hosted runneren (`[self-hosted, linux, fountaintrade]`), a jobok a tár `Dockerfile`-jából és `compose.yaml`-jából dolgoznak; helyben ugyanez: `docker compose run --rm ci`. Kötelező ellenőrzés: `CI Gate`. |
 | Környezetek | helyi: `compose.yaml`; éles: `compose.prod.yaml` – **külön fájl, nem azonos** (production-first, a terv 26. pontja) |
 
 Windows: a tár és minden bind mount ASCII-s útvonalon legyen (pl. `C:\work\fountaintrade`); ékezetes útvonalon a PHP `proc_open` hibázott.
@@ -43,6 +44,15 @@ A részletes parancsok a `README.md`-ben vannak. A legfontosabbak:
 - Tesztek: `docker compose run --rm test` – ez a teljes tesztkészletet futtatja a `mariadb-test` szolgáltatáson. Minden ügynök ezt a parancsot használja.
 - Composer és npm csak a konténerben: `docker compose run --rm --no-deps app composer ...`, `... app npm ...`. A `vendor/` és a `node_modules/` nevesített volume-ban van.
 - Pint: `docker compose run --rm --no-deps app vendor/bin/pint`; Larastan: `... app vendor/bin/phpstan analyse --memory-limit=1G`.
+- Helyi CI (ugyanazok a lépések, mint a workflow-ban): `docker compose run --rm ci`; egy lépés: `docker compose run --rm --no-deps ci lint|static|frontend`, illetve `docker compose run --rm ci tests`. Commit előtt fusson zölden.
+
+## CI
+
+- A workflow: `.github/workflows/ci.yml`; jobok: `lint`, `static`, `tests`, `frontend` és az összesítő **`CI Gate`** (`needs:` mind a négyre, `if: always()`, csak akkor zöld, ha mindegyik `success`).
+- **PR csak zöld `CI Gate`-tel olvad be a `main`-be**; a `main` védelmében ez lesz az egyetlen kötelező ellenőrzés. A telepítés később csak zöld `CI Gate` és tag után indulhat.
+- A workflow lépései és a `docker compose run --rm ci` (`docker/ci/run.sh`) egyeznek; új ellenőrzés mindkettőbe egyszerre kerül (a `run.sh`-ba, a workflow ezt hívja).
+- Modulhatárok (phpat, `tests/Architecture/ModuleBoundaries.php`, a Larastannal fut): modulból más modulnak csak a `Contracts` és `Events` névtere használható; az `App` és a `Database` réteg modulból csak `Contracts`-ot és `Events`-et használhat; modul nem hivatkozhat az `App\Http` alá. Ezek a szabályok az Architekt hatáskörébe tartoznak; más ügynök nem lazíthat rajtuk.
+- Futtató: self-hosted runner (`[self-hosted, linux, fountaintrade]`), még nincs beállítva; a terv a `docs/ci-runner.md`-ben. Az actionök főverzióra rögzítettek. A workflow-t módosítás után `actionlint`-tel kell ellenőrizni (`rhysd/actionlint:1.7.12` image, a `.github/actionlint.yaml` ismeri a `fountaintrade` címkét).
 
 ## Szerkezet
 
@@ -107,6 +117,15 @@ compose.prod.yaml     éles környezet (váz)
 ## Átadási napló
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
+
+### 2026-11-27, Claude (Claude Code), 0.6 CI
+- Készült: `phpat/phpat` 0.12.5 (PHPStan-bővítmény, a Larastannal együtt fut; `phpstan.neon`: `extension.neon`, `show_rule_names`, a `Tests\Architecture\ModuleBoundaries` `phpat.test` szolgáltatásként). Három szabály: modulból más modulnak csak a `Contracts`/`Events` névtere használható (modulonként, a `modules/*` mappákból felderítve); az `App` és `Database` réteg modulból csak `Contracts`/`Events`-et használhat; modul nem hivatkozhat az `App\Http` alá. `tests/Unit/Architecture/ModulePackageConventionTest.php`: minden modul a `FountainTrade\<mappanév>\` névteret tölti a `src/`-ből, nincs `autoload-dev` és `extra.laravel`, a tesztnévtér a gyökér `autoload-dev` alatt van.
+- Helyi CI: `docker compose run --rm ci` (`ci` szolgáltatás a `ci` profilban, a `test` szolgáltatás beállításaival; a `mariadb-test` és a `rustfs-test` profilja `["test", "ci"]`), lépései a `docker/ci/run.sh`-ban: `lint` (`.env` a példából, ha nincs; `composer validate --strict`, `composer install`, `pint --test`), `static` (Larastan + phpat), `tests` (teljes PHPUnit MariaDB-n és RustFS-en), `frontend` (`npm ci`, `npm run build`, `npm run check`, `npm run types:check`), `all`. Az `x-app` image-neve felülírható (`APP_IMAGE`, alapból `fountaintrade-app:dev`).
+- `vite.config.ts`: a Vite+ formázó (`vp check`) nem nézi a Markdown-, compose-, `pint.json` és `modules/` fájlokat (korábban 7 fájlon hibázott, és a táblázatokat, YAML-t átírta volna).
+- `.github/workflows/ci.yml`: `pull_request` és `push` a `main`-re, `permissions: contents: read`, PR-enkénti `concurrency` (PR-nál megszakítja a régit), `runs-on: [self-hosted, linux, fountaintrade]`, `actions/checkout@v6` `persist-credentials: false`-szal; jobok: `lint`, `static`, `tests`, `frontend` (mindegyik a `docker compose ... run --rm ci <lépés>`-t hívja, egyedi `COMPOSE_PROJECT_NAME`-mel és image-taggel, `if: always()` takarítással: `down --volumes --remove-orphans` és az image törlése) és a `CI Gate`. `.github/actionlint.yaml`: a `fountaintrade` címke. `docs/ci-runner.md`: a runner tervezett beállítása.
+- Kipróbálva: `docker compose run --rm ci` a munkapéldányban: minden lépés zöld, 77 teszt (235 assertion), kilépési kód 0. Friss klónban (`.env` nélkül, egyedi projektnévvel és image-taggel) a négy job parancsa egymás után, a workflow-val azonos módon: mind 0, 77 teszt, takarítás után nem maradt `ft-ci-*` konténer, volume vagy `:ci-` image. Az első ilyen futásban `.env` nélkül a `php artisan test` 48 tesztnél `file_get_contents(/var/www/html/.env)` figyelmeztetést írt ki (a PHPUnit eredménye ettől OK maradt, a kilépési kód 0 volt), ezért a `run.sh` létrehozza a `.env`-et a példából. Szándékos szabálysértések (ideiglenes `modules/Probe` modul és két osztály, utána törölve, nincs commitolva): mindhárom szabály hibát adott (`[ERROR] Found 6 errors`, kilépési kód 1), az engedett `Contracts`-hivatkozásra nem jött hiba. Pint-hiba esetén a `ci lint` kilépési kódja 1, ismeretlen lépésnél 64. A `CI Gate` szkriptje helyben, bashben: csupa `success` esetén 0, `failure`, `skipped` vagy `cancelled` esetén 1. `actionlint` 1.7.12 (`rhysd/actionlint:1.7.12`, shellcheck 0.11.0-val): 0 hiba; a `.github/actionlint.yaml` nélkül a `fountaintrade` címkére hibát ad. A `run.sh`-ra külön a shellcheck sem jelzett hibát.
+- Nem készült vagy nincs kipróbálva: a workflow **GitHubon nem futott** (nincs GitHub-tár és runner); az `actions/checkout@v6` és a self-hosted környezet viselkedése (rootless Docker, munkamappa-takarítás) nincs kipróbálva; branch protection nincs. A terv (`fountaintrade-plan.md`) ebben a munkamenetben nem volt elérhető (nincs remote), a feladatleírás alapján dolgoztam.
+- Következő: GitHub-tár (privát) és a runner beállítása a `docs/ci-runner.md` szerint, első futás, majd a `main` védelme a `CI Gate`-tel; utána az 1. szakasz Core-feladatai.
 
 ### 2026-11-27, Claude (Claude Code), objektumtár: MinIO helyett RustFS, éles S3
 - Döntés (a tulajdonosé): a MinIO kiesik; helyben és tesztben RustFS, élesben szolgáltatott S3 (Contabo, Hetzner, Backblaze B2 vagy Cloudflare R2, a választás később).
