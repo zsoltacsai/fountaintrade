@@ -70,7 +70,7 @@ modules/<Modul>/      egy modul = egy Composer path-csomag (fountaintrade/module
 .ai/skills/ft-*/      a projekt saját skilljei (SKILL.md), ez a forrás
 .ai/guidelines/       saját Boost-irányelvek (a generált Boost-blokkba kerülnek)
 docs/                 a terv, az átadási napló (handoff-log.md), üzemeltetési leírások
-scripts/              worktree-setup.sh, worktree-teardown.sh (és .ps1 hívók)
+scripts/              worktree-setup.sh, worktree-wait.sh, worktree-teardown.sh (és .ps1 hívók)
 docker/               php és nginx konfiguráció
 Dockerfile            többlépcsős: base, dev, vendor, assets, prod, web
 compose.yaml          helyi fejlesztés és teszt
@@ -104,7 +104,7 @@ compose.prod.yaml     éles környezet (váz)
 - **Egy ügynök = egy modul = egy ág (worktree).** Ágnév: `module/<modul>/<feladat>`.
 - Az ügynök csak a saját modul mappájában (`modules/<Modul>/`) módosíthat. A `Contracts`, a közös események, a `ModuleManager`, a modul-leíró formátuma és a Core változtatása az **Architekt** ügynök feladata, külön ágon; a többi ügynök ezt a modul `AGENTS.md`-jében, „Szerződés-igény” alatt kéri.
 - Migráció csak a saját modulban, időbélyeggel; két ág nem kezd migrációt ugyanabban a modulban egyszerre.
-- Minden ügynök ugyanazt a Docker környezetet használja (`docker compose run --rm test`). Új worktree-ben először `bash scripts/worktree-setup.sh` (saját `COMPOSE_PROJECT_NAME`, nem ütköző portok, függőségek, Boost-skillek; `--up`: saját stack az MCP-hez), törlés előtt `bash scripts/worktree-teardown.sh`. A T3 Code beállítása és a korlátok: [`docs/t3-code.md`](docs/t3-code.md).
+- Minden ügynök ugyanazt a Docker környezetet használja (`docker compose run --rm test`). Új worktree-ben először `bash scripts/worktree-setup.sh` (saját `COMPOSE_PROJECT_NAME`, nem ütköző portok, függőségek, Boost-skillek; `--up`: saját stack az MCP-hez), törlés előtt `bash scripts/worktree-teardown.sh`. A T3 Code a setupot maga indítja, a szállal párhuzamosan: a szál első lépése `bash scripts/worktree-wait.sh` (0: kész, 1: hiba, a napló vége kiíródik). A Claude Code a fő példány skilljeit látja; ha az ág a `.ai/skills`-t módosítja, a skill-fájlt közvetlenül kell olvasni, vagy új munkamenet kell. A T3 Code beállítása és a korlátok: [`docs/t3-code.md`](docs/t3-code.md).
 - Minden modulban `AGENTS.md`: felelős ügynök, cél, nyilvános szerződések, kiadott és figyelt események, beállításkulcsok, nyitott feladatok, szerződés-igények, átadási napló.
 
 ## Projekt-skillek

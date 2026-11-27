@@ -33,6 +33,32 @@ A szkript lépései (idempotens, a verziózott fájlokat nem módosítja):
 6. Ellenőrzés: a 2–5. lépés előtt és után összeveti a munkafa nem commitolt fájljait (tartalom-hash alapján); ha a generálás verziózott fájlt módosított, hibával (kilépési kód 1) áll le és kiírja a fájlokat. Tiszta munkafában ez egyenértékű a `git diff --exit-code`-dal, de a worktree-ben már meglévő saját módosításokat nem jelzi hibának.
 7. Csak `--up` esetén: `npm run build`, `docker compose up -d app web` (a függőségekkel: `mariadb`, `redis`, `rustfs`, `rustfs-init`), `php artisan migrate --force`. Alapból nem indít hosszan futó konténert.
 
+A szkript a teljes kimenetét (stdout és stderr) a képernyő mellett a `storage/logs/worktree-setup.log`-ba is írja (futásonként felülírja), az eredményt pedig a `storage/worktree-setup.status`-ba, egy sorban, UTC időbélyeggel:
+
+| Státusz | Jelentés |
+|---|---|
+| `running <idő>` | a szkript fut (az első lépés előtt íródik) |
+| `ok <idő>` | 0-val végzett |
+| `failed <kód> <idő>` | nem 0-val végzett (pl. `failed 1`); megszakításnál `failed 130` |
+
+Mindkét fájl nem verziózott (`storage/logs/.gitignore`, illetve a gyökér `.gitignore` `/storage/worktree-setup.status*` sora). A `-h` és a hibás kapcsoló nem ír státuszt.
+
+## A setup megvárása (a szál első lépése)
+
+A T3 Code a projekt-szkriptet (`runOnWorktreeCreate`) **a szál indításával párhuzamosan** futtatja, és a kimenetét, kilépési kódját az ügynök nem látja. A szkript friss worktree-ben kb. 2 perc; addig nincs `vendor`, és üres az `APP_KEY`. Ezért a szál első lépése:
+
+```sh
+bash scripts/worktree-wait.sh            # alapból legfeljebb 600 s
+bash scripts/worktree-wait.sh --timeout 900
+```
+
+PowerShellből: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/worktree-wait.ps1`.
+
+- A `storage/worktree-setup.status`-t 2 másodpercenként olvassa. `ok`: kiírja és 0-val kilép. `failed`: kiírja, a napló utolsó 40 sorát a stderr-re írja, 1-gyel kilép.
+- Ha a státuszfájl még nincs meg (a szál a szkriptnél előbb indult), vár; ha 60 s alatt sem jön létre, 1-gyel kilép (a setup nem indult el: futtasd kézzel `bash scripts/worktree-setup.sh`).
+- Ha az időkorlát alatt a státusz `running` marad (pl. a T3 leállította a szkriptet), 1-gyel kilép és kiírja a napló végét.
+- Hiba után a napló: `storage/logs/worktree-setup.log`; a szkript javítás után újrafuttatható (idempotens).
+
 A worktree törlése előtt (a T3-ban a szál lezárásakor):
 
 ```sh
@@ -63,9 +89,9 @@ Ez a worktree saját compose-projektjére (`.env` `COMPOSE_PROJECT_NAME`, csak `
 - `--up` nélkül az MCP-szerver nem indul el (nincs futó `app`); a skillek és az irányelvek ettől még működnek.
 - A szál végén a stack leállítása: `docker compose stop` (megtartja az adatokat) vagy `bash scripts/worktree-teardown.sh` (mindent töröl).
 
-## Javasolt T3 projekt-szkript
+## T3 projekt-szkript
 
-A T3 projekt beállításaiban egy szkript, amely új worktree létrehozásakor lefut:
+A T3 projekt beállításaiban egy szkript, amely új worktree létrehozásakor lefut (`runOnWorktreeCreate`, be van állítva):
 
 ```text
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\worktree-setup.ps1
@@ -76,7 +102,7 @@ Ha a T3 a szkriptet Git Bash-ben (vagy Linuxon, macOS-en) futtatja: `bash script
 ## Ismert korlátok
 
 - **Nem ASCII worktree-útvonal.** A T3 a worktree-ket a `C:\Users\<felhasználó>\.t3\worktrees\fountaintrade\...` alá teszi; ez nem állítható, és ékezetes felhasználónévnél nem ASCII. A gazdagépen ezért PHP-t, Composert, Node-ot futtatni tilos (az `AGENTS.md` szerint egyébként sem fut ott): minden a konténerben fut, a bind mount ott a `/var/www/html`. A két T3-próbában a `docker compose run --rm test` így ilyen útvonalon is zöld volt.
-- **Skillek a fő példányból.** A `.claude/skills` és az `.agents/skills` generált, nem verziózott; friss worktree-ben a szkript előtt nincs meg. A Claude Code ilyenkor a fő példány (vagy a felhasználói mappa) skilljeit láthatja, ezért a szkriptet a szál első munkája előtt kell futtatni. A Codex a munkamenet közben létrehozott `.agents/skills`-t is felismerte.
+- **Skillek a fő példányból.** A `.claude/skills` és az `.agents/skills` generált, nem verziózott; friss worktree-ben a szkript előtt nincs meg. A Claude Code a skilleket a munkamenet indulásakor tölti be; mivel a T3 a szálat a szkripttel párhuzamosan indítja, ekkor a worktree-ben még nincsenek, így a **fő példány** (`C:\work\fountaintrade\.claude\skills`) skilljeit látja, a menet közben létrejövőket nem tölti be. Ha az ág a `.ai/skills/*`-t módosítja, a Claude a régi változatot látja: a módosított `SKILL.md`-t közvetlenül kell olvasni, vagy a setup után új munkamenetet kell indítani. A Codex a munkamenet közben létrehozott `.agents/skills`-t is felismerte.
 - **Codex: `AGENTS.md` mérete.** A Codex az `AGENTS.md`-láncot csak a `project_doc_max_bytes` határig olvassa (alapból 32 KiB, a lánc együtt). A `.codex/config.toml` ezt 64 KiB-ra emeli, de a Codex a projekt `.codex/config.toml`-ját **csak megbízhatónak jelölt projektben** olvassa; a T3 által létrehozott worktree-útvonal külön projekt, amelyet a Codex első indításkor megbízhatónak kell jelölni (vagy a kulcsot a felhasználói `~/.codex/config.toml`-ba kell írni). Ezért a gyökér `AGENTS.md` maga is 32 KiB alatt marad: az átadási napló a `docs/handoff-log.md`-ben van.
 - **Közös image.** Az `APP_IMAGE` alapból minden worktree-ben `fountaintrade-app:dev`; a `Dockerfile`-t módosító ág állítson külön image-nevet (lásd fent).
 - **Első futás ideje.** Friss worktree-ben a `composer install` és az `npm ci` üres volume-ba telepít (nincs megosztott cache), ez percekig tart.

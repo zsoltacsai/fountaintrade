@@ -13,7 +13,7 @@ A Claude és a Codex ugyanazt a naplót olvassa és írja. A szabályok forrása
 2. Nézd meg, hogy a kért dolog nincs-e már kész (napló, `CHANGELOG.md`, `README.md`, `git log`). A naplóban szereplő javítást ne írd felül.
 3. A terv érintett pontjai: `docs/fountaintrade-plan.md`.
 4. Új ág a friss `origin/main`-ből: `git fetch origin`, majd `git switch -c <ág> origin/main`. Modulmunka ága: `module/<modul>/<feladat>`; más munka: `feat/...`, `fix/...`, `docs/...`, `build/...`.
-5. Új worktree-ben (pl. T3 Code-szál) először: `bash scripts/worktree-setup.sh` (saját `.env`, compose-projekt és portok, függőségek, Boost-skillek); MCP-hez `--up`. A worktree törlése előtt: `bash scripts/worktree-teardown.sh`. Részletek: `docs/t3-code.md`.
+5. Új worktree-ben (pl. T3 Code-szál) először: `bash scripts/worktree-setup.sh` (saját `.env`, compose-projekt és portok, függőségek, Boost-skillek); MCP-hez `--up`. Ha a setupot a T3 projekt-szkriptje indította (a szállal párhuzamosan, kb. 2 perc), a szál első lépése a megvárása: `bash scripts/worktree-wait.sh` (0: kész; 1: hiba, időtúllépés vagy nem indult el, a napló vége kiíródik; eredmény: `storage/worktree-setup.status`, napló: `storage/logs/worktree-setup.log`). Amíg nem zöld, ne futtass tesztet vagy Composert. A Claude Code a munkamenet indulásakor a fő példány skilljeit tölti be, nem a worktree-éit: ha az ág a `.ai/skills/*`-t módosítja, a módosított `SKILL.md`-t közvetlenül olvasd, vagy indíts új munkamenetet. A worktree törlése előtt: `bash scripts/worktree-teardown.sh`. Részletek: `docs/t3-code.md`.
 
 ## Átadási napló
 
