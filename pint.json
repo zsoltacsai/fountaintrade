@@ -1,3 +1,13 @@
 {
-    "preset": "laravel"
+    "preset": "laravel",
+    "rules": {
+        "declare_strict_types": true
+    },
+    "exclude": [
+        "bootstrap",
+        "config",
+        "public",
+        "resources",
+        "storage"
+    ]
 }
