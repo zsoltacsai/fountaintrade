@@ -138,6 +138,7 @@ services:
             AWS_BUCKET: testing
             AWS_ENDPOINT: "http://rustfs-test:9000"
             AWS_USE_PATH_STYLE_ENDPOINT: "true"
+        entrypoint: ["sh", "-c", "[ -f .env ] || cp .env.example .env; exec \"$$@\"", "test"]
         command: ["sh", "-c", "composer install --no-interaction --no-progress --quiet && php artisan test"]
 
     ci:
@@ -149,7 +150,9 @@ services:
     boost:
         <<: *app
         profiles: ["tools"]
+        depends_on: {}
         environment:
+            APP_ENV: local
             BOOST_PHP_EXECUTABLE_PATH: "docker compose exec -T app php"
             BOOST_COMPOSER_EXECUTABLE_PATH: "docker compose run --rm --no-deps app composer"
             BOOST_NPM_EXECUTABLE_PATH: "docker compose run --rm --no-deps app npm"

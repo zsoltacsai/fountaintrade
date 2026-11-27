@@ -8,7 +8,7 @@ Több-bérlős (SaaS) bolt-, készlet- és webshopkezelő rendszer, kisboltok é
 
 - Docker Desktop (Compose v2). A gazdagépen **nem kell PHP, Composer vagy Node**: minden a konténerekben fut.
 - Git.
-- Windows: a tárat ASCII karakterekből álló útvonalon tartsd (pl. `C:\work\fountaintrade`). Ékezetes útvonalon (pl. `C:\Users\Felhasználó\...`) a PHP és a bind mount hibázott.
+- Windows: a tárat ASCII karakterekből álló útvonalon tartsd (pl. `C:\work\fountaintrade`). Ékezetes útvonalon (pl. `C:\Users\Felhasználó\...`) a PHP és a bind mount hibázott. A T3 Code worktree-i (`C:\Users\<felhasználó>\.t3\worktrees\...`) ettől eltérhetnek; ott is minden a konténerben fut, a gazdagépen PHP-t futtatni tilos (lásd [`docs/t3-code.md`](docs/t3-code.md)).
 
 ## Első indítás
 
@@ -23,9 +23,21 @@ docker compose exec app php artisan migrate
 docker compose run --rm boost
 ```
 
-Az utolsó lépés a Laravel Boost irányelveit és skilljeit generálja az AI-ügynököknek (lásd lent); friss klónban és minden új worktree-ben kell.
+Az utolsó lépés a Laravel Boost irányelveit és skilljeit generálja az AI-ügynököknek (lásd lent); friss klónban kell. Új git worktree-ben a fenti lépések helyett `bash scripts/worktree-setup.sh` (lásd „Worktree-k”).
 
 Ezután az alkalmazás a <http://localhost:8080> címen érhető el.
+
+## Worktree-k (T3 Code, több ügynök)
+
+Párhuzamos munkához (egy ügynök = egy modul = egy ág = egy worktree) minden worktree saját compose-projektet, volume-okat és portokat kap:
+
+```sh
+bash scripts/worktree-setup.sh        # .env egyedi COMPOSE_PROJECT_NAME-mel és szabad portokkal, composer install, npm ci, APP_KEY, Boost
+bash scripts/worktree-setup.sh --up   # ugyanez, plusz a saját stack (app, web) és migráció, hogy a Boost MCP csatlakozhasson
+bash scripts/worktree-teardown.sh     # a worktree compose-projektjének leállítása és a volume-ok törlése (a fő példányban nem fut)
+```
+
+Windows PowerShellből: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\worktree-setup.ps1`. A portkiosztás, a T3 Code projekt-szkript és az ismert korlátok: [`docs/t3-code.md`](docs/t3-code.md).
 
 A `vendor/` és a `node_modules/` nevesített Docker volume-ban van (nem a gazdagép mappájában), mert a Windows bind mount nagyon lassú. A `composer` és az `npm` parancsokat ezért mindig a konténerben futtasd.
 
