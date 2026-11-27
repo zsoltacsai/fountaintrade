@@ -1,6 +1,6 @@
 ---
 name: ft-handoff
-description: "FountainTrade: munkamenet kezdése és átadása. A központi (AGENTS.md) és a modul-szintű átadási napló formátuma, CHANGELOG, conventional commit, nincs AI-hivatkozás a commitban és a PR-leírásban, PR-alapú munka a védett main ágra, CI Gate. Használd munkamenet elején és végén, commit, push és PR előtt."
+description: "FountainTrade: munkamenet kezdése és átadása. A központi (docs/handoff-log.md) és a modul-szintű átadási napló formátuma, worktree-előkészítés (scripts/worktree-setup.sh), CHANGELOG, conventional commit, nincs AI-hivatkozás a commitban és a PR-leírásban, PR-alapú munka a védett main ágra, CI Gate. Használd munkamenet elején és végén, commit, push és PR előtt."
 ---
 
 # Átadás, napló, commit, PR
@@ -9,14 +9,15 @@ A Claude és a Codex ugyanazt a naplót olvassa és írja. A szabályok forrása
 
 ## Munkamenet elején
 
-1. Olvasd el a gyökér `AGENTS.md`-t, az „Átadási napló” utolsó bejegyzéseit és az érintett modul `modules/<Modul>/AGENTS.md`-jét.
+1. Olvasd el a gyökér `AGENTS.md`-t, a `docs/handoff-log.md` utolsó bejegyzéseit és az érintett modul `modules/<Modul>/AGENTS.md`-jét.
 2. Nézd meg, hogy a kért dolog nincs-e már kész (napló, `CHANGELOG.md`, `README.md`, `git log`). A naplóban szereplő javítást ne írd felül.
 3. A terv érintett pontjai: `docs/fountaintrade-plan.md`.
 4. Új ág a friss `origin/main`-ből: `git fetch origin`, majd `git switch -c <ág> origin/main`. Modulmunka ága: `module/<modul>/<feladat>`; más munka: `feat/...`, `fix/...`, `docs/...`, `build/...`.
+5. Új worktree-ben (pl. T3 Code-szál) először: `bash scripts/worktree-setup.sh` (saját `.env`, compose-projekt és portok, függőségek, Boost-skillek); MCP-hez `--up`. A worktree törlése előtt: `bash scripts/worktree-teardown.sh`. Részletek: `docs/t3-code.md`.
 
 ## Átadási napló
 
-Helye: a gyökér `AGENTS.md` „Átadási napló” szakasza (a teljes rendszert érintő munka), és ha modult érintett, a modul `AGENTS.md`-jének „Átadási napló” szakasza is. **Újabb bejegyzés legfelülre.** Magyarul.
+Helye: a `docs/handoff-log.md` (a teljes rendszert érintő munka), és ha modult érintett, a modul `AGENTS.md`-jének „Átadási napló” szakasza is. **Újabb bejegyzés legfelülre** (a fájl bevezetője alá). Magyarul. A gyökér `AGENTS.md`-be napló nem kerül: a Codex abból csak 32 KiB-ot olvas (`project_doc_max_bytes`).
 
 ```markdown
 ### 2026-11-28, Codex, Catalog: termékváz (3.1)
@@ -45,7 +46,7 @@ Modulmunka végén ezek is frissülnek: a modul `CHANGELOG.md`-je, a modul `AGEN
 - A `main` védett: közvetlenül nem pusholsz rá, csak PR-rel, és csak zöld **`CI Gate`**-tel olvad be (a `CI Gate` a `lint`, `static`, `tests`, `frontend` jobok összesítője).
 - `git push -u origin <ág>`, majd `gh pr create --base main`. A PR címe conventional commit formájú, a leírása magyarul: mi készült, mi van kipróbálva (parancs és eredmény), mi nincs kipróbálva. **A PR-leírásban sincs AI-hivatkozás.**
 - Várd meg a CI-t (self-hosted runner, `docs/ci-runner.md`): `gh pr checks <szám>`. Ha piros, javítsd ugyanazon az ágon. A PR-t csak akkor olvaszd be, ha erre kifejezett kérés van.
-- Ha az `AGENTS.md` naplójában ütközés van egy másik, közben beolvadt PR-rel: `git fetch origin`, `git rebase origin/main`, a bejegyzéseket dátum szerint, mindkettőt megtartva rakd sorba (újabb felül), majd `git push --force-with-lease`.
+- Ha a `docs/handoff-log.md`-ben ütközés van egy másik, közben beolvadt PR-rel: `git fetch origin`, `git rebase origin/main`, a bejegyzéseket dátum szerint, mindkettőt megtartva rakd sorba (újabb felül), majd `git push --force-with-lease`.
 
 ## Jelentés a tulajdonosnak
 
