@@ -79,8 +79,12 @@ export default defineConfig({
         singleAttributePerLine: false,
         htmlWhitespaceSensitivity: 'css',
         ignorePatterns: [
+            '**/*.md',
             '.github/**',
+            'compose*.yaml',
             'composer.json',
+            'modules/**',
+            'pint.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
         ],
