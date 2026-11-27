@@ -31,12 +31,14 @@ x-app: &app
         MAIL_USERNAME: "${MAIL_USERNAME:-}"
         MAIL_PASSWORD: "${MAIL_PASSWORD:-}"
         MAIL_FROM_ADDRESS: "${MAIL_FROM_ADDRESS:-}"
-        FILESYSTEM_DISK: "${FILESYSTEM_DISK:-local}"
-        AWS_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID:-}"
-        AWS_SECRET_ACCESS_KEY: "${AWS_SECRET_ACCESS_KEY:-}"
-        AWS_DEFAULT_REGION: "${AWS_DEFAULT_REGION:-}"
-        AWS_BUCKET: "${AWS_BUCKET:-}"
-        AWS_ENDPOINT: "${AWS_ENDPOINT:-}"
+        FILESYSTEM_DISK: "${FILESYSTEM_DISK:-s3}"
+        AWS_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID is required}"
+        AWS_SECRET_ACCESS_KEY: "${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY is required}"
+        AWS_DEFAULT_REGION: "${AWS_DEFAULT_REGION:?AWS_DEFAULT_REGION is required}"
+        AWS_BUCKET: "${AWS_BUCKET:?AWS_BUCKET is required}"
+        AWS_ENDPOINT: "${AWS_ENDPOINT:?AWS_ENDPOINT is required}"
+        AWS_USE_PATH_STYLE_ENDPOINT: "${AWS_USE_PATH_STYLE_ENDPOINT:-false}"
+        AWS_URL: "${AWS_URL:-}"
     volumes:
         - app-storage:/var/www/html/storage/app
     depends_on:
