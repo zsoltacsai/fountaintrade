@@ -1,0 +1,220 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Modules;
+
+use App\Modules\InvalidModuleManifest;
+use App\Modules\ModuleManager;
+use FountainTrade\Core\Providers\CoreServiceProvider;
+use Illuminate\Filesystem\Filesystem;
+use OutOfBoundsException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use stdClass;
+
+final class ModuleManagerTest extends TestCase
+{
+    private string $root;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->root = sys_get_temp_dir().DIRECTORY_SEPARATOR.'ft-modules-'.bin2hex(random_bytes(6));
+        mkdir($this->root, 0777, true);
+    }
+
+    protected function tearDown(): void
+    {
+        (new Filesystem)->deleteDirectory($this->root);
+
+        parent::tearDown();
+    }
+
+    public function test_missing_modules_directory_yields_no_modules(): void
+    {
+        $this->assertSame([], (new ModuleManager($this->root.'/missing'))->all());
+    }
+
+    public function test_valid_modules_are_loaded_in_dependency_order(): void
+    {
+        $this->module('Invoicing', [
+            'name' => 'invoicing',
+            'version' => '2.0.0',
+            'requires' => ['core' => '^2.0', 'catalog' => '^2.1'],
+            'permissions' => ['invoicing.issue', 'invoicing.storno'],
+            'plans' => ['basic', 'marketplace'],
+        ]);
+        $this->module('Catalog', ['name' => 'catalog', 'version' => '2.1.3', 'requires' => ['core' => '^2.0']]);
+        $this->module('Core', [
+            'name' => 'core',
+            'version' => '2.0.0',
+            'providers' => [CoreServiceProvider::class],
+        ], composerVersion: '2.0.0');
+
+        $manager = new ModuleManager($this->root);
+
+        $this->assertSame(['core', 'catalog', 'invoicing'], array_keys($manager->all()));
+        $this->assertSame([CoreServiceProvider::class], $manager->providers());
+        $this->assertSame(['invoicing.issue', 'invoicing.storno'], $manager->get('invoicing')->permissions);
+        $this->assertSame(['basic', 'marketplace'], $manager->get('invoicing')->plans);
+    }
+
+    public function test_settings_and_navigation_files_are_resolved(): void
+    {
+        $path = $this->module('Catalog', [
+            'name' => 'catalog',
+            'version' => '2.0.0',
+            'settings' => 'settings.schema.json',
+            'navigation' => 'navigation.json',
+        ]);
+        file_put_contents($path.'/settings.schema.json', '{}');
+        file_put_contents($path.'/navigation.json', '[]');
+
+        $catalog = (new ModuleManager($this->root))->get('catalog');
+
+        $this->assertSame('settings.schema.json', $catalog->settings);
+        $this->assertSame('navigation.json', $catalog->navigation);
+    }
+
+    public function test_unknown_module_lookup_fails(): void
+    {
+        $this->expectException(OutOfBoundsException::class);
+
+        (new ModuleManager($this->root))->get('core');
+    }
+
+    /**
+     * @return iterable<string, array{0: string|array<mixed>, 1: string}>
+     */
+    public static function invalidManifests(): iterable
+    {
+        yield 'malformed json' => ['{"name": "core",', 'malformed JSON'];
+        yield 'json list root' => ['[1, 2]', 'the root must be a JSON object'];
+        yield 'missing name' => [['version' => '2.0.0'], '"name" must be a lowercase kebab-case string'];
+        yield 'invalid name' => [['name' => 'Core Module', 'version' => '2.0.0'], '"name" must be a lowercase kebab-case string'];
+        yield 'missing version' => [['name' => 'core'], '"version" must be a semantic version'];
+        yield 'invalid version' => [['name' => 'core', 'version' => 'v2'], '"version" must be a semantic version'];
+        yield 'unknown key' => [['name' => 'core', 'version' => '2.0.0', 'enabled' => true], 'unknown keys: enabled'];
+        yield 'requires as list' => [['name' => 'core', 'version' => '2.0.0', 'requires' => ['catalog']], '"requires" must be an object'];
+        yield 'requires itself' => [['name' => 'core', 'version' => '2.0.0', 'requires' => ['core' => '^2.0']], 'a module cannot require itself'];
+        yield 'permissions not strings' => [['name' => 'core', 'version' => '2.0.0', 'permissions' => [1]], '"permissions" must be a list of non-empty strings'];
+        yield 'duplicate plans' => [['name' => 'core', 'version' => '2.0.0', 'plans' => ['basic', 'basic']], '"plans" contains duplicates'];
+        yield 'missing settings file' => [['name' => 'core', 'version' => '2.0.0', 'settings' => 'settings.schema.json'], '"settings" points to a missing file'];
+        yield 'settings outside module' => [['name' => 'core', 'version' => '2.0.0', 'settings' => '../secret.json'], '"settings" must be a relative file path inside the module'];
+        yield 'missing provider class' => [['name' => 'core', 'version' => '2.0.0', 'providers' => ['App\\Missing\\Provider']], 'provider [App\\Missing\\Provider] does not exist'];
+        yield 'provider not a service provider' => [['name' => 'core', 'version' => '2.0.0', 'providers' => [stdClass::class]], 'must extend'];
+    }
+
+    /**
+     * @param  string|array<mixed>  $manifest
+     */
+    #[DataProvider('invalidManifests')]
+    public function test_invalid_manifest_is_rejected(string|array $manifest, string $message): void
+    {
+        $this->module('Core', $manifest);
+
+        $this->expectException(InvalidModuleManifest::class);
+        $this->expectExceptionMessage($message);
+
+        (new ModuleManager($this->root))->all();
+    }
+
+    public function test_directory_without_manifest_is_rejected(): void
+    {
+        mkdir($this->root.'/Orphan');
+
+        $this->expectException(InvalidModuleManifest::class);
+        $this->expectExceptionMessage('every module directory must contain a module.json');
+
+        (new ModuleManager($this->root))->all();
+    }
+
+    public function test_duplicate_module_names_are_rejected(): void
+    {
+        $this->module('Core', ['name' => 'core', 'version' => '2.0.0']);
+        $this->module('CoreCopy', ['name' => 'core', 'version' => '2.0.1']);
+
+        $this->expectException(InvalidModuleManifest::class);
+        $this->expectExceptionMessage('module name [core] is already used');
+
+        (new ModuleManager($this->root))->all();
+    }
+
+    public function test_missing_dependency_is_rejected(): void
+    {
+        $this->module('Invoicing', ['name' => 'invoicing', 'version' => '2.0.0', 'requires' => ['core' => '^2.0']]);
+
+        $this->expectException(InvalidModuleManifest::class);
+        $this->expectExceptionMessage('required module [core] is not installed');
+
+        (new ModuleManager($this->root))->all();
+    }
+
+    public function test_unsatisfied_dependency_version_is_rejected(): void
+    {
+        $this->module('Core', ['name' => 'core', 'version' => '1.9.0']);
+        $this->module('Invoicing', ['name' => 'invoicing', 'version' => '2.0.0', 'requires' => ['core' => '^2.0']]);
+
+        $this->expectException(InvalidModuleManifest::class);
+        $this->expectExceptionMessage('requires [core ^2.0] but version 1.9.0 is installed');
+
+        (new ModuleManager($this->root))->all();
+    }
+
+    public function test_invalid_dependency_constraint_is_rejected(): void
+    {
+        $this->module('Core', ['name' => 'core', 'version' => '2.0.0']);
+        $this->module('Invoicing', ['name' => 'invoicing', 'version' => '2.0.0', 'requires' => ['core' => 'not a constraint']]);
+
+        $this->expectException(InvalidModuleManifest::class);
+        $this->expectExceptionMessage('"requires.core" has an invalid constraint');
+
+        (new ModuleManager($this->root))->all();
+    }
+
+    public function test_circular_dependencies_are_rejected(): void
+    {
+        $this->module('Alpha', ['name' => 'alpha', 'version' => '2.0.0', 'requires' => ['beta' => '^2.0']]);
+        $this->module('Beta', ['name' => 'beta', 'version' => '2.0.0', 'requires' => ['alpha' => '^2.0']]);
+
+        $this->expectException(InvalidModuleManifest::class);
+        $this->expectExceptionMessage('circular dependency: alpha -> beta -> alpha');
+
+        (new ModuleManager($this->root))->all();
+    }
+
+    public function test_composer_version_mismatch_is_rejected(): void
+    {
+        $this->module('Core', ['name' => 'core', 'version' => '2.0.0'], composerVersion: '2.0.1');
+
+        $this->expectException(InvalidModuleManifest::class);
+        $this->expectExceptionMessage('version 2.0.0 does not match composer.json version 2.0.1');
+
+        (new ModuleManager($this->root))->all();
+    }
+
+    /**
+     * @param  string|array<mixed>  $manifest
+     */
+    private function module(string $directory, string|array $manifest, ?string $composerVersion = null): string
+    {
+        $path = $this->root.DIRECTORY_SEPARATOR.$directory;
+        mkdir($path, 0777, true);
+
+        file_put_contents(
+            $path.'/module.json',
+            is_string($manifest) ? $manifest : json_encode($manifest, JSON_THROW_ON_ERROR),
+        );
+
+        if ($composerVersion !== null) {
+            file_put_contents($path.'/composer.json', json_encode([
+                'name' => 'fountaintrade/module-'.strtolower($directory),
+                'version' => $composerVersion,
+            ], JSON_THROW_ON_ERROR));
+        }
+
+        return $path;
+    }
+}

@@ -1,0 +1,239 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules;
+
+use Illuminate\Support\ServiceProvider;
+use JsonException;
+
+final readonly class ModuleManifest
+{
+    private const string NAME_PATTERN = '/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/';
+
+    private const string VERSION_PATTERN = '/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/';
+
+    private const array KNOWN_KEYS = [
+        'name', 'version', 'description', 'requires', 'provides', 'permissions',
+        'plans', 'settings', 'navigation', 'providers',
+    ];
+
+    /**
+     * @param  array<string, string>  $requires
+     * @param  list<string>  $provides
+     * @param  list<string>  $permissions
+     * @param  list<string>  $plans
+     * @param  list<class-string<ServiceProvider>>  $providers
+     */
+    public function __construct(
+        public string $name,
+        public string $version,
+        public string $path,
+        public string $description = '',
+        public array $requires = [],
+        public array $provides = [],
+        public array $permissions = [],
+        public array $plans = [],
+        public ?string $settings = null,
+        public ?string $navigation = null,
+        public array $providers = [],
+    ) {}
+
+    public static function fromFile(string $file): self
+    {
+        if (! is_file($file)) {
+            throw InvalidModuleManifest::at($file, 'file not found');
+        }
+
+        try {
+            $data = json_decode((string) file_get_contents($file), true, 32, JSON_THROW_ON_ERROR);
+        } catch (JsonException $exception) {
+            throw InvalidModuleManifest::at($file, 'malformed JSON ('.$exception->getMessage().')');
+        }
+
+        if (! is_array($data) || ($data !== [] && array_is_list($data))) {
+            throw InvalidModuleManifest::at($file, 'the root must be a JSON object');
+        }
+
+        $manifest = self::fromArray($data, dirname($file), $file);
+
+        self::assertComposerVersionMatches($manifest, $file);
+
+        return $manifest;
+    }
+
+    private static function assertComposerVersionMatches(self $manifest, string $source): void
+    {
+        $composerFile = $manifest->path.DIRECTORY_SEPARATOR.'composer.json';
+
+        if (! is_file($composerFile)) {
+            return;
+        }
+
+        try {
+            $composer = json_decode((string) file_get_contents($composerFile), true, 32, JSON_THROW_ON_ERROR);
+        } catch (JsonException $exception) {
+            throw InvalidModuleManifest::at($source, 'the module composer.json is malformed ('.$exception->getMessage().')');
+        }
+
+        $composerVersion = is_array($composer) ? ($composer['version'] ?? null) : null;
+
+        if ($composerVersion !== null && $composerVersion !== $manifest->version) {
+            throw InvalidModuleManifest::at($source, sprintf(
+                'version %s does not match composer.json version %s',
+                $manifest->version,
+                is_scalar($composerVersion) ? (string) $composerVersion : get_debug_type($composerVersion),
+            ));
+        }
+    }
+
+    /**
+     * @param  array<mixed>  $data
+     */
+    public static function fromArray(array $data, string $path, ?string $source = null): self
+    {
+        $source ??= $path.DIRECTORY_SEPARATOR.'module.json';
+
+        $unknown = array_diff(array_keys($data), self::KNOWN_KEYS);
+
+        if ($unknown !== []) {
+            throw InvalidModuleManifest::at($source, 'unknown keys: '.implode(', ', $unknown));
+        }
+
+        $name = $data['name'] ?? null;
+
+        if (! is_string($name) || preg_match(self::NAME_PATTERN, $name) !== 1) {
+            throw InvalidModuleManifest::at($source, '"name" must be a lowercase kebab-case string');
+        }
+
+        $version = $data['version'] ?? null;
+
+        if (! is_string($version) || preg_match(self::VERSION_PATTERN, $version) !== 1) {
+            throw InvalidModuleManifest::at($source, '"version" must be a semantic version (e.g. 2.0.0)');
+        }
+
+        $description = $data['description'] ?? '';
+
+        if (! is_string($description)) {
+            throw InvalidModuleManifest::at($source, '"description" must be a string');
+        }
+
+        return new self(
+            name: $name,
+            version: $version,
+            path: $path,
+            description: $description,
+            requires: self::requires($data['requires'] ?? [], $name, $source),
+            provides: self::stringList($data, 'provides', $source),
+            permissions: self::stringList($data, 'permissions', $source),
+            plans: self::stringList($data, 'plans', $source),
+            settings: self::moduleFile($data, 'settings', $path, $source),
+            navigation: self::moduleFile($data, 'navigation', $path, $source),
+            providers: self::providers($data, $source),
+        );
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function requires(mixed $requires, string $name, string $source): array
+    {
+        if (! is_array($requires) || ($requires !== [] && array_is_list($requires))) {
+            throw InvalidModuleManifest::at($source, '"requires" must be an object of module name => version constraint');
+        }
+
+        $result = [];
+
+        foreach ($requires as $module => $constraint) {
+            if (! is_string($module) || preg_match(self::NAME_PATTERN, $module) !== 1) {
+                throw InvalidModuleManifest::at($source, '"requires" contains an invalid module name');
+            }
+
+            if ($module === $name) {
+                throw InvalidModuleManifest::at($source, 'a module cannot require itself');
+            }
+
+            if (! is_string($constraint) || trim($constraint) === '') {
+                throw InvalidModuleManifest::at($source, sprintf('"requires.%s" must be a version constraint string', $module));
+            }
+
+            $result[$module] = $constraint;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<mixed>  $data
+     * @return list<string>
+     */
+    private static function stringList(array $data, string $key, string $source): array
+    {
+        $value = $data[$key] ?? [];
+
+        if (! is_array($value) || ! array_is_list($value)) {
+            throw InvalidModuleManifest::at($source, sprintf('"%s" must be a list of strings', $key));
+        }
+
+        $items = [];
+
+        foreach ($value as $item) {
+            if (! is_string($item) || $item === '') {
+                throw InvalidModuleManifest::at($source, sprintf('"%s" must be a list of non-empty strings', $key));
+            }
+
+            $items[] = $item;
+        }
+
+        if (count($items) !== count(array_unique($items))) {
+            throw InvalidModuleManifest::at($source, sprintf('"%s" contains duplicates', $key));
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param  array<mixed>  $data
+     */
+    private static function moduleFile(array $data, string $key, string $path, string $source): ?string
+    {
+        $value = $data[$key] ?? null;
+
+        if ($value === null) {
+            return null;
+        }
+
+        if (! is_string($value) || $value === '' || str_contains($value, '..') || str_starts_with($value, '/')) {
+            throw InvalidModuleManifest::at($source, sprintf('"%s" must be a relative file path inside the module', $key));
+        }
+
+        if (! is_file($path.DIRECTORY_SEPARATOR.$value)) {
+            throw InvalidModuleManifest::at($source, sprintf('"%s" points to a missing file [%s]', $key, $value));
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param  array<mixed>  $data
+     * @return list<class-string<ServiceProvider>>
+     */
+    private static function providers(array $data, string $source): array
+    {
+        $providers = [];
+
+        foreach (self::stringList($data, 'providers', $source) as $provider) {
+            if (! class_exists($provider)) {
+                throw InvalidModuleManifest::at($source, sprintf('provider [%s] does not exist', $provider));
+            }
+
+            if (! is_subclass_of($provider, ServiceProvider::class)) {
+                throw InvalidModuleManifest::at($source, sprintf('provider [%s] must extend %s', $provider, ServiceProvider::class));
+            }
+
+            $providers[] = $provider;
+        }
+
+        return $providers;
+    }
+}

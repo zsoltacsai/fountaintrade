@@ -1,0 +1,12 @@
+{
+    "name": "core",
+    "version": "2.0.0",
+    "description": "Tenants, users, roles, authentication, entitlements, audit, notifications and money.",
+    "requires": {},
+    "provides": [],
+    "permissions": [],
+    "plans": [],
+    "providers": [
+        "FountainTrade\\Core\\Providers\\CoreServiceProvider"
+    ]
+}

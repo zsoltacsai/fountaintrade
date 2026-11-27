@@ -10,6 +10,8 @@
     "license": "proprietary",
     "require": {
         "php": "^8.5",
+        "composer/semver": "^3.4",
+        "fountaintrade/module-core": "^2.0",
         "inertiajs/inertia-laravel": "^3.0",
         "laravel/fortify": "^1.37.2",
         "laravel/framework": "^13.17",
@@ -35,7 +37,8 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Tests\\": "tests/"
+            "Tests\\": "tests/",
+            "FountainTrade\\Core\\Tests\\": "modules/Core/tests/"
         }
     },
     "scripts": {
@@ -108,5 +111,15 @@
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "repositories": [
+        {
+            "name": "modules",
+            "type": "path",
+            "url": "modules/*",
+            "options": {
+                "symlink": true
+            }
+        }
+    ]
 }
