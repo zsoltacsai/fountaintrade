@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Deploy;
 
+use InvalidArgumentException;
+
 final readonly class ContractPolicy
 {
     public const int MINIMUM_RELEASES_AFTER_UNUSED = 2;
@@ -49,7 +51,8 @@ final readonly class ContractPolicy
         $floor = null;
 
         foreach ($appliedUnusedSince as $unusedSince) {
-            $candidate = $manifest->next($unusedSince) ?? $unusedSince;
+            $candidate = $manifest->next($unusedSince)
+                ?? throw new InvalidArgumentException("The release manifest has no release after UnusedSince {$unusedSince->value}; the rollback floor (N+1) is unknown");
 
             if ($floor === null || $candidate->compare($floor) > 0) {
                 $floor = $candidate;

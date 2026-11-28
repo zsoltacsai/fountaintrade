@@ -49,19 +49,27 @@ final readonly class ReleaseManifest
         return new self($versions);
     }
 
-    public function including(SemanticVersion $installed): self
+    public function with(SemanticVersion $release): self
     {
-        if ($this->position($installed) !== null) {
+        if ($this->position($release) !== null) {
             return $this;
         }
 
         $last = $this->releases === [] ? null : $this->releases[array_key_last($this->releases)];
 
-        if ($last !== null && $last->compare($installed) >= 0) {
-            throw new InvalidArgumentException("The installed version {$installed->value} is not in the release manifest");
+        if ($last !== null && $last->compare($release) >= 0) {
+            throw new InvalidArgumentException("{$release->value} is not newer than the last release {$last->value}");
         }
 
-        return new self([...$this->releases, $installed]);
+        return new self([...$this->releases, $release]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function versions(): array
+    {
+        return array_map(static fn (SemanticVersion $release): string => $release->value, $this->releases);
     }
 
     public function position(SemanticVersion $version): ?int

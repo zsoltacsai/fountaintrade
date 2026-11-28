@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Deploy;
 
 use App\Deploy\ContractMigrations;
+use App\Deploy\ContractMigrationShape;
 use App\Deploy\DestructiveMigrationGuard;
 use Illuminate\Filesystem\Filesystem;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -55,13 +56,9 @@ final class MigrationPlacementTest extends TestCase
     #[DataProvider('expandMigrations')]
     public function test_an_expand_migration_has_no_destructive_statement(string $path): void
     {
-        $statements = $this->app->make(DestructiveMigrationGuard::class)->analyse($path);
-        $destructive = array_filter(
-            $statements,
-            static fn (string $statement): bool => $statement === DestructiveMigrationGuard::UNANALYSABLE || DestructiveMigrationGuard::isDestructive($statement),
-        );
+        $guard = $this->app->make(DestructiveMigrationGuard::class);
 
-        $this->assertSame([], array_values($destructive), 'Destructive statements belong to a marked migration in the contract folder.');
+        $this->assertSame([], $guard->destructiveStatements($guard->analyse($path)), 'Destructive statements belong to a marked migration in the contract folder.');
     }
 
     #[DataProvider('expandMigrations')]
@@ -80,11 +77,13 @@ final class MigrationPlacementTest extends TestCase
         $unmarked = [];
 
         foreach (self::contractMigrations() as $name => [$path]) {
-            if (in_array(DestructiveMigrationGuard::UNANALYSABLE, $guard->analyse($path), true) || $contracts->marking($path) === null) {
+            $statements = $guard->analyse($path);
+
+            if (in_array(DestructiveMigrationGuard::UNANALYSABLE, $statements, true) || $contracts->marking($path) === null || ContractMigrationShape::problem($statements) !== null) {
                 $unmarked[] = $name;
             }
         }
 
-        $this->assertSame([], $unmarked, 'A contract migration needs #[UnusedSince("X.Y.Z")] and must be an anonymous Migration class.');
+        $this->assertSame([], $unmarked, 'A contract migration needs #[UnusedSince("X.Y.Z")], must be an anonymous Migration class and must remove exactly one element idempotently.');
     }
 }

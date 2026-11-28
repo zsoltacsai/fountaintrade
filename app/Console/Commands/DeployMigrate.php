@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Deploy\ContractDecision;
 use App\Deploy\ContractMigrations;
+use App\Deploy\ContractMigrationShape;
 use App\Deploy\ContractPhase;
 use App\Deploy\ContractPolicy;
 use App\Deploy\ContractStatus;
@@ -21,6 +22,8 @@ use Throwable;
 final class DeployMigrate extends Command
 {
     public const int REFUSED = 3;
+
+    public const int MANIFEST_INCOMPLETE = 4;
 
     protected $signature = 'ft:migrate
         {--check : Only analyse the pending migrations}
@@ -96,7 +99,7 @@ final class DeployMigrate extends Command
         $refused = array_filter($decisions, static fn (ContractDecision $decision): bool => $decision->status === ContractStatus::Refused);
 
         if ($refused !== []) {
-            $this->components->error('Contract phase refused: every contract migration needs #[UnusedSince] and must be analysable.');
+            $this->components->error('Contract phase refused: every contract migration needs #[UnusedSince], must be analysable and must remove exactly one element idempotently.');
             $this->report($refused);
 
             return self::REFUSED;
@@ -106,13 +109,31 @@ final class DeployMigrate extends Command
 
         if (! $withoutReleasePolicy) {
             try {
-                [$manifest, $policy] = $this->policy();
+                [$manifest, $installed, $rollbackTarget] = $this->releaseContext();
             } catch (InvalidArgumentException $exception) {
                 $this->components->error($exception->getMessage());
 
                 return self::INVALID;
             }
 
+            $applied = $this->appliedMarkings($contracts);
+            $missing = $decisions === [] && $applied === [] ? [] : self::missingReleases($manifest, [
+                $installed,
+                $rollbackTarget,
+                ...array_values(array_filter(array_map(static fn (ContractDecision $decision): ?SemanticVersion => $decision->unusedSince, $decisions))),
+                ...$applied,
+            ]);
+
+            if ($missing !== []) {
+                $this->report($decisions);
+                $this->components->error('The release manifest is incomplete; no contract migration runs until it lists: '.implode(', ', $missing));
+                $this->line('manifest incomplete: '.implode(', ', $missing));
+                $this->line('due: 0');
+
+                return self::MANIFEST_INCOMPLETE;
+            }
+
+            $policy = new ContractPolicy($manifest, $installed, $rollbackTarget);
             $decisions = array_map(
                 static fn (ContractDecision $decision): ContractDecision => $policy->decide($decision->migration, $decision->path, $decision->unusedSince ?? SemanticVersion::parse('0.0.0')),
                 $decisions,
@@ -129,9 +150,7 @@ final class DeployMigrate extends Command
         $this->line(sprintf('due: %d', count($due)));
 
         if ($this->option('check') === true || $due === []) {
-            $this->reportFloor($manifest, $contracts);
-
-            return self::SUCCESS;
+            return $this->reportFloor($manifest, $contracts) ? self::SUCCESS : self::MANIFEST_INCOMPLETE;
         }
 
         $migrator->setOutput($this->output);
@@ -147,9 +166,7 @@ final class DeployMigrate extends Command
             return self::FAILURE;
         }
 
-        $this->reportFloor($manifest, $contracts);
-
-        return self::SUCCESS;
+        return $this->reportFloor($manifest, $contracts) ? self::SUCCESS : self::MANIFEST_INCOMPLETE;
     }
 
     /**
@@ -160,16 +177,21 @@ final class DeployMigrate extends Command
         $decisions = [];
 
         foreach ($contracts->pending() as $migration => $path) {
-            if (in_array(DestructiveMigrationGuard::UNANALYSABLE, $guard->analyse($path), true)) {
+            $statements = $guard->analyse($path);
+
+            if (in_array(DestructiveMigrationGuard::UNANALYSABLE, $statements, true)) {
                 $decisions[] = new ContractDecision($migration, $path, ContractStatus::Refused, DestructiveMigrationGuard::UNANALYSABLE);
 
                 continue;
             }
 
             $unusedSince = $contracts->marking($path);
+            $shapeProblem = ContractMigrationShape::problem($statements);
 
             if ($unusedSince === null) {
                 $decisions[] = new ContractDecision($migration, $path, ContractStatus::Refused, 'missing or invalid #[UnusedSince(\'X.Y.Z\')]');
+            } elseif ($shapeProblem !== null) {
+                $decisions[] = new ContractDecision($migration, $path, ContractStatus::Refused, $shapeProblem);
             } else {
                 $decisions[] = new ContractDecision($migration, $path, ContractStatus::Due, "UnusedSince {$unusedSince->value}", $unusedSince);
             }
@@ -179,9 +201,9 @@ final class DeployMigrate extends Command
     }
 
     /**
-     * @return array{ReleaseManifest, ContractPolicy}
+     * @return array{ReleaseManifest, SemanticVersion, SemanticVersion}
      */
-    private function policy(): array
+    private function releaseContext(): array
     {
         $installed = (string) $this->option('installed');
         $rollbackTarget = (string) $this->option('rollback-target');
@@ -190,10 +212,46 @@ final class DeployMigrate extends Command
             throw new InvalidArgumentException('The contract phase needs --installed and --rollback-target as semantic versions (or --all outside production).');
         }
 
-        $installedVersion = SemanticVersion::parse($installed);
-        $manifest = ReleaseManifest::fromFile((string) config('deploy.release_manifest'))->including($installedVersion);
+        return [
+            ReleaseManifest::fromFile((string) config('deploy.release_manifest')),
+            SemanticVersion::parse($installed),
+            SemanticVersion::parse($rollbackTarget),
+        ];
+    }
 
-        return [$manifest, new ContractPolicy($manifest, $installedVersion, SemanticVersion::parse($rollbackTarget))];
+    /**
+     * @param  list<SemanticVersion>  $versions
+     * @return list<string>
+     */
+    private static function missingReleases(ReleaseManifest $manifest, array $versions): array
+    {
+        $missing = [];
+
+        foreach ($versions as $version) {
+            if ($manifest->position($version) === null) {
+                $missing[$version->value] = $version->value;
+            }
+        }
+
+        return array_values($missing);
+    }
+
+    /**
+     * @return list<SemanticVersion>
+     */
+    private function appliedMarkings(ContractMigrations $contracts): array
+    {
+        $applied = [];
+
+        foreach ($contracts->applied() as $path) {
+            $unusedSince = $contracts->marking($path);
+
+            if ($unusedSince !== null) {
+                $applied[] = $unusedSince;
+            }
+        }
+
+        return $applied;
     }
 
     /**
@@ -206,26 +264,25 @@ final class DeployMigrate extends Command
         }
     }
 
-    private function reportFloor(?ReleaseManifest $manifest, ContractMigrations $contracts): void
+    private function reportFloor(?ReleaseManifest $manifest, ContractMigrations $contracts): bool
     {
         if ($manifest === null) {
-            return;
+            return true;
         }
 
-        $applied = [];
+        try {
+            $floor = ContractPolicy::rollbackFloor($manifest, $this->appliedMarkings($contracts));
+        } catch (InvalidArgumentException $exception) {
+            $this->components->error($exception->getMessage());
+            $this->line('manifest incomplete: '.$exception->getMessage());
 
-        foreach ($contracts->applied() as $path) {
-            $unusedSince = $contracts->marking($path);
-
-            if ($unusedSince !== null) {
-                $applied[] = $unusedSince;
-            }
+            return false;
         }
-
-        $floor = ContractPolicy::rollbackFloor($manifest, $applied);
 
         if ($floor !== null) {
             $this->line("rollback floor: {$floor->value}");
         }
+
+        return true;
     }
 }

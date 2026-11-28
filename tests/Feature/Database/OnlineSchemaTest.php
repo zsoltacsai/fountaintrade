@@ -13,6 +13,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -139,6 +140,47 @@ final class OnlineSchemaTest extends TestCase
             $table->create();
             $table->id();
         });
+    }
+
+    public function test_drops_are_idempotent(): void
+    {
+        $statements = OnlineSchema::statements(DB::connection(), self::TABLE, function (Blueprint $table): void {
+            $table->dropColumn('note');
+            $table->dropIndex(['tenant_id']);
+        }, OnlineAlgorithm::Instant);
+
+        $this->assertStringContainsString('drop column if exists `note`', implode(' ', $statements));
+        $this->assertStringContainsString('drop index if exists `ft_online_probe_tenant_id_index`', implode(' ', $statements));
+
+        OnlineSchema::table(self::TABLE, fn (Blueprint $table) => $table->dropColumn('note'));
+        OnlineSchema::table(self::TABLE, fn (Blueprint $table) => $table->dropColumn('note'));
+
+        $this->assertFalse(Schema::hasColumn(self::TABLE, 'note'));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function unsafeAlterInput(): iterable
+    {
+        yield 'statement separator' => [self::TABLE, 'add `a` int null; drop table users'];
+        yield 'line comment' => [self::TABLE, 'add `a` int null -- x'];
+        yield 'hash comment' => [self::TABLE, 'add `a` int null # x'];
+        yield 'block comment' => [self::TABLE, 'add `a` int /* x */ null'];
+        yield 'backslash' => [self::TABLE, "add `a` varchar(5) default '\\'"];
+        yield 'own algorithm clause' => [self::TABLE, 'add `a` int null, algorithm=copy'];
+        yield 'own lock clause' => [self::TABLE, 'add `a` int null, lock=exclusive'];
+        yield 'unbalanced quote' => [self::TABLE, 'add `a int null'];
+        yield 'empty' => [self::TABLE, ' '];
+        yield 'table name' => ['ft_online_probe`; drop table users; --', 'add `a` int null'];
+    }
+
+    #[DataProvider('unsafeAlterInput')]
+    public function test_raw_alter_input_is_validated(string $table, string $specification): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        OnlineSchema::alter($table, $specification);
     }
 
     public function test_the_destructive_guard_sees_online_drops(): void

@@ -60,15 +60,15 @@ final class ReleaseManifestTest extends TestCase
         ReleaseManifest::fromList(['2.0.1', '2.0.0']);
     }
 
-    public function test_the_installed_version_is_appended_only_after_the_last_release(): void
+    public function test_a_release_is_appended_only_after_the_last_release(): void
     {
         $manifest = ReleaseManifest::fromList(['2.0.0', '2.0.1']);
 
-        $this->assertSame(2, $manifest->including(SemanticVersion::parse('2.0.2'))->position(SemanticVersion::parse('2.0.2')));
-        $this->assertSame(1, $manifest->including(SemanticVersion::parse('2.0.1'))->position(SemanticVersion::parse('2.0.1')));
+        $this->assertSame(['2.0.0', '2.0.1', '2.0.2'], $manifest->with(SemanticVersion::parse('2.0.2'))->versions());
+        $this->assertSame(['2.0.0', '2.0.1'], $manifest->with(SemanticVersion::parse('2.0.1'))->versions());
 
         $this->expectException(InvalidArgumentException::class);
-        $manifest->including(SemanticVersion::parse('2.0.0-rc.1'));
+        $manifest->with(SemanticVersion::parse('2.0.0-rc.1'));
     }
 
     public function test_the_shipped_manifest_is_valid(): void
@@ -93,5 +93,13 @@ final class ReleaseManifestTest extends TestCase
 
         $this->assertNull(ContractPolicy::rollbackFloor($manifest, []));
         $this->assertSame('2.0.3', ContractPolicy::rollbackFloor($manifest, [SemanticVersion::parse('2.0.2'), SemanticVersion::parse('2.0.0')])?->value);
+    }
+
+    public function test_the_rollback_floor_is_never_guessed(): void
+    {
+        $manifest = ReleaseManifest::fromList(['2.0.0', '2.0.1']);
+
+        $this->expectException(InvalidArgumentException::class);
+        ContractPolicy::rollbackFloor($manifest, [SemanticVersion::parse('2.0.1')]);
     }
 }

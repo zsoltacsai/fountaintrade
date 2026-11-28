@@ -111,16 +111,97 @@ final class DeployMigrateContractTest extends TestCase
         $this->assertTrue(DB::table('migrations')->where('migration', self::MIGRATION)->exists());
     }
 
-    public function test_the_installed_version_is_added_to_the_release_list(): void
+    /**
+     * @return iterable<string, array{list<string>, string, string, string, string}>
+     */
+    public static function incompleteManifests(): iterable
     {
-        $this->releases(['2.0.0', '2.0.1', '2.0.2']);
+        yield 'empty manifest' => [[], '2.0.3', '2.0.2', '2.0.1', '2.0.3, 2.0.2, 2.0.1'];
+        yield 'installed release missing' => [['2.0.0', '2.0.1', '2.0.2'], '2.0.3', '2.0.2', '2.0.1', '2.0.3'];
+        yield 'rollback target missing' => [['2.0.0', '2.0.1', '2.0.3'], '2.0.3', '2.0.2', '2.0.1', '2.0.2'];
+        yield 'UnusedSince missing' => [['2.0.0', '2.0.2', '2.0.3'], '2.0.3', '2.0.2', '2.0.1', '2.0.1'];
+    }
+
+    /**
+     * @param  list<string>  $releases
+     */
+    #[DataProvider('incompleteManifests')]
+    public function test_an_incomplete_release_manifest_is_reported_and_runs_nothing(array $releases, string $installed, string $rollbackTarget, string $unusedSince, string $missing): void
+    {
+        $this->releases($releases);
+        $this->addContract(self::MIGRATION, "#[UnusedSince('{$unusedSince}')]");
+
+        $this->artisan('ft:migrate', ['--contract' => true, '--installed' => $installed, '--rollback-target' => $rollbackTarget])
+            ->expectsOutputToContain("manifest incomplete: {$missing}")
+            ->expectsOutputToContain('due: 0')
+            ->assertExitCode(DeployMigrate::MANIFEST_INCOMPLETE);
+
+        $this->assertLegacyColumnKept();
+    }
+
+    public function test_without_contract_migrations_an_empty_manifest_is_not_an_error(): void
+    {
+        $this->releases([]);
+
+        $this->artisan('ft:migrate', ['--contract' => true, '--installed' => '2.0.3', '--rollback-target' => '2.0.2'])
+            ->expectsOutputToContain('due: 0')
+            ->assertSuccessful();
+    }
+
+    public function test_an_applied_contract_without_a_following_release_is_reported(): void
+    {
+        $this->addContract(self::MIGRATION, "#[UnusedSince('2.0.3')]");
+        $this->artisan('ft:migrate', ['--contract' => true, '--all' => true])->assertSuccessful();
+
+        $this->artisan('ft:migrate', ['--contract' => true, '--installed' => '2.0.3', '--rollback-target' => '2.0.2'])
+            ->expectsOutputToContain('no release after UnusedSince 2.0.3')
+            ->assertExitCode(DeployMigrate::MANIFEST_INCOMPLETE);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function badShapes(): iterable
+    {
+        yield 'two columns in one statement' => ["OnlineSchema::table('ft_contract_probe', fn (\$table) => \$table->dropColumn(['legacy', 'current']));", 'found 2 clauses'];
+        yield 'two statements' => ["OnlineSchema::table('ft_contract_probe', fn (\$table) => \$table->dropColumn('legacy')); OnlineSchema::table('ft_contract_probe', fn (\$table) => \$table->dropColumn('current'));", 'found 2 statements'];
+        yield 'a drop that is not idempotent' => ["Schema::table('ft_contract_probe', fn (\$table) => \$table->dropColumn('legacy'));", 'not idempotent'];
+        yield 'a table drop that is not idempotent' => ["Schema::drop('ft_contract_probe');", 'Schema::dropIfExists'];
+    }
+
+    #[DataProvider('badShapes')]
+    public function test_a_contract_migration_removes_exactly_one_element_idempotently(string $change, string $reason): void
+    {
+        File::put("{$this->directory}/contract/".self::MIGRATION.'.php', $this->migrationSource("#[UnusedSince('2.0.1')]", $change));
+
+        $this->artisan('ft:migrate', ['--contract' => true, '--installed' => '2.0.3', '--rollback-target' => '2.0.2'])
+            ->expectsOutputToContain($reason)
+            ->assertExitCode(DeployMigrate::REFUSED);
+
+        $this->assertLegacyColumnKept();
+        $this->assertTrue(Schema::hasColumn(self::TABLE, 'current'));
+    }
+
+    public function test_a_contract_migration_whose_drop_already_happened_is_retried_safely(): void
+    {
         $this->addContract(self::MIGRATION, "#[UnusedSince('2.0.1')]");
+        DB::statement('alter table `'.self::TABLE.'` drop `legacy`');
 
         $this->artisan('ft:migrate', ['--contract' => true, '--installed' => '2.0.3', '--rollback-target' => '2.0.2'])
             ->expectsOutputToContain('due: 1')
             ->assertSuccessful();
 
-        $this->assertFalse(Schema::hasColumn(self::TABLE, 'legacy'));
+        $this->assertTrue(DB::table('migrations')->where('migration', self::MIGRATION)->exists());
+    }
+
+    public function test_a_dropped_table_contract_is_allowed(): void
+    {
+        File::put("{$this->directory}/contract/".self::MIGRATION.'.php', $this->migrationSource("#[UnusedSince('2.0.1')]", "Schema::dropIfExists('ft_contract_probe');"));
+
+        $this->artisan('ft:migrate', ['--contract' => true, '--installed' => '2.0.3', '--rollback-target' => '2.0.2'])
+            ->assertSuccessful();
+
+        $this->assertFalse(Schema::hasTable(self::TABLE));
     }
 
     /**
@@ -130,7 +211,6 @@ final class DeployMigrateContractTest extends TestCase
     {
         yield 'one release after UnusedSince' => ['2.0.2', '2.0.2', '2.0.1', 'at least 2 are required'];
         yield 'UnusedSince is the installed release' => ['2.0.3', '2.0.3', '2.0.2', 'at least 2 are required'];
-        yield 'UnusedSince is not a release' => ['2.0.3', '2.0.2', '2.0.1-rc.1', 'not a release in the release manifest'];
         yield 'the rollback target still uses it' => ['2.0.3', '2.0.1', '2.0.1', 'is not a release after UnusedSince'];
         yield 'the rollback target is older' => ['2.0.3', '2.0.0', '2.0.1', 'is not a release after UnusedSince'];
     }
@@ -209,8 +289,7 @@ final class DeployMigrateContractTest extends TestCase
         $this->addContract(self::MIGRATION, "#[UnusedSince('2.0.1')]");
 
         $this->artisan('ft:migrate', ['--contract' => true, '--installed' => '2.0.3'])->assertExitCode(2);
-        $this->artisan('ft:migrate', ['--contract' => true, '--installed' => '2.0.1-rc.1', '--rollback-target' => '2.0.0'])
-            ->expectsOutputToContain('not in the release manifest')
+        $this->artisan('ft:migrate', ['--contract' => true, '--installed' => 'next', '--rollback-target' => '2.0.0'])
             ->assertExitCode(2);
 
         $this->assertLegacyColumnKept();
@@ -241,7 +320,10 @@ final class DeployMigrateContractTest extends TestCase
 
     public function test_a_failing_contract_migration_reports_the_failure_and_keeps_it_pending(): void
     {
-        $this->addContract(self::MIGRATION, "#[UnusedSince('2.0.1')]", 'missing_column');
+        File::put("{$this->directory}/contract/".self::MIGRATION.'.php', $this->migrationSource(
+            "#[UnusedSince('2.0.1')]",
+            "OnlineSchema::table('ft_contract_probe', fn (\$table) => \$table->bigInteger('current')->change(), OnlineAlgorithm::Inplace);",
+        ));
 
         $this->artisan('ft:migrate', ['--contract' => true, '--installed' => '2.0.3', '--rollback-target' => '2.0.2'])
             ->expectsOutputToContain('Contract migration failed')
@@ -289,11 +371,16 @@ final class DeployMigrateContractTest extends TestCase
 
     private function contractSource(string $marking, string $column = 'legacy'): string
     {
-        $table = self::TABLE;
+        return $this->migrationSource($marking, "OnlineSchema::table('".self::TABLE."', fn (\$table) => \$table->dropColumn('{$column}'));");
+    }
 
+    private function migrationSource(string $marking, string $change): string
+    {
         return <<<PHP
             <?php
 
+            use App\\Database\\OnlineAlgorithm;
+            use App\\Database\\OnlineSchema;
             use App\\Database\\UnusedSince;
             use Illuminate\\Database\\Migrations\\Migration;
             use Illuminate\\Support\\Facades\\Schema;
@@ -302,7 +389,7 @@ final class DeployMigrateContractTest extends TestCase
             {
                 public function up(): void
                 {
-                    Schema::table('{$table}', fn (\$table) => \$table->dropColumn('{$column}'));
+                    {$change}
                 }
             };
             PHP;
