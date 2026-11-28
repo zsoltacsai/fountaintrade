@@ -5,7 +5,7 @@ description: "FountainTrade: munkamenet kezdése és átadása. A központi (doc
 
 # Átadás, napló, commit, PR
 
-A Claude és a Codex ugyanazt a naplót olvassa és írja. A szabályok forrása a gyökér `AGENTS.md` („Munkamegállapodás”, „CI”, „Több ügynökös munka”) és a terv 20. pontja.
+A Claude és a Codex ugyanazt a naplót olvassa és írja. A szabályok forrása a gyökér `AGENTS.md` („Munkamegállapodás”, „CI”, „Több ügynökös munka”) és a terv 20. pontja. Mikor kész egy PR, egy modul vagy egy kiadás, és hogyan írunk elfogadási feltételt: `docs/definition-of-done.md`.
 
 ## Munkamenet elején
 
@@ -44,7 +44,7 @@ Modulmunka végén ezek is frissülnek: a modul `CHANGELOG.md`-je, a modul `AGEN
 ## PR a védett `main`-re
 
 - A `main` védett: közvetlenül nem pusholsz rá, csak PR-rel, és csak zöld **`CI Gate`**-tel olvad be (a `CI Gate` a `lint`, `static`, `tests`, `frontend` jobok összesítője).
-- `git push -u origin <ág>`, majd `gh pr create --base main`. A PR címe conventional commit formájú, a leírása magyarul: mi készült, mi van kipróbálva (parancs és eredmény), mi nincs kipróbálva. **A PR-leírásban sincs AI-hivatkozás.**
+- `git push -u origin <ág>`, majd `gh pr create --base main`. A PR címe conventional commit formájú, a leírása magyarul, a `.github/pull_request_template.md` szakaszaival: mi készült, mi van kipróbálva (parancs és eredmény), mi nincs kipróbálva, elfogadási feltételek, eltérés a DoD-tól, és a `docs/definition-of-done.md` 1. pontjának ellenőrzőlistája. DoD-eltérést csak Zsolt hagyhat jóvá (5. pont). **A PR-leírásban sincs AI-hivatkozás.**
 - Várd meg a CI-t (self-hosted runner, `docs/ci-runner.md`): `gh pr checks <szám>`. Ha piros, javítsd ugyanazon az ágon. A PR-t csak akkor olvaszd be, ha erre kifejezett kérés van.
 - Ha a `docs/handoff-log.md`-ben ütközés van egy másik, közben beolvadt PR-rel: `git fetch origin`, `git rebase origin/main`, a bejegyzéseket dátum szerint, mindkettőt megtartva rakd sorba (újabb felül), majd `git push --force-with-lease`.
 

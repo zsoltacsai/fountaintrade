@@ -17,6 +17,7 @@ Ezt a fájlt a Claude és a Codex is olvassa, és mindkettő frissíti. A `CLAUD
 - Minden munkamenet elején olvasd el ezt a fájlt, a [`docs/handoff-log.md`](docs/handoff-log.md) utolsó bejegyzéseit és az érintett modul `AGENTS.md`-jét. A munkamenet végén írj új bejegyzést (oda és a modul naplójába is, ha modult érintett).
 - Kódmódosítás előtt nézd meg, hogy a kért dolog nincs-e már megcsinálva (napló, `CHANGELOG.md`, `README.md`). Ne írj felül olyan javítást, ami a naplóban szerepel.
 - **Ami nincs kipróbálva, arról nem állítjuk, hogy működik.** A jelentésben és a naplóban külön szerepeljen, mi lett ténylegesen lefuttatva.
+- Definition of done (PR, modul, kiadás) és az elfogadási feltételek formája: [`docs/definition-of-done.md`](docs/definition-of-done.md); a PR-sablon ennek ellenőrzőlistája.
 
 ## Rögzített technológiai döntések
 

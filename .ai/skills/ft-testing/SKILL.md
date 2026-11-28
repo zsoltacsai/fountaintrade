@@ -5,7 +5,7 @@ description: "FountainTrade: tesztelés. Docker-parancsok (docker compose run --
 
 # Tesztelés
 
-A tesztkeret **PHPUnit 12** (a starter kit alapértelmezése), nem Pest. A gazdagépen nincs PHP: minden parancs Dockerben fut.
+A tesztkeret **PHPUnit 12** (a starter kit alapértelmezése), nem Pest. A gazdagépen nincs PHP: minden parancs Dockerben fut. Milyen teszt kell egy PR-hez, modulhoz és kiadáshoz, és hogyan bizonyítjuk az elfogadási feltételt (Adott / Amikor / Akkor): `docs/definition-of-done.md`.
 
 ## Parancsok
 
