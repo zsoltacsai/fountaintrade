@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+printf 'cosign %s\n' "$*" >>"$STUB_LOG"
+exit "${STUB_COSIGN_EXIT:-0}"

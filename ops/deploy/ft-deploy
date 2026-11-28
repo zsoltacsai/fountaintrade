@@ -1,0 +1,280 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+FT_DEPLOY_HOME=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+
+# shellcheck source=lib/common.sh
+source "$FT_DEPLOY_HOME/lib/common.sh"
+# shellcheck source=lib/semver.sh
+source "$FT_DEPLOY_HOME/lib/semver.sh"
+# shellcheck source=lib/state.sh
+source "$FT_DEPLOY_HOME/lib/state.sh"
+# shellcheck source=lib/release.sh
+source "$FT_DEPLOY_HOME/lib/release.sh"
+
+RELEASE_ARGUMENT=""
+COMMAND_STARTED=0
+INFLIGHT_COMMAND=""
+
+usage() {
+    cat <<'USAGE'
+Usage: ft-deploy <command>
+
+  install <version|image:tag>   first installation (refused when anything is installed)
+  deploy <version|image:tag>    blue-green update with automatic rollback
+  rollback                      switch back to the release of the inactive color
+  status                        show the active release and the last result
+
+Exit codes: 0 success, 1 failed and rolled back, 2 usage, 3 refused,
+            4 locked by another run, 5 rollback failed (manual action needed)
+USAGE
+}
+
+finish() {
+    local result=$1 code
+
+    case $result in
+        success) code=$EXIT_OK ;;
+        rolled_back | failed) code=$EXIT_FAILED ;;
+        refused) code=$EXIT_REFUSED ;;
+        *) code=$EXIT_ROLLBACK_FAILED ;;
+    esac
+
+    local active=${STATE[ACTIVE_COLOR]:-}
+
+    log_event result "$result" "$(($(now_ms) - COMMAND_STARTED))" "active: ${active:-none}${active:+ $(color_version "$active")}"
+    exit "$code"
+}
+
+refuse() {
+    log_event "$1" refused "" "$2"
+    finish refused
+}
+
+require_installed() {
+    if ! state_load || [[ ! -f $INSTALLED_FILE || -z ${STATE[ACTIVE_COLOR]:-} ]]; then
+        refuse "$COMMAND_NAME" "not installed; run install first"
+    fi
+}
+
+recover_interrupted() {
+    if [[ ! -f $INFLIGHT_FILE ]]; then
+        return 0
+    fi
+
+    INFLIGHT_COMMAND=$(grep -E '^COMMAND=' "$INFLIGHT_FILE" | cut -d= -f2)
+
+    if ! step recover recover_to_active; then
+        finish rollback_failed
+    fi
+}
+
+install_allowed() {
+    local existing
+
+    if [[ -f $INSTALLED_FILE || -f $STATE_FILE ]]; then
+        STEP_MESSAGE="already installed; updates are image swaps with deploy, never a reinstall"
+        return 1
+    fi
+
+    existing=$(
+        docker ps --all --quiet --filter "label=com.docker.compose.project=$FT_COMPOSE_PROJECT" 2>/dev/null
+        docker volume ls --quiet --filter "label=com.docker.compose.project=$FT_COMPOSE_PROJECT" 2>/dev/null
+    )
+
+    if [[ -n $existing ]]; then
+        STEP_MESSAGE="the compose project $FT_COMPOSE_PROJECT already has containers or volumes; refusing to install over existing data"
+        return 1
+    fi
+}
+
+cmd_install() {
+    RELEASE_ARGUMENT=$1
+    TARGET_COLOR=blue
+
+    acquire_lock
+    log_event install started "" "$RELEASE_ARGUMENT"
+
+    if ! step guard install_allowed; then
+        finish refused
+    fi
+    if ! step preflight preflight install; then
+        finish refused
+    fi
+
+    IMAGES[blue_app]=$APP_IMAGE
+    IMAGES[blue_web]=$WEB_IMAGE
+
+    if step infra start_infra &&
+        step start start_color blue &&
+        step migrate run_migrations blue &&
+        step worker start_worker blue &&
+        step ready wait_ready web-blue &&
+        step smoke run_smoke blue &&
+        step edge start_edge blue "$TO_VERSION" &&
+        step observe observe; then
+        STATE=([INSTALLED_AT]=$(timestamp))
+        state_record_release blue "$TO_VERSION" "$APP_IMAGE" "$WEB_IMAGE"
+        state_save
+        printf '%s %s\n' "$DEPLOY_ID" "$TO_VERSION" >"$INSTALLED_FILE"
+        step scheduler swap_scheduler blue
+        finish success
+    fi
+
+    step cleanup remove_color blue
+    compose rm --force --stop edge >/dev/null 2>&1
+    finish failed
+}
+
+run_release() {
+    local mode=$1 previous=$2
+
+    IMAGES[${TARGET_COLOR}_app]=$APP_IMAGE
+    IMAGES[${TARGET_COLOR}_web]=$WEB_IMAGE
+    SWITCHED=0
+    inflight_begin
+
+    if step start start_color "$TARGET_COLOR" &&
+        { [[ $mode == rollback ]] || step migrate run_migrations "$TARGET_COLOR"; } &&
+        step worker start_worker "$TARGET_COLOR" &&
+        step ready wait_ready "web-$TARGET_COLOR" &&
+        step smoke run_smoke "$TARGET_COLOR" &&
+        step switch switch_to "$TARGET_COLOR" "$TO_VERSION" &&
+        step observe observe; then
+        state_record_release "$TARGET_COLOR" "$TO_VERSION" "$APP_IMAGE" "$WEB_IMAGE"
+        state_save
+        inflight_end
+        step stop_old stop_color "$previous"
+        finish success
+    fi
+
+    if step rollback rollback_release "$previous"; then
+        inflight_end
+        finish rolled_back
+    fi
+
+    finish rollback_failed
+}
+
+cmd_deploy() {
+    local previous
+
+    RELEASE_ARGUMENT=$1
+
+    acquire_lock
+    require_installed
+    recover_interrupted
+
+    previous=${STATE[ACTIVE_COLOR]}
+    TARGET_COLOR=$(other_color "$previous")
+    FROM_VERSION=$(color_version "$previous")
+    log_event deploy started "" "$RELEASE_ARGUMENT"
+
+    if ! step preflight preflight deploy; then
+        finish refused
+    fi
+    if ! step backup run_backup; then
+        finish refused
+    fi
+
+    run_release deploy "$previous"
+}
+
+cmd_rollback() {
+    local previous key
+
+    acquire_lock
+    require_installed
+    recover_interrupted
+
+    previous=${STATE[ACTIVE_COLOR]}
+    TARGET_COLOR=$(other_color "$previous")
+    FROM_VERSION=$(color_version "$previous")
+    key=$(color_key "$TARGET_COLOR")
+    log_event rollback started
+
+    if [[ -z ${STATE[${key}_VERSION]:-} || -z ${STATE[${key}_APP_IMAGE]:-} || -z ${STATE[${key}_WEB_IMAGE]:-} ]]; then
+        refuse preflight "no earlier release is recorded for $TARGET_COLOR"
+    fi
+
+    APP_REF=${STATE[${key}_APP_IMAGE]}
+    WEB_REF=${STATE[${key}_WEB_IMAGE]}
+    REQUESTED_VERSION=${STATE[${key}_VERSION]}
+
+    if ! step preflight preflight rollback; then
+        finish refused
+    fi
+
+    run_release rollback "$previous"
+}
+
+cmd_status() {
+    local active other lock_fd
+
+    if ! state_load; then
+        printf 'installed: no\n'
+        return 0
+    fi
+
+    active=${STATE[ACTIVE_COLOR]:-}
+    other=$(other_color "$active")
+
+    printf 'installed: %s\n' "${STATE[INSTALLED_AT]:-unknown}"
+    printf 'active: %s %s\n' "$active" "$(color_version "$active")"
+    printf 'inactive: %s %s\n' "$other" "$(color_version "$other")"
+    printf 'updated: %s\n' "${STATE[UPDATED_AT]:-unknown}"
+
+    if [[ -f $INFLIGHT_FILE ]]; then
+        printf 'interrupted run: %s\n' "$(paste -sd' ' "$INFLIGHT_FILE")"
+    fi
+
+    exec {lock_fd}>>"$LOCK_FILE"
+    if flock -n "$lock_fd"; then
+        printf 'running: no\n'
+    else
+        printf 'running: yes\n'
+    fi
+
+    if [[ -f $LOG_FILE ]]; then
+        printf 'last result: %s\n' "$(grep '"step":"result"' "$LOG_FILE" | tail -n 1)"
+    fi
+
+    compose ps --all --format '{{.Service}} {{.State}} {{.Status}}' 2>/dev/null
+}
+
+main() {
+    local command=${1:-}
+
+    export TZ=UTC
+    load_config
+
+    COMMAND_NAME=$command
+    DEPLOY_ID=$(new_deploy_id)
+    COMMAND_STARTED=$(now_ms)
+
+    case $command in
+        install | deploy)
+            [[ $# -eq 2 ]] || die_usage "$command needs exactly one version or image reference"
+            mkdir -p "$FT_STATE_DIR" "$EDGE_DIR"
+            "cmd_$command" "$2"
+            ;;
+        rollback)
+            [[ $# -eq 1 ]] || die_usage "rollback takes no argument"
+            mkdir -p "$FT_STATE_DIR" "$EDGE_DIR"
+            cmd_rollback
+            ;;
+        status)
+            cmd_status
+            ;;
+        help | -h | --help)
+            usage
+            ;;
+        *)
+            die_usage "unknown command: ${command:-none}"
+            ;;
+    esac
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    main "$@"
+fi
