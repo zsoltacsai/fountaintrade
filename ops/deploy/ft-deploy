@@ -11,6 +11,8 @@ source "$FT_DEPLOY_HOME/lib/semver.sh"
 source "$FT_DEPLOY_HOME/lib/state.sh"
 # shellcheck source=lib/release.sh
 source "$FT_DEPLOY_HOME/lib/release.sh"
+# shellcheck source=lib/contract.sh
+source "$FT_DEPLOY_HOME/lib/contract.sh"
 
 RELEASE_ARGUMENT=""
 COMMAND_STARTED=0
@@ -22,7 +24,8 @@ Usage: ft-deploy <command>
 
   install <version|image:tag>   first installation (refused when anything is installed)
   deploy <version|image:tag>    blue-green update with automatic rollback
-  rollback                      switch back to the release of the inactive color
+  rollback [version|image:tag]  switch back to the release of the inactive color,
+                                or to an older release (never below the rollback floor)
   status                        show the active release and the last result
 
 Exit codes: 0 success, 1 failed and rolled back, 2 usage, 3 refused,
@@ -42,7 +45,7 @@ finish() {
 
     local active=${STATE[ACTIVE_COLOR]:-}
 
-    log_event result "$result" "$(($(now_ms) - COMMAND_STARTED))" "active: ${active:-none}${active:+ $(color_version "$active")}"
+    log_event result "$result" "$(($(now_ms) - COMMAND_STARTED))" "active: ${active:-none}${active:+ $(color_version "$active")}${DEPLOY_WARNING:+; warning: $DEPLOY_WARNING}"
     exit "$code"
 }
 
@@ -145,6 +148,9 @@ run_release() {
         state_save
         inflight_end
         step stop_old stop_color "$previous"
+        if [[ $mode == deploy ]]; then
+            contract_phase "$TARGET_COLOR"
+        fi
         finish success
     fi
 
@@ -183,6 +189,8 @@ cmd_deploy() {
 cmd_rollback() {
     local previous key
 
+    RELEASE_ARGUMENT=${1:-}
+
     acquire_lock
     require_installed
     recover_interrupted
@@ -191,17 +199,27 @@ cmd_rollback() {
     TARGET_COLOR=$(other_color "$previous")
     FROM_VERSION=$(color_version "$previous")
     key=$(color_key "$TARGET_COLOR")
-    log_event rollback started
+    log_event rollback started "" "$RELEASE_ARGUMENT"
 
-    if [[ -z ${STATE[${key}_VERSION]:-} || -z ${STATE[${key}_APP_IMAGE]:-} || -z ${STATE[${key}_WEB_IMAGE]:-} ]]; then
+    if [[ -n $RELEASE_ARGUMENT ]]; then
+        if ! step resolve release_resolve "$RELEASE_ARGUMENT"; then
+            finish refused
+        fi
+    elif [[ -z ${STATE[${key}_VERSION]:-} || -z ${STATE[${key}_APP_IMAGE]:-} || -z ${STATE[${key}_WEB_IMAGE]:-} ]]; then
         refuse preflight "no earlier release is recorded for $TARGET_COLOR"
+    else
+        APP_REF=${STATE[${key}_APP_IMAGE]}
+        WEB_REF=${STATE[${key}_WEB_IMAGE]}
+        REQUESTED_VERSION=${STATE[${key}_VERSION]}
     fi
 
-    APP_REF=${STATE[${key}_APP_IMAGE]}
-    WEB_REF=${STATE[${key}_WEB_IMAGE]}
-    REQUESTED_VERSION=${STATE[${key}_VERSION]}
-
     if ! step preflight preflight rollback; then
+        finish refused
+    fi
+    if [[ -n $RELEASE_ARGUMENT && $(semver_compare "$TO_VERSION" "$FROM_VERSION") != -1 ]]; then
+        refuse floor "$TO_VERSION is not older than the active $FROM_VERSION; use deploy"
+    fi
+    if ! step floor rollback_floor_allows; then
         finish refused
     fi
 
@@ -223,6 +241,7 @@ cmd_status() {
     printf 'active: %s %s\n' "$active" "$(color_version "$active")"
     printf 'inactive: %s %s\n' "$other" "$(color_version "$other")"
     printf 'updated: %s\n' "${STATE[UPDATED_AT]:-unknown}"
+    printf 'rollback floor: %s\n' "${STATE[ROLLBACK_FLOOR]:-none}"
 
     if [[ -f $INFLIGHT_FILE ]]; then
         printf 'interrupted run: %s\n' "$(paste -sd' ' "$INFLIGHT_FILE")"
@@ -259,9 +278,9 @@ main() {
             "cmd_$command" "$2"
             ;;
         rollback)
-            [[ $# -eq 1 ]] || die_usage "rollback takes no argument"
+            [[ $# -le 2 ]] || die_usage "rollback takes at most one version or image reference"
             mkdir -p "$FT_STATE_DIR" "$EDGE_DIR"
-            cmd_rollback
+            cmd_rollback "${2:-}"
             ;;
         status)
             cmd_status
