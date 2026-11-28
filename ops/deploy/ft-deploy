@@ -242,6 +242,7 @@ cmd_status() {
     printf 'inactive: %s %s\n' "$other" "$(color_version "$other")"
     printf 'updated: %s\n' "${STATE[UPDATED_AT]:-unknown}"
     printf 'rollback floor: %s\n' "${STATE[ROLLBACK_FLOOR]:-none}"
+    printf 'contract: %s%s\n' "${STATE[CONTRACT_STATUS]:-none}" "${STATE[CONTRACT_STATUS_AT]:+ (${STATE[CONTRACT_STATUS_AT]})}"
 
     if [[ -f $INFLIGHT_FILE ]]; then
         printf 'interrupted run: %s\n' "$(paste -sd' ' "$INFLIGHT_FILE")"

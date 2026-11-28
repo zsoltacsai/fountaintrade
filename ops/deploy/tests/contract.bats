@@ -85,6 +85,35 @@ steps_of_last_run() {
     refute grep -q '"step":"contract_backup"' "$FT_STATE_DIR/deploy.log"
 }
 
+@test "an incomplete release manifest is a separate, visible state and the deploy succeeds" {
+    deployed_to 2.0.1
+    export STUB_CONTRACT_CHECK_EXIT=4 STUB_MANIFEST_MISSING="2.0.2, 2.0.1"
+
+    run ft deploy 2.0.2
+
+    [ "$status" -eq 0 ]
+    grep -q '"step":"contract_check","status":"failed".*release manifest incomplete: 2.0.2, 2.0.1' "$FT_STATE_DIR/deploy.log"
+    grep -q '"step":"contract","status":"manifest_incomplete".*does not list 2.0.2, 2.0.1' "$FT_STATE_DIR/deploy.log"
+    [[ $(last_result) == *'"status":"success"'*'warning: the release manifest does not list 2.0.2, 2.0.1'* ]]
+    [[ $(state_value CONTRACT_STATUS) == "manifest_incomplete: "* ]]
+    refute grep -q '"step":"contract_backup"' "$FT_STATE_DIR/deploy.log"
+
+    run ft status
+    [[ $output == *"contract: manifest_incomplete: the release manifest does not list 2.0.2, 2.0.1"* ]]
+}
+
+@test "the contract state is recorded for nothing due, deferred and applied" {
+    deployed_to 2.0.1
+    ft deploy 2.0.2 2>/dev/null
+    [ "$(state_value CONTRACT_STATUS)" = "ok: nothing due" ]
+
+    STUB_CONTRACT_DEFERRED=2099_01_01_000000_drop_legacy ft deploy 2.0.3 2>/dev/null
+    [[ $(state_value CONTRACT_STATUS) == "deferred: 1 "* ]]
+
+    STUB_CONTRACT_DUE=1 ft deploy 2.0.4 2>/dev/null
+    [ "$(state_value CONTRACT_STATUS)" = "ok: 1 contract migration(s) applied" ]
+}
+
 @test "deferred contract migrations are reported in the check step" {
     deployed_to 2.0.1
     export STUB_CONTRACT_DEFERRED=2099_01_01_000000_drop_legacy
