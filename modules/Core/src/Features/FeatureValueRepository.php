@@ -10,6 +10,7 @@ use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
+use InvalidArgumentException;
 
 final readonly class FeatureValueRepository
 {
@@ -116,7 +117,11 @@ final readonly class FeatureValueRepository
         $rows = [];
 
         foreach ($this->query()->whereIn('flag', $flags)->orderBy('flag')->orderBy('scope_type')->orderBy('scope_id')->get() as $row) {
-            $rows[] = $this->row($row);
+            $parsed = $this->row($row);
+
+            if ($parsed !== null) {
+                $rows[] = $parsed;
+            }
         }
 
         return $rows;
@@ -160,12 +165,18 @@ final readonly class FeatureValueRepository
             ->get();
 
         foreach ($rows as $row) {
+            $scopeType = FeatureScopeType::tryFrom($this->string($row, 'scope_type'));
+
+            if ($scopeType === null) {
+                continue;
+            }
+
             $flag = $this->string($row, 'flag');
             $summary[$flag] ??= ['platform' => null, 'tenant_on' => 0, 'tenant_off' => 0, 'user_on' => 0, 'user_off' => 0];
             $enabled = (bool) ($row->enabled ?? false);
             $total = (int) $this->string($row, 'total');
 
-            match (FeatureScopeType::from($this->string($row, 'scope_type'))) {
+            match ($scopeType) {
                 FeatureScopeType::Platform => $summary[$flag]['platform'] = $enabled,
                 FeatureScopeType::Tenant => $summary[$flag][$enabled ? 'tenant_on' : 'tenant_off'] += $total,
                 FeatureScopeType::User => $summary[$flag][$enabled ? 'user_on' : 'user_off'] += $total,
@@ -200,20 +211,35 @@ final readonly class FeatureValueRepository
 
         foreach ($rows as $row) {
             $parsed = $this->row($row);
-            $values[$parsed['scope']->key()][$parsed['flag']] = $parsed['enabled'];
+
+            if ($parsed !== null) {
+                $values[$parsed['scope']->key()][$parsed['flag']] = $parsed['enabled'];
+            }
         }
 
         return $values;
     }
 
     /**
-     * @return array{flag: string, scope: FeatureScope, enabled: bool}
+     * @return array{flag: string, scope: FeatureScope, enabled: bool}|null
      */
-    private function row(object $row): array
+    private function row(object $row): ?array
     {
+        $type = FeatureScopeType::tryFrom($this->string($row, 'scope_type'));
+
+        if ($type === null) {
+            return null;
+        }
+
+        try {
+            $scope = FeatureScope::of($type, $this->string($row, 'scope_id'));
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+
         return [
             'flag' => $this->string($row, 'flag'),
-            'scope' => FeatureScope::of(FeatureScopeType::from($this->string($row, 'scope_type')), $this->string($row, 'scope_id')),
+            'scope' => $scope,
             'enabled' => (bool) ($row->enabled ?? false),
         ];
     }

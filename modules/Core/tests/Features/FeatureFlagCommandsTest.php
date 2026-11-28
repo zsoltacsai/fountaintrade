@@ -177,6 +177,46 @@ final class FeatureFlagCommandsTest extends TestCase
         $this->command('ft:flag:purge')->expectsOutputToContain('at least one feature flag')->assertFailed();
     }
 
+    public function test_purge_refuses_an_undefined_flag_without_the_undefined_option(): void
+    {
+        $this->enableFeature('core.alpha');
+        DB::table('core_feature_flags')->insert([
+            'flag' => 'core.retired',
+            'scope_type' => 'platform',
+            'scope_id' => '',
+            'enabled' => true,
+        ]);
+
+        $this->command('ft:flag:purge', ['flags' => ['core.missing']])
+            ->expectsOutputToContain('is not defined')
+            ->assertFailed();
+
+        $this->command('ft:flag:purge', ['flags' => ['core.alpha', 'core.retired']])
+            ->expectsOutputToContain('is not defined')
+            ->assertFailed();
+
+        $this->assertSame(2, DB::table('core_feature_flags')->count());
+    }
+
+    public function test_list_ignores_rows_with_an_invalid_scope_type(): void
+    {
+        $this->enableFeature('core.alpha');
+        DB::table('core_feature_flags')->insert([
+            ['flag' => 'core.alpha', 'scope_type' => 'organization', 'scope_id' => '1', 'enabled' => true],
+            ['flag' => 'core.only-invalid', 'scope_type' => 'organization', 'scope_id' => '2', 'enabled' => true],
+        ]);
+
+        $this->command('ft:flag:list')
+            ->expectsTable(
+                ['Flag', 'Module', 'Since', 'Platform', 'Tenants on/off', 'Users on/off', 'Description'],
+                [
+                    ['core.alpha', 'core', '-', 'on', '0/0', '0/0', 'Alpha feature'],
+                    ['core.beta', 'core', '-', '-', '0/0', '0/0', 'Beta feature'],
+                ],
+            )
+            ->assertSuccessful();
+    }
+
     public function test_purge_in_production_does_nothing_without_force_when_not_interactive(): void
     {
         $this->enableFeature('core.alpha');

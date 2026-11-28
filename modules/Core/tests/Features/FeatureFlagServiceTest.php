@@ -205,6 +205,22 @@ final class FeatureFlagServiceTest extends TestCase
         Event::assertDispatched(FeatureFlagChanged::class, fn (FeatureFlagChanged $event): bool => $event->flag === 'core.alpha' && $event->current === null);
     }
 
+    public function test_invalid_scope_type_rows_in_the_database_are_ignored(): void
+    {
+        DB::table('core_feature_flags')->insert([
+            'flag' => 'core.alpha',
+            'scope_type' => 'unknown',
+            'scope_id' => '1',
+            'enabled' => true,
+        ]);
+
+        $context = new FeatureContext('1');
+        $this->assertFalse($this->flags()->active('core.alpha', $context));
+        $this->assertSame([], $this->flags()->enabled($context));
+        $this->assertSame(0, $this->manager()->purge(['core.alpha'], $this->origin));
+        $this->assertSame(0, DB::table('core_feature_flags')->count());
+    }
+
     private function flags(): FeatureFlags
     {
         return $this->app->make(FeatureFlags::class);

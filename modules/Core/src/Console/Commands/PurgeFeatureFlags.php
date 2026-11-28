@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Console\Commands;
 
 use FountainTrade\Core\Contracts\Features\ManagesFeatureFlags;
+use FountainTrade\Core\Contracts\Features\UnknownFeatureFlag;
 use FountainTrade\Core\Features\FeatureCatalog;
 use FountainTrade\Core\Features\FeatureValueRepository;
 use Illuminate\Console\ConfirmableTrait;
@@ -36,6 +37,16 @@ final class PurgeFeatureFlags extends FeatureFlagCommand
 
         if ($this->option('undefined')) {
             $names = [...$names, ...array_values(array_filter($values->storedFlags(), fn (string $flag): bool => ! $catalog->has($flag)))];
+        } else {
+            $unknown = array_values(array_filter($names, fn (string $name): bool => ! $catalog->has($name)));
+
+            if ($unknown !== []) {
+                foreach ($unknown as $name) {
+                    $this->components->error(UnknownFeatureFlag::named($name)->getMessage());
+                }
+
+                return self::FAILURE;
+            }
         }
 
         $names = array_values(array_unique($names));

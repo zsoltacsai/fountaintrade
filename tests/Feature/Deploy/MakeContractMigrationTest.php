@@ -13,13 +13,19 @@ final class MakeContractMigrationTest extends TestCase
     /** @var list<string> */
     private array $created = [];
 
+    private bool $removeContractDirectory = false;
+
     protected function tearDown(): void
     {
         foreach ($this->created as $path) {
             File::delete($path);
         }
 
-        File::deleteDirectory(base_path('modules/Core/database'));
+        $contractDirectory = base_path('modules/Core/database/migrations/contract');
+
+        if ($this->removeContractDirectory && File::isDirectory($contractDirectory) && File::files($contractDirectory) === []) {
+            File::deleteDirectory($contractDirectory);
+        }
 
         parent::tearDown();
     }
@@ -43,12 +49,17 @@ final class MakeContractMigrationTest extends TestCase
 
     public function test_it_creates_the_migration_in_the_module_contract_folder(): void
     {
-        $this->assertDirectoryDoesNotExist(base_path('modules/Core/database'));
+        $directory = base_path('modules/Core/database/migrations/contract');
+        $this->removeContractDirectory = ! File::isDirectory($directory);
+        $before = File::glob($directory.'/*.php');
 
         $this->artisan('ft:make:contract-migration', ['name' => 'drop_legacy', '--unused-since' => '2.0.1', '--table' => 'core_things', '--module' => 'Core'])
             ->assertSuccessful();
 
-        $this->assertCount(1, File::glob(base_path('modules/Core/database/migrations/contract/*_drop_legacy.php')));
+        $this->created = array_values(array_diff(File::glob($directory.'/*.php'), $before));
+
+        $this->assertCount(1, $this->created);
+        $this->assertMatchesRegularExpression('/\d{4}_\d{2}_\d{2}_\d{6}_drop_legacy\.php$/', $this->created[0]);
     }
 
     public function test_invalid_input_is_rejected(): void
