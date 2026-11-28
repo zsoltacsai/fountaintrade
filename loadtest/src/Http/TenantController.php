@@ -17,7 +17,7 @@ final readonly class TenantController
             ->orderBy('id')
             ->get(['id', 'size', 'product_count', 'sales_per_day', 'registers', 'first_product_id']);
 
-        $lastSale = $this->db->table('lt_sales')->max('created_at');
+        $lastSale = $this->db->table('lt_sales')->orderByDesc('id')->value('created_at');
 
         return new JsonResponse(['tenants' => $tenants, 'last_sale_at' => $lastSale]);
     }

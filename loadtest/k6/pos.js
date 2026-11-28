@@ -73,7 +73,7 @@ const PROFILES = {
     stress: {
         active: 0.2,
         perRegister: 2,
-        factors: (__ENV.STRESS_FACTORS || '1,2,3,4,5,6,8,10,12')
+        factors: (__ENV.STRESS_FACTORS || '0.25,0.5,0.75,1,1.25,1.5,2,2.5,3')
             .split(',')
             .map(Number),
     },
@@ -125,6 +125,7 @@ const BASE_RATE = Math.max(
     1,
     Math.round(REGISTERS.length * profile.perRegister),
 );
+const MAX_IN_FLIGHT = parseInt(__ENV.MAX_IN_FLIGHT || String(REGISTERS.length * 2), 10);
 
 const trendStats = ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'];
 const thresholds = {
@@ -144,8 +145,8 @@ function scenarioOptions() {
             rate: BASE_RATE,
             timeUnit: '1s',
             duration: profile.duration,
-            preAllocatedVUs: Math.min(2000, BASE_RATE * 2 + 20),
-            maxVUs: 3000,
+            preAllocatedVUs: MAX_IN_FLIGHT,
+            maxVUs: MAX_IN_FLIGHT,
         };
     }
 
@@ -176,8 +177,8 @@ function scenarioOptions() {
         startRate: Math.round(BASE_RATE * profile.factors[0]),
         timeUnit: '1s',
         stages,
-        preAllocatedVUs: 400,
-        maxVUs: 3000,
+        preAllocatedVUs: MAX_IN_FLIGHT,
+        maxVUs: MAX_IN_FLIGHT,
     };
 }
 
@@ -396,7 +397,7 @@ export function handleSummary(data) {
         ? data.metrics.dropped_iterations.values.count
         : 0;
     const lines = [
-        `scenario=${SCENARIO} registers=${REGISTERS.length} base_rate=${BASE_RATE}/s duration=${seconds.toFixed(1)}s requests=${requests} throughput=${(requests / seconds).toFixed(1)}/s dropped_iterations=${dropped}`,
+        `scenario=${SCENARIO} registers=${REGISTERS.length} max_in_flight=${MAX_IN_FLIGHT} base_rate=${BASE_RATE}/s duration=${seconds.toFixed(1)}s requests=${requests} throughput=${(requests / seconds).toFixed(1)}/s dropped_iterations=${dropped}`,
         'label\tcount\tp50_ms\tp95_ms\tp99_ms\tmax_ms\tfailed',
     ];
     for (const row of rows) {

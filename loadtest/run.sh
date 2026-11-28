@@ -114,7 +114,7 @@ run_k6() {
     local status=0
     compose --profile k6 run --rm -T --name ft-loadtest-k6 \
         -e SCENARIO="$scenario" -e OUT="${TIER}/${scenario}" -e TENANTS="${LT_TENANTS:-500}" \
-        -e STRESS_FACTORS="${LT_STRESS_FACTORS:-1,2,3,4,5,6,8,10,12}" \
+        -e STRESS_FACTORS="${LT_STRESS_FACTORS:-0.25,0.5,0.75,1,1.25,1.5,2,2.5,3}" \
         k6 run --quiet /scripts/pos.js || status=$?
     rm -f "$flag"
     wait "$sampler" || true
