@@ -5,19 +5,20 @@ description: "FountainTrade: több-bérlős adatkezelés (közös adatbázis, te
 
 # Bérlők (tenancy)
 
-> **Állapot: a bérlőkezelés még NINCS megvalósítva.** A `tenants` tábla, a `BelongsToTenant` trait, a globális scope és a bérlő-kontextus a Core modul 1. szakaszában (1.1 és 1.4 feladat) készül. Ez a skill a terv 4. pontja szerinti **tervezett szabályt** írja le; az alábbi osztálynevek tervezettek, a kódban még nem léteznek. Amíg a Core el nem készül, bérlői adatot tároló modult ne indíts; ha a feladat mégis ezt kéri, jelezd szerződés-igényként (`ft-module-boundaries`).
+> **Állapot:** az alap bérlőkezelés (1.1) elkészült a Core modulban (`tenants` tábla, `Tenant` modell, `CurrentTenantContext`, `BelongsToTenant`, `TenantScope`, `MissingTenantContext`, sorfeladat- és ütemező-terjesztés). A belépés utáni munkamenet-alapú bérlőválasztás és több bérlős felhasználó (1.4) még hátravan.
 
 ## Modell (a terv 4. pontja)
 
 - **Közös adatbázis**, minden bérlői táblában `tenant_id` oszlop. Nincs bérlőnkénti adatbázis vagy séma.
-- Minden bérlői modell a `BelongsToTenant` traitet használja: globális scope (csak az aktuális bérlő sorai) és a `tenant_id` automatikus kitöltése létrehozáskor.
-- **Kézi szűrés tilos** (`->where('tenant_id', ...)` a lekérdezésekben): a szűrés egy helyen, a scope-ban történik.
-- A bérlőt a **belépés** határozza meg; a kiválasztott bérlő a munkamenetben van, és kérésenként a jogosultság újraellenőrzött. A `tenant_id`-t **soha nem a kliens adja meg** (nem jöhet kérésből, útvonal-paraméterből vagy rejtett mezőből).
-- Több bérlős felhasználó (pl. könyvelő) belépés után választ bérlőt, és a felületen válthat (1.4).
+- Minden bérlői modell a `FountainTrade\Core\Contracts\Tenancy\BelongsToTenant` traitet használja: `TenantScope` globális scope (csak az aktuális bérlő sorai; aktív kontextus nélkül `MissingTenantContext` kivételt dob) és a `tenant_id` automatikus kitöltése létrehozáskor.
+- **Kézi szűrés tilos** (`->where('tenant_id', ...)` a lekérdezésekben): a szűrés egy helyen, a `TenantScope`-ban történik.
+- A bérlőt a **belépés** határozza meg; a kiválasztott bérlő a munkamenetben van, és kérésenként a jogosultság újraellenőrzött (1.4). A `tenant_id`-t **soha nem a kliens adja meg** (nem jöhet kérésből, útvonal-paraméterből vagy rejtett mezőből).
 
-## Tervezett kódminta
+## Kódminta
 
 ```php
+use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+
 final class Product extends Model
 {
     use BelongsToTenant;
@@ -28,8 +29,9 @@ final class Product extends Model
 }
 ```
 
-- A `tenant_id` nem kerül a `$fillable` listába; a trait tölti ki.
-- A scope kikapcsolása (`withoutGlobalScope`) csak a platform-rendszergazdai kódban (külön guard) megengedett, és ott is teszt kell hozzá.
+- A `tenant_id` nem kerül a `$fillable` listába; a trait tölti ki a `TenantContext::currentTenantId()` alapján.
+- Platform/rendszergazdai lekérdezéshez: `Product::withoutTenantScope()` (csak tesztelt admin/platform kódban).
+- Meghatározott bérlő kontextusában futtatáshoz: `Product::forTenant($tenantId, fn () => ...)` vagy `app(ManagesTenantContext::class)->runAs($tenantId, fn () => ...)`. (Nyílfüggvényből ne adj vissza `PendingDispatch`-et `runAs` alól, mert a `__destruct()` a `finally` után fut.)
 - Útvonal-modellkötésnél a scope miatt a másik bérlő rekordja 404-et ad, nem 403-at.
 
 ## Migráció
@@ -43,8 +45,9 @@ Az egyediség bérlőn belül értendő: `$table->unique(['tenant_id', 'sku']);`
 
 ## Sorfeladat, ütemezett feladat, esemény
 
-- A sorfeladat a **bérlő azonosítóját** viszi magával (a felhasználó vagy a kérés nem érhető el a workerben), és a `handle()` előtt visszaállítja a bérlő-kontextust (tervezetten job-middleware-rel).
-- Ütemezett feladat bérlőnként fut, minden bérlőre külön kontextussal; bérlő nélküli lekérdezés bérlői táblán nem futhat.
+- A `CoreServiceProvider` által regisztrált `TenantQueuePropagator` és `TenantQueuePayloadHook` a `Queue::createPayloadUsing()` és a `JobProcessing` / `JobAttempted` események segítségével továbbítja és determinisztikusan kezeli a `tenant_id` kulcsot (`null`-lal felülírva, ha nincs aktív bérlő), beállítja a futás idejére, majd LIFO-sorrendben visszaállítja az előző kontextust.
+- Ha a feladat bérlő-kontextuson kívülről indul egy adott bérlőre, valósítsa meg a `FountainTrade\Core\Contracts\Tenancy\TenantAware` interfészt (`tenantId(): int|string|null`).
+- Ütemezett feladat bérlőnként fut: `app(ManagesTenantContext::class)->forEachTenant(function (string $tenantId): void { ... })` vagy egyedi in-process (`Schedule::call()` / `Schedule::job()`) feladatra `->forTenant($tenantId)` makró (`ScheduledEvent`); alprocesszes `Schedule::command()` eseményre a `forTenant()` `LogicException`-t dob. Bérlő nélküli lekérdezés és rekordlétrehozás (kézi `tenant_id`-val is) bérlői táblán nem futhat (`MissingTenantContext`; seeder/admin mentéshez `forTenant()` kell).
 - A bérlői eseményekben (`Events`) legyen `tenantId` mező.
 
 ## Fájl és cache

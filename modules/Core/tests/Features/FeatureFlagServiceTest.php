@@ -15,7 +15,7 @@ use FountainTrade\Core\Contracts\Features\UnknownFeatureFlag;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Events\FeatureFlagChanged;
 use FountainTrade\Core\Features\FeatureCatalog;
-use FountainTrade\Core\Features\NoTenantContext;
+use FountainTrade\Core\Tenancy\CurrentTenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -40,8 +40,11 @@ final class FeatureFlagServiceTest extends TestCase
 
     public function test_the_default_tenant_context_has_no_tenant(): void
     {
-        $this->assertInstanceOf(NoTenantContext::class, $this->app->make(TenantContext::class));
-        $this->assertNull($this->app->make(TenantContext::class)->currentTenantId());
+        $context = $this->app->make(TenantContext::class);
+
+        $this->assertInstanceOf(CurrentTenantContext::class, $context);
+        $this->assertNull($context->currentTenantId());
+        $this->assertFalse($context->exists('1'));
     }
 
     public function test_every_flag_defined_by_the_installed_modules_is_off_on_a_fresh_installation(): void
