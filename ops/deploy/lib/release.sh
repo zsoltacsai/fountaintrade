@@ -482,7 +482,7 @@ observe() {
     while ((checks == 0 || $(now_ms) < deadline)); do
         checks=$((checks + 1))
 
-        if compose exec -T edge wget -q -O /dev/null -T 5 http://127.0.0.1/health/ready >/dev/null 2>&1; then
+        if compose exec -T edge wget -q -O /dev/null -T 3 http://127.0.0.1/health/ready >/dev/null 2>&1; then
             failures=0
         else
             failures=$((failures + 1))

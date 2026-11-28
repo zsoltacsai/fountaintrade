@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-FT_DEPLOY_HOME=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+FT_DEPLOY_HOME=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
 
 # shellcheck source=lib/common.sh
 source "$FT_DEPLOY_HOME/lib/common.sh"
