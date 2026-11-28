@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Deploy\ContractMigrationGate;
+use App\Deploy\ContractPhase;
 use App\Exceptions\ErrorReference;
 use App\Health\Checks\DatabaseCheck;
 use App\Health\Checks\MigrationsCheck;
@@ -14,9 +16,11 @@ use App\Health\ReadinessProbe;
 use App\Security\ProductionConfigurationGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Events\MigrationStarted;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use LoadTest\LoadTestServiceProvider;
@@ -29,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(ErrorReference::class);
+        $this->app->singleton(ContractPhase::class);
 
         $this->app->bind(ReadinessProbe::class, fn (Application $app): ReadinessProbe => new ReadinessProbe([
             $app->make(DatabaseCheck::class),
@@ -53,6 +58,8 @@ class AppServiceProvider extends ServiceProvider
         /** @var list<string> $trustedProxies */
         $trustedProxies = config('health.trusted_proxies');
         TrustProxies::at($trustedProxies);
+
+        Event::listen(MigrationStarted::class, ContractMigrationGate::class);
 
         $this->configureDefaults();
     }

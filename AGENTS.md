@@ -4,7 +4,7 @@ Ezt a fájlt a Claude és a Codex is olvassa, és mindkettő frissíti. A `CLAUD
 
 ## A terv
 
-- A 2.0 terve: [`docs/fountaintrade-plan.md`](docs/fountaintrade-plan.md). Változatlan másolat a `zsoltacsai/stock-manager-app` tár `docs/fountaintrade-2-plan` ágáról (`fountaintrade-plan.md`, átvéve 2026-11-27-én); ha a terv ott változik, a frissítés külön `docs:` commitban kerül át.
+- A 2.0 terve: [`docs/fountaintrade-plan.md`](docs/fountaintrade-plan.md). Változatlan másolat a `zsoltacsai/stock-manager-app` tár `docs/fountaintrade-2-plan` ágáról (`fountaintrade-plan.md`, utoljára a `37a1ac0` commitból, 2026-11-28-án); ha a terv ott változik, a frissítés külön `docs:` commitban kerül át.
 - Új fejlesztés előtt olvasd el a terv érintett pontjait, legalább: 1. (alapdöntések), 3. (modulrendszer), 11. (technológia, Docker), 20. (ügynök-szabályok), 25. (megvalósítási terv), 26. (production-first).
 - Az 1.x (`stock-manager-app`) kódját nem portoljuk soronként; az üzleti szabályai és tesztjei specifikációként szolgálnak. Abban a tárban ne módosíts semmit a 2.0 munkája során.
 
@@ -46,11 +46,11 @@ A részletes parancsok a `README.md`-ben vannak. A legfontosabbak:
 - Tesztek: `docker compose run --rm test` – ez a teljes tesztkészletet futtatja a `mariadb-test` szolgáltatáson. Minden ügynök ezt a parancsot használja.
 - Composer és npm csak a konténerben: `docker compose run --rm --no-deps app composer ...`, `... app npm ...`. A `vendor/` és a `node_modules/` nevesített volume-ban van.
 - Pint: `docker compose run --rm --no-deps app vendor/bin/pint`; Larastan: `... app vendor/bin/phpstan analyse --memory-limit=1G`.
-- Helyi CI (ugyanazok a lépések, mint a workflow-ban): `docker compose run --rm ci`; egy lépés: `docker compose run --rm --no-deps ci lint|static|frontend|deploy`, illetve `docker compose run --rm ci tests`. Commit előtt fusson zölden.
+- Helyi CI (ugyanazok a lépések, mint a workflow-ban): `docker compose run --rm ci`; egy lépés: `docker compose run --rm --no-deps ci lint|static|frontend|deploy`, illetve `docker compose run --rm ci tests|compat` (worktree-ben a compat: `bash scripts/ci-compat.sh`). Commit előtt fusson zölden.
 
 ## CI
 
-- A workflow: `.github/workflows/ci.yml`; jobok: `lint`, `static`, `tests`, `frontend`, `deploy` (shellcheck, bats) és az összesítő **`CI Gate`** (`needs:` mind az ötre, `if: always()`, csak akkor zöld, ha mindegyik `success`).
+- A workflow: `.github/workflows/ci.yml`; jobok: `lint`, `static`, `tests`, `frontend`, `deploy` (shellcheck, bats), `compat` (az előző kiadás az új sémán, `docs/deploy.md` 7. pont) és az összesítő **`CI Gate`** (`needs:` mind a hatra, `if: always()`, csak akkor zöld, ha mindegyik `success`).
 - **PR csak zöld `CI Gate`-tel olvad be a `main`-be**; a `main` védelmében ez lesz az egyetlen kötelező ellenőrzés. A telepítés később csak zöld `CI Gate` és tag után indulhat.
 - A workflow lépései és a `docker compose run --rm ci` (`docker/ci/run.sh`) egyeznek; új ellenőrzés mindkettőbe egyszerre kerül (a `run.sh`-ba, a workflow ezt hívja).
 - Modulhatárok (phpat, `tests/Architecture/ModuleBoundaries.php`, a Larastannal fut): modulból más modulnak csak a `Contracts` és `Events` névtere használható; az `App` és a `Database` réteg modulból csak `Contracts`-ot és `Events`-et használhat; modul nem hivatkozhat az `App\Http` alá. Ezek a szabályok az Architekt hatáskörébe tartoznak; más ügynök nem lazíthat rajtuk.
@@ -119,7 +119,7 @@ A skill egy `SKILL.md` fájl (YAML front matter: `name`, `description`), amelyet
 | [`ft-module-scaffold`](.ai/skills/ft-module-scaffold/SKILL.md) | új modul: mappaszerkezet, `module.json`, Composer path-csomag, provider, útvonal, fordítás, teszt, modul-`AGENTS.md` sablon |
 | [`ft-module-boundaries`](.ai/skills/ft-module-boundaries/SKILL.md) | más modul, az `App` réteg vagy közös esemény érintése; phpat-szabályok; szerződés-igény |
 | [`ft-tenancy`](.ai/skills/ft-tenancy/SKILL.md) | bérlői adat (`tenant_id`, `BelongsToTenant`, sorfeladat, fájl, elkülönítési teszt); **tervezett szabály**, a bérlőkezelés még nincs kész |
-| [`ft-migrations`](.ai/skills/ft-migrations/SKILL.md) | migráció: modulonként, táblaelőtag, expand–contract, MariaDB, utf8mb4 |
+| [`ft-migrations`](.ai/skills/ft-migrations/SKILL.md) | migráció: modulonként, táblaelőtag, háromkiadásos expand–contract (contract mappa, `UnusedSince`, online DDL, átmásolás), MariaDB, utf8mb4 |
 | [`ft-i18n`](.ai/skills/ft-i18n/SKILL.md) | felhasználói szöveg, fordítás (en, hu), nyelvkód, `Intl` formázás |
 | [`ft-security`](.ai/skills/ft-security/SKILL.md) | vezérlő, űrlap, válasz, naplózás, titok, fájl, külső rendszer; biztonsági átnézés |
 | [`ft-testing`](.ai/skills/ft-testing/SKILL.md) | tesztírás és -futtatás Dockerben, PHPUnit 12, szerződéses teszt, jelentés |

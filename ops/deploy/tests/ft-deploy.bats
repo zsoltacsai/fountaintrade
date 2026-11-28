@@ -73,7 +73,7 @@ load helpers
     [ "$status" -eq 0 ]
     id=$(last_result | sed -n 's/.*"deploy_id":"\([^"]*\)".*/\1/p')
     steps=$(grep "\"deploy_id\":\"$id\"" "$FT_STATE_DIR/deploy.log" | grep '"status":"ok"' | sed -n 's/.*"step":"\([^"]*\)".*/\1/p' | paste -sd' ' -)
-    [ "$steps" = "preflight backup start migrate worker ready smoke switch observe stop_old" ]
+    [ "$steps" = "preflight backup start migrate worker ready smoke switch observe stop_old contract_check" ]
     [ -z "$(grep '"status":"ok"' "$FT_STATE_DIR/deploy.log" | grep -v '"duration_ms":[0-9]')" ]
 }
 

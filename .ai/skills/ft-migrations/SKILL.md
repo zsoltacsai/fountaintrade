@@ -1,6 +1,6 @@
 ---
 name: ft-migrations
-description: "FountainTrade: adatbázis-migrációk. Modulonkénti migráció a modules/<Modul>/database/migrations mappában, táblaelőtag, csak bővítő (expand–contract) migráció egy kiadáson belül, MariaDB az irányadó, utf8mb4 és egységes kolláció. Használd minden migráció, tábla, oszlop vagy index létrehozásakor és módosításakor."
+description: "FountainTrade: adatbázis-migrációk. Modulonkénti migráció a modules/<Modul>/database/migrations mappában, táblaelőtag, háromkiadásos expand–contract (contract mappa, #[UnusedSince], ft:make:contract-migration), átnevezés, törlés, típusváltás, nagy tábla online DDL-lel (OnlineSchema) és Backfill sorfeladattal, MariaDB az irányadó, utf8mb4. Használd minden migráció, tábla, oszlop vagy index létrehozásakor, módosításakor és törlésekor."
 ---
 
 # Migrációk
@@ -52,19 +52,112 @@ return new class extends Migration
 - Bérlői táblában `tenant_id` és bérlőn belüli egyediség (`ft-tenancy`; a `tenants` tábla még nem létezik).
 - Pénzösszeg egész számként, a legkisebb egységben, mellette ISO 4217 devizakód (a terv 20. pontja, a részletes `ft-money` skill később készül).
 
-## Csak bővítő migráció egy kiadáson belül (expand–contract)
+## Expand és contract: három kiadás (a terv 10. pontja)
 
-A production-first miatt (a terv 26. pontja) minden kiadás image-csere, és a visszalépésnek működnie kell: az előző image-nek az új sémán is futnia kell.
+A production-first miatt (a terv 26. pontja) minden kiadás image-csere, és a visszalépésnek működnie kell: az előző image-nek az új sémán is futnia kell. Részletek és a telepítő lépései: `docs/deploy.md` 7. pont.
 
-Egy kiadáson belül **szabad** (expand): új tábla, új **nullable** vagy alapértékes oszlop, új index, új tábla-kapcsolat új oszlopon.
+Egy kiadáson belül **szabad** (expand, a rendes mappában): új tábla, új **nullable** vagy alapértékes oszlop, új index, nem egyedi index dobása, `->change()` csak ugyanarra a típusra: `NOT NULL` → `NULL` lazítás vagy hosszabb `varchar`, új tábla-kapcsolat új oszlopon.
 
-Egy kiadáson belül **tilos**: oszlop vagy tábla törlése, átnevezése, típusának szűkítése, `NOT NULL` alapérték nélkül meglévő táblán, olyan adatmódosítás, amelyet a régi kód nem tud kezelni.
+**Tilos** a rendes mappában (a `ft:migrate` 3-mal megtagadja, a `MigrationPlacementTest` pirosra fut; az osztályozó a meglévő sémával veti össze, `docs/deploy.md` 7. pont):
+- tábla vagy oszlop eldobása, `RENAME` (oszlop és tábla is, közvetlen átnevezés soha), `CHANGE`, `TRUNCATE`;
+- `->change()`-dzsel típusváltás, pontosság- vagy hosszszűkítés, `NULL` → `NOT NULL`, alapérték hozzáadása vagy elvétele, eltérő kolláció;
+- egyedi index (`dropUnique`), elsődleges kulcs, idegen kulcs, `CHECK`, `CONSTRAINT` dobása (ez a contract dolga);
+- adatmásolás a migrációban; `#[UnusedSince]` jelölés.
 
-Átnevezés vagy szerkezetváltás több kiadásban:
+| Kiadás | Kód | Migráció |
+|---|---|---|
+| N (expand) | mindkét helyre ír, az újat olvassa (átmenetben `coalesce(új, régi)`) | új nullable oszlop; a régi `NOT NULL` oszlop nullable; az átmásoló sorfeladat a kódban |
+| N+1 | a régi elembe sem ír | – |
+| N+2 (contract) | – | a `contract` mappában, `#[UnusedSince('N')]` |
 
-1. kiadás: új oszlop (nullable), a kód mindkettőt írja, adatmásolás (nagy táblán sorfeladatban, darabokban);
-2. kiadás: a kód csak az újat olvassa és írja;
-3. kiadás (contract): a régi oszlop törlése.
+- `UnusedSince` = N: az első kiadás, amely a régi elemet már **nem olvassa** (egyszerű törlésnél: sehol nem használja). A contract legkorábban két kiadással később fut (a `release-manifest.json` listájában számolva, nem a verziószámból), és csak ha a visszalépési cél már N-nél későbbi. Utána a visszalépési határ N+1.
+- **Egy contract-migráció = egy elem, egy utasítás, idempotensen** (a contract fázis és a `MigrationPlacementTest` ellenőrzi): oszlopot, indexet, idegen kulcsot `OnlineSchema::table()`-lel dobj (`IF EXISTS`-szel adja ki), táblát `Schema::dropIfExists()`-szel. Két oszlop: két contract-migráció. A MariaDB DDL-je automatikusan commitol, a több utasításos migráció félúton elakadna.
+- A kiadásnak szerepelnie kell a `release-manifest.json`-ban (`php artisan ft:release:manifest X.Y.Z` a kiadási commitban, a CI tagnél ellenőrzi); hiányos manifestnél a contract fázis semmit nem futtat (4), a telepítő `manifest_incomplete` állapotot ír.
+- A contract-migráció abban a kiadásban kerül a kódba, amelyben futnia kell (N+2): a CI `compat` jobja az előző kiadás tesztjeit a contract utáni sémán is lefuttatja, a korábban betett contract ezt pirosra viszi.
+- A tesztek a végső (contract utáni) sémán futnak. Fejlesztői adatbázison: `docker compose exec app php artisan ft:migrate --contract --all`; a `php artisan migrate` a contract mappát nem futtatja, a `migrate --path=…/contract`-ot a kapu megállítja.
+
+### Létrehozás
+
+```
+docker compose exec -T app php artisan ft:make:contract-migration drop_title_from_catalog_products --unused-since=2.3.0 --table=catalog_products --column=title --module=Catalog --no-interaction
+```
+
+### Átnevezés (`catalog_products.title` → `name`)
+
+N (expand), `modules/Catalog/database/migrations/2026_12_01_100000_add_name_to_catalog_products.php`:
+
+```php
+return new class extends Migration
+{
+    public function up(): void
+    {
+        OnlineSchema::table('catalog_products', fn (Blueprint $table) => $table->string('name')->nullable(), OnlineAlgorithm::Instant);
+        OnlineSchema::table('catalog_products', fn (Blueprint $table) => $table->string('title')->nullable()->change(), OnlineAlgorithm::Inplace);
+    }
+
+    public function down(): void
+    {
+        OnlineSchema::table('catalog_products', fn (Blueprint $table) => $table->dropColumn('name'), OnlineAlgorithm::Instant);
+    }
+};
+```
+
+N kódja: `'title' => $label, 'name' => $label` írás, `coalesce(name, title)` olvasás, és az átmásolás:
+
+```php
+final class CopyProductTitleToName extends Backfill
+{
+    protected function table(): string
+    {
+        return 'catalog_products';
+    }
+
+    protected function pending(Builder $query): void
+    {
+        $query->whereNull('name');
+    }
+
+    protected function copy(Builder $batch): int
+    {
+        return $batch->update(['name' => DB::raw('title')]);
+    }
+}
+
+CopyProductTitleToName::dispatchForTenants();
+```
+
+N+1 kódja csak a `name`-et írja és olvassa (a `title` nullable, ezért az insert nem bukik). N+2, `modules/Catalog/database/migrations/contract/…_drop_title_from_catalog_products.php`:
+
+```php
+return new #[UnusedSince('2.3.0')] class extends Migration
+{
+    public function up(): void
+    {
+        OnlineSchema::table('catalog_products', fn (Blueprint $table) => $table->dropColumn('title'), OnlineAlgorithm::Instant);
+    }
+
+    public function down(): void
+    {
+        OnlineSchema::table('catalog_products', fn (Blueprint $table) => $table->string('title')->nullable(), OnlineAlgorithm::Instant);
+    }
+};
+```
+
+### Oszlop és tábla törlése
+
+- N: a kód sehol nem használja (a modellből, a `$fillable`-ből, a validációból, a riportból is kikerül); ha `NOT NULL` alapérték nélkül, az N expand-migrációja nullable-lé teszi. N+1: semmi. N+2: contract `dropColumn` vagy `Schema::dropIfExists`, `#[UnusedSince('N')]`.
+- Tábla: idegen kulcsot előbb a hivatkozó oldalon kell megszüntetni (N-ben a kód; N+2-ben két contract-migráció: előbb az idegen kulcs, utána a tábla).
+
+### Típusváltás (pl. `int` → `bigint`, `string` → `decimal`)
+
+MariaDB-n online nem megy (`int` → `bigint`: 1846 `INSTANT`-tal és `INPLACE`-szel is). Ezért átnevezésként: N-ben új oszlop az új típussal, kettős írás, átmásolás; N+1 csak az újat használja; N+2 contract a régit dobja. Ha a régi nevet kell megtartani, az egy újabb átnevezési kör.
+
+### Nagy tábla (eladás, tétel, készletmozgás)
+
+- Minden DDL az `App\Database\OnlineSchema`-n át, `OnlineAlgorithm::Instant` vagy `OnlineAlgorithm::Inplace` (`LOCK=NONE`): ha a szerver zárolna, `OnlineDdlUnavailable` kivétel jön, a tábla változatlan.
+- Elsősorban `OnlineSchema::table()` a Blueprinttel. A nyers `OnlineSchema::alter('tábla', '…')` csak **literál** specifikációt fogad (`literal-string`, a Larastan ellenőrzi): soha ne fűzz bele változót vagy felhasználói bemenetet. Futáskor is elutasítja a `;`-t, a megjegyzést, a visszapert, a saját `algorithm`/`lock` záradékot és a páratlan backticket. Ilyenkor a változást a fenti mintára kell bontani, vagy karbantartási ablakot kérni (a kiadás előre jelzi).
+- MariaDB 12.3-on: `INSTANT` megy új nullable/alapértékes oszlopra, oszlop eldobására és átnevezésére, `varchar` bővítésére; `INPLACE, LOCK=NONE` kell új indexhez és `NOT NULL` → `NULL`-hoz; fulltext indexhez zár kell.
+- Adatmásolás csak `Backfill` sorfeladattal: kötegelt, bérlőnkénti, folytatható; a migrációban soha.
 
 A `down()` a saját `up()`-ját fordítja vissza; meglévő adatot nem töröl.
 

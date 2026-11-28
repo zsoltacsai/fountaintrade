@@ -4,6 +4,44 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-28, Claude (Claude Code), 0.15 QA-review javításai (PR #11)
+- Döntés (tulajdonos): a szigorúbb értelmezés; `UnusedSince` = N, a contract legkorábban N+2, utána a visszalépési határ N+1. A kód eddig is így működött; a terv a `37a1ac0`-ból szinkronizálva, a `docs/deploy.md` szövege igazítva.
+- Javítva:
+  - 1. `MODIFY`: új `App\Deploy\SchemaChangeClassifier`. A meglévő oszlop- és indexdefinícióval veti össze a változást; expandban csak a `NOT NULL` → `NULL`, a hosszabb `varchar` és a változatlan definíció mehet át. Szűkítés, típus- és pontosságváltás, `NOT NULL`, alapérték-változás, kolláció-visszaállítás, ismeretlen oszlop: destruktív;
+  - 4. expandban az egyedi index (a `dropUnique` is `drop index`), az elsődleges és az idegen kulcs, a `CHECK` és a `CONSTRAINT` dobása tilos, a nem egyedi indexé szabad;
+  - 2. hiányos manifest: az `ft:migrate --contract` 4-gyel lép ki (`manifest incomplete: …`), ha van függő vagy alkalmazott contract-migráció, és a telepített verzió, a visszalépési cél vagy egy `UnusedSince` hiányzik a listából (a telepített verzió automatikus hozzáfűzése megszűnt). A telepítőben ez `contract` lépés `manifest_incomplete` státusszal, a `CONTRACT_STATUS` állapotban és a `status` `contract:` sorában jelenik meg. Új `ft:release:manifest X.Y.Z [--check]`; a CI `lint` jobja `v*` tagnél ellenőrzi;
+  - 3. egy contract-migráció egy elemet töröl, egy utasítással (`ContractMigrationShape`: a contract fázis és a `MigrationPlacementTest` ellenőrzi). Az `OnlineSchema` a dobásokat `IF EXISTS`-szel adja ki, a nem idempotens dobást a contract fázis megtagadja;
+  - 5. a `rollbackFloor` hibát dob, ha nincs N utáni kiadás (nem csendes N);
+  - 6. a compat szűrője: `app/Console/Commands/` (a stubokkal), `config/deploy.php`;
+  - 7. a compat bázisa `merge-base origin/main HEAD` (a main-en `HEAD^`), `::notice`/`::warning`/`::error` annotáció és `GITHUB_STEP_SUMMARY`; `origin/main` nélkül piros;
+  - 8. az `OnlineSchema::alter()` `literal-string` (a Larastan level 7 kikényszeríti, kipróbálva egy ideiglenes hívással) és futásidejű ellenőrzés.
+- Kipróbálva:
+  - `docker compose run --rm ci` zöld: 316 teszt (1151 assertion), 45 bats;
+  - `bash scripts/ci-compat.sh` zöld: a 30c3585 (main) a PR sémáján, füstteszt és 197/197. Az első futás azért bukott el, mert a közös `fountaintrade-app:dev` image-et közben egy másik worktree újraépítette `mariadb-client` nélkül; újraépítés után zöld (a CI-ben minden job saját image-címkét használ);
+  - e2e `all` harmadszor: minden eset a várt (lásd `docs/deploy.md` 5. pont), utána le van bontva;
+  - shellcheck, actionlint hibátlan.
+- Nincs kipróbálva: a tagnél futó manifest-ellenőrzés a GitHubon (még nincs `v*` tag); a CI-beli compat-bázisfeloldás eredménye a PR-ben.
+- Rebase: a #12 (0.13) a munka végén még nyitott volt, ezért rebase nélkül adom le.
+
+### 2026-11-28, Claude (Claude Code), 0.15 contract-migrációk
+- Terv: a `docs/fountaintrade-plan.md` a `c202304` commitból (csak a várt eltérések; a tárbeli SameSite-mondatot a 0.10 írta be, a forrás ugyanazt mondja más szórendben, a forrás szövege maradt). A `docs/deploy.md` wpcaregrid-pontja törölve (a tulajdonos elvetette).
+- Készült (részletek: `docs/deploy.md` 7. pont, `ft-migrations` skill):
+  - `database/migrations/contract/` (modulban `modules/<Modul>/database/migrations/contract/`), kötelező `#[UnusedSince('X.Y.Z')]` (`App\Database\UnusedSince`), `ft:make:contract-migration`;
+  - `ft:migrate` (az osztály új neve `DeployMigrate`): expand változatlanul tiltó; `--contract --installed --rollback-target`: csak jelölt, elemezhető migráció, a kiadási szabály szerint, `due: N` és `rollback floor: X` kimenet; `--all` csak production alatt nem; üres adatbázison az expand után a contract-migrációk is futnak; `MigrationStarted`-kapu a contract fázison kívüli futás ellen; `release-manifest.json` és `config/deploy.php`;
+  - a „két kiadás”: a manifest listáján mérve; `UnusedSince` = N (az első kiadás, amely nem olvassa); a telepített ≥ N+2, a visszalépési cél > N (a terv „≥”-jénél szigorúbb, PR-ben döntésre); a határ N+1;
+  - `ft-deploy`: `lib/contract.sh` (a `stop_old` után `contract_check`, `contract_backup` a meglévő horoggal, `contract`; hiba esetén `warning`, siker marad), `ROLLBACK_FLOOR` az állapotban, `rollback [verzió]` a határ ellenőrzésével; a `run_backup`-hoz nem nyúltam;
+  - `App\Database\OnlineSchema` (INSTANT, illetve INPLACE + LOCK=NONE, `OnlineDdlUnavailable`) és `App\Database\Backfill\Backfill`;
+  - CI: `compat` job (`docker/ci/compat.sh`, `scripts/ci-compat.sh` worktree-hez), `v*` tag trigger, a `CI Gate` hatra vár; `MigrationPlacementTest`; a dev image-ben `mariadb-client`, a `ci` szolgáltatás Redisre is vár; a tesztek a contract utáni sémán futnak (`Tests\TestCase::setUpTraits`);
+  - `ops/deploy-sim`: 2.2.0–2.2.6 háromkiadásos átnevezés (`sim_items.title` → `name`), `PATHS` a k6-ban.
+- Kipróbálva:
+  - MariaDB 12.3.3 online DDL kézzel és tesztben: INSTANT megy (új nullable vagy alapértékes oszlop, eldobás, átnevezés, `varchar` bővítés); 1845 (`NOT NULL` → `NULL`) és 1846 (index, `int` → `bigint`) hibánál a tábla változatlan; INPLACE + LOCK=NONE megy indexre, `NULL`-lazításra és PK-cserére, `int` → `bigint`-re és fulltextre 1846;
+  - `docker compose run --rm ci`: zöld, 263 teszt (1056 assertion, előtte 197), 43 bats (előtte 31); a `compat` lépés a worktree-ben kimarad, helyette `bash scripts/ci-compat.sh`: a main (30c3585) a PR sémáján zöld (füstteszt, 197/197);
+  - rossz példa helyben (`users.name` eldobása contract-migrációban): a contract utáni sémán 46/197 bukott, a próba piros; a PR saját tesztjei is pirosak lettek (a tesztséma a contract utáni);
+  - e2e kétszer: minden átnevezési deploy és egy kiadásos rollback 0 hibás kéréssel; a backfill után 0 `NULL`; a contract előtti mentés hibája: `success` + `warning`, a `title` megmaradt; a contract után a határ 2.2.2, `rollback 2.2.1` → 3; túl korai contract halasztva; jelöletlen contract megtagadva (a már esedékes sem futott); 2.2.6-ban a halasztott lefutott, a határ 2.2.4 lett. A számok a `docs/deploy.md` 5. pontjában. A szimuláció le van bontva (`e2e.sh down`, ellenőrizve: nincs konténer, volume, hálózat, image).
+- Nincs kipróbálva: valódi VPS és nagy tábla (INPLACE újraépítési idő), `Backfill` nagy bérlőn, a próba tagből épült előző kiadással, a 0.13 új horga (`ft-backup full`) a contract-lépés előtt.
+- Megfigyelés: a második e2e-futásban a 0.12-es 10. eset (kézi rollback) 1-gyel visszaléptetett (két egymás utáni ready-ellenőrzés 3 s-os időtúllépéssel az edge-en át, 0 hibás kérés); az első futásban `success` volt. Közben a 0.13 szimulációja is futott ugyanazon a gépen; a két szimuláció ugyanazt a compose-projektet használta, ezt a 0.13 paraméterezte (`SIM_PROJECT`, `SIM_NET`). A 0.12-es `ft-deploy.bats` `! cmd` állításai hatástalanok (bash `set -e`); az új `contract.bats` a `refute` segédet használja.
+- Következő: QA-review (#11), döntés a „két kiadás” értelmezéséről; a 0.13-mal való rebase (`e2e.sh`, a horog); a kiadási workflow vezesse a `release-manifest.json`-t; a régi bats-tagadások javítása.
+
 ### 2026-11-28, Claude (Claude Code), 0.13 QA-review javításai (PR #12)
 - Javítva (a review pontjai szerint):
   1. csak a teljes mentés számít (`manifest.json` és `manifest.json.sig`): a megőrzés, a `latest` és a `list` a félkész mappát átugorja; a 24 óránál (`FT_BACKUP_INCOMPLETE_HOURS`) régebbi félkész mappát a `prune` törli, a frisset meghagyja; olvashatatlan manifestnél binlogot nem töröl;

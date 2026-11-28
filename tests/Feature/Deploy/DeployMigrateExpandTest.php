@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Deploy;
 
-use App\Console\Commands\MigrateExpandOnly;
+use App\Console\Commands\DeployMigrate;
 use App\Deploy\DestructiveMigrationGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-final class MigrateExpandOnlyTest extends TestCase
+final class DeployMigrateExpandTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -82,7 +82,7 @@ final class MigrateExpandOnlyTest extends TestCase
         $this->artisan('ft:migrate')
             ->expectsOutputToContain('Destructive migration refused')
             ->expectsOutputToContain('2099_01_01_000001_destructive_change')
-            ->assertExitCode(MigrateExpandOnly::REFUSED);
+            ->assertExitCode(DeployMigrate::REFUSED);
 
         $this->assertFalse(DB::table('cache')->where('key', 'expand-only-test')->exists());
         $this->assertFalse(DB::table('migrations')->where('migration', 'like', '2099_%')->exists());
@@ -92,7 +92,7 @@ final class MigrateExpandOnlyTest extends TestCase
     public function test_adding_columns_and_dropping_an_index_is_allowed(): void
     {
         $this->addMigration('2099_01_01_000002_expand', $this->migration(
-            "Schema::table('users', function (\$table) { \$table->string('nickname')->nullable(); \$table->dropIndex('users_email_index'); });",
+            "Schema::table('users', function (\$table) { \$table->string('nickname')->nullable(); }); Schema::table('sessions', fn (\$table) => \$table->dropIndex('sessions_last_activity_index'));",
         ));
 
         $this->artisan('ft:migrate --check')
@@ -106,7 +106,7 @@ final class MigrateExpandOnlyTest extends TestCase
     {
         $this->addMigration('2099_01_01_000003_named_class', "<?php\n\nclass NamedClassMigrationForGuardTest {}\n");
 
-        $this->artisan('ft:migrate --check')->assertExitCode(MigrateExpandOnly::REFUSED);
+        $this->artisan('ft:migrate --check')->assertExitCode(DeployMigrate::REFUSED);
     }
 
     /**
@@ -118,7 +118,11 @@ final class MigrateExpandOnlyTest extends TestCase
         yield 'add column' => ['alter table `users` add `nickname` varchar(255) null', false];
         yield 'add index' => ['alter table `users` add index `users_nickname_index`(`nickname`)', false];
         yield 'drop index' => ['alter table `users` drop index `users_nickname_index`', false];
-        yield 'drop foreign key' => ['alter table `orders` drop foreign key `orders_user_id_foreign`', false];
+        yield 'drop foreign key' => ['alter table `orders` drop foreign key `orders_user_id_foreign`', true];
+        yield 'drop primary key' => ['alter table `orders` drop primary key', true];
+        yield 'drop constraint' => ['alter table `orders` drop constraint `orders_total_check`', true];
+        yield 'drop check' => ['alter table `orders` drop check `orders_total_check`', true];
+        yield 'modify column' => ['alter table `users` modify `name` varchar(100) not null', true];
         yield 'insert mentioning drop' => ["insert into `notes` (`body`) values ('drop table users')", false];
         yield 'drop column' => ['alter table `users` drop `name`', true];
         yield 'drop column keyword' => ['ALTER TABLE users DROP COLUMN name', true];

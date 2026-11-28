@@ -1,8 +1,8 @@
 # Kék-zöld telepítés és frissítés (0.12)
 
-Állapot: 2026-11-28. A telepítő elkészült, és egy **helyi, VPS-t szimuláló környezetben** (a B16-on, saját dind-konténerben) végig lett futtatva. Valódi VPS-en, TLS-sel, DNS-sel, GHCR-ből és cosign-aláírással **nincs kipróbálva** (lásd „Mi nincs kipróbálva”).
+Állapot: 2026-11-28 (0.15: contract fázis, 7. pont). A telepítő elkészült, és egy **helyi, VPS-t szimuláló környezetben** (a B16-on, saját dind-konténerben) végig lett futtatva. Valódi VPS-en, TLS-sel, DNS-sel, GHCR-ből és cosign-aláírással **nincs kipróbálva** (lásd „Mi nincs kipróbálva”).
 
-Kapcsolódó pontok a tervben: 10. (Telepítés a VPS-en), 26. (production először, kompenzáló intézkedések 1–3. és 9.).
+Kapcsolódó pontok a tervben: 10. (Telepítés a VPS-en; „Expand és contract migrációk”), 26. (production először, kompenzáló intézkedések 1–3. és 9.).
 
 ## 1. Felépítés
 
@@ -35,12 +35,16 @@ internet ──► edge (nginx 1.30.8, a gazdagép 80-as portja)
 
 | Parancs | Mit csinál | Kilépési kód |
 |---|---|---|
-| `php artisan ft:migrate` | a függő migrációkat `pretend` módban elemzi; ha bármelyik destruktív (tábla vagy oszlop eldobása, átnevezése, `CHANGE`, `TRUNCATE`, vagy nem elemezhető migráció), egyiket sem futtatja; különben `migrate --force` | 0, 3 = megtagadva |
+| `php artisan ft:migrate` | expand fázis: a függő migrációkat (a contract mappa nélkül) `pretend` módban elemzi; ha bármelyik destruktív (tábla vagy oszlop eldobása, átnevezése, `CHANGE`, `TRUNCATE`, egyedi, elsődleges vagy idegen kulcs, `CHECK` vagy `CONSTRAINT` eldobása, a meglévő oszlopot nem csak lazító `MODIFY`, vagy nem elemezhető migráció), egyiket sem futtatja; különben `migrate --force`. Üres adatbázison (első telepítés) utána a jelölt contract-migrációkat is lefuttatja, hogy a friss telepítés a végső sémát kapja | 0, 3 = megtagadva |
 | `php artisan ft:migrate --check` | csak az elemzés | 0, 3 |
+| `php artisan ft:migrate --contract --installed=X --rollback-target=Y [--check]` | contract fázis (7. pont): csak a contract mappa, csak `#[UnusedSince]` jelöléssel, a kiadási szabály szerint; kiírja a `due: N`, a `rollback floor: Z`, illetve a `manifest incomplete: …` sort | 0, 1 = egy contract-migráció elbukott, 2 = hibás paraméter, 3 = megtagadva, 4 = a kiadási manifest hiányos |
+| `php artisan ft:release:manifest X.Y.Z [--check]` | a kiadást a `release-manifest.json` végére írja (csak a legutolsónál újabbat); `--check`: csak ellenőrzi, hogy szerepel-e | 0, 1 = hiányzik vagy nem újabb, 2 = nem szemantikus verzió |
+| `php artisan ft:migrate --contract --all` | fejlesztésben és tesztben: minden jelölt contract-migráció, a kiadási szabály nélkül; `production` alatt 2 | 0, 1, 2, 3 |
+| `php artisan ft:make:contract-migration <név> --unused-since=X.Y.Z --table=… [--column=…] [--module=…]` | jelölt contract-migráció a `database/migrations/contract/` (vagy a modul `database/migrations/contract/`) mappába | 0, 2 |
 | `php artisan ft:smoke --url=http://web-<szín>` | `/health/live`, `/health/ready`, `/`, `/login` (200, átirányítás nem elég), adatbázis írás és olvasás visszagörgetett tranzakcióban | 0, 1 |
 | `php artisan ft:queue:idle` | a kritikus sorok (`DEPLOY_CRITICAL_QUEUES`, alapból `critical`) futó (lefoglalt) feladatai | 0 = nincs, 1 = fut |
 
-A contract-lépés (oszlop vagy tábla eldobása egy későbbi kiadásban, karbantartási móddal) még nincs megoldva: most minden destruktív migrációt megtagad a telepítő.
+A destruktív változás (oszlop vagy tábla eldobása, átnevezés befejezése, típusváltás) a contract fázisban fut, a 7. pont szerint.
 
 ## 2. A frissítő ügynök (`ops/deploy/ft-deploy`)
 
@@ -53,8 +57,9 @@ Bash 5 szkript a gazdagépen (systemd vagy kézi futtatás root-ként vagy a `do
 ```
 ft-deploy install <verzió|image:tag>   első telepítés (csak egyszer)
 ft-deploy deploy <verzió|image:tag>    kék-zöld frissítés automatikus visszalépéssel
-ft-deploy rollback                     vissza az inaktív szín rögzített kiadására
-ft-deploy status                       aktív és inaktív kiadás, fut-e, az utolsó eredmény, konténerek
+ft-deploy rollback [verzió|image:tag]  vissza az inaktív szín rögzített kiadására, vagy egy megadott régebbi
+                                       kiadásra; a visszalépési határnál régebbire soha
+ft-deploy status                       aktív és inaktív kiadás, visszalépési határ, fut-e, az utolsó eredmény
 ```
 
 Kilépési kódok: 0 siker, 1 hiba és sikeres visszalépés, 2 használati hiba, 3 megtagadva (előellenőrzés, mentés, már telepítve), 4 zárolva (másik futás), 5 a visszalépés is elbukott (kézi beavatkozás kell).
@@ -75,16 +80,20 @@ Verzió megadásakor az image `FT_APP_REPOSITORY:<verzió>` és `FT_WEB_REPOSITO
 | 5 | `ready`, `smoke` | `/health/ready` a `web-<szín>`-en belülről (`FT_READY_ATTEMPTS` × `FT_READY_INTERVAL`), `ft:smoke` | visszalépés |
 | 6 | `switch`, `observe` | az edge upstreamjének cseréje és újratöltése, ellenőrzés az `/_edge/active`-on, az ütemező átköltöztetése; utána `FT_OBSERVE_SECONDS` ideig `/health/ready` az edge-en át, `FT_OBSERVE_MAX_FAILURES` egymás utáni hiba bukás | visszalépés |
 | 7 | `stop_old` | a régi szín leállítása (a konténer megmarad, a kézi rollback újraindítja) | csak naplózott hiba |
+| 8 | `contract_check` | csak `deploy`-nál: `ft:migrate --contract --check --installed=<új> --rollback-target=<régi>` az új színen; a `rollback floor` sort az állapotba írja | `warning`, a telepítés sikeres |
+| 8 | `contract_backup` | csak ha van esedékes contract-migráció: a mentés-horog (`FT_BACKUP_COMMAND`, ugyanaz, mint a 2. lépésben) | `warning`, a contract elmarad, a következő telepítés újrapróbálja |
+| 8 | `contract`, `rollback_floor` | `ft:migrate --contract …`; az új visszalépési határ az állapotba (`ROLLBACK_FLOOR`) és a naplóba | `warning`, a forgalom marad az új színen, a következő telepítés újrapróbálja |
+| – | `resolve`, `floor` | `rollback`-nél: a megadott kiadás feloldása; a cél nem lehet régebbi a visszalépési határnál, megadott célnál régebbinek kell lennie az aktívnál | 3, semmi nem indul |
 | – | `rollback` | ha már átváltott: az edge vissza a régi színre, az ütemező vissza; az új szín konténerei törölve; `/health/ready` az edge-en át | 1, ha sikerült; 5, ha nem |
 | – | `result` | `success`, `rolled_back`, `refused`, `failed`, `rollback_failed`, teljes időtartam | |
 
-Az állapot (`state.env`) csak a megfigyelési ablak után változik, így bármely hiba vagy megszakadás után az aktív szín az előző marad. A migrációt a visszalépés nem görgeti vissza: a bővítő migráció mellett a régi kód is fut.
+Az állapot (`state.env`) csak a megfigyelési ablak után változik, így bármely hiba vagy megszakadás után az aktív szín az előző marad. A migrációt a visszalépés nem görgeti vissza: a bővítő migráció mellett a régi kód is fut. A contract fázis figyelmeztetése a `result` sor üzenetében is szerepel (`…; warning: …`), a kilépési kód 0.
 
 Az install ugyanez mentés, verzió-összevetés és kritikus-sor ellenőrzés nélkül, a `blue` színen, az infrastruktúra (`FT_INFRA_SERVICES`) és az edge indításával. **Megtagadja** (3), ha van `installed` jelölő vagy `state.env`, vagy a compose-projektnek van bármilyen konténere vagy volume-ja (a 26. pont 1. intézkedése: nincs újratelepítés, sérült állapotmappa esetén sem írja felül az adatot). Ha az install elbukik, a létrehozott volume-ok miatt az újabb install is megtagad: a hibás első telepítés volume-jait kézzel kell törölni (ez szándékos).
 
 ### A deploy-napló (`/var/lib/fountaintrade/deploy.log`)
 
-Soronként egy JSON-objektum, csak hozzáfűzés. Mezők: `ts` (UTC), `deploy_id`, `command`, `step`, `status` (`started`, `ok`, `failed`, `refused`, illetve a `result` sorban az eredmény), `duration_ms` (a lépés vagy a futás ideje), `color` (a célszín), `from_version`, `to_version`, `message` (legfeljebb 500 karakter; titok nem kerül bele, a mentési horog kimenetéből csak az utolsó sor).
+Soronként egy JSON-objektum, csak hozzáfűzés. Mezők: `ts` (UTC), `deploy_id`, `command`, `step`, `status` (`started`, `ok`, `failed`, `refused`, `warning`, `manifest_incomplete`, illetve a `result` sorban az eredmény), `duration_ms` (a lépés vagy a futás ideje), `color` (a célszín), `from_version`, `to_version`, `message` (legfeljebb 500 karakter; titok nem kerül bele, a mentési horog kimenetéből csak az utolsó sor).
 
 ```json
 {"ts":"2026-11-28T12:00:41Z","deploy_id":"20261128T115930Z-1a2b3c4d","command":"deploy","step":"observe","status":"failed","duration_ms":6120,"color":"green","from_version":"2.0.2","to_version":"2.0.4","message":"ready failed 2 times in a row through the edge (check 3)"}
@@ -92,7 +101,7 @@ Soronként egy JSON-objektum, csak hozzáfűzés. Mezők: `ts` (UTC), `deploy_id
 
 ### Állapotmappa (`FT_STATE_DIR`, alapból `/var/lib/fountaintrade`)
 
-`state.env` (aktív szín, színenként verzió és digest), `installed`, `inflight.env` (futó vagy megszakadt futás), `deploy.lock`, `deploy.log`, `edge/active.conf` (az edge ezt olvassa), `backups/`.
+`state.env` (aktív szín, színenként verzió és digest, `ROLLBACK_FLOOR`), `installed`, `inflight.env` (futó vagy megszakadt futás), `deploy.lock`, `deploy.log`, `edge/active.conf` (az edge ezt olvassa), `backups/`.
 
 ## 3. Első telepítés és frissítés
 
@@ -121,8 +130,8 @@ A kilépési kód és a napló `result` sora a riasztás alapja (a 26. pont 9. i
 - `vps`: `docker:29.9.3-dind` + bash, jq, util-linux; ide kerül a `compose.prod.yaml` és az `ops/deploy` (tarral, mint egy másolás a VPS-re), és itt fut a `ft-deploy`, mint a gazdagépen.
 - `registry` (`registry:3.0.0`): a GHCR helyett; a `vps` innen húz (`FT_PULL=1`), digestre rögzít. Cosign kikapcsolva.
 - `s3` (RustFS 1.0.7, rögzített IP): a „szolgáltatott S3”; a `compose.prod.yaml` itt sem tartalmaz objektumtárat.
-- `k6` (`grafana/k6:1.8.3`, `k6/traffic.js`): folyamatos forgalom (`/` és `/login`, 20 kérés/s) a `vps:8080`-ra.
-- Kiadások (`images/Dockerfile`, a valódi `prod` és `web` image-re építve): 2.0.1; 2.0.2 (bővítő migráció: `sim_notes` tábla); 2.0.3 (hibás Redis-beállítás, a ready elbukik); 2.0.4 (jó kiadás, a hibát az átváltás után kívülről idézzük elő: az új szín `app` konténerének leállítása); 2.0.5 (destruktív migráció: a `sim_notes.body` oszlop eldobása); 2.1.0 (`min-upgrade-from` 2.0.9).
+- `k6` (`grafana/k6:1.8.3`, `k6/traffic.js`): folyamatos forgalom (`/` és `/login`, a 2.2.x-eknél `/sim/items` is; útvonalak: `PATHS`; 20 kérés/s) a `vps:8080`-ra.
+- Kiadások (`images/Dockerfile`, a valódi `prod` és `web` image-re építve; a 2.2.x-ek leírása lent): 2.0.1; 2.0.2 (bővítő migráció: `sim_notes` tábla); 2.0.3 (hibás Redis-beállítás, a ready elbukik); 2.0.4 (jó kiadás, a hibát az átváltás után kívülről idézzük elő: az új szín `app` konténerének leállítása); 2.0.5 (destruktív migráció: a `sim_notes.body` oszlop eldobása); 2.1.0 (`min-upgrade-from` 2.0.9).
 
 Futtatás: `bash ops/deploy-sim/e2e.sh all` (vagy lépésenként: `up`, `images`, `prepare`, `scenarios`, `down`). Az eredmény: `ops/deploy-sim/results/summary.jsonl`, `deploy.log`, `status.txt` (nem verziózott). A CI ezt nem futtatja (több perc és dind kell); a CI-ben a bats, a shellcheck és a PHP-tesztek futnak.
 
@@ -151,6 +160,31 @@ Megjegyzések:
 - Minden frissítés előtt készült mentés (5 darab, egyenként ~690 KB gzip), a mentés ideje 0,5–0,7 s ezen az üres adatbázison.
 - Kívülről (a szimulált hálózatból) a `/health/ready` és `/health/live` 403, hamisított `X-Forwarded-For: 127.0.0.1`-gyel is; a `/`, a `/login` és az `/up` 200.
 
+### Háromkiadásos átnevezés és contract (0.15, 2026-11-28, B16)
+
+A 10. eset után ugyanabban a futásban (`cmd_rename`). Kiadások: 2.2.0 (`sim_items.title`, `NOT NULL`); 2.2.1 (expand: új nullable `name` `INSTANT`-tal, a `title` nullable `INPLACE, LOCK=NONE`-nal, kettős írás, `coalesce(name, title)` olvasás, `sim:backfill` a `Backfill` alaposztállyal, 200-as kötegekkel, bérlőnként); 2.2.2 (csak a `name`-et írja és olvassa); 2.2.3 (contract: `title` eldobása, `#[UnusedSince('2.2.1')]`); 2.2.4 (contract a `note`-ra, `#[UnusedSince('2.2.3')]`, túl korai); 2.2.5 (plusz egy jelöletlen contract-migráció a `spare`-re); 2.2.6 (a jelöletlen nélkül). A forgalom 20 kérés/s, a 2.2.0 után a kérések fele a `/sim/items` (ír egy sort és visszaolvassa), a többi `/` és `/login`. Az „eldobott” a k6 `dropped_iterations` (nem érte el a 20 kérés/s-ot, mert a VU-k elfogytak); hibát nem jelent.
+
+Két teljes futás volt. A táblázat a második (`e2e.sh prepare`, `scenarios`; az image-ek az elsőből) számait mutatja; az első futás minden eredménye (kilépési kód, oszlopok, határ) ugyanez volt, 0 hibás kéréssel. Az elsőben a 15. eset összesítő sora érvénytelen JSON volt (idézőjel a parancsban), ezért a mentést elrontó horog szkriptfájl lett.
+
+| # | Eset | Kilépési kód, eredmény | Forgalom (k6): kérés / hibás / eldobott | `sim_items` oszlopai utána | Határ |
+|---|---|---|---|---|---|
+| 11 | deploy 2.2.0 | 0, `success` | 1101 / **0** / 0 | `title, note, spare` | – |
+| 12 | deploy 2.2.1 (expand) | 0, `success` | 1088 / **0** / 60 | `title, note, spare, name` | – |
+| 12b | `sim:backfill` | 550 sor, 6 s alatt 0 maradt `NULL`, 0 eltérés | – | | |
+| 13 | rollback 2.2.1 → 2.2.0, újra deploy 2.2.1, backfill | 0, 0; a backfill 1525 sor, 3 s, 0 `NULL` | 972 / **0** / 17; 1021 / **0** / 27 | változatlan | – |
+| 14 | deploy 2.2.2, rollback → 2.2.1, újra deploy 2.2.2 | 0, 0, 0 | 1199 / **0** / 49; 1207 / **0** / 19; 1271 / **0** / 0 | változatlan | – |
+| 15 | deploy 2.2.3, a contract előtti mentés elbukik | 0, `success`, `warning: the backup before the contract phase failed…`; `contract_backup: failed`, contract nem futott | 1018 / **0** / 0 | a `title` megmaradt | – |
+| 16 | rollback 2.2.3 → 2.2.2, újra deploy 2.2.3 | 0; 0, `contract_check` (1 esedékes), `contract_backup`, `rollback_floor`, `contract`: ok | 959 / **0** / 0; 1140 / **0** / 0 | **`title` eldobva** | 2.2.2 |
+| 17 | a contract után: rollback → 2.2.2, újra deploy 2.2.3 | 0 (`floor`: 2.2.2 nem régebbi a határnál), 0 (0 esedékes) | 975 / **0** / 0; 1161 / **0** / 21 | változatlan | 2.2.2 |
+| 17b | `rollback 2.2.1` | **3**, `refused` (`2.2.1 is older than the rollback floor 2.2.2: a contract migration removed what it needs`), 3,1 s, semmi nem indult | – | változatlan | 2.2.2 |
+| 18 | deploy 2.2.4, `UnusedSince` túl friss | 0, `success`; `contract_check`: `0 due; 1 deferred` | 1084 / **0** / 39 | a `note` megmaradt | 2.2.2 |
+| 19 | deploy 2.2.5, jelöletlen contract-migráció | 0, `success`, `warning: the contract phase was refused…`; `refused: missing or invalid #[UnusedSince('X.Y.Z')]`, semmi nem futott (a már esedékes `note` sem) | 1115 / **0** / 0 | a `note` és a `spare` megmaradt | 2.2.2 |
+| 20 | deploy 2.2.6 (a jelöletlen nélkül): újrapróbálás | 0, `success`; a halasztott contract lefutott | 1148 / **0** / 0 | **`note` eldobva** | 2.2.4 |
+
+- A QA-javítások után (az osztályozó, az egy elemes és `IF EXISTS`-es contract, a szigorú manifest) a teljes e2e (`e2e.sh all`) harmadszor is lefutott: minden kilépési kód, oszlop és határ ugyanaz, az átnevezés minden lépése 0 hibás kéréssel (952–1256 kérés lépésenként, 0 eldobott iteráció), a backfill 525 és 1550 sor, 0 `NULL`. A 0.12-es 10. eset (kézi rollback) itt 0, `success` volt (1028 kérés, 0 hibás).
+- Egy deploy vagy rollback 36–52 s volt (ebből a megfigyelés ~20 s); a contract-lépések (ellenőrzés, mentés, migráció) együtt 1–3 s ezen a ~5000 soros táblán.
+- A második futásban a 0.12-es 10. eset (kézi rollback 2.0.4 → 2.0.2) **1-gyel visszaléptetett**: az átváltás után a megfigyelésben az edge-en át a `/health/ready` kétszer egymás után nem válaszolt 3 s alatt; a k6 szerint 976 kérésből 0 hibás. Az első futásban ugyanez 0, `success` volt. Az ok nem derült ki (a health-kérések nincsenek az edge naplójában); a futás alatt ugyanazon a gépen egy másik szimuláció (0.13) is futott. Ezt a lépést a 0.15 nem változtatta (a `floor` ellenőrzés előtte ok volt). Ezért az átnevezés a második futásban 2.0.4-ről indult.
+
 ## 6. Mi nincs kipróbálva
 
 - Valódi VPS (Contabo), a gazdagép systemd-egysége, a `docker` csoport jogai, a lemezméret-ellenőrzés valódi lemezen.
@@ -159,7 +193,89 @@ Megjegyzések:
 - A mentés és a visszaállítás a 0.13-ban elkészült (`docs/backup.md`): az alapértelmezett horog most `ops/backup/ft-backup full` (adatbázis és objektumtár, titkosítva, külső helyre); a 0.12 e2e-je továbbra is a régi `hooks/backup-mariadb.sh`-t használja.
 - Hosszú kérések és WebSocket a reload alatt; a worker és az ütemező viselkedése valódi sorfeladatokkal az átváltás körül.
 - Az admin felület gombja (aláírt kérés a sorba) és az értesítés sikertelen telepítésnél.
+- A contract fázis valódi, sok millió soros táblán (az `INPLACE` újraépítés ideje és I/O-terhe; a mérés a 0.9 adatán lehetséges); a `Backfill` futása nagy bérlőn és a sor terhelése mellett.
+- A kompatibilitási próba egy valódi, tagből épült előző kiadás ellen (még nincs `v*` címke; most a `main` a bázis).
 
-## 7. Nyitott kérdés: a wpcaregrid-tanulság (a 26. pont 10. tétele)
+## 7. Contract fázis: destruktív séma-változás leállás nélkül (0.15)
 
-A terv szerint nem ismert, mi okozta a wpcaregrid-projekt hetekig tartó leállását. A 0.12 a következőket kezeli: nincs újratelepítés (az install egyszer fut, meglévő volume fölött megtagad), mentés minden frissítés előtt, kék-zöld átváltás automatikus visszalépéssel, napló minden lépésről. Ami nyitott, és a tulajdonos leírásától függ: volt-e szerepe a DNS-nek, a tanúsítványnak, a jogosultságoknak (fájl, Docker, adatbázis), a mentés hiányának vagy a visszaállítás ki nem próbált útjának, illetve kézi lépéseknek a telepítésben. Ezek közül a TLS, a DNS és a visszaállítási próba még nincs lefedve; a leírás alapján kerülnek a 0.13 és a 10. pont feladatai közé.
+A terv 10. pontja („Expand és contract migrációk”) szerint. A változás három kiadásban megy, a visszalépés végig működik:
+
+| Kiadás | Kód | Migráció | Visszaléphető |
+|---|---|---|---|
+| N (expand) | mindkét helyre ír, az újat olvassa (átmenetben `coalesce(új, régi)`) | új, nullable oszlop; a régi `NOT NULL` oszlop nullable lesz; átmásoló sorfeladat | N−1-re |
+| N+1 | a régi elembe sem ír | – | N-re |
+| N+2 (contract) | – | `database/migrations/contract/…` `#[UnusedSince('N')]` | N+1-re |
+
+### Hely és jelölés
+
+- Contract-migráció helye: `database/migrations/contract/`, modulban `modules/<Modul>/database/migrations/contract/`. Létrehozás: `php artisan ft:make:contract-migration drop_title_from_items --unused-since=2.3.0 --table=items --column=title [--module=Catalog]`.
+- Kötelező jelölés az anonim osztályon: `return new #[UnusedSince('2.3.0')] class extends Migration { … }` (`App\Database\UnusedSince`). Jelölés nélkül, hibás verzióval vagy nem elemezhető fájllal a contract fázis **egyetlen** migrációt sem futtat (3).
+- **Egy contract-migráció egy elemet töröl, egy utasítással, idempotensen** (`App\Deploy\ContractMigrationShape`, a contract fázis és a `MigrationPlacementTest` is ellenőrzi). A MariaDB-ben a DDL automatikusan commitol, ezért egy több utasításos migráció félúton elakadhatna. Az `OnlineSchema::table()` a dobásokat `IF EXISTS`-szel adja ki (`drop column if exists`, `drop index if exists`, `drop foreign key if exists`, `drop constraint if exists`), táblára `Schema::dropIfExists()`. Ha a dobás lefutott, de a migráció nem rögzült, az újrapróbálás így nem bukik el. Az elsődleges kulcs dobása nem idempotens, ezért contractban sem megengedett (karbantartási ablak, a terv 10. pontja).
+- A Laravel migrátora a `contract` almappát nem olvassa (a `migrate` nem rekurzív). Ha mégis contract-migráció indulna a contract fázison kívül (`migrate --path=…/contract`, vagy jelölt migráció a rendes mappában), a `MigrationStarted` eseményre kötött kapu (`ContractMigrationGate`) az `up()` előtt kivételt dob; a migráció nem fut és nem rögzül. A `/health/ready` migrációs ellenőrzése a függő contract-migrációt nem számolja függőnek.
+- A tesztkészlet a végső (contract utáni) sémán fut: a `Tests\TestCase` a `migrate:fresh` után egyszer `ft:migrate --contract --all`-t futtat.
+
+### A „két kiadás” jelentése (a terv 10. pontja, a szigorúbb értelmezés, döntve 2026-11-28)
+
+Ahogy a kód (`App\Deploy\ContractPolicy`) érti:
+
+- **Kiadáslista.** A „kiadás” a kiadási manifest (`release-manifest.json`, `{"releases": ["2.0.0", …]}`, szigorúan növekvő szemantikus verziók) egy eleme. A távolság a listában mért pozíció-különbség, **nem** a verziószámok különbsége: 2.0.9 → 2.1.0 egy kiadás, 2.0.1 → 2.0.3 is egy, ha 2.0.2 nem jelent meg.
+- **Hiányos manifest.** Ha van függő vagy már alkalmazott contract-migráció, és a telepített verzió, a visszalépési cél vagy bármelyik `UnusedSince` nincs a listában, az `ft:migrate --contract` semmit nem futtat, `manifest incomplete: …` sort ír, és 4-gyel lép ki. A telepítő ezt külön állapotként kezeli: `contract` lépés `manifest_incomplete` státusszal, a `result` üzenetében figyelmeztetés, az állapotban `CONTRACT_STATUS=manifest_incomplete: …`, a `ft-deploy status` `contract:` sorában is. A telepítés sikeres marad, a forgalom nem áll le.
+- **`UnusedSince` = N**, az első kiadás, amely a régi elemet már nem olvassa (egyszerű törlésnél: egyáltalán nem használja). Átnevezésnél N még írja (a visszaléphetőség miatt), N+1 már nem.
+- **1. feltétel:** a telepített verzió legalább két kiadással későbbi az `UnusedSince`-nél (`ContractPolicy::MINIMUM_RELEASES_AFTER_UNUSED = 2`): legkorábban N+2-ben fut.
+- **2. feltétel:** a visszalépési cél (az inaktív szín kiadása, a telepítő adja át) **szigorúan későbbi** az `UnusedSince`-nél, mert átnevezésnél N még írja a régi oszlopot: ha N+1-et visszaléptették N-re, és utána N+2 jön, a contract a visszalépési célt (N) törné el. Ilyenkor a migráció halasztott.
+- **Visszalépési határ** (a legrégebbi még kompatibilis kiadás): az alkalmazott contract-migrációk közül a legnagyobb `UnusedSince` utáni kiadás a listában (N+1); N-re a contract után nem lehet visszalépni. A telepítő az állapotba (`ROLLBACK_FLOOR`) és a naplóba (`rollback_floor`) írja, sosem csökkenti; a `rollback` ennél régebbire 3-mal megtagad. Ha a listában nincs N utáni kiadás, a határ nem becsülhető: hiba (4), nem csendes N.
+- A nem esedékes contract-migráció **halasztott** (`deferred`, a kilépési kód 0): a következő telepítés újra megvizsgálja.
+- Friss telepítésen (üres adatbázis) az expand után minden jelölt contract-migráció lefut: régi kód nincs, a friss séma a végső.
+
+### A kiadási manifest karbantartása
+
+- A kiadás a tag előtti kiadási commitban kerül a listába: `docker compose run --rm --no-deps app php artisan ft:release:manifest 2.1.0` (csak a legutolsónál újabb verziót fogad; a tag ugyanerre a commitra mutat, így az image a saját verzióját is listázza).
+- A CI `lint` jobja `v*` tagnél (`FT_RELEASE_TAG`) lefuttatja a `ft:release:manifest <tag> --check`-et: ha a tag verziója hiányzik, a job és a `CI Gate` piros, a kiadás nem készülhet el. A listát a `ReleaseManifestTest` minden futáskor ellenőrzi (szigorúan növekvő, szemantikus).
+- A kiadási workflow (GHCR, cosign, a 4. pont) még nincs kész; a fenti lépést az fogja futtatni.
+
+### A telepítő lépése
+
+A 7. lépés (`stop_old`) után, csak `deploy`-nál: `contract_check` → ha van esedékes: `contract_backup` (a meglévő mentés-horog) → `contract`. Bármelyik hibája csak figyelmeztetés: a forgalom az új színen marad, a `result` `success`, az üzenetben `warning: …`, a következő telepítés újrapróbálja. Az eredmény a `CONTRACT_STATUS` állapotkulcsba és a `ft-deploy status` `contract:` sorába kerül: `ok: nothing due`, `ok: N contract migration(s) applied`, `deferred: …`, `manifest_incomplete: …`, `warning: …`. A contract nem görgethető vissza: a visszalépés a határig megy, régebbire a mentésből visszaállítás (0.13) kell. A 0.13 mentés-horga (`ft-backup full`) 10–70 s; a contract-lépés csak akkor hívja, ha van esedékes contract-migráció.
+
+### Online DDL MariaDB-n (`App\Database\OnlineSchema`)
+
+A séma-építő SQL-jét (`Blueprint::toSql()`) futtatja, és minden `ALTER TABLE` végére odateszi az `algorithm=instant`, illetve az `algorithm=inplace, lock=none` záradékot; ha a szerver így nem tudja végrehajtani, zárolás helyett azonnal hibát ad (1845/1846), amit `OnlineDdlUnavailable` kivétellé alakít. Nem `ALTER TABLE` utasítást (pl. `create table`) elutasít. A dobásokat `IF EXISTS`-szel adja ki (lásd fent). Nyers alak: `OnlineSchema::alter('items', 'add `code` varchar(32) null')`. A specifikáció `literal-string` (a Larastan level 7 a nem literál argumentumot hibának jelzi az `app/`, `database/`, `modules/` alatt), és futáskor is ellenőrzött: a táblanév azonosító, és nincs benne `;`, megjegyzés (`--`, `#`, `/* */`), visszaper, saját `algorithm`/`lock` záradék vagy páratlan backtick.
+
+### Mi számít expand-változásnak (`App\Deploy\SchemaChangeClassifier`)
+
+A pretend-elemzés utasításait záradékonként vizsgálja, a `MODIFY`-t és az indexdobást a meglévő sémával (`Schema::getColumns`, `getIndexes`) összevetve. Szűk engedélylista: minden más destruktív.
+
+| Változás | Expand |
+|---|---|
+| új tábla, oszlop, index | szabad |
+| `MODIFY` ugyanarra a típusra: `NOT NULL` → `NULL`, hosszabb `varchar`, vagy változatlan | szabad |
+| `MODIFY` szűkítés, `NULL` → `NOT NULL`, típus- vagy pontosságváltás, új vagy eltűnő alapérték, eltérő kolláció visszaállítása, nem létező oszlop | destruktív |
+| nem egyedi index dobása | szabad |
+| egyedi index (a Laravel `dropUnique`-ja is `drop index`), elsődleges kulcs, idegen kulcs, `CHECK`, `CONSTRAINT` dobása, ismeretlen index | destruktív |
+| oszlop vagy tábla dobása, átnevezés, `CHANGE`, `TRUNCATE` | destruktív |
+
+Kipróbálva MariaDB 12.3.3-on (kézzel és az `OnlineSchemaTest`-ben):
+
+| Változás | `INSTANT` | `INPLACE, LOCK=NONE` |
+|---|---|---|
+| új nullable oszlop, új `NOT NULL DEFAULT` oszlop | fut | – |
+| oszlop eldobása, átnevezése, `varchar` bővítése | fut | – |
+| `NOT NULL` → `NULL` | 1845, a tábla változatlan | fut (újraépítés, írás közben) |
+| új index | 1846 („Try ALGORITHM=NOCOPY”) | fut |
+| elsődleges kulcs cseréje | – | fut (újraépítés) |
+| `int` → `bigint` | 1846 („Try ALGORITHM=COPY”) | 1846, a tábla változatlan |
+| fulltext index | – | 1846 („requires a lock. Try LOCK=SHARED”) |
+
+Ami online nem megy (típusváltás, fulltext), az új oszlop + kettős írás + átmásolás mintával vagy karbantartási ablakban (a terv 10. pontja) megy.
+
+### Átmásolás (`App\Database\Backfill\Backfill`)
+
+Absztrakt sorfeladat: `table()`, `pending()` (még át nem másolt sorok), `copy()` (egy kötegre); választható `batchSize()`, `tenantColumn()` (alapból `tenant_id`), `keyColumn()`, `completed()`. Bérlőnként egy lánc (`dispatchForTenants()`), kötegenként egy tranzakció, a következő köteg a kurzorral (`after`) kerül a sorba. Folytatható: a köteg idempotens (`pending()` szűr), egy elbukott köteg után az újraindítás ott folytatja, ahol a még át nem másolt sorok vannak. Az adatmásolás soha nem a migrációban fut.
+
+### Kompatibilitási próba a CI-ben (`compat` job)
+
+- `docker compose run --rm ci compat` (`docker/ci/compat.sh`): a bázis az előző `v*` címke, ha nincs, a `merge-base origin/main HEAD` (a `main`-en futva a `HEAD^`). Csak akkor fut, ha a bázis óta változott migráció, a kiadási manifest, az `app/Database`, az `app/Deploy`, az `app/Console/Commands` (a stubokkal), a `config/deploy.php` vagy maga a próba; tagnél mindig (`FT_COMPAT_FORCE=1`). A job mindig lefut (a kihagyás is siker), így a `CI Gate` megvárja. A bázis feloldása (`::notice`), a kihagyás oka (`::warning`) és az eredmény a job összefoglalójába (`GITHUB_STEP_SUMMARY`) is bekerül; ha a checkoutban nincs `origin/main` és `v*` tag sem, a job piros.
+- Menete: a PR kódja `migrate:fresh`-sel felépíti az új (expand) sémát; a bázis kódja (`git archive`, saját `composer install`) `schema:dump`-pal elmenti, majd a bázis füsttesztje (`ft:smoke` a `php artisan serve` ellen, `public/hot`-tal a Vite-manifest helyett) és teljes tesztkészlete fut rajta. A bázis `migrate:fresh`-e a dumpot tölti be, így a régi kód az új sémán fut, az új migrációk PHP-kódja nélkül. Ha a PR új contract-migrációt hoz, ugyanez a contract utáni sémán is lefut.
+- Worktree-ben a konténer nem látja a git-történetet; ott `bash scripts/ci-compat.sh` (a gazdagépen bontja ki a bázist). A `docker compose run --rm ci` ilyenkor kiírja, hogy a próba kimaradt.
+- A szándékosan rossz példa (contract-migráció, amely a még használt `users.name`-et dobja): a contract utáni sémán a bázis 197 tesztjéből 46 elbukott, a job piros (helyben és a GitHubon, lásd az átadási naplót).
+- Statikus ellenőrzés (`tests/Feature/Deploy/MigrationPlacementTest`, a `tests` jobban): a rendes mappákban nincs destruktív utasítás (a fenti osztályozóval) és nincs `#[UnusedSince]`; a contract mappában minden fájl jelölt, elemezhető, és egy elemet töröl idempotensen.

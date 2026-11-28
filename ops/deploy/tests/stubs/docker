@@ -59,6 +59,18 @@ case $arguments in
         printf 'critical %s\n' "${STUB_QUEUE_RUNNING:-0}"
         exit "${STUB_QUEUE_EXIT:-0}"
         ;;
+    *" ft:migrate --contract "*)
+        if [[ $arguments == *" --check "* ]]; then
+            [[ -n ${STUB_CONTRACT_DEFERRED:-} ]] && printf '  %s ... deferred: too early\n' "$STUB_CONTRACT_DEFERRED"
+            printf 'due: %s\n' "${STUB_CONTRACT_DUE:-0}"
+            [[ -n ${STUB_FLOOR_BEFORE:-} ]] && printf 'rollback floor: %s\n' "$STUB_FLOOR_BEFORE"
+            [[ ${STUB_CONTRACT_CHECK_EXIT:-0} == 4 ]] && printf 'manifest incomplete: %s\n' "${STUB_MANIFEST_MISSING:-2.0.2}"
+            exit "${STUB_CONTRACT_CHECK_EXIT:-0}"
+        fi
+        printf '  2099_01_01_000000_drop_legacy ........ 3ms DONE\n'
+        [[ -n ${STUB_FLOOR_AFTER:-} ]] && printf 'rollback floor: %s\n' "$STUB_FLOOR_AFTER"
+        exit "${STUB_CONTRACT_EXIT:-0}"
+        ;;
     *" ft:migrate "*)
         if [[ ${STUB_MIGRATE_EXIT:-0} == 3 ]]; then
             printf 'Destructive migration refused\n  2026_11_28_110000_drop_sim_notes_body ... alter table drop\n'

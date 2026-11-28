@@ -19,13 +19,23 @@ export SIM_S3_ACCESS_KEY=${SIM_S3_ACCESS_KEY:-ft-sim-access}
 export SIM_S3_SECRET_KEY=${SIM_S3_SECRET_KEY:-ft-sim-secret-local-only}
 
 readonly RELEASES=(
-    "2.0.1 release 0.0.0"
-    "2.0.2 expand 2.0.1"
-    "2.0.3 broken-redis 2.0.2"
-    "2.0.4 expand 2.0.2"
-    "2.0.5 contract 2.0.2"
-    "2.1.0 expand 2.0.9"
+    "2.0.1 release 0.0.0 -"
+    "2.0.2 expand 2.0.1 -"
+    "2.0.3 broken-redis 2.0.2 -"
+    "2.0.4 expand 2.0.2 -"
+    "2.0.5 contract 2.0.2 -"
+    "2.1.0 expand 2.0.9 -"
+    "2.2.0 rename-v1 2.0.2 \"2.2.0\""
+    "2.2.1 rename-v2 2.2.0 \"2.2.0\",\"2.2.1\""
+    "2.2.2 rename-v3 2.2.1 \"2.2.0\",\"2.2.1\",\"2.2.2\""
+    "2.2.3 rename-v4 2.2.2 \"2.2.0\",\"2.2.1\",\"2.2.2\",\"2.2.3\""
+    "2.2.4 rename-later 2.2.3 \"2.2.0\",\"2.2.1\",\"2.2.2\",\"2.2.3\",\"2.2.4\""
+    "2.2.5 rename-unmarked 2.2.4 \"2.2.0\",\"2.2.1\",\"2.2.2\",\"2.2.3\",\"2.2.4\",\"2.2.5\""
+    "2.2.6 rename-later 2.2.5 \"2.2.0\",\"2.2.1\",\"2.2.2\",\"2.2.3\",\"2.2.4\",\"2.2.5\",\"2.2.6\""
 )
+
+readonly RENAME_PATHS=/,/login,/sim/items,/sim/items
+TRAFFIC_PATHS=/,/login
 
 usage() {
     cat <<'USAGE'
@@ -68,17 +78,19 @@ cmd_up() {
 }
 
 cmd_images() {
-    local release version variant minimum
+    local release version variant minimum releases
 
     say "building the base images (Dockerfile, targets prod and web)"
     docker build --target prod -t "$SIM_PROJECT/app:base" "$REPO_ROOT"
     docker build --target web -t "$SIM_PROJECT/web:base" "$REPO_ROOT"
 
     for release in "${RELEASES[@]}"; do
-        read -r version variant minimum <<<"$release"
+        read -r version variant minimum releases <<<"$release"
         say "release $version ($variant, min-upgrade-from $minimum)"
         docker build -q -f "$SIM_HOME/images/Dockerfile" --target "$variant" \
-            --build-arg FT_VERSION="$version" --build-arg FT_MIN_UPGRADE_FROM="$minimum" --build-arg BASE_APP="$SIM_PROJECT/app:base" --build-arg BASE_WEB="$SIM_PROJECT/web:base" \
+            --build-arg FT_VERSION="$version" --build-arg FT_MIN_UPGRADE_FROM="$minimum" \
+            --build-arg BASE_APP="$SIM_PROJECT/app:base" --build-arg BASE_WEB="$SIM_PROJECT/web:base" \
+            --build-arg FT_RELEASES="${releases#-}" \
             -t "$PUSH_REGISTRY/fountaintrade-app:$version" "$SIM_HOME/images"
         docker build -q -f "$SIM_HOME/images/Dockerfile" --target web \
             --build-arg FT_VERSION="$version" --build-arg FT_MIN_UPGRADE_FROM="$minimum" --build-arg BASE_APP="$SIM_PROJECT/app:base" --build-arg BASE_WEB="$SIM_PROJECT/web:base" \
@@ -136,7 +148,7 @@ CONFIG
 
 traffic_start() {
     local name=$1
-    sim run -d --name "$SIM_PROJECT-k6-$name" -e RATE="$RATE" k6 \
+    sim run -d --name "$SIM_PROJECT-k6-$name" -e RATE="$RATE" -e PATHS="$TRAFFIC_PATHS" k6 \
         run --quiet --no-usage-report /scripts/traffic.js >/dev/null
     sleep 5
 }
@@ -214,6 +226,105 @@ inject_crash_after_switch() {
     INJECTOR_PID=$!
 }
 
+sim_sql() {
+    vps docker exec fountaintrade-mariadb-1 sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -uroot -N fountaintrade -e "$1"' sh "$1"
+}
+
+sim_items_columns() {
+    sim_sql "select group_concat(column_name order by ordinal_position) from information_schema.columns where table_schema='fountaintrade' and table_name='sim_items'"
+}
+
+rollback_floor() {
+    ftd status | sed -n 's/^rollback floor: //p'
+}
+
+active_color() {
+    ftd status | sed -n 's/^active: \([a-z]*\) .*/\1/p'
+}
+
+record_schema() {
+    record "{\"scenario\":\"$1-schema\",\"sim_items_columns\":\"$(sim_items_columns)\",\"rows\":$(sim_sql 'select count(*) from sim_items'),\"rollback_floor\":\"$(rollback_floor)\",\"contract_steps\":$(vps sh -c "id=\$(grep '\"step\":\"result\"' /var/lib/fountaintrade/deploy.log | tail -n 1 | jq -r .deploy_id); grep \"\$id\" /var/lib/fountaintrade/deploy.log | jq -sc '[.[] | select(.step | test(\"contract|rollback_floor\")) | select(.status != \"started\") | {step, status, message}]'")}"
+}
+
+backfill_names() {
+    local name=$1 started pending attempt
+
+    started=$(date +%s)
+    vps docker exec "fountaintrade-app-$(active_color)-1" php artisan sim:backfill --no-interaction >>"$RESULTS_DIR/runs.log" 2>&1
+    for ((attempt = 1; attempt <= 60; attempt++)); do
+        pending=$(sim_sql 'select count(*) from sim_items where name is null')
+        if [[ $pending == 0 ]]; then
+            break
+        fi
+        sleep 1
+    done
+    record "{\"scenario\":\"$name\",\"pending_after\":$pending,\"seconds\":$(($(date +%s) - started)),\"rows\":$(sim_sql 'select count(*) from sim_items'),\"mismatched\":$(sim_sql 'select count(*) from sim_items where name <> title')}"
+}
+
+cmd_rename() {
+    vps sh -c 'cat >/usr/local/bin/ft-sim-backup-fails-second && chmod 755 /usr/local/bin/ft-sim-backup-fails-second' <<'HOOK'
+#!/bin/sh
+calls=/tmp/backup-calls-$FT_DEPLOY_ID
+count=$(cat "$calls" 2>/dev/null || echo 0)
+echo $((count + 1)) >"$calls"
+if [ "$count" -ge 1 ]; then
+    echo "simulated backup failure before the contract phase" >&2
+    exit 1
+fi
+exec /opt/fountaintrade/ops/deploy/hooks/backup-mariadb.sh
+HOOK
+
+    say "11. rename v1: deploy 2.2.0 (sim_items.title)"
+    TRAFFIC_PATHS=/,/login
+    scenario_with_traffic rename-v1 ft-deploy deploy 2.2.0
+    record_schema rename-v1
+    TRAFFIC_PATHS=$RENAME_PATHS
+
+    say "12. rename v2 (expand): new nullable name column, dual write, backfill job"
+    scenario_with_traffic rename-v2 ft-deploy deploy 2.2.1
+    record_schema rename-v2
+    backfill_names rename-v2-backfill
+
+    say "13. rollback one release (2.2.1 -> 2.2.0) and forward again"
+    scenario_with_traffic rename-v2-rollback ft-deploy rollback
+    scenario_with_traffic rename-v2-again ft-deploy deploy 2.2.1
+    backfill_names rename-v2-again-backfill
+
+    say "14. rename v3: writes only name; rollback one release and forward again"
+    scenario_with_traffic rename-v3 ft-deploy deploy 2.2.2
+    scenario_with_traffic rename-v3-rollback ft-deploy rollback
+    scenario_with_traffic rename-v3-again ft-deploy deploy 2.2.2
+    record_schema rename-v3
+
+    say "15. rename v4 (contract) with a failing backup before the contract phase (expected: success, warning, title kept)"
+    scenario_with_traffic rename-v4-backup-fails env FT_BACKUP_COMMAND=/usr/local/bin/ft-sim-backup-fails-second ft-deploy deploy 2.2.3
+    record_schema rename-v4-backup-fails
+
+    say "16. rollback one release (2.2.3 -> 2.2.2), then the contract on the next deploy"
+    scenario_with_traffic rename-v4-rollback-before-contract ft-deploy rollback
+    scenario_with_traffic rename-v4 ft-deploy deploy 2.2.3
+    record_schema rename-v4
+
+    say "17. after the contract: rollback one release works, rollback to 2.2.1 is refused"
+    scenario_with_traffic rename-v4-rollback ft-deploy rollback
+    scenario_with_traffic rename-v4-again ft-deploy deploy 2.2.3
+    scenario_plain rename-rollback-below-floor ft-deploy rollback 2.2.1
+    record_schema rename-rollback-below-floor
+
+    say "18. contract with UnusedSince 2.2.3 in 2.2.4 (expected: deferred, note kept)"
+    scenario_with_traffic rename-too-early ft-deploy deploy 2.2.4
+    record_schema rename-too-early
+
+    say "19. unmarked contract migration in 2.2.5 (expected: refused, nothing dropped)"
+    scenario_with_traffic rename-unmarked ft-deploy deploy 2.2.5
+    record_schema rename-unmarked
+
+    say "20. 2.2.6 without the unmarked migration (expected: the deferred contract runs)"
+    scenario_with_traffic rename-retry ft-deploy deploy 2.2.6
+    record_schema rename-retry
+    TRAFFIC_PATHS=/,/login
+}
+
 cmd_scenarios() {
     local first second
 
@@ -271,6 +382,8 @@ cmd_scenarios() {
     say "10. manual rollback under traffic (expected: back to 2.0.2)"
     scenario_with_traffic manual-rollback ft-deploy rollback
 
+    cmd_rename
+
     say "status"
     ftd status | tee "$RESULTS_DIR/status.txt"
     vps sh -c 'ls -l /var/lib/fountaintrade/backups' | tee "$RESULTS_DIR/backups.txt"
@@ -280,12 +393,12 @@ cmd_scenarios() {
 }
 
 cmd_down() {
-    local release version variant minimum
+    local release version variant minimum releases
 
     say "removing the simulation"
     sim --profile init --profile traffic down --volumes --remove-orphans
     for release in "${RELEASES[@]}"; do
-        read -r version variant minimum <<<"$release"
+        read -r version variant minimum releases <<<"$release"
         docker image rm "$PUSH_REGISTRY/fountaintrade-app:$version" "$PUSH_REGISTRY/fountaintrade-web:$version" >/dev/null 2>&1 || true
     done
     docker image rm "$SIM_PROJECT/app:base" "$SIM_PROJECT/web:base" "$SIM_PROJECT/vps:29.9.3" >/dev/null 2>&1 || true

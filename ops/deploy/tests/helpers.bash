@@ -58,3 +58,9 @@ docker_not_called() {
         return 1
     fi
 }
+
+refute() {
+    if "$@"; then
+        return 1
+    fi
+}

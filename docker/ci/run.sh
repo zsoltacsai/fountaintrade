@@ -34,6 +34,10 @@ lint() {
     php_dependencies
     section 'pint --test'
     vendor/bin/pint --test
+    if [ -n "${FT_RELEASE_TAG:-}" ]; then
+        section "release manifest lists ${FT_RELEASE_TAG}"
+        php artisan ft:release:manifest "${FT_RELEASE_TAG}" --check --no-interaction
+    fi
 }
 
 static_analysis() {
@@ -49,12 +53,18 @@ tests() {
 }
 
 deploy_scripts() {
-    section 'shellcheck (deployer, backup, hooks, simulation)'
-    shellcheck -x -P ops/deploy ops/deploy/ft-deploy ops/deploy/hooks/*.sh ops/deploy/tests/stubs/* docker/php/entrypoint-prod.sh
+    section 'shellcheck (deployer, backup, hooks, simulation, compatibility probe)'
+    shellcheck -x -P ops/deploy ops/deploy/ft-deploy ops/deploy/hooks/*.sh ops/deploy/tests/stubs/* docker/php/entrypoint-prod.sh docker/ci/compat.sh scripts/ci-compat.sh
     shellcheck -x -P ops/backup ops/backup/ft-backup ops/backup/tools/ft-backup-tools ops/backup/tests/stubs/*
     shellcheck -x -P ops/deploy-sim ops/deploy-sim/e2e.sh ops/deploy-sim/backup-e2e.sh
     section 'bats (deployer, backup)'
     bats ops/deploy/tests ops/backup/tests
+}
+
+compat() {
+    php_dependencies
+    section 'compat (the previous release on the new schema)'
+    sh docker/ci/compat.sh
 }
 
 frontend() {
@@ -75,15 +85,17 @@ run_step() {
         tests) tests ;;
         frontend) frontend ;;
         deploy) deploy_scripts ;;
+        compat) compat ;;
         all)
             lint
             static_analysis
             tests
             frontend
             deploy_scripts
+            compat
             ;;
         *)
-            printf 'Unknown CI step: %s (expected: lint, static, tests, frontend, deploy, all)\n' "$1" >&2
+            printf 'Unknown CI step: %s (expected: lint, static, tests, frontend, deploy, compat, all)\n' "$1" >&2
             exit 64
             ;;
     esac
