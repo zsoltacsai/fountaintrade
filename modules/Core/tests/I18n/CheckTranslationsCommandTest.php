@@ -161,6 +161,29 @@ final class CheckTranslationsCommandTest extends TestCase
         $command->expectsOutputToContain('demo::messages.switch_to')->assertExitCode(1);
     }
 
+    public function test_framework_group_files_are_not_reported_as_unused_but_still_need_parity(): void
+    {
+        $this->seedFixtureTree(
+            enJson: ['common.save' => 'Save'],
+            huJson: ['common.save' => 'Mentés'],
+            enModulePhp: ['greet' => 'Hello'],
+            huModulePhp: ['greet' => 'Szia'],
+            vueSource: '<template>{{ t("common.save") }}</template>',
+            phpSource: '<?php echo __("demo::messages.greet");',
+        );
+
+        $fs = new Filesystem;
+        $fs->makeDirectory($this->tempDir.'/lang/en', 0755, true);
+        $fs->makeDirectory($this->tempDir.'/lang/hu', 0755, true);
+        $fs->put($this->tempDir.'/lang/en/validation.php', "<?php\nreturn ['required' => 'The :attribute field is required.', 'min' => ['string' => 'At least :min characters.']];\n");
+        $fs->put($this->tempDir.'/lang/hu/validation.php', "<?php\nreturn ['required' => 'A(z) :attribute mező kötelező.'];\n");
+
+        $result = $this->makeCatalog()->audit(['en', 'hu']);
+
+        $this->assertSame([], $result->unusedKeys);
+        $this->assertSame(['en' => [], 'hu' => ['validation.min.string']], $result->missingByLocale);
+    }
+
     public function test_every_supported_locale_needs_a_locale_name_key(): void
     {
         $this->seedFixtureTree(

@@ -218,6 +218,19 @@ final class LocaleSwitchingTest extends TestCase
         $this->assertSame('en', App::getLocale());
     }
 
+    public function test_validation_messages_follow_the_active_locale(): void
+    {
+        $this->actingAs(User::factory()->create(['locale' => 'hu']))
+            ->postJson(route('locale.update'), ['locale' => 'de'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.locale.0', 'A kiválasztott nyelv érvénytelen.');
+
+        $this->actingAs(User::factory()->create(['locale' => 'en']))
+            ->postJson(route('locale.update'), [])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.locale.0', 'The language field is required.');
+    }
+
     public function test_json_locale_switch_returns_localized_confirmation(): void
     {
         $user = User::factory()->create(['locale' => 'en']);

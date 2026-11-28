@@ -144,7 +144,7 @@ final readonly class FileTranslationCatalog implements TranslationCatalog
             untranslatedReferences: $untranslatedReferences,
             emptyByLocale: $emptyByLocale,
             placeholderMismatches: $this->placeholderMismatches($sortedAllKeys, $catalogs),
-            unusedKeys: $this->unusedKeys($sortedAllKeys, $sources),
+            unusedKeys: $this->unusedKeys($sortedAllKeys, $sources, $this->frameworkKeys($targetLocales)),
         );
     }
 
@@ -204,11 +204,12 @@ final readonly class FileTranslationCatalog implements TranslationCatalog
     /**
      * @param  list<string>  $keys
      * @param  array{references: list<string>, literals: array<string, true>, patterns: list<string>}  $sources
+     * @param  array<string, true>  $frameworkKeys
      * @return list<string>
      */
-    private function unusedKeys(array $keys, array $sources): array
+    private function unusedKeys(array $keys, array $sources, array $frameworkKeys): array
     {
-        $used = array_fill_keys([...$sources['references'], ...$this->localeNameKeys()], true);
+        $used = array_fill_keys([...$sources['references'], ...$this->localeNameKeys()], true) + $frameworkKeys;
         $unused = [];
 
         foreach ($keys as $key) {
@@ -226,6 +227,25 @@ final readonly class FileTranslationCatalog implements TranslationCatalog
         }
 
         return $unused;
+    }
+
+    /**
+     * @param  list<string>  $locales
+     * @return array<string, true>
+     */
+    private function frameworkKeys(array $locales): array
+    {
+        $keys = [];
+
+        foreach ($locales as $locale) {
+            $directory = $this->langRoot().DIRECTORY_SEPARATOR.$locale;
+
+            if (is_dir($directory)) {
+                $keys += array_fill_keys(array_keys($this->loadPhpDirectory($directory)), true);
+            }
+        }
+
+        return $keys;
     }
 
     private function isStructuredKey(string $key): bool
