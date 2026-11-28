@@ -52,7 +52,7 @@ load_config() {
     : "${FT_PULL:=1}"
     : "${FT_COSIGN_VERIFY:=1}"
     : "${FT_COSIGN_ARGS:=}"
-    : "${FT_BACKUP_COMMAND:=$FT_PROJECT_DIR/ops/deploy/hooks/backup-mariadb.sh}"
+    : "${FT_BACKUP_COMMAND:=$FT_PROJECT_DIR/ops/backup/ft-backup full}"
     : "${FT_BACKUP_DIR:=$FT_STATE_DIR/backups}"
     : "${FT_MIN_FREE_MB:=2048}"
     : "${FT_INFRA_SERVICES:=mariadb redis}"

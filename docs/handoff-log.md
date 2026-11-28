@@ -4,6 +4,39 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-28, Claude (Claude Code), 0.13 QA-review javításai (PR #12)
+- Javítva (a review pontjai szerint):
+  1. csak a teljes mentés számít (`manifest.json` és `manifest.json.sig`): a megőrzés, a `latest` és a `list` a félkész mappát átugorja; a 24 óránál (`FT_BACKUP_INCOMPLETE_HOURS`) régebbi félkész mappát a `prune` törli, a frisset meghagyja; olvashatatlan manifestnél binlogot nem töröl;
+  2. Ed25519-aláírás (OpenSSL az eszköz-image-ben): a mentés aláírja a manifestet és a binlog `.sha256` fájlokat (`FT_BACKUP_SIGNING_KEY_FILE`); a visszaállítás a nyilvános kulccsal (`FT_BACKUP_VERIFY_KEY_FILE`) ellenőriz, mielőtt bármit felhasználna, és a manifest azonosítója egyezik a mappáéval; új parancs: `ft-backup signing-keygen`;
+  3. a bats-tesztek `! cmd` sorai (a teszt közepén hatástalanok voltak) `docker_not_called`, `run !` vagy `[ -z … ]` alakra cserélve, a 0.12 telepítő tesztjeiben is; `bats_require_minimum_version 1.5.0`;
+  4. `ft-backup list`: elérhetetlen külső helynél 1 (eddig üres lista és 0); a `set -e` nem került be (indok a PR-ben);
+  5. a manifest séma- és táblaneve csak `[A-Za-z0-9_]{1,64}` lehet, különben a próba megtagad;
+  6. a binlog csak akkor számít feltöltöttnek, ha a `.zst.age`, a `.sha256` és a `.sha256.sig` is fent van; különben újra feltölti;
+  - `compose.prod.yaml`: `--innodb-buffer-pool-size=${DB_INNODB_BUFFER_POOL_SIZE:-5G}`; a visszaállítási példány `${FT_RESTORE_BUFFER_POOL_SIZE:-1G}`.
+- Kipróbálva:
+  - bats: 75 eset zöld (44 a mentés-eszközé, ebből 12 új);
+  - mutációs próba: a visszaállításba tett `stop` az éles projekten és a második install megtagadásakor tett `up` a régi tesztfájlokkal zöld maradt, az újakkal piros;
+  - a szimulált VPS-en a teljes forgatókönyv-sor újra (`SIM_PROJECT=ft-backup-sim`), plusz új esetek: átírt `app_image` 3 (a gonosz image nem indult), más azonosító alatti aláírt mentés 3, félkész legújabb mappa mellett a `latest` a teljes mentést állítja vissza, a `prune` a régi félkészt törli; a megőrzés (401 → 20) és a próba (0, 91 s) a szintetikus manifestek aláírásával újrafuttatva; az éles MariaDB buffer poolja 5 GiB (lekérdezve);
+  - a szimuláció lebontva; a helyi CI eredménye a PR-ben.
+- Nincs kipróbálva: a visszaállítási példány 1 GiB-os buffer poolja (csak konfiguráció), aláírókulcs-csere, valódi VPS és S3.
+- Következő: a tulajdonos átnézése; az első valódi próba a VPS-en.
+
+### 2026-11-28, Claude (Claude Code), 0.13 mentés és visszaállítási próba
+- Készült (részletek, számok: `docs/backup.md`):
+  - `ops/backup/ft-backup` (bash, a 0.12 stílusában): `full` (Mariabackup-stream az éles konténerből, objektumtár-tükör és `tar`, `zstd` + `age` titkosítás feltöltés előtt, manifest sha256-tal, mérettel, binlog-pozícióval, image-digesttel, feltöltés `rclone`-nal a külső S3-ra, a manifest utoljára), `binlog` (5 percenként: `FLUSH BINARY LOGS`, a lezárt fájlok titkosítva, `.sha256`-tal), `prune` (7 napi / 4 heti / 12 havi, darabszám alapú; a már nem kellő binlog is), `restore <id|latest> [--until UTC|end]` (mindig külön `ft-restore-<név>` projektbe és `<bucket>-restore-<név>` bucketbe, az élesre megtagad), `drill` (latest + binlog, táblánkénti `COUNT(*)`, ellenőrző lekérdezések, ready, smoke, jelentés JSON-ban, törlés), `discard`, `keygen`; két zár (`backup.lock`, `restore.lock`); napló a deploy-napló formátumában (`backup.log`);
+  - eszköz-image: `ops/backup/tools/Dockerfile` (`mariadb:12.3.3` + age 1.1.1 + jq + rclone 1.71.2) és a benne futó `ft-backup-tools`; `ops/backup/restore.override.yaml`; systemd-egységek (`ops/backup/systemd`, napi, 5 perces, havi);
+  - `compose.prod.yaml`: binlog (`ROW`, `sync_binlog=1`, 7 nap); a telepítő alapértelmezett mentés-horga `ft-backup full`;
+  - CI `deploy` lépés: shellcheck és bats az `ops/backup`-ra is (a dev image-be `jq` került);
+  - `ops/deploy-sim`: második S3 (`backup-s3`) mint külső hely; `backup-e2e.sh` (forgatókönyvek, méretmérés); a szimuláció neve, hálózata és címkéi `SIM_PROJECT`/`SIM_NET` szerint (egy másik szál ugyanazt a szimulációt futtatta, ütköztünk).
+- Döntés: Mariabackup, nem `mariadb-dump`: 1,38 GiB-on a dump visszatöltése 775 s, a fizikai visszaállítás 33 s (~23×); 25 GiB-ra ~4 óra helyett ~10 perc (becslés).
+- Kipróbálva:
+  - bats: 32 eset (`ops/backup/tests`) zöld a dev image-ben, a 31 telepítő-esettel együtt; shellcheck hibátlan;
+  - a szimulált VPS-en (`SIM_PROJECT=ft-backup-sim`), egy teljes futás: mentés 4 író mellett (−31% írás alatta), visszaállítás a mentés pontjára (6 invariáns 0 hiba), az összes binloggal (`CHECKSUM TABLE` egyezik), PITR (50 törölt sor vissza, 20 későbbi nincs), sérült mentés 3 (checksum és age-hitelesítés), rossz kulcs 3, offline kulcs 0, elérhetetlen külső hely: mentés 1, deploy 3 és nem indul új szín, utána deploy 0 mentéssel; megőrzés 401 → 20, az elvárt listával egyezik; objektum visszajött (sha256); drill 0, 82 s;
+  - méret: 1,38 GiB, 10,6 M sor: mentés 69 s, drill 125 s; a generálás a 128 MB-os alapértelmezett buffer pool miatt lelassult, 1,2 M eladásnál leállítottam;
+  - a szimuláció konténerei, hálózatai, volume-jai és image-ei törölve (ellenőrizve); a helyi CI eredménye a PR-ben.
+- Nincs kipróbálva: valódi S3-szolgáltató, valódi VPS, systemd/cron, riasztás, az átváltás kézi lépései (`docs/backup.md` 5. pont), 25 GiB (csak becslés), nagy objektumtár.
+- Következő: a buffer pool beállítása a `compose.prod.yaml`-ban; az S3-szolgáltató és a külső hely kiválasztása; az első valódi próba a VPS-en (ez az első éles telepítés feltétele); riasztás; a 0.15 contract-lépése ugyanezt a horgot hívja (a másik szál szerint).
+
 ### 2026-11-28, Claude (Claude Code), 0.12 kék-zöld telepítő automatikus visszalépéssel
 - Készült (részletek: `docs/deploy.md`):
   - `/health/live` és `/health/ready` (adatbázis, Redis, tároló, migrációk, sor), csak belső hálózatról vagy `X-Health-Token`-nel, különben 404; a válaszban csak `ok`/`fail`. `TrustProxies` a magánhálózatokra (`TRUSTED_PROXIES`), így az edge mögül is a valódi kliens címe látszik (a rate limit is ezt használja);

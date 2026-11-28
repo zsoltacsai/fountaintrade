@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+FT_BACKUP_HOME=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
+
+# shellcheck source=lib/common.sh
+source "$FT_BACKUP_HOME/lib/common.sh"
+# shellcheck source=lib/retention.sh
+source "$FT_BACKUP_HOME/lib/retention.sh"
+# shellcheck source=lib/backup.sh
+source "$FT_BACKUP_HOME/lib/backup.sh"
+# shellcheck source=lib/restore.sh
+source "$FT_BACKUP_HOME/lib/restore.sh"
+
+usage() {
+    cat <<'USAGE'
+Usage: ft-backup <command>
+
+  full                                 encrypted full backup (database, objects, manifest) to the external location
+  binlog                               rotate the binary log and ship the closed files
+  prune                                apply the retention rule (daily, weekly, monthly)
+  list                                 backup ids at the external location
+  restore <id|latest> [options]        restore into a separate instance, never into production
+      --target <name>                  instance ft-restore-<name> (default: restore)
+      --until <YYYY-MM-DD HH:MM:SS|end> replay the binary log until this UTC time (point-in-time recovery)
+      --replace                        remove an earlier instance with the same name first
+  drill [--no-binlog] [--keep]         restore the latest backup into ft-restore-drill, verify it, remove it
+  discard <name>                       remove the instance ft-restore-<name> and its restore bucket
+  keygen <identity file>               create an age key pair; prints the public key (recipient)
+  signing-keygen <key file>            create an Ed25519 manifest signing key and <key file>.pub
+
+Exit codes: 0 success, 1 failed, 2 usage, 3 refused (verification or safety rule), 4 locked
+USAGE
+}
+
+cmd_keygen() {
+    local identity=$1 directory
+
+    if [[ -e $identity ]]; then
+        printf 'ft-backup: %s already exists\n' "$identity" >&2
+        exit "$EXIT_REFUSED"
+    fi
+
+    directory=$(dirname -- "$identity")
+    mkdir -p "$directory"
+    (umask 077 && docker run --rm -v "$(readlink -f -- "$directory"):/keys" "$FT_BACKUP_TOOLS_IMAGE" \
+        age-keygen -o "/keys/${identity##*/}") 2>&1 | grep -E '^Public key: age1' || exit "$EXIT_FAILED"
+    chmod 600 "$identity"
+}
+
+cmd_signing_keygen() {
+    local key=$1 directory
+
+    if [[ -e $key || -e $key.pub ]]; then
+        printf 'ft-backup: %s or %s.pub already exists\n' "$key" "$key" >&2
+        exit "$EXIT_REFUSED"
+    fi
+
+    directory=$(dirname -- "$key")
+    mkdir -p "$directory"
+    docker run --rm -v "$(readlink -f -- "$directory"):/keys" \
+        -e FT_BACKUP_S3_ENDPOINT=unused -e FT_BACKUP_S3_ACCESS_KEY_ID=unused -e FT_BACKUP_S3_SECRET_ACCESS_KEY=unused \
+        -v "$FT_BACKUP_HOME/tools/ft-backup-tools:/usr/local/bin/ft-backup-tools:ro" \
+        "$FT_BACKUP_TOOLS_IMAGE" ft-backup-tools signing-keygen "${key##*/}" || exit "$EXIT_FAILED"
+    chmod 600 "$key"
+    chmod 644 "$key.pub"
+}
+
+main() {
+    local command=${1:-}
+
+    export TZ=UTC
+    load_config
+
+    COMMAND_NAME=$command
+    RUN_ID=${FT_DEPLOY_ID:-$(new_run_id)}
+    COMMAND_STARTED=$(now_ms)
+
+    case $command in
+        full | binlog | prune)
+            [[ $# -eq 1 ]] || die_usage "$command takes no argument"
+            "cmd_$command"
+            ;;
+        list)
+            cmd_list
+            ;;
+        restore)
+            [[ $# -ge 2 ]] || die_usage "restore needs a backup id or 'latest'"
+            shift
+            cmd_restore "$@"
+            ;;
+        drill)
+            shift
+            cmd_drill "$@"
+            ;;
+        discard)
+            [[ $# -eq 2 ]] || die_usage "discard needs a target name"
+            cmd_discard "$2"
+            ;;
+        keygen)
+            [[ $# -eq 2 ]] || die_usage "keygen needs the path of the identity file"
+            cmd_keygen "$2"
+            ;;
+        signing-keygen)
+            [[ $# -eq 2 ]] || die_usage "signing-keygen needs the path of the key file"
+            cmd_signing_keygen "$2"
+            ;;
+        help | -h | --help)
+            usage
+            ;;
+        *)
+            die_usage "unknown command: ${command:-none}"
+            ;;
+    esac
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    main "$@"
+fi

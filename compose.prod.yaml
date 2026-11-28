@@ -150,6 +150,13 @@ services:
     mariadb:
         image: mariadb:12.3.3
         restart: unless-stopped
+        command:
+            - "--log-bin=mariadb-bin"
+            - "--binlog-format=ROW"
+            - "--server-id=1"
+            - "--sync-binlog=1"
+            - "--binlog-expire-logs-seconds=${DB_BINLOG_EXPIRE_SECONDS:-604800}"
+            - "--innodb-buffer-pool-size=${DB_INNODB_BUFFER_POOL_SIZE:-5G}"
         environment:
             MARIADB_DATABASE: "${DB_DATABASE:-fountaintrade}"
             MARIADB_USER: "${DB_USERNAME:-fountaintrade}"

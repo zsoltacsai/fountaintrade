@@ -1,0 +1,238 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+RECIPIENTS=/run/ft/recipients
+IDENTITY=/run/ft/identity
+SIGNING_KEY=/run/ft/signing-key
+VERIFY_KEY=/run/ft/verify-key
+RESTORE_DATA=/restore/data
+OBJECT_MIRROR=/cache/objects
+
+die() {
+    printf 'ft-backup-tools: %s\n' "$1" >&2
+    exit "${2:-1}"
+}
+
+configure_remotes() {
+    export RCLONE_CONFIG_BACKUP_TYPE=s3
+    export RCLONE_CONFIG_BACKUP_PROVIDER=Other
+    export RCLONE_CONFIG_BACKUP_ENDPOINT=${FT_BACKUP_S3_ENDPOINT:?FT_BACKUP_S3_ENDPOINT is required}
+    export RCLONE_CONFIG_BACKUP_ACCESS_KEY_ID=${FT_BACKUP_S3_ACCESS_KEY_ID:?FT_BACKUP_S3_ACCESS_KEY_ID is required}
+    export RCLONE_CONFIG_BACKUP_SECRET_ACCESS_KEY=${FT_BACKUP_S3_SECRET_ACCESS_KEY:?FT_BACKUP_S3_SECRET_ACCESS_KEY is required}
+    export RCLONE_CONFIG_BACKUP_REGION=${FT_BACKUP_S3_REGION:-us-east-1}
+    export RCLONE_CONFIG_BACKUP_FORCE_PATH_STYLE=${FT_BACKUP_S3_PATH_STYLE:-true}
+    export RCLONE_CONFIG_BACKUP_NO_CHECK_BUCKET=true
+
+    export RCLONE_CONFIG_SOURCE_TYPE=s3
+    export RCLONE_CONFIG_SOURCE_PROVIDER=Other
+    export RCLONE_CONFIG_SOURCE_ENDPOINT=${AWS_ENDPOINT:-}
+    export RCLONE_CONFIG_SOURCE_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+    export RCLONE_CONFIG_SOURCE_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+    export RCLONE_CONFIG_SOURCE_REGION=${AWS_DEFAULT_REGION:-us-east-1}
+    export RCLONE_CONFIG_SOURCE_FORCE_PATH_STYLE=${AWS_USE_PATH_STYLE_ENDPOINT:-false}
+
+    export RCLONE_CONTIMEOUT=${FT_BACKUP_S3_CONNECT_TIMEOUT:-5s}
+    export RCLONE_TIMEOUT=${FT_BACKUP_S3_TIMEOUT:-60s}
+    export RCLONE_RETRIES=${FT_BACKUP_S3_RETRIES:-2}
+    export RCLONE_LOW_LEVEL_RETRIES=${FT_BACKUP_S3_RETRIES:-2}
+    export RCLONE_STATS=0
+}
+
+backup_path() {
+    local base=${FT_BACKUP_S3_BUCKET:?FT_BACKUP_S3_BUCKET is required}
+    if [[ -n ${FT_BACKUP_S3_PREFIX:-} ]]; then
+        base+=/${FT_BACKUP_S3_PREFIX}
+    fi
+    printf 'backup:%s/%s' "$base" "$1"
+}
+
+require_restore_bucket() {
+    local bucket=$1
+    if [[ -z $bucket || $bucket == "${AWS_BUCKET:-}" || $bucket != *-restore-* ]]; then
+        die "refusing to touch bucket '$bucket': a restore bucket must differ from the production bucket and contain '-restore-'" 3
+    fi
+}
+
+cmd_encrypt() {
+    [[ -s $RECIPIENTS ]] || die "no age recipients file mounted" 3
+    zstd -q -c "-${FT_BACKUP_ZSTD_LEVEL:-3}" "-T${FT_BACKUP_ZSTD_THREADS:-2}" | age -R "$RECIPIENTS"
+}
+
+cmd_decrypt() {
+    [[ -s $IDENTITY ]] || die "no age identity file mounted" 3
+    age -d -i "$IDENTITY" | zstd -q -d -c
+}
+
+cmd_sign() {
+    [[ -s $SIGNING_KEY ]] || die "no signing key mounted" 3
+    cat >/tmp/signed-data
+    openssl pkeyutl -sign -rawin -inkey "$SIGNING_KEY" -in /tmp/signed-data | base64 -w0
+    printf '\n'
+}
+
+cmd_verify() {
+    [[ -s $VERIFY_KEY ]] || die "no verification key mounted" 3
+    cat >/tmp/signed-data
+    printf '%s' "$1" | base64 -d >/tmp/signature 2>/dev/null || die "the signature is not base64" 3
+    openssl pkeyutl -verify -pubin -inkey "$VERIFY_KEY" -rawin -in /tmp/signed-data -sigfile /tmp/signature >/dev/null 2>&1 ||
+        die "signature verification failed" 3
+}
+
+cmd_signing_keygen() {
+    local name=$1
+    [[ $name =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid key file name" 2
+    [[ ! -e /keys/$name ]] || die "/keys/$name already exists" 3
+    (umask 077 && openssl genpkey -algorithm ed25519 -out "/keys/$name" 2>/dev/null)
+    openssl pkey -in "/keys/$name" -pubout -out "/keys/$name.pub" 2>/dev/null
+    cat "/keys/$name.pub"
+}
+
+cmd_put() {
+    local source=$1 target
+    target=$(backup_path "$2")
+
+    rclone copy --exclude manifest.json "$source" "$target"
+    if [[ -f $source/manifest.json ]]; then
+        rclone copyto "$source/manifest.json" "$target/manifest.json"
+    fi
+    rclone check --one-way "$source" "$target"
+}
+
+cmd_get() {
+    rclone copy "$(backup_path "$1")" "$2" "${@:3}"
+}
+
+cmd_ls() {
+    rclone lsf "$(backup_path "$1")" "${@:2}"
+}
+
+cmd_cat() {
+    rclone cat "$(backup_path "$1")"
+}
+
+cmd_purge() {
+    local path
+    for path in "$@"; do
+        [[ $path == full/* && $path != *..* ]] || die "refusing to purge '$path'" 3
+        rclone purge "$(backup_path "$path")"
+    done
+}
+
+cmd_deletefile() {
+    local path
+    for path in "$@"; do
+        [[ $path == binlog/* && $path != *..* ]] || die "refusing to delete '$path'" 3
+        rclone deletefile "$(backup_path "$path")"
+    done
+}
+
+cmd_objects_archive() {
+    local count bytes
+
+    [[ -n ${AWS_BUCKET:-} ]] || die "AWS_BUCKET is not set"
+    mkdir -p "$OBJECT_MIRROR"
+    rclone sync "source:$AWS_BUCKET" "$OBJECT_MIRROR" >&2
+    count=$(find "$OBJECT_MIRROR" -type f | wc -l)
+    bytes=$(du -sb "$OBJECT_MIRROR" | cut -f1)
+    tar -C "$OBJECT_MIRROR" -cf - . | cmd_encrypt
+    printf 'ft-objects: count=%s bytes=%s\n' "$count" "$bytes" >&2
+}
+
+restore_bucket() {
+    [[ $1 =~ ^[a-z0-9][a-z0-9-]{0,19}$ ]] || die "invalid restore target name: $1" 3
+    printf '%s-restore-%s' "${AWS_BUCKET:?AWS_BUCKET is required}" "$1"
+}
+
+cmd_objects_restore() {
+    local bucket staging=/tmp/objects
+
+    bucket=$(restore_bucket "$1")
+    require_restore_bucket "$bucket"
+    mkdir -p "$staging"
+    cmd_decrypt | tar -C "$staging" -xf -
+    rclone mkdir "source:$bucket"
+    rclone sync "$staging" "source:$bucket"
+    printf 'ft-objects: restored=%s\n' "$(find "$staging" -type f | wc -l)" >&2
+}
+
+cmd_objects_drop() {
+    local bucket
+    bucket=$(restore_bucket "$1")
+    require_restore_bucket "$bucket"
+    rclone purge "source:$bucket" 2>/dev/null || true
+}
+
+cmd_objects_sha256() {
+    local bucket
+    bucket=$(restore_bucket "$1")
+    rclone cat "source:$bucket/$2" | sha256sum | cut -d' ' -f1
+}
+
+cmd_extract() {
+    mkdir -p "$RESTORE_DATA"
+    if [[ -n $(ls -A "$RESTORE_DATA") ]]; then
+        die "the restore data directory is not empty" 3
+    fi
+    cmd_decrypt | mbstream -x -C "$RESTORE_DATA"
+}
+
+cmd_prepare() {
+    mariadb-backup --prepare --target-dir="$RESTORE_DATA" 2>/tmp/prepare.log || {
+        tail -n 5 /tmp/prepare.log >&2
+        exit 1
+    }
+    tail -n 1 /tmp/prepare.log >&2
+    chown -R mysql:mysql "$RESTORE_DATA"
+}
+
+cmd_binlog_apply() {
+    local host=$1 position=$2 stop=$3
+    shift 3
+    local -a options=("--start-position=$position")
+
+    if [[ $stop != end ]]; then
+        options+=("--stop-datetime=$stop")
+    fi
+
+    MYSQL_PWD=${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required} \
+        mariadb-binlog "${options[@]}" "$@" |
+        MYSQL_PWD=$DB_ROOT_PASSWORD mariadb --host="$host" --user=root --batch
+}
+
+cmd_sql() {
+    MYSQL_PWD=${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required} \
+        mariadb --host="$1" --user=root --batch --skip-column-names -e "$2"
+}
+
+main() {
+    local command=${1:-}
+    shift || true
+
+    export TZ=UTC
+    configure_remotes
+
+    case $command in
+        encrypt) cmd_encrypt ;;
+        decrypt) cmd_decrypt ;;
+        sign) cmd_sign ;;
+        verify) cmd_verify "$@" ;;
+        signing-keygen) cmd_signing_keygen "$@" ;;
+        put) cmd_put "$@" ;;
+        get) cmd_get "$@" ;;
+        ls) cmd_ls "$@" ;;
+        cat) cmd_cat "$@" ;;
+        purge) cmd_purge "$@" ;;
+        deletefile) cmd_deletefile "$@" ;;
+        objects-archive) cmd_objects_archive ;;
+        objects-restore) cmd_objects_restore "$@" ;;
+        objects-drop) cmd_objects_drop "$@" ;;
+        objects-sha256) cmd_objects_sha256 "$@" ;;
+        extract) cmd_extract ;;
+        prepare) cmd_prepare ;;
+        binlog-apply) cmd_binlog_apply "$@" ;;
+        sql) cmd_sql "$@" ;;
+        *) die "unknown command: ${command:-none}" 2 ;;
+    esac
+}
+
+main "$@"

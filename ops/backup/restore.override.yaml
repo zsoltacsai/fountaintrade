@@ -1,0 +1,21 @@
+services:
+    mariadb:
+        command:
+            [
+                '--skip-log-bin',
+                '--innodb-buffer-pool-size=${FT_RESTORE_BUFFER_POOL_SIZE:-1G}',
+            ]
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    'mariadb-admin ping -h 127.0.0.1 --silent >/dev/null 2>&1 || exit 1',
+                ]
+            interval: 3s
+            timeout: 5s
+            retries: 60
+            start_period: 10s
+
+    app-blue:
+        environment:
+            AWS_BUCKET: '${AWS_BUCKET:?AWS_BUCKET is required}-restore-${FT_RESTORE_NAME:?FT_RESTORE_NAME is required}'

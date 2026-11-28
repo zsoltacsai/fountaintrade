@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+bats_require_minimum_version 1.5.0
+
 setup() {
     # shellcheck source=../lib/semver.sh
     source "$BATS_TEST_DIRNAME/../lib/semver.sh"
@@ -9,10 +11,10 @@ setup() {
     semver_valid 2.0.1
     semver_valid 10.20.30
     semver_valid 2.1.0-rc.1
-    ! semver_valid 2.0
-    ! semver_valid v2.0.1
-    ! semver_valid 02.0.1
-    ! semver_valid '2.0.1; rm -rf /'
+    run ! semver_valid 2.0
+    run ! semver_valid v2.0.1
+    run ! semver_valid 02.0.1
+    run ! semver_valid '2.0.1; rm -rf /'
 }
 
 @test "versions compare numerically, not as text" {

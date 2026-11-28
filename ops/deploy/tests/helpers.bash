@@ -50,3 +50,11 @@ edge_color() {
 docker_called() {
     grep -qF -- "$1" "$STUB_LOG"
 }
+
+docker_not_called() {
+    if grep -qF -- "$1" "$STUB_LOG"; then
+        printf 'unexpected docker call: %s\n' "$1" >&2
+        grep -F -- "$1" "$STUB_LOG" >&2
+        return 1
+    fi
+}
