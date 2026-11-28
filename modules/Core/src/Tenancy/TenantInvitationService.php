@@ -43,6 +43,15 @@ final readonly class TenantInvitationService
             throw MissingTenantContext::forModel(TenantInvitation::class);
         }
 
+        /** @var list<string> $assignableRoles */
+        $assignableRoles = config('core_tenancy.invitations.roles', ['manager', 'cashier', 'accountant']);
+
+        if (! in_array($role, $assignableRoles, true)) {
+            throw ValidationException::withMessages([
+                'role' => [__('validation.in', ['attribute' => 'role'])],
+            ]);
+        }
+
         $normalizedEmail = Str::lower(trim($email));
 
         if ($tenant->users()->where('email', $normalizedEmail)->exists()) {

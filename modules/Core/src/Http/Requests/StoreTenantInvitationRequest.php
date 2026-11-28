@@ -24,7 +24,7 @@ final class StoreTenantInvitationRequest extends FormRequest
     public function rules(): array
     {
         /** @var list<string> $allowedRoles */
-        $allowedRoles = config('core_tenancy.invitations.roles', ['owner', 'manager', 'cashier', 'accountant']);
+        $allowedRoles = config('core_tenancy.invitations.roles', ['manager', 'cashier', 'accountant']);
 
         return [
             'email' => ['required', 'string', 'email', 'max:255'],

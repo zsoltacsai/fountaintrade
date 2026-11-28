@@ -36,7 +36,7 @@ final readonly class TenantInvitationController
         }
 
         /** @var list<string> $roles */
-        $roles = config('core_tenancy.invitations.roles', ['owner', 'manager', 'cashier', 'accountant']);
+        $roles = config('core_tenancy.invitations.roles', ['manager', 'cashier', 'accountant']);
 
         return Inertia::render('core/Invitations', [
             'invitations' => $items,
