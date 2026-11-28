@@ -4,6 +4,24 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-28, Core 1.7: Money, ISO 4217 devizák, központi ÁFA-számító, ország- és ÁFA-törzs
+- Készült (részletek: `modules/Core/AGENTS.md`):
+  - `brick/money` (`0.15.2`, `brick/math` `1.0.0`): hozzáadva a gyökér `composer.json`-hoz (`composer.lock`) és a `modules/Core/composer.json`-hoz;
+  - `Money` és ISO 4217 (`Contracts\Money\{Money, Currency, RoundingRule, CurrencyMismatch, UnknownCurrency}`): minden összeg egész számként, a deviza legkisebb egységében tárolt, lebegőpontos számítás és `float` bemenet tiltva (`strict_types=1`), `HUF` 0 tizedesjeggyel (1 Ft), `EUR`/`USD`/`GBP`/`CZK`/`PLN`/`RON`/`SEK`/`DKK` 2 tizedesjeggyel; egységes kerekítési szabályok (`HalfUp`, `HalfEven`, `Down`, `Up`, `Ceiling`, `Floor`, `Unnecessary`, `Cash5` 5 Ft-os készpénz-kerekítés, `Ending90` 0,90 / ...90 kerekítés), arányos elosztás (`allocate`, `split`);
+  - ország- és ÁFA-törzs (`countries`, `vat_rates` migrációk: `2026_11_28_150000`, `2026_11_28_150100`; `Models\{Country, VatRate}`; `Contracts\Countries\{CountryRepository, CountryData, CapabilityLevel, CountryNotFound}`; `CountryVatSeeder` és `ft:reference:seed` parancs): az EU 27 tagállama + `GB` + `US` (29 ország), `HU` `full`, a többi 28 `commercial` szinttel, `tax_id_format` / `address_format` metaadattal; magyar ÁFA-kulcsok (27%, 18%, 5%, 0%, AAM, TAM, valamint történeti 25%) és főbb EU-s, brit, amerikai kulcsok;
+  - központi ÁFA-számító (`Contracts\Vat\{VatCalculator, VatRateResolver, VatBreakdown, VatLineInput, VatCountryLineInput, VatSummary, VatRateSummary, VatRateData, VatRoundingStrategy, VatRateNotFound}`, `Vat\{VatCalculatorService, EloquentVatRateResolver}`): nettó → bruttó, bruttó → nettó egész számokkal (`BigRational` és basis points), dátumhoz kötött kulcs-feloldás (`valid_from` / `valid_to`), tételenkénti (`PerLine`) és összesített (`Aggregate`) több-tételes kerekítés, valamint arányos bruttó felosztás (`allocateGross`);
+  - tesztek (`modules/Core/tests/Money/MoneyTest.php`, `Vat/VatCalculatorTest.php`, `Countries/CountryRegistryTest.php`): 70 új PHPUnit teszt/adatsor.
+- Kipróbálva:
+  - `docker compose run --rm -T test sh -c "php artisan migrate:fresh --no-interaction && php artisan migrate:rollback --step=2 --no-interaction && php artisan migrate --no-interaction"`: MariaDB 12.3-on hibátlan (kilépési kód 0);
+  - `docker compose run --rm -T ci`: minden futtatott lépés zöld (`lint`: Pint 211 fájl; `static`: PHPStan + phpat 0 hiba; `tests`: 440 PHP-teszt, 1715 assertion; `frontend`: `vite build`, `vp check`, `vue-tsc`; `deploy`: shellcheck + 89 bats-eset; `compat` a worktree miatt átugorva);
+  - `bash scripts/ci-compat.sh` a gazdagépről: az előző kiadás (`587f33c`) füsttesztje (5/5) és teljes tesztkészlete (316 teszt, 1151 assertion) zöld az új expand sémán.
+- Nincs kipróbálva:
+  - a GitHub Actions `CI Gate` futása a PR-en;
+  - a `DatabaseSeeder` nem futtatja automatikusan a `CountryVatSeeder`-t (a `ft:reference:seed` paranccsal vagy a seeder osztály hívásával futtatható);
+  - külső modulból (`Catalog`, `POS`, `Invoicing`) érkező valós hívás és az 1.x `VatCalculator` / `VatAllocation` éles adatbázison való tételes összevetése (a `stock-manager-app` tár ezen a gépen nem érhető el).
+- Hatáskör: a `Contracts\Money`, `Contracts\Vat`, `Contracts\Countries` szerződések a 1.7-es feladat kérésére ezen az ágon készültek el; a `ModuleBoundaries.php` és `phpstan.neon` változatlan.
+- Következő: a `CI Gate` megvárása a PR-en, majd az 1.5 (regisztráció országgal).
+
 ### 2026-11-28, Core 1.1 bérlőkezelés alap (tenants, BelongsToTenant, TenantContext)
 - Készült (részletek: `modules/Core/AGENTS.md`, `modules/Core/CHANGELOG.md`, `.ai/skills/ft-tenancy/SKILL.md`):
   - `tenants` migráció (`modules/Core/database/migrations/2026_11_28_150000_create_tenants_table.php`, expand): `id`, `name`, `slug` (egyedi, max 191, automatikusan generált és ütközésmentesített), `country_code` (`HU`), `currency_code` (`HUF`), `status` (`active`/`trial`/`suspended`), `settings` (`json`), `secrets` (`mediumText`, `encrypted:array`), `timestamps`, `softDeletes`;

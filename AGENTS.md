@@ -149,7 +149,7 @@ A szakmai skillek (`ft-money`, `ft-invoicing-provider`, `ft-nav` stb., a terv 20
 
 | Modul | Csomag | Verzió | Állapot | Felelős |
 |---|---|---|---|---|
-| Core | `fountaintrade/module-core` | 2.0.0 | váz; feature flagek (0.14); bérlőkezelés alap (1.1) | Core ügynök (Contracts: Architekt) |
+| Core | `fountaintrade/module-core` | 2.0.0 | váz; feature flagek (0.14); bérlőkezelés (1.1), Money/ÁFA/országok (1.7) | Core ügynök (Contracts: Architekt) |
 
 ## Átadási napló
 

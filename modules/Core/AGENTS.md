@@ -16,6 +16,7 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 - Váz: `module.json`, `composer.json` (`fountaintrade/module-core`, path-csomag), `src/Providers/CoreServiceProvider.php`, `tests/CoreModuleTest.php`.
 - Bérlőkezelés (1.1, `src/Tenancy`, `src/Models/Tenant.php`, `src/Contracts/Tenancy`): `tenants` tábla (alapértelmezett `HU`/`HUF`, egyedi/generált `slug`, `status`, `settings`, `secrets` `encrypted:array` casttal és `$hidden` védelemmel, `SoftDeletes`); `CurrentTenantContext` (`TenantContext` és `ManagesTenantContext` kötése `CoreServiceProvider`-ben); `BelongsToTenant` trait + `TenantScope` (kontextus nélküli olvasás és létrehozás — kézi `tenant_id` megadással is — `MissingTenantContext` kivételt dob, `creating`/`updating`/`deleting` őrök, `withoutTenantScope()`, `forTenant()`); sorfeladat- és ütemező-terjesztés (`TenantQueuePropagator`, `TenantQueuePayloadHook`, `TenantAware`, `ManagesTenantContext::forEachTenant()`, `ScheduledEvent::forTenant()` — utóbbi csak in-process `Schedule::call()`/`Schedule::job()` feladatokra érvényes, `Schedule::command()` alprocesszre `LogicException`-t dob).
 - Feature flagek (0.14, `src/Features`, leírás: `ft-feature-flags` skill): definíció a modulok `module.json` `features` kulcsában, érték a `core_feature_flags` táblában (platform, bérlő, felhasználó), Redis-cache hatókörönként; `feature:` route-middleware (kikapcsolva 404, a hitelesítés előtt), `features` Inertia shared prop, `RequiresFeature` job-middleware, `whenFeatureActive` ütemező-makró, `ft:flag:list|enable|disable|purge`.
+- Money, ISO 4217, ország- és ÁFA-törzs, központi ÁFA-számító (1.7): `brick/money`-alapú egész-számú `Money` és `Currency` (`HUF` 0 tizedesjegy, `EUR`/`USD`/`GBP`/`CZK`/`PLN`/`RON`/`SEK`/`DKK` 2 tizedesjegy), egységes kerekítési szabályok (`HalfUp`, `HalfEven`, `Cash5` 5 Ft-os készpénz, `Ending90` 0,90 / ...90), `countries` és `vat_rates` táblák, `CountryVatSeeder` (`ft:reference:seed`, EU 27 + `GB` + `US`), dátum szerinti ÁFA-kulcs feloldás (`valid_from` / `valid_to`), tételenkénti (`PerLine`) és összesített (`Aggregate`) ÁFA-számítás, valamint arányos bruttó felosztás (`allocateGross`).
 - A modult az `App\Modules\ModuleManager` olvassa fel a `module.json`-ból, ellenőrzi, és regisztrálja a `providers` listában szereplő szolgáltatót.
 
 ## Nyilvános szerződések (`src/Contracts`)
@@ -26,7 +27,10 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 - `Contracts\Features\FeatureFlags`: `active(flag, ?FeatureContext)`, `defined(flag)`, `enabled(?FeatureContext)`.
 - `Contracts\Features\ManagesFeatureFlags`: `set`, `forget`, `purge` (az Admin modul felülete is ezt hívja majd).
 - `Contracts\Features\FeatureScope`, `FeatureScopeType`, `FeatureContext`, `FeatureChangeOrigin`, `UnknownFeatureFlag`, `RequiresFeature` (job-middleware).
-- A többi szerződés (aktuális felhasználó, Entitlements, Money) az 1. szakaszban készül, az Architekt ágán. A 0.14 szerződéseit a tulajdonos feladata kérte ezen az ágon.
+- `Contracts\Money\Money`, `Currency`, `RoundingRule`, `CurrencyMismatch`, `UnknownCurrency`.
+- `Contracts\Countries\CountryRepository`, `CountryData`, `CapabilityLevel`, `CountryNotFound`.
+- `Contracts\Vat\VatCalculator`, `VatRateResolver`, `VatBreakdown`, `VatLineInput`, `VatCountryLineInput`, `VatSummary`, `VatRateSummary`, `VatRateData`, `VatRoundingStrategy`, `VatRateNotFound`.
+- A többi szerződés (aktuális felhasználó, Entitlements) az 1. szakaszban készül, az Architekt ágán. A 0.14, 1.1 és 1.7 szerződéseit a tulajdonos feladata kérte ezen az ágon.
 
 ## Kiadott események
 
@@ -48,7 +52,8 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 ## Táblák
 
 - `tenants` (bérlőtörzs: `id`, `name`, `slug`, `country_code`, `currency_code`, `status`, `settings`, `secrets`, időbélyegek, `deleted_at`).
-- Előtag: `core_`. `core_feature_flags` (flag, `scope_type`, `scope_id`, `enabled`, `changed_by`, `changed_from`; egyedi: flag + hatókör). A többi tábla (a starter kit `users`, `sessions` stb. táblái az alkalmazás `database/migrations` mappájában vannak; ezek áthelyezése az 1. szakasz döntése).
+- Előtag: `core_`. `core_feature_flags` (flag, `scope_type`, `scope_id`, `enabled`, `changed_by`, `changed_from`; egyedi: flag + hatókör).
+- Központi törzstáblák (1.7): `countries` (`code` PK, nevek, alapdeviza, alapnyelv, időzóna, `capability_level`, `tax_id_format`, `address_format`), `vat_rates` (`country_code` FK, `code`, nevek, `rate_basis_points`, `valid_from`, `valid_to`). A többi tábla (a starter kit `users`, `sessions` stb. táblái az alkalmazás `database/migrations` mappájában vannak; ezek áthelyezése az 1. szakasz döntése).
 
 ## Nyitott feladatok
 
@@ -64,6 +69,12 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 ## Átadási napló
 
 Újabb bejegyzés kerüljön legfelülre.
+
+### 2026-11-28, Money, ISO 4217, központi ÁFA-számító, ország- és ÁFA-törzs (1.7)
+- Készült: `brick/money` (`0.15.2`), `Contracts\Money\{Money, Currency, RoundingRule, CurrencyMismatch, UnknownCurrency}`, `Contracts\Countries\{CountryRepository, CountryData, CapabilityLevel, CountryNotFound}`, `Contracts\Vat\{VatCalculator, VatRateResolver, VatBreakdown, VatLineInput, VatCountryLineInput, VatSummary, VatRateSummary, VatRateData, VatRoundingStrategy, VatRateNotFound}`, `countries` és `vat_rates` migrációk (`2026_11_28_150000`, `2026_11_28_150100`), `CountryVatSeeder` (`ft:reference:seed`), `EloquentCountryRepository`, `EloquentVatRateResolver`, `VatCalculatorService`, valamint `MoneyTest`, `VatCalculatorTest`, `CountryRegistryTest`.
+- Kipróbálva: `docker compose run --rm -T ci` zöld (440 PHP-teszt, 1715 assertion; Pint 211 fájl; PHPStan/phpat 0 hiba; frontend; 89 bats-eset), `scripts/ci-compat.sh` zöld (`587f33c` 316 teszt az új sémán), `migrate:fresh` → `migrate:rollback --step=2` → `migrate` MariaDB-n 0.
+- Nincs kipróbálva: GitHub Actions `CI Gate`, külső modulból történő hívás, 1.x tárbeli közvetlen összevetés.
+- Következő: PR `CI Gate`, majd 1.5.
 
 ### 2026-11-28, Core 1.1 QA-review javítások (PR #15)
 - Javítva: `TenantQueuePayloadHook` egyszeri `Queue::createPayloadUsing` regisztráció (dinamikus `app()` feloldással, determinisztikus `'tenant_id' => null` kulccsal) és egyszeri figyelő-kötés (`TenantQueuePropagator::registerListeners`); `BelongsToTenant::creating` aktív `TenantContext` nélkül kézi `tenant_id`-nál is `MissingTenantContext`-et dob; `ScheduledEvent::forTenant()` `Schedule::command()` eseményre `LogicException`-t dob és dokumentálva lett.
