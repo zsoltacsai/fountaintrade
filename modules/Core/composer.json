@@ -5,7 +5,8 @@
     "version": "2.0.0",
     "license": "proprietary",
     "require": {
-        "php": "^8.5"
+        "php": "^8.5",
+        "brick/money": "^0.15.2"
     },
     "autoload": {
         "psr-4": {
