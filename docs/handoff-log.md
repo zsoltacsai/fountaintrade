@@ -4,6 +4,13 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-28, Claude (Claude Code), 0.11 definition of done és elfogadási feltételek
+- Készült: `docs/definition-of-done.md` (tervezet, Zsolt jóváhagyására vár): PR-szintű DoD (P1–P15), modul- és funkciószintű (F1–F9), szakasz- és kiadásszintű (R1–R7), az elfogadási feltétel formája (Adott / Amikor / Akkor, ellenőrzőlista; minta: 1.1 és a kasszacsilingelés), kivételek (csak Zsolt, a PR-ben és a naplóban rögzítve), és a terv 0–2. szakaszának „Kész, ha” elemeire javaslatok (a terv nem változott). Új `.github/pull_request_template.md` (eddig nem volt). Hivatkozás: `AGENTS.md` (egy sor), `ft-handoff`, `ft-testing`.
+- Döntés kell (a PR-ben felsorolva): mi helyettesíti a staging-telepítést, amíg nincs staging; ki és mikor végzi a QA-review-t; mely ellenőrzések kerüljenek a CI-be (AI-hivatkozás, migráció oda-vissza, hiányzó fordítás); a 0.7 merge queue pótlása; feature flag a 0.14 előtt; a terheléses teszt küszöbe; a kasszacsilingelés jogosultsága.
+- Kipróbálva: `docker compose run --rm -T boost boost:update --no-interaction`: 0; az `AGENTS.md` 31 518 bájt, a Boost-blokk nem változott; a `.claude/` és az `.agents/` nincs verziózva (`git check-ignore`, `git ls-files`), az `ft-*` linkek a `.ai/skills`-re mutatnak, és a link mögött a frissített skill van. `docker compose run --rm ci`: minden lépés zöld, 148 teszt (757 assertion), kilépési kód 0. A GitHub-futás eredménye a PR-ben.
+- Nincs kipróbálva: a PR-sablon megjelenése a GitHubon (új PR nyitásakor tölti be), és a benne lévő relatív DoD-link.
+- Következő: Zsolt jóváhagyása vagy módosításai; utána a javasolt CI-ellenőrzések és a terv „Kész, ha” pontosítása külön PR-ekben.
+
 ### 2026-11-28, Claude (Claude Code), 0.10 biztonsági alapok
 - Készült (részletek és minták: `ft-security` skill):
   - naplószűrő: `app/Logging` (tap minden csatornán; érzékeny kulcsok, kulcs–érték párok, Bearer, JWT, jelszó-hash, URL-jelszó, a környezeti titkok értéke; a kivétel kitakart üzenettel és trace-szel);
