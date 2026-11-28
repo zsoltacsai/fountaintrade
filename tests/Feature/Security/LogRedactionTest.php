@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Security;
+
+use App\Logging\RedactSensitiveData;
+use App\Logging\SensitiveDataRedactor;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+final class LogRedactionTest extends TestCase
+{
+    private const string ENV_SECRET = 'env-secret-value-7f3c9a';
+
+    private string $logFile;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        putenv('FT_TEST_SERVICE_TOKEN='.self::ENV_SECRET);
+        $_ENV['FT_TEST_SERVICE_TOKEN'] = self::ENV_SECRET;
+
+        $this->logFile = storage_path('logs/redaction-test-'.uniqid().'.log');
+
+        config([
+            'logging.channels.single.path' => $this->logFile,
+            'logging.channels.stack.channels' => ['single'],
+        ]);
+    }
+
+    protected function tearDown(): void
+    {
+        putenv('FT_TEST_SERVICE_TOKEN');
+        unset($_ENV['FT_TEST_SERVICE_TOKEN']);
+        File::delete($this->logFile);
+
+        parent::tearDown();
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function channels(): iterable
+    {
+        yield 'single' => ['single'];
+        yield 'stack' => ['stack'];
+    }
+
+    #[DataProvider('channels')]
+    public function test_secrets_do_not_reach_the_log_file(string $channel): void
+    {
+        $appKey = (string) config('app.key');
+        $this->assertNotSame('', $appKey);
+
+        Log::channel($channel)->warning('Login for {email} failed with password=hunter2-hunter2 and Bearer abc.def.ghi', [
+            'email' => 'owner@example.test',
+            'password' => 'hunter2-hunter2',
+            'headers' => ['authorization' => 'Bearer abc.def.ghi', 'cookie' => 'fountaintrade-session=cookie-value'],
+            'api_key' => 'live-api-key-123',
+            'note' => 'uses '.self::ENV_SECRET.' and '.$appKey,
+        ]);
+
+        $log = File::get($this->logFile);
+
+        $this->assertStringContainsString('Login for owner@example.test failed', $log);
+        $this->assertStringContainsString(SensitiveDataRedactor::MASK, $log);
+
+        foreach (['hunter2-hunter2', 'abc.def.ghi', 'cookie-value', 'live-api-key-123', self::ENV_SECRET, $appKey] as $secret) {
+            $this->assertStringNotContainsString($secret, $log);
+        }
+    }
+
+    public function test_every_configured_channel_uses_the_redaction_tap(): void
+    {
+        /** @var array<string, array<string, mixed>> $channels */
+        $channels = config('logging.channels');
+
+        foreach ($channels as $name => $channel) {
+            if ($name === 'emergency') {
+                continue;
+            }
+
+            $this->assertContains(RedactSensitiveData::class, $channel['tap'] ?? [], "Log channel [{$name}] has no redaction tap.");
+        }
+    }
+}
