@@ -4,6 +4,28 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-28, Claude (Claude Code), 0.9 terheléses teszt: terv és első mérés
+- Készült: `docs/load-test.md` (cél, feltevések, egyidejűség, forgatókönyvek, eredmények, hosting-javaslat, S3-szempontok, nyitott kérdések). `loadtest/` mappa, `LoadTest\` névtérrel, csak az `autoload-dev`-ben:
+  - eldobható séma (`lt_` táblák, minden index `tenant_id`-vel kezdődik);
+  - `loadtest:generate` (MariaDB szekvencia-motor, `INSERT … SELECT`, időrendben) és `loadtest:size`;
+  - mérő végpontok: POS-eladás sorzárral, vonalkódos és névkeresés, eladáslista, napi és havi riport.
+- A végpontok csak `APP_ENV=loadtest` alatt regisztrálódnak (`AppServiceProvider`, `class_exists`-szel). A parancsok csak `loadtest` nevű adatbázison futnak (`LoadTestGuard`). A `.dockerignore` kizárja a `loadtest/`-et a production image-ből; kipróbálva: a `prod` image-ben nincs `loadtest` mappa, és `class_exists` hamis.
+- Futtatókörnyezet: külön `ft-loadtest` compose-projekt (`loadtest/compose.yaml`, a `prod` image-re épülő `loadtest/Dockerfile`), szintek a `loadtest/tiers/*.env` fájlokban (közös `cpuset`, konténerenkénti `mem_limit`), k6 `grafana/k6:1.8.3` (`loadtest/k6/pos.js`: smoke, warmup, baseline, peak, stress), futtató: `loadtest/run.sh` (build, generate, measure, down; korlát-ellenőrzés, `docker stats` mintavétel, MariaDB-állapot). 8 új teszt (`LoadTest` tesztkészlet, ~2,5 s; egyszer generál, tesztenként tranzakciót görget vissza).
+- Mérés a B16-on (laptop, i7-1165G7, 4 mag / 8 szál; **becslés, nem VPS-mérés**), a teljes 500 bérlős, 365 napos adaton. Az adat 215 millió sor, 25,3 GiB (volume 27 GB), a generálás 86 perc volt.
+  - 4c/8g: legfeljebb 168 kérés/s, p95 164 ms 140 kérés/s-nál.
+  - 6c/12g: legfeljebb 187 kérés/s, p95 104 ms 140 kérés/s-nál.
+  - A 280 kérés/s-os szigorú csúcsot egyik szint sem bírta (p95 2–2,4 s, 32–39% elmaradt).
+  - Szűk keresztmetszet a CPU (~55% PHP, ~45% MariaDB); a legdrágább kérés a nagy bérlők havi riportja. A buffer pool találati aránya 99,97% volt, holtpont nem volt.
+  - Javaslat: élesre 6 vCPU / 12 GB, a pilotra és a stagingre 4 vCPU / 8 GB; külön adatbázisgép az induláshoz még nem kell (feltételei a dokumentumban).
+- Mérés közben javítva: a k6 korlátlan egyidejűsége miatt kifogyott az nginx `worker_connections`; a FastCGI keepalive lekötötte a statikus php-fpm workereket (10 s-os akadások). Az első két 4c/8g-futás eredményét ezért elvetettem.
+- Kipróbálva:
+  - `docker compose run --rm test php artisan test --testsuite=LoadTest`: 8 zöld.
+  - `docker compose run --rm ci` a rebase után: az eredmény a PR-ben.
+  - Mindkét szinten a `run.sh measure` teljes sorozata, a korlátok ellenőrzése (`docker inspect`, `nproc`, `cpuset.cpus.effective`, `memory.max`, `docker stats`), OOM nem volt.
+  - A mérés után `run.sh down`: az `ft-loadtest` konténerei, hálózata és volume-a törölve, a két épített image is törölve. A nyers eredmények csak helyben vannak (`loadtest/results/`, nincs verziózva).
+- Nincs kipróbálva vagy mérve: valódi Contabo VPS; feed-generálás, marketplace-szinkron, sor, ütemező, Redis, belépés és jogosultság, Eloquent és globális scope, mentés futás közben; az S3-szolgáltatók (fiók nélkül nem mérhető, csak a szempontok vannak leírva). A `warmup` hideg buffer poollal futott, nem értékeltem.
+- Következő: a mérés megismétlése a Contabo VPS-en; a riportok előre összesített táblája (Reports/POS); FrankenPHP/Octane összehasonlítás ugyanezen a mérésen; a cél-válaszidők jóváhagyása (a dokumentum 8. pontja).
+
 ### 2026-11-28, Claude (Claude Code), saját kiszolgálású Instrument Sans
 - Előzmény: a `main` CI 12-es futásában (run 46085648815) a `frontend` job `ConnectTimeoutError`-ral bukott, mert a `vite.config.ts` `bunny('Instrument Sans')` hívása a build közben a `fonts.bunny.net`-ről töltött.
 - Ellenőrizve (lefuttatva): a `laravel-vite-plugin` 3.2.1 `buildStart`-ja a `bunny` szolgáltatónál `fetch`-csel letölti a CSS-t és a fontfájlokat a `node_modules/.cache/laravel-vite-plugin/fonts` alá (üres gyorsítótárral 7 fájl: 1 CSS, 3 woff2, 3 woff), és a `public/build/assets` alá másolja; futásidőben a HTML (`/login`) csak a saját hostra mutatott (preload a saját woff2-kre, preconnect és külső link nem volt). Hálózat nélküli konténerben (`docker run --network none`, üres gyorsítótárral) a build `getaddrinfo EAI_AGAIN fonts.bunny.net` hibával 1-gyel leállt. A bunny-s változat csak a `latin` subsetet töltötte le, így az `ő`, `ű` (latin-ext) tartalék fonttal jelent meg.
