@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Deploy;
 
-use App\Console\Commands\MigrateExpandOnly;
+use App\Console\Commands\DeployMigrate;
 use App\Deploy\DestructiveMigrationGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-final class MigrateExpandOnlyTest extends TestCase
+final class DeployMigrateExpandTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -82,7 +82,7 @@ final class MigrateExpandOnlyTest extends TestCase
         $this->artisan('ft:migrate')
             ->expectsOutputToContain('Destructive migration refused')
             ->expectsOutputToContain('2099_01_01_000001_destructive_change')
-            ->assertExitCode(MigrateExpandOnly::REFUSED);
+            ->assertExitCode(DeployMigrate::REFUSED);
 
         $this->assertFalse(DB::table('cache')->where('key', 'expand-only-test')->exists());
         $this->assertFalse(DB::table('migrations')->where('migration', 'like', '2099_%')->exists());
@@ -106,7 +106,7 @@ final class MigrateExpandOnlyTest extends TestCase
     {
         $this->addMigration('2099_01_01_000003_named_class', "<?php\n\nclass NamedClassMigrationForGuardTest {}\n");
 
-        $this->artisan('ft:migrate --check')->assertExitCode(MigrateExpandOnly::REFUSED);
+        $this->artisan('ft:migrate --check')->assertExitCode(DeployMigrate::REFUSED);
     }
 
     /**
