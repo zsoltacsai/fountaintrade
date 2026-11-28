@@ -102,10 +102,31 @@ jobs:
                   docker compose --profile ci down --volumes --remove-orphans
                   docker image rm --force "$APP_IMAGE" || true
 
+    deploy:
+        name: deploy
+        runs-on: [self-hosted, linux, fountaintrade]
+        timeout-minutes: 20
+        env:
+            COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-deploy
+            APP_IMAGE: fountaintrade-app:ci-${{ github.run_id }}-${{ github.run_attempt }}-deploy
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+            - name: Build image
+              run: docker compose build ci
+            - name: Shellcheck and bats for the deployer
+              run: docker compose run --rm --no-deps ci deploy
+            - name: Clean up
+              if: always()
+              run: |
+                  docker compose --profile ci down --volumes --remove-orphans
+                  docker image rm --force "$APP_IMAGE" || true
+
     gate:
         name: CI Gate
         if: always()
-        needs: [lint, static, tests, frontend]
+        needs: [lint, static, tests, frontend, deploy]
         runs-on: [self-hosted, linux, fountaintrade]
         timeout-minutes: 5
         steps:
@@ -115,9 +136,10 @@ jobs:
                   STATIC: ${{ needs.static.result }}
                   TESTS: ${{ needs.tests.result }}
                   FRONTEND: ${{ needs.frontend.result }}
+                  DEPLOY: ${{ needs.deploy.result }}
               run: |
                   failed=0
-                  for job in LINT STATIC TESTS FRONTEND; do
+                  for job in LINT STATIC TESTS FRONTEND DEPLOY; do
                       result="${!job}"
                       echo "${job,,}: ${result}"
                       if [ "$result" != "success" ]; then
