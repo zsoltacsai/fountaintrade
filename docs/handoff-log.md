@@ -4,6 +4,23 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-28, Claude (Claude Code), 0.13 QA-review javításai (PR #12)
+- Javítva (a review pontjai szerint):
+  1. csak a teljes mentés számít (`manifest.json` és `manifest.json.sig`): a megőrzés, a `latest` és a `list` a félkész mappát átugorja; a 24 óránál (`FT_BACKUP_INCOMPLETE_HOURS`) régebbi félkész mappát a `prune` törli, a frisset meghagyja; olvashatatlan manifestnél binlogot nem töröl;
+  2. Ed25519-aláírás (OpenSSL az eszköz-image-ben): a mentés aláírja a manifestet és a binlog `.sha256` fájlokat (`FT_BACKUP_SIGNING_KEY_FILE`); a visszaállítás a nyilvános kulccsal (`FT_BACKUP_VERIFY_KEY_FILE`) ellenőriz, mielőtt bármit felhasználna, és a manifest azonosítója egyezik a mappáéval; új parancs: `ft-backup signing-keygen`;
+  3. a bats-tesztek `! cmd` sorai (a teszt közepén hatástalanok voltak) `docker_not_called`, `run !` vagy `[ -z … ]` alakra cserélve, a 0.12 telepítő tesztjeiben is; `bats_require_minimum_version 1.5.0`;
+  4. `ft-backup list`: elérhetetlen külső helynél 1 (eddig üres lista és 0); a `set -e` nem került be (indok a PR-ben);
+  5. a manifest séma- és táblaneve csak `[A-Za-z0-9_]{1,64}` lehet, különben a próba megtagad;
+  6. a binlog csak akkor számít feltöltöttnek, ha a `.zst.age`, a `.sha256` és a `.sha256.sig` is fent van; különben újra feltölti;
+  - `compose.prod.yaml`: `--innodb-buffer-pool-size=${DB_INNODB_BUFFER_POOL_SIZE:-5G}`; a visszaállítási példány `${FT_RESTORE_BUFFER_POOL_SIZE:-1G}`.
+- Kipróbálva:
+  - bats: 75 eset zöld (44 a mentés-eszközé, ebből 12 új);
+  - mutációs próba: a visszaállításba tett `stop` az éles projekten és a második install megtagadásakor tett `up` a régi tesztfájlokkal zöld maradt, az újakkal piros;
+  - a szimulált VPS-en a teljes forgatókönyv-sor újra (`SIM_PROJECT=ft-backup-sim`), plusz új esetek: átírt `app_image` 3 (a gonosz image nem indult), más azonosító alatti aláírt mentés 3, félkész legújabb mappa mellett a `latest` a teljes mentést állítja vissza, a `prune` a régi félkészt törli; a megőrzés (401 → 20) és a próba (0, 91 s) a szintetikus manifestek aláírásával újrafuttatva; az éles MariaDB buffer poolja 5 GiB (lekérdezve);
+  - a szimuláció lebontva; a helyi CI eredménye a PR-ben.
+- Nincs kipróbálva: a visszaállítási példány 1 GiB-os buffer poolja (csak konfiguráció), aláírókulcs-csere, valódi VPS és S3.
+- Következő: a tulajdonos átnézése; az első valódi próba a VPS-en.
+
 ### 2026-11-28, Claude (Claude Code), 0.13 mentés és visszaállítási próba
 - Készült (részletek, számok: `docs/backup.md`):
   - `ops/backup/ft-backup` (bash, a 0.12 stílusában): `full` (Mariabackup-stream az éles konténerből, objektumtár-tükör és `tar`, `zstd` + `age` titkosítás feltöltés előtt, manifest sha256-tal, mérettel, binlog-pozícióval, image-digesttel, feltöltés `rclone`-nal a külső S3-ra, a manifest utoljára), `binlog` (5 percenként: `FLUSH BINARY LOGS`, a lezárt fájlok titkosítva, `.sha256`-tal), `prune` (7 napi / 4 heti / 12 havi, darabszám alapú; a már nem kellő binlog is), `restore <id|latest> [--until UTC|end]` (mindig külön `ft-restore-<név>` projektbe és `<bucket>-restore-<név>` bucketbe, az élesre megtagad), `drill` (latest + binlog, táblánkénti `COUNT(*)`, ellenőrző lekérdezések, ready, smoke, jelentés JSON-ban, törlés), `discard`, `keygen`; két zár (`backup.lock`, `restore.lock`); napló a deploy-napló formátumában (`backup.log`);

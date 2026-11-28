@@ -39,6 +39,7 @@ ft-backup restore <id|latest> [--target <név>] [--until 'YYYY-MM-DD HH:MM:SS'|e
 ft-backup drill [--no-binlog] [--keep]         visszaállítási próba: latest → ft-restore-drill, ellenőrzés, törlés
 ft-backup discard <név>                        az ft-restore-<név> példány és a visszaállítási bucket törlése
 ft-backup keygen <identity-fájl>               age kulcspár; a nyilvános kulcsot írja ki
+ft-backup signing-keygen <kulcsfájl>           Ed25519 aláírókulcs a manifestekhez és <kulcsfájl>.pub
 ```
 
 Kilépési kódok: 0 siker, 1 hiba, 2 használati hiba, 3 megtagadva (ellenőrzőösszeg, visszafejtés, biztonsági szabály), 4 zárolva. Két zár van: `backup.lock` (`full`, `binlog`, `prune`) és `restore.lock` (`restore`, `drill`, `discard`), így egy órákig tartó próba alatt is fut a binlog-szállítás.
@@ -52,6 +53,7 @@ Kilépési kódok: 0 siker, 1 hiba, 2 használati hiba, 3 megtagadva (ellenőrz�
 | `database` | `mariadb-backup --backup --stream=mbstream` az éles konténerben → `zstd | age`; a kimenetben `completed OK!` és a binlog-pozíció kötelező | 1 (binlog nélkül is: PITR nélkül nincs mentés) |
 | `objects` | `rclone sync` a helyi tükörbe, `tar | zstd | age` (`FT_BACKUP_OBJECTS=0`-val kihagyható) | 1 |
 | `manifest` | `manifest.json`: formátum, azonosító, időpontok, ok (`deploy`, `scheduled`, `manual`), `deploy_id`, alkalmazásverzió és image-digestek (`state.env`), MariaDB-verzió, binlog-fájl, -pozíció és GTID, objektumszám és -méret, fájlonként méret és sha256, táblák | 1 |
+| `sign` | a manifest Ed25519-aláírása (`manifest.json.sig`, OpenSSL az eszköz-image-ben; a kulcs `FT_BACKUP_SIGNING_KEY_FILE`, csak olvasható mountként) | 1 |
 | `upload` | `rclone copy` a `full/<id>/` alá, a manifest utoljára (csak teljes mentésnek van manifestje), utána `rclone check` | 1 |
 | `prune` | megőrzési szabály (ha `FT_BACKUP_PRUNE=1`); a hibája nem buktatja a mentést, csak az üzenetben látszik | – |
 
@@ -63,7 +65,7 @@ A `ft-deploy` `backup` lépése alapból `FT_BACKUP_COMMAND="$FT_PROJECT_DIR/ops
 
 ### Megőrzés (`prune`)
 
-Darabszám alapú nagyapa–apa–fiú szabály, a mentések azonosítója (UTC időbélyeg) szerint: megmarad a legutóbbi `FT_BACKUP_KEEP_DAILY` (7) nap, `FT_BACKUP_KEEP_WEEKLY` (4) ISO-hét és `FT_BACKUP_KEEP_MONTHLY` (12) hónap legutolsó mentése, és mindig a legújabb. A naptári idő nem számít: ha a mentés hetekig áll, a régiek nem törlődnek. A binlog-fájlok közül azok törlődnek, amelyek a legrégebbi megtartott mentés binlog-fájlja előttiek. Ha a lista nem olvasható, vagy a szabály semmit nem tartana meg, nem töröl.
+Darabszám alapú nagyapa–apa–fiú szabály, a mentések azonosítója (UTC időbélyeg) szerint: megmarad a legutóbbi `FT_BACKUP_KEEP_DAILY` (7) nap, `FT_BACKUP_KEEP_WEEKLY` (4) ISO-hét és `FT_BACKUP_KEEP_MONTHLY` (12) hónap legutolsó mentése, és mindig a legújabb. A naptári idő nem számít: ha a mentés hetekig áll, a régiek nem törlődnek. A binlog-fájlok közül azok törlődnek, amelyek a legrégebbi megtartott mentés binlog-fájlja előttiek. Ha a lista nem olvasható, vagy a szabály semmit nem tartana meg, nem töröl. **Csak a teljes mentés számít** (van `manifest.json` és `manifest.json.sig`; a feltöltés a manifestet teszi fel utoljára): a félkész mappa nem foglal napi, heti vagy havi helyet, a `latest` átugorja, a `list` csak a hibakimeneten mutatja (`incomplete`). A félkész mappát a `prune` akkor törli, ha `FT_BACKUP_INCOMPLETE_HOURS` (24) óránál régebbi; a frissebbet békén hagyja. Ha a legrégebbi megtartott mentés manifestje nem olvasható, a binlogból semmit nem töröl (az üzenetben látszik). Egy binlog-fájl csak akkor számít feltöltöttnek, ha mindhárom fájlja (`.zst.age`, `.sha256`, `.sha256.sig`) a külső helyen van; különben a következő futás újra feltölti.
 
 ### Visszaállítás (`restore`)
 
@@ -72,7 +74,8 @@ A visszaállítás **mindig külön példányba** megy: `ft-restore-<név>` comp
 | Lépés | Mit csinál | Hiba esetén |
 |---|---|---|
 | `target`, `resolve` | célpéldány-ellenőrzés; `latest` vagy azonosító | 3 |
-| `fetch`, `verify` | letöltés; a manifest szerinti méret és **sha256** minden fájlra | 3 |
+| `fetch`, `authenticate` | letöltés; a `manifest.json.sig` ellenőrzése a rögzített nyilvános kulccsal (`FT_BACKUP_VERIFY_KEY_FILE`), és a manifest azonosítója egyezik a mappáéval. **A manifest egyetlen értékét sem használja ez előtt** (image, binlog-pozíció, táblák) | 3 |
+| `verify` | a manifest szerinti méret és **sha256** minden fájlra | 3 |
 | `binlogs` (csak `--until`) | a binlog-fájlok a mentés binlog-fájljától, hézag nélkül; sha256 a `.sha256` fájl szerint | 3 |
 | `extract` | `age -d` (identity-fájl, csak olvasható mountként) → `zstd -d` → `mbstream -x` a célvolume-ba | 3, ha a kulcs rossz vagy az archívum sérült |
 | `prepare`, `database` | `mariadb-backup --prepare`, a cél-MariaDB indítása (`--skip-log-bin`) | 1 |
@@ -109,7 +112,7 @@ A riasztás (nem 0 kilépési kód, `result` sor `failed`/`refused`) a 0.12 ért
 
 1. Eszköz-image: `docker build -t fountaintrade-backup-tools:1 /opt/fountaintrade/ops/backup/tools` (vagy a kiadási workflow-ból, ha az elkészül).
 2. `/etc/fountaintrade/backup.env` (`chmod 600`) az `ops/backup/backup.env.example` alapján: a **külső hely** S3-végpontja, bucketje, előtagja és egy csak erre a bucketre szóló kulcspár. Ez más szolgáltató vagy legalább más fiók legyen, mint az alkalmazás S3-ja. Az értékek idézőjel nélkül (`docker run --env-file`).
-3. Kulcsok (lásd 4. pont): `ft-backup keygen /etc/fountaintrade/backup-identity.txt` és egy offline kulcs; a két nyilvános kulcs soronként a `/etc/fountaintrade/backup-recipients.txt`-be.
+3. Kulcsok (lásd 4. pont): `ft-backup keygen /etc/fountaintrade/backup-identity.txt` és egy offline kulcs; a két nyilvános kulcs soronként a `/etc/fountaintrade/backup-recipients.txt`-be. Aláírókulcs: `ft-backup signing-keygen /etc/fountaintrade/backup-signing.key` (a `.pub` másolata az offline kulcs mellé).
 4. A `deploy.env`-ben az `FT_BACKUP_*` kulcsok (`ops/deploy/deploy.env.example`).
 5. Első mentés kézzel: `ft-backup full`, `ft-backup binlog`, `ft-backup drill`; mindhárom 0. Utána a timerek.
 
@@ -118,7 +121,13 @@ A riasztás (nem 0 kilépési kód, `result` sor `failed`/`refused`) a 0.12 ért
 - **Két címzett** minden mentésen (az `age` több címzettre titkosít, bármelyik titkos kulccsal visszafejthető):
   1. **próbakulcs** a VPS-en (`/etc/fountaintrade/backup-identity.txt`, root, `0600`): ezzel fut a havi próba;
   2. **offline helyreállító kulcs**: a VPS-en nincs; a tulajdonos jelszókezelőjében és egy kinyomtatott, zárt helyen tartott példányban. A szimulációban ezzel is sikeres a visszaállítás.
-- A titkos kulcs nem kerül a tárba, a naplóba, a manifestbe és a parancssorba: a konténer csak olvasható mountként kapja, a `keygen` csak a nyilvános kulcsot írja ki. Kipróbálva: a naplókban nincs `AGE-SECRET-KEY` (6. pont).
+- A titkos kulcs nem kerül a tárba, a naplóba, a manifestbe és a parancssorba: a konténer csak olvasható mountként kapja, a `keygen` csak a nyilvános kulcsot írja ki. Kipróbálva: a naplókban nincs `AGE-SECRET-KEY` és `PRIVATE KEY` (6. pont).
+- **Aláírókulcs (Ed25519) a manifestekhez és a binlog-ellenőrzőösszegekhez** (QA-review, 2. pont). Az age nem hitelesíti a küldőt: aki írni tud a bucketbe, a nyilvános címzett-kulccsal érvényes, titkosított archívumot és hozzá illő manifestet vagy binlogot tehet fel, és átírhatja az image-et vagy a binlog-pozíciót. Ezért:
+  - `ft-backup signing-keygen /etc/fountaintrade/backup-signing.key`: a titkos kulcs (`0600`, csak a VPS-en, a mentés aláírásához) és a `.pub` (nyilvános);
+  - a mentés aláírja a `manifest.json`-t (`manifest.json.sig`) és minden binlog `.sha256` oldalfájlját (`.sha256.sig`); a manifest az archívumok sha256-ját tartalmazza, így minden fájl hitelesített;
+  - a visszaállítás a `FT_BACKUP_VERIFY_KEY_FILE` (alapból `/etc/fountaintrade/backup-signing.key.pub`) nyilvános kulccsal ellenőriz, mielőtt a manifestből bármit felhasználna; aláírás vagy kulcs nélkül megtagad (3), és azt is ellenőrzi, hogy a manifest azonosítója a mappa neve (egy régi, érvényes mentés más néven nem „legújabb”);
+  - a nyilvános kulcsot az offline age-kulccsal együtt is meg kell őrizni: egy új gépen ezzel lehet ellenőrizni a mentéseket. Elvesztése nem végzetes (a `.pub` a titkos kulcsból újra előállítható, `openssl pkey -pubout`), de a titkos kulcs nélkül új mentés nem írható alá: új kulcspár kell, és a régi mentésekhez a régi `.pub` marad;
+  - a korlát: aki a VPS-t (root) birtokolja, az aláírókulcsot és a próbakulcsot is megszerzi; ez ellen a szolgáltatói objektumzár és az offline ellenőrzés véd (9. pont).
 - **Ha a VPS elveszik** (vagy feltörik): a mentések a külső helyen vannak, az offline kulccsal egy új gépen visszaállíthatók. Feltörésnél: új kulcspár, a régi címzett törlése a címzettfájlból, és mivel a próbakulcs a gépen volt, a régi mentéseket kompromittáltnak kell tekinteni.
 - **Ha a próbakulcs elveszik**: a havi próba elbukik (3); új kulcspár, a címzettfájl frissítése, a régi mentések az offline kulccsal továbbra is olvashatók.
 - **Ha mindkét titkos kulcs elveszik, a mentések nem állíthatók vissza.** Ezért az offline kulcs meglétét évente (vagy kulcscserekor) egy `restore` próbával ellenőrizni kell (`FT_BACKUP_IDENTITY_FILE=<offline fájl> ft-backup restore latest --target offline`).
@@ -143,6 +152,8 @@ Ez a lépéssor **nincs kipróbálva**; az első valódi használat előtt a szi
 
 ### Esetek (2026-11-28, B16)
 
+A QA-review javításai után (aláírás, csak teljes mentés számít) a teljes forgatókönyv-sor újra lefutott ugyanígy; az 1–2., 3a, 4–5., 7. eset eredménye ugyanaz (pl. 1c: `CHECKSUM TABLE` egyezik, 11 231 eladás; 2: 50 / 0), a 3b–3e sor az új viselkedés, a 6. eset a szintetikus manifestek aláírásával 401 → 20, az elvárt lista szerint, a 8. 0 (91 s). Az aláírás nélküli 400 szintetikus manifestet az első próbálkozásnál a `prune` félkésznek vette és törölte (ez az új takarítás; utána az e2e aláírja őket).
+
 Futtatás: `SIM_PROJECT=ft-backup-sim SIM_NET=10.250.78 SIM_REGISTRY_PORT=5056 bash ops/deploy-sim/backup-e2e.sh up|images|prepare|scenarios|sizing` (a szimuláció compose-projektje, hálózata és image-címkéi most `SIM_PROJECT`, `SIM_NET` és `SIM_REGISTRY_PORT` szerint változtathatók; ez azért kellett, mert egy másik szál közben ugyanazon a gépen a 0.12 szimulációját futtatta az alapértelmezett `ft-deploy-sim` néven. Az előző, emiatt megszakított futás az 1–5. esetre ugyanezeket az eredményeket adta). Az adatbázis kicsi (17 tábla, ~50 000 sor), az idők ezért főleg a konténerindítást mérik; a nagyobb adatbázis a következő alpontban.
 
 | # | Eset | Eredmény (kilépési kód, üzenet) | Számok | Idő |
@@ -152,7 +163,10 @@ Futtatás: `SIM_PROJECT=ft-backup-sim SIM_NET=10.250.78 SIM_REGISTRY_PORT=5056 b
 | 1c | visszaállítás az összes binloggal (`--until end`) | 0, `success` | 10 446 eladás, mint élesben; `CHECKSUM TABLE` mind a 6 POS-táblán egyezik; az éles projekt konténerei végig futnak | 103,1 s (ebből `replay` 41,6 s, ~5 000 tranzakció) |
 | 2 | PITR: 50 sor, 2 s múlva a „véletlen törlés”, utána 20 új sor; `--until` = a törlés előtti másodperc | 0, `success` | visszaállítva: 50 törölt sor megvan, a 20 későbbi nincs (élesben 0, illetve 20) | 70,5 s |
 | 3a | sérült mentés (1 bájt átírva az archívum közepén) | **3, `refused`**: `checksum mismatch: mariadb.mbstream.zst.age` a `verify` lépésben; célpéldány nem jött létre | – | 1,0 s |
-| 3b | ugyanez, a manifest ellenőrzőösszegét is átírva | **3, `refused`**: `age: error: failed to decrypt and authenticate payload chunk` az `extract` lépésben | – | 2,4 s |
+| 3b | ugyanez, a manifest ellenőrzőösszegét is átírva | első futás: **3** az age hitelesítésén (`failed to decrypt and authenticate payload chunk`); a QA-javítás után már a manifest aláírásán: **3**, `the manifest signature … is missing or invalid`, célpéldány nem jött létre | – | 2,4 s |
+| 3c | (QA-javítás után) a manifest `app_image`-e átírva, az archívum érintetlen | **3, `refused`**: `the manifest signature … is missing or invalid` az `authenticate` lépésben; a „gonosz” image nem indult | – | – |
+| 3d | (QA-javítás után) egy érvényesen aláírt mentés más (újabb) azonosító alatt | **3, `refused`**: `the signed manifest does not describe full/20991231T235959Z` | – | – |
+| 3e | (QA-javítás után) a legújabb mappa félkész (csak archívum, manifest nélkül), mellette egy régi félkész | `restore latest` a teljes mentést állítja vissza (0), a `list` a félkészt nem mutatja; a `prune` a régi félkészt törli, a frisset meghagyja (`… 1 incomplete …`) | – | – |
 | 4a | rossz kulcs (nem címzett identity) | **3, `refused`**: `age: error: no identity matched any of the recipients` | titkos kulcs a naplókban: nincs | 5,2 s |
 | 4b | az offline kulccsal | 0, `success` | – | 43,9 s |
 | 5a | elérhetetlen külső hely (a `backup-s3` leállítva), `ft-backup full` | **1, `failed`** az `upload` lépésben (`no route to host`, 3 próbálkozás) | manifest nem került fel | 59,3 s |
@@ -215,11 +229,13 @@ A számok a 6. pont méréséből; a 25 GiB-os értékek **becslések**.
   - nagy objektumtár (a teljes `tar` archívum minden mentésnél csak kis méretnél észszerű);
   - a mentés a `deploy` közben futó binlog-szállítással párhuzamosan valódi ütemezéssel (a zár miatt sorban futnak; a bats teszteli);
   - GTID-alapú lejátszás, a szerver újratelepítése utáni binlog-számozás (`RESET MASTER` után a fájlnevek újrakezdődnek: ilyenkor új mentési előtag kell, `FT_BACKUP_S3_PREFIX`).
+  - a visszaállítási példány `FT_RESTORE_BUFFER_POOL_SIZE` értéke (csak a konfiguráció van meg; az éles példányon az 5 GiB a szimulációban lekérdezve);
+  - az aláírókulcs cseréje (régi mentések a régi `.pub`-bal) és a `set -e` nélküli hibaágak a valódi gépen (a bats a stubbal fedi).
 
 ## 9. Nyitott
 
 - Objektumtár: inkrementális, tartalom-címzett tárolás nagy méretnél; vagy a szolgáltató saját replikációja és verziózása.
-- A `compose.prod.yaml` MariaDB-jéből hiányzik az `innodb_buffer_pool_size` (és a redo log mérete); a load-test 3–5 GiB-ot javasol. Ez a 0.13-on kívüli, de az éles indulás előtt kell.
+- A `compose.prod.yaml` MariaDB-je most `--innodb-buffer-pool-size=${DB_INNODB_BUFFER_POOL_SIZE:-5G}` (a load-test 6 vCPU / 12 GB-os szintje), a visszaállítási példány `${FT_RESTORE_BUFFER_POOL_SIZE:-1G}`, hogy a próba az éles mellett elférjen. A redo log mérete (a load-testben 1 GiB) még alapértelmezett; a hatást valódi gépen mérni kell.
 - A binlog-lejátszás gyorsítása a célpéldányon (pl. `--innodb-flush-log-at-trx-commit=2` a `restore.override.yaml`-ban, mert a cél eldobható); nincs kipróbálva, ezért nincs bekapcsolva.
 - A mentés a kassza írási sebességét a mérés alatt 31–55%-kal csökkentette (2 zstd-szál, 4 író, közös gép). Élesben ezért a napi mentés éjjel fut; a telepítés előtti mentés idejére az írás lassul. Az `ionice`/`nice` a systemd-egységben van, a hatása nincs mérve.
 - Az 5. pont lépéseinek kipróbálása és egy `ft-backup promote` parancs mérlegelése (csak kifejezett megerősítéssel).
