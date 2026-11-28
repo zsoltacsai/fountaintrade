@@ -4,6 +4,25 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-28, Claude (Claude Code), 0.15 QA-review javításai (PR #11)
+- Döntés (tulajdonos): a szigorúbb értelmezés; `UnusedSince` = N, a contract legkorábban N+2, utána a visszalépési határ N+1. A kód eddig is így működött; a terv a `37a1ac0`-ból szinkronizálva, a `docs/deploy.md` szövege igazítva.
+- Javítva:
+  - 1. `MODIFY`: új `App\Deploy\SchemaChangeClassifier`. A meglévő oszlop- és indexdefinícióval veti össze a változást; expandban csak a `NOT NULL` → `NULL`, a hosszabb `varchar` és a változatlan definíció mehet át. Szűkítés, típus- és pontosságváltás, `NOT NULL`, alapérték-változás, kolláció-visszaállítás, ismeretlen oszlop: destruktív;
+  - 4. expandban az egyedi index (a `dropUnique` is `drop index`), az elsődleges és az idegen kulcs, a `CHECK` és a `CONSTRAINT` dobása tilos, a nem egyedi indexé szabad;
+  - 2. hiányos manifest: az `ft:migrate --contract` 4-gyel lép ki (`manifest incomplete: …`), ha van függő vagy alkalmazott contract-migráció, és a telepített verzió, a visszalépési cél vagy egy `UnusedSince` hiányzik a listából (a telepített verzió automatikus hozzáfűzése megszűnt). A telepítőben ez `contract` lépés `manifest_incomplete` státusszal, a `CONTRACT_STATUS` állapotban és a `status` `contract:` sorában jelenik meg. Új `ft:release:manifest X.Y.Z [--check]`; a CI `lint` jobja `v*` tagnél ellenőrzi;
+  - 3. egy contract-migráció egy elemet töröl, egy utasítással (`ContractMigrationShape`: a contract fázis és a `MigrationPlacementTest` ellenőrzi). Az `OnlineSchema` a dobásokat `IF EXISTS`-szel adja ki, a nem idempotens dobást a contract fázis megtagadja;
+  - 5. a `rollbackFloor` hibát dob, ha nincs N utáni kiadás (nem csendes N);
+  - 6. a compat szűrője: `app/Console/Commands/` (a stubokkal), `config/deploy.php`;
+  - 7. a compat bázisa `merge-base origin/main HEAD` (a main-en `HEAD^`), `::notice`/`::warning`/`::error` annotáció és `GITHUB_STEP_SUMMARY`; `origin/main` nélkül piros;
+  - 8. az `OnlineSchema::alter()` `literal-string` (a Larastan level 7 kikényszeríti, kipróbálva egy ideiglenes hívással) és futásidejű ellenőrzés.
+- Kipróbálva:
+  - `docker compose run --rm ci` zöld: 316 teszt (1151 assertion), 45 bats;
+  - `bash scripts/ci-compat.sh` zöld: a 30c3585 (main) a PR sémáján, füstteszt és 197/197. Az első futás azért bukott el, mert a közös `fountaintrade-app:dev` image-et közben egy másik worktree újraépítette `mariadb-client` nélkül; újraépítés után zöld (a CI-ben minden job saját image-címkét használ);
+  - e2e `all` harmadszor: minden eset a várt (lásd `docs/deploy.md` 5. pont), utána le van bontva;
+  - shellcheck, actionlint hibátlan.
+- Nincs kipróbálva: a tagnél futó manifest-ellenőrzés a GitHubon (még nincs `v*` tag); a CI-beli compat-bázisfeloldás eredménye a PR-ben.
+- Rebase: a #12 (0.13) a munka végén még nyitott volt, ezért rebase nélkül adom le.
+
 ### 2026-11-28, Claude (Claude Code), 0.15 contract-migrációk
 - Terv: a `docs/fountaintrade-plan.md` a `c202304` commitból (csak a várt eltérések; a tárbeli SameSite-mondatot a 0.10 írta be, a forrás ugyanazt mondja más szórendben, a forrás szövege maradt). A `docs/deploy.md` wpcaregrid-pontja törölve (a tulajdonos elvetette).
 - Készült (részletek: `docs/deploy.md` 7. pont, `ft-migrations` skill):
