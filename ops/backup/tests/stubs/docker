@@ -2,6 +2,9 @@
 set -u
 
 printf '%s\n' "$*" >>"$STUB_LOG"
+if [[ $1 == compose && -n ${FT_BLUE_APP_IMAGE:-} ]]; then
+    printf 'env FT_BLUE_APP_IMAGE=%s FT_BLUE_WEB_IMAGE=%s\n' "$FT_BLUE_APP_IMAGE" "${FT_BLUE_WEB_IMAGE:-}" >>"$STUB_LOG"
+fi
 
 arguments=" $* "
 
@@ -67,6 +70,14 @@ if [[ $1 == run && $arguments == *" ft-backup-tools "* ]]; then
             cat >/dev/null
             printf 'ft-objects: restored=2\n' >&2
             ;;
+        sign)
+            key=$(mount_of /run/ft/signing-key "$@") || exit 3
+            { cat "$key"; cat; } | sha256sum | cut -d' ' -f1
+            ;;
+        verify)
+            key=$(mount_of /run/ft/verify-key "$@") || exit 3
+            [[ $({ cat "$key"; cat; } | sha256sum | cut -d' ' -f1) == "${TOOLS[1]}" ]] || exit 3
+            ;;
         prepare)
             printf 'completed OK!\n' >&2
             ;;
@@ -93,7 +104,9 @@ if [[ $1 == run && $arguments == *" ft-backup-tools "* ]]; then
         ls)
             directory=$(remote "${TOOLS[1]}")
             [[ -d $directory ]] || exit 0
-            if [[ ${TOOLS[2]:-} == --dirs-only ]]; then
+            if [[ ${TOOLS[2]:-} == --recursive ]]; then
+                find "$directory" -mindepth 2 -maxdepth 2 -type f \( -name manifest.json -o -name manifest.json.sig \) -printf '%P\n' | sort
+            elif [[ ${TOOLS[2]:-} == --dirs-only ]]; then
                 find "$directory" -mindepth 1 -maxdepth 1 -type d -printf '%f/\n' | sort
             else
                 find "$directory" -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | sort

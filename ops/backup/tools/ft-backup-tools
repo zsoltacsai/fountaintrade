@@ -3,6 +3,8 @@ set -euo pipefail
 
 RECIPIENTS=/run/ft/recipients
 IDENTITY=/run/ft/identity
+SIGNING_KEY=/run/ft/signing-key
+VERIFY_KEY=/run/ft/verify-key
 RESTORE_DATA=/restore/data
 OBJECT_MIRROR=/cache/objects
 
@@ -59,6 +61,30 @@ cmd_encrypt() {
 cmd_decrypt() {
     [[ -s $IDENTITY ]] || die "no age identity file mounted" 3
     age -d -i "$IDENTITY" | zstd -q -d -c
+}
+
+cmd_sign() {
+    [[ -s $SIGNING_KEY ]] || die "no signing key mounted" 3
+    cat >/tmp/signed-data
+    openssl pkeyutl -sign -rawin -inkey "$SIGNING_KEY" -in /tmp/signed-data | base64 -w0
+    printf '\n'
+}
+
+cmd_verify() {
+    [[ -s $VERIFY_KEY ]] || die "no verification key mounted" 3
+    cat >/tmp/signed-data
+    printf '%s' "$1" | base64 -d >/tmp/signature 2>/dev/null || die "the signature is not base64" 3
+    openssl pkeyutl -verify -pubin -inkey "$VERIFY_KEY" -rawin -in /tmp/signed-data -sigfile /tmp/signature >/dev/null 2>&1 ||
+        die "signature verification failed" 3
+}
+
+cmd_signing_keygen() {
+    local name=$1
+    [[ $name =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid key file name" 2
+    [[ ! -e /keys/$name ]] || die "/keys/$name already exists" 3
+    (umask 077 && openssl genpkey -algorithm ed25519 -out "/keys/$name" 2>/dev/null)
+    openssl pkey -in "/keys/$name" -pubout -out "/keys/$name.pub" 2>/dev/null
+    cat "/keys/$name.pub"
 }
 
 cmd_put() {
@@ -188,6 +214,9 @@ main() {
     case $command in
         encrypt) cmd_encrypt ;;
         decrypt) cmd_decrypt ;;
+        sign) cmd_sign ;;
+        verify) cmd_verify "$@" ;;
+        signing-keygen) cmd_signing_keygen "$@" ;;
         put) cmd_put "$@" ;;
         get) cmd_get "$@" ;;
         ls) cmd_ls "$@" ;;

@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+bats_require_minimum_version 1.5.0
+
 load helpers
 
 @test "a restore verifies, decrypts, prepares and starts a separate instance and never touches production" {
@@ -11,12 +13,13 @@ load helpers
     [[ $(last_result) == *'"status":"success"'*"restored into ft-restore-check"*"production untouched"* ]]
     id=$(last_result | jq -r .deploy_id)
     steps=$(grep "\"deploy_id\":\"$id\"" "$FT_STATE_DIR/backup.log" | grep '"status":"ok"' | jq -r .step | paste -sd' ' -)
-    [ "$steps" = "target resolve fetch verify extract prepare database objects application migrations ready smoke" ]
+    [ "$steps" = "target resolve fetch authenticate verify extract prepare database objects application migrations ready smoke" ]
     docker_called "--project-name ft-restore-check"
     docker_called "-v ft-restore-check_mariadb-data:/restore/data"
-    ! grep -E -- "--project-name fountaintrade " "$STUB_LOG"
-    ! grep -E " (down|stop|rm) " "$STUB_LOG" | grep -v ft-restore-check
-    ! grep -rq "STUB-GOOD-KEY" "$FT_STATE_DIR"
+    run ! grep -E -- "--project-name fountaintrade " "$STUB_LOG"
+    [ -z "$(grep -E " (down|stop|rm) " "$STUB_LOG" | grep -v -- "--project-name ft-restore-check ")" ]
+    run ! grep -rq "STUB-GOOD-KEY" "$FT_STATE_DIR"
+    run ! grep -rq "STUB-SIGNING-KEY" "$FT_STATE_DIR"
 }
 
 @test "the restore uses the application image named in the manifest" {
@@ -25,7 +28,7 @@ load helpers
     run fb restore 20261128T023000Z --target check
 
     [ "$status" -eq 0 ]
-    grep -q "FT_BLUE_APP_IMAGE=registry.test/app@sha256:aa" "$STUB_LOG" || docker_called "--project-name ft-restore-check"
+    docker_called "env FT_BLUE_APP_IMAGE=registry.test/app@sha256:aa FT_BLUE_WEB_IMAGE=registry.test/web@sha256:bb"
 }
 
 @test "a checksum mismatch is refused before anything is decrypted or created" {
@@ -36,8 +39,8 @@ load helpers
 
     [ "$status" -eq 3 ]
     [[ $(last_result) == *'"status":"refused"'*"checksum mismatch: mariadb.mbstream.zst.age"* ]]
-    ! docker_called "ft-backup-tools extract"
-    ! docker_called " create "
+    docker_not_called "ft-backup-tools extract"
+    docker_not_called " create "
 }
 
 @test "a size mismatch is refused" {
@@ -58,7 +61,7 @@ load helpers
 
     [ "$status" -eq 3 ]
     [[ $(last_result) == *"decryption refused: age: error: no identity matched"* ]]
-    ! docker_called "ft-backup-tools prepare"
+    docker_not_called "ft-backup-tools prepare"
 }
 
 @test "a missing identity file is refused" {
@@ -68,7 +71,7 @@ load helpers
     run fb restore latest --target check
 
     [ "$status" -eq 3 ]
-    ! docker_called "ft-backup-tools get"
+    docker_not_called "ft-backup-tools get"
 }
 
 @test "a target that would be the production project is refused" {
@@ -79,14 +82,14 @@ load helpers
 
     [ "$status" -eq 3 ]
     [[ $(last_result) == *"would be the production project"* ]]
-    ! docker_called " up "
+    docker_not_called " up "
 }
 
 @test "an invalid target name is refused" {
     run fb restore latest --target "../Prod"
 
     [ "$status" -eq 3 ]
-    ! docker_called " up "
+    docker_not_called " up "
 }
 
 @test "an existing target is refused without --replace and replaced with it" {
@@ -97,7 +100,7 @@ load helpers
 
     [ "$status" -eq 3 ]
     [[ $(last_result) == *"already exists"* ]]
-    ! docker_called " down "
+    docker_not_called " down "
 
     run fb restore latest --target check --replace
 
@@ -204,4 +207,89 @@ load helpers
 
     [ "$status" -eq 3 ]
     [ "$(jq -r .result "$FT_STATE_DIR"/drills/*.json)" = refused ]
+}
+
+@test "a manifest changed after signing is refused before any of its values are used" {
+    seed_backup 20261128T023000Z
+    manifest=$STUB_REMOTE/full/20261128T023000Z/manifest.json
+    jq '.app_image = "evil.test/app:latest" | .binlog.position = 4' "$manifest" >"$manifest.tmp" && mv "$manifest.tmp" "$manifest"
+
+    run fb restore latest --target check
+
+    [ "$status" -eq 3 ]
+    [[ $(last_result) == *"manifest signature of full/20261128T023000Z is missing or invalid"* ]]
+    docker_not_called "evil.test"
+    docker_not_called "ft-backup-tools extract"
+    docker_not_called " create "
+}
+
+@test "a missing manifest signature or verification key is refused" {
+    seed_backup 20261128T023000Z
+    rm "$STUB_REMOTE/full/20261128T023000Z/manifest.json.sig"
+
+    run fb restore 20261128T023000Z --target check
+
+    [ "$status" -eq 3 ]
+    [[ $(last_result) == *"signature"*"missing or invalid"* ]]
+
+    seed_backup 20261128T023000Z
+    rm "$FT_BACKUP_VERIFY_KEY_FILE"
+    : >"$STUB_LOG"
+
+    run fb restore 20261128T023000Z --target check
+
+    [ "$status" -eq 3 ]
+    [[ $(last_result) == *"verification key is missing"* ]]
+    docker_not_called "ft-backup-tools get"
+}
+
+@test "a validly signed manifest copied under another backup id is refused" {
+    seed_backup 20261101T023000Z
+    cp -R "$STUB_REMOTE/full/20261101T023000Z" "$STUB_REMOTE/full/20261128T023000Z"
+
+    run fb restore latest --target check
+
+    [ "$status" -eq 3 ]
+    [[ $(last_result) == *"does not describe full/20261128T023000Z"* ]]
+}
+
+@test "latest skips a newer backup without a manifest or a signature" {
+    seed_backup 20261127T023000Z
+    mkdir -p "$STUB_REMOTE/full/20261128T023000Z"
+    printf 'ENC:partial' >"$STUB_REMOTE/full/20261128T023000Z/mariadb.mbstream.zst.age"
+    seed_backup 20261128T120000Z
+    rm "$STUB_REMOTE/full/20261128T120000Z/manifest.json.sig"
+
+    run fb restore latest --target check
+
+    [ "$status" -eq 0 ]
+    [[ $(last_result) == *"backup 20261127T023000Z restored"* ]]
+}
+
+@test "a binlog checksum without a valid signature is refused" {
+    seed_backup 20261128T023000Z mariadb-bin.000002
+    seed_binlog mariadb-bin.000002
+    printf 'ENC:forged' >"$STUB_REMOTE/binlog/mariadb-bin.000002.zst.age"
+    printf '%s  %s\n' "$(sha256sum "$STUB_REMOTE/binlog/mariadb-bin.000002.zst.age" | cut -d' ' -f1)" mariadb-bin.000002.zst.age \
+        >"$STUB_REMOTE/binlog/mariadb-bin.000002.zst.age.sha256"
+
+    run fb restore latest --target pitr --until end
+
+    [ "$status" -eq 3 ]
+    [[ $(last_result) == *"checksum signature of binlog/mariadb-bin.000002 is missing or invalid"* ]]
+    docker_not_called "binlog-apply"
+}
+
+@test "a table name from the manifest that is not a plain identifier is never put into SQL" {
+    seed_backup 20261128T023000Z
+    seed_binlog mariadb-bin.000002
+    manifest=$STUB_REMOTE/full/20261128T023000Z/manifest.json
+    jq '.tables += [{schema: "fountaintrade", table: "x` WHERE 1; DROP TABLE users; --", rows_estimate: 1}]' "$manifest" >"$manifest.tmp" && mv "$manifest.tmp" "$manifest"
+    stub_sign "$manifest"
+
+    run fb drill
+
+    [ "$status" -eq 1 ]
+    [[ $(last_result) == *"counts: refusing an unexpected table entry in the manifest"* ]]
+    docker_not_called "DROP TABLE"
 }

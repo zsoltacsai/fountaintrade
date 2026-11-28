@@ -12,6 +12,8 @@ setup() {
     export FT_BACKUP_ENV_FILE=$BATS_TEST_TMPDIR/backup.env
     export FT_BACKUP_RECIPIENTS_FILE=$BATS_TEST_TMPDIR/recipients.txt
     export FT_BACKUP_IDENTITY_FILE=$BATS_TEST_TMPDIR/identity.txt
+    export FT_BACKUP_SIGNING_KEY_FILE=$BATS_TEST_TMPDIR/signing.key
+    export FT_BACKUP_VERIFY_KEY_FILE=$BATS_TEST_TMPDIR/signing.pub
     export FT_BACKUP_TOOLS_IMAGE=fountaintrade-backup-tools:test
     export FT_BACKUP_LOCK_WAIT=1
     export FT_BACKUP_READY_ATTEMPTS=1
@@ -23,6 +25,8 @@ setup() {
     printf 'FT_BACKUP_S3_BUCKET=backups\n' >"$FT_BACKUP_ENV_FILE"
     printf 'age1stubrecipient\n' >"$FT_BACKUP_RECIPIENTS_FILE"
     printf 'AGE-SECRET-KEY-1STUB-GOOD-KEY\n' >"$FT_BACKUP_IDENTITY_FILE"
+    printf 'STUB-SIGNING-KEY\n' >"$FT_BACKUP_SIGNING_KEY_FILE"
+    printf 'STUB-SIGNING-KEY\n' >"$FT_BACKUP_VERIFY_KEY_FILE"
     printf 'ACTIVE_COLOR=blue\nBLUE_VERSION=2.0.1\nBLUE_APP_IMAGE=registry.test/app@sha256:aa\nBLUE_WEB_IMAGE=registry.test/web@sha256:bb\n' >"$FT_STATE_DIR/state.env"
 }
 
@@ -60,10 +64,24 @@ seed_backup() {
           files: [{name: "mariadb.mbstream.zst.age", size: 12, sha256: $db}, {name: "objects.tar.zst.age", size: 11, sha256: $objects}],
           tables: [{schema: "fountaintrade", table: "migrations", rows_estimate: 5}, {schema: "fountaintrade", table: "users", rows_estimate: 2}]}' \
         >"$directory/manifest.json"
+    stub_sign "$directory/manifest.json"
 }
 
 seed_binlog() {
     local name=$1
     printf 'ENC:BINLOG %s' "$name" >"$STUB_REMOTE/binlog/$name.zst.age"
     printf '%s  %s\n' "$(sha256sum "$STUB_REMOTE/binlog/$name.zst.age" | cut -d' ' -f1)" "$name.zst.age" >"$STUB_REMOTE/binlog/$name.zst.age.sha256"
+    stub_sign "$STUB_REMOTE/binlog/$name.zst.age.sha256"
+}
+
+stub_sign() {
+    { cat "$FT_BACKUP_SIGNING_KEY_FILE"; cat "$1"; } | sha256sum | cut -d' ' -f1 >"$1.sig"
+}
+
+docker_not_called() {
+    if grep -qF -- "$1" "$STUB_LOG"; then
+        printf 'unexpected docker call: %s\n' "$1" >&2
+        grep -F -- "$1" "$STUB_LOG" >&2
+        return 1
+    fi
 }

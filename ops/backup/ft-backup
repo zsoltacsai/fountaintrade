@@ -27,6 +27,7 @@ Usage: ft-backup <command>
   drill [--no-binlog] [--keep]         restore the latest backup into ft-restore-drill, verify it, remove it
   discard <name>                       remove the instance ft-restore-<name> and its restore bucket
   keygen <identity file>               create an age key pair; prints the public key (recipient)
+  signing-keygen <key file>            create an Ed25519 manifest signing key and <key file>.pub
 
 Exit codes: 0 success, 1 failed, 2 usage, 3 refused (verification or safety rule), 4 locked
 USAGE
@@ -45,6 +46,24 @@ cmd_keygen() {
     (umask 077 && docker run --rm -v "$(readlink -f -- "$directory"):/keys" "$FT_BACKUP_TOOLS_IMAGE" \
         age-keygen -o "/keys/${identity##*/}") 2>&1 | grep -E '^Public key: age1' || exit "$EXIT_FAILED"
     chmod 600 "$identity"
+}
+
+cmd_signing_keygen() {
+    local key=$1 directory
+
+    if [[ -e $key || -e $key.pub ]]; then
+        printf 'ft-backup: %s or %s.pub already exists\n' "$key" "$key" >&2
+        exit "$EXIT_REFUSED"
+    fi
+
+    directory=$(dirname -- "$key")
+    mkdir -p "$directory"
+    docker run --rm -v "$(readlink -f -- "$directory"):/keys" \
+        -e FT_BACKUP_S3_ENDPOINT=unused -e FT_BACKUP_S3_ACCESS_KEY_ID=unused -e FT_BACKUP_S3_SECRET_ACCESS_KEY=unused \
+        -v "$FT_BACKUP_HOME/tools/ft-backup-tools:/usr/local/bin/ft-backup-tools:ro" \
+        "$FT_BACKUP_TOOLS_IMAGE" ft-backup-tools signing-keygen "${key##*/}" || exit "$EXIT_FAILED"
+    chmod 600 "$key"
+    chmod 644 "$key.pub"
 }
 
 main() {
@@ -81,6 +100,10 @@ main() {
         keygen)
             [[ $# -eq 2 ]] || die_usage "keygen needs the path of the identity file"
             cmd_keygen "$2"
+            ;;
+        signing-keygen)
+            [[ $# -eq 2 ]] || die_usage "signing-keygen needs the path of the key file"
+            cmd_signing_keygen "$2"
             ;;
         help | -h | --help)
             usage

@@ -12,6 +12,7 @@ readonly CONFIG_KEYS=(
     FT_BACKUP_WORK_DIR FT_BACKUP_LOG FT_BACKUP_OBJECTS FT_BACKUP_PRUNE FT_BACKUP_LOCK_WAIT
     FT_BACKUP_KEEP_DAILY FT_BACKUP_KEEP_WEEKLY FT_BACKUP_KEEP_MONTHLY
     FT_BACKUP_ZSTD_LEVEL FT_BACKUP_ZSTD_THREADS FT_BACKUP_DRILL_CHECKS FT_BACKUP_DRILL_DIR
+    FT_BACKUP_SIGNING_KEY_FILE FT_BACKUP_VERIFY_KEY_FILE FT_BACKUP_INCOMPLETE_HOURS
     FT_BACKUP_START_TIMEOUT FT_BACKUP_READY_ATTEMPTS FT_BACKUP_READY_INTERVAL
 )
 
@@ -51,6 +52,9 @@ load_config() {
     : "${FT_BACKUP_PULL:=0}"
     : "${FT_BACKUP_RECIPIENTS_FILE:=/etc/fountaintrade/backup-recipients.txt}"
     : "${FT_BACKUP_IDENTITY_FILE:=/etc/fountaintrade/backup-identity.txt}"
+    : "${FT_BACKUP_SIGNING_KEY_FILE:=/etc/fountaintrade/backup-signing.key}"
+    : "${FT_BACKUP_VERIFY_KEY_FILE:=/etc/fountaintrade/backup-signing.key.pub}"
+    : "${FT_BACKUP_INCOMPLETE_HOURS:=24}"
     : "${FT_BACKUP_WORK_DIR:=$FT_STATE_DIR/backup-work}"
     : "${FT_BACKUP_LOG:=$FT_STATE_DIR/backup.log}"
     : "${FT_BACKUP_OBJECTS:=1}"
@@ -228,6 +232,42 @@ with_recipients() {
 
 with_identity() {
     TOOLS_MOUNTS=(-v "$FT_BACKUP_IDENTITY_FILE:/run/ft/identity:ro")
+}
+
+with_signing_key() {
+    TOOLS_MOUNTS=(-v "$FT_BACKUP_SIGNING_KEY_FILE:/run/ft/signing-key:ro")
+}
+
+with_verify_key() {
+    TOOLS_MOUNTS=(-v "$FT_BACKUP_VERIFY_KEY_FILE:/run/ft/verify-key:ro")
+}
+
+sign_file() {
+    local file=$1 signature status
+
+    with_signing_key
+    signature=$(tools_pipe sign <"$file" 2>/dev/null)
+    status=$?
+    without_mounts
+
+    if ((status != 0)) || [[ ! $signature =~ ^[A-Za-z0-9+/=]+$ ]]; then
+        return 1
+    fi
+    printf '%s\n' "$signature" >"$file.sig"
+}
+
+verify_file() {
+    local file=$1 signature_file=$2 signature status
+
+    [[ -s $signature_file ]] || return 1
+    signature=$(head -n 1 "$signature_file")
+    [[ $signature =~ ^[A-Za-z0-9+/=]+$ ]] || return 1
+
+    with_verify_key
+    tools_pipe verify "$signature" <"$file" >/dev/null 2>&1
+    status=$?
+    without_mounts
+    return "$status"
 }
 
 without_mounts() {

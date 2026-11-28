@@ -29,6 +29,19 @@ check_backup_prerequisites() {
         STEP_MESSAGE="no age recipients in $FT_BACKUP_RECIPIENTS_FILE"
         return 1
     fi
+
+    if [[ ! -r $FT_BACKUP_SIGNING_KEY_FILE || ! -s $FT_BACKUP_SIGNING_KEY_FILE ]]; then
+        STEP_MESSAGE="the manifest signing key is missing or unreadable: $FT_BACKUP_SIGNING_KEY_FILE"
+        return 1
+    fi
+}
+
+sign_manifest() {
+    if ! sign_file "$WORK/manifest.json"; then
+        STEP_MESSAGE="signing the manifest failed"
+        return 1
+    fi
+    STEP_MESSAGE="manifest.json.sig (Ed25519)"
 }
 
 capture_tables() {
@@ -175,24 +188,72 @@ upload_backup() {
     STEP_MESSAGE="full/$BACKUP_ID"
 }
 
+COMPLETE_IDS=()
+INCOMPLETE_IDS=()
+
+remote_backup_listing() {
+    local directories files path id
+    local -A markers=()
+
+    COMPLETE_IDS=()
+    INCOMPLETE_IDS=()
+
+    directories=$(tools ls full/ --dirs-only 2>/dev/null) || return 1
+    files=$(tools ls full/ --recursive --files-only --include manifest.json --include manifest.json.sig 2>/dev/null) || return 1
+
+    while IFS= read -r path; do
+        [[ $path == */* ]] || continue
+        markers[${path%%/*}]+=" ${path#*/}"
+    done <<<"$files"
+
+    while IFS= read -r id; do
+        backup_id_valid "$id" || continue
+        if [[ " ${markers[$id]:-} " == *" manifest.json "* && " ${markers[$id]:-} " == *" manifest.json.sig "* ]]; then
+            COMPLETE_IDS+=("$id")
+        else
+            INCOMPLETE_IDS+=("$id")
+        fi
+    done < <(tr -d '/' <<<"$directories" | sort)
+}
+
 remote_backup_ids() {
-    tools ls full/ --dirs-only 2>/dev/null | tr -d '/' | grep -E '^[0-9]{8}T[0-9]{6}Z$' | sort
+    remote_backup_listing || return 1
+    if ((${#COMPLETE_IDS[@]} > 0)); then
+        printf '%s\n' "${COMPLETE_IDS[@]}"
+    fi
+}
+
+backup_id_epoch() {
+    date -u -d "${1:0:4}-${1:4:2}-${1:6:2} ${1:9:2}:${1:11:2}:${1:13:2}" +%s
+}
+
+stale_incomplete_ids() {
+    local id now limit
+    now=$(printf '%(%s)T' -1)
+    limit=$((FT_BACKUP_INCOMPLETE_HOURS * 3600))
+
+    for id in "${INCOMPLETE_IDS[@]}"; do
+        if ((now - $(backup_id_epoch "$id") > limit)); then
+            printf '%s\n' "$id"
+        fi
+    done
 }
 
 prune_backups() {
-    local listing keep_list oldest oldest_binlog binlogs
-    local -a ids delete_ids=() delete_binlogs=()
+    local keep_list oldest oldest_binlog binlogs binlog_note=""
+    local -a ids delete_ids=() delete_binlogs=() stale=()
     local -A keep=()
     local id
 
-    if ! listing=$(tools ls full/ --dirs-only 2>/dev/null); then
+    if ! remote_backup_listing; then
         STEP_MESSAGE="cannot list the backups at the external location"
         return 1
     fi
-    mapfile -t ids < <(tr -d '/' <<<"$listing" | grep -E '^[0-9]{8}T[0-9]{6}Z$' | sort)
+    ids=("${COMPLETE_IDS[@]}")
+    mapfile -t stale < <(stale_incomplete_ids)
 
     if ((${#ids[@]} == 0)); then
-        STEP_MESSAGE="no backups at the external location"
+        STEP_MESSAGE="no complete backup at the external location; nothing deleted"
         return 1
     fi
 
@@ -211,6 +272,9 @@ prune_backups() {
             delete_ids+=("full/$id")
         fi
     done
+    for id in "${stale[@]}"; do
+        [[ -n $id ]] && delete_ids+=("full/$id")
+    done
 
     if ((${#delete_ids[@]} > 0)) && ! tools purge "${delete_ids[@]}" >/dev/null 2>&1; then
         STEP_MESSAGE="deleting expired backups failed"
@@ -218,17 +282,21 @@ prune_backups() {
     fi
 
     oldest=$(sort <<<"$keep_list" | head -n 1)
-    oldest_binlog=$(tools cat "full/$oldest/manifest.json" 2>/dev/null | jq -r '.binlog.file // empty')
+    oldest_binlog=$(tools cat "full/$oldest/manifest.json" 2>/dev/null | jq -r '.binlog.file // empty' 2>/dev/null)
 
-    if [[ -n $oldest_binlog ]] && binlogs=$(tools ls binlog/ 2>/dev/null); then
+    if [[ -z $oldest_binlog ]] || ! binlog_sequence "$oldest_binlog" >/dev/null; then
+        binlog_note=", binlog files kept (the manifest of $oldest is unreadable)"
+    elif binlogs=$(tools ls binlog/ 2>/dev/null); then
         mapfile -t delete_binlogs < <(binlogs_to_delete "$oldest_binlog" <<<"$binlogs" | sed 's|^|binlog/|')
         if ((${#delete_binlogs[@]} > 0)) && ! tools deletefile "${delete_binlogs[@]}" >/dev/null 2>&1; then
             STEP_MESSAGE="deleting expired binlog files failed"
             return 1
         fi
+    else
+        binlog_note=", binlog files kept (cannot list them)"
     fi
 
-    STEP_MESSAGE="kept ${#keep[@]} backups (oldest $oldest), deleted ${#delete_ids[@]} backups and ${#delete_binlogs[@]} binlog files"
+    STEP_MESSAGE="kept ${#keep[@]} backups (oldest $oldest), deleted $((${#delete_ids[@]} - ${#stale[@]})) backups, ${#stale[@]} incomplete and ${#delete_binlogs[@]} binlog files$binlog_note"
 }
 
 cmd_full() {
@@ -247,6 +315,7 @@ cmd_full() {
         step objects backup_objects || finish failed "objects: $STEP_MESSAGE"
     fi
     step manifest write_manifest || finish failed "manifest: $STEP_MESSAGE"
+    step sign sign_manifest || finish failed "sign: $STEP_MESSAGE"
     step upload upload_backup || finish failed "upload: $STEP_MESSAGE"
 
     local summary
@@ -286,7 +355,7 @@ flush_binlogs() {
 
 ship_binlogs() {
     local listing name archive
-    local -A shipped=()
+    local -A remote=()
     local -a pending=()
 
     if ! listing=$(tools ls binlog/ 2>/dev/null); then
@@ -294,11 +363,13 @@ ship_binlogs() {
         return 1
     fi
     while IFS= read -r name; do
-        [[ $name == *.zst.age ]] && shipped[${name%.zst.age}]=1
+        [[ -n $name ]] && remote[$name]=1
     done <<<"$listing"
 
     for name in "${CLOSED_BINLOGS[@]}"; do
-        [[ -v shipped[$name] ]] || pending+=("$name")
+        if [[ ! -v remote[$name.zst.age] || ! -v remote[$name.zst.age.sha256] || ! -v remote[$name.zst.age.sha256.sig] ]]; then
+            pending+=("$name")
+        fi
     done
 
     if ((${#pending[@]} == 0)); then
@@ -317,6 +388,13 @@ ship_binlogs() {
         printf '%s  %s\n' "$(file_sha256 "$archive")" "${archive##*/}" >"$archive.sha256"
     done
     without_mounts
+
+    for name in "${pending[@]}"; do
+        if ! sign_file "$WORK/$name.zst.age.sha256"; then
+            STEP_MESSAGE="cannot sign the checksum of $name"
+            return 1
+        fi
+    done
 
     TOOLS_MOUNTS=(-v "$WORK:/work:ro")
     if ! tools put /work binlog >/dev/null 2>&1; then
@@ -356,7 +434,15 @@ cmd_list() {
         exit "$EXIT_FAILED"
     }
 
-    while IFS= read -r id; do
+    if ! remote_backup_listing; then
+        printf 'ft-backup: cannot list the backups at the external location\n' >&2
+        exit "$EXIT_FAILED"
+    fi
+
+    for id in "${COMPLETE_IDS[@]}"; do
         printf '%s\n' "$id"
-    done < <(remote_backup_ids)
+    done
+    for id in "${INCOMPLETE_IDS[@]}"; do
+        printf '%s incomplete\n' "$id" >&2
+    done
 }

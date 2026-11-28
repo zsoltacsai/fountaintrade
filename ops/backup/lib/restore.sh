@@ -59,6 +59,10 @@ check_restore_target() {
         refuse_step "the age identity file is missing or unreadable: $FT_BACKUP_IDENTITY_FILE"
         return 1
     fi
+    if [[ ! -r $FT_BACKUP_VERIFY_KEY_FILE || ! -s $FT_BACKUP_VERIFY_KEY_FILE ]]; then
+        refuse_step "the manifest verification key is missing or unreadable: $FT_BACKUP_VERIFY_KEY_FILE"
+        return 1
+    fi
     if [[ -n $UNTIL && $UNTIL != end && ! $UNTIL =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9]{2}:[0-9]{2}:[0-9]{2}$ ]]; then
         refuse_step "--until must be 'YYYY-MM-DD HH:MM:SS' (UTC) or 'end'"
         return 1
@@ -88,11 +92,15 @@ resolve_backup() {
     local requested=$1
 
     if [[ $requested == latest ]]; then
-        BACKUP_ID=$(remote_backup_ids | tail -n 1)
-        if [[ -z $BACKUP_ID ]]; then
-            STEP_MESSAGE="no backup found at the external location"
+        if ! remote_backup_listing; then
+            STEP_MESSAGE="cannot list the backups at the external location"
             return 1
         fi
+        if ((${#COMPLETE_IDS[@]} == 0)); then
+            STEP_MESSAGE="no complete backup (manifest and signature) at the external location"
+            return 1
+        fi
+        BACKUP_ID=${COMPLETE_IDS[-1]}
     elif backup_id_valid "$requested"; then
         BACKUP_ID=$requested
     else
@@ -112,14 +120,26 @@ fetch_backup() {
     without_mounts
 
     MANIFEST=$WORK/manifest.json
-    if [[ ! -s $MANIFEST ]] || ! jq -e '.format == 1' "$MANIFEST" >/dev/null 2>&1; then
-        refuse_step "full/$BACKUP_ID has no valid manifest"
+    if [[ ! -s $MANIFEST ]]; then
+        refuse_step "full/$BACKUP_ID has no manifest"
+        return 1
+    fi
+    STEP_MESSAGE="full/$BACKUP_ID downloaded"
+}
+
+authenticate_manifest() {
+    if ! verify_file "$MANIFEST" "$MANIFEST.sig"; then
+        refuse_step "the manifest signature of full/$BACKUP_ID is missing or invalid"
+        return 1
+    fi
+    if ! jq -e --arg id "$BACKUP_ID" '.format == 1 and .id == $id' "$MANIFEST" >/dev/null 2>&1; then
+        refuse_step "the signed manifest does not describe full/$BACKUP_ID"
         return 1
     fi
 
     RESTORE_APP_IMAGE=${FT_RESTORE_APP_IMAGE:-$(jq -r '.app_image // empty' "$MANIFEST")}
     RESTORE_WEB_IMAGE=${FT_RESTORE_WEB_IMAGE:-$(jq -r '.web_image // empty' "$MANIFEST")}
-    STEP_MESSAGE="$(jq -r '[.files[].size] | add' "$MANIFEST") bytes, app $(jq -r '.app_version' "$MANIFEST")"
+    STEP_MESSAGE="signature valid; $(jq -r '[.files[].size] | add' "$MANIFEST") bytes, app $(jq -r '.app_version' "$MANIFEST")"
 }
 
 verify_checksums() {
@@ -145,7 +165,7 @@ verify_checksums() {
 }
 
 fetch_binlogs() {
-    local start listing name base start_sequence expected sequence
+    local start listing name base start_sequence expected sequence sidecar
     local -a available=()
 
     start=$(jq -r '.binlog.file' "$MANIFEST")
@@ -182,7 +202,7 @@ fetch_binlogs() {
 
     mkdir -p "$WORK/binlog"
     for name in "${RESTORE_BINLOGS[@]}"; do
-        printf '%s.zst.age\n%s.zst.age.sha256\n' "$name" "$name"
+        printf '%s.zst.age\n%s.zst.age.sha256\n%s.zst.age.sha256.sig\n' "$name" "$name" "$name"
     done >"$WORK/binlog/files.txt"
     TOOLS_MOUNTS=(-v "$WORK/binlog:/work")
     if ! tools get binlog /work --files-from-raw /work/files.txt >/dev/null 2>&1; then
@@ -193,14 +213,19 @@ fetch_binlogs() {
     without_mounts
 
     for name in "${RESTORE_BINLOGS[@]}"; do
-        if [[ ! -f $WORK/binlog/$name.zst.age.sha256 ]] ||
-            [[ $(cut -d' ' -f1 "$WORK/binlog/$name.zst.age.sha256") != $(file_sha256 "$WORK/binlog/$name.zst.age") ]]; then
+        sidecar=$WORK/binlog/$name.zst.age.sha256
+        if [[ ! -f $sidecar ]] || ! verify_file "$sidecar" "$sidecar.sig"; then
+            refuse_step "the checksum signature of binlog/$name is missing or invalid"
+            return 1
+        fi
+        if [[ $(cut -d' ' -f3 "$sidecar") != "$name.zst.age" ]] ||
+            [[ $(cut -d' ' -f1 "$sidecar") != $(file_sha256 "$WORK/binlog/$name.zst.age") ]]; then
             refuse_step "checksum mismatch: binlog/$name"
             return 1
         fi
     done
 
-    STEP_MESSAGE="${#RESTORE_BINLOGS[@]} file(s) from $start, checksums match"
+    STEP_MESSAGE="${#RESTORE_BINLOGS[@]} file(s) from $start, signatures and checksums match"
 }
 
 decrypt_failed() {
@@ -358,6 +383,7 @@ restore_steps() {
     step resolve resolve_backup "$requested" || return 1
     make_work "restore-$TARGET"
     step fetch fetch_backup || return 1
+    step authenticate authenticate_manifest || return 1
     step verify verify_checksums || return 1
     if [[ -n $UNTIL ]]; then
         step binlogs fetch_binlogs || return 1
@@ -433,6 +459,10 @@ cmd_restore() {
     finish success "backup $BACKUP_ID restored into $RESTORE_PROJECT${UNTIL:+ (binlog until $UNTIL)}; production untouched; switching over is a separate manual step (docs/backup.md)"
 }
 
+sql_identifier_valid() {
+    [[ $1 =~ ^[A-Za-z0-9_]{1,64}$ ]]
+}
+
 count_tables() {
     local schema table estimate count total=0 tables=0
 
@@ -440,6 +470,11 @@ count_tables() {
     TOOLS_NETWORK=${RESTORE_PROJECT}_backend
 
     while IFS=$'\t' read -r schema table estimate; do
+        if ! sql_identifier_valid "$schema" || ! sql_identifier_valid "$table" || [[ ! $estimate =~ ^[0-9]+$ ]]; then
+            without_mounts
+            STEP_MESSAGE="refusing an unexpected table entry in the manifest"
+            return 1
+        fi
         if ! count=$(tools sql mariadb "SELECT COUNT(*) FROM \`$schema\`.\`$table\`" 2>/dev/null) || [[ ! $count =~ ^[0-9]+$ ]]; then
             without_mounts
             STEP_MESSAGE="missing or unreadable table in the restore: $schema.$table"
