@@ -11,6 +11,9 @@ parameters:
         - database/
         - routes/
         - modules/
+        - loadtest/src/
+        - loadtest/routes.php
+        - loadtest/database/
 
     level: 7
 

@@ -41,7 +41,9 @@
     "autoload-dev": {
         "psr-4": {
             "Tests\\": "tests/",
-            "FountainTrade\\Core\\Tests\\": "modules/Core/tests/"
+            "FountainTrade\\Core\\Tests\\": "modules/Core/tests/",
+            "LoadTest\\": "loadtest/src/",
+            "LoadTest\\Tests\\": "loadtest/tests/"
         }
     },
     "scripts": {

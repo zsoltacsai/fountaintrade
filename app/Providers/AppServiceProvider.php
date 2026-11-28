@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use LoadTest\LoadTestServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -17,7 +18,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        if ($this->app->environment('loadtest') && class_exists(LoadTestServiceProvider::class)) {
+            $this->app->register(LoadTestServiceProvider::class);
+        }
     }
 
     /**
