@@ -78,6 +78,26 @@ final class ModuleManagerTest extends TestCase
         $this->assertSame('navigation.json', $catalog->navigation);
     }
 
+    public function test_feature_flags_are_read_from_the_manifest(): void
+    {
+        $this->module('Pos', [
+            'name' => 'pos',
+            'version' => '2.0.0',
+            'features' => [
+                'pos.sale-sound' => ['description' => 'Sale sound', 'since' => '2.0.0'],
+                'pos.offline.sync-v2' => ['description' => 'Second offline sync'],
+            ],
+        ]);
+
+        $features = (new ModuleManager($this->root))->get('pos')->features;
+
+        $this->assertSame(['pos.sale-sound', 'pos.offline.sync-v2'], array_keys($features));
+        $this->assertSame('pos', $features['pos.sale-sound']->module);
+        $this->assertSame('Sale sound', $features['pos.sale-sound']->description);
+        $this->assertSame('2.0.0', $features['pos.sale-sound']->since);
+        $this->assertNull($features['pos.offline.sync-v2']->since);
+    }
+
     public function test_unknown_module_lookup_fails(): void
     {
         $this->expectException(OutOfBoundsException::class);
@@ -105,6 +125,13 @@ final class ModuleManagerTest extends TestCase
         yield 'settings outside module' => [['name' => 'core', 'version' => '2.0.0', 'settings' => '../secret.json'], '"settings" must be a relative file path inside the module'];
         yield 'missing provider class' => [['name' => 'core', 'version' => '2.0.0', 'providers' => ['App\\Missing\\Provider']], 'provider [App\\Missing\\Provider] does not exist'];
         yield 'provider not a service provider' => [['name' => 'core', 'version' => '2.0.0', 'providers' => [stdClass::class]], 'must extend'];
+        yield 'features as list' => [['name' => 'pos', 'version' => '2.0.0', 'features' => ['pos.sale-sound']], '"features" must be an object'];
+        yield 'feature of another module' => [['name' => 'pos', 'version' => '2.0.0', 'features' => ['catalog.bulk-edit' => ['description' => 'x']]], 'must start with the module name [pos.]'];
+        yield 'feature without a dot' => [['name' => 'pos', 'version' => '2.0.0', 'features' => ['pos' => ['description' => 'x']]], 'invalid flag name [pos]'];
+        yield 'feature with uppercase' => [['name' => 'pos', 'version' => '2.0.0', 'features' => ['pos.SaleSound' => ['description' => 'x']]], 'invalid flag name'];
+        yield 'feature without description' => [['name' => 'pos', 'version' => '2.0.0', 'features' => ['pos.sale-sound' => []]], '"features.pos.sale-sound.description" must be a non-empty string'];
+        yield 'feature with a default value' => [['name' => 'pos', 'version' => '2.0.0', 'features' => ['pos.sale-sound' => ['description' => 'x', 'default' => true]]], '"features.pos.sale-sound" has unknown keys: default'];
+        yield 'feature with invalid since' => [['name' => 'pos', 'version' => '2.0.0', 'features' => ['pos.sale-sound' => ['description' => 'x', 'since' => 'soon']]], '"features.pos.sale-sound.since" must be a semantic version'];
     }
 
     /**
