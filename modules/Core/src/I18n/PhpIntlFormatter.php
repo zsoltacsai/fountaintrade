@@ -53,17 +53,42 @@ final readonly class PhpIntlFormatter implements IntlFormatter
     public function formatCurrency(Money $money, ?string $locale = null): string
     {
         $intlLocale = $this->resolveIntlLocale($locale);
-        $formatter = new NumberFormatter($intlLocale, NumberFormatter::CURRENCY);
-        $formatter->setAttribute(NumberFormatter::MIN_FRACTION_DIGITS, $money->currency->fractionDigits);
-        $formatter->setAttribute(NumberFormatter::MAX_FRACTION_DIGITS, $money->currency->fractionDigits);
+        $code = $money->currency->code;
+        $digits = $money->currency->fractionDigits;
 
-        $formatted = $formatter->formatCurrency((float) $money->majorAmount(), $money->currency->code);
+        $formatter = new NumberFormatter($intlLocale, NumberFormatter::CURRENCY);
+        $formatter->setTextAttribute(NumberFormatter::CURRENCY_CODE, $code);
+        $formatter->setAttribute(NumberFormatter::MIN_FRACTION_DIGITS, $digits);
+        $formatter->setAttribute(NumberFormatter::MAX_FRACTION_DIGITS, $digits);
+
+        $minor = $money->minorAmount();
+        $divisor = 10 ** $digits;
+        $whole = intdiv($minor, $divisor);
+        $isNegativeBelowOne = $whole === 0 && $minor < 0;
+
+        $formatted = $formatter->format($isNegativeBelowOne ? -1 : $whole, NumberFormatter::TYPE_INT64);
 
         if ($formatted === false) {
-            throw new RuntimeException(sprintf('Unable to format currency [%s] for locale [%s].', $money->currency->code, $intlLocale));
+            throw new RuntimeException(sprintf('Unable to format currency [%s] for locale [%s].', $code, $intlLocale));
         }
 
-        return $formatted;
+        if ($digits === 0) {
+            return $formatted;
+        }
+
+        $separator = $formatter->getSymbol(NumberFormatter::MONETARY_SEPARATOR_SYMBOL);
+        $zeroFraction = $separator.str_repeat('0', $digits);
+        $position = strrpos($formatted, $zeroFraction);
+
+        if ($position === false) {
+            throw new RuntimeException(sprintf('Unable to format currency [%s] for locale [%s].', $code, $intlLocale));
+        }
+
+        $fraction = str_pad((string) abs($minor % $divisor), $digits, '0', STR_PAD_LEFT);
+        $start = $isNegativeBelowOne ? $position - 1 : $position;
+        $replacement = ($isNegativeBelowOne ? '0' : '').$separator.$fraction;
+
+        return substr_replace($formatted, $replacement, $start, strlen($zeroFraction) + ($position - $start));
     }
 
     public function formatCurrencyMinor(int $minorAmount, Currency|string $currency, ?string $locale = null): string

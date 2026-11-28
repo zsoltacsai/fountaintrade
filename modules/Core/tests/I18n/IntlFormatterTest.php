@@ -45,6 +45,37 @@ final class IntlFormatterTest extends TestCase
         $this->assertSame($eurEn, $formatter->formatCurrencyMinor(1390, 'EUR', 'en'));
     }
 
+    public function test_currency_formatting_is_exact_above_float_precision(): void
+    {
+        $formatter = $this->app->make(IntlFormatter::class);
+        $aboveFloatPrecision = 2 ** 53 + 1;
+
+        $this->assertNotSame($aboveFloatPrecision, (int) (float) $aboveFloatPrecision);
+
+        $this->assertSame(
+            "9\u{00A0}007\u{00A0}199\u{00A0}254\u{00A0}740\u{00A0}993\u{00A0}Ft",
+            $formatter->formatCurrency(Money::ofMinor($aboveFloatPrecision, 'HUF'), 'hu'),
+        );
+        $this->assertSame(
+            '€90,071,992,547,409.93',
+            $formatter->formatCurrency(Money::ofMinor($aboveFloatPrecision, 'EUR'), 'en'),
+        );
+        $this->assertSame(
+            "90\u{00A0}071\u{00A0}992\u{00A0}547\u{00A0}409,93\u{00A0}EUR",
+            $formatter->formatCurrency(Money::ofMinor($aboveFloatPrecision, 'EUR'), 'hu'),
+        );
+    }
+
+    public function test_negative_and_sub_unit_amounts_keep_sign_and_fraction(): void
+    {
+        $formatter = $this->app->make(IntlFormatter::class);
+
+        $this->assertSame('-€0.05', $formatter->formatCurrency(Money::ofMinor(-5, 'EUR'), 'en'));
+        $this->assertSame('-€12.30', $formatter->formatCurrency(Money::ofMinor(-1230, 'EUR'), 'en'));
+        $this->assertSame('€0.07', $formatter->formatCurrency(Money::ofMinor(7, 'EUR'), 'en'));
+        $this->assertSame("-1\u{00A0}990\u{00A0}Ft", $formatter->formatCurrency(Money::ofMinor(-1990, 'HUF'), 'hu'));
+    }
+
     public function test_date_and_datetime_formatting_for_hu_and_en(): void
     {
         $formatter = $this->app->make(IntlFormatter::class);
