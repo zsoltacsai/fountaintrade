@@ -49,10 +49,12 @@ tests() {
 }
 
 deploy_scripts() {
-    section 'shellcheck (deployer, hooks, simulation)'
-    shellcheck -x -P ops/deploy ops/deploy/ft-deploy ops/deploy/hooks/*.sh ops/deploy/tests/stubs/* ops/deploy-sim/e2e.sh docker/php/entrypoint-prod.sh
-    section 'bats (deployer)'
-    bats ops/deploy/tests
+    section 'shellcheck (deployer, backup, hooks, simulation)'
+    shellcheck -x -P ops/deploy ops/deploy/ft-deploy ops/deploy/hooks/*.sh ops/deploy/tests/stubs/* docker/php/entrypoint-prod.sh
+    shellcheck -x -P ops/backup ops/backup/ft-backup ops/backup/tools/ft-backup-tools ops/backup/tests/stubs/*
+    shellcheck -x -P ops/deploy-sim ops/deploy-sim/e2e.sh ops/deploy-sim/backup-e2e.sh
+    section 'bats (deployer, backup)'
+    bats ops/deploy/tests ops/backup/tests
 }
 
 frontend() {
