@@ -79,8 +79,10 @@ Ez pontosan azokat a lépéseket futtatja, mint a GitHub Actions workflow (`.git
 | `static` | `docker compose run --rm --no-deps ci static` | Larastan (level 7) és a modulhatár-szabályok (phpat, `tests/Architecture/ModuleBoundaries.php`) |
 | `tests` | `docker compose run --rm ci tests` | a teljes PHPUnit-készlet a `mariadb-test` és `rustfs-test` szolgáltatáson |
 | `frontend` | `docker compose run --rm --no-deps ci frontend` | `npm ci`, `npm run build`, `npm run check` (Vite+ lint és formázás), `npm run types:check` (`vue-tsc`) |
+| `deploy` | `docker compose run --rm --no-deps ci deploy` | shellcheck és bats a telepítőre (`ops/deploy`), a szimulációra és a kompatibilitási próbára |
+| `compat` | `docker compose run --rm ci compat` | az előző kiadás (`v*` címke vagy a `main`) füsttesztje és tesztkészlete a PR sémáján, csak migrációs változásnál (`docs/deploy.md` 7. pont); worktree-ben `bash scripts/ci-compat.sh` |
 
-Paraméter nélkül (`all`) mind a négy lefut, ebben a sorrendben. Több lépés is megadható: `docker compose run --rm ci lint static`.
+Paraméter nélkül (`all`) mind a hat lefut, ebben a sorrendben. Több lépés is megadható: `docker compose run --rm ci lint static`.
 
 A modulhatár-szabályok (a Larastannal együtt futnak):
 
