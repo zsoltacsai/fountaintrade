@@ -70,6 +70,7 @@ modules/<Modul>/      egy modul = egy Composer path-csomag (fountaintrade/module
 .ai/skills/ft-*/      a projekt saját skilljei (SKILL.md), ez a forrás
 .ai/guidelines/       saját Boost-irányelvek (a generált Boost-blokkba kerülnek)
 docs/                 a terv, az átadási napló (handoff-log.md), üzemeltetési leírások
+loadtest/             terheléses teszt (0.9): eldobható séma, generátor, mérő végpontok, k6 (docs/load-test.md)
 scripts/              worktree-setup.sh, worktree-wait.sh, worktree-teardown.sh (és .ps1 hívók)
 docker/               php és nginx konfiguráció
 Dockerfile            többlépcsős: base, dev, vendor, assets, prod, web

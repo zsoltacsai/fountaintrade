@@ -1,0 +1,90 @@
+name: ft-loadtest
+
+x-limits: &limits
+    cpuset: "${LT_CPUSET:?set by tiers/*.env}"
+
+services:
+    app:
+        <<: *limits
+        build:
+            context: .
+            args:
+                BASE_IMAGE: "${LT_BASE_IMAGE:-fountaintrade-app:loadtest-base}"
+        image: fountaintrade-loadtest:app
+        mem_limit: "${LT_APP_MEM:?}"
+        memswap_limit: "${LT_APP_MEM:?}"
+        environment:
+            APP_ENV: loadtest
+            APP_DEBUG: "false"
+            APP_KEY: "base64:bG9hZHRlc3Qta2V5LWZvci1mb3VudGFpbnRyYWRlLTA="
+            APP_URL: "http://web"
+            LOG_CHANNEL: stderr
+            LOG_LEVEL: warning
+            DB_CONNECTION: mariadb
+            DB_HOST: mariadb
+            DB_PORT: "3306"
+            DB_DATABASE: loadtest
+            DB_USERNAME: loadtest
+            DB_PASSWORD: loadtest
+            CACHE_STORE: array
+            SESSION_DRIVER: array
+            QUEUE_CONNECTION: sync
+            FILESYSTEM_DISK: local
+            FPM_CHILDREN: "${LT_FPM_CHILDREN:?}"
+        command: ["sh", "-c", "php artisan config:cache --no-interaction && php artisan route:cache --no-interaction && exec php-fpm"]
+        depends_on:
+            mariadb:
+                condition: service_healthy
+
+    web:
+        <<: *limits
+        image: nginx:1.30-alpine
+        mem_limit: "${LT_WEB_MEM:?}"
+        memswap_limit: "${LT_WEB_MEM:?}"
+        volumes:
+            - ./docker/nginx-main.conf:/etc/nginx/nginx.conf:ro
+            - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+        depends_on:
+            - app
+
+    mariadb:
+        <<: *limits
+        image: mariadb:12.3.3
+        mem_limit: "${LT_DB_MEM:?}"
+        memswap_limit: "${LT_DB_MEM:?}"
+        command:
+            - "--innodb-buffer-pool-size=${LT_DB_BUFFER_POOL:?}"
+            - "--innodb-log-file-size=1G"
+            - "--innodb-flush-log-at-trx-commit=${LT_DB_FLUSH:-1}"
+            - "--max-connections=500"
+            - "--character-set-server=utf8mb4"
+            - "--collation-server=utf8mb4_unicode_ci"
+            - "--skip-name-resolve"
+        environment:
+            MARIADB_DATABASE: loadtest
+            MARIADB_USER: loadtest
+            MARIADB_PASSWORD: loadtest
+            MARIADB_ROOT_PASSWORD: loadtest-root
+        volumes:
+            - mariadb-data:/var/lib/mysql
+        healthcheck:
+            test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+            interval: 5s
+            timeout: 5s
+            retries: 60
+            start_period: 20s
+
+    k6:
+        image: grafana/k6:1.8.3
+        profiles: ["k6"]
+        cpuset: "${LT_K6_CPUSET:?}"
+        environment:
+            BASE_URL: "http://web"
+        volumes:
+            - ./k6:/scripts:ro
+            - ./results:/results
+        depends_on:
+            - web
+
+volumes:
+    mariadb-data:
