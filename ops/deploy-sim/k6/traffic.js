@@ -4,7 +4,7 @@ import { check } from 'k6';
 const BASE_URL = __ENV.BASE_URL || 'http://vps:8080';
 const RATE = parseInt(__ENV.RATE || '20', 10);
 const DURATION = __ENV.DURATION || '15m';
-const PATHS = ['/', '/login'];
+const PATHS = (__ENV.PATHS || '/,/login').split(',');
 
 export const options = {
     discardResponseBodies: true,
