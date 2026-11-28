@@ -32,8 +32,10 @@ jobs:
                   persist-credentials: false
             - name: Build image
               run: docker compose build ci
-            - name: Pint
-              run: docker compose run --rm --no-deps ci lint
+            - name: Pint (and on a tag, the release manifest)
+              env:
+                  FT_RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+              run: docker compose run --rm --no-deps -e FT_RELEASE_TAG ci lint
             - name: Clean up
               if: always()
               run: |
@@ -141,7 +143,16 @@ jobs:
             - name: The previous release on the new schema
               env:
                   FT_COMPAT_FORCE: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '0' }}
-              run: docker compose run --rm -e FT_COMPAT_FORCE ci compat
+                  FT_COMPAT_SUMMARY: storage/ft-compat-summary.md
+              run: docker compose run --rm -e FT_COMPAT_FORCE -e FT_COMPAT_SUMMARY ci compat
+            - name: Compat summary
+              if: always()
+              run: |
+                  if [ -f storage/ft-compat-summary.md ]; then
+                      { echo '### compat'; sed 's/^/- /' storage/ft-compat-summary.md; } >>"$GITHUB_STEP_SUMMARY"
+                  else
+                      echo '### compat: no result (the step did not reach the probe)' >>"$GITHUB_STEP_SUMMARY"
+                  fi
             - name: Clean up
               if: always()
               run: |

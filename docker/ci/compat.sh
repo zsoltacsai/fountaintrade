@@ -7,14 +7,30 @@ BASE_REF=${FT_COMPAT_BASE_REF:-}
 PREPARED_DIR=${FT_COMPAT_BASE_DIR:-}
 FORCE=${FT_COMPAT_FORCE:-0}
 SMOKE_PORT=${FT_COMPAT_SMOKE_PORT:-8089}
-CHANGE_PATTERN='^(database/migrations/|modules/[^/]+/database/migrations/|release-manifest\.json$|app/Database/|app/Deploy/|docker/ci/compat\.sh$)'
+SUMMARY=${FT_COMPAT_SUMMARY:-}
+BASE_SOURCE=""
+CHANGE_PATTERN='^(database/migrations/|modules/[^/]+/database/migrations/|release-manifest\.json$|app/Database/|app/Deploy/|app/Console/Commands/|config/deploy\.php$|docker/ci/compat\.sh$)'
 
 say() {
     printf '\n==> compat: %s\n' "$*"
 }
 
+summary() {
+    printf '%s\n' "$*"
+    if [ -n "$SUMMARY" ]; then
+        printf '%s\n' "$*" >>"$SUMMARY"
+    fi
+}
+
+skip() {
+    printf '::warning title=compat skipped::%s\n' "$1"
+    summary "compat: SKIPPED: $1"
+    exit 0
+}
+
 fail() {
-    printf '\ncompat: FAILED: %s\n' "$*" >&2
+    printf '::error title=compat failed::%s\n' "$*"
+    summary "compat: FAILED: $*"
     exit 1
 }
 
@@ -26,31 +42,37 @@ resolve_base() {
     if [ -n "$PREPARED_DIR" ]; then
         [ -d "$PREPARED_DIR" ] || fail "FT_COMPAT_BASE_DIR is not a directory: $PREPARED_DIR"
         BASE_REF=${BASE_REF:-prepared}
+        BASE_SOURCE="prepared on the host (FT_COMPAT_BASE_DIR)"
         return 0
     fi
 
     if ! git_ rev-parse --git-dir >/dev/null 2>&1; then
-        printf '\ncompat: SKIPPED: the git history is not reachable in this container (a git worktree); run scripts/ci-compat.sh on the host\n'
-        exit 0
+        skip "the git history is not reachable in this container (a git worktree); run scripts/ci-compat.sh on the host"
     fi
 
-    if [ -z "$BASE_REF" ]; then
+    if [ -n "$BASE_REF" ]; then
+        BASE_SOURCE="FT_COMPAT_BASE_REF"
+    else
         BASE_REF=$(git_ describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null || true)
-    fi
-    if [ -z "$BASE_REF" ] && git_ rev-parse --verify --quiet HEAD^2 >/dev/null; then
-        BASE_REF=$(git_ rev-parse HEAD^1)
+        BASE_SOURCE="the latest v* tag before HEAD"
     fi
     if [ -z "$BASE_REF" ]; then
-        BASE_REF=$(git_ merge-base origin/main HEAD 2>/dev/null || true)
+        if ! git_ rev-parse --verify --quiet origin/main >/dev/null; then
+            fail "cannot find the previous release: no v* tag and no origin/main (the checkout needs fetch-depth: 0)"
+        fi
+        BASE_REF=$(git_ merge-base origin/main HEAD)
+        BASE_SOURCE="merge-base origin/main HEAD"
         if [ "$BASE_REF" = "$(git_ rev-parse HEAD)" ]; then
             BASE_REF=$(git_ rev-parse HEAD^)
+            BASE_SOURCE="HEAD^ (HEAD is on origin/main)"
         fi
     fi
-    [ -n "$BASE_REF" ] || fail "cannot find the previous release (no v* tag, no origin/main)"
+
+    printf '::notice title=compat base::%s from %s\n' "$BASE_REF" "$BASE_SOURCE"
+    summary "compat: base $BASE_REF ($BASE_SOURCE), HEAD $(git_ rev-parse HEAD)"
 
     if [ "$FORCE" != 1 ] && ! git_ diff --name-only "$BASE_REF" HEAD | grep -Eq "$CHANGE_PATTERN"; then
-        printf '\ncompat: no migration change since %s; skipped\n' "$BASE_REF"
-        exit 0
+        skip "no migration change since $BASE_REF; the probe did not run"
     fi
 }
 
@@ -146,3 +168,4 @@ else
 fi
 
 say "the previous release ($BASE_REF) passes on the new schema"
+summary "compat: PASSED: $BASE_REF passes its smoke test and test suite on the new schema"

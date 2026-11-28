@@ -8,6 +8,7 @@
 /storage/*.key
 /storage/pail
 /storage/ft-compat
+/storage/ft-compat-summary.md
 /storage/worktree-setup.status*
 /resources/js/actions
 /resources/js/routes

@@ -34,6 +34,10 @@ lint() {
     php_dependencies
     section 'pint --test'
     vendor/bin/pint --test
+    if [ -n "${FT_RELEASE_TAG:-}" ]; then
+        section "release manifest lists ${FT_RELEASE_TAG}"
+        php artisan ft:release:manifest "${FT_RELEASE_TAG}" --check --no-interaction
+    fi
 }
 
 static_analysis() {
