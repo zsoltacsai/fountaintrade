@@ -1,0 +1,85 @@
+name: ft-deploy-sim
+
+services:
+    vps:
+        build:
+            context: ./vps
+        image: ft-deploy-sim/vps:29.9.3
+        privileged: true
+        hostname: vps
+        command: ["--insecure-registry=registry:5000", "--default-address-pool", "base=10.233.0.0/16,size=24"]
+        environment:
+            DOCKER_TLS_CERTDIR: ""
+        volumes:
+            - vps-docker:/var/lib/docker
+        networks:
+            sim:
+                ipv4_address: 10.250.77.20
+        healthcheck:
+            test: ["CMD", "docker", "info", "--format", "{{.ServerVersion}}"]
+            interval: 3s
+            timeout: 5s
+            retries: 40
+            start_period: 5s
+
+    registry:
+        image: registry:3.0.0
+        ports:
+            - "127.0.0.1:${SIM_REGISTRY_PORT:-5055}:5000"
+        volumes:
+            - registry-data:/var/lib/registry
+        networks:
+            sim:
+                ipv4_address: 10.250.77.30
+
+    s3:
+        image: rustfs/rustfs:1.0.7
+        environment:
+            RUSTFS_ACCESS_KEY: "${SIM_S3_ACCESS_KEY:-ft-sim-access}"
+            RUSTFS_SECRET_KEY: "${SIM_S3_SECRET_KEY:-ft-sim-secret-local-only}"
+            RUSTFS_REGION: us-east-1
+            RUSTFS_OBS_LOG_DIRECTORY: ""
+        volumes:
+            - s3-data:/data
+        networks:
+            sim:
+                ipv4_address: 10.250.77.10
+        healthcheck:
+            test: ["CMD", "curl", "-fsS", "http://localhost:9000/health/ready"]
+            interval: 3s
+            timeout: 3s
+            retries: 30
+            start_period: 3s
+
+    s3-init:
+        image: rustfs/rustfs:1.0.7
+        profiles: ["init"]
+        entrypoint: ["/usr/bin/rc"]
+        command: ["bucket", "create", "--ignore-existing", "s3/fountaintrade"]
+        environment:
+            RC_CONFIG_DIR: /tmp/rc
+            RC_HOST_s3: "http://${SIM_S3_ACCESS_KEY:-ft-sim-access}:${SIM_S3_SECRET_KEY:-ft-sim-secret-local-only}@s3:9000"
+        networks: [sim]
+        depends_on:
+            s3:
+                condition: service_healthy
+
+    k6:
+        image: grafana/k6:1.8.3
+        profiles: ["traffic"]
+        environment:
+            BASE_URL: "http://vps:8080"
+        volumes:
+            - ./k6:/scripts:ro
+        networks: [sim]
+
+networks:
+    sim:
+        ipam:
+            config:
+                - subnet: 10.250.77.0/24
+
+volumes:
+    vps-docker:
+    registry-data:
+    s3-data:
