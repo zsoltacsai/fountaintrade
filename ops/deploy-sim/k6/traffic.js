@@ -22,13 +22,17 @@ export const options = {
 
 export default function () {
     const path = PATHS[Math.floor(Math.random() * PATHS.length)];
-    const response = http.get(`${BASE_URL}${path}`, { timeout: '30s', tags: { name: path } });
+    const response = http.get(`${BASE_URL}${path}`, {
+        timeout: '30s',
+        tags: { name: path },
+    });
 
     check(response, { 'status is 200': (r) => r.status === 200 });
 }
 
 export function handleSummary(data) {
-    const metric = (name, field) => (data.metrics[name] && data.metrics[name].values[field]) || 0;
+    const metric = (name, field) =>
+        (data.metrics[name] && data.metrics[name].values[field]) || 0;
     const result = {
         requests: metric('http_reqs', 'count'),
         failed: metric('http_req_failed', 'passes'),
