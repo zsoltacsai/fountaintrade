@@ -1,5 +1,7 @@
 #!/usr/bin/env bats
 
+bats_require_minimum_version 1.5.0
+
 load helpers
 
 @test "install starts blue, migrates, verifies, opens the edge and records the state" {
@@ -25,7 +27,7 @@ load helpers
     [ "$status" -eq 3 ]
     [[ $(last_result) == *'"status":"refused"'* ]]
     grep -q '"step":"guard","status":"failed".*already installed' "$FT_STATE_DIR/deploy.log"
-    ! docker_called " up "
+    docker_not_called " up "
     [ "$(state_value BLUE_VERSION)" = 2.0.1 ]
 }
 
@@ -36,14 +38,14 @@ load helpers
 
     [ "$status" -eq 3 ]
     [ ! -f "$FT_STATE_DIR/state.env" ]
-    ! docker_called " up "
+    docker_not_called " up "
 }
 
 @test "deploy without an installation is refused" {
     run ft deploy 2.0.2
 
     [ "$status" -eq 3 ]
-    ! docker_called " up "
+    docker_not_called " up "
 }
 
 @test "a successful deploy switches to green, keeps blue recorded and stops it" {
@@ -72,7 +74,7 @@ load helpers
     id=$(last_result | sed -n 's/.*"deploy_id":"\([^"]*\)".*/\1/p')
     steps=$(grep "\"deploy_id\":\"$id\"" "$FT_STATE_DIR/deploy.log" | grep '"status":"ok"' | sed -n 's/.*"step":"\([^"]*\)".*/\1/p' | paste -sd' ' -)
     [ "$steps" = "preflight backup start migrate worker ready smoke switch observe stop_old" ]
-    ! grep '"status":"ok"' "$FT_STATE_DIR/deploy.log" | grep -v '"duration_ms":[0-9]'
+    [ -z "$(grep '"status":"ok"' "$FT_STATE_DIR/deploy.log" | grep -v '"duration_ms":[0-9]')" ]
 }
 
 @test "every deploy log line is valid JSON" {
@@ -96,7 +98,7 @@ load helpers
     run ft deploy 2.0.2
     [ "$status" -eq 3 ]
     grep -q '2.0.2 is already active' "$FT_STATE_DIR/deploy.log"
-    ! docker_called "up --detach --no-deps --force-recreate --wait"
+    docker_not_called "up --detach --no-deps --force-recreate --wait"
 }
 
 @test "skipping a required intermediate version is refused" {
@@ -162,7 +164,7 @@ load helpers
 
     [ "$status" -eq 3 ]
     grep -q '"step":"backup","status":"failed".*disk full' "$FT_STATE_DIR/deploy.log"
-    ! docker_called "app-green"
+    docker_not_called "app-green"
     [ "$(state_value ACTIVE_COLOR)" = blue ]
 }
 
@@ -177,7 +179,7 @@ load helpers
     [ "$(edge_color)" = blue ]
     [ "$(state_value ACTIVE_COLOR)" = blue ]
     [ -z "$(state_value GREEN_VERSION)" ]
-    ! docker_called "exec -T edge nginx -s reload"
+    docker_not_called "exec -T edge nginx -s reload"
     docker_called "rm --force --stop worker-green scheduler-green web-green app-green"
     [ ! -f "$FT_STATE_DIR/inflight.env" ]
 }
@@ -200,7 +202,7 @@ load helpers
 
     [ "$status" -eq 1 ]
     grep -q 'destructive migration refused: 2026_11_28_110000_drop_sim_notes_body' "$FT_STATE_DIR/deploy.log"
-    ! docker_called "up --detach --no-deps --force-recreate worker-green"
+    docker_not_called "up --detach --no-deps --force-recreate worker-green"
     [ "$(edge_color)" = blue ]
 }
 
@@ -242,7 +244,7 @@ load helpers
     [ "$status" -eq 4 ]
 
     grep -q '"step":"lock","status":"refused"' "$FT_STATE_DIR/deploy.log"
-    ! docker_called " up "
+    docker_not_called " up "
     exec 8>&-
 }
 
@@ -258,7 +260,7 @@ load helpers
     [ "$(state_value BLUE_VERSION)" = 2.0.1 ]
     [ "$(state_value GREEN_VERSION)" = 2.0.2 ]
     [ "$(edge_color)" = blue ]
-    ! docker_called "ft:migrate"
+    docker_not_called "ft:migrate"
     docker_called "stop worker-green scheduler-green web-green app-green"
 }
 
