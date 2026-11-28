@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Exceptions\ErrorReference;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->singleton(ErrorReference::class);
+
         if ($this->app->environment('loadtest') && class_exists(LoadTestServiceProvider::class)) {
             $this->app->register(LoadTestServiceProvider::class);
         }

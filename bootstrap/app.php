@@ -1,12 +1,19 @@
 <?php
 
+use App\Exceptions\ConcealInternalErrors;
+use App\Exceptions\ExceptionReportContext;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Security\SensitiveInput;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -26,5 +33,19 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+        );
+
+        $exceptions->dontFlash(SensitiveInput::DONT_FLASH);
+
+        $exceptions->stopIgnoring(HttpException::class);
+        $exceptions->dontReportWhen(
+            fn (Throwable $exception): bool => $exception instanceof HttpExceptionInterface
+                && ($exception->getStatusCode() < 500 || $exception->getStatusCode() === 503),
+        );
+
+        $exceptions->context(fn (Throwable $exception): array => app(ExceptionReportContext::class)($exception));
+
+        $exceptions->respond(
+            fn (Response $response, Throwable $exception, Request $request): Response => app(ConcealInternalErrors::class)($response, $exception, $request),
         );
     })->create();
