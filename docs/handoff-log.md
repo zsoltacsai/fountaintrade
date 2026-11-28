@@ -4,6 +4,27 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-28, Claude, 1.6: többnyelvűség (en, hu), nyelvváltás, `Intl` formázás, hiányzó kulcs ellenőrzés
+- Készült (részletek: `modules/Core/AGENTS.md`, `.ai/skills/ft-i18n/SKILL.md`):
+  - nyelvek: `config/locales.php` (`en`, `hu`: név, `intl` kód, irány, dátum- és számformátum), `LocaleRegistry` (`ConfigLocaleRegistry`); új nyelv = új bejegyzés és fordítófájlok;
+  - kulcs-alapú fordítás: gyökér `lang/en.json`, `lang/hu.json` (`common.*`, `locale.*`, `nav.*`, `settings.*`, `auth.*`), a Core `core` névtere (`core::i18n.*`); a starter kit Vue-oldalainak és -komponenseinek szövegei kulcsra cserélve;
+  - frontend: `vite-i18n.ts` plugin (`virtual:ft-i18n`, ugyanazokból a fájlokból nyelvenként lusta modul), `resources/js/i18n` (`t(key, params)`, tartalék nyelv), `useI18n()` composable, `lib/intl.ts` (`Intl.NumberFormat`, `Intl.DateTimeFormat`, pénz a legkisebb egységből), `LocaleSwitcher.vue`, `i18n` Inertia shared prop;
+  - nyelvváltás: `users.locale` oszlop (Core migráció `2026_11_28_160000`, `OnlineSchema` `INSTANT`), `SetLocale` middleware a `web` csoportban, `RequestLocaleResolver` (útvonal → felhasználó → munkamenet → bérlő `settings.locale` / ország `default_locale` → `Accept-Language` → `config('locales.default')`), `POST /locale` (`LocaleController`, `UpdateLocaleRequest`, engedélylista), a profilűrlap `locale` mezője; a felhasználó nyelve független a bérlő országától;
+  - `Intl` formázás PHP-ban: `IntlFormatter` (`PhpIntlFormatter`: `NumberFormatter`, `IntlDateFormatter`, `Money`); az `ext-intl` a `Dockerfile` `base` lépcsőjében már telepítve volt;
+  - CI: `ft:i18n:check` (`FileTranslationCatalog`) a `docker/ci/run.sh` `lint` lépésében; elbukik, ha egy kulcs valamelyik nyelvből hiányzik, vagy a forrásban hivatkozott (`__`, `trans`, `t(...)`) kulcs nincs meg;
+  - javítás: `App\Database\OnlineSchema::connection()` beállítja a schema grammart (`getSchemaBuilder()`); enélkül a `MigrationPlacementTest` `pretend` elemzése `TypeError`-ral bukott az első `OnlineSchema::table()`-t használó migráción.
+- Kipróbálva:
+  - `docker compose run --rm -T test sh -c "php artisan migrate:fresh ... && php artisan migrate:rollback --step=1 ... && php artisan migrate ..."`: MariaDB 12.3-on hibátlan;
+  - `docker compose run --rm -T ci`: minden futtatott lépés zöld (`lint`: Pint 251 fájl, `ft:i18n:check` 71 kulcs; `static`: PHPStan + phpat 0 hiba; `tests`: 493 PHP-teszt, 2019 assertion; `frontend`: `vite build`, `vp check`, `vue-tsc`; `deploy`: shellcheck + 89 bats-eset; `compat` a worktree miatt átugorva);
+  - `bash scripts/ci-compat.sh` a gazdagépről: az előző kiadás (`d98199a`) füsttesztje és teljes tesztkészlete (393 teszt) zöld az új sémán.
+- Nincs kipróbálva:
+  - a GitHub Actions `CI Gate` futása a PR-en (a PR megnyitásakor indul);
+  - a nyelvváltó és a lefordított felület böngészőben (csak build, típus- és HTTP-szintű tesztek futottak); a JS formázó segédekhez nincs frontend-egységteszt (a projektben nincs JS tesztfuttató);
+  - a dinamikus kulcsokat (pl. ``t(`locale.${code}`)``) az `ft:i18n:check` nem ellenőrzi;
+  - a bérlő `settings.locale` értékének beállítása felületről (még nincs felülete), és a Fortify/validációs üzenetek magyar fordítása (`lang:publish` nem futott).
+- Hatáskör: a `Contracts\I18n` szerződések és az `OnlineSchema` javítása az 1.6 feladat kérésére ezen az ágon készült; a `ModuleBoundaries.php` és a `phpstan.neon` változatlan.
+- Következő: a `CI Gate` megvárása a PR-en, majd az 1.5 (regisztráció országgal).
+
 ### 2026-11-28, Core 1.7: Money, ISO 4217 devizák, központi ÁFA-számító, ország- és ÁFA-törzs
 - Készült (részletek: `modules/Core/AGENTS.md`):
   - `brick/money` (`0.15.2`, `brick/math` `1.0.0`): hozzáadva a gyökér `composer.json`-hoz (`composer.lock`) és a `modules/Core/composer.json`-hoz;
