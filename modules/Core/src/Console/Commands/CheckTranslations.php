@@ -34,17 +34,43 @@ final class CheckTranslations extends Command
         }
 
         foreach ($result->missingByLocale as $locale => $keys) {
-            if ($keys === []) {
-                continue;
-            }
+            $this->reportKeys(sprintf('Missing %d translation key(s) in [%s]:', count($keys), $locale), $keys);
+        }
 
-            $this->error(sprintf('Missing %d translation key(s) in [%s]:', count($keys), $locale));
+        foreach ($result->emptyByLocale as $locale => $keys) {
+            $this->reportKeys(sprintf('Empty %d translation(s) in [%s]:', count($keys), $locale), $keys);
+        }
 
-            foreach ($keys as $key) {
-                $this->line('  - '.$key);
+        if ($result->placeholderMismatches !== []) {
+            $this->error(sprintf('Placeholders differ between locales in %d key(s):', count($result->placeholderMismatches)));
+
+            foreach ($result->placeholderMismatches as $key => $byLocale) {
+                $this->line('  - '.$key.' '.implode(' ', array_map(
+                    static fn (string $locale, array $names): string => sprintf('[%s: %s]', $locale, implode(', ', $names)),
+                    array_keys($byLocale),
+                    $byLocale,
+                )));
             }
         }
 
+        $this->reportKeys(sprintf('Unused %d translation key(s):', count($result->unusedKeys)), $result->unusedKeys);
+
         return self::FAILURE;
+    }
+
+    /**
+     * @param  list<string>  $keys
+     */
+    private function reportKeys(string $heading, array $keys): void
+    {
+        if ($keys === []) {
+            return;
+        }
+
+        $this->error($heading);
+
+        foreach ($keys as $key) {
+            $this->line('  - '.$key);
+        }
     }
 }

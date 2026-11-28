@@ -14,6 +14,12 @@ use SplFileInfo;
 
 final readonly class FileTranslationCatalog implements TranslationCatalog
 {
+    public const string LOCALE_NAME_KEY = 'locale.%s';
+
+    private const string STRUCTURED_KEY = '/^[A-Za-z0-9_-]+(?:::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*|(?:\.[A-Za-z0-9_-]+)+)$/';
+
+    private const string GENERATED_SOURCES = '#/(?:vendor|node_modules)/|/resources/js/(?:actions|routes|wayfinder)/#';
+
     /** @var list<string> */
     private array $scanPaths;
 
@@ -86,57 +92,145 @@ final readonly class FileTranslationCatalog implements TranslationCatalog
         $allKeys = [];
 
         foreach ($targetLocales as $locale) {
-            $messages = $this->messagesForLocale($locale);
-            $catalogs[$locale] = $messages;
+            $catalogs[$locale] = $this->messagesForLocale($locale);
 
-            foreach (array_keys($messages) as $key) {
+            foreach (array_keys($catalogs[$locale]) as $key) {
                 $allKeys[$key] = true;
             }
         }
 
-        $referencedKeys = $this->referencedKeys();
+        $sources = $this->scanSources();
+        $requiredKeys = [...$sources['references'], ...$this->localeNameKeys()];
 
-        foreach ($referencedKeys as $key) {
+        foreach ($requiredKeys as $key) {
             $allKeys[$key] = true;
         }
 
-        $sortedAllKeys = array_keys($allKeys);
+        $sortedAllKeys = array_map(strval(...), array_keys($allKeys));
         sort($sortedAllKeys);
 
         $missingByLocale = [];
+        $emptyByLocale = [];
 
         foreach ($targetLocales as $locale) {
-            $missing = [];
-
-            foreach ($sortedAllKeys as $key) {
-                if (! array_key_exists($key, $catalogs[$locale])) {
-                    $missing[] = $key;
-                }
-            }
-
-            $missingByLocale[$locale] = $missing;
+            $missingByLocale[$locale] = array_values(array_filter(
+                $sortedAllKeys,
+                static fn (string $key): bool => ! array_key_exists($key, $catalogs[$locale]),
+            ));
+            $emptyByLocale[$locale] = array_values(array_filter(
+                $sortedAllKeys,
+                static fn (string $key): bool => array_key_exists($key, $catalogs[$locale]) && trim($catalogs[$locale][$key]) === '',
+            ));
         }
 
-        $untranslatedReferences = [];
-
-        foreach ($referencedKeys as $key) {
-            foreach ($targetLocales as $locale) {
-                if (! array_key_exists($key, $catalogs[$locale])) {
-                    $untranslatedReferences[] = $key;
-
-                    break;
+        $untranslatedReferences = array_values(array_unique(array_filter(
+            $requiredKeys,
+            static function (string $key) use ($catalogs): bool {
+                foreach ($catalogs as $messages) {
+                    if (! array_key_exists($key, $messages)) {
+                        return true;
+                    }
                 }
-            }
-        }
 
+                return false;
+            },
+        )));
         sort($untranslatedReferences);
 
         return new TranslationAuditResult(
             locales: $targetLocales,
             totalKeys: count($sortedAllKeys),
             missingByLocale: $missingByLocale,
-            untranslatedReferences: array_values(array_unique($untranslatedReferences)),
+            untranslatedReferences: $untranslatedReferences,
+            emptyByLocale: $emptyByLocale,
+            placeholderMismatches: $this->placeholderMismatches($sortedAllKeys, $catalogs),
+            unusedKeys: $this->unusedKeys($sortedAllKeys, $sources),
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function localeNameKeys(): array
+    {
+        return array_map(
+            static fn (string $code): string => sprintf(self::LOCALE_NAME_KEY, $code),
+            $this->locales->supportedCodes(),
+        );
+    }
+
+    /**
+     * @param  list<string>  $keys
+     * @param  array<string, array<string, string>>  $catalogs
+     * @return array<string, array<string, list<string>>>
+     */
+    private function placeholderMismatches(array $keys, array $catalogs): array
+    {
+        $mismatches = [];
+
+        foreach ($keys as $key) {
+            $byLocale = [];
+
+            foreach ($catalogs as $locale => $messages) {
+                if (array_key_exists($key, $messages)) {
+                    $byLocale[$locale] = $this->placeholders($messages[$key]);
+                }
+            }
+
+            if (count(array_unique(array_map(static fn (array $names): string => implode(',', $names), $byLocale))) > 1) {
+                $mismatches[$key] = $byLocale;
+            }
+        }
+
+        return $mismatches;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function placeholders(string $message): array
+    {
+        preg_match_all('/:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\}/', $message, $matches);
+
+        $names = array_values(array_unique(array_filter(
+            [...$matches[1], ...$matches[2]],
+            static fn (string $name): bool => $name !== '',
+        )));
+        sort($names);
+
+        return $names;
+    }
+
+    /**
+     * @param  list<string>  $keys
+     * @param  array{references: list<string>, literals: array<string, true>, patterns: list<string>}  $sources
+     * @return list<string>
+     */
+    private function unusedKeys(array $keys, array $sources): array
+    {
+        $used = array_fill_keys([...$sources['references'], ...$this->localeNameKeys()], true);
+        $unused = [];
+
+        foreach ($keys as $key) {
+            if (! $this->isStructuredKey($key) || isset($used[$key]) || isset($sources['literals'][$key])) {
+                continue;
+            }
+
+            foreach ($sources['patterns'] as $pattern) {
+                if (preg_match($pattern, $key) === 1) {
+                    continue 2;
+                }
+            }
+
+            $unused[] = $key;
+        }
+
+        return $unused;
+    }
+
+    private function isStructuredKey(string $key): bool
+    {
+        return preg_match(self::STRUCTURED_KEY, $key) === 1;
     }
 
     private function langRoot(): string
@@ -252,22 +346,71 @@ final readonly class FileTranslationCatalog implements TranslationCatalog
     }
 
     /**
-     * @return list<string>
+     * @return array{references: list<string>, literals: array<string, true>, patterns: list<string>}
      */
-    private function referencedKeys(): array
+    private function scanSources(): array
     {
-        $keys = [];
+        $references = [];
+        $literals = [];
+        $patterns = [];
+
+        foreach ($this->sourceFiles() as $path => $extension) {
+            $contents = (string) file_get_contents($path);
+
+            $callPattern = $extension === 'php'
+                ? '/(?<![A-Za-z0-9_>])(?:__|trans|trans_choice|@lang)\(\s*([\'"])([^\'"\s]+)\1/'
+                : '/(?<![A-Za-z0-9_$.])t\(\s*([\'"])([^\'"\s]+)\1/';
+
+            preg_match_all($callPattern, $contents, $calls);
+
+            foreach ($calls[2] as $key) {
+                if ($this->isStructuredKey($key)) {
+                    $references[$key] = true;
+                }
+            }
+
+            preg_match_all('/([\'"`])([A-Za-z0-9_.:-]+)\1/', $contents, $strings);
+
+            foreach ($strings[2] as $literal) {
+                if ($this->isStructuredKey($literal)) {
+                    $literals[$literal] = true;
+                }
+            }
+
+            if ($extension !== 'php') {
+                preg_match_all('/(?<![A-Za-z0-9_$.])t\(\s*`([^`]*\$\{[^`]*)`/', $contents, $templates);
+
+                foreach ($templates[1] as $template) {
+                    $parts = preg_split('/\$\{[^}]*\}/', $template) ?: [];
+                    $patterns[] = '/^'.implode('.+', array_map(static fn (string $part): string => preg_quote($part, '/'), $parts)).'$/';
+                }
+            }
+        }
+
+        $referenceList = array_map(strval(...), array_keys($references));
+        sort($referenceList);
+
+        return [
+            'references' => $referenceList,
+            'literals' => $literals,
+            'patterns' => array_values(array_unique($patterns)),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function sourceFiles(): array
+    {
         $directories = $this->scanPaths;
 
         foreach ($this->moduleDirectories() as $moduleDir) {
             foreach (['src', 'routes', 'resources'] as $subdir) {
-                $candidate = $moduleDir.DIRECTORY_SEPARATOR.$subdir;
-
-                if (is_dir($candidate)) {
-                    $directories[] = $candidate;
-                }
+                $directories[] = $moduleDir.DIRECTORY_SEPARATOR.$subdir;
             }
         }
+
+        $files = [];
 
         foreach ($directories as $directory) {
             if (! is_dir($directory)) {
@@ -276,76 +419,19 @@ final readonly class FileTranslationCatalog implements TranslationCatalog
 
             /** @var SplFileInfo $file */
             foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS)) as $file) {
-                if (! $file->isFile()) {
-                    continue;
-                }
-
                 $path = str_replace('\\', '/', $file->getPathname());
-
-                if (str_contains($path, '/vendor/') || str_contains($path, '/node_modules/') || str_contains($path, '/resources/js/actions/') || str_contains($path, '/resources/js/routes/') || str_contains($path, '/resources/js/wayfinder/')) {
-                    continue;
-                }
-
                 $extension = $file->getExtension();
 
-                if (! in_array($extension, ['php', 'vue', 'ts'], true)) {
+                if (! $file->isFile() || ! in_array($extension, ['php', 'vue', 'ts'], true) || preg_match(self::GENERATED_SOURCES, $path) === 1) {
                     continue;
                 }
 
-                $contents = (string) file_get_contents($file->getPathname());
-
-                if ($extension === 'php') {
-                    foreach ($this->extractPhpKeys($contents) as $key) {
-                        $keys[$key] = true;
-                    }
-                } else {
-                    foreach ($this->extractJsKeys($contents) as $key) {
-                        $keys[$key] = true;
-                    }
-                }
+                $files[$file->getPathname()] = $extension;
             }
         }
 
-        $list = array_keys($keys);
-        sort($list);
+        ksort($files);
 
-        return $list;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function extractPhpKeys(string $contents): array
-    {
-        preg_match_all('/(?<![A-Za-z0-9_>])(?:__|trans|trans_choice|@lang)\(\s*([\'"])([A-Za-z0-9_.-]+(?:::[A-Za-z0-9_.-]+)?)\1/', $contents, $matches);
-
-        return $this->filterStructuredKeys($matches[2]);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function extractJsKeys(string $contents): array
-    {
-        preg_match_all('/(?<![A-Za-z0-9_$.])t\(\s*([\'"])([A-Za-z0-9_.-]+(?:::[A-Za-z0-9_.-]+)?)\1/', $contents, $matches);
-
-        return $this->filterStructuredKeys($matches[2]);
-    }
-
-    /**
-     * @param  list<string>  $candidates
-     * @return list<string>
-     */
-    private function filterStructuredKeys(array $candidates): array
-    {
-        $filtered = [];
-
-        foreach ($candidates as $candidate) {
-            if (str_contains($candidate, '.') || str_contains($candidate, '::')) {
-                $filtered[] = $candidate;
-            }
-        }
-
-        return $filtered;
+        return $files;
     }
 }
