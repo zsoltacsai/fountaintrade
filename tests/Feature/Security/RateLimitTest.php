@@ -33,6 +33,8 @@ final class RateLimitTest extends TestCase
         }
 
         $this->assertContains('throttle:login', Route::getRoutes()->getByName('login.store')?->gatherMiddleware() ?? []);
+        $this->assertContains('throttle:invitation-accept', Route::getRoutes()->getByName('invitations.accept')?->gatherMiddleware() ?? []);
+        $this->assertContains('throttle:invitation-send', Route::getRoutes()->getByName('core.invitations.store')?->gatherMiddleware() ?? []);
     }
 
     public function test_login_is_limited_per_email_and_ip(): void
@@ -92,6 +94,25 @@ final class RateLimitTest extends TestCase
         $this->attempt(5, fn () => $this->actingAs($user)->postJson('/_test/pos-pin'))->assertOk();
 
         $this->assertLimited($this->actingAs($user)->postJson('/_test/pos-pin'));
+    }
+
+    public function test_invitation_accept_attempts_are_limited_per_ip(): void
+    {
+        $this->attempt(5, fn (int $attempt) => $this->postJson(route('invitations.accept', ['token' => 'unknown-token-'.$attempt])))
+            ->assertNotFound();
+
+        $this->assertLimited($this->postJson(route('invitations.accept', ['token' => 'unknown-token-6'])));
+    }
+
+    public function test_invitation_send_attempts_are_limited_per_actor(): void
+    {
+        $this->enableFeature('core.invitations');
+        $user = User::factory()->create();
+
+        $this->attempt(10, fn () => $this->actingAs($user)->postJson(route('core.invitations.store'), []))
+            ->assertUnprocessable();
+
+        $this->assertLimited($this->actingAs($user)->postJson(route('core.invitations.store'), []));
     }
 
     public function test_html_rate_limit_page_has_no_internal_details(): void

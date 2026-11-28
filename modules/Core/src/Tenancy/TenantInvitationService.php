@@ -1,0 +1,234 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Core\Tenancy;
+
+use App\Models\User;
+use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
+use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantMembershipStatus;
+use FountainTrade\Core\Events\TenantInvitationAccepted;
+use FountainTrade\Core\Events\TenantInvitationCreated;
+use FountainTrade\Core\Events\TenantInvitationRevoked;
+use FountainTrade\Core\Mail\TenantInvitationMail;
+use FountainTrade\Core\Models\Tenant;
+use FountainTrade\Core\Models\TenantInvitation;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use SensitiveParameter;
+
+final readonly class TenantInvitationService
+{
+    public function __construct(
+        private TenantContext $tenantContext,
+        private ManagesTenantContext $tenantContextManager,
+    ) {}
+
+    public function create(User $inviter, string $email, string $role): TenantInvitation
+    {
+        $tenantId = $this->tenantContext->currentTenantId();
+
+        if ($tenantId === null || $tenantId === '' || ! $this->tenantContext->exists($tenantId)) {
+            throw MissingTenantContext::forModel(TenantInvitation::class);
+        }
+
+        $tenant = Tenant::query()->find($tenantId);
+
+        if (! $tenant instanceof Tenant) {
+            throw MissingTenantContext::forModel(TenantInvitation::class);
+        }
+
+        /** @var list<string> $assignableRoles */
+        $assignableRoles = config('core_tenancy.invitations.roles', ['manager', 'cashier', 'accountant']);
+
+        if (! in_array($role, $assignableRoles, true)) {
+            throw ValidationException::withMessages([
+                'role' => [__('validation.in', ['attribute' => 'role'])],
+            ]);
+        }
+
+        $normalizedEmail = Str::lower(trim($email));
+
+        if ($tenant->users()->where('email', $normalizedEmail)->exists()) {
+            throw ValidationException::withMessages([
+                'email' => [__('core::invitations.errors.already_member')],
+            ]);
+        }
+
+        $rawToken = bin2hex(random_bytes(32));
+        $ttlDaysConfig = config('core_tenancy.invitations.ttl_days', 7);
+        $ttlDays = max(1, is_numeric($ttlDaysConfig) ? (int) $ttlDaysConfig : 7);
+
+        /** @var TenantInvitation $invitation */
+        $invitation = DB::transaction(static function () use ($normalizedEmail, $role, $rawToken, $inviter, $ttlDays): TenantInvitation {
+            TenantInvitation::query()
+                ->where('email', $normalizedEmail)
+                ->whereNull('accepted_at')
+                ->delete();
+
+            return TenantInvitation::create([
+                'email' => $normalizedEmail,
+                'role' => $role,
+                'token_hash' => TenantInvitation::hashToken($rawToken),
+                'invited_by' => $inviter->id,
+                'expires_at' => now()->addDays($ttlDays),
+            ]);
+        });
+
+        Mail::to($normalizedEmail)->send(new TenantInvitationMail(
+            tenantName: $tenant->name,
+            role: $role,
+            acceptUrl: route('invitations.show', ['token' => $rawToken]),
+            expiresAt: $invitation->expires_at,
+        ));
+
+        Event::dispatch(new TenantInvitationCreated(
+            invitationId: $invitation->id,
+            tenantId: $invitation->tenant_id,
+            invitedBy: $inviter->id,
+            role: $invitation->role,
+        ));
+
+        return $invitation;
+    }
+
+    public function resolvePending(#[SensitiveParameter] string $token): TenantInvitation
+    {
+        $invitation = TenantInvitation::findByToken($token);
+
+        if (! $invitation instanceof TenantInvitation) {
+            throw InvitationException::notFound();
+        }
+
+        if ($invitation->isAccepted()) {
+            throw InvitationException::alreadyAccepted();
+        }
+
+        if ($invitation->isExpired()) {
+            throw InvitationException::expired();
+        }
+
+        return $invitation;
+    }
+
+    public function accept(
+        #[SensitiveParameter] string $token,
+        ?User $authenticatedUser = null,
+        ?string $name = null,
+        #[SensitiveParameter] ?string $password = null,
+    ): User {
+        $resolved = $this->resolvePending($token);
+
+        /** @var array{user: User, invitation: TenantInvitation} $outcome */
+        $outcome = DB::transaction(function () use ($resolved, $authenticatedUser, $name, $password): array {
+            $invitation = TenantInvitation::withoutTenantScope()
+                ->lockForUpdate()
+                ->find($resolved->id);
+
+            if (! $invitation instanceof TenantInvitation) {
+                throw InvitationException::notFound();
+            }
+
+            if ($invitation->isAccepted()) {
+                throw InvitationException::alreadyAccepted();
+            }
+
+            if ($invitation->isExpired()) {
+                throw InvitationException::expired();
+            }
+
+            $user = $this->resolveAcceptor($invitation, $authenticatedUser, $name, $password);
+
+            $this->tenantContextManager->runAs($invitation->tenant_id, static function () use ($invitation, $user): void {
+                $tenant = Tenant::query()->findOrFail($invitation->tenant_id);
+
+                $tenant->users()->syncWithoutDetaching([
+                    $user->id => [
+                        'status' => TenantMembershipStatus::Active->value,
+                        'joined_at' => now(),
+                    ],
+                ]);
+
+                $invitation->forceFill(['accepted_at' => now()])->save();
+            });
+
+            return ['user' => $user, 'invitation' => $invitation];
+        });
+
+        Event::dispatch(new TenantInvitationAccepted(
+            invitationId: $outcome['invitation']->id,
+            tenantId: $outcome['invitation']->tenant_id,
+            userId: $outcome['user']->id,
+            role: $outcome['invitation']->role,
+        ));
+
+        return $outcome['user'];
+    }
+
+    public function revoke(TenantInvitation $invitation, User $actor): void
+    {
+        if ($invitation->isAccepted()) {
+            throw InvitationException::alreadyAccepted();
+        }
+
+        $invitationId = $invitation->id;
+        $tenantId = $invitation->tenant_id;
+
+        $invitation->delete();
+
+        Event::dispatch(new TenantInvitationRevoked(
+            invitationId: $invitationId,
+            tenantId: $tenantId,
+            revokedBy: $actor->id,
+        ));
+    }
+
+    private function resolveAcceptor(
+        TenantInvitation $invitation,
+        ?User $authenticatedUser,
+        ?string $name,
+        #[SensitiveParameter] ?string $password,
+    ): User {
+        if ($authenticatedUser !== null) {
+            if (Str::lower($authenticatedUser->email) !== Str::lower($invitation->email)) {
+                throw InvitationException::emailMismatch();
+            }
+
+            if ($authenticatedUser->email_verified_at === null) {
+                $authenticatedUser->forceFill(['email_verified_at' => now()])->save();
+            }
+
+            return $authenticatedUser;
+        }
+
+        $existingUser = User::query()
+            ->where('email', Str::lower($invitation->email))
+            ->first();
+
+        if ($existingUser instanceof User) {
+            throw InvitationException::authenticationRequired();
+        }
+
+        if ($name === null || trim($name) === '' || $password === null || $password === '') {
+            throw ValidationException::withMessages([
+                'name' => [__('validation.required', ['attribute' => 'name'])],
+                'password' => [__('validation.required', ['attribute' => 'password'])],
+            ]);
+        }
+
+        $user = User::create([
+            'name' => trim($name),
+            'email' => Str::lower($invitation->email),
+            'password' => $password,
+        ]);
+
+        $user->forceFill(['email_verified_at' => now()])->save();
+
+        return $user;
+    }
+}

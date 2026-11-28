@@ -4,6 +4,34 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-28, Claude, Core 1.2 QA-review javítások (PR #16)
+- Javítva (a QA-review pontjai):
+  1. szerepkör-emelés meghívóval: az `owner` kikerült a meghívóval kiosztható szerepek közül (`modules/Core/config/tenancy.php`: `manager`, `cashier`, `accountant`); a `StoreTenantInvitationRequest` és a `TenantInvitationService::create()` is elutasítja (422 `role` hibával). A tagság még nem tárol szerepet; a „legfeljebb a saját szerep, `owner`-t csak `owner` adhat” szabály az 1.3 feladata (`modules/Core/AGENTS.md`, Nyitott feladatok);
+  2. félkész kezelői útvonal (DoD F7): új `core.invitations` flag (`modules/Core/module.json`, alapból ki); a `/app/invitations` index, store és destroy útvonal `feature:core.invitations` mögött (kikapcsolva 404), a „Invitations” menüpont `feature` mezővel; az elfogadó `/invitations/{token}` folyamat flag nélkül él;
+  3. jelszóváltás és -visszaállítás után a többi munkamenet kilép: `AuthenticateSession` a `web` csoportban (`bootstrap/app.php`); az aktuális munkamenet a jelszóváltás után belépve marad;
+  4. DoD-eltérések a PR-leírásban formálisan rögzítve; mindkettőt jóváhagyta: Zsolt, 2026-11-28 (a tulajdonosi és rendszergazdai 2FA kikényszerítése → 1.3; a Vue-feliratok `en` és `hu` kulcsai → 1.6, PR #17).
+- Tesztek: `TenantInvitationTest::test_members_cannot_invite_with_the_owner_role`, `::test_management_routes_are_hidden_while_the_flag_is_off_and_acceptance_stays_live`, új `tests/Feature/Auth/OtherSessionsInvalidationTest` (3 eset; middleware nélkül a két kilépéses eset elbukik, kipróbálva); a `FeatureFlagCommandsTest` listái az új flaggel bővültek.
+- Kipróbálva: `docker compose run --rm -T ci` zöld (Pint 250 fájl, PHPStan + phpat 0 hiba, 494 PHP-teszt, 2097 assertion, `vite build`, `vp check`, `vue-tsc`, shellcheck, 89 bats; `compat` a worktree miatt átugorva). A `bash scripts/ci-compat.sh` a `main` beolvasztása után (`e40fc85`) zöld volt; e javítások óta nem futott újra (migráció nem változott), a GitHub `compat` jobja ellenőrzi.
+- Nincs kipróbálva: böngészőben a menüpont megjelenése bekapcsolt flaggel; a „remember me” süti alapú munkamenet kiléptetése jelszóváltás után (csak a munkamenet-hash ág tesztelt).
+- Következő: `CI Gate` a PR-en; 1.3 szerepmátrix; 1.4 után a `core.invitations` flag bekapcsolása.
+
+### 2026-11-28, Core 1.2 felhasználók, Fortify és meghívás (`core_tenant_user`, `core_tenant_invitations`)
+- Készült (részletek: `modules/Core/AGENTS.md`, `modules/Core/CHANGELOG.md`):
+  - `core_tenant_user` migráció (`modules/Core/database/migrations/2026_11_28_160000_create_core_tenant_user_table.php`, expand): `id`, `tenant_id` (`constrained('tenants')`), `user_id` (`constrained('users')`), `status`, `joined_at`, `timestamps`, egyedi `(tenant_id, user_id)`; `TenantUser` pivot modell (`TenantMembershipStatus`), `Tenant::users()`, valamint `User::resolveRelationUsing('tenants', ...)` a `CoreServiceProvider`-ben (így az `App\Models\User` nem sérti a `ModuleBoundaries` szabályokat);
+  - hitelesítés (Laravel Fortify): a starter kit elemeinek (`login`, `register`, `MustVerifyEmail`, `password.reset`, `two-factor`, `passkeys`, `SameSite=Lax`, CSRF) ellenőrzése; `CreateNewUser` e-mail kisbetűsítés (`fortify.lowercase_usernames`); teljes TOTP 2FA életciklus-teszt (aktiválás, megerősítés, kódos és egyszer használatos helyreállító kódos belépés, kikapcsolás) és regisztrációs `VerifyEmail` teszt;
+  - meghívás e-mailben (`modules/Core/database/migrations/2026_11_28_170000_create_core_tenant_invitations_table.php`, expand): `TenantInvitation` (`BelongsToTenant`, SHA-256 `token_hash` `$hidden`-nel), `TenantInvitationService` (256 bites token, nyers token soha nem kerül DB-be/sorba/naplóba, lejárat és `lockForUpdate` egyszeri felhasználás ellenőrzéssel, új felhasználói regisztráció és meglévő felhasználó csatolása 2FA-megkerülés nélkül), `TenantInvitationPolicy` (aktív bérlői tagság), `TenantInvitationMail` (szinkron küldés, `Mail::fake()`-kel tesztelt), `TenantInvitationController` (`/app/invitations`), `AcceptTenantInvitationController` (`/invitations/{token}`), `TenantInvitationCreated`/`Accepted`/`Revoked` események, `core::invitations` `en`/`hu` fordítások, `auth/AcceptInvitation.vue` és `core/Invitations.vue`;
+  - rate limit (`app/Providers/RateLimitServiceProvider.php`): új `invitation-accept` (5/perc IP) és `invitation-send` (10/perc aktor) limiterek `429`-es tesztekkel.
+- Döntés: a `User::tenants()` reláció `User::resolveRelationUsing()`-gal a `CoreServiceProvider`-ben kerül feloldásra, így az `App` névtér nem hivatkozik a `FountainTrade\Core\Models` alá (`phpat` kompatibilis); a `TenantInvitationMail` szinkron küldéssel fut (`ShouldQueue` nélkül), hogy a nyers token ne kerüljön a `jobs` táblába; a `AcceptInvitation.vue` és `Invitations.vue` komponensekben ideiglenes angol szövegek maradtak a 1.6 Vue-fordításig (`ft-i18n`).
+- Kipróbálva:
+  - `docker compose run --rm -T ci`: minden lépés zöld (`pint`: 218 fájl, `phpstan` + `phpat`: 0 hiba, `phpunit`: 413 teszt, 1719 assertion, `vite build`, `vp check`: 79 + 67 fájl, `vue-tsc`, `shellcheck`, `bats`: 89 eset; `compat` a worktree miatt kihagyva);
+  - MariaDB migrációs oda-vissza próba (`docker compose run --rm -T test`): `migrate:fresh`, `migrate:rollback --step=2`, `migrate` hibátlan;
+  - Git Bash-sal `scripts/ci-compat.sh` (`ad983ea` az új sémán): zöld (`ft:smoke` és 370/370 teszt, 1403 assertion).
+- Nincs kipróbálva:
+  - böngészős E2E próba (Playwright / T3 preview) az `AcceptInvitation.vue` és `Invitations.vue` oldalakon;
+  - valódi SMTP kézbesítés (Mailpit);
+  - Tulajdonos/Admin kötelező 2FA kikényszerítése (1.3/2.3) és belépés utáni bérlőválasztó (1.4).
+- Következő: 1.3 szerepkörök és jogosultságok (`spatie/laravel-permission`), 1.4 belépés utáni bérlőválasztás.
+
 ### 2026-11-28, Core 1.7: Money, ISO 4217 devizák, központi ÁFA-számító, ország- és ÁFA-törzs
 - Készült (részletek: `modules/Core/AGENTS.md`):
   - `brick/money` (`0.15.2`, `brick/math` `1.0.0`): hozzáadva a gyökér `composer.json`-hoz (`composer.lock`) és a `modules/Core/composer.json`-hoz;

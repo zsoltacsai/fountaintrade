@@ -15,6 +15,7 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 
 - Váz: `module.json`, `composer.json` (`fountaintrade/module-core`, path-csomag), `src/Providers/CoreServiceProvider.php`, `tests/CoreModuleTest.php`.
 - Bérlőkezelés (1.1, `src/Tenancy`, `src/Models/Tenant.php`, `src/Contracts/Tenancy`): `tenants` tábla (alapértelmezett `HU`/`HUF`, egyedi/generált `slug`, `status`, `settings`, `secrets` `encrypted:array` casttal és `$hidden` védelemmel, `SoftDeletes`); `CurrentTenantContext` (`TenantContext` és `ManagesTenantContext` kötése `CoreServiceProvider`-ben); `BelongsToTenant` trait + `TenantScope` (kontextus nélküli olvasás és létrehozás — kézi `tenant_id` megadással is — `MissingTenantContext` kivételt dob, `creating`/`updating`/`deleting` őrök, `withoutTenantScope()`, `forTenant()`); sorfeladat- és ütemező-terjesztés (`TenantQueuePropagator`, `TenantQueuePayloadHook`, `TenantAware`, `ManagesTenantContext::forEachTenant()`, `ScheduledEvent::forTenant()` — utóbbi csak in-process `Schedule::call()`/`Schedule::job()` feladatokra érvényes, `Schedule::command()` alprocesszre `LogicException`-t dob).
+- Felhasználók, hitelesítés és meghívás (1.2): `core_tenant_user` pivot tábla és `TenantUser` modell (`TenantMembershipStatus`, `(tenant_id, user_id)` egyedi kulcs, `User::resolveRelationUsing('tenants', ...)` a modulhatárok megtartásával, `Tenant::users()`); Fortify e-mail + jelszó belépés, regisztráció kisbetűs e-mail normalizálással, `MustVerifyEmail`, jelszó-visszaállítás, TOTP 2FA (aktiválás, megerősítés, kód- és egyszer használatos helyreállító kódos belépés, kikapcsolás), `SameSite=Lax` munkamenet-süti, CSRF, rate limit (`login`, `two-factor`, `password-reset`, `registration`, `invitation-accept`, `invitation-send`); `core_tenant_invitations` tábla + `TenantInvitation` (`BelongsToTenant`, SHA-256 `token_hash` `$hidden`-nel, `TenantInvitationService`, `TenantInvitationPolicy`, `TenantInvitationMail` szinkron küldéssel, `TenantInvitationController`, `AcceptTenantInvitationController`, `core::invitations` `en`/`hu` fordítások, `auth/AcceptInvitation` és `core/Invitations` Inertia nézetek).
 - Feature flagek (0.14, `src/Features`, leírás: `ft-feature-flags` skill): definíció a modulok `module.json` `features` kulcsában, érték a `core_feature_flags` táblában (platform, bérlő, felhasználó), Redis-cache hatókörönként; `feature:` route-middleware (kikapcsolva 404, a hitelesítés előtt), `features` Inertia shared prop, `RequiresFeature` job-middleware, `whenFeatureActive` ütemező-makró, `ft:flag:list|enable|disable|purge`.
 - Money, ISO 4217, ország- és ÁFA-törzs, központi ÁFA-számító (1.7): `brick/money`-alapú egész-számú `Money` és `Currency` (`HUF` 0 tizedesjegy, `EUR`/`USD`/`GBP`/`CZK`/`PLN`/`RON`/`SEK`/`DKK` 2 tizedesjegy), egységes kerekítési szabályok (`HalfUp`, `HalfEven`, `Cash5` 5 Ft-os készpénz, `Ending90` 0,90 / ...90), `core_countries` és `core_vat_rates` táblák, `CountryVatSeeder` (`ft:reference:seed`, EU 27 + `GB` + `US`), dátum szerinti ÁFA-kulcs feloldás (`valid_from` / `valid_to`), tételenkénti (`PerLine`) és összesített (`Aggregate`) ÁFA-számítás, valamint arányos bruttó felosztás (`allocateGross`).
 - A modult az `App\Modules\ModuleManager` olvassa fel a `module.json`-ból, ellenőrzi, és regisztrálja a `providers` listában szereplő szolgáltatót.
@@ -23,7 +24,7 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 
 - `Contracts\Tenancy\TenantContext`: `currentTenantId()`, `exists()` (valódi kötése a `CurrentTenantContext`, alapból `null`).
 - `Contracts\Tenancy\ManagesTenantContext`: `set()`, `clear()`, `runAs()`, `forEachTenant()`.
-- `Contracts\Tenancy\BelongsToTenant`, `TenantScope`, `MissingTenantContext`, `TenantAware`, `TenantStatus`.
+- `Contracts\Tenancy\BelongsToTenant`, `TenantScope`, `MissingTenantContext`, `TenantAware`, `TenantStatus`, `TenantMembershipStatus`.
 - `Contracts\Features\FeatureFlags`: `active(flag, ?FeatureContext)`, `defined(flag)`, `enabled(?FeatureContext)`.
 - `Contracts\Features\ManagesFeatureFlags`: `set`, `forget`, `purge` (az Admin modul felülete is ezt hívja majd).
 - `Contracts\Features\FeatureScope`, `FeatureScopeType`, `FeatureContext`, `FeatureChangeOrigin`, `UnknownFeatureFlag`, `RequiresFeature` (job-middleware).
@@ -35,6 +36,7 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 ## Kiadott események
 
 - `Events\FeatureFlagChanged` (flag, hatókör, előző és új érték, `actor`, `source`, `reason`, időpont); minden flag-változáskor. Az 1.9 audit napló erre köt rá.
+- `Events\TenantInvitationCreated` (`invitationId`, `tenantId`, `invitedBy`, `role`), `Events\TenantInvitationAccepted` (`invitationId`, `tenantId`, `userId`, `role`), `Events\TenantInvitationRevoked` (`invitationId`, `tenantId`, `revokedBy`).
 - Tervezett: `TenantCreated`, `PlanChanged` (a terv 3. pontja).
 
 ## Figyelt események
@@ -43,23 +45,33 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 
 ## Beállításkulcsok
 
-- Nincs bérlői beállítás. Konfiguráció: `features.cache_store`, `features.cache_ttl` (300), `features.cache_prefix` (`modules/Core/config/features.php`). A `settings` kulcs (beállítás-séma) akkor kerül a `module.json`-ba, amikor az első beállítás megjelenik.
+- Nincs bérlői beállítás. Konfiguráció: `features.cache_store`, `features.cache_ttl` (300), `features.cache_prefix` (`modules/Core/config/features.php`); `core_tenancy.invitations.ttl_days` (7), `core_tenancy.invitations.roles` (`modules/Core/config/tenancy.php`). A `settings` kulcs (beállítás-séma) akkor kerül a `module.json`-ba, amikor az első beállítás megjelenik.
 
 ## Feature flagek
 
-- Nincs saját flag. A tesztek tesztflagekkel (`defineFeature`) és a `tests/Fixtures/Modules/Pos` mintával dolgoznak.
+- `core.invitations` (1.2, `since` 2.0.0): a meghívó-kezelő útvonalak (`/app/invitations` index, store, destroy) és a menüpont. Alapból ki; bekapcsolható, ha az 1.4 belépés utáni bérlőválasztás kész (addig a kezelői oldalak bérlőkontextus nélkül 403-at adnának). Az elfogadó `/invitations/{token}` folyamat flag nélkül él. Törlés: a teljes bevezetés után legkésőbb két kiadáson belül.
+- A tesztek ezen felül tesztflagekkel (`defineFeature`) és a `tests/Fixtures/Modules/Pos` mintával dolgoznak.
 
 ## Táblák
 
 - `tenants` (bérlőtörzs: `id`, `name`, `slug`, `country_code`, `currency_code`, `status`, `settings`, `secrets`, időbélyegek, `deleted_at`).
-- Előtag: `core_`. `core_feature_flags` (flag, `scope_type`, `scope_id`, `enabled`, `changed_by`, `changed_from`; egyedi: flag + hatókör).
-- Központi törzstáblák (1.7): `core_countries` (`code` PK, nevek, alapdeviza, alapnyelv, időzóna, `capability_level`, `tax_id_format`, `address_format`), `core_vat_rates` (`country_code` FK, `code`, nevek, `rate_basis_points`, `valid_from`, `valid_to`). A többi tábla (a starter kit `users`, `sessions` stb. táblái az alkalmazás `database/migrations` mappájában vannak; ezek áthelyezése az 1. szakasz döntése).
+- Előtag: `core_`.
+  - `core_feature_flags` (flag, `scope_type`, `scope_id`, `enabled`, `changed_by`, `changed_from`; egyedi: flag + hatókör).
+  - `core_tenant_user` (`id`, `tenant_id`, `user_id`, `status`, `joined_at`, időbélyegek; egyedi: `tenant_id` + `user_id`).
+  - `core_tenant_invitations` (`id`, `tenant_id`, `email`, `role`, `token_hash` egyedi, `invited_by`, `expires_at`, `accepted_at`, időbélyegek).
+  - `core_countries` (1.7; `code` PK, nevek, alapdeviza, alapnyelv, időzóna, `capability_level`, `tax_id_format`, `address_format`).
+  - `core_vat_rates` (1.7; `country_code` FK, `code`, nevek, `rate_basis_points`, `valid_from`, `valid_to`).
+- A többi tábla (a starter kit `users`, `sessions` stb. táblái az alkalmazás `database/migrations` mappájában vannak; ezek áthelyezése az 1. szakasz döntése).
 
 ## Nyitott feladatok
 
-- Belépés utáni bérlőválasztás, több bérlős felhasználó (1.4), szerepkörök és jogosultságok (1.3).
+- Szerepkörök és jogosultságok (`spatie/laravel-permission`, csapat-mód) és a Tulajdonos kötelező 2FA kikényszerítése (1.3 / 2.3).
+- Belépés utáni munkamenet-alapú bérlőválasztás és bérlőváltó (1.4).
+- 1.3: a meghívóval kiosztható szerepek véglegesítése a szerepmátrix szerint. Most a tagság nem tárol szerepet, ezért az `owner` nem osztható ki meghívóval (`core_tenancy.invitations.roles`: `manager`, `cashier`, `accountant`; a `StoreTenantInvitationRequest` és a `TenantInvitationService` is ellenőrzi). Az 1.3-ban: a kiosztható szerep legfeljebb a meghívó saját szerepe, `owner`-t csak `owner` adhat.
+- A `core.invitations` flag bekapcsolása az 1.4 után, majd a flag törlése.
+- Vue-oldali fordítás az `AcceptInvitation.vue` és `Invitations.vue` komponensekben az 1.6 feladatban (addig ideiglenes angol feliratok maradtak a Vue fájlokban; a backend és az e-mail kulcsok `en` és `hu` nyelven megvannak a `core::invitations` névtérben).
+- 1.9: az audit napló kötése a `FeatureFlagChanged` és a meghívási eseményekre.
 - A `module.json` `provides`, `permissions`, `plans` mezőinek kitöltése, amikor az első funkció elkészül.
-- 1.9: az audit napló kötése a `FeatureFlagChanged` eseményre.
 - Admin modul: flag-kezelő felület a `ManagesFeatureFlags` szerződésen át (csomag szintű flag a terv 9. pontjából az Entitlements-szel együtt dől el).
 
 ## Szerződés-igények
@@ -69,6 +81,17 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 ## Átadási napló
 
 Újabb bejegyzés kerüljön legfelülre.
+
+### 2026-11-28, Core 1.2 QA-review javítások (PR #16)
+- Javítva: az `owner` kikerült a meghívóval kiosztható szerepek közül (kérés-validáció és szolgáltatás-ellenőrzés, 422); a `/app/invitations` kezelői útvonalak és a menüpont a `core.invitations` flag mögé kerültek (kikapcsolva 404, az elfogadás él); az `AuthenticateSession` a `web` csoportban: jelszóváltás és -visszaállítás után a többi munkamenet kilép, az aktuális megmarad.
+- Kipróbálva: lásd a központi naplót.
+- Következő: 1.3 szerepmátrix (kiosztható szerepek), 1.4 után a flag bekapcsolása.
+
+### 2026-11-28, Core 1.2 felhasználók, Fortify és meghívás
+- Készült: lásd „Jelenlegi állapot”, „Nyilvános szerződések”, „Kiadott események”, „Táblák”; migrációk: `2026_11_28_160000_create_core_tenant_user_table`, `2026_11_28_170000_create_core_tenant_invitations_table` (expand); `User::tenants()` (`resolveRelationUsing`) és `Tenant::users()`; Fortify 2FA/regisztráció tesztbővítés; `TenantInvitationService`, `TenantInvitationPolicy`, `TenantInvitationMail`, HTTP végpontok és `invitation-accept`/`invitation-send` rate limiterek; `en`/`hu` fordítások (`core::invitations`); `AcceptInvitation.vue` és `Invitations.vue` (ideiglenes angol Vue szövegek az 1.6-ig).
+- Kipróbálva: `docker compose run --rm -T ci` zöld (413 PHP-teszt, 1719 assertion; Pint 218 fájl; Larastan + phpat 0 hiba; `vite build` + `vp check` 79+67 fájl + `vue-tsc`; shellcheck + 89 bats); MariaDB `migrate:fresh`, `migrate:rollback --step=2`, `migrate` hibátlan; `scripts/ci-compat.sh` (`ad983ea` az új sémán) zöld (`ft:smoke` és 370/370 teszt, 1403 assertion).
+- Nincs kipróbálva: böngészős E2E (Playwright / T3 preview), valódi SMTP küldés (Mailpit; tesztben `Mail::fake()`), Tulajdonos/Admin kötelező 2FA kikényszerítése (1.3/2.3) és munkamenet-alapú bérlőváltó (1.4).
+- Következő: 1.3 szerepkörök és jogosultságok, 1.4 bérlőválasztás belépés után.
 
 ### 2026-11-28, Money, ISO 4217, központi ÁFA-számító, ország- és ÁFA-törzs (1.7)
 - Készült: `brick/money` (`0.15.2`), `Contracts\Money\{Money, Currency, RoundingRule, CurrencyMismatch, UnknownCurrency}`, `Contracts\Countries\{CountryRepository, CountryData, CapabilityLevel, CountryNotFound}`, `Contracts\Vat\{VatCalculator, VatRateResolver, VatBreakdown, VatLineInput, VatCountryLineInput, VatSummary, VatRateSummary, VatRateData, VatRoundingStrategy, VatRateNotFound}`, `core_countries` és `core_vat_rates` migrációk (`2026_11_28_150000`, `2026_11_28_150100`), `CountryVatSeeder` (`ft:reference:seed`), `EloquentCountryRepository`, `EloquentVatRateResolver`, `VatCalculatorService`, valamint `MoneyTest`, `VatCalculatorTest`, `CountryRegistryTest`.

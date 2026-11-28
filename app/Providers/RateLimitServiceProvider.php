@@ -50,6 +50,12 @@ class RateLimitServiceProvider extends ServiceProvider
 
         RateLimiter::for('pos-pin', fn (Request $request): Limit => Limit::perMinute(5)
             ->by(self::actorKey($request)));
+
+        RateLimiter::for('invitation-accept', fn (Request $request): Limit => Limit::perMinute(5)
+            ->by('ip:'.$request->ip()));
+
+        RateLimiter::for('invitation-send', fn (Request $request): Limit => Limit::perMinute(10)
+            ->by(self::actorKey($request)));
     }
 
     public static function attachToRoutes(RouteCollectionInterface $routes): void

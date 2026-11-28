@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Core\Tenancy;
+
+use RuntimeException;
+
+final class InvitationException extends RuntimeException
+{
+    public function __construct(
+        private readonly int $statusCode,
+        private readonly string $translationKey,
+        string $message,
+    ) {
+        parent::__construct($message);
+    }
+
+    public static function notFound(): self
+    {
+        return new self(404, 'core::invitations.errors.not_found', 'Invitation not found.');
+    }
+
+    public static function expired(): self
+    {
+        return new self(410, 'core::invitations.errors.expired', 'Invitation has expired.');
+    }
+
+    public static function alreadyAccepted(): self
+    {
+        return new self(410, 'core::invitations.errors.already_accepted', 'Invitation has already been accepted.');
+    }
+
+    public static function emailMismatch(): self
+    {
+        return new self(403, 'core::invitations.errors.email_mismatch', 'Authenticated user email does not match invitation.');
+    }
+
+    public static function authenticationRequired(): self
+    {
+        return new self(401, 'core::invitations.errors.authentication_required', 'Authentication required for existing user.');
+    }
+
+    public function statusCode(): int
+    {
+        return $this->statusCode;
+    }
+
+    public function translationKey(): string
+    {
+        return $this->translationKey;
+    }
+}
