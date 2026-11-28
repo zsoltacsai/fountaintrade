@@ -17,3 +17,4 @@ bootstrap/cache/*.php
 .phpunit.result.cache
 compose*.yaml
 loadtest
+ops

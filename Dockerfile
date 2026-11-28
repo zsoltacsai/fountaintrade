@@ -5,6 +5,10 @@ ARG NODE_VERSION=24
 
 FROM node:${NODE_VERSION}-bookworm-slim AS node
 
+FROM koalaman/shellcheck:v0.11.0 AS shellcheck
+
+FROM bats/bats:1.13.0 AS bats
+
 FROM php:${PHP_VERSION}-fpm-bookworm AS base
 
 RUN apt-get update \
@@ -36,8 +40,11 @@ FROM base AS dev
 
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=shellcheck /bin/shellcheck /usr/local/bin/shellcheck
+COPY --from=bats /opt/bats /opt/bats
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && ln -s /opt/bats/bin/bats /usr/local/bin/bats \
     && cp "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
 COPY docker/php/dev.ini /usr/local/etc/php/conf.d/zz-dev.ini
 
@@ -56,7 +63,7 @@ COPY --from=vendor /var/www/html/vendor ./vendor
 COPY . .
 RUN composer dump-autoload --no-dev --no-scripts \
     && npm ci --no-audit --no-fund \
-    && npm run build
+    && APP_ENV=build npm run build
 
 FROM base AS prod
 
@@ -69,12 +76,29 @@ COPY --chown=www-data:www-data --from=assets /var/www/html/public/build ./public
 RUN composer dump-autoload --no-dev --optimize --classmap-authoritative --no-scripts \
     && rm -f .env \
     && rm -rf node_modules tests \
-    && php artisan package:discover --ansi \
+    && APP_ENV=build php artisan package:discover --ansi \
     && chown -R www-data:www-data bootstrap/cache storage
 
 USER www-data
+
+COPY --chmod=0755 docker/php/entrypoint-prod.sh /usr/local/bin/ft-entrypoint
+
+ARG FT_VERSION=0.0.0-dev
+ARG FT_MIN_UPGRADE_FROM=0.0.0
+LABEL org.opencontainers.image.title="fountaintrade-app" \
+      org.opencontainers.image.version="${FT_VERSION}" \
+      io.fountaintrade.min-upgrade-from="${FT_MIN_UPGRADE_FROM}"
+
+ENTRYPOINT ["ft-entrypoint"]
+CMD ["php-fpm"]
 
 FROM nginx:1.30-alpine AS web
 
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=prod /var/www/html/public /var/www/html/public
+
+ARG FT_VERSION=0.0.0-dev
+ARG FT_MIN_UPGRADE_FROM=0.0.0
+LABEL org.opencontainers.image.title="fountaintrade-web" \
+      org.opencontainers.image.version="${FT_VERSION}" \
+      io.fountaintrade.min-upgrade-from="${FT_MIN_UPGRADE_FROM}"
