@@ -5,6 +5,7 @@ on:
         branches: [main]
     push:
         branches: [main]
+        tags: ["v*"]
 
 permissions:
     contents: read
@@ -123,10 +124,34 @@ jobs:
                   docker compose --profile ci down --volumes --remove-orphans
                   docker image rm --force "$APP_IMAGE" || true
 
+    compat:
+        name: compat
+        runs-on: [self-hosted, linux, fountaintrade]
+        timeout-minutes: 40
+        env:
+            COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-compat
+            APP_IMAGE: fountaintrade-app:ci-${{ github.run_id }}-${{ github.run_attempt }}-compat
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+                  fetch-depth: 0
+            - name: Build image
+              run: docker compose build ci
+            - name: The previous release on the new schema
+              env:
+                  FT_COMPAT_FORCE: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '0' }}
+              run: docker compose run --rm -e FT_COMPAT_FORCE ci compat
+            - name: Clean up
+              if: always()
+              run: |
+                  docker compose --profile ci down --volumes --remove-orphans
+                  docker image rm --force "$APP_IMAGE" || true
+
     gate:
         name: CI Gate
         if: always()
-        needs: [lint, static, tests, frontend, deploy]
+        needs: [lint, static, tests, frontend, deploy, compat]
         runs-on: [self-hosted, linux, fountaintrade]
         timeout-minutes: 5
         steps:
@@ -137,9 +162,10 @@ jobs:
                   TESTS: ${{ needs.tests.result }}
                   FRONTEND: ${{ needs.frontend.result }}
                   DEPLOY: ${{ needs.deploy.result }}
+                  COMPAT: ${{ needs.compat.result }}
               run: |
                   failed=0
-                  for job in LINT STATIC TESTS FRONTEND DEPLOY; do
+                  for job in LINT STATIC TESTS FRONTEND DEPLOY COMPAT; do
                       result="${!job}"
                       echo "${job,,}: ${result}"
                       if [ "$result" != "success" ]; then

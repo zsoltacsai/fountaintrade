@@ -96,6 +96,7 @@ base_smoke() {
     server=$!
 
     attempt=0
+    # shellcheck disable=SC2016
     until php -r 'exit(@file_get_contents($argv[1]) === false ? 1 : 0);' "http://127.0.0.1:$SMOKE_PORT/up" 2>/dev/null; do
         attempt=$((attempt + 1))
         if [ "$attempt" -ge 30 ]; then

@@ -49,10 +49,16 @@ tests() {
 }
 
 deploy_scripts() {
-    section 'shellcheck (deployer, hooks, simulation)'
-    shellcheck -x -P ops/deploy ops/deploy/ft-deploy ops/deploy/hooks/*.sh ops/deploy/tests/stubs/* ops/deploy-sim/e2e.sh docker/php/entrypoint-prod.sh
+    section 'shellcheck (deployer, hooks, simulation, compatibility probe)'
+    shellcheck -x -P ops/deploy ops/deploy/ft-deploy ops/deploy/hooks/*.sh ops/deploy/tests/stubs/* ops/deploy-sim/e2e.sh docker/php/entrypoint-prod.sh docker/ci/compat.sh scripts/ci-compat.sh
     section 'bats (deployer)'
     bats ops/deploy/tests
+}
+
+compat() {
+    php_dependencies
+    section 'compat (the previous release on the new schema)'
+    sh docker/ci/compat.sh
 }
 
 frontend() {
@@ -73,15 +79,17 @@ run_step() {
         tests) tests ;;
         frontend) frontend ;;
         deploy) deploy_scripts ;;
+        compat) compat ;;
         all)
             lint
             static_analysis
             tests
             frontend
             deploy_scripts
+            compat
             ;;
         *)
-            printf 'Unknown CI step: %s (expected: lint, static, tests, frontend, deploy, all)\n' "$1" >&2
+            printf 'Unknown CI step: %s (expected: lint, static, tests, frontend, deploy, compat, all)\n' "$1" >&2
             exit 64
             ;;
     esac
