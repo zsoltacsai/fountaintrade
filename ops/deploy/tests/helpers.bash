@@ -50,3 +50,9 @@ edge_color() {
 docker_called() {
     grep -qF -- "$1" "$STUB_LOG"
 }
+
+refute() {
+    if "$@"; then
+        return 1
+    fi
+}
