@@ -125,7 +125,10 @@ const BASE_RATE = Math.max(
     1,
     Math.round(REGISTERS.length * profile.perRegister),
 );
-const MAX_IN_FLIGHT = parseInt(__ENV.MAX_IN_FLIGHT || String(REGISTERS.length * 2), 10);
+const MAX_IN_FLIGHT = parseInt(
+    __ENV.MAX_IN_FLIGHT || String(REGISTERS.length * 2),
+    10,
+);
 
 const trendStats = ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'];
 const thresholds = {
