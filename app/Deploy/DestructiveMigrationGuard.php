@@ -18,14 +18,16 @@ final readonly class DestructiveMigrationGuard
         '/^\s*truncate\b/i',
         '/^\s*rename\s+table\b/i',
         '/^\s*alter\s+table\s+.+?\brename\s+(to|as|column)\b/is',
-        '/^\s*alter\s+table\s+.+?\bdrop\s+(?!(index|key|unique|foreign|primary|constraint|check)\b)/is',
+        '/^\s*alter\s+table\s+.+?\bdrop\s+(?!(index|key)\b)/is',
         '/^\s*alter\s+table\s+.+?\bchange\s+/is',
+        '/^\s*alter\s+table\s+.+?\bmodify\s+/is',
     ];
 
     public function __construct(
         private PendingMigrations $pending,
         private DatabaseManager $database,
         private Filesystem $files,
+        private SchemaChangeClassifier $classifier,
     ) {}
 
     /**
@@ -36,10 +38,7 @@ final readonly class DestructiveMigrationGuard
         $violations = [];
 
         foreach ($this->pending->files() as $name => $path) {
-            $statements = array_values(array_filter(
-                $this->analyse($path),
-                static fn (string $statement): bool => $statement === self::UNANALYSABLE || self::isDestructive($statement),
-            ));
+            $statements = $this->destructiveStatements($this->analyse($path));
 
             if ($statements !== []) {
                 $violations[$name] = $statements;
@@ -47,6 +46,31 @@ final readonly class DestructiveMigrationGuard
         }
 
         return $violations;
+    }
+
+    /**
+     * @param  list<string>  $statements
+     * @return list<string>
+     */
+    public function destructiveStatements(array $statements): array
+    {
+        $destructive = [];
+
+        foreach ($statements as $statement) {
+            if ($statement === self::UNANALYSABLE) {
+                $destructive[] = $statement;
+
+                continue;
+            }
+
+            $reason = $this->classifier->destructiveReason($statement);
+
+            if ($reason !== null) {
+                $destructive[] = "{$statement} ({$reason})";
+            }
+        }
+
+        return $destructive;
     }
 
     public static function isDestructive(string $statement): bool

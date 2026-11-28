@@ -92,7 +92,7 @@ final class DeployMigrateExpandTest extends TestCase
     public function test_adding_columns_and_dropping_an_index_is_allowed(): void
     {
         $this->addMigration('2099_01_01_000002_expand', $this->migration(
-            "Schema::table('users', function (\$table) { \$table->string('nickname')->nullable(); \$table->dropIndex('users_email_index'); });",
+            "Schema::table('users', function (\$table) { \$table->string('nickname')->nullable(); }); Schema::table('sessions', fn (\$table) => \$table->dropIndex('sessions_last_activity_index'));",
         ));
 
         $this->artisan('ft:migrate --check')
@@ -118,7 +118,11 @@ final class DeployMigrateExpandTest extends TestCase
         yield 'add column' => ['alter table `users` add `nickname` varchar(255) null', false];
         yield 'add index' => ['alter table `users` add index `users_nickname_index`(`nickname`)', false];
         yield 'drop index' => ['alter table `users` drop index `users_nickname_index`', false];
-        yield 'drop foreign key' => ['alter table `orders` drop foreign key `orders_user_id_foreign`', false];
+        yield 'drop foreign key' => ['alter table `orders` drop foreign key `orders_user_id_foreign`', true];
+        yield 'drop primary key' => ['alter table `orders` drop primary key', true];
+        yield 'drop constraint' => ['alter table `orders` drop constraint `orders_total_check`', true];
+        yield 'drop check' => ['alter table `orders` drop check `orders_total_check`', true];
+        yield 'modify column' => ['alter table `users` modify `name` varchar(100) not null', true];
         yield 'insert mentioning drop' => ["insert into `notes` (`body`) values ('drop table users')", false];
         yield 'drop column' => ['alter table `users` drop `name`', true];
         yield 'drop column keyword' => ['ALTER TABLE users DROP COLUMN name', true];
