@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 final class VatRate extends Model
 {
-    protected $table = 'vat_rates';
+    protected $table = 'core_vat_rates';
 
     /** @var list<string> */
     protected $fillable = [

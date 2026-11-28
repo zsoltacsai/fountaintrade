@@ -7,6 +7,7 @@ namespace FountainTrade\Core\Tests\Vat;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Money\CurrencyMismatch;
 use FountainTrade\Core\Contracts\Money\Money;
+use FountainTrade\Core\Contracts\Money\RoundingRule;
 use FountainTrade\Core\Contracts\Vat\VatCalculator;
 use FountainTrade\Core\Contracts\Vat\VatCountryLineInput;
 use FountainTrade\Core\Contracts\Vat\VatLineInput;
@@ -17,6 +18,7 @@ use FountainTrade\Core\Database\Seeders\CountryVatSeeder;
 use FountainTrade\Core\Models\Country;
 use FountainTrade\Core\Models\VatRate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -257,6 +259,69 @@ final class VatCalculatorTest extends TestCase
             VatLineInput::fromNet(Money::ofMinor(1000, 'HUF'), 2700),
             VatLineInput::fromNet(Money::ofMinor(1000, 'EUR'), 2700),
         ]);
+    }
+
+    /**
+     * @return iterable<string, array{RoundingRule}>
+     */
+    public static function nonVatRoundingRules(): iterable
+    {
+        yield 'cash 5' => [RoundingRule::Cash5];
+        yield 'ending 90' => [RoundingRule::Ending90];
+    }
+
+    #[DataProvider('nonVatRoundingRules')]
+    public function test_vat_calculator_rejects_cash_and_price_ending_rounding_rules(RoundingRule $rule): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->calculator()->fromNet(Money::ofMinor(1000, 'HUF'), 2700, 'standard', $rule);
+    }
+
+    #[DataProvider('nonVatRoundingRules')]
+    public function test_vat_calculator_rejects_cash_and_price_ending_rules_in_from_gross_and_summarize(RoundingRule $rule): void
+    {
+        $caughtFromGross = false;
+
+        try {
+            $this->calculator()->fromGross(Money::ofMinor(1270, 'HUF'), 2700, 'standard', $rule);
+        } catch (InvalidArgumentException) {
+            $caughtFromGross = true;
+        }
+
+        $this->assertTrue($caughtFromGross);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->calculator()->summarize(
+            [VatLineInput::fromNet(Money::ofMinor(1000, 'HUF'), 2700)],
+            VatRoundingStrategy::PerLine,
+            $rule,
+        );
+    }
+
+    public function test_allocate_gross_rejects_negative_breakdown_amounts(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->calculator()->allocateGross(
+            Money::ofMinor(300, 'HUF'),
+            [
+                $this->calculator()->fromGross(Money::ofMinor(1000, 'HUF'), 2700, 'standard'),
+                $this->calculator()->fromGross(Money::ofMinor(-100, 'HUF'), 500, 'reduced_2'),
+            ],
+        );
+    }
+
+    public function test_vat_rate_resolution_normalizes_date_to_application_timezone(): void
+    {
+        $this->app->make(CountryVatSeeder::class)->run();
+        config(['app.timezone' => 'Europe/Budapest']);
+
+        $beforeMidnightLocal = CarbonImmutable::parse('2024-12-31 22:30:00', 'UTC');
+        $afterMidnightLocal = CarbonImmutable::parse('2024-12-31 23:30:00', 'UTC');
+
+        $this->assertSame(2000, $this->resolver()->resolve('SK', 'standard', $beforeMidnightLocal)->rateBasisPoints);
+        $this->assertSame(2300, $this->resolver()->resolve('SK', 'standard', $afterMidnightLocal)->rateBasisPoints);
     }
 
     private function calculator(): VatCalculator

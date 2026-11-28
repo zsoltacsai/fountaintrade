@@ -32,6 +32,7 @@ final readonly class VatCalculatorService implements VatCalculator
         ?string $rateCode = null,
         RoundingRule $rounding = RoundingRule::HalfUp,
     ): VatBreakdown {
+        $this->assertStandardRounding($rounding);
         $this->assertValidRate($rateBasisPoints);
 
         if ($rateBasisPoints === 0) {
@@ -67,6 +68,7 @@ final readonly class VatCalculatorService implements VatCalculator
         ?string $rateCode = null,
         RoundingRule $rounding = RoundingRule::HalfUp,
     ): VatBreakdown {
+        $this->assertStandardRounding($rounding);
         $this->assertValidRate($rateBasisPoints);
 
         if ($rateBasisPoints === 0) {
@@ -103,6 +105,7 @@ final readonly class VatCalculatorService implements VatCalculator
         ?DateTimeInterface $date = null,
         RoundingRule $rounding = RoundingRule::HalfUp,
     ): VatBreakdown {
+        $this->assertStandardRounding($rounding);
         $rate = $this->rates->resolve($countryCode, $rateCode, $date);
 
         return $this->fromNet($net, $rate->rateBasisPoints, $rate->code, $rounding);
@@ -115,6 +118,7 @@ final readonly class VatCalculatorService implements VatCalculator
         ?DateTimeInterface $date = null,
         RoundingRule $rounding = RoundingRule::HalfUp,
     ): VatBreakdown {
+        $this->assertStandardRounding($rounding);
         $rate = $this->rates->resolve($countryCode, $rateCode, $date);
 
         return $this->fromGross($gross, $rate->rateBasisPoints, $rate->code, $rounding);
@@ -125,6 +129,8 @@ final readonly class VatCalculatorService implements VatCalculator
         VatRoundingStrategy $strategy = VatRoundingStrategy::PerLine,
         RoundingRule $rounding = RoundingRule::HalfUp,
     ): VatSummary {
+        $this->assertStandardRounding($rounding);
+
         if ($lines === []) {
             throw new InvalidArgumentException('Cannot summarize VAT for an empty line list.');
         }
@@ -151,6 +157,8 @@ final readonly class VatCalculatorService implements VatCalculator
         VatRoundingStrategy $strategy = VatRoundingStrategy::PerLine,
         RoundingRule $rounding = RoundingRule::HalfUp,
     ): VatSummary {
+        $this->assertStandardRounding($rounding);
+
         if ($lines === []) {
             throw new InvalidArgumentException('Cannot summarize VAT for an empty line list.');
         }
@@ -175,6 +183,8 @@ final readonly class VatCalculatorService implements VatCalculator
         array $breakdowns,
         RoundingRule $rounding = RoundingRule::HalfUp,
     ): VatSummary {
+        $this->assertStandardRounding($rounding);
+
         if ($breakdowns === []) {
             throw new InvalidArgumentException('Cannot allocate gross total across an empty breakdown list.');
         }
@@ -186,7 +196,11 @@ final readonly class VatCalculatorService implements VatCalculator
                 throw CurrencyMismatch::between($grossTotal->currency, $breakdown->gross->currency);
             }
 
-            $weights[] = max(0, $breakdown->gross->amount);
+            if ($breakdown->gross->isNegative()) {
+                throw new InvalidArgumentException('Cannot allocate gross total across negative breakdown amounts.');
+            }
+
+            $weights[] = $breakdown->gross->amount;
         }
 
         if (array_sum($weights) <= 0) {
@@ -412,6 +426,16 @@ final readonly class VatCalculatorService implements VatCalculator
     {
         if ($rateBasisPoints < 0) {
             throw new InvalidArgumentException('VAT rate basis points cannot be negative.');
+        }
+    }
+
+    private function assertStandardRounding(RoundingRule $rounding): void
+    {
+        if ($rounding === RoundingRule::Cash5 || $rounding === RoundingRule::Ending90) {
+            throw new InvalidArgumentException(sprintf(
+                'Rounding rule [%s] cannot be used for VAT calculations; apply Money::round() to the final gross amount instead.',
+                $rounding->value,
+            ));
         }
     }
 }

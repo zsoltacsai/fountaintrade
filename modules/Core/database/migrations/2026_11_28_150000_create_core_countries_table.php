@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('countries', function (Blueprint $table): void {
+        Schema::create('core_countries', function (Blueprint $table): void {
             $table->char('code', 2)->primary();
             $table->string('name_hu', 120);
             $table->string('name_en', 120);
@@ -28,6 +28,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('countries');
+        Schema::dropIfExists('core_countries');
     }
 };

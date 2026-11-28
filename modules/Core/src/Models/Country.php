@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 final class Country extends Model
 {
-    protected $table = 'countries';
+    protected $table = 'core_countries';
 
     protected $primaryKey = 'code';
 

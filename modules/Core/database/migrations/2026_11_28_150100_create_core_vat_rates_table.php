@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('vat_rates', function (Blueprint $table): void {
+        Schema::create('core_vat_rates', function (Blueprint $table): void {
             $table->id();
             $table->char('country_code', 2);
             $table->string('code', 32);
@@ -21,7 +21,7 @@ return new class extends Migration
             $table->date('valid_to')->nullable();
             $table->timestamps();
 
-            $table->foreign('country_code')->references('code')->on('countries')->cascadeOnDelete();
+            $table->foreign('country_code')->references('code')->on('core_countries')->cascadeOnDelete();
             $table->unique(['country_code', 'code', 'valid_from']);
             $table->index(['country_code', 'code', 'valid_from', 'valid_to']);
         });
@@ -29,6 +29,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('vat_rates');
+        Schema::dropIfExists('core_vat_rates');
     }
 };

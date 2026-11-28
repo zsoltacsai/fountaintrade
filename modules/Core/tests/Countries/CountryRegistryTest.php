@@ -12,6 +12,7 @@ use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Database\Seeders\CountryVatSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 final class CountryRegistryTest extends TestCase
@@ -32,6 +33,9 @@ final class CountryRegistryTest extends TestCase
 
     public function test_seeder_populates_eu27_uk_and_us_with_correct_capability_levels_and_is_idempotent(): void
     {
+        $this->assertTrue(Schema::hasTable('core_countries'));
+        $this->assertTrue(Schema::hasTable('core_vat_rates'));
+
         $this->assertSame(0, Artisan::call('ft:reference:seed'));
         $this->app->make(CountryVatSeeder::class)->run();
 

@@ -23,7 +23,7 @@ final readonly class EloquentVatRateResolver implements VatRateResolver
             return null;
         }
 
-        $targetDate = ($date === null ? CarbonImmutable::today() : CarbonImmutable::instance($date))->toDateString();
+        $targetDate = $this->normalizeDate($date)->toDateString();
 
         $rate = $this->activeOn($normalizedCountry, $targetDate)
             ->where('code', $normalizedCode)
@@ -35,7 +35,7 @@ final readonly class EloquentVatRateResolver implements VatRateResolver
 
     public function resolve(string $countryCode, string $rateCode, ?DateTimeInterface $date = null): VatRateData
     {
-        $effectiveDate = $date ?? CarbonImmutable::today();
+        $effectiveDate = $this->normalizeDate($date);
 
         return $this->find($countryCode, $rateCode, $effectiveDate)
             ?? throw VatRateNotFound::forCountryAndCode(strtoupper(trim($countryCode)), strtolower(trim($rateCode)), $effectiveDate);
@@ -49,7 +49,7 @@ final readonly class EloquentVatRateResolver implements VatRateResolver
             return [];
         }
 
-        $targetDate = ($date === null ? CarbonImmutable::today() : CarbonImmutable::instance($date))->toDateString();
+        $targetDate = $this->normalizeDate($date)->toDateString();
 
         $rates = $this->activeOn($normalizedCountry, $targetDate)
             ->orderByDesc('valid_from')
@@ -83,5 +83,17 @@ final readonly class EloquentVatRateResolver implements VatRateResolver
                 $query->whereNull('valid_to')
                     ->orWhereDate('valid_to', '>=', $date);
             });
+    }
+
+    private function normalizeDate(?DateTimeInterface $date): CarbonImmutable
+    {
+        $configured = config('app.timezone');
+        $timezone = is_string($configured) && $configured !== '' ? $configured : 'UTC';
+
+        if ($date === null) {
+            return CarbonImmutable::today($timezone);
+        }
+
+        return CarbonImmutable::instance($date)->setTimezone($timezone);
     }
 }
