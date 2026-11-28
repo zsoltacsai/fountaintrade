@@ -4,6 +4,30 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, Claude, 1.6: a PR #16 behúzása, meghívók fordítása, maradék felületek, validációs üzenetek (PR #17)
+- Készült:
+  - `origin/main` (`a0e951d`, PR #16) merge a `feature/1.6-i18n-intl` ágba (merge, nem rebase: 15 commit ugyanazokat a fájlokat érintette). Ütközések: `AGENTS.md`, `docs/handoff-log.md`, `modules/Core/AGENTS.md`, `CoreServiceProvider`, `RateLimitServiceProvider`, `RateLimitTest`; mindegyiknél mindkét oldal megmaradt.
+  - A `users.locale` migráció átnevezve: `2026_11_28_160000_add_locale_to_users_table` → `2026_11_29_100000_add_locale_to_users_table`, mert a #16 `2026_11_28_160000_create_core_tenant_user_table` migrációja ugyanazt az időbélyeget kapta. Az enyém még nincs kiadva, ezért ez átnevezhető volt.
+  - Meghívók: `core::invitations` kulcsok (en, hu) az `Invitations.vue`-hoz, az `AcceptInvitation.vue`-hoz, az „Invitations” menüponthoz és a szerepkörnevekhez. A meghívólevélben a szerepkör le van fordítva, a lejárat `IntlFormatter`-rel formázott. A nem használt `errors.forbidden` kulcs törölve.
+  - A meghívólevél nyelve (döntés): ha a meghívottnak már van fiókja, annak a nyelve; különben a bérlő nyelve (`settings.locale`, majd az ország alapnyelve, `LocaleResolver::forTenant()`); ha az sem támogatott, a meghívó nyelve; végül az alapértelmezés. Indok: a meghívott a munkaterülethez csatlakozik, és fiók nélkül nincs saját beállítása, így a munkaterület nyelve írja le legjobban az elvárt nyelvet. A meghívó személyes felületi nyelve (pl. magyar vezető román bérlőnél) nem a meghívotté.
+  - Lefordított felületek: `DeleteUser`, `ForgotPassword`, `ResetPassword`, `ConfirmPassword`, `VerifyEmail`, `TwoFactorChallenge`, `ManageTwoFactor`, `TwoFactorSetupModal`, `TwoFactorRecoveryCodes`, `ManagePasskeys`, `PasskeyItem`, `PasskeyRegister`, `PasskeyVerify` (a belépőoldal azonosítókulcs-gombja is), `AlertError`; az `AuthCardLayout` és az `AuthSplitLayout` is kulcsként fordítja a címet.
+  - A keretrendszer üzenetei: `lang/{en,hu}/{auth,passwords,pagination,validation}.php` (a `lang:publish` kimenete megjegyzés nélkül, `declare(strict_types=1)`-gyel), magyar mezőnevek a `validation.attributes` alatt. Az `ft:i18n:check` ezeket nem jelzi nem használtnak, de a két nyelv egyezését és a helyőrzőket ellenőrzi.
+  - A magyar szövegek egységesen magázók: a #16 tegező meghívó-szövegei is (szabály az `ft-i18n` skillben).
+- Kipróbálva:
+  - `docker compose run --rm -T ci`: minden futtatott lépés zöld.
+    - `ft:i18n:check`: 354 kulcs, az en és a hu egyezik.
+    - PHPStan + phpat: 0 hiba.
+    - 537 PHP-teszt, 2418 assertion.
+    - `vite build`, `vp check` (74 fájl), `vue-tsc`; shellcheck + 89 bats-eset.
+    - A `compat` lépés a worktree miatt kimaradt.
+  - `bash scripts/ci-compat.sh` a gazdagépről: a `main` (`a0e951d`) füsttesztje és 494 tesztje (2097 assertion) zöld az új sémán; nincs új contract-migráció.
+  - Új tesztek: `InvitationMailLocaleTest` (4 eset: új meghívott angol meghívótól magyar bérlőnél magyar levelet kap; a bérlő `settings.locale` értéke felülírja az országot; meglévő fiók saját nyelve; nem támogatott bérlőnyelvnél a meghívó nyelve), `LocaleSwitchingTest::test_validation_messages_follow_the_active_locale`, `CheckTranslationsCommandTest::test_framework_group_files_are_not_reported_as_unused_but_still_need_parity`.
+- Nincs kipróbálva:
+  - a meghívó- és a most lefordított oldalak böngészőben (csak build, `vue-tsc` és HTTP-szintű tesztek);
+  - a meghívó-elfogadó oldal vendégnél a munkamenet vagy a böngésző nyelvén jelenik meg, nem a levél nyelvén;
+  - a `Welcome.vue` (starter kit bemutatóoldal) angol maradt.
+- Következő: a `CI Gate` megvárása; a nyitott pontok a `modules/Core/AGENTS.md` „Nyitott feladatok” szakaszában.
+
 ### 2026-11-29, Claude, 1.6 QA-review javítások (PR #17)
 - Készült (a QA-review pontjai szerint):
   1. `settings/Profile.vue`: a nyelvválasztó helyi `ref` + `v-model` kötést kapott, és `watch`-csal követi a szerveroldali `user.locale`-t (a böngészős próba mutatta ki, hogy enélkül a fejléc nyelvváltója után a régi nyelv ment volna vissza);
