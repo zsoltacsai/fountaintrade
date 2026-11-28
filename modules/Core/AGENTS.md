@@ -49,7 +49,8 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 
 ## Feature flagek
 
-- Nincs saját flag. A tesztek tesztflagekkel (`defineFeature`) és a `tests/Fixtures/Modules/Pos` mintával dolgoznak.
+- `core.invitations` (1.2, `since` 2.0.0): a meghívó-kezelő útvonalak (`/app/invitations` index, store, destroy) és a menüpont. Alapból ki; bekapcsolható, ha az 1.4 belépés utáni bérlőválasztás kész (addig a kezelői oldalak bérlőkontextus nélkül 403-at adnának). Az elfogadó `/invitations/{token}` folyamat flag nélkül él. Törlés: a teljes bevezetés után legkésőbb két kiadáson belül.
+- A tesztek ezen felül tesztflagekkel (`defineFeature`) és a `tests/Fixtures/Modules/Pos` mintával dolgoznak.
 
 ## Táblák
 
@@ -66,6 +67,8 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 
 - Szerepkörök és jogosultságok (`spatie/laravel-permission`, csapat-mód) és a Tulajdonos kötelező 2FA kikényszerítése (1.3 / 2.3).
 - Belépés utáni munkamenet-alapú bérlőválasztás és bérlőváltó (1.4).
+- 1.3: a meghívóval kiosztható szerepek véglegesítése a szerepmátrix szerint. Most a tagság nem tárol szerepet, ezért az `owner` nem osztható ki meghívóval (`core_tenancy.invitations.roles`: `manager`, `cashier`, `accountant`; a `StoreTenantInvitationRequest` és a `TenantInvitationService` is ellenőrzi). Az 1.3-ban: a kiosztható szerep legfeljebb a meghívó saját szerepe, `owner`-t csak `owner` adhat.
+- A `core.invitations` flag bekapcsolása az 1.4 után, majd a flag törlése.
 - Vue-oldali fordítás az `AcceptInvitation.vue` és `Invitations.vue` komponensekben az 1.6 feladatban (addig ideiglenes angol feliratok maradtak a Vue fájlokban; a backend és az e-mail kulcsok `en` és `hu` nyelven megvannak a `core::invitations` névtérben).
 - 1.9: az audit napló kötése a `FeatureFlagChanged` és a meghívási eseményekre.
 - A `module.json` `provides`, `permissions`, `plans` mezőinek kitöltése, amikor az első funkció elkészül.
@@ -78,6 +81,11 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 ## Átadási napló
 
 Újabb bejegyzés kerüljön legfelülre.
+
+### 2026-11-28, Core 1.2 QA-review javítások (PR #16)
+- Javítva: az `owner` kikerült a meghívóval kiosztható szerepek közül (kérés-validáció és szolgáltatás-ellenőrzés, 422); a `/app/invitations` kezelői útvonalak és a menüpont a `core.invitations` flag mögé kerültek (kikapcsolva 404, az elfogadás él); az `AuthenticateSession` a `web` csoportban: jelszóváltás és -visszaállítás után a többi munkamenet kilép, az aktuális megmarad.
+- Kipróbálva: lásd a központi naplót.
+- Következő: 1.3 szerepmátrix (kiosztható szerepek), 1.4 után a flag bekapcsolása.
 
 ### 2026-11-28, Core 1.2 felhasználók, Fortify és meghívás
 - Készült: lásd „Jelenlegi állapot”, „Nyilvános szerződések”, „Kiadott események”, „Táblák”; migrációk: `2026_11_28_160000_create_core_tenant_user_table`, `2026_11_28_170000_create_core_tenant_invitations_table` (expand); `User::tenants()` (`resolveRelationUsing`) és `Tenant::users()`; Fortify 2FA/regisztráció tesztbővítés; `TenantInvitationService`, `TenantInvitationPolicy`, `TenantInvitationMail`, HTTP végpontok és `invitation-accept`/`invitation-send` rate limiterek; `en`/`hu` fordítások (`core::invitations`); `AcceptInvitation.vue` és `Invitations.vue` (ideiglenes angol Vue szövegek az 1.6-ig).
