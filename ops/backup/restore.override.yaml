@@ -1,8 +1,12 @@
 services:
     mariadb:
-        command: ["--skip-log-bin"]
+        command: ['--skip-log-bin']
         healthcheck:
-            test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 --silent >/dev/null 2>&1 || exit 1"]
+            test:
+                [
+                    'CMD-SHELL',
+                    'mariadb-admin ping -h 127.0.0.1 --silent >/dev/null 2>&1 || exit 1',
+                ]
             interval: 3s
             timeout: 5s
             retries: 60
@@ -10,4 +14,4 @@ services:
 
     app-blue:
         environment:
-            AWS_BUCKET: "${AWS_BUCKET:?AWS_BUCKET is required}-restore-${FT_RESTORE_NAME:?FT_RESTORE_NAME is required}"
+            AWS_BUCKET: '${AWS_BUCKET:?AWS_BUCKET is required}-restore-${FT_RESTORE_NAME:?FT_RESTORE_NAME is required}'
