@@ -1,0 +1,10 @@
+[Unit]
+Description=Ship the closed MariaDB binlog files of FountainTrade to the external location
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/fountaintrade/ops/backup/ft-backup binlog
+Nice=10
+TimeoutStartSec=30m

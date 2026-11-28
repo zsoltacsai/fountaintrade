@@ -1,0 +1,10 @@
+[Unit]
+Description=FountainTrade monthly restore drill (latest backup into ft-restore-drill)
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/fountaintrade/ops/backup/ft-backup drill
+Nice=10
+TimeoutStartSec=6h
