@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Security;
 
+use App\Http\Middleware\HandleInertiaRequests;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -72,6 +74,10 @@ final class ErrorResponseTest extends TestCase
     #[DataProvider('failures')]
     public function test_production_error_responses_hide_internal_details(string $uri, array $headers): void
     {
+        if (isset($headers['X-Inertia'])) {
+            $headers['X-Inertia-Version'] = (string) (new HandleInertiaRequests)->version(Request::create('/'));
+        }
+
         $response = $this->get($uri, $headers);
 
         $response->assertStatus(500);
