@@ -10,6 +10,7 @@
     "license": "proprietary",
     "require": {
         "php": "^8.5",
+        "brick/money": "^0.15.2",
         "composer/semver": "^3.4",
         "fountaintrade/module-core": "^2.0",
         "inertiajs/inertia-laravel": "^3.0",

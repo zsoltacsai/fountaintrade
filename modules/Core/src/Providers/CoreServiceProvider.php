@@ -9,11 +9,16 @@ use FountainTrade\Core\Console\Commands\DisableFeatureFlag;
 use FountainTrade\Core\Console\Commands\EnableFeatureFlag;
 use FountainTrade\Core\Console\Commands\ListFeatureFlags;
 use FountainTrade\Core\Console\Commands\PurgeFeatureFlags;
+use FountainTrade\Core\Console\Commands\SeedReferenceData;
+use FountainTrade\Core\Contracts\Countries\CountryRepository;
 use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Features\ManagesFeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Core\Contracts\Vat\VatCalculator;
+use FountainTrade\Core\Contracts\Vat\VatRateResolver;
+use FountainTrade\Core\Countries\EloquentCountryRepository;
 use FountainTrade\Core\Events\FeatureFlagChanged;
 use FountainTrade\Core\Features\FeatureCatalog;
 use FountainTrade\Core\Features\FeatureFlagService;
@@ -27,6 +32,8 @@ use FountainTrade\Core\Policies\TenantInvitationPolicy;
 use FountainTrade\Core\Tenancy\CurrentTenantContext;
 use FountainTrade\Core\Tenancy\TenantQueuePayloadHook;
 use FountainTrade\Core\Tenancy\TenantQueuePropagator;
+use FountainTrade\Core\Vat\EloquentVatRateResolver;
+use FountainTrade\Core\Vat\VatCalculatorService;
 use Illuminate\Cache\CacheManager;
 use Illuminate\Console\Scheduling\CallbackEvent;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
@@ -68,6 +75,10 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->scoped(FeatureFlagService::class);
         $this->app->alias(FeatureFlagService::class, FeatureFlags::class);
         $this->app->alias(FeatureFlagService::class, ManagesFeatureFlags::class);
+
+        $this->app->singleton(CountryRepository::class, EloquentCountryRepository::class);
+        $this->app->singleton(VatRateResolver::class, EloquentVatRateResolver::class);
+        $this->app->singleton(VatCalculator::class, VatCalculatorService::class);
     }
 
     public function boot(): void
@@ -104,6 +115,7 @@ final class CoreServiceProvider extends ServiceProvider
                 EnableFeatureFlag::class,
                 DisableFeatureFlag::class,
                 PurgeFeatureFlags::class,
+                SeedReferenceData::class,
             ]);
         }
     }
