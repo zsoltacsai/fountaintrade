@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Form, Head, usePage } from '@inertiajs/vue3';
 import { Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/DeleteUser.vue';
 import Heading from '@/components/Heading.vue';
@@ -27,6 +27,14 @@ defineOptions({
 const page = usePage();
 const user = computed(() => page.props.auth.user);
 const { locales, t } = useI18n();
+const selectedLocale = ref<string>(user.value.locale ?? '');
+
+watch(
+    () => user.value.locale,
+    (locale) => {
+        selectedLocale.value = locale ?? '';
+    },
+);
 </script>
 
 <template>
@@ -80,7 +88,7 @@ const { locales, t } = useI18n();
                 <select
                     id="locale"
                     name="locale"
-                    :value="user.locale ?? ''"
+                    v-model="selectedLocale"
                     class="mt-1 flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
                     data-test="profile-locale-select"
                 >
