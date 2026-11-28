@@ -98,6 +98,7 @@ compose.prod.yaml     éles környezet (váz)
 | `settings` | nem | a beállítás-séma fájl relatív útvonala a modulon belül (léteznie kell) |
 | `navigation` | nem | a navigációs fájl relatív útvonala a modulon belül (léteznie kell) |
 | `providers` | nem | a regisztrálandó `ServiceProvider` osztályok (kiegészítés) |
+| `features` | nem | a modul feature flagjei: `{ "<modul>.<név>": { "description", "since"? } }`, alapérték nélkül (mindig ki); lásd `ft-feature-flags` (kiegészítés, 0.14) |
 
 - Szabályok (a terv 3. és 20. pontja): egy modul csak a másik modul `Contracts` felületét hívhatja; kommunikáció eseményekkel; táblanév-előtag modulonként; migráció csak a saját modulban, csak bővítő (expand) migráció egy kiadáson belül; modulonként saját `CHANGELOG.md` és verzió; szerződéses tesztek a `Contracts` felületeken. A modul-szolgáltatót ne a Composer package discovery regisztrálja (`extra.laravel.providers` ne legyen a modul `composer.json`-jában), hanem a `module.json` `providers` listája.
 - Új modul felvétele: `modules/<Modul>/` a fenti fájlokkal, majd `docker compose run --rm --no-deps app composer require fountaintrade/module-<név>:^2.0`, és a modul teszt-névtere a gyökér `autoload-dev` alá.
@@ -124,6 +125,7 @@ A skill egy `SKILL.md` fájl (YAML front matter: `name`, `description`), amelyet
 | [`ft-security`](.ai/skills/ft-security/SKILL.md) | vezérlő, űrlap, válasz, naplózás, titok, fájl, külső rendszer; biztonsági átnézés |
 | [`ft-testing`](.ai/skills/ft-testing/SKILL.md) | tesztírás és -futtatás Dockerben, PHPUnit 12, szerződéses teszt, jelentés |
 | [`ft-handoff`](.ai/skills/ft-handoff/SKILL.md) | munkamenet eleje és vége, átadási napló, commit, PR, `CI Gate` |
+| [`ft-feature-flags`](.ai/skills/ft-feature-flags/SKILL.md) | új vagy félkész funkció flag mögé, flag felvétele, kapcsolása, törlése; flag és bérlői beállítás különbsége |
 
 A szakmai skillek (`ft-money`, `ft-invoicing-provider`, `ft-nav` stb., a terv 20. pontja) az adott hullám előtt készülnek. Külső skill csak a terv 20. pontjának szabályai szerint vehető át; a „Kizárva” listán szereplők semmilyen formában nem.
 
@@ -147,7 +149,7 @@ A szakmai skillek (`ft-money`, `ft-invoicing-provider`, `ft-nav` stb., a terv 20
 
 | Modul | Csomag | Verzió | Állapot | Felelős |
 |---|---|---|---|---|
-| Core | `fountaintrade/module-core` | 2.0.0 | váz (üres szolgáltató, szerződéses teszt) | Core ügynök (Contracts: Architekt) |
+| Core | `fountaintrade/module-core` | 2.0.0 | váz; feature flagek (0.14) | Core ügynök (Contracts: Architekt) |
 
 ## Átadási napló
 
@@ -171,7 +173,7 @@ Az alábbi blokkot a `docker compose run --rm boost` írja újra; kézzel ne sze
   - Helyi CI minden commit előtt: `docker compose run --rm ci`.
   - Artisan: `docker compose exec app php artisan ...`; Composer és npm: `docker compose run --rm --no-deps app composer ...`, `... app npm ...`.
 - Új kódba nem kerül magyarázó megjegyzés; minden PHP fájl `declare(strict_types=1)`-gyel kezdődik.
-- A projekt saját skilljei: `.ai/skills/ft-*` (modulváz, modulhatárok, bérlők, migrációk, fordítás, biztonság, tesztelés, átadás). Az adott témájú munka előtt töltsd be a megfelelőt.
+- A projekt saját skilljei: `.ai/skills/ft-*` (modulváz, modulhatárok, bérlők, migrációk, fordítás, biztonság, tesztelés, átadás, feature flagek). Az adott témájú munka előtt töltsd be a megfelelőt.
 
 === foundation rules ===
 

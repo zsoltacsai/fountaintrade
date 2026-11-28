@@ -1,0 +1,16 @@
+{
+    "name": "pos",
+    "version": "2.0.0",
+    "description": "Sample: the sale sound behind a feature flag, switched by a tenant setting.",
+    "requires": {
+        "core": "^2.0"
+    },
+    "settings": "settings.schema.json",
+    "navigation": "navigation.json",
+    "features": {
+        "pos.sale-sound": {
+            "description": "Sale sound on the till after a successful sale.",
+            "since": "2.0.0"
+        }
+    }
+}

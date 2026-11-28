@@ -13,10 +13,14 @@ final readonly class ModuleManifest
 
     private const string VERSION_PATTERN = '/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/';
 
+    private const string FEATURE_PATTERN = '/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)+$/';
+
     private const array KNOWN_KEYS = [
         'name', 'version', 'description', 'requires', 'provides', 'permissions',
-        'plans', 'settings', 'navigation', 'providers',
+        'plans', 'settings', 'navigation', 'providers', 'features',
     ];
+
+    private const array KNOWN_FEATURE_KEYS = ['description', 'since'];
 
     /**
      * @param  array<string, string>  $requires
@@ -24,6 +28,7 @@ final readonly class ModuleManifest
      * @param  list<string>  $permissions
      * @param  list<string>  $plans
      * @param  list<class-string<ServiceProvider>>  $providers
+     * @param  array<string, ModuleFeature>  $features
      */
     public function __construct(
         public string $name,
@@ -37,6 +42,7 @@ final readonly class ModuleManifest
         public ?string $settings = null,
         public ?string $navigation = null,
         public array $providers = [],
+        public array $features = [],
     ) {}
 
     public static function fromFile(string $file): self
@@ -130,7 +136,56 @@ final readonly class ModuleManifest
             settings: self::moduleFile($data, 'settings', $path, $source),
             navigation: self::moduleFile($data, 'navigation', $path, $source),
             providers: self::providers($data, $source),
+            features: self::features($data['features'] ?? [], $name, $source),
         );
+    }
+
+    /**
+     * @return array<string, ModuleFeature>
+     */
+    private static function features(mixed $features, string $module, string $source): array
+    {
+        if (! is_array($features) || ($features !== [] && array_is_list($features))) {
+            throw InvalidModuleManifest::at($source, '"features" must be an object of flag name => definition');
+        }
+
+        $result = [];
+
+        foreach ($features as $flag => $definition) {
+            if (! is_string($flag) || preg_match(self::FEATURE_PATTERN, $flag) !== 1) {
+                throw InvalidModuleManifest::at($source, sprintf('"features" contains an invalid flag name [%s]', $flag));
+            }
+
+            if (! str_starts_with($flag, $module.'.')) {
+                throw InvalidModuleManifest::at($source, sprintf('feature flag [%s] must start with the module name [%s.]', $flag, $module));
+            }
+
+            if (! is_array($definition) || ($definition !== [] && array_is_list($definition))) {
+                throw InvalidModuleManifest::at($source, sprintf('"features.%s" must be an object', $flag));
+            }
+
+            $unknown = array_diff(array_keys($definition), self::KNOWN_FEATURE_KEYS);
+
+            if ($unknown !== []) {
+                throw InvalidModuleManifest::at($source, sprintf('"features.%s" has unknown keys: %s', $flag, implode(', ', $unknown)));
+            }
+
+            $description = $definition['description'] ?? null;
+
+            if (! is_string($description) || trim($description) === '') {
+                throw InvalidModuleManifest::at($source, sprintf('"features.%s.description" must be a non-empty string', $flag));
+            }
+
+            $since = $definition['since'] ?? null;
+
+            if ($since !== null && (! is_string($since) || preg_match(self::VERSION_PATTERN, $since) !== 1)) {
+                throw InvalidModuleManifest::at($source, sprintf('"features.%s.since" must be a semantic version', $flag));
+            }
+
+            $result[$flag] = new ModuleFeature($flag, $module, $description, $since);
+        }
+
+        return $result;
     }
 
     /**

@@ -4,6 +4,41 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-28, Claude (Claude Code), 0.14 feature flag rendszer a Core-ban
+- Döntés: **saját, vékony megoldás, nem Laravel Pennant** (a Pennant 1.28 támogatja a Laravel 13-at, de nem szolgálja ki tisztán az igényeket):
+  - a Pennant adatbázis-drivere az első lekérdezéskor elmenti a feloldott értéket minden hatókörre (a forrásban ellenőrizve: `DatabaseDriver::get()` → `insert`); így egy felhasználónál eltárolt `false` utóbb felülírná a platformszintű bekapcsolást, és minden látogató sort hozna létre;
+  - a Pennant hatóköre egyetlen érték; a platform → bérlő → felhasználó rétegzéshez saját driver és összetett hatókör kellett volna, vagyis a lényeget úgyis meg kellett volna írni;
+  - nincs folyamatok közötti cache (csak kérésen belüli), a kék-zöld közös Redishez úgyis saját érvénytelenítés kell;
+  - az `EnsureFeaturesAreActive` alapból 400-at ad (globálisan átállítható), az eseményeiben nincs „ki és honnan”;
+  - így a Pennantból csak a homlokzat és a middleware maradt volna, egy új függőség árán. A szerződés (`FeatureFlags::active()`) Pennant-szerű, később cserélhető.
+- Készült (részletek: `ft-feature-flags` skill, `modules/Core/AGENTS.md`):
+  - definíció: a `module.json` új `features` kulcsa (`ModuleManifest`, `ModuleFeature`): név `<modul>.<kebab>`, kötelező `description`, opcionális `since`, alapérték nem adható (a `default` kulcs hibát dob);
+  - érték: `core_feature_flags` tábla (Core migráció, expand); hatókörök: platform, bérlő, felhasználó; a legszűkebb tárolt érték dönt, különben `false`; definiálatlan flag `false` és kérésenként egy `feature_flag.undefined` figyelmeztetés; definiálatlan flag nem kapcsolható be;
+  - szerződések: `Contracts\Features\{FeatureFlags, ManagesFeatureFlags, FeatureScope, FeatureScopeType, FeatureContext, FeatureChangeOrigin, UnknownFeatureFlag, RequiresFeature}`, `Contracts\Tenancy\TenantContext` (most `NoTenantContext`, az 1.1 köti újra); esemény: `Events\FeatureFlagChanged` (ki, honnan, miért, mikor, előző és új érték), figyelő: `feature_flag.changed` napló;
+  - útvonal: `feature:` middleware-alias, kikapcsolva 404; a middleware-prioritásban az `AuthenticatesRequests` elé kerül, így vendégnek is 404 (nem a belépő oldal) és a route-binding előtt fut;
+  - Inertia: `features` shared prop (csak a bekapcsolt flagek), `useFeatures()` composable, a `NavItem.feature` szerint szűrő `NavMain`;
+  - sorfeladat: `RequiresFeature` job-middleware (kikapcsolva törli a feladatot, `feature_flag.job_skipped`); ütemező: `->whenFeatureActive('flag')` makró (platform);
+  - parancsok: `ft:flag:list` (`--tenant`/`--user` hatásos értékkel; a definiálatlan maradékokat is mutatja), `ft:flag:enable|disable` (pontosan egy hatókör kötelező, `--by`, `--reason`), `ft:flag:purge` (flagek, egy hatókör vagy `--undefined`; élesben `--force` nélkül nem töröl);
+  - cache: hatókörönként egy kulcs, `many()` egy körben, hiánynál egy lekérdezés; változáskor az érintett kulcs törlődik; a két szín közös Redisén és prefixén helyes;
+  - tesztsegéd: `defineFeature`, `enableFeature`, `disableFeature` a `Tests\TestCase`-ben;
+  - minta: `tests/Fixtures/Modules/Pos` (`pos.sale-sound` flag, `pos.sale_sound.enabled` bérlői beállítás a `settings.schema.json`-ban, `navigation.json`, útvonal); új skill: `ft-feature-flags`; `ft-module-scaffold`, `AGENTS.md`, `.ai/guidelines/fountaintrade.md` kiegészítve.
+- Kipróbálva:
+  - `docker compose run --rm ci`: minden lépés zöld, 246 PHP-teszt (1102 assertion; előtte 197), 31 bats-eset, kilépési kód 0; az első futásban a `vp check` a `useFeatures.ts` formázását kifogásolta, `vp check --fix` után zöld;
+  - lekérdezésszám (teszttel mérve, `DB::listen`): hideg cache-sel egy kérés (platform + bérlő + felhasználó, 4 flag, `enabled()` is) **1** lekérdezés, meleg cache-sel **0**; HTTP-n a dashboard (shared props) hideg cache-sel 1, a következő kérés (gated útvonal) 0 (`FeatureFlagCacheTest`, `FeatureGatedHttpTest`);
+  - kék-zöld: két külön szolgáltatáspéldány közös cache-tárral (array store) – az egyik változtat, a másik a következő kérésnél az új értéket látja; a régebbi „image” az általa nem ismert flaget figyelmen kívül hagyja;
+  - `FeatureGatedRoutesTest` minden `feature:` middleware-es útvonalat végigjár: kikapcsolva vendégként és belépve 404, bekapcsolva (paraméter nélküli útvonalon) nem 404; a hivatkozott flagnek definiáltnak kell lennie; minden telepített modul minden flagje friss adatbázison minden hatókörön ki van kapcsolva;
+  - MariaDB-n kézzel: `migrate:fresh`, `migrate:rollback --step=1` (a tábla törlődik), `migrate` (újra létrejön); `ft:flag:list` („No feature flags are defined”, 0), definiálatlan flag bekapcsolása 1, hatókör nélküli bekapcsolás 1, `ft:flag:purge --undefined` 0;
+  - Boost: `docker compose run --rm -T boost boost:update --no-interaction`: 0; a `boost.json` skill-listája bővült, az `AGENTS.md` 32 031 bájt (32 KiB alatt), a `.claude/` és az `.agents/` nincs verziózva, az `ft-feature-flags` link a `.ai/skills`-re mutat.
+- Nincs kipróbálva:
+  - valódi Redis-cache (a tesztek array store-ral futnak; a `test` szolgáltatás nem függ a Redistől), és a két szín valódi konténerben;
+  - a menüszűrés böngészőben (nincs még flaggel jelölt menüpont; a `vue-tsc` és a build zöld, frontend-teszt nincs);
+  - valódi bérlői hatókör (nincs `tenants` tábla; tesztben `FakeTenantContext`);
+  - az ütemező makrója futó `schedule:run`-nal (csak `filtersPass` teszt), a job-middleware valódi Redis-sorral (csak sync sor);
+  - ismert korlát: ha egy olvasás a változás véglegesítése előtt olvasott, a régi érték legfeljebb a TTL-ig (300 s) a cache-ben maradhat.
+- Hatáskör: a `Contracts`, a közös esemény és a `module.json` formátuma az Architekt területe; ezeket a tulajdonos 0.14-es feladata kérte ezen az ágon (a PR-ben jelezve). A `ModuleBoundaries.php`-hez nem nyúltam. A `FeatureCatalog` az `App\Modules\ModuleManager`-re és `ModuleFeature`-re függ (a jelenlegi phpat-szabályok csak az `App\Http`-t tiltják a modulokból); az Architekt számára a `modules/Core/AGENTS.md` „Szerződés-igények” szakaszában feljegyezve, hogy később szerződés mögé kerüljön vagy phpat-szabály védje.
+- QA-review javítások (2026-11-28, rebase az `origin/main`-re a #11 és #12 után): `ft:flag:purge` `--undefined` nélkül ellenőrzi, hogy az explicit flagek definiáltak-e (`FAILURE` definiálatlannál); `FeatureValueRepository` `FeatureScopeType::tryFrom()` + null-ellenőrzéssel védekezik érvénytelen DB-sor ellen (tesztekkel fedve); `MakeContractMigrationTest` csak a saját létrehozott fájlt és az üres `contract` mappát törli (ne törölje a Core `core_feature_flags` migrációját). A rebase és javítások után `docker compose run --rm ci`: minden lépés zöld (`compat` a worktree miatt kihagyva), 370 PHP-teszt (1403 assertion), 89 bats-eset, kilépési kód 0.
+- Következő: 1.1 `TenantContext`, 1.9 audit-kötés, Admin flag-felület; a DoD F7 „0.14 előtti” átmeneti szabályának cseréje (a dokumentum Zsolt jóváhagyására vár).
+
 ### 2026-11-28, Claude (Claude Code), 0.15 QA-review javításai (PR #11)
 - Döntés (tulajdonos): a szigorúbb értelmezés; `UnusedSince` = N, a contract legkorábban N+2, utána a visszalépési határ N+1. A kód eddig is így működött; a terv a `37a1ac0`-ból szinkronizálva, a `docs/deploy.md` szövege igazítva.
 - Javítva:

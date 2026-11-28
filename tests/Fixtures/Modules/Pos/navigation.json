@@ -1,0 +1,7 @@
+[
+    {
+        "title": "pos::navigation.sale_sound",
+        "route": "pos.settings.sale-sound",
+        "feature": "pos.sale-sound"
+    }
+]
