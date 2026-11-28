@@ -4,6 +4,32 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-28, Claude (Claude Code), 0.10 biztonsági alapok
+- Készült (részletek és minták: `ft-security` skill):
+  - naplószűrő: `app/Logging` (tap minden csatornán; érzékeny kulcsok, kulcs–érték párok, Bearer, JWT, jelszó-hash, URL-jelszó, a környezeti titkok értéke; a kivétel kitakart üzenettel és trace-szel);
+  - hibakezelő: `ConcealInternalErrors`, `ErrorReference`, `ExceptionReportContext` (`app/Exceptions`). Élesben az 5xx válasz általános, fordított üzenet és hivatkozási azonosító (JSON, HTML, Inertia); az azonosító a naplóban is szerepel. Az 5xx `HttpException` is naplózódik. Bővített `dontFlash`. Új fájlok: `lang/en.json`, `lang/hu.json`, `resources/views/errors/server.blade.php`;
+  - `ProductionConfigurationGuard`: `production` alatt `APP_DEBUG=true` vagy nem biztonságos süti esetén nem indul az alkalmazás;
+  - `AddSecurityHeaders`: nonce-os CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP, HSTS csak HTTPS-en; az inline script nonce-ot kap; a Vite dev szerver csak `public/hot` esetén kerül a CSP-be;
+  - `SameSite=Strict` munkamenet-süti alapból;
+  - `RateLimitServiceProvider`: `login` (e-mail+IP és IP), `two-factor`, `passkeys`, `password-reset`, `registration`, `api`, `pos-pin`; a Fortify jelszó- és regisztrációs útvonalaira a `then:` tesz limitert;
+  - `SourceHygieneTest`: tiltja a `dd`/`dump`/`ray`/`var_dump` hívást, az `env()`-et a `config/`-on kívül és a `->getMessage()`-et a HTTP-rétegben.
+- Javítva menet közben: az nginx 502-t adott („upstream sent too big header”), mert a `Link` preload-fejléc, a CSP és a sütik együtt 5 KB fölé mentek. Ezért `fastcgi_buffer_size 32k`. A `docker/nginx/default.conf` saját `X-Frame-Options: SAMEORIGIN`-je ütközött az alkalmazáséval, kikerült; a `nosniff` a `/build/` alatt maradt.
+- Kipróbálva:
+  - `docker compose run --rm ci`: minden lépés zöld, 144 teszt (750 assertion), ebből 59 új (előtte 85);
+  - Boost (`docker compose run --rm -T boost boost:update --no-interaction`): az `AGENTS.md` nem változott (31 336 bájt), a `.claude/` és az `.agents/` nincs verziózva (`git check-ignore`), a skill-link a `.ai/skills/ft-security`-re mutat;
+  - böngészőben (T3 preview, Chromium), a kész builddel (`npm run build`), a worktree stackjén:
+    - a belépés, a regisztráció, a dashboard és a profil-, megjelenés- és biztonsági beállítás betöltődik, a Vue és az Inertia működik;
+    - a dark mód váltása, a Reka-legördülő, a 2FA bekapcsolása és a QR-kód (`v-html` SVG) megjelenik;
+    - `securitypolicyviolation` esemény és CSP-hiba a konzolon nem volt.
+- **SameSite=Strict, kipróbálva:** más oldalról (127.0.0.1 → localhost) kattintott e-mail-megerősítő link a `/login`-ra visz, belépés után a `/dashboard`-ra, a cím nem lesz megerősítve. A válasz új munkamenet-sütit ad, ezért a belépett felhasználó is kilép. A link a címsorból megnyitva működik. A jelszó-visszaállító link más oldalról is működik (a jelszó megváltozott). Nem javítottam: tulajdonosi döntés kell (aláírt, munkamenet nélküli megerősítő útvonal, vagy `Lax`).
+- Nincs kipróbálva:
+  - CSP a Vite dev szerverrel böngészőben: a dev szerver CORS-hibát adott (az `Access-Control-Allow-Origin` a dev szerver saját címe volt, nem az alkalmazásé), így az oldal nem töltött be; CSP-sértés nem volt a konzolon. A fejléc tartalma (`curl`) és a teszt rendben;
+  - HSTS valódi HTTPS mögött és a proxy (`TrustProxies`) beállítása;
+  - a Redis-alapú limiter élesben (tesztben `array`);
+  - a passkey-folyamatok böngészőben;
+  - a `loadtest/docker/nginx.conf` pufferje (ott nem módosítottam).
+- Következő: döntés az e-mail-megerősítés és a Strict süti ügyében; a Vite dev szerver CORS-beállítása a worktree-portokkal; az 1. szakaszban a bérlői kulcs az `api` limiterhez.
+
 ### 2026-11-28, Claude (Claude Code), 0.9 terheléses teszt: terv és első mérés
 - Készült: `docs/load-test.md` (cél, feltevések, egyidejűség, forgatókönyvek, eredmények, hosting-javaslat, S3-szempontok, nyitott kérdések). `loadtest/` mappa, `LoadTest\` névtérrel, csak az `autoload-dev`-ben:
   - eldobható séma (`lt_` táblák, minden index `tenant_id`-vel kezdődik);
