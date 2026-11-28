@@ -5,8 +5,16 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Exceptions\ErrorReference;
+use App\Health\Checks\DatabaseCheck;
+use App\Health\Checks\MigrationsCheck;
+use App\Health\Checks\QueueCheck;
+use App\Health\Checks\RedisCheck;
+use App\Health\Checks\StorageCheck;
+use App\Health\ReadinessProbe;
 use App\Security\ProductionConfigurationGuard;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
@@ -22,6 +30,14 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(ErrorReference::class);
 
+        $this->app->bind(ReadinessProbe::class, fn (Application $app): ReadinessProbe => new ReadinessProbe([
+            $app->make(DatabaseCheck::class),
+            $app->make(RedisCheck::class),
+            $app->make(StorageCheck::class),
+            $app->make(MigrationsCheck::class),
+            $app->make(QueueCheck::class),
+        ]));
+
         if ($this->app->environment('loadtest') && class_exists(LoadTestServiceProvider::class)) {
             $this->app->register(LoadTestServiceProvider::class);
         }
@@ -33,6 +49,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         ProductionConfigurationGuard::check($this->app);
+
+        /** @var list<string> $trustedProxies */
+        $trustedProxies = config('health.trusted_proxies');
+        TrustProxies::at($trustedProxies);
 
         $this->configureDefaults();
     }
