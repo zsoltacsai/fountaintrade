@@ -25,7 +25,7 @@ const mainNavItems: NavItem[] = [
         icon: LayoutGrid,
     },
     {
-        title: 'Invitations',
+        title: 'core::invitations.nav',
         href: invitationsIndex(),
         icon: MailPlus,
         feature: 'core.invitations',

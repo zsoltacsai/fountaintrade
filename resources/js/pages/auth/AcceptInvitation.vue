@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useI18n } from '@/composables/useI18n';
 import { login } from '@/routes';
 
 const props = defineProps<{
@@ -22,10 +23,12 @@ const props = defineProps<{
 
 defineOptions({
     layout: {
-        title: 'Accept invitation',
-        description: 'Join your workspace using the invitation below',
+        title: 'core::invitations.accept.title',
+        description: 'core::invitations.accept.description',
     },
 });
+
+const { t } = useI18n();
 
 const acceptForm = useForm({});
 const registerForm = useForm({
@@ -48,7 +51,7 @@ const submitRegister = (): void => {
 </script>
 
 <template>
-    <Head title="Accept invitation" />
+    <Head :title="t('core::invitations.accept.title')" />
 
     <div class="flex flex-col gap-6">
         <div
@@ -58,25 +61,26 @@ const submitRegister = (): void => {
                 {{ tenantName }}
             </p>
             <p class="mt-1">
-                Invited email:
+                {{ t('core::invitations.accept.invited_email') }}
                 <span class="font-medium text-foreground">{{ email }}</span>
             </p>
             <p class="mt-1">
-                Role:
-                <span class="font-medium text-foreground">{{ role }}</span>
+                {{ t('core::invitations.accept.role') }}
+                <span class="font-medium text-foreground">{{
+                    t(`core::invitations.roles.${role}`)
+                }}</span>
             </p>
         </div>
 
         <div v-if="userExists && !isAuthenticated" class="flex flex-col gap-4">
             <p class="text-sm text-muted-foreground">
-                An account with this email address already exists. Please log in
-                to accept the invitation.
+                {{ t('core::invitations.accept.existing_account') }}
             </p>
             <TextLink
                 :href="login()"
                 class="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-xs hover:bg-primary/90"
             >
-                Log in to accept
+                {{ t('core::invitations.accept.login') }}
             </TextLink>
         </div>
 
@@ -91,7 +95,7 @@ const submitRegister = (): void => {
                 :disabled="acceptForm.processing"
             >
                 <Spinner v-if="acceptForm.processing" />
-                Accept invitation
+                {{ t('core::invitations.accept.submit') }}
             </Button>
         </form>
 
@@ -102,39 +106,49 @@ const submitRegister = (): void => {
         >
             <div class="grid gap-4">
                 <div class="grid gap-2">
-                    <Label for="name">Name</Label>
+                    <Label for="name">{{
+                        t('core::invitations.accept.name')
+                    }}</Label>
                     <Input
                         id="name"
                         v-model="registerForm.name"
                         type="text"
                         required
                         autocomplete="name"
-                        placeholder="Full name"
+                        :placeholder="
+                            t('core::invitations.accept.name_placeholder')
+                        "
                     />
                     <InputError :message="registerForm.errors.name" />
                 </div>
 
                 <div class="grid gap-2">
-                    <Label for="password">Password</Label>
+                    <Label for="password">{{
+                        t('core::invitations.accept.password')
+                    }}</Label>
                     <PasswordInput
                         id="password"
                         v-model="registerForm.password"
                         required
                         autocomplete="new-password"
-                        placeholder="Password"
+                        :placeholder="t('core::invitations.accept.password')"
                         :passwordrules="passwordRules"
                     />
                     <InputError :message="registerForm.errors.password" />
                 </div>
 
                 <div class="grid gap-2">
-                    <Label for="password_confirmation">Confirm password</Label>
+                    <Label for="password_confirmation">{{
+                        t('core::invitations.accept.confirm_password')
+                    }}</Label>
                     <PasswordInput
                         id="password_confirmation"
                         v-model="registerForm.password_confirmation"
                         required
                         autocomplete="new-password"
-                        placeholder="Confirm password"
+                        :placeholder="
+                            t('core::invitations.accept.confirm_password')
+                        "
                         :passwordrules="passwordRules"
                     />
                     <InputError
@@ -148,7 +162,7 @@ const submitRegister = (): void => {
                     :disabled="registerForm.processing"
                 >
                     <Spinner v-if="registerForm.processing" />
-                    Create account and join
+                    {{ t('core::invitations.accept.register') }}
                 </Button>
             </div>
         </form>

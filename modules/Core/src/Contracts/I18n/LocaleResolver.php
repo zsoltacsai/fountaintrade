@@ -9,4 +9,6 @@ use Illuminate\Http\Request;
 interface LocaleResolver
 {
     public function resolve(Request $request): string;
+
+    public function forTenant(string $tenantId): ?string;
 }

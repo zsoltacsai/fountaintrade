@@ -51,9 +51,10 @@ final readonly class RequestLocaleResolver implements LocaleResolver
             }
         }
 
-        $tenantLocale = $this->tenantLocale();
+        $tenantId = $this->tenantContext->currentTenantId();
+        $tenantLocale = $tenantId === null ? null : $this->forTenant($tenantId);
 
-        if ($tenantLocale !== null && $this->locales->isSupported($tenantLocale)) {
+        if ($tenantLocale !== null) {
             return $tenantLocale;
         }
 
@@ -79,11 +80,9 @@ final readonly class RequestLocaleResolver implements LocaleResolver
         return is_string($locale) && $locale !== '' ? $locale : null;
     }
 
-    private function tenantLocale(): ?string
+    public function forTenant(string $tenantId): ?string
     {
-        $tenantId = $this->tenantContext->currentTenantId();
-
-        if ($tenantId === null || ! ctype_digit($tenantId)) {
+        if (! ctype_digit($tenantId)) {
             return null;
         }
 
@@ -93,7 +92,7 @@ final readonly class RequestLocaleResolver implements LocaleResolver
             fn (): string => $this->lookupTenantLocale((int) $tenantId) ?? '',
         );
 
-        return $locale !== '' ? $locale : null;
+        return $locale !== '' && $this->locales->isSupported($locale) ? $locale : null;
     }
 
     private function lookupTenantLocale(int $tenantId): ?string

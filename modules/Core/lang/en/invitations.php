@@ -4,9 +4,37 @@ declare(strict_types=1);
 
 return [
     'title' => 'Team invitations',
+    'nav' => 'Invitations',
+    'description' => 'Invite team members to join this workspace',
     'sent' => 'Invitation sent.',
     'revoked' => 'Invitation revoked.',
     'accepted' => 'Invitation accepted.',
+    'roles' => [
+        'manager' => 'Manager',
+        'cashier' => 'Cashier',
+        'accountant' => 'Accountant',
+    ],
+    'form' => [
+        'email' => 'Email address',
+        'email_placeholder' => 'colleague@example.com',
+        'role' => 'Role',
+        'submit' => 'Send invitation',
+        'revoke' => 'Revoke',
+    ],
+    'accept' => [
+        'title' => 'Accept invitation',
+        'description' => 'Join your workspace using the invitation below',
+        'invited_email' => 'Invited email address:',
+        'role' => 'Role:',
+        'existing_account' => 'An account with this email address already exists. Please log in to accept the invitation.',
+        'login' => 'Log in to accept',
+        'submit' => 'Accept invitation',
+        'name' => 'Name',
+        'name_placeholder' => 'Full name',
+        'password' => 'Password',
+        'confirm_password' => 'Confirm password',
+        'register' => 'Create account and join',
+    ],
     'mail' => [
         'subject' => 'You have been invited to join :tenant',
         'greeting' => 'Hello,',
@@ -22,6 +50,5 @@ return [
         'already_member' => 'This email address already belongs to a member of this workspace.',
         'email_mismatch' => 'This invitation was sent to a different email address.',
         'authentication_required' => 'Please log in with the invited email address to accept this invitation.',
-        'forbidden' => 'You are not allowed to manage invitations for this workspace.',
     ],
 ];
