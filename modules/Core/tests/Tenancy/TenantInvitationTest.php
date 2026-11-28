@@ -20,12 +20,20 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 final class TenantInvitationTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->enableFeature('core.invitations');
+    }
 
     public function test_core_tenant_invitations_table_has_expected_columns(): void
     {
@@ -202,7 +210,7 @@ final class TenantInvitationTest extends TestCase
         $this->actingAs($owner)
             ->postJson(route('core.invitations.store'), [
                 'email' => 'owner@example.test',
-                'role' => 'owner',
+                'role' => 'cashier',
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('email');
@@ -323,6 +331,58 @@ final class TenantInvitationTest extends TestCase
         $this->postJson(route('invitations.accept', ['token' => $rawToken]), [])
             ->assertTooManyRequests()
             ->assertHeader('Retry-After');
+    }
+
+    public function test_members_cannot_invite_with_the_owner_role(): void
+    {
+        Mail::fake();
+
+        $tenant = Tenant::create(['name' => 'Escalation Store']);
+        $cashier = $this->createMember($tenant);
+
+        $this->app->make(ManagesTenantContext::class)->set($tenant->id);
+
+        $this->actingAs($cashier)
+            ->postJson(route('core.invitations.store'), [
+                'email' => 'new-owner@example.test',
+                'role' => 'owner',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('role');
+
+        try {
+            $this->app->make(TenantInvitationService::class)->create($cashier, 'new-owner@example.test', 'owner');
+            $this->fail('The service must refuse the owner role.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('role', $exception->errors());
+        }
+
+        $this->assertSame(0, TenantInvitation::withoutTenantScope()->count());
+        Mail::assertNothingSent();
+    }
+
+    public function test_management_routes_are_hidden_while_the_flag_is_off_and_acceptance_stays_live(): void
+    {
+        Mail::fake();
+
+        $tenant = Tenant::create(['name' => 'Flagged Store']);
+        $owner = $this->createMember($tenant);
+
+        $this->app->make(ManagesTenantContext::class)->set($tenant->id);
+        $invitation = $this->app->make(TenantInvitationService::class)->create($owner, 'flagged@example.test', 'cashier');
+        $rawToken = $this->extractTokenFromSentMail('flagged@example.test');
+
+        $this->disableFeature('core.invitations');
+
+        $this->actingAs($owner)->getJson(route('core.invitations.index'))->assertNotFound();
+        $this->actingAs($owner)->postJson(route('core.invitations.store'), ['email' => 'x@example.test', 'role' => 'cashier'])->assertNotFound();
+        $this->actingAs($owner)->deleteJson(route('core.invitations.destroy', ['invitation' => $invitation->id]))->assertNotFound();
+        $this->assertNotNull(TenantInvitation::withoutTenantScope()->find($invitation->id));
+
+        $this->app->make(ManagesTenantContext::class)->clear();
+        $this->app['auth']->forgetGuards();
+
+        $this->get(route('invitations.show', ['token' => $rawToken]))->assertOk();
     }
 
     private function createMember(Tenant $tenant, ?string $email = null): User

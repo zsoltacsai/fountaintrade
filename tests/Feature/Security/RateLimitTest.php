@@ -106,6 +106,7 @@ final class RateLimitTest extends TestCase
 
     public function test_invitation_send_attempts_are_limited_per_actor(): void
     {
+        $this->enableFeature('core.invitations');
         $user = User::factory()->create();
 
         $this->attempt(10, fn () => $this->actingAs($user)->postJson(route('core.invitations.store'), []))

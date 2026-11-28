@@ -6,6 +6,12 @@
     "provides": [],
     "permissions": [],
     "plans": [],
+    "features": {
+        "core.invitations": {
+            "description": "Tenant invitation management pages for tenant members.",
+            "since": "2.0.0"
+        }
+    },
     "providers": [
         "FountainTrade\\Core\\Providers\\CoreServiceProvider"
     ]
