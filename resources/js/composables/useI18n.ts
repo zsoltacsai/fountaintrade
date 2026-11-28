@@ -10,7 +10,7 @@ import {
     formatDateTime,
     formatNumber,
 } from '@/lib/intl';
-import type { LocaleOption } from '@/types';
+import type { LocaleOption, MoneyValue } from '@/types';
 
 export type UseI18nReturn = {
     t: (key: string, params?: TranslationParams) => string;
@@ -22,11 +22,7 @@ export type UseI18nReturn = {
         value: number | string,
         options?: Intl.NumberFormatOptions,
     ) => string;
-    formatCurrency: (
-        minorAmount: number,
-        currency: string,
-        fractionDigits?: number,
-    ) => string;
+    formatCurrency: (money: MoneyValue) => string;
     formatDate: (
         value: Date | string | number,
         options?: Intl.DateTimeFormatOptions,
@@ -77,13 +73,7 @@ export function useI18n(): UseI18nReturn {
         switchLocale,
         formatNumber: (value, options) =>
             formatNumber(value, intlLocale.value, options),
-        formatCurrency: (minorAmount, currency, fractionDigits) =>
-            formatCurrency(
-                minorAmount,
-                currency,
-                intlLocale.value,
-                fractionDigits,
-            ),
+        formatCurrency: (money) => formatCurrency(money, intlLocale.value),
         formatDate: (value, options) =>
             formatDate(value, intlLocale.value, options),
         formatDateTime: (value, options) =>

@@ -15,3 +15,9 @@ export type I18nSharedProps = {
     intlLocale: string;
     locales: LocaleOption[];
 };
+
+export type MoneyValue = {
+    amount: number | string | bigint;
+    currency: string;
+    fractionDigits: number;
+};

@@ -293,13 +293,14 @@ final readonly class Money implements JsonSerializable, Stringable
     }
 
     /**
-     * @return array{amount: int, currency: string}
+     * @return array{amount: int, currency: string, fractionDigits: non-negative-int}
      */
     public function jsonSerialize(): array
     {
         return [
             'amount' => $this->amount,
             'currency' => $this->currency->code,
+            'fractionDigits' => $this->currency->fractionDigits,
         ];
     }
 

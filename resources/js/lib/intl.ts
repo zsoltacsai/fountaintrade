@@ -1,46 +1,4 @@
-const ZERO_DECIMAL_CURRENCIES = new Set([
-    'BIF',
-    'CLP',
-    'DJF',
-    'GNF',
-    'HUF',
-    'ISK',
-    'JPY',
-    'KMF',
-    'KRW',
-    'PYG',
-    'RWF',
-    'UGX',
-    'VND',
-    'VUV',
-    'XAF',
-    'XOF',
-    'XPF',
-]);
-
-const THREE_DECIMAL_CURRENCIES = new Set([
-    'BHD',
-    'IQD',
-    'JOD',
-    'KWD',
-    'LYD',
-    'OMR',
-    'TND',
-]);
-
-export function currencyFractionDigits(currencyCode: string): number {
-    const code = currencyCode.toUpperCase();
-
-    if (ZERO_DECIMAL_CURRENCIES.has(code)) {
-        return 0;
-    }
-
-    if (THREE_DECIMAL_CURRENCIES.has(code)) {
-        return 3;
-    }
-
-    return 2;
-}
+import type { MoneyValue } from '@/types';
 
 export function formatNumber(
     value: number | string,
@@ -56,22 +14,33 @@ export function formatNumber(
     return new Intl.NumberFormat(intlLocale, options).format(numeric);
 }
 
-export function formatCurrency(
-    minorAmount: number,
-    currency: string,
-    intlLocale: string,
-    fractionDigits?: number,
+export function minorToDecimalString(
+    minorAmount: number | string | bigint,
+    fractionDigits: number,
 ): string {
-    const code = currency.toUpperCase();
-    const digits = fractionDigits ?? currencyFractionDigits(code);
-    const majorAmount = minorAmount / 10 ** digits;
+    const minor = BigInt(minorAmount);
+    const isNegative = minor < 0n;
+    const digits = (isNegative ? -minor : minor)
+        .toString()
+        .padStart(fractionDigits + 1, '0');
+    const sign = isNegative ? '-' : '';
+
+    if (fractionDigits === 0) {
+        return `${sign}${digits}`;
+    }
+
+    return `${sign}${digits.slice(0, -fractionDigits)}.${digits.slice(-fractionDigits)}`;
+}
+
+export function formatCurrency(money: MoneyValue, intlLocale: string): string {
+    const decimal = minorToDecimalString(money.amount, money.fractionDigits);
 
     return new Intl.NumberFormat(intlLocale, {
         style: 'currency',
-        currency: code,
-        minimumFractionDigits: digits,
-        maximumFractionDigits: digits,
-    }).format(majorAmount);
+        currency: money.currency,
+        minimumFractionDigits: money.fractionDigits,
+        maximumFractionDigits: money.fractionDigits,
+    }).format(decimal as Intl.StringNumericLiteral);
 }
 
 export function formatDate(
