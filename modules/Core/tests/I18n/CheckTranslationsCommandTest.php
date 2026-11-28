@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Core\Tests\I18n;
+
+use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
+use FountainTrade\Core\Contracts\I18n\TranslationCatalog;
+use FountainTrade\Core\I18n\FileTranslationCatalog;
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Testing\PendingCommand;
+use Tests\TestCase;
+
+final class CheckTranslationsCommandTest extends TestCase
+{
+    private string $tempDir;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->tempDir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'ft-i18n-test-'.uniqid();
+        (new Filesystem)->makeDirectory($this->tempDir, 0755, true);
+    }
+
+    protected function tearDown(): void
+    {
+        (new Filesystem)->deleteDirectory($this->tempDir);
+
+        parent::tearDown();
+    }
+
+    public function test_command_succeeds_for_application_translations(): void
+    {
+        $command = $this->artisan('ft:i18n:check');
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command->assertExitCode(0);
+    }
+
+    public function test_audit_succeeds_when_all_keys_match_across_locales(): void
+    {
+        $this->seedFixtureTree(
+            enJson: ['common.save' => 'Save'],
+            huJson: ['common.save' => 'Mentés'],
+            enModulePhp: ['greet' => 'Hello'],
+            huModulePhp: ['greet' => 'Szia'],
+            vueSource: '<template><button>{{ t("common.save") }}</button></template>',
+            phpSource: '<?php echo __("demo::messages.greet");',
+        );
+
+        $catalog = $this->makeCatalog();
+        $result = $catalog->audit(['en', 'hu']);
+
+        $this->assertTrue($result->isValid());
+        $this->assertSame(['en' => [], 'hu' => []], $result->missingByLocale);
+        $this->assertSame([], $result->untranslatedReferences);
+    }
+
+    public function test_audit_and_command_fail_when_key_is_missing_in_one_locale(): void
+    {
+        $this->seedFixtureTree(
+            enJson: ['common.save' => 'Save', 'common.only_en' => 'Only EN'],
+            huJson: ['common.save' => 'Mentés'],
+            enModulePhp: ['greet' => 'Hello'],
+            huModulePhp: ['greet' => 'Szia', 'only_hu' => 'Csak HU'],
+        );
+
+        $catalog = $this->makeCatalog();
+        $result = $catalog->audit(['en', 'hu']);
+
+        $this->assertFalse($result->isValid());
+        $this->assertSame(['demo::messages.only_hu'], $result->missingByLocale['en']);
+        $this->assertSame(['common.only_en'], $result->missingByLocale['hu']);
+
+        $this->app->instance(TranslationCatalog::class, $catalog);
+
+        $command = $this->artisan('ft:i18n:check');
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command
+            ->expectsOutputToContain('common.only_en')
+            ->expectsOutputToContain('demo::messages.only_hu')
+            ->assertExitCode(1);
+    }
+
+    public function test_audit_fails_when_source_references_an_undefined_key(): void
+    {
+        $this->seedFixtureTree(
+            enJson: ['common.save' => 'Save'],
+            huJson: ['common.save' => 'Mentés'],
+            enModulePhp: ['greet' => 'Hello'],
+            huModulePhp: ['greet' => 'Szia'],
+            vueSource: '<template><span>{{ t("common.missing_in_both") }}</span></template>',
+            phpSource: '<?php echo __("demo::messages.missing_php");',
+        );
+
+        $catalog = $this->makeCatalog();
+        $result = $catalog->audit(['en', 'hu']);
+
+        $this->assertFalse($result->isValid());
+        $this->assertSame(['common.missing_in_both', 'demo::messages.missing_php'], $result->untranslatedReferences);
+    }
+
+    private function makeCatalog(): FileTranslationCatalog
+    {
+        return new FileTranslationCatalog(
+            locales: $this->app->make(LocaleRegistry::class),
+            rootLangPath: $this->tempDir.DIRECTORY_SEPARATOR.'lang',
+            modulesPath: $this->tempDir.DIRECTORY_SEPARATOR.'modules',
+            scanPaths: [$this->tempDir.DIRECTORY_SEPARATOR.'src'],
+        );
+    }
+
+    /**
+     * @param  array<string, string>  $enJson
+     * @param  array<string, string>  $huJson
+     * @param  array<string, string>  $enModulePhp
+     * @param  array<string, string>  $huModulePhp
+     */
+    private function seedFixtureTree(
+        array $enJson,
+        array $huJson,
+        array $enModulePhp,
+        array $huModulePhp,
+        string $vueSource = '',
+        string $phpSource = '',
+    ): void {
+        $fs = new Filesystem;
+        $fs->makeDirectory($this->tempDir.'/lang', 0755, true);
+        $fs->makeDirectory($this->tempDir.'/modules/Demo/lang/en', 0755, true);
+        $fs->makeDirectory($this->tempDir.'/modules/Demo/lang/hu', 0755, true);
+        $fs->makeDirectory($this->tempDir.'/src', 0755, true);
+
+        $fs->put($this->tempDir.'/lang/en.json', json_encode($enJson, JSON_THROW_ON_ERROR));
+        $fs->put($this->tempDir.'/lang/hu.json', json_encode($huJson, JSON_THROW_ON_ERROR));
+        $fs->put($this->tempDir.'/modules/Demo/module.json', json_encode(['name' => 'demo', 'version' => '2.0.0'], JSON_THROW_ON_ERROR));
+        $fs->put($this->tempDir.'/modules/Demo/lang/en/messages.php', "<?php\nreturn ".var_export($enModulePhp, true).";\n");
+        $fs->put($this->tempDir.'/modules/Demo/lang/hu/messages.php', "<?php\nreturn ".var_export($huModulePhp, true).";\n");
+
+        if ($vueSource !== '') {
+            $fs->put($this->tempDir.'/src/App.vue', $vueSource);
+        }
+
+        if ($phpSource !== '') {
+            $fs->put($this->tempDir.'/src/Sample.php', $phpSource);
+        }
+    }
+}

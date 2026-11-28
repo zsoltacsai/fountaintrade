@@ -34,6 +34,8 @@ lint() {
     php_dependencies
     section 'pint --test'
     vendor/bin/pint --test
+    section 'i18n translation keys'
+    php artisan ft:i18n:check --no-interaction
     if [ -n "${FT_RELEASE_TAG:-}" ]; then
         section "release manifest lists ${FT_RELEASE_TAG}"
         php artisan ft:release:manifest "${FT_RELEASE_TAG}" --check --no-interaction

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Core\Providers;
 
+use FountainTrade\Core\Console\Commands\CheckTranslations;
 use FountainTrade\Core\Console\Commands\DisableFeatureFlag;
 use FountainTrade\Core\Console\Commands\EnableFeatureFlag;
 use FountainTrade\Core\Console\Commands\ListFeatureFlags;
@@ -13,6 +14,10 @@ use FountainTrade\Core\Contracts\Countries\CountryRepository;
 use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Features\ManagesFeatureFlags;
+use FountainTrade\Core\Contracts\I18n\IntlFormatter;
+use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
+use FountainTrade\Core\Contracts\I18n\LocaleResolver;
+use FountainTrade\Core\Contracts\I18n\TranslationCatalog;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Vat\VatCalculator;
@@ -23,6 +28,10 @@ use FountainTrade\Core\Features\FeatureCatalog;
 use FountainTrade\Core\Features\FeatureFlagService;
 use FountainTrade\Core\Features\FeatureValueRepository;
 use FountainTrade\Core\Http\Middleware\EnsureFeatureIsActive;
+use FountainTrade\Core\I18n\ConfigLocaleRegistry;
+use FountainTrade\Core\I18n\FileTranslationCatalog;
+use FountainTrade\Core\I18n\PhpIntlFormatter;
+use FountainTrade\Core\I18n\RequestLocaleResolver;
 use FountainTrade\Core\Listeners\LogFeatureFlagChange;
 use FountainTrade\Core\Tenancy\CurrentTenantContext;
 use FountainTrade\Core\Tenancy\TenantQueuePayloadHook;
@@ -71,11 +80,16 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(CountryRepository::class, EloquentCountryRepository::class);
         $this->app->singleton(VatRateResolver::class, EloquentVatRateResolver::class);
         $this->app->singleton(VatCalculator::class, VatCalculatorService::class);
+        $this->app->singleton(LocaleRegistry::class, ConfigLocaleRegistry::class);
+        $this->app->singleton(IntlFormatter::class, PhpIntlFormatter::class);
+        $this->app->singleton(TranslationCatalog::class, FileTranslationCatalog::class);
+        $this->app->scoped(LocaleResolver::class, RequestLocaleResolver::class);
     }
 
     public function boot(): void
     {
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
+        $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'core');
 
         Event::listen(FeatureFlagChanged::class, LogFeatureFlagChange::class);
 
@@ -97,6 +111,7 @@ final class CoreServiceProvider extends ServiceProvider
                 DisableFeatureFlag::class,
                 PurgeFeatureFlags::class,
                 SeedReferenceData::class,
+                CheckTranslations::class,
             ]);
         }
     }
