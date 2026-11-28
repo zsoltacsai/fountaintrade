@@ -113,6 +113,9 @@ final class OnlineSchema
 
     private static function connection(?string $connection): Connection
     {
-        return DB::connection($connection);
+        $database = DB::connection($connection);
+        $database->getSchemaBuilder();
+
+        return $database;
     }
 }
