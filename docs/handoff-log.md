@@ -22,6 +22,11 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Nincs kipróbálva:
   - valódi Redis sor-driverrel (`QUEUE_CONNECTION=redis`) futó külön `worker` konténerben (tesztben `sync` és `database` sor `queue:work --once`-szal);
   - `schedule:work` külön konténerben futó cronnal (tesztben `ScheduledEvent::run()` és `forEachTenant()`).
+- QA-review javítások (PR #15):
+  - `Queue::createPayloadUsing()` egyszeri regisztrálása `TenantQueuePayloadHook` segítségével (nem fűz hozzá többszöri `boot()`-nál, nem fogja a `$app`-ot), `TenantQueuePropagator::registerListeners()` egyszeri figyelő-kötéssel, és kontextus nélkül determinisztikus `['tenant_id' => null]` payload;
+  - `BelongsToTenant::creating` aktív `TenantContext` hiányában akkor is `MissingTenantContext` kivételt dob, ha kézzel adtak meg `tenant_id`-t (`forTenant()` használata kötelező);
+  - `ScheduledEvent::forTenant()` alprocesszes `Schedule::command()` eseményre `LogicException`-t dob (csak in-process `Schedule::call()`/`Schedule::job()` támogatott), dokumentálva a `CoreServiceProvider`-ben, `modules/Core/AGENTS.md`-ben és az `ft-tenancy` skillben;
+  - regressziós tesztek (`BelongsToTenantTest`, `TenantBackgroundWorkTest`), `boost:update` és `docker compose run --rm -T ci` újrafuttatva: minden lépés zöld (`pint`: 198 fájl, `phpstan` + `phpat`: 0 hiba, `phpunit`: 393 teszt, 1529 assertion, `bats`: 89 eset).
 - Következő: 1.2 felhasználók/belépés (Fortify), 1.3 szerepkörök/jogosultságok, 1.4 belépés utáni bérlőválasztás.
 
 ### 2026-11-28, Claude (Claude Code), 0.14 feature flag rendszer a Core-ban

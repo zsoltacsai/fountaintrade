@@ -14,7 +14,7 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 ## Jelenlegi állapot (2.0.0, fejlesztés alatt)
 
 - Váz: `module.json`, `composer.json` (`fountaintrade/module-core`, path-csomag), `src/Providers/CoreServiceProvider.php`, `tests/CoreModuleTest.php`.
-- Bérlőkezelés (1.1, `src/Tenancy`, `src/Models/Tenant.php`, `src/Contracts/Tenancy`): `tenants` tábla (alapértelmezett `HU`/`HUF`, egyedi/generált `slug`, `status`, `settings`, `secrets` `encrypted:array` casttal és `$hidden` védelemmel, `SoftDeletes`); `CurrentTenantContext` (`TenantContext` és `ManagesTenantContext` kötése `CoreServiceProvider`-ben); `BelongsToTenant` trait + `TenantScope` (kontextus nélküli olvasás/írás `MissingTenantContext` kivétellel tiltott, `creating`/`updating`/`deleting` őrök, `withoutTenantScope()`, `forTenant()`); sorfeladat- és ütemező-terjesztés (`TenantQueuePropagator`, `TenantAware`, `ManagesTenantContext::forEachTenant()`, `ScheduledEvent::forTenant()`).
+- Bérlőkezelés (1.1, `src/Tenancy`, `src/Models/Tenant.php`, `src/Contracts/Tenancy`): `tenants` tábla (alapértelmezett `HU`/`HUF`, egyedi/generált `slug`, `status`, `settings`, `secrets` `encrypted:array` casttal és `$hidden` védelemmel, `SoftDeletes`); `CurrentTenantContext` (`TenantContext` és `ManagesTenantContext` kötése `CoreServiceProvider`-ben); `BelongsToTenant` trait + `TenantScope` (kontextus nélküli olvasás és létrehozás — kézi `tenant_id` megadással is — `MissingTenantContext` kivételt dob, `creating`/`updating`/`deleting` őrök, `withoutTenantScope()`, `forTenant()`); sorfeladat- és ütemező-terjesztés (`TenantQueuePropagator`, `TenantQueuePayloadHook`, `TenantAware`, `ManagesTenantContext::forEachTenant()`, `ScheduledEvent::forTenant()` — utóbbi csak in-process `Schedule::call()`/`Schedule::job()` feladatokra érvényes, `Schedule::command()` alprocesszre `LogicException`-t dob).
 - Feature flagek (0.14, `src/Features`, leírás: `ft-feature-flags` skill): definíció a modulok `module.json` `features` kulcsában, érték a `core_feature_flags` táblában (platform, bérlő, felhasználó), Redis-cache hatókörönként; `feature:` route-middleware (kikapcsolva 404, a hitelesítés előtt), `features` Inertia shared prop, `RequiresFeature` job-middleware, `whenFeatureActive` ütemező-makró, `ft:flag:list|enable|disable|purge`.
 - A modult az `App\Modules\ModuleManager` olvassa fel a `module.json`-ból, ellenőrzi, és regisztrálja a `providers` listában szereplő szolgáltatót.
 
@@ -64,6 +64,10 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 ## Átadási napló
 
 Újabb bejegyzés kerüljön legfelülre.
+
+### 2026-11-28, Core 1.1 QA-review javítások (PR #15)
+- Javítva: `TenantQueuePayloadHook` egyszeri `Queue::createPayloadUsing` regisztráció (dinamikus `app()` feloldással, determinisztikus `'tenant_id' => null` kulccsal) és egyszeri figyelő-kötés (`TenantQueuePropagator::registerListeners`); `BelongsToTenant::creating` aktív `TenantContext` nélkül kézi `tenant_id`-nál is `MissingTenantContext`-et dob; `ScheduledEvent::forTenant()` `Schedule::command()` eseményre `LogicException`-t dob és dokumentálva lett.
+- Kipróbálva: `docker compose run --rm -T ci` zöld (393 PHP-teszt, 1529 assertion; 89 bats; Pint 198 fájl, Larastan + phpat 0 hiba, frontend).
 
 ### 2026-11-28, Core 1.1 bérlőkezelés alap
 - Készült: lásd „Jelenlegi állapot”, „Nyilvános szerződések”; migráció: `2026_11_28_150000_create_tenants_table` (expand); `Tenant` modell (`encrypted:array` secrets, `SoftDeletes`), `CurrentTenantContext`, `ManagesTenantContext`, `BelongsToTenant`, `TenantScope`, `MissingTenantContext`, `TenantAware`, `TenantQueuePropagator`, `ScheduledEvent::forTenant()`.

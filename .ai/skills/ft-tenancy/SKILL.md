@@ -45,9 +45,9 @@ Az egyediség bérlőn belül értendő: `$table->unique(['tenant_id', 'sku']);`
 
 ## Sorfeladat, ütemezett feladat, esemény
 
-- A `CoreServiceProvider` által regisztrált `TenantQueuePropagator` a `Queue::createPayloadUsing()` és a `JobProcessing` / `JobAttempted` események segítségével automatikusan továbbítja a `tenant_id`-t a sorba tett feladatoknál, beállítja a futás idejére, majd LIFO-sorrendben visszaállítja az előző kontextust.
+- A `CoreServiceProvider` által regisztrált `TenantQueuePropagator` és `TenantQueuePayloadHook` a `Queue::createPayloadUsing()` és a `JobProcessing` / `JobAttempted` események segítségével továbbítja és determinisztikusan kezeli a `tenant_id` kulcsot (`null`-lal felülírva, ha nincs aktív bérlő), beállítja a futás idejére, majd LIFO-sorrendben visszaállítja az előző kontextust.
 - Ha a feladat bérlő-kontextuson kívülről indul egy adott bérlőre, valósítsa meg a `FountainTrade\Core\Contracts\Tenancy\TenantAware` interfészt (`tenantId(): int|string|null`).
-- Ütemezett feladat bérlőnként fut: `app(ManagesTenantContext::class)->forEachTenant(function (string $tenantId): void { ... })` vagy egyedi feladatra `->forTenant($tenantId)` makró (`ScheduledEvent`); bérlő nélküli lekérdezés bérlői táblán nem futhat (`MissingTenantContext`).
+- Ütemezett feladat bérlőnként fut: `app(ManagesTenantContext::class)->forEachTenant(function (string $tenantId): void { ... })` vagy egyedi in-process (`Schedule::call()` / `Schedule::job()`) feladatra `->forTenant($tenantId)` makró (`ScheduledEvent`); alprocesszes `Schedule::command()` eseményre a `forTenant()` `LogicException`-t dob. Bérlő nélküli lekérdezés és rekordlétrehozás (kézi `tenant_id`-val is) bérlői táblán nem futhat (`MissingTenantContext`; seeder/admin mentéshez `forTenant()` kell).
 - A bérlői eseményekben (`Events`) legyen `tenantId` mező.
 
 ## Fájl és cache
