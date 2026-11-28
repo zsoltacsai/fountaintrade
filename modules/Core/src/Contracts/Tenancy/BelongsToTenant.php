@@ -17,15 +17,12 @@ trait BelongsToTenant
         static::creating(static function (Model $model): void {
             $column = self::tenantColumnFor($model);
             $currentTenantId = app(TenantContext::class)->currentTenantId();
-            $existing = $model->getAttribute($column);
 
             if ($currentTenantId === null || $currentTenantId === '') {
-                if ($existing === null || $existing === '') {
-                    throw MissingTenantContext::forModel($model::class);
-                }
-
-                return;
+                throw MissingTenantContext::forModel($model::class);
             }
+
+            $existing = $model->getAttribute($column);
 
             if ($existing !== null && $existing !== '' && (is_int($existing) || is_string($existing)) && (string) $existing !== $currentTenantId) {
                 throw MissingTenantContext::mismatchedTenant($model::class, $currentTenantId, (string) $existing);

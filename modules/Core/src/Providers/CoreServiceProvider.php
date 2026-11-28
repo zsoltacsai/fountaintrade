@@ -20,18 +20,19 @@ use FountainTrade\Core\Features\FeatureValueRepository;
 use FountainTrade\Core\Http\Middleware\EnsureFeatureIsActive;
 use FountainTrade\Core\Listeners\LogFeatureFlagChange;
 use FountainTrade\Core\Tenancy\CurrentTenantContext;
+use FountainTrade\Core\Tenancy\TenantQueuePayloadHook;
 use FountainTrade\Core\Tenancy\TenantQueuePropagator;
 use Illuminate\Cache\CacheManager;
+use Illuminate\Console\Scheduling\CallbackEvent;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\DatabaseManager;
-use Illuminate\Queue\Events\JobAttempted;
-use Illuminate\Queue\Events\JobProcessing;
-use Illuminate\Queue\Queue;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use LogicException;
 
 final class CoreServiceProvider extends ServiceProvider
 {
@@ -75,16 +76,7 @@ final class CoreServiceProvider extends ServiceProvider
             return $this->when(static fn (): bool => app(FeatureFlags::class)->active($flag, FeatureContext::platform()));
         });
 
-        ScheduledEvent::macro('forTenant', function (int|string $tenantId): ScheduledEvent {
-            return $this
-                ->before(static function () use ($tenantId): void {
-                    app(CurrentTenantContext::class)->push($tenantId);
-                })
-                ->after(static function (): void {
-                    app(CurrentTenantContext::class)->pop();
-                });
-        });
-
+        $this->registerScheduleTenantMacro();
         $this->registerQueueTenantPropagation();
 
         if ($this->app->runningInConsole()) {
@@ -97,18 +89,32 @@ final class CoreServiceProvider extends ServiceProvider
         }
     }
 
+    /**
+     * Registers ScheduledEvent::forTenant() for in-process CallbackEvent tasks (Schedule::call / Schedule::job).
+     */
+    private function registerScheduleTenantMacro(): void
+    {
+        ScheduledEvent::macro('forTenant', function (int|string $tenantId): ScheduledEvent {
+            if (! $this instanceof CallbackEvent) {
+                throw new LogicException('ScheduledEvent::forTenant() only supports in-process Schedule::call() and Schedule::job() events.');
+            }
+
+            return $this
+                ->before(static function () use ($tenantId): void {
+                    app(CurrentTenantContext::class)->push($tenantId);
+                })
+                ->after(static function (): void {
+                    app(CurrentTenantContext::class)->pop();
+                });
+        });
+    }
+
     private function registerQueueTenantPropagation(): void
     {
-        $app = $this->app;
+        TenantQueuePayloadHook::register();
 
-        Queue::createPayloadUsing(static fn (?string $connection, ?string $queue, array $payload): array => $app->make(TenantQueuePropagator::class)->payload($connection, $queue, $payload));
-
-        Event::listen(JobProcessing::class, static function (JobProcessing $event) use ($app): void {
-            $app->make(TenantQueuePropagator::class)->beforeJob($event);
-        });
-
-        Event::listen(JobAttempted::class, static function (JobAttempted $event) use ($app): void {
-            $app->make(TenantQueuePropagator::class)->afterJob($event);
-        });
+        $this->app->make(TenantQueuePropagator::class)->registerListeners(
+            $this->app->make(Dispatcher::class),
+        );
     }
 }

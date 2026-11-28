@@ -8,6 +8,7 @@ use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantAware;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Queue\Events\JobAttempted;
 use Illuminate\Queue\Events\JobProcessing;
 
@@ -18,9 +19,28 @@ final class TenantQueuePropagator
     /** @var list<string|null> */
     private array $stack = [];
 
+    private bool $listenersRegistered = false;
+
     public function __construct(
         private readonly Container $container,
     ) {}
+
+    public function registerListeners(Dispatcher $events): void
+    {
+        if ($this->listenersRegistered) {
+            return;
+        }
+
+        $this->listenersRegistered = true;
+
+        $events->listen(JobProcessing::class, function (JobProcessing $event): void {
+            $this->beforeJob($event);
+        });
+
+        $events->listen(JobAttempted::class, function (JobAttempted $event): void {
+            $this->afterJob($event);
+        });
+    }
 
     /**
      * @param  array<string, mixed>  $payload
@@ -38,7 +58,7 @@ final class TenantQueuePropagator
         }
 
         if ($tenantId === null || (string) $tenantId === '') {
-            return [];
+            return [self::PAYLOAD_KEY => null];
         }
 
         return [self::PAYLOAD_KEY => (string) $tenantId];
