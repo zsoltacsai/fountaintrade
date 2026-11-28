@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantStatus;
 use FountainTrade\Core\Models\Tenant;
+use FountainTrade\Core\Providers\CoreServiceProvider;
 use FountainTrade\Core\Tests\Tenancy\Fixtures\ExplicitTenantJob;
 use FountainTrade\Core\Tests\Tenancy\Fixtures\TenantRecordingJob;
 use FountainTrade\Core\Tests\Tenancy\Fixtures\TenantScopedNote;
@@ -18,6 +19,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use LogicException;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -224,5 +226,59 @@ final class TenantBackgroundWorkTest extends TestCase
             'tenant' => (string) $trial->id,
             'notes' => ['Trial Note'],
         ], $scheduledNotes);
+    }
+
+    public function test_scheduler_for_tenant_rejects_subprocess_command_events(): void
+    {
+        $this->expectException(LogicException::class);
+
+        $this->app->make(Schedule::class)->command('about')->forTenant(1);
+    }
+
+    public function test_repeated_boot_does_not_duplicate_hooks_or_leak_prior_tenant_into_contextless_jobs(): void
+    {
+        $provider = $this->app->getProvider(CoreServiceProvider::class);
+        $this->assertInstanceOf(CoreServiceProvider::class, $provider);
+
+        $provider->boot();
+        $provider->boot();
+
+        $tenant = Tenant::create(['name' => 'Tenant A']);
+        $manager = $this->app->make(ManagesTenantContext::class);
+        $context = $this->app->make(TenantContext::class);
+
+        config(['queue.default' => 'database']);
+
+        $manager->runAs($tenant->id, static function (): void {
+            TenantRecordingJob::dispatch(createTitle: 'Scoped');
+        });
+
+        $this->assertNull($context->currentTenantId());
+
+        TenantRecordingJob::dispatch();
+
+        /** @var list<string> $rawPayloads */
+        $rawPayloads = DB::table('jobs')->orderBy('id')->pluck('payload')->all();
+        $this->assertCount(2, $rawPayloads);
+
+        $firstPayload = json_decode($rawPayloads[0], true, 16, JSON_THROW_ON_ERROR);
+        $secondPayload = json_decode($rawPayloads[1], true, 16, JSON_THROW_ON_ERROR);
+
+        $this->assertIsArray($firstPayload);
+        $this->assertIsArray($secondPayload);
+        $this->assertSame((string) $tenant->id, $firstPayload['tenant_id'] ?? null);
+        $this->assertArrayHasKey('tenant_id', $secondPayload);
+        $this->assertNull($secondPayload['tenant_id']);
+
+        config(['queue.default' => 'sync']);
+        TenantScopedNote::forTenant($tenant, fn (): TenantScopedNote => TenantScopedNote::create(['title' => 'Alpha']));
+
+        $manager->runAs($tenant->id, static function (): void {
+            TenantRecordingJob::dispatch();
+        });
+
+        $this->assertNull($context->currentTenantId());
+        $this->expectException(MissingTenantContext::class);
+        TenantRecordingJob::dispatch();
     }
 }

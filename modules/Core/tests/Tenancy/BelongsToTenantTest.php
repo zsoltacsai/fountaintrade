@@ -142,6 +142,12 @@ final class BelongsToTenantTest extends TestCase
             $this->fail('Creating without a tenant context must throw MissingTenantContext.');
         } catch (MissingTenantContext) {
         }
+
+        $manual = new TenantScopedNote(['title' => 'Manual without context']);
+        $manual->tenant_id = $tenant->id;
+
+        $this->assertThrowsMissingTenantContext(static fn (): bool => $manual->save());
+        $this->assertSame(1, TenantScopedNote::withoutTenantScope()->count());
     }
 
     public function test_cross_tenant_explicit_tenant_id_or_mutation_is_blocked(): void
