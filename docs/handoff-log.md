@@ -4,6 +4,25 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-28, Claude (Claude Code), 0.12 kék-zöld telepítő automatikus visszalépéssel
+- Készült (részletek: `docs/deploy.md`):
+  - `/health/live` és `/health/ready` (adatbázis, Redis, tároló, migrációk, sor), csak belső hálózatról vagy `X-Health-Token`-nel, különben 404; a válaszban csak `ok`/`fail`. `TrustProxies` a magánhálózatokra (`TRUSTED_PROXIES`), így az edge mögül is a valódi kliens címe látszik (a rate limit is ezt használja);
+  - parancsok: `ft:migrate` (a függő migrációkat `pretend`-del elemzi, destruktív DDL-nél egyet sem futtat, kód 3), `ft:smoke`, `ft:queue:idle`;
+  - image: prod entrypoint (config/route/view cache, migráció nélkül), OCI-címkék (`version`, `io.fountaintrade.min-upgrade-from`, a „kiadási manifest”); a dev image-ben shellcheck 0.11.0 és bats 1.13.0;
+  - `compose.prod.yaml`: `blue`/`green` profil (`app`, `web`, `worker`, `scheduler`), `edge` (nginx 1.30.8, reload az átváltáshoz), hálózatok színenként;
+  - `ops/deploy/ft-deploy` (bash): `install`, `deploy`, `rollback`, `status`; zár, állapotgép, JSON-soros napló, előellenőrzés, mentés-horog (`hooks/backup-mariadb.sh`), automatikus visszalépés, megszakadt futás helyreállítása; cosign és húzás kapcsolóval;
+  - CI: új `deploy` job (shellcheck, bats), a `CI Gate` ötre vár; `docker/ci/run.sh deploy`;
+  - `ops/deploy-sim/`: dind-alapú szimulált VPS, registry, S3, k6, `e2e.sh`.
+- Javítva menet közben: a `prod` image build a 0.10 óta elbukott (a `wayfinder:generate` és a `package:discover` `.env` nélkül `production`-ként bootolt, és a `ProductionConfigurationGuard` megállította); a build-lépések most `APP_ENV=build`-del futnak. A web-nginx `fastcgi_connect_timeout 3s` (kiesett php-fpm esetén 30 s lógás helyett gyors 504).
+- Kipróbálva:
+  - PHP: 49 új teszt (`tests/Feature/Health`, `tests/Feature/Deploy`) MariaDB-n zöld; Pint, Larastan hibátlan;
+  - bats: 31 eset zöld a dev image-ben; shellcheck hibátlan; actionlint hibátlan;
+  - e2e kétszer végigfuttatva a B16-on; a második futás számai (`docs/deploy.md` 5. pont): v1→v2 forgalom alatt 916 kérés, 0 hibás; hibás ready (v3): visszalépés, 898 kérés, 0 hibás, mind a v2-n; megfigyelési ablakban elbukó v3: visszalépés, 753 kérésből 127 hibás (504/502), 33 eldobott iteráció; elbukó mentés: 3, semmi nem indult; destruktív migráció: 3-as kód a `ft:migrate`-ből, visszalépés, az oszlop megmaradt; régebbi és közbenső verziót átugró kiadás: 3; második install: 3; párhuzamos deploy és rollback: 4; kézi rollback forgalom alatt: 878 kérés, 0 hibás;
+  - a szimuláció konténerei, hálózata, volume-jai és image-ei törölve (`e2e.sh down`, ellenőrizve).
+  - `docker compose run --rm ci`: minden lépés zöld, 197 PHP-teszt (872 assertion; előtte 148), 31 bats-eset, kilépési kód 0. Az első futásban a `vp check` a `k6/traffic.js` formázását kifogásolta, `vp check --fix` után zöld. A GitHub-futás eredménye a PR-ben.
+- Nincs kipróbálva: valódi VPS, systemd, TLS, DNS, GHCR privát tokennel, cosign valódi aláírással, a mentés visszaállítása (0.13), objektumtár-pillanatkép, értesítés sikertelen telepítésnél, valódi sorfeladatok az átváltás körül.
+- Következő: GHCR-kiadás workflow (tag, build, cosign, SBOM; `docs/deploy.md` 4. pont), 0.13 mentés és visszaállítási próba; a contract-migrációk (karbantartási móddal) módja; a wpcaregrid-eset leírása a tulajdonostól (26. pont 10.).
+
 ### 2026-11-28, Claude (Claude Code), 0.11 definition of done és elfogadási feltételek
 - Készült: `docs/definition-of-done.md` (tervezet, Zsolt jóváhagyására vár): PR-szintű DoD (P1–P15), modul- és funkciószintű (F1–F9), szakasz- és kiadásszintű (R1–R7), az elfogadási feltétel formája (Adott / Amikor / Akkor, ellenőrzőlista; minta: 1.1 és a kasszacsilingelés), kivételek (csak Zsolt, a PR-ben és a naplóban rögzítve), és a terv 0–2. szakaszának „Kész, ha” elemeire javaslatok (a terv nem változott). Új `.github/pull_request_template.md` (eddig nem volt). Hivatkozás: `AGENTS.md` (egy sor), `ft-handoff`, `ft-testing`.
 - Döntés kell (a PR-ben felsorolva): mi helyettesíti a staging-telepítést, amíg nincs staging; ki és mikor végzi a QA-review-t; mely ellenőrzések kerüljenek a CI-be (AI-hivatkozás, migráció oda-vissza, hiányzó fordítás); a 0.7 merge queue pótlása; feature flag a 0.14 előtt; a terheléses teszt küszöbe; a kasszacsilingelés jogosultsága.
