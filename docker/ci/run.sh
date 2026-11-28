@@ -48,6 +48,13 @@ tests() {
     php artisan test
 }
 
+deploy_scripts() {
+    section 'shellcheck (deployer, hooks, simulation)'
+    shellcheck -x -P ops/deploy ops/deploy/ft-deploy ops/deploy/hooks/*.sh ops/deploy/tests/stubs/* ops/deploy-sim/e2e.sh docker/php/entrypoint-prod.sh
+    section 'bats (deployer)'
+    bats ops/deploy/tests
+}
+
 frontend() {
     php_dependencies
     node_dependencies
@@ -65,14 +72,16 @@ run_step() {
         static) static_analysis ;;
         tests) tests ;;
         frontend) frontend ;;
+        deploy) deploy_scripts ;;
         all)
             lint
             static_analysis
             tests
             frontend
+            deploy_scripts
             ;;
         *)
-            printf 'Unknown CI step: %s (expected: lint, static, tests, frontend, all)\n' "$1" >&2
+            printf 'Unknown CI step: %s (expected: lint, static, tests, frontend, deploy, all)\n' "$1" >&2
             exit 64
             ;;
     esac

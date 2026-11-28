@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -u
+
+printf '%s\n' "$*" >>"$STUB_LOG"
+
+arguments=" $* "
+
+edge_active() {
+    local file=$FT_STATE_DIR/edge/active.conf color version
+    [[ -f $file ]] || return 1
+    color=$(sed -n 's/^ *server web-\([a-z]*\):80;/\1/p' "$file")
+    version=$(sed -n '/ft_active_version/,/}/s/^ *default "\(.*\)";/\1/p' "$file")
+    printf '%s %s' "$color" "$version"
+}
+
+for pattern in ${STUB_FAIL:-}; do
+    pattern=${pattern//+/ }
+    if [[ $arguments == *$pattern* ]]; then
+        exit 1
+    fi
+done
+
+case $arguments in
+    *" info "*)
+        exit 0
+        ;;
+    *" ps --all --quiet "* | *" volume ls --quiet "*)
+        printf '%s' "${STUB_EXISTING:-}"
+        exit 0
+        ;;
+    *" image inspect --format {{range .RepoDigests}}"*)
+        exit 0
+        ;;
+    *"org.opencontainers.image.version"*)
+        reference=${*: -1}
+        printf '%s\n' "${STUB_VERSION:-${reference##*:}}"
+        exit 0
+        ;;
+    *"io.fountaintrade.min-upgrade-from"*)
+        printf '%s\n' "${STUB_MIN_FROM:-<no value>}"
+        exit 0
+        ;;
+    *" exec -T edge wget -q -O - "*"/_edge/active"*)
+        edge_active
+        exit $?
+        ;;
+    *" exec -T edge wget "*"/health/ready"*)
+        active=$(edge_active) || exit 1
+        [[ -n ${STUB_BROKEN_COLOR:-} && $active == "$STUB_BROKEN_COLOR "* ]] && exit 1
+        exit 0
+        ;;
+    *" exec -T web-"*"/health/ready"*)
+        for service in ${STUB_UNREADY:-}; do
+            [[ $arguments == *" exec -T $service "* ]] && exit 1
+        done
+        exit 0
+        ;;
+    *" ft:queue:idle "*)
+        printf 'critical %s\n' "${STUB_QUEUE_RUNNING:-0}"
+        exit "${STUB_QUEUE_EXIT:-0}"
+        ;;
+    *" ft:migrate "*)
+        if [[ ${STUB_MIGRATE_EXIT:-0} == 3 ]]; then
+            printf 'Destructive migration refused\n  2026_11_28_110000_drop_sim_notes_body ... alter table drop\n'
+        fi
+        exit "${STUB_MIGRATE_EXIT:-0}"
+        ;;
+    *" ft:smoke "*)
+        exit "${STUB_SMOKE_EXIT:-0}"
+        ;;
+esac
+
+exit 0

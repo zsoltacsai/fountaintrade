@@ -121,10 +121,13 @@ A portok a `.env`-ben átállíthatók (`APP_PORT`, `FORWARD_DB_PORT`, `FORWARD_
 
 ## Éles környezet
 
-Az éles környezet külön fájl: `compose.prod.yaml` (a terv 26. pontja szerint nem azonos a helyivel). A titkok környezeti változóból jönnek (`APP_KEY`, `APP_URL`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `REDIS_PASSWORD`), mailpit, vite és objektumtár-konténer nincs benne. Az S3 kizárólag környezeti változóból jön, és ezek nélkül a Compose nem indul: `AWS_ENDPOINT`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`; nem kötelező: `AWS_USE_PATH_STYLE_ENDPOINT` (alapból `false`), `AWS_URL`, `FILESYSTEM_DISK` (alapból `s3`). Ez most csak váz: a kék-zöld telepítés, a mentés és a visszaállítás a 0.12–0.13. feladat.
+Az éles környezet külön fájl: `compose.prod.yaml` (a terv 26. pontja szerint nem azonos a helyivel). A titkok környezeti változóból jönnek (`APP_KEY`, `APP_URL`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `REDIS_PASSWORD`), mailpit, vite és objektumtár-konténer nincs benne. Az S3 kizárólag környezeti változóból jön, és ezek nélkül a Compose nem indul: `AWS_ENDPOINT`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`; nem kötelező: `AWS_USE_PATH_STYLE_ENDPOINT` (alapból `false`), `AWS_URL`, `FILESYSTEM_DISK` (alapból `s3`). A `compose.prod.yaml` kék és zöld színre bontott `app-*`, `web-*`, `worker-*`, `scheduler-*` szolgáltatásokat és egy `edge` proxyt tartalmaz; kézzel nem indítjuk, hanem a frissítő ügynök (`ops/deploy/ft-deploy`: `install`, `deploy`, `rollback`, `status`). A lépések, a deploy-napló és a szimulált környezet: [`docs/deploy.md`](docs/deploy.md). A mentés és a visszaállítás próbája a 0.13. feladat.
+
+Az éles image-ek (verziócímkével):
 
 ```sh
-docker compose -f compose.prod.yaml build
+docker build --target prod --build-arg FT_VERSION=2.0.1 -t fountaintrade-app:2.0.1 .
+docker build --target web --build-arg FT_VERSION=2.0.1 -t fountaintrade-web:2.0.1 .
 ```
 
 ## Modulok
