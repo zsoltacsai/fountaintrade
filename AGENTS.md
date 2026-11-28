@@ -119,7 +119,7 @@ A skill egy `SKILL.md` fájl (YAML front matter: `name`, `description`), amelyet
 |---|---|
 | [`ft-module-scaffold`](.ai/skills/ft-module-scaffold/SKILL.md) | új modul: mappaszerkezet, `module.json`, Composer path-csomag, provider, útvonal, fordítás, teszt, modul-`AGENTS.md` sablon |
 | [`ft-module-boundaries`](.ai/skills/ft-module-boundaries/SKILL.md) | más modul, az `App` réteg vagy közös esemény érintése; phpat-szabályok; szerződés-igény |
-| [`ft-tenancy`](.ai/skills/ft-tenancy/SKILL.md) | bérlői adat (`tenant_id`, `BelongsToTenant`, sorfeladat, fájl, elkülönítési teszt); **tervezett szabály**, a bérlőkezelés még nincs kész |
+| [`ft-tenancy`](.ai/skills/ft-tenancy/SKILL.md) | bérlői adat (`tenant_id`, `BelongsToTenant`, `TenantContext`, sorfeladat, fájl, elkülönítési teszt) |
 | [`ft-migrations`](.ai/skills/ft-migrations/SKILL.md) | migráció: modulonként, táblaelőtag, háromkiadásos expand–contract (contract mappa, `UnusedSince`, online DDL, átmásolás), MariaDB, utf8mb4 |
 | [`ft-i18n`](.ai/skills/ft-i18n/SKILL.md) | felhasználói szöveg, fordítás (en, hu), nyelvkód, `Intl` formázás |
 | [`ft-security`](.ai/skills/ft-security/SKILL.md) | vezérlő, űrlap, válasz, naplózás, titok, fájl, külső rendszer; biztonsági átnézés |
@@ -149,7 +149,7 @@ A szakmai skillek (`ft-money`, `ft-invoicing-provider`, `ft-nav` stb., a terv 20
 
 | Modul | Csomag | Verzió | Állapot | Felelős |
 |---|---|---|---|---|
-| Core | `fountaintrade/module-core` | 2.0.0 | váz; feature flagek (0.14) | Core ügynök (Contracts: Architekt) |
+| Core | `fountaintrade/module-core` | 2.0.0 | váz; feature flagek (0.14); bérlőkezelés alap (1.1) | Core ügynök (Contracts: Architekt) |
 
 ## Átadási napló
 

@@ -4,6 +4,26 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-28, Core 1.1 bérlőkezelés alap (tenants, BelongsToTenant, TenantContext)
+- Készült (részletek: `modules/Core/AGENTS.md`, `modules/Core/CHANGELOG.md`, `.ai/skills/ft-tenancy/SKILL.md`):
+  - `tenants` migráció (`modules/Core/database/migrations/2026_11_28_150000_create_tenants_table.php`, expand): `id`, `name`, `slug` (egyedi, max 191, automatikusan generált és ütközésmentesített), `country_code` (`HU`), `currency_code` (`HUF`), `status` (`active`/`trial`/`suspended`), `settings` (`json`), `secrets` (`mediumText`, `encrypted:array`), `timestamps`, `softDeletes`;
+  - `FountainTrade\Core\Models\Tenant` és `Contracts\Tenancy\TenantStatus` enum: alapértelmezett attribútumok (`HU`, `HUF`, `active`), `$hidden` a `secrets` mezőre (`secrets` nem `$fillable`), `setSecret()`/`secret()`/`hasSecret()`/`forgetSecret()` segédek `#[\SensitiveParameter]` jelöléssel;
+  - `CurrentTenantContext` (`TenantContext` és `ManagesTenantContext` szerződések): scoped kötés a `CoreServiceProvider`-ben (a `NoTenantContext` törölve), `currentTenantId()` alapból `null`, `exists()` a nem törölt `tenants` rekordokra szűr, `set()`/`clear()`/`push()`/`pop()`/`runAs()`/`forEachTenant()`;
+  - `Contracts\Tenancy\BelongsToTenant` trait, `TenantScope`, `MissingTenantContext`: minősített (`qualifyColumn`) `tenant_id` szűrés minden lekérdezésen; aktív kontextus nélkül `MissingTenantContext` kivételt dob (nem szivárogtat más bérlői adatot); `creating`/`updating`/`deleting` őrök az automatikus `tenant_id` kitöltésre és a kereszthivatkozás tiltására; `withoutTenantScope()` és `forTenant()` segédek;
+  - sorfeladat és ütemező terjesztése (`Tenancy\TenantQueuePropagator`, `Contracts\Tenancy\TenantAware`): `Queue::createPayloadUsing()` + `JobProcessing` / `JobAttempted` LIFO veremmel visszaállítja és továbbítja a `tenant_id`-t (`sync` és `database` soron is, hiba esetén is), `ManagesTenantContext::forEachTenant()` és `ScheduledEvent::forTenant()` az ütemezett feladatokhoz;
+  - dokumentáció: `.ai/skills/ft-tenancy/SKILL.md`, `AGENTS.md`, `modules/Core/AGENTS.md`, `modules/Core/CHANGELOG.md` frissítve; `FeatureFlagServiceTest` a `CurrentTenantContext` kötésre igazítva.
+- Döntés: a `BelongsToTenant`, `TenantScope`, `MissingTenantContext`, `ManagesTenantContext`, `TenantAware`, `TenantStatus` a `Contracts\Tenancy` névtérbe került, hogy a többi modul `ModuleBoundaries` (phpat) szabályain belül tudja használni anélkül, hogy a `Core\Models\Tenant`-ra hivatkozna; `TenantScope` aktív kontextus hiányában kivételt dob (DoD 4. pont 1.1 minta #5 szerint).
+- Kipróbálva:
+  - `docker compose run --rm -T test`: a `modules/Core/tests` 63 tesztje (332 assertion) zöld (benne `TenantModelTest`, `BelongsToTenantTest` HTTP + Eloquent elkülönítés, `TenantBackgroundWorkTest` `sync` + `database` worker + ütemező, `TenantFeatureFlagIntegrationTest`);
+  - MariaDB migrációs oda-vissza próba (`docker compose run --rm -T test`): `migrate:fresh`, `migrate:rollback --step=1`, `migrate` hibátlan;
+  - `docker compose run --rm --no-deps -T boost boost:update --no-interaction`: 0, verziózott generált fájl nem változott;
+  - `docker compose run --rm -T ci`: minden lépés zöld (`pint`: 197 fájl, `phpstan` + `phpat`: 0 hiba, `phpunit`: 391 teszt, 1516 assertion, `vite build`, `vp check`: 77 + 65 fájl, `vue-tsc`, `shellcheck`, `bats`: 89 eset; `compat` a worktree miatt átugorva);
+  - `scripts/ci-compat.sh` (`origin/main` `587f33c` az új sémán): zöld (`ft:smoke` és 316 teszt, 1151 assertion).
+- Nincs kipróbálva:
+  - valódi Redis sor-driverrel (`QUEUE_CONNECTION=redis`) futó külön `worker` konténerben (tesztben `sync` és `database` sor `queue:work --once`-szal);
+  - `schedule:work` külön konténerben futó cronnal (tesztben `ScheduledEvent::run()` és `forEachTenant()`).
+- Következő: 1.2 felhasználók/belépés (Fortify), 1.3 szerepkörök/jogosultságok, 1.4 belépés utáni bérlőválasztás.
+
 ### 2026-11-28, Claude (Claude Code), 0.14 feature flag rendszer a Core-ban
 - Döntés: **saját, vékony megoldás, nem Laravel Pennant** (a Pennant 1.28 támogatja a Laravel 13-at, de nem szolgálja ki tisztán az igényeket):
   - a Pennant adatbázis-drivere az első lekérdezéskor elmenti a feloldott értéket minden hatókörre (a forrásban ellenőrizve: `DatabaseDriver::get()` → `insert`); így egy felhasználónál eltárolt `false` utóbb felülírná a platformszintű bekapcsolást, és minden látogató sort hozna létre;

@@ -14,15 +14,18 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 ## Jelenlegi állapot (2.0.0, fejlesztés alatt)
 
 - Váz: `module.json`, `composer.json` (`fountaintrade/module-core`, path-csomag), `src/Providers/CoreServiceProvider.php`, `tests/CoreModuleTest.php`.
+- Bérlőkezelés (1.1, `src/Tenancy`, `src/Models/Tenant.php`, `src/Contracts/Tenancy`): `tenants` tábla (alapértelmezett `HU`/`HUF`, egyedi/generált `slug`, `status`, `settings`, `secrets` `encrypted:array` casttal és `$hidden` védelemmel, `SoftDeletes`); `CurrentTenantContext` (`TenantContext` és `ManagesTenantContext` kötése `CoreServiceProvider`-ben); `BelongsToTenant` trait + `TenantScope` (kontextus nélküli olvasás/írás `MissingTenantContext` kivétellel tiltott, `creating`/`updating`/`deleting` őrök, `withoutTenantScope()`, `forTenant()`); sorfeladat- és ütemező-terjesztés (`TenantQueuePropagator`, `TenantAware`, `ManagesTenantContext::forEachTenant()`, `ScheduledEvent::forTenant()`).
 - Feature flagek (0.14, `src/Features`, leírás: `ft-feature-flags` skill): definíció a modulok `module.json` `features` kulcsában, érték a `core_feature_flags` táblában (platform, bérlő, felhasználó), Redis-cache hatókörönként; `feature:` route-middleware (kikapcsolva 404, a hitelesítés előtt), `features` Inertia shared prop, `RequiresFeature` job-middleware, `whenFeatureActive` ütemező-makró, `ft:flag:list|enable|disable|purge`.
 - A modult az `App\Modules\ModuleManager` olvassa fel a `module.json`-ból, ellenőrzi, és regisztrálja a `providers` listában szereplő szolgáltatót.
 
 ## Nyilvános szerződések (`src/Contracts`)
 
+- `Contracts\Tenancy\TenantContext`: `currentTenantId()`, `exists()` (valódi kötése a `CurrentTenantContext`, alapból `null`).
+- `Contracts\Tenancy\ManagesTenantContext`: `set()`, `clear()`, `runAs()`, `forEachTenant()`.
+- `Contracts\Tenancy\BelongsToTenant`, `TenantScope`, `MissingTenantContext`, `TenantAware`, `TenantStatus`.
 - `Contracts\Features\FeatureFlags`: `active(flag, ?FeatureContext)`, `defined(flag)`, `enabled(?FeatureContext)`.
 - `Contracts\Features\ManagesFeatureFlags`: `set`, `forget`, `purge` (az Admin modul felülete is ezt hívja majd).
 - `Contracts\Features\FeatureScope`, `FeatureScopeType`, `FeatureContext`, `FeatureChangeOrigin`, `UnknownFeatureFlag`, `RequiresFeature` (job-middleware).
-- `Contracts\Tenancy\TenantContext`: `currentTenantId()`, `exists()`. Most a `NoTenantContext` köti (nincs bérlő); az 1.1 köti újra.
 - A többi szerződés (aktuális felhasználó, Entitlements, Money) az 1. szakaszban készül, az Architekt ágán. A 0.14 szerződéseit a tulajdonos feladata kérte ezen az ágon.
 
 ## Kiadott események
@@ -44,13 +47,13 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 
 ## Táblák
 
+- `tenants` (bérlőtörzs: `id`, `name`, `slug`, `country_code`, `currency_code`, `status`, `settings`, `secrets`, időbélyegek, `deleted_at`).
 - Előtag: `core_`. `core_feature_flags` (flag, `scope_type`, `scope_id`, `enabled`, `changed_by`, `changed_from`; egyedi: flag + hatókör). A többi tábla (a starter kit `users`, `sessions` stb. táblái az alkalmazás `database/migrations` mappájában vannak; ezek áthelyezése az 1. szakasz döntése).
 
 ## Nyitott feladatok
 
-- Bérlőkezelés (`tenant_id`, globális szűrő), szerepkörök és jogosultságok (1. szakasz).
+- Belépés utáni bérlőválasztás, több bérlős felhasználó (1.4), szerepkörök és jogosultságok (1.3).
 - A `module.json` `provides`, `permissions`, `plans` mezőinek kitöltése, amikor az első funkció elkészül.
-- 1.1: a `TenantContext` valódi kötése; a `--tenant` addig hibát ad.
 - 1.9: az audit napló kötése a `FeatureFlagChanged` eseményre.
 - Admin modul: flag-kezelő felület a `ManagesFeatureFlags` szerződésen át (csomag szintű flag a terv 9. pontjából az Entitlements-szel együtt dől el).
 
@@ -61,6 +64,12 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 ## Átadási napló
 
 Újabb bejegyzés kerüljön legfelülre.
+
+### 2026-11-28, Core 1.1 bérlőkezelés alap
+- Készült: lásd „Jelenlegi állapot”, „Nyilvános szerződések”; migráció: `2026_11_28_150000_create_tenants_table` (expand); `Tenant` modell (`encrypted:array` secrets, `SoftDeletes`), `CurrentTenantContext`, `ManagesTenantContext`, `BelongsToTenant`, `TenantScope`, `MissingTenantContext`, `TenantAware`, `TenantQueuePropagator`, `ScheduledEvent::forTenant()`.
+- Kipróbálva: `docker compose run --rm -T ci` zöld (391 PHP-teszt, 1516 assertion; 89 bats; Pint, Larastan + phpat, frontend), `scripts/ci-compat.sh` zöld (316/316), MariaDB `migrate:fresh`/`rollback`/`migrate` zöld; részletek a központi naplóban.
+- Nincs kipróbálva: valódi Redis sor-driver külön `worker` konténerben és külön `schedule:work` folyamat.
+- Következő: 1.2 felhasználók/belépés, 1.3 szerepkörök, 1.4 bérlőválasztás belépés után.
 
 ### 2026-11-28, 0.14 QA-review javítások
 - Javítva: `PurgeFeatureFlags` definíció-ellenőrzés (`--undefined` nélkül definiálatlan flagnél `FAILURE`), védekező `FeatureScopeType::tryFrom` olvasás a `FeatureValueRepository`-ban, `MakeContractMigrationTest` célzott takarítása (ne törölje a Core migrációt), valamint a `FeatureCatalog` → `App\Modules` függőség feljegyzése az Architektnek.
