@@ -44,7 +44,7 @@ Csak azt hozd létre, amire a feladatnak szüksége van; üres mappát ne commit
 
 ## `module.json`
 
-A megengedett kulcsok: `name`, `version`, `description`, `requires`, `provides`, `permissions`, `plans`, `settings`, `navigation`, `providers`. Ismeretlen kulcsra a betöltő hibát dob.
+A megengedett kulcsok: `name`, `version`, `description`, `requires`, `provides`, `permissions`, `plans`, `settings`, `navigation`, `providers`, `features`. Ismeretlen kulcsra a betöltő hibát dob.
 
 ```json
 {
@@ -67,6 +67,7 @@ A megengedett kulcsok: `name`, `version`, `description`, `requires`, `provides`,
 - `requires`: modulnév → Composer-kényszer; hiányzó, nem megfelelő verziójú vagy körkörös függőségnél az alkalmazás nem indul.
 - `settings` és `navigation` csak akkor kerül bele, ha a hivatkozott fájl a modulon belül létezik (relatív út, `..` nélkül).
 - A szolgáltatót a `providers` lista regisztrálja, nem a Composer package discovery.
+- `features`: a modul feature flagjei (`"catalog.bulk-edit": { "description": "...", "since": "2.1.0" }`), a név a modul nevével kezdődik, alapérték nincs (mindig ki). Félkész vagy bekapcsolásra váró funkció flag mögé kerül (DoD F7): lásd `ft-feature-flags`.
 
 ## `composer.json`
 
