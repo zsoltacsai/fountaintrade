@@ -34,6 +34,7 @@ Párhuzamos munkához (egy ügynök = egy modul = egy ág = egy worktree) minden
 ```sh
 bash scripts/worktree-setup.sh        # .env egyedi COMPOSE_PROJECT_NAME-mel és szabad portokkal, composer install, npm ci, APP_KEY, Boost
 bash scripts/worktree-setup.sh --up   # ugyanez, plusz a saját stack (app, web) és migráció, hogy a Boost MCP csatlakozhasson
+bash scripts/worktree-wait.sh         # megvárja a (pl. a T3 által indított) setup végét; 0: kész, 1: hiba
 bash scripts/worktree-teardown.sh     # a worktree compose-projektjének leállítása és a volume-ok törlése (a fő példányban nem fut)
 ```
 
