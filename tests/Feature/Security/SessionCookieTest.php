@@ -9,13 +9,13 @@ use Tests\TestCase;
 
 final class SessionCookieTest extends TestCase
 {
-    public function test_session_defaults_are_strict_and_http_only(): void
+    public function test_session_defaults_are_lax_and_http_only(): void
     {
-        $this->assertSame('strict', config('session.same_site'));
+        $this->assertSame('lax', config('session.same_site'));
         $this->assertTrue(config('session.http_only'));
     }
 
-    public function test_session_and_xsrf_cookies_are_secure_http_only_and_strict(): void
+    public function test_session_and_xsrf_cookies_are_secure_http_only_and_lax(): void
     {
         config(['session.secure' => true]);
 
@@ -29,10 +29,10 @@ final class SessionCookieTest extends TestCase
         $this->assertInstanceOf(Cookie::class, $session);
         $this->assertTrue($session->isSecure());
         $this->assertTrue($session->isHttpOnly());
-        $this->assertSame(Cookie::SAMESITE_STRICT, $session->getSameSite());
+        $this->assertSame(Cookie::SAMESITE_LAX, $session->getSameSite());
 
         $this->assertInstanceOf(Cookie::class, $xsrf);
         $this->assertTrue($xsrf->isSecure());
-        $this->assertSame(Cookie::SAMESITE_STRICT, $xsrf->getSameSite());
+        $this->assertSame(Cookie::SAMESITE_LAX, $xsrf->getSameSite());
     }
 }

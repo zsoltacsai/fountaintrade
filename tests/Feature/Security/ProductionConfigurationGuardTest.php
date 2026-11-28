@@ -7,6 +7,7 @@ namespace Tests\Feature\Security;
 use App\Providers\AppServiceProvider;
 use App\Security\InsecureConfiguration;
 use App\Security\ProductionConfigurationGuard;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class ProductionConfigurationGuardTest extends TestCase
@@ -33,10 +34,42 @@ final class ProductionConfigurationGuardTest extends TestCase
         ProductionConfigurationGuard::check($this->app);
     }
 
-    public function test_safe_production_configuration_boots(): void
+    /**
+     * @return iterable<string, array{string|null}>
+     */
+    public static function rejectedSameSiteValues(): iterable
+    {
+        yield 'none' => ['none'];
+        yield 'None' => ['None'];
+        yield 'unset' => [null];
+    }
+
+    #[DataProvider('rejectedSameSiteValues')]
+    public function test_cross_site_session_cookie_prevents_booting_in_production(?string $sameSite): void
     {
         $this->app->instance('env', 'production');
-        config(['app.debug' => false, 'session.secure' => true]);
+        config(['app.debug' => false, 'session.secure' => true, 'session.same_site' => $sameSite]);
+
+        $this->expectException(InsecureConfiguration::class);
+        $this->expectExceptionMessage('SESSION_SAME_SITE must be lax or strict.');
+
+        ProductionConfigurationGuard::check($this->app);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function allowedSameSiteValues(): iterable
+    {
+        yield 'lax' => ['lax'];
+        yield 'strict' => ['strict'];
+    }
+
+    #[DataProvider('allowedSameSiteValues')]
+    public function test_safe_production_configuration_boots(string $sameSite): void
+    {
+        $this->app->instance('env', 'production');
+        config(['app.debug' => false, 'session.secure' => true, 'session.same_site' => $sameSite]);
 
         ProductionConfigurationGuard::check($this->app);
 
