@@ -144,6 +144,13 @@ services:
     ci:
         <<: *test
         profiles: ["ci"]
+        depends_on:
+            mariadb-test:
+                condition: service_healthy
+            rustfs-test:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
         entrypoint: ["sh", "docker/ci/run.sh"]
         command: ["all"]
 
