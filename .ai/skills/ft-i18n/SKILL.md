@@ -29,8 +29,9 @@ trans_choice('catalog::products.count', $count, ['count' => $count]);
 
 - Helyőrző `:name` formában; szöveget ne fűzz össze darabokból (a szórend nyelvenként eltér).
 - E-mail sablon, értesítés, nyugta, súgó és felhasználói hibaüzenet is fordítandó.
+- Levél és értesítés a **címzett nyelvén** megy, nem a kérés nyelvén: a `User` a `HasLocalePreference`-t valósítja meg (`preferredLocale()` a `users.locale`, ha támogatott), a Laravel ezt a sorba tett értesítésnél is a küldéskor alkalmazza. A Laravel saját levélszövegei (jelszó-visszaállítás, e-mail-megerősítés, a levél fejléce és lábléce) mondat-kulcsként vannak a `lang/en.json` és `lang/hu.json` fájlban.
 - Validációs üzenetek: a Laravel `validation.php` fájlja (a `lang:publish` még nem futott; az első fordítási feladat dönti el).
-- **Hiányzó kulcs ellenőrzés:** `docker compose run --rm --no-deps app php artisan ft:i18n:check` (a CI `lint` lépése futtatja). Elbukik, ha egy kulcs valamelyik nyelvből hiányzik (gyökér `lang/<nyelv>.json`, `lang/<nyelv>/*.php`, `modules/*/lang/...`), vagy ha az `app/`, `routes/`, `resources/` és a modulok `src/`, `routes/`, `resources/` mappájában szereplő `__('...')`, `trans('...')`, `t('...')` hívás kulcsa egyik nyelvben sincs meg. Csak a pontot vagy `::`-t tartalmazó, szó szerinti kulcsot ismeri fel; a dinamikus kulcs (``t(`locale.${code}`)``) nincs ellenőrizve.
+- **Hiányzó kulcs ellenőrzés:** `docker compose run --rm --no-deps app php artisan ft:i18n:check` (a CI `lint` lépése futtatja). Elbukik, ha egy kulcs valamelyik nyelvből hiányzik (gyökér `lang/<nyelv>.json`, `lang/<nyelv>/*.php`, `modules/*/lang/...`), vagy ha az `app/`, `routes/`, `resources/` és a modulok `src/`, `routes/`, `resources/` mappájában szereplő `__('...')`, `trans('...')`, `t('...')` hívás kulcsa egyik nyelvben sincs meg. Szintén hiba: az üres fordítás, a nyelvenként eltérő helyőrző (`:name`, `{name}`), a nem használt kulcs (pontos vagy `::`-os kulcs, amely sem hívásban, sem szó szerinti szövegként, sem dinamikus mintában nem szerepel; a mondat-kulcsokra ez nem vonatkozik), és minden támogatott nyelvhez kötelező a `locale.<kód>` kulcs. A ``t(`status.${state}`)`` alakú hívás mintaként számít: a `status.` kezdetű kulcsok használtnak számítanak.
 
 ## Nyelvkód engedélylistával
 
@@ -69,6 +70,7 @@ A pénznem a bérlő pénzneme vagy a bizonylat devizája, nem a nyelvből köve
 
 - A Vue ugyanazokból a fordítófájlokból kapja a szótárat: a `vite-i18n.ts` plugin (`virtual:ft-i18n`) build időben nyelvenként külön, lustán betöltött modult készít (a modulkulcsok `<modul>::<fájl>.<kulcs>` alakban).
 - Az aktív nyelv az `i18n` Inertia shared propból jön (`locale`, `fallbackLocale`, `intlLocale`, `locales`).
-- Komponensben: `const { t, formatNumber, formatCurrency, formatDate, switchLocale } = useI18n();`, `t('common.save')`, `t('core::i18n.switch_to', { language })`. Nyers felületi szöveg nem kerül a sablonba.
-- Pénz a frontenden is a legkisebb egységben érkezik: `formatCurrency(1990, 'HUF')`.
+- Komponensben: `const { t, formatNumber, formatCurrency, formatDate, switchLocale } = useI18n();`, `t('common.save')`, `t('core::i18n.updated')`. Nyers felületi szöveg nem kerül a sablonba.
+- Pénz a frontenden is a legkisebb egységben érkezik, a `Money` JSON-jával együtt (`{ amount, currency, fractionDigits }`): `formatCurrency(money)`. A tizedesjegyek száma a szerverről jön (`Currency`), a kliensen nincs pénznem-lista; a formázás decimális szövegből történik, ezért a 2^53 feletti összeg sem pontatlan (ha a JSON-ban szövegként érkezik).
+- A `vite-i18n.ts` a PHP-fordítófájlokat a `php` paranccsal olvassa be (`php -r`), ezért a frontend build (`npm run build`, `npm run dev`) csak olyan környezetben fut, ahol a `php` elérhető: a `dev` image-ben és a rá épülő `assets` lépcsőben ez teljesül, a gazdagépen nem.
 - Nyelvváltó: `components/LocaleSwitcher.vue`.

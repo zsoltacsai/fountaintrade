@@ -73,6 +73,12 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 
 Újabb bejegyzés kerüljön legfelülre.
 
+### 2026-11-29, 1.6 QA-review javítások (PR #17)
+- Készült: `PhpIntlFormatter::formatCurrency()` pontos (nem `float`), `Money::jsonSerialize()` + `fractionDigits`, `TranslationAuditResult` + `emptyByLocale`, `placeholderMismatches`, `unusedKeys`, `FileTranslationCatalog` új ellenőrzései és `locale.<kód>` kötelező kulcs, `RequestLocaleResolver` bérlőnyelv-cache (`tenantCacheKey()`, `TENANT_LOCALE_TTL`), érvénytelenítés a `CoreServiceProvider`-ben; `MailLocaleTest`, bővített `IntlFormatterTest`, `CheckTranslationsCommandTest`, `LocaleSwitchingTest`.
+- Kipróbálva: `docker compose run --rm -T ci` zöld (506 teszt, 2143 assertion); böngészős próba a profil- és fejléc-nyelvváltóval (részletek: `docs/handoff-log.md`).
+- Nincs kipróbálva: a PR #16 meghívó-felületeinek fordítása (a #16 még nyitott).
+- Következő: PR `CI Gate`.
+
 ### 2026-11-28, többnyelvűség, nyelvváltás, `Intl` formázás (1.6)
 - Készült: `Contracts\I18n\{LocaleRegistry, LocaleData, LocaleResolver, IntlFormatter, IntlDateStyle, TranslationCatalog, TranslationAuditResult, UnsupportedLocale}`, `I18n\{ConfigLocaleRegistry, RequestLocaleResolver, PhpIntlFormatter, FileTranslationCatalog}`, `ft:i18n:check` parancs, `core` fordítási névtér (`lang/en/i18n.php`, `lang/hu/i18n.php`), `users.locale` migráció (`2026_11_28_160000`), valamint `LocaleSwitchingTest`, `IntlFormatterTest`, `CheckTranslationsCommandTest`.
 - Kipróbálva: `docker compose run --rm -T ci` zöld (493 PHP-teszt, 2019 assertion; Pint 251 fájl; `ft:i18n:check` 71 kulcs; PHPStan/phpat 0 hiba; frontend; 89 bats-eset), `bash scripts/ci-compat.sh` zöld (`d98199a`, 393 teszt), `migrate:fresh` → `migrate:rollback --step=1` → `migrate` MariaDB-n 0.
