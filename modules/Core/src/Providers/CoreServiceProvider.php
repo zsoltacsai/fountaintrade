@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Core\Providers;
 
+use App\Models\User;
 use FountainTrade\Core\Console\Commands\CheckTranslations;
 use FountainTrade\Core\Console\Commands\DisableFeatureFlag;
 use FountainTrade\Core\Console\Commands\EnableFeatureFlag;
@@ -34,6 +35,9 @@ use FountainTrade\Core\I18n\PhpIntlFormatter;
 use FountainTrade\Core\I18n\RequestLocaleResolver;
 use FountainTrade\Core\Listeners\LogFeatureFlagChange;
 use FountainTrade\Core\Models\Tenant;
+use FountainTrade\Core\Models\TenantInvitation;
+use FountainTrade\Core\Models\TenantUser;
+use FountainTrade\Core\Policies\TenantInvitationPolicy;
 use FountainTrade\Core\Tenancy\CurrentTenantContext;
 use FountainTrade\Core\Tenancy\TenantQueuePayloadHook;
 use FountainTrade\Core\Tenancy\TenantQueuePropagator;
@@ -47,8 +51,10 @@ use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use LogicException;
 
@@ -57,6 +63,7 @@ final class CoreServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/features.php', 'features');
+        $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/tenancy.php', 'core_tenancy');
 
         $this->app->scoped(CurrentTenantContext::class);
         $this->app->bindIf(TenantContext::class, fn (): TenantContext => $this->app->make(CurrentTenantContext::class));
@@ -90,8 +97,18 @@ final class CoreServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
         $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'core');
+        $this->loadViewsFrom(dirname(__DIR__, 2).'/resources/views', 'core');
+
+        Gate::policy(TenantInvitation::class, TenantInvitationPolicy::class);
+
+        User::resolveRelationUsing('tenants', static fn (User $user): BelongsToMany => $user
+            ->belongsToMany(Tenant::class, 'core_tenant_user', 'user_id', 'tenant_id')
+            ->using(TenantUser::class)
+            ->withPivot(['status', 'joined_at'])
+            ->withTimestamps());
 
         Event::listen(FeatureFlagChanged::class, LogFeatureFlagChange::class);
 

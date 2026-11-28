@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace FountainTrade\Core\Models;
 
+use App\Models\User;
 use FountainTrade\Core\Contracts\Tenancy\TenantStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -25,6 +29,8 @@ use SensitiveParameter;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
+ * @property-read Collection<int, User> $users
+ * @property-read Collection<int, TenantInvitation> $invitations
  */
 #[Fillable(['name', 'slug', 'country_code', 'currency_code', 'status', 'settings'])]
 #[Hidden(['secrets'])]
@@ -62,6 +68,25 @@ final class Tenant extends Model
             'settings' => 'array',
             'secrets' => 'encrypted:array',
         ];
+    }
+
+    /**
+     * @return BelongsToMany<User, $this, TenantUser>
+     */
+    public function users(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'core_tenant_user', 'tenant_id', 'user_id')
+            ->using(TenantUser::class)
+            ->withPivot(['status', 'joined_at'])
+            ->withTimestamps();
+    }
+
+    /**
+     * @return HasMany<TenantInvitation, $this>
+     */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(TenantInvitation::class, 'tenant_id');
     }
 
     public function setSecret(string $key, #[SensitiveParameter] string $value): void
