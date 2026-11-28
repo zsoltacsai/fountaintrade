@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
+use FountainTrade\Core\Contracts\I18n\LocaleData;
+use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -46,6 +48,21 @@ class HandleInertiaRequests extends Middleware
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'features' => fn (): array => app(FeatureFlags::class)->enabled(),
+            'i18n' => function (): array {
+                $locales = app(LocaleRegistry::class);
+                $activeCode = app()->getLocale();
+                $active = $locales->find($activeCode) ?? $locales->get($locales->defaultLocale());
+
+                return [
+                    'locale' => $active->code,
+                    'fallbackLocale' => $locales->fallbackLocale(),
+                    'intlLocale' => $active->intlLocale,
+                    'locales' => array_values(array_map(
+                        static fn (LocaleData $locale): array => $locale->toArray(),
+                        $locales->all(),
+                    )),
+                ];
+            },
         ];
     }
 }
