@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+set -u
+
+printf '%s\n' "$*" >>"$STUB_LOG"
+
+arguments=" $* "
+
+for pattern in ${STUB_FAIL:-}; do
+    pattern=${pattern//+/ }
+    if [[ $arguments == *$pattern* ]]; then
+        printf 'stub failure: %s\n' "$pattern" >&2
+        exit 1
+    fi
+done
+
+mount_of() {
+    local target=$1 previous="" argument
+    for argument in "$@"; do
+        if [[ $previous == -v && $argument == *:"$target" || $previous == -v && $argument == *:"$target":ro ]]; then
+            argument=${argument%:ro}
+            printf '%s' "${argument%:"$target"}"
+            return 0
+        fi
+        previous=$argument
+    done
+    return 1
+}
+
+tools_arguments() {
+    local found=0 argument
+    TOOLS=()
+    for argument in "$@"; do
+        if ((found)); then
+            TOOLS+=("$argument")
+        elif [[ $argument == ft-backup-tools ]]; then
+            found=1
+        fi
+    done
+}
+
+remote() {
+    printf '%s/%s' "$STUB_REMOTE" "$1"
+}
+
+if [[ $1 == run && $arguments == *" ft-backup-tools "* ]]; then
+    tools_arguments "$@"
+    case ${TOOLS[0]} in
+        encrypt)
+            printf 'ENC:'
+            cat
+            ;;
+        decrypt)
+            identity=$(mount_of /run/ft/identity "$@")
+            if [[ $(cat "$identity") != *STUB-GOOD-KEY* ]]; then
+                printf 'age: error: no identity matched any of the recipients\n' >&2
+                exit 1
+            fi
+            content=$(cat)
+            printf '%s' "${content#ENC:}"
+            ;;
+        extract | objects-restore)
+            identity=$(mount_of /run/ft/identity "$@")
+            if [[ $(cat "$identity") != *STUB-GOOD-KEY* ]]; then
+                printf 'age: error: no identity matched any of the recipients\n' >&2
+                exit 1
+            fi
+            cat >/dev/null
+            printf 'ft-objects: restored=2\n' >&2
+            ;;
+        prepare)
+            printf 'completed OK!\n' >&2
+            ;;
+        objects-archive)
+            printf 'ENC:OBJECTS'
+            printf 'ft-objects: count=2 bytes=10\n' >&2
+            ;;
+        put)
+            source=$(mount_of /work "$@")
+            mkdir -p "$(remote "${TOOLS[2]}")"
+            cp -R "$source"/. "$(remote "${TOOLS[2]}")"/
+            ;;
+        get)
+            destination=$(mount_of /work "$@")
+            if [[ ${TOOLS[3]:-} == --files-from-raw ]]; then
+                while IFS= read -r name; do
+                    [[ -f $(remote "${TOOLS[1]}/$name") ]] && cp "$(remote "${TOOLS[1]}/$name")" "$destination/"
+                done <"$destination/${TOOLS[4]#/work/}"
+            else
+                [[ -d $(remote "${TOOLS[1]}") ]] || exit 1
+                cp -R "$(remote "${TOOLS[1]}")"/. "$destination"/
+            fi
+            ;;
+        ls)
+            directory=$(remote "${TOOLS[1]}")
+            [[ -d $directory ]] || exit 0
+            if [[ ${TOOLS[2]:-} == --dirs-only ]]; then
+                find "$directory" -mindepth 1 -maxdepth 1 -type d -printf '%f/\n' | sort
+            else
+                find "$directory" -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | sort
+            fi
+            ;;
+        cat)
+            cat "$(remote "${TOOLS[1]}")"
+            ;;
+        purge)
+            for path in "${TOOLS[@]:1}"; do rm -rf "$(remote "$path")"; done
+            ;;
+        deletefile)
+            for path in "${TOOLS[@]:1}"; do rm -f "$(remote "$path")"; done
+            ;;
+        sql)
+            if [[ ${TOOLS[2]} == 'SELECT COUNT(*) FROM `'* ]]; then
+                printf '%s\n' "${STUB_TABLE_COUNT:-3}"
+            else
+                printf '%s\n' "${STUB_CHECK_RESULT:-0}"
+            fi
+            ;;
+        binlog-apply | objects-drop) ;;
+    esac
+    exit 0
+fi
+
+case $arguments in
+    *" ps --all --quiet "* | *" volume ls --quiet "*)
+        printf '%s' "${STUB_EXISTING:-}"
+        ;;
+    *" exec -T mariadb sh -c "*"mariadb-backup --backup"*)
+        printf 'MBSTREAM'
+        if [[ ${STUB_NO_BINLOG:-0} != 1 ]]; then
+            printf '[00] MySQL binlog position: filename '\''%s'\'', position '\''%s'\'', GTID of the last change '\''0-1-9'\''\n' \
+                "${STUB_BINLOG_FILE:-./mariadb-bin.000002}" "${STUB_BINLOG_POSITION:-1234}" >&2
+        fi
+        printf '[00] completed OK!\n' >&2
+        ;;
+    *" exec -T mariadb sh -c "*)
+        query=${*: -1}
+        case $query in
+            "SELECT VERSION()") printf '12.3.3-MariaDB\n' ;;
+            *information_schema.tables*) printf 'fountaintrade\tmigrations\t5\nfountaintrade\tusers\t2\n' ;;
+            "SELECT @@log_bin_basename") printf '/var/lib/mysql/mariadb-bin\n' ;;
+            "SHOW BINARY LOGS") printf 'mariadb-bin.000001\t100\nmariadb-bin.000002\t200\nmariadb-bin.000003\t50\n' ;;
+        esac
+        ;;
+    *" exec -T mariadb cat "*)
+        printf 'BINLOG %s' "${*: -1}"
+        ;;
+    *" exec -T app-blue php artisan migrate:status "*)
+        printf '  2026_01_01_000000_create_users_table ........ [1] Ran\n'
+        if [[ -n ${STUB_PENDING:-} ]]; then
+            printf '  2026_11_28_100000_create_sim_notes_table .... Pending\n'
+        fi
+        ;;
+    *" exec -T app-blue php artisan ft:smoke "*)
+        exit "${STUB_SMOKE_EXIT:-0}"
+        ;;
+esac
+
+exit 0
