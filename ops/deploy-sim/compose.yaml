@@ -1,10 +1,10 @@
-name: ft-deploy-sim
+name: ${SIM_PROJECT:-ft-deploy-sim}
 
 services:
     vps:
         build:
             context: ./vps
-        image: ft-deploy-sim/vps:29.9.3
+        image: ${SIM_PROJECT:-ft-deploy-sim}/vps:29.9.3
         privileged: true
         hostname: vps
         command: ["--insecure-registry=registry:5000", "--default-address-pool", "base=10.233.0.0/16,size=24"]
@@ -14,7 +14,7 @@ services:
             - vps-docker:/var/lib/docker
         networks:
             sim:
-                ipv4_address: 10.250.77.20
+                ipv4_address: ${SIM_NET:-10.250.77}.20
         healthcheck:
             test: ["CMD", "docker", "info", "--format", "{{.ServerVersion}}"]
             interval: 3s
@@ -30,7 +30,7 @@ services:
             - registry-data:/var/lib/registry
         networks:
             sim:
-                ipv4_address: 10.250.77.30
+                ipv4_address: ${SIM_NET:-10.250.77}.30
 
     s3:
         image: rustfs/rustfs:1.0.7
@@ -43,7 +43,26 @@ services:
             - s3-data:/data
         networks:
             sim:
-                ipv4_address: 10.250.77.10
+                ipv4_address: ${SIM_NET:-10.250.77}.10
+        healthcheck:
+            test: ["CMD", "curl", "-fsS", "http://localhost:9000/health/ready"]
+            interval: 3s
+            timeout: 3s
+            retries: 30
+            start_period: 3s
+
+    backup-s3:
+        image: rustfs/rustfs:1.0.7
+        environment:
+            RUSTFS_ACCESS_KEY: "${SIM_BACKUP_S3_ACCESS_KEY:-ft-sim-backup}"
+            RUSTFS_SECRET_KEY: "${SIM_BACKUP_S3_SECRET_KEY:-ft-sim-backup-secret-local-only}"
+            RUSTFS_REGION: us-east-1
+            RUSTFS_OBS_LOG_DIRECTORY: ""
+        volumes:
+            - backup-s3-data:/data
+        networks:
+            sim:
+                ipv4_address: ${SIM_NET:-10.250.77}.11
         healthcheck:
             test: ["CMD", "curl", "-fsS", "http://localhost:9000/health/ready"]
             interval: 3s
@@ -64,6 +83,19 @@ services:
             s3:
                 condition: service_healthy
 
+    backup-s3-init:
+        image: rustfs/rustfs:1.0.7
+        profiles: ["init"]
+        entrypoint: ["/usr/bin/rc"]
+        command: ["bucket", "create", "--ignore-existing", "backup/ft-backups"]
+        environment:
+            RC_CONFIG_DIR: /tmp/rc
+            RC_HOST_backup: "http://${SIM_BACKUP_S3_ACCESS_KEY:-ft-sim-backup}:${SIM_BACKUP_S3_SECRET_KEY:-ft-sim-backup-secret-local-only}@backup-s3:9000"
+        networks: [sim]
+        depends_on:
+            backup-s3:
+                condition: service_healthy
+
     k6:
         image: grafana/k6:1.8.3
         profiles: ["traffic"]
@@ -77,9 +109,10 @@ networks:
     sim:
         ipam:
             config:
-                - subnet: 10.250.77.0/24
+                - subnet: ${SIM_NET:-10.250.77}.0/24
 
 volumes:
     vps-docker:
     registry-data:
     s3-data:
+    backup-s3-data:

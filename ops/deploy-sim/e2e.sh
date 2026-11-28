@@ -7,12 +7,14 @@ export MSYS_NO_PATHCONV=1
 SIM_HOME=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && { pwd -W 2>/dev/null || pwd; })
 REPO_ROOT=$(cd -- "$SIM_HOME/../.." && { pwd -W 2>/dev/null || pwd; })
 SIM_REGISTRY_PORT=${SIM_REGISTRY_PORT:-5055}
+SIM_PROJECT=${SIM_PROJECT:-ft-deploy-sim}
+SIM_NET=${SIM_NET:-10.250.77}
 PUSH_REGISTRY=127.0.0.1:$SIM_REGISTRY_PORT
 RATE=${SIM_RATE:-20}
 RESULTS_DIR=${SIM_RESULTS_DIR:-$SIM_HOME/results}
 SUMMARY=$RESULTS_DIR/summary.jsonl
 
-export SIM_REGISTRY_PORT
+export SIM_REGISTRY_PORT SIM_PROJECT SIM_NET
 export SIM_S3_ACCESS_KEY=${SIM_S3_ACCESS_KEY:-ft-sim-access}
 export SIM_S3_SECRET_KEY=${SIM_S3_SECRET_KEY:-ft-sim-secret-local-only}
 
@@ -69,17 +71,17 @@ cmd_images() {
     local release version variant minimum
 
     say "building the base images (Dockerfile, targets prod and web)"
-    docker build --target prod -t ft-deploy-sim/app:base "$REPO_ROOT"
-    docker build --target web -t ft-deploy-sim/web:base "$REPO_ROOT"
+    docker build --target prod -t "$SIM_PROJECT/app:base" "$REPO_ROOT"
+    docker build --target web -t "$SIM_PROJECT/web:base" "$REPO_ROOT"
 
     for release in "${RELEASES[@]}"; do
         read -r version variant minimum <<<"$release"
         say "release $version ($variant, min-upgrade-from $minimum)"
         docker build -q -f "$SIM_HOME/images/Dockerfile" --target "$variant" \
-            --build-arg FT_VERSION="$version" --build-arg FT_MIN_UPGRADE_FROM="$minimum" \
+            --build-arg FT_VERSION="$version" --build-arg FT_MIN_UPGRADE_FROM="$minimum" --build-arg BASE_APP="$SIM_PROJECT/app:base" --build-arg BASE_WEB="$SIM_PROJECT/web:base" \
             -t "$PUSH_REGISTRY/fountaintrade-app:$version" "$SIM_HOME/images"
         docker build -q -f "$SIM_HOME/images/Dockerfile" --target web \
-            --build-arg FT_VERSION="$version" --build-arg FT_MIN_UPGRADE_FROM="$minimum" \
+            --build-arg FT_VERSION="$version" --build-arg FT_MIN_UPGRADE_FROM="$minimum" --build-arg BASE_APP="$SIM_PROJECT/app:base" --build-arg BASE_WEB="$SIM_PROJECT/web:base" \
             -t "$PUSH_REGISTRY/fountaintrade-web:$version" "$SIM_HOME/images"
         docker push -q "$PUSH_REGISTRY/fountaintrade-app:$version"
         docker push -q "$PUSH_REGISTRY/fountaintrade-web:$version"
@@ -106,10 +108,11 @@ FT_READY_INTERVAL=2
 FT_OBSERVE_SECONDS=20
 FT_OBSERVE_INTERVAL=1
 FT_OBSERVE_MAX_FAILURES=2
+FT_BACKUP_COMMAND=/opt/fountaintrade/ops/deploy/hooks/backup-mariadb.sh
 CONFIG
 
     say "writing /etc/fountaintrade/app.env with generated secrets (not printed)"
-    vps env S3_KEY="$SIM_S3_ACCESS_KEY" S3_SECRET="$SIM_S3_SECRET_KEY" sh -c '
+    vps env S3_KEY="$SIM_S3_ACCESS_KEY" S3_SECRET="$SIM_S3_SECRET_KEY" SIM_NET="$SIM_NET" sh -c '
         set -eu
         secret() { head -c 24 /dev/urandom | od -An -tx1 | tr -d " \n"; }
         umask 077
@@ -124,7 +127,7 @@ CONFIG
             printf "AWS_SECRET_ACCESS_KEY=%s\n" "$S3_SECRET"
             printf "AWS_DEFAULT_REGION=us-east-1\n"
             printf "AWS_BUCKET=fountaintrade\n"
-            printf "AWS_ENDPOINT=http://10.250.77.10:9000\n"
+            printf "AWS_ENDPOINT=http://$SIM_NET.10:9000\n"
             printf "AWS_USE_PATH_STYLE_ENDPOINT=true\n"
         } > /etc/fountaintrade/app.env
         mkdir -p /var/lib/fountaintrade/backups
@@ -133,7 +136,7 @@ CONFIG
 
 traffic_start() {
     local name=$1
-    sim run -d --name "ft-sim-k6-$name" -e RATE="$RATE" k6 \
+    sim run -d --name "$SIM_PROJECT-k6-$name" -e RATE="$RATE" k6 \
         run --quiet --no-usage-report /scripts/traffic.js >/dev/null
     sleep 5
 }
@@ -141,10 +144,10 @@ traffic_start() {
 traffic_stop() {
     local name=$1
     sleep 5
-    docker kill --signal=SIGINT "ft-sim-k6-$name" >/dev/null
-    docker wait "ft-sim-k6-$name" >/dev/null
-    docker logs "ft-sim-k6-$name" 2>/dev/null | grep -F '{"requests"' | tail -n 1
-    docker rm "ft-sim-k6-$name" >/dev/null
+    docker kill --signal=SIGINT "$SIM_PROJECT-k6-$name" >/dev/null
+    docker wait "$SIM_PROJECT-k6-$name" >/dev/null
+    docker logs "$SIM_PROJECT-k6-$name" 2>/dev/null | grep -F '{"requests"' | tail -n 1
+    docker rm "$SIM_PROJECT-k6-$name" >/dev/null
 }
 
 edge_versions_since() {
@@ -285,7 +288,7 @@ cmd_down() {
         read -r version variant minimum <<<"$release"
         docker image rm "$PUSH_REGISTRY/fountaintrade-app:$version" "$PUSH_REGISTRY/fountaintrade-web:$version" >/dev/null 2>&1 || true
     done
-    docker image rm ft-deploy-sim/app:base ft-deploy-sim/web:base ft-deploy-sim/vps:29.9.3 >/dev/null 2>&1 || true
+    docker image rm "$SIM_PROJECT/app:base" "$SIM_PROJECT/web:base" "$SIM_PROJECT/vps:29.9.3" >/dev/null 2>&1 || true
 }
 
 main() {
@@ -309,4 +312,6 @@ main() {
     esac
 }
 
-main "$@"
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    main "$@"
+fi
