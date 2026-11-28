@@ -32,6 +32,7 @@ Usage: ops/deploy-sim/backup-e2e.sh <command>
   prepare    copy the deployer and the backup tool into the VPS, write the configuration and the age keys
   scenarios  install 2.0.1 and run the backup and restore scenarios (results/backup/summary.jsonl)
   sizing     generate a larger synthetic database and measure backup, drill, dump and reload
+  scenario <name>  run one scenario function (e.g. retention, drill) against the prepared VPS
   down       remove the simulation (containers, networks, volumes, images)
 USAGE
 }
@@ -228,6 +229,11 @@ SCRIPT
     public=$(vps env FT_BACKUP_TOOLS_IMAGE="registry:5000/$TOOLS_IMAGE" "$FB" keygen /root/offline-identity.txt | sed -n 's/^Public key: //p')
     printf '%s\n' "$public" | vps sh -c 'cat >> /etc/fountaintrade/backup-recipients.txt'
     vps sh -c 'wc -l < /etc/fountaintrade/backup-recipients.txt'
+
+    say "manifest signing key (Ed25519; the private key is not printed)"
+    vps sh -c 'rm -f /etc/fountaintrade/backup-signing.key /etc/fountaintrade/backup-signing.key.pub'
+    vps env FT_BACKUP_TOOLS_IMAGE="registry:5000/$TOOLS_IMAGE" "$FB" signing-keygen /etc/fountaintrade/backup-signing.key >/dev/null
+    vps sh -c 'stat -c "%a %n" /etc/fountaintrade/backup-signing.key /etc/fountaintrade/backup-signing.key.pub'
 }
 
 scenario_reset() {
@@ -304,27 +310,47 @@ scenario_pitr() {
 }
 
 scenario_corrupt() {
-    local id code size
+    local id code size partial
 
-    say "3. corrupted backups are refused"
+    say "3. corrupted, tampered, replayed and incomplete backups"
+    code=$(fb_env FT_BACKUP_PRUNE=0 full)
     id=$(latest_backup)
-    vps sh -c "rm -rf /tmp/sim/corrupt && mkdir -p /tmp/sim/corrupt"
-    vps sim-rclone copy "bak:ft-backups/sim/full/$id" /tmp/sim/corrupt
+    vps sh -c "rm -rf /tmp/sim/original /tmp/sim/corrupt && mkdir -p /tmp/sim/original"
+    vps sim-rclone copy "bak:ft-backups/sim/full/$id" /tmp/sim/original
+    vps cp -R /tmp/sim/original /tmp/sim/corrupt
     size=$(vps stat -c %s /tmp/sim/corrupt/mariadb.mbstream.zst.age)
     vps sh -c "printf 'X' | dd of=/tmp/sim/corrupt/mariadb.mbstream.zst.age bs=1 seek=$((size / 2)) conv=notrunc 2>/dev/null"
-    vps sim-rclone copy /tmp/sim/corrupt bak:ft-backups/sim/full/20200101T000000Z
-    code=$(fb restore 20200101T000000Z --target corrupt)
-    result_record corrupt-checksum "$code" "\"target_created\":$(target_exists corrupt && echo true || echo false)"
+    vps sim-rclone copy /tmp/sim/corrupt "bak:ft-backups/sim/full/$id"
+    code=$(fb restore "$id" --target corrupt)
+    result_record corrupt-checksum "$code" "\"backup\":\"$id\",\"target_created\":$(target_exists corrupt && echo true || echo false)"
 
     vps sh -c "sum=\$(sha256sum /tmp/sim/corrupt/mariadb.mbstream.zst.age | cut -d' ' -f1); jq --arg sum \"\$sum\" '(.files[] | select(.name == \"mariadb.mbstream.zst.age\") | .sha256) = \$sum' /tmp/sim/corrupt/manifest.json > /tmp/sim/corrupt/m && mv /tmp/sim/corrupt/m /tmp/sim/corrupt/manifest.json"
-    vps sim-rclone copy /tmp/sim/corrupt bak:ft-backups/sim/full/20200102T000000Z
-    code=$(fb restore 20200102T000000Z --target corrupt2)
-    result_record corrupt-matching-checksum "$code"
+    vps sim-rclone copy /tmp/sim/corrupt "bak:ft-backups/sim/full/$id"
+    code=$(fb restore "$id" --target corrupt)
+    result_record corrupt-matching-checksum "$code" "\"target_created\":$(target_exists corrupt && echo true || echo false)"
+
+    vps sh -c "jq '.app_image = \"registry:5000/evil-app:1\"' /tmp/sim/original/manifest.json > /tmp/sim/corrupt/manifest.json && cp /tmp/sim/original/mariadb.mbstream.zst.age /tmp/sim/corrupt/"
+    vps sim-rclone copy /tmp/sim/corrupt "bak:ft-backups/sim/full/$id"
+    code=$(fb restore "$id" --target corrupt)
+    result_record tampered-image "$code" "\"evil_image_used\":$(vps sh -c 'docker ps -a --format "{{.Image}}" | grep -q evil-app && echo true || echo false')"
+
+    vps sim-rclone copy /tmp/sim/original "bak:ft-backups/sim/full/20991231T235959Z"
+    code=$(fb restore 20991231T235959Z --target corrupt)
+    result_record replayed-under-other-id "$code"
+    vps sim-rclone purge bak:ft-backups/sim/full/20991231T235959Z
+
+    vps sim-rclone copy /tmp/sim/original "bak:ft-backups/sim/full/$id"
+    partial=20991231T235959Z
+    vps sim-rclone copyto /tmp/sim/original/mariadb.mbstream.zst.age "bak:ft-backups/sim/full/$partial/mariadb.mbstream.zst.age"
+    vps sim-rclone copyto /tmp/sim/original/mariadb.mbstream.zst.age "bak:ft-backups/sim/full/20200101T000000Z/mariadb.mbstream.zst.age"
+    code=$(fb restore latest --target partial)
+    result_record incomplete-latest-skipped "$code" "\"listed\":\"$(vps "$FB" list 2>/dev/null | paste -sd, -)\",\"restored_backup\":$(last_backup_result | vps jq .backup_id)"
+    fb discard partial >/dev/null || true
+    code=$(fb prune)
+    result_record incomplete-prune "$code" "\"remaining_dirs\":\"$(vps sim-rclone lsf --dirs-only bak:ft-backups/sim/full | tr -d / | paste -sd, -)\""
 
     fb discard corrupt >/dev/null || true
-    fb discard corrupt2 >/dev/null || true
-    vps sim-rclone purge bak:ft-backups/sim/full/20200101T000000Z
-    vps sim-rclone purge bak:ft-backups/sim/full/20200102T000000Z
+    vps sim-rclone purge "bak:ft-backups/sim/full/$partial"
 }
 
 scenario_keys() {
@@ -334,7 +360,7 @@ scenario_keys() {
     vps sh -c 'rm -f /tmp/sim/wrong-identity.txt'
     vps env FT_BACKUP_TOOLS_IMAGE="registry:5000/$TOOLS_IMAGE" "$FB" keygen /tmp/sim/wrong-identity.txt >/dev/null
     code=$(fb_env FT_BACKUP_IDENTITY_FILE=/tmp/sim/wrong-identity.txt restore latest --target wrongkey)
-    result_record wrong-key "$code" "\"key_in_logs\":$(vps sh -c 'grep -l AGE-SECRET-KEY /var/lib/fountaintrade/*.log >/dev/null 2>&1 && echo true || echo false')"
+    result_record wrong-key "$code" "\"key_in_logs\":$(vps sh -c 'grep -lE "AGE-SECRET-KEY|PRIVATE KEY" /var/lib/fountaintrade/*.log /var/lib/fountaintrade/drills/*.json >/dev/null 2>&1 && echo true || echo false')"
     fb discard wrongkey >/dev/null || true
 
     code=$(fb_env FT_BACKUP_IDENTITY_FILE=/root/offline-identity.txt restore latest --target offline)
@@ -382,6 +408,7 @@ scenario_retention() {
     today=$(vps date -u +%F)
     vps sim-rclone copyto "bak:ft-backups/sim/full/$latest/manifest.json" /tmp/sim/manifest.json
     vps sh -c "rm -rf /tmp/sim/synthetic && for i in \$(seq 1 400); do id=\$(date -u -d \"$today \$i days ago\" +%Y%m%dT023000Z); mkdir -p /tmp/sim/synthetic/\$id; jq --arg id \"\$id\" '.id = \$id | .files = []' /tmp/sim/manifest.json > /tmp/sim/synthetic/\$id/manifest.json; done"
+    vps sh -c "docker run --rm -v /tmp/sim:/tmp/sim -v /etc/fountaintrade/backup-signing.key:/run/ft/signing-key:ro --entrypoint sh registry:5000/$TOOLS_IMAGE -c 'for f in /tmp/sim/synthetic/*/manifest.json; do openssl pkeyutl -sign -rawin -inkey /run/ft/signing-key -in \$f | base64 -w0 > \$f.sig; done'"
     vps sim-rclone copy /tmp/sim/synthetic bak:ft-backups/sim/full
     before=$(vps sim-rclone lsf --dirs-only bak:ft-backups/sim/full | wc -l)
     code=$(fb binlog)
@@ -485,6 +512,10 @@ backup_main() {
         prepare) cmd_backup_prepare ;;
         scenarios) cmd_backup_scenarios ;;
         sizing) cmd_backup_sizing ;;
+        scenario)
+            mkdir -p "$BACKUP_RESULTS"
+            "scenario_${2:?scenario name}"
+            ;;
         down) cmd_backup_down ;;
         all)
             cmd_backup_up
