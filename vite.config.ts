@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+import { fountainTradeI18n } from './vite-i18n';
 
 const devServerUrl = process.env.VITE_DEV_SERVER_URL
     ? new URL(process.env.VITE_DEV_SERVER_URL)
@@ -28,6 +29,7 @@ export default defineConfig({
         wayfinder({
             formVariants: true,
         }),
+        fountainTradeI18n(),
     ]),
     server: {
         origin: devServerUrl?.origin,
