@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Modules\ModuleFeature;
+use FountainTrade\Core\Contracts\Features\FeatureChangeOrigin;
+use FountainTrade\Core\Contracts\Features\FeatureScope;
+use FountainTrade\Core\Contracts\Features\ManagesFeatureFlags;
+use FountainTrade\Core\Features\FeatureCatalog;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -39,6 +44,23 @@ abstract class TestCase extends BaseTestCase
         }
     }
 
+    protected function defineFeature(string $flag, string $description = 'Test feature'): void
+    {
+        $this->app->make(FeatureCatalog::class)->define(
+            new ModuleFeature($flag, explode('.', $flag, 2)[0], $description),
+        );
+    }
+
+    protected function enableFeature(string $flag, ?FeatureScope $scope = null): void
+    {
+        $this->switchFeature($flag, true, $scope);
+    }
+
+    protected function disableFeature(string $flag, ?FeatureScope $scope = null): void
+    {
+        $this->switchFeature($flag, false, $scope);
+    }
+
     private function migrateToTheFinalSchema(): void
     {
         $kernel = $this->app->make(Kernel::class);
@@ -51,5 +73,15 @@ abstract class TestCase extends BaseTestCase
 
         $kernel->setArtisan(null);
         RefreshDatabaseState::$migrated = true;
+    }
+
+    private function switchFeature(string $flag, bool $enabled, ?FeatureScope $scope): void
+    {
+        $this->app->make(ManagesFeatureFlags::class)->set(
+            $flag,
+            $scope ?? FeatureScope::platform(),
+            $enabled,
+            new FeatureChangeOrigin('test', 'phpunit'),
+        );
     }
 }
