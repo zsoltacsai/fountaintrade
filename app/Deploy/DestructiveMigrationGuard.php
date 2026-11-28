@@ -37,7 +37,7 @@ final readonly class DestructiveMigrationGuard
 
         foreach ($this->pending->files() as $name => $path) {
             $statements = array_values(array_filter(
-                $this->statementsOf($path),
+                $this->analyse($path),
                 static fn (string $statement): bool => $statement === self::UNANALYSABLE || self::isDestructive($statement),
             ));
 
@@ -63,7 +63,7 @@ final readonly class DestructiveMigrationGuard
     /**
      * @return list<string>
      */
-    private function statementsOf(string $path): array
+    public function analyse(string $path): array
     {
         $migration = $this->files->getRequire($path);
 
