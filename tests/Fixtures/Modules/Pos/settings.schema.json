@@ -1,0 +1,8 @@
+{
+    "pos.sale_sound.enabled": {
+        "type": "boolean",
+        "default": false,
+        "scope": "tenant",
+        "feature": "pos.sale-sound"
+    }
+}
