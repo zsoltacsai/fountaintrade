@@ -34,8 +34,9 @@ Minden elnevezett limiter az `app/Providers/RateLimitServiceProvider.php`-ban va
 
 - Az állapotváltoztató kérések a `web` middleware-csoport CSRF-védelme alatt futnak; kivételt ne vegyél fel, kivéve aláírás-ellenőrzött webhookot (pl. Stripe), saját teszttel. A `tests/Feature/Security/CsrfProtectionTest.php` minden `POST`/`PUT`/`PATCH`/`DELETE` webes útvonalat token nélkül meghív, és 419-et vár; új útvonal ezért automatikusan bekerül.
 - Állapotot `GET` kérés nem változtat.
-- A munkamenet-süti `SameSite=Strict` (a `config/session.php` alapértéke), `HttpOnly`; élesben `SESSION_SECURE_COOKIE=true`, ezt a boot-ellenőrzés kikényszeríti.
-- **Ismert hatás (böngészőben kipróbálva, 2026-11-28):** a Strict süti más oldalról (levelezőből) érkező kattintásnál nem megy el. Az e-mail-megerősítő link így a belépésre visz, belépés után a `/dashboard`-ra, és a cím nem lesz megerősítve; ráadásul a válasz új munkamenet-sütit ad, tehát a már belépett felhasználó is kilép. A linket a címsorba másolva működik. A jelszó-visszaállító link működik (vendég-útvonal). A megoldás tulajdonosi döntés (aláírt, munkamenet nélküli megerősítő útvonal, vagy `Lax`).
+- A munkamenet-süti `SameSite=Lax` (a `config/session.php` alapértéke; döntve 2026-11-28), `HttpOnly`; élesben `SESSION_SECURE_COOKIE=true`. A boot-ellenőrzés `production` alatt csak `lax` vagy `strict` értéket enged (a `none`-t és a hiányzó értéket nem), és a Secure sütit is kikényszeríti.
+- Miért Lax: két réteg véd. A CSRF token minden állapotváltoztató kérésen kötelező, a Lax süti pedig más oldalról érkező `POST`-ra, `iframe`-be és háttérkérésre nem megy el. A Strict nem használható, mert a más oldalról érkező navigációnál (levélben kapott link, Stripe/PayPal visszatérés, OAuth-callback) sem küldi a sütit. Kipróbálva: Strict mellett a levelezőből kattintott e-mail-megerősítő link nem erősített meg, és a belépett felhasználót kiléptette. Lax mellett a belépett felhasználó megerősít és belépve marad, a kilépett belépés után megerősít, a jelszó-visszaállító link működik.
+- Mivel a Lax süti más oldalról érkező `GET`-tel elmegy, állapotot `GET` útvonal soha nem változtathat (az aláírt megerősítő link a kivétel, a `signed` middleware-rel).
 
 ## Biztonsági fejlécek
 
