@@ -68,7 +68,7 @@ Verzió megadásakor az image `FT_APP_REPOSITORY:<verzió>` és `FT_WEB_REPOSITO
 | – | `lock` | `flock` a `deploy.lock`-on | 4, semmi nem indul |
 | – | `recover` | ha egy előző futás megszakadt (`inflight.env`), az edge-et az aktív színre állítja, a másik színt eltávolítja | 5 |
 | 1 | `preflight` | szabad hely (`FT_MIN_FREE_MB`, az állapotmappán és a Docker gyökerén), letöltés (`FT_PULL`), cosign (`FT_COSIGN_VERIFY`), a címkék: verzió egyezik a kérttel és a web image-ével, újabb az aktívnál, és az aktív legalább a `io.fountaintrade.min-upgrade-from` címke értéke; nincs futó kritikus sorfeladat | 3, semmi nem indul |
-| 2 | `backup` | `FT_BACKUP_COMMAND` (alapból `ops/deploy/hooks/backup-mariadb.sh`: `mariadb-dump --single-transaction` gzip-pel, ellenőrzi a `-- Dump completed` sort) | 3, nincs telepítés |
+| 2 | `backup` | `FT_BACKUP_COMMAND` (alapból `ops/backup/ft-backup full`, lásd `docs/backup.md`; a régi `hooks/backup-mariadb.sh` helyi `mariadb-dump`-ot készít) | 3, nincs telepítés |
 | 3 | `start` | az új szín `app` és `web` szolgáltatása a régi mellett (`--wait`, health-check) | visszalépés |
 | 4 | `migrate` | `ft:migrate` az új színen (csak bővítő) | visszalépés |
 | – | `worker` | az új szín workere (a migráció után) | visszalépés |
@@ -156,7 +156,7 @@ Megjegyzések:
 - Valódi VPS (Contabo), a gazdagép systemd-egysége, a `docker` csoport jogai, a lemezméret-ellenőrzés valódi lemezen.
 - TLS és a tanúsítvány megújítása (az edge most csak HTTP-t szolgál; HSTS és `X-Forwarded-Proto: https` a TLS-sel jön), DNS.
 - GHCR-ből húzás privát tokennel, cosign-ellenőrzés valódi aláírással (csak a bats-teszt ellenőrzi, hogy a hívás megtörténik és a hibája megtagad).
-- A mentés visszaállítása (0.13), az objektumtár-pillanatkép (a 10. pont 2. lépése; a horog most csak az adatbázist menti).
+- A mentés és a visszaállítás a 0.13-ban elkészült (`docs/backup.md`): az alapértelmezett horog most `ops/backup/ft-backup full` (adatbázis és objektumtár, titkosítva, külső helyre); a 0.12 e2e-je továbbra is a régi `hooks/backup-mariadb.sh`-t használja.
 - Hosszú kérések és WebSocket a reload alatt; a worker és az ütemező viselkedése valódi sorfeladatokkal az átváltás körül.
 - Az admin felület gombja (aláírt kérés a sorba) és az értesítés sikertelen telepítésnél.
 
