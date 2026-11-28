@@ -9,16 +9,25 @@ use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
 use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Models\Tenant;
+use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 
 final readonly class RequestLocaleResolver implements LocaleResolver
 {
+    public const int TENANT_LOCALE_TTL = 600;
+
     public function __construct(
         private LocaleRegistry $locales,
         private TenantContext $tenantContext,
         private CountryRepository $countries,
+        private Cache $cache,
     ) {}
+
+    public static function tenantCacheKey(int|string $tenantId): string
+    {
+        return 'core:i18n:tenant-locale:'.$tenantId;
+    }
 
     public function resolve(Request $request): string
     {
@@ -78,7 +87,18 @@ final readonly class RequestLocaleResolver implements LocaleResolver
             return null;
         }
 
-        $tenant = Tenant::query()->find((int) $tenantId);
+        $locale = $this->cache->remember(
+            self::tenantCacheKey($tenantId),
+            self::TENANT_LOCALE_TTL,
+            fn (): string => $this->lookupTenantLocale((int) $tenantId) ?? '',
+        );
+
+        return $locale !== '' ? $locale : null;
+    }
+
+    private function lookupTenantLocale(int $tenantId): ?string
+    {
+        $tenant = Tenant::query()->find($tenantId);
 
         if ($tenant === null) {
             return null;

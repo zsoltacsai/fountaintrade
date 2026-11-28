@@ -33,6 +33,7 @@ use FountainTrade\Core\I18n\FileTranslationCatalog;
 use FountainTrade\Core\I18n\PhpIntlFormatter;
 use FountainTrade\Core\I18n\RequestLocaleResolver;
 use FountainTrade\Core\Listeners\LogFeatureFlagChange;
+use FountainTrade\Core\Models\Tenant;
 use FountainTrade\Core\Tenancy\CurrentTenantContext;
 use FountainTrade\Core\Tenancy\TenantQueuePayloadHook;
 use FountainTrade\Core\Tenancy\TenantQueuePropagator;
@@ -42,6 +43,7 @@ use Illuminate\Cache\CacheManager;
 use Illuminate\Console\Scheduling\CallbackEvent;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\DatabaseManager;
@@ -103,6 +105,7 @@ final class CoreServiceProvider extends ServiceProvider
 
         $this->registerScheduleTenantMacro();
         $this->registerQueueTenantPropagation();
+        $this->registerTenantLocaleCacheInvalidation();
 
         if ($this->app->runningInConsole()) {
             $this->commands([
@@ -134,6 +137,16 @@ final class CoreServiceProvider extends ServiceProvider
                     app(CurrentTenantContext::class)->pop();
                 });
         });
+    }
+
+    private function registerTenantLocaleCacheInvalidation(): void
+    {
+        $forget = function (Tenant $tenant): void {
+            $this->app->make(CacheRepository::class)->forget(RequestLocaleResolver::tenantCacheKey((string) $tenant->getKey()));
+        };
+
+        Tenant::saved($forget);
+        Tenant::deleted($forget);
     }
 
     private function registerQueueTenantPropagation(): void

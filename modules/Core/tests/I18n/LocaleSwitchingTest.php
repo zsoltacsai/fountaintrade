@@ -11,9 +11,12 @@ use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\I18n\TranslationCatalog;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Database\Seeders\CountryVatSeeder;
+use FountainTrade\Core\I18n\RequestLocaleResolver;
 use FountainTrade\Core\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -136,6 +139,39 @@ final class LocaleSwitchingTest extends TestCase
                 ->assertOk()
                 ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('i18n.locale', 'hu'));
         });
+    }
+
+    public function test_tenant_locale_is_cached_and_invalidated_when_the_tenant_changes(): void
+    {
+        $this->seed(CountryVatSeeder::class);
+
+        $tenant = Tenant::query()->create(['name' => 'Budapest Shop', 'country_code' => 'HU', 'currency_code' => 'HUF']);
+        $user = User::factory()->create(['locale' => null]);
+        $context = $this->app->make(ManagesTenantContext::class);
+        $cacheKey = RequestLocaleResolver::tenantCacheKey((string) $tenant->id);
+
+        $assertLocale = function (string $expected) use ($context, $tenant, $user): void {
+            $context->runAs((string) $tenant->id, function () use ($expected, $user): void {
+                $this->actingAs($user)
+                    ->get(route('dashboard'))
+                    ->assertOk()
+                    ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('i18n.locale', $expected));
+            });
+        };
+
+        $this->assertFalse(Cache::has($cacheKey));
+        $assertLocale('hu');
+        $this->assertSame('hu', Cache::get($cacheKey));
+
+        DB::table('tenants')->where('id', $tenant->id)->update(['settings' => json_encode(['locale' => 'en'], JSON_THROW_ON_ERROR)]);
+        $assertLocale('hu');
+
+        $tenant->refresh()->forceFill(['settings' => ['locale' => 'en']])->save();
+        $this->assertFalse(Cache::has($cacheKey));
+        $assertLocale('en');
+
+        $tenant->delete();
+        $this->assertFalse(Cache::has($cacheKey));
     }
 
     public function test_accept_language_header_negotiates_supported_locale(): void
