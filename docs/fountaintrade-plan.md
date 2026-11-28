@@ -144,7 +144,7 @@ lang/                   közös fordítások (en.json, hu.json)
 - Egy modul csak a másik modul `Contracts` felületét hívhatja, táblájához és belső osztályaihoz nem nyúl (architektúra-teszt, pl. Pest arch vagy deptrac).
 - Kommunikáció eseményekkel: `ProductUpdated`, `StockChanged`, `SaleCompleted`, `SaleReturned`, `InvoiceIssued`, `OrderReceived`, `TenantCreated`, `PlanChanged`.
 - Táblanév-előtag modulonként (`catalog_products`, `pos_sales`, `invoicing_invoices`).
-- Migráció modulonként, időbélyeggel; csak bővítő (expand) migráció egy kiadáson belül, a régi oszlop törlése a következő kiadásban (contract), hogy a visszaállás lehetséges legyen.
+- Migráció modulonként, időbélyeggel; csak bővítő (expand) migráció egy kiadáson belül, a régi elem törlése (contract) legkorábban két kiadással azután, hogy a kód már nem használja, hogy a visszaállás lehetséges legyen (részletek: 10. pont, „Expand és contract migrációk”).
 - Feature flag (Laravel Pennant) az új funkciókhoz: a kiadás és a bekapcsolás külön.
 - Modulonként saját `CHANGELOG.md` és verzió; a kiadási jegyzet modulonként mutatja, mi változott.
 - Szerződéses tesztek a `Contracts` felületeken.
@@ -175,7 +175,7 @@ Külső (harmadik féltől származó) modul futás közbeni telepítése a 2.0-
 - Az 1.x „engedékeny admin-kapu, ha nincs PIN-es dolgozó” viselkedés megszűnik: minden kérés felhasználóhoz kötött.
 - Belépés: e-mail + jelszó, e-mail megerősítés, jelszó-visszaállítás, meghívás e-mailben, opcionális 2FA (TOTP) a tulajdonosnak és a rendszergazdának kötelező. Laravel Fortify.
 - Kassza: eszköz párosítása tokennel (Sanctum), a pénztárosok PIN-nel váltanak az eszközön; a PIN csak párosított eszközön érvényes, rate limittel.
-- Megmaradó biztonsági elvek az 1.x-ből: minden adat és művelet csak API-n át, SameSite=Lax (döntve, 2026-11-28; a Strict eltöri a levélből, fizetésből és OAuth-ból visszatérő linkeket), CSRF token minden állapotváltoztató kérésen, rate limit, XSS-védelem, a nyugta-QR titkos tokenje nem kerül lista- vagy részlet-válaszba, a hibaválasz nem tartalmaz SQL-t, útvonalat vagy titkot.
+- Megmaradó biztonsági elvek az 1.x-ből: minden adat és művelet csak API-n át, CSRF token minden állapotváltoztató kérésen, munkamenet-süti SameSite=Lax (döntve, 2026-11-28; a Strict eltöri a levélből, fizetésből és OAuth-ból visszatérő linkeket), rate limit, XSS-védelem, a nyugta-QR titkos tokenje nem kerül lista- vagy részlet-válaszba, a hibaválasz nem tartalmaz SQL-t, útvonalat vagy titkot.
 
 ## 5. Előfizetési csomagok, kuponok, fizetés
 
@@ -424,6 +424,22 @@ Külön útvonal (`/admin`), külön guard, kötelező 2FA, külön audit.
   5. forgalom átváltása, régi konténerek leállítása; hiba esetén automatikus visszaállás az előző image-re
   6. eredmény, napló és időtartam az admin felületen
 - Karbantartási mód csak akkor, ha a migráció nem kompatibilis visszafelé (ezt a kiadás jelzi).
+
+#### Expand és contract migrációk (döntve, 2026-11-28)
+Cél: séma-törlés leállás nélkül, a visszalépés végig működjön.
+
+| Kiadás | Mit csinál | Visszaléphető |
+|---|---|---|
+| N (expand) | új oszlop vagy tábla; a kód mindkét helyre ír, és az újat olvassa; az adatátmásolás kötegelt, bérlőnkénti, folytatható sorfeladat (soha nem a migrációban) | N−1-re |
+| N+1 | a kód a régi elembe sem ír | N-re |
+| N+2 (contract) | a régi elem törlése az átváltás és a régi szín leállítása után | N+1-re |
+
+- Átnevezés is így: új oszlop, kettős írás, átmásolás, olvasás az újból, majd a régi törlése. Közvetlen `RENAME` nincs.
+- Expand-migrációk: `database/migrations/` (modulonként is). Contract-migrációk: külön `database/migrations/contract/` mappa, mindegyik kötelező `#[UnusedSince('X.Y.Z')]` jelöléssel (melyik verzió óta nem használja a kód).
+- A telepítő (`ft:migrate`): expand fázisban, az átváltás előtt destruktív utasítás tilos; contract fázisban (a régi szín leállítása után) csak a contract mappa fut, és csak ha a telepített verzió legalább két kiadással későbbi az `UnusedSince`-nél, és a visszalépési cél legalább az `UnusedSince` verzió.
+- Közvetlenül a contract előtt mentés (0.13). A telepítő naplózza a visszalépési határt, és az ennél régebbire visszalépést megtagadja. Elbukó contract nem állítja meg a forgalmat: riasztás, a következő telepítés újrapróbálja.
+- CI: (a) kiadáskor az új sémán lefut az előző kiadás image-ének füsttesztje és tesztkészlete (kompatibilitási próba); (b) destruktív utasítás csak a contract mappában, `UnusedSince` jelöléssel.
+- Nagy táblák (eladás, tétel, készletmozgás): a DDL kifejezetten `ALGORITHM=INSTANT` vagy `INPLACE, LOCK=NONE` módot kér, hogy zárolás helyett hibát adjon. Karbantartási mód csak online nem végezhető változásnál (pl. elsődleges kulcs cseréje), a kiadás előre jelzi, és az állapotoldalon megjelenik.
 - Az offline kassza a frissítés alatt is elad; a szinkron a frissítés után folytatódik (az API verziózott, `/api/v1`).
 - Az 1.x frissítőjének biztonsági elvei (aláírás- és hash-ellenőrzés, semmit nem fogad el vakon, zár, állapotgép, előzmények) megmaradnak.
 
@@ -632,7 +648,7 @@ Nyitott, javaslat jóváhagyásra vár (a 25. pont részletezi):
 6. **Jogosultság-csomag:** `spatie/laravel-permission`, csapat-módban (javaslat: 25. pont, 6. tétel).
 7. **Futtató:** php-fpm és nginx; FrankenPHP csak mérés után (javaslat: 25. pont, 7. tétel).
 8. **NAV-adószám lekérdezés:** platform technikai felhasználóval, GDPR-megfelelő tárolással (javaslat: 25. pont, 8. tétel).
-9. **Hosting:** Contabo VPS a stagingre és a belső pilotra; a 500 bérlős éles környezet méretét terheléses teszt dönti el (javaslat: 25. pont, 9. tétel).
+9. **Hosting:** Contabo VPS. **Éles: 6 vCPU / 12 GB, alkalmazás és MariaDB egy gépen; belső pilot és staging: 4 vCPU / 8 GB** (döntve, 2026-11-28, a 0.9-es mérés alapján, `docs/load-test.md`). A mérés a B16-on korlátozott konténerekkel készült becslés, a valódi VPS-en meg kell ismételni. Külön adatbázisgép akkor, ha a valós csúcsban a CPU tartósan 60–70% fölött van és ennek legalább fele a MariaDB-é, vagy a buffer pool találati aránya 99% alá esik.
 10. **CI:** self-hosted runner a VPS-en, izolált konténerben (javaslat: 25. pont, 10. tétel).
 11. **AI modul:** 2.1 (javaslat: 25. pont, 11. tétel).
 12. **Árfolyam a NAV-számlán:** MNB a teljesítés napján (javaslat: 25. pont, 12. tétel), könyvelővel megerősítendő.
@@ -810,7 +826,7 @@ Alapelv: **egy ügynök = egy modul = egy ág (worktree)**. A modulhatárok (3. 
 | **Payments** | `Payments.Terminal`, SumUp, Stripe Terminal | |
 | **Reports és AI** | Reports, AI | |
 | **DevOps és kiadás** | Docker, CI, frissítő ügynök, állapotoldal, mentés | |
-| **QA és biztonság** | nem fejleszt; review, bérlő-elkülönítés, végponttól végpontig tesztek, biztonsági átnézés | minden modul PR-jét átnézi beolvasztás előtt |
+| **QA és biztonság** | nem fejleszt; review, bérlő-elkülönítés, végponttól végpontig tesztek, biztonsági átnézés; **egy másik AI-ügynök végzi, nem az, amelyik a PR-t írta** (döntve, 2026-11-28) | minden modul PR-jét átnézi beolvasztás előtt |
 
 ### Hullámok (mi mehet párhuzamosan)
 1. **Sorban:** Architekt, majd Core alap (bérlő, felhasználó, Money, modulbetöltő, szerződések). Amíg ez nincs kész, más modul nem indul.
@@ -1163,7 +1179,6 @@ A 25. pont javaslatait a tulajdonos elfogadta, azzal a kitétellel, hogy **a 2.0
 7. **Belső pilot első.** Egyetlen, belső bérlő fut a production-ön a 1–5. szakasz alatt; az első valós ügyfél csak a 10. szakasz (pilot) után.
 8. **Visszaállítási próba havonta** és az első éles telepítés előtt.
 9. **Telepítési napló és riasztás.** Minden kiadás eredménye, időtartama és visszalépése naplózott; sikertelen telepítésnél értesítés.
-10. **A wpcaregrid-tapasztalat hatóköre.** Pontosan nem ismerem a wpcaregrid-projekt hibaesetét. Kérem, írd le, mi okozta a hetekig tartó leállást (pl. az újratelepítés lépései, a mentés hiánya, a jogosultságok, a DNS vagy a tanúsítvány), hogy ezeket a 0.x és 10. pontokban külön kezelhessük.
 
 ### A 0. szakasz módosításai (25. pont, B. táblázat)
 - **0.3** Docker: az éles compose-fájl és a helyi tesztkörnyezet külön fájl (nem azonos).
@@ -1171,10 +1186,10 @@ A 25. pont javaslatait a tulajdonos elfogadta, azzal a kitétellel, hogy **a 2.0
 - **Új 0.12:** kék-zöld telepítő és automatikus visszalépés (kötelező).
 - **Új 0.13:** mentés és visszaállítás próba; az első éles telepítés feltétele.
 - **Új 0.14:** feature flag rendszer (Laravel Pennant vagy saját, a Core-ban).
+- **Új 0.15:** contract-migrációk (10. pont, „Expand és contract migrációk”): contract mappa, `UnusedSince`, az `ft:migrate` contract fázisa, visszalépési határ, kompatibilitási próba a CI-ben, `ft-migrations` skill frissítése.
 
 ### Mikor jön a staging
 A staging külön VPS, a következő esetekben: (a) az első fizető ügyfél előtt, vagy (b) a 2.0.0 kiadása előtt, amelyik előbb van. Addig a helyi Docker a B16-os gépen a tesztkörnyezet.
 
 ### Nyitott, a tulajdonosé
-1. A wpcaregrid-eset részletei (lásd 10. tétel).
-2. A belső pilot bérlője: az 1.x-es bolt átállási idővonala (az 1.x-en marad, amíg a 2.0 nem éri el a paritást).
+1. A belső pilot bérlője: az 1.x-es bolt átállási idővonala (az 1.x-en marad, amíg a 2.0 nem éri el a paritást).
