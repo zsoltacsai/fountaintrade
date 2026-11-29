@@ -118,7 +118,7 @@ return [
         'mixed' => 'A(z) :attribute mezőnek legalább egy nagy- és egy kisbetűt kell tartalmaznia.',
         'numbers' => 'A(z) :attribute mezőnek legalább egy számot kell tartalmaznia.',
         'symbols' => 'A(z) :attribute mezőnek legalább egy írásjelet kell tartalmaznia.',
-        'uncompromised' => 'A megadott :attribute szerepelt egy adatszivárgásban. Kérjük, válasszon másik :attribute értéket.',
+        'uncompromised' => 'A megadott :attribute szerepelt egy adatszivárgásban. Válassz másik :attribute értéket.',
     ],
     'present' => 'A(z) :attribute mezőnek szerepelnie kell.',
     'present_if' => 'A(z) :attribute mezőnek szerepelnie kell, ha a(z) :other értéke :value.',

@@ -38,7 +38,7 @@ final class MailLocaleTest extends TestCase
 
         $email = $this->lastSentEmail();
         $this->assertSame('Jelszó visszaállítása', $email->getSubject());
-        $this->assertStringContainsString('jelszó-visszaállítási kérés érkezett a fiókjához', (string) $email->getHtmlBody());
+        $this->assertStringContainsString('jelszó-visszaállítási kérés érkezett a fiókodhoz', (string) $email->getHtmlBody());
         $this->assertStringContainsString('Minden jog fenntartva.', (string) $email->getHtmlBody());
     }
 
@@ -47,7 +47,7 @@ final class MailLocaleTest extends TestCase
         App::setLocale('en');
 
         User::factory()->unverified()->create(['locale' => 'hu'])->sendEmailVerificationNotification();
-        $this->assertSame('Erősítse meg az e-mail-címét', $this->lastSentEmail()->getSubject());
+        $this->assertSame('Erősítsd meg az e-mail-címed', $this->lastSentEmail()->getSubject());
 
         User::factory()->unverified()->create(['locale' => 'en'])->sendEmailVerificationNotification();
         $this->assertSame('Verify your email address', $this->lastSentEmail()->getSubject());
@@ -63,7 +63,7 @@ final class MailLocaleTest extends TestCase
         $user->notify(new QueuedVerifyEmail);
 
         $email = $this->lastSentEmail();
-        $this->assertSame('Erősítse meg az e-mail-címét', $email->getSubject());
+        $this->assertSame('Erősítsd meg az e-mail-címed', $email->getSubject());
         $this->assertStringContainsString('E-mail-cím megerősítése', (string) $email->getHtmlBody());
         $this->assertSame('en', App::getLocale());
     }

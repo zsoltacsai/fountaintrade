@@ -39,7 +39,7 @@ final class InvitationMailLocaleTest extends TestCase
         $this->assertSame('en', App::getLocale());
 
         $email = $this->lastSentEmail();
-        $this->assertSame('Meghívást kapott a(z) Acme Bolt munkaterületre', $email->getSubject());
+        $this->assertSame('Meghívást kaptál a(z) Acme Bolt munkaterületre', $email->getSubject());
         $this->assertStringContainsString('Pénztáros szerepkörrel', (string) $email->getHtmlBody());
         $this->assertStringContainsString('<html lang="hu">', (string) $email->getHtmlBody());
     }
@@ -64,7 +64,7 @@ final class InvitationMailLocaleTest extends TestCase
 
         $this->invite($tenant, $inviter, 'existing@example.test');
 
-        $this->assertSame('Meghívást kapott a(z) Acme Bolt munkaterületre', $this->lastSentEmail()->getSubject());
+        $this->assertSame('Meghívást kaptál a(z) Acme Bolt munkaterületre', $this->lastSentEmail()->getSubject());
     }
 
     public function test_inviter_locale_is_used_when_the_tenant_locale_is_not_supported(): void
@@ -74,7 +74,7 @@ final class InvitationMailLocaleTest extends TestCase
 
         $this->invite($tenant, $inviter, 'new.colleague@example.test');
 
-        $this->assertSame('Meghívást kapott a(z) Bucharest Shop munkaterületre', $this->lastSentEmail()->getSubject());
+        $this->assertSame('Meghívást kaptál a(z) Bucharest Shop munkaterületre', $this->lastSentEmail()->getSubject());
     }
 
     private function invite(Tenant $tenant, User $inviter, string $email): void
