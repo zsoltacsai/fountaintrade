@@ -69,6 +69,7 @@ modules/<Modul>/      egy modul = egy Composer path-csomag (fountaintrade/module
   src/                Providers, Contracts, Events, Models, Services, Http ...
   tests/              a modul tesztjei (a phpunit.xml Modules tesztkészlete)
 .ai/skills/ft-*/      a projekt saját skilljei (SKILL.md), ez a forrás
+.ai/roles/            szerepkör-ellenőrzőlisták
 .ai/guidelines/       saját Boost-irányelvek (a generált Boost-blokkba kerülnek)
 docs/                 a terv, az átadási napló (handoff-log.md), üzemeltetési leírások
 loadtest/             terheléses teszt (0.9): eldobható séma, generátor, mérő végpontok, k6 (docs/load-test.md)
@@ -130,11 +131,13 @@ A skill egy `SKILL.md` fájl (YAML front matter: `name`, `description`), amelyet
 
 A szakmai skillek (`ft-money`, `ft-invoicing-provider`, `ft-nav` stb., a terv 20. pontja) az adott hullám előtt készülnek. Külső skill csak a terv 20. pontjának szabályai szerint vehető át; a „Kizárva” listán szereplők semmilyen formában nem.
 
+Szerepkör-ellenőrzőlisták: [`.ai/roles/`](.ai/roles/README.md) (ütközéskor az `AGENTS.md`, a DoD és az `ft-*` skillek az irányadók).
+
 ## Laravel Boost
 
 - A `laravel/boost` dev-függőség (2.10.4). A beállítás a `boost.json` (ügynökök: `claude_code`, `codex`; irányelvek, skillek, MCP) és a `config/boost.php` (a Claude Code irányelvei is az `AGENTS.md`-be kerülnek, mert a `CLAUDE.md` ezt importálja; a Laravel Cloud `deployments` irányelve ki van zárva).
 - A Boost a fájl végére, a „Laravel Boost irányelvei (generált)” fejezet alatti, `laravel-boost-guidelines` címkével közrezárt blokkba írja a saját irányelveit; frissítéskor csak a blokkot cseréli. **A blokkot kézzel ne szerkeszd**: a saját kiegészítés a `.ai/guidelines/` alá kerül (`fountaintrade.md`; a `phpunit/core.md` a Boost PHPUnit-irányelvét a Docker-parancsokra cseréli). Ütközés esetén a blokk előtti szabályok az irányadók.
-- **A nyitó címkét (kacsacsőrrel) a blokkon kívül, ebben vagy más fájlban, amelybe a Boost ír, ne írd le szó szerint**: a Boost a fájl első előfordulásától a záró címkéig mindent kicserél (kipróbálva: a szövegben szereplő címke miatt a „Laravel Boost” szakasz és a napló egy része elveszett volna).
+- **A nyitó címkét (kacsacsőrrel) a blokkon kívül, ebben vagy más fájlban, amelybe a Boost ír, ne írd le szó szerint**: a Boost a fájl első előfordulásától a záró címkéig mindent kicserél.
 - Frissítés (irányelvek és skillek, pl. `composer update` vagy skill-módosítás után, és friss klónban vagy worktree-ben): `docker compose run --rm boost`. Teljes újratelepítés: `docker compose run --rm boost boost:install --guidelines --skills --mcp --no-interaction`. A `boost` szolgáltatás (`tools` profil) adja át a Boostnak a Docker-parancsokat (`BOOST_*_EXECUTABLE_PATH`), ezért a generált irányelvekben és az MCP-beállításban a `docker compose ...` alak szerepel. Más módon (pl. `docker compose exec app php artisan boost:update`) ne futtasd, mert akkor a gazdagépen nem működő `php artisan` parancsok kerülnek a fájlokba.
 - Generált, nem verziózott: `.claude/skills/` (Claude Code) és `.agents/skills/` (Codex). A Boost beépített skilljeit ide másolja, a `.ai/skills/ft-*` skillekre relatív szimbolikus linket tesz. Verziózott: `boost.json`, `.mcp.json`, `.codex/config.toml`, `.ai/`.
 - MCP-szerver: a konténerben fut, `docker compose exec -T app php artisan boost:mcp` (a Claude Code a `.mcp.json`-ból, a Codex a `.codex/config.toml`-ból indítja). Előfeltétel: `docker compose up -d` (az `app` konténer fut), és a parancs a tár gyökeréből indul.
@@ -161,7 +164,7 @@ A szakmai skillek (`ft-money`, `ft-invoicing-provider`, `ft-nav` stb., a terv 20
 
 ## Laravel Boost irányelvei (generált)
 
-Az alábbi blokkot a `docker compose run --rm boost` írja újra; kézzel ne szerkeszd (lásd a „Laravel Boost” szakaszt). A fenti projektszabályok az irányadók.
+Az alábbi blokkot a `docker compose run --rm boost` írja újra; kézzel ne szerkeszd.
 
 <laravel-boost-guidelines>
 === .ai/fountaintrade rules ===
