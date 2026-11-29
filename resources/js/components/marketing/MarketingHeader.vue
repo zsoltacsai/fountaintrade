@@ -2,8 +2,8 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import LocaleSwitcher from '@/components/LocaleSwitcher.vue';
-import { focusRing, sectionIds } from '@/components/marketing/marketing';
-import { Button } from '@/components/ui/button';
+import MarketingLogo from '@/components/marketing/MarketingLogo.vue';
+import { focusRing, pill, sectionIds } from '@/components/marketing/marketing';
 import { useI18n } from '@/composables/useI18n';
 import { cn } from '@/lib/utils';
 import { dashboard, home, login, register } from '@/routes';
@@ -20,12 +20,12 @@ const anchors = [
 </script>
 
 <template>
-    <header class="border-b border-border bg-background">
+    <header class="px-4 pt-4 sm:px-6">
         <a
             :href="`#${sectionIds.content}`"
             :class="
                 cn(
-                    'sr-only rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:absolute focus:top-3 focus:left-4 focus:z-50',
+                    'sr-only rounded-full bg-brand px-4 py-2 text-sm font-medium text-brand-foreground focus:not-sr-only focus:absolute focus:top-6 focus:left-6 focus:z-50',
                     focusRing,
                 )
             "
@@ -33,28 +33,15 @@ const anchors = [
             {{ t('welcome.skip_to_content') }}
         </a>
         <div
-            class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6"
+            class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 rounded-full border border-border bg-brand-card pr-2 pl-3 sm:pl-4"
         >
             <Link
                 :href="home()"
-                :class="cn('flex items-center gap-2 rounded-md', focusRing)"
+                :class="cn('flex items-center gap-2.5 rounded-full', focusRing)"
             >
+                <MarketingLogo />
                 <span
-                    class="flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground"
-                >
-                    <svg
-                        viewBox="0 0 20 20"
-                        class="size-5"
-                        fill="currentColor"
-                        aria-hidden="true"
-                    >
-                        <rect x="3" y="10" width="3" height="7" rx="1" />
-                        <rect x="8.5" y="3" width="3" height="14" rx="1" />
-                        <rect x="14" y="7" width="3" height="10" rx="1" />
-                    </svg>
-                </span>
-                <span
-                    class="sr-only text-base font-semibold tracking-tight min-[400px]:not-sr-only"
+                    class="sr-only text-lg font-semibold tracking-tight min-[420px]:not-sr-only"
                 >
                     {{ t('welcome.product') }}
                 </span>
@@ -62,7 +49,7 @@ const anchors = [
 
             <nav
                 :aria-label="t('welcome.nav.label')"
-                class="hidden items-center gap-1 md:flex"
+                class="hidden items-center gap-1 lg:flex"
             >
                 <a
                     v-for="anchor in anchors"
@@ -70,7 +57,7 @@ const anchors = [
                     :href="`#${anchor.id}`"
                     :class="
                         cn(
-                            'rounded-md px-3 py-2 text-sm text-foreground/80 hover:text-foreground',
+                            'rounded-full px-4 py-2 text-sm text-foreground/75 hover:bg-brand-surface hover:text-foreground',
                             focusRing,
                         )
                     "
@@ -81,29 +68,24 @@ const anchors = [
 
             <div class="flex items-center gap-1 sm:gap-2">
                 <LocaleSwitcher />
-                <Button v-if="isSignedIn" as-child size="sm" :class="focusRing">
-                    <Link :href="dashboard()">
-                        {{ t('common.dashboard') }}
-                    </Link>
-                </Button>
+                <Link v-if="isSignedIn" :href="dashboard()" :class="pill.brand">
+                    {{ t('common.dashboard') }}
+                </Link>
                 <template v-else>
-                    <Button
-                        as-child
-                        variant="ghost"
-                        size="sm"
-                        :class="focusRing"
+                    <Link
+                        :href="login()"
+                        :class="cn(pill.outline, 'h-10 px-4')"
                     >
-                        <Link :href="login()">{{ t('common.login') }}</Link>
-                    </Button>
-                    <Button
-                        as-child
-                        size="sm"
-                        :class="cn('hidden sm:inline-flex', focusRing)"
+                        {{ t('common.login') }}
+                    </Link>
+                    <Link
+                        :href="register()"
+                        :class="
+                            cn(pill.brand, 'hidden h-10 px-5 sm:inline-flex')
+                        "
                     >
-                        <Link :href="register()">
-                            {{ t('welcome.cta.trial') }}
-                        </Link>
-                    </Button>
+                        {{ t('welcome.cta.trial') }}
+                    </Link>
                 </template>
             </div>
         </div>

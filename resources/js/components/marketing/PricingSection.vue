@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { Check } from '@lucide/vue';
+import { Check, Plus } from '@lucide/vue';
 import { computed } from 'vue';
-import { focusRing, sectionIds } from '@/components/marketing/marketing';
-import { Button } from '@/components/ui/button';
+import SectionHeading from '@/components/marketing/SectionHeading.vue';
+import { pill, sectionIds } from '@/components/marketing/marketing';
 import { useI18n } from '@/composables/useI18n';
 import { cn } from '@/lib/utils';
 import { register } from '@/routes';
@@ -62,58 +62,78 @@ const addonPrice = computed(() =>
     <section
         :id="sectionIds.pricing"
         aria-labelledby="pricing-title"
-        class="scroll-mt-4 border-t border-border"
+        class="scroll-mt-4 px-4 pt-20 sm:px-6 lg:pt-28"
     >
-        <div class="mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 lg:py-24">
-            <div class="max-w-2xl">
-                <h2
-                    id="pricing-title"
-                    class="text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
-                >
-                    {{ t('welcome.pricing.title') }}
-                </h2>
-                <p class="mt-4 text-lg text-pretty text-foreground/80">
-                    {{ t('welcome.pricing.subtitle') }}
-                </p>
-            </div>
+        <div class="mx-auto w-full max-w-6xl">
+            <SectionHeading
+                id="pricing-title"
+                eyebrow="welcome.nav.pricing"
+                title="welcome.pricing.title"
+                subtitle="welcome.pricing.subtitle"
+            />
 
-            <ul class="mt-12 grid gap-4 md:grid-cols-3 lg:gap-6">
+            <ul class="mt-12 grid gap-4 md:grid-cols-3">
                 <li
                     v-for="plan in plans"
                     :key="plan.name"
                     :class="
                         cn(
-                            'flex flex-col rounded-lg border bg-card p-6 text-card-foreground lg:p-8',
+                            'flex flex-col rounded-3xl p-6 lg:p-8',
                             plan.highlighted
-                                ? 'border-foreground'
-                                : 'border-border',
+                                ? 'bg-brand text-brand-foreground'
+                                : 'border border-border bg-brand-card',
                         )
                     "
                 >
                     <h3 class="text-xl font-semibold">{{ t(plan.name) }}</h3>
-                    <p class="mt-1 text-foreground/80">
+                    <p
+                        :class="
+                            plan.highlighted
+                                ? 'mt-1 text-brand-foreground/75'
+                                : 'mt-1 text-foreground/75'
+                        "
+                    >
                         {{ t(plan.description) }}
                     </p>
                     <p class="mt-6 flex flex-wrap items-baseline gap-x-2">
                         <span
-                            class="text-4xl font-semibold tracking-tight tabular-nums"
+                            :class="
+                                cn(
+                                    'text-3xl font-semibold tracking-tight tabular-nums lg:text-4xl',
+                                    plan.highlighted && 'text-brand-accent',
+                                )
+                            "
                         >
                             {{ formatCurrency(money(plan.prices)) }}
                         </span>
-                        <span class="text-foreground/70">
+                        <span
+                            :class="
+                                plan.highlighted
+                                    ? 'text-brand-foreground/70'
+                                    : 'text-foreground/70'
+                            "
+                        >
                             {{ t('welcome.pricing.per_month') }}
                         </span>
                     </p>
-                    <ul class="mt-6 space-y-2 text-sm">
+                    <ul class="mt-6 space-y-3 text-sm">
                         <li
                             v-for="limit in limitLabels"
                             :key="limit.key"
-                            class="flex items-start gap-2"
+                            class="flex items-center gap-3"
                         >
-                            <Check
-                                class="mt-0.5 size-4 shrink-0"
-                                aria-hidden="true"
-                            />
+                            <span
+                                :class="
+                                    cn(
+                                        'flex size-6 shrink-0 items-center justify-center rounded-full',
+                                        plan.highlighted
+                                            ? 'bg-brand-accent text-brand-accent-foreground'
+                                            : 'bg-brand-tint text-brand dark:text-brand-accent',
+                                    )
+                                "
+                            >
+                                <Check class="size-3.5" aria-hidden="true" />
+                            </span>
                             <span>
                                 {{
                                     t(limit.label, {
@@ -125,30 +145,43 @@ const addonPrice = computed(() =>
                             </span>
                         </li>
                     </ul>
-                    <Button
-                        as-child
-                        :variant="plan.highlighted ? 'default' : 'outline'"
-                        :class="cn('mt-8', focusRing)"
+                    <Link
+                        :href="register()"
+                        :class="
+                            cn(
+                                'mt-8',
+                                plan.highlighted
+                                    ? pill.accentOnBrand
+                                    : pill.outline,
+                            )
+                        "
                     >
-                        <Link :href="register()">
-                            {{ t('welcome.cta.trial') }}
-                        </Link>
-                    </Button>
+                        {{ t('welcome.cta.trial') }}
+                    </Link>
                 </li>
             </ul>
 
             <div
-                class="mt-6 flex flex-col gap-2 rounded-lg border border-border p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8"
+                class="mt-4 flex flex-col gap-4 rounded-3xl bg-brand-tint p-6 sm:flex-row sm:items-center sm:justify-between lg:p-8"
             >
-                <div>
-                    <h3 class="font-semibold">
-                        {{ t('welcome.pricing.addons.title') }}
-                    </h3>
-                    <p class="mt-1 text-foreground/80">
-                        {{ t('welcome.pricing.addons.description') }}
-                    </p>
+                <div class="flex items-start gap-4">
+                    <span
+                        class="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand text-brand-accent"
+                    >
+                        <Plus class="size-5" aria-hidden="true" />
+                    </span>
+                    <div>
+                        <h3 class="font-semibold">
+                            {{ t('welcome.pricing.addons.title') }}
+                        </h3>
+                        <p class="mt-1 text-foreground/80">
+                            {{ t('welcome.pricing.addons.description') }}
+                        </p>
+                    </div>
                 </div>
-                <p class="shrink-0 font-semibold tabular-nums">
+                <p
+                    class="shrink-0 rounded-full bg-brand-card px-4 py-2 font-semibold tabular-nums"
+                >
                     +{{ addonPrice }} {{ t('welcome.pricing.per_month') }}
                 </p>
             </div>

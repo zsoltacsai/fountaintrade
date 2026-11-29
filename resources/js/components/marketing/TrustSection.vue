@@ -6,6 +6,7 @@ import {
     ShieldCheck,
     UsersRound,
 } from '@lucide/vue';
+import SectionHeading from '@/components/marketing/SectionHeading.vue';
 import { sectionIds } from '@/components/marketing/marketing';
 import { useI18n } from '@/composables/useI18n';
 
@@ -44,37 +45,36 @@ const points = [
     <section
         :id="sectionIds.trust"
         aria-labelledby="trust-title"
-        class="scroll-mt-4 border-t border-border"
+        class="scroll-mt-4 px-4 pt-20 sm:px-6 lg:pt-28"
     >
         <div
-            class="mx-auto grid w-full max-w-6xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-[1fr_2fr] lg:py-24"
+            class="mx-auto grid w-full max-w-6xl gap-10 rounded-[2rem] border border-border bg-brand-card p-6 sm:p-10 lg:grid-cols-[1fr_1.6fr] lg:p-14"
         >
-            <div>
-                <h2
-                    id="trust-title"
-                    class="text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
-                >
-                    {{ t('welcome.trust.title') }}
-                </h2>
-                <p class="mt-4 text-lg text-pretty text-foreground/80">
-                    {{ t('welcome.trust.subtitle') }}
-                </p>
-            </div>
+            <SectionHeading
+                id="trust-title"
+                eyebrow="welcome.nav.trust"
+                title="welcome.trust.title"
+                subtitle="welcome.trust.subtitle"
+            />
 
-            <ul class="grid gap-x-10 gap-y-8 sm:grid-cols-2">
+            <ul class="divide-y divide-border">
                 <li
                     v-for="point in points"
                     :key="point.title"
-                    class="flex gap-4"
+                    class="flex gap-4 py-5 first:pt-0 last:pb-0"
                 >
-                    <component
-                        :is="point.icon"
-                        class="mt-1 size-5 shrink-0"
-                        aria-hidden="true"
-                    />
+                    <span
+                        class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-surface"
+                    >
+                        <component
+                            :is="point.icon"
+                            class="size-5"
+                            aria-hidden="true"
+                        />
+                    </span>
                     <div>
                         <h3 class="font-semibold">{{ t(point.title) }}</h3>
-                        <p class="mt-1 leading-relaxed text-foreground/80">
+                        <p class="mt-1 leading-relaxed text-foreground/75">
                             {{ t(point.description) }}
                         </p>
                     </div>

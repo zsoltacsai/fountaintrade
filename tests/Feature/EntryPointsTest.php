@@ -25,8 +25,8 @@ final class EntryPointsTest extends TestCase
 
     public function test_the_welcome_hero_is_translated_in_both_languages(): void
     {
-        $this->assertSame('Kassza, készlet és számlázás egy helyen.', __('welcome.hero.title', [], 'hu'));
-        $this->assertSame('Checkout, stock and invoicing in one place.', __('welcome.hero.title', [], 'en'));
+        $this->assertSame('Kassza, készlet és számlázás egy helyen.', __('welcome.hero.title_lead', [], 'hu').' '.__('welcome.hero.title_highlight', [], 'hu'));
+        $this->assertSame('Checkout, stock and invoicing in one place.', __('welcome.hero.title_lead', [], 'en').' '.__('welcome.hero.title_highlight', [], 'en'));
 
         foreach (['welcome.hero.subtitle', 'welcome.cta.trial', 'welcome.cta.demo'] as $key) {
             foreach (['hu', 'en'] as $locale) {

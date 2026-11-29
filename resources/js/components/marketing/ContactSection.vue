@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { Mail } from '@lucide/vue';
+import { ArrowRight, Mail } from '@lucide/vue';
 import {
     contactEmail,
     contactHref,
     focusRing,
+    pill,
     sectionIds,
 } from '@/components/marketing/marketing';
-import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/useI18n';
 import { cn } from '@/lib/utils';
 import { register } from '@/routes';
@@ -19,23 +19,33 @@ const { t } = useI18n();
     <section
         :id="sectionIds.contact"
         aria-labelledby="contact-title"
-        class="scroll-mt-4 border-t border-border bg-primary text-primary-foreground"
+        class="scroll-mt-4 px-4 pt-20 sm:px-6 lg:pt-28"
     >
         <div
-            class="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-20 sm:px-6 lg:flex-row lg:items-end lg:justify-between lg:py-24"
+            class="relative mx-auto w-full max-w-6xl overflow-hidden rounded-[2rem] bg-brand-tint p-6 sm:p-10 lg:p-14"
         >
-            <div class="max-w-2xl">
+            <svg
+                viewBox="0 0 200 200"
+                class="pointer-events-none absolute -top-10 -right-10 hidden size-80 text-brand-accent sm:block"
+                fill="currentColor"
+                aria-hidden="true"
+            >
+                <rect x="60" y="110" width="22" height="70" rx="11" />
+                <rect x="96" y="40" width="22" height="140" rx="11" />
+                <rect x="132" y="80" width="22" height="100" rx="11" />
+            </svg>
+            <div class="relative max-w-2xl">
                 <h2
                     id="contact-title"
                     class="text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
                 >
                     {{ t('welcome.contact.title') }}
                 </h2>
-                <p class="mt-4 text-lg text-pretty opacity-85">
+                <p class="mt-4 text-lg text-pretty text-foreground/80">
                     {{ t('welcome.contact.subtitle') }}
                 </p>
                 <p class="mt-6">
-                    <span class="opacity-85">
+                    <span class="text-foreground/80">
                         {{ t('welcome.contact.email_label') }}
                     </span>
                     <a
@@ -43,42 +53,23 @@ const { t } = useI18n();
                         :class="
                             cn(
                                 'ml-1 rounded-sm font-medium underline underline-offset-4',
-                                'outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-primary',
+                                focusRing,
                             )
                         "
                     >
                         {{ contactEmail }}
                     </a>
                 </p>
-            </div>
-
-            <div class="flex flex-col gap-3 sm:flex-row">
-                <Button
-                    as-child
-                    size="lg"
-                    variant="secondary"
-                    :class="
-                        cn(
-                            focusRing,
-                            'focus-visible:ring-primary-foreground focus-visible:ring-offset-primary',
-                        )
-                    "
-                >
-                    <Link :href="register()">
+                <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+                    <Link :href="register()" :class="pill.brand">
                         {{ t('welcome.cta.trial') }}
+                        <ArrowRight aria-hidden="true" />
                     </Link>
-                </Button>
-                <Button
-                    as-child
-                    size="lg"
-                    variant="outline"
-                    class="border-primary-foreground/40 bg-transparent text-primary-foreground outline-none hover:bg-primary-foreground/10 hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-primary dark:border-primary-foreground/40 dark:bg-transparent dark:hover:bg-primary-foreground/10"
-                >
-                    <a :href="contactHref">
+                    <a :href="contactHref" :class="pill.outline">
                         <Mail aria-hidden="true" />
                         {{ t('welcome.cta.demo') }}
                     </a>
-                </Button>
+                </div>
             </div>
         </div>
     </section>

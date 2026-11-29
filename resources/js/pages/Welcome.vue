@@ -14,7 +14,7 @@ const { t } = useI18n();
 </script>
 
 <template>
-    <div class="flex min-h-screen flex-col bg-background text-foreground">
+    <div class="flex min-h-screen flex-col bg-brand-surface text-foreground">
         <Head :title="t('welcome.meta.title')">
             <meta
                 head-key="description"

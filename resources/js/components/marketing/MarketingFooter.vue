@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MarketingLogo from '@/components/marketing/MarketingLogo.vue';
 import { useI18n } from '@/composables/useI18n';
 
 const { t } = useI18n();
@@ -9,17 +10,20 @@ const legalDocuments = ['welcome.footer.terms', 'welcome.footer.privacy'];
 </script>
 
 <template>
-    <footer class="border-t border-border">
+    <footer class="px-4 pt-20 pb-4 sm:px-6 lg:pt-28">
         <div
-            class="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-10 text-sm text-foreground/75 sm:px-6 md:flex-row md:items-center md:justify-between"
+            class="mx-auto flex w-full max-w-6xl flex-col gap-6 rounded-[2rem] bg-brand px-6 py-8 text-sm text-brand-foreground/75 sm:px-10 md:flex-row md:items-center md:justify-between"
         >
-            <div>
-                <p class="font-medium text-foreground">
-                    {{ t('welcome.product') }}
-                </p>
-                <p class="mt-1">
-                    {{ t('welcome.footer.copyright', { year }) }}
-                </p>
+            <div class="flex items-center gap-3">
+                <MarketingLogo on-brand />
+                <div>
+                    <p class="font-medium text-brand-foreground">
+                        {{ t('welcome.product') }}
+                    </p>
+                    <p class="mt-0.5">
+                        {{ t('welcome.footer.copyright', { year }) }}
+                    </p>
+                </div>
             </div>
             <ul
                 :aria-label="t('welcome.footer.legal')"
@@ -27,7 +31,7 @@ const legalDocuments = ['welcome.footer.terms', 'welcome.footer.privacy'];
             >
                 <li v-for="document in legalDocuments" :key="document">
                     {{ t(document) }}
-                    <span class="text-foreground/60">
+                    <span class="text-brand-foreground/60">
                         ({{ t('welcome.footer.coming_soon') }})
                     </span>
                 </li>

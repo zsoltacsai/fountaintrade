@@ -7,6 +7,7 @@ import {
     RefreshCw,
     ScanBarcode,
 } from '@lucide/vue';
+import SectionHeading from '@/components/marketing/SectionHeading.vue';
 import { sectionIds } from '@/components/marketing/marketing';
 import { useI18n } from '@/composables/useI18n';
 
@@ -50,31 +51,24 @@ const features = [
     <section
         :id="sectionIds.features"
         aria-labelledby="features-title"
-        class="scroll-mt-4 border-t border-border"
+        class="scroll-mt-4 px-4 pt-20 sm:px-6 lg:pt-28"
     >
-        <div class="mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 lg:py-24">
-            <div class="max-w-2xl">
-                <h2
-                    id="features-title"
-                    class="text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
-                >
-                    {{ t('welcome.features.title') }}
-                </h2>
-                <p class="mt-4 text-lg text-pretty text-foreground/80">
-                    {{ t('welcome.features.subtitle') }}
-                </p>
-            </div>
+        <div class="mx-auto w-full max-w-6xl">
+            <SectionHeading
+                id="features-title"
+                eyebrow="welcome.nav.features"
+                title="welcome.features.title"
+                subtitle="welcome.features.subtitle"
+            />
 
-            <ul
-                class="mt-12 grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-3"
-            >
+            <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <li
                     v-for="feature in features"
                     :key="feature.title"
-                    class="bg-background p-6 sm:p-8"
+                    class="rounded-3xl border border-border bg-brand-card p-6 sm:p-7"
                 >
                     <span
-                        class="flex size-10 items-center justify-center rounded-md border border-border"
+                        class="flex size-12 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
                     >
                         <component
                             :is="feature.icon"
@@ -82,10 +76,10 @@ const features = [
                             aria-hidden="true"
                         />
                     </span>
-                    <h3 class="mt-5 text-lg font-semibold">
+                    <h3 class="mt-6 text-lg font-semibold">
                         {{ t(feature.title) }}
                     </h3>
-                    <p class="mt-2 leading-relaxed text-foreground/80">
+                    <p class="mt-2 leading-relaxed text-foreground/75">
                         {{ t(feature.description) }}
                     </p>
                 </li>
