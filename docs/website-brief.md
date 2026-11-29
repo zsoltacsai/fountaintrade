@@ -4,9 +4,9 @@
 
 ## Cél
 
-A termék neve a nyilvános felületen **FountainDesk**; a tárban és a kódban minden `FountainTrade` marad.
+A termék neve a nyilvános felületen **Vendolum** (`vendolum.com`, jelmondat: „Clarity in commerce.”); a tárban és a kódban minden `FountainTrade` marad.
 
-A `GET /` útvonalon (`home`, `resources/js/pages/Welcome.vue`) a Laravel starter kit bemutató oldala helyére igazi **FountainDesk** marketing landing page kerüljön (a belső név marad FountainTrade, lásd `AGENTS.md` „Névhasználat”). Az oldal belépés nélkül elérhető, adatbázis-lekérdezés nélkül renderel, és a látogatót regisztrációra vagy kapcsolatfelvételre viszi.
+A `GET /` útvonalon (`home`, `resources/js/pages/Welcome.vue`) a Laravel starter kit bemutató oldala helyére igazi **Vendolum** marketing landing page kerüljön (a belső név marad FountainTrade, lásd `AGENTS.md` „Névhasználat”). Az oldal belépés nélkül elérhető, adatbázis-lekérdezés nélkül renderel, és a látogatót regisztrációra vagy kapcsolatfelvételre viszi.
 
 ## Technológiai keret
 
@@ -32,46 +32,38 @@ A `GET /` útvonalon (`home`, `resources/js/pages/Welcome.vue`) a Laravel starte
 
 ## Vizuális irány (referencia)
 
-A tulajdonos által küldött minta: [`docs/assets/design-reference.webp`](assets/design-reference.webp) (egy értékesítési dashboard képe). **A színvilágot, a tipográfiát és a formanyelvet vesszük át, a dashboard elrendezését nem** – a landing saját szerkezetű (hero, funkciók, árak, zárás). A mintából a márka- és terméknevet, a logót, a képernyőképeket nem másoljuk.
+A forrás a hivatalos arculati kézikönyv: [`docs/assets/vendolum-brand-book.pdf`](assets/vendolum-brand-book.pdf) (v1.0, 2026). Hangulati minta: [`docs/assets/design-reference-vendolum.webp`](assets/design-reference-vendolum.webp) (egy dashboard képe); **a színvilágot, a tipográfiát és a formanyelvet vesszük át, a dashboard elrendezését nem**, a mintából nevet, logót, képernyőképet nem másolunk. Ez a szakasz a korábbi zöld–lime irányt váltja (2026-11-29).
 
-### Színek (a mintából mért értékek)
+### Színek (hivatalos paletta)
 
-| Szerep | Hex | Használat |
+| Név | Hex | Használat a landingen |
 |---|---|---|
-| Mély erdőzöld (elsődleges sötét felület) | `#032313` | fejléc, lábléc, kiemelt sávok, sötét kártyák |
-| Sötétzöld kártya | `#092C1B` | sötét háttéren lévő kártya, hero-panel |
-| Lime (akcentus) | `#A1D61E` | CTA-gombok háttere, kiemelések, ikonok, jelvények |
-| Lime világos tinták | `#AFDE3D`, `#B9E252`, `#C4E571` | diagramok, halvány akcentus-felületek |
-| Teal / középzöld | `#295544`, `#1F5B44` | másodlagos adatjelölés, linkek sötét háttéren |
-| Bézs / zsálya | `#D8D9C7`, `#DCDDCE` | puha szekció-háttér, „soft” kártyák |
-| Narancs (figyelem) | `#FDA533` | csak kevés helyen: korlát, figyelmeztetés, „új” jelzés |
-| Fehér / törtfehér | `#FFFFFF`, `#F9FAF9` | kártyák |
-| Világos szürke (oldalháttér) | `#E9E9E9` | az oldal háttere a kártyák mögött |
+| Cobalt | `#2563EB` | elsődleges gomb, kiemelés, ikonok, aktív adat |
+| Navy | `#0F172A` | szöveg, sötét felület (kiemelt árkártya, záró sáv) |
+| Steel | `#64748B` | másodlagos szöveg |
+| Cloud | `#E2E8F0` | vonalak, keretek, halvány felület, inaktív oszlopok |
+| Soft White | `#F8FAFC` | oldalháttér, szöveg sötét felületen |
+| Mint | `#34D399` | pozitív jelzés (növekedés, „kész”, pipák) – csak háttérként vagy jelként, szövegszínként nem (fehéren nem olvasható) |
 
-Kontraszt: a lime **csak háttérként** használható sötétzöld szöveggel (a lime-on fehér szöveg nem olvasható); a lime-ot ne használd hosszú szövegre. A narancsot se szövegszínként.
+A kártyák fehérek (`#FFFFFF`). A palettán kívül csak származtatott árnyalat használható (jóváhagyva: Zsolt, 2026-11-29): kobalt hover `#1D4ED8`, másodlagos szöveg sötét felületen `#CBD5E1`; sötét mód (a kézikönyv nem rögzíti): háttér `#0B1120`, kártya `#0F172A`, vonal `#1E293B`, másodlagos szöveg `#94A3B8`.
 
 ### Tipográfia és forma
 
-- Meglévő `Instrument Sans` marad; a minta geometrikus groteszkjének hangvételét a méretekkel és a betűközzel érjük el: nagy, félkövér számok (KPI-jellegű adatok), szoros betűköz a címekben, bő levegő.
-- Nagy kerekítés: kártyák `16–24 px`, gombok `10–12 px`, jelvények teljesen kerekek.
-- Puha, nagy sugarú árnyék a fehér kártyákon; a sötét zöld felületeken nincs árnyék, csak a lime akcentus.
-- Ikonok: `lucide-vue-next`, vékony vonal, 20–24 px.
-- Rács: 12 oszlop, 24 px-es belső margó, szekciók között 96–128 px függőleges tér.
+- **Inter** (`@fontsource/inter`), 400 / 500 / 600 / 700. Logófelirat és címsor 700 (32–40 px), alcím 500 (18–24 px), kártyacím 600, törzsszöveg 400 (14–16 px), menü és gomb 500 (14–16 px).
+- 8 px-es rács; kártyasarok 12–16 px; gombok és jelvények teljesen kerekek.
+- Logó: V monogram (bal szár kobalt, jobb szár mentából kobaltba), mellette „Vendolum” Inter Bold. Forrásfájlok: [`docs/assets/vendolum-logo.png`](assets/vendolum-logo.png), [`docs/assets/vendolum-emblem.png`](assets/vendolum-emblem.png); a felületen a monogram az emblémából kirajzolt SVG (`MarketingLogo.vue`). Védőtávolság a jel szélességének legalább ¼-e; embléma min. 24 px (ajánlott 32 px); teljes logó min. 120 px. Nem torzítjuk, nem forgatjuk, nem kap árnyékot.
+- Ikonok: `@lucide/vue`, vékony vonal, 16–20 px.
 
 ### Hangulat
 
-Nyugodt, „pénzügyileg rendezett” érzés: sötétzöld alap + lime kiemelés + fehér kártyák, sok levegővel. Kerüld a szivárványos gradienseket, az üvegszerű (glassmorphism) paneleket és a folyamatos animációkat; egy-egy finom belépő animáció (áttetszőség + 8 px eltolás) elfér.
-
-### Sötét mód
-
-A sötét mód alapja a `#032313` (háttér) és a `#092C1B` (kártya); a lime akcentus marad, a szöveg `#F3F7F0`, a másodlagos szöveg `#A9BCB0`. A bézs szekciók sötét módban `#123322` tónusra váltanak.
+Világos, moduláris, letisztult adatvizualizáció: fehér kártyák Soft White háttéren, sok levegővel, egy kobalt hangsúly. Gradiens csak a logóban; üvegszerű panel és folyamatos animáció nincs.
 
 ## Megkötések
 
 - Ne legyen generikus „AI-os” megjelenés: kerüld a lila-kék gradiens–üvegszerű kártya–villogó animáció kombinációt, a túl sok emojit és a kész sablon hangvételét.
-- A meglévő design tokenek és tipográfia használata; a szolgáltató a Fountainbridge, a termék neve a felületen **FountainDesk** (`fountaindesk.com`), a belső név FountainTrade.
+- Az arculati kézikönyv színei és tipográfiája; a szolgáltató a Fountainbridge, a termék neve a felületen **Vendolum** (`vendolum.com`), a belső név FountainTrade.
 - A szöveg tegező, magyar, tömör; az angol változat ugyanaz a tartalom.
-- Teljesítmény: nincs nagy kliensoldali függőség, nincs videó, a betűk a meglévő `@fontsource` csomagból jönnek.
+- Teljesítmény: nincs nagy kliensoldali függőség, nincs videó, a betűk `@fontsource` csomagból jönnek (Inter; a csomag felvételét Zsolt jóváhagyta, 2026-11-29).
 
 ## Leszállítandó
 
