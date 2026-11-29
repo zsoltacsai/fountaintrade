@@ -55,7 +55,7 @@ class HandleInertiaRequests extends Middleware
                     return $user instanceof Authenticatable ? app(TenantPermissions::class)->permissionsFor($user) : [];
                 },
             ],
-            'platformAdmin' => function () use ($request): bool {
+            'platformAdmin' => static function () use ($request): bool {
                 $user = $request->user();
 
                 return $user instanceof Authenticatable && app(PlatformAdministration::class)->isAdministrator($user);
