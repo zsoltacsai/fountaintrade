@@ -4,6 +4,20 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, Claude, Website: a landing page újratervezése a tulajdonos mintája alapján
+- Kérés: Zsolt egy admin-dashboard mintát csatolt (mélyzöld oldalsáv, lime kiemelés, világosszürke háttér, nagy lekerekítésű fehér kártyák, pill-gombok); a vizuális nyelvet vettem át a landing oldalra, a minta márkáját és tartalmát nem.
+- Készült:
+  - `resources/css/app.css`: új, csak bővítő `brand-*` tokenek (`brand`, `brand-foreground`, `brand-muted`, `brand-accent`, `brand-accent-foreground`, `brand-surface`, `brand-card`, `brand-tint`) világos és sötét módra; a meglévő tokenek nem változtak, más oldal megjelenése nem változik.
+  - Lebegő, lekerekített fejléc; mélyzöld hero lime kiemeléssel (`welcome.hero.title_lead` + `title_highlight`); `ProductPreview` (példa vezérlőpult: mai forgalom, átlagos kosárérték, heti eladás–beszerzés grafikon, legutóbbi eladások) a nyugta-illusztráció helyett; fehér kártyás funkciók; árak kiemelt mélyzöld Üzlet-kártyával; bizalom egy nagy kártyában; lime árnyalatú kapcsolat-blokk; mélyzöld lábléc. Közös `SectionHeading` és `MarketingLogo`; pill-gombok a `marketing.ts`-ben.
+  - Kulcsok: 17 új (`welcome.preview.*`, `welcome.hero.title_*`, `welcome.nav.trust`), 9 törölve (`welcome.receipt.*`, `welcome.hero.title`). Az `EntryPointsTest` a két részből álló hero-címet ellenőrzi.
+  - `docs/marketing-preview.html` újragenerálva.
+- Hiba közben: a `formatDate(..., { weekday })` a `formatDate` alapértelmezett `dateStyle`-ja miatt `RangeError`-t dobott, és az előnézet nem renderelt; `dateStyle: undefined`-del javítva (böngészőben derült ki).
+- Kipróbálva:
+  - `docker compose run --rm ci`: zöld – `ft:i18n:check` 567 kulcs, PHPUnit 770 teszt / 4310 assertion, `vp check` (103 fájl formázva, 90 lint), Pint, PHPStan + phpat. Az utolsó két apró osztályváltozás (fejléc-navigáció, árbetű) után a `ci frontend` és a `ci lint` külön is zöld.
+  - Böngésző (T3 preview, kész build): 1440 px világos (minden szakasz), sötét (hero); 768 px sötét (árak); 360 px sötét (hero, előnézet). Vízszintes görgetés nincs 360, 768, 1024 és 1440 px-en. 768 px-en eredetileg 68 px-lel kilógott a fejléc: a horgonynavigáció most `lg`-től látszik; a „/ hó” törése miatt az ár `lg` alatt kisebb.
+- Nincs kipróbálva: sötét módban a bizalom és a kapcsolat szakasz; billentyűzetes végigjárás; kontrasztmérés eszközzel; a statikus előnézet közvetlen megnyitása; a GitHub `CI Gate` (a PR-en).
+- Következő: a valódi logó és az arculati kézikönyv (Zsolt később küldi): a `MarketingLogo` cseréje, a `brand-*` tokenek és a betű az arculathoz igazítva.
+
 ### 2026-11-29, Claude, Website: marketing landing page a `/` útvonalon
 - Készült (`feature/website-landing`, a `docs/website-brief.md` alapján):
   - `resources/js/pages/Welcome.vue` a starter kit bemutatója helyett; a szakaszok a `resources/js/components/marketing/` alatt: `MarketingHeader` (ugrólink a tartalomra, horgonynavigáció, nyelvválasztó, belépés / próba vagy belépve vezérlőpult), `HeroSection` + `ReceiptIllustration` (HTML/CSS nyugta-illusztráció, `role="img"` leírással), `FeatureSection` (6 funkció), `PricingSection` (Start, Üzlet, Prémium, kiegészítők, a csomagkorlátok a `PlanSeeder` értékei), `TrustSection`, `ContactSection` (`mailto:`), `MarketingFooter` (ÁSZF és adatkezelés „hamarosan” felirattal, hivatkozás nélkül).
