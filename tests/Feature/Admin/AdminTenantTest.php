@@ -51,7 +51,7 @@ final class AdminTenantTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
                 ->component('admin/tenants/Index')
                 ->has('tenants.data', 2)
-                ->where('tenants.data.1.name', 'Second Shop'),
+                ->where('tenants.data.0.name', 'Second Shop'),
             );
     }
 

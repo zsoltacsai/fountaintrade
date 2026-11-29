@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Closure;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -15,7 +15,7 @@ final class EnsurePlatformTwoFactor
     {
         $user = $request->user();
 
-        if ($user instanceof Authenticatable && method_exists($user, 'hasEnabledTwoFactorAuthentication') && ! $user->hasEnabledTwoFactorAuthentication()) {
+        if ($user instanceof User && ! $user->hasEnabledTwoFactorAuthentication()) {
             return redirect()
                 ->route('security.edit')
                 ->with('status', 'platform-two-factor-required');

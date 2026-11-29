@@ -15,6 +15,7 @@ use FountainTrade\Core\Contracts\Tenancy\TenantSummary;
 use FountainTrade\Core\Models\Plan;
 use FountainTrade\Core\Models\Tenant;
 use FountainTrade\Core\Models\TenantEntitlement;
+use FountainTrade\Core\Models\TenantProfile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -64,17 +65,17 @@ final readonly class EloquentTenantDirectory implements TenantDirectory
         }
 
         $entitlement = $this->entitlement($tenant);
-        $profile = $tenant->profile;
+        $profile = TenantProfile::query()->withoutGlobalScopes()->where('tenant_id', $tenant->id)->first();
 
         return new TenantDetail(
             summary: $this->summary($tenant, $entitlement?->plan),
             settings: $tenant->settings ?? [],
-            companyName: $profile?->company_name,
+            companyName: $profile?->legal_name ?? $profile?->short_name,
             taxNumber: $profile?->tax_number,
             contactEmail: $profile?->contact_email,
-            phone: $profile?->phone,
-            addons: $entitlement?->addons ?? [],
-            limitOverrides: $entitlement?->limit_overrides ?? [],
+            phone: $profile?->contact_phone,
+            addons: $entitlement === null ? [] : $entitlement->addons,
+            limitOverrides: $entitlement === null ? [] : ($entitlement->limit_overrides ?? []),
         );
     }
 
@@ -102,9 +103,9 @@ final readonly class EloquentTenantDirectory implements TenantDirectory
 
         return new TenantStats(
             total: Tenant::query()->count(),
-            active: $counts[TenantStatus::Active->value] ?? 0,
-            trial: $counts[TenantStatus::Trial->value] ?? 0,
-            suspended: $counts[TenantStatus::Suspended->value] ?? 0,
+            active: $counts[TenantStatus::Active->value],
+            trial: $counts[TenantStatus::Trial->value],
+            suspended: $counts[TenantStatus::Suspended->value],
             users: (int) DB::table('users')->count(),
             plans: Plan::query()->count(),
             planUsage: $planUsage,

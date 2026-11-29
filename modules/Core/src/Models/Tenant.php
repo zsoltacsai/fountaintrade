@@ -84,6 +84,9 @@ final class Tenant extends Model
         return $this->hasOne(TenantEntitlement::class);
     }
 
+    /**
+     * @return BelongsToMany<User, $this, TenantUser, 'pivot'>
+     */
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'core_tenant_user', 'tenant_id', 'user_id')
