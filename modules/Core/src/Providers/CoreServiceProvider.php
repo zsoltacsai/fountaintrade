@@ -14,11 +14,14 @@ use FountainTrade\Core\Console\Commands\EnableFeatureFlag;
 use FountainTrade\Core\Console\Commands\ListFeatureFlags;
 use FountainTrade\Core\Console\Commands\PrunePermissions;
 use FountainTrade\Core\Console\Commands\PurgeFeatureFlags;
+use FountainTrade\Core\Console\Commands\SeedPlans;
 use FountainTrade\Core\Console\Commands\SeedReferenceData;
 use FountainTrade\Core\Console\Commands\SyncPermissions;
 use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Countries\CountryRepository;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
+use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
 use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Features\ManagesFeatureFlags;
@@ -33,10 +36,14 @@ use FountainTrade\Core\Contracts\Tenancy\TenantRegistration;
 use FountainTrade\Core\Contracts\Vat\VatCalculator;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Countries\EloquentCountryRepository;
+use FountainTrade\Core\Entitlements\EloquentPlanRepository;
+use FountainTrade\Core\Entitlements\EntitlementCache;
+use FountainTrade\Core\Entitlements\EntitlementService;
 use FountainTrade\Core\Events\FeatureFlagChanged;
 use FountainTrade\Core\Features\FeatureCatalog;
 use FountainTrade\Core\Features\FeatureFlagService;
 use FountainTrade\Core\Features\FeatureValueRepository;
+use FountainTrade\Core\Http\Middleware\EnsureEntitled;
 use FountainTrade\Core\Http\Middleware\EnsureFeatureIsActive;
 use FountainTrade\Core\Http\Middleware\EnsureTenantIsSelected;
 use FountainTrade\Core\Http\Middleware\RequireOwnerTwoFactor;
@@ -46,9 +53,13 @@ use FountainTrade\Core\I18n\FileTranslationCatalog;
 use FountainTrade\Core\I18n\PhpIntlFormatter;
 use FountainTrade\Core\I18n\RequestLocaleResolver;
 use FountainTrade\Core\Listeners\LogFeatureFlagChange;
+use FountainTrade\Core\Models\Addon;
 use FountainTrade\Core\Models\Country;
+use FountainTrade\Core\Models\Plan;
 use FountainTrade\Core\Models\Tenant;
+use FountainTrade\Core\Models\TenantEntitlement;
 use FountainTrade\Core\Models\TenantInvitation;
+use FountainTrade\Core\Models\TenantModule;
 use FountainTrade\Core\Models\TenantUser;
 use FountainTrade\Core\Policies\TenantInvitationPolicy;
 use FountainTrade\Core\Registration\NavTaxpayerLookup;
@@ -86,6 +97,7 @@ final class CoreServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/features.php', 'features');
+        $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/entitlements.php', 'entitlements');
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/tenancy.php', 'core_tenancy');
 
         $this->app->scoped(CurrentTenantContext::class);
@@ -110,6 +122,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->alias(FeatureFlagService::class, ManagesFeatureFlags::class);
 
         $this->app->singleton(CountryRepository::class, EloquentCountryRepository::class);
+        $this->app->singleton(PlanRepository::class, EloquentPlanRepository::class);
         $this->app->singleton(VatRateResolver::class, EloquentVatRateResolver::class);
         $this->app->singleton(VatCalculator::class, VatCalculatorService::class);
         $this->app->singleton(LocaleRegistry::class, ConfigLocaleRegistry::class);
@@ -119,7 +132,28 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(TaxpayerLookup::class, NavTaxpayerLookup::class);
         $this->app->scoped(TenantRegistration::class, TenantRegistrationService::class);
 
+        $this->registerEntitlementServices();
         $this->registerPermissionServices();
+    }
+
+    private function registerEntitlementServices(): void
+    {
+        $config = $this->app->make(ConfigRepository::class);
+        $this->registerDeployStep($config, 'deploy.expand_commands', SeedPlans::NAME);
+
+        $this->app->scoped(EntitlementCache::class, function (): EntitlementCache {
+            $store = config('entitlements.cache_store');
+
+            return new EntitlementCache(
+                database: $this->app->make(DatabaseManager::class)->connection(),
+                cache: $this->app->make(CacheManager::class)->store(is_string($store) ? $store : null),
+                ttl: max(1, (int) (is_numeric($ttl = config('entitlements.cache_ttl')) ? $ttl : 300)),
+                prefix: is_string($prefix = config('entitlements.cache_prefix')) ? $prefix : 'core:entitlements:',
+            );
+        });
+
+        $this->app->scoped(EntitlementService::class);
+        $this->app->alias(EntitlementService::class, Entitlements::class);
     }
 
     private function registerPermissionServices(): void
@@ -200,6 +234,7 @@ final class CoreServiceProvider extends ServiceProvider
         Event::listen(FeatureFlagChanged::class, LogFeatureFlagChange::class);
 
         $this->app->make(Router::class)->aliasMiddleware(EnsureFeatureIsActive::ALIAS, EnsureFeatureIsActive::class);
+        $this->app->make(Router::class)->aliasMiddleware(EnsureEntitled::ALIAS, EnsureEntitled::class);
 
         $this->app->make(HttpKernel::class)->addToMiddlewarePriorityBefore(AuthenticatesRequests::class, EnsureFeatureIsActive::class);
 
@@ -211,6 +246,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->registerScheduleTenantMacro();
         $this->registerQueueTenantPropagation();
         $this->registerTenantLocaleCacheInvalidation();
+        $this->registerEntitlementCacheInvalidation();
         $this->bootPermissions();
 
         if ($this->app->runningInConsole()) {
@@ -221,6 +257,7 @@ final class CoreServiceProvider extends ServiceProvider
                 EnableFeatureFlag::class,
                 DisableFeatureFlag::class,
                 PurgeFeatureFlags::class,
+                SeedPlans::class,
                 SeedReferenceData::class,
                 CheckTranslations::class,
             ]);
@@ -281,6 +318,34 @@ final class CoreServiceProvider extends ServiceProvider
 
         Country::saved($forgetCountryTenants);
         Country::deleted($forgetCountryTenants);
+    }
+
+    private function registerEntitlementCacheInvalidation(): void
+    {
+        $forgetCatalog = function (): void {
+            $this->app->make(EntitlementCache::class)->forgetCatalog();
+        };
+
+        Plan::saved($forgetCatalog);
+        Plan::deleted($forgetCatalog);
+        Addon::saved($forgetCatalog);
+        Addon::deleted($forgetCatalog);
+
+        $forgetTenant = function (int|string $tenantId): void {
+            if ($this->app->resolved(EntitlementService::class)) {
+                $this->app->make(EntitlementService::class)->forget($tenantId);
+
+                return;
+            }
+
+            $this->app->make(EntitlementCache::class)->forgetTenant($tenantId);
+        };
+
+        TenantEntitlement::saved(static fn (TenantEntitlement $entitlement) => $forgetTenant($entitlement->tenant_id));
+        TenantEntitlement::deleted(static fn (TenantEntitlement $entitlement) => $forgetTenant($entitlement->tenant_id));
+        TenantModule::saved(static fn (TenantModule $module) => $forgetTenant($module->tenant_id));
+        TenantModule::deleted(static fn (TenantModule $module) => $forgetTenant($module->tenant_id));
+        Tenant::deleted(static fn (Tenant $tenant) => $forgetTenant($tenant->id));
     }
 
     private function registerQueueTenantPropagation(): void
