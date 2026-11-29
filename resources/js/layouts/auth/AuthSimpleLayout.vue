@@ -1,16 +1,29 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import LocaleSwitcher from '@/components/LocaleSwitcher.vue';
 import { useI18n } from '@/composables/useI18n';
 import { home } from '@/routes';
 
-defineProps<{
-    title?: string;
-    description?: string;
-}>();
+const props = withDefaults(
+    defineProps<{
+        title?: string;
+        description?: string;
+        maxWidth?: 'sm' | '3xl';
+    }>(),
+    {
+        title: '',
+        description: '',
+        maxWidth: 'sm',
+    },
+);
 
 const { t } = useI18n();
+
+const widthClass = computed(() =>
+    props.maxWidth === '3xl' ? 'max-w-3xl' : 'max-w-sm',
+);
 </script>
 
 <template>
@@ -20,7 +33,7 @@ const { t } = useI18n();
         <div class="absolute top-4 right-4 md:top-6 md:right-6">
             <LocaleSwitcher />
         </div>
-        <div class="w-full max-w-sm">
+        <div class="w-full" :class="widthClass">
             <div class="flex flex-col gap-8">
                 <div class="flex flex-col items-center gap-4">
                     <Link
