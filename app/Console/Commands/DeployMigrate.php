@@ -80,24 +80,27 @@ final class DeployMigrate extends Command
             }
         }
 
-        return $this->runExpandCommands();
+        return $this->runSteps('deploy.expand_commands', 'Expand step');
     }
 
-    private function runExpandCommands(): int
+    /**
+     * @param  array<string, string|bool>  $arguments
+     */
+    private function runSteps(string $configKey, string $label, array $arguments = []): int
     {
-        $commands = config('deploy.expand_commands', []);
+        $commands = config($configKey, []);
 
         foreach (is_array($commands) ? $commands : [] as $command) {
             if (! is_string($command) || $command === '') {
                 continue;
             }
 
-            $this->components->info("Expand step: {$command}");
+            $this->components->info("{$label}: {$command}");
 
-            $status = $this->call($command, ['--no-interaction' => true]);
+            $status = $this->call($command, [...$arguments, '--no-interaction' => true]);
 
             if ($status !== self::SUCCESS) {
-                $this->components->error("Expand step failed: {$command}");
+                $this->components->error("{$label} failed: {$command}");
 
                 return $status;
             }
@@ -180,8 +183,12 @@ final class DeployMigrate extends Command
 
         $this->line(sprintf('due: %d', count($due)));
 
-        if ($this->option('check') === true || $due === []) {
+        if ($this->option('check') === true) {
             return $this->reportFloor($manifest, $contracts) ? self::SUCCESS : self::MANIFEST_INCOMPLETE;
+        }
+
+        if ($due === []) {
+            return $this->reportFloor($manifest, $contracts) ? $this->runContractCommands($withoutReleasePolicy) : self::MANIFEST_INCOMPLETE;
         }
 
         $migrator->setOutput($this->output);
@@ -197,7 +204,20 @@ final class DeployMigrate extends Command
             return self::FAILURE;
         }
 
-        return $this->reportFloor($manifest, $contracts) ? self::SUCCESS : self::MANIFEST_INCOMPLETE;
+        return $this->reportFloor($manifest, $contracts) ? $this->runContractCommands($withoutReleasePolicy) : self::MANIFEST_INCOMPLETE;
+    }
+
+    private function runContractCommands(bool $withoutReleasePolicy): int
+    {
+        if ($withoutReleasePolicy && $this->option('all') !== true) {
+            return self::SUCCESS;
+        }
+
+        $arguments = $withoutReleasePolicy
+            ? ['--all' => true]
+            : ['--installed' => (string) $this->option('installed'), '--rollback-target' => (string) $this->option('rollback-target')];
+
+        return $this->runSteps('deploy.contract_commands', 'Contract step', $arguments);
     }
 
     /**

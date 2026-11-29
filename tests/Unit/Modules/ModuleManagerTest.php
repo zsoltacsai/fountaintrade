@@ -70,12 +70,17 @@ final class ModuleManagerTest extends TestCase
             'permissions' => [
                 'pos.sales.create' => ['description' => 'Record a sale.', 'roles' => ['manager', 'cashier']],
                 'pos.reports.view' => [],
+                'pos.legacy.view' => ['unused_since' => '2.1.0'],
             ],
         ]);
 
         $permissions = (new ModuleManager($this->root))->get('pos')->permissions;
 
-        $this->assertSame(['pos.sales.create', 'pos.reports.view'], array_keys($permissions));
+        $this->assertSame(['pos.sales.create', 'pos.reports.view', 'pos.legacy.view'], array_keys($permissions));
+        $this->assertNull($permissions['pos.sales.create']->unusedSince);
+        $this->assertFalse($permissions['pos.sales.create']->isRetired());
+        $this->assertSame('2.1.0', $permissions['pos.legacy.view']->unusedSince);
+        $this->assertTrue($permissions['pos.legacy.view']->isRetired());
         $this->assertSame('pos', $permissions['pos.sales.create']->module);
         $this->assertSame('Record a sale.', $permissions['pos.sales.create']->description);
         $this->assertSame(['manager', 'cashier'], $permissions['pos.sales.create']->roles);
@@ -151,6 +156,7 @@ final class ModuleManagerTest extends TestCase
         yield 'permission roles not a list' => [['name' => 'pos', 'version' => '2.0.0', 'permissions' => ['pos.sales.create' => ['roles' => 'manager']]], '"permissions.pos.sales.create.roles" must be a list of role names'];
         yield 'permission role not kebab-case' => [['name' => 'pos', 'version' => '2.0.0', 'permissions' => ['pos.sales.create' => ['roles' => ['Manager']]]], '"permissions.pos.sales.create.roles" must contain kebab-case role names'];
         yield 'permission duplicate roles' => [['name' => 'pos', 'version' => '2.0.0', 'permissions' => ['pos.sales.create' => ['roles' => ['cashier', 'cashier']]]], '"permissions.pos.sales.create.roles" contains duplicates'];
+        yield 'permission with invalid unused_since' => [['name' => 'pos', 'version' => '2.0.0', 'permissions' => ['pos.sales.create' => ['unused_since' => 'soon']]], '"permissions.pos.sales.create.unused_since" must be a semantic version'];
         yield 'duplicate plans' => [['name' => 'core', 'version' => '2.0.0', 'plans' => ['basic', 'basic']], '"plans" contains duplicates'];
         yield 'missing settings file' => [['name' => 'core', 'version' => '2.0.0', 'settings' => 'settings.schema.json'], '"settings" points to a missing file'];
         yield 'settings outside module' => [['name' => 'core', 'version' => '2.0.0', 'settings' => '../secret.json'], '"settings" must be a relative file path inside the module'];

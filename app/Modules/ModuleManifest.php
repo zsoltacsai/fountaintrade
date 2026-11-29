@@ -22,7 +22,7 @@ final readonly class ModuleManifest
 
     private const array KNOWN_FEATURE_KEYS = ['description', 'since'];
 
-    private const array KNOWN_PERMISSION_KEYS = ['description', 'roles'];
+    private const array KNOWN_PERMISSION_KEYS = ['description', 'roles', 'unused_since'];
 
     /**
      * @param  array<string, string>  $requires
@@ -250,7 +250,13 @@ final readonly class ModuleManifest
                 throw InvalidModuleManifest::at($source, sprintf('"permissions.%s.roles" contains duplicates', $permission));
             }
 
-            $result[$permission] = new ModulePermission($permission, $module, $description, $roleNames);
+            $unusedSince = $definition['unused_since'] ?? null;
+
+            if ($unusedSince !== null && (! is_string($unusedSince) || preg_match(self::VERSION_PATTERN, $unusedSince) !== 1)) {
+                throw InvalidModuleManifest::at($source, sprintf('"permissions.%s.unused_since" must be a semantic version', $permission));
+            }
+
+            $result[$permission] = new ModulePermission($permission, $module, $description, $roleNames, $unusedSince);
         }
 
         return $result;

@@ -14,5 +14,11 @@ final readonly class ModulePermission
         public string $module,
         public string $description = '',
         public array $roles = [],
+        public ?string $unusedSince = null,
     ) {}
+
+    public function isRetired(): bool
+    {
+        return $this->unusedSince !== null;
+    }
 }

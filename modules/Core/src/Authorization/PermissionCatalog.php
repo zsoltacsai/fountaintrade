@@ -13,6 +13,9 @@ final class PermissionCatalog
     /** @var array<string, ModulePermission>|null */
     private ?array $definitions = null;
 
+    /** @var array<string, ModulePermission>|null */
+    private ?array $active = null;
+
     public function __construct(private readonly ModuleManager $modules) {}
 
     /**
@@ -38,14 +41,43 @@ final class PermissionCatalog
     }
 
     /**
+     * @return array<string, ModulePermission>
+     */
+    public function active(): array
+    {
+        return $this->active ??= array_filter($this->all(), static fn (ModulePermission $permission): bool => ! $permission->isRetired());
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function retired(): array
+    {
+        $retired = [];
+
+        foreach ($this->all() as $name => $permission) {
+            if ($permission->unusedSince !== null) {
+                $retired[$name] = $permission->unusedSince;
+            }
+        }
+
+        return $retired;
+    }
+
+    /**
      * @return list<string>
      */
     public function names(): array
     {
-        return array_keys($this->all());
+        return array_keys($this->active());
     }
 
     public function has(string $permission): bool
+    {
+        return isset($this->active()[$permission]);
+    }
+
+    public function declares(string $permission): bool
     {
         return isset($this->all()[$permission]);
     }
@@ -61,7 +93,7 @@ final class PermissionCatalog
 
         return array_values(array_map(
             static fn (ModulePermission $permission): string => $permission->name,
-            array_filter($this->all(), static fn (ModulePermission $permission): bool => in_array($role->value, $permission->roles, true)),
+            array_filter($this->active(), static fn (ModulePermission $permission): bool => in_array($role->value, $permission->roles, true)),
         ));
     }
 
@@ -74,6 +106,7 @@ final class PermissionCatalog
         ksort($definitions);
 
         $this->definitions = $definitions;
+        $this->active = null;
     }
 
     private static function assertValid(ModulePermission $permission): void

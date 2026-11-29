@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace FountainTrade\Core\Authorization;
 
+use App\Deploy\ContractPolicy;
+use App\Deploy\ContractStatus;
+use App\Deploy\SemanticVersion;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Models\Permission;
@@ -20,9 +23,9 @@ final readonly class PermissionSynchronizer
         private TenantPermissions $permissions,
     ) {}
 
-    public function sync(bool $prune = false): PermissionSyncResult
+    public function sync(): PermissionSyncResult
     {
-        $result = $this->database->transaction(function () use ($prune): PermissionSyncResult {
+        $result = $this->database->transaction(function (): PermissionSyncResult {
             $createdPermissions = [];
             $permissionIds = [];
 
@@ -37,7 +40,6 @@ final readonly class PermissionSynchronizer
 
             $createdRoles = [];
             $granted = [];
-            $revoked = [];
 
             foreach (SystemRole::cases() as $systemRole) {
                 $role = Role::query()->firstOrCreate([
@@ -51,58 +53,82 @@ final readonly class PermissionSynchronizer
                 }
 
                 $desired = array_intersect_key($permissionIds, array_flip($this->catalog->grantsFor($systemRole)));
-                $current = $this->grantedPermissionIds($role);
 
-                foreach (array_diff($desired, $current) as $name => $permissionId) {
+                foreach (array_diff($desired, $this->grantedPermissionIds($role)) as $name => $permissionId) {
                     $this->database->table('core_role_has_permissions')->insertOrIgnore([
                         'role_id' => $role->id,
                         'permission_id' => $permissionId,
                     ]);
                     $granted[] = $systemRole->value.':'.$name;
                 }
-
-                if ($prune) {
-                    $obsolete = array_diff($current, $desired);
-
-                    if ($obsolete !== []) {
-                        $this->database->table('core_role_has_permissions')
-                            ->where('role_id', $role->id)
-                            ->whereIn('permission_id', array_values($obsolete))
-                            ->delete();
-
-                        foreach (array_keys($obsolete) as $name) {
-                            $revoked[] = $systemRole->value.':'.$name;
-                        }
-                    }
-                }
-            }
-
-            $prunedPermissions = [];
-
-            if ($prune) {
-                $undeclared = Permission::query()
-                    ->where('guard_name', TenantPermissions::GUARD)
-                    ->whereNotIn('name', $this->catalog->names())
-                    ->get();
-
-                foreach ($undeclared as $permission) {
-                    $prunedPermissions[] = $permission->name;
-                    $permission->delete();
-                }
             }
 
             sort($granted);
-            sort($revoked);
 
-            return new PermissionSyncResult($createdPermissions, $createdRoles, $granted, $revoked, $prunedPermissions);
+            return new PermissionSyncResult($createdPermissions, $createdRoles, $granted);
         });
 
         if ($result->changed()) {
-            $this->registrar->forgetCachedPermissions();
-            $this->permissions->forget();
+            $this->forgetCaches();
         }
 
         return $result;
+    }
+
+    public function prune(?ContractPolicy $policy): PermissionPruneResult
+    {
+        $retired = $this->catalog->retired();
+        $declared = array_keys($this->catalog->all());
+
+        $stored = Permission::query()
+            ->where('guard_name', TenantPermissions::GUARD)
+            ->orderBy('name')
+            ->get();
+
+        $pruned = [];
+        $deferred = [];
+        $unmarked = [];
+
+        foreach ($stored as $permission) {
+            if (! in_array($permission->name, $declared, true)) {
+                $unmarked[] = $permission->name;
+
+                continue;
+            }
+
+            $unusedSince = $retired[$permission->name] ?? null;
+
+            if ($unusedSince === null) {
+                continue;
+            }
+
+            if ($policy !== null) {
+                $decision = $policy->decide($permission->name, $permission->name, SemanticVersion::parse($unusedSince));
+
+                if ($decision->status !== ContractStatus::Due) {
+                    $deferred[$permission->name] = $decision->reason;
+
+                    continue;
+                }
+            }
+
+            $this->database->transaction(static function () use ($permission): void {
+                $permission->delete();
+            });
+            $pruned[] = $permission->name;
+        }
+
+        if ($pruned !== []) {
+            $this->forgetCaches();
+        }
+
+        return new PermissionPruneResult($pruned, $deferred, $unmarked);
+    }
+
+    private function forgetCaches(): void
+    {
+        $this->registrar->forgetCachedPermissions();
+        $this->permissions->forget();
     }
 
     /**

@@ -6,4 +6,6 @@ return [
     'release_manifest' => base_path('release-manifest.json'),
 
     'expand_commands' => [],
+
+    'contract_commands' => [],
 ];

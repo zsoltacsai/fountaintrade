@@ -12,6 +12,7 @@ use FountainTrade\Core\Console\Commands\CheckTranslations;
 use FountainTrade\Core\Console\Commands\DisableFeatureFlag;
 use FountainTrade\Core\Console\Commands\EnableFeatureFlag;
 use FountainTrade\Core\Console\Commands\ListFeatureFlags;
+use FountainTrade\Core\Console\Commands\PrunePermissions;
 use FountainTrade\Core\Console\Commands\PurgeFeatureFlags;
 use FountainTrade\Core\Console\Commands\SeedReferenceData;
 use FountainTrade\Core\Console\Commands\SyncPermissions;
@@ -118,12 +119,8 @@ final class CoreServiceProvider extends ServiceProvider
         $existing = $config->get('permission', []);
         $config->set('permission', array_replace(is_array($existing) ? $existing : [], $permission));
 
-        $expandCommands = $config->get('deploy.expand_commands', []);
-        $expandCommands = is_array($expandCommands) ? $expandCommands : [];
-
-        if (! in_array(SyncPermissions::NAME, $expandCommands, true)) {
-            $config->set('deploy.expand_commands', [...$expandCommands, SyncPermissions::NAME]);
-        }
+        $this->registerDeployStep($config, 'deploy.expand_commands', SyncPermissions::NAME);
+        $this->registerDeployStep($config, 'deploy.contract_commands', PrunePermissions::NAME);
 
         $this->app->singleton(PermissionCatalog::class);
         $this->app->scoped(TenantPermissionResolver::class);
@@ -131,8 +128,20 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->bindIf(PlatformAdministration::class, NoPlatformAdministration::class, true);
     }
 
+    private function registerDeployStep(ConfigRepository $config, string $key, string $command): void
+    {
+        $commands = $config->get($key, []);
+        $commands = is_array($commands) ? $commands : [];
+
+        if (! in_array($command, $commands, true)) {
+            $config->set($key, [...$commands, $command]);
+        }
+    }
+
     private function bootPermissions(): void
     {
+        $this->app->make(PermissionCatalog::class)->all();
+
         Gate::before(static function (mixed $user, string $ability): ?bool {
             if (! $user instanceof Authenticatable) {
                 return null;
@@ -194,6 +203,7 @@ final class CoreServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([
                 SyncPermissions::class,
+                PrunePermissions::class,
                 ListFeatureFlags::class,
                 EnableFeatureFlag::class,
                 DisableFeatureFlag::class,

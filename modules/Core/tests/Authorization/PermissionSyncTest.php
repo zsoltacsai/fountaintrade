@@ -13,6 +13,8 @@ use FountainTrade\Core\Models\Permission;
 use FountainTrade\Core\Models\Role;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use Illuminate\Testing\PendingCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -20,6 +22,17 @@ use Tests\TestCase;
 final class PermissionSyncTest extends TestCase
 {
     use RefreshDatabase;
+
+    private ?string $manifestPath = null;
+
+    protected function tearDown(): void
+    {
+        if ($this->manifestPath !== null) {
+            File::delete($this->manifestPath);
+        }
+
+        parent::tearDown();
+    }
 
     public function test_the_sync_creates_the_system_roles_with_the_declared_grants(): void
     {
@@ -54,35 +67,106 @@ final class PermissionSyncTest extends TestCase
 
         $this->assertSame(['core.reports.view'], $result->createdPermissions);
         $this->assertSame(['accountant:core.reports.view', 'manager:core.reports.view', 'owner:core.reports.view'], $result->granted);
-        $this->assertSame([], $result->revoked);
         $this->assertContains('core.reports.view', $this->grants('accountant'));
     }
 
-    public function test_an_undeclared_permission_stays_until_it_is_pruned(): void
+    public function test_a_retired_permission_is_neither_created_nor_granted_by_the_sync(): void
     {
-        $legacy = Permission::query()->create(['name' => 'core.legacy.view', 'guard_name' => 'web']);
-        $manager = Role::query()->system()->where('name', 'manager')->firstOrFail();
-        DB::table('core_role_has_permissions')->insert(['role_id' => $manager->id, 'permission_id' => $legacy->id]);
+        $this->app->make(PermissionCatalog::class)->define(new ModulePermission('core.reports.view', 'core', '', ['manager'], '2.0.1'));
 
-        $this->command('ft:permissions:sync')->assertSuccessful();
+        $result = $this->app->make(PermissionSynchronizer::class)->sync();
 
-        $this->assertContains('core.legacy.view', $this->grants('manager'));
-
-        $this->command('ft:permissions:sync', ['--prune' => true])->assertSuccessful();
-
-        $this->assertNotContains('core.legacy.view', $this->grants('manager'));
-        $this->assertFalse(Permission::query()->where('name', 'core.legacy.view')->exists());
+        $this->assertSame([], $result->createdPermissions);
+        $this->assertFalse(Permission::query()->where('name', 'core.reports.view')->exists());
+        $this->assertNotContains('core.reports.view', $this->app->make(PermissionCatalog::class)->names());
     }
 
-    public function test_prune_needs_force_in_production(): void
+    public function test_prune_removes_only_marked_permissions_whose_rollback_window_is_over(): void
     {
+        $this->releaseManifest(['2.0.0', '2.0.1', '2.0.2', '2.0.3']);
+        $catalog = $this->app->make(PermissionCatalog::class);
+        $catalog->define(new ModulePermission('core.expired.view', 'core', '', [], '2.0.1'));
+        $catalog->define(new ModulePermission('core.recent.view', 'core', '', [], '2.0.2'));
+        $catalog->define(new ModulePermission('core.unknown-release.view', 'core', '', [], '1.9.0'));
+        $this->storeGrantedToManager(['core.expired.view', 'core.recent.view', 'core.unknown-release.view', 'core.undeclared.view']);
+
+        $this->command('ft:permissions:prune', ['--installed' => '2.0.3', '--rollback-target' => '2.0.2'])
+            ->expectsOutputToContain('pruned: 1, deferred: 2, unmarked: 1')
+            ->assertSuccessful();
+
+        $this->assertFalse(Permission::query()->where('name', 'core.expired.view')->exists());
+        $this->assertNotContains('core.expired.view', $this->grants('manager'));
+        $this->assertContains('core.recent.view', $this->grants('manager'));
+        $this->assertContains('core.unknown-release.view', $this->grants('manager'));
+        $this->assertContains('core.undeclared.view', $this->grants('manager'));
+        $this->assertSame($catalog->names(), array_values(array_intersect($catalog->names(), Permission::query()->orderBy('name')->pluck('name')->all())));
+    }
+
+    public function test_prune_keeps_a_marked_permission_while_the_rollback_target_predates_the_marking(): void
+    {
+        $this->releaseManifest(['2.0.0', '2.0.1', '2.0.2', '2.0.3']);
+        $this->app->make(PermissionCatalog::class)->define(new ModulePermission('core.expired.view', 'core', '', [], '2.0.1'));
+        $this->storeGrantedToManager(['core.expired.view']);
+
+        $this->command('ft:permissions:prune', ['--installed' => '2.0.3', '--rollback-target' => '2.0.1'])
+            ->expectsOutputToContain('pruned: 0, deferred: 1, unmarked: 0')
+            ->assertSuccessful();
+
+        $this->assertContains('core.expired.view', $this->grants('manager'));
+    }
+
+    public function test_prune_without_release_versions_is_refused_and_all_is_refused_in_production(): void
+    {
+        $this->command('ft:permissions:prune')
+            ->expectsOutputToContain('needs --installed and --rollback-target')
+            ->assertExitCode(2);
+
         $this->app->detectEnvironment(static fn (): string => 'production');
 
-        $this->command('ft:permissions:sync', ['--prune' => true])
-            ->expectsOutputToContain('needs --force')
-            ->assertFailed();
+        $this->command('ft:permissions:prune', ['--all' => true])
+            ->expectsOutputToContain('--all is not allowed in production')
+            ->assertExitCode(2);
+    }
 
-        $this->command('ft:permissions:sync', ['--prune' => true, '--force' => true])->assertSuccessful();
+    public function test_prune_all_outside_production_ignores_the_window_but_still_keeps_unmarked_permissions(): void
+    {
+        $this->app->make(PermissionCatalog::class)->define(new ModulePermission('core.recent.view', 'core', '', [], '2.0.2'));
+        $this->storeGrantedToManager(['core.recent.view', 'core.undeclared.view']);
+
+        $this->command('ft:permissions:prune', ['--all' => true])
+            ->expectsOutputToContain('pruned: 1, deferred: 0, unmarked: 1')
+            ->assertSuccessful();
+
+        $this->assertNotContains('core.recent.view', $this->grants('manager'));
+        $this->assertContains('core.undeclared.view', $this->grants('manager'));
+    }
+
+    public function test_the_contract_phase_runs_the_prune_with_the_release_versions(): void
+    {
+        $this->releaseManifest(['2.0.0', '2.0.1', '2.0.2', '2.0.3']);
+        $this->app->make(PermissionCatalog::class)->define(new ModulePermission('core.expired.view', 'core', '', [], '2.0.1'));
+        $this->storeGrantedToManager(['core.expired.view']);
+
+        $this->assertContains('ft:permissions:prune', config('deploy.contract_commands'));
+
+        $this->command('ft:migrate', ['--contract' => true, '--installed' => '2.0.3', '--rollback-target' => '2.0.2'])
+            ->expectsOutputToContain('Contract step: ft:permissions:prune')
+            ->assertSuccessful();
+
+        $this->assertFalse(Permission::query()->where('name', 'core.expired.view')->exists());
+    }
+
+    public function test_the_contract_check_mode_prunes_nothing(): void
+    {
+        $this->releaseManifest(['2.0.0', '2.0.1', '2.0.2', '2.0.3']);
+        $this->app->make(PermissionCatalog::class)->define(new ModulePermission('core.expired.view', 'core', '', [], '2.0.1'));
+        $this->storeGrantedToManager(['core.expired.view']);
+
+        $this->command('ft:migrate', ['--contract' => true, '--check' => true, '--installed' => '2.0.3', '--rollback-target' => '2.0.2'])
+            ->doesntExpectOutputToContain('Contract step')
+            ->assertSuccessful();
+
+        $this->assertTrue(Permission::query()->where('name', 'core.expired.view')->exists());
     }
 
     /**
@@ -150,5 +234,29 @@ final class PermissionSyncTest extends TestCase
         $this->assertInstanceOf(PendingCommand::class, $pending);
 
         return $pending;
+    }
+
+    /**
+     * @param  list<string>  $releases
+     */
+    private function releaseManifest(array $releases): void
+    {
+        $this->manifestPath = storage_path('framework/testing/release-manifest-'.Str::random(8).'.json');
+        File::ensureDirectoryExists(dirname($this->manifestPath));
+        File::put($this->manifestPath, (string) json_encode(['releases' => $releases]));
+        config(['deploy.release_manifest' => $this->manifestPath]);
+    }
+
+    /**
+     * @param  list<string>  $names
+     */
+    private function storeGrantedToManager(array $names): void
+    {
+        $manager = Role::query()->system()->where('name', 'manager')->firstOrFail();
+
+        foreach ($names as $name) {
+            $permission = Permission::query()->create(['name' => $name, 'guard_name' => 'web']);
+            DB::table('core_role_has_permissions')->insert(['role_id' => $manager->id, 'permission_id' => $permission->id]);
+        }
     }
 }
