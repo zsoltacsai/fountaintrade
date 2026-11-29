@@ -4,6 +4,40 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, Claude, 1.3: szerepkörök és jogosultságok
+- Készült (részletek: `modules/Core/AGENTS.md`, `.ai/skills/ft-permissions/SKILL.md`, `docs/permissions.md`):
+  - `spatie/laravel-permission` **8.5.1** (`illuminate/* ^12.0|^13.0`, `php ^8.3`; a Laravel 13.17 és a PHP 8.5 alatt fut, a teljes készlet ezen zöld) csapat-módban: a csapat a bérlő, a `TenantContextTeamResolver` mindig a `TenantContext` bérlőjét adja, más bérlőre állítva `LogicException` (váltás csak `runAs()`). Táblák: `core_permissions`, `core_roles`, `core_model_has_roles`, `core_model_has_permissions`, `core_role_has_permissions` (migráció `2026_11_29_110000`, expand).
+  - Szerepkörök: Tulajdonos, Vezető, Pénztáros, Könyvelő (globális rendszer-szerepkörök), bérlőnkénti egyedi szerepkörök (`CustomRoleService`, a felület később); Rendszergazda: csak a hely, `Contracts\Authorization\PlatformAdministration` (`platform` guard, alapból senki).
+  - Jogosultságok a `module.json` `permissions` kulcsában, alapkiosztással (`ModulePermission`, a listás alak is él); a Core hét jogosultsága. `ft:permissions:sync` idempotens, csak hozzáad; a `ft:migrate` expand fázisa a `deploy.expand_commands` lépéseként futtatja; `--prune` contract lépés (élesben `--force`).
+  - Ellenőrzés: `TenantPermissions` szerződés + `Gate::before` a deklarált kulcsokra; aktív tagság és nem törölt bérlő kell; a meghívó-policy is erre épül.
+  - Mátrix: `docs/permissions.md`; a `PermissionMatrixTest` beolvassa, minden cellát HTTP-n ellenőriz, és az alapkiosztást a `module.json`-nal is összeveti.
+  - Az 1.2 nyitott pontjai: a meghívó legfeljebb a meghívó szintjén ad szerepet, és elfogadáskor kiosztja; utolsó tulajdonos zár; tulajdonosi 2FA (`RequireOwnerTwoFactor`).
+  - Inertia `auth.permissions` (csak az aktuális bérlőé), `usePermissions()`, `NavItem.permission` (a Meghívók menüpont a `core.invitations.manage`-hez kötve).
+  - `RoleAssigned`/`RoleRevoked` események (`toAuditContext()`).
+  - Végpontok (JSON, a felület később): `/app/members`, `/app/members/{id}/role`, `/app/members/{id}/ownership` (jelszó-megerősítéssel), `/app/roles`, `/app/settings/tenant`; flagek: `core.members`, `core.tenant-settings` (alapból ki).
+  - `core::roles` fordítások (en, hu, tegező); a `core::invitations.roles.*` kulcsok és a `core_tenancy.invitations.roles` konfiguráció megszűnt (a szerepnevet a szerver adja: `RoleLabel`).
+- Döntések:
+  - **Szint = jogosultság-tartalmazás**: szerepet (meghívóval vagy tagkezeléssel) csak az ad, akinek a szerep minden jogosultsága megvan; tagot csak az kezel, akinek a tag minden jogosultsága megvan; tulajdonost csak tulajdonos. Indok: egyedi szerepkörökre is működik, nincs külön sorrendi lista, és a jogosultság-emelést kizárja.
+  - **Tulajdonos csak kifejezett átadással** (`transferOwnership`, jelszó-megerősítéssel, csak létező aktív tagnak), meghívóval nem. Indok: a meghívó e-mail-címre szól, a levél megszerzése így teljes bérlői hatalmat adna, és a meghívottnak a kiosztás pillanatában nincs 2FA-ja; az átadás nélkül viszont az egyetlen tulajdonos soha nem léphetne ki.
+  - Önlefokozás és kilépés megengedett (jogot nem emel); az utolsó aktív tulajdonosnál zárolt számlálással 422.
+  - A 2FA-kényszer a (felhasználó, bérlő) tulajdonosi szerepéhez kötött; bérlőválasztás nélkül (1.4 előtt) akkor él, ha a felhasználó bármely bérlőben tulajdonos.
+  - Gyorsítótár: a felhasználó szerepei és jogosultságai kérések között nincsenek cache-ben (kérésenként egy lekérdezés, a feloldó bérlő + felhasználó szerint emlékszik, minden változáskor ürül), ezért a visszavonás azonnali. A spatie katalógus-cache (jogosultság–szerep lista) kulcsa `core:permissions:catalog:v1`, a közös Redisben a két színé közös; minden változás üríti, a worker minden feladat előtt eldobja a memóriabeli másolatot.
+  - A kiosztás a `TenantRoleManager`-en át megy, nem a spatie `HasRoles` traiten (az `User` nem kapja meg): egy helyen az esemény, a szint- és tulajdonos-szabály és a cache-ürítés. A szolgáltatások a scoped függőségeket hívásonként kérik (a route a kontroller-példányt gyorsítótárazza).
+  - A rendszer-szerepkörök egyediségét a `tenant_scope` tárolt oszlop (`coalesce(tenant_id, 0)`) biztosítja, mert a `NULL` az egyedi indexben nem ütközik.
+- Kipróbálva:
+  - `docker compose run --rm -T ci`: minden futtatott lépés zöld (Pint 325 fájl; `ft:i18n:check` 370 kulcs; PHPStan + phpat 0 hiba; 644 PHP-teszt, 2850 assertion; `vite build`, `vp check` 87/75 fájl, `vue-tsc`; shellcheck + bats; a `compat` a worktree miatt kimaradt).
+  - `bash scripts/ci-compat.sh` a gazdagépről: a `main` (`8c3e8c2`) füsttesztje és 539 tesztje (2429 assertion) zöld az új sémán; nincs új contract-migráció.
+  - MariaDB: `migrate:fresh` → `ft:permissions:sync` → `migrate:rollback --step=1` → `migrate` → `ft:permissions:sync` hibátlan (7 jogosultság, 4 rendszer-szerep, 13 kiosztás).
+  - Új tesztek: `PermissionMatrixTest` (28 cella + 2), `RoleAssignmentTest`, `CustomRoleTest`, `TenantPermissionIsolationTest` (HTTP, adatbázis-sor + `queue:work`, `forEachTenant`, Inertia-prop), `OwnerTwoFactorTest`, `PermissionSyncTest`, `PermissionTeamAndCacheTest`, `DeployExpandCommandsTest`, `ModuleManagerTest` bővítés. Ellenpróba: a mátrix egy cellájának átírására 2 teszt, a 2FA-middleware kivételére 6 teszt elbukott.
+- Nincs kipróbálva:
+  - a GitHub Actions `CI Gate` (a PR-en fut);
+  - böngészőben semmi (a menüpont jogosultsághoz kötése és a 2FA-átirányítás csak HTTP-tesztben);
+  - valódi Redis a két szín között (a tesztben `array` cache, két `PermissionRegistrar` példánnyal szimulálva), valódi külön worker-konténer;
+  - kék-zöld telepítés a `ft:migrate` új expand lépésével (a bats-tesztek a telepítőt csonkokkal futtatják);
+  - Octane (nem használjuk).
+- Szerződésváltozás (DoD P15 kivétel): új `Contracts\Authorization\{TenantPermissions, SystemRole, PlatformAdministration}`, `Events\{RoleAssigned, RoleRevoked}`; a modul-leíró `permissions` kulcsa objektumot is elfogad (`App\Modules\ModulePermission`, a `ModuleManifest::$permissions` típusa `array<string, ModulePermission>`); `ft:migrate` futtatja a `deploy.expand_commands` lépéseit. A `ModuleBoundaries.php` és a `phpstan.neon` változatlan.
+- Következő: QA-review, `CI Gate`; 1.4 bérlőválasztás, utána a flagek bekapcsolása és a felületek.
+
 ### 2026-11-29, Claude, 1.6: magyar tegezés (PR #17)
 - Döntés: Zsolt 2026-11-28-án a tegezés mellett döntött (forrás: a QA-koordinátor T3-szála). A felület, a levelek és a validációs üzenetek is tegeznek. Ez felülírja az előző bejegyzés magázó egységesítését.
 - Készült:
