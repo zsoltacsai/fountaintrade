@@ -19,15 +19,18 @@ final class LegalDocumentsTest extends TestCase
     public static function documents(): array
     {
         return [
-            'terms' => ['/terms', 'Általános Szerződési Feltételek'],
-            'privacy' => ['/privacy', 'Adatkezelési tájékoztató'],
-            'dpa' => ['/dpa', 'Adatfeldolgozói szerződés'],
+            'terms' => ['/terms', 'terms'],
+            'privacy' => ['/privacy', 'privacy'],
+            'dpa' => ['/dpa', 'dpa'],
         ];
     }
 
     #[DataProvider('documents')]
-    public function test_each_legal_document_is_public(string $path, string $title): void
+    public function test_each_legal_document_is_public(string $path, string $key): void
     {
+        $titles = config('legal.documents.'.$key.'.titles');
+        $title = is_array($titles) ? ($titles[app()->getLocale()] ?? $titles['hu'] ?? null) : null;
+
         $this->get($path)
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
