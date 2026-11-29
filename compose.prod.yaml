@@ -35,6 +35,11 @@ x-app-environment: &app-environment
     AWS_URL: "${AWS_URL:-}"
     HEALTH_TOKEN: "${HEALTH_TOKEN:-}"
     DEPLOY_CRITICAL_QUEUES: "${DEPLOY_CRITICAL_QUEUES:-critical}"
+    NAV_BASE_URL: "${NAV_BASE_URL:-https://api-test.onlineszamla.nav.gov.hu/invoiceService/v3}"
+    NAV_LOGIN: "${NAV_LOGIN:-}"
+    NAV_PASSWORD: "${NAV_PASSWORD:-}"
+    NAV_SIGNING_KEY: "${NAV_SIGNING_KEY:-}"
+    NAV_TAX_NUMBER: "${NAV_TAX_NUMBER:-}"
 
 x-app: &app
     restart: unless-stopped

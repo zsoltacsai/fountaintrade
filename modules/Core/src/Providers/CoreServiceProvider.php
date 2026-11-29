@@ -30,7 +30,9 @@ use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
 use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\I18n\TranslationCatalog;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TaxpayerLookup;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantRegistration;
 use FountainTrade\Core\Contracts\Vat\VatCalculator;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Countries\EloquentCountryRepository;
@@ -60,6 +62,8 @@ use FountainTrade\Core\Models\TenantInvitation;
 use FountainTrade\Core\Models\TenantModule;
 use FountainTrade\Core\Models\TenantUser;
 use FountainTrade\Core\Policies\TenantInvitationPolicy;
+use FountainTrade\Core\Registration\NavTaxpayerLookup;
+use FountainTrade\Core\Registration\TenantRegistrationService;
 use FountainTrade\Core\Tenancy\CurrentTenantContext;
 use FountainTrade\Core\Tenancy\TenantQueuePayloadHook;
 use FountainTrade\Core\Tenancy\TenantQueuePropagator;
@@ -125,6 +129,8 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(IntlFormatter::class, PhpIntlFormatter::class);
         $this->app->singleton(TranslationCatalog::class, FileTranslationCatalog::class);
         $this->app->scoped(LocaleResolver::class, RequestLocaleResolver::class);
+        $this->app->singleton(TaxpayerLookup::class, NavTaxpayerLookup::class);
+        $this->app->scoped(TenantRegistration::class, TenantRegistrationService::class);
 
         $this->registerEntitlementServices();
         $this->registerPermissionServices();

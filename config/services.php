@@ -35,4 +35,21 @@ return [
         ],
     ],
 
+    'nav' => [
+        'base_url' => env('NAV_BASE_URL', 'https://api-test.onlineszamla.nav.gov.hu/invoiceService/v3'),
+        'login' => env('NAV_LOGIN'),
+        'password' => env('NAV_PASSWORD'),
+        'signing_key' => env('NAV_SIGNING_KEY'),
+        'tax_number' => env('NAV_TAX_NUMBER'),
+        'timeout' => (int) env('NAV_TIMEOUT', 5),
+        'software' => [
+            'id' => env('NAV_SOFTWARE_ID', 'FOUNTAINTRADE-2000'),
+            'name' => env('NAV_SOFTWARE_NAME', 'FountainTrade'),
+            'operation' => env('NAV_SOFTWARE_OPERATION', 'ONLINE_SERVICE'),
+            'main_version' => env('NAV_SOFTWARE_MAIN_VERSION', '2.0'),
+            'dev_name' => env('NAV_SOFTWARE_DEV_NAME', 'FountainTrade'),
+            'dev_contact' => env('NAV_SOFTWARE_DEV_CONTACT', 'support@fountaintrade.hu'),
+        ],
+    ],
+
 ];

@@ -81,6 +81,16 @@ final class RateLimitTest extends TestCase
         $this->assertLimited($this->postJson(route('register.store'), []));
     }
 
+    public function test_taxpayer_lookup_is_limited_per_ip(): void
+    {
+        $this->assertContains('throttle:taxpayer-lookup', Route::getRoutes()->getByName('core.registration.taxpayer-lookup')?->gatherMiddleware() ?? []);
+
+        $this->attempt(10, fn () => $this->postJson(route('core.registration.taxpayer-lookup'), []))
+            ->assertUnprocessable();
+
+        $this->assertLimited($this->postJson(route('core.registration.taxpayer-lookup'), []));
+    }
+
     public function test_api_is_limited_per_user(): void
     {
         $user = User::factory()->create();

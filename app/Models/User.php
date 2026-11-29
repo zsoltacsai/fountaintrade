@@ -25,7 +25,14 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property int $id
  * @property string $name
  * @property string $email
+ * @property string|null $phone
  * @property string|null $locale
+ * @property string|null $timezone
+ * @property Carbon|null $terms_accepted_at
+ * @property string|null $terms_version
+ * @property Carbon|null $privacy_accepted_at
+ * @property string|null $privacy_version
+ * @property Carbon|null $newsletter_consent_at
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -38,7 +45,19 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  *
  * @method BelongsToMany<Model, $this> tenants()
  */
-#[Fillable(['name', 'email', 'password', 'locale'])]
+#[Fillable([
+    'name',
+    'email',
+    'phone',
+    'password',
+    'locale',
+    'timezone',
+    'terms_accepted_at',
+    'terms_version',
+    'privacy_accepted_at',
+    'privacy_version',
+    'newsletter_consent_at',
+])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements HasLocalePreference, MustVerifyEmail, PasskeyUser
 {
@@ -65,6 +84,9 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     {
         return [
             'email_verified_at' => 'datetime',
+            'terms_accepted_at' => 'datetime',
+            'privacy_accepted_at' => 'datetime',
+            'newsletter_consent_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];
