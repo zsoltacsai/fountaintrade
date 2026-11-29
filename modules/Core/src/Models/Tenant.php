@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -31,6 +32,7 @@ use SensitiveParameter;
  * @property Carbon|null $deleted_at
  * @property-read Collection<int, User> $users
  * @property-read Collection<int, TenantInvitation> $invitations
+ * @property-read TenantProfile|null $profile
  */
 #[Fillable(['name', 'slug', 'country_code', 'currency_code', 'status', 'settings'])]
 #[Hidden(['secrets'])]
@@ -87,6 +89,14 @@ final class Tenant extends Model
     public function invitations(): HasMany
     {
         return $this->hasMany(TenantInvitation::class, 'tenant_id');
+    }
+
+    /**
+     * @return HasOne<TenantProfile, $this>
+     */
+    public function profile(): HasOne
+    {
+        return $this->hasOne(TenantProfile::class, 'tenant_id');
     }
 
     public function setSecret(string $key, #[SensitiveParameter] string $value): void
