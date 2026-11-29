@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { useFeatures } from '@/composables/useFeatures';
+import { useI18n } from '@/composables/useI18n';
 import type { NavItem } from '@/types';
 
 const props = defineProps<{
@@ -18,22 +19,23 @@ const props = defineProps<{
 
 const { isCurrentUrl } = useCurrentUrl();
 const { visibleItems } = useFeatures();
+const { t } = useI18n();
 const navItems = computed(() => visibleItems(props.items));
 </script>
 
 <template>
     <SidebarGroup class="px-2 py-0">
-        <SidebarGroupLabel>Platform</SidebarGroupLabel>
+        <SidebarGroupLabel>{{ t('common.platform') }}</SidebarGroupLabel>
         <SidebarMenu>
             <SidebarMenuItem v-for="item in navItems" :key="item.title">
                 <SidebarMenuButton
                     as-child
                     :is-active="isCurrentUrl(item.href)"
-                    :tooltip="item.title"
+                    :tooltip="t(item.title)"
                 >
                     <Link :href="item.href">
                         <component :is="item.icon" />
-                        <span>{{ item.title }}</span>
+                        <span>{{ t(item.title) }}</span>
                     </Link>
                 </SidebarMenuButton>
             </SidebarMenuItem>

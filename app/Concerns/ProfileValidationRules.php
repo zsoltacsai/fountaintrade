@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Concerns;
 
 use App\Models\User;
+use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\In;
 use Illuminate\Validation\Rules\Unique;
 
 trait ProfileValidationRules
@@ -14,14 +16,23 @@ trait ProfileValidationRules
     /**
      * Get the validation rules used to validate user profiles.
      *
-     * @return array<string, array<int, Unique|ValidationRule|array<mixed>|string>>
+     * @return array<string, array<int, In|Unique|ValidationRule|array<mixed>|string>>
      */
     protected function profileRules(?int $userId = null): array
     {
         return [
             'name' => $this->nameRules(),
             'email' => $this->emailRules($userId),
+            'locale' => $this->localeRules(),
         ];
+    }
+
+    /**
+     * @return array<int, In|ValidationRule|string>
+     */
+    protected function localeRules(): array
+    {
+        return ['sometimes', 'nullable', 'string', Rule::in(app(LocaleRegistry::class)->supportedCodes())];
     }
 
     /**

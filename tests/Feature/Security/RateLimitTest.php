@@ -115,6 +115,19 @@ final class RateLimitTest extends TestCase
         $this->assertLimited($this->actingAs($user)->postJson(route('core.invitations.store'), []));
     }
 
+    public function test_locale_switch_is_limited_per_user(): void
+    {
+        $this->assertContains('throttle:locale', Route::getRoutes()->getByName('locale.update')?->gatherMiddleware() ?? []);
+
+        $user = User::factory()->create();
+
+        $this->attempt(30, fn () => $this->actingAs($user)->postJson(route('locale.update'), ['locale' => 'hu']))->assertOk();
+
+        $this->assertLimited($this->actingAs($user)->postJson(route('locale.update'), ['locale' => 'en']));
+        $this->assertSame('hu', $user->fresh()?->locale);
+        $this->actingAs(User::factory()->create())->postJson(route('locale.update'), ['locale' => 'hu'])->assertOk();
+    }
+
     public function test_html_rate_limit_page_has_no_internal_details(): void
     {
         $this->attempt(5, fn () => $this->post('/_test/pos-pin'));

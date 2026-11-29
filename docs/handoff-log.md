@@ -4,6 +4,90 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, Claude, 1.6: magyar tegezés (PR #17)
+- Döntés: Zsolt 2026-11-28-án a tegezés mellett döntött (forrás: a QA-koordinátor T3-szála). A felület, a levelek és a validációs üzenetek is tegeznek. Ez felülírja az előző bejegyzés magázó egységesítését.
+- Készült:
+  - 354 magyar kulcsból 49 átírva tegezőre (`lang/hu.json`, `lang/hu/auth.php`, `lang/hu/passwords.php`, `lang/hu/validation.php`, `modules/Core/lang/hu/invitations.php`). A Vue-fájlokban és a Blade-sablonokban nem volt magyar szöveg. A személytelen validációs üzenetek („A(z) :attribute mező…”) maradtak.
+  - `ft-i18n` skill: „Magyar: tegezés (döntve, 2026-11-28)” szabály, mintákkal (gomb, űrlapsúgó, hibaüzenet, megerősítés, levél, validáció).
+  - `ft:i18n:check`: a `hu` szövegekben hibát jelez a gyakori magázó alakokra (`FORMAL_ADDRESS`: „Ön” és ragozott alakjai, „kérjük”, „adja meg”, „kattintson”, „próbálja”, „erősítse”, „jelentkezzen” stb.); új mező: `TranslationAuditResult::$formalAddressByLocale` (bővítés).
+    - A jelenlegi 354 kulcson nincs téves találat.
+    - A régi 47 magázó szövegből 33-at felismert volna.
+    - A birtokos és harmadik személyű alakokat („fiókja”, „kapott”, „törli”) szándékosan nem keresi, mert tegező szövegben is előfordulnak harmadik személyben.
+- QA-utókör (ceb7407..3d9d67d, „beolvasztható”) két apró pontja:
+  - `LocaleResolver::forTenant()` a szerződésben marad, a PHPDoc rögzíti, hogy bérlőkontextust és jogosultságot nem ellenőriz, és a hívó felel azért, hogy olyan bérlőt adjon át, amelynek nevében eljárhat. Indok: más modulnak is kell majd (pl. bérlő nevében küldött bizonylat vagy levél), és a `Contracts` felületen kívül nem érhetné el.
+  - Az ország `default_locale` értékének változása (`Country` mentése vagy törlése) most üríti az adott országhoz tartozó bérlők nyelvének gyorsítótárát (`CoreServiceProvider`). Teszt: `LocaleSwitchingTest::test_country_default_locale_change_invalidates_cached_tenant_locales`. A „Nyitott feladatok” pontja törölve.
+- Kipróbálva: `docker compose run --rm -T ci`: minden futtatott lépés zöld (Pint 283 fájl; `ft:i18n:check` 354 kulcs, magázó alak nélkül; PHPStan + phpat 0 hiba; 539 PHP-teszt, 2429 assertion; `vite build`, `vp check`, `vue-tsc`; 89 bats-eset; a `compat` a worktree miatt kimaradt, migráció nem változott). A CI után csak a napló változott.
+- Nincs kipróbálva: a tegező szövegek böngészőben.
+- Következő: a `CI Gate`, és a QA-utókör eredménye (ceb7407..3d9d67d).
+
+### 2026-11-29, Claude, 1.6: a PR #16 behúzása, meghívók fordítása, maradék felületek, validációs üzenetek (PR #17)
+- Készült:
+  - `origin/main` (`a0e951d`, PR #16) merge a `feature/1.6-i18n-intl` ágba (merge, nem rebase: 15 commit ugyanazokat a fájlokat érintette). Ütközések: `AGENTS.md`, `docs/handoff-log.md`, `modules/Core/AGENTS.md`, `CoreServiceProvider`, `RateLimitServiceProvider`, `RateLimitTest`; mindegyiknél mindkét oldal megmaradt.
+  - A `users.locale` migráció átnevezve: `2026_11_28_160000_add_locale_to_users_table` → `2026_11_29_100000_add_locale_to_users_table`, mert a #16 `2026_11_28_160000_create_core_tenant_user_table` migrációja ugyanazt az időbélyeget kapta. Az enyém még nincs kiadva, ezért ez átnevezhető volt.
+  - Meghívók: `core::invitations` kulcsok (en, hu) az `Invitations.vue`-hoz, az `AcceptInvitation.vue`-hoz, az „Invitations” menüponthoz és a szerepkörnevekhez. A meghívólevélben a szerepkör le van fordítva, a lejárat `IntlFormatter`-rel formázott. A nem használt `errors.forbidden` kulcs törölve.
+  - A meghívólevél nyelve (döntés): ha a meghívottnak már van fiókja, annak a nyelve; különben a bérlő nyelve (`settings.locale`, majd az ország alapnyelve, `LocaleResolver::forTenant()`); ha az sem támogatott, a meghívó nyelve; végül az alapértelmezés. Indok: a meghívott a munkaterülethez csatlakozik, és fiók nélkül nincs saját beállítása, így a munkaterület nyelve írja le legjobban az elvárt nyelvet. A meghívó személyes felületi nyelve (pl. magyar vezető román bérlőnél) nem a meghívotté.
+  - Lefordított felületek: `DeleteUser`, `ForgotPassword`, `ResetPassword`, `ConfirmPassword`, `VerifyEmail`, `TwoFactorChallenge`, `ManageTwoFactor`, `TwoFactorSetupModal`, `TwoFactorRecoveryCodes`, `ManagePasskeys`, `PasskeyItem`, `PasskeyRegister`, `PasskeyVerify` (a belépőoldal azonosítókulcs-gombja is), `AlertError`; az `AuthCardLayout` és az `AuthSplitLayout` is kulcsként fordítja a címet.
+  - A keretrendszer üzenetei: `lang/{en,hu}/{auth,passwords,pagination,validation}.php` (a `lang:publish` kimenete megjegyzés nélkül, `declare(strict_types=1)`-gyel), magyar mezőnevek a `validation.attributes` alatt. Az `ft:i18n:check` ezeket nem jelzi nem használtnak, de a két nyelv egyezését és a helyőrzőket ellenőrzi.
+  - A magyar szövegek egységesen magázók: a #16 tegező meghívó-szövegei is (szabály az `ft-i18n` skillben).
+- Kipróbálva:
+  - `docker compose run --rm -T ci`: minden futtatott lépés zöld.
+    - `ft:i18n:check`: 354 kulcs, az en és a hu egyezik.
+    - PHPStan + phpat: 0 hiba.
+    - 537 PHP-teszt, 2418 assertion.
+    - `vite build`, `vp check` (74 fájl), `vue-tsc`; shellcheck + 89 bats-eset.
+    - A `compat` lépés a worktree miatt kimaradt.
+  - `bash scripts/ci-compat.sh` a gazdagépről: a `main` (`a0e951d`) füsttesztje és 494 tesztje (2097 assertion) zöld az új sémán; nincs új contract-migráció.
+  - Új tesztek: `InvitationMailLocaleTest` (4 eset: új meghívott angol meghívótól magyar bérlőnél magyar levelet kap; a bérlő `settings.locale` értéke felülírja az országot; meglévő fiók saját nyelve; nem támogatott bérlőnyelvnél a meghívó nyelve), `LocaleSwitchingTest::test_validation_messages_follow_the_active_locale`, `CheckTranslationsCommandTest::test_framework_group_files_are_not_reported_as_unused_but_still_need_parity`.
+- Nincs kipróbálva:
+  - a meghívó- és a most lefordított oldalak böngészőben (csak build, `vue-tsc` és HTTP-szintű tesztek);
+  - a meghívó-elfogadó oldal vendégnél a munkamenet vagy a böngésző nyelvén jelenik meg, nem a levél nyelvén;
+  - a `Welcome.vue` (starter kit bemutatóoldal) angol maradt.
+- Következő: a `CI Gate` megvárása; a nyitott pontok a `modules/Core/AGENTS.md` „Nyitott feladatok” szakaszában.
+
+### 2026-11-29, Claude, 1.6 QA-review javítások (PR #17)
+- Készült (a QA-review pontjai szerint):
+  1. `settings/Profile.vue`: a nyelvválasztó helyi `ref` + `v-model` kötést kapott, és `watch`-csal követi a szerveroldali `user.locale`-t (a böngészős próba mutatta ki, hogy enélkül a fejléc nyelvváltója után a régi nyelv ment volna vissza);
+  2. a pénznem tizedesjegyei a szerverről jönnek: a `Money` JSON-ja `fractionDigits` mezővel bővült (additív szerződésváltozás), a `lib/intl.ts` kézi pénznem-listája megszűnt, a `formatCurrency(money)` decimális szövegből (BigInt) formáz;
+  3. `PhpIntlFormatter::formatCurrency()`: `(float)` helyett pontos formázás (egész rész `TYPE_INT64`-gyel, a tört rész a minor értékből), negatív, egy egység alatti összegre is;
+  4. `User` → `HasLocalePreference` (`preferredLocale()` csak támogatott nyelvre); a Laravel levélszövegei (jelszó-visszaállítás, e-mail-megerősítés, levélfej és -láb) en+hu mondat-kulcsként a `lang/*.json`-ban;
+  5. `ft:i18n:check`: hiba az üres fordítás, a nyelvenként eltérő helyőrző, a nem használt kulcs (szó szerinti szöveg és dinamikus ``t(`x.${y}`)`` minta használtnak számít), és minden támogatott nyelvhez kötelező a `locale.<kód>` kulcs; 4 nem használt kulcs törölve (`common.cancel`, `core::i18n.language`, `core::i18n.switch_to`, `core::i18n.unsupported_locale`);
+  6. `throttle:30,1` helyett nevesített `locale` limiter (`RateLimitServiceProvider`, 30/perc felhasználónként vagy IP-nként);
+  7. `RequestLocaleResolver`: a bérlő nyelve gyorsítótárban (`core:i18n:tenant-locale:<id>`, 600 s), a `Tenant` mentésekor és törlésekor érvénytelenül (`CoreServiceProvider`);
+  8. a `vite-i18n.ts` `php`-függősége dokumentálva (`ft-i18n` skill).
+- Kipróbálva:
+  - új és módosított tesztek: `IntlFormatterTest` (2^53+1 HUF/EUR, negatív és egy egység alatti összeg), `MailLocaleTest` (hu felhasználó hu levelet kap en kérésből, sorba tett értesítés is), `CheckTranslationsCommandTest` (üres, helyőrző, nem használt, `locale.<kód>`, dinamikus minta), `LocaleSwitchingTest` (bérlőnyelv cache és érvénytelenítés), `RateLimitTest` (429 a 31. kérésnél), `MoneyTest`;
+  - böngészőben (a worktree saját stackje, `http://localhost:21770`, próbafelhasználó): bejelentkezés, profil nyelvválasztó `en` → `hu` mentés (DB `hu`, a felület és a `<html lang>` magyar), újratöltés után `hu` marad, `hu` → `en` mentés (DB `en`), fejléc nyelvváltó `en` → `hu` (DB `hu`, toast „A nyelvi beállítás frissítve.”), a javítás után a profil `select`-je is átvált, és a mentés `en`-t küld (DB `en`); az „alapértelmezés” opció mentése `NULL`-t ír;
+  - `docker compose run --rm -T ci`: minden futtatott lépés zöld (Pint 253 fájl; `ft:i18n:check` 81 kulcs; PHPStan + phpat 0 hiba; 506 PHP-teszt, 2143 assertion; `vite build`, `vp check`, `vue-tsc`; shellcheck + 89 bats-eset; `compat` a worktree miatt átugorva). A `ci-compat.sh` nem futott újra: a QA-javítások nem érintettek migrációt, a séma az előző, zöld compat-futás óta változatlan. A CI után csak a `docs/definition-of-done.md`, a PR-sablon és a napló változott.
+- Nincs kipróbálva:
+  - több starter kit felület még angol (`DeleteUser`, `ForgotPassword`, `ResetPassword`, `ConfirmPassword`, `ManagePasskeys`, `ManageTwoFactor`, `TwoFactorRecoveryCodes`, `TwoFactorSetupModal`, `AlertError`), és a validációs üzenetek (`lang:publish`) sincsenek lefordítva;
+  - a meghívó-levél és a PR #16 meghívóoldalai (`AcceptInvitation.vue`, `core/Invitations.vue`): a #16 a munka végén még nyitott volt, ezért nem rebase-eltem és nem fordítottam;
+  - a JS `formatCurrency` egységteszttel (nincs JS tesztfuttató; csak `vue-tsc` és build);
+  - az ország `default_locale` változása a bérlő-gyorsítótárat nem üríti (legfeljebb 600 s késés).
+- Döntés: Zsolt 2026-11-28-án állandó kivételt hagyott jóvá a P15-höz (a forrás: a QA-koordinátor T3-szála): amíg nincsenek modulonkénti csapatok, a `Contracts` a funkció saját PR-jében is változhat, ha a PR-leírás külön „Szerződésváltozás” szakaszban felsorolja, a QA-review kifejezetten átnézi, és a `ModuleBoundaries.php` és a `phpstan.neon` nem változik. Rögzítve: `docs/definition-of-done.md` P15, `.github/pull_request_template.md`. Ezen a PR-en a szerződésváltozás: `Contracts\I18n` (új), `Money::jsonSerialize()` `fractionDigits` (bővítés), `App\Database\OnlineSchema::connection()` (hibajavítás).
+- Következő: a PR #16 beolvadása után rebase és a meghívóoldalak fordítása; a maradék angol felületek fordítása.
+
+### 2026-11-28, Claude, 1.6: többnyelvűség (en, hu), nyelvváltás, `Intl` formázás, hiányzó kulcs ellenőrzés
+- Készült (részletek: `modules/Core/AGENTS.md`, `.ai/skills/ft-i18n/SKILL.md`):
+  - nyelvek: `config/locales.php` (`en`, `hu`: név, `intl` kód, irány, dátum- és számformátum), `LocaleRegistry` (`ConfigLocaleRegistry`); új nyelv = új bejegyzés és fordítófájlok;
+  - kulcs-alapú fordítás: gyökér `lang/en.json`, `lang/hu.json` (`common.*`, `locale.*`, `nav.*`, `settings.*`, `auth.*`), a Core `core` névtere (`core::i18n.*`); a starter kit Vue-oldalainak és -komponenseinek szövegei kulcsra cserélve;
+  - frontend: `vite-i18n.ts` plugin (`virtual:ft-i18n`, ugyanazokból a fájlokból nyelvenként lusta modul), `resources/js/i18n` (`t(key, params)`, tartalék nyelv), `useI18n()` composable, `lib/intl.ts` (`Intl.NumberFormat`, `Intl.DateTimeFormat`, pénz a legkisebb egységből), `LocaleSwitcher.vue`, `i18n` Inertia shared prop;
+  - nyelvváltás: `users.locale` oszlop (Core migráció `2026_11_29_100000`, eredetileg `2026_11_28_160000`, a PR #16 azonos időbélyege miatt átnevezve, `OnlineSchema` `INSTANT`), `SetLocale` middleware a `web` csoportban, `RequestLocaleResolver` (útvonal → felhasználó → munkamenet → bérlő `settings.locale` / ország `default_locale` → `Accept-Language` → `config('locales.default')`), `POST /locale` (`throttle:30,1`, `LocaleController`, `UpdateLocaleRequest`, engedélylista), a profilűrlap `locale` mezője; a felhasználó nyelve független a bérlő országától;
+  - `Intl` formázás PHP-ban: `IntlFormatter` (`PhpIntlFormatter`: `NumberFormatter`, `IntlDateFormatter`, `Money`); az `ext-intl` a `Dockerfile` `base` lépcsőjében már telepítve volt;
+  - CI: `ft:i18n:check` (`FileTranslationCatalog`) a `docker/ci/run.sh` `lint` lépésében; elbukik, ha egy kulcs valamelyik nyelvből hiányzik, vagy a forrásban hivatkozott (`__`, `trans`, `t(...)`) kulcs nincs meg;
+  - javítás: `App\Database\OnlineSchema::connection()` beállítja a schema grammart (`getSchemaBuilder()`); enélkül a `MigrationPlacementTest` `pretend` elemzése `TypeError`-ral bukott az első `OnlineSchema::table()`-t használó migráción.
+- Kipróbálva:
+  - `docker compose run --rm -T test sh -c "php artisan migrate:fresh ... && php artisan migrate:rollback --step=1 ... && php artisan migrate ..."`: MariaDB 12.3-on hibátlan;
+  - `docker compose run --rm -T ci`: minden futtatott lépés zöld (`lint`: Pint 251 fájl, `ft:i18n:check` 71 kulcs; `static`: PHPStan + phpat 0 hiba; `tests`: 493 PHP-teszt, 2019 assertion; `frontend`: `vite build`, `vp check`, `vue-tsc`; `deploy`: shellcheck + 89 bats-eset; `compat` a worktree miatt átugorva);
+  - a `POST /locale` `throttle:30,1` korlátja a teljes CI után került be; utána a `modules/Core/tests/I18n` 22 tesztje és a Pint futott (zöld), a teljes CI-t a `CI Gate` futtatja;
+  - `bash scripts/ci-compat.sh` a gazdagépről: az előző kiadás (`d98199a`) füsttesztje és teljes tesztkészlete (393 teszt) zöld az új sémán.
+- Nincs kipróbálva:
+  - a GitHub Actions `CI Gate` futása a PR-en (a PR megnyitásakor indul);
+  - a nyelvváltó és a lefordított felület böngészőben (csak build, típus- és HTTP-szintű tesztek futottak); a JS formázó segédekhez nincs frontend-egységteszt (a projektben nincs JS tesztfuttató);
+  - a dinamikus kulcsokat (pl. ``t(`locale.${code}`)``) az `ft:i18n:check` nem ellenőrzi;
+  - a bérlő `settings.locale` értékének beállítása felületről (még nincs felülete), és a Fortify/validációs üzenetek magyar fordítása (`lang:publish` nem futott).
+- Hatáskör: a `Contracts\I18n` szerződések és az `OnlineSchema` javítása az 1.6 feladat kérésére ezen az ágon készült; a `ModuleBoundaries.php` és a `phpstan.neon` változatlan.
+- Következő: a `CI Gate` megvárása a PR-en, majd az 1.5 (regisztráció országgal).
+
 ### 2026-11-28, Claude, Core 1.2 QA-review javítások (PR #16)
 - Javítva (a QA-review pontjai):
   1. szerepkör-emelés meghívóval: az `owner` kikerült a meghívóval kiosztható szerepek közül (`modules/Core/config/tenancy.php`: `manager`, `cashier`, `accountant`); a `StoreTenantInvitationRequest` és a `TenantInvitationService::create()` is elutasítja (422 `role` hibával). A tagság még nem tárol szerepet; a „legfeljebb a saját szerep, `owner`-t csak `owner` adhat” szabály az 1.3 feladata (`modules/Core/AGENTS.md`, Nyitott feladatok);

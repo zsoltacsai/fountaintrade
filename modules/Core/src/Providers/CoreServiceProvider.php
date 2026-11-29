@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Providers;
 
 use App\Models\User;
+use FountainTrade\Core\Console\Commands\CheckTranslations;
 use FountainTrade\Core\Console\Commands\DisableFeatureFlag;
 use FountainTrade\Core\Console\Commands\EnableFeatureFlag;
 use FountainTrade\Core\Console\Commands\ListFeatureFlags;
@@ -14,6 +15,10 @@ use FountainTrade\Core\Contracts\Countries\CountryRepository;
 use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Features\ManagesFeatureFlags;
+use FountainTrade\Core\Contracts\I18n\IntlFormatter;
+use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
+use FountainTrade\Core\Contracts\I18n\LocaleResolver;
+use FountainTrade\Core\Contracts\I18n\TranslationCatalog;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Vat\VatCalculator;
@@ -24,7 +29,12 @@ use FountainTrade\Core\Features\FeatureCatalog;
 use FountainTrade\Core\Features\FeatureFlagService;
 use FountainTrade\Core\Features\FeatureValueRepository;
 use FountainTrade\Core\Http\Middleware\EnsureFeatureIsActive;
+use FountainTrade\Core\I18n\ConfigLocaleRegistry;
+use FountainTrade\Core\I18n\FileTranslationCatalog;
+use FountainTrade\Core\I18n\PhpIntlFormatter;
+use FountainTrade\Core\I18n\RequestLocaleResolver;
 use FountainTrade\Core\Listeners\LogFeatureFlagChange;
+use FountainTrade\Core\Models\Country;
 use FountainTrade\Core\Models\Tenant;
 use FountainTrade\Core\Models\TenantInvitation;
 use FountainTrade\Core\Models\TenantUser;
@@ -38,6 +48,7 @@ use Illuminate\Cache\CacheManager;
 use Illuminate\Console\Scheduling\CallbackEvent;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\DatabaseManager;
@@ -79,6 +90,10 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(CountryRepository::class, EloquentCountryRepository::class);
         $this->app->singleton(VatRateResolver::class, EloquentVatRateResolver::class);
         $this->app->singleton(VatCalculator::class, VatCalculatorService::class);
+        $this->app->singleton(LocaleRegistry::class, ConfigLocaleRegistry::class);
+        $this->app->singleton(IntlFormatter::class, PhpIntlFormatter::class);
+        $this->app->singleton(TranslationCatalog::class, FileTranslationCatalog::class);
+        $this->app->scoped(LocaleResolver::class, RequestLocaleResolver::class);
     }
 
     public function boot(): void
@@ -108,6 +123,7 @@ final class CoreServiceProvider extends ServiceProvider
 
         $this->registerScheduleTenantMacro();
         $this->registerQueueTenantPropagation();
+        $this->registerTenantLocaleCacheInvalidation();
 
         if ($this->app->runningInConsole()) {
             $this->commands([
@@ -116,6 +132,7 @@ final class CoreServiceProvider extends ServiceProvider
                 DisableFeatureFlag::class,
                 PurgeFeatureFlags::class,
                 SeedReferenceData::class,
+                CheckTranslations::class,
             ]);
         }
     }
@@ -138,6 +155,27 @@ final class CoreServiceProvider extends ServiceProvider
                     app(CurrentTenantContext::class)->pop();
                 });
         });
+    }
+
+    private function registerTenantLocaleCacheInvalidation(): void
+    {
+        $forget = function (Tenant $tenant): void {
+            $this->app->make(CacheRepository::class)->forget(RequestLocaleResolver::tenantCacheKey((string) $tenant->getKey()));
+        };
+
+        Tenant::saved($forget);
+        Tenant::deleted($forget);
+
+        $forgetCountryTenants = function (Country $country): void {
+            $cache = $this->app->make(CacheRepository::class);
+
+            Tenant::query()->where('country_code', $country->code)->pluck('id')->each(
+                static fn (int|string $tenantId): bool => $cache->forget(RequestLocaleResolver::tenantCacheKey((string) $tenantId)),
+            );
+        };
+
+        Country::saved($forgetCountryTenants);
+        Country::deleted($forgetCountryTenants);
     }
 
     private function registerQueueTenantPropagation(): void

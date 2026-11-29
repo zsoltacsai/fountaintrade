@@ -2,6 +2,7 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import { home } from '@/routes';
+import { useI18n } from '@/composables/useI18n';
 
 const page = usePage();
 const name = page.props.name;
@@ -10,6 +11,8 @@ defineProps<{
     title?: string;
     description?: string;
 }>();
+
+const { t } = useI18n();
 </script>
 
 <template>
@@ -34,10 +37,10 @@ defineProps<{
             >
                 <div class="flex flex-col space-y-2 text-center">
                     <h1 class="text-xl font-medium tracking-tight" v-if="title">
-                        {{ title }}
+                        {{ title ? t(title) : '' }}
                     </h1>
                     <p class="text-sm text-muted-foreground" v-if="description">
-                        {{ description }}
+                        {{ description ? t(description) : '' }}
                     </p>
                 </div>
                 <slot />

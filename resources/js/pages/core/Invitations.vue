@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useI18n } from '@/composables/useI18n';
 
 type InvitationItem = {
     id: number;
@@ -20,6 +21,8 @@ const props = defineProps<{
     invitations: InvitationItem[];
     roles: string[];
 }>();
+
+const { t } = useI18n();
 
 const form = useForm({
     email: '',
@@ -40,36 +43,40 @@ const revokeInvitation = (id: number): void => {
 </script>
 
 <template>
-    <Head title="Team invitations" />
+    <Head :title="t('core::invitations.title')" />
 
     <div class="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
         <Heading
-            title="Team invitations"
-            description="Invite team members to join this workspace"
+            :title="t('core::invitations.title')"
+            :description="t('core::invitations.description')"
         />
 
         <form class="grid gap-4 sm:grid-cols-3" @submit.prevent="submit">
             <div class="grid gap-2">
-                <Label for="invite-email">Email</Label>
+                <Label for="invite-email">{{
+                    t('core::invitations.form.email')
+                }}</Label>
                 <Input
                     id="invite-email"
                     v-model="form.email"
                     type="email"
                     required
-                    placeholder="colleague@example.com"
+                    :placeholder="t('core::invitations.form.email_placeholder')"
                 />
                 <InputError :message="form.errors.email" />
             </div>
 
             <div class="grid gap-2">
-                <Label for="invite-role">Role</Label>
+                <Label for="invite-role">{{
+                    t('core::invitations.form.role')
+                }}</Label>
                 <select
                     id="invite-role"
                     v-model="form.role"
                     class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option v-for="role in roles" :key="role" :value="role">
-                        {{ role }}
+                        {{ t(`core::invitations.roles.${role}`) }}
                     </option>
                 </select>
                 <InputError :message="form.errors.role" />
@@ -78,7 +85,7 @@ const revokeInvitation = (id: number): void => {
             <div class="flex items-end">
                 <Button type="submit" :disabled="form.processing">
                     <Spinner v-if="form.processing" />
-                    Send invitation
+                    {{ t('core::invitations.form.submit') }}
                 </Button>
             </div>
         </form>
@@ -92,7 +99,7 @@ const revokeInvitation = (id: number): void => {
                 <div class="text-sm">
                     <p class="font-medium">{{ invitation.email }}</p>
                     <p class="text-muted-foreground">
-                        {{ invitation.role }}
+                        {{ t(`core::invitations.roles.${invitation.role}`) }}
                     </p>
                 </div>
 
@@ -103,7 +110,7 @@ const revokeInvitation = (id: number): void => {
                     size="sm"
                     @click="revokeInvitation(invitation.id)"
                 >
-                    Revoke
+                    {{ t('core::invitations.form.revoke') }}
                 </Button>
             </div>
         </div>

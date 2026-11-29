@@ -39,7 +39,7 @@ A PR-sablon ([`.github/pull_request_template.md`](../.github/pull_request_templa
 | P12 | A PR-leírás magyarul, külön szakaszokban: mi készült; mi van kipróbálva (parancs és valós eredmény); **mi nincs kipróbálva**; eltérés a DoD-tól (ha van). | Review | mindig |
 | P13 | A `docs/handoff-log.md` elején új bejegyzés ([`ft-handoff`](../.ai/skills/ft-handoff/SKILL.md)); modulmunkánál a modul `AGENTS.md` naplójában és `CHANGELOG.md`-jében is. | Review | mindig |
 | P14 | Ha a minta vagy a szabály változott: a modul `AGENTS.md`-je (szerződések, események, beállításkulcsok), az érintett `ft-*` skill, a gyökér `AGENTS.md` és ez a dokumentum frissül; skill-módosítás után `docker compose run --rm -T boost boost:update --no-interaction` lefutott, és generált fájl nem került a tárba. | Review; Kézi | minta változik |
-| P15 | A PR egy modult vagy egy témát érint (egy ügynök = egy modul = egy ág); más modul, `Contracts`, közös esemény vagy `ModuleManager` változása az Architekt ágán, vagy szerződés-igényként jelezve. A workflow módosítása után az `actionlint` hibátlan. | Review; Kézi (`actionlint`) | mindig |
+| P15 | A PR egy modult vagy egy témát érint (egy ügynök = egy modul = egy ág); más modul, `Contracts`, közös esemény vagy `ModuleManager` változása az Architekt ágán, vagy szerződés-igényként jelezve. **Kivétel (döntve, 2026-11-28, Zsolt):** amíg nincsenek modulonkénti csapatok, a `Contracts` a funkció saját PR-jében is változhat, ha (a) a PR-leírás külön „Szerződésváltozás” szakaszban felsorolja a változást, (b) a QA-review ezt kifejezetten átnézi, (c) a modulhatár-szabályok (`tests/Architecture/ModuleBoundaries.php`, `phpstan.neon`) nem változnak. A workflow módosítása után az `actionlint` hibátlan. | Review; Kézi (`actionlint`) | mindig |
 
 ## 2. Egy modul vagy funkció (a terv szakaszainak tételei)
 
@@ -118,7 +118,7 @@ Ellenőrzőlista: a beállítás címkéje és leírása `en` és `hu` nyelven (
 - Kérés: a PR-leírás „Eltérés a DoD-tól” szakaszában pontonként: melyik pont, miért, mi a kockázat, mikorra és melyik feladatban pótolja.
 - Rögzítés: Zsolt jóváhagyása a PR-ben (megjegyzés vagy a beolvasztás a kérés tudatában); ha más csatornán (pl. T3-szál) érkezik, a szerző a dátummal és a forrással beírja a PR-be. A kivétel az átadási napló bejegyzésében is szerepel, „Döntés” pontként, és a pótló feladat a modul `AGENTS.md` „Nyitott feladatok” szakaszába kerül.
 - Tartós változás (pont törlése, új pont, más ellenőrzés) nem kivétel: ennek a dokumentumnak a módosítása külön `docs:` PR-ben, Zsolt jóváhagyásával.
-- A modulhatár-szabályokon (P4) csak az Architekt lazíthat, és ez is tartós változás. A titkokra vonatkozó szabálytól (P10e) nincs kivétel.
+- A modulhatár-szabályokon (P4) csak az Architekt lazíthat, és ez is tartós változás. A P15 szerződés-kivétele (2026-11-28) ezeket a szabályokat nem érinti. A titkokra vonatkozó szabálytól (P10e) nincs kivétel.
 
 ## 6. A terv „Kész, ha” oszlopai (0–2. szakasz): javaslatok
 

@@ -56,6 +56,9 @@ class RateLimitServiceProvider extends ServiceProvider
 
         RateLimiter::for('invitation-send', fn (Request $request): Limit => Limit::perMinute(10)
             ->by(self::actorKey($request)));
+
+        RateLimiter::for('locale', fn (Request $request): Limit => Limit::perMinute(30)
+            ->by(self::actorKey($request)));
     }
 
     public static function attachToRoutes(RouteCollectionInterface $routes): void

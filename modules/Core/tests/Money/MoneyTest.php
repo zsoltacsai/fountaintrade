@@ -55,7 +55,8 @@ final class MoneyTest extends TestCase
         $this->assertSame(1990, $huf->minorAmount());
         $this->assertSame('1990', $huf->majorAmount());
         $this->assertSame('HUF 1990', (string) $huf);
-        $this->assertSame(['amount' => 1990, 'currency' => 'HUF'], $huf->jsonSerialize());
+        $this->assertSame(['amount' => 1990, 'currency' => 'HUF', 'fractionDigits' => 0], $huf->jsonSerialize());
+        $this->assertSame(['amount' => 1390, 'currency' => 'EUR', 'fractionDigits' => 2], Money::ofMinor(1390, 'EUR')->jsonSerialize());
 
         $hufFromMajor = Money::ofMajor('1990', 'HUF');
         $this->assertTrue($huf->equals($hufFromMajor));

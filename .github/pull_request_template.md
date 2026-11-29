@@ -10,6 +10,10 @@
 
 <!-- a terv „Kész, ha” oszlopa feltételekre bontva, mindegyiknél a bizonyíték (docs/definition-of-done.md, 4. pont) -->
 
+## Szerződésváltozás
+
+<!-- csak ha a PR `Contracts`-ot, közös eseményt vagy közös `App` réteget változtat: mi változott, miért itt, bővítő-e; a modulhatár-szabályok nem változhatnak (docs/definition-of-done.md, P15) -->
+
 ## Eltérés a DoD-tól
 
 <!-- pont, ok, kockázat, pótlás; csak Zsolt hagyhatja jóvá (docs/definition-of-done.md, 5. pont) -->
@@ -28,4 +32,4 @@
 - [ ] P12 a „Nincs kipróbálva” szakasz kitöltve
 - [ ] P13 átadási napló bejegyzés (és modulnapló, `CHANGELOG.md`)
 - [ ] P14 modul-`AGENTS.md` vagy skill frissítve, ha a minta változott
-- [ ] P15 egy modul vagy téma; szerződés-változás az Architekt ágán
+- [ ] P15 egy modul vagy téma; szerződés-változás az Architekt ágán, vagy a „Szerződésváltozás” szakaszban felsorolva és a QA által átnézve

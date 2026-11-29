@@ -9,11 +9,14 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { home } from '@/routes';
+import { useI18n } from '@/composables/useI18n';
 
 defineProps<{
     title?: string;
     description?: string;
 }>();
+
+const { t } = useI18n();
 </script>
 
 <template>
@@ -35,9 +38,11 @@ defineProps<{
             <div class="flex flex-col gap-6">
                 <Card class="rounded-xl">
                     <CardHeader class="px-10 pt-8 pb-0 text-center">
-                        <CardTitle class="text-xl">{{ title }}</CardTitle>
+                        <CardTitle class="text-xl">{{
+                            title ? t(title) : ''
+                        }}</CardTitle>
                         <CardDescription>
-                            {{ description }}
+                            {{ description ? t(description) : '' }}
                         </CardDescription>
                     </CardHeader>
                     <CardContent class="px-10 py-8">

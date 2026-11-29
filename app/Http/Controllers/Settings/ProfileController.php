@@ -10,6 +10,8 @@ use App\Http\Requests\Settings\ProfileUpdateRequest;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -40,7 +42,13 @@ class ProfileController extends Controller
 
         $request->user()->save();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
+        if (is_string($request->user()->locale) && $request->user()->locale !== '') {
+            $request->session()->put('locale', $request->user()->locale);
+            App::setLocale($request->user()->locale);
+            Carbon::setLocale($request->user()->locale);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('settings.profile.updated')]);
 
         return to_route('profile.edit');
     }

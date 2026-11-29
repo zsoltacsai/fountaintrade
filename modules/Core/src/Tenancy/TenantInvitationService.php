@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Tenancy;
 
 use App\Models\User;
+use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
+use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
@@ -27,6 +29,8 @@ final readonly class TenantInvitationService
     public function __construct(
         private TenantContext $tenantContext,
         private ManagesTenantContext $tenantContextManager,
+        private LocaleResolver $localeResolver,
+        private LocaleRegistry $locales,
     ) {}
 
     public function create(User $inviter, string $email, string $role): TenantInvitation
@@ -80,7 +84,7 @@ final readonly class TenantInvitationService
             ]);
         });
 
-        Mail::to($normalizedEmail)->send(new TenantInvitationMail(
+        Mail::to($normalizedEmail)->locale($this->invitationLocale($normalizedEmail, $tenantId, $inviter))->send(new TenantInvitationMail(
             tenantName: $tenant->name,
             role: $role,
             acceptUrl: route('invitations.show', ['token' => $rawToken]),
@@ -95,6 +99,14 @@ final readonly class TenantInvitationService
         ));
 
         return $invitation;
+    }
+
+    private function invitationLocale(string $email, string $tenantId, User $inviter): string
+    {
+        return User::query()->where('email', $email)->first()?->preferredLocale()
+            ?? $this->localeResolver->forTenant($tenantId)
+            ?? $inviter->preferredLocale()
+            ?? $this->locales->defaultLocale();
     }
 
     public function resolvePending(#[SensitiveParameter] string $token): TenantInvitation

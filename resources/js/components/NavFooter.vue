@@ -6,6 +6,7 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { useI18n } from '@/composables/useI18n';
 import { toUrl } from '@/lib/utils';
 import type { NavItem } from '@/types';
 
@@ -15,6 +16,8 @@ type Props = {
 };
 
 defineProps<Props>();
+
+const { t } = useI18n();
 </script>
 
 <template>
@@ -34,7 +37,7 @@ defineProps<Props>();
                             rel="noopener noreferrer"
                         >
                             <component :is="item.icon" />
-                            <span>{{ item.title }}</span>
+                            <span>{{ t(item.title) }}</span>
                         </a>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
