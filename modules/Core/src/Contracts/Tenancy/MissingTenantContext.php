@@ -13,6 +13,11 @@ final class MissingTenantContext extends RuntimeException
         return new self(sprintf('No active tenant context while accessing tenant-scoped model [%s].', $model));
     }
 
+    public static function forEntitlements(): self
+    {
+        return new self('No active tenant context while resolving tenant entitlements.');
+    }
+
     public static function mismatchedTenant(string $model, string $activeTenantId, string $givenTenantId): self
     {
         return new self(sprintf(
