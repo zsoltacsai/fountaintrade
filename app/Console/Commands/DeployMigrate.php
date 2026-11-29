@@ -66,13 +66,44 @@ final class DeployMigrate extends Command
 
         $status = $this->call('migrate', ['--force' => true, '--no-interaction' => true]);
 
-        if ($status !== self::SUCCESS || ! $freshDatabase || $contracts->files() === []) {
+        if ($status !== self::SUCCESS) {
             return $status;
         }
 
-        $this->components->info('Fresh database: the contract migrations are applied to reach the final schema.');
+        if ($freshDatabase && $contracts->files() !== []) {
+            $this->components->info('Fresh database: the contract migrations are applied to reach the final schema.');
 
-        return $this->contract($guard, $pending, $contracts, $phase, $migrator, true);
+            $status = $this->contract($guard, $pending, $contracts, $phase, $migrator, true);
+
+            if ($status !== self::SUCCESS) {
+                return $status;
+            }
+        }
+
+        return $this->runExpandCommands();
+    }
+
+    private function runExpandCommands(): int
+    {
+        $commands = config('deploy.expand_commands', []);
+
+        foreach (is_array($commands) ? $commands : [] as $command) {
+            if (! is_string($command) || $command === '') {
+                continue;
+            }
+
+            $this->components->info("Expand step: {$command}");
+
+            $status = $this->call($command, ['--no-interaction' => true]);
+
+            if ($status !== self::SUCCESS) {
+                $this->components->error("Expand step failed: {$command}");
+
+                return $status;
+            }
+        }
+
+        return self::SUCCESS;
     }
 
     private function contract(
