@@ -12,6 +12,7 @@ use FountainTrade\Core\Contracts\I18n\TranslationCatalog;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Database\Seeders\CountryVatSeeder;
 use FountainTrade\Core\I18n\RequestLocaleResolver;
+use FountainTrade\Core\Models\Country;
 use FountainTrade\Core\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\App;
@@ -172,6 +173,25 @@ final class LocaleSwitchingTest extends TestCase
 
         $tenant->delete();
         $this->assertFalse(Cache::has($cacheKey));
+    }
+
+    public function test_country_default_locale_change_invalidates_cached_tenant_locales(): void
+    {
+        $this->seed(CountryVatSeeder::class);
+
+        $tenant = Tenant::query()->create(['name' => 'Bucharest Shop', 'country_code' => 'RO', 'currency_code' => 'RON']);
+        $otherTenant = Tenant::query()->create(['name' => 'Budapest Shop', 'country_code' => 'HU', 'currency_code' => 'HUF']);
+        $resolver = $this->app->make(LocaleResolver::class);
+
+        $this->assertNull($resolver->forTenant((string) $tenant->id));
+        $this->assertSame('hu', $resolver->forTenant((string) $otherTenant->id));
+        $this->assertTrue(Cache::has(RequestLocaleResolver::tenantCacheKey((string) $tenant->id)));
+
+        Country::query()->findOrFail('RO')->update(['default_locale' => 'en']);
+
+        $this->assertFalse(Cache::has(RequestLocaleResolver::tenantCacheKey((string) $tenant->id)));
+        $this->assertTrue(Cache::has(RequestLocaleResolver::tenantCacheKey((string) $otherTenant->id)));
+        $this->assertSame('en', $resolver->forTenant((string) $tenant->id));
     }
 
     public function test_accept_language_header_negotiates_supported_locale(): void

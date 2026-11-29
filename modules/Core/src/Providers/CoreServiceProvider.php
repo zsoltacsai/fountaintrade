@@ -34,6 +34,7 @@ use FountainTrade\Core\I18n\FileTranslationCatalog;
 use FountainTrade\Core\I18n\PhpIntlFormatter;
 use FountainTrade\Core\I18n\RequestLocaleResolver;
 use FountainTrade\Core\Listeners\LogFeatureFlagChange;
+use FountainTrade\Core\Models\Country;
 use FountainTrade\Core\Models\Tenant;
 use FountainTrade\Core\Models\TenantInvitation;
 use FountainTrade\Core\Models\TenantUser;
@@ -164,6 +165,17 @@ final class CoreServiceProvider extends ServiceProvider
 
         Tenant::saved($forget);
         Tenant::deleted($forget);
+
+        $forgetCountryTenants = function (Country $country): void {
+            $cache = $this->app->make(CacheRepository::class);
+
+            Tenant::query()->where('country_code', $country->code)->pluck('id')->each(
+                static fn (int|string $tenantId): bool => $cache->forget(RequestLocaleResolver::tenantCacheKey((string) $tenantId)),
+            );
+        };
+
+        Country::saved($forgetCountryTenants);
+        Country::deleted($forgetCountryTenants);
     }
 
     private function registerQueueTenantPropagation(): void
