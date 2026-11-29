@@ -7,8 +7,9 @@ import {
     UsersRound,
 } from '@lucide/vue';
 import SectionHeading from '@/components/marketing/SectionHeading.vue';
-import { sectionIds } from '@/components/marketing/marketing';
+import { sectionIds, softShadow } from '@/components/marketing/marketing';
 import { useI18n } from '@/composables/useI18n';
+import { cn } from '@/lib/utils';
 
 const { t } = useI18n();
 
@@ -45,10 +46,15 @@ const points = [
     <section
         :id="sectionIds.trust"
         aria-labelledby="trust-title"
-        class="scroll-mt-4 px-4 pt-20 sm:px-6 lg:pt-28"
+        class="scroll-mt-4 px-4 pt-24 sm:px-6 lg:pt-32"
     >
         <div
-            class="mx-auto grid w-full max-w-6xl gap-10 rounded-[2rem] border border-border bg-brand-card p-6 sm:p-10 lg:grid-cols-[1fr_1.6fr] lg:p-14"
+            :class="
+                cn(
+                    'mx-auto grid w-full max-w-6xl gap-10 rounded-3xl bg-brand-card p-6 sm:p-10 lg:grid-cols-[1fr_1.6fr] lg:p-14',
+                    softShadow,
+                )
+            "
         >
             <SectionHeading
                 id="trust-title"
@@ -57,14 +63,14 @@ const points = [
                 subtitle="welcome.trust.subtitle"
             />
 
-            <ul class="divide-y divide-border">
+            <ul class="divide-y divide-brand-line">
                 <li
                     v-for="point in points"
                     :key="point.title"
                     class="flex gap-4 py-5 first:pt-0 last:pb-0"
                 >
                     <span
-                        class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-surface"
+                        class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-surface dark:bg-brand"
                     >
                         <component
                             :is="point.icon"
@@ -74,7 +80,7 @@ const points = [
                     </span>
                     <div>
                         <h3 class="font-semibold">{{ t(point.title) }}</h3>
-                        <p class="mt-1 leading-relaxed text-foreground/75">
+                        <p class="mt-1 leading-relaxed text-brand-ink-muted">
                             {{ t(point.description) }}
                         </p>
                     </div>

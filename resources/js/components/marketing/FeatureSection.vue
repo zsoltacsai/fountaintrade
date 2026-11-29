@@ -8,8 +8,9 @@ import {
     ScanBarcode,
 } from '@lucide/vue';
 import SectionHeading from '@/components/marketing/SectionHeading.vue';
-import { sectionIds } from '@/components/marketing/marketing';
+import { sectionIds, softShadow } from '@/components/marketing/marketing';
 import { useI18n } from '@/composables/useI18n';
+import { cn } from '@/lib/utils';
 
 const { t } = useI18n();
 
@@ -51,7 +52,7 @@ const features = [
     <section
         :id="sectionIds.features"
         aria-labelledby="features-title"
-        class="scroll-mt-4 px-4 pt-20 sm:px-6 lg:pt-28"
+        class="scroll-mt-4 px-4 pt-24 sm:px-6 lg:pt-32"
     >
         <div class="mx-auto w-full max-w-6xl">
             <SectionHeading
@@ -65,10 +66,12 @@ const features = [
                 <li
                     v-for="feature in features"
                     :key="feature.title"
-                    class="rounded-3xl border border-border bg-brand-card p-6 sm:p-7"
+                    :class="
+                        cn('rounded-3xl bg-brand-card p-6 sm:p-7', softShadow)
+                    "
                 >
                     <span
-                        class="flex size-12 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
+                        class="flex size-12 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                     >
                         <component
                             :is="feature.icon"
@@ -79,7 +82,7 @@ const features = [
                     <h3 class="mt-6 text-lg font-semibold">
                         {{ t(feature.title) }}
                     </h3>
-                    <p class="mt-2 leading-relaxed text-foreground/75">
+                    <p class="mt-2 leading-relaxed text-brand-ink-muted">
                         {{ t(feature.description) }}
                     </p>
                 </li>

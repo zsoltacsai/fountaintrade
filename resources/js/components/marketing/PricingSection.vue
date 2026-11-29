@@ -3,7 +3,11 @@ import { Link } from '@inertiajs/vue3';
 import { Check, Plus } from '@lucide/vue';
 import { computed } from 'vue';
 import SectionHeading from '@/components/marketing/SectionHeading.vue';
-import { pill, sectionIds } from '@/components/marketing/marketing';
+import {
+    button,
+    sectionIds,
+    softShadow,
+} from '@/components/marketing/marketing';
 import { useI18n } from '@/composables/useI18n';
 import { cn } from '@/lib/utils';
 import { register } from '@/routes';
@@ -62,7 +66,7 @@ const addonPrice = computed(() =>
     <section
         :id="sectionIds.pricing"
         aria-labelledby="pricing-title"
-        class="scroll-mt-4 px-4 pt-20 sm:px-6 lg:pt-28"
+        class="scroll-mt-4 px-4 pt-24 sm:px-6 lg:pt-32"
     >
         <div class="mx-auto w-full max-w-6xl">
             <SectionHeading
@@ -80,8 +84,8 @@ const addonPrice = computed(() =>
                         cn(
                             'flex flex-col rounded-3xl p-6 lg:p-8',
                             plan.highlighted
-                                ? 'bg-brand text-brand-foreground'
-                                : 'border border-border bg-brand-card',
+                                ? 'bg-brand-panel text-brand-foreground dark:border dark:border-brand-accent/40'
+                                : ['bg-brand-card', softShadow],
                         )
                     "
                 >
@@ -89,8 +93,8 @@ const addonPrice = computed(() =>
                     <p
                         :class="
                             plan.highlighted
-                                ? 'mt-1 text-brand-foreground/75'
-                                : 'mt-1 text-foreground/75'
+                                ? 'mt-1 text-brand-foreground-muted'
+                                : 'mt-1 text-brand-ink-muted'
                         "
                     >
                         {{ t(plan.description) }}
@@ -100,7 +104,6 @@ const addonPrice = computed(() =>
                             :class="
                                 cn(
                                     'text-3xl font-semibold tracking-tight tabular-nums lg:text-4xl',
-                                    plan.highlighted && 'text-brand-accent',
                                 )
                             "
                         >
@@ -109,8 +112,8 @@ const addonPrice = computed(() =>
                         <span
                             :class="
                                 plan.highlighted
-                                    ? 'text-brand-foreground/70'
-                                    : 'text-foreground/70'
+                                    ? 'text-brand-foreground-muted'
+                                    : 'text-brand-ink-muted'
                             "
                         >
                             {{ t('welcome.pricing.per_month') }}
@@ -126,9 +129,7 @@ const addonPrice = computed(() =>
                                 :class="
                                     cn(
                                         'flex size-6 shrink-0 items-center justify-center rounded-full',
-                                        plan.highlighted
-                                            ? 'bg-brand-accent text-brand-accent-foreground'
-                                            : 'bg-brand-tint text-brand dark:text-brand-accent',
+                                        'bg-brand-accent text-brand-accent-foreground',
                                     )
                                 "
                             >
@@ -151,8 +152,8 @@ const addonPrice = computed(() =>
                             cn(
                                 'mt-8',
                                 plan.highlighted
-                                    ? pill.accentOnBrand
-                                    : pill.outline,
+                                    ? button.accentOnBrand
+                                    : button.dark,
                             )
                         "
                     >
@@ -174,7 +175,7 @@ const addonPrice = computed(() =>
                         <h3 class="font-semibold">
                             {{ t('welcome.pricing.addons.title') }}
                         </h3>
-                        <p class="mt-1 text-foreground/80">
+                        <p class="mt-1 text-brand-ink-muted">
                             {{ t('welcome.pricing.addons.description') }}
                         </p>
                     </div>
@@ -186,7 +187,7 @@ const addonPrice = computed(() =>
                 </p>
             </div>
 
-            <p class="mt-6 text-sm text-foreground/70">
+            <p class="mt-6 text-sm text-brand-ink-muted">
                 {{ t('welcome.pricing.note') }}
             </p>
         </div>

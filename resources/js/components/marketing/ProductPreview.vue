@@ -54,11 +54,11 @@ const sales = [
     >
         <div
             aria-hidden="true"
-            class="space-y-3 rounded-[1.75rem] bg-brand-surface p-3 text-foreground shadow-xl shadow-black/20"
+            class="space-y-3 rounded-3xl bg-brand-surface p-3 text-brand-ink"
         >
             <div class="grid grid-cols-2 gap-3">
                 <div class="rounded-2xl bg-brand-card p-4">
-                    <p class="text-xs text-foreground/70">
+                    <p class="text-xs text-brand-ink-muted">
                         {{ t('welcome.preview.revenue_today') }}
                     </p>
                     <p
@@ -67,14 +67,16 @@ const sales = [
                         {{ formatCurrency(huf(128400)) }}
                     </p>
                     <p
-                        class="mt-2 flex items-start gap-1 text-xs text-brand-muted dark:text-brand-accent"
+                        class="mt-2 flex items-start gap-1 text-xs font-medium text-brand-muted dark:text-brand-foreground-muted"
                     >
                         <TrendingUp class="mt-0.5 size-3.5 shrink-0" />
                         {{ t('welcome.preview.change', { percent: '12' }) }}
                     </p>
                 </div>
-                <div class="rounded-2xl bg-brand p-4 text-brand-foreground">
-                    <p class="text-xs text-brand-foreground/75">
+                <div
+                    class="rounded-2xl bg-brand p-4 text-brand-foreground dark:border dark:border-brand-line"
+                >
+                    <p class="text-xs text-brand-foreground-muted">
                         {{ t('welcome.preview.average_basket') }}
                     </p>
                     <p
@@ -82,7 +84,9 @@ const sales = [
                     >
                         {{ formatCurrency(huf(3420)) }}
                     </p>
-                    <p class="mt-2 text-xs text-brand-accent">
+                    <p
+                        class="mt-2 inline-flex rounded-full bg-brand-accent px-2 py-0.5 text-xs font-medium text-brand-accent-foreground"
+                    >
                         {{ t('welcome.preview.receipts', { count: '38' }) }}
                     </p>
                 </div>
@@ -96,7 +100,7 @@ const sales = [
                     <div class="flex items-center gap-3 text-[11px]">
                         <span class="flex items-center gap-1.5">
                             <span
-                                class="size-2.5 rounded-sm bg-brand dark:bg-brand-muted"
+                                class="size-2.5 rounded-sm bg-brand-muted dark:bg-brand-foreground-muted"
                             />
                             {{ t('welcome.preview.sales') }}
                         </span>
@@ -116,7 +120,7 @@ const sales = [
                             class="flex h-24 w-full items-end justify-center gap-1"
                         >
                             <span
-                                class="w-2.5 rounded-t-full bg-brand sm:w-3 dark:bg-brand-muted"
+                                class="w-2.5 rounded-t-full bg-brand-muted sm:w-3 dark:bg-brand-foreground-muted"
                                 :style="{ height: `${day.sales}%` }"
                             />
                             <span
@@ -124,7 +128,7 @@ const sales = [
                                 :style="{ height: `${day.purchases}%` }"
                             />
                         </div>
-                        <span class="text-[10px] text-foreground/60">
+                        <span class="text-[10px] text-brand-ink-muted">
                             {{
                                 formatDate(day.date, {
                                     dateStyle: undefined,
@@ -147,7 +151,7 @@ const sales = [
                         class="flex items-center gap-3"
                     >
                         <span
-                            class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-surface"
+                            class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-surface dark:bg-brand"
                         >
                             <component :is="sale.icon" class="size-4" />
                         </span>
@@ -156,7 +160,7 @@ const sales = [
                                 {{ t(sale.label) }}
                             </span>
                             <span
-                                class="block text-xs text-foreground/60 tabular-nums"
+                                class="block text-xs text-brand-ink-muted tabular-nums"
                             >
                                 {{ formatCurrency(huf(sale.amount)) }}
                             </span>
@@ -166,8 +170,8 @@ const sales = [
                                 cn(
                                     'rounded-full px-2.5 py-1 text-[11px] font-medium',
                                     sale.isDone
-                                        ? 'bg-brand-accent/30 text-brand-accent-foreground dark:text-brand-accent'
-                                        : 'bg-brand-surface text-foreground/70',
+                                        ? 'bg-brand-accent text-brand-accent-foreground'
+                                        : 'bg-brand-warning text-brand-accent-foreground',
                                 )
                             "
                         >

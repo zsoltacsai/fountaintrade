@@ -4,8 +4,8 @@ import { ArrowRight, Mail } from '@lucide/vue';
 import {
     contactEmail,
     contactHref,
+    button,
     focusRing,
-    pill,
     sectionIds,
 } from '@/components/marketing/marketing';
 import { useI18n } from '@/composables/useI18n';
@@ -19,10 +19,10 @@ const { t } = useI18n();
     <section
         :id="sectionIds.contact"
         aria-labelledby="contact-title"
-        class="scroll-mt-4 px-4 pt-20 sm:px-6 lg:pt-28"
+        class="scroll-mt-4 px-4 pt-24 sm:px-6 lg:pt-32"
     >
         <div
-            class="relative mx-auto w-full max-w-6xl overflow-hidden rounded-[2rem] bg-brand-tint p-6 sm:p-10 lg:p-14"
+            class="relative mx-auto w-full max-w-6xl overflow-hidden rounded-3xl bg-brand-tint p-6 sm:p-10 lg:p-14"
         >
             <svg
                 viewBox="0 0 200 200"
@@ -41,11 +41,11 @@ const { t } = useI18n();
                 >
                     {{ t('welcome.contact.title') }}
                 </h2>
-                <p class="mt-4 text-lg text-pretty text-foreground/80">
+                <p class="mt-4 text-lg text-pretty text-brand-ink-muted">
                     {{ t('welcome.contact.subtitle') }}
                 </p>
                 <p class="mt-6">
-                    <span class="text-foreground/80">
+                    <span class="text-brand-ink-muted">
                         {{ t('welcome.contact.email_label') }}
                     </span>
                     <a
@@ -61,11 +61,11 @@ const { t } = useI18n();
                     </a>
                 </p>
                 <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-                    <Link :href="register()" :class="pill.brand">
+                    <Link :href="register()" :class="button.accent">
                         {{ t('welcome.cta.trial') }}
                         <ArrowRight aria-hidden="true" />
                     </Link>
-                    <a :href="contactHref" :class="pill.outline">
+                    <a :href="contactHref" :class="button.dark">
                         <Mail aria-hidden="true" />
                         {{ t('welcome.cta.demo') }}
                     </a>

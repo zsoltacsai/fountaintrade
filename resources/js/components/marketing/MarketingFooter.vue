@@ -10,9 +10,9 @@ const legalDocuments = ['welcome.footer.terms', 'welcome.footer.privacy'];
 </script>
 
 <template>
-    <footer class="px-4 pt-20 pb-4 sm:px-6 lg:pt-28">
+    <footer class="px-4 pt-24 pb-4 sm:px-6 lg:pt-32">
         <div
-            class="mx-auto flex w-full max-w-6xl flex-col gap-6 rounded-[2rem] bg-brand px-6 py-8 text-sm text-brand-foreground/75 sm:px-10 md:flex-row md:items-center md:justify-between"
+            class="mx-auto flex w-full max-w-6xl flex-col gap-6 rounded-3xl bg-brand px-6 py-8 text-sm text-brand-foreground-muted sm:px-10 md:flex-row md:items-center md:justify-between dark:border dark:border-brand-line"
         >
             <div class="flex items-center gap-3">
                 <MarketingLogo on-brand />
@@ -31,7 +31,7 @@ const legalDocuments = ['welcome.footer.terms', 'welcome.footer.privacy'];
             >
                 <li v-for="document in legalDocuments" :key="document">
                     {{ t(document) }}
-                    <span class="text-brand-foreground/60">
+                    <span class="opacity-80">
                         ({{ t('welcome.footer.coming_soon') }})
                     </span>
                 </li>

@@ -3,7 +3,11 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import LocaleSwitcher from '@/components/LocaleSwitcher.vue';
 import MarketingLogo from '@/components/marketing/MarketingLogo.vue';
-import { focusRing, pill, sectionIds } from '@/components/marketing/marketing';
+import {
+    button,
+    focusRingOnBrand,
+    sectionIds,
+} from '@/components/marketing/marketing';
 import { useI18n } from '@/composables/useI18n';
 import { cn } from '@/lib/utils';
 import { dashboard, home, login, register } from '@/routes';
@@ -25,21 +29,23 @@ const anchors = [
             :href="`#${sectionIds.content}`"
             :class="
                 cn(
-                    'sr-only rounded-full bg-brand px-4 py-2 text-sm font-medium text-brand-foreground focus:not-sr-only focus:absolute focus:top-6 focus:left-6 focus:z-50',
-                    focusRing,
+                    'sr-only rounded-xl bg-brand-accent px-4 py-2 text-sm font-semibold text-brand-accent-foreground focus:not-sr-only focus:absolute focus:top-6 focus:left-6 focus:z-50',
+                    focusRingOnBrand,
                 )
             "
         >
             {{ t('welcome.skip_to_content') }}
         </a>
         <div
-            class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 rounded-full border border-border bg-brand-card pr-2 pl-3 sm:pl-4"
+            class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 rounded-2xl bg-brand pr-2 pl-3 text-brand-foreground sm:pl-4 dark:border dark:border-brand-line"
         >
             <Link
                 :href="home()"
-                :class="cn('flex items-center gap-2.5 rounded-full', focusRing)"
+                :class="
+                    cn('flex items-center gap-2.5 rounded-xl', focusRingOnBrand)
+                "
             >
-                <MarketingLogo />
+                <MarketingLogo on-brand />
                 <span
                     class="sr-only text-lg font-semibold tracking-tight min-[420px]:not-sr-only"
                 >
@@ -57,8 +63,8 @@ const anchors = [
                     :href="`#${anchor.id}`"
                     :class="
                         cn(
-                            'rounded-full px-4 py-2 text-sm text-foreground/75 hover:bg-brand-surface hover:text-foreground',
-                            focusRing,
+                            'rounded-xl px-4 py-2 text-sm text-brand-foreground-muted hover:bg-brand-foreground/10 hover:text-brand-foreground',
+                            focusRingOnBrand,
                         )
                     "
                 >
@@ -68,20 +74,27 @@ const anchors = [
 
             <div class="flex items-center gap-1 sm:gap-2">
                 <LocaleSwitcher />
-                <Link v-if="isSignedIn" :href="dashboard()" :class="pill.brand">
+                <Link
+                    v-if="isSignedIn"
+                    :href="dashboard()"
+                    :class="cn(button.accentOnBrand, 'h-10 px-4')"
+                >
                     {{ t('common.dashboard') }}
                 </Link>
                 <template v-else>
                     <Link
                         :href="login()"
-                        :class="cn(pill.outline, 'h-10 px-4')"
+                        :class="cn(button.outlineOnBrand, 'h-10 px-4')"
                     >
                         {{ t('common.login') }}
                     </Link>
                     <Link
                         :href="register()"
                         :class="
-                            cn(pill.brand, 'hidden h-10 px-5 sm:inline-flex')
+                            cn(
+                                button.accentOnBrand,
+                                'hidden h-10 px-4 sm:inline-flex',
+                            )
                         "
                     >
                         {{ t('welcome.cta.trial') }}
