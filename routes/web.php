@@ -10,8 +10,12 @@ Route::post('locale', [LocaleController::class, 'update'])
     ->middleware('throttle:locale')
     ->name('locale.update');
 
-Route::middleware(['auth', 'verified', 'tenant'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
-});
+Route::redirect('dashboard', '/app');
+
+Route::middleware(['auth', 'verified', 'tenant'])
+    ->prefix('app')
+    ->group(function (): void {
+        Route::inertia('/', 'Dashboard')->name('dashboard');
+    });
 
 require __DIR__.'/settings.php';
