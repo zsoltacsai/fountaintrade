@@ -142,7 +142,7 @@ final class CheckTranslationsCommandTest extends TestCase
     {
         $this->seedFixtureTree(
             enJson: ['common.save' => 'Save', 'nav.home' => 'Home', 'common.stale' => 'Stale', 'Hello!' => 'Hello!'],
-            huJson: ['common.save' => 'Mentés', 'nav.home' => 'Kezdőlap', 'common.stale' => 'Elavult', 'Hello!' => 'Üdvözöljük!'],
+            huJson: ['common.save' => 'Mentés', 'nav.home' => 'Kezdőlap', 'common.stale' => 'Elavult', 'Hello!' => 'Szia!'],
             enModulePhp: ['greet' => 'Hello', 'switch_to' => 'Switch to :language'],
             huModulePhp: ['greet' => 'Szia', 'switch_to' => 'Váltás erre: :language'],
             vueSource: "<script setup>const items = [{ title: 'nav.home' }];</script><template>{{ t('common.save') }}</template>",
@@ -182,6 +182,29 @@ final class CheckTranslationsCommandTest extends TestCase
 
         $this->assertSame([], $result->unusedKeys);
         $this->assertSame(['en' => [], 'hu' => ['validation.min.string']], $result->missingByLocale);
+    }
+
+    public function test_formal_address_in_hungarian_is_reported(): void
+    {
+        $this->seedFixtureTree(
+            enJson: ['common.save' => 'Save', 'auth.hint' => 'Enter your password.', 'auth.note' => 'The app provides the code.', 'auth.alone' => 'Standalone'],
+            huJson: ['common.save' => 'Mentés', 'auth.hint' => 'Kérjük, adja meg a jelszavát.', 'auth.note' => 'A kódot az alkalmazás adja.', 'auth.alone' => 'Önálló'],
+            enModulePhp: ['greet' => 'Hello'],
+            huModulePhp: ['greet' => 'Ön már tag.'],
+            vueSource: '<template>{{ t("common.save") }} {{ t("auth.hint") }} {{ t("auth.note") }} {{ t("auth.alone") }}</template>',
+            phpSource: '<?php echo __("demo::messages.greet");',
+        );
+
+        $result = $this->makeCatalog()->audit(['en', 'hu']);
+
+        $this->assertFalse($result->isValid());
+        $this->assertSame(['hu' => ['auth.hint', 'demo::messages.greet']], $result->formalAddressByLocale);
+
+        $this->app->instance(TranslationCatalog::class, $this->makeCatalog());
+
+        $command = $this->artisan('ft:i18n:check');
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command->expectsOutputToContain('Formal address in 2 translation(s) in [hu]')->assertExitCode(1);
     }
 
     public function test_every_supported_locale_needs_a_locale_name_key(): void

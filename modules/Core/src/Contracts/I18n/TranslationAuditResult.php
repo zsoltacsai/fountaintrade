@@ -13,6 +13,7 @@ final readonly class TranslationAuditResult
      * @param  array<string, list<string>>  $emptyByLocale
      * @param  array<string, array<string, list<string>>>  $placeholderMismatches
      * @param  list<string>  $unusedKeys
+     * @param  array<string, list<string>>  $formalAddressByLocale
      */
     public function __construct(
         public array $locales,
@@ -22,6 +23,7 @@ final readonly class TranslationAuditResult
         public array $emptyByLocale = [],
         public array $placeholderMismatches = [],
         public array $unusedKeys = [],
+        public array $formalAddressByLocale = [],
     ) {}
 
     public function isValid(): bool
@@ -36,6 +38,7 @@ final readonly class TranslationAuditResult
 
         return $this->untranslatedReferences === []
             && $this->placeholderMismatches === []
-            && $this->unusedKeys === [];
+            && $this->unusedKeys === []
+            && $this->formalAddressByLocale === [];
     }
 }

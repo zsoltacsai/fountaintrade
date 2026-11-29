@@ -55,6 +55,10 @@ final class CheckTranslations extends Command
 
         $this->reportKeys(sprintf('Unused %d translation key(s):', count($result->unusedKeys)), $result->unusedKeys);
 
+        foreach ($result->formalAddressByLocale as $locale => $keys) {
+            $this->reportKeys(sprintf('Formal address in %d translation(s) in [%s]; use the informal form:', count($keys), $locale), $keys);
+        }
+
         return self::FAILURE;
     }
 

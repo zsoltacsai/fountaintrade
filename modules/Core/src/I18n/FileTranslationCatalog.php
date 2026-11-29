@@ -16,6 +16,11 @@ final readonly class FileTranslationCatalog implements TranslationCatalog
 {
     public const string LOCALE_NAME_KEY = 'locale.%s';
 
+    /** @var array<string, non-empty-string> */
+    private const array FORMAL_ADDRESS = [
+        'hu' => '/(?<!\pL)(?:Ön|Önnek|Önt|Öntől|Önnel|Önök|kérjük|adja meg|adjon|kattintson|próbálja|erősítse|jelentkezzen|olvassa be|válasszon|írjon|folytassa|másolja|tárolja|várjon|csatlakozzon|járjon el|használjon|üdvözöljük|elfelejtette)(?!\pL)/iu',
+    ];
+
     private const string STRUCTURED_KEY = '/^[A-Za-z0-9_-]+(?:::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*|(?:\.[A-Za-z0-9_-]+)+)$/';
 
     private const string GENERATED_SOURCES = '#/(?:vendor|node_modules)/|/resources/js/(?:actions|routes|wayfinder)/#';
@@ -144,8 +149,34 @@ final readonly class FileTranslationCatalog implements TranslationCatalog
             untranslatedReferences: $untranslatedReferences,
             emptyByLocale: $emptyByLocale,
             placeholderMismatches: $this->placeholderMismatches($sortedAllKeys, $catalogs),
+            formalAddressByLocale: $this->formalAddress($catalogs),
             unusedKeys: $this->unusedKeys($sortedAllKeys, $sources, $this->frameworkKeys($targetLocales)),
         );
+    }
+
+    /**
+     * @param  array<string, array<string, string>>  $catalogs
+     * @return array<string, list<string>>
+     */
+    private function formalAddress(array $catalogs): array
+    {
+        $found = [];
+
+        foreach ($catalogs as $locale => $messages) {
+            $pattern = self::FORMAL_ADDRESS[$locale] ?? null;
+
+            if ($pattern === null) {
+                continue;
+            }
+
+            $keys = array_keys(array_filter($messages, static fn (string $message): bool => preg_match($pattern, $message) === 1));
+
+            if ($keys !== []) {
+                $found[$locale] = array_map(strval(...), $keys);
+            }
+        }
+
+        return $found;
     }
 
     /**
