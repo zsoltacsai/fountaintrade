@@ -4,6 +4,37 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, Claude, 1.4: bérlőválasztás belépés után, több bérlős felhasználó
+- Készült (részletek: `ft-tenancy` skill „Bérlőválasztás”, `modules/Core/AGENTS.md`):
+  - `TenantSelector` + `ResolveSelectedTenant` (`web` csoport, a prioritási listában a `StartSession` után, így a `feature:`, az `auth` és a route-modellkötés előtt): a munkamenet `core.tenant` kulcsa (bérlő + választásonként új kulcs); minden kérésnél újraellenőrzött aktív tagság és bérlő-állapot (`active`/`trial`, nem törölt); érvénytelennél törlés, egyetlen választható bérlőnél automatikus választás. Belépéskor (`Login`) a választás törlődik.
+  - `tenant` route-middleware (`EnsureTenantIsSelected`) a `dashboard` és minden `/app/*` Core-útvonal (meghívók, tagok, szerepkörök, bérlőbeállítás) előtt: választás nélkül a választóoldal (JSON: 409), a régi lap kulcsával írás vagy részleges újratöltés 409 (Inertia: `X-Inertia-Location` teljes újratöltés, saját origin `Referer` vagy dashboard, hibaüzenettel).
+  - `GET /app/tenants` (`core/SelectTenant.vue`: lista, „Jelenlegi” és „Legutóbb használt” jelölés, 0 bérlőnél üres állapot a meghívólink említésével), `POST /app/tenants/{tenant}/switch` (`throttle:tenant-switch` 10/perc; nem tag, felfüggesztett tagság vagy bérlő, törölt vagy nem létező bérlő: egyforma 404; siker: `session()->regenerate()`, új CSRF-token, új kulcs, `last_selected_at`, `TenantSwitched`, toast az új bérlő nyelvén, `intended` vagy dashboard).
+  - Frontend: `TenantSwitcher.vue` a sidebar fejlécében, `lib/tenantSelection.ts` (`http.onRequest`: `X-Tenant-Selection` fejléc a `tenancy.selection` propból), `tenancy` shared prop (Core: `Inertia::share`).
+  - `RequireOwnerTwoFactor`: csak a kiválasztott bérlő tulajdonosi szerepe számít; a választóoldal és a váltás 2FA nélkül is elérhető. A `TenantPermissionResolver::tenantsWhereUserHas()` megszűnt.
+  - `Events\TenantSwitched` (`toAuditContext()`), migráció `2026_11_29_120000_add_last_selected_at_to_core_tenant_user_table` (expand, `INSTANT`), `core::tenancy` fordítások (en, hu, tegező, „munkaterület”).
+  - Skillek: `ft-tenancy`, `ft-permissions` (2FA), `ft-security` (limiter-tábla). A teszt-segéd `actAsTenant()` a munkamenet-választást is beállítja.
+- Döntések:
+  - Több lap: kliens-fejléc a választás véletlen kulcsával (nem a `tenant_id`-vel); csak írás (nem biztonságos metódus) és részleges Inertia-újratöltés esik ellenőrzés alá, mert a teljes GET a válaszban úgyis az új bérlő propjait és kulcsát adja (a régi lap navigációkor átáll; böngészőben kipróbálva). JSON-ügyfél fejléc nélkül nem ellenőrzött. Az automatikus újraválasztás (megszűnt tagság után) nem generál új munkamenet-azonosítót, mert a kérés közben (a CSRF-ellenőrzés előtt) történik; a régi kulcsú írást ekkor is a 409 állítja meg (teszt).
+  - 0 bérlő: tájékoztató üres állapot, nem listázunk függő meghívókat (az csak a `TenantScope` megkerülésével és a token nélküli elfogadással menne).
+  - Legutóbb használt bérlő: csak sorrend és jelölés a választóban; több bérlőnél nincs automatikus választás (a feladat „több → választóoldal” szabálya).
+  - A bérlőválasztás nincs flag mögött: a belépés utáni használat előfeltétele, flaggel kikapcsolva a több bérlős felhasználó nem jutna be. Ha Zsolt flaget kér, a `tenant` middleware mögé tehető.
+  - A `core.invitations`, `core.members`, `core.tenant-settings` flag alapból ki marad. A `core.invitations` felülete kész, és most már a kiválasztott bérlőben fut: **a bekapcsolásáról Zsolt dönt** (a PR-ben kérdés).
+  - Felfüggesztett bérlő nem választható (a terv nem mondja meg; Feltevés a PR-ben).
+- Kipróbálva:
+  - `docker compose run --rm -T ci`: Pint 338 fájl; `ft:i18n:check` 386 kulcs; PHPStan + phpat 0 hiba; 673 PHP-teszt, 3155 assertion; `vite build`. A `vp check` első futása 2 Vue-fájl formázását kifogásolta; `vp check --fix` után a `ci frontend` (vite build, vp check 79 fájl, vue-tsc) és a `ci deploy` (shellcheck, 89 bats-eset) külön zöld. (A `compat` a worktree miatt kimarad, külön futott.)
+  - `bash scripts/ci-compat.sh` a gazdagépről: az előző kiadás (`8c3e8c2`) füsttesztje és 539 tesztje (2429 assertion) zöld az új sémán; nincs új contract-migráció.
+  - MariaDB (fejlesztői): `migrate` → `migrate:rollback --step=1` → `migrate` hibátlan.
+  - Új tesztek: `TenantSelectionTest` (13: 0/1/2 bérlő belépés után, belépés törli a választást, váltás adat/jogosultság/propok/nyelv/spatie csapat/session- és CSRF-csere, idegen-felfüggesztett-törölt-nem létező bérlő egyforma 404, `tenant_id` a kérésben hatástalan, tagság megszűnése, egy maradt bérlő automatikusan, felfüggesztett bérlő, több lap 409, sorfeladat a küldő bérlőjében, vendég), `OwnerTwoFactorTest` (2FA a kiválasztott bérlőre), `RateLimitTest` (`tenant-switch`), `DashboardTest`; a régi, kérésen kívüli kontextusra épülő tesztek a munkamenet-választásra állítva.
+  - Ellenpróba: a több lapos ellenőrzés kikapcsolására 2, a tagság-újraellenőrzés kikapcsolására 5 teszt elbukott.
+  - Böngésző (T3 preview, kész build, a worktree stackje, két bérlős felhasználó): belépés → választóoldal (két bérlő) → Alpha → dashboard magyarul, sidebarban „Alpha Bolt”; sidebar-váltó → Beta (angol felület); második lapon váltás Betára, az első (Alpha) lapon navigáció után Beta jelenik meg. Itt derült ki, hogy a váltás toastja a régi nyelven jött: javítva, teszttel.
+- Nincs kipróbálva:
+  - böngészőben a régi lapból indított írás (a flagek kikapcsolva, írási felület nincs); csak HTTP-tesztben (409 + `X-Inertia-Location`);
+  - a 0 bérlős üres állapot és a „Legutóbb használt” jelölés böngészőben (HTTP/Inertia-tesztben igen);
+  - Playwright (nincs a CI-ben), mobil nézet, összecsukott sidebar;
+  - valódi kék-zöld telepítés az új migrációval; Octane (nem használjuk).
+- Szerződésváltozás (DoD P15 kivétel): új közös esemény `Events\TenantSwitched`; új route-middleware alias `tenant`; a `web` csoport új middleware-e (`ResolveSelectedTenant`); új Inertia shared prop `tenancy`; `TenantPermissionResolver::tenantsWhereUserHas()` törölve (nem a `Contracts` része). A `Contracts` interfészek, a `ModuleBoundaries.php` és a `phpstan.neon` változatlan.
+- Következő: `CI Gate`, QA-review; Zsolt döntése a `core.invitations` bekapcsolásáról; a tag- és beállítás-felület; 1.5 regisztráció.
+
 ### 2026-11-29, Claude, Szerepkör-ellenőrzőlisták (.ai/roles/)
 - Forrás: `msitarzewski/agency-agents` (MIT licenc) kiválasztott szerepkörei, a FountainTrade 2.0 szabályaira (PHP 8.5, Laravel 13, Vue 3 + Inertia 3, MariaDB 12.3, `declare(strict_types=1)`, kommenttilalom, AI-hivatkozás tilalma, DoD, `ft-*` skillek elsőbbsége) szabva.
 - Készült:

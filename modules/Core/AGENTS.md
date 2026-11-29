@@ -20,6 +20,7 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 - Money, ISO 4217, ország- és ÁFA-törzs, központi ÁFA-számító (1.7): `brick/money`-alapú egész-számú `Money` és `Currency` (`HUF` 0 tizedesjegy, `EUR`/`USD`/`GBP`/`CZK`/`PLN`/`RON`/`SEK`/`DKK` 2 tizedesjegy), egységes kerekítési szabályok (`HalfUp`, `HalfEven`, `Cash5` 5 Ft-os készpénz, `Ending90` 0,90 / ...90), `core_countries` és `core_vat_rates` táblák, `CountryVatSeeder` (`ft:reference:seed`, EU 27 + `GB` + `US`), dátum szerinti ÁFA-kulcs feloldás (`valid_from` / `valid_to`), tételenkénti (`PerLine`) és összesített (`Aggregate`) ÁFA-számítás, valamint arányos bruttó felosztás (`allocateGross`).
 - Többnyelvűség és `Intl` formázás (1.6, `src/I18n`, `src/Contracts/I18n`, `lang/`, leírás: `ft-i18n` skill): `config/locales.php` (`en`, `hu`), `ConfigLocaleRegistry`, `RequestLocaleResolver` (útvonal → `users.locale` → munkamenet → bérlő → `Accept-Language` → alapértelmezés), `PhpIntlFormatter` (`NumberFormatter`, `IntlDateFormatter`, `Money`), `FileTranslationCatalog` és `ft:i18n:check` (hiányzó kulcs, a CI `lint` lépésében); a `core` fordítási névtér (`core::i18n.*`); a `users.locale` oszlop migrációja (`2026_11_29_100000`). Az alkalmazás-rétegben: `SetLocale` middleware, `LocaleController` (`POST /locale`), `UpdateLocaleRequest`, `i18n` Inertia shared prop; frontenden `vite-i18n.ts`, `useI18n()`, `lib/intl.ts`, `LocaleSwitcher.vue`.
 - Szerepkörök és jogosultságok (1.3, `src/Authorization`, `src/Contracts/Authorization`, leírás: `ft-permissions` skill, mátrix: `docs/permissions.md`): `spatie/laravel-permission` 8.5.1 csapat-módban (csapat = bérlő, `TenantContextTeamResolver`), `core_permissions`, `core_roles` (rendszer-szerepkör `tenant_id = NULL`, egyedi szerepkör a bérlőé), `core_model_has_roles`, `core_model_has_permissions`, `core_role_has_permissions` (migráció `2026_11_29_110000`); `PermissionCatalog` (a `module.json` `permissions` kulcsából, alapkiosztás-ellenőrzéssel már a bootkor; `unused_since` jelölésű, megszüntetett jogosultságokkal), `PermissionSynchronizer`, `ft:permissions:sync` (expand lépés a `ft:migrate`-ben) és `ft:permissions:prune` (a `ft:migrate --contract` lépése, csak a `ContractPolicy` szerint lejárt jelölt jogosultságot törli), `TenantPermissionResolver` (kérésenként egy lekérdezés, bérlő + felhasználó szerinti memória), `Gate::before` horog a deklarált kulcsokra, `TenantRoleManager` (kiosztás, szerepcsere, eltávolítás, tulajdonosátadás, utolsó tulajdonos zár, jogosultság-tartalmazás), `CustomRoleService`, `RequireOwnerTwoFactor` (a `web` csoportban), `TenantMemberController`, `TenantRoleController`, `TenantSettingsController` (JSON, flag mögött), `core::roles` fordítások; a meghívó szerepet ad elfogadáskor, legfeljebb a meghívó szintjén (elfogadáskor újra ellenőrizve). Az alkalmazás-rétegben: `auth.permissions` Inertia prop, `usePermissions()`, `NavItem.permission`.
+- Bérlőválasztás belépés után (1.4, `src/Tenancy/TenantSelector.php`, leírás: `ft-tenancy` skill „Bérlőválasztás”): a kiválasztott bérlő a munkamenetben (`core.tenant`: a bérlő azonosítója és egy választásonként új kulcs); `ResolveSelectedTenant` (a `web` csoportban, a `StartSession` után) minden kérésnél újraellenőrzi a tagságot és a bérlő állapotát, egyetlen választható bérlőnél automatikusan választ; `tenant` route-middleware (`EnsureTenantIsSelected`: választóoldal vagy 409, régi lap kulcsával írás 409 + Inertia teljes újratöltés); `TenantSelectionController` (`GET /app/tenants`, `POST /app/tenants/{id}/switch`, `throttle:tenant-switch`, session regenerate + új CSRF-token); `tenancy` Inertia shared prop; `TenantSwitched` esemény; `core_tenant_user.last_selected_at` (a legutóbb használt elöl a választóban); a tulajdonosi 2FA a kiválasztott bérlőre; a `dashboard`, a meghívó-, tag-, szerepkör- és bérlőbeállítás-útvonalak a kiválasztott bérlőben futnak; `core::tenancy` fordítások; frontenden `TenantSwitcher.vue` (sidebar fejléc), `core/SelectTenant.vue`, `lib/tenantSelection.ts` (`X-Tenant-Selection` fejléc).
 - A modult az `App\Modules\ModuleManager` olvassa fel a `module.json`-ból, ellenőrzi, és regisztrálja a `providers` listában szereplő szolgáltatót.
 
 ## Nyilvános szerződések (`src/Contracts`)
@@ -44,11 +45,13 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 - `Events\FeatureFlagChanged` (flag, hatókör, előző és új érték, `actor`, `source`, `reason`, időpont); minden flag-változáskor. Az 1.9 audit napló erre köt rá.
 - `Events\TenantInvitationCreated` (`invitationId`, `tenantId`, `invitedBy`, `role`), `Events\TenantInvitationAccepted` (`invitationId`, `tenantId`, `userId`, `role`), `Events\TenantInvitationRevoked` (`invitationId`, `tenantId`, `revokedBy`).
 - `Events\RoleAssigned`, `Events\RoleRevoked` (1.3; `tenantId`, `userId`, `role`, `systemRole`, `actorId`, `occurredAt`, `toAuditContext()`): kiosztás, szerepcsere, eltávolítás, tulajdonosátadás, meghívó-elfogadás. Az 1.9 audit napló erre köt rá.
+- `EventsTenantSwitched` (1.4; `tenantId`, `userId`, `previousTenantId`, `automatic`, `occurredAt`, `toAuditContext()`): minden bérlő-kiválasztáskor (kézi váltás és automatikus választás). Az 1.9 audit napló erre köt rá.
 - Tervezett: `TenantCreated`, `PlanChanged` (a terv 3. pontja).
 
 ## Figyelt események
 
 - `FeatureFlagChanged` → `LogFeatureFlagChange` (`feature_flag.changed` naplóbejegyzés).
+- `Illuminate\Auth\Events\Login` → a munkamenet bérlő-választása törlődik (belépés után újra választ, vagy automatikusan kapja az egyetlen bérlőjét).
 - `JobProcessing` → a spatie katalógus memóriabeli másolata eldobva (a worker friss adatot lát); `User::deleted` → a felhasználó szerep-kiosztásai törölve.
 
 ## Beállításkulcsok
@@ -62,9 +65,10 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 
 ## Feature flagek
 
-- `core.invitations` (1.2, `since` 2.0.0): a meghívó-kezelő útvonalak (`/app/invitations` index, store, destroy) és a menüpont. Alapból ki; bekapcsolható, ha az 1.4 belépés utáni bérlőválasztás kész (addig a kezelői oldalak bérlőkontextus nélkül 403-at adnának). Az elfogadó `/invitations/{token}` folyamat flag nélkül él. Törlés: a teljes bevezetés után legkésőbb két kiadáson belül.
-- `core.members` (1.3, `since` 2.0.0): a tag- és szerepkör-kezelő JSON végpontok (`/app/members`, `/app/members/{id}/role`, `/app/members/{id}/ownership`, `/app/roles`). Alapból ki; bekapcsolás az 1.4 és a felület után.
-- `core.tenant-settings` (1.3, `since` 2.0.0): `GET`/`PATCH /app/settings/tenant`. Alapból ki; bekapcsolás az 1.4 és a felület után.
+- `core.invitations` (1.2, `since` 2.0.0): a meghívó-kezelő útvonalak (`/app/invitations` index, store, destroy) és a menüpont. Alapból ki; az 1.4 óta a kiválasztott bérlőben fut (`tenant` middleware), a bekapcsolásról Zsolt dönt (lásd „Nyitott feladatok”). Az elfogadó `/invitations/{token}` folyamat flag nélkül él. Törlés: a teljes bevezetés után legkésőbb két kiadáson belül.
+- `core.members` (1.3, `since` 2.0.0): a tag- és szerepkör-kezelő JSON végpontok (`/app/members`, `/app/members/{id}/role`, `/app/members/{id}/ownership`, `/app/roles`). Alapból ki; az 1.4 óta a kiválasztott bérlőben fut; bekapcsolás a felület után.
+- `core.tenant-settings` (1.3, `since` 2.0.0): `GET`/`PATCH /app/settings/tenant`. Alapból ki; az 1.4 óta a kiválasztott bérlőben fut; bekapcsolás a felület után.
+- A bérlőválasztás (1.4) nincs flag mögött: a belépés utáni használat előfeltétele (indoklás a központi naplóban).
 - A tesztek ezen felül tesztflagekkel (`defineFeature`) és a `tests/Fixtures/Modules/Pos` mintával dolgoznak.
 
 ## Táblák
@@ -73,7 +77,7 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 - `tenants` (bérlőtörzs: `id`, `name`, `slug`, `country_code`, `currency_code`, `status`, `settings`, `secrets`, időbélyegek, `deleted_at`).
 - Előtag: `core_`.
   - `core_feature_flags` (flag, `scope_type`, `scope_id`, `enabled`, `changed_by`, `changed_from`; egyedi: flag + hatókör).
-  - `core_tenant_user` (`id`, `tenant_id`, `user_id`, `status`, `joined_at`, időbélyegek; egyedi: `tenant_id` + `user_id`).
+  - `core_tenant_user` (`id`, `tenant_id`, `user_id`, `status`, `joined_at`, `last_selected_at` (1.4, nullable, `2026_11_29_120000`, `INSTANT`), időbélyegek; egyedi: `tenant_id` + `user_id`).
   - `core_tenant_invitations` (`id`, `tenant_id`, `email`, `role`, `token_hash` egyedi, `invited_by`, `expires_at`, `accepted_at`, időbélyegek).
   - `core_countries` (1.7; `code` PK, nevek, alapdeviza, alapnyelv, időzóna, `capability_level`, `tax_id_format`, `address_format`).
   - `core_vat_rates` (1.7; `country_code` FK, `code`, nevek, `rate_basis_points`, `valid_from`, `valid_to`).
@@ -82,7 +86,9 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 
 ## Nyitott feladatok
 
-- Belépés utáni munkamenet-alapú bérlőválasztás és bérlőváltó (1.4); utána a `core.invitations`, `core.members`, `core.tenant-settings` flag bekapcsolása, majd törlése.
+- A `core.invitations` flag bekapcsolása (a felület kész, a kiválasztott bérlőben fut): Zsolt döntése; a `core.members` és a `core.tenant-settings` a felület után; utána a flagek törlése.
+- Böngészős végponttól végpontig próba a bérlőválasztásra (belépés, választás, váltás a sidebarban, két lap): a Playwright a CI-ben még nincs (DoD F2).
+- Felfüggesztett bérlő most nem választható (404, a választóban sem látszik); ha neki fizetési vagy tájékoztató oldal kell, az az előfizetés feladata.
 - Tag-, szerepkör- és bérlőbeállítás-felület (Vue), a jogosultságok felhasználói feliratai (`core::permissions.*`).
 - Egyedi szerepkör csak a Prémium (és Barát) csomagban: az Entitlements-szel (a terv 5. pontja).
 - Rendszergazda (platform guard, `PlatformAdministration` valódi kötése) és a rendszergazdai 2FA: 2.3.
@@ -102,6 +108,10 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 ## Átadási napló
 
 Újabb bejegyzés kerüljön legfelülre.
+
+### 2026-11-29, 1.4 bérlőválasztás belépés után
+- Készült: lásd „Jelenlegi állapot” (1.4), „Kiadott események”, „Figyelt események”, „Feature flagek”, „Táblák”; migráció `2026_11_29_120000_add_last_selected_at_to_core_tenant_user_table` (expand, `INSTANT`). A `TenantPermissionResolver::tenantsWhereUserHas()` megszűnt (csak az 1.3 ideiglenes 2FA-szabálya használta; nem szerződés).
+- Kipróbálva: lásd a központi naplót.
 
 ### 2026-11-29, 1.3 QA-review javítások (PR #18)
 - Készült: `unused_since` jelölés és `ft:permissions:prune` contract lépés a `ContractPolicy` szerint (a `ft:migrate --contract` futtatja); a meghívó elfogadásakor a meghívó jogosultsága és tagsága újra ellenőrizve; a jogosultság-deklaráció bootkor ellenőrizve; zárolás a tulajdonosátadásban és a tulajdonost érintő műveletekben egységes sorrendben; a mátrix-teszt minden jogosultságot deklaráló modulnál megköveteli a dokumentum-szakaszt és a HTTP-s mátrix-tesztet.

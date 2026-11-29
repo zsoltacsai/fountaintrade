@@ -26,6 +26,7 @@ Minden elnevezett limiter az `app/Providers/RateLimitServiceProvider.php`-ban va
 | `registration` | IP: 10/óra | `register.store` |
 | `api` | felhasználó, ennek hiányában IP: 60/perc; az 1. szakaszban bérlői kulcs | jövőbeli API-útvonalak: `throttle:api` |
 | `pos-pin` | felhasználó vagy IP: 5/perc; később a párosított eszköz | a kasszás PIN-útvonal: `throttle:pos-pin` |
+| `tenant-switch` | felhasználó, ennek hiányában IP: 10/perc | bérlőváltás (`core.tenants.switch`) |
 
 - Új limiter: `RateLimiter::for()` a providerben, teszttel (`tests/Feature/Security/RateLimitTest.php`: a limit után 429, a törzsben csak `message`).
 - Saját útvonalon `->middleware('throttle:<név>')`. Fortify-útvonalra (amelyet nem mi regisztrálunk) a `RateLimitServiceProvider::ROUTE_LIMITERS` térkép tesz limitert (`bootstrap/app.php`, `withRouting(then:)`); ha az útvonalnév megszűnik, az alkalmazás nem indul.
