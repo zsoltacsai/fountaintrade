@@ -21,6 +21,10 @@ defineProps<{
 const { t } = useI18n();
 
 const select = (tenant: SelectableTenant): void => {
+    if (tenant.current) {
+        return;
+    }
+
     router.post(switchMethod(tenant.id).url);
 };
 </script>

@@ -101,7 +101,6 @@ final readonly class TenantSelector
         $previousTenantId = $this->storedTenantId($request);
 
         $request->session()->regenerate();
-        $request->session()->regenerateToken();
 
         $this->store($request, $user, $tenant, $previousTenantId, automatic: false);
     }
