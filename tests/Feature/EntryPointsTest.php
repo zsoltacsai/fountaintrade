@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use FountainTrade\Core\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 final class EntryPointsTest extends TestCase
@@ -15,7 +16,26 @@ final class EntryPointsTest extends TestCase
 
     public function test_the_marketing_page_is_public(): void
     {
-        $this->get('/')->assertOk();
+        $this->get('/')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->component('Welcome'));
+
+        $this->assertGuest();
+    }
+
+    public function test_the_welcome_hero_is_translated_in_both_languages(): void
+    {
+        $this->assertSame('Kassza, készlet és számlázás egy helyen.', __('welcome.hero.title_lead', [], 'hu').' '.__('welcome.hero.title_highlight', [], 'hu'));
+        $this->assertSame('Checkout, stock and invoicing in one place.', __('welcome.hero.title_lead', [], 'en').' '.__('welcome.hero.title_highlight', [], 'en'));
+
+        $this->assertSame('Vendolum', __('welcome.product', [], 'hu'));
+        $this->assertSame('Vendolum', __('welcome.product', [], 'en'));
+
+        foreach (['welcome.hero.subtitle', 'welcome.cta.trial', 'welcome.cta.demo'] as $key) {
+            foreach (['hu', 'en'] as $locale) {
+                $this->assertNotSame($key, __($key, [], $locale), "{$key} is missing in {$locale}");
+            }
+        }
     }
 
     public function test_guests_are_sent_to_the_login_page_from_the_app_routes(): void

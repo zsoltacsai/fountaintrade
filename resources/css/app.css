@@ -5,6 +5,10 @@
 @import '@fontsource/instrument-sans/400.css';
 @import '@fontsource/instrument-sans/500.css';
 @import '@fontsource/instrument-sans/600.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -16,6 +20,8 @@
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
         'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
         'Noto Color Emoji';
+
+    --font-brand: 'Inter', ui-sans-serif, system-ui, sans-serif;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -55,6 +61,20 @@
     --color-chart-4: var(--chart-4);
     --color-chart-5: var(--chart-5);
 
+    --color-brand: var(--brand);
+    --color-brand-foreground: var(--brand-foreground);
+    --color-brand-foreground-muted: var(--brand-foreground-muted);
+    --color-brand-accent: var(--brand-accent);
+    --color-brand-accent-hover: var(--brand-accent-hover);
+    --color-brand-accent-foreground: var(--brand-accent-foreground);
+    --color-brand-positive: var(--brand-positive);
+    --color-brand-surface: var(--brand-surface);
+    --color-brand-card: var(--brand-card);
+    --color-brand-tint: var(--brand-tint);
+    --color-brand-ink: var(--brand-ink);
+    --color-brand-ink-muted: var(--brand-ink-muted);
+    --color-brand-line: var(--brand-line);
+
     --color-sidebar: var(--sidebar);
     --color-sidebar-foreground: var(--sidebar-foreground);
     --color-sidebar-primary: var(--sidebar-primary);
@@ -91,6 +111,19 @@
     --chart-4: oklch(0.828 0.189 84.429);
     --chart-5: oklch(0.769 0.188 70.08);
     --radius: 0.625rem;
+    --brand: #0f172a;
+    --brand-foreground: #f8fafc;
+    --brand-foreground-muted: #cbd5e1;
+    --brand-accent: #2563eb;
+    --brand-accent-hover: #1d4ed8;
+    --brand-accent-foreground: #ffffff;
+    --brand-positive: #34d399;
+    --brand-surface: #f8fafc;
+    --brand-card: #ffffff;
+    --brand-tint: #e2e8f0;
+    --brand-ink: #0f172a;
+    --brand-ink-muted: #64748b;
+    --brand-line: #e2e8f0;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: oklch(0.205 0 0);
@@ -126,6 +159,19 @@
     --chart-3: oklch(0.769 0.188 70.08);
     --chart-4: oklch(0.627 0.265 303.9);
     --chart-5: oklch(0.645 0.246 16.439);
+    --brand: #0f172a;
+    --brand-foreground: #f8fafc;
+    --brand-foreground-muted: #cbd5e1;
+    --brand-accent: #2563eb;
+    --brand-accent-hover: #1d4ed8;
+    --brand-accent-foreground: #ffffff;
+    --brand-positive: #34d399;
+    --brand-surface: #0b1120;
+    --brand-card: #0f172a;
+    --brand-tint: #1e293b;
+    --brand-ink: #f8fafc;
+    --brand-ink-muted: #94a3b8;
+    --brand-line: #1e293b;
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
     --sidebar-primary: oklch(0.985 0 0);

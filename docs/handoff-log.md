@@ -4,17 +4,74 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, Claude, Website: Vendolum név és arculat
+- Döntés (Zsolt, 2026-11-29): a nyilvános márka **Vendolum** (`vendolum.com`, „Clarity in commerce.”); a belső név marad FountainTrade. Az arculati kézikönyv: `docs/assets/vendolum-brand-book.pdf`, hangulati minta: `docs/assets/design-reference-vendolum.webp`. Az `AGENTS.md` „Névhasználat” és a `docs/website-brief.md` (név, „Vizuális irány”, megkötések) ehhez igazítva; a régi zöld minta (`docs/assets/design-reference.webp`) törölve.
+- Készült:
+  - Név: `welcome.*` szövegek, `welcome.product` = Vendolum, új `welcome.footer.tagline`; a lábléc mutatja a `vendolum.com` domaint; `APP_NAME=Vendolum` a `.env.example`-ben és a `compose.prod.yaml`-ban. A kód, a névterek és a fájlnevek nem változtak.
+  - Arculat: `brand-*` tokenek a hivatalos palettára (Cobalt, Navy, Steel, Cloud, Soft White, Mint) – a származtatott árnyalatok a briefben jelölve, Zsolt jóváhagyta; Inter (`@fontsource/inter` 5.3.0, pontos verzió, új npm-függőség, Zsolt jóváhagyta) a marketing oldalon `font-brand` tokennel; súlyok a kézikönyv szerint (címsor 700, kártyacím 600, gomb/menü 500).
+  - Logó: Zsolt átadta a PNG-ket (`docs/assets/vendolum-logo.png`, `docs/assets/vendolum-emblem.png`). A `MarketingLogo` az emblémából kirajzolt SVG: a körvonal az átlátszósági maszkból (1944 pont → 37 pont, egyszerűsítve), a két szár határa a színugrásból illesztett egyenes, a két színátmenet öt mintavett színből; 28 px magas, mellette „Vendolum” Inter Bold (a kézikönyv szerint). Nagyítva összevetve az eredetivel: egyezik.
+  - Elrendezés a minta szerint: fehér fejléc, világos hero kobalt kiemeléssel, kártyás termék-előnézet (KPI-k menta jelvénnyel, heti oszlopdiagram kiemelt nappal, legutóbbi eladások), fehér kártyák Cloud kerettel, sötét (Navy) kiemelt árkártya és záró sáv, fehér lábléc.
+  - Kulcsok: `welcome.preview.sales`/`purchases` törölve (a grafikon egysoros lett). `EntryPointsTest`: a `welcome.product` mindkét nyelven „Vendolum”.
+  - Éves díj (Zsolt kérése): az árak felett kapcsoló (`role="switch"`, „Havi – Éves”, „1 hónap ingyen” jelvény); éves módban az ár a havi díj 11-szerese (`/ év`), alatta „Megtakarítás: … évente” (egy havi díj), a kiegészítő is évesre vált; a cím „Egyszerű előfizetés”, a lábjegyzet említi a 12-ért-11 feltételt. Alapállapot: havi. Új kulcsok: `welcome.pricing.billing.*`, `per_year`, `yearly_saving`.
+  - `docs/marketing-preview.html` újragenerálva (havi állapot; a kapcsoló a statikus fájlban nem működik, mert nincs benne JavaScript); csak a latin és latin-ext Inter `woff2` van beágyazva (509 KB).
+- Kipróbálva:
+  - `docker compose run --rm ci` (a logóval és az éves díjjal együtt): zöld – `ft:i18n:check` 572 kulcs, PHPUnit 770 teszt / 4312 assertion, `vp check` (103 fájl formázva, 90 lint), Pint, PHPStan + phpat.
+  - Böngésző (T3 preview, kész build): 1440 px világos (minden szakasz) és sötét (hero); vízszintes görgetés nincs 360, 768, 1024 és 1440 px-en; a renderelt oldalban 0 „FountainTrade” és 0 „FountainDesk”; a `h1` betűje Inter.
+- Nincs kipróbálva: billentyűzetes végigjárás (a kapcsolón Space-szel igen); kontrasztmérés eszközzel; a helyi `.env` `APP_NAME`-je (nem módosítottam).
+- Megjegyzés: az `AGENTS.md` 34 205 bájt, a Codex 32 KiB-os olvasási határa fölött (már a FountainDesk-szakasz után is fölötte volt); rövidítése külön feladat.
+- Következő: a Vendolum-arculat (szín, Inter, logó) kiterjesztése az `/app` felületre és a faviconra (külön feladat); ha lesz vektoros (SVG) logó, a kirajzolt embléma cseréje.
+
 ### 2026-11-29, döntés: a nyilvános márka Vendolum (a FountainDesk helyett)
 - Jobb névötlet érkezett: a nyilvános márka **Vendolum** (`vendolum.com`, a domain szabad). Ez váltja a korábbi, rövid életű FountainDesk nevet; a `fountaintrade.com` és a `fountaindesk.com` nem kerül használatba.
 - A **belső projektnév változatlanul FountainTrade**: tár, Composer-csomagok, `FountainTrade\` névterek, modulok, fájlnevek, belső dokumentáció.
 - Frissítve: `AGENTS.md` „Névhasználat”, `docs/website-brief.md`. Kód, migráció és felületi szöveg nem érintett.
 - Következő: a Website (marketing) szál a Vendolum névvel dolgozik; az e-mail-címek (`@vendolum.com`) a postafiók elkészültekor jönnek.
+### 2026-11-29, Claude, Website: FountainDesk név és a brief vizuális iránya
+- Előzmény: a `main`-re került a FountainDesk-döntés (PR #30) és a brief „Vizuális irány” szakasza (PR #29); a `feature/website-landing` ágba beolvasztva, a napló ütközése feloldva (mindkét bejegyzés megmaradt).
+- Készült:
+  - Nyilvános név: a `welcome.*` szövegekben és a `welcome.product` kulcsban FountainDesk; `.env.example` és `compose.prod.yaml`: `APP_NAME=FountainDesk` (böngészőcím, levelek feladója). A belső nevek (`FountainTrade\` névterek, csomagok, fájlok) változatlanok.
+  - Színek a brief mért értékeivel (`resources/css/app.css`, csak `brand-*` tokenek): `#032313` fejléc/lábléc, `#092C1B` hero-panel és sötét kártya, `#A1D61E` lime, `#C4E571`/`#AFDE3D` halvány lime, `#295544`/`#1F5B44` teal, `#D8D9C7` bézs, `#FDA533` narancs, `#E9E9E9` oldalháttér; sötét mód: háttér `#032313`, kártya `#092C1B`, szöveg `#F3F7F0`, másodlagos `#A9BCB0`, bézs helyett `#123322`. Új tokenek: `brand-panel`, `brand-ink`, `brand-ink-muted`, `brand-line`, `brand-accent-soft`, `brand-warning`, `brand-foreground-muted`.
+  - Formaszabályok: a lime csak háttér sötétzöld szöveggel (a hero kiemelése lime hátterű „egy helyen.”, a jelvények és a CTA-k); gombok `rounded-xl` (12 px); kártyák `rounded-3xl` (24 px); puha árnyék csak a fehér kártyákon; sötét fejléc és lábléc; szekciók között 96–128 px; a „Függőben” jelvény narancs.
+  - `docs/marketing-preview.html` újragenerálva (FountainDesk címmel).
+- Kipróbálva:
+  - Böngésző (T3 preview, kész build): 1440 px világos (hero, árak), sötét (bizalom, kapcsolat, lábléc); vízszintes görgetés nincs 360, 768 és 1440 px-en. A 1024 px-es átméretezés az eszközben nem futott le (a T3-ablak nem rajzolt), ezt a szélességet ebben a körben nem mértem.
+  - `docker compose run --rm ci`: zöld – `ft:i18n:check` 567 kulcs, PHPUnit 770 teszt / 4310 assertion, `vp check` (103 fájl formázva, 90 lint), Pint, PHPStan + phpat.
+- Nincs kipróbálva: a helyi `.env` `APP_NAME`-je (nem módosítottam; a helyi böngészőcímben ezért még FountainTrade áll); billentyűzetes végigjárás; kontrasztmérés eszközzel (a kiválasztott párok számolt kontrasztja 5:1 fölött).
+- Következő: Zsolt átnézi; a logó és az arculati kézikönyv érkezése után a `MarketingLogo` és a tokenek finomítása.
 
 ### 2026-11-29, döntés: a nyilvános márka FountainDesk
 - A `fountaintrade.com` domain foglalt, ezért a nyilvános név **FountainDesk** (`fountaindesk.com`) lesz. A **belső projektnév marad FountainTrade**: a tár, a Composer-csomagok, a `FountainTrade\` névterek, a modulok és a belső dokumentáció nem változnak.
 - Rögzítve az `AGENTS.md` új „Névhasználat” szakaszában és a `docs/website-brief.md`-ben (a marketing oldal szövegei a FountainDesk nevet használják).
 - Kód és migráció nem változott; a felhasználói felület jelenlegi szövegei még nem tartalmaznak terméknevet, ezért átírás nem kellett.
 - Következő: a Website (marketing) szál a FountainDesk névvel dolgozik tovább; az e-mail-címek (`@fountaindesk.com`) később, a postafiók elkészültekor.
+### 2026-11-29, Claude, Website: a landing page újratervezése a tulajdonos mintája alapján
+- Kérés: Zsolt egy admin-dashboard mintát csatolt (mélyzöld oldalsáv, lime kiemelés, világosszürke háttér, nagy lekerekítésű fehér kártyák, pill-gombok); a vizuális nyelvet vettem át a landing oldalra, a minta márkáját és tartalmát nem.
+- Készült:
+  - `resources/css/app.css`: új, csak bővítő `brand-*` tokenek (`brand`, `brand-foreground`, `brand-muted`, `brand-accent`, `brand-accent-foreground`, `brand-surface`, `brand-card`, `brand-tint`) világos és sötét módra; a meglévő tokenek nem változtak, más oldal megjelenése nem változik.
+  - Lebegő, lekerekített fejléc; mélyzöld hero lime kiemeléssel (`welcome.hero.title_lead` + `title_highlight`); `ProductPreview` (példa vezérlőpult: mai forgalom, átlagos kosárérték, heti eladás–beszerzés grafikon, legutóbbi eladások) a nyugta-illusztráció helyett; fehér kártyás funkciók; árak kiemelt mélyzöld Üzlet-kártyával; bizalom egy nagy kártyában; lime árnyalatú kapcsolat-blokk; mélyzöld lábléc. Közös `SectionHeading` és `MarketingLogo`; pill-gombok a `marketing.ts`-ben.
+  - Kulcsok: 17 új (`welcome.preview.*`, `welcome.hero.title_*`, `welcome.nav.trust`), 9 törölve (`welcome.receipt.*`, `welcome.hero.title`). Az `EntryPointsTest` a két részből álló hero-címet ellenőrzi.
+  - `docs/marketing-preview.html` újragenerálva.
+- Hiba közben: a `formatDate(..., { weekday })` a `formatDate` alapértelmezett `dateStyle`-ja miatt `RangeError`-t dobott, és az előnézet nem renderelt; `dateStyle: undefined`-del javítva (böngészőben derült ki).
+- Kipróbálva:
+  - `docker compose run --rm ci`: zöld – `ft:i18n:check` 567 kulcs, PHPUnit 770 teszt / 4310 assertion, `vp check` (103 fájl formázva, 90 lint), Pint, PHPStan + phpat. Az utolsó két apró osztályváltozás (fejléc-navigáció, árbetű) után a `ci frontend` és a `ci lint` külön is zöld.
+  - Böngésző (T3 preview, kész build): 1440 px világos (minden szakasz), sötét (hero); 768 px sötét (árak); 360 px sötét (hero, előnézet). Vízszintes görgetés nincs 360, 768, 1024 és 1440 px-en. 768 px-en eredetileg 68 px-lel kilógott a fejléc: a horgonynavigáció most `lg`-től látszik; a „/ hó” törése miatt az ár `lg` alatt kisebb.
+- Nincs kipróbálva: sötét módban a bizalom és a kapcsolat szakasz; billentyűzetes végigjárás; kontrasztmérés eszközzel; a statikus előnézet közvetlen megnyitása; a GitHub `CI Gate` (a PR-en).
+- Következő: a valódi logó és az arculati kézikönyv (Zsolt később küldi): a `MarketingLogo` cseréje, a `brand-*` tokenek és a betű az arculathoz igazítva.
+
+### 2026-11-29, Claude, Website: marketing landing page a `/` útvonalon
+- Készült (`feature/website-landing`, a `docs/website-brief.md` alapján):
+  - `resources/js/pages/Welcome.vue` a starter kit bemutatója helyett; a szakaszok a `resources/js/components/marketing/` alatt: `MarketingHeader` (ugrólink a tartalomra, horgonynavigáció, nyelvválasztó, belépés / próba vagy belépve vezérlőpult), `HeroSection` + `ReceiptIllustration` (HTML/CSS nyugta-illusztráció, `role="img"` leírással), `FeatureSection` (6 funkció), `PricingSection` (Start, Üzlet, Prémium, kiegészítők, a csomagkorlátok a `PlanSeeder` értékei), `TrustSection`, `ContactSection` (`mailto:`), `MarketingFooter` (ÁSZF és adatkezelés „hamarosan” felirattal, hivatkozás nélkül).
+  - 72 új `welcome.*` kulcs a `lang/hu.json` és `lang/en.json` alatt; a már nem használt `common.register` kulcs törölve.
+  - Az árak `formatCurrency`-vel: magyar nyelven HUF, angolul EUR (Feltevés, a PR-ben kérdés). A nyugta mindkét nyelven HUF (a bizonylat devizája).
+  - A külső `rsms.me` betűtípus-hivatkozás megszűnt; csak a meglévő `@fontsource` betű, új npm-függőség nincs.
+  - `docs/marketing-preview.html`: a renderelt magyar oldal statikus másolata, beágyazott CSS-sel és betűkkel, a rendszer sötét módját követi.
+  - `EntryPointsTest`: a `/` vendégként 200, a `Welcome` komponens; a hero kulcsai `hu` és `en` alatt.
+- Kipróbálva:
+  - `docker compose run --rm ci` (a lépések külön is): Pint, `ft:i18n:check` (559 kulcs, en/hu), PHPStan + phpat 0 hiba, PHPUnit 770 teszt / 4310 assertion, `vite build`, `vp check` (101 fájl formázva, 88 fájl lint), `vue-tsc`, `deploy` (shellcheck, bats) – zöld.
+  - Böngésző (T3 preview, kész build, helyi stack): 1440, 768 és 360 px; világos és sötét mód; magyar és angol nyelv. 360 px-en a fejléc 6 px-lel kilógott: javítva (a szöveges logó 400 px alatt csak képernyőolvasónak), utána sehol nincs vízszintes görgetés. 768 px-en az árkártyák három oszlopban.
+- Nincs kipróbálva: a `docs/marketing-preview.html` közvetlen megnyitása böngészőben (a renderelt DOM-ból és a build CSS-éből készült); billentyűzetes végigjárás és képernyőolvasó; kontrasztmérés eszközzel (a színek a meglévő tokenekből, a halvány szövegek `foreground/70–80`); a GitHub `CI Gate` (a PR-en).
+- Megjegyzés: a `/` egy adatbázis-lekérdezést futtat (a megosztott feature-flag prop, `core_feature_flags`), ez nem a Welcome oldalé; a brief „adatbázis-lekérdezés nélkül” feltétele ezért nincs tesztben.
+- Következő: Zsolt átnézi a szöveget és az árak devizáját; jogi szövegek (ÁSZF, adatkezelés), valódi logó; a 2.1 (Website modul, nyelvi URL, SEO-meta).
 
 ### 2026-11-29, 1.11: névnapok a dashboardon (csak magyar nyelven)
 - Készült:

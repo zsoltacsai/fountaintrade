@@ -5,7 +5,7 @@ Ezt a fájlt a Claude és a Codex is olvassa, és mindkettő frissíti. A `CLAUD
 ## Névhasználat
 
 - **Belső név: FountainTrade.** A tár, a Composer-csomagok, a névterek (`FountainTrade\`), a modulok, a fájlnevek és a belső dokumentáció elnevezései maradnak. Átnevezés nem része a munkának.
-- **Nyilvános márka: Vendolum** (`vendolum.com`). A felhasználói felületen, a marketing oldalon, a levelekben és a jogi szövegekben ez a név szerepel; a FountainTrade külső szövegben nem jelenik meg. Döntés: 2026-11-29 (a `fountaintrade.com` foglalt volt, a rövid életű FountainDesk nevet a Vendolum váltotta).
+- **Nyilvános márka: Vendolum** (`vendolum.com`, jelmondat: „Clarity in commerce.”). A felhasználói felületen, a marketing oldalon, a levelekben és a jogi szövegekben ez a név szerepel; a FountainTrade külső szövegben nem jelenik meg. Döntés: 2026-11-29 (a `fountaintrade.com` foglalt volt, a rövid életű FountainDesk nevet a Vendolum váltotta). Arculat: `docs/assets/vendolum-brand-book.pdf`.
 - A szolgáltató továbbra is a Fountainbridge, a kapcsolattartó e-mail `contact@zsoltacsai.com`.
 
 ## A terv
