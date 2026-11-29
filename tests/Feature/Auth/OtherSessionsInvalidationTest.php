@@ -35,7 +35,7 @@ final class OtherSessionsInvalidationTest extends TestCase
         $this->assertAuthenticatedAs($freshUser);
         $this->assertSame($this->sessionPasswordHash($freshUser), session('password_hash_web'));
 
-        $this->get(route('dashboard'))->assertOk();
+        $this->get(route('profile.edit'))->assertOk();
 
         $this->assertOtherSessionIsSignedOut($freshUser, $otherSessionHash);
     }
@@ -62,7 +62,7 @@ final class OtherSessionsInvalidationTest extends TestCase
 
         $this->actingAs($user)
             ->withSession(['password_hash_web' => $this->sessionPasswordHash($user)])
-            ->get(route('dashboard'))
+            ->get(route('profile.edit'))
             ->assertOk();
 
         $this->assertAuthenticatedAs($user);

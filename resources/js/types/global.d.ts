@@ -1,6 +1,7 @@
 import type { Directive } from 'vue';
 import type { Auth } from '@/types/auth';
 import type { I18nSharedProps } from '@/types/i18n';
+import type { TenancySharedProps } from '@/types/tenancy';
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
@@ -23,6 +24,7 @@ declare module '@inertiajs/core' {
             sidebarOpen: boolean;
             features: string[];
             i18n: I18nSharedProps;
+            tenancy: TenancySharedProps;
             [key: string]: unknown;
         };
     }

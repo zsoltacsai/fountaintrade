@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  * @property int $user_id
  * @property TenantMembershipStatus $status
  * @property Carbon|null $joined_at
+ * @property Carbon|null $last_selected_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -36,6 +37,7 @@ final class TenantUser extends Pivot
         return [
             'status' => TenantMembershipStatus::class,
             'joined_at' => 'datetime',
+            'last_selected_at' => 'datetime',
         ];
     }
 }

@@ -33,6 +33,8 @@ final readonly class RequireOwnerTwoFactor
         'verification.send',
         'logout',
         'locale.update',
+        'core.tenants.index',
+        'core.tenants.switch',
     ];
 
     public function __construct(
@@ -68,10 +70,7 @@ final readonly class RequireOwnerTwoFactor
 
     private function requiresTwoFactor(User $user): bool
     {
-        if ($this->tenantContext->currentTenantId() !== null) {
-            return $this->permissions->hasRole($user, SystemRole::Owner);
-        }
-
-        return $this->permissions->tenantsWhereUserHas($user, SystemRole::Owner) !== [];
+        return $this->tenantContext->currentTenantId() !== null
+            && $this->permissions->hasRole($user, SystemRole::Owner);
     }
 }

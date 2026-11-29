@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantMembershipStatus;
 use FountainTrade\Core\Models\Tenant;
+use FountainTrade\Core\Tenancy\TenantSelector;
 
 trait InteractsWithTenantRoles
 {
@@ -47,8 +48,13 @@ trait InteractsWithTenantRoles
         });
     }
 
-    protected function actAsTenant(Tenant $tenant): void
+    protected function actAsTenant(Tenant $tenant): string
     {
+        $key = 'selection-'.$tenant->id.'-'.bin2hex(random_bytes(8));
+
         $this->app->make(ManagesTenantContext::class)->set($tenant->id);
+        $this->withSession([TenantSelector::SESSION_KEY => ['tenant_id' => $tenant->id, 'key' => $key]]);
+
+        return $key;
     }
 }

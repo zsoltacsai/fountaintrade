@@ -9,7 +9,6 @@ use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
 use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\I18n\TranslationCatalog;
-use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Database\Seeders\CountryVatSeeder;
 use FountainTrade\Core\I18n\RequestLocaleResolver;
 use FountainTrade\Core\Models\Country;
@@ -40,16 +39,16 @@ final class LocaleSwitchingTest extends TestCase
         $user = User::factory()->create(['locale' => null]);
 
         $this->actingAs($user)
-            ->from(route('dashboard'))
+            ->from(route('profile.edit'))
             ->post(route('locale.update'), ['locale' => 'hu'])
-            ->assertRedirect(route('dashboard'));
+            ->assertRedirect(route('profile.edit'));
 
         $user->refresh();
         $this->assertSame('hu', $user->locale);
         $this->assertSame('hu', App::getLocale());
 
         $this->actingAs($user)
-            ->get(route('dashboard'))
+            ->get(route('profile.edit'))
             ->assertOk()
             ->assertSee('<html lang="hu"', false)
             ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
@@ -60,9 +59,9 @@ final class LocaleSwitchingTest extends TestCase
             );
 
         $this->actingAs($user)
-            ->from(route('dashboard'))
+            ->from(route('profile.edit'))
             ->post(route('locale.update'), ['locale' => 'en'])
-            ->assertRedirect(route('dashboard'));
+            ->assertRedirect(route('profile.edit'));
 
         $user->refresh();
         $this->assertSame('en', $user->locale);
@@ -120,26 +119,23 @@ final class LocaleSwitchingTest extends TestCase
         $englishUser = User::factory()->create(['locale' => 'en']);
         $unsetUser = User::factory()->create(['locale' => null]);
 
-        $context = $this->app->make(ManagesTenantContext::class);
+        $romanianTenant->users()->attach($hungarianUser->id, ['status' => 'active', 'joined_at' => now()]);
+        $hungarianTenant->users()->attach([$englishUser->id, $unsetUser->id], ['status' => 'active', 'joined_at' => now()]);
 
-        $context->runAs((string) $romanianTenant->id, function () use ($hungarianUser): void {
-            $this->actingAs($hungarianUser)
-                ->get(route('dashboard'))
-                ->assertOk()
-                ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('i18n.locale', 'hu'));
-        });
+        $this->actingAs($hungarianUser)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('i18n.locale', 'hu'));
 
-        $context->runAs((string) $hungarianTenant->id, function () use ($englishUser, $unsetUser): void {
-            $this->actingAs($englishUser)
-                ->get(route('dashboard'))
-                ->assertOk()
-                ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('i18n.locale', 'en'));
+        $this->actingAs($englishUser)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('i18n.locale', 'en'));
 
-            $this->actingAs($unsetUser)
-                ->get(route('dashboard'))
-                ->assertOk()
-                ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('i18n.locale', 'hu'));
-        });
+        $this->actingAs($unsetUser)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('i18n.locale', 'hu'));
     }
 
     public function test_tenant_locale_is_cached_and_invalidated_when_the_tenant_changes(): void
@@ -148,16 +144,14 @@ final class LocaleSwitchingTest extends TestCase
 
         $tenant = Tenant::query()->create(['name' => 'Budapest Shop', 'country_code' => 'HU', 'currency_code' => 'HUF']);
         $user = User::factory()->create(['locale' => null]);
-        $context = $this->app->make(ManagesTenantContext::class);
+        $tenant->users()->attach($user->id, ['status' => 'active', 'joined_at' => now()]);
         $cacheKey = RequestLocaleResolver::tenantCacheKey((string) $tenant->id);
 
-        $assertLocale = function (string $expected) use ($context, $tenant, $user): void {
-            $context->runAs((string) $tenant->id, function () use ($expected, $user): void {
-                $this->actingAs($user)
-                    ->get(route('dashboard'))
-                    ->assertOk()
-                    ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('i18n.locale', $expected));
-            });
+        $assertLocale = function (string $expected) use ($user): void {
+            $this->actingAs($user)
+                ->get(route('dashboard'))
+                ->assertOk()
+                ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('i18n.locale', $expected));
         };
 
         $this->assertFalse(Cache::has($cacheKey));

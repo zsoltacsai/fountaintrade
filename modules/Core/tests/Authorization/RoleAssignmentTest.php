@@ -250,7 +250,7 @@ final class RoleAssignmentTest extends TestCase
         Event::assertDispatched(RoleRevoked::class, fn (RoleRevoked $event): bool => $event->userId === $manager->id
             && $event->role === 'manager' && $event->actorId === $owner->id);
 
-        $this->actingAs($manager)->getJson(route('core.members.index'))->assertForbidden();
+        $this->actingAs($manager)->getJson(route('core.members.index'))->assertConflict();
         $this->actingAs($owner)
             ->deleteJson(route('core.members.destroy', ['member' => $manager->id]))
             ->assertNotFound();

@@ -10,7 +10,7 @@ Route::post('locale', [LocaleController::class, 'update'])
     ->middleware('throttle:locale')
     ->name('locale.update');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', 'tenant'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
 });
 
