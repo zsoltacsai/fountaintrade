@@ -5,6 +5,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { initializeFlashToast } from '@/lib/flashToast';
+import { initializeTenantSelection } from '@/lib/tenantSelection';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -45,3 +46,4 @@ void bootstrap();
 
 initializeTheme();
 initializeFlashToast();
+initializeTenantSelection();
