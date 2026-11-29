@@ -2,6 +2,12 @@
 
 Ezt a fájlt a Claude és a Codex is olvassa, és mindkettő frissíti. A `CLAUDE.md` ide mutat. A modulokra vonatkozó részletek a `modules/<Modul>/AGENTS.md` fájlokban vannak; ez a fájl csak a teljes rendszerre vonatkozó döntéseket és a modul-összesítőt tartja.
 
+## Névhasználat
+
+- **Belső név: FountainTrade.** A tár, a Composer-csomagok, a névterek (`FountainTrade\`), a modulok, a fájlnevek és a belső dokumentáció elnevezései maradnak. Átnevezés nem része a munkának.
+- **Nyilvános márka: FountainDesk** (`fountaindesk.com`). A felhasználói felületen, a marketing oldalon, a levelekben és a jogi szövegekben ez a név szerepel; a FountainTrade külső szövegben nem jelenik meg. Döntés: 2026-11-29, a `fountaintrade.com` domain foglalt.
+- A szolgáltató továbbra is a Fountainbridge, a kapcsolattartó e-mail `contact@zsoltacsai.com`.
+
 ## A terv
 
 - A 2.0 terve: [`docs/fountaintrade-plan.md`](docs/fountaintrade-plan.md). Változatlan másolat a `zsoltacsai/stock-manager-app` tár `docs/fountaintrade-2-plan` ágáról (`fountaintrade-plan.md`, utoljára a `37a1ac0` commitból, 2026-11-28-án); ha a terv ott változik, a frissítés külön `docs:` commitban kerül át.
