@@ -4,6 +4,19 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, Claude, Website: FountainDesk név és a brief vizuális iránya
+- Előzmény: a `main`-re került a FountainDesk-döntés (PR #30) és a brief „Vizuális irány” szakasza (PR #29); a `feature/website-landing` ágba beolvasztva, a napló ütközése feloldva (mindkét bejegyzés megmaradt).
+- Készült:
+  - Nyilvános név: a `welcome.*` szövegekben és a `welcome.product` kulcsban FountainDesk; `.env.example` és `compose.prod.yaml`: `APP_NAME=FountainDesk` (böngészőcím, levelek feladója). A belső nevek (`FountainTrade\` névterek, csomagok, fájlok) változatlanok.
+  - Színek a brief mért értékeivel (`resources/css/app.css`, csak `brand-*` tokenek): `#032313` fejléc/lábléc, `#092C1B` hero-panel és sötét kártya, `#A1D61E` lime, `#C4E571`/`#AFDE3D` halvány lime, `#295544`/`#1F5B44` teal, `#D8D9C7` bézs, `#FDA533` narancs, `#E9E9E9` oldalháttér; sötét mód: háttér `#032313`, kártya `#092C1B`, szöveg `#F3F7F0`, másodlagos `#A9BCB0`, bézs helyett `#123322`. Új tokenek: `brand-panel`, `brand-ink`, `brand-ink-muted`, `brand-line`, `brand-accent-soft`, `brand-warning`, `brand-foreground-muted`.
+  - Formaszabályok: a lime csak háttér sötétzöld szöveggel (a hero kiemelése lime hátterű „egy helyen.”, a jelvények és a CTA-k); gombok `rounded-xl` (12 px); kártyák `rounded-3xl` (24 px); puha árnyék csak a fehér kártyákon; sötét fejléc és lábléc; szekciók között 96–128 px; a „Függőben” jelvény narancs.
+  - `docs/marketing-preview.html` újragenerálva (FountainDesk címmel).
+- Kipróbálva:
+  - Böngésző (T3 preview, kész build): 1440 px világos (hero, árak), sötét (bizalom, kapcsolat, lábléc); vízszintes görgetés nincs 360, 768 és 1440 px-en. A 1024 px-es átméretezés az eszközben nem futott le (a T3-ablak nem rajzolt), ezt a szélességet ebben a körben nem mértem.
+  - `docker compose run --rm ci`: zöld – `ft:i18n:check` 567 kulcs, PHPUnit 770 teszt / 4310 assertion, `vp check` (103 fájl formázva, 90 lint), Pint, PHPStan + phpat.
+- Nincs kipróbálva: a helyi `.env` `APP_NAME`-je (nem módosítottam; a helyi böngészőcímben ezért még FountainTrade áll); billentyűzetes végigjárás; kontrasztmérés eszközzel (a kiválasztott párok számolt kontrasztja 5:1 fölött).
+- Következő: Zsolt átnézi; a logó és az arculati kézikönyv érkezése után a `MarketingLogo` és a tokenek finomítása.
+
 ### 2026-11-29, döntés: a nyilvános márka FountainDesk
 - A `fountaintrade.com` domain foglalt, ezért a nyilvános név **FountainDesk** (`fountaindesk.com`) lesz. A **belső projektnév marad FountainTrade**: a tár, a Composer-csomagok, a `FountainTrade\` névterek, a modulok és a belső dokumentáció nem változnak.
 - Rögzítve az `AGENTS.md` új „Névhasználat” szakaszában és a `docs/website-brief.md`-ben (a marketing oldal szövegei a FountainDesk nevet használják).
