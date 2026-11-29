@@ -4,7 +4,7 @@ import MarketingLogo from '@/components/marketing/MarketingLogo.vue';
 import { siteDomain } from '@/components/marketing/marketing';
 import { useConsent } from '@/composables/useConsent';
 import { useI18n } from '@/composables/useI18n';
-import { privacy } from '@/routes';
+import { dpa, privacy, terms } from '@/routes';
 
 const { t } = useI18n();
 const { open } = useConsent();
@@ -37,8 +37,12 @@ const year = new Date().getFullYear();
                 class="flex flex-wrap items-center gap-x-6 gap-y-2"
             >
                 <li>
-                    {{ t('welcome.footer.terms') }}
-                    <span>({{ t('welcome.footer.coming_soon') }})</span>
+                    <Link
+                        :href="terms()"
+                        class="underline-offset-4 hover:text-brand-ink hover:underline"
+                    >
+                        {{ t('welcome.footer.terms') }}
+                    </Link>
                 </li>
                 <li>
                     <Link
@@ -46,6 +50,14 @@ const year = new Date().getFullYear();
                         class="underline-offset-4 hover:text-brand-ink hover:underline"
                     >
                         {{ t('welcome.footer.privacy') }}
+                    </Link>
+                </li>
+                <li>
+                    <Link
+                        :href="dpa()"
+                        class="underline-offset-4 hover:text-brand-ink hover:underline"
+                    >
+                        {{ t('welcome.footer.dpa') }}
                     </Link>
                 </li>
                 <li>

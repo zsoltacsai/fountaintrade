@@ -35,6 +35,7 @@ use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
 use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\I18n\TranslationCatalog;
+use FountainTrade\Core\Contracts\Legal\LegalDocuments;
 use FountainTrade\Core\Contracts\Notifications\NotificationCenter;
 use FountainTrade\Core\Contracts\Privacy\ConsentLog;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
@@ -70,6 +71,7 @@ use FountainTrade\Core\I18n\ConfigLocaleRegistry;
 use FountainTrade\Core\I18n\FileTranslationCatalog;
 use FountainTrade\Core\I18n\PhpIntlFormatter;
 use FountainTrade\Core\I18n\RequestLocaleResolver;
+use FountainTrade\Core\Legal\MarkdownLegalDocuments;
 use FountainTrade\Core\Listeners\LogFeatureFlagChange;
 use FountainTrade\Core\Listeners\RecordAuditEvent;
 use FountainTrade\Core\Listeners\RecordAuthenticationEvent;
@@ -164,6 +166,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(AuditContextSanitizer::class);
         $this->app->singleton(AuditLog::class, AuditLogger::class);
         $this->app->singleton(ConsentLog::class, DatabaseConsentLog::class);
+        $this->app->singleton(LegalDocuments::class, MarkdownLegalDocuments::class);
         $this->app->scoped(NotificationCenter::class, NotificationService::class);
 
         $this->registerEntitlementServices();

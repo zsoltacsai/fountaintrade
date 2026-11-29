@@ -191,3 +191,83 @@
         @apply bg-background text-foreground;
     }
 }
+
+.legal-document {
+    font-size: 0.9375rem;
+    line-height: 1.75;
+    color: var(--brand-ink);
+}
+
+.legal-document h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.legal-document h2 {
+    margin-top: 2.5rem;
+    font-size: 1.25rem;
+    line-height: 1.35;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    scroll-margin-top: 1.5rem;
+}
+
+.legal-document h3 {
+    margin-top: 1.75rem;
+    font-size: 1.0625rem;
+    font-weight: 600;
+}
+
+.legal-document > * + * {
+    margin-top: 1rem;
+}
+
+.legal-document ul,
+.legal-document ol {
+    margin-top: 0.75rem;
+    padding-left: 1.25rem;
+}
+
+.legal-document ul {
+    list-style: disc;
+}
+
+.legal-document ol {
+    list-style: decimal;
+}
+
+.legal-document li + li {
+    margin-top: 0.375rem;
+}
+
+.legal-document a {
+    color: var(--brand-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.legal-document table {
+    width: 100%;
+    margin-top: 1rem;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+
+.legal-document th,
+.legal-document td {
+    border-bottom: 1px solid var(--brand-line);
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    vertical-align: top;
+}
+
+.legal-document th {
+    font-weight: 600;
+    color: var(--brand-ink);
+}
+
+.legal-document strong {
+    font-weight: 600;
+}
