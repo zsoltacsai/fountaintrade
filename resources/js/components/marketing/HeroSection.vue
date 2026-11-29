@@ -10,47 +10,45 @@ const { t } = useI18n();
 </script>
 
 <template>
-    <section aria-labelledby="hero-title" class="px-4 pt-4 sm:px-6">
+    <section aria-labelledby="hero-title" class="px-4 sm:px-6">
         <div
-            class="mx-auto grid w-full max-w-6xl items-center gap-12 overflow-hidden rounded-3xl bg-brand-panel px-6 py-12 text-brand-foreground sm:px-10 sm:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:px-14 lg:py-20"
+            class="mx-auto grid w-full max-w-6xl items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:py-24"
         >
             <div>
                 <p
-                    class="inline-flex items-center gap-2 rounded-full bg-brand-foreground/10 px-3 py-1.5 text-sm"
+                    class="inline-flex items-center gap-2 rounded-full border border-brand-line bg-brand-card px-3 py-1.5 text-sm font-medium text-brand-ink-muted"
                 >
                     <span
-                        class="size-2 rounded-full bg-brand-accent"
+                        class="size-2 rounded-full bg-brand-positive"
                         aria-hidden="true"
                     />
                     {{ t('welcome.hero.eyebrow') }}
                 </p>
                 <h1
                     id="hero-title"
-                    class="mt-6 text-4xl leading-[1.12] font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl"
+                    class="mt-6 text-4xl leading-[1.1] font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl"
                 >
                     {{ t('welcome.hero.title_lead') }}
-                    <span
-                        class="rounded-xl bg-brand-accent [box-decoration-break:clone] px-2 text-brand-accent-foreground"
-                    >
+                    <span class="text-brand-accent">
                         {{ t('welcome.hero.title_highlight') }}
                     </span>
                 </h1>
                 <p
-                    class="mt-6 max-w-xl text-lg leading-relaxed text-pretty text-brand-foreground-muted"
+                    class="mt-6 max-w-xl text-lg leading-relaxed text-pretty text-brand-ink-muted"
                 >
                     {{ t('welcome.hero.subtitle') }}
                 </p>
                 <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-                    <Link :href="register()" :class="button.accentOnBrand">
+                    <Link :href="register()" :class="button.primary">
                         {{ t('welcome.cta.trial') }}
                         <ArrowRight aria-hidden="true" />
                     </Link>
-                    <a :href="contactHref" :class="button.outlineOnBrand">
+                    <a :href="contactHref" :class="button.outline">
                         <Mail aria-hidden="true" />
                         {{ t('welcome.cta.demo') }}
                     </a>
                 </div>
-                <p class="mt-4 text-sm text-brand-foreground-muted">
+                <p class="mt-4 text-sm text-brand-ink-muted">
                     {{ t('welcome.hero.note') }}
                 </p>
             </div>

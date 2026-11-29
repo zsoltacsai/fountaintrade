@@ -7,7 +7,7 @@ import {
     UsersRound,
 } from '@lucide/vue';
 import SectionHeading from '@/components/marketing/SectionHeading.vue';
-import { sectionIds, softShadow } from '@/components/marketing/marketing';
+import { card, sectionIds } from '@/components/marketing/marketing';
 import { useI18n } from '@/composables/useI18n';
 import { cn } from '@/lib/utils';
 
@@ -46,15 +46,10 @@ const points = [
     <section
         :id="sectionIds.trust"
         aria-labelledby="trust-title"
-        class="scroll-mt-4 px-4 pt-24 sm:px-6 lg:pt-32"
+        class="scroll-mt-4 border-t border-brand-line px-4 py-20 sm:px-6 lg:py-28"
     >
         <div
-            :class="
-                cn(
-                    'mx-auto grid w-full max-w-6xl gap-10 rounded-3xl bg-brand-card p-6 sm:p-10 lg:grid-cols-[1fr_1.6fr] lg:p-14',
-                    softShadow,
-                )
-            "
+            class="mx-auto grid w-full max-w-6xl gap-10 lg:grid-cols-[1fr_1.6fr]"
         >
             <SectionHeading
                 id="trust-title"
@@ -63,14 +58,14 @@ const points = [
                 subtitle="welcome.trust.subtitle"
             />
 
-            <ul class="divide-y divide-brand-line">
+            <ul :class="cn(card, 'divide-y divide-brand-line px-6 sm:px-8')">
                 <li
                     v-for="point in points"
                     :key="point.title"
-                    class="flex gap-4 py-5 first:pt-0 last:pb-0"
+                    class="flex gap-4 py-5"
                 >
                     <span
-                        class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-surface dark:bg-brand"
+                        class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-accent/10 text-brand-accent"
                     >
                         <component
                             :is="point.icon"

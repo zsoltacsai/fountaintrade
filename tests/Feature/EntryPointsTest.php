@@ -28,6 +28,9 @@ final class EntryPointsTest extends TestCase
         $this->assertSame('Kassza, készlet és számlázás egy helyen.', __('welcome.hero.title_lead', [], 'hu').' '.__('welcome.hero.title_highlight', [], 'hu'));
         $this->assertSame('Checkout, stock and invoicing in one place.', __('welcome.hero.title_lead', [], 'en').' '.__('welcome.hero.title_highlight', [], 'en'));
 
+        $this->assertSame('Vendolum', __('welcome.product', [], 'hu'));
+        $this->assertSame('Vendolum', __('welcome.product', [], 'en'));
+
         foreach (['welcome.hero.subtitle', 'welcome.cta.trial', 'welcome.cta.demo'] as $key) {
             foreach (['hu', 'en'] as $locale) {
                 $this->assertNotSame($key, __($key, [], $locale), "{$key} is missing in {$locale}");

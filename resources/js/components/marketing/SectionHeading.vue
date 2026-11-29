@@ -14,17 +14,13 @@ const { t } = useI18n();
 <template>
     <div class="max-w-2xl">
         <p
-            class="inline-flex items-center gap-2 rounded-full bg-brand-card px-3 py-1.5 text-sm font-medium text-brand-ink-muted"
+            class="text-sm font-semibold text-brand-accent dark:text-brand-foreground-muted"
         >
-            <span
-                class="size-2 rounded-full bg-brand-accent"
-                aria-hidden="true"
-            />
             {{ t(eyebrow) }}
         </p>
         <h2
             :id="id"
-            class="mt-4 text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
+            class="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl"
         >
             {{ t(title) }}
         </h2>

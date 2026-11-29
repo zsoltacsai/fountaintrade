@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { Check, Plus } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import SectionHeading from '@/components/marketing/SectionHeading.vue';
 import {
     button,
+    card,
+    focusRing,
     sectionIds,
-    softShadow,
 } from '@/components/marketing/marketing';
 import { useI18n } from '@/composables/useI18n';
 import { cn } from '@/lib/utils';
@@ -21,10 +22,28 @@ const currency = computed<keyof PriceList>(() =>
     locale.value === 'hu' ? 'HUF' : 'EUR',
 );
 
-const money = (prices: PriceList): MoneyValue =>
+const paidMonthsPerYear = 11;
+
+const isYearly = ref(false);
+
+const periodLabel = computed(() =>
+    t(
+        isYearly.value
+            ? 'welcome.pricing.per_year'
+            : 'welcome.pricing.per_month',
+    ),
+);
+
+const money = (prices: PriceList, months = 1): MoneyValue =>
     currency.value === 'HUF'
-        ? { amount: prices.HUF, currency: 'HUF', fractionDigits: 0 }
-        : { amount: prices.EUR, currency: 'EUR', fractionDigits: 2 };
+        ? { amount: prices.HUF * months, currency: 'HUF', fractionDigits: 0 }
+        : { amount: prices.EUR * months, currency: 'EUR', fractionDigits: 2 };
+
+const price = (prices: PriceList): string =>
+    formatCurrency(money(prices, isYearly.value ? paidMonthsPerYear : 1));
+
+const yearlySaving = (prices: PriceList): string =>
+    formatCurrency(money(prices, 12 - paidMonthsPerYear));
 
 const plans = [
     {
@@ -57,16 +76,14 @@ const limitLabels = [
     { key: 'products', label: 'welcome.pricing.limits.products' },
 ] as const;
 
-const addonPrice = computed(() =>
-    formatCurrency(money({ HUF: 1000, EUR: 300 })),
-);
+const addonPrice = computed(() => price({ HUF: 1000, EUR: 300 }));
 </script>
 
 <template>
     <section
         :id="sectionIds.pricing"
         aria-labelledby="pricing-title"
-        class="scroll-mt-4 px-4 pt-24 sm:px-6 lg:pt-32"
+        class="scroll-mt-4 border-t border-brand-line px-4 py-20 sm:px-6 lg:py-28"
     >
         <div class="mx-auto w-full max-w-6xl">
             <SectionHeading
@@ -76,16 +93,73 @@ const addonPrice = computed(() =>
                 subtitle="welcome.pricing.subtitle"
             />
 
-            <ul class="mt-12 grid gap-4 md:grid-cols-3">
+            <div class="mt-10 flex flex-wrap items-center gap-3">
+                <span
+                    :class="
+                        cn(
+                            'text-sm font-medium',
+                            isYearly
+                                ? 'text-brand-ink-muted'
+                                : 'text-brand-ink',
+                        )
+                    "
+                    aria-hidden="true"
+                >
+                    {{ t('welcome.pricing.billing.monthly') }}
+                </span>
+                <button
+                    type="button"
+                    role="switch"
+                    :aria-checked="isYearly"
+                    :aria-label="t('welcome.pricing.billing.label')"
+                    :class="
+                        cn(
+                            'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors',
+                            focusRing,
+                            isYearly ? 'bg-brand-accent' : 'bg-brand-tint',
+                        )
+                    "
+                    @click="isYearly = !isYearly"
+                >
+                    <span
+                        :class="
+                            cn(
+                                'inline-block size-5 rounded-full bg-brand-card shadow-sm transition-transform motion-reduce:transition-none',
+                                isYearly ? 'translate-x-6' : 'translate-x-1',
+                            )
+                        "
+                    />
+                </button>
+                <span
+                    :class="
+                        cn(
+                            'text-sm font-medium',
+                            isYearly
+                                ? 'text-brand-ink'
+                                : 'text-brand-ink-muted',
+                        )
+                    "
+                    aria-hidden="true"
+                >
+                    {{ t('welcome.pricing.billing.yearly') }}
+                </span>
+                <span
+                    class="rounded-full bg-brand-positive px-2.5 py-0.5 text-xs font-semibold text-brand"
+                >
+                    {{ t('welcome.pricing.billing.yearly_badge') }}
+                </span>
+            </div>
+
+            <ul class="mt-6 grid gap-4 md:grid-cols-3">
                 <li
                     v-for="plan in plans"
                     :key="plan.name"
                     :class="
                         cn(
-                            'flex flex-col rounded-3xl p-6 lg:p-8',
+                            'flex flex-col p-6 lg:p-8',
                             plan.highlighted
-                                ? 'bg-brand-panel text-brand-foreground dark:border dark:border-brand-accent/40'
-                                : ['bg-brand-card', softShadow],
+                                ? 'rounded-2xl bg-brand text-brand-foreground dark:border dark:border-brand-accent'
+                                : card,
                         )
                     "
                 >
@@ -101,13 +175,9 @@ const addonPrice = computed(() =>
                     </p>
                     <p class="mt-6 flex flex-wrap items-baseline gap-x-2">
                         <span
-                            :class="
-                                cn(
-                                    'text-3xl font-semibold tracking-tight tabular-nums lg:text-4xl',
-                                )
-                            "
+                            class="text-3xl font-bold tracking-tight tabular-nums lg:text-4xl"
                         >
-                            {{ formatCurrency(money(plan.prices)) }}
+                            {{ price(plan.prices) }}
                         </span>
                         <span
                             :class="
@@ -116,8 +186,18 @@ const addonPrice = computed(() =>
                                     : 'text-brand-ink-muted'
                             "
                         >
-                            {{ t('welcome.pricing.per_month') }}
+                            {{ periodLabel }}
                         </span>
+                    </p>
+                    <p
+                        v-if="isYearly"
+                        class="mt-2 inline-flex self-start rounded-full bg-brand-positive/20 px-2.5 py-0.5 text-xs font-medium"
+                    >
+                        {{
+                            t('welcome.pricing.yearly_saving', {
+                                amount: yearlySaving(plan.prices),
+                            })
+                        }}
                     </p>
                     <ul class="mt-6 space-y-3 text-sm">
                         <li
@@ -126,14 +206,9 @@ const addonPrice = computed(() =>
                             class="flex items-center gap-3"
                         >
                             <span
-                                :class="
-                                    cn(
-                                        'flex size-6 shrink-0 items-center justify-center rounded-full',
-                                        'bg-brand-accent text-brand-accent-foreground',
-                                    )
-                                "
+                                class="flex size-5 shrink-0 items-center justify-center rounded-full bg-brand-positive text-brand"
                             >
-                                <Check class="size-3.5" aria-hidden="true" />
+                                <Check class="size-3" aria-hidden="true" />
                             </span>
                             <span>
                                 {{
@@ -152,8 +227,8 @@ const addonPrice = computed(() =>
                             cn(
                                 'mt-8',
                                 plan.highlighted
-                                    ? button.accentOnBrand
-                                    : button.dark,
+                                    ? button.primaryOnBrand
+                                    : button.outline,
                             )
                         "
                     >
@@ -163,11 +238,11 @@ const addonPrice = computed(() =>
             </ul>
 
             <div
-                class="mt-4 flex flex-col gap-4 rounded-3xl bg-brand-tint p-6 sm:flex-row sm:items-center sm:justify-between lg:p-8"
+                class="mt-4 flex flex-col gap-4 rounded-2xl bg-brand-tint p-6 sm:flex-row sm:items-center sm:justify-between lg:p-8"
             >
                 <div class="flex items-start gap-4">
                     <span
-                        class="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand text-brand-accent"
+                        class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-accent text-brand-accent-foreground"
                     >
                         <Plus class="size-5" aria-hidden="true" />
                     </span>
@@ -175,7 +250,7 @@ const addonPrice = computed(() =>
                         <h3 class="font-semibold">
                             {{ t('welcome.pricing.addons.title') }}
                         </h3>
-                        <p class="mt-1 text-brand-ink-muted">
+                        <p class="mt-1">
                             {{ t('welcome.pricing.addons.description') }}
                         </p>
                     </div>
@@ -183,7 +258,7 @@ const addonPrice = computed(() =>
                 <p
                     class="shrink-0 rounded-full bg-brand-card px-4 py-2 font-semibold tabular-nums"
                 >
-                    +{{ addonPrice }} {{ t('welcome.pricing.per_month') }}
+                    +{{ addonPrice }} {{ periodLabel }}
                 </p>
             </div>
 
