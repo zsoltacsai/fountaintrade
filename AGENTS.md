@@ -81,6 +81,14 @@ compose.yaml          helyi fejlesztés és teszt
 compose.prod.yaml     éles környezet (váz)
 ```
 
+## Belépési pontok
+
+- `GET /` – a nyilvános website (`Welcome.vue`, `home` útvonalnév). Belépés nélkül is elérhető, ez a marketing felület helye.
+- `GET /app` – az ügyfélfelület belépési pontja (`auth`, `verified`, `tenant` middleware), a dashboard `dashboard` néven. A Core modul `/app/*` útvonalai (bérlőválasztás, meghívók, tagok, szerepkörök, beállítások) ugyanez alatt futnak.
+- `GET /app/settings/*` – a fiók oldalai (`profile.*`, `security.edit`, `user-password.update`, `appearance.edit`), `auth` (illetve `verified`) mögött, bérlőválasztás nélkül is elérhetők.
+- Régi hivatkozások: `/dashboard` → `/app` és `/settings` → `/app/settings/profile` átirányítás.
+- A bejelentkezés utáni cél (`config/fortify.php` `home`) `/app`.
+
 ## Modulrendszer
 
 - Saját, vékony `ModuleManager` (nem `nwidart/laravel-modules`). A gyökér `composer.json` a `modules/*` mappát path-repositoryként (symlinkkel) húzza be; minden modul szerepel a gyökér `require` listájában.

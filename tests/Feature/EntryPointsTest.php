@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use FountainTrade\Core\Models\Tenant;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+final class EntryPointsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_the_marketing_page_is_public(): void
+    {
+        $this->get('/')->assertOk();
+    }
+
+    public function test_guests_are_sent_to_the_login_page_from_the_app_routes(): void
+    {
+        $this->get('/app')->assertRedirect(route('login'));
+        $this->get('/app/settings/profile')->assertRedirect(route('login'));
+        $this->get('/app/settings/security')->assertRedirect(route('login'));
+    }
+
+    public function test_the_legacy_dashboard_path_redirects_to_the_app(): void
+    {
+        $this->get('/dashboard')->assertRedirect('/app');
+    }
+
+    public function test_the_legacy_settings_path_redirects_into_the_app(): void
+    {
+        $this->get('/settings')->assertRedirect('/app/settings/profile');
+    }
+
+    public function test_the_dashboard_lives_under_the_app_prefix(): void
+    {
+        $this->assertSame(url('/app'), route('dashboard'));
+
+        $user = User::factory()->create();
+        Tenant::create(['name' => 'Corner Shop'])->users()->attach($user->id, ['status' => 'active', 'joined_at' => now()]);
+
+        $this->actingAs($user)->get('/app')->assertOk();
+    }
+
+    public function test_the_account_pages_live_under_the_app_prefix(): void
+    {
+        $this->assertSame(url('/app/settings/profile'), route('profile.edit'));
+        $this->assertSame(url('/app/settings/security'), route('security.edit'));
+        $this->assertSame(url('/app/settings/appearance'), route('appearance.edit'));
+    }
+}

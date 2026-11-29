@@ -4,6 +4,17 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, 1.10: belépési pontok – nyilvános website és `/app` ügyfélfelület
+- Készült: a dashboard és a fiók oldalai az `/app` alá kerültek, a nyilvános website a `/` maradt.
+  - `routes/web.php`: `GET /app` a dashboard (`dashboard` útvonalnév, `auth`, `verified`, `tenant`), `/dashboard` → `/app` átirányítás.
+  - `routes/settings.php`: `GET|PATCH|DELETE /app/settings/profile`, `GET /app/settings/security`, `PUT /app/settings/password`, `GET /app/settings/appearance`; a régi `/settings` → `/app/settings/profile`. Az útvonalnevek változatlanok (`profile.edit`, `profile.update`, `profile.destroy`, `security.edit`, `user-password.update`, `appearance.edit`), ezért a Wayfinder generált segédei és a tesztek név alapján továbbra is működnek.
+  - `config/fortify.php`: a belépés utáni cél `/app`; `resources/js/components/PasskeyVerify.vue` tartalék átirányítása `/app`.
+  - A fiók oldalai szándékosan a `tenant` middleware nélkül futnak: bérlőválasztás nélkül is elérhetők (a jelszó- és 2FA-kezelés nem bérlői művelet).
+- Kipróbálva: GitHub `CI Gate` (a PR-on) – lásd a PR-t; helyben a CI nem futott (sudo-jogosultság hiánya a fejlesztőgépen).
+- Új teszt: `tests/Feature/EntryPointsTest.php` (nyilvános `/`, vendég átirányítás `/app` és `/app/settings/*` alól, `/dashboard` és `/settings` átirányítás, az útvonalak `/app` előtagja).
+- Nincs kipróbálva: böngészős végigjátszás (a Wayfinder generált útvonalai a build során készülnek el); a `passkey` folyamat a `/app` alatti beállításokkal.
+- Következő: 1.11 névnapok widget, majd a Website modul (2.0 marketing oldal).
+
 ### 2026-11-29, Claude (T3 Code, GLM), 1.5: regisztráció országgal és a 6. pont mezőivel, NAV-adószám előtöltés
 - Készült (`feature/1.5-registration` ág, részletek: `modules/Core/AGENTS.md`, Core `CHANGELOG.md`):
   - Migrációk: `core_tenant_profiles` (a terv 6. pontjának vállalkozási és számlázási mezői, `tenant_id` egyedi FK) és a `users` regisztrációs oszlopai (`phone`, `timezone`, ÁSZF/adatvédelem elfogadás időbélyeggel és verzióval, hírlevél-hozzájárulás; `INSTANT`).
