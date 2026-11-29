@@ -4,6 +4,11 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, döntés: a nyilvános márka FountainDesk
+- A `fountaintrade.com` domain foglalt, ezért a nyilvános név **FountainDesk** (`fountaindesk.com`) lesz. A **belső projektnév marad FountainTrade**: a tár, a Composer-csomagok, a `FountainTrade\` névterek, a modulok és a belső dokumentáció nem változnak.
+- Rögzítve az `AGENTS.md` új „Névhasználat” szakaszában és a `docs/website-brief.md`-ben (a marketing oldal szövegei a FountainDesk nevet használják).
+- Kód és migráció nem változott; a felhasználói felület jelenlegi szövegei még nem tartalmaznak terméknevet, ezért átírás nem kellett.
+- Következő: a Website (marketing) szál a FountainDesk névvel dolgozik tovább; az e-mail-címek (`@fountaindesk.com`) később, a postafiók elkészültekor.
 ### 2026-11-29, Claude, Website: a landing page újratervezése a tulajdonos mintája alapján
 - Kérés: Zsolt egy admin-dashboard mintát csatolt (mélyzöld oldalsáv, lime kiemelés, világosszürke háttér, nagy lekerekítésű fehér kártyák, pill-gombok); a vizuális nyelvet vettem át a landing oldalra, a minta márkáját és tartalmát nem.
 - Készült:
