@@ -111,7 +111,7 @@ final class AuditAuthenticationTest extends TestCase
     #[DataProvider('failingAuditLogs')]
     public function test_an_audit_failure_does_not_break_the_login_request(\Closure $factory): void
     {
-        Log::spy();
+        $log = Log::spy();
 
         $user = User::factory()->create();
         $this->app->instance(AuditLog::class, $factory($this->app->make(AuditLog::class)));
@@ -121,12 +121,12 @@ final class AuditAuthenticationTest extends TestCase
 
         $this->assertAuthenticatedAs($user);
         $this->assertNoAuditRow('auth.login');
-        Log::shouldHaveReceived('error')->atLeast()->once();
+        $log->shouldHaveReceived('error')->atLeast()->once();
     }
 
     public function test_the_audit_logger_never_throws_on_an_unencodable_context(): void
     {
-        Log::spy();
+        $log = Log::spy();
 
         $audit = $this->app->make(AuditLog::class);
 
@@ -137,6 +137,6 @@ final class AuditAuthenticationTest extends TestCase
         }
 
         $this->assertNoAuditRow('test.unencodable');
-        Log::shouldHaveReceived('error')->withArgs(static fn (string $message): bool => $message === 'audit.record_failed')->atLeast()->once();
+        $log->shouldHaveReceived('error')->withArgs(static fn (string $message): bool => $message === 'audit.record_failed')->atLeast()->once();
     }
 }
