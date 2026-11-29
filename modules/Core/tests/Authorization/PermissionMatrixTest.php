@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Tests\Authorization;
 
 use App\Models\User;
+use App\Modules\ModuleManager;
 use FountainTrade\Core\Authorization\PermissionCatalog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Models\Tenant;
@@ -37,6 +38,31 @@ final class PermissionMatrixTest extends TestCase
 
         foreach ($matrix->cells as $permission => $roles) {
             $this->assertSame(SystemRole::names(), array_keys($roles), "Matrix row [{$permission}] must have one column per system role.");
+        }
+    }
+
+    public function test_every_module_with_permissions_has_a_matrix_section_and_an_http_matrix_test(): void
+    {
+        $document = (string) file_get_contents(PermissionMatrix::path());
+        $modules = $this->app->make(ModuleManager::class)->all();
+        $catalog = $this->app->make(PermissionCatalog::class);
+        $covered = [];
+
+        foreach ($catalog->active() as $permission) {
+            $covered[$permission->module] = true;
+        }
+
+        $this->assertNotSame([], $covered);
+
+        foreach (array_keys($covered) as $module) {
+            $this->assertMatchesRegularExpression(
+                '/^## '.preg_quote($module, '/').'$/m',
+                $document,
+                "Module [{$module}] declares permissions but docs/permissions.md has no \"## {$module}\" section.",
+            );
+
+            $test = $modules[$module]->path.'/tests/Authorization/PermissionMatrixTest.php';
+            $this->assertFileExists($test, "Module [{$module}] declares permissions but has no HTTP matrix test at [{$test}]; see the ft-permissions skill.");
         }
     }
 
