@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Http\Controllers;
 
 use App\Models\User;
+use FountainTrade\Core\Authorization\RoleLabel;
 use FountainTrade\Core\Tenancy\InvitationException;
 use FountainTrade\Core\Tenancy\TenantInvitationService;
 use Illuminate\Http\JsonResponse;
@@ -46,6 +47,7 @@ final readonly class AcceptTenantInvitationController
         $payload = [
             'email' => $invitation->email,
             'role' => $invitation->role,
+            'roleLabel' => RoleLabel::for($invitation->role),
             'tenantName' => $invitation->tenant->name,
             'expiresAt' => $invitation->expires_at->toIso8601String(),
             'userExists' => $userExists,

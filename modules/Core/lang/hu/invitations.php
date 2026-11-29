@@ -9,11 +9,6 @@ return [
     'sent' => 'Meghívó elküldve.',
     'revoked' => 'Meghívó visszavonva.',
     'accepted' => 'Meghívó elfogadva.',
-    'roles' => [
-        'manager' => 'Vezető',
-        'cashier' => 'Pénztáros',
-        'accountant' => 'Könyvelő',
-    ],
     'form' => [
         'email' => 'E-mail-cím',
         'email_placeholder' => 'kollega@example.com',
@@ -50,5 +45,6 @@ return [
         'already_member' => 'Ez az e-mail-cím már tagja ennek a munkaterületnek.',
         'email_mismatch' => 'Ez a meghívó egy másik e-mail-címre szól.',
         'authentication_required' => 'A meghívó elfogadásához jelentkezz be a meghívott e-mail-címmel.',
+        'role_unavailable' => 'A meghívóban szereplő szerepkör már nem létezik. Kérj új meghívót.',
     ],
 ];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Http\Controllers;
 
 use App\Models\User;
+use FountainTrade\Core\Authorization\RoleLabel;
 use FountainTrade\Core\Http\Requests\StoreTenantInvitationRequest;
 use FountainTrade\Core\Models\TenantInvitation;
 use FountainTrade\Core\Tenancy\InvitationException;
@@ -35,12 +36,15 @@ final readonly class TenantInvitationController
             return response()->json(['invitations' => $items]);
         }
 
-        /** @var list<string> $roles */
-        $roles = config('core_tenancy.invitations.roles', ['manager', 'cashier', 'accountant']);
+        /** @var User $actor */
+        $actor = $request->user();
 
         return Inertia::render('core/Invitations', [
             'invitations' => $items,
-            'roles' => $roles,
+            'roles' => array_map(
+                static fn (string $role): array => ['name' => $role, 'label' => RoleLabel::for($role)],
+                $this->invitations->assignableRoles($actor),
+            ),
         ]);
     }
 
@@ -102,6 +106,7 @@ final readonly class TenantInvitationController
             'id' => $invitation->id,
             'email' => $invitation->email,
             'role' => $invitation->role,
+            'role_label' => RoleLabel::for($invitation->role),
             'expires_at' => $invitation->expires_at->toIso8601String(),
             'accepted_at' => $invitation->accepted_at?->toIso8601String(),
             'created_at' => $invitation->created_at?->toIso8601String(),

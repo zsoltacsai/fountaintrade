@@ -9,11 +9,6 @@ return [
     'sent' => 'Invitation sent.',
     'revoked' => 'Invitation revoked.',
     'accepted' => 'Invitation accepted.',
-    'roles' => [
-        'manager' => 'Manager',
-        'cashier' => 'Cashier',
-        'accountant' => 'Accountant',
-    ],
     'form' => [
         'email' => 'Email address',
         'email_placeholder' => 'colleague@example.com',
@@ -50,5 +45,6 @@ return [
         'already_member' => 'This email address already belongs to a member of this workspace.',
         'email_mismatch' => 'This invitation was sent to a different email address.',
         'authentication_required' => 'Please log in with the invited email address to accept this invitation.',
+        'role_unavailable' => 'The role in this invitation no longer exists. Ask for a new invitation.',
     ],
 ];

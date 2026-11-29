@@ -14,6 +14,7 @@ const props = defineProps<{
     token: string;
     email: string;
     role: string;
+    roleLabel: string;
     tenantName: string;
     expiresAt: string;
     userExists: boolean;
@@ -66,9 +67,7 @@ const submitRegister = (): void => {
             </p>
             <p class="mt-1">
                 {{ t('core::invitations.accept.role') }}
-                <span class="font-medium text-foreground">{{
-                    t(`core::invitations.roles.${role}`)
-                }}</span>
+                <span class="font-medium text-foreground">{{ roleLabel }}</span>
             </p>
         </div>
 

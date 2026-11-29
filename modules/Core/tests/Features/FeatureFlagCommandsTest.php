@@ -128,6 +128,8 @@ final class FeatureFlagCommandsTest extends TestCase
                     ['core.alpha', 'core', '-', 'on', '1/1', '0/0', 'off', 'Alpha feature'],
                     ['core.beta', 'core', '-', '-', '0/0', '0/0', 'off', 'Beta feature'],
                     ['core.invitations', 'core', '2.0.0', '-', '0/0', '0/0', 'off', 'Tenant invitation management pages for tenant members.'],
+                    ['core.members', 'core', '2.0.0', '-', '0/0', '0/0', 'off', 'Tenant member and custom role management endpoints.'],
+                    ['core.tenant-settings', 'core', '2.0.0', '-', '0/0', '0/0', 'off', 'Tenant settings endpoints.'],
                     ['core.retired', '(undefined)', '-', 'on', '0/0', '0/0', 'off', 'Not defined in any module.json; remove with ft:flag:purge --undefined'],
                 ],
             )
@@ -214,6 +216,8 @@ final class FeatureFlagCommandsTest extends TestCase
                     ['core.alpha', 'core', '-', 'on', '0/0', '0/0', 'Alpha feature'],
                     ['core.beta', 'core', '-', '-', '0/0', '0/0', 'Beta feature'],
                     ['core.invitations', 'core', '2.0.0', '-', '0/0', '0/0', 'Tenant invitation management pages for tenant members.'],
+                    ['core.members', 'core', '2.0.0', '-', '0/0', '0/0', 'Tenant member and custom role management endpoints.'],
+                    ['core.tenant-settings', 'core', '2.0.0', '-', '0/0', '0/0', 'Tenant settings endpoints.'],
                 ],
             )
             ->assertSuccessful();

@@ -969,11 +969,12 @@
             "dist": {
                 "type": "path",
                 "url": "modules/Core",
-                "reference": "37bf85d66b54b8fd19c3e33e42f8ff0b4bae7c68"
+                "reference": "37f5b3a21452af31c954e480faf66d9f9cc2d610"
             },
             "require": {
                 "brick/money": "^0.15.2",
-                "php": "^8.5"
+                "php": "^8.5",
+                "spatie/laravel-permission": "^8.5.1"
             },
             "type": "library",
             "autoload": {

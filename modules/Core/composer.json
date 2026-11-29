@@ -6,7 +6,8 @@
     "license": "proprietary",
     "require": {
         "php": "^8.5",
-        "brick/money": "^0.15.2"
+        "brick/money": "^0.15.2",
+        "spatie/laravel-permission": "^8.5.1"
     },
     "autoload": {
         "psr-4": {
