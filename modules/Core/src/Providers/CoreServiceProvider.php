@@ -43,7 +43,9 @@ use FountainTrade\Core\Features\FeatureFlagService;
 use FountainTrade\Core\Features\FeatureValueRepository;
 use FountainTrade\Core\Http\Middleware\EnsureEntitled;
 use FountainTrade\Core\Http\Middleware\EnsureFeatureIsActive;
+use FountainTrade\Core\Http\Middleware\EnsureTenantIsSelected;
 use FountainTrade\Core\Http\Middleware\RequireOwnerTwoFactor;
+use FountainTrade\Core\Http\Middleware\ResolveSelectedTenant;
 use FountainTrade\Core\I18n\ConfigLocaleRegistry;
 use FountainTrade\Core\I18n\FileTranslationCatalog;
 use FountainTrade\Core\I18n\PhpIntlFormatter;
@@ -61,8 +63,10 @@ use FountainTrade\Core\Policies\TenantInvitationPolicy;
 use FountainTrade\Core\Tenancy\CurrentTenantContext;
 use FountainTrade\Core\Tenancy\TenantQueuePayloadHook;
 use FountainTrade\Core\Tenancy\TenantQueuePropagator;
+use FountainTrade\Core\Tenancy\TenantSelector;
 use FountainTrade\Core\Vat\EloquentVatRateResolver;
 use FountainTrade\Core\Vat\VatCalculatorService;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\CacheManager;
 use Illuminate\Console\Scheduling\CallbackEvent;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
@@ -76,9 +80,11 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Routing\Router;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Inertia\Inertia;
 use LogicException;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -230,6 +236,7 @@ final class CoreServiceProvider extends ServiceProvider
             return $this->when(static fn (): bool => app(FeatureFlags::class)->active($flag, FeatureContext::platform()));
         });
 
+        $this->registerTenantSelection();
         $this->registerScheduleTenantMacro();
         $this->registerQueueTenantPropagation();
         $this->registerTenantLocaleCacheInvalidation();
@@ -249,6 +256,21 @@ final class CoreServiceProvider extends ServiceProvider
                 CheckTranslations::class,
             ]);
         }
+    }
+
+    private function registerTenantSelection(): void
+    {
+        $this->app->make(Router::class)->aliasMiddleware(EnsureTenantIsSelected::ALIAS, EnsureTenantIsSelected::class);
+
+        $kernel = $this->app->make(HttpKernel::class);
+        $kernel->addToMiddlewarePriorityAfter(StartSession::class, ResolveSelectedTenant::class);
+        $kernel->appendMiddlewareToGroup('web', ResolveSelectedTenant::class);
+
+        Inertia::share('tenancy', static fn (): array => app(TenantSelector::class)->sharedProps(request()));
+
+        Event::listen(Login::class, static function (): void {
+            app(TenantSelector::class)->forget(request());
+        });
     }
 
     /**

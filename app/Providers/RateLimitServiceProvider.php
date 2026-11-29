@@ -57,6 +57,9 @@ class RateLimitServiceProvider extends ServiceProvider
         RateLimiter::for('invitation-send', fn (Request $request): Limit => Limit::perMinute(10)
             ->by(self::actorKey($request)));
 
+        RateLimiter::for('tenant-switch', fn (Request $request): Limit => Limit::perMinute(10)
+            ->by(self::actorKey($request)));
+
         RateLimiter::for('locale', fn (Request $request): Limit => Limit::perMinute(30)
             ->by(self::actorKey($request)));
     }

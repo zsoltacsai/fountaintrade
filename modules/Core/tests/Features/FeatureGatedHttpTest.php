@@ -100,19 +100,19 @@ final class FeatureGatedHttpTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->actingAs($user)->get(route('dashboard'))
+        $this->actingAs($user)->get(route('profile.edit'))
             ->assertInertia(fn (Assert $page): Assert => $page->where('features', []));
 
         $this->enableFeature('core.gated');
         $this->enableFeature('core.other', FeatureScope::user($user->id));
         $this->disableFeature('core.other', FeatureScope::platform());
 
-        $this->actingAs($user)->get(route('dashboard'))
+        $this->actingAs($user)->get(route('profile.edit'))
             ->assertInertia(fn (Assert $page): Assert => $page->where('features', ['core.gated', 'core.other']));
 
         $other = User::factory()->create();
 
-        $this->actingAs($other)->get(route('dashboard'))
+        $this->actingAs($other)->get(route('profile.edit'))
             ->assertInertia(fn (Assert $page): Assert => $page->where('features', ['core.gated']));
     }
 
@@ -131,7 +131,7 @@ final class FeatureGatedHttpTest extends TestCase
             }
         });
 
-        $this->actingAs($user)->get(route('dashboard'))->assertOk();
+        $this->actingAs($user)->get(route('profile.edit'))->assertOk();
         $this->assertSame(1, $queries);
 
         $queries = 0;

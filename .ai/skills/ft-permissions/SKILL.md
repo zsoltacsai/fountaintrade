@@ -51,7 +51,7 @@ A modul `module.json`-jában, a saját nevével kezdődő kulccsal (`<modul>.<er
 - Tagot (szerepcsere, eltávolítás) csak az kezel, akinek a tag minden jogosultsága megvan; tulajdonost csak tulajdonos.
 - Tulajdonos csak tulajdonosátadással lesz (`transferOwnership`, HTTP-n `POST /app/members/{id}/ownership`, jelszó-megerősítéssel); az átadó opcionálisan új szerepet kap.
 - Az **utolsó aktív tulajdonos** nem távolítható el és nem fokozható le (a tranzakcióban zárolva: előbb a tulajdonosi kiosztások, aztán az érintett tagságok, minden tulajdonos-módosító műveletben ugyanebben a sorrendben). Önlefokozás és kilépés megengedett, ha marad tulajdonos.
-- A tulajdonosnak **kötelező a 2FA** (`RequireOwnerTwoFactor`, a `web` csoportban): megerősített TOTP nélkül csak a biztonsági oldal, a 2FA-beállítás, a jelszó-megerősítés, az e-mail-megerősítés, a nyelvváltás és a kilépés érhető el; HTML-kérés a `security.edit`-re irányít, JSON 403. A szabály a felhasználó **és a bérlő** tulajdonosi szerepéhez kötött; bérlőválasztás nélkül (1.4 előtt) akkor él, ha bármely bérlőben tulajdonos.
+- A tulajdonosnak **kötelező a 2FA** (`RequireOwnerTwoFactor`, a `web` csoportban): megerősített TOTP nélkül csak a biztonsági oldal, a 2FA-beállítás, a jelszó-megerősítés, az e-mail-megerősítés, a nyelvváltás és a kilépés érhető el; HTML-kérés a `security.edit`-re irányít, JSON 403. A szabály a felhasználó **és a kiválasztott bérlő** tulajdonosi szerepéhez kötött (1.4): kiválasztott bérlő nélkül nem él, és a bérlőválasztó oldal (`core.tenants.index`) meg a váltás (`core.tenants.switch`) 2FA nélkül is elérhető, így a máshol nem tulajdonos felhasználó másik bérlőjében dolgozhat.
 
 ## Események és audit
 

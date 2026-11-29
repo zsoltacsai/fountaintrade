@@ -6,6 +6,9 @@ namespace Tests\Feature\Security;
 
 use App\Models\User;
 use App\Providers\RateLimitServiceProvider;
+use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Models\Tenant;
+use FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
@@ -14,6 +17,7 @@ use Tests\TestCase;
 
 final class RateLimitTest extends TestCase
 {
+    use InteractsWithTenantRoles;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -107,12 +111,26 @@ final class RateLimitTest extends TestCase
     public function test_invitation_send_attempts_are_limited_per_actor(): void
     {
         $this->enableFeature('core.invitations');
-        $user = User::factory()->create();
+        $user = $this->memberWithRole(Tenant::create(['name' => 'Corner Shop']), SystemRole::Manager);
 
         $this->attempt(10, fn () => $this->actingAs($user)->postJson(route('core.invitations.store'), []))
             ->assertUnprocessable();
 
         $this->assertLimited($this->actingAs($user)->postJson(route('core.invitations.store'), []));
+    }
+
+    public function test_tenant_switch_is_limited_per_user(): void
+    {
+        $this->assertContains('throttle:tenant-switch', Route::getRoutes()->getByName('core.tenants.switch')?->gatherMiddleware() ?? []);
+
+        $user = User::factory()->create();
+        $tenant = Tenant::create(['name' => 'Corner Shop']);
+        $this->joinTenant($tenant, $user, null);
+
+        $this->attempt(10, fn () => $this->actingAs($user)->postJson(route('core.tenants.switch', ['tenant' => $tenant->id])))->assertOk();
+
+        $this->assertLimited($this->actingAs($user)->postJson(route('core.tenants.switch', ['tenant' => $tenant->id])));
+        $this->actingAs(User::factory()->create())->postJson(route('core.tenants.switch', ['tenant' => $tenant->id]))->assertNotFound();
     }
 
     public function test_locale_switch_is_limited_per_user(): void

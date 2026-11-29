@@ -6,10 +6,23 @@ use FountainTrade\Core\Http\Controllers\AcceptTenantInvitationController;
 use FountainTrade\Core\Http\Controllers\TenantInvitationController;
 use FountainTrade\Core\Http\Controllers\TenantMemberController;
 use FountainTrade\Core\Http\Controllers\TenantRoleController;
+use FountainTrade\Core\Http\Controllers\TenantSelectionController;
 use FountainTrade\Core\Http\Controllers\TenantSettingsController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['web', 'feature:core.invitations', 'auth', 'verified'])
+Route::middleware(['web', 'auth', 'verified'])
+    ->prefix('app')
+    ->name('core.')
+    ->group(function (): void {
+        Route::get('tenants', [TenantSelectionController::class, 'index'])
+            ->name('tenants.index');
+        Route::post('tenants/{tenant}/switch', [TenantSelectionController::class, 'store'])
+            ->whereNumber('tenant')
+            ->middleware('throttle:tenant-switch')
+            ->name('tenants.switch');
+    });
+
+Route::middleware(['web', 'feature:core.invitations', 'auth', 'verified', 'tenant'])
     ->prefix('app')
     ->name('core.')
     ->group(function (): void {
@@ -22,7 +35,7 @@ Route::middleware(['web', 'feature:core.invitations', 'auth', 'verified'])
             ->name('invitations.destroy');
     });
 
-Route::middleware(['web', 'feature:core.members', 'auth', 'verified'])
+Route::middleware(['web', 'feature:core.members', 'auth', 'verified', 'tenant'])
     ->prefix('app')
     ->name('core.')
     ->group(function (): void {
@@ -51,7 +64,7 @@ Route::middleware(['web', 'feature:core.members', 'auth', 'verified'])
             ->name('roles.destroy');
     });
 
-Route::middleware(['web', 'feature:core.tenant-settings', 'auth', 'verified'])
+Route::middleware(['web', 'feature:core.tenant-settings', 'auth', 'verified', 'tenant'])
     ->prefix('app')
     ->name('core.')
     ->group(function (): void {
