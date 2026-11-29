@@ -10,6 +10,7 @@ use FountainTrade\Core\Audit\AuditLogger;
 use FountainTrade\Core\Authorization\NoPlatformAdministration;
 use FountainTrade\Core\Authorization\PermissionCatalog;
 use FountainTrade\Core\Authorization\TenantPermissionResolver;
+use FountainTrade\Core\Calendar\HungarianNameDays;
 use FountainTrade\Core\Console\Commands\CheckTranslations;
 use FountainTrade\Core\Console\Commands\DisableFeatureFlag;
 use FountainTrade\Core\Console\Commands\EnableFeatureFlag;
@@ -23,6 +24,7 @@ use FountainTrade\Core\Console\Commands\SyncPermissions;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Calendar\NameDays;
 use FountainTrade\Core\Contracts\Countries\CountryRepository;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
@@ -154,6 +156,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->scoped(LocaleResolver::class, RequestLocaleResolver::class);
         $this->app->singleton(TaxpayerLookup::class, NavTaxpayerLookup::class);
         $this->app->scoped(TenantRegistration::class, TenantRegistrationService::class);
+        $this->app->singleton(NameDays::class, HungarianNameDays::class);
 
         $this->app->singleton(AuditContextSanitizer::class);
         $this->app->singleton(AuditLog::class, AuditLogger::class);

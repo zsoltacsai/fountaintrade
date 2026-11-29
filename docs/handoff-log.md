@@ -4,6 +4,17 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, 1.11: névnapok a dashboardon (csak magyar nyelven)
+- Készült:
+  - `Contracts\Calendar\NameDays` (`forDate(CarbonImmutable): list<string>`, `supports(string $locale)`), `Calendar\HungarianNameDays` a `modules/Core/resources/name-days/hu.php` naptárral; a `CoreServiceProvider` singletonként köti.
+  - `App\Http\Controllers\DashboardController`: a `/app` dashboard `nameDays` Inertia propja magyar nyelvnél a mai nevek listája, más nyelven `null`.
+  - `Dashboard.vue`: „Mai névnap” kártya (üres napon a „Ma nincs névnap” szöveg), `lang/hu.json` és `lang/en.json` kulcsokkal.
+  - `docs/name-days.md`: az adatforrás (froccsos/nevnapok-json, MIT, a MEK-oldal feldolgozása), a licenc, a lefedettség és a frissítés menete.
+- Az adat: 365 nap, a `02-29` szándékosan üres (a magyar naptárban nincs hozzá névnap), a `12-08` pedig a forrás hibája miatt üres (a fő névnap helyén üres név áll, a Mária hiányzik – nem találtuk ki, a tulajdonos ellenőrzi); csak a fő névnapok, a forrás „other” listája nélkül. A nevek helyesírásának ellenőrzése a tulajdonos feladata (a forrásból változatlanul átvéve).
+- Kipróbálva: GitHub `CI Gate` a PR-on; helyben a CI nem futott (sudo-jogosultság hiánya a gépen). Új tesztek: `HungarianNameDaysTest` (ismert napok, szökőnap, teljes éves lefedettség, nyelvi támogatás) és a `DashboardTest` két új esete (magyar prop, angol `null`).
+- Nincs kipróbálva: böngészős megjelenés (a kártya csak a `vite build` + `vue-tsc` ellenőrzésen ment át); a névnapnevek tartalmi ellenőrzése.
+- Következő: a tulajdonos átnézi a névnap-listát; Website modul (2.0 marketing oldal).
+
 ### 2026-11-29, 1.10: belépési pontok – nyilvános website és `/app` ügyfélfelület
 - Készült: a dashboard és a fiók oldalai az `/app` alá kerültek, a nyilvános website a `/` maradt.
   - `routes/web.php`: `GET /app` a dashboard (`dashboard` útvonalnév, `auth`, `verified`, `tenant`), `/dashboard` → `/app` átirányítás.

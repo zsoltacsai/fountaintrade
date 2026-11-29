@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LocaleController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,7 +16,7 @@ Route::redirect('dashboard', '/app');
 Route::middleware(['auth', 'verified', 'tenant'])
     ->prefix('app')
     ->group(function (): void {
-        Route::inertia('/', 'Dashboard')->name('dashboard');
+        Route::get('/', DashboardController::class)->name('dashboard');
     });
 
 require __DIR__.'/settings.php';

@@ -158,5 +158,7 @@
     "auth.verify.title": "Email verification",
     "auth.verify.description": "Please verify your email address by clicking on the link we just emailed to you.",
     "auth.verify.sent": "A new verification link has been sent to the email address you provided during registration.",
-    "auth.verify.resend": "Resend verification email"
+    "auth.verify.resend": "Resend verification email",
+    "dashboard.name_days": "Name day today",
+    "dashboard.name_days_empty": "No name day today"
 }
