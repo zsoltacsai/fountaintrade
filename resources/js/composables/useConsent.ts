@@ -62,7 +62,10 @@ function writeStored(value: StoredConsent): void {
     }
 }
 
-function decide(categories: ConsentCategories, source: 'banner' | 'settings' = 'banner'): void {
+function decide(
+    categories: ConsentCategories,
+    source: 'banner' | 'settings' = 'banner',
+): void {
     const decision: StoredConsent = {
         version: state.version,
         decidedAt: new Date().toISOString(),
@@ -116,13 +119,19 @@ function allows(category: ConsentCategory): boolean {
         return true;
     }
 
-    return state.stored?.categories[category] === true && state.stored.version === state.version;
+    return (
+        state.stored?.categories[category] === true &&
+        state.stored.version === state.version
+    );
 }
 
 export function useConsent() {
     return {
         state,
-        decided: computed(() => state.stored !== null && state.stored.version === state.version),
+        decided: computed(
+            () =>
+                state.stored !== null && state.stored.version === state.version,
+        ),
         init,
         decide,
         acceptAll,

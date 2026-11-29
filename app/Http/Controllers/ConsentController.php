@@ -14,7 +14,8 @@ final class ConsentController
 {
     public function store(ConsentRequest $request, ConsentLog $consentLog): RedirectResponse
     {
-        $cookieName = (string) config('core_privacy.visitor_cookie');
+        $configured = config('core_privacy.visitor_cookie');
+        $cookieName = is_string($configured) && $configured !== '' ? $configured : 'vendolum_visitor';
         $existing = $request->cookie($cookieName);
         $visitorId = is_string($existing) && $existing !== '' ? $existing : (string) Str::uuid();
         $policyVersion = (string) config('core_privacy.policy_version');

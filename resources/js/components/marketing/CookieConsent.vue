@@ -61,12 +61,16 @@ function savePreferences(): void {
         <div
             class="mx-auto flex w-full max-w-4xl flex-col gap-4 rounded-2xl border border-brand-line bg-brand-card p-5 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.35)] sm:p-6"
         >
-            <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div
+                class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between"
+            >
                 <div>
                     <h2 class="text-base font-semibold text-brand-ink">
                         {{ t('welcome.cookies.title') }}
                     </h2>
-                    <p class="mt-1 text-sm leading-relaxed text-brand-ink-muted">
+                    <p
+                        class="mt-1 text-sm leading-relaxed text-brand-ink-muted"
+                    >
                         {{ t('welcome.cookies.description') }}
                     </p>
                 </div>

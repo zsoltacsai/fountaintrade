@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
+import CookieConsent from '@/components/marketing/CookieConsent.vue';
 import MarketingFooter from '@/components/marketing/MarketingFooter.vue';
 import MarketingHeader from '@/components/marketing/MarketingHeader.vue';
 import { siteDomain } from '@/components/marketing/marketing';
@@ -96,7 +97,9 @@ const cookieRows = [
                                         {{ row.name }}
                                     </td>
                                     <td class="py-2 pr-4">{{ row.purpose }}</td>
-                                    <td class="py-2 pr-4">{{ row.duration }}</td>
+                                    <td class="py-2 pr-4">
+                                        {{ row.duration }}
+                                    </td>
                                     <td class="py-2">{{ row.category }}</td>
                                 </tr>
                             </tbody>
@@ -139,5 +142,6 @@ const cookieRows = [
         </main>
 
         <MarketingFooter />
+        <CookieConsent />
     </div>
 </template>
