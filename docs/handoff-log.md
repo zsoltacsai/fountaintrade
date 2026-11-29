@@ -21,6 +21,11 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Megjegyzés: az `AGENTS.md` 34 205 bájt, a Codex 32 KiB-os olvasási határa fölött (már a FountainDesk-szakasz után is fölötte volt); rövidítése külön feladat.
 - Következő: a Vendolum-arculat (szín, Inter, logó) kiterjesztése az `/app` felületre és a faviconra (külön feladat); ha lesz vektoros (SVG) logó, a kirajzolt embléma cseréje.
 
+### 2026-11-29, döntés: a nyilvános márka Vendolum (a FountainDesk helyett)
+- Jobb névötlet érkezett: a nyilvános márka **Vendolum** (`vendolum.com`, a domain szabad). Ez váltja a korábbi, rövid életű FountainDesk nevet; a `fountaintrade.com` és a `fountaindesk.com` nem kerül használatba.
+- A **belső projektnév változatlanul FountainTrade**: tár, Composer-csomagok, `FountainTrade\` névterek, modulok, fájlnevek, belső dokumentáció.
+- Frissítve: `AGENTS.md` „Névhasználat”, `docs/website-brief.md`. Kód, migráció és felületi szöveg nem érintett.
+- Következő: a Website (marketing) szál a Vendolum névvel dolgozik; az e-mail-címek (`@vendolum.com`) a postafiók elkészültekor jönnek.
 ### 2026-11-29, Claude, Website: FountainDesk név és a brief vizuális iránya
 - Előzmény: a `main`-re került a FountainDesk-döntés (PR #30) és a brief „Vizuális irány” szakasza (PR #29); a `feature/website-landing` ágba beolvasztva, a napló ütközése feloldva (mindkét bejegyzés megmaradt).
 - Készült:
