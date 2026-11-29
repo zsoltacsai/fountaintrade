@@ -16,6 +16,7 @@ use FountainTrade\Core\Console\Commands\DisableFeatureFlag;
 use FountainTrade\Core\Console\Commands\EnableFeatureFlag;
 use FountainTrade\Core\Console\Commands\ListFeatureFlags;
 use FountainTrade\Core\Console\Commands\PruneAuditLogs;
+use FountainTrade\Core\Console\Commands\PruneConsentLogs;
 use FountainTrade\Core\Console\Commands\PrunePermissions;
 use FountainTrade\Core\Console\Commands\PurgeFeatureFlags;
 use FountainTrade\Core\Console\Commands\SeedPlans;
@@ -321,6 +322,7 @@ final class CoreServiceProvider extends ServiceProvider
                 SeedReferenceData::class,
                 CheckTranslations::class,
                 PruneAuditLogs::class,
+                PruneConsentLogs::class,
             ]);
         }
     }
