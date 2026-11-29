@@ -5,11 +5,11 @@
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="robots" content="noindex" />
         <title>
-            Kassza, készlet és számlázás egy helyen - FountainTrade (előnézet)
+            Kassza, készlet és számlázás egy helyen - FountainDesk (előnézet)
         </title>
         <meta
             name="description"
-            content="FountainTrade: felhőalapú kassza, készletkezelés és számlázás magyar kisboltoknak és webshopoknak, NAV Online Számlával. 14 napos próba bankkártya nélkül."
+            content="FountainDesk: felhőalapú kassza, készletkezelés és számlázás magyar kisboltoknak és webshopoknak, NAV Online Számlával. 14 napos próba bankkártya nélkül."
         />
         <script>
             (function () {
@@ -1548,6 +1548,9 @@
                 :where(.divide-border > :not(:last-child)) {
                     border-color: var(--border);
                 }
+                :where(.divide-brand-line > :not(:last-child)) {
+                    border-color: var(--brand-line);
+                }
                 :where(.divide-neutral-200 > :not(:last-child)) {
                     border-color: var(--color-neutral-200);
                 }
@@ -1689,6 +1692,18 @@
                     border-color: var(--border);
                 }
                 .border-brand-foreground,
+                .border-brand-foreground\/25 {
+                    border-color: var(--brand-foreground);
+                }
+                @supports (color: color-mix(in lab, red, red)) {
+                    .border-brand-foreground\/25 {
+                        border-color: color-mix(
+                            in oklab,
+                            var(--brand-foreground) 25%,
+                            transparent
+                        );
+                    }
+                }
                 .border-brand-foreground\/30 {
                     border-color: var(--brand-foreground);
                 }
@@ -1700,6 +1715,9 @@
                             transparent
                         );
                     }
+                }
+                .border-brand-line {
+                    border-color: var(--brand-line);
                 }
                 .border-foreground,
                 .border-foreground\/20 {
@@ -1861,11 +1879,20 @@
                         );
                     }
                 }
+                .bg-brand-muted {
+                    background-color: var(--brand-muted);
+                }
+                .bg-brand-panel {
+                    background-color: var(--brand-panel);
+                }
                 .bg-brand-surface {
                     background-color: var(--brand-surface);
                 }
                 .bg-brand-tint {
                     background-color: var(--brand-tint);
+                }
+                .bg-brand-warning {
+                    background-color: var(--brand-warning);
                 }
                 .bg-card {
                     background-color: var(--card);
@@ -2019,6 +2046,10 @@
                 .bg-zinc-900 {
                     background-color: var(--color-zinc-900);
                 }
+                .\[box-decoration-break\:clone\] {
+                    -webkit-box-decoration-break: clone;
+                    box-decoration-break: clone;
+                }
                 .fill-current {
                     fill: currentcolor;
                 }
@@ -2160,6 +2191,9 @@
                 .pt-20 {
                     padding-top: calc(var(--spacing) * 20);
                 }
+                .pt-24 {
+                    padding-top: calc(var(--spacing) * 24);
+                }
                 .pr-2 {
                     padding-right: calc(var(--spacing) * 2);
                 }
@@ -2284,6 +2318,10 @@
                     --tw-leading: 1.08;
                     line-height: 1.08;
                 }
+                .leading-\[1\.12\] {
+                    --tw-leading: 1.12;
+                    line-height: 1.12;
+                }
                 .leading-none {
                     --tw-leading: 1;
                     line-height: 1;
@@ -2377,7 +2415,12 @@
                 .text-brand-accent-foreground {
                     color: var(--brand-accent-foreground);
                 }
-                .text-brand-foreground,
+                .text-brand-foreground {
+                    color: var(--brand-foreground);
+                }
+                .text-brand-foreground-muted {
+                    color: var(--brand-foreground-muted);
+                }
                 .text-brand-foreground\/60 {
                     color: var(--brand-foreground);
                 }
@@ -2425,6 +2468,12 @@
                             transparent
                         );
                     }
+                }
+                .text-brand-ink {
+                    color: var(--brand-ink);
+                }
+                .text-brand-ink-muted {
+                    color: var(--brand-ink-muted);
                 }
                 .text-brand-muted {
                     color: var(--brand-muted);
@@ -2671,6 +2720,14 @@
                 .shadow-\[0_0_0_1px_var\(--sidebar-border\)\] {
                     --tw-shadow: 0 0 0 1px
                         var(--tw-shadow-color, var(--sidebar-border));
+                    box-shadow:
+                        var(--tw-inset-shadow), var(--tw-inset-ring-shadow),
+                        var(--tw-ring-offset-shadow), var(--tw-ring-shadow),
+                        var(--tw-shadow);
+                }
+                .shadow-\[0_16px_48px_-20px_rgba\(3\,35\,19\,0\.18\)\] {
+                    --tw-shadow: 0 16px 48px -20px
+                        var(--tw-shadow-color, #0323132e);
                     box-shadow:
                         var(--tw-inset-shadow), var(--tw-inset-ring-shadow),
                         var(--tw-ring-offset-shadow), var(--tw-ring-shadow),
@@ -3465,6 +3522,9 @@
                     .hover\:bg-accent:hover {
                         background-color: var(--accent);
                     }
+                    .hover\:bg-brand-accent-soft:hover {
+                        background-color: var(--brand-accent-soft);
+                    }
                     .hover\:bg-brand-accent\/90:hover {
                         background-color: var(--brand-accent);
                     }
@@ -3488,6 +3548,9 @@
                                 transparent
                             );
                         }
+                    }
+                    .hover\:bg-brand-panel:hover {
+                        background-color: var(--brand-panel);
                     }
                     .hover\:bg-brand-surface:hover {
                         background-color: var(--brand-surface);
@@ -3600,6 +3663,9 @@
                     }
                     .hover\:text-blue-500:hover {
                         color: var(--color-blue-500);
+                    }
+                    .hover\:text-brand-foreground:hover {
+                        color: var(--brand-foreground);
                     }
                     .hover\:text-destructive:hover {
                         color: var(--destructive);
@@ -3750,6 +3816,9 @@
                 }
                 .focus-visible\:ring-brand-accent:focus-visible {
                     --tw-ring-color: var(--brand-accent);
+                }
+                .focus-visible\:ring-brand-ink:focus-visible {
+                    --tw-ring-color: var(--brand-ink);
                 }
                 .focus-visible\:ring-destructive\/20:focus-visible {
                     --tw-ring-color: var(--destructive);
@@ -4629,6 +4698,9 @@
                     .lg\:pt-28 {
                         padding-top: calc(var(--spacing) * 28);
                     }
+                    .lg\:pt-32 {
+                        padding-top: calc(var(--spacing) * 32);
+                    }
                     .lg\:text-4xl {
                         font-size: var(--text-4xl);
                         line-height: var(
@@ -4724,6 +4796,21 @@
                 }
                 .dark\:border-blue-800:is(.dark *) {
                     border-color: var(--color-blue-800);
+                }
+                .dark\:border-brand-accent\/40:is(.dark *) {
+                    border-color: var(--brand-accent);
+                }
+                @supports (color: color-mix(in lab, red, red)) {
+                    .dark\:border-brand-accent\/40:is(.dark *) {
+                        border-color: color-mix(
+                            in oklab,
+                            var(--brand-accent) 40%,
+                            transparent
+                        );
+                    }
+                }
+                .dark\:border-brand-line:is(.dark *) {
+                    border-color: var(--brand-line);
                 }
                 .dark\:border-emerald-500:is(.dark *) {
                     border-color: var(--color-emerald-500);
@@ -4841,6 +4928,12 @@
                 }
                 .dark\:bg-blue-950:is(.dark *) {
                     background-color: var(--color-blue-950);
+                }
+                .dark\:bg-brand:is(.dark *) {
+                    background-color: var(--brand);
+                }
+                .dark\:bg-brand-foreground-muted:is(.dark *) {
+                    background-color: var(--brand-foreground-muted);
                 }
                 .dark\:bg-brand-muted:is(.dark *) {
                     background-color: var(--brand-muted);
@@ -5028,6 +5121,9 @@
                 .dark\:text-brand-accent:is(.dark *) {
                     color: var(--brand-accent);
                 }
+                .dark\:text-brand-foreground-muted:is(.dark *) {
+                    color: var(--brand-foreground-muted);
+                }
                 .dark\:text-emerald-400:is(.dark *) {
                     color: var(--color-emerald-400);
                 }
@@ -5087,6 +5183,13 @@
                 }
                 .dark\:decoration-neutral-500:is(.dark *) {
                     text-decoration-color: var(--color-neutral-500);
+                }
+                .dark\:shadow-none:is(.dark *) {
+                    --tw-shadow: 0 0 #0000;
+                    box-shadow:
+                        var(--tw-inset-shadow), var(--tw-inset-ring-shadow),
+                        var(--tw-ring-offset-shadow), var(--tw-ring-shadow),
+                        var(--tw-shadow);
                 }
                 .dark\:ring-ring\/20:is(.dark *) {
                     --tw-ring-color: var(--ring);
@@ -5685,14 +5788,21 @@
                 --chart-4: oklch(82.8% 0.189 84.429);
                 --chart-5: oklch(76.9% 0.188 70.08);
                 --radius: 0.625rem;
-                --brand: oklch(27% 0.055 158);
-                --brand-foreground: oklch(98.5% 0.01 130);
-                --brand-muted: oklch(46% 0.07 165);
-                --brand-accent: oklch(86% 0.2 127);
-                --brand-accent-foreground: oklch(24% 0.055 158);
-                --brand-surface: oklch(96.2% 0.004 130);
-                --brand-card: oklch(100% 0 0);
-                --brand-tint: oklch(93% 0.04 122);
+                --brand: #032313;
+                --brand-panel: #092c1b;
+                --brand-foreground: #f3f7f0;
+                --brand-foreground-muted: #a9bcb0;
+                --brand-muted: #295544;
+                --brand-accent: #a1d61e;
+                --brand-accent-soft: #c4e571;
+                --brand-accent-foreground: #032313;
+                --brand-warning: #fda533;
+                --brand-surface: #e9e9e9;
+                --brand-card: #fff;
+                --brand-tint: #d8d9c7;
+                --brand-ink: #0d1a12;
+                --brand-ink-muted: #4a5850;
+                --brand-line: #dcddd6;
                 --sidebar: oklch(98.5% 0 0);
                 --sidebar-foreground: oklch(14.5% 0 0);
                 --sidebar-primary: oklch(20.5% 0 0);
@@ -5727,14 +5837,21 @@
                 --chart-3: oklch(76.9% 0.188 70.08);
                 --chart-4: oklch(62.7% 0.265 303.9);
                 --chart-5: oklch(64.5% 0.246 16.439);
-                --brand: oklch(30% 0.06 158);
-                --brand-foreground: oklch(98.5% 0.01 130);
-                --brand-muted: oklch(46% 0.07 165);
-                --brand-accent: oklch(86% 0.2 127);
-                --brand-accent-foreground: oklch(24% 0.055 158);
-                --brand-surface: oklch(16% 0.012 160);
-                --brand-card: oklch(21% 0.015 160);
-                --brand-tint: oklch(26% 0.04 140);
+                --brand: #032313;
+                --brand-panel: #092c1b;
+                --brand-foreground: #f3f7f0;
+                --brand-foreground-muted: #a9bcb0;
+                --brand-muted: #1f5b44;
+                --brand-accent: #a1d61e;
+                --brand-accent-soft: #afde3d;
+                --brand-accent-foreground: #032313;
+                --brand-warning: #fda533;
+                --brand-surface: #032313;
+                --brand-card: #092c1b;
+                --brand-tint: #123322;
+                --brand-ink: #f3f7f0;
+                --brand-ink-muted: #a9bcb0;
+                --brand-line: #1a3d2b;
                 --sidebar: oklch(20.5% 0 0);
                 --sidebar-foreground: oklch(98.5% 0 0);
                 --sidebar-primary: oklch(98.5% 0 0);
@@ -6818,23 +6935,21 @@
         </style>
     </head>
     <body class="font-sans antialiased">
-        <div
-            class="flex min-h-screen flex-col bg-brand-surface text-foreground"
-        >
+        <div class="flex min-h-screen flex-col bg-brand-surface text-brand-ink">
             <header class="px-4 pt-4 sm:px-6">
                 <a
                     href="#content"
-                    class="sr-only rounded-full bg-brand px-4 py-2 text-sm font-medium text-brand-foreground outline-none focus:not-sr-only focus:absolute focus:top-6 focus:left-6 focus:z-50 focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
+                    class="sr-only rounded-xl bg-brand-accent px-4 py-2 text-sm font-semibold text-brand-accent-foreground outline-none focus:not-sr-only focus:absolute focus:top-6 focus:left-6 focus:z-50 focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
                     >Ugrás a tartalomra</a
                 >
                 <div
-                    class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 rounded-full border border-border bg-brand-card pr-2 pl-3 sm:pl-4"
+                    class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 rounded-2xl bg-brand pr-2 pl-3 text-brand-foreground sm:pl-4 dark:border dark:border-brand-line"
                 >
                     <a
-                        class="flex items-center gap-2.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
+                        class="flex items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
                         href="#"
                         ><span
-                            class="flex size-9 items-center justify-center rounded-full bg-brand text-brand-accent"
+                            class="flex size-9 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                             ><svg
                                 viewBox="0 0 20 20"
                                 class="size-5"
@@ -6864,7 +6979,7 @@
                                 ></rect></svg></span
                         ><span
                             class="sr-only text-lg font-semibold tracking-tight min-[420px]:not-sr-only"
-                            >FountainTrade</span
+                            >FountainDesk</span
                         ></a
                     >
                     <nav
@@ -6873,15 +6988,15 @@
                     >
                         <a
                             href="#features"
-                            class="rounded-full px-4 py-2 text-sm text-foreground/75 outline-none hover:bg-brand-surface hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
+                            class="rounded-xl px-4 py-2 text-sm text-brand-foreground-muted outline-none hover:bg-brand-foreground/10 hover:text-brand-foreground focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
                             >Funkciók</a
                         ><a
                             href="#pricing"
-                            class="rounded-full px-4 py-2 text-sm text-foreground/75 outline-none hover:bg-brand-surface hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
+                            class="rounded-xl px-4 py-2 text-sm text-brand-foreground-muted outline-none hover:bg-brand-foreground/10 hover:text-brand-foreground focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
                             >Árak</a
                         ><a
                             href="#contact"
-                            class="rounded-full px-4 py-2 text-sm text-foreground/75 outline-none hover:bg-brand-surface hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
+                            class="rounded-xl px-4 py-2 text-sm text-brand-foreground-muted outline-none hover:bg-brand-foreground/10 hover:text-brand-foreground focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
                             >Kapcsolat</a
                         >
                     </nav>
@@ -6918,11 +7033,11 @@
                                 <path d="M14 18h6"></path></svg
                             ><span class="uppercase">hu</span></button
                         ><a
-                            class="[&amp;_svg]:size-4 inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-brand-card px-4 text-sm font-medium whitespace-nowrap text-foreground transition-colors outline-none hover:bg-brand-surface focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
+                            class="[&amp;_svg]:size-4 inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-brand-foreground/25 px-4 text-sm font-semibold whitespace-nowrap text-brand-foreground transition-colors outline-none hover:bg-brand-foreground/10 focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
                             href="#"
                             >Bejelentkezés</a
                         ><a
-                            class="[&amp;_svg]:size-4 hidden h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm font-medium whitespace-nowrap text-brand-foreground transition-colors outline-none hover:bg-brand/90 focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface sm:inline-flex"
+                            class="[&amp;_svg]:size-4 hidden h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-accent px-4 text-sm font-semibold whitespace-nowrap text-brand-accent-foreground transition-colors outline-none hover:bg-brand-accent-soft focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand sm:inline-flex"
                             href="#"
                             >14 napos próba</a
                         >
@@ -6932,7 +7047,7 @@
             <main id="content" tabindex="-1" class="flex-1 outline-none">
                 <section aria-labelledby="hero-title" class="px-4 pt-4 sm:px-6">
                     <div
-                        class="mx-auto grid w-full max-w-6xl items-center gap-12 overflow-hidden rounded-[2rem] bg-brand px-6 py-12 text-brand-foreground sm:px-10 sm:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:px-14 lg:py-20"
+                        class="mx-auto grid w-full max-w-6xl items-center gap-12 overflow-hidden rounded-3xl bg-brand-panel px-6 py-12 text-brand-foreground sm:px-10 sm:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:px-14 lg:py-20"
                     >
                         <div>
                             <p
@@ -6946,25 +7061,26 @@
                             </p>
                             <h1
                                 id="hero-title"
-                                class="mt-6 text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl"
+                                class="mt-6 text-4xl leading-[1.12] font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl"
                             >
                                 Kassza, készlet és számlázás
-                                <span class="text-brand-accent"
+                                <span
+                                    class="rounded-xl bg-brand-accent [box-decoration-break:clone] px-2 text-brand-accent-foreground"
                                     >egy helyen.</span
                                 >
                             </h1>
                             <p
-                                class="mt-6 max-w-xl text-lg leading-relaxed text-pretty text-brand-foreground/80"
+                                class="mt-6 max-w-xl text-lg leading-relaxed text-pretty text-brand-foreground-muted"
                             >
                                 Magyar kisboltoknak és webshopoknak. A
-                                FountainTrade a felhőben fut, nincs mit
+                                FountainDesk a felhőben fut, nincs mit
                                 telepítened: böngészőből kasszázol, a készlet
                                 magától frissül, a számla adatai mennek a
                                 NAV-nak.
                             </p>
                             <div class="mt-8 flex flex-col gap-3 sm:flex-row">
                                 <a
-                                    class="[&amp;_svg]:size-4 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-brand-accent px-6 text-sm font-medium whitespace-nowrap text-brand-accent-foreground transition-colors outline-none hover:bg-brand-accent/90 focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
+                                    class="[&amp;_svg]:size-4 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-accent px-5 text-sm font-semibold whitespace-nowrap text-brand-accent-foreground transition-colors outline-none hover:bg-brand-accent-soft focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
                                     href="#"
                                     >14 napos próba
                                     <svg
@@ -6984,7 +7100,7 @@
                                         <path d="m12 5 7 7-7 7"></path></svg></a
                                 ><a
                                     href="mailto:contact@zsoltacsai.com"
-                                    class="[&amp;_svg]:size-4 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-brand-foreground/30 px-6 text-sm font-medium whitespace-nowrap text-brand-foreground transition-colors outline-none hover:bg-brand-foreground/10 focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
+                                    class="[&amp;_svg]:size-4 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-brand-foreground/25 px-5 text-sm font-semibold whitespace-nowrap text-brand-foreground transition-colors outline-none hover:bg-brand-foreground/10 focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
                                     ><svg
                                         xmlns="http://www.w3.org/2000/svg"
                                         width="24"
@@ -7012,7 +7128,7 @@
                                     Bemutató kérése</a
                                 >
                             </div>
-                            <p class="mt-4 text-sm text-brand-foreground/70">
+                            <p class="mt-4 text-sm text-brand-foreground-muted">
                                 14 napig ingyen kipróbálhatod, bankkártya
                                 nélkül.
                             </p>
@@ -7024,11 +7140,11 @@
                         >
                             <div
                                 aria-hidden="true"
-                                class="space-y-3 rounded-[1.75rem] bg-brand-surface p-3 text-foreground shadow-xl shadow-black/20"
+                                class="space-y-3 rounded-3xl bg-brand-surface p-3 text-brand-ink"
                             >
                                 <div class="grid grid-cols-2 gap-3">
                                     <div class="rounded-2xl bg-brand-card p-4">
-                                        <p class="text-xs text-foreground/70">
+                                        <p class="text-xs text-brand-ink-muted">
                                             Mai forgalom
                                         </p>
                                         <p
@@ -7037,7 +7153,7 @@
                                             128&nbsp;400&nbsp;Ft
                                         </p>
                                         <p
-                                            class="mt-2 flex items-start gap-1 text-xs text-brand-muted dark:text-brand-accent"
+                                            class="mt-2 flex items-start gap-1 text-xs font-medium text-brand-muted dark:text-brand-foreground-muted"
                                         >
                                             <svg
                                                 xmlns="http://www.w3.org/2000/svg"
@@ -7061,10 +7177,10 @@
                                         </p>
                                     </div>
                                     <div
-                                        class="rounded-2xl bg-brand p-4 text-brand-foreground"
+                                        class="rounded-2xl bg-brand p-4 text-brand-foreground dark:border dark:border-brand-line"
                                     >
                                         <p
-                                            class="text-xs text-brand-foreground/75"
+                                            class="text-xs text-brand-foreground-muted"
                                         >
                                             Átlagos kosárérték
                                         </p>
@@ -7074,7 +7190,7 @@
                                             3420&nbsp;Ft
                                         </p>
                                         <p
-                                            class="mt-2 text-xs text-brand-accent"
+                                            class="mt-2 inline-flex rounded-full bg-brand-accent px-2 py-0.5 text-xs font-medium text-brand-accent-foreground"
                                         >
                                             38 nyugta ma
                                         </p>
@@ -7093,7 +7209,7 @@
                                             <span
                                                 class="flex items-center gap-1.5"
                                                 ><span
-                                                    class="size-2.5 rounded-sm bg-brand dark:bg-brand-muted"
+                                                    class="size-2.5 rounded-sm bg-brand-muted dark:bg-brand-foreground-muted"
                                                 ></span>
                                                 Eladás</span
                                             ><span
@@ -7115,7 +7231,7 @@
                                                 class="flex h-24 w-full items-end justify-center gap-1"
                                             >
                                                 <span
-                                                    class="w-2.5 rounded-t-full bg-brand sm:w-3 dark:bg-brand-muted"
+                                                    class="w-2.5 rounded-t-full bg-brand-muted sm:w-3 dark:bg-brand-foreground-muted"
                                                     style="height: 62%"
                                                 ></span
                                                 ><span
@@ -7124,7 +7240,7 @@
                                                 ></span>
                                             </div>
                                             <span
-                                                class="text-[10px] text-foreground/60"
+                                                class="text-[10px] text-brand-ink-muted"
                                                 >H</span
                                             >
                                         </div>
@@ -7135,7 +7251,7 @@
                                                 class="flex h-24 w-full items-end justify-center gap-1"
                                             >
                                                 <span
-                                                    class="w-2.5 rounded-t-full bg-brand sm:w-3 dark:bg-brand-muted"
+                                                    class="w-2.5 rounded-t-full bg-brand-muted sm:w-3 dark:bg-brand-foreground-muted"
                                                     style="height: 48%"
                                                 ></span
                                                 ><span
@@ -7144,7 +7260,7 @@
                                                 ></span>
                                             </div>
                                             <span
-                                                class="text-[10px] text-foreground/60"
+                                                class="text-[10px] text-brand-ink-muted"
                                                 >K</span
                                             >
                                         </div>
@@ -7155,7 +7271,7 @@
                                                 class="flex h-24 w-full items-end justify-center gap-1"
                                             >
                                                 <span
-                                                    class="w-2.5 rounded-t-full bg-brand sm:w-3 dark:bg-brand-muted"
+                                                    class="w-2.5 rounded-t-full bg-brand-muted sm:w-3 dark:bg-brand-foreground-muted"
                                                     style="height: 74%"
                                                 ></span
                                                 ><span
@@ -7164,7 +7280,7 @@
                                                 ></span>
                                             </div>
                                             <span
-                                                class="text-[10px] text-foreground/60"
+                                                class="text-[10px] text-brand-ink-muted"
                                                 >Sze</span
                                             >
                                         </div>
@@ -7175,7 +7291,7 @@
                                                 class="flex h-24 w-full items-end justify-center gap-1"
                                             >
                                                 <span
-                                                    class="w-2.5 rounded-t-full bg-brand sm:w-3 dark:bg-brand-muted"
+                                                    class="w-2.5 rounded-t-full bg-brand-muted sm:w-3 dark:bg-brand-foreground-muted"
                                                     style="height: 66%"
                                                 ></span
                                                 ><span
@@ -7184,7 +7300,7 @@
                                                 ></span>
                                             </div>
                                             <span
-                                                class="text-[10px] text-foreground/60"
+                                                class="text-[10px] text-brand-ink-muted"
                                                 >Cs</span
                                             >
                                         </div>
@@ -7195,7 +7311,7 @@
                                                 class="flex h-24 w-full items-end justify-center gap-1"
                                             >
                                                 <span
-                                                    class="w-2.5 rounded-t-full bg-brand sm:w-3 dark:bg-brand-muted"
+                                                    class="w-2.5 rounded-t-full bg-brand-muted sm:w-3 dark:bg-brand-foreground-muted"
                                                     style="height: 92%"
                                                 ></span
                                                 ><span
@@ -7204,7 +7320,7 @@
                                                 ></span>
                                             </div>
                                             <span
-                                                class="text-[10px] text-foreground/60"
+                                                class="text-[10px] text-brand-ink-muted"
                                                 >P</span
                                             >
                                         </div>
@@ -7215,7 +7331,7 @@
                                                 class="flex h-24 w-full items-end justify-center gap-1"
                                             >
                                                 <span
-                                                    class="w-2.5 rounded-t-full bg-brand sm:w-3 dark:bg-brand-muted"
+                                                    class="w-2.5 rounded-t-full bg-brand-muted sm:w-3 dark:bg-brand-foreground-muted"
                                                     style="height: 80%"
                                                 ></span
                                                 ><span
@@ -7224,7 +7340,7 @@
                                                 ></span>
                                             </div>
                                             <span
-                                                class="text-[10px] text-foreground/60"
+                                                class="text-[10px] text-brand-ink-muted"
                                                 >Szo</span
                                             >
                                         </div>
@@ -7237,7 +7353,7 @@
                                     <ul class="mt-3 space-y-3">
                                         <li class="flex items-center gap-3">
                                             <span
-                                                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-surface"
+                                                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-surface dark:bg-brand"
                                                 ><svg
                                                     xmlns="http://www.w3.org/2000/svg"
                                                     width="24"
@@ -7271,17 +7387,17 @@
                                                     class="block truncate text-sm"
                                                     >Kovászos kenyér</span
                                                 ><span
-                                                    class="block text-xs text-foreground/60 tabular-nums"
+                                                    class="block text-xs text-brand-ink-muted tabular-nums"
                                                     >890&nbsp;Ft</span
                                                 ></span
                                             ><span
-                                                class="rounded-full bg-brand-accent/30 px-2.5 py-1 text-[11px] font-medium text-brand-accent-foreground dark:text-brand-accent"
+                                                class="rounded-full bg-brand-accent px-2.5 py-1 text-[11px] font-medium text-brand-accent-foreground"
                                                 >Kész</span
                                             >
                                         </li>
                                         <li class="flex items-center gap-3">
                                             <span
-                                                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-surface"
+                                                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-surface dark:bg-brand"
                                                 ><svg
                                                     xmlns="http://www.w3.org/2000/svg"
                                                     width="24"
@@ -7307,17 +7423,17 @@
                                                     class="block truncate text-sm"
                                                     >Tej 2,8%, 2 db</span
                                                 ><span
-                                                    class="block text-xs text-foreground/60 tabular-nums"
+                                                    class="block text-xs text-brand-ink-muted tabular-nums"
                                                     >858&nbsp;Ft</span
                                                 ></span
                                             ><span
-                                                class="rounded-full bg-brand-accent/30 px-2.5 py-1 text-[11px] font-medium text-brand-accent-foreground dark:text-brand-accent"
+                                                class="rounded-full bg-brand-accent px-2.5 py-1 text-[11px] font-medium text-brand-accent-foreground"
                                                 >Kész</span
                                             >
                                         </li>
                                         <li class="flex items-center gap-3">
                                             <span
-                                                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-surface"
+                                                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-surface dark:bg-brand"
                                                 ><svg
                                                     xmlns="http://www.w3.org/2000/svg"
                                                     width="24"
@@ -7344,11 +7460,11 @@
                                                     class="block truncate text-sm"
                                                     >Őrölt kávé</span
                                                 ><span
-                                                    class="block text-xs text-foreground/60 tabular-nums"
+                                                    class="block text-xs text-brand-ink-muted tabular-nums"
                                                     >2490&nbsp;Ft</span
                                                 ></span
                                             ><span
-                                                class="rounded-full bg-brand-surface px-2.5 py-1 text-[11px] font-medium text-foreground/70"
+                                                class="rounded-full bg-brand-warning px-2.5 py-1 text-[11px] font-medium text-brand-accent-foreground"
                                                 >Függőben</span
                                             >
                                         </li>
@@ -7361,12 +7477,12 @@
                 <section
                     id="features"
                     aria-labelledby="features-title"
-                    class="scroll-mt-4 px-4 pt-20 sm:px-6 lg:pt-28"
+                    class="scroll-mt-4 px-4 pt-24 sm:px-6 lg:pt-32"
                 >
                     <div class="mx-auto w-full max-w-6xl">
                         <div class="max-w-2xl">
                             <p
-                                class="inline-flex items-center gap-2 text-sm font-medium text-foreground/70"
+                                class="inline-flex items-center gap-2 rounded-full bg-brand-card px-3 py-1.5 text-sm font-medium text-brand-ink-muted"
                             >
                                 <span
                                     class="size-2 rounded-full bg-brand-accent"
@@ -7376,12 +7492,12 @@
                             </p>
                             <h2
                                 id="features-title"
-                                class="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
+                                class="mt-4 text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
                             >
                                 Minden, ami egy bolt napi működéséhez kell
                             </h2>
                             <p
-                                class="mt-4 text-lg text-pretty text-foreground/75"
+                                class="mt-4 text-lg text-pretty text-brand-ink-muted"
                             >
                                 A pulttól a könyvelőig: egy rendszer, egy
                                 adatbázis, kézi átvezetés nélkül.
@@ -7391,10 +7507,10 @@
                             class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
                         >
                             <li
-                                class="rounded-3xl border border-border bg-brand-card p-6 sm:p-7"
+                                class="rounded-3xl bg-brand-card p-6 shadow-[0_16px_48px_-20px_rgba(3,35,19,0.18)] sm:p-7 dark:shadow-none"
                             >
                                 <span
-                                    class="flex size-12 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
+                                    class="flex size-12 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                                     ><svg
                                         xmlns="http://www.w3.org/2000/svg"
                                         width="24"
@@ -7426,7 +7542,7 @@
                                     Vonalkódos kassza
                                 </h3>
                                 <p
-                                    class="mt-2 leading-relaxed text-foreground/75"
+                                    class="mt-2 leading-relaxed text-brand-ink-muted"
                                 >
                                     Gyors eladás vonalkóddal, nyugta, napi zárás
                                     és kasszakezelés: mindig tudod, mennyi pénz
@@ -7434,10 +7550,10 @@
                                 </p>
                             </li>
                             <li
-                                class="rounded-3xl border border-border bg-brand-card p-6 sm:p-7"
+                                class="rounded-3xl bg-brand-card p-6 shadow-[0_16px_48px_-20px_rgba(3,35,19,0.18)] sm:p-7 dark:shadow-none"
                             >
                                 <span
-                                    class="flex size-12 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
+                                    class="flex size-12 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                                     ><svg
                                         xmlns="http://www.w3.org/2000/svg"
                                         width="24"
@@ -7474,7 +7590,7 @@
                                     Készlet és beszerzés
                                 </h3>
                                 <p
-                                    class="mt-2 leading-relaxed text-foreground/75"
+                                    class="mt-2 leading-relaxed text-brand-ink-muted"
                                 >
                                     Beszerzés, leltár, több telephely, vonalkód-
                                     és címkenyomtatás. A készlet minden
@@ -7482,10 +7598,10 @@
                                 </p>
                             </li>
                             <li
-                                class="rounded-3xl border border-border bg-brand-card p-6 sm:p-7"
+                                class="rounded-3xl bg-brand-card p-6 shadow-[0_16px_48px_-20px_rgba(3,35,19,0.18)] sm:p-7 dark:shadow-none"
                             >
                                 <span
-                                    class="flex size-12 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
+                                    class="flex size-12 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                                     ><svg
                                         xmlns="http://www.w3.org/2000/svg"
                                         width="24"
@@ -7513,7 +7629,7 @@
                                     Számlázás
                                 </h3>
                                 <p
-                                    class="mt-2 leading-relaxed text-foreground/75"
+                                    class="mt-2 leading-relaxed text-brand-ink-muted"
                                 >
                                     Számla a Számlázz.hu-n keresztül,
                                     adatszolgáltatás a NAV Online Számla
@@ -7521,10 +7637,10 @@
                                 </p>
                             </li>
                             <li
-                                class="rounded-3xl border border-border bg-brand-card p-6 sm:p-7"
+                                class="rounded-3xl bg-brand-card p-6 shadow-[0_16px_48px_-20px_rgba(3,35,19,0.18)] sm:p-7 dark:shadow-none"
                             >
                                 <span
-                                    class="flex size-12 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
+                                    class="flex size-12 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                                     ><svg
                                         xmlns="http://www.w3.org/2000/svg"
                                         width="24"
@@ -7551,7 +7667,7 @@
                                     WooCommerce-szinkron
                                 </h3>
                                 <p
-                                    class="mt-2 leading-relaxed text-foreground/75"
+                                    class="mt-2 leading-relaxed text-brand-ink-muted"
                                 >
                                     A termékek és a készlet szinkronban a
                                     webshoppal; a beérkező rendeléseket
@@ -7559,10 +7675,10 @@
                                 </p>
                             </li>
                             <li
-                                class="rounded-3xl border border-border bg-brand-card p-6 sm:p-7"
+                                class="rounded-3xl bg-brand-card p-6 shadow-[0_16px_48px_-20px_rgba(3,35,19,0.18)] sm:p-7 dark:shadow-none"
                             >
                                 <span
-                                    class="flex size-12 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
+                                    class="flex size-12 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                                     ><svg
                                         xmlns="http://www.w3.org/2000/svg"
                                         width="24"
@@ -7595,17 +7711,17 @@
                                     Törzsvásárlók
                                 </h3>
                                 <p
-                                    class="mt-2 leading-relaxed text-foreground/75"
+                                    class="mt-2 leading-relaxed text-brand-ink-muted"
                                 >
                                     Törzsvásárlói program, kuponok és
                                     ajándékutalvány, hogy a vevő visszatérjen.
                                 </p>
                             </li>
                             <li
-                                class="rounded-3xl border border-border bg-brand-card p-6 sm:p-7"
+                                class="rounded-3xl bg-brand-card p-6 shadow-[0_16px_48px_-20px_rgba(3,35,19,0.18)] sm:p-7 dark:shadow-none"
                             >
                                 <span
-                                    class="flex size-12 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
+                                    class="flex size-12 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                                     ><svg
                                         xmlns="http://www.w3.org/2000/svg"
                                         width="24"
@@ -7636,7 +7752,7 @@
                                     AI Copilot
                                 </h3>
                                 <p
-                                    class="mt-2 leading-relaxed text-foreground/75"
+                                    class="mt-2 leading-relaxed text-brand-ink-muted"
                                 >
                                     Napi összefoglaló a forgalomról és
                                     beszerzési javaslatok. Rendelés csak a te
@@ -7649,12 +7765,12 @@
                 <section
                     id="pricing"
                     aria-labelledby="pricing-title"
-                    class="scroll-mt-4 px-4 pt-20 sm:px-6 lg:pt-28"
+                    class="scroll-mt-4 px-4 pt-24 sm:px-6 lg:pt-32"
                 >
                     <div class="mx-auto w-full max-w-6xl">
                         <div class="max-w-2xl">
                             <p
-                                class="inline-flex items-center gap-2 text-sm font-medium text-foreground/70"
+                                class="inline-flex items-center gap-2 rounded-full bg-brand-card px-3 py-1.5 text-sm font-medium text-brand-ink-muted"
                             >
                                 <span
                                     class="size-2 rounded-full bg-brand-accent"
@@ -7664,12 +7780,12 @@
                             </p>
                             <h2
                                 id="pricing-title"
-                                class="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
+                                class="mt-4 text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
                             >
                                 Egyszerű havidíj
                             </h2>
                             <p
-                                class="mt-4 text-lg text-pretty text-foreground/75"
+                                class="mt-4 text-lg text-pretty text-brand-ink-muted"
                             >
                                 Válaszd a boltod méretéhez illő csomagot; ha
                                 nősz, később válthatsz.
@@ -7677,10 +7793,10 @@
                         </div>
                         <ul class="mt-12 grid gap-4 md:grid-cols-3">
                             <li
-                                class="flex flex-col rounded-3xl border border-border bg-brand-card p-6 lg:p-8"
+                                class="flex flex-col rounded-3xl bg-brand-card p-6 shadow-[0_16px_48px_-20px_rgba(3,35,19,0.18)] lg:p-8 dark:shadow-none"
                             >
                                 <h3 class="text-xl font-semibold">Start</h3>
-                                <p class="mt-1 text-foreground/75">
+                                <p class="mt-1 text-brand-ink-muted">
                                     Egy kisbolt, egy kassza.
                                 </p>
                                 <p
@@ -7689,14 +7805,14 @@
                                     <span
                                         class="text-3xl font-semibold tracking-tight tabular-nums lg:text-4xl"
                                         >3990&nbsp;Ft</span
-                                    ><span class="text-foreground/70"
+                                    ><span class="text-brand-ink-muted"
                                         >/ hó</span
                                     >
                                 </p>
                                 <ul class="mt-6 space-y-3 text-sm">
                                     <li class="flex items-center gap-3">
                                         <span
-                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
+                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                                             ><svg
                                                 xmlns="http://www.w3.org/2000/svg"
                                                 width="24"
@@ -7717,7 +7833,7 @@
                                     </li>
                                     <li class="flex items-center gap-3">
                                         <span
-                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
+                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                                             ><svg
                                                 xmlns="http://www.w3.org/2000/svg"
                                                 width="24"
@@ -7738,7 +7854,7 @@
                                     </li>
                                     <li class="flex items-center gap-3">
                                         <span
-                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
+                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                                             ><svg
                                                 xmlns="http://www.w3.org/2000/svg"
                                                 width="24"
@@ -7759,7 +7875,7 @@
                                     </li>
                                     <li class="flex items-center gap-3">
                                         <span
-                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
+                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                                             ><svg
                                                 xmlns="http://www.w3.org/2000/svg"
                                                 width="24"
@@ -7780,25 +7896,25 @@
                                     </li>
                                 </ul>
                                 <a
-                                    class="[&amp;_svg]:size-4 mt-8 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-brand-card px-6 text-sm font-medium whitespace-nowrap text-foreground transition-colors outline-none hover:bg-brand-surface focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
+                                    class="[&amp;_svg]:size-4 mt-8 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold whitespace-nowrap text-brand-foreground transition-colors outline-none hover:bg-brand-panel focus-visible:ring-2 focus-visible:ring-brand-ink focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
                                     href="#"
                                     >14 napos próba</a
                                 >
                             </li>
                             <li
-                                class="flex flex-col rounded-3xl bg-brand p-6 text-brand-foreground lg:p-8"
+                                class="flex flex-col rounded-3xl bg-brand-panel p-6 text-brand-foreground lg:p-8 dark:border dark:border-brand-accent/40"
                             >
                                 <h3 class="text-xl font-semibold">Üzlet</h3>
-                                <p class="mt-1 text-brand-foreground/75">
+                                <p class="mt-1 text-brand-foreground-muted">
                                     Több telephely, webshop.
                                 </p>
                                 <p
                                     class="mt-6 flex flex-wrap items-baseline gap-x-2"
                                 >
                                     <span
-                                        class="text-3xl font-semibold tracking-tight text-brand-accent tabular-nums lg:text-4xl"
+                                        class="text-3xl font-semibold tracking-tight tabular-nums lg:text-4xl"
                                         >7990&nbsp;Ft</span
-                                    ><span class="text-brand-foreground/70"
+                                    ><span class="text-brand-foreground-muted"
                                         >/ hó</span
                                     >
                                 </p>
@@ -7892,16 +8008,16 @@
                                     </li>
                                 </ul>
                                 <a
-                                    class="[&amp;_svg]:size-4 mt-8 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-brand-accent px-6 text-sm font-medium whitespace-nowrap text-brand-accent-foreground transition-colors outline-none hover:bg-brand-accent/90 focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
+                                    class="[&amp;_svg]:size-4 mt-8 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-accent px-5 text-sm font-semibold whitespace-nowrap text-brand-accent-foreground transition-colors outline-none hover:bg-brand-accent-soft focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
                                     href="#"
                                     >14 napos próba</a
                                 >
                             </li>
                             <li
-                                class="flex flex-col rounded-3xl border border-border bg-brand-card p-6 lg:p-8"
+                                class="flex flex-col rounded-3xl bg-brand-card p-6 shadow-[0_16px_48px_-20px_rgba(3,35,19,0.18)] lg:p-8 dark:shadow-none"
                             >
                                 <h3 class="text-xl font-semibold">Prémium</h3>
-                                <p class="mt-1 text-foreground/75">
+                                <p class="mt-1 text-brand-ink-muted">
                                     Lánc, nagy forgalom.
                                 </p>
                                 <p
@@ -7910,14 +8026,14 @@
                                     <span
                                         class="text-3xl font-semibold tracking-tight tabular-nums lg:text-4xl"
                                         >14&nbsp;990&nbsp;Ft</span
-                                    ><span class="text-foreground/70"
+                                    ><span class="text-brand-ink-muted"
                                         >/ hó</span
                                     >
                                 </p>
                                 <ul class="mt-6 space-y-3 text-sm">
                                     <li class="flex items-center gap-3">
                                         <span
-                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
+                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                                             ><svg
                                                 xmlns="http://www.w3.org/2000/svg"
                                                 width="24"
@@ -7938,7 +8054,7 @@
                                     </li>
                                     <li class="flex items-center gap-3">
                                         <span
-                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
+                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                                             ><svg
                                                 xmlns="http://www.w3.org/2000/svg"
                                                 width="24"
@@ -7959,7 +8075,7 @@
                                     </li>
                                     <li class="flex items-center gap-3">
                                         <span
-                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
+                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                                             ><svg
                                                 xmlns="http://www.w3.org/2000/svg"
                                                 width="24"
@@ -7980,7 +8096,7 @@
                                     </li>
                                     <li class="flex items-center gap-3">
                                         <span
-                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-tint text-brand dark:text-brand-accent"
+                                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-accent text-brand-accent-foreground"
                                             ><svg
                                                 xmlns="http://www.w3.org/2000/svg"
                                                 width="24"
@@ -8004,7 +8120,7 @@
                                     </li>
                                 </ul>
                                 <a
-                                    class="[&amp;_svg]:size-4 mt-8 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-brand-card px-6 text-sm font-medium whitespace-nowrap text-foreground transition-colors outline-none hover:bg-brand-surface focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
+                                    class="[&amp;_svg]:size-4 mt-8 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold whitespace-nowrap text-brand-foreground transition-colors outline-none hover:bg-brand-panel focus-visible:ring-2 focus-visible:ring-brand-ink focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
                                     href="#"
                                     >14 napos próba</a
                                 >
@@ -8036,7 +8152,7 @@
                                     <h3 class="font-semibold">
                                         Kiegészítők: Marketplace és AI
                                     </h3>
-                                    <p class="mt-1 text-foreground/80">
+                                    <p class="mt-1 text-brand-ink-muted">
                                         Piactér-csatornák rendelésszinkronnal,
                                         illetve az AI Copilot. Bármelyik
                                         csomaghoz, egyenként.
@@ -8049,7 +8165,7 @@
                                 +1000&nbsp;Ft / hó
                             </p>
                         </div>
-                        <p class="mt-6 text-sm text-foreground/70">
+                        <p class="mt-6 text-sm text-brand-ink-muted">
                             Nettó induló árak, az ÁFA-t nem tartalmazzák. 14
                             napos próba bankkártya nélkül.
                         </p>
@@ -8058,14 +8174,14 @@
                 <section
                     id="trust"
                     aria-labelledby="trust-title"
-                    class="scroll-mt-4 px-4 pt-20 sm:px-6 lg:pt-28"
+                    class="scroll-mt-4 px-4 pt-24 sm:px-6 lg:pt-32"
                 >
                     <div
-                        class="mx-auto grid w-full max-w-6xl gap-10 rounded-[2rem] border border-border bg-brand-card p-6 sm:p-10 lg:grid-cols-[1fr_1.6fr] lg:p-14"
+                        class="mx-auto grid w-full max-w-6xl gap-10 rounded-3xl bg-brand-card p-6 shadow-[0_16px_48px_-20px_rgba(3,35,19,0.18)] sm:p-10 lg:grid-cols-[1fr_1.6fr] lg:p-14 dark:shadow-none"
                     >
                         <div class="max-w-2xl">
                             <p
-                                class="inline-flex items-center gap-2 text-sm font-medium text-foreground/70"
+                                class="inline-flex items-center gap-2 rounded-full bg-brand-card px-3 py-1.5 text-sm font-medium text-brand-ink-muted"
                             >
                                 <span
                                     class="size-2 rounded-full bg-brand-accent"
@@ -8075,21 +8191,21 @@
                             </p>
                             <h2
                                 id="trust-title"
-                                class="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
+                                class="mt-4 text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
                             >
                                 Magyar boltra szabva
                             </h2>
                             <p
-                                class="mt-4 text-lg text-pretty text-foreground/75"
+                                class="mt-4 text-lg text-pretty text-brand-ink-muted"
                             >
                                 A szabályokat és a nyelvet nem neked kell a
                                 programhoz igazítanod.
                             </p>
                         </div>
-                        <ul class="divide-y divide-border">
+                        <ul class="divide-y divide-brand-line">
                             <li class="flex gap-4 py-5 first:pt-0 last:pb-0">
                                 <span
-                                    class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-surface"
+                                    class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-surface dark:bg-brand"
                                     ><svg
                                         xmlns="http://www.w3.org/2000/svg"
                                         width="24"
@@ -8115,7 +8231,7 @@
                                         Magyar nyelven
                                     </h3>
                                     <p
-                                        class="mt-1 leading-relaxed text-foreground/75"
+                                        class="mt-1 leading-relaxed text-brand-ink-muted"
                                     >
                                         A teljes felület magyarul, ha kell,
                                         angolul is.
@@ -8124,7 +8240,7 @@
                             </li>
                             <li class="flex gap-4 py-5 first:pt-0 last:pb-0">
                                 <span
-                                    class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-surface"
+                                    class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-surface dark:bg-brand"
                                     ><svg
                                         xmlns="http://www.w3.org/2000/svg"
                                         width="24"
@@ -8152,7 +8268,7 @@
                                         Magyar ÁFA és NAV
                                     </h3>
                                     <p
-                                        class="mt-1 leading-relaxed text-foreground/75"
+                                        class="mt-1 leading-relaxed text-brand-ink-muted"
                                     >
                                         ÁFA-kulcsok, adószám-ellenőrzés és NAV
                                         Online Számla adatszolgáltatás beépítve.
@@ -8161,7 +8277,7 @@
                             </li>
                             <li class="flex gap-4 py-5 first:pt-0 last:pb-0">
                                 <span
-                                    class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-surface"
+                                    class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-surface dark:bg-brand"
                                     ><svg
                                         xmlns="http://www.w3.org/2000/svg"
                                         width="24"
@@ -8185,7 +8301,7 @@
                                         Adatvédelem (GDPR)
                                     </h3>
                                     <p
-                                        class="mt-1 leading-relaxed text-foreground/75"
+                                        class="mt-1 leading-relaxed text-brand-ink-muted"
                                     >
                                         Az adatkezelés a GDPR szerint történik;
                                         minden bolt adata elkülönítve, csak a
@@ -8195,7 +8311,7 @@
                             </li>
                             <li class="flex gap-4 py-5 first:pt-0 last:pb-0">
                                 <span
-                                    class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-surface"
+                                    class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-surface dark:bg-brand"
                                     ><svg
                                         xmlns="http://www.w3.org/2000/svg"
                                         width="24"
@@ -8230,7 +8346,7 @@
                                         Mentés és visszaállítás
                                     </h3>
                                     <p
-                                        class="mt-1 leading-relaxed text-foreground/75"
+                                        class="mt-1 leading-relaxed text-brand-ink-muted"
                                     >
                                         Rendszeres adatmentés, kipróbált
                                         visszaállítással.
@@ -8239,7 +8355,7 @@
                             </li>
                             <li class="flex gap-4 py-5 first:pt-0 last:pb-0">
                                 <span
-                                    class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-surface"
+                                    class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-surface dark:bg-brand"
                                     ><svg
                                         xmlns="http://www.w3.org/2000/svg"
                                         width="24"
@@ -8264,7 +8380,7 @@
                                         Több felhasználó, jogosultságokkal
                                     </h3>
                                     <p
-                                        class="mt-1 leading-relaxed text-foreground/75"
+                                        class="mt-1 leading-relaxed text-brand-ink-muted"
                                     >
                                         A pénztáros a kasszát látja, a vezető a
                                         riportokat is: mindenki csak azt, amihez
@@ -8278,10 +8394,10 @@
                 <section
                     id="contact"
                     aria-labelledby="contact-title"
-                    class="scroll-mt-4 px-4 pt-20 sm:px-6 lg:pt-28"
+                    class="scroll-mt-4 px-4 pt-24 sm:px-6 lg:pt-32"
                 >
                     <div
-                        class="relative mx-auto w-full max-w-6xl overflow-hidden rounded-[2rem] bg-brand-tint p-6 sm:p-10 lg:p-14"
+                        class="relative mx-auto w-full max-w-6xl overflow-hidden rounded-3xl bg-brand-tint p-6 sm:p-10 lg:p-14"
                     >
                         <svg
                             viewBox="0 0 200 200"
@@ -8319,22 +8435,22 @@
                                 Nézd meg a saját boltodon.
                             </h2>
                             <p
-                                class="mt-4 text-lg text-pretty text-foreground/80"
+                                class="mt-4 text-lg text-pretty text-brand-ink-muted"
                             >
                                 Indíts 14 napos próbát, vagy írj nekünk, és
                                 megmutatjuk, hogyan működne nálad.
                             </p>
                             <p class="mt-6">
-                                <span class="text-foreground/80">E-mail:</span
+                                <span class="text-brand-ink-muted">E-mail:</span
                                 ><a
                                     href="mailto:contact@zsoltacsai.com"
-                                    class="ml-1 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
+                                    class="ml-1 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-brand-ink focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
                                     >contact@zsoltacsai.com</a
                                 >
                             </p>
                             <div class="mt-8 flex flex-col gap-3 sm:flex-row">
                                 <a
-                                    class="[&amp;_svg]:size-4 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-brand px-6 text-sm font-medium whitespace-nowrap text-brand-foreground transition-colors outline-none hover:bg-brand/90 focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
+                                    class="[&amp;_svg]:size-4 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-accent px-5 text-sm font-semibold whitespace-nowrap text-brand-accent-foreground transition-colors outline-none hover:bg-brand-accent-soft focus-visible:ring-2 focus-visible:ring-brand-ink focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
                                     href="#"
                                     >14 napos próba
                                     <svg
@@ -8354,7 +8470,7 @@
                                         <path d="m12 5 7 7-7 7"></path></svg></a
                                 ><a
                                     href="mailto:contact@zsoltacsai.com"
-                                    class="[&amp;_svg]:size-4 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-brand-card px-6 text-sm font-medium whitespace-nowrap text-foreground transition-colors outline-none hover:bg-brand-surface focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
+                                    class="[&amp;_svg]:size-4 inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold whitespace-nowrap text-brand-foreground transition-colors outline-none hover:bg-brand-panel focus-visible:ring-2 focus-visible:ring-brand-ink focus-visible:ring-offset-2 focus-visible:ring-offset-brand-surface"
                                     ><svg
                                         xmlns="http://www.w3.org/2000/svg"
                                         width="24"
@@ -8386,9 +8502,9 @@
                     </div>
                 </section>
             </main>
-            <footer class="px-4 pt-20 pb-4 sm:px-6 lg:pt-28">
+            <footer class="px-4 pt-24 pb-4 sm:px-6 lg:pt-32">
                 <div
-                    class="mx-auto flex w-full max-w-6xl flex-col gap-6 rounded-[2rem] bg-brand px-6 py-8 text-sm text-brand-foreground/75 sm:px-10 md:flex-row md:items-center md:justify-between"
+                    class="mx-auto flex w-full max-w-6xl flex-col gap-6 rounded-3xl bg-brand px-6 py-8 text-sm text-brand-foreground-muted sm:px-10 md:flex-row md:items-center md:justify-between dark:border dark:border-brand-line"
                 >
                     <div class="flex items-center gap-3">
                         <span
@@ -8423,10 +8539,10 @@
                         ></span>
                         <div>
                             <p class="font-medium text-brand-foreground">
-                                FountainTrade
+                                FountainDesk
                             </p>
                             <p class="mt-0.5">
-                                © 2026 Fountainbridge. A FountainTrade a
+                                © 2026 Fountainbridge. A FountainDesk a
                                 Fountainbridge terméke.
                             </p>
                         </div>
@@ -8436,16 +8552,11 @@
                         class="flex flex-wrap gap-x-6 gap-y-2"
                     >
                         <li>
-                            ÁSZF
-                            <span class="text-brand-foreground/60">
-                                (hamarosan)
-                            </span>
+                            ÁSZF <span class="opacity-80"> (hamarosan) </span>
                         </li>
                         <li>
                             Adatkezelési tájékoztató
-                            <span class="text-brand-foreground/60">
-                                (hamarosan)
-                            </span>
+                            <span class="opacity-80"> (hamarosan) </span>
                         </li>
                     </ul>
                 </div>
