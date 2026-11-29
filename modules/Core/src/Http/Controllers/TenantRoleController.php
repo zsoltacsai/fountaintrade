@@ -68,12 +68,14 @@ final readonly class TenantRoleController
         return response()->json(['role' => $this->serialize($updated, $actor)]);
     }
 
-    public function destroy(int $role): JsonResponse
+    public function destroy(Request $request, int $role): JsonResponse
     {
         Gate::authorize('core.roles.manage');
 
-        $this->attempt(function () use ($role): bool {
-            $this->customRoles->delete($this->customRoles->find($role));
+        $actor = $this->actor($request);
+
+        $this->attempt(function () use ($actor, $role): bool {
+            $this->customRoles->delete($actor, $this->customRoles->find($role));
 
             return true;
         });

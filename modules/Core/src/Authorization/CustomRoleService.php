@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Authorization;
 
 use App\Models\User;
+use FountainTrade\Core\Contracts\Audit\AuditEntry;
+use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
@@ -22,6 +24,7 @@ final readonly class CustomRoleService
         private PermissionCatalog $catalog,
         private ConnectionInterface $database,
         private Container $container,
+        private AuditLog $audit,
     ) {}
 
     public function find(int $roleId): Role
@@ -50,7 +53,7 @@ final readonly class CustomRoleService
 
         $this->assertNameIsFree($tenantId, $name);
 
-        return $this->database->transaction(function () use ($tenantId, $name, $permissions): Role {
+        $role = $this->database->transaction(function () use ($tenantId, $name, $permissions): Role {
             $role = Role::query()->create([
                 'tenant_id' => $tenantId,
                 'name' => $name,
@@ -62,6 +65,17 @@ final readonly class CustomRoleService
 
             return $role->load('permissions');
         });
+
+        $this->audit->record(new AuditEntry(
+            action: 'role.created',
+            tenantId: $tenantId,
+            actorId: $actor->id,
+            subjectType: 'role',
+            subjectId: $role->id,
+            context: ['name' => $role->name, 'permissions' => $permissions],
+        ));
+
+        return $role;
     }
 
     /**
@@ -78,17 +92,35 @@ final readonly class CustomRoleService
             $this->assertNameIsFree($tenantId, $name);
         }
 
-        return $this->database->transaction(function () use ($role, $name, $permissions): Role {
+        $previousName = $role->name;
+
+        $updated = $this->database->transaction(function () use ($role, $name, $permissions): Role {
             $role->forceFill(['name' => $name])->save();
             $role->syncPermissions($permissions);
             $this->permissions()->forget();
 
             return $role->load('permissions');
         });
+
+        $this->audit->record(new AuditEntry(
+            action: 'role.updated',
+            tenantId: $tenantId,
+            actorId: $actor->id,
+            subjectType: 'role',
+            subjectId: $updated->id,
+            context: [
+                'previous_name' => $previousName,
+                'name' => $updated->name,
+                'permissions' => $permissions,
+            ],
+        ));
+
+        return $updated;
     }
 
-    public function delete(Role $role): void
+    public function delete(User $actor, Role $role): void
     {
+        $tenantId = $this->currentTenantId();
         $role = $this->find($role->id);
 
         $assigned = $this->database->table('core_model_has_roles')->where('role_id', $role->id)->exists();
@@ -97,8 +129,20 @@ final readonly class CustomRoleService
             throw ValidationException::withMessages(['role' => [__('core::roles.errors.role_in_use')]]);
         }
 
+        $roleId = $role->id;
+        $roleName = $role->name;
+
         $role->delete();
         $this->permissions()->forget();
+
+        $this->audit->record(new AuditEntry(
+            action: 'role.deleted',
+            tenantId: $tenantId,
+            actorId: $actor->id,
+            subjectType: 'role',
+            subjectId: $roleId,
+            context: ['name' => $roleName],
+        ));
     }
 
     private function validName(string $name): string
