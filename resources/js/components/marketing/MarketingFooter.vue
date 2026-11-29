@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
 import MarketingLogo from '@/components/marketing/MarketingLogo.vue';
 import { siteDomain } from '@/components/marketing/marketing';
+import { useConsent } from '@/composables/useConsent';
 import { useI18n } from '@/composables/useI18n';
+import { privacy } from '@/routes';
 
 const { t } = useI18n();
+const { open } = useConsent();
 
 const year = new Date().getFullYear();
-
-const legalDocuments = ['welcome.footer.terms', 'welcome.footer.privacy'];
 </script>
 
 <template>
@@ -32,11 +34,28 @@ const legalDocuments = ['welcome.footer.terms', 'welcome.footer.privacy'];
             </div>
             <ul
                 :aria-label="t('welcome.footer.legal')"
-                class="flex flex-wrap gap-x-6 gap-y-2"
+                class="flex flex-wrap items-center gap-x-6 gap-y-2"
             >
-                <li v-for="document in legalDocuments" :key="document">
-                    {{ t(document) }}
+                <li>
+                    {{ t('welcome.footer.terms') }}
                     <span>({{ t('welcome.footer.coming_soon') }})</span>
+                </li>
+                <li>
+                    <Link
+                        :href="privacy()"
+                        class="underline-offset-4 hover:text-brand-ink hover:underline"
+                    >
+                        {{ t('welcome.footer.privacy') }}
+                    </Link>
+                </li>
+                <li>
+                    <button
+                        type="button"
+                        class="underline-offset-4 hover:text-brand-ink hover:underline"
+                        @click="open()"
+                    >
+                        {{ t('welcome.cookies.settings_link') }}
+                    </button>
                 </li>
             </ul>
         </div>
