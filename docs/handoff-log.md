@@ -4,6 +4,34 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, Claude (T3 Code, GLM), 1.5: regisztráció országgal és a 6. pont mezőivel, NAV-adószám előtöltés
+- Készült (`feature/1.5-registration` ág, részletek: `modules/Core/AGENTS.md`, Core `CHANGELOG.md`):
+  - Migrációk: `core_tenant_profiles` (a terv 6. pontjának vállalkozási és számlázási mezői, `tenant_id` egyedi FK) és a `users` regisztrációs oszlopai (`phone`, `timezone`, ÁSZF/adatvédelem elfogadás időbélyeggel és verzióval, hírlevél-hozzájárulás; `INSTANT`).
+  - `TenantRegistration` szerződés + `TenantRegistrationService`: ország-függő normalizálás és validáció (magyar adószám `12345678-1-23`, magyar bankszámla, statisztikai számjel; más országnál a `core_countries` `tax_id_format`/`address_format` mintái; `group_tax_number` és `statistical_code` más országnél elutasítva, `KATA` tiltva), majd egy tranzakcióban `User` + `Tenant` (ország szerinti deviza és bérlőnyelv) + `TenantProfile` + aktív tagság + `Owner` szerep; `TenantCreated` esemény; `activateSession` az egyetlen bérlőt automatikusan kiválasztja (1.4 `TenantSelector`).
+  - `TaxpayerLookup` szerződés + `NavTaxpayerLookup`: NAV Online Számla `queryTaxpayer`, technikai felhasználó a `config/services.php` `nav` kulcsból (`.env.example`, `compose.prod.yaml` kiegészítve); `found`/`not_found`/`not_configured`/`unavailable` státuszok lefordított üzenettel, a titok nem kerül naplóba vagy válaszba.
+  - `POST /register/taxpayer-lookup` vendég-útvonal (`guest`, `throttle:taxpayer-lookup` 10/perc IP-nként), `TaxpayerLookupController` + `TaxpayerLookupRequest`.
+  - Jogi verziók: `core_tenancy.legal.terms_version` / `privacy_version` (`modules/Core/config/tenancy.php`, alap `2026-11`).
+  - Fortify: `CreateNewUser` a `TenantRegistration` szerződést hívja; `RegisterResponse` a munkamenet-aktiválást végzi; `Register.vue`: ország-lépés (HU alapértelmezett, magyar-specifikus mezők elrejtése), NAV-előtöltés a végpontról, jogi elfogadás mezők.
+  - Fordítások: `core::registration` (en, hu) és `lang/{en,hu}/validation.php` új kulcsai.
+  - Tesztek: `TenantRegistrationTest` (16: magyar és `DE` regisztráció, `Tenant` + `User` + `Owner` + jogi elfogadás + automatikus bérlőválasztás, érvénytelen adatok elutasítása rekord nélkül, 2FA csak e-mail megerősítés után, profil bérlő-elkülönítés), `NavTaxpayerLookupTest` (6: kontraktus-feloldás, nem konfigurált technikai felhasználó kérés nélkül, sikeres előtöltés, nem létező adószám, hálózati hiba titok nélkül, formátum- és rate limit); a `RegistrationTest`, `RateLimitTest`, `CsrfProtectionTest`, `OwnerTwoFactorTest` bővítve.
+- Döntések, feltevések:
+  - A cégadatok `core_tenant_profiles` táblába kerültek (`tenants` bővítése helyett): a `tenants` marad a bérlőtörzs, a 6. pont mezői egy 1:1 profilban; expand migráció.
+  - A jogi elfogadás a `users`-en van (`terms_accepted_at` + `terms_version` stb.), nem külön naplótáblában; a verziók konfigurációból jönnek. `core_consent_logs` tábla (terv 6. pont, „opcionális”) nem készült.
+  - A NAV-lekérdezés végpontja vendégeknek elérhető (a regisztrációs űrlapról hívják), IP-nként 10/perc rate limittel; a 429 a szabványos rate-limit válasz.
+  - A NAV `queryTaxpayer` XML kérése/válasza a v3 API névterei alapján kézzel állított XML-lel; a valós NAV-végponttal nem próbáltuk ki, csak `Http::fake()`-kel.
+- Kipróbálva:
+  - `docker compose run --rm test` (új + módosított tesztek szűkítve): `TenantRegistrationTest` + `NavTaxpayerLookupTest` 22 teszt, 199 assertion; `RegistrationTest` + `RateLimitTest` + `CsrfProtectionTest` + `OwnerTwoFactorTest` 24 teszt, 389 assertion – zöld.
+  - Teljes helyi CI (`docker compose run --rm -T ci`): Pint, `ft:i18n:check`, PHPStan + phpat (a `RegisterResponse` redundáns `instanceof` és a `NavTaxpayerLookup` DOM-típus-jegyzet hibák javítása után 0 hiba), 700 PHP-teszt (3396 assertion), `vite build` + `vp check` + `vue-tsc`, shellcheck + 89 bats-eset – zöld. A `compat` a CI konténerből worktree miatt kimaradt.
+  - `bash scripts/ci-compat.sh` a gazdagépről (Git for Windows bash, a WSL-git a Windows worktree `.git` fájlját nem értette): az előző kiadás (`4aab88d`) füsttesztje és 655 tesztje (2898 assertion) zöld az új sémán; nincs új contract-migráció.
+  - MariaDB: `migrate:rollback --step=2` → `migrate` a két új migráción hibátlan; a friss sémáról a tesztkészlet `RefreshDatabase`-je igazolja.
+- Nincs kipróbálva:
+  - valódi NAV `queryTaxpayer` hívás (a NAV technikai felhasználó nincs konfigurálva; csak `Http::fake()`);
+  - a regisztrációs űrlap böngészős végponttól végpontig próba (Playwright nincs a CI-ben; a `Register.vue` átalakítása csak build- és típus-ellenőrzésen ment át);
+  - GitHub Actions `CI Gate` (a PR után);
+  - valódi kék-zöld telepítés az új migrációkkal.
+- Szerződésváltozás (DoD P15 kivétel): új `Contracts\Tenancy\` szerződések (`TenantRegistration`, `TaxpayerLookup`, `TaxpayerData`, `TaxpayerLookupResult`, `TaxpayerLookupStatus`) és enumok (`CompanyType`, `PaymentMethod`, `VatStatus`); új közös esemény `Events\TenantCreated`; új rate limiter `taxpayer-lookup`. A `Contracts` interfészek, a `ModuleBoundaries.php` és a `phpstan.neon` változatlan.
+- Következő: PR `CI Gate`, QA-review; a regisztrációs űrlap böngészős E2E; 1.8 Entitlements / 1.9 audit.
+
 ### 2026-11-29, Claude, 1.4: bérlőválasztás belépés után, több bérlős felhasználó
 - Készült (részletek: `ft-tenancy` skill „Bérlőválasztás”, `modules/Core/AGENTS.md`):
   - `TenantSelector` + `ResolveSelectedTenant` (`web` csoport, a prioritási listában a `StartSession` után, így a `feature:`, az `auth` és a route-modellkötés előtt): a munkamenet `core.tenant` kulcsa (bérlő + választásonként új kulcs); minden kérésnél újraellenőrzött aktív tagság és bérlő-állapot (`active`/`trial`, nem törölt); érvénytelennél törlés, egyetlen választható bérlőnél automatikus választás. Belépéskor (`Login`) a választás törlődik.
