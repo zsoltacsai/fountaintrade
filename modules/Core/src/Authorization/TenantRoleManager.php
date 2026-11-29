@@ -19,6 +19,7 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\JoinClause;
 
 final readonly class TenantRoleManager
 {
@@ -178,7 +179,9 @@ final readonly class TenantRoleManager
         }
 
         $this->dispatch($this->database->transaction(function () use ($tenantId, $actor, $target, $role): array {
-            $this->assertNotLastOwner($tenantId, $target);
+            $owners = $this->lockOwnersAndMembership($tenantId, $actor, $target);
+            $this->assertOwnerManagedByOwner($owners, $actor, $target);
+            $this->assertNotLastOwner($owners, $target);
 
             return $this->replaceRoles($tenantId, $target, $role, $actor);
         }));
@@ -195,7 +198,9 @@ final readonly class TenantRoleManager
         }
 
         $this->dispatch($this->database->transaction(function () use ($tenantId, $actor, $target): array {
-            $this->assertNotLastOwner($tenantId, $target);
+            $owners = $this->lockOwnersAndMembership($tenantId, $actor, $target);
+            $this->assertOwnerManagedByOwner($owners, $actor, $target);
+            $this->assertNotLastOwner($owners, $target);
 
             $previous = $this->assignedRoles($tenantId, $target);
             $this->detachRoles($tenantId, $target);
@@ -235,6 +240,16 @@ final readonly class TenantRoleManager
         }
 
         $this->dispatch($this->database->transaction(function () use ($tenantId, $actor, $target, $ownerRole, $actorRole): array {
+            $owners = $this->lockOwnersAndMembership($tenantId, $actor, $target);
+
+            if (! in_array($actor->id, $owners, true)) {
+                throw RoleAssignmentException::ownerOnly();
+            }
+
+            if (in_array($target->id, $owners, true)) {
+                throw RoleAssignmentException::alreadyOwner();
+            }
+
             $events = $this->replaceRoles($tenantId, $target, $ownerRole, $actor);
 
             if ($actorRole instanceof Role) {
@@ -352,16 +367,15 @@ final readonly class TenantRoleManager
             ->get();
     }
 
-    private function assertNotLastOwner(int $tenantId, User $target): void
+    /**
+     * @return list<int>
+     */
+    private function lockOwnersAndMembership(int $tenantId, User $actor, User $target): array
     {
         $ownerRoleId = Role::query()->system()->where('name', SystemRole::Owner->value)->value('id');
 
-        if ($ownerRoleId === null) {
-            return;
-        }
-
-        $owners = $this->database->table('core_model_has_roles')
-            ->join('core_tenant_user', static function ($join): void {
+        $owners = $ownerRoleId === null ? [] : $this->database->table('core_model_has_roles')
+            ->join('core_tenant_user', static function (JoinClause $join): void {
                 $join->on('core_tenant_user.user_id', '=', 'core_model_has_roles.model_id')
                     ->on('core_tenant_user.tenant_id', '=', 'core_model_has_roles.tenant_id');
             })
@@ -369,11 +383,48 @@ final readonly class TenantRoleManager
             ->where('core_model_has_roles.role_id', $ownerRoleId)
             ->where('core_model_has_roles.model_type', $target->getMorphClass())
             ->where('core_tenant_user.status', TenantMembershipStatus::Active->value)
+            ->orderBy('core_model_has_roles.model_id')
             ->lockForUpdate()
             ->pluck('core_model_has_roles.model_id')
             ->map(static fn (mixed $id): int => (int) $id)
+            ->values()
             ->all();
 
+        $memberIds = array_values(array_unique([$actor->id, $target->id]));
+        sort($memberIds);
+
+        $locked = TenantUser::query()
+            ->where('tenant_id', $tenantId)
+            ->whereIn('user_id', $memberIds)
+            ->orderBy('user_id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('user_id');
+
+        $targetMembership = $locked->get($target->id);
+
+        if (! $targetMembership instanceof TenantUser || $targetMembership->status !== TenantMembershipStatus::Active) {
+            throw RoleAssignmentException::notAMember();
+        }
+
+        return array_values($owners);
+    }
+
+    /**
+     * @param  list<int>  $owners
+     */
+    private function assertOwnerManagedByOwner(array $owners, User $actor, User $target): void
+    {
+        if (in_array($target->id, $owners, true) && ! in_array($actor->id, $owners, true)) {
+            throw RoleAssignmentException::memberNotManageable();
+        }
+    }
+
+    /**
+     * @param  list<int>  $owners
+     */
+    private function assertNotLastOwner(array $owners, User $target): void
+    {
         if (in_array($target->id, $owners, true) && count($owners) <= 1) {
             throw RoleAssignmentException::lastOwner();
         }
@@ -381,15 +432,18 @@ final readonly class TenantRoleManager
 
     private function assertActiveMember(int $tenantId, User $target): void
     {
-        $isMember = TenantUser::query()
-            ->where('tenant_id', $tenantId)
-            ->where('user_id', $target->id)
-            ->where('status', TenantMembershipStatus::Active->value)
-            ->exists();
-
-        if (! $isMember) {
+        if (! $this->isActiveMember($tenantId, $target)) {
             throw RoleAssignmentException::notAMember();
         }
+    }
+
+    public function isActiveMember(int $tenantId, User $user): bool
+    {
+        return TenantUser::query()
+            ->where('tenant_id', $tenantId)
+            ->where('user_id', $user->id)
+            ->where('status', TenantMembershipStatus::Active->value)
+            ->exists();
     }
 
     private function currentTenantId(): int
