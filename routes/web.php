@@ -37,4 +37,5 @@ Route::middleware(['auth', 'verified', 'tenant'])
         Route::get('/', DashboardController::class)->name('dashboard');
     });
 
+require __DIR__.'/admin.php';
 require __DIR__.'/settings.php';

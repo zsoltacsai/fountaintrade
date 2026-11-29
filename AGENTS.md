@@ -87,6 +87,11 @@ compose.yaml          helyi fejlesztés és teszt
 compose.prod.yaml     éles környezet (váz)
 ```
 
+## Platform admin
+
+- Az `/admin` felület a platform üzemeltetőjének: bérlők, csomagok, modulok, rendszerállapot. Hozzáférés: `config/platform.php` `admins` listája (env `PLATFORM_ADMINS`, vesszővel elválasztott e-mail-címek, megerősített e-mail kötelező), a `PlatformAdministration` szerződésen és a `platform` / `platform.2fa` middleware-en át; 2FA nélkül a fiók biztonsági oldalára irányít.
+- A felület egyelőre az `app/` rétegben él; a későbbi Admin modul ugyanezekre a szerződésekre épül.
+
 ## Belépési pontok
 
 - `GET /` – a nyilvános website (`Welcome.vue`, `home` útvonalnév). Belépés nélkül is elérhető, ez a marketing felület helye.

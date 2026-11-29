@@ -1,0 +1,143 @@
+<script setup lang="ts">
+import { Head, Link } from '@inertiajs/vue3';
+import { useI18n } from '@/composables/useI18n';
+
+type Stats = {
+    tenants: {
+        total: number;
+        active: number;
+        trial: number;
+        suspended: number;
+    };
+    users: number;
+    plans: number;
+    plans_used: Record<string, number>;
+};
+
+defineProps<{
+    stats: Stats;
+    checks: Record<string, boolean>;
+}>();
+
+const { t } = useI18n();
+</script>
+
+<template>
+    <Head :title="t('admin.dashboard.title')" />
+
+    <div class="flex flex-col gap-6 p-6">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-semibold tracking-tight">
+                    {{ t('admin.dashboard.title') }}
+                </h1>
+                <p class="mt-1 text-sm text-muted-foreground">
+                    {{ t('admin.dashboard.description') }}
+                </p>
+            </div>
+            <div class="flex gap-2 text-sm">
+                <Link
+                    href="/admin/tenants"
+                    class="rounded-lg border px-3 py-1.5 hover:bg-muted"
+                >
+                    {{ t('admin.nav.tenants') }}
+                </Link>
+                <Link
+                    href="/admin/plans"
+                    class="rounded-lg border px-3 py-1.5 hover:bg-muted"
+                >
+                    {{ t('admin.nav.plans') }}
+                </Link>
+                <Link
+                    href="/admin/system"
+                    class="rounded-lg border px-3 py-1.5 hover:bg-muted"
+                >
+                    {{ t('admin.nav.system') }}
+                </Link>
+            </div>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="rounded-xl border p-4">
+                <p class="text-sm text-muted-foreground">
+                    {{ t('admin.stats.tenants') }}
+                </p>
+                <p class="mt-1 text-3xl font-semibold">
+                    {{ stats.tenants.total }}
+                </p>
+                <p class="mt-1 text-xs text-muted-foreground">
+                    {{ t('admin.stats.active') }}: {{ stats.tenants.active }} ·
+                    {{ t('admin.stats.trial') }}: {{ stats.tenants.trial }} ·
+                    {{ t('admin.stats.suspended') }}:
+                    {{ stats.tenants.suspended }}
+                </p>
+            </div>
+            <div class="rounded-xl border p-4">
+                <p class="text-sm text-muted-foreground">
+                    {{ t('admin.stats.users') }}
+                </p>
+                <p class="mt-1 text-3xl font-semibold">{{ stats.users }}</p>
+            </div>
+            <div class="rounded-xl border p-4">
+                <p class="text-sm text-muted-foreground">
+                    {{ t('admin.stats.plans') }}
+                </p>
+                <p class="mt-1 text-3xl font-semibold">{{ stats.plans }}</p>
+            </div>
+            <div class="rounded-xl border p-4">
+                <p class="text-sm text-muted-foreground">
+                    {{ t('admin.stats.health') }}
+                </p>
+                <p class="mt-1 text-3xl font-semibold">
+                    {{ Object.values(checks).every(Boolean) ? 'OK' : '!' }}
+                </p>
+            </div>
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-2">
+            <div class="rounded-xl border p-4">
+                <h2 class="text-sm font-semibold">
+                    {{ t('admin.stats.plan_distribution') }}
+                </h2>
+                <ul class="mt-2 space-y-1 text-sm">
+                    <li
+                        v-for="(count, plan) in stats.plans_used"
+                        :key="plan"
+                        class="flex justify-between"
+                    >
+                        <span class="font-mono text-xs">{{ plan }}</span>
+                        <span>{{ count }}</span>
+                    </li>
+                    <li
+                        v-if="Object.keys(stats.plans_used).length === 0"
+                        class="text-muted-foreground"
+                    >
+                        {{ t('admin.stats.no_subscriptions') }}
+                    </li>
+                </ul>
+            </div>
+
+            <div class="rounded-xl border p-4">
+                <h2 class="text-sm font-semibold">
+                    {{ t('admin.stats.checks') }}
+                </h2>
+                <ul class="mt-2 space-y-1 text-sm">
+                    <li
+                        v-for="(passed, name) in checks"
+                        :key="name"
+                        class="flex items-center justify-between"
+                    >
+                        <span class="font-mono text-xs">{{ name }}</span>
+                        <span
+                            :class="
+                                passed ? 'text-emerald-600' : 'text-red-600'
+                            "
+                        >
+                            {{ passed ? 'ok' : 'fail' }}
+                        </span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</template>

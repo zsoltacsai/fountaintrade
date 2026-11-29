@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Authorization\ConfiguredPlatformAdministration;
 use App\Deploy\ContractMigrationGate;
 use App\Deploy\ContractPhase;
 use App\Exceptions\ErrorReference;
@@ -15,6 +16,7 @@ use App\Health\Checks\StorageCheck;
 use App\Health\ReadinessProbe;
 use App\Security\ProductionConfigurationGuard;
 use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Events\MigrationStarted;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -33,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(ErrorReference::class);
+        $this->app->singleton(PlatformAdministration::class, ConfiguredPlatformAdministration::class);
         $this->app->singleton(ContractPhase::class);
 
         $this->app->bind(ReadinessProbe::class, fn (Application $app): ReadinessProbe => new ReadinessProbe([

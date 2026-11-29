@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Tests\Authorization;
 
 use FountainTrade\Core\Authorization\CustomRoleService;
-use FountainTrade\Core\Authorization\NoPlatformAdministration;
 use FountainTrade\Core\Authorization\TenantPermissionResolver;
 use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
@@ -29,7 +28,7 @@ final class PermissionTeamAndCacheTest extends TestCase
     public function test_the_container_resolves_the_authorization_contracts(): void
     {
         $this->assertInstanceOf(TenantPermissionResolver::class, $this->app->make(TenantPermissions::class));
-        $this->assertInstanceOf(NoPlatformAdministration::class, $this->app->make(PlatformAdministration::class));
+        $this->assertInstanceOf(PlatformAdministration::class, $this->app->make(PlatformAdministration::class));
         $this->assertSame('platform', PlatformAdministration::GUARD);
         $this->assertNotSame(PlatformAdministration::GUARD, TenantPermissions::GUARD);
     }

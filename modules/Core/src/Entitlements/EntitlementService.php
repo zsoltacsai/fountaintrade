@@ -543,6 +543,25 @@ final class EntitlementService implements Entitlements
         return $this->resolveCurrent()['addons'];
     }
 
+    /**
+     * @return array<string, bool>
+     */
+    public function moduleOverridesFor(int|string $tenantId): array
+    {
+        $overrides = [];
+
+        $records = TenantModule::query()
+            ->withoutGlobalScopes()
+            ->where('tenant_id', (int) $tenantId)
+            ->get();
+
+        foreach ($records as $record) {
+            $overrides[$record->module] = $record->enabled;
+        }
+
+        return $overrides;
+    }
+
     public function enabledModules(): array
     {
         $modules = array_keys(array_filter($this->resolveCurrent()['modules']));
