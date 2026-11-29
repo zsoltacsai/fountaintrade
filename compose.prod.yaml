@@ -1,5 +1,5 @@
 x-app-environment: &app-environment
-    APP_NAME: FountainTrade
+    APP_NAME: FountainDesk
     APP_ENV: production
     APP_DEBUG: "false"
     APP_KEY: "${APP_KEY:?APP_KEY is required}"
