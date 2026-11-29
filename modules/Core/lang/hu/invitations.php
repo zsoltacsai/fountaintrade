@@ -46,5 +46,6 @@ return [
         'email_mismatch' => 'Ez a meghívó egy másik e-mail-címre szól.',
         'authentication_required' => 'A meghívó elfogadásához jelentkezz be a meghívott e-mail-címmel.',
         'role_unavailable' => 'A meghívóban szereplő szerepkör már nem létezik. Kérj új meghívót.',
+        'inviter_no_longer_allowed' => 'Ez a meghívó már nem érvényes, mert a küldője már nem adhatja ezt a szerepkört. Kérj új meghívót.',
     ],
 ];

@@ -173,6 +173,14 @@ final readonly class TenantInvitationService
                     throw InvitationException::roleUnavailable();
                 }
 
+                $inviter = User::query()->find($invitation->invited_by);
+
+                if (! $inviter instanceof User
+                    || ! $this->roles->isActiveMember($tenant->id, $inviter)
+                    || ! $this->roles->canAssign($inviter, $role)) {
+                    throw InvitationException::inviterNoLongerAllowed();
+                }
+
                 $tenant->users()->syncWithoutDetaching([
                     $user->id => [
                         'status' => TenantMembershipStatus::Active->value,
@@ -180,7 +188,7 @@ final readonly class TenantInvitationService
                     ],
                 ]);
 
-                $this->roles->assign($user, $role, User::query()->find($invitation->invited_by));
+                $this->roles->assign($user, $role, $inviter);
 
                 $invitation->forceFill(['accepted_at' => now()])->save();
             });

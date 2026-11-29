@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Tests\Tenancy;
 
 use App\Models\User;
+use FountainTrade\Core\Authorization\TenantRoleManager;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
@@ -339,6 +340,62 @@ final class TenantInvitationTest extends TestCase
         $this->postJson(route('invitations.accept', ['token' => $rawToken]), [])
             ->assertTooManyRequests()
             ->assertHeader('Retry-After');
+    }
+
+    public function test_an_invitation_is_invalid_once_the_inviter_can_no_longer_grant_its_role(): void
+    {
+        Mail::fake();
+
+        $tenant = Tenant::create(['name' => 'Demotion Store']);
+        $owner = $this->createMember($tenant);
+        $manager = $this->createMember($tenant, 'manager@example.test', SystemRole::Manager);
+        $context = $this->app->make(ManagesTenantContext::class);
+
+        $context->set($tenant->id);
+        $this->actingAs($manager)
+            ->postJson(route('core.invitations.store'), ['email' => 'deputy@example.test', 'role' => 'manager'])
+            ->assertCreated();
+        $rawToken = $this->extractTokenFromSentMail('deputy@example.test');
+
+        $this->app->make(TenantRoleManager::class)->changeRole($owner, $manager, 'cashier');
+
+        $context->clear();
+        $this->app['auth']->forgetGuards();
+
+        $this->postJson(route('invitations.accept', ['token' => $rawToken]), [
+            'name' => 'Deputy',
+            'password' => 'StrongPass123!',
+            'password_confirmation' => 'StrongPass123!',
+        ])->assertStatus(410)->assertJsonPath('message', __('core::invitations.errors.inviter_no_longer_allowed'));
+
+        $this->assertFalse(User::query()->where('email', 'deputy@example.test')->exists());
+        $this->assertNull(TenantInvitation::withoutTenantScope()->where('email', 'deputy@example.test')->value('accepted_at'));
+    }
+
+    public function test_an_invitation_is_invalid_once_the_inviter_left_the_tenant(): void
+    {
+        Mail::fake();
+
+        $tenant = Tenant::create(['name' => 'Leaver Store']);
+        $owner = $this->createMember($tenant);
+        $manager = $this->createMember($tenant, 'leaver@example.test', SystemRole::Manager);
+        $invitee = User::factory()->create(['email' => 'cashier@example.test']);
+        $context = $this->app->make(ManagesTenantContext::class);
+
+        $context->set($tenant->id);
+        $this->actingAs($manager)
+            ->postJson(route('core.invitations.store'), ['email' => 'cashier@example.test', 'role' => 'cashier'])
+            ->assertCreated();
+        $rawToken = $this->extractTokenFromSentMail('cashier@example.test');
+
+        $this->app->make(TenantRoleManager::class)->removeMember($owner, $manager);
+        $context->clear();
+
+        $this->actingAs($invitee)
+            ->postJson(route('invitations.accept', ['token' => $rawToken]))
+            ->assertStatus(410);
+
+        $this->assertFalse(TenantUser::query()->where('tenant_id', $tenant->id)->where('user_id', $invitee->id)->exists());
     }
 
     public function test_nobody_can_invite_with_the_owner_role(): void

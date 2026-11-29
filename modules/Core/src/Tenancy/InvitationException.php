@@ -46,6 +46,11 @@ final class InvitationException extends RuntimeException
         return new self(410, 'core::invitations.errors.role_unavailable', 'The invited role no longer exists.');
     }
 
+    public static function inviterNoLongerAllowed(): self
+    {
+        return new self(410, 'core::invitations.errors.inviter_no_longer_allowed', 'The inviter can no longer grant the invited role.');
+    }
+
     public function statusCode(): int
     {
         return $this->statusCode;

@@ -46,5 +46,6 @@ return [
         'email_mismatch' => 'This invitation was sent to a different email address.',
         'authentication_required' => 'Please log in with the invited email address to accept this invitation.',
         'role_unavailable' => 'The role in this invitation no longer exists. Ask for a new invitation.',
+        'inviter_no_longer_allowed' => 'This invitation is no longer valid because the person who sent it can no longer give this role. Ask for a new invitation.',
     ],
 ];
