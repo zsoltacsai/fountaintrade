@@ -4,6 +4,34 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, Claude, 1.3 QA-review javítások (PR #18)
+- Forrás: a QA-review (OpenCode DeepSeek) öt pontja; kritikus hiba nem volt.
+- Készült:
+  1. **Jogosultság megszüntetése a contract-szabály szerint.** A `module.json` jogosultság-definíciója `unused_since` mezőt kaphat (`ModulePermission::$unusedSince`, `isRetired()`).
+     - A jelölt jogosultságot a `ft:permissions:sync` nem hozza létre és nem osztja ki, a `TenantPermissions` nem ismeri, és a mátrixból is kikerül.
+     - Új `ft:permissions:prune` (`--installed`, `--rollback-target`, illetve éles környezeten kívül `--all`): csak azt a jelölt jogosultságot törli, amelyre a `ContractPolicy` (`release-manifest.json`, N+2 ablak) `due`-t ad. A többit megtartja és kiírja; a jelöletlen, már nem deklarált jogosultságot soha nem törli, csak jelzi.
+     - A `ft:migrate --contract` a `deploy.contract_commands` lépéseként ugyanazokkal a verziókkal futtatja (a Core veszi fel), `--check` módban nem.
+     - A `ft:permissions:sync --prune/--force` megszűnt. A rendszer-szerep alapkiosztását a prune nem szűkíti: szűkítéshez új kulcs kell, a régit jelölni kell (`ft-permissions`).
+  2. Meghívó elfogadásakor újraellenőrzés: a meghívó még aktív tag-e, és a szerep minden jogosultsága még az övé-e. Ha nem, 410 a `core::invitations.errors.inviter_no_longer_allowed` üzenettel (en, hu); a tranzakció visszagördül, felhasználó és tagság nem jön létre.
+  3. A `PermissionCatalog` szemantikai ellenőrzése a Core bootjában fut (`CoreServiceProvider::bootPermissions`): hibás alapkiosztással az alkalmazás nem indul el. Költség: a már memóriában lévő manifesztek egyszeri bejárása kérésenként.
+  4. `TenantRoleManager`: a `transferOwnership`, a `changeRole` és a `removeMember` a tranzakción belül zárol (`lockForUpdate`), mindig ugyanabban a sorrendben: előbb a bérlő tulajdonosi kiosztásai, aztán az érintett tagságok (`user_id` szerint). Ezen belül újraellenőriz: a tulajdonosságot, azt, hogy a célt kezelheti-e, az utolsó tulajdonost és a cél aktív tagságát.
+  5. `PermissionMatrixTest`: minden modulnak, amely aktív jogosultságot deklarál, kell egy `## <modul>` szakasz a `docs/permissions.md`-ben és egy `tests/Authorization/PermissionMatrixTest.php`; ha hiányzik, a teszt egyértelmű üzenettel elbukik. Rögzítve az `ft-permissions` skillben.
+- Kipróbálva:
+  - `docker compose run --rm -T ci`: minden futtatott lépés zöld (Pint 328 fájl; `ft:i18n:check` 371 kulcs; PHPStan + phpat 0 hiba; 655 PHP-teszt, 2898 assertion; `vite build`, `vp check`, `vue-tsc`; shellcheck, 89 bats-eset; a `compat` a worktree miatt kimaradt).
+  - `bash scripts/ci-compat.sh` a gazdagépről: a `main` (`8c3e8c2`) füsttesztje és 539 tesztje zöld az új sémán.
+  - Új és módosított tesztek:
+    - `PermissionSyncTest`: lejárt / nem lejárt / a manifesztben nem szereplő / jelöletlen jogosultság; a visszalépési cél a jelölés előtt van; `--all` éles környezeten kívül; verzió nélkül és élesben elutasítva; a `ft:migrate --contract` futtatja; `--check` módban nem.
+    - `PermissionDeclarationBootTest`: hibás deklarációval a Core boot elbukik.
+    - `TenantInvitationTest`: lefokozott és kilépett meghívó.
+    - `PermissionMatrixTest`: modul-őr.
+    - `ModuleManagerTest`: `unused_since`.
+  - Előtte a GitHub `CI Gate` a `83e3735`-ön zöld volt.
+- Nincs kipróbálva:
+  - valódi párhuzamos kérés a zárolásra (a zárolási sorrend kódban rögzített, versenyhelyzetet teszt nem idéz elő);
+  - a `ft-deploy` contract fázisa a prune lépéssel valódi kék-zöld telepítésben (a bats csonkokkal fut);
+  - az új hibaüzenet böngészőben.
+- Következő: a `CI Gate` az új headen, majd újabb QA-kör.
+
 ### 2026-11-29, Claude, 1.3: szerepkörök és jogosultságok
 - Készült (részletek: `modules/Core/AGENTS.md`, `.ai/skills/ft-permissions/SKILL.md`, `docs/permissions.md`):
   - `spatie/laravel-permission` **8.5.1** (`illuminate/* ^12.0|^13.0`, `php ^8.3`; a telepített Laravel 13.44.1 és PHP 8.5.13 alatt a teljes készlet zöld) csapat-módban: a csapat a bérlő, a `TenantContextTeamResolver` mindig a `TenantContext` bérlőjét adja, más bérlőre állítva `LogicException` (váltás csak `runAs()`). Táblák: `core_permissions`, `core_roles`, `core_model_has_roles`, `core_model_has_permissions`, `core_role_has_permissions` (migráció `2026_11_29_110000`, expand).
