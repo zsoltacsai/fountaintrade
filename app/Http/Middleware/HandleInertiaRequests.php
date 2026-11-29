@@ -58,8 +58,7 @@ class HandleInertiaRequests extends Middleware
             'platformAdmin' => function () use ($request): bool {
                 $user = $request->user();
 
-                return $user instanceof Authenticatable
-                    && app(PlatformAdministration::class)->isAdministrator($user);
+                return $user instanceof Authenticatable && app(PlatformAdministration::class)->isAdministrator($user);
             },
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'features' => fn (): array => app(FeatureFlags::class)->enabled(),

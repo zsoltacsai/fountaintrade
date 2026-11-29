@@ -66,11 +66,14 @@ final readonly class EloquentTenantDirectory implements TenantDirectory
 
         $entitlement = $this->entitlement($tenant);
         $profile = TenantProfile::query()->withoutGlobalScopes()->where('tenant_id', $tenant->id)->first();
+        $companyName = $profile instanceof TenantProfile
+            ? ($profile->short_name ?? $profile->legal_name)
+            : null;
 
         return new TenantDetail(
             summary: $this->summary($tenant, $entitlement?->plan),
             settings: $tenant->settings ?? [],
-            companyName: $profile?->legal_name ?? $profile?->short_name,
+            companyName: $companyName,
             taxNumber: $profile?->tax_number,
             contactEmail: $profile?->contact_email,
             phone: $profile?->contact_phone,
