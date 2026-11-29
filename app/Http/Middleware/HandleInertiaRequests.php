@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\I18n\LocaleData;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -45,6 +47,11 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $request->user(),
+                'permissions' => static function () use ($request): array {
+                    $user = $request->user();
+
+                    return $user instanceof Authenticatable ? app(TenantPermissions::class)->permissionsFor($user) : [];
+                },
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'features' => fn (): array => app(FeatureFlags::class)->enabled(),
