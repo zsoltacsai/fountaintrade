@@ -4,6 +4,23 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, Claude, Szerepkör-ellenőrzőlisták (.ai/roles/)
+- Forrás: `msitarzewski/agency-agents` (MIT licenc) kiválasztott szerepkörei, a FountainTrade 2.0 szabályaira (PHP 8.5, Laravel 13, Vue 3 + Inertia 3, MariaDB 12.3, `declare(strict_types=1)`, kommenttilalom, AI-hivatkozás tilalma, DoD, `ft-*` skillek elsőbbsége) szabva.
+- Készült:
+  - `.ai/roles/README.md`: forrás- és MIT licenc-megjelölés, szerepkör-mutató, valamint az elsőbbségi sorrend rögzítése (`AGENTS.md` → `docs/definition-of-done.md` → `.ai/skills/ft-*` → `.ai/roles/`).
+  - 15 magyar nyelvű szerepkör-fájl a `.ai/roles/` alatt:
+    - Fejlesztés & Architektúra: `backend-architect.md`, `database-reliability.md`, `frontend-developer.md`, `i18n-engineer.md`, `identity-access.md`, `payments-billing.md`, `pdf-engine.md`, `ai-engineer.md`.
+    - Biztonság & QA: `appsec-ai-auditor.md`, `secrets-credential.md`, `data-privacy-gdpr.md`, `reality-checker-qa.md`, `performance-benchmarker.md`.
+    - Design & Website (2. szakasz): `ui-finish-gate.md`, `seo-content.md`.
+  - `AGENTS.md`: rövid hivatkozás a `.ai/roles/` mappára a szerkezeti listában és a skillek után (a fájlméret 32 619 bájt maradt, a 32 KiB-os Codex-korlát alatt).
+- Kipróbálva:
+  - `docker compose run --rm -T boost`: `Boost guidelines and skills updated successfully.` (a `.ai/roles/` és `AGENTS.md` szerkesztése után, verziózott fájl nem módosult).
+  - `docker compose run --rm -T ci` (a `.ai/roles/` és `AGENTS.md` szerkesztése után): Pint 328 fájl, `ft:i18n:check` 371 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit 655 teszt (2898 assertion), `vite build`, `vp check` (87/75 fájl), `vue-tsc`, shellcheck + 89 bats-eset mind zöld; a `compat` lépés worktree miatt kimaradt.
+- Nincs kipróbálva:
+  - `scripts/ci-compat.sh` futtatása a gazdagépről (migráció nem változott);
+  - a szerepkör-ellenőrzőlisták éles használata futó modul-PR vagy Codex-munkamenet során (így a 32 KiB-os `AGENTS.md` határ viselkedése futó Codexszel továbbra sem próbált).
+- Következő: a PR `CI Gate` ellenőrzésének megvárása és a szerepkör-listák használata a következő fejlesztési/QA körökben.
+
 ### 2026-11-29, Claude, 1.3 QA-review javítások (PR #18)
 - Forrás: a QA-review (OpenCode DeepSeek) öt pontja; kritikus hiba nem volt.
 - Készült:
