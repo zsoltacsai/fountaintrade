@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import ContactSection from '@/components/marketing/ContactSection.vue';
+import CookieConsent from '@/components/marketing/CookieConsent.vue';
 import FeatureSection from '@/components/marketing/FeatureSection.vue';
 import HeroSection from '@/components/marketing/HeroSection.vue';
 import { sectionIds } from '@/components/marketing/marketing';
@@ -37,5 +38,6 @@ const { t } = useI18n();
             <ContactSection />
         </main>
         <MarketingFooter />
+        <CookieConsent />
     </div>
 </template>

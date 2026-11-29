@@ -8,6 +8,7 @@ use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\I18n\LocaleData;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
+use FountainTrade\Core\Contracts\Privacy\ConsentCategory;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -55,6 +56,10 @@ class HandleInertiaRequests extends Middleware
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'features' => fn (): array => app(FeatureFlags::class)->enabled(),
+            'consent' => [
+                'policyVersion' => (string) config('core_privacy.policy_version'),
+                'categories' => ConsentCategory::values(),
+            ],
             'i18n' => function (): array {
                 $locales = app(LocaleRegistry::class);
                 $activeCode = app()->getLocale();

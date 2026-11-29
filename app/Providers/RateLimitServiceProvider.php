@@ -48,6 +48,9 @@ class RateLimitServiceProvider extends ServiceProvider
         RateLimiter::for('taxpayer-lookup', fn (Request $request): Limit => Limit::perMinute(10)
             ->by('ip:'.$request->ip()));
 
+        RateLimiter::for('consent', fn (Request $request): Limit => Limit::perMinute(20)
+            ->by('ip:'.$request->ip()));
+
         RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(60)
             ->by(self::actorKey($request)));
 

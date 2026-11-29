@@ -21,6 +21,18 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Megjegyzés: az `AGENTS.md` 34 205 bájt, a Codex 32 KiB-os olvasási határa fölött (már a FountainDesk-szakasz után is fölötte volt); rövidítése külön feladat.
 - Következő: a Vendolum-arculat (szín, Inter, logó) kiterjesztése az `/app` felületre és a faviconra (külön feladat); ha lesz vektoros (SVG) logó, a kirajzolt embléma cseréje.
 
+### 2026-11-29, 2.2: sütikezelés és adatvédelmi alap
+- Készült:
+  - `core_consent_logs` tábla (expand migráció `2026_11_29_150000`): bérlő (nullable), felhasználó (nullable), `visitor_id`, `categories` (json), `policy_version`, `source`, `ip_hash`, `user_agent`, `created_at`; indexek a bérlő+idő, a visitor és a házirend-verzió szerint.
+  - `Contracts\Privacy\ConsentLog`, `ConsentChoice`, `ConsentCategory` (`necessary`, `analytics`, `marketing`); `Privacy\DatabaseConsentLog`: a szükséges kategória mindig igaz, az ismeretlen kulcsok eldobva, az IP csak HMAC-hash-ként (`app.key`) kerül a táblába.
+  - `config/privacy.php` (`core_privacy.*`): házirend-verzió `2026-11`, visitor-süti 1 évig, megőrzés 730 nap.
+  - `POST /consent` (`ConsentController`, `ConsentRequest`, `throttle:consent` 20/perc IP-nként): Inertia-átirányítással zár, beállítja a `vendolum_visitor` sütit (HttpOnly, SameSite=Lax), a felhasználót és a bérlőt a kontextusból oldja fel.
+  - Frontend: `useConsent` composable (localStorage `vendolum.consent`, verzióváltásnál újra kérdez), `CookieConsent.vue` (elfogadás, csak szükségesek, kategória-kapcsolók), `Privacy.vue` oldal (`/privacy`) a sütik táblázatával és a kapcsolattartóval, láblécben „Sütibeállítások” és adatvédelmi hivatkozás; az `Inertia` shared prop `consent.policyVersion` / `consent.categories`.
+- Döntések: a szükséges kategória nem kapcsolható ki (kliens és szerver oldalon sem); az analitika és a marketing egyelőre nem kapcsol be semmit (nincs bennük szkript), a hozzájárulás naplózása viszont már működik; az adatvédelmi oldal szövege alapváltozat, a jogi véglegesítés (ÁSZF, adatkezelési tájékoztató, adatfeldolgozói szerződés) a 7a. szakasz feladata.
+- Kipróbálva: GitHub `CI Gate` a PR-on; helyben a CI nem futott (nincs jelszó nélküli sudo). Új tesztek: `ConsentLogTest` (normalizálás, aktor és bérlő, ismeretlen kulcsok), `ConsentTest` (naplózás, visitor-süti újrafelhasználás, IP-hash, validáció, shared prop, nyilvános `/privacy`).
+- Nincs kipróbálva: böngészős folyamat (a banner megjelenése, a localStorage és a süti együtt), a megőrzési idő takarítása (nincs `ft:consent:prune`), az analitikai/marketing kategóriák tényleges betöltése.
+- Következő: 2.1 jogi oldalak (ÁSZF, adatkezelési tájékoztató szövege a tulajdonostól), `ft:consent:prune` a megőrzési időhöz.
+
 ### 2026-11-29, döntés: a nyilvános márka Vendolum (a FountainDesk helyett)
 - Jobb névötlet érkezett: a nyilvános márka **Vendolum** (`vendolum.com`, a domain szabad). Ez váltja a korábbi, rövid életű FountainDesk nevet; a `fountaintrade.com` és a `fountaindesk.com` nem kerül használatba.
 - A **belső projektnév változatlanul FountainTrade**: tár, Composer-csomagok, `FountainTrade\` névterek, modulok, fájlnevek, belső dokumentáció.

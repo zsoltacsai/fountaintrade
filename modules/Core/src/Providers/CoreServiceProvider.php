@@ -36,6 +36,7 @@ use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
 use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\I18n\TranslationCatalog;
 use FountainTrade\Core\Contracts\Notifications\NotificationCenter;
+use FountainTrade\Core\Contracts\Privacy\ConsentLog;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TaxpayerLookup;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
@@ -83,6 +84,7 @@ use FountainTrade\Core\Models\TenantModule;
 use FountainTrade\Core\Models\TenantUser;
 use FountainTrade\Core\Notifications\NotificationService;
 use FountainTrade\Core\Policies\TenantInvitationPolicy;
+use FountainTrade\Core\Privacy\DatabaseConsentLog;
 use FountainTrade\Core\Registration\NavTaxpayerLookup;
 use FountainTrade\Core\Registration\TenantRegistrationService;
 use FountainTrade\Core\Tenancy\CurrentTenantContext;
@@ -124,6 +126,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/entitlements.php', 'entitlements');
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/tenancy.php', 'core_tenancy');
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/audit.php', 'core_audit');
+        $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/privacy.php', 'core_privacy');
 
         $this->app->scoped(CurrentTenantContext::class);
         $this->app->bindIf(TenantContext::class, fn (): TenantContext => $this->app->make(CurrentTenantContext::class));
@@ -160,6 +163,7 @@ final class CoreServiceProvider extends ServiceProvider
 
         $this->app->singleton(AuditContextSanitizer::class);
         $this->app->singleton(AuditLog::class, AuditLogger::class);
+        $this->app->singleton(ConsentLog::class, DatabaseConsentLog::class);
         $this->app->scoped(NotificationCenter::class, NotificationService::class);
 
         $this->registerEntitlementServices();
