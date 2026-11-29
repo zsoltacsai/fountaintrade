@@ -19,6 +19,7 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 - Feature flagek (0.14, `src/Features`, leírás: `ft-feature-flags` skill): definíció a modulok `module.json` `features` kulcsában, érték a `core_feature_flags` táblában (platform, bérlő, felhasználó), Redis-cache hatókörönként; `feature:` route-middleware (kikapcsolva 404, a hitelesítés előtt), `features` Inertia shared prop, `RequiresFeature` job-middleware, `whenFeatureActive` ütemező-makró, `ft:flag:list|enable|disable|purge`.
 - Money, ISO 4217, ország- és ÁFA-törzs, központi ÁFA-számító (1.7): `brick/money`-alapú egész-számú `Money` és `Currency` (`HUF` 0 tizedesjegy, `EUR`/`USD`/`GBP`/`CZK`/`PLN`/`RON`/`SEK`/`DKK` 2 tizedesjegy), egységes kerekítési szabályok (`HalfUp`, `HalfEven`, `Cash5` 5 Ft-os készpénz, `Ending90` 0,90 / ...90), `core_countries` és `core_vat_rates` táblák, `CountryVatSeeder` (`ft:reference:seed`, EU 27 + `GB` + `US`), dátum szerinti ÁFA-kulcs feloldás (`valid_from` / `valid_to`), tételenkénti (`PerLine`) és összesített (`Aggregate`) ÁFA-számítás, valamint arányos bruttó felosztás (`allocateGross`).
 - Többnyelvűség és `Intl` formázás (1.6, `src/I18n`, `src/Contracts/I18n`, `lang/`, leírás: `ft-i18n` skill): `config/locales.php` (`en`, `hu`), `ConfigLocaleRegistry`, `RequestLocaleResolver` (útvonal → `users.locale` → munkamenet → bérlő → `Accept-Language` → alapértelmezés), `PhpIntlFormatter` (`NumberFormatter`, `IntlDateFormatter`, `Money`), `FileTranslationCatalog` és `ft:i18n:check` (hiányzó kulcs, a CI `lint` lépésében); a `core` fordítási névtér (`core::i18n.*`); a `users.locale` oszlop migrációja (`2026_11_29_100000`). Az alkalmazás-rétegben: `SetLocale` middleware, `LocaleController` (`POST /locale`), `UpdateLocaleRequest`, `i18n` Inertia shared prop; frontenden `vite-i18n.ts`, `useI18n()`, `lib/intl.ts`, `LocaleSwitcher.vue`.
+- Szerepkörök és jogosultságok (1.3, `src/Authorization`, `src/Contracts/Authorization`, leírás: `ft-permissions` skill, mátrix: `docs/permissions.md`): `spatie/laravel-permission` 8.5.1 csapat-módban (csapat = bérlő, `TenantContextTeamResolver`), `core_permissions`, `core_roles` (rendszer-szerepkör `tenant_id = NULL`, egyedi szerepkör a bérlőé), `core_model_has_roles`, `core_model_has_permissions`, `core_role_has_permissions` (migráció `2026_11_29_110000`); `PermissionCatalog` (a `module.json` `permissions` kulcsából, alapkiosztás-ellenőrzéssel), `PermissionSynchronizer` és `ft:permissions:sync` (expand lépés a `ft:migrate`-ben, `--prune` contract lépés), `TenantPermissionResolver` (kérésenként egy lekérdezés, bérlő + felhasználó szerinti memória), `Gate::before` horog a deklarált kulcsokra, `TenantRoleManager` (kiosztás, szerepcsere, eltávolítás, tulajdonosátadás, utolsó tulajdonos zár, jogosultság-tartalmazás), `CustomRoleService`, `RequireOwnerTwoFactor` (a `web` csoportban), `TenantMemberController`, `TenantRoleController`, `TenantSettingsController` (JSON, flag mögött), `core::roles` fordítások; a meghívó szerepet ad elfogadáskor, legfeljebb a meghívó szintjén. Az alkalmazás-rétegben: `auth.permissions` Inertia prop, `usePermissions()`, `NavItem.permission`.
 - A modult az `App\Modules\ModuleManager` olvassa fel a `module.json`-ból, ellenőrzi, és regisztrálja a `providers` listában szereplő szolgáltatót.
 
 ## Nyilvános szerződések (`src/Contracts`)
@@ -33,25 +34,37 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 - `Contracts\Countries\CountryRepository`, `CountryData`, `CapabilityLevel`, `CountryNotFound`.
 - `Contracts\Vat\VatCalculator`, `VatRateResolver`, `VatBreakdown`, `VatLineInput`, `VatCountryLineInput`, `VatSummary`, `VatRateSummary`, `VatRateData`, `VatRoundingStrategy`, `VatRateNotFound`.
 - `Contracts\I18n\LocaleRegistry`, `LocaleData`, `LocaleResolver` (`resolve()`, `forTenant()`: bérlőkontextust nem ellenőriz, a hívó felel érte), `IntlFormatter`, `IntlDateStyle`, `TranslationCatalog`, `TranslationAuditResult`, `UnsupportedLocale`.
-- A többi szerződés (aktuális felhasználó, Entitlements) az 1. szakaszban készül, az Architekt ágán. A 0.14, 1.1, 1.6 és 1.7 szerződéseit a tulajdonos feladata kérte ezen az ágon.
+- `Contracts\Authorization\TenantPermissions` (1.3; `GUARD = 'web'`): `allows(user, permission)`, `permissionsFor(user)`, `rolesFor(user)`, `hasRole(user, SystemRole)`, `defined(permission)`, `forget()`; mindig az aktuális bérlőre, aktív tagságra, bérlő nélkül üres.
+- `Contracts\Authorization\SystemRole` (`owner`, `manager`, `cashier`, `accountant`; `isReadOnly()`, `allowsPermission()`, `names()`, `isReservedName()`).
+- `Contracts\Authorization\PlatformAdministration` (1.3, csak a hely: `GUARD = 'platform'`, `isAdministrator()`; alapkötés `NoPlatformAdministration`, a 2.3 Admin modul köti újra).
+- A többi szerződés (aktuális felhasználó, Entitlements) az 1. szakaszban készül, az Architekt ágán. A 0.14, 1.1, 1.3, 1.6 és 1.7 szerződéseit a tulajdonos feladata kérte ezen az ágon (DoD P15 kivétel).
 
 ## Kiadott események
 
 - `Events\FeatureFlagChanged` (flag, hatókör, előző és új érték, `actor`, `source`, `reason`, időpont); minden flag-változáskor. Az 1.9 audit napló erre köt rá.
 - `Events\TenantInvitationCreated` (`invitationId`, `tenantId`, `invitedBy`, `role`), `Events\TenantInvitationAccepted` (`invitationId`, `tenantId`, `userId`, `role`), `Events\TenantInvitationRevoked` (`invitationId`, `tenantId`, `revokedBy`).
+- `Events\RoleAssigned`, `Events\RoleRevoked` (1.3; `tenantId`, `userId`, `role`, `systemRole`, `actorId`, `occurredAt`, `toAuditContext()`): kiosztás, szerepcsere, eltávolítás, tulajdonosátadás, meghívó-elfogadás. Az 1.9 audit napló erre köt rá.
 - Tervezett: `TenantCreated`, `PlanChanged` (a terv 3. pontja).
 
 ## Figyelt események
 
 - `FeatureFlagChanged` → `LogFeatureFlagChange` (`feature_flag.changed` naplóbejegyzés).
+- `JobProcessing` → a spatie katalógus memóriabeli másolata eldobva (a worker friss adatot lát); `User::deleted` → a felhasználó szerep-kiosztásai törölve.
 
 ## Beállításkulcsok
 
-- Bérlői beállítás: `settings.locale` (a bérlő alapnyelve, ha a felhasználónak nincs saját nyelve; ennek hiányában az ország `default_locale` értéke). Konfiguráció: `locales.default`, `locales.fallback`, `locales.supported` (`config/locales.php`), `features.cache_store`, `features.cache_ttl` (300), `features.cache_prefix` (`modules/Core/config/features.php`); `core_tenancy.invitations.ttl_days` (7), `core_tenancy.invitations.roles` (`modules/Core/config/tenancy.php`). A `settings` kulcs (beállítás-séma) akkor kerül a `module.json`-ba, amikor az első beállítás megjelenik.
+- Bérlői beállítás: `settings.locale` (a bérlő alapnyelve, ha a felhasználónak nincs saját nyelve; ennek hiányában az ország `default_locale` értéke; 1.3-tól a `PATCH /app/settings/tenant` is írja). Konfiguráció: `locales.default`, `locales.fallback`, `locales.supported` (`config/locales.php`), `features.cache_store`, `features.cache_ttl` (300), `features.cache_prefix` (`modules/Core/config/features.php`); `core_tenancy.invitations.ttl_days` (7) (`modules/Core/config/tenancy.php`; a kiosztható szerepek listája 1.3-tól nem konfiguráció, hanem a jogosultság-tartalmazásból jön); `permission.*` (`modules/Core/config/permission.php`, a `CoreServiceProvider` írja felül a spatie alapértékét: `core_` táblák, `tenant_id` csapatkulcs, `cache.key` `core:permissions:catalog:v1`); `deploy.expand_commands` (a Core felveszi a `ft:permissions:sync`-et). A `settings` kulcs (beállítás-séma) akkor kerül a `module.json`-ba, amikor az első beállítás megjelenik.
+
+## Jogosultságok (1.3)
+
+- A `module.json` `permissions` kulcsa: `core.members.view`, `core.members.manage`, `core.invitations.manage`, `core.roles.view`, `core.roles.manage`, `core.settings.view`, `core.settings.manage`. A szerepkör × jogosultság mátrix: [`docs/permissions.md`](../../docs/permissions.md) (`## core`); minden cellát a `tests/Authorization/PermissionMatrixTest` HTTP-n át ellenőriz.
+- Állapotváltoztató műveletek (DoD F4, az 1.9 audit kötéséhez): szerep kiosztása/cseréje, tag eltávolítása, tulajdonosátadás (`RoleAssigned`/`RoleRevoked`); egyedi szerepkör létrehozása/módosítása/törlése és a bérlőbeállítás módosítása (még esemény nélkül, nyitott pont).
 
 ## Feature flagek
 
 - `core.invitations` (1.2, `since` 2.0.0): a meghívó-kezelő útvonalak (`/app/invitations` index, store, destroy) és a menüpont. Alapból ki; bekapcsolható, ha az 1.4 belépés utáni bérlőválasztás kész (addig a kezelői oldalak bérlőkontextus nélkül 403-at adnának). Az elfogadó `/invitations/{token}` folyamat flag nélkül él. Törlés: a teljes bevezetés után legkésőbb két kiadáson belül.
+- `core.members` (1.3, `since` 2.0.0): a tag- és szerepkör-kezelő JSON végpontok (`/app/members`, `/app/members/{id}/role`, `/app/members/{id}/ownership`, `/app/roles`). Alapból ki; bekapcsolás az 1.4 és a felület után.
+- `core.tenant-settings` (1.3, `since` 2.0.0): `GET`/`PATCH /app/settings/tenant`. Alapból ki; bekapcsolás az 1.4 és a felület után.
 - A tesztek ezen felül tesztflagekkel (`defineFeature`) és a `tests/Fixtures/Modules/Pos` mintával dolgoznak.
 
 ## Táblák
@@ -64,27 +77,36 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
   - `core_tenant_invitations` (`id`, `tenant_id`, `email`, `role`, `token_hash` egyedi, `invited_by`, `expires_at`, `accepted_at`, időbélyegek).
   - `core_countries` (1.7; `code` PK, nevek, alapdeviza, alapnyelv, időzóna, `capability_level`, `tax_id_format`, `address_format`).
   - `core_vat_rates` (1.7; `country_code` FK, `code`, nevek, `rate_basis_points`, `valid_from`, `valid_to`).
+  - `core_permissions` (1.3; `name`, `guard_name`; egyedi: a kettő), `core_roles` (1.3; `tenant_id` nullable FK, `tenant_scope` tárolt számított oszlop = `coalesce(tenant_id, 0)`, `name`, `guard_name`; egyedi: `tenant_scope` + `name` + `guard_name`), `core_model_has_roles` és `core_model_has_permissions` (PK: `tenant_id` + szerep/jogosultság + modell), `core_role_has_permissions`.
 - A többi tábla (a starter kit `users`, `sessions` stb. táblái az alkalmazás `database/migrations` mappájában vannak; ezek áthelyezése az 1. szakasz döntése).
 
 ## Nyitott feladatok
 
-- Szerepkörök és jogosultságok (`spatie/laravel-permission`, csapat-mód) és a Tulajdonos kötelező 2FA kikényszerítése (1.3 / 2.3).
-- Belépés utáni munkamenet-alapú bérlőválasztás és bérlőváltó (1.4).
-- 1.3: a meghívóval kiosztható szerepek véglegesítése a szerepmátrix szerint. Most a tagság nem tárol szerepet, ezért az `owner` nem osztható ki meghívóval (`core_tenancy.invitations.roles`: `manager`, `cashier`, `accountant`; a `StoreTenantInvitationRequest` és a `TenantInvitationService` is ellenőrzi). Az 1.3-ban: a kiosztható szerep legfeljebb a meghívó saját szerepe, `owner`-t csak `owner` adhat.
-- A `core.invitations` flag bekapcsolása az 1.4 után, majd a flag törlése.
+- Belépés utáni munkamenet-alapú bérlőválasztás és bérlőváltó (1.4); utána a `core.invitations`, `core.members`, `core.tenant-settings` flag bekapcsolása, majd törlése.
+- Tag-, szerepkör- és bérlőbeállítás-felület (Vue), a jogosultságok felhasználói feliratai (`core::permissions.*`).
+- Egyedi szerepkör csak a Prémium (és Barát) csomagban: az Entitlements-szel (a terv 5. pontja).
+- Rendszergazda (platform guard, `PlatformAdministration` valódi kötése) és a rendszergazdai 2FA: 2.3.
+- Bérlő létrehozásakor (1.5 regisztráció) a létrehozó tulajdonos lesz (`TenantRoleManager::assign`).
+- Esemény az egyedi szerepkör és a bérlőbeállítás változására (1.9 előtt).
+- Kilépés a bérlőből a tag saját kérésére (a szolgáltatás tudja, HTTP-végpont nincs; most a `core.members.manage` kell hozzá).
 - A `Welcome.vue` (a starter kit bemutatóoldala) még angol; a valódi nyitóoldallal együtt kap kulcsokat, addig az `ft:i18n:check` nem jelzi (nincs benne `t()` hívás).
 - A meghívó-elfogadó oldal (`AcceptInvitation.vue`) vendégnél a munkamenet vagy a böngésző nyelvén jelenik meg, nem a meghívólevél nyelvén; ha kell, a meghívó nyelvét a meghívóban is el lehet tárolni (új oszlop, külön migráció).
-- 1.9: az audit napló kötése a `FeatureFlagChanged` és a meghívási eseményekre.
-- A `module.json` `provides`, `permissions`, `plans` mezőinek kitöltése, amikor az első funkció elkészül.
+- 1.9: az audit napló kötése a `FeatureFlagChanged`, a meghívási és a szerep-eseményekre.
+- A `module.json` `provides`, `plans` mezőinek kitöltése, amikor az első funkció elkészül.
 - Admin modul: flag-kezelő felület a `ManagesFeatureFlags` szerződésen át (csomag szintű flag a terv 9. pontjából az Entitlements-szel együtt dől el).
 
 ## Szerződés-igények
 
-- **Architekt:** a `FeatureCatalog` közvetlenül az `App\Modules\ModuleManager` és `App\Modules\ModuleFeature` osztályokra függ (a `tests/Architecture/ModuleBoundaries.php` jelenlegi phpat-szabályai csak az `App\Http` névteret tiltják a modulokból, az `App\Modules`-t nem). A modulrendszer következő érintésekor érdemes egy szerződés (`Contracts`) mögé tenni, vagy a phpat-szabályokat kiterjeszteni rá.
+- **Architekt:** a `FeatureCatalog` és (1.3-tól) a `PermissionCatalog` közvetlenül az `App\Modules\ModuleManager` és az `App\Modules\ModuleFeature`/`ModulePermission` osztályokra függ (a `tests/Architecture/ModuleBoundaries.php` jelenlegi phpat-szabályai csak az `App\Http` névteret tiltják a modulokból, az `App\Modules`-t nem). A modulrendszer következő érintésekor érdemes egy szerződés (`Contracts`) mögé tenni, vagy a phpat-szabályokat kiterjeszteni rá.
 
 ## Átadási napló
 
 Újabb bejegyzés kerüljön legfelülre.
+
+### 2026-11-29, 1.3 szerepkörök és jogosultságok
+- Készült: lásd „Jelenlegi állapot” (1.3), „Nyilvános szerződések”, „Kiadott események”, „Jogosultságok”, „Feature flagek”, „Táblák”; migráció `2026_11_29_110000_create_core_permission_tables` (expand).
+- Kipróbálva: lásd a központi naplót.
+- Következő: 1.4 bérlőválasztás, utána a flagek bekapcsolása; a felületek.
 
 ### 2026-11-29, 1.6 magyar tegezés
 - Készült: a `core::invitations` magyar szövegei tegezők (döntés: Zsolt, 2026-11-28); `ft:i18n:check` magázó-heurisztika (`FileTranslationCatalog::FORMAL_ADDRESS`, `TranslationAuditResult::$formalAddressByLocale`).
