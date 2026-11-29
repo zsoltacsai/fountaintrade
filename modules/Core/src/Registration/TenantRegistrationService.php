@@ -7,6 +7,8 @@ namespace FountainTrade\Core\Registration;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Authorization\TenantRoleManager;
+use FountainTrade\Core\Contracts\Audit\AuditEntry;
+use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Countries\CountryData;
 use FountainTrade\Core\Contracts\Countries\CountryRepository;
@@ -43,6 +45,7 @@ final readonly class TenantRegistrationService implements TenantRegistration
         private DatabaseManager $database,
         private Dispatcher $events,
         private ConfigRepository $config,
+        private AuditLog $audit,
     ) {}
 
     public function register(array $input): User
@@ -152,6 +155,21 @@ final readonly class TenantRegistrationService implements TenantRegistration
 
             return ['user' => $user, 'tenant' => $tenant];
         });
+
+        $this->audit->record(new AuditEntry(
+            action: 'tenant.profile.created',
+            tenantId: $created['tenant']->id,
+            actorId: $created['user']->id,
+            subjectType: 'tenant_profile',
+            subjectId: $created['tenant']->id,
+            context: [
+                'company_type' => $validated['company_type'],
+                'country_code' => $created['tenant']->country_code,
+                'vat_status' => $validated['vat_status'],
+                'has_tax_number' => isset($validated['tax_number']) && is_string($validated['tax_number']) && $validated['tax_number'] !== '',
+            ],
+            occurredAt: $now,
+        ));
 
         $this->events->dispatch(new TenantCreated(
             tenantId: $created['tenant']->id,

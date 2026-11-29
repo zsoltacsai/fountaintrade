@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Tenancy;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Authorization\RoleAssignmentException;
 use FountainTrade\Core\Authorization\TenantRoleManager;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
@@ -104,6 +105,7 @@ final readonly class TenantInvitationService
             tenantId: $invitation->tenant_id,
             invitedBy: $inviter->id,
             role: $invitation->role,
+            occurredAt: CarbonImmutable::now(),
         ));
 
         return $invitation;
@@ -201,6 +203,7 @@ final readonly class TenantInvitationService
             tenantId: $outcome['invitation']->tenant_id,
             userId: $outcome['user']->id,
             role: $outcome['invitation']->role,
+            occurredAt: CarbonImmutable::now(),
         ));
 
         return $outcome['user'];
@@ -221,6 +224,7 @@ final readonly class TenantInvitationService
             invitationId: $invitationId,
             tenantId: $tenantId,
             revokedBy: $actor->id,
+            occurredAt: CarbonImmutable::now(),
         ));
     }
 

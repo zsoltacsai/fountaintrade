@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Providers;
 
 use App\Models\User;
+use FountainTrade\Core\Audit\AuditContextSanitizer;
+use FountainTrade\Core\Audit\AuditLogger;
 use FountainTrade\Core\Authorization\NoPlatformAdministration;
 use FountainTrade\Core\Authorization\PermissionCatalog;
 use FountainTrade\Core\Authorization\TenantPermissionResolver;
@@ -12,11 +14,13 @@ use FountainTrade\Core\Console\Commands\CheckTranslations;
 use FountainTrade\Core\Console\Commands\DisableFeatureFlag;
 use FountainTrade\Core\Console\Commands\EnableFeatureFlag;
 use FountainTrade\Core\Console\Commands\ListFeatureFlags;
+use FountainTrade\Core\Console\Commands\PruneAuditLogs;
 use FountainTrade\Core\Console\Commands\PrunePermissions;
 use FountainTrade\Core\Console\Commands\PurgeFeatureFlags;
 use FountainTrade\Core\Console\Commands\SeedPlans;
 use FountainTrade\Core\Console\Commands\SeedReferenceData;
 use FountainTrade\Core\Console\Commands\SyncPermissions;
+use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Countries\CountryRepository;
@@ -29,6 +33,7 @@ use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
 use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\I18n\TranslationCatalog;
+use FountainTrade\Core\Contracts\Notifications\NotificationCenter;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TaxpayerLookup;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
@@ -40,6 +45,16 @@ use FountainTrade\Core\Entitlements\EloquentPlanRepository;
 use FountainTrade\Core\Entitlements\EntitlementCache;
 use FountainTrade\Core\Entitlements\EntitlementService;
 use FountainTrade\Core\Events\FeatureFlagChanged;
+use FountainTrade\Core\Events\PlanChanged;
+use FountainTrade\Core\Events\RoleAssigned;
+use FountainTrade\Core\Events\RoleRevoked;
+use FountainTrade\Core\Events\TenantCreated;
+use FountainTrade\Core\Events\TenantEntitlementOverridden;
+use FountainTrade\Core\Events\TenantInvitationAccepted;
+use FountainTrade\Core\Events\TenantInvitationCreated;
+use FountainTrade\Core\Events\TenantInvitationRevoked;
+use FountainTrade\Core\Events\TenantModuleEntitlementChanged;
+use FountainTrade\Core\Events\TenantSwitched;
 use FountainTrade\Core\Features\FeatureCatalog;
 use FountainTrade\Core\Features\FeatureFlagService;
 use FountainTrade\Core\Features\FeatureValueRepository;
@@ -53,6 +68,9 @@ use FountainTrade\Core\I18n\FileTranslationCatalog;
 use FountainTrade\Core\I18n\PhpIntlFormatter;
 use FountainTrade\Core\I18n\RequestLocaleResolver;
 use FountainTrade\Core\Listeners\LogFeatureFlagChange;
+use FountainTrade\Core\Listeners\RecordAuditEvent;
+use FountainTrade\Core\Listeners\RecordAuthenticationEvent;
+use FountainTrade\Core\Listeners\SendTenantWelcomeNotification;
 use FountainTrade\Core\Models\Addon;
 use FountainTrade\Core\Models\Country;
 use FountainTrade\Core\Models\Plan;
@@ -61,6 +79,7 @@ use FountainTrade\Core\Models\TenantEntitlement;
 use FountainTrade\Core\Models\TenantInvitation;
 use FountainTrade\Core\Models\TenantModule;
 use FountainTrade\Core\Models\TenantUser;
+use FountainTrade\Core\Notifications\NotificationService;
 use FountainTrade\Core\Policies\TenantInvitationPolicy;
 use FountainTrade\Core\Registration\NavTaxpayerLookup;
 use FountainTrade\Core\Registration\TenantRegistrationService;
@@ -70,7 +89,9 @@ use FountainTrade\Core\Tenancy\TenantQueuePropagator;
 use FountainTrade\Core\Tenancy\TenantSelector;
 use FountainTrade\Core\Vat\EloquentVatRateResolver;
 use FountainTrade\Core\Vat\VatCalculatorService;
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\CacheManager;
 use Illuminate\Console\Scheduling\CallbackEvent;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
@@ -89,6 +110,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Inertia\Inertia;
+use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
 use LogicException;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -99,6 +121,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/features.php', 'features');
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/entitlements.php', 'entitlements');
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/tenancy.php', 'core_tenancy');
+        $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/audit.php', 'core_audit');
 
         $this->app->scoped(CurrentTenantContext::class);
         $this->app->bindIf(TenantContext::class, fn (): TenantContext => $this->app->make(CurrentTenantContext::class));
@@ -131,6 +154,10 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->scoped(LocaleResolver::class, RequestLocaleResolver::class);
         $this->app->singleton(TaxpayerLookup::class, NavTaxpayerLookup::class);
         $this->app->scoped(TenantRegistration::class, TenantRegistrationService::class);
+
+        $this->app->singleton(AuditContextSanitizer::class);
+        $this->app->singleton(AuditLog::class, AuditLogger::class);
+        $this->app->scoped(NotificationCenter::class, NotificationService::class);
 
         $this->registerEntitlementServices();
         $this->registerPermissionServices();
@@ -233,6 +260,29 @@ final class CoreServiceProvider extends ServiceProvider
 
         Event::listen(FeatureFlagChanged::class, LogFeatureFlagChange::class);
 
+        Event::listen([
+            FeatureFlagChanged::class,
+            TenantInvitationCreated::class,
+            TenantInvitationAccepted::class,
+            TenantInvitationRevoked::class,
+            RoleAssigned::class,
+            RoleRevoked::class,
+            TenantSwitched::class,
+            TenantCreated::class,
+            PlanChanged::class,
+            TenantModuleEntitlementChanged::class,
+            TenantEntitlementOverridden::class,
+        ], RecordAuditEvent::class);
+
+        Event::listen([
+            Login::class,
+            Logout::class,
+            Failed::class,
+            TwoFactorAuthenticationFailed::class,
+        ], RecordAuthenticationEvent::class);
+
+        Event::listen(TenantCreated::class, SendTenantWelcomeNotification::class);
+
         $this->app->make(Router::class)->aliasMiddleware(EnsureFeatureIsActive::ALIAS, EnsureFeatureIsActive::class);
         $this->app->make(Router::class)->aliasMiddleware(EnsureEntitled::ALIAS, EnsureEntitled::class);
 
@@ -260,6 +310,7 @@ final class CoreServiceProvider extends ServiceProvider
                 SeedPlans::class,
                 SeedReferenceData::class,
                 CheckTranslations::class,
+                PruneAuditLogs::class,
             ]);
         }
     }

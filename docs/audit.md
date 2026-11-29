@@ -1,0 +1,90 @@
+# Audit napló és értesítési alap (1.9)
+
+Ez a dokumentum a Core modul audit naplóját és az értesítési alapot írja le. A terv 3. pontja a Core-hoz teszi a tevékenységnaplót, a rendszeresemény-naplót és az értesítési központot; az 1.9 az alapot adja, a felület nem része.
+
+## Táblák
+
+| Tábla | Tartalom |
+|---|---|
+| `core_audit_logs` | Csak hozzáfűzhető eseménynapló. Egy sor egy művelet: ki, melyik bérlőben, mikor, mit tett, milyen azonosítóval, milyen kontextussal. |
+| `core_notifications` | Bérlőhöz kötött Laravel database notification sorok (`CoreNotification`, a `DatabaseNotification` leszármazottja). |
+
+**Döntés: nincs külön `core_system_events` tábla.** A platformszintű (bérlő nélküli) események a `core_audit_logs`-ban `tenant_id = NULL` értékkel szerepelnek. Indok: a sor alakja azonos, a naplózásnak egyetlen írási és egyetlen olvasási útja van, és a bérlői elkülönítést a `tenant_id = ?` szűrés adja (a `NULL` sorokat egy bérlő sem látja). Külön tábla akkor indokolt, ha a rendszeresemények más életciklust vagy más olvasási jogot kapnak (pl. üzemeltetői műszerfal); ez későbbi, bővítő migrációval megtehető.
+
+### `core_audit_logs`
+
+| Oszlop | Típus | Jelentés |
+|---|---|---|
+| `id` | bigint PK | |
+| `tenant_id` | bigint, nullable | A bérlő, amelyben a művelet történt; platformszintű eseménynél `NULL`. Nincs idegen kulcs: a napló a bérlő törlése után is megmarad. |
+| `actor_id` | bigint, nullable | A végrehajtó felhasználó azonosítója, ha van. |
+| `actor_type` | string(32), nullable | `user` (a `actor_id` felhasználó), `system` (rendszer vagy parancssor, a végrehajtó a `context.actor` mezőben), `NULL` (nincs aktor). |
+| `action` | string(100) | Pontokkal tagolt műveletkulcs, pl. `auth.login`. |
+| `subject_type`, `subject_id` | string(100), nullable | Az érintett objektum (user, tenant, role, tenant_invitation, feature_flag, module, entitlement_override). |
+| `context` | json, nullable | A művelet részletei, **titok nélkül**. |
+| `ip`, `user_agent` | string(45), string(255), nullable | A kérés metaadata, ha van kérés. |
+| `occurred_at` | timestamp | A művelet ideje (az esemény saját időpontja, ha hordozza). |
+| `created_at` | timestamp, nullable | A naplózás ideje. |
+
+Indexek: `(tenant_id, occurred_at)`, `(action, occurred_at)`, `(subject_type, subject_id)`.
+
+### `core_notifications`
+
+Laravel database notification séma, bérlői kötéssel: `id` (uuid), `tenant_id` (FK, cascade), `type`, `notifiable_type`/`notifiable_id`, `data` (json szöveg), `read_at`, időbélyegek; index `(tenant_id, read_at)`. A `CoreNotification` a `BelongsToTenant` traitet használja, ezért olvasáskor és létrehozáskor kötelező az aktív bérlőkontextus.
+
+## Naplózott műveletek
+
+| Action | Forrás | Bérlő | Aktor | Tárgy |
+|---|---|---|---|---|
+| `auth.login` | `Illuminate\Auth\Events\Login` | – (belépéskor még nincs bérlőválasztás) | user | user |
+| `auth.logout` | `Illuminate\Auth\Events\Logout` | a kiválasztott bérlő | user | user |
+| `auth.failed` | `Illuminate\Auth\Events\Failed` | – | a megtalált felhasználó, ha van | user, ha van |
+| `auth.two_factor.failed` | `Laravel\Fortify\Events\TwoFactorAuthenticationFailed` | – | user | user |
+| `tenant.created` | `Events\TenantCreated` | az új bérlő | a regisztráló | tenant |
+| `tenant.switched` | `Events\TenantSwitched` | az új bérlő | user | tenant |
+| `tenant.invitation.created` | `Events\TenantInvitationCreated` | bérlő | a meghívó | tenant_invitation |
+| `tenant.invitation.accepted` | `Events\TenantInvitationAccepted` | bérlő | az elfogadó | tenant_invitation |
+| `tenant.invitation.revoked` | `Events\TenantInvitationRevoked` | bérlő | a visszavonó | tenant_invitation |
+| `role.assigned` | `Events\RoleAssigned` | bérlő | a kiosztó | user |
+| `role.revoked` | `Events\RoleRevoked` | bérlő | a visszavonó | user |
+| `role.created` | `CustomRoleService::create` | bérlő | a létrehozó | role |
+| `role.updated` | `CustomRoleService::update` | bérlő | a módosító | role |
+| `role.deleted` | `CustomRoleService::delete` | bérlő | a törlő | role |
+| `plan.changed` | `Events\PlanChanged` | bérlő | `context.actor` | tenant |
+| `tenant.module.changed` | `Events\TenantModuleEntitlementChanged` | bérlő | `context.actor` | module |
+| `tenant.entitlement.overridden` | `Events\TenantEntitlementOverridden` | bérlő | `context.actor` | entitlement_override |
+| `feature_flag.changed` | `Events\FeatureFlagChanged` | bérlői hatókörnél a bérlő, egyébként platform | `context.actor` | feature_flag |
+| `tenant.settings.updated` | `TenantSettingsController::update` | bérlő | user | tenant |
+| `tenant.profile.created` | `TenantRegistrationService::register` | az új bérlő | a regisztráló | tenant_profile |
+
+A szerepkör- és tagságváltozás eseményeken át naplózódik (`RoleAssigned`/`RoleRevoked`); az egyedi szerepkör definíciójának változása és a bérlőbeállítás módosítása még nem ad ki közös eseményt, ezért ott a szolgáltatás, illetve a vezérlő naplóz közvetlenül. Indok: ezekre ma csak az audit reagál, egy új közös esemény üres felület lenne; amikor más modul (pl. admin felület) is figyelni fogja, eseménnyé alakítható.
+
+Nem naplózott, mert nem állapotváltoztató vagy mert a naplózás titkot hordozna: belépési űrlap beküldése nélkül semmi, jelszó-visszaállítás kérése (a token nem kerülhet naplóba), NAV adószám-lekérdezés, puszta olvasás (lista, részlet).
+
+## Titokszabály
+
+A `context` soha nem tartalmaz jelszót, tokent, API-kulcsot, adószámot, IBAN-t, bank- vagy kártyaadatot, `.env` értéket. Két réteg védi:
+
+1. A hívó csak a szükséges mezőket adja át. A sikertelen belépés e-mail címét nem nyíltan, hanem `SHA-256(email_hash)` alakban naplózza, így a naplóból nem lehet felhasználólistát kinyerni.
+2. Az `AuditContextSanitizer` a bejegyzés írása előtt kulcs szerint kitakarja az ismert érzékeny mezőket (`password`, `token`, `secret`, `api_key`, `tax_number`, `tax_id`, `iban`, `bank_account`, `pin`, `recovery_codes`, `signature` stb., és ezek `*_password`, `*_token`, `*_secret` végződésű változatait) `[REDACTED]` értékre, beágyazott tömbökben is.
+
+## Hiba és bérlői elkülönítés
+
+- A naplózás soha nem töri el a kérést: az `AuditLogger::record()` minden hibát elkap, a naplóba csak az action és a kivétel osztálya kerül (a kivételüzenet nem, mert az SQL-t vagy értéket hordozhat). A hallgatók (`RecordAuditEvent`, `RecordAuthenticationEvent`) ugyanígy védekeznek.
+- A `Contracts\Audit\AuditLog::recent()` kizárólag a megadott (vagy az aktuális kontextus szerinti) bérlő sorait adja vissza; platformszintű (`tenant_id = NULL`) sorokat és más bérlő sorait nem. Bérlőkontextus nélkül üres listát ad.
+- A `Contracts\Audit\AuditLog::recent()` explicit `tenantId` paramétere belső, kiszolgálóoldali hívásra való; a jövőbeli végpontnak a munkamenet bérlőjét kell átadnia, nem a kliens által küldött azonosítót.
+- A bérlői olvasás a szerződésen át megy; a táblához közvetlen lekérdezés csak a naplózóban, a takarító parancsban és a tesztekben van.
+
+## Megőrzés
+
+- `core_audit.retention_days` (`modules/Core/config/audit.php`, alapérték 365). A `0` vagy negatív érték kikapcsolja a takarítást.
+- `ft:audit:prune` (`PruneAuditLogs`) kötegelve törli a megőrzési ablaknál régebbi sorokat; `--days=` felülírja a konfigurációt, `--dry-run` csak számol. A `scheduler` konténer naponta futtatja (`routes/console.php`).
+- A parancs **nincs** a `deploy.contract_commands` listában: az a séma contract lépéseire való, az adatmegőrzés nem az. Nyitott kérdés, hogy a telepítőnek kell-e külön adattakarító lépést futtatnia.
+
+## Értesítési alap
+
+- Szerződés: `Contracts\Notifications\NotificationCenter` (`send`, `notificationModel`). Megvalósítás: `Notifications\NotificationService`, amely a Laravel notification csatornát használja, és a küldést a megadott (vagy az aktuális) bérlő kontextusában futtatja.
+- A `User` a `Notifiable` traitet használja; a `notifications()` reláció a `core_notifications` táblára mutat, ezért `$user->notifications` és `$user->unreadNotifications` is a bérlői sorokat adja.
+- Működő példa: a `TenantCreated` esemény után a `SendTenantWelcomeNotification` hallgató `TenantWelcomeNotification` értesítést küld a tulajdonosnak. A szöveg a címzett nyelvén, a `core::notifications.welcome.*` kulcsokból (`en`, `hu`) készül; a cím és a szöveg a küldéskor renderelődik, ezért a későbbi nyelvváltás nem írja át.
+- Az értesítés nem kritikus: a hallgató a hibát naplózza, de a regisztrációt nem töri el.
+- Az értesítési központ felülete (lista, olvasott jelölés) nem része az 1.9-nek; a szerződés és a tábla készen áll rá.

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace FountainTrade\Core\Http\Controllers;
 
+use App\Models\User;
+use FountainTrade\Core\Contracts\Audit\AuditEntry;
+use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Http\Requests\UpdateTenantSettingsRequest;
@@ -13,7 +16,10 @@ use Illuminate\Support\Facades\Gate;
 
 final readonly class TenantSettingsController
 {
-    public function __construct(private TenantContext $tenantContext) {}
+    public function __construct(
+        private TenantContext $tenantContext,
+        private AuditLog $audit,
+    ) {}
 
     public function show(): JsonResponse
     {
@@ -31,6 +37,8 @@ final readonly class TenantSettingsController
 
         $tenant = $this->tenant();
         $settings = $tenant->settings ?? [];
+        $previousName = $tenant->name;
+        $previousLocale = $settings['locale'] ?? null;
 
         if (($validated['locale'] ?? null) === null) {
             unset($settings['locale']);
@@ -39,6 +47,22 @@ final readonly class TenantSettingsController
         }
 
         $tenant->forceFill(['name' => $validated['name'], 'settings' => $settings])->save();
+
+        $actor = $request->user();
+
+        $this->audit->record(new AuditEntry(
+            action: 'tenant.settings.updated',
+            tenantId: $tenant->id,
+            actorId: $actor instanceof User ? $actor->id : null,
+            subjectType: 'tenant',
+            subjectId: $tenant->id,
+            context: [
+                'previous_name' => $previousName,
+                'name' => $tenant->name,
+                'previous_locale' => $previousLocale,
+                'locale' => $settings['locale'] ?? null,
+            ],
+        ));
 
         return response()->json(['tenant' => self::serialize($tenant)]);
     }
