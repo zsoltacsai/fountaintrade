@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use FountainTrade\Core\Http\Controllers\AcceptTenantInvitationController;
+use FountainTrade\Core\Http\Controllers\TaxpayerLookupController;
 use FountainTrade\Core\Http\Controllers\TenantInvitationController;
 use FountainTrade\Core\Http\Controllers\TenantMemberController;
 use FountainTrade\Core\Http\Controllers\TenantRoleController;
@@ -76,6 +77,9 @@ Route::middleware(['web', 'feature:core.tenant-settings', 'auth', 'verified', 't
 
 Route::middleware(['web'])
     ->group(function (): void {
+        Route::post('register/taxpayer-lookup', TaxpayerLookupController::class)
+            ->middleware(['guest', 'throttle:taxpayer-lookup'])
+            ->name('core.registration.taxpayer-lookup');
         Route::get('invitations/{token}', [AcceptTenantInvitationController::class, 'show'])
             ->name('invitations.show');
         Route::post('invitations/{token}/accept', [AcceptTenantInvitationController::class, 'store'])
