@@ -8,6 +8,9 @@ use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('settings', '/app/settings/profile');
+Route::redirect('settings/profile', '/app/settings/profile');
+Route::redirect('settings/security', '/app/settings/security');
+Route::redirect('settings/appearance', '/app/settings/appearance');
 
 Route::middleware(['auth'])
     ->prefix('app')

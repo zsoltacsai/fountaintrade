@@ -33,6 +33,9 @@ final class EntryPointsTest extends TestCase
     public function test_the_legacy_settings_path_redirects_into_the_app(): void
     {
         $this->get('/settings')->assertRedirect('/app/settings/profile');
+        $this->get('/settings/profile')->assertRedirect('/app/settings/profile');
+        $this->get('/settings/security')->assertRedirect('/app/settings/security');
+        $this->get('/settings/appearance')->assertRedirect('/app/settings/appearance');
     }
 
     public function test_the_dashboard_lives_under_the_app_prefix(): void
