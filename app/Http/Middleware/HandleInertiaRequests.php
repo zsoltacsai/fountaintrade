@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\I18n\LocaleData;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
@@ -54,6 +55,8 @@ class HandleInertiaRequests extends Middleware
                     return $user instanceof Authenticatable ? app(TenantPermissions::class)->permissionsFor($user) : [];
                 },
             ],
+            'platformAdmin' => fn (): bool => $request->user() instanceof Authenticatable
+                && app(PlatformAdministration::class)->isAdministrator($request->user()),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'features' => fn (): array => app(FeatureFlags::class)->enabled(),
             'consent' => [

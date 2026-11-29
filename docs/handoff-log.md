@@ -21,6 +21,18 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Megjegyzés: az `AGENTS.md` 34 205 bájt, a Codex 32 KiB-os olvasási határa fölött (már a FountainDesk-szakasz után is fölötte volt); rövidítése külön feladat.
 - Következő: a Vendolum-arculat (szín, Inter, logó) kiterjesztése az `/app` felületre és a faviconra (külön feladat); ha lesz vektoros (SVG) logó, a kirajzolt embléma cseréje.
 
+### 2026-11-29, 2.3: platform admin felület
+- Készült:
+  - **Hozzáférés:** `App\Authorization\ConfiguredPlatformAdministration` a `config/platform.php` `admins` listája alapján (env: `PLATFORM_ADMINS`, vesszővel elválasztva, kisbetűs e-mail, megerősített e-mail kötelező); `AppServiceProvider` köti a `PlatformAdministration` szerződésre. Két middleware: `platform` (403 nem adminnak) és `platform.2fa` (2FA nélkül a `/app/settings/security` oldalra irányít).
+  - **Útvonalak** (`routes/admin.php`, `/admin` előtag, `auth`, `verified`, `platform`, `platform.2fa`): dashboard, bérlőlista (keresés, állapotszűrő, lapozás), bérlő részletei, állapotváltás, csomagváltás, modul be-/kikapcsolás és visszaállítás, csomagkatalógus, rendszerállapot.
+  - **Naplózás:** az állapotváltás `platform.tenant.status_changed` bejegyzést ír (előző és új állapot); a csomag- és modulváltozás a meglévő `PlanChanged`, illetve `TenantModuleEntitlementChanged` eseményeken át kerül az audit naplóba.
+  - **Frontend:** `resources/js/pages/admin/{Dashboard, System}.vue`, `admin/tenants/{Index, Show}.vue`, `admin/plans/Index.vue`; a `platformAdmin` shared prop alapján a sidebar „Platform” menüpontja csak adminnak látszik.
+  - `Tenant::entitlement()` reláció és `@property-read` jelölés.
+- Döntések: az admin felület egyelőre az `app/` rétegben él (a `PlatformAdministration` szerződés és a middleware már most a későbbi Admin modul határa), mert a 2.3 elfogadási feltétele a működő kezelés, nem a csomagolás; a későbbi kiemelés a szerződéseken át megy. Az adminok listája konfigurációból jön (pilot méret), adatbázis-jelölés később. A modul-kapcsolók a bérlői felülbírálást írják (`core_tenant_modules`), a „visszaállítás” a csomag szerinti alapértékre állít vissza.
+- Kipróbálva: GitHub `CI Gate` a PR-on; `vp check --fix` helyben. Új tesztek: `AdminAccessTest` (vendég, sima felhasználó, nem megerősített admin, 2FA nélküli admin, 2FA-s admin, shared prop), `AdminTenantTest` (lista, keresés, szűrés, részletek, állapotváltás + audit, érvénytelen állapot, csomagváltás + audit, modul kikapcsolás és visszaállítás), `AdminPagesTest` (csomagkatalógus, rendszerállapot).
+- Nincs kipróbálva: böngészős használat (a táblázatok, űrlapok, lapozás), valódi 2FA-s belépés, éles `PLATFORM_ADMINS` beállítás, a rendszerállapot oldal éles adatokkal.
+- Következő: a `docs/legal-todo.md` pontjai (szolgáltató adatai, ügyvédi ellenőrzés, angol szöveg, jogi verzió egységesítése), majd a 2. szakasz zárása.
+
 ### 2026-11-29, 2.2 utómunka: a hozzájárulás-napló megőrzése
 - Készült: `ft:consent:prune` parancs (`--days`, `--dry-run`) a `PruneAuditLogs` mintájára, napi ütemezéssel (`routes/console.php`), a `core_privacy.consent_retention_days` (730 nap) szerint; 0 vagy negatív érték esetén nem töröl.
 - Kipróbálva: GitHub `CI Gate` a PR-on; új teszt: `ConsentRetentionTest` (időablak, dry-run, konfigurált érték, kikapcsolt megőrzés).

@@ -33,6 +33,7 @@ use SensitiveParameter;
  * @property-read Collection<int, User> $users
  * @property-read Collection<int, TenantInvitation> $invitations
  * @property-read TenantProfile|null $profile
+ * @property-read TenantEntitlement|null $entitlement
  */
 #[Fillable(['name', 'slug', 'country_code', 'currency_code', 'status', 'settings'])]
 #[Hidden(['secrets'])]
@@ -75,6 +76,14 @@ final class Tenant extends Model
     /**
      * @return BelongsToMany<User, $this, TenantUser>
      */
+    /**
+     * @return HasOne<TenantEntitlement, $this>
+     */
+    public function entitlement(): HasOne
+    {
+        return $this->hasOne(TenantEntitlement::class);
+    }
+
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'core_tenant_user', 'tenant_id', 'user_id')

@@ -1,6 +1,12 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
-import { BookOpen, FolderGit2, LayoutGrid, MailPlus } from '@lucide/vue';
+import { Link, usePage } from '@inertiajs/vue3';
+import {
+    BookOpen,
+    FolderGit2,
+    LayoutGrid,
+    MailPlus,
+    ShieldCheck,
+} from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -17,9 +23,18 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { index as invitationsIndex } from '@/routes/core/invitations';
+import { computed } from 'vue';
 import type { NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
+const page = usePage();
+
+const isPlatformAdmin = computed(() =>
+    Boolean(
+        (page.props as unknown as { platformAdmin?: boolean }).platformAdmin,
+    ),
+);
+
+const mainNavItems = computed<NavItem[]>(() => [
     {
         title: 'common.dashboard',
         href: dashboard(),
@@ -32,7 +47,16 @@ const mainNavItems: NavItem[] = [
         feature: 'core.invitations',
         permission: 'core.invitations.manage',
     },
-];
+    ...(isPlatformAdmin.value
+        ? [
+              {
+                  title: 'admin.nav.dashboard',
+                  href: '/admin',
+                  icon: ShieldCheck,
+              },
+          ]
+        : []),
+]);
 
 const footerNavItems: NavItem[] = [
     {
