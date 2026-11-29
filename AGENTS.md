@@ -153,7 +153,7 @@ Szerepkör-ellenőrzőlisták: [`.ai/roles/`](.ai/roles/README.md) (ütközésko
 
 | Modul | Csomag | Verzió | Állapot | Felelős |
 |---|---|---|---|---|
-| Core | `fountaintrade/module-core` | 2.0.0 | váz; feature flagek (0.14); bérlőkezelés alap (1.1); felhasználók, Fortify, meghívás (1.2); többnyelvűség és `Intl` (1.6); Money/ÁFA/országok (1.7); szerepkörök (1.3); bérlőválasztás (1.4); Entitlements (1.8) | Core ügynök (Contracts: Architekt) |
+| Core | `fountaintrade/module-core` | 2.0.0 | váz; feature flagek (0.14); bérlőkezelés alap (1.1); felhasználók, Fortify, meghívás (1.2); többnyelvűség és `Intl` (1.6); Money/ÁFA/országok (1.7); szerepkörök (1.3); bérlőválasztás (1.4); regisztráció (1.5); Entitlements (1.8); audit napló és értesítési alap (1.9) | Core ügynök (Contracts: Architekt) |
 
 ## Átadási napló
 
