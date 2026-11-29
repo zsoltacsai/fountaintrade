@@ -4,6 +4,23 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, Claude, Website: Vendolum név és arculat
+- Döntés (Zsolt, 2026-11-29): a nyilvános márka **Vendolum** (`vendolum.com`, „Clarity in commerce.”); a belső név marad FountainTrade. Az arculati kézikönyv: `docs/assets/vendolum-brand-book.pdf`, hangulati minta: `docs/assets/design-reference-vendolum.webp`. Az `AGENTS.md` „Névhasználat” és a `docs/website-brief.md` (név, „Vizuális irány”, megkötések) ehhez igazítva; a régi zöld minta (`docs/assets/design-reference.webp`) törölve.
+- Készült:
+  - Név: `welcome.*` szövegek, `welcome.product` = Vendolum, új `welcome.footer.tagline`; a lábléc mutatja a `vendolum.com` domaint; `APP_NAME=Vendolum` a `.env.example`-ben és a `compose.prod.yaml`-ban. A kód, a névterek és a fájlnevek nem változtak.
+  - Arculat: `brand-*` tokenek a hivatalos palettára (Cobalt, Navy, Steel, Cloud, Soft White, Mint) – a származtatott árnyalatok a briefben jelölve, Zsolt jóváhagyta; Inter (`@fontsource/inter` 5.3.0, pontos verzió, új npm-függőség, Zsolt jóváhagyta) a marketing oldalon `font-brand` tokennel; súlyok a kézikönyv szerint (címsor 700, kártyacím 600, gomb/menü 500).
+  - Logó: Zsolt átadta a PNG-ket (`docs/assets/vendolum-logo.png`, `docs/assets/vendolum-emblem.png`). A `MarketingLogo` az emblémából kirajzolt SVG: a körvonal az átlátszósági maszkból (1944 pont → 37 pont, egyszerűsítve), a két szár határa a színugrásból illesztett egyenes, a két színátmenet öt mintavett színből; 28 px magas, mellette „Vendolum” Inter Bold (a kézikönyv szerint). Nagyítva összevetve az eredetivel: egyezik.
+  - Elrendezés a minta szerint: fehér fejléc, világos hero kobalt kiemeléssel, kártyás termék-előnézet (KPI-k menta jelvénnyel, heti oszlopdiagram kiemelt nappal, legutóbbi eladások), fehér kártyák Cloud kerettel, sötét (Navy) kiemelt árkártya és záró sáv, fehér lábléc.
+  - Kulcsok: `welcome.preview.sales`/`purchases` törölve (a grafikon egysoros lett). `EntryPointsTest`: a `welcome.product` mindkét nyelven „Vendolum”.
+  - Éves díj (Zsolt kérése): az árak felett kapcsoló (`role="switch"`, „Havi – Éves”, „1 hónap ingyen” jelvény); éves módban az ár a havi díj 11-szerese (`/ év`), alatta „Megtakarítás: … évente” (egy havi díj), a kiegészítő is évesre vált; a cím „Egyszerű előfizetés”, a lábjegyzet említi a 12-ért-11 feltételt. Alapállapot: havi. Új kulcsok: `welcome.pricing.billing.*`, `per_year`, `yearly_saving`.
+  - `docs/marketing-preview.html` újragenerálva (havi állapot; a kapcsoló a statikus fájlban nem működik, mert nincs benne JavaScript); csak a latin és latin-ext Inter `woff2` van beágyazva (509 KB).
+- Kipróbálva:
+  - `docker compose run --rm ci` (a logóval és az éves díjjal együtt): zöld – `ft:i18n:check` 572 kulcs, PHPUnit 770 teszt / 4312 assertion, `vp check` (103 fájl formázva, 90 lint), Pint, PHPStan + phpat.
+  - Böngésző (T3 preview, kész build): 1440 px világos (minden szakasz) és sötét (hero); vízszintes görgetés nincs 360, 768, 1024 és 1440 px-en; a renderelt oldalban 0 „FountainTrade” és 0 „FountainDesk”; a `h1` betűje Inter.
+- Nincs kipróbálva: billentyűzetes végigjárás (a kapcsolón Space-szel igen); kontrasztmérés eszközzel; a helyi `.env` `APP_NAME`-je (nem módosítottam).
+- Megjegyzés: az `AGENTS.md` 34 205 bájt, a Codex 32 KiB-os olvasási határa fölött (már a FountainDesk-szakasz után is fölötte volt); rövidítése külön feladat.
+- Következő: a Vendolum-arculat (szín, Inter, logó) kiterjesztése az `/app` felületre és a faviconra (külön feladat); ha lesz vektoros (SVG) logó, a kirajzolt embléma cseréje.
+
 ### 2026-11-29, Claude, Website: FountainDesk név és a brief vizuális iránya
 - Előzmény: a `main`-re került a FountainDesk-döntés (PR #30) és a brief „Vizuális irány” szakasza (PR #29); a `feature/website-landing` ágba beolvasztva, a napló ütközése feloldva (mindkét bejegyzés megmaradt).
 - Készült:
