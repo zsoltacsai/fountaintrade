@@ -4,6 +4,21 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, Claude, Website: marketing landing page a `/` útvonalon
+- Készült (`feature/website-landing`, a `docs/website-brief.md` alapján):
+  - `resources/js/pages/Welcome.vue` a starter kit bemutatója helyett; a szakaszok a `resources/js/components/marketing/` alatt: `MarketingHeader` (ugrólink a tartalomra, horgonynavigáció, nyelvválasztó, belépés / próba vagy belépve vezérlőpult), `HeroSection` + `ReceiptIllustration` (HTML/CSS nyugta-illusztráció, `role="img"` leírással), `FeatureSection` (6 funkció), `PricingSection` (Start, Üzlet, Prémium, kiegészítők, a csomagkorlátok a `PlanSeeder` értékei), `TrustSection`, `ContactSection` (`mailto:`), `MarketingFooter` (ÁSZF és adatkezelés „hamarosan” felirattal, hivatkozás nélkül).
+  - 72 új `welcome.*` kulcs a `lang/hu.json` és `lang/en.json` alatt; a már nem használt `common.register` kulcs törölve.
+  - Az árak `formatCurrency`-vel: magyar nyelven HUF, angolul EUR (Feltevés, a PR-ben kérdés). A nyugta mindkét nyelven HUF (a bizonylat devizája).
+  - A külső `rsms.me` betűtípus-hivatkozás megszűnt; csak a meglévő `@fontsource` betű, új npm-függőség nincs.
+  - `docs/marketing-preview.html`: a renderelt magyar oldal statikus másolata, beágyazott CSS-sel és betűkkel, a rendszer sötét módját követi.
+  - `EntryPointsTest`: a `/` vendégként 200, a `Welcome` komponens; a hero kulcsai `hu` és `en` alatt.
+- Kipróbálva:
+  - `docker compose run --rm ci` (a lépések külön is): Pint, `ft:i18n:check` (559 kulcs, en/hu), PHPStan + phpat 0 hiba, PHPUnit 770 teszt / 4310 assertion, `vite build`, `vp check` (101 fájl formázva, 88 fájl lint), `vue-tsc`, `deploy` (shellcheck, bats) – zöld.
+  - Böngésző (T3 preview, kész build, helyi stack): 1440, 768 és 360 px; világos és sötét mód; magyar és angol nyelv. 360 px-en a fejléc 6 px-lel kilógott: javítva (a szöveges logó 400 px alatt csak képernyőolvasónak), utána sehol nincs vízszintes görgetés. 768 px-en az árkártyák három oszlopban.
+- Nincs kipróbálva: a `docs/marketing-preview.html` közvetlen megnyitása böngészőben (a renderelt DOM-ból és a build CSS-éből készült); billentyűzetes végigjárás és képernyőolvasó; kontrasztmérés eszközzel (a színek a meglévő tokenekből, a halvány szövegek `foreground/70–80`); a GitHub `CI Gate` (a PR-en).
+- Megjegyzés: a `/` egy adatbázis-lekérdezést futtat (a megosztott feature-flag prop, `core_feature_flags`), ez nem a Welcome oldalé; a brief „adatbázis-lekérdezés nélkül” feltétele ezért nincs tesztben.
+- Következő: Zsolt átnézi a szöveget és az árak devizáját; jogi szövegek (ÁSZF, adatkezelés), valódi logó; a 2.1 (Website modul, nyelvi URL, SEO-meta).
+
 ### 2026-11-29, 1.11: névnapok a dashboardon (csak magyar nyelven)
 - Készült:
   - `Contracts\Calendar\NameDays` (`forDate(CarbonImmutable): list<string>`, `supports(string $locale)`), `Calendar\HungarianNameDays` a `modules/Core/resources/name-days/hu.php` naptárral; a `CoreServiceProvider` singletonként köti.
