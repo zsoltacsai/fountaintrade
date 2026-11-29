@@ -32,7 +32,7 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 - `Contracts\Money\Money`, `Currency`, `RoundingRule`, `CurrencyMismatch`, `UnknownCurrency`.
 - `Contracts\Countries\CountryRepository`, `CountryData`, `CapabilityLevel`, `CountryNotFound`.
 - `Contracts\Vat\VatCalculator`, `VatRateResolver`, `VatBreakdown`, `VatLineInput`, `VatCountryLineInput`, `VatSummary`, `VatRateSummary`, `VatRateData`, `VatRoundingStrategy`, `VatRateNotFound`.
-- `Contracts\I18n\LocaleRegistry`, `LocaleData`, `LocaleResolver` (`resolve()`, `forTenant()`), `IntlFormatter`, `IntlDateStyle`, `TranslationCatalog`, `TranslationAuditResult`, `UnsupportedLocale`.
+- `Contracts\I18n\LocaleRegistry`, `LocaleData`, `LocaleResolver` (`resolve()`, `forTenant()`: bérlőkontextust nem ellenőriz, a hívó felel érte), `IntlFormatter`, `IntlDateStyle`, `TranslationCatalog`, `TranslationAuditResult`, `UnsupportedLocale`.
 - A többi szerződés (aktuális felhasználó, Entitlements) az 1. szakaszban készül, az Architekt ágán. A 0.14, 1.1, 1.6 és 1.7 szerződéseit a tulajdonos feladata kérte ezen az ágon.
 
 ## Kiadott események
@@ -74,7 +74,6 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 - A `core.invitations` flag bekapcsolása az 1.4 után, majd a flag törlése.
 - A `Welcome.vue` (a starter kit bemutatóoldala) még angol; a valódi nyitóoldallal együtt kap kulcsokat, addig az `ft:i18n:check` nem jelzi (nincs benne `t()` hívás).
 - A meghívó-elfogadó oldal (`AcceptInvitation.vue`) vendégnél a munkamenet vagy a böngésző nyelvén jelenik meg, nem a meghívólevél nyelvén; ha kell, a meghívó nyelvét a meghívóban is el lehet tárolni (új oszlop, külön migráció).
-- Az ország `default_locale` változása nem üríti a bérlőnyelv-gyorsítótárat (`RequestLocaleResolver::TENANT_LOCALE_TTL`, 600 s).
 - 1.9: az audit napló kötése a `FeatureFlagChanged` és a meghívási eseményekre.
 - A `module.json` `provides`, `permissions`, `plans` mezőinek kitöltése, amikor az első funkció elkészül.
 - Admin modul: flag-kezelő felület a `ManagesFeatureFlags` szerződésen át (csomag szintű flag a terv 9. pontjából az Entitlements-szel együtt dől el).
@@ -86,6 +85,10 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 ## Átadási napló
 
 Újabb bejegyzés kerüljön legfelülre.
+
+### 2026-11-29, 1.6 magyar tegezés
+- Készült: a `core::invitations` magyar szövegei tegezők (döntés: Zsolt, 2026-11-28); `ft:i18n:check` magázó-heurisztika (`FileTranslationCatalog::FORMAL_ADDRESS`, `TranslationAuditResult::$formalAddressByLocale`).
+- Kipróbálva: lásd a központi naplót.
 
 ### 2026-11-29, 1.6 a main (PR #16) behúzása után: meghívók fordítása, maradék felületek, validáció
 - Készült: `origin/main` merge (a `users.locale` migráció átnevezve `2026_11_29_100000`-ra az azonos időbélyegű `create_core_tenant_user_table` miatt); `core::invitations` kulcsok a két meghívóoldalhoz, a menüponthoz és a szerepkörnevekhez (en, hu, magázó hu szöveg); a meghívólevél nyelve: a meghívott meglévő fiókjának nyelve → a bérlő nyelve (`LocaleResolver::forTenant()`) → a meghívó nyelve → alapértelmezés, a lejárat `IntlFormatter`-rel, a szerepkör lefordítva; `errors.forbidden` (nem használt) törölve; `InvitationMailLocaleTest`.

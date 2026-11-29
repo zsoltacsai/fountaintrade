@@ -4,6 +4,22 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, Claude, 1.6: magyar tegezés (PR #17)
+- Döntés: Zsolt 2026-11-28-án a tegezés mellett döntött (forrás: a QA-koordinátor T3-szála). A felület, a levelek és a validációs üzenetek is tegeznek. Ez felülírja az előző bejegyzés magázó egységesítését.
+- Készült:
+  - 354 magyar kulcsból 49 átírva tegezőre (`lang/hu.json`, `lang/hu/auth.php`, `lang/hu/passwords.php`, `lang/hu/validation.php`, `modules/Core/lang/hu/invitations.php`). A Vue-fájlokban és a Blade-sablonokban nem volt magyar szöveg. A személytelen validációs üzenetek („A(z) :attribute mező…”) maradtak.
+  - `ft-i18n` skill: „Magyar: tegezés (döntve, 2026-11-28)” szabály, mintákkal (gomb, űrlapsúgó, hibaüzenet, megerősítés, levél, validáció).
+  - `ft:i18n:check`: a `hu` szövegekben hibát jelez a gyakori magázó alakokra (`FORMAL_ADDRESS`: „Ön” és ragozott alakjai, „kérjük”, „adja meg”, „kattintson”, „próbálja”, „erősítse”, „jelentkezzen” stb.); új mező: `TranslationAuditResult::$formalAddressByLocale` (bővítés).
+    - A jelenlegi 354 kulcson nincs téves találat.
+    - A régi 47 magázó szövegből 33-at felismert volna.
+    - A birtokos és harmadik személyű alakokat („fiókja”, „kapott”, „törli”) szándékosan nem keresi, mert tegező szövegben is előfordulnak harmadik személyben.
+- QA-utókör (ceb7407..3d9d67d, „beolvasztható”) két apró pontja:
+  - `LocaleResolver::forTenant()` a szerződésben marad, a PHPDoc rögzíti, hogy bérlőkontextust és jogosultságot nem ellenőriz, és a hívó felel azért, hogy olyan bérlőt adjon át, amelynek nevében eljárhat. Indok: más modulnak is kell majd (pl. bérlő nevében küldött bizonylat vagy levél), és a `Contracts` felületen kívül nem érhetné el.
+  - Az ország `default_locale` értékének változása (`Country` mentése vagy törlése) most üríti az adott országhoz tartozó bérlők nyelvének gyorsítótárát (`CoreServiceProvider`). Teszt: `LocaleSwitchingTest::test_country_default_locale_change_invalidates_cached_tenant_locales`. A „Nyitott feladatok” pontja törölve.
+- Kipróbálva: `docker compose run --rm -T ci`: minden futtatott lépés zöld (Pint 283 fájl; `ft:i18n:check` 354 kulcs, magázó alak nélkül; PHPStan + phpat 0 hiba; 539 PHP-teszt, 2429 assertion; `vite build`, `vp check`, `vue-tsc`; 89 bats-eset; a `compat` a worktree miatt kimaradt, migráció nem változott). A CI után csak a napló változott.
+- Nincs kipróbálva: a tegező szövegek böngészőben.
+- Következő: a `CI Gate`, és a QA-utókör eredménye (ceb7407..3d9d67d).
+
 ### 2026-11-29, Claude, 1.6: a PR #16 behúzása, meghívók fordítása, maradék felületek, validációs üzenetek (PR #17)
 - Készült:
   - `origin/main` (`a0e951d`, PR #16) merge a `feature/1.6-i18n-intl` ágba (merge, nem rebase: 15 commit ugyanazokat a fájlokat érintette). Ütközések: `AGENTS.md`, `docs/handoff-log.md`, `modules/Core/AGENTS.md`, `CoreServiceProvider`, `RateLimitServiceProvider`, `RateLimitTest`; mindegyiknél mindkét oldal megmaradt.

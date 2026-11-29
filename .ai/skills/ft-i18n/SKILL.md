@@ -31,7 +31,18 @@ trans_choice('catalog::products.count', $count, ['count' => $count]);
 - E-mail sablon, értesítés, nyugta, súgó és felhasználói hibaüzenet is fordítandó.
 - Levél és értesítés a **címzett nyelvén** megy, nem a kérés nyelvén: a `User` a `HasLocalePreference`-t valósítja meg (`preferredLocale()` a `users.locale`, ha támogatott), a Laravel ezt a sorba tett értesítésnél is a küldéskor alkalmazza. A Laravel saját levélszövegei (jelszó-visszaállítás, e-mail-megerősítés, a levél fejléce és lábléce) mondat-kulcsként vannak a `lang/en.json` és `lang/hu.json` fájlban.
 - Validációs és keretrendszer-üzenetek: `lang/<nyelv>/validation.php`, `auth.php`, `passwords.php`, `pagination.php` (a `lang:publish` kimenete, megjegyzés nélkül, `declare(strict_types=1)`-gyel). A gyakori mezőnevek magyarul a `validation.attributes` alatt; új mezőnél ide is vedd fel. Ezeknek a kulcsait a keretrendszer használja, ezért az `ft:i18n:check` nem jelzi őket nem használtnak, de a két nyelv egyezését és a helyőrzőket ellenőrzi.
-- Magyar megszólítás: **magázó** (Ön), személytelen gombfeliratokkal („Mentés”, „Meghívó küldése”). Ez az 1.6-ban egységesítve; eltérést a tulajdonos dönthet.
+- **Magyar: tegezés (döntve, 2026-11-28, Zsolt).** A felület, a levelek, az értesítések és a validációs üzenetek is tegeznek. A hangnem barátságos, de üzleti: nincs szleng, felkiáltójel csak köszönésben. Az „Ön” és a magázó igealak nem használható; a gombfelirat főnévi vagy személytelen.
+
+  | Hely | Így | Nem így |
+  |---|---|---|
+  | gomb | „Mentés”, „Meghívó küldése”, „Jelszó visszaállítása” | „Mentse el” |
+  | űrlapsúgó | „Add meg az e-mail-címed és a jelszavad.” | „Adja meg az e-mail-címét…” |
+  | hibaüzenet | „A meghívó elfogadásához jelentkezz be a meghívott e-mail-címmel.” | „Kérjük, jelentkezzen be…” |
+  | megerősítés | „Biztosan törlöd a fiókodat?” | „Biztosan törli a fiókját?” |
+  | levél | „Szia! Meghívást kaptál a(z) :tenant munkaterületre.” | „Üdvözöljük! Meghívást kapott…” |
+  | validáció | „A(z) :attribute mező kitöltése kötelező.” (személytelen) | „Kérjük, töltse ki…” |
+
+  Az `ft:i18n:check` a `hu` szövegekben jelzi a gyakori magázó alakokat („Ön” és ragozott alakjai, „kérjük”, „adja meg”, „kattintson”, „próbálja”, „erősítse” stb.). A birtokos és harmadik személyű alakokat („fiókja”, „kapott”) nem ismeri fel, mert ezek a tegező szövegben is előfordulnak harmadik személyben; ezeket az átnézés során kell kiszűrni.
 - Fiók nélküli címzett (pl. meghívott) levelének nyelve: a meglévő fiók nyelve, ennek hiányában a bérlő nyelve (`LocaleResolver::forTenant()`), majd a küldő nyelve, végül az alapértelmezés; a `Mail::to(...)->locale($locale)` állítja be.
 - **Hiányzó kulcs ellenőrzés:** `docker compose run --rm --no-deps app php artisan ft:i18n:check` (a CI `lint` lépése futtatja). Elbukik, ha egy kulcs valamelyik nyelvből hiányzik (gyökér `lang/<nyelv>.json`, `lang/<nyelv>/*.php`, `modules/*/lang/...`), vagy ha az `app/`, `routes/`, `resources/` és a modulok `src/`, `routes/`, `resources/` mappájában szereplő `__('...')`, `trans('...')`, `t('...')` hívás kulcsa egyik nyelvben sincs meg. Szintén hiba: az üres fordítás, a nyelvenként eltérő helyőrző (`:name`, `{name}`), a nem használt kulcs (pontos vagy `::`-os kulcs, amely sem hívásban, sem szó szerinti szövegként, sem dinamikus mintában nem szerepel; a mondat-kulcsokra ez nem vonatkozik), és minden támogatott nyelvhez kötelező a `locale.<kód>` kulcs. A ``t(`status.${state}`)`` alakú hívás mintaként számít: a `status.` kezdetű kulcsok használtnak számítanak.
 
