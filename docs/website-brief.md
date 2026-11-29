@@ -4,7 +4,9 @@
 
 ## Cél
 
-A `GET /` útvonalon (`home`, `resources/js/pages/Welcome.vue`) a Laravel starter kit bemutató oldala helyére igazi FountainTrade marketing landing page kerüljön. Az oldal belépés nélkül elérhető, adatbázis-lekérdezés nélkül renderel, és a látogatót regisztrációra vagy kapcsolatfelvételre viszi.
+A termék neve a nyilvános felületen **FountainDesk**; a tárban és a kódban minden `FountainTrade` marad.
+
+A `GET /` útvonalon (`home`, `resources/js/pages/Welcome.vue`) a Laravel starter kit bemutató oldala helyére igazi **FountainDesk** marketing landing page kerüljön (a belső név marad FountainTrade, lásd `AGENTS.md` „Névhasználat”). Az oldal belépés nélkül elérhető, adatbázis-lekérdezés nélkül renderel, és a látogatót regisztrációra vagy kapcsolatfelvételre viszi.
 
 ## Technológiai keret
 
@@ -67,7 +69,7 @@ A sötét mód alapja a `#032313` (háttér) és a `#092C1B` (kártya); a lime a
 ## Megkötések
 
 - Ne legyen generikus „AI-os” megjelenés: kerüld a lila-kék gradiens–üvegszerű kártya–villogó animáció kombinációt, a túl sok emojit és a kész sablon hangvételét.
-- A meglévő design tokenek és tipográfia használata; a márka a Fountainbridge, a termék a FountainTrade.
+- A meglévő design tokenek és tipográfia használata; a szolgáltató a Fountainbridge, a termék neve a felületen **FountainDesk** (`fountaindesk.com`), a belső név FountainTrade.
 - A szöveg tegező, magyar, tömör; az angol változat ugyanaz a tartalom.
 - Teljesítmény: nincs nagy kliensoldali függőség, nincs videó, a betűk a meglévő `@fontsource` csomagból jönnek.
 
