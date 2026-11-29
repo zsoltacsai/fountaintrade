@@ -49,7 +49,7 @@ final readonly class RequireOwnerTwoFactor
     {
         $user = $request->user();
 
-        if (! $user instanceof User || $user->hasEnabledTwoFactorAuthentication() || ! $this->requiresTwoFactor($user)) {
+        if (! $user instanceof User || ! $user->hasVerifiedEmail() || $user->hasEnabledTwoFactorAuthentication() || ! $this->requiresTwoFactor($user)) {
             return $next($request);
         }
 
