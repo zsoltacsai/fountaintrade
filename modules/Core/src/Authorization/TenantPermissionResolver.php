@@ -60,30 +60,6 @@ final class TenantPermissionResolver implements TenantPermissions
     }
 
     /**
-     * @return list<int>
-     */
-    public function tenantsWhereUserHas(Authenticatable $user, SystemRole $role): array
-    {
-        $identity = self::identity($user);
-
-        if ($identity === null) {
-            return [];
-        }
-
-        /** @var list<int> $tenantIds */
-        $tenantIds = $this->assignments($identity[0], $identity[1])
-            ->whereNull('core_roles.tenant_id')
-            ->where('core_roles.name', $role->value)
-            ->orderBy('core_model_has_roles.tenant_id')
-            ->distinct()
-            ->pluck('core_model_has_roles.tenant_id')
-            ->map(static fn (mixed $id): int => (int) $id)
-            ->all();
-
-        return $tenantIds;
-    }
-
-    /**
      * @return array{roles: list<string>, systemRoles: list<string>, permissions: list<string>}
      */
     private function resolve(Authenticatable $user): array
