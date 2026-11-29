@@ -9,126 +9,91 @@ use App\Http\Requests\Admin\UpdateTenantPlanRequest;
 use App\Http\Requests\Admin\UpdateTenantStatusRequest;
 use App\Models\User;
 use App\Modules\ModuleManager;
-use FountainTrade\Core\Contracts\Audit\AuditEntry;
-use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
+use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
+use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Tenancy\TenantStatus;
-use FountainTrade\Core\Models\Plan;
-use FountainTrade\Core\Models\Tenant;
-use FountainTrade\Core\Models\TenantModule;
-use Illuminate\Database\Eloquent\Builder;
+use FountainTrade\Core\Contracts\Tenancy\TenantSummary;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final readonly class TenantController
 {
-    private const int PER_PAGE = 20;
-
-    public function __construct(private ModuleManager $modules) {}
+    public function __construct(
+        private ModuleManager $modules,
+        private TenantDirectory $directory,
+        private Entitlements $entitlements,
+        private PlanRepository $plans,
+    ) {}
 
     public function index(Request $request): Response
     {
         $search = trim((string) $request->query('search', ''));
-        $status = (string) $request->query('status', '');
+        $statusValue = (string) $request->query('status', '');
+        $status = $statusValue === '' ? null : TenantStatus::tryFrom($statusValue);
 
-        $tenants = Tenant::query()
-            ->withCount('users')
-            ->with(['entitlement.plan'])
-            ->when($search !== '', static function (Builder $query) use ($search): void {
-                $query->where(static function (Builder $query) use ($search): void {
-                    $term = '%'.$search.'%';
-                    $query->where('name', 'like', $term)->orWhere('slug', 'like', $term);
-                });
-            })
-            ->when($status !== '' && TenantStatus::tryFrom($status) !== null, static function (Builder $query) use ($status): void {
-                $query->where('status', $status);
-            })
-            ->orderByDesc('id')
-            ->paginate(self::PER_PAGE)
-            ->withQueryString()
-            ->through(static fn (Tenant $tenant): array => self::serializeRow($tenant));
+        $page = $this->directory->paginate($search, $status);
 
         return Inertia::render('admin/tenants/Index', [
-            'tenants' => $tenants,
-            'filters' => ['search' => $search, 'status' => $status],
+            'tenants' => [
+                'data' => array_map(static fn (TenantSummary $summary): array => self::summary($summary), $page->items),
+                'total' => $page->total,
+                'current_page' => $page->currentPage,
+                'last_page' => $page->lastPage,
+                'prev_page_url' => $page->previousUrl,
+                'next_page_url' => $page->nextUrl,
+            ],
+            'filters' => ['search' => $search, 'status' => $statusValue],
             'statuses' => array_map(static fn (TenantStatus $case): string => $case->value, TenantStatus::cases()),
         ]);
     }
 
-    public function show(Tenant $tenant): Response
+    public function show(string $tenant): Response
     {
-        $tenant->load(['profile', 'entitlement.plan'])->loadCount('users');
-
-        $moduleRows = TenantModule::query()
-            ->withoutGlobalScopes()
-            ->where('tenant_id', $tenant->id)
-            ->get();
-
-        $overrides = [];
-
-        foreach ($moduleRows as $row) {
-            $overrides[$row->module] = $row->enabled;
-        }
+        $detail = $this->directory->find((int) $tenant) ?? throw new NotFoundHttpException;
 
         return Inertia::render('admin/tenants/Show', [
             'tenant' => [
-                ...self::serializeRow($tenant),
-                'settings' => $tenant->settings ?? [],
+                ...self::summary($detail->summary),
+                'settings' => $detail->settings,
                 'profile' => [
-                    'company_name' => $tenant->profile?->company_name,
-                    'tax_number' => $tenant->profile?->tax_number,
-                    'contact_email' => $tenant->profile?->contact_email,
-                    'phone' => $tenant->profile?->phone,
+                    'company_name' => $detail->companyName,
+                    'tax_number' => $detail->taxNumber,
+                    'contact_email' => $detail->contactEmail,
+                    'phone' => $detail->phone,
                 ],
                 'entitlement' => [
-                    'plan' => $tenant->entitlement?->plan?->slug,
-                    'addons' => $tenant->entitlement?->addons ?? [],
-                    'limit_overrides' => $tenant->entitlement?->limit_overrides ?? [],
+                    'plan' => $detail->summary->planSlug,
+                    'addons' => $detail->addons,
+                    'limit_overrides' => $detail->limitOverrides,
                 ],
             ],
-            'plans' => Plan::query()->orderBy('sort_order')->get()->map(static fn (Plan $plan): array => [
-                'slug' => $plan->slug,
-                'name' => $plan->name_hu,
-                'is_public' => $plan->is_public,
-            ])->all(),
+            'plans' => $this->planOptions(),
             'modules' => [
                 'installed' => array_keys($this->modules->all()),
-                'overrides' => $overrides,
+                'overrides' => $this->entitlements->moduleOverridesFor((int) $tenant),
             ],
         ]);
     }
 
-    public function updateStatus(
-        UpdateTenantStatusRequest $request,
-        Tenant $tenant,
-        AuditLog $audit,
-    ): RedirectResponse {
-        $status = TenantStatus::from((string) $request->validated('status'));
-        $previous = $tenant->status;
-
-        $tenant->forceFill(['status' => $status])->save();
-
-        $audit->record(new AuditEntry(
-            action: 'platform.tenant.status_changed',
-            tenantId: $tenant->id,
-            actorId: $request->user() instanceof User ? $request->user()->id : null,
-            subjectType: 'tenant',
-            subjectId: $tenant->id,
-            context: ['previous' => $previous->value, 'status' => $status->value],
-        ));
+    public function updateStatus(UpdateTenantStatusRequest $request, string $tenant): RedirectResponse
+    {
+        $this->directory->changeStatus(
+            (int) $tenant,
+            TenantStatus::from((string) $request->validated('status')),
+            $request->user() instanceof User ? $request->user()->id : null,
+        );
 
         return back()->with('status', 'tenant-status-updated');
     }
 
-    public function updatePlan(
-        UpdateTenantPlanRequest $request,
-        Tenant $tenant,
-        Entitlements $entitlements,
-    ): RedirectResponse {
-        $entitlements->assignPlanForTenant(
-            $tenant->id,
+    public function updatePlan(UpdateTenantPlanRequest $request, string $tenant): RedirectResponse
+    {
+        $this->entitlements->assignPlanForTenant(
+            (int) $tenant,
             (string) $request->validated('plan'),
             $request->addons(),
             $request->user() instanceof User ? $request->user()->email : null,
@@ -138,12 +103,10 @@ final readonly class TenantController
         return back()->with('status', 'tenant-plan-updated');
     }
 
-    public function updateModules(
-        UpdateTenantModulesRequest $request,
-        Tenant $tenant,
-        Entitlements $entitlements,
-    ): RedirectResponse {
+    public function updateModules(UpdateTenantModulesRequest $request, string $tenant): RedirectResponse
+    {
         $actor = $request->user() instanceof User ? $request->user()->email : null;
+        $entitlements = $this->entitlements;
 
         foreach ($request->modules() as $module => $enabled) {
             if (! $this->modules->has($module)) {
@@ -151,42 +114,57 @@ final readonly class TenantController
             }
 
             if ($enabled) {
-                $entitlements->enableModuleForTenant($tenant->id, $module, $actor, 'admin');
+                $entitlements->enableModuleForTenant((int) $tenant, $module, $actor, 'admin');
             } else {
-                $entitlements->disableModuleForTenant($tenant->id, $module, $actor, 'admin');
+                $entitlements->disableModuleForTenant((int) $tenant, $module, $actor, 'admin');
             }
         }
 
         return back()->with('status', 'tenant-modules-updated');
     }
 
-    public function resetModules(Tenant $tenant, Request $request, Entitlements $entitlements): RedirectResponse
+    public function resetModules(string $tenant, Request $request): RedirectResponse
     {
         $actor = $request->user() instanceof User ? $request->user()->email : null;
+        $entitlements = $this->entitlements;
 
         foreach (array_keys($this->modules->all()) as $module) {
-            $entitlements->resetModuleForTenant($tenant->id, $module, $actor, 'admin');
+            $entitlements->resetModuleForTenant((int) $tenant, $module, $actor, 'admin');
         }
 
         return back()->with('status', 'tenant-modules-reset');
     }
 
     /**
+     * @return list<array{slug: string, name: string, is_public: bool}>
+     */
+    private function planOptions(): array
+    {
+        $plans = [];
+
+        foreach ($this->plans->all() as $plan) {
+            $plans[] = ['slug' => $plan->slug, 'name' => $plan->nameHu, 'is_public' => $plan->isPublic];
+        }
+
+        return $plans;
+    }
+
+    /**
      * @return array<string, mixed>
      */
-    private static function serializeRow(Tenant $tenant): array
+    private static function summary(TenantSummary $summary): array
     {
         return [
-            'id' => $tenant->id,
-            'name' => $tenant->name,
-            'slug' => $tenant->slug,
-            'status' => $tenant->status->value,
-            'country_code' => $tenant->country_code,
-            'currency_code' => $tenant->currency_code,
-            'users_count' => (int) $tenant->getAttribute('users_count'),
-            'plan' => $tenant->entitlement?->plan?->slug,
-            'plan_name' => $tenant->entitlement?->plan?->name_hu,
-            'created_at' => $tenant->created_at?->toIso8601String(),
+            'id' => $summary->id,
+            'name' => $summary->name,
+            'slug' => $summary->slug,
+            'status' => $summary->status->value,
+            'country_code' => $summary->countryCode,
+            'currency_code' => $summary->currencyCode,
+            'users_count' => $summary->usersCount,
+            'plan' => $summary->planSlug,
+            'plan_name' => $summary->planName,
+            'created_at' => $summary->createdAt?->toIso8601String(),
         ];
     }
 }

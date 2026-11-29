@@ -38,20 +38,7 @@ final class AdminTenantTest extends TestCase
 
         $this->tenant = Tenant::create(['name' => 'Corner Shop']);
 
-        Plan::query()->create([
-            'slug' => 'start',
-            'name_hu' => 'Start',
-            'name_en' => 'Start',
-            'description_hu' => 'Kezdő csomag',
-            'description_en' => 'Starter plan',
-            'is_public' => true,
-            'sort_order' => 1,
-            'prices' => ['HUF' => 399000],
-            'default_limits' => ['users' => 2],
-            'default_modules' => ['core'],
-            'default_features' => [],
-            'included_addons' => [],
-        ]);
+        $this->assertSame(1, Plan::query()->where('slug', 'start')->count());
     }
 
     public function test_the_tenant_list_shows_every_tenant(): void

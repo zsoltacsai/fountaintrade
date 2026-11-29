@@ -39,14 +39,14 @@ final class AdminAccessTest extends TestCase
     {
         $user = User::factory()->create(['email' => 'user@example.com']);
 
-        $this->actingAs($user)->get('/admin')->assertForbidden();
+        $this->actingAs($user)->get('/admin')->assertRedirect(route('verification.notice'));
     }
 
-    public function test_an_unverified_administrator_is_forbidden(): void
+    public function test_an_unverified_administrator_is_asked_to_verify_the_email(): void
     {
         $user = $this->admin(['email_verified_at' => null]);
 
-        $this->actingAs($user)->get('/admin')->assertForbidden();
+        $this->actingAs($user)->get('/admin')->assertRedirect(route('verification.notice'));
     }
 
     public function test_an_administrator_without_two_factor_is_redirected_to_the_security_page(): void

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature\Admin;
 
 use App\Models\User;
-use FountainTrade\Core\Models\Plan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
@@ -32,28 +31,13 @@ final class AdminPagesTest extends TestCase
 
     public function test_the_plans_page_lists_the_catalogue(): void
     {
-        Plan::query()->create([
-            'slug' => 'business',
-            'name_hu' => 'Üzlet',
-            'name_en' => 'Business',
-            'description_hu' => 'Üzleti csomag',
-            'description_en' => 'Business plan',
-            'is_public' => true,
-            'sort_order' => 2,
-            'prices' => ['HUF' => 799000],
-            'default_limits' => ['users' => 10],
-            'default_modules' => ['core'],
-            'default_features' => [],
-            'included_addons' => [],
-        ]);
-
         $this->actingAs($this->admin)
             ->get('/admin/plans')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
                 ->component('admin/plans/Index')
-                ->where('plans.0.slug', 'business')
-                ->has('addons'),
+                ->has('plans', 4)
+                ->has('addons', 2),
             );
     }
 

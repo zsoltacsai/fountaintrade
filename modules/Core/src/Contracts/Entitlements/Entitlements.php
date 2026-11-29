@@ -103,5 +103,10 @@ interface Entitlements
      */
     public function enabledModules(): array;
 
+    /**
+     * @return array<string, bool>
+     */
+    public function moduleOverridesFor(int|string $tenantId): array;
+
     public function forget(int|string|null $tenantId = null): void;
 }
