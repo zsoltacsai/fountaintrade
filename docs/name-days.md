@@ -12,7 +12,8 @@ A dashboard „Mai névnap” widgetje a `modules/Core/resources/name-days/hu.ph
 ## Tartalom
 
 - 365 nap (a szökőnap, `02-29`, szándékosan üres – a magyar naptárban nincs hozzá névnap).
-- `12-08` üres: a forrásban a fő névnap helyén üres név szerepel (a december 8-hoz tartozó Mária hiányzik). A hiányt nem találtuk ki, a tulajdonos ellenőrzése és pótlása nyitott feladat.
+- `12-08`: a forrásban a fő névnap helyén üres név szerepel. A nap a forrás második, teljes névlistája alapján `Mária` (a `ghaabor/namedays` ugyanebből a forrásból származó listája a napra a Máriát, Mariettát és Mátyást adja; a fő helyre a Mária került).
+- Ellenőrzés: minden nap minden neve szerepel a forrás teljes névlistájában (0 eltérés, automatikus összevetés). Független, második forrással való összevetés még nincs.
 - Csak a **fő** névnapok szerepelnek; a forrás „other” listája (ritka, alternatív nevek) nincs átvéve, hogy a widget ne legyen zajos.
 - A nevek helyesírását a forrás adja; a tulajdonos ellenőrzése nyitott feladat.
 

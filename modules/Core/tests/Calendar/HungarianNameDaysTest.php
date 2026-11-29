@@ -25,6 +25,7 @@ final class HungarianNameDaysTest extends TestCase
         $this->assertSame(['Kristóf'], $calendar->forDate(CarbonImmutable::parse('2026-03-15')));
         $this->assertSame(['István'], $calendar->forDate(CarbonImmutable::parse('2026-08-20')));
         $this->assertSame(['Eugénia'], $calendar->forDate(CarbonImmutable::parse('2026-12-25')));
+        $this->assertSame(['Mária'], $calendar->forDate(CarbonImmutable::parse('2026-12-08')));
     }
 
     public function test_it_returns_no_names_on_the_leap_day(): void
@@ -52,7 +53,7 @@ final class HungarianNameDaysTest extends TestCase
             $date = $date->addDay();
         }
 
-        $this->assertSame(['02-29', '12-08'], $empty);
+        $this->assertSame(['02-29'], $empty);
     }
 
     /**
