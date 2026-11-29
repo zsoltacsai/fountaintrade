@@ -11,6 +11,7 @@ import {
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { useFeatures } from '@/composables/useFeatures';
 import { useI18n } from '@/composables/useI18n';
+import { usePermissions } from '@/composables/usePermissions';
 import type { NavItem } from '@/types';
 
 const props = defineProps<{
@@ -18,9 +19,12 @@ const props = defineProps<{
 }>();
 
 const { isCurrentUrl } = useCurrentUrl();
-const { visibleItems } = useFeatures();
+const { visibleItems: featureVisibleItems } = useFeatures();
+const { visibleItems: permittedItems } = usePermissions();
 const { t } = useI18n();
-const navItems = computed(() => visibleItems(props.items));
+const navItems = computed(() =>
+    permittedItems(featureVisibleItems(props.items)),
+);
 </script>
 
 <template>

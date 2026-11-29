@@ -29,6 +29,7 @@ const mainNavItems: NavItem[] = [
         href: invitationsIndex(),
         icon: MailPlus,
         feature: 'core.invitations',
+        permission: 'core.invitations.manage',
     },
 ];
 

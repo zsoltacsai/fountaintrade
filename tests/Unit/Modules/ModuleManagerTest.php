@@ -57,8 +57,34 @@ final class ModuleManagerTest extends TestCase
 
         $this->assertSame(['core', 'catalog', 'invoicing'], array_keys($manager->all()));
         $this->assertSame([CoreServiceProvider::class], $manager->providers());
-        $this->assertSame(['invoicing.issue', 'invoicing.storno'], $manager->get('invoicing')->permissions);
+        $this->assertSame(['invoicing.issue', 'invoicing.storno'], array_keys($manager->get('invoicing')->permissions));
+        $this->assertSame([], $manager->get('invoicing')->permissions['invoicing.issue']->roles);
         $this->assertSame(['basic', 'marketplace'], $manager->get('invoicing')->plans);
+    }
+
+    public function test_permissions_can_declare_a_description_and_default_roles(): void
+    {
+        $this->module('Pos', [
+            'name' => 'pos',
+            'version' => '2.0.0',
+            'permissions' => [
+                'pos.sales.create' => ['description' => 'Record a sale.', 'roles' => ['manager', 'cashier']],
+                'pos.reports.view' => [],
+                'pos.legacy.view' => ['unused_since' => '2.1.0'],
+            ],
+        ]);
+
+        $permissions = (new ModuleManager($this->root))->get('pos')->permissions;
+
+        $this->assertSame(['pos.sales.create', 'pos.reports.view', 'pos.legacy.view'], array_keys($permissions));
+        $this->assertNull($permissions['pos.sales.create']->unusedSince);
+        $this->assertFalse($permissions['pos.sales.create']->isRetired());
+        $this->assertSame('2.1.0', $permissions['pos.legacy.view']->unusedSince);
+        $this->assertTrue($permissions['pos.legacy.view']->isRetired());
+        $this->assertSame('pos', $permissions['pos.sales.create']->module);
+        $this->assertSame('Record a sale.', $permissions['pos.sales.create']->description);
+        $this->assertSame(['manager', 'cashier'], $permissions['pos.sales.create']->roles);
+        $this->assertSame([], $permissions['pos.reports.view']->roles);
     }
 
     public function test_settings_and_navigation_files_are_resolved(): void
@@ -120,6 +146,17 @@ final class ModuleManagerTest extends TestCase
         yield 'requires as list' => [['name' => 'core', 'version' => '2.0.0', 'requires' => ['catalog']], '"requires" must be an object'];
         yield 'requires itself' => [['name' => 'core', 'version' => '2.0.0', 'requires' => ['core' => '^2.0']], 'a module cannot require itself'];
         yield 'permissions not strings' => [['name' => 'core', 'version' => '2.0.0', 'permissions' => [1]], '"permissions" must be a list of non-empty strings'];
+        yield 'permissions as a string' => [['name' => 'core', 'version' => '2.0.0', 'permissions' => 'core.members.view'], '"permissions" must be a list of permission names or an object'];
+        yield 'duplicate permissions' => [['name' => 'core', 'version' => '2.0.0', 'permissions' => ['core.members.view', 'core.members.view']], '"permissions" contains duplicates'];
+        yield 'permission of another module' => [['name' => 'pos', 'version' => '2.0.0', 'permissions' => ['catalog.products.view']], 'permission [catalog.products.view] must start with the module name [pos.]'];
+        yield 'permission without a dot' => [['name' => 'pos', 'version' => '2.0.0', 'permissions' => ['pos']], 'invalid permission name [pos]'];
+        yield 'permission with uppercase' => [['name' => 'pos', 'version' => '2.0.0', 'permissions' => ['pos.Sales.create']], 'invalid permission name'];
+        yield 'permission definition not an object' => [['name' => 'pos', 'version' => '2.0.0', 'permissions' => ['pos.sales.create' => ['manager']]], '"permissions.pos.sales.create" must be an object'];
+        yield 'permission with unknown key' => [['name' => 'pos', 'version' => '2.0.0', 'permissions' => ['pos.sales.create' => ['default' => true]]], '"permissions.pos.sales.create" has unknown keys: default'];
+        yield 'permission roles not a list' => [['name' => 'pos', 'version' => '2.0.0', 'permissions' => ['pos.sales.create' => ['roles' => 'manager']]], '"permissions.pos.sales.create.roles" must be a list of role names'];
+        yield 'permission role not kebab-case' => [['name' => 'pos', 'version' => '2.0.0', 'permissions' => ['pos.sales.create' => ['roles' => ['Manager']]]], '"permissions.pos.sales.create.roles" must contain kebab-case role names'];
+        yield 'permission duplicate roles' => [['name' => 'pos', 'version' => '2.0.0', 'permissions' => ['pos.sales.create' => ['roles' => ['cashier', 'cashier']]]], '"permissions.pos.sales.create.roles" contains duplicates'];
+        yield 'permission with invalid unused_since' => [['name' => 'pos', 'version' => '2.0.0', 'permissions' => ['pos.sales.create' => ['unused_since' => 'soon']]], '"permissions.pos.sales.create.unused_since" must be a semantic version'];
         yield 'duplicate plans' => [['name' => 'core', 'version' => '2.0.0', 'plans' => ['basic', 'basic']], '"plans" contains duplicates'];
         yield 'missing settings file' => [['name' => 'core', 'version' => '2.0.0', 'settings' => 'settings.schema.json'], '"settings" points to a missing file'];
         yield 'settings outside module' => [['name' => 'core', 'version' => '2.0.0', 'settings' => '../secret.json'], '"settings" must be a relative file path inside the module'];

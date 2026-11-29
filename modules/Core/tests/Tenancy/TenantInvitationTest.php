@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Tests\Tenancy;
 
 use App\Models\User;
+use FountainTrade\Core\Authorization\TenantRoleManager;
+use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantMembershipStatus;
 use FountainTrade\Core\Events\TenantInvitationAccepted;
@@ -15,6 +18,7 @@ use FountainTrade\Core\Models\Tenant;
 use FountainTrade\Core\Models\TenantInvitation;
 use FountainTrade\Core\Models\TenantUser;
 use FountainTrade\Core\Tenancy\TenantInvitationService;
+use FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -26,6 +30,7 @@ use Tests\TestCase;
 
 final class TenantInvitationTest extends TestCase
 {
+    use InteractsWithTenantRoles;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -138,6 +143,10 @@ final class TenantInvitationTest extends TestCase
 
         $this->assertSame(TenantMembershipStatus::Active, $membership->status);
         $this->assertNotNull($membership->joined_at);
+        $this->assertSame(['manager'], $this->app->make(ManagesTenantContext::class)->runAs(
+            $tenant->id,
+            fn (): array => $this->app->make(TenantPermissions::class)->rolesFor($newUser),
+        ));
 
         $invitation = TenantInvitation::withoutTenantScope()->where('email', 'newbie@example.test')->firstOrFail();
         $this->assertNotNull($invitation->accepted_at);
@@ -161,7 +170,7 @@ final class TenantInvitationTest extends TestCase
 
         $tenantA = Tenant::create(['name' => 'Tenant A']);
         $tenantB = Tenant::create(['name' => 'Tenant B']);
-        $accountant = $this->createMember($tenantA, 'accountant@example.test');
+        $accountant = $this->createMember($tenantA, 'accountant@example.test', SystemRole::Accountant);
         $ownerB = $this->createMember($tenantB, 'ownerb@example.test');
 
         $this->app->make(ManagesTenantContext::class)->set($tenantB->id);
@@ -333,16 +342,72 @@ final class TenantInvitationTest extends TestCase
             ->assertHeader('Retry-After');
     }
 
-    public function test_members_cannot_invite_with_the_owner_role(): void
+    public function test_an_invitation_is_invalid_once_the_inviter_can_no_longer_grant_its_role(): void
+    {
+        Mail::fake();
+
+        $tenant = Tenant::create(['name' => 'Demotion Store']);
+        $owner = $this->createMember($tenant);
+        $manager = $this->createMember($tenant, 'manager@example.test', SystemRole::Manager);
+        $context = $this->app->make(ManagesTenantContext::class);
+
+        $context->set($tenant->id);
+        $this->actingAs($manager)
+            ->postJson(route('core.invitations.store'), ['email' => 'deputy@example.test', 'role' => 'manager'])
+            ->assertCreated();
+        $rawToken = $this->extractTokenFromSentMail('deputy@example.test');
+
+        $this->app->make(TenantRoleManager::class)->changeRole($owner, $manager, 'cashier');
+
+        $context->clear();
+        $this->app['auth']->forgetGuards();
+
+        $this->postJson(route('invitations.accept', ['token' => $rawToken]), [
+            'name' => 'Deputy',
+            'password' => 'StrongPass123!',
+            'password_confirmation' => 'StrongPass123!',
+        ])->assertStatus(410)->assertJsonPath('message', __('core::invitations.errors.inviter_no_longer_allowed'));
+
+        $this->assertFalse(User::query()->where('email', 'deputy@example.test')->exists());
+        $this->assertNull(TenantInvitation::withoutTenantScope()->where('email', 'deputy@example.test')->value('accepted_at'));
+    }
+
+    public function test_an_invitation_is_invalid_once_the_inviter_left_the_tenant(): void
+    {
+        Mail::fake();
+
+        $tenant = Tenant::create(['name' => 'Leaver Store']);
+        $owner = $this->createMember($tenant);
+        $manager = $this->createMember($tenant, 'leaver@example.test', SystemRole::Manager);
+        $invitee = User::factory()->create(['email' => 'cashier@example.test']);
+        $context = $this->app->make(ManagesTenantContext::class);
+
+        $context->set($tenant->id);
+        $this->actingAs($manager)
+            ->postJson(route('core.invitations.store'), ['email' => 'cashier@example.test', 'role' => 'cashier'])
+            ->assertCreated();
+        $rawToken = $this->extractTokenFromSentMail('cashier@example.test');
+
+        $this->app->make(TenantRoleManager::class)->removeMember($owner, $manager);
+        $context->clear();
+
+        $this->actingAs($invitee)
+            ->postJson(route('invitations.accept', ['token' => $rawToken]))
+            ->assertStatus(410);
+
+        $this->assertFalse(TenantUser::query()->where('tenant_id', $tenant->id)->where('user_id', $invitee->id)->exists());
+    }
+
+    public function test_nobody_can_invite_with_the_owner_role(): void
     {
         Mail::fake();
 
         $tenant = Tenant::create(['name' => 'Escalation Store']);
-        $cashier = $this->createMember($tenant);
+        $owner = $this->createMember($tenant);
 
         $this->app->make(ManagesTenantContext::class)->set($tenant->id);
 
-        $this->actingAs($cashier)
+        $this->actingAs($owner)
             ->postJson(route('core.invitations.store'), [
                 'email' => 'new-owner@example.test',
                 'role' => 'owner',
@@ -351,7 +416,7 @@ final class TenantInvitationTest extends TestCase
             ->assertJsonValidationErrors('role');
 
         try {
-            $this->app->make(TenantInvitationService::class)->create($cashier, 'new-owner@example.test', 'owner');
+            $this->app->make(TenantInvitationService::class)->create($owner, 'new-owner@example.test', 'owner');
             $this->fail('The service must refuse the owner role.');
         } catch (ValidationException $exception) {
             $this->assertArrayHasKey('role', $exception->errors());
@@ -385,16 +450,9 @@ final class TenantInvitationTest extends TestCase
         $this->get(route('invitations.show', ['token' => $rawToken]))->assertOk();
     }
 
-    private function createMember(Tenant $tenant, ?string $email = null): User
+    private function createMember(Tenant $tenant, ?string $email = null, SystemRole $role = SystemRole::Owner): User
     {
-        $user = User::factory()->create($email !== null ? ['email' => $email] : []);
-
-        $tenant->users()->attach($user->id, [
-            'status' => TenantMembershipStatus::Active->value,
-            'joined_at' => now(),
-        ]);
-
-        return $user;
+        return $this->memberWithRole($tenant, $role, $email !== null ? ['email' => $email] : []);
     }
 
     private function extractTokenFromSentMail(string $email): string

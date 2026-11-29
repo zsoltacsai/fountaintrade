@@ -5,12 +5,19 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Providers;
 
 use App\Models\User;
+use FountainTrade\Core\Authorization\NoPlatformAdministration;
+use FountainTrade\Core\Authorization\PermissionCatalog;
+use FountainTrade\Core\Authorization\TenantPermissionResolver;
 use FountainTrade\Core\Console\Commands\CheckTranslations;
 use FountainTrade\Core\Console\Commands\DisableFeatureFlag;
 use FountainTrade\Core\Console\Commands\EnableFeatureFlag;
 use FountainTrade\Core\Console\Commands\ListFeatureFlags;
+use FountainTrade\Core\Console\Commands\PrunePermissions;
 use FountainTrade\Core\Console\Commands\PurgeFeatureFlags;
 use FountainTrade\Core\Console\Commands\SeedReferenceData;
+use FountainTrade\Core\Console\Commands\SyncPermissions;
+use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
+use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Countries\CountryRepository;
 use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
@@ -29,6 +36,7 @@ use FountainTrade\Core\Features\FeatureCatalog;
 use FountainTrade\Core\Features\FeatureFlagService;
 use FountainTrade\Core\Features\FeatureValueRepository;
 use FountainTrade\Core\Http\Middleware\EnsureFeatureIsActive;
+use FountainTrade\Core\Http\Middleware\RequireOwnerTwoFactor;
 use FountainTrade\Core\I18n\ConfigLocaleRegistry;
 use FountainTrade\Core\I18n\FileTranslationCatalog;
 use FountainTrade\Core\I18n\PhpIntlFormatter;
@@ -47,17 +55,21 @@ use FountainTrade\Core\Vat\VatCalculatorService;
 use Illuminate\Cache\CacheManager;
 use Illuminate\Console\Scheduling\CallbackEvent;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
+use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use LogicException;
+use Spatie\Permission\PermissionRegistrar;
 
 final class CoreServiceProvider extends ServiceProvider
 {
@@ -94,6 +106,68 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(IntlFormatter::class, PhpIntlFormatter::class);
         $this->app->singleton(TranslationCatalog::class, FileTranslationCatalog::class);
         $this->app->scoped(LocaleResolver::class, RequestLocaleResolver::class);
+
+        $this->registerPermissionServices();
+    }
+
+    private function registerPermissionServices(): void
+    {
+        $config = $this->app->make(ConfigRepository::class);
+
+        /** @var array<string, mixed> $permission */
+        $permission = require dirname(__DIR__, 2).'/config/permission.php';
+        $existing = $config->get('permission', []);
+        $config->set('permission', array_replace(is_array($existing) ? $existing : [], $permission));
+
+        $this->registerDeployStep($config, 'deploy.expand_commands', SyncPermissions::NAME);
+        $this->registerDeployStep($config, 'deploy.contract_commands', PrunePermissions::NAME);
+
+        $this->app->singleton(PermissionCatalog::class);
+        $this->app->scoped(TenantPermissionResolver::class);
+        $this->app->alias(TenantPermissionResolver::class, TenantPermissions::class);
+        $this->app->bindIf(PlatformAdministration::class, NoPlatformAdministration::class, true);
+    }
+
+    private function registerDeployStep(ConfigRepository $config, string $key, string $command): void
+    {
+        $commands = $config->get($key, []);
+        $commands = is_array($commands) ? $commands : [];
+
+        if (! in_array($command, $commands, true)) {
+            $config->set($key, [...$commands, $command]);
+        }
+    }
+
+    private function bootPermissions(): void
+    {
+        $this->app->make(PermissionCatalog::class)->all();
+
+        Gate::before(static function (mixed $user, string $ability): ?bool {
+            if (! $user instanceof Authenticatable) {
+                return null;
+            }
+
+            $permissions = app(TenantPermissions::class);
+
+            if (! $permissions->defined($ability)) {
+                return null;
+            }
+
+            return $permissions->allows($user, $ability);
+        });
+
+        $this->app->make(HttpKernel::class)->appendMiddlewareToGroup('web', RequireOwnerTwoFactor::class);
+
+        Event::listen(JobProcessing::class, function (): void {
+            $this->app->make(PermissionRegistrar::class)->clearPermissionsCollection();
+        });
+
+        User::deleted(function (User $user): void {
+            $this->app->make(DatabaseManager::class)->connection()->table('core_model_has_roles')
+                ->where('model_type', $user->getMorphClass())
+                ->where('model_id', $user->id)
+                ->delete();
+        });
     }
 
     public function boot(): void
@@ -124,9 +198,12 @@ final class CoreServiceProvider extends ServiceProvider
         $this->registerScheduleTenantMacro();
         $this->registerQueueTenantPropagation();
         $this->registerTenantLocaleCacheInvalidation();
+        $this->bootPermissions();
 
         if ($this->app->runningInConsole()) {
             $this->commands([
+                SyncPermissions::class,
+                PrunePermissions::class,
                 ListFeatureFlags::class,
                 EnableFeatureFlag::class,
                 DisableFeatureFlag::class,

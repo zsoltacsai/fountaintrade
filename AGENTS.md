@@ -93,7 +93,7 @@ compose.prod.yaml     éles környezet (váz)
 | `description` | nem | rövid leírás (kiegészítés) |
 | `requires` | nem | `{ "modulnév": "Composer-kényszer" }`, pl. `{ "core": "^2.0" }` |
 | `provides` | nem | képességek listája (pl. `invoice-provider`) |
-| `permissions` | nem | jogosultságkulcsok listája |
+| `permissions` | nem | jogosultságok listája vagy objektuma alapkiosztással (`ft-permissions`, 1.3) |
 | `plans` | nem | csomagok, amelyekben a modul elérhető |
 | `settings` | nem | a beállítás-séma fájl relatív útvonala a modulon belül (léteznie kell) |
 | `navigation` | nem | a navigációs fájl relatív útvonala a modulon belül (léteznie kell) |
@@ -126,6 +126,7 @@ A skill egy `SKILL.md` fájl (YAML front matter: `name`, `description`), amelyet
 | [`ft-testing`](.ai/skills/ft-testing/SKILL.md) | tesztírás és -futtatás Dockerben, PHPUnit 12, szerződéses teszt, jelentés |
 | [`ft-handoff`](.ai/skills/ft-handoff/SKILL.md) | munkamenet eleje és vége, átadási napló, commit, PR, `CI Gate` |
 | [`ft-feature-flags`](.ai/skills/ft-feature-flags/SKILL.md) | új vagy félkész funkció flag mögé, flag felvétele, kapcsolása, törlése; flag és bérlői beállítás különbsége |
+| [`ft-permissions`](.ai/skills/ft-permissions/SKILL.md) | jogosultság, Gate/Policy, szerepkör, szinkronizálás, a `docs/permissions.md` mátrix |
 
 A szakmai skillek (`ft-money`, `ft-invoicing-provider`, `ft-nav` stb., a terv 20. pontja) az adott hullám előtt készülnek. Külső skill csak a terv 20. pontjának szabályai szerint vehető át; a „Kizárva” listán szereplők semmilyen formában nem.
 
@@ -149,7 +150,7 @@ A szakmai skillek (`ft-money`, `ft-invoicing-provider`, `ft-nav` stb., a terv 20
 
 | Modul | Csomag | Verzió | Állapot | Felelős |
 |---|---|---|---|---|
-| Core | `fountaintrade/module-core` | 2.0.0 | váz; feature flagek (0.14); bérlőkezelés alap (1.1); felhasználók, Fortify, meghívás (1.2); többnyelvűség és `Intl` (1.6); Money/ÁFA/országok (1.7) | Core ügynök (Contracts: Architekt) |
+| Core | `fountaintrade/module-core` | 2.0.0 | váz; feature flagek (0.14); bérlőkezelés alap (1.1); felhasználók, Fortify, meghívás (1.2); többnyelvűség és `Intl` (1.6); Money/ÁFA/országok (1.7); szerepkörök (1.3) | Core ügynök (Contracts: Architekt) |
 
 ## Átadási napló
 
@@ -173,7 +174,7 @@ Az alábbi blokkot a `docker compose run --rm boost` írja újra; kézzel ne sze
   - Helyi CI minden commit előtt: `docker compose run --rm ci`.
   - Artisan: `docker compose exec app php artisan ...`; Composer és npm: `docker compose run --rm --no-deps app composer ...`, `... app npm ...`.
 - Új kódba nem kerül magyarázó megjegyzés; minden PHP fájl `declare(strict_types=1)`-gyel kezdődik.
-- A projekt saját skilljei: `.ai/skills/ft-*` (modulváz, modulhatárok, bérlők, migrációk, fordítás, biztonság, tesztelés, átadás, feature flagek). Az adott témájú munka előtt töltsd be a megfelelőt.
+- A projekt saját skilljei: `.ai/skills/ft-*` (modulváz, modulhatárok, bérlők, jogosultságok, migrációk, fordítás, biztonság, tesztelés, átadás, feature flagek). Az adott témájú munka előtt töltsd be a megfelelőt.
 
 === foundation rules ===
 

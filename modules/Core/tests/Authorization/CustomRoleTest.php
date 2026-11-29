@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Core\Tests\Authorization;
+
+use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Models\Role;
+use FountainTrade\Core\Models\Tenant;
+use FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+final class CustomRoleTest extends TestCase
+{
+    use InteractsWithTenantRoles;
+    use RefreshDatabase;
+
+    private Tenant $tenant;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->enableFeature('core.members');
+        $this->tenant = Tenant::create(['name' => 'Custom Store']);
+        $this->actAsTenant($this->tenant);
+    }
+
+    public function test_an_owner_creates_updates_and_deletes_a_custom_role(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+
+        $created = $this->actingAs($owner)
+            ->postJson(route('core.roles.store'), ['name' => '  Stock keeper ', 'permissions' => ['core.settings.view', 'core.members.view']])
+            ->assertCreated()
+            ->assertJsonPath('role.name', 'Stock keeper')
+            ->assertJsonPath('role.system', false)
+            ->assertJsonPath('role.permissions', ['core.members.view', 'core.settings.view'])
+            ->assertJsonMissingPath('role.tenant_id')
+            ->json('role.id');
+
+        $this->assertIsInt($created);
+        $role = Role::query()->whereKey($created)->firstOrFail();
+        $this->assertSame($this->tenant->id, $role->tenant_id);
+
+        $this->actingAs($owner)
+            ->putJson(route('core.roles.update', ['role' => $role->id]), ['name' => 'Warehouse', 'permissions' => ['core.members.view']])
+            ->assertOk()
+            ->assertJsonPath('role.name', 'Warehouse')
+            ->assertJsonPath('role.permissions', ['core.members.view']);
+
+        $member = $this->memberWithRole($this->tenant, 'Warehouse');
+        $this->assertSame(['core.members.view'], $this->app->make(TenantPermissions::class)->permissionsFor($member));
+
+        $this->actingAs($owner)
+            ->deleteJson(route('core.roles.destroy', ['role' => $role->id]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('role');
+
+        $this->actingAs($owner)
+            ->putJson(route('core.members.role.update', ['member' => $member->id]), ['role' => 'cashier'])
+            ->assertOk();
+
+        $this->actingAs($owner)
+            ->deleteJson(route('core.roles.destroy', ['role' => $role->id]))
+            ->assertOk();
+
+        $this->assertNull(Role::query()->find($role->id));
+    }
+
+    public function test_reserved_duplicate_and_unknown_inputs_are_rejected(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+
+        $this->actingAs($owner)
+            ->postJson(route('core.roles.store'), ['name' => 'Manager', 'permissions' => []])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('name');
+        $this->actingAs($owner)
+            ->postJson(route('core.roles.store'), ['name' => 'Viewer', 'permissions' => ['core.nope.view']])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('permissions.0');
+        $this->actingAs($owner)
+            ->postJson(route('core.roles.store'), ['name' => str_repeat('x', 65), 'permissions' => []])
+            ->assertUnprocessable();
+        $this->actingAs($owner)
+            ->postJson(route('core.roles.store'), ['name' => 'Viewer', 'permissions' => []])
+            ->assertCreated();
+        $this->actingAs($owner)
+            ->postJson(route('core.roles.store'), ['name' => 'Viewer', 'permissions' => []])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('name');
+    }
+
+    public function test_system_roles_cannot_be_edited_or_deleted(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $manager = Role::query()->system()->where('name', 'manager')->firstOrFail();
+
+        $this->actingAs($owner)
+            ->putJson(route('core.roles.update', ['role' => $manager->id]), ['name' => 'Boss', 'permissions' => []])
+            ->assertUnprocessable();
+        $this->actingAs($owner)
+            ->deleteJson(route('core.roles.destroy', ['role' => $manager->id]))
+            ->assertUnprocessable();
+
+        $this->assertSame('manager', $manager->fresh()?->name);
+    }
+
+    public function test_the_role_list_shows_permissions_and_assignability(): void
+    {
+        $manager = $this->memberWithRole($this->tenant, SystemRole::Manager);
+
+        /** @var list<array{name: string, system: bool, permissions: list<string>, assignable: bool}> $list */
+        $list = $this->actingAs($manager)->getJson(route('core.roles.index'))->assertOk()->json('roles');
+        $roles = array_column($list, null, 'name');
+
+        $this->assertFalse($roles['owner']['assignable']);
+        $this->assertTrue($roles['manager']['assignable']);
+        $this->assertTrue($roles['cashier']['assignable']);
+        $this->assertSame(['core.settings.view'], $roles['accountant']['permissions']);
+        $this->assertTrue($roles['accountant']['system']);
+    }
+}

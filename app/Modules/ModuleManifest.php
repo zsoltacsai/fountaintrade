@@ -22,10 +22,12 @@ final readonly class ModuleManifest
 
     private const array KNOWN_FEATURE_KEYS = ['description', 'since'];
 
+    private const array KNOWN_PERMISSION_KEYS = ['description', 'roles', 'unused_since'];
+
     /**
      * @param  array<string, string>  $requires
      * @param  list<string>  $provides
-     * @param  list<string>  $permissions
+     * @param  array<string, ModulePermission>  $permissions
      * @param  list<string>  $plans
      * @param  list<class-string<ServiceProvider>>  $providers
      * @param  array<string, ModuleFeature>  $features
@@ -131,7 +133,7 @@ final readonly class ModuleManifest
             description: $description,
             requires: self::requires($data['requires'] ?? [], $name, $source),
             provides: self::stringList($data, 'provides', $source),
-            permissions: self::stringList($data, 'permissions', $source),
+            permissions: self::permissions($data['permissions'] ?? [], $name, $source),
             plans: self::stringList($data, 'plans', $source),
             settings: self::moduleFile($data, 'settings', $path, $source),
             navigation: self::moduleFile($data, 'navigation', $path, $source),
@@ -183,6 +185,78 @@ final readonly class ModuleManifest
             }
 
             $result[$flag] = new ModuleFeature($flag, $module, $description, $since);
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return array<string, ModulePermission>
+     */
+    private static function permissions(mixed $permissions, string $module, string $source): array
+    {
+        if (! is_array($permissions)) {
+            throw InvalidModuleManifest::at($source, '"permissions" must be a list of permission names or an object of permission name => definition');
+        }
+
+        $definitions = array_is_list($permissions)
+            ? array_fill_keys(self::stringList(['permissions' => $permissions], 'permissions', $source), [])
+            : $permissions;
+
+        $result = [];
+
+        foreach ($definitions as $permission => $definition) {
+            if (! is_string($permission) || preg_match(self::FEATURE_PATTERN, $permission) !== 1) {
+                throw InvalidModuleManifest::at($source, sprintf('"permissions" contains an invalid permission name [%s]', $permission));
+            }
+
+            if (! str_starts_with($permission, $module.'.')) {
+                throw InvalidModuleManifest::at($source, sprintf('permission [%s] must start with the module name [%s.]', $permission, $module));
+            }
+
+            if (! is_array($definition) || ($definition !== [] && array_is_list($definition))) {
+                throw InvalidModuleManifest::at($source, sprintf('"permissions.%s" must be an object', $permission));
+            }
+
+            $unknown = array_diff(array_keys($definition), self::KNOWN_PERMISSION_KEYS);
+
+            if ($unknown !== []) {
+                throw InvalidModuleManifest::at($source, sprintf('"permissions.%s" has unknown keys: %s', $permission, implode(', ', $unknown)));
+            }
+
+            $description = $definition['description'] ?? '';
+
+            if (! is_string($description)) {
+                throw InvalidModuleManifest::at($source, sprintf('"permissions.%s.description" must be a string', $permission));
+            }
+
+            $roles = $definition['roles'] ?? [];
+
+            if (! is_array($roles) || ! array_is_list($roles)) {
+                throw InvalidModuleManifest::at($source, sprintf('"permissions.%s.roles" must be a list of role names', $permission));
+            }
+
+            $roleNames = [];
+
+            foreach ($roles as $role) {
+                if (! is_string($role) || preg_match(self::NAME_PATTERN, $role) !== 1) {
+                    throw InvalidModuleManifest::at($source, sprintf('"permissions.%s.roles" must contain kebab-case role names', $permission));
+                }
+
+                $roleNames[] = $role;
+            }
+
+            if (count($roleNames) !== count(array_unique($roleNames))) {
+                throw InvalidModuleManifest::at($source, sprintf('"permissions.%s.roles" contains duplicates', $permission));
+            }
+
+            $unusedSince = $definition['unused_since'] ?? null;
+
+            if ($unusedSince !== null && (! is_string($unusedSince) || preg_match(self::VERSION_PATTERN, $unusedSince) !== 1)) {
+                throw InvalidModuleManifest::at($source, sprintf('"permissions.%s.unused_since" must be a semantic version', $permission));
+            }
+
+            $result[$permission] = new ModulePermission($permission, $module, $description, $roleNames, $unusedSince);
         }
 
         return $result;

@@ -5,13 +5,13 @@ description: "FountainTrade: több-bérlős adatkezelés (közös adatbázis, te
 
 # Bérlők (tenancy)
 
-> **Állapot:** az alap bérlőkezelés (1.1) elkészült a Core modulban (`tenants` tábla, `Tenant` modell, `CurrentTenantContext`, `BelongsToTenant`, `TenantScope`, `MissingTenantContext`, sorfeladat- és ütemező-terjesztés). A belépés utáni munkamenet-alapú bérlőválasztás és több bérlős felhasználó (1.4) még hátravan.
+> **Állapot:** az alap bérlőkezelés (1.1) és a bérlőnkénti szerepkörök (1.3, `ft-permissions`) elkészültek; az 1.1 a Core modulban (`tenants` tábla, `Tenant` modell, `CurrentTenantContext`, `BelongsToTenant`, `TenantScope`, `MissingTenantContext`, sorfeladat- és ütemező-terjesztés). A belépés utáni munkamenet-alapú bérlőválasztás és több bérlős felhasználó (1.4) még hátravan.
 
 ## Modell (a terv 4. pontja)
 
 - **Közös adatbázis**, minden bérlői táblában `tenant_id` oszlop. Nincs bérlőnkénti adatbázis vagy séma.
 - Minden bérlői modell a `FountainTrade\Core\Contracts\Tenancy\BelongsToTenant` traitet használja: `TenantScope` globális scope (csak az aktuális bérlő sorai; aktív kontextus nélkül `MissingTenantContext` kivételt dob) és a `tenant_id` automatikus kitöltése létrehozáskor.
-- **Kézi szűrés tilos** (`->where('tenant_id', ...)` a lekérdezésekben): a szűrés egy helyen, a `TenantScope`-ban történik.
+- **Kézi szűrés tilos** (`->where('tenant_id', ...)` a lekérdezésekben): a szűrés egy helyen, a `TenantScope`-ban történik. Egyetlen kivétel a `core_roles` (globális rendszer-szerepkörök és bérlői egyedi szerepkörök egy táblában): a `Role::visibleInCurrentTenant()` scope szűr, kontextus nélkül `MissingTenantContext`-et dob (`ft-permissions`).
 - A bérlőt a **belépés** határozza meg; a kiválasztott bérlő a munkamenetben van, és kérésenként a jogosultság újraellenőrzött (1.4). A `tenant_id`-t **soha nem a kliens adja meg** (nem jöhet kérésből, útvonal-paraméterből vagy rejtett mezőből).
 
 ## Kódminta

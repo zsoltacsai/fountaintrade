@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Mail;
 
 use Carbon\CarbonInterface;
+use FountainTrade\Core\Authorization\RoleLabel;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -32,7 +33,7 @@ final class TenantInvitationMail extends Mailable
             view: 'core::mail.tenant-invitation',
             with: [
                 'tenantName' => $this->tenantName,
-                'role' => $this->role,
+                'roleLabel' => RoleLabel::for($this->role),
                 'acceptUrl' => $this->acceptUrl,
                 'expiresAt' => $this->expiresAt,
             ],

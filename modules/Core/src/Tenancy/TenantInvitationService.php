@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Tenancy;
 
 use App\Models\User;
+use FountainTrade\Core\Authorization\RoleAssignmentException;
+use FountainTrade\Core\Authorization\TenantRoleManager;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
 use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
@@ -31,7 +33,16 @@ final readonly class TenantInvitationService
         private ManagesTenantContext $tenantContextManager,
         private LocaleResolver $localeResolver,
         private LocaleRegistry $locales,
+        private TenantRoleManager $roles,
     ) {}
+
+    /**
+     * @return list<string>
+     */
+    public function assignableRoles(User $inviter): array
+    {
+        return array_values($this->roles->assignableRoles($inviter)->pluck('name')->map(static fn (mixed $name): string => (string) $name)->all());
+    }
 
     public function create(User $inviter, string $email, string $role): TenantInvitation
     {
@@ -47,12 +58,9 @@ final readonly class TenantInvitationService
             throw MissingTenantContext::forModel(TenantInvitation::class);
         }
 
-        /** @var list<string> $assignableRoles */
-        $assignableRoles = config('core_tenancy.invitations.roles', ['manager', 'cashier', 'accountant']);
-
-        if (! in_array($role, $assignableRoles, true)) {
+        if (! in_array($role, $this->assignableRoles($inviter), true)) {
             throw ValidationException::withMessages([
-                'role' => [__('validation.in', ['attribute' => 'role'])],
+                'role' => [__('core::roles.errors.role_not_assignable')],
             ]);
         }
 
@@ -156,8 +164,22 @@ final readonly class TenantInvitationService
 
             $user = $this->resolveAcceptor($invitation, $authenticatedUser, $name, $password);
 
-            $this->tenantContextManager->runAs($invitation->tenant_id, static function () use ($invitation, $user): void {
+            $this->tenantContextManager->runAs($invitation->tenant_id, function () use ($invitation, $user): void {
                 $tenant = Tenant::query()->findOrFail($invitation->tenant_id);
+
+                try {
+                    $role = $this->roles->role($invitation->role);
+                } catch (RoleAssignmentException) {
+                    throw InvitationException::roleUnavailable();
+                }
+
+                $inviter = User::query()->find($invitation->invited_by);
+
+                if (! $inviter instanceof User
+                    || ! $this->roles->isActiveMember($tenant->id, $inviter)
+                    || ! $this->roles->canAssign($inviter, $role)) {
+                    throw InvitationException::inviterNoLongerAllowed();
+                }
 
                 $tenant->users()->syncWithoutDetaching([
                     $user->id => [
@@ -165,6 +187,8 @@ final readonly class TenantInvitationService
                         'joined_at' => now(),
                     ],
                 ]);
+
+                $this->roles->assign($user, $role, $inviter);
 
                 $invitation->forceFill(['accepted_at' => now()])->save();
             });

@@ -1,0 +1,35 @@
+# Jogosultsági mátrix
+
+A rendszer szerepkörei és a modulok jogosultságai (a terv 4. pontja, 1.3). **Ez a fájl a teszt forrása**: a `modules/Core/tests/Authorization/PermissionMatrixTest` beolvassa a lenti táblázatokat, és minden cellát HTTP-n át ellenőriz (✓: 2xx, –: 403 vagy 404). Ha egy jogosultság vagy alapértelmezett kiosztás változik, ezt a fájlt és a modul `module.json`-ját ugyanabban a PR-ben kell módosítani; különben a teszt elbukik. Hogyan kell jogosultságot felvenni: [`ft-permissions`](../.ai/skills/ft-permissions/SKILL.md).
+
+## Szerepkörök
+
+| Szerepkör | Kulcs | Szint | Megjegyzés |
+|---|---|---|---|
+| Rendszergazda | – | platform | külön guard (`platform`), nem bérlői szerep, a bérlői jogosultságok rá nem vonatkoznak; a felülete a 2.3-ban jön (`Contracts\Authorization\PlatformAdministration`) |
+| Tulajdonos | `owner` | bérlő | minden deklarált jogosultság; kötelező kétlépcsős azonosítás; csak tulajdonosátadással adható |
+| Vezető | `manager` | bérlő | a modulok `module.json`-ja szerinti alapkiosztás |
+| Pénztáros | `cashier` | bérlő | a modulok `module.json`-ja szerinti alapkiosztás (a Core-ban nincs jogosultsága) |
+| Könyvelő | `accountant` | bérlő | csak `*.view` és `*.export` jogosultság kaphat; több bérlőben is lehet tag |
+| Egyedi szerepkör | a bérlő adja | bérlő | csak abban a bérlőben látszik és érvényes, ahol létrehozták; legfeljebb a létrehozó saját jogosultságai |
+
+Szerep-szabályok (nem jogosultságok, a `TenantRoleManager` és a `RoleAssignmentTest` ellenőrzi):
+
+- Szerepet (meghívóval vagy tagkezeléssel) csak az adhat, akinek a szerep minden jogosultsága megvan; a `owner` szerep meghívóval és tagkezeléssel nem adható.
+- Tagot csak az kezelhet, akinek a tag minden jogosultsága megvan; tulajdonost csak tulajdonos.
+- Tulajdonost csak tulajdonos nevezhet ki, tulajdonosátadással (`POST /app/members/{id}/ownership`, jelszó-megerősítéssel).
+- Az utolsó aktív tulajdonos nem távolítható el és nem fokozható le; saját szerepét senki nem módosíthatja.
+
+## core
+
+| Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
+|---|---|---|---|---|---|
+| `core.members.view` | ✓ | ✓ | – | – | a bérlő tagjainak és szerepeinek listája |
+| `core.members.manage` | ✓ | ✓ | – | – | tag szerepének módosítása, tag eltávolítása (a szerep-szabályok szerint) |
+| `core.invitations.manage` | ✓ | ✓ | – | – | meghívók listája, küldése és visszavonása |
+| `core.roles.view` | ✓ | ✓ | – | – | a rendszer- és az egyedi szerepkörök listája a jogosultságaikkal |
+| `core.roles.manage` | ✓ | – | – | – | egyedi szerepkör létrehozása, módosítása, törlése |
+| `core.settings.view` | ✓ | ✓ | – | ✓ | a bérlő beállításai (név, nyelv, ország, pénznem) |
+| `core.settings.manage` | ✓ | – | – | – | a bérlő beállításainak módosítása |
+
+A feature flag kezelése (`ft:flag:*`) platform-szintű, ezért nem bérlői jogosultság.

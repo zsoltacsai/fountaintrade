@@ -4,11 +4,48 @@
     "description": "Tenants, users, roles, authentication, entitlements, audit, notifications and money.",
     "requires": {},
     "provides": [],
-    "permissions": [],
+    "permissions": {
+        "core.members.view": {
+            "description": "List the members of the tenant and their roles.",
+            "roles": ["manager"]
+        },
+        "core.members.manage": {
+            "description": "Change the role of a member or remove a member, up to the actor's own permissions.",
+            "roles": ["manager"]
+        },
+        "core.invitations.manage": {
+            "description": "List, send and revoke invitations, with roles up to the actor's own permissions.",
+            "roles": ["manager"]
+        },
+        "core.roles.view": {
+            "description": "List the system and custom roles of the tenant with their permissions.",
+            "roles": ["manager"]
+        },
+        "core.roles.manage": {
+            "description": "Create, edit and delete the custom roles of the tenant.",
+            "roles": []
+        },
+        "core.settings.view": {
+            "description": "View the tenant settings (name, locale, country, currency).",
+            "roles": ["manager", "accountant"]
+        },
+        "core.settings.manage": {
+            "description": "Change the tenant settings.",
+            "roles": []
+        }
+    },
     "plans": [],
     "features": {
         "core.invitations": {
             "description": "Tenant invitation management pages for tenant members.",
+            "since": "2.0.0"
+        },
+        "core.members": {
+            "description": "Tenant member and custom role management endpoints.",
+            "since": "2.0.0"
+        },
+        "core.tenant-settings": {
+            "description": "Tenant settings endpoints.",
             "since": "2.0.0"
         }
     },

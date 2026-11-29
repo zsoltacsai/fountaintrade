@@ -8,10 +8,16 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
 
+type RoleOption = {
+    name: string;
+    label: string;
+};
+
 type InvitationItem = {
     id: number;
     email: string;
     role: string;
+    role_label: string;
     expires_at: string;
     accepted_at: string | null;
     created_at: string | null;
@@ -19,14 +25,14 @@ type InvitationItem = {
 
 const props = defineProps<{
     invitations: InvitationItem[];
-    roles: string[];
+    roles: RoleOption[];
 }>();
 
 const { t } = useI18n();
 
 const form = useForm({
     email: '',
-    role: props.roles[0] ?? 'cashier',
+    role: props.roles[0]?.name ?? '',
 });
 
 const submit = (): void => {
@@ -75,8 +81,12 @@ const revokeInvitation = (id: number): void => {
                     v-model="form.role"
                     class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
-                    <option v-for="role in roles" :key="role" :value="role">
-                        {{ t(`core::invitations.roles.${role}`) }}
+                    <option
+                        v-for="role in roles"
+                        :key="role.name"
+                        :value="role.name"
+                    >
+                        {{ role.label }}
                     </option>
                 </select>
                 <InputError :message="form.errors.role" />
@@ -99,7 +109,7 @@ const revokeInvitation = (id: number): void => {
                 <div class="text-sm">
                     <p class="font-medium">{{ invitation.email }}</p>
                     <p class="text-muted-foreground">
-                        {{ t(`core::invitations.roles.${invitation.role}`) }}
+                        {{ invitation.role_label }}
                     </p>
                 </div>
 

@@ -10,7 +10,7 @@ Ezek kötelezők; ha egy feladat ezek megszegését kérné, állj meg, és jele
 ## Hozzáférés
 
 - Minden kérés felhasználóhoz kötött; nincs „engedékeny” kapu (az 1.x-ben a PIN-es dolgozó nélküli admin-kapu ilyen volt, ez megszűnik).
-- Minden műveletnél szerveroldali jogosultság-ellenőrzés (Policy vagy Gate, a modul `module.json` `permissions` kulcsaival). A felület elrejtése nem jogosultság-ellenőrzés.
+- Minden műveletnél szerveroldali jogosultság-ellenőrzés (Gate vagy Policy, a modul `module.json` `permissions` kulcsaival; a minta és a mátrix: `ft-permissions`). A felület elrejtése nem jogosultság-ellenőrzés.
 - A bérlőt a munkamenet adja, nem a kliens (`ft-tenancy`).
 - Rate limit a belépésen, a jelszó-visszaállításon, a regisztráción, a kasszás PIN-en és az API-n (lásd „Rate limit”).
 

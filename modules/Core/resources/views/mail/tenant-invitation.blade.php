@@ -6,7 +6,7 @@
 </head>
 <body>
     <p>{{ __('core::invitations.mail.greeting') }}</p>
-    <p>{{ __('core::invitations.mail.body', ['tenant' => $tenantName, 'role' => __('core::invitations.roles.'.$role)]) }}</p>
+    <p>{{ __('core::invitations.mail.body', ['tenant' => $tenantName, 'role' => $roleLabel]) }}</p>
     <p>
         <a href="{{ $acceptUrl }}">{{ __('core::invitations.mail.action') }}</a>
     </p>

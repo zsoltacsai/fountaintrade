@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Tests\I18n;
 
 use App\Models\User;
+use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
-use FountainTrade\Core\Contracts\Tenancy\TenantMembershipStatus;
 use FountainTrade\Core\Database\Seeders\CountryVatSeeder;
 use FountainTrade\Core\Models\Tenant;
+use FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\App;
@@ -19,6 +20,7 @@ use Tests\TestCase;
 
 final class InvitationMailLocaleTest extends TestCase
 {
+    use InteractsWithTenantRoles;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -89,14 +91,7 @@ final class InvitationMailLocaleTest extends TestCase
 
     private function createMember(Tenant $tenant, string $locale): User
     {
-        $user = User::factory()->create(['locale' => $locale]);
-
-        $tenant->users()->attach($user->id, [
-            'status' => TenantMembershipStatus::Active->value,
-            'joined_at' => now(),
-        ]);
-
-        return $user;
+        return $this->memberWithRole($tenant, SystemRole::Owner, ['locale' => $locale]);
     }
 
     private function lastSentEmail(): Email
