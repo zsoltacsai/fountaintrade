@@ -4,6 +4,25 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, 1.8: Entitlements (csomagok, kiegészítők, korlátok, modul-engedélyezés)
+- Készült (részletek: `modules/Core/AGENTS.md`, `modules/Core/CHANGELOG.md`):
+  - Migráció (`2026_11_29_120000_create_core_entitlement_tables`, expand-only): `core_plans`, `core_addons`, `core_tenant_entitlements` (bérlői csomag, kiegészítők, `limit_overrides`, `feature_overrides`), `core_tenant_modules` (bérlői modul be-/kikapcsolás).
+  - Modellek: `Plan`, `Addon`, `TenantEntitlement` (`BelongsToTenant`), `TenantModule` (`BelongsToTenant`).
+  - Idempotens `PlanSeeder` és `ft:plans:seed` parancs (a `deploy.expand_commands` része `firstOrCreate` alapon, hogy a későbbi admin módosításokat ne írja felül): a 4 csomag (`start`, `business`, `premium`, rejtett `friend`) és a 2 kiegészítő (`marketplace`, `ai`) a terv 5. pontja szerinti fix nettó `Money` minor unit árakkal (`HUF`, `EUR`, `GBP`, `USD`), alapértelmezett korlátokkal (`locations`, `registers`, `users`, `products`, `storage_mb`), kiegészítő-korlátokkal (`marketplace_channels`, `marketplace_monthly_orders`, `+3072 MB` tárhely, `ai_monthly_budget_cents`), valamint alapértelmezett modulokkal és funkciókkal.
+  - Szerződések (`Contracts\Entitlements\*`, DoD P15 kivétel): `Entitlements`, `PlanRepository`, `PlanData`, `AddonData`, `PlanSlug`, `AddonSlug`, `LimitExceeded` (HTTP 403 + JSON válasz), `PlanNotFound`, `AddonNotFound`; `MissingTenantContext::forEntitlements()`.
+  - Szolgáltatás, cache és middleware: `EloquentPlanRepository`, `EntitlementService` (`hasModule`, `canUseFeature`, `limit`, `withinLimit`, `assertWithinLimit`, `enableModuleForTenant`, `disableModuleForTenant`, `resetModuleForTenant`, `assignPlanForTenant`, `setAddonsForTenant`, `setLimitOverrideForTenant`, `clearLimitOverrideForTenant`, `setFeatureOverrideForTenant`, `clearFeatureOverrideForTenant`), `EntitlementCache` (kék-zöld-kompatibilis primitív tömbök `catalog:v1` és `tenant:{id}:v1` kulcsokon, meleg cache-nél 0 adatbázis-lekérdezés, modell- és szolgáltatás-szintű érvénytelenítés), `entitlement:` (`EnsureEntitled`) route-middleware (tiltottnál 403, kontextus nélkül 404, a `feature:` flagektől elkülönítve), `core::entitlements` (`en`, `hu`) fordítások.
+  - Események: `Events\PlanChanged`, `Events\TenantModuleEntitlementChanged`, `Events\TenantEntitlementOverridden` (`toAuditContext()`).
+- Kipróbálva:
+  - `docker compose run --rm ci`: minden futtatott lépés zöld (Pint 359 fájl; `ft:i18n:check` 374 kulcs `[en, hu]`; PHPStan + phpat 0 hiba; PHPUnit 676 teszt, 3082 assertion; `vite build`, `vp check` 87/75 fájl, `vue-tsc`; `shellcheck`, 89 bats-eset; a `compat` worktree miatt kimaradt).
+  - `scripts/ci-compat.sh` (Git Bash-sel a gazdagépről): az előző kiadás (`d522c0a`) füsttesztje (5/5) és 655 tesztje (2898 assertion) zöld az új sémán.
+  - MariaDB migrációs próba (`migrate:fresh` → `migrate:rollback --step=1` → `migrate` → `ft:plans:seed`): hibátlan.
+  - Új tesztek (19 teszt, 181 assertion): `PlanAndAddonTest`, `TenantEntitlementIsolationTest` (HTTP, `BelongsToTenant`, `queue:work`), `EntitlementLimitsTest` (`limit - 1`, `limit`, `limit + 1`, admin felülbírálás, `null` korlátlan, csomag nélkül 0), `EntitlementMiddlewareTest` (403/200/404, `feature:` + `entitlement:` együtt, JSON 403), `EntitlementCacheTest` (meleg cache 0 lekérdezés, két szín közötti érvénytelenítés).
+- Nincs kipróbálva:
+  - a GitHub Actions `CI Gate` a PR-en;
+  - valódi két külön Docker-konténer közötti Redis-cache együttes futtatása (tesztben `array` cache két `EntitlementService` példánnyal szimulálva);
+  - a `CustomRoleService` / `TenantRoleController` `core.custom-roles` ellenőrzéséhez kötése (a regisztrációkori alapcsomag-kiosztás, 1.5 után következik).
+- Következő: PR `CI Gate`, 1.4/1.5/1.9/2.3 kapcsolódó feladatok.
+
 ### 2026-11-29, Claude, Szerepkör-ellenőrzőlisták (.ai/roles/)
 - Forrás: `msitarzewski/agency-agents` (MIT licenc) kiválasztott szerepkörei, a FountainTrade 2.0 szabályaira (PHP 8.5, Laravel 13, Vue 3 + Inertia 3, MariaDB 12.3, `declare(strict_types=1)`, kommenttilalom, AI-hivatkozás tilalma, DoD, `ft-*` skillek elsőbbsége) szabva.
 - Készült:
