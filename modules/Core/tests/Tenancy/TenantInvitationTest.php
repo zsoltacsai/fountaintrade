@@ -268,8 +268,8 @@ final class TenantInvitationTest extends TestCase
 
         $manager->set($tenantA->id);
 
-        $this->actingAs($outsider)->getJson(route('core.invitations.index'))->assertForbidden();
-        $this->actingAs($outsider)->postJson(route('core.invitations.store'), ['email' => 'x@example.test', 'role' => 'cashier'])->assertForbidden();
+        $this->actingAs($outsider)->getJson(route('core.invitations.index'))->assertConflict();
+        $this->actingAs($outsider)->postJson(route('core.invitations.store'), ['email' => 'x@example.test', 'role' => 'cashier'])->assertConflict();
 
         $this->actingAs($userA)
             ->postJson(route('core.invitations.store'), [

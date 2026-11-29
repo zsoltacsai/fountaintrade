@@ -16,6 +16,7 @@ use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantMembershipStatus;
 use FountainTrade\Core\Models\Tenant;
 use FountainTrade\Core\Models\TenantUser;
+use FountainTrade\Core\Tenancy\TenantSelector;
 use FountainTrade\Core\Tests\Authorization\Fixtures\PermissionRecordingJob;
 use FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,15 +59,19 @@ final class TenantPermissionIsolationTest extends TestCase
         $this->actingAs($manager)->getJson(route('core.tenant-settings.show'))->assertForbidden();
     }
 
-    public function test_a_user_without_membership_in_the_current_tenant_has_no_permissions(): void
+    public function test_a_session_pointing_to_a_foreign_tenant_falls_back_to_the_own_tenant(): void
     {
         $owner = $this->memberWithRole($this->tenantA, SystemRole::Owner);
 
         $this->actAsTenant($this->tenantB);
 
         $this->assertSame([], $this->app->make(TenantPermissions::class)->permissionsFor($owner));
-        $this->actingAs($owner)->getJson(route('core.members.index'))->assertForbidden();
-        $this->actingAs($owner)->getJson(route('core.tenant-settings.show'))->assertForbidden();
+        $this->actingAs($owner)
+            ->getJson(route('core.tenant-settings.show'))
+            ->assertOk()
+            ->assertJsonPath('tenant.id', $this->tenantA->id)
+            ->assertDontSee('Tenant B');
+        $this->assertSame($this->tenantA->id, session(TenantSelector::SESSION_KEY)['tenant_id'] ?? null);
     }
 
     public function test_a_suspended_membership_keeps_its_role_but_grants_nothing(): void
@@ -78,7 +83,7 @@ final class TenantPermissionIsolationTest extends TestCase
         $this->actAsTenant($this->tenantA);
 
         $this->assertSame([], $this->app->make(TenantPermissions::class)->permissionsFor($manager));
-        $this->actingAs($manager)->getJson(route('core.members.index'))->assertForbidden();
+        $this->actingAs($manager)->getJson(route('core.members.index'))->assertConflict();
     }
 
     public function test_the_member_list_only_contains_the_current_tenant(): void
@@ -163,10 +168,11 @@ final class TenantPermissionIsolationTest extends TestCase
             ->get(route('dashboard'))
             ->assertInertia(fn (Assert $page) => $page->where('auth.permissions', ['core.settings.view']));
 
-        $this->app->make(ManagesTenantContext::class)->clear();
+        $this->withSession([TenantSelector::SESSION_KEY => null]);
+        $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('core.tenants.index'));
         $this->actingAs($user)
-            ->get(route('dashboard'))
-            ->assertInertia(fn (Assert $page) => $page->where('auth.permissions', []));
+            ->get(route('profile.edit'))
+            ->assertInertia(fn (Assert $page) => $page->where('auth.permissions', [])->where('tenancy.current', null));
     }
 
     public function test_an_accountant_can_be_a_member_of_several_tenants(): void

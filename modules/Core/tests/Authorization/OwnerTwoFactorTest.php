@@ -92,12 +92,34 @@ final class OwnerTwoFactorTest extends TestCase
         $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('security.edit'));
     }
 
-    public function test_without_a_selected_tenant_an_owner_of_any_tenant_is_restricted(): void
+    public function test_an_owner_whose_only_tenant_is_selected_automatically_is_restricted(): void
     {
         $owner = $this->ownerWithoutTwoFactor();
         $this->app->make(ManagesTenantContext::class)->clear();
 
         $this->actingAs($owner)->get(route('dashboard'))->assertRedirect(route('security.edit'));
+    }
+
+    public function test_the_requirement_follows_the_selected_tenant_and_the_selection_stays_reachable(): void
+    {
+        $user = $this->ownerWithoutTwoFactor();
+        $otherTenant = Tenant::create(['name' => 'Other Store']);
+        $this->joinTenant($otherTenant, $user, SystemRole::Cashier);
+
+        $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('core.tenants.index'));
+        $this->actingAs($user)->get(route('core.tenants.index'))->assertOk();
+
+        $this->actingAs($user)->post(route('core.tenants.switch', ['tenant' => $otherTenant->id]))->assertRedirect(route('dashboard'));
+        $this->actingAs($user)->get(route('dashboard'))->assertOk();
+        $this->actingAs($user)->get(route('profile.edit'))->assertOk();
+
+        $this->actingAs($user)->post(route('core.tenants.switch', ['tenant' => $this->tenant->id]))->assertRedirect(route('dashboard'));
+        $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('security.edit'));
+        $this->actingAs($user)->get(route('profile.edit'))->assertRedirect(route('security.edit'));
+        $this->actingAs($user)->get(route('core.tenants.index'))->assertOk();
+
+        $this->actingAs($user)->post(route('core.tenants.switch', ['tenant' => $otherTenant->id]))->assertRedirect(route('dashboard'));
+        $this->actingAs($user)->get(route('dashboard'))->assertOk();
     }
 
     public function test_members_who_are_not_owners_need_no_two_factor(): void
@@ -107,7 +129,7 @@ final class OwnerTwoFactorTest extends TestCase
         $this->actAsTenant($this->tenant);
 
         $this->actingAs($manager)->get(route('dashboard'))->assertOk();
-        $this->actingAs($plainUser)->get(route('dashboard'))->assertOk();
+        $this->actingAs($plainUser)->get(route('profile.edit'))->assertOk();
     }
 
     public function test_a_demoted_owner_is_no_longer_restricted(): void

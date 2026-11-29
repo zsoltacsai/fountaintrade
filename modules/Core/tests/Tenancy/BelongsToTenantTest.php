@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Models\Tenant;
+use FountainTrade\Core\Tenancy\TenantSelector;
 use FountainTrade\Core\Tests\Tenancy\Fixtures\TenantScopedCategory;
 use FountainTrade\Core\Tests\Tenancy\Fixtures\TenantScopedNote;
 use Illuminate\Database\Schema\Blueprint;
@@ -247,7 +248,9 @@ final class BelongsToTenantTest extends TestCase
         $noteA = TenantScopedNote::forTenant($tenantA, fn (): TenantScopedNote => TenantScopedNote::create(['title' => 'Alpha Note']));
         $noteB = TenantScopedNote::forTenant($tenantB, fn (): TenantScopedNote => TenantScopedNote::create(['title' => 'Beta Note']));
 
-        $this->app->make(ManagesTenantContext::class)->set($tenantA->id);
+        $tenantA->users()->attach($user->id, ['status' => 'active', 'joined_at' => now()]);
+        $tenantB->users()->attach($user->id, ['status' => 'active', 'joined_at' => now()]);
+        $this->withSession([TenantSelector::SESSION_KEY => ['tenant_id' => $tenantA->id, 'key' => 'selection-a']]);
 
         $this->actingAs($user)
             ->getJson('/_test/tenancy/notes')
@@ -276,7 +279,7 @@ final class BelongsToTenantTest extends TestCase
             ->assertJsonPath('tenant_id', $tenantA->id)
             ->assertJsonPath('title', 'Created By A');
 
-        $this->app->make(ManagesTenantContext::class)->clear();
+        $this->withSession([TenantSelector::SESSION_KEY => null]);
 
         $this->actingAs($user)->getJson('/_test/tenancy/notes')->assertStatus(500);
     }
