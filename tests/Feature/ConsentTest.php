@@ -96,7 +96,7 @@ final class ConsentTest extends TestCase
         $this->get('/privacy')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
-                ->component('Privacy'),
+                ->component('legal/Document'),
             );
     }
 

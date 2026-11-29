@@ -21,6 +21,17 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Megjegyzés: az `AGENTS.md` 34 205 bájt, a Codex 32 KiB-os olvasási határa fölött (már a FountainDesk-szakasz után is fölötte volt); rövidítése külön feladat.
 - Következő: a Vendolum-arculat (szín, Inter, logó) kiterjesztése az `/app` felületre és a faviconra (külön feladat); ha lesz vektoros (SVG) logó, a kirajzolt embléma cseréje.
 
+### 2026-11-29, 2.1: jogi dokumentumok (ÁSZF, adatkezelési tájékoztató, adatfeldolgozói szerződés)
+- Készült:
+  - `resources/legal/hu/aszf.md`, `adatkezelesi-tajekoztato.md`, `adatfeldolgozoi-szerzodes.md` – magyar szerződéses és adatvédelmi tervezetek (16, 11 és 13 pont), a szolgáltató adatai helyőrzőkkel.
+  - `config/legal.php`: verzió, `updated_at`, `reviewed` flag, a dokumentumok fájljai és címei (hu/en), valamint a helyőrzők egy helyen (szolgáltató, szolgáltatás, próbaidő, díjazás, rendelkezésre állás, megőrzés, tárhely, al-adatfeldolgozók, NAIH-adatok).
+  - `Contracts\Legal\{LegalDocuments, LegalDocument}`, `Legal\MarkdownLegalDocuments`: Markdown betöltés nyelvi visszaeséssel, helyettesítés, `Str::markdown` (HTML bemenet tiltva), `<h2>` horgonyok és tartalomjegyzék.
+  - `/terms`, `/privacy`, `/dpa` oldalak (`LegalDocumentController`, `legal/Document.vue`), a 2.2-ben készült `Privacy.vue` helyett; a láblécben ÁSZF, adatvédelmi és adatfeldolgozói hivatkozás, a cookie-táblázat a tájékoztatóban a beállított süti-nevekkel.
+- Döntések: a magyar szöveg a hiteles, az angol oldal egyelőre a magyar szöveget mutatja „tájékoztató fordítás” jelzéssel (fordítás később); a dokumentumok `reviewed: false` állapotban „tervezet” sávot jelenítenek meg, és a helyőrzők (szolgáltató neve, székhelye, adószáma, telefonszáma, e-mail- és fizetési szolgáltató) kitöltése, valamint ügyvédi ellenőrzés szükséges a hatálybalépés előtt.
+- Kipróbálva: GitHub `CI Gate` a PR-on; `vp check --fix` helyben (a mise Node-jával). Új tesztek: `MarkdownLegalDocumentsTest` (három dokumentum, nincs feloldatlan helyőrző, süti-nevek, nyelvi visszaesés, ismeretlen kulcs), `LegalDocumentsTest` (a három oldal nyilvános, a megfelelő komponenssel és címmel, útvonalak).
+- Nincs kipróbálva: böngészős megjelenés (a Markdown → HTML formázás és a tartalomjegyzék), angol fordítás, ügyvédi ellenőrzés.
+- Következő: a szolgáltató adatainak kitöltése a `config/legal.php`-ban, angol fordítás, ügyvédi átnézés, majd a `reviewed` flag átállítása.
+
 ### 2026-11-29, 2.2: sütikezelés és adatvédelmi alap
 - Készült:
   - `core_consent_logs` tábla (expand migráció `2026_11_29_150000`): bérlő (nullable), felhasználó (nullable), `visitor_id`, `categories` (json), `policy_version`, `source`, `ip_hash`, `user_agent`, `created_at`; indexek a bérlő+idő, a visitor és a házirend-verzió szerint.

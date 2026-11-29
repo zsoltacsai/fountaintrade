@@ -277,5 +277,10 @@
     "privacy.data.heading": "What we store",
     "privacy.data.body": "Checkout and invoicing data live in the tenant (your shop) database; consent statements are logged (categories, timestamp, version, IP hash). The detailed privacy notice and the data processing agreement are under review.",
     "privacy.contact.heading": "Contact",
-    "privacy.contact.body": "For privacy questions write to contact@zsoltacsai.com. The service domain is {domain}."
+    "privacy.contact.body": "For privacy questions write to contact@zsoltacsai.com. The service domain is {domain}.",
+    "legal.draft_notice": "This document is a draft under legal review; the placeholders (such as the provider details) must be filled in and the text reviewed by a lawyer before it takes effect.",
+    "legal.translation_notice": "The authoritative version of this document is in Hungarian; the text shown in another language is an informational translation.",
+    "legal.toc": "Contents",
+    "legal.version": "Version: {version}",
+    "welcome.footer.dpa": "Data Processing Agreement"
 }

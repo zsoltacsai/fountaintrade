@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\ConsentController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LegalDocumentController;
 use App\Http\Controllers\LocaleController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,7 +17,17 @@ Route::post('consent', [ConsentController::class, 'store'])
     ->middleware('throttle:consent')
     ->name('consent.store');
 
-Route::inertia('privacy', 'Privacy')->name('privacy');
+Route::get('terms', [LegalDocumentController::class, 'show'])
+    ->defaults('document', 'terms')
+    ->name('terms');
+
+Route::get('privacy', [LegalDocumentController::class, 'show'])
+    ->defaults('document', 'privacy')
+    ->name('privacy');
+
+Route::get('dpa', [LegalDocumentController::class, 'show'])
+    ->defaults('document', 'dpa')
+    ->name('dpa');
 
 Route::redirect('dashboard', '/app');
 

@@ -277,5 +277,10 @@
     "privacy.data.heading": "Milyen adatokat tárolunk",
     "privacy.data.body": "A kassza- és számlázási adatok a bérlő (a te boltod) adatbázisában vannak; a hozzájárulási nyilatkozatokat naplózzuk (kategóriák, időpont, verzió, IP-hash). A részletes adatkezelési tájékoztató és az adatfeldolgozói szerződés jóváhagyás alatt áll.",
     "privacy.contact.heading": "Kapcsolat",
-    "privacy.contact.body": "Adatkezelési kérdésnél írj a contact@zsoltacsai.com címre. A szolgáltatás domainje: {domain}."
+    "privacy.contact.body": "Adatkezelési kérdésnél írj a contact@zsoltacsai.com címre. A szolgáltatás domainje: {domain}.",
+    "legal.draft_notice": "Ez a dokumentum tervezet: jogi ellenőrzés előtt áll, a benne szereplő helyőrzők (például a szolgáltató adatai) kitöltése és ügyvédi ellenőrzés szükséges a hatálybalépés előtt.",
+    "legal.translation_notice": "A dokumentum magyarul hiteles; a más nyelven megjelenő szöveg tájékoztató jellegű fordítás.",
+    "legal.toc": "Tartalomjegyzék",
+    "legal.version": "Verzió: {version}",
+    "welcome.footer.dpa": "Adatfeldolgozói szerződés"
 }
