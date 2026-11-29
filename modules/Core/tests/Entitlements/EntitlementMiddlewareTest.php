@@ -7,14 +7,15 @@ namespace FountainTrade\Core\Tests\Entitlements;
 use App\Models\User;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Entitlements\PlanSlug;
-use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Models\Tenant;
+use FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 final class EntitlementMiddlewareTest extends TestCase
 {
+    use InteractsWithTenantRoles;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -41,10 +42,10 @@ final class EntitlementMiddlewareTest extends TestCase
         $user = User::factory()->create();
         $tenant = Tenant::create(['name' => 'Middleware Store']);
         $entitlements = $this->app->make(Entitlements::class);
-        $context = $this->app->make(ManagesTenantContext::class);
 
         $entitlements->assignPlanForTenant($tenant->id, PlanSlug::Start);
-        $context->set($tenant->id);
+        $this->joinTenant($tenant, $user, null);
+        $this->actAsTenant($tenant);
 
         $this->actingAs($user)->getJson('/_test/entitlement/loyalty')->assertForbidden();
         $this->actingAs($user)->getJson('/_test/entitlement/both')->assertForbidden();
@@ -73,10 +74,10 @@ final class EntitlementMiddlewareTest extends TestCase
         $user = User::factory()->create();
         $tenant = Tenant::create(['name' => 'Flagged Store']);
         $entitlements = $this->app->make(Entitlements::class);
-        $context = $this->app->make(ManagesTenantContext::class);
 
         $entitlements->assignPlanForTenant($tenant->id, PlanSlug::Business);
-        $context->set($tenant->id);
+        $this->joinTenant($tenant, $user, null);
+        $this->actAsTenant($tenant);
 
         $this->actingAs($user)->getJson('/_test/entitlement/flagged')->assertNotFound();
 
@@ -94,10 +95,10 @@ final class EntitlementMiddlewareTest extends TestCase
         $user = User::factory()->create();
         $tenant = Tenant::create(['name' => 'Limit HTTP Store']);
         $entitlements = $this->app->make(Entitlements::class);
-        $context = $this->app->make(ManagesTenantContext::class);
 
         $entitlements->assignPlanForTenant($tenant->id, PlanSlug::Start);
-        $context->set($tenant->id);
+        $this->joinTenant($tenant, $user, null);
+        $this->actAsTenant($tenant);
 
         $this->actingAs($user)
             ->postJson('/_test/entitlement/limit-check')
