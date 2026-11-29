@@ -28,6 +28,42 @@ A `GET /` útvonalon (`home`, `resources/js/pages/Welcome.vue`) a Laravel starte
 4. **Bizalom:** magyar nyelv, magyar ÁFA és NAV, adatvédelem (GDPR), adatmentés és visszaállítás, több felhasználó jogosultságokkal.
 5. **Zárás:** kapcsolat (`contact@zsoltacsai.com`), lábléc jogi hivatkozásokkal (ÁSZF, adatkezelés – a szövegek később készülnek, addig ne legyen halott hivatkozás).
 
+## Vizuális irány (referencia)
+
+A tulajdonos által küldött minta: [`docs/assets/design-reference.webp`](assets/design-reference.webp) (egy értékesítési dashboard képe). **A színvilágot, a tipográfiát és a formanyelvet vesszük át, a dashboard elrendezését nem** – a landing saját szerkezetű (hero, funkciók, árak, zárás). A mintából a márka- és terméknevet, a logót, a képernyőképeket nem másoljuk.
+
+### Színek (a mintából mért értékek)
+
+| Szerep | Hex | Használat |
+|---|---|---|
+| Mély erdőzöld (elsődleges sötét felület) | `#032313` | fejléc, lábléc, kiemelt sávok, sötét kártyák |
+| Sötétzöld kártya | `#092C1B` | sötét háttéren lévő kártya, hero-panel |
+| Lime (akcentus) | `#A1D61E` | CTA-gombok háttere, kiemelések, ikonok, jelvények |
+| Lime világos tinták | `#AFDE3D`, `#B9E252`, `#C4E571` | diagramok, halvány akcentus-felületek |
+| Teal / középzöld | `#295544`, `#1F5B44` | másodlagos adatjelölés, linkek sötét háttéren |
+| Bézs / zsálya | `#D8D9C7`, `#DCDDCE` | puha szekció-háttér, „soft” kártyák |
+| Narancs (figyelem) | `#FDA533` | csak kevés helyen: korlát, figyelmeztetés, „új” jelzés |
+| Fehér / törtfehér | `#FFFFFF`, `#F9FAF9` | kártyák |
+| Világos szürke (oldalháttér) | `#E9E9E9` | az oldal háttere a kártyák mögött |
+
+Kontraszt: a lime **csak háttérként** használható sötétzöld szöveggel (a lime-on fehér szöveg nem olvasható); a lime-ot ne használd hosszú szövegre. A narancsot se szövegszínként.
+
+### Tipográfia és forma
+
+- Meglévő `Instrument Sans` marad; a minta geometrikus groteszkjének hangvételét a méretekkel és a betűközzel érjük el: nagy, félkövér számok (KPI-jellegű adatok), szoros betűköz a címekben, bő levegő.
+- Nagy kerekítés: kártyák `16–24 px`, gombok `10–12 px`, jelvények teljesen kerekek.
+- Puha, nagy sugarú árnyék a fehér kártyákon; a sötét zöld felületeken nincs árnyék, csak a lime akcentus.
+- Ikonok: `lucide-vue-next`, vékony vonal, 20–24 px.
+- Rács: 12 oszlop, 24 px-es belső margó, szekciók között 96–128 px függőleges tér.
+
+### Hangulat
+
+Nyugodt, „pénzügyileg rendezett” érzés: sötétzöld alap + lime kiemelés + fehér kártyák, sok levegővel. Kerüld a szivárványos gradienseket, az üvegszerű (glassmorphism) paneleket és a folyamatos animációkat; egy-egy finom belépő animáció (áttetszőség + 8 px eltolás) elfér.
+
+### Sötét mód
+
+A sötét mód alapja a `#032313` (háttér) és a `#092C1B` (kártya); a lime akcentus marad, a szöveg `#F3F7F0`, a másodlagos szöveg `#A9BCB0`. A bézs szekciók sötét módban `#123322` tónusra váltanak.
+
 ## Megkötések
 
 - Ne legyen generikus „AI-os” megjelenés: kerüld a lila-kék gradiens–üvegszerű kártya–villogó animáció kombinációt, a túl sok emojit és a kész sablon hangvételét.
