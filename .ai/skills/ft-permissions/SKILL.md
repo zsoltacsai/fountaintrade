@@ -1,6 +1,6 @@
 ---
 name: ft-permissions
-description: "FountainTrade: szerepkörök és jogosultságok (1.3, Core, spatie/laravel-permission csapat-módban, csapat = bérlő). Jogosultság deklarálása a module.json permissions kulcsában, alapkiosztás a rendszer-szerepkörökre, ft:permissions:sync (expand lépés), ellenőrzés Gate-tel és Policy-vel, TenantPermissions szerződés, egyedi szerepkör, utolsó tulajdonos, tulajdonosi 2FA, Inertia auth.permissions és menü, RoleAssigned/RoleRevoked, a docs/permissions.md mátrix és a tesztje, tiltások. Használd minden új jogosultság, Policy, védett útvonal, menüpont vagy szerepkör-változás előtt."
+description: "FountainTrade: szerepkörök és jogosultságok (1.3, Core, spatie/laravel-permission csapat-módban, csapat = bérlő). Jogosultság deklarálása a module.json permissions kulcsában, alapkiosztás a rendszer-szerepkörökre, ft:permissions:sync (expand) és ft:permissions:prune (contract, unused_since), ellenőrzés Gate-tel és Policy-vel, TenantPermissions szerződés, egyedi szerepkör, utolsó tulajdonos, tulajdonosi 2FA, Inertia auth.permissions és menü, RoleAssigned/RoleRevoked, a docs/permissions.md mátrix és a tesztje, tiltások. Használd minden új jogosultság, Policy, védett útvonal, menüpont vagy szerepkör-változás előtt."
 ---
 
 # Szerepkörök és jogosultságok
@@ -28,14 +28,14 @@ A modul `module.json`-jában, a saját nevével kezdődő kulccsal (`<modul>.<er
 ```
 
 - A régi listás alak (`["catalog.products.view"]`) is érvényes: akkor csak a tulajdonosé.
-- A `roles` a rendszer-szerepkörök alapkiosztása. Az `owner` mindig minden jogosultságot megkap, ezért felsorolni hiba. A `accountant` csak `*.view` vagy `*.export` végű jogosultságot kaphat (csak olvasás és export). A hibás deklaráció `InvalidPermissionDeclaration` (a szinkronizálás és a tesztek elbuknak), a rossz formátum `InvalidModuleManifest` (az alkalmazás nem indul).
+- A `roles` a rendszer-szerepkörök alapkiosztása. Az `owner` mindig minden jogosultságot megkap, ezért felsorolni hiba. A `accountant` csak `*.view` vagy `*.export` végű jogosultságot kaphat (csak olvasás és export). A hibás deklaráció `InvalidPermissionDeclaration` (az alkalmazás indulásakor a `CoreServiceProvider` ellenőrzi, így nem indul el, és a tesztek is elbuknak), a rossz formátum `InvalidModuleManifest` (az alkalmazás nem indul).
 - Leírás angolul (belső). Felhasználói felirat később `core::permissions.*` kulccsal, a felülettel együtt.
 
 ## Szinkronizálás (telepítési lépés)
 
 - `docker compose exec -T app php artisan ft:permissions:sync --no-interaction`: létrehozza a hiányzó jogosultságokat és rendszer-szerepköröket, és **hozzáadja** a deklarált alapkiosztást. Idempotens; nem töröl semmit, így a kék-zöld **expand** fázisával összefér (a régi szín az új jogosultságokat nem ismeri, nem is használja).
 - A telepítő `ft:migrate` (expand) a migrációk után lefuttatja a `deploy.expand_commands` lépéseit; a Core ide veszi fel a szinkronizálást. A tesztséma (`Tests\TestCase`) is lefuttatja.
-- `--prune`: törli a már nem deklarált jogosultságokat és a rendszer-szerepkörök nem deklarált kiosztásait. Ez **contract** lépés: csak akkor, ha a jogosultság már a visszalépési ablakon (két kiadás) túl nem használt; élesben `--force` kell. Nem automatikus.
+- **Megszüntetés (contract, két lépésben):** a már nem használt jogosultság a `module.json`-ban marad, `"unused_since": "<az első kiadás, amely már nem használja>"` jelöléssel. Jelölve a szinkronizálás nem hozza létre és nem osztja ki, a `TenantPermissions` nem ismeri, és kikerül a mátrixból. A `ft:permissions:prune` (a `ft:migrate --contract` lépése a `deploy.contract_commands`-ból, ugyanazzal a `--installed` és `--rollback-target` értékkel) csak azt a jelölt jogosultságot törli, amelyre a `ContractPolicy` (`release-manifest.json`, N+2 ablak, a visszalépési cél a jelölés utáni kiadás) `due`-t ad; a többit megtartja és kiírja (`kept: ...`). Jelöletlen, már nem deklarált jogosultságot soha nem töröl, csak jelez. A `--all` csak éles környezeten kívül fut, ablak nélkül. A törlés kaszkádban viszi a szerep-kiosztásokat; a deklarációt a törlés után, egy későbbi kiadásban lehet eltávolítani. Rendszer-szerep alapkiosztását a prune nem szűkíti: szűkítéshez új kulcs kell, a régit jelöld meg.
 
 ## Ellenőrzés
 
@@ -47,9 +47,10 @@ A modul `module.json`-jában, a saját nevével kezdődő kulccsal (`<modul>.<er
 ## Szerep-szabályok (a `TenantRoleManager` kikényszeríti)
 
 - Szerepet csak az ad (meghívóval vagy tagkezeléssel), akinek a szerep **minden** jogosultsága megvan; az `owner` így nem adható.
+- A meghívó elfogadásakor újra ellenőrzött: a meghívó még aktív tag, és a szerep minden jogosultsága még az övé; különben a meghívó érvénytelen (410, `core::invitations.errors.inviter_no_longer_allowed`).
 - Tagot (szerepcsere, eltávolítás) csak az kezel, akinek a tag minden jogosultsága megvan; tulajdonost csak tulajdonos.
 - Tulajdonos csak tulajdonosátadással lesz (`transferOwnership`, HTTP-n `POST /app/members/{id}/ownership`, jelszó-megerősítéssel); az átadó opcionálisan új szerepet kap.
-- Az **utolsó aktív tulajdonos** nem távolítható el és nem fokozható le (zárolt számlálással). Önlefokozás és kilépés megengedett, ha marad tulajdonos.
+- Az **utolsó aktív tulajdonos** nem távolítható el és nem fokozható le (a tranzakcióban zárolva: előbb a tulajdonosi kiosztások, aztán az érintett tagságok, minden tulajdonos-módosító műveletben ugyanebben a sorrendben). Önlefokozás és kilépés megengedett, ha marad tulajdonos.
 - A tulajdonosnak **kötelező a 2FA** (`RequireOwnerTwoFactor`, a `web` csoportban): megerősített TOTP nélkül csak a biztonsági oldal, a 2FA-beállítás, a jelszó-megerősítés, az e-mail-megerősítés, a nyelvváltás és a kilépés érhető el; HTML-kérés a `security.edit`-re irányít, JSON 403. A szabály a felhasználó **és a bérlő** tulajdonosi szerepéhez kötött; bérlőválasztás nélkül (1.4 előtt) akkor él, ha bármely bérlőben tulajdonos.
 
 ## Események és audit
@@ -65,7 +66,7 @@ A modul `module.json`-jában, a saját nevével kezdődő kulccsal (`<modul>.<er
 ## Mátrix és teszt (kötelező)
 
 1. A jogosultság sora a [`docs/permissions.md`](../../../docs/permissions.md) modul-táblázatába (`| `kulcs` | ✓ | – | ... |`, oszlopok: owner, manager, cashier, accountant).
-2. HTTP-próba a modul mátrix-tesztjében (minta: `modules/Core/tests/Authorization/PermissionMatrixTest`): minden cella 2xx (✓) vagy 403/404 (–). A Core teszt azt is ellenőrzi, hogy a dokumentum az összes deklarált jogosultságot tartalmazza, és az alapkiosztás egyezik a `module.json`-nal.
+2. HTTP-próba a modul mátrix-tesztjében (minta: `modules/Core/tests/Authorization/PermissionMatrixTest`): minden cella 2xx (✓) vagy 403/404 (–). A Core teszt azt is ellenőrzi, hogy a dokumentum az összes deklarált jogosultságot tartalmazza, és az alapkiosztás egyezik a `module.json`-nal. A Core teszt azt is kikényszeríti, hogy minden modulnak, amely jogosultságot deklarál, legyen `## <modul>` szakasza a dokumentumban és `tests/Authorization/PermissionMatrixTest.php` fájlja; enélkül a Core tesztje elbukik.
 3. Bérlő-elkülönítés: A-beli szerep B-ben semmit nem ad, B nem látja A egyedi szerepét (minta: `TenantPermissionIsolationTest`). Tesztsegéd: `FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles` (`memberWithRole`, `joinTenant`, `actAsTenant`; a tulajdonos 2FA-val jön létre).
 
 ## Tiltások
@@ -74,5 +75,5 @@ A modul `module.json`-jában, a saját nevével kezdődő kulccsal (`<modul>.<er
 - Ne ellenőrizz szerepnevet (`hasRole('manager')`) üzleti döntéshez; jogosultságot ellenőrizz. Kivétel a tulajdonos-specifikus szabály (`SystemRole::Owner`).
 - Ne vedd a bérlőt a kérésből, és ne hívd a `setPermissionsTeamId()`-t; `runAs()`.
 - Ne adj a Könyvelőnek írási jogosultságot, és ne sorold fel az `owner`-t a `roles` alatt.
-- Ne töröld a jogosultságot ugyanabban a kiadásban, amelyben a kód már nem használja; a `--prune` contract lépés.
+- Ne töröld a jogosultságot és ne vedd ki a `module.json`-ból, amíg nincs `unused_since` jelölése és a `ft:permissions:prune` nem törölte (a contract-szabály szerint).
 - A feature flag kezelése platform-szintű, nem bérlői jogosultság.
