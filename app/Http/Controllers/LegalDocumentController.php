@@ -8,11 +8,28 @@ use FountainTrade\Core\Contracts\Legal\LegalDocuments;
 use Inertia\Inertia;
 use Inertia\Response;
 
-final class LegalDocumentController
+final readonly class LegalDocumentController
 {
-    public function show(string $document, LegalDocuments $documents): Response
+    public function __construct(private LegalDocuments $documents) {}
+
+    public function terms(): Response
     {
-        $legal = $documents->find($document, app()->getLocale());
+        return $this->render('terms');
+    }
+
+    public function privacy(): Response
+    {
+        return $this->render('privacy');
+    }
+
+    public function dpa(): Response
+    {
+        return $this->render('dpa');
+    }
+
+    private function render(string $key): Response
+    {
+        $legal = $this->documents->find($key, app()->getLocale());
 
         if ($legal === null) {
             abort(404);

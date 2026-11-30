@@ -21,6 +21,13 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Megjegyzés: az `AGENTS.md` 34 205 bájt, a Codex 32 KiB-os olvasási határa fölött (már a FountainDesk-szakasz után is fölötte volt); rövidítése külön feladat.
 - Következő: a Vendolum-arculat (szín, Inter, logó) kiterjesztése az `/app` felületre és a faviconra (külön feladat); ha lesz vektoros (SVG) logó, a kirajzolt embléma cseréje.
 
+### 2026-11-30, 2.1: nyelvi URL-ek a nyilvános oldalakon
+- Készült: a nyilvános oldalak (`/`, `/terms`, `/privacy`, `/dpa`) elérhetők `/{locale}` előtaggal is (`/hu`, `/en`, `/hu/terms`, …), a támogatott nyelvek a `config/locales.php` szerint; a `SetPublicLocale` middleware a kérés nyelvét állítja (a munkamenetre nem ír). Az útvonalnevek: `localized.home`, `localized.terms`, `localized.privacy`, `localized.dpa`; a gyökér alatti útvonalak változatlanul a felhasználó/bérlő nyelvét használják.
+- Döntés: a tartalom továbbra is fájlban él (`resources/legal/*`, `lang/*`), nincs CMS; a „szerkeszthető tartalom” a 2.0 architektúrájában a kiadással megy, admin felület nélkül.
+- Kipróbálva: GitHub `CI Gate` a PR-on; új teszt: `LocalizedRoutesTest` (`/hu`, `/en` és a jogi oldalak előtaggal, a magyar oldal `lang="hu"`, nem támogatott nyelv 404, útvonalnevek).
+- Nincs kipróbálva: böngészős navigáció a nyelvi URL-ekkel, `hreflang`/canonical (nincs bevezetve).
+- Következő: a 2. szakasz zárása, utána a 3. szakasz (katalógus, készlet).
+
 ### 2026-11-29, 2.3: platform admin felület
 - Készült:
   - **Hozzáférés:** `App\Authorization\ConfiguredPlatformAdministration` a `config/platform.php` `admins` listája alapján (env: `PLATFORM_ADMINS`, vesszővel elválasztva, kisbetűs e-mail, megerősített e-mail kötelező); `AppServiceProvider` köti a `PlatformAdministration` szerződésre. Két middleware: `platform` (403 nem adminnak) és `platform.2fa` (2FA nélkül a `/app/settings/security` oldalra irányít).
