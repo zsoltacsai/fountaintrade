@@ -77,9 +77,9 @@ final class TenantRegistrationTest extends TestCase
         $this->assertSame('+36201112222', $user->phone);
         $this->assertSame('Europe/Budapest', $user->timezone);
         $this->assertNotNull($user->terms_accepted_at);
-        $this->assertSame('2026-11', $user->terms_version);
+        $this->assertSame((string) config('core_tenancy.legal.terms_version'), $user->terms_version);
         $this->assertNotNull($user->privacy_accepted_at);
-        $this->assertSame('2026-11', $user->privacy_version);
+        $this->assertSame((string) config('core_tenancy.legal.privacy_version'), $user->privacy_version);
         $this->assertNotNull($user->newsletter_consent_at);
         $this->assertNull($user->email_verified_at);
 
