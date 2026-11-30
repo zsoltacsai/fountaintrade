@@ -106,8 +106,11 @@ const clearSearch = (): void => {
     submitSearch();
 };
 
+const filterQuery = (): { query?: { q: string } } =>
+    props.search === '' ? {} : { query: { q: props.search } };
+
 const submitCreate = (): void => {
-    createForm.post(storeCustomer.url(), {
+    createForm.post(storeCustomer.url(filterQuery()), {
         preserveScroll: true,
         onSuccess: () => {
             createForm.reset(
@@ -151,7 +154,7 @@ const submitEdit = (): void => {
         return;
     }
 
-    editForm.put(updateCustomer.url(editingId.value), {
+    editForm.put(updateCustomer.url(editingId.value, filterQuery()), {
         preserveScroll: true,
         onSuccess: () => {
             editingId.value = null;

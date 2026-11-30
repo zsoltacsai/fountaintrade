@@ -147,6 +147,41 @@ final class CustomerManagementTest extends TestCase
             ->assertRedirect(route('customers.index', ['q' => 'Béta']));
     }
 
+    public function test_the_search_term_is_kept_after_creating_a_customer(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)
+            ->post(route('customers.store', ['q' => 'Béta']), $this->payload())
+            ->assertRedirect(route('customers.index', ['q' => 'Béta']));
+    }
+
+    public function test_the_search_term_is_kept_after_updating_a_customer(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $customer = $this->createCustomer($tenantId, ['name' => 'Béta Bt.']);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)
+            ->put(
+                route('customers.update', ['customer' => $customer->id, 'q' => 'Béta']),
+                $this->payload(['name' => 'Béta Bt.']),
+            )
+            ->assertRedirect(route('customers.index', ['q' => 'Béta']));
+    }
+
+    public function test_the_search_term_is_capped_at_one_hundred_characters(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)
+            ->getJson(route('customers.index', ['q' => str_repeat('a', 150)]))
+            ->assertOk()
+            ->assertJsonPath('search', str_repeat('a', 100));
+    }
+
     public function test_the_list_can_be_searched_by_name(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);

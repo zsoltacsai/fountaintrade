@@ -28,7 +28,7 @@ final readonly class CustomerController
     {
         Gate::authorize('customers.view');
 
-        $search = trim((string) $request->query('q', ''));
+        $search = mb_substr(trim((string) $request->query('q', '')), 0, 100);
 
         $query = Customer::query()->orderBy('name')->orderBy('id');
 
