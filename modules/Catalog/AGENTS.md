@@ -66,8 +66,8 @@ A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alap
 ### 2026-11-30, Codex, termékkategóriák (3.2)
 - Készült: tenant-scoped kategória-törzs és termék-hozzárendelés; kategórialista, létrehozás, szerkesztés, törlés; kategóriaaudit; magyar és angol felület; izolációs és kezelési tesztek.
 - Döntés: a kezdeti modellben egy termék egy kategóriába kerül; a kategóriák laposak. Törléskor a termék megmarad, kategória nélkül.
-- Kipróbálva: még nincs. A helyi Linux-környezetben a Docker socket nem hozzáférhető; a B16-os futtatás a commit/push után következik.
-- Következő: B16-os Docker CI, hibajavítás, utána a termékváltozatok szelete.
+- Kipróbálva: a PR `CI Gate` a B16 Docker runneren zöld (run `46392744841`): minden 7 job sikeres; 875 PHPUnit teszt / 4845 assertion. Böngészős ellenőrzés nem történt.
+- Következő: termékváltozatok, majd Inventory és Import.
 
 ### 2026-11-30, Claude, Catalog: termékváz (3.1)
 - Készült: lásd „Jelenlegi állapot”, „Nyilvános szerződések”, „Kiadott események”, „Táblák”; migráció `2026_11_30_120000_create_catalog_products_table` (expand); a gyökér `composer.json` path-csomagja és `autoload-dev` névtere; `docs/permissions.md` `## catalog` szakasz; a menüpont.
