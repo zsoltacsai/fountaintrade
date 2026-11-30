@@ -203,12 +203,15 @@ final class ProductVariantManagementTest extends TestCase
 
         $deletedProductIds = [];
         $deletedVariantIds = [];
+        $emissionOrder = [];
 
-        Event::listen(ProductDeleted::class, static function (ProductDeleted $event) use (&$deletedProductIds): void {
+        Event::listen(ProductDeleted::class, static function (ProductDeleted $event) use (&$deletedProductIds, &$emissionOrder): void {
             $deletedProductIds[] = $event->productId;
+            $emissionOrder[] = 'product';
         });
-        Event::listen(ProductVariantDeleted::class, static function (ProductVariantDeleted $event) use (&$deletedVariantIds): void {
+        Event::listen(ProductVariantDeleted::class, static function (ProductVariantDeleted $event) use (&$deletedVariantIds, &$emissionOrder): void {
             $deletedVariantIds[] = $event->variantId;
+            $emissionOrder[] = 'variant:'.$event->variantId;
         });
 
         $this->actingAs($manager)
@@ -217,6 +220,7 @@ final class ProductVariantManagementTest extends TestCase
 
         $this->assertSame([$product->id], $deletedProductIds);
         $this->assertSame([$first->id, $second->id], $deletedVariantIds);
+        $this->assertSame(['variant:'.$first->id, 'variant:'.$second->id, 'product'], $emissionOrder);
         $this->assertNull(ProductVariant::withoutTenantScope()->find($first->id));
         $this->assertNull(ProductVariant::withoutTenantScope()->find($second->id));
 

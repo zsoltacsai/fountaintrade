@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace FountainTrade\Catalog\Tests\Variants;
 
+use FountainTrade\Catalog\Events\ProductDeleted;
+use FountainTrade\Catalog\Events\ProductVariantDeleted;
+use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Models\ProductVariant;
+use FountainTrade\Catalog\Services\ProductDeletion;
 use FountainTrade\Catalog\Tests\Concerns\InteractsWithCatalogTenants;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use RuntimeException;
 use Tests\TestCase;
 
 final class ProductVariantAuditTest extends TestCase
@@ -61,6 +67,57 @@ final class ProductVariantAuditTest extends TestCase
         $this->assertSame($manager->id, $deleted['actor_id']);
         $this->assertSame('catalog_product_variant', $deleted['subject_type']);
         $this->assertSame((string) $variant->id, $deleted['subject_id']);
+    }
+
+    public function test_a_failed_product_deletion_rolls_back_without_events_or_audit(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $product = $this->createProduct($tenantId);
+        $first = $this->createVariant($tenantId, $product, ['name' => 'First']);
+        $second = $this->createVariant($tenantId, $product, ['name' => 'Second']);
+        $this->actAsTenant($tenantId);
+
+        $deletedProductIds = [];
+        $deletedVariantIds = [];
+
+        Event::listen(ProductDeleted::class, static function (ProductDeleted $event) use (&$deletedProductIds): void {
+            $deletedProductIds[] = $event->productId;
+        });
+        Event::listen(ProductVariantDeleted::class, static function (ProductVariantDeleted $event) use (&$deletedVariantIds): void {
+            $deletedVariantIds[] = $event->variantId;
+        });
+
+        Product::deleting(static function (): void {
+            throw new RuntimeException('product deletion failed');
+        });
+
+        try {
+            app(ProductDeletion::class)->delete($product, $manager->id);
+            $this->fail('The product deletion should have failed.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('product deletion failed', $exception->getMessage());
+        }
+
+        $this->assertSame([], $deletedProductIds);
+        $this->assertSame([], $deletedVariantIds);
+
+        $this->assertSame(0, DB::table('core_audit_logs')->whereIn('action', [
+            'catalog.product.deleted',
+            'catalog.product_variant.deleted',
+        ])->count());
+
+        $this->assertDatabaseHas('catalog_products', [
+            'id' => $product->id,
+            'tenant_id' => $tenantId,
+        ]);
+
+        foreach ([$first, $second] as $variant) {
+            $this->assertDatabaseHas('catalog_product_variants', [
+                'id' => $variant->id,
+                'tenant_id' => $tenantId,
+                'product_id' => $product->id,
+            ]);
+        }
     }
 
     /**
