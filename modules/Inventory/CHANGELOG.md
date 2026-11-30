@@ -5,6 +5,7 @@
 - Telephelyek (3.4): tenant-scoped `inventory_locations` törzs, lista és űrlap, létrehozás, módosítás, törlés; audit és események, a legfelső tranzakció commitja után.
 - Készlet (3.4): telephelyenkénti készletszint és változhatatlan készletmozgás-napló, `StockLedger`/`LocationDirectory` szerződések, `StockChanged` esemény commit után, negatív készlet és túlcsordulás tiltása.
 - Párhuzamos mozgások: atomi, sorzáró `upsert` a készletszinten, három próbálkozásos tranzakció és egységes zárási sorrend (telephely → készletszint); a telephely törlése ugyanazzal a zárással és FK-ütközés-kezeléssel megy.
+- A telephely-kód versenyhelyzetes ütközése (`SQLSTATE 23…`) létrehozáskor és módosításkor 422-es `code` validációs hiba; a törlés elutasítása semleges készletadat-üzenetet ad (készletszint-sor is blokkolhat).
 - Inaktív telephely nem választható a készletoldalon és nem fogad mozgást (`InactiveLocation` → 422); a `ProductNotInCatalog` és a `StockQuantityOverflow` szintén validációs hibaként jelenik meg.
 - Készletoldal telephelyválasztóval, készletszint-listával, utolsó mozgásokkal és mozgásrögzítő űrlappal; a mennyiségbevitel vesszős és pontos tizedesjelet is elfogad.
 - Saját jogosultságok: `inventory.locations.view/manage`, `inventory.stock.view/manage`, szerepmátrixszal és HTTP-mátrix teszttel.

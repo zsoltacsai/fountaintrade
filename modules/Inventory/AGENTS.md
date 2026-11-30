@@ -57,7 +57,8 @@ A készlet és a telephelyek kezelése: telephelyek, készletszintek, készletmo
 - A mennyiség `decimal(12,3)`, a szerződésben és a felületen szövegként; a számítás ezredrészben, egész számmal történik (`Services\Quantity`), így nincs lebegőpontos hiba. A tartomány felső határa `999 999 999.999`; az ezt túllépő mozgás `StockQuantityOverflow`, nem SQL-hiba.
 - A készlet nem mehet negatívba; a negatívba menő mozgás `InsufficientStock` hibát ad (a vezérlő validációs hibává alakítja). Ez szándékos első döntés; ha a kassza később negatív készletet enged, a szerződés és a szabály egy helyen (`EloquentStockLedger`) módosul.
 - **Párhuzamos mozgások:** a készletszint sorát egyetlen atomi `upsert` hozza létre vagy zárja (MariaDB `INSERT … ON DUPLICATE KEY UPDATE`), majd `lockForUpdate` olvassa; a tranzakció három próbálkozást kap (`transaction($callback, 3)`). A zárási sorrend mindenhol **telephely → készletszint**, így a mozgás és a telephely törlése nem keresztezheti egymást. A tesztek a meglévő soros (upsert-update) ágat fedik; valódi, két kapcsolaton futó párhuzamossági teszt nincs.
-- A telephely törlése tranzakcióban, a telephely sorának `lockForUpdate` zárása mellett ellenőrzi a mozgásokat, és a `RESTRICT` FK ütközését is 409-re fordítja; mozgás mellett a telephely nem törölhető, helyette inaktiválható.
+- A telephely törlése tranzakcióban, a telephely sorának `lockForUpdate` zárása mellett ellenőrzi a mozgásokat, és a `RESTRICT` FK ütközését is 409-re fordítja; mozgás mellett a telephely nem törölhető, helyette inaktiválható. A készletszint-sor is blokkolja a törlést (az FK miatt), ezért az üzenet semleges készletadat-szöveg (`has_stock_data`), nem csak mozgásra utal.
+- A telephely-kód egyedisége a kérésvalidáción túl az adatbázis egyedi indexén is nyugszik; versenyhelyzetben (`SQLSTATE 23…`) a vezérlő létrehozáskor és módosításkor 422-es `code` validációs hibát ad, nem 500-at.
 - A mozgásnapló változhatatlan: nincs módosító és törlő végpont.
 - A termék- és telephely-hibák (`ProductNotInCatalog`, `InactiveLocation`, `StockQuantityOverflow`, `InvalidStockMovement`, `InsufficientStock`) a HTTP rétegben 422-es validációs hibák; a szerződés szintjén domain kivételek.
 - Nincs feature flag: a funkció a Tulajdonos/Vezető számára teljes, nem félkész (a Catalog döntésével egyezően).
@@ -70,6 +71,7 @@ A készlet és a telephelyek kezelése: telephelyek, készletszintek, készletmo
 - Készletmozgás a termék neve/sku szerinti kereséssel a nyers cikkszám helyett; vonalkód-beolvasás a későbbi MobileCount szelettel.
 - A készlethelyesbítés abszolút értékkel (leltári eredmény) a mostani előjeles korrekció helyett.
 - Valódi párhuzamossági teszt (két kapcsolat, versenyző mozgás) a készletszint upsert és a telephely törlése közé.
+- **F2 (böngészős végigjátszás)** a helyszín- és készletoldalakon még nyitott; **F5 (súgó/help)** a következő Core-szelet előtt esedékes (a mezőszintű súgószövegek és az oldalak rövid leírása); tulajdonosi kivétel nincs, a P12 a PR-ban vezetve.
 
 ## Szerződés-igények
 
@@ -79,6 +81,16 @@ A készlet és a telephelyek kezelése: telephelyek, készletszintek, készletmo
 ## Átadási napló
 
 Újabb bejegyzés kerülj felülre.
+
+### 2026-11-30, Claude, QA második kör: esemény-, FK- és kód-verseny tesztek
+- Készült:
+  - `InventoryEventTest` `Event::fake()`-kel, tranzakció nélküli `DatabaseTruncation` teszttel bizonyítja: külső tranzakció alatt nincs esemény (`assertNotDispatched`), a legfelső commit után pontosan egy (`assertDispatchedTimes`); rollbackkor nincs esemény, mozgás/napló, audit sem marad. A meglévő, valódi listenerekkel futó tesztek továbbra is az audit sorokat ellenőrzik.
+  - A telephely törlésének FK-ága közvetlenül tesztelt (csak készletszint-sor, mozgás nélkül): a `RESTRICT` miatt 409, az üzenet semleges készletadat-szöveg (`has_stock_data`, en/hu), nem csak mozgásra utal.
+  - A telephely-kód versenyhelyzetes ütközése (`SQLSTATE 23…`) létrehozáskor és módosításkor 422-es `code` validációs hiba (`assertLocationCodeIsFree`); a `Rule::unique` mellett az adatbázis-index a második védvonal.
+  - A receipt-teszt neve pontosan azt mondja, amit állít (`…movement and the level`); az auditot külön, commit után futó teszt fedi.
+- Kipróbálva: fókuszált `modules/Inventory/tests` – **61 teszt / 209 assertion**; `docker compose run --rm ci` – **984 teszt / 5244 assertion**, Pint, i18n 780 kulcs, PHPStan + phpat 0 hiba, `vite build`, `vp check`, `vue-tsc`, shellcheck + 89 bats; `scripts/ci-compat.sh` – az előző kiadás (`e855228`) **915 teszt / 5010 assertion** az új sémán, nincs új contract-migráció.
+- Nincs kipróbálva: F2 böngészős végigjátszás (nyitott), F5 súgó (a Core súgója előtt tartozás), éles séma, a GitHub `CI Gate`.
+- Következő: a PR `CI Gate`-je és QA; utána átvezetés (`stock_transfers`) és leltár (`stock_takes`).
 
 ### 2026-11-30, Claude, QA-javítás, saját jogosultságok és tesztek (3.4)
 - Kiindulás: a #43 PR `19aaa59` headje, független QA-findings; ugyanebben a worktree-ben.

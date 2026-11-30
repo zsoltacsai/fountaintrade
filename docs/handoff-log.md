@@ -4,6 +4,20 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-30, Claude, Inventory: QA második kör (esemény-, FK- és kód-verseny tesztek)
+- Kiindulás: a #43 PR `ef6294e` headje, az új független QA megállapításai; ugyanebben a worktree-ben.
+- Készült:
+  - `InventoryEventTest`: `Event::fake()`-kel, tranzakció nélküli `DatabaseTruncation` tesztek bizonyítják, hogy külső tranzakció alatt nincs esemény, a legfelső commit után pontosan egy van, rollbackkor pedig sem esemény, sem mozgás/napló, sem audit nem marad.
+  - A telephely törlésének FK-ága közvetlenül tesztelt (csak készletszint-sor, mozgás nélkül): 409 a `RESTRICT` miatt; az üzenet semleges készletadat-szöveg (`has_stock_data`, en/hu).
+  - A telephely-kód versenyhelyzetes ütközése (`SQLSTATE 23…`) létrehozáskor és módosításkor 422-es `code` hibává alakul; a validáció mellett az adatbázis-index a második védvonal.
+  - A receipt-teszt neve a tényleges állítást követi (`…movement and the level`).
+- Kipróbálva:
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Inventory/tests --compact` – **61 teszt / 209 assertion** zöld.
+  - `docker compose run --rm ci`: zöld – Pint, `ft:i18n:check` 780 kulcs, PHPStan + phpat 0 hiba, PHPUnit **984 teszt / 5244 assertion**, `vite build`, `vp check` (116 fájl), `vue-tsc`, shellcheck + 89 bats.
+  - `bash scripts/ci-compat.sh`: zöld – az előző kiadás (`e855228`) **915 teszt / 5010 assertion** az új sémán; nincs új contract-migráció.
+- Nincs kipróbálva: F2 böngészős végigjátszás (nyitott); F5 súgó (a Core súgója előtt tartozás, a modul „Nyitott feladatok” alatt); éles séma és telepítés; a GitHub `CI Gate`.
+- Következő: a PR `CI Gate`-je és QA; utána átvezetés (`stock_transfers`) és leltár (`stock_takes`).
+
 ### 2026-11-30, Claude, Inventory: QA-javítás, saját jogosultságok és tesztek (3.4)
 - Kiindulás: a #43 `feature/inventory-foundation` PR `19aaa59` headje, független QA-findings; ugyanebben a worktree-ben. A `C:\work\fountaintrade` checkout továbbra is a `feature/website-localization` ágon áll, érintetlen.
 - Készült:
