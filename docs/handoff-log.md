@@ -4,6 +4,28 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-30, Claude, Catalog: termékváltozatok (3.3)
+- Kiindulás: `origin/main` (`11f7468`, a #41 merge), ág: `feature/catalog-variants`, T3 worktree. A #39-es lokalizációs PR és a `feature/website-localization` checkout érintetlen.
+- Készült:
+  - **`catalog_product_variants` tábla**: `tenant_id` FK → `tenants`, `product_id`, bérlőn belül egyedi `sku`, `name`, opcionális `size`/`color`, `active`, időbélyegek; `(tenant_id, product_id)` kompozit FK a `catalog_products` új `(tenant_id, id)` egyedi kulcsára, cascade törléssel. Két expand migráció: `2026_11_30_140000_add_tenant_id_id_unique_to_catalog_products`, `2026_11_30_140100_create_catalog_product_variants_table`.
+  - **Modell és szerződés**: `ProductVariant` (`BelongsToTenant`, termék-hozzárendelés ellenőrzése mentéskor), `Product::variants()`, `ProductVariantCatalog` (`find`, `findBySku`, `forProduct`), `ProductVariantData`.
+  - **Események és audit**: `ProductVariantCreated` / `Updated` / `Deleted`; a `RecordProductAudit` a `catalog.product_variant.created` / `.updated` / `.deleted` bejegyzéseket írja a Core audit naplójába.
+  - **Felület**: `/app/catalog/products/{product}/variants` lista, létrehozás, módosítás, törlés (Inertia `catalog/ProductVariants`); a terméklistán „Változatok (n)” hivatkozás és `variants_count`.
+  - **Fordítás és dokumentáció**: `catalog::products.variants.*` en/hu kulcsok, `module.json` leírás, `docs/permissions.md`, modul `AGENTS.md`/`CHANGELOG.md`, gyökér modul-összesítő.
+- Döntés: a változat saját, bérlőn belül egyedi SKU-val rendelkezik; a termék- és változat-SKU külön névtérben él (a termék `findBySku` nem keres változatot). A változat neve + opcionális mérete/színe, a termék típusát és alapadatait nem duplikálja. A termék törlése a változatait is törli (cascade). Nincs új jogosultság (a `catalog.products.view` / `.manage` érvényes) és nincs feature flag, a meglévő döntés szerint.
+- Kipróbálva:
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Catalog/tests --compact` – **79 teszt / 322 assertion** zöld.
+  - `docker compose run --rm --no-deps app vendor/bin/pint` – tiszta; `phpstan analyse --memory-limit=1G` – 0 hiba; `ft:i18n:check` – 719 kulcs (en, hu).
+  - MariaDB: `migrate:fresh` → `migrate:rollback --step=2` → `migrate` hibátlan.
+  - Frontend: `npm run build` sikeres; `vp check` (114 fájl formázva, 101 lint) és `vue-tsc --noEmit` tiszta.
+  - `docker compose run --rm ci`: zöld – Pint, `ft:i18n:check` 719 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **910 teszt / 4982 assertion**, `vite build`, `vp check` (114 fájl formázva, 101 lint), `vue-tsc`, shellcheck + 89 bats; a `compat` a worktree miatt a konténerben kimaradt.
+  - `scripts/ci-compat.sh` a gazdagépen: zöld – a korábbi kiadás (`7931e54`) füsttesztje és teljes tesztkészlete (819 teszt / 4626 assertion) lefutott az új sémán; nincs új contract-migráció.
+- Nincs kipróbálva:
+  - böngészős végigjátszás (terméklista → változatok, űrlapok, toast, üres állapot);
+  - nagy adathalmaz (a termék- és változatlista még nem lapozott/kereshető);
+  - valódi kék-zöld telepítés; a GitHub `CI Gate`.
+- Következő: a PR `CI Gate`-je és QA-review; utána Inventory és Import.
+
 ### 2026-11-30, Codex, Catalog: termékkategóriák (3.2)
 - Készült a `module/catalog/categories` ágon, a PR #40 `edf9f6f` alapjára: tenant-scoped `catalog_categories`, termékhez rendelés és a `ProductData` opcionális `categoryId` mezője; kategóriaoldal és CRUD, auditbejegyzések, angol/magyar szövegek. A termék és kategória kapcsolatát az alkalmazás és egy összetett `(tenant_id, category_id)` idegen kulcs is bérlőn belül tartja. Egy termék egy lapos kategóriához rendelhető; törléskor a termék kategória nélkül marad.
 - Kipróbálva: a PR `CI Gate` futása (GitHub Actions a B16 Docker runneren, run `46392744841`): mind a 7 check zöld (`lint`, `static`, `tests`, `frontend`, `deploy`, `compat`, `CI Gate`); PHPUnit **875 teszt / 4845 assertion**. A lokális `git diff --check` és `jq -e . modules/Catalog/module.json` is sikeres. A `tests` job korábbi hibáját a MariaDB 12.3 `foreign_key_checks` követelménye okozta; a migráció az új nullable oszlop miatt biztonságosan, csak a constraint-felvétel idejére kapcsolja ki az ellenőrzést, `finally`-ban visszaállítva. A `lint` fölösleges importot, a `frontend` formázási eltérést talált; mindkettő javítva, az új CI zöld.
