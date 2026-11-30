@@ -85,4 +85,43 @@ return [
         'issue' => 'Issue',
         'adjustment' => 'Correction',
     ],
+    'help' => [
+        'nav' => 'Help',
+        'title' => 'Inventory help',
+        'description' => 'How locations, stock levels and stock movements work in this workspace.',
+        'open_locations' => 'Open locations',
+        'open_stock' => 'Open stock',
+        'sections' => [
+            'getting_started' => [
+                'title' => 'Getting started',
+                'p1' => 'Inventory has two steps. First add the shops or warehouses where you keep stock on the Locations page. Then record goods in and out on the Stock page.',
+                'p2' => 'Stock is counted per location and product. A movement changes the stock of one product at one location; the movements together are the stock history, and the current level is their sum.',
+            ],
+            'locations' => [
+                'title' => 'Locations',
+                'p1' => 'A location has a short code that must be unique in this workspace, a name and an optional address. The code appears in lists and on stock documents, so keep it short and stable.',
+                'p2' => 'Inactive locations are hidden from the stock page and cannot receive movements. A location can only be deleted while it has no stock data; if it has movements or stock levels, deactivate it instead.',
+            ],
+            'movements' => [
+                'title' => 'Stock movements',
+                'p1' => 'Receipt adds stock, issue removes stock, and correction changes it in either direction. The form takes a positive quantity for receipts and issues; a correction may be negative.',
+                'p2' => 'Movements are permanent: there is no edit and no delete, so fix a mistake with a new correction instead of rewriting history. Every movement is written to the audit log.',
+            ],
+            'quantities' => [
+                'title' => 'Quantities',
+                'p1' => 'Quantities have up to three decimals, and both 1.5 and 1,5 are accepted. Negative stock is not allowed: an issue that would take the level below zero is rejected.',
+                'p2' => 'The supported range per product and location is 0 to 999,999,999.999. A movement that would leave this range is rejected as well.',
+            ],
+            'permissions' => [
+                'title' => 'Who can do what',
+                'p1' => 'Owners and managers can manage locations and stock. The menu and the pages are hidden from roles without the inventory permissions, and the server checks every action as well.',
+            ],
+            'troubleshooting' => [
+                'title' => 'If something is rejected',
+                'p1' => '“There is no product with this SKU”: the product is missing from the catalogue or belongs to another workspace. Add it on the Products page first.',
+                'p2' => '“Stock cannot be recorded at an inactive location”: activate the location on the Locations page before recording stock there.',
+                'p3' => '“The movement was rejected”: the quantity is invalid, the stock would become negative, or it would exceed the supported range. Check the quantity and the current level.',
+            ],
+        ],
+    ],
 ];

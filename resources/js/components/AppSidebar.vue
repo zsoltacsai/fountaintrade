@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import {
     BookOpen,
     Boxes,
+    CircleHelp,
     FolderGit2,
     LayoutGrid,
     MailPlus,
@@ -28,6 +29,7 @@ import {
 import { dashboard } from '@/routes';
 import { index as productsIndex } from '@/routes/catalog/products';
 import { index as invitationsIndex } from '@/routes/core/invitations';
+import { help as inventoryHelp } from '@/routes/inventory';
 import { index as locationsIndex } from '@/routes/inventory/locations';
 import { index as stockIndex } from '@/routes/inventory/stock';
 import { computed } from 'vue';
@@ -69,6 +71,12 @@ const mainNavItems = computed<NavItem[]>(() => [
         title: 'inventory::inventory.locations.nav',
         href: locationsIndex(),
         icon: MapPin,
+        permission: 'inventory.locations.view',
+    },
+    {
+        title: 'inventory::inventory.help.nav',
+        href: inventoryHelp(),
+        icon: CircleHelp,
         permission: 'inventory.locations.view',
     },
     {

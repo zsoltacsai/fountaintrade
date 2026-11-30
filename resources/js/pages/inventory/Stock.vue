@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import { help as helpRoute } from '@/routes/inventory';
 import { index as stockIndex } from '@/routes/inventory/stock';
 import { store as storeMovement } from '@/routes/inventory/stock/movements';
 
@@ -120,6 +121,14 @@ const quantityClass = (quantity: string): string =>
             :description="t('inventory::inventory.stock.description')"
         />
 
+        <div class="flex justify-end">
+            <Button variant="outline" size="sm" as-child>
+                <Link :href="helpRoute()" data-test="stock-help-link">
+                    {{ t('inventory::inventory.help.nav') }}
+                </Link>
+            </Button>
+        </div>
+
         <div
             v-if="locations.length === 0"
             class="rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground"
@@ -135,6 +144,7 @@ const quantityClass = (quantity: string): string =>
                     }}</Label>
                     <select
                         id="stock-location"
+                        data-test="stock-location"
                         :value="selectedLocation ?? ''"
                         class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         @change="changeLocation"
@@ -168,6 +178,7 @@ const quantityClass = (quantity: string): string =>
                     }}</Label>
                     <Input
                         id="movement-product-sku"
+                        data-test="movement-product-sku"
                         v-model="movementForm.product_sku"
                         required
                         :placeholder="
@@ -185,6 +196,7 @@ const quantityClass = (quantity: string): string =>
                     }}</Label>
                     <select
                         id="movement-reason"
+                        data-test="movement-reason"
                         v-model="movementForm.reason"
                         class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     >
@@ -205,6 +217,7 @@ const quantityClass = (quantity: string): string =>
                     }}</Label>
                     <Input
                         id="movement-quantity"
+                        data-test="movement-quantity"
                         v-model="movementForm.quantity"
                         required
                         inputmode="decimal"
@@ -233,7 +246,11 @@ const quantityClass = (quantity: string): string =>
                 </div>
 
                 <div class="flex items-end justify-end sm:col-span-2">
-                    <Button type="submit" :disabled="movementForm.processing">
+                    <Button
+                        type="submit"
+                        data-test="movement-submit"
+                        :disabled="movementForm.processing"
+                    >
                         <Spinner v-if="movementForm.processing" />
                         {{ t('inventory::inventory.stock.form.submit') }}
                     </Button>

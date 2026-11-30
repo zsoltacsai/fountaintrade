@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import { help as helpRoute } from '@/routes/inventory';
 import {
     destroy as destroyLocation,
     store as storeLocation,
@@ -125,6 +126,14 @@ const removeLocation = (location: LocationItem): void => {
             :description="t('inventory::inventory.locations.description')"
         />
 
+        <div class="flex justify-end">
+            <Button variant="outline" size="sm" as-child>
+                <Link :href="helpRoute()" data-test="locations-help-link">
+                    {{ t('inventory::inventory.help.nav') }}
+                </Link>
+            </Button>
+        </div>
+
         <form
             v-if="canManage && editingId === null"
             class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2"
@@ -136,6 +145,7 @@ const removeLocation = (location: LocationItem): void => {
                 }}</Label>
                 <Input
                     id="location-code"
+                    data-test="location-code"
                     v-model="createForm.code"
                     required
                     :placeholder="
@@ -153,6 +163,7 @@ const removeLocation = (location: LocationItem): void => {
                 }}</Label>
                 <Input
                     id="location-name"
+                    data-test="location-name"
                     v-model="createForm.name"
                     required
                     :placeholder="
@@ -225,7 +236,11 @@ const removeLocation = (location: LocationItem): void => {
             </div>
 
             <div class="flex items-end justify-end">
-                <Button type="submit" :disabled="createForm.processing">
+                <Button
+                    type="submit"
+                    data-test="location-submit"
+                    :disabled="createForm.processing"
+                >
                     <Spinner v-if="createForm.processing" />
                     {{ t('inventory::inventory.locations.form.create') }}
                 </Button>

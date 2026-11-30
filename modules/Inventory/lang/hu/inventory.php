@@ -85,4 +85,43 @@ return [
         'issue' => 'Kiadás',
         'adjustment' => 'Korrekció',
     ],
+    'help' => [
+        'nav' => 'Súgó',
+        'title' => 'Készlet súgó',
+        'description' => 'Hogyan működnek a telephelyek, a készletszintek és a készletmozgások ebben a munkaterületen.',
+        'open_locations' => 'Telephelyek megnyitása',
+        'open_stock' => 'Készlet megnyitása',
+        'sections' => [
+            'getting_started' => [
+                'title' => 'Első lépések',
+                'p1' => 'A készletkezelés két lépésből áll. Először a Telephelyek oldalon vedd fel a boltokat vagy raktárakat, ahol a készletet tartod. Utána a Készlet oldalon rögzítsd a be- és kivételezéseket.',
+                'p2' => 'A készletet telephelyenként és termékenként tartjuk számon. Egy mozgás egy termék készletét változtatja meg egy telephelyen; a mozgások együtt adják a készlettörténetet, az aktuális szint pedig ezek összege.',
+            ],
+            'locations' => [
+                'title' => 'Telephelyek',
+                'p1' => 'A telephelynek van egy rövid kódja, amely ebben a munkaterületen egyedi, egy neve és opcionális címe. A kód jelenik meg a listákban és a készletbizonylatokon, ezért tartsd röviden és állandón.',
+                'p2' => 'Az inaktív telephely nem jelenik meg a készletoldalon, és nem fogad mozgást. Telephelyet csak addig lehet törölni, amíg nincs készletadata; ha már van mozgása vagy készletszintje, inkább kapcsold ki.',
+            ],
+            'movements' => [
+                'title' => 'Készletmozgások',
+                'p1' => 'A bevételezés növeli, a kiadás csökkenti a készletet, a korrekció pedig bármelyik irányba változtathatja. Az űrlap a bevételezésnél és a kiadásnál pozitív mennyiséget vár; a korrekció lehet negatív is.',
+                'p2' => 'A mozgások véglegesek: nincs módosítás és törlés, ezért egy hibát új korrekcióval javíts, ne írd át a történetet. Minden mozgás bekerül az audit naplóba.',
+            ],
+            'quantities' => [
+                'title' => 'Mennyiségek',
+                'p1' => 'A mennyiség legfeljebb három tizedesjegyet tartalmazhat, és az 1.5 és az 1,5 alak is elfogadott. Negatív készlet nem lehet: a nullára vagy az alá menő kiadást elutasítjuk.',
+                'p2' => 'A támogatott tartomány termékenként és telephelyenként 0 és 999 999 999,999 között van. Az ezen kívülre vivő mozgást szintén elutasítjuk.',
+            ],
+            'permissions' => [
+                'title' => 'Ki mit tehet',
+                'p1' => 'A telephelyeket és a készletet a Tulajdonos és a Vezető kezeli. A menü és az oldalak rejtve vannak azon szerepkörök elől, amelyeknek nincs készletjogosultságuk, és a szerver minden műveletet külön is ellenőriz.',
+            ],
+            'troubleshooting' => [
+                'title' => 'Ha valamit elutasít a rendszer',
+                'p1' => '„Nincs ilyen cikkszámú termék”: a termék hiányzik a katalógusból, vagy másik munkaterülethez tartozik. Előbb vedd fel a Termékek oldalon.',
+                'p2' => '„Inaktív telephelyen nem rögzíthető készlet”: a készlet rögzítése előtt aktiváld a telephelyet a Telephelyek oldalon.',
+                'p3' => '„A mozgás nem rögzíthető”: a mennyiség érvénytelen, a készlet negatívba menne, vagy meghaladná a támogatott tartományt. Ellenőrizd a mennyiséget és az aktuális szintet.',
+            ],
+        ],
+    ],
 ];
