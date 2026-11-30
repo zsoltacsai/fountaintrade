@@ -4,6 +4,26 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-30, Claude, Inventory: telephelyek és készletmozgások (3.4)
+- Kiindulás: `origin/main` (`e855228`, a #42 merge), ág: `feature/inventory-foundation`, saját worktree. A `C:\work\fountaintrade` checkout a `feature/website-localization` ágon áll (`1661811`, 2 nem egyesített commit, main-től 10 committal elmarad), ezért nem ott dolgoztam; a worktree-t `origin/main`-ről indítottam, a lokalizációs ág érintetlen.
+- Készült:
+  - **Új Inventory modul** (`modules/Inventory`, `fountaintrade/module-inventory` 2.0.0): `module.json` (requires: core, catalog), provider, `/app/inventory/*` útvonalak, en/hu fordítások, `AGENTS.md`, `CHANGELOG.md`; a gyökér `composer.json` path-csomagja és `autoload-dev` névtere, `composer.lock`.
+  - **Táblák** (három expand migráció, `2026_11_30_150000`–`150200`): `inventory_locations` (bérlőn belüli egyedi `code`, cím, `active`), `inventory_stock_levels` (`decimal(12,3)`, egyedi telephely + termék), `inventory_stock_movements` (előjeles mennyiség, ok, megjegyzés, aktor; változhatatlan napló). A telephely `(tenant_id, id)` kulcsára kompozit FK mutat `RESTRICT` törléssel; a `catalog_products`-ra szándékosan nincs adatbázis-FK (modulhatár).
+  - **Szerződések**: `LocationDirectory`/`LocationData`, `StockLedger`/`StockLevelData`/`StockMovementData`/`StockMovementInput`, `StockMovementReason` (`receipt`, `issue`, `adjustment`), hibák (`InvalidStockMovement`, `InsufficientStock`, `ProductNotInCatalog`). A készlet nem mehet negatívba; a mennyiség ezredrészben, egész számmal számolódik (`Services\Quantity`).
+  - **Események és audit**: `LocationCreated/Updated/Deleted`, `StockChanged` (a legfelső tranzakció commitja után); `RecordInventoryAudit` a Core audit naplójába ír (`inventory.location.*`, `inventory.stock.changed`).
+  - **Felület**: `/app/inventory/locations` (CRUD, `inventory/Locations`) és `/app/inventory/stock` (telephelyválasztó, készletszintek, utolsó 20 mozgás, mozgásrögzítő űrlap; `inventory/Stock`); két menüpont a sidebaron.
+- Döntés: **ideiglenesen a `catalog.products.view` / `.manage` jogosultság** védi az Inventory végpontokat, mert a saját `inventory.*` jogosultságokhoz a `docs/permissions.md` sora és a modul HTTP-mátrix tesztje kötelező (a Core `PermissionMatrixTest` kikényszeríti), a tesztírás pedig e feladat hatáskörén kívül esett. A saját jogosultságok és a mátrix teszt a következő Inventory szelet; a váltás négy Gate és két menüpont.
+- Kipróbálva:
+  - `php artisan route:list --path=app/inventory` – 6 útvonal; `wayfinder:generate --with-form` – a frontend importjai; `composer update fountaintrade/module-inventory`.
+  - Pint (`modules/Inventory`) – tiszta; PHPStan + phpat (`--memory-limit=1G`) – 0 hiba; `vp check` – 103 fájl, 0 figyelmeztetés; `vue-tsc --noEmit` – tiszta; `ft:i18n:check` – 777 kulcs (en, hu).
+  - MariaDB 12.3: `migrate` a három új migrációval, majd `migrate:rollback --step=3` és újra `migrate` – mindkét irány rendben.
+  - Tinker-füstteszt (eldobható bérlő): bevételezés 5, kiadás 2 → készlet `3.000`, 2 mozgás, 2 `inventory.stock.changed` audit; `-10` kiadás `InsufficientStock` hibát ad, a készlet nem változik.
+- Nincs kipróbálva:
+  - **Teszt nem készült és nem futott** (a feladat kizárta): a teljes készlet, a Core `PermissionMatrixTest` Inventoryra vonatkozó elvárásai, a helyi CI (`docker compose run --rm ci`) és a GitHub `CI Gate`;
+  - böngészős működés (űrlapok, telephelyváltás, menüpontok), a készletoldal nagy adathalmazon (nincs lapozás);
+  - éles séma és telepítés.
+- Következő: saját `inventory.*` jogosultságok + `docs/permissions.md` + modul mátrix teszt, majd a készlet szelet tesztjei; utána átvezetés (`stock_transfers`), leltár (`stock_takes`).
+
 ### 2026-11-30, Claude, Catalog: termékváltozatok QA-utóellenőrzés (harmadik kör)
 - Kiindulás: a #42 `feature/catalog-variants` ága (`0641661`), a független QA új low findingja: a `ProductDeletion` a saját tranzakciója után azonnal dispatchelt, ezért külső tranzakcióba ágyazva a savepoint commit után kimehettek az események, majd az outer rollback után is megmaradtak.
 - Készült:
