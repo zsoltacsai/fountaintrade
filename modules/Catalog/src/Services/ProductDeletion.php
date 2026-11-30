@@ -14,8 +14,9 @@ final readonly class ProductDeletion
 {
     public function delete(Product $product, ?int $actorId): void
     {
-        /** @var list<ProductVariantDeleted|ProductDeleted> $events */
-        $events = DB::transaction(static function () use ($product, $actorId): array {
+        $connection = DB::connection();
+
+        $connection->transaction(static function () use ($connection, $product, $actorId): void {
             $lockedProduct = Product::query()
                 ->whereKey($product->getKey())
                 ->lockForUpdate()
@@ -29,7 +30,7 @@ final readonly class ProductDeletion
             $occurredAt = now()->toImmutable();
             $tenantId = $lockedProduct->tenant_id;
 
-            $events = $variants
+            $variantEvents = $variants
                 ->map(static fn (ProductVariant $variant): ProductVariantDeleted => new ProductVariantDeleted(
                     tenantId: $tenantId,
                     productId: $lockedProduct->id,
@@ -44,7 +45,7 @@ final readonly class ProductDeletion
                 ))
                 ->all();
 
-            $events[] = new ProductDeleted(
+            $productEvent = new ProductDeleted(
                 tenantId: $tenantId,
                 productId: $lockedProduct->id,
                 sku: $lockedProduct->sku,
@@ -56,11 +57,13 @@ final readonly class ProductDeletion
 
             $lockedProduct->delete();
 
-            return $events;
-        });
+            $connection->afterCommit(static function () use ($variantEvents, $productEvent): void {
+                foreach ($variantEvents as $variantEvent) {
+                    event($variantEvent);
+                }
 
-        foreach ($events as $event) {
-            event($event);
-        }
+                event($productEvent);
+            });
+        });
     }
 }

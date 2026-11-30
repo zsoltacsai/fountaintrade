@@ -22,7 +22,7 @@ A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alap
 - Elfogadási feltételek (3.3): a bérlő csak a saját termékeinek változatait látja és kezeli (HTTP és összetett adatbázis FK); a változat SKU-ja bérlőn belül egyedi, más bérlőnél ismételhető; a Tulajdonos és Vezető kezelheti, a Pénztáros és Könyvelő nem; a változat szerződésből és listából visszaolvasható; minden változat-módosítás auditált; a termék törlésekor minden változat `ProductVariantDeleted` eseménye és auditbejegyzése is elkészül.
 - Jogosultság: `catalog.products.view` és `catalog.products.manage` (Tulajdonos, Vezető), a termékekre, változatokra és kategóriákra együtt. A Pénztáros és a Könyvelő termékhozzáférése a POS, illetve a riportok szeletével jön.
 - Jogosultsági mátrix: mindkét jogosultsággal a Tulajdonos és a Vezető listázhat és kezelhet; a Pénztáros és a Könyvelő egyik műveletet sem végezheti. A HTTP-mátrix teszt a kategóriavégpontokon is ellenőrzi a szerepköröket.
-- Audit: a termékek létrehozása, módosítása és törlése `catalog.product.created` / `.updated` / `.deleted`, a változatoké `catalog.product_variant.created` / `.updated` / `.deleted` bejegyzést ír a Core audit naplójába (`RecordProductAudit`). A termék törlése a `Services\ProductDeletion` belépési ponton át, tranzakcióban fut: a termék- és a változatsorok zárolva, a változat-pillanatkép a tranzakción belül készül, és a változat-események a `ProductDeleted` előtt, csak a sikeres commit után mennek ki; rollback esetén nem keletkezik esemény vagy audit.
+- Audit: a termékek létrehozása, módosítása és törlése `catalog.product.created` / `.updated` / `.deleted`, a változatoké `catalog.product_variant.created` / `.updated` / `.deleted` bejegyzést ír a Core audit naplójába (`RecordProductAudit`). A termék törlése a `Services\ProductDeletion` belépési ponton át, tranzakcióban fut: a termék- és a változatsorok zárolva, a változat-pillanatkép a tranzakción belül készül, és a termék- és változat-események a `ProductDeleted`-del együtt csak a legfelső tranzakció sikeres commitja után mennek ki; külső tranzakció rollbackje esetén sem esemény, sem audit nem keletkezik.
 
 ## Nyilvános szerződések (`src/Contracts`)
 
@@ -69,6 +69,12 @@ A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alap
 ## Átadási napló
 
 Újabb bejegyzés kerüljön legfelülre.
+
+### 2026-11-30, Claude, termékváltozatok QA-utóellenőrzés (harmadik kör)
+- Készült: a `Services\ProductDeletion` a termék- és változat-eseményeket `DB::afterCommit`-tel a legfelső tranzakció sikeres commitja után küldi ki; külső tranzakció rollbackje esetén sem esemény, sem audit nem keletkezik. Új `ProductDeletionEventTest` (`DatabaseTruncation`) a valódi commitot és a külső rollbacket is ellenőrzi; a korábbi sikeres esemény/audit teszt ide került, nem gyengült. A `DatabaseTruncation` osztály a `RefreshDatabase` tranzakciót elkerüli, a séma-baseline-t (permissions, plans) setUp/tearDown állítja helyre.
+- Kipróbálva: fókuszált Catalog tesztek 84/350; teljes helyi CI 915/5010, Pint, PHPStan + phpat, i18n 719, frontend; a host compat és a PR `CI Gate` a központi naplóban.
+- Nincs kipróbálva: böngészős végigjátszás, valódi kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR `CI Gate`-je és a QA jóváhagyása, majd merge; utána Inventory és Import.
 
 ### 2026-11-30, Claude, termékváltozatok QA-javítás (második kör)
 - Készült: a termék törlésének invariánsa a `Services\ProductDeletion` belépési pontba került; a termék- és a változatsorok `lockForUpdate`-dal zárolva, a változat-pillanatkép a tranzakción belül készül, a `ProductVariantDeleted` események a `ProductDeleted` előtt, csak a sikeres commit után mennek ki. Új regressziós teszt: hibára futó terméktörlés rollbackje nem küld eseményt, nem ír auditot, a termék és a változatai megmaradnak. A meglévő törlési teszt az események sorrendjét is ellenőrzi. A `ProductVariantCatalog` dokumentációja kiegészült a bérlő-kontextus nélküli `MissingTenantContext` viselkedéssel.
