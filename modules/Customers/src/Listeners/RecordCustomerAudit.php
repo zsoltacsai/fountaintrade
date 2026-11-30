@@ -26,7 +26,7 @@ final readonly class RecordCustomerAudit
                 action: $this->action($event),
                 tenantId: $event->tenantId,
                 actorId: $event->actorId,
-                subjectType: 'customer',
+                subjectType: 'customers_customer',
                 subjectId: $event->customerId,
                 context: $event->toAuditContext(),
                 occurredAt: $event->occurredAt,

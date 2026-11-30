@@ -31,7 +31,7 @@ final class CustomerAuditTest extends TestCase
 
         $this->assertSame($tenantId, $created['tenant_id']);
         $this->assertSame($manager->id, $created['actor_id']);
-        $this->assertSame('customer', $created['subject_type']);
+        $this->assertSame('customers_customer', $created['subject_type']);
         $this->assertSame((string) $customer->id, $created['subject_id']);
 
         $createdContext = $this->auditContext('customers.customer.created');

@@ -61,7 +61,7 @@ final class CustomerDeletionEventTest extends TestCase
         $this->assertDatabaseHas('core_audit_logs', [
             'action' => 'customers.customer.deleted',
             'tenant_id' => $tenantId,
-            'subject_type' => 'customer',
+            'subject_type' => 'customers_customer',
             'subject_id' => $customer->id,
             'actor_id' => $manager->id,
         ]);
