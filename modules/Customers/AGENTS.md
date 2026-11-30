@@ -82,13 +82,13 @@ A vevőtörzs kezelése a számlázáshoz és az eladáshoz: vevő neve, típusa
 
 ## Nyitott feladatok
 
-- NAV adószám-lekérdezés és vevő-előtöltés; a `tax_number` formátumának országonkénti validációja (`core_countries.tax_id_format`).
+- NAV adószám-lekérdezés és vevő-előtöltés; a `tax_number` formátumának országonkénti validációja (`core_countries.tax_id_format`). A céges vevő adószáma ebben a szeletben nem kötelező; a kötelezővé tétel és a formátum a számlázási szelet döntése.
 - GDPR export és törlés, valamint annak eldöntése, hogy az audit napló vevőnevet tartalmazó sorai hogyan viszonyulnak a törlési kéréshez.
 - POS/Loyalty integráció (vevő kiválasztása a kasszán, pontok, vásárlási előzmény), ehhez írási szerződés vagy esemény-alapú szinkron.
 - Vevői értesítések (e-mail/SMS sablonok, születésnap, visszahívás) a 8a. szakaszban.
 - Vevőimport (CSV/XLS/XLSX) az Import modulban; ehhez a modulnak írási felület kell (szerződés-igény).
 - Cím országonkénti strukturált bontása (utcatípus, házszám) és irányítószám-kereső.
-- Lapozás és nagy adathalmaz: a lista most a bérlő összes vevőjét betölti (a keresés szűkít).
+- Lapozás és nagy adathalmaz: a lista most a bérlő összes vevőjét betölti (a keresés szűkít); a lista és a szerződés `search` az inaktív vevőket is visszaadja, az aktívra szűrés a POS/értesítési szelet igénye.
 - Soft delete és a hivatkozó modulok (eladás, számla) viselkedése; most a törlés végleges.
 - Súgóoldal `en` és `hu` nyelven (DoD F5), a Core súgója után.
 
@@ -100,6 +100,12 @@ A vevőtörzs kezelése a számlázáshoz és az eladáshoz: vevő neve, típusa
 ## Átadási napló
 
 Újabb bejegyzés kerüljön legfelülre.
+
+### 2026-12-01, Claude, QA-átnézés
+- Készült: az audit `subject_type` `customers_customer`; a keresőszűrő a létrehozás/szerkesztés után is megmarad (Wayfinder query); a `q` 100 karakterre vágva; a dokumentáció pontosítva (nincs külön adatlap; a céges adószám nem kötelező; a lista/keresés inaktív vevőket is mutat).
+- Kipróbálva: fókuszált Customers tesztek 46/157; teljes készlet 965/5183; Pint, PHPStan + phpat, `vp check`, `vue-tsc`, build; böngészős folyamat újra zöld.
+- Nincs kipróbálva: a GitHub `CI Gate` a push után; angol nyelvű böngésző, nagy adathalmaz, éles telepítés.
+- Következő: a frissített PR `CI Gate`-je és a review.
 
 ### 2026-11-30, Claude, vevőtörzs (első szelet)
 - Készült: az új `fountaintrade/module-customers` path-csomag és `module.json`; `customers_customers` tábla; `Models\Customer` (`BelongsToTenant`); `Contracts\CustomerDirectory`, `CustomerData`, `CustomerType`; `CustomerCreated`/`Updated`/`Deleted` események és `RecordCustomerAudit`; `CustomerDeletion` (sorzárolás, commit utáni esemény); `/app/customers` Inertia oldal kereséssel és CRUD-dal; `customers.view`/`customers.manage`; `docs/permissions.md` `## customers`; en/hu fordítások; a gyökér `composer.json`, `autoload-dev` és modul-összesítő.

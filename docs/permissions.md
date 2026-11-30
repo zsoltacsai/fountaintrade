@@ -45,7 +45,7 @@ A feature flag kezelése (`ft:flag:*`) platform-szintű, ezért nem bérlői jog
 
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
 |---|---|---|---|---|---|
-| `customers.view` | ✓ | ✓ | – | – | a vevők listájának és adatlapjának megtekintése |
+| `customers.view` | ✓ | ✓ | – | – | a vevők listájának megtekintése |
 | `customers.manage` | ✓ | ✓ | – | – | vevő létrehozása, módosítása és törlése |
 
 A Pénztáros vevőhozzáférése a POS szeletével, a Könyvelő olvasási joga a számlázás/riportok szeletével jön; addig egyikük sem látja a vevőket.

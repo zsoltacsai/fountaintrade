@@ -4,6 +4,21 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-12-01, Claude, Customers: a #44 független QA-átnézése
+- Kiindulás: a #44 `feature/customers-foundation` ága (`dd7d457`), a PR-en zöld `CI Gate` (7/7 check). A QA a saját diffet nézte át (tenancy, jogosultság, audit, tesztek valódisága, DoD, i18n, migráció).
+- Készült (a talált pontok javítása):
+  - Az audit `subject_type` `customer` helyett `customers_customer` (a Catalog `catalog_product` mintájára); a tesztek frissítve.
+  - A keresőkifejezés most a létrehozás és a szerkesztés után is megmarad: a Wayfinder űrlap-URL-ek a `q` paramétert is viszik; új tesztek a create/update átirányításra.
+  - A `q` hossza szerveroldalon 100 karakterre vágva (védekező korlát); teszt a `search` propra.
+  - Dokumentáció: `docs/permissions.md` „adatlap” szó törölve (nincs külön adatlap); a modul `AGENTS.md` kimondja, hogy a céges adószám ebben a szeletben nem kötelező, és hogy a lista/keresés az inaktív vevőket is mutatja; `CHANGELOG` kiegészítve.
+- Kipróbálva:
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Customers/tests --compact` – **46 teszt / 157 assertion** zöld.
+  - Teljes készlet: `docker compose run --rm test php artisan test --compact` – **965 teszt / 5183 assertion** zöld.
+  - Pint, PHPStan + phpat 0 hiba, `vp check` (115 fájl formázva, 102 lint), `vue-tsc`, `vite build` zöld.
+  - Böngészős folyamat újra (headless Chromium, Playwright-konténer): létrehozás → szerkesztés → keresés → törlés, a szűrő megmarad; zöld.
+- Nincs kipróbálva: a GitHub `CI Gate` a push után; angol nyelvű böngészős kör; nagy adathalmaz; valódi kék-zöld telepítés.
+- Következő: a frissített PR `CI Gate`-je és a review; merge nem történt.
+
 ### 2026-11-30, Claude, Customers: vevőtörzs (önálló modulszelet)
 - Kiindulás: `origin/main` (`e855228`, a #42 merge); ág: `feature/customers-foundation`, saját T3 worktree. A #43 Inventory PR-hoz nem nyúltam, arra nem épült; a Catalog szeletek érintetlenek.
 - Készült:
