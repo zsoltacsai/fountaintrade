@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -13,6 +13,7 @@ import {
     store as storeProduct,
     update as updateProduct,
 } from '@/routes/catalog/products';
+import { index as variantsIndex } from '@/routes/catalog/products/variants';
 
 type ProductTypeOption = {
     value: string;
@@ -29,6 +30,7 @@ type ProductItem = {
     category_name: string | null;
     description: string | null;
     active: boolean;
+    variants_count: number;
     updated_at: string | null;
 };
 
@@ -360,10 +362,7 @@ const removeProduct = (product: ProductItem): void => {
                         <th class="p-3 font-medium">
                             {{ t('catalog::products.categories.title') }}
                         </th>
-                        <th
-                            v-if="canManage"
-                            class="p-3 text-right font-medium"
-                        ></th>
+                        <th class="p-3 text-right font-medium"></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -401,30 +400,40 @@ const removeProduct = (product: ProductItem): void => {
                                 t('catalog::products.categories.uncategorized')
                             }}
                         </td>
-                        <td v-if="canManage" class="p-3 text-right">
+                        <td class="p-3 text-right">
                             <div class="flex justify-end gap-2">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    @click="startEdit(product)"
-                                >
-                                    {{ t('catalog::products.form.edit') }}
+                                <Button variant="outline" size="sm" as-child>
+                                    <Link :href="variantsIndex.url(product.id)">
+                                        {{
+                                            t('catalog::products.variants.open')
+                                        }}
+                                        ({{ product.variants_count }})
+                                    </Link>
                                 </Button>
-                                <Button
-                                    type="button"
-                                    variant="destructive"
-                                    size="sm"
-                                    @click="removeProduct(product)"
-                                >
-                                    {{ t('catalog::products.form.delete') }}
-                                </Button>
+                                <template v-if="canManage">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="startEdit(product)"
+                                    >
+                                        {{ t('catalog::products.form.edit') }}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="destructive"
+                                        size="sm"
+                                        @click="removeProduct(product)"
+                                    >
+                                        {{ t('catalog::products.form.delete') }}
+                                    </Button>
+                                </template>
                             </div>
                         </td>
                     </tr>
                     <tr v-if="products.length === 0">
                         <td
-                            :colspan="canManage ? 5 : 4"
+                            colspan="5"
                             class="p-6 text-center text-muted-foreground"
                         >
                             {{ t('catalog::products.empty') }}

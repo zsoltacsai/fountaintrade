@@ -7,12 +7,12 @@ namespace FountainTrade\Catalog\Http\Controllers;
 use App\Models\User;
 use FountainTrade\Catalog\Contracts\ProductType;
 use FountainTrade\Catalog\Events\ProductCreated;
-use FountainTrade\Catalog\Events\ProductDeleted;
 use FountainTrade\Catalog\Events\ProductUpdated;
 use FountainTrade\Catalog\Http\Requests\StoreProductRequest;
 use FountainTrade\Catalog\Http\Requests\UpdateProductRequest;
 use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Models\ProductCategory;
+use FountainTrade\Catalog\Services\ProductDeletion;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -29,6 +29,7 @@ final readonly class ProductController
 
         $products = Product::query()
             ->with('category')
+            ->withCount('variants')
             ->orderBy('name')
             ->orderBy('id')
             ->get()
@@ -68,6 +69,7 @@ final readonly class ProductController
         ]);
 
         $product->load('category');
+        $product->loadCount('variants');
 
         event(new ProductCreated(
             tenantId: $this->tenantId(),
@@ -112,6 +114,7 @@ final readonly class ProductController
 
         $product->save();
         $product->load('category');
+        $product->loadCount('variants');
 
         event(new ProductUpdated(
             tenantId: $this->tenantId(),
@@ -132,26 +135,13 @@ final readonly class ProductController
         return redirect()->route('catalog.products.index');
     }
 
-    public function destroy(Request $request, Product $product): RedirectResponse|JsonResponse
+    public function destroy(Request $request, Product $product, ProductDeletion $deletion): RedirectResponse|JsonResponse
     {
         Gate::authorize('catalog.products.manage');
 
-        $productId = $product->id;
-        $sku = $product->sku;
         $name = $product->name;
-        $type = $product->type;
 
-        $product->delete();
-
-        event(new ProductDeleted(
-            tenantId: $this->tenantId(),
-            productId: $productId,
-            sku: $sku,
-            name: $name,
-            type: $type,
-            actorId: $this->actorId($request),
-            occurredAt: now()->toImmutable(),
-        ));
+        $deletion->delete($product, $this->actorId($request));
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json(['deleted' => true]);
@@ -163,7 +153,7 @@ final readonly class ProductController
     }
 
     /**
-     * @return array{id: int, sku: string, name: string, type: string, type_label: string, category_id: int|null, category_name: string|null, description: string|null, active: bool, updated_at: string|null}
+     * @return array{id: int, sku: string, name: string, type: string, type_label: string, category_id: int|null, category_name: string|null, description: string|null, active: bool, variants_count: int, updated_at: string|null}
      */
     private static function serialize(Product $product): array
     {
@@ -177,6 +167,7 @@ final readonly class ProductController
             'category_name' => $product->category?->name,
             'description' => $product->description,
             'active' => $product->active,
+            'variants_count' => $product->variants_count,
             'updated_at' => $product->updated_at?->toIso8601String(),
         ];
     }

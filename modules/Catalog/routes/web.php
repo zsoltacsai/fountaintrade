@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use FountainTrade\Catalog\Http\Controllers\ProductCategoryController;
 use FountainTrade\Catalog\Http\Controllers\ProductController;
+use FountainTrade\Catalog\Http\Controllers\ProductVariantController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'verified', 'tenant'])
@@ -20,6 +21,20 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
         Route::delete('products/{product}', [ProductController::class, 'destroy'])
             ->whereNumber('product')
             ->name('products.destroy');
+        Route::get('products/{product}/variants', [ProductVariantController::class, 'index'])
+            ->whereNumber('product')
+            ->name('products.variants.index');
+        Route::post('products/{product}/variants', [ProductVariantController::class, 'store'])
+            ->whereNumber('product')
+            ->name('products.variants.store');
+        Route::put('products/{product}/variants/{variant}', [ProductVariantController::class, 'update'])
+            ->whereNumber('product')
+            ->whereNumber('variant')
+            ->name('products.variants.update');
+        Route::delete('products/{product}/variants/{variant}', [ProductVariantController::class, 'destroy'])
+            ->whereNumber('product')
+            ->whereNumber('variant')
+            ->name('products.variants.destroy');
         Route::get('categories', [ProductCategoryController::class, 'index'])
             ->name('categories.index');
         Route::post('categories', [ProductCategoryController::class, 'store'])

@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -23,7 +24,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $category_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read int $variants_count
  * @property-read ProductCategory|null $category
+ * @property-read HasMany<ProductVariant, $this> $variants
  */
 #[Fillable(['sku', 'name', 'type', 'description', 'active', 'category_id'])]
 final class Product extends Model
@@ -74,5 +77,13 @@ final class Product extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(ProductCategory::class, 'category_id');
+    }
+
+    /**
+     * @return HasMany<ProductVariant, $this>
+     */
+    public function variants(): HasMany
+    {
+        return $this->hasMany(ProductVariant::class, 'product_id');
     }
 }
