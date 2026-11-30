@@ -116,7 +116,11 @@ const removeCategory = (category: CategoryItem): void => {
                 <Label for="edit-category-name">{{
                     t('catalog::products.categories.form.name')
                 }}</Label>
-                <Input id="edit-category-name" v-model="editForm.name" required />
+                <Input
+                    id="edit-category-name"
+                    v-model="editForm.name"
+                    required
+                />
                 <InputError :message="editForm.errors.name" />
             </div>
             <div class="flex gap-2">
@@ -138,9 +142,16 @@ const removeCategory = (category: CategoryItem): void => {
                             {{ t('catalog::products.categories.form.name') }}
                         </th>
                         <th class="p-3 font-medium">
-                            {{ t('catalog::products.categories.product_count_heading') }}
+                            {{
+                                t(
+                                    'catalog::products.categories.product_count_heading',
+                                )
+                            }}
                         </th>
-                        <th v-if="canManage" class="p-3 text-right font-medium"></th>
+                        <th
+                            v-if="canManage"
+                            class="p-3 text-right font-medium"
+                        ></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -152,9 +163,12 @@ const removeCategory = (category: CategoryItem): void => {
                         <td class="p-3 font-medium">{{ category.name }}</td>
                         <td class="p-3 text-muted-foreground">
                             {{
-                                t('catalog::products.categories.product_count', {
-                                    count: category.products_count,
-                                })
+                                t(
+                                    'catalog::products.categories.product_count',
+                                    {
+                                        count: category.products_count,
+                                    },
+                                )
                             }}
                         </td>
                         <td v-if="canManage" class="p-3 text-right">
@@ -165,7 +179,11 @@ const removeCategory = (category: CategoryItem): void => {
                                     size="sm"
                                     @click="startEdit(category)"
                                 >
-                                    {{ t('catalog::products.categories.form.edit') }}
+                                    {{
+                                        t(
+                                            'catalog::products.categories.form.edit',
+                                        )
+                                    }}
                                 </Button>
                                 <Button
                                     type="button"
@@ -173,7 +191,11 @@ const removeCategory = (category: CategoryItem): void => {
                                     size="sm"
                                     @click="removeCategory(category)"
                                 >
-                                    {{ t('catalog::products.categories.form.delete') }}
+                                    {{
+                                        t(
+                                            'catalog::products.categories.form.delete',
+                                        )
+                                    }}
                                 </Button>
                             </div>
                         </td>
@@ -190,7 +212,10 @@ const removeCategory = (category: CategoryItem): void => {
             </table>
         </div>
 
-        <Link href="/app/catalog/products" class="text-sm text-primary underline">
+        <Link
+            href="/app/catalog/products"
+            class="text-sm text-primary underline"
+        >
             {{ t('catalog::products.nav') }}
         </Link>
     </div>
