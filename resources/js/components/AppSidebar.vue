@@ -5,6 +5,7 @@ import {
     FolderGit2,
     LayoutGrid,
     MailPlus,
+    Package,
     ShieldCheck,
 } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
@@ -22,6 +23,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as productsIndex } from '@/routes/catalog/products';
 import { index as invitationsIndex } from '@/routes/core/invitations';
 import { computed } from 'vue';
 import type { NavItem } from '@/types';
@@ -39,6 +41,12 @@ const mainNavItems = computed<NavItem[]>(() => [
         title: 'common.dashboard',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+    {
+        title: 'catalog::products.nav',
+        href: productsIndex(),
+        icon: Package,
+        permission: 'catalog.products.view',
     },
     {
         title: 'core::invitations.nav',

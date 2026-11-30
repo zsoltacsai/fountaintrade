@@ -33,3 +33,10 @@ Szerep-szabályok (nem jogosultságok, a `TenantRoleManager` és a `RoleAssignme
 | `core.settings.manage` | ✓ | – | – | – | a bérlő beállításainak módosítása |
 
 A feature flag kezelése (`ft:flag:*`) platform-szintű, ezért nem bérlői jogosultság.
+
+## catalog
+
+| Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
+|---|---|---|---|---|---|
+| `catalog.products.view` | ✓ | ✓ | – | – | a terméklista és az egyes termékek megnyitása |
+| `catalog.products.manage` | ✓ | ✓ | – | – | termék létrehozása, módosítása és törlése |
