@@ -7,7 +7,6 @@ namespace FountainTrade\Catalog\Tests\Products;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductType;
 use FountainTrade\Catalog\Models\Product;
-use FountainTrade\Catalog\Models\ProductCategory;
 use FountainTrade\Catalog\Tests\Concerns\InteractsWithCatalogTenants;
 use FountainTrade\Catalog\Tests\Fixtures\ProductCountJob;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
