@@ -14,6 +14,7 @@
         "composer/semver": "^3.4",
         "fountaintrade/module-catalog": "^2.0",
         "fountaintrade/module-core": "^2.0",
+        "fountaintrade/module-customers": "^2.0",
         "inertiajs/inertia-laravel": "^3.0",
         "laravel/fortify": "^1.37.2",
         "laravel/framework": "^13.17",
@@ -46,6 +47,7 @@
             "Tests\\": "tests/",
             "FountainTrade\\Catalog\\Tests\\": "modules/Catalog/tests/",
             "FountainTrade\\Core\\Tests\\": "modules/Core/tests/",
+            "FountainTrade\\Customers\\Tests\\": "modules/Customers/tests/",
             "LoadTest\\": "loadtest/src/",
             "LoadTest\\Tests\\": "loadtest/tests/"
         }

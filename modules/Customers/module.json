@@ -1,0 +1,23 @@
+{
+    "name": "customers",
+    "version": "2.0.0",
+    "description": "Customer master data for billing, sales and loyalty.",
+    "requires": {
+        "core": "^2.0"
+    },
+    "provides": [],
+    "permissions": {
+        "customers.view": {
+            "description": "List and read customers.",
+            "roles": ["manager"]
+        },
+        "customers.manage": {
+            "description": "Create, edit and delete customers.",
+            "roles": ["manager"]
+        }
+    },
+    "plans": [],
+    "providers": [
+        "FountainTrade\\Customers\\Providers\\CustomersServiceProvider"
+    ]
+}
