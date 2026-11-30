@@ -18,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -52,15 +53,19 @@ final readonly class LocationController
         /** @var array{code: string, name: string, address_line1?: string|null, address_line2?: string|null, city?: string|null, postal_code?: string|null, active?: bool} $validated */
         $validated = $request->validated();
 
-        $location = Location::query()->create([
-            'code' => $validated['code'],
-            'name' => $validated['name'],
-            'address_line1' => $validated['address_line1'] ?? null,
-            'address_line2' => $validated['address_line2'] ?? null,
-            'city' => $validated['city'] ?? null,
-            'postal_code' => $validated['postal_code'] ?? null,
-            'active' => $validated['active'] ?? true,
-        ]);
+        try {
+            $location = Location::query()->create([
+                'code' => $validated['code'],
+                'name' => $validated['name'],
+                'address_line1' => $validated['address_line1'] ?? null,
+                'address_line2' => $validated['address_line2'] ?? null,
+                'city' => $validated['city'] ?? null,
+                'postal_code' => $validated['postal_code'] ?? null,
+                'active' => $validated['active'] ?? true,
+            ]);
+        } catch (QueryException $exception) {
+            self::assertLocationCodeIsFree($exception);
+        }
 
         DB::connection()->afterCommit(static fn () => event(new LocationCreated(
             tenantId: $location->tenant_id,
@@ -101,7 +106,11 @@ final readonly class LocationController
             $location->active = $validated['active'];
         }
 
-        $location->save();
+        try {
+            $location->save();
+        } catch (QueryException $exception) {
+            self::assertLocationCodeIsFree($exception);
+        }
 
         DB::connection()->afterCommit(static fn () => event(new LocationUpdated(
             tenantId: $location->tenant_id,
@@ -155,10 +164,10 @@ final readonly class LocationController
 
         if (! $deleted) {
             if ($request->wantsJson() && ! $request->inertia()) {
-                return response()->json(['message' => __('inventory::inventory.locations.errors.has_movements')], 409);
+                return response()->json(['message' => __('inventory::inventory.locations.errors.has_stock_data')], 409);
             }
 
-            Inertia::flash('toast', ['type' => 'error', 'message' => __('inventory::inventory.locations.errors.has_movements')]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('inventory::inventory.locations.errors.has_stock_data')]);
 
             return back();
         }
@@ -203,6 +212,17 @@ final readonly class LocationController
     private static function isIntegrityConstraintViolation(QueryException $exception): bool
     {
         return str_starts_with((string) $exception->getCode(), '23');
+    }
+
+    private static function assertLocationCodeIsFree(QueryException $exception): never
+    {
+        if (! self::isIntegrityConstraintViolation($exception)) {
+            throw $exception;
+        }
+
+        throw ValidationException::withMessages([
+            'code' => __('inventory::inventory.locations.errors.code_taken'),
+        ]);
     }
 
     private static function actorId(Request $request): ?int

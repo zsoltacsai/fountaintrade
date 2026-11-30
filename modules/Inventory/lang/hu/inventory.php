@@ -14,7 +14,8 @@ return [
         'inactive' => 'Inaktív',
         'delete_confirm' => 'Biztosan törlöd: :name?',
         'errors' => [
-            'has_movements' => 'Készletmozgással rendelkező telephely nem törölhető. Kapcsold ki helyette.',
+            'has_stock_data' => 'Készletadatot tartalmazó telephely nem törölhető. Kapcsold ki helyette.',
+            'code_taken' => 'Ez a telephelykód már használatban van ebben a munkaterületen.',
         ],
         'form' => [
             'code' => 'Kód',
