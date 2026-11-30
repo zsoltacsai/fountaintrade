@@ -18,7 +18,7 @@ A jogi oldalak (`/terms`, `/privacy`, `/dpa`) és a forrásuk (`resources/legal/
    - `hosting.provider` / `hosting.location` – ellenőrizni, hogy a valós tárhely szerepel-e (jelenleg Contabo GmbH, Németország).
 3. **Ügyvédi ellenőrzés** az ÁSZF, az Adatkezelési tájékoztató és az Adatfeldolgozói szerződés szövegén; utána `config/legal.php` → `'reviewed' => true`, és a „tervezet” sáv eltűnik.
 4. ~~A jogi elfogadás verziója~~ – **kész**: a `core_tenancy.legal.terms_version` és `privacy_version` értéke a dokumentumok verziójával egyezik (`2026-11-29`), és egy teszt (`LegalVersionConsistencyTest`) őrzi az egyezést a `config/legal.php` `version` mezőjével. A dokumentum módosításakor mindkettőt együtt kell léptetni.
-5. **Angol szöveg**: jelenleg az angol felület a magyar szöveget mutatja, „tájékoztató fordítás” jelzéssel. Fordítás vagy annak eldöntése, hogy marad így.
+5. **Angol szöveg**: a `resources/legal/en/` alatt elkészült a három dokumentum tájékoztató fordítása (a magyar a hiteles forrás; a felület „tájékoztató fordítás” és „tervezet” jelzést mutat). Az ügyvédi ellenőrzésnek a magyar és az angol szövegre is ki kell terjednie; az angol szöveg jogi hatálya a magyar változatéval azonos módon, a `reviewed` flag átállításával áll be. A helyőrzők angol változatai a `config/legal.php` `variables_by_locale.en` szakaszában vannak, ezeket a szolgáltató adatainak kitöltésekor együtt kell frissíteni.
 
 ## Későbbi, nem blokkoló
 

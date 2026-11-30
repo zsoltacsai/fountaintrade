@@ -274,6 +274,24 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
   - termékváltozatok, árazás, vonalkód/címke, import (még nincs).
 - Következő: a PR `CI Gate`-je és QA-review; utána a Catalog következő szelete (változatok/kategóriák), majd Inventory és Import.
 
+### 2026-11-30, Claude, Website: angol szöveg, deviza és a nyelvi URL-ek megőrzése
+- Kiindulás: `origin/main` (`7931e54`, a 2. szakasz zárása), ág: `feature/website-localization`. A korábbi `feature/website-landing` ág elavult volt (a 2.1–2.3 a `main`-en már bent van), ezért a munka a `main`-re épül.
+- Készült:
+  - **Angol marketing szöveg** (`lang/en.json`, `welcome.*`): a magyar a hiteles forrás, az angol nem szó szerinti fordítás. A hero „Point of sale, inventory and invoicing in one place.”, a POS/inventory szakterminológia (barcode POS, stocktakes, end-of-day closing), a NAV mint „the Hungarian tax authority's system”, a CTA „Book a demo”, a trial „no credit card required”. A magyar `lang/hu.json` nem változott.
+  - **Nyelv → deviza**: `config/locales.php` `supported.<kód>.currency` (`hu` → `HUF`, `en` → `EUR`), az `i18n` Inertia shared prop `currency` mezője, `useI18n().currency`; a `PricingSection.vue` és a `ProductPreview.vue` ezt használja. Az árak továbbra is rögzített, szerkesztett HUF/EUR értékek (3 990/10.90, 7 990/19.90, 14 990/39.90, kiegészítő 1 000/3.00), nincs élő árfolyam. A minta-vezérlőpult EUR-összegei (320.00, 8.50, 380.00, 2.20/2.15/6.20) szintén rögzített szemléltető értékek.
+  - **Nyelvi URL-ek megőrzése**: a `/{locale}` előtagos oldalon a nyelvváltó ugyanazt az oldalt nyitja az új nyelven (`LocaleController` a referer előtagját cseréli, pl. `/en/terms` → `/hu/terms`, a query megtartásával); a fejléc logója és a lábléc jogi hivatkozásai a `publicPage` shared prop alapján megtartják a nyelvi előtagot (`resources/js/lib/publicLocale.ts`, `MarketingHeader`, `MarketingFooter`). Az előtag nélküli oldalakon a viselkedés változatlan (munkamenet/böngésző nyelv).
+  - **Angol jogi dokumentumok** (`resources/legal/en/{aszf, adatkezelesi-tajekoztato, adatfeldolgozoi-szerzodes}.md`): teljes tájékoztató fordítás, a magyar forrás változatlan. A `config/legal.php` új `variables_by_locale.en` szakasza adja az angol helyőrző-feliratokat és dátumot; a `MarkdownLegalDocuments` a nyelvhez tartozó felülbírálást keveri a közös változókhoz. A `legal/Document.vue` `authoritative` jelzőt kapott: a magyar oldal a hiteles, az angol oldalon továbbra is látszik a „tájékoztató fordítás” és a „tervezet / jogi ellenőrzés szükséges” sáv (`reviewed: false`).
+- Kipróbálva:
+  - `docker compose run --rm ci`: zöld – Pint 418+ fájl, `ft:i18n:check` 649 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit 823 teszt / 4704 assertion, `vite build`, `vp check` (112 fájl formázva, 99 lint), `vue-tsc`, shellcheck + 89 bats; a `compat` „no migration change” miatt kimaradt.
+  - Fókuszált tesztek: `EntryPointsTest`, `LocalizedRoutesTest`, `MarkdownLegalDocumentsTest`, `LegalDocumentsTest`, `LocaleSwitchingTest` – 44 teszt / 415 assertion.
+  - Új/bővített tesztek: böngészőnyelv → `hu`/`HUF` és `en`/`EUR` (nem támogatott nyelv → `en`/`EUR`) a `/` oldalon; `/hu` és `/en` devizája és `publicPage` propja; a nyelvváltó előtagot megőrző átirányítása; az angol jogi dokumentumok betöltése, angol helyőrzői és a magyarra visszaesés nem támogatott nyelvnél; a cookie-nevek mindkét nyelven.
+- Nincs kipróbálva:
+  - böngészős megjelenés (angol landing, EUR-os minta-vezérlőpult, angol jogi oldalak, a lábléc/fejléc előtagos hivatkozásai);
+  - az angol jogi fordítás és a magyar szöveg ügyvédi ellenőrzése; a `reviewed` flag továbbra is `false`;
+  - a GitHub `CI Gate` (a PR-on); éles VPS-telepítés (a tulajdonos ma tervezi, ez a kör nem érinti).
+- Megjegyzés: a helyi `.env` `APP_NAME=FountainTrade`, ezért a jogi oldal munkamenet-süti neve helyben ettől függ; a teszt a konfigurált nevet ellenőrzi, nem a `vendolum` literált.
+- Következő: PR `CI Gate`; a tulajdonos átnézi az angol marketing szöveget, a minta-vezérlőpult EUR-összegeit és a jogi fordítást; utána a `reviewed` flag és a szolgáltató adatainak kitöltése.
+
 ### 2026-11-29, Claude, Website: Vendolum név és arculat
 - Döntés (Zsolt, 2026-11-29): a nyilvános márka **Vendolum** (`vendolum.com`, „Clarity in commerce.”); a belső név marad FountainTrade. Az arculati kézikönyv: `docs/assets/vendolum-brand-book.pdf`, hangulati minta: `docs/assets/design-reference-vendolum.webp`. Az `AGENTS.md` „Névhasználat” és a `docs/website-brief.md` (név, „Vizuális irány”, megkötések) ehhez igazítva; a régi zöld minta (`docs/assets/design-reference.webp`) törölve.
 - Készült:

@@ -26,9 +26,18 @@ A `GET /` útvonalon (`home`, `resources/js/pages/Welcome.vue`) a Laravel starte
    - WooCommerce-szinkron és beérkező webshop-rendelések jóváhagyással;
    - törzsvásárlói program, kuponok, ajándékutalvány;
    - AI Copilot: napi intelligencia, emberi jóváhagyású beszerzési javaslatok.
-3. **Árak** (nettó, induló marketing ár): Start 3 990 Ft/hó (€10.90), Üzlet 7 990 Ft/hó (€19.90), Prémium 14 990 Ft/hó (€39.90); Marketplace és AI kiegészítő +1 000 Ft/hó (+€3). 14 napos próba bankkártya nélkül.
+3. **Árak** (nettó, induló marketing ár): Start 3 990 Ft/hó (€10.90), Üzlet 7 990 Ft/hó (€19.90), Prémium 14 990 Ft/hó (€39.90); Marketplace és AI kiegészítő +1 000 Ft/hó (+€3). 14 napos próba bankkártya nélkül. A HUF- és az EUR-ár is rögzített, szerkesztett érték; az EUR-ár nem élő árfolyamból számolódik (lásd „Nyelv és deviza”).
 4. **Bizalom:** magyar nyelv, magyar ÁFA és NAV, adatvédelem (GDPR), adatmentés és visszaállítás, több felhasználó jogosultságokkal.
 5. **Zárás:** kapcsolat (`contact@zsoltacsai.com`), lábléc jogi hivatkozásokkal (ÁSZF, adatkezelés – a szövegek később készülnek, addig ne legyen halott hivatkozás).
+
+## Nyelv és deviza
+
+- A nyilvános oldal nyelve a böngésző `Accept-Language` fejlécéből jön (a `RequestLocaleResolver` sorrendje: útvonal → felhasználói beállítás → munkamenet → bérlő → `Accept-Language` → alapértelmezés). A magyar böngésző magyar felületet lát; az angol és minden nem támogatott nyelv az angol felületre esik vissza. A `/{locale}` előtag (`/hu`, `/en`) ezt felülírja, és megosztható, egyértelmű URL-t ad.
+- A megjelenített deviza a nyelvhez kötött: `hu` → `HUF` (Ft), `en` (és a visszaeső, nem támogatott nyelvek) → `EUR`. A hozzárendelés a `config/locales.php` `supported.<kód>.currency` kulcsában van, és az `i18n` Inertia shared prop `currency` mezőjeként jut a klienshez.
+- Az árak mindkét devizában rögzített, szerkesztett értékek: a fenti lista, a `PricingSection.vue` és a `PlanSeeder` ugyanazokat a számokat tartalmazza. Élő árfolyam-számítás nincs; az EUR-ár nem a HUF-árból származik.
+- A példa vezérlőpult (`ProductPreview.vue`) ugyanezt a nyelvi devizát használja; a szemléltető EUR-összegek szintén rögzített, nem árfolyamból számolt értékek.
+- A nyelvváltó a `/{locale}` előtagos oldalon ugyanazt az oldalt nyitja meg az új nyelven (pl. `/en/terms` → `/hu/terms`); a lábléc jogi hivatkozásai és a fejléc logója is megtartják az előtagot.
+- A jogi dokumentumok magyar forrása a hiteles szöveg; az angol oldal tájékoztató fordítás, és a felület jelzi, hogy jogi ellenőrzés szükséges. A magyar forrást a fordítás nem módosítja.
 
 ## Vizuális irány (referencia)
 
@@ -62,7 +71,7 @@ Világos, moduláris, letisztult adatvizualizáció: fehér kártyák Soft White
 
 - Ne legyen generikus „AI-os” megjelenés: kerüld a lila-kék gradiens–üvegszerű kártya–villogó animáció kombinációt, a túl sok emojit és a kész sablon hangvételét.
 - Az arculati kézikönyv színei és tipográfiája; a szolgáltató a Fountainbridge, a termék neve a felületen **Vendolum** (`vendolum.com`), a belső név FountainTrade.
-- A szöveg tegező, magyar, tömör; az angol változat ugyanaz a tartalom.
+- A magyar szöveg a hiteles forrás: tegező, tömör. Az angol változat nem szó szerinti fordítás, hanem szakmailag természetes, kiskereskedelmi és POS-szoftverhez illő angol szöveg, ugyanazzal a tartalommal és ígéretekkel.
 - Teljesítmény: nincs nagy kliensoldali függőség, nincs videó, a betűk `@fontsource` csomagból jönnek (Inter; a csomag felvételét Zsolt jóváhagyta, 2026-11-29).
 
 ## Leszállítandó
@@ -74,6 +83,7 @@ Világos, moduláris, letisztult adatvizualizáció: fehér kártyák Soft White
 ## Elfogadási feltételek
 
 - A `/` bejelentkezés nélkül 200-at ad, és a `Welcome` komponenst rendereli (`EntryPointsTest` bővítése: a hero szövege és a nyelvi kulcsok jelenléte).
+- A böngésző nyelve és a hozzá tartozó deviza: `hu` → `hu`/`HUF`, `en` és nem támogatott nyelv → `en`/`EUR` (`EntryPointsTest`); a `/hu` és `/en` előtag ugyanezt adja (`LocalizedRoutesTest`).
 - Minden új szöveg kulccsal szerepel `hu` és `en` alatt, a `ft:i18n:check` zöld.
 - A `CI Gate` zöld (lint, static, tests, frontend, deploy, compat); a helyi CI a fejlesztőgépen sudo nélkül nem indul, ezért a GitHub CI a mérvadó.
 - Reszponzivitás és akadálymentesség kézi ellenőrzése 360 px, 768 px és 1440 px szélességen, világos és sötét módban.
