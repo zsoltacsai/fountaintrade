@@ -4,6 +4,30 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-30, Claude, Customers: vevőtörzs (önálló modulszelet)
+- Kiindulás: `origin/main` (`e855228`, a #42 merge); ág: `feature/customers-foundation`, saját T3 worktree. A #43 Inventory PR-hoz nem nyúltam, arra nem épült; a Catalog szeletek érintetlenek.
+- Készült:
+  - **Új Customers modul** (`modules/Customers`, `fountaintrade/module-customers` 2.0.0, `core ^2.0`): `module.json`, path-csomag, `CustomersServiceProvider`, `AGENTS.md` (modulterv és elfogadási feltételek), `CHANGELOG.md`; a gyökér `composer.json` require-je és `autoload-dev` névtere; a gyökér `AGENTS.md` modul-összesítője.
+  - **Vevőtörzs**: `customers_customers` tábla (`tenant_id` FK cascade, `name`, `type`, `email`, `phone`, `tax_number`, `country_code`, `postal_code`, `city`, `address_line`, `notes`, `active`; indexek `(tenant_id, name)` és `(tenant_id, email)`), `Models\Customer` a `BelongsToTenant` traittal. A vevőtípus `private_person` / `domestic_company` / `eu_company` / `third_country_company`.
+  - **Szerződés és események**: `Contracts\CustomerDirectory` (`find`, `search`, mindig a bérlőre szűrve, kontextus nélkül `MissingTenantContext`), `CustomerData`, `CustomerType`; `CustomerCreated` / `CustomerUpdated` / `CustomerDeleted` `toAuditContext()`-tel.
+  - **Felület**: `/app/customers` lista kereséssel (név, e-mail, telefon, város), létrehozás, módosítás és törlés (Inertia `customers/Index`); JSON-válasz is. Az országkódot a Core `Contracts\Countries\CountryRepository` szerződésén ellenőrzi és nagybetűsíti; a keresőkifejezés a létrehozás/szerkesztés/törlés után is megmarad.
+  - **Jogosultság és audit**: `customers.view` és `customers.manage` (Tulajdonos, Vezető); `docs/permissions.md` `## customers` szakasz; HTTP-mátrix teszt. A létrehozás/módosítás/törlés `customers.customer.created` / `.updated` / `.deleted` auditbejegyzést ír; az audit kontextus csak az azonosítót, nevet, típust és aktort tartalmazza (az e-mail, telefon és cím szándékosan nem kerül bele).
+  - **Törlés**: `Services\CustomerDeletion` sorzárolással; a `CustomerDeleted` esemény `afterCommit`-tel a legfelső tranzakció sikeres commitja után megy ki, külső rollback esetén nincs esemény és audit.
+  - **Fordítás**: `customers::customers.*` en/hu kulcsok (magyar tegező), a menüpont a `AppSidebar`-ban.
+  - **App-réteg javítás (a böngészős próba találta)**: `resources/js/lib/tenantSelection.ts` – Inertia v3-ban a kezdeti page payload a `<script data-page="app">` elemben van, a régi `#app[data-page]` olvasás `null`-t adott; teljes oldalbetöltés után ezért minden Inertia POST `X-Tenant-Selection` fejléc nélkül ment, és a `tenant` middleware 409-cel elutasította. Az olvasás most a script tartalmát használja, a régi hely fallback.
+- Döntés: a tábla neve `customers_customers` (modul-előtag + entitás); az e-mail nem egyedi (közös pénzügyi kontakt is lehet, bérlők között is ismételhető); a cím egy szabad szöveges sor, a strukturált bontás a számlázási szeleté; nincs feature flag, mert a funkció a Tulajdonos/Vezető számára teljes, nem félkész (a Catalog 3.1 döntésével egyezően).
+- Kipróbálva:
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Customers/tests --compact` – zöld (43 teszt).
+  - `docker compose run --rm ci`: az első teljes futás minden lépése zöld volt a `vp check` formázási hibájáig (Pint, `ft:i18n:check` 765 kulcs, PHPStan + phpat 0 hiba, PHPUnit **962 teszt / 5177 assertion**, `vite build`, `vue-tsc`, shellcheck + 89 bats). A `tenantSelection.ts` formázását javítva a második teljes futás a teszteken (962 / 5177), a buildon, a `vp check`-en (115 fájl formázva, 102 lint) és a `vue-tsc`-n zölden átment, majd a 30 perces futásidő-korlát a bats közben megszakította; a `deploy` lépést (shellcheck + 89 bats) külön futtatva zöld (`==> CI passed`). A `compat` a worktree miatt kimaradt.
+  - MariaDB: `migrate:fresh` → `migrate:rollback --step=1` → `migrate` hibátlan (a `customers_customers` migráció `down()`-ja is).
+  - Böngésző: a T3 Code-ban a beépített böngésző nem volt csatlakoztatva (`browser.not_attached`), a projektben nincs Playwright-suite; ezért eldobható `mcr.microsoft.com/playwright:v1.56.0-noble` konténerrel, headless Chromiummal futtattam a folyamatot a `http://host.docker.internal:23770` ellen (manager@example.com, „Pelda Bolt” bérlő): belépés → `/app/customers` → létrehozás (Belföldi cég, HU, adószám, irsz., város, cím) → szerkesztés → keresés (`q`) → törlés megerősítéssel. Minden lépés zöld, a toastok magyarul jelentek meg, a keresés a törlés után is megmaradt; a négy képernyőkép a munkaállomás temp mappájában (`01-customers-empty.png` … `04-customers-deleted.png`). A szkript nem került a tárba (nincs projekt Playwright-suite); a DoD F2 kézi bizonyítéka.
+- Nincs kipróbálva:
+  - a GitHub `CI Gate` a push után; valódi kék-zöld telepítés az új modullal és migrációval;
+  - angol nyelvű böngészős kör (a kulcsokat az `ft:i18n:check` ellenőrzi);
+  - nagy adathalmaz (a lista nem lapozott, csak a keresés szűkít);
+  - a `docs/ARCHITEKTURA.md` a tárban nem található (a terv hivatkozik rá a 6. szakaszban), ezért a modulhatár-, tenancy- és audit-szabályokat az `AGENTS.md`, a `docs/permissions.md`, a DoD és az `ft-*` skillek alapján alkalmaztam.
+- Következő: a PR `CI Gate`-je és QA-review; merge után az Inventory (#43 érintetlen), majd a Customers következő szeletei (NAV adószám-lekérdezés, GDPR, POS/Loyalty).
+
 ### 2026-11-30, Claude, Catalog: termékváltozatok QA-utóellenőrzés (harmadik kör)
 - Kiindulás: a #42 `feature/catalog-variants` ága (`0641661`), a független QA új low findingja: a `ProductDeletion` a saját tranzakciója után azonnal dispatchelt, ezért külső tranzakcióba ágyazva a savepoint commit után kimehettek az események, majd az outer rollback után is megmaradtak.
 - Készült:
