@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Inventory\Contracts\InactiveLocation;
 use FountainTrade\Inventory\Contracts\InsufficientStock;
 use FountainTrade\Inventory\Contracts\InvalidStockMovement;
 use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
@@ -16,6 +17,7 @@ use FountainTrade\Inventory\Contracts\StockLevelData;
 use FountainTrade\Inventory\Contracts\StockMovementData;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
+use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
 use FountainTrade\Inventory\Events\StockChanged;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Models\StockLevel;
@@ -24,6 +26,8 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class EloquentStockLedger implements StockLedger
 {
+    private const int TRANSACTION_ATTEMPTS = 3;
+
     public function __construct(private ProductCatalog $products) {}
 
     public function level(int|string $locationId, int|string $productId): ?StockLevelData
@@ -70,17 +74,29 @@ final readonly class EloquentStockLedger implements StockLedger
         $connection = DB::connection();
 
         return $connection->transaction(function () use ($movement, $delta, $tenantId): StockMovementData {
-            $location = Location::query()->findOrFail($movement->locationId);
+            $location = Location::query()
+                ->whereKey($movement->locationId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! $location->active) {
+                throw InactiveLocation::forMovement($location->id);
+            }
+
             $recordedAt = now();
 
-            DB::table('inventory_stock_levels')->insertOrIgnore([
-                'tenant_id' => $tenantId,
-                'location_id' => $location->id,
-                'product_id' => $movement->productId,
-                'quantity' => Quantity::fromMillis(0),
-                'created_at' => $recordedAt,
-                'updated_at' => $recordedAt,
-            ]);
+            DB::table('inventory_stock_levels')->upsert(
+                [[
+                    'tenant_id' => $tenantId,
+                    'location_id' => $location->id,
+                    'product_id' => $movement->productId,
+                    'quantity' => Quantity::fromMillis(0),
+                    'created_at' => $recordedAt,
+                    'updated_at' => $recordedAt,
+                ]],
+                ['tenant_id', 'location_id', 'product_id'],
+                ['updated_at'],
+            );
 
             $level = StockLevel::query()
                 ->where('location_id', $location->id)
@@ -93,6 +109,15 @@ final readonly class EloquentStockLedger implements StockLedger
 
             if ($after < 0) {
                 throw InsufficientStock::forLevel(
+                    locationId: $location->id,
+                    productId: $movement->productId,
+                    available: Quantity::fromMillis($before),
+                    requested: $movement->quantity,
+                );
+            }
+
+            if ($after > Quantity::maxMillis()) {
+                throw StockQuantityOverflow::forLevel(
                     locationId: $location->id,
                     productId: $movement->productId,
                     available: Quantity::fromMillis($before),
@@ -128,7 +153,7 @@ final readonly class EloquentStockLedger implements StockLedger
             );
 
             return $entry->toData();
-        });
+        }, self::TRANSACTION_ATTEMPTS);
     }
 
     private function assertReasonMatchesQuantity(StockMovementReason $reason, int $delta, string $quantity): void

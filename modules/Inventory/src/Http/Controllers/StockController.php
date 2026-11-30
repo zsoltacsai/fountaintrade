@@ -7,11 +7,14 @@ namespace FountainTrade\Inventory\Http\Controllers;
 use App\Models\User;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductData;
+use FountainTrade\Inventory\Contracts\InactiveLocation;
 use FountainTrade\Inventory\Contracts\InsufficientStock;
 use FountainTrade\Inventory\Contracts\InvalidStockMovement;
+use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
 use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
+use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
 use FountainTrade\Inventory\Http\Requests\RecordStockMovementRequest;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Models\StockLevel;
@@ -33,15 +36,18 @@ final readonly class StockController
 
     public function index(Request $request): InertiaResponse|JsonResponse
     {
-        Gate::authorize('catalog.products.view');
+        Gate::authorize('inventory.stock.view');
 
         $locations = Location::query()
+            ->where('active', true)
             ->orderBy('name')
             ->orderBy('id')
             ->get(['id', 'name', 'active']);
 
         $requested = $request->integer('location');
-        $location = $requested > 0 ? Location::query()->find($requested) : null;
+        $location = $requested > 0
+            ? Location::query()->where('active', true)->find($requested)
+            : null;
         $location ??= $locations->first();
 
         $levels = [];
@@ -99,16 +105,22 @@ final readonly class StockController
         return Inertia::render('inventory/Stock', [
             ...$payload,
             'reasons' => self::reasonOptions(),
-            'canManage' => Gate::allows('catalog.products.manage'),
+            'canManage' => Gate::allows('inventory.stock.manage'),
         ]);
     }
 
     public function store(RecordStockMovementRequest $request, Location $location): RedirectResponse|JsonResponse
     {
-        Gate::authorize('catalog.products.manage');
+        Gate::authorize('inventory.stock.manage');
 
         /** @var array{product_sku: string, reason: string, quantity: string, note?: string|null} $validated */
         $validated = $request->validated();
+
+        if (! $location->active) {
+            throw ValidationException::withMessages([
+                'location' => __('inventory::inventory.stock.errors.inactive_location'),
+            ]);
+        }
 
         $product = $this->products->findBySku($validated['product_sku']);
 
@@ -127,8 +139,20 @@ final readonly class StockController
                 quantity: self::signedQuantity($reason, $validated['quantity']),
                 reason: $reason,
                 note: $validated['note'] ?? null,
-                actorId: $this->actorId($request),
+                actorId: self::actorId($request),
             ));
+        } catch (ProductNotInCatalog) {
+            throw ValidationException::withMessages([
+                'product_sku' => __('inventory::inventory.stock.errors.unknown_product'),
+            ]);
+        } catch (InactiveLocation) {
+            throw ValidationException::withMessages([
+                'location' => __('inventory::inventory.stock.errors.inactive_location'),
+            ]);
+        } catch (StockQuantityOverflow) {
+            throw ValidationException::withMessages([
+                'quantity' => __('inventory::inventory.stock.errors.out_of_range'),
+            ]);
         } catch (InvalidStockMovement|InsufficientStock) {
             throw ValidationException::withMessages([
                 'quantity' => __('inventory::inventory.stock.errors.rejected'),
@@ -184,7 +208,7 @@ final readonly class StockController
         );
     }
 
-    private function actorId(Request $request): ?int
+    private static function actorId(Request $request): ?int
     {
         $actor = $request->user();
 

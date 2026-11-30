@@ -21,8 +21,8 @@ return new class extends Migration
             $table->unsignedBigInteger('actor_id')->nullable();
             $table->timestamps();
 
-            $table->index(['tenant_id', 'location_id', 'product_id', 'created_at'], 'inventory_stock_movements_level_index');
-            $table->index(['tenant_id', 'created_at']);
+            $table->index(['tenant_id', 'location_id', 'product_id', 'id'], 'inventory_stock_movements_level_index');
+            $table->index(['tenant_id', 'location_id', 'id'], 'inventory_stock_movements_location_index');
 
             $table->foreign(['tenant_id', 'location_id'])
                 ->references(['tenant_id', 'id'])

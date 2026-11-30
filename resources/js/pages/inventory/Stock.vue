@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -57,6 +57,9 @@ const props = defineProps<{
 }>();
 
 const { t, formatNumber, formatDateTime } = useI18n();
+
+const page = usePage();
+const locationError = computed(() => page.props.errors?.location ?? '');
 
 const selectedLocation = ref<number | null>(props.location?.id ?? null);
 
@@ -121,7 +124,7 @@ const quantityClass = (quantity: string): string =>
             v-if="locations.length === 0"
             class="rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground"
         >
-            {{ t('inventory::inventory.stock.no_locations') }}
+            {{ t('inventory::inventory.stock.no_active_locations') }}
         </div>
 
         <template v-else>
@@ -156,6 +159,7 @@ const quantityClass = (quantity: string): string =>
                     <h2 class="text-sm font-medium">
                         {{ t('inventory::inventory.stock.form.title') }}
                     </h2>
+                    <InputError class="mt-1" :message="locationError" />
                 </div>
 
                 <div class="grid gap-2">

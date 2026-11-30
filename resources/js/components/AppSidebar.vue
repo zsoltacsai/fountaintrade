@@ -63,13 +63,13 @@ const mainNavItems = computed<NavItem[]>(() => [
         title: 'inventory::inventory.stock.nav',
         href: stockIndex(),
         icon: Boxes,
-        permission: 'catalog.products.view',
+        permission: 'inventory.stock.view',
     },
     {
         title: 'inventory::inventory.locations.nav',
         href: locationsIndex(),
         icon: MapPin,
-        permission: 'catalog.products.view',
+        permission: 'inventory.locations.view',
     },
     {
         title: 'core::invitations.nav',

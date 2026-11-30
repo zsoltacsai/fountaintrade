@@ -30,6 +30,8 @@ interface StockLedger
     /**
      * @throws InvalidStockMovement
      * @throws InsufficientStock
+     * @throws StockQuantityOverflow
+     * @throws InactiveLocation
      * @throws ProductNotInCatalog
      * @throws MissingTenantContext
      */

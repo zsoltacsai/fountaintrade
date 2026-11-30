@@ -18,7 +18,7 @@ trait NormalizesInventoryInput
             'city' => $this->trimmedOrNull('city'),
             'postal_code' => $this->trimmedOrNull('postal_code'),
             'product_sku' => $this->trimmed('product_sku'),
-            'quantity' => $this->trimmed('quantity'),
+            'quantity' => $this->normalizedQuantity(),
             'note' => $this->trimmedOrNull('note'),
         ]);
     }
@@ -33,6 +33,21 @@ trait NormalizesInventoryInput
         $value = $this->input($key);
 
         return is_string($value) ? trim($value) : $value;
+    }
+
+    private function normalizedQuantity(): mixed
+    {
+        $value = $this->input('quantity');
+
+        if (! is_string($value)) {
+            return $value;
+        }
+
+        $trimmed = trim($value);
+
+        return preg_match('/^-?\d{1,9},\d{1,3}$/', $trimmed) === 1
+            ? str_replace(',', '.', $trimmed)
+            : $trimmed;
     }
 
     private function trimmedOrNull(string $key): ?string

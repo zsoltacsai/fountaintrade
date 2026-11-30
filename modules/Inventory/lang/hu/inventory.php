@@ -43,7 +43,7 @@ return [
         'levels' => [
             'title' => 'Készletszintek',
         ],
-        'no_locations' => 'A készletmozgás rögzítése előtt vegyél fel egy telephelyet.',
+        'no_active_locations' => 'Nincs aktív telephely. A készletmozgás rögzítése előtt vegyél fel vagy aktiválj egyet a telephelyek oldalon.',
         'empty' => 'Ezen a telephelyen még nincs készlet.',
         'empty_movements' => 'Ezen a telephelyen még nincs készletmozgás.',
         'recorded' => 'Készletmozgás rögzítve: :name.',
@@ -67,14 +67,16 @@ return [
             'product_sku_placeholder' => 'pl. COF-500',
             'reason' => 'Ok',
             'quantity' => 'Mennyiség',
-            'quantity_help' => 'A bevételezés és a kiadás pozitív mennyiséget vár; a korrekció előjeles értéket.',
+            'quantity_help' => 'A bevételezés és a kiadás pozitív mennyiséget vár; a korrekció előjeles értéket. Tizedesjelként vessző és pont is használható.',
             'note' => 'Megjegyzés',
             'note_placeholder' => 'Opcionális hivatkozás vagy magyarázat',
             'submit' => 'Mozgás rögzítése',
         ],
         'errors' => [
             'unknown_product' => 'Nincs ilyen cikkszámú termék a katalógusban.',
+            'inactive_location' => 'Inaktív telephelyen nem rögzíthető készlet.',
             'rejected' => 'A mozgás nem rögzíthető: a mennyiség érvénytelen, vagy a készlet negatívba menne.',
+            'out_of_range' => 'A mozgás nem rögzíthető: a készlet meghaladná a támogatott tartományt.',
         ],
     ],
     'reasons' => [

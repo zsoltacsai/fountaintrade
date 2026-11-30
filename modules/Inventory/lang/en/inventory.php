@@ -43,7 +43,7 @@ return [
         'levels' => [
             'title' => 'Stock levels',
         ],
-        'no_locations' => 'Add a location before recording stock movements.',
+        'no_active_locations' => 'There is no active location. Add or activate one on the locations page before recording stock movements.',
         'empty' => 'There is no stock at this location yet.',
         'empty_movements' => 'There are no stock movements at this location yet.',
         'recorded' => 'Stock movement for :name recorded.',
@@ -67,14 +67,16 @@ return [
             'product_sku_placeholder' => 'e.g. COF-500',
             'reason' => 'Reason',
             'quantity' => 'Quantity',
-            'quantity_help' => 'Receipts and issues take a positive quantity; corrections take a signed value.',
+            'quantity_help' => 'Receipts and issues take a positive quantity; corrections take a signed value. A comma or a dot works as the decimal separator.',
             'note' => 'Note',
             'note_placeholder' => 'Optional reference or explanation',
             'submit' => 'Record movement',
         ],
         'errors' => [
             'unknown_product' => 'There is no product with this SKU in the catalogue.',
+            'inactive_location' => 'Stock cannot be recorded at an inactive location.',
             'rejected' => 'The movement was rejected: the quantity is invalid or the stock would become negative.',
+            'out_of_range' => 'The movement was rejected: the stock would exceed the supported range.',
         ],
     ],
     'reasons' => [

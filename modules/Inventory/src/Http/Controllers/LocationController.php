@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace FountainTrade\Inventory\Http\Controllers;
 
 use App\Models\User;
-use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Inventory\Events\LocationCreated;
 use FountainTrade\Inventory\Events\LocationDeleted;
 use FountainTrade\Inventory\Events\LocationUpdated;
@@ -13,9 +12,11 @@ use FountainTrade\Inventory\Http\Requests\StoreLocationRequest;
 use FountainTrade\Inventory\Http\Requests\UpdateLocationRequest;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Models\StockMovement;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -24,7 +25,7 @@ final readonly class LocationController
 {
     public function index(Request $request): InertiaResponse|JsonResponse
     {
-        Gate::authorize('catalog.products.view');
+        Gate::authorize('inventory.locations.view');
 
         $locations = Location::query()
             ->orderBy('name')
@@ -40,13 +41,13 @@ final readonly class LocationController
 
         return Inertia::render('inventory/Locations', [
             'locations' => $locations,
-            'canManage' => Gate::allows('catalog.products.manage'),
+            'canManage' => Gate::allows('inventory.locations.manage'),
         ]);
     }
 
     public function store(StoreLocationRequest $request): RedirectResponse|JsonResponse
     {
-        Gate::authorize('catalog.products.manage');
+        Gate::authorize('inventory.locations.manage');
 
         /** @var array{code: string, name: string, address_line1?: string|null, address_line2?: string|null, city?: string|null, postal_code?: string|null, active?: bool} $validated */
         $validated = $request->validated();
@@ -61,15 +62,15 @@ final readonly class LocationController
             'active' => $validated['active'] ?? true,
         ]);
 
-        event(new LocationCreated(
-            tenantId: $this->tenantId(),
+        DB::connection()->afterCommit(static fn () => event(new LocationCreated(
+            tenantId: $location->tenant_id,
             locationId: $location->id,
             code: $location->code,
             name: $location->name,
             active: $location->active,
-            actorId: $this->actorId($request),
+            actorId: self::actorId($request),
             occurredAt: now()->toImmutable(),
-        ));
+        )));
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json(['location' => self::serialize($location)], 201);
@@ -82,7 +83,7 @@ final readonly class LocationController
 
     public function update(UpdateLocationRequest $request, Location $location): RedirectResponse|JsonResponse
     {
-        Gate::authorize('catalog.products.manage');
+        Gate::authorize('inventory.locations.manage');
 
         /** @var array{code: string, name: string, address_line1?: string|null, address_line2?: string|null, city?: string|null, postal_code?: string|null, active?: bool} $validated */
         $validated = $request->validated();
@@ -102,15 +103,15 @@ final readonly class LocationController
 
         $location->save();
 
-        event(new LocationUpdated(
-            tenantId: $this->tenantId(),
+        DB::connection()->afterCommit(static fn () => event(new LocationUpdated(
+            tenantId: $location->tenant_id,
             locationId: $location->id,
             code: $location->code,
             name: $location->name,
             active: $location->active,
-            actorId: $this->actorId($request),
+            actorId: self::actorId($request),
             occurredAt: now()->toImmutable(),
-        ));
+        )));
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json(['location' => self::serialize($location)]);
@@ -123,9 +124,36 @@ final readonly class LocationController
 
     public function destroy(Request $request, Location $location): RedirectResponse|JsonResponse
     {
-        Gate::authorize('catalog.products.manage');
+        Gate::authorize('inventory.locations.manage');
 
-        if (StockMovement::query()->where('location_id', $location->id)->exists()) {
+        $actorId = self::actorId($request);
+        $locationId = $location->id;
+        $code = $location->code;
+        $name = $location->name;
+        $active = $location->active;
+        $tenantId = $location->tenant_id;
+
+        try {
+            $deleted = DB::connection()->transaction(static function () use ($locationId): bool {
+                $locked = Location::query()->whereKey($locationId)->lockForUpdate()->firstOrFail();
+
+                if (StockMovement::query()->where('location_id', $locked->id)->exists()) {
+                    return false;
+                }
+
+                $locked->delete();
+
+                return true;
+            });
+        } catch (QueryException $exception) {
+            if (! self::isIntegrityConstraintViolation($exception)) {
+                throw $exception;
+            }
+
+            $deleted = false;
+        }
+
+        if (! $deleted) {
             if ($request->wantsJson() && ! $request->inertia()) {
                 return response()->json(['message' => __('inventory::inventory.locations.errors.has_movements')], 409);
             }
@@ -135,22 +163,15 @@ final readonly class LocationController
             return back();
         }
 
-        $locationId = $location->id;
-        $code = $location->code;
-        $name = $location->name;
-        $active = $location->active;
-
-        $location->delete();
-
-        event(new LocationDeleted(
-            tenantId: $this->tenantId(),
+        DB::connection()->afterCommit(static fn () => event(new LocationDeleted(
+            tenantId: $tenantId,
             locationId: $locationId,
             code: $code,
             name: $name,
             active: $active,
-            actorId: $this->actorId($request),
+            actorId: $actorId,
             occurredAt: now()->toImmutable(),
-        ));
+        )));
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json(['deleted' => true]);
@@ -179,12 +200,12 @@ final readonly class LocationController
         ];
     }
 
-    private function tenantId(): int
+    private static function isIntegrityConstraintViolation(QueryException $exception): bool
     {
-        return (int) (app(TenantContext::class)->currentTenantId() ?? 0);
+        return str_starts_with((string) $exception->getCode(), '23');
     }
 
-    private function actorId(Request $request): ?int
+    private static function actorId(Request $request): ?int
     {
         $actor = $request->user();
 

@@ -10,7 +10,14 @@ final class Quantity
 {
     private const int SCALE = 3;
 
+    private const int MAX_MILLIS = 999_999_999_999;
+
     private const string PATTERN = '/^-?\d{1,9}(?:\.\d{1,3})?$/';
+
+    public static function maxMillis(): int
+    {
+        return self::MAX_MILLIS;
+    }
 
     public static function toMillis(string $quantity): int
     {
