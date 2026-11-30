@@ -7,8 +7,9 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 ### 2026-11-30, Codex, Catalog: termékkategóriák (3.2)
 - Készült a `module/catalog/categories` ágon, a PR #40 `edf9f6f` alapjára: tenant-scoped `catalog_categories`, termékhez rendelés és a `ProductData` opcionális `categoryId` mezője; kategóriaoldal és CRUD, auditbejegyzések, angol/magyar szövegek. A termék és kategória kapcsolatát az alkalmazás és egy összetett `(tenant_id, category_id)` idegen kulcs is bérlőn belül tartja. Egy termék egy lapos kategóriához rendelhető; törléskor a termék kategória nélkül marad.
 - Kipróbálva: a változás célzott kódáttekintése, `git diff --check`; a jogosultsági mátrix a kategóriavégpontokon is végigmegy, az audittesztek ellenőrzik a létrehozást, módosítást és törlést, és külön adatbázis-teszt tiltja a másik bérlő kategóriájára mutató terméket.
-- Nincs kipróbálva: Pint, PHPStan/phpat, PHPUnit, MariaDB migráció, fordítás-ellenőrzés, frontend build és típusellenőrzés, B16 Docker CI, böngészős ellenőrzés. A helyi Linux Docker socket nem hozzáférhető; a B16 runner ellenőrzése a GitHub PR CI-jén történik.
-- Következő: a PR-en futó B16-os Docker CI eredményének ellenőrzése, szükség szerinti javítás, majd termékváltozatok.
+- Kipróbálva: `git diff --check`, `jq -e . modules/Catalog/module.json`. A PR CI `tests` jobja hibázott: MariaDB 12.3 `ALGORITHM=INPLACE, LOCK=NONE` mellett `foreign_key_checks=ON` esetén elutasítja az új idegen kulcsot. Javítás: a migráció kizárólag a saját adatbázis-kapcsolaton ideiglenesen kikapcsolja az ellenőrzést az összetett idegen kulcs felvétele alatt (`finally`-ban visszaállítja); a frissen hozzáadott nullable oszlop meglévő sorokon üres. A javítás utáni CI még nem futott.
+- Nincs kipróbálva: Pint, PHPStan/phpat, PHPUnit, MariaDB-migráció a javítás után, fordítás-ellenőrzés, frontend build és típusellenőrzés, javítás utáni B16 Docker CI, böngészős ellenőrzés. A helyi Linux Docker socket nem hozzáférhető; a B16 runner ellenőrzése a GitHub PR CI-jén történik.
+- Következő: a javítás utáni B16-os Docker CI eredményének ellenőrzése, szükség szerinti javítás, majd termékváltozatok.
 
 ### 2026-11-30, Claude, Catalog: termékváz (3.1)
 - Kiindulás: `origin/main` (`7931e54`, a 2. szakasz zárása), ág: `module/catalog/product-foundation`, saját worktree. A #39-es lokalizációs PR érintetlen.
