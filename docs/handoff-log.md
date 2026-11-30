@@ -4,6 +4,34 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-30, Codex, Catalog: termékkategóriák (3.2)
+- Készült a `module/catalog/categories` ágon, a PR #40 `edf9f6f` alapjára: tenant-scoped `catalog_categories`, termékhez rendelés és a `ProductData` opcionális `categoryId` mezője; kategóriaoldal és CRUD, auditbejegyzések, angol/magyar szövegek. A termék és kategória kapcsolatát az alkalmazás és egy összetett `(tenant_id, category_id)` idegen kulcs is bérlőn belül tartja. Egy termék egy lapos kategóriához rendelhető; törléskor a termék kategória nélkül marad.
+- Kipróbálva: a PR `CI Gate` futása (GitHub Actions a B16 Docker runneren, run `46392744841`): mind a 7 check zöld (`lint`, `static`, `tests`, `frontend`, `deploy`, `compat`, `CI Gate`); PHPUnit **875 teszt / 4845 assertion**. A lokális `git diff --check` és `jq -e . modules/Catalog/module.json` is sikeres. A `tests` job korábbi hibáját a MariaDB 12.3 `foreign_key_checks` követelménye okozta; a migráció az új nullable oszlop miatt biztonságosan, csak a constraint-felvétel idejére kapcsolja ki az ellenőrzést, `finally`-ban visszaállítva. A `lint` fölösleges importot, a `frontend` formázási eltérést talált; mindkettő javítva, az új CI zöld.
+- Nincs kipróbálva: böngészős végigjátszás.
+- Következő: a termékváltozatok szelete, utána Inventory és Import.
+
+### 2026-11-30, Claude, Catalog: termékváz (3.1)
+- Kiindulás: `origin/main` (`7931e54`, a 2. szakasz zárása), ág: `module/catalog/product-foundation`, saját worktree. A #39-es lokalizációs PR érintetlen.
+- Készült:
+  - **Új Catalog modul** (`modules/Catalog`, `fountaintrade/module-catalog` 2.0.0, `core ^2.0`): `module.json`, path-csomag, `CatalogServiceProvider`, `AGENTS.md`, `CHANGELOG.md`; a gyökér `composer.json` require-je és `autoload-dev` névtere; a gyökér `AGENTS.md` modul-összesítője.
+  - **Termékváz**: `catalog_products` tábla (`tenant_id` FK cascade, bérlőn belüli egyedi `sku`, `name`, `type`, `description`, `active`, `(tenant_id, name)` index), `Models\Product` a `BelongsToTenant` traittal. A terméktípus `raw_material` / `semi_finished` / `finished_good`.
+  - **Szerződés és események**: `Contracts\ProductCatalog` (`find`, `findBySku`), `ProductData`, `ProductType`; `ProductCreated`, `ProductUpdated`, `ProductDeleted` (`tenantId`, `productId`, `sku`, `name`, `type`, `actorId`, `occurredAt`, `toAuditContext()`).
+  - **Termékkezelés**: `/app/catalog/products` lista és űrlap (Inertia `catalog/Products`), létrehozás, módosítás, törlés; JSON-válasz `Accept: application/json` esetén. A bérlőt soha nem a kliens adja: a `tenant_id` nincs a `$fillable`-ben, a validáció a bérlői egyediséget ellenőrzi, az útvonal-modellkötés a `TenantScope` miatt más bérlőre 404.
+  - **Jogosultság és audit**: `catalog.products.view` és `catalog.products.manage` (Tulajdonos és Vezető; a Pénztáros és a Könyvelő termékhozzáférése a POS, illetve a riportok szeletével jön), `docs/permissions.md` `## catalog` szakasz, HTTP-s mátrix-teszt. A létrehozás/módosítás/törlés `catalog.product.created` / `.updated` / `.deleted` bejegyzést ír a Core audit naplójába (a `Contracts\Audit\AuditLog` szerződésen át, `RecordProductAudit`).
+  - **Fordítás**: `lang/{en,hu}/products.php`, a terméktípusok és a felület szövegei; a menüpont `catalog::products.nav`.
+- Döntés: a szelet **nincs feature flag mögött**, mert a Tulajdonos/Vezető számára teljes (a felület és a JSON is működik), így nem félkész funkció; a `catalog.products` flag bevezetése a Core globális flaglistáját ellenőrző tesztjének frissítését igényelné, ami az Architekt hatásköre. Ha a tulajdonos mégis fokozatos bevezetést kér, a flag és a Pénztáros/Könyvelő olvasási joga külön, az Architekt/Core ágán jön.
+- Kipróbálva:
+  - `docker compose run --rm ci`: minden lépés zöld – Pint, `ft:i18n:check` 676 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **860 teszt / 4786 assertion**, `vite build`, `vp check` (112 fájl formázva, 99 lint), `vue-tsc`, shellcheck + 89 bats. A `compat` a worktree miatt a konténerben kimaradt.
+  - `scripts/ci-compat.sh` a gazdagépen: zöld – a korábbi kiadás (`563aec4`) füsttesztje és teljes tesztkészlete (819 teszt / 4626 assertion) lefutott az új sémán; nincs új contract-migráció.
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Catalog/tests` zöld, valamint a Core érintett mátrix-, szerep- és flag-tesztjei (97 teszt / 643 assertion) zöldek.
+  - MariaDB-n `migrate:fresh` → `migrate:rollback --step=1` → `migrate` hibátlan (a `catalog_products` migráció `down()`-ja is).
+- Nincs kipróbálva:
+  - böngészős végigjátszás (lista, űrlap, szerkesztés, törlés, toast, üres állapot);
+  - nagy adathalmaz (a lista még nem lapozott/kereshető);
+  - valódi kék-zöld telepítés az új modullal és migrációval; a GitHub `CI Gate`;
+  - termékváltozatok, árazás, vonalkód/címke, import (még nincs).
+- Következő: a PR `CI Gate`-je és QA-review; utána a Catalog következő szelete (változatok/kategóriák), majd Inventory és Import.
+
 ### 2026-11-29, Claude, Website: Vendolum név és arculat
 - Döntés (Zsolt, 2026-11-29): a nyilvános márka **Vendolum** (`vendolum.com`, „Clarity in commerce.”); a belső név marad FountainTrade. Az arculati kézikönyv: `docs/assets/vendolum-brand-book.pdf`, hangulati minta: `docs/assets/design-reference-vendolum.webp`. Az `AGENTS.md` „Névhasználat” és a `docs/website-brief.md` (név, „Vizuális irány”, megkötések) ehhez igazítva; a régi zöld minta (`docs/assets/design-reference.webp`) törölve.
 - Készült:

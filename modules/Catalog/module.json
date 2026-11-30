@@ -1,0 +1,23 @@
+{
+    "name": "catalog",
+    "version": "2.0.0",
+    "description": "Products, product types, categories and the product catalogue.",
+    "requires": {
+        "core": "^2.0"
+    },
+    "provides": [],
+    "permissions": {
+        "catalog.products.view": {
+            "description": "List products and categories.",
+            "roles": ["manager"]
+        },
+        "catalog.products.manage": {
+            "description": "Create, edit and delete products and categories.",
+            "roles": ["manager"]
+        }
+    },
+    "plans": [],
+    "providers": [
+        "FountainTrade\\Catalog\\Providers\\CatalogServiceProvider"
+    ]
+}

@@ -12,6 +12,7 @@
         "php": "^8.5",
         "brick/money": "^0.15.2",
         "composer/semver": "^3.4",
+        "fountaintrade/module-catalog": "^2.0",
         "fountaintrade/module-core": "^2.0",
         "inertiajs/inertia-laravel": "^3.0",
         "laravel/fortify": "^1.37.2",
@@ -43,6 +44,7 @@
     "autoload-dev": {
         "psr-4": {
             "Tests\\": "tests/",
+            "FountainTrade\\Catalog\\Tests\\": "modules/Catalog/tests/",
             "FountainTrade\\Core\\Tests\\": "modules/Core/tests/",
             "LoadTest\\": "loadtest/src/",
             "LoadTest\\Tests\\": "loadtest/tests/"

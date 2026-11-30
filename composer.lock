@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6cd415d7b18b699459cadfc30cf1154e",
+    "content-hash": "b5a1da4831602a37d781aedaaa5dc8ab",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -962,6 +962,32 @@
             ],
             "time": "2026-11-22T16:52:20+00:00",
             "published-time": "2026-11-22T22:05:57+00:00"
+        },
+        {
+            "name": "fountaintrade/module-catalog",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/Catalog",
+                "reference": "6958062642c0af6daa88eb91a95c71dcd3f1badc"
+            },
+            "require": {
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\Catalog\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade Catalog module.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
         },
         {
             "name": "fountaintrade/module-core",

@@ -1,0 +1,222 @@
+<script setup lang="ts">
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import { useI18n } from '@/composables/useI18n';
+
+type CategoryItem = {
+    id: number;
+    name: string;
+    products_count: number;
+};
+
+const props = defineProps<{
+    categories: CategoryItem[];
+    canManage: boolean;
+}>();
+
+const { t } = useI18n();
+const editingId = ref<number | null>(null);
+const createForm = useForm({ name: '' });
+const editForm = useForm({ name: '' });
+
+const submitCreate = (): void => {
+    createForm.post('/app/catalog/categories', {
+        preserveScroll: true,
+        onSuccess: () => createForm.reset(),
+    });
+};
+
+const startEdit = (category: CategoryItem): void => {
+    editingId.value = category.id;
+    editForm.clearErrors();
+    editForm.name = category.name;
+};
+
+const cancelEdit = (): void => {
+    editingId.value = null;
+    editForm.clearErrors();
+};
+
+const submitEdit = (): void => {
+    if (editingId.value === null) {
+        return;
+    }
+
+    editForm.put(`/app/catalog/categories/${editingId.value}`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            editingId.value = null;
+        },
+    });
+};
+
+const removeCategory = (category: CategoryItem): void => {
+    if (
+        !window.confirm(
+            t('catalog::products.categories.delete_confirm', {
+                name: category.name,
+            }),
+        )
+    ) {
+        return;
+    }
+
+    router.delete(`/app/catalog/categories/${category.id}`, {
+        preserveScroll: true,
+    });
+};
+</script>
+
+<template>
+    <Head :title="t('catalog::products.categories.title')" />
+
+    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+        <Heading
+            :title="t('catalog::products.categories.title')"
+            :description="t('catalog::products.categories.description')"
+        />
+
+        <form
+            v-if="canManage && editingId === null"
+            class="flex flex-col gap-4 rounded-lg border border-border p-4 sm:flex-row sm:items-end"
+            @submit.prevent="submitCreate"
+        >
+            <div class="grid flex-1 gap-2">
+                <Label for="category-name">{{
+                    t('catalog::products.categories.form.name')
+                }}</Label>
+                <Input
+                    id="category-name"
+                    v-model="createForm.name"
+                    required
+                    :placeholder="
+                        t('catalog::products.categories.form.name_placeholder')
+                    "
+                />
+                <InputError :message="createForm.errors.name" />
+            </div>
+            <Button type="submit" :disabled="createForm.processing">
+                <Spinner v-if="createForm.processing" />
+                {{ t('catalog::products.categories.form.create') }}
+            </Button>
+        </form>
+
+        <form
+            v-if="canManage && editingId !== null"
+            class="flex flex-col gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4 sm:flex-row sm:items-end"
+            @submit.prevent="submitEdit"
+        >
+            <div class="grid flex-1 gap-2">
+                <Label for="edit-category-name">{{
+                    t('catalog::products.categories.form.name')
+                }}</Label>
+                <Input
+                    id="edit-category-name"
+                    v-model="editForm.name"
+                    required
+                />
+                <InputError :message="editForm.errors.name" />
+            </div>
+            <div class="flex gap-2">
+                <Button type="button" variant="outline" @click="cancelEdit">
+                    {{ t('catalog::products.categories.form.cancel') }}
+                </Button>
+                <Button type="submit" :disabled="editForm.processing">
+                    <Spinner v-if="editForm.processing" />
+                    {{ t('catalog::products.categories.form.update') }}
+                </Button>
+            </div>
+        </form>
+
+        <div class="overflow-x-auto rounded-lg border border-border">
+            <table class="w-full border-collapse text-sm">
+                <thead class="bg-muted/40 text-left text-muted-foreground">
+                    <tr>
+                        <th class="p-3 font-medium">
+                            {{ t('catalog::products.categories.form.name') }}
+                        </th>
+                        <th class="p-3 font-medium">
+                            {{
+                                t(
+                                    'catalog::products.categories.product_count_heading',
+                                )
+                            }}
+                        </th>
+                        <th
+                            v-if="canManage"
+                            class="p-3 text-right font-medium"
+                        ></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="category in categories"
+                        :key="category.id"
+                        class="border-t border-border"
+                    >
+                        <td class="p-3 font-medium">{{ category.name }}</td>
+                        <td class="p-3 text-muted-foreground">
+                            {{
+                                t(
+                                    'catalog::products.categories.product_count',
+                                    {
+                                        count: category.products_count,
+                                    },
+                                )
+                            }}
+                        </td>
+                        <td v-if="canManage" class="p-3 text-right">
+                            <div class="flex justify-end gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    @click="startEdit(category)"
+                                >
+                                    {{
+                                        t(
+                                            'catalog::products.categories.form.edit',
+                                        )
+                                    }}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="destructive"
+                                    size="sm"
+                                    @click="removeCategory(category)"
+                                >
+                                    {{
+                                        t(
+                                            'catalog::products.categories.form.delete',
+                                        )
+                                    }}
+                                </Button>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr v-if="categories.length === 0">
+                        <td
+                            :colspan="canManage ? 3 : 2"
+                            class="p-6 text-center text-muted-foreground"
+                        >
+                            {{ t('catalog::products.categories.empty') }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <Link
+            href="/app/catalog/products"
+            class="text-sm text-primary underline"
+        >
+            {{ t('catalog::products.nav') }}
+        </Link>
+    </div>
+</template>
