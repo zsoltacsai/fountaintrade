@@ -4,6 +4,23 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-30, Claude, Inventory: QA-javítás, saját jogosultságok és tesztek (3.4)
+- Kiindulás: a #43 `feature/inventory-foundation` PR `19aaa59` headje, független QA-findings; ugyanebben a worktree-ben. A `C:\work\fountaintrade` checkout továbbra is a `feature/website-localization` ágon áll, érintetlen.
+- Készült:
+  - **QA-javítások:** atomi, sorzáró `upsert` a készletszinten három próbálkozásos tranzakcióval és egységes zárási sorrenddel (telephely → készletszint); a telephely törlése ugyanebben a sorrendben, az FK-ütközés (SQLSTATE `23…`) 409, nem 500; a telephely-események is `afterCommit`-tel; inaktív telephely nem választható és nem fogad mozgást (`InactiveLocation` → 422); `ProductNotInCatalog` és `StockQuantityOverflow` (a `decimal(12,3)` felső határa felett) 422-es validáció; a mozgásindexek a lekérdezésekhez igazítva (`…level_index`, `…location_index`, `id DESC`); a vesszős mennyiségbevitel (`1,5`) normalizálása; a kivétel szövege nem kerül a HTTP válaszba.
+  - **Jogosultságok:** saját `inventory.locations.view/manage` és `inventory.stock.view/manage`, `docs/permissions.md` `## inventory` szakasz, modul HTTP-mátrix teszt; a Gate-ek és a menüpontok átálltak. A Pénztáros szándékosan nem kap Inventory-jogot (a Core jogosultság-alapvonala ma üres jogosultságot vár tőle); a kassza készletnézete a POS szelettel jön.
+  - **Tesztek:** `InteractsWithInventoryTenants` segéd; helyszín-kezelés, bérlői izoláció (A→B HTTP), készletmozgás HTTP-n, `StockLedger`/`LocationDirectory` szerződés, esemény/audit `DatabaseTruncation`-nel (rollback és commit), 4 × 4 jogosultsági mátrix.
+  - **Dokumentáció:** modul `AGENTS.md` és `CHANGELOG.md` frissítve; a bérlő hard delete/purge FK kockázata dokumentálva (ma nincs purge parancs, a bérlő soft delete; purge esetén előbb a készlet- és mozgássorokat kell törölni).
+- Kipróbálva:
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Inventory/tests --compact` – **54 teszt** zöld.
+  - `docker compose run --rm ci`: zöld – Pint, `ft:i18n:check` 780 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **977 teszt / 5219 assertion**, `vite build`, `vp check` (116 fájl formázva, 103 lint), `vue-tsc`.
+  - MariaDB 12.3: `migrate` → `migrate:rollback --step=3` → `migrate` – mindkét irány rendben.
+- Nincs kipróbálva:
+  - valódi, két kapcsolaton futó párhuzamossági teszt (a készletszint-upsert meglévő soros ága van tesztelve);
+  - böngészős végigjátszás (űrlapok, telephelyváltás, menüpontok), a készletoldal nagy adathalmazon (nincs lapozás);
+  - éles séma és telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR `CI Gate`-je és QA; utána átvezetés (`stock_transfers`) és leltár (`stock_takes`).
+
 ### 2026-11-30, Claude, Inventory: telephelyek és készletmozgások (3.4)
 - Kiindulás: `origin/main` (`e855228`, a #42 merge), ág: `feature/inventory-foundation`, saját worktree. A `C:\work\fountaintrade` checkout a `feature/website-localization` ágon áll (`1661811`, 2 nem egyesített commit, main-től 10 committal elmarad), ezért nem ott dolgoztam; a worktree-t `origin/main`-ről indítottam, a lokalizációs ág érintetlen.
 - Készült:
