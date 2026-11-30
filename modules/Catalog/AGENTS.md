@@ -22,13 +22,13 @@ A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alap
 - Elfogadási feltételek (3.3): a bérlő csak a saját termékeinek változatait látja és kezeli (HTTP és összetett adatbázis FK); a változat SKU-ja bérlőn belül egyedi, más bérlőnél ismételhető; a Tulajdonos és Vezető kezelheti, a Pénztáros és Könyvelő nem; a változat szerződésből és listából visszaolvasható; minden változat-módosítás auditált; a termék törlésekor minden változat `ProductVariantDeleted` eseménye és auditbejegyzése is elkészül.
 - Jogosultság: `catalog.products.view` és `catalog.products.manage` (Tulajdonos, Vezető), a termékekre, változatokra és kategóriákra együtt. A Pénztáros és a Könyvelő termékhozzáférése a POS, illetve a riportok szeletével jön.
 - Jogosultsági mátrix: mindkét jogosultsággal a Tulajdonos és a Vezető listázhat és kezelhet; a Pénztáros és a Könyvelő egyik műveletet sem végezheti. A HTTP-mátrix teszt a kategóriavégpontokon is ellenőrzi a szerepköröket.
-- Audit: a termékek létrehozása, módosítása és törlése `catalog.product.created` / `.updated` / `.deleted`, a változatoké `catalog.product_variant.created` / `.updated` / `.deleted` bejegyzést ír a Core audit naplójába (`RecordProductAudit`). A termék törlése tranzakcióban fut; a termék- és a változat-események csak a sikeres commit után mennek ki, ezért rollback esetén nem keletkezik audit.
+- Audit: a termékek létrehozása, módosítása és törlése `catalog.product.created` / `.updated` / `.deleted`, a változatoké `catalog.product_variant.created` / `.updated` / `.deleted` bejegyzést ír a Core audit naplójába (`RecordProductAudit`). A termék törlése a `Services\ProductDeletion` belépési ponton át, tranzakcióban fut: a termék- és a változatsorok zárolva, a változat-pillanatkép a tranzakción belül készül, és a változat-események a `ProductDeleted` előtt, csak a sikeres commit után mennek ki; rollback esetén nem keletkezik esemény vagy audit.
 
 ## Nyilvános szerződések (`src/Contracts`)
 
 - `Contracts\ProductCatalog`: `find(int|string $id): ?ProductData`, `findBySku(string $sku): ?ProductData`; mindig az aktuális bérlőre szűrve, bérlő-kontextus nélkül `MissingTenantContext`.
 - `Contracts\ProductData`: `id`, `tenantId`, `sku`, `name`, `type`, `description`, `active`, `categoryId`.
-- `Contracts\ProductVariantCatalog`: `find(int|string $id): ?ProductVariantData`, `findBySku(string $sku): ?ProductVariantData`, `forProduct(int|string $productId): list<ProductVariantData>`; mindig az aktuális bérlőre szűrve. A termék- és a változat-SKU külön névtérben él, a termék `findBySku` nem keres változatot.
+- `Contracts\ProductVariantCatalog`: `find(int|string $id): ?ProductVariantData`, `findBySku(string $sku): ?ProductVariantData`, `forProduct(int|string $productId): list<ProductVariantData>`; mindig az aktuális bérlőre szűrve, bérlő-kontextus nélkül `MissingTenantContext`. A termék- és a változat-SKU külön névtérben él, a termék `findBySku` nem keres változatot.
 - `Contracts\ProductVariantData`: `id`, `tenantId`, `productId`, `sku`, `name`, `size`, `color`, `active`.
 - `Contracts\ProductType`: `RawMaterial`, `SemiFinished`, `FinishedGood`; `label()` a fordítási kulcsot oldja fel.
 
@@ -69,6 +69,12 @@ A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alap
 ## Átadási napló
 
 Újabb bejegyzés kerüljön legfelülre.
+
+### 2026-11-30, Claude, termékváltozatok QA-javítás (második kör)
+- Készült: a termék törlésének invariánsa a `Services\ProductDeletion` belépési pontba került; a termék- és a változatsorok `lockForUpdate`-dal zárolva, a változat-pillanatkép a tranzakción belül készül, a `ProductVariantDeleted` események a `ProductDeleted` előtt, csak a sikeres commit után mennek ki. Új regressziós teszt: hibára futó terméktörlés rollbackje nem küld eseményt, nem ír auditot, a termék és a változatai megmaradnak. A meglévő törlési teszt az események sorrendjét is ellenőrzi. A `ProductVariantCatalog` dokumentációja kiegészült a bérlő-kontextus nélküli `MissingTenantContext` viselkedéssel.
+- Kipróbálva: fókuszált Catalog tesztek 83/343; teljes helyi CI 914/5003, Pint, PHPStan + phpat 0 hiba, i18n 719 kulcs, frontend; host compat a `11f7468` kiadáson 875/4845, nincs új contract-migráció.
+- Nincs kipróbálva: böngészős végigjátszás, valódi kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR `CI Gate`-je és a QA jóváhagyása, majd merge; utána Inventory és Import.
 
 ### 2026-11-30, Claude, termékváltozatok QA-javítás
 - Készült: a termék törlése tranzakcióban fut, a `ProductDeleted` és minden változat `ProductVariantDeleted` eseménye csak sikeres commit után megy ki; a regressziós teszt az eseményeket és a változatonkénti auditot is ellenőrzi. Új tesztek: update-kori SKU-ütközés, idegen változat a saját termék útvonalán, bérlő-kontextus nélküli szerződés. Migrációs rollback-korlát dokumentálva.

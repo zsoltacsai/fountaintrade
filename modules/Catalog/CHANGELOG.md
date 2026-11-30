@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A termék törlése központi `Services\ProductDeletion` belépési ponton át, sorzárolással és commit utáni, változat-először eseményküldéssel; rollback esetén nincs esemény és audit.
 - Tenant-scoped termékváltozatok: termékhez kapcsolt, bérlőn belül egyedi SKU-val rendelkező változatok (méret, szín, aktív), CRUD felület, szerződés, események és audit; a termék törlésekor a változatok eseménye és auditja is elkészül.
 - Tenant-scoped kategóriák, termékhez rendelés és kategóriakezelő felület auditnaplózással.
 - Termékváz (3.1): `catalog_products` tábla bérlői elkülönítéssel, `Product` modell és `ProductType` (`raw_material`, `semi_finished`, `finished_good`).

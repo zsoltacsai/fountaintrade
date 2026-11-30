@@ -4,6 +4,19 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-30, Claude, Catalog: termékváltozatok QA-javítás (második kör)
+- Kiindulás: a #42 `feature/catalog-variants` ága (`161abd1`), a független QA újraellenőrzésének négy alacsony súlyú megállapítása.
+- Készült:
+  - A termék törlésének és a változat-audit/esemény invariánsnak a központi belépési pontja: `modules/Catalog/src/Services/ProductDeletion.php`. A termék- és a változatsorok `lockForUpdate`-dal zárolva, a változat-pillanatkép a tranzakción belül készül, a `ProductVariantDeleted` események a `ProductDeleted` előtt, a tranzakció sikeres lezárása után mennek ki. A `ProductController::destroy` ezt hívja.
+  - Regressziós teszt: `ProductVariantAuditTest::test_a_failed_product_deletion_rolls_back_without_events_or_audit` – hibára futó törlésnél nincs `ProductDeleted`/`ProductVariantDeleted` esemény, nincs `catalog.product.deleted`/`catalog.product_variant.deleted` audit, a termék és mindkét változata megmarad. A meglévő törlési teszt az eseménysorrendet is ellenőrzi (változatok a termék előtt).
+  - A `ProductVariantCatalog` bérlő-kontextus nélküli `MissingTenantContext` viselkedése dokumentálva a modul `AGENTS.md`-jében.
+- Kipróbálva:
+  - `docker compose run --rm test php artisan test modules/Catalog/tests --compact` – **83 teszt / 343 assertion** zöld.
+  - `docker compose run --rm ci`: zöld – Pint, `ft:i18n:check` 719 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **914 teszt / 5003 assertion**, `vite build`, `vp check` (114 fájl, 101 lint), `vue-tsc`, shellcheck + 89 bats; a `compat` a worktree miatt a konténerben kimaradt.
+  - `bash scripts/ci-compat.sh` a gazdagépen (`GIT_DIR`/`GIT_WORK_TREE` a worktree `.git` Windows-útvonala miatt): zöld – a korábbi kiadás (`11f7468`) füsttesztje és teljes tesztkészlete (875 teszt / 4845 assertion) lefutott az új sémán; nincs új contract-migráció.
+- Nincs kipróbálva: böngészős végigjátszás; valódi kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR `#42` `CI Gate`-je és a QA jóváhagyása, majd merge; utána Inventory és Import.
+
 ### 2026-11-30, Claude, Catalog: termékváltozatok QA-javítás
 - Kiindulás: a #42 `feature/catalog-variants` ága, a független QA-review közepes megállapítása: a termék törlésekor a DB cascade törölte a változatokat, de nem készült `ProductVariantDeleted` esemény és `catalog.product_variant.deleted` audit.
 - Készült:
