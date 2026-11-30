@@ -4,6 +4,22 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-30, Claude, Catalog: termékváltozatok QA-javítás
+- Kiindulás: a #42 `feature/catalog-variants` ága, a független QA-review közepes megállapítása: a termék törlésekor a DB cascade törölte a változatokat, de nem készült `ProductVariantDeleted` esemény és `catalog.product_variant.deleted` audit.
+- Készült:
+  - A `ProductController::destroy` a terméket tranzakcióban törli, a termék- és a változat-eseményeket előbb összegyűjti, majd csak a sikeres commit után küldi ki; rollback esetén nem keletkezik félrevezető audit. A változat-események a törlés előtti pillanatképből készülnek.
+  - Regressziós teszt: termék törlése után a `ProductDeleted` és minden változat `ProductVariantDeleted` eseménye megjön, és minden változathoz tartozik `catalog.product_variant.deleted` audit a helyes bérlővel, subjecttel és aktorral.
+  - Alacsony súlyú résekre: update-kori változat-SKU ütközés, idegen bérlő változata a saját termék útvonalán, valamint a változat-szerződés bérlő-kontextus nélküli viselkedése (`MissingTenantContext`).
+  - Migrációs megjegyzés a modul `AGENTS.md`-ben: a 140000 egyedi kulcs a 140100 kompozit FK előfeltétele; a normál fordított sorrendű rollback (140100 → 140000) támogatott, a 140000 önálló rollbackje nem.
+- Kipróbálva:
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Catalog/tests --compact` – **82 teszt / 335 assertion** zöld.
+  - `docker compose run --rm ci`: zöld – Pint, `ft:i18n:check` 719 kulcs, PHPStan + phpat 0 hiba, PHPUnit **913 teszt / 4995 assertion**, `vite build`, `vp check` (114 fájl, 101 lint), `vue-tsc`, shellcheck + 89 bats.
+  - `scripts/ci-compat.sh` a gazdagépen: zöld – a korábbi kiadás (`11f7468`) füsttesztje és teljes tesztkészlete (875 teszt / 4845 assertion) lefutott az új sémán; nincs új contract-migráció.
+- Nincs kipróbálva:
+  - böngészős végigjátszás; valódi kék-zöld telepítés; a GitHub `CI Gate`.
+  - Szándékos tranzakcióhiba a terméktörlés közben (a kód a commit utáni eseményküldéssel zárja ki a félrevezető auditot, de ezt külön hibainjektáló teszt nem fedi).
+- Következő: PR `CI Gate` és QA-review; utána Inventory és Import.
+
 ### 2026-11-30, Claude, Catalog: termékváltozatok (3.3)
 - Kiindulás: `origin/main` (`11f7468`, a #41 merge), ág: `feature/catalog-variants`, T3 worktree. A #39-es lokalizációs PR és a `feature/website-localization` checkout érintetlen.
 - Készült:
