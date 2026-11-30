@@ -21,6 +21,17 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Megjegyzés: az `AGENTS.md` 34 205 bájt, a Codex 32 KiB-os olvasási határa fölött (már a FountainDesk-szakasz után is fölötte volt); rövidítése külön feladat.
 - Következő: a Vendolum-arculat (szín, Inter, logó) kiterjesztése az `/app` felületre és a faviconra (külön feladat); ha lesz vektoros (SVG) logó, a kirajzolt embléma cseréje.
 
+### 2026-11-30, a 2. szakasz zárása (2.1–2.3)
+- **Kész a 2. szakasz mindhárom tétele:**
+  - 2.1 marketing oldalak: a nyilvános landing (Vendolum, arculati színekkel és logóval), a három jogi dokumentum oldala, nyelvi URL-ek (`/hu`, `/en`), a tartalom fájlban él (`resources/legal/*`, `lang/*`) – nincs CMS, ezt döntésként rögzítettük.
+  - 2.2 sütikezelés: hozzájárulás-banner, `core_consent_logs` napló (IP-hash, verzió, kategóriák), `ft:consent:prune`, adatvédelmi oldal a jogi dokumentumban.
+  - 2.3 platform admin: `/admin` (bérlők, csomagok, modulok, rendszerállapot), `PLATFORM_ADMINS` lista, `platform` + `platform.2fa` middleware, auditált műveletek.
+- **A 2. szakaszban hozott döntések:** a jogi szövegek tervezetek (`reviewed: false`), a magyar szöveg hiteles és az angol egyelőre a magyart mutatja; az admin felület az `app/` rétegben él a `PlatformAdministration` szerződésen át (a későbbi Admin modul ugyanezt használja); a tartalom szerkesztése kiadással megy, admin felület nélkül; a jogi elfogadás verziója a dokumentumok verziójával egyezik (`LegalVersionConsistencyTest`).
+- **Kipróbálva:** mind a hét PR (#32–#37) GitHub `CI Gate`-je zöld; helyben `vp check --fix` és Pint (statikus PHP 8.5 + Pint phar) futott.
+- **Nincs kipróbálva:** böngészős végigjátszás (landing, sütibanner, admin táblák, nyelvi URL-ek), valódi 2FA-s belépés, éles `PLATFORM_ADMINS`, a jogi szövegek ügyvédi ellenőrzése, angol fordítás, a megőrzési parancs éles ütemezése.
+- **A tulajdonos feladata:** `docs/legal-todo.md` (szolgáltató adatai, adatfeldolgozók, ügyvédi ellenőrzés, angol szöveg).
+- **Következő:** 3. szakasz (katalógus, készlet, beszerzés).
+
 ### 2026-11-30, 2.1: nyelvi URL-ek a nyilvános oldalakon
 - Készült: a nyilvános oldalak (`/`, `/terms`, `/privacy`, `/dpa`) elérhetők `/{locale}` előtaggal is (`/hu`, `/en`, `/hu/terms`, …), a támogatott nyelvek a `config/locales.php` szerint; a `SetPublicLocale` middleware a kérés nyelvét állítja (a munkamenetre nem ír). Az útvonalnevek: `localized.home`, `localized.terms`, `localized.privacy`, `localized.dpa`; a gyökér alatti útvonalak változatlanul a felhasználó/bérlő nyelvét használják.
 - Döntés: a tartalom továbbra is fájlban él (`resources/legal/*`, `lang/*`), nincs CMS; a „szerkeszthető tartalom” a 2.0 architektúrájában a kiadással megy, admin felület nélkül.
