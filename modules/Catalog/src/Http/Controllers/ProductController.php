@@ -9,14 +9,17 @@ use FountainTrade\Catalog\Contracts\ProductType;
 use FountainTrade\Catalog\Events\ProductCreated;
 use FountainTrade\Catalog\Events\ProductDeleted;
 use FountainTrade\Catalog\Events\ProductUpdated;
+use FountainTrade\Catalog\Events\ProductVariantDeleted;
 use FountainTrade\Catalog\Http\Requests\StoreProductRequest;
 use FountainTrade\Catalog\Http\Requests\UpdateProductRequest;
 use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Models\ProductCategory;
+use FountainTrade\Catalog\Models\ProductVariant;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -143,18 +146,44 @@ final readonly class ProductController
         $sku = $product->sku;
         $name = $product->name;
         $type = $product->type;
+        $tenantId = $this->tenantId();
+        $actorId = $this->actorId($request);
+        $occurredAt = now()->toImmutable();
 
-        $product->delete();
+        $variantEvents = $product->variants()
+            ->orderBy('id')
+            ->get()
+            ->map(static fn (ProductVariant $variant): ProductVariantDeleted => new ProductVariantDeleted(
+                tenantId: $tenantId,
+                productId: $product->id,
+                variantId: $variant->id,
+                sku: $variant->sku,
+                name: $variant->name,
+                size: $variant->size,
+                color: $variant->color,
+                active: $variant->active,
+                actorId: $actorId,
+                occurredAt: $occurredAt,
+            ))
+            ->all();
+
+        DB::transaction(static function () use ($product): void {
+            $product->delete();
+        });
 
         event(new ProductDeleted(
-            tenantId: $this->tenantId(),
+            tenantId: $tenantId,
             productId: $productId,
             sku: $sku,
             name: $name,
             type: $type,
-            actorId: $this->actorId($request),
-            occurredAt: now()->toImmutable(),
+            actorId: $actorId,
+            occurredAt: $occurredAt,
         ));
+
+        foreach ($variantEvents as $variantEvent) {
+            event($variantEvent);
+        }
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json(['deleted' => true]);

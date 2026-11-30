@@ -8,6 +8,7 @@ use FountainTrade\Catalog\Contracts\ProductVariantCatalog;
 use FountainTrade\Catalog\Contracts\ProductVariantData;
 use FountainTrade\Catalog\Tests\Concerns\InteractsWithCatalogTenants;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -75,6 +76,13 @@ final class ProductVariantContractTest extends TestCase
         $this->assertNull($catalog->find(999999));
         $this->assertNull($catalog->findBySku('MISSING-VAR'));
         $this->assertSame([], $catalog->forProduct(999999));
+    }
+
+    public function test_the_contract_requires_a_tenant_context(): void
+    {
+        $this->expectException(MissingTenantContext::class);
+
+        $this->app->make(ProductVariantCatalog::class)->forProduct(1);
     }
 
     public function test_variant_sku_is_available_through_the_contract(): void

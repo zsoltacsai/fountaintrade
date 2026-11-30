@@ -19,10 +19,10 @@ A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alap
 - Kategóriák: `/app/catalog/categories` alatt tenant-scoped lista, létrehozás, módosítás és törlés; egy termék egy kategóriához tartozhat, törléskor kategória nélkül marad.
 - Termékváltozatok: `/app/catalog/products/{product}/variants` alatt a termék változatainak listája, létrehozása, módosítása és törlése; a változat a termékhez tartozik, bérlőn belül egyedi `sku`-val, opcionális mérettel és színnel. A termék típusát és alapadatait nem duplikálja.
 - Elfogadási feltételek (3.2): a bérlő csak a saját kategóriáit látja és kezeli (HTTP és összetett adatbázis FK); az azonos nevű kategória másik bérlőnél megengedett, azonos bérlőnél tiltott; a Tulajdonos és Vezető kezelheti, a Pénztáros és Könyvelő nem; a termékhez rendelés listában és szerződésben visszaolvasható; törlés után a termék kategória nélkül marad; minden kategória-módosítás auditált.
-- Elfogadási feltételek (3.3): a bérlő csak a saját termékeinek változatait látja és kezeli (HTTP és összetett adatbázis FK); a változat SKU-ja bérlőn belül egyedi, más bérlőnél ismételhető; a Tulajdonos és Vezető kezelheti, a Pénztáros és Könyvelő nem; a változat szerződésből és listából visszaolvasható; minden változat-módosítás auditált.
+- Elfogadási feltételek (3.3): a bérlő csak a saját termékeinek változatait látja és kezeli (HTTP és összetett adatbázis FK); a változat SKU-ja bérlőn belül egyedi, más bérlőnél ismételhető; a Tulajdonos és Vezető kezelheti, a Pénztáros és Könyvelő nem; a változat szerződésből és listából visszaolvasható; minden változat-módosítás auditált; a termék törlésekor minden változat `ProductVariantDeleted` eseménye és auditbejegyzése is elkészül.
 - Jogosultság: `catalog.products.view` és `catalog.products.manage` (Tulajdonos, Vezető), a termékekre, változatokra és kategóriákra együtt. A Pénztáros és a Könyvelő termékhozzáférése a POS, illetve a riportok szeletével jön.
 - Jogosultsági mátrix: mindkét jogosultsággal a Tulajdonos és a Vezető listázhat és kezelhet; a Pénztáros és a Könyvelő egyik műveletet sem végezheti. A HTTP-mátrix teszt a kategóriavégpontokon is ellenőrzi a szerepköröket.
-- Audit: a termékek létrehozása, módosítása és törlése `catalog.product.created` / `.updated` / `.deleted`, a változatoké `catalog.product_variant.created` / `.updated` / `.deleted` bejegyzést ír a Core audit naplójába (`RecordProductAudit`).
+- Audit: a termékek létrehozása, módosítása és törlése `catalog.product.created` / `.updated` / `.deleted`, a változatoké `catalog.product_variant.created` / `.updated` / `.deleted` bejegyzést ír a Core audit naplójába (`RecordProductAudit`). A termék törlése tranzakcióban fut; a termék- és a változat-események csak a sikeres commit után mennek ki, ezért rollback esetén nem keletkezik audit.
 
 ## Nyilvános szerződések (`src/Contracts`)
 
@@ -51,6 +51,7 @@ A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alap
 - `catalog_products` (`id`, `tenant_id` FK → `tenants` cascade, `sku`, `name`, `type`, `description` nullable, `active` alapból igaz, időbélyegek; egyedi: `tenant_id` + `sku`; index: `tenant_id` + `name`).
 - `catalog_categories` (`id`, `tenant_id` FK → `tenants` cascade, `name`; egyedi: `tenant_id` + `name`, valamint `tenant_id` + `id` a kompozit idegen kulcshoz; index: `tenant_id` + `created_at`). A `catalog_products` `(tenant_id, category_id)` nullable kompozit FK-val kapcsolódik, így adatbázis-szinten is csak azonos bérlő kategóriája rendelhető hozzá.
 - `catalog_product_variants` (`id`, `tenant_id` FK → `tenants` cascade, `product_id`, `sku`, `name`, `size` nullable, `color` nullable, `active` alapból igaz, időbélyegek; egyedi: `tenant_id` + `sku`; index: `tenant_id` + `product_id`). A `(tenant_id, product_id)` kompozit FK a `catalog_products` `(tenant_id, id)` egyedi kulcsára mutat, így adatbázis-szinten is csak azonos bérlő termékéhez tartozhat; a termék törléskor a változatai is törlődnek (cascade).
+- Migrációs sorrend: a `2026_11_30_140000` egyedi kulcsa a `2026_11_30_140100` kompozit FK előfeltétele. A migrációk csak a normál fordított sorrendben (140100 → 140000) göngyölhetők vissza; a 140000 önálló rollbackje a függő FK miatt nem támogatott használat.
 
 ## Nyitott feladatok
 
@@ -68,6 +69,11 @@ A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alap
 ## Átadási napló
 
 Újabb bejegyzés kerüljön legfelülre.
+
+### 2026-11-30, Claude, termékváltozatok QA-javítás
+- Készült: a termék törlése tranzakcióban fut, a `ProductDeleted` és minden változat `ProductVariantDeleted` eseménye csak sikeres commit után megy ki; a regressziós teszt az eseményeket és a változatonkénti auditot is ellenőrzi. Új tesztek: update-kori SKU-ütközés, idegen változat a saját termék útvonalán, bérlő-kontextus nélküli szerződés. Migrációs rollback-korlát dokumentálva.
+- Kipróbálva: fókuszált Catalog tesztek 82/335, teljes CI 913/4995, Pint, PHPStan, i18n, frontend; a host compat és a PR `CI Gate` a központi naplóban.
+- Következő: a PR `CI Gate`-je és QA-review, majd Inventory és Import.
 
 ### 2026-11-30, Claude, termékváltozatok (3.3)
 - Készült: `catalog_product_variants` tábla és kompozit termék-FK, `ProductVariant` modell, `ProductVariantCatalog`/`ProductVariantData`, változat-események és audit, termékhez kapcsolt változatkezelő oldal, terméklista változatszámmal, en/hu szövegek.

@@ -57,6 +57,31 @@ final class ProductVariantTenantIsolationTest extends TestCase
         $this->assertSame('Foreign variant', $unchanged->name);
     }
 
+    public function test_a_foreign_variant_cannot_be_used_under_an_own_product_route(): void
+    {
+        [$tenantA, $managerA] = $this->tenantWithMember(SystemRole::Manager);
+        [$tenantB] = $this->tenantWithMember(SystemRole::Manager);
+        $ownProduct = $this->createProduct($tenantA);
+        $foreignProduct = $this->createProduct($tenantB);
+        $foreignVariant = $this->createVariant($tenantB, $foreignProduct, ['name' => 'Foreign variant']);
+        $this->actAsTenant($tenantA);
+
+        $this->actingAs($managerA)
+            ->putJson(route('catalog.products.variants.update', ['product' => $ownProduct->id, 'variant' => $foreignVariant->id]), [
+                'sku' => 'HIJACKED',
+                'name' => 'Hijacked',
+            ])
+            ->assertNotFound();
+
+        $this->actingAs($managerA)
+            ->deleteJson(route('catalog.products.variants.destroy', ['product' => $ownProduct->id, 'variant' => $foreignVariant->id]))
+            ->assertNotFound();
+
+        $unchanged = ProductVariant::forTenant($tenantB, fn (): ProductVariant => ProductVariant::query()->findOrFail($foreignVariant->id));
+
+        $this->assertSame('Foreign variant', $unchanged->name);
+    }
+
     public function test_the_variant_contract_is_scoped_to_the_current_tenant(): void
     {
         [$tenantA] = $this->tenantWithMember(SystemRole::Manager);

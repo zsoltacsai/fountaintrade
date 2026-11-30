@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace FountainTrade\Catalog\Tests\Variants;
 
+use FountainTrade\Catalog\Events\ProductDeleted;
+use FountainTrade\Catalog\Events\ProductVariantDeleted;
 use FountainTrade\Catalog\Models\ProductVariant;
 use FountainTrade\Catalog\Tests\Concerns\InteractsWithCatalogTenants;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -190,18 +193,66 @@ final class ProductVariantManagementTest extends TestCase
         ]);
     }
 
-    public function test_deleting_a_product_deletes_its_variants(): void
+    public function test_deleting_a_product_deletes_its_variants_with_events_and_audit(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $product = $this->createProduct($tenantId);
-        $variant = $this->createVariant($tenantId, $product);
+        $first = $this->createVariant($tenantId, $product, ['name' => 'First']);
+        $second = $this->createVariant($tenantId, $product, ['name' => 'Second']);
         $this->actAsTenant($tenantId);
+
+        $deletedProductIds = [];
+        $deletedVariantIds = [];
+
+        Event::listen(ProductDeleted::class, static function (ProductDeleted $event) use (&$deletedProductIds): void {
+            $deletedProductIds[] = $event->productId;
+        });
+        Event::listen(ProductVariantDeleted::class, static function (ProductVariantDeleted $event) use (&$deletedVariantIds): void {
+            $deletedVariantIds[] = $event->variantId;
+        });
 
         $this->actingAs($manager)
             ->delete(route('catalog.products.destroy', ['product' => $product->id]))
             ->assertRedirect(route('catalog.products.index'));
 
-        $this->assertNull(ProductVariant::withoutTenantScope()->find($variant->id));
+        $this->assertSame([$product->id], $deletedProductIds);
+        $this->assertSame([$first->id, $second->id], $deletedVariantIds);
+        $this->assertNull(ProductVariant::withoutTenantScope()->find($first->id));
+        $this->assertNull(ProductVariant::withoutTenantScope()->find($second->id));
+
+        $this->assertDatabaseHas('core_audit_logs', [
+            'action' => 'catalog.product.deleted',
+            'tenant_id' => $tenantId,
+            'subject_id' => $product->id,
+            'actor_id' => $manager->id,
+        ]);
+
+        foreach ([$first, $second] as $variant) {
+            $this->assertDatabaseHas('core_audit_logs', [
+                'action' => 'catalog.product_variant.deleted',
+                'tenant_id' => $tenantId,
+                'subject_type' => 'catalog_product_variant',
+                'subject_id' => $variant->id,
+                'actor_id' => $manager->id,
+            ]);
+        }
+    }
+
+    public function test_updating_a_variant_to_an_existing_sku_is_rejected(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $product = $this->createProduct($tenantId);
+        $first = $this->createVariant($tenantId, $product, ['sku' => 'FIRST']);
+        $second = $this->createVariant($tenantId, $product, ['sku' => 'SECOND']);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)
+            ->put(route('catalog.products.variants.update', ['product' => $product->id, 'variant' => $second->id]), $this->payload([
+                'sku' => $first->sku,
+            ]))
+            ->assertSessionHasErrors('sku');
+
+        $this->assertSame('SECOND', $second->refresh()->sku);
     }
 
     public function test_a_variant_cannot_be_changed_through_another_product(): void
