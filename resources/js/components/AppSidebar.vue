@@ -6,6 +6,7 @@ import {
     LayoutGrid,
     MailPlus,
     Package,
+    Tags,
     ShieldCheck,
 } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
@@ -46,6 +47,12 @@ const mainNavItems = computed<NavItem[]>(() => [
         title: 'catalog::products.nav',
         href: productsIndex(),
         icon: Package,
+        permission: 'catalog.products.view',
+    },
+    {
+        title: 'catalog::products.categories.nav',
+        href: '/app/catalog/categories',
+        icon: Tags,
         permission: 'catalog.products.view',
     },
     {

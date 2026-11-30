@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace FountainTrade\Catalog\Tests\Authorization;
 
-use FountainTrade\Catalog\Contracts\ProductType;
 use FountainTrade\Catalog\Tests\Concerns\InteractsWithCatalogTenants;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,14 +20,15 @@ final class PermissionMatrixTest extends TestCase
      */
     public static function cells(): iterable
     {
-        yield 'catalog.products.view owner' => ['catalog.products.view', SystemRole::Owner, true];
-        yield 'catalog.products.view manager' => ['catalog.products.view', SystemRole::Manager, true];
-        yield 'catalog.products.view cashier' => ['catalog.products.view', SystemRole::Cashier, false];
-        yield 'catalog.products.view accountant' => ['catalog.products.view', SystemRole::Accountant, false];
-        yield 'catalog.products.manage owner' => ['catalog.products.manage', SystemRole::Owner, true];
-        yield 'catalog.products.manage manager' => ['catalog.products.manage', SystemRole::Manager, true];
-        yield 'catalog.products.manage cashier' => ['catalog.products.manage', SystemRole::Cashier, false];
-        yield 'catalog.products.manage accountant' => ['catalog.products.manage', SystemRole::Accountant, false];
+        foreach ([
+            [SystemRole::Owner, true],
+            [SystemRole::Manager, true],
+            [SystemRole::Cashier, false],
+            [SystemRole::Accountant, false],
+        ] as [$role, $allowed]) {
+            yield "catalog.products.view {$role->value}" => ['catalog.products.view', $role, $allowed];
+            yield "catalog.products.manage {$role->value}" => ['catalog.products.manage', $role, $allowed];
+        }
     }
 
     #[DataProvider('cells')]
@@ -38,12 +38,9 @@ final class PermissionMatrixTest extends TestCase
         $this->actAsTenant($tenantId);
 
         $response = $permission === 'catalog.products.view'
-            ? $this->actingAs($user)->getJson(route('catalog.products.index'))
-            : $this->actingAs($user)->postJson(route('catalog.products.store'), [
-                'sku' => 'MATRIX-'.bin2hex(random_bytes(4)),
-                'name' => 'Matrix product',
-                'type' => ProductType::FinishedGood->value,
-                'active' => true,
+            ? $this->actingAs($user)->getJson(route('catalog.categories.index'))
+            : $this->actingAs($user)->postJson(route('catalog.categories.store'), [
+                'name' => 'Matrix category',
             ]);
 
         if ($allowed) {

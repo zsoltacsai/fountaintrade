@@ -38,5 +38,5 @@ A feature flag kezelése (`ft:flag:*`) platform-szintű, ezért nem bérlői jog
 
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
 |---|---|---|---|---|---|
-| `catalog.products.view` | ✓ | ✓ | – | – | a terméklista és az egyes termékek megnyitása |
-| `catalog.products.manage` | ✓ | ✓ | – | – | termék létrehozása, módosítása és törlése |
+| `catalog.products.view` | ✓ | ✓ | – | – | termék- és kategórialista megtekintése |
+| `catalog.products.manage` | ✓ | ✓ | – | – | termék és kategória létrehozása, módosítása és törlése |

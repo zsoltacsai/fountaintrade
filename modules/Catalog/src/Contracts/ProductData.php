@@ -14,5 +14,6 @@ final readonly class ProductData
         public ProductType $type,
         public ?string $description,
         public bool $active,
+        public ?int $categoryId = null,
     ) {}
 }

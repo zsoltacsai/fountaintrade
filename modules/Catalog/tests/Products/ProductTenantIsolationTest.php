@@ -7,6 +7,7 @@ namespace FountainTrade\Catalog\Tests\Products;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductType;
 use FountainTrade\Catalog\Models\Product;
+use FountainTrade\Catalog\Models\ProductCategory;
 use FountainTrade\Catalog\Tests\Concerns\InteractsWithCatalogTenants;
 use FountainTrade\Catalog\Tests\Fixtures\ProductCountJob;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
@@ -68,13 +69,14 @@ final class ProductTenantIsolationTest extends TestCase
     {
         [$tenantA] = $this->tenantWithMember(SystemRole::Manager);
         [$tenantB] = $this->tenantWithMember(SystemRole::Manager);
-        $own = $this->createProduct($tenantA, ['sku' => 'ALPHA-1']);
+        $category = $this->createCategory($tenantA, 'Coffee');
+        $own = $this->createProduct($tenantA, ['sku' => 'ALPHA-1', 'category_id' => $category->id]);
         $foreign = $this->createProduct($tenantB, ['sku' => 'BETA-1']);
 
         $this->actAsTenant($tenantA);
         $catalog = $this->app->make(ProductCatalog::class);
 
-        $this->assertNotNull($catalog->find($own->id));
+        $this->assertSame($category->id, $catalog->find($own->id)?->categoryId);
         $this->assertNotNull($catalog->findBySku('ALPHA-1'));
         $this->assertNull($catalog->find($foreign->id));
         $this->assertNull($catalog->findBySku('BETA-1'));

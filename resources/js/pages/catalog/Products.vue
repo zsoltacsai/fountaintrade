@@ -25,14 +25,22 @@ type ProductItem = {
     name: string;
     type: string;
     type_label: string;
+    category_id: number | null;
+    category_name: string | null;
     description: string | null;
     active: boolean;
     updated_at: string | null;
 };
 
+type ProductCategoryOption = {
+    id: number;
+    name: string;
+};
+
 const props = defineProps<{
     products: ProductItem[];
     types: ProductTypeOption[];
+    categories: ProductCategoryOption[];
     canManage: boolean;
 }>();
 
@@ -44,6 +52,7 @@ const createForm = useForm({
     sku: '',
     name: '',
     type: props.types[0]?.value ?? 'finished_good',
+    category_id: null as number | null,
     description: '',
     active: true,
 });
@@ -52,6 +61,7 @@ const editForm = useForm({
     sku: '',
     name: '',
     type: props.types[0]?.value ?? 'finished_good',
+    category_id: null as number | null,
     description: '',
     active: true,
 });
@@ -61,6 +71,7 @@ const submitCreate = (): void => {
         preserveScroll: true,
         onSuccess: () => {
             createForm.reset('sku', 'name', 'description');
+            createForm.category_id = null;
         },
     });
 };
@@ -71,6 +82,7 @@ const startEdit = (product: ProductItem): void => {
     editForm.sku = product.sku;
     editForm.name = product.name;
     editForm.type = product.type;
+    editForm.category_id = product.category_id;
     editForm.description = product.description ?? '';
     editForm.active = product.active;
 };
@@ -183,6 +195,29 @@ const removeProduct = (product: ProductItem): void => {
                 <InputError :message="createForm.errors.description" />
             </div>
 
+            <div class="grid gap-2">
+                <Label for="product-category">{{
+                    t('catalog::products.categories.title')
+                }}</Label>
+                <select
+                    id="product-category"
+                    v-model="createForm.category_id"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                    <option :value="null">
+                        {{ t('catalog::products.categories.uncategorized') }}
+                    </option>
+                    <option
+                        v-for="category in categories"
+                        :key="category.id"
+                        :value="category.id"
+                    >
+                        {{ category.name }}
+                    </option>
+                </select>
+                <InputError :message="createForm.errors.category_id" />
+            </div>
+
             <div class="grid gap-1">
                 <label class="flex items-center gap-2 text-sm">
                     <input
@@ -261,6 +296,29 @@ const removeProduct = (product: ProductItem): void => {
                 <InputError :message="editForm.errors.description" />
             </div>
 
+            <div class="grid gap-2">
+                <Label for="edit-product-category">{{
+                    t('catalog::products.categories.title')
+                }}</Label>
+                <select
+                    id="edit-product-category"
+                    v-model="editForm.category_id"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                    <option :value="null">
+                        {{ t('catalog::products.categories.uncategorized') }}
+                    </option>
+                    <option
+                        v-for="category in categories"
+                        :key="category.id"
+                        :value="category.id"
+                    >
+                        {{ category.name }}
+                    </option>
+                </select>
+                <InputError :message="editForm.errors.category_id" />
+            </div>
+
             <label class="flex items-center gap-2 text-sm">
                 <input
                     v-model="editForm.active"
@@ -299,6 +357,9 @@ const removeProduct = (product: ProductItem): void => {
                         <th class="p-3 font-medium">
                             {{ t('catalog::products.form.type') }}
                         </th>
+                        <th class="p-3 font-medium">
+                            {{ t('catalog::products.categories.title') }}
+                        </th>
                         <th
                             v-if="canManage"
                             class="p-3 text-right font-medium"
@@ -334,6 +395,12 @@ const removeProduct = (product: ProductItem): void => {
                                 {{ t('catalog::products.inactive') }}
                             </span>
                         </td>
+                        <td class="p-3 text-muted-foreground">
+                            {{
+                                product.category_name ??
+                                t('catalog::products.categories.uncategorized')
+                            }}
+                        </td>
                         <td v-if="canManage" class="p-3 text-right">
                             <div class="flex justify-end gap-2">
                                 <Button
@@ -357,7 +424,7 @@ const removeProduct = (product: ProductItem): void => {
                     </tr>
                     <tr v-if="products.length === 0">
                         <td
-                            :colspan="canManage ? 4 : 3"
+                            :colspan="canManage ? 5 : 4"
                             class="p-6 text-center text-muted-foreground"
                         >
                             {{ t('catalog::products.empty') }}

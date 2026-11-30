@@ -12,6 +12,7 @@ use FountainTrade\Catalog\Events\ProductUpdated;
 use FountainTrade\Catalog\Http\Requests\StoreProductRequest;
 use FountainTrade\Catalog\Http\Requests\UpdateProductRequest;
 use FountainTrade\Catalog\Models\Product;
+use FountainTrade\Catalog\Models\ProductCategory;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -27,6 +28,7 @@ final readonly class ProductController
         Gate::authorize('catalog.products.view');
 
         $products = Product::query()
+            ->with('category')
             ->orderBy('name')
             ->orderBy('id')
             ->get()
@@ -35,14 +37,16 @@ final readonly class ProductController
             ->all();
 
         $types = self::typeOptions();
+        $categories = ProductCategory::query()->orderBy('name')->get(['id', 'name']);
 
         if ($request->wantsJson() && ! $request->inertia()) {
-            return response()->json(['products' => $products, 'types' => $types]);
+            return response()->json(['products' => $products, 'types' => $types, 'categories' => $categories]);
         }
 
         return Inertia::render('catalog/Products', [
             'products' => $products,
             'types' => $types,
+            'categories' => $categories,
             'canManage' => Gate::allows('catalog.products.manage'),
         ]);
     }
@@ -51,16 +55,19 @@ final readonly class ProductController
     {
         Gate::authorize('catalog.products.manage');
 
-        /** @var array{sku: string, name: string, type: string, description?: string|null, active?: bool} $validated */
+        /** @var array{sku: string, name: string, type: string, category_id?: int|null, description?: string|null, active?: bool} $validated */
         $validated = $request->validated();
 
         $product = Product::query()->create([
             'sku' => $validated['sku'],
             'name' => $validated['name'],
             'type' => ProductType::from($validated['type']),
+            'category_id' => $validated['category_id'] ?? null,
             'description' => $validated['description'] ?? null,
             'active' => $validated['active'] ?? true,
         ]);
+
+        $product->load('category');
 
         event(new ProductCreated(
             tenantId: $this->tenantId(),
@@ -85,7 +92,7 @@ final readonly class ProductController
     {
         Gate::authorize('catalog.products.manage');
 
-        /** @var array{sku: string, name: string, type: string, description?: string|null, active?: bool} $validated */
+        /** @var array{sku: string, name: string, type: string, category_id?: int|null, description?: string|null, active?: bool} $validated */
         $validated = $request->validated();
 
         $product->fill([
@@ -95,11 +102,16 @@ final readonly class ProductController
             'description' => $validated['description'] ?? null,
         ]);
 
+        if (array_key_exists('category_id', $validated)) {
+            $product->category_id = $validated['category_id'];
+        }
+
         if (array_key_exists('active', $validated)) {
             $product->active = $validated['active'];
         }
 
         $product->save();
+        $product->load('category');
 
         event(new ProductUpdated(
             tenantId: $this->tenantId(),
@@ -151,7 +163,7 @@ final readonly class ProductController
     }
 
     /**
-     * @return array{id: int, sku: string, name: string, type: string, type_label: string, description: string|null, active: bool, updated_at: string|null}
+     * @return array{id: int, sku: string, name: string, type: string, type_label: string, category_id: int|null, category_name: string|null, description: string|null, active: bool, updated_at: string|null}
      */
     private static function serialize(Product $product): array
     {
@@ -161,6 +173,8 @@ final readonly class ProductController
             'name' => $product->name,
             'type' => $product->type->value,
             'type_label' => $product->type->label(),
+            'category_id' => $product->category_id,
+            'category_name' => $product->category?->name,
             'description' => $product->description,
             'active' => $product->active,
             'updated_at' => $product->updated_at?->toIso8601String(),

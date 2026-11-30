@@ -7,6 +7,7 @@ namespace FountainTrade\Catalog\Tests\Concerns;
 use App\Models\User;
 use FountainTrade\Catalog\Contracts\ProductType;
 use FountainTrade\Catalog\Models\Product;
+use FountainTrade\Catalog\Models\ProductCategory;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
@@ -85,5 +86,12 @@ trait InteractsWithCatalogTenants
             'description' => null,
             'active' => true,
         ], $attributes)));
+    }
+
+    protected function createCategory(int $tenantId, string $name = 'Coffee'): ProductCategory
+    {
+        return ProductCategory::forTenant($tenantId, static fn (): ProductCategory => ProductCategory::query()->create([
+            'name' => $name,
+        ]));
     }
 }

@@ -9,6 +9,7 @@ use FountainTrade\Catalog\Contracts\ProductType;
 use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -19,15 +20,28 @@ use Illuminate\Support\Carbon;
  * @property ProductType $type
  * @property string|null $description
  * @property bool $active
+ * @property int|null $category_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read ProductCategory|null $category
  */
-#[Fillable(['sku', 'name', 'type', 'description', 'active'])]
+#[Fillable(['sku', 'name', 'type', 'description', 'active', 'category_id'])]
 final class Product extends Model
 {
     use BelongsToTenant;
 
     protected $table = 'catalog_products';
+
+    protected static function booted(): void
+    {
+        self::saving(static function (self $product): void {
+            $categoryId = $product->category_id;
+
+            if ($categoryId !== null) {
+                ProductCategory::query()->findOrFail($categoryId);
+            }
+        });
+    }
 
     /**
      * @return array<string, string>
@@ -50,6 +64,15 @@ final class Product extends Model
             type: $this->type,
             description: $this->description,
             active: $this->active,
+            categoryId: $this->category_id,
         );
+    }
+
+    /**
+     * @return BelongsTo<ProductCategory, $this>
+     */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(ProductCategory::class, 'category_id');
     }
 }

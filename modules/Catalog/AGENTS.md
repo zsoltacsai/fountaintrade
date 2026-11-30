@@ -16,13 +16,16 @@ A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alap
 - Termékváz (3.1): `catalog_products` tábla (`tenant_id` idegen kulcs, bérlőn belüli egyedi `sku`, `name`, `type`, `description`, `active`), `Models\Product` a `BelongsToTenant` traittal.
 - Terméktípus: `Contracts\ProductType` (`raw_material`, `semi_finished`, `finished_good`), a modul `lang/{en,hu}/products.php` felirataival.
 - Termékkezelés: `/app/catalog/products` alatt lista és űrlap (Inertia `catalog/Products`), létrehozás, módosítás, törlés; JSON-válasz is (`Accept: application/json`).
+- Kategóriák: `/app/catalog/categories` alatt tenant-scoped lista, létrehozás, módosítás és törlés; egy termék egy kategóriához tartozhat, törléskor kategória nélkül marad.
+- Elfogadási feltételek (3.2): a bérlő csak a saját kategóriáit látja és kezeli (HTTP és összetett adatbázis FK); az azonos nevű kategória másik bérlőnél megengedett, azonos bérlőnél tiltott; a Tulajdonos és Vezető kezelheti, a Pénztáros és Könyvelő nem; a termékhez rendelés listában és szerződésben visszaolvasható; törlés után a termék kategória nélkül marad; minden kategória-módosítás auditált.
 - Jogosultság: `catalog.products.view` és `catalog.products.manage` (Tulajdonos, Vezető). A Pénztáros és a Könyvelő termékhozzáférése a POS, illetve a riportok szeletével jön.
+- Jogosultsági mátrix: mindkét jogosultsággal a Tulajdonos és a Vezető listázhat és kezelhet; a Pénztáros és a Könyvelő egyik műveletet sem végezheti. A HTTP-mátrix teszt a kategóriavégpontokon is ellenőrzi a szerepköröket.
 - Audit: a létrehozás, módosítás és törlés `catalog.product.created` / `.updated` / `.deleted` bejegyzést ír a Core audit naplójába (`RecordProductAudit`).
 
 ## Nyilvános szerződések (`src/Contracts`)
 
 - `Contracts\ProductCatalog`: `find(int|string $id): ?ProductData`, `findBySku(string $sku): ?ProductData`; mindig az aktuális bérlőre szűrve, bérlő-kontextus nélkül `MissingTenantContext`.
-- `Contracts\ProductData`: `id`, `tenantId`, `sku`, `name`, `type`, `description`, `active`.
+- `Contracts\ProductData`: `id`, `tenantId`, `sku`, `name`, `type`, `description`, `active`, `categoryId`.
 - `Contracts\ProductType`: `RawMaterial`, `SemiFinished`, `FinishedGood`; `label()` a fordítási kulcsot oldja fel.
 
 ## Kiadott események
@@ -41,10 +44,11 @@ A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alap
 
 - Előtag: `catalog_`.
 - `catalog_products` (`id`, `tenant_id` FK → `tenants` cascade, `sku`, `name`, `type`, `description` nullable, `active` alapból igaz, időbélyegek; egyedi: `tenant_id` + `sku`; index: `tenant_id` + `name`).
+- `catalog_categories` (`id`, `tenant_id` FK → `tenants` cascade, `name`; egyedi: `tenant_id` + `name`, valamint `tenant_id` + `id` a kompozit idegen kulcshoz; index: `tenant_id` + `created_at`). A `catalog_products` `(tenant_id, category_id)` nullable kompozit FK-val kapcsolódik, így adatbázis-szinten is csak azonos bérlő kategóriája rendelhető hozzá.
 
 ## Nyitott feladatok
 
-- Termékváltozatok, kategóriák, márkák, kép, ártörténet és ár-validáció (a terv 3. és 5. pontja).
+- Termékváltozatok, márkák, kép, ártörténet és ár-validáció (a terv 3. és 5. pontja).
 - Vonalkód (EAN-13) és címkenyomtatás (Labels almodul).
 - Keresés és lapozás a terméklistán; a mostani lista a bérlő összes termékét egyszerre tölti be.
 - Törölt termék megőrzése (soft delete) és a hivatkozó modulok (készlet, eladás) viselkedése; most a törlés végleges.
@@ -58,6 +62,12 @@ A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alap
 ## Átadási napló
 
 Újabb bejegyzés kerüljön legfelülre.
+
+### 2026-11-30, Codex, termékkategóriák (3.2)
+- Készült: tenant-scoped kategória-törzs és termék-hozzárendelés; kategórialista, létrehozás, szerkesztés, törlés; kategóriaaudit; magyar és angol felület; izolációs és kezelési tesztek.
+- Döntés: a kezdeti modellben egy termék egy kategóriába kerül; a kategóriák laposak. Törléskor a termék megmarad, kategória nélkül.
+- Kipróbálva: még nincs. A helyi Linux-környezetben a Docker socket nem hozzáférhető; a B16-os futtatás a commit/push után következik.
+- Következő: B16-os Docker CI, hibajavítás, utána a termékváltozatok szelete.
 
 ### 2026-11-30, Claude, Catalog: termékváz (3.1)
 - Készült: lásd „Jelenlegi állapot”, „Nyilvános szerződések”, „Kiadott események”, „Táblák”; migráció `2026_11_30_120000_create_catalog_products_table` (expand); a gyökér `composer.json` path-csomagja és `autoload-dev` névtere; `docs/permissions.md` `## catalog` szakasz; a menüpont.
