@@ -8,6 +8,7 @@ use App\Models\User;
 use FountainTrade\Catalog\Contracts\ProductType;
 use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Models\ProductCategory;
+use FountainTrade\Catalog\Models\ProductVariant;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
@@ -93,5 +94,20 @@ trait InteractsWithCatalogTenants
         return ProductCategory::forTenant($tenantId, static fn (): ProductCategory => ProductCategory::query()->create([
             'name' => $name,
         ]));
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function createVariant(int $tenantId, Product $product, array $attributes = []): ProductVariant
+    {
+        return ProductVariant::forTenant($tenantId, static fn (): ProductVariant => ProductVariant::query()->create(array_merge([
+            'product_id' => $product->id,
+            'sku' => 'VAR-'.bin2hex(random_bytes(4)),
+            'name' => 'Default variant',
+            'size' => null,
+            'color' => null,
+            'active' => true,
+        ], $attributes)));
     }
 }

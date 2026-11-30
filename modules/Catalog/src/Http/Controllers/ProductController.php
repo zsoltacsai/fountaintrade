@@ -29,6 +29,7 @@ final readonly class ProductController
 
         $products = Product::query()
             ->with('category')
+            ->withCount('variants')
             ->orderBy('name')
             ->orderBy('id')
             ->get()
@@ -68,6 +69,7 @@ final readonly class ProductController
         ]);
 
         $product->load('category');
+        $product->loadCount('variants');
 
         event(new ProductCreated(
             tenantId: $this->tenantId(),
@@ -112,6 +114,7 @@ final readonly class ProductController
 
         $product->save();
         $product->load('category');
+        $product->loadCount('variants');
 
         event(new ProductUpdated(
             tenantId: $this->tenantId(),
@@ -163,7 +166,7 @@ final readonly class ProductController
     }
 
     /**
-     * @return array{id: int, sku: string, name: string, type: string, type_label: string, category_id: int|null, category_name: string|null, description: string|null, active: bool, updated_at: string|null}
+     * @return array{id: int, sku: string, name: string, type: string, type_label: string, category_id: int|null, category_name: string|null, description: string|null, active: bool, variants_count: int, updated_at: string|null}
      */
     private static function serialize(Product $product): array
     {
@@ -177,6 +180,7 @@ final readonly class ProductController
             'category_name' => $product->category?->name,
             'description' => $product->description,
             'active' => $product->active,
+            'variants_count' => $product->variants_count,
             'updated_at' => $product->updated_at?->toIso8601String(),
         ];
     }

@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace FountainTrade\Catalog\Providers;
 
 use FountainTrade\Catalog\Catalog\EloquentProductCatalog;
+use FountainTrade\Catalog\Catalog\EloquentProductVariantCatalog;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
+use FountainTrade\Catalog\Contracts\ProductVariantCatalog;
 use FountainTrade\Catalog\Events\ProductCreated;
 use FountainTrade\Catalog\Events\ProductDeleted;
 use FountainTrade\Catalog\Events\ProductUpdated;
+use FountainTrade\Catalog\Events\ProductVariantCreated;
+use FountainTrade\Catalog\Events\ProductVariantDeleted;
+use FountainTrade\Catalog\Events\ProductVariantUpdated;
 use FountainTrade\Catalog\Listeners\RecordProductAudit;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -18,6 +23,7 @@ final class CatalogServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(ProductCatalog::class, EloquentProductCatalog::class);
+        $this->app->singleton(ProductVariantCatalog::class, EloquentProductVariantCatalog::class);
     }
 
     public function boot(): void
@@ -30,6 +36,9 @@ final class CatalogServiceProvider extends ServiceProvider
             ProductCreated::class,
             ProductUpdated::class,
             ProductDeleted::class,
+            ProductVariantCreated::class,
+            ProductVariantUpdated::class,
+            ProductVariantDeleted::class,
         ], RecordProductAudit::class);
     }
 }
