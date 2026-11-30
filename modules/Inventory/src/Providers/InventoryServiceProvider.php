@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Inventory\Providers;
+
+use FountainTrade\Inventory\Contracts\LocationDirectory;
+use FountainTrade\Inventory\Contracts\StockLedger;
+use FountainTrade\Inventory\Events\LocationCreated;
+use FountainTrade\Inventory\Events\LocationDeleted;
+use FountainTrade\Inventory\Events\LocationUpdated;
+use FountainTrade\Inventory\Events\StockChanged;
+use FountainTrade\Inventory\Listeners\RecordInventoryAudit;
+use FountainTrade\Inventory\Services\EloquentLocationDirectory;
+use FountainTrade\Inventory\Services\EloquentStockLedger;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\ServiceProvider;
+
+final class InventoryServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->singleton(LocationDirectory::class, EloquentLocationDirectory::class);
+        $this->app->singleton(StockLedger::class, EloquentStockLedger::class);
+    }
+
+    public function boot(): void
+    {
+        $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
+        $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
+        $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'inventory');
+
+        Event::listen([
+            LocationCreated::class,
+            LocationUpdated::class,
+            LocationDeleted::class,
+            StockChanged::class,
+        ], RecordInventoryAudit::class);
+    }
+}

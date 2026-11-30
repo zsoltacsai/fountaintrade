@@ -1,0 +1,198 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Inventory\Services;
+
+use Carbon\CarbonImmutable;
+use FountainTrade\Catalog\Contracts\ProductCatalog;
+use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Inventory\Contracts\InsufficientStock;
+use FountainTrade\Inventory\Contracts\InvalidStockMovement;
+use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
+use FountainTrade\Inventory\Contracts\StockLedger;
+use FountainTrade\Inventory\Contracts\StockLevelData;
+use FountainTrade\Inventory\Contracts\StockMovementData;
+use FountainTrade\Inventory\Contracts\StockMovementInput;
+use FountainTrade\Inventory\Contracts\StockMovementReason;
+use FountainTrade\Inventory\Events\StockChanged;
+use FountainTrade\Inventory\Models\Location;
+use FountainTrade\Inventory\Models\StockLevel;
+use FountainTrade\Inventory\Models\StockMovement;
+use Illuminate\Support\Facades\DB;
+
+final readonly class EloquentStockLedger implements StockLedger
+{
+    public function __construct(private ProductCatalog $products) {}
+
+    public function level(int|string $locationId, int|string $productId): ?StockLevelData
+    {
+        return StockLevel::query()
+            ->where('location_id', $locationId)
+            ->where('product_id', $productId)
+            ->first()
+            ?->toData();
+    }
+
+    public function levelsAt(int|string $locationId): array
+    {
+        return array_values(StockLevel::query()
+            ->where('location_id', $locationId)
+            ->orderBy('product_id')
+            ->get()
+            ->map(static fn (StockLevel $level): StockLevelData => $level->toData())
+            ->all());
+    }
+
+    public function history(int|string $locationId, int|string $productId, int $limit = 20): array
+    {
+        return array_values(StockMovement::query()
+            ->where('location_id', $locationId)
+            ->where('product_id', $productId)
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get()
+            ->map(static fn (StockMovement $movement): StockMovementData => $movement->toData())
+            ->all());
+    }
+
+    public function record(StockMovementInput $movement): StockMovementData
+    {
+        $delta = Quantity::toMillis($movement->quantity);
+        $this->assertReasonMatchesQuantity($movement->reason, $delta, $movement->quantity);
+
+        if ($this->products->find($movement->productId) === null) {
+            throw ProductNotInCatalog::forProduct($movement->productId);
+        }
+
+        $tenantId = $this->tenantId();
+        $connection = DB::connection();
+
+        return $connection->transaction(function () use ($movement, $delta, $tenantId): StockMovementData {
+            $location = Location::query()->findOrFail($movement->locationId);
+            $recordedAt = now();
+
+            DB::table('inventory_stock_levels')->insertOrIgnore([
+                'tenant_id' => $tenantId,
+                'location_id' => $location->id,
+                'product_id' => $movement->productId,
+                'quantity' => Quantity::fromMillis(0),
+                'created_at' => $recordedAt,
+                'updated_at' => $recordedAt,
+            ]);
+
+            $level = StockLevel::query()
+                ->where('location_id', $location->id)
+                ->where('product_id', $movement->productId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $before = Quantity::toMillis($level->quantity);
+            $after = $before + $delta;
+
+            if ($after < 0) {
+                throw InsufficientStock::forLevel(
+                    locationId: $location->id,
+                    productId: $movement->productId,
+                    available: Quantity::fromMillis($before),
+                    requested: $movement->quantity,
+                );
+            }
+
+            $level->quantity = Quantity::fromMillis($after);
+            $level->save();
+
+            $entry = StockMovement::query()->create([
+                'location_id' => $location->id,
+                'product_id' => $movement->productId,
+                'quantity' => Quantity::fromMillis($delta),
+                'reason' => $movement->reason,
+                'note' => $movement->note,
+                'actor_id' => $movement->actorId,
+            ]);
+
+            $occurredAt = ($entry->created_at ?? $recordedAt)->toImmutable();
+
+            $this->dispatchAfterCommit(
+                tenantId: $tenantId,
+                locationId: $location->id,
+                productId: $movement->productId,
+                movementId: $entry->id,
+                before: $before,
+                after: $after,
+                delta: $delta,
+                reason: $movement->reason,
+                actorId: $movement->actorId,
+                occurredAt: $occurredAt,
+            );
+
+            return $entry->toData();
+        });
+    }
+
+    private function assertReasonMatchesQuantity(StockMovementReason $reason, int $delta, string $quantity): void
+    {
+        if ($delta === 0) {
+            throw InvalidStockMovement::zeroQuantity();
+        }
+
+        if ($reason === StockMovementReason::Receipt && $delta < 0) {
+            throw InvalidStockMovement::wrongDirection($reason, $quantity);
+        }
+
+        if ($reason === StockMovementReason::Issue && $delta > 0) {
+            throw InvalidStockMovement::wrongDirection($reason, $quantity);
+        }
+    }
+
+    private function dispatchAfterCommit(
+        int $tenantId,
+        int $locationId,
+        int $productId,
+        int $movementId,
+        int $before,
+        int $after,
+        int $delta,
+        StockMovementReason $reason,
+        ?int $actorId,
+        CarbonImmutable $occurredAt,
+    ): void {
+        DB::connection()->afterCommit(static function () use (
+            $tenantId,
+            $locationId,
+            $productId,
+            $movementId,
+            $before,
+            $after,
+            $delta,
+            $reason,
+            $actorId,
+            $occurredAt,
+        ): void {
+            event(new StockChanged(
+                tenantId: $tenantId,
+                locationId: $locationId,
+                productId: $productId,
+                movementId: $movementId,
+                quantityBefore: Quantity::fromMillis($before),
+                quantityAfter: Quantity::fromMillis($after),
+                quantityDelta: Quantity::fromMillis($delta),
+                reason: $reason,
+                actorId: $actorId,
+                occurredAt: $occurredAt,
+            ));
+        });
+    }
+
+    private function tenantId(): int
+    {
+        $tenantId = app(TenantContext::class)->currentTenantId();
+
+        if ($tenantId === null || $tenantId === '') {
+            throw MissingTenantContext::forModel(StockLevel::class);
+        }
+
+        return (int) $tenantId;
+    }
+}

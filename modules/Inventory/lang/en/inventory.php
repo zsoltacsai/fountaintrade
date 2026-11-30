@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'locations' => [
+        'nav' => 'Locations',
+        'title' => 'Locations',
+        'description' => 'The shops and warehouses where stock is kept.',
+        'created' => 'Location :name created.',
+        'updated' => 'Location :name updated.',
+        'deleted' => 'Location :name deleted.',
+        'empty' => 'There are no locations yet. Add the first one above.',
+        'inactive' => 'Inactive',
+        'delete_confirm' => 'Are you sure you want to delete :name?',
+        'errors' => [
+            'has_movements' => 'A location with stock movements cannot be deleted. Deactivate it instead.',
+        ],
+        'form' => [
+            'code' => 'Code',
+            'code_placeholder' => 'e.g. BUD-01',
+            'name' => 'Name',
+            'name_placeholder' => 'e.g. Main street shop',
+            'address_line1' => 'Address',
+            'address_line1_placeholder' => 'Street and number',
+            'address_line2' => 'Address line 2',
+            'city' => 'City',
+            'postal_code' => 'Postal code',
+            'active' => 'Active',
+            'active_help' => 'Only active locations appear in stock lists and in sales.',
+            'create' => 'Add location',
+            'update' => 'Save changes',
+            'edit' => 'Edit',
+            'delete' => 'Delete',
+            'cancel' => 'Cancel',
+        ],
+    ],
+    'stock' => [
+        'nav' => 'Stock',
+        'title' => 'Stock',
+        'description' => 'Stock levels and movements at the selected location.',
+        'location' => 'Location',
+        'levels' => [
+            'title' => 'Stock levels',
+        ],
+        'no_locations' => 'Add a location before recording stock movements.',
+        'empty' => 'There is no stock at this location yet.',
+        'empty_movements' => 'There are no stock movements at this location yet.',
+        'recorded' => 'Stock movement for :name recorded.',
+        'table' => [
+            'product' => 'Product',
+            'sku' => 'SKU',
+            'quantity' => 'Quantity',
+            'updated_at' => 'Last change',
+        ],
+        'movements' => [
+            'title' => 'Recent movements',
+            'product' => 'Product',
+            'quantity' => 'Change',
+            'reason' => 'Reason',
+            'note' => 'Note',
+            'created_at' => 'Date',
+        ],
+        'form' => [
+            'title' => 'Record a movement',
+            'product_sku' => 'Product SKU',
+            'product_sku_placeholder' => 'e.g. COF-500',
+            'reason' => 'Reason',
+            'quantity' => 'Quantity',
+            'quantity_help' => 'Receipts and issues take a positive quantity; corrections take a signed value.',
+            'note' => 'Note',
+            'note_placeholder' => 'Optional reference or explanation',
+            'submit' => 'Record movement',
+        ],
+        'errors' => [
+            'unknown_product' => 'There is no product with this SKU in the catalogue.',
+            'rejected' => 'The movement was rejected: the quantity is invalid or the stock would become negative.',
+        ],
+    ],
+    'reasons' => [
+        'receipt' => 'Receipt',
+        'issue' => 'Issue',
+        'adjustment' => 'Correction',
+    ],
+];

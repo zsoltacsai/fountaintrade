@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Inventory\Contracts;
+
+use InvalidArgumentException;
+
+final class InvalidStockMovement extends InvalidArgumentException
+{
+    public static function zeroQuantity(): self
+    {
+        return new self('A stock movement cannot have a zero quantity.');
+    }
+
+    public static function wrongDirection(StockMovementReason $reason, string $quantity): self
+    {
+        return new self(sprintf('A %s movement cannot use the quantity %s.', $reason->value, $quantity));
+    }
+
+    public static function malformedQuantity(string $quantity): self
+    {
+        return new self(sprintf('The quantity [%s] must be a decimal with at most three fractional digits.', $quantity));
+    }
+}

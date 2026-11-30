@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'locations' => [
+        'nav' => 'Telephelyek',
+        'title' => 'Telephelyek',
+        'description' => 'A boltok és raktárak, ahol a készletet tartod.',
+        'created' => 'A(z) :name telephely létrejött.',
+        'updated' => 'A(z) :name telephely módosítva.',
+        'deleted' => 'A(z) :name telephely törölve.',
+        'empty' => 'Még nincs telephely. Add hozzá az elsőt fent.',
+        'inactive' => 'Inaktív',
+        'delete_confirm' => 'Biztosan törlöd: :name?',
+        'errors' => [
+            'has_movements' => 'Készletmozgással rendelkező telephely nem törölhető. Kapcsold ki helyette.',
+        ],
+        'form' => [
+            'code' => 'Kód',
+            'code_placeholder' => 'pl. BUD-01',
+            'name' => 'Név',
+            'name_placeholder' => 'pl. Fő utcai üzlet',
+            'address_line1' => 'Cím',
+            'address_line1_placeholder' => 'Utca és házszám',
+            'address_line2' => 'Cím második sora',
+            'city' => 'Település',
+            'postal_code' => 'Postai irányítószám',
+            'active' => 'Aktív',
+            'active_help' => 'Csak az aktív telephelyek jelennek meg a készletlistákon és az eladásban.',
+            'create' => 'Telephely hozzáadása',
+            'update' => 'Módosítások mentése',
+            'edit' => 'Módosítás',
+            'delete' => 'Törlés',
+            'cancel' => 'Mégsem',
+        ],
+    ],
+    'stock' => [
+        'nav' => 'Készlet',
+        'title' => 'Készlet',
+        'description' => 'Készletszintek és készletmozgások a kiválasztott telephelyen.',
+        'location' => 'Telephely',
+        'levels' => [
+            'title' => 'Készletszintek',
+        ],
+        'no_locations' => 'A készletmozgás rögzítése előtt vegyél fel egy telephelyet.',
+        'empty' => 'Ezen a telephelyen még nincs készlet.',
+        'empty_movements' => 'Ezen a telephelyen még nincs készletmozgás.',
+        'recorded' => 'Készletmozgás rögzítve: :name.',
+        'table' => [
+            'product' => 'Termék',
+            'sku' => 'Cikkszám',
+            'quantity' => 'Mennyiség',
+            'updated_at' => 'Utolsó változás',
+        ],
+        'movements' => [
+            'title' => 'Legutóbbi mozgások',
+            'product' => 'Termék',
+            'quantity' => 'Változás',
+            'reason' => 'Ok',
+            'note' => 'Megjegyzés',
+            'created_at' => 'Dátum',
+        ],
+        'form' => [
+            'title' => 'Mozgás rögzítése',
+            'product_sku' => 'Termék cikkszáma',
+            'product_sku_placeholder' => 'pl. COF-500',
+            'reason' => 'Ok',
+            'quantity' => 'Mennyiség',
+            'quantity_help' => 'A bevételezés és a kiadás pozitív mennyiséget vár; a korrekció előjeles értéket.',
+            'note' => 'Megjegyzés',
+            'note_placeholder' => 'Opcionális hivatkozás vagy magyarázat',
+            'submit' => 'Mozgás rögzítése',
+        ],
+        'errors' => [
+            'unknown_product' => 'Nincs ilyen cikkszámú termék a katalógusban.',
+            'rejected' => 'A mozgás nem rögzíthető: a mennyiség érvénytelen, vagy a készlet negatívba menne.',
+        ],
+    ],
+    'reasons' => [
+        'receipt' => 'Bevételezés',
+        'issue' => 'Kiadás',
+        'adjustment' => 'Korrekció',
+    ],
+];

@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Inventory\Contracts;
+
+final readonly class StockMovementInput
+{
+    public function __construct(
+        public int $locationId,
+        public int $productId,
+        public string $quantity,
+        public StockMovementReason $reason,
+        public ?string $note = null,
+        public ?int $actorId = null,
+    ) {}
+}

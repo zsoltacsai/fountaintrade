@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b5a1da4831602a37d781aedaaa5dc8ab",
+    "content-hash": "653ccdfb3b1dc939d93c5c425d4896b0",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1012,6 +1012,32 @@
                 "proprietary"
             ],
             "description": "FountainTrade Core module.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-inventory",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/Inventory",
+                "reference": "cdd0fa037fac7ae338a81bcde1b8a28a7e71d3de"
+            },
+            "require": {
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\Inventory\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade Inventory module.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
