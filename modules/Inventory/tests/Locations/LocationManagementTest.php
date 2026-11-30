@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace FountainTrade\Inventory\Tests\Locations;
 
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Tests\Concerns\InteractsWithInventoryTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -141,6 +143,79 @@ final class LocationManagementTest extends TestCase
             'action' => 'inventory.location.deleted',
             'subject_id' => $location->id,
         ]);
+    }
+
+    public function test_a_location_with_stock_rows_but_no_movements_is_refused_by_the_database_guard(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $location = $this->createLocation($tenantId);
+        [$productId] = $this->createProduct($tenantId);
+        $this->createStockLevel($tenantId, $location->id, $productId, '0.000');
+        $this->actAsTenant($tenantId);
+
+        $this->assertDatabaseMissing('inventory_stock_movements', ['location_id' => $location->id]);
+
+        $this->actingAs($manager)
+            ->deleteJson(route('inventory.locations.destroy', ['location' => $location->id]))
+            ->assertStatus(409)
+            ->assertJsonPath('message', __('inventory::inventory.locations.errors.has_stock_data'));
+
+        $this->assertNotNull(Location::query()->find($location->id));
+    }
+
+    public function test_a_racing_duplicate_location_code_is_a_validation_error_on_create(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+
+        Event::listen('eloquent.creating: '.Location::class, static function (Location $location): void {
+            $tenantId = (int) app(TenantContext::class)->currentTenantId();
+
+            DB::table('inventory_locations')->insert([
+                'tenant_id' => $tenantId,
+                'code' => $location->code,
+                'name' => 'Race winner',
+                'active' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        $this->actingAs($manager)
+            ->postJson(route('inventory.locations.store'), ['code' => 'RACE-1', 'name' => 'Loser'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('code');
+
+        $this->assertDatabaseCount('inventory_locations', 1);
+        $this->assertDatabaseHas('inventory_locations', ['code' => 'RACE-1', 'name' => 'Race winner']);
+    }
+
+    public function test_a_racing_duplicate_location_code_is_a_validation_error_on_update(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $location = $this->createLocation($tenantId, ['code' => 'OLD-1', 'name' => 'Original']);
+        $this->actAsTenant($tenantId);
+
+        Event::listen('eloquent.updating: '.Location::class, static function (Location $model): void {
+            DB::table('inventory_locations')->insert([
+                'tenant_id' => $model->tenant_id,
+                'code' => $model->code,
+                'name' => 'Race winner',
+                'active' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        $this->actingAs($manager)
+            ->putJson(route('inventory.locations.update', ['location' => $location->id]), [
+                'code' => 'NEW-1',
+                'name' => 'Renamed',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('code');
+
+        $this->assertDatabaseHas('inventory_locations', ['id' => $location->id, 'code' => 'OLD-1', 'name' => 'Original']);
     }
 
     public function test_a_cashier_cannot_manage_locations(): void

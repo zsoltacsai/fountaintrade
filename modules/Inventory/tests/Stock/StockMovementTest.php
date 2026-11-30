@@ -15,7 +15,7 @@ final class StockMovementTest extends TestCase
     use InteractsWithInventoryTenants;
     use RefreshDatabase;
 
-    public function test_a_receipt_records_the_movement_the_level_and_the_audit(): void
+    public function test_a_receipt_records_the_movement_and_the_level(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $location = $this->createLocation($tenantId);

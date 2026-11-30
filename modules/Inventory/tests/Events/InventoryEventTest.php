@@ -8,12 +8,15 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
+use FountainTrade\Inventory\Events\LocationCreated;
+use FountainTrade\Inventory\Events\StockChanged;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Tests\Concerns\InteractsWithInventoryTenants;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -213,6 +216,93 @@ final class InventoryEventTest extends TestCase
         $this->assertSame('2.500', $context['quantity_after']);
         $this->assertSame('2.500', $context['quantity_delta']);
         $this->assertSame('receipt', $context['reason']);
+    }
+
+    public function test_the_location_created_event_waits_for_the_outer_commit_and_fires_once(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        Event::fake([LocationCreated::class]);
+
+        DB::transaction(function () use ($manager): void {
+            $this->actingAs($manager)->post(route('inventory.locations.store'), [
+                'code' => 'OUTER-1',
+                'name' => 'Outer shop',
+            ]);
+
+            Event::assertNotDispatched(LocationCreated::class);
+        });
+
+        Event::assertDispatchedTimes(LocationCreated::class, 1);
+        $this->assertDatabaseHas('inventory_locations', ['code' => 'OUTER-1']);
+    }
+
+    public function test_a_rolled_back_location_creation_dispatches_no_event_and_leaves_no_audit(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        Event::fake([LocationCreated::class]);
+
+        $this->runAndRollBack(function () use ($manager): void {
+            $this->actingAs($manager)->post(route('inventory.locations.store'), [
+                'code' => 'ROLLBACK-OUTER-1',
+                'name' => 'Rolled back shop',
+            ]);
+        });
+
+        Event::assertNotDispatched(LocationCreated::class);
+        $this->assertDatabaseMissing('inventory_locations', ['code' => 'ROLLBACK-OUTER-1']);
+        $this->assertDatabaseMissing('core_audit_logs', [
+            'action' => 'inventory.location.created',
+            'tenant_id' => $tenantId,
+        ]);
+    }
+
+    public function test_the_stock_changed_event_waits_for_the_outer_commit_and_fires_once(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $location = $this->createLocation($tenantId);
+        [$productId] = $this->createProduct($tenantId);
+        $this->actAsTenant($tenantId);
+        $ledger = $this->app->make(StockLedger::class);
+        Event::fake([StockChanged::class]);
+
+        DB::transaction(static function () use ($ledger, $location, $productId): void {
+            $ledger->record(new StockMovementInput(
+                locationId: $location->id,
+                productId: $productId,
+                quantity: '1.5',
+                reason: StockMovementReason::Receipt,
+            ));
+
+            Event::assertNotDispatched(StockChanged::class);
+        });
+
+        Event::assertDispatchedTimes(StockChanged::class, 1);
+        $this->assertDatabaseHas('inventory_stock_levels', ['quantity' => '1.500']);
+    }
+
+    public function test_a_rolled_back_stock_movement_dispatches_no_event_and_leaves_no_audit(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $location = $this->createLocation($tenantId);
+        [$productId] = $this->createProduct($tenantId);
+        $this->actAsTenant($tenantId);
+        $ledger = $this->app->make(StockLedger::class);
+        Event::fake([StockChanged::class]);
+
+        $this->runAndRollBack(static function () use ($ledger, $location, $productId): void {
+            $ledger->record(new StockMovementInput(
+                locationId: $location->id,
+                productId: $productId,
+                quantity: '1.5',
+                reason: StockMovementReason::Receipt,
+            ));
+        });
+
+        Event::assertNotDispatched(StockChanged::class);
+        $this->assertDatabaseCount('inventory_stock_movements', 0);
+        $this->assertDatabaseMissing('core_audit_logs', ['action' => 'inventory.stock.changed']);
     }
 
     private function runAndRollBack(callable $callback): void
