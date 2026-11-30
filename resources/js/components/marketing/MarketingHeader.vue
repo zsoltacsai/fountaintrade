@@ -9,12 +9,16 @@ import {
     sectionIds,
 } from '@/components/marketing/marketing';
 import { useI18n } from '@/composables/useI18n';
+import { publicPageUrl } from '@/lib/publicLocale';
 import { cn } from '@/lib/utils';
 import { dashboard, home, login, register } from '@/routes';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const page = usePage();
 const isSignedIn = computed(() => Boolean(page.props.auth?.user));
+const homeHref = computed(
+    () => publicPageUrl(page.props.publicPage, locale.value) ?? home(),
+);
 
 const anchors = [
     { id: sectionIds.features, label: 'welcome.nav.features' },
@@ -40,7 +44,7 @@ const anchors = [
             class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6"
         >
             <Link
-                :href="home()"
+                :href="homeHref"
                 :class="cn('flex items-center gap-2 rounded-xl', focusRing)"
             >
                 <MarketingLogo />

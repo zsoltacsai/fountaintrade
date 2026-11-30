@@ -44,6 +44,7 @@ final readonly class LegalDocumentController
                 'updatedAt' => $legal->updatedAt,
                 'reviewed' => $legal->reviewed,
                 'translated' => $legal->translated,
+                'authoritative' => app()->getLocale() === config('legal.default_locale'),
             ],
             'sections' => $legal->sections,
         ]);

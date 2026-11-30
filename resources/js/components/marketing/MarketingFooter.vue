@@ -1,15 +1,33 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import MarketingLogo from '@/components/marketing/MarketingLogo.vue';
 import { siteDomain } from '@/components/marketing/marketing';
 import { useConsent } from '@/composables/useConsent';
 import { useI18n } from '@/composables/useI18n';
+import { publicPageUrl } from '@/lib/publicLocale';
 import { dpa, privacy, terms } from '@/routes';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { open } = useConsent();
+const page = usePage();
 
 const year = new Date().getFullYear();
+
+const isPublic = computed(() => page.props.publicPage !== null);
+const termsHref = computed(
+    () =>
+        (isPublic.value ? publicPageUrl('terms', locale.value) : null) ??
+        terms(),
+);
+const privacyHref = computed(
+    () =>
+        (isPublic.value ? publicPageUrl('privacy', locale.value) : null) ??
+        privacy(),
+);
+const dpaHref = computed(
+    () => (isPublic.value ? publicPageUrl('dpa', locale.value) : null) ?? dpa(),
+);
 </script>
 
 <template>
@@ -38,7 +56,7 @@ const year = new Date().getFullYear();
             >
                 <li>
                     <Link
-                        :href="terms()"
+                        :href="termsHref"
                         class="underline-offset-4 hover:text-brand-ink hover:underline"
                     >
                         {{ t('welcome.footer.terms') }}
@@ -46,7 +64,7 @@ const year = new Date().getFullYear();
                 </li>
                 <li>
                     <Link
-                        :href="privacy()"
+                        :href="privacyHref"
                         class="underline-offset-4 hover:text-brand-ink hover:underline"
                     >
                         {{ t('welcome.footer.privacy') }}
@@ -54,7 +72,7 @@ const year = new Date().getFullYear();
                 </li>
                 <li>
                     <Link
-                        :href="dpa()"
+                        :href="dpaHref"
                         class="underline-offset-4 hover:text-brand-ink hover:underline"
                     >
                         {{ t('welcome.footer.dpa') }}

@@ -16,11 +16,7 @@ import type { MoneyValue } from '@/types';
 
 type PriceList = { HUF: number; EUR: number };
 
-const { t, locale, formatCurrency, formatNumber } = useI18n();
-
-const currency = computed<keyof PriceList>(() =>
-    locale.value === 'hu' ? 'HUF' : 'EUR',
-);
+const { t, currency, formatCurrency, formatNumber } = useI18n();
 
 const paidMonthsPerYear = 11;
 

@@ -32,6 +32,24 @@ return [
         ],
     ],
 
+    'variables_by_locale' => [
+        'en' => [
+            'legal.updated_at' => '29 November 2026',
+            'provider.legal_name' => '[Full legal name of the provider]',
+            'provider.address' => '[Registered office]',
+            'provider.tax_number' => '[Tax number]',
+            'provider.registration' => '[Registration number]',
+            'provider.phone' => '[Phone number]',
+            'billing.period' => 'monthly',
+            'availability.target' => '99.5%',
+            'hosting.location' => 'Germany',
+            'email.provider' => '[Email service provider]',
+            'payment.provider' => '[Payment service provider]',
+            'invoicing.provider' => '[Invoicing service provider]',
+            'supervisory.address' => '1055 Budapest, Falk Miksa utca 9-11., Hungary',
+        ],
+    ],
+
     'variables' => [
         'legal.version' => '2026-11-29',
         'legal.updated_at' => '2026. november 29.',

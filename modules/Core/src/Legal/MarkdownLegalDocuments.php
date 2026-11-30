@@ -37,7 +37,7 @@ final readonly class MarkdownLegalDocuments implements LegalDocuments
             return null;
         }
 
-        $html = Str::markdown($this->substitute($markdown), [
+        $html = Str::markdown($this->substitute($markdown, $locale), [
             'html_input' => 'strip',
             'allow_unsafe_links' => false,
         ]);
@@ -79,10 +79,16 @@ final readonly class MarkdownLegalDocuments implements LegalDocuments
         return $contents === false ? null : $contents;
     }
 
-    private function substitute(string $markdown): string
+    private function substitute(string $markdown, string $locale): string
     {
         $variables = $this->config->get('legal.variables');
         $variables = is_array($variables) ? $variables : [];
+
+        $localized = $this->config->get('legal.variables_by_locale.'.$locale);
+
+        if (is_array($localized)) {
+            $variables = array_replace($variables, $localized);
+        }
 
         $variables['session.cookie'] = Str::slug((string) $this->config->get('app.name')).'-session';
         $variables['visitor.cookie'] = $this->string('core_privacy.visitor_cookie');

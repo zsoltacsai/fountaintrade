@@ -13,6 +13,7 @@ type LegalDocument = {
     updatedAt: string;
     reviewed: boolean;
     translated: boolean;
+    authoritative: boolean;
 };
 
 type Section = {
@@ -50,7 +51,10 @@ const { t } = useI18n();
                 </p>
 
                 <p
-                    v-if="!props.document.translated"
+                    v-if="
+                        !props.document.translated ||
+                        !props.document.authoritative
+                    "
                     class="mb-6 rounded-xl border border-brand-line bg-brand-card px-4 py-3 text-sm text-brand-ink-muted"
                 >
                     {{ t('legal.translation_notice') }}

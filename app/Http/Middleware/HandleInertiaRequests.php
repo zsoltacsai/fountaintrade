@@ -61,6 +61,17 @@ class HandleInertiaRequests extends Middleware
                 return $user instanceof Authenticatable && app(PlatformAdministration::class)->isAdministrator($user);
             },
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'publicPage' => static function () use ($request): ?string {
+                $name = $request->route()?->getName();
+
+                if (! is_string($name)) {
+                    return null;
+                }
+
+                $page = str_starts_with($name, 'localized.') ? substr($name, strlen('localized.')) : $name;
+
+                return in_array($page, ['home', 'terms', 'privacy', 'dpa'], true) ? $page : null;
+            },
             'features' => fn (): array => app(FeatureFlags::class)->enabled(),
             'consent' => [
                 'policyVersion' => (string) config('core_privacy.policy_version'),
@@ -75,6 +86,7 @@ class HandleInertiaRequests extends Middleware
                     'locale' => $active->code,
                     'fallbackLocale' => $locales->fallbackLocale(),
                     'intlLocale' => $active->intlLocale,
+                    'currency' => (string) config("locales.supported.{$active->code}.currency", 'EUR'),
                     'locales' => array_values(array_map(
                         static fn (LocaleData $locale): array => $locale->toArray(),
                         $locales->all(),

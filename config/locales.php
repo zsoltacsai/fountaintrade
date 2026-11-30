@@ -12,6 +12,7 @@ return [
             'native_name' => 'English',
             'intl' => 'en-US',
             'direction' => 'ltr',
+            'currency' => 'EUR',
             'date_format' => 'MMM d, y',
             'number_format' => [
                 'decimal_separator' => '.',
@@ -24,6 +25,7 @@ return [
             'native_name' => 'Magyar',
             'intl' => 'hu-HU',
             'direction' => 'ltr',
+            'currency' => 'HUF',
             'date_format' => 'y. MMM d.',
             'number_format' => [
                 'decimal_separator' => ',',

@@ -12,20 +12,28 @@ import { useI18n } from '@/composables/useI18n';
 import { cn } from '@/lib/utils';
 import type { MoneyValue } from '@/types';
 
-const { t, formatCurrency, formatDate } = useI18n();
+const { t, currency, formatCurrency, formatDate } = useI18n();
 
-const huf = (amount: number): MoneyValue => ({
-    amount,
-    currency: 'HUF',
-    fractionDigits: 0,
-});
+type Amounts = { HUF: number; EUR: number };
+
+const money = (amounts: Amounts): MoneyValue =>
+    currency.value === 'HUF'
+        ? { amount: amounts.HUF, currency: 'HUF', fractionDigits: 0 }
+        : { amount: amounts.EUR, currency: 'EUR', fractionDigits: 2 };
+
+const revenueToday: Amounts = { HUF: 128400, EUR: 32000 };
+const averageBasket: Amounts = { HUF: 3420, EUR: 850 };
 
 const days = [
     { date: new Date(2026, 10, 23), share: 58 },
     { date: new Date(2026, 10, 24), share: 46 },
     { date: new Date(2026, 10, 25), share: 64 },
     { date: new Date(2026, 10, 26), share: 52 },
-    { date: new Date(2026, 10, 27), share: 100, amount: 152600 },
+    {
+        date: new Date(2026, 10, 27),
+        share: 100,
+        amount: { HUF: 152600, EUR: 38000 },
+    },
     { date: new Date(2026, 10, 28), share: 74 },
     { date: new Date(2026, 10, 29), share: 40 },
 ];
@@ -34,21 +42,21 @@ const sales = [
     {
         icon: Croissant,
         label: 'welcome.preview.item_bread',
-        amount: 890,
+        amount: { HUF: 890, EUR: 220 },
         status: 'welcome.preview.status_done',
         isDone: true,
     },
     {
         icon: Milk,
         label: 'welcome.preview.item_milk',
-        amount: 858,
+        amount: { HUF: 858, EUR: 215 },
         status: 'welcome.preview.status_done',
         isDone: true,
     },
     {
         icon: Coffee,
         label: 'welcome.preview.item_coffee',
-        amount: 2490,
+        amount: { HUF: 2490, EUR: 620 },
         status: 'welcome.preview.status_pending',
         isDone: false,
     },
@@ -76,7 +84,7 @@ const weekday = (date: Date): string =>
                     <p
                         class="mt-3 text-xl font-bold tracking-tight tabular-nums sm:text-2xl"
                     >
-                        {{ formatCurrency(huf(128400)) }}
+                        {{ formatCurrency(money(revenueToday)) }}
                     </p>
                     <p
                         class="mt-2 inline-flex items-center gap-1 rounded-full bg-brand-positive/20 px-2 py-0.5 text-xs font-medium"
@@ -97,7 +105,7 @@ const weekday = (date: Date): string =>
                     <p
                         class="mt-3 text-xl font-bold tracking-tight tabular-nums sm:text-2xl"
                     >
-                        {{ formatCurrency(huf(3420)) }}
+                        {{ formatCurrency(money(averageBasket)) }}
                     </p>
                     <p class="mt-2 text-xs text-brand-ink-muted">
                         {{ t('welcome.preview.receipts', { count: '38' }) }}
@@ -119,7 +127,7 @@ const weekday = (date: Date): string =>
                             v-if="day.amount"
                             class="text-[10px] font-semibold tabular-nums"
                         >
-                            {{ formatCurrency(huf(day.amount)) }}
+                            {{ formatCurrency(money(day.amount)) }}
                         </span>
                         <span
                             :class="
@@ -170,7 +178,7 @@ const weekday = (date: Date): string =>
                             <span
                                 class="block text-xs text-brand-ink-muted tabular-nums"
                             >
-                                {{ formatCurrency(huf(sale.amount)) }}
+                                {{ formatCurrency(money(sale.amount)) }}
                             </span>
                         </span>
                         <span

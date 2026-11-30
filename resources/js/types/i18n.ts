@@ -13,6 +13,7 @@ export type I18nSharedProps = {
     locale: string;
     fallbackLocale: string;
     intlLocale: string;
+    currency: string;
     locales: LocaleOption[];
 };
 

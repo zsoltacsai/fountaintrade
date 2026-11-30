@@ -16,6 +16,7 @@ export type UseI18nReturn = {
     t: (key: string, params?: TranslationParams) => string;
     locale: ComputedRef<string>;
     intlLocale: ComputedRef<string>;
+    currency: ComputedRef<string>;
     locales: ComputedRef<LocaleOption[]>;
     switchLocale: (code: string) => void;
     formatNumber: (
@@ -53,6 +54,7 @@ export function useI18n(): UseI18nReturn {
     const intlLocale = computed(
         () => sharedI18n.value?.intlLocale ?? activeIntlLocale.value,
     );
+    const currency = computed(() => sharedI18n.value?.currency ?? 'EUR');
     const locales = computed(() => sharedI18n.value?.locales ?? []);
 
     const switchLocale = (code: string): void => {
@@ -69,6 +71,7 @@ export function useI18n(): UseI18nReturn {
         t,
         locale,
         intlLocale,
+        currency,
         locales,
         switchLocale,
         formatNumber: (value, options) =>

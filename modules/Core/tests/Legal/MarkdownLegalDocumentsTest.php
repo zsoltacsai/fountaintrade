@@ -6,6 +6,7 @@ namespace FountainTrade\Core\Tests\Legal;
 
 use FountainTrade\Core\Contracts\Legal\LegalDocuments;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -41,20 +42,41 @@ final class MarkdownLegalDocumentsTest extends TestCase
 
     public function test_the_privacy_notice_uses_the_configured_cookie_names(): void
     {
-        $document = $this->app->make(LegalDocuments::class)->find('privacy', 'hu');
+        $documents = $this->app->make(LegalDocuments::class);
+        $sessionCookie = Str::slug((string) config('app.name')).'-session';
+        $visitorCookie = (string) config('core_privacy.visitor_cookie');
 
-        $this->assertNotNull($document);
-        $this->assertStringContainsString('vendolum_visitor', $document->html);
-        $this->assertStringContainsString('vendolum-session', $document->html);
+        foreach (['hu', 'en'] as $locale) {
+            $document = $documents->find('privacy', $locale);
+
+            $this->assertNotNull($document);
+            $this->assertStringContainsString($visitorCookie, $document->html);
+            $this->assertStringContainsString($sessionCookie, $document->html);
+        }
     }
 
-    public function test_another_locale_falls_back_to_the_hungarian_text(): void
+    public function test_it_renders_the_english_documents_with_english_variables(): void
     {
         $document = $this->app->make(LegalDocuments::class)->find('terms', 'en');
 
         $this->assertNotNull($document);
-        $this->assertFalse($document->translated);
+        $this->assertTrue($document->translated);
         $this->assertSame('Terms of Service', $document->title);
+        $this->assertStringNotContainsString('{{', $document->html);
+        $this->assertStringContainsString('monthly', $document->html);
+        $this->assertStringContainsString('99.5%', $document->html);
+        $this->assertStringContainsString('[Registered office]', $document->html);
+        $this->assertStringContainsString('<h2 id="', $document->html);
+        $this->assertNotEmpty($document->sections);
+    }
+
+    public function test_an_unsupported_locale_falls_back_to_the_hungarian_text(): void
+    {
+        $document = $this->app->make(LegalDocuments::class)->find('terms', 'de');
+
+        $this->assertNotNull($document);
+        $this->assertFalse($document->translated);
+        $this->assertSame('Általános Szerződési Feltételek', $document->title);
         $this->assertStringContainsString('<h2 id="', $document->html);
     }
 

@@ -22,6 +22,7 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             sidebarOpen: boolean;
+            publicPage: string | null;
             features: string[];
             i18n: I18nSharedProps;
             tenancy: TenancySharedProps;
