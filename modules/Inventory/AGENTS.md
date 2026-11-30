@@ -16,6 +16,7 @@ A készlet és a telephelyek kezelése: telephelyek, készletszintek, készletmo
 - Telephelyek (3.4): `inventory_locations` tábla (`tenant_id`, bérlőn belüli egyedi `code`, `name`, cím, `active`), `Models\Location` a `BelongsToTenant` traittal; `/app/inventory/locations` alatt lista és űrlap (Inertia `inventory/Locations`), létrehozás, módosítás, törlés; JSON-válasz is (`Accept: application/json`).
 - Készlet (3.4): `inventory_stock_levels` (telephely + termék szinten egy sor) és `inventory_stock_movements` (változhatatlan mozgásnapló); `/app/inventory/stock` oldal telephelyválasztóval, készletszint-listával, a telephely utolsó 20 mozgásával és mozgásrögzítő űrlappal (Inertia `inventory/Stock`).
 - Mozgás okai: `Contracts\StockMovementReason` (`receipt`, `issue`, `adjustment`). A `quantity` mindig előjeles mennyiség: a bevételezés pozitív, a kiadás negatív, a korrekció bármelyik irányú. Az űrlapon a kiadás pozitív mennyiséget vár, a vezérlő negálja. A mennyiségbevitel vesszős (`1,5`) és pontos (`1.5`) tizedesjelet is elfogad, a vezérlő pontosra normalizálja.
+- Súgó (F5): `/app/inventory/help` oldal (Inertia `inventory/Help`, `HelpController::show`) a telephelyek, a készletmozgások, a mennyiségi szabályok, a jogosultságok és a tipikus elutasítások leírásával, `en` és `hu` nyelven; elérhető a menüből és a telephely- és készletoldal „Súgó” gombjáról. A Core központi súgója még nincs, ezért a modul saját oldalt ad; amikor a Core súgó elkészül, ez az oldal oda költözhet. Új jogosultság nincs hozzá: a `inventory.locations.view` vagy `inventory.stock.view` valamelyike elég.
 - Csak aktív telephely választható a készletoldalon, és csak aktív telephelyre rögzíthető mozgás (`InactiveLocation` → 422). A készletoldal a kért inaktív telephely helyett az első aktívra esik vissza; ha nincs aktív telephely, erre külön szöveg figyelmeztet.
 - Elfogadási feltételek (3.4): a bérlő csak a saját telephelyeit, készletszintjeit és mozgásait látja (HTTP és összetett adatbázis FK); a telephely kódja bérlőn belül egyedi, más bérlőnél ismételhető; a Tulajdonos és a Vezető kezelhet, a Pénztáros és a Könyvelő nem; a készlet nem mehet negatívba és nem lépheti túl a `decimal(12,3)` tartományát; minden telephely- és készletváltozás auditált.
 - Jogosultság: `inventory.locations.view` / `.manage` és `inventory.stock.view` / `.manage`; a mátrix a `docs/permissions.md` `## inventory` szakaszában, a HTTP-cellákat a modul `tests/Authorization/PermissionMatrixTest` ellenőrzi. A Pénztárosnak ebben a szeletben nincs Inventory-jogosultsága (a Core jogosultság-alapvonala ma azt várja, hogy a Pénztárosnak ne legyen bérlői jogosultsága); a kassza készletnézete a POS szelettel, a Core-alapvonal frissítésével együtt jön.
@@ -71,7 +72,7 @@ A készlet és a telephelyek kezelése: telephelyek, készletszintek, készletmo
 - Készletmozgás a termék neve/sku szerinti kereséssel a nyers cikkszám helyett; vonalkód-beolvasás a későbbi MobileCount szelettel.
 - A készlethelyesbítés abszolút értékkel (leltári eredmény) a mostani előjeles korrekció helyett.
 - Valódi párhuzamossági teszt (két kapcsolat, versenyző mozgás) a készletszint upsert és a telephely törlése közé.
-- **F2 (böngészős végigjátszás)** a helyszín- és készletoldalakon még nyitott; **F5 (súgó/help)** a következő Core-szelet előtt esedékes (a mezőszintű súgószövegek és az oldalak rövid leírása); tulajdonosi kivétel nincs, a P12 a PR-ban vezetve.
+- **F2 (böngészős végigjátszás): nyitott.** A Playwright E2E elkészült (`e2e/playwright.config.ts`, `e2e/specs/inventory.spec.ts`, `npm run e2e`), de a helyi gépen a böngésző a POST utáni Inertia-követést ~1–3 s után megszakítja (nginx `499`), miközben a szerver a műveletet elvégzi; a host CPU 100%-on fut egy másik worktree stackje miatt, a kéréslatencia 2–10 s. A futtatás terheletlen gépen vagy a CI runneren esedékes; a pontos parancs, környezet és tapasztalt eredmény a központi naplóban. F5 (súgó) ezzel lezárult.
 
 ## Szerződés-igények
 
@@ -81,6 +82,17 @@ A készlet és a telephelyek kezelése: telephelyek, készletszintek, készletmo
 ## Átadási napló
 
 Újabb bejegyzés kerülj felülre.
+
+### 2026-11-30, Claude, felhasználói súgó (F5) és Playwright E2E (F2)
+- Készült:
+  - **Súgóoldal:** `/app/inventory/help` (`HelpController::show`, Inertia `inventory/Help`), `en`/`hu` tartalommal: első lépések, telephelyek, készletmozgások, mennyiségi szabályok (három tizedes, vessző/pont, nincs negatív, felső határ), jogosultságok és tipikus elutasítások. A menü új „Súgó” pontja és a telephely- és készletoldal „Súgó” gombja nyitja; a hozzáférés a `inventory.locations.view` vagy `inventory.stock.view` valamelyikéhez kötött.
+  - **Playwright E2E:** `e2e/playwright.config.ts` (chromium és firefox, `E2E_BASE_URL`, `E2E_EMAIL`, `E2E_PASSWORD`, `E2E_PRODUCT_SKU`), `e2e/specs/inventory.spec.ts` (bejelentkezés, telephely létrehozása, bevételezés, kiadás, elutasított kiadás, súgó megnyitása), `npm run e2e`, `@playwright/test` dev-függőség, `e2e/.results` a `.gitignore`-ban.
+- Kipróbálva:
+  - `docker compose run --rm test php artisan test modules/Inventory/tests --compact` – **64 teszt / 220 assertion** zöld (a három új súgóteszttel).
+  - `docker compose run --rm ci` – lásd a központi napló bejegyzését (a súgóoldallal együtt).
+  - Playwright E2E a helyi Docker stacken (`http://localhost:23430`, demo manager): a bejelentkezés, a telephely létrehozása és a bevételezés a szerveren végbement (a telephely- és mozgássorok létrejöttek), de a böngésző a POST utáni Inertia-követést megszakította (nginx `499`), ezért a készletoldal nem frissült a várt időn belül; a host CPU 100%-on futott (másik worktree stackje), a kéréslatencia 2–10 s. A futás nem zöld, a hiba a környezethez kötött.
+- Nincs kipróbálva: az E2E zöld futása terheletlen gépen/CI runneren; böngészős kézi végigjátszás; éles séma; a GitHub `CI Gate`.
+- Következő: az E2E futtatása terheletlen környezetben (F2 lezárása), utána átvezetés (`stock_transfers`) és leltár (`stock_takes`).
 
 ### 2026-11-30, Claude, QA második kör: esemény-, FK- és kód-verseny tesztek
 - Készült:

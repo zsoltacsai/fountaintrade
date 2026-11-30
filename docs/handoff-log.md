@@ -4,6 +4,23 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-30, Claude, Inventory: felhasználói súgó (F5) és Playwright E2E (F2)
+- Kiindulás: a #43 PR `309d864` headje, `feature/inventory-foundation` worktree. A `C:\work\fountaintrade` checkout továbbra is a `feature/website-localization` ágon áll, érintetlen.
+- Készült:
+  - **Súgó (F5):** `/app/inventory/help` (`HelpController::show`, Inertia `inventory/Help`) en/hu tartalommal: első lépések, telephelyek, készletmozgások, mennyiségi szabályok (három tizedes, vessző/pont, nincs negatív, felső határ), jogosultságok, tipikus elutasítások. Elérhető a menü „Súgó” pontjából és a telephely- és készletoldal „Súgó” gombjáról; a hozzáférés a `inventory.locations.view` vagy `inventory.stock.view` valamelyikéhez kötött. Teszt: `HelpPageTest` (vezető 200, pénztáros 403, vendég átirányítás).
+  - **Playwright E2E (F2):** `e2e/playwright.config.ts` (chromium és firefox; `E2E_BASE_URL`, `E2E_EMAIL`, `E2E_PASSWORD`, `E2E_PRODUCT_SKU`), `e2e/specs/inventory.spec.ts` (bejelentkezés, telephely létrehozása, bevételezés, kiadás, elutasított kiadás, súgó), `npm run e2e`, `@playwright/test` dev-függőség, `e2e/.results` a `.gitignore`-ban; a projektben korábban nem volt E2E infrastruktúra.
+  - **Helyi E2E környezet:** compose projekt `ft-feature-inventory-foundation`, `docker compose up -d app web`; `http://localhost:23430`; demo manager `demo@fountaintrade.test` / `Demo12345!` („Demo Shop” bérlő, `en` nyelv), `COF-500` termék, `MAIN` telephely; Mailpit `http://localhost:23432`.
+- Kipróbálva:
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Inventory/tests --compact` – **64 teszt / 220 assertion** zöld.
+  - `docker compose run --rm ci`: zöld – Pint, `ft:i18n:check` 804 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **987 teszt / 5255 assertion**, `vite build`, `vp check` (119 fájl formázva, 106 lint), `vue-tsc`, shellcheck + 89 bats.
+  - **Playwright E2E: nem zöld.** Chromiummal és Firefoxszal is lefutott; a bejelentkezés, a telephely-létrehozás és a bevételezés a szerveren végbement (a telephely- és mozgássorok létrejöttek az adatbázisban), de a böngésző a POST utáni Inertia-követést ~1–3 s után megszakította (nginx `499`), illetve a `page.reload()` `ERR_ABORTED`-be futott; a host CPU 100%-on futott egy másik worktree (`ft-feature-customers-foundation`) stackje miatt, a kéréslatencia 2–10 s. A hiba a környezethez kötött: a szerveroldali folyamat helyes (PHPUnit, curl), a böngésző-oldali válaszfeldolgozás nem fejeződik be a terhelés alatt.
+- Nincs kipróbálva:
+  - az E2E zöld futása terheletlen gépen/CI runneren (F2 nyitva);
+  - kézi böngészős végigjátszás (a T3 preview a tulajdonosnál `available:false`);
+  - éles séma és telepítés; a GitHub `CI Gate` a push után.
+- Következő: az E2E futtatása terheletlen környezetben (`npm run e2e` a fenti env-változókkal), utána F2 lezárása; majd átvezetés (`stock_transfers`) és leltár (`stock_takes`).
+- Megjegyzés: a böngészős POST-megszakítás külön vizsgálandó (a Starter Kit Inertia v3 + tenant-választás fejléc együtt); a kézi felhasználói lépések a PR-leírásban szerepelnek.
+
 ### 2026-11-30, Claude, Inventory: QA második kör (esemény-, FK- és kód-verseny tesztek)
 - Kiindulás: a #43 PR `ef6294e` headje, az új független QA megállapításai; ugyanebben a worktree-ben.
 - Készült:

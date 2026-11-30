@@ -9,4 +9,6 @@
 - Inaktív telephely nem választható a készletoldalon és nem fogad mozgást (`InactiveLocation` → 422); a `ProductNotInCatalog` és a `StockQuantityOverflow` szintén validációs hibaként jelenik meg.
 - Készletoldal telephelyválasztóval, készletszint-listával, utolsó mozgásokkal és mozgásrögzítő űrlappal; a mennyiségbevitel vesszős és pontos tizedesjelet is elfogad.
 - Saját jogosultságok: `inventory.locations.view/manage`, `inventory.stock.view/manage`, szerepmátrixszal és HTTP-mátrix teszttel.
+- Felhasználói súgó (F5): `/app/inventory/help` oldal en/hu tartalommal, menüpont és „Súgó” hivatkozás a telephely- és készletoldalon.
+- Playwright E2E (`e2e/`, `npm run e2e`) a fő készletfolyamatra: bejelentkezés, telephely, bevételezés, kiadás, elutasított kiadás, súgó.
 - `en`/`hu` fordítások.
