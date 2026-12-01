@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\Invoicing\Contracts\InvoiceType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
