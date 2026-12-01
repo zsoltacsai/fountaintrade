@@ -4,6 +4,22 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-12-01, Claude, Invoicing piszkozat-számla mag (Day 5)
+- Kiindulás: `origin/main` (`58ce24d`, a #46 POS/Cash merge után); ág: `feature/invoicing-mvp`. A Day 4 (#46) integrálva.
+- Készült:
+  - **Invoicing modul** (`fountaintrade/module-invoicing` 2.0.0; requires core): `invoicing_invoices` / `invoicing_invoice_lines`; `Contracts\InvoiceDirectory`, `InvoiceData`, `InvoiceLineData`, `InvoiceStatus` (`draft`); `DraftInvoices` szolgáltatás (létrehozás, szerkesztés, törlés, ÁFA a Core `VatCalculator`-ral, bérlői pénznem); `InvoiceDrafted` / `InvoiceUpdated` / `InvoiceDeleted` és `invoicing.invoice.*` audit; `/app/invoicing` oldal és súgó; `invoicing.invoices.view` / `.manage` (Tulajdonos, Vezető).
+  - A vevő adatai (név, adószám, ország, irsz., város, cím) a számlára másolt **pillanatkép**; a modul nem függ a Customers modelltől.
+  - Gyökér `composer.json`/lock, `autoload-dev`, modul-összesítő, `docs/permissions.md` `## invoicing`, modul-`AGENTS.md`/`CHANGELOG`, sidebar.
+- Döntés: piszkozat-only szelet; nincs kiállítás, számlaszám/sorozat, PDF, szolgáltató, sztornó/módosító, devizaárfolyam; ezek későbbi szeletek. A Könyvelő olvasási joga szintén később jön (a Core-alapvonal nem változott).
+- Kipróbálva:
+  - Fókuszált: `modules/Invoicing/tests` – **32 teszt / 110 assertion** zöld.
+  - Teljes készlet: **1135 teszt / 5797 assertion** zöld.
+  - Pint, PHPStan + phpat 0 hiba, `ft:i18n:check` 1004 kulcs, `vp check`, `vue-tsc`, `vite build` zöld.
+  - MariaDB: `migrate` az új táblákkal, `migrate:rollback --step=1`, majd `migrate` hibátlan.
+  - Böngésző (headless Chromium, Playwright-konténer): piszkozat létrehozása (vevő + 1 000 Ft nettó, 27% → 1 270 Ft bruttó) → szerkesztés (1 200 Ft → 1 524 Ft) → törlés; zöld. Képek: `invoicing-01-empty.png` … `invoicing-04-deleted.png` (nem kerültek a tárba).
+- Nincs kipróbálva: kiállítás, számlaszámozás, PDF, szolgáltatók, sztornó/módosító (nincsenek); angol nyelvű böngészős kör; nagy adathalmaz; éles kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR `CI Gate`-je és QA-review, majd merge; utána a következő napok (Billing/ExchangeRates/Reports) a friss mainről.
+
 ### 2026-12-01, Claude, POS és CashManagement (Day 4)
 - Kiindulás: `origin/main` (`ad377d8`, a #43 Inventory és a #44 Customers merge után); ág: `feature/pos-cash-management`, ugyanaz a worktree. A #39 lokalizációs PR érintetlen.
 - Készült:
