@@ -1,5 +1,11 @@
 # Átadási napló
 
+### 2026-12-01, Codex, Számlázz.hu Agent adapter
+- Készült: `InvoicingSzamlazz` provider-modul, XML multipart kliens, státusz/PDF lekérdezési alap, capability-regisztráció és fail-closed adatellenőrzés.
+- Szerződés-igény: az Invoicing DTO nem tartalmaz teljesítési dátumot, teljes vevőcímet, tétel-mennyiségi egységet, számlanyelvet és providerhez rendelt áfakódot; az issue/MODIFY/STORNO hálózati küldése ezek pótlásáig blokkolt.
+- Kipróbálva: `docker compose run --rm ci` fut (PHPStan szakasz; az eredmény a munkamenet lezárásakor rögzítendő). Szolgáltatói hívás nem történt.
+- Következő: a Core contract gap Architect általi feloldása, majd XML issue út és teljes adaptertesztek.
+
 ### 2026-12-01, Codex, Invoicing provider-kiállítási folyamat
 - Készült: a tenant aktív providerével működő, idempotens issue/módosítás/sztornó út; a külső hívás előtti `uncertain` foglalás megakadályozza a dupla küldést. Async provider-feladatoknak tenant-scope-olt `RecordInvoiceProviderResult` kapu írja vissza az eredményt, audit-eseményt és opcionális privát PDF-archiválást. Új regressziós teszt a bizonytalan állapot és az egyszeri lezárás ellenőrzésére.
 - Kipróbálva: `npm run check` (134 fájl formázott, 121 fájl lint hibátlan), `git diff --check`. PHPUnit/migráció nem futtatható: nincs helyi PHP/Composer, a Docker socket `permission denied` hibát ad.
