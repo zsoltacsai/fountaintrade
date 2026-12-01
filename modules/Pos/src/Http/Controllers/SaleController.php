@@ -19,10 +19,14 @@ use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
 use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
 use FountainTrade\Pos\Contracts\InvalidSale;
 use FountainTrade\Pos\Contracts\PaymentMethod;
+use FountainTrade\Pos\Contracts\ReturnDirectory;
 use FountainTrade\Pos\Contracts\SaleData;
 use FountainTrade\Pos\Contracts\SaleDirectory;
 use FountainTrade\Pos\Contracts\SaleLineData;
+use FountainTrade\Pos\Contracts\SaleReturnData;
 use FountainTrade\Pos\Http\Requests\StoreSaleRequest;
+use FountainTrade\Pos\Receipts\ReceiptService;
+use FountainTrade\Pos\Returns\QuantityMillis;
 use FountainTrade\Pos\Sales\Checkout;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -36,11 +40,13 @@ final readonly class SaleController
 {
     public function __construct(
         private SaleDirectory $sales,
+        private ReturnDirectory $returns,
         private LocationDirectory $locations,
         private CustomerDirectory $customers,
         private TenantDirectory $tenants,
         private TenantContext $tenantContext,
         private Checkout $checkout,
+        private ReceiptService $receipts,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -57,6 +63,8 @@ final readonly class SaleController
         ));
         usort($locations, static fn (LocationData $a, LocationData $b): int => [$a->name, $a->id] <=> [$b->name, $b->id]);
 
+        $recentSales = $this->sales->recent(20);
+
         $payload = [
             'currency' => $currency,
             'locations' => array_map(static fn (LocationData $location): array => [
@@ -65,8 +73,12 @@ final readonly class SaleController
                 'code' => $location->code,
             ], $locations),
             'sales' => array_map(
-                fn (SaleData $sale): array => $this->serializeSale($sale, $currency, $locale),
-                $this->sales->recent(20),
+                fn (SaleData $sale): array => $this->serializeSale(
+                    $sale,
+                    $this->returns->forSale($sale->id),
+                    $locale,
+                ),
+                $recentSales,
             ),
             'customers' => $customerQuery === '' ? [] : array_map(
                 static fn (CustomerData $customer): array => [
@@ -88,6 +100,46 @@ final readonly class SaleController
         return Inertia::render('pos/Index', [
             ...$payload,
             'canSell' => Gate::allows('pos.sales.sell'),
+            'canManageReturns' => Gate::allows('pos.returns.manage'),
+            'canViewClosings' => Gate::allows('pos.closings.view'),
+        ]);
+    }
+
+    public function show(Request $request, int $sale): InertiaResponse|JsonResponse
+    {
+        Gate::authorize('pos.sales.view');
+
+        $saleData = $this->sales->find($sale);
+
+        if ($saleData === null) {
+            abort(404);
+        }
+
+        $locale = app()->getLocale();
+        $saleReturns = $this->returns->forSale($saleData->id);
+        $location = $this->locations->find($saleData->locationId);
+
+        $payload = [
+            'sale' => $this->serializeSale($saleData, $saleReturns, $locale),
+            'location' => [
+                'id' => $saleData->locationId,
+                'name' => $location === null ? '#'.$saleData->locationId : $location->name,
+                'code' => $location === null ? '' : $location->code,
+            ],
+            'returns' => array_map(
+                fn (SaleReturnData $return): array => $this->serializeReturn($return, $locale),
+                $saleReturns,
+            ),
+            'payment_methods' => self::paymentMethodOptions(),
+        ];
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json($payload);
+        }
+
+        return Inertia::render('pos/Show', [
+            ...$payload,
+            'canManageReturns' => Gate::allows('pos.returns.manage'),
         ]);
     }
 
@@ -131,22 +183,69 @@ final readonly class SaleController
         }
 
         if ($request->wantsJson() && ! $request->inertia()) {
+            $receipt = $this->receipts->forSale($sale->id);
+
             return response()->json([
-                'sale' => $this->serializeSale($sale, $sale->currencyCode, app()->getLocale()),
+                'sale' => $this->serializeSale($sale, [], app()->getLocale()),
+                'receipt' => $receipt === null ? null : [
+                    'token' => $receipt->receiptToken,
+                    'url' => $receipt->receiptUrl,
+                ],
             ], 201);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('pos::pos.sale_completed', ['id' => $sale->id])]);
+        Inertia::flash('receipt_sale_id', $sale->id);
 
         return redirect()->route('pos.index');
     }
 
     /**
-     * @return array{id: int, location_id: int, customer_id: int|null, currency: string, payment_method: string, payment_method_label: string, net_total: int, vat_total: int, gross_total: int, paid_total: int, change_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string, paid_total_formatted: string, change_total_formatted: string, note: string|null, completed_at: string, lines: list<array{id: int, product_id: int|null, description: string, quantity: string, unit_price_net: int, unit_price_net_formatted: string, vat_rate_bp: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string}>}
+     * @param  list<SaleReturnData>  $returns
+     * @return array<string, mixed>
      */
-    private function serializeSale(SaleData $sale, string $currency, string $locale): array
+    private function serializeSale(SaleData $sale, array $returns, string $locale): array
     {
-        $money = static fn (int $amount): string => Money::ofMinor($amount, $currency)->format($locale);
+        $money = static fn (int $amount): string => Money::ofMinor($amount, $sale->currencyCode)->format($locale);
+
+        $returnedQtyByLine = [];
+        $returnedGross = 0;
+
+        foreach ($returns as $return) {
+            $returnedGross += $return->grossTotal;
+
+            foreach ($return->lines as $returnLine) {
+                $returnedQtyByLine[$returnLine->saleLineId] = ($returnedQtyByLine[$returnLine->saleLineId] ?? 0)
+                    + QuantityMillis::toMillis($returnLine->quantity);
+            }
+        }
+
+        $totalRemainingMillis = 0;
+
+        $serializedLines = array_map(static function (SaleLineData $line) use ($sale, $locale, $returnedQtyByLine, &$totalRemainingMillis): array {
+            $origMillis = QuantityMillis::toMillis($line->quantity);
+            $returnedMillis = $returnedQtyByLine[$line->id] ?? 0;
+            $remainingMillis = max(0, $origMillis - $returnedMillis);
+            $totalRemainingMillis += $remainingMillis;
+
+            return [
+                'id' => $line->id,
+                'product_id' => $line->productId,
+                'description' => $line->description,
+                'quantity' => $line->quantity,
+                'returned_quantity' => QuantityMillis::fromMillis($returnedMillis),
+                'remaining_quantity' => QuantityMillis::fromMillis($remainingMillis),
+                'unit_price_net' => $line->unitPriceNet,
+                'unit_price_net_formatted' => Money::ofMinor($line->unitPriceNet, $sale->currencyCode)->format($locale),
+                'vat_rate_bp' => $line->vatRateBasisPoints,
+                'net_total' => $line->netTotal,
+                'vat_total' => $line->vatTotal,
+                'gross_total' => $line->grossTotal,
+                'net_total_formatted' => Money::ofMinor($line->netTotal, $sale->currencyCode)->format($locale),
+                'vat_total_formatted' => Money::ofMinor($line->vatTotal, $sale->currencyCode)->format($locale),
+                'gross_total_formatted' => Money::ofMinor($line->grossTotal, $sale->currencyCode)->format($locale),
+            ];
+        }, $sale->lines);
 
         return [
             'id' => $sale->id,
@@ -165,23 +264,49 @@ final readonly class SaleController
             'gross_total_formatted' => $money($sale->grossTotal),
             'paid_total_formatted' => $money($sale->paidTotal),
             'change_total_formatted' => $money($sale->changeTotal),
+            'returned_gross_total' => $returnedGross,
+            'returned_gross_total_formatted' => $money($returnedGross),
+            'has_returns' => $returns !== [],
+            'is_fully_returned' => $totalRemainingMillis === 0,
             'note' => $sale->note,
             'completed_at' => $sale->completedAt->toIso8601String(),
-            'lines' => array_map(static fn (SaleLineData $line): array => [
+            'lines' => $serializedLines,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeReturn(SaleReturnData $return, string $locale): array
+    {
+        $money = static fn (int $amount): string => Money::ofMinor($amount, $return->currencyCode)->format($locale);
+
+        return [
+            'id' => $return->id,
+            'sale_id' => $return->saleId,
+            'type' => $return->type->value,
+            'type_label' => $return->type->label(),
+            'refund_method' => $return->refundMethod->value,
+            'refund_method_label' => $return->refundMethod->label(),
+            'net_total' => $return->netTotal,
+            'vat_total' => $return->vatTotal,
+            'gross_total' => $return->grossTotal,
+            'net_total_formatted' => $money($return->netTotal),
+            'vat_total_formatted' => $money($return->vatTotal),
+            'gross_total_formatted' => $money($return->grossTotal),
+            'reason' => $return->reason,
+            'returned_at' => $return->returnedAt->toIso8601String(),
+            'lines' => array_map(static fn ($line): array => [
                 'id' => $line->id,
-                'product_id' => $line->productId,
+                'sale_line_id' => $line->saleLineId,
                 'description' => $line->description,
                 'quantity' => $line->quantity,
-                'unit_price_net' => $line->unitPriceNet,
-                'unit_price_net_formatted' => Money::ofMinor($line->unitPriceNet, $sale->currencyCode)->format($locale),
                 'vat_rate_bp' => $line->vatRateBasisPoints,
                 'net_total' => $line->netTotal,
                 'vat_total' => $line->vatTotal,
                 'gross_total' => $line->grossTotal,
-                'net_total_formatted' => Money::ofMinor($line->netTotal, $sale->currencyCode)->format($locale),
-                'vat_total_formatted' => Money::ofMinor($line->vatTotal, $sale->currencyCode)->format($locale),
-                'gross_total_formatted' => Money::ofMinor($line->grossTotal, $sale->currencyCode)->format($locale),
-            ], $sale->lines),
+                'gross_total_formatted' => Money::ofMinor($line->grossTotal, $return->currencyCode)->format($locale),
+            ], $return->lines),
         ];
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Tests\Authorization;
 
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -20,14 +21,43 @@ final class PermissionMatrixTest extends TestCase
      */
     public static function cells(): iterable
     {
-        foreach ([
-            [SystemRole::Owner, true],
-            [SystemRole::Manager, true],
-            [SystemRole::Cashier, true],
-            [SystemRole::Accountant, false],
-        ] as [$role, $allowed]) {
-            yield "pos.sales.view {$role->value}" => ['pos.sales.view', $role, $allowed];
-            yield "pos.sales.sell {$role->value}" => ['pos.sales.sell', $role, $allowed];
+        $matrix = [
+            'pos.sales.view' => [
+                [SystemRole::Owner, true],
+                [SystemRole::Manager, true],
+                [SystemRole::Cashier, true],
+                [SystemRole::Accountant, false],
+            ],
+            'pos.sales.sell' => [
+                [SystemRole::Owner, true],
+                [SystemRole::Manager, true],
+                [SystemRole::Cashier, true],
+                [SystemRole::Accountant, false],
+            ],
+            'pos.returns.manage' => [
+                [SystemRole::Owner, true],
+                [SystemRole::Manager, true],
+                [SystemRole::Cashier, true],
+                [SystemRole::Accountant, false],
+            ],
+            'pos.closings.view' => [
+                [SystemRole::Owner, true],
+                [SystemRole::Manager, true],
+                [SystemRole::Cashier, true],
+                [SystemRole::Accountant, true],
+            ],
+            'pos.closings.manage' => [
+                [SystemRole::Owner, true],
+                [SystemRole::Manager, true],
+                [SystemRole::Cashier, true],
+                [SystemRole::Accountant, false],
+            ],
+        ];
+
+        foreach ($matrix as $permission => $roles) {
+            foreach ($roles as [$role, $allowed]) {
+                yield "{$permission} {$role->value}" => [$permission, $role, $allowed];
+            }
         }
     }
 
@@ -38,14 +68,62 @@ final class PermissionMatrixTest extends TestCase
         $locationId = $this->createLocation($tenantId);
         $this->actAsTenant($tenantId);
 
-        $response = $permission === 'pos.sales.view'
-            ? $this->actingAs($user)->getJson(route('pos.index'))
-            : $this->actingAs($user)->postJson(route('pos.store'), $this->salePayload($locationId));
+        if ($permission === 'pos.returns.manage') {
+            [$_other, $manager] = $this->tenantWithMember(SystemRole::Manager);
+            $saleId = $this->createSaleFor($tenantId, $locationId, $manager->id);
+            $this->actAsTenant($tenantId);
+
+            $response = $this->actingAs($user)->postJson(route('pos.returns.storno', ['sale' => $saleId]), []);
+        } else {
+            $response = match ($permission) {
+                'pos.sales.view' => $this->actingAs($user)->getJson(route('pos.index')),
+                'pos.sales.sell' => $this->actingAs($user)->postJson(route('pos.store'), $this->salePayload($locationId)),
+                'pos.closings.view' => $this->actingAs($user)->getJson(route('pos.closings.index')),
+                'pos.closings.manage' => $this->actingAs($user)->postJson(route('pos.closings.store'), ['date' => now()->toDateString()]),
+                default => $this->fail("Unhandled permission [{$permission}]."),
+            };
+        }
 
         if ($allowed) {
             $this->assertContains($response->getStatusCode(), [200, 201], "[{$role->value}] should be allowed [{$permission}].");
         } else {
             $response->assertForbidden();
         }
+    }
+
+    private function createSaleFor(int $tenantId, int $locationId, int $actorId): int
+    {
+        $sale = Sale::forTenant((string) $tenantId, function () use ($locationId, $actorId): Sale {
+            $sale = Sale::query()->create([
+                'location_id' => $locationId,
+                'customer_id' => null,
+                'currency_code' => 'HUF',
+                'payment_method' => 'card',
+                'net_total' => 1000,
+                'vat_total' => 270,
+                'gross_total' => 1270,
+                'paid_total' => 1270,
+                'change_total' => 0,
+                'note' => null,
+                'receipt_token' => bin2hex(random_bytes(32)),
+                'actor_id' => $actorId,
+                'completed_at' => now(),
+            ]);
+
+            $sale->lines()->create([
+                'product_id' => null,
+                'description' => 'Probe item',
+                'quantity' => '1.000',
+                'unit_price_net' => 1000,
+                'vat_rate_basis_points' => 2700,
+                'net_total' => 1000,
+                'vat_total' => 270,
+                'gross_total' => 1270,
+            ]);
+
+            return $sale;
+        });
+
+        return $sale->id;
     }
 }

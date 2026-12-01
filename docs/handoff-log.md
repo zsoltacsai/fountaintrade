@@ -4,6 +4,25 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-12-01, POS nyugta QR-tokennel, részleges visszárú/sztornó és napi zárás
+- Kiindulás: `origin/main` (`87c895d`, a #51 QA-javítás után); ág: `feature/pos-receipts-returns-closing`.
+- Készült:
+  - **Nyugta és titkos `receipt_token` (`pos_sales.receipt_token`, `ReceiptService`, `ReceiptController`, `pos/Receipt.vue`):** minden eladásnál `bin2hex(random_bytes(32))` token generálódik; a token **soha** nem kerül a lista- (`SaleController::index`) vagy részlet- (`SaleController::show`) válaszokba, kizárólag a `store` JSON nyugta-válaszában, az autentikált nyomtatáson (`GET /app/pos/sales/{sale}/receipt`) és a nyilvános `GET /receipt/{token}` (`throttle:receipt`, érvénytelen/ismeretlen tokenre 404) végponton jelenik meg; `@media print` stílus és szerveroldalon (`BaconQrCode`) generált SVG QR-kód (`data:image/svg+xml;base64,...`).
+  - **Részleges visszárú és sztornó (`pos_returns`, `pos_return_lines`, `ProcessReturn`, `ReturnController`, `pos/Show.vue`):** tranzakcióban `lockForUpdate()` az eladáson és a tételeken, egész számú `Money` + `VatCalculator` arányos számítás (`net + vat === gross`), készlet-visszavételezés a `StockLedger`-en (`Receipt`), készpénzes visszatérítés a `CashBook::recordRefund`-on át (elégtelen egyenlegnél / zárt kasszánál `CashOperationRejected` teljes tranzakció-visszagördüléssel és fordított hibaüzenettel), `SaleReturned` esemény és `pos.sale.returned` audit.
+  - **Napi zárás (`pos_daily_closings`, `DailyClosingService`, `DailyClosingController`, `pos/Closings.vue`, `pos/ClosingShow.vue`):** időszaki/napi előnézet és zárás mentése ÁFA-kulcsonkénti (nettó, ÁFA, bruttó) és fizetési módonkénti (készpénz, kártya) bontással (visszárúkkal csökkentve), összekapcsolva a `CashBook::dailySummary` napi kasszaállapotával; `DailyClosingCreated` esemény és `pos.closing.created` audit.
+  - **Jogosultságok és Cash-szerződésbővítés:** `pos.returns.manage`, `pos.closings.view` (Könyvelő is), `pos.closings.manage` a `modules/Pos/module.json`-ban, `docs/permissions.md` és 20 cellás `PermissionMatrixTest`; `CustomRoleTest` a `PermissionCatalog`-ra állítva; `CashBook::recordRefund`, `CashBook::dailySummary` és `CashBook::rangeSummary` (`CashDailySummaryData`, `CashSessionSummaryData`).
+  - **QA-review javítások:**
+    - `CashBook::rangeSummary($from, $to, $locationId)` és `EloquentCashBook::rangeSummary()` a többnapos `DailyClosingService::preview()` kassza-összesítéséhez (`opening_float_total` az időszak legkorábbi nyitása, mozgások összegezve, `expected_cash_total` az időszak végi egyenleg).
+    - `DailyClosingService::close()` elkapja a párhuzamos `UniqueConstraintViolationException` kivételt és `InvalidDailyClosing::alreadyClosed()` (422) választ ad 500 helyett.
+    - A publikus és nyomtatási nyugtáról (`ReceiptData`, `ReceiptService`, `Receipt.vue`) eltávolítva a kereskedő személyes e-mail-címe és telefonszáma (csak név, cégnév, adószám, telephely/cím és tételek maradnak).
+    - `modules/Cash/AGENTS.md` dokumentálja a `no_active_register` (figyelmeztetés + `null`) és a `no_open_session` (`CashOperationRejected::noOpenSession()` visszagördülés) közötti szándékos különbséget `recordRefund`-nál.
+- Kipróbálva:
+  - `docker compose run --rm ci` – **1260 teszt / 6501 assertion** zöld (MariaDB + RustFS), Pint (768 fájl), `ft:i18n:check` (1213 kulcs `en`, `hu`), Larastan + phpat (0 hiba), `vite build`, `vp check` (134 fájl formázva, 121 lint), `vue-tsc`, shellcheck és 89 bats teszt mind zöld.
+  - `bash scripts/ci-compat.sh` – `87c895d` (**1226 teszt / 6184 assertion**) zöld az új sémán.
+  - MariaDB migrációs lánc: `migrate:fresh`, `migrate:rollback --step=5`, `migrate` hibátlan.
+- Nincs kipróbálva: böngészős kézi nyomtatási és QR-próba; éles kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR (`feature/pos-receipts-returns-closing` → `main`) `CI Gate` zöld jelzésének megvárása.
+
 ### 2026-12-01, Day 3–7 QA-javítás (Reports, POS, Cash)
 - Kiindulás: `origin/main` (`494490d`, a #50 napló-merge után); ág: `fix/qa-day3-7-critical`.
 - Készült:

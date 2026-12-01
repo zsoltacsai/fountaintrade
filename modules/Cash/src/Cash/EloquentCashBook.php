@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace FountainTrade\Cash\Cash;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Cash\Contracts\CashBook;
+use FountainTrade\Cash\Contracts\CashDailySummaryData;
 use FountainTrade\Cash\Contracts\CashMovementData;
 use FountainTrade\Cash\Contracts\CashMovementType;
 use FountainTrade\Cash\Contracts\CashOperationRejected;
 use FountainTrade\Cash\Contracts\CashRegisterData;
 use FountainTrade\Cash\Contracts\CashSessionData;
 use FountainTrade\Cash\Contracts\CashSessionStatus;
+use FountainTrade\Cash\Contracts\CashSessionSummaryData;
 use FountainTrade\Cash\Events\CashMovementRecorded;
 use FountainTrade\Cash\Events\CashRegisterCreated;
 use FountainTrade\Cash\Events\CashSessionClosed;
@@ -24,6 +27,7 @@ use FountainTrade\Core\Contracts\Money\RoundingRule;
 use FountainTrade\Core\Contracts\Money\UnknownCurrency;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -231,11 +235,11 @@ final readonly class EloquentCashBook implements CashBook
         return $session->toData();
     }
 
-    public function recordMovement(int $sessionId, CashMovementType $type, string $amount, ?string $note, ?int $actorId): CashMovementData
+    public function recordMovement(int $sessionId, CashMovementType $type, string $amount, ?string $note, ?int $actorId, ?string $reference = null): CashMovementData
     {
         $connection = DB::connection();
 
-        return $connection->transaction(function () use ($connection, $sessionId, $type, $amount, $note, $actorId): CashMovementData {
+        return $connection->transaction(function () use ($connection, $sessionId, $type, $amount, $note, $actorId, $reference): CashMovementData {
             $session = CashSession::query()->whereKey($sessionId)->lockForUpdate()->first();
 
             if ($session === null) {
@@ -266,6 +270,7 @@ final readonly class EloquentCashBook implements CashBook
                 'session_id' => $session->id,
                 'type' => $type,
                 'amount' => $cash->minorAmount(),
+                'reference' => $reference,
                 'note' => $note,
                 'actor_id' => $actorId,
                 'occurred_at' => now(),
@@ -324,7 +329,7 @@ final readonly class EloquentCashBook implements CashBook
         }
 
         try {
-            return $this->recordMovement($session->id, CashMovementType::Sale, $amount, 'POS sale '.$reference, $actorId);
+            return $this->recordMovement($session->id, CashMovementType::Sale, $amount, 'POS sale '.$reference, $actorId, $reference);
         } catch (Throwable $exception) {
             $this->logger->error('cash.sale_movement_failed', [
                 'session_id' => $session->id,
@@ -334,6 +339,176 @@ final readonly class EloquentCashBook implements CashBook
 
             return null;
         }
+    }
+
+    public function recordRefund(int $locationId, string $amount, string $reference, ?int $actorId): ?CashMovementData
+    {
+        $register = CashRegister::query()
+            ->where('location_id', $locationId)
+            ->where('active', true)
+            ->first();
+
+        if ($register === null) {
+            $this->logger->warning('cash.refund_movement_skipped', [
+                'tenant_id' => $this->currentTenantId(),
+                'location_id' => $locationId,
+                'reference' => $reference,
+                'reason' => 'no_active_register',
+            ]);
+
+            return null;
+        }
+
+        $session = CashSession::query()
+            ->where('register_id', $register->id)
+            ->where('status', CashSessionStatus::Open)
+            ->first();
+
+        if ($session === null) {
+            throw CashOperationRejected::noOpenSession();
+        }
+
+        return $this->recordMovement(
+            sessionId: $session->id,
+            type: CashMovementType::Out,
+            amount: $amount,
+            note: 'POS return '.$reference,
+            actorId: $actorId,
+            reference: $reference,
+        );
+    }
+
+    public function dailySummary(CarbonImmutable $date, ?int $locationId = null): CashDailySummaryData
+    {
+        return $this->rangeSummary($date, $date, $locationId);
+    }
+
+    public function rangeSummary(CarbonImmutable $from, CarbonImmutable $to, ?int $locationId = null): CashDailySummaryData
+    {
+        $registersQuery = CashRegister::query();
+
+        if ($locationId !== null) {
+            $registersQuery->where('location_id', $locationId);
+        }
+
+        $registers = $registersQuery->get()->keyBy('id');
+
+        if ($registers->isEmpty()) {
+            return new CashDailySummaryData(
+                sessionCount: 0,
+                openSessionCount: 0,
+                closedSessionCount: 0,
+                openingFloatTotal: 0,
+                cashSalesTotal: 0,
+                cashInTotal: 0,
+                cashOutTotal: 0,
+                expectedCashTotal: 0,
+                countedCashTotal: null,
+                differenceTotal: null,
+                sessions: [],
+            );
+        }
+
+        $start = $from->startOfDay();
+        $end = $to->endOfDay();
+
+        $sessions = CashSession::query()
+            ->whereIn('register_id', $registers->keys()->all())
+            ->where('opened_at', '<=', $end)
+            ->where(static function (Builder $query) use ($start): void {
+                $query->whereNull('closed_at')
+                    ->orWhere('closed_at', '>=', $start);
+            })
+            ->orderBy('id')
+            ->get();
+
+        $sessionIds = $sessions->pluck('id')->all();
+        $cashSalesTotal = 0;
+        $cashInTotal = 0;
+        $cashOutTotal = 0;
+
+        if ($sessionIds !== []) {
+            foreach (CashMovement::query()
+                ->whereIn('session_id', $sessionIds)
+                ->whereBetween('occurred_at', [$start, $end])
+                ->get() as $movement) {
+                match ($movement->type) {
+                    CashMovementType::Sale => $cashSalesTotal += $movement->amount,
+                    CashMovementType::In => $cashInTotal += $movement->amount,
+                    CashMovementType::Out => $cashOutTotal += abs($movement->amount),
+                };
+            }
+        }
+
+        $openSessionCount = 0;
+        $closedSessionCount = 0;
+        $countedCashTotal = 0;
+        $differenceTotal = 0;
+        $firstByRegister = [];
+        $latestByRegister = [];
+        $sessionSummaries = [];
+
+        foreach ($sessions as $session) {
+            $register = $registers->get($session->register_id);
+
+            if ($register === null) {
+                continue;
+            }
+
+            if (! isset($firstByRegister[$register->id])) {
+                $firstByRegister[$register->id] = $session;
+            }
+
+            $latestByRegister[$register->id] = $session;
+
+            if ($session->status === CashSessionStatus::Open) {
+                $openSessionCount++;
+            } else {
+                $closedSessionCount++;
+                $countedCashTotal += (int) ($session->counted_cash ?? 0);
+                $differenceTotal += (int) ($session->difference ?? 0);
+            }
+
+            $sessionSummaries[] = new CashSessionSummaryData(
+                sessionId: $session->id,
+                registerId: $register->id,
+                registerName: $register->name,
+                locationId: $register->location_id,
+                status: $session->status,
+                openingFloat: $session->opening_float,
+                expectedCash: $session->expected_cash,
+                countedCash: $session->counted_cash,
+                difference: $session->difference,
+                openedAt: $session->opened_at->toImmutable(),
+                closedAt: $session->closed_at?->toImmutable(),
+            );
+        }
+
+        $openingFloatTotal = 0;
+
+        foreach ($firstByRegister as $session) {
+            $openingFloatTotal += $session->opening_float;
+        }
+
+        $expectedCashTotal = 0;
+
+        foreach ($latestByRegister as $session) {
+            $expectedCashTotal += $session->expected_cash;
+        }
+
+        return new CashDailySummaryData(
+            sessionCount: count($sessionSummaries),
+            openSessionCount: $openSessionCount,
+            closedSessionCount: $closedSessionCount,
+            openingFloatTotal: $openingFloatTotal,
+            cashSalesTotal: $cashSalesTotal,
+            cashInTotal: $cashInTotal,
+            cashOutTotal: $cashOutTotal,
+            expectedCashTotal: $expectedCashTotal,
+            countedCashTotal: $closedSessionCount > 0 ? $countedCashTotal : null,
+            differenceTotal: $closedSessionCount > 0 ? $differenceTotal : null,
+            sessions: $sessionSummaries,
+        );
     }
 
     private function amount(string $major, string $currency, bool $allowZero = false): Money

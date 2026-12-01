@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Cash\Contracts;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 
 interface CashBook
@@ -66,10 +67,26 @@ interface CashBook
      * @throws CashOperationRejected
      * @throws MissingTenantContext
      */
-    public function recordMovement(int $sessionId, CashMovementType $type, string $amount, ?string $note, ?int $actorId): CashMovementData;
+    public function recordMovement(int $sessionId, CashMovementType $type, string $amount, ?string $note, ?int $actorId, ?string $reference = null): CashMovementData;
 
     /**
      * @throws MissingTenantContext
      */
     public function recordSale(int $locationId, string $amount, string $reference, ?int $actorId): ?CashMovementData;
+
+    /**
+     * @throws CashOperationRejected
+     * @throws MissingTenantContext
+     */
+    public function recordRefund(int $locationId, string $amount, string $reference, ?int $actorId): ?CashMovementData;
+
+    /**
+     * @throws MissingTenantContext
+     */
+    public function dailySummary(CarbonImmutable $date, ?int $locationId = null): CashDailySummaryData;
+
+    /**
+     * @throws MissingTenantContext
+     */
+    public function rangeSummary(CarbonImmutable $from, CarbonImmutable $to, ?int $locationId = null): CashDailySummaryData;
 }

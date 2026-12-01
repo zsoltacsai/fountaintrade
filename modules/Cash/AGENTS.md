@@ -39,8 +39,9 @@ Pénztárak, kasszanyitás és -zárás, pénzmozgások: a készpénz nyomon kö
 
 ## Nyilvános szerződések
 
-- `Contracts\CashBook`: `registers`, `register`, `createRegister`, `current`, `sessions`, `session`, `movements`, `open`, `close`, `recordMovement`, `recordSale`; bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
-- `Contracts\CashRegisterData`, `CashSessionData`, `CashMovementData`, `CashSessionStatus`, `CashMovementType`.
+- `Contracts\CashBook`: `registers`, `register`, `createRegister`, `current`, `sessions`, `session`, `movements`, `open`, `close`, `recordMovement` (opcionális `reference`), `recordSale`, `recordRefund`, `dailySummary`, `rangeSummary`; bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
+  - **Hiányzó pénztár vs. zárt kassza:** ha egy telephelyhez egyáltalán nincs aktív pénztár konfigurálva, a `recordSale` és a `recordRefund` szándékosan `warning` naplót ír (`cash.sale_movement_skipped` / `cash.refund_movement_skipped`, `reason: no_active_register`) és `null`-t ad vissza (így a kasszamodul nélküli telephelyen az eladás és a visszárú is működik). Ha viszont létezik aktív pénztár a telephelyen, de nincs nyitott kassza (`no_open_session`), a `recordRefund` `CashOperationRejected::noOpenSession()` kivételt dob, így a hívó visszárú-tranzakció teljes egészében visszagördül.
+- `Contracts\CashRegisterData`, `CashSessionData`, `CashMovementData`, `CashDailySummaryData`, `CashSessionSummaryData`, `CashSessionStatus`, `CashMovementType`.
 - `Contracts\CashOperationRejected` (ok-kulcsok a fordítási üzenethez, köztük `insufficient_cash`).
 
 ## Kiadott események
@@ -77,6 +78,11 @@ Pénztárak, kasszanyitás és -zárás, pénzmozgások: a készpénz nyomon kö
 ## Átadási napló
 
 Újabb bejegyzés kerüljön felülre.
+
+### 2026-12-01, POS visszatérítés és napi összegzés (`recordRefund`, `dailySummary`)
+- Készült: `CashBook::recordRefund` (készpénzes visszatérítéshez `Out` mozgás, elégtelen kasszaegyenlegnél vagy zárt kasszánál `CashOperationRejected` kivétel a hívó tranzakció visszagördítéséhez), `CashBook::dailySummary` (`CashDailySummaryData`, `CashSessionSummaryData`), opcionális `reference` paraméter a `recordMovement()` híváson; `CashManagementTest` szerződéses teszt.
+- Kipróbálva: teljes helyi CI (`docker compose run --rm ci` — **1257 teszt / 6466 assertion**), `scripts/ci-compat.sh` (`8cebef0` zöld az új sémán).
+- Nincs kipróbálva: böngészős kézi kör.
 
 ### 2026-12-01, Day 3–7 QA-javítás (kimaradt eladás naplózása és negatív egyenleg tiltása)
 - Készült: a `recordSale()` strukturált `warning` naplót (`cash.sale_movement_skipped`, `no_active_register` / `no_open_session`) ír aktív pénztár vagy nyitott kassza hiányában; a `recordMovement()` `CashOperationRejected::insufficientCash()` kivétellel tiltja a negatív `expected_cash` egyenleget (en/hu üzenettel); `CashManagementTest` regressziós tesztek.

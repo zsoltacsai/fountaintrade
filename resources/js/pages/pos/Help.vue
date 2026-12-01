@@ -19,6 +19,9 @@ const { t } = useI18n();
             <p>{{ t('pos::pos.help.steps') }}</p>
             <p>{{ t('pos::pos.help.stock') }}</p>
             <p>{{ t('pos::pos.help.cash') }}</p>
+            <p>{{ t('pos::pos.help.receipts') }}</p>
+            <p>{{ t('pos::pos.help.returns') }}</p>
+            <p>{{ t('pos::pos.help.closings') }}</p>
             <p>{{ t('pos::pos.help.permissions') }}</p>
         </div>
     </div>
