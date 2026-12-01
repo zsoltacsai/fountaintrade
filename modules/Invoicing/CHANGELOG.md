@@ -3,10 +3,11 @@
 ## 2.0.0 (fejlesztés alatt)
 
 - InvoiceProvider szerződés issue, módosítás, sztornó, idempotenciakulcs, kapcsolatpróba és PDF-lekérés műveletekkel.
-- Atomos, bérlőnkénti és évenkénti számlaszám-sorozat `lockForUpdate()` zárolással; kiállítási státusz, számlaszám és audit-esemény.
+- Atomos, bérlőnkénti és évenkénti fejlesztői számsor `lockForUpdate()` zárolással; kiállítási státusz, számlaszám és audit-esemény. A szolgáltató marad a hivatalos számlaszám forrása.
+- Kiállításkor befagyasztott eladói snapshot a Core tenant-profil szerződésén át; a módosító és sztornó az eredeti snapshotot és provider-kódot örökli.
 - Piszkozat módosító és negatív összegű sztornó bizonylat az eredeti számlához kapcsolva; kiállított számla nem szerkeszthető és nem törölhető.
 - A Könyvelő csak olvashatja a számlákat; kezelési és kiállítási jogosultságot nem kap.
-- PDF-renderer és objektumtárba mentés még nincs.
+- `InvoicePdfArchive`: validált PDF privát S3 objektumtárba mentése, tenant-kulcs és biztonságos letöltési végpont. Saját PDF-renderer és provider PDF-letöltés bekötése még nincs.
 - Új Invoicing modul (`fountaintrade/module-invoicing` 2.0.0): bérlői piszkozat-számlák rögzített vevő-pillanatképpel és tételekkel.
 - `invoicing_invoices` / `invoicing_invoice_lines` táblák; `InvoiceDirectory`, `InvoiceData`, `InvoiceLineData`, `InvoiceStatus` szerződés.
 - Piszkozat CRUD (`/app/invoicing`), en/hu felület és súgó; nettó/ÁFA/bruttó a Core `VatCalculator`-ral, bérlői pénznemben.

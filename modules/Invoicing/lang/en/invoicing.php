@@ -45,6 +45,7 @@ return [
         'cancel' => 'Cancel',
         'edit' => 'Edit',
         'delete' => 'Delete',
+        'pdf' => 'View PDF',
         'issue' => 'Issue invoice',
         'create_modification' => 'Create modification draft',
         'modification' => 'Modify',
@@ -68,5 +69,9 @@ return [
         'already_issued' => 'An issued invoice cannot be edited or deleted.',
         'operation_key_conflict' => 'The operation key is invalid or already belongs to another invoice.',
         'original_not_issued' => 'A modification or storno requires an issued original invoice.',
+        'invalid_pdf' => 'The PDF is invalid or too large.',
+        'pdf_already_stored' => 'A PDF is already stored for this invoice.',
+        'missing_seller_profile' => 'A complete seller billing profile is required to issue an invoice.',
+        'provider_unavailable' => 'No invoice provider is configured for this workspace.',
     ],
 ];

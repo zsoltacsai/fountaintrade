@@ -27,6 +27,22 @@ trait InteractsWithInvoiceTenants
             'updated_at' => now(),
         ]);
 
+        DB::table('core_tenant_profiles')->insert([
+            'tenant_id' => $tenantId,
+            'company_type' => 'company',
+            'legal_name' => 'Invoice Store Ltd.',
+            'vat_status' => 'general',
+            'headquarters_country' => 'HU',
+            'headquarters_postal_code' => '6720',
+            'headquarters_city' => 'Szeged',
+            'headquarters_street_name' => 'Kárász',
+            'contact_name' => 'Invoice Owner',
+            'contact_email' => 'invoice@example.com',
+            'invoice_notification_email' => 'billing@example.com',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         $user = $role === SystemRole::Owner
             ? User::factory()->withTwoFactor()->create()
             : User::factory()->create();

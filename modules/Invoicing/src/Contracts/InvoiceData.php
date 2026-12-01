@@ -37,5 +37,6 @@ final readonly class InvoiceData
         public ?string $providerCode = null,
         public ?string $providerInvoiceId = null,
         public ?string $pdfPath = null,
+        public ?InvoiceSellerSnapshot $seller = null,
     ) {}
 }

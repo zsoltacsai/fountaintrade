@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Invoices;
 
+use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
+use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Events\InvoiceIssued;
 use FountainTrade\Invoicing\Models\Invoice;
@@ -14,8 +16,14 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class IssueInvoice
 {
+    public function __construct(private TenantInvoiceProfileDirectory $sellerProfiles) {}
+
     public function issue(Invoice $invoice, string $operationKey, ?int $actorId): InvoiceData
     {
+        if (! config('invoicing.development_issuer.enabled', false)) {
+            throw InvalidInvoice::providerUnavailable();
+        }
+
         if (preg_match('/^[A-Za-z0-9._:-]{16,128}$/', $operationKey) !== 1) {
             throw InvalidInvoice::operationKeyConflict();
         }
@@ -40,12 +48,28 @@ final readonly class IssueInvoice
                 throw InvalidInvoice::alreadyIssued();
             }
 
+            $original = null;
+
             if ($current->original_invoice_id !== null) {
                 $original = Invoice::query()->find($current->original_invoice_id);
 
                 if ($original === null || $original->status !== InvoiceStatus::Issued) {
                     throw InvalidInvoice::originalNotIssued();
                 }
+            }
+
+            if ($current->seller_snapshot !== null) {
+                $sellerSnapshot = InvoiceSellerSnapshot::fromArray($current->seller_snapshot);
+            } elseif ($original?->seller_snapshot !== null) {
+                $sellerSnapshot = InvoiceSellerSnapshot::fromArray($original->seller_snapshot);
+            } else {
+                $sellerProfile = $this->sellerProfiles->current();
+
+                if ($sellerProfile === null) {
+                    throw InvalidInvoice::missingSellerProfile();
+                }
+
+                $sellerSnapshot = InvoiceSellerSnapshot::fromTenantProfile($sellerProfile);
             }
 
             $issuedAt = now()->toImmutable();
@@ -65,6 +89,7 @@ final readonly class IssueInvoice
                 'issued_at' => $issuedAt,
                 'operation_key' => $operationKey,
                 'actor_id' => $actorId,
+                'seller_snapshot' => (array) $sellerSnapshot,
             ])->save();
 
             $event = new InvoiceIssued(

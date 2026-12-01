@@ -38,6 +38,26 @@ final class InvalidInvoice extends RuntimeException
         return new self('operation_key_conflict');
     }
 
+    public static function missingSellerProfile(): self
+    {
+        return new self('missing_seller_profile');
+    }
+
+    public static function providerUnavailable(): self
+    {
+        return new self('provider_unavailable');
+    }
+
+    public static function invalidPdf(): self
+    {
+        return new self('invalid_pdf');
+    }
+
+    public static function pdfAlreadyStored(): self
+    {
+        return new self('pdf_already_stored');
+    }
+
     public static function originalNotIssued(): self
     {
         return new self('original_not_issued');

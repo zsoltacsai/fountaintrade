@@ -19,6 +19,7 @@ return new class extends Migration
             $table->string('provider_invoice_id', 128)->nullable();
             $table->string('operation_key', 128)->nullable();
             $table->string('pdf_path', 512)->nullable();
+            $table->json('seller_snapshot')->nullable();
             $table->unique(['tenant_id', 'invoice_number']);
             $table->unique(['tenant_id', 'operation_key']);
             $table->index(['tenant_id', 'original_invoice_id']);
@@ -56,6 +57,7 @@ return new class extends Migration
                 'provider_invoice_id',
                 'operation_key',
                 'pdf_path',
+                'seller_snapshot',
             ]);
         });
     }

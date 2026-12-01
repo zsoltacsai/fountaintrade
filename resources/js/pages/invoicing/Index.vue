@@ -32,6 +32,7 @@ type Invoice = {
     invoice_number: string | null;
     invoice_type: 'normal' | 'modification' | 'storno';
     original_invoice_id: number | null;
+    has_pdf: boolean;
     status_label: string;
     buyer_name: string;
     buyer_tax_number: string | null;
@@ -780,64 +781,89 @@ const issueInvoice = (invoice: Invoice): void => {
                             </div>
                         </td>
                         <td class="p-3 text-right">
-                            <div
-                                v-if="canManage"
-                                class="flex justify-end gap-2"
-                            >
+                            <div class="flex justify-end gap-2">
                                 <Button
-                                    v-if="invoice.status === 'draft'"
-                                    type="button"
-                                    size="sm"
-                                    @click="issueInvoice(invoice)"
-                                >
-                                    {{ t('invoicing::invoicing.form.issue') }}
-                                </Button>
-                                <Button
-                                    v-if="
-                                        invoice.status === 'issued' &&
-                                        invoice.invoice_type !== 'storno'
-                                    "
-                                    type="button"
+                                    v-if="invoice.has_pdf"
                                     variant="outline"
                                     size="sm"
-                                    @click="startModification(invoice)"
+                                    as-child
                                 >
-                                    {{
-                                        t(
-                                            'invoicing::invoicing.form.modification',
-                                        )
-                                    }}
+                                    <a
+                                        :href="`/app/invoicing/${invoice.id}/pdf`"
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        {{ t('invoicing::invoicing.form.pdf') }}
+                                    </a>
                                 </Button>
-                                <Button
-                                    v-if="
-                                        invoice.status === 'issued' &&
-                                        invoice.invoice_type !== 'storno'
-                                    "
-                                    type="button"
-                                    variant="destructive"
-                                    size="sm"
-                                    @click="createStorno(invoice)"
-                                >
-                                    {{ t('invoicing::invoicing.form.storno') }}
-                                </Button>
-                                <Button
-                                    v-if="invoice.status === 'draft'"
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    @click="startEdit(invoice)"
-                                >
-                                    {{ t('invoicing::invoicing.form.edit') }}
-                                </Button>
-                                <Button
-                                    v-if="invoice.status === 'draft'"
-                                    type="button"
-                                    variant="destructive"
-                                    size="sm"
-                                    @click="removeInvoice(invoice)"
-                                >
-                                    {{ t('invoicing::invoicing.form.delete') }}
-                                </Button>
+                                <template v-if="canManage">
+                                    <Button
+                                        v-if="invoice.status === 'draft'"
+                                        type="button"
+                                        size="sm"
+                                        @click="issueInvoice(invoice)"
+                                    >
+                                        {{
+                                            t('invoicing::invoicing.form.issue')
+                                        }}
+                                    </Button>
+                                    <Button
+                                        v-if="
+                                            invoice.status === 'issued' &&
+                                            invoice.invoice_type !== 'storno'
+                                        "
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="startModification(invoice)"
+                                    >
+                                        {{
+                                            t(
+                                                'invoicing::invoicing.form.modification',
+                                            )
+                                        }}
+                                    </Button>
+                                    <Button
+                                        v-if="
+                                            invoice.status === 'issued' &&
+                                            invoice.invoice_type !== 'storno'
+                                        "
+                                        type="button"
+                                        variant="destructive"
+                                        size="sm"
+                                        @click="createStorno(invoice)"
+                                    >
+                                        {{
+                                            t(
+                                                'invoicing::invoicing.form.storno',
+                                            )
+                                        }}
+                                    </Button>
+                                    <Button
+                                        v-if="invoice.status === 'draft'"
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="startEdit(invoice)"
+                                    >
+                                        {{
+                                            t('invoicing::invoicing.form.edit')
+                                        }}
+                                    </Button>
+                                    <Button
+                                        v-if="invoice.status === 'draft'"
+                                        type="button"
+                                        variant="destructive"
+                                        size="sm"
+                                        @click="removeInvoice(invoice)"
+                                    >
+                                        {{
+                                            t(
+                                                'invoicing::invoicing.form.delete',
+                                            )
+                                        }}
+                                    </Button>
+                                </template>
                             </div>
                         </td>
                     </tr>

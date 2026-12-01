@@ -18,7 +18,10 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - Kiállítás: idempotens `operation_key`, tenant/év szerinti számsor `lockForUpdate()`-tal, `issued` státusz és `InvoiceIssued` audit-esemény.
 - Módosító piszkozat kiállított számlához kapcsolható; sztornó piszkozat az eredeti összegek és sorok pontos negatívjával készül, egy eredeti számlához legfeljebb egy sztornó.
 - `Contracts\InvoiceProvider`: szinkron/async issue, enqueue, módosítás, sztornó, kapcsolatpróba és PDF-lekérés felülete.
-- A vevő adatai (név, adószám, ország, irányítószám, város, cím) a számlára másolt **pillanatkép**; a modul nem függ a Customers modelltől.
+- A vevő adatai (név, adószám, ország, irányítószám, város, cím) a számlára másolt **pillanatkép**; a modul nem függ a Customers modelltől. Kiállításkor az eladó számlázási adatai is pillanatképként mentődnek.
+- Az eladói snapshot a Core `TenantInvoiceProfileDirectory`-ből jön, tenant-kontextus szerint; a kapcsolattartói személyes adatok nem részei a számlasnapshotnak. Módosító/sztornó esetén az eredeti eladói snapshot és provider-kód marad.
+- A `FT-{tenant}-{év}` számsor csak ideiglenes fejlesztői számozás; szolgáltatói adapterre kötésig nem jelenti jogi számla kiállítását.
+- A fejlesztői számozó alapból ki van kapcsolva (`invoicing.development_issuer.enabled=false`). Amíg nincs tenant-szintű szolgáltatóválasztás és adapter, a kiállítási kérés piszkozatot hagy, és `provider_unavailable` hibát ad.
 - Az összegek a bérlő pénznemében, a Core `VatCalculator`-ral; a tétel nettó egységár + mennyiség + ÁFA-kulcs.
 - `/app/invoicing` oldal (kiállítás, módosító- és sztornópiszkozat) és `/app/invoicing/help` súgó, en/hu; JSON-válasz is.
 - `Invoicing\Events\InvoiceDrafted` / `InvoiceUpdated` / `InvoiceDeleted` / `InvoiceIssued` és `RecordInvoiceAudit`.
@@ -61,10 +64,19 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 - `invoicing.invoices.view` (Tulajdonos, Vezető, Könyvelő) és `invoicing.invoices.manage` (Tulajdonos, Vezető); a mátrix a `docs/permissions.md` `## invoicing` szakaszában.
 
+## Architekt-döntések (2026-12-01)
+
+- `TenantDetail` nem bővül érzékeny számlázási adatokkal. A Core külön `TenantInvoiceProfileDirectory::current()` szerződést ad; ez csak az aktuális tenant-profil számlázási mezőit teszi elérhetővé, kontextus nélkül `MissingTenantContext`-et dob.
+- A provider a számlaszám és a kiállítási státusz hiteles forrása. A belső `FT-...` számsor átmeneti teszt/fejlesztői mechanizmus; valós használat előtt providerre kell kötni és eltávolítani vagy a saját PDF-számlázási módra korlátozni.
+- Módosító és sztornó bizonylat az eredeti providerhez és eladói snapshothoz kötött. A provider adapter határozza meg az adott szolgáltató jogi tartalmát; a mostani módosító piszkozat teljes javított tételeket tárol.
+- Az ismeretlen provider-válasz `uncertain` állapotba vezet, ismételt küldés előtt egyeztetni kell a szolgáltatóval. A queue retry nem jelenthet második számlakiállítást.
+- PDF csak privát S3 objektumtárba kerülhet `tenants/{tenant_id}/invoices/{invoice_id}/...` úton; a `pdf_path` nem publikus URL.
+
 ## Nyitott feladatok
 
-- PDF-renderer és objektumtárba mentés; a jelenlegi kód még nem generál vagy tárol PDF-et.
-- Eladói pillanatképhez a Core `TenantDetail` szerződés teljes céges cím-, adózási és számlázási adatai szükségesek; a mostani szerződés ehhez hiányos.
+- A provider PDF letöltésének összekötése az `InvoicePdfArchive`-val és helyi saját-PDF renderer (országkészültség szerinti bekapcsolással); az archiváló már privát S3-ba ír és tenant-szűrt végponton szolgál ki.
+- Provider-választó és titkos, bérlőnkénti provider-beállítás; jelenleg még nincs aktív provider-feloldás.
+- Async kiállítási sor, bizonytalan eredmény egyeztetése és provider-állapot szinkron.
 - Devizás árfolyam és NAV-adatok.
 - Számlázó szolgáltatók (Számlázz.hu, Billingo, NAV Online Számla) külön modulokban; a mag egy aktív szolgáltatót enged bérlőnként.
 - A vevő kiválasztása a Customers szerződésből és a snapshot frissítésének szabálya (jelenleg kézi vevőadatok).
@@ -74,14 +86,21 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Szerződés-igények
 
-- **Architekt:** a `TenantDetail`/tenant-profil szerződés bővítése a teljes, kiállításkori eladói pillanatképhez.
+- **Architekt:** provider-feloldás és aktív provider beállítási szerződés; async eredményegyeztetés és biztonságos PDF-tárolási API.
 
 ## Átadási napló
 
 Újabb bejegyzés kerüljön felülre.
 
-### 2026-12-01, Codex, kiállítási mag (Day 8)
-- Készült: tenant/év zárolt számozás és idempotens issue művelet; módosító/sztornó piszkozat; `InvoiceProvider` szerződés; Könyvelői olvasási jogosultság; UI, fordítások, migráció és tesztek.
+### 2026-12-01, Codex, seller snapshot és PDF archívum
+- Döntés: a Core számlázási profil-szerződés a tenant-kontextusban elérhető, kapcsolattartói személyes adat nélkül; a fejlesztői számozó alapból tiltott, szolgáltató nélkül nem jelezhető kiállítottnak a számla.
+- Készült: seller snapshot létrehozása és megőrzése; módosító/sztornó öröklés; privát S3 PDF-archívum és tenant-ellenőrzött letöltés; provider nélküli kiállítás tiltása alapértelmezésben.
+- Kipróbálva: `npm run check`, `git diff --check`. PHPUnit és migráció GitHub CI-ra vár.
+- Következő: a provider feloldás és tenant-szintű kiválasztás szerződése, majd adapter + aszinkron egyeztetési folyamat.
+
+### 2026-12-01, Codex, kiállítási mag és Architekt-review (Day 8)
+- Döntés: provider a hivatalos számlaszám és státusz forrása; az ideiglenes `FT-...` számsor nem jogi kiállítás. Kiállításkor rögzített, bérlői eladói pillanatkép kell; módosítás/sztornó az eredeti providerhez kötött.
+- Készült: tenant/év fejlesztői számozás és idempotens issue művelet; Core `TenantInvoiceProfileDirectory` szerződés és Invoicing eladói snapshot; módosító/sztornó piszkozat; `InvoiceProvider` szerződés; privát S3 PDF-archiválás és tenant-szűrt letöltés; Könyvelői olvasási jogosultság; UI, fordítások, migráció és tesztek.
 - Kipróbálva: `npm run check` zöld, `git diff --check` zöld. PHP/Composer és Docker jogosultság híján a PHPUnit, migráció, build Wayfinder-része és típusellenőrzés nem zárható le; részletek a központi átadási naplóban.
 - Nyitott: Architekt-review a nyilvános szerződésre; teljes kiállítói snapshot mezők Core-ban; PDF és szolgáltató nincs implementálva; módosító tartalom szolgáltatói adaptertől függ.
 

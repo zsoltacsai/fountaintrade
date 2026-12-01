@@ -4,6 +4,13 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-12-01, Codex, Invoicing Architekt-review és snapshot/PDF alap
+- Döntések: a Core `TenantDetail` nem bővül érzékeny számlázási adatokkal; a Core külön tenant-kontextusos számlázási profil-szerződést ad. A kiállított számla az eladó adatait pillanatképként rögzíti, módosító/sztornó az eredeti pillanatképet és szolgáltatót örökli. Az FT számozás fejlesztői, nem jogi számozás. A külső szolgáltatónál ismeretlen eredmény nem indítható újra vakon. PDF privát, tenant/id-prefixű S3 objektumban marad.
+- Készült: Core `TenantInvoiceProfileDirectory` + DTO és Invoicing `InvoiceSellerSnapshot`; a seller snapshot kiállításkor rögzül; módosító/sztornó-öröklés; PDF privát S3 archívum, tenant ellenőrzésű letöltési végponttal; a belső útvonal nem kerül az API-válaszba; biztonsági és adatkezelési tesztek.
+- Kipróbálva: `npm run check` (134 fájl formázva, 121 lint), `git diff --check`. A helyi PHP/Composer nincs telepítve és a Docker socket nem elérhető; PHPUnit/migráció nem futott. Új GitHub CI még nem futott ezen a diffen.
+- Nyitott: nincs számlázó adapter, tenant-szintű szolgáltatóválasztó, PDF-renderer vagy háttérsor; a jelenlegi belső `FT-...` issue-flow fejlesztői és nem jogi kiállítás. A privát S3 viselkedést a GitHub CI teszteli, valódi S3 nincs bekötve.
+- Következő: a provider feloldás/kiállítás határának biztonságos lezárása, teszt és CI; utána adapter és háttérfolyamat külön moduláris lépésben.
+
 ### 2026-12-01, Codex, Invoicing bővítése (kiállítási mag)
 - Kiindulás: `origin/main` (`a61b36a`, a #52 POS-merge után); ág: `feature/invoicing-expansion`.
 - Készült: számlaállapotok és -típusok bővítése; idempotens kiállítási szolgáltatás tenant/év szerinti zárolt számsorral; kiállítási audit-esemény; kiállított számla szerkesztésének/törlésének tiltása; módosító és negatív sztornó piszkozatok; `InvoiceProvider` szerződés; Könyvelő csak olvasó jogosultsága; Invoicing oldal műveletei, fordítások, migráció és regressziós tesztek. A kód tartalmazza a fejlesztői `FT-{tenant}-{év}` számozást, ez nem tekinthető jogilag validált vagy külső szolgáltatónál kiállított számlának.

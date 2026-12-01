@@ -45,6 +45,7 @@ return [
         'cancel' => 'Mégse',
         'edit' => 'Szerkesztés',
         'delete' => 'Törlés',
+        'pdf' => 'PDF',
         'issue' => 'Számla kiállítása',
         'create_modification' => 'Módosító piszkozat létrehozása',
         'modification' => 'Módosítás',
@@ -68,5 +69,9 @@ return [
         'already_issued' => 'A kiállított számla nem szerkeszthető és nem törölhető.',
         'operation_key_conflict' => 'A műveletazonosító érvénytelen vagy már más számlához tartozik.',
         'original_not_issued' => 'Módosító vagy sztornó számlához csak kiállított eredeti számla használható.',
+        'invalid_pdf' => 'A PDF érvénytelen vagy túl nagy.',
+        'pdf_already_stored' => 'Ehhez a számlához már tartozik egy PDF.',
+        'missing_seller_profile' => 'A számla kiállításához teljes eladói számlázási profil szükséges.',
+        'provider_unavailable' => 'Ehhez a munkaterülethez nincs számlázó szolgáltató beállítva.',
     ],
 ];

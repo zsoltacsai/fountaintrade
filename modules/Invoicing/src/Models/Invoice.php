@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
+use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -36,6 +37,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $provider_code
  * @property string|null $provider_invoice_id
  * @property string|null $pdf_path
+ * @property array<string, string|int|null>|null $seller_snapshot
  * @property string|null $note
  * @property int|null $actor_id
  * @property CarbonImmutable $created_at
@@ -81,6 +83,7 @@ final class Invoice extends Model
             'vat_total' => 'integer',
             'gross_total' => 'integer',
             'invoice_type' => InvoiceType::class,
+            'seller_snapshot' => 'array',
             'issued_at' => 'immutable_datetime',
             'original_invoice_id' => 'integer',
         ];
@@ -124,6 +127,7 @@ final class Invoice extends Model
             providerCode: $this->provider_code,
             providerInvoiceId: $this->provider_invoice_id,
             pdfPath: $this->pdf_path,
+            seller: $this->seller_snapshot === null ? null : InvoiceSellerSnapshot::fromArray($this->seller_snapshot),
         );
     }
 }

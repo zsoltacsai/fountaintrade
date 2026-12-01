@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\Tests\Invoices;
 
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -17,6 +19,12 @@ final class InvoiceManagementTest extends TestCase
 {
     use InteractsWithInvoiceTenants;
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['invoicing.development_issuer.enabled' => true]);
+    }
 
     public function test_a_guest_is_redirected_to_login(): void
     {
@@ -87,10 +95,14 @@ final class InvoiceManagementTest extends TestCase
             ->assertJsonPath('invoice.invoice_number', sprintf('FT-%d-%s-000001', $tenantId, now()->format('Y')));
 
         $invoice->refresh();
+        DB::table('core_tenant_profiles')->where('tenant_id', $tenantId)->update(['legal_name' => 'Updated Legal Name']);
 
         $this->assertSame('issued', $invoice->status->value);
         $this->assertNotNull($invoice->issued_at);
         $this->assertSame(1, DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->value('last_number'));
+        $this->assertSame('Invoice Store Ltd.', $invoice->seller_snapshot['legalName']);
+        $this->assertSame('Szeged', $invoice->seller_snapshot['city']);
+        $this->assertNotSame('Updated Legal Name', $invoice->seller_snapshot['legalName']);
         $this->assertDatabaseHas('core_audit_logs', [
             'action' => 'invoicing.invoice.issued',
             'tenant_id' => $tenantId,
@@ -131,6 +143,70 @@ final class InvoiceManagementTest extends TestCase
         ])->assertOk()->assertJsonPath('invoice.invoice_number', sprintf('FT-%d-%s-000001', $tenantB, now()->format('Y')));
     }
 
+    public function test_issuing_requires_a_seller_profile_and_keeps_the_invoice_as_a_draft(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload());
+        $invoice = Invoice::withoutTenantScope()->firstOrFail();
+        DB::table('core_tenant_profiles')->where('tenant_id', $tenantId)->delete();
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), [
+                'operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12)),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('invoice');
+
+        $this->assertSame('draft', $invoice->fresh()->status->value);
+        $this->assertSame(0, DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->value('last_number'));
+    }
+
+    public function test_issuing_is_disabled_without_a_provider(): void
+    {
+        config(['invoicing.development_issuer.enabled' => false]);
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload());
+        $invoice = Invoice::withoutTenantScope()->firstOrFail();
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), [
+                'operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12)),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('invoice');
+
+        $this->assertSame('draft', $invoice->fresh()->status->value);
+        $this->assertSame(0, DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->value('last_number'));
+    }
+
+    public function test_the_invoice_seller_profile_directory_requires_tenant_context(): void
+    {
+        $this->expectException(MissingTenantContext::class);
+
+        $this->app->make(TenantInvoiceProfileDirectory::class)->current();
+    }
+
+    public function test_the_issued_seller_snapshot_is_isolated_to_the_current_tenant(): void
+    {
+        [$tenantA, $managerA] = $this->tenantWithMember(SystemRole::Manager);
+        [$tenantB] = $this->tenantWithMember(SystemRole::Manager);
+        DB::table('core_tenant_profiles')->where('tenant_id', $tenantB)->update(['legal_name' => 'Other Tenant Ltd.']);
+        $this->actAsTenant($tenantA);
+        $this->actingAs($managerA)->post(route('invoicing.store'), $this->invoicePayload());
+        $invoice = Invoice::withoutTenantScope()->where('tenant_id', $tenantA)->firstOrFail();
+
+        $this->actingAs($managerA)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), [
+                'operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12)),
+            ])
+            ->assertOk();
+
+        $this->assertSame('Invoice Store Ltd.', $invoice->fresh()->seller_snapshot['legalName']);
+        $this->assertNotSame('Other Tenant Ltd.', $invoice->fresh()->seller_snapshot['legalName']);
+    }
+
     public function test_a_modification_draft_keeps_its_original_invoice_link(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
@@ -156,6 +232,9 @@ final class InvoiceManagementTest extends TestCase
             ->assertJsonPath('invoice.invoice_type', 'modification')
             ->assertJsonPath('invoice.original_invoice_id', $original->id)
             ->assertJsonPath('invoice.gross_total', 1524);
+
+        $modification = Invoice::withoutTenantScope()->where('invoice_type', 'modification')->firstOrFail();
+        $this->assertSame($original->seller_snapshot, $modification->seller_snapshot);
     }
 
     public function test_a_storno_draft_reverses_the_issued_invoice_and_cannot_be_duplicated(): void
@@ -177,6 +256,9 @@ final class InvoiceManagementTest extends TestCase
             ->assertJsonPath('invoice.net_total', -1000)
             ->assertJsonPath('invoice.vat_total', -270)
             ->assertJsonPath('invoice.gross_total', -1270);
+
+        $storno = Invoice::withoutTenantScope()->where('invoice_type', 'storno')->firstOrFail();
+        $this->assertSame($original->seller_snapshot, $storno->seller_snapshot);
 
         $this->actingAs($manager)
             ->postJson(route('invoicing.storno', ['invoice' => $original->id]))

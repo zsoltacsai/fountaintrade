@@ -17,10 +17,12 @@ use FountainTrade\Invoicing\Http\Requests\StoreInvoiceRequest;
 use FountainTrade\Invoicing\Http\Requests\UpdateInvoiceRequest;
 use FountainTrade\Invoicing\Invoices\DraftInvoices;
 use FountainTrade\Invoicing\Invoices\IssueInvoice;
+use FountainTrade\Invoicing\Invoices\InvoicePdfArchive;
 use FountainTrade\Invoicing\Models\Invoice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -34,6 +36,7 @@ final readonly class InvoiceController
         private InvoiceDirectory $directory,
         private DraftInvoices $invoices,
         private IssueInvoice $issuer,
+        private InvoicePdfArchive $pdfArchive,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -143,6 +146,22 @@ final readonly class InvoiceController
         return redirect()->route('invoicing.index');
     }
 
+    public function pdf(Invoice $invoice): Response
+    {
+        Gate::authorize('invoicing.invoices.view');
+
+        $contents = $this->pdfArchive->contents($invoice);
+
+        abort_if($contents === null, 404);
+
+        return response($contents, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => sprintf('inline; filename="invoice-%d.pdf"', $invoice->id),
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     public function issue(Request $request, Invoice $invoice): RedirectResponse|JsonResponse
     {
         Gate::authorize('invoicing.invoices.manage');
@@ -221,7 +240,7 @@ final readonly class InvoiceController
     }
 
     /**
-     * @return array{id: int, status: string, status_label: string, invoice_number: string|null, invoice_type: string, issued_at: string|null, original_invoice_id: int|null, provider_code: string|null, provider_invoice_id: string|null, pdf_path: string|null, buyer_name: string, buyer_tax_number: string|null, buyer_country_code: string, buyer_postal_code: string|null, buyer_city: string|null, buyer_address_line: string|null, currency: string, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string, note: string|null, created_at: string, lines: list<array{id: int, description: string, quantity: string, unit_price_net: int, unit_price_net_major: string, unit_price_net_formatted: string, vat_rate_bp: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string}>}
+     * @return array{id: int, status: string, status_label: string, invoice_number: string|null, invoice_type: string, issued_at: string|null, original_invoice_id: int|null, provider_code: string|null, provider_invoice_id: string|null, has_pdf: bool, buyer_name: string, buyer_tax_number: string|null, buyer_country_code: string, buyer_postal_code: string|null, buyer_city: string|null, buyer_address_line: string|null, currency: string, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string, note: string|null, created_at: string, lines: list<array{id: int, description: string, quantity: string, unit_price_net: int, unit_price_net_major: string, unit_price_net_formatted: string, vat_rate_bp: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string}>}
      */
     private function serialize(InvoiceData $invoice, string $locale): array
     {
@@ -237,7 +256,7 @@ final readonly class InvoiceController
             'original_invoice_id' => $invoice->originalInvoiceId,
             'provider_code' => $invoice->providerCode,
             'provider_invoice_id' => $invoice->providerInvoiceId,
-            'pdf_path' => $invoice->pdfPath,
+            'has_pdf' => $invoice->pdfPath !== null,
             'buyer_name' => $invoice->buyerName,
             'buyer_tax_number' => $invoice->buyerTaxNumber,
             'buyer_country_code' => $invoice->buyerCountryCode,
@@ -295,6 +314,10 @@ final readonly class InvoiceController
             'already_issued' => __('invoicing::invoicing.errors.already_issued'),
             'operation_key_conflict' => __('invoicing::invoicing.errors.operation_key_conflict'),
             'original_not_issued' => __('invoicing::invoicing.errors.original_not_issued'),
+            'missing_seller_profile' => __('invoicing::invoicing.errors.missing_seller_profile'),
+            'provider_unavailable' => __('invoicing::invoicing.errors.provider_unavailable'),
+            'invalid_pdf' => __('invoicing::invoicing.errors.invalid_pdf'),
+            'pdf_already_stored' => __('invoicing::invoicing.errors.pdf_already_stored'),
             default => __('invoicing::invoicing.errors.unknown_tenant'),
         };
     }

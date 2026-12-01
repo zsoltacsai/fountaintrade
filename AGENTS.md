@@ -178,7 +178,7 @@ Szerepkör-ellenőrzőlisták: [`.ai/roles/`](.ai/roles/README.md) (ütközésko
 | Inventory | `fountaintrade/module-inventory` | 2.0.0 | váz; telephelyek, készletszintek és készletmozgások (3.4): szerződések, események, audit, saját jogosultságok | Inventory és Purchasing ügynök |
 | POS | `fountaintrade/module-pos` | 2.0.0 | online eladás kézi és katalógus-tételekkel, készletkiadás, készpénz/kártya fizetés, eladáslista, szerződés, események, audit | POS ügynök |
 | Cash | `fountaintrade/module-cash` | 2.0.0 | pénztárak, kasszanyitás/zárás, pénzmozgások, a készpénzes POS-eladás automatikus mozgása, audit | Cash ügynök |
-| Invoicing | `fountaintrade/module-invoicing` | 2.0.0 | piszkozat-számla rögzített vevő-pillanatképpel és tételekkel, CRUD, szerződés, események, audit; kiállítás/számozás/szolgáltató/PDF nélkül | Invoicing ügynök |
+| Invoicing | `fountaintrade/module-invoicing` | 2.0.0 | vevő- és kiállításkori eladó-pillanatkép, piszkozat/módosítás/sztornó mag; fejlesztői issue számozás alapból tiltva provider nélkül; provider-szerződés, privát S3 PDF-archiválás, audit és jogosultság | Invoicing ügynök |
 | Purchasing | `fountaintrade/module-purchasing` | 2.0.0 | beszállítói törzs és áruátvétel, amely a telephely készletét növeli, szerződés, események, audit; beszerzési rendelés/deviza/értékelés nélkül | Beszerzés ügynök |
 | Reports | `fountaintrade/module-reports` | 2.0.0 | csak olvasható eladási, beszerzési, számlázási és készletriport időszakra, CSV-exporttal; saját tábla nélkül, a modulok szerződésein | Reports ügynök |
 

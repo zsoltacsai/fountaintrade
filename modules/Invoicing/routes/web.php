@@ -12,6 +12,9 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
     ->group(function (): void {
         Route::get('/', [InvoiceController::class, 'index'])
             ->name('index');
+        Route::get('{invoice}/pdf', [InvoiceController::class, 'pdf'])
+            ->whereNumber('invoice')
+            ->name('pdf');
         Route::post('/', [InvoiceController::class, 'store'])
             ->name('store');
         Route::post('{invoice}/issue', [InvoiceController::class, 'issue'])

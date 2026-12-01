@@ -18,6 +18,7 @@ final class InvoicingServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/invoicing.php', 'invoicing');
         $this->app->singleton(InvoiceDirectory::class, EloquentInvoiceDirectory::class);
     }
 

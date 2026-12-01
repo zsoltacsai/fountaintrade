@@ -46,8 +46,16 @@ final readonly class DraftInvoices
         $connection = DB::connection();
 
         $invoice = $connection->transaction(function () use ($connection, $buyer, $prepared, $totals, $currency, $note, $actorId, $type, $originalInvoiceId): Invoice {
+            $original = null;
+
+            if ($type === InvoiceType::Normal && $originalInvoiceId !== null) {
+                throw InvalidInvoice::originalNotIssued();
+            }
+
             if ($type !== InvoiceType::Normal) {
-                $original = Invoice::query()->lockForUpdate()->find($originalInvoiceId);
+                $original = $originalInvoiceId === null
+                    ? null
+                    : Invoice::query()->lockForUpdate()->find($originalInvoiceId);
 
                 if ($original === null || $original->status !== InvoiceStatus::Issued || $original->invoice_type === InvoiceType::Storno) {
                     throw InvalidInvoice::originalNotIssued();
@@ -59,6 +67,8 @@ final readonly class DraftInvoices
                 'status' => InvoiceStatus::Draft,
                 'invoice_type' => $type,
                 'original_invoice_id' => $originalInvoiceId,
+                'provider_code' => $original?->provider_code,
+                'seller_snapshot' => $original?->seller_snapshot,
                 'currency_code' => $currency,
                 'net_total' => $totals['net']->minorAmount(),
                 'vat_total' => $totals['vat']->minorAmount(),
@@ -111,6 +121,8 @@ final readonly class DraftInvoices
                 'status' => InvoiceStatus::Draft,
                 'invoice_type' => InvoiceType::Storno,
                 'original_invoice_id' => $original->id,
+                'provider_code' => $original->provider_code,
+                'seller_snapshot' => $original->seller_snapshot,
                 'buyer_name' => $original->buyer_name,
                 'buyer_tax_number' => $original->buyer_tax_number,
                 'buyer_country_code' => $original->buyer_country_code,
