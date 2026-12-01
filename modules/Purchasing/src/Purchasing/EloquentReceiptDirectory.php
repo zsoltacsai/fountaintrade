@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Purchasing\Purchasing;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Purchasing\Contracts\PurchaseReceiptData;
 use FountainTrade\Purchasing\Contracts\PurchaseReceiptDirectory;
 use FountainTrade\Purchasing\Models\Receipt;
@@ -22,6 +23,18 @@ final readonly class EloquentReceiptDirectory implements PurchaseReceiptDirector
             ->orderByDesc('received_at')
             ->orderByDesc('id')
             ->limit(max(1, min($limit, 100)))
+            ->get()
+            ->map(static fn (Receipt $receipt): PurchaseReceiptData => $receipt->toData())
+            ->all());
+    }
+
+    public function between(CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        return array_values(Receipt::query()
+            ->with('lines')
+            ->whereBetween('received_at', [$from->startOfDay(), $to->endOfDay()])
+            ->orderBy('received_at')
+            ->orderBy('id')
             ->get()
             ->map(static fn (Receipt $receipt): PurchaseReceiptData => $receipt->toData())
             ->all());

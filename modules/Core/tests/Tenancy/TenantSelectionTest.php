@@ -182,7 +182,7 @@ final class TenantSelectionTest extends TestCase
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->where('tenancy.current', ['id' => $this->tenantB->id, 'name' => 'Beta Store'])
                 ->where('tenancy.selection', $selectionB)
-                ->where('auth.permissions', ['core.settings.view'])
+                ->where('auth.permissions', $catalog->grantsFor(SystemRole::Accountant))
                 ->where('i18n.locale', 'en'));
         $this->assertSame($this->tenantB->id, $this->app->make(PermissionRegistrar::class)->getPermissionsTeamId());
         $this->actingAs($user)->getJson(route('core.tenant-settings.show'))->assertOk()->assertJsonPath('tenant.name', 'Beta Store');

@@ -1,0 +1,28 @@
+{
+    "name": "reports",
+    "version": "2.0.0",
+    "description": "Read-only sales, purchasing, invoicing and stock reports with CSV export.",
+    "requires": {
+        "core": "^2.0",
+        "catalog": "^2.0",
+        "inventory": "^2.0",
+        "pos": "^2.0",
+        "purchasing": "^2.0",
+        "invoicing": "^2.0"
+    },
+    "provides": [],
+    "permissions": {
+        "reports.view": {
+            "description": "Open the reports page and read the reports.",
+            "roles": ["manager", "accountant"]
+        },
+        "reports.export": {
+            "description": "Download the reports as CSV.",
+            "roles": ["manager", "accountant"]
+        }
+    },
+    "plans": [],
+    "providers": [
+        "FountainTrade\\Reports\\Providers\\ReportsServiceProvider"
+    ]
+}

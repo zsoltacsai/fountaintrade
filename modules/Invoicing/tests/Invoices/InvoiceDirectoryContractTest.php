@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Tests\Invoices;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
@@ -57,5 +58,18 @@ final class InvoiceDirectoryContractTest extends TestCase
         $this->expectException(MissingTenantContext::class);
 
         $directory->recent();
+    }
+
+    public function test_between_returns_only_the_invoices_of_the_period(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload());
+
+        $directory = $this->app->make(InvoiceDirectory::class);
+        $today = CarbonImmutable::today();
+
+        $this->assertCount(1, $directory->between($today, $today));
+        $this->assertCount(0, $directory->between($today->subDays(7), $today->subDay()));
     }
 }

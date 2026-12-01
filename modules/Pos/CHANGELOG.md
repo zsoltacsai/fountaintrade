@@ -8,3 +8,4 @@
 - Készpénz/kártya fizetés, visszajáró; ÁFA a Core `VatCalculator`-ral, bérlői pénznemben.
 - `SaleCompleted` esemény és `pos.sale.completed` audit; a Cash modul a készpénzes eladást mozgásként rögzíti.
 - `/app/pos` oldal, en/hu felület és súgó; `pos.sales.view` / `pos.sales.sell` jogosultságok.
+- `SaleDirectory::between(from, to)` a riportokhoz (zárt időszak, `completed_at` szerint).

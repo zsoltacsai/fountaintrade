@@ -37,7 +37,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat-számlák és 
 
 ## Nyilvános szerződések
 
-- `Contracts\InvoiceDirectory`: `find(id): ?InvoiceData`, `recent(limit = 20): list<InvoiceData>`; bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
+- `Contracts\InvoiceDirectory`: `find(id): ?InvoiceData`, `recent(limit = 20): list<InvoiceData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<InvoiceData>` (zárt időszak, `created_at` szerint); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
 - `Contracts\InvoiceData`, `InvoiceLineData`, `InvoiceStatus` (`Draft`).
 
 ## Kiadott események
