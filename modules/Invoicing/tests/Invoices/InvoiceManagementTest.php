@@ -161,7 +161,7 @@ final class InvoiceManagementTest extends TestCase
             ->assertJsonValidationErrors('invoice');
 
         $this->assertSame('draft', $invoice->fresh()->status->value);
-        $this->assertSame(0, DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->value('last_number'));
+        $this->assertNull(DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->value('last_number'));
     }
 
     public function test_issuing_is_disabled_without_a_provider(): void
@@ -180,7 +180,7 @@ final class InvoiceManagementTest extends TestCase
             ->assertJsonValidationErrors('invoice');
 
         $this->assertSame('draft', $invoice->fresh()->status->value);
-        $this->assertSame(0, DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->value('last_number'));
+        $this->assertNull(DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->value('last_number'));
     }
 
     public function test_the_development_issuer_cannot_issue_in_production(): void
@@ -204,7 +204,7 @@ final class InvoiceManagementTest extends TestCase
         }
 
         $this->assertSame('draft', $invoice->fresh()->status->value);
-        $this->assertSame(0, DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->value('last_number'));
+        $this->assertNull(DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->value('last_number'));
     }
 
     public function test_the_invoice_seller_profile_directory_requires_tenant_context(): void

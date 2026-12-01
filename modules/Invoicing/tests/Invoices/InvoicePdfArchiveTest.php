@@ -49,8 +49,11 @@ final class InvoicePdfArchiveTest extends TestCase
         $response = $this->actingAs($manager)->get(route('invoicing.pdf', ['invoice' => $invoice->id]));
 
         $response->assertOk()
-            ->assertHeader('Content-Type', 'application/pdf')
-            ->assertHeader('Cache-Control', 'private, no-store');
+            ->assertHeader('Content-Type', 'application/pdf');
+        $this->assertEqualsCanonicalizing(
+            ['no-store', 'private'],
+            array_map('trim', explode(',', (string) $response->headers->get('Cache-Control'))),
+        );
         $this->assertSame($contents, $response->getContent());
     }
 
