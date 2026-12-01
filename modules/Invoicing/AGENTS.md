@@ -21,7 +21,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - A vevő adatai (név, adószám, ország, irányítószám, város, cím) a számlára másolt **pillanatkép**; a modul nem függ a Customers modelltől. Kiállításkor az eladó számlázási adatai is pillanatképként mentődnek.
 - Az eladói snapshot a Core `TenantInvoiceProfileDirectory`-ből jön, tenant-kontextus szerint; a kapcsolattartói személyes adatok nem részei a számlasnapshotnak. Módosító/sztornó esetén az eredeti eladói snapshot és provider-kód marad.
 - A `FT-{tenant}-{év}` számsor csak ideiglenes fejlesztői számozás; szolgáltatói adapterre kötésig nem jelenti jogi számla kiállítását.
-- A fejlesztői számozó alapból ki van kapcsolva (`invoicing.development_issuer.enabled=false`). Amíg nincs tenant-szintű szolgáltatóválasztás és adapter, a kiállítási kérés piszkozatot hagy, és `provider_unavailable` hibát ad.
+- A fejlesztői számozó alapból ki van kapcsolva (`invoicing.development_issuer.enabled=false`), és bekapcsolva is csak `local` vagy `testing` alkalmazáskörnyezetben használható. Amíg nincs tenant-szintű szolgáltatóválasztás és adapter, éles kiállítás nem végezhető.
 - Az összegek a bérlő pénznemében, a Core `VatCalculator`-ral; a tétel nettó egységár + mennyiség + ÁFA-kulcs.
 - `/app/invoicing` oldal (kiállítás, módosító- és sztornópiszkozat) és `/app/invoicing/help` súgó, en/hu; JSON-válasz is.
 - `Invoicing\Events\InvoiceDrafted` / `InvoiceUpdated` / `InvoiceDeleted` / `InvoiceIssued` és `RecordInvoiceAudit`.
@@ -93,7 +93,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 Újabb bejegyzés kerüljön felülre.
 
 ### 2026-12-01, Codex, seller snapshot és PDF archívum
-- Döntés: a Core számlázási profil-szerződés a tenant-kontextusban elérhető, kapcsolattartói személyes adat nélkül; a fejlesztői számozó alapból tiltott, szolgáltató nélkül nem jelezhető kiállítottnak a számla.
+- Döntés: a Core számlázási profil-szerződés a tenant-kontextusban elérhető, kapcsolattartói személyes adat nélkül; a fejlesztői számozó alapból tiltott, és csak local/testing környezetben használható.
 - Készült: seller snapshot létrehozása és megőrzése; módosító/sztornó öröklés; privát S3 PDF-archívum és tenant-ellenőrzött letöltés; provider nélküli kiállítás tiltása alapértelmezésben.
 - Kipróbálva: `npm run check`, `git diff --check`. PHPUnit és migráció GitHub CI-ra vár.
 - Következő: a provider feloldás és tenant-szintű kiválasztás szerződése, majd adapter + aszinkron egyeztetési folyamat.

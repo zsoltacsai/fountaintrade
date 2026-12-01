@@ -7,6 +7,8 @@ namespace FountainTrade\Invoicing\Tests\Invoices;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
+use FountainTrade\Invoicing\Contracts\InvalidInvoice;
+use FountainTrade\Invoicing\Invoices\IssueInvoice;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -176,6 +178,30 @@ final class InvoiceManagementTest extends TestCase
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('invoice');
+
+        $this->assertSame('draft', $invoice->fresh()->status->value);
+        $this->assertSame(0, DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->value('last_number'));
+    }
+
+    public function test_the_development_issuer_cannot_issue_in_production(): void
+    {
+        config(['invoicing.development_issuer.enabled' => true]);
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload());
+        $invoice = Invoice::withoutTenantScope()->firstOrFail();
+        $this->app->detectEnvironment(static fn (): string => 'production');
+
+        try {
+            $this->app->make(IssueInvoice::class)->issue(
+                $invoice,
+                'invoice-issue-'.bin2hex(random_bytes(12)),
+                $manager->id,
+            );
+            self::fail('Production must not issue with the development provider.');
+        } catch (InvalidInvoice $exception) {
+            $this->assertSame('provider_unavailable', $exception->reason);
+        }
 
         $this->assertSame('draft', $invoice->fresh()->status->value);
         $this->assertSame(0, DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->value('last_number'));

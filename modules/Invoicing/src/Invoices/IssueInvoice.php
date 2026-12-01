@@ -20,7 +20,7 @@ final readonly class IssueInvoice
 
     public function issue(Invoice $invoice, string $operationKey, ?int $actorId): InvoiceData
     {
-        if (! config('invoicing.development_issuer.enabled', false)) {
+        if (! config('invoicing.development_issuer.enabled', false) || ! app()->environment(['local', 'testing'])) {
             throw InvalidInvoice::providerUnavailable();
         }
 
