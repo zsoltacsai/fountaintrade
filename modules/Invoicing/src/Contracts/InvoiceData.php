@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Invoicing\Contracts;
+
+use Carbon\CarbonImmutable;
+
+final readonly class InvoiceData
+{
+    /**
+     * @param  list<InvoiceLineData>  $lines
+     */
+    public function __construct(
+        public int $id,
+        public int $tenantId,
+        public InvoiceStatus $status,
+        public string $buyerName,
+        public ?string $buyerTaxNumber,
+        public string $buyerCountryCode,
+        public ?string $buyerPostalCode,
+        public ?string $buyerCity,
+        public ?string $buyerAddressLine,
+        public string $currencyCode,
+        public int $netTotal,
+        public int $vatTotal,
+        public int $grossTotal,
+        public ?string $note,
+        public ?int $actorId,
+        public CarbonImmutable $createdAt,
+        public CarbonImmutable $updatedAt,
+        public array $lines,
+    ) {}
+}

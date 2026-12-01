@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Invoicing\Contracts;
+
+final readonly class InvoiceLineData
+{
+    public function __construct(
+        public int $id,
+        public string $description,
+        public string $quantity,
+        public int $unitPriceNet,
+        public int $vatRateBasisPoints,
+        public int $netTotal,
+        public int $vatTotal,
+        public int $grossTotal,
+    ) {}
+}

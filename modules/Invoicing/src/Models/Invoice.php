@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Invoicing\Models;
+
+use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+use FountainTrade\Invoicing\Contracts\InvoiceData;
+use FountainTrade\Invoicing\Contracts\InvoiceLineData;
+use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property InvoiceStatus $status
+ * @property string $buyer_name
+ * @property string|null $buyer_tax_number
+ * @property string $buyer_country_code
+ * @property string|null $buyer_postal_code
+ * @property string|null $buyer_city
+ * @property string|null $buyer_address_line
+ * @property string $currency_code
+ * @property int $net_total
+ * @property int $vat_total
+ * @property int $gross_total
+ * @property string|null $note
+ * @property int|null $actor_id
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
+ * @property-read Collection<int, InvoiceLine> $lines
+ */
+#[Fillable([
+    'status',
+    'buyer_name',
+    'buyer_tax_number',
+    'buyer_country_code',
+    'buyer_postal_code',
+    'buyer_city',
+    'buyer_address_line',
+    'currency_code',
+    'net_total',
+    'vat_total',
+    'gross_total',
+    'note',
+    'actor_id',
+])]
+final class Invoice extends Model
+{
+    use BelongsToTenant;
+
+    protected $table = 'invoicing_invoices';
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'status' => InvoiceStatus::class,
+            'net_total' => 'integer',
+            'vat_total' => 'integer',
+            'gross_total' => 'integer',
+        ];
+    }
+
+    /**
+     * @return HasMany<InvoiceLine, $this>
+     */
+    public function lines(): HasMany
+    {
+        return $this->hasMany(InvoiceLine::class, 'invoice_id')->orderBy('id');
+    }
+
+    public function toData(): InvoiceData
+    {
+        return new InvoiceData(
+            id: $this->id,
+            tenantId: $this->tenant_id,
+            status: $this->status,
+            buyerName: $this->buyer_name,
+            buyerTaxNumber: $this->buyer_tax_number,
+            buyerCountryCode: $this->buyer_country_code,
+            buyerPostalCode: $this->buyer_postal_code,
+            buyerCity: $this->buyer_city,
+            buyerAddressLine: $this->buyer_address_line,
+            currencyCode: $this->currency_code,
+            netTotal: $this->net_total,
+            vatTotal: $this->vat_total,
+            grossTotal: $this->gross_total,
+            note: $this->note,
+            actorId: $this->actor_id,
+            createdAt: $this->created_at->toImmutable(),
+            updatedAt: $this->updated_at->toImmutable(),
+            lines: array_values($this->lines
+                ->map(static fn (InvoiceLine $line): InvoiceLineData => $line->toData())
+                ->all()),
+        );
+    }
+}

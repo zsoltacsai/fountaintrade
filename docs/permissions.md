@@ -64,6 +64,13 @@ A Pénztáros vevőhozzáférése a POS szeletével, a Könyvelő olvasási joga
 | `cash.view` | ✓ | ✓ | ✓ | – | pénztárak, kasszák és pénzmozgások megtekintése |
 | `cash.manage` | ✓ | ✓ | ✓ | – | pénztár létrehozása, kassza nyitása/zárása és pénzmozgás rögzítése |
 
+## invoicing
+
+| Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
+|---|---|---|---|---|---|
+| `invoicing.invoices.view` | ✓ | ✓ | – | – | piszkozat-számlák listájának és adatainak megtekintése |
+| `invoicing.invoices.manage` | ✓ | ✓ | – | – | piszkozat-számla létrehozása, módosítása és törlése |
+
 ## inventory
 
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |

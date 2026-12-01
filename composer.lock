@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0df8cd130418f5d17dbf5fdf2967740e",
+    "content-hash": "476a61e01fb0d77bea172d69004960a0",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1090,6 +1090,32 @@
                 "proprietary"
             ],
             "description": "FountainTrade Inventory module.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-invoicing",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/Invoicing",
+                "reference": "16b97bc5123306afc0b2d9f8fc5af191ecffa07f"
+            },
+            "require": {
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\Invoicing\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade Invoicing module.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
