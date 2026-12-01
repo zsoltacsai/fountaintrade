@@ -6,6 +6,7 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 ### 2026-12-01, Claude, Reports riportok és CSV-export (Day 7)
 - Kiindulás: `origin/main` (`2962b67`, a #48 Purchasing merge után); ág: `feature/reports-foundation`, ugyanaz a worktree.
+- Merge: #49, head `b5e7612`, merge commit `c10af6f` (2026-12-01); a `CI Gate` mind a 7 jobja zöld.
 - Készült:
   - **Reports modul** (`fountaintrade/module-reports` 2.0.0; requires core, catalog, inventory, pos, purchasing, invoicing): saját tábla és migráció nélkül, kizárólag a modulok `Contracts` felületein.
   - `ReportPeriod` (zárt időszak, legfeljebb 366 nap), `ReportService` (napi eladások, top termékek, áruátvételek, piszkozat-számlák, készlet), DTO-k; az összegek a bérlő pénznemében, a Core `Money`-val formázva.
@@ -21,10 +22,11 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
   - Pint, PHPStan + phpat 0 hiba, `ft:i18n:check` 1107 kulcs, `vp check`, `vue-tsc`, `vite build` zöld; migráció nincs (a modulnak nincs táblája).
   - Böngésző (headless Chromium, Playwright-konténer): a 2026-12-01–2026-12-31 időszakra a riport 3 áruátvételt (11 430 Ft bruttó) és 19.000 Coffee 500g készletet mutatott; a három CSV (sales/purchases/stock) 200-zal, `text/csv` fejléccel, helyes fej- és törzsorokkal jött le; a súgó betöltött. Képek: `reports-01-default.png` … `reports-03-help.png` (nem kerültek a tárba).
 - Nincs kipróbálva: devizánkénti bontás, készletérték, kassza- és zárási riport, előrejelzés (nincsenek); angol nyelvű böngészős kör; nagy adathalmaz (a szerződések teljes időszakos listáját tölti be); éles kék-zöld telepítés; a GitHub `CI Gate` a push után.
-- Következő: a PR `CI Gate`-je, majd merge; utána a Day 6–7 zárójelentés a főszálnak.
+- Következő: a független QA-review; a Day 6–7 zárójelentés a főszálnak elkészült.
 
 ### 2026-12-01, Claude, Purchasing beszállító és áruátvétel (Day 6)
 - Kiindulás: `origin/main` (`4ed68cb`, a #47 Invoicing merge után); ág: `feature/purchasing-foundation`, ugyanaz a worktree.
+- Merge: #48, head `e5e41f6`, merge commit `2962b67` (2026-12-01); a `CI Gate` mind a 7 jobja zöld.
 - Készült:
   - **Purchasing modul** (`fountaintrade/module-purchasing` 2.0.0; requires core, catalog, inventory): `purchasing_suppliers` / `purchasing_receipts` / `purchasing_receipt_lines`; `Contracts\SupplierDirectory`, `PurchaseReceiptDirectory`, `SupplierData`, `PurchaseReceiptData`, `PurchaseReceiptLineData`, `InvalidPurchase`; `ReceivePurchase` szolgáltatás (bérlői pénznem, katalógus-tétel cikkszám alapján, ÁFA a Core `VatCalculator`-ral, készletbevétel az Inventory `StockLedger`-en, teljes visszagördülés hiba esetén).
   - Beszállítói törzs CRUD és áruátvétel a `/app/purchasing` oldalon és `/app/purchasing/help` súgó, en/hu; JSON-válasz is. A beszállító neve pillanatképként a bizonylaton marad törlés után is.
@@ -38,7 +40,7 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
   - MariaDB: `migrate` az új táblákkal, `migrate:rollback --step=1`, majd `migrate` hibátlan; a fejlesztői adatbázison `ft:permissions:sync` lefutott (2 új jogosultság, 4 kiosztás).
   - Böngésző (headless Chromium, Playwright-konténer): beszállító létrehozása → áruátvétel 3 × Coffee 500g, 1 000 Ft nettó egységköltség, 27% → 3 000 Ft nettó / 810 Ft ÁFA / 3 810 Ft bruttó, a bizonylat a listán megjelenik; zöld. Képek: `purchasing-01-empty.png` … `purchasing-03-receipt.png` (nem kerültek a tárba).
 - Nincs kipróbálva: beszerzési rendelés, szállítólevél, deviza, készletértékelés (nincsenek); angol nyelvű böngészős kör; nagy adathalmaz (nincs lapozás); éles kék-zöld telepítés; a GitHub `CI Gate` a push után.
-- Következő: a PR `CI Gate`-je és QA-review, majd merge; utána a Day 7 szelet a friss mainről.
+- Következő: a Day 7 (Reports) követte a friss mainről; a független QA-review nyitott.
 
 ### 2026-12-01, Claude, Invoicing piszkozat-számla mag (Day 5)
 - Kiindulás: `origin/main` (`58ce24d`, a #46 POS/Cash merge után); ág: `feature/invoicing-mvp`. A Day 4 (#46) integrálva.
