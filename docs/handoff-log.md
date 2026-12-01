@@ -20,6 +20,12 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-12-02, Codex, Billingo adapter első szelet
+- Készült: külön `Invoicing.Billingo` modul alapja API v3 klienssel, titokmentes hibákkal, tenant-hitelesítőadat használatával, hálózati kapcsolatpróbával, vendor ID alapú egyeztetéssel, PDF- és Online Számla státusz-lekéréssel. A dokumentumkiállítás módosító/sztornó adatai hiányában explicit módon fail-closed.
+- Kipróbálva: a hivatalos Billingo SwaggerHub OpenAPI 3.0.15 specifikációból ellenőriztem a végpontokat és a kötelező `DocumentInsert` mezőket. Kódteszt és teljes CI még nincs futtatva; nincs éles Billingo API-hívás.
+- Nyitott: az Invoicing DTO nem tárol partner-/tömb-hozzárendelést, teljesítési és fizetési határidőt, fizetési módot, nyelvet és mértékegységet; ezek nélkül nincs biztonságos számlakiállítás. A bővítést az Architektnek kell jóváhagynia egy külön szerződésmódosításban.
+- Következő: a B16-os Docker CI futtatása, hibajavítás, majd PR és CI-ellenőrzés.
+
 ### 2026-12-01, Codex, tenant provider-választás és titkos beállítás
 - Készült: adaptermodulokból konfigurálható `InvoiceProviderRegistry`; tenantonként egy aktív provider, a korábbi provider-kulcsok megőrzésével; `encrypted:array` hitelesítőadat-tárolás, titokmentes JSON/debug szerializáció; provider-beállítás GET/PUT útvonalak, dinamikus mező-validáció, jogosultság és audit; Invoicing provider interface konfigurációs szerződése; migráció és tenant/secret regressziós tesztek.
 - Kipróbálva: `npm run check` (134 fájl formázva, 121 lint), `git diff --check`. PHPUnit és migráció ezen a változtatáson még nem futott. A `da4365c` fej CI-jában a compat/static/deploy/frontend zöld, a teszt job aktív volt a megfigyeléskor; az új providerbeállítás változása még nincs feltöltve.

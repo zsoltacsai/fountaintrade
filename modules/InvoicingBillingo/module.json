@@ -1,0 +1,21 @@
+{
+    "name": "invoicing-billingo",
+    "version": "2.0.0",
+    "description": "Billingo API v3 invoice provider integration.",
+    "requires": {
+        "core": "^2.0",
+        "invoicing": "^2.0"
+    },
+    "provides": ["invoice-provider"],
+    "permissions": [],
+    "plans": [],
+    "features": {
+        "invoicing-billingo.provider": {
+            "description": "Billingo invoice provider adapter, pending complete invoice data contract.",
+            "since": "2.0.0"
+        }
+    },
+    "providers": [
+        "FountainTrade\\InvoicingBillingo\\Providers\\InvoicingBillingoServiceProvider"
+    ]
+}

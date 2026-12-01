@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1c063d13445537116083278ee39bbb9c",
+    "content-hash": "1c964b424b8a0472fb73035117ed710d",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1116,6 +1116,33 @@
                 "proprietary"
             ],
             "description": "FountainTrade Invoicing module.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-invoicing-billingo",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/InvoicingBillingo",
+                "reference": "439b58faacb944c5188a9b13bc235127e1d81238"
+            },
+            "require": {
+                "fountaintrade/module-invoicing": "^2.0",
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\InvoicingBillingo\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade Billingo invoice provider adapter.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
