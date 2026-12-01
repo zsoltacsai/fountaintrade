@@ -278,7 +278,10 @@ const removeInvoice = (invoice: Invoice): void => {
                 <Label for="invoice-buyer-city">{{
                     t('invoicing::invoicing.form.buyer_city')
                 }}</Label>
-                <Input id="invoice-buyer-city" v-model="createForm.buyer_city" />
+                <Input
+                    id="invoice-buyer-city"
+                    v-model="createForm.buyer_city"
+                />
                 <InputError :message="createForm.errors.buyer_city" />
             </div>
 
@@ -328,9 +331,7 @@ const removeInvoice = (invoice: Invoice): void => {
                         />
                         <InputError
                             :message="
-                                fieldError(
-                                    'lines.' + index + '.description',
-                                )
+                                fieldError('lines.' + index + '.description')
                             "
                         />
                     </div>
@@ -344,7 +345,9 @@ const removeInvoice = (invoice: Invoice): void => {
                             inputmode="decimal"
                         />
                         <InputError
-                            :message="fieldError('lines.' + index + '.quantity')"
+                            :message="
+                                fieldError('lines.' + index + '.quantity')
+                            "
                         />
                     </div>
                     <div class="grid gap-1 sm:col-span-2">
@@ -404,7 +407,9 @@ const removeInvoice = (invoice: Invoice): void => {
                 <Input
                     id="invoice-note"
                     v-model="createForm.note"
-                    :placeholder="t('invoicing::invoicing.form.note_placeholder')"
+                    :placeholder="
+                        t('invoicing::invoicing.form.note_placeholder')
+                    "
                 />
                 <InputError :message="createForm.errors.note" />
             </div>
@@ -426,7 +431,11 @@ const removeInvoice = (invoice: Invoice): void => {
                 <Label for="edit-buyer-name">{{
                     t('invoicing::invoicing.form.buyer_name')
                 }}</Label>
-                <Input id="edit-buyer-name" v-model="editForm.buyer_name" required />
+                <Input
+                    id="edit-buyer-name"
+                    v-model="editForm.buyer_name"
+                    required
+                />
                 <InputError :message="editForm.errors.buyer_name" />
             </div>
             <div class="grid gap-2">
@@ -445,14 +454,20 @@ const removeInvoice = (invoice: Invoice): void => {
                 <Label for="edit-buyer-tax">{{
                     t('invoicing::invoicing.form.buyer_tax_number')
                 }}</Label>
-                <Input id="edit-buyer-tax" v-model="editForm.buyer_tax_number" />
+                <Input
+                    id="edit-buyer-tax"
+                    v-model="editForm.buyer_tax_number"
+                />
                 <InputError :message="editForm.errors.buyer_tax_number" />
             </div>
             <div class="grid gap-2">
                 <Label for="edit-buyer-postal">{{
                     t('invoicing::invoicing.form.buyer_postal_code')
                 }}</Label>
-                <Input id="edit-buyer-postal" v-model="editForm.buyer_postal_code" />
+                <Input
+                    id="edit-buyer-postal"
+                    v-model="editForm.buyer_postal_code"
+                />
                 <InputError :message="editForm.errors.buyer_postal_code" />
             </div>
             <div class="grid gap-2">
@@ -466,7 +481,10 @@ const removeInvoice = (invoice: Invoice): void => {
                 <Label for="edit-buyer-address">{{
                     t('invoicing::invoicing.form.buyer_address_line')
                 }}</Label>
-                <Input id="edit-buyer-address" v-model="editForm.buyer_address_line" />
+                <Input
+                    id="edit-buyer-address"
+                    v-model="editForm.buyer_address_line"
+                />
                 <InputError :message="editForm.errors.buyer_address_line" />
             </div>
 
@@ -552,7 +570,9 @@ const removeInvoice = (invoice: Invoice): void => {
                         </select>
                         <InputError
                             :message="
-                                editFieldError('lines.' + index + '.vat_rate_bp')
+                                editFieldError(
+                                    'lines.' + index + '.vat_rate_bp',
+                                )
                             "
                         />
                     </div>
