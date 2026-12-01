@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Cash\Tests\Cash;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Cash\Contracts\CashBook;
 use FountainTrade\Cash\Contracts\CashMovementType;
 use FountainTrade\Cash\Contracts\CashOperationRejected;
@@ -346,5 +347,27 @@ final class CashManagementTest extends TestCase
             ->assertCreated();
 
         $this->assertSame(0, (int) DB::table('cash_sessions')->where('id', $session->id)->value('expected_cash'));
+    }
+
+    public function test_record_refund_and_daily_summary_on_cash_book_contract(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $cash = $this->app->make(CashBook::class);
+        $register = $cash->createRegister($locationId, 'Main', 'HUF', $manager->id);
+        $session = $cash->open($register->id, '5000', $manager->id);
+
+        $cash->recordSale($locationId, '2000', '#10', $manager->id);
+        $cash->recordRefund($locationId, '1500', 'return:#3', $manager->id);
+
+        $summary = $cash->dailySummary(CarbonImmutable::today(), $locationId);
+
+        $this->assertSame(1, $summary->sessionCount);
+        $this->assertSame(5000, $summary->openingFloatTotal);
+        $this->assertSame(2000, $summary->cashSalesTotal);
+        $this->assertSame(1500, $summary->cashOutTotal);
+        $this->assertSame(5500, $summary->expectedCashTotal);
     }
 }
