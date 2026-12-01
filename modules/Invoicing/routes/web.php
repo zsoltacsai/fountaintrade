@@ -12,8 +12,27 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
     ->group(function (): void {
         Route::get('/', [InvoiceController::class, 'index'])
             ->name('index');
+        Route::get('provider', [InvoiceController::class, 'providerSettings'])
+            ->name('provider');
+        Route::put('provider', [InvoiceController::class, 'selectProvider'])
+            ->name('provider.select');
+        Route::get('{invoice}/pdf', [InvoiceController::class, 'pdf'])
+            ->whereNumber('invoice')
+            ->name('pdf');
         Route::post('/', [InvoiceController::class, 'store'])
             ->name('store');
+        Route::post('{invoice}/issue', [InvoiceController::class, 'issue'])
+            ->whereNumber('invoice')
+            ->name('issue');
+        Route::post('{invoice}/reconcile', [InvoiceController::class, 'reconcile'])
+            ->whereNumber('invoice')
+            ->name('reconcile');
+        Route::post('{invoice}/modifications', [InvoiceController::class, 'modification'])
+            ->whereNumber('invoice')
+            ->name('modification');
+        Route::post('{invoice}/storno', [InvoiceController::class, 'storno'])
+            ->whereNumber('invoice')
+            ->name('storno');
         Route::put('{invoice}', [InvoiceController::class, 'update'])
             ->whereNumber('invoice')
             ->name('update');

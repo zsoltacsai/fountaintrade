@@ -30,5 +30,13 @@ final readonly class InvoiceData
         public CarbonImmutable $createdAt,
         public CarbonImmutable $updatedAt,
         public array $lines,
+        public ?string $invoiceNumber = null,
+        public InvoiceType $type = InvoiceType::Normal,
+        public ?CarbonImmutable $issuedAt = null,
+        public ?int $originalInvoiceId = null,
+        public ?string $providerCode = null,
+        public ?string $providerInvoiceId = null,
+        public ?string $pdfPath = null,
+        public ?InvoiceSellerSnapshot $seller = null,
     ) {}
 }

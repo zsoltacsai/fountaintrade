@@ -8,6 +8,7 @@ use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Invoicing\Events\InvoiceDeleted;
 use FountainTrade\Invoicing\Events\InvoiceDrafted;
+use FountainTrade\Invoicing\Events\InvoiceIssued;
 use FountainTrade\Invoicing\Events\InvoiceUpdated;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -19,7 +20,7 @@ final readonly class RecordInvoiceAudit
         private LoggerInterface $logger,
     ) {}
 
-    public function handle(InvoiceDrafted|InvoiceUpdated|InvoiceDeleted $event): void
+    public function handle(InvoiceDrafted|InvoiceUpdated|InvoiceDeleted|InvoiceIssued $event): void
     {
         try {
             $this->audit->record(new AuditEntry(
@@ -39,12 +40,13 @@ final readonly class RecordInvoiceAudit
         }
     }
 
-    private function action(InvoiceDrafted|InvoiceUpdated|InvoiceDeleted $event): string
+    private function action(InvoiceDrafted|InvoiceUpdated|InvoiceDeleted|InvoiceIssued $event): string
     {
         return match (true) {
             $event instanceof InvoiceDrafted => 'invoicing.invoice.drafted',
             $event instanceof InvoiceUpdated => 'invoicing.invoice.updated',
             $event instanceof InvoiceDeleted => 'invoicing.invoice.deleted',
+            $event instanceof InvoiceIssued => 'invoicing.invoice.issued',
         };
     }
 }

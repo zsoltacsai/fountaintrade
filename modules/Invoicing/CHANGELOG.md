@@ -2,9 +2,22 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- InvoiceProvider szerződés issue, módosítás, sztornó, idempotenciakulcs, kapcsolatpróba és PDF-lekérés műveletekkel.
+- Atomos, bérlőnkénti és évenkénti fejlesztői számsor `lockForUpdate()` zárolással; kiállítási státusz, számlaszám és audit-esemény. A szolgáltató marad a hivatalos számlaszám forrása.
+- Kiállításkor befagyasztott eladói snapshot a Core tenant-profil szerződésén át; a módosító és sztornó az eredeti snapshotot és provider-kódot örökli.
+- Piszkozat módosító és negatív összegű sztornó bizonylat az eredeti számlához kapcsolva; kiállított számla nem szerkeszthető és nem törölhető.
+- A Könyvelő csak olvashatja a számlákat; kezelési és kiállítási jogosultságot nem kap.
+- `InvoicePdfArchive`: validált PDF privát S3 objektumtárba mentése, tenant-kulcs és biztonságos letöltési végpont. Saját PDF-renderer és provider PDF-letöltés bekötése még nincs.
+- A fejlesztői számozó alapból tiltott, és csak `local`/`testing` környezetben engedélyezhető; provider adapter nélkül éles számlakiállítás nem történik.
+- Tenantonként egy aktív provider választható adapter-regiszterből; provider-kódonként titkosított hitelesítő adatok, titokmentes kiválasztási audit és konfigurációs GET/PUT végpontok.
+- Provideres kiállítás az aktív providerrel fut, az eredeti providerhez kötött módosítást/sztornót támogatja; minden külső hívás előtt idempotens bizonytalan műveletet foglal, és külső számozást használ.
+- Aszinkron provider-eredmény a tenant-scope-olt `RecordInvoiceProviderResult` szolgáltatáson keresztül zárható le; az ismeretlen vagy hiányos eredmény nem indít újraküldést.
+- Kezelői státusz-egyeztető végpont és UI művelet `uncertain` státuszú számlákhoz; ez kizárólag lekérdez, nem indít újra számlaküldést.
+- A webes kiállítási visszajelzés megkülönbözteti a biztos sikert a függőben/bizonytalan szolgáltatói választól.
+- Sikeres provider-válasz után a szolgáltató PDF-je a privát S3 archívumba kerül, ha letölthető.
 - Új Invoicing modul (`fountaintrade/module-invoicing` 2.0.0): bérlői piszkozat-számlák rögzített vevő-pillanatképpel és tételekkel.
 - `invoicing_invoices` / `invoicing_invoice_lines` táblák; `InvoiceDirectory`, `InvoiceData`, `InvoiceLineData`, `InvoiceStatus` szerződés.
 - Piszkozat CRUD (`/app/invoicing`), en/hu felület és súgó; nettó/ÁFA/bruttó a Core `VatCalculator`-ral, bérlői pénznemben.
 - `InvoiceDrafted`, `InvoiceUpdated`, `InvoiceDeleted` események és audit; `invoicing.invoices.view` / `.manage` jogosultságok.
 - `InvoiceDirectory::between(from, to)` a riportokhoz (zárt időszak, `created_at` szerint).
-- Kiállítás, számozás, szolgáltató és PDF nélkül (későbbi szeletek).
+- PDF-renderer és objektumtárba mentés, aktív provider-feloldás, külső szolgáltatói modulok, NAV-adatszolgáltatás és országonkénti jogi validáció külön szelet.

@@ -1,8 +1,44 @@
 # Átadási napló
 
+### 2026-12-01, Codex, Invoicing Architekt-review folytatása és Számlázz.hu adapter
+- Döntés: a NAV Online Számla API adatszolgáltatást végez, nem számlakibocsátó; a `NAV` ezért nem `invoice-provider`. A tervben a NAV-kapcsolat külön `Invoicing.NavReporting` integráció, amely már kiállított számlaadatot küld. Számlakibocsátóként Számlázz.hu vagy Billingo választható; a NAV Online Számlázó külön termék, API-ját nem feltételezzük az Online Számla API alapján.
+- Készült: a `docs/fountaintrade-plan.md` modul- és számlázói döntése ennek megfelelően pontosítva. B16-on GPT-6 Luna/full-access worktree-ben elindult a Számlázz.hu adapter; a megosztott DTO-ból hiányzó jogi/szolgáltatói adatokat fail-closed módon kezeli, Core contract gapet dokumentál.
+- Kipróbálva: `fed691b` CI, run `46755632718`: PHPUnit 1282 teszt / 6631 assertion sikeres; static, compat, deploy és frontend zöld. Pint két Invoicing-stílushibát talált. `c5bcf8a` a két hibát javítja; a Pint-ellenőrzés a B16 Docker-konténerben és a `git diff --check` sikeres. Ez a javítás és ez a bejegyzés pusholva lett a #53 PR-ágra; az új CI még fut.
+- Következő: a friss CI-t megvárni, majd zöld ellenőrzés után merge. A Számlázz.hu adapter külön ágon készül; valós szolgáltatói API-teszt nincs, mert nincs tesztfiók vagy kulcs.
+
+### 2026-12-01, Codex, Invoicing provider-kiállítási folyamat
+- Készült: a tenant aktív providerével működő, idempotens issue/módosítás/sztornó út; a külső hívás előtti `uncertain` foglalás megakadályozza a dupla küldést. Async provider-feladatoknak tenant-scope-olt `RecordInvoiceProviderResult` kapu írja vissza az eredményt, audit-eseményt és opcionális privát PDF-archiválást. Új regressziós teszt a bizonytalan állapot és az egyszeri lezárás ellenőrzésére.
+- Kipróbálva: `npm run check` (134 fájl formázott, 121 fájl lint hibátlan), `git diff --check`. PHPUnit/migráció nem futtatható: nincs helyi PHP/Composer, a Docker socket `permission denied` hibát ad.
+- Következő: a friss PHP CI megfigyelése; operátori bizonytalan-állapot/reconcile felület, PDF-renderer és valós provider adapterek. Adapterfejlesztéshez a hivatalos API-kat kell ellenőrizni, éles hitelesítő adat nélkül.
+
+### 2026-12-01, Codex, Invoicing bizonytalan állapot egyeztetése
+- Készült: provider szerződésbe került a művelet-lekérdezés; `uncertain` számlához manager-only reconcile végpont és UI-gomb. A szolgáltatás lekérdezési eredményt vesz át, nem küld új számlát. A webes toast külön jelzi a függő szolgáltatói választ, és kifejezetten tiltja az ismételt kiállítást.
+- Kipróbálva: `npm run check` (134 fájl formázva, 121 lint), `git diff --check`. PHPUnit nem futott; Docker socket engedélyezése nincs.
+- Következő: PR CI eredménye, majd hivatalos Számlázz.hu adapter és PDF-renderer. A Számla Agent dokumentáció megerősíti, hogy a kérések HTTPS POST multipart XML-lel mennek az egyetlen agent URL-re, a válasz lehet XML/PDF, a siker pedig számlaszámot ad; hiba esetén nem szabad ciklikusan ismételni.
+
 A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a Codex is olvassa és írja; a szabályok az [`AGENTS.md`](../AGENTS.md) „Átadási napló” szakaszában és az [`ft-handoff`](../.ai/skills/ft-handoff/SKILL.md) skillben vannak.
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
+
+### 2026-12-01, Codex, tenant provider-választás és titkos beállítás
+- Készült: adaptermodulokból konfigurálható `InvoiceProviderRegistry`; tenantonként egy aktív provider, a korábbi provider-kulcsok megőrzésével; `encrypted:array` hitelesítőadat-tárolás, titokmentes JSON/debug szerializáció; provider-beállítás GET/PUT útvonalak, dinamikus mező-validáció, jogosultság és audit; Invoicing provider interface konfigurációs szerződése; migráció és tenant/secret regressziós tesztek.
+- Kipróbálva: `npm run check` (134 fájl formázva, 121 lint), `git diff --check`. PHPUnit és migráció ezen a változtatáson még nem futott. A `da4365c` fej CI-jában a compat/static/deploy/frontend zöld, a teszt job aktív volt a megfigyeléskor; az új providerbeállítás változása még nincs feltöltve.
+- Következő: a providerbeállítást bekötni a kiállítási állapotgépbe; szinkron/async provider-válaszok, bizonytalan eredmény egyeztetése és PDF-archiválás, majd adapterek.
+
+### 2026-12-01, Codex, Invoicing Architekt-review és snapshot/PDF alap
+- Döntések: a Core `TenantDetail` nem bővül érzékeny számlázási adatokkal; a Core külön tenant-kontextusos számlázási profil-szerződést ad. A kiállított számla az eladó adatait pillanatképként rögzíti, módosító/sztornó az eredeti pillanatképet és szolgáltatót örökli. Az FT számozás fejlesztői, nem jogi számozás. A külső szolgáltatónál ismeretlen eredmény nem indítható újra vakon. PDF privát, tenant/id-prefixű S3 objektumban marad.
+- Készült: Core `TenantInvoiceProfileDirectory` + DTO és Invoicing `InvoiceSellerSnapshot`; a seller snapshot kiállításkor rögzül; módosító/sztornó-öröklés; PDF privát S3 archívum, tenant ellenőrzésű letöltési végponttal; a belső útvonal nem kerül az API-válaszba; biztonsági és adatkezelési tesztek.
+- Kipróbálva: `npm run check` (134 fájl formázva, 121 lint), `git diff --check`. A helyi PHP/Composer nincs telepítve és a Docker socket nem elérhető. GitHub CI a `0c4c99c` commiton 1271 tesztet sikeresnek jelzett, 3 assertion bukott (a provider nélküli számsor rekord helyett `null`; Cache-Control direktívák sorrendje). A javítások `6f832ca`-ra felkerültek, ezen a fejen az új CI még nem indult el.
+- Nyitott: nincs számlázó adapter, tenant-szintű szolgáltatóválasztó, PDF-renderer vagy háttérsor; a jelenlegi belső `FT-...` issue-flow fejlesztői és nem jogi kiállítás. A privát S3 viselkedést a GitHub CI teszteli, valódi S3 nincs bekötve.
+- Következő: a friss CI ellenőrzése, majd a provider-feloldás/kiállítás határának biztonságos lezárása; utána adapter és háttérfolyamat külön moduláris lépésben.
+
+### 2026-12-01, Codex, Invoicing bővítése (kiállítási mag)
+- Kiindulás: `origin/main` (`a61b36a`, a #52 POS-merge után); ág: `feature/invoicing-expansion`.
+- Készült: számlaállapotok és -típusok bővítése; idempotens kiállítási szolgáltatás tenant/év szerinti zárolt számsorral; kiállítási audit-esemény; kiállított számla szerkesztésének/törlésének tiltása; módosító és negatív sztornó piszkozatok; `InvoiceProvider` szerződés; Könyvelő csak olvasó jogosultsága; Invoicing oldal műveletei, fordítások, migráció és regressziós tesztek. A kód tartalmazza a fejlesztői `FT-{tenant}-{év}` számozást, ez nem tekinthető jogilag validált vagy külső szolgáltatónál kiállított számlának.
+- Kipróbálva: `npm run check` zöld (134 fájl formázva, 121 lint); `git diff --check` hibátlan. A `npm run types:check` nem futtatható teljesen, mert a Wayfinder által generált `routes` és `actions` típusok hiányoznak; a `npm run build` PHP hiányában a `php artisan wayfinder:generate` lépésnél áll meg. A helyi PHP/PHPUnit és Docker CI nem futott: PHP/Composer nincs telepítve, a Docker sockethez nincs jogosultság. A PR első GitHub CI-futása a Pint és PHPStan ellenőrzésnél elbukott; a model enum-import javítva, a Pint formátumjavítás pusholva, az új CI-futás eredménye még függőben van.
+- Nincs kipróbálva: migráció és tesztkészlet MariaDB-n, párhuzamos számozás; szolgáltatói integráció, PDF-renderelés/tárolás és böngészős folyamat; CI a GitHubon.
+- Nyitott: a teljes kiállítói pillanatképhez a Core `TenantDetail` szerződésből hiányoznak cím/adózási mezők; a `InvoiceProvider` szerződés és a kiállítási mezők Architekt-reviewt igényelnek. A jelen szelet nem állít ki külső szolgáltatón keresztül, és nem készít PDF-et; a módosító dokumentum tényleges tartalmát a szolgáltatói szabályok szerint kell majd feloldani.
+- Következő: Invoicing/Architekt review, majd teljes Docker CI; a szolgáltatói adapterek és PDF-következő szelet külön feladat.
 
 ### 2026-12-01, POS nyugta QR-tokennel, részleges visszárú/sztornó és napi zárás
 - Kiindulás: `origin/main` (`87c895d`, a #51 QA-javítás után); ág: `feature/pos-receipts-returns-closing`.

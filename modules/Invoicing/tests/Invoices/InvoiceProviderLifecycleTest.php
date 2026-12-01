@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Invoicing\Tests\Invoices;
+
+use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
+use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\Invoicing\Invoices\RecordInvoiceProviderResult;
+use FountainTrade\Invoicing\Models\Invoice;
+use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
+use FountainTrade\Invoicing\Tests\Fakes\FakeInvoiceProvider;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+final class InvoiceProviderLifecycleTest extends TestCase
+{
+    use InteractsWithInvoiceTenants;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['invoicing.providers.fake' => FakeInvoiceProvider::class]);
+    }
+
+    public function test_provider_issue_is_reserved_and_async_result_is_recorded_once(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload());
+        $invoice = Invoice::withoutTenantScope()->firstOrFail();
+        $operationKey = 'invoice-issue-'.bin2hex(random_bytes(12));
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => $operationKey])
+            ->assertOk()
+            ->assertJsonPath('invoice.status', 'uncertain')
+            ->assertJsonPath('invoice.invoice_number', null);
+
+        $invoice->refresh();
+        $this->assertSame(InvoiceStatus::Uncertain, $invoice->status);
+        $this->assertSame('fake', $invoice->provider_code);
+        $this->assertSame($operationKey, $invoice->operation_key);
+        $this->assertSame(0, DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->count());
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.reconcile', ['invoice' => $invoice->id]))
+            ->assertOk()
+            ->assertJsonPath('invoice.status', 'uncertain');
+
+        $recorder = $this->app->make(RecordInvoiceProviderResult::class);
+        $result = new InvoiceProviderResult(InvoiceStatus::Issued, 'provider-123', 'FAKE-2026-001');
+        $recorder->record($invoice->id, $operationKey, $result);
+        $recorder->record($invoice->id, $operationKey, $result);
+
+        $invoice->refresh();
+        $this->assertSame(InvoiceStatus::Issued, $invoice->status);
+        $this->assertSame('provider-123', $invoice->provider_invoice_id);
+        $this->assertSame('FAKE-2026-001', $invoice->invoice_number);
+        $this->assertSame(1, DB::table('core_audit_logs')
+            ->where('tenant_id', $tenantId)
+            ->where('action', 'invoicing.invoice.issued')
+            ->where('subject_id', $invoice->id)
+            ->count());
+    }
+}
