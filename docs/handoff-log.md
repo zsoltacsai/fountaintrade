@@ -4,6 +4,11 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-12-01, Codex, tenant provider-választás és titkos beállítás
+- Készült: adaptermodulokból konfigurálható `InvoiceProviderRegistry`; tenantonként egy aktív provider, a korábbi provider-kulcsok megőrzésével; `encrypted:array` hitelesítőadat-tárolás, titokmentes JSON/debug szerializáció; provider-beállítás GET/PUT útvonalak, dinamikus mező-validáció, jogosultság és audit; Invoicing provider interface konfigurációs szerződése; migráció és tenant/secret regressziós tesztek.
+- Kipróbálva: `npm run check` (134 fájl formázva, 121 lint), `git diff --check`. PHPUnit és migráció ezen a változtatáson még nem futott. A `da4365c` fej CI-jában a compat/static/deploy/frontend zöld, a teszt job aktív volt a megfigyeléskor; az új providerbeállítás változása még nincs feltöltve.
+- Következő: a providerbeállítást bekötni a kiállítási állapotgépbe; szinkron/async provider-válaszok, bizonytalan eredmény egyeztetése és PDF-archiválás, majd adapterek.
+
 ### 2026-12-01, Codex, Invoicing Architekt-review és snapshot/PDF alap
 - Döntések: a Core `TenantDetail` nem bővül érzékeny számlázási adatokkal; a Core külön tenant-kontextusos számlázási profil-szerződést ad. A kiállított számla az eladó adatait pillanatképként rögzíti, módosító/sztornó az eredeti pillanatképet és szolgáltatót örökli. Az FT számozás fejlesztői, nem jogi számozás. A külső szolgáltatónál ismeretlen eredmény nem indítható újra vakon. PDF privát, tenant/id-prefixű S3 objektumban marad.
 - Készült: Core `TenantInvoiceProfileDirectory` + DTO és Invoicing `InvoiceSellerSnapshot`; a seller snapshot kiállításkor rögzül; módosító/sztornó-öröklés; PDF privát S3 archívum, tenant ellenőrzésű letöltési végponttal; a belső útvonal nem kerül az API-válaszba; biztonsági és adatkezelési tesztek.

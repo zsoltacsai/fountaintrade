@@ -18,6 +18,8 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - Kiállítás: idempotens `operation_key`, tenant/év szerinti számsor `lockForUpdate()`-tal, `issued` státusz és `InvoiceIssued` audit-esemény.
 - Módosító piszkozat kiállított számlához kapcsolható; sztornó piszkozat az eredeti összegek és sorok pontos negatívjával készül, egy eredeti számlához legfeljebb egy sztornó.
 - `Contracts\InvoiceProvider`: szinkron/async issue, enqueue, módosítás, sztornó, kapcsolatpróba és PDF-lekérés felülete.
+- `Contracts\InvoiceProviderRegistry` és `InvoiceProviderSettingsDirectory`: adaptermodul-konfigurációból provider-feloldás, bérlőnként egy aktív provider, provider-kódonkénti titkos hitelesítőadatok. Provider beállítás olvasása: `GET /app/invoicing/provider`; mentés/kiválasztás: `PUT /app/invoicing/provider`.
+- Hitelesítőadat csak a `InvoiceProviderCredentials::secret()` metódussal olvasható; az objektum JSON/debug kimenete maszkolt, szerializálása hibát dob. A provider-választás `invoicing.provider.selected` auditot ír, titok nélkül.
 - Az `invoice-provider` képességet csak adapter-modul deklarálja; az Invoicing mag nem provider.
 - A vevő adatai (név, adószám, ország, irányítószám, város, cím) a számlára másolt **pillanatkép**; a modul nem függ a Customers modelltől. Kiállításkor az eladó számlázási adatai is pillanatképként mentődnek.
 - Az eladói snapshot a Core `TenantInvoiceProfileDirectory`-ből jön, tenant-kontextus szerint; a kapcsolattartói személyes adatok nem részei a számlasnapshotnak. Módosító/sztornó esetén az eredeti eladói snapshot és provider-kód marad.
@@ -45,11 +47,12 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 ## Nyilvános szerződések
 
 - `Contracts\InvoiceDirectory`: `find(id): ?InvoiceData`, `recent(limit = 20): list<InvoiceData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<InvoiceData>` (zárt időszak, `created_at` szerint); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
-- `Contracts\InvoiceData`, `InvoiceLineData`, `InvoiceStatus` (`Draft`, `Issued`, `Uncertain`), `InvoiceType` (`Normal`, `Modification`, `Storno`), `InvoiceProvider`.
+- `Contracts\InvoiceData`, `InvoiceLineData`, `InvoiceStatus` (`Draft`, `Issued`, `Uncertain`), `InvoiceType` (`Normal`, `Modification`, `Storno`), `InvoiceProvider`, `InvoiceProviderRegistry`, `InvoiceProviderSettingsDirectory`, `InvoiceProviderCredentials`.
 
 ## Kiadott események
 
 - `InvoiceDrafted`, `InvoiceUpdated`, `InvoiceDeleted` (`tenantId`, `invoiceId`, vevőnév, pénznem/összegek, `actorId`, `occurredAt`, `toAuditContext()`), a legfelső tranzakció commitja után.
+- `InvoiceProviderSelected` (`tenantId`, `providerCode`, `actorId`, `occurredAt`, `toAuditContext()`); a `RecordProviderSelectionAudit` csak a provider-kódot naplózza.
 
 ## Figyelt események
 
@@ -59,6 +62,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 - `invoicing_invoices` (`tenant_id`, `status`, invoice number/type, issue time, original invoice link, provider/PDF references, idempotency key, vevő-pillanatkép, `currency_code`, net/vat/gross, `note`, `actor_id`; unique `(tenant_id, invoice_number)` és `(tenant_id, operation_key)`).
 - `invoicing_number_series` (`tenant_id`, `series_year`, `prefix`, `last_number`; unique `(tenant_id, series_year)`).
+- `invoicing_provider_settings` (`tenant_id` unique, `active_provider_code`, `credentials_by_provider` `encrypted:array` cast; a régi providerek credentialjei a váltáskor megmaradnak a korábbi számlákhoz).
 - `invoicing_invoice_lines` (`tenant_id`, `invoice_id`, `description`, `quantity` `decimal(12,3)`, `unit_price_net`, `vat_rate_basis_points`, net/vat/gross; kompozit FK a számlára, cascade).
 
 ## Jogosultságok
@@ -76,7 +80,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 ## Nyitott feladatok
 
 - A provider PDF letöltésének összekötése az `InvoicePdfArchive`-val és helyi saját-PDF renderer (országkészültség szerinti bekapcsolással); az archiváló már privát S3-ba ír és tenant-szűrt végponton szolgál ki.
-- Provider-választó és titkos, bérlőnkénti provider-beállítás; jelenleg még nincs aktív provider-feloldás.
+- Provider-beállítási tároló és választó API elkészült; a választott providert még be kell kötni a kiállítási állapotgépbe.
 - Async kiállítási sor, bizonytalan eredmény egyeztetése és provider-állapot szinkron.
 - Devizás árfolyam és NAV-adatok.
 - Számlázó szolgáltatók (Számlázz.hu, Billingo, NAV Online Számla) külön modulokban; a mag egy aktív szolgáltatót enged bérlőnként.
@@ -87,7 +91,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Szerződés-igények
 
-- **Architekt:** provider-feloldás és aktív provider beállítási szerződés; async eredményegyeztetés és biztonságos PDF-tárolási API.
+- **Architekt:** async eredményegyeztetés/újrapróbálás szerződés; provider-váltás és korábbi provider hitelesítő adatainak megőrzési/törlési szabálya.
 
 ## Átadási napló
 
@@ -98,6 +102,11 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - Készült: seller snapshot létrehozása és megőrzése; módosító/sztornó öröklés; privát S3 PDF-archívum és tenant-ellenőrzött letöltés; provider nélküli kiállítás tiltása alapértelmezésben.
 - Kipróbálva: `npm run check`, `git diff --check`. GitHub CI a `0c4c99c` fejre 1271 teszt sikerét és 3 assertion hibát mutatott; az elvárásokat javítottam, a legújabb (`6f832ca`) CI még várat magára.
 - Következő: a provider feloldás és tenant-szintű kiválasztás szerződése, majd adapter + aszinkron egyeztetési folyamat.
+
+### 2026-12-01, Codex, tenant-szintű provider-választás
+- Készült: konfigurált adapter-regiszter, tenantonként egy aktív provider, provider-kódonkénti titkos hitelesítőadat-tárolás, provider-választó API, dinamikus validáció és titokmentes audit; tesztek a titkosított tárolásra és tenant-elkülönítésre.
+- Kipróbálva: `npm run check`, `git diff --check`; PHP-teszt és migráció még nem futott. A korábbi CI-futás a provider API előtti fejre tart, ezért nem igazolja ezt a változtatást.
+- Következő: provider-választó bekötése az idempotens kiállítási folyamatba és a provider eredmény-visszajelzőbe.
 
 ### 2026-12-01, Codex, kiállítási mag és Architekt-review (Day 8)
 - Döntés: provider a hivatalos számlaszám és státusz forrása; az ideiglenes `FT-...` számsor nem jogi kiállítás. Kiállításkor rögzített, bérlői eladói pillanatkép kell; módosítás/sztornó az eredeti providerhez kötött.

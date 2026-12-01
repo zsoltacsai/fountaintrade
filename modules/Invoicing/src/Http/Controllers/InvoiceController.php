@@ -12,12 +12,15 @@ use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
+use FountainTrade\Invoicing\Events\InvoiceProviderSelected;
 use FountainTrade\Invoicing\Http\Requests\StoreInvoiceRequest;
 use FountainTrade\Invoicing\Http\Requests\UpdateInvoiceRequest;
 use FountainTrade\Invoicing\Invoices\DraftInvoices;
-use FountainTrade\Invoicing\Invoices\IssueInvoice;
 use FountainTrade\Invoicing\Invoices\InvoicePdfArchive;
+use FountainTrade\Invoicing\Invoices\IssueInvoice;
 use FountainTrade\Invoicing\Models\Invoice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +40,8 @@ final readonly class InvoiceController
         private DraftInvoices $invoices,
         private IssueInvoice $issuer,
         private InvoicePdfArchive $pdfArchive,
+        private InvoiceProviderRegistry $providers,
+        private InvoiceProviderSettingsDirectory $providerSettings,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -62,6 +67,83 @@ final readonly class InvoiceController
         return Inertia::render('invoicing/Index', [
             ...$payload,
             'canManage' => Gate::allows('invoicing.invoices.manage'),
+        ]);
+    }
+
+    public function providerSettings(): JsonResponse
+    {
+        Gate::authorize('invoicing.invoices.manage');
+
+        return response()->json([
+            'available_providers' => $this->providers->availableCodes(),
+            'active_provider' => $this->providerSettings->currentProviderCode(),
+            'configured_providers' => $this->providerSettings->configuredProviderCodes(),
+        ]);
+    }
+
+    public function selectProvider(Request $request): JsonResponse
+    {
+        Gate::authorize('invoicing.invoices.manage');
+
+        $validated = $request->validate([
+            'provider_code' => ['required', 'string', 'regex:/^[a-z][a-z0-9._-]{1,63}$/'],
+        ]);
+        $provider = $this->providers->find($validated['provider_code']);
+
+        if ($provider === null) {
+            throw ValidationException::withMessages([
+                'provider_code' => __('invoicing::invoicing.errors.provider_unavailable'),
+            ]);
+        }
+
+        $configurationRules = $provider->configurationRules();
+        $storedCredentials = $this->providerSettings->credentialsFor($provider->code());
+
+        if ($request->exists('credentials')) {
+            $rules = $configurationRules === []
+                ? ['credentials' => ['prohibited']]
+                : ['credentials' => ['required', 'array:'.implode(',', array_keys($configurationRules))]];
+
+            foreach ($configurationRules as $key => $fieldRules) {
+                $rules['credentials.'.$key] = [...$fieldRules, 'string'];
+            }
+
+            /** @var array<string, string> $credentials */
+            $credentials = $request->validate($rules)['credentials'] ?? [];
+        } else {
+            if ($configurationRules !== [] && ! $storedCredentials?->configured()) {
+                $rules = [];
+
+                foreach ($configurationRules as $key => $fieldRules) {
+                    $rules['credentials.'.$key] = $fieldRules;
+                }
+
+                $request->validate($rules);
+            }
+
+            $credentials = [];
+        }
+        $tenantId = $this->tenantContext->currentTenantId();
+        abort_if($tenantId === null, 409);
+
+        try {
+            $this->providerSettings->select($provider->code(), $credentials);
+        } catch (InvalidInvoice $exception) {
+            throw ValidationException::withMessages([
+                'provider_code' => $this->errorMessage($exception->reason),
+            ]);
+        }
+
+        event(new InvoiceProviderSelected(
+            tenantId: (int) $tenantId,
+            providerCode: $provider->code(),
+            actorId: $this->actorId($request),
+            occurredAt: now()->toImmutable(),
+        ));
+
+        return response()->json([
+            'active_provider' => $this->providerSettings->currentProviderCode(),
+            'configured_providers' => $this->providerSettings->configuredProviderCodes(),
         ]);
     }
 
