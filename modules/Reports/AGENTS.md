@@ -74,5 +74,5 @@ A mátrix a `docs/permissions.md` `## reports` szakaszában. A Könyvelő csak o
 
 ### 2026-12-01, Claude, riportok és CSV-export (Day 7)
 - Készült: a modul, a `ReportPeriod`/`ReportService` és a DTO-k, a `/app/reports` oldal és súgó, a CSV-export, a jogosultságok és a tesztek; a POS, Invoicing és Purchasing directory `between` bővítése.
-- Kipróbálva: fókuszált tesztek, teljes készlet, frontend check/types/build, i18n, böngészős folyamat.
+- Kipróbálva: fókuszált tesztek 30/154, teljes készlet 1215/6143, Pint, PHPStan + phpat, `ft:i18n:check` 1107 kulcs, frontend check/types/build, böngészős folyamat (3 áruátvétel, 19.000 készlet, három CSV).
 - Nincs kipróbálva: devizabontás, készletérték, kassza-riport, nagy adathalmaz, ütemezett riport.
