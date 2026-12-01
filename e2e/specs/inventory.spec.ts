@@ -7,22 +7,28 @@ const productSku = process.env.E2E_PRODUCT_SKU ?? 'COF-500';
 test('a manager manages locations and stock end to end and opens the help page', async ({
     page,
 }) => {
-    const submitUntil = async (
+    const submitAndWait = async (
+        label: string,
         submit: () => Promise<void>,
         ready: () => Promise<boolean>,
     ): Promise<void> => {
-        for (let attempt = 0; attempt < 8; attempt += 1) {
-            await submit();
-            await page.waitForTimeout(4000);
-            await page.reload();
+        await submit();
+
+        for (let poll = 1; poll <= 20; poll += 1) {
             await page.waitForTimeout(3000);
+            await page.reload();
+            await page.waitForTimeout(1500);
 
             if (await ready()) {
+                console.log(`[e2e] ${label}: visible after poll ${poll}`);
+
                 return;
             }
         }
 
-        throw new Error('The expected change did not appear on the server.');
+        throw new Error(
+            `The submitted ${label} did not appear on the server within the polling window.`,
+        );
     };
 
     await page.goto('/login');
@@ -39,7 +45,8 @@ test('a manager manages locations and stock end to end and opens the help page',
 
     const locationRow = page.getByRole('row').filter({ hasText: code });
 
-    await submitUntil(
+    await submitAndWait(
+        'create location',
         async () => {
             await page.locator('[data-test="location-code"]').fill(code);
             await page
@@ -77,13 +84,15 @@ test('a manager manages locations and stock end to end and opens the help page',
         await page.locator('[data-test="movement-submit"]').click();
     };
 
-    await submitUntil(
+    await submitAndWait(
+        'receipt',
         async () => recordMovement('receipt', '5'),
         async () => (await level()) === '5',
     );
     await expect(levelRow.locator('td').nth(2)).toHaveText('5');
 
-    await submitUntil(
+    await submitAndWait(
+        'issue',
         async () => recordMovement('issue', '2'),
         async () => (await level()) === '3',
     );
