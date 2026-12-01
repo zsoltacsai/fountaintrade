@@ -34,8 +34,7 @@ final class FakeInvoiceProvider implements InvoiceProvider
         InvoiceData $invoice,
         InvoiceProviderCredentials $credentials,
         string $operationKey,
-    ): InvoiceProviderResult
-    {
+    ): InvoiceProviderResult {
         return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null);
     }
 

@@ -9,11 +9,11 @@ use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
-use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
+use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
-use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Events\InvoiceIssued;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Models\InvoiceNumberSeries;
@@ -218,7 +218,7 @@ final readonly class IssueInvoice
         try {
             if ($provider->isAsync()) {
                 $provider->enqueue($reserved->toData(), $operation, $operationKey);
-                $result = new \FountainTrade\Invoicing\Contracts\InvoiceProviderResult(InvoiceStatus::Uncertain, null, null);
+                $result = new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null);
             } else {
                 $result = match ($operation) {
                     InvoiceOperation::Issue => $provider->issue($reserved->toData(), $credentials, $operationKey),
