@@ -60,7 +60,7 @@ final class StoreSaleRequest extends FormRequest
             'lines.*.description' => ['nullable', 'string', 'max:255'],
             'lines.*.quantity' => ['required', 'string', 'max:16', 'regex:/^\d{1,9}([.,]\d{1,3})?$/'],
             'lines.*.unit_price' => ['required', 'string', 'max:16', 'regex:/^\d{1,9}([.,]\d{1,2})?$/'],
-            'lines.*.vat_rate_bp' => ['required', 'integer', 'between:0,10000'],
+            'lines.*.vat_rate_bp' => ['required', 'integer', Rule::in([0, 500, 1800, 2700])],
         ];
     }
 }

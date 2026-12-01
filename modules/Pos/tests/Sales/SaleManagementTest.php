@@ -282,4 +282,72 @@ final class SaleManagementTest extends TestCase
             ->assertJsonPath('sale.change_total', 730)
             ->assertJsonCount(1, 'sale.lines');
     }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function disallowedVatRates(): iterable
+    {
+        yield 'arbitrary rate 1234' => [1234];
+        yield 'arbitrary rate 9999' => [9999];
+        yield 'negative rate' => [-1];
+    }
+
+    #[DataProvider('disallowedVatRates')]
+    public function test_disallowed_vat_rate_returns_422(int $vatRateBp): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)
+            ->postJson(route('pos.store'), $this->salePayload($locationId, [
+                'payment_method' => 'card',
+                'cash_received' => null,
+                'lines' => [[
+                    'product_sku' => null,
+                    'description' => 'Manual line',
+                    'quantity' => '1',
+                    'unit_price' => '1000',
+                    'vat_rate_bp' => $vatRateBp,
+                ]],
+            ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('lines.0.vat_rate_bp');
+
+        $this->assertSame(0, Sale::withoutTenantScope()->count());
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function allowedVatRates(): iterable
+    {
+        yield '0%' => [0];
+        yield '5%' => [500];
+        yield '18%' => [1800];
+        yield '27%' => [2700];
+    }
+
+    #[DataProvider('allowedVatRates')]
+    public function test_allowed_hungarian_vat_rates_are_accepted(int $vatRateBp): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)
+            ->postJson(route('pos.store'), $this->salePayload($locationId, [
+                'payment_method' => 'card',
+                'cash_received' => null,
+                'lines' => [[
+                    'product_sku' => null,
+                    'description' => 'Manual line',
+                    'quantity' => '1',
+                    'unit_price' => '1000',
+                    'vat_rate_bp' => $vatRateBp,
+                ]],
+            ]))
+            ->assertCreated();
+    }
 }
