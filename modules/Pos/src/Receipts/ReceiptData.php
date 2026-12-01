@@ -10,7 +10,7 @@ use FountainTrade\Pos\Contracts\SaleReturnData;
 final readonly class ReceiptData
 {
     /**
-     * @param  array{name: string, company_name: string|null, tax_number: string|null, email: string|null, phone: string|null}  $merchant
+     * @param  array{name: string, company_name: string|null, tax_number: string|null}  $merchant
      * @param  array{id: int, name: string, code: string, address: string|null}  $location
      * @param  list<array{vat_rate_bp: int, net: int, vat: int, gross: int}>  $vatBreakdown
      * @param  list<SaleReturnData>  $returns

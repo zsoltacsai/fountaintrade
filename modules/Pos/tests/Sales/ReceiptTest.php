@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -105,7 +106,54 @@ final class ReceiptTest extends TestCase
             ->assertOk()
             ->assertJsonPath('receipt.sale_id', $saleId)
             ->assertJsonPath('receipt.location.name', 'Downtown Desk')
+            ->assertJsonMissingPath('receipt.merchant.email')
+            ->assertJsonMissingPath('receipt.merchant.phone')
             ->assertJsonCount(1, 'receipt.vat_breakdown');
+    }
+
+    public function test_public_receipt_omits_merchant_contact_email_and_phone_even_when_profile_has_them(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        DB::table('core_tenant_profiles')->insert([
+            'tenant_id' => $tenantId,
+            'company_type' => 'kft',
+            'legal_name' => 'Test Kft.',
+            'short_name' => 'Test Shop',
+            'tax_number' => '12345678-2-41',
+            'vat_status' => 'vat_registered',
+            'headquarters_country' => 'HU',
+            'headquarters_postal_code' => '1051',
+            'headquarters_city' => 'Budapest',
+            'headquarters_street_name' => 'Fő',
+            'contact_name' => 'Owner Name',
+            'contact_email' => 'private-owner@example.test',
+            'contact_phone' => '+36309998877',
+            'invoice_notification_email' => 'invoices@example.test',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->actAsTenant($tenantId);
+
+        $response = $this->actingAs($manager)
+            ->postJson(route('pos.store'), $this->salePayload($locationId))
+            ->assertCreated();
+
+        $token = (string) $response->json('receipt.token');
+
+        $this->app->make(ManagesTenantContext::class)->clear();
+        $this->flushSession();
+        $this->app['auth']->forgetGuards();
+
+        $publicResponse = $this->getJson(route('pos.receipt.public', ['token' => $token]))
+            ->assertOk()
+            ->assertJsonPath('receipt.merchant.company_name', 'Test Shop')
+            ->assertJsonPath('receipt.merchant.tax_number', '12345678-2-41')
+            ->assertJsonMissingPath('receipt.merchant.email')
+            ->assertJsonMissingPath('receipt.merchant.phone');
+
+        $this->assertStringNotContainsString('private-owner@example.test', (string) $publicResponse->getContent());
+        $this->assertStringNotContainsString('+36309998877', (string) $publicResponse->getContent());
     }
 
     public function test_invalid_or_unknown_receipt_token_returns_404(): void

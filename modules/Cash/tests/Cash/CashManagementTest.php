@@ -369,5 +369,11 @@ final class CashManagementTest extends TestCase
         $this->assertSame(2000, $summary->cashSalesTotal);
         $this->assertSame(1500, $summary->cashOutTotal);
         $this->assertSame(5500, $summary->expectedCashTotal);
+
+        $rangeSummary = $cash->rangeSummary(CarbonImmutable::today()->subDay(), CarbonImmutable::today(), $locationId);
+
+        $this->assertSame($summary->expectedCashTotal, $rangeSummary->expectedCashTotal);
+        $this->assertSame($summary->cashSalesTotal, $rangeSummary->cashSalesTotal);
+        $this->assertSame($summary->cashOutTotal, $rangeSummary->cashOutTotal);
     }
 }

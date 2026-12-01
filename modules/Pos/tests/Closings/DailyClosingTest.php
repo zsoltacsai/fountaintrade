@@ -9,10 +9,14 @@ use FountainTrade\Cash\Contracts\CashBook;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
+use FountainTrade\Pos\Closings\DailyClosingService;
 use FountainTrade\Pos\Contracts\DailyClosingDirectory;
 use FountainTrade\Pos\Models\DailyClosing;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\TestCase;
 
 final class DailyClosingTest extends TestCase
@@ -187,5 +191,118 @@ final class DailyClosingTest extends TestCase
 
         $this->expectException(MissingTenantContext::class);
         $directory->recent();
+    }
+
+    public function test_multi_day_preview_aggregates_cash_movements_and_uses_end_of_period_balance(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $day1 = CarbonImmutable::today()->subDay();
+        $day2 = CarbonImmutable::today();
+
+        $cash = $this->app->make(CashBook::class);
+        $register = $cash->createRegister($locationId, 'Main Desk', 'HUF', $manager->id);
+
+        $session1 = $cash->open($register->id, '5000', $manager->id);
+        DB::table('cash_sessions')->where('id', $session1->id)->update(['opened_at' => $day1->setTime(9, 0)]);
+
+        $sale1 = $this->actingAs($manager)
+            ->postJson(route('pos.store'), $this->salePayload($locationId, [
+                'payment_method' => 'cash',
+                'cash_received' => '3000',
+                'lines' => [[
+                    'product_sku' => null,
+                    'description' => 'Day 1 Item',
+                    'quantity' => '2',
+                    'unit_price' => '1000',
+                    'vat_rate_bp' => 2700,
+                ]],
+            ]))
+            ->assertCreated();
+
+        $sale1Id = (int) $sale1->json('sale.id');
+        DB::table('pos_sales')->where('id', $sale1Id)->update(['completed_at' => $day1->setTime(12, 0)]);
+        DB::table('cash_movements')->where('session_id', $session1->id)->update(['occurred_at' => $day1->setTime(12, 0)]);
+
+        $cash->close($session1->id, '7540', $manager->id);
+        DB::table('cash_sessions')->where('id', $session1->id)->update(['closed_at' => $day1->setTime(18, 0)]);
+
+        $session2 = $cash->open($register->id, '7540', $manager->id);
+        DB::table('cash_sessions')->where('id', $session2->id)->update(['opened_at' => $day2->setTime(9, 0)]);
+
+        $sale2 = $this->actingAs($manager)
+            ->postJson(route('pos.store'), $this->salePayload($locationId, [
+                'payment_method' => 'cash',
+                'cash_received' => '5000',
+                'lines' => [[
+                    'product_sku' => null,
+                    'description' => 'Day 2 Item',
+                    'quantity' => '3',
+                    'unit_price' => '1000',
+                    'vat_rate_bp' => 2700,
+                ]],
+            ]))
+            ->assertCreated();
+
+        $sale2Id = (int) $sale2->json('sale.id');
+        $sale2LineId = (int) $sale2->json('sale.lines.0.id');
+
+        $this->actingAs($manager)
+            ->postJson(route('pos.returns.store', ['sale' => $sale2Id]), [
+                'refund_method' => 'cash',
+                'lines' => [[
+                    'sale_line_id' => $sale2LineId,
+                    'quantity' => '1',
+                ]],
+            ])
+            ->assertCreated();
+
+        $preview = $this->app->make(DailyClosingService::class)->preview($day1, $day2, $locationId);
+
+        $this->assertSame(2, $preview->salesCount);
+        $this->assertSame(1, $preview->returnsCount);
+        $this->assertSame(6350, $preview->salesGrossTotal);
+        $this->assertSame(1270, $preview->returnsGrossTotal);
+        $this->assertSame(5080, $preview->grossTotal);
+        $this->assertSame(2, $preview->cashSummary->sessionCount);
+        $this->assertSame(1, $preview->cashSummary->openSessionCount);
+        $this->assertSame(1, $preview->cashSummary->closedSessionCount);
+        $this->assertSame(5000, $preview->cashSummary->openingFloatTotal);
+        $this->assertSame(6350, $preview->cashSummary->cashSalesTotal);
+        $this->assertSame(1270, $preview->cashSummary->cashOutTotal);
+        $this->assertSame(10080, $preview->cashSummary->expectedCashTotal);
+
+        $this->actingAs($manager)
+            ->getJson(route('pos.closings.index', [
+                'from' => $day1->toDateString(),
+                'to' => $day2->toDateString(),
+                'location_id' => $locationId,
+            ]))
+            ->assertOk()
+            ->assertJsonPath('preview.cash_summary.cash_sales_total', 6350)
+            ->assertJsonPath('preview.cash_summary.cash_out_total', 1270)
+            ->assertJsonPath('preview.cash_summary.expected_cash_total', 10080);
+    }
+
+    public function test_concurrent_unique_constraint_violation_on_close_returns_422(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        DailyClosing::creating(static function (): void {
+            throw new UniqueConstraintViolationException('mariadb', 'insert into pos_daily_closings ...', [], new RuntimeException('Duplicate entry'));
+        });
+
+        try {
+            $this->actingAs($manager)
+                ->postJson(route('pos.closings.store'), ['date' => CarbonImmutable::today()->toDateString()])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('date');
+        } finally {
+            DailyClosing::flushEventListeners();
+        }
     }
 }

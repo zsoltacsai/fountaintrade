@@ -115,8 +115,6 @@ final readonly class ReceiptService
                 'name' => $tenant->summary->name,
                 'company_name' => $tenant->companyName,
                 'tax_number' => $tenant->taxNumber,
-                'email' => $tenant->contactEmail,
-                'phone' => $tenant->phone,
             ],
             location: [
                 'id' => $sale->location_id,

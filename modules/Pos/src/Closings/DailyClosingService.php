@@ -22,6 +22,7 @@ use FountainTrade\Pos\Events\DailyClosingCreated;
 use FountainTrade\Pos\Models\DailyClosing;
 use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Models\SaleReturn;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 final readonly class DailyClosingService
@@ -190,7 +191,7 @@ final readonly class DailyClosingService
             );
         }
 
-        $cashDaily = $this->cash->dailySummary($to, $locationId);
+        $cashDaily = $this->cash->rangeSummary($from, $to, $locationId);
 
         return new DailyClosingPreview(
             from: $from->startOfDay(),
@@ -235,108 +236,112 @@ final readonly class DailyClosingService
         $scopeKey = $locationId === null ? 'all' : 'loc:'.$locationId;
         $connection = DB::connection();
 
-        $closing = $connection->transaction(function () use (
-            $connection,
-            $date,
-            $closingDate,
-            $locationId,
-            $scopeKey,
-            $note,
-            $actorId,
-        ): DailyClosing {
-            $exists = DailyClosing::query()
-                ->whereDate('closing_date', $closingDate)
-                ->where('scope_key', $scopeKey)
-                ->lockForUpdate()
-                ->exists();
+        try {
+            $closing = $connection->transaction(function () use (
+                $connection,
+                $date,
+                $closingDate,
+                $locationId,
+                $scopeKey,
+                $note,
+                $actorId,
+            ): DailyClosing {
+                $exists = DailyClosing::query()
+                    ->whereDate('closing_date', $closingDate)
+                    ->where('scope_key', $scopeKey)
+                    ->lockForUpdate()
+                    ->exists();
 
-            if ($exists) {
-                throw InvalidDailyClosing::alreadyClosed();
-            }
+                if ($exists) {
+                    throw InvalidDailyClosing::alreadyClosed();
+                }
 
-            $preview = $this->preview($date, $date, $locationId);
+                $preview = $this->preview($date, $date, $locationId);
 
-            $closing = DailyClosing::query()->create([
-                'closing_date' => $closingDate,
-                'location_id' => $locationId,
-                'scope_key' => $scopeKey,
-                'currency_code' => $preview->currencyCode,
-                'sales_count' => $preview->salesCount,
-                'returns_count' => $preview->returnsCount,
-                'sales_net_total' => $preview->salesNetTotal,
-                'sales_vat_total' => $preview->salesVatTotal,
-                'sales_gross_total' => $preview->salesGrossTotal,
-                'returns_net_total' => $preview->returnsNetTotal,
-                'returns_vat_total' => $preview->returnsVatTotal,
-                'returns_gross_total' => $preview->returnsGrossTotal,
-                'net_total' => $preview->netTotal,
-                'vat_total' => $preview->vatTotal,
-                'gross_total' => $preview->grossTotal,
-                'vat_breakdown' => array_map(static fn (VatBreakdownRow $row): array => [
-                    'vat_rate_bp' => $row->vatRateBasisPoints,
-                    'sales_net' => $row->salesNet,
-                    'sales_vat' => $row->salesVat,
-                    'sales_gross' => $row->salesGross,
-                    'returns_net' => $row->returnsNet,
-                    'returns_vat' => $row->returnsVat,
-                    'returns_gross' => $row->returnsGross,
-                    'net' => $row->net,
-                    'vat' => $row->vat,
-                    'gross' => $row->gross,
-                ], $preview->vatBreakdown),
-                'payment_breakdown' => array_map(static fn (PaymentBreakdownRow $row): array => [
-                    'payment_method' => $row->paymentMethod->value,
-                    'sales_count' => $row->salesCount,
-                    'sales_gross' => $row->salesGross,
-                    'returns_count' => $row->returnsCount,
-                    'returns_gross' => $row->returnsGross,
-                    'net_gross' => $row->netGross,
-                ], $preview->paymentBreakdown),
-                'cash_summary' => [
-                    'session_count' => $preview->cashSummary->sessionCount,
-                    'open_session_count' => $preview->cashSummary->openSessionCount,
-                    'closed_session_count' => $preview->cashSummary->closedSessionCount,
-                    'opening_float_total' => $preview->cashSummary->openingFloatTotal,
-                    'cash_sales_total' => $preview->cashSummary->cashSalesTotal,
-                    'cash_in_total' => $preview->cashSummary->cashInTotal,
-                    'cash_out_total' => $preview->cashSummary->cashOutTotal,
-                    'expected_cash_total' => $preview->cashSummary->expectedCashTotal,
-                    'counted_cash_total' => $preview->cashSummary->countedCashTotal,
-                    'difference_total' => $preview->cashSummary->differenceTotal,
-                    'sessions' => array_map(static fn (ClosingCashSessionSummary $session): array => [
-                        'session_id' => $session->sessionId,
-                        'register_id' => $session->registerId,
-                        'register_name' => $session->registerName,
-                        'location_id' => $session->locationId,
-                        'status' => $session->status,
-                        'opening_float' => $session->openingFloat,
-                        'expected_cash' => $session->expectedCash,
-                        'counted_cash' => $session->countedCash,
-                        'difference' => $session->difference,
-                    ], $preview->cashSummary->sessions),
-                ],
-                'note' => $note,
-                'actor_id' => $actorId,
-                'closed_at' => now(),
-            ]);
+                $closing = DailyClosing::query()->create([
+                    'closing_date' => $closingDate,
+                    'location_id' => $locationId,
+                    'scope_key' => $scopeKey,
+                    'currency_code' => $preview->currencyCode,
+                    'sales_count' => $preview->salesCount,
+                    'returns_count' => $preview->returnsCount,
+                    'sales_net_total' => $preview->salesNetTotal,
+                    'sales_vat_total' => $preview->salesVatTotal,
+                    'sales_gross_total' => $preview->salesGrossTotal,
+                    'returns_net_total' => $preview->returnsNetTotal,
+                    'returns_vat_total' => $preview->returnsVatTotal,
+                    'returns_gross_total' => $preview->returnsGrossTotal,
+                    'net_total' => $preview->netTotal,
+                    'vat_total' => $preview->vatTotal,
+                    'gross_total' => $preview->grossTotal,
+                    'vat_breakdown' => array_map(static fn (VatBreakdownRow $row): array => [
+                        'vat_rate_bp' => $row->vatRateBasisPoints,
+                        'sales_net' => $row->salesNet,
+                        'sales_vat' => $row->salesVat,
+                        'sales_gross' => $row->salesGross,
+                        'returns_net' => $row->returnsNet,
+                        'returns_vat' => $row->returnsVat,
+                        'returns_gross' => $row->returnsGross,
+                        'net' => $row->net,
+                        'vat' => $row->vat,
+                        'gross' => $row->gross,
+                    ], $preview->vatBreakdown),
+                    'payment_breakdown' => array_map(static fn (PaymentBreakdownRow $row): array => [
+                        'payment_method' => $row->paymentMethod->value,
+                        'sales_count' => $row->salesCount,
+                        'sales_gross' => $row->salesGross,
+                        'returns_count' => $row->returnsCount,
+                        'returns_gross' => $row->returnsGross,
+                        'net_gross' => $row->netGross,
+                    ], $preview->paymentBreakdown),
+                    'cash_summary' => [
+                        'session_count' => $preview->cashSummary->sessionCount,
+                        'open_session_count' => $preview->cashSummary->openSessionCount,
+                        'closed_session_count' => $preview->cashSummary->closedSessionCount,
+                        'opening_float_total' => $preview->cashSummary->openingFloatTotal,
+                        'cash_sales_total' => $preview->cashSummary->cashSalesTotal,
+                        'cash_in_total' => $preview->cashSummary->cashInTotal,
+                        'cash_out_total' => $preview->cashSummary->cashOutTotal,
+                        'expected_cash_total' => $preview->cashSummary->expectedCashTotal,
+                        'counted_cash_total' => $preview->cashSummary->countedCashTotal,
+                        'difference_total' => $preview->cashSummary->differenceTotal,
+                        'sessions' => array_map(static fn (ClosingCashSessionSummary $session): array => [
+                            'session_id' => $session->sessionId,
+                            'register_id' => $session->registerId,
+                            'register_name' => $session->registerName,
+                            'location_id' => $session->locationId,
+                            'status' => $session->status,
+                            'opening_float' => $session->openingFloat,
+                            'expected_cash' => $session->expectedCash,
+                            'counted_cash' => $session->countedCash,
+                            'difference' => $session->difference,
+                        ], $preview->cashSummary->sessions),
+                    ],
+                    'note' => $note,
+                    'actor_id' => $actorId,
+                    'closed_at' => now(),
+                ]);
 
-            $connection->afterCommit(static fn () => event(new DailyClosingCreated(
-                tenantId: $closing->tenant_id,
-                closingId: $closing->id,
-                closingDate: $closing->closing_date->toImmutable(),
-                locationId: $closing->location_id,
-                currencyCode: $closing->currency_code,
-                salesCount: $closing->sales_count,
-                returnsCount: $closing->returns_count,
-                netTotal: $closing->net_total,
-                vatTotal: $closing->vat_total,
-                grossTotal: $closing->gross_total,
-                actorId: $closing->actor_id,
-                occurredAt: $closing->closed_at->toImmutable(),
-            )));
+                $connection->afterCommit(static fn () => event(new DailyClosingCreated(
+                    tenantId: $closing->tenant_id,
+                    closingId: $closing->id,
+                    closingDate: $closing->closing_date->toImmutable(),
+                    locationId: $closing->location_id,
+                    currencyCode: $closing->currency_code,
+                    salesCount: $closing->sales_count,
+                    returnsCount: $closing->returns_count,
+                    netTotal: $closing->net_total,
+                    vatTotal: $closing->vat_total,
+                    grossTotal: $closing->gross_total,
+                    actorId: $closing->actor_id,
+                    occurredAt: $closing->closed_at->toImmutable(),
+                )));
 
-            return $closing;
-        });
+                return $closing;
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw InvalidDailyClosing::alreadyClosed();
+        }
 
         return $closing->toData();
     }

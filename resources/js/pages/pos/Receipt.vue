@@ -46,8 +46,6 @@ type Receipt = {
         name: string;
         company_name: string | null;
         tax_number: string | null;
-        email: string | null;
-        phone: string | null;
     };
     location: {
         id: number;
@@ -113,9 +111,6 @@ const printPage = (): void => {
                     <span v-if="receipt.location.address">
                         · {{ receipt.location.address }}
                     </span>
-                </p>
-                <p v-if="receipt.merchant.phone" class="text-xs">
-                    {{ receipt.merchant.phone }}
                 </p>
             </header>
 

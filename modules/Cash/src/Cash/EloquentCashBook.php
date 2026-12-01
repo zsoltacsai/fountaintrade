@@ -380,6 +380,11 @@ final readonly class EloquentCashBook implements CashBook
 
     public function dailySummary(CarbonImmutable $date, ?int $locationId = null): CashDailySummaryData
     {
+        return $this->rangeSummary($date, $date, $locationId);
+    }
+
+    public function rangeSummary(CarbonImmutable $from, CarbonImmutable $to, ?int $locationId = null): CashDailySummaryData
+    {
         $registersQuery = CashRegister::query();
 
         if ($locationId !== null) {
@@ -404,18 +409,15 @@ final readonly class EloquentCashBook implements CashBook
             );
         }
 
-        $start = $date->startOfDay();
-        $end = $date->endOfDay();
+        $start = $from->startOfDay();
+        $end = $to->endOfDay();
 
         $sessions = CashSession::query()
             ->whereIn('register_id', $registers->keys()->all())
-            ->where(static function (Builder $query) use ($start, $end): void {
-                $query->whereBetween('opened_at', [$start, $end])
-                    ->orWhereBetween('closed_at', [$start, $end])
-                    ->orWhere(static function (Builder $open) use ($end): void {
-                        $open->where('status', CashSessionStatus::Open)
-                            ->where('opened_at', '<=', $end);
-                    });
+            ->where('opened_at', '<=', $end)
+            ->where(static function (Builder $query) use ($start): void {
+                $query->whereNull('closed_at')
+                    ->orWhere('closed_at', '>=', $start);
             })
             ->orderBy('id')
             ->get();
@@ -440,10 +442,10 @@ final readonly class EloquentCashBook implements CashBook
 
         $openSessionCount = 0;
         $closedSessionCount = 0;
-        $openingFloatTotal = 0;
-        $expectedCashTotal = 0;
         $countedCashTotal = 0;
         $differenceTotal = 0;
+        $firstByRegister = [];
+        $latestByRegister = [];
         $sessionSummaries = [];
 
         foreach ($sessions as $session) {
@@ -453,6 +455,12 @@ final readonly class EloquentCashBook implements CashBook
                 continue;
             }
 
+            if (! isset($firstByRegister[$register->id])) {
+                $firstByRegister[$register->id] = $session;
+            }
+
+            $latestByRegister[$register->id] = $session;
+
             if ($session->status === CashSessionStatus::Open) {
                 $openSessionCount++;
             } else {
@@ -460,9 +468,6 @@ final readonly class EloquentCashBook implements CashBook
                 $countedCashTotal += (int) ($session->counted_cash ?? 0);
                 $differenceTotal += (int) ($session->difference ?? 0);
             }
-
-            $openingFloatTotal += $session->opening_float;
-            $expectedCashTotal += $session->expected_cash;
 
             $sessionSummaries[] = new CashSessionSummaryData(
                 sessionId: $session->id,
@@ -477,6 +482,18 @@ final readonly class EloquentCashBook implements CashBook
                 openedAt: $session->opened_at->toImmutable(),
                 closedAt: $session->closed_at?->toImmutable(),
             );
+        }
+
+        $openingFloatTotal = 0;
+
+        foreach ($firstByRegister as $session) {
+            $openingFloatTotal += $session->opening_float;
+        }
+
+        $expectedCashTotal = 0;
+
+        foreach ($latestByRegister as $session) {
+            $expectedCashTotal += $session->expected_cash;
         }
 
         return new CashDailySummaryData(
