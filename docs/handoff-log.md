@@ -1,5 +1,11 @@
 # Átadási napló
 
+### 2026-12-01, Codex, Invoicing Architekt-review folytatása és Számlázz.hu adapter
+- Döntés: a NAV Online Számla API adatszolgáltatást végez, nem számlakibocsátó; a `NAV` ezért nem `invoice-provider`. A tervben a NAV-kapcsolat külön `Invoicing.NavReporting` integráció, amely már kiállított számlaadatot küld. Számlakibocsátóként Számlázz.hu vagy Billingo választható; a NAV Online Számlázó külön termék, API-ját nem feltételezzük az Online Számla API alapján.
+- Készült: a `docs/fountaintrade-plan.md` modul- és számlázói döntése ennek megfelelően pontosítva. B16-on GPT-6 Luna/full-access worktree-ben elindult a Számlázz.hu adapter; a megosztott DTO-ból hiányzó jogi/szolgáltatói adatokat fail-closed módon kezeli, Core contract gapet dokumentál.
+- Kipróbálva: `fed691b` CI, run `46755632718`: PHPUnit 1282 teszt / 6631 assertion sikeres; static, compat, deploy és frontend zöld. Pint két Invoicing-stílushibát talált. `c5bcf8a` a két hibát javítja; a Pint-ellenőrzés a B16 Docker-konténerben és a `git diff --check` sikeres. Ez a javítás és ez a bejegyzés pusholva lett a #53 PR-ágra; az új CI még fut.
+- Következő: a friss CI-t megvárni, majd zöld ellenőrzés után merge. A Számlázz.hu adapter külön ágon készül; valós szolgáltatói API-teszt nincs, mert nincs tesztfiók vagy kulcs.
+
 ### 2026-12-01, Codex, Invoicing provider-kiállítási folyamat
 - Készült: a tenant aktív providerével működő, idempotens issue/módosítás/sztornó út; a külső hívás előtti `uncertain` foglalás megakadályozza a dupla küldést. Async provider-feladatoknak tenant-scope-olt `RecordInvoiceProviderResult` kapu írja vissza az eredményt, audit-eseményt és opcionális privát PDF-archiválást. Új regressziós teszt a bizonytalan állapot és az egyszeri lezárás ellenőrzésére.
 - Kipróbálva: `npm run check` (134 fájl formázott, 121 fájl lint hibátlan), `git diff --check`. PHPUnit/migráció nem futtatható: nincs helyi PHP/Composer, a Docker socket `permission denied` hibát ad.

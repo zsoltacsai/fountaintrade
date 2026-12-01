@@ -32,7 +32,7 @@ A korábbi napló szerint az 1. szakasz (Composer, a `Database.php` bontása) a 
 | Tár | új tár a 2.0-nak |
 | NAV nyugtaadat az 1.x-ben | még nem kell, az 1.x-ben csak a számla marad; a 2.0-ban a ReceiptData modul helye, adatmodellje (napi összesítő adómértékenként) és eseményei előkészítve, a beküldés később |
 | Bérlő-feloldás | belépés után; a főoldal és az aloldalak marketing jellegűek, az ügyfélfelület belépéshez kötött |
-| Számlázó | bérlőnként egyszerre csak egy szolgáltató (Számlázz.hu, Billingo vagy NAV közvetlen); a szolgáltató-felület bővíthető marad további (pl. külföldi) számlázókkal |
+| Számlázó | bérlőnként egyszerre egy számlakibocsátó (Számlázz.hu vagy Billingo); a szolgáltató-felület bővíthető marad további (pl. külföldi) számlázókkal; a NAV-adatszolgáltatás ettől különálló integráció |
 | Ország, deviza | választható ország és deviza, MNB-árfolyam lekérése |
 | Marketplace | eMAG, Allegro, Pepita, Árukereső, foodora; feed ott, ahol csak az van |
 | Országok a 2.0.0-ban | az EU 27 tagállama, Egyesült Királyság, USA |
@@ -42,6 +42,10 @@ A korábbi napló szerint az 1. szakasz (Composer, a `Database.php` bontása) a 
 | Ingyenes csomag | nyilvánosan nincs; Barát csomag csak speciális URL-ről, adminból kikapcsolható |
 | Fizetés | Stripe és PayPal |
 | Előfizetés | Start, Üzlet, Prémium csomag, Marketplace és AI kiegészítő, kuponkód, rejtett, csak kóddal elérhető ingyenes Barát csomag (5. pont) |
+
+### Döntés (2026-12-01, Architekt-review)
+
+Az **Invoicing szolgáltató** bocsátja ki a számlát; a NAV Online Számla API az elkészült számla adatait fogadó adatszolgáltatási felület, nem számlakibocsátó. Ezért a tenant számlázója Számlázz.hu vagy Billingo, az `invoice-provider` képesség nem tartalmazhat NAV Online Számla modult. A NAV-adatszolgáltatás külön `Invoicing.NavReporting` integráció, amely egy már kiállított számlát kap meg. A NAV Online Számlázó alkalmazás külön termék; hozzá kiállító API-t nem feltételezünk a NAV Online Számla API-ból.
 
 ## 2. Funkcióleltár (1.6.0) és célmodul
 
@@ -64,7 +68,7 @@ Minden meglévő funkció átkerül egy modulba. A modulok kisebbek, mint a `doc
 | Kedvezménykód, kupon, szintkedvezmény, akciók kezelése | `coupons`, `kedvezmenyek.php` | **Discounts** (új modul, lent: 4.a pont) |
 | Kimenő számla, számlaszám-sorozat, MODIFY/STORNO, sor és háttérfeldolgozó, PDF | `invoices`, `InvoiceService.php`, `InvoiceNumbering.php`, `InvoiceProviderInterface.php` | **Invoicing** (mag) + szolgáltató-modulok |
 | Számlázz.hu | `SzamlazzClient.php`, `SzamlazzInvoiceProvider.php` | **Invoicing.Szamlazz** |
-| NAV Online Számla (saját számlázó, XML, token-cache) | `NavClient.php`, `NavInvoiceProvider.php`, `NavInvoiceXmlBuilder.php` | **Invoicing.Nav** |
+| NAV Online Számla (számlaadat-szolgáltatás, XML, token-cache) | `NavClient.php`, `NavInvoiceXmlBuilder.php` | **Invoicing.NavReporting** (külön adatszolgáltatási integráció, nem számlakibocsátó) |
 | Billingo | nincs | **Invoicing.Billingo** (új) |
 | Beérkezett számlák NAV-ból | `NavIncomingInvoiceSync*.php`, `incoming_invoices` | **Invoicing.NavIncoming** |
 | NAV nyugtaadat-szolgáltatás (2026. 09. 01-től kötelező) | nincs | **ReceiptData** (új; összesítő export, majd M2M) |
@@ -117,7 +121,7 @@ modules/
   Invoicing/
   InvoicingSzamlazz/
   InvoicingBillingo/
-  InvoicingNav/
+  InvoicingNavReporting/
 lang/                   közös fordítások (en.json, hu.json)
 ```
 
@@ -819,7 +823,7 @@ Alapelv: **egy ügynök = egy modul = egy ág (worktree)**. A modulhatárok (3. 
 | **Inventory és Purchasing** | Inventory, Purchasing, `Inventory.MobileCount` | |
 | **POS** | POS, CashManagement, `POS.CustomerDisplay`, offline PWA | TypeScript a szinkron rétegben; a legnagyobb kockázatú modul, ezért külön review |
 | **Customers és Loyalty** | Customers, Loyalty | |
-| **Invoicing** | Invoicing mag; szolgáltatónként külön ügynök futtatható: `InvoicingSzamlazz`, `InvoicingBillingo`, `InvoicingNav`, NavIncoming, ReceiptData | az 1.x README számlázási fejezetei a specifikáció |
+| **Invoicing** | Invoicing mag; szolgáltatónként külön ügynök futtatható: `InvoicingSzamlazz`, `InvoicingBillingo`; külön integráció: `InvoicingNavReporting`, NavIncoming, ReceiptData | az 1.x README számlázási fejezetei a specifikáció |
 | **Channels (webshop)** | Channels mag, Webshop réteg, WooCommerce, Shopify, PrestaShop (és a PrestaShop-oldali modul), Shoprenter, UNAS | motoronként külön ügynök futtatható a közös réteg elkészülte után |
 | **Channels (feed és marketplace)** | Árukereső, Pepita, Google Merchant, Meta, eMAG, Allegro, foodora, helyi feedek | |
 | **Ország** | `Country.*`, `Fiscal.*`, `EInvoice.*`, ExchangeRates | országonként külön ügynök |
