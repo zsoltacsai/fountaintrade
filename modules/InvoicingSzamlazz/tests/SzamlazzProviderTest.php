@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingSzamlazz\Tests;
 
 use FountainTrade\Invoicing\Contracts\InvoiceData;
+use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\InvoicingSzamlazz\Exceptions\UnsupportedInvoiceData;
@@ -73,7 +74,7 @@ final class SzamlazzProviderTest extends TestCase
         $provider = app(SzamlazzInvoiceProvider::class);
 
         self::assertTrue($provider->testConnection($this->credentials()));
-        self::assertFalse($provider->supportsOperation(\FountainTrade\Invoicing\Contracts\InvoiceOperation::Issue));
+        self::assertFalse($provider->supportsOperation(InvoiceOperation::Issue));
         Http::assertSentCount(1);
     }
 
