@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\InvoicingSzamlazz\Tests;
+
+use FountainTrade\Invoicing\Contracts\InvoiceData;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
+use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\InvoicingSzamlazz\Exceptions\UnsupportedInvoiceData;
+use FountainTrade\InvoicingSzamlazz\Providers\SzamlazzInvoiceProvider;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+final class SzamlazzProviderTest extends TestCase
+{
+    public function test_uncertain_reconciliation_sends_multipart_xml_query_without_resending_an_invoice(): void
+    {
+        Http::fake(['www.szamlazz.hu/*' => Http::response('<valasz><sikeres>true</sikeres><szamlaszam>V-1</szamlaszam></valasz>')]);
+        $provider = app(SzamlazzInvoiceProvider::class);
+        $invoice = new InvoiceData(1, 1, InvoiceStatus::Uncertain, 'Buyer', '123', 'HU', '1000', 'Budapest', 'Main 1', 'HUF', 100, 27, 127, null, null, now()->toImmutable(), now()->toImmutable(), [], 'V-1');
+
+        $result = $provider->reconcile($invoice, $this->credentials(), 'operation-123');
+
+        self::assertSame(InvoiceStatus::Issued, $result->status);
+        Http::assertSent(fn ($request): bool => str_contains($request->body(), 'action-szamla_agent_xml') && str_contains($request->body(), 'V-1'));
+    }
+
+    public function test_issue_fails_closed_before_network_when_core_does_not_supply_required_agent_fields(): void
+    {
+        Http::fake();
+        $provider = app(SzamlazzInvoiceProvider::class);
+        $invoice = new InvoiceData(1, 1, InvoiceStatus::Draft, 'Buyer', null, 'HU', null, null, null, 'HUF', 100, 27, 127, null, null, now()->toImmutable(), now()->toImmutable(), []);
+
+        try {
+            $provider->issue($invoice, $this->credentials(), 'operation-123');
+            self::fail('Expected unsupported invoice data.');
+        } catch (UnsupportedInvoiceData $exception) {
+            self::assertStringContainsString('performance_date', $exception->reason);
+        }
+
+        Http::assertNothingSent();
+    }
+
+    public function test_credentials_are_masked_and_http_failures_do_not_expose_provider_body(): void
+    {
+        $credentials = $this->credentials();
+        self::assertStringNotContainsString('secret-value', (string) json_encode($credentials));
+        Http::fake(['www.szamlazz.hu/*' => Http::response('[ERR] secret-value ---------- [CEG:57]', 422)]);
+        $provider = app(SzamlazzInvoiceProvider::class);
+
+        try {
+            $provider->fetchPdf('V-1', $credentials);
+            self::fail('Expected provider failure.');
+        } catch (\RuntimeException $exception) {
+            self::assertStringNotContainsString('secret-value', $exception->getMessage());
+            self::assertStringContainsString('422', $exception->getMessage());
+        }
+    }
+
+    private function credentials(): InvoiceProviderCredentials
+    {
+        return new InvoiceProviderCredentials('szamlazz', ['agent_key' => 'secret-value']);
+    }
+}
