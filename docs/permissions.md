@@ -49,3 +49,12 @@ A feature flag kezelése (`ft:flag:*`) platform-szintű, ezért nem bérlői jog
 | `customers.manage` | ✓ | ✓ | – | – | vevő létrehozása, módosítása és törlése |
 
 A Pénztáros vevőhozzáférése a POS szeletével, a Könyvelő olvasási joga a számlázás/riportok szeletével jön; addig egyikük sem látja a vevőket.
+
+## inventory
+
+| Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
+|---|---|---|---|---|---|
+| `inventory.locations.view` | ✓ | ✓ | – | – | a telephelyek listája |
+| `inventory.locations.manage` | ✓ | ✓ | – | – | telephely létrehozása, módosítása és törlése |
+| `inventory.stock.view` | ✓ | ✓ | – | – | készletszintek és készletmozgások megtekintése |
+| `inventory.stock.manage` | ✓ | ✓ | – | – | készletmozgás és korrekció rögzítése |

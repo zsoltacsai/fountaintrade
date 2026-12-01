@@ -1,0 +1,32 @@
+{
+    "name": "inventory",
+    "version": "2.0.0",
+    "description": "Locations, stock levels and stock movements.",
+    "requires": {
+        "core": "^2.0",
+        "catalog": "^2.0"
+    },
+    "provides": [],
+    "permissions": {
+        "inventory.locations.view": {
+            "description": "List the locations of the workspace.",
+            "roles": ["manager"]
+        },
+        "inventory.locations.manage": {
+            "description": "Create, edit and delete locations.",
+            "roles": ["manager"]
+        },
+        "inventory.stock.view": {
+            "description": "List stock levels and stock movements.",
+            "roles": ["manager"]
+        },
+        "inventory.stock.manage": {
+            "description": "Record stock movements and corrections.",
+            "roles": ["manager"]
+        }
+    },
+    "plans": [],
+    "providers": [
+        "FountainTrade\\Inventory\\Providers\\InventoryServiceProvider"
+    ]
+}

@@ -44,3 +44,5 @@ yarn-error.log
 /opencode.json
 /opencode.jsonc
 /ops/deploy-sim/results
+
+/e2e/.results

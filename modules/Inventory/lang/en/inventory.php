@@ -1,0 +1,127 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'locations' => [
+        'nav' => 'Locations',
+        'title' => 'Locations',
+        'description' => 'The shops and warehouses where stock is kept.',
+        'created' => 'Location :name created.',
+        'updated' => 'Location :name updated.',
+        'deleted' => 'Location :name deleted.',
+        'empty' => 'There are no locations yet. Add the first one above.',
+        'inactive' => 'Inactive',
+        'delete_confirm' => 'Are you sure you want to delete :name?',
+        'errors' => [
+            'has_stock_data' => 'A location that still has stock data cannot be deleted. Deactivate it instead.',
+            'code_taken' => 'This location code is already used in this workspace.',
+        ],
+        'form' => [
+            'code' => 'Code',
+            'code_placeholder' => 'e.g. BUD-01',
+            'name' => 'Name',
+            'name_placeholder' => 'e.g. Main street shop',
+            'address_line1' => 'Address',
+            'address_line1_placeholder' => 'Street and number',
+            'address_line2' => 'Address line 2',
+            'city' => 'City',
+            'postal_code' => 'Postal code',
+            'active' => 'Active',
+            'active_help' => 'Only active locations appear in stock lists and in sales.',
+            'create' => 'Add location',
+            'update' => 'Save changes',
+            'edit' => 'Edit',
+            'delete' => 'Delete',
+            'cancel' => 'Cancel',
+        ],
+    ],
+    'stock' => [
+        'nav' => 'Stock',
+        'title' => 'Stock',
+        'description' => 'Stock levels and movements at the selected location.',
+        'location' => 'Location',
+        'levels' => [
+            'title' => 'Stock levels',
+        ],
+        'no_active_locations' => 'There is no active location. Add or activate one on the locations page before recording stock movements.',
+        'empty' => 'There is no stock at this location yet.',
+        'empty_movements' => 'There are no stock movements at this location yet.',
+        'recorded' => 'Stock movement for :name recorded.',
+        'table' => [
+            'product' => 'Product',
+            'sku' => 'SKU',
+            'quantity' => 'Quantity',
+            'updated_at' => 'Last change',
+        ],
+        'movements' => [
+            'title' => 'Recent movements',
+            'product' => 'Product',
+            'quantity' => 'Change',
+            'reason' => 'Reason',
+            'note' => 'Note',
+            'created_at' => 'Date',
+        ],
+        'form' => [
+            'title' => 'Record a movement',
+            'product_sku' => 'Product SKU',
+            'product_sku_placeholder' => 'e.g. COF-500',
+            'reason' => 'Reason',
+            'quantity' => 'Quantity',
+            'quantity_help' => 'Receipts and issues take a positive quantity; corrections take a signed value. A comma or a dot works as the decimal separator.',
+            'note' => 'Note',
+            'note_placeholder' => 'Optional reference or explanation',
+            'submit' => 'Record movement',
+        ],
+        'errors' => [
+            'unknown_product' => 'There is no product with this SKU in the catalogue.',
+            'inactive_location' => 'Stock cannot be recorded at an inactive location.',
+            'rejected' => 'The movement was rejected: the quantity is invalid or the stock would become negative.',
+            'out_of_range' => 'The movement was rejected: the stock would exceed the supported range.',
+        ],
+    ],
+    'reasons' => [
+        'receipt' => 'Receipt',
+        'issue' => 'Issue',
+        'adjustment' => 'Correction',
+    ],
+    'help' => [
+        'nav' => 'Help',
+        'title' => 'Inventory help',
+        'description' => 'How locations, stock levels and stock movements work in this workspace.',
+        'open_locations' => 'Open locations',
+        'open_stock' => 'Open stock',
+        'sections' => [
+            'getting_started' => [
+                'title' => 'Getting started',
+                'p1' => 'Inventory has two steps. First add the shops or warehouses where you keep stock on the Locations page. Then record goods in and out on the Stock page.',
+                'p2' => 'Stock is counted per location and product. A movement changes the stock of one product at one location; the movements together are the stock history, and the current level is their sum.',
+            ],
+            'locations' => [
+                'title' => 'Locations',
+                'p1' => 'A location has a short code that must be unique in this workspace, a name and an optional address. The code appears in lists and on stock documents, so keep it short and stable.',
+                'p2' => 'Inactive locations are hidden from the stock page and cannot receive movements. A location can only be deleted while it has no stock data; if it has movements or stock levels, deactivate it instead.',
+            ],
+            'movements' => [
+                'title' => 'Stock movements',
+                'p1' => 'Receipt adds stock, issue removes stock, and correction changes it in either direction. The form takes a positive quantity for receipts and issues; a correction may be negative.',
+                'p2' => 'Movements are permanent: there is no edit and no delete, so fix a mistake with a new correction instead of rewriting history. Every movement is written to the audit log.',
+            ],
+            'quantities' => [
+                'title' => 'Quantities',
+                'p1' => 'Quantities have up to three decimals, and both 1.5 and 1,5 are accepted. Negative stock is not allowed: an issue that would take the level below zero is rejected.',
+                'p2' => 'The supported range per product and location is 0 to 999,999,999.999. A movement that would leave this range is rejected as well.',
+            ],
+            'permissions' => [
+                'title' => 'Who can do what',
+                'p1' => 'Owners and managers can manage locations and stock. The menu and the pages are hidden from roles without the inventory permissions, and the server checks every action as well.',
+            ],
+            'troubleshooting' => [
+                'title' => 'If something is rejected',
+                'p1' => '“There is no product with this SKU”: the product is missing from the catalogue or belongs to another workspace. Add it on the Products page first.',
+                'p2' => '“Stock cannot be recorded at an inactive location”: activate the location on the Locations page before recording stock there.',
+                'p3' => '“The movement was rejected”: the quantity is invalid, the stock would become negative, or it would exceed the supported range. Check the quantity and the current level.',
+            ],
+        ],
+    ],
+];

@@ -15,6 +15,7 @@
         "fountaintrade/module-catalog": "^2.0",
         "fountaintrade/module-core": "^2.0",
         "fountaintrade/module-customers": "^2.0",
+        "fountaintrade/module-inventory": "^2.0",
         "inertiajs/inertia-laravel": "^3.0",
         "laravel/fortify": "^1.37.2",
         "laravel/framework": "^13.17",
@@ -48,6 +49,7 @@
             "FountainTrade\\Catalog\\Tests\\": "modules/Catalog/tests/",
             "FountainTrade\\Core\\Tests\\": "modules/Core/tests/",
             "FountainTrade\\Customers\\Tests\\": "modules/Customers/tests/",
+            "FountainTrade\\Inventory\\Tests\\": "modules/Inventory/tests/",
             "LoadTest\\": "loadtest/src/",
             "LoadTest\\Tests\\": "loadtest/tests/"
         }

@@ -2,9 +2,12 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import {
     BookOpen,
+    Boxes,
+    CircleHelp,
     FolderGit2,
     LayoutGrid,
     MailPlus,
+    MapPin,
     Package,
     Tags,
     ShieldCheck,
@@ -28,6 +31,9 @@ import { dashboard } from '@/routes';
 import { index as productsIndex } from '@/routes/catalog/products';
 import { index as invitationsIndex } from '@/routes/core/invitations';
 import { index as customersIndex } from '@/routes/customers';
+import { help as inventoryHelp } from '@/routes/inventory';
+import { index as locationsIndex } from '@/routes/inventory/locations';
+import { index as stockIndex } from '@/routes/inventory/stock';
 import { computed } from 'vue';
 import type { NavItem } from '@/types';
 
@@ -62,6 +68,24 @@ const mainNavItems = computed<NavItem[]>(() => [
         href: customersIndex(),
         icon: Users,
         permission: 'customers.view',
+    },
+    {
+        title: 'inventory::inventory.stock.nav',
+        href: stockIndex(),
+        icon: Boxes,
+        permission: 'inventory.stock.view',
+    },
+    {
+        title: 'inventory::inventory.locations.nav',
+        href: locationsIndex(),
+        icon: MapPin,
+        permission: 'inventory.locations.view',
+    },
+    {
+        title: 'inventory::inventory.help.nav',
+        href: inventoryHelp(),
+        icon: CircleHelp,
+        permission: 'inventory.locations.view',
     },
     {
         title: 'core::invitations.nav',
