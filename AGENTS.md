@@ -176,6 +176,8 @@ Szerepkör-ellenőrzőlisták: [`.ai/roles/`](.ai/roles/README.md) (ütközésko
 | Catalog | `fountaintrade/module-catalog` | 2.0.0 | váz; termékváz (3.1): bérlői terméklista, terméktípus (alapanyag, félkész, késztermék), termékkezelés, szerződés és események, audit; kategóriák (3.2); termékváltozatok (3.3) | Catalog és Import ügynök |
 | Customers | `fountaintrade/module-customers` | 2.0.0 | vevőtörzs: név, típus, számlázási alapadatok, e-mail/telefon, ország/cím; lista, keresés, létrehozás, módosítás, törlés, szerződés és események, audit | Customers ügynök |
 | Inventory | `fountaintrade/module-inventory` | 2.0.0 | váz; telephelyek, készletszintek és készletmozgások (3.4): szerződések, események, audit, saját jogosultságok | Inventory és Purchasing ügynök |
+| POS | `fountaintrade/module-pos` | 2.0.0 | online eladás kézi és katalógus-tételekkel, készletkiadás, készpénz/kártya fizetés, eladáslista, szerződés, események, audit | POS ügynök |
+| Cash | `fountaintrade/module-cash` | 2.0.0 | pénztárak, kasszanyitás/zárás, pénzmozgások, a készpénzes POS-eladás automatikus mozgása, audit | Cash ügynök |
 
 ## Átadási napló
 

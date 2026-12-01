@@ -1,0 +1,25 @@
+{
+    "name": "cash",
+    "version": "2.0.0",
+    "description": "Cash registers, sessions and cash movements.",
+    "requires": {
+        "core": "^2.0",
+        "inventory": "^2.0",
+        "pos": "^2.0"
+    },
+    "provides": [],
+    "permissions": {
+        "cash.view": {
+            "description": "List cash registers, sessions and movements.",
+            "roles": ["manager", "cashier"]
+        },
+        "cash.manage": {
+            "description": "Create registers, open and close sessions and record cash movements.",
+            "roles": ["manager", "cashier"]
+        }
+    },
+    "plans": [],
+    "providers": [
+        "FountainTrade\\Cash\\Providers\\CashServiceProvider"
+    ]
+}

@@ -1,0 +1,243 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Pos\Sales;
+
+use FountainTrade\Catalog\Contracts\ProductCatalog;
+use FountainTrade\Catalog\Contracts\ProductData;
+use FountainTrade\Core\Contracts\Money\Money;
+use FountainTrade\Core\Contracts\Money\RoundingRule;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
+use FountainTrade\Core\Contracts\Vat\VatCalculator;
+use FountainTrade\Customers\Contracts\CustomerDirectory;
+use FountainTrade\Inventory\Contracts\LocationDirectory;
+use FountainTrade\Inventory\Contracts\StockLedger;
+use FountainTrade\Inventory\Contracts\StockMovementInput;
+use FountainTrade\Inventory\Contracts\StockMovementReason;
+use FountainTrade\Pos\Contracts\InvalidSale;
+use FountainTrade\Pos\Contracts\PaymentMethod;
+use FountainTrade\Pos\Contracts\SaleData;
+use FountainTrade\Pos\Events\SaleCompleted;
+use FountainTrade\Pos\Models\Sale;
+use FountainTrade\Pos\Models\SaleLine;
+use Illuminate\Support\Facades\DB;
+
+final readonly class Checkout
+{
+    public function __construct(
+        private TenantContext $tenantContext,
+        private TenantDirectory $tenants,
+        private ProductCatalog $products,
+        private LocationDirectory $locations,
+        private CustomerDirectory $customers,
+        private StockLedger $ledger,
+        private VatCalculator $vat,
+    ) {}
+
+    /**
+     * @param  list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_bp: int}>  $lines
+     */
+    public function complete(
+        int $locationId,
+        ?int $customerId,
+        PaymentMethod $paymentMethod,
+        ?string $cashReceived,
+        ?string $note,
+        ?int $actorId,
+        array $lines,
+    ): SaleData {
+        $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
+        $tenant = $tenantId > 0 ? $this->tenants->find($tenantId) : null;
+
+        if ($tenant === null) {
+            throw InvalidSale::unknownTenant();
+        }
+
+        $currency = $tenant->summary->currencyCode;
+        $location = $this->locations->find($locationId);
+
+        if ($location === null) {
+            throw InvalidSale::unknownLocation();
+        }
+
+        if (! $location->active) {
+            throw InvalidSale::inactiveLocation();
+        }
+
+        if ($customerId !== null && $this->customers->find($customerId) === null) {
+            throw InvalidSale::unknownCustomer();
+        }
+
+        $prepared = $this->prepareLines($lines, $currency);
+        $netTotal = Money::zero($currency);
+        $vatTotal = Money::zero($currency);
+        $grossTotal = Money::zero($currency);
+
+        foreach ($prepared as $line) {
+            $netTotal = $netTotal->plus($line['net']);
+            $vatTotal = $vatTotal->plus($line['vat']);
+            $grossTotal = $grossTotal->plus($line['gross']);
+        }
+
+        $paid = $paymentMethod === PaymentMethod::Card
+            ? $grossTotal
+            : Money::ofMajor($cashReceived ?? '0', $currency, RoundingRule::HalfUp);
+
+        if ($paymentMethod === PaymentMethod::Cash && $paid->lessThan($grossTotal)) {
+            throw InvalidSale::cashShort();
+        }
+
+        $change = $paid->minus($grossTotal);
+
+        $connection = DB::connection();
+        $sale = $connection->transaction(function () use (
+            $connection,
+            $locationId,
+            $customerId,
+            $paymentMethod,
+            $note,
+            $actorId,
+            $prepared,
+            $currency,
+            $netTotal,
+            $vatTotal,
+            $grossTotal,
+            $paid,
+            $change,
+        ): Sale {
+            $sale = Sale::query()->create([
+                'location_id' => $locationId,
+                'customer_id' => $customerId,
+                'currency_code' => $currency,
+                'payment_method' => $paymentMethod,
+                'net_total' => $netTotal->minorAmount(),
+                'vat_total' => $vatTotal->minorAmount(),
+                'gross_total' => $grossTotal->minorAmount(),
+                'paid_total' => $paid->minorAmount(),
+                'change_total' => $change->minorAmount(),
+                'note' => $note,
+                'actor_id' => $actorId,
+                'completed_at' => now(),
+            ]);
+
+            foreach ($prepared as $line) {
+                SaleLine::query()->create([
+                    'sale_id' => $sale->id,
+                    'product_id' => $line['product_id'],
+                    'description' => $line['description'],
+                    'quantity' => $line['quantity'],
+                    'unit_price_net' => $line['unit_price_net']->minorAmount(),
+                    'vat_rate_basis_points' => $line['vat_rate_bp'],
+                    'net_total' => $line['net']->minorAmount(),
+                    'vat_total' => $line['vat']->minorAmount(),
+                    'gross_total' => $line['gross']->minorAmount(),
+                ]);
+            }
+
+            foreach ($prepared as $line) {
+                if ($line['product_id'] === null) {
+                    continue;
+                }
+
+                $this->ledger->record(new StockMovementInput(
+                    locationId: $locationId,
+                    productId: $line['product_id'],
+                    quantity: '-'.$line['quantity'],
+                    reason: StockMovementReason::Issue,
+                    note: 'POS sale #'.$sale->id,
+                    actorId: $actorId,
+                ));
+            }
+
+            $connection->afterCommit(static fn () => event(new SaleCompleted(
+                tenantId: $sale->tenant_id,
+                saleId: $sale->id,
+                locationId: $sale->location_id,
+                customerId: $sale->customer_id,
+                currencyCode: $sale->currency_code,
+                paymentMethod: $sale->payment_method,
+                netTotal: $sale->net_total,
+                vatTotal: $sale->vat_total,
+                grossTotal: $sale->gross_total,
+                actorId: $sale->actor_id,
+                occurredAt: $sale->completed_at->toImmutable(),
+            )));
+
+            return $sale;
+        });
+
+        return $sale->load('lines')->toData();
+    }
+
+    /**
+     * @param  list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_bp: int}>  $lines
+     * @return list<array{product_id: int|null, description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, net: Money, vat: Money, gross: Money}>
+     */
+    private function prepareLines(array $lines, string $currency): array
+    {
+        if ($lines === []) {
+            throw InvalidSale::emptyLines();
+        }
+
+        $prepared = [];
+
+        foreach ($lines as $line) {
+            $quantity = str_replace(',', '.', trim($line['quantity']));
+
+            if (preg_match('/^(?:0|[1-9]\d{0,8})(?:\.\d{1,3})?$/', $quantity) !== 1 || (float) $quantity <= 0) {
+                throw InvalidSale::invalidLine();
+            }
+
+            $product = $this->product($line['product_sku'] ?? null);
+            $description = trim((string) ($line['description'] ?? ''));
+
+            if ($description === '' && $product !== null) {
+                $description = $product->name;
+            }
+
+            if ($description === '') {
+                throw InvalidSale::invalidLine();
+            }
+
+            $unitNet = Money::ofMajor($line['unit_price'], $currency, RoundingRule::HalfUp);
+            $net = $unitNet->multipliedBy($quantity, RoundingRule::HalfUp);
+            $breakdown = $this->vat->fromNet($net, $line['vat_rate_bp']);
+
+            $prepared[] = [
+                'product_id' => $product?->id,
+                'description' => mb_substr($description, 0, 255),
+                'quantity' => $quantity,
+                'unit_price_net' => $unitNet,
+                'vat_rate_bp' => $line['vat_rate_bp'],
+                'net' => $breakdown->net,
+                'vat' => $breakdown->vat,
+                'gross' => $breakdown->gross,
+            ];
+        }
+
+        return $prepared;
+    }
+
+    private function product(?string $sku): ?ProductData
+    {
+        $sku = trim((string) $sku);
+
+        if ($sku === '') {
+            return null;
+        }
+
+        $product = $this->products->findBySku($sku);
+
+        if ($product === null) {
+            throw InvalidSale::unknownProduct($sku);
+        }
+
+        if (! $product->active) {
+            throw InvalidSale::inactiveProduct($sku);
+        }
+
+        return $product;
+    }
+}

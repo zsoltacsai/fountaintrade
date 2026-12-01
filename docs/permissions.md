@@ -50,6 +50,20 @@ A feature flag kezelése (`ft:flag:*`) platform-szintű, ezért nem bérlői jog
 
 A Pénztáros vevőhozzáférése a POS szeletével, a Könyvelő olvasási joga a számlázás/riportok szeletével jön; addig egyikük sem látja a vevőket.
 
+## pos
+
+| Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
+|---|---|---|---|---|---|
+| `pos.sales.view` | ✓ | ✓ | ✓ | – | az eladások listájának és a kasszaoldalnak a megtekintése |
+| `pos.sales.sell` | ✓ | ✓ | ✓ | – | eladás rögzítése a kasszán |
+
+## cash
+
+| Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
+|---|---|---|---|---|---|
+| `cash.view` | ✓ | ✓ | ✓ | – | pénztárak, kasszák és pénzmozgások megtekintése |
+| `cash.manage` | ✓ | ✓ | ✓ | – | pénztár létrehozása, kassza nyitása/zárása és pénzmozgás rögzítése |
+
 ## inventory
 
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |

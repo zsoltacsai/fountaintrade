@@ -1,0 +1,15 @@
+{
+    "name": "fountaintrade/module-cash",
+    "description": "FountainTrade Cash module.",
+    "type": "library",
+    "version": "2.0.0",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "FountainTrade\\Cash\\": "src/"
+        }
+    }
+}

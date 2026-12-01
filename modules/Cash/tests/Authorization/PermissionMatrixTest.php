@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Cash\Tests\Authorization;
+
+use FountainTrade\Cash\Tests\Concerns\InteractsWithCashTenants;
+use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+final class PermissionMatrixTest extends TestCase
+{
+    use InteractsWithCashTenants;
+    use RefreshDatabase;
+
+    /**
+     * @return iterable<string, array{string, SystemRole, bool}>
+     */
+    public static function cells(): iterable
+    {
+        foreach ([
+            [SystemRole::Owner, true],
+            [SystemRole::Manager, true],
+            [SystemRole::Cashier, true],
+            [SystemRole::Accountant, false],
+        ] as [$role, $allowed]) {
+            yield "cash.view {$role->value}" => ['cash.view', $role, $allowed];
+            yield "cash.manage {$role->value}" => ['cash.manage', $role, $allowed];
+        }
+    }
+
+    #[DataProvider('cells')]
+    public function test_each_permission_cell_holds_over_http(string $permission, SystemRole $role, bool $allowed): void
+    {
+        [$tenantId, $user] = $this->tenantWithMember($role);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $response = $permission === 'cash.view'
+            ? $this->actingAs($user)->getJson(route('cash.index'))
+            : $this->actingAs($user)->postJson(route('cash.registers.store'), [
+                'location_id' => $locationId,
+                'name' => 'Front desk',
+            ]);
+
+        if ($allowed) {
+            $this->assertContains($response->getStatusCode(), [200, 201], "[{$role->value}] should be allowed [{$permission}].");
+        } else {
+            $response->assertForbidden();
+        }
+    }
+}

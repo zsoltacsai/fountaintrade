@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Cash\Contracts;
+
+use RuntimeException;
+
+final class CashOperationRejected extends RuntimeException
+{
+    private function __construct(public readonly string $reason)
+    {
+        parent::__construct($reason);
+    }
+
+    public static function unknownRegister(): self
+    {
+        return new self('unknown_register');
+    }
+
+    public static function unknownLocation(): self
+    {
+        return new self('unknown_location');
+    }
+
+    public static function registerExists(): self
+    {
+        return new self('register_exists');
+    }
+
+    public static function invalidCurrency(): self
+    {
+        return new self('invalid_currency');
+    }
+
+    public static function sessionAlreadyOpen(): self
+    {
+        return new self('session_already_open');
+    }
+
+    public static function noOpenSession(): self
+    {
+        return new self('no_open_session');
+    }
+
+    public static function sessionClosed(): self
+    {
+        return new self('session_closed');
+    }
+
+    public static function unknownSession(): self
+    {
+        return new self('unknown_session');
+    }
+
+    public static function invalidAmount(): self
+    {
+        return new self('invalid_amount');
+    }
+
+    public static function negativeCash(): self
+    {
+        return new self('negative_cash');
+    }
+}

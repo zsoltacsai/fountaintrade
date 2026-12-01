@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7684fb29a26bd97bc34f86cac6eebc1c",
+    "content-hash": "0df8cd130418f5d17dbf5fdf2967740e",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -964,6 +964,32 @@
             "published-time": "2026-11-22T22:05:57+00:00"
         },
         {
+            "name": "fountaintrade/module-cash",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/Cash",
+                "reference": "a033cfd548f555f0d8480bc9c4360d09405125c6"
+            },
+            "require": {
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\Cash\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade Cash module.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "fountaintrade/module-catalog",
             "version": "2.0.0",
             "dist": {
@@ -1064,6 +1090,32 @@
                 "proprietary"
             ],
             "description": "FountainTrade Inventory module.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-pos",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/Pos",
+                "reference": "5e32b42d5ec68549015f64d8f902ae04faea3911"
+            },
+            "require": {
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\Pos\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade POS module.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

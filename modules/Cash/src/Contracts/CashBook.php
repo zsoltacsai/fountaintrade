@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Cash\Contracts;
+
+use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
+
+interface CashBook
+{
+    /**
+     * @return list<CashRegisterData>
+     *
+     * @throws MissingTenantContext
+     */
+    public function registers(): array;
+
+    /**
+     * @throws MissingTenantContext
+     */
+    public function register(int|string $id): ?CashRegisterData;
+
+    /**
+     * @throws CashOperationRejected
+     * @throws MissingTenantContext
+     */
+    public function createRegister(int $locationId, string $name, string $currencyCode, ?int $actorId): CashRegisterData;
+
+    /**
+     * @throws MissingTenantContext
+     */
+    public function current(int $registerId): ?CashSessionData;
+
+    /**
+     * @return list<CashSessionData>
+     *
+     * @throws MissingTenantContext
+     */
+    public function sessions(int $limit = 20): array;
+
+    /**
+     * @throws MissingTenantContext
+     */
+    public function session(int|string $id): ?CashSessionData;
+
+    /**
+     * @return list<CashMovementData>
+     *
+     * @throws MissingTenantContext
+     */
+    public function movements(?int $sessionId = null, int $limit = 20): array;
+
+    /**
+     * @throws CashOperationRejected
+     * @throws MissingTenantContext
+     */
+    public function open(int $registerId, string $openingFloat, ?int $actorId): CashSessionData;
+
+    /**
+     * @throws CashOperationRejected
+     * @throws MissingTenantContext
+     */
+    public function close(int $sessionId, string $countedCash, ?int $actorId): CashSessionData;
+
+    /**
+     * @throws CashOperationRejected
+     * @throws MissingTenantContext
+     */
+    public function recordMovement(int $sessionId, CashMovementType $type, string $amount, ?string $note, ?int $actorId): CashMovementData;
+
+    /**
+     * @throws MissingTenantContext
+     */
+    public function recordSale(int $locationId, string $amount, string $reference, ?int $actorId): ?CashMovementData;
+}
