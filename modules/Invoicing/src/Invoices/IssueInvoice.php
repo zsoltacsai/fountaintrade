@@ -137,7 +137,7 @@ final readonly class IssueInvoice
             throw InvalidInvoice::providerUnavailable();
         }
 
-        $operation = match ($invoice->invoice_type?->value ?? 'normal') {
+        $operation = match ($invoice->invoice_type->value) {
             'modification' => InvoiceOperation::Modification,
             'storno' => InvoiceOperation::Storno,
             default => InvoiceOperation::Issue,

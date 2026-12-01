@@ -28,6 +28,9 @@ final readonly class InvoiceProviderCredentials implements JsonSerializable
         return $this->values !== [];
     }
 
+    /**
+     * @return array{provider_code: string, configured: bool}
+     */
     public function jsonSerialize(): array
     {
         return ['provider_code' => $this->providerCode, 'configured' => $this->configured()];

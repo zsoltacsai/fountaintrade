@@ -36,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $original_invoice_id
  * @property string|null $provider_code
  * @property string|null $provider_invoice_id
+ * @property string|null $operation_key
  * @property string|null $pdf_path
  * @property array<string, string|int|null>|null $seller_snapshot
  * @property string|null $note

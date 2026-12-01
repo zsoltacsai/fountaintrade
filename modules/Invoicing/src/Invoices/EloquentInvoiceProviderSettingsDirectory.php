@@ -58,7 +58,14 @@ final readonly class EloquentInvoiceProviderSettingsDirectory implements Invoice
     public function configuredProviderCodes(): array
     {
         $credentialsByProvider = InvoiceProviderSetting::query()->value('credentials_by_provider') ?? [];
-        $codes = array_keys($credentialsByProvider);
+        $codes = [];
+
+        foreach (array_keys($credentialsByProvider) as $code) {
+            if (is_string($code)) {
+                $codes[] = $code;
+            }
+        }
+
         sort($codes);
 
         return $codes;
