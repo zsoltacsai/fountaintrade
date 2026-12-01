@@ -4,6 +4,23 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-12-01, Claude, Purchasing beszállító és áruátvétel (Day 6)
+- Kiindulás: `origin/main` (`4ed68cb`, a #47 Invoicing merge után); ág: `feature/purchasing-foundation`, ugyanaz a worktree.
+- Készült:
+  - **Purchasing modul** (`fountaintrade/module-purchasing` 2.0.0; requires core, catalog, inventory): `purchasing_suppliers` / `purchasing_receipts` / `purchasing_receipt_lines`; `Contracts\SupplierDirectory`, `PurchaseReceiptDirectory`, `SupplierData`, `PurchaseReceiptData`, `PurchaseReceiptLineData`, `InvalidPurchase`; `ReceivePurchase` szolgáltatás (bérlői pénznem, katalógus-tétel cikkszám alapján, ÁFA a Core `VatCalculator`-ral, készletbevétel az Inventory `StockLedger`-en, teljes visszagördülés hiba esetén).
+  - Beszállítói törzs CRUD és áruátvétel a `/app/purchasing` oldalon és `/app/purchasing/help` súgó, en/hu; JSON-válasz is. A beszállító neve pillanatképként a bizonylaton marad törlés után is.
+  - `SupplierCreated` / `SupplierUpdated` / `SupplierDeleted` / `PurchaseReceived` események és `purchasing.supplier.*` / `purchasing.receipt.received` audit; `purchasing.view` / `.manage` (Tulajdonos, Vezető).
+  - Gyökér `composer.json`/lock, `autoload-dev`, modul-összesítő, `docs/permissions.md` `## purchasing`, modul-`AGENTS.md`/`CHANGELOG`, sidebar.
+- Döntés: beszállító + áruátvétel szelet; nincs beszerzési rendelés, szállítólevél-egyeztetés, devizaárfolyam, beszállítói elszámolás és készletértékelés (későbbi szeletek). Nincs feature flag: a Tulajdonos/Vezető számára teljes szelet. A készletértékeléshez a `StockLedger` egységköltség-bővítése szerződés-igény az Architekt felé.
+- Kipróbálva:
+  - Fókuszált: `modules/Purchasing/tests` – **41 teszt / 159 assertion** zöld.
+  - Teljes készlet: **1180 teszt / 5973 assertion** zöld.
+  - Pint, PHPStan + phpat 0 hiba, `ft:i18n:check` 1064 kulcs, `vp check`, `vue-tsc`, `vite build` zöld.
+  - MariaDB: `migrate` az új táblákkal, `migrate:rollback --step=1`, majd `migrate` hibátlan; a fejlesztői adatbázison `ft:permissions:sync` lefutott (2 új jogosultság, 4 kiosztás).
+  - Böngésző (headless Chromium, Playwright-konténer): beszállító létrehozása → áruátvétel 3 × Coffee 500g, 1 000 Ft nettó egységköltség, 27% → 3 000 Ft nettó / 810 Ft ÁFA / 3 810 Ft bruttó, a bizonylat a listán megjelenik; zöld. Képek: `purchasing-01-empty.png` … `purchasing-03-receipt.png` (nem kerültek a tárba).
+- Nincs kipróbálva: beszerzési rendelés, szállítólevél, deviza, készletértékelés (nincsenek); angol nyelvű böngészős kör; nagy adathalmaz (nincs lapozás); éles kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR `CI Gate`-je és QA-review, majd merge; utána a Day 7 szelet a friss mainről.
+
 ### 2026-12-01, Claude, Invoicing piszkozat-számla mag (Day 5)
 - Kiindulás: `origin/main` (`58ce24d`, a #46 POS/Cash merge után); ág: `feature/invoicing-mvp`. A Day 4 (#46) integrálva.
 - Készült:
