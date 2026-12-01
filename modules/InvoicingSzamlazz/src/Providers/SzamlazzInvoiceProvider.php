@@ -47,7 +47,7 @@ final readonly class SzamlazzInvoiceProvider implements InvoiceProvider
 
     public function supportsOperation(InvoiceOperation $operation): bool
     {
-        return true;
+        return false;
     }
 
     public function requestModification(InvoiceData $invoice, InvoiceData $original, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
@@ -70,20 +70,41 @@ final readonly class SzamlazzInvoiceProvider implements InvoiceProvider
             return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'missing_provider_reference');
         }
 
-        $response = $this->client->send('action-szamla_agent_xml', $this->mapper->mapReconcile($number), $this->agentKey($credentials));
+        $response = $this->client->send('action-szamla_agent_xml', $this->mapper->mapReconcile($number, $operationKey, $this->agentKey($credentials)));
         $this->client->assertSuccessful($response);
 
-        return new InvoiceProviderResult(InvoiceStatus::Issued, $number, $number);
+        $xml = simplexml_load_string($response->body(), options: LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+
+        if ($xml === false) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'unrecognized_response');
+        }
+
+        $successful = strtolower((string) ($xml->sikeres ?? ''));
+        $providerNumber = (string) ($xml->szamlaszam ?? '');
+
+        if ($successful !== 'true' || $providerNumber === '') {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'provider_not_confirmed');
+        }
+
+        return new InvoiceProviderResult(InvoiceStatus::Issued, $providerNumber, $providerNumber);
     }
 
     public function testConnection(InvoiceProviderCredentials $credentials): bool
     {
-        return $credentials->providerCode === $this->code() && $credentials->secret('agent_key') !== null;
+        if ($credentials->providerCode !== $this->code() || $credentials->secret('agent_key') === null) {
+            return false;
+        }
+
+        try {
+            return $this->client->checkConnection();
+        } catch (RuntimeException) {
+            return false;
+        }
     }
 
     public function fetchPdf(string $providerInvoiceId, InvoiceProviderCredentials $credentials): ?string
     {
-        $response = $this->client->send('action-szamla_agent_pdf', $this->mapper->mapPdfQuery($providerInvoiceId), $this->agentKey($credentials));
+        $response = $this->client->send('action-szamla_agent_pdf', $this->mapper->mapPdfQuery($providerInvoiceId, $this->agentKey($credentials)));
         $this->client->assertSuccessful($response);
         $body = $response->body();
 
