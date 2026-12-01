@@ -10,6 +10,9 @@
 - `InvoicePdfArchive`: validált PDF privát S3 objektumtárba mentése, tenant-kulcs és biztonságos letöltési végpont. Saját PDF-renderer és provider PDF-letöltés bekötése még nincs.
 - A fejlesztői számozó alapból tiltott, és csak `local`/`testing` környezetben engedélyezhető; provider adapter nélkül éles számlakiállítás nem történik.
 - Tenantonként egy aktív provider választható adapter-regiszterből; provider-kódonként titkosított hitelesítő adatok, titokmentes kiválasztási audit és konfigurációs GET/PUT végpontok.
+- Provideres kiállítás az aktív providerrel fut, az eredeti providerhez kötött módosítást/sztornót támogatja; minden külső hívás előtt idempotens bizonytalan műveletet foglal, és külső számozást használ.
+- Aszinkron provider-eredmény a tenant-scope-olt `RecordInvoiceProviderResult` szolgáltatáson keresztül zárható le; az ismeretlen vagy hiányos eredmény nem indít újraküldést.
+- Sikeres provider-válasz után a szolgáltató PDF-je a privát S3 archívumba kerül, ha letölthető.
 - Új Invoicing modul (`fountaintrade/module-invoicing` 2.0.0): bérlői piszkozat-számlák rögzített vevő-pillanatképpel és tételekkel.
 - `invoicing_invoices` / `invoicing_invoice_lines` táblák; `InvoiceDirectory`, `InvoiceData`, `InvoiceLineData`, `InvoiceStatus` szerződés.
 - Piszkozat CRUD (`/app/invoicing`), en/hu felület és súgó; nettó/ÁFA/bruttó a Core `VatCalculator`-ral, bérlői pénznemben.

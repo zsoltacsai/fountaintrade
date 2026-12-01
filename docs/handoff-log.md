@@ -1,5 +1,10 @@
 # Átadási napló
 
+### 2026-12-01, Codex, Invoicing provider-kiállítási folyamat
+- Készült: a tenant aktív providerével működő, idempotens issue/módosítás/sztornó út; a külső hívás előtti `uncertain` foglalás megakadályozza a dupla küldést. Async provider-feladatoknak tenant-scope-olt `RecordInvoiceProviderResult` kapu írja vissza az eredményt, audit-eseményt és opcionális privát PDF-archiválást. Új regressziós teszt a bizonytalan állapot és az egyszeri lezárás ellenőrzésére.
+- Kipróbálva: `npm run check` (134 fájl formázott, 121 fájl lint hibátlan), `git diff --check`. PHPUnit/migráció nem futtatható: nincs helyi PHP/Composer, a Docker socket `permission denied` hibát ad.
+- Következő: a friss PHP CI megfigyelése; operátori bizonytalan-állapot/reconcile felület, PDF-renderer és valós provider adapterek. Adapterfejlesztéshez a hivatalos API-kat kell ellenőrizni, éles hitelesítő adat nélkül.
+
 A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a Codex is olvassa és írja; a szabályok az [`AGENTS.md`](../AGENTS.md) „Átadási napló” szakaszában és az [`ft-handoff`](../.ai/skills/ft-handoff/SKILL.md) skillben vannak.
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
