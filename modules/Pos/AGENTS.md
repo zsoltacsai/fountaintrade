@@ -4,77 +4,87 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 
 ## Felelős
 
-- Ügynök: **POS** (a terv 4. és 20. pontja). Ág: `feature/pos-cash-management`, saját worktree-ben.
+- Ügynök: **POS** (a terv 4. és 20. pontja). Ág: `feature/pos-receipts-returns-closing`, saját worktree-ben.
 - A `Contracts`, a közös események és a Core változtatása az **Architekt** feladata; a modul igényét a „Szerződés-igények” alatt jelzi.
 
 ## Cél
 
-A kassza online eladásának alapja: eladás rögzítése telephelyen, katalógus- és kézi tételekkel, készletkiadással, készpénz- vagy kártyás fizetéssel. A nyugta, a visszárú, a készpénz-visszajáró számítás bonyolultabb esetei, az offline PWA és a fiskalizáció későbbi szeletek.
+A kassza online eladása, nyomtatható nyugta QR-kóddal és titkos tokennel, részleges visszárú és teljes sztornó (készlet- és kassza-visszavezetéssel), valamint napi zárási riport ÁFA- és fizetési mód szerinti bontással. A bonyolultabb kedvezmény/utalvány számítás, az offline PWA és a fiskalizáció későbbi szeletek.
 
 ## Jelenlegi állapot (2.0.0, fejlesztés alatt)
 
-- `pos_sales` és `pos_sale_lines` táblák, `Models\Sale` / `SaleLine` a `BelongsToTenant` traittal.
-- `/app/pos` oldal: telephely- és vevőválasztás, dinamikus tételek (katalógus-cikkszám vagy kézi leírás, mennyiség, nettó egységár, ÁFA-kulcs), készpénz/kártya fizetés, megjegyzés, legutóbbi eladások listája; JSON-válasz is.
-- A katalógus-cikkszámmal megadott tétel a `Contracts\StockLedger` szerződésen keresztül kiadja a készletet a telephelyről; elégtelen készletnél az eladás nem jön létre.
-- A vevő a `Contracts\CustomerDirectory` szerződésen ellenőrzött, opcionális hivatkozás; az eladás a vevő azonosítóját tárolja, nem másolja az adatait.
-- Az eladás a `Contracts\TenantDirectory`-ből kapott bérlői pénznemben számol; az ÁFA a Core `Contracts\Vat\VatCalculator`-ával, a megadott bázispontos kulccsal.
+- `pos_sales` (kriptográfiailag véletlen `receipt_token`), `pos_sale_lines`, `pos_returns`, `pos_return_lines`, `pos_daily_closings` táblák; modellek a `BelongsToTenant` traittal.
+- `/app/pos` oldal: telephely- és vevőválasztás, dinamikus tételek, készletkiadás (`StockLedger`), készpénz/kártya fizetés, visszajáró, eladáslista; a `receipt_token` **soha** nem kerül a lista- (`index`) és részlet- (`show`) válaszba.
+- Nyugta: `/app/pos/sales/{sale}/receipt` (jogosultsághoz kötött nyomtatási nézet) és nyilvános `/receipt/{token}` (`throttle:receipt`, érvénytelen tokenre 404); `pos/Receipt` Vue oldal `@media print` stílussal és `BaconQrCode` alapú SVG QR-kóddal (`data:image/svg+xml;base64,...`).
+- Részleges visszárú és teljes sztornó: `/app/pos/sales/{sale}` (`Show`), `POST /app/pos/sales/{sale}/returns` és `POST /app/pos/sales/{sale}/storno`; `lockForUpdate()` az eladáson és a tételeken, egész számú `Money` + `VatCalculator` arányos számítás (`net + vat === gross`), készlet-visszavételezés a `StockLedger`-en, készpénzes visszatérítés a `CashBook::recordRefund`-on át (elégtelen kasszaegyenlegnél / zárt kasszánál teljes visszagördülés lefordított hibával).
+- Napi zárás: `/app/pos/closings` (`Closings`), `POST /app/pos/closings`, `/app/pos/closings/{closing}` (`ClosingShow`); időszaki/napi előnézet és mentett zárás ÁFA-kulcsonkénti és fizetési módonkénti bontással, valamint a `CashBook::dailySummary` napi kasszaállapotával összekapcsolva.
 - Súgó: `/app/pos/help` (`pos/Help`), en/hu.
-- Nincs feature flag: a Tulajdonos, a Vezető és a Pénztáros számára teljes szelet.
+- Nincs feature flag: a Tulajdonos, a Vezető és a Pénztáros számára teljes szelet; a Könyvelő a napi zárásokat olvashatja (`pos.closings.view`).
 
 ## Elfogadási feltételek
 
 | # | Adott | Amikor | Akkor | Ellenőrzi |
 |---|---|---|---|---|
-| 1 | A és B bérlő, B-nek eladása | A listáz | B eladása nem látszik | Teszt |
+| 1 | A és B bérlő, B-nek eladása/visszárúja/zárása | A listáz vagy lekér | B adatai nem látszanak, közvetlen lekérésre 404 | Teszt |
 | 2 | A felhasználója | B telephelyére/vevőjére hivatkozik | 422, nem keletkezik eladás | Teszt |
-| 3 | Vezető vagy Pénztáros | készpénzes eladást rögzít | a nettó/ÁFA/bruttó helyes, a visszajáró a kapott összegből számol | Teszt |
-| 4 | Vezető | kártyás eladást rögzít katalógus-tétellel | a készlet a telephelyen csökken, a mozgás `issue` | Teszt |
-| 5 | nincs elég készlet | katalógus-tételt ad el | 422, nincs eladás, a készlet változatlan | Teszt |
-| 6 | inaktív telephely | eladna | 422, nincs eladás | Teszt |
-| 7 | kevés készpénz | készpénzes eladást küld | 422, nincs eladás | Teszt |
-| 8 | Könyvelő | listázna vagy eladna | 403 | Teszt (mátrix) |
-| 9 | sikeres eladás | lefut | `pos.sale.completed` audit a bérlővel, aktorral, összegekkel | Teszt |
-| 10 | nincs bérlő-kontextus | a szerződést hívja | `MissingTenantContext` | Teszt |
-| 11 | nyitott kassza a telephelyen | készpénzes eladás | a Cash modul mozgást rögzít; kártyánál nem | Teszt |
+| 3 | Vezető vagy Pénztáros | készpénzes eladást rögzít | a nettó/ÁFA/bruttó helyes, a visszajáró számol, 64 hex karakteres `receipt_token` készül | Teszt |
+| 4 | eladás készült | az eladáslistát vagy részletet (`index`/`show`) lekéri | a `receipt_token` nem szerepel a válaszban | Teszt |
+| 5 | érvényes `receipt_token` | vendég lekéri a `GET /receipt/{token}` végpontot | 200, nyugta és QR; hibás tokenre 404 | Teszt |
+| 6 | katalógus-tételes eladás | részleges visszárút vagy sztornót rögzít | a készlet nő, a nyitott kassza csökken, túlmennyiség és dupla sztornó 422 | Teszt |
+| 7 | készpénzes eladás, kevés pénz a kasszában | készpénzes visszatérítést küld | 422 lefordított hibával, a visszárú és a készlet is visszagördül | Teszt |
+| 8 | eladások vegyes ÁFA-val és visszárúval | napi zárást készít | az ÁFA-kulcs, fizetési mód és kasszaösszesítő pontos; duplikált zárás 422 | Teszt |
+| 9 | Könyvelő | eladna, visszavételezne vagy zárna | 403; a napi zárást (`pos.closings.view`) viszont látja | Teszt (mátrix) |
+| 10 | sikeres eladás / visszárú / zárás | lefut | `pos.sale.completed` / `pos.sale.returned` / `pos.closing.created` audit | Teszt |
 
 ## Nyilvános szerződések
 
-- `Contracts\SaleDirectory`: `find(id): ?SaleData`, `recent(limit = 20): list<SaleData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<SaleData>` (zárt időszak, `completed_at` szerint); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
-- `Contracts\SaleData`, `SaleLineData`, `PaymentMethod` (`cash`, `card`).
+- `Contracts\SaleDirectory`: `find(id): ?SaleData`, `recent(limit = 20): list<SaleData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<SaleData>`; bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
+- `Contracts\ReturnDirectory`: `find(id): ?SaleReturnData`, `forSale(saleId): list<SaleReturnData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<SaleReturnData>`.
+- `Contracts\DailyClosingDirectory`: `find(id): ?DailyClosingData`, `recent(limit = 30): list<DailyClosingData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<DailyClosingData>`.
+- `Contracts\SaleData`, `SaleLineData`, `PaymentMethod` (`cash`, `card`), `ReturnType` (`partial`, `storno`), `SaleReturnData`, `SaleReturnLineData`, `DailyClosingData`, `VatBreakdownRow`, `PaymentBreakdownRow`, `ClosingCashSummary`, `ClosingCashSessionSummary`.
 
 ## Kiadott események
 
 - `Events\SaleCompleted` (`tenantId`, `saleId`, `locationId`, `customerId`, `currencyCode`, `paymentMethod`, net/vat/gross, `actorId`, `occurredAt`, `toAuditContext()`), a legfelső tranzakció commitja után.
+- `Events\SaleReturned` (`tenantId`, `returnId`, `saleId`, `locationId`, `type`, `refundMethod`, `currencyCode`, net/vat/gross, `actorId`, `occurredAt`, `toAuditContext()`), a legfelső tranzakció commitja után.
+- `Events\DailyClosingCreated` (`tenantId`, `closingId`, `closingDate`, `locationId`, `currencyCode`, `salesCount`, `returnsCount`, net/vat/gross, `actorId`, `occurredAt`, `toAuditContext()`), a legfelső tranzakció commitja után.
 
 ## Figyelt események
 
-- A saját `SaleCompleted` eseményét a `RecordPosAudit` naplózza (`pos.sale.completed`, subject `pos_sale`). A Cash modul ugyanezt figyeli a készpénzes mozgáshoz.
+- A saját `SaleCompleted`, `SaleReturned` és `DailyClosingCreated` eseményeit a `RecordPosAudit` naplózza (`pos.sale.completed`, `pos.sale.returned`, `pos.closing.created`). A Cash modul a `SaleCompleted`-et figyeli a készpénzes eladás mozgásához.
 
 ## Táblák
 
-- `pos_sales` (`tenant_id`, `location_id`, `customer_id` nullable, `currency_code`, `payment_method`, net/vat/gross/paid/change egész minor egységben, `note`, `actor_id`, `completed_at`; egyedi `(tenant_id, id)`, indexek).
-- `pos_sale_lines` (`tenant_id`, `sale_id`, `product_id` nullable, `description`, `quantity` `decimal(12,3)`, `unit_price_net`, `vat_rate_basis_points`, net/vat/gross; kompozit FK a `pos_sales` `(tenant_id, id)` kulcsára, cascade).
+- `pos_sales` (`tenant_id`, `location_id`, `customer_id` nullable, `currency_code`, `payment_method`, net/vat/gross/paid/change, `note`, `receipt_token` nullable unique, `actor_id`, `completed_at`).
+- `pos_sale_lines` (`tenant_id`, `sale_id`, `product_id` nullable, `description`, `quantity`, `unit_price_net`, `vat_rate_basis_points`, net/vat/gross; egyedi `(tenant_id, id)`).
+- `pos_returns` (`tenant_id`, `sale_id`, `location_id`, `type`, `refund_method`, `currency_code`, net/vat/gross, `reason`, `actor_id`, `returned_at`).
+- `pos_return_lines` (`tenant_id`, `return_id`, `sale_line_id`, `product_id` nullable, `description`, `quantity`, `unit_price_net`, `vat_rate_basis_points`, net/vat/gross).
+- `pos_daily_closings` (`tenant_id`, `closing_date`, `location_id` nullable, `scope_key`, `currency_code`, sales/returns/net totals, `vat_breakdown` json, `payment_breakdown` json, `cash_summary` json, `note`, `actor_id`, `closed_at`).
 
 ## Jogosultságok
 
-- `pos.sales.view` és `pos.sales.sell` (Tulajdonos, Vezető, Pénztáros); a mátrix a `docs/permissions.md` `## pos` szakaszában.
+- `pos.sales.view`, `pos.sales.sell`, `pos.returns.manage`, `pos.closings.manage` (Tulajdonos, Vezető, Pénztáros) és `pos.closings.view` (Tulajdonos, Vezető, Pénztáros, Könyvelő); a mátrix a `docs/permissions.md` `## pos` szakaszában.
 
 ## Nyitott feladatok
 
-- Nyugta, nyomtatás, QR-token, e-mailes nyugta; visszárú és sztornó; részleges fizetés és több fizetési mód.
-- Árazás (Pricing) és akciók; most a nettó egységár kézi, az ÁFA-kulcs a felületről jön (27/18/5/0), nem a Core ÁFA-törzsből.
+- E-mailes nyugta, részleges/több fizetési mód egy eladáson belül.
+- Árazás (Pricing) és akciók; most a nettó egységár kézi, az ÁFA-kulcs a felületről jön (`0`, `500`, `1800`, `2700`), nem a Core ÁFA-törzsből.
 - Vevő keresése/lapozása nagy adathalmazon; a mostani keresés a Customers szerződés 20 találatáig megy.
-- Készlet negatívba engedése (ha a kassza így dönt) az Inventory szerződésében; most tiltott.
 - Offline PWA és eszköz-párosítás; a jelenlegi oldal online.
-- Az eladás és a készpénzmozgás egy tranzakcióban: most a POS commitja után a Cash listener külön tranzakcióban rögzít; hiba esetén az eladás megmarad, a mozgás kimarad (naplózva).
+- Eladás és készpénzmozgás egy tranzakcióban (a visszárú már közös tranzakcióban fut a `CashBook::recordRefund`-on át).
 
 ## Szerződés-igények
 
-- **Architekt:** a későbbi Invoicingnak/Sale-riportnak stabil, lapozott eladás-olvasó szerződés (a mostani `find`/`recent` szűk); a nyugta és a visszárú szelethez a `SaleData` bővítése.
+- **Architekt:** a későbbi Invoicing/Reports bővítéshez lapozott eladás- és visszárú-olvasó szerződés.
 
 ## Átadási napló
 
 Újabb bejegyzés kerüljön felülre.
+
+### 2026-12-01, Nyugta QR-tokennel, részleges visszárú/sztornó és napi zárás
+- Készült: `pos_sales.receipt_token` + `ReceiptService` + `ReceiptController` (`/app/pos/sales/{sale}/receipt`, nyilvános `/receipt/{token}` `throttle:receipt` limiterrel), `pos/Receipt.vue` `@media print` + SVG QR-kóddal; `pos_returns` / `pos_return_lines` + `ProcessReturn` (`lockForUpdate()`, `Money`, `VatCalculator`, `StockLedger`, `CashBook::recordRefund` teljes visszagördüléssel) + `pos/Show.vue`; `pos_daily_closings` + `DailyClosingService` (ÁFA- és fizetési mód bontás + `CashBook::dailySummary`) + `pos/Closings.vue` / `ClosingShow.vue`; új `pos.returns.manage`, `pos.closings.view`, `pos.closings.manage` jogosultságok és 20 cellás HTTP mátrixteszt.
+- Kipróbálva: teljes helyi CI (`docker compose run --rm ci` — **1257 teszt / 6466 assertion**, Pint 768 fájl, `ft:i18n:check` 1213 kulcs, Larastan + phpat 0 hiba, `vite build`, `vp check`, `vue-tsc`, shellcheck + 89 bats); `scripts/ci-compat.sh` (`8cebef0` **1215 teszt / 6143 assertion** zöld az új sémán); MariaDB `migrate:fresh` + `migrate:rollback --step=5` + `migrate` hibátlan.
+- Nincs kipróbálva: böngészős kézi nyomtatási/QR-teszt, éles kék-zöld telepítés, GitHub `CI Gate` a push után.
 
 ### 2026-12-01, Day 3–7 QA-javítás (ÁFA-kulcs korlátozása)
 - Készült: a `StoreSaleRequest` `lines.*.vat_rate_bp` szabálya `Rule::in([0, 500, 1800, 2700])`-ra szűkítve; `SaleManagementTest` 422-es regressziós tesztek.

@@ -9,3 +9,4 @@
 - A készpénzes POS-eladás automatikus mozgást kap a nyitott kasszában (`SaleCompleted` listener).
 - `/app/cash` oldal, en/hu felület és súgó; `cash.view` / `cash.manage` jogosultságok.
 - Strukturált `warning` naplózás (`no_active_register` / `no_open_session`), ha a készpénzes eladás nem kerül kasszakönyvbe; a negatív `expected_cash` egyenleget okozó `out` mozgás elutasítása (`insufficient_cash`).
+- `CashBook::recordRefund` (készpénzes visszatérítéshez, elégtelen kasszaegyenlegnél vagy zárt kasszánál `CashOperationRejected`), `CashBook::dailySummary` (`CashDailySummaryData`, `CashSessionSummaryData`) a napi záráshoz, valamint opcionális `reference` paraméter a `recordMovement()` híváson.

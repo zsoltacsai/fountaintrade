@@ -54,8 +54,11 @@ A Pénztáros vevőhozzáférése a POS szeletével, a Könyvelő olvasási joga
 
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
 |---|---|---|---|---|---|
-| `pos.sales.view` | ✓ | ✓ | ✓ | – | az eladások listájának és a kasszaoldalnak a megtekintése |
+| `pos.sales.view` | ✓ | ✓ | ✓ | – | az eladások listájának, részleteinek és a kasszaoldalnak a megtekintése |
 | `pos.sales.sell` | ✓ | ✓ | ✓ | – | eladás rögzítése a kasszán |
+| `pos.returns.manage` | ✓ | ✓ | ✓ | – | részleges visszárú és teljes sztornó rögzítése |
+| `pos.closings.view` | ✓ | ✓ | ✓ | ✓ | napi zárási riportok és mentett zárások megtekintése |
+| `pos.closings.manage` | ✓ | ✓ | ✓ | – | napi zárás létrehozása és lezárása |
 
 ## cash
 
