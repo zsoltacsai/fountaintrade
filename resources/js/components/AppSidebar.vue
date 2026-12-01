@@ -5,6 +5,7 @@ import {
     BookOpen,
     Boxes,
     CircleHelp,
+    FileText,
     FolderGit2,
     LayoutGrid,
     MailPlus,
@@ -101,6 +102,12 @@ const mainNavItems = computed<NavItem[]>(() => [
         href: '/app/cash',
         icon: Banknote,
         permission: 'cash.view',
+    },
+    {
+        title: 'invoicing::invoicing.nav',
+        href: '/app/invoicing',
+        icon: FileText,
+        permission: 'invoicing.invoices.view',
     },
     {
         title: 'core::invitations.nav',

@@ -178,6 +178,7 @@ Szerepkör-ellenőrzőlisták: [`.ai/roles/`](.ai/roles/README.md) (ütközésko
 | Inventory | `fountaintrade/module-inventory` | 2.0.0 | váz; telephelyek, készletszintek és készletmozgások (3.4): szerződések, események, audit, saját jogosultságok | Inventory és Purchasing ügynök |
 | POS | `fountaintrade/module-pos` | 2.0.0 | online eladás kézi és katalógus-tételekkel, készletkiadás, készpénz/kártya fizetés, eladáslista, szerződés, események, audit | POS ügynök |
 | Cash | `fountaintrade/module-cash` | 2.0.0 | pénztárak, kasszanyitás/zárás, pénzmozgások, a készpénzes POS-eladás automatikus mozgása, audit | Cash ügynök |
+| Invoicing | `fountaintrade/module-invoicing` | 2.0.0 | piszkozat-számla rögzített vevő-pillanatképpel és tételekkel, CRUD, szerződés, események, audit; kiállítás/számozás/szolgáltató/PDF nélkül | Invoicing ügynök |
 
 ## Átadási napló
 

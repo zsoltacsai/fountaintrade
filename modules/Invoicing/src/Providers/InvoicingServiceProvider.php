@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Invoicing\Providers;
+
+use FountainTrade\Invoicing\Contracts\InvoiceDirectory;
+use FountainTrade\Invoicing\Events\InvoiceDeleted;
+use FountainTrade\Invoicing\Events\InvoiceDrafted;
+use FountainTrade\Invoicing\Events\InvoiceUpdated;
+use FountainTrade\Invoicing\Invoices\EloquentInvoiceDirectory;
+use FountainTrade\Invoicing\Listeners\RecordInvoiceAudit;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\ServiceProvider;
+
+final class InvoicingServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->singleton(InvoiceDirectory::class, EloquentInvoiceDirectory::class);
+    }
+
+    public function boot(): void
+    {
+        $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
+        $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
+        $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'invoicing');
+
+        Event::listen([
+            InvoiceDrafted::class,
+            InvoiceUpdated::class,
+            InvoiceDeleted::class,
+        ], RecordInvoiceAudit::class);
+    }
+}
