@@ -1,5 +1,11 @@
 # Átadási napló
 
+### 2026-12-02, Codex, Számlázz.hu adapter előkészítése PR-re
+- Készült: külön `InvoicingSzamlazz` modul Agent XML/multipart klienssel, operation key alapú egyeztetéssel, XML-státusz ellenőrzéssel, PDF-lekérdezéssel, maszkolt hitelesítőadattal és fail-closed kiállítással. A globális modul-összesítő frissítve.
+- Kipróbálva: célzott teszt 5 teszt / 11 assertion; Pint és PHPStan/phpat zöld. A teljes B16 `docker compose run --rm ci` futás elindult azután, hogy 9 csatlakozatlan Docker-hálózatot biztonságosan eltávolítottunk; a teljes eredmény még nincs meg.
+- Nyitott: a DTO-ból hiányzó teljesítési dátum, vevői címrészek, tétel-mennyiségi egység, számlanyelv és provider ÁFA-kód miatt a jogi számla küldése továbbra is tiltott.
+- Következő: a teljes Docker CI kimenetének rögzítése, tiszta `origin/main` alapú PR és az ellenőrzések lezárása.
+
 ### 2026-12-01, Codex, Invoicing Architekt-review folytatása és Számlázz.hu adapter
 - Döntés: a NAV Online Számla API adatszolgáltatást végez, nem számlakibocsátó; a `NAV` ezért nem `invoice-provider`. A tervben a NAV-kapcsolat külön `Invoicing.NavReporting` integráció, amely már kiállított számlaadatot küld. Számlakibocsátóként Számlázz.hu vagy Billingo választható; a NAV Online Számlázó külön termék, API-ját nem feltételezzük az Online Számla API alapján.
 - Készült: a `docs/fountaintrade-plan.md` modul- és számlázói döntése ennek megfelelően pontosítva. B16-on GPT-6 Luna/full-access worktree-ben elindult a Számlázz.hu adapter; a megosztott DTO-ból hiányzó jogi/szolgáltatói adatokat fail-closed módon kezeli, Core contract gapet dokumentál.
