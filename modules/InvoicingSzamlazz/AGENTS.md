@@ -10,8 +10,8 @@ A jelenlegi Invoicing DTO nem tartalmaz teljesítési dátumot, vevői címrész
 
 ## Napló
 
-### 2026-12-01, Codex, Számlázz.hu Agent adapter alap
-- Készült: provider modulváz, Agent XML mapper és multipart kliens, lekérdezési/PDF út, fail-closed issue/módosítás/sztornó, maszkolt hitelesítő adat és HTTP fake tesztek.
-- Kipróbálva: `docker compose run --rm test php artisan test modules/InvoicingSzamlazz/tests/SzamlazzProviderTest.php` (a fejlesztés végén frissítendő a tényleges kimenettel).
+### 2026-12-02, Codex, Számlázz.hu Agent adapter
+- Készült: provider modul, Agent XML/multipart kliens, lekérdezési/PDF út, fail-closed issue/módosítás/sztornó, maszkolt hitelesítő adat és válasz-ellenőrzés.
+- Kipróbálva: `docker compose run --rm test php artisan test modules/InvoicingSzamlazz/tests/SzamlazzProviderTest.php` — 5 teszt, 11 assertion; Pint és PHPStan/phpat zöld; teljes CI még fut.
 - Nincs kipróbálva: éles vagy tesztfiókos Számlázz.hu hívás; tesztfiók nem áll rendelkezésre.
 - Következő: Invoicing Core DTO contract gap feloldása Architect által, majd a kiállítási XML engedélyezése.

@@ -11,12 +11,23 @@ use RuntimeException;
 
 final class AgentClient
 {
-    public function send(string $field, string $xml, string $agentKey): Response
+    public function checkConnection(): bool
+    {
+        try {
+            return Http::timeout((int) config('invoicing-szamlazz.timeout', 20))
+                ->get((string) config('invoicing-szamlazz.endpoint'))
+                ->successful();
+        } catch (ConnectionException) {
+            return false;
+        }
+    }
+
+    public function send(string $field, string $xml): Response
     {
         try {
             return Http::timeout((int) config('invoicing-szamlazz.timeout', 20))
                 ->attach($field, $xml, 'request.xml')
-                ->post((string) config('invoicing-szamlazz.endpoint'), ['szamlaagentkulcs' => $agentKey]);
+                ->post((string) config('invoicing-szamlazz.endpoint'));
         } catch (ConnectionException) {
             throw new RuntimeException('Számlázz.hu response is uncertain; reconcile before another issue attempt.');
         }

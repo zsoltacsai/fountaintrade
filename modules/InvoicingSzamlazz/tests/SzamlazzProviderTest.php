@@ -23,7 +23,7 @@ final class SzamlazzProviderTest extends TestCase
         $result = $provider->reconcile($invoice, $this->credentials(), 'operation-123');
 
         self::assertSame(InvoiceStatus::Issued, $result->status);
-        Http::assertSent(fn ($request): bool => str_contains($request->body(), 'action-szamla_agent_xml') && str_contains($request->body(), 'V-1'));
+        Http::assertSent(fn ($request): bool => str_contains($request->body(), 'action-szamla_agent_xml') && str_contains($request->body(), 'V-1') && str_contains($request->body(), 'operation-123'));
     }
 
     public function test_issue_fails_closed_before_network_when_core_does_not_supply_required_agent_fields(): void
@@ -56,6 +56,25 @@ final class SzamlazzProviderTest extends TestCase
             self::assertStringNotContainsString('secret-value', $exception->getMessage());
             self::assertStringContainsString('422', $exception->getMessage());
         }
+    }
+
+    public function test_unrecognized_reconcile_response_remains_uncertain(): void
+    {
+        Http::fake(['www.szamlazz.hu/*' => Http::response('not xml')]);
+        $provider = app(SzamlazzInvoiceProvider::class);
+        $invoice = new InvoiceData(1, 1, InvoiceStatus::Uncertain, 'Buyer', '123', 'HU', '1000', 'Budapest', 'Main 1', 'HUF', 100, 27, 127, null, null, now()->toImmutable(), now()->toImmutable(), [], 'V-1');
+
+        self::assertSame(InvoiceStatus::Uncertain, $provider->reconcile($invoice, $this->credentials(), 'operation-456')->status);
+    }
+
+    public function test_connection_check_performs_a_request_and_capabilities_match_fail_closed_operations(): void
+    {
+        Http::fake(['www.szamlazz.hu/*' => Http::response('', 200)]);
+        $provider = app(SzamlazzInvoiceProvider::class);
+
+        self::assertTrue($provider->testConnection($this->credentials()));
+        self::assertFalse($provider->supportsOperation(\FountainTrade\Invoicing\Contracts\InvoiceOperation::Issue));
+        Http::assertSentCount(1);
     }
 
     private function credentials(): InvoiceProviderCredentials
