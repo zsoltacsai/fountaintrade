@@ -12,6 +12,7 @@ import {
     MailPlus,
     MapPin,
     Package,
+    Receipt,
     ShoppingCart,
     Tags,
     ShieldCheck,
@@ -98,6 +99,12 @@ const mainNavItems = computed<NavItem[]>(() => [
         href: posIndex(),
         icon: ShoppingCart,
         permission: 'pos.sales.view',
+    },
+    {
+        title: 'pos::pos.closings.nav',
+        href: '/app/pos/closings',
+        icon: Receipt,
+        permission: 'pos.closings.view',
     },
     {
         title: 'cash::cash.nav',

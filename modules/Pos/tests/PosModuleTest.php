@@ -23,6 +23,9 @@ final class PosModuleTest extends TestCase
         $this->assertSame([PosServiceProvider::class], $pos->providers);
         $this->assertArrayHasKey('pos.sales.view', $pos->permissions);
         $this->assertArrayHasKey('pos.sales.sell', $pos->permissions);
+        $this->assertArrayHasKey('pos.returns.manage', $pos->permissions);
+        $this->assertArrayHasKey('pos.closings.view', $pos->permissions);
+        $this->assertArrayHasKey('pos.closings.manage', $pos->permissions);
     }
 
     public function test_pos_service_provider_is_registered(): void

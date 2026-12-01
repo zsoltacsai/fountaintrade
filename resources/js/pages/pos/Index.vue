@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
-import { ShoppingCart } from '@lucide/vue';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Printer, ShoppingCart } from '@lucide/vue';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -9,7 +9,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
-import { index as posIndex, store as storeSale } from '@/routes/pos';
+import {
+    help as posHelp,
+    index as posIndex,
+    store as storeSale,
+} from '@/routes/pos';
+import { index as closingsIndex } from '@/routes/pos/closings';
+import { receipt as saleReceipt, show as saleShow } from '@/routes/pos/sales';
 
 type LocationOption = {
     id: number;
@@ -53,6 +59,9 @@ type Sale = {
     vat_total_formatted: string;
     gross_total_formatted: string;
     change_total_formatted: string;
+    returned_gross_total_formatted: string;
+    has_returns: boolean;
+    is_fully_returned: boolean;
     completed_at: string;
     lines: SaleLine[];
 };
@@ -66,6 +75,8 @@ const props = defineProps<{
     payment_methods: PaymentMethodOption[];
     vat_rates: VatRateOption[];
     canSell: boolean;
+    canManageReturns: boolean;
+    canViewClosings: boolean;
 }>();
 
 const { t } = useI18n();
@@ -149,12 +160,21 @@ const submit = (): void => {
             :description="t('pos::pos.description')"
         />
 
-        <a
-            href="/app/pos/help"
-            class="w-fit text-sm text-primary underline-offset-4 hover:underline"
-        >
-            {{ t('pos::pos.help.nav') }}
-        </a>
+        <div class="flex flex-wrap items-center gap-4 text-sm">
+            <Link
+                v-if="canViewClosings"
+                :href="closingsIndex.url()"
+                class="text-primary underline-offset-4 hover:underline"
+            >
+                {{ t('pos::pos.closings.nav') }}
+            </Link>
+            <Link
+                :href="posHelp.url()"
+                class="text-primary underline-offset-4 hover:underline"
+            >
+                {{ t('pos::pos.help.nav') }}
+            </Link>
+        </div>
 
         <p
             v-if="locations.length === 0"
@@ -429,19 +449,20 @@ const submit = (): void => {
                 <table class="w-full border-collapse text-sm">
                     <thead class="bg-muted/40 text-left text-muted-foreground">
                         <tr>
-                            <th class="p-3 font-medium">#</th>
-                            <th class="p-3 font-medium">
+                            <th scope="col" class="p-3 font-medium">#</th>
+                            <th scope="col" class="p-3 font-medium">
                                 {{ t('pos::pos.totals.gross') }}
                             </th>
-                            <th class="p-3 font-medium">
+                            <th scope="col" class="p-3 font-medium">
                                 {{ t('pos::pos.form.payment_method') }}
                             </th>
-                            <th class="p-3 font-medium">
+                            <th scope="col" class="p-3 font-medium">
                                 {{ t('pos::pos.form.lines') }}
                             </th>
-                            <th class="p-3 font-medium">
-                                {{ t('pos::pos.form.customer') }}
+                            <th scope="col" class="p-3 font-medium">
+                                {{ t('pos::pos.receipt.date') }}
                             </th>
+                            <th scope="col" class="p-3 font-medium"></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -462,6 +483,13 @@ const submit = (): void => {
                                     {{ sale.net_total_formatted }} ·
                                     {{ t('pos::pos.totals.vat') }}:
                                     {{ sale.vat_total_formatted }}
+                                </div>
+                                <div
+                                    v-if="sale.has_returns"
+                                    class="mt-1 text-xs font-medium text-amber-700"
+                                >
+                                    {{ t('pos::pos.totals.returned') }}:
+                                    {{ sale.returned_gross_total_formatted }}
                                 </div>
                             </td>
                             <td class="p-3">
@@ -488,10 +516,29 @@ const submit = (): void => {
                             <td class="p-3 text-xs text-muted-foreground">
                                 {{ sale.completed_at }}
                             </td>
+                            <td class="p-3">
+                                <div class="flex flex-wrap justify-end gap-2">
+                                    <Link
+                                        :href="saleReceipt.url(sale.id)"
+                                        class="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs font-medium hover:bg-muted"
+                                    >
+                                        <Printer class="size-3.5" />
+                                        {{
+                                            t('pos::pos.actions.print_receipt')
+                                        }}
+                                    </Link>
+                                    <Link
+                                        :href="saleShow.url(sale.id)"
+                                        class="inline-flex items-center rounded-md border border-border px-2.5 py-1 text-xs font-medium hover:bg-muted"
+                                    >
+                                        {{ t('pos::pos.actions.details') }}
+                                    </Link>
+                                </div>
+                            </td>
                         </tr>
                         <tr v-if="sales.length === 0">
                             <td
-                                colspan="5"
+                                colspan="6"
                                 class="p-6 text-center text-muted-foreground"
                             >
                                 {{ t('pos::pos.empty') }}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Core\Tests\Authorization;
 
+use FountainTrade\Core\Authorization\PermissionCatalog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Models\Role;
@@ -120,7 +121,10 @@ final class CustomRoleTest extends TestCase
         $this->assertFalse($roles['owner']['assignable']);
         $this->assertTrue($roles['manager']['assignable']);
         $this->assertTrue($roles['cashier']['assignable']);
-        $this->assertSame(['core.settings.view', 'reports.export', 'reports.view'], $roles['accountant']['permissions']);
+        $this->assertSame(
+            $this->app->make(PermissionCatalog::class)->grantsFor(SystemRole::Accountant),
+            $roles['accountant']['permissions'],
+        );
         $this->assertTrue($roles['accountant']['system']);
     }
 }

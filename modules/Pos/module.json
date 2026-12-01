@@ -1,7 +1,7 @@
 {
     "name": "pos",
     "version": "2.0.0",
-    "description": "Point of sale: online sales with manual and catalogue lines, stock issue and payments.",
+    "description": "Point of sale: online sales with manual and catalogue lines, receipts, returns and daily closings.",
     "requires": {
         "core": "^2.0",
         "catalog": "^2.0",
@@ -16,6 +16,18 @@
         },
         "pos.sales.sell": {
             "description": "Complete a sale at the point of sale.",
+            "roles": ["manager", "cashier"]
+        },
+        "pos.returns.manage": {
+            "description": "Record partial returns and full stornos for sales.",
+            "roles": ["manager", "cashier"]
+        },
+        "pos.closings.view": {
+            "description": "View POS daily closing reports.",
+            "roles": ["manager", "cashier", "accountant"]
+        },
+        "pos.closings.manage": {
+            "description": "Create and lock POS daily closings.",
             "roles": ["manager", "cashier"]
         }
     },

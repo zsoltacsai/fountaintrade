@@ -118,6 +118,7 @@ final readonly class Checkout
                 'paid_total' => $paid->minorAmount(),
                 'change_total' => $change->minorAmount(),
                 'note' => $note,
+                'receipt_token' => bin2hex(random_bytes(32)),
                 'actor_id' => $actorId,
                 'completed_at' => now(),
             ]);

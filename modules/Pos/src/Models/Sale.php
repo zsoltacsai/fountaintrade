@@ -9,6 +9,7 @@ use FountainTrade\Pos\Contracts\PaymentMethod;
 use FountainTrade\Pos\Contracts\SaleData;
 use FountainTrade\Pos\Contracts\SaleLineData;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -27,9 +28,11 @@ use Illuminate\Support\Carbon;
  * @property int $paid_total
  * @property int $change_total
  * @property string|null $note
+ * @property string|null $receipt_token
  * @property int|null $actor_id
  * @property Carbon $completed_at
  * @property-read Collection<int, SaleLine> $lines
+ * @property-read Collection<int, SaleReturn> $returns
  */
 #[Fillable([
     'location_id',
@@ -42,9 +45,11 @@ use Illuminate\Support\Carbon;
     'paid_total',
     'change_total',
     'note',
+    'receipt_token',
     'actor_id',
     'completed_at',
 ])]
+#[Hidden(['receipt_token'])]
 final class Sale extends Model
 {
     use BelongsToTenant;
@@ -73,6 +78,14 @@ final class Sale extends Model
     public function lines(): HasMany
     {
         return $this->hasMany(SaleLine::class, 'sale_id')->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<SaleReturn, $this>
+     */
+    public function returns(): HasMany
+    {
+        return $this->hasMany(SaleReturn::class, 'sale_id')->orderByDesc('id');
     }
 
     public function toData(): SaleData
