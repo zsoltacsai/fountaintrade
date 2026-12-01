@@ -125,4 +125,34 @@ final class ReportExportTest extends TestCase
             ->getJson(route('reports.export', ['report' => 'sales', 'from' => '2026-12-31', 'to' => '2026-12-01']))
             ->assertStatus(422);
     }
+
+    public function test_purchases_and_stock_csv_neutralize_formula_cells(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId, '=cmd()');
+        $productId = $this->createProduct($tenantId, '+1+1', '@SUM(A1:A2)');
+        $this->createStockLevel($tenantId, $locationId, $productId, '3.000');
+        $this->createPurchase($tenantId, $locationId, '=cmd()', '2026-12-10 08:00:00', 1000, 270, 1270);
+        $this->createPurchase($tenantId, $locationId, ' +1+1', '2026-12-11 08:00:00', 1000, 270, 1270);
+        $this->createPurchase($tenantId, $locationId, '@SUM(1,1)', '2026-12-12 08:00:00', 1000, 270, 1270);
+        $this->createPurchase($tenantId, $locationId, "\t-1+1", '2026-12-13 08:00:00', 1000, 270, 1270);
+        $this->actAsTenant($tenantId);
+
+        $purchasesCsv = $this->actingAs($manager)
+            ->get(route('reports.export', [...$this->reportQuery(), 'report' => 'purchases']))
+            ->assertOk()
+            ->streamedContent();
+
+        $this->assertStringContainsString(";'=cmd();2026-12-10;", $purchasesCsv);
+        $this->assertStringContainsString(";\x22' +1+1\x22;2026-12-11;", $purchasesCsv);
+        $this->assertStringContainsString(";'@SUM(1,1);2026-12-12;", $purchasesCsv);
+        $this->assertStringContainsString(";\x22'\t-1+1\x22;2026-12-13;", $purchasesCsv);
+
+        $stockCsv = $this->actingAs($manager)
+            ->get(route('reports.export', [...$this->reportQuery(), 'report' => 'stock']))
+            ->assertOk()
+            ->streamedContent();
+
+        $this->assertStringContainsString("'=cmd();'+1+1;'@SUM(A1:A2);3.000", $stockCsv);
+    }
 }

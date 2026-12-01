@@ -20,7 +20,7 @@ final class CashServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(CashBook::class, EloquentCashBook::class);
+        $this->app->bind(CashBook::class, EloquentCashBook::class);
     }
 
     public function boot(): void

@@ -279,6 +279,7 @@ final readonly class CashController
             'session_closed' => __('cash::cash.errors.session_closed'),
             'unknown_session' => __('cash::cash.errors.unknown_session'),
             'negative_cash' => __('cash::cash.errors.negative_cash'),
+            'insufficient_cash' => __('cash::cash.errors.insufficient_cash'),
             default => __('cash::cash.errors.invalid_amount'),
         };
     }

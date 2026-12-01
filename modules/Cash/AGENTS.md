@@ -41,7 +41,7 @@ Pénztárak, kasszanyitás és -zárás, pénzmozgások: a készpénz nyomon kö
 
 - `Contracts\CashBook`: `registers`, `register`, `createRegister`, `current`, `sessions`, `session`, `movements`, `open`, `close`, `recordMovement`, `recordSale`; bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
 - `Contracts\CashRegisterData`, `CashSessionData`, `CashMovementData`, `CashSessionStatus`, `CashMovementType`.
-- `Contracts\CashOperationRejected` (ok-kulcsok a fordítási üzenethez).
+- `Contracts\CashOperationRejected` (ok-kulcsok a fordítási üzenethez, köztük `insufficient_cash`).
 
 ## Kiadott események
 
@@ -77,6 +77,11 @@ Pénztárak, kasszanyitás és -zárás, pénzmozgások: a készpénz nyomon kö
 ## Átadási napló
 
 Újabb bejegyzés kerüljön felülre.
+
+### 2026-12-01, Day 3–7 QA-javítás (kimaradt eladás naplózása és negatív egyenleg tiltása)
+- Készült: a `recordSale()` strukturált `warning` naplót (`cash.sale_movement_skipped`, `no_active_register` / `no_open_session`) ír aktív pénztár vagy nyitott kassza hiányában; a `recordMovement()` `CashOperationRejected::insufficientCash()` kivétellel tiltja a negatív `expected_cash` egyenleget (en/hu üzenettel); `CashManagementTest` regressziós tesztek.
+- Kipróbálva: teljes tesztkészlet (1226 teszt / 6184 assertion), Pint, PHPStan + phpat, `ft:i18n:check` (1108 kulcs).
+- Nincs kipróbálva: böngészős próba.
 
 ### 2026-12-01, Claude, Cash alap (Day 4)
 - Készült: a modul, a három tábla, a `CashBook` szerződés, a négy esemény és audit, a `/app/cash` oldal és súgó, a jogosultságok és a tesztek; a POS készpénzes eladás mozgása.

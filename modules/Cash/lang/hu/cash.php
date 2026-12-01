@@ -75,5 +75,6 @@ return [
         'unknown_session' => 'Válassz létező kasszát.',
         'invalid_amount' => 'Adj meg érvényes készpénzösszeget.',
         'negative_cash' => 'A készpénzösszeg nem lehet negatív.',
+        'insufficient_cash' => 'Nincs elég készpénz a kasszában ehhez a kifizetéshez.',
     ],
 ];

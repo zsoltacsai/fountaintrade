@@ -8,3 +8,4 @@
 - `CashRegisterCreated`, `CashSessionOpened`, `CashSessionClosed`, `CashMovementRecorded` események és audit.
 - A készpénzes POS-eladás automatikus mozgást kap a nyitott kasszában (`SaleCompleted` listener).
 - `/app/cash` oldal, en/hu felület és súgó; `cash.view` / `cash.manage` jogosultságok.
+- Strukturált `warning` naplózás (`no_active_register` / `no_open_session`), ha a készpénzes eladás nem kerül kasszakönyvbe; a negatív `expected_cash` egyenleget okozó `out` mozgás elutasítása (`insufficient_cash`).

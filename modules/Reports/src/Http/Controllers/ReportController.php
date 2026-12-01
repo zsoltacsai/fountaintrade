@@ -79,8 +79,8 @@ final readonly class ReportController
         $currency = $this->currencyCode();
 
         [$filename, $headers, $rows] = match ($report) {
-            'sales' => $this->salesCsv($period),
-            'purchases' => $this->purchasesCsv($period),
+            'sales' => $this->salesCsv($period, $currency),
+            'purchases' => $this->purchasesCsv($period, $currency),
             'stock' => $this->stockCsv(),
             default => throw new NotFoundHttpException,
         };
@@ -93,10 +93,13 @@ final readonly class ReportController
             }
 
             fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, $headers, ';');
+            fputcsv($output, array_map($this->sanitizeCsvCell(...), $headers), ';');
 
             foreach ($rows as $row) {
-                fputcsv($output, $row, ';');
+                fputcsv($output, array_map(
+                    fn (string|int $cell): string|int => is_int($cell) ? $cell : $this->sanitizeCsvCell($cell),
+                    $row,
+                ), ';');
             }
 
             fclose($output);
@@ -108,7 +111,7 @@ final readonly class ReportController
     /**
      * @return array{0: string, 1: list<string>, 2: list<list<string|int>>}
      */
-    private function salesCsv(ReportPeriod $period): array
+    private function salesCsv(ReportPeriod $period, string $currency): array
     {
         $report = $this->reports->sales($period);
         $rows = [];
@@ -117,18 +120,18 @@ final readonly class ReportController
             $rows[] = [
                 $day->date,
                 $day->count,
-                $this->major($day->netTotal),
-                $this->major($day->vatTotal),
-                $this->major($day->grossTotal),
+                $this->major($day->netTotal, $currency),
+                $this->major($day->vatTotal, $currency),
+                $this->major($day->grossTotal, $currency),
             ];
         }
 
         $rows[] = [
             'TOTAL',
             $report->count,
-            $this->major($report->netTotal),
-            $this->major($report->vatTotal),
-            $this->major($report->grossTotal),
+            $this->major($report->netTotal, $currency),
+            $this->major($report->vatTotal, $currency),
+            $this->major($report->grossTotal, $currency),
         ];
 
         return ['sales', ['date', 'sales', 'net', 'vat', 'gross'], $rows];
@@ -137,7 +140,7 @@ final readonly class ReportController
     /**
      * @return array{0: string, 1: list<string>, 2: list<list<string|int>>}
      */
-    private function purchasesCsv(ReportPeriod $period): array
+    private function purchasesCsv(ReportPeriod $period, string $currency): array
     {
         $report = $this->reports->purchases($period);
         $rows = [];
@@ -147,9 +150,9 @@ final readonly class ReportController
                 $row->id,
                 $row->supplierName ?? '',
                 $row->receivedAt->toDateString(),
-                $this->major($row->netTotal),
-                $this->major($row->vatTotal),
-                $this->major($row->grossTotal),
+                $this->major($row->netTotal, $currency),
+                $this->major($row->vatTotal, $currency),
+                $this->major($row->grossTotal, $currency),
             ];
         }
 
@@ -257,9 +260,20 @@ final readonly class ReportController
         return Money::ofMinor($amount, $currency)->format($locale);
     }
 
-    private function major(int $amount): string
+    private function major(int $amount, string $currency): string
     {
-        return Money::ofMinor($amount, $this->currencyCode())->majorAmount();
+        return Money::ofMinor($amount, $currency)->majorAmount();
+    }
+
+    private function sanitizeCsvCell(string $value): string
+    {
+        $trimmed = ltrim($value, " \n\f\v\0");
+
+        if ($trimmed !== '' && in_array($trimmed[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 
     private function currencyCode(): string

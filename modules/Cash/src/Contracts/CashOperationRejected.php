@@ -62,4 +62,9 @@ final class CashOperationRejected extends RuntimeException
     {
         return new self('negative_cash');
     }
+
+    public static function insufficientCash(): self
+    {
+        return new self('insufficient_cash');
+    }
 }

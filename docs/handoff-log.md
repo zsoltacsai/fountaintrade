@@ -4,6 +4,21 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-12-01, Day 3–7 QA-javítás (Reports, POS, Cash)
+- Kiindulás: `origin/main` (`494490d`, a #50 napló-merge után); ág: `fix/qa-day3-7-critical`.
+- Készült:
+  - **Reports (`ReportController`):** központi `sanitizeCsvCell(string $value): string` segéd minden CSV-export cellára (CWE-1236 védelem: vezető vagy whitespace utáni `=`, `+`, `-`, `@`, `\t`, `\r` elé `'` előtag kerül); a `export()` egyszer kérdezi le a `$currency`-t és átadja a `salesCsv()`/`purchasesCsv()`-nek a `major()`-hoz. Regressziós teszt a `ReportExportTest`-ben (`=cmd()`, `+1+1`, `@SUM(...)`, `\t-1+1`).
+  - **POS (`StoreSaleRequest`):** a `'lines.*.vat_rate_bp'` szabály szűkítve a támogatott magyar ÁFA-kulcsokra (`Rule::in([0, 500, 1800, 2700])`). Regressziós teszt a `SaleManagementTest`-ben (érvénytelen `1234`, `9999`, `-1` → 422; engedélyezett kulcsok → 201).
+  - **Cash (`EloquentCashBook`, `CashOperationRejected`, `CashController`, `CashServiceProvider`, `cash.php` en/hu):** a `recordSale()` strukturált `warning` naplót (`cash.sale_movement_skipped`: `tenant_id`, `location_id`, `sale_id`, `reason`: `no_active_register` / `no_open_session`) ír, ha a készpénzes eladás nem kerül kasszakönyvbe; a `recordMovement()` elutasítja a negatív `expected_cash` egyenleget okozó `out` mozgást (`CashOperationRejected::insufficientCash()`, en/hu fordítással); a `CashBook` kötés `bind`-ra állítva, hogy a `Log::spy()` bármikor működjön. Regressziós tesztek a `CashManagementTest`-ben.
+- Kipróbálva:
+  - `docker compose run --rm test php artisan test --compact` – **1226 teszt / 6184 assertion** zöld (MariaDB + RustFS).
+  - `docker compose run --rm test php artisan test modules/Reports/tests/Reports/ReportExportTest.php --compact` – **8 teszt / 26 assertion** zöld.
+  - `docker compose run --rm --no-deps ci lint` – Pint (728 fájl) és `ft:i18n:check` (1108 kulcs `en`, `hu`) zöld.
+  - `docker compose run --rm --no-deps ci static` – Larastan + phpat 0 hiba.
+  - `docker compose run --rm --no-deps ci frontend deploy compat` – `vite build`, `vp check` (130 fájl formázva, 117 lint), `vue-tsc`, `shellcheck` és 89 `bats` teszt zöld; a `compat` worktree-ben átugorva (nincs migrációs/telepítői változás).
+- Nincs kipróbálva: az országos ÁFA-törzs dinamikus bekötése a POS-ba (későbbi szelet); böngészős kézi kör; éles kék-zöld telepítés; a `compat` próba külön host futtatása (migráció nem változott).
+- Következő: a PR (`fix/qa-day3-7-critical` → `main`) `CI Gate`-jének megvárása és a review.
+
 ### 2026-12-01, Claude, Reports riportok és CSV-export (Day 7)
 - Kiindulás: `origin/main` (`2962b67`, a #48 Purchasing merge után); ág: `feature/reports-foundation`, ugyanaz a worktree.
 - Merge: #49, head `b5e7612`, merge commit `c10af6f` (2026-12-01); a `CI Gate` mind a 7 jobja zöld.
