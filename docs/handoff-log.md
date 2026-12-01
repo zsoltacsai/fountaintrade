@@ -1,9 +1,9 @@
 # Átadási napló
 
-### 2026-12-01, Codex, Számlázz.hu Agent adapter
-- Készült: `InvoicingSzamlazz` provider-modul, XML multipart kliens, státusz/PDF lekérdezési alap, capability-regisztráció és fail-closed adatellenőrzés.
+### 2026-12-02, Codex, Számlázz.hu Agent adapter
+- Készült: `InvoicingSzamlazz` provider-modul, multipart XML kliens, műveletkulcsos státusz-egyeztetés és válaszellenőrzés, PDF-lekérdezés, capability-regisztráció és fail-closed adatellenőrzés.
 - Szerződés-igény: az Invoicing DTO nem tartalmaz teljesítési dátumot, teljes vevőcímet, tétel-mennyiségi egységet, számlanyelvet és providerhez rendelt áfakódot; az issue/MODIFY/STORNO hálózati küldése ezek pótlásáig blokkolt.
-- Kipróbálva: `docker compose run --rm ci` fut (PHPStan szakasz; az eredmény a munkamenet lezárásakor rögzítendő). Szolgáltatói hívás nem történt.
+- Kipróbálva: adapter PHPUnit 5 teszt / 11 assertion; Pint és PHPStan/phpat zöld; teljes `docker compose run --rm ci` PHPUnit szakasza még fut. Szolgáltatói hívás nem történt.
 - Következő: a Core contract gap Architect általi feloldása, majd XML issue út és teljes adaptertesztek.
 
 ### 2026-12-01, Codex, Invoicing provider-kiállítási folyamat
