@@ -21,6 +21,7 @@ use FountainTrade\Invoicing\Http\Requests\UpdateInvoiceRequest;
 use FountainTrade\Invoicing\Invoices\DraftInvoices;
 use FountainTrade\Invoicing\Invoices\InvoicePdfArchive;
 use FountainTrade\Invoicing\Invoices\IssueInvoice;
+use FountainTrade\Invoicing\Invoices\ReconcileInvoiceProviderOperation;
 use FountainTrade\Invoicing\Models\Invoice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -42,6 +43,7 @@ final readonly class InvoiceController
         private InvoicePdfArchive $pdfArchive,
         private InvoiceProviderRegistry $providers,
         private InvoiceProviderSettingsDirectory $providerSettings,
+        private ReconcileInvoiceProviderOperation $reconciler,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -269,6 +271,27 @@ final readonly class InvoiceController
         return redirect()->route('invoicing.index');
     }
 
+    public function reconcile(Request $request, Invoice $invoice): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('invoicing.invoices.manage');
+
+        try {
+            $data = $this->reconciler->reconcile($invoice)->load('lines')->toData();
+        } catch (InvalidInvoice $exception) {
+            throw ValidationException::withMessages([
+                'invoice' => $this->errorMessage($exception->reason),
+            ]);
+        }
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json(['invoice' => $this->serialize($data, app()->getLocale())]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing::invoicing.reconciled')]);
+
+        return redirect()->route('invoicing.index');
+    }
+
     public function modification(StoreInvoiceRequest $request, Invoice $invoice): RedirectResponse|JsonResponse
     {
         Gate::authorize('invoicing.invoices.manage');
@@ -398,6 +421,7 @@ final readonly class InvoiceController
             'original_not_issued' => __('invoicing::invoicing.errors.original_not_issued'),
             'missing_seller_profile' => __('invoicing::invoicing.errors.missing_seller_profile'),
             'provider_unavailable' => __('invoicing::invoicing.errors.provider_unavailable'),
+            'not_uncertain' => __('invoicing::invoicing.errors.not_uncertain'),
             'invalid_pdf' => __('invoicing::invoicing.errors.invalid_pdf'),
             'pdf_already_stored' => __('invoicing::invoicing.errors.pdf_already_stored'),
             default => __('invoicing::invoicing.errors.unknown_tenant'),

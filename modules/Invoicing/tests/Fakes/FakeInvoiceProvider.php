@@ -64,6 +64,14 @@ final class FakeInvoiceProvider implements InvoiceProvider
         return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null);
     }
 
+    public function reconcile(
+        InvoiceData $invoice,
+        InvoiceProviderCredentials $credentials,
+        string $operationKey,
+    ): InvoiceProviderResult {
+        return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null);
+    }
+
     public function testConnection(InvoiceProviderCredentials $credentials): bool
     {
         return true;

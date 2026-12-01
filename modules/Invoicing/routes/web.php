@@ -24,6 +24,9 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
         Route::post('{invoice}/issue', [InvoiceController::class, 'issue'])
             ->whereNumber('invoice')
             ->name('issue');
+        Route::post('{invoice}/reconcile', [InvoiceController::class, 'reconcile'])
+            ->whereNumber('invoice')
+            ->name('reconcile');
         Route::post('{invoice}/modifications', [InvoiceController::class, 'modification'])
             ->whereNumber('invoice')
             ->name('modification');

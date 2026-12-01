@@ -10,6 +10,7 @@ return [
     'updated' => 'Invoice #:id updated.',
     'deleted' => 'Invoice #:id deleted.',
     'issued' => 'Invoice :number issued.',
+    'reconciled' => 'The provider status has been checked.',
     'issue_confirm' => 'Issue invoice :number? An issued invoice cannot be edited.',
     'storno_confirm' => 'Create a storno draft for invoice :number?',
     'empty' => 'There are no draft invoices yet.',
@@ -47,6 +48,7 @@ return [
         'delete' => 'Delete',
         'pdf' => 'View PDF',
         'issue' => 'Issue invoice',
+        'reconcile' => 'Check provider status',
         'create_modification' => 'Create modification draft',
         'modification' => 'Modify',
         'modification_of' => 'Modification of invoice #:id',
@@ -73,5 +75,6 @@ return [
         'pdf_already_stored' => 'A PDF is already stored for this invoice.',
         'missing_seller_profile' => 'A complete seller billing profile is required to issue an invoice.',
         'provider_unavailable' => 'No invoice provider is configured for this workspace.',
+        'not_uncertain' => 'Only invoices with an uncertain status can be reconciled.',
     ],
 ];

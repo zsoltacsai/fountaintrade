@@ -62,4 +62,9 @@ final class InvalidInvoice extends RuntimeException
     {
         return new self('original_not_issued');
     }
+
+    public static function notUncertain(): self
+    {
+        return new self('not_uncertain');
+    }
 }

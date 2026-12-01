@@ -48,6 +48,11 @@ final class InvoiceProviderLifecycleTest extends TestCase
         $this->assertSame($operationKey, $invoice->operation_key);
         $this->assertSame(0, DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->count());
 
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.reconcile', ['invoice' => $invoice->id]))
+            ->assertOk()
+            ->assertJsonPath('invoice.status', 'uncertain');
+
         $recorder = $this->app->make(RecordInvoiceProviderResult::class);
         $result = new InvoiceProviderResult(InvoiceStatus::Issued, 'provider-123', 'FAKE-2026-001');
         $recorder->record($invoice->id, $operationKey, $result);

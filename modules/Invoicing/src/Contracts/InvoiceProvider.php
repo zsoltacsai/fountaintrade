@@ -39,6 +39,12 @@ interface InvoiceProvider
         string $operationKey,
     ): InvoiceProviderResult;
 
+    public function reconcile(
+        InvoiceData $invoice,
+        InvoiceProviderCredentials $credentials,
+        string $operationKey,
+    ): InvoiceProviderResult;
+
     public function testConnection(InvoiceProviderCredentials $credentials): bool;
 
     public function fetchPdf(string $providerInvoiceId, InvoiceProviderCredentials $credentials): ?string;

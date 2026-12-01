@@ -17,7 +17,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - Piszkozat életciklus: létrehozás, lista, szerkesztés, törlés; kiállítás után a bizonylat nem szerkeszthető vagy törölhető.
 - Kiállítás: provider nélkül csak local/testing fejlesztői számozás; aktív provider esetén műveletet előbb `uncertain`-ként foglal, majd külső hívást tranzakción kívül végez. Ismeretlen válasz esetén nincs automatikus újraküldés.
 - Módosító piszkozat kiállított számlához kapcsolható; sztornó piszkozat az eredeti összegek és sorok pontos negatívjával készül, egy eredeti számlához legfeljebb egy sztornó.
-- `Contracts\InvoiceProvider`: szinkron/async issue, enqueue, módosítás, sztornó, kapcsolatpróba és PDF-lekérés felülete.
+- `Contracts\InvoiceProvider`: szinkron/async issue, enqueue, módosítás, sztornó, bizonytalan művelet lekérdezése, kapcsolatpróba és PDF-lekérés felülete.
 - `Contracts\InvoiceProviderRegistry` és `InvoiceProviderSettingsDirectory`: adaptermodul-konfigurációból provider-feloldás, bérlőnként egy aktív provider, provider-kódonkénti titkos hitelesítőadatok. Provider beállítás olvasása: `GET /app/invoicing/provider`; mentés/kiválasztás: `PUT /app/invoicing/provider`.
 - Hitelesítőadat csak a `InvoiceProviderCredentials::secret()` metódussal olvasható; az objektum JSON/debug kimenete maszkolt, szerializálása hibát dob. A provider-választás `invoicing.provider.selected` auditot ír, titok nélkül.
 - Az `invoice-provider` képességet csak adapter-modul deklarálja; az Invoicing mag nem provider.
@@ -81,7 +81,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 ## Nyitott feladatok
 
 - A provider PDF letöltésének összekötése az `InvoicePdfArchive`-val és helyi saját-PDF renderer (országkészültség szerinti bekapcsolással); az archiváló már privát S3-ba ír és tenant-szűrt végponton szolgál ki.
-- Provider-beállítási tároló és választó API elkészült; a szinkron küldés, az async enqueue és az eredmény-visszaírás be van kötve. Az adapter saját egyeztető feladata és az operátori bizonytalan állapot felület még hátra van.
+- Provider-beállítási tároló és választó API elkészült; a szinkron küldés, az async enqueue és az eredmény-visszaírás be van kötve. Az `uncertain` státusz kézi egyeztető gombot kapott; az adapter saját szolgáltatói lekérdezése még nincs kész.
 - Devizás árfolyam és NAV-adatok.
 - Számlázó szolgáltatók (Számlázz.hu, Billingo, NAV Online Számla) külön modulokban; a mag egy aktív szolgáltatót enged bérlőnként.
 - A vevő kiválasztása a Customers szerződésből és a snapshot frissítésének szabálya (jelenleg kézi vevőadatok).
@@ -98,7 +98,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 Újabb bejegyzés kerüljön felülre.
 
 ### 2026-12-01, Codex, provideres kiállítási állapotgép
-- Készült: aktív providerrel szinkron issue/módosítás/sztornó küldés, külső hívás előtt `uncertain` foglalás, async eredmény tenant-scope-olt visszaírója és opcionális privát PDF-archiválás; regressziós teszt az idempotens eredmény-visszaírásra.
+- Készült: aktív providerrel szinkron issue/módosítás/sztornó küldés, külső hívás előtt `uncertain` foglalás, async eredmény tenant-scope-olt visszaírója, opcionális privát PDF-archiválás és kezelői reconcile gomb/útvonal; regressziós teszt a bizonytalan státusz egyeztetésére és az idempotens lezárásra.
 - Kipróbálva: `npm run check` és `git diff --check` zöld. PHPUnit és migráció nem futott: host PHP/Composer nincs, Docker socket tiltott.
 - Következő: a PR CI-jában ellenőrizni a PHP-teszteket és statikus elemzést; utána bizonytalan állapot kezelő UI, PDF-renderer és valós provider adapterek.
 

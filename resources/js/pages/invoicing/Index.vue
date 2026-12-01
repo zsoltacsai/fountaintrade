@@ -284,6 +284,18 @@ const issueInvoice = (invoice: Invoice): void => {
         { preserveScroll: true },
     );
 };
+
+const reconcileInvoice = (invoice: Invoice): void => {
+    if (invoice.status !== 'uncertain') {
+        return;
+    }
+
+    router.post(
+        `/app/invoicing/${invoice.id}/reconcile`,
+        {},
+        { preserveScroll: true },
+    );
+};
 </script>
 
 <template>
@@ -797,6 +809,19 @@ const issueInvoice = (invoice: Invoice): void => {
                                     </a>
                                 </Button>
                                 <template v-if="canManage">
+                                    <Button
+                                        v-if="invoice.status === 'uncertain'"
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="reconcileInvoice(invoice)"
+                                    >
+                                        {{
+                                            t(
+                                                'invoicing::invoicing.form.reconcile',
+                                            )
+                                        }}
+                                    </Button>
                                     <Button
                                         v-if="invoice.status === 'draft'"
                                         type="button"

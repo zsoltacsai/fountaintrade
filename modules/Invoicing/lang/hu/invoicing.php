@@ -10,6 +10,7 @@ return [
     'updated' => 'A(z) #:id számla módosítva.',
     'deleted' => 'A(z) #:id számla törölve.',
     'issued' => 'A(z) :number számla kiállítva.',
+    'reconciled' => 'A szolgáltatói státusz lekérdezése megtörtént.',
     'issue_confirm' => 'Kiállítod a(z) :number számú számlát? A kiállított számla nem szerkeszthető.',
     'storno_confirm' => 'Készítesz sztornó piszkozatot a(z) :number számú számlához?',
     'empty' => 'Még nincs piszkozat-számla.',
@@ -47,6 +48,7 @@ return [
         'delete' => 'Törlés',
         'pdf' => 'PDF',
         'issue' => 'Számla kiállítása',
+        'reconcile' => 'Státusz egyeztetése',
         'create_modification' => 'Módosító piszkozat létrehozása',
         'modification' => 'Módosítás',
         'modification_of' => 'Módosítás – eredeti számla #:id',
@@ -73,5 +75,6 @@ return [
         'pdf_already_stored' => 'Ehhez a számlához már tartozik egy PDF.',
         'missing_seller_profile' => 'A számla kiállításához teljes eladói számlázási profil szükséges.',
         'provider_unavailable' => 'Ehhez a munkaterülethez nincs számlázó szolgáltató beállítva.',
+        'not_uncertain' => 'Csak bizonytalan státuszú számla egyeztethető.',
     ],
 ];
