@@ -12,6 +12,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Events\InvoiceIssued;
 use FountainTrade\Invoicing\Models\Invoice;
@@ -137,7 +138,7 @@ final readonly class IssueInvoice
             throw InvalidInvoice::providerUnavailable();
         }
 
-        $operation = match ($invoice->invoice_type->value) {
+        $operation = match (($invoice->invoice_type ?? InvoiceType::Normal)->value) {
             'modification' => InvoiceOperation::Modification,
             'storno' => InvoiceOperation::Storno,
             default => InvoiceOperation::Issue,
