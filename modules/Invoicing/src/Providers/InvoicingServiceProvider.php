@@ -7,6 +7,7 @@ namespace FountainTrade\Invoicing\Providers;
 use FountainTrade\Invoicing\Contracts\InvoiceDirectory;
 use FountainTrade\Invoicing\Events\InvoiceDeleted;
 use FountainTrade\Invoicing\Events\InvoiceDrafted;
+use FountainTrade\Invoicing\Events\InvoiceIssued;
 use FountainTrade\Invoicing\Events\InvoiceUpdated;
 use FountainTrade\Invoicing\Invoices\EloquentInvoiceDirectory;
 use FountainTrade\Invoicing\Listeners\RecordInvoiceAudit;
@@ -28,6 +29,7 @@ final class InvoicingServiceProvider extends ServiceProvider
 
         Event::listen([
             InvoiceDrafted::class,
+            InvoiceIssued::class,
             InvoiceUpdated::class,
             InvoiceDeleted::class,
         ], RecordInvoiceAudit::class);

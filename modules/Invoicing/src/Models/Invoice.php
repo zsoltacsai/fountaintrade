@@ -28,6 +28,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $net_total
  * @property int $vat_total
  * @property int $gross_total
+ * @property string|null $invoice_number
+ * @property InvoiceType|null $invoice_type
+ * @property CarbonImmutable|null $issued_at
+ * @property int|null $original_invoice_id
+ * @property string|null $provider_code
+ * @property string|null $provider_invoice_id
+ * @property string|null $pdf_path
  * @property string|null $note
  * @property int|null $actor_id
  * @property CarbonImmutable $created_at
@@ -48,6 +55,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'gross_total',
     'note',
     'actor_id',
+    'invoice_number',
+    'invoice_type',
+    'issued_at',
+    'original_invoice_id',
+    'provider_code',
+    'provider_invoice_id',
+    'pdf_path',
 ])]
 final class Invoice extends Model
 {
@@ -65,6 +79,9 @@ final class Invoice extends Model
             'net_total' => 'integer',
             'vat_total' => 'integer',
             'gross_total' => 'integer',
+            'invoice_type' => InvoiceType::class,
+            'issued_at' => 'immutable_datetime',
+            'original_invoice_id' => 'integer',
         ];
     }
 
@@ -99,6 +116,13 @@ final class Invoice extends Model
             lines: array_values($this->lines
                 ->map(static fn (InvoiceLine $line): InvoiceLineData => $line->toData())
                 ->all()),
+            invoiceNumber: $this->invoice_number,
+            type: $this->invoice_type ?? InvoiceType::Normal,
+            issuedAt: $this->issued_at?->toImmutable(),
+            originalInvoiceId: $this->original_invoice_id,
+            providerCode: $this->provider_code,
+            providerInvoiceId: $this->provider_invoice_id,
+            pdfPath: $this->pdf_path,
         );
     }
 }

@@ -4,20 +4,23 @@ declare(strict_types=1);
 
 return [
     'nav' => 'Invoices',
-    'title' => 'Draft invoices',
-    'description' => 'Tenant-scoped draft invoices with a frozen buyer snapshot.',
+    'title' => 'Invoices',
+    'description' => 'Draft and issued invoices with a frozen buyer snapshot.',
     'drafted' => 'Invoice #:id drafted.',
     'updated' => 'Invoice #:id updated.',
     'deleted' => 'Invoice #:id deleted.',
+    'issued' => 'Invoice :number issued.',
+    'issue_confirm' => 'Issue invoice :number? An issued invoice cannot be edited.',
+    'storno_confirm' => 'Create a storno draft for invoice :number?',
     'empty' => 'There are no draft invoices yet.',
     'delete_confirm' => 'Delete draft invoice #:id?',
     'help' => [
         'nav' => 'Invoicing help',
         'title' => 'Invoicing help',
-        'intro' => 'This screen manages draft invoices. A draft is not an issued invoice: there is no invoice number, no numbering series and no PDF yet.',
+        'intro' => 'This screen manages draft and issued invoices. A draft is not an issued invoice and does not have an invoice number.',
         'buyer' => 'The buyer data (name, tax number, country, postal code, city, address) is copied onto the invoice as a snapshot. Editing the invoice later does not touch any other record.',
         'lines' => 'Each line has a description, a quantity, a net unit price and a VAT rate. The net, VAT and gross amounts are calculated by the central VAT calculator in the workspace currency.',
-        'permissions' => 'The Owner and the Manager can manage drafts. Issuing, numbering, providers and PDF generation come in later slices.',
+        'permissions' => 'The Owner and Manager can manage and issue invoices. The Accountant can read invoices only.',
     ],
     'form' => [
         'buyer_name' => 'Buyer name',
@@ -42,6 +45,11 @@ return [
         'cancel' => 'Cancel',
         'edit' => 'Edit',
         'delete' => 'Delete',
+        'issue' => 'Issue invoice',
+        'create_modification' => 'Create modification draft',
+        'modification' => 'Modify',
+        'modification_of' => 'Modification of invoice #:id',
+        'storno' => 'Storno draft',
     ],
     'totals' => [
         'net' => 'Net',
@@ -50,10 +58,15 @@ return [
     ],
     'statuses' => [
         'draft' => 'Draft',
+        'issued' => 'Issued',
+        'uncertain' => 'Uncertain',
     ],
     'errors' => [
         'empty_lines' => 'Add at least one line.',
         'invalid_line' => 'A line is invalid: check the description, the quantity and the unit price.',
         'unknown_tenant' => 'The workspace could not be resolved.',
+        'already_issued' => 'An issued invoice cannot be edited or deleted.',
+        'operation_key_conflict' => 'The operation key is invalid or already belongs to another invoice.',
+        'original_not_issued' => 'A modification or storno requires an issued original invoice.',
     ],
 ];

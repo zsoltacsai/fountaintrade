@@ -71,6 +71,147 @@ final class InvoiceManagementTest extends TestCase
         ]);
     }
 
+    public function test_a_manager_can_issue_a_draft_once_and_the_number_is_audited(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload());
+        $invoice = Invoice::withoutTenantScope()->firstOrFail();
+        $operationKey = 'invoice-issue-'.bin2hex(random_bytes(12));
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => $operationKey])
+            ->assertOk()
+            ->assertJsonPath('invoice.status', 'issued')
+            ->assertJsonPath('invoice.invoice_type', 'normal')
+            ->assertJsonPath('invoice.invoice_number', sprintf('FT-%d-%s-000001', $tenantId, now()->format('Y')));
+
+        $invoice->refresh();
+
+        $this->assertSame('issued', $invoice->status->value);
+        $this->assertNotNull($invoice->issued_at);
+        $this->assertSame(1, DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->value('last_number'));
+        $this->assertDatabaseHas('core_audit_logs', [
+            'action' => 'invoicing.invoice.issued',
+            'tenant_id' => $tenantId,
+            'subject_id' => $invoice->id,
+        ]);
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => $operationKey])
+            ->assertOk()
+            ->assertJsonPath('invoice.invoice_number', $invoice->invoice_number);
+
+        $this->assertSame(1, DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->value('last_number'));
+    }
+
+    public function test_each_invoice_number_series_is_tenant_scoped_and_increments_atomically(): void
+    {
+        [$tenantA, $managerA] = $this->tenantWithMember(SystemRole::Manager);
+        [$tenantB, $managerB] = $this->tenantWithMember(SystemRole::Manager);
+
+        $this->actAsTenant($tenantA);
+        $this->actingAs($managerA)->post(route('invoicing.store'), $this->invoicePayload());
+        $firstA = Invoice::withoutTenantScope()->where('tenant_id', $tenantA)->firstOrFail();
+        $this->actingAs($managerA)->postJson(route('invoicing.issue', ['invoice' => $firstA->id]), [
+            'operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12)),
+        ])->assertOk()->assertJsonPath('invoice.invoice_number', sprintf('FT-%d-%s-000001', $tenantA, now()->format('Y')));
+
+        $this->actingAs($managerA)->post(route('invoicing.store'), $this->invoicePayload());
+        $secondA = Invoice::withoutTenantScope()->where('tenant_id', $tenantA)->orderByDesc('id')->firstOrFail();
+        $this->actingAs($managerA)->postJson(route('invoicing.issue', ['invoice' => $secondA->id]), [
+            'operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12)),
+        ])->assertOk()->assertJsonPath('invoice.invoice_number', sprintf('FT-%d-%s-000002', $tenantA, now()->format('Y')));
+
+        $this->actAsTenant($tenantB);
+        $this->actingAs($managerB)->post(route('invoicing.store'), $this->invoicePayload());
+        $firstB = Invoice::withoutTenantScope()->where('tenant_id', $tenantB)->firstOrFail();
+        $this->actingAs($managerB)->postJson(route('invoicing.issue', ['invoice' => $firstB->id]), [
+            'operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12)),
+        ])->assertOk()->assertJsonPath('invoice.invoice_number', sprintf('FT-%d-%s-000001', $tenantB, now()->format('Y')));
+    }
+
+    public function test_a_modification_draft_keeps_its_original_invoice_link(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload());
+        $original = Invoice::withoutTenantScope()->firstOrFail();
+        $this->actingAs($manager)->postJson(route('invoicing.issue', ['invoice' => $original->id]), [
+            'operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12)),
+        ])->assertOk();
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.modification', ['invoice' => $original->id]), $this->invoicePayload([
+                'note' => 'Price correction',
+                'lines' => [[
+                    'description' => 'Consulting',
+                    'quantity' => '1',
+                    'unit_price' => '1200',
+                    'vat_rate_bp' => 2700,
+                ]],
+            ]))
+            ->assertCreated()
+            ->assertJsonPath('invoice.status', 'draft')
+            ->assertJsonPath('invoice.invoice_type', 'modification')
+            ->assertJsonPath('invoice.original_invoice_id', $original->id)
+            ->assertJsonPath('invoice.gross_total', 1524);
+    }
+
+    public function test_a_storno_draft_reverses_the_issued_invoice_and_cannot_be_duplicated(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload());
+        $original = Invoice::withoutTenantScope()->firstOrFail();
+        $this->actingAs($manager)->postJson(route('invoicing.issue', ['invoice' => $original->id]), [
+            'operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12)),
+        ])->assertOk();
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.storno', ['invoice' => $original->id]))
+            ->assertCreated()
+            ->assertJsonPath('invoice.status', 'draft')
+            ->assertJsonPath('invoice.invoice_type', 'storno')
+            ->assertJsonPath('invoice.original_invoice_id', $original->id)
+            ->assertJsonPath('invoice.net_total', -1000)
+            ->assertJsonPath('invoice.vat_total', -270)
+            ->assertJsonPath('invoice.gross_total', -1270);
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.storno', ['invoice' => $original->id]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('invoice');
+    }
+
+    public function test_an_issued_invoice_cannot_be_updated_or_deleted(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload());
+        $invoice = Invoice::withoutTenantScope()->firstOrFail();
+
+        $this->actingAs($manager)->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), [
+            'operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12)),
+        ])->assertOk();
+
+        $this->actingAs($manager)
+            ->putJson(route('invoicing.update', ['invoice' => $invoice->id]), $this->invoicePayload())
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('invoice');
+
+        $this->actingAs($manager)
+            ->deleteJson(route('invoicing.destroy', ['invoice' => $invoice->id]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('invoice');
+
+        $this->assertDatabaseHas('invoicing_invoices', [
+            'tenant_id' => $tenantId,
+            'id' => $invoice->id,
+            'status' => 'issued',
+        ]);
+    }
+
     public function test_updating_replaces_the_lines_and_totals_and_is_audited(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);

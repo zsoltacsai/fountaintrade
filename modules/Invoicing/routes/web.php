@@ -14,6 +14,15 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
             ->name('index');
         Route::post('/', [InvoiceController::class, 'store'])
             ->name('store');
+        Route::post('{invoice}/issue', [InvoiceController::class, 'issue'])
+            ->whereNumber('invoice')
+            ->name('issue');
+        Route::post('{invoice}/modifications', [InvoiceController::class, 'modification'])
+            ->whereNumber('invoice')
+            ->name('modification');
+        Route::post('{invoice}/storno', [InvoiceController::class, 'storno'])
+            ->whereNumber('invoice')
+            ->name('storno');
         Route::put('{invoice}', [InvoiceController::class, 'update'])
             ->whereNumber('invoice')
             ->name('update');

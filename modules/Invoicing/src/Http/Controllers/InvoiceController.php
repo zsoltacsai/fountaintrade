@@ -12,9 +12,11 @@ use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
+use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\Invoicing\Http\Requests\StoreInvoiceRequest;
 use FountainTrade\Invoicing\Http\Requests\UpdateInvoiceRequest;
 use FountainTrade\Invoicing\Invoices\DraftInvoices;
+use FountainTrade\Invoicing\Invoices\IssueInvoice;
 use FountainTrade\Invoicing\Models\Invoice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -31,6 +33,7 @@ final readonly class InvoiceController
         private TenantDirectory $tenants,
         private InvoiceDirectory $directory,
         private DraftInvoices $invoices,
+        private IssueInvoice $issuer,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -123,7 +126,13 @@ final readonly class InvoiceController
         Gate::authorize('invoicing.invoices.manage');
 
         $id = $invoice->id;
-        $this->invoices->delete($invoice, $this->actorId($request));
+        try {
+            $this->invoices->delete($invoice, $this->actorId($request));
+        } catch (InvalidInvoice $exception) {
+            throw ValidationException::withMessages([
+                'invoice' => $this->errorMessage($exception->reason),
+            ]);
+        }
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json(['deleted' => true]);
@@ -134,8 +143,85 @@ final readonly class InvoiceController
         return redirect()->route('invoicing.index');
     }
 
+    public function issue(Request $request, Invoice $invoice): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('invoicing.invoices.manage');
+
+        $validated = $request->validate([
+            'operation_key' => ['required', 'string', 'min:16', 'max:128', 'regex:/^[A-Za-z0-9._:-]+$/'],
+        ]);
+
+        try {
+            $data = $this->issuer->issue($invoice, $validated['operation_key'], $this->actorId($request));
+        } catch (InvalidInvoice $exception) {
+            throw ValidationException::withMessages([
+                'invoice' => $this->errorMessage($exception->reason),
+            ]);
+        }
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json(['invoice' => $this->serialize($data, app()->getLocale())]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing::invoicing.issued', ['number' => $data->invoiceNumber])]);
+
+        return redirect()->route('invoicing.index');
+    }
+
+    public function modification(StoreInvoiceRequest $request, Invoice $invoice): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('invoicing.invoices.manage');
+
+        /** @var array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, note?: string|null, lines: list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int}>} $validated */
+        $validated = $request->validated();
+
+        try {
+            $data = $this->invoices->create(
+                buyer: $validated,
+                lines: $validated['lines'],
+                note: $validated['note'] ?? null,
+                actorId: $this->actorId($request),
+                type: InvoiceType::Modification,
+                originalInvoiceId: $invoice->id,
+            );
+        } catch (InvalidInvoice $exception) {
+            throw ValidationException::withMessages([
+                $this->errorField($exception->reason) => $this->errorMessage($exception->reason),
+            ]);
+        }
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json(['invoice' => $this->serialize($data, app()->getLocale())], 201);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing::invoicing.drafted', ['id' => $data->id])]);
+
+        return redirect()->route('invoicing.index');
+    }
+
+    public function storno(Request $request, Invoice $invoice): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('invoicing.invoices.manage');
+
+        try {
+            $data = $this->invoices->createStorno($invoice, $this->actorId($request));
+        } catch (InvalidInvoice $exception) {
+            throw ValidationException::withMessages([
+                'invoice' => $this->errorMessage($exception->reason),
+            ]);
+        }
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json(['invoice' => $this->serialize($data, app()->getLocale())], 201);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing::invoicing.drafted', ['id' => $data->id])]);
+
+        return redirect()->route('invoicing.index');
+    }
+
     /**
-     * @return array{id: int, status: string, status_label: string, buyer_name: string, buyer_tax_number: string|null, buyer_country_code: string, buyer_postal_code: string|null, buyer_city: string|null, buyer_address_line: string|null, currency: string, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string, note: string|null, created_at: string, lines: list<array{id: int, description: string, quantity: string, unit_price_net: int, unit_price_net_formatted: string, vat_rate_bp: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string}>}
+     * @return array{id: int, status: string, status_label: string, invoice_number: string|null, invoice_type: string, issued_at: string|null, original_invoice_id: int|null, provider_code: string|null, provider_invoice_id: string|null, pdf_path: string|null, buyer_name: string, buyer_tax_number: string|null, buyer_country_code: string, buyer_postal_code: string|null, buyer_city: string|null, buyer_address_line: string|null, currency: string, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string, note: string|null, created_at: string, lines: list<array{id: int, description: string, quantity: string, unit_price_net: int, unit_price_net_major: string, unit_price_net_formatted: string, vat_rate_bp: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string}>}
      */
     private function serialize(InvoiceData $invoice, string $locale): array
     {
@@ -145,6 +231,13 @@ final readonly class InvoiceController
             'id' => $invoice->id,
             'status' => $invoice->status->value,
             'status_label' => $invoice->status->label(),
+            'invoice_number' => $invoice->invoiceNumber,
+            'invoice_type' => $invoice->type->value,
+            'issued_at' => $invoice->issuedAt?->toIso8601String(),
+            'original_invoice_id' => $invoice->originalInvoiceId,
+            'provider_code' => $invoice->providerCode,
+            'provider_invoice_id' => $invoice->providerInvoiceId,
+            'pdf_path' => $invoice->pdfPath,
             'buyer_name' => $invoice->buyerName,
             'buyer_tax_number' => $invoice->buyerTaxNumber,
             'buyer_country_code' => $invoice->buyerCountryCode,
@@ -165,6 +258,7 @@ final readonly class InvoiceController
                 'description' => $line->description,
                 'quantity' => $line->quantity,
                 'unit_price_net' => $line->unitPriceNet,
+                'unit_price_net_major' => Money::ofMinor($line->unitPriceNet, $invoice->currencyCode)->majorAmount(),
                 'unit_price_net_formatted' => Money::ofMinor($line->unitPriceNet, $invoice->currencyCode)->format($locale),
                 'vat_rate_bp' => $line->vatRateBasisPoints,
                 'net_total' => $line->netTotal,
@@ -198,6 +292,9 @@ final readonly class InvoiceController
         return match ($reason) {
             'empty_lines' => __('invoicing::invoicing.errors.empty_lines'),
             'invalid_line' => __('invoicing::invoicing.errors.invalid_line'),
+            'already_issued' => __('invoicing::invoicing.errors.already_issued'),
+            'operation_key_conflict' => __('invoicing::invoicing.errors.operation_key_conflict'),
+            'original_not_issued' => __('invoicing::invoicing.errors.original_not_issued'),
             default => __('invoicing::invoicing.errors.unknown_tenant'),
         };
     }

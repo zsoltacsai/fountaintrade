@@ -9,17 +9,20 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 
 ## Cél
 
-A számlázás magja: vevő-pillanatképpel rendelkező piszkozat-számlák és tételek. A kiállított számla, a számlaszám-sorozat, a NAV/Számlázz.hu/Billingo szolgáltatók, a PDF, a sztornó/módosítás és a devizás árfolyam későbbi szeletek.
+A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállított számlák, tenant-szintű számozás, módosító/sztornó dokumentumok és provider-szerződés. A külső számlázó-modulok, NAV-adatszolgáltatás és PDF-renderer külön szeletek.
 
 ## Jelenlegi állapot (2.0.0, fejlesztés alatt)
 
 - `invoicing_invoices` / `invoicing_invoice_lines` táblák; `Invoice` / `InvoiceLine` a `BelongsToTenant` traittal.
-- Piszkozat életciklus: létrehozás, lista, szerkesztés, törlés; a státusz kizárólag `draft`.
+- Piszkozat életciklus: létrehozás, lista, szerkesztés, törlés; kiállítás után a bizonylat nem szerkeszthető vagy törölhető.
+- Kiállítás: idempotens `operation_key`, tenant/év szerinti számsor `lockForUpdate()`-tal, `issued` státusz és `InvoiceIssued` audit-esemény.
+- Módosító piszkozat kiállított számlához kapcsolható; sztornó piszkozat az eredeti összegek és sorok pontos negatívjával készül, egy eredeti számlához legfeljebb egy sztornó.
+- `Contracts\InvoiceProvider`: szinkron/async issue, enqueue, módosítás, sztornó, kapcsolatpróba és PDF-lekérés felülete.
 - A vevő adatai (név, adószám, ország, irányítószám, város, cím) a számlára másolt **pillanatkép**; a modul nem függ a Customers modelltől.
 - Az összegek a bérlő pénznemében, a Core `VatCalculator`-ral; a tétel nettó egységár + mennyiség + ÁFA-kulcs.
-- `/app/invoicing` oldal és `/app/invoicing/help` súgó, en/hu; JSON-válasz is.
-- `Invoicing\Events\InvoiceDrafted` / `InvoiceUpdated` / `InvoiceDeleted` és `RecordInvoiceAudit`.
-- Nincs feature flag: a Tulajdonos/Vezető számára teljes piszkozat-szelet.
+- `/app/invoicing` oldal (kiállítás, módosító- és sztornópiszkozat) és `/app/invoicing/help` súgó, en/hu; JSON-válasz is.
+- `Invoicing\Events\InvoiceDrafted` / `InvoiceUpdated` / `InvoiceDeleted` / `InvoiceIssued` és `RecordInvoiceAudit`.
+- A Könyvelőnek `invoicing.invoices.view` olvasási jogosultsága van; kezelési és kiállítási joga nincs. Nincs feature flag.
 
 ## Elfogadási feltételek
 
@@ -38,7 +41,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat-számlák és 
 ## Nyilvános szerződések
 
 - `Contracts\InvoiceDirectory`: `find(id): ?InvoiceData`, `recent(limit = 20): list<InvoiceData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<InvoiceData>` (zárt időszak, `created_at` szerint); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
-- `Contracts\InvoiceData`, `InvoiceLineData`, `InvoiceStatus` (`Draft`).
+- `Contracts\InvoiceData`, `InvoiceLineData`, `InvoiceStatus` (`Draft`, `Issued`, `Uncertain`), `InvoiceType` (`Normal`, `Modification`, `Storno`), `InvoiceProvider`.
 
 ## Kiadott események
 
@@ -46,33 +49,41 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat-számlák és 
 
 ## Figyelt események
 
-- A saját három eseményét a `RecordInvoiceAudit` naplózza (`invoicing.invoice.drafted` / `.updated` / `.deleted`, subject `invoicing_invoice`).
+- A saját négy eseményét a `RecordInvoiceAudit` naplózza (`invoicing.invoice.drafted` / `.updated` / `.deleted` / `.issued`, subject `invoicing_invoice`).
 
 ## Táblák
 
-- `invoicing_invoices` (`tenant_id`, `status`, vevő-pillanatkép mezők, `currency_code`, net/vat/gross, `note`, `actor_id`, időbélyegek; egyedi `(tenant_id, id)`, index `(tenant_id, created_at, id)`).
+- `invoicing_invoices` (`tenant_id`, `status`, invoice number/type, issue time, original invoice link, provider/PDF references, idempotency key, vevő-pillanatkép, `currency_code`, net/vat/gross, `note`, `actor_id`; unique `(tenant_id, invoice_number)` és `(tenant_id, operation_key)`).
+- `invoicing_number_series` (`tenant_id`, `series_year`, `prefix`, `last_number`; unique `(tenant_id, series_year)`).
 - `invoicing_invoice_lines` (`tenant_id`, `invoice_id`, `description`, `quantity` `decimal(12,3)`, `unit_price_net`, `vat_rate_basis_points`, net/vat/gross; kompozit FK a számlára, cascade).
 
 ## Jogosultságok
 
-- `invoicing.invoices.view` és `invoicing.invoices.manage` (Tulajdonos, Vezető); a mátrix a `docs/permissions.md` `## invoicing` szakaszában. A Könyvelő olvasási joga a riportok/számlázási szelettel jön.
+- `invoicing.invoices.view` (Tulajdonos, Vezető, Könyvelő) és `invoicing.invoices.manage` (Tulajdonos, Vezető); a mátrix a `docs/permissions.md` `## invoicing` szakaszában.
 
 ## Nyitott feladatok
 
-- Kiállított számla, számlaszám-sorozat (bérlőnként, hézagmentes), PDF, sztornó/módosító, devizás árfolyam és NAV-adatok.
+- PDF-renderer és objektumtárba mentés; a jelenlegi kód még nem generál vagy tárol PDF-et.
+- Eladói pillanatképhez a Core `TenantDetail` szerződés teljes céges cím-, adózási és számlázási adatai szükségesek; a mostani szerződés ehhez hiányos.
+- Devizás árfolyam és NAV-adatok.
 - Számlázó szolgáltatók (Számlázz.hu, Billingo, NAV Online Számla) külön modulokban; a mag egy aktív szolgáltatót enged bérlőnként.
 - A vevő kiválasztása a Customers szerződésből és a snapshot frissítésének szabálya (jelenleg kézi vevőadatok).
 - A piszkozat és a POS-eladás összekötése; most a modul független.
 - Lapozás és keresés a számlalistán; most 20 piszkozat.
-- A Könyvelő olvasási joga (a Core-alapvonal frissítésével).
+- Egyidejű, külön adatbázis-kapcsolatokon futó kiállítási terheléspróba.
 
 ## Szerződés-igények
 
-- **Architekt:** a kiállítás/számozás szelethez a `InvoiceData` és az események bővítése (számlaszám, kiállítás dátuma, szolgáltató, PDF-hivatkozás).
+- **Architekt:** a `TenantDetail`/tenant-profil szerződés bővítése a teljes, kiállításkori eladói pillanatképhez.
 
 ## Átadási napló
 
 Újabb bejegyzés kerüljön felülre.
+
+### 2026-12-01, Codex, kiállítási mag (Day 8)
+- Készült: tenant/év zárolt számozás és idempotens issue művelet; módosító/sztornó piszkozat; `InvoiceProvider` szerződés; Könyvelői olvasási jogosultság; UI, fordítások, migráció és tesztek.
+- Kipróbálva: `npm run check` zöld, `git diff --check` zöld. PHP/Composer és Docker jogosultság híján a PHPUnit, migráció, build Wayfinder-része és típusellenőrzés nem zárható le; részletek a központi átadási naplóban.
+- Nyitott: Architekt-review a nyilvános szerződésre; teljes kiállítói snapshot mezők Core-ban; PDF és szolgáltató nincs implementálva; módosító tartalom szolgáltatói adaptertől függ.
 
 ### 2026-12-01, Claude, piszkozat-számla mag (Day 5)
 - Készült: a modul, a két tábla, a `InvoiceDirectory`/DTO-k, a `DraftInvoices` szolgáltatás, a CRUD oldal és súgó, a három esemény és audit, a jogosultságok és a tesztek.

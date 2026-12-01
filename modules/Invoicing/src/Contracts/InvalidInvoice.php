@@ -27,4 +27,19 @@ final class InvalidInvoice extends RuntimeException
     {
         return new self('invalid_line');
     }
+
+    public static function alreadyIssued(): self
+    {
+        return new self('already_issued');
+    }
+
+    public static function operationKeyConflict(): self
+    {
+        return new self('operation_key_conflict');
+    }
+
+    public static function originalNotIssued(): self
+    {
+        return new self('original_not_issued');
+    }
 }

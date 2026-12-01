@@ -71,7 +71,7 @@ A Pénztáros vevőhozzáférése a POS szeletével, a Könyvelő olvasási joga
 
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
 |---|---|---|---|---|---|
-| `invoicing.invoices.view` | ✓ | ✓ | – | – | piszkozat-számlák listájának és adatainak megtekintése |
+| `invoicing.invoices.view` | ✓ | ✓ | – | ✓ | számlák listájának és adatainak megtekintése |
 | `invoicing.invoices.manage` | ✓ | ✓ | – | – | piszkozat-számla létrehozása, módosítása és törlése |
 
 ## purchasing

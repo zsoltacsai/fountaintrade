@@ -12,6 +12,7 @@ use FountainTrade\Core\Contracts\Vat\VatCalculator;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\Invoicing\Events\InvoiceDeleted;
 use FountainTrade\Invoicing\Events\InvoiceDrafted;
 use FountainTrade\Invoicing\Events\InvoiceUpdated;
@@ -31,17 +32,34 @@ final readonly class DraftInvoices
      * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null}  $buyer
      * @param  list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int}>  $lines
      */
-    public function create(array $buyer, array $lines, ?string $note, ?int $actorId): InvoiceData
+    public function create(
+        array $buyer,
+        array $lines,
+        ?string $note,
+        ?int $actorId,
+        InvoiceType $type = InvoiceType::Normal,
+        ?int $originalInvoiceId = null,
+    ): InvoiceData
     {
         $currency = $this->currencyCode();
         $prepared = $this->prepareLines($lines, $currency);
         $totals = $this->totals($prepared, $currency);
         $connection = DB::connection();
 
-        $invoice = $connection->transaction(function () use ($connection, $buyer, $prepared, $totals, $currency, $note, $actorId): Invoice {
+        $invoice = $connection->transaction(function () use ($connection, $buyer, $prepared, $totals, $currency, $note, $actorId, $type, $originalInvoiceId): Invoice {
+            if ($type !== InvoiceType::Normal) {
+                $original = Invoice::query()->lockForUpdate()->find($originalInvoiceId);
+
+                if ($original === null || $original->status !== InvoiceStatus::Issued || $original->invoice_type === InvoiceType::Storno) {
+                    throw InvalidInvoice::originalNotIssued();
+                }
+            }
+
             $invoice = Invoice::query()->create([
                 ...$this->buyerAttributes($buyer),
                 'status' => InvoiceStatus::Draft,
+                'invoice_type' => $type,
+                'original_invoice_id' => $originalInvoiceId,
                 'currency_code' => $currency,
                 'net_total' => $totals['net']->minorAmount(),
                 'vat_total' => $totals['vat']->minorAmount(),
@@ -70,6 +88,75 @@ final readonly class DraftInvoices
         return $invoice->load('lines')->toData();
     }
 
+    public function createStorno(Invoice $original, ?int $actorId): InvoiceData
+    {
+        $connection = DB::connection();
+
+        $storno = $connection->transaction(function () use ($connection, $original, $actorId): Invoice {
+            $original = Invoice::query()->with('lines')->lockForUpdate()->findOrFail($original->id);
+
+            if ($original->status !== InvoiceStatus::Issued || $original->invoice_type === InvoiceType::Storno) {
+                throw InvalidInvoice::originalNotIssued();
+            }
+
+            $stornoExists = Invoice::query()
+                ->where('original_invoice_id', $original->id)
+                ->where('invoice_type', InvoiceType::Storno->value)
+                ->exists();
+
+            if ($stornoExists) {
+                throw InvalidInvoice::alreadyIssued();
+            }
+
+            $storno = Invoice::query()->create([
+                'status' => InvoiceStatus::Draft,
+                'invoice_type' => InvoiceType::Storno,
+                'original_invoice_id' => $original->id,
+                'buyer_name' => $original->buyer_name,
+                'buyer_tax_number' => $original->buyer_tax_number,
+                'buyer_country_code' => $original->buyer_country_code,
+                'buyer_postal_code' => $original->buyer_postal_code,
+                'buyer_city' => $original->buyer_city,
+                'buyer_address_line' => $original->buyer_address_line,
+                'currency_code' => $original->currency_code,
+                'net_total' => -$original->net_total,
+                'vat_total' => -$original->vat_total,
+                'gross_total' => -$original->gross_total,
+                'note' => null,
+                'actor_id' => $actorId,
+            ]);
+
+            foreach ($original->lines as $line) {
+                InvoiceLine::query()->create([
+                    'invoice_id' => $storno->id,
+                    'description' => $line->description,
+                    'quantity' => $line->quantity,
+                    'unit_price_net' => $line->unit_price_net,
+                    'vat_rate_basis_points' => $line->vat_rate_basis_points,
+                    'net_total' => -$line->net_total,
+                    'vat_total' => -$line->vat_total,
+                    'gross_total' => -$line->gross_total,
+                ]);
+            }
+
+            $connection->afterCommit(static fn () => event(new InvoiceDrafted(
+                tenantId: $storno->tenant_id,
+                invoiceId: $storno->id,
+                buyerName: $storno->buyer_name,
+                currencyCode: $storno->currency_code,
+                netTotal: $storno->net_total,
+                vatTotal: $storno->vat_total,
+                grossTotal: $storno->gross_total,
+                actorId: $actorId,
+                occurredAt: $storno->created_at->toImmutable(),
+            )));
+
+            return $storno;
+        });
+
+        return $storno->load('lines')->toData();
+    }
+
     /**
      * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null}  $buyer
      * @param  list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int}>  $lines
@@ -82,6 +169,16 @@ final readonly class DraftInvoices
         $connection = DB::connection();
 
         $connection->transaction(function () use ($connection, $invoice, $buyer, $prepared, $totals, $currency, $note, $actorId): void {
+            $invoice = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
+
+            if ($invoice->status !== InvoiceStatus::Draft) {
+                throw InvalidInvoice::alreadyIssued();
+            }
+
+            if ($invoice->invoice_type === InvoiceType::Storno) {
+                throw InvalidInvoice::alreadyIssued();
+            }
+
             $invoice->fill([
                 ...$this->buyerAttributes($buyer),
                 'currency_code' => $currency,
@@ -116,6 +213,12 @@ final readonly class DraftInvoices
         $connection = DB::connection();
 
         $connection->transaction(function () use ($connection, $invoice, $actorId): void {
+            $invoice = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
+
+            if ($invoice->status !== InvoiceStatus::Draft) {
+                throw InvalidInvoice::alreadyIssued();
+            }
+
             $occurredAt = now()->toImmutable();
             $event = new InvoiceDeleted(
                 tenantId: $invoice->tenant_id,

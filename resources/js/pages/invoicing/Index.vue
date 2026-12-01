@@ -18,6 +18,7 @@ type InvoiceLine = {
     id: number;
     description: string;
     quantity: string;
+    unit_price_net_major: string;
     unit_price_net_formatted: string;
     vat_rate_bp: number;
     net_total_formatted: string;
@@ -27,6 +28,10 @@ type InvoiceLine = {
 
 type Invoice = {
     id: number;
+    status: 'draft' | 'issued' | 'uncertain';
+    invoice_number: string | null;
+    invoice_type: 'normal' | 'modification' | 'storno';
+    original_invoice_id: number | null;
     status_label: string;
     buyer_name: string;
     buyer_tax_number: string | null;
@@ -52,6 +57,7 @@ const props = defineProps<{
 const { t } = useI18n();
 
 const editingId = ref<number | null>(null);
+const modificationOriginalId = ref<number | null>(null);
 
 const createForm = useForm({
     buyer_name: '',
@@ -126,7 +132,12 @@ const removeEditLine = (index: number): void => {
 };
 
 const submitCreate = (): void => {
-    createForm.post(storeInvoice.url(), {
+    const url =
+        modificationOriginalId.value === null
+            ? storeInvoice.url()
+            : `/app/invoicing/${modificationOriginalId.value}/modifications`;
+
+    createForm.post(url, {
         preserveScroll: true,
         onSuccess: () => {
             createForm.reset(
@@ -137,6 +148,7 @@ const submitCreate = (): void => {
                 'buyer_address_line',
                 'note',
             );
+            modificationOriginalId.value = null;
             createForm.lines = [
                 {
                     description: '',
@@ -150,6 +162,10 @@ const submitCreate = (): void => {
 };
 
 const startEdit = (invoice: Invoice): void => {
+    if (invoice.status !== 'draft' || invoice.invoice_type === 'storno') {
+        return;
+    }
+
     editingId.value = invoice.id;
     editForm.clearErrors();
     editForm.buyer_name = invoice.buyer_name;
@@ -162,7 +178,7 @@ const startEdit = (invoice: Invoice): void => {
     editForm.lines = invoice.lines.map((line) => ({
         description: line.description,
         quantity: line.quantity,
-        unit_price: line.unit_price_net_formatted,
+        unit_price: line.unit_price_net_major,
         vat_rate_bp: line.vat_rate_bp,
     }));
 };
@@ -186,6 +202,10 @@ const submitEdit = (): void => {
 };
 
 const removeInvoice = (invoice: Invoice): void => {
+    if (invoice.status !== 'draft') {
+        return;
+    }
+
     if (
         !window.confirm(
             t('invoicing::invoicing.delete_confirm', { id: invoice.id }),
@@ -195,6 +215,73 @@ const removeInvoice = (invoice: Invoice): void => {
     }
 
     router.delete(destroyInvoice.url(invoice.id), { preserveScroll: true });
+};
+
+const startModification = (invoice: Invoice): void => {
+    if (invoice.status !== 'issued' || invoice.invoice_type === 'storno') {
+        return;
+    }
+
+    modificationOriginalId.value = invoice.id;
+    createForm.clearErrors();
+    createForm.buyer_name = invoice.buyer_name;
+    createForm.buyer_tax_number = invoice.buyer_tax_number ?? '';
+    createForm.buyer_country_code = invoice.buyer_country_code;
+    createForm.buyer_postal_code = invoice.buyer_postal_code ?? '';
+    createForm.buyer_city = invoice.buyer_city ?? '';
+    createForm.buyer_address_line = invoice.buyer_address_line ?? '';
+    createForm.note = '';
+    createForm.lines = invoice.lines.map((line) => ({
+        description: line.description,
+        quantity: line.quantity,
+        unit_price: line.unit_price_net_major,
+        vat_rate_bp: line.vat_rate_bp,
+    }));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+const createStorno = (invoice: Invoice): void => {
+    if (invoice.status !== 'issued' || invoice.invoice_type === 'storno') {
+        return;
+    }
+
+    if (
+        !window.confirm(
+            t('invoicing::invoicing.storno_confirm', {
+                number: invoice.invoice_number ?? invoice.id,
+            }),
+        )
+    ) {
+        return;
+    }
+
+    router.post(
+        `/app/invoicing/${invoice.id}/storno`,
+        {},
+        { preserveScroll: true },
+    );
+};
+
+const issueInvoice = (invoice: Invoice): void => {
+    if (invoice.status !== 'draft') {
+        return;
+    }
+
+    if (
+        !window.confirm(
+            t('invoicing::invoicing.issue_confirm', {
+                number: invoice.invoice_number ?? invoice.id,
+            }),
+        )
+    ) {
+        return;
+    }
+
+    router.post(
+        `/app/invoicing/${invoice.id}/issue`,
+        { operation_key: crypto.randomUUID() },
+        { preserveScroll: true },
+    );
 };
 </script>
 
@@ -299,7 +386,14 @@ const removeInvoice = (invoice: Invoice): void => {
             <div class="grid gap-3 sm:col-span-3">
                 <div class="flex items-center justify-between">
                     <h3 class="text-sm font-medium">
-                        {{ t('invoicing::invoicing.form.lines') }}
+                        {{
+                            modificationOriginalId === null
+                                ? t('invoicing::invoicing.form.lines')
+                                : t(
+                                      'invoicing::invoicing.form.modification_of',
+                                      { id: modificationOriginalId },
+                                  )
+                        }}
                     </h3>
                     <Button
                         type="button"
@@ -417,7 +511,11 @@ const removeInvoice = (invoice: Invoice): void => {
             <div class="flex items-end justify-end">
                 <Button type="submit" :disabled="createForm.processing">
                     <Spinner v-if="createForm.processing" />
-                    {{ t('invoicing::invoicing.form.create') }}
+                    {{
+                        modificationOriginalId === null
+                            ? t('invoicing::invoicing.form.create')
+                            : t('invoicing::invoicing.form.create_modification')
+                    }}
                 </Button>
             </div>
         </form>
@@ -639,7 +737,7 @@ const removeInvoice = (invoice: Invoice): void => {
                         class="border-t border-border align-top"
                     >
                         <td class="p-3 font-mono text-xs">
-                            {{ invoice.id }}
+                            {{ invoice.invoice_number ?? invoice.id }}
                             <div class="text-muted-foreground">
                                 {{ invoice.status_label }}
                             </div>
@@ -687,6 +785,43 @@ const removeInvoice = (invoice: Invoice): void => {
                                 class="flex justify-end gap-2"
                             >
                                 <Button
+                                    v-if="invoice.status === 'draft'"
+                                    type="button"
+                                    size="sm"
+                                    @click="issueInvoice(invoice)"
+                                >
+                                    {{ t('invoicing::invoicing.form.issue') }}
+                                </Button>
+                                <Button
+                                    v-if="
+                                        invoice.status === 'issued' &&
+                                        invoice.invoice_type !== 'storno'
+                                    "
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    @click="startModification(invoice)"
+                                >
+                                    {{
+                                        t(
+                                            'invoicing::invoicing.form.modification',
+                                        )
+                                    }}
+                                </Button>
+                                <Button
+                                    v-if="
+                                        invoice.status === 'issued' &&
+                                        invoice.invoice_type !== 'storno'
+                                    "
+                                    type="button"
+                                    variant="destructive"
+                                    size="sm"
+                                    @click="createStorno(invoice)"
+                                >
+                                    {{ t('invoicing::invoicing.form.storno') }}
+                                </Button>
+                                <Button
+                                    v-if="invoice.status === 'draft'"
                                     type="button"
                                     variant="outline"
                                     size="sm"
@@ -695,6 +830,7 @@ const removeInvoice = (invoice: Invoice): void => {
                                     {{ t('invoicing::invoicing.form.edit') }}
                                 </Button>
                                 <Button
+                                    v-if="invoice.status === 'draft'"
                                     type="button"
                                     variant="destructive"
                                     size="sm"

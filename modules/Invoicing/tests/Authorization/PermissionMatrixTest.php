@@ -21,13 +21,13 @@ final class PermissionMatrixTest extends TestCase
     public static function cells(): iterable
     {
         foreach ([
-            [SystemRole::Owner, true],
-            [SystemRole::Manager, true],
-            [SystemRole::Cashier, false],
-            [SystemRole::Accountant, false],
-        ] as [$role, $allowed]) {
-            yield "invoicing.invoices.view {$role->value}" => ['invoicing.invoices.view', $role, $allowed];
-            yield "invoicing.invoices.manage {$role->value}" => ['invoicing.invoices.manage', $role, $allowed];
+            [SystemRole::Owner, true, true],
+            [SystemRole::Manager, true, true],
+            [SystemRole::Cashier, false, false],
+            [SystemRole::Accountant, true, false],
+        ] as [$role, $canView, $canManage]) {
+            yield "invoicing.invoices.view {$role->value}" => ['invoicing.invoices.view', $role, $canView];
+            yield "invoicing.invoices.manage {$role->value}" => ['invoicing.invoices.manage', $role, $canManage];
         }
     }
 

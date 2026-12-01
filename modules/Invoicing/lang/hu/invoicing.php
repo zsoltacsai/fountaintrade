@@ -4,20 +4,23 @@ declare(strict_types=1);
 
 return [
     'nav' => 'Számlák',
-    'title' => 'Piszkozat-számlák',
-    'description' => 'Bérlői piszkozat-számlák rögzített vevő-pillanatképpel.',
+    'title' => 'Számlák',
+    'description' => 'Piszkozatok és kiállított számlák rögzített vevő-pillanatképpel.',
     'drafted' => 'A(z) #:id számla létrehozva.',
     'updated' => 'A(z) #:id számla módosítva.',
     'deleted' => 'A(z) #:id számla törölve.',
+    'issued' => 'A(z) :number számla kiállítva.',
+    'issue_confirm' => 'Kiállítod a(z) :number számú számlát? A kiállított számla nem szerkeszthető.',
+    'storno_confirm' => 'Készítesz sztornó piszkozatot a(z) :number számú számlához?',
     'empty' => 'Még nincs piszkozat-számla.',
     'delete_confirm' => 'Törlöd a(z) #:id piszkozat-számlát?',
     'help' => [
         'nav' => 'Számlázás súgó',
         'title' => 'Számlázás súgó',
-        'intro' => 'Ez az oldal piszkozat-számlákat kezel. A piszkozat nem kiállított számla: nincs számlaszám, sorozat és PDF.',
+        'intro' => 'Ez az oldal a piszkozat- és kiállított számlákat kezeli. A piszkozat nem kiállított számla, ezért még nincs számlaszáma.',
         'buyer' => 'A vevő adatai (név, adószám, ország, irányítószám, város, cím) pillanatképként a számlára másolódnak. A számla későbbi módosítása más rekordot nem érint.',
         'lines' => 'Minden tételen leírás, mennyiség, nettó egységár és ÁFA-kulcs van. A nettó, ÁFA és bruttó összeget a központi ÁFA-számító adja a munkaterület pénznemében.',
-        'permissions' => 'A Tulajdonos és a Vezető kezelheti a piszkozatokat. A kiállítás, a számozás, a szolgáltatók és a PDF későbbi szeletek.',
+        'permissions' => 'A Tulajdonos és a Vezető kezelheti és kiállíthatja a számlákat. A Könyvelő csak megtekintheti azokat.',
     ],
     'form' => [
         'buyer_name' => 'Vevő neve',
@@ -42,6 +45,11 @@ return [
         'cancel' => 'Mégse',
         'edit' => 'Szerkesztés',
         'delete' => 'Törlés',
+        'issue' => 'Számla kiállítása',
+        'create_modification' => 'Módosító piszkozat létrehozása',
+        'modification' => 'Módosítás',
+        'modification_of' => 'Módosítás – eredeti számla #:id',
+        'storno' => 'Sztornó piszkozat',
     ],
     'totals' => [
         'net' => 'Nettó',
@@ -50,10 +58,15 @@ return [
     ],
     'statuses' => [
         'draft' => 'Piszkozat',
+        'issued' => 'Kiállítva',
+        'uncertain' => 'Bizonytalan',
     ],
     'errors' => [
         'empty_lines' => 'Adj hozzá legalább egy tételt.',
         'invalid_line' => 'Egy tétel érvénytelen: ellenőrizd a leírást, a mennyiséget és az egységárat.',
         'unknown_tenant' => 'A munkaterület nem oldható fel.',
+        'already_issued' => 'A kiállított számla nem szerkeszthető és nem törölhető.',
+        'operation_key_conflict' => 'A műveletazonosító érvénytelen vagy már más számlához tartozik.',
+        'original_not_issued' => 'Módosító vagy sztornó számlához csak kiállított eredeti számla használható.',
     ],
 ];
