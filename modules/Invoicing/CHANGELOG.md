@@ -8,6 +8,7 @@
 - Piszkozat módosító és negatív összegű sztornó bizonylat az eredeti számlához kapcsolva; kiállított számla nem szerkeszthető és nem törölhető.
 - A Könyvelő csak olvashatja a számlákat; kezelési és kiállítási jogosultságot nem kap.
 - `InvoicePdfArchive`: validált PDF privát S3 objektumtárba mentése, tenant-kulcs és biztonságos letöltési végpont. Saját PDF-renderer és provider PDF-letöltés bekötése még nincs.
+- A fejlesztői számozó alapból tiltott, és csak `local`/`testing` környezetben engedélyezhető; provider adapter nélkül éles számlakiállítás nem történik.
 - Új Invoicing modul (`fountaintrade/module-invoicing` 2.0.0): bérlői piszkozat-számlák rögzített vevő-pillanatképpel és tételekkel.
 - `invoicing_invoices` / `invoicing_invoice_lines` táblák; `InvoiceDirectory`, `InvoiceData`, `InvoiceLineData`, `InvoiceStatus` szerződés.
 - Piszkozat CRUD (`/app/invoicing`), en/hu felület és súgó; nettó/ÁFA/bruttó a Core `VatCalculator`-ral, bérlői pénznemben.

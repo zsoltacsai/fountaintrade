@@ -18,6 +18,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - Kiállítás: idempotens `operation_key`, tenant/év szerinti számsor `lockForUpdate()`-tal, `issued` státusz és `InvoiceIssued` audit-esemény.
 - Módosító piszkozat kiállított számlához kapcsolható; sztornó piszkozat az eredeti összegek és sorok pontos negatívjával készül, egy eredeti számlához legfeljebb egy sztornó.
 - `Contracts\InvoiceProvider`: szinkron/async issue, enqueue, módosítás, sztornó, kapcsolatpróba és PDF-lekérés felülete.
+- Az `invoice-provider` képességet csak adapter-modul deklarálja; az Invoicing mag nem provider.
 - A vevő adatai (név, adószám, ország, irányítószám, város, cím) a számlára másolt **pillanatkép**; a modul nem függ a Customers modelltől. Kiállításkor az eladó számlázási adatai is pillanatképként mentődnek.
 - Az eladói snapshot a Core `TenantInvoiceProfileDirectory`-ből jön, tenant-kontextus szerint; a kapcsolattartói személyes adatok nem részei a számlasnapshotnak. Módosító/sztornó esetén az eredeti eladói snapshot és provider-kód marad.
 - A `FT-{tenant}-{év}` számsor csak ideiglenes fejlesztői számozás; szolgáltatói adapterre kötésig nem jelenti jogi számla kiállítását.
@@ -95,7 +96,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 ### 2026-12-01, Codex, seller snapshot és PDF archívum
 - Döntés: a Core számlázási profil-szerződés a tenant-kontextusban elérhető, kapcsolattartói személyes adat nélkül; a fejlesztői számozó alapból tiltott, és csak local/testing környezetben használható.
 - Készült: seller snapshot létrehozása és megőrzése; módosító/sztornó öröklés; privát S3 PDF-archívum és tenant-ellenőrzött letöltés; provider nélküli kiállítás tiltása alapértelmezésben.
-- Kipróbálva: `npm run check`, `git diff --check`. PHPUnit és migráció GitHub CI-ra vár.
+- Kipróbálva: `npm run check`, `git diff --check`. GitHub CI a `0c4c99c` fejre 1271 teszt sikerét és 3 assertion hibát mutatott; az elvárásokat javítottam, a legújabb (`6f832ca`) CI még várat magára.
 - Következő: a provider feloldás és tenant-szintű kiválasztás szerződése, majd adapter + aszinkron egyeztetési folyamat.
 
 ### 2026-12-01, Codex, kiállítási mag és Architekt-review (Day 8)

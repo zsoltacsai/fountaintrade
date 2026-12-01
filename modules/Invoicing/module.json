@@ -1,11 +1,11 @@
 {
     "name": "invoicing",
     "version": "2.0.0",
-  "description": "Tenant-scoped draft and issued invoices with a frozen buyer snapshot and invoice lines.",
+    "description": "Tenant-scoped draft and issued invoices with a frozen buyer snapshot and invoice lines.",
     "requires": {
         "core": "^2.0"
     },
-  "provides": ["invoice-provider"],
+    "provides": [],
     "permissions": {
         "invoicing.invoices.view": {
             "description": "List and read invoices.",
