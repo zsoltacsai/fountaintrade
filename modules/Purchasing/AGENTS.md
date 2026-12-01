@@ -41,7 +41,7 @@ A beszerzés magja: beszállítói törzs és áruátvételek, amelyek a válasz
 ## Nyilvános szerződések
 
 - `Contracts\SupplierDirectory`: `all(): list<SupplierData>`, `find(id): ?SupplierData`; bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
-- `Contracts\PurchaseReceiptDirectory`: `find(id): ?PurchaseReceiptData`, `recent(limit = 20): list<PurchaseReceiptData>`; bérlőre szűrve.
+- `Contracts\PurchaseReceiptDirectory`: `find(id): ?PurchaseReceiptData`, `recent(limit = 20): list<PurchaseReceiptData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<PurchaseReceiptData>` (zárt időszak, `received_at` szerint); bérlőre szűrve.
 - `Contracts\SupplierData`, `PurchaseReceiptData`, `PurchaseReceiptLineData`.
 - `Contracts\InvalidPurchase` (`reason`): `unknown_tenant`, `unknown_supplier`, `unknown_location`, `inactive_location`, `unknown_product`, `inactive_product`, `empty_lines`, `invalid_line`.
 

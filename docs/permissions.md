@@ -78,6 +78,13 @@ A Pénztáros vevőhozzáférése a POS szeletével, a Könyvelő olvasási joga
 | `purchasing.view` | ✓ | ✓ | – | – | a beszállítók és az áruátvételek listájának megtekintése |
 | `purchasing.manage` | ✓ | ✓ | – | – | beszállító létrehozása, módosítása, törlése és áruátvétel rögzítése |
 
+## reports
+
+| Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
+|---|---|---|---|---|---|
+| `reports.view` | ✓ | ✓ | – | ✓ | az eladási, beszerzési, számlázási és készletriportok megtekintése |
+| `reports.export` | ✓ | ✓ | – | ✓ | a riportok CSV-exportja |
+
 ## inventory
 
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |

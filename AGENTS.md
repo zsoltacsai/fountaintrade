@@ -180,6 +180,7 @@ Szerepkör-ellenőrzőlisták: [`.ai/roles/`](.ai/roles/README.md) (ütközésko
 | Cash | `fountaintrade/module-cash` | 2.0.0 | pénztárak, kasszanyitás/zárás, pénzmozgások, a készpénzes POS-eladás automatikus mozgása, audit | Cash ügynök |
 | Invoicing | `fountaintrade/module-invoicing` | 2.0.0 | piszkozat-számla rögzített vevő-pillanatképpel és tételekkel, CRUD, szerződés, események, audit; kiállítás/számozás/szolgáltató/PDF nélkül | Invoicing ügynök |
 | Purchasing | `fountaintrade/module-purchasing` | 2.0.0 | beszállítói törzs és áruátvétel, amely a telephely készletét növeli, szerződés, események, audit; beszerzési rendelés/deviza/értékelés nélkül | Beszerzés ügynök |
+| Reports | `fountaintrade/module-reports` | 2.0.0 | csak olvasható eladási, beszerzési, számlázási és készletriport időszakra, CSV-exporttal; saját tábla nélkül, a modulok szerződésein | Reports ügynök |
 
 ## Átadási napló
 

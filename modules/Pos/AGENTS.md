@@ -39,7 +39,7 @@ A kassza online eladásának alapja: eladás rögzítése telephelyen, katalógu
 
 ## Nyilvános szerződések
 
-- `Contracts\SaleDirectory`: `find(id): ?SaleData`, `recent(limit = 20): list<SaleData>`; bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
+- `Contracts\SaleDirectory`: `find(id): ?SaleData`, `recent(limit = 20): list<SaleData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<SaleData>` (zárt időszak, `completed_at` szerint); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
 - `Contracts\SaleData`, `SaleLineData`, `PaymentMethod` (`cash`, `card`).
 
 ## Kiadott események

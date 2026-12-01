@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Purchasing\Tests\Purchasing;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
@@ -84,5 +85,22 @@ final class PurchasingContractTest extends TestCase
         $this->expectException(MissingTenantContext::class);
 
         $this->app->make(PurchaseReceiptDirectory::class)->recent();
+    }
+
+    public function test_between_returns_only_the_receipts_of_the_period(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $location = $this->createLocation($tenantId);
+        $this->createProduct($tenantId);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager)->post(route('purchasing.receipts.store'), $this->receiptPayload([
+            'location_id' => $location,
+        ]));
+
+        $directory = $this->app->make(PurchaseReceiptDirectory::class);
+        $today = CarbonImmutable::today();
+
+        $this->assertCount(1, $directory->between($today, $today));
+        $this->assertCount(0, $directory->between($today->subDays(7), $today->subDay()));
     }
 }

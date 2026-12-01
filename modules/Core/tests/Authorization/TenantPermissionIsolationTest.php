@@ -166,7 +166,7 @@ final class TenantPermissionIsolationTest extends TestCase
         $this->actAsTenant($this->tenantB);
         $this->actingAs($user)
             ->get(route('dashboard'))
-            ->assertInertia(fn (Assert $page) => $page->where('auth.permissions', ['core.settings.view']));
+            ->assertInertia(fn (Assert $page) => $page->where('auth.permissions', $catalog->grantsFor(SystemRole::Accountant)));
 
         $this->withSession([TenantSelector::SESSION_KEY => null]);
         $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('core.tenants.index'));

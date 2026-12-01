@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'nav' => 'Reports',
+    'title' => 'Reports',
+    'description' => 'Read-only sales, purchasing, invoicing and stock reports.',
+    'period' => [
+        'from' => 'From',
+        'to' => 'To',
+        'apply' => 'Apply',
+        'default_note' => 'The default period is the current month.',
+    ],
+    'summary' => [
+        'sales' => 'Sales',
+        'purchases' => 'Purchases',
+        'invoices' => 'Draft invoices',
+    ],
+    'labels' => [
+        'count' => 'Count',
+        'net' => 'Net',
+        'vat' => 'VAT',
+        'gross' => 'Gross',
+        'quantity' => 'Quantity',
+        'date' => 'Date',
+        'supplier' => 'Supplier',
+        'received_at' => 'Received at',
+        'location' => 'Location',
+        'sku' => 'SKU',
+        'product' => 'Product',
+        'receipt' => 'Receipt',
+    ],
+    'sales' => [
+        'daily_title' => 'Daily sales',
+        'top_title' => 'Top products',
+        'empty' => 'There are no sales in the period.',
+    ],
+    'purchases' => [
+        'title' => 'Goods receipts',
+        'empty' => 'There are no goods receipts in the period.',
+    ],
+    'stock' => [
+        'title' => 'Stock on hand',
+        'empty' => 'There is no stock on hand.',
+    ],
+    'export' => [
+        'title' => 'CSV export',
+        'sales' => 'Export sales',
+        'purchases' => 'Export purchases',
+        'stock' => 'Export stock',
+    ],
+    'help' => [
+        'nav' => 'Reports help',
+        'title' => 'Reports help',
+        'intro' => 'The reports page shows read-only figures for the chosen period and the current stock on hand. Amounts are in the workspace currency.',
+        'sales' => 'Daily sales and the top ten products come from the point of sale, including manual and catalogue lines.',
+        'purchases' => 'Goods receipts come from purchasing; the supplier name is the snapshot stored on the receipt.',
+        'invoices' => 'Draft invoices are counted and summed by their creation date.',
+        'stock' => 'Stock on hand lists the current quantity per location and product.',
+        'export' => 'The CSV files use a semicolon separator and UTF-8 encoding, so they open cleanly in a spreadsheet.',
+        'permissions' => 'The Owner, the Manager and the Accountant can open and export the reports.',
+    ],
+    'errors' => [
+        'invalid_period' => 'The period is invalid: the start must not be after the end and it must be at most 366 days.',
+    ],
+];

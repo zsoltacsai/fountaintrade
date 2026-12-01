@@ -2,6 +2,7 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import {
     Banknote,
+    BarChart3,
     BookOpen,
     Boxes,
     CircleHelp,
@@ -115,6 +116,12 @@ const mainNavItems = computed<NavItem[]>(() => [
         href: '/app/purchasing',
         icon: Truck,
         permission: 'purchasing.view',
+    },
+    {
+        title: 'reports::reports.nav',
+        href: '/app/reports',
+        icon: BarChart3,
+        permission: 'reports.view',
     },
     {
         title: 'core::invitations.nav',

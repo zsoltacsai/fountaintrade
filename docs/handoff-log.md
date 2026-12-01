@@ -4,6 +4,25 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-12-01, Claude, Reports riportok és CSV-export (Day 7)
+- Kiindulás: `origin/main` (`2962b67`, a #48 Purchasing merge után); ág: `feature/reports-foundation`, ugyanaz a worktree.
+- Készült:
+  - **Reports modul** (`fountaintrade/module-reports` 2.0.0; requires core, catalog, inventory, pos, purchasing, invoicing): saját tábla és migráció nélkül, kizárólag a modulok `Contracts` felületein.
+  - `ReportPeriod` (zárt időszak, legfeljebb 366 nap), `ReportService` (napi eladások, top termékek, áruátvételek, piszkozat-számlák, készlet), DTO-k; az összegek a bérlő pénznemében, a Core `Money`-val formázva.
+  - `/app/reports` oldal időszakválasztóval, összesítő kártyákkal, napi/top/áruátvétel/készlet táblákkal, `/app/reports/help` súgó en/hu; JSON-válasz is.
+  - CSV-export: `/app/reports/export/sales|purchases|stock`, pontosvesszős elválasztóval, UTF-8 BOM-mal, `text/csv` fejléccel.
+  - **Szerződésbővítés (P15):** `Pos\Contracts\SaleDirectory::between`, `Invoicing\Contracts\InvoiceDirectory::between`, `Purchasing\Contracts\PurchaseReceiptDirectory::between` (zárt időszak, bérlőre szűrve), a modulok AGENTS/CHANGELOG és szerződéses tesztjeik frissítve.
+  - `reports.view` / `reports.export` (Tulajdonos, Vezető, Könyvelő); a gyökér `composer.json`/lock, `autoload-dev`, modul-összesítő, `docs/permissions.md` `## reports`, sidebar, modul-`AGENTS.md`/`CHANGELOG`.
+  - **Core-alapvonal:** a Könyvelő új `reports.*` jogosultságai miatt a `CustomRoleTest`, a `TenantPermissionIsolationTest` és a `TenantSelectionTest` egy-egy elvárt jogosultságlistája a `PermissionCatalog`-ra állítva.
+- Döntés: csak olvasható szelet, nincs esemény és audit; nincs feature flag (Tulajdonos/Vezető/Könyvelő). Minden összeg a bérlő alapdevizájában; a devizánkénti bontás, a készletérték és a kassza-riport későbbi szeletek.
+- Kipróbálva:
+  - Fókuszált: `modules/Reports/tests` – **30 teszt / 154 assertion**; a három érintett Core teszt – **29 / 316**; a szerződéses és mátrix tesztekkel együtt **73 / 260** zöld.
+  - Teljes készlet: **1215 teszt / 6143 assertion** zöld.
+  - Pint, PHPStan + phpat 0 hiba, `ft:i18n:check` 1107 kulcs, `vp check`, `vue-tsc`, `vite build` zöld; migráció nincs (a modulnak nincs táblája).
+  - Böngésző (headless Chromium, Playwright-konténer): a 2026-12-01–2026-12-31 időszakra a riport 3 áruátvételt (11 430 Ft bruttó) és 19.000 Coffee 500g készletet mutatott; a három CSV (sales/purchases/stock) 200-zal, `text/csv` fejléccel, helyes fej- és törzsorokkal jött le; a súgó betöltött. Képek: `reports-01-default.png` … `reports-03-help.png` (nem kerültek a tárba).
+- Nincs kipróbálva: devizánkénti bontás, készletérték, kassza- és zárási riport, előrejelzés (nincsenek); angol nyelvű böngészős kör; nagy adathalmaz (a szerződések teljes időszakos listáját tölti be); éles kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR `CI Gate`-je, majd merge; utána a Day 6–7 zárójelentés a főszálnak.
+
 ### 2026-12-01, Claude, Purchasing beszállító és áruátvétel (Day 6)
 - Kiindulás: `origin/main` (`4ed68cb`, a #47 Invoicing merge után); ág: `feature/purchasing-foundation`, ugyanaz a worktree.
 - Készült:

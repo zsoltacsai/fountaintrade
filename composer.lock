@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f42c7527acc700ae960a2ec779b66195",
+    "content-hash": "1c063d13445537116083278ee39bbb9c",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1168,6 +1168,32 @@
                 "proprietary"
             ],
             "description": "FountainTrade Purchasing module.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-reports",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/Reports",
+                "reference": "f72ccfc0493594d26bc9d1aa5fcf1c3a21881518"
+            },
+            "require": {
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\Reports\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade Reports module.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

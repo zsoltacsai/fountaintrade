@@ -120,7 +120,7 @@ final class CustomRoleTest extends TestCase
         $this->assertFalse($roles['owner']['assignable']);
         $this->assertTrue($roles['manager']['assignable']);
         $this->assertTrue($roles['cashier']['assignable']);
-        $this->assertSame(['core.settings.view'], $roles['accountant']['permissions']);
+        $this->assertSame(['core.settings.view', 'reports.export', 'reports.view'], $roles['accountant']['permissions']);
         $this->assertTrue($roles['accountant']['system']);
     }
 }
