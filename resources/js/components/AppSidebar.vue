@@ -14,6 +14,7 @@ import {
     ShoppingCart,
     Tags,
     ShieldCheck,
+    Truck,
     Users,
 } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
@@ -108,6 +109,12 @@ const mainNavItems = computed<NavItem[]>(() => [
         href: '/app/invoicing',
         icon: FileText,
         permission: 'invoicing.invoices.view',
+    },
+    {
+        title: 'purchasing::purchasing.nav',
+        href: '/app/purchasing',
+        icon: Truck,
+        permission: 'purchasing.view',
     },
     {
         title: 'core::invitations.nav',

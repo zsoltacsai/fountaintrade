@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "476a61e01fb0d77bea172d69004960a0",
+    "content-hash": "f42c7527acc700ae960a2ec779b66195",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1142,6 +1142,32 @@
                 "proprietary"
             ],
             "description": "FountainTrade POS module.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-purchasing",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/Purchasing",
+                "reference": "eabc6abf45ce4f393b0cb2438157e623de8fb1c6"
+            },
+            "require": {
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\Purchasing\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade Purchasing module.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

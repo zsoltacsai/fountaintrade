@@ -1,0 +1,742 @@
+<script setup lang="ts">
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import { useI18n } from '@/composables/useI18n';
+
+type Supplier = {
+    id: number;
+    name: string;
+    tax_number: string | null;
+    email: string | null;
+    phone: string | null;
+    country_code: string | null;
+    postal_code: string | null;
+    city: string | null;
+    address_line: string | null;
+    notes: string | null;
+    active: boolean;
+};
+
+type LocationOption = {
+    id: number;
+    name: string;
+    code: string;
+};
+
+type ReceiptLine = {
+    id: number;
+    product_id: number;
+    description: string;
+    quantity: string;
+    unit_cost_net_formatted: string;
+    vat_rate_bp: number;
+    net_total_formatted: string;
+    vat_total_formatted: string;
+    gross_total_formatted: string;
+};
+
+type Receipt = {
+    id: number;
+    supplier_id: number | null;
+    supplier_name: string | null;
+    location_id: number;
+    currency: string;
+    net_total_formatted: string;
+    vat_total_formatted: string;
+    gross_total_formatted: string;
+    note: string | null;
+    received_at: string;
+    lines: ReceiptLine[];
+};
+
+const props = defineProps<{
+    currency: string;
+    suppliers: Supplier[];
+    receipts: Receipt[];
+    locations: LocationOption[];
+    canManage: boolean;
+}>();
+
+const { t } = useI18n();
+
+const editingSupplierId = ref<number | null>(null);
+
+const supplierForm = useForm({
+    name: '',
+    tax_number: '',
+    email: '',
+    phone: '',
+    country_code: '',
+    postal_code: '',
+    city: '',
+    address_line: '',
+    notes: '',
+    active: true,
+});
+
+const editSupplierForm = useForm({
+    name: '',
+    tax_number: '',
+    email: '',
+    phone: '',
+    country_code: '',
+    postal_code: '',
+    city: '',
+    address_line: '',
+    notes: '',
+    active: true,
+});
+
+const receiptForm = useForm({
+    supplier_id: null as number | null,
+    location_id: props.locations[0]?.id ?? null,
+    note: '',
+    lines: [
+        {
+            product_sku: '',
+            quantity: '1',
+            unit_cost: '0.00',
+            vat_rate_bp: 2700,
+        },
+    ],
+});
+
+const fieldError = (key: string): string | undefined =>
+    (receiptForm.errors as unknown as Record<string, string | undefined>)[key];
+
+const submitSupplier = (): void => {
+    supplierForm.post('/app/purchasing/suppliers', {
+        preserveScroll: true,
+        onSuccess: () => supplierForm.reset(),
+    });
+};
+
+const startEditSupplier = (supplier: Supplier): void => {
+    editingSupplierId.value = supplier.id;
+    editSupplierForm.clearErrors();
+    editSupplierForm.name = supplier.name;
+    editSupplierForm.tax_number = supplier.tax_number ?? '';
+    editSupplierForm.email = supplier.email ?? '';
+    editSupplierForm.phone = supplier.phone ?? '';
+    editSupplierForm.country_code = supplier.country_code ?? '';
+    editSupplierForm.postal_code = supplier.postal_code ?? '';
+    editSupplierForm.city = supplier.city ?? '';
+    editSupplierForm.address_line = supplier.address_line ?? '';
+    editSupplierForm.notes = supplier.notes ?? '';
+    editSupplierForm.active = supplier.active;
+};
+
+const cancelEditSupplier = (): void => {
+    editingSupplierId.value = null;
+    editSupplierForm.clearErrors();
+};
+
+const submitEditSupplier = (): void => {
+    if (editingSupplierId.value === null) {
+        return;
+    }
+
+    editSupplierForm.put(
+        '/app/purchasing/suppliers/' + editingSupplierId.value,
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                editingSupplierId.value = null;
+            },
+        },
+    );
+};
+
+const removeSupplier = (supplier: Supplier): void => {
+    if (
+        !window.confirm(
+            t('purchasing::purchasing.delete_confirm', { name: supplier.name }),
+        )
+    ) {
+        return;
+    }
+
+    router.delete('/app/purchasing/suppliers/' + supplier.id, {
+        preserveScroll: true,
+    });
+};
+
+const addLine = (): void => {
+    receiptForm.lines.push({
+        product_sku: '',
+        quantity: '1',
+        unit_cost: '0.00',
+        vat_rate_bp: 2700,
+    });
+};
+
+const removeLine = (index: number): void => {
+    if (receiptForm.lines.length > 1) {
+        receiptForm.lines.splice(index, 1);
+    }
+};
+
+const submitReceipt = (): void => {
+    receiptForm.post('/app/purchasing/receipts', {
+        preserveScroll: true,
+        onSuccess: () => {
+            receiptForm.reset('supplier_id', 'note');
+            receiptForm.lines = [
+                {
+                    product_sku: '',
+                    quantity: '1',
+                    unit_cost: '0.00',
+                    vat_rate_bp: 2700,
+                },
+            ];
+        },
+    });
+};
+</script>
+
+<template>
+    <Head :title="t('purchasing::purchasing.title')" />
+
+    <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
+        <Heading
+            :title="t('purchasing::purchasing.title')"
+            :description="t('purchasing::purchasing.description')"
+        />
+
+        <a
+            href="/app/purchasing/help"
+            class="w-fit text-sm text-primary underline-offset-4 hover:underline"
+        >
+            {{ t('purchasing::purchasing.help.nav') }}
+        </a>
+
+        <form
+            v-if="canManage && editingSupplierId === null"
+            class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-3"
+            @submit.prevent="submitSupplier"
+        >
+            <div class="grid gap-2">
+                <Label for="supplier-name">{{
+                    t('purchasing::purchasing.form.supplier_name')
+                }}</Label>
+                <Input
+                    id="supplier-name"
+                    v-model="supplierForm.name"
+                    required
+                    :placeholder="
+                        t(
+                            'purchasing::purchasing.form.supplier_name_placeholder',
+                        )
+                    "
+                />
+                <InputError :message="supplierForm.errors.name" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="supplier-tax">{{
+                    t('purchasing::purchasing.form.tax_number')
+                }}</Label>
+                <Input
+                    id="supplier-tax"
+                    v-model="supplierForm.tax_number"
+                    :placeholder="
+                        t('purchasing::purchasing.form.tax_number_placeholder')
+                    "
+                />
+                <InputError :message="supplierForm.errors.tax_number" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="supplier-email">{{
+                    t('purchasing::purchasing.form.email')
+                }}</Label>
+                <Input
+                    id="supplier-email"
+                    v-model="supplierForm.email"
+                    type="email"
+                />
+                <InputError :message="supplierForm.errors.email" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="supplier-phone">{{
+                    t('purchasing::purchasing.form.phone')
+                }}</Label>
+                <Input id="supplier-phone" v-model="supplierForm.phone" />
+                <InputError :message="supplierForm.errors.phone" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="supplier-country">{{
+                    t('purchasing::purchasing.form.country')
+                }}</Label>
+                <Input
+                    id="supplier-country"
+                    v-model="supplierForm.country_code"
+                    maxlength="2"
+                />
+                <InputError :message="supplierForm.errors.country_code" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="supplier-postal">{{
+                    t('purchasing::purchasing.form.postal_code')
+                }}</Label>
+                <Input
+                    id="supplier-postal"
+                    v-model="supplierForm.postal_code"
+                />
+                <InputError :message="supplierForm.errors.postal_code" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="supplier-city">{{
+                    t('purchasing::purchasing.form.city')
+                }}</Label>
+                <Input id="supplier-city" v-model="supplierForm.city" />
+                <InputError :message="supplierForm.errors.city" />
+            </div>
+            <div class="grid gap-2 sm:col-span-2">
+                <Label for="supplier-address">{{
+                    t('purchasing::purchasing.form.address_line')
+                }}</Label>
+                <Input
+                    id="supplier-address"
+                    v-model="supplierForm.address_line"
+                />
+                <InputError :message="supplierForm.errors.address_line" />
+            </div>
+            <label class="flex items-center gap-2 text-sm">
+                <input
+                    v-model="supplierForm.active"
+                    type="checkbox"
+                    class="size-4 rounded border-input"
+                />
+                {{ t('purchasing::purchasing.form.active') }}
+            </label>
+            <div class="flex items-end justify-end sm:col-span-3">
+                <Button type="submit" :disabled="supplierForm.processing">
+                    <Spinner v-if="supplierForm.processing" />
+                    {{ t('purchasing::purchasing.form.create_supplier') }}
+                </Button>
+            </div>
+        </form>
+
+        <form
+            v-if="canManage && editingSupplierId !== null"
+            class="grid gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4 sm:grid-cols-3"
+            @submit.prevent="submitEditSupplier"
+        >
+            <div class="grid gap-2">
+                <Label for="edit-supplier-name">{{
+                    t('purchasing::purchasing.form.supplier_name')
+                }}</Label>
+                <Input
+                    id="edit-supplier-name"
+                    v-model="editSupplierForm.name"
+                    required
+                />
+                <InputError :message="editSupplierForm.errors.name" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="edit-supplier-tax">{{
+                    t('purchasing::purchasing.form.tax_number')
+                }}</Label>
+                <Input
+                    id="edit-supplier-tax"
+                    v-model="editSupplierForm.tax_number"
+                />
+                <InputError :message="editSupplierForm.errors.tax_number" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="edit-supplier-email">{{
+                    t('purchasing::purchasing.form.email')
+                }}</Label>
+                <Input
+                    id="edit-supplier-email"
+                    v-model="editSupplierForm.email"
+                    type="email"
+                />
+                <InputError :message="editSupplierForm.errors.email" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="edit-supplier-city">{{
+                    t('purchasing::purchasing.form.city')
+                }}</Label>
+                <Input
+                    id="edit-supplier-city"
+                    v-model="editSupplierForm.city"
+                />
+                <InputError :message="editSupplierForm.errors.city" />
+            </div>
+            <label class="flex items-center gap-2 text-sm">
+                <input
+                    v-model="editSupplierForm.active"
+                    type="checkbox"
+                    class="size-4 rounded border-input"
+                />
+                {{ t('purchasing::purchasing.form.active') }}
+            </label>
+            <div class="flex items-end justify-end gap-2 sm:col-span-3">
+                <Button
+                    type="button"
+                    variant="outline"
+                    :disabled="editSupplierForm.processing"
+                    @click="cancelEditSupplier"
+                >
+                    {{ t('purchasing::purchasing.form.cancel') }}
+                </Button>
+                <Button type="submit" :disabled="editSupplierForm.processing">
+                    <Spinner v-if="editSupplierForm.processing" />
+                    {{ t('purchasing::purchasing.form.update_supplier') }}
+                </Button>
+            </div>
+        </form>
+
+        <div class="flex flex-col gap-3">
+            <h2 class="text-lg font-semibold">
+                {{ t('purchasing::purchasing.suppliers') }}
+            </h2>
+            <div class="overflow-x-auto rounded-lg border border-border">
+                <table class="w-full border-collapse text-sm">
+                    <thead class="bg-muted/40 text-left text-muted-foreground">
+                        <tr>
+                            <th class="p-3 font-medium">
+                                {{
+                                    t(
+                                        'purchasing::purchasing.form.supplier_name',
+                                    )
+                                }}
+                            </th>
+                            <th class="p-3 font-medium">
+                                {{
+                                    t('purchasing::purchasing.form.tax_number')
+                                }}
+                            </th>
+                            <th class="p-3 font-medium">
+                                {{ t('purchasing::purchasing.form.email') }}
+                            </th>
+                            <th class="p-3 text-right font-medium"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="supplier in suppliers"
+                            :key="supplier.id"
+                            class="border-t border-border"
+                        >
+                            <td class="p-3">
+                                <div class="font-medium">
+                                    {{ supplier.name }}
+                                </div>
+                                <div class="text-xs text-muted-foreground">
+                                    {{ supplier.city ?? '' }}
+                                </div>
+                            </td>
+                            <td class="p-3 font-mono text-xs">
+                                {{ supplier.tax_number ?? '' }}
+                            </td>
+                            <td class="p-3 text-muted-foreground">
+                                {{ supplier.email ?? '' }}
+                            </td>
+                            <td class="p-3 text-right">
+                                <div
+                                    v-if="canManage"
+                                    class="flex justify-end gap-2"
+                                >
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="startEditSupplier(supplier)"
+                                    >
+                                        {{
+                                            t(
+                                                'purchasing::purchasing.form.edit',
+                                            )
+                                        }}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="destructive"
+                                        size="sm"
+                                        @click="removeSupplier(supplier)"
+                                    >
+                                        {{
+                                            t(
+                                                'purchasing::purchasing.form.delete',
+                                            )
+                                        }}
+                                    </Button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr v-if="suppliers.length === 0">
+                            <td
+                                colspan="4"
+                                class="p-6 text-center text-muted-foreground"
+                            >
+                                {{
+                                    t('purchasing::purchasing.empty_suppliers')
+                                }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <p
+            v-if="canManage && locations.length === 0"
+            class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+        >
+            {{ t('purchasing::purchasing.no_locations') }}
+        </p>
+
+        <form
+            v-if="canManage && locations.length > 0"
+            class="flex flex-col gap-4 rounded-lg border border-border p-4"
+            @submit.prevent="submitReceipt"
+        >
+            <div class="grid gap-4 sm:grid-cols-3">
+                <div class="grid gap-2">
+                    <Label for="receipt-location">{{
+                        t('purchasing::purchasing.form.location')
+                    }}</Label>
+                    <select
+                        id="receipt-location"
+                        v-model="receiptForm.location_id"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                        <option
+                            v-for="location in locations"
+                            :key="location.id"
+                            :value="location.id"
+                        >
+                            {{ location.name }} ({{ location.code }})
+                        </option>
+                    </select>
+                    <InputError :message="receiptForm.errors.location_id" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="receipt-supplier">{{
+                        t('purchasing::purchasing.form.supplier')
+                    }}</Label>
+                    <select
+                        id="receipt-supplier"
+                        v-model="receiptForm.supplier_id"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                        <option :value="null">
+                            {{ t('purchasing::purchasing.form.supplier_none') }}
+                        </option>
+                        <option
+                            v-for="supplier in suppliers"
+                            :key="supplier.id"
+                            :value="supplier.id"
+                        >
+                            {{ supplier.name }}
+                        </option>
+                    </select>
+                    <InputError :message="receiptForm.errors.supplier_id" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="receipt-note">{{
+                        t('purchasing::purchasing.form.note')
+                    }}</Label>
+                    <Input id="receipt-note" v-model="receiptForm.note" />
+                    <InputError :message="receiptForm.errors.note" />
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-medium">
+                        {{ t('purchasing::purchasing.form.receipt_lines') }}
+                    </h3>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        @click="addLine"
+                    >
+                        {{ t('purchasing::purchasing.form.add_line') }}
+                    </Button>
+                </div>
+
+                <div
+                    v-for="(line, index) in receiptForm.lines"
+                    :key="index"
+                    class="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-12"
+                >
+                    <div class="grid gap-1 sm:col-span-4">
+                        <Label :for="'receipt-line-sku-' + index">{{
+                            t('purchasing::purchasing.form.product_sku')
+                        }}</Label>
+                        <Input
+                            :id="'receipt-line-sku-' + index"
+                            v-model="line.product_sku"
+                            :placeholder="
+                                t(
+                                    'purchasing::purchasing.form.product_sku_placeholder',
+                                )
+                            "
+                        />
+                        <InputError
+                            :message="
+                                fieldError('lines.' + index + '.product_sku')
+                            "
+                        />
+                    </div>
+                    <div class="grid gap-1 sm:col-span-2">
+                        <Label :for="'receipt-line-qty-' + index">{{
+                            t('purchasing::purchasing.form.quantity')
+                        }}</Label>
+                        <Input
+                            :id="'receipt-line-qty-' + index"
+                            v-model="line.quantity"
+                            inputmode="decimal"
+                        />
+                        <InputError
+                            :message="
+                                fieldError('lines.' + index + '.quantity')
+                            "
+                        />
+                    </div>
+                    <div class="grid gap-1 sm:col-span-2">
+                        <Label :for="'receipt-line-cost-' + index">{{
+                            t('purchasing::purchasing.form.unit_cost')
+                        }}</Label>
+                        <Input
+                            :id="'receipt-line-cost-' + index"
+                            v-model="line.unit_cost"
+                            inputmode="decimal"
+                        />
+                        <InputError
+                            :message="
+                                fieldError('lines.' + index + '.unit_cost')
+                            "
+                        />
+                    </div>
+                    <div class="grid gap-1 sm:col-span-2">
+                        <Label :for="'receipt-line-vat-' + index">{{
+                            t('purchasing::purchasing.form.vat_rate')
+                        }}</Label>
+                        <select
+                            :id="'receipt-line-vat-' + index"
+                            v-model.number="line.vat_rate_bp"
+                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                        >
+                            <option :value="2700">27%</option>
+                            <option :value="1800">18%</option>
+                            <option :value="500">5%</option>
+                            <option :value="0">0%</option>
+                        </select>
+                        <InputError
+                            :message="
+                                fieldError('lines.' + index + '.vat_rate_bp')
+                            "
+                        />
+                    </div>
+                    <div class="flex items-end justify-end sm:col-span-2">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            :disabled="receiptForm.lines.length === 1"
+                            @click="removeLine(index)"
+                        >
+                            ×
+                        </Button>
+                    </div>
+                </div>
+                <InputError :message="receiptForm.errors.lines" />
+            </div>
+
+            <div class="flex items-end justify-end">
+                <Button type="submit" :disabled="receiptForm.processing">
+                    <Spinner v-if="receiptForm.processing" />
+                    {{ t('purchasing::purchasing.form.record_receipt') }}
+                </Button>
+            </div>
+        </form>
+
+        <div class="flex flex-col gap-3">
+            <h2 class="text-lg font-semibold">
+                {{ t('purchasing::purchasing.receipts') }}
+            </h2>
+            <div class="overflow-x-auto rounded-lg border border-border">
+                <table class="w-full border-collapse text-sm">
+                    <thead class="bg-muted/40 text-left text-muted-foreground">
+                        <tr>
+                            <th class="p-3 font-medium">#</th>
+                            <th class="p-3 font-medium">
+                                {{ t('purchasing::purchasing.form.supplier') }}
+                            </th>
+                            <th class="p-3 font-medium">
+                                {{ t('purchasing::purchasing.totals.gross') }}
+                            </th>
+                            <th class="p-3 font-medium">
+                                {{
+                                    t(
+                                        'purchasing::purchasing.form.receipt_lines',
+                                    )
+                                }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="receipt in receipts"
+                            :key="receipt.id"
+                            class="border-t border-border align-top"
+                        >
+                            <td class="p-3 font-mono text-xs">
+                                {{ receipt.id }}
+                            </td>
+                            <td class="p-3">
+                                {{ receipt.supplier_name ?? '–' }}
+                                <div class="text-xs text-muted-foreground">
+                                    {{ receipt.received_at }}
+                                </div>
+                            </td>
+                            <td class="p-3">
+                                <div class="font-medium">
+                                    {{ receipt.gross_total_formatted }}
+                                </div>
+                                <div class="text-xs text-muted-foreground">
+                                    {{
+                                        t('purchasing::purchasing.totals.net')
+                                    }}: {{ receipt.net_total_formatted }} ·
+                                    {{
+                                        t('purchasing::purchasing.totals.vat')
+                                    }}:
+                                    {{ receipt.vat_total_formatted }}
+                                </div>
+                            </td>
+                            <td class="p-3">
+                                <div
+                                    v-for="line in receipt.lines"
+                                    :key="line.id"
+                                    class="text-xs"
+                                >
+                                    {{ line.quantity }} ×
+                                    {{ line.description }} —
+                                    {{ line.gross_total_formatted }}
+                                </div>
+                            </td>
+                        </tr>
+                        <tr v-if="receipts.length === 0">
+                            <td
+                                colspan="4"
+                                class="p-6 text-center text-muted-foreground"
+                            >
+                                {{ t('purchasing::purchasing.empty_receipts') }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</template>
