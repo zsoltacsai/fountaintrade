@@ -148,7 +148,7 @@ final class TenantPermissionIsolationTest extends TestCase
         ]);
         $this->app->make(TenantPermissions::class)->forget();
 
-        $this->assertSame([], $this->app->make(TenantPermissions::class)->permissionsFor($memberB));
+        $this->assertSame($this->app->make(PermissionCatalog::class)->grantsFor(SystemRole::Cashier), $this->app->make(TenantPermissions::class)->permissionsFor($memberB));
         $this->assertSame(['cashier'], $this->app->make(TenantPermissions::class)->rolesFor($memberB));
     }
 
@@ -211,9 +211,11 @@ final class TenantPermissionIsolationTest extends TestCase
         Artisan::call('queue:work', ['--once' => true, '--quiet' => true]);
         Artisan::call('queue:work', ['--once' => true, '--quiet' => true]);
 
+        $cashierPermissions = $this->app->make(PermissionCatalog::class)->grantsFor(SystemRole::Cashier);
+
         $this->assertSame([
-            ['tenant_id' => (string) $this->tenantA->id, 'permissions' => [], 'can_view_members' => false],
-            ['tenant_id' => (string) $this->tenantB->id, 'permissions' => [], 'can_view_members' => false],
+            ['tenant_id' => (string) $this->tenantA->id, 'permissions' => $cashierPermissions, 'can_view_members' => false],
+            ['tenant_id' => (string) $this->tenantB->id, 'permissions' => $cashierPermissions, 'can_view_members' => false],
         ], PermissionRecordingJob::observations());
 
         PermissionRecordingJob::$observations = [];
