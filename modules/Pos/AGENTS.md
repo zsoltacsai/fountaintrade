@@ -76,6 +76,11 @@ A kassza online eladásának alapja: eladás rögzítése telephelyen, katalógu
 
 Újabb bejegyzés kerüljön felülre.
 
+### 2026-12-01, Day 3–7 QA-javítás (ÁFA-kulcs korlátozása)
+- Készült: a `StoreSaleRequest` `lines.*.vat_rate_bp` szabálya `Rule::in([0, 500, 1800, 2700])`-ra szűkítve; `SaleManagementTest` 422-es regressziós tesztek.
+- Kipróbálva: teljes tesztkészlet (1226 teszt / 6184 assertion), Pint, PHPStan + phpat, `ft:i18n:check`.
+- Nincs kipróbálva: az országos ÁFA-törzs bekötése (későbbi szelet).
+
 ### 2026-12-01, Claude, POS alap (Day 4)
 - Készült: a modul, a táblák, a szerződés és esemény, a `Checkout` szolgáltatás, a `/app/pos` oldal és súgó, a jogosultságok és a tesztek; a Cash integráció a `SaleCompleted` eseményen át.
 - Kipróbálva: fókuszált tesztek, teljes készlet, frontend check/build, MariaDB migráció, böngészős folyamat (a központi naplóban).

@@ -8,3 +8,4 @@
 - CSV-export (`sales`, `purchases`, `stock`), pontosvesszős elválasztóval és UTF-8 BOM-mal.
 - `reports.view` / `reports.export` (Tulajdonos, Vezető, Könyvelő).
 - A POS `SaleDirectory`, az Invoicing `InvoiceDirectory` és a Purchasing `PurchaseReceiptDirectory` `between(from, to)` módszerrel bővült.
+- CSV-export CWE-1236 formula injection védelem (`sanitizeCsvCell`) és a bérlői pénznem egyszeri lekérése exportonként.
