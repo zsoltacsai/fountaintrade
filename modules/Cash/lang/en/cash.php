@@ -75,5 +75,6 @@ return [
         'unknown_session' => 'Choose an existing cash session.',
         'invalid_amount' => 'Enter a valid cash amount.',
         'negative_cash' => 'The cash amount cannot be negative.',
+        'insufficient_cash' => 'There is not enough cash in the session for this cash out.',
     ],
 ];

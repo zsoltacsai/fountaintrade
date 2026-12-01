@@ -6,10 +6,12 @@ namespace FountainTrade\Cash\Tests\Cash;
 
 use FountainTrade\Cash\Contracts\CashBook;
 use FountainTrade\Cash\Contracts\CashMovementType;
+use FountainTrade\Cash\Contracts\CashOperationRejected;
 use FountainTrade\Cash\Tests\Concerns\InteractsWithCashTenants;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 final class CashManagementTest extends TestCase
@@ -249,5 +251,100 @@ final class CashManagementTest extends TestCase
         $this->actAsTenant($tenantId);
 
         $this->actingAs($manager)->get(route('cash.help'))->assertOk();
+    }
+
+    public function test_a_cash_sale_without_an_active_register_logs_a_warning(): void
+    {
+        $log = Log::spy();
+
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)
+            ->post(route('pos.store'), $this->salePayload($locationId))
+            ->assertRedirect(route('pos.index'))
+            ->assertSessionHasNoErrors();
+
+        $saleId = (int) DB::table('pos_sales')->value('id');
+
+        $this->assertSame(0, DB::table('cash_movements')->count());
+
+        $log->shouldHaveReceived('warning')->once()->with('cash.sale_movement_skipped', [
+            'tenant_id' => $tenantId,
+            'location_id' => $locationId,
+            'sale_id' => $saleId,
+            'reason' => 'no_active_register',
+        ]);
+    }
+
+    public function test_a_cash_sale_without_an_open_session_logs_a_warning(): void
+    {
+        $log = Log::spy();
+
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+        $this->createRegister($locationId);
+
+        $this->actingAs($manager)
+            ->post(route('pos.store'), $this->salePayload($locationId))
+            ->assertRedirect(route('pos.index'))
+            ->assertSessionHasNoErrors();
+
+        $saleId = (int) DB::table('pos_sales')->value('id');
+
+        $this->assertSame(0, DB::table('cash_movements')->count());
+
+        $log->shouldHaveReceived('warning')->once()->with('cash.sale_movement_skipped', [
+            'tenant_id' => $tenantId,
+            'location_id' => $locationId,
+            'sale_id' => $saleId,
+            'reason' => 'no_open_session',
+        ]);
+    }
+
+    public function test_a_cash_out_movement_cannot_make_expected_cash_negative(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+        $register = $this->createRegister($locationId);
+        $session = $this->openSession($register->id, '1000');
+
+        $this->actingAs($manager)
+            ->postJson(route('cash.movements.store'), [
+                'session_id' => $session->id,
+                'type' => 'out',
+                'amount' => '5000',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('amount');
+
+        try {
+            $this->app->make(CashBook::class)->recordMovement(
+                $session->id,
+                CashMovementType::Out,
+                '5000',
+                null,
+                $manager->id,
+            );
+            $this->fail('Expected insufficient cash exception.');
+        } catch (CashOperationRejected $exception) {
+            $this->assertSame('insufficient_cash', $exception->reason);
+        }
+
+        $this->assertSame(0, DB::table('cash_movements')->count());
+        $this->assertSame(1000, (int) DB::table('cash_sessions')->where('id', $session->id)->value('expected_cash'));
+
+        $this->actingAs($manager)
+            ->postJson(route('cash.movements.store'), [
+                'session_id' => $session->id,
+                'type' => 'out',
+                'amount' => '1000',
+            ])
+            ->assertCreated();
+
+        $this->assertSame(0, (int) DB::table('cash_sessions')->where('id', $session->id)->value('expected_cash'));
     }
 }

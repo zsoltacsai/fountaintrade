@@ -22,6 +22,7 @@ use FountainTrade\Core\Contracts\Money\Currency;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Money\RoundingRule;
 use FountainTrade\Core\Contracts\Money\UnknownCurrency;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use Illuminate\Support\Facades\DB;
 use Psr\Log\LoggerInterface;
@@ -32,6 +33,7 @@ final readonly class EloquentCashBook implements CashBook
     public function __construct(
         private LocationDirectory $locations,
         private LoggerInterface $logger,
+        private TenantContext $tenantContext,
     ) {}
 
     public function registers(): array
@@ -254,6 +256,10 @@ final readonly class EloquentCashBook implements CashBook
 
             if ($type === CashMovementType::Out) {
                 $cash = $cash->negated();
+
+                if ($session->expected_cash + $cash->minorAmount() < 0) {
+                    throw CashOperationRejected::insufficientCash();
+                }
             }
 
             $movement = CashMovement::query()->create([
@@ -291,6 +297,13 @@ final readonly class EloquentCashBook implements CashBook
             ->first();
 
         if ($register === null) {
+            $this->logger->warning('cash.sale_movement_skipped', [
+                'tenant_id' => $this->currentTenantId(),
+                'location_id' => $locationId,
+                'sale_id' => $this->saleIdFromReference($reference),
+                'reason' => 'no_active_register',
+            ]);
+
             return null;
         }
 
@@ -300,6 +313,13 @@ final readonly class EloquentCashBook implements CashBook
             ->first();
 
         if ($session === null) {
+            $this->logger->warning('cash.sale_movement_skipped', [
+                'tenant_id' => $register->tenant_id,
+                'location_id' => $locationId,
+                'sale_id' => $this->saleIdFromReference($reference),
+                'reason' => 'no_open_session',
+            ]);
+
             return null;
         }
 
@@ -333,6 +353,20 @@ final readonly class EloquentCashBook implements CashBook
         }
 
         return $money;
+    }
+
+    private function currentTenantId(): ?int
+    {
+        $tenantId = $this->tenantContext->currentTenantId();
+
+        return $tenantId === null ? null : (int) $tenantId;
+    }
+
+    private function saleIdFromReference(string $reference): int|string
+    {
+        $trimmed = ltrim($reference, '#');
+
+        return ctype_digit($trimmed) ? (int) $trimmed : $reference;
     }
 
     private function expectedCash(CashSession $session): Money
