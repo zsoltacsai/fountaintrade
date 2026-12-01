@@ -13,6 +13,7 @@
 - Provideres kiállítás az aktív providerrel fut, az eredeti providerhez kötött módosítást/sztornót támogatja; minden külső hívás előtt idempotens bizonytalan műveletet foglal, és külső számozást használ.
 - Aszinkron provider-eredmény a tenant-scope-olt `RecordInvoiceProviderResult` szolgáltatáson keresztül zárható le; az ismeretlen vagy hiányos eredmény nem indít újraküldést.
 - Kezelői státusz-egyeztető végpont és UI művelet `uncertain` státuszú számlákhoz; ez kizárólag lekérdez, nem indít újra számlaküldést.
+- A webes kiállítási visszajelzés megkülönbözteti a biztos sikert a függőben/bizonytalan szolgáltatói választól.
 - Sikeres provider-válasz után a szolgáltató PDF-je a privát S3 archívumba kerül, ha letölthető.
 - Új Invoicing modul (`fountaintrade/module-invoicing` 2.0.0): bérlői piszkozat-számlák rögzített vevő-pillanatképpel és tételekkel.
 - `invoicing_invoices` / `invoicing_invoice_lines` táblák; `InvoiceDirectory`, `InvoiceData`, `InvoiceLineData`, `InvoiceStatus` szerződés.

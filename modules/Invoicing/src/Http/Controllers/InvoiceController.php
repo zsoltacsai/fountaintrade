@@ -266,7 +266,11 @@ final readonly class InvoiceController
             return response()->json(['invoice' => $this->serialize($data, app()->getLocale())]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing::invoicing.issued', ['number' => $data->invoiceNumber])]);
+        $message = $data->status->value === 'issued'
+            ? __('invoicing::invoicing.issued', ['number' => $data->invoiceNumber])
+            : __('invoicing::invoicing.issue_pending');
+
+        Inertia::flash('toast', ['type' => $data->status->value === 'issued' ? 'success' : 'warning', 'message' => $message]);
 
         return redirect()->route('invoicing.index');
     }

@@ -10,6 +10,7 @@ return [
     'updated' => 'Invoice #:id updated.',
     'deleted' => 'Invoice #:id deleted.',
     'issued' => 'Invoice :number issued.',
+    'issue_pending' => 'The provider has not confirmed the result. Do not issue again; check the provider status.',
     'reconciled' => 'The provider status has been checked.',
     'issue_confirm' => 'Issue invoice :number? An issued invoice cannot be edited.',
     'storno_confirm' => 'Create a storno draft for invoice :number?',

@@ -10,6 +10,7 @@ return [
     'updated' => 'A(z) #:id számla módosítva.',
     'deleted' => 'A(z) #:id számla törölve.',
     'issued' => 'A(z) :number számla kiállítva.',
+    'issue_pending' => 'A számlázó szolgáltató válasza még nem ismert. Ne indítsd újra a kiállítást; egyeztesd a státuszt.',
     'reconciled' => 'A szolgáltatói státusz lekérdezése megtörtént.',
     'issue_confirm' => 'Kiállítod a(z) :number számú számlát? A kiállított számla nem szerkeszthető.',
     'storno_confirm' => 'Készítesz sztornó piszkozatot a(z) :number számú számlához?',

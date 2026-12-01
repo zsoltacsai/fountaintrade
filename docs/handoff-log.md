@@ -6,7 +6,7 @@
 - Következő: a friss PHP CI megfigyelése; operátori bizonytalan-állapot/reconcile felület, PDF-renderer és valós provider adapterek. Adapterfejlesztéshez a hivatalos API-kat kell ellenőrizni, éles hitelesítő adat nélkül.
 
 ### 2026-12-01, Codex, Invoicing bizonytalan állapot egyeztetése
-- Készült: provider szerződésbe került a művelet-lekérdezés; `uncertain` számlához manager-only reconcile végpont és UI-gomb. A szolgáltatás lekérdezési eredményt vesz át, nem küld új számlát.
+- Készült: provider szerződésbe került a művelet-lekérdezés; `uncertain` számlához manager-only reconcile végpont és UI-gomb. A szolgáltatás lekérdezési eredményt vesz át, nem küld új számlát. A webes toast külön jelzi a függő szolgáltatói választ, és kifejezetten tiltja az ismételt kiállítást.
 - Kipróbálva: `npm run check` (134 fájl formázva, 121 lint), `git diff --check`. PHPUnit nem futott; Docker socket engedélyezése nincs.
 - Következő: PR CI eredménye, majd hivatalos Számlázz.hu adapter és PDF-renderer. A Számla Agent dokumentáció megerősíti, hogy a kérések HTTPS POST multipart XML-lel mennek az egyetlen agent URL-re, a válasz lehet XML/PDF, a siker pedig számlaszámot ad; hiba esetén nem szabad ciklikusan ismételni.
 
