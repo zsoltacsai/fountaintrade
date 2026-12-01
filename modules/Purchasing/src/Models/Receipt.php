@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Purchasing\Models;
+
+use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+use FountainTrade\Purchasing\Contracts\PurchaseReceiptData;
+use FountainTrade\Purchasing\Contracts\PurchaseReceiptLineData;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property int|null $supplier_id
+ * @property string|null $supplier_name
+ * @property int $location_id
+ * @property string $currency_code
+ * @property int $net_total
+ * @property int $vat_total
+ * @property int $gross_total
+ * @property string|null $note
+ * @property int|null $actor_id
+ * @property CarbonImmutable $received_at
+ * @property-read Collection<int, ReceiptLine> $lines
+ */
+#[Fillable([
+    'supplier_id',
+    'supplier_name',
+    'location_id',
+    'currency_code',
+    'net_total',
+    'vat_total',
+    'gross_total',
+    'note',
+    'actor_id',
+    'received_at',
+])]
+final class Receipt extends Model
+{
+    use BelongsToTenant;
+
+    protected $table = 'purchasing_receipts';
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'net_total' => 'integer',
+            'vat_total' => 'integer',
+            'gross_total' => 'integer',
+            'received_at' => 'immutable_datetime',
+        ];
+    }
+
+    /**
+     * @return HasMany<ReceiptLine, $this>
+     */
+    public function lines(): HasMany
+    {
+        return $this->hasMany(ReceiptLine::class, 'receipt_id')->orderBy('id');
+    }
+
+    public function toData(): PurchaseReceiptData
+    {
+        return new PurchaseReceiptData(
+            id: $this->id,
+            tenantId: $this->tenant_id,
+            supplierId: $this->supplier_id,
+            supplierName: $this->supplier_name,
+            locationId: $this->location_id,
+            currencyCode: $this->currency_code,
+            netTotal: $this->net_total,
+            vatTotal: $this->vat_total,
+            grossTotal: $this->gross_total,
+            note: $this->note,
+            actorId: $this->actor_id,
+            receivedAt: $this->received_at->toImmutable(),
+            lines: array_values($this->lines
+                ->map(static fn (ReceiptLine $line): PurchaseReceiptLineData => $line->toData())
+                ->all()),
+        );
+    }
+}

@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+use FountainTrade\Purchasing\Http\Controllers\HelpController;
+use FountainTrade\Purchasing\Http\Controllers\PurchasingController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['web', 'auth', 'verified', 'tenant'])
+    ->prefix('app/purchasing')
+    ->name('purchasing.')
+    ->group(function (): void {
+        Route::get('/', [PurchasingController::class, 'index'])
+            ->name('index');
+        Route::post('suppliers', [PurchasingController::class, 'storeSupplier'])
+            ->name('suppliers.store');
+        Route::put('suppliers/{supplier}', [PurchasingController::class, 'updateSupplier'])
+            ->whereNumber('supplier')
+            ->name('suppliers.update');
+        Route::delete('suppliers/{supplier}', [PurchasingController::class, 'destroySupplier'])
+            ->whereNumber('supplier')
+            ->name('suppliers.destroy');
+        Route::post('receipts', [PurchasingController::class, 'storeReceipt'])
+            ->name('receipts.store');
+        Route::get('help', [HelpController::class, 'show'])
+            ->name('help');
+    });

@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Purchasing\Http\Requests;
+
+trait NormalizesSupplierInput
+{
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'name' => $this->trimmed('name'),
+            'tax_number' => $this->nullableTrimmed('tax_number'),
+            'email' => $this->normalizedEmail(),
+            'phone' => $this->nullableTrimmed('phone'),
+            'country_code' => $this->countryCode(),
+            'postal_code' => $this->nullableTrimmed('postal_code'),
+            'city' => $this->nullableTrimmed('city'),
+            'address_line' => $this->nullableTrimmed('address_line'),
+            'notes' => $this->nullableTrimmed('notes'),
+        ]);
+    }
+
+    private function trimmed(string $key): mixed
+    {
+        $value = $this->input($key);
+
+        return is_string($value) ? trim($value) : $value;
+    }
+
+    private function nullableTrimmed(string $key): ?string
+    {
+        $value = $this->input($key);
+
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $trimmed = trim($value);
+
+        return $trimmed === '' ? null : $trimmed;
+    }
+
+    private function normalizedEmail(): ?string
+    {
+        $email = $this->nullableTrimmed('email');
+
+        return $email === null ? null : mb_strtolower($email);
+    }
+
+    private function countryCode(): ?string
+    {
+        $code = $this->nullableTrimmed('country_code');
+
+        return $code === null ? null : mb_strtoupper($code);
+    }
+}
