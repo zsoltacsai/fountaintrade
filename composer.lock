@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "653ccdfb3b1dc939d93c5c425d4896b0",
+    "content-hash": "7684fb29a26bd97bc34f86cac6eebc1c",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1012,6 +1012,32 @@
                 "proprietary"
             ],
             "description": "FountainTrade Core module.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-customers",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/Customers",
+                "reference": "c0c10ea977f3266e3f13be89bfd357557bb6c0fd"
+            },
+            "require": {
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\Customers\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade Customers module.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

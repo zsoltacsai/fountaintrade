@@ -11,6 +11,7 @@ import {
     Package,
     Tags,
     ShieldCheck,
+    Users,
 } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
@@ -29,6 +30,7 @@ import {
 import { dashboard } from '@/routes';
 import { index as productsIndex } from '@/routes/catalog/products';
 import { index as invitationsIndex } from '@/routes/core/invitations';
+import { index as customersIndex } from '@/routes/customers';
 import { help as inventoryHelp } from '@/routes/inventory';
 import { index as locationsIndex } from '@/routes/inventory/locations';
 import { index as stockIndex } from '@/routes/inventory/stock';
@@ -60,6 +62,12 @@ const mainNavItems = computed<NavItem[]>(() => [
         href: '/app/catalog/categories',
         icon: Tags,
         permission: 'catalog.products.view',
+    },
+    {
+        title: 'customers::customers.nav',
+        href: customersIndex(),
+        icon: Users,
+        permission: 'customers.view',
     },
     {
         title: 'inventory::inventory.stock.nav',

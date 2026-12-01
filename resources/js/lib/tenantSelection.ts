@@ -16,7 +16,11 @@ function initialTenancy(): TenancySharedProps | undefined {
         return undefined;
     }
 
-    const rawPage = document.getElementById('app')?.dataset.page;
+    const script = document.querySelector<HTMLScriptElement>(
+        'script[data-page="app"]',
+    );
+    const rawPage =
+        script?.textContent ?? document.getElementById('app')?.dataset.page;
 
     if (!rawPage) {
         return undefined;
