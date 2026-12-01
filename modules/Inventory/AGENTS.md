@@ -72,7 +72,7 @@ A készlet és a telephelyek kezelése: telephelyek, készletszintek, készletmo
 - Készletmozgás a termék neve/sku szerinti kereséssel a nyers cikkszám helyett; vonalkód-beolvasás a későbbi MobileCount szelettel.
 - A készlethelyesbítés abszolút értékkel (leltári eredmény) a mostani előjeles korrekció helyett.
 - Valódi párhuzamossági teszt (két kapcsolat, versenyző mozgás) a készletszint upsert és a telephely törlése közé.
-- **F2 (böngészős végigjátszás): nyitott.** A Playwright E2E elkészült (`e2e/playwright.config.ts`, `e2e/specs/inventory.spec.ts`, `npm run e2e`), de a helyi gépen a böngésző a POST utáni Inertia-követést ~1–3 s után megszakítja (nginx `499`), miközben a szerver a műveletet elvégzi; a host CPU 100%-on fut egy másik worktree stackje miatt, a kéréslatencia 2–10 s. A futtatás terheletlen gépen vagy a CI runneren esedékes; a pontos parancs, környezet és tapasztalt eredmény a központi naplóban. F5 (súgó) ezzel lezárult.
+- **F2 (böngészős végigjátszás): lezárva.** A Playwright E2E (`e2e/playwright.config.ts`, `e2e/specs/inventory.spec.ts`, `npm run e2e`) a `main` beolvasztása után chromiumon és firefoxon zöld a helyi stacken; a parancs, a környezet és a poll-számok a központi naplóban vannak. A korábbi megszakadás a teszt várakozásából eredt (4 s rövidebb volt a terhelt gépen mért válaszidőnél), nem alkalmazáshiba: a POST a szerveren végbement, csak a böngésző kérése szakadt meg. A spec ezért nem küld újra, hanem reloaddal pollozza a szerver állapotát.
 
 ## Szerződés-igények
 
@@ -82,6 +82,16 @@ A készlet és a telephelyek kezelése: telephelyek, készletszintek, készletmo
 ## Átadási napló
 
 Újabb bejegyzés kerülj felülre.
+
+### 2026-12-01, Claude, a main beolvasztása és az F2 lezárása
+- Készült:
+  - A #44 (Customers) mainbe olvadása (`6f98015`) után a #43 ág konfliktusának feloldása (`835be56`): `AGENTS.md`, `composer.json`, `composer.lock`, `docs/handoff-log.md`, `docs/permissions.md`, `AppSidebar.vue` – mindkét fél változása megmaradt, a main-oldali 39 fájl hiánytalanul bejött; force-push nem történt.
+  - Az E2E spec (`e2e/specs/inventory.spec.ts`) átalakítása: a POST után nem küld újra, hanem reloaddal pollozza a szerver állapotát (20 × 3 s), és naplózza a poll sorszámát. Az újrapróbáló hurok korábban duplán alkalmazta a mozgást, ezért lett a várt 3 helyett 1.
+- Kipróbálva:
+  - Playwright E2E a helyi stacken (`http://localhost:23430`, demo manager), a mergelt kódon: **2/2 zöld – chromium 2,6 perc, firefox 1,8 perc**, a lépések a poll 1–2 alatt látszottak.
+  - A teljes helyi CI és a GitHub `CI Gate` a központi napló bejegyzésében (1037 teszt, 7/7 zöld).
+- Nincs kipróbálva: az E2E a CI runneren; éles séma; nagy adathalmaz.
+- Utólag: a #43 PR a `835be56` headen beolvadt a mainbe (`ad377d8`); ez a naplóbejegyzés és az E2E-poll javítás külön követő PR-ban megy. Utána átvezetés (`stock_transfers`) és leltár (`stock_takes`).
 
 ### 2026-11-30, Claude, felhasználói súgó (F5) és Playwright E2E (F2)
 - Készült:

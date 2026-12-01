@@ -90,6 +90,19 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Nincs kipróbálva: nyugta, visszárú/sztornó, offline PWA, fiskalizáció, banki letét (nincsenek); angol nyelvű böngészős kör; nagy adathalmaz (nincs lapozás); éles kék-zöld telepítés; a GitHub `CI Gate` a push után.
 - Következő: a PR `CI Gate`-je és QA-review, majd merge; utána a Day 5 (Invoicing mag) a friss mainről.
 
+### 2026-12-01, Claude, Inventory: a main beolvasztása (#44) és az F2 lezárása
+- Kiindulás: a #43 PR `ca3f5ec` headje, `feature/inventory-foundation` worktree. Közben a #44 (Customers) beolvadt a mainbe (`6f98015`), ezért a #43 konfliktusba került; a `C:\work\fountaintrade` checkout érintetlen maradt.
+- Készült:
+  - **Konfliktus feloldása:** `origin/main` (`6f98015`) beolvasztva a branchbe (`835be56` merge commit). Ütköző fájlok: `AGENTS.md` (modul-összesítő Customers sora), `composer.json` (`module-customers` require), `composer.lock` (a Customers csomag), `docs/handoff-log.md` (mindkét fél új bejegyzései), `docs/permissions.md` (`## customers` szakasz), `resources/js/components/AppSidebar.vue` (Customers menüpont). Mindkét fél változása megmaradt: a main-oldali 39 fájl / 2788 sor hiánytalanul bejött (`git diff ca3f5ec HEAD` a main diffje), a mainhez mért diff csak az Inventory-szelet (64 fájl). Force-push és reset nem történt.
+  - **F2 lezárása:** a Playwright E2E a mergelt kódon (benne a main `tenantSelection.ts` javítása) chromiumon és firefoxon zöld. A korábbi megszakadás oka a teszt oldalán volt: a POST utáni 4 s várakozás rövidebb volt a terhelt gépen mért 2–10 s válaszidőnél, a reload megszakította a kérést (nginx `499`), az újrapróbáló hurok pedig újra elküldte ugyanazt a mozgást (az 5-ből 3 helyett 1 lett). A spec most egyszer küld, majd reloaddal pollozza a szerver állapotát (20 × 3 s), és naplózza, hányadik pollra látszik a változás; így nincs dupla alkalmazás, és a lassú környezet nem ad hamis hibát.
+- Kipróbálva:
+  - `docker compose run --rm ci` a mergelt fán: zöld – Pint, `ft:i18n:check` **850 kulcs** (en, hu), PHPStan + phpat 0 hiba, PHPUnit **1037 teszt / 5428 assertion**, `vite build`, `vp check` (120 fájl formázva, 107 lint), `vue-tsc`, shellcheck + 89 bats; a `compat` lépés a worktree miatt kimaradt (kézzel futott, lásd lent).
+  - `bash scripts/ci-compat.sh`: zöld – nincs új contract-migráció, az előző kiadás (`6f98015`) **965 teszt / 5183 assertion** az új sémán.
+  - GitHub `CI Gate` a `835be56` headen: **7/7 zöld** (lint, static, tests, frontend, deploy, compat, CI Gate).
+  - Playwright E2E (`npx playwright test --config=e2e/playwright.config.ts`, helyi stack `http://localhost:23430`, demo manager): **2/2 zöld – chromium 2,6 perc, firefox 1,8 perc**; a lépések a poll 1–2 alatt látszottak.
+- Nincs kipróbálva: éles séma és telepítés; az E2E a CI runneren (a workflow-ban nincs Playwright lépés); nagy adathalmaz; valódi kék-zöld telepítés.
+- Utólag: a #43 PR-t a tulajdonos a `835be56` headen, `ad377d8` merge committal beolvasztotta (2026-12-01 00:53 UTC), mialatt ez a bejegyzés készült; ez a két commit (E2E-poll javítás és ez a napló) ezért külön követő PR-ban megy a mainbe. Utána átvezetés (`stock_transfers`) és leltár (`stock_takes`).
+
 ### 2026-12-01, Claude, Customers: a #44 független QA-átnézése
 - Kiindulás: a #44 `feature/customers-foundation` ága (`dd7d457`), a PR-en zöld `CI Gate` (7/7 check). A QA a saját diffet nézte át (tenancy, jogosultság, audit, tesztek valódisága, DoD, i18n, migráció).
 - Készült (a talált pontok javítása):
