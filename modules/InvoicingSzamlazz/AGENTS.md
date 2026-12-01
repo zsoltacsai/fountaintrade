@@ -2,7 +2,7 @@
 
 ## Cél és állapot
 
-Külön adaptermodul a Számlázz.hu Agent XML API-hoz. A modul a `szamlazz` providerkódot és az `invoice-provider` képességet regisztrálja.
+Külön adaptermodul a Számlázz.hu Agent XML API-hoz. A modul az `invoice-provider` képességet biztosítja, de a választható provider-regisztráció a számlázási szerződés bővítéséig ki van kapcsolva.
 
 ## Contract gap
 

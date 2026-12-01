@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingSzamlazz\Tests;
 
 use FountainTrade\Invoicing\Contracts\InvoiceData;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\InvoicingSzamlazz\Exceptions\UnsupportedInvoiceData;
@@ -75,6 +76,11 @@ final class SzamlazzProviderTest extends TestCase
         self::assertTrue($provider->testConnection($this->credentials()));
         self::assertFalse($provider->supportsOperation(\FountainTrade\Invoicing\Contracts\InvoiceOperation::Issue));
         Http::assertSentCount(1);
+    }
+
+    public function test_provider_is_not_selectable_until_the_contract_supports_document_issuance(): void
+    {
+        self::assertNotContains('szamlazz', app(InvoiceProviderRegistry::class)->availableCodes());
     }
 
     private function credentials(): InvoiceProviderCredentials
