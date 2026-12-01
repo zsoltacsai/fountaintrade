@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Http;
 
 final class BillingoClient
 {
+    /** @param array<string, int|string> $query */
     public function get(string $apiKey, string $path, array $query = []): Response
     {
         try {
