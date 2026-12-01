@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import {
+    Banknote,
     BookOpen,
     Boxes,
     CircleHelp,
@@ -9,6 +10,7 @@ import {
     MailPlus,
     MapPin,
     Package,
+    ShoppingCart,
     Tags,
     ShieldCheck,
     Users,
@@ -34,6 +36,7 @@ import { index as customersIndex } from '@/routes/customers';
 import { help as inventoryHelp } from '@/routes/inventory';
 import { index as locationsIndex } from '@/routes/inventory/locations';
 import { index as stockIndex } from '@/routes/inventory/stock';
+import { index as posIndex } from '@/routes/pos';
 import { computed } from 'vue';
 import type { NavItem } from '@/types';
 
@@ -86,6 +89,18 @@ const mainNavItems = computed<NavItem[]>(() => [
         href: inventoryHelp(),
         icon: CircleHelp,
         permission: 'inventory.locations.view',
+    },
+    {
+        title: 'pos::pos.nav',
+        href: posIndex(),
+        icon: ShoppingCart,
+        permission: 'pos.sales.view',
+    },
+    {
+        title: 'cash::cash.nav',
+        href: '/app/cash',
+        icon: Banknote,
+        permission: 'cash.view',
     },
     {
         title: 'core::invitations.nav',

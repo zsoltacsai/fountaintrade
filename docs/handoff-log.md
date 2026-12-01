@@ -4,6 +4,23 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-12-01, Claude, POS és CashManagement (Day 4)
+- Kiindulás: `origin/main` (`ad377d8`, a #43 Inventory és a #44 Customers merge után); ág: `feature/pos-cash-management`, ugyanaz a worktree. A #39 lokalizációs PR érintetlen.
+- Készült:
+  - **POS modul** (`fountaintrade/module-pos` 2.0.0; requires core, catalog, customers, inventory): `pos_sales` / `pos_sale_lines`; `Contracts\SaleDirectory`, `SaleData`, `SaleLineData`, `PaymentMethod`; `Checkout` szolgáltatás (bérlői pénznem, katalógus- vagy kézi tétel, ÁFA a Core `VatCalculator`-ral, készletkiadás a `StockLedger`-en, készpénz/kártya, visszajáró); `SaleCompleted` esemény és `pos.sale.completed` audit; `/app/pos` oldal és súgó; `pos.sales.view` / `pos.sales.sell` (Tulajdonos, Vezető, Pénztáros).
+  - **Cash modul** (`fountaintrade/module-cash` 2.0.0; requires core, inventory, pos): `cash_registers` / `cash_sessions` / `cash_movements`; `Contracts\CashBook` és DTO-k; nyitás/zárás várt–megszámolt–eltérés számítással; négy esemény és audit; `/app/cash` oldal és súgó; `cash.view` / `cash.manage` (Tulajdonos, Vezető, Pénztáros). A készpénzes POS-eladás a `SaleCompleted` listeneren át mozgást kap a telephely nyitott kasszájában.
+  - A gyökér `composer.json`/lock, `autoload-dev`, a modul-összesítő, a `docs/permissions.md` `## pos` és `## cash` szakasza, a modul-`AGENTS.md`/`CHANGELOG`; a sidebar két új menüpontja.
+  - **Core-alapvonal:** a Pénztáros most kap `pos.*` és `cash.*` jogosultságot; a Core `RoleAssignmentTest` és `TenantPermissionIsolationTest` három, korábban üres pénztáros-jogosultságot váró állítását a `PermissionCatalog::grantsFor(Cashier)`-re állítottam (az Inventory AGENTS.md által előre jelzett frissítés).
+- Döntés: a POS commit után a Cash listener külön tranzakcióban rögzíti a készpénzmozgást (hiba esetén naplóz, az eladás megmarad); egy telephelyen egy pénztár és egy nyitott kassza; az ÁFA-kulcs a felületről jön (27/18/5/0, bázispontban), a Core ÁFA-törzs bekötése későbbi szelet; nincs nyugta/visszárú/offline/fiskalizáció.
+- Kipróbálva:
+  - Fókuszált: `modules/Pos/tests` + `modules/Cash/tests` – **54 teszt / 212 assertion**; a Core mátrixszal együtt **85 / 277** zöld.
+  - Teljes készlet: **1099 teszt / 5671 assertion** zöld (a Core-alapvonal javítása után; az első futás 3 Core-állításon bukott, ezek a pénztáros új jogosultságaira vonatkoztak).
+  - Pint, PHPStan + phpat 0 hiba, `ft:i18n:check` 961 kulcs, `vp check`, `vue-tsc`, `vite build` zöld.
+  - MariaDB: `migrate` az új táblákkal, `migrate:rollback --step=2`, majd `migrate` hibátlan.
+  - Böngésző (headless Chromium, Playwright-konténer): pénztár létrehozása → kassza nyitása 10 000 Ft-tal → POS készpénzes eladás (1 000 Ft nettó, 27% → 1 270 Ft bruttó, 730 Ft visszajáró) → a kasszában automatikus 1 270 Ft-os eladás-mozgás, várt 11 270 Ft → zárás 11 270 Ft-tal, eltérés 0. A képek: `pos-cash-01-register.png` … `pos-cash-05-closed.png`; a szkript nem került a tárba.
+- Nincs kipróbálva: nyugta, visszárú/sztornó, offline PWA, fiskalizáció, banki letét (nincsenek); angol nyelvű böngészős kör; nagy adathalmaz (nincs lapozás); éles kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR `CI Gate`-je és QA-review, majd merge; utána a Day 5 (Invoicing mag) a friss mainről.
+
 ### 2026-12-01, Claude, Customers: a #44 független QA-átnézése
 - Kiindulás: a #44 `feature/customers-foundation` ága (`dd7d457`), a PR-en zöld `CI Gate` (7/7 check). A QA a saját diffet nézte át (tenancy, jogosultság, audit, tesztek valódisága, DoD, i18n, migráció).
 - Készült (a talált pontok javítása):

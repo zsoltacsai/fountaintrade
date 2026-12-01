@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Tests\Authorization;
 
 use FountainTrade\Core\Authorization\CustomRoleService;
+use FountainTrade\Core\Authorization\PermissionCatalog;
 use FountainTrade\Core\Authorization\TenantRoleManager;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
@@ -271,7 +272,10 @@ final class RoleAssignmentTest extends TestCase
         $this->actingAs($manager)->getJson(route('core.members.index'))->assertForbidden();
         $this->actingAs($manager)
             ->get(route('dashboard'))
-            ->assertInertia(fn (Assert $page) => $page->where('auth.permissions', []));
+            ->assertInertia(fn (Assert $page) => $page->where(
+                'auth.permissions',
+                $this->app->make(PermissionCatalog::class)->grantsFor(SystemRole::Cashier),
+            ));
     }
 
     public function test_a_permission_removed_from_a_custom_role_is_gone_on_the_next_check(): void

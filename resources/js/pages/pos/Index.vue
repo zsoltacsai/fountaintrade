@@ -1,0 +1,505 @@
+<script setup lang="ts">
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { ShoppingCart } from '@lucide/vue';
+import { ref } from 'vue';
+import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import { useI18n } from '@/composables/useI18n';
+import { index as posIndex, store as storeSale } from '@/routes/pos';
+
+type LocationOption = {
+    id: number;
+    name: string;
+    code: string;
+};
+
+type CustomerOption = {
+    id: number;
+    name: string;
+    email: string | null;
+};
+
+type PaymentMethodOption = {
+    value: string;
+    label: string;
+};
+
+type VatRateOption = {
+    value: number;
+    label: string;
+};
+
+type SaleLine = {
+    id: number;
+    product_id: number | null;
+    description: string;
+    quantity: string;
+    unit_price_net_formatted: string;
+    vat_rate_bp: number;
+    net_total_formatted: string;
+    vat_total_formatted: string;
+    gross_total_formatted: string;
+};
+
+type Sale = {
+    id: number;
+    location_id: number;
+    payment_method_label: string;
+    net_total_formatted: string;
+    vat_total_formatted: string;
+    gross_total_formatted: string;
+    change_total_formatted: string;
+    completed_at: string;
+    lines: SaleLine[];
+};
+
+const props = defineProps<{
+    currency: string;
+    locations: LocationOption[];
+    sales: Sale[];
+    customers: CustomerOption[];
+    customer_query: string;
+    payment_methods: PaymentMethodOption[];
+    vat_rates: VatRateOption[];
+    canSell: boolean;
+}>();
+
+const { t } = useI18n();
+
+const customerQuery = ref(props.customer_query);
+
+const createForm = useForm({
+    location_id: props.locations[0]?.id ?? null,
+    customer_id: null as number | null,
+    payment_method: props.payment_methods[0]?.value ?? 'cash',
+    cash_received: '',
+    note: '',
+    lines: [
+        {
+            product_sku: '',
+            description: '',
+            quantity: '1',
+            unit_price: '0.00',
+            vat_rate_bp: props.vat_rates[0]?.value ?? 2700,
+        },
+    ],
+});
+
+const fieldError = (key: string): string | undefined =>
+    (createForm.errors as unknown as Record<string, string | undefined>)[key];
+
+const submitCustomerSearch = (): void => {
+    router.get(
+        posIndex.url({
+            query:
+                customerQuery.value === ''
+                    ? {}
+                    : { customer_q: customerQuery.value },
+        }),
+        {},
+        { preserveState: true, preserveScroll: true },
+    );
+};
+
+const addLine = (): void => {
+    createForm.lines.push({
+        product_sku: '',
+        description: '',
+        quantity: '1',
+        unit_price: '0.00',
+        vat_rate_bp: props.vat_rates[0]?.value ?? 2700,
+    });
+};
+
+const removeLine = (index: number): void => {
+    if (createForm.lines.length > 1) {
+        createForm.lines.splice(index, 1);
+    }
+};
+
+const submit = (): void => {
+    createForm.post(storeSale.url(), {
+        preserveScroll: true,
+        onSuccess: () => {
+            createForm.reset('customer_id', 'cash_received', 'note');
+            createForm.lines = [
+                {
+                    product_sku: '',
+                    description: '',
+                    quantity: '1',
+                    unit_price: '0.00',
+                    vat_rate_bp: props.vat_rates[0]?.value ?? 2700,
+                },
+            ];
+        },
+    });
+};
+</script>
+
+<template>
+    <Head :title="t('pos::pos.title')" />
+
+    <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
+        <Heading
+            :title="t('pos::pos.title')"
+            :description="t('pos::pos.description')"
+        />
+
+        <a
+            href="/app/pos/help"
+            class="w-fit text-sm text-primary underline-offset-4 hover:underline"
+        >
+            {{ t('pos::pos.help.nav') }}
+        </a>
+
+        <p
+            v-if="locations.length === 0"
+            class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+        >
+            {{ t('pos::pos.no_locations') }}
+        </p>
+
+        <form
+            v-if="canSell && locations.length > 0"
+            class="flex flex-col gap-6 rounded-lg border border-border p-4"
+            @submit.prevent="submit"
+        >
+            <div class="grid gap-4 sm:grid-cols-3">
+                <div class="grid gap-2">
+                    <Label for="sale-location">{{
+                        t('pos::pos.form.location')
+                    }}</Label>
+                    <select
+                        id="sale-location"
+                        v-model="createForm.location_id"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                        <option
+                            v-for="location in locations"
+                            :key="location.id"
+                            :value="location.id"
+                        >
+                            {{ location.name }} ({{ location.code }})
+                        </option>
+                    </select>
+                    <InputError :message="createForm.errors.location_id" />
+                </div>
+
+                <div class="grid gap-2">
+                    <Label for="sale-payment">{{
+                        t('pos::pos.form.payment_method')
+                    }}</Label>
+                    <select
+                        id="sale-payment"
+                        v-model="createForm.payment_method"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                        <option
+                            v-for="method in payment_methods"
+                            :key="method.value"
+                            :value="method.value"
+                        >
+                            {{ method.label }}
+                        </option>
+                    </select>
+                    <InputError :message="createForm.errors.payment_method" />
+                </div>
+
+                <div
+                    v-if="createForm.payment_method === 'cash'"
+                    class="grid gap-2"
+                >
+                    <Label for="sale-cash">{{
+                        t('pos::pos.form.cash_received')
+                    }}</Label>
+                    <Input
+                        id="sale-cash"
+                        v-model="createForm.cash_received"
+                        inputmode="decimal"
+                        :placeholder="'0.00 ' + currency"
+                    />
+                    <InputError :message="createForm.errors.cash_received" />
+                </div>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-3">
+                <div class="grid gap-2 sm:col-span-2">
+                    <Label for="sale-customer-search">{{
+                        t('pos::pos.form.customer')
+                    }}</Label>
+                    <div class="flex gap-2">
+                        <Input
+                            id="sale-customer-search"
+                            v-model="customerQuery"
+                            :placeholder="t('pos::pos.form.customer_search')"
+                        />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="submitCustomerSearch"
+                        >
+                            {{ t('pos::pos.form.search') }}
+                        </Button>
+                    </div>
+                </div>
+
+                <div class="grid gap-2">
+                    <Label for="sale-customer">{{
+                        t('pos::pos.form.customer')
+                    }}</Label>
+                    <select
+                        id="sale-customer"
+                        v-model="createForm.customer_id"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                        <option :value="null">
+                            {{ t('pos::pos.form.customer_none') }}
+                        </option>
+                        <option
+                            v-for="customer in customers"
+                            :key="customer.id"
+                            :value="customer.id"
+                        >
+                            {{ customer.name
+                            }}{{ customer.email ? ' — ' + customer.email : '' }}
+                        </option>
+                    </select>
+                    <InputError :message="createForm.errors.customer_id" />
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-medium">
+                        {{ t('pos::pos.form.lines') }}
+                    </h3>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        @click="addLine"
+                    >
+                        {{ t('pos::pos.form.add_line') }}
+                    </Button>
+                </div>
+
+                <div
+                    v-for="(line, index) in createForm.lines"
+                    :key="index"
+                    class="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-12"
+                >
+                    <div class="grid gap-1 sm:col-span-2">
+                        <Label :for="'line-sku-' + index">{{
+                            t('pos::pos.form.product_sku')
+                        }}</Label>
+                        <Input
+                            :id="'line-sku-' + index"
+                            v-model="line.product_sku"
+                            :placeholder="
+                                t('pos::pos.form.product_sku_placeholder')
+                            "
+                        />
+                        <InputError
+                            :message="
+                                fieldError('lines.' + index + '.product_sku')
+                            "
+                        />
+                    </div>
+
+                    <div class="grid gap-1 sm:col-span-3">
+                        <Label :for="'line-description-' + index">{{
+                            t('pos::pos.form.description')
+                        }}</Label>
+                        <Input
+                            :id="'line-description-' + index"
+                            v-model="line.description"
+                            :placeholder="
+                                t('pos::pos.form.description_placeholder')
+                            "
+                        />
+                        <InputError
+                            :message="
+                                fieldError('lines.' + index + '.description')
+                            "
+                        />
+                    </div>
+
+                    <div class="grid gap-1 sm:col-span-2">
+                        <Label :for="'line-quantity-' + index">{{
+                            t('pos::pos.form.quantity')
+                        }}</Label>
+                        <Input
+                            :id="'line-quantity-' + index"
+                            v-model="line.quantity"
+                            inputmode="decimal"
+                        />
+                        <InputError
+                            :message="
+                                fieldError('lines.' + index + '.quantity')
+                            "
+                        />
+                    </div>
+
+                    <div class="grid gap-1 sm:col-span-2">
+                        <Label :for="'line-price-' + index">{{
+                            t('pos::pos.form.unit_price')
+                        }}</Label>
+                        <Input
+                            :id="'line-price-' + index"
+                            v-model="line.unit_price"
+                            inputmode="decimal"
+                        />
+                        <InputError
+                            :message="
+                                fieldError('lines.' + index + '.unit_price')
+                            "
+                        />
+                    </div>
+
+                    <div class="grid gap-1 sm:col-span-2">
+                        <Label :for="'line-vat-' + index">{{
+                            t('pos::pos.form.vat_rate')
+                        }}</Label>
+                        <select
+                            :id="'line-vat-' + index"
+                            v-model.number="line.vat_rate_bp"
+                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                        >
+                            <option
+                                v-for="rate in vat_rates"
+                                :key="rate.value"
+                                :value="rate.value"
+                            >
+                                {{ rate.label }}
+                            </option>
+                        </select>
+                        <InputError
+                            :message="
+                                fieldError('lines.' + index + '.vat_rate_bp')
+                            "
+                        />
+                    </div>
+
+                    <div class="flex items-end justify-end sm:col-span-1">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            :disabled="createForm.lines.length === 1"
+                            @click="removeLine(index)"
+                        >
+                            ×
+                        </Button>
+                    </div>
+                </div>
+                <InputError :message="createForm.errors.lines" />
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div class="grid gap-2">
+                    <Label for="sale-note">{{ t('pos::pos.form.note') }}</Label>
+                    <Input
+                        id="sale-note"
+                        v-model="createForm.note"
+                        :placeholder="t('pos::pos.form.note_placeholder')"
+                    />
+                    <InputError :message="createForm.errors.note" />
+                </div>
+                <div class="flex items-end justify-end">
+                    <Button type="submit" :disabled="createForm.processing">
+                        <Spinner v-if="createForm.processing" />
+                        <ShoppingCart class="size-4" />
+                        {{ t('pos::pos.form.sell') }}
+                    </Button>
+                </div>
+            </div>
+            <InputError :message="fieldError('sale')" />
+        </form>
+
+        <div class="flex flex-col gap-3">
+            <h2 class="text-lg font-semibold">
+                {{ t('pos::pos.recent') }}
+            </h2>
+
+            <div class="overflow-x-auto rounded-lg border border-border">
+                <table class="w-full border-collapse text-sm">
+                    <thead class="bg-muted/40 text-left text-muted-foreground">
+                        <tr>
+                            <th class="p-3 font-medium">#</th>
+                            <th class="p-3 font-medium">
+                                {{ t('pos::pos.totals.gross') }}
+                            </th>
+                            <th class="p-3 font-medium">
+                                {{ t('pos::pos.form.payment_method') }}
+                            </th>
+                            <th class="p-3 font-medium">
+                                {{ t('pos::pos.form.lines') }}
+                            </th>
+                            <th class="p-3 font-medium">
+                                {{ t('pos::pos.form.customer') }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="sale in sales"
+                            :key="sale.id"
+                            class="border-t border-border align-top"
+                        >
+                            <td class="p-3 font-mono text-xs">
+                                {{ sale.id }}
+                            </td>
+                            <td class="p-3">
+                                <div class="font-medium">
+                                    {{ sale.gross_total_formatted }}
+                                </div>
+                                <div class="text-xs text-muted-foreground">
+                                    {{ t('pos::pos.totals.net') }}:
+                                    {{ sale.net_total_formatted }} ·
+                                    {{ t('pos::pos.totals.vat') }}:
+                                    {{ sale.vat_total_formatted }}
+                                </div>
+                            </td>
+                            <td class="p-3">
+                                {{ sale.payment_method_label }}
+                                <div
+                                    v-if="sale.change_total_formatted !== '0'"
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    {{ t('pos::pos.totals.change') }}:
+                                    {{ sale.change_total_formatted }}
+                                </div>
+                            </td>
+                            <td class="p-3">
+                                <div
+                                    v-for="line in sale.lines"
+                                    :key="line.id"
+                                    class="text-xs"
+                                >
+                                    {{ line.quantity }} ×
+                                    {{ line.description }} —
+                                    {{ line.gross_total_formatted }}
+                                </div>
+                            </td>
+                            <td class="p-3 text-xs text-muted-foreground">
+                                {{ sale.completed_at }}
+                            </td>
+                        </tr>
+                        <tr v-if="sales.length === 0">
+                            <td
+                                colspan="5"
+                                class="p-6 text-center text-muted-foreground"
+                            >
+                                {{ t('pos::pos.empty') }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</template>

@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Pos\Models;
+
+use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+use FountainTrade\Pos\Contracts\PaymentMethod;
+use FountainTrade\Pos\Contracts\SaleData;
+use FountainTrade\Pos\Contracts\SaleLineData;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property int $location_id
+ * @property int|null $customer_id
+ * @property string $currency_code
+ * @property PaymentMethod $payment_method
+ * @property int $net_total
+ * @property int $vat_total
+ * @property int $gross_total
+ * @property int $paid_total
+ * @property int $change_total
+ * @property string|null $note
+ * @property int|null $actor_id
+ * @property Carbon $completed_at
+ * @property-read Collection<int, SaleLine> $lines
+ */
+#[Fillable([
+    'location_id',
+    'customer_id',
+    'currency_code',
+    'payment_method',
+    'net_total',
+    'vat_total',
+    'gross_total',
+    'paid_total',
+    'change_total',
+    'note',
+    'actor_id',
+    'completed_at',
+])]
+final class Sale extends Model
+{
+    use BelongsToTenant;
+
+    protected $table = 'pos_sales';
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'payment_method' => PaymentMethod::class,
+            'net_total' => 'integer',
+            'vat_total' => 'integer',
+            'gross_total' => 'integer',
+            'paid_total' => 'integer',
+            'change_total' => 'integer',
+            'completed_at' => 'immutable_datetime',
+        ];
+    }
+
+    /**
+     * @return HasMany<SaleLine, $this>
+     */
+    public function lines(): HasMany
+    {
+        return $this->hasMany(SaleLine::class, 'sale_id')->orderBy('id');
+    }
+
+    public function toData(): SaleData
+    {
+        return new SaleData(
+            id: $this->id,
+            tenantId: $this->tenant_id,
+            locationId: $this->location_id,
+            customerId: $this->customer_id,
+            currencyCode: $this->currency_code,
+            paymentMethod: $this->payment_method,
+            netTotal: $this->net_total,
+            vatTotal: $this->vat_total,
+            grossTotal: $this->gross_total,
+            paidTotal: $this->paid_total,
+            changeTotal: $this->change_total,
+            note: $this->note,
+            actorId: $this->actor_id,
+            completedAt: $this->completed_at->toImmutable(),
+            lines: array_values($this->lines
+                ->map(static fn (SaleLine $line): SaleLineData => $line->toData())
+                ->all()),
+        );
+    }
+}

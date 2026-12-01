@@ -1,0 +1,26 @@
+{
+    "name": "pos",
+    "version": "2.0.0",
+    "description": "Point of sale: online sales with manual and catalogue lines, stock issue and payments.",
+    "requires": {
+        "core": "^2.0",
+        "catalog": "^2.0",
+        "customers": "^2.0",
+        "inventory": "^2.0"
+    },
+    "provides": [],
+    "permissions": {
+        "pos.sales.view": {
+            "description": "List the sales of the workspace.",
+            "roles": ["manager", "cashier"]
+        },
+        "pos.sales.sell": {
+            "description": "Complete a sale at the point of sale.",
+            "roles": ["manager", "cashier"]
+        }
+    },
+    "plans": [],
+    "providers": [
+        "FountainTrade\\Pos\\Providers\\PosServiceProvider"
+    ]
+}
