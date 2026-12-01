@@ -39,8 +39,7 @@ final readonly class DraftInvoices
         ?int $actorId,
         InvoiceType $type = InvoiceType::Normal,
         ?int $originalInvoiceId = null,
-    ): InvoiceData
-    {
+    ): InvoiceData {
         $currency = $this->currencyCode();
         $prepared = $this->prepareLines($lines, $currency);
         $totals = $this->totals($prepared, $currency);
