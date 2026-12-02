@@ -20,8 +20,8 @@
 
 ### 2026-12-02, Codex, PDF retry lifecycle teszt
 - Készült: a preflight művelettípus-teszt most a queue fake-elésével ellenőrzi az archiváló job ütemezését, hogy a PHPUnit `sync` queue ne próbálja külső PDF nélkül az archiválást.
-- Kipróbálva: az eredeti B16 tesztfutásban a célteszt reprodukálta a `ArchiveInvoicePdf.php:67` kivételt; a módosított fájl PHP-szintaxisa és diff-checkje sikeres. A javítás utáni célzott Docker teszt hátravan.
-- Következő: célzott lifecycle PHPUnit, majd teljes CI.
+- Kipróbálva: az eredeti B16 futás reprodukálta a `ArchiveInvoicePdf.php:67` kivételt; az archiváló teszt 2/2 (7 assertion), a javított lifecycle tesztfájl 6/6 (52 assertion) teszttel zöld PHP 8.5 Dockerben.
+- Következő: PR #66 teljes CI.
 
 # Invoicing modul – ügynöki leírás
 
