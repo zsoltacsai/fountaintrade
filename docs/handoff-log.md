@@ -1,11 +1,39 @@
 # Átadási napló
 
-### 2026-12-02, Codex, Invoicing CI és adapter merge
-- Készült: külön Core PR #57 javítja a feature flag lista tesztjeinek változó táblázatszélesség-függését, és azt is ellenőrzi, hogy invalid scope nem jelenik meg. A Számlázz.hu adapter PR #55 a teljes CI zöld eredménye után merge-ölve lett: `ca2b847b64a9b1e5c61bc24e0c34bee644e4cd81`; adaptere fail-closed és nem választható ki.
-- Készült: a #56 PR static CI hibái után a kérésnormalizáló megtartja az elhagyott mezők hiányát, így a módosító számla az eredeti üzleti dátumokat örökli. Javultak a PHPStan input-shape típusok, és az Invoicing teszt Core seeder helyett Core `VatRateResolver` szerződést mockol.
-- Kipróbálva: `php -l` az érintett PHP fájlokon és `git diff --check` sikeres. A #55 összes ellenőrzése zöld; a #56 új `cf601c7` és a #57 `71f35ce` CI-ja még pending. A B16 pontos SHA `2b815a05b805b509d662be562b67b1f81fde0cf8` checkout igazolva, de CI-kimenet és exit code nincs: a napló `composer validate` kezdeténél állt; későbbi csak olvasási vizsgálat Compose újralétrehozást jelzett, ezért további parancsokat nem futtattunk.
-- Nyitott: a #54 Billingo PR régi tesztfutása a Core táblázat-teszteken bukott; #57 merge és friss CI után kell újraellenőrizni. A #54/#56/#57 PR-ek a #55 merge miatt main-alap frissítést és új CI-t igényelnek. Számlakiállítás, módosítás és sztornó változatlanul fail-closed; provider ÁFA-kezelési mapping és tenant partner-/blokk-konfiguráció még nincs teljesen lezárva.
-- Következő: a #56 és #57 ágat mainre hozni, a konfliktusokat naplóadat-vesztés nélkül rendezni, megvárni a zöld CI-t; utána #54/#56/#57 merge-biztonságot újraellenőrizni és befejezni.
+### 2026-12-02, Codex, Invoicing frontend formatter check
+- Készült: a #56 PR `vp check` által jelzett `resources/js/pages/invoicing/Index.vue` formázási hibája javítva; formatter commit `8141091fa8f1f14eaf99203b3e2a6cdce8ed8b87` pusholva a PR ágára.
+- Kipróbálva: `docker compose run --rm --no-deps app npm ci` sikeres (237 csomag); `npm run check` előtte csak az `Index.vue` fájlt jelezte; `npm run check:fix` sikeres; az ismételt `npm run check` sikeres (134 fájl formázása, 121 fájl lintje tiszta). GitHub Actions run 197 (`46805354503`) a naplózáskor pending. A `ci frontend` helyi futása Composer archívumhibán megállt, frontend lépésig nem jutott.
+- Következő: a #56 CI run eredményének ellenőrzése.
+
+### 2026-12-02, Codex, Invoicing contract CI-javítások
+- Készült: #56 PR `cf601c7` javítja az elhagyott számlaadatok öröklését, a Laravel-validált vevő/tétel tömbök PHPStan-típusait és az Invoicing teszt Core-seeder függését. A számlakiállítás továbbra is fail-closed. A #55 Számlázz.hu adapter teljes CI után merge-ölve: `ca2b847b64a9b1e5c61bc24e0c34bee644e4cd81`.
+- Kipróbálva: `php -l` az érintett PHP fájlokon és `git diff --check` sikeres. A #56 korábbi run `46796952992` static hibáit pontosan javítottam; a friss run `46800367303` még pending. A #57 run `46796160825` is pending.
+- Következő: a friss CI-k bevárása; #56/#57 branch-ek frissítése merge után, majd #54 Billingo CI újraellenőrzése. Provider ÁFA-kód mapping és Billingo partner-/blokk konfiguráció hiányában az adapterek nem aktiválhatók.
+
+### 2026-12-02, Codex, számlakiállítás előtti ÁFA-ellenőrzés
+- Készült: provideres kiállítás előtt az Invoicing a seller snapshot országkódjával, a számla dátumával, az explicit ÁFA-kóddal és a rögzített kulccsal ellenőrzi a Core `VatRateResolver` katalógusát. Hiányzó dátum/kód, ismeretlen vagy eltérő kulcs esetén 422-vel, adatbázis-foglalás nélkül leáll. EN/HU hibaüzenet és regressziós teszt került hozzá.
+- Kipróbálva: `git diff --check` sikeres. A `docker compose run --rm ci` a Docker socket `permission denied` hibájával elindulni sem tudott; de91a7 CI GitHubon függőben van.
+- Kiegészítés: a #55 lint-javítás b6bbf21 commitja a PR ága helyett csak külön `fix/...` ágra került; leszármazási ellenőrzés után fast-forwardként a `feature/invoicing-szamlazz-clean` PR-ágra is feltoltam. A CI újraindult b6bbf21-en.
+- Következő: #56, #55 és #54 friss CI eredményeit ellenőrizni; a Core katalógus csak kulcsot validál, provider-adókezelési megfeleltetés továbbra is adapterenként szükséges és fail-closed.
+
+### 2026-12-02, Codex, Invoicing CI formázási javítás
+- Készült: a #56 PR `vp check` hibája alapján az új vevőcím-, dátum- és soradatmezők Vue-sablonformázása javítva; commit `afbbcc8` pusholva a `module/invoicing/business-data-contract` ágra.
+- Kipróbálva: `git diff --check` sikeres. A `46788358831` run `frontend` jobja `resources/js/pages/invoicing/Index.vue` formázási hibáján bukott; az új `afbbcc8` fejen a CI még nem fejeződött be.
+- Külön B16 Billingo QA: a `C:\work\qa-billingo-b16-ci` checkout `qa/billingo-b16-ci`, SHA `2b815a05b805b509d662be562b67b1f81fde0cf8`, tiszta. Két korábbi `docker compose run --rm ci` konténer továbbra is fut, PHPStan elemzéssel és kilépési kód nélkül; Pint (802 fájl) és i18n (1235 kulcs) zöld, static és teszteredmény nincs. A teljes napló eszközkimenet-korlát miatt nem hozzáférhető.
+- Következő: a #56 friss CI eredményével igazolni a formázásjavítást, aztán a Core/business contract beolvasztása után a Billingo és Számlázz adapterek rebase-e és végleges CI-je; az explicit országos ÁFA-kezelési katalógus továbbra is nyitott.
+
+### 2026-12-02, Codex, Invoicing üzleti mezők és kezelőfelület
+- Készült: külön számlakelte a DTO-ban, migrációban, API-ban és a módosító bizonylat saját dátumaként; piszkozat UI mezők a számlakelte, teljesítés, határidő, fizetési mód, nyelv, mértékegység és explicit ÁFA-kód rögzítésére. A buyer snapshot az ország/irányítószám/város mellett külön utcát és házszámot is tárol.
+- Kipróbálva: `git diff --check`; a korábbi head frontend CI-je a most javított `Index.vue` formázásán bukott.
+- Nyitott: országonként validált tax treatment katalógus és adapter mapping; PR #54/#55 CI; a B16 Billingo ellenőrzés két PHPStan-konténerre vár, eredményük még nincs.
+- Következő: a friss #56 CI után adapterek rebase-e, hiányzó VAT mapping tervezése és a provider guardok feloldásának újraértékelése.
+
+### 2026-12-02, Codex, Invoicing Architekt-review és üzleti szerződés
+- Döntések: provider partner-/számlatömb-azonosító adapter tenant-beállításban marad; a teljesítési/fizetési határidő, fizetési mód, nyelv, mértékegység és explicit ÁFA-kód a számla üzleti adata. ÁFA-százalékból nem következtetünk provider-kódra. A próbálkozási idő külön `issue_attempted_at`, az `issued_at` csak megerősített provider-eredménynél áll be; a DTO átveszi a provider által adott időpontot.
+- Készült: Invoicing DTO, MariaDB expand migráció, validáció, mentés, sztornó-öröklés, API-kimenet és regressziós teszt bővítése; EN/HU határidő-hibaüzenet.
+- Kipróbálva: `git diff --check` sikeres. PHP/Pint/PHPUnit és Docker CI nem futott ezen a checkouton. A kért B16 QA ág aktuális SHA-ja `d8bfb3e8f59aca66715755ba3d96608cf0cb5682`, nem a várt `2b815a0`; a külön T3 QA thread nem kapott B16 shell/Docker hozzáférést, így azon checkout és CI nem készült.
+- Nyitott: országonkénti VAT katalógus-validáció; Számlázz.hu `uncertain` egyeztetésnek operation key alapján kell keresnie; Billingo reconciliation ellenőrizze a művelettípust. Ezek adapter-munkák külön modulágon.
+- Következő: a PHP-szerződés- és migrációteszteket B16 `docker compose run --rm ci`-vel ellenőrizni; a kért QA-futást csak elérhető B16 terminálon végezni. Utána külön adapter PR-ok és CI.
 
 ### 2026-12-02, Codex, Számlázz.hu reconcile CI lint-fix
 - Készült: a PR CI-ben Pint-hibát okozó teljesen kvalifikált `InvoiceOperation` név lecserélve importált névre a Számlázz.hu regression tesztben.
@@ -1094,3 +1122,9 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Eltérés, döntést kér: a hivatalos `minio/minio` image már nem érhető el (Docker Hub, quay.io); helyette a közösségi `pgsty/minio` fork rögzített verziója fut. Az S3-meghajtó csomagja (`league/flysystem-aws-s3-v3`) még nincs telepítve, a `FILESYSTEM_DISK` `local`.
 - Nem készült (nem volt feladat): 0.4 (Boost, skillek), 0.6 (CI), 0.7–0.14; bérlőkezelés, jogosultság, további modulok.
 - Következő: 0.6 CI (Pint, Larastan, tesztek, architektúra-teszt a modulhatárra), majd az 1. szakasz Core-feladatai.
+### 2026-12-02, Codex, Invoicing CI és adapter merge
+- Készült: külön Core PR #57 javítja a feature flag lista tesztjeinek változó táblázatszélesség-függését, és azt is ellenőrzi, hogy invalid scope nem jelenik meg. A Számlázz.hu adapter PR #55 a teljes CI zöld eredménye után merge-ölve lett: `ca2b847b64a9b1e5c61bc24e0c34bee644e4cd81`; adaptere fail-closed és nem választható ki.
+- Készült: a #56 PR static CI hibái után a kérésnormalizáló megtartja az elhagyott mezők hiányát, így a módosító számla az eredeti üzleti dátumokat örökli. Javultak a PHPStan input-shape típusok, és az Invoicing teszt Core seeder helyett Core `VatRateResolver` szerződést mockol.
+- Kipróbálva: `php -l` az érintett PHP fájlokon és `git diff --check` sikeres. A #55 összes ellenőrzése zöld; a #56 új `cf601c7` és a #57 `71f35ce` CI-ja még pending. A B16 pontos SHA `2b815a05b805b509d662be562b67b1f81fde0cf8` checkout igazolva, de CI-kimenet és exit code nincs: a napló `composer validate` kezdeténél állt; későbbi csak olvasási vizsgálat Compose újralétrehozást jelzett, ezért további parancsokat nem futtattunk.
+- Nyitott: a #54 Billingo PR régi tesztfutása a Core táblázat-teszteken bukott; #57 merge és friss CI után kell újraellenőrizni. A #54/#56/#57 PR-ek a #55 merge miatt main-alap frissítést és új CI-t igényelnek. Számlakiállítás, módosítás és sztornó változatlanul fail-closed; provider ÁFA-kezelési mapping és tenant partner-/blokk-konfiguráció még nincs teljesen lezárva.
+- Következő: a #56 és #57 ágat mainre hozni, a konfliktusokat naplóadat-vesztés nélkül rendezni, megvárni a zöld CI-t; utána #54/#56/#57 merge-biztonságot újraellenőrizni és befejezni.

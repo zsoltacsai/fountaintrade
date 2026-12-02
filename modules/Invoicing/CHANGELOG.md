@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A provider-szerződés üzleti mezői a számla keltével, teljesítési és fizetési határidővel, fizetési móddal, számlanyelvvel, strukturált vevő-utcával/házszámmal, tétel-mértékegységgel és explicit ÁFA-kóddal egészültek ki; a piszkozat felület kezeli ezeket.
 - InvoiceProvider szerződés issue, módosítás, sztornó, idempotenciakulcs, kapcsolatpróba és PDF-lekérés műveletekkel.
 - Atomos, bérlőnkénti és évenkénti fejlesztői számsor `lockForUpdate()` zárolással; kiállítási státusz, számlaszám és audit-esemény. A szolgáltató marad a hivatalos számlaszám forrása.
 - Kiállításkor befagyasztott eladói snapshot a Core tenant-profil szerződésén át; a módosító és sztornó az eredeti snapshotot és provider-kódot örökli.
@@ -14,6 +15,8 @@
 - Aszinkron provider-eredmény a tenant-scope-olt `RecordInvoiceProviderResult` szolgáltatáson keresztül zárható le; az ismeretlen vagy hiányos eredmény nem indít újraküldést.
 - Kezelői státusz-egyeztető végpont és UI művelet `uncertain` státuszú számlákhoz; ez kizárólag lekérdez, nem indít újra számlaküldést.
 - A webes kiállítási visszajelzés megkülönbözteti a biztos sikert a függőben/bizonytalan szolgáltatói választól.
+- A provider-szerződés üzleti adatai bővültek teljesítési és fizetési határidővel, fizetési móddal, számlanyelvvel, tétel-mértékegységgel és explicit ÁFA-kóddal; a provider-specifikus partner-/tömb-azonosító adapterbeállítás marad.
+- A provider-kérés időpontja külön mező; az `issued_at` csak megerősített számlakiállítást jelöl, és a provider által visszaadott dátumot tárolja.
 - Sikeres provider-válasz után a szolgáltató PDF-je a privát S3 archívumba kerül, ha letölthető.
 - Új Invoicing modul (`fountaintrade/module-invoicing` 2.0.0): bérlői piszkozat-számlák rögzített vevő-pillanatképpel és tételekkel.
 - `invoicing_invoices` / `invoicing_invoice_lines` táblák; `InvoiceDirectory`, `InvoiceData`, `InvoiceLineData`, `InvoiceStatus` szerződés.

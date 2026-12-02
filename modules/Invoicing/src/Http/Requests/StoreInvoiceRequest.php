@@ -23,12 +23,21 @@ final class StoreInvoiceRequest extends FormRequest
             'buyer_postal_code' => ['nullable', 'string', 'max:16'],
             'buyer_city' => ['nullable', 'string', 'max:120'],
             'buyer_address_line' => ['nullable', 'string', 'max:255'],
+            'buyer_street' => ['nullable', 'string', 'max:255'],
+            'buyer_house_number' => ['nullable', 'string', 'max:32'],
             'note' => ['nullable', 'string', 'max:500'],
+            'invoice_date' => ['nullable', 'date_format:Y-m-d'],
+            'fulfillment_date' => ['nullable', 'date_format:Y-m-d'],
+            'due_date' => ['nullable', 'date_format:Y-m-d'],
+            'payment_method' => ['nullable', 'string', 'in:transfer,cash,card'],
+            'language_code' => ['nullable', 'string', 'in:hu,en'],
             'lines' => ['required', 'array', 'min:1', 'max:50'],
             'lines.*.description' => ['required', 'string', 'max:255'],
             'lines.*.quantity' => ['required', 'string', 'max:16', 'regex:/^\d{1,9}([.,]\d{1,3})?$/'],
             'lines.*.unit_price' => ['required', 'string', 'max:16', 'regex:/^\d{1,9}([.,]\d{1,2})?$/'],
             'lines.*.vat_rate_bp' => ['required', 'integer', 'between:0,10000'],
+            'lines.*.unit' => ['nullable', 'string', 'max:32'],
+            'lines.*.vat_rate_code' => ['nullable', 'string', 'max:32', 'regex:/^[a-z][a-z0-9_-]*$/'],
         ];
     }
 }

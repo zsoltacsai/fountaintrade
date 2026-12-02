@@ -29,8 +29,9 @@ final readonly class DraftInvoices
     ) {}
 
     /**
-     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null}  $buyer
-     * @param  list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int}>  $lines
+     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, buyer_street?: string|null, buyer_house_number?: string|null}  $buyer
+     * @param  list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int, unit?: string|null, vat_rate_code?: string|null}>  $lines
+     * @param  array<string, mixed>  $documentTerms
      */
     public function create(
         array $buyer,
@@ -39,13 +40,14 @@ final readonly class DraftInvoices
         ?int $actorId,
         InvoiceType $type = InvoiceType::Normal,
         ?int $originalInvoiceId = null,
+        array $documentTerms = [],
     ): InvoiceData {
         $currency = $this->currencyCode();
         $prepared = $this->prepareLines($lines, $currency);
         $totals = $this->totals($prepared, $currency);
         $connection = DB::connection();
 
-        $invoice = $connection->transaction(function () use ($connection, $buyer, $prepared, $totals, $currency, $note, $actorId, $type, $originalInvoiceId): Invoice {
+        $invoice = $connection->transaction(function () use ($connection, $buyer, $prepared, $totals, $currency, $note, $actorId, $type, $originalInvoiceId, $documentTerms): Invoice {
             $original = null;
 
             if ($type === InvoiceType::Normal && $originalInvoiceId !== null) {
@@ -69,6 +71,7 @@ final readonly class DraftInvoices
                 'original_invoice_id' => $originalInvoiceId,
                 'provider_code' => $original?->provider_code,
                 'seller_snapshot' => $original?->seller_snapshot,
+                ...$this->documentTermAttributes($documentTerms, $original),
                 'currency_code' => $currency,
                 'net_total' => $totals['net']->minorAmount(),
                 'vat_total' => $totals['vat']->minorAmount(),
@@ -123,12 +126,19 @@ final readonly class DraftInvoices
                 'original_invoice_id' => $original->id,
                 'provider_code' => $original->provider_code,
                 'seller_snapshot' => $original->seller_snapshot,
+                'invoice_date' => now()->toDateString(),
+                'fulfillment_date' => $original->fulfillment_date,
+                'due_date' => $original->due_date,
+                'payment_method' => $original->payment_method,
+                'language_code' => $original->language_code,
                 'buyer_name' => $original->buyer_name,
                 'buyer_tax_number' => $original->buyer_tax_number,
                 'buyer_country_code' => $original->buyer_country_code,
                 'buyer_postal_code' => $original->buyer_postal_code,
                 'buyer_city' => $original->buyer_city,
                 'buyer_address_line' => $original->buyer_address_line,
+                'buyer_street' => $original->buyer_street,
+                'buyer_house_number' => $original->buyer_house_number,
                 'currency_code' => $original->currency_code,
                 'net_total' => -$original->net_total,
                 'vat_total' => -$original->vat_total,
@@ -144,6 +154,8 @@ final readonly class DraftInvoices
                     'quantity' => $line->quantity,
                     'unit_price_net' => $line->unit_price_net,
                     'vat_rate_basis_points' => $line->vat_rate_basis_points,
+                    'unit' => $line->unit,
+                    'vat_rate_code' => $line->vat_rate_code,
                     'net_total' => -$line->net_total,
                     'vat_total' => -$line->vat_total,
                     'gross_total' => -$line->gross_total,
@@ -169,17 +181,18 @@ final readonly class DraftInvoices
     }
 
     /**
-     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null}  $buyer
-     * @param  list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int}>  $lines
+     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, buyer_street?: string|null, buyer_house_number?: string|null}  $buyer
+     * @param  list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int, unit?: string|null, vat_rate_code?: string|null}>  $lines
+     * @param  array<string, mixed>  $documentTerms
      */
-    public function update(Invoice $invoice, array $buyer, array $lines, ?string $note, ?int $actorId): InvoiceData
+    public function update(Invoice $invoice, array $buyer, array $lines, ?string $note, ?int $actorId, array $documentTerms = []): InvoiceData
     {
         $currency = $this->currencyCode();
         $prepared = $this->prepareLines($lines, $currency);
         $totals = $this->totals($prepared, $currency);
         $connection = DB::connection();
 
-        $connection->transaction(function () use ($connection, $invoice, $buyer, $prepared, $totals, $currency, $note, $actorId): void {
+        $connection->transaction(function () use ($connection, $invoice, $buyer, $prepared, $totals, $currency, $note, $actorId, $documentTerms): void {
             $invoice = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
 
             if ($invoice->status !== InvoiceStatus::Draft) {
@@ -197,6 +210,7 @@ final readonly class DraftInvoices
                 'vat_total' => $totals['vat']->minorAmount(),
                 'gross_total' => $totals['gross']->minorAmount(),
                 'note' => $note,
+                ...$this->documentTermAttributes($documentTerms, $invoice),
             ]);
             $invoice->save();
 
@@ -246,7 +260,7 @@ final readonly class DraftInvoices
     }
 
     /**
-     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null}  $buyer
+     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, buyer_street?: string|null, buyer_house_number?: string|null}  $buyer
      * @return array<string, string|null>
      */
     private function buyerAttributes(array $buyer): array
@@ -258,12 +272,14 @@ final readonly class DraftInvoices
             'buyer_postal_code' => $buyer['buyer_postal_code'] ?? null,
             'buyer_city' => $buyer['buyer_city'] ?? null,
             'buyer_address_line' => $buyer['buyer_address_line'] ?? null,
+            'buyer_street' => $buyer['buyer_street'] ?? null,
+            'buyer_house_number' => $buyer['buyer_house_number'] ?? null,
         ];
     }
 
     /**
-     * @param  list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int}>  $lines
-     * @return list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, net: Money, vat: Money, gross: Money}>
+     * @param  list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int, unit?: string|null, vat_rate_code?: string|null}>  $lines
+     * @return list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, net: Money, vat: Money, gross: Money}>
      */
     private function prepareLines(array $lines, string $currency): array
     {
@@ -290,6 +306,8 @@ final readonly class DraftInvoices
                 'quantity' => $quantity,
                 'unit_price_net' => $unitNet,
                 'vat_rate_bp' => $line['vat_rate_bp'],
+                'unit' => isset($line['unit']) && trim($line['unit']) !== '' ? mb_substr(trim($line['unit']), 0, 32) : null,
+                'vat_rate_code' => isset($line['vat_rate_code']) && trim($line['vat_rate_code']) !== '' ? $line['vat_rate_code'] : null,
                 'net' => $breakdown->net,
                 'vat' => $breakdown->vat,
                 'gross' => $breakdown->gross,
@@ -300,7 +318,7 @@ final readonly class DraftInvoices
     }
 
     /**
-     * @param  list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, net: Money, vat: Money, gross: Money}>  $prepared
+     * @param  list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, net: Money, vat: Money, gross: Money}>  $prepared
      * @return array{net: Money, vat: Money, gross: Money}
      */
     private function totals(array $prepared, string $currency): array
@@ -319,7 +337,7 @@ final readonly class DraftInvoices
     }
 
     /**
-     * @param  list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, net: Money, vat: Money, gross: Money}>  $prepared
+     * @param  list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, net: Money, vat: Money, gross: Money}>  $prepared
      */
     private function writeLines(Invoice $invoice, array $prepared): void
     {
@@ -330,6 +348,8 @@ final readonly class DraftInvoices
                 'quantity' => $line['quantity'],
                 'unit_price_net' => $line['unit_price_net']->minorAmount(),
                 'vat_rate_basis_points' => $line['vat_rate_bp'],
+                'unit' => $line['unit'],
+                'vat_rate_code' => $line['vat_rate_code'],
                 'net_total' => $line['net']->minorAmount(),
                 'vat_total' => $line['vat']->minorAmount(),
                 'gross_total' => $line['gross']->minorAmount(),
@@ -347,5 +367,28 @@ final readonly class DraftInvoices
         }
 
         return $tenant->summary->currencyCode;
+    }
+
+    /**
+     * @param  array<string, mixed>  $terms
+     * @return array<string, mixed>
+     */
+    private function documentTermAttributes(array $terms, ?Invoice $original = null): array
+    {
+        $attributes = [];
+
+        if (array_key_exists('invoice_date', $terms)) {
+            $attributes['invoice_date'] = $terms['invoice_date'];
+        }
+
+        foreach (['fulfillment_date', 'due_date', 'payment_method', 'language_code'] as $field) {
+            if (array_key_exists($field, $terms)) {
+                $attributes[$field] = $terms[$field];
+            } elseif ($original !== null) {
+                $attributes[$field] = $original->{$field};
+            }
+        }
+
+        return $attributes;
     }
 }
