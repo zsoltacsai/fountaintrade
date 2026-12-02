@@ -53,34 +53,66 @@ final class AgentXmlMapper
             'vevo' => ['nev' => $invoice->buyerName, 'orszag' => 'HU', 'irsz' => $invoice->buyerPostalCode, 'telepules' => $invoice->buyerCity, 'cim' => $invoice->buyerAddressLine, 'adoszam' => $invoice->buyerTaxNumber ?? ''],
             'tetelek' => [],
         ];
-        foreach ($invoice->lines as $line) { $fields['tetelek'][] = self::lineFields($line, $invoice, $this->rates); }
+        foreach ($invoice->lines as $line) {
+            $fields['tetelek'][] = self::lineFields($line, $invoice, $this->rates);
+        }
         return $this->document('xmlszamla', $fields);
     }
 
     public function assertIssueable(InvoiceData $invoice): void
     {
         $missing = [];
-        if ($invoice->buyerPostalCode === null || $invoice->buyerCity === null || $invoice->buyerAddressLine === null || $invoice->buyerStreet === null || $invoice->buyerHouseNumber === null || $invoice->buyerCountryCode !== 'HU') { $missing[] = 'buyer_address'; }
-        if ($invoice->seller === null) { $missing[] = 'seller_snapshot'; }
-        if ($invoice->seller !== null && ($invoice->seller->countryCode !== 'HU' || $invoice->seller->taxNumber === null)) { $missing[] = 'seller_snapshot'; }
-        if ($invoice->currencyCode !== 'HUF') { $missing[] = 'exchange_rate_source'; }
-        if ($invoice->fulfillmentDate === null || $invoice->dueDate === null) { $missing[] = 'invoice_dates'; }
-        if ($invoice->paymentMethod === null || !in_array($invoice->paymentMethod, ['transfer', 'cash', 'card'], true)) { $missing[] = 'payment_method'; }
-        if ($invoice->languageCode === null || !in_array($invoice->languageCode, ['hu', 'en'], true)) { $missing[] = 'language'; }
-        if ($invoice->lines === []) { $missing[] = 'invoice_lines'; }
-        foreach ($invoice->lines as $line) { if ($line->unit === null || $line->unit === '' || self::mappedVat($line, $invoice, $this->rates) === null) { $missing[] = 'provider_vat_code_or_unit'; break; } }
-        foreach ($invoice->lines as $line) {
-            if (!preg_match('/^\d+(?:\.\d+)?$/', $line->quantity) || (float) $line->quantity <= 0 || $line->netTotal + $line->vatTotal !== $line->grossTotal) { $missing[] = 'line_quantity_or_totals'; break; }
+        if ($invoice->buyerPostalCode === null || $invoice->buyerCity === null || $invoice->buyerAddressLine === null || $invoice->buyerStreet === null || $invoice->buyerHouseNumber === null || $invoice->buyerCountryCode !== 'HU') {
+            $missing[] = 'buyer_address';
         }
-        if ($missing !== []) { throw new UnsupportedInvoiceData(implode(',', array_unique($missing))); }
+        if ($invoice->seller === null) {
+            $missing[] = 'seller_snapshot';
+        }
+        if ($invoice->seller !== null && ($invoice->seller->countryCode !== 'HU' || $invoice->seller->taxNumber === null)) {
+            $missing[] = 'seller_snapshot';
+        }
+        if ($invoice->currencyCode !== 'HUF') {
+            $missing[] = 'exchange_rate_source';
+        }
+        if ($invoice->fulfillmentDate === null || $invoice->dueDate === null) {
+            $missing[] = 'invoice_dates';
+        }
+        if ($invoice->paymentMethod === null || !in_array($invoice->paymentMethod, ['transfer', 'cash', 'card'], true)) {
+            $missing[] = 'payment_method';
+        }
+        if ($invoice->languageCode === null || !in_array($invoice->languageCode, ['hu', 'en'], true)) {
+            $missing[] = 'language';
+        }
+        if ($invoice->lines === []) {
+            $missing[] = 'invoice_lines';
+        }
+        foreach ($invoice->lines as $line) {
+            if ($line->unit === null || $line->unit === '' || self::mappedVat($line, $invoice, $this->rates) === null) {
+                $missing[] = 'provider_vat_code_or_unit';
+                break;
+            }
+        }
+        foreach ($invoice->lines as $line) {
+            if (!preg_match('/^\d+(?:\.\d+)?$/', $line->quantity) || (float) $line->quantity <= 0 || $line->netTotal + $line->vatTotal !== $line->grossTotal) {
+                $missing[] = 'line_quantity_or_totals';
+                break;
+            }
+        }
+        if ($missing !== []) {
+            throw new UnsupportedInvoiceData(implode(',', array_unique($missing)));
+        }
     }
 
     private static function mappedVat(InvoiceLineData $line, InvoiceData $invoice, VatRateResolver $rates): ?string
     {
         $effectiveDate = $invoice->invoiceDate ?? $invoice->fulfillmentDate;
-        if ($effectiveDate === null || !in_array($line->vatRateCode, ['standard', 'reduced_1', 'reduced_2', 'aam', 'tam'], true)) { return null; }
+        if ($effectiveDate === null || !in_array($line->vatRateCode, ['standard', 'reduced_1', 'reduced_2', 'aam', 'tam'], true)) {
+            return null;
+        }
         $rate = $rates->find('HU', $line->vatRateCode, $effectiveDate);
-        if ($rate === null || $rate->countryCode !== 'HU' || $rate->rateBasisPoints !== $line->vatRateBasisPoints) { return null; }
+        if ($rate === null || $rate->countryCode !== 'HU' || $rate->rateBasisPoints !== $line->vatRateBasisPoints) {
+            return null;
+        }
         return match ([$line->vatRateCode, $rate->rateBasisPoints]) {
             ['standard', 2700] => '27', ['reduced_1', 500] => '5', ['reduced_2', 1800] => '18', ['aam', 0] => 'AAM', ['tam', 0] => 'TAM', default => null,
         };
@@ -120,11 +152,12 @@ final class AgentXmlMapper
                     $item = $document->createElementNS('http://www.szamlazz.hu/xmlszamla', 'tetel');
                     $section->appendChild($item);
 
+                    if (!is_array($itemData)) {
+                        throw new UnsupportedInvoiceData('xml_field');
+                    }
+
                     foreach ($itemData as $name => $text) {
                         $node = $document->createElementNS('http://www.szamlazz.hu/xmlszamla', $name);
-                        if (!is_string($text)) {
-                            throw new UnsupportedInvoiceData('xml_field');
-                        }
                         $node->appendChild($document->createTextNode($text));
                         $item->appendChild($node);
                     }

@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Számlázz adapter Larastan/Pint CI-javítás
+- Készült: a DOM XML-mapper típusleírása és védekező típusellenőrzése pontosítva; a VatRateResolver tesztduplái PHPUnit-mockra cserélve; a DOMNodeList callback típusa javítva; a Pint által jelzett import- és try/catch-formázás rendezve. A provider műveletek továbbra is fail-closed állapotúak.
+- Kipróbálva: `git diff --check` és mindkét módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. PHPUnit, Pint és Larastan helyben nem futott; GitHub CI szükséges.
+- Következő: a friss #61 CI eredményének ellenőrzése.
+
 # Átadási napló
 ### 2026-12-02, Codex, Számlázz közvetlen kiállítási guard sorrendje
 - Készült: a PR #61 CI-je egy tesztet jelzett, mert a letiltott közvetlen `issue()` előbb a mapper validációját futtatta. A `SzamlazzInvoiceProvider::issue()` most azonnal a letiltott művelet hibájával áll le, adatvalidáció és hálózati hívás előtt. Commit: `1f4b093`.

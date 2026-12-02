@@ -2,6 +2,8 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A PR CI Larastan- és Pint-jelzései alapján a Számlázz mapper és tesztek statikus típusai/formázása javítva.
+
 - A közvetlen `issue()` a tiltási guarddal kezdődik, hogy hiányos számlaadatok se cseréljék fel a fail-closed hibát validációs üzenetre.
 - A Számlázz.hu reconciliáció az operation key alapján keresi vissza a nem ismert számlaszámú bizonytalan műveletet; a teszt import-sorrendje a Pint szabályához igazítva.
 - Számlázz.hu Agent adapter, multipart XML kliens, XML/PDF lekérdezési alap és válaszhiba maszkolás. A választható provider-regisztráció szerződéshiány miatt ki van kapcsolva.

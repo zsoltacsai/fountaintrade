@@ -20,6 +20,12 @@ A jelenlegi Invoicing DTO nem tartalmaz teljesítési dátumot, vevői címrész
 
 ## Napló
 
+### 2026-12-02, Codex, Számlázz adapter Larastan/Pint CI-javítás
+- Készült: a DOM XML-mapper típusleírása és védekező típusellenőrzése pontosítva; a VatRateResolver tesztduplái PHPUnit-mockra cserélve; a DOMNodeList callback típusa javítva; a Pint által jelzett import- és try/catch-formázás rendezve. A provider műveletek továbbra is fail-closed állapotúak.
+- Kipróbálva: `git diff --check` és mindkét módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. PHPUnit, Pint és Larastan helyben nem futott; GitHub CI szükséges.
+- Következő: a friss #61 CI eredményének ellenőrzése.
+
+
 ### 2026-12-02, Codex, Pint fully-qualified név javítása
 - Készült: a `InvoiceOperation` teszthivatkozás importált névre cserélve, a Pint hiba javítására.
 - Kipróbálva: `git diff --check`; az előző PR lint run 802 fájlban ezt az egy stílushibát mutatta, az új futás még nincs.
