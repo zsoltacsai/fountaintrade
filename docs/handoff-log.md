@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, provider által igazolt számladátum szerződés
+- Készült: az `InvoiceProviderResult` opcionális `invoiceDate` mezőt kapott; a szinkron issue és az aszinkron eredményrögzítő sikeres, teljes provider-eredménynél menti a ténylegesen visszaadott dátumot. Bizonytalan/hiányos eredmény nem módosítja a korábban rögzített dátumot. Regressziós teszt lefedi az aszinkron rögzítést és a szinkron issue választ.
+- Kipróbálva: az öt módosított PHP-fájl `php -l` és `git diff --check` sikeres PHP 8.6 alatt. PHPUnit/Pint/Larastan nem futott: a helyi Docker démon socketje elérhető, de a felhasználó nem jogosult rá; `docker ps` permission denied. Éles provider-hívás nem történt.
+- Következő: a branch PR-je és B16G314 Docker CI; utána az adaptereknek a provider válaszából ki kell olvasniuk a számladátumot, ha azt az API visszaadja. A provider-választás/kiállítás addig fail-closed marad, amíg az adapterek teljes mezőellenőrzése és CI-ja zöld.
+
 ### 2026-12-02, Codex, #66 PDF retry teszt izolálása
 - Készült: a `InvoiceProviderLifecycleTest::provider_preflight_receives_operation_from_locked_invoice` tesztben a queue fake-eli a sikeres providereredmény után ütemezett PDF-archiválást, és ellenőrzi az egyetlen job dispatchét. A teszt nem futtatja inline a külső PDF-letöltést.
 - Kipróbálva: B16 PHP 8.5 Dockerben az `ArchiveInvoicePdfJobTest` 2 tesztje/7 assertion zöld; javítás után az `InvoiceProviderLifecycleTest` 6 tesztje/52 assertion zöld. A módosított PHP-fájl `php -l` és a teljes diff `git diff --check` ellenőrzése sikeres. A teljes Pint/Larastan/CI még hátravan.

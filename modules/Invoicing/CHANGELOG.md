@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A provider eredmény opcionális, ténylegesen visszaadott számladátuma a szinkron és aszinkron kiállítás lezárásakor rögzül; uncertain eredmény nem változtatja meg a dátumot.
 - A provider lifecycle teszt Pint által jelzett fölösleges üres sora eltávolítva.
 - A provider preflight lifecycle teszt a PDF-archiváló jobot queue fake-kel izolálja, és az egyetlen dispatchét ellenőrzi a szinkron teszt queue helyett.
 - B16 PHP 8.5 Dockerben az archiváló job célzott tesztjei 2/2 (7 assertion), a lifecycle regressziós teszt 6/6 (52 assertion) sikeres.

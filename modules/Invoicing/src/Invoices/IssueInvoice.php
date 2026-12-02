@@ -262,6 +262,9 @@ final readonly class IssueInvoice
                 'provider_invoice_id' => $result->providerInvoiceId,
                 'invoice_number' => $providerResultIsIssued ? $result->invoiceNumber : null,
                 'issued_at' => $providerResultIsIssued ? ($result->issuedAt ?? now()->toImmutable()) : null,
+                'invoice_date' => $providerResultIsIssued && $result->invoiceDate !== null
+                    ? $result->invoiceDate->toDateString()
+                    : $current->invoice_date,
             ])->save();
 
             return $current;
