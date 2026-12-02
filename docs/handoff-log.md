@@ -1,5 +1,11 @@
 # Átadási napló
 
+### 2026-12-02, Codex, Invoicing adapter CI-regresszió
+- Készült: a PR #54 CI a `FeatureFlagCommandsTest` két `expectsTable` ellenőrzésén bukott, mert a modulkatalógusban megjelenő új leírás megváltoztatja a teljes táblázat szélességét. Külön Core-ághoz készült javítás: a tesztek a parancs kimenetének tartalmát vizsgálják, és az érvénytelen scope sorának hiányát is ellenőrzik. PR #57.
+- Kipróbálva: `php -l modules/Core/tests/Features/FeatureFlagCommandsTest.php` és `git diff --check` sikeres. A teljes Docker CI helyben nem indul, mert a host nem fér hozzá a `/var/run/docker.sock` sockethez. PR #57 GitHub CI még várakozik.
+- Állapot: a #54 Billingo, #55 Számlázz.hu és #56 Invoicing contract PR nyitott. A B16 külön checkoutja a kért `2b815a05b805b509d662be562b67b1f81fde0cf8` SHA-n van, de a `docker compose run --rm ci` még a `composer validate` indításánál áll; exit code és teljes eredmény nincs. Semmilyen provider API-t nem hívtunk.
+- Következő: a B16 futás és PR #57/#56/#55 CI eredményét ellenőrizni; a #57 zöldülése után a #54 tesztfutást újraellenőrizni, majd zöld és konfliktusmentes PR-eket merge-elni. A számlakiállítás marad fail-closed, amíg az explicit tenant/provider ÁFA-kezelés és Billingo partner-/blokk-mapping nincs meg.
+
 ### 2026-12-01, Codex, Invoicing Architekt-review folytatása és Számlázz.hu adapter
 - Döntés: a NAV Online Számla API adatszolgáltatást végez, nem számlakibocsátó; a `NAV` ezért nem `invoice-provider`. A tervben a NAV-kapcsolat külön `Invoicing.NavReporting` integráció, amely már kiállított számlaadatot küld. Számlakibocsátóként Számlázz.hu vagy Billingo választható; a NAV Online Számlázó külön termék, API-ját nem feltételezzük az Online Számla API alapján.
 - Készült: a `docs/fountaintrade-plan.md` modul- és számlázói döntése ennek megfelelően pontosítva. B16-on GPT-6 Luna/full-access worktree-ben elindult a Számlázz.hu adapter; a megosztott DTO-ból hiányzó jogi/szolgáltatói adatokat fail-closed módon kezeli, Core contract gapet dokumentál.
