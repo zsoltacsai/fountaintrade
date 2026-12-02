@@ -1,4 +1,9 @@
 # InvoicingSzamlazz modul
+
+### 2026-12-02, Codex, #62 merge és #61 main-szinkron
+- Készült: a Billingo tenant konfigurációs PR bekerült a main ágba; a friss main integrálva a Számlázz worktree-be, a közös gyökérnapló összes bejegyzése megmaradt.
+- Kipróbálva: #62 minden CI-ellenőrzése, köztük a `CI Gate`, zöld; a #61 összevont teljes CI-ja push után fut.
+- Következő: CI eredmény és az adapter további preflight/operation gate feltételeinek ellenőrzése.
 ### 2026-12-02, Codex, Számlázz issue-válasz feldolgozás előkészítése
 - Készült: az adapter issue útvonala kizárólag a Core által előre Uncertain állapotba foglalt számlát küldi; az operation key szűrt, a provider válaszából csak sikerjelző és számlaszám alapján állít Issued státuszt. Ismeretlen/negatív válasz Uncertain. A registry capability továbbra is false.
 - Kipróbálva: PHP 8.6.0 `php -l` a provider- és tesztfájlon, valamint `git diff --check` sikeres. PHPUnit/Pint/Larastan nem futott a hiányzó vendor és Docker socket-hozzáférés miatt; élő API nincs.

@@ -63,6 +63,14 @@ final readonly class BillingoTenantMappingDirectory
         return is_string($partnerId) ? $partnerId : null;
     }
 
+    public function deleteBuyer(InvoiceData $invoice): bool
+    {
+        $this->assertInvoiceTenant($invoice);
+        $fingerprint = $this->buyerFingerprint->forInvoice($invoice);
+
+        return BillingoPartnerMapping::query()->where('buyer_fingerprint', $fingerprint)->delete() > 0;
+    }
+
     public function mapVatRate(string $vatRateCode, int $rateBasisPoints, string $billingoVatCode): BillingoVatMapping
     {
         $this->requireTenant();
@@ -104,6 +112,24 @@ final readonly class BillingoTenantMappingDirectory
             ->first();
 
         return $mapping?->billingo_vat_code;
+    }
+
+    /** @return list<BillingoVatMapping> */
+    public function vatMappings(): array
+    {
+        $this->requireTenant();
+
+        /** @var list<BillingoVatMapping> $mappings */
+        $mappings = BillingoVatMapping::query()->orderBy('vat_rate_code')->get()->all();
+
+        return $mappings;
+    }
+
+    public function deleteVatMapping(string $vatRateCode): bool
+    {
+        $this->requireTenant();
+
+        return BillingoVatMapping::query()->where('vat_rate_code', strtoupper(trim($vatRateCode)))->delete() > 0;
     }
 
     private function requireTenant(): string
