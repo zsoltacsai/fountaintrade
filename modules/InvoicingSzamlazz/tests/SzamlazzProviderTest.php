@@ -12,6 +12,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderPreflight;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
@@ -97,7 +98,7 @@ final class SzamlazzProviderTest extends TestCase
             $provider->issue($invoice, $this->credentials(), 'operation-invalid-123456');
             self::fail('Expected disabled provider issue.');
         } catch (UnsupportedInvoiceData $exception) {
-            self::assertSame('provider_issue_disabled_until_ci_and_xsd_fixture_pass', $exception->reason);
+            self::assertSame('provider_issue_disabled_until_account_seller_and_legal_contract_are_verified', $exception->reason);
         }
 
         Http::assertNothingSent();
@@ -180,6 +181,33 @@ final class SzamlazzProviderTest extends TestCase
         self::assertFalse($provider->supportsOperation(InvoiceOperation::Issue));
         self::assertFalse($provider->supportsOperation(InvoiceOperation::Modification));
         self::assertFalse($provider->supportsOperation(InvoiceOperation::Storno));
+        Http::assertNothingSent();
+    }
+
+    public function test_local_preflight_accepts_complete_normal_issue_without_network_access(): void
+    {
+        Http::fake();
+        $rates = $this->createStub(VatRateResolver::class);
+        $rates->method('find')->willReturn(new VatRateData(
+            'HU', 'standard', 'Standard', 'Standard', 2700, VatTreatment::Standard, CarbonImmutable::parse('2026-01-01'),
+        ));
+        $this->app->instance(VatRateResolver::class, $rates);
+        $provider = app(SzamlazzInvoiceProvider::class);
+
+        self::assertInstanceOf(InvoiceProviderPreflight::class, $provider);
+        self::assertTrue($provider->isLocallyReady($this->completeInvoice(), InvoiceOperation::Issue, null, $this->credentials()));
+        self::assertFalse($provider->supportsOperation(InvoiceOperation::Issue));
+        Http::assertNothingSent();
+    }
+
+    public function test_local_preflight_rejects_missing_agent_key_and_unsupported_operation(): void
+    {
+        Http::fake();
+        $provider = app(SzamlazzInvoiceProvider::class);
+        $credentials = new InvoiceProviderCredentials('szamlazz', []);
+
+        self::assertFalse($provider->isLocallyReady($this->completeInvoice(), InvoiceOperation::Issue, null, $credentials));
+        self::assertFalse($provider->isLocallyReady($this->completeInvoice(), InvoiceOperation::Modification, null, $this->credentials()));
         Http::assertNothingSent();
     }
 

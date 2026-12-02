@@ -149,10 +149,10 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 ## Nyitott feladatok
 
 - A provider PDF-letöltés retryzható tenant-aware queue jobja elkészült; saját-PDF renderer és országkészültség szerinti bekapcsolás még nyitott. Az archiváló privát S3-ba ír és tenant-szűrt végponton szolgál ki.
-- Provider-beállítási tároló és választó API elkészült; a szinkron küldés, az async enqueue és az eredmény-visszaírás be van kötve. Az `uncertain` státusz kézi egyeztető gombot kapott; az adapter saját szolgáltatói lekérdezése még nincs kész.
+- Provider-beállítási tároló és választó API elkészült; a szinkron küldés, az async enqueue, az eredmény-visszaírás és mindkét adapter uncertain-egyeztető útja be van kötve. A szolgáltatói tesztfiókos egyeztetés és kibocsátó-adatok összevetése még nincs igazolva.
 - Devizás árfolyam és NAV-adatok.
 - A provideres kiállítás a Core `VatRateResolver` alapján validálja az explicit országkódot és kulcsot, a számla dátumával; a piszkozatban a kulcs a korábbi adatkompatibilitás miatt opcionális.
-- A provideres kiállítást az adapter saját `InvoiceProviderPreflight` implementációja csak a kötelező tenant mappingek és dokumentummezők meglétekor engedheti tovább; a jelenlegi adaptereknek ezt még implementálniuk kell.
+- Billingo és Számlázz is implementál helyi `InvoiceProviderPreflight`-et. A readiness csak helyi mezőket és tenant mappinget ellenőriz; egyik adapter issue- és operation capability-je sincs engedélyezve, amíg a provider account/seller egyezés, a szolgáltatói dátumviselkedés és a jogi mezők tesztfiókban nincsenek igazolva.
 - A `vat_rate_code` értékeinek központi, országonként validált adókezelési katalógusa; a szolgáltató-adapter nem következtethet a kódból pusztán az ÁFA százaléka alapján.
 - Számlakibocsátó-adapterek (Számlázz.hu, Billingo) külön modulok; a mag egy aktív kibocsátót enged bérlőnként. A NAV Online Számla API külön `Invoicing.NavReporting` adatszolgáltatási integráció, nem számlakibocsátó.
 - A vevő kiválasztása a Customers szerződésből és a snapshot frissítésének szabálya (jelenleg kézi vevőadatok).

@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Számlázz helyi preflight
+- Készült: a Számlázz adapter implementálja az `InvoiceProviderPreflight` szerződést; a hálózat nélküli kapu csak teljes normál piszkozatnál, megfelelő HU seller snapshotnál, Agent-kulcsnál és mapper-validációnál jelez készültséget. A kiállítási `issue()` és az operation capability változatlanul fail-closed. A #61 és #67 CI-je a felhasználó jelzése, valamint a GitHub-ellenőrzés szerint 7/7 zöld.
+- Kipróbálva: PHP 8.6.0 `php -l` az adapteren és teszten, `git diff --check` sikeres. A worktree setup a `composer install` lépés előtt Docker socket jogosultsághiány miatt megállt; Pint, Larastan, PHPUnit és teljes CI nem futott helyben. Élő szolgáltatói API-hívás nem történt.
+- Következő: PR GitHub CI-ja; tesztfiókban a provider-fiók eladóadataival egyezés, számladátum és jogi kötelezőmezők igazolása, mielőtt bármilyen issue capability engedélyezve lenne.
+
 ### 2026-12-02, Codex, Billingo ág main-szinkron a #61 merge után
 - Készült: a PR #67 tiszta worktree-jébe beolvasztottam az aktuális `origin/main` (`2d33e4f`) változásait, köztük a már merge-elt #61 Számlázz adaptert. A kézi ütközés a közös átadási naplóban és Invoicing `AGENTS.md`-ben volt; mindkét ág bejegyzéseit megtartottam. Az importált hivatalos XSD fixture-ökből eltávolítottam a záró whitespace-t.
 - Kipróbálva: a merge-elt fájlokra `git diff --cached --check` sikeres. A #61 GitHub CI-ja 7/7, a #67 korábbi SHA-jának CI-ja 7/7 zöld; a #67 új main-szinkron utáni GitHub CI még szükséges. A lokális #67 CI a merge közben indult, ezért nem tekintem az új állapot teljes ellenőrzésének.
