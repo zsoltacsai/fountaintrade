@@ -17,6 +17,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\Invoicing\Events\InvoiceIssued;
+use FountainTrade\Invoicing\Jobs\ArchiveInvoicePdf;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Models\InvoiceNumberSeries;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +28,6 @@ final readonly class IssueInvoice
         private TenantInvoiceProfileDirectory $sellerProfiles,
         private InvoiceProviderRegistry $providers,
         private InvoiceProviderSettingsDirectory $providerSettings,
-        private InvoicePdfArchive $pdfArchive,
         private VatRateResolver $vatRates,
     ) {}
 
@@ -268,14 +268,8 @@ final readonly class IssueInvoice
             event($event);
 
             if ($updated->provider_invoice_id !== null) {
-                try {
-                    $pdf = $provider->fetchPdf($updated->provider_invoice_id, $credentials);
-
-                    if ($pdf !== null) {
-                        $this->pdfArchive->store($updated, $pdf);
-                    }
-                } catch (\Throwable) {
-                }
+                ArchiveInvoicePdf::dispatch($updated->tenant_id, $updated->id)->afterCommit();
+                $updated->refresh();
             }
         }
 

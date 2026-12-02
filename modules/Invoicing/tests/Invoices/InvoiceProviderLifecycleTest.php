@@ -15,11 +15,13 @@ use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Invoices\RecordInvoiceProviderResult;
+use FountainTrade\Invoicing\Jobs\ArchiveInvoicePdf;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use FountainTrade\Invoicing\Tests\Fakes\FakeInvoiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Mockery;
 use Tests\TestCase;
 
@@ -42,6 +44,7 @@ final class InvoiceProviderLifecycleTest extends TestCase
             CarbonImmutable::parse('2026-01-01'),
         ));
         $this->app->instance(VatRateResolver::class, $rates);
+        FakeInvoiceProvider::$pdfContents = null;
         config(['invoicing.providers.fake' => FakeInvoiceProvider::class]);
     }
 
@@ -85,8 +88,10 @@ final class InvoiceProviderLifecycleTest extends TestCase
         $recorder = $this->app->make(RecordInvoiceProviderResult::class);
         $providerIssuedAt = CarbonImmutable::parse('2026-12-02T09:30:00+01:00');
         $result = new InvoiceProviderResult(InvoiceStatus::Issued, 'provider-123', 'FAKE-2026-001', issuedAt: $providerIssuedAt);
+        Queue::fake();
         $recorder->record($invoice->id, $operationKey, $result);
         $recorder->record($invoice->id, $operationKey, $result);
+        Queue::assertPushed(ArchiveInvoicePdf::class, 1);
 
         $invoice->refresh();
         $this->assertSame(InvoiceStatus::Issued, $invoice->status);

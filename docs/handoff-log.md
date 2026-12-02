@@ -23,6 +23,16 @@
 - Kipróbálva: `git diff --check` sikeres. PHPUnit, Pint és statikus ellenőrzés még nem futott.
 - Következő: a Docker CI hálózatán célzott tesztek, Pint, Larastan/phpat és teljes CI.
 
+### 2026-12-02, Codex, Invoicing PDF job Larastan javítás
+- Készült: a `ArchiveInvoicePdf::tenantId()` visszatérési típusa a tényleges `int` értékre szűkítve, mert a PR #65 static jobja két `return.unusedType` hibát jelzett az el nem érhető `null|string` ágak miatt.
+- Kipróbálva: `php -l` és `git diff --check` sikeres; PHPUnit/Pint/Larastan még nem futott a javítás után.
+- Következő: a friss PR #65 CI-ban megerősíteni, hogy a static ellenőrzés és a teljes kapu zöld.
+
+### 2026-12-02, Codex, Invoicing PDF-archiválás retry
+- Készült: provider-issued PDF letöltése külön tenant-aware queue jobba került, 5 próbálkozással és növekvő várakozással; storage/provider hiba most retryzható, a sikeres archíválás idempotens. Sikertelen állapotnál nincs hamis letöltési hivatkozás.
+- Kipróbálva: `git diff --check` és az hat módosított/új PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. Worktree setup Composer lépése Docker socket jogosultsághiány miatt megállt; PHPUnit/Pint/Larastan nem futott.
+- Következő: a külön PR Docker CI-ja ellenőrizze a queue retryt és S3-archívumot; nincs provider API-hívás.
+
 ### 2026-12-02, Codex, Invoicing Architekt-review döntés egységesítése
 - Készült: a 8. fejezet közvetlen NAV Online Számla-kibocsátó adapterét eltávolítottam, és a már rögzített Architekt-döntéssel egyezően külön `Invoicing.NavReporting` adatszolgáltatási integrációra cseréltem.
 - Kipróbálva: a módosított tervszakasz és az 1. fejezet 2026-12-01-i Architekt-döntése összevetve; nincs kód- vagy külső API-változás.
@@ -40,6 +50,12 @@
 - Készült: a VAT treatment feloldása most a számladátum szerinti Core-kulcsot használja; a sztornó sorok átveszik az eredeti számlasor kezelését. Regressziós teszt a dátumparaméterre és a sztornó öröklésére.
 - Kipróbálva: `git diff --check` és a két módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. A projekt minimuma PHP 8.5; ez a host ellenőrzés nem helyettesíti a Docker CI-t. PHPUnit/Pint/Larastan még nem futott.
 - Következő: a friss commit teljes CI-ja a self-hosted runneren; hiba esetén javítás, zöld eredménynél a VAT contract PR lezárása és a számlázó adapterek folytatása.
+
+### 2026-12-02, Codex, Invoicing későn elkészülő PDF retry
+- Készült: a PDF-et még nem visszaadó provider-válasz többé nem zárja sikeresen az archiváló jobot; retryzható hibát ad, különösen a Billingo HTTP 202 feldolgozásához. Regressziós teszt készült.
+- Kipróbálva: `git diff --check` és a két módosított PHP-fájl `php -l` ellenőrzése sikeres. PHPUnit/Pint/Larastan nem futott; a PHP 8.5 CI még hátravan.
+- Következő: a PR #65 friss CI-jában igazolni a queue retryt és a teljes PHP/static/frontend ellenőrzéseket.
+
 
 ### 2026-12-02, Codex, Invoicing/Billingo lezárás és átadási napló
 - Készült: a Billingo PR #54 merge commitja `327ab66e97e0ed3ab6411edb662ecfcd8cd7a0b0`; a Composer-függőségek és mindkét provider modulja megmaradt. Az issue/módosítás/sztornó műveletek fail-closed állapotban maradtak. A handoff-log UTF-8 javítása a #58 PR-rel merge-elve (`c790f1a9974fcd3a2f96ad37e1a2bd824e261d9a)); a #56 és Billingo bejegyzések helyreállítva.
