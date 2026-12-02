@@ -32,6 +32,32 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
+/**
+ * @phpstan-type InvoiceInput array{
+ *     buyer_name: string,
+ *     buyer_tax_number?: string|null,
+ *     buyer_country_code: string,
+ *     buyer_postal_code?: string|null,
+ *     buyer_city?: string|null,
+ *     buyer_address_line?: string|null,
+ *     buyer_street?: string|null,
+ *     buyer_house_number?: string|null,
+ *     note?: string|null,
+ *     invoice_date?: string|null,
+ *     fulfillment_date?: string|null,
+ *     due_date?: string|null,
+ *     payment_method?: string|null,
+ *     language_code?: string|null,
+ *     lines: list<array{
+ *         description: string,
+ *         quantity: string,
+ *         unit_price: string,
+ *         vat_rate_bp: int,
+ *         unit?: string|null,
+ *         vat_rate_code?: string|null
+ *     }>
+ * }
+ */
 final readonly class InvoiceController
 {
     public function __construct(
@@ -153,7 +179,7 @@ final readonly class InvoiceController
     {
         Gate::authorize('invoicing.invoices.manage');
 
-        /** @var array<string, mixed> $validated */
+        /** @var InvoiceInput $validated */
         $validated = $request->validated();
 
         try {
@@ -183,7 +209,7 @@ final readonly class InvoiceController
     {
         Gate::authorize('invoicing.invoices.manage');
 
-        /** @var array<string, mixed> $validated */
+        /** @var InvoiceInput $validated */
         $validated = $request->validated();
 
         try {
@@ -302,7 +328,7 @@ final readonly class InvoiceController
     {
         Gate::authorize('invoicing.invoices.manage');
 
-        /** @var array<string, mixed> $validated */
+        /** @var InvoiceInput $validated */
         $validated = $request->validated();
 
         try {

@@ -6,7 +6,8 @@ namespace FountainTrade\Invoicing\Tests\Invoices;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
-use FountainTrade\Core\Database\Seeders\CountryVatSeeder;
+use FountainTrade\Core\Contracts\Vat\VatRateData;
+use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
@@ -16,6 +17,7 @@ use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use FountainTrade\Invoicing\Tests\Fakes\FakeInvoiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Mockery;
 use Tests\TestCase;
 
 final class InvoiceProviderLifecycleTest extends TestCase
@@ -26,7 +28,16 @@ final class InvoiceProviderLifecycleTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(CountryVatSeeder::class);
+        $rates = Mockery::mock(VatRateResolver::class);
+        $rates->shouldReceive('find')->andReturn(new VatRateData(
+            'HU',
+            'standard',
+            'Általános forgalmi adó',
+            'Standard rate',
+            2700,
+            CarbonImmutable::parse('2026-01-01'),
+        ));
+        $this->app->instance(VatRateResolver::class, $rates);
         config(['invoicing.providers.fake' => FakeInvoiceProvider::class]);
     }
 
