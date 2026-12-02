@@ -1,5 +1,11 @@
 # InvoicingSzamlazz modul
 
+### 2026-12-02, Codex, Pint második lint javítás
+- Készült: az üres mapper-konstruktor tömör elrendezése a Pint elvárt alakjára állítva, az `InvoiceType` nem használt tesztimport eltávolítva.
+- Kipróbálva: PHP szintaxisellenőrzés és diff-check; az első javító commit után Pint két fennmaradt szabályhibát jelzett.
+- Következő: új CI lint és teljes CI ellenőrzése; provider műveletek letiltva maradnak.
+
+
 ### 2026-12-02, Codex, Pint lint javítás
 - Készült: a mapper konstruktorának kapcsos zárójel-elrendezése és a két tesztben a `!str_contains` formázás igazítva a Pint szabályaihoz.
 - Kipróbálva: `php -l` és `git diff --check` sikeres; Pint és PHPUnit még nem futott.

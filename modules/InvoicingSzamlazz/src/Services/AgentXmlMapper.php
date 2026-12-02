@@ -13,8 +13,7 @@ use FountainTrade\InvoicingSzamlazz\Exceptions\UnsupportedInvoiceData;
 final class AgentXmlMapper
 {
     public function __construct(private readonly VatRateResolver $rates)
-    {
-    }
+    {}
 
     public function mapReconcile(?string $invoiceNumber, string $operationKey, string $agentKey): string
     {

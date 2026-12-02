@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Számlázz Pint ellenőrzés második köre
+- Készült: a PR #61 friss lintje megerősítette a korábbi két szabályt, de az üres konstruktor maradt; a `no_unused_import` a már nem használt `InvoiceType` importot jelezte. Ezeket a Pint kimenetnek megfelelően igazítottam.
+- Kipróbálva: Pintet CI futtatott, az első javító commit után 827 fájlból 2 hiba maradt (`braces_position`, `no_unused_import`). A teszt, deploy és compat job zöld. A második javítás után teljes lint és statikus ellenőrzés még nincs.
+- Következő: a második javító commit pusha, a friss #61 CI ellenőrzése és a #66 teszt/static eredmény tisztázása; merge csak teljes CI Gate után.
+
 ### 2026-12-02, Codex, Számlázz Pint lint javítás
 - Készült: a PR #61 lint logjában jelzett két Pint-formázást javítottam az XML mapper konstruktorában és a provider tesztek tagadó függvényhívásainál.
 - Kipróbálva: `git diff --check` és mindkét módosított fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. Pintet, PHPUnitot és Docker CI-t még nem futtattam; a push utáni GitHub CI szükséges.

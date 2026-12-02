@@ -2,6 +2,8 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A Pint folyamatos ellenőrzésében jelzett üres konstruktor-formázás és használatlan tesztimport javítva.
+
 - A CI Pint által jelzett `braces_position` és `new_with_parentheses` eltérések javítva.
 
 - A Számlázz.hu bizonytalan XML- és PDF-lekérdezés a hivatalos XSD szerinti struktúrát használja; a mapper-kimenetet helyi XSD fixture-rel teszteljük.

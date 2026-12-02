@@ -15,7 +15,6 @@ use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
-use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingSzamlazz\Exceptions\UnsupportedInvoiceData;
 use FountainTrade\InvoicingSzamlazz\Providers\SzamlazzInvoiceProvider;
 use FountainTrade\InvoicingSzamlazz\Services\AgentXmlMapper;
