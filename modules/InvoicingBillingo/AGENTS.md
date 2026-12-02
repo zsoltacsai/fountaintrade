@@ -11,6 +11,7 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 - API-kulcs kizárólag tenantonkénti `InvoiceProviderCredentials` objektumból olvasható.
 - Kapcsolatpróba a `GET /documents?per_page=1` végponttal működik.
 - Bizonytalan művelet egyeztetése a `GET /documents/vendor/{vendor_id}` végponttal történik; egyezés hiánya nem indít ismételt kiállítást.
+- Az egyeztetés csak az eredeti számla normál/módosító/sztornó típusának megfelelő provider dokumentumot fogadja el.
 - PDF a `GET /documents/{id}/download`, NAV-státusz a `GET /documents/{id}/online-szamla` végponton kérhető le.
 - A kiállítás, módosítás és sztornó fail-closed; a jelenlegi Invoicing DTO nem tartalmaz minden Billingo által kötelező mezőt.
 - A provider nincs regisztrálva az Invoicing választható adapterei között, amíg a DTO-szerződés nem bővül; a félkész kiállító nem jelenik meg használhatóként.
@@ -23,6 +24,11 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 - Valódi Billingo tesztfiókos próba nincs elvégezve.
 
 ## Átadási napló
+
+### 2026-12-02, Codex, Billingo egyeztetési művelettípus
+- Készült: reconciliation összeveti a visszaadott Billingo dokumentumtípust az invoice normal/modification/storno típusával; eltérésnél uncertain marad. Regressziós teszt készült.
+- Kipróbálva: `git diff --check`; Docker/PHP-teszt nem futott.
+- Következő: a B16 PR CI eredményét ellenőrizni; a Billingo issue API továbbra is fail-closed a hiányzó mezők miatt.
 
 ### 2026-12-02, Codex
 - Készült: Billingo API v3 olvasó/egyeztető adapter és fail-closed kiállítási határ.
