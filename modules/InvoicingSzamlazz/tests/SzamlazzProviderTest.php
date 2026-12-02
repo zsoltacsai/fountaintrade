@@ -38,7 +38,7 @@ final class SzamlazzProviderTest extends TestCase
     {
         $resolver = $this->createMock(VatRateResolver::class);
         $xml = (new AgentXmlMapper($resolver))->mapReconcile('V-1', 'operation-123', 'agent-secret');
-        $document = new \DOMDocument;
+        $document = new \DOMDocument();
 
         self::assertTrue($document->loadXML($xml));
         self::assertTrue($document->schemaValidate(__DIR__.'/Fixtures/xmlszamlaxml.xsd'));
@@ -102,7 +102,7 @@ final class SzamlazzProviderTest extends TestCase
             ->with('HU', 'standard', self::isInstanceOf(CarbonImmutable::class))
             ->willReturn(new VatRateData('HU', 'standard', 'Standard', 'Standard', 2700, CarbonImmutable::parse('2026-01-01')));
         $xml = (new AgentXmlMapper($resolver))->mapIssue($this->completeInvoice(), 'operation-xml-1', 'agent-secret');
-        $document = new \DOMDocument;
+        $document = new \DOMDocument();
         self::assertTrue($document->loadXML($xml));
         $xpath = new \DOMXPath($document);
         $xpath->registerNamespace('s', 'http://www.szamlazz.hu/xmlszamla');
@@ -124,7 +124,7 @@ final class SzamlazzProviderTest extends TestCase
             ->with('HU', 'standard', self::isInstanceOf(CarbonImmutable::class))
             ->willReturn(new VatRateData('HU', 'standard', 'Standard', 'Standard', 2700, CarbonImmutable::parse('2026-01-01')));
         $xml = (new AgentXmlMapper($resolver))->mapIssue($this->completeInvoice(), 'operation-xml-1', 'agent-secret');
-        $document = new \DOMDocument;
+        $document = new \DOMDocument();
 
         self::assertTrue($document->loadXML($xml));
         self::assertTrue($document->schemaValidate(__DIR__.'/Fixtures/xmlszamla.xsd'));
@@ -134,7 +134,7 @@ final class SzamlazzProviderTest extends TestCase
     {
         $resolver = $this->createMock(VatRateResolver::class);
         $xml = (new AgentXmlMapper($resolver))->mapPdfQuery('V-1', 'agent-secret');
-        $document = new \DOMDocument;
+        $document = new \DOMDocument();
 
         self::assertTrue($document->loadXML($xml));
         self::assertTrue($document->schemaValidate(__DIR__.'/Fixtures/xmlszamlapdf.xsd'));
