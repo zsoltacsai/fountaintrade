@@ -10,6 +10,11 @@
 - Kipróbálva: `git diff --check` és a hét érintett PHP-fájl `php -l` sikeres PHP 8.6.0-val. PHP 8.5 Docker CI, Pint, Larastan és PHPUnit még nem futott; élő Billingo API-hívás nem történt.
 - Következő: a B16-on friss worktree-ben teljes `docker compose run --rm ci`; utána a dátumkorlát és a provider dispatch döntése, majd PR.
 
+### 2026-12-02, Codex, #66 PDF retry teszt izolálása
+- Készült: a `InvoiceProviderLifecycleTest::provider_preflight_receives_operation_from_locked_invoice` tesztben a queue fake-eli a sikeres providereredmény után ütemezett PDF-archiválást, és ellenőrzi az egyetlen job dispatchét. A teszt nem futtatja inline a külső PDF-letöltést.
+- Kipróbálva: B16 PHP 8.5 Dockerben az `ArchiveInvoicePdfJobTest` 2 tesztje/7 assertion zöld; javítás után az `InvoiceProviderLifecycleTest` 6 tesztje/52 assertion zöld. A módosított PHP-fájl `php -l` és a teljes diff `git diff --check` ellenőrzése sikeres. A teljes Pint/Larastan/CI még hátravan.
+- Következő: PR #66 teljes CI-ja, majd zöld kapunál merge.
+
 ### 2026-12-02, Codex, #62 Billingo konfiguráció merge és #66 szinkron
 - Készült: a #62 Billingo tenant konfigurációs API merge-elve, majd a `main` rámerge-elve a #66 preflight ágra; a két naplóütközésben mindkét ág bejegyzéseit megőriztem.
 - Kipróbálva: a #62 hét ellenőrzése, köztük a kötelező `CI Gate`, zöld; a #66 összevont PHP fájlok `php -l` és `git diff --cached --check` ellenőrzése sikeres. A #66 új CI még nem indult el a szinkron merge után.
