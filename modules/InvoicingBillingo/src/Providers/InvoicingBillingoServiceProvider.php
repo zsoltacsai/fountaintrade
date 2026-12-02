@@ -24,5 +24,6 @@ final class InvoicingBillingoServiceProvider extends ServiceProvider
     {
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
+        $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'invoicing-billingo');
     }
 }

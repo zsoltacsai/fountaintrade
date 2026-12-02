@@ -28,6 +28,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -95,6 +96,9 @@ final readonly class InvoiceController
         return Inertia::render('invoicing/Index', [
             ...$payload,
             'canManage' => Gate::allows('invoicing.invoices.manage'),
+            'billingoSettingsUrl' => Route::has('invoicing.billingo.settings')
+                ? route('invoicing.billingo.settings')
+                : null,
         ]);
     }
 

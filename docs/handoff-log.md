@@ -31,6 +31,11 @@
 
 # Átadási napló
 
+### 2026-12-02, Codex, Billingo tenant konfigurációs felület
+- Készült: a tenant settings oldal kezeli a számlatömböt és bankszámlát, a VAT mapping CRUD-ot, valamint a számlánkénti Billingo partner hozzárendelést. A Billingo beállítási link csak akkor jelenik meg az Invoicing oldalon, ha az adapter útvonala be van töltve. Az API JSON-válaszai megmaradtak, az Inertia mentések visszairányítanak.
+- Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres a PHP 8.6.0 hoston; ez nem helyettesíti a PHP 8.5 Docker CI-t. Pint, frontend check és PHPUnit még nincs lefuttatva. Külső Billingo API-hívás nem történt.
+- Következő: a PHP 8.5 self-hosted CI teljes eredménye, szükséges javítások, majd a nyitva maradt issue adapter-mezőleképezés.
+
 ### 2026-12-02, Codex, Invoicing/Billingo lezárás és átadási napló
 - Készült: a Billingo PR #54 merge commitja `327ab66e97e0ed3ab6411edb662ecfcd8cd7a0b0`; a Composer-függőségek és mindkét provider modulja megmaradt. Az issue/módosítás/sztornó műveletek fail-closed állapotban maradtak. A handoff-log UTF-8 javítása a #58 PR-rel merge-elve (`c790f1a9974fcd3a2f96ad37e1a2bd824e261d9a)); a #56 és Billingo bejegyzések helyreállítva.
 - Kipróbálva: PR #54 CI #204 és post-merge main #205 zöld; handoff PR #58 CI #206 és post-merge main #207 zöld. Composer manifest/lock validálás, JSON-parse és diff-ellenőrzés zöld. Éles Billingo API-hívás nem történt.

@@ -7,8 +7,11 @@ namespace FountainTrade\InvoicingBillingo\Http\Controllers;
 use FountainTrade\Invoicing\Contracts\InvoiceDirectory;
 use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Inertia;
+use Inertia\Response as InertiaResponse;
 
 final readonly class BillingoConfigurationController
 {
@@ -26,7 +29,7 @@ final readonly class BillingoConfigurationController
         return response()->json(['partner_id' => $this->directory->partnerIdFor($invoice)]);
     }
 
-    public function savePartner(Request $request, int $invoiceId): JsonResponse
+    public function savePartner(Request $request, int $invoiceId): JsonResponse|RedirectResponse
     {
         Gate::authorize('invoicing.invoices.manage');
         $invoice = $this->invoices->find($invoiceId);
@@ -34,31 +37,62 @@ final readonly class BillingoConfigurationController
         $validated = $request->validate(['partner_id' => ['required', 'string', 'regex:/^[1-9][0-9]{0,18}$/D']]);
         $mapping = $this->directory->mapBuyer($invoice, $validated['partner_id']);
 
+        if (! $request->wantsJson()) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing-billingo::billingo.saved')]);
+
+            return back();
+        }
+
         return response()->json(['partner_id' => $mapping->partner_id]);
     }
 
-    public function deletePartner(int $invoiceId): JsonResponse
+    public function deletePartner(Request $request, int $invoiceId): JsonResponse|RedirectResponse
     {
         Gate::authorize('invoicing.invoices.manage');
         $invoice = $this->invoices->find($invoiceId);
         abort_if($invoice === null, 404);
         abort_unless($this->directory->deleteBuyer($invoice), 404);
 
+        if (! $request->wantsJson()) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing-billingo::billingo.deleted')]);
+
+            return back();
+        }
+
         return response()->json(status: 204);
     }
 
-    public function settings(): JsonResponse
+    public function settings(Request $request): JsonResponse|InertiaResponse
     {
         Gate::authorize('invoicing.invoices.manage');
         $settings = $this->directory->settings();
-
-        return response()->json(['settings' => $settings === null ? null : [
+        $settingsData = $settings === null ? null : [
             'invoice_block_id' => $settings->invoice_block_id,
             'seller_bank_account_id' => $settings->seller_bank_account_id,
-        ]]);
+        ];
+
+        if (! $request->wantsJson()) {
+            $invoices = $this->invoices->recent(50);
+
+            return Inertia::render('invoicing/billingo/Settings', [
+                'settings' => $settingsData,
+                'mappings' => array_map(static fn ($mapping): array => [
+                    'vat_rate_code' => $mapping->vat_rate_code,
+                    'rate_basis_points' => $mapping->rate_basis_points,
+                    'billingo_vat_code' => $mapping->billingo_vat_code,
+                ], $this->directory->vatMappings()),
+                'invoices' => array_map(fn ($invoice): array => [
+                    'id' => $invoice->id,
+                    'buyer_name' => $invoice->buyerName,
+                    'partner_id' => $this->directory->partnerIdFor($invoice),
+                ], $invoices),
+            ]);
+        }
+
+        return response()->json(['settings' => $settingsData]);
     }
 
-    public function saveSettings(Request $request): JsonResponse
+    public function saveSettings(Request $request): JsonResponse|RedirectResponse
     {
         Gate::authorize('invoicing.invoices.manage');
         $validated = $request->validate([
@@ -67,10 +101,18 @@ final readonly class BillingoConfigurationController
         ]);
         $settings = $this->directory->saveSettings($validated['invoice_block_id'], $validated['seller_bank_account_id']);
 
-        return response()->json(['settings' => [
+        $settingsData = [
             'invoice_block_id' => $settings->invoice_block_id,
             'seller_bank_account_id' => $settings->seller_bank_account_id,
-        ]]);
+        ];
+
+        if (! $request->wantsJson()) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing-billingo::billingo.saved')]);
+
+            return back();
+        }
+
+        return response()->json(['settings' => $settingsData]);
     }
 
     public function vatMappings(): JsonResponse
@@ -84,7 +126,7 @@ final readonly class BillingoConfigurationController
         ], $this->directory->vatMappings())]);
     }
 
-    public function saveVatMapping(Request $request): JsonResponse
+    public function saveVatMapping(Request $request): JsonResponse|RedirectResponse
     {
         Gate::authorize('invoicing.invoices.manage');
         $validated = $request->validate([
@@ -94,18 +136,32 @@ final readonly class BillingoConfigurationController
         ]);
         $mapping = $this->directory->mapVatRate($validated['vat_rate_code'], (int) $validated['rate_basis_points'], $validated['billingo_vat_code']);
 
-        return response()->json(['mapping' => [
+        $mappingData = [
             'vat_rate_code' => $mapping->vat_rate_code,
             'rate_basis_points' => $mapping->rate_basis_points,
             'billingo_vat_code' => $mapping->billingo_vat_code,
-        ]], 201);
+        ];
+
+        if (! $request->wantsJson()) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing-billingo::billingo.saved')]);
+
+            return back();
+        }
+
+        return response()->json(['mapping' => $mappingData], 201);
     }
 
-    public function deleteVatMapping(string $vatRateCode): JsonResponse
+    public function deleteVatMapping(Request $request, string $vatRateCode): JsonResponse|RedirectResponse
     {
         Gate::authorize('invoicing.invoices.manage');
         abort_unless(preg_match('/^[A-Za-z0-9._-]{1,64}$/D', $vatRateCode) === 1, 404);
         abort_unless($this->directory->deleteVatMapping($vatRateCode), 404);
+
+        if (! $request->wantsJson()) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing-billingo::billingo.deleted')]);
+
+            return back();
+        }
 
         return response()->json(status: 204);
     }

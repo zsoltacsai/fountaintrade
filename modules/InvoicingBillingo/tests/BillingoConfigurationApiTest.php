@@ -8,6 +8,7 @@ use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\InvoicingBillingo\Tests\Concerns\InteractsWithBillingoTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 final class BillingoConfigurationApiTest extends TestCase
@@ -37,6 +38,31 @@ final class BillingoConfigurationApiTest extends TestCase
         $this->actingAs($managerB)->getJson(route('invoicing.billingo.settings'))
             ->assertOk()->assertJsonPath('settings.invoice_block_id', '101')
             ->assertJsonPath('settings.seller_bank_account_id', '202');
+    }
+
+    public function test_manager_can_open_the_configuration_page_and_save_settings_with_inertia(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->createInvoice($tenantId, $manager);
+
+        $this->actingAs($manager)
+            ->get(route('invoicing.billingo.settings'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('invoicing/billingo/Settings')
+                ->where('settings', null)
+                ->has('invoices', 1)
+                ->where('invoices.0.partner_id', null)
+                ->missing('invoices.0.buyer_tax_number'));
+
+        $this->actingAs($manager)->put(route('invoicing.billingo.settings.save'), [
+            'invoice_block_id' => '101',
+            'seller_bank_account_id' => '202',
+        ])->assertRedirect();
+
+        $this->actingAs($manager)->getJson(route('invoicing.billingo.settings'))
+            ->assertOk()->assertJsonPath('settings.invoice_block_id', '101');
     }
 
     public function test_accountant_cannot_read_or_update_billingo_settings(): void

@@ -1,5 +1,10 @@
 # InvoicingBillingo modul – ügynöki leírás
 
+### 2026-12-02, Codex, tenant konfigurációs felület
+- Készült: Inertia oldal számlatömb- és bankszámla-beállításhoz, explicit VAT mapping CRUD-hoz és számlánkénti partner mappinghez; az Invoicing oldal csak a Billingo útvonal regisztrálásakor mutat linket. A beállítási API JSON és Inertia használatot is kezel.
+- Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val; a PHP 8.5 Docker CI, Pint, frontend check és PHPUnit nem futott.
+- Következő: a teljes CI, majd a nyitott adapter-leképezés és jogosultsági tesztek alapján folytatni.
+
 ## Friss állapot (2026-12-02)
 
 - Billingo saját tenant-beállítás, partner- és explicit ÁFA-mapping táblák/modellek, tenant-scoped repository és buyer-snapshot HMAC fingerprint került a külön mapping PR-be.
@@ -28,7 +33,6 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 
 ## Nyitott feladatok
 
-- A tenant partner-/számlatömb-beállítás és explicit VAT mapping konfigurációs UI-ja hiányzik; a szükséges backend API-k és jogosultság már rendelkezésre állnak.
 - A provider kiállítási és módosítási adatleképezése a fenti beállítások és a releváns számlamezők validációja után kapcsolható be.
 - Valódi Billingo tesztfiókos próba nincs elvégezve.
 
