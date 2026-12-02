@@ -365,6 +365,7 @@ final readonly class InvoiceController
             'invoice_number' => $invoice->invoiceNumber,
             'invoice_type' => $invoice->type->value,
             'issued_at' => $invoice->issuedAt?->toIso8601String(),
+            'invoice_date' => $invoice->invoiceDate?->format('Y-m-d'),
             'fulfillment_date' => $invoice->fulfillmentDate?->format('Y-m-d'),
             'due_date' => $invoice->dueDate?->format('Y-m-d'),
             'payment_method' => $invoice->paymentMethod,
@@ -379,6 +380,8 @@ final readonly class InvoiceController
             'buyer_postal_code' => $invoice->buyerPostalCode,
             'buyer_city' => $invoice->buyerCity,
             'buyer_address_line' => $invoice->buyerAddressLine,
+            'buyer_street' => $invoice->buyerStreet,
+            'buyer_house_number' => $invoice->buyerHouseNumber,
             'currency' => $invoice->currencyCode,
             'net_total' => $invoice->netTotal,
             'vat_total' => $invoice->vatTotal,
@@ -423,6 +426,7 @@ final readonly class InvoiceController
     {
         return array_intersect_key($validated, array_flip([
             'fulfillment_date',
+            'invoice_date',
             'due_date',
             'payment_method',
             'language_code',

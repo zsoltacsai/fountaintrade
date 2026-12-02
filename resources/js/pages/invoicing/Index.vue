@@ -21,6 +21,8 @@ type InvoiceLine = {
     unit_price_net_major: string;
     unit_price_net_formatted: string;
     vat_rate_bp: number;
+    unit: string | null;
+    vat_rate_code: string | null;
     net_total_formatted: string;
     vat_total_formatted: string;
     gross_total_formatted: string;
@@ -40,6 +42,13 @@ type Invoice = {
     buyer_postal_code: string | null;
     buyer_city: string | null;
     buyer_address_line: string | null;
+    buyer_street: string | null;
+    buyer_house_number: string | null;
+    invoice_date: string | null;
+    fulfillment_date: string | null;
+    due_date: string | null;
+    payment_method: string | null;
+    language_code: string | null;
     currency: string;
     net_total_formatted: string;
     vat_total_formatted: string;
@@ -59,6 +68,11 @@ const { t } = useI18n();
 
 const editingId = ref<number | null>(null);
 const modificationOriginalId = ref<number | null>(null);
+const today = (): string => {
+    const date = new Date();
+    const offset = date.getTimezoneOffset();
+    return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 10);
+};
 
 const createForm = useForm({
     buyer_name: '',
@@ -67,6 +81,13 @@ const createForm = useForm({
     buyer_postal_code: '',
     buyer_city: '',
     buyer_address_line: '',
+    buyer_street: '',
+    buyer_house_number: '',
+    invoice_date: today(),
+    fulfillment_date: '',
+    due_date: '',
+    payment_method: 'transfer',
+    language_code: 'hu',
     note: '',
     lines: [
         {
@@ -74,6 +95,8 @@ const createForm = useForm({
             quantity: '1',
             unit_price: '0.00',
             vat_rate_bp: 2700,
+            unit: '',
+            vat_rate_code: '',
         },
     ],
 });
@@ -85,6 +108,13 @@ const editForm = useForm({
     buyer_postal_code: '',
     buyer_city: '',
     buyer_address_line: '',
+    buyer_street: '',
+    buyer_house_number: '',
+    invoice_date: '',
+    fulfillment_date: '',
+    due_date: '',
+    payment_method: 'transfer',
+    language_code: 'hu',
     note: '',
     lines: [
         {
@@ -92,6 +122,8 @@ const editForm = useForm({
             quantity: '1',
             unit_price: '0.00',
             vat_rate_bp: 2700,
+            unit: '',
+            vat_rate_code: '',
         },
     ],
 });
@@ -108,6 +140,8 @@ const addLine = (): void => {
         quantity: '1',
         unit_price: '0.00',
         vat_rate_bp: 2700,
+        unit: '',
+        vat_rate_code: '',
     });
 };
 
@@ -123,6 +157,8 @@ const addEditLine = (): void => {
         quantity: '1',
         unit_price: '0.00',
         vat_rate_bp: 2700,
+        unit: '',
+        vat_rate_code: '',
     });
 };
 
@@ -147,6 +183,13 @@ const submitCreate = (): void => {
                 'buyer_postal_code',
                 'buyer_city',
                 'buyer_address_line',
+                'buyer_street',
+                'buyer_house_number',
+                'invoice_date',
+                'fulfillment_date',
+                'due_date',
+                'payment_method',
+                'language_code',
                 'note',
             );
             modificationOriginalId.value = null;
@@ -156,6 +199,8 @@ const submitCreate = (): void => {
                     quantity: '1',
                     unit_price: '0.00',
                     vat_rate_bp: 2700,
+                    unit: '',
+                    vat_rate_code: '',
                 },
             ];
         },
@@ -175,12 +220,21 @@ const startEdit = (invoice: Invoice): void => {
     editForm.buyer_postal_code = invoice.buyer_postal_code ?? '';
     editForm.buyer_city = invoice.buyer_city ?? '';
     editForm.buyer_address_line = invoice.buyer_address_line ?? '';
+    editForm.buyer_street = invoice.buyer_street ?? '';
+    editForm.buyer_house_number = invoice.buyer_house_number ?? '';
+    editForm.invoice_date = invoice.invoice_date ?? '';
+    editForm.fulfillment_date = invoice.fulfillment_date ?? '';
+    editForm.due_date = invoice.due_date ?? '';
+    editForm.payment_method = invoice.payment_method ?? 'transfer';
+    editForm.language_code = invoice.language_code ?? 'hu';
     editForm.note = invoice.note ?? '';
     editForm.lines = invoice.lines.map((line) => ({
         description: line.description,
         quantity: line.quantity,
         unit_price: line.unit_price_net_major,
         vat_rate_bp: line.vat_rate_bp,
+        unit: line.unit ?? '',
+        vat_rate_code: line.vat_rate_code ?? '',
     }));
 };
 
@@ -231,12 +285,21 @@ const startModification = (invoice: Invoice): void => {
     createForm.buyer_postal_code = invoice.buyer_postal_code ?? '';
     createForm.buyer_city = invoice.buyer_city ?? '';
     createForm.buyer_address_line = invoice.buyer_address_line ?? '';
+    createForm.buyer_street = invoice.buyer_street ?? '';
+    createForm.buyer_house_number = invoice.buyer_house_number ?? '';
+    createForm.invoice_date = today();
+    createForm.fulfillment_date = invoice.fulfillment_date ?? '';
+    createForm.due_date = invoice.due_date ?? '';
+    createForm.payment_method = invoice.payment_method ?? 'transfer';
+    createForm.language_code = invoice.language_code ?? 'hu';
     createForm.note = '';
     createForm.lines = invoice.lines.map((line) => ({
         description: line.description,
         quantity: line.quantity,
         unit_price: line.unit_price_net_major,
         vat_rate_bp: line.vat_rate_bp,
+        unit: line.unit ?? '',
+        vat_rate_code: line.vat_rate_code ?? '',
     }));
     window.scrollTo({ top: 0, behavior: 'smooth' });
 };
@@ -396,6 +459,50 @@ const reconcileInvoice = (invoice: Invoice): void => {
                 <InputError :message="createForm.errors.buyer_address_line" />
             </div>
 
+            <div class="grid gap-2">
+                <Label for="invoice-buyer-street">{{ t('invoicing::invoicing.form.buyer_street') }}</Label>
+                <Input id="invoice-buyer-street" v-model="createForm.buyer_street" />
+                <InputError :message="createForm.errors.buyer_street" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="invoice-buyer-house-number">{{ t('invoicing::invoicing.form.buyer_house_number') }}</Label>
+                <Input id="invoice-buyer-house-number" v-model="createForm.buyer_house_number" />
+                <InputError :message="createForm.errors.buyer_house_number" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="invoice-date">{{ t('invoicing::invoicing.form.invoice_date') }}</Label>
+                <Input id="invoice-date" v-model="createForm.invoice_date" type="date" />
+                <InputError :message="createForm.errors.invoice_date" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="invoice-fulfillment-date">{{ t('invoicing::invoicing.form.fulfillment_date') }}</Label>
+                <Input id="invoice-fulfillment-date" v-model="createForm.fulfillment_date" type="date" />
+                <InputError :message="createForm.errors.fulfillment_date" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="invoice-due-date">{{ t('invoicing::invoicing.form.due_date') }}</Label>
+                <Input id="invoice-due-date" v-model="createForm.due_date" type="date" />
+                <InputError :message="createForm.errors.due_date" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="invoice-payment-method">{{ t('invoicing::invoicing.form.payment_method') }}</Label>
+                <select id="invoice-payment-method" v-model="createForm.payment_method" class="h-9 rounded-md border border-input bg-background px-3 text-sm">
+                    <option value="transfer">{{ t('invoicing::invoicing.form.payment_transfer') }}</option>
+                    <option value="cash">{{ t('invoicing::invoicing.form.payment_cash') }}</option>
+                    <option value="card">{{ t('invoicing::invoicing.form.payment_card') }}</option>
+                </select>
+                <InputError :message="createForm.errors.payment_method" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="invoice-language">{{ t('invoicing::invoicing.form.language') }}</Label>
+                <select id="invoice-language" v-model="createForm.language_code" class="h-9 rounded-md border border-input bg-background px-3 text-sm">
+                    <option value="hu">Magyar</option>
+                    <option value="en">English</option>
+                </select>
+                <InputError :message="createForm.errors.language_code" />
+            </div>
+
             <div class="grid gap-3 sm:col-span-3">
                 <div class="flex items-center justify-between">
                     <h3 class="text-sm font-medium">
@@ -423,7 +530,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
                     :key="index"
                     class="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-12"
                 >
-                    <div class="grid gap-1 sm:col-span-5">
+                    <div class="grid gap-1 sm:col-span-4">
                         <Label :for="'invoice-line-desc-' + index">{{
                             t('invoicing::invoicing.form.description')
                         }}</Label>
@@ -442,7 +549,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
                             "
                         />
                     </div>
-                    <div class="grid gap-1 sm:col-span-2">
+                    <div class="grid gap-1 sm:col-span-1">
                         <Label :for="'invoice-line-qty-' + index">{{
                             t('invoicing::invoicing.form.quantity')
                         }}</Label>
@@ -456,6 +563,11 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                 fieldError('lines.' + index + '.quantity')
                             "
                         />
+                    </div>
+                    <div class="grid gap-1 sm:col-span-2">
+                        <Label :for="'invoice-line-unit-' + index">{{ t('invoicing::invoicing.form.unit') }}</Label>
+                        <Input :id="'invoice-line-unit-' + index" v-model="line.unit" />
+                        <InputError :message="fieldError('lines.' + index + '.unit')" />
                     </div>
                     <div class="grid gap-1 sm:col-span-2">
                         <Label :for="'invoice-line-price-' + index">{{
@@ -491,6 +603,9 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                 fieldError('lines.' + index + '.vat_rate_bp')
                             "
                         />
+                        <Label :for="'invoice-line-vat-code-' + index">{{ t('invoicing::invoicing.form.vat_treatment') }}</Label>
+                        <Input :id="'invoice-line-vat-code-' + index" v-model="line.vat_rate_code" placeholder="standard" />
+                        <InputError :message="fieldError('lines.' + index + '.vat_rate_code')" />
                     </div>
                     <div class="flex items-end justify-end sm:col-span-1">
                         <Button
@@ -599,6 +714,50 @@ const reconcileInvoice = (invoice: Invoice): void => {
                 <InputError :message="editForm.errors.buyer_address_line" />
             </div>
 
+            <div class="grid gap-2">
+                <Label for="edit-buyer-street">{{ t('invoicing::invoicing.form.buyer_street') }}</Label>
+                <Input id="edit-buyer-street" v-model="editForm.buyer_street" />
+                <InputError :message="editForm.errors.buyer_street" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="edit-buyer-house-number">{{ t('invoicing::invoicing.form.buyer_house_number') }}</Label>
+                <Input id="edit-buyer-house-number" v-model="editForm.buyer_house_number" />
+                <InputError :message="editForm.errors.buyer_house_number" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="edit-invoice-date">{{ t('invoicing::invoicing.form.invoice_date') }}</Label>
+                <Input id="edit-invoice-date" v-model="editForm.invoice_date" type="date" />
+                <InputError :message="editForm.errors.invoice_date" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="edit-invoice-fulfillment-date">{{ t('invoicing::invoicing.form.fulfillment_date') }}</Label>
+                <Input id="edit-invoice-fulfillment-date" v-model="editForm.fulfillment_date" type="date" />
+                <InputError :message="editForm.errors.fulfillment_date" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="edit-invoice-due-date">{{ t('invoicing::invoicing.form.due_date') }}</Label>
+                <Input id="edit-invoice-due-date" v-model="editForm.due_date" type="date" />
+                <InputError :message="editForm.errors.due_date" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="edit-invoice-payment-method">{{ t('invoicing::invoicing.form.payment_method') }}</Label>
+                <select id="edit-invoice-payment-method" v-model="editForm.payment_method" class="h-9 rounded-md border border-input bg-background px-3 text-sm">
+                    <option value="transfer">{{ t('invoicing::invoicing.form.payment_transfer') }}</option>
+                    <option value="cash">{{ t('invoicing::invoicing.form.payment_cash') }}</option>
+                    <option value="card">{{ t('invoicing::invoicing.form.payment_card') }}</option>
+                </select>
+                <InputError :message="editForm.errors.payment_method" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="edit-invoice-language">{{ t('invoicing::invoicing.form.language') }}</Label>
+                <select id="edit-invoice-language" v-model="editForm.language_code" class="h-9 rounded-md border border-input bg-background px-3 text-sm">
+                    <option value="hu">Magyar</option>
+                    <option value="en">English</option>
+                </select>
+                <InputError :message="editForm.errors.language_code" />
+            </div>
+
             <div class="grid gap-3 sm:col-span-3">
                 <div class="flex items-center justify-between">
                     <h3 class="text-sm font-medium">
@@ -619,7 +778,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
                     :key="index"
                     class="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-12"
                 >
-                    <div class="grid gap-1 sm:col-span-5">
+                    <div class="grid gap-1 sm:col-span-4">
                         <Label :for="'edit-line-desc-' + index">{{
                             t('invoicing::invoicing.form.description')
                         }}</Label>
@@ -635,7 +794,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
                             "
                         />
                     </div>
-                    <div class="grid gap-1 sm:col-span-2">
+                    <div class="grid gap-1 sm:col-span-1">
                         <Label :for="'edit-line-qty-' + index">{{
                             t('invoicing::invoicing.form.quantity')
                         }}</Label>
@@ -649,6 +808,11 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                 editFieldError('lines.' + index + '.quantity')
                             "
                         />
+                    </div>
+                    <div class="grid gap-1 sm:col-span-2">
+                        <Label :for="'edit-line-unit-' + index">{{ t('invoicing::invoicing.form.unit') }}</Label>
+                        <Input :id="'edit-line-unit-' + index" v-model="line.unit" />
+                        <InputError :message="editFieldError('lines.' + index + '.unit')" />
                     </div>
                     <div class="grid gap-1 sm:col-span-2">
                         <Label :for="'edit-line-price-' + index">{{
@@ -686,6 +850,9 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                 )
                             "
                         />
+                        <Label :for="'edit-line-vat-code-' + index">{{ t('invoicing::invoicing.form.vat_treatment') }}</Label>
+                        <Input :id="'edit-line-vat-code-' + index" v-model="line.vat_rate_code" placeholder="standard" />
+                        <InputError :message="editFieldError('lines.' + index + '.vat_rate_code')" />
                     </div>
                     <div class="flex items-end justify-end sm:col-span-1">
                         <Button

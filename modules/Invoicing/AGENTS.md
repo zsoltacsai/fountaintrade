@@ -90,8 +90,8 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - A provider PDF letöltésének összekötése az `InvoicePdfArchive`-val és helyi saját-PDF renderer (országkészültség szerinti bekapcsolással); az archiváló már privát S3-ba ír és tenant-szűrt végponton szolgál ki.
 - Provider-beállítási tároló és választó API elkészült; a szinkron küldés, az async enqueue és az eredmény-visszaírás be van kötve. Az `uncertain` státusz kézi egyeztető gombot kapott; az adapter saját szolgáltatói lekérdezése még nincs kész.
 - Devizás árfolyam és NAV-adatok.
-- Strukturált vevőcím és a katalógusból feloldott országos ÁFA-kulcs írási validációja; a jelen szerződésben az ÁFA-kód explicit, de opcionális a korábbi piszkozatok miatt.
-- Invoicing UI dátum-/fizetési-/nyelv-/mértékegység mezői; a JSON/API szerződés már kezeli őket.
+- A katalógusból feloldott országos ÁFA-kulcs írási validációja; a jelen szerződésben az ÁFA-kód explicit, de opcionális a korábbi piszkozatok miatt.
+- A `vat_rate_code` értékeinek központi, országonként validált adókezelési katalógusa; a szolgáltató-adapter nem következtethet a kódból pusztán az ÁFA százaléka alapján.
 - Számlázó szolgáltatók (Számlázz.hu, Billingo, NAV Online Számla) külön modulokban; a mag egy aktív szolgáltatót enged bérlőnként.
 - A vevő kiválasztása a Customers szerződésből és a snapshot frissítésének szabálya (jelenleg kézi vevőadatok).
 - A piszkozat és a POS-eladás összekötése; most a modul független.

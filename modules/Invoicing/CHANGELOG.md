@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A provider-szerződés üzleti mezői a számla keltével, teljesítési és fizetési határidővel, fizetési móddal, számlanyelvvel, strukturált vevő-utcával/házszámmal, tétel-mértékegységgel és explicit ÁFA-kóddal egészültek ki; a piszkozat felület kezeli ezeket.
 - InvoiceProvider szerződés issue, módosítás, sztornó, idempotenciakulcs, kapcsolatpróba és PDF-lekérés műveletekkel.
 - Atomos, bérlőnkénti és évenkénti fejlesztői számsor `lockForUpdate()` zárolással; kiállítási státusz, számlaszám és audit-esemény. A szolgáltató marad a hivatalos számlaszám forrása.
 - Kiállításkor befagyasztott eladói snapshot a Core tenant-profil szerződésén át; a módosító és sztornó az eredeti snapshotot és provider-kódot örökli.

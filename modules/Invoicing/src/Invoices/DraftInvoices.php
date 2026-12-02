@@ -29,7 +29,7 @@ final readonly class DraftInvoices
     ) {}
 
     /**
-     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null}  $buyer
+     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, buyer_street?: string|null, buyer_house_number?: string|null}  $buyer
      * @param  list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int, unit?: string|null, vat_rate_code?: string|null}>  $lines
      * @param  array<string, mixed>  $documentTerms
      */
@@ -126,6 +126,7 @@ final readonly class DraftInvoices
                 'original_invoice_id' => $original->id,
                 'provider_code' => $original->provider_code,
                 'seller_snapshot' => $original->seller_snapshot,
+                'invoice_date' => now()->toDateString(),
                 'fulfillment_date' => $original->fulfillment_date,
                 'due_date' => $original->due_date,
                 'payment_method' => $original->payment_method,
@@ -136,6 +137,8 @@ final readonly class DraftInvoices
                 'buyer_postal_code' => $original->buyer_postal_code,
                 'buyer_city' => $original->buyer_city,
                 'buyer_address_line' => $original->buyer_address_line,
+                'buyer_street' => $original->buyer_street,
+                'buyer_house_number' => $original->buyer_house_number,
                 'currency_code' => $original->currency_code,
                 'net_total' => -$original->net_total,
                 'vat_total' => -$original->vat_total,
@@ -178,7 +181,7 @@ final readonly class DraftInvoices
     }
 
     /**
-     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null}  $buyer
+     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, buyer_street?: string|null, buyer_house_number?: string|null}  $buyer
      * @param  list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int, unit?: string|null, vat_rate_code?: string|null}>  $lines
      */
     public function update(Invoice $invoice, array $buyer, array $lines, ?string $note, ?int $actorId, array $documentTerms = []): InvoiceData
@@ -256,7 +259,7 @@ final readonly class DraftInvoices
     }
 
     /**
-     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null}  $buyer
+     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, buyer_street?: string|null, buyer_house_number?: string|null}  $buyer
      * @return array<string, string|null>
      */
     private function buyerAttributes(array $buyer): array
@@ -268,6 +271,8 @@ final readonly class DraftInvoices
             'buyer_postal_code' => $buyer['buyer_postal_code'] ?? null,
             'buyer_city' => $buyer['buyer_city'] ?? null,
             'buyer_address_line' => $buyer['buyer_address_line'] ?? null,
+            'buyer_street' => $buyer['buyer_street'] ?? null,
+            'buyer_house_number' => $buyer['buyer_house_number'] ?? null,
         ];
     }
 
@@ -370,6 +375,10 @@ final readonly class DraftInvoices
     private function documentTermAttributes(array $terms, ?Invoice $original = null): array
     {
         $attributes = [];
+
+        if (array_key_exists('invoice_date', $terms)) {
+            $attributes['invoice_date'] = $terms['invoice_date'];
+        }
 
         foreach (['fulfillment_date', 'due_date', 'payment_method', 'language_code'] as $field) {
             if (array_key_exists($field, $terms)) {

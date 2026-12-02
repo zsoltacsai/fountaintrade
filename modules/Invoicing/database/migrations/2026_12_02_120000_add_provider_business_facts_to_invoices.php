@@ -12,6 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('invoicing_invoices', function (Blueprint $table): void {
+            $table->string('buyer_street', 255)->nullable();
+            $table->string('buyer_house_number', 32)->nullable();
+            $table->date('invoice_date')->nullable();
             $table->date('fulfillment_date')->nullable();
             $table->date('due_date')->nullable();
             $table->string('payment_method', 32)->nullable();
@@ -46,7 +49,7 @@ return new class extends Migration
         });
 
         Schema::table('invoicing_invoices', function (Blueprint $table): void {
-            $table->dropColumn(['fulfillment_date', 'due_date', 'payment_method', 'language_code', 'issue_attempted_at']);
+            $table->dropColumn(['buyer_street', 'buyer_house_number', 'invoice_date', 'fulfillment_date', 'due_date', 'payment_method', 'language_code', 'issue_attempted_at']);
         });
     }
 };

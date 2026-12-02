@@ -26,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $buyer_postal_code
  * @property string|null $buyer_city
  * @property string|null $buyer_address_line
+ * @property string|null $buyer_street
+ * @property string|null $buyer_house_number
  * @property string $currency_code
  * @property int $net_total
  * @property int $vat_total
@@ -40,6 +42,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $pdf_path
  * @property array<string, string|int|null>|null $seller_snapshot
  * @property CarbonImmutable|null $fulfillment_date
+ * @property CarbonImmutable|null $invoice_date
  * @property CarbonImmutable|null $due_date
  * @property string|null $payment_method
  * @property string|null $language_code
@@ -58,6 +61,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'buyer_postal_code',
     'buyer_city',
     'buyer_address_line',
+    'buyer_street',
+    'buyer_house_number',
     'currency_code',
     'net_total',
     'vat_total',
@@ -72,6 +77,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'provider_invoice_id',
     'pdf_path',
     'fulfillment_date',
+    'invoice_date',
     'due_date',
     'payment_method',
     'language_code',
@@ -97,6 +103,7 @@ final class Invoice extends Model
             'seller_snapshot' => 'array',
             'issued_at' => 'immutable_datetime',
             'fulfillment_date' => 'immutable_date',
+            'invoice_date' => 'immutable_date',
             'due_date' => 'immutable_date',
             'issue_attempted_at' => 'immutable_datetime',
             'original_invoice_id' => 'integer',
@@ -123,6 +130,8 @@ final class Invoice extends Model
             buyerPostalCode: $this->buyer_postal_code,
             buyerCity: $this->buyer_city,
             buyerAddressLine: $this->buyer_address_line,
+            buyerStreet: $this->buyer_street,
+            buyerHouseNumber: $this->buyer_house_number,
             currencyCode: $this->currency_code,
             netTotal: $this->net_total,
             vatTotal: $this->vat_total,
@@ -147,6 +156,7 @@ final class Invoice extends Model
             paymentMethod: $this->payment_method,
             languageCode: $this->language_code,
             issueAttemptedAt: $this->issue_attempted_at?->toImmutable(),
+            invoiceDate: $this->invoice_date?->toImmutable(),
         );
     }
 }

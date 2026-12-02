@@ -88,6 +88,9 @@ final class InvoiceManagementTest extends TestCase
 
         $this->actingAs($manager)
             ->postJson(route('invoicing.store'), $this->invoicePayload([
+                'buyer_street' => 'Fő utca',
+                'buyer_house_number' => '12/B',
+                'invoice_date' => '2026-12-01',
                 'fulfillment_date' => '2026-12-01',
                 'due_date' => '2026-12-15',
                 'payment_method' => 'transfer',
@@ -102,6 +105,9 @@ final class InvoiceManagementTest extends TestCase
                 ]],
             ]))
             ->assertCreated()
+            ->assertJsonPath('invoice.buyer_street', 'Fő utca')
+            ->assertJsonPath('invoice.buyer_house_number', '12/B')
+            ->assertJsonPath('invoice.invoice_date', '2026-12-01')
             ->assertJsonPath('invoice.fulfillment_date', '2026-12-01')
             ->assertJsonPath('invoice.due_date', '2026-12-15')
             ->assertJsonPath('invoice.payment_method', 'transfer')
@@ -271,6 +277,7 @@ final class InvoiceManagementTest extends TestCase
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $this->actAsTenant($tenantId);
         $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload([
+            'invoice_date' => '2026-11-30',
             'fulfillment_date' => '2026-12-01',
             'due_date' => '2026-12-15',
             'payment_method' => 'transfer',
@@ -283,6 +290,7 @@ final class InvoiceManagementTest extends TestCase
 
         $this->actingAs($manager)
             ->postJson(route('invoicing.modification', ['invoice' => $original->id]), $this->invoicePayload([
+                'invoice_date' => '2026-12-02',
                 'note' => 'Price correction',
                 'lines' => [[
                     'description' => 'Consulting',
@@ -295,6 +303,7 @@ final class InvoiceManagementTest extends TestCase
             ->assertJsonPath('invoice.status', 'draft')
             ->assertJsonPath('invoice.invoice_type', 'modification')
             ->assertJsonPath('invoice.original_invoice_id', $original->id)
+            ->assertJsonPath('invoice.invoice_date', '2026-12-02')
             ->assertJsonPath('invoice.fulfillment_date', '2026-12-01')
             ->assertJsonPath('invoice.due_date', '2026-12-15')
             ->assertJsonPath('invoice.payment_method', 'transfer')

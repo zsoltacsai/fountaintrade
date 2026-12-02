@@ -1,10 +1,16 @@
 # Átadási napló
 
+### 2026-12-02, Codex, Invoicing üzleti mezők és kezelőfelület
+- Készült: külön számlakelte a DTO-ban, migrációban, API-ban és a módosító bizonylat saját dátumaként; piszkozat UI mezők a számlakelte, teljesítés, határidő, fizetési mód, nyelv, mértékegység és explicit ÁFA-kód rögzítésére. A buyer snapshot az ország/irányítószám/város mellett külön utcát és házszámot is tárol.
+- Kipróbálva: `git diff --check`; Docker/PHP/frontend CI még nem futott.
+- Nyitott: országonként validált tax treatment katalógus és adapter mapping; PR #54/#55 CI; B16-os közvetlen checkout+Docker CI nincs igazolva, mert a T3 környezet a stock-manager-app projektet mutatja, a fountaintrade projektet nem találta.
+- Következő: a Docker CI visszajelzése alapján javítás, majd az adapterek aktiválásának újraértékelése.
+
 ### 2026-12-02, Codex, Invoicing Architekt-review és üzleti szerződés
 - Döntések: provider partner-/számlatömb-azonosító adapter tenant-beállításban marad; a teljesítési/fizetési határidő, fizetési mód, nyelv, mértékegység és explicit ÁFA-kód a számla üzleti adata. ÁFA-százalékból nem következtetünk provider-kódra. A próbálkozási idő külön `issue_attempted_at`, az `issued_at` csak megerősített provider-eredménynél áll be; a DTO átveszi a provider által adott időpontot.
 - Készült: Invoicing DTO, MariaDB expand migráció, validáció, mentés, sztornó-öröklés, API-kimenet és regressziós teszt bővítése; EN/HU határidő-hibaüzenet.
 - Kipróbálva: `git diff --check` sikeres. PHP/Pint/PHPUnit és Docker CI nem futott ezen a checkouton. A kért B16 QA ág aktuális SHA-ja `d8bfb3e8f59aca66715755ba3d96608cf0cb5682`, nem a várt `2b815a0`; a külön T3 QA thread nem kapott B16 shell/Docker hozzáférést, így azon checkout és CI nem készült.
-- Nyitott: Invoicing UI mezők, strukturált vevőcím és VAT katalógus-validáció; Számlázz.hu `uncertain` egyeztetésnek operation key alapján kell keresnie; Billingo reconciliation ellenőrizze a művelettípust. Ezek adapter-munkák külön modulágon.
+- Nyitott: országonkénti VAT katalógus-validáció; Számlázz.hu `uncertain` egyeztetésnek operation key alapján kell keresnie; Billingo reconciliation ellenőrizze a művelettípust. Ezek adapter-munkák külön modulágon.
 - Következő: a PHP-szerződés- és migrációteszteket B16 `docker compose run --rm ci`-vel ellenőrizni; a kért QA-futást csak elérhető B16 terminálon végezni. Utána külön adapter PR-ok és CI.
 
 ### 2026-12-01, Codex, Invoicing Architekt-review folytatása és Számlázz.hu adapter

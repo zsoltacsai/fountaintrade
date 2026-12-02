@@ -43,5 +43,8 @@ final readonly class InvoiceData
         public ?string $paymentMethod = null,
         public ?string $languageCode = null,
         public ?CarbonImmutable $issueAttemptedAt = null,
+        public ?CarbonImmutable $invoiceDate = null,
+        public ?string $buyerStreet = null,
+        public ?string $buyerHouseNumber = null,
     ) {}
 }
