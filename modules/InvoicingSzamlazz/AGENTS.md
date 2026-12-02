@@ -10,6 +10,11 @@ A jelenlegi Invoicing DTO nem tartalmaz teljesítési dátumot, vevői címrész
 
 ## Napló
 
+### 2026-12-02, Codex, Pint fully-qualified név javítása
+- Készült: a `InvoiceOperation` teszthivatkozás importált névre cserélve, a Pint hiba javítására.
+- Kipróbálva: `git diff --check`; az előző PR lint run 802 fájlban ezt az egy stílushibát mutatta, az új futás még nincs.
+- Következő: push és a PR CI eredményének ellenőrzése.
+
 ### 2026-12-02, Codex, uncertain-egyeztetés és csomagfüggőség
 - Készült: a reconciler számlaszám nélkül is az operation key alapján kérdez le; a Composer-csomag explicit Invoicing-függőséget kapott.
 - Kipróbálva: `git diff --check`; Docker/PHP-teszt nem futott.

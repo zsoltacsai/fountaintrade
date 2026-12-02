@@ -1,9 +1,9 @@
 # Átadási napló
 
 ### 2026-12-02, Codex, Számlázz.hu reconcile CI lint-fix
-- Készült: CI Pint-hibát okozó import-sorrend javítása a Számlázz.hu regression tesztben.
-- Kipróbálva: `git diff --check`; Docker/Pint újrafuttatás a következő PR CI-vel.
-- Következő: a teljes PHPUnit, Pint és static ellenőrzés eredményének bevárása.
+- Készült: a PR CI-ben Pint-hibát okozó teljesen kvalifikált `InvoiceOperation` név lecserélve importált névre a Számlázz.hu regression tesztben.
+- Kipróbálva: `git diff --check`; a `46788271007` lint job 802 fájlon egy Pint `fully_qualified_*` stílushibát talált. A javítás CI-ellenőrzése még nem futott.
+- Következő: push után a friss lint/static/tests eredményének bevárása.
 
 ### 2026-12-02, Codex, Számlázz.hu adapter előkészítése PR-re
 - Készült: külön `InvoicingSzamlazz` modul Agent XML/multipart klienssel, operation key alapú egyeztetéssel, XML-státusz ellenőrzéssel, PDF-lekérdezéssel, maszkolt hitelesítőadattal és fail-closed kiállítással. A globális modul-összesítő frissítve.
