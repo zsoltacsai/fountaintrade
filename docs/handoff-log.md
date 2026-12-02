@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, #61 main-szinkron és provider invoice date
+- Készült: a PR #61 ágba beolvasztottam az aktuális `main` változásait; a handoffnapló ütközésénél mindkét ág bejegyzéseit megtartottam. Az új provider contract mező a szolgáltató által megerősített számladátumot menti szinkron és aszinkron sikeres kiállításnál.
+- Kipróbálva: Pint 5 érintett PHP-fájlra sikeres PHP 8.5 Dockerben; mind az 5 `php -l` sikeres; `git diff --cached --check` sikeres. PHPUnit és teljes CI még nem futott.
+- Következő: a merge commit pusholása, majd PR #61 friss CI-jának ellenőrzése; a szolgáltatói kiállítás továbbra is fail-closed.
+
 ### 2026-12-02, Codex, Számlázz mapper Pint CI-javítás
 - Készült: a PR #61 friss lint naplója az `AgentXmlMapper.php` egy Pint-hibáját jelezte; a Dockerben futtatott Pint több formázási eltérést rendezett a konstruktoron, tagadó operátorokon, `match` kifejezéseken és `return` előtti sorokon. A mapper üzleti logikája nem változott, a szolgáltatói műveletek fail-closed állapotban maradtak.
 - Kipróbálva: PHP 8.5 Docker-konténerben a célzott `pint --test` és `php -l` sikeres; `git diff --check` sikeres. PHPUnit és teljes CI nem futott.
@@ -72,6 +77,10 @@
 - Készült: a DOM XML-mapper típusleírása és védekező típusellenőrzése pontosítva; a VatRateResolver tesztduplái PHPUnit-mockra cserélve; a DOMNodeList callback típusa javítva; a Pint által jelzett import- és try/catch-formázás rendezve. A provider műveletek továbbra is fail-closed állapotúak.
 - Kipróbálva: `git diff --check` és mindkét módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. PHPUnit, Pint és Larastan helyben nem futott; GitHub CI szükséges.
 - Következő: a friss #61 CI eredményének ellenőrzése.
+### 2026-12-02, Codex, provider által igazolt számladátum szerződés
+- Készült: az `InvoiceProviderResult` opcionális `invoiceDate` mezőt kapott; a szinkron issue és az aszinkron eredményrögzítő sikeres, teljes provider-eredménynél menti a ténylegesen visszaadott dátumot. Bizonytalan/hiányos eredmény nem módosítja a korábban rögzített dátumot. Regressziós teszt lefedi az aszinkron rögzítést és a szinkron issue választ.
+- Kipróbálva: az öt módosított PHP-fájl `php -l` és `git diff --check` sikeres PHP 8.6 alatt. PHPUnit/Pint/Larastan nem futott: a helyi Docker démon socketje elérhető, de a felhasználó nem jogosult rá; `docker ps` permission denied. Éles provider-hívás nem történt.
+- Következő: a branch PR-je és B16G314 Docker CI; utána az adaptereknek a provider válaszából ki kell olvasniuk a számladátumot, ha azt az API visszaadja. A provider-választás/kiállítás addig fail-closed marad, amíg az adapterek teljes mezőellenőrzése és CI-ja zöld.
 
 ### 2026-12-02, Codex, #66 PDF retry teszt izolálása
 - Készült: a `InvoiceProviderLifecycleTest::provider_preflight_receives_operation_from_locked_invoice` tesztben a queue fake-eli a sikeres providereredmény után ütemezett PDF-archiválást, és ellenőrzi az egyetlen job dispatchét. A teszt nem futtatja inline a külső PDF-letöltést.
