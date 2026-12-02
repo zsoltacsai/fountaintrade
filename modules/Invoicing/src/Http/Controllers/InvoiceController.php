@@ -446,6 +446,7 @@ final readonly class InvoiceController
         return match ($reason) {
             'empty_lines' => __('invoicing::invoicing.errors.empty_lines'),
             'invalid_line' => __('invoicing::invoicing.errors.invalid_line'),
+            'invalid_vat_treatment' => __('invoicing::invoicing.errors.invalid_vat_treatment'),
             'already_issued' => __('invoicing::invoicing.errors.already_issued'),
             'operation_key_conflict' => __('invoicing::invoicing.errors.operation_key_conflict'),
             'original_not_issued' => __('invoicing::invoicing.errors.original_not_issued'),

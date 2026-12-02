@@ -80,6 +80,7 @@ return [
     'errors' => [
         'empty_lines' => 'Adj hozzá legalább egy tételt.',
         'invalid_line' => 'Egy tétel érvénytelen: ellenőrizd a leírást, a mennyiséget és az egységárat.',
+        'invalid_vat_treatment' => 'Minden tételhez érvényes ÁFA-kód kell az eladó országa, a számla kelte és az ÁFA-kulcs szerint.',
         'due_date_before_fulfillment' => 'A fizetési határidő nem lehet korábbi a teljesítés dátumánál.',
         'unknown_tenant' => 'A munkaterület nem oldható fel.',
         'already_issued' => 'A kiállított számla nem szerkeszthető és nem törölhető.',

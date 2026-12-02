@@ -6,6 +6,7 @@ namespace FountainTrade\Invoicing\Tests\Invoices;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Database\Seeders\CountryVatSeeder;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
@@ -25,6 +26,7 @@ final class InvoiceProviderLifecycleTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->seed(CountryVatSeeder::class);
         config(['invoicing.providers.fake' => FakeInvoiceProvider::class]);
     }
 
@@ -33,7 +35,16 @@ final class InvoiceProviderLifecycleTest extends TestCase
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $this->actAsTenant($tenantId);
         $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
-        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload());
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload([
+            'invoice_date' => '2026-12-02',
+            'lines' => [[
+                'description' => 'Consulting',
+                'quantity' => '1',
+                'unit_price' => '1000',
+                'vat_rate_bp' => 2700,
+                'vat_rate_code' => 'standard',
+            ]],
+        ]));
         $invoice = Invoice::withoutTenantScope()->firstOrFail();
         $operationKey = 'invoice-issue-'.bin2hex(random_bytes(12));
 
@@ -72,5 +83,34 @@ final class InvoiceProviderLifecycleTest extends TestCase
             ->where('action', 'invoicing.invoice.issued')
             ->where('subject_id', $invoice->id)
             ->count());
+    }
+
+    public function test_provider_issue_rejects_vat_code_and_rate_mismatch_before_reserving(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload([
+            'invoice_date' => '2026-12-02',
+            'lines' => [[
+                'description' => 'Consulting',
+                'quantity' => '1',
+                'unit_price' => '1000',
+                'vat_rate_bp' => 1800,
+                'vat_rate_code' => 'standard',
+            ]],
+        ]));
+        $invoice = Invoice::withoutTenantScope()->firstOrFail();
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12))])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['invoice']);
+
+        $invoice->refresh();
+        $this->assertSame(InvoiceStatus::Draft, $invoice->status);
+        $this->assertNull($invoice->issue_attempted_at);
+        $this->assertNull($invoice->operation_key);
+        $this->assertNull($invoice->provider_code);
     }
 }

@@ -90,7 +90,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - A provider PDF letöltésének összekötése az `InvoicePdfArchive`-val és helyi saját-PDF renderer (országkészültség szerinti bekapcsolással); az archiváló már privát S3-ba ír és tenant-szűrt végponton szolgál ki.
 - Provider-beállítási tároló és választó API elkészült; a szinkron küldés, az async enqueue és az eredmény-visszaírás be van kötve. Az `uncertain` státusz kézi egyeztető gombot kapott; az adapter saját szolgáltatói lekérdezése még nincs kész.
 - Devizás árfolyam és NAV-adatok.
-- A katalógusból feloldott országos ÁFA-kulcs írási validációja; a jelen szerződésben az ÁFA-kód explicit, de opcionális a korábbi piszkozatok miatt.
+- A provideres kiállítás a Core `VatRateResolver` alapján validálja az explicit országkódot és kulcsot, a számla dátumával; a piszkozatban a kulcs a korábbi adatkompatibilitás miatt opcionális.
 - A `vat_rate_code` értékeinek központi, országonként validált adókezelési katalógusa; a szolgáltató-adapter nem következtethet a kódból pusztán az ÁFA százaléka alapján.
 - Számlázó szolgáltatók (Számlázz.hu, Billingo, NAV Online Számla) külön modulokban; a mag egy aktív szolgáltatót enged bérlőnként.
 - A vevő kiválasztása a Customers szerződésből és a snapshot frissítésének szabálya (jelenleg kézi vevőadatok).
@@ -105,6 +105,11 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 ## Átadási napló
 
 Újabb bejegyzés kerüljön felülre.
+
+### 2026-12-02, Codex, provideres kiállítás előtti ÁFA-ellenőrzés
+- Készült: a szolgáltatói kiállítás az `uncertain` foglalás előtt ellenőrzi a számla dátumát, seller snapshot országát, soronként az explicit Core `vat_rate_code`-ot és a hozzá tartozó bp-értéket. Hiányzó/eltérő adatnál nem történik provider-hívás vagy állapotmódosítás. EN/HU hibaüzenet és regressziós teszt.
+- Kipróbálva: `git diff --check`; PHPUnit/Pint még nem futott.
+- Következő: célzott teszt és CI; adapterek továbbra sem képezhetnek provider VAT-kódot százalékból.
 
 ### 2026-12-02, Codex, üzleti mezők UI-formázási javítása
 - Készült: a #56 PR `vp check` által jelzett `Index.vue` sablonformázása javítva, commit `afbbcc8` pusholva.
