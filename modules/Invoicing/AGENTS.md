@@ -104,6 +104,11 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Átadási napló
 
+### 2026-12-02, Codex, main merge és Invoicing frontend check
+- Készült: az `origin/main` `304aa259e4f335d970ff6028844e479497b51af6` commitja merge-ölve lett; a #56 Invoicing módosítások és a Core feature flag teszt javítása megmaradt. Egyedüli ütközés: `docs/handoff-log.md`, a naplóbejegyzések összevonva.
+- Kipróbálva: `git diff --check`; `npm ci` (237 csomag) és `npm run check` sikeres (134 formázott fájl, 121 lintelt fájl). Merge után PHP statikus/tesztellenőrzés és `composer validate --strict` nem futott.
+- Következő: a merge eredményét fast-forward pusholni a #56 ágra, ha a távoli head nem mozdult.
+
 ### 2026-12-02, Codex, frontend formázási check
 - Készült: a #56 PR `vp check` által jelzett `resources/js/pages/invoicing/Index.vue` formázása javítva; `8141091fa8f1f14eaf99203b3e2a6cdce8ed8b87` pusholva a PR ágára.
 - Kipróbálva: `npm ci` sikeres (237 csomag); formatter előtti `npm run check` csak az `Index.vue`-t jelezte; `npm run check:fix` sikeres; az ismételt check 134 formázott fájllal és 121 lintelt fájllal zöld. GitHub Actions run 197 (`46805354503`) pending a bejegyzéskor; a helyi `ci frontend` Composer archívumhibán megállt.
