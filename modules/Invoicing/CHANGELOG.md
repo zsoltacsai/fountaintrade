@@ -7,6 +7,12 @@
 - A provider művelettípusa a zárolt aktuális számlarekordból származik, így a capability/preflight ellenőrzés és a külső kérés azonos művelettípust használ.
 - Provider preflight szerződés ellenőrzi a tenant provider-konfigurációt és mappingeket az uncertain művelet-foglalás előtt; hiányzó adapter-preflight esetén a kiállítás fail-closed.
 - A `InvoiceData` most a strukturált vevő-utcát és házszámot is átadja az adaptereknek.
+- A prepared számlasor dokumentációja tartalmazza az explicit VAT treatment mezőt; a teszt a Core nyilvános VAT contractján keresztül ad katalógusadatot.
+
+- A számlasor ÁFA-kezelésének kiállítás előtti ellenőrzése a tárolt snapshot stringet biztonságosan Core enumra alakítja.
+
+- A Core VAT treatment PR CI által jelzett Pint import- és névhasználati hibái javítva.
+
 - Az archiváló queue job tenant azonosító metódusának visszatérési típusa a tényleges `int` értékre szűkült, hogy megfeleljen a Larastan statikus ellenőrzésének.
 
 - A provider még nem elkészült PDF-válasza retryzható queue hibát okoz, így a Billingo HTTP 202 feldolgozása nem marad észrevétlenül archiválatlan.

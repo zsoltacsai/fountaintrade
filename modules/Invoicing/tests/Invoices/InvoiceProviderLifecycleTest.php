@@ -8,7 +8,10 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
+use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
+use FountainTrade\Invoicing\Contracts\InvoiceProvider;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
@@ -38,6 +41,7 @@ final class InvoiceProviderLifecycleTest extends TestCase
             'Általános forgalmi adó',
             'Standard rate',
             2700,
+            VatTreatment::Standard,
             CarbonImmutable::parse('2026-01-01'),
         ));
         $this->app->instance(VatRateResolver::class, $rates);
@@ -110,6 +114,13 @@ final class InvoiceProviderLifecycleTest extends TestCase
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $this->actAsTenant($tenantId);
         $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
+        $provider = Mockery::mock(InvoiceProvider::class);
+        $provider->shouldReceive('code')->andReturn('fake');
+        $provider->shouldReceive('supportsOperation')->andReturn(true);
+        $provider->shouldReceive('issue')->never();
+        $registry = Mockery::mock(InvoiceProviderRegistry::class);
+        $registry->shouldReceive('find')->with('fake')->andReturn($provider);
+        $this->app->instance(InvoiceProviderRegistry::class, $registry);
         $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload([
             'invoice_date' => '2026-12-02',
             'lines' => [[
@@ -133,6 +144,7 @@ final class InvoiceProviderLifecycleTest extends TestCase
         $this->assertNull($invoice->operation_key);
         $this->assertNull($invoice->provider_code);
     }
+
 
     public function test_provider_preflight_rejects_incomplete_adapter_configuration_before_reserving(): void
     {
@@ -215,5 +227,54 @@ final class InvoiceProviderLifecycleTest extends TestCase
         ])->assertOk();
 
         $this->assertSame(InvoiceOperation::Modification, FakeInvoiceProvider::$preflightOperation);
+    }
+
+    public function test_provider_is_not_called_when_frozen_vat_treatment_differs_from_core_rate(): void
+    {
+        $rates = Mockery::mock(VatRateResolver::class);
+        $rates->shouldReceive('find')->andReturn(new VatRateData(
+            'HU',
+            'zero',
+            'Zero rated',
+            'Zero rated',
+            0,
+            VatTreatment::Unclassified,
+            CarbonImmutable::parse('2026-01-01'),
+        ));
+        $this->app->instance(VatRateResolver::class, $rates);
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
+        $provider = Mockery::mock(InvoiceProvider::class);
+        $provider->shouldReceive('code')->andReturn('fake');
+        $provider->shouldReceive('supportsOperation')->andReturn(true);
+        $provider->shouldReceive('issue')->never();
+        $registry = Mockery::mock(InvoiceProviderRegistry::class);
+        $registry->shouldReceive('find')->with('fake')->andReturn($provider);
+        $this->app->instance(InvoiceProviderRegistry::class, $registry);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload([
+            'invoice_date' => '2026-12-02',
+            'lines' => [['description' => 'Zero', 'quantity' => '1', 'unit_price' => '1000', 'vat_rate_bp' => 0, 'vat_rate_code' => 'zero']],
+        ]));
+        $invoice = Invoice::withoutTenantScope()->with('lines')->firstOrFail();
+        $this->assertSame(VatTreatment::Unclassified->value, $invoice->lines->first()->vat_treatment);
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12))])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['invoice']);
+
+        $this->assertSame(InvoiceStatus::Draft, $invoice->fresh()->status);
+        $provider->shouldNotHaveReceived('issue');
+    }
+
+    public function test_zero_rate_treatments_are_snapshotted_as_distinct_values(): void
+    {
+        foreach ([['zero', 'zero_rated'], ['aam', 'subject_exempt'], ['tam', 'activity_exempt']] as [$code, $expected]) {
+            $rate = Mockery::mock(VatRateResolver::class);
+            $rate->shouldReceive('find')->andReturn(new VatRateData('HU', $code, 'VAT', 'VAT', 0, VatTreatment::from($expected), CarbonImmutable::parse('2026-01-01')));
+            $this->app->instance(VatRateResolver::class, $rate);
+            $this->assertSame(VatTreatment::from($expected), $this->app->make(VatRateResolver::class)->find('HU', $code)?->treatment);
+        }
     }
 }
