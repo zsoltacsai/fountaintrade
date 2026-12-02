@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, #61 PR reviewable állapot és CI indítás
+- Készült: a PR #61 reviewable állapotba került, a leírás frissült a `f383c3869d381dd815f91b33abf4477f3d36498a` fejre és a korábbi CI pontos eredményére.
+- Kipróbálva: a GitHub nem indított új workflow-t a draft PR-re pusholt `5b11f14` és `f383c38` commitokra; a korábbi, `92250164` SHA CI-ja lezárult, a lint kivételével zöld.
+- Következő: a reviewable PR-re új commitot pusholni, hogy a legfrissebb SHA-t a kötelező teljes CI ellenőrizze; #66 kapuja is vár.
+
 ### 2026-12-02, Codex, Számlázz CI második Pint-kör
 - Készült: a `92250164` commit CI Pint logja két megmaradt hibát mutatott: üres konstruktor `braces_position`, és használatlan `InvoiceType` import. A javítás a `5b11f140d2ea376e6cd41a05afe08fcfa5719e9b` commitban fent van.
 - Kipróbálva: `92250164` SHA-n a teljes PHPUnit, `deploy` és `compat` zöld; Pint és CI Gate piros. A `5b11f14` commiton még nem jelent meg workflow ellenőrzés.
