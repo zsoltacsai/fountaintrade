@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
+use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
@@ -44,6 +45,9 @@ final class InvoiceProviderLifecycleTest extends TestCase
             CarbonImmutable::parse('2026-01-01'),
         ));
         $this->app->instance(VatRateResolver::class, $rates);
+        FakeInvoiceProvider::$ready = true;
+        FakeInvoiceProvider::$preflightInvoice = null;
+        FakeInvoiceProvider::$preflightOperation = null;
         FakeInvoiceProvider::$pdfContents = null;
         config(['invoicing.providers.fake' => FakeInvoiceProvider::class]);
     }
@@ -139,6 +143,91 @@ final class InvoiceProviderLifecycleTest extends TestCase
         $this->assertNull($invoice->issue_attempted_at);
         $this->assertNull($invoice->operation_key);
         $this->assertNull($invoice->provider_code);
+    }
+
+    public function test_provider_preflight_rejects_incomplete_adapter_configuration_before_reserving(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload([
+            'invoice_date' => '2026-12-02',
+            'lines' => [[
+                'description' => 'Consulting',
+                'quantity' => '1',
+                'unit_price' => '1000',
+                'vat_rate_bp' => 2700,
+                'vat_rate_code' => 'standard',
+            ]],
+        ]));
+        $invoice = Invoice::withoutTenantScope()->firstOrFail();
+        FakeInvoiceProvider::$ready = false;
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12))])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['invoice']);
+
+        $invoice->refresh();
+        $this->assertSame(InvoiceStatus::Draft, $invoice->status);
+        $this->assertNull($invoice->issue_attempted_at);
+        $this->assertNull($invoice->operation_key);
+        $this->assertNull($invoice->provider_code);
+        $this->assertNull($invoice->seller_snapshot);
+        $preflightInvoice = FakeInvoiceProvider::$preflightInvoice;
+        $this->assertNotNull($preflightInvoice);
+        $this->assertNotNull($preflightInvoice->seller);
+        $this->assertSame('Fő utca', $preflightInvoice->buyerStreet);
+        $this->assertSame('1.', $preflightInvoice->buyerHouseNumber);
+    }
+
+    public function test_provider_preflight_receives_operation_from_locked_invoice(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload([
+            'invoice_date' => '2026-12-02',
+            'lines' => [[
+                'description' => 'Consulting',
+                'quantity' => '1',
+                'unit_price' => '1000',
+                'vat_rate_bp' => 2700,
+                'vat_rate_code' => 'standard',
+            ]],
+        ]));
+        $original = Invoice::withoutTenantScope()->firstOrFail();
+        $originalOperationKey = 'invoice-issue-'.bin2hex(random_bytes(12));
+        $this->actingAs($manager)->postJson(route('invoicing.issue', ['invoice' => $original->id]), [
+            'operation_key' => $originalOperationKey,
+        ])->assertOk();
+        Queue::fake();
+        $this->app->make(RecordInvoiceProviderResult::class)->record(
+            $original->id,
+            $originalOperationKey,
+            new InvoiceProviderResult(InvoiceStatus::Issued, 'provider-original-123', 'FAKE-2026-001'),
+        );
+        Queue::assertPushed(ArchiveInvoicePdf::class, 1);
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.modification', ['invoice' => $original->id]), $this->invoicePayload([
+                'invoice_date' => '2026-12-02',
+                'lines' => [[
+                    'description' => 'Consulting',
+                    'quantity' => '1',
+                    'unit_price' => '1200',
+                    'vat_rate_bp' => 2700,
+                    'vat_rate_code' => 'standard',
+                ]],
+            ]))
+            ->assertCreated();
+        $modification = Invoice::withoutTenantScope()->where('invoice_type', 'modification')->firstOrFail();
+
+        $this->actingAs($manager)->postJson(route('invoicing.issue', ['invoice' => $modification->id]), [
+            'operation_key' => 'invoice-modify-'.bin2hex(random_bytes(12)),
+        ])->assertOk();
+
+        $this->assertSame(InvoiceOperation::Modification, FakeInvoiceProvider::$preflightOperation);
     }
 
     public function test_provider_is_not_called_when_frozen_vat_treatment_differs_from_core_rate(): void

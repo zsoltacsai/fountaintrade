@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderPreflight;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
@@ -141,18 +142,13 @@ final readonly class IssueInvoice
             throw InvalidInvoice::providerUnavailable();
         }
 
-        $operation = match (($invoice->invoice_type ?? InvoiceType::Normal)->value) {
-            'modification' => InvoiceOperation::Modification,
-            'storno' => InvoiceOperation::Storno,
-            default => InvoiceOperation::Issue,
-        };
-
-        if (! $provider->supportsOperation($operation)) {
-            throw InvalidInvoice::providerUnavailable();
-        }
-
-        [$reserved, $shouldSend] = DB::transaction(function () use ($invoice, $operationKey, $actorId, $providerCode): array {
+        [$reserved, $shouldSend, $operation] = DB::transaction(function () use ($invoice, $operationKey, $actorId, $providerCode, $provider, $credentials): array {
             $current = Invoice::query()->with('lines')->lockForUpdate()->findOrFail($invoice->id);
+            $operation = match (($current->invoice_type ?? InvoiceType::Normal)->value) {
+                'modification' => InvoiceOperation::Modification,
+                'storno' => InvoiceOperation::Storno,
+                default => InvoiceOperation::Issue,
+            };
             $existingOperation = Invoice::query()->where('operation_key', $operationKey)->first();
 
             if ($existingOperation !== null) {
@@ -160,12 +156,12 @@ final readonly class IssueInvoice
                     throw InvalidInvoice::operationKeyConflict();
                 }
 
-                return [$existingOperation->load('lines'), false];
+                return [$existingOperation->load('lines'), false, $operation];
             }
 
             if ($current->status !== InvoiceStatus::Draft) {
                 if (in_array($current->status, [InvoiceStatus::Issued, InvoiceStatus::Uncertain], true)) {
-                    return [$current, false];
+                    return [$current, false, $operation];
                 }
 
                 throw InvalidInvoice::alreadyIssued();
@@ -177,6 +173,10 @@ final readonly class IssueInvoice
 
             if ($current->original_invoice_id !== null && ($original === null || $original->status !== InvoiceStatus::Issued)) {
                 throw InvalidInvoice::originalNotIssued();
+            }
+
+            if (! $provider->supportsOperation($operation)) {
+                throw InvalidInvoice::providerUnavailable();
             }
 
             if ($original !== null && $original->provider_code !== $providerCode) {
@@ -199,6 +199,21 @@ final readonly class IssueInvoice
 
             $this->validateVatTreatments($current, $snapshot);
 
+            if (! $provider instanceof InvoiceProviderPreflight) {
+                throw InvalidInvoice::providerUnavailable();
+            }
+
+            $current->forceFill(['seller_snapshot' => (array) $snapshot]);
+
+            if (! $provider->isLocallyReady(
+                $current->load('lines')->toData(),
+                $operation,
+                $original?->load('lines')->toData(),
+                $credentials,
+            )) {
+                throw InvalidInvoice::providerUnavailable();
+            }
+
             $current->forceFill([
                 'status' => InvoiceStatus::Uncertain,
                 'invoice_type' => $current->invoice_type ?? 'normal',
@@ -210,7 +225,7 @@ final readonly class IssueInvoice
                 'seller_snapshot' => $snapshot,
             ])->save();
 
-            return [$current->load('lines'), true];
+            return [$current->load('lines'), true, $operation];
         }, attempts: 3);
 
         if (! $shouldSend) {
