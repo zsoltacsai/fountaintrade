@@ -83,7 +83,7 @@ final class SzamlazzProviderTest extends TestCase
         $resolver = Mockery::mock(VatRateResolver::class);
         $resolver->shouldReceive('find')->with('HU', 'standard', Mockery::type(CarbonImmutable::class))->andReturn(new VatRateData('HU', 'standard', 'Standard', 'Standard', 2700, CarbonImmutable::parse('2026-01-01')));
         $xml = (new AgentXmlMapper($resolver))->mapIssue($this->completeInvoice(), 'operation-xml-1', 'agent-secret');
-        $document = new \DOMDocument();
+        $document = new \DOMDocument;
         self::assertTrue($document->loadXML($xml));
         $xpath = new \DOMXPath($document);
         $xpath->registerNamespace('s', 'http://www.szamlazz.hu/xmlszamla');

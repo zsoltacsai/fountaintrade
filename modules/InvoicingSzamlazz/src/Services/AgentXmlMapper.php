@@ -122,7 +122,7 @@ final class AgentXmlMapper
 
                     foreach ($itemData as $name => $text) {
                         $node = $document->createElementNS('http://www.szamlazz.hu/xmlszamla', $name);
-                        if (! is_string($text)) {
+                        if (!is_string($text)) {
                             throw new UnsupportedInvoiceData('xml_field');
                         }
                         $node->appendChild($document->createTextNode($text));
@@ -134,7 +134,7 @@ final class AgentXmlMapper
             }
 
             foreach ($fields as $fieldName => $value) {
-                if (! is_string($value)) {
+                if (!is_string($value)) {
                     throw new UnsupportedInvoiceData('xml_field');
                 }
                 $element = $document->createElementNS('http://www.szamlazz.hu/xmlszamla', $fieldName);
