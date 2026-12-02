@@ -166,6 +166,12 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Átadási napló
 
+### 2026-12-02, Codex, provider integrációk CI-zárása és fail-closed döntés
+- Készült: a #61–#68 Invoicing PR-ok mind merge-elve; a Core seller/VAT szerződések, provider registry és tenant kiválasztás, uncertain állapotgép, PDF privát S3-archívum, Számlázz XML-egyeztetés, Billingo konfiguráció/mapping és mindkét adapter előkészített issue/reconcile útja a `main` része.
+- Döntés: mindkét adapter `supportsOperation()`/kiállítási capability maradjon kikapcsolva, amíg az adapter saját `InvoiceProviderPreflight`-je nem igazolja a kötelező mezőket és a provider jogi eredményét. Billingo dokumentum létrehozásnál nincs tervezett számlakelte bemenet; a visszaadott dátumot tároljuk, de ettől nem lesz garantálva a kívánt dátum. Élő API és könyvelői/jogi jóváhagyás nem történt.
+- Kipróbálva: a #67 `1c3a771bfd517512271bb4092cb0c888f2fb605a` commit helyi Docker CI-ja 0 kilépési kóddal: Pint 829 fájl, 1268 fordítási kulcs, PHPStan 0 hiba, PHPUnit 1351/6959, frontend build/type-check, `vp check`, ShellCheck, Bats 89/89. A kompatibilitási próba helyben worktree-előzmény hiányában kimaradt; a GitHub CI 7/7 (`CI Gate` zöld).
+- Következő: hivatalos tesztkörnyezetben adapterenként igazolni a teljes seller/date/VAT/művelet-egyeztetési szerződést; csak teljes preflight és teszt után a kiállítás engedélyezése. Saját PDF-renderer, országkészültségi szabályok, provider-selected UI végigjátszása és külön adatbázis-kapcsolatokon futó kiállítási terheléspróba továbbra is nyitott.
+
 ### 2026-12-02, Codex, preflight és művelettípus zárolása
 - Készült: a művelettípus a zárolt számla állapotából származik, a provider capability/preflight és a külső kérés ugyanazt az értéket kapja; módosító számlára regressziós teszt készült.
 - Kipróbálva: `git diff --check` és három érintett PHP-fájl `php -l` ellenőrzése sikeres; PHPUnit nem futott, nincs `vendor/bin/phpunit`, a Docker socket nem érhető el.
