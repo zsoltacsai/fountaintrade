@@ -6,21 +6,30 @@ namespace FountainTrade\InvoicingBillingo\Tests;
 
 use App\Modules\ModuleManager;
 use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Vat\VatRateData;
+use FountainTrade\Core\Contracts\Vat\VatRateResolver;
+use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
+use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingBillingo\Providers\BillingoInvoiceProvider;
 use FountainTrade\InvoicingBillingo\Providers\InvoicingBillingoServiceProvider;
 use FountainTrade\InvoicingBillingo\Providers\UnsupportedInvoiceData;
+use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 final class BillingoInvoiceProviderTest extends TestCase
 {
+    use Concerns\InteractsWithBillingoTenants;
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -50,6 +59,55 @@ final class BillingoInvoiceProviderTest extends TestCase
         $this->assertSame('billingo', $provider->code());
         $this->assertInstanceOf(InvoicingBillingoServiceProvider::class, $this->app->getProvider(InvoicingBillingoServiceProvider::class));
         $this->assertArrayNotHasKey('billingo', config('invoicing.providers', []));
+    }
+
+    public function test_preflight_validates_tenant_mappings_and_core_vat_treatment_without_provider_requests(): void
+    {
+        [$tenantId] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+        $invoice = $this->issueableInvoice($tenantId, InvoiceStatus::Draft);
+        $mappings = $this->app->make(BillingoTenantMappingDirectory::class);
+        $mappings->saveSettings('101', '202');
+        $mappings->mapBuyer($invoice, '303');
+        $mappings->mapVatRate('HU_STANDARD', 2700, '27%');
+        $resolver = \Mockery::mock(VatRateResolver::class);
+        $resolver->shouldReceive('find')->once()->andReturn(new VatRateData(
+            'HU',
+            'HU_STANDARD',
+            'Általános kulcs',
+            'Standard rate',
+            2700,
+            VatTreatment::Standard,
+            CarbonImmutable::parse('2026-01-01'),
+        ));
+        $this->app->instance(VatRateResolver::class, $resolver);
+
+        $ready = $this->app->make(BillingoInvoiceProvider::class)->isLocallyReady(
+            $invoice,
+            InvoiceOperation::Issue,
+            null,
+            $this->credentials(),
+        );
+
+        $this->assertTrue($ready);
+        Http::assertNothingSent();
+    }
+
+    public function test_preflight_fails_closed_when_tenant_mapping_is_incomplete(): void
+    {
+        [$tenantId] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+        $invoice = $this->issueableInvoice($tenantId, InvoiceStatus::Draft);
+
+        $ready = $this->app->make(BillingoInvoiceProvider::class)->isLocallyReady(
+            $invoice,
+            InvoiceOperation::Issue,
+            null,
+            $this->credentials(),
+        );
+
+        $this->assertFalse($ready);
+        Http::assertNothingSent();
     }
 
     public function test_connection_check_uses_tenant_api_key_and_validates_the_response(): void
@@ -140,17 +198,16 @@ final class BillingoInvoiceProviderTest extends TestCase
         $this->assertNull($result->invoiceNumber);
     }
 
-    public function test_issue_fails_closed_without_sending_a_request_when_required_data_is_unavailable(): void
+    public function test_issue_is_disabled_before_validation_or_network_until_the_document_contract_is_complete(): void
     {
         Http::fake();
         $provider = $this->app->make(BillingoInvoiceProvider::class);
 
         try {
             $provider->issue($this->invoice(), $this->credentials(), 'operation-key-12345678');
-            $this->fail('Expected unsupported invoice data.');
+            $this->fail('Expected disabled provider issue.');
         } catch (UnsupportedInvoiceData $exception) {
-            $this->assertContains('partner_id', $exception->missingFields);
-            $this->assertContains('line_unit', $exception->missingFields);
+            $this->assertSame(['provider_issue_disabled_until_invoice_date_and_seller_snapshot_are_supported'], $exception->missingFields);
         }
 
         $this->assertFalse($provider->supportsOperation(InvoiceOperation::Issue));
@@ -263,6 +320,40 @@ final class BillingoInvoiceProviderTest extends TestCase
             updatedAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
             lines: [new InvoiceLineData(1, 'Test line', '1', 1000, 2700, 1000, 270, 1270)],
             type: InvoiceType::Normal,
+        );
+    }
+
+    private function issueableInvoice(int $tenantId, InvoiceStatus $status = InvoiceStatus::Uncertain): InvoiceData
+    {
+        return new InvoiceData(
+            id: 1,
+            tenantId: $tenantId,
+            status: $status,
+            buyerName: 'Test Buyer',
+            buyerTaxNumber: '12345678-1-42',
+            buyerCountryCode: 'HU',
+            buyerPostalCode: '6720',
+            buyerCity: 'Szeged',
+            buyerAddressLine: 'Test utca 1.',
+            currencyCode: 'HUF',
+            netTotal: 1000,
+            vatTotal: 270,
+            grossTotal: 1270,
+            note: 'Issue note',
+            actorId: 1,
+            createdAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
+            updatedAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
+            lines: [new InvoiceLineData(1, 'Test line', '1', 1000, 2700, 1000, 270, 1270, 'db', 'HU_STANDARD', VatTreatment::Standard)],
+            type: InvoiceType::Normal,
+            seller: new InvoiceSellerSnapshot('Invoice Store Ltd.', null, 'company', '12345678-2-42', null, null, null, null, 'general', 'HU', '6720', 'Szeged', 'Test utca 1.', 'Test utca', '1', null, null, null, null, null, null, 'wire_transfer', 8),
+            fulfillmentDate: CarbonImmutable::parse('2026-12-01'),
+            dueDate: CarbonImmutable::parse('2026-12-08'),
+            paymentMethod: 'transfer',
+            languageCode: 'hu',
+            invoiceDate: CarbonImmutable::parse('2026-12-01'),
+            buyerStreet: 'Test utca',
+            buyerHouseNumber: '1',
+            providerCode: 'billingo',
         );
     }
 }

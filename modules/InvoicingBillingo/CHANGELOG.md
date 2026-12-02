@@ -2,6 +2,9 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- Előkészítve a normál Billingo `DocumentInsert` lokális leképezése tenant-scoped számlatömb-/bankszámla-, partner- és explicit VAT mappinggal; a provider issue útvonala fail-closed marad, külső POST nincs.
+- Hozzáadva a helyi provider preflight, amely a tenant mappingeket és a Core dátum szerinti VAT treatmentet ellenőrzi provider HTTP kérés nélkül. A kiállítás továbbra is tiltott: a Billingo `DocumentInsert` nem fogad számladátumot, a `GET /organization` pedig nem igazolja a teljes eladó-pillanatképet.
+- A tenant contextet hordozó mapping directory, dokumentummapper és provider scoped életciklusra váltott; a modul Composer-függősége most explicit módon tartalmazza a Core csomagot.
 - A Billingo settings oldal az Inertia csomag facade-ját használja; a partner mapping API elutasítja a vevő PII és fingerprint request mezőit.
 
 - Hozzáadva a jogosultságvédett tenant settings GET/PUT backend API és a bemenetvalidáció.

@@ -1,3 +1,15 @@
+### 2026-12-02, Codex, Billingo közvetlen kiállítási kapu
+- Készült: a korábban előkészített Billingo `issue()` közvetlenül küldhetett GET/POST kérést, noha a provider capability és a kiválaszthatóság false. A metódus most azonnal fail-closed kivételt ad, az el nem érhető seller/partner ellenőrző hívások és a POST kliens metódus törölve; a teszt tiltást és nulla HTTP-kérést vár.
+- Korlát: az API hivatalos `DocumentInsert` sémája nem tartalmaz `invoice_date` bemeneti mezőt, ezért a szerződés és a szolgáltatói dátum nem egyeztethető össze biztonságosan.
+- Kipróbálva: `php -l` hét módosított PHP-fájlon, `git diff --check` és `git diff --cached --check` sikeres PHP 8.6.0-val. PHPUnit, Pint és Larastan nem futott; élő Billingo API-hívás nem történt.
+- Következő: a friss `main` integrálása, majd külön PR teljes CI-val; a Billingo issue capability marad false.
+
+### 2026-12-02, Codex, Billingo helyi issue preflight
+- Készült: a külön Billingo issue worktree módosításai átkerültek a friss #66 preflight-alapra, a kézi naplókonfliktus mindkét bejegyzése megmaradt. A normál `DocumentInsert` mapper mellett a provider most a Core dátum szerinti VAT treatmentet és a tenant mappingeket ellenőrzi a számlafoglalás előtt, hálózati hívás nélkül. A tenant-contextet hordozó mapper, directory és provider scoped életciklusra váltott. A `supportsOperation()` és adapter-regisztráció változatlanul kikapcsolt.
+- Korlát: a [Billingo hivatalos OpenAPI 3.0.15](https://api.swaggerhub.com/apis/Billingo/Billingo/3.0.15/swagger.json) `DocumentInsert` sémájában nincs `invoice_date` kérésmező, és a `GET /organization` csak az adószámot adja vissza; így a számladátumot és a teljes eladó-pillanatképet nem lehet előre igazolni. Az issue kapu emiatt fail-closed marad. Deviza továbbra is fail-closed a Core árfolyam snapshot hiánya miatt.
+- Kipróbálva: `git diff --check` és a hét érintett PHP-fájl `php -l` sikeres PHP 8.6.0-val. PHP 8.5 Docker CI, Pint, Larastan és PHPUnit még nem futott; élő Billingo API-hívás nem történt.
+- Következő: a B16-on friss worktree-ben teljes `docker compose run --rm ci`; utána a dátumkorlát és a provider dispatch döntése, majd PR.
+
 ### 2026-12-02, Codex, #62 Billingo konfiguráció merge és #66 szinkron
 - Készült: a #62 Billingo tenant konfigurációs API merge-elve, majd a `main` rámerge-elve a #66 preflight ágra; a két naplóütközésben mindkét ág bejegyzéseit megőriztem.
 - Kipróbálva: a #62 hét ellenőrzése, köztük a kötelező `CI Gate`, zöld; a #66 összevont PHP fájlok `php -l` és `git diff --cached --check` ellenőrzése sikeres. A #66 új CI még nem indult el a szinkron merge után.
@@ -17,6 +29,11 @@
 - Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres. A `bash scripts/worktree-setup.sh` az `.env` létrehozása után Composer telepítésnél elakadt, mert a Docker socket nem érhető el; PHPUnit és CI nem futott.
 - Nincs kipróbálva: a valódi Billingo és Számlázz mapping-előkészítés, élő API.
 - Következő: célzott teszt/CI, majd a két adapter preflight megvalósítása; kiállítás továbbra is letiltott.
+
+### 2026-12-02, Codex, Billingo normál számlakérés leképezése
+- Készült: külön, a #62 Billingo tenant mapping ágára épülő worktree-ben létrejött a Billingo `DocumentInsert` mapper és POST kliens. A kiállítás a tenant beállításából veszi a számlatömböt és bankszámlát, a snapshot HMAC alapján kiválasztott partnerre, explicit VAT mappingra és operation-key `vendor_id`-re támaszkodik. A partner adatait a POST előtt Billingo API GET-tel összeveti a vevő snapshotjával. A provider selection/capability továbbra is ki van kapcsolva; módosítás/sztornó nem változott. Devizás issue a hiányzó Core árfolyam-snapshot miatt fail-closed (csak HUF). A natív provider ID konverzió túlcsordulása is elutasításra kerül.
+- Kipróbálva: `php -l` a hét módosított PHP-fájlon, `git diff --check` sikeres PHP 8.6.0-val. PHPUnit/Pint/Larastan nem futott: vendor nincs és a helyi Docker socket nem hozzáférhető. Nincs Billingo API-hívás.
+- Következő: a konfigurációs PR (#62) és provider preflight PR (#66) CI/merge állapotát ellenőrizni; az issue útvonal CI-val ellenőrizendő, és preflight bekötés előtt nem engedélyezhető.
 ### 2026-12-02, Codex, Core VAT treatment merge a #62 Billingo ágba
 - Készült: a merge-elt #64 explicit VAT-treatment katalógus, számlasor snapshot és issue guard bekerült a Billingo konfigurációs ágba; a közös napló- és Invoicing AGENTS-ütközések mindkét oldalát megőriztem.
 - Kipróbálva: `git diff --cached --check` és az összes módosult PHP-fájl `php -l` ellenőrzése sikeres; friss CI push után fut.

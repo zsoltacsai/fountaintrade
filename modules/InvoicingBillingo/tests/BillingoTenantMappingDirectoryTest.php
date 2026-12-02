@@ -9,7 +9,9 @@ use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\InvoicingBillingo\Providers\BillingoInvoiceProvider;
 use FountainTrade\InvoicingBillingo\Services\BillingoBuyerFingerprint;
+use FountainTrade\InvoicingBillingo\Services\BillingoDocumentMapper;
 use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +52,19 @@ final class BillingoTenantMappingDirectoryTest extends TestCase
         $this->actAsTenant($this->tenantB);
         $this->assertNull($this->directory()->settings());
         $this->assertNull($this->directory()->vatCodeFor('HU_STANDARD', 2700));
+    }
+
+    public function test_tenant_mapping_services_are_rebuilt_when_the_application_scope_is_flushed(): void
+    {
+        $directory = $this->directory();
+        $mapper = $this->app->make(BillingoDocumentMapper::class);
+        $provider = $this->app->make(BillingoInvoiceProvider::class);
+
+        $this->app->forgetScopedInstances();
+
+        $this->assertNotSame($directory, $this->directory());
+        $this->assertNotSame($mapper, $this->app->make(BillingoDocumentMapper::class));
+        $this->assertNotSame($provider, $this->app->make(BillingoInvoiceProvider::class));
     }
 
     public function test_buyer_mapping_uses_a_tenant_keyed_fingerprint_without_persisting_buyer_data(): void
@@ -99,6 +114,14 @@ final class BillingoTenantMappingDirectoryTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         $directory->saveSettings('0', '202');
+    }
+
+    public function test_provider_ids_above_the_native_integer_range_are_rejected(): void
+    {
+        $this->actAsTenant($this->tenantA);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->directory()->saveSettings('9223372036854775808', '202');
     }
 
     private function directory(): BillingoTenantMappingDirectory

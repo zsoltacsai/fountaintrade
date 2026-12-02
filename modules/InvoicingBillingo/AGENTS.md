@@ -1,16 +1,27 @@
 # InvoicingBillingo modul – ügynöki leírás
 
+### 2026-12-02, Codex, közvetlen Billingo issue fail-closed regresszió
+- Készült: a provider `issue()` azonnali tiltással kezdődik, amíg az immutable `invoice_date` és a teljes seller snapshot nem része a támogatott Billingo contractnak. A felesleges issue előtti Billingo GET/POST út eltávolítva.
+- Kipróbálva: `php -l` és mindkét staged/unstaged diff-check sikeres; PHPUnit/Pint/Larastan és live API nem futott.
+- Következő: CI a friss `main`-nel szinkronizált Billingo ágon; issue capability marad kikapcsolva.
+
 ### 2026-12-02, Codex, tenant konfigurációs felület
 - Készült: Inertia oldal számlatömb- és bankszámla-beállításhoz, explicit VAT mapping CRUD-hoz és számlánkénti partner mappinghez; az Invoicing oldal csak a Billingo útvonal regisztrálásakor mutat linket. A beállítási API JSON és Inertia használatot is kezel.
 - Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val; a PHP 8.5 Docker CI, Pint, frontend check és PHPUnit nem futott.
 - Következő: a teljes CI, majd a nyitott adapter-leképezés és jogosultsági tesztek alapján folytatni.
+
+### 2026-12-02, Codex, Billingo issue payload előkészítése
+- Készült: a tenant settings, snapshot-alapú partner mapping és explicit VAT mapping alapján előállítható a Billingo API v3 normál számlakérése. A Core preflight ellenőrzi a tenant mappingeket és a dátum szerinti VAT treatmentet külső HTTP nélkül; a mapping, mapper és provider scoped életciklusú, hogy a worker-kérések ne őrizhessenek korábbi tenant contextet. A közvetlen `issue()` továbbra is fail-closed, külső POST nincs.
+- Korlát: a hivatalos Billingo `DocumentInsert` séma nem fogad `invoice_date` mezőt, ezért a Core számladátum nem küldhető át és nincs biztonságos szabály a szolgáltatói dátum előzetes rögzítésére. A `GET /organization` válasz csak az organization adószámát adja, ezért a teljes aktuális seller snapshotot a mutáció előtt sem lehet ellenőrizni. A provider registry és `supportsOperation()` továbbra is kikapcsolt; módosítás/sztornó is tiltott. Deviza csak HUF, mert a Core még nem ad árfolyam-snapshotot.
+- Kipróbálva: a módosított PHP-fájlok `php -l` és mindkét indexelt diff `git diff --check` sikeres PHP 8.6.0-val; PHPUnit/Pint/Larastan és élő API nem futott.
+- Következő: B16 Docker CI a Billingo adapter ágon, a számladátum-korlát megoldása, majd csak utána provider dispatch engedélyezése.
 
 ## Friss állapot (2026-12-02)
 
 - Billingo saját tenant-beállítás, partner- és explicit ÁFA-mapping táblák/modellek, tenant-scoped repository és buyer-snapshot HMAC fingerprint került a külön mapping PR-be.
 - A vevő-pillanatképből csak alkalmazáskulccsal készített, tenantonként eltérő fingerprint tárolódik; nyers vevőadatot a mapping tábla nem tárol.
 - Application key rotációja után a fingerprint újragenerálódik; külön kulcsrotációs támogatásig a partner mappingeket újra fel kell venni.
-- A kiállítás, módosítás, sztornó és kiválaszthatóság továbbra is fail-closed. A partner mapping GET/PUT/DELETE API elkészült: szerveroldali InvoiceDirectory lookupot, invoicing.invoices.manage jogosultságot és numeric partner_id validációt használ; PII/fingerprint HTTP input nem fogadható el. A törlés tenant context és invoice tenant-egyezés után HMAC fingerprint alapján történik.
+- A normál issue API-kéréstérkép elkészült, de a provider selection és `supportsOperation()` továbbra is false; módosítás/sztornó fail-closed. Deviza csak HUF, mert a Core még nem ad árfolyam snapshotot. A partner mapping GET/PUT/DELETE API szerveroldali InvoiceDirectory lookupot, invoicing.invoices.manage jogosultságot és numeric partner_id validációt használ; PII/fingerprint HTTP input nem fogadható el. A törlés tenant context és invoice tenant-egyezés után HMAC fingerprint alapján történik.
 - Teszteredmény a PR CI után kerül rögzítésre; éles API-hívás nem történt.
 
 A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak a Billingo adapterre vonatkozik.
