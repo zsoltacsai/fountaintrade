@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Billingo partner mapping API
+- KÃ©szÃ¼lt: jogosultsÃ¡gvÃ©dett, tenant-scoped partner mapping GET/PUT/DELETE, szerveroldali invoice lookup, partner_id-validÃ¡ciÃ³, HMAC-alapÃº tÃ¶rlÃ©s Ã©s cÃ©lzott feature tesztek. Provider fail-closed Ã©s nincs regisztrÃ¡lva.
+- KiprÃ³bÃ¡lva: `git diff --check` sikeres. PHP lint nem futott (Docker subnet pool elfogyott); fÃ³kuszÃ¡lt PHPUnit nem futott.
+- KÃ¶vetkezÅ‘: a PR CI eredmÃ©nyÃ©nek ellenÅ‘rzÃ©se.
+
 ### 2026-12-02, Codex, Billingo statikus CI-javítások
 - Készült: explicit `list<BillingoVatMapping>` típusannotáció a mapping directoryben; a Billingo konfigurációs API teszt saját Billingo tenant teszt concernre váltott, megszüntetve a tiltott Invoicing teszt-importot.
 - Kipróbálva: `docker compose run --rm test php artisan test modules/InvoicingBillingo/tests/BillingoConfigurationApiTest.php` nem jutott el a tesztekig: Docker hálózat létrehozása sikertelen, `all predefined address pools have been fully subnetted`. A `git diff --check` és az elérhetõ PHP syntax ellenõrzés eredményét a commit elõtt rögzítem.
