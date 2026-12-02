@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, #61 Pint CI-jelzések javítása
+- Készült: a #61 `lint` workflow hibalogja két Pint eltérést jelzett: az XML mapper konstruktorának kapcsos zárójelét és a Számlázz provider teszt tagadó függvényhívásának szóközét. Mindkettő javítva; a module changelog és napló frissítve.
+- Kipróbálva: `php -l` mindkét módosított PHP-fájlon és `git diff --check` sikeres; Pint és teljes CI csak a push utáni GitHub-futásban lesz megerősítve.
+- Következő: commit/push a #61 ágra, majd a CI Gate megvárása; a #68 B16-konténer eredménye a B16-hozzáférés helyreállásáig nem ellenőrizhető.
+
 ### 2026-12-02, Codex, Invoicing preflight merge és #61 kiállítási kapu
 - Készült: a PR #66 `6f397a2` headje mind a hét ellenőrzéssel, köztük a `CI Gate`-tel zölden merge-elve; a #61 `issue()` közvetlen hálózati útját fail-closed guard zárja le, az ehhez tartozó regressziós teszt nem enged HTTP-kérést. A #61 ágba a friss `main` (`46584e0`) merge-elve; csak a handoffnapló ütközött, mindkét oldal bejegyzései megmaradtak.
 - Kipróbálva: `php -l` a közvetlen issue-fájlon és teszten, `git diff --check`; a #66 teljes CI 7/7 zöld. A #61 `d151091` fején nem volt workflow, ezért a frissített ágon új CI szükséges.

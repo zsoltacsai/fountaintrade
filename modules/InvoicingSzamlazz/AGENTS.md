@@ -1,5 +1,10 @@
 # InvoicingSzamlazz modul
 
+### 2026-12-02, Codex, #61 Pint CI-jelzések javítása
+- Készült: a CI 828 PHP-fájl ellenőrzése során jelzett mapper-konstruktor `braces_position` és a teszt `not_operator_with_successor_space` formázása javítva.
+- Kipróbálva: `php -l` és `git diff --check` a módosított fájlokon; Pint és teljes CI a következő GitHub-futásban ellenőrzendő.
+- Következő: a friss #61 CI ellenőrzése; provider issue és registry továbbra is fail-closed.
+
 ### 2026-12-02, Codex, közvetlen issue fail-closed regresszió
 - Készült: a provider issue-kódja ismét azonnali tiltással kezdődik, amíg a capability és a preflight nincs teljesen engedélyezve. A teszt közvetlen hívásnál ellenőrzi a tiltási okot és hogy nem indult HTTP-kérés; az XML mapper külön továbbra is XSD-validált.
 - Kipróbálva: syntax és diff-check a javítás után szükséges; teljes CI még nincs.

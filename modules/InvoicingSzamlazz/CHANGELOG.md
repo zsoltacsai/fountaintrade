@@ -2,6 +2,8 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A #61 lint eredményében jelzett `braces_position` és `not_operator_with_successor_space` Pint-szabályok igazítva.
+
 - A közvetlen `issue()` ismét fail-closed, amíg a provider preflight és capability nincs engedélyezve; regressziós teszt igazolja, hogy nem indul HTTP-kérés.
 
 - A Pint folyamatos ellenőrzésében jelzett üres konstruktor-formázás és használatlan tesztimport javítva.
