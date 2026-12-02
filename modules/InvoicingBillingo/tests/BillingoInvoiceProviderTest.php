@@ -117,6 +117,29 @@ final class BillingoInvoiceProviderTest extends TestCase
         $this->assertSame('document_not_issued', $draft->messageCode);
     }
 
+    public function test_reconciliation_stays_uncertain_when_the_provider_document_type_does_not_match(): void
+    {
+        Http::fake([
+            'https://api.billingo.hu/v3/documents/vendor/operation-type-mismatch' => Http::response([
+                'id' => 44,
+                'invoice_number' => 'MOD-44',
+                'type' => 'modification',
+                'cancelled' => false,
+            ], 200),
+        ]);
+
+        $result = $this->app->make(BillingoInvoiceProvider::class)->reconcile(
+            $this->invoice(),
+            $this->credentials(),
+            'operation-type-mismatch',
+        );
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('document_type_mismatch', $result->messageCode);
+        $this->assertSame('44', $result->providerInvoiceId);
+        $this->assertNull($result->invoiceNumber);
+    }
+
     public function test_issue_fails_closed_without_sending_a_request_when_required_data_is_unavailable(): void
     {
         Http::fake();

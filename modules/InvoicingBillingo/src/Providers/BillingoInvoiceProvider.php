@@ -10,6 +10,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceProvider;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingBillingo\Client\BillingoApiException;
 use FountainTrade\InvoicingBillingo\Client\BillingoClient;
 use LogicException;
@@ -96,9 +97,18 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider
         $number = $document['invoice_number'] ?? null;
         $type = $document['type'] ?? null;
         $cancelled = $document['cancelled'] ?? null;
+        $expectedType = match ($invoice->type) {
+            InvoiceType::Normal => 'invoice',
+            InvoiceType::Modification => 'modification',
+            InvoiceType::Storno => 'cancellation',
+        };
 
         if (! is_int($id) || $id < 1 || ! is_string($number) || trim($number) === '' || ! in_array($type, ['invoice', 'modification', 'cancellation'], true) || $cancelled !== false) {
             return new InvoiceProviderResult(InvoiceStatus::Uncertain, is_int($id) && $id > 0 ? (string) $id : null, null, 'document_not_issued');
+        }
+
+        if ($type !== $expectedType) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'document_type_mismatch');
         }
 
         return new InvoiceProviderResult(InvoiceStatus::Issued, (string) $id, $number);
