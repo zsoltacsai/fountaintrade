@@ -1,3 +1,27 @@
+### 2026-12-02, Codex, #66 PDF retry teszt izolálása
+- Készült: a `InvoiceProviderLifecycleTest::provider_preflight_receives_operation_from_locked_invoice` tesztben a queue fake-eli a sikeres providereredmény után ütemezett PDF-archiválást, és ellenőrzi az egyetlen job dispatchét. A teszt nem futtatja inline a külső PDF-letöltést.
+- Kipróbálva: B16 PHP 8.5 Dockerben az `ArchiveInvoicePdfJobTest` 2 tesztje/7 assertion zöld; javítás után az `InvoiceProviderLifecycleTest` 6 tesztje/52 assertion zöld. A módosított PHP-fájl `php -l` és a teljes diff `git diff --check` ellenőrzése sikeres. A teljes Pint/Larastan/CI még hátravan.
+- Következő: PR #66 teljes CI-ja, majd zöld kapunál merge.
+
+### 2026-12-02, Codex, #62 Billingo konfiguráció merge és #66 szinkron
+- Készült: a #62 Billingo tenant konfigurációs API merge-elve, majd a `main` rámerge-elve a #66 preflight ágra; a két naplóütközésben mindkét ág bejegyzéseit megőriztem.
+- Kipróbálva: a #62 hét ellenőrzése, köztük a kötelező `CI Gate`, zöld; a #66 összevont PHP fájlok `php -l` és `git diff --cached --check` ellenőrzése sikeres. A #66 új CI még nem indult el a szinkron merge után.
+- Következő: a merge commitot pusholni, majd a #66 lint/static/tests teljes CI eredményt megvárni.
+
+### 2026-12-02, Codex, Core VAT treatment merge a #66 preflight ágba
+- Készült: a merge-elt #64 VAT-treatment katalógus, számlasor snapshot és issue guard bekerült a preflight ágba; a közös napló- és Invoicing CHANGELOG/AGENTS bejegyzéseket megőriztem.
+- Kipróbálva: `git diff --cached --check` és az összes módosult PHP-fájl `php -l` ellenőrzése sikeres; a friss CI push után fut.
+- Következő: a friss #66 PHPUnit/static eredmény ellenőrzése.
+
+### 2026-12-02, Codex, Architekt: provider issuance preflight
+- Kiegészítés: a művelettípus a zárolt, aktuális számlarekordból származik; az adapter capability/preflight ellenőrzés és a későbbi provider-hívás ugyanazt a típust használja. Módosító számlára regressziós teszt került be.
+- Kipróbálva: `git diff --check` és az érintett három PHP-fájl `php -l` ellenőrzése sikeres; PHPUnit nem futott, mert nincs `vendor/bin/phpunit`, a helyi Docker socket pedig nem érhető el.
+- Következő: a friss PR #66 CI-ban igazolni ezt a módosító számla útját.
+- Döntés: provider-specifikus konfiguráció, mapping és kötelező adatok ellenőrzése helyi preflight szerződésen keresztül, az uncertain művelet-foglalás előtt történik; a preflight nem végezhet külső HTTP-hívást. Hiányzó preflight implementáció vagy false eredmény esetén a kiállítás fail-closed marad.
+- Készült: `InvoiceProviderPreflight` Contracts interfész; a kiállítási állapotgép a foglalási tranzakcióban, minden állapotírás előtt hívja. A preflight a teljes számla-snapshotot, műveletet, eredeti számlát és tenant credentialt kapja.
+- Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres. A `bash scripts/worktree-setup.sh` az `.env` létrehozása után Composer telepítésnél elakadt, mert a Docker socket nem érhető el; PHPUnit és CI nem futott.
+- Nincs kipróbálva: a valódi Billingo és Számlázz mapping-előkészítés, élő API.
+- Következő: célzott teszt/CI, majd a két adapter preflight megvalósítása; kiállítás továbbra is letiltott.
 ### 2026-12-02, Codex, Core VAT treatment merge a #62 Billingo ágba
 - Készült: a merge-elt #64 explicit VAT-treatment katalógus, számlasor snapshot és issue guard bekerült a Billingo konfigurációs ágba; a közös napló- és Invoicing AGENTS-ütközések mindkét oldalát megőriztem.
 - Kipróbálva: `git diff --cached --check` és az összes módosult PHP-fájl `php -l` ellenőrzése sikeres; friss CI push után fut.
@@ -82,6 +106,15 @@
 
 # Átadási napló
 
+### 2026-12-02, Codex, #66 Pint stílushiba
+- Készült: eltávolítottam a `InvoiceProviderLifecycleTest` két metódusa közötti fölösleges üres sort; a GitHub lint naplója ezt az egyetlen Pint hibát jelezte a 822 fájlból.
+- Kipróbálva: `php -l` és `git diff --check` sikeres. Pintet és PHPUnit-t helyben nem futtattam, mert a worktree-ben nincs telepített vendor, a B16G314 ebben a körben nem elérhető.
+- Következő: a javítást commit/push után a PR #66 CI-jával ellenőrizni.
+
+### 2026-12-02, Codex, #66 provider preflight Larastan javítás
+- Készült: a Larastan által jelzett két duplikált `InvoiceData` named argument eltávolítva, és a tesztben a nullable preflight snapshot explicit típusellenőrzéssel szűkítve. Provider-működés nem változott.
+- Kipróbálva: `git diff --check` és mindkét módosított PHP-fájl `php -l` ellenőrzése sikeres; a korábbi CI static job négy diagnosztikával bukott.
+- Következő: commit/push után a friss #66 CI ellenőrzése.
 ### 2026-12-02, Codex, Billingo tenant konfigurációs felület
 - Készült: a tenant settings oldal kezeli a számlatömböt és bankszámlát, a VAT mapping CRUD-ot, valamint a számlánkénti Billingo partner hozzárendelést. A Billingo beállítási link csak akkor jelenik meg az Invoicing oldalon, ha az adapter útvonala be van töltve. Az API JSON-válaszai megmaradtak, az Inertia mentések visszairányítanak.
 - Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres a PHP 8.6.0 hoston; ez nem helyettesíti a PHP 8.5 Docker CI-t. Pint, frontend check és PHPUnit még nincs lefuttatva. Külső Billingo API-hívás nem történt.

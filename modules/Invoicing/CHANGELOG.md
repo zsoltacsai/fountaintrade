@@ -2,6 +2,14 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A provider lifecycle teszt Pint által jelzett fölösleges üres sora eltávolítva.
+- A provider preflight lifecycle teszt a PDF-archiváló jobot queue fake-kel izolálja, és az egyetlen dispatchét ellenőrzi a szinkron teszt queue helyett.
+- B16 PHP 8.5 Dockerben az archiváló job célzott tesztjei 2/2 (7 assertion), a lifecycle regressziós teszt 6/6 (52 assertion) sikeres.
+- A provider preflight CI-ben talált statikus hibái javítva: eltávolítva a duplikált vevőcím argumentumokat, a teszt nullable snapshotot explicit módon szűkít.
+
+- A provider művelettípusa a zárolt aktuális számlarekordból származik, így a capability/preflight ellenőrzés és a külső kérés azonos művelettípust használ.
+- Provider preflight szerződés ellenőrzi a tenant provider-konfigurációt és mappingeket az uncertain művelet-foglalás előtt; hiányzó adapter-preflight esetén a kiállítás fail-closed.
+- A `InvoiceData` most a strukturált vevő-utcát és házszámot is átadja az adaptereknek.
 - A prepared számlasor dokumentációja tartalmazza az explicit VAT treatment mezőt; a teszt a Core nyilvános VAT contractján keresztül ad katalógusadatot.
 
 - A számlasor ÁFA-kezelésének kiállítás előtti ellenőrzése a tárolt snapshot stringet biztonságosan Core enumra alakítja.

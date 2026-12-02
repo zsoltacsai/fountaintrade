@@ -1,4 +1,14 @@
-﻿### 2026-12-02, Codex, számlasor VAT treatment snapshot
+### 2026-12-02, Codex, #62 merge és #66 main-szinkron
+- Készült: a tenant-scoped Billingo konfigurációs API a #62 PR-rel bekerült a main ágba; a friss main integrálva a #66 preflight worktree-be, a közös naplóbejegyzések adatvesztés nélkül egyesítve.
+- Kipróbálva: a #62 CI Gate zöld; a merge-elt érintett PHP fájlok `php -l` ellenőrzése és `git diff --cached --check` sikeres. A #66 friss teljes CI még hátravan.
+- Következő: a merge commit pusholása és a #66 CI ellenőrzése.
+
+### 2026-12-02, Codex, #66 Pint stílushiba
+- Készült: eltávolítottam a `InvoiceProviderLifecycleTest` metódusai közötti fölösleges üres sort; a GitHub lint log egy Pint stílushibát jelzett.
+- Kipróbálva: `php -l` és `git diff --check` sikeres; Pint/PHPUnit helyben nem futott.
+- Következő: a friss #66 CI-ban igazolni a lint és a teljes ellenőrzés sikerét.
+
+### 2026-12-02, Codex, számlasor VAT treatment snapshot
 - Készült: kezelés mentése/kiolvasása és issue előtti Core-egyezés ellenőrzése; mismatch esetén provider issue() hívás tiltott. Teszt DB/DTO snapshotot és explicit no-call elvárást rögzít.
 - Kipróbálva: git diff --check sikeres; PHPUnit még nem futott.
 - Következő: Invoicing célzott teszt, Pint és teljes CI.
@@ -7,6 +17,11 @@
 - Készült: a számlasor treatment a dokumentum dátuma szerint oldódik fel, a sztornó pedig átveszi az eredeti sor treatment értékét; mindkettőre regressziós teszt került.
 - Kipróbálva: `git diff --check` és PHP lint sikeres PHP 8.6.0-val; PHPUnit/Pint/Larastan még nem futott.
 - Következő: a teljes PHP 8.5 Docker CI eredményének ellenőrzése.
+
+### 2026-12-02, Codex, PDF retry lifecycle teszt
+- Készült: a preflight művelettípus-teszt most a queue fake-elésével ellenőrzi az archiváló job ütemezését, hogy a PHPUnit `sync` queue ne próbálja külső PDF nélkül az archiválást.
+- Kipróbálva: az eredeti B16 futás reprodukálta a `ArchiveInvoicePdf.php:67` kivételt; az archiváló teszt 2/2 (7 assertion), a javított lifecycle tesztfájl 6/6 (52 assertion) teszttel zöld PHP 8.5 Dockerben.
+- Következő: PR #66 teljes CI.
 
 # Invoicing modul – ügynöki leírás
 
@@ -37,6 +52,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - Kiállítás: provider nélkül csak local/testing fejlesztői számozás; aktív provider esetén műveletet előbb `uncertain`-ként foglal, majd külső hívást tranzakción kívül végez. Ismeretlen válasz esetén nincs automatikus újraküldés.
 - Módosító piszkozat kiállított számlához kapcsolható; sztornó piszkozat az eredeti összegek és sorok pontos negatívjával készül, egy eredeti számlához legfeljebb egy sztornó.
 - `Contracts\InvoiceProvider`: szinkron/async issue, enqueue, módosítás, sztornó, bizonytalan művelet lekérdezése, kapcsolatpróba és PDF-lekérés felülete.
+- `Contracts\InvoiceProviderPreflight`: a provider helyi konfigurációját és mappingjeit a művelet-foglalás előtt ellenőrző, külső hálózati hívást nem végző kapu (`isLocallyReady`); hiányzó implementáció vagy nem kész állapot esetén a kiállítás fail-closed.
 - `Contracts\InvoiceProviderRegistry` és `InvoiceProviderSettingsDirectory`: adaptermodul-konfigurációból provider-feloldás, bérlőnként egy aktív provider, provider-kódonkénti titkos hitelesítőadatok. Provider beállítás olvasása: `GET /app/invoicing/provider`; mentés/kiválasztás: `PUT /app/invoicing/provider`.
 - Hitelesítőadat csak a `InvoiceProviderCredentials::secret()` metódussal olvasható; az objektum JSON/debug kimenete maszkolt, szerializálása hibát dob. A provider-választás `invoicing.provider.selected` auditot ír, titok nélkül.
 - Az `invoice-provider` képességet csak adapter-modul deklarálja; az Invoicing mag nem provider.
@@ -66,7 +82,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 ## Nyilvános szerződések
 
 - `Contracts\InvoiceDirectory`: `find(id): ?InvoiceData`, `recent(limit = 20): list<InvoiceData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<InvoiceData>` (zárt időszak, `created_at` szerint); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
-- `Contracts\InvoiceData` (teljesítés/fizetési határidő, fizetési mód, nyelv és külön provider-próba idő), `InvoiceLineData` (mértékegység és explicit ÁFA-kód), `InvoiceProviderResult` (provider kiállítási időpont), `InvoiceStatus` (`Draft`, `Issued`, `Uncertain`), `InvoiceType` (`Normal`, `Modification`, `Storno`), `InvoiceProvider`, `InvoiceProviderRegistry`, `InvoiceProviderSettingsDirectory`, `InvoiceProviderCredentials`.
+- `Contracts\InvoiceData` (teljesítés/fizetési határidő, fizetési mód, nyelv és külön provider-próba idő), `InvoiceLineData` (mértékegység és explicit ÁFA-kód), `InvoiceProviderResult` (provider kiállítási időpont), `InvoiceStatus` (`Draft`, `Issued`, `Uncertain`), `InvoiceType` (`Normal`, `Modification`, `Storno`), `InvoiceProvider`, `InvoiceProviderPreflight`, `InvoiceProviderRegistry`, `InvoiceProviderSettingsDirectory`, `InvoiceProviderCredentials`.
 
 ## Kiadott események
 
@@ -103,6 +119,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - A számlaadat külön tárolja a teljesítés és fizetés határidejét, a fizetési módot, a nyelvet, a sor mértékegységét és explicit országos ÁFA-kódját. Százalék alapján provider-kódot következtetni tilos.
 - A külső küldési próba `issue_attempted_at`; az `issued_at` csak megerősített kiállításkor állhat be. A `InvoiceProviderResult` opcionális szolgáltatói időpontot hoz vissza.
 - A régi vagy hiányos piszkozat provider adapterben továbbra is fail-closed; a jogi számlakiállítás csak a szükséges üzleti mezők és ország-/provider-ÁFA megfeleltetés jelenlétében kapcsolható be.
+- Az adapter `InvoiceProviderPreflight::isLocallyReady()` ellenőrzése az uncertain foglalással azonos tranzakcióban, de minden állapotírás előtt fut; meglévő idempotens művelet visszaadása nem függ új preflight-tól.
 
 ## Nyitott feladatok
 
@@ -110,6 +127,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - Provider-beállítási tároló és választó API elkészült; a szinkron küldés, az async enqueue és az eredmény-visszaírás be van kötve. Az `uncertain` státusz kézi egyeztető gombot kapott; az adapter saját szolgáltatói lekérdezése még nincs kész.
 - Devizás árfolyam és NAV-adatok.
 - A provideres kiállítás a Core `VatRateResolver` alapján validálja az explicit országkódot és kulcsot, a számla dátumával; a piszkozatban a kulcs a korábbi adatkompatibilitás miatt opcionális.
+- A provideres kiállítást az adapter saját `InvoiceProviderPreflight` implementációja csak a kötelező tenant mappingek és dokumentummezők meglétekor engedheti tovább; a jelenlegi adaptereknek ezt még implementálniuk kell.
 - A `vat_rate_code` értékeinek központi, országonként validált adókezelési katalógusa; a szolgáltató-adapter nem következtethet a kódból pusztán az ÁFA százaléka alapján.
 - Számlakibocsátó-adapterek (Számlázz.hu, Billingo) külön modulok; a mag egy aktív kibocsátót enged bérlőnként. A NAV Online Számla API külön `Invoicing.NavReporting` adatszolgáltatási integráció, nem számlakibocsátó.
 - A vevő kiválasztása a Customers szerződésből és a snapshot frissítésének szabálya (jelenleg kézi vevőadatok).
@@ -123,6 +141,16 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Átadási napló
 
+### 2026-12-02, Codex, preflight és művelettípus zárolása
+- Készült: a művelettípus a zárolt számla állapotából származik, a provider capability/preflight és a külső kérés ugyanazt az értéket kapja; módosító számlára regressziós teszt készült.
+- Kipróbálva: `git diff --check` és három érintett PHP-fájl `php -l` ellenőrzése sikeres; PHPUnit nem futott, nincs `vendor/bin/phpunit`, a Docker socket nem érhető el.
+- Következő: PR #66 CI-ban ellenőrizni a módosító számla esetet.
+
+### 2026-12-02, Codex, provider preflight szerződés
+- Készült: az `InvoiceProviderPreflight` kontraktus és az issue folyamatba illesztése; hiányzó vagy nem kész adapter nem tud uncertain foglalást létrehozni. A preflight a seller snapshotot, számlát, műveletet, eredeti számlát és tenant credentialt kapja.
+- Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres. A `bash scripts/worktree-setup.sh` az `.env` létrehozása után Composer telepítésnél elakadt, mert a Docker socket nem érhető el; PHPUnit és CI nem futott.
+- Nincs kipróbálva: Billingo/Számlázz adapter konkrét readiness mappingje és élő provider.
+- Következő: a célzott Invoicing teszt és CI; a szolgáltató PR-ekben az adaptereknek implementálniuk kell az interface-t a kiállítás engedélyezése előtt.
 ### 2026-12-02, Codex, Billingo beállítási link
 - Készült: az Invoicing index az opcionális Billingo settings route regisztrálásakor, kezelői jogosultsággal jeleníti meg a beállítási hivatkozást; route nélkül a payload változatlan.
 - Kipróbálva: kódellenőrzés és Inertia/JSON teszt a Billingo PR-ben készült; PHP/Frontend CI még nem futott.
