@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Számlázz közvetlen kiállítási regresszió lezárása
+- Készült: a PR #61 friss `issue()` útja ismét külső Agent XML hívást végezhetett, noha a provider capability és a preflight nincs engedélyezve. A közvetlen kiállítás fail-closed guardot kapott; a hálózati kiállítást feltételező tesztek helyett a tiltást és a nulla HTTP-kérést ellenőrizzük. A mapper XML/XSD tesztek külön megmaradtak.
+- Kipróbálva: `php -l` és `git diff --check` a javítás után még futtatandó; PHPUnit/Pint/Larastan nem futott ezen a gépen.
+- Következő: a #61 teljes CI friss SHA-n; kiállítás engedélyezése csak teljes preflight, contract és CI után.
+
 ### 2026-12-02, Codex, #61 PR reviewable állapot és CI indítás
 - Készült: a PR #61 reviewable állapotba került, a leírás frissült a `f383c3869d381dd815f91b33abf4477f3d36498a` fejre és a korábbi CI pontos eredményére.
 - Kipróbálva: a GitHub nem indított új workflow-t a draft PR-re pusholt `5b11f14` és `f383c38` commitokra; a korábbi, `92250164` SHA CI-ja lezárult, a lint kivételével zöld.

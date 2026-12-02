@@ -10,7 +10,6 @@ use FountainTrade\Invoicing\Contracts\InvoiceProvider;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
-use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingSzamlazz\Exceptions\UnsupportedInvoiceData;
 use FountainTrade\InvoicingSzamlazz\Services\AgentClient;
 use FountainTrade\InvoicingSzamlazz\Services\AgentXmlMapper;
@@ -37,32 +36,7 @@ final readonly class SzamlazzInvoiceProvider implements InvoiceProvider
 
     public function issue(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
-        if ($invoice->type !== InvoiceType::Normal || $invoice->status !== InvoiceStatus::Uncertain) {
-            throw new UnsupportedInvoiceData('invoice_operation');
-        }
-
-        if (preg_match('/^[A-Za-z0-9._:-]{16,128}$/D', $operationKey) !== 1) {
-            throw new UnsupportedInvoiceData('operation_key');
-        }
-
-        $agentKey = $this->agentKey($credentials);
-        $xml = $this->mapper->mapIssue($invoice, $operationKey, $agentKey);
-        $response = $this->client->send('action-szamla_agent_xml', $xml);
-        $this->client->assertSuccessful($response);
-        $result = simplexml_load_string($response->body(), options: LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
-
-        if ($result === false) {
-            return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'unrecognized_response');
-        }
-
-        $successful = strtolower(trim((string) ($result->sikeres ?? '')));
-        $invoiceNumber = trim((string) ($result->szamlaszam ?? ''));
-
-        if ($successful !== 'true' || $invoiceNumber === '') {
-            return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'provider_not_confirmed');
-        }
-
-        return new InvoiceProviderResult(InvoiceStatus::Issued, $invoiceNumber, $invoiceNumber);
+        throw new UnsupportedInvoiceData('provider_issue_disabled_until_ci_and_xsd_fixture_pass');
     }
 
     public function enqueue(InvoiceData $invoice, InvoiceOperation $operation, string $operationKey): void

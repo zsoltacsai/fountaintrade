@@ -58,7 +58,7 @@ final class SzamlazzProviderTest extends TestCase
         Http::assertSent(fn ($request): bool => str_contains($request->body(), 'action-szamla_agent_xml') && str_contains($request->body(), 'szamlaKulsoAzon') && str_contains($request->body(), 'operation-456') && !str_contains($request->body(), 'action-xmlagentxmlfile'));
     }
 
-    public function test_issue_fails_closed_before_network_when_core_does_not_supply_required_agent_fields(): void
+    public function test_issue_is_disabled_before_validation_or_network_until_provider_preflight_is_complete(): void
     {
         Http::fake();
         $provider = app(SzamlazzInvoiceProvider::class);
@@ -66,54 +66,12 @@ final class SzamlazzProviderTest extends TestCase
 
         try {
             $provider->issue($invoice, $this->credentials(), 'operation-invalid-123456');
-            self::fail('Expected unsupported invoice data.');
+            self::fail('Expected disabled provider issue.');
         } catch (UnsupportedInvoiceData $exception) {
-            self::assertStringContainsString('buyer_address', $exception->reason);
+            self::assertSame('provider_issue_disabled_until_ci_and_xsd_fixture_pass', $exception->reason);
         }
 
         Http::assertNothingSent();
-    }
-
-    public function test_issue_sends_the_mapped_invoice_and_returns_the_confirmed_invoice_number(): void
-    {
-        $resolver = $this->createMock(VatRateResolver::class);
-        $resolver->expects(self::exactly(2))
-            ->method('find')
-            ->with('HU', 'standard', self::isInstanceOf(CarbonImmutable::class))
-            ->willReturn(new VatRateData(
-                'HU', 'standard', 'Standard', 'Standard', 2700, VatTreatment::Standard, CarbonImmutable::parse('2026-01-01'),
-            ));
-        $this->app->instance(VatRateResolver::class, $resolver);
-        Http::fake(['www.szamlazz.hu/*' => Http::response('<valasz><sikeres>true</sikeres><szamlaszam>V-2026-1</szamlaszam></valasz>')]);
-        $provider = app(SzamlazzInvoiceProvider::class);
-
-        $result = $provider->issue($this->completeInvoice(status: InvoiceStatus::Uncertain), $this->credentials(), 'operation-issue-123456');
-
-        self::assertSame(InvoiceStatus::Issued, $result->status);
-        self::assertSame('V-2026-1', $result->providerInvoiceId);
-        self::assertSame('V-2026-1', $result->invoiceNumber);
-        Http::assertSent(static fn ($request): bool => str_contains($request->body(), 'action-szamla_agent_xml')
-            && str_contains($request->body(), 'operation-issue-123456')
-            && str_contains($request->body(), '<szamlaKulsoAzon>operation-issue-123456</szamlaKulsoAzon>')
-            && str_contains($request->body(), '<afakulcs>27</afakulcs>'));
-    }
-
-    public function test_issue_keeps_an_unconfirmed_response_uncertain(): void
-    {
-        $resolver = $this->createMock(VatRateResolver::class);
-        $resolver->expects(self::exactly(2))
-            ->method('find')
-            ->with('HU', 'standard', self::isInstanceOf(CarbonImmutable::class))
-            ->willReturn(new VatRateData('HU', 'standard', 'Standard', 'Standard', 2700, VatTreatment::Standard, CarbonImmutable::parse('2026-01-01')));
-        $this->app->instance(VatRateResolver::class, $resolver);
-        Http::fake(['www.szamlazz.hu/*' => Http::response('<valasz><sikeres>false</sikeres></valasz>')]);
-
-        $result = app(SzamlazzInvoiceProvider::class)->issue($this->completeInvoice(status: InvoiceStatus::Uncertain), $this->credentials(), 'operation-issue-123456');
-
-        self::assertSame(InvoiceStatus::Uncertain, $result->status);
-        self::assertSame('provider_not_confirmed', $result->messageCode);
-        self::assertNull($result->providerInvoiceId);
-        self::assertNull($result->invoiceNumber);
     }
 
     public function test_zero_tax_code_fails_closed_without_network_request(): void

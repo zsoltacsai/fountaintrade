@@ -1,5 +1,10 @@
 # InvoicingSzamlazz modul
 
+### 2026-12-02, Codex, közvetlen issue fail-closed regresszió
+- Készült: a provider issue-kódja ismét azonnali tiltással kezdődik, amíg a capability és a preflight nincs teljesen engedélyezve. A teszt közvetlen hívásnál ellenőrzi a tiltási okot és hogy nem indult HTTP-kérés; az XML mapper külön továbbra is XSD-validált.
+- Kipróbálva: syntax és diff-check a javítás után szükséges; teljes CI még nincs.
+- Következő: friss #61 CI; provider selection és issue capability maradjon fail-closed.
+
 ### 2026-12-02, Codex, Pint második lint javítás
 - Készült: az üres mapper-konstruktor tömör elrendezése a Pint elvárt alakjára állítva, az `InvoiceType` nem használt tesztimport eltávolítva.
 - Kipróbálva: PHP szintaxisellenőrzés és diff-check; az első javító commit után Pint két fennmaradt szabályhibát jelzett.
