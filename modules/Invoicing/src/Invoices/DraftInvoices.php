@@ -286,7 +286,7 @@ final readonly class DraftInvoices
 
     /**
      * @param  list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int, unit?: string|null, vat_rate_code?: string|null}>  $lines
-     * @return list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, net: Money, vat: Money, gross: Money}>
+     * @return list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, vat_treatment: string, net: Money, vat: Money, gross: Money}>
      */
     private function prepareLines(array $lines, string $currency, string $countryCode, CarbonImmutable $rateDate): array
     {

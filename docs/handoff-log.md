@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Invoicing VAT Larastan javítás
+- Készült: a `DraftInvoices::prepareLines()` PHPDoc-ja most tartalmazza a létrehozott `vat_treatment` kulcsot; a VAT snapshot teszt Core seeder helyett a publikus `VatRateResolver` szerződést mockolja, így nem sérti a modulszabályt.
+- Kipróbálva: `git diff --check` és mindkét érintett PHP-fájl `php -l` ellenőrzése sikeres; PHPUnit/Pint/Larastan nem futott helyben.
+- Következő: a friss PR #64 CI-ban ellenőrizni a static és teszt lépéseket.
+
 ### 2026-12-02, Codex, #64 VAT snapshot tesztadat CI-javítás
 - Készült: a round-trip teszt seederrel tölti be az országos ÁFA-katalógust; korábban üres katalógus mellett `Unclassified` treatmentet kapott a `standard` kulcs.
 - Kipróbálva: `git diff --check` és `php -l modules/Invoicing/tests/Invoices/InvoiceManagementTest.php` sikeres; PHPUnit nem futott helyi Docker socket-hozzáférés hiányában.

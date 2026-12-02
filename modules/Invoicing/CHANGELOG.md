@@ -2,6 +2,8 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A prepared számlasor dokumentációja tartalmazza az explicit VAT treatment mezőt; a teszt a Core nyilvános VAT contractján keresztül ad katalógusadatot.
+
 - A számlasor ÁFA-kezelésének kiállítás előtti ellenőrzése a tárolt snapshot stringet biztonságosan Core enumra alakítja.
 
 - A Core VAT treatment PR CI által jelzett Pint import- és névhasználati hibái javítva.

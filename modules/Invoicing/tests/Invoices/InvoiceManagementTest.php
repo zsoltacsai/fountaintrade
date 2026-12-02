@@ -11,7 +11,6 @@ use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
-use FountainTrade\Core\Database\Seeders\CountryVatSeeder;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Invoices\IssueInvoice;
 use FountainTrade\Invoicing\Models\Invoice;
@@ -91,7 +90,17 @@ final class InvoiceManagementTest extends TestCase
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $this->actAsTenant($tenantId);
-        $this->seed(CountryVatSeeder::class);
+        $vatRates = Mockery::mock(VatRateResolver::class);
+        $vatRates->shouldReceive('find')->andReturn(new VatRateData(
+            'HU',
+            'standard',
+            'Általános forgalmi adó',
+            'Standard rate',
+            2700,
+            VatTreatment::Standard,
+            CarbonImmutable::parse('2026-01-01'),
+        ));
+        $this->app->instance(VatRateResolver::class, $vatRates);
 
         $this->actingAs($manager)
             ->postJson(route('invoicing.store'), $this->invoicePayload([

@@ -123,6 +123,11 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Átadási napló
 
+### 2026-12-02, Codex, VAT snapshot statikus típusok és modulfal
+- Készült: a prepared számlasor PHPDoc-ja tartalmazza a `vat_treatment` mezőt; a snapshot teszt `VatRateResolver` contract mockot használ Core seeder közvetlen hívása helyett.
+- Kipróbálva: `git diff --check` és két érintett PHP-fájl `php -l` sikeres; teljes teszt/static még hátra van.
+- Következő: a PR #64 friss CI eredményét ellenőrizni.
+
 ### 2026-12-02, Codex, Invoicing Core VAT CI-javítás
 - Készült: a PR #64 CI-ben jelzett Pint import- és teljesen minősített névhibái javítva.
 - Kipróbálva: `git diff --check` és a két módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. Pint és PHPUnit nem futott; GitHub CI szükséges.
