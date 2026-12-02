@@ -71,7 +71,9 @@ const modificationOriginalId = ref<number | null>(null);
 const today = (): string => {
     const date = new Date();
     const offset = date.getTimezoneOffset();
-    return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 10);
+    return new Date(date.getTime() - offset * 60_000)
+        .toISOString()
+        .slice(0, 10);
 };
 
 const createForm = useForm({
@@ -618,7 +620,9 @@ const reconcileInvoice = (invoice: Invoice): void => {
                             :id="'invoice-line-unit-' + index"
                             v-model="line.unit"
                         />
-                        <InputError :message="fieldError('lines.' + index + '.unit')" />
+                        <InputError
+                            :message="fieldError('lines.' + index + '.unit')"
+                        />
                     </div>
                     <div class="grid gap-1 sm:col-span-2">
                         <Label :for="'invoice-line-price-' + index">{{
@@ -662,7 +666,11 @@ const reconcileInvoice = (invoice: Invoice): void => {
                             v-model="line.vat_rate_code"
                             placeholder="standard"
                         />
-                        <InputError :message="fieldError('lines.' + index + '.vat_rate_code')" />
+                        <InputError
+                            :message="
+                                fieldError('lines.' + index + '.vat_rate_code')
+                            "
+                        />
                     </div>
                     <div class="flex items-end justify-end sm:col-span-1">
                         <Button
@@ -775,10 +783,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
                 <Label for="edit-buyer-street">{{
                     t('invoicing::invoicing.form.buyer_street')
                 }}</Label>
-                <Input
-                    id="edit-buyer-street"
-                    v-model="editForm.buyer_street"
-                />
+                <Input id="edit-buyer-street" v-model="editForm.buyer_street" />
                 <InputError :message="editForm.errors.buyer_street" />
             </div>
             <div class="grid gap-2">
@@ -920,7 +925,11 @@ const reconcileInvoice = (invoice: Invoice): void => {
                             :id="'edit-line-unit-' + index"
                             v-model="line.unit"
                         />
-                        <InputError :message="editFieldError('lines.' + index + '.unit')" />
+                        <InputError
+                            :message="
+                                editFieldError('lines.' + index + '.unit')
+                            "
+                        />
                     </div>
                     <div class="grid gap-1 sm:col-span-2">
                         <Label :for="'edit-line-price-' + index">{{
