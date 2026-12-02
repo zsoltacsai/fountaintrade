@@ -24,8 +24,8 @@ return new class extends Migration
             $table->char('buyer_fingerprint', 64);
             $table->string('partner_id', 64);
             $table->timestamps();
-            $table->unique(['tenant_id', 'buyer_fingerprint']);
-            $table->index(['tenant_id', 'partner_id']);
+            $table->unique(['tenant_id', 'buyer_fingerprint'], 'billingo_partner_tenant_fp_unique');
+            $table->index(['tenant_id', 'partner_id'], 'billingo_partner_tenant_id_idx');
         });
 
         Schema::create('invoicing_billingo_vat_mappings', function (Blueprint $table): void {
@@ -35,7 +35,7 @@ return new class extends Migration
             $table->unsignedSmallInteger('rate_basis_points');
             $table->string('billingo_vat_code', 64);
             $table->timestamps();
-            $table->unique(['tenant_id', 'vat_rate_code']);
+            $table->unique(['tenant_id', 'vat_rate_code'], 'billingo_vat_tenant_rate_unique');
         });
     }
 
