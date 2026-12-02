@@ -1,6 +1,6 @@
 ### 2026-12-02, Codex, Billingo partner mapping API
-- Készült: jogosultságvédett, tenant-scoped partner mapping GET/PUT/DELETE, szerveroldali invoice lookup, partner_id-validáció, HMAC-alapú törlés és célzott feature tesztek. Provider fail-closed és nincs regisztrálva.
-- Kipróbálva: `git diff --check` sikeres. PHP lint nem futott (Docker subnet pool elfogyott); fókuszált PHPUnit nem futott.
+- Készült: jogosultságvédett, tenant-scoped partner mapping GET/PUT/DELETE, szerveroldali invoice lookup, partner_id-validáció, HMAC-alapú törlés és célzott feature tesztek. A provider fail-closed és nincs regisztrálva.
+- Kipróbálva: git diff --check sikeres. PHP lint és fókuszált PHPUnit nem futott a Docker subnet pool kimerülése miatt.
 - Következő: a PR CI eredményének ellenőrzése.
 
 ### 2026-12-02, Codex, Billingo statikus CI-jav�t�sok
