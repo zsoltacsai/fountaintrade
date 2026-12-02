@@ -89,7 +89,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Nyitott feladatok
 
-- A provider PDF letöltésének összekötése az `InvoicePdfArchive`-val és helyi saját-PDF renderer (országkészültség szerinti bekapcsolással); az archiváló már privát S3-ba ír és tenant-szűrt végponton szolgál ki.
+- A provider PDF-letöltés retryzható tenant-aware queue jobja elkészült; saját-PDF renderer és országkészültség szerinti bekapcsolás még nyitott. Az archiváló privát S3-ba ír és tenant-szűrt végponton szolgál ki.
 - Provider-beállítási tároló és választó API elkészült; a szinkron küldés, az async enqueue és az eredmény-visszaírás be van kötve. Az `uncertain` státusz kézi egyeztető gombot kapott; az adapter saját szolgáltatói lekérdezése még nincs kész.
 - Devizás árfolyam és NAV-adatok.
 - A provideres kiállítás a Core `VatRateResolver` alapján validálja az explicit országkódot és kulcsot, a számla dátumával; a piszkozatban a kulcs a korábbi adatkompatibilitás miatt opcionális.
@@ -117,6 +117,21 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres. A `bash scripts/worktree-setup.sh` az `.env` létrehozása után Composer telepítésnél elakadt, mert a Docker socket nem érhető el; PHPUnit és CI nem futott.
 - Nincs kipróbálva: Billingo/Számlázz adapter konkrét readiness mappingje és élő provider.
 - Következő: a célzott Invoicing teszt és CI; a szolgáltató PR-ekben az adaptereknek implementálniuk kell az interface-t a kiállítás engedélyezése előtt.
+### 2026-12-02, Codex, PDF queue tenantId Larastan javítás
+- Készült: az `ArchiveInvoicePdf::tenantId()` `int` visszatérési típusra szűkítve a static ellenőrzés `return.unusedType` diagnosztikája alapján.
+- Kipróbálva: `php -l` és `git diff --check` sikeres; a teljes Docker CI még hátravan.
+- Következő: a friss PR CI-ban ellenőrizni a Larastan és teszt lépéseket.
+
+### 2026-12-02, Codex, későn elkészülő provider PDF retry
+- Készült: a PDF-et még nem visszaadó provider-válasz többé nem zárja sikeresen az archiváló jobot; retryzható hibát ad, különösen a Billingo HTTP 202 feldolgozásához. Regressziós teszt kéri számon ezt az állapotot.
+- Kipróbálva: `git diff --check` és a két módosított PHP-fájl `php -l` ellenőrzése sikeres. PHPUnit/Pint/Larastan nem futott; Docker CI szükséges a PHP 8.5 ellenőrzéshez.
+- Következő: a PR CI-jában igazolni a retryt és az S3 archiválást.
+
+### 2026-12-02, Codex, Invoicing PDF-archiválás retry
+- Készült: provider-issued PDF letöltése külön tenant-aware queue jobba került, 5 próbálkozással és növekvő várakozással; storage/provider hiba most retryzható, a sikeres archíválás idempotens. Sikertelen állapotnál nincs hamis letöltési hivatkozás.
+- Kipróbálva: `git diff --check` és az öt módosított/új PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. Worktree setup Composer lépése Docker socket jogosultsághiány miatt megállt; PHPUnit/Pint/Larastan nem futott.
+- Következő: a külön PR Docker CI-ja ellenőrizze a queue retryt és S3-archívumot; nincs provider API-hívás.
+
 
 ### 2026-12-02, Codex, main merge és Invoicing frontend check
 - Készült: az `origin/main` `304aa259e4f335d970ff6028844e479497b51af6` commitja merge-ölve lett; a #56 Invoicing módosítások és a Core feature flag teszt javítása megmaradt. Egyedüli ütközés: `docs/handoff-log.md`, a naplóbejegyzések összevonva.

@@ -20,6 +20,8 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderPrefl
 
     public static ?InvoiceOperation $preflightOperation = null;
 
+    public static ?string $pdfContents = null;
+
     public function code(): string
     {
         return 'fake';
@@ -97,6 +99,6 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderPrefl
 
     public function fetchPdf(string $providerInvoiceId, InvoiceProviderCredentials $credentials): ?string
     {
-        return null;
+        return self::$pdfContents;
     }
 }
