@@ -68,6 +68,7 @@ return [
     'errors' => [
         'empty_lines' => 'Add at least one line.',
         'invalid_line' => 'A line is invalid: check the description, the quantity and the unit price.',
+        'due_date_before_fulfillment' => 'The due date must not precede the fulfillment date.',
         'unknown_tenant' => 'The workspace could not be resolved.',
         'already_issued' => 'An issued invoice cannot be edited or deleted.',
         'operation_key_conflict' => 'The operation key is invalid or already belongs to another invoice.',

@@ -81,6 +81,39 @@ final class InvoiceManagementTest extends TestCase
         ]);
     }
 
+    public function test_business_terms_and_explicit_vat_metadata_are_preserved(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.store'), $this->invoicePayload([
+                'fulfillment_date' => '2026-12-01',
+                'due_date' => '2026-12-15',
+                'payment_method' => 'transfer',
+                'language_code' => 'hu',
+                'lines' => [[
+                    'description' => 'Consulting',
+                    'quantity' => '1',
+                    'unit_price' => '1000',
+                    'vat_rate_bp' => 2700,
+                    'unit' => 'hour',
+                    'vat_rate_code' => 'standard',
+                ]],
+            ]))
+            ->assertCreated()
+            ->assertJsonPath('invoice.fulfillment_date', '2026-12-01')
+            ->assertJsonPath('invoice.due_date', '2026-12-15')
+            ->assertJsonPath('invoice.payment_method', 'transfer')
+            ->assertJsonPath('invoice.language_code', 'hu')
+            ->assertJsonPath('invoice.lines.0.unit', 'hour')
+            ->assertJsonPath('invoice.lines.0.vat_rate_code', 'standard');
+
+        $invoice = Invoice::withoutTenantScope()->with('lines')->firstOrFail();
+        $this->assertSame($tenantId, $invoice->tenant_id);
+        $this->assertSame('standard', $invoice->lines->first()->vat_rate_code);
+    }
+
     public function test_a_manager_can_issue_a_draft_once_and_the_number_is_audited(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
@@ -237,7 +270,12 @@ final class InvoiceManagementTest extends TestCase
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $this->actAsTenant($tenantId);
-        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload());
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload([
+            'fulfillment_date' => '2026-12-01',
+            'due_date' => '2026-12-15',
+            'payment_method' => 'transfer',
+            'language_code' => 'hu',
+        ]));
         $original = Invoice::withoutTenantScope()->firstOrFail();
         $this->actingAs($manager)->postJson(route('invoicing.issue', ['invoice' => $original->id]), [
             'operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12)),
@@ -257,6 +295,10 @@ final class InvoiceManagementTest extends TestCase
             ->assertJsonPath('invoice.status', 'draft')
             ->assertJsonPath('invoice.invoice_type', 'modification')
             ->assertJsonPath('invoice.original_invoice_id', $original->id)
+            ->assertJsonPath('invoice.fulfillment_date', '2026-12-01')
+            ->assertJsonPath('invoice.due_date', '2026-12-15')
+            ->assertJsonPath('invoice.payment_method', 'transfer')
+            ->assertJsonPath('invoice.language_code', 'hu')
             ->assertJsonPath('invoice.gross_total', 1524);
 
         $modification = Invoice::withoutTenantScope()->where('invoice_type', 'modification')->firstOrFail();
@@ -411,6 +453,10 @@ final class InvoiceManagementTest extends TestCase
             'unit_price' => '100',
             'vat_rate_bp' => 20000,
         ]]], 'lines.0.vat_rate_bp'];
+        yield 'due date before fulfillment' => [[
+            'fulfillment_date' => '2026-12-15',
+            'due_date' => '2026-12-14',
+        ], 'due_date'];
     }
 
     /**

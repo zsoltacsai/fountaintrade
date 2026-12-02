@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Tests\Invoices;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
@@ -44,6 +45,8 @@ final class InvoiceProviderLifecycleTest extends TestCase
 
         $invoice->refresh();
         $this->assertSame(InvoiceStatus::Uncertain, $invoice->status);
+        $this->assertNull($invoice->issued_at);
+        $this->assertNotNull($invoice->issue_attempted_at);
         $this->assertSame('fake', $invoice->provider_code);
         $this->assertSame($operationKey, $invoice->operation_key);
         $this->assertSame(0, DB::table('invoicing_number_series')->where('tenant_id', $tenantId)->count());
@@ -54,7 +57,8 @@ final class InvoiceProviderLifecycleTest extends TestCase
             ->assertJsonPath('invoice.status', 'uncertain');
 
         $recorder = $this->app->make(RecordInvoiceProviderResult::class);
-        $result = new InvoiceProviderResult(InvoiceStatus::Issued, 'provider-123', 'FAKE-2026-001');
+        $providerIssuedAt = CarbonImmutable::parse('2026-12-02T09:30:00+01:00');
+        $result = new InvoiceProviderResult(InvoiceStatus::Issued, 'provider-123', 'FAKE-2026-001', issuedAt: $providerIssuedAt);
         $recorder->record($invoice->id, $operationKey, $result);
         $recorder->record($invoice->id, $operationKey, $result);
 
@@ -62,6 +66,7 @@ final class InvoiceProviderLifecycleTest extends TestCase
         $this->assertSame(InvoiceStatus::Issued, $invoice->status);
         $this->assertSame('provider-123', $invoice->provider_invoice_id);
         $this->assertSame('FAKE-2026-001', $invoice->invoice_number);
+        $this->assertSame($providerIssuedAt->toDateTimeString(), $invoice->issued_at->toDateTimeString());
         $this->assertSame(1, DB::table('core_audit_logs')
             ->where('tenant_id', $tenantId)
             ->where('action', 'invoicing.invoice.issued')

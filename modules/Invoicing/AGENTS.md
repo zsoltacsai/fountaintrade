@@ -25,7 +25,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - Az eladói snapshot a Core `TenantInvoiceProfileDirectory`-ből jön, tenant-kontextus szerint; a kapcsolattartói személyes adatok nem részei a számlasnapshotnak. Módosító/sztornó esetén az eredeti eladói snapshot és provider-kód marad.
 - A `FT-{tenant}-{év}` számsor csak ideiglenes fejlesztői számozás; szolgáltatói adapterre kötésig nem jelenti jogi számla kiállítását.
 - A fejlesztői számozó alapból ki van kapcsolva (`invoicing.development_issuer.enabled=false`), és bekapcsolva is csak `local` vagy `testing` alkalmazáskörnyezetben használható. Éles kiállításhoz konfigurált provider adapter szükséges.
-- Az összegek a bérlő pénznemében, a Core `VatCalculator`-ral; a tétel nettó egységár + mennyiség + ÁFA-kulcs.
+- Az összegek a bérlő pénznemében, a Core `VatCalculator`-ral; a tétel nettó egységár + mennyiség + ÁFA-kulcs. A mértékegység és explicit ÁFA-kód a szerződésben tárolható.
 - `/app/invoicing` oldal (kiállítás, módosító- és sztornópiszkozat) és `/app/invoicing/help` súgó, en/hu; JSON-válasz is.
 - `Invoicing\Events\InvoiceDrafted` / `InvoiceUpdated` / `InvoiceDeleted` / `InvoiceIssued` és `RecordInvoiceAudit`.
 - A Könyvelőnek `invoicing.invoices.view` olvasási jogosultsága van; kezelési és kiállítási joga nincs. Nincs feature flag.
@@ -47,7 +47,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 ## Nyilvános szerződések
 
 - `Contracts\InvoiceDirectory`: `find(id): ?InvoiceData`, `recent(limit = 20): list<InvoiceData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<InvoiceData>` (zárt időszak, `created_at` szerint); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
-- `Contracts\InvoiceData`, `InvoiceLineData`, `InvoiceStatus` (`Draft`, `Issued`, `Uncertain`), `InvoiceType` (`Normal`, `Modification`, `Storno`), `InvoiceProvider`, `InvoiceProviderRegistry`, `InvoiceProviderSettingsDirectory`, `InvoiceProviderCredentials`.
+- `Contracts\InvoiceData` (teljesítés/fizetési határidő, fizetési mód, nyelv és külön provider-próba idő), `InvoiceLineData` (mértékegység és explicit ÁFA-kód), `InvoiceProviderResult` (provider kiállítási időpont), `InvoiceStatus` (`Draft`, `Issued`, `Uncertain`), `InvoiceType` (`Normal`, `Modification`, `Storno`), `InvoiceProvider`, `InvoiceProviderRegistry`, `InvoiceProviderSettingsDirectory`, `InvoiceProviderCredentials`.
 
 ## Kiadott események
 
@@ -61,10 +61,10 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Táblák
 
-- `invoicing_invoices` (`tenant_id`, `status`, invoice number/type, issue time, original invoice link, provider/PDF references, idempotency key, vevő-pillanatkép, `currency_code`, net/vat/gross, `note`, `actor_id`; unique `(tenant_id, invoice_number)` és `(tenant_id, operation_key)`).
+- `invoicing_invoices` (`tenant_id`, `status`, invoice number/type, confirmed issue time, provider attempt time, fulfillment/due dates, payment method/language, original invoice link, provider/PDF references, idempotency key, vevő/eladó-pillanatkép, `currency_code`, net/vat/gross, `note`, `actor_id`; unique `(tenant_id, invoice_number)` és `(tenant_id, operation_key)`).
 - `invoicing_number_series` (`tenant_id`, `series_year`, `prefix`, `last_number`; unique `(tenant_id, series_year)`).
 - `invoicing_provider_settings` (`tenant_id` unique, `active_provider_code`, `credentials_by_provider` `encrypted:array` cast; a régi providerek credentialjei a váltáskor megmaradnak a korábbi számlákhoz).
-- `invoicing_invoice_lines` (`tenant_id`, `invoice_id`, `description`, `quantity` `decimal(12,3)`, `unit_price_net`, `vat_rate_basis_points`, net/vat/gross; kompozit FK a számlára, cascade).
+- `invoicing_invoice_lines` (`tenant_id`, `invoice_id`, `description`, `quantity` `decimal(12,3)`, `unit_price_net`, `vat_rate_basis_points`, nullable `unit` és `vat_rate_code`, net/vat/gross; kompozit FK a számlára, cascade).
 
 ## Jogosultságok
 
@@ -78,11 +78,20 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - Az ismeretlen provider-válasz `uncertain` állapotba vezet, ismételt küldés előtt egyeztetni kell a szolgáltatóval. A queue retry nem jelenthet második számlakiállítást.
 - PDF csak privát S3 objektumtárba kerülhet `tenants/{tenant_id}/invoices/{invoice_id}/...` úton; a `pdf_path` nem publikus URL.
 
+## Architekt-döntések (2026-12-02)
+
+- Provider-specifikus partner- és számlatömb-azonosító az adapter tenant-beállításában/mappingjében marad; nem része a közös üzleti számlaadatoknak.
+- A számlaadat külön tárolja a teljesítés és fizetés határidejét, a fizetési módot, a nyelvet, a sor mértékegységét és explicit országos ÁFA-kódját. Százalék alapján provider-kódot következtetni tilos.
+- A külső küldési próba `issue_attempted_at`; az `issued_at` csak megerősített kiállításkor állhat be. A `InvoiceProviderResult` opcionális szolgáltatói időpontot hoz vissza.
+- A régi vagy hiányos piszkozat provider adapterben továbbra is fail-closed; a jogi számlakiállítás csak a szükséges üzleti mezők és ország-/provider-ÁFA megfeleltetés jelenlétében kapcsolható be.
+
 ## Nyitott feladatok
 
 - A provider PDF letöltésének összekötése az `InvoicePdfArchive`-val és helyi saját-PDF renderer (országkészültség szerinti bekapcsolással); az archiváló már privát S3-ba ír és tenant-szűrt végponton szolgál ki.
 - Provider-beállítási tároló és választó API elkészült; a szinkron küldés, az async enqueue és az eredmény-visszaírás be van kötve. Az `uncertain` státusz kézi egyeztető gombot kapott; az adapter saját szolgáltatói lekérdezése még nincs kész.
 - Devizás árfolyam és NAV-adatok.
+- Strukturált vevőcím és a katalógusból feloldott országos ÁFA-kulcs írási validációja; a jelen szerződésben az ÁFA-kód explicit, de opcionális a korábbi piszkozatok miatt.
+- Invoicing UI dátum-/fizetési-/nyelv-/mértékegység mezői; a JSON/API szerződés már kezeli őket.
 - Számlázó szolgáltatók (Számlázz.hu, Billingo, NAV Online Számla) külön modulokban; a mag egy aktív szolgáltatót enged bérlőnként.
 - A vevő kiválasztása a Customers szerződésből és a snapshot frissítésének szabálya (jelenleg kézi vevőadatok).
 - A piszkozat és a POS-eladás összekötése; most a modul független.
@@ -96,6 +105,12 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 ## Átadási napló
 
 Újabb bejegyzés kerüljön felülre.
+
+### 2026-12-02, Codex, Architekt-review és provider üzleti adatok
+- Döntés: adapter-specifikus partner-/tömb-azonosító az adapterbeállításban marad; üzleti számlaadat a teljesítés/fizetési határidő, fizetési mód, nyelv, mértékegység, explicit ÁFA-kód. A próbálkozási és kiállítási idő külön mező.
+- Készült: DTO, Invoicing expand migráció, validáció, mentés, sztornó-öröklés, JSON-kimenet; próbálkozási idő rögzítése és szolgáltatói kiállítási idő átvétele.
+- Kipróbálva: `git diff --check`; PHP/Pint/PHPUnit és Docker CI nem futott.
+- Következő: Invoicing UI, strukturált vevőcím és VAT katalógus-validáció; teljes CI B16-on, majd adapter-reconcile hibajavítások.
 
 ### 2026-12-01, Codex, provideres kiállítási állapotgép
 - Készült: aktív providerrel szinkron issue/módosítás/sztornó küldés, külső hívás előtt `uncertain` foglalás, async eredmény tenant-scope-olt visszaírója, opcionális privát PDF-archiválás és kezelői reconcile gomb/útvonal; regressziós teszt a bizonytalan státusz egyeztetésére és az idempotens lezárásra.

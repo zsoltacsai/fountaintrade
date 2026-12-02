@@ -15,5 +15,7 @@ final readonly class InvoiceLineData
         public int $netTotal,
         public int $vatTotal,
         public int $grossTotal,
+        public ?string $unit = null,
+        public ?string $vatRateCode = null,
     ) {}
 }

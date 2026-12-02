@@ -20,6 +20,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $net_total
  * @property int $vat_total
  * @property int $gross_total
+ * @property string|null $unit
+ * @property string|null $vat_rate_code
  */
 #[Fillable([
     'invoice_id',
@@ -30,6 +32,8 @@ use Illuminate\Database\Eloquent\Model;
     'net_total',
     'vat_total',
     'gross_total',
+    'unit',
+    'vat_rate_code',
 ])]
 final class InvoiceLine extends Model
 {
@@ -62,6 +66,8 @@ final class InvoiceLine extends Model
             netTotal: $this->net_total,
             vatTotal: $this->vat_total,
             grossTotal: $this->gross_total,
+            unit: $this->unit,
+            vatRateCode: $this->vat_rate_code,
         );
     }
 }

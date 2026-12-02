@@ -39,6 +39,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $operation_key
  * @property string|null $pdf_path
  * @property array<string, string|int|null>|null $seller_snapshot
+ * @property CarbonImmutable|null $fulfillment_date
+ * @property CarbonImmutable|null $due_date
+ * @property string|null $payment_method
+ * @property string|null $language_code
+ * @property CarbonImmutable|null $issue_attempted_at
  * @property string|null $note
  * @property int|null $actor_id
  * @property CarbonImmutable $created_at
@@ -66,6 +71,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'provider_code',
     'provider_invoice_id',
     'pdf_path',
+    'fulfillment_date',
+    'due_date',
+    'payment_method',
+    'language_code',
+    'issue_attempted_at',
 ])]
 final class Invoice extends Model
 {
@@ -86,6 +96,9 @@ final class Invoice extends Model
             'invoice_type' => InvoiceType::class,
             'seller_snapshot' => 'array',
             'issued_at' => 'immutable_datetime',
+            'fulfillment_date' => 'immutable_date',
+            'due_date' => 'immutable_date',
+            'issue_attempted_at' => 'immutable_datetime',
             'original_invoice_id' => 'integer',
         ];
     }
@@ -129,6 +142,11 @@ final class Invoice extends Model
             providerInvoiceId: $this->provider_invoice_id,
             pdfPath: $this->pdf_path,
             seller: $this->seller_snapshot === null ? null : InvoiceSellerSnapshot::fromArray($this->seller_snapshot),
+            fulfillmentDate: $this->fulfillment_date?->toImmutable(),
+            dueDate: $this->due_date?->toImmutable(),
+            paymentMethod: $this->payment_method,
+            languageCode: $this->language_code,
+            issueAttemptedAt: $this->issue_attempted_at?->toImmutable(),
         );
     }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Http\Requests;
 
+use Illuminate\Contracts\Validation\Validator;
+
 trait NormalizesInvoiceInput
 {
     protected function prepareForValidation(): void
@@ -16,8 +18,12 @@ trait NormalizesInvoiceInput
                 'quantity' => is_string($line['quantity'] ?? null) ? trim($line['quantity']) : ($line['quantity'] ?? null),
                 'unit_price' => is_string($line['unit_price'] ?? null) ? trim($line['unit_price']) : ($line['unit_price'] ?? null),
                 'vat_rate_bp' => $line['vat_rate_bp'] ?? null,
+                'unit' => is_string($line['unit'] ?? null) ? trim($line['unit']) : ($line['unit'] ?? null),
+                'vat_rate_code' => is_string($line['vat_rate_code'] ?? null) ? trim($line['vat_rate_code']) : ($line['vat_rate_code'] ?? null),
             ] : $line, $lines);
         }
+
+        $languageCode = $this->nullableTrimmed('language_code');
 
         $this->merge([
             'buyer_name' => $this->trimmed('buyer_name'),
@@ -27,8 +33,24 @@ trait NormalizesInvoiceInput
             'buyer_city' => $this->nullableTrimmed('buyer_city'),
             'buyer_address_line' => $this->nullableTrimmed('buyer_address_line'),
             'note' => $this->nullableTrimmed('note'),
+            'fulfillment_date' => $this->nullableTrimmed('fulfillment_date'),
+            'due_date' => $this->nullableTrimmed('due_date'),
+            'payment_method' => $this->nullableTrimmed('payment_method'),
+            'language_code' => $languageCode === null ? null : mb_strtolower($languageCode),
             'lines' => $lines,
         ]);
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            $fulfillmentDate = $this->input('fulfillment_date');
+            $dueDate = $this->input('due_date');
+
+            if ($validator->errors()->isEmpty() && is_string($fulfillmentDate) && is_string($dueDate) && $dueDate < $fulfillmentDate) {
+                $validator->errors()->add('due_date', __('invoicing::invoicing.errors.due_date_before_fulfillment'));
+            }
+        });
     }
 
     private function trimmed(string $key): mixed

@@ -1,5 +1,12 @@
 # Átadási napló
 
+### 2026-12-02, Codex, Invoicing Architekt-review és üzleti szerződés
+- Döntések: provider partner-/számlatömb-azonosító adapter tenant-beállításban marad; a teljesítési/fizetési határidő, fizetési mód, nyelv, mértékegység és explicit ÁFA-kód a számla üzleti adata. ÁFA-százalékból nem következtetünk provider-kódra. A próbálkozási idő külön `issue_attempted_at`, az `issued_at` csak megerősített provider-eredménynél áll be; a DTO átveszi a provider által adott időpontot.
+- Készült: Invoicing DTO, MariaDB expand migráció, validáció, mentés, sztornó-öröklés, API-kimenet és regressziós teszt bővítése; EN/HU határidő-hibaüzenet.
+- Kipróbálva: `git diff --check` sikeres. PHP/Pint/PHPUnit és Docker CI nem futott ezen a checkouton. A kért B16 QA ág aktuális SHA-ja `d8bfb3e8f59aca66715755ba3d96608cf0cb5682`, nem a várt `2b815a0`; a külön T3 QA thread nem kapott B16 shell/Docker hozzáférést, így azon checkout és CI nem készült.
+- Nyitott: Invoicing UI mezők, strukturált vevőcím és VAT katalógus-validáció; Számlázz.hu `uncertain` egyeztetésnek operation key alapján kell keresnie; Billingo reconciliation ellenőrizze a művelettípust. Ezek adapter-munkák külön modulágon.
+- Következő: a PHP-szerződés- és migrációteszteket B16 `docker compose run --rm ci`-vel ellenőrizni; a kért QA-futást csak elérhető B16 terminálon végezni. Utána külön adapter PR-ok és CI.
+
 ### 2026-12-01, Codex, Invoicing Architekt-review folytatása és Számlázz.hu adapter
 - Döntés: a NAV Online Számla API adatszolgáltatást végez, nem számlakibocsátó; a `NAV` ezért nem `invoice-provider`. A tervben a NAV-kapcsolat külön `Invoicing.NavReporting` integráció, amely már kiállított számlaadatot küld. Számlakibocsátóként Számlázz.hu vagy Billingo választható; a NAV Online Számlázó külön termék, API-ját nem feltételezzük az Online Számla API alapján.
 - Készült: a `docs/fountaintrade-plan.md` modul- és számlázói döntése ennek megfelelően pontosítva. B16-on GPT-6 Luna/full-access worktree-ben elindult a Számlázz.hu adapter; a megosztott DTO-ból hiányzó jogi/szolgáltatói adatokat fail-closed módon kezeli, Core contract gapet dokumentál.

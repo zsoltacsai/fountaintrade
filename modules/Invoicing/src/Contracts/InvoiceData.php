@@ -38,5 +38,10 @@ final readonly class InvoiceData
         public ?string $providerInvoiceId = null,
         public ?string $pdfPath = null,
         public ?InvoiceSellerSnapshot $seller = null,
+        public ?CarbonImmutable $fulfillmentDate = null,
+        public ?CarbonImmutable $dueDate = null,
+        public ?string $paymentMethod = null,
+        public ?string $languageCode = null,
+        public ?CarbonImmutable $issueAttemptedAt = null,
     ) {}
 }

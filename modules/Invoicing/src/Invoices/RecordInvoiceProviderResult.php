@@ -37,7 +37,7 @@ final readonly class RecordInvoiceProviderResult
                 'status' => $issued ? InvoiceStatus::Issued : InvoiceStatus::Uncertain,
                 'invoice_number' => $issued ? $result->invoiceNumber : null,
                 'provider_invoice_id' => $result->providerInvoiceId,
-                'issued_at' => $issued ? now()->toImmutable() : $invoice->issued_at,
+                'issued_at' => $issued ? ($result->issuedAt ?? now()->toImmutable()) : null,
             ])->save();
 
             return [$invoice, $issued];

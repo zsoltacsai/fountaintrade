@@ -197,7 +197,8 @@ final readonly class IssueInvoice
             $current->forceFill([
                 'status' => InvoiceStatus::Uncertain,
                 'invoice_type' => $current->invoice_type ?? 'normal',
-                'issued_at' => now()->toImmutable(),
+                'issue_attempted_at' => now()->toImmutable(),
+                'issued_at' => null,
                 'operation_key' => $operationKey,
                 'actor_id' => $actorId,
                 'provider_code' => $providerCode,
@@ -240,7 +241,7 @@ final readonly class IssueInvoice
                 'status' => $providerResultIsIssued ? InvoiceStatus::Issued : InvoiceStatus::Uncertain,
                 'provider_invoice_id' => $result->providerInvoiceId,
                 'invoice_number' => $providerResultIsIssued ? $result->invoiceNumber : null,
-                'issued_at' => $providerResultIsIssued ? now()->toImmutable() : $current->issued_at,
+                'issued_at' => $providerResultIsIssued ? ($result->issuedAt ?? now()->toImmutable()) : null,
             ])->save();
 
             return $current;
