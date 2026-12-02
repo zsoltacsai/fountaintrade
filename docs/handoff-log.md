@@ -1,3 +1,9 @@
+### 2026-12-02, Codex, Billingo tenant mapping tárolás
+
+- Készült: Billingo saját tenant-beállítás, partner- és explicit ÁFA-mapping táblák/modellek, tenant-scoped repository és buyer-snapshot HMAC fingerprint. Az issue/módosítás/sztornó és az adapter kiválaszthatósága változatlanul fail-closed.
+- Kipróbálva: automatizált tesztek kerültek a PR-be, futtatási eredmény még nincs; éles API-hívás nem történt.
+- Következő: a CI eredmény javításai, majd konfigurációs UI/API és a Billingo request-mezők, egyeztetés és PDF-archiválás integrációja.
+
 # Átadási napló
 
 ### 2026-12-02, Codex, Invoicing/Billingo lezárás és átadási napló

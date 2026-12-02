@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingBillingo\Providers;
 
 use FountainTrade\InvoicingBillingo\Client\BillingoClient;
+use FountainTrade\InvoicingBillingo\Services\BillingoBuyerFingerprint;
+use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
 use Illuminate\Support\ServiceProvider;
 
 final class InvoicingBillingoServiceProvider extends ServiceProvider
@@ -13,6 +15,13 @@ final class InvoicingBillingoServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/invoicing-billingo.php', 'invoicing-billingo');
         $this->app->singleton(BillingoClient::class);
+        $this->app->singleton(BillingoBuyerFingerprint::class);
+        $this->app->singleton(BillingoTenantMappingDirectory::class);
         $this->app->singleton(BillingoInvoiceProvider::class);
+    }
+
+    public function boot(): void
+    {
+        $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
     }
 }

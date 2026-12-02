@@ -1,5 +1,13 @@
 # InvoicingBillingo modul – ügynöki leírás
 
+## Friss állapot (2026-12-02)
+
+- Billingo saját tenant-beállítás, partner- és explicit ÁFA-mapping táblák/modellek, tenant-scoped repository és buyer-snapshot HMAC fingerprint került a külön mapping PR-be.
+- A vevő-pillanatképből csak alkalmazáskulccsal készített, tenantonként eltérő fingerprint tárolódik; nyers vevőadatot a mapping tábla nem tárol.
+- Application key rotációja után a fingerprint újragenerálódik; külön kulcsrotációs támogatásig a partner mappingeket újra fel kell venni.
+- A kiállítás, módosítás, sztornó és kiválaszthatóság továbbra is fail-closed. A konfigurációs UX/API és a request mapping még nincs megvalósítva.
+- Teszteredmény a PR CI után kerül rögzítésre; éles API-hívás nem történt.
+
 A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak a Billingo adapterre vonatkozik.
 
 ## Cél
@@ -14,13 +22,13 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 - Az egyeztetés csak az eredeti számla normál/módosító/sztornó típusának megfelelő provider dokumentumot fogadja el.
 - PDF a `GET /documents/{id}/download`, NAV-státusz a `GET /documents/{id}/online-szamla` végponton kérhető le.
 - A NAV-státusz olvasó csak a formai ellenőrzésen átment `status` kódot adja vissza; teljes provider payloadot nem továbbít.
-- A kiállítás, módosítás és sztornó fail-closed; a provider-specifikus partner-/tömb-azonosító és ÁFA-kód leképezés nincs kész.
+- A tenant-beállítás, partner mapping és explicit ÁFA-mapping tárolása rendelkezésre áll; a kiállítási kérésmezők bekötése, konfigurációs UX/API és jogosultság még hiányzik, ezért a kiállítás, módosítás és sztornó fail-closed marad.
 - A provider nincs regisztrálva az Invoicing választható adapterei között, amíg a provider-specifikus konfiguráció, mapping és kötelező mező-ellenőrzés nincs kész.
 - A választest és a titkok nem kerülnek naplóba vagy hibaüzenetbe.
 
 ## Nyitott feladatok
 
-- Tenant-scoped provider konfiguráció a partner-/számlatömb-azonosítóhoz és canonical tax treatment → Billingo VAT kód mapping.
+- Konfigurációs UI/API és jogosultsági szabály a tenant partner-/számlatömb-beállításhoz és explicit VAT mappinghez.
 - A provider kiállítási és módosítási adatleképezése a fenti beállítások és a releváns számlamezők validációja után kapcsolható be.
 - Valódi Billingo tesztfiókos próba nincs elvégezve.
 
