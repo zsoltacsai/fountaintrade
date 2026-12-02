@@ -13,6 +13,8 @@ use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 
 final class FakeInvoiceProvider implements InvoiceProvider
 {
+    public static ?string $pdfContents = null;
+
     public function code(): string
     {
         return 'fake';
@@ -78,6 +80,6 @@ final class FakeInvoiceProvider implements InvoiceProvider
 
     public function fetchPdf(string $providerInvoiceId, InvoiceProviderCredentials $credentials): ?string
     {
-        return null;
+        return self::$pdfContents;
     }
 }
