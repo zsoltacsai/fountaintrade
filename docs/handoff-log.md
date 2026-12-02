@@ -2,8 +2,9 @@
 
 ### 2026-12-02, Codex, számlakiállítás előtti ÁFA-ellenőrzés
 - Készült: provideres kiállítás előtt az Invoicing a seller snapshot országkódjával, a számla dátumával, az explicit ÁFA-kóddal és a rögzített kulccsal ellenőrzi a Core `VatRateResolver` katalógusát. Hiányzó dátum/kód, ismeretlen vagy eltérő kulcs esetén 422-vel, adatbázis-foglalás nélkül leáll. EN/HU hibaüzenet és regressziós teszt került hozzá.
-- Kipróbálva: `git diff --check` sikeres; PHPUnit/Pint/CI még nem futott. Helyi Docker használata le van tiltva a környezetben.
-- Következő: a célzott Invoicing tesztet és teljes CI-t GitHubon ellenőrizni; a Core katalógus csak kulcsot validál, provider-adókezelési megfeleltetés továbbra is adapterenként szükséges és fail-closed.
+- Kipróbálva: `git diff --check` sikeres. A `docker compose run --rm ci` a Docker socket `permission denied` hibájával elindulni sem tudott; de91a7 CI GitHubon függőben van.
+- Kiegészítés: a #55 lint-javítás b6bbf21 commitja a PR ága helyett csak külön `fix/...` ágra került; leszármazási ellenőrzés után fast-forwardként a `feature/invoicing-szamlazz-clean` PR-ágra is feltoltam. A CI újraindult b6bbf21-en.
+- Következő: #56, #55 és #54 friss CI eredményeit ellenőrizni; a Core katalógus csak kulcsot validál, provider-adókezelési megfeleltetés továbbra is adapterenként szükséges és fail-closed.
 
 ### 2026-12-02, Codex, Invoicing CI formázási javítás
 - Készült: a #56 PR `vp check` hibája alapján az új vevőcím-, dátum- és soradatmezők Vue-sablonformázása javítva; commit `afbbcc8` pusholva a `module/invoicing/business-data-contract` ágra.
