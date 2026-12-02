@@ -57,6 +57,11 @@ A jelenlegi Invoicing DTO nem tartalmaz teljesítési dátumot, vevői címrész
 
 ## Napló
 
+### 2026-12-02, Codex, PR #61 AgentXmlMapper Pint-javítás
+- Készült: a CI `braces_position` hibája után a célzott Pint a mapper további formázását is egységesítette: üres konstruktor, `!` operátorok szóközözése, `match` ágak és `return` előtti üres sorok javítva. Viselkedést nem módosítottam.
+- Kipróbálva: PHP 8.5 Dockerben célzott `pint --test` és `php -l` sikeres; `git diff --check` sikeres. Teljes PHPUnit és CI nem futott.
+- Következő: friss #61 CI ellenőrzése; provider kiállítás továbbra is fail-closed.
+
 ### 2026-12-02, Codex, Számlázz issue tesztelvárások CI-javítása
 - Készült: a direct issue teszt az adapter szándékos `provider_issue_disabled_until_ci_and_xsd_fixture_pass` eredményét várja; a VAT mapper tesztek az allowlistből kizárt zero kódra nem várnak lookupot, az issue XML tesztek a két validációs lookupot ellenőrzik.
 - Kipróbálva: `git diff --check` és a teszt `php -l` sikeres. PHPUnit/Pint/Docker CI ezen a gépen nem futott.

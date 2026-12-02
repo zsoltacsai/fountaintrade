@@ -12,9 +12,7 @@ use FountainTrade\InvoicingSzamlazz\Exceptions\UnsupportedInvoiceData;
 
 final class AgentXmlMapper
 {
-    public function __construct(private readonly VatRateResolver $rates)
-    {
-    }
+    public function __construct(private readonly VatRateResolver $rates) {}
 
     public function mapReconcile(?string $invoiceNumber, string $operationKey, string $agentKey): string
     {
@@ -27,6 +25,7 @@ final class AgentXmlMapper
             $element->appendChild($document->createTextNode($value));
             $root->appendChild($element);
         }
+
         return $document->saveXML() ?: throw new UnsupportedInvoiceData('xml_encoding');
     }
 
@@ -65,6 +64,7 @@ final class AgentXmlMapper
         foreach ($invoice->lines as $line) {
             $fields['tetelek'][] = self::lineFields($line, $invoice, $this->rates);
         }
+
         return $this->document('xmlszamla', $fields);
     }
 
@@ -86,10 +86,10 @@ final class AgentXmlMapper
         if ($invoice->fulfillmentDate === null || $invoice->dueDate === null) {
             $missing[] = 'invoice_dates';
         }
-        if ($invoice->paymentMethod === null || !in_array($invoice->paymentMethod, ['transfer', 'cash', 'card'], true)) {
+        if ($invoice->paymentMethod === null || ! in_array($invoice->paymentMethod, ['transfer', 'cash', 'card'], true)) {
             $missing[] = 'payment_method';
         }
-        if ($invoice->languageCode === null || !in_array($invoice->languageCode, ['hu', 'en'], true)) {
+        if ($invoice->languageCode === null || ! in_array($invoice->languageCode, ['hu', 'en'], true)) {
             $missing[] = 'language';
         }
         if ($invoice->lines === []) {
@@ -102,7 +102,7 @@ final class AgentXmlMapper
             }
         }
         foreach ($invoice->lines as $line) {
-            if (!preg_match('/^\d+(?:\.\d+)?$/', $line->quantity) || (float) $line->quantity <= 0 || $line->netTotal + $line->vatTotal !== $line->grossTotal) {
+            if (! preg_match('/^\d+(?:\.\d+)?$/', $line->quantity) || (float) $line->quantity <= 0 || $line->netTotal + $line->vatTotal !== $line->grossTotal) {
                 $missing[] = 'line_quantity_or_totals';
                 break;
             }
@@ -115,13 +115,14 @@ final class AgentXmlMapper
     private static function mappedVat(InvoiceLineData $line, InvoiceData $invoice, VatRateResolver $rates): ?string
     {
         $effectiveDate = $invoice->invoiceDate ?? $invoice->fulfillmentDate;
-        if ($effectiveDate === null || !in_array($line->vatRateCode, ['standard', 'reduced_1', 'reduced_2', 'aam', 'tam'], true)) {
+        if ($effectiveDate === null || ! in_array($line->vatRateCode, ['standard', 'reduced_1', 'reduced_2', 'aam', 'tam'], true)) {
             return null;
         }
         $rate = $rates->find('HU', $line->vatRateCode, $effectiveDate);
         if ($rate === null || $rate->countryCode !== 'HU' || $rate->rateBasisPoints !== $line->vatRateBasisPoints) {
             return null;
         }
+
         return match ([$line->vatRateCode, $rate->rateBasisPoints]) {
             ['standard', 2700] => '27', ['reduced_1', 500] => '5', ['reduced_2', 1800] => '18', ['aam', 0] => 'AAM', ['tam', 0] => 'TAM', default => null,
         };
@@ -129,18 +130,23 @@ final class AgentXmlMapper
 
     private static function paymentMethod(?string $method): string
     {
-        return match ($method) { 'transfer' => 'Átutalás', 'cash' => 'Készpénz', 'card' => 'Bankkártya', default => throw new UnsupportedInvoiceData('payment_method') };
+        return match ($method) {
+            'transfer' => 'Átutalás', 'cash' => 'Készpénz', 'card' => 'Bankkártya', default => throw new UnsupportedInvoiceData('payment_method')
+        };
     }
 
     private static function language(?string $language): string
     {
-        return match ($language) { 'hu', 'en' => $language, default => throw new UnsupportedInvoiceData('language') };
+        return match ($language) {
+            'hu', 'en' => $language, default => throw new UnsupportedInvoiceData('language')
+        };
     }
 
     /** @return array<string, string> */
     private static function lineFields(InvoiceLineData $line, InvoiceData $invoice, VatRateResolver $rates): array
     {
         $vat = self::mappedVat($line, $invoice, $rates) ?? throw new UnsupportedInvoiceData('vat_code');
+
         return ['megnevezes' => $line->description, 'mennyiseg' => $line->quantity, 'mennyisegiEgyseg' => $line->unit ?? '', 'nettoEgysegar' => (string) $line->unitPriceNet, 'afakulcs' => $vat, 'nettoErtek' => (string) $line->netTotal, 'afaErtek' => (string) $line->vatTotal, 'bruttoErtek' => (string) $line->grossTotal];
     }
 
@@ -161,7 +167,7 @@ final class AgentXmlMapper
                     $item = $document->createElementNS('http://www.szamlazz.hu/xmlszamla', 'tetel');
                     $section->appendChild($item);
 
-                    if (!is_array($itemData)) {
+                    if (! is_array($itemData)) {
                         throw new UnsupportedInvoiceData('xml_field');
                     }
 
@@ -176,7 +182,7 @@ final class AgentXmlMapper
             }
 
             foreach ($fields as $fieldName => $value) {
-                if (!is_string($value)) {
+                if (! is_string($value)) {
                     throw new UnsupportedInvoiceData('xml_field');
                 }
                 $element = $document->createElementNS('http://www.szamlazz.hu/xmlszamla', $fieldName);

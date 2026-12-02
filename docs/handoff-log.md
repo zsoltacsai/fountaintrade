@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Számlázz mapper Pint CI-javítás
+- Készült: a PR #61 friss lint naplója az `AgentXmlMapper.php` egy Pint-hibáját jelezte; a Dockerben futtatott Pint több formázási eltérést rendezett a konstruktoron, tagadó operátorokon, `match` kifejezéseken és `return` előtti sorokon. A mapper üzleti logikája nem változott, a szolgáltatói műveletek fail-closed állapotban maradtak.
+- Kipróbálva: PHP 8.5 Docker-konténerben a célzott `pint --test` és `php -l` sikeres; `git diff --check` sikeres. PHPUnit és teljes CI nem futott.
+- Következő: a friss #61 CI-ja; siker esetén a kötelező `CI Gate` megvárása.
+
 ### 2026-12-02, Codex, #61 Pint CI-jelzések javítása
 - Készült: a #61 `lint` workflow hibalogja két Pint eltérést jelzett: az XML mapper konstruktorának kapcsos zárójelét és a Számlázz provider teszt tagadó függvényhívásának szóközét. Mindkettő javítva; a module changelog és napló frissítve.
 - Kipróbálva: `php -l` mindkét módosított PHP-fájlon és `git diff --check` sikeres; Pint és teljes CI csak a push utáni GitHub-futásban lesz megerősítve.
