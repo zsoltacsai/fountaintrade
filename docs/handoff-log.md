@@ -21,6 +21,11 @@
 
 # Átadási napló
 
+### 2026-12-02, Codex, #66 provider preflight Larastan javítás
+- Készült: a Larastan által jelzett két duplikált `InvoiceData` named argument eltávolítva, és a tesztben a nullable preflight snapshot explicit típusellenőrzéssel szűkítve. Provider-működés nem változott.
+- Kipróbálva: `git diff --check` és mindkét módosított PHP-fájl `php -l` ellenőrzése sikeres; a korábbi CI static job négy diagnosztikával bukott.
+- Következő: commit/push után a friss #66 CI ellenőrzése.
+
 ### 2026-12-02, Codex, Invoicing/Billingo lezárás és átadási napló
 - Készült: a Billingo PR #54 merge commitja `327ab66e97e0ed3ab6411edb662ecfcd8cd7a0b0`; a Composer-függőségek és mindkét provider modulja megmaradt. Az issue/módosítás/sztornó műveletek fail-closed állapotban maradtak. A handoff-log UTF-8 javítása a #58 PR-rel merge-elve (`c790f1a9974fcd3a2f96ad37e1a2bd824e261d9a)); a #56 és Billingo bejegyzések helyreállítva.
 - Kipróbálva: PR #54 CI #204 és post-merge main #205 zöld; handoff PR #58 CI #206 és post-merge main #207 zöld. Composer manifest/lock validálás, JSON-parse és diff-ellenőrzés zöld. Éles Billingo API-hívás nem történt.

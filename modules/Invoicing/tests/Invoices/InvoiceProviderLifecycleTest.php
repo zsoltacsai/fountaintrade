@@ -158,9 +158,11 @@ final class InvoiceProviderLifecycleTest extends TestCase
         $this->assertNull($invoice->operation_key);
         $this->assertNull($invoice->provider_code);
         $this->assertNull($invoice->seller_snapshot);
-        $this->assertNotNull(FakeInvoiceProvider::$preflightInvoice?->seller);
-        $this->assertSame('Fő utca', FakeInvoiceProvider::$preflightInvoice?->buyerStreet);
-        $this->assertSame('1.', FakeInvoiceProvider::$preflightInvoice?->buyerHouseNumber);
+        $preflightInvoice = FakeInvoiceProvider::$preflightInvoice;
+        $this->assertNotNull($preflightInvoice);
+        $this->assertNotNull($preflightInvoice->seller);
+        $this->assertSame('Fő utca', $preflightInvoice->buyerStreet);
+        $this->assertSame('1.', $preflightInvoice->buyerHouseNumber);
     }
 
     public function test_provider_preflight_receives_operation_from_locked_invoice(): void
