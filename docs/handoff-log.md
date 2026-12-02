@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Invoicing preflight merge és #61 kiállítási kapu
+- Készült: a PR #66 `6f397a2` headje mind a hét ellenőrzéssel, köztük a `CI Gate`-tel zölden merge-elve; a #61 `issue()` közvetlen hálózati útját fail-closed guard zárja le, az ehhez tartozó regressziós teszt nem enged HTTP-kérést. A #61 ágba a friss `main` (`46584e0`) merge-elve; csak a handoffnapló ütközött, mindkét oldal bejegyzései megmaradtak.
+- Kipróbálva: `php -l` a közvetlen issue-fájlon és teszten, `git diff --check`; a #66 teljes CI 7/7 zöld. A #61 `d151091` fején nem volt workflow, ezért a frissített ágon új CI szükséges.
+- Következő: a friss #61 push CI-ja; siker esetén adapter szerződés/preflight lezárása, addig kiállítás és kiválasztás kikapcsolva.
+
 ### 2026-12-02, Codex, Számlázz közvetlen kiállítási regresszió lezárása
 - Készült: a PR #61 friss `issue()` útja ismét külső Agent XML hívást végezhetett, noha a provider capability és a preflight nincs engedélyezve. A közvetlen kiállítás fail-closed guardot kapott; a hálózati kiállítást feltételező tesztek helyett a tiltást és a nulla HTTP-kérést ellenőrizzük. A mapper XML/XSD tesztek külön megmaradtak.
 - Kipróbálva: `php -l` mindkét módosított PHP-fájlon és `git diff --check` sikeres PHP 8.6.0-val. PHPUnit/Pint/Larastan nem futott; a friss #61 SHA-n még nincs GitHub workflow.
