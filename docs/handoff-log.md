@@ -12,6 +12,16 @@
 - Készült: a DOM XML-mapper típusleírása és védekező típusellenőrzése pontosítva; a VatRateResolver tesztduplái PHPUnit-mockra cserélve; a DOMNodeList callback típusa javítva; a Pint által jelzett import- és try/catch-formázás rendezve. A provider műveletek továbbra is fail-closed állapotúak.
 - Kipróbálva: `git diff --check` és mindkét módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. PHPUnit, Pint és Larastan helyben nem futott; GitHub CI szükséges.
 - Következő: a friss #61 CI eredményének ellenőrzése.
+### 2026-12-02, Codex, Invoicing PDF job Larastan javítás
+- Készült: a `ArchiveInvoicePdf::tenantId()` visszatérési típusa a tényleges `int` értékre szűkítve, mert a PR #65 static jobja két `return.unusedType` hibát jelzett az el nem érhető `null|string` ágak miatt.
+- Kipróbálva: `php -l` és `git diff --check` sikeres; PHPUnit/Pint/Larastan még nem futott a javítás után.
+- Következő: a friss PR #65 CI-ban megerősíteni, hogy a static ellenőrzés és a teljes kapu zöld.
+
+### 2026-12-02, Codex, Invoicing PDF-archiválás retry
+- Készült: provider-issued PDF letöltése külön tenant-aware queue jobba került, 5 próbálkozással és növekvő várakozással; storage/provider hiba most retryzható, a sikeres archíválás idempotens. Sikertelen állapotnál nincs hamis letöltési hivatkozás.
+- Kipróbálva: `git diff --check` és az hat módosított/új PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. Worktree setup Composer lépése Docker socket jogosultsághiány miatt megállt; PHPUnit/Pint/Larastan nem futott.
+- Következő: a külön PR Docker CI-ja ellenőrizze a queue retryt és S3-archívumot; nincs provider API-hívás.
+
 ### 2026-12-02, Codex, Invoicing Architekt-review döntés egységesítése
 - Készült: a 8. fejezet közvetlen NAV Online Számla-kibocsátó adapterét eltávolítottam, és a már rögzített Architekt-döntéssel egyezően külön `Invoicing.NavReporting` adatszolgáltatási integrációra cseréltem.
 - Kipróbálva: a módosított tervszakasz és az 1. fejezet 2026-12-01-i Architekt-döntése összevetve; nincs kód- vagy külső API-változás.
@@ -51,6 +61,10 @@
 - Kiprobalva: git diff --check; host php -l 8.4.25-on, csak reszleges syntax check; hivatalos Agent XML es query XSD leirasok atnezve.
 - Nem futott: PHPUnit, Pint, relevans Docker CI (address pool kimerult); fixture XSD validacio es live API.
 - Kovetkezo: PHP 8.5 Docker CI zold ellenorzese; addig provider selectability es supportsOperation fail-closed.
+### 2026-12-02, Codex, Invoicing későn elkészülő PDF retry
+- Készült: a PDF-et még nem visszaadó provider-válasz többé nem zárja sikeresen az archiváló jobot; retryzható hibát ad, különösen a Billingo HTTP 202 feldolgozásához. Regressziós teszt készült.
+- Kipróbálva: `git diff --check` és a két módosított PHP-fájl `php -l` ellenőrzése sikeres. PHPUnit/Pint/Larastan nem futott; a PHP 8.5 CI még hátravan.
+- Következő: a PR #65 friss CI-jában igazolni a queue retryt és a teljes PHP/static/frontend ellenőrzéseket.
 
 
 ### 2026-12-02, Codex, Invoicing/Billingo lezárás és átadási napló
