@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, #61 Számlázz PHPUnit CI-hibák
+- Készült: a tesztek a tényleges fail-closed issue viselkedést, a zero VAT-kód lookup nélküli elutasítását és a két mapper-validációs resolver-hívást rögzítik.
+- Kipróbálva: `git diff --check` és `php -l modules/InvoicingSzamlazz/tests/SzamlazzProviderTest.php` sikeres; a PHPUnit nem futott helyben Docker socket jogosultság miatt.
+- Következő: push utáni GitHub CI ellenőrzése; számlakiállító művelet továbbra sem engedélyezett.
+
 ### 2026-12-02, Codex, Számlázz PHPUnit mock típusjelölés
 - Készült: eltávolítottam a `createMock()` eredményére tett hibás `@var VatRateResolver` felülírást; a Larastan így a PHPUnit mock metódusait és a resolver-szerződést egyszerre ellenőrizheti.
 - Kipróbálva: `git diff --check` és `php -l modules/InvoicingSzamlazz/tests/SzamlazzProviderTest.php` sikeres PHP 8.6.0-val. A Larastan javítás utáni eredménye még nincs.

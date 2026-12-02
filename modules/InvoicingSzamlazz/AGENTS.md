@@ -20,6 +20,11 @@ A jelenlegi Invoicing DTO nem tartalmaz teljesítési dátumot, vevői címrész
 
 ## Napló
 
+### 2026-12-02, Codex, Számlázz issue tesztelvárások CI-javítása
+- Készült: a direct issue teszt az adapter szándékos `provider_issue_disabled_until_ci_and_xsd_fixture_pass` eredményét várja; a VAT mapper tesztek az allowlistből kizárt zero kódra nem várnak lookupot, az issue XML tesztek a két validációs lookupot ellenőrzik.
+- Kipróbálva: `git diff --check` és a teszt `php -l` sikeres. PHPUnit/Pint/Docker CI ezen a gépen nem futott.
+- Következő: a push utáni #61 tests és lint eredmény ellenőrzése.
+
 ### 2026-12-02, Codex, Számlázz XML lekérdezések XSD-javítása
 - Készült: a hivatalos XSD alapján javítottam az uncertain XML és PDF lekérdezés gyökérelemét, névterét, mezősorrendjét és közvetlen gyerekeit. A tesztfixture-ek a Számlázz.hu hivatalos XSD-végpontjairól származnak; három mapper-kimenet lokális XSD-validálása tesztbe került. Az issue továbbra is fail-closed.
 - Kipróbálva: `git diff --check` és a módosított PHP-fájlok `php -l` ellenőrzése sikeres. PHPUnit/Pint/Larastan nem futott; CI szükséges.

@@ -67,7 +67,7 @@ final class SzamlazzProviderTest extends TestCase
             $provider->issue($invoice, $this->credentials(), 'operation-123');
             self::fail('Expected unsupported invoice data.');
         } catch (UnsupportedInvoiceData $exception) {
-            self::assertStringContainsString('invoice_dates', $exception->reason);
+            self::assertSame('provider_issue_disabled_until_ci_and_xsd_fixture_pass', $exception->reason);
         }
 
         Http::assertNothingSent();
@@ -77,10 +77,9 @@ final class SzamlazzProviderTest extends TestCase
     {
         Http::fake();
         $resolver = $this->createMock(VatRateResolver::class);
-        $resolver->expects(self::once())
+        $resolver->expects(self::never())
             ->method('find')
-            ->with('HU', 'zero', self::isInstanceOf(CarbonImmutable::class))
-            ->willReturn(new VatRateData('HU', 'zero', 'Zero', 'Zero', 0, CarbonImmutable::parse('2026-01-01')));
+            ->with('HU', 'zero', self::isInstanceOf(CarbonImmutable::class));
         $this->app->instance(VatRateResolver::class, $resolver);
         $invoice = $this->completeInvoice(new InvoiceLineData(1, 'Line', '1', 100, 0, 100, 0, 100, 'piece', 'zero'));
         $mapper = new AgentXmlMapper($resolver);
@@ -97,7 +96,7 @@ final class SzamlazzProviderTest extends TestCase
     public function test_mapper_issue_xml_uses_documented_section_order_and_operation_key(): void
     {
         $resolver = $this->createMock(VatRateResolver::class);
-        $resolver->expects(self::once())
+        $resolver->expects(self::exactly(2))
             ->method('find')
             ->with('HU', 'standard', self::isInstanceOf(CarbonImmutable::class))
             ->willReturn(new VatRateData('HU', 'standard', 'Standard', 'Standard', 2700, CarbonImmutable::parse('2026-01-01')));
@@ -119,7 +118,7 @@ final class SzamlazzProviderTest extends TestCase
     public function test_issue_xml_validates_against_the_official_xsd(): void
     {
         $resolver = $this->createMock(VatRateResolver::class);
-        $resolver->expects(self::once())
+        $resolver->expects(self::exactly(2))
             ->method('find')
             ->with('HU', 'standard', self::isInstanceOf(CarbonImmutable::class))
             ->willReturn(new VatRateData('HU', 'standard', 'Standard', 'Standard', 2700, CarbonImmutable::parse('2026-01-01')));
