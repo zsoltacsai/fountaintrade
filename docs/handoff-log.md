@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Core VAT treatment merge a #62 Billingo ágba
+- Készült: a merge-elt #64 explicit VAT-treatment katalógus, számlasor snapshot és issue guard bekerült a Billingo konfigurációs ágba; a közös napló- és Invoicing AGENTS-ütközések mindkét oldalát megőriztem.
+- Kipróbálva: `git diff --cached --check` és az összes módosult PHP-fájl `php -l` ellenőrzése sikeres; friss CI push után fut.
+- Következő: a friss #62 CI static/lint eredményének ellenőrzése és a tenant VAT-mapping preflight folytatása.
+
 ### 2026-12-02, Codex, Billingo settings UI és inputvalidáció CI-javítás
 - Készült: a settings oldali Inertia hívás a `Inertia\Inertia` facade-ot használja; a partner mapping API explicit tiltja a vevő PII/fingerprint mezőket.
 - Kipróbálva: `git diff --check` és a controller `php -l` sikeres; a korábbi CI #46883360251 1321 tesztet sikeresen, kettőt sikertelenül futtatott, az új CI még hátravan.
@@ -29,6 +34,31 @@
 - Kipr�b�lva: `docker compose run --rm test php artisan test modules/InvoicingBillingo/tests/BillingoConfigurationApiTest.php` nem jutott el a tesztekig: Docker h�l�zat l�trehoz�sa sikertelen, `all predefined address pools have been fully subnetted`. A `git diff --check` �s az el�rhet� PHP syntax ellen�rz�s eredm�ny�t a commit el�tt r�gz�tem.
 - Nincs kipr�b�lva: PHPUnit futtat�s a Docker subnet hiba miatt; provider API h�v�s nem t�rt�nt.
 - K�vetkez�: a PR CI-ben ellen�rizni a jav�t�sokat.
+### 2026-12-02, Codex, Invoicing VAT Larastan javítás
+- Készült: a `DraftInvoices::prepareLines()` PHPDoc-ja most tartalmazza a létrehozott `vat_treatment` kulcsot; a VAT snapshot teszt Core seeder helyett a publikus `VatRateResolver` szerződést mockolja, így nem sérti a modulszabályt.
+- Kipróbálva: `git diff --check` és mindkét érintett PHP-fájl `php -l` ellenőrzése sikeres; PHPUnit/Pint/Larastan nem futott helyben.
+- Következő: a friss PR #64 CI-ban ellenőrizni a static és teszt lépéseket.
+
+### 2026-12-02, Codex, #64 VAT snapshot tesztadat CI-javítás
+- Készült: a round-trip teszt seederrel tölti be az országos ÁFA-katalógust; korábban üres katalógus mellett `Unclassified` treatmentet kapott a `standard` kulcs.
+- Kipróbálva: `git diff --check` és `php -l modules/Invoicing/tests/Invoices/InvoiceManagementTest.php` sikeres; PHPUnit nem futott helyi Docker socket-hozzáférés hiányában.
+- Következő: push utáni PR #64 CI teszt eredménye.
+
+### 2026-12-02, Codex, Core VAT treatment CI-javítás
+- Készült: CI #242 (`46877001877`) static és tests hibák alapján javítva a számlasor VAT treatment snapshot típusleírása és enum összehasonlítása, a migrációteszt ország-előfeltétele, valamint a provider mock tesztek.
+- Kipróbálva: a B16 CI-ban 1319 teszt ment át, 5 bukott; az 5 okát a log azonosította. Larastan 4 hibát jelzett, ezek a módosított VAT treatment szerződés és egy új teszt assertion köré estek. Javítás lokális ellenőrzés alatt; új CI futás szükséges.
+- Következő: a Docker CI újrafuttatása, majd az adapter és a számlakiállítás fail-closed audit folytatása.
+
+### 2026-12-02, Codex, Invoicing Core VAT CI-javítás
+- Készült: a PR #64 CI-ben jelzett Pint import- és teljesen minősített névhibái javítva.
+- Kipróbálva: `git diff --check` és a két módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. Pint és PHPUnit nem futott; GitHub CI szükséges.
+- Következő: a friss #64 CI eredményének ellenőrzése, majd a nyitott PDF-archiválási hibák kezelése.
+
+### 2026-12-02, Codex, Core VAT treatment és számlasor snapshot
+- Készült: Core treatment katalógus és migrációs backfill, számlasor treatment snapshot és mismatch issue guard; regressziós tesztek a migrációra, DB/DTO round-tripre és provider-hívás tiltására.
+- Kipróbálva: `git diff --check` sikeres. PHPUnit, Pint és statikus ellenőrzés még nem futott.
+- Következő: a Docker CI hálózatán célzott tesztek, Pint, Larastan/phpat és teljes CI.
+
 ### 2026-12-02, Codex, Invoicing PDF job Larastan javítás
 - Készült: a `ArchiveInvoicePdf::tenantId()` visszatérési típusa a tényleges `int` értékre szűkítve, mert a PR #65 static jobja két `return.unusedType` hibát jelzett az el nem érhető `null|string` ágak miatt.
 - Kipróbálva: `php -l` és `git diff --check` sikeres; PHPUnit/Pint/Larastan még nem futott a javítás után.
@@ -56,6 +86,11 @@
 - Készült: a tenant settings oldal kezeli a számlatömböt és bankszámlát, a VAT mapping CRUD-ot, valamint a számlánkénti Billingo partner hozzárendelést. A Billingo beállítási link csak akkor jelenik meg az Invoicing oldalon, ha az adapter útvonala be van töltve. Az API JSON-válaszai megmaradtak, az Inertia mentések visszairányítanak.
 - Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres a PHP 8.6.0 hoston; ez nem helyettesíti a PHP 8.5 Docker CI-t. Pint, frontend check és PHPUnit még nincs lefuttatva. Külső Billingo API-hívás nem történt.
 - Következő: a PHP 8.5 self-hosted CI teljes eredménye, szükséges javítások, majd a nyitva maradt issue adapter-mezőleképezés.
+### 2026-12-02, Codex, Invoicing VAT snapshot korrekció
+- Készült: a VAT treatment feloldása most a számladátum szerinti Core-kulcsot használja; a sztornó sorok átveszik az eredeti számlasor kezelését. Regressziós teszt a dátumparaméterre és a sztornó öröklésére.
+- Kipróbálva: `git diff --check` és a két módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. A projekt minimuma PHP 8.5; ez a host ellenőrzés nem helyettesíti a Docker CI-t. PHPUnit/Pint/Larastan még nem futott.
+- Következő: a friss commit teljes CI-ja a self-hosted runneren; hiba esetén javítás, zöld eredménynél a VAT contract PR lezárása és a számlázó adapterek folytatása.
+
 ### 2026-12-02, Codex, Invoicing későn elkészülő PDF retry
 - Készült: a PDF-et még nem visszaadó provider-válasz többé nem zárja sikeresen az archiváló jobot; retryzható hibát ad, különösen a Billingo HTTP 202 feldolgozásához. Regressziós teszt készült.
 - Kipróbálva: `git diff --check` és a két módosított PHP-fájl `php -l` ellenőrzése sikeres. PHPUnit/Pint/Larastan nem futott; a PHP 8.5 CI még hátravan.
@@ -1225,3 +1260,7 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Verified: git diff --check and php -l on controller, tenant concern, and feature test passed. Full Docker CI could not start because Docker reported all predefined address pools fully subnetted.
 - Not run: PHPUnit, Pint, and phpat due Docker network failure. No live Billingo API call.
 - Next: inspect the PR CI for the pushed fix.
+### 2026-12-02, Codex, PR #65 merge és main-szinkron
+- Készült: a PR #65 `ef6af4a4bd10ae7cb85239ff12cc39f5f5ea6a82` merge commitja bekerült a mainbe. A #64 ágat erre a mainre szinkronizáltam; a handoff-, modul- és changelog-bejegyzések konfliktusait egyesítettem, tartalmat nem dobtam el.
+- Kipróbálva: PR #65 GitHub CI run `46892102147` mind a hat jobja és a `CI Gate` sikeres. A B16G314 külön worktree-jében az exact SHA `36ce891e113c5d0125535cd7a2087957c3130a40` `docker compose run --rm ci` parancsa exit code 1-gyel, hálózat létrehozásakor állt meg (`all predefined address pools have been fully subnetted`); Pint/static/tests nem indultak el. A PR #64 merge után `git diff --check` és az érintett PHP-fájlok `php -l` ellenőrzése sikeres.
+- Következő: a szinkronizált #64 ág pusholása és teljes CI ellenőrzése; a #61, #62 és #66 ágak frissítése a merge-elt mainre.

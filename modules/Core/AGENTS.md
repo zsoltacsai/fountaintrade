@@ -1,4 +1,13 @@
+﻿### 2026-12-02, Codex, VAT treatment katalógus
+- Készült: VatTreatment, expand migráció ismert kódok backfilljével, explicit ország+kód seeder mapping és unknown kód teszt.
+- Kipróbálva: git diff --check sikeres; migrációs PHPUnit teszt még nem futott.
+- Következő: Core célzott teszt és statikus ellenőrzés.
+
 # Core modul – ügynöki leírás
+
+### 2026-12-02, Codex, ÁFA-kezelés static CI
+- A PR CI Larastan-találatai alapján a számlasor előkészített tömb PHPDoc-ja kiegészült a `vat_treatment` kulccsal, és a kiállítási validáció az adatbázis stringet `VatTreatment` enumra alakítva hasonlítja. A migration teszt most a külső kulcs szülő országát is előkészíti.
+- A fókuszált CI újrafuttatása még szükséges.
 
 A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak a Core modulra vonatkozik.
 

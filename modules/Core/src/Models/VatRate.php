@@ -6,6 +6,7 @@ namespace FountainTrade\Core\Models;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
+use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $name_hu
  * @property string $name_en
  * @property int $rate_basis_points
+ * @property string $treatment
  * @property CarbonImmutable $valid_from
  * @property CarbonImmutable|null $valid_to
  */
@@ -30,6 +32,7 @@ final class VatRate extends Model
         'name_hu',
         'name_en',
         'rate_basis_points',
+        'treatment',
         'valid_from',
         'valid_to',
     ];
@@ -62,6 +65,7 @@ final class VatRate extends Model
             nameHu: $this->name_hu,
             nameEn: $this->name_en,
             rateBasisPoints: $this->rate_basis_points,
+            treatment: VatTreatment::tryFrom($this->treatment) ?? VatTreatment::Unclassified,
             validFrom: $this->valid_from,
             validTo: $this->valid_to,
         );
