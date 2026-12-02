@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Számlázz issue-válasz feldolgozás előkészítése
+- Készült: adapter-szintű issue útvonal kezeli a Core által előre bizonytalanná foglalt normál számlát, ellenőrzi az operation key formátumát, XML-ben küldi az issue payloadot, és csak igazolt `sikeres=true` + számlaszám esetén ad Issued eredményt. Ismeretlen vagy negatív válasz Uncertain marad. Provider capability, módosítás/sztornó és kiválasztás továbbra is letiltva.
+- Kipróbálva: `php -l` mindkét módosított PHP-fájlon és `git diff --check` sikeres PHP 8.6.0-val. PHPUnit, Pint és Larastan nem futott: vendor nincs, a Docker socket nem hozzáférhető. Nincs élő számlázói API-hívás.
+- Következő: a friss CI-val ellenőrizni a válaszkezelést és XSD-t; preflight-integráció és teljes tesztzöldség előtt provider nem választható.
+
 ### 2026-12-02, Codex, Számlázz CI TypeError javítása
 - Készült: a PR #61 tests job 143606289451 két hibájában a `VatRateData` konstruktor a kötelező `VatTreatment` paramétert kapja a kezdődátum előtt; a teszt fixture-ök `VatTreatment::Standard` értékkel frissültek.
 - Kipróbálva: `php -l modules/InvoicingSzamlazz/tests/SzamlazzProviderTest.php` és `git diff --check` sikeres PHP 8.6.0-val. A PHPUnit és Pint még nem futott a helyi Docker/vendor hiánya miatt.

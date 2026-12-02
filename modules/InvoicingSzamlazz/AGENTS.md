@@ -1,4 +1,9 @@
 # InvoicingSzamlazz modul
+### 2026-12-02, Codex, Számlázz issue-válasz feldolgozás előkészítése
+- Készült: az adapter issue útvonala kizárólag a Core által előre Uncertain állapotba foglalt számlát küldi; az operation key szűrt, a provider válaszából csak sikerjelző és számlaszám alapján állít Issued státuszt. Ismeretlen/negatív válasz Uncertain. A registry capability továbbra is false.
+- Kipróbálva: PHP 8.6.0 `php -l` a provider- és tesztfájlon, valamint `git diff --check` sikeres. PHPUnit/Pint/Larastan nem futott a hiányzó vendor és Docker socket-hozzáférés miatt; élő API nincs.
+- Következő: friss PR CI eredménye, majd a preflight és registry engedélyezési feltétel közös lezárása.
+
 ### 2026-12-02, Codex, `VatRateData` CI fixture javítása
 - Készült: a két XSD/issue mapper teszt a kötelező `VatTreatment::Standard` argumentumot a dátum előtt adja át a `VatRateData` konstruktorának.
 - Kipróbálva: `php -l` és `git diff --check` sikeres; PHPUnit és Pint nem futott helyben.
