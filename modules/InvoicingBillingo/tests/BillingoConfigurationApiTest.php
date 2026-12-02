@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingBillingo\Tests;
 
+use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
-use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\InvoicingBillingo\Tests\Concerns\InteractsWithBillingoTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -66,8 +66,8 @@ final class BillingoConfigurationApiTest extends TestCase
     {
         [$tenantA, $managerA] = $this->tenantWithMember(SystemRole::Manager);
         [$tenantB, $managerB] = $this->tenantWithMember(SystemRole::Manager);
-        $invoiceA = $this->createInvoice($tenantA);
-        $invoiceB = $this->createInvoice($tenantB);
+        $invoiceA = $this->createInvoice($tenantA, $managerA);
+        $invoiceB = $this->createInvoice($tenantB, $managerB);
 
         $this->actAsTenant($tenantB);
         $this->actingAs($managerB)->putJson(route('invoicing.billingo.partners.save', ['invoiceId' => $invoiceB]), ['partner_id' => '202'])->assertOk();
@@ -87,7 +87,7 @@ final class BillingoConfigurationApiTest extends TestCase
     public function test_partner_api_rejects_unknown_invoices_accountants_invalid_ids_and_buyer_data(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
-        $invoiceId = $this->createInvoice($tenantId);
+        $invoiceId = $this->createInvoice($tenantId, $manager);
         $this->actAsTenant($tenantId);
         $this->actingAs($manager)->getJson(route('invoicing.billingo.partners.show', ['invoiceId' => 999999]))->assertNotFound();
         $this->actingAs($manager)->putJson(route('invoicing.billingo.partners.save', ['invoiceId' => 999999]), ['partner_id' => '123'])->assertNotFound();
@@ -99,23 +99,20 @@ final class BillingoConfigurationApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors(['buyer_name', 'buyer_tax_number', 'buyer_fingerprint']);
 
         [$accountantTenant, $accountant] = $this->tenantWithMember(SystemRole::Accountant);
-        $accountantInvoiceId = $this->createInvoice($accountantTenant);
         $this->actAsTenant($accountantTenant);
+        $accountantInvoiceId = 1;
         $this->actingAs($accountant)->getJson(route('invoicing.billingo.partners.show', ['invoiceId' => $accountantInvoiceId]))->assertForbidden();
         $this->actingAs($accountant)->putJson(route('invoicing.billingo.partners.save', ['invoiceId' => $accountantInvoiceId]), ['partner_id' => '123'])->assertForbidden();
         $this->actingAs($accountant)->deleteJson(route('invoicing.billingo.partners.delete', ['invoiceId' => $accountantInvoiceId]))->assertForbidden();
     }
 
-    private function createInvoice(int $tenantId): int
+    private function createInvoice(int $tenantId, User $user): int
     {
-        return (int) Invoice::query()->create(array_merge($this->invoicePayload(), [
-            'tenant_id' => $tenantId,
-            'status' => 'draft',
-            'currency_code' => 'HUF',
-            'net_total' => 1000,
-            'vat_total' => 270,
-            'gross_total' => 1270,
-        ]))->getKey();
+        $this->actAsTenant($tenantId);
+        $response = $this->actingAs($user)->postJson(route('invoicing.store'), $this->invoicePayload());
+        $response->assertCreated();
+
+        return (int) $response->json('invoice.id');
     }
 
     public function test_vat_mapping_crud_is_authorized_validated_and_tenant_scoped(): void

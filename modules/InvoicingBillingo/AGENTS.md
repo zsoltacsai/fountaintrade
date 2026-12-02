@@ -63,3 +63,9 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 - Készült: Billingo API v3 olvasó/egyeztető adapter és fail-closed kiállítási határ.
 - Kipróbálva: hivatalos OpenAPI 3.0.15 mező- és végpontellenőrzés. Kódteszt és Docker CI még nincs.
 - Következő: B16-on teljes CI, majd a nyitott Invoicing-szerződés áttekintése.
+
+### 2026-12-02, Codex, CI #227 fix
+- Changes: fixed controller import and constructor formatting; partner API feature setup creates invoices through the Invoicing JSON endpoint, avoiding direct cross-module model use and missing tenant context.
+- Verified: diff check and PHP syntax checks passed for the controller, tenant concern, and feature test. Docker CI could not start because all predefined Docker address pools are subnetted.
+- Not run: PHPUnit, Pint, and phpat because Docker could not create its network. No live Billingo API call.
+- Next: inspect PR CI for this fix.

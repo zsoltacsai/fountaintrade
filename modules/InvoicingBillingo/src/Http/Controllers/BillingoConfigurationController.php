@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingBillingo\Http\Controllers;
 
-use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceDirectory;
+use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 final readonly class BillingoConfigurationController
 {
-    public function __construct(private BillingoTenantMappingDirectory $directory, private InvoiceDirectory $invoices) {}
+    public function __construct(
+        private BillingoTenantMappingDirectory $directory,
+        private InvoiceDirectory $invoices,
+    ) {
+    }
 
     public function partner(int $invoiceId): JsonResponse
     {
