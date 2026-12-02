@@ -4,20 +4,29 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingBillingo\Providers;
 
+use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Vat\VatRateResolver;
+use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderPreflight;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingBillingo\Client\BillingoApiException;
 use FountainTrade\InvoicingBillingo\Client\BillingoClient;
+use FountainTrade\InvoicingBillingo\Services\BillingoDocumentMapper;
 use LogicException;
 
-final readonly class BillingoInvoiceProvider implements InvoiceProvider
+final readonly class BillingoInvoiceProvider implements InvoiceProvider, InvoiceProviderPreflight
 {
-    public function __construct(private BillingoClient $client) {}
+    public function __construct(
+        private BillingoClient $client,
+        private BillingoDocumentMapper $mapper,
+        private VatRateResolver $vatRates,
+    ) {}
 
     public function code(): string
     {
@@ -36,17 +45,7 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider
 
     public function issue(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
-        $this->assertCredentials($credentials);
-
-        throw new UnsupportedInvoiceData([
-            'partner_id',
-            'block_id',
-            'fulfillment_date',
-            'due_date',
-            'payment_method',
-            'language',
-            'line_unit',
-        ]);
+        throw new UnsupportedInvoiceData(['provider_issue_disabled_until_invoice_date_and_seller_snapshot_are_supported']);
     }
 
     public function enqueue(InvoiceData $invoice, InvoiceOperation $operation, string $operationKey): void
@@ -57,6 +56,55 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider
     public function supportsOperation(InvoiceOperation $operation): bool
     {
         return false;
+    }
+
+    public function isLocallyReady(
+        InvoiceData $invoice,
+        InvoiceOperation $operation,
+        ?InvoiceData $original,
+        InvoiceProviderCredentials $credentials,
+    ): bool {
+        if (
+            $operation !== InvoiceOperation::Issue
+            || $original !== null
+            || $invoice->status !== InvoiceStatus::Draft
+            || $invoice->type !== InvoiceType::Normal
+            || ($invoice->providerCode !== null && $invoice->providerCode !== $this->code())
+            || $credentials->providerCode !== $this->code()
+            || $invoice->seller === null
+            || $invoice->invoiceDate === null
+        ) {
+            return false;
+        }
+
+        try {
+            if ($this->apiKey($credentials) === '') {
+                return false;
+            }
+
+            foreach ($invoice->lines as $line) {
+                if ($line->vatRateCode === null) {
+                    return false;
+                }
+
+                $rate = $this->vatRates->find($invoice->seller->countryCode, $line->vatRateCode, $invoice->invoiceDate);
+
+                if (
+                    $rate === null
+                    || $rate->rateBasisPoints !== $line->vatRateBasisPoints
+                    || $rate->treatment === VatTreatment::Unclassified
+                    || $rate->treatment !== $line->vatTreatment
+                ) {
+                    return false;
+                }
+            }
+
+            $this->mapper->validateDraft($invoice);
+
+            return true;
+        } catch (UnsupportedInvoiceData|\RuntimeException) {
+            return false;
+        }
     }
 
     public function requestModification(InvoiceData $invoice, InvoiceData $original, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
@@ -113,7 +161,13 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider
             return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'document_type_mismatch');
         }
 
-        return new InvoiceProviderResult(InvoiceStatus::Issued, (string) $id, $number);
+        $invoiceDate = $this->parseInvoiceDate($document['invoice_date'] ?? null);
+
+        if ($invoiceDate === null) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'invalid_invoice_date');
+        }
+
+        return new InvoiceProviderResult(InvoiceStatus::Issued, (string) $id, $number, invoiceDate: $invoiceDate);
     }
 
     public function testConnection(InvoiceProviderCredentials $credentials): bool
@@ -186,6 +240,22 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider
         }
 
         return $apiKey;
+    }
+
+    private function parseInvoiceDate(mixed $value): ?CarbonImmutable
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        $errors = \DateTimeImmutable::getLastErrors();
+
+        if ($date === false || $date->format('Y-m-d') !== $value || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))) {
+            return null;
+        }
+
+        return CarbonImmutable::instance($date);
     }
 
     private function assertOriginalProviderInvoice(InvoiceData $invoice, InvoiceData $original): void

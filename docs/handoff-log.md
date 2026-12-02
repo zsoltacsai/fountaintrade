@@ -1,3 +1,47 @@
+### 2026-12-02, Codex, Billingo ág main-szinkron a #61 merge után
+- Készült: a PR #67 tiszta worktree-jébe beolvasztottam az aktuális `origin/main` (`2d33e4f`) változásait, köztük a már merge-elt #61 Számlázz adaptert. A kézi ütközés a közös átadási naplóban és Invoicing `AGENTS.md`-ben volt; mindkét ág bejegyzéseit megtartottam. Az importált hivatalos XSD fixture-ökből eltávolítottam a záró whitespace-t.
+- Kipróbálva: a merge-elt fájlokra `git diff --cached --check` sikeres. A #61 GitHub CI-ja 7/7, a #67 korábbi SHA-jának CI-ja 7/7 zöld; a #67 új main-szinkron utáni GitHub CI még szükséges. A lokális #67 CI a merge közben indult, ezért nem tekintem az új állapot teljes ellenőrzésének.
+- Következő: a szinkron commit pusholása, majd a friss #67 CI megvárása és csak zöld `CI Gate` után merge.
+
+### 2026-12-02, Codex, Billingo reconcile provider-dátum
+- Készült: a reconcile a hivatalos Billingo `Document.invoice_date` mezőből olvassa a keltezést; csak ISO `Y-m-d` dátum és egyező számlatípus mellett zár `Issued` státuszba. Hiányzó/érvénytelen dátumnál az állapot `Uncertain` marad.
+- Kipróbálva: PHP 8.5 Dockerben Pint 2 fájlon sikeres; PHP syntax sikeres; célzott PHPUnit 14 teszt / 55 assertion zöld MariaDB 12.3.3 tesztadatbázison; célzott Larastan 0 hiba; `git diff --check` sikeres. Élő Billingo API-hívás nem történt.
+- Következő: a friss javítás pusholása PR #67-re, majd az új teljes CI megvárása; Billingo issuance továbbra is fail-closed.
+
+### 2026-12-02, Codex, #67 main-szinkron és provider invoice date
+- Készült: a PR #67 Billingo ágába integráltam az aktuális `main` változásait; a handoffnapló ütközésénél mindkét ág bejegyzése megmaradt. A közös provider eredményszerződés immár opcionálisan tárolja a szolgáltató által igazolt számladátumot.
+- Kipróbálva: `git diff --cached --check`, a módosított 5 PHP-fájl célzott Pint- és `php -l` ellenőrzése sikeres PHP 8.5 Dockerben. Teljes GitHub CI még szükséges.
+- Korlát: Billingo issue, provider kiválasztás, módosítás és sztornó fail-closed marad, mert az API nem tudja előre igazolni a szükséges számladátumot és teljes eladói snapshotot.
+- Következő: a merge commit pusholása és új CI megvárása.
+
+### 2026-12-02, Codex, Billingo Pint lint javítás
+- Készült: a PR #67 lint futásában jelzett két Pint-formázási hiba javítva: a provider osztályzárásánál fölösleges üres sor törölve, a mapper importjai rendezve és a `continue` elé előírt üres sor bekerült. A Billingo issuance, provider selection, módosítás és sztornó továbbra is fail-closed.
+- Kipróbálva: PHP 8.5 Docker-konténerben a két érintett fájl célzott `pint --test` ellenőrzése sikeres; mindkét fájl PHP szintaxisellenőrzése, `git diff --check` sikeres. Teljes CI és élő API nem futott.
+- Következő: push után PR #67 lint- és kötelező `CI Gate` eredményt megvárni; kiállítás engedélyezése továbbra is blokkolt a hiányzó Core számladátum és eladó-snapshot támogatás miatt.
+
+### 2026-12-02, Codex, Billingo dokumentummapper regressziós teszt
+- Készült: célzott teszt ellenőrzi, hogy a mapper az explicit tenant mappingeket használja a partnerhez, számlatömbhöz, bankszámlához és VAT-kódhoz, az operation key-t adja át, és nem állít elő nem támogatott `invoice_date` mezőt. Az issue útvonal továbbra is fail-closed, külső HTTP nélkül.
+- Kipróbálva: `php -l` és `git diff --check` sikeres PHP 8.6 alatt. PHPUnit/Pint/Larastan nem futott; élő Billingo API-hívás nem történt.
+- Következő: a regressziós teszt CI-futtatása PR #67-en; az issuance engedélyezése továbbra is blokkolt a számladátum és seller snapshot API-korlátai miatt.
+
+### 2026-12-02, Codex, Billingo preflight és friss main integráció
+- Készült: a közvetlen Billingo `issue()` fail-closed, külső GET/POST nem indulhat; a tenant-mappingeken alapuló helyi mapper és Core VAT preflight előkészítve, tenant-scoped service életciklussal. A `main` (`46584e0`) merge commitja `e79f842`, csak a handoffnaplóban kellett mindkét ág bejegyzéseit megőrizni.
+- Korlát: a hivatalos `DocumentInsert` nem ad `invoice_date` bemenetet, ezért a provider kiválasztása és issue capability false marad.
+- Kipróbálva: `php -l` 7 PHP-fájlon, `git show --check` a fejlesztői commiton sikeres. PHPUnit/Pint/Larastan nem futott; élő API-hívás nincs.
+- Következő: a külön Billingo PR megnyitása és teljes CI; a kiállítás feloldásához előbb számladátum-contract szükséges.
+
+### 2026-12-02, Codex, Billingo közvetlen kiállítási kapu
+- Készült: a korábban előkészített Billingo `issue()` közvetlenül küldhetett GET/POST kérést, noha a provider capability és a kiválaszthatóság false. A metódus most azonnal fail-closed kivételt ad, az el nem érhető seller/partner ellenőrző hívások és a POST kliens metódus törölve; a teszt tiltást és nulla HTTP-kérést vár.
+- Korlát: az API hivatalos `DocumentInsert` sémája nem tartalmaz `invoice_date` bemeneti mezőt, ezért a szerződés és a szolgáltatói dátum nem egyeztethető össze biztonságosan.
+- Kipróbálva: `php -l` hét módosított PHP-fájlon, `git diff --check` és `git diff --cached --check` sikeres PHP 8.6.0-val. PHPUnit, Pint és Larastan nem futott; élő Billingo API-hívás nem történt.
+- Következő: a friss `main` integrálása, majd külön PR teljes CI-val; a Billingo issue capability marad false.
+
+### 2026-12-02, Codex, Billingo helyi issue preflight
+- Készült: a külön Billingo issue worktree módosításai átkerültek a friss #66 preflight-alapra, a kézi naplókonfliktus mindkét bejegyzése megmaradt. A normál `DocumentInsert` mapper mellett a provider most a Core dátum szerinti VAT treatmentet és a tenant mappingeket ellenőrzi a számlafoglalás előtt, hálózati hívás nélkül. A tenant-contextet hordozó mapper, directory és provider scoped életciklusra váltott. A `supportsOperation()` és adapter-regisztráció változatlanul kikapcsolt.
+- Korlát: a [Billingo hivatalos OpenAPI 3.0.15](https://api.swaggerhub.com/apis/Billingo/Billingo/3.0.15/swagger.json) `DocumentInsert` sémájában nincs `invoice_date` kérésmező, és a `GET /organization` csak az adószámot adja vissza; így a számladátumot és a teljes eladó-pillanatképet nem lehet előre igazolni. Az issue kapu emiatt fail-closed marad. Deviza továbbra is fail-closed a Core árfolyam snapshot hiánya miatt.
+- Kipróbálva: `git diff --check` és a hét érintett PHP-fájl `php -l` sikeres PHP 8.6.0-val. PHP 8.5 Docker CI, Pint, Larastan és PHPUnit még nem futott; élő Billingo API-hívás nem történt.
+- Következő: a B16-on friss worktree-ben teljes `docker compose run --rm ci`; utána a dátumkorlát és a provider dispatch döntése, majd PR.
+
 ### 2026-12-02, Codex, Számlázz hivatalos reconciliation XML
 - Készült: a reconcile parser most a hivatalos `szamla/alap` választ kezeli, a normál/helyesbítő/sztornó dokumentumtípus egyezését és az ISO számladátumot ellenőrzi. Csak egyező típusú, érvényes dátumú számla zárható `Issued` státuszba; eltérő vagy hibás válasz `Uncertain` marad. A két teszt notice-t adó üres PHPUnit mock stubra váltott.
 - Kipróbálva: PHP 8.5 Dockerben Pint 2 fájlon sikeres; célzott PHPUnit 15 teszt / 57 assertion zöld notice nélkül; célzott Larastan 0 hiba; `php -l` és `git diff --check` sikeres. Nincs élő provider API-hívás.
@@ -82,6 +126,7 @@
 - Készült: a DOM XML-mapper típusleírása és védekező típusellenőrzése pontosítva; a VatRateResolver tesztduplái PHPUnit-mockra cserélve; a DOMNodeList callback típusa javítva; a Pint által jelzett import- és try/catch-formázás rendezve. A provider műveletek továbbra is fail-closed állapotúak.
 - Kipróbálva: `git diff --check` és mindkét módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. PHPUnit, Pint és Larastan helyben nem futott; GitHub CI szükséges.
 - Következő: a friss #61 CI eredményének ellenőrzése.
+
 ### 2026-12-02, Codex, provider által igazolt számladátum szerződés
 - Készült: az `InvoiceProviderResult` opcionális `invoiceDate` mezőt kapott; a szinkron issue és az aszinkron eredményrögzítő sikeres, teljes provider-eredménynél menti a ténylegesen visszaadott dátumot. Bizonytalan/hiányos eredmény nem módosítja a korábban rögzített dátumot. Regressziós teszt lefedi az aszinkron rögzítést és a szinkron issue választ.
 - Kipróbálva: az öt módosított PHP-fájl `php -l` és `git diff --check` sikeres PHP 8.6 alatt. PHPUnit/Pint/Larastan nem futott: a helyi Docker démon socketje elérhető, de a felhasználó nem jogosult rá; `docker ps` permission denied. Éles provider-hívás nem történt.
@@ -111,6 +156,12 @@
 - Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres. A `bash scripts/worktree-setup.sh` az `.env` létrehozása után Composer telepítésnél elakadt, mert a Docker socket nem érhető el; PHPUnit és CI nem futott.
 - Nincs kipróbálva: a valódi Billingo és Számlázz mapping-előkészítés, élő API.
 - Következő: célzott teszt/CI, majd a két adapter preflight megvalósítása; kiállítás továbbra is letiltott.
+
+### 2026-12-02, Codex, Billingo normál számlakérés leképezése
+- Készült: külön, a #62 Billingo tenant mapping ágára épülő worktree-ben létrejött a Billingo `DocumentInsert` mapper és POST kliens. A kiállítás a tenant beállításából veszi a számlatömböt és bankszámlát, a snapshot HMAC alapján kiválasztott partnerre, explicit VAT mappingra és operation-key `vendor_id`-re támaszkodik. A partner adatait a POST előtt Billingo API GET-tel összeveti a vevő snapshotjával. A provider selection/capability továbbra is ki van kapcsolva; módosítás/sztornó nem változott. Devizás issue a hiányzó Core árfolyam-snapshot miatt fail-closed (csak HUF). A natív provider ID konverzió túlcsordulása is elutasításra kerül.
+- Kipróbálva: `php -l` a hét módosított PHP-fájlon, `git diff --check` sikeres PHP 8.6.0-val. PHPUnit/Pint/Larastan nem futott: vendor nincs és a helyi Docker socket nem hozzáférhető. Nincs Billingo API-hívás.
+- Következő: a konfigurációs PR (#62) és provider preflight PR (#66) CI/merge állapotát ellenőrizni; az issue útvonal CI-val ellenőrizendő, és preflight bekötés előtt nem engedélyezhető.
+
 ### 2026-12-02, Codex, Core VAT treatment merge a #62 Billingo ágba
 - Készült: a merge-elt #64 explicit VAT-treatment katalógus, számlasor snapshot és issue guard bekerült a Billingo konfigurációs ágba; a közös napló- és Invoicing AGENTS-ütközések mindkét oldalát megőriztem.
 - Kipróbálva: `git diff --cached --check` és az összes módosult PHP-fájl `php -l` ellenőrzése sikeres; friss CI push után fut.
@@ -147,6 +198,7 @@
 - Kipr�b�lva: `docker compose run --rm test php artisan test modules/InvoicingBillingo/tests/BillingoConfigurationApiTest.php` nem jutott el a tesztekig: Docker h�l�zat l�trehoz�sa sikertelen, `all predefined address pools have been fully subnetted`. A `git diff --check` �s az el�rhet� PHP syntax ellen�rz�s eredm�ny�t a commit el�tt r�gz�tem.
 - Nincs kipr�b�lva: PHPUnit futtat�s a Docker subnet hiba miatt; provider API h�v�s nem t�rt�nt.
 - K�vetkez�: a PR CI-ben ellen�rizni a jav�t�sokat.
+
 ### 2026-12-02, Codex, Invoicing VAT Larastan javítás
 - Készült: a `DraftInvoices::prepareLines()` PHPDoc-ja most tartalmazza a létrehozott `vat_treatment` kulcsot; a VAT snapshot teszt Core seeder helyett a publikus `VatRateResolver` szerződést mockolja, így nem sérti a modulszabályt.
 - Kipróbálva: `git diff --check` és mindkét érintett PHP-fájl `php -l` ellenőrzése sikeres; PHPUnit/Pint/Larastan nem futott helyben.
@@ -231,10 +283,12 @@
 - Készült: a Larastan által jelzett két duplikált `InvoiceData` named argument eltávolítva, és a tesztben a nullable preflight snapshot explicit típusellenőrzéssel szűkítve. Provider-működés nem változott.
 - Kipróbálva: `git diff --check` és mindkét módosított PHP-fájl `php -l` ellenőrzése sikeres; a korábbi CI static job négy diagnosztikával bukott.
 - Következő: commit/push után a friss #66 CI ellenőrzése.
+
 ### 2026-12-02, Codex, Billingo tenant konfigurációs felület
 - Készült: a tenant settings oldal kezeli a számlatömböt és bankszámlát, a VAT mapping CRUD-ot, valamint a számlánkénti Billingo partner hozzárendelést. A Billingo beállítási link csak akkor jelenik meg az Invoicing oldalon, ha az adapter útvonala be van töltve. Az API JSON-válaszai megmaradtak, az Inertia mentések visszairányítanak.
 - Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres a PHP 8.6.0 hoston; ez nem helyettesíti a PHP 8.5 Docker CI-t. Pint, frontend check és PHPUnit még nincs lefuttatva. Külső Billingo API-hívás nem történt.
 - Következő: a PHP 8.5 self-hosted CI teljes eredménye, szükséges javítások, majd a nyitva maradt issue adapter-mezőleképezés.
+
 ### 2026-12-02, Codex, Invoicing VAT snapshot korrekció
 - Készült: a VAT treatment feloldása most a számladátum szerinti Core-kulcsot használja; a sztornó sorok átveszik az eredeti számlasor kezelését. Regressziós teszt a dátumparaméterre és a sztornó öröklésére.
 - Kipróbálva: `git diff --check` és a két módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. A projekt minimuma PHP 8.5; ez a host ellenőrzés nem helyettesíti a Docker CI-t. PHPUnit/Pint/Larastan még nem futott.
@@ -751,6 +805,7 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - A **belső projektnév változatlanul FountainTrade**: tár, Composer-csomagok, `FountainTrade\` névterek, modulok, fájlnevek, belső dokumentáció.
 - Frissítve: `AGENTS.md` „Névhasználat”, `docs/website-brief.md`. Kód, migráció és felületi szöveg nem érintett.
 - Következő: a Website (marketing) szál a Vendolum névvel dolgozik; az e-mail-címek (`@vendolum.com`) a postafiók elkészültekor jönnek.
+
 ### 2026-11-29, Claude, Website: FountainDesk név és a brief vizuális iránya
 - Előzmény: a `main`-re került a FountainDesk-döntés (PR #30) és a brief „Vizuális irány” szakasza (PR #29); a `feature/website-landing` ágba beolvasztva, a napló ütközése feloldva (mindkét bejegyzés megmaradt).
 - Készült:
@@ -769,6 +824,7 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Rögzítve az `AGENTS.md` új „Névhasználat” szakaszában és a `docs/website-brief.md`-ben (a marketing oldal szövegei a FountainDesk nevet használják).
 - Kód és migráció nem változott; a felhasználói felület jelenlegi szövegei még nem tartalmaznak terméknevet, ezért átírás nem kellett.
 - Következő: a Website (marketing) szál a FountainDesk névvel dolgozik tovább; az e-mail-címek (`@fountaindesk.com`) később, a postafiók elkészültekor.
+
 ### 2026-11-29, Claude, Website: a landing page újratervezése a tulajdonos mintája alapján
 - Kérés: Zsolt egy admin-dashboard mintát csatolt (mélyzöld oldalsáv, lime kiemelés, világosszürke háttér, nagy lekerekítésű fehér kártyák, pill-gombok); a vizuális nyelvet vettem át a landing oldalra, a minta márkáját és tartalmát nem.
 - Készült:
@@ -1389,6 +1445,7 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Eltérés, döntést kér: a hivatalos `minio/minio` image már nem érhető el (Docker Hub, quay.io); helyette a közösségi `pgsty/minio` fork rögzített verziója fut. Az S3-meghajtó csomagja (`league/flysystem-aws-s3-v3`) még nincs telepítve, a `FILESYSTEM_DISK` `local`.
 - Nem készült (nem volt feladat): 0.4 (Boost, skillek), 0.6 (CI), 0.7–0.14; bérlőkezelés, jogosultság, további modulok.
 - Következő: 0.6 CI (Pint, Larastan, tesztek, architektúra-teszt a modulhatárra), majd az 1. szakasz Core-feladatai.
+
 ### 2026-12-02, Codex, Invoicing CI és adapter merge
 - Készült: külön Core PR #57 javítja a feature flag lista tesztjeinek változó táblázatszélesség-függését, és azt is ellenőrzi, hogy invalid scope nem jelenik meg. A Számlázz.hu adapter PR #55 a teljes CI zöld eredménye után merge-ölve lett: `ca2b847b64a9b1e5c61bc24e0c34bee644e4cd81`; adaptere fail-closed és nem választható ki.
 - Készült: a #56 PR static CI hibái után a kérésnormalizáló megtartja az elhagyott mezők hiányát, így a módosító számla az eredeti üzleti dátumokat örökli. Javultak a PHPStan input-shape típusok, és az Invoicing teszt Core seeder helyett Core `VatRateResolver` szerződést mockol.
@@ -1398,15 +1455,18 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Keszult: az `AgentXmlMapper` negy `! ` operator spacing hibaja javitva `!` alakra. A `SzamlazzProviderTest.php` jelenlegi `new` kifejezesei mind argumentumlistat tartalmaznak, beleertve az ures `new \\DOMDocument()` hivasokat; a `new_with_parentheses` CI jelzes helyi forrasban nem reprodukalhato, ezen nem tortent modositas.
 - Kiprobalva: `php -l` mindket fajlon; `git diff --check`. Pint nem futott: Docker daemon subnet pool hibaja; helyi Pint binaris/vendor/bin/pint nem erheto el.
 - Kovetkezo: push utani CI Pint eredmenye tisztazza a `new_with_parentheses` jelzest.
+
 ### 2026-12-02, Codex, Szamlazz issue fail-closed sorrend
 - Keszult: a provider `issue()` azonnal a `provider_issue_disabled_until_ci_and_xsd_fixture_pass` hibaval leall; a mapper validacio es HTTP elott. A provider tovabbra sem tamogatott.
 - Kiprobalva: `php -l` a provider fajlon es `git diff --check` sikeres. A fokusz PHPUnit nem indult el: Docker compose halozatot nem tudott letrehozni (`all predefined address pools have been fully subnetted`).
 - Kovetkezo: push utani CI a fokusz tesztet es teljes tesztkeszletet ellenorizze; nincs szamlazz.hu API-hivas.
 - Következő: a #56 és #57 ágat mainre hozni, a konfliktusokat naplóadat-vesztés nélkül rendezni, megvárni a zöld CI-t; utána #54/#56/#57 merge-biztonságot újraellenőrizni és befejezni.
+
 ### 2026-12-02, Codex, Billingo settings API
 - Készült: a #60 mapping persistence fölé külön `feature/invoicing-billingo-config-api` branch-en tenant settings GET/PUT API `invoicing.invoices.manage` jogosultsággal, provider ID validációval, valamint unauthorized/tenant izoláció tesztekkel. Partner/VAT CRUD még nyitott.
 - Kipróbálva: `git diff --check`; Docker PHPUnit nem indult, Docker network subnet pool kimerült. Host hálózati beállítás nem módosult.
 - Következő: tesztek futtatása, partner/VAT endpointok, commit és draft PR.
+
 ### 2026-12-02, Codex, Billingo VAT mapping API
 - Készült: a #62 branchen VAT mapping GET/POST/DELETE API készült, a directory list/map/delete műveleteivel, manage jogosultsággal, validációval és tenant/auth tesztekkel. Partner mapping nyitott: nyers buyer adatot/fingerprintet nem fogad el; szerveroldali tenant invoice lookup szükséges.
 - Kipróbálva: `git diff --check` és az érintett négy PHP-fájl `php -l` ellenőrzése sikeres. PHPUnit Docker hálózat létrehozásánál elbukott: Docker `all predefined address pools have been fully subnetted`.
@@ -1417,6 +1477,7 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Verified: git diff --check and php -l on controller, tenant concern, and feature test passed. Full Docker CI could not start because Docker reported all predefined address pools fully subnetted.
 - Not run: PHPUnit, Pint, and phpat due Docker network failure. No live Billingo API call.
 - Next: inspect the PR CI for the pushed fix.
+
 ### 2026-12-02, Codex, PR #65 merge és main-szinkron
 - Készült: a PR #65 `ef6af4a4bd10ae7cb85239ff12cc39f5f5ea6a82` merge commitja bekerült a mainbe. A #64 ágat erre a mainre szinkronizáltam; a handoff-, modul- és changelog-bejegyzések konfliktusait egyesítettem, tartalmat nem dobtam el.
 - Kipróbálva: PR #65 GitHub CI run `46892102147` mind a hat jobja és a `CI Gate` sikeres. A B16G314 külön worktree-jében az exact SHA `36ce891e113c5d0125535cd7a2087957c3130a40` `docker compose run --rm ci` parancsa exit code 1-gyel, hálózat létrehozásakor állt meg (`all predefined address pools have been fully subnetted`); Pint/static/tests nem indultak el. A PR #64 merge után `git diff --check` és az érintett PHP-fájlok `php -l` ellenőrzése sikeres.

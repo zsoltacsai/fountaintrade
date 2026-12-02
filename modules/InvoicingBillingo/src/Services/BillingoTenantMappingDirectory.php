@@ -152,7 +152,10 @@ final readonly class BillingoTenantMappingDirectory
 
     private function assertProviderId(string $id): void
     {
-        if (preg_match('/^[1-9][0-9]{0,18}$/D', $id) !== 1) {
+        if (
+            preg_match('/^[1-9][0-9]{0,18}$/D', $id) !== 1
+            || filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false
+        ) {
             throw new InvalidArgumentException('Invalid Billingo provider ID.');
         }
     }
