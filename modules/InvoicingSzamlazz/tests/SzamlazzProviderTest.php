@@ -5,13 +5,20 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingSzamlazz\Tests;
 
 use FountainTrade\Invoicing\Contracts\InvoiceData;
+use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
+use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\Core\Contracts\Vat\VatRateData;
+use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\InvoicingSzamlazz\Exceptions\UnsupportedInvoiceData;
 use FountainTrade\InvoicingSzamlazz\Providers\SzamlazzInvoiceProvider;
+use FountainTrade\InvoicingSzamlazz\Services\AgentXmlMapper;
 use Illuminate\Support\Facades\Http;
+use Carbon\CarbonImmutable;
+use Mockery;
 use Tests\TestCase;
 
 final class SzamlazzProviderTest extends TestCase
@@ -25,7 +32,7 @@ final class SzamlazzProviderTest extends TestCase
         $result = $provider->reconcile($invoice, $this->credentials(), 'operation-123');
 
         self::assertSame(InvoiceStatus::Issued, $result->status);
-        Http::assertSent(fn ($request): bool => str_contains($request->body(), 'action-szamla_agent_xml') && str_contains($request->body(), 'V-1') && str_contains($request->body(), 'operation-123'));
+        Http::assertSent(fn ($request): bool => str_contains($request->body(), 'action-szamla_agent_xml') && str_contains($request->body(), 'V-1') && str_contains($request->body(), 'operation-123') && ! str_contains($request->body(), 'action-xmlagentxmlfile'));
     }
 
     public function test_uncertain_reconciliation_uses_the_external_operation_key_before_invoice_number_is_known(): void
@@ -38,7 +45,7 @@ final class SzamlazzProviderTest extends TestCase
 
         self::assertSame(InvoiceStatus::Issued, $result->status);
         self::assertSame('V-2', $result->invoiceNumber);
-        Http::assertSent(fn ($request): bool => str_contains($request->body(), 'szamlaKulsoAzon') && str_contains($request->body(), 'operation-456'));
+        Http::assertSent(fn ($request): bool => str_contains($request->body(), 'action-szamla_agent_xml') && str_contains($request->body(), 'szamlaKulsoAzon') && str_contains($request->body(), 'operation-456') && ! str_contains($request->body(), 'action-xmlagentxmlfile'));
     }
 
     public function test_issue_fails_closed_before_network_when_core_does_not_supply_required_agent_fields(): void
@@ -55,6 +62,66 @@ final class SzamlazzProviderTest extends TestCase
         }
 
         Http::assertNothingSent();
+    }
+
+    public function test_normal_issue_maps_validated_hungarian_invoice_and_operation_key(): void
+    {
+        Http::fake(['www.szamlazz.hu/*' => Http::response('<valasz><sikeres>true</sikeres><szamlaszam>V-99</szamlaszam></valasz>')]);
+        $resolver = Mockery::mock(VatRateResolver::class);
+        $resolver->shouldReceive('find')->with('HU', 'standard', Mockery::type(CarbonImmutable::class))->andReturn(new VatRateData('HU', 'standard', 'Standard', 'Standard', 2700, CarbonImmutable::parse('2026-01-01')));
+        $this->app->instance(VatRateResolver::class, $resolver);
+        $provider = app(SzamlazzInvoiceProvider::class);
+        $result = $provider->issue($this->completeInvoice(), $this->credentials(), 'operation-issue-99');
+
+        self::assertSame(InvoiceStatus::Issued, $result->status);
+        self::assertSame('V-99', $result->invoiceNumber);
+        self::assertTrue($provider->supportsOperation(InvoiceOperation::Issue));
+        self::assertFalse($provider->supportsOperation(InvoiceOperation::Modification));
+        self::assertFalse($provider->supportsOperation(InvoiceOperation::Storno));
+        Http::assertSent(fn ($request): bool => str_contains($request->body(), 'action-xmlagentxmlfile') && str_contains($request->body(), 'operation-issue-99') && str_contains($request->body(), 'afakulcs') && str_contains($request->body(), '27') && str_contains($request->body(), 'A&amp;B'));
+    }
+
+    public function test_zero_tax_code_fails_closed_without_network_request(): void
+    {
+        Http::fake();
+        $resolver = Mockery::mock(VatRateResolver::class);
+        $resolver->shouldReceive('find')->with('HU', 'zero', Mockery::type(CarbonImmutable::class))->andReturn(new VatRateData('HU', 'zero', 'Zero', 'Zero', 0, CarbonImmutable::parse('2026-01-01')));
+        $this->app->instance(VatRateResolver::class, $resolver);
+        $invoice = $this->completeInvoice(new InvoiceLineData(1, 'Line', '1', 100, 0, 100, 0, 100, 'piece', 'zero'));
+
+        try { app(SzamlazzInvoiceProvider::class)->issue($invoice, $this->credentials(), 'operation-zero'); self::fail('Expected unsupported tax code.'); }
+        catch (UnsupportedInvoiceData $exception) { self::assertStringContainsString('vat', $exception->reason); }
+        Http::assertNothingSent();
+    }
+
+    public function test_mapper_issue_xml_uses_documented_section_order_and_operation_key(): void
+    {
+        $resolver = Mockery::mock(VatRateResolver::class);
+        $resolver->shouldReceive('find')->with('HU', 'standard', Mockery::type(CarbonImmutable::class))->andReturn(new VatRateData('HU', 'standard', 'Standard', 'Standard', 2700, CarbonImmutable::parse('2026-01-01')));
+        $xml = (new AgentXmlMapper($resolver))->mapIssue($this->completeInvoice(), 'operation-xml-1', 'agent-secret');
+        $document = new \DOMDocument();
+        self::assertTrue($document->loadXML($xml));
+        $xpath = new \DOMXPath($document);
+        $xpath->registerNamespace('s', 'http://www.szamlazz.hu/xmlszamla');
+        self::assertSame(['beallitasok', 'fejlec', 'elado', 'vevo', 'tetelek'], array_map(static fn (\DOMNode $node): string => $node->localName, iterator_to_array($xpath->query('/s:xmlszamla/*'))));
+        self::assertSame('operation-xml-1', $xpath->evaluate('string(/s:xmlszamla/s:beallitasok/szamlaKulsoAzon)'));
+        self::assertSame('27', $xpath->evaluate('string(/s:xmlszamla/s:tetelek/s:tetel/s:afakulcs)'));
+    }
+
+    public function test_direct_issue_call_fails_closed_without_sending_http_request(): void
+    {
+        Http::fake();
+        $resolver = Mockery::mock(VatRateResolver::class);
+        $resolver->shouldReceive('find')->with('HU', 'standard', Mockery::type(CarbonImmutable::class))->andReturn(new VatRateData('HU', 'standard', 'Standard', 'Standard', 2700, CarbonImmutable::parse('2026-01-01')));
+        $this->app->instance(VatRateResolver::class, $resolver);
+        try { app(SzamlazzInvoiceProvider::class)->issue($this->completeInvoice(), $this->credentials(), 'operation-direct'); self::fail('Expected issue operation to remain disabled.'); }
+        catch (UnsupportedInvoiceData $exception) { self::assertSame('provider_issue_disabled_until_ci_and_xsd_fixture_pass', $exception->reason); }
+        Http::assertNothingSent();
+    }
+
+    private function completeInvoice(?InvoiceLineData $line = null): InvoiceData
+    {
+        return new InvoiceData(9, 1, InvoiceStatus::Draft, 'A&B', null, 'HU', '1051', 'Budapest', 'Main 1', 'HUF', 100, 27, 127, null, null, CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-01'), [$line ?? new InvoiceLineData(1, 'A&B', '1', 100, 2700, 100, 27, 127, 'piece', 'standard')], seller: new InvoiceSellerSnapshot('Seller', null, 'company', '12345678-2-42', null, null, null, null, 'general', 'HU', '1051', 'Budapest', 'Main', 'utca', '1', null, null, null, null, null, null, 'transfer', 8), fulfillmentDate: CarbonImmutable::parse('2026-12-01'), dueDate: CarbonImmutable::parse('2026-12-08'), paymentMethod: 'transfer', languageCode: 'hu', invoiceDate: CarbonImmutable::parse('2026-12-01'), buyerStreet: 'Main', buyerHouseNumber: '1');
     }
 
     public function test_credentials_are_masked_and_http_failures_do_not_expose_provider_body(): void

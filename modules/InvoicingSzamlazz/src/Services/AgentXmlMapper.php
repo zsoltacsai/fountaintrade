@@ -5,19 +5,29 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingSzamlazz\Services;
 
 use DOMDocument;
+use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
+use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\InvoicingSzamlazz\Exceptions\UnsupportedInvoiceData;
 
 final class AgentXmlMapper
 {
+    public function __construct(private readonly VatRateResolver $rates) {}
+
     public function mapReconcile(?string $invoiceNumber, string $operationKey, string $agentKey): string
     {
-        $header = $invoiceNumber === null ? [] : ['szamlaszam' => $invoiceNumber];
-
-        return $this->document('xmlszamla', [
-            'beallitasok' => ['szamlaagentkulcs' => $agentKey, 'valaszVerzio' => '2', 'szamlaKulsoAzon' => $operationKey],
-            'fejlec' => $header,
-        ]);
+        $document = new DOMDocument('1.0', 'UTF-8');
+        $root = $document->createElementNS('http://www.szamlazz.hu/xmlszamlaxml', 'xmlszamlaxml');
+        $root->setAttributeNS('http://www.w3.org/2001/XMLSchema-instance', 'xsi:schemaLocation', 'http://www.szamlazz.hu/xmlszamlaxml https://www.szamlazz.hu/szamla/docs/xsds/agentxml/xmlszamlaxml.xsd');
+        $document->appendChild($root);
+        $settings = $document->createElement('beallitasok');
+        $root->appendChild($settings);
+        foreach (array_filter(['szamlaagentkulcs' => $agentKey, 'szamlaszam' => $invoiceNumber, 'szamlaKulsoAzon' => $operationKey, 'valaszVerzio' => '2'], static fn (?string $value): bool => $value !== null) as $name => $value) {
+            $element = $document->createElement($name);
+            $element->appendChild($document->createTextNode($value));
+            $settings->appendChild($element);
+        }
+        return $document->saveXML() ?: throw new UnsupportedInvoiceData('xml_encoding');
     }
 
     public function mapPdfQuery(string $invoiceNumber, string $agentKey): string
@@ -28,37 +38,72 @@ final class AgentXmlMapper
         ]);
     }
 
+    public function mapIssue(InvoiceData $invoice, string $operationKey, string $agentKey): string
+    {
+        $this->assertIssueable($invoice);
+        $seller = $invoice->seller;
+        $fields = [
+            'beallitasok' => ['szamlaagentkulcs' => $agentKey, 'eszamla' => 'false', 'szamlaLetoltes' => 'false', 'szamlaKulsoAzon' => $operationKey],
+            'fejlec' => [
+                'keltDatum' => ($invoice->invoiceDate ?? $invoice->fulfillmentDate)->format('Y-m-d'), 'teljesitesDatum' => $invoice->fulfillmentDate->format('Y-m-d'),
+                'fizetesiHataridoDatum' => $invoice->dueDate->format('Y-m-d'), 'fizmod' => self::paymentMethod($invoice->paymentMethod),
+                'penznem' => 'HUF', 'szamlaNyelve' => self::language($invoice->languageCode), 'megjegyzes' => $invoice->note ?? '',
+            ],
+            'elado' => ['bank' => $seller->bankName ?? '', 'bankszamlaszam' => $seller->bankAccount ?? ''],
+            'vevo' => ['nev' => $invoice->buyerName, 'orszag' => 'HU', 'irsz' => $invoice->buyerPostalCode, 'telepules' => $invoice->buyerCity, 'cim' => $invoice->buyerAddressLine, 'adoszam' => $invoice->buyerTaxNumber ?? ''],
+            'tetelek' => [],
+        ];
+        foreach ($invoice->lines as $line) { $fields['tetelek'][] = self::lineFields($line, $invoice, $this->rates); }
+        return $this->document('xmlszamla', $fields);
+    }
+
     public function assertIssueable(InvoiceData $invoice): void
     {
         $missing = [];
-
-        if ($invoice->buyerPostalCode === null || $invoice->buyerCity === null || $invoice->buyerAddressLine === null) {
-            $missing[] = 'buyer_address';
-        }
-
-        if ($invoice->seller === null) {
-            $missing[] = 'seller_snapshot';
-        }
-
-        if ($invoice->currencyCode !== 'HUF') {
-            $missing[] = 'exchange_rate_source';
-        }
-
+        if ($invoice->buyerPostalCode === null || $invoice->buyerCity === null || $invoice->buyerAddressLine === null || $invoice->buyerStreet === null || $invoice->buyerHouseNumber === null || $invoice->buyerCountryCode !== 'HU') { $missing[] = 'buyer_address'; }
+        if ($invoice->seller === null) { $missing[] = 'seller_snapshot'; }
+        if ($invoice->seller !== null && ($invoice->seller->countryCode !== 'HU' || $invoice->seller->taxNumber === null)) { $missing[] = 'seller_snapshot'; }
+        if ($invoice->currencyCode !== 'HUF') { $missing[] = 'exchange_rate_source'; }
+        if ($invoice->fulfillmentDate === null || $invoice->dueDate === null) { $missing[] = 'invoice_dates'; }
+        if ($invoice->paymentMethod === null || ! in_array($invoice->paymentMethod, ['transfer', 'cash', 'card'], true)) { $missing[] = 'payment_method'; }
+        if ($invoice->languageCode === null || ! in_array($invoice->languageCode, ['hu', 'en'], true)) { $missing[] = 'language'; }
+        if ($invoice->lines === []) { $missing[] = 'invoice_lines'; }
+        foreach ($invoice->lines as $line) { if ($line->unit === null || $line->unit === '' || self::mappedVat($line, $invoice, $this->rates) === null) { $missing[] = 'provider_vat_code_or_unit'; break; } }
         foreach ($invoice->lines as $line) {
-            if ($line->vatRateBasisPoints % 100 !== 0 || ! in_array($line->vatRateBasisPoints, [0, 500, 1800, 2700], true)) {
-                $missing[] = 'provider_vat_code';
-                break;
-            }
+            if (! preg_match('/^\d+(?:\.\d+)?$/', $line->quantity) || (float) $line->quantity <= 0 || $line->netTotal + $line->vatTotal !== $line->grossTotal) { $missing[] = 'line_quantity_or_totals'; break; }
         }
-
-        foreach (['performance_date', 'buyer_address_components', 'line_unit', 'invoice_language', 'payment_terms_contract'] as $requiredField) {
-            $missing[] = $requiredField;
-        }
-
-        throw new UnsupportedInvoiceData(implode(',', array_unique($missing)));
+        if ($missing !== []) { throw new UnsupportedInvoiceData(implode(',', array_unique($missing))); }
     }
 
-    /** @param array<string, array<string, string>> $sections */
+    private static function mappedVat(InvoiceLineData $line, InvoiceData $invoice, VatRateResolver $rates): ?string
+    {
+        $effectiveDate = $invoice->invoiceDate ?? $invoice->fulfillmentDate;
+        if ($effectiveDate === null || ! in_array($line->vatRateCode, ['standard', 'reduced_1', 'reduced_2', 'aam', 'tam'], true)) { return null; }
+        $rate = $rates->find('HU', $line->vatRateCode, $effectiveDate);
+        if ($rate === null || $rate->countryCode !== 'HU' || $rate->rateBasisPoints !== $line->vatRateBasisPoints) { return null; }
+        return match ([$line->vatRateCode, $rate->rateBasisPoints]) {
+            ['standard', 2700] => '27', ['reduced_1', 500] => '5', ['reduced_2', 1800] => '18', ['aam', 0] => 'AAM', ['tam', 0] => 'TAM', default => null,
+        };
+    }
+
+    private static function paymentMethod(?string $method): string
+    {
+        return match ($method) { 'transfer' => 'Átutalás', 'cash' => 'Készpénz', 'card' => 'Bankkártya', default => throw new UnsupportedInvoiceData('payment_method') };
+    }
+
+    private static function language(?string $language): string
+    {
+        return match ($language) { 'hu', 'en' => $language, default => throw new UnsupportedInvoiceData('language') };
+    }
+
+    /** @return array<string, string> */
+    private static function lineFields(InvoiceLineData $line, InvoiceData $invoice, VatRateResolver $rates): array
+    {
+        $vat = self::mappedVat($line, $invoice, $rates) ?? throw new UnsupportedInvoiceData('vat_code');
+        return ['megnevezes' => $line->description, 'mennyiseg' => $line->quantity, 'mennyisegiEgyseg' => $line->unit ?? '', 'nettoEgysegar' => (string) $line->unitPriceNet, 'afakulcs' => $vat, 'nettoErtek' => (string) $line->netTotal, 'afaErtek' => (string) $line->vatTotal, 'bruttoErtek' => (string) $line->grossTotal];
+    }
+
+    /** @param array<string, array<string, string|array<string, string>>> $sections */
     private function document(string $rootName, array $sections): string
     {
         $document = new DOMDocument('1.0', 'UTF-8');
@@ -71,6 +116,7 @@ final class AgentXmlMapper
             $root->appendChild($section);
 
             foreach ($fields as $fieldName => $value) {
+                if (is_array($value)) { foreach ($value as $itemData) { $item = $document->createElement('tetel'); $section->appendChild($item); foreach ($itemData as $name => $text) { $node = $document->createElement($name); $node->appendChild($document->createTextNode($text)); $item->appendChild($node); } } continue; }
                 $element = $document->createElement($fieldName);
                 $element->appendChild($document->createTextNode($value));
                 $section->appendChild($element);

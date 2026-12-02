@@ -1,5 +1,12 @@
 # Átadási napló
 
+### 2026-12-02, Codex, Szamlazz issue/reconcile adapter szelet
+- Keszult: DOM-alapu issue XML mapper, operation-key azonosito es HU VAT explicit rate-code/bps allowlist; uncertain reconcile XML query kulcs alapjan, automatikus ujrakuldes nelkul; modositas/sztorno tovabbra tiltva.
+- Kiprobalva: git diff --check; host php -l 8.4.25-on, csak reszleges syntax check; hivatalos Agent XML es query XSD leirasok atnezve.
+- Nem futott: PHPUnit, Pint, relevans Docker CI (address pool kimerult); fixture XSD validacio es live API.
+- Kovetkezo: PHP 8.5 Docker CI zold ellenorzese; addig provider selectability es supportsOperation fail-closed.
+
+
 ### 2026-12-02, Codex, Invoicing/Billingo lezárás és átadási napló
 - Készült: a Billingo PR #54 merge commitja `327ab66e97e0ed3ab6411edb662ecfcd8cd7a0b0`; a Composer-függőségek és mindkét provider modulja megmaradt. Az issue/módosítás/sztornó műveletek fail-closed állapotban maradtak. A handoff-log UTF-8 javítása a #58 PR-rel merge-elve (`c790f1a9974fcd3a2f96ad37e1a2bd824e261d9a)); a #56 és Billingo bejegyzések helyreállítva.
 - Kipróbálva: PR #54 CI #204 és post-merge main #205 zöld; handoff PR #58 CI #206 és post-merge main #207 zöld. Composer manifest/lock validálás, JSON-parse és diff-ellenőrzés zöld. Éles Billingo API-hívás nem történt.

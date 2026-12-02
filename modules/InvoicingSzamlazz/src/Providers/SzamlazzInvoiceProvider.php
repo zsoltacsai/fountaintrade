@@ -37,7 +37,7 @@ final readonly class SzamlazzInvoiceProvider implements InvoiceProvider
     public function issue(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
         $this->mapper->assertIssueable($invoice);
-        throw new UnsupportedInvoiceData('required_contract_fields');
+        throw new UnsupportedInvoiceData('provider_issue_disabled_until_ci_and_xsd_fixture_pass');
     }
 
     public function enqueue(InvoiceData $invoice, InvoiceOperation $operation, string $operationKey): void

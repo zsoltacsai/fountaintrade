@@ -25,3 +25,8 @@ A jelenlegi Invoicing DTO nem tartalmaz teljesítési dátumot, vevői címrész
 - Kipróbálva: `docker compose run --rm test php artisan test modules/InvoicingSzamlazz/tests/SzamlazzProviderTest.php` — 5 teszt, 11 assertion; Pint és PHPStan/phpat zöld; teljes CI még fut.
 - Nincs kipróbálva: éles vagy tesztfiókos Számlázz.hu hívás; tesztfiók nem áll rendelkezésre.
 - Következő: Invoicing Core DTO contract gap feloldása Architect által, majd a kiállítási XML engedélyezése.
+### 2026-12-02, Codex, issue XML es uncertain reconcile
+- Keszult: DOM issue XML, operation key es explicit HU VAT allowlist; reconciliation operation-key query-t hasznal; modositas/storno tiltva.
+- Kiprobalva: diff-check, host PHP 8.4.25 syntax lint (reszleges), hivatalos XML/XSD docs olvasva.
+- Nem futott: PHPUnit/Pint/Docker CI (minden Docker address pool kiosztva); XSD fixture es live API.
+- Kovetkezo: CI ellenorzes; aktivacio csak zold tesztek utan.
