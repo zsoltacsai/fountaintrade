@@ -1,5 +1,10 @@
 # Átadási napló
 
+### 2026-12-02, Codex, Invoicing contract CI-javítások
+- Készült: #56 PR `cf601c7` javítja az elhagyott számlaadatok öröklését, a Laravel-validált vevő/tétel tömbök PHPStan-típusait és az Invoicing teszt Core-seeder függését. A számlakiállítás továbbra is fail-closed. A #55 Számlázz.hu adapter teljes CI után merge-ölve: `ca2b847b64a9b1e5c61bc24e0c34bee644e4cd81`.
+- Kipróbálva: `php -l` az érintett PHP fájlokon és `git diff --check` sikeres. A #56 korábbi run `46796952992` static hibáit pontosan javítottam; a friss run `46800367303` még pending. A #57 run `46796160825` is pending.
+- Következő: a friss CI-k bevárása; #56/#57 branch-ek frissítése merge után, majd #54 Billingo CI újraellenőrzése. Provider ÁFA-kód mapping és Billingo partner-/blokk konfiguráció hiányában az adapterek nem aktiválhatók.
+
 ### 2026-12-02, Codex, számlakiállítás előtti ÁFA-ellenőrzés
 - Készült: provideres kiállítás előtt az Invoicing a seller snapshot országkódjával, a számla dátumával, az explicit ÁFA-kóddal és a rögzített kulccsal ellenőrzi a Core `VatRateResolver` katalógusát. Hiányzó dátum/kód, ismeretlen vagy eltérő kulcs esetén 422-vel, adatbázis-foglalás nélkül leáll. EN/HU hibaüzenet és regressziós teszt került hozzá.
 - Kipróbálva: `git diff --check` sikeres. A `docker compose run --rm ci` a Docker socket `permission denied` hibájával elindulni sem tudott; de91a7 CI GitHubon függőben van.
@@ -24,6 +29,17 @@
 - Kipróbálva: `git diff --check` sikeres. PHP/Pint/PHPUnit és Docker CI nem futott ezen a checkouton. A kért B16 QA ág aktuális SHA-ja `d8bfb3e8f59aca66715755ba3d96608cf0cb5682`, nem a várt `2b815a0`; a külön T3 QA thread nem kapott B16 shell/Docker hozzáférést, így azon checkout és CI nem készült.
 - Nyitott: országonkénti VAT katalógus-validáció; Számlázz.hu `uncertain` egyeztetésnek operation key alapján kell keresnie; Billingo reconciliation ellenőrizze a művelettípust. Ezek adapter-munkák külön modulágon.
 - Következő: a PHP-szerződés- és migrációteszteket B16 `docker compose run --rm ci`-vel ellenőrizni; a kért QA-futást csak elérhető B16 terminálon végezni. Utána külön adapter PR-ok és CI.
+
+### 2026-12-02, Codex, Számlázz.hu reconcile CI lint-fix
+- Készült: a PR CI-ben Pint-hibát okozó teljesen kvalifikált `InvoiceOperation` név lecserélve importált névre a Számlázz.hu regression tesztben.
+- Kipróbálva: `git diff --check`; a `46788271007` lint job 802 fájlon egy Pint `fully_qualified_*` stílushibát talált. A javítás CI-ellenőrzése még nem futott.
+- Következő: push után a friss lint/static/tests eredményének bevárása.
+
+### 2026-12-02, Codex, Számlázz.hu adapter előkészítése PR-re
+- Készült: külön `InvoicingSzamlazz` modul Agent XML/multipart klienssel, operation key alapú egyeztetéssel, XML-státusz ellenőrzéssel, PDF-lekérdezéssel, maszkolt hitelesítőadattal és fail-closed kiállítással. A globális modul-összesítő frissítve.
+- Kipróbálva: célzott teszt 5 teszt / 11 assertion; Pint és PHPStan/phpat zöld. A teljes B16 `docker compose run --rm ci` futás elindult azután, hogy 9 csatlakozatlan Docker-hálózatot biztonságosan eltávolítottunk; a teljes eredmény még nincs meg.
+- Nyitott: a DTO-ból hiányzó teljesítési dátum, vevői címrészek, tétel-mennyiségi egység, számlanyelv és provider ÁFA-kód miatt a jogi számla küldése továbbra is tiltott.
+- Következő: a teljes Docker CI kimenetének rögzítése, tiszta `origin/main` alapú PR és az ellenőrzések lezárása.
 
 ### 2026-12-01, Codex, Invoicing Architekt-review folytatása és Számlázz.hu adapter
 - Döntés: a NAV Online Számla API adatszolgáltatást végez, nem számlakibocsátó; a `NAV` ezért nem `invoice-provider`. A tervben a NAV-kapcsolat külön `Invoicing.NavReporting` integráció, amely már kiállított számlaadatot küld. Számlakibocsátóként Számlázz.hu vagy Billingo választható; a NAV Online Számlázó külön termék, API-ját nem feltételezzük az Online Számla API alapján.
