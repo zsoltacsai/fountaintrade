@@ -50,6 +50,11 @@
 
 # Invoicing modul – ügynöki leírás
 
+### 2026-12-02, Codex, adapter preflight állapot pontosítása
+- Készült: rögzítettem, hogy Billingo implementál hálózat nélküli `InvoiceProviderPreflight`-et, Számlázz nem; mindkét adapter issue és operation capability továbbra is fail-closed. A #61 és #67 CI zöld a felhasználó jelzése szerint.
+- Kipróbálva: `git diff --check` sikeres; provider API-t nem hívtam.
+- Következő: hivatalos tesztkörnyezetben ellenőrizni a dátum-, eladó- és bizonylat-egyeztetési szerződést, majd csak bizonyított readiness után bármilyen issue capability engedélyezését mérlegelni.
+
 ### 2026-12-02, Codex, VAT snapshot seed CI-javítás
 - Készült: a metadata round-trip teszt explicit betölti a `CountryVatSeeder` katalógust, hogy a HU `standard` kulcs Core-kezelése Standard legyen a snapshotban.
 - Kipróbálva: `git diff --check` és a teszt `php -l` sikeres; PHPUnit/Docker CI ezen a gépen nem futott.
@@ -165,6 +170,12 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - **Architekt:** provider-váltáskor az előző credentials megőrzése most biztosítja a régi számlák olvasását; törlési/rotációs UX és adatmegőrzési idő még tisztázandó.
 
 ## Átadási napló
+
+### 2026-12-02, Codex, provider integrációk CI-zárása és fail-closed döntés
+- Készült: a #61–#68 Invoicing PR-ok mind merge-elve; a Core seller/VAT szerződések, provider registry és tenant kiválasztás, uncertain állapotgép, PDF privát S3-archívum, Számlázz XML-egyeztetés, Billingo konfiguráció/mapping és mindkét adapter előkészített issue/reconcile útja a `main` része. A Billingo adapterben hálózat nélküli `InvoiceProviderPreflight` is van; a Számlázz adapterben nincs.
+- Döntés: mindkét adapter `supportsOperation()`/kiállítási capability maradjon kikapcsolva. A Billingo preflight csak a helyi tenant konfigurációt, mappingeket és VAT-kezelést ellenőrzi; az `issue()` fail-closed, mert a dokumentált létrehozási kérésben nincs tervezett számlakelte mező, és az organization válasz nem igazolja a teljes eladó-pillanatképet. A Számlázz `issue()` szintén fail-closed, és preflight implementáció, valamint teljes kötelezőmező-igazolás még szükséges. Élő API és könyvelői/jogi jóváhagyás nem történt.
+- Kipróbálva: a #67 `1c3a771bfd517512271bb4092cb0c888f2fb605a` commit helyi Docker CI-ja 0 kilépési kóddal: Pint 829 fájl, 1268 fordítási kulcs, PHPStan 0 hiba, PHPUnit 1351/6959, frontend build/type-check, `vp check`, ShellCheck, Bats 89/89. A kompatibilitási próba helyben worktree-előzmény hiányában kimaradt; a GitHub CI 7/7 (`CI Gate` zöld).
+- Következő: hivatalos tesztkörnyezetben adapterenként igazolni a teljes seller/date/VAT/művelet-egyeztetési szerződést; csak teljes preflight és teszt után a kiállítás engedélyezése. Saját PDF-renderer, országkészültségi szabályok, provider-selected UI végigjátszása és külön adatbázis-kapcsolatokon futó kiállítási terheléspróba továbbra is nyitott.
 
 ### 2026-12-02, Codex, preflight és művelettípus zárolása
 - Készült: a művelettípus a zárolt számla állapotából származik, a provider capability/preflight és a külső kérés ugyanazt az értéket kapja; módosító számlára regressziós teszt készült.
