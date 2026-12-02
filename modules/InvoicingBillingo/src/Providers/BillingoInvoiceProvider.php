@@ -62,15 +62,17 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider
     public function requestModification(InvoiceData $invoice, InvoiceData $original, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
         $this->assertCredentials($credentials);
+        $this->assertOriginalProviderInvoice($invoice, $original);
 
-        throw new UnsupportedInvoiceData(['original_provider_document_id', 'fulfillment_date', 'due_date', 'payment_method', 'language', 'line_unit']);
+        throw new UnsupportedInvoiceData(['partner_id', 'block_id', 'fulfillment_date', 'due_date', 'payment_method', 'language', 'line_unit']);
     }
 
     public function requestStorno(InvoiceData $invoice, InvoiceData $original, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
         $this->assertCredentials($credentials);
+        $this->assertOriginalProviderInvoice($invoice, $original);
 
-        throw new UnsupportedInvoiceData(['original_provider_document_id', 'fulfillment_date', 'due_date', 'payment_method', 'language']);
+        throw new UnsupportedInvoiceData(['partner_id', 'block_id', 'fulfillment_date', 'due_date', 'payment_method', 'language']);
     }
 
     public function reconcile(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
@@ -184,5 +186,18 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider
         }
 
         return $apiKey;
+    }
+
+    private function assertOriginalProviderInvoice(InvoiceData $invoice, InvoiceData $original): void
+    {
+        if (
+            $invoice->providerCode !== $this->code()
+            || $original->providerCode !== $this->code()
+            || $invoice->originalInvoiceId !== $original->id
+            || $original->providerInvoiceId === null
+            || preg_match('/^[1-9][0-9]*$/', $original->providerInvoiceId) !== 1
+        ) {
+            throw new UnsupportedInvoiceData(['original_provider_document_id']);
+        }
     }
 }

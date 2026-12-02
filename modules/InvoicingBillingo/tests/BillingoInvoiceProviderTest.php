@@ -157,6 +157,67 @@ final class BillingoInvoiceProviderTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_modification_reuses_the_original_provider_document_id_from_the_invoice_snapshot(): void
+    {
+        Http::fake();
+        $provider = $this->app->make(BillingoInvoiceProvider::class);
+        $invoice = new InvoiceData(
+            id: 2,
+            tenantId: 10,
+            status: InvoiceStatus::Draft,
+            buyerName: 'Test Buyer',
+            buyerTaxNumber: null,
+            buyerCountryCode: 'HU',
+            buyerPostalCode: '6720',
+            buyerCity: 'Szeged',
+            buyerAddressLine: 'Test utca 1.',
+            currencyCode: 'HUF',
+            netTotal: 1000,
+            vatTotal: 270,
+            grossTotal: 1270,
+            note: null,
+            actorId: 1,
+            createdAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
+            updatedAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
+            lines: [],
+            type: InvoiceType::Modification,
+            originalInvoiceId: 1,
+            providerCode: 'billingo',
+        );
+        $original = new InvoiceData(
+            id: 1,
+            tenantId: 10,
+            status: InvoiceStatus::Issued,
+            buyerName: 'Test Buyer',
+            buyerTaxNumber: null,
+            buyerCountryCode: 'HU',
+            buyerPostalCode: '6720',
+            buyerCity: 'Szeged',
+            buyerAddressLine: 'Test utca 1.',
+            currencyCode: 'HUF',
+            netTotal: 1000,
+            vatTotal: 270,
+            grossTotal: 1270,
+            note: null,
+            actorId: 1,
+            createdAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
+            updatedAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
+            lines: [],
+            providerCode: 'billingo',
+            providerInvoiceId: '42',
+        );
+
+        try {
+            $provider->requestModification($invoice, $original, $this->credentials(), 'operation-key-12345678');
+            $this->fail('Expected unsupported invoice data.');
+        } catch (UnsupportedInvoiceData $exception) {
+            $this->assertContains('partner_id', $exception->missingFields);
+            $this->assertNotContains('original_provider_document_id', $exception->missingFields);
+        }
+
+        Http::assertNothingSent();
+    }
+
     public function test_pdf_download_and_online_szamla_status_use_provider_document_id(): void
     {
         Http::fake([

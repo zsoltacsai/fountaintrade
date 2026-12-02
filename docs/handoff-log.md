@@ -1,5 +1,10 @@
 # Átadási napló
 
+### 2026-12-02, Codex, Billingo eredeti számla referenciájának ellenőrzése
+- Készült: a módosító/sztornó művelet a meglévő eredeti DTO `providerInvoiceId` mezőjét követeli meg és ellenőrzi az eredeti invoice ID-t és provider-kódot; új általános mezőt nem vezet be. Regressziós teszt a fail-closed viselkedéshez.
+- Kipróbálva: `git diff --check`; Docker/PHPUnit még nem futott.
+- Következő: a PR CI futásban ellenőrizni a tesztet.
+
 ### 2026-12-01, Codex, Invoicing Architekt-review folytatása és Számlázz.hu adapter
 - Döntés: a NAV Online Számla API adatszolgáltatást végez, nem számlakibocsátó; a `NAV` ezért nem `invoice-provider`. A tervben a NAV-kapcsolat külön `Invoicing.NavReporting` integráció, amely már kiállított számlaadatot küld. Számlakibocsátóként Számlázz.hu vagy Billingo választható; a NAV Online Számlázó külön termék, API-ját nem feltételezzük az Online Számla API alapján.
 - Készült: a `docs/fountaintrade-plan.md` modul- és számlázói döntése ennek megfelelően pontosítva. B16-on GPT-6 Luna/full-access worktree-ben elindult a Számlázz.hu adapter; a megosztott DTO-ból hiányzó jogi/szolgáltatói adatokat fail-closed módon kezeli, Core contract gapet dokumentál.

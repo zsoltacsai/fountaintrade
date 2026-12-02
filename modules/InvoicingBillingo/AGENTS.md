@@ -14,17 +14,22 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 - Az egyeztetés csak az eredeti számla normál/módosító/sztornó típusának megfelelő provider dokumentumot fogadja el.
 - PDF a `GET /documents/{id}/download`, NAV-státusz a `GET /documents/{id}/online-szamla` végponton kérhető le.
 - A NAV-státusz olvasó csak a formai ellenőrzésen átment `status` kódot adja vissza; teljes provider payloadot nem továbbít.
-- A kiállítás, módosítás és sztornó fail-closed; a jelenlegi Invoicing DTO nem tartalmaz minden Billingo által kötelező mezőt.
-- A provider nincs regisztrálva az Invoicing választható adapterei között, amíg a DTO-szerződés nem bővül; a félkész kiállító nem jelenik meg használhatóként.
+- A kiállítás, módosítás és sztornó fail-closed; a provider-specifikus partner-/tömb-azonosító és ÁFA-kód leképezés nincs kész.
+- A provider nincs regisztrálva az Invoicing választható adapterei között, amíg a provider-specifikus konfiguráció, mapping és kötelező mező-ellenőrzés nincs kész.
 - A választest és a titkok nem kerülnek naplóba vagy hibaüzenetbe.
 
 ## Nyitott feladatok
 
-- Invoicing DTO és persistencia bővítése a partner-/tömb-azonosítóhoz és az összes számlázási mezőhöz.
-- A provider kiállítási és módosítási adatleképezése csak a szerződés bővítése után kapcsolható be.
+- Tenant-scoped provider konfiguráció a partner-/számlatömb-azonosítóhoz és canonical tax treatment → Billingo VAT kód mapping.
+- A provider kiállítási és módosítási adatleképezése a fenti beállítások és a releváns számlamezők validációja után kapcsolható be.
 - Valódi Billingo tesztfiókos próba nincs elvégezve.
 
 ## Átadási napló
+
+### 2026-12-02, Codex, Billingo eredeti számla referenciájának ellenőrzése
+- Készült: a módosító/sztornó művelet a meglévő eredeti DTO `providerInvoiceId` mezőjét követeli meg és ellenőrzi az eredeti invoice ID-t és provider-kódot; új általános mezőt nem vezet be. Regressziós teszt a fail-closed viselkedéshez.
+- Kipróbálva: `git diff --check`; Docker/PHPUnit még nem futott.
+- Következő: a PR CI futásban ellenőrizni a tesztet.
 
 ### 2026-12-02, Codex, Billingo egyeztetési művelettípus
 - Készült: reconciliation összeveti a visszaadott Billingo dokumentumtípust az invoice normal/modification/storno típusával; eltérésnél uncertain marad. Regressziós teszt készült.
