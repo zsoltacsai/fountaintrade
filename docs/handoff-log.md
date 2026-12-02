@@ -1,10 +1,16 @@
 # Átadási napló
 
+### 2026-12-02, Codex, Invoicing CI formázási javítás
+- Készült: a #56 PR `vp check` hibája alapján az új vevőcím-, dátum- és soradatmezők Vue-sablonformázása javítva; commit `afbbcc8` pusholva a `module/invoicing/business-data-contract` ágra.
+- Kipróbálva: `git diff --check` sikeres. A `46788358831` run `frontend` jobja `resources/js/pages/invoicing/Index.vue` formázási hibáján bukott; az új `afbbcc8` fejen a CI még nem fejeződött be.
+- Külön B16 Billingo QA: a `C:\work\qa-billingo-b16-ci` checkout `qa/billingo-b16-ci`, SHA `2b815a05b805b509d662be562b67b1f81fde0cf8`, tiszta. Két korábbi `docker compose run --rm ci` konténer továbbra is fut, PHPStan elemzéssel és kilépési kód nélkül; Pint (802 fájl) és i18n (1235 kulcs) zöld, static és teszteredmény nincs. A teljes napló eszközkimenet-korlát miatt nem hozzáférhető.
+- Következő: a #56 friss CI eredményével igazolni a formázásjavítást, aztán a Core/business contract beolvasztása után a Billingo és Számlázz adapterek rebase-e és végleges CI-je; az explicit országos ÁFA-kezelési katalógus továbbra is nyitott.
+
 ### 2026-12-02, Codex, Invoicing üzleti mezők és kezelőfelület
 - Készült: külön számlakelte a DTO-ban, migrációban, API-ban és a módosító bizonylat saját dátumaként; piszkozat UI mezők a számlakelte, teljesítés, határidő, fizetési mód, nyelv, mértékegység és explicit ÁFA-kód rögzítésére. A buyer snapshot az ország/irányítószám/város mellett külön utcát és házszámot is tárol.
-- Kipróbálva: `git diff --check`; Docker/PHP/frontend CI még nem futott.
-- Nyitott: országonként validált tax treatment katalógus és adapter mapping; PR #54/#55 CI; B16-os közvetlen checkout+Docker CI nincs igazolva, mert a T3 környezet a stock-manager-app projektet mutatja, a fountaintrade projektet nem találta.
-- Következő: a Docker CI visszajelzése alapján javítás, majd az adapterek aktiválásának újraértékelése.
+- Kipróbálva: `git diff --check`; a korábbi head frontend CI-je a most javított `Index.vue` formázásán bukott.
+- Nyitott: országonként validált tax treatment katalógus és adapter mapping; PR #54/#55 CI; a B16 Billingo ellenőrzés két PHPStan-konténerre vár, eredményük még nincs.
+- Következő: a friss #56 CI után adapterek rebase-e, hiányzó VAT mapping tervezése és a provider guardok feloldásának újraértékelése.
 
 ### 2026-12-02, Codex, Invoicing Architekt-review és üzleti szerződés
 - Döntések: provider partner-/számlatömb-azonosító adapter tenant-beállításban marad; a teljesítési/fizetési határidő, fizetési mód, nyelv, mértékegység és explicit ÁFA-kód a számla üzleti adata. ÁFA-százalékból nem következtetünk provider-kódra. A próbálkozási idő külön `issue_attempted_at`, az `issued_at` csak megerősített provider-eredménynél áll be; a DTO átveszi a provider által adott időpontot.

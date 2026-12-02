@@ -106,6 +106,11 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 Újabb bejegyzés kerüljön felülre.
 
+### 2026-12-02, Codex, üzleti mezők UI-formázási javítása
+- Készült: a #56 PR `vp check` által jelzett `Index.vue` sablonformázása javítva, commit `afbbcc8` pusholva.
+- Kipróbálva: `git diff --check`; a korábbi `d254db3` fejen futott frontend check ezt a fájlt jelezte. Az új fejen teljes CI még függőben.
+- Következő: zöld CI után merge; a modul nyitott feladatai közül a központi, országonként validált VAT treatment katalógus és az adapter mapping még szükséges az issue guard feloldása előtt.
+
 ### 2026-12-02, Codex, Architekt-review és provider üzleti adatok
 - Döntés: adapter-specifikus partner-/tömb-azonosító az adapterbeállításban marad; üzleti számlaadat a teljesítés/fizetési határidő, fizetési mód, nyelv, mértékegység, explicit ÁFA-kód. A próbálkozási és kiállítási idő külön mező.
 - Készült: DTO, Invoicing expand migráció, validáció, mentés, sztornó-öröklés, JSON-kimenet; próbálkozási idő rögzítése és szolgáltatói kiállítási idő átvétele.
