@@ -1,1094 +1,1145 @@
-﻿### 2026-12-02, Codex, Billingo és Számlázz merge
-- Készült: a PR #54 merge-je a Billingo és Számlázz modulokkal, mindkét Composer path-függőség és modul-összesítő bejegyzés megőrzésével; az Invoicing issue/módosítás/sztornó fail-closed marad.
-- Kipróbálva: `git diff --check`; Composer-validálás és céltesztek nem futottak, mert nincs Composer/PHP környezet a worktree hoston.
-- Következő: a merge eredményének CI ellenőrzése.
-# ĂtadĂˇsi naplĂł
+# Átadási napló
 
-### 2026-12-02, Codex, Billingo eredeti szĂˇmla referenciĂˇjĂˇnak ellenĹ‘rzĂ©se
-- KĂ©szĂĽlt: a mĂłdosĂ­tĂł/sztornĂł mĹ±velet a meglĂ©vĹ‘ eredeti DTO `providerInvoiceId` mezĹ‘jĂ©t kĂ¶veteli meg Ă©s ellenĹ‘rzi az eredeti invoice ID-t Ă©s provider-kĂłdot; Ăşj ĂˇltalĂˇnos mezĹ‘t nem vezet be. RegressziĂłs teszt a fail-closed viselkedĂ©shez.
-- KiprĂłbĂˇlva: `git diff --check`; Docker/PHPUnit mĂ©g nem futott.
-- KĂ¶vetkezĹ‘: a PR CI futĂˇsban ellenĹ‘rizni a tesztet.
+### 2026-12-02, Codex, Billingo és Számlázz merge
+- Készült: PR #54 merge commit 327ab66e97e0ed3ab6411edb662ecfcd8cd7a0b0; a Billingo és Számlázz modulok Composer-függősége és modul-összesítő bejegyzése megmaradt. Az eredeti provider-számla hivatkozás provider-kódja és invoice ID-ja ellenőrzött; issue/módosítás/sztornó fail-closed marad.
+- Kipróbálva: PR #54 CI run #204 minden jobja sikeres; merge utáni main CI run #205 minden jobja és a CI Gate sikeres. A Composer manifest és lock valid, JSON-parse és diff-ellenőrzés sikeres. Nem történt éles szolgáltatói API-hívás.
+- Következő: a Billingo tenant partner/blokk és alkalmazandó adóleképezés megtervezése és tesztelése, mielőtt bármely dokumentumművelet engedélyezetté válik.
 
-### 2026-12-01, Codex, Invoicing Architekt-review folytatĂˇsa Ă©s SzĂˇmlĂˇzz.hu adapter
-- DĂ¶ntĂ©s: a NAV Online SzĂˇmla API adatszolgĂˇltatĂˇst vĂ©gez, nem szĂˇmlakibocsĂˇtĂł; a `NAV` ezĂ©rt nem `invoice-provider`. A tervben a NAV-kapcsolat kĂĽlĂ¶n `Invoicing.NavReporting` integrĂˇciĂł, amely mĂˇr kiĂˇllĂ­tott szĂˇmlaadatot kĂĽld. SzĂˇmlakibocsĂˇtĂłkĂ©nt SzĂˇmlĂˇzz.hu vagy Billingo vĂˇlaszthatĂł; a NAV Online SzĂˇmlĂˇzĂł kĂĽlĂ¶n termĂ©k, API-jĂˇt nem feltĂ©telezzĂĽk az Online SzĂˇmla API alapjĂˇn.
-- KĂ©szĂĽlt: a `docs/fountaintrade-plan.md` modul- Ă©s szĂˇmlĂˇzĂłi dĂ¶ntĂ©se ennek megfelelĹ‘en pontosĂ­tva. B16-on GPT-6 Luna/full-access worktree-ben elindult a SzĂˇmlĂˇzz.hu adapter; a megosztott DTO-bĂłl hiĂˇnyzĂł jogi/szolgĂˇltatĂłi adatokat fail-closed mĂłdon kezeli, Core contract gapet dokumentĂˇl.
-- KiprĂłbĂˇlva: `fed691b` CI, run `46755632718`: PHPUnit 1282 teszt / 6631 assertion sikeres; static, compat, deploy Ă©s frontend zĂ¶ld. Pint kĂ©t Invoicing-stĂ­lushibĂˇt talĂˇlt. `c5bcf8a` a kĂ©t hibĂˇt javĂ­tja; a Pint-ellenĹ‘rzĂ©s a B16 Docker-kontĂ©nerben Ă©s a `git diff --check` sikeres. Ez a javĂ­tĂˇs Ă©s ez a bejegyzĂ©s pusholva lett a #53 PR-Ăˇgra; az Ăşj CI mĂ©g fut.
-- KĂ¶vetkezĹ‘: a friss CI-t megvĂˇrni, majd zĂ¶ld ellenĹ‘rzĂ©s utĂˇn merge. A SzĂˇmlĂˇzz.hu adapter kĂĽlĂ¶n Ăˇgon kĂ©szĂĽl; valĂłs szolgĂˇltatĂłi API-teszt nincs, mert nincs tesztfiĂłk vagy kulcs.
+### 2026-12-02, Codex, Billingo eredeti számla referenciájának ellenőrzése
+- Készült: a módosító/sztornó művelet megköveteli a meglévő eredeti DTO `providerInvoiceId` mezőjét, és ellenőrzi az eredeti invoice ID-t és provider-kódot; új általános mezőt nem vezet be.
+- Kipróbálva: regressziós teszt ellenőrzi a hiányzó vagy más szolgáltatótól származó eredeti hivatkozás fail-closed kezelését; a #54 teljes CI run #204 sikeres.
+- Következő: provider-kiállítás engedélyezése előtt tenant-szintű partner-/blokk-konfiguráció és adóleképezés szükséges.
 
-### 2026-12-01, Codex, Invoicing provider-kiĂˇllĂ­tĂˇsi folyamat
-- KĂ©szĂĽlt: a tenant aktĂ­v providerĂ©vel mĹ±kĂ¶dĹ‘, idempotens issue/mĂłdosĂ­tĂˇs/sztornĂł Ăşt; a kĂĽlsĹ‘ hĂ­vĂˇs elĹ‘tti `uncertain` foglalĂˇs megakadĂˇlyozza a dupla kĂĽldĂ©st. Async provider-feladatoknak tenant-scope-olt `RecordInvoiceProviderResult` kapu Ă­rja vissza az eredmĂ©nyt, audit-esemĂ©nyt Ă©s opcionĂˇlis privĂˇt PDF-archivĂˇlĂˇst. Ăšj regressziĂłs teszt a bizonytalan Ăˇllapot Ă©s az egyszeri lezĂˇrĂˇs ellenĹ‘rzĂ©sĂ©re.
-- KiprĂłbĂˇlva: `npm run check` (134 fĂˇjl formĂˇzott, 121 fĂˇjl lint hibĂˇtlan), `git diff --check`. PHPUnit/migrĂˇciĂł nem futtathatĂł: nincs helyi PHP/Composer, a Docker socket `permission denied` hibĂˇt ad.
-- KĂ¶vetkezĹ‘: a friss PHP CI megfigyelĂ©se; operĂˇtori bizonytalan-Ăˇllapot/reconcile felĂĽlet, PDF-renderer Ă©s valĂłs provider adapterek. AdapterfejlesztĂ©shez a hivatalos API-kat kell ellenĹ‘rizni, Ă©les hitelesĂ­tĹ‘ adat nĂ©lkĂĽl.
+### 2026-12-02, Codex, Billingo adapter első szelet
+- Készült: külön `Invoicing.Billingo` modul API v3 klienssel, titokmentes hibákkal, tenant-hitelesítőadat használatával, hálózati kapcsolatpróbával, vendor ID alapú egyeztetéssel, PDF- és Online Számla státusz-lekérdezéssel. A dokumentumkiállítás, módosítás és sztornó fail-closed marad.
+- Kipróbálva: a hivatalos Billingo OpenAPI 3.0.15 specifikáció alapján ellenőrzött végpontok és mezők; a PR #54 CI run #204 teljesen zöld. Éles Billingo API-hívás nem történt.
+- Következő: tenant partner-/blokk-konfiguráció és adóleképezés; addig a provider nem választható ki és művelet nem hajtható végre.
 
-### 2026-12-01, Codex, Invoicing bizonytalan Ăˇllapot egyeztetĂ©se
-- KĂ©szĂĽlt: provider szerzĹ‘dĂ©sbe kerĂĽlt a mĹ±velet-lekĂ©rdezĂ©s; `uncertain` szĂˇmlĂˇhoz manager-only reconcile vĂ©gpont Ă©s UI-gomb. A szolgĂˇltatĂˇs lekĂ©rdezĂ©si eredmĂ©nyt vesz Ăˇt, nem kĂĽld Ăşj szĂˇmlĂˇt. A webes toast kĂĽlĂ¶n jelzi a fĂĽggĹ‘ szolgĂˇltatĂłi vĂˇlaszt, Ă©s kifejezetten tiltja az ismĂ©telt kiĂˇllĂ­tĂˇst.
-- KiprĂłbĂˇlva: `npm run check` (134 fĂˇjl formĂˇzva, 121 lint), `git diff --check`. PHPUnit nem futott; Docker socket engedĂ©lyezĂ©se nincs.
-- KĂ¶vetkezĹ‘: PR CI eredmĂ©nye, majd hivatalos SzĂˇmlĂˇzz.hu adapter Ă©s PDF-renderer. A SzĂˇmla Agent dokumentĂˇciĂł megerĹ‘sĂ­ti, hogy a kĂ©rĂ©sek HTTPS POST multipart XML-lel mennek az egyetlen agent URL-re, a vĂˇlasz lehet XML/PDF, a siker pedig szĂˇmlaszĂˇmot ad; hiba esetĂ©n nem szabad ciklikusan ismĂ©telni.
+### 2026-12-02, Codex, Invoicing frontend formatter check
+- Készült: a #56 PR `vp check` által jelzett `resources/js/pages/invoicing/Index.vue` formázási hibája javítva; formatter commit `8141091fa8f1f14eaf99203b3e2a6cdce8ed8b87` pusholva a PR ágára.
+- Kipróbálva: `docker compose run --rm --no-deps app npm ci` sikeres (237 csomag); `npm run check` előtte csak az `Index.vue` fájlt jelezte; `npm run check:fix` sikeres; az ismételt `npm run check` sikeres (134 fájl formázása, 121 fájl lintje tiszta). GitHub Actions run 197 (`46805354503`) a naplózáskor pending. A `ci frontend` helyi futása Composer archívumhibán megállt, frontend lépésig nem jutott.
+- Következő: a #56 CI run eredményének ellenőrzése.
 
-A FountainTrade 2.0 teljes rendszert Ă©rintĹ‘ ĂˇtadĂˇsi naplĂłja. A Claude Ă©s a Codex is olvassa Ă©s Ă­rja; a szabĂˇlyok az [`AGENTS.md`](../AGENTS.md) â€žĂtadĂˇsi naplĂłâ€ť szakaszĂˇban Ă©s az [`ft-handoff`](../.ai/skills/ft-handoff/SKILL.md) skillben vannak.
+### 2026-12-02, Codex, Invoicing contract CI-javítások
+- Készült: #56 PR `cf601c7` javítja az elhagyott számlaadatok öröklését, a Laravel-validált vevő/tétel tömbök PHPStan-típusait és az Invoicing teszt Core-seeder függését. A számlakiállítás továbbra is fail-closed. A #55 Számlázz.hu adapter teljes CI után merge-ölve: `ca2b847b64a9b1e5c61bc24e0c34bee644e4cd81`.
+- Kipróbálva: `php -l` az érintett PHP fájlokon és `git diff --check` sikeres. A #56 korábbi run `46796952992` static hibáit pontosan javítottam; a friss run `46800367303` még pending. A #57 run `46796160825` is pending.
+- Következő: a friss CI-k bevárása; #56/#57 branch-ek frissítése merge után, majd #54 Billingo CI újraellenőrzése. Provider ÁFA-kód mapping és Billingo partner-/blokk konfiguráció hiányában az adapterek nem aktiválhatók.
 
-Ăšjabb bejegyzĂ©s kerĂĽljĂ¶n legfelĂĽlre. FormĂˇtum: dĂˇtum, ki (Claude vagy Codex), mi kĂ©szĂĽlt, mi van kiprĂłbĂˇlva, mi a kĂ¶vetkezĹ‘ lĂ©pĂ©s.
+### 2026-12-02, Codex, számlakiállítás előtti ÁFA-ellenőrzés
+- Készült: provideres kiállítás előtt az Invoicing a seller snapshot országkódjával, a számla dátumával, az explicit ÁFA-kóddal és a rögzített kulccsal ellenőrzi a Core `VatRateResolver` katalógusát. Hiányzó dátum/kód, ismeretlen vagy eltérő kulcs esetén 422-vel, adatbázis-foglalás nélkül leáll. EN/HU hibaüzenet és regressziós teszt került hozzá.
+- Kipróbálva: `git diff --check` sikeres. A `docker compose run --rm ci` a Docker socket `permission denied` hibájával elindulni sem tudott; de91a7 CI GitHubon függőben van.
+- Kiegészítés: a #55 lint-javítás b6bbf21 commitja a PR ága helyett csak külön `fix/...` ágra került; leszármazási ellenőrzés után fast-forwardként a `feature/invoicing-szamlazz-clean` PR-ágra is feltoltam. A CI újraindult b6bbf21-en.
+- Következő: #56, #55 és #54 friss CI eredményeit ellenőrizni; a Core katalógus csak kulcsot validál, provider-adókezelési megfeleltetés továbbra is adapterenként szükséges és fail-closed.
 
-### 2026-12-02, Codex, Billingo adapter elsĹ‘ szelet
-- KĂ©szĂĽlt: kĂĽlĂ¶n `Invoicing.Billingo` modul alapja API v3 klienssel, titokmentes hibĂˇkkal, tenant-hitelesĂ­tĹ‘adat hasznĂˇlatĂˇval, hĂˇlĂłzati kapcsolatprĂłbĂˇval, vendor ID alapĂş egyeztetĂ©ssel, PDF- Ă©s Online SzĂˇmla stĂˇtusz-lekĂ©rĂ©ssel. A dokumentumkiĂˇllĂ­tĂˇs mĂłdosĂ­tĂł/sztornĂł adatai hiĂˇnyĂˇban explicit mĂłdon fail-closed.
-- KiprĂłbĂˇlva: a hivatalos Billingo SwaggerHub OpenAPI 3.0.15 specifikĂˇciĂłbĂłl ellenĹ‘riztem a vĂ©gpontokat Ă©s a kĂ¶telezĹ‘ `DocumentInsert` mezĹ‘ket. KĂłdteszt Ă©s teljes CI mĂ©g nincs futtatva; nincs Ă©les Billingo API-hĂ­vĂˇs.
-- Nyitott: az Invoicing DTO nem tĂˇrol partner-/tĂ¶mb-hozzĂˇrendelĂ©st, teljesĂ­tĂ©si Ă©s fizetĂ©si hatĂˇridĹ‘t, fizetĂ©si mĂłdot, nyelvet Ă©s mĂ©rtĂ©kegysĂ©get; ezek nĂ©lkĂĽl nincs biztonsĂˇgos szĂˇmlakiĂˇllĂ­tĂˇs. A bĹ‘vĂ­tĂ©st az Architektnek kell jĂłvĂˇhagynia egy kĂĽlĂ¶n szerzĹ‘dĂ©smĂłdosĂ­tĂˇsban.
-- KĂ¶vetkezĹ‘: a B16-os Docker CI futtatĂˇsa, hibajavĂ­tĂˇs, majd PR Ă©s CI-ellenĹ‘rzĂ©s.
+### 2026-12-02, Codex, Invoicing CI formázási javítás
+- Készült: a #56 PR `vp check` hibája alapján az új vevőcím-, dátum- és soradatmezők Vue-sablonformázása javítva; commit `afbbcc8` pusholva a `module/invoicing/business-data-contract` ágra.
+- Kipróbálva: `git diff --check` sikeres. A `46788358831` run `frontend` jobja `resources/js/pages/invoicing/Index.vue` formázási hibáján bukott; az új `afbbcc8` fejen a CI még nem fejeződött be.
+- Külön B16 Billingo QA: a `C:\work\qa-billingo-b16-ci` checkout `qa/billingo-b16-ci`, SHA `2b815a05b805b509d662be562b67b1f81fde0cf8`, tiszta. Két korábbi `docker compose run --rm ci` konténer továbbra is fut, PHPStan elemzéssel és kilépési kód nélkül; Pint (802 fájl) és i18n (1235 kulcs) zöld, static és teszteredmény nincs. A teljes napló eszközkimenet-korlát miatt nem hozzáférhető.
+- Következő: a #56 friss CI eredményével igazolni a formázásjavítást, aztán a Core/business contract beolvasztása után a Billingo és Számlázz adapterek rebase-e és végleges CI-je; az explicit országos ÁFA-kezelési katalógus továbbra is nyitott.
 
-### 2026-12-01, Codex, tenant provider-vĂˇlasztĂˇs Ă©s titkos beĂˇllĂ­tĂˇs
-- KĂ©szĂĽlt: adaptermodulokbĂłl konfigurĂˇlhatĂł `InvoiceProviderRegistry`; tenantonkĂ©nt egy aktĂ­v provider, a korĂˇbbi provider-kulcsok megĹ‘rzĂ©sĂ©vel; `encrypted:array` hitelesĂ­tĹ‘adat-tĂˇrolĂˇs, titokmentes JSON/debug szerializĂˇciĂł; provider-beĂˇllĂ­tĂˇs GET/PUT Ăştvonalak, dinamikus mezĹ‘-validĂˇciĂł, jogosultsĂˇg Ă©s audit; Invoicing provider interface konfigurĂˇciĂłs szerzĹ‘dĂ©se; migrĂˇciĂł Ă©s tenant/secret regressziĂłs tesztek.
-- KiprĂłbĂˇlva: `npm run check` (134 fĂˇjl formĂˇzva, 121 lint), `git diff --check`. PHPUnit Ă©s migrĂˇciĂł ezen a vĂˇltoztatĂˇson mĂ©g nem futott. A `da4365c` fej CI-jĂˇban a compat/static/deploy/frontend zĂ¶ld, a teszt job aktĂ­v volt a megfigyelĂ©skor; az Ăşj providerbeĂˇllĂ­tĂˇs vĂˇltozĂˇsa mĂ©g nincs feltĂ¶ltve.
-- KĂ¶vetkezĹ‘: a providerbeĂˇllĂ­tĂˇst bekĂ¶tni a kiĂˇllĂ­tĂˇsi ĂˇllapotgĂ©pbe; szinkron/async provider-vĂˇlaszok, bizonytalan eredmĂ©ny egyeztetĂ©se Ă©s PDF-archivĂˇlĂˇs, majd adapterek.
+### 2026-12-02, Codex, Invoicing üzleti mezők és kezelőfelület
+- Készült: külön számlakelte a DTO-ban, migrációban, API-ban és a módosító bizonylat saját dátumaként; piszkozat UI mezők a számlakelte, teljesítés, határidő, fizetési mód, nyelv, mértékegység és explicit ÁFA-kód rögzítésére. A buyer snapshot az ország/irányítószám/város mellett külön utcát és házszámot is tárol.
+- Kipróbálva: `git diff --check`; a korábbi head frontend CI-je a most javított `Index.vue` formázásán bukott.
+- Nyitott: országonként validált tax treatment katalógus és adapter mapping; PR #54/#55 CI; a B16 Billingo ellenőrzés két PHPStan-konténerre vár, eredményük még nincs.
+- Következő: a friss #56 CI után adapterek rebase-e, hiányzó VAT mapping tervezése és a provider guardok feloldásának újraértékelése.
 
-### 2026-12-01, Codex, Invoicing Architekt-review Ă©s snapshot/PDF alap
-- DĂ¶ntĂ©sek: a Core `TenantDetail` nem bĹ‘vĂĽl Ă©rzĂ©keny szĂˇmlĂˇzĂˇsi adatokkal; a Core kĂĽlĂ¶n tenant-kontextusos szĂˇmlĂˇzĂˇsi profil-szerzĹ‘dĂ©st ad. A kiĂˇllĂ­tott szĂˇmla az eladĂł adatait pillanatkĂ©pkĂ©nt rĂ¶gzĂ­ti, mĂłdosĂ­tĂł/sztornĂł az eredeti pillanatkĂ©pet Ă©s szolgĂˇltatĂłt Ă¶rĂ¶kli. Az FT szĂˇmozĂˇs fejlesztĹ‘i, nem jogi szĂˇmozĂˇs. A kĂĽlsĹ‘ szolgĂˇltatĂłnĂˇl ismeretlen eredmĂ©ny nem indĂ­thatĂł Ăşjra vakon. PDF privĂˇt, tenant/id-prefixĹ± S3 objektumban marad.
-- KĂ©szĂĽlt: Core `TenantInvoiceProfileDirectory` + DTO Ă©s Invoicing `InvoiceSellerSnapshot`; a seller snapshot kiĂˇllĂ­tĂˇskor rĂ¶gzĂĽl; mĂłdosĂ­tĂł/sztornĂł-Ă¶rĂ¶klĂ©s; PDF privĂˇt S3 archĂ­vum, tenant ellenĹ‘rzĂ©sĹ± letĂ¶ltĂ©si vĂ©gponttal; a belsĹ‘ Ăştvonal nem kerĂĽl az API-vĂˇlaszba; biztonsĂˇgi Ă©s adatkezelĂ©si tesztek.
-- KiprĂłbĂˇlva: `npm run check` (134 fĂˇjl formĂˇzva, 121 lint), `git diff --check`. A helyi PHP/Composer nincs telepĂ­tve Ă©s a Docker socket nem elĂ©rhetĹ‘. GitHub CI a `0c4c99c` commiton 1271 tesztet sikeresnek jelzett, 3 assertion bukott (a provider nĂ©lkĂĽli szĂˇmsor rekord helyett `null`; Cache-Control direktĂ­vĂˇk sorrendje). A javĂ­tĂˇsok `6f832ca`-ra felkerĂĽltek, ezen a fejen az Ăşj CI mĂ©g nem indult el.
-- Nyitott: nincs szĂˇmlĂˇzĂł adapter, tenant-szintĹ± szolgĂˇltatĂłvĂˇlasztĂł, PDF-renderer vagy hĂˇttĂ©rsor; a jelenlegi belsĹ‘ `FT-...` issue-flow fejlesztĹ‘i Ă©s nem jogi kiĂˇllĂ­tĂˇs. A privĂˇt S3 viselkedĂ©st a GitHub CI teszteli, valĂłdi S3 nincs bekĂ¶tve.
-- KĂ¶vetkezĹ‘: a friss CI ellenĹ‘rzĂ©se, majd a provider-feloldĂˇs/kiĂˇllĂ­tĂˇs hatĂˇrĂˇnak biztonsĂˇgos lezĂˇrĂˇsa; utĂˇna adapter Ă©s hĂˇttĂ©rfolyamat kĂĽlĂ¶n modulĂˇris lĂ©pĂ©sben.
+### 2026-12-02, Codex, Invoicing Architekt-review és üzleti szerződés
+- Döntések: provider partner-/számlatömb-azonosító adapter tenant-beállításban marad; a teljesítési/fizetési határidő, fizetési mód, nyelv, mértékegység és explicit ÁFA-kód a számla üzleti adata. ÁFA-százalékból nem következtetünk provider-kódra. A próbálkozási idő külön `issue_attempted_at`, az `issued_at` csak megerősített provider-eredménynél áll be; a DTO átveszi a provider által adott időpontot.
+- Készült: Invoicing DTO, MariaDB expand migráció, validáció, mentés, sztornó-öröklés, API-kimenet és regressziós teszt bővítése; EN/HU határidő-hibaüzenet.
+- Kipróbálva: `git diff --check` sikeres. PHP/Pint/PHPUnit és Docker CI nem futott ezen a checkouton. A kért B16 QA ág aktuális SHA-ja `d8bfb3e8f59aca66715755ba3d96608cf0cb5682`, nem a várt `2b815a0`; a külön T3 QA thread nem kapott B16 shell/Docker hozzáférést, így azon checkout és CI nem készült.
+- Nyitott: országonkénti VAT katalógus-validáció; Számlázz.hu `uncertain` egyeztetésnek operation key alapján kell keresnie; Billingo reconciliation ellenőrizze a művelettípust. Ezek adapter-munkák külön modulágon.
+- Következő: a PHP-szerződés- és migrációteszteket B16 `docker compose run --rm ci`-vel ellenőrizni; a kért QA-futást csak elérhető B16 terminálon végezni. Utána külön adapter PR-ok és CI.
 
-### 2026-12-01, Codex, Invoicing bĹ‘vĂ­tĂ©se (kiĂˇllĂ­tĂˇsi mag)
-- KiindulĂˇs: `origin/main` (`a61b36a`, a #52 POS-merge utĂˇn); Ăˇg: `feature/invoicing-expansion`.
-- KĂ©szĂĽlt: szĂˇmlaĂˇllapotok Ă©s -tĂ­pusok bĹ‘vĂ­tĂ©se; idempotens kiĂˇllĂ­tĂˇsi szolgĂˇltatĂˇs tenant/Ă©v szerinti zĂˇrolt szĂˇmsorral; kiĂˇllĂ­tĂˇsi audit-esemĂ©ny; kiĂˇllĂ­tott szĂˇmla szerkesztĂ©sĂ©nek/tĂ¶rlĂ©sĂ©nek tiltĂˇsa; mĂłdosĂ­tĂł Ă©s negatĂ­v sztornĂł piszkozatok; `InvoiceProvider` szerzĹ‘dĂ©s; KĂ¶nyvelĹ‘ csak olvasĂł jogosultsĂˇga; Invoicing oldal mĹ±veletei, fordĂ­tĂˇsok, migrĂˇciĂł Ă©s regressziĂłs tesztek. A kĂłd tartalmazza a fejlesztĹ‘i `FT-{tenant}-{Ă©v}` szĂˇmozĂˇst, ez nem tekinthetĹ‘ jogilag validĂˇlt vagy kĂĽlsĹ‘ szolgĂˇltatĂłnĂˇl kiĂˇllĂ­tott szĂˇmlĂˇnak.
-- KiprĂłbĂˇlva: `npm run check` zĂ¶ld (134 fĂˇjl formĂˇzva, 121 lint); `git diff --check` hibĂˇtlan. A `npm run types:check` nem futtathatĂł teljesen, mert a Wayfinder Ăˇltal generĂˇlt `routes` Ă©s `actions` tĂ­pusok hiĂˇnyoznak; a `npm run build` PHP hiĂˇnyĂˇban a `php artisan wayfinder:generate` lĂ©pĂ©snĂ©l Ăˇll meg. A helyi PHP/PHPUnit Ă©s Docker CI nem futott: PHP/Composer nincs telepĂ­tve, a Docker sockethez nincs jogosultsĂˇg. A PR elsĹ‘ GitHub CI-futĂˇsa a Pint Ă©s PHPStan ellenĹ‘rzĂ©snĂ©l elbukott; a model enum-import javĂ­tva, a Pint formĂˇtumjavĂ­tĂˇs pusholva, az Ăşj CI-futĂˇs eredmĂ©nye mĂ©g fĂĽggĹ‘ben van.
-- Nincs kiprĂłbĂˇlva: migrĂˇciĂł Ă©s tesztkĂ©szlet MariaDB-n, pĂˇrhuzamos szĂˇmozĂˇs; szolgĂˇltatĂłi integrĂˇciĂł, PDF-renderelĂ©s/tĂˇrolĂˇs Ă©s bĂ¶ngĂ©szĹ‘s folyamat; CI a GitHubon.
-- Nyitott: a teljes kiĂˇllĂ­tĂłi pillanatkĂ©phez a Core `TenantDetail` szerzĹ‘dĂ©sbĹ‘l hiĂˇnyoznak cĂ­m/adĂłzĂˇsi mezĹ‘k; a `InvoiceProvider` szerzĹ‘dĂ©s Ă©s a kiĂˇllĂ­tĂˇsi mezĹ‘k Architekt-reviewt igĂ©nyelnek. A jelen szelet nem ĂˇllĂ­t ki kĂĽlsĹ‘ szolgĂˇltatĂłn keresztĂĽl, Ă©s nem kĂ©szĂ­t PDF-et; a mĂłdosĂ­tĂł dokumentum tĂ©nyleges tartalmĂˇt a szolgĂˇltatĂłi szabĂˇlyok szerint kell majd feloldani.
-- KĂ¶vetkezĹ‘: Invoicing/Architekt review, majd teljes Docker CI; a szolgĂˇltatĂłi adapterek Ă©s PDF-kĂ¶vetkezĹ‘ szelet kĂĽlĂ¶n feladat.
+### 2026-12-02, Codex, Számlázz.hu reconcile CI lint-fix
+- Készült: a PR CI-ben Pint-hibát okozó teljesen kvalifikált `InvoiceOperation` név lecserélve importált névre a Számlázz.hu regression tesztben.
+- Kipróbálva: `git diff --check`; a `46788271007` lint job 802 fájlon egy Pint `fully_qualified_*` stílushibát talált. A javítás CI-ellenőrzése még nem futott.
+- Következő: push után a friss lint/static/tests eredményének bevárása.
 
-### 2026-12-01, POS nyugta QR-tokennel, rĂ©szleges visszĂˇrĂş/sztornĂł Ă©s napi zĂˇrĂˇs
-- KiindulĂˇs: `origin/main` (`87c895d`, a #51 QA-javĂ­tĂˇs utĂˇn); Ăˇg: `feature/pos-receipts-returns-closing`.
-- KĂ©szĂĽlt:
-  - **Nyugta Ă©s titkos `receipt_token` (`pos_sales.receipt_token`, `ReceiptService`, `ReceiptController`, `pos/Receipt.vue`):** minden eladĂˇsnĂˇl `bin2hex(random_bytes(32))` token generĂˇlĂłdik; a token **soha** nem kerĂĽl a lista- (`SaleController::index`) vagy rĂ©szlet- (`SaleController::show`) vĂˇlaszokba, kizĂˇrĂłlag a `store` JSON nyugta-vĂˇlaszĂˇban, az autentikĂˇlt nyomtatĂˇson (`GET /app/pos/sales/{sale}/receipt`) Ă©s a nyilvĂˇnos `GET /receipt/{token}` (`throttle:receipt`, Ă©rvĂ©nytelen/ismeretlen tokenre 404) vĂ©gponton jelenik meg; `@media print` stĂ­lus Ă©s szerveroldalon (`BaconQrCode`) generĂˇlt SVG QR-kĂłd (`data:image/svg+xml;base64,...`).
-  - **RĂ©szleges visszĂˇrĂş Ă©s sztornĂł (`pos_returns`, `pos_return_lines`, `ProcessReturn`, `ReturnController`, `pos/Show.vue`):** tranzakciĂłban `lockForUpdate()` az eladĂˇson Ă©s a tĂ©teleken, egĂ©sz szĂˇmĂş `Money` + `VatCalculator` arĂˇnyos szĂˇmĂ­tĂˇs (`net + vat === gross`), kĂ©szlet-visszavĂ©telezĂ©s a `StockLedger`-en (`Receipt`), kĂ©szpĂ©nzes visszatĂ©rĂ­tĂ©s a `CashBook::recordRefund`-on Ăˇt (elĂ©gtelen egyenlegnĂ©l / zĂˇrt kasszĂˇnĂˇl `CashOperationRejected` teljes tranzakciĂł-visszagĂ¶rdĂĽlĂ©ssel Ă©s fordĂ­tott hibaĂĽzenettel), `SaleReturned` esemĂ©ny Ă©s `pos.sale.returned` audit.
-  - **Napi zĂˇrĂˇs (`pos_daily_closings`, `DailyClosingService`, `DailyClosingController`, `pos/Closings.vue`, `pos/ClosingShow.vue`):** idĹ‘szaki/napi elĹ‘nĂ©zet Ă©s zĂˇrĂˇs mentĂ©se ĂFA-kulcsonkĂ©nti (nettĂł, ĂFA, bruttĂł) Ă©s fizetĂ©si mĂłdonkĂ©nti (kĂ©szpĂ©nz, kĂˇrtya) bontĂˇssal (visszĂˇrĂşkkal csĂ¶kkentve), Ă¶sszekapcsolva a `CashBook::dailySummary` napi kasszaĂˇllapotĂˇval; `DailyClosingCreated` esemĂ©ny Ă©s `pos.closing.created` audit.
-  - **JogosultsĂˇgok Ă©s Cash-szerzĹ‘dĂ©sbĹ‘vĂ­tĂ©s:** `pos.returns.manage`, `pos.closings.view` (KĂ¶nyvelĹ‘ is), `pos.closings.manage` a `modules/Pos/module.json`-ban, `docs/permissions.md` Ă©s 20 cellĂˇs `PermissionMatrixTest`; `CustomRoleTest` a `PermissionCatalog`-ra ĂˇllĂ­tva; `CashBook::recordRefund`, `CashBook::dailySummary` Ă©s `CashBook::rangeSummary` (`CashDailySummaryData`, `CashSessionSummaryData`).
-  - **QA-review javĂ­tĂˇsok:**
-    - `CashBook::rangeSummary($from, $to, $locationId)` Ă©s `EloquentCashBook::rangeSummary()` a tĂ¶bbnapos `DailyClosingService::preview()` kassza-Ă¶sszesĂ­tĂ©sĂ©hez (`opening_float_total` az idĹ‘szak legkorĂˇbbi nyitĂˇsa, mozgĂˇsok Ă¶sszegezve, `expected_cash_total` az idĹ‘szak vĂ©gi egyenleg).
-    - `DailyClosingService::close()` elkapja a pĂˇrhuzamos `UniqueConstraintViolationException` kivĂ©telt Ă©s `InvalidDailyClosing::alreadyClosed()` (422) vĂˇlaszt ad 500 helyett.
-    - A publikus Ă©s nyomtatĂˇsi nyugtĂˇrĂłl (`ReceiptData`, `ReceiptService`, `Receipt.vue`) eltĂˇvolĂ­tva a kereskedĹ‘ szemĂ©lyes e-mail-cĂ­me Ă©s telefonszĂˇma (csak nĂ©v, cĂ©gnĂ©v, adĂłszĂˇm, telephely/cĂ­m Ă©s tĂ©telek maradnak).
-    - `modules/Cash/AGENTS.md` dokumentĂˇlja a `no_active_register` (figyelmeztetĂ©s + `null`) Ă©s a `no_open_session` (`CashOperationRejected::noOpenSession()` visszagĂ¶rdĂĽlĂ©s) kĂ¶zĂ¶tti szĂˇndĂ©kos kĂĽlĂ¶nbsĂ©get `recordRefund`-nĂˇl.
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm ci` â€“ **1260 teszt / 6501 assertion** zĂ¶ld (MariaDB + RustFS), Pint (768 fĂˇjl), `ft:i18n:check` (1213 kulcs `en`, `hu`), Larastan + phpat (0 hiba), `vite build`, `vp check` (134 fĂˇjl formĂˇzva, 121 lint), `vue-tsc`, shellcheck Ă©s 89 bats teszt mind zĂ¶ld.
-  - `bash scripts/ci-compat.sh` â€“ `87c895d` (**1226 teszt / 6184 assertion**) zĂ¶ld az Ăşj sĂ©mĂˇn.
-  - MariaDB migrĂˇciĂłs lĂˇnc: `migrate:fresh`, `migrate:rollback --step=5`, `migrate` hibĂˇtlan.
-- Nincs kiprĂłbĂˇlva: bĂ¶ngĂ©szĹ‘s kĂ©zi nyomtatĂˇsi Ă©s QR-prĂłba; Ă©les kĂ©k-zĂ¶ld telepĂ­tĂ©s; a GitHub `CI Gate` a push utĂˇn.
-- KĂ¶vetkezĹ‘: a PR (`feature/pos-receipts-returns-closing` â†’ `main`) `CI Gate` zĂ¶ld jelzĂ©sĂ©nek megvĂˇrĂˇsa.
+### 2026-12-02, Codex, Számlázz.hu adapter előkészítése PR-re
+- Készült: külön `InvoicingSzamlazz` modul Agent XML/multipart klienssel, operation key alapú egyeztetéssel, XML-státusz ellenőrzéssel, PDF-lekérdezéssel, maszkolt hitelesítőadattal és fail-closed kiállítással. A globális modul-összesítő frissítve.
+- Kipróbálva: célzott teszt 5 teszt / 11 assertion; Pint és PHPStan/phpat zöld. A teljes B16 `docker compose run --rm ci` futás elindult azután, hogy 9 csatlakozatlan Docker-hálózatot biztonságosan eltávolítottunk; a teljes eredmény még nincs meg.
+- Nyitott: a DTO-ból hiányzó teljesítési dátum, vevői címrészek, tétel-mennyiségi egység, számlanyelv és provider ÁFA-kód miatt a jogi számla küldése továbbra is tiltott.
+- Következő: a teljes Docker CI kimenetének rögzítése, tiszta `origin/main` alapú PR és az ellenőrzések lezárása.
 
-### 2026-12-01, Day 3â€“7 QA-javĂ­tĂˇs (Reports, POS, Cash)
-- KiindulĂˇs: `origin/main` (`494490d`, a #50 naplĂł-merge utĂˇn); Ăˇg: `fix/qa-day3-7-critical`.
-- KĂ©szĂĽlt:
-  - **Reports (`ReportController`):** kĂ¶zponti `sanitizeCsvCell(string $value): string` segĂ©d minden CSV-export cellĂˇra (CWE-1236 vĂ©delem: vezetĹ‘ vagy whitespace utĂˇni `=`, `+`, `-`, `@`, `\t`, `\r` elĂ© `'` elĹ‘tag kerĂĽl); a `export()` egyszer kĂ©rdezi le a `$currency`-t Ă©s Ăˇtadja a `salesCsv()`/`purchasesCsv()`-nek a `major()`-hoz. RegressziĂłs teszt a `ReportExportTest`-ben (`=cmd()`, `+1+1`, `@SUM(...)`, `\t-1+1`).
-  - **POS (`StoreSaleRequest`):** a `'lines.*.vat_rate_bp'` szabĂˇly szĹ±kĂ­tve a tĂˇmogatott magyar ĂFA-kulcsokra (`Rule::in([0, 500, 1800, 2700])`). RegressziĂłs teszt a `SaleManagementTest`-ben (Ă©rvĂ©nytelen `1234`, `9999`, `-1` â†’ 422; engedĂ©lyezett kulcsok â†’ 201).
-  - **Cash (`EloquentCashBook`, `CashOperationRejected`, `CashController`, `CashServiceProvider`, `cash.php` en/hu):** a `recordSale()` strukturĂˇlt `warning` naplĂłt (`cash.sale_movement_skipped`: `tenant_id`, `location_id`, `sale_id`, `reason`: `no_active_register` / `no_open_session`) Ă­r, ha a kĂ©szpĂ©nzes eladĂˇs nem kerĂĽl kasszakĂ¶nyvbe; a `recordMovement()` elutasĂ­tja a negatĂ­v `expected_cash` egyenleget okozĂł `out` mozgĂˇst (`CashOperationRejected::insufficientCash()`, en/hu fordĂ­tĂˇssal); a `CashBook` kĂ¶tĂ©s `bind`-ra ĂˇllĂ­tva, hogy a `Log::spy()` bĂˇrmikor mĹ±kĂ¶djĂ¶n. RegressziĂłs tesztek a `CashManagementTest`-ben.
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm test php artisan test --compact` â€“ **1226 teszt / 6184 assertion** zĂ¶ld (MariaDB + RustFS).
-  - `docker compose run --rm test php artisan test modules/Reports/tests/Reports/ReportExportTest.php --compact` â€“ **8 teszt / 26 assertion** zĂ¶ld.
-  - `docker compose run --rm --no-deps ci lint` â€“ Pint (728 fĂˇjl) Ă©s `ft:i18n:check` (1108 kulcs `en`, `hu`) zĂ¶ld.
-  - `docker compose run --rm --no-deps ci static` â€“ Larastan + phpat 0 hiba.
-  - `docker compose run --rm --no-deps ci frontend deploy compat` â€“ `vite build`, `vp check` (130 fĂˇjl formĂˇzva, 117 lint), `vue-tsc`, `shellcheck` Ă©s 89 `bats` teszt zĂ¶ld; a `compat` worktree-ben Ăˇtugorva (nincs migrĂˇciĂłs/telepĂ­tĹ‘i vĂˇltozĂˇs).
-- Nincs kiprĂłbĂˇlva: az orszĂˇgos ĂFA-tĂ¶rzs dinamikus bekĂ¶tĂ©se a POS-ba (kĂ©sĹ‘bbi szelet); bĂ¶ngĂ©szĹ‘s kĂ©zi kĂ¶r; Ă©les kĂ©k-zĂ¶ld telepĂ­tĂ©s; a `compat` prĂłba kĂĽlĂ¶n host futtatĂˇsa (migrĂˇciĂł nem vĂˇltozott).
-- KĂ¶vetkezĹ‘: a PR (`fix/qa-day3-7-critical` â†’ `main`) `CI Gate`-jĂ©nek megvĂˇrĂˇsa Ă©s a review.
+### 2026-12-01, Codex, Invoicing Architekt-review folytatása és Számlázz.hu adapter
+- Döntés: a NAV Online Számla API adatszolgáltatást végez, nem számlakibocsátó; a `NAV` ezért nem `invoice-provider`. A tervben a NAV-kapcsolat külön `Invoicing.NavReporting` integráció, amely már kiállított számlaadatot küld. Számlakibocsátóként Számlázz.hu vagy Billingo választható; a NAV Online Számlázó külön termék, API-ját nem feltételezzük az Online Számla API alapján.
+- Készült: a `docs/fountaintrade-plan.md` modul- és számlázói döntése ennek megfelelően pontosítva. B16-on GPT-6 Luna/full-access worktree-ben elindult a Számlázz.hu adapter; a megosztott DTO-ból hiányzó jogi/szolgáltatói adatokat fail-closed módon kezeli, Core contract gapet dokumentál.
+- Kipróbálva: `fed691b` CI, run `46755632718`: PHPUnit 1282 teszt / 6631 assertion sikeres; static, compat, deploy és frontend zöld. Pint két Invoicing-stílushibát talált. `c5bcf8a` a két hibát javítja; a Pint-ellenőrzés a B16 Docker-konténerben és a `git diff --check` sikeres. Ez a javítás és ez a bejegyzés pusholva lett a #53 PR-ágra; az új CI még fut.
+- Következő: a friss CI-t megvárni, majd zöld ellenőrzés után merge. A Számlázz.hu adapter külön ágon készül; valós szolgáltatói API-teszt nincs, mert nincs tesztfiók vagy kulcs.
 
-### 2026-12-01, Claude, Reports riportok Ă©s CSV-export (Day 7)
-- KiindulĂˇs: `origin/main` (`2962b67`, a #48 Purchasing merge utĂˇn); Ăˇg: `feature/reports-foundation`, ugyanaz a worktree.
-- Merge: #49, head `b5e7612`, merge commit `c10af6f` (2026-12-01); a `CI Gate` mind a 7 jobja zĂ¶ld.
-- KĂ©szĂĽlt:
-  - **Reports modul** (`fountaintrade/module-reports` 2.0.0; requires core, catalog, inventory, pos, purchasing, invoicing): sajĂˇt tĂˇbla Ă©s migrĂˇciĂł nĂ©lkĂĽl, kizĂˇrĂłlag a modulok `Contracts` felĂĽletein.
-  - `ReportPeriod` (zĂˇrt idĹ‘szak, legfeljebb 366 nap), `ReportService` (napi eladĂˇsok, top termĂ©kek, ĂˇruĂˇtvĂ©telek, piszkozat-szĂˇmlĂˇk, kĂ©szlet), DTO-k; az Ă¶sszegek a bĂ©rlĹ‘ pĂ©nznemĂ©ben, a Core `Money`-val formĂˇzva.
-  - `/app/reports` oldal idĹ‘szakvĂˇlasztĂłval, Ă¶sszesĂ­tĹ‘ kĂˇrtyĂˇkkal, napi/top/ĂˇruĂˇtvĂ©tel/kĂ©szlet tĂˇblĂˇkkal, `/app/reports/help` sĂşgĂł en/hu; JSON-vĂˇlasz is.
-  - CSV-export: `/app/reports/export/sales|purchases|stock`, pontosvesszĹ‘s elvĂˇlasztĂłval, UTF-8 BOM-mal, `text/csv` fejlĂ©ccel.
-  - **SzerzĹ‘dĂ©sbĹ‘vĂ­tĂ©s (P15):** `Pos\Contracts\SaleDirectory::between`, `Invoicing\Contracts\InvoiceDirectory::between`, `Purchasing\Contracts\PurchaseReceiptDirectory::between` (zĂˇrt idĹ‘szak, bĂ©rlĹ‘re szĹ±rve), a modulok AGENTS/CHANGELOG Ă©s szerzĹ‘dĂ©ses tesztjeik frissĂ­tve.
-  - `reports.view` / `reports.export` (Tulajdonos, VezetĹ‘, KĂ¶nyvelĹ‘); a gyĂ¶kĂ©r `composer.json`/lock, `autoload-dev`, modul-Ă¶sszesĂ­tĹ‘, `docs/permissions.md` `## reports`, sidebar, modul-`AGENTS.md`/`CHANGELOG`.
-  - **Core-alapvonal:** a KĂ¶nyvelĹ‘ Ăşj `reports.*` jogosultsĂˇgai miatt a `CustomRoleTest`, a `TenantPermissionIsolationTest` Ă©s a `TenantSelectionTest` egy-egy elvĂˇrt jogosultsĂˇglistĂˇja a `PermissionCatalog`-ra ĂˇllĂ­tva.
-- DĂ¶ntĂ©s: csak olvashatĂł szelet, nincs esemĂ©ny Ă©s audit; nincs feature flag (Tulajdonos/VezetĹ‘/KĂ¶nyvelĹ‘). Minden Ă¶sszeg a bĂ©rlĹ‘ alapdevizĂˇjĂˇban; a devizĂˇnkĂ©nti bontĂˇs, a kĂ©szletĂ©rtĂ©k Ă©s a kassza-riport kĂ©sĹ‘bbi szeletek.
-- KiprĂłbĂˇlva:
-  - FĂłkuszĂˇlt: `modules/Reports/tests` â€“ **30 teszt / 154 assertion**; a hĂˇrom Ă©rintett Core teszt â€“ **29 / 316**; a szerzĹ‘dĂ©ses Ă©s mĂˇtrix tesztekkel egyĂĽtt **73 / 260** zĂ¶ld.
-  - Teljes kĂ©szlet: **1215 teszt / 6143 assertion** zĂ¶ld.
-  - Pint, PHPStan + phpat 0 hiba, `ft:i18n:check` 1107 kulcs, `vp check`, `vue-tsc`, `vite build` zĂ¶ld; migrĂˇciĂł nincs (a modulnak nincs tĂˇblĂˇja).
-  - BĂ¶ngĂ©szĹ‘ (headless Chromium, Playwright-kontĂ©ner): a 2026-12-01â€“2026-12-31 idĹ‘szakra a riport 3 ĂˇruĂˇtvĂ©telt (11 430 Ft bruttĂł) Ă©s 19.000 Coffee 500g kĂ©szletet mutatott; a hĂˇrom CSV (sales/purchases/stock) 200-zal, `text/csv` fejlĂ©ccel, helyes fej- Ă©s tĂ¶rzsorokkal jĂ¶tt le; a sĂşgĂł betĂ¶ltĂ¶tt. KĂ©pek: `reports-01-default.png` â€¦ `reports-03-help.png` (nem kerĂĽltek a tĂˇrba).
-- Nincs kiprĂłbĂˇlva: devizĂˇnkĂ©nti bontĂˇs, kĂ©szletĂ©rtĂ©k, kassza- Ă©s zĂˇrĂˇsi riport, elĹ‘rejelzĂ©s (nincsenek); angol nyelvĹ± bĂ¶ngĂ©szĹ‘s kĂ¶r; nagy adathalmaz (a szerzĹ‘dĂ©sek teljes idĹ‘szakos listĂˇjĂˇt tĂ¶lti be); Ă©les kĂ©k-zĂ¶ld telepĂ­tĂ©s; a GitHub `CI Gate` a push utĂˇn.
-- KĂ¶vetkezĹ‘: a fĂĽggetlen QA-review; a Day 6â€“7 zĂˇrĂłjelentĂ©s a fĹ‘szĂˇlnak elkĂ©szĂĽlt.
+### 2026-12-01, Codex, Invoicing provider-kiállítási folyamat
+- Készült: a tenant aktív providerével működő, idempotens issue/módosítás/sztornó út; a külső hívás előtti `uncertain` foglalás megakadályozza a dupla küldést. Async provider-feladatoknak tenant-scope-olt `RecordInvoiceProviderResult` kapu írja vissza az eredményt, audit-eseményt és opcionális privát PDF-archiválást. Új regressziós teszt a bizonytalan állapot és az egyszeri lezárás ellenőrzésére.
+- Kipróbálva: `npm run check` (134 fájl formázott, 121 fájl lint hibátlan), `git diff --check`. PHPUnit/migráció nem futtatható: nincs helyi PHP/Composer, a Docker socket `permission denied` hibát ad.
+- Következő: a friss PHP CI megfigyelése; operátori bizonytalan-állapot/reconcile felület, PDF-renderer és valós provider adapterek. Adapterfejlesztéshez a hivatalos API-kat kell ellenőrizni, éles hitelesítő adat nélkül.
 
-### 2026-12-01, Claude, Purchasing beszĂˇllĂ­tĂł Ă©s ĂˇruĂˇtvĂ©tel (Day 6)
-- KiindulĂˇs: `origin/main` (`4ed68cb`, a #47 Invoicing merge utĂˇn); Ăˇg: `feature/purchasing-foundation`, ugyanaz a worktree.
-- Merge: #48, head `e5e41f6`, merge commit `2962b67` (2026-12-01); a `CI Gate` mind a 7 jobja zĂ¶ld.
-- KĂ©szĂĽlt:
-  - **Purchasing modul** (`fountaintrade/module-purchasing` 2.0.0; requires core, catalog, inventory): `purchasing_suppliers` / `purchasing_receipts` / `purchasing_receipt_lines`; `Contracts\SupplierDirectory`, `PurchaseReceiptDirectory`, `SupplierData`, `PurchaseReceiptData`, `PurchaseReceiptLineData`, `InvalidPurchase`; `ReceivePurchase` szolgĂˇltatĂˇs (bĂ©rlĹ‘i pĂ©nznem, katalĂłgus-tĂ©tel cikkszĂˇm alapjĂˇn, ĂFA a Core `VatCalculator`-ral, kĂ©szletbevĂ©tel az Inventory `StockLedger`-en, teljes visszagĂ¶rdĂĽlĂ©s hiba esetĂ©n).
-  - BeszĂˇllĂ­tĂłi tĂ¶rzs CRUD Ă©s ĂˇruĂˇtvĂ©tel a `/app/purchasing` oldalon Ă©s `/app/purchasing/help` sĂşgĂł, en/hu; JSON-vĂˇlasz is. A beszĂˇllĂ­tĂł neve pillanatkĂ©pkĂ©nt a bizonylaton marad tĂ¶rlĂ©s utĂˇn is.
-  - `SupplierCreated` / `SupplierUpdated` / `SupplierDeleted` / `PurchaseReceived` esemĂ©nyek Ă©s `purchasing.supplier.*` / `purchasing.receipt.received` audit; `purchasing.view` / `.manage` (Tulajdonos, VezetĹ‘).
-  - GyĂ¶kĂ©r `composer.json`/lock, `autoload-dev`, modul-Ă¶sszesĂ­tĹ‘, `docs/permissions.md` `## purchasing`, modul-`AGENTS.md`/`CHANGELOG`, sidebar.
-- DĂ¶ntĂ©s: beszĂˇllĂ­tĂł + ĂˇruĂˇtvĂ©tel szelet; nincs beszerzĂ©si rendelĂ©s, szĂˇllĂ­tĂłlevĂ©l-egyeztetĂ©s, devizaĂˇrfolyam, beszĂˇllĂ­tĂłi elszĂˇmolĂˇs Ă©s kĂ©szletĂ©rtĂ©kelĂ©s (kĂ©sĹ‘bbi szeletek). Nincs feature flag: a Tulajdonos/VezetĹ‘ szĂˇmĂˇra teljes szelet. A kĂ©szletĂ©rtĂ©kelĂ©shez a `StockLedger` egysĂ©gkĂ¶ltsĂ©g-bĹ‘vĂ­tĂ©se szerzĹ‘dĂ©s-igĂ©ny az Architekt felĂ©.
-- KiprĂłbĂˇlva:
-  - FĂłkuszĂˇlt: `modules/Purchasing/tests` â€“ **41 teszt / 159 assertion** zĂ¶ld.
-  - Teljes kĂ©szlet: **1180 teszt / 5973 assertion** zĂ¶ld.
-  - Pint, PHPStan + phpat 0 hiba, `ft:i18n:check` 1064 kulcs, `vp check`, `vue-tsc`, `vite build` zĂ¶ld.
-  - MariaDB: `migrate` az Ăşj tĂˇblĂˇkkal, `migrate:rollback --step=1`, majd `migrate` hibĂˇtlan; a fejlesztĹ‘i adatbĂˇzison `ft:permissions:sync` lefutott (2 Ăşj jogosultsĂˇg, 4 kiosztĂˇs).
-  - BĂ¶ngĂ©szĹ‘ (headless Chromium, Playwright-kontĂ©ner): beszĂˇllĂ­tĂł lĂ©trehozĂˇsa â†’ ĂˇruĂˇtvĂ©tel 3 Ă— Coffee 500g, 1 000 Ft nettĂł egysĂ©gkĂ¶ltsĂ©g, 27% â†’ 3 000 Ft nettĂł / 810 Ft ĂFA / 3 810 Ft bruttĂł, a bizonylat a listĂˇn megjelenik; zĂ¶ld. KĂ©pek: `purchasing-01-empty.png` â€¦ `purchasing-03-receipt.png` (nem kerĂĽltek a tĂˇrba).
-- Nincs kiprĂłbĂˇlva: beszerzĂ©si rendelĂ©s, szĂˇllĂ­tĂłlevĂ©l, deviza, kĂ©szletĂ©rtĂ©kelĂ©s (nincsenek); angol nyelvĹ± bĂ¶ngĂ©szĹ‘s kĂ¶r; nagy adathalmaz (nincs lapozĂˇs); Ă©les kĂ©k-zĂ¶ld telepĂ­tĂ©s; a GitHub `CI Gate` a push utĂˇn.
-- KĂ¶vetkezĹ‘: a Day 7 (Reports) kĂ¶vette a friss mainrĹ‘l; a fĂĽggetlen QA-review nyitott.
+### 2026-12-01, Codex, Invoicing bizonytalan állapot egyeztetése
+- Készült: provider szerződésbe került a művelet-lekérdezés; `uncertain` számlához manager-only reconcile végpont és UI-gomb. A szolgáltatás lekérdezési eredményt vesz át, nem küld új számlát. A webes toast külön jelzi a függő szolgáltatói választ, és kifejezetten tiltja az ismételt kiállítást.
+- Kipróbálva: `npm run check` (134 fájl formázva, 121 lint), `git diff --check`. PHPUnit nem futott; Docker socket engedélyezése nincs.
+- Következő: PR CI eredménye, majd hivatalos Számlázz.hu adapter és PDF-renderer. A Számla Agent dokumentáció megerősíti, hogy a kérések HTTPS POST multipart XML-lel mennek az egyetlen agent URL-re, a válasz lehet XML/PDF, a siker pedig számlaszámot ad; hiba esetén nem szabad ciklikusan ismételni.
 
-### 2026-12-01, Claude, Invoicing piszkozat-szĂˇmla mag (Day 5)
-- KiindulĂˇs: `origin/main` (`58ce24d`, a #46 POS/Cash merge utĂˇn); Ăˇg: `feature/invoicing-mvp`. A Day 4 (#46) integrĂˇlva.
-- KĂ©szĂĽlt:
-  - **Invoicing modul** (`fountaintrade/module-invoicing` 2.0.0; requires core): `invoicing_invoices` / `invoicing_invoice_lines`; `Contracts\InvoiceDirectory`, `InvoiceData`, `InvoiceLineData`, `InvoiceStatus` (`draft`); `DraftInvoices` szolgĂˇltatĂˇs (lĂ©trehozĂˇs, szerkesztĂ©s, tĂ¶rlĂ©s, ĂFA a Core `VatCalculator`-ral, bĂ©rlĹ‘i pĂ©nznem); `InvoiceDrafted` / `InvoiceUpdated` / `InvoiceDeleted` Ă©s `invoicing.invoice.*` audit; `/app/invoicing` oldal Ă©s sĂşgĂł; `invoicing.invoices.view` / `.manage` (Tulajdonos, VezetĹ‘).
-  - A vevĹ‘ adatai (nĂ©v, adĂłszĂˇm, orszĂˇg, irsz., vĂˇros, cĂ­m) a szĂˇmlĂˇra mĂˇsolt **pillanatkĂ©p**; a modul nem fĂĽgg a Customers modelltĹ‘l.
-  - GyĂ¶kĂ©r `composer.json`/lock, `autoload-dev`, modul-Ă¶sszesĂ­tĹ‘, `docs/permissions.md` `## invoicing`, modul-`AGENTS.md`/`CHANGELOG`, sidebar.
-- DĂ¶ntĂ©s: piszkozat-only szelet; nincs kiĂˇllĂ­tĂˇs, szĂˇmlaszĂˇm/sorozat, PDF, szolgĂˇltatĂł, sztornĂł/mĂłdosĂ­tĂł, devizaĂˇrfolyam; ezek kĂ©sĹ‘bbi szeletek. A KĂ¶nyvelĹ‘ olvasĂˇsi joga szintĂ©n kĂ©sĹ‘bb jĂ¶n (a Core-alapvonal nem vĂˇltozott).
-- KiprĂłbĂˇlva:
-  - FĂłkuszĂˇlt: `modules/Invoicing/tests` â€“ **32 teszt / 110 assertion** zĂ¶ld.
-  - Teljes kĂ©szlet: **1135 teszt / 5797 assertion** zĂ¶ld.
-  - Pint, PHPStan + phpat 0 hiba, `ft:i18n:check` 1004 kulcs, `vp check`, `vue-tsc`, `vite build` zĂ¶ld.
-  - MariaDB: `migrate` az Ăşj tĂˇblĂˇkkal, `migrate:rollback --step=1`, majd `migrate` hibĂˇtlan.
-  - BĂ¶ngĂ©szĹ‘ (headless Chromium, Playwright-kontĂ©ner): piszkozat lĂ©trehozĂˇsa (vevĹ‘ + 1 000 Ft nettĂł, 27% â†’ 1 270 Ft bruttĂł) â†’ szerkesztĂ©s (1 200 Ft â†’ 1 524 Ft) â†’ tĂ¶rlĂ©s; zĂ¶ld. KĂ©pek: `invoicing-01-empty.png` â€¦ `invoicing-04-deleted.png` (nem kerĂĽltek a tĂˇrba).
-- Nincs kiprĂłbĂˇlva: kiĂˇllĂ­tĂˇs, szĂˇmlaszĂˇmozĂˇs, PDF, szolgĂˇltatĂłk, sztornĂł/mĂłdosĂ­tĂł (nincsenek); angol nyelvĹ± bĂ¶ngĂ©szĹ‘s kĂ¶r; nagy adathalmaz; Ă©les kĂ©k-zĂ¶ld telepĂ­tĂ©s; a GitHub `CI Gate` a push utĂˇn.
-- KĂ¶vetkezĹ‘: a PR `CI Gate`-je Ă©s QA-review, majd merge; utĂˇna a kĂ¶vetkezĹ‘ napok (Billing/ExchangeRates/Reports) a friss mainrĹ‘l.
+A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a Codex is olvassa és írja; a szabályok az [`AGENTS.md`](../AGENTS.md) „Átadási napló” szakaszában és az [`ft-handoff`](../.ai/skills/ft-handoff/SKILL.md) skillben vannak.
 
-### 2026-12-01, Claude, POS Ă©s CashManagement (Day 4)
-- KiindulĂˇs: `origin/main` (`ad377d8`, a #43 Inventory Ă©s a #44 Customers merge utĂˇn); Ăˇg: `feature/pos-cash-management`, ugyanaz a worktree. A #39 lokalizĂˇciĂłs PR Ă©rintetlen.
-- KĂ©szĂĽlt:
-  - **POS modul** (`fountaintrade/module-pos` 2.0.0; requires core, catalog, customers, inventory): `pos_sales` / `pos_sale_lines`; `Contracts\SaleDirectory`, `SaleData`, `SaleLineData`, `PaymentMethod`; `Checkout` szolgĂˇltatĂˇs (bĂ©rlĹ‘i pĂ©nznem, katalĂłgus- vagy kĂ©zi tĂ©tel, ĂFA a Core `VatCalculator`-ral, kĂ©szletkiadĂˇs a `StockLedger`-en, kĂ©szpĂ©nz/kĂˇrtya, visszajĂˇrĂł); `SaleCompleted` esemĂ©ny Ă©s `pos.sale.completed` audit; `/app/pos` oldal Ă©s sĂşgĂł; `pos.sales.view` / `pos.sales.sell` (Tulajdonos, VezetĹ‘, PĂ©nztĂˇros).
-  - **Cash modul** (`fountaintrade/module-cash` 2.0.0; requires core, inventory, pos): `cash_registers` / `cash_sessions` / `cash_movements`; `Contracts\CashBook` Ă©s DTO-k; nyitĂˇs/zĂˇrĂˇs vĂˇrtâ€“megszĂˇmoltâ€“eltĂ©rĂ©s szĂˇmĂ­tĂˇssal; nĂ©gy esemĂ©ny Ă©s audit; `/app/cash` oldal Ă©s sĂşgĂł; `cash.view` / `cash.manage` (Tulajdonos, VezetĹ‘, PĂ©nztĂˇros). A kĂ©szpĂ©nzes POS-eladĂˇs a `SaleCompleted` listeneren Ăˇt mozgĂˇst kap a telephely nyitott kasszĂˇjĂˇban.
-  - A gyĂ¶kĂ©r `composer.json`/lock, `autoload-dev`, a modul-Ă¶sszesĂ­tĹ‘, a `docs/permissions.md` `## pos` Ă©s `## cash` szakasza, a modul-`AGENTS.md`/`CHANGELOG`; a sidebar kĂ©t Ăşj menĂĽpontja.
-  - **Core-alapvonal:** a PĂ©nztĂˇros most kap `pos.*` Ă©s `cash.*` jogosultsĂˇgot; a Core `RoleAssignmentTest` Ă©s `TenantPermissionIsolationTest` hĂˇrom, korĂˇbban ĂĽres pĂ©nztĂˇros-jogosultsĂˇgot vĂˇrĂł ĂˇllĂ­tĂˇsĂˇt a `PermissionCatalog::grantsFor(Cashier)`-re ĂˇllĂ­tottam (az Inventory AGENTS.md Ăˇltal elĹ‘re jelzett frissĂ­tĂ©s).
-- DĂ¶ntĂ©s: a POS commit utĂˇn a Cash listener kĂĽlĂ¶n tranzakciĂłban rĂ¶gzĂ­ti a kĂ©szpĂ©nzmozgĂˇst (hiba esetĂ©n naplĂłz, az eladĂˇs megmarad); egy telephelyen egy pĂ©nztĂˇr Ă©s egy nyitott kassza; az ĂFA-kulcs a felĂĽletrĹ‘l jĂ¶n (27/18/5/0, bĂˇzispontban), a Core ĂFA-tĂ¶rzs bekĂ¶tĂ©se kĂ©sĹ‘bbi szelet; nincs nyugta/visszĂˇrĂş/offline/fiskalizĂˇciĂł.
-- KiprĂłbĂˇlva:
-  - FĂłkuszĂˇlt: `modules/Pos/tests` + `modules/Cash/tests` â€“ **54 teszt / 212 assertion**; a Core mĂˇtrixszal egyĂĽtt **85 / 277** zĂ¶ld.
-  - Teljes kĂ©szlet: **1099 teszt / 5671 assertion** zĂ¶ld (a Core-alapvonal javĂ­tĂˇsa utĂˇn; az elsĹ‘ futĂˇs 3 Core-ĂˇllĂ­tĂˇson bukott, ezek a pĂ©nztĂˇros Ăşj jogosultsĂˇgaira vonatkoztak).
-  - Pint, PHPStan + phpat 0 hiba, `ft:i18n:check` 961 kulcs, `vp check`, `vue-tsc`, `vite build` zĂ¶ld.
-  - MariaDB: `migrate` az Ăşj tĂˇblĂˇkkal, `migrate:rollback --step=2`, majd `migrate` hibĂˇtlan.
-  - BĂ¶ngĂ©szĹ‘ (headless Chromium, Playwright-kontĂ©ner): pĂ©nztĂˇr lĂ©trehozĂˇsa â†’ kassza nyitĂˇsa 10 000 Ft-tal â†’ POS kĂ©szpĂ©nzes eladĂˇs (1 000 Ft nettĂł, 27% â†’ 1 270 Ft bruttĂł, 730 Ft visszajĂˇrĂł) â†’ a kasszĂˇban automatikus 1 270 Ft-os eladĂˇs-mozgĂˇs, vĂˇrt 11 270 Ft â†’ zĂˇrĂˇs 11 270 Ft-tal, eltĂ©rĂ©s 0. A kĂ©pek: `pos-cash-01-register.png` â€¦ `pos-cash-05-closed.png`; a szkript nem kerĂĽlt a tĂˇrba.
-- Nincs kiprĂłbĂˇlva: nyugta, visszĂˇrĂş/sztornĂł, offline PWA, fiskalizĂˇciĂł, banki letĂ©t (nincsenek); angol nyelvĹ± bĂ¶ngĂ©szĹ‘s kĂ¶r; nagy adathalmaz (nincs lapozĂˇs); Ă©les kĂ©k-zĂ¶ld telepĂ­tĂ©s; a GitHub `CI Gate` a push utĂˇn.
-- KĂ¶vetkezĹ‘: a PR `CI Gate`-je Ă©s QA-review, majd merge; utĂˇna a Day 5 (Invoicing mag) a friss mainrĹ‘l.
+Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
-### 2026-12-01, Claude, Inventory: a main beolvasztĂˇsa (#44) Ă©s az F2 lezĂˇrĂˇsa
-- KiindulĂˇs: a #43 PR `ca3f5ec` headje, `feature/inventory-foundation` worktree. KĂ¶zben a #44 (Customers) beolvadt a mainbe (`6f98015`), ezĂ©rt a #43 konfliktusba kerĂĽlt; a `C:\work\fountaintrade` checkout Ă©rintetlen maradt.
-- KĂ©szĂĽlt:
-  - **Konfliktus feloldĂˇsa:** `origin/main` (`6f98015`) beolvasztva a branchbe (`835be56` merge commit). ĂśtkĂ¶zĹ‘ fĂˇjlok: `AGENTS.md` (modul-Ă¶sszesĂ­tĹ‘ Customers sora), `composer.json` (`module-customers` require), `composer.lock` (a Customers csomag), `docs/handoff-log.md` (mindkĂ©t fĂ©l Ăşj bejegyzĂ©sei), `docs/permissions.md` (`## customers` szakasz), `resources/js/components/AppSidebar.vue` (Customers menĂĽpont). MindkĂ©t fĂ©l vĂˇltozĂˇsa megmaradt: a main-oldali 39 fĂˇjl / 2788 sor hiĂˇnytalanul bejĂ¶tt (`git diff ca3f5ec HEAD` a main diffje), a mainhez mĂ©rt diff csak az Inventory-szelet (64 fĂˇjl). Force-push Ă©s reset nem tĂ¶rtĂ©nt.
-  - **F2 lezĂˇrĂˇsa:** a Playwright E2E a mergelt kĂłdon (benne a main `tenantSelection.ts` javĂ­tĂˇsa) chromiumon Ă©s firefoxon zĂ¶ld. A korĂˇbbi megszakadĂˇs oka a teszt oldalĂˇn volt: a POST utĂˇni 4 s vĂˇrakozĂˇs rĂ¶videbb volt a terhelt gĂ©pen mĂ©rt 2â€“10 s vĂˇlaszidĹ‘nĂ©l, a reload megszakĂ­totta a kĂ©rĂ©st (nginx `499`), az ĂşjraprĂłbĂˇlĂł hurok pedig Ăşjra elkĂĽldte ugyanazt a mozgĂˇst (az 5-bĹ‘l 3 helyett 1 lett). A spec most egyszer kĂĽld, majd reloaddal pollozza a szerver ĂˇllapotĂˇt (20 Ă— 3 s), Ă©s naplĂłzza, hĂˇnyadik pollra lĂˇtszik a vĂˇltozĂˇs; Ă­gy nincs dupla alkalmazĂˇs, Ă©s a lassĂş kĂ¶rnyezet nem ad hamis hibĂˇt.
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm ci` a mergelt fĂˇn: zĂ¶ld â€“ Pint, `ft:i18n:check` **850 kulcs** (en, hu), PHPStan + phpat 0 hiba, PHPUnit **1037 teszt / 5428 assertion**, `vite build`, `vp check` (120 fĂˇjl formĂˇzva, 107 lint), `vue-tsc`, shellcheck + 89 bats; a `compat` lĂ©pĂ©s a worktree miatt kimaradt (kĂ©zzel futott, lĂˇsd lent).
-  - `bash scripts/ci-compat.sh`: zĂ¶ld â€“ nincs Ăşj contract-migrĂˇciĂł, az elĹ‘zĹ‘ kiadĂˇs (`6f98015`) **965 teszt / 5183 assertion** az Ăşj sĂ©mĂˇn.
-  - GitHub `CI Gate` a `835be56` headen: **7/7 zĂ¶ld** (lint, static, tests, frontend, deploy, compat, CI Gate).
-  - Playwright E2E (`npx playwright test --config=e2e/playwright.config.ts`, helyi stack `http://localhost:23430`, demo manager): **2/2 zĂ¶ld â€“ chromium 2,6 perc, firefox 1,8 perc**; a lĂ©pĂ©sek a poll 1â€“2 alatt lĂˇtszottak.
-- Nincs kiprĂłbĂˇlva: Ă©les sĂ©ma Ă©s telepĂ­tĂ©s; az E2E a CI runneren (a workflow-ban nincs Playwright lĂ©pĂ©s); nagy adathalmaz; valĂłdi kĂ©k-zĂ¶ld telepĂ­tĂ©s.
-- UtĂłlag: a #43 PR-t a tulajdonos a `835be56` headen, `ad377d8` merge committal beolvasztotta (2026-12-01 00:53 UTC), mialatt ez a bejegyzĂ©s kĂ©szĂĽlt; ez a kĂ©t commit (E2E-poll javĂ­tĂˇs Ă©s ez a naplĂł) ezĂ©rt kĂĽlĂ¶n kĂ¶vetĹ‘ PR-ban megy a mainbe. UtĂˇna ĂˇtvezetĂ©s (`stock_transfers`) Ă©s leltĂˇr (`stock_takes`).
+### 2026-12-01, Codex, tenant provider-választás és titkos beállítás
+- Készült: adaptermodulokból konfigurálható `InvoiceProviderRegistry`; tenantonként egy aktív provider, a korábbi provider-kulcsok megőrzésével; `encrypted:array` hitelesítőadat-tárolás, titokmentes JSON/debug szerializáció; provider-beállítás GET/PUT útvonalak, dinamikus mező-validáció, jogosultság és audit; Invoicing provider interface konfigurációs szerződése; migráció és tenant/secret regressziós tesztek.
+- Kipróbálva: `npm run check` (134 fájl formázva, 121 lint), `git diff --check`. PHPUnit és migráció ezen a változtatáson még nem futott. A `da4365c` fej CI-jában a compat/static/deploy/frontend zöld, a teszt job aktív volt a megfigyeléskor; az új providerbeállítás változása még nincs feltöltve.
+- Következő: a providerbeállítást bekötni a kiállítási állapotgépbe; szinkron/async provider-válaszok, bizonytalan eredmény egyeztetése és PDF-archiválás, majd adapterek.
 
-### 2026-12-01, Claude, Customers: a #44 fĂĽggetlen QA-ĂˇtnĂ©zĂ©se
-- KiindulĂˇs: a #44 `feature/customers-foundation` Ăˇga (`dd7d457`), a PR-en zĂ¶ld `CI Gate` (7/7 check). A QA a sajĂˇt diffet nĂ©zte Ăˇt (tenancy, jogosultsĂˇg, audit, tesztek valĂłdisĂˇga, DoD, i18n, migrĂˇciĂł).
-- KĂ©szĂĽlt (a talĂˇlt pontok javĂ­tĂˇsa):
-  - Az audit `subject_type` `customer` helyett `customers_customer` (a Catalog `catalog_product` mintĂˇjĂˇra); a tesztek frissĂ­tve.
-  - A keresĹ‘kifejezĂ©s most a lĂ©trehozĂˇs Ă©s a szerkesztĂ©s utĂˇn is megmarad: a Wayfinder Ĺ±rlap-URL-ek a `q` paramĂ©tert is viszik; Ăşj tesztek a create/update ĂˇtirĂˇnyĂ­tĂˇsra.
-  - A `q` hossza szerveroldalon 100 karakterre vĂˇgva (vĂ©dekezĹ‘ korlĂˇt); teszt a `search` propra.
-  - DokumentĂˇciĂł: `docs/permissions.md` â€žadatlapâ€ť szĂł tĂ¶rĂ¶lve (nincs kĂĽlĂ¶n adatlap); a modul `AGENTS.md` kimondja, hogy a cĂ©ges adĂłszĂˇm ebben a szeletben nem kĂ¶telezĹ‘, Ă©s hogy a lista/keresĂ©s az inaktĂ­v vevĹ‘ket is mutatja; `CHANGELOG` kiegĂ©szĂ­tve.
-- KiprĂłbĂˇlva:
-  - FĂłkuszĂˇlt: `docker compose run --rm test php artisan test modules/Customers/tests --compact` â€“ **46 teszt / 157 assertion** zĂ¶ld.
-  - Teljes kĂ©szlet: `docker compose run --rm test php artisan test --compact` â€“ **965 teszt / 5183 assertion** zĂ¶ld.
-  - Pint, PHPStan + phpat 0 hiba, `vp check` (115 fĂˇjl formĂˇzva, 102 lint), `vue-tsc`, `vite build` zĂ¶ld.
-  - BĂ¶ngĂ©szĹ‘s folyamat Ăşjra (headless Chromium, Playwright-kontĂ©ner): lĂ©trehozĂˇs â†’ szerkesztĂ©s â†’ keresĂ©s â†’ tĂ¶rlĂ©s, a szĹ±rĹ‘ megmarad; zĂ¶ld.
-- Nincs kiprĂłbĂˇlva: a GitHub `CI Gate` a push utĂˇn; angol nyelvĹ± bĂ¶ngĂ©szĹ‘s kĂ¶r; nagy adathalmaz; valĂłdi kĂ©k-zĂ¶ld telepĂ­tĂ©s.
-- KĂ¶vetkezĹ‘: a frissĂ­tett PR `CI Gate`-je Ă©s a review; merge nem tĂ¶rtĂ©nt.
+### 2026-12-01, Codex, Invoicing Architekt-review és snapshot/PDF alap
+- Döntések: a Core `TenantDetail` nem bővül érzékeny számlázási adatokkal; a Core külön tenant-kontextusos számlázási profil-szerződést ad. A kiállított számla az eladó adatait pillanatképként rögzíti, módosító/sztornó az eredeti pillanatképet és szolgáltatót örökli. Az FT számozás fejlesztői, nem jogi számozás. A külső szolgáltatónál ismeretlen eredmény nem indítható újra vakon. PDF privát, tenant/id-prefixű S3 objektumban marad.
+- Készült: Core `TenantInvoiceProfileDirectory` + DTO és Invoicing `InvoiceSellerSnapshot`; a seller snapshot kiállításkor rögzül; módosító/sztornó-öröklés; PDF privát S3 archívum, tenant ellenőrzésű letöltési végponttal; a belső útvonal nem kerül az API-válaszba; biztonsági és adatkezelési tesztek.
+- Kipróbálva: `npm run check` (134 fájl formázva, 121 lint), `git diff --check`. A helyi PHP/Composer nincs telepítve és a Docker socket nem elérhető. GitHub CI a `0c4c99c` commiton 1271 tesztet sikeresnek jelzett, 3 assertion bukott (a provider nélküli számsor rekord helyett `null`; Cache-Control direktívák sorrendje). A javítások `6f832ca`-ra felkerültek, ezen a fejen az új CI még nem indult el.
+- Nyitott: nincs számlázó adapter, tenant-szintű szolgáltatóválasztó, PDF-renderer vagy háttérsor; a jelenlegi belső `FT-...` issue-flow fejlesztői és nem jogi kiállítás. A privát S3 viselkedést a GitHub CI teszteli, valódi S3 nincs bekötve.
+- Következő: a friss CI ellenőrzése, majd a provider-feloldás/kiállítás határának biztonságos lezárása; utána adapter és háttérfolyamat külön moduláris lépésben.
 
-### 2026-11-30, Claude, Customers: vevĹ‘tĂ¶rzs (Ă¶nĂˇllĂł modulszelet)
-- KiindulĂˇs: `origin/main` (`e855228`, a #42 merge); Ăˇg: `feature/customers-foundation`, sajĂˇt T3 worktree. A #43 Inventory PR-hoz nem nyĂşltam, arra nem Ă©pĂĽlt; a Catalog szeletek Ă©rintetlenek.
-- KĂ©szĂĽlt:
-  - **Ăšj Customers modul** (`modules/Customers`, `fountaintrade/module-customers` 2.0.0, `core ^2.0`): `module.json`, path-csomag, `CustomersServiceProvider`, `AGENTS.md` (modulterv Ă©s elfogadĂˇsi feltĂ©telek), `CHANGELOG.md`; a gyĂ¶kĂ©r `composer.json` require-je Ă©s `autoload-dev` nĂ©vtere; a gyĂ¶kĂ©r `AGENTS.md` modul-Ă¶sszesĂ­tĹ‘je.
-  - **VevĹ‘tĂ¶rzs**: `customers_customers` tĂˇbla (`tenant_id` FK cascade, `name`, `type`, `email`, `phone`, `tax_number`, `country_code`, `postal_code`, `city`, `address_line`, `notes`, `active`; indexek `(tenant_id, name)` Ă©s `(tenant_id, email)`), `Models\Customer` a `BelongsToTenant` traittal. A vevĹ‘tĂ­pus `private_person` / `domestic_company` / `eu_company` / `third_country_company`.
-  - **SzerzĹ‘dĂ©s Ă©s esemĂ©nyek**: `Contracts\CustomerDirectory` (`find`, `search`, mindig a bĂ©rlĹ‘re szĹ±rve, kontextus nĂ©lkĂĽl `MissingTenantContext`), `CustomerData`, `CustomerType`; `CustomerCreated` / `CustomerUpdated` / `CustomerDeleted` `toAuditContext()`-tel.
-  - **FelĂĽlet**: `/app/customers` lista keresĂ©ssel (nĂ©v, e-mail, telefon, vĂˇros), lĂ©trehozĂˇs, mĂłdosĂ­tĂˇs Ă©s tĂ¶rlĂ©s (Inertia `customers/Index`); JSON-vĂˇlasz is. Az orszĂˇgkĂłdot a Core `Contracts\Countries\CountryRepository` szerzĹ‘dĂ©sĂ©n ellenĹ‘rzi Ă©s nagybetĹ±sĂ­ti; a keresĹ‘kifejezĂ©s a lĂ©trehozĂˇs/szerkesztĂ©s/tĂ¶rlĂ©s utĂˇn is megmarad.
-  - **JogosultsĂˇg Ă©s audit**: `customers.view` Ă©s `customers.manage` (Tulajdonos, VezetĹ‘); `docs/permissions.md` `## customers` szakasz; HTTP-mĂˇtrix teszt. A lĂ©trehozĂˇs/mĂłdosĂ­tĂˇs/tĂ¶rlĂ©s `customers.customer.created` / `.updated` / `.deleted` auditbejegyzĂ©st Ă­r; az audit kontextus csak az azonosĂ­tĂłt, nevet, tĂ­pust Ă©s aktort tartalmazza (az e-mail, telefon Ă©s cĂ­m szĂˇndĂ©kosan nem kerĂĽl bele).
-  - **TĂ¶rlĂ©s**: `Services\CustomerDeletion` sorzĂˇrolĂˇssal; a `CustomerDeleted` esemĂ©ny `afterCommit`-tel a legfelsĹ‘ tranzakciĂł sikeres commitja utĂˇn megy ki, kĂĽlsĹ‘ rollback esetĂ©n nincs esemĂ©ny Ă©s audit.
-  - **FordĂ­tĂˇs**: `customers::customers.*` en/hu kulcsok (magyar tegezĹ‘), a menĂĽpont a `AppSidebar`-ban.
-  - **App-rĂ©teg javĂ­tĂˇs (a bĂ¶ngĂ©szĹ‘s prĂłba talĂˇlta)**: `resources/js/lib/tenantSelection.ts` â€“ Inertia v3-ban a kezdeti page payload a `<script data-page="app">` elemben van, a rĂ©gi `#app[data-page]` olvasĂˇs `null`-t adott; teljes oldalbetĂ¶ltĂ©s utĂˇn ezĂ©rt minden Inertia POST `X-Tenant-Selection` fejlĂ©c nĂ©lkĂĽl ment, Ă©s a `tenant` middleware 409-cel elutasĂ­totta. Az olvasĂˇs most a script tartalmĂˇt hasznĂˇlja, a rĂ©gi hely fallback.
-- DĂ¶ntĂ©s: a tĂˇbla neve `customers_customers` (modul-elĹ‘tag + entitĂˇs); az e-mail nem egyedi (kĂ¶zĂ¶s pĂ©nzĂĽgyi kontakt is lehet, bĂ©rlĹ‘k kĂ¶zĂ¶tt is ismĂ©telhetĹ‘); a cĂ­m egy szabad szĂ¶veges sor, a strukturĂˇlt bontĂˇs a szĂˇmlĂˇzĂˇsi szeletĂ©; nincs feature flag, mert a funkciĂł a Tulajdonos/VezetĹ‘ szĂˇmĂˇra teljes, nem fĂ©lkĂ©sz (a Catalog 3.1 dĂ¶ntĂ©sĂ©vel egyezĹ‘en).
-- KiprĂłbĂˇlva:
-  - FĂłkuszĂˇlt: `docker compose run --rm test php artisan test modules/Customers/tests --compact` â€“ zĂ¶ld (43 teszt).
-  - `docker compose run --rm ci`: az elsĹ‘ teljes futĂˇs minden lĂ©pĂ©se zĂ¶ld volt a `vp check` formĂˇzĂˇsi hibĂˇjĂˇig (Pint, `ft:i18n:check` 765 kulcs, PHPStan + phpat 0 hiba, PHPUnit **962 teszt / 5177 assertion**, `vite build`, `vue-tsc`, shellcheck + 89 bats). A `tenantSelection.ts` formĂˇzĂˇsĂˇt javĂ­tva a mĂˇsodik teljes futĂˇs a teszteken (962 / 5177), a buildon, a `vp check`-en (115 fĂˇjl formĂˇzva, 102 lint) Ă©s a `vue-tsc`-n zĂ¶lden Ăˇtment, majd a 30 perces futĂˇsidĹ‘-korlĂˇt a bats kĂ¶zben megszakĂ­totta; a `deploy` lĂ©pĂ©st (shellcheck + 89 bats) kĂĽlĂ¶n futtatva zĂ¶ld (`==> CI passed`). A `compat` a worktree miatt kimaradt.
-  - MariaDB: `migrate:fresh` â†’ `migrate:rollback --step=1` â†’ `migrate` hibĂˇtlan (a `customers_customers` migrĂˇciĂł `down()`-ja is).
-  - BĂ¶ngĂ©szĹ‘: a T3 Code-ban a beĂ©pĂ­tett bĂ¶ngĂ©szĹ‘ nem volt csatlakoztatva (`browser.not_attached`), a projektben nincs Playwright-suite; ezĂ©rt eldobhatĂł `mcr.microsoft.com/playwright:v1.56.0-noble` kontĂ©nerrel, headless Chromiummal futtattam a folyamatot a `http://host.docker.internal:23770` ellen (manager@example.com, â€žPelda Boltâ€ť bĂ©rlĹ‘): belĂ©pĂ©s â†’ `/app/customers` â†’ lĂ©trehozĂˇs (BelfĂ¶ldi cĂ©g, HU, adĂłszĂˇm, irsz., vĂˇros, cĂ­m) â†’ szerkesztĂ©s â†’ keresĂ©s (`q`) â†’ tĂ¶rlĂ©s megerĹ‘sĂ­tĂ©ssel. Minden lĂ©pĂ©s zĂ¶ld, a toastok magyarul jelentek meg, a keresĂ©s a tĂ¶rlĂ©s utĂˇn is megmaradt; a nĂ©gy kĂ©pernyĹ‘kĂ©p a munkaĂˇllomĂˇs temp mappĂˇjĂˇban (`01-customers-empty.png` â€¦ `04-customers-deleted.png`). A szkript nem kerĂĽlt a tĂˇrba (nincs projekt Playwright-suite); a DoD F2 kĂ©zi bizonyĂ­tĂ©ka.
-- Nincs kiprĂłbĂˇlva:
-  - a GitHub `CI Gate` a push utĂˇn; valĂłdi kĂ©k-zĂ¶ld telepĂ­tĂ©s az Ăşj modullal Ă©s migrĂˇciĂłval;
-  - angol nyelvĹ± bĂ¶ngĂ©szĹ‘s kĂ¶r (a kulcsokat az `ft:i18n:check` ellenĹ‘rzi);
-  - nagy adathalmaz (a lista nem lapozott, csak a keresĂ©s szĹ±kĂ­t);
-  - a `docs/ARCHITEKTURA.md` a tĂˇrban nem talĂˇlhatĂł (a terv hivatkozik rĂˇ a 6. szakaszban), ezĂ©rt a modulhatĂˇr-, tenancy- Ă©s audit-szabĂˇlyokat az `AGENTS.md`, a `docs/permissions.md`, a DoD Ă©s az `ft-*` skillek alapjĂˇn alkalmaztam.
-- KĂ¶vetkezĹ‘: a PR `CI Gate`-je Ă©s QA-review; merge utĂˇn az Inventory (#43 Ă©rintetlen), majd a Customers kĂ¶vetkezĹ‘ szeletei (NAV adĂłszĂˇm-lekĂ©rdezĂ©s, GDPR, POS/Loyalty).
+### 2026-12-01, Codex, Invoicing bővítése (kiállítási mag)
+- Kiindulás: `origin/main` (`a61b36a`, a #52 POS-merge után); ág: `feature/invoicing-expansion`.
+- Készült: számlaállapotok és -típusok bővítése; idempotens kiállítási szolgáltatás tenant/év szerinti zárolt számsorral; kiállítási audit-esemény; kiállított számla szerkesztésének/törlésének tiltása; módosító és negatív sztornó piszkozatok; `InvoiceProvider` szerződés; Könyvelő csak olvasó jogosultsága; Invoicing oldal műveletei, fordítások, migráció és regressziós tesztek. A kód tartalmazza a fejlesztői `FT-{tenant}-{év}` számozást, ez nem tekinthető jogilag validált vagy külső szolgáltatónál kiállított számlának.
+- Kipróbálva: `npm run check` zöld (134 fájl formázva, 121 lint); `git diff --check` hibátlan. A `npm run types:check` nem futtatható teljesen, mert a Wayfinder által generált `routes` és `actions` típusok hiányoznak; a `npm run build` PHP hiányában a `php artisan wayfinder:generate` lépésnél áll meg. A helyi PHP/PHPUnit és Docker CI nem futott: PHP/Composer nincs telepítve, a Docker sockethez nincs jogosultság. A PR első GitHub CI-futása a Pint és PHPStan ellenőrzésnél elbukott; a model enum-import javítva, a Pint formátumjavítás pusholva, az új CI-futás eredménye még függőben van.
+- Nincs kipróbálva: migráció és tesztkészlet MariaDB-n, párhuzamos számozás; szolgáltatói integráció, PDF-renderelés/tárolás és böngészős folyamat; CI a GitHubon.
+- Nyitott: a teljes kiállítói pillanatképhez a Core `TenantDetail` szerződésből hiányoznak cím/adózási mezők; a `InvoiceProvider` szerződés és a kiállítási mezők Architekt-reviewt igényelnek. A jelen szelet nem állít ki külső szolgáltatón keresztül, és nem készít PDF-et; a módosító dokumentum tényleges tartalmát a szolgáltatói szabályok szerint kell majd feloldani.
+- Következő: Invoicing/Architekt review, majd teljes Docker CI; a szolgáltatói adapterek és PDF-következő szelet külön feladat.
 
-### 2026-11-30, Claude, Inventory: felhasznĂˇlĂłi sĂşgĂł (F5) Ă©s Playwright E2E (F2)
-- KiindulĂˇs: a #43 PR `309d864` headje, `feature/inventory-foundation` worktree. A `C:\work\fountaintrade` checkout tovĂˇbbra is a `feature/website-localization` Ăˇgon Ăˇll, Ă©rintetlen.
-- KĂ©szĂĽlt:
-  - **SĂşgĂł (F5):** `/app/inventory/help` (`HelpController::show`, Inertia `inventory/Help`) en/hu tartalommal: elsĹ‘ lĂ©pĂ©sek, telephelyek, kĂ©szletmozgĂˇsok, mennyisĂ©gi szabĂˇlyok (hĂˇrom tizedes, vesszĹ‘/pont, nincs negatĂ­v, felsĹ‘ hatĂˇr), jogosultsĂˇgok, tipikus elutasĂ­tĂˇsok. ElĂ©rhetĹ‘ a menĂĽ â€žSĂşgĂłâ€ť pontjĂˇbĂłl Ă©s a telephely- Ă©s kĂ©szletoldal â€žSĂşgĂłâ€ť gombjĂˇrĂłl; a hozzĂˇfĂ©rĂ©s a `inventory.locations.view` vagy `inventory.stock.view` valamelyikĂ©hez kĂ¶tĂ¶tt. Teszt: `HelpPageTest` (vezetĹ‘ 200, pĂ©nztĂˇros 403, vendĂ©g ĂˇtirĂˇnyĂ­tĂˇs).
-  - **Playwright E2E (F2):** `e2e/playwright.config.ts` (chromium Ă©s firefox; `E2E_BASE_URL`, `E2E_EMAIL`, `E2E_PASSWORD`, `E2E_PRODUCT_SKU`), `e2e/specs/inventory.spec.ts` (bejelentkezĂ©s, telephely lĂ©trehozĂˇsa, bevĂ©telezĂ©s, kiadĂˇs, elutasĂ­tott kiadĂˇs, sĂşgĂł), `npm run e2e`, `@playwright/test` dev-fĂĽggĹ‘sĂ©g, `e2e/.results` a `.gitignore`-ban; a projektben korĂˇbban nem volt E2E infrastruktĂşra.
-  - **Helyi E2E kĂ¶rnyezet:** compose projekt `ft-feature-inventory-foundation`, `docker compose up -d app web`; `http://localhost:23430`; demo manager `demo@fountaintrade.test` / `Demo12345!` (â€žDemo Shopâ€ť bĂ©rlĹ‘, `en` nyelv), `COF-500` termĂ©k, `MAIN` telephely; Mailpit `http://localhost:23432`.
-- KiprĂłbĂˇlva:
-  - FĂłkuszĂˇlt: `docker compose run --rm test php artisan test modules/Inventory/tests --compact` â€“ **64 teszt / 220 assertion** zĂ¶ld.
-  - `docker compose run --rm ci`: zĂ¶ld â€“ Pint, `ft:i18n:check` 804 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **987 teszt / 5255 assertion**, `vite build`, `vp check` (119 fĂˇjl formĂˇzva, 106 lint), `vue-tsc`, shellcheck + 89 bats.
-  - **Playwright E2E: nem zĂ¶ld.** Chromiummal Ă©s Firefoxszal is lefutott; a bejelentkezĂ©s, a telephely-lĂ©trehozĂˇs Ă©s a bevĂ©telezĂ©s a szerveren vĂ©gbement (a telephely- Ă©s mozgĂˇssorok lĂ©trejĂ¶ttek az adatbĂˇzisban), de a bĂ¶ngĂ©szĹ‘ a POST utĂˇni Inertia-kĂ¶vetĂ©st ~1â€“3 s utĂˇn megszakĂ­totta (nginx `499`), illetve a `page.reload()` `ERR_ABORTED`-be futott; a host CPU 100%-on futott egy mĂˇsik worktree (`ft-feature-customers-foundation`) stackje miatt, a kĂ©rĂ©slatencia 2â€“10 s. A hiba a kĂ¶rnyezethez kĂ¶tĂ¶tt: a szerveroldali folyamat helyes (PHPUnit, curl), a bĂ¶ngĂ©szĹ‘-oldali vĂˇlaszfeldolgozĂˇs nem fejezĹ‘dik be a terhelĂ©s alatt.
-- Nincs kiprĂłbĂˇlva:
-  - az E2E zĂ¶ld futĂˇsa terheletlen gĂ©pen/CI runneren (F2 nyitva);
-  - kĂ©zi bĂ¶ngĂ©szĹ‘s vĂ©gigjĂˇtszĂˇs (a T3 preview a tulajdonosnĂˇl `available:false`);
-  - Ă©les sĂ©ma Ă©s telepĂ­tĂ©s; a GitHub `CI Gate` a push utĂˇn.
-- KĂ¶vetkezĹ‘: az E2E futtatĂˇsa terheletlen kĂ¶rnyezetben (`npm run e2e` a fenti env-vĂˇltozĂłkkal), utĂˇna F2 lezĂˇrĂˇsa; majd ĂˇtvezetĂ©s (`stock_transfers`) Ă©s leltĂˇr (`stock_takes`).
-- MegjegyzĂ©s: a bĂ¶ngĂ©szĹ‘s POST-megszakĂ­tĂˇs kĂĽlĂ¶n vizsgĂˇlandĂł (a Starter Kit Inertia v3 + tenant-vĂˇlasztĂˇs fejlĂ©c egyĂĽtt); a kĂ©zi felhasznĂˇlĂłi lĂ©pĂ©sek a PR-leĂ­rĂˇsban szerepelnek.
+### 2026-12-01, POS nyugta QR-tokennel, részleges visszárú/sztornó és napi zárás
+- Kiindulás: `origin/main` (`87c895d`, a #51 QA-javítás után); ág: `feature/pos-receipts-returns-closing`.
+- Készült:
+  - **Nyugta és titkos `receipt_token` (`pos_sales.receipt_token`, `ReceiptService`, `ReceiptController`, `pos/Receipt.vue`):** minden eladásnál `bin2hex(random_bytes(32))` token generálódik; a token **soha** nem kerül a lista- (`SaleController::index`) vagy részlet- (`SaleController::show`) válaszokba, kizárólag a `store` JSON nyugta-válaszában, az autentikált nyomtatáson (`GET /app/pos/sales/{sale}/receipt`) és a nyilvános `GET /receipt/{token}` (`throttle:receipt`, érvénytelen/ismeretlen tokenre 404) végponton jelenik meg; `@media print` stílus és szerveroldalon (`BaconQrCode`) generált SVG QR-kód (`data:image/svg+xml;base64,...`).
+  - **Részleges visszárú és sztornó (`pos_returns`, `pos_return_lines`, `ProcessReturn`, `ReturnController`, `pos/Show.vue`):** tranzakcióban `lockForUpdate()` az eladáson és a tételeken, egész számú `Money` + `VatCalculator` arányos számítás (`net + vat === gross`), készlet-visszavételezés a `StockLedger`-en (`Receipt`), készpénzes visszatérítés a `CashBook::recordRefund`-on át (elégtelen egyenlegnél / zárt kasszánál `CashOperationRejected` teljes tranzakció-visszagördüléssel és fordított hibaüzenettel), `SaleReturned` esemény és `pos.sale.returned` audit.
+  - **Napi zárás (`pos_daily_closings`, `DailyClosingService`, `DailyClosingController`, `pos/Closings.vue`, `pos/ClosingShow.vue`):** időszaki/napi előnézet és zárás mentése ÁFA-kulcsonkénti (nettó, ÁFA, bruttó) és fizetési módonkénti (készpénz, kártya) bontással (visszárúkkal csökkentve), összekapcsolva a `CashBook::dailySummary` napi kasszaállapotával; `DailyClosingCreated` esemény és `pos.closing.created` audit.
+  - **Jogosultságok és Cash-szerződésbővítés:** `pos.returns.manage`, `pos.closings.view` (Könyvelő is), `pos.closings.manage` a `modules/Pos/module.json`-ban, `docs/permissions.md` és 20 cellás `PermissionMatrixTest`; `CustomRoleTest` a `PermissionCatalog`-ra állítva; `CashBook::recordRefund`, `CashBook::dailySummary` és `CashBook::rangeSummary` (`CashDailySummaryData`, `CashSessionSummaryData`).
+  - **QA-review javítások:**
+    - `CashBook::rangeSummary($from, $to, $locationId)` és `EloquentCashBook::rangeSummary()` a többnapos `DailyClosingService::preview()` kassza-összesítéséhez (`opening_float_total` az időszak legkorábbi nyitása, mozgások összegezve, `expected_cash_total` az időszak végi egyenleg).
+    - `DailyClosingService::close()` elkapja a párhuzamos `UniqueConstraintViolationException` kivételt és `InvalidDailyClosing::alreadyClosed()` (422) választ ad 500 helyett.
+    - A publikus és nyomtatási nyugtáról (`ReceiptData`, `ReceiptService`, `Receipt.vue`) eltávolítva a kereskedő személyes e-mail-címe és telefonszáma (csak név, cégnév, adószám, telephely/cím és tételek maradnak).
+    - `modules/Cash/AGENTS.md` dokumentálja a `no_active_register` (figyelmeztetés + `null`) és a `no_open_session` (`CashOperationRejected::noOpenSession()` visszagördülés) közötti szándékos különbséget `recordRefund`-nál.
+- Kipróbálva:
+  - `docker compose run --rm ci` – **1260 teszt / 6501 assertion** zöld (MariaDB + RustFS), Pint (768 fájl), `ft:i18n:check` (1213 kulcs `en`, `hu`), Larastan + phpat (0 hiba), `vite build`, `vp check` (134 fájl formázva, 121 lint), `vue-tsc`, shellcheck és 89 bats teszt mind zöld.
+  - `bash scripts/ci-compat.sh` – `87c895d` (**1226 teszt / 6184 assertion**) zöld az új sémán.
+  - MariaDB migrációs lánc: `migrate:fresh`, `migrate:rollback --step=5`, `migrate` hibátlan.
+- Nincs kipróbálva: böngészős kézi nyomtatási és QR-próba; éles kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR (`feature/pos-receipts-returns-closing` → `main`) `CI Gate` zöld jelzésének megvárása.
 
-### 2026-11-30, Claude, Inventory: QA mĂˇsodik kĂ¶r (esemĂ©ny-, FK- Ă©s kĂłd-verseny tesztek)
-- KiindulĂˇs: a #43 PR `ef6294e` headje, az Ăşj fĂĽggetlen QA megĂˇllapĂ­tĂˇsai; ugyanebben a worktree-ben.
-- KĂ©szĂĽlt:
-  - `InventoryEventTest`: `Event::fake()`-kel, tranzakciĂł nĂ©lkĂĽli `DatabaseTruncation` tesztek bizonyĂ­tjĂˇk, hogy kĂĽlsĹ‘ tranzakciĂł alatt nincs esemĂ©ny, a legfelsĹ‘ commit utĂˇn pontosan egy van, rollbackkor pedig sem esemĂ©ny, sem mozgĂˇs/naplĂł, sem audit nem marad.
-  - A telephely tĂ¶rlĂ©sĂ©nek FK-Ăˇga kĂ¶zvetlenĂĽl tesztelt (csak kĂ©szletszint-sor, mozgĂˇs nĂ©lkĂĽl): 409 a `RESTRICT` miatt; az ĂĽzenet semleges kĂ©szletadat-szĂ¶veg (`has_stock_data`, en/hu).
-  - A telephely-kĂłd versenyhelyzetes ĂĽtkĂ¶zĂ©se (`SQLSTATE 23â€¦`) lĂ©trehozĂˇskor Ă©s mĂłdosĂ­tĂˇskor 422-es `code` hibĂˇvĂˇ alakul; a validĂˇciĂł mellett az adatbĂˇzis-index a mĂˇsodik vĂ©dvonal.
-  - A receipt-teszt neve a tĂ©nyleges ĂˇllĂ­tĂˇst kĂ¶veti (`â€¦movement and the level`).
-- KiprĂłbĂˇlva:
-  - FĂłkuszĂˇlt: `docker compose run --rm test php artisan test modules/Inventory/tests --compact` â€“ **61 teszt / 209 assertion** zĂ¶ld.
-  - `docker compose run --rm ci`: zĂ¶ld â€“ Pint, `ft:i18n:check` 780 kulcs, PHPStan + phpat 0 hiba, PHPUnit **984 teszt / 5244 assertion**, `vite build`, `vp check` (116 fĂˇjl), `vue-tsc`, shellcheck + 89 bats.
-  - `bash scripts/ci-compat.sh`: zĂ¶ld â€“ az elĹ‘zĹ‘ kiadĂˇs (`e855228`) **915 teszt / 5010 assertion** az Ăşj sĂ©mĂˇn; nincs Ăşj contract-migrĂˇciĂł.
-- Nincs kiprĂłbĂˇlva: F2 bĂ¶ngĂ©szĹ‘s vĂ©gigjĂˇtszĂˇs (nyitott); F5 sĂşgĂł (a Core sĂşgĂłja elĹ‘tt tartozĂˇs, a modul â€žNyitott feladatokâ€ť alatt); Ă©les sĂ©ma Ă©s telepĂ­tĂ©s; a GitHub `CI Gate`.
-- KĂ¶vetkezĹ‘: a PR `CI Gate`-je Ă©s QA; utĂˇna ĂˇtvezetĂ©s (`stock_transfers`) Ă©s leltĂˇr (`stock_takes`).
+### 2026-12-01, Day 3–7 QA-javítás (Reports, POS, Cash)
+- Kiindulás: `origin/main` (`494490d`, a #50 napló-merge után); ág: `fix/qa-day3-7-critical`.
+- Készült:
+  - **Reports (`ReportController`):** központi `sanitizeCsvCell(string $value): string` segéd minden CSV-export cellára (CWE-1236 védelem: vezető vagy whitespace utáni `=`, `+`, `-`, `@`, `\t`, `\r` elé `'` előtag kerül); a `export()` egyszer kérdezi le a `$currency`-t és átadja a `salesCsv()`/`purchasesCsv()`-nek a `major()`-hoz. Regressziós teszt a `ReportExportTest`-ben (`=cmd()`, `+1+1`, `@SUM(...)`, `\t-1+1`).
+  - **POS (`StoreSaleRequest`):** a `'lines.*.vat_rate_bp'` szabály szűkítve a támogatott magyar ÁFA-kulcsokra (`Rule::in([0, 500, 1800, 2700])`). Regressziós teszt a `SaleManagementTest`-ben (érvénytelen `1234`, `9999`, `-1` → 422; engedélyezett kulcsok → 201).
+  - **Cash (`EloquentCashBook`, `CashOperationRejected`, `CashController`, `CashServiceProvider`, `cash.php` en/hu):** a `recordSale()` strukturált `warning` naplót (`cash.sale_movement_skipped`: `tenant_id`, `location_id`, `sale_id`, `reason`: `no_active_register` / `no_open_session`) ír, ha a készpénzes eladás nem kerül kasszakönyvbe; a `recordMovement()` elutasítja a negatív `expected_cash` egyenleget okozó `out` mozgást (`CashOperationRejected::insufficientCash()`, en/hu fordítással); a `CashBook` kötés `bind`-ra állítva, hogy a `Log::spy()` bármikor működjön. Regressziós tesztek a `CashManagementTest`-ben.
+- Kipróbálva:
+  - `docker compose run --rm test php artisan test --compact` – **1226 teszt / 6184 assertion** zöld (MariaDB + RustFS).
+  - `docker compose run --rm test php artisan test modules/Reports/tests/Reports/ReportExportTest.php --compact` – **8 teszt / 26 assertion** zöld.
+  - `docker compose run --rm --no-deps ci lint` – Pint (728 fájl) és `ft:i18n:check` (1108 kulcs `en`, `hu`) zöld.
+  - `docker compose run --rm --no-deps ci static` – Larastan + phpat 0 hiba.
+  - `docker compose run --rm --no-deps ci frontend deploy compat` – `vite build`, `vp check` (130 fájl formázva, 117 lint), `vue-tsc`, `shellcheck` és 89 `bats` teszt zöld; a `compat` worktree-ben átugorva (nincs migrációs/telepítői változás).
+- Nincs kipróbálva: az országos ÁFA-törzs dinamikus bekötése a POS-ba (későbbi szelet); böngészős kézi kör; éles kék-zöld telepítés; a `compat` próba külön host futtatása (migráció nem változott).
+- Következő: a PR (`fix/qa-day3-7-critical` → `main`) `CI Gate`-jének megvárása és a review.
 
-### 2026-11-30, Claude, Inventory: QA-javĂ­tĂˇs, sajĂˇt jogosultsĂˇgok Ă©s tesztek (3.4)
-- KiindulĂˇs: a #43 `feature/inventory-foundation` PR `19aaa59` headje, fĂĽggetlen QA-findings; ugyanebben a worktree-ben. A `C:\work\fountaintrade` checkout tovĂˇbbra is a `feature/website-localization` Ăˇgon Ăˇll, Ă©rintetlen.
-- KĂ©szĂĽlt:
-  - **QA-javĂ­tĂˇsok:** atomi, sorzĂˇrĂł `upsert` a kĂ©szletszinten hĂˇrom prĂłbĂˇlkozĂˇsos tranzakciĂłval Ă©s egysĂ©ges zĂˇrĂˇsi sorrenddel (telephely â†’ kĂ©szletszint); a telephely tĂ¶rlĂ©se ugyanebben a sorrendben, az FK-ĂĽtkĂ¶zĂ©s (SQLSTATE `23â€¦`) 409, nem 500; a telephely-esemĂ©nyek is `afterCommit`-tel; inaktĂ­v telephely nem vĂˇlaszthatĂł Ă©s nem fogad mozgĂˇst (`InactiveLocation` â†’ 422); `ProductNotInCatalog` Ă©s `StockQuantityOverflow` (a `decimal(12,3)` felsĹ‘ hatĂˇra felett) 422-es validĂˇciĂł; a mozgĂˇsindexek a lekĂ©rdezĂ©sekhez igazĂ­tva (`â€¦level_index`, `â€¦location_index`, `id DESC`); a vesszĹ‘s mennyisĂ©gbevitel (`1,5`) normalizĂˇlĂˇsa; a kivĂ©tel szĂ¶vege nem kerĂĽl a HTTP vĂˇlaszba.
-  - **JogosultsĂˇgok:** sajĂˇt `inventory.locations.view/manage` Ă©s `inventory.stock.view/manage`, `docs/permissions.md` `## inventory` szakasz, modul HTTP-mĂˇtrix teszt; a Gate-ek Ă©s a menĂĽpontok ĂˇtĂˇlltak. A PĂ©nztĂˇros szĂˇndĂ©kosan nem kap Inventory-jogot (a Core jogosultsĂˇg-alapvonala ma ĂĽres jogosultsĂˇgot vĂˇr tĹ‘le); a kassza kĂ©szletnĂ©zete a POS szelettel jĂ¶n.
-  - **Tesztek:** `InteractsWithInventoryTenants` segĂ©d; helyszĂ­n-kezelĂ©s, bĂ©rlĹ‘i izolĂˇciĂł (Aâ†’B HTTP), kĂ©szletmozgĂˇs HTTP-n, `StockLedger`/`LocationDirectory` szerzĹ‘dĂ©s, esemĂ©ny/audit `DatabaseTruncation`-nel (rollback Ă©s commit), 4 Ă— 4 jogosultsĂˇgi mĂˇtrix.
-  - **DokumentĂˇciĂł:** modul `AGENTS.md` Ă©s `CHANGELOG.md` frissĂ­tve; a bĂ©rlĹ‘ hard delete/purge FK kockĂˇzata dokumentĂˇlva (ma nincs purge parancs, a bĂ©rlĹ‘ soft delete; purge esetĂ©n elĹ‘bb a kĂ©szlet- Ă©s mozgĂˇssorokat kell tĂ¶rĂ¶lni).
-- KiprĂłbĂˇlva:
-  - FĂłkuszĂˇlt: `docker compose run --rm test php artisan test modules/Inventory/tests --compact` â€“ **54 teszt** zĂ¶ld.
-  - `docker compose run --rm ci`: zĂ¶ld â€“ Pint, `ft:i18n:check` 780 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **977 teszt / 5219 assertion**, `vite build`, `vp check` (116 fĂˇjl formĂˇzva, 103 lint), `vue-tsc`.
-  - MariaDB 12.3: `migrate` â†’ `migrate:rollback --step=3` â†’ `migrate` â€“ mindkĂ©t irĂˇny rendben.
-- Nincs kiprĂłbĂˇlva:
-  - valĂłdi, kĂ©t kapcsolaton futĂł pĂˇrhuzamossĂˇgi teszt (a kĂ©szletszint-upsert meglĂ©vĹ‘ soros Ăˇga van tesztelve);
-  - bĂ¶ngĂ©szĹ‘s vĂ©gigjĂˇtszĂˇs (Ĺ±rlapok, telephelyvĂˇltĂˇs, menĂĽpontok), a kĂ©szletoldal nagy adathalmazon (nincs lapozĂˇs);
-  - Ă©les sĂ©ma Ă©s telepĂ­tĂ©s; a GitHub `CI Gate` a push utĂˇn.
-- KĂ¶vetkezĹ‘: a PR `CI Gate`-je Ă©s QA; utĂˇna ĂˇtvezetĂ©s (`stock_transfers`) Ă©s leltĂˇr (`stock_takes`).
+### 2026-12-01, Claude, Reports riportok és CSV-export (Day 7)
+- Kiindulás: `origin/main` (`2962b67`, a #48 Purchasing merge után); ág: `feature/reports-foundation`, ugyanaz a worktree.
+- Merge: #49, head `b5e7612`, merge commit `c10af6f` (2026-12-01); a `CI Gate` mind a 7 jobja zöld.
+- Készült:
+  - **Reports modul** (`fountaintrade/module-reports` 2.0.0; requires core, catalog, inventory, pos, purchasing, invoicing): saját tábla és migráció nélkül, kizárólag a modulok `Contracts` felületein.
+  - `ReportPeriod` (zárt időszak, legfeljebb 366 nap), `ReportService` (napi eladások, top termékek, áruátvételek, piszkozat-számlák, készlet), DTO-k; az összegek a bérlő pénznemében, a Core `Money`-val formázva.
+  - `/app/reports` oldal időszakválasztóval, összesítő kártyákkal, napi/top/áruátvétel/készlet táblákkal, `/app/reports/help` súgó en/hu; JSON-válasz is.
+  - CSV-export: `/app/reports/export/sales|purchases|stock`, pontosvesszős elválasztóval, UTF-8 BOM-mal, `text/csv` fejléccel.
+  - **Szerződésbővítés (P15):** `Pos\Contracts\SaleDirectory::between`, `Invoicing\Contracts\InvoiceDirectory::between`, `Purchasing\Contracts\PurchaseReceiptDirectory::between` (zárt időszak, bérlőre szűrve), a modulok AGENTS/CHANGELOG és szerződéses tesztjeik frissítve.
+  - `reports.view` / `reports.export` (Tulajdonos, Vezető, Könyvelő); a gyökér `composer.json`/lock, `autoload-dev`, modul-összesítő, `docs/permissions.md` `## reports`, sidebar, modul-`AGENTS.md`/`CHANGELOG`.
+  - **Core-alapvonal:** a Könyvelő új `reports.*` jogosultságai miatt a `CustomRoleTest`, a `TenantPermissionIsolationTest` és a `TenantSelectionTest` egy-egy elvárt jogosultságlistája a `PermissionCatalog`-ra állítva.
+- Döntés: csak olvasható szelet, nincs esemény és audit; nincs feature flag (Tulajdonos/Vezető/Könyvelő). Minden összeg a bérlő alapdevizájában; a devizánkénti bontás, a készletérték és a kassza-riport későbbi szeletek.
+- Kipróbálva:
+  - Fókuszált: `modules/Reports/tests` – **30 teszt / 154 assertion**; a három érintett Core teszt – **29 / 316**; a szerződéses és mátrix tesztekkel együtt **73 / 260** zöld.
+  - Teljes készlet: **1215 teszt / 6143 assertion** zöld.
+  - Pint, PHPStan + phpat 0 hiba, `ft:i18n:check` 1107 kulcs, `vp check`, `vue-tsc`, `vite build` zöld; migráció nincs (a modulnak nincs táblája).
+  - Böngésző (headless Chromium, Playwright-konténer): a 2026-12-01–2026-12-31 időszakra a riport 3 áruátvételt (11 430 Ft bruttó) és 19.000 Coffee 500g készletet mutatott; a három CSV (sales/purchases/stock) 200-zal, `text/csv` fejléccel, helyes fej- és törzsorokkal jött le; a súgó betöltött. Képek: `reports-01-default.png` … `reports-03-help.png` (nem kerültek a tárba).
+- Nincs kipróbálva: devizánkénti bontás, készletérték, kassza- és zárási riport, előrejelzés (nincsenek); angol nyelvű böngészős kör; nagy adathalmaz (a szerződések teljes időszakos listáját tölti be); éles kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a független QA-review; a Day 6–7 zárójelentés a főszálnak elkészült.
 
-### 2026-11-30, Claude, Inventory: telephelyek Ă©s kĂ©szletmozgĂˇsok (3.4)
-- KiindulĂˇs: `origin/main` (`e855228`, a #42 merge), Ăˇg: `feature/inventory-foundation`, sajĂˇt worktree. A `C:\work\fountaintrade` checkout a `feature/website-localization` Ăˇgon Ăˇll (`1661811`, 2 nem egyesĂ­tett commit, main-tĹ‘l 10 committal elmarad), ezĂ©rt nem ott dolgoztam; a worktree-t `origin/main`-rĹ‘l indĂ­tottam, a lokalizĂˇciĂłs Ăˇg Ă©rintetlen.
-- KĂ©szĂĽlt:
-  - **Ăšj Inventory modul** (`modules/Inventory`, `fountaintrade/module-inventory` 2.0.0): `module.json` (requires: core, catalog), provider, `/app/inventory/*` Ăştvonalak, en/hu fordĂ­tĂˇsok, `AGENTS.md`, `CHANGELOG.md`; a gyĂ¶kĂ©r `composer.json` path-csomagja Ă©s `autoload-dev` nĂ©vtere, `composer.lock`.
-  - **TĂˇblĂˇk** (hĂˇrom expand migrĂˇciĂł, `2026_11_30_150000`â€“`150200`): `inventory_locations` (bĂ©rlĹ‘n belĂĽli egyedi `code`, cĂ­m, `active`), `inventory_stock_levels` (`decimal(12,3)`, egyedi telephely + termĂ©k), `inventory_stock_movements` (elĹ‘jeles mennyisĂ©g, ok, megjegyzĂ©s, aktor; vĂˇltozhatatlan naplĂł). A telephely `(tenant_id, id)` kulcsĂˇra kompozit FK mutat `RESTRICT` tĂ¶rlĂ©ssel; a `catalog_products`-ra szĂˇndĂ©kosan nincs adatbĂˇzis-FK (modulhatĂˇr).
-  - **SzerzĹ‘dĂ©sek**: `LocationDirectory`/`LocationData`, `StockLedger`/`StockLevelData`/`StockMovementData`/`StockMovementInput`, `StockMovementReason` (`receipt`, `issue`, `adjustment`), hibĂˇk (`InvalidStockMovement`, `InsufficientStock`, `ProductNotInCatalog`). A kĂ©szlet nem mehet negatĂ­vba; a mennyisĂ©g ezredrĂ©szben, egĂ©sz szĂˇmmal szĂˇmolĂłdik (`Services\Quantity`).
-  - **EsemĂ©nyek Ă©s audit**: `LocationCreated/Updated/Deleted`, `StockChanged` (a legfelsĹ‘ tranzakciĂł commitja utĂˇn); `RecordInventoryAudit` a Core audit naplĂłjĂˇba Ă­r (`inventory.location.*`, `inventory.stock.changed`).
-  - **FelĂĽlet**: `/app/inventory/locations` (CRUD, `inventory/Locations`) Ă©s `/app/inventory/stock` (telephelyvĂˇlasztĂł, kĂ©szletszintek, utolsĂł 20 mozgĂˇs, mozgĂˇsrĂ¶gzĂ­tĹ‘ Ĺ±rlap; `inventory/Stock`); kĂ©t menĂĽpont a sidebaron.
-- DĂ¶ntĂ©s: **ideiglenesen a `catalog.products.view` / `.manage` jogosultsĂˇg** vĂ©di az Inventory vĂ©gpontokat, mert a sajĂˇt `inventory.*` jogosultsĂˇgokhoz a `docs/permissions.md` sora Ă©s a modul HTTP-mĂˇtrix tesztje kĂ¶telezĹ‘ (a Core `PermissionMatrixTest` kikĂ©nyszerĂ­ti), a tesztĂ­rĂˇs pedig e feladat hatĂˇskĂ¶rĂ©n kĂ­vĂĽl esett. A sajĂˇt jogosultsĂˇgok Ă©s a mĂˇtrix teszt a kĂ¶vetkezĹ‘ Inventory szelet; a vĂˇltĂˇs nĂ©gy Gate Ă©s kĂ©t menĂĽpont.
-- KiprĂłbĂˇlva:
-  - `php artisan route:list --path=app/inventory` â€“ 6 Ăştvonal; `wayfinder:generate --with-form` â€“ a frontend importjai; `composer update fountaintrade/module-inventory`.
-  - Pint (`modules/Inventory`) â€“ tiszta; PHPStan + phpat (`--memory-limit=1G`) â€“ 0 hiba; `vp check` â€“ 103 fĂˇjl, 0 figyelmeztetĂ©s; `vue-tsc --noEmit` â€“ tiszta; `ft:i18n:check` â€“ 777 kulcs (en, hu).
-  - MariaDB 12.3: `migrate` a hĂˇrom Ăşj migrĂˇciĂłval, majd `migrate:rollback --step=3` Ă©s Ăşjra `migrate` â€“ mindkĂ©t irĂˇny rendben.
-  - Tinker-fĂĽstteszt (eldobhatĂł bĂ©rlĹ‘): bevĂ©telezĂ©s 5, kiadĂˇs 2 â†’ kĂ©szlet `3.000`, 2 mozgĂˇs, 2 `inventory.stock.changed` audit; `-10` kiadĂˇs `InsufficientStock` hibĂˇt ad, a kĂ©szlet nem vĂˇltozik.
-- Nincs kiprĂłbĂˇlva:
-  - **Teszt nem kĂ©szĂĽlt Ă©s nem futott** (a feladat kizĂˇrta): a teljes kĂ©szlet, a Core `PermissionMatrixTest` Inventoryra vonatkozĂł elvĂˇrĂˇsai, a helyi CI (`docker compose run --rm ci`) Ă©s a GitHub `CI Gate`;
-  - bĂ¶ngĂ©szĹ‘s mĹ±kĂ¶dĂ©s (Ĺ±rlapok, telephelyvĂˇltĂˇs, menĂĽpontok), a kĂ©szletoldal nagy adathalmazon (nincs lapozĂˇs);
-  - Ă©les sĂ©ma Ă©s telepĂ­tĂ©s.
-- KĂ¶vetkezĹ‘: sajĂˇt `inventory.*` jogosultsĂˇgok + `docs/permissions.md` + modul mĂˇtrix teszt, majd a kĂ©szlet szelet tesztjei; utĂˇna ĂˇtvezetĂ©s (`stock_transfers`), leltĂˇr (`stock_takes`).
+### 2026-12-01, Claude, Purchasing beszállító és áruátvétel (Day 6)
+- Kiindulás: `origin/main` (`4ed68cb`, a #47 Invoicing merge után); ág: `feature/purchasing-foundation`, ugyanaz a worktree.
+- Merge: #48, head `e5e41f6`, merge commit `2962b67` (2026-12-01); a `CI Gate` mind a 7 jobja zöld.
+- Készült:
+  - **Purchasing modul** (`fountaintrade/module-purchasing` 2.0.0; requires core, catalog, inventory): `purchasing_suppliers` / `purchasing_receipts` / `purchasing_receipt_lines`; `Contracts\SupplierDirectory`, `PurchaseReceiptDirectory`, `SupplierData`, `PurchaseReceiptData`, `PurchaseReceiptLineData`, `InvalidPurchase`; `ReceivePurchase` szolgáltatás (bérlői pénznem, katalógus-tétel cikkszám alapján, ÁFA a Core `VatCalculator`-ral, készletbevétel az Inventory `StockLedger`-en, teljes visszagördülés hiba esetén).
+  - Beszállítói törzs CRUD és áruátvétel a `/app/purchasing` oldalon és `/app/purchasing/help` súgó, en/hu; JSON-válasz is. A beszállító neve pillanatképként a bizonylaton marad törlés után is.
+  - `SupplierCreated` / `SupplierUpdated` / `SupplierDeleted` / `PurchaseReceived` események és `purchasing.supplier.*` / `purchasing.receipt.received` audit; `purchasing.view` / `.manage` (Tulajdonos, Vezető).
+  - Gyökér `composer.json`/lock, `autoload-dev`, modul-összesítő, `docs/permissions.md` `## purchasing`, modul-`AGENTS.md`/`CHANGELOG`, sidebar.
+- Döntés: beszállító + áruátvétel szelet; nincs beszerzési rendelés, szállítólevél-egyeztetés, devizaárfolyam, beszállítói elszámolás és készletértékelés (későbbi szeletek). Nincs feature flag: a Tulajdonos/Vezető számára teljes szelet. A készletértékeléshez a `StockLedger` egységköltség-bővítése szerződés-igény az Architekt felé.
+- Kipróbálva:
+  - Fókuszált: `modules/Purchasing/tests` – **41 teszt / 159 assertion** zöld.
+  - Teljes készlet: **1180 teszt / 5973 assertion** zöld.
+  - Pint, PHPStan + phpat 0 hiba, `ft:i18n:check` 1064 kulcs, `vp check`, `vue-tsc`, `vite build` zöld.
+  - MariaDB: `migrate` az új táblákkal, `migrate:rollback --step=1`, majd `migrate` hibátlan; a fejlesztői adatbázison `ft:permissions:sync` lefutott (2 új jogosultság, 4 kiosztás).
+  - Böngésző (headless Chromium, Playwright-konténer): beszállító létrehozása → áruátvétel 3 × Coffee 500g, 1 000 Ft nettó egységköltség, 27% → 3 000 Ft nettó / 810 Ft ÁFA / 3 810 Ft bruttó, a bizonylat a listán megjelenik; zöld. Képek: `purchasing-01-empty.png` … `purchasing-03-receipt.png` (nem kerültek a tárba).
+- Nincs kipróbálva: beszerzési rendelés, szállítólevél, deviza, készletértékelés (nincsenek); angol nyelvű böngészős kör; nagy adathalmaz (nincs lapozás); éles kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a Day 7 (Reports) követte a friss mainről; a független QA-review nyitott.
 
-### 2026-11-30, Claude, Catalog: termĂ©kvĂˇltozatok QA-utĂłellenĹ‘rzĂ©s (harmadik kĂ¶r)
-- KiindulĂˇs: a #42 `feature/catalog-variants` Ăˇga (`0641661`), a fĂĽggetlen QA Ăşj low findingja: a `ProductDeletion` a sajĂˇt tranzakciĂłja utĂˇn azonnal dispatchelt, ezĂ©rt kĂĽlsĹ‘ tranzakciĂłba Ăˇgyazva a savepoint commit utĂˇn kimehettek az esemĂ©nyek, majd az outer rollback utĂˇn is megmaradtak.
-- KĂ©szĂĽlt:
-  - A `Services\ProductDeletion` a termĂ©k- Ă©s vĂˇltozat-esemĂ©nyeket `DB::afterCommit`-tel regisztrĂˇlja, Ă­gy azok csak a legfelsĹ‘ tranzakciĂł sikeres commitja utĂˇn mennek ki; kĂĽlsĹ‘ rollback esetĂ©n sem esemĂ©ny, sem audit nem keletkezik.
-  - Ăšj regressziĂłs teszt: `ProductDeletionEventTest` (`DatabaseTruncation`) â€“ sikeres termĂ©ktĂ¶rlĂ©snĂ©l a `ProductDeleted` Ă©s minden vĂˇltozat `ProductVariantDeleted` esemĂ©nye, valamint a vĂˇltozatonkĂ©nti audit megjĂ¶n; kĂĽlsĹ‘ tranzakciĂł rollbackje esetĂ©n nincs esemĂ©ny/audit, a termĂ©k Ă©s a vĂˇltozatai megmaradnak.
-  - A korĂˇbbi sikeres esemĂ©ny/audit teszt ide kerĂĽlt, nem gyengĂĽlt. A `DatabaseTruncation` osztĂˇly elkerĂĽli a `RefreshDatabase` tranzakciĂłt, a sĂ©ma-baseline-t (permissions, plans) setUp/tearDown ĂˇllĂ­tja helyre, Ă­gy a tĂ¶bbi `RefreshDatabase` teszt izolĂˇciĂłja megmarad.
-- KiprĂłbĂˇlva:
-  - FĂłkuszĂˇlt: `docker compose run --rm test php artisan test modules/Catalog/tests --compact` â€“ **84 teszt / 350 assertion** zĂ¶ld.
-  - `docker compose run --rm ci`: zĂ¶ld â€“ Pint, `ft:i18n:check` 719 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **915 teszt / 5010 assertion**, `vite build`, `vp check` (114 fĂˇjl, 101 lint), `vue-tsc`, shellcheck + 89 bats; a `compat` a worktree miatt a kontĂ©nerben kimaradt.
-  - `scripts/ci-compat.sh` a gazdagĂ©pen: zĂ¶ld â€“ a korĂˇbbi kiadĂˇs (`11f7468`) fĂĽsttesztje Ă©s teljes tesztkĂ©szlete (875 teszt / 4845 assertion) lefutott az Ăşj sĂ©mĂˇn; nincs Ăşj contract-migrĂˇciĂł.
-- Nincs kiprĂłbĂˇlva: bĂ¶ngĂ©szĹ‘s vĂ©gigjĂˇtszĂˇs; valĂłdi kĂ©k-zĂ¶ld telepĂ­tĂ©s; a GitHub `CI Gate` a push utĂˇn.
-- KĂ¶vetkezĹ‘: a PR `CI Gate`-je Ă©s a QA jĂłvĂˇhagyĂˇsa, majd merge; utĂˇna Inventory Ă©s Import.
+### 2026-12-01, Claude, Invoicing piszkozat-számla mag (Day 5)
+- Kiindulás: `origin/main` (`58ce24d`, a #46 POS/Cash merge után); ág: `feature/invoicing-mvp`. A Day 4 (#46) integrálva.
+- Készült:
+  - **Invoicing modul** (`fountaintrade/module-invoicing` 2.0.0; requires core): `invoicing_invoices` / `invoicing_invoice_lines`; `Contracts\InvoiceDirectory`, `InvoiceData`, `InvoiceLineData`, `InvoiceStatus` (`draft`); `DraftInvoices` szolgáltatás (létrehozás, szerkesztés, törlés, ÁFA a Core `VatCalculator`-ral, bérlői pénznem); `InvoiceDrafted` / `InvoiceUpdated` / `InvoiceDeleted` és `invoicing.invoice.*` audit; `/app/invoicing` oldal és súgó; `invoicing.invoices.view` / `.manage` (Tulajdonos, Vezető).
+  - A vevő adatai (név, adószám, ország, irsz., város, cím) a számlára másolt **pillanatkép**; a modul nem függ a Customers modelltől.
+  - Gyökér `composer.json`/lock, `autoload-dev`, modul-összesítő, `docs/permissions.md` `## invoicing`, modul-`AGENTS.md`/`CHANGELOG`, sidebar.
+- Döntés: piszkozat-only szelet; nincs kiállítás, számlaszám/sorozat, PDF, szolgáltató, sztornó/módosító, devizaárfolyam; ezek későbbi szeletek. A Könyvelő olvasási joga szintén később jön (a Core-alapvonal nem változott).
+- Kipróbálva:
+  - Fókuszált: `modules/Invoicing/tests` – **32 teszt / 110 assertion** zöld.
+  - Teljes készlet: **1135 teszt / 5797 assertion** zöld.
+  - Pint, PHPStan + phpat 0 hiba, `ft:i18n:check` 1004 kulcs, `vp check`, `vue-tsc`, `vite build` zöld.
+  - MariaDB: `migrate` az új táblákkal, `migrate:rollback --step=1`, majd `migrate` hibátlan.
+  - Böngésző (headless Chromium, Playwright-konténer): piszkozat létrehozása (vevő + 1 000 Ft nettó, 27% → 1 270 Ft bruttó) → szerkesztés (1 200 Ft → 1 524 Ft) → törlés; zöld. Képek: `invoicing-01-empty.png` … `invoicing-04-deleted.png` (nem kerültek a tárba).
+- Nincs kipróbálva: kiállítás, számlaszámozás, PDF, szolgáltatók, sztornó/módosító (nincsenek); angol nyelvű böngészős kör; nagy adathalmaz; éles kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR `CI Gate`-je és QA-review, majd merge; utána a következő napok (Billing/ExchangeRates/Reports) a friss mainről.
 
-### 2026-11-30, Claude, Catalog: termĂ©kvĂˇltozatok QA-javĂ­tĂˇs (mĂˇsodik kĂ¶r)
-- KiindulĂˇs: a #42 `feature/catalog-variants` Ăˇga (`161abd1`), a fĂĽggetlen QA ĂşjraellenĹ‘rzĂ©sĂ©nek nĂ©gy alacsony sĂşlyĂş megĂˇllapĂ­tĂˇsa.
-- KĂ©szĂĽlt:
-  - A termĂ©k tĂ¶rlĂ©sĂ©nek Ă©s a vĂˇltozat-audit/esemĂ©ny invariĂˇnsnak a kĂ¶zponti belĂ©pĂ©si pontja: `modules/Catalog/src/Services/ProductDeletion.php`. A termĂ©k- Ă©s a vĂˇltozatsorok `lockForUpdate`-dal zĂˇrolva, a vĂˇltozat-pillanatkĂ©p a tranzakciĂłn belĂĽl kĂ©szĂĽl, a `ProductVariantDeleted` esemĂ©nyek a `ProductDeleted` elĹ‘tt, a tranzakciĂł sikeres lezĂˇrĂˇsa utĂˇn mennek ki. A `ProductController::destroy` ezt hĂ­vja.
-  - RegressziĂłs teszt: `ProductVariantAuditTest::test_a_failed_product_deletion_rolls_back_without_events_or_audit` â€“ hibĂˇra futĂł tĂ¶rlĂ©snĂ©l nincs `ProductDeleted`/`ProductVariantDeleted` esemĂ©ny, nincs `catalog.product.deleted`/`catalog.product_variant.deleted` audit, a termĂ©k Ă©s mindkĂ©t vĂˇltozata megmarad. A meglĂ©vĹ‘ tĂ¶rlĂ©si teszt az esemĂ©nysorrendet is ellenĹ‘rzi (vĂˇltozatok a termĂ©k elĹ‘tt).
-  - A `ProductVariantCatalog` bĂ©rlĹ‘-kontextus nĂ©lkĂĽli `MissingTenantContext` viselkedĂ©se dokumentĂˇlva a modul `AGENTS.md`-jĂ©ben.
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm test php artisan test modules/Catalog/tests --compact` â€“ **83 teszt / 343 assertion** zĂ¶ld.
-  - `docker compose run --rm ci`: zĂ¶ld â€“ Pint, `ft:i18n:check` 719 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **914 teszt / 5003 assertion**, `vite build`, `vp check` (114 fĂˇjl, 101 lint), `vue-tsc`, shellcheck + 89 bats; a `compat` a worktree miatt a kontĂ©nerben kimaradt.
-  - `bash scripts/ci-compat.sh` a gazdagĂ©pen (`GIT_DIR`/`GIT_WORK_TREE` a worktree `.git` Windows-Ăştvonala miatt): zĂ¶ld â€“ a korĂˇbbi kiadĂˇs (`11f7468`) fĂĽsttesztje Ă©s teljes tesztkĂ©szlete (875 teszt / 4845 assertion) lefutott az Ăşj sĂ©mĂˇn; nincs Ăşj contract-migrĂˇciĂł.
-- Nincs kiprĂłbĂˇlva: bĂ¶ngĂ©szĹ‘s vĂ©gigjĂˇtszĂˇs; valĂłdi kĂ©k-zĂ¶ld telepĂ­tĂ©s; a GitHub `CI Gate` a push utĂˇn.
-- KĂ¶vetkezĹ‘: a PR `#42` `CI Gate`-je Ă©s a QA jĂłvĂˇhagyĂˇsa, majd merge; utĂˇna Inventory Ă©s Import.
+### 2026-12-01, Claude, POS és CashManagement (Day 4)
+- Kiindulás: `origin/main` (`ad377d8`, a #43 Inventory és a #44 Customers merge után); ág: `feature/pos-cash-management`, ugyanaz a worktree. A #39 lokalizációs PR érintetlen.
+- Készült:
+  - **POS modul** (`fountaintrade/module-pos` 2.0.0; requires core, catalog, customers, inventory): `pos_sales` / `pos_sale_lines`; `Contracts\SaleDirectory`, `SaleData`, `SaleLineData`, `PaymentMethod`; `Checkout` szolgáltatás (bérlői pénznem, katalógus- vagy kézi tétel, ÁFA a Core `VatCalculator`-ral, készletkiadás a `StockLedger`-en, készpénz/kártya, visszajáró); `SaleCompleted` esemény és `pos.sale.completed` audit; `/app/pos` oldal és súgó; `pos.sales.view` / `pos.sales.sell` (Tulajdonos, Vezető, Pénztáros).
+  - **Cash modul** (`fountaintrade/module-cash` 2.0.0; requires core, inventory, pos): `cash_registers` / `cash_sessions` / `cash_movements`; `Contracts\CashBook` és DTO-k; nyitás/zárás várt–megszámolt–eltérés számítással; négy esemény és audit; `/app/cash` oldal és súgó; `cash.view` / `cash.manage` (Tulajdonos, Vezető, Pénztáros). A készpénzes POS-eladás a `SaleCompleted` listeneren át mozgást kap a telephely nyitott kasszájában.
+  - A gyökér `composer.json`/lock, `autoload-dev`, a modul-összesítő, a `docs/permissions.md` `## pos` és `## cash` szakasza, a modul-`AGENTS.md`/`CHANGELOG`; a sidebar két új menüpontja.
+  - **Core-alapvonal:** a Pénztáros most kap `pos.*` és `cash.*` jogosultságot; a Core `RoleAssignmentTest` és `TenantPermissionIsolationTest` három, korábban üres pénztáros-jogosultságot váró állítását a `PermissionCatalog::grantsFor(Cashier)`-re állítottam (az Inventory AGENTS.md által előre jelzett frissítés).
+- Döntés: a POS commit után a Cash listener külön tranzakcióban rögzíti a készpénzmozgást (hiba esetén naplóz, az eladás megmarad); egy telephelyen egy pénztár és egy nyitott kassza; az ÁFA-kulcs a felületről jön (27/18/5/0, bázispontban), a Core ÁFA-törzs bekötése későbbi szelet; nincs nyugta/visszárú/offline/fiskalizáció.
+- Kipróbálva:
+  - Fókuszált: `modules/Pos/tests` + `modules/Cash/tests` – **54 teszt / 212 assertion**; a Core mátrixszal együtt **85 / 277** zöld.
+  - Teljes készlet: **1099 teszt / 5671 assertion** zöld (a Core-alapvonal javítása után; az első futás 3 Core-állításon bukott, ezek a pénztáros új jogosultságaira vonatkoztak).
+  - Pint, PHPStan + phpat 0 hiba, `ft:i18n:check` 961 kulcs, `vp check`, `vue-tsc`, `vite build` zöld.
+  - MariaDB: `migrate` az új táblákkal, `migrate:rollback --step=2`, majd `migrate` hibátlan.
+  - Böngésző (headless Chromium, Playwright-konténer): pénztár létrehozása → kassza nyitása 10 000 Ft-tal → POS készpénzes eladás (1 000 Ft nettó, 27% → 1 270 Ft bruttó, 730 Ft visszajáró) → a kasszában automatikus 1 270 Ft-os eladás-mozgás, várt 11 270 Ft → zárás 11 270 Ft-tal, eltérés 0. A képek: `pos-cash-01-register.png` … `pos-cash-05-closed.png`; a szkript nem került a tárba.
+- Nincs kipróbálva: nyugta, visszárú/sztornó, offline PWA, fiskalizáció, banki letét (nincsenek); angol nyelvű böngészős kör; nagy adathalmaz (nincs lapozás); éles kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR `CI Gate`-je és QA-review, majd merge; utána a Day 5 (Invoicing mag) a friss mainről.
 
-### 2026-11-30, Claude, Catalog: termĂ©kvĂˇltozatok QA-javĂ­tĂˇs
-- KiindulĂˇs: a #42 `feature/catalog-variants` Ăˇga, a fĂĽggetlen QA-review kĂ¶zepes megĂˇllapĂ­tĂˇsa: a termĂ©k tĂ¶rlĂ©sekor a DB cascade tĂ¶rĂ¶lte a vĂˇltozatokat, de nem kĂ©szĂĽlt `ProductVariantDeleted` esemĂ©ny Ă©s `catalog.product_variant.deleted` audit.
-- KĂ©szĂĽlt:
-  - A `ProductController::destroy` a termĂ©ket tranzakciĂłban tĂ¶rli, a termĂ©k- Ă©s a vĂˇltozat-esemĂ©nyeket elĹ‘bb Ă¶sszegyĹ±jti, majd csak a sikeres commit utĂˇn kĂĽldi ki; rollback esetĂ©n nem keletkezik fĂ©lrevezetĹ‘ audit. A vĂˇltozat-esemĂ©nyek a tĂ¶rlĂ©s elĹ‘tti pillanatkĂ©pbĹ‘l kĂ©szĂĽlnek.
-  - RegressziĂłs teszt: termĂ©k tĂ¶rlĂ©se utĂˇn a `ProductDeleted` Ă©s minden vĂˇltozat `ProductVariantDeleted` esemĂ©nye megjĂ¶n, Ă©s minden vĂˇltozathoz tartozik `catalog.product_variant.deleted` audit a helyes bĂ©rlĹ‘vel, subjecttel Ă©s aktorral.
-  - Alacsony sĂşlyĂş rĂ©sekre: update-kori vĂˇltozat-SKU ĂĽtkĂ¶zĂ©s, idegen bĂ©rlĹ‘ vĂˇltozata a sajĂˇt termĂ©k ĂştvonalĂˇn, valamint a vĂˇltozat-szerzĹ‘dĂ©s bĂ©rlĹ‘-kontextus nĂ©lkĂĽli viselkedĂ©se (`MissingTenantContext`).
-  - MigrĂˇciĂłs megjegyzĂ©s a modul `AGENTS.md`-ben: a 140000 egyedi kulcs a 140100 kompozit FK elĹ‘feltĂ©tele; a normĂˇl fordĂ­tott sorrendĹ± rollback (140100 â†’ 140000) tĂˇmogatott, a 140000 Ă¶nĂˇllĂł rollbackje nem.
-- KiprĂłbĂˇlva:
-  - FĂłkuszĂˇlt: `docker compose run --rm test php artisan test modules/Catalog/tests --compact` â€“ **82 teszt / 335 assertion** zĂ¶ld.
-  - `docker compose run --rm ci`: zĂ¶ld â€“ Pint, `ft:i18n:check` 719 kulcs, PHPStan + phpat 0 hiba, PHPUnit **913 teszt / 4995 assertion**, `vite build`, `vp check` (114 fĂˇjl, 101 lint), `vue-tsc`, shellcheck + 89 bats.
-  - `scripts/ci-compat.sh` a gazdagĂ©pen: zĂ¶ld â€“ a korĂˇbbi kiadĂˇs (`11f7468`) fĂĽsttesztje Ă©s teljes tesztkĂ©szlete (875 teszt / 4845 assertion) lefutott az Ăşj sĂ©mĂˇn; nincs Ăşj contract-migrĂˇciĂł.
-- Nincs kiprĂłbĂˇlva:
-  - bĂ¶ngĂ©szĹ‘s vĂ©gigjĂˇtszĂˇs; valĂłdi kĂ©k-zĂ¶ld telepĂ­tĂ©s; a GitHub `CI Gate`.
-  - SzĂˇndĂ©kos tranzakciĂłhiba a termĂ©ktĂ¶rlĂ©s kĂ¶zben (a kĂłd a commit utĂˇni esemĂ©nykĂĽldĂ©ssel zĂˇrja ki a fĂ©lrevezetĹ‘ auditot, de ezt kĂĽlĂ¶n hibainjektĂˇlĂł teszt nem fedi).
-- KĂ¶vetkezĹ‘: PR `CI Gate` Ă©s QA-review; utĂˇna Inventory Ă©s Import.
+### 2026-12-01, Claude, Inventory: a main beolvasztása (#44) és az F2 lezárása
+- Kiindulás: a #43 PR `ca3f5ec` headje, `feature/inventory-foundation` worktree. Közben a #44 (Customers) beolvadt a mainbe (`6f98015`), ezért a #43 konfliktusba került; a `C:\work\fountaintrade` checkout érintetlen maradt.
+- Készült:
+  - **Konfliktus feloldása:** `origin/main` (`6f98015`) beolvasztva a branchbe (`835be56` merge commit). Ütköző fájlok: `AGENTS.md` (modul-összesítő Customers sora), `composer.json` (`module-customers` require), `composer.lock` (a Customers csomag), `docs/handoff-log.md` (mindkét fél új bejegyzései), `docs/permissions.md` (`## customers` szakasz), `resources/js/components/AppSidebar.vue` (Customers menüpont). Mindkét fél változása megmaradt: a main-oldali 39 fájl / 2788 sor hiánytalanul bejött (`git diff ca3f5ec HEAD` a main diffje), a mainhez mért diff csak az Inventory-szelet (64 fájl). Force-push és reset nem történt.
+  - **F2 lezárása:** a Playwright E2E a mergelt kódon (benne a main `tenantSelection.ts` javítása) chromiumon és firefoxon zöld. A korábbi megszakadás oka a teszt oldalán volt: a POST utáni 4 s várakozás rövidebb volt a terhelt gépen mért 2–10 s válaszidőnél, a reload megszakította a kérést (nginx `499`), az újrapróbáló hurok pedig újra elküldte ugyanazt a mozgást (az 5-ből 3 helyett 1 lett). A spec most egyszer küld, majd reloaddal pollozza a szerver állapotát (20 × 3 s), és naplózza, hányadik pollra látszik a változás; így nincs dupla alkalmazás, és a lassú környezet nem ad hamis hibát.
+- Kipróbálva:
+  - `docker compose run --rm ci` a mergelt fán: zöld – Pint, `ft:i18n:check` **850 kulcs** (en, hu), PHPStan + phpat 0 hiba, PHPUnit **1037 teszt / 5428 assertion**, `vite build`, `vp check` (120 fájl formázva, 107 lint), `vue-tsc`, shellcheck + 89 bats; a `compat` lépés a worktree miatt kimaradt (kézzel futott, lásd lent).
+  - `bash scripts/ci-compat.sh`: zöld – nincs új contract-migráció, az előző kiadás (`6f98015`) **965 teszt / 5183 assertion** az új sémán.
+  - GitHub `CI Gate` a `835be56` headen: **7/7 zöld** (lint, static, tests, frontend, deploy, compat, CI Gate).
+  - Playwright E2E (`npx playwright test --config=e2e/playwright.config.ts`, helyi stack `http://localhost:23430`, demo manager): **2/2 zöld – chromium 2,6 perc, firefox 1,8 perc**; a lépések a poll 1–2 alatt látszottak.
+- Nincs kipróbálva: éles séma és telepítés; az E2E a CI runneren (a workflow-ban nincs Playwright lépés); nagy adathalmaz; valódi kék-zöld telepítés.
+- Utólag: a #43 PR-t a tulajdonos a `835be56` headen, `ad377d8` merge committal beolvasztotta (2026-12-01 00:53 UTC), mialatt ez a bejegyzés készült; ez a két commit (E2E-poll javítás és ez a napló) ezért külön követő PR-ban megy a mainbe. Utána átvezetés (`stock_transfers`) és leltár (`stock_takes`).
 
-### 2026-11-30, Claude, Catalog: termĂ©kvĂˇltozatok (3.3)
-- KiindulĂˇs: `origin/main` (`11f7468`, a #41 merge), Ăˇg: `feature/catalog-variants`, T3 worktree. A #39-es lokalizĂˇciĂłs PR Ă©s a `feature/website-localization` checkout Ă©rintetlen.
-- KĂ©szĂĽlt:
-  - **`catalog_product_variants` tĂˇbla**: `tenant_id` FK â†’ `tenants`, `product_id`, bĂ©rlĹ‘n belĂĽl egyedi `sku`, `name`, opcionĂˇlis `size`/`color`, `active`, idĹ‘bĂ©lyegek; `(tenant_id, product_id)` kompozit FK a `catalog_products` Ăşj `(tenant_id, id)` egyedi kulcsĂˇra, cascade tĂ¶rlĂ©ssel. KĂ©t expand migrĂˇciĂł: `2026_11_30_140000_add_tenant_id_id_unique_to_catalog_products`, `2026_11_30_140100_create_catalog_product_variants_table`.
-  - **Modell Ă©s szerzĹ‘dĂ©s**: `ProductVariant` (`BelongsToTenant`, termĂ©k-hozzĂˇrendelĂ©s ellenĹ‘rzĂ©se mentĂ©skor), `Product::variants()`, `ProductVariantCatalog` (`find`, `findBySku`, `forProduct`), `ProductVariantData`.
-  - **EsemĂ©nyek Ă©s audit**: `ProductVariantCreated` / `Updated` / `Deleted`; a `RecordProductAudit` a `catalog.product_variant.created` / `.updated` / `.deleted` bejegyzĂ©seket Ă­rja a Core audit naplĂłjĂˇba.
-  - **FelĂĽlet**: `/app/catalog/products/{product}/variants` lista, lĂ©trehozĂˇs, mĂłdosĂ­tĂˇs, tĂ¶rlĂ©s (Inertia `catalog/ProductVariants`); a termĂ©klistĂˇn â€žVĂˇltozatok (n)â€ť hivatkozĂˇs Ă©s `variants_count`.
-  - **FordĂ­tĂˇs Ă©s dokumentĂˇciĂł**: `catalog::products.variants.*` en/hu kulcsok, `module.json` leĂ­rĂˇs, `docs/permissions.md`, modul `AGENTS.md`/`CHANGELOG.md`, gyĂ¶kĂ©r modul-Ă¶sszesĂ­tĹ‘.
-- DĂ¶ntĂ©s: a vĂˇltozat sajĂˇt, bĂ©rlĹ‘n belĂĽl egyedi SKU-val rendelkezik; a termĂ©k- Ă©s vĂˇltozat-SKU kĂĽlĂ¶n nĂ©vtĂ©rben Ă©l (a termĂ©k `findBySku` nem keres vĂˇltozatot). A vĂˇltozat neve + opcionĂˇlis mĂ©rete/szĂ­ne, a termĂ©k tĂ­pusĂˇt Ă©s alapadatait nem duplikĂˇlja. A termĂ©k tĂ¶rlĂ©se a vĂˇltozatait is tĂ¶rli (cascade). Nincs Ăşj jogosultsĂˇg (a `catalog.products.view` / `.manage` Ă©rvĂ©nyes) Ă©s nincs feature flag, a meglĂ©vĹ‘ dĂ¶ntĂ©s szerint.
-- KiprĂłbĂˇlva:
-  - FĂłkuszĂˇlt: `docker compose run --rm test php artisan test modules/Catalog/tests --compact` â€“ **79 teszt / 322 assertion** zĂ¶ld.
-  - `docker compose run --rm --no-deps app vendor/bin/pint` â€“ tiszta; `phpstan analyse --memory-limit=1G` â€“ 0 hiba; `ft:i18n:check` â€“ 719 kulcs (en, hu).
-  - MariaDB: `migrate:fresh` â†’ `migrate:rollback --step=2` â†’ `migrate` hibĂˇtlan.
-  - Frontend: `npm run build` sikeres; `vp check` (114 fĂˇjl formĂˇzva, 101 lint) Ă©s `vue-tsc --noEmit` tiszta.
-  - `docker compose run --rm ci`: zĂ¶ld â€“ Pint, `ft:i18n:check` 719 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **910 teszt / 4982 assertion**, `vite build`, `vp check` (114 fĂˇjl formĂˇzva, 101 lint), `vue-tsc`, shellcheck + 89 bats; a `compat` a worktree miatt a kontĂ©nerben kimaradt.
-  - `scripts/ci-compat.sh` a gazdagĂ©pen: zĂ¶ld â€“ a korĂˇbbi kiadĂˇs (`7931e54`) fĂĽsttesztje Ă©s teljes tesztkĂ©szlete (819 teszt / 4626 assertion) lefutott az Ăşj sĂ©mĂˇn; nincs Ăşj contract-migrĂˇciĂł.
-- Nincs kiprĂłbĂˇlva:
-  - bĂ¶ngĂ©szĹ‘s vĂ©gigjĂˇtszĂˇs (termĂ©klista â†’ vĂˇltozatok, Ĺ±rlapok, toast, ĂĽres Ăˇllapot);
-  - nagy adathalmaz (a termĂ©k- Ă©s vĂˇltozatlista mĂ©g nem lapozott/kereshetĹ‘);
-  - valĂłdi kĂ©k-zĂ¶ld telepĂ­tĂ©s; a GitHub `CI Gate`.
-- KĂ¶vetkezĹ‘: a PR `CI Gate`-je Ă©s QA-review; utĂˇna Inventory Ă©s Import.
+### 2026-12-01, Claude, Customers: a #44 független QA-átnézése
+- Kiindulás: a #44 `feature/customers-foundation` ága (`dd7d457`), a PR-en zöld `CI Gate` (7/7 check). A QA a saját diffet nézte át (tenancy, jogosultság, audit, tesztek valódisága, DoD, i18n, migráció).
+- Készült (a talált pontok javítása):
+  - Az audit `subject_type` `customer` helyett `customers_customer` (a Catalog `catalog_product` mintájára); a tesztek frissítve.
+  - A keresőkifejezés most a létrehozás és a szerkesztés után is megmarad: a Wayfinder űrlap-URL-ek a `q` paramétert is viszik; új tesztek a create/update átirányításra.
+  - A `q` hossza szerveroldalon 100 karakterre vágva (védekező korlát); teszt a `search` propra.
+  - Dokumentáció: `docs/permissions.md` „adatlap” szó törölve (nincs külön adatlap); a modul `AGENTS.md` kimondja, hogy a céges adószám ebben a szeletben nem kötelező, és hogy a lista/keresés az inaktív vevőket is mutatja; `CHANGELOG` kiegészítve.
+- Kipróbálva:
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Customers/tests --compact` – **46 teszt / 157 assertion** zöld.
+  - Teljes készlet: `docker compose run --rm test php artisan test --compact` – **965 teszt / 5183 assertion** zöld.
+  - Pint, PHPStan + phpat 0 hiba, `vp check` (115 fájl formázva, 102 lint), `vue-tsc`, `vite build` zöld.
+  - Böngészős folyamat újra (headless Chromium, Playwright-konténer): létrehozás → szerkesztés → keresés → törlés, a szűrő megmarad; zöld.
+- Nincs kipróbálva: a GitHub `CI Gate` a push után; angol nyelvű böngészős kör; nagy adathalmaz; valódi kék-zöld telepítés.
+- Következő: a frissített PR `CI Gate`-je és a review; merge nem történt.
 
-### 2026-11-30, Codex, Catalog: termĂ©kkategĂłriĂˇk (3.2)
-- KĂ©szĂĽlt a `module/catalog/categories` Ăˇgon, a PR #40 `edf9f6f` alapjĂˇra: tenant-scoped `catalog_categories`, termĂ©khez rendelĂ©s Ă©s a `ProductData` opcionĂˇlis `categoryId` mezĹ‘je; kategĂłriaoldal Ă©s CRUD, auditbejegyzĂ©sek, angol/magyar szĂ¶vegek. A termĂ©k Ă©s kategĂłria kapcsolatĂˇt az alkalmazĂˇs Ă©s egy Ă¶sszetett `(tenant_id, category_id)` idegen kulcs is bĂ©rlĹ‘n belĂĽl tartja. Egy termĂ©k egy lapos kategĂłriĂˇhoz rendelhetĹ‘; tĂ¶rlĂ©skor a termĂ©k kategĂłria nĂ©lkĂĽl marad.
-- KiprĂłbĂˇlva: a PR `CI Gate` futĂˇsa (GitHub Actions a B16 Docker runneren, run `46392744841`): mind a 7 check zĂ¶ld (`lint`, `static`, `tests`, `frontend`, `deploy`, `compat`, `CI Gate`); PHPUnit **875 teszt / 4845 assertion**. A lokĂˇlis `git diff --check` Ă©s `jq -e . modules/Catalog/module.json` is sikeres. A `tests` job korĂˇbbi hibĂˇjĂˇt a MariaDB 12.3 `foreign_key_checks` kĂ¶vetelmĂ©nye okozta; a migrĂˇciĂł az Ăşj nullable oszlop miatt biztonsĂˇgosan, csak a constraint-felvĂ©tel idejĂ©re kapcsolja ki az ellenĹ‘rzĂ©st, `finally`-ban visszaĂˇllĂ­tva. A `lint` fĂ¶lĂ¶sleges importot, a `frontend` formĂˇzĂˇsi eltĂ©rĂ©st talĂˇlt; mindkettĹ‘ javĂ­tva, az Ăşj CI zĂ¶ld.
-- Nincs kiprĂłbĂˇlva: bĂ¶ngĂ©szĹ‘s vĂ©gigjĂˇtszĂˇs.
-- KĂ¶vetkezĹ‘: a termĂ©kvĂˇltozatok szelete, utĂˇna Inventory Ă©s Import.
+### 2026-11-30, Claude, Customers: vevőtörzs (önálló modulszelet)
+- Kiindulás: `origin/main` (`e855228`, a #42 merge); ág: `feature/customers-foundation`, saját T3 worktree. A #43 Inventory PR-hoz nem nyúltam, arra nem épült; a Catalog szeletek érintetlenek.
+- Készült:
+  - **Új Customers modul** (`modules/Customers`, `fountaintrade/module-customers` 2.0.0, `core ^2.0`): `module.json`, path-csomag, `CustomersServiceProvider`, `AGENTS.md` (modulterv és elfogadási feltételek), `CHANGELOG.md`; a gyökér `composer.json` require-je és `autoload-dev` névtere; a gyökér `AGENTS.md` modul-összesítője.
+  - **Vevőtörzs**: `customers_customers` tábla (`tenant_id` FK cascade, `name`, `type`, `email`, `phone`, `tax_number`, `country_code`, `postal_code`, `city`, `address_line`, `notes`, `active`; indexek `(tenant_id, name)` és `(tenant_id, email)`), `Models\Customer` a `BelongsToTenant` traittal. A vevőtípus `private_person` / `domestic_company` / `eu_company` / `third_country_company`.
+  - **Szerződés és események**: `Contracts\CustomerDirectory` (`find`, `search`, mindig a bérlőre szűrve, kontextus nélkül `MissingTenantContext`), `CustomerData`, `CustomerType`; `CustomerCreated` / `CustomerUpdated` / `CustomerDeleted` `toAuditContext()`-tel.
+  - **Felület**: `/app/customers` lista kereséssel (név, e-mail, telefon, város), létrehozás, módosítás és törlés (Inertia `customers/Index`); JSON-válasz is. Az országkódot a Core `Contracts\Countries\CountryRepository` szerződésén ellenőrzi és nagybetűsíti; a keresőkifejezés a létrehozás/szerkesztés/törlés után is megmarad.
+  - **Jogosultság és audit**: `customers.view` és `customers.manage` (Tulajdonos, Vezető); `docs/permissions.md` `## customers` szakasz; HTTP-mátrix teszt. A létrehozás/módosítás/törlés `customers.customer.created` / `.updated` / `.deleted` auditbejegyzést ír; az audit kontextus csak az azonosítót, nevet, típust és aktort tartalmazza (az e-mail, telefon és cím szándékosan nem kerül bele).
+  - **Törlés**: `Services\CustomerDeletion` sorzárolással; a `CustomerDeleted` esemény `afterCommit`-tel a legfelső tranzakció sikeres commitja után megy ki, külső rollback esetén nincs esemény és audit.
+  - **Fordítás**: `customers::customers.*` en/hu kulcsok (magyar tegező), a menüpont a `AppSidebar`-ban.
+  - **App-réteg javítás (a böngészős próba találta)**: `resources/js/lib/tenantSelection.ts` – Inertia v3-ban a kezdeti page payload a `<script data-page="app">` elemben van, a régi `#app[data-page]` olvasás `null`-t adott; teljes oldalbetöltés után ezért minden Inertia POST `X-Tenant-Selection` fejléc nélkül ment, és a `tenant` middleware 409-cel elutasította. Az olvasás most a script tartalmát használja, a régi hely fallback.
+- Döntés: a tábla neve `customers_customers` (modul-előtag + entitás); az e-mail nem egyedi (közös pénzügyi kontakt is lehet, bérlők között is ismételhető); a cím egy szabad szöveges sor, a strukturált bontás a számlázási szeleté; nincs feature flag, mert a funkció a Tulajdonos/Vezető számára teljes, nem félkész (a Catalog 3.1 döntésével egyezően).
+- Kipróbálva:
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Customers/tests --compact` – zöld (43 teszt).
+  - `docker compose run --rm ci`: az első teljes futás minden lépése zöld volt a `vp check` formázási hibájáig (Pint, `ft:i18n:check` 765 kulcs, PHPStan + phpat 0 hiba, PHPUnit **962 teszt / 5177 assertion**, `vite build`, `vue-tsc`, shellcheck + 89 bats). A `tenantSelection.ts` formázását javítva a második teljes futás a teszteken (962 / 5177), a buildon, a `vp check`-en (115 fájl formázva, 102 lint) és a `vue-tsc`-n zölden átment, majd a 30 perces futásidő-korlát a bats közben megszakította; a `deploy` lépést (shellcheck + 89 bats) külön futtatva zöld (`==> CI passed`). A `compat` a worktree miatt kimaradt.
+  - MariaDB: `migrate:fresh` → `migrate:rollback --step=1` → `migrate` hibátlan (a `customers_customers` migráció `down()`-ja is).
+  - Böngésző: a T3 Code-ban a beépített böngésző nem volt csatlakoztatva (`browser.not_attached`), a projektben nincs Playwright-suite; ezért eldobható `mcr.microsoft.com/playwright:v1.56.0-noble` konténerrel, headless Chromiummal futtattam a folyamatot a `http://host.docker.internal:23770` ellen (manager@example.com, „Pelda Bolt” bérlő): belépés → `/app/customers` → létrehozás (Belföldi cég, HU, adószám, irsz., város, cím) → szerkesztés → keresés (`q`) → törlés megerősítéssel. Minden lépés zöld, a toastok magyarul jelentek meg, a keresés a törlés után is megmaradt; a négy képernyőkép a munkaállomás temp mappájában (`01-customers-empty.png` … `04-customers-deleted.png`). A szkript nem került a tárba (nincs projekt Playwright-suite); a DoD F2 kézi bizonyítéka.
+- Nincs kipróbálva:
+  - a GitHub `CI Gate` a push után; valódi kék-zöld telepítés az új modullal és migrációval;
+  - angol nyelvű böngészős kör (a kulcsokat az `ft:i18n:check` ellenőrzi);
+  - nagy adathalmaz (a lista nem lapozott, csak a keresés szűkít);
+  - a `docs/ARCHITEKTURA.md` a tárban nem található (a terv hivatkozik rá a 6. szakaszban), ezért a modulhatár-, tenancy- és audit-szabályokat az `AGENTS.md`, a `docs/permissions.md`, a DoD és az `ft-*` skillek alapján alkalmaztam.
+- Következő: a PR `CI Gate`-je és QA-review; merge után az Inventory (#43 érintetlen), majd a Customers következő szeletei (NAV adószám-lekérdezés, GDPR, POS/Loyalty).
 
-### 2026-11-30, Claude, Catalog: termĂ©kvĂˇz (3.1)
-- KiindulĂˇs: `origin/main` (`7931e54`, a 2. szakasz zĂˇrĂˇsa), Ăˇg: `module/catalog/product-foundation`, sajĂˇt worktree. A #39-es lokalizĂˇciĂłs PR Ă©rintetlen.
-- KĂ©szĂĽlt:
-  - **Ăšj Catalog modul** (`modules/Catalog`, `fountaintrade/module-catalog` 2.0.0, `core ^2.0`): `module.json`, path-csomag, `CatalogServiceProvider`, `AGENTS.md`, `CHANGELOG.md`; a gyĂ¶kĂ©r `composer.json` require-je Ă©s `autoload-dev` nĂ©vtere; a gyĂ¶kĂ©r `AGENTS.md` modul-Ă¶sszesĂ­tĹ‘je.
-  - **TermĂ©kvĂˇz**: `catalog_products` tĂˇbla (`tenant_id` FK cascade, bĂ©rlĹ‘n belĂĽli egyedi `sku`, `name`, `type`, `description`, `active`, `(tenant_id, name)` index), `Models\Product` a `BelongsToTenant` traittal. A termĂ©ktĂ­pus `raw_material` / `semi_finished` / `finished_good`.
-  - **SzerzĹ‘dĂ©s Ă©s esemĂ©nyek**: `Contracts\ProductCatalog` (`find`, `findBySku`), `ProductData`, `ProductType`; `ProductCreated`, `ProductUpdated`, `ProductDeleted` (`tenantId`, `productId`, `sku`, `name`, `type`, `actorId`, `occurredAt`, `toAuditContext()`).
-  - **TermĂ©kkezelĂ©s**: `/app/catalog/products` lista Ă©s Ĺ±rlap (Inertia `catalog/Products`), lĂ©trehozĂˇs, mĂłdosĂ­tĂˇs, tĂ¶rlĂ©s; JSON-vĂˇlasz `Accept: application/json` esetĂ©n. A bĂ©rlĹ‘t soha nem a kliens adja: a `tenant_id` nincs a `$fillable`-ben, a validĂˇciĂł a bĂ©rlĹ‘i egyedisĂ©get ellenĹ‘rzi, az Ăştvonal-modellkĂ¶tĂ©s a `TenantScope` miatt mĂˇs bĂ©rlĹ‘re 404.
-  - **JogosultsĂˇg Ă©s audit**: `catalog.products.view` Ă©s `catalog.products.manage` (Tulajdonos Ă©s VezetĹ‘; a PĂ©nztĂˇros Ă©s a KĂ¶nyvelĹ‘ termĂ©khozzĂˇfĂ©rĂ©se a POS, illetve a riportok szeletĂ©vel jĂ¶n), `docs/permissions.md` `## catalog` szakasz, HTTP-s mĂˇtrix-teszt. A lĂ©trehozĂˇs/mĂłdosĂ­tĂˇs/tĂ¶rlĂ©s `catalog.product.created` / `.updated` / `.deleted` bejegyzĂ©st Ă­r a Core audit naplĂłjĂˇba (a `Contracts\Audit\AuditLog` szerzĹ‘dĂ©sen Ăˇt, `RecordProductAudit`).
-  - **FordĂ­tĂˇs**: `lang/{en,hu}/products.php`, a termĂ©ktĂ­pusok Ă©s a felĂĽlet szĂ¶vegei; a menĂĽpont `catalog::products.nav`.
-- DĂ¶ntĂ©s: a szelet **nincs feature flag mĂ¶gĂ¶tt**, mert a Tulajdonos/VezetĹ‘ szĂˇmĂˇra teljes (a felĂĽlet Ă©s a JSON is mĹ±kĂ¶dik), Ă­gy nem fĂ©lkĂ©sz funkciĂł; a `catalog.products` flag bevezetĂ©se a Core globĂˇlis flaglistĂˇjĂˇt ellenĹ‘rzĹ‘ tesztjĂ©nek frissĂ­tĂ©sĂ©t igĂ©nyelnĂ©, ami az Architekt hatĂˇskĂ¶re. Ha a tulajdonos mĂ©gis fokozatos bevezetĂ©st kĂ©r, a flag Ă©s a PĂ©nztĂˇros/KĂ¶nyvelĹ‘ olvasĂˇsi joga kĂĽlĂ¶n, az Architekt/Core ĂˇgĂˇn jĂ¶n.
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm ci`: minden lĂ©pĂ©s zĂ¶ld â€“ Pint, `ft:i18n:check` 676 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **860 teszt / 4786 assertion**, `vite build`, `vp check` (112 fĂˇjl formĂˇzva, 99 lint), `vue-tsc`, shellcheck + 89 bats. A `compat` a worktree miatt a kontĂ©nerben kimaradt.
-  - `scripts/ci-compat.sh` a gazdagĂ©pen: zĂ¶ld â€“ a korĂˇbbi kiadĂˇs (`563aec4`) fĂĽsttesztje Ă©s teljes tesztkĂ©szlete (819 teszt / 4626 assertion) lefutott az Ăşj sĂ©mĂˇn; nincs Ăşj contract-migrĂˇciĂł.
-  - FĂłkuszĂˇlt: `docker compose run --rm test php artisan test modules/Catalog/tests` zĂ¶ld, valamint a Core Ă©rintett mĂˇtrix-, szerep- Ă©s flag-tesztjei (97 teszt / 643 assertion) zĂ¶ldek.
-  - MariaDB-n `migrate:fresh` â†’ `migrate:rollback --step=1` â†’ `migrate` hibĂˇtlan (a `catalog_products` migrĂˇciĂł `down()`-ja is).
-- Nincs kiprĂłbĂˇlva:
-  - bĂ¶ngĂ©szĹ‘s vĂ©gigjĂˇtszĂˇs (lista, Ĺ±rlap, szerkesztĂ©s, tĂ¶rlĂ©s, toast, ĂĽres Ăˇllapot);
-  - nagy adathalmaz (a lista mĂ©g nem lapozott/kereshetĹ‘);
-  - valĂłdi kĂ©k-zĂ¶ld telepĂ­tĂ©s az Ăşj modullal Ă©s migrĂˇciĂłval; a GitHub `CI Gate`;
-  - termĂ©kvĂˇltozatok, ĂˇrazĂˇs, vonalkĂłd/cĂ­mke, import (mĂ©g nincs).
-- KĂ¶vetkezĹ‘: a PR `CI Gate`-je Ă©s QA-review; utĂˇna a Catalog kĂ¶vetkezĹ‘ szelete (vĂˇltozatok/kategĂłriĂˇk), majd Inventory Ă©s Import.
+### 2026-11-30, Claude, Inventory: felhasználói súgó (F5) és Playwright E2E (F2)
+- Kiindulás: a #43 PR `309d864` headje, `feature/inventory-foundation` worktree. A `C:\work\fountaintrade` checkout továbbra is a `feature/website-localization` ágon áll, érintetlen.
+- Készült:
+  - **Súgó (F5):** `/app/inventory/help` (`HelpController::show`, Inertia `inventory/Help`) en/hu tartalommal: első lépések, telephelyek, készletmozgások, mennyiségi szabályok (három tizedes, vessző/pont, nincs negatív, felső határ), jogosultságok, tipikus elutasítások. Elérhető a menü „Súgó” pontjából és a telephely- és készletoldal „Súgó” gombjáról; a hozzáférés a `inventory.locations.view` vagy `inventory.stock.view` valamelyikéhez kötött. Teszt: `HelpPageTest` (vezető 200, pénztáros 403, vendég átirányítás).
+  - **Playwright E2E (F2):** `e2e/playwright.config.ts` (chromium és firefox; `E2E_BASE_URL`, `E2E_EMAIL`, `E2E_PASSWORD`, `E2E_PRODUCT_SKU`), `e2e/specs/inventory.spec.ts` (bejelentkezés, telephely létrehozása, bevételezés, kiadás, elutasított kiadás, súgó), `npm run e2e`, `@playwright/test` dev-függőség, `e2e/.results` a `.gitignore`-ban; a projektben korábban nem volt E2E infrastruktúra.
+  - **Helyi E2E környezet:** compose projekt `ft-feature-inventory-foundation`, `docker compose up -d app web`; `http://localhost:23430`; demo manager `demo@fountaintrade.test` / `Demo12345!` („Demo Shop” bérlő, `en` nyelv), `COF-500` termék, `MAIN` telephely; Mailpit `http://localhost:23432`.
+- Kipróbálva:
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Inventory/tests --compact` – **64 teszt / 220 assertion** zöld.
+  - `docker compose run --rm ci`: zöld – Pint, `ft:i18n:check` 804 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **987 teszt / 5255 assertion**, `vite build`, `vp check` (119 fájl formázva, 106 lint), `vue-tsc`, shellcheck + 89 bats.
+  - **Playwright E2E: nem zöld.** Chromiummal és Firefoxszal is lefutott; a bejelentkezés, a telephely-létrehozás és a bevételezés a szerveren végbement (a telephely- és mozgássorok létrejöttek az adatbázisban), de a böngésző a POST utáni Inertia-követést ~1–3 s után megszakította (nginx `499`), illetve a `page.reload()` `ERR_ABORTED`-be futott; a host CPU 100%-on futott egy másik worktree (`ft-feature-customers-foundation`) stackje miatt, a kéréslatencia 2–10 s. A hiba a környezethez kötött: a szerveroldali folyamat helyes (PHPUnit, curl), a böngésző-oldali válaszfeldolgozás nem fejeződik be a terhelés alatt.
+- Nincs kipróbálva:
+  - az E2E zöld futása terheletlen gépen/CI runneren (F2 nyitva);
+  - kézi böngészős végigjátszás (a T3 preview a tulajdonosnál `available:false`);
+  - éles séma és telepítés; a GitHub `CI Gate` a push után.
+- Következő: az E2E futtatása terheletlen környezetben (`npm run e2e` a fenti env-változókkal), utána F2 lezárása; majd átvezetés (`stock_transfers`) és leltár (`stock_takes`).
+- Megjegyzés: a böngészős POST-megszakítás külön vizsgálandó (a Starter Kit Inertia v3 + tenant-választás fejléc együtt); a kézi felhasználói lépések a PR-leírásban szerepelnek.
 
-### 2026-11-29, Claude, Website: Vendolum nĂ©v Ă©s arculat
-- DĂ¶ntĂ©s (Zsolt, 2026-11-29): a nyilvĂˇnos mĂˇrka **Vendolum** (`vendolum.com`, â€žClarity in commerce.â€ť); a belsĹ‘ nĂ©v marad FountainTrade. Az arculati kĂ©zikĂ¶nyv: `docs/assets/vendolum-brand-book.pdf`, hangulati minta: `docs/assets/design-reference-vendolum.webp`. Az `AGENTS.md` â€žNĂ©vhasznĂˇlatâ€ť Ă©s a `docs/website-brief.md` (nĂ©v, â€žVizuĂˇlis irĂˇnyâ€ť, megkĂ¶tĂ©sek) ehhez igazĂ­tva; a rĂ©gi zĂ¶ld minta (`docs/assets/design-reference.webp`) tĂ¶rĂ¶lve.
-- KĂ©szĂĽlt:
-  - NĂ©v: `welcome.*` szĂ¶vegek, `welcome.product` = Vendolum, Ăşj `welcome.footer.tagline`; a lĂˇblĂ©c mutatja a `vendolum.com` domaint; `APP_NAME=Vendolum` a `.env.example`-ben Ă©s a `compose.prod.yaml`-ban. A kĂłd, a nĂ©vterek Ă©s a fĂˇjlnevek nem vĂˇltoztak.
-  - Arculat: `brand-*` tokenek a hivatalos palettĂˇra (Cobalt, Navy, Steel, Cloud, Soft White, Mint) â€“ a szĂˇrmaztatott Ăˇrnyalatok a briefben jelĂ¶lve, Zsolt jĂłvĂˇhagyta; Inter (`@fontsource/inter` 5.3.0, pontos verziĂł, Ăşj npm-fĂĽggĹ‘sĂ©g, Zsolt jĂłvĂˇhagyta) a marketing oldalon `font-brand` tokennel; sĂşlyok a kĂ©zikĂ¶nyv szerint (cĂ­msor 700, kĂˇrtyacĂ­m 600, gomb/menĂĽ 500).
-  - LogĂł: Zsolt Ăˇtadta a PNG-ket (`docs/assets/vendolum-logo.png`, `docs/assets/vendolum-emblem.png`). A `MarketingLogo` az emblĂ©mĂˇbĂłl kirajzolt SVG: a kĂ¶rvonal az ĂˇtlĂˇtszĂłsĂˇgi maszkbĂłl (1944 pont â†’ 37 pont, egyszerĹ±sĂ­tve), a kĂ©t szĂˇr hatĂˇra a szĂ­nugrĂˇsbĂłl illesztett egyenes, a kĂ©t szĂ­nĂˇtmenet Ă¶t mintavett szĂ­nbĹ‘l; 28 px magas, mellette â€žVendolumâ€ť Inter Bold (a kĂ©zikĂ¶nyv szerint). NagyĂ­tva Ă¶sszevetve az eredetivel: egyezik.
-  - ElrendezĂ©s a minta szerint: fehĂ©r fejlĂ©c, vilĂˇgos hero kobalt kiemelĂ©ssel, kĂˇrtyĂˇs termĂ©k-elĹ‘nĂ©zet (KPI-k menta jelvĂ©nnyel, heti oszlopdiagram kiemelt nappal, legutĂłbbi eladĂˇsok), fehĂ©r kĂˇrtyĂˇk Cloud kerettel, sĂ¶tĂ©t (Navy) kiemelt ĂˇrkĂˇrtya Ă©s zĂˇrĂł sĂˇv, fehĂ©r lĂˇblĂ©c.
-  - Kulcsok: `welcome.preview.sales`/`purchases` tĂ¶rĂ¶lve (a grafikon egysoros lett). `EntryPointsTest`: a `welcome.product` mindkĂ©t nyelven â€žVendolumâ€ť.
-  - Ă‰ves dĂ­j (Zsolt kĂ©rĂ©se): az Ăˇrak felett kapcsolĂł (`role="switch"`, â€žHavi â€“ Ă‰vesâ€ť, â€ž1 hĂłnap ingyenâ€ť jelvĂ©ny); Ă©ves mĂłdban az Ăˇr a havi dĂ­j 11-szerese (`/ Ă©v`), alatta â€žMegtakarĂ­tĂˇs: â€¦ Ă©venteâ€ť (egy havi dĂ­j), a kiegĂ©szĂ­tĹ‘ is Ă©vesre vĂˇlt; a cĂ­m â€žEgyszerĹ± elĹ‘fizetĂ©sâ€ť, a lĂˇbjegyzet emlĂ­ti a 12-Ă©rt-11 feltĂ©telt. AlapĂˇllapot: havi. Ăšj kulcsok: `welcome.pricing.billing.*`, `per_year`, `yearly_saving`.
-  - `docs/marketing-preview.html` ĂşjragenerĂˇlva (havi Ăˇllapot; a kapcsolĂł a statikus fĂˇjlban nem mĹ±kĂ¶dik, mert nincs benne JavaScript); csak a latin Ă©s latin-ext Inter `woff2` van beĂˇgyazva (509 KB).
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm ci` (a logĂłval Ă©s az Ă©ves dĂ­jjal egyĂĽtt): zĂ¶ld â€“ `ft:i18n:check` 572 kulcs, PHPUnit 770 teszt / 4312 assertion, `vp check` (103 fĂˇjl formĂˇzva, 90 lint), Pint, PHPStan + phpat.
-  - BĂ¶ngĂ©szĹ‘ (T3 preview, kĂ©sz build): 1440 px vilĂˇgos (minden szakasz) Ă©s sĂ¶tĂ©t (hero); vĂ­zszintes gĂ¶rgetĂ©s nincs 360, 768, 1024 Ă©s 1440 px-en; a renderelt oldalban 0 â€žFountainTradeâ€ť Ă©s 0 â€žFountainDeskâ€ť; a `h1` betĹ±je Inter.
-- Nincs kiprĂłbĂˇlva: billentyĹ±zetes vĂ©gigjĂˇrĂˇs (a kapcsolĂłn Space-szel igen); kontrasztmĂ©rĂ©s eszkĂ¶zzel; a helyi `.env` `APP_NAME`-je (nem mĂłdosĂ­tottam).
-- MegjegyzĂ©s: az `AGENTS.md` 34 205 bĂˇjt, a Codex 32 KiB-os olvasĂˇsi hatĂˇra fĂ¶lĂ¶tt (mĂˇr a FountainDesk-szakasz utĂˇn is fĂ¶lĂ¶tte volt); rĂ¶vidĂ­tĂ©se kĂĽlĂ¶n feladat.
-- KĂ¶vetkezĹ‘: a Vendolum-arculat (szĂ­n, Inter, logĂł) kiterjesztĂ©se az `/app` felĂĽletre Ă©s a faviconra (kĂĽlĂ¶n feladat); ha lesz vektoros (SVG) logĂł, a kirajzolt emblĂ©ma cserĂ©je.
+### 2026-11-30, Claude, Inventory: QA második kör (esemény-, FK- és kód-verseny tesztek)
+- Kiindulás: a #43 PR `ef6294e` headje, az új független QA megállapításai; ugyanebben a worktree-ben.
+- Készült:
+  - `InventoryEventTest`: `Event::fake()`-kel, tranzakció nélküli `DatabaseTruncation` tesztek bizonyítják, hogy külső tranzakció alatt nincs esemény, a legfelső commit után pontosan egy van, rollbackkor pedig sem esemény, sem mozgás/napló, sem audit nem marad.
+  - A telephely törlésének FK-ága közvetlenül tesztelt (csak készletszint-sor, mozgás nélkül): 409 a `RESTRICT` miatt; az üzenet semleges készletadat-szöveg (`has_stock_data`, en/hu).
+  - A telephely-kód versenyhelyzetes ütközése (`SQLSTATE 23…`) létrehozáskor és módosításkor 422-es `code` hibává alakul; a validáció mellett az adatbázis-index a második védvonal.
+  - A receipt-teszt neve a tényleges állítást követi (`…movement and the level`).
+- Kipróbálva:
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Inventory/tests --compact` – **61 teszt / 209 assertion** zöld.
+  - `docker compose run --rm ci`: zöld – Pint, `ft:i18n:check` 780 kulcs, PHPStan + phpat 0 hiba, PHPUnit **984 teszt / 5244 assertion**, `vite build`, `vp check` (116 fájl), `vue-tsc`, shellcheck + 89 bats.
+  - `bash scripts/ci-compat.sh`: zöld – az előző kiadás (`e855228`) **915 teszt / 5010 assertion** az új sémán; nincs új contract-migráció.
+- Nincs kipróbálva: F2 böngészős végigjátszás (nyitott); F5 súgó (a Core súgója előtt tartozás, a modul „Nyitott feladatok” alatt); éles séma és telepítés; a GitHub `CI Gate`.
+- Következő: a PR `CI Gate`-je és QA; utána átvezetés (`stock_transfers`) és leltár (`stock_takes`).
 
-### 2026-11-30, a 2. szakasz zĂˇrĂˇsa (2.1â€“2.3)
-- **KĂ©sz a 2. szakasz mindhĂˇrom tĂ©tele:**
-  - 2.1 marketing oldalak: a nyilvĂˇnos landing (Vendolum, arculati szĂ­nekkel Ă©s logĂłval), a hĂˇrom jogi dokumentum oldala, nyelvi URL-ek (`/hu`, `/en`), a tartalom fĂˇjlban Ă©l (`resources/legal/*`, `lang/*`) â€“ nincs CMS, ezt dĂ¶ntĂ©skĂ©nt rĂ¶gzĂ­tettĂĽk.
-  - 2.2 sĂĽtikezelĂ©s: hozzĂˇjĂˇrulĂˇs-banner, `core_consent_logs` naplĂł (IP-hash, verziĂł, kategĂłriĂˇk), `ft:consent:prune`, adatvĂ©delmi oldal a jogi dokumentumban.
-  - 2.3 platform admin: `/admin` (bĂ©rlĹ‘k, csomagok, modulok, rendszerĂˇllapot), `PLATFORM_ADMINS` lista, `platform` + `platform.2fa` middleware, auditĂˇlt mĹ±veletek.
-- **A 2. szakaszban hozott dĂ¶ntĂ©sek:** a jogi szĂ¶vegek tervezetek (`reviewed: false`), a magyar szĂ¶veg hiteles Ă©s az angol egyelĹ‘re a magyart mutatja; az admin felĂĽlet az `app/` rĂ©tegben Ă©l a `PlatformAdministration` szerzĹ‘dĂ©sen Ăˇt (a kĂ©sĹ‘bbi Admin modul ugyanezt hasznĂˇlja); a tartalom szerkesztĂ©se kiadĂˇssal megy, admin felĂĽlet nĂ©lkĂĽl; a jogi elfogadĂˇs verziĂłja a dokumentumok verziĂłjĂˇval egyezik (`LegalVersionConsistencyTest`).
-- **KiprĂłbĂˇlva:** mind a hĂ©t PR (#32â€“#37) GitHub `CI Gate`-je zĂ¶ld; helyben `vp check --fix` Ă©s Pint (statikus PHP 8.5 + Pint phar) futott.
-- **Nincs kiprĂłbĂˇlva:** bĂ¶ngĂ©szĹ‘s vĂ©gigjĂˇtszĂˇs (landing, sĂĽtibanner, admin tĂˇblĂˇk, nyelvi URL-ek), valĂłdi 2FA-s belĂ©pĂ©s, Ă©les `PLATFORM_ADMINS`, a jogi szĂ¶vegek ĂĽgyvĂ©di ellenĹ‘rzĂ©se, angol fordĂ­tĂˇs, a megĹ‘rzĂ©si parancs Ă©les ĂĽtemezĂ©se.
-- **A tulajdonos feladata:** `docs/legal-todo.md` (szolgĂˇltatĂł adatai, adatfeldolgozĂłk, ĂĽgyvĂ©di ellenĹ‘rzĂ©s, angol szĂ¶veg).
-- **KĂ¶vetkezĹ‘:** 3. szakasz (katalĂłgus, kĂ©szlet, beszerzĂ©s).
+### 2026-11-30, Claude, Inventory: QA-javítás, saját jogosultságok és tesztek (3.4)
+- Kiindulás: a #43 `feature/inventory-foundation` PR `19aaa59` headje, független QA-findings; ugyanebben a worktree-ben. A `C:\work\fountaintrade` checkout továbbra is a `feature/website-localization` ágon áll, érintetlen.
+- Készült:
+  - **QA-javítások:** atomi, sorzáró `upsert` a készletszinten három próbálkozásos tranzakcióval és egységes zárási sorrenddel (telephely → készletszint); a telephely törlése ugyanebben a sorrendben, az FK-ütközés (SQLSTATE `23…`) 409, nem 500; a telephely-események is `afterCommit`-tel; inaktív telephely nem választható és nem fogad mozgást (`InactiveLocation` → 422); `ProductNotInCatalog` és `StockQuantityOverflow` (a `decimal(12,3)` felső határa felett) 422-es validáció; a mozgásindexek a lekérdezésekhez igazítva (`…level_index`, `…location_index`, `id DESC`); a vesszős mennyiségbevitel (`1,5`) normalizálása; a kivétel szövege nem kerül a HTTP válaszba.
+  - **Jogosultságok:** saját `inventory.locations.view/manage` és `inventory.stock.view/manage`, `docs/permissions.md` `## inventory` szakasz, modul HTTP-mátrix teszt; a Gate-ek és a menüpontok átálltak. A Pénztáros szándékosan nem kap Inventory-jogot (a Core jogosultság-alapvonala ma üres jogosultságot vár tőle); a kassza készletnézete a POS szelettel jön.
+  - **Tesztek:** `InteractsWithInventoryTenants` segéd; helyszín-kezelés, bérlői izoláció (A→B HTTP), készletmozgás HTTP-n, `StockLedger`/`LocationDirectory` szerződés, esemény/audit `DatabaseTruncation`-nel (rollback és commit), 4 × 4 jogosultsági mátrix.
+  - **Dokumentáció:** modul `AGENTS.md` és `CHANGELOG.md` frissítve; a bérlő hard delete/purge FK kockázata dokumentálva (ma nincs purge parancs, a bérlő soft delete; purge esetén előbb a készlet- és mozgássorokat kell törölni).
+- Kipróbálva:
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Inventory/tests --compact` – **54 teszt** zöld.
+  - `docker compose run --rm ci`: zöld – Pint, `ft:i18n:check` 780 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **977 teszt / 5219 assertion**, `vite build`, `vp check` (116 fájl formázva, 103 lint), `vue-tsc`.
+  - MariaDB 12.3: `migrate` → `migrate:rollback --step=3` → `migrate` – mindkét irány rendben.
+- Nincs kipróbálva:
+  - valódi, két kapcsolaton futó párhuzamossági teszt (a készletszint-upsert meglévő soros ága van tesztelve);
+  - böngészős végigjátszás (űrlapok, telephelyváltás, menüpontok), a készletoldal nagy adathalmazon (nincs lapozás);
+  - éles séma és telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR `CI Gate`-je és QA; utána átvezetés (`stock_transfers`) és leltár (`stock_takes`).
 
-### 2026-11-30, 2.1: nyelvi URL-ek a nyilvĂˇnos oldalakon
-- KĂ©szĂĽlt: a nyilvĂˇnos oldalak (`/`, `/terms`, `/privacy`, `/dpa`) elĂ©rhetĹ‘k `/{locale}` elĹ‘taggal is (`/hu`, `/en`, `/hu/terms`, â€¦), a tĂˇmogatott nyelvek a `config/locales.php` szerint; a `SetPublicLocale` middleware a kĂ©rĂ©s nyelvĂ©t ĂˇllĂ­tja (a munkamenetre nem Ă­r). Az Ăştvonalnevek: `localized.home`, `localized.terms`, `localized.privacy`, `localized.dpa`; a gyĂ¶kĂ©r alatti Ăştvonalak vĂˇltozatlanul a felhasznĂˇlĂł/bĂ©rlĹ‘ nyelvĂ©t hasznĂˇljĂˇk.
-- DĂ¶ntĂ©s: a tartalom tovĂˇbbra is fĂˇjlban Ă©l (`resources/legal/*`, `lang/*`), nincs CMS; a â€žszerkeszthetĹ‘ tartalomâ€ť a 2.0 architektĂşrĂˇjĂˇban a kiadĂˇssal megy, admin felĂĽlet nĂ©lkĂĽl.
-- KiprĂłbĂˇlva: GitHub `CI Gate` a PR-on; Ăşj teszt: `LocalizedRoutesTest` (`/hu`, `/en` Ă©s a jogi oldalak elĹ‘taggal, a magyar oldal `lang="hu"`, nem tĂˇmogatott nyelv 404, Ăştvonalnevek).
-- Nincs kiprĂłbĂˇlva: bĂ¶ngĂ©szĹ‘s navigĂˇciĂł a nyelvi URL-ekkel, `hreflang`/canonical (nincs bevezetve).
-- KĂ¶vetkezĹ‘: a 2. szakasz zĂˇrĂˇsa, utĂˇna a 3. szakasz (katalĂłgus, kĂ©szlet).
+### 2026-11-30, Claude, Inventory: telephelyek és készletmozgások (3.4)
+- Kiindulás: `origin/main` (`e855228`, a #42 merge), ág: `feature/inventory-foundation`, saját worktree. A `C:\work\fountaintrade` checkout a `feature/website-localization` ágon áll (`1661811`, 2 nem egyesített commit, main-től 10 committal elmarad), ezért nem ott dolgoztam; a worktree-t `origin/main`-ről indítottam, a lokalizációs ág érintetlen.
+- Készült:
+  - **Új Inventory modul** (`modules/Inventory`, `fountaintrade/module-inventory` 2.0.0): `module.json` (requires: core, catalog), provider, `/app/inventory/*` útvonalak, en/hu fordítások, `AGENTS.md`, `CHANGELOG.md`; a gyökér `composer.json` path-csomagja és `autoload-dev` névtere, `composer.lock`.
+  - **Táblák** (három expand migráció, `2026_11_30_150000`–`150200`): `inventory_locations` (bérlőn belüli egyedi `code`, cím, `active`), `inventory_stock_levels` (`decimal(12,3)`, egyedi telephely + termék), `inventory_stock_movements` (előjeles mennyiség, ok, megjegyzés, aktor; változhatatlan napló). A telephely `(tenant_id, id)` kulcsára kompozit FK mutat `RESTRICT` törléssel; a `catalog_products`-ra szándékosan nincs adatbázis-FK (modulhatár).
+  - **Szerződések**: `LocationDirectory`/`LocationData`, `StockLedger`/`StockLevelData`/`StockMovementData`/`StockMovementInput`, `StockMovementReason` (`receipt`, `issue`, `adjustment`), hibák (`InvalidStockMovement`, `InsufficientStock`, `ProductNotInCatalog`). A készlet nem mehet negatívba; a mennyiség ezredrészben, egész számmal számolódik (`Services\Quantity`).
+  - **Események és audit**: `LocationCreated/Updated/Deleted`, `StockChanged` (a legfelső tranzakció commitja után); `RecordInventoryAudit` a Core audit naplójába ír (`inventory.location.*`, `inventory.stock.changed`).
+  - **Felület**: `/app/inventory/locations` (CRUD, `inventory/Locations`) és `/app/inventory/stock` (telephelyválasztó, készletszintek, utolsó 20 mozgás, mozgásrögzítő űrlap; `inventory/Stock`); két menüpont a sidebaron.
+- Döntés: **ideiglenesen a `catalog.products.view` / `.manage` jogosultság** védi az Inventory végpontokat, mert a saját `inventory.*` jogosultságokhoz a `docs/permissions.md` sora és a modul HTTP-mátrix tesztje kötelező (a Core `PermissionMatrixTest` kikényszeríti), a tesztírás pedig e feladat hatáskörén kívül esett. A saját jogosultságok és a mátrix teszt a következő Inventory szelet; a váltás négy Gate és két menüpont.
+- Kipróbálva:
+  - `php artisan route:list --path=app/inventory` – 6 útvonal; `wayfinder:generate --with-form` – a frontend importjai; `composer update fountaintrade/module-inventory`.
+  - Pint (`modules/Inventory`) – tiszta; PHPStan + phpat (`--memory-limit=1G`) – 0 hiba; `vp check` – 103 fájl, 0 figyelmeztetés; `vue-tsc --noEmit` – tiszta; `ft:i18n:check` – 777 kulcs (en, hu).
+  - MariaDB 12.3: `migrate` a három új migrációval, majd `migrate:rollback --step=3` és újra `migrate` – mindkét irány rendben.
+  - Tinker-füstteszt (eldobható bérlő): bevételezés 5, kiadás 2 → készlet `3.000`, 2 mozgás, 2 `inventory.stock.changed` audit; `-10` kiadás `InsufficientStock` hibát ad, a készlet nem változik.
+- Nincs kipróbálva:
+  - **Teszt nem készült és nem futott** (a feladat kizárta): a teljes készlet, a Core `PermissionMatrixTest` Inventoryra vonatkozó elvárásai, a helyi CI (`docker compose run --rm ci`) és a GitHub `CI Gate`;
+  - böngészős működés (űrlapok, telephelyváltás, menüpontok), a készletoldal nagy adathalmazon (nincs lapozás);
+  - éles séma és telepítés.
+- Következő: saját `inventory.*` jogosultságok + `docs/permissions.md` + modul mátrix teszt, majd a készlet szelet tesztjei; utána átvezetés (`stock_transfers`), leltár (`stock_takes`).
 
-### 2026-11-29, 2.3: platform admin felĂĽlet
-- KĂ©szĂĽlt:
-  - **HozzĂˇfĂ©rĂ©s:** `App\Authorization\ConfiguredPlatformAdministration` a `config/platform.php` `admins` listĂˇja alapjĂˇn (env: `PLATFORM_ADMINS`, vesszĹ‘vel elvĂˇlasztva, kisbetĹ±s e-mail, megerĹ‘sĂ­tett e-mail kĂ¶telezĹ‘); `AppServiceProvider` kĂ¶ti a `PlatformAdministration` szerzĹ‘dĂ©sre. KĂ©t middleware: `platform` (403 nem adminnak) Ă©s `platform.2fa` (2FA nĂ©lkĂĽl a `/app/settings/security` oldalra irĂˇnyĂ­t).
-  - **Ăštvonalak** (`routes/admin.php`, `/admin` elĹ‘tag, `auth`, `verified`, `platform`, `platform.2fa`): dashboard, bĂ©rlĹ‘lista (keresĂ©s, ĂˇllapotszĹ±rĹ‘, lapozĂˇs), bĂ©rlĹ‘ rĂ©szletei, ĂˇllapotvĂˇltĂˇs, csomagvĂˇltĂˇs, modul be-/kikapcsolĂˇs Ă©s visszaĂˇllĂ­tĂˇs, csomagkatalĂłgus, rendszerĂˇllapot.
-  - **NaplĂłzĂˇs:** az ĂˇllapotvĂˇltĂˇs `platform.tenant.status_changed` bejegyzĂ©st Ă­r (elĹ‘zĹ‘ Ă©s Ăşj Ăˇllapot); a csomag- Ă©s modulvĂˇltozĂˇs a meglĂ©vĹ‘ `PlanChanged`, illetve `TenantModuleEntitlementChanged` esemĂ©nyeken Ăˇt kerĂĽl az audit naplĂłba.
-  - **Frontend:** `resources/js/pages/admin/{Dashboard, System}.vue`, `admin/tenants/{Index, Show}.vue`, `admin/plans/Index.vue`; a `platformAdmin` shared prop alapjĂˇn a sidebar â€žPlatformâ€ť menĂĽpontja csak adminnak lĂˇtszik.
-  - `Tenant::entitlement()` relĂˇciĂł Ă©s `@property-read` jelĂ¶lĂ©s.
-- DĂ¶ntĂ©sek: az admin felĂĽlet egyelĹ‘re az `app/` rĂ©tegben Ă©l (a `PlatformAdministration` szerzĹ‘dĂ©s Ă©s a middleware mĂˇr most a kĂ©sĹ‘bbi Admin modul hatĂˇra), mert a 2.3 elfogadĂˇsi feltĂ©tele a mĹ±kĂ¶dĹ‘ kezelĂ©s, nem a csomagolĂˇs; a kĂ©sĹ‘bbi kiemelĂ©s a szerzĹ‘dĂ©seken Ăˇt megy. Az adminok listĂˇja konfigurĂˇciĂłbĂłl jĂ¶n (pilot mĂ©ret), adatbĂˇzis-jelĂ¶lĂ©s kĂ©sĹ‘bb. A modul-kapcsolĂłk a bĂ©rlĹ‘i felĂĽlbĂ­rĂˇlĂˇst Ă­rjĂˇk (`core_tenant_modules`), a â€žvisszaĂˇllĂ­tĂˇsâ€ť a csomag szerinti alapĂ©rtĂ©kre ĂˇllĂ­t vissza.
-- KiprĂłbĂˇlva: GitHub `CI Gate` a PR-on; `vp check --fix` helyben. Ăšj tesztek: `AdminAccessTest` (vendĂ©g, sima felhasznĂˇlĂł, nem megerĹ‘sĂ­tett admin, 2FA nĂ©lkĂĽli admin, 2FA-s admin, shared prop), `AdminTenantTest` (lista, keresĂ©s, szĹ±rĂ©s, rĂ©szletek, ĂˇllapotvĂˇltĂˇs + audit, Ă©rvĂ©nytelen Ăˇllapot, csomagvĂˇltĂˇs + audit, modul kikapcsolĂˇs Ă©s visszaĂˇllĂ­tĂˇs), `AdminPagesTest` (csomagkatalĂłgus, rendszerĂˇllapot).
-- Nincs kiprĂłbĂˇlva: bĂ¶ngĂ©szĹ‘s hasznĂˇlat (a tĂˇblĂˇzatok, Ĺ±rlapok, lapozĂˇs), valĂłdi 2FA-s belĂ©pĂ©s, Ă©les `PLATFORM_ADMINS` beĂˇllĂ­tĂˇs, a rendszerĂˇllapot oldal Ă©les adatokkal.
-- KĂ¶vetkezĹ‘: a `docs/legal-todo.md` pontjai (szolgĂˇltatĂł adatai, ĂĽgyvĂ©di ellenĹ‘rzĂ©s, angol szĂ¶veg, jogi verziĂł egysĂ©gesĂ­tĂ©se), majd a 2. szakasz zĂˇrĂˇsa.
+### 2026-11-30, Claude, Catalog: termékváltozatok QA-utóellenőrzés (harmadik kör)
+- Kiindulás: a #42 `feature/catalog-variants` ága (`0641661`), a független QA új low findingja: a `ProductDeletion` a saját tranzakciója után azonnal dispatchelt, ezért külső tranzakcióba ágyazva a savepoint commit után kimehettek az események, majd az outer rollback után is megmaradtak.
+- Készült:
+  - A `Services\ProductDeletion` a termék- és változat-eseményeket `DB::afterCommit`-tel regisztrálja, így azok csak a legfelső tranzakció sikeres commitja után mennek ki; külső rollback esetén sem esemény, sem audit nem keletkezik.
+  - Új regressziós teszt: `ProductDeletionEventTest` (`DatabaseTruncation`) – sikeres terméktörlésnél a `ProductDeleted` és minden változat `ProductVariantDeleted` eseménye, valamint a változatonkénti audit megjön; külső tranzakció rollbackje esetén nincs esemény/audit, a termék és a változatai megmaradnak.
+  - A korábbi sikeres esemény/audit teszt ide került, nem gyengült. A `DatabaseTruncation` osztály elkerüli a `RefreshDatabase` tranzakciót, a séma-baseline-t (permissions, plans) setUp/tearDown állítja helyre, így a többi `RefreshDatabase` teszt izolációja megmarad.
+- Kipróbálva:
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Catalog/tests --compact` – **84 teszt / 350 assertion** zöld.
+  - `docker compose run --rm ci`: zöld – Pint, `ft:i18n:check` 719 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **915 teszt / 5010 assertion**, `vite build`, `vp check` (114 fájl, 101 lint), `vue-tsc`, shellcheck + 89 bats; a `compat` a worktree miatt a konténerben kimaradt.
+  - `scripts/ci-compat.sh` a gazdagépen: zöld – a korábbi kiadás (`11f7468`) füsttesztje és teljes tesztkészlete (875 teszt / 4845 assertion) lefutott az új sémán; nincs új contract-migráció.
+- Nincs kipróbálva: böngészős végigjátszás; valódi kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR `CI Gate`-je és a QA jóváhagyása, majd merge; utána Inventory és Import.
 
-### 2026-11-29, 2.2 utĂłmunka: a hozzĂˇjĂˇrulĂˇs-naplĂł megĹ‘rzĂ©se
-- KĂ©szĂĽlt: `ft:consent:prune` parancs (`--days`, `--dry-run`) a `PruneAuditLogs` mintĂˇjĂˇra, napi ĂĽtemezĂ©ssel (`routes/console.php`), a `core_privacy.consent_retention_days` (730 nap) szerint; 0 vagy negatĂ­v Ă©rtĂ©k esetĂ©n nem tĂ¶rĂ¶l.
-- KiprĂłbĂˇlva: GitHub `CI Gate` a PR-on; Ăşj teszt: `ConsentRetentionTest` (idĹ‘ablak, dry-run, konfigurĂˇlt Ă©rtĂ©k, kikapcsolt megĹ‘rzĂ©s).
-- Nincs kiprĂłbĂˇlva: Ă©les ĂĽtemezĂ©s; bĂ¶ngĂ©szĹ‘s sĂĽtifolyamat (a banner, a localStorage Ă©s a szerveroldali sĂĽti egyĂĽtt) â€“ ehhez futtathatĂł Laravel-kĂ¶rnyezet kellene, ezen a gĂ©pen nincs PHP.
-- DĂ¶ntĂ©s: az analitikai Ă©s marketing kategĂłriĂˇk mĂ¶gĂ© egyelĹ‘re nem kerĂĽl betĂ¶ltĹ‘ szkript; a hozzĂˇjĂˇrulĂˇs naplĂłzĂˇsa kĂ©szen Ăˇll, a tĂ©nyleges eszkĂ¶zĂ¶k bekĂ¶tĂ©se (ha lesz) ezt a kapcsolĂłt fogja hasznĂˇlni.
+### 2026-11-30, Claude, Catalog: termékváltozatok QA-javítás (második kör)
+- Kiindulás: a #42 `feature/catalog-variants` ága (`161abd1`), a független QA újraellenőrzésének négy alacsony súlyú megállapítása.
+- Készült:
+  - A termék törlésének és a változat-audit/esemény invariánsnak a központi belépési pontja: `modules/Catalog/src/Services/ProductDeletion.php`. A termék- és a változatsorok `lockForUpdate`-dal zárolva, a változat-pillanatkép a tranzakción belül készül, a `ProductVariantDeleted` események a `ProductDeleted` előtt, a tranzakció sikeres lezárása után mennek ki. A `ProductController::destroy` ezt hívja.
+  - Regressziós teszt: `ProductVariantAuditTest::test_a_failed_product_deletion_rolls_back_without_events_or_audit` – hibára futó törlésnél nincs `ProductDeleted`/`ProductVariantDeleted` esemény, nincs `catalog.product.deleted`/`catalog.product_variant.deleted` audit, a termék és mindkét változata megmarad. A meglévő törlési teszt az eseménysorrendet is ellenőrzi (változatok a termék előtt).
+  - A `ProductVariantCatalog` bérlő-kontextus nélküli `MissingTenantContext` viselkedése dokumentálva a modul `AGENTS.md`-jében.
+- Kipróbálva:
+  - `docker compose run --rm test php artisan test modules/Catalog/tests --compact` – **83 teszt / 343 assertion** zöld.
+  - `docker compose run --rm ci`: zöld – Pint, `ft:i18n:check` 719 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **914 teszt / 5003 assertion**, `vite build`, `vp check` (114 fájl, 101 lint), `vue-tsc`, shellcheck + 89 bats; a `compat` a worktree miatt a konténerben kimaradt.
+  - `bash scripts/ci-compat.sh` a gazdagépen (`GIT_DIR`/`GIT_WORK_TREE` a worktree `.git` Windows-útvonala miatt): zöld – a korábbi kiadás (`11f7468`) füsttesztje és teljes tesztkészlete (875 teszt / 4845 assertion) lefutott az új sémán; nincs új contract-migráció.
+- Nincs kipróbálva: böngészős végigjátszás; valódi kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR `#42` `CI Gate`-je és a QA jóváhagyása, majd merge; utána Inventory és Import.
 
-### 2026-11-29, 2.1: jogi dokumentumok (ĂSZF, adatkezelĂ©si tĂˇjĂ©koztatĂł, adatfeldolgozĂłi szerzĹ‘dĂ©s)
-- KĂ©szĂĽlt:
-  - `resources/legal/hu/aszf.md`, `adatkezelesi-tajekoztato.md`, `adatfeldolgozoi-szerzodes.md` â€“ magyar szerzĹ‘dĂ©ses Ă©s adatvĂ©delmi tervezetek (16, 11 Ă©s 13 pont), a szolgĂˇltatĂł adatai helyĹ‘rzĹ‘kkel.
-  - `config/legal.php`: verziĂł, `updated_at`, `reviewed` flag, a dokumentumok fĂˇjljai Ă©s cĂ­mei (hu/en), valamint a helyĹ‘rzĹ‘k egy helyen (szolgĂˇltatĂł, szolgĂˇltatĂˇs, prĂłbaidĹ‘, dĂ­jazĂˇs, rendelkezĂ©sre ĂˇllĂˇs, megĹ‘rzĂ©s, tĂˇrhely, al-adatfeldolgozĂłk, NAIH-adatok).
-  - `Contracts\Legal\{LegalDocuments, LegalDocument}`, `Legal\MarkdownLegalDocuments`: Markdown betĂ¶ltĂ©s nyelvi visszaesĂ©ssel, helyettesĂ­tĂ©s, `Str::markdown` (HTML bemenet tiltva), `<h2>` horgonyok Ă©s tartalomjegyzĂ©k.
-  - `/terms`, `/privacy`, `/dpa` oldalak (`LegalDocumentController`, `legal/Document.vue`), a 2.2-ben kĂ©szĂĽlt `Privacy.vue` helyett; a lĂˇblĂ©cben ĂSZF, adatvĂ©delmi Ă©s adatfeldolgozĂłi hivatkozĂˇs, a cookie-tĂˇblĂˇzat a tĂˇjĂ©koztatĂłban a beĂˇllĂ­tott sĂĽti-nevekkel.
-- DĂ¶ntĂ©sek: a magyar szĂ¶veg a hiteles, az angol oldal egyelĹ‘re a magyar szĂ¶veget mutatja â€žtĂˇjĂ©koztatĂł fordĂ­tĂˇsâ€ť jelzĂ©ssel (fordĂ­tĂˇs kĂ©sĹ‘bb); a dokumentumok `reviewed: false` Ăˇllapotban â€žtervezetâ€ť sĂˇvot jelenĂ­tenek meg, Ă©s a helyĹ‘rzĹ‘k (szolgĂˇltatĂł neve, szĂ©khelye, adĂłszĂˇma, telefonszĂˇma, e-mail- Ă©s fizetĂ©si szolgĂˇltatĂł) kitĂ¶ltĂ©se, valamint ĂĽgyvĂ©di ellenĹ‘rzĂ©s szĂĽksĂ©ges a hatĂˇlybalĂ©pĂ©s elĹ‘tt.
-- KiprĂłbĂˇlva: GitHub `CI Gate` a PR-on; `vp check --fix` helyben (a mise Node-jĂˇval). Ăšj tesztek: `MarkdownLegalDocumentsTest` (hĂˇrom dokumentum, nincs feloldatlan helyĹ‘rzĹ‘, sĂĽti-nevek, nyelvi visszaesĂ©s, ismeretlen kulcs), `LegalDocumentsTest` (a hĂˇrom oldal nyilvĂˇnos, a megfelelĹ‘ komponenssel Ă©s cĂ­mmel, Ăştvonalak).
-- Nincs kiprĂłbĂˇlva: bĂ¶ngĂ©szĹ‘s megjelenĂ©s (a Markdown â†’ HTML formĂˇzĂˇs Ă©s a tartalomjegyzĂ©k), angol fordĂ­tĂˇs, ĂĽgyvĂ©di ellenĹ‘rzĂ©s.
-- KĂ¶vetkezĹ‘: a szolgĂˇltatĂł adatainak kitĂ¶ltĂ©se a `config/legal.php`-ban, angol fordĂ­tĂˇs, ĂĽgyvĂ©di ĂˇtnĂ©zĂ©s, majd a `reviewed` flag ĂˇtĂˇllĂ­tĂˇsa.
+### 2026-11-30, Claude, Catalog: termékváltozatok QA-javítás
+- Kiindulás: a #42 `feature/catalog-variants` ága, a független QA-review közepes megállapítása: a termék törlésekor a DB cascade törölte a változatokat, de nem készült `ProductVariantDeleted` esemény és `catalog.product_variant.deleted` audit.
+- Készült:
+  - A `ProductController::destroy` a terméket tranzakcióban törli, a termék- és a változat-eseményeket előbb összegyűjti, majd csak a sikeres commit után küldi ki; rollback esetén nem keletkezik félrevezető audit. A változat-események a törlés előtti pillanatképből készülnek.
+  - Regressziós teszt: termék törlése után a `ProductDeleted` és minden változat `ProductVariantDeleted` eseménye megjön, és minden változathoz tartozik `catalog.product_variant.deleted` audit a helyes bérlővel, subjecttel és aktorral.
+  - Alacsony súlyú résekre: update-kori változat-SKU ütközés, idegen bérlő változata a saját termék útvonalán, valamint a változat-szerződés bérlő-kontextus nélküli viselkedése (`MissingTenantContext`).
+  - Migrációs megjegyzés a modul `AGENTS.md`-ben: a 140000 egyedi kulcs a 140100 kompozit FK előfeltétele; a normál fordított sorrendű rollback (140100 → 140000) támogatott, a 140000 önálló rollbackje nem.
+- Kipróbálva:
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Catalog/tests --compact` – **82 teszt / 335 assertion** zöld.
+  - `docker compose run --rm ci`: zöld – Pint, `ft:i18n:check` 719 kulcs, PHPStan + phpat 0 hiba, PHPUnit **913 teszt / 4995 assertion**, `vite build`, `vp check` (114 fájl, 101 lint), `vue-tsc`, shellcheck + 89 bats.
+  - `scripts/ci-compat.sh` a gazdagépen: zöld – a korábbi kiadás (`11f7468`) füsttesztje és teljes tesztkészlete (875 teszt / 4845 assertion) lefutott az új sémán; nincs új contract-migráció.
+- Nincs kipróbálva:
+  - böngészős végigjátszás; valódi kék-zöld telepítés; a GitHub `CI Gate`.
+  - Szándékos tranzakcióhiba a terméktörlés közben (a kód a commit utáni eseményküldéssel zárja ki a félrevezető auditot, de ezt külön hibainjektáló teszt nem fedi).
+- Következő: PR `CI Gate` és QA-review; utána Inventory és Import.
 
-### 2026-11-29, 2.2: sĂĽtikezelĂ©s Ă©s adatvĂ©delmi alap
-- KĂ©szĂĽlt:
-  - `core_consent_logs` tĂˇbla (expand migrĂˇciĂł `2026_11_29_150000`): bĂ©rlĹ‘ (nullable), felhasznĂˇlĂł (nullable), `visitor_id`, `categories` (json), `policy_version`, `source`, `ip_hash`, `user_agent`, `created_at`; indexek a bĂ©rlĹ‘+idĹ‘, a visitor Ă©s a hĂˇzirend-verziĂł szerint.
-  - `Contracts\Privacy\ConsentLog`, `ConsentChoice`, `ConsentCategory` (`necessary`, `analytics`, `marketing`); `Privacy\DatabaseConsentLog`: a szĂĽksĂ©ges kategĂłria mindig igaz, az ismeretlen kulcsok eldobva, az IP csak HMAC-hash-kĂ©nt (`app.key`) kerĂĽl a tĂˇblĂˇba.
-  - `config/privacy.php` (`core_privacy.*`): hĂˇzirend-verziĂł `2026-11`, visitor-sĂĽti 1 Ă©vig, megĹ‘rzĂ©s 730 nap.
-  - `POST /consent` (`ConsentController`, `ConsentRequest`, `throttle:consent` 20/perc IP-nkĂ©nt): Inertia-ĂˇtirĂˇnyĂ­tĂˇssal zĂˇr, beĂˇllĂ­tja a `vendolum_visitor` sĂĽtit (HttpOnly, SameSite=Lax), a felhasznĂˇlĂłt Ă©s a bĂ©rlĹ‘t a kontextusbĂłl oldja fel.
-  - Frontend: `useConsent` composable (localStorage `vendolum.consent`, verziĂłvĂˇltĂˇsnĂˇl Ăşjra kĂ©rdez), `CookieConsent.vue` (elfogadĂˇs, csak szĂĽksĂ©gesek, kategĂłria-kapcsolĂłk), `Privacy.vue` oldal (`/privacy`) a sĂĽtik tĂˇblĂˇzatĂˇval Ă©s a kapcsolattartĂłval, lĂˇblĂ©cben â€žSĂĽtibeĂˇllĂ­tĂˇsokâ€ť Ă©s adatvĂ©delmi hivatkozĂˇs; az `Inertia` shared prop `consent.policyVersion` / `consent.categories`.
-- DĂ¶ntĂ©sek: a szĂĽksĂ©ges kategĂłria nem kapcsolhatĂł ki (kliens Ă©s szerver oldalon sem); az analitika Ă©s a marketing egyelĹ‘re nem kapcsol be semmit (nincs bennĂĽk szkript), a hozzĂˇjĂˇrulĂˇs naplĂłzĂˇsa viszont mĂˇr mĹ±kĂ¶dik; az adatvĂ©delmi oldal szĂ¶vege alapvĂˇltozat, a jogi vĂ©glegesĂ­tĂ©s (ĂSZF, adatkezelĂ©si tĂˇjĂ©koztatĂł, adatfeldolgozĂłi szerzĹ‘dĂ©s) a 7a. szakasz feladata.
-- KiprĂłbĂˇlva: GitHub `CI Gate` a PR-on; helyben a CI nem futott (nincs jelszĂł nĂ©lkĂĽli sudo). Ăšj tesztek: `ConsentLogTest` (normalizĂˇlĂˇs, aktor Ă©s bĂ©rlĹ‘, ismeretlen kulcsok), `ConsentTest` (naplĂłzĂˇs, visitor-sĂĽti ĂşjrafelhasznĂˇlĂˇs, IP-hash, validĂˇciĂł, shared prop, nyilvĂˇnos `/privacy`).
-- Nincs kiprĂłbĂˇlva: bĂ¶ngĂ©szĹ‘s folyamat (a banner megjelenĂ©se, a localStorage Ă©s a sĂĽti egyĂĽtt), az analitikai/marketing kategĂłriĂˇk tĂ©nyleges betĂ¶ltĂ©se.
-- KĂ¶vetkezĹ‘: 2.1 jogi oldalak (kĂ©sz), a `ft:consent:prune` kĂĽlĂ¶n PR-ban kĂ©szĂĽlt el.
+### 2026-11-30, Claude, Catalog: termékváltozatok (3.3)
+- Kiindulás: `origin/main` (`11f7468`, a #41 merge), ág: `feature/catalog-variants`, T3 worktree. A #39-es lokalizációs PR és a `feature/website-localization` checkout érintetlen.
+- Készült:
+  - **`catalog_product_variants` tábla**: `tenant_id` FK → `tenants`, `product_id`, bérlőn belül egyedi `sku`, `name`, opcionális `size`/`color`, `active`, időbélyegek; `(tenant_id, product_id)` kompozit FK a `catalog_products` új `(tenant_id, id)` egyedi kulcsára, cascade törléssel. Két expand migráció: `2026_11_30_140000_add_tenant_id_id_unique_to_catalog_products`, `2026_11_30_140100_create_catalog_product_variants_table`.
+  - **Modell és szerződés**: `ProductVariant` (`BelongsToTenant`, termék-hozzárendelés ellenőrzése mentéskor), `Product::variants()`, `ProductVariantCatalog` (`find`, `findBySku`, `forProduct`), `ProductVariantData`.
+  - **Események és audit**: `ProductVariantCreated` / `Updated` / `Deleted`; a `RecordProductAudit` a `catalog.product_variant.created` / `.updated` / `.deleted` bejegyzéseket írja a Core audit naplójába.
+  - **Felület**: `/app/catalog/products/{product}/variants` lista, létrehozás, módosítás, törlés (Inertia `catalog/ProductVariants`); a terméklistán „Változatok (n)” hivatkozás és `variants_count`.
+  - **Fordítás és dokumentáció**: `catalog::products.variants.*` en/hu kulcsok, `module.json` leírás, `docs/permissions.md`, modul `AGENTS.md`/`CHANGELOG.md`, gyökér modul-összesítő.
+- Döntés: a változat saját, bérlőn belül egyedi SKU-val rendelkezik; a termék- és változat-SKU külön névtérben él (a termék `findBySku` nem keres változatot). A változat neve + opcionális mérete/színe, a termék típusát és alapadatait nem duplikálja. A termék törlése a változatait is törli (cascade). Nincs új jogosultság (a `catalog.products.view` / `.manage` érvényes) és nincs feature flag, a meglévő döntés szerint.
+- Kipróbálva:
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Catalog/tests --compact` – **79 teszt / 322 assertion** zöld.
+  - `docker compose run --rm --no-deps app vendor/bin/pint` – tiszta; `phpstan analyse --memory-limit=1G` – 0 hiba; `ft:i18n:check` – 719 kulcs (en, hu).
+  - MariaDB: `migrate:fresh` → `migrate:rollback --step=2` → `migrate` hibátlan.
+  - Frontend: `npm run build` sikeres; `vp check` (114 fájl formázva, 101 lint) és `vue-tsc --noEmit` tiszta.
+  - `docker compose run --rm ci`: zöld – Pint, `ft:i18n:check` 719 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **910 teszt / 4982 assertion**, `vite build`, `vp check` (114 fájl formázva, 101 lint), `vue-tsc`, shellcheck + 89 bats; a `compat` a worktree miatt a konténerben kimaradt.
+  - `scripts/ci-compat.sh` a gazdagépen: zöld – a korábbi kiadás (`7931e54`) füsttesztje és teljes tesztkészlete (819 teszt / 4626 assertion) lefutott az új sémán; nincs új contract-migráció.
+- Nincs kipróbálva:
+  - böngészős végigjátszás (terméklista → változatok, űrlapok, toast, üres állapot);
+  - nagy adathalmaz (a termék- és változatlista még nem lapozott/kereshető);
+  - valódi kék-zöld telepítés; a GitHub `CI Gate`.
+- Következő: a PR `CI Gate`-je és QA-review; utána Inventory és Import.
 
-### 2026-11-29, dĂ¶ntĂ©s: a nyilvĂˇnos mĂˇrka Vendolum (a FountainDesk helyett)
-- Jobb nĂ©vĂ¶tlet Ă©rkezett: a nyilvĂˇnos mĂˇrka **Vendolum** (`vendolum.com`, a domain szabad). Ez vĂˇltja a korĂˇbbi, rĂ¶vid Ă©letĹ± FountainDesk nevet; a `fountaintrade.com` Ă©s a `fountaindesk.com` nem kerĂĽl hasznĂˇlatba.
-- A **belsĹ‘ projektnĂ©v vĂˇltozatlanul FountainTrade**: tĂˇr, Composer-csomagok, `FountainTrade\` nĂ©vterek, modulok, fĂˇjlnevek, belsĹ‘ dokumentĂˇciĂł.
-- FrissĂ­tve: `AGENTS.md` â€žNĂ©vhasznĂˇlatâ€ť, `docs/website-brief.md`. KĂłd, migrĂˇciĂł Ă©s felĂĽleti szĂ¶veg nem Ă©rintett.
-- KĂ¶vetkezĹ‘: a Website (marketing) szĂˇl a Vendolum nĂ©vvel dolgozik; az e-mail-cĂ­mek (`@vendolum.com`) a postafiĂłk elkĂ©szĂĽltekor jĂ¶nnek.
-### 2026-11-29, Claude, Website: FountainDesk nĂ©v Ă©s a brief vizuĂˇlis irĂˇnya
-- ElĹ‘zmĂ©ny: a `main`-re kerĂĽlt a FountainDesk-dĂ¶ntĂ©s (PR #30) Ă©s a brief â€žVizuĂˇlis irĂˇnyâ€ť szakasza (PR #29); a `feature/website-landing` Ăˇgba beolvasztva, a naplĂł ĂĽtkĂ¶zĂ©se feloldva (mindkĂ©t bejegyzĂ©s megmaradt).
-- KĂ©szĂĽlt:
-  - NyilvĂˇnos nĂ©v: a `welcome.*` szĂ¶vegekben Ă©s a `welcome.product` kulcsban FountainDesk; `.env.example` Ă©s `compose.prod.yaml`: `APP_NAME=FountainDesk` (bĂ¶ngĂ©szĹ‘cĂ­m, levelek feladĂłja). A belsĹ‘ nevek (`FountainTrade\` nĂ©vterek, csomagok, fĂˇjlok) vĂˇltozatlanok.
-  - SzĂ­nek a brief mĂ©rt Ă©rtĂ©keivel (`resources/css/app.css`, csak `brand-*` tokenek): `#032313` fejlĂ©c/lĂˇblĂ©c, `#092C1B` hero-panel Ă©s sĂ¶tĂ©t kĂˇrtya, `#A1D61E` lime, `#C4E571`/`#AFDE3D` halvĂˇny lime, `#295544`/`#1F5B44` teal, `#D8D9C7` bĂ©zs, `#FDA533` narancs, `#E9E9E9` oldalhĂˇttĂ©r; sĂ¶tĂ©t mĂłd: hĂˇttĂ©r `#032313`, kĂˇrtya `#092C1B`, szĂ¶veg `#F3F7F0`, mĂˇsodlagos `#A9BCB0`, bĂ©zs helyett `#123322`. Ăšj tokenek: `brand-panel`, `brand-ink`, `brand-ink-muted`, `brand-line`, `brand-accent-soft`, `brand-warning`, `brand-foreground-muted`.
-  - FormaszabĂˇlyok: a lime csak hĂˇttĂ©r sĂ¶tĂ©tzĂ¶ld szĂ¶veggel (a hero kiemelĂ©se lime hĂˇtterĹ± â€žegy helyen.â€ť, a jelvĂ©nyek Ă©s a CTA-k); gombok `rounded-xl` (12 px); kĂˇrtyĂˇk `rounded-3xl` (24 px); puha ĂˇrnyĂ©k csak a fehĂ©r kĂˇrtyĂˇkon; sĂ¶tĂ©t fejlĂ©c Ă©s lĂˇblĂ©c; szekciĂłk kĂ¶zĂ¶tt 96â€“128 px; a â€žFĂĽggĹ‘benâ€ť jelvĂ©ny narancs.
-  - `docs/marketing-preview.html` ĂşjragenerĂˇlva (FountainDesk cĂ­mmel).
-- KiprĂłbĂˇlva:
-  - BĂ¶ngĂ©szĹ‘ (T3 preview, kĂ©sz build): 1440 px vilĂˇgos (hero, Ăˇrak), sĂ¶tĂ©t (bizalom, kapcsolat, lĂˇblĂ©c); vĂ­zszintes gĂ¶rgetĂ©s nincs 360, 768 Ă©s 1440 px-en. A 1024 px-es ĂˇtmĂ©retezĂ©s az eszkĂ¶zben nem futott le (a T3-ablak nem rajzolt), ezt a szĂ©lessĂ©get ebben a kĂ¶rben nem mĂ©rtem.
-  - `docker compose run --rm ci`: zĂ¶ld â€“ `ft:i18n:check` 567 kulcs, PHPUnit 770 teszt / 4310 assertion, `vp check` (103 fĂˇjl formĂˇzva, 90 lint), Pint, PHPStan + phpat.
-- Nincs kiprĂłbĂˇlva: a helyi `.env` `APP_NAME`-je (nem mĂłdosĂ­tottam; a helyi bĂ¶ngĂ©szĹ‘cĂ­mben ezĂ©rt mĂ©g FountainTrade Ăˇll); billentyĹ±zetes vĂ©gigjĂˇrĂˇs; kontrasztmĂ©rĂ©s eszkĂ¶zzel (a kivĂˇlasztott pĂˇrok szĂˇmolt kontrasztja 5:1 fĂ¶lĂ¶tt).
-- KĂ¶vetkezĹ‘: Zsolt ĂˇtnĂ©zi; a logĂł Ă©s az arculati kĂ©zikĂ¶nyv Ă©rkezĂ©se utĂˇn a `MarketingLogo` Ă©s a tokenek finomĂ­tĂˇsa.
+### 2026-11-30, Codex, Catalog: termékkategóriák (3.2)
+- Készült a `module/catalog/categories` ágon, a PR #40 `edf9f6f` alapjára: tenant-scoped `catalog_categories`, termékhez rendelés és a `ProductData` opcionális `categoryId` mezője; kategóriaoldal és CRUD, auditbejegyzések, angol/magyar szövegek. A termék és kategória kapcsolatát az alkalmazás és egy összetett `(tenant_id, category_id)` idegen kulcs is bérlőn belül tartja. Egy termék egy lapos kategóriához rendelhető; törléskor a termék kategória nélkül marad.
+- Kipróbálva: a PR `CI Gate` futása (GitHub Actions a B16 Docker runneren, run `46392744841`): mind a 7 check zöld (`lint`, `static`, `tests`, `frontend`, `deploy`, `compat`, `CI Gate`); PHPUnit **875 teszt / 4845 assertion**. A lokális `git diff --check` és `jq -e . modules/Catalog/module.json` is sikeres. A `tests` job korábbi hibáját a MariaDB 12.3 `foreign_key_checks` követelménye okozta; a migráció az új nullable oszlop miatt biztonságosan, csak a constraint-felvétel idejére kapcsolja ki az ellenőrzést, `finally`-ban visszaállítva. A `lint` fölösleges importot, a `frontend` formázási eltérést talált; mindkettő javítva, az új CI zöld.
+- Nincs kipróbálva: böngészős végigjátszás.
+- Következő: a termékváltozatok szelete, utána Inventory és Import.
 
-### 2026-11-29, dĂ¶ntĂ©s: a nyilvĂˇnos mĂˇrka FountainDesk
-- A `fountaintrade.com` domain foglalt, ezĂ©rt a nyilvĂˇnos nĂ©v **FountainDesk** (`fountaindesk.com`) lesz. A **belsĹ‘ projektnĂ©v marad FountainTrade**: a tĂˇr, a Composer-csomagok, a `FountainTrade\` nĂ©vterek, a modulok Ă©s a belsĹ‘ dokumentĂˇciĂł nem vĂˇltoznak.
-- RĂ¶gzĂ­tve az `AGENTS.md` Ăşj â€žNĂ©vhasznĂˇlatâ€ť szakaszĂˇban Ă©s a `docs/website-brief.md`-ben (a marketing oldal szĂ¶vegei a FountainDesk nevet hasznĂˇljĂˇk).
-- KĂłd Ă©s migrĂˇciĂł nem vĂˇltozott; a felhasznĂˇlĂłi felĂĽlet jelenlegi szĂ¶vegei mĂ©g nem tartalmaznak termĂ©knevet, ezĂ©rt ĂˇtĂ­rĂˇs nem kellett.
-- KĂ¶vetkezĹ‘: a Website (marketing) szĂˇl a FountainDesk nĂ©vvel dolgozik tovĂˇbb; az e-mail-cĂ­mek (`@fountaindesk.com`) kĂ©sĹ‘bb, a postafiĂłk elkĂ©szĂĽltekor.
-### 2026-11-29, Claude, Website: a landing page ĂşjratervezĂ©se a tulajdonos mintĂˇja alapjĂˇn
-- KĂ©rĂ©s: Zsolt egy admin-dashboard mintĂˇt csatolt (mĂ©lyzĂ¶ld oldalsĂˇv, lime kiemelĂ©s, vilĂˇgosszĂĽrke hĂˇttĂ©r, nagy lekerekĂ­tĂ©sĹ± fehĂ©r kĂˇrtyĂˇk, pill-gombok); a vizuĂˇlis nyelvet vettem Ăˇt a landing oldalra, a minta mĂˇrkĂˇjĂˇt Ă©s tartalmĂˇt nem.
-- KĂ©szĂĽlt:
-  - `resources/css/app.css`: Ăşj, csak bĹ‘vĂ­tĹ‘ `brand-*` tokenek (`brand`, `brand-foreground`, `brand-muted`, `brand-accent`, `brand-accent-foreground`, `brand-surface`, `brand-card`, `brand-tint`) vilĂˇgos Ă©s sĂ¶tĂ©t mĂłdra; a meglĂ©vĹ‘ tokenek nem vĂˇltoztak, mĂˇs oldal megjelenĂ©se nem vĂˇltozik.
-  - LebegĹ‘, lekerekĂ­tett fejlĂ©c; mĂ©lyzĂ¶ld hero lime kiemelĂ©ssel (`welcome.hero.title_lead` + `title_highlight`); `ProductPreview` (pĂ©lda vezĂ©rlĹ‘pult: mai forgalom, Ăˇtlagos kosĂˇrĂ©rtĂ©k, heti eladĂˇsâ€“beszerzĂ©s grafikon, legutĂłbbi eladĂˇsok) a nyugta-illusztrĂˇciĂł helyett; fehĂ©r kĂˇrtyĂˇs funkciĂłk; Ăˇrak kiemelt mĂ©lyzĂ¶ld Ăśzlet-kĂˇrtyĂˇval; bizalom egy nagy kĂˇrtyĂˇban; lime ĂˇrnyalatĂş kapcsolat-blokk; mĂ©lyzĂ¶ld lĂˇblĂ©c. KĂ¶zĂ¶s `SectionHeading` Ă©s `MarketingLogo`; pill-gombok a `marketing.ts`-ben.
-  - Kulcsok: 17 Ăşj (`welcome.preview.*`, `welcome.hero.title_*`, `welcome.nav.trust`), 9 tĂ¶rĂ¶lve (`welcome.receipt.*`, `welcome.hero.title`). Az `EntryPointsTest` a kĂ©t rĂ©szbĹ‘l ĂˇllĂł hero-cĂ­met ellenĹ‘rzi.
-  - `docs/marketing-preview.html` ĂşjragenerĂˇlva.
-- Hiba kĂ¶zben: a `formatDate(..., { weekday })` a `formatDate` alapĂ©rtelmezett `dateStyle`-ja miatt `RangeError`-t dobott, Ă©s az elĹ‘nĂ©zet nem renderelt; `dateStyle: undefined`-del javĂ­tva (bĂ¶ngĂ©szĹ‘ben derĂĽlt ki).
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm ci`: zĂ¶ld â€“ `ft:i18n:check` 567 kulcs, PHPUnit 770 teszt / 4310 assertion, `vp check` (103 fĂˇjl formĂˇzva, 90 lint), Pint, PHPStan + phpat. Az utolsĂł kĂ©t aprĂł osztĂˇlyvĂˇltozĂˇs (fejlĂ©c-navigĂˇciĂł, ĂˇrbetĹ±) utĂˇn a `ci frontend` Ă©s a `ci lint` kĂĽlĂ¶n is zĂ¶ld.
-  - BĂ¶ngĂ©szĹ‘ (T3 preview, kĂ©sz build): 1440 px vilĂˇgos (minden szakasz), sĂ¶tĂ©t (hero); 768 px sĂ¶tĂ©t (Ăˇrak); 360 px sĂ¶tĂ©t (hero, elĹ‘nĂ©zet). VĂ­zszintes gĂ¶rgetĂ©s nincs 360, 768, 1024 Ă©s 1440 px-en. 768 px-en eredetileg 68 px-lel kilĂłgott a fejlĂ©c: a horgonynavigĂˇciĂł most `lg`-tĹ‘l lĂˇtszik; a â€ž/ hĂłâ€ť tĂ¶rĂ©se miatt az Ăˇr `lg` alatt kisebb.
-- Nincs kiprĂłbĂˇlva: sĂ¶tĂ©t mĂłdban a bizalom Ă©s a kapcsolat szakasz; billentyĹ±zetes vĂ©gigjĂˇrĂˇs; kontrasztmĂ©rĂ©s eszkĂ¶zzel; a statikus elĹ‘nĂ©zet kĂ¶zvetlen megnyitĂˇsa; a GitHub `CI Gate` (a PR-en).
-- KĂ¶vetkezĹ‘: a valĂłdi logĂł Ă©s az arculati kĂ©zikĂ¶nyv (Zsolt kĂ©sĹ‘bb kĂĽldi): a `MarketingLogo` cserĂ©je, a `brand-*` tokenek Ă©s a betĹ± az arculathoz igazĂ­tva.
+### 2026-11-30, Claude, Catalog: termékváz (3.1)
+- Kiindulás: `origin/main` (`7931e54`, a 2. szakasz zárása), ág: `module/catalog/product-foundation`, saját worktree. A #39-es lokalizációs PR érintetlen.
+- Készült:
+  - **Új Catalog modul** (`modules/Catalog`, `fountaintrade/module-catalog` 2.0.0, `core ^2.0`): `module.json`, path-csomag, `CatalogServiceProvider`, `AGENTS.md`, `CHANGELOG.md`; a gyökér `composer.json` require-je és `autoload-dev` névtere; a gyökér `AGENTS.md` modul-összesítője.
+  - **Termékváz**: `catalog_products` tábla (`tenant_id` FK cascade, bérlőn belüli egyedi `sku`, `name`, `type`, `description`, `active`, `(tenant_id, name)` index), `Models\Product` a `BelongsToTenant` traittal. A terméktípus `raw_material` / `semi_finished` / `finished_good`.
+  - **Szerződés és események**: `Contracts\ProductCatalog` (`find`, `findBySku`), `ProductData`, `ProductType`; `ProductCreated`, `ProductUpdated`, `ProductDeleted` (`tenantId`, `productId`, `sku`, `name`, `type`, `actorId`, `occurredAt`, `toAuditContext()`).
+  - **Termékkezelés**: `/app/catalog/products` lista és űrlap (Inertia `catalog/Products`), létrehozás, módosítás, törlés; JSON-válasz `Accept: application/json` esetén. A bérlőt soha nem a kliens adja: a `tenant_id` nincs a `$fillable`-ben, a validáció a bérlői egyediséget ellenőrzi, az útvonal-modellkötés a `TenantScope` miatt más bérlőre 404.
+  - **Jogosultság és audit**: `catalog.products.view` és `catalog.products.manage` (Tulajdonos és Vezető; a Pénztáros és a Könyvelő termékhozzáférése a POS, illetve a riportok szeletével jön), `docs/permissions.md` `## catalog` szakasz, HTTP-s mátrix-teszt. A létrehozás/módosítás/törlés `catalog.product.created` / `.updated` / `.deleted` bejegyzést ír a Core audit naplójába (a `Contracts\Audit\AuditLog` szerződésen át, `RecordProductAudit`).
+  - **Fordítás**: `lang/{en,hu}/products.php`, a terméktípusok és a felület szövegei; a menüpont `catalog::products.nav`.
+- Döntés: a szelet **nincs feature flag mögött**, mert a Tulajdonos/Vezető számára teljes (a felület és a JSON is működik), így nem félkész funkció; a `catalog.products` flag bevezetése a Core globális flaglistáját ellenőrző tesztjének frissítését igényelné, ami az Architekt hatásköre. Ha a tulajdonos mégis fokozatos bevezetést kér, a flag és a Pénztáros/Könyvelő olvasási joga külön, az Architekt/Core ágán jön.
+- Kipróbálva:
+  - `docker compose run --rm ci`: minden lépés zöld – Pint, `ft:i18n:check` 676 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit **860 teszt / 4786 assertion**, `vite build`, `vp check` (112 fájl formázva, 99 lint), `vue-tsc`, shellcheck + 89 bats. A `compat` a worktree miatt a konténerben kimaradt.
+  - `scripts/ci-compat.sh` a gazdagépen: zöld – a korábbi kiadás (`563aec4`) füsttesztje és teljes tesztkészlete (819 teszt / 4626 assertion) lefutott az új sémán; nincs új contract-migráció.
+  - Fókuszált: `docker compose run --rm test php artisan test modules/Catalog/tests` zöld, valamint a Core érintett mátrix-, szerep- és flag-tesztjei (97 teszt / 643 assertion) zöldek.
+  - MariaDB-n `migrate:fresh` → `migrate:rollback --step=1` → `migrate` hibátlan (a `catalog_products` migráció `down()`-ja is).
+- Nincs kipróbálva:
+  - böngészős végigjátszás (lista, űrlap, szerkesztés, törlés, toast, üres állapot);
+  - nagy adathalmaz (a lista még nem lapozott/kereshető);
+  - valódi kék-zöld telepítés az új modullal és migrációval; a GitHub `CI Gate`;
+  - termékváltozatok, árazás, vonalkód/címke, import (még nincs).
+- Következő: a PR `CI Gate`-je és QA-review; utána a Catalog következő szelete (változatok/kategóriák), majd Inventory és Import.
 
-### 2026-11-29, Claude, Website: marketing landing page a `/` Ăştvonalon
-- KĂ©szĂĽlt (`feature/website-landing`, a `docs/website-brief.md` alapjĂˇn):
-  - `resources/js/pages/Welcome.vue` a starter kit bemutatĂłja helyett; a szakaszok a `resources/js/components/marketing/` alatt: `MarketingHeader` (ugrĂłlink a tartalomra, horgonynavigĂˇciĂł, nyelvvĂˇlasztĂł, belĂ©pĂ©s / prĂłba vagy belĂ©pve vezĂ©rlĹ‘pult), `HeroSection` + `ReceiptIllustration` (HTML/CSS nyugta-illusztrĂˇciĂł, `role="img"` leĂ­rĂˇssal), `FeatureSection` (6 funkciĂł), `PricingSection` (Start, Ăśzlet, PrĂ©mium, kiegĂ©szĂ­tĹ‘k, a csomagkorlĂˇtok a `PlanSeeder` Ă©rtĂ©kei), `TrustSection`, `ContactSection` (`mailto:`), `MarketingFooter` (ĂSZF Ă©s adatkezelĂ©s â€žhamarosanâ€ť felirattal, hivatkozĂˇs nĂ©lkĂĽl).
-  - 72 Ăşj `welcome.*` kulcs a `lang/hu.json` Ă©s `lang/en.json` alatt; a mĂˇr nem hasznĂˇlt `common.register` kulcs tĂ¶rĂ¶lve.
-  - Az Ăˇrak `formatCurrency`-vel: magyar nyelven HUF, angolul EUR (FeltevĂ©s, a PR-ben kĂ©rdĂ©s). A nyugta mindkĂ©t nyelven HUF (a bizonylat devizĂˇja).
-  - A kĂĽlsĹ‘ `rsms.me` betĹ±tĂ­pus-hivatkozĂˇs megszĹ±nt; csak a meglĂ©vĹ‘ `@fontsource` betĹ±, Ăşj npm-fĂĽggĹ‘sĂ©g nincs.
-  - `docs/marketing-preview.html`: a renderelt magyar oldal statikus mĂˇsolata, beĂˇgyazott CSS-sel Ă©s betĹ±kkel, a rendszer sĂ¶tĂ©t mĂłdjĂˇt kĂ¶veti.
-  - `EntryPointsTest`: a `/` vendĂ©gkĂ©nt 200, a `Welcome` komponens; a hero kulcsai `hu` Ă©s `en` alatt.
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm ci` (a lĂ©pĂ©sek kĂĽlĂ¶n is): Pint, `ft:i18n:check` (559 kulcs, en/hu), PHPStan + phpat 0 hiba, PHPUnit 770 teszt / 4310 assertion, `vite build`, `vp check` (101 fĂˇjl formĂˇzva, 88 fĂˇjl lint), `vue-tsc`, `deploy` (shellcheck, bats) â€“ zĂ¶ld.
-  - BĂ¶ngĂ©szĹ‘ (T3 preview, kĂ©sz build, helyi stack): 1440, 768 Ă©s 360 px; vilĂˇgos Ă©s sĂ¶tĂ©t mĂłd; magyar Ă©s angol nyelv. 360 px-en a fejlĂ©c 6 px-lel kilĂłgott: javĂ­tva (a szĂ¶veges logĂł 400 px alatt csak kĂ©pernyĹ‘olvasĂłnak), utĂˇna sehol nincs vĂ­zszintes gĂ¶rgetĂ©s. 768 px-en az ĂˇrkĂˇrtyĂˇk hĂˇrom oszlopban.
-- Nincs kiprĂłbĂˇlva: a `docs/marketing-preview.html` kĂ¶zvetlen megnyitĂˇsa bĂ¶ngĂ©szĹ‘ben (a renderelt DOM-bĂłl Ă©s a build CSS-Ă©bĹ‘l kĂ©szĂĽlt); billentyĹ±zetes vĂ©gigjĂˇrĂˇs Ă©s kĂ©pernyĹ‘olvasĂł; kontrasztmĂ©rĂ©s eszkĂ¶zzel (a szĂ­nek a meglĂ©vĹ‘ tokenekbĹ‘l, a halvĂˇny szĂ¶vegek `foreground/70â€“80`); a GitHub `CI Gate` (a PR-en).
-- MegjegyzĂ©s: a `/` egy adatbĂˇzis-lekĂ©rdezĂ©st futtat (a megosztott feature-flag prop, `core_feature_flags`), ez nem a Welcome oldalĂ©; a brief â€žadatbĂˇzis-lekĂ©rdezĂ©s nĂ©lkĂĽlâ€ť feltĂ©tele ezĂ©rt nincs tesztben.
-- KĂ¶vetkezĹ‘: Zsolt ĂˇtnĂ©zi a szĂ¶veget Ă©s az Ăˇrak devizĂˇjĂˇt; jogi szĂ¶vegek (ĂSZF, adatkezelĂ©s), valĂłdi logĂł; a 2.1 (Website modul, nyelvi URL, SEO-meta).
+### 2026-11-29, Claude, Website: Vendolum név és arculat
+- Döntés (Zsolt, 2026-11-29): a nyilvános márka **Vendolum** (`vendolum.com`, „Clarity in commerce.”); a belső név marad FountainTrade. Az arculati kézikönyv: `docs/assets/vendolum-brand-book.pdf`, hangulati minta: `docs/assets/design-reference-vendolum.webp`. Az `AGENTS.md` „Névhasználat” és a `docs/website-brief.md` (név, „Vizuális irány”, megkötések) ehhez igazítva; a régi zöld minta (`docs/assets/design-reference.webp`) törölve.
+- Készült:
+  - Név: `welcome.*` szövegek, `welcome.product` = Vendolum, új `welcome.footer.tagline`; a lábléc mutatja a `vendolum.com` domaint; `APP_NAME=Vendolum` a `.env.example`-ben és a `compose.prod.yaml`-ban. A kód, a névterek és a fájlnevek nem változtak.
+  - Arculat: `brand-*` tokenek a hivatalos palettára (Cobalt, Navy, Steel, Cloud, Soft White, Mint) – a származtatott árnyalatok a briefben jelölve, Zsolt jóváhagyta; Inter (`@fontsource/inter` 5.3.0, pontos verzió, új npm-függőség, Zsolt jóváhagyta) a marketing oldalon `font-brand` tokennel; súlyok a kézikönyv szerint (címsor 700, kártyacím 600, gomb/menü 500).
+  - Logó: Zsolt átadta a PNG-ket (`docs/assets/vendolum-logo.png`, `docs/assets/vendolum-emblem.png`). A `MarketingLogo` az emblémából kirajzolt SVG: a körvonal az átlátszósági maszkból (1944 pont → 37 pont, egyszerűsítve), a két szár határa a színugrásból illesztett egyenes, a két színátmenet öt mintavett színből; 28 px magas, mellette „Vendolum” Inter Bold (a kézikönyv szerint). Nagyítva összevetve az eredetivel: egyezik.
+  - Elrendezés a minta szerint: fehér fejléc, világos hero kobalt kiemeléssel, kártyás termék-előnézet (KPI-k menta jelvénnyel, heti oszlopdiagram kiemelt nappal, legutóbbi eladások), fehér kártyák Cloud kerettel, sötét (Navy) kiemelt árkártya és záró sáv, fehér lábléc.
+  - Kulcsok: `welcome.preview.sales`/`purchases` törölve (a grafikon egysoros lett). `EntryPointsTest`: a `welcome.product` mindkét nyelven „Vendolum”.
+  - Éves díj (Zsolt kérése): az árak felett kapcsoló (`role="switch"`, „Havi – Éves”, „1 hónap ingyen” jelvény); éves módban az ár a havi díj 11-szerese (`/ év`), alatta „Megtakarítás: … évente” (egy havi díj), a kiegészítő is évesre vált; a cím „Egyszerű előfizetés”, a lábjegyzet említi a 12-ért-11 feltételt. Alapállapot: havi. Új kulcsok: `welcome.pricing.billing.*`, `per_year`, `yearly_saving`.
+  - `docs/marketing-preview.html` újragenerálva (havi állapot; a kapcsoló a statikus fájlban nem működik, mert nincs benne JavaScript); csak a latin és latin-ext Inter `woff2` van beágyazva (509 KB).
+- Kipróbálva:
+  - `docker compose run --rm ci` (a logóval és az éves díjjal együtt): zöld – `ft:i18n:check` 572 kulcs, PHPUnit 770 teszt / 4312 assertion, `vp check` (103 fájl formázva, 90 lint), Pint, PHPStan + phpat.
+  - Böngésző (T3 preview, kész build): 1440 px világos (minden szakasz) és sötét (hero); vízszintes görgetés nincs 360, 768, 1024 és 1440 px-en; a renderelt oldalban 0 „FountainTrade” és 0 „FountainDesk”; a `h1` betűje Inter.
+- Nincs kipróbálva: billentyűzetes végigjárás (a kapcsolón Space-szel igen); kontrasztmérés eszközzel; a helyi `.env` `APP_NAME`-je (nem módosítottam).
+- Megjegyzés: az `AGENTS.md` 34 205 bájt, a Codex 32 KiB-os olvasási határa fölött (már a FountainDesk-szakasz után is fölötte volt); rövidítése külön feladat.
+- Következő: a Vendolum-arculat (szín, Inter, logó) kiterjesztése az `/app` felületre és a faviconra (külön feladat); ha lesz vektoros (SVG) logó, a kirajzolt embléma cseréje.
 
-### 2026-11-29, 1.11: nĂ©vnapok a dashboardon (csak magyar nyelven)
-- KĂ©szĂĽlt:
-  - `Contracts\Calendar\NameDays` (`forDate(CarbonImmutable): list<string>`, `supports(string $locale)`), `Calendar\HungarianNameDays` a `modules/Core/resources/name-days/hu.php` naptĂˇrral; a `CoreServiceProvider` singletonkĂ©nt kĂ¶ti.
-  - `App\Http\Controllers\DashboardController`: a `/app` dashboard `nameDays` Inertia propja magyar nyelvnĂ©l a mai nevek listĂˇja, mĂˇs nyelven `null`.
-  - `Dashboard.vue`: â€žMai nĂ©vnapâ€ť kĂˇrtya (ĂĽres napon a â€žMa nincs nĂ©vnapâ€ť szĂ¶veg), `lang/hu.json` Ă©s `lang/en.json` kulcsokkal.
-  - `docs/name-days.md`: az adatforrĂˇs (froccsos/nevnapok-json, MIT, a MEK-oldal feldolgozĂˇsa), a licenc, a lefedettsĂ©g Ă©s a frissĂ­tĂ©s menete.
-- Az adat: 365 nap, a `02-29` szĂˇndĂ©kosan ĂĽres (a magyar naptĂˇrban nincs hozzĂˇ nĂ©vnap), a `12-08` a forrĂˇs ĂĽres fĹ‘ nĂ©vnapja miatt a forrĂˇs teljes nĂ©vlistĂˇjĂˇbĂłl `MĂˇria`-ra ĂˇllĂ­tva; csak a fĹ‘ nĂ©vnapok, a forrĂˇs â€žotherâ€ť listĂˇja nĂ©lkĂĽl. A nevek helyesĂ­rĂˇsĂˇnak ellenĹ‘rzĂ©se a tulajdonos feladata (a forrĂˇsbĂłl vĂˇltozatlanul ĂˇtvĂ©ve).
-- KiprĂłbĂˇlva: GitHub `CI Gate` a PR-on; helyben a CI nem futott (sudo-jogosultsĂˇg hiĂˇnya a gĂ©pen). Ăšj tesztek: `HungarianNameDaysTest` (ismert napok, szĂ¶kĹ‘nap, teljes Ă©ves lefedettsĂ©g, nyelvi tĂˇmogatĂˇs) Ă©s a `DashboardTest` kĂ©t Ăşj esete (magyar prop, angol `null`).
-- Nincs kiprĂłbĂˇlva: bĂ¶ngĂ©szĹ‘s megjelenĂ©s (a kĂˇrtya csak a `vite build` + `vue-tsc` ellenĹ‘rzĂ©sen ment Ăˇt); a nĂ©vnapnevek tartalmi ellenĹ‘rzĂ©se.
-- KĂ¶vetkezĹ‘: a tulajdonos ĂˇtnĂ©zi a nĂ©vnap-listĂˇt; Website modul (2.0 marketing oldal).
+### 2026-11-30, a 2. szakasz zárása (2.1–2.3)
+- **Kész a 2. szakasz mindhárom tétele:**
+  - 2.1 marketing oldalak: a nyilvános landing (Vendolum, arculati színekkel és logóval), a három jogi dokumentum oldala, nyelvi URL-ek (`/hu`, `/en`), a tartalom fájlban él (`resources/legal/*`, `lang/*`) – nincs CMS, ezt döntésként rögzítettük.
+  - 2.2 sütikezelés: hozzájárulás-banner, `core_consent_logs` napló (IP-hash, verzió, kategóriák), `ft:consent:prune`, adatvédelmi oldal a jogi dokumentumban.
+  - 2.3 platform admin: `/admin` (bérlők, csomagok, modulok, rendszerállapot), `PLATFORM_ADMINS` lista, `platform` + `platform.2fa` middleware, auditált műveletek.
+- **A 2. szakaszban hozott döntések:** a jogi szövegek tervezetek (`reviewed: false`), a magyar szöveg hiteles és az angol egyelőre a magyart mutatja; az admin felület az `app/` rétegben él a `PlatformAdministration` szerződésen át (a későbbi Admin modul ugyanezt használja); a tartalom szerkesztése kiadással megy, admin felület nélkül; a jogi elfogadás verziója a dokumentumok verziójával egyezik (`LegalVersionConsistencyTest`).
+- **Kipróbálva:** mind a hét PR (#32–#37) GitHub `CI Gate`-je zöld; helyben `vp check --fix` és Pint (statikus PHP 8.5 + Pint phar) futott.
+- **Nincs kipróbálva:** böngészős végigjátszás (landing, sütibanner, admin táblák, nyelvi URL-ek), valódi 2FA-s belépés, éles `PLATFORM_ADMINS`, a jogi szövegek ügyvédi ellenőrzése, angol fordítás, a megőrzési parancs éles ütemezése.
+- **A tulajdonos feladata:** `docs/legal-todo.md` (szolgáltató adatai, adatfeldolgozók, ügyvédi ellenőrzés, angol szöveg).
+- **Következő:** 3. szakasz (katalógus, készlet, beszerzés).
 
-### 2026-11-29, 1.10: belĂ©pĂ©si pontok â€“ nyilvĂˇnos website Ă©s `/app` ĂĽgyfĂ©lfelĂĽlet
-- KĂ©szĂĽlt: a dashboard Ă©s a fiĂłk oldalai az `/app` alĂˇ kerĂĽltek, a nyilvĂˇnos website a `/` maradt.
-  - `routes/web.php`: `GET /app` a dashboard (`dashboard` ĂştvonalnĂ©v, `auth`, `verified`, `tenant`), `/dashboard` â†’ `/app` ĂˇtirĂˇnyĂ­tĂˇs.
-  - `routes/settings.php`: `GET|PATCH|DELETE /app/settings/profile`, `GET /app/settings/security`, `PUT /app/settings/password`, `GET /app/settings/appearance`; a rĂ©gi `/settings` â†’ `/app/settings/profile`. Az Ăştvonalnevek vĂˇltozatlanok (`profile.edit`, `profile.update`, `profile.destroy`, `security.edit`, `user-password.update`, `appearance.edit`), ezĂ©rt a Wayfinder generĂˇlt segĂ©dei Ă©s a tesztek nĂ©v alapjĂˇn tovĂˇbbra is mĹ±kĂ¶dnek.
-  - `config/fortify.php`: a belĂ©pĂ©s utĂˇni cĂ©l `/app`; `resources/js/components/PasskeyVerify.vue` tartalĂ©k ĂˇtirĂˇnyĂ­tĂˇsa `/app`.
-  - A fiĂłk oldalai szĂˇndĂ©kosan a `tenant` middleware nĂ©lkĂĽl futnak: bĂ©rlĹ‘vĂˇlasztĂˇs nĂ©lkĂĽl is elĂ©rhetĹ‘k (a jelszĂł- Ă©s 2FA-kezelĂ©s nem bĂ©rlĹ‘i mĹ±velet).
-- KiprĂłbĂˇlva: GitHub `CI Gate` (a PR-on) â€“ lĂˇsd a PR-t; helyben a CI nem futott (sudo-jogosultsĂˇg hiĂˇnya a fejlesztĹ‘gĂ©pen).
-- Ăšj teszt: `tests/Feature/EntryPointsTest.php` (nyilvĂˇnos `/`, vendĂ©g ĂˇtirĂˇnyĂ­tĂˇs `/app` Ă©s `/app/settings/*` alĂłl, `/dashboard` Ă©s `/settings` ĂˇtirĂˇnyĂ­tĂˇs, az Ăştvonalak `/app` elĹ‘tagja).
-- Nincs kiprĂłbĂˇlva: bĂ¶ngĂ©szĹ‘s vĂ©gigjĂˇtszĂˇs (a Wayfinder generĂˇlt Ăştvonalai a build sorĂˇn kĂ©szĂĽlnek el); a `passkey` folyamat a `/app` alatti beĂˇllĂ­tĂˇsokkal.
-- KĂ¶vetkezĹ‘: 1.11 nĂ©vnapok widget, majd a Website modul (2.0 marketing oldal).
+### 2026-11-30, 2.1: nyelvi URL-ek a nyilvános oldalakon
+- Készült: a nyilvános oldalak (`/`, `/terms`, `/privacy`, `/dpa`) elérhetők `/{locale}` előtaggal is (`/hu`, `/en`, `/hu/terms`, …), a támogatott nyelvek a `config/locales.php` szerint; a `SetPublicLocale` middleware a kérés nyelvét állítja (a munkamenetre nem ír). Az útvonalnevek: `localized.home`, `localized.terms`, `localized.privacy`, `localized.dpa`; a gyökér alatti útvonalak változatlanul a felhasználó/bérlő nyelvét használják.
+- Döntés: a tartalom továbbra is fájlban él (`resources/legal/*`, `lang/*`), nincs CMS; a „szerkeszthető tartalom” a 2.0 architektúrájában a kiadással megy, admin felület nélkül.
+- Kipróbálva: GitHub `CI Gate` a PR-on; új teszt: `LocalizedRoutesTest` (`/hu`, `/en` és a jogi oldalak előtaggal, a magyar oldal `lang="hu"`, nem támogatott nyelv 404, útvonalnevek).
+- Nincs kipróbálva: böngészős navigáció a nyelvi URL-ekkel, `hreflang`/canonical (nincs bevezetve).
+- Következő: a 2. szakasz zárása, utána a 3. szakasz (katalógus, készlet).
 
-### 2026-11-29, Claude (T3 Code, GLM), 1.5: regisztrĂˇciĂł orszĂˇggal Ă©s a 6. pont mezĹ‘ivel, NAV-adĂłszĂˇm elĹ‘tĂ¶ltĂ©s
-- KĂ©szĂĽlt (`feature/1.5-registration` Ăˇg, rĂ©szletek: `modules/Core/AGENTS.md`, Core `CHANGELOG.md`):
-  - MigrĂˇciĂłk: `core_tenant_profiles` (a terv 6. pontjĂˇnak vĂˇllalkozĂˇsi Ă©s szĂˇmlĂˇzĂˇsi mezĹ‘i, `tenant_id` egyedi FK) Ă©s a `users` regisztrĂˇciĂłs oszlopai (`phone`, `timezone`, ĂSZF/adatvĂ©delem elfogadĂˇs idĹ‘bĂ©lyeggel Ă©s verziĂłval, hĂ­rlevĂ©l-hozzĂˇjĂˇrulĂˇs; `INSTANT`).
-  - `TenantRegistration` szerzĹ‘dĂ©s + `TenantRegistrationService`: orszĂˇg-fĂĽggĹ‘ normalizĂˇlĂˇs Ă©s validĂˇciĂł (magyar adĂłszĂˇm `12345678-1-23`, magyar bankszĂˇmla, statisztikai szĂˇmjel; mĂˇs orszĂˇgnĂˇl a `core_countries` `tax_id_format`/`address_format` mintĂˇi; `group_tax_number` Ă©s `statistical_code` mĂˇs orszĂˇgnĂ©l elutasĂ­tva, `KATA` tiltva), majd egy tranzakciĂłban `User` + `Tenant` (orszĂˇg szerinti deviza Ă©s bĂ©rlĹ‘nyelv) + `TenantProfile` + aktĂ­v tagsĂˇg + `Owner` szerep; `TenantCreated` esemĂ©ny; `activateSession` az egyetlen bĂ©rlĹ‘t automatikusan kivĂˇlasztja (1.4 `TenantSelector`).
-  - `TaxpayerLookup` szerzĹ‘dĂ©s + `NavTaxpayerLookup`: NAV Online SzĂˇmla `queryTaxpayer`, technikai felhasznĂˇlĂł a `config/services.php` `nav` kulcsbĂłl (`.env.example`, `compose.prod.yaml` kiegĂ©szĂ­tve); `found`/`not_found`/`not_configured`/`unavailable` stĂˇtuszok lefordĂ­tott ĂĽzenettel, a titok nem kerĂĽl naplĂłba vagy vĂˇlaszba.
-  - `POST /register/taxpayer-lookup` vendĂ©g-Ăştvonal (`guest`, `throttle:taxpayer-lookup` 10/perc IP-nkĂ©nt), `TaxpayerLookupController` + `TaxpayerLookupRequest`.
-  - Jogi verziĂłk: `core_tenancy.legal.terms_version` / `privacy_version` (`modules/Core/config/tenancy.php`, alap `2026-11`).
-  - Fortify: `CreateNewUser` a `TenantRegistration` szerzĹ‘dĂ©st hĂ­vja; `RegisterResponse` a munkamenet-aktivĂˇlĂˇst vĂ©gzi; `Register.vue`: orszĂˇg-lĂ©pĂ©s (HU alapĂ©rtelmezett, magyar-specifikus mezĹ‘k elrejtĂ©se), NAV-elĹ‘tĂ¶ltĂ©s a vĂ©gpontrĂłl, jogi elfogadĂˇs mezĹ‘k.
-  - FordĂ­tĂˇsok: `core::registration` (en, hu) Ă©s `lang/{en,hu}/validation.php` Ăşj kulcsai.
-  - Tesztek: `TenantRegistrationTest` (16: magyar Ă©s `DE` regisztrĂˇciĂł, `Tenant` + `User` + `Owner` + jogi elfogadĂˇs + automatikus bĂ©rlĹ‘vĂˇlasztĂˇs, Ă©rvĂ©nytelen adatok elutasĂ­tĂˇsa rekord nĂ©lkĂĽl, 2FA csak e-mail megerĹ‘sĂ­tĂ©s utĂˇn, profil bĂ©rlĹ‘-elkĂĽlĂ¶nĂ­tĂ©s), `NavTaxpayerLookupTest` (6: kontraktus-feloldĂˇs, nem konfigurĂˇlt technikai felhasznĂˇlĂł kĂ©rĂ©s nĂ©lkĂĽl, sikeres elĹ‘tĂ¶ltĂ©s, nem lĂ©tezĹ‘ adĂłszĂˇm, hĂˇlĂłzati hiba titok nĂ©lkĂĽl, formĂˇtum- Ă©s rate limit); a `RegistrationTest`, `RateLimitTest`, `CsrfProtectionTest`, `OwnerTwoFactorTest` bĹ‘vĂ­tve.
-- DĂ¶ntĂ©sek, feltevĂ©sek:
-  - A cĂ©gadatok `core_tenant_profiles` tĂˇblĂˇba kerĂĽltek (`tenants` bĹ‘vĂ­tĂ©se helyett): a `tenants` marad a bĂ©rlĹ‘tĂ¶rzs, a 6. pont mezĹ‘i egy 1:1 profilban; expand migrĂˇciĂł.
-  - A jogi elfogadĂˇs a `users`-en van (`terms_accepted_at` + `terms_version` stb.), nem kĂĽlĂ¶n naplĂłtĂˇblĂˇban; a verziĂłk konfigurĂˇciĂłbĂłl jĂ¶nnek. `core_consent_logs` tĂˇbla (terv 6. pont, â€žopcionĂˇlisâ€ť) nem kĂ©szĂĽlt.
-  - A NAV-lekĂ©rdezĂ©s vĂ©gpontja vendĂ©geknek elĂ©rhetĹ‘ (a regisztrĂˇciĂłs Ĺ±rlaprĂłl hĂ­vjĂˇk), IP-nkĂ©nt 10/perc rate limittel; a 429 a szabvĂˇnyos rate-limit vĂˇlasz.
-  - A NAV `queryTaxpayer` XML kĂ©rĂ©se/vĂˇlasza a v3 API nĂ©vterei alapjĂˇn kĂ©zzel ĂˇllĂ­tott XML-lel; a valĂłs NAV-vĂ©gponttal nem prĂłbĂˇltuk ki, csak `Http::fake()`-kel.
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm test` (Ăşj + mĂłdosĂ­tott tesztek szĹ±kĂ­tve): `TenantRegistrationTest` + `NavTaxpayerLookupTest` 22 teszt, 199 assertion; `RegistrationTest` + `RateLimitTest` + `CsrfProtectionTest` + `OwnerTwoFactorTest` 24 teszt, 389 assertion â€“ zĂ¶ld.
-  - Teljes helyi CI (`docker compose run --rm -T ci`): Pint, `ft:i18n:check`, PHPStan + phpat (a `RegisterResponse` redundĂˇns `instanceof` Ă©s a `NavTaxpayerLookup` DOM-tĂ­pus-jegyzet hibĂˇk javĂ­tĂˇsa utĂˇn 0 hiba), 700 PHP-teszt (3396 assertion), `vite build` + `vp check` + `vue-tsc`, shellcheck + 89 bats-eset â€“ zĂ¶ld. A `compat` a CI kontĂ©nerbĹ‘l worktree miatt kimaradt.
-  - `bash scripts/ci-compat.sh` a gazdagĂ©prĹ‘l (Git for Windows bash, a WSL-git a Windows worktree `.git` fĂˇjljĂˇt nem Ă©rtette): az elĹ‘zĹ‘ kiadĂˇs (`4aab88d`) fĂĽsttesztje Ă©s 655 tesztje (2898 assertion) zĂ¶ld az Ăşj sĂ©mĂˇn; nincs Ăşj contract-migrĂˇciĂł.
-  - MariaDB: `migrate:rollback --step=2` â†’ `migrate` a kĂ©t Ăşj migrĂˇciĂłn hibĂˇtlan; a friss sĂ©mĂˇrĂłl a tesztkĂ©szlet `RefreshDatabase`-je igazolja.
-- Nincs kiprĂłbĂˇlva:
-  - valĂłdi NAV `queryTaxpayer` hĂ­vĂˇs (a NAV technikai felhasznĂˇlĂł nincs konfigurĂˇlva; csak `Http::fake()`);
-  - a regisztrĂˇciĂłs Ĺ±rlap bĂ¶ngĂ©szĹ‘s vĂ©gponttĂłl vĂ©gpontig prĂłba (Playwright nincs a CI-ben; a `Register.vue` ĂˇtalakĂ­tĂˇsa csak build- Ă©s tĂ­pus-ellenĹ‘rzĂ©sen ment Ăˇt);
-  - GitHub Actions `CI Gate` (a PR utĂˇn);
-  - valĂłdi kĂ©k-zĂ¶ld telepĂ­tĂ©s az Ăşj migrĂˇciĂłkkal.
-- SzerzĹ‘dĂ©svĂˇltozĂˇs (DoD P15 kivĂ©tel): Ăşj `Contracts\Tenancy\` szerzĹ‘dĂ©sek (`TenantRegistration`, `TaxpayerLookup`, `TaxpayerData`, `TaxpayerLookupResult`, `TaxpayerLookupStatus`) Ă©s enumok (`CompanyType`, `PaymentMethod`, `VatStatus`); Ăşj kĂ¶zĂ¶s esemĂ©ny `Events\TenantCreated`; Ăşj rate limiter `taxpayer-lookup`. A `Contracts` interfĂ©szek, a `ModuleBoundaries.php` Ă©s a `phpstan.neon` vĂˇltozatlan.
-- KĂ¶vetkezĹ‘: PR `CI Gate`, QA-review; a regisztrĂˇciĂłs Ĺ±rlap bĂ¶ngĂ©szĹ‘s E2E; 1.8 Entitlements / 1.9 audit.
+### 2026-11-29, 2.3: platform admin felület
+- Készült:
+  - **Hozzáférés:** `App\Authorization\ConfiguredPlatformAdministration` a `config/platform.php` `admins` listája alapján (env: `PLATFORM_ADMINS`, vesszővel elválasztva, kisbetűs e-mail, megerősített e-mail kötelező); `AppServiceProvider` köti a `PlatformAdministration` szerződésre. Két middleware: `platform` (403 nem adminnak) és `platform.2fa` (2FA nélkül a `/app/settings/security` oldalra irányít).
+  - **Útvonalak** (`routes/admin.php`, `/admin` előtag, `auth`, `verified`, `platform`, `platform.2fa`): dashboard, bérlőlista (keresés, állapotszűrő, lapozás), bérlő részletei, állapotváltás, csomagváltás, modul be-/kikapcsolás és visszaállítás, csomagkatalógus, rendszerállapot.
+  - **Naplózás:** az állapotváltás `platform.tenant.status_changed` bejegyzést ír (előző és új állapot); a csomag- és modulváltozás a meglévő `PlanChanged`, illetve `TenantModuleEntitlementChanged` eseményeken át kerül az audit naplóba.
+  - **Frontend:** `resources/js/pages/admin/{Dashboard, System}.vue`, `admin/tenants/{Index, Show}.vue`, `admin/plans/Index.vue`; a `platformAdmin` shared prop alapján a sidebar „Platform” menüpontja csak adminnak látszik.
+  - `Tenant::entitlement()` reláció és `@property-read` jelölés.
+- Döntések: az admin felület egyelőre az `app/` rétegben él (a `PlatformAdministration` szerződés és a middleware már most a későbbi Admin modul határa), mert a 2.3 elfogadási feltétele a működő kezelés, nem a csomagolás; a későbbi kiemelés a szerződéseken át megy. Az adminok listája konfigurációból jön (pilot méret), adatbázis-jelölés később. A modul-kapcsolók a bérlői felülbírálást írják (`core_tenant_modules`), a „visszaállítás” a csomag szerinti alapértékre állít vissza.
+- Kipróbálva: GitHub `CI Gate` a PR-on; `vp check --fix` helyben. Új tesztek: `AdminAccessTest` (vendég, sima felhasználó, nem megerősített admin, 2FA nélküli admin, 2FA-s admin, shared prop), `AdminTenantTest` (lista, keresés, szűrés, részletek, állapotváltás + audit, érvénytelen állapot, csomagváltás + audit, modul kikapcsolás és visszaállítás), `AdminPagesTest` (csomagkatalógus, rendszerállapot).
+- Nincs kipróbálva: böngészős használat (a táblázatok, űrlapok, lapozás), valódi 2FA-s belépés, éles `PLATFORM_ADMINS` beállítás, a rendszerállapot oldal éles adatokkal.
+- Következő: a `docs/legal-todo.md` pontjai (szolgáltató adatai, ügyvédi ellenőrzés, angol szöveg, jogi verzió egységesítése), majd a 2. szakasz zárása.
 
-### 2026-11-29, 1.8: Entitlements (csomagok, kiegĂ©szĂ­tĹ‘k, korlĂˇtok, modul-engedĂ©lyezĂ©s)
-- KĂ©szĂĽlt (rĂ©szletek: `modules/Core/AGENTS.md`, `modules/Core/CHANGELOG.md`):
-  - MigrĂˇciĂł (`2026_11_29_120000_create_core_entitlement_tables`, expand-only): `core_plans`, `core_addons`, `core_tenant_entitlements` (bĂ©rlĹ‘i csomag, kiegĂ©szĂ­tĹ‘k, `limit_overrides`, `feature_overrides`), `core_tenant_modules` (bĂ©rlĹ‘i modul be-/kikapcsolĂˇs).
+### 2026-11-29, 2.2 utómunka: a hozzájárulás-napló megőrzése
+- Készült: `ft:consent:prune` parancs (`--days`, `--dry-run`) a `PruneAuditLogs` mintájára, napi ütemezéssel (`routes/console.php`), a `core_privacy.consent_retention_days` (730 nap) szerint; 0 vagy negatív érték esetén nem töröl.
+- Kipróbálva: GitHub `CI Gate` a PR-on; új teszt: `ConsentRetentionTest` (időablak, dry-run, konfigurált érték, kikapcsolt megőrzés).
+- Nincs kipróbálva: éles ütemezés; böngészős sütifolyamat (a banner, a localStorage és a szerveroldali süti együtt) – ehhez futtatható Laravel-környezet kellene, ezen a gépen nincs PHP.
+- Döntés: az analitikai és marketing kategóriák mögé egyelőre nem kerül betöltő szkript; a hozzájárulás naplózása készen áll, a tényleges eszközök bekötése (ha lesz) ezt a kapcsolót fogja használni.
+
+### 2026-11-29, 2.1: jogi dokumentumok (ÁSZF, adatkezelési tájékoztató, adatfeldolgozói szerződés)
+- Készült:
+  - `resources/legal/hu/aszf.md`, `adatkezelesi-tajekoztato.md`, `adatfeldolgozoi-szerzodes.md` – magyar szerződéses és adatvédelmi tervezetek (16, 11 és 13 pont), a szolgáltató adatai helyőrzőkkel.
+  - `config/legal.php`: verzió, `updated_at`, `reviewed` flag, a dokumentumok fájljai és címei (hu/en), valamint a helyőrzők egy helyen (szolgáltató, szolgáltatás, próbaidő, díjazás, rendelkezésre állás, megőrzés, tárhely, al-adatfeldolgozók, NAIH-adatok).
+  - `Contracts\Legal\{LegalDocuments, LegalDocument}`, `Legal\MarkdownLegalDocuments`: Markdown betöltés nyelvi visszaeséssel, helyettesítés, `Str::markdown` (HTML bemenet tiltva), `<h2>` horgonyok és tartalomjegyzék.
+  - `/terms`, `/privacy`, `/dpa` oldalak (`LegalDocumentController`, `legal/Document.vue`), a 2.2-ben készült `Privacy.vue` helyett; a láblécben ÁSZF, adatvédelmi és adatfeldolgozói hivatkozás, a cookie-táblázat a tájékoztatóban a beállított süti-nevekkel.
+- Döntések: a magyar szöveg a hiteles, az angol oldal egyelőre a magyar szöveget mutatja „tájékoztató fordítás” jelzéssel (fordítás később); a dokumentumok `reviewed: false` állapotban „tervezet” sávot jelenítenek meg, és a helyőrzők (szolgáltató neve, székhelye, adószáma, telefonszáma, e-mail- és fizetési szolgáltató) kitöltése, valamint ügyvédi ellenőrzés szükséges a hatálybalépés előtt.
+- Kipróbálva: GitHub `CI Gate` a PR-on; `vp check --fix` helyben (a mise Node-jával). Új tesztek: `MarkdownLegalDocumentsTest` (három dokumentum, nincs feloldatlan helyőrző, süti-nevek, nyelvi visszaesés, ismeretlen kulcs), `LegalDocumentsTest` (a három oldal nyilvános, a megfelelő komponenssel és címmel, útvonalak).
+- Nincs kipróbálva: böngészős megjelenés (a Markdown → HTML formázás és a tartalomjegyzék), angol fordítás, ügyvédi ellenőrzés.
+- Következő: a szolgáltató adatainak kitöltése a `config/legal.php`-ban, angol fordítás, ügyvédi átnézés, majd a `reviewed` flag átállítása.
+
+### 2026-11-29, 2.2: sütikezelés és adatvédelmi alap
+- Készült:
+  - `core_consent_logs` tábla (expand migráció `2026_11_29_150000`): bérlő (nullable), felhasználó (nullable), `visitor_id`, `categories` (json), `policy_version`, `source`, `ip_hash`, `user_agent`, `created_at`; indexek a bérlő+idő, a visitor és a házirend-verzió szerint.
+  - `Contracts\Privacy\ConsentLog`, `ConsentChoice`, `ConsentCategory` (`necessary`, `analytics`, `marketing`); `Privacy\DatabaseConsentLog`: a szükséges kategória mindig igaz, az ismeretlen kulcsok eldobva, az IP csak HMAC-hash-ként (`app.key`) kerül a táblába.
+  - `config/privacy.php` (`core_privacy.*`): házirend-verzió `2026-11`, visitor-süti 1 évig, megőrzés 730 nap.
+  - `POST /consent` (`ConsentController`, `ConsentRequest`, `throttle:consent` 20/perc IP-nként): Inertia-átirányítással zár, beállítja a `vendolum_visitor` sütit (HttpOnly, SameSite=Lax), a felhasználót és a bérlőt a kontextusból oldja fel.
+  - Frontend: `useConsent` composable (localStorage `vendolum.consent`, verzióváltásnál újra kérdez), `CookieConsent.vue` (elfogadás, csak szükségesek, kategória-kapcsolók), `Privacy.vue` oldal (`/privacy`) a sütik táblázatával és a kapcsolattartóval, láblécben „Sütibeállítások” és adatvédelmi hivatkozás; az `Inertia` shared prop `consent.policyVersion` / `consent.categories`.
+- Döntések: a szükséges kategória nem kapcsolható ki (kliens és szerver oldalon sem); az analitika és a marketing egyelőre nem kapcsol be semmit (nincs bennük szkript), a hozzájárulás naplózása viszont már működik; az adatvédelmi oldal szövege alapváltozat, a jogi véglegesítés (ÁSZF, adatkezelési tájékoztató, adatfeldolgozói szerződés) a 7a. szakasz feladata.
+- Kipróbálva: GitHub `CI Gate` a PR-on; helyben a CI nem futott (nincs jelszó nélküli sudo). Új tesztek: `ConsentLogTest` (normalizálás, aktor és bérlő, ismeretlen kulcsok), `ConsentTest` (naplózás, visitor-süti újrafelhasználás, IP-hash, validáció, shared prop, nyilvános `/privacy`).
+- Nincs kipróbálva: böngészős folyamat (a banner megjelenése, a localStorage és a süti együtt), az analitikai/marketing kategóriák tényleges betöltése.
+- Következő: 2.1 jogi oldalak (kész), a `ft:consent:prune` külön PR-ban készült el.
+
+### 2026-11-29, döntés: a nyilvános márka Vendolum (a FountainDesk helyett)
+- Jobb névötlet érkezett: a nyilvános márka **Vendolum** (`vendolum.com`, a domain szabad). Ez váltja a korábbi, rövid életű FountainDesk nevet; a `fountaintrade.com` és a `fountaindesk.com` nem kerül használatba.
+- A **belső projektnév változatlanul FountainTrade**: tár, Composer-csomagok, `FountainTrade\` névterek, modulok, fájlnevek, belső dokumentáció.
+- Frissítve: `AGENTS.md` „Névhasználat”, `docs/website-brief.md`. Kód, migráció és felületi szöveg nem érintett.
+- Következő: a Website (marketing) szál a Vendolum névvel dolgozik; az e-mail-címek (`@vendolum.com`) a postafiók elkészültekor jönnek.
+### 2026-11-29, Claude, Website: FountainDesk név és a brief vizuális iránya
+- Előzmény: a `main`-re került a FountainDesk-döntés (PR #30) és a brief „Vizuális irány” szakasza (PR #29); a `feature/website-landing` ágba beolvasztva, a napló ütközése feloldva (mindkét bejegyzés megmaradt).
+- Készült:
+  - Nyilvános név: a `welcome.*` szövegekben és a `welcome.product` kulcsban FountainDesk; `.env.example` és `compose.prod.yaml`: `APP_NAME=FountainDesk` (böngészőcím, levelek feladója). A belső nevek (`FountainTrade\` névterek, csomagok, fájlok) változatlanok.
+  - Színek a brief mért értékeivel (`resources/css/app.css`, csak `brand-*` tokenek): `#032313` fejléc/lábléc, `#092C1B` hero-panel és sötét kártya, `#A1D61E` lime, `#C4E571`/`#AFDE3D` halvány lime, `#295544`/`#1F5B44` teal, `#D8D9C7` bézs, `#FDA533` narancs, `#E9E9E9` oldalháttér; sötét mód: háttér `#032313`, kártya `#092C1B`, szöveg `#F3F7F0`, másodlagos `#A9BCB0`, bézs helyett `#123322`. Új tokenek: `brand-panel`, `brand-ink`, `brand-ink-muted`, `brand-line`, `brand-accent-soft`, `brand-warning`, `brand-foreground-muted`.
+  - Formaszabályok: a lime csak háttér sötétzöld szöveggel (a hero kiemelése lime hátterű „egy helyen.”, a jelvények és a CTA-k); gombok `rounded-xl` (12 px); kártyák `rounded-3xl` (24 px); puha árnyék csak a fehér kártyákon; sötét fejléc és lábléc; szekciók között 96–128 px; a „Függőben” jelvény narancs.
+  - `docs/marketing-preview.html` újragenerálva (FountainDesk címmel).
+- Kipróbálva:
+  - Böngésző (T3 preview, kész build): 1440 px világos (hero, árak), sötét (bizalom, kapcsolat, lábléc); vízszintes görgetés nincs 360, 768 és 1440 px-en. A 1024 px-es átméretezés az eszközben nem futott le (a T3-ablak nem rajzolt), ezt a szélességet ebben a körben nem mértem.
+  - `docker compose run --rm ci`: zöld – `ft:i18n:check` 567 kulcs, PHPUnit 770 teszt / 4310 assertion, `vp check` (103 fájl formázva, 90 lint), Pint, PHPStan + phpat.
+- Nincs kipróbálva: a helyi `.env` `APP_NAME`-je (nem módosítottam; a helyi böngészőcímben ezért még FountainTrade áll); billentyűzetes végigjárás; kontrasztmérés eszközzel (a kiválasztott párok számolt kontrasztja 5:1 fölött).
+- Következő: Zsolt átnézi; a logó és az arculati kézikönyv érkezése után a `MarketingLogo` és a tokenek finomítása.
+
+### 2026-11-29, döntés: a nyilvános márka FountainDesk
+- A `fountaintrade.com` domain foglalt, ezért a nyilvános név **FountainDesk** (`fountaindesk.com`) lesz. A **belső projektnév marad FountainTrade**: a tár, a Composer-csomagok, a `FountainTrade\` névterek, a modulok és a belső dokumentáció nem változnak.
+- Rögzítve az `AGENTS.md` új „Névhasználat” szakaszában és a `docs/website-brief.md`-ben (a marketing oldal szövegei a FountainDesk nevet használják).
+- Kód és migráció nem változott; a felhasználói felület jelenlegi szövegei még nem tartalmaznak terméknevet, ezért átírás nem kellett.
+- Következő: a Website (marketing) szál a FountainDesk névvel dolgozik tovább; az e-mail-címek (`@fountaindesk.com`) később, a postafiók elkészültekor.
+### 2026-11-29, Claude, Website: a landing page újratervezése a tulajdonos mintája alapján
+- Kérés: Zsolt egy admin-dashboard mintát csatolt (mélyzöld oldalsáv, lime kiemelés, világosszürke háttér, nagy lekerekítésű fehér kártyák, pill-gombok); a vizuális nyelvet vettem át a landing oldalra, a minta márkáját és tartalmát nem.
+- Készült:
+  - `resources/css/app.css`: új, csak bővítő `brand-*` tokenek (`brand`, `brand-foreground`, `brand-muted`, `brand-accent`, `brand-accent-foreground`, `brand-surface`, `brand-card`, `brand-tint`) világos és sötét módra; a meglévő tokenek nem változtak, más oldal megjelenése nem változik.
+  - Lebegő, lekerekített fejléc; mélyzöld hero lime kiemeléssel (`welcome.hero.title_lead` + `title_highlight`); `ProductPreview` (példa vezérlőpult: mai forgalom, átlagos kosárérték, heti eladás–beszerzés grafikon, legutóbbi eladások) a nyugta-illusztráció helyett; fehér kártyás funkciók; árak kiemelt mélyzöld Üzlet-kártyával; bizalom egy nagy kártyában; lime árnyalatú kapcsolat-blokk; mélyzöld lábléc. Közös `SectionHeading` és `MarketingLogo`; pill-gombok a `marketing.ts`-ben.
+  - Kulcsok: 17 új (`welcome.preview.*`, `welcome.hero.title_*`, `welcome.nav.trust`), 9 törölve (`welcome.receipt.*`, `welcome.hero.title`). Az `EntryPointsTest` a két részből álló hero-címet ellenőrzi.
+  - `docs/marketing-preview.html` újragenerálva.
+- Hiba közben: a `formatDate(..., { weekday })` a `formatDate` alapértelmezett `dateStyle`-ja miatt `RangeError`-t dobott, és az előnézet nem renderelt; `dateStyle: undefined`-del javítva (böngészőben derült ki).
+- Kipróbálva:
+  - `docker compose run --rm ci`: zöld – `ft:i18n:check` 567 kulcs, PHPUnit 770 teszt / 4310 assertion, `vp check` (103 fájl formázva, 90 lint), Pint, PHPStan + phpat. Az utolsó két apró osztályváltozás (fejléc-navigáció, árbetű) után a `ci frontend` és a `ci lint` külön is zöld.
+  - Böngésző (T3 preview, kész build): 1440 px világos (minden szakasz), sötét (hero); 768 px sötét (árak); 360 px sötét (hero, előnézet). Vízszintes görgetés nincs 360, 768, 1024 és 1440 px-en. 768 px-en eredetileg 68 px-lel kilógott a fejléc: a horgonynavigáció most `lg`-től látszik; a „/ hó” törése miatt az ár `lg` alatt kisebb.
+- Nincs kipróbálva: sötét módban a bizalom és a kapcsolat szakasz; billentyűzetes végigjárás; kontrasztmérés eszközzel; a statikus előnézet közvetlen megnyitása; a GitHub `CI Gate` (a PR-en).
+- Következő: a valódi logó és az arculati kézikönyv (Zsolt később küldi): a `MarketingLogo` cseréje, a `brand-*` tokenek és a betű az arculathoz igazítva.
+
+### 2026-11-29, Claude, Website: marketing landing page a `/` útvonalon
+- Készült (`feature/website-landing`, a `docs/website-brief.md` alapján):
+  - `resources/js/pages/Welcome.vue` a starter kit bemutatója helyett; a szakaszok a `resources/js/components/marketing/` alatt: `MarketingHeader` (ugrólink a tartalomra, horgonynavigáció, nyelvválasztó, belépés / próba vagy belépve vezérlőpult), `HeroSection` + `ReceiptIllustration` (HTML/CSS nyugta-illusztráció, `role="img"` leírással), `FeatureSection` (6 funkció), `PricingSection` (Start, Üzlet, Prémium, kiegészítők, a csomagkorlátok a `PlanSeeder` értékei), `TrustSection`, `ContactSection` (`mailto:`), `MarketingFooter` (ÁSZF és adatkezelés „hamarosan” felirattal, hivatkozás nélkül).
+  - 72 új `welcome.*` kulcs a `lang/hu.json` és `lang/en.json` alatt; a már nem használt `common.register` kulcs törölve.
+  - Az árak `formatCurrency`-vel: magyar nyelven HUF, angolul EUR (Feltevés, a PR-ben kérdés). A nyugta mindkét nyelven HUF (a bizonylat devizája).
+  - A külső `rsms.me` betűtípus-hivatkozás megszűnt; csak a meglévő `@fontsource` betű, új npm-függőség nincs.
+  - `docs/marketing-preview.html`: a renderelt magyar oldal statikus másolata, beágyazott CSS-sel és betűkkel, a rendszer sötét módját követi.
+  - `EntryPointsTest`: a `/` vendégként 200, a `Welcome` komponens; a hero kulcsai `hu` és `en` alatt.
+- Kipróbálva:
+  - `docker compose run --rm ci` (a lépések külön is): Pint, `ft:i18n:check` (559 kulcs, en/hu), PHPStan + phpat 0 hiba, PHPUnit 770 teszt / 4310 assertion, `vite build`, `vp check` (101 fájl formázva, 88 fájl lint), `vue-tsc`, `deploy` (shellcheck, bats) – zöld.
+  - Böngésző (T3 preview, kész build, helyi stack): 1440, 768 és 360 px; világos és sötét mód; magyar és angol nyelv. 360 px-en a fejléc 6 px-lel kilógott: javítva (a szöveges logó 400 px alatt csak képernyőolvasónak), utána sehol nincs vízszintes görgetés. 768 px-en az árkártyák három oszlopban.
+- Nincs kipróbálva: a `docs/marketing-preview.html` közvetlen megnyitása böngészőben (a renderelt DOM-ból és a build CSS-éből készült); billentyűzetes végigjárás és képernyőolvasó; kontrasztmérés eszközzel (a színek a meglévő tokenekből, a halvány szövegek `foreground/70–80`); a GitHub `CI Gate` (a PR-en).
+- Megjegyzés: a `/` egy adatbázis-lekérdezést futtat (a megosztott feature-flag prop, `core_feature_flags`), ez nem a Welcome oldalé; a brief „adatbázis-lekérdezés nélkül” feltétele ezért nincs tesztben.
+- Következő: Zsolt átnézi a szöveget és az árak devizáját; jogi szövegek (ÁSZF, adatkezelés), valódi logó; a 2.1 (Website modul, nyelvi URL, SEO-meta).
+
+### 2026-11-29, 1.11: névnapok a dashboardon (csak magyar nyelven)
+- Készült:
+  - `Contracts\Calendar\NameDays` (`forDate(CarbonImmutable): list<string>`, `supports(string $locale)`), `Calendar\HungarianNameDays` a `modules/Core/resources/name-days/hu.php` naptárral; a `CoreServiceProvider` singletonként köti.
+  - `App\Http\Controllers\DashboardController`: a `/app` dashboard `nameDays` Inertia propja magyar nyelvnél a mai nevek listája, más nyelven `null`.
+  - `Dashboard.vue`: „Mai névnap” kártya (üres napon a „Ma nincs névnap” szöveg), `lang/hu.json` és `lang/en.json` kulcsokkal.
+  - `docs/name-days.md`: az adatforrás (froccsos/nevnapok-json, MIT, a MEK-oldal feldolgozása), a licenc, a lefedettség és a frissítés menete.
+- Az adat: 365 nap, a `02-29` szándékosan üres (a magyar naptárban nincs hozzá névnap), a `12-08` a forrás üres fő névnapja miatt a forrás teljes névlistájából `Mária`-ra állítva; csak a fő névnapok, a forrás „other” listája nélkül. A nevek helyesírásának ellenőrzése a tulajdonos feladata (a forrásból változatlanul átvéve).
+- Kipróbálva: GitHub `CI Gate` a PR-on; helyben a CI nem futott (sudo-jogosultság hiánya a gépen). Új tesztek: `HungarianNameDaysTest` (ismert napok, szökőnap, teljes éves lefedettség, nyelvi támogatás) és a `DashboardTest` két új esete (magyar prop, angol `null`).
+- Nincs kipróbálva: böngészős megjelenés (a kártya csak a `vite build` + `vue-tsc` ellenőrzésen ment át); a névnapnevek tartalmi ellenőrzése.
+- Következő: a tulajdonos átnézi a névnap-listát; Website modul (2.0 marketing oldal).
+
+### 2026-11-29, 1.10: belépési pontok – nyilvános website és `/app` ügyfélfelület
+- Készült: a dashboard és a fiók oldalai az `/app` alá kerültek, a nyilvános website a `/` maradt.
+  - `routes/web.php`: `GET /app` a dashboard (`dashboard` útvonalnév, `auth`, `verified`, `tenant`), `/dashboard` → `/app` átirányítás.
+  - `routes/settings.php`: `GET|PATCH|DELETE /app/settings/profile`, `GET /app/settings/security`, `PUT /app/settings/password`, `GET /app/settings/appearance`; a régi `/settings` → `/app/settings/profile`. Az útvonalnevek változatlanok (`profile.edit`, `profile.update`, `profile.destroy`, `security.edit`, `user-password.update`, `appearance.edit`), ezért a Wayfinder generált segédei és a tesztek név alapján továbbra is működnek.
+  - `config/fortify.php`: a belépés utáni cél `/app`; `resources/js/components/PasskeyVerify.vue` tartalék átirányítása `/app`.
+  - A fiók oldalai szándékosan a `tenant` middleware nélkül futnak: bérlőválasztás nélkül is elérhetők (a jelszó- és 2FA-kezelés nem bérlői művelet).
+- Kipróbálva: GitHub `CI Gate` (a PR-on) – lásd a PR-t; helyben a CI nem futott (sudo-jogosultság hiánya a fejlesztőgépen).
+- Új teszt: `tests/Feature/EntryPointsTest.php` (nyilvános `/`, vendég átirányítás `/app` és `/app/settings/*` alól, `/dashboard` és `/settings` átirányítás, az útvonalak `/app` előtagja).
+- Nincs kipróbálva: böngészős végigjátszás (a Wayfinder generált útvonalai a build során készülnek el); a `passkey` folyamat a `/app` alatti beállításokkal.
+- Következő: 1.11 névnapok widget, majd a Website modul (2.0 marketing oldal).
+
+### 2026-11-29, Claude (T3 Code, GLM), 1.5: regisztráció országgal és a 6. pont mezőivel, NAV-adószám előtöltés
+- Készült (`feature/1.5-registration` ág, részletek: `modules/Core/AGENTS.md`, Core `CHANGELOG.md`):
+  - Migrációk: `core_tenant_profiles` (a terv 6. pontjának vállalkozási és számlázási mezői, `tenant_id` egyedi FK) és a `users` regisztrációs oszlopai (`phone`, `timezone`, ÁSZF/adatvédelem elfogadás időbélyeggel és verzióval, hírlevél-hozzájárulás; `INSTANT`).
+  - `TenantRegistration` szerződés + `TenantRegistrationService`: ország-függő normalizálás és validáció (magyar adószám `12345678-1-23`, magyar bankszámla, statisztikai számjel; más országnál a `core_countries` `tax_id_format`/`address_format` mintái; `group_tax_number` és `statistical_code` más országnél elutasítva, `KATA` tiltva), majd egy tranzakcióban `User` + `Tenant` (ország szerinti deviza és bérlőnyelv) + `TenantProfile` + aktív tagság + `Owner` szerep; `TenantCreated` esemény; `activateSession` az egyetlen bérlőt automatikusan kiválasztja (1.4 `TenantSelector`).
+  - `TaxpayerLookup` szerződés + `NavTaxpayerLookup`: NAV Online Számla `queryTaxpayer`, technikai felhasználó a `config/services.php` `nav` kulcsból (`.env.example`, `compose.prod.yaml` kiegészítve); `found`/`not_found`/`not_configured`/`unavailable` státuszok lefordított üzenettel, a titok nem kerül naplóba vagy válaszba.
+  - `POST /register/taxpayer-lookup` vendég-útvonal (`guest`, `throttle:taxpayer-lookup` 10/perc IP-nként), `TaxpayerLookupController` + `TaxpayerLookupRequest`.
+  - Jogi verziók: `core_tenancy.legal.terms_version` / `privacy_version` (`modules/Core/config/tenancy.php`, alap `2026-11`).
+  - Fortify: `CreateNewUser` a `TenantRegistration` szerződést hívja; `RegisterResponse` a munkamenet-aktiválást végzi; `Register.vue`: ország-lépés (HU alapértelmezett, magyar-specifikus mezők elrejtése), NAV-előtöltés a végpontról, jogi elfogadás mezők.
+  - Fordítások: `core::registration` (en, hu) és `lang/{en,hu}/validation.php` új kulcsai.
+  - Tesztek: `TenantRegistrationTest` (16: magyar és `DE` regisztráció, `Tenant` + `User` + `Owner` + jogi elfogadás + automatikus bérlőválasztás, érvénytelen adatok elutasítása rekord nélkül, 2FA csak e-mail megerősítés után, profil bérlő-elkülönítés), `NavTaxpayerLookupTest` (6: kontraktus-feloldás, nem konfigurált technikai felhasználó kérés nélkül, sikeres előtöltés, nem létező adószám, hálózati hiba titok nélkül, formátum- és rate limit); a `RegistrationTest`, `RateLimitTest`, `CsrfProtectionTest`, `OwnerTwoFactorTest` bővítve.
+- Döntések, feltevések:
+  - A cégadatok `core_tenant_profiles` táblába kerültek (`tenants` bővítése helyett): a `tenants` marad a bérlőtörzs, a 6. pont mezői egy 1:1 profilban; expand migráció.
+  - A jogi elfogadás a `users`-en van (`terms_accepted_at` + `terms_version` stb.), nem külön naplótáblában; a verziók konfigurációból jönnek. `core_consent_logs` tábla (terv 6. pont, „opcionális”) nem készült.
+  - A NAV-lekérdezés végpontja vendégeknek elérhető (a regisztrációs űrlapról hívják), IP-nként 10/perc rate limittel; a 429 a szabványos rate-limit válasz.
+  - A NAV `queryTaxpayer` XML kérése/válasza a v3 API névterei alapján kézzel állított XML-lel; a valós NAV-végponttal nem próbáltuk ki, csak `Http::fake()`-kel.
+- Kipróbálva:
+  - `docker compose run --rm test` (új + módosított tesztek szűkítve): `TenantRegistrationTest` + `NavTaxpayerLookupTest` 22 teszt, 199 assertion; `RegistrationTest` + `RateLimitTest` + `CsrfProtectionTest` + `OwnerTwoFactorTest` 24 teszt, 389 assertion – zöld.
+  - Teljes helyi CI (`docker compose run --rm -T ci`): Pint, `ft:i18n:check`, PHPStan + phpat (a `RegisterResponse` redundáns `instanceof` és a `NavTaxpayerLookup` DOM-típus-jegyzet hibák javítása után 0 hiba), 700 PHP-teszt (3396 assertion), `vite build` + `vp check` + `vue-tsc`, shellcheck + 89 bats-eset – zöld. A `compat` a CI konténerből worktree miatt kimaradt.
+  - `bash scripts/ci-compat.sh` a gazdagépről (Git for Windows bash, a WSL-git a Windows worktree `.git` fájlját nem értette): az előző kiadás (`4aab88d`) füsttesztje és 655 tesztje (2898 assertion) zöld az új sémán; nincs új contract-migráció.
+  - MariaDB: `migrate:rollback --step=2` → `migrate` a két új migráción hibátlan; a friss sémáról a tesztkészlet `RefreshDatabase`-je igazolja.
+- Nincs kipróbálva:
+  - valódi NAV `queryTaxpayer` hívás (a NAV technikai felhasználó nincs konfigurálva; csak `Http::fake()`);
+  - a regisztrációs űrlap böngészős végponttól végpontig próba (Playwright nincs a CI-ben; a `Register.vue` átalakítása csak build- és típus-ellenőrzésen ment át);
+  - GitHub Actions `CI Gate` (a PR után);
+  - valódi kék-zöld telepítés az új migrációkkal.
+- Szerződésváltozás (DoD P15 kivétel): új `Contracts\Tenancy\` szerződések (`TenantRegistration`, `TaxpayerLookup`, `TaxpayerData`, `TaxpayerLookupResult`, `TaxpayerLookupStatus`) és enumok (`CompanyType`, `PaymentMethod`, `VatStatus`); új közös esemény `Events\TenantCreated`; új rate limiter `taxpayer-lookup`. A `Contracts` interfészek, a `ModuleBoundaries.php` és a `phpstan.neon` változatlan.
+- Következő: PR `CI Gate`, QA-review; a regisztrációs űrlap böngészős E2E; 1.8 Entitlements / 1.9 audit.
+
+### 2026-11-29, 1.8: Entitlements (csomagok, kiegészítők, korlátok, modul-engedélyezés)
+- Készült (részletek: `modules/Core/AGENTS.md`, `modules/Core/CHANGELOG.md`):
+  - Migráció (`2026_11_29_120000_create_core_entitlement_tables`, expand-only): `core_plans`, `core_addons`, `core_tenant_entitlements` (bérlői csomag, kiegészítők, `limit_overrides`, `feature_overrides`), `core_tenant_modules` (bérlői modul be-/kikapcsolás).
   - Modellek: `Plan`, `Addon`, `TenantEntitlement` (`BelongsToTenant`), `TenantModule` (`BelongsToTenant`).
-  - Idempotens `PlanSeeder` Ă©s `ft:plans:seed` parancs (a `deploy.expand_commands` rĂ©sze `firstOrCreate` alapon, hogy a kĂ©sĹ‘bbi admin mĂłdosĂ­tĂˇsokat ne Ă­rja felĂĽl): a 4 csomag (`start`, `business`, `premium`, rejtett `friend`) Ă©s a 2 kiegĂ©szĂ­tĹ‘ (`marketplace`, `ai`) a terv 5. pontja szerinti fix nettĂł `Money` minor unit Ăˇrakkal (`HUF`, `EUR`, `GBP`, `USD`), alapĂ©rtelmezett korlĂˇtokkal (`locations`, `registers`, `users`, `products`, `storage_mb`), kiegĂ©szĂ­tĹ‘-korlĂˇtokkal (`marketplace_channels`, `marketplace_monthly_orders`, `+3072 MB` tĂˇrhely, `ai_monthly_budget_cents`), valamint alapĂ©rtelmezett modulokkal Ă©s funkciĂłkkal.
-  - SzerzĹ‘dĂ©sek (`Contracts\Entitlements\*`, DoD P15 kivĂ©tel): `Entitlements`, `PlanRepository`, `PlanData`, `AddonData`, `PlanSlug`, `AddonSlug`, `LimitExceeded` (HTTP 403 + JSON vĂˇlasz), `PlanNotFound`, `AddonNotFound`; `MissingTenantContext::forEntitlements()`.
-  - SzolgĂˇltatĂˇs, cache Ă©s middleware: `EloquentPlanRepository`, `EntitlementService` (`hasModule`, `canUseFeature`, `limit`, `withinLimit`, `assertWithinLimit`, `enableModuleForTenant`, `disableModuleForTenant`, `resetModuleForTenant`, `assignPlanForTenant`, `setAddonsForTenant`, `setLimitOverrideForTenant`, `clearLimitOverrideForTenant`, `setFeatureOverrideForTenant`, `clearFeatureOverrideForTenant`), `EntitlementCache` (kĂ©k-zĂ¶ld-kompatibilis primitĂ­v tĂ¶mbĂ¶k `catalog:v1` Ă©s `tenant:{id}:v1` kulcsokon, meleg cache-nĂ©l 0 adatbĂˇzis-lekĂ©rdezĂ©s, modell- Ă©s szolgĂˇltatĂˇs-szintĹ± Ă©rvĂ©nytelenĂ­tĂ©s), `entitlement:` (`EnsureEntitled`) route-middleware (tiltottnĂˇl 403, kontextus nĂ©lkĂĽl 404, a `feature:` flagektĹ‘l elkĂĽlĂ¶nĂ­tve), `core::entitlements` (`en`, `hu`) fordĂ­tĂˇsok.
-  - EsemĂ©nyek: `Events\PlanChanged`, `Events\TenantModuleEntitlementChanged`, `Events\TenantEntitlementOverridden` (`toAuditContext()`).
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm ci`: minden futtatott lĂ©pĂ©s zĂ¶ld (Pint 359 fĂˇjl; `ft:i18n:check` 374 kulcs `[en, hu]`; PHPStan + phpat 0 hiba; PHPUnit 676 teszt, 3082 assertion; `vite build`, `vp check` 87/75 fĂˇjl, `vue-tsc`; `shellcheck`, 89 bats-eset; a `compat` worktree miatt kimaradt).
-  - `scripts/ci-compat.sh` (Git Bash-sel a gazdagĂ©prĹ‘l): az elĹ‘zĹ‘ kiadĂˇs (`d522c0a`) fĂĽsttesztje (5/5) Ă©s 655 tesztje (2898 assertion) zĂ¶ld az Ăşj sĂ©mĂˇn.
-  - MariaDB migrĂˇciĂłs prĂłba (`migrate:fresh` â†’ `migrate:rollback --step=1` â†’ `migrate` â†’ `ft:plans:seed`): hibĂˇtlan.
-  - Ăšj tesztek (19 teszt, 181 assertion): `PlanAndAddonTest`, `TenantEntitlementIsolationTest` (HTTP, `BelongsToTenant`, `queue:work`), `EntitlementLimitsTest` (`limit - 1`, `limit`, `limit + 1`, admin felĂĽlbĂ­rĂˇlĂˇs, `null` korlĂˇtlan, csomag nĂ©lkĂĽl 0), `EntitlementMiddlewareTest` (403/200/404, `feature:` + `entitlement:` egyĂĽtt, JSON 403), `EntitlementCacheTest` (meleg cache 0 lekĂ©rdezĂ©s, kĂ©t szĂ­n kĂ¶zĂ¶tti Ă©rvĂ©nytelenĂ­tĂ©s).
-- Nincs kiprĂłbĂˇlva:
+  - Idempotens `PlanSeeder` és `ft:plans:seed` parancs (a `deploy.expand_commands` része `firstOrCreate` alapon, hogy a későbbi admin módosításokat ne írja felül): a 4 csomag (`start`, `business`, `premium`, rejtett `friend`) és a 2 kiegészítő (`marketplace`, `ai`) a terv 5. pontja szerinti fix nettó `Money` minor unit árakkal (`HUF`, `EUR`, `GBP`, `USD`), alapértelmezett korlátokkal (`locations`, `registers`, `users`, `products`, `storage_mb`), kiegészítő-korlátokkal (`marketplace_channels`, `marketplace_monthly_orders`, `+3072 MB` tárhely, `ai_monthly_budget_cents`), valamint alapértelmezett modulokkal és funkciókkal.
+  - Szerződések (`Contracts\Entitlements\*`, DoD P15 kivétel): `Entitlements`, `PlanRepository`, `PlanData`, `AddonData`, `PlanSlug`, `AddonSlug`, `LimitExceeded` (HTTP 403 + JSON válasz), `PlanNotFound`, `AddonNotFound`; `MissingTenantContext::forEntitlements()`.
+  - Szolgáltatás, cache és middleware: `EloquentPlanRepository`, `EntitlementService` (`hasModule`, `canUseFeature`, `limit`, `withinLimit`, `assertWithinLimit`, `enableModuleForTenant`, `disableModuleForTenant`, `resetModuleForTenant`, `assignPlanForTenant`, `setAddonsForTenant`, `setLimitOverrideForTenant`, `clearLimitOverrideForTenant`, `setFeatureOverrideForTenant`, `clearFeatureOverrideForTenant`), `EntitlementCache` (kék-zöld-kompatibilis primitív tömbök `catalog:v1` és `tenant:{id}:v1` kulcsokon, meleg cache-nél 0 adatbázis-lekérdezés, modell- és szolgáltatás-szintű érvénytelenítés), `entitlement:` (`EnsureEntitled`) route-middleware (tiltottnál 403, kontextus nélkül 404, a `feature:` flagektől elkülönítve), `core::entitlements` (`en`, `hu`) fordítások.
+  - Események: `Events\PlanChanged`, `Events\TenantModuleEntitlementChanged`, `Events\TenantEntitlementOverridden` (`toAuditContext()`).
+- Kipróbálva:
+  - `docker compose run --rm ci`: minden futtatott lépés zöld (Pint 359 fájl; `ft:i18n:check` 374 kulcs `[en, hu]`; PHPStan + phpat 0 hiba; PHPUnit 676 teszt, 3082 assertion; `vite build`, `vp check` 87/75 fájl, `vue-tsc`; `shellcheck`, 89 bats-eset; a `compat` worktree miatt kimaradt).
+  - `scripts/ci-compat.sh` (Git Bash-sel a gazdagépről): az előző kiadás (`d522c0a`) füsttesztje (5/5) és 655 tesztje (2898 assertion) zöld az új sémán.
+  - MariaDB migrációs próba (`migrate:fresh` → `migrate:rollback --step=1` → `migrate` → `ft:plans:seed`): hibátlan.
+  - Új tesztek (19 teszt, 181 assertion): `PlanAndAddonTest`, `TenantEntitlementIsolationTest` (HTTP, `BelongsToTenant`, `queue:work`), `EntitlementLimitsTest` (`limit - 1`, `limit`, `limit + 1`, admin felülbírálás, `null` korlátlan, csomag nélkül 0), `EntitlementMiddlewareTest` (403/200/404, `feature:` + `entitlement:` együtt, JSON 403), `EntitlementCacheTest` (meleg cache 0 lekérdezés, két szín közötti érvénytelenítés).
+- Nincs kipróbálva:
   - a GitHub Actions `CI Gate` a PR-en;
-  - valĂłdi kĂ©t kĂĽlĂ¶n Docker-kontĂ©ner kĂ¶zĂ¶tti Redis-cache egyĂĽttes futtatĂˇsa (tesztben `array` cache kĂ©t `EntitlementService` pĂ©ldĂˇnnyal szimulĂˇlva);
-  - a `CustomRoleService` / `TenantRoleController` `core.custom-roles` ellenĹ‘rzĂ©sĂ©hez kĂ¶tĂ©se (a regisztrĂˇciĂłkori alapcsomag-kiosztĂˇs, 1.5 utĂˇn kĂ¶vetkezik).
-- KĂ¶vetkezĹ‘: PR `CI Gate`, 1.4/1.5/1.9/2.3 kapcsolĂłdĂł feladatok.
+  - valódi két külön Docker-konténer közötti Redis-cache együttes futtatása (tesztben `array` cache két `EntitlementService` példánnyal szimulálva);
+  - a `CustomRoleService` / `TenantRoleController` `core.custom-roles` ellenőrzéséhez kötése (a regisztrációkori alapcsomag-kiosztás, 1.5 után következik).
+- Következő: PR `CI Gate`, 1.4/1.5/1.9/2.3 kapcsolódó feladatok.
 
-### 2026-11-29, Claude, 1.4: bĂ©rlĹ‘vĂˇlasztĂˇs belĂ©pĂ©s utĂˇn, tĂ¶bb bĂ©rlĹ‘s felhasznĂˇlĂł
-- KĂ©szĂĽlt (rĂ©szletek: `ft-tenancy` skill â€žBĂ©rlĹ‘vĂˇlasztĂˇsâ€ť, `modules/Core/AGENTS.md`):
-  - `TenantSelector` + `ResolveSelectedTenant` (`web` csoport, a prioritĂˇsi listĂˇban a `StartSession` utĂˇn, Ă­gy a `feature:`, az `auth` Ă©s a route-modellkĂ¶tĂ©s elĹ‘tt): a munkamenet `core.tenant` kulcsa (bĂ©rlĹ‘ + vĂˇlasztĂˇsonkĂ©nt Ăşj kulcs); minden kĂ©rĂ©snĂ©l ĂşjraellenĹ‘rzĂ¶tt aktĂ­v tagsĂˇg Ă©s bĂ©rlĹ‘-Ăˇllapot (`active`/`trial`, nem tĂ¶rĂ¶lt); Ă©rvĂ©nytelennĂ©l tĂ¶rlĂ©s, egyetlen vĂˇlaszthatĂł bĂ©rlĹ‘nĂ©l automatikus vĂˇlasztĂˇs. BelĂ©pĂ©skor (`Login`) a vĂˇlasztĂˇs tĂ¶rlĹ‘dik.
-  - `tenant` route-middleware (`EnsureTenantIsSelected`) a `dashboard` Ă©s minden `/app/*` Core-Ăştvonal (meghĂ­vĂłk, tagok, szerepkĂ¶rĂ¶k, bĂ©rlĹ‘beĂˇllĂ­tĂˇs) elĹ‘tt: vĂˇlasztĂˇs nĂ©lkĂĽl a vĂˇlasztĂłoldal (JSON: 409), a rĂ©gi lap kulcsĂˇval Ă­rĂˇs vagy rĂ©szleges ĂşjratĂ¶ltĂ©s 409 (Inertia: `X-Inertia-Location` teljes ĂşjratĂ¶ltĂ©s, sajĂˇt origin `Referer` vagy dashboard, hibaĂĽzenettel).
-  - `GET /app/tenants` (`core/SelectTenant.vue`: lista, â€žJelenlegiâ€ť Ă©s â€žLegutĂłbb hasznĂˇltâ€ť jelĂ¶lĂ©s, 0 bĂ©rlĹ‘nĂ©l ĂĽres Ăˇllapot a meghĂ­vĂłlink emlĂ­tĂ©sĂ©vel), `POST /app/tenants/{tenant}/switch` (`throttle:tenant-switch` 10/perc; nem tag, felfĂĽggesztett tagsĂˇg vagy bĂ©rlĹ‘, tĂ¶rĂ¶lt vagy nem lĂ©tezĹ‘ bĂ©rlĹ‘: egyforma 404; siker: `session()->regenerate()`, Ăşj CSRF-token, Ăşj kulcs, `last_selected_at`, `TenantSwitched`, toast az Ăşj bĂ©rlĹ‘ nyelvĂ©n, `intended` vagy dashboard).
-  - Frontend: `TenantSwitcher.vue` a sidebar fejlĂ©cĂ©ben, `lib/tenantSelection.ts` (`http.onRequest`: `X-Tenant-Selection` fejlĂ©c a `tenancy.selection` propbĂłl), `tenancy` shared prop (Core: `Inertia::share`).
-  - `RequireOwnerTwoFactor`: csak a kivĂˇlasztott bĂ©rlĹ‘ tulajdonosi szerepe szĂˇmĂ­t; a vĂˇlasztĂłoldal Ă©s a vĂˇltĂˇs 2FA nĂ©lkĂĽl is elĂ©rhetĹ‘. A `TenantPermissionResolver::tenantsWhereUserHas()` megszĹ±nt.
-  - `Events\TenantSwitched` (`toAuditContext()`), migrĂˇciĂł `2026_11_29_120000_add_last_selected_at_to_core_tenant_user_table` (expand, `INSTANT`), `core::tenancy` fordĂ­tĂˇsok (en, hu, tegezĹ‘, â€žmunkaterĂĽletâ€ť).
-  - Skillek: `ft-tenancy`, `ft-permissions` (2FA), `ft-security` (limiter-tĂˇbla). A teszt-segĂ©d `actAsTenant()` a munkamenet-vĂˇlasztĂˇst is beĂˇllĂ­tja.
-- DĂ¶ntĂ©sek:
-  - TĂ¶bb lap: kliens-fejlĂ©c a vĂˇlasztĂˇs vĂ©letlen kulcsĂˇval (nem a `tenant_id`-vel); csak Ă­rĂˇs (nem biztonsĂˇgos metĂłdus) Ă©s rĂ©szleges Inertia-ĂşjratĂ¶ltĂ©s esik ellenĹ‘rzĂ©s alĂˇ, mert a teljes GET a vĂˇlaszban Ăşgyis az Ăşj bĂ©rlĹ‘ propjait Ă©s kulcsĂˇt adja (a rĂ©gi lap navigĂˇciĂłkor ĂˇtĂˇll; bĂ¶ngĂ©szĹ‘ben kiprĂłbĂˇlva). JSON-ĂĽgyfĂ©l fejlĂ©c nĂ©lkĂĽl nem ellenĹ‘rzĂ¶tt. Az automatikus ĂşjravĂˇlasztĂˇs (megszĹ±nt tagsĂˇg utĂˇn) nem generĂˇl Ăşj munkamenet-azonosĂ­tĂłt, mert a kĂ©rĂ©s kĂ¶zben (a CSRF-ellenĹ‘rzĂ©s elĹ‘tt) tĂ¶rtĂ©nik; a rĂ©gi kulcsĂş Ă­rĂˇst ekkor is a 409 ĂˇllĂ­tja meg (teszt).
-  - 0 bĂ©rlĹ‘: tĂˇjĂ©koztatĂł ĂĽres Ăˇllapot, nem listĂˇzunk fĂĽggĹ‘ meghĂ­vĂłkat (az csak a `TenantScope` megkerĂĽlĂ©sĂ©vel Ă©s a token nĂ©lkĂĽli elfogadĂˇssal menne).
-  - LegutĂłbb hasznĂˇlt bĂ©rlĹ‘: csak sorrend Ă©s jelĂ¶lĂ©s a vĂˇlasztĂłban; tĂ¶bb bĂ©rlĹ‘nĂ©l nincs automatikus vĂˇlasztĂˇs (a feladat â€žtĂ¶bb â†’ vĂˇlasztĂłoldalâ€ť szabĂˇlya).
-  - A bĂ©rlĹ‘vĂˇlasztĂˇs nincs flag mĂ¶gĂ¶tt: a belĂ©pĂ©s utĂˇni hasznĂˇlat elĹ‘feltĂ©tele, flaggel kikapcsolva a tĂ¶bb bĂ©rlĹ‘s felhasznĂˇlĂł nem jutna be. Ha Zsolt flaget kĂ©r, a `tenant` middleware mĂ¶gĂ© tehetĹ‘.
-  - A `core.invitations`, `core.members`, `core.tenant-settings` flag alapbĂłl ki marad. A `core.invitations` felĂĽlete kĂ©sz, Ă©s most mĂˇr a kivĂˇlasztott bĂ©rlĹ‘ben fut: **a bekapcsolĂˇsĂˇrĂłl Zsolt dĂ¶nt** (a PR-ben kĂ©rdĂ©s).
-  - FelfĂĽggesztett bĂ©rlĹ‘ nem vĂˇlaszthatĂł (a terv nem mondja meg; FeltevĂ©s a PR-ben).
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm -T ci`: Pint 338 fĂˇjl; `ft:i18n:check` 386 kulcs; PHPStan + phpat 0 hiba; 673 PHP-teszt, 3155 assertion; `vite build`. A `vp check` elsĹ‘ futĂˇsa 2 Vue-fĂˇjl formĂˇzĂˇsĂˇt kifogĂˇsolta; `vp check --fix` utĂˇn a `ci frontend` (vite build, vp check 79 fĂˇjl, vue-tsc) Ă©s a `ci deploy` (shellcheck, 89 bats-eset) kĂĽlĂ¶n zĂ¶ld. (A `compat` a worktree miatt kimarad, kĂĽlĂ¶n futott.)
-  - `bash scripts/ci-compat.sh` a gazdagĂ©prĹ‘l: az elĹ‘zĹ‘ kiadĂˇs (`8c3e8c2`) fĂĽsttesztje Ă©s 539 tesztje (2429 assertion) zĂ¶ld az Ăşj sĂ©mĂˇn; nincs Ăşj contract-migrĂˇciĂł.
-  - MariaDB (fejlesztĹ‘i): `migrate` â†’ `migrate:rollback --step=1` â†’ `migrate` hibĂˇtlan.
-  - Ăšj tesztek: `TenantSelectionTest` (13: 0/1/2 bĂ©rlĹ‘ belĂ©pĂ©s utĂˇn, belĂ©pĂ©s tĂ¶rli a vĂˇlasztĂˇst, vĂˇltĂˇs adat/jogosultsĂˇg/propok/nyelv/spatie csapat/session- Ă©s CSRF-csere, idegen-felfĂĽggesztett-tĂ¶rĂ¶lt-nem lĂ©tezĹ‘ bĂ©rlĹ‘ egyforma 404, `tenant_id` a kĂ©rĂ©sben hatĂˇstalan, tagsĂˇg megszĹ±nĂ©se, egy maradt bĂ©rlĹ‘ automatikusan, felfĂĽggesztett bĂ©rlĹ‘, tĂ¶bb lap 409, sorfeladat a kĂĽldĹ‘ bĂ©rlĹ‘jĂ©ben, vendĂ©g), `OwnerTwoFactorTest` (2FA a kivĂˇlasztott bĂ©rlĹ‘re), `RateLimitTest` (`tenant-switch`), `DashboardTest`; a rĂ©gi, kĂ©rĂ©sen kĂ­vĂĽli kontextusra Ă©pĂĽlĹ‘ tesztek a munkamenet-vĂˇlasztĂˇsra ĂˇllĂ­tva.
-  - EllenprĂłba: a tĂ¶bb lapos ellenĹ‘rzĂ©s kikapcsolĂˇsĂˇra 2, a tagsĂˇg-ĂşjraellenĹ‘rzĂ©s kikapcsolĂˇsĂˇra 5 teszt elbukott.
-  - BĂ¶ngĂ©szĹ‘ (T3 preview, kĂ©sz build, a worktree stackje, kĂ©t bĂ©rlĹ‘s felhasznĂˇlĂł): belĂ©pĂ©s â†’ vĂˇlasztĂłoldal (kĂ©t bĂ©rlĹ‘) â†’ Alpha â†’ dashboard magyarul, sidebarban â€žAlpha Boltâ€ť; sidebar-vĂˇltĂł â†’ Beta (angol felĂĽlet); mĂˇsodik lapon vĂˇltĂˇs BetĂˇra, az elsĹ‘ (Alpha) lapon navigĂˇciĂł utĂˇn Beta jelenik meg. Itt derĂĽlt ki, hogy a vĂˇltĂˇs toastja a rĂ©gi nyelven jĂ¶tt: javĂ­tva, teszttel.
-- Nincs kiprĂłbĂˇlva:
-  - bĂ¶ngĂ©szĹ‘ben a rĂ©gi lapbĂłl indĂ­tott Ă­rĂˇs (a flagek kikapcsolva, Ă­rĂˇsi felĂĽlet nincs); csak HTTP-tesztben (409 + `X-Inertia-Location`);
-  - a 0 bĂ©rlĹ‘s ĂĽres Ăˇllapot Ă©s a â€žLegutĂłbb hasznĂˇltâ€ť jelĂ¶lĂ©s bĂ¶ngĂ©szĹ‘ben (HTTP/Inertia-tesztben igen);
-  - Playwright (nincs a CI-ben), mobil nĂ©zet, Ă¶sszecsukott sidebar;
-  - valĂłdi kĂ©k-zĂ¶ld telepĂ­tĂ©s az Ăşj migrĂˇciĂłval; Octane (nem hasznĂˇljuk).
-- SzerzĹ‘dĂ©svĂˇltozĂˇs (DoD P15 kivĂ©tel): Ăşj kĂ¶zĂ¶s esemĂ©ny `Events\TenantSwitched`; Ăşj route-middleware alias `tenant`; a `web` csoport Ăşj middleware-e (`ResolveSelectedTenant`); Ăşj Inertia shared prop `tenancy`; `TenantPermissionResolver::tenantsWhereUserHas()` tĂ¶rĂ¶lve (nem a `Contracts` rĂ©sze). A `Contracts` interfĂ©szek, a `ModuleBoundaries.php` Ă©s a `phpstan.neon` vĂˇltozatlan.
-- KĂ¶vetkezĹ‘: `CI Gate`, QA-review; Zsolt dĂ¶ntĂ©se a `core.invitations` bekapcsolĂˇsĂˇrĂłl; a tag- Ă©s beĂˇllĂ­tĂˇs-felĂĽlet; 1.5 regisztrĂˇciĂł.
+### 2026-11-29, Claude, 1.4: bérlőválasztás belépés után, több bérlős felhasználó
+- Készült (részletek: `ft-tenancy` skill „Bérlőválasztás”, `modules/Core/AGENTS.md`):
+  - `TenantSelector` + `ResolveSelectedTenant` (`web` csoport, a prioritási listában a `StartSession` után, így a `feature:`, az `auth` és a route-modellkötés előtt): a munkamenet `core.tenant` kulcsa (bérlő + választásonként új kulcs); minden kérésnél újraellenőrzött aktív tagság és bérlő-állapot (`active`/`trial`, nem törölt); érvénytelennél törlés, egyetlen választható bérlőnél automatikus választás. Belépéskor (`Login`) a választás törlődik.
+  - `tenant` route-middleware (`EnsureTenantIsSelected`) a `dashboard` és minden `/app/*` Core-útvonal (meghívók, tagok, szerepkörök, bérlőbeállítás) előtt: választás nélkül a választóoldal (JSON: 409), a régi lap kulcsával írás vagy részleges újratöltés 409 (Inertia: `X-Inertia-Location` teljes újratöltés, saját origin `Referer` vagy dashboard, hibaüzenettel).
+  - `GET /app/tenants` (`core/SelectTenant.vue`: lista, „Jelenlegi” és „Legutóbb használt” jelölés, 0 bérlőnél üres állapot a meghívólink említésével), `POST /app/tenants/{tenant}/switch` (`throttle:tenant-switch` 10/perc; nem tag, felfüggesztett tagság vagy bérlő, törölt vagy nem létező bérlő: egyforma 404; siker: `session()->regenerate()`, új CSRF-token, új kulcs, `last_selected_at`, `TenantSwitched`, toast az új bérlő nyelvén, `intended` vagy dashboard).
+  - Frontend: `TenantSwitcher.vue` a sidebar fejlécében, `lib/tenantSelection.ts` (`http.onRequest`: `X-Tenant-Selection` fejléc a `tenancy.selection` propból), `tenancy` shared prop (Core: `Inertia::share`).
+  - `RequireOwnerTwoFactor`: csak a kiválasztott bérlő tulajdonosi szerepe számít; a választóoldal és a váltás 2FA nélkül is elérhető. A `TenantPermissionResolver::tenantsWhereUserHas()` megszűnt.
+  - `Events\TenantSwitched` (`toAuditContext()`), migráció `2026_11_29_120000_add_last_selected_at_to_core_tenant_user_table` (expand, `INSTANT`), `core::tenancy` fordítások (en, hu, tegező, „munkaterület”).
+  - Skillek: `ft-tenancy`, `ft-permissions` (2FA), `ft-security` (limiter-tábla). A teszt-segéd `actAsTenant()` a munkamenet-választást is beállítja.
+- Döntések:
+  - Több lap: kliens-fejléc a választás véletlen kulcsával (nem a `tenant_id`-vel); csak írás (nem biztonságos metódus) és részleges Inertia-újratöltés esik ellenőrzés alá, mert a teljes GET a válaszban úgyis az új bérlő propjait és kulcsát adja (a régi lap navigációkor átáll; böngészőben kipróbálva). JSON-ügyfél fejléc nélkül nem ellenőrzött. Az automatikus újraválasztás (megszűnt tagság után) nem generál új munkamenet-azonosítót, mert a kérés közben (a CSRF-ellenőrzés előtt) történik; a régi kulcsú írást ekkor is a 409 állítja meg (teszt).
+  - 0 bérlő: tájékoztató üres állapot, nem listázunk függő meghívókat (az csak a `TenantScope` megkerülésével és a token nélküli elfogadással menne).
+  - Legutóbb használt bérlő: csak sorrend és jelölés a választóban; több bérlőnél nincs automatikus választás (a feladat „több → választóoldal” szabálya).
+  - A bérlőválasztás nincs flag mögött: a belépés utáni használat előfeltétele, flaggel kikapcsolva a több bérlős felhasználó nem jutna be. Ha Zsolt flaget kér, a `tenant` middleware mögé tehető.
+  - A `core.invitations`, `core.members`, `core.tenant-settings` flag alapból ki marad. A `core.invitations` felülete kész, és most már a kiválasztott bérlőben fut: **a bekapcsolásáról Zsolt dönt** (a PR-ben kérdés).
+  - Felfüggesztett bérlő nem választható (a terv nem mondja meg; Feltevés a PR-ben).
+- Kipróbálva:
+  - `docker compose run --rm -T ci`: Pint 338 fájl; `ft:i18n:check` 386 kulcs; PHPStan + phpat 0 hiba; 673 PHP-teszt, 3155 assertion; `vite build`. A `vp check` első futása 2 Vue-fájl formázását kifogásolta; `vp check --fix` után a `ci frontend` (vite build, vp check 79 fájl, vue-tsc) és a `ci deploy` (shellcheck, 89 bats-eset) külön zöld. (A `compat` a worktree miatt kimarad, külön futott.)
+  - `bash scripts/ci-compat.sh` a gazdagépről: az előző kiadás (`8c3e8c2`) füsttesztje és 539 tesztje (2429 assertion) zöld az új sémán; nincs új contract-migráció.
+  - MariaDB (fejlesztői): `migrate` → `migrate:rollback --step=1` → `migrate` hibátlan.
+  - Új tesztek: `TenantSelectionTest` (13: 0/1/2 bérlő belépés után, belépés törli a választást, váltás adat/jogosultság/propok/nyelv/spatie csapat/session- és CSRF-csere, idegen-felfüggesztett-törölt-nem létező bérlő egyforma 404, `tenant_id` a kérésben hatástalan, tagság megszűnése, egy maradt bérlő automatikusan, felfüggesztett bérlő, több lap 409, sorfeladat a küldő bérlőjében, vendég), `OwnerTwoFactorTest` (2FA a kiválasztott bérlőre), `RateLimitTest` (`tenant-switch`), `DashboardTest`; a régi, kérésen kívüli kontextusra épülő tesztek a munkamenet-választásra állítva.
+  - Ellenpróba: a több lapos ellenőrzés kikapcsolására 2, a tagság-újraellenőrzés kikapcsolására 5 teszt elbukott.
+  - Böngésző (T3 preview, kész build, a worktree stackje, két bérlős felhasználó): belépés → választóoldal (két bérlő) → Alpha → dashboard magyarul, sidebarban „Alpha Bolt”; sidebar-váltó → Beta (angol felület); második lapon váltás Betára, az első (Alpha) lapon navigáció után Beta jelenik meg. Itt derült ki, hogy a váltás toastja a régi nyelven jött: javítva, teszttel.
+- Nincs kipróbálva:
+  - böngészőben a régi lapból indított írás (a flagek kikapcsolva, írási felület nincs); csak HTTP-tesztben (409 + `X-Inertia-Location`);
+  - a 0 bérlős üres állapot és a „Legutóbb használt” jelölés böngészőben (HTTP/Inertia-tesztben igen);
+  - Playwright (nincs a CI-ben), mobil nézet, összecsukott sidebar;
+  - valódi kék-zöld telepítés az új migrációval; Octane (nem használjuk).
+- Szerződésváltozás (DoD P15 kivétel): új közös esemény `Events\TenantSwitched`; új route-middleware alias `tenant`; a `web` csoport új middleware-e (`ResolveSelectedTenant`); új Inertia shared prop `tenancy`; `TenantPermissionResolver::tenantsWhereUserHas()` törölve (nem a `Contracts` része). A `Contracts` interfészek, a `ModuleBoundaries.php` és a `phpstan.neon` változatlan.
+- Következő: `CI Gate`, QA-review; Zsolt döntése a `core.invitations` bekapcsolásáról; a tag- és beállítás-felület; 1.5 regisztráció.
 
-### 2026-11-29, Claude, SzerepkĂ¶r-ellenĹ‘rzĹ‘listĂˇk (.ai/roles/)
-- ForrĂˇs: `msitarzewski/agency-agents` (MIT licenc) kivĂˇlasztott szerepkĂ¶rei, a FountainTrade 2.0 szabĂˇlyaira (PHP 8.5, Laravel 13, Vue 3 + Inertia 3, MariaDB 12.3, `declare(strict_types=1)`, kommenttilalom, AI-hivatkozĂˇs tilalma, DoD, `ft-*` skillek elsĹ‘bbsĂ©ge) szabva.
-- KĂ©szĂĽlt:
-  - `.ai/roles/README.md`: forrĂˇs- Ă©s MIT licenc-megjelĂ¶lĂ©s, szerepkĂ¶r-mutatĂł, valamint az elsĹ‘bbsĂ©gi sorrend rĂ¶gzĂ­tĂ©se (`AGENTS.md` â†’ `docs/definition-of-done.md` â†’ `.ai/skills/ft-*` â†’ `.ai/roles/`).
-  - 15 magyar nyelvĹ± szerepkĂ¶r-fĂˇjl a `.ai/roles/` alatt:
-    - FejlesztĂ©s & ArchitektĂşra: `backend-architect.md`, `database-reliability.md`, `frontend-developer.md`, `i18n-engineer.md`, `identity-access.md`, `payments-billing.md`, `pdf-engine.md`, `ai-engineer.md`.
-    - BiztonsĂˇg & QA: `appsec-ai-auditor.md`, `secrets-credential.md`, `data-privacy-gdpr.md`, `reality-checker-qa.md`, `performance-benchmarker.md`.
+### 2026-11-29, Claude, Szerepkör-ellenőrzőlisták (.ai/roles/)
+- Forrás: `msitarzewski/agency-agents` (MIT licenc) kiválasztott szerepkörei, a FountainTrade 2.0 szabályaira (PHP 8.5, Laravel 13, Vue 3 + Inertia 3, MariaDB 12.3, `declare(strict_types=1)`, kommenttilalom, AI-hivatkozás tilalma, DoD, `ft-*` skillek elsőbbsége) szabva.
+- Készült:
+  - `.ai/roles/README.md`: forrás- és MIT licenc-megjelölés, szerepkör-mutató, valamint az elsőbbségi sorrend rögzítése (`AGENTS.md` → `docs/definition-of-done.md` → `.ai/skills/ft-*` → `.ai/roles/`).
+  - 15 magyar nyelvű szerepkör-fájl a `.ai/roles/` alatt:
+    - Fejlesztés & Architektúra: `backend-architect.md`, `database-reliability.md`, `frontend-developer.md`, `i18n-engineer.md`, `identity-access.md`, `payments-billing.md`, `pdf-engine.md`, `ai-engineer.md`.
+    - Biztonság & QA: `appsec-ai-auditor.md`, `secrets-credential.md`, `data-privacy-gdpr.md`, `reality-checker-qa.md`, `performance-benchmarker.md`.
     - Design & Website (2. szakasz): `ui-finish-gate.md`, `seo-content.md`.
-  - `AGENTS.md`: rĂ¶vid hivatkozĂˇs a `.ai/roles/` mappĂˇra a szerkezeti listĂˇban Ă©s a skillek utĂˇn (a fĂˇjlmĂ©ret 32 619 bĂˇjt maradt, a 32 KiB-os Codex-korlĂˇt alatt).
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm -T boost`: `Boost guidelines and skills updated successfully.` (a `.ai/roles/` Ă©s `AGENTS.md` szerkesztĂ©se utĂˇn, verziĂłzott fĂˇjl nem mĂłdosult).
-  - `docker compose run --rm -T ci` (a `.ai/roles/` Ă©s `AGENTS.md` szerkesztĂ©se utĂˇn): Pint 328 fĂˇjl, `ft:i18n:check` 371 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit 655 teszt (2898 assertion), `vite build`, `vp check` (87/75 fĂˇjl), `vue-tsc`, shellcheck + 89 bats-eset mind zĂ¶ld; a `compat` lĂ©pĂ©s worktree miatt kimaradt.
-- Nincs kiprĂłbĂˇlva:
-  - `scripts/ci-compat.sh` futtatĂˇsa a gazdagĂ©prĹ‘l (migrĂˇciĂł nem vĂˇltozott);
-  - a szerepkĂ¶r-ellenĹ‘rzĹ‘listĂˇk Ă©les hasznĂˇlata futĂł modul-PR vagy Codex-munkamenet sorĂˇn (Ă­gy a 32 KiB-os `AGENTS.md` hatĂˇr viselkedĂ©se futĂł Codexszel tovĂˇbbra sem prĂłbĂˇlt).
-- KĂ¶vetkezĹ‘: a PR `CI Gate` ellenĹ‘rzĂ©sĂ©nek megvĂˇrĂˇsa Ă©s a szerepkĂ¶r-listĂˇk hasznĂˇlata a kĂ¶vetkezĹ‘ fejlesztĂ©si/QA kĂ¶rĂ¶kben.
+  - `AGENTS.md`: rövid hivatkozás a `.ai/roles/` mappára a szerkezeti listában és a skillek után (a fájlméret 32 619 bájt maradt, a 32 KiB-os Codex-korlát alatt).
+- Kipróbálva:
+  - `docker compose run --rm -T boost`: `Boost guidelines and skills updated successfully.` (a `.ai/roles/` és `AGENTS.md` szerkesztése után, verziózott fájl nem módosult).
+  - `docker compose run --rm -T ci` (a `.ai/roles/` és `AGENTS.md` szerkesztése után): Pint 328 fájl, `ft:i18n:check` 371 kulcs (en, hu), PHPStan + phpat 0 hiba, PHPUnit 655 teszt (2898 assertion), `vite build`, `vp check` (87/75 fájl), `vue-tsc`, shellcheck + 89 bats-eset mind zöld; a `compat` lépés worktree miatt kimaradt.
+- Nincs kipróbálva:
+  - `scripts/ci-compat.sh` futtatása a gazdagépről (migráció nem változott);
+  - a szerepkör-ellenőrzőlisták éles használata futó modul-PR vagy Codex-munkamenet során (így a 32 KiB-os `AGENTS.md` határ viselkedése futó Codexszel továbbra sem próbált).
+- Következő: a PR `CI Gate` ellenőrzésének megvárása és a szerepkör-listák használata a következő fejlesztési/QA körökben.
 
-### 2026-11-29, Claude, 1.3 QA-review javĂ­tĂˇsok (PR #18)
-- ForrĂˇs: a QA-review (OpenCode DeepSeek) Ă¶t pontja; kritikus hiba nem volt.
-- KĂ©szĂĽlt:
-  1. **JogosultsĂˇg megszĂĽntetĂ©se a contract-szabĂˇly szerint.** A `module.json` jogosultsĂˇg-definĂ­ciĂłja `unused_since` mezĹ‘t kaphat (`ModulePermission::$unusedSince`, `isRetired()`).
-     - A jelĂ¶lt jogosultsĂˇgot a `ft:permissions:sync` nem hozza lĂ©tre Ă©s nem osztja ki, a `TenantPermissions` nem ismeri, Ă©s a mĂˇtrixbĂłl is kikerĂĽl.
-     - Ăšj `ft:permissions:prune` (`--installed`, `--rollback-target`, illetve Ă©les kĂ¶rnyezeten kĂ­vĂĽl `--all`): csak azt a jelĂ¶lt jogosultsĂˇgot tĂ¶rli, amelyre a `ContractPolicy` (`release-manifest.json`, N+2 ablak) `due`-t ad. A tĂ¶bbit megtartja Ă©s kiĂ­rja; a jelĂ¶letlen, mĂˇr nem deklarĂˇlt jogosultsĂˇgot soha nem tĂ¶rli, csak jelzi.
-     - A `ft:migrate --contract` a `deploy.contract_commands` lĂ©pĂ©sekĂ©nt ugyanazokkal a verziĂłkkal futtatja (a Core veszi fel), `--check` mĂłdban nem.
-     - A `ft:permissions:sync --prune/--force` megszĹ±nt. A rendszer-szerep alapkiosztĂˇsĂˇt a prune nem szĹ±kĂ­ti: szĹ±kĂ­tĂ©shez Ăşj kulcs kell, a rĂ©git jelĂ¶lni kell (`ft-permissions`).
-  2. MeghĂ­vĂł elfogadĂˇsakor ĂşjraellenĹ‘rzĂ©s: a meghĂ­vĂł mĂ©g aktĂ­v tag-e, Ă©s a szerep minden jogosultsĂˇga mĂ©g az Ă¶vĂ©-e. Ha nem, 410 a `core::invitations.errors.inviter_no_longer_allowed` ĂĽzenettel (en, hu); a tranzakciĂł visszagĂ¶rdĂĽl, felhasznĂˇlĂł Ă©s tagsĂˇg nem jĂ¶n lĂ©tre.
-  3. A `PermissionCatalog` szemantikai ellenĹ‘rzĂ©se a Core bootjĂˇban fut (`CoreServiceProvider::bootPermissions`): hibĂˇs alapkiosztĂˇssal az alkalmazĂˇs nem indul el. KĂ¶ltsĂ©g: a mĂˇr memĂłriĂˇban lĂ©vĹ‘ manifesztek egyszeri bejĂˇrĂˇsa kĂ©rĂ©senkĂ©nt.
-  4. `TenantRoleManager`: a `transferOwnership`, a `changeRole` Ă©s a `removeMember` a tranzakciĂłn belĂĽl zĂˇrol (`lockForUpdate`), mindig ugyanabban a sorrendben: elĹ‘bb a bĂ©rlĹ‘ tulajdonosi kiosztĂˇsai, aztĂˇn az Ă©rintett tagsĂˇgok (`user_id` szerint). Ezen belĂĽl ĂşjraellenĹ‘riz: a tulajdonossĂˇgot, azt, hogy a cĂ©lt kezelheti-e, az utolsĂł tulajdonost Ă©s a cĂ©l aktĂ­v tagsĂˇgĂˇt.
-  5. `PermissionMatrixTest`: minden modulnak, amely aktĂ­v jogosultsĂˇgot deklarĂˇl, kell egy `## <modul>` szakasz a `docs/permissions.md`-ben Ă©s egy `tests/Authorization/PermissionMatrixTest.php`; ha hiĂˇnyzik, a teszt egyĂ©rtelmĹ± ĂĽzenettel elbukik. RĂ¶gzĂ­tve az `ft-permissions` skillben.
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm -T ci`: minden futtatott lĂ©pĂ©s zĂ¶ld (Pint 328 fĂˇjl; `ft:i18n:check` 371 kulcs; PHPStan + phpat 0 hiba; 655 PHP-teszt, 2898 assertion; `vite build`, `vp check`, `vue-tsc`; shellcheck, 89 bats-eset; a `compat` a worktree miatt kimaradt).
-  - `bash scripts/ci-compat.sh` a gazdagĂ©prĹ‘l: a `main` (`8c3e8c2`) fĂĽsttesztje Ă©s 539 tesztje zĂ¶ld az Ăşj sĂ©mĂˇn.
-  - Ăšj Ă©s mĂłdosĂ­tott tesztek:
-    - `PermissionSyncTest`: lejĂˇrt / nem lejĂˇrt / a manifesztben nem szereplĹ‘ / jelĂ¶letlen jogosultsĂˇg; a visszalĂ©pĂ©si cĂ©l a jelĂ¶lĂ©s elĹ‘tt van; `--all` Ă©les kĂ¶rnyezeten kĂ­vĂĽl; verziĂł nĂ©lkĂĽl Ă©s Ă©lesben elutasĂ­tva; a `ft:migrate --contract` futtatja; `--check` mĂłdban nem.
-    - `PermissionDeclarationBootTest`: hibĂˇs deklarĂˇciĂłval a Core boot elbukik.
-    - `TenantInvitationTest`: lefokozott Ă©s kilĂ©pett meghĂ­vĂł.
-    - `PermissionMatrixTest`: modul-Ĺ‘r.
+### 2026-11-29, Claude, 1.3 QA-review javítások (PR #18)
+- Forrás: a QA-review (OpenCode DeepSeek) öt pontja; kritikus hiba nem volt.
+- Készült:
+  1. **Jogosultság megszüntetése a contract-szabály szerint.** A `module.json` jogosultság-definíciója `unused_since` mezőt kaphat (`ModulePermission::$unusedSince`, `isRetired()`).
+     - A jelölt jogosultságot a `ft:permissions:sync` nem hozza létre és nem osztja ki, a `TenantPermissions` nem ismeri, és a mátrixból is kikerül.
+     - Új `ft:permissions:prune` (`--installed`, `--rollback-target`, illetve éles környezeten kívül `--all`): csak azt a jelölt jogosultságot törli, amelyre a `ContractPolicy` (`release-manifest.json`, N+2 ablak) `due`-t ad. A többit megtartja és kiírja; a jelöletlen, már nem deklarált jogosultságot soha nem törli, csak jelzi.
+     - A `ft:migrate --contract` a `deploy.contract_commands` lépéseként ugyanazokkal a verziókkal futtatja (a Core veszi fel), `--check` módban nem.
+     - A `ft:permissions:sync --prune/--force` megszűnt. A rendszer-szerep alapkiosztását a prune nem szűkíti: szűkítéshez új kulcs kell, a régit jelölni kell (`ft-permissions`).
+  2. Meghívó elfogadásakor újraellenőrzés: a meghívó még aktív tag-e, és a szerep minden jogosultsága még az övé-e. Ha nem, 410 a `core::invitations.errors.inviter_no_longer_allowed` üzenettel (en, hu); a tranzakció visszagördül, felhasználó és tagság nem jön létre.
+  3. A `PermissionCatalog` szemantikai ellenőrzése a Core bootjában fut (`CoreServiceProvider::bootPermissions`): hibás alapkiosztással az alkalmazás nem indul el. Költség: a már memóriában lévő manifesztek egyszeri bejárása kérésenként.
+  4. `TenantRoleManager`: a `transferOwnership`, a `changeRole` és a `removeMember` a tranzakción belül zárol (`lockForUpdate`), mindig ugyanabban a sorrendben: előbb a bérlő tulajdonosi kiosztásai, aztán az érintett tagságok (`user_id` szerint). Ezen belül újraellenőriz: a tulajdonosságot, azt, hogy a célt kezelheti-e, az utolsó tulajdonost és a cél aktív tagságát.
+  5. `PermissionMatrixTest`: minden modulnak, amely aktív jogosultságot deklarál, kell egy `## <modul>` szakasz a `docs/permissions.md`-ben és egy `tests/Authorization/PermissionMatrixTest.php`; ha hiányzik, a teszt egyértelmű üzenettel elbukik. Rögzítve az `ft-permissions` skillben.
+- Kipróbálva:
+  - `docker compose run --rm -T ci`: minden futtatott lépés zöld (Pint 328 fájl; `ft:i18n:check` 371 kulcs; PHPStan + phpat 0 hiba; 655 PHP-teszt, 2898 assertion; `vite build`, `vp check`, `vue-tsc`; shellcheck, 89 bats-eset; a `compat` a worktree miatt kimaradt).
+  - `bash scripts/ci-compat.sh` a gazdagépről: a `main` (`8c3e8c2`) füsttesztje és 539 tesztje zöld az új sémán.
+  - Új és módosított tesztek:
+    - `PermissionSyncTest`: lejárt / nem lejárt / a manifesztben nem szereplő / jelöletlen jogosultság; a visszalépési cél a jelölés előtt van; `--all` éles környezeten kívül; verzió nélkül és élesben elutasítva; a `ft:migrate --contract` futtatja; `--check` módban nem.
+    - `PermissionDeclarationBootTest`: hibás deklarációval a Core boot elbukik.
+    - `TenantInvitationTest`: lefokozott és kilépett meghívó.
+    - `PermissionMatrixTest`: modul-őr.
     - `ModuleManagerTest`: `unused_since`.
-  - ElĹ‘tte a GitHub `CI Gate` a `83e3735`-Ă¶n zĂ¶ld volt.
-- Nincs kiprĂłbĂˇlva:
-  - valĂłdi pĂˇrhuzamos kĂ©rĂ©s a zĂˇrolĂˇsra (a zĂˇrolĂˇsi sorrend kĂłdban rĂ¶gzĂ­tett, versenyhelyzetet teszt nem idĂ©z elĹ‘);
-  - a `ft-deploy` contract fĂˇzisa a prune lĂ©pĂ©ssel valĂłdi kĂ©k-zĂ¶ld telepĂ­tĂ©sben (a bats csonkokkal fut);
-  - az Ăşj hibaĂĽzenet bĂ¶ngĂ©szĹ‘ben.
-- KĂ¶vetkezĹ‘: a `CI Gate` az Ăşj headen, majd Ăşjabb QA-kĂ¶r.
+  - Előtte a GitHub `CI Gate` a `83e3735`-ön zöld volt.
+- Nincs kipróbálva:
+  - valódi párhuzamos kérés a zárolásra (a zárolási sorrend kódban rögzített, versenyhelyzetet teszt nem idéz elő);
+  - a `ft-deploy` contract fázisa a prune lépéssel valódi kék-zöld telepítésben (a bats csonkokkal fut);
+  - az új hibaüzenet böngészőben.
+- Következő: a `CI Gate` az új headen, majd újabb QA-kör.
 
-### 2026-11-29, Claude, 1.3: szerepkĂ¶rĂ¶k Ă©s jogosultsĂˇgok
-- KĂ©szĂĽlt (rĂ©szletek: `modules/Core/AGENTS.md`, `.ai/skills/ft-permissions/SKILL.md`, `docs/permissions.md`):
-  - `spatie/laravel-permission` **8.5.1** (`illuminate/* ^12.0|^13.0`, `php ^8.3`; a telepĂ­tett Laravel 13.44.1 Ă©s PHP 8.5.13 alatt a teljes kĂ©szlet zĂ¶ld) csapat-mĂłdban: a csapat a bĂ©rlĹ‘, a `TenantContextTeamResolver` mindig a `TenantContext` bĂ©rlĹ‘jĂ©t adja, mĂˇs bĂ©rlĹ‘re ĂˇllĂ­tva `LogicException` (vĂˇltĂˇs csak `runAs()`). TĂˇblĂˇk: `core_permissions`, `core_roles`, `core_model_has_roles`, `core_model_has_permissions`, `core_role_has_permissions` (migrĂˇciĂł `2026_11_29_110000`, expand).
-  - SzerepkĂ¶rĂ¶k: Tulajdonos, VezetĹ‘, PĂ©nztĂˇros, KĂ¶nyvelĹ‘ (globĂˇlis rendszer-szerepkĂ¶rĂ¶k), bĂ©rlĹ‘nkĂ©nti egyedi szerepkĂ¶rĂ¶k (`CustomRoleService`, a felĂĽlet kĂ©sĹ‘bb); Rendszergazda: csak a hely, `Contracts\Authorization\PlatformAdministration` (`platform` guard, alapbĂłl senki).
-  - JogosultsĂˇgok a `module.json` `permissions` kulcsĂˇban, alapkiosztĂˇssal (`ModulePermission`, a listĂˇs alak is Ă©l); a Core hĂ©t jogosultsĂˇga. `ft:permissions:sync` idempotens, csak hozzĂˇad; a `ft:migrate` expand fĂˇzisa a `deploy.expand_commands` lĂ©pĂ©sekĂ©nt futtatja; `--prune` contract lĂ©pĂ©s (Ă©lesben `--force`).
-  - EllenĹ‘rzĂ©s: `TenantPermissions` szerzĹ‘dĂ©s + `Gate::before` a deklarĂˇlt kulcsokra; aktĂ­v tagsĂˇg Ă©s nem tĂ¶rĂ¶lt bĂ©rlĹ‘ kell; a meghĂ­vĂł-policy is erre Ă©pĂĽl.
-  - MĂˇtrix: `docs/permissions.md`; a `PermissionMatrixTest` beolvassa, minden cellĂˇt HTTP-n ellenĹ‘riz, Ă©s az alapkiosztĂˇst a `module.json`-nal is Ă¶sszeveti.
-  - Az 1.2 nyitott pontjai: a meghĂ­vĂł legfeljebb a meghĂ­vĂł szintjĂ©n ad szerepet, Ă©s elfogadĂˇskor kiosztja; utolsĂł tulajdonos zĂˇr; tulajdonosi 2FA (`RequireOwnerTwoFactor`).
-  - Inertia `auth.permissions` (csak az aktuĂˇlis bĂ©rlĹ‘Ă©), `usePermissions()`, `NavItem.permission` (a MeghĂ­vĂłk menĂĽpont a `core.invitations.manage`-hez kĂ¶tve).
-  - `RoleAssigned`/`RoleRevoked` esemĂ©nyek (`toAuditContext()`).
-  - VĂ©gpontok (JSON, a felĂĽlet kĂ©sĹ‘bb): `/app/members`, `/app/members/{id}/role`, `/app/members/{id}/ownership` (jelszĂł-megerĹ‘sĂ­tĂ©ssel), `/app/roles`, `/app/settings/tenant`; flagek: `core.members`, `core.tenant-settings` (alapbĂłl ki).
-  - `core::roles` fordĂ­tĂˇsok (en, hu, tegezĹ‘); a `core::invitations.roles.*` kulcsok Ă©s a `core_tenancy.invitations.roles` konfigurĂˇciĂł megszĹ±nt (a szerepnevet a szerver adja: `RoleLabel`).
-- DĂ¶ntĂ©sek:
-  - **Szint = jogosultsĂˇg-tartalmazĂˇs**: szerepet (meghĂ­vĂłval vagy tagkezelĂ©ssel) csak az ad, akinek a szerep minden jogosultsĂˇga megvan; tagot csak az kezel, akinek a tag minden jogosultsĂˇga megvan; tulajdonost csak tulajdonos. Indok: egyedi szerepkĂ¶rĂ¶kre is mĹ±kĂ¶dik, nincs kĂĽlĂ¶n sorrendi lista, Ă©s a jogosultsĂˇg-emelĂ©st kizĂˇrja.
-  - **Tulajdonos csak kifejezett ĂˇtadĂˇssal** (`transferOwnership`, jelszĂł-megerĹ‘sĂ­tĂ©ssel, csak lĂ©tezĹ‘ aktĂ­v tagnak), meghĂ­vĂłval nem. Indok: a meghĂ­vĂł e-mail-cĂ­mre szĂłl, a levĂ©l megszerzĂ©se Ă­gy teljes bĂ©rlĹ‘i hatalmat adna, Ă©s a meghĂ­vottnak a kiosztĂˇs pillanatĂˇban nincs 2FA-ja; az ĂˇtadĂˇs nĂ©lkĂĽl viszont az egyetlen tulajdonos soha nem lĂ©phetne ki.
-  - Ă–nlefokozĂˇs Ă©s kilĂ©pĂ©s megengedett (jogot nem emel); az utolsĂł aktĂ­v tulajdonosnĂˇl zĂˇrolt szĂˇmlĂˇlĂˇssal 422.
-  - A 2FA-kĂ©nyszer a (felhasznĂˇlĂł, bĂ©rlĹ‘) tulajdonosi szerepĂ©hez kĂ¶tĂ¶tt; bĂ©rlĹ‘vĂˇlasztĂˇs nĂ©lkĂĽl (1.4 elĹ‘tt) akkor Ă©l, ha a felhasznĂˇlĂł bĂˇrmely bĂ©rlĹ‘ben tulajdonos.
-  - GyorsĂ­tĂłtĂˇr: a felhasznĂˇlĂł szerepei Ă©s jogosultsĂˇgai kĂ©rĂ©sek kĂ¶zĂ¶tt nincsenek cache-ben (kĂ©rĂ©senkĂ©nt egy lekĂ©rdezĂ©s, a feloldĂł bĂ©rlĹ‘ + felhasznĂˇlĂł szerint emlĂ©kszik, minden vĂˇltozĂˇskor ĂĽrĂĽl), ezĂ©rt a visszavonĂˇs azonnali. A spatie katalĂłgus-cache (jogosultsĂˇgâ€“szerep lista) kulcsa `core:permissions:catalog:v1`, a kĂ¶zĂ¶s Redisben a kĂ©t szĂ­nĂ© kĂ¶zĂ¶s; minden vĂˇltozĂˇs ĂĽrĂ­ti, a worker minden feladat elĹ‘tt eldobja a memĂłriabeli mĂˇsolatot.
-  - A kiosztĂˇs a `TenantRoleManager`-en Ăˇt megy, nem a spatie `HasRoles` traiten (az `User` nem kapja meg): egy helyen az esemĂ©ny, a szint- Ă©s tulajdonos-szabĂˇly Ă©s a cache-ĂĽrĂ­tĂ©s. A szolgĂˇltatĂˇsok a scoped fĂĽggĹ‘sĂ©geket hĂ­vĂˇsonkĂ©nt kĂ©rik (a route a kontroller-pĂ©ldĂˇnyt gyorsĂ­tĂłtĂˇrazza).
-  - A rendszer-szerepkĂ¶rĂ¶k egyedisĂ©gĂ©t a `tenant_scope` tĂˇrolt oszlop (`coalesce(tenant_id, 0)`) biztosĂ­tja, mert a `NULL` az egyedi indexben nem ĂĽtkĂ¶zik.
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm -T ci`: minden futtatott lĂ©pĂ©s zĂ¶ld (Pint 325 fĂˇjl; `ft:i18n:check` 370 kulcs; PHPStan + phpat 0 hiba; 644 PHP-teszt, 2850 assertion; `vite build`, `vp check` 87/75 fĂˇjl, `vue-tsc`; shellcheck + bats; a `compat` a worktree miatt kimaradt).
-  - `bash scripts/ci-compat.sh` a gazdagĂ©prĹ‘l: a `main` (`8c3e8c2`) fĂĽsttesztje Ă©s 539 tesztje (2429 assertion) zĂ¶ld az Ăşj sĂ©mĂˇn; nincs Ăşj contract-migrĂˇciĂł.
-  - MariaDB: `migrate:fresh` â†’ `ft:permissions:sync` â†’ `migrate:rollback --step=1` â†’ `migrate` â†’ `ft:permissions:sync` hibĂˇtlan (7 jogosultsĂˇg, 4 rendszer-szerep, 13 kiosztĂˇs).
-  - Ăšj tesztek: `PermissionMatrixTest` (28 cella + 2), `RoleAssignmentTest`, `CustomRoleTest`, `TenantPermissionIsolationTest` (HTTP, adatbĂˇzis-sor + `queue:work`, `forEachTenant`, Inertia-prop), `OwnerTwoFactorTest`, `PermissionSyncTest`, `PermissionTeamAndCacheTest`, `DeployExpandCommandsTest`, `ModuleManagerTest` bĹ‘vĂ­tĂ©s. EllenprĂłba: a mĂˇtrix egy cellĂˇjĂˇnak ĂˇtĂ­rĂˇsĂˇra 2 teszt, a 2FA-middleware kivĂ©telĂ©re 6 teszt elbukott.
-- Nincs kiprĂłbĂˇlva:
+### 2026-11-29, Claude, 1.3: szerepkörök és jogosultságok
+- Készült (részletek: `modules/Core/AGENTS.md`, `.ai/skills/ft-permissions/SKILL.md`, `docs/permissions.md`):
+  - `spatie/laravel-permission` **8.5.1** (`illuminate/* ^12.0|^13.0`, `php ^8.3`; a telepített Laravel 13.44.1 és PHP 8.5.13 alatt a teljes készlet zöld) csapat-módban: a csapat a bérlő, a `TenantContextTeamResolver` mindig a `TenantContext` bérlőjét adja, más bérlőre állítva `LogicException` (váltás csak `runAs()`). Táblák: `core_permissions`, `core_roles`, `core_model_has_roles`, `core_model_has_permissions`, `core_role_has_permissions` (migráció `2026_11_29_110000`, expand).
+  - Szerepkörök: Tulajdonos, Vezető, Pénztáros, Könyvelő (globális rendszer-szerepkörök), bérlőnkénti egyedi szerepkörök (`CustomRoleService`, a felület később); Rendszergazda: csak a hely, `Contracts\Authorization\PlatformAdministration` (`platform` guard, alapból senki).
+  - Jogosultságok a `module.json` `permissions` kulcsában, alapkiosztással (`ModulePermission`, a listás alak is él); a Core hét jogosultsága. `ft:permissions:sync` idempotens, csak hozzáad; a `ft:migrate` expand fázisa a `deploy.expand_commands` lépéseként futtatja; `--prune` contract lépés (élesben `--force`).
+  - Ellenőrzés: `TenantPermissions` szerződés + `Gate::before` a deklarált kulcsokra; aktív tagság és nem törölt bérlő kell; a meghívó-policy is erre épül.
+  - Mátrix: `docs/permissions.md`; a `PermissionMatrixTest` beolvassa, minden cellát HTTP-n ellenőriz, és az alapkiosztást a `module.json`-nal is összeveti.
+  - Az 1.2 nyitott pontjai: a meghívó legfeljebb a meghívó szintjén ad szerepet, és elfogadáskor kiosztja; utolsó tulajdonos zár; tulajdonosi 2FA (`RequireOwnerTwoFactor`).
+  - Inertia `auth.permissions` (csak az aktuális bérlőé), `usePermissions()`, `NavItem.permission` (a Meghívók menüpont a `core.invitations.manage`-hez kötve).
+  - `RoleAssigned`/`RoleRevoked` események (`toAuditContext()`).
+  - Végpontok (JSON, a felület később): `/app/members`, `/app/members/{id}/role`, `/app/members/{id}/ownership` (jelszó-megerősítéssel), `/app/roles`, `/app/settings/tenant`; flagek: `core.members`, `core.tenant-settings` (alapból ki).
+  - `core::roles` fordítások (en, hu, tegező); a `core::invitations.roles.*` kulcsok és a `core_tenancy.invitations.roles` konfiguráció megszűnt (a szerepnevet a szerver adja: `RoleLabel`).
+- Döntések:
+  - **Szint = jogosultság-tartalmazás**: szerepet (meghívóval vagy tagkezeléssel) csak az ad, akinek a szerep minden jogosultsága megvan; tagot csak az kezel, akinek a tag minden jogosultsága megvan; tulajdonost csak tulajdonos. Indok: egyedi szerepkörökre is működik, nincs külön sorrendi lista, és a jogosultság-emelést kizárja.
+  - **Tulajdonos csak kifejezett átadással** (`transferOwnership`, jelszó-megerősítéssel, csak létező aktív tagnak), meghívóval nem. Indok: a meghívó e-mail-címre szól, a levél megszerzése így teljes bérlői hatalmat adna, és a meghívottnak a kiosztás pillanatában nincs 2FA-ja; az átadás nélkül viszont az egyetlen tulajdonos soha nem léphetne ki.
+  - Önlefokozás és kilépés megengedett (jogot nem emel); az utolsó aktív tulajdonosnál zárolt számlálással 422.
+  - A 2FA-kényszer a (felhasználó, bérlő) tulajdonosi szerepéhez kötött; bérlőválasztás nélkül (1.4 előtt) akkor él, ha a felhasználó bármely bérlőben tulajdonos.
+  - Gyorsítótár: a felhasználó szerepei és jogosultságai kérések között nincsenek cache-ben (kérésenként egy lekérdezés, a feloldó bérlő + felhasználó szerint emlékszik, minden változáskor ürül), ezért a visszavonás azonnali. A spatie katalógus-cache (jogosultság–szerep lista) kulcsa `core:permissions:catalog:v1`, a közös Redisben a két színé közös; minden változás üríti, a worker minden feladat előtt eldobja a memóriabeli másolatot.
+  - A kiosztás a `TenantRoleManager`-en át megy, nem a spatie `HasRoles` traiten (az `User` nem kapja meg): egy helyen az esemény, a szint- és tulajdonos-szabály és a cache-ürítés. A szolgáltatások a scoped függőségeket hívásonként kérik (a route a kontroller-példányt gyorsítótárazza).
+  - A rendszer-szerepkörök egyediségét a `tenant_scope` tárolt oszlop (`coalesce(tenant_id, 0)`) biztosítja, mert a `NULL` az egyedi indexben nem ütközik.
+- Kipróbálva:
+  - `docker compose run --rm -T ci`: minden futtatott lépés zöld (Pint 325 fájl; `ft:i18n:check` 370 kulcs; PHPStan + phpat 0 hiba; 644 PHP-teszt, 2850 assertion; `vite build`, `vp check` 87/75 fájl, `vue-tsc`; shellcheck + bats; a `compat` a worktree miatt kimaradt).
+  - `bash scripts/ci-compat.sh` a gazdagépről: a `main` (`8c3e8c2`) füsttesztje és 539 tesztje (2429 assertion) zöld az új sémán; nincs új contract-migráció.
+  - MariaDB: `migrate:fresh` → `ft:permissions:sync` → `migrate:rollback --step=1` → `migrate` → `ft:permissions:sync` hibátlan (7 jogosultság, 4 rendszer-szerep, 13 kiosztás).
+  - Új tesztek: `PermissionMatrixTest` (28 cella + 2), `RoleAssignmentTest`, `CustomRoleTest`, `TenantPermissionIsolationTest` (HTTP, adatbázis-sor + `queue:work`, `forEachTenant`, Inertia-prop), `OwnerTwoFactorTest`, `PermissionSyncTest`, `PermissionTeamAndCacheTest`, `DeployExpandCommandsTest`, `ModuleManagerTest` bővítés. Ellenpróba: a mátrix egy cellájának átírására 2 teszt, a 2FA-middleware kivételére 6 teszt elbukott.
+- Nincs kipróbálva:
   - a GitHub Actions `CI Gate` (a PR-en fut);
-  - bĂ¶ngĂ©szĹ‘ben semmi (a menĂĽpont jogosultsĂˇghoz kĂ¶tĂ©se Ă©s a 2FA-ĂˇtirĂˇnyĂ­tĂˇs csak HTTP-tesztben);
-  - valĂłdi Redis a kĂ©t szĂ­n kĂ¶zĂ¶tt (a tesztben `array` cache, kĂ©t `PermissionRegistrar` pĂ©ldĂˇnnyal szimulĂˇlva), valĂłdi kĂĽlĂ¶n worker-kontĂ©ner;
-  - kĂ©k-zĂ¶ld telepĂ­tĂ©s a `ft:migrate` Ăşj expand lĂ©pĂ©sĂ©vel (a bats-tesztek a telepĂ­tĹ‘t csonkokkal futtatjĂˇk);
-  - Octane (nem hasznĂˇljuk).
-- SzerzĹ‘dĂ©svĂˇltozĂˇs (DoD P15 kivĂ©tel): Ăşj `Contracts\Authorization\{TenantPermissions, SystemRole, PlatformAdministration}`, `Events\{RoleAssigned, RoleRevoked}`; a modul-leĂ­rĂł `permissions` kulcsa objektumot is elfogad (`App\Modules\ModulePermission`, a `ModuleManifest::$permissions` tĂ­pusa `array<string, ModulePermission>`); `ft:migrate` futtatja a `deploy.expand_commands` lĂ©pĂ©seit. A `ModuleBoundaries.php` Ă©s a `phpstan.neon` vĂˇltozatlan.
-- KĂ¶vetkezĹ‘: QA-review, `CI Gate`; 1.4 bĂ©rlĹ‘vĂˇlasztĂˇs, utĂˇna a flagek bekapcsolĂˇsa Ă©s a felĂĽletek.
+  - böngészőben semmi (a menüpont jogosultsághoz kötése és a 2FA-átirányítás csak HTTP-tesztben);
+  - valódi Redis a két szín között (a tesztben `array` cache, két `PermissionRegistrar` példánnyal szimulálva), valódi külön worker-konténer;
+  - kék-zöld telepítés a `ft:migrate` új expand lépésével (a bats-tesztek a telepítőt csonkokkal futtatják);
+  - Octane (nem használjuk).
+- Szerződésváltozás (DoD P15 kivétel): új `Contracts\Authorization\{TenantPermissions, SystemRole, PlatformAdministration}`, `Events\{RoleAssigned, RoleRevoked}`; a modul-leíró `permissions` kulcsa objektumot is elfogad (`App\Modules\ModulePermission`, a `ModuleManifest::$permissions` típusa `array<string, ModulePermission>`); `ft:migrate` futtatja a `deploy.expand_commands` lépéseit. A `ModuleBoundaries.php` és a `phpstan.neon` változatlan.
+- Következő: QA-review, `CI Gate`; 1.4 bérlőválasztás, utána a flagek bekapcsolása és a felületek.
 
-### 2026-11-29, Claude, 1.6: magyar tegezĂ©s (PR #17)
-- DĂ¶ntĂ©s: Zsolt 2026-11-28-Ăˇn a tegezĂ©s mellett dĂ¶ntĂ¶tt (forrĂˇs: a QA-koordinĂˇtor T3-szĂˇla). A felĂĽlet, a levelek Ă©s a validĂˇciĂłs ĂĽzenetek is tegeznek. Ez felĂĽlĂ­rja az elĹ‘zĹ‘ bejegyzĂ©s magĂˇzĂł egysĂ©gesĂ­tĂ©sĂ©t.
-- KĂ©szĂĽlt:
-  - 354 magyar kulcsbĂłl 49 ĂˇtĂ­rva tegezĹ‘re (`lang/hu.json`, `lang/hu/auth.php`, `lang/hu/passwords.php`, `lang/hu/validation.php`, `modules/Core/lang/hu/invitations.php`). A Vue-fĂˇjlokban Ă©s a Blade-sablonokban nem volt magyar szĂ¶veg. A szemĂ©lytelen validĂˇciĂłs ĂĽzenetek (â€žA(z) :attribute mezĹ‘â€¦â€ť) maradtak.
-  - `ft-i18n` skill: â€žMagyar: tegezĂ©s (dĂ¶ntve, 2026-11-28)â€ť szabĂˇly, mintĂˇkkal (gomb, Ĺ±rlapsĂşgĂł, hibaĂĽzenet, megerĹ‘sĂ­tĂ©s, levĂ©l, validĂˇciĂł).
-  - `ft:i18n:check`: a `hu` szĂ¶vegekben hibĂˇt jelez a gyakori magĂˇzĂł alakokra (`FORMAL_ADDRESS`: â€žĂ–nâ€ť Ă©s ragozott alakjai, â€žkĂ©rjĂĽkâ€ť, â€žadja megâ€ť, â€žkattintsonâ€ť, â€žprĂłbĂˇljaâ€ť, â€žerĹ‘sĂ­tseâ€ť, â€žjelentkezzenâ€ť stb.); Ăşj mezĹ‘: `TranslationAuditResult::$formalAddressByLocale` (bĹ‘vĂ­tĂ©s).
-    - A jelenlegi 354 kulcson nincs tĂ©ves talĂˇlat.
-    - A rĂ©gi 47 magĂˇzĂł szĂ¶vegbĹ‘l 33-at felismert volna.
-    - A birtokos Ă©s harmadik szemĂ©lyĹ± alakokat (â€žfiĂłkjaâ€ť, â€žkapottâ€ť, â€žtĂ¶rliâ€ť) szĂˇndĂ©kosan nem keresi, mert tegezĹ‘ szĂ¶vegben is elĹ‘fordulnak harmadik szemĂ©lyben.
-- QA-utĂłkĂ¶r (ceb7407..3d9d67d, â€žbeolvaszthatĂłâ€ť) kĂ©t aprĂł pontja:
-  - `LocaleResolver::forTenant()` a szerzĹ‘dĂ©sben marad, a PHPDoc rĂ¶gzĂ­ti, hogy bĂ©rlĹ‘kontextust Ă©s jogosultsĂˇgot nem ellenĹ‘riz, Ă©s a hĂ­vĂł felel azĂ©rt, hogy olyan bĂ©rlĹ‘t adjon Ăˇt, amelynek nevĂ©ben eljĂˇrhat. Indok: mĂˇs modulnak is kell majd (pl. bĂ©rlĹ‘ nevĂ©ben kĂĽldĂ¶tt bizonylat vagy levĂ©l), Ă©s a `Contracts` felĂĽleten kĂ­vĂĽl nem Ă©rhetnĂ© el.
-  - Az orszĂˇg `default_locale` Ă©rtĂ©kĂ©nek vĂˇltozĂˇsa (`Country` mentĂ©se vagy tĂ¶rlĂ©se) most ĂĽrĂ­ti az adott orszĂˇghoz tartozĂł bĂ©rlĹ‘k nyelvĂ©nek gyorsĂ­tĂłtĂˇrĂˇt (`CoreServiceProvider`). Teszt: `LocaleSwitchingTest::test_country_default_locale_change_invalidates_cached_tenant_locales`. A â€žNyitott feladatokâ€ť pontja tĂ¶rĂ¶lve.
-- KiprĂłbĂˇlva: `docker compose run --rm -T ci`: minden futtatott lĂ©pĂ©s zĂ¶ld (Pint 283 fĂˇjl; `ft:i18n:check` 354 kulcs, magĂˇzĂł alak nĂ©lkĂĽl; PHPStan + phpat 0 hiba; 539 PHP-teszt, 2429 assertion; `vite build`, `vp check`, `vue-tsc`; 89 bats-eset; a `compat` a worktree miatt kimaradt, migrĂˇciĂł nem vĂˇltozott). A CI utĂˇn csak a naplĂł vĂˇltozott.
-- Nincs kiprĂłbĂˇlva: a tegezĹ‘ szĂ¶vegek bĂ¶ngĂ©szĹ‘ben.
-- KĂ¶vetkezĹ‘: a `CI Gate`, Ă©s a QA-utĂłkĂ¶r eredmĂ©nye (ceb7407..3d9d67d).
+### 2026-11-29, Claude, 1.6: magyar tegezés (PR #17)
+- Döntés: Zsolt 2026-11-28-án a tegezés mellett döntött (forrás: a QA-koordinátor T3-szála). A felület, a levelek és a validációs üzenetek is tegeznek. Ez felülírja az előző bejegyzés magázó egységesítését.
+- Készült:
+  - 354 magyar kulcsból 49 átírva tegezőre (`lang/hu.json`, `lang/hu/auth.php`, `lang/hu/passwords.php`, `lang/hu/validation.php`, `modules/Core/lang/hu/invitations.php`). A Vue-fájlokban és a Blade-sablonokban nem volt magyar szöveg. A személytelen validációs üzenetek („A(z) :attribute mező…”) maradtak.
+  - `ft-i18n` skill: „Magyar: tegezés (döntve, 2026-11-28)” szabály, mintákkal (gomb, űrlapsúgó, hibaüzenet, megerősítés, levél, validáció).
+  - `ft:i18n:check`: a `hu` szövegekben hibát jelez a gyakori magázó alakokra (`FORMAL_ADDRESS`: „Ön” és ragozott alakjai, „kérjük”, „adja meg”, „kattintson”, „próbálja”, „erősítse”, „jelentkezzen” stb.); új mező: `TranslationAuditResult::$formalAddressByLocale` (bővítés).
+    - A jelenlegi 354 kulcson nincs téves találat.
+    - A régi 47 magázó szövegből 33-at felismert volna.
+    - A birtokos és harmadik személyű alakokat („fiókja”, „kapott”, „törli”) szándékosan nem keresi, mert tegező szövegben is előfordulnak harmadik személyben.
+- QA-utókör (ceb7407..3d9d67d, „beolvasztható”) két apró pontja:
+  - `LocaleResolver::forTenant()` a szerződésben marad, a PHPDoc rögzíti, hogy bérlőkontextust és jogosultságot nem ellenőriz, és a hívó felel azért, hogy olyan bérlőt adjon át, amelynek nevében eljárhat. Indok: más modulnak is kell majd (pl. bérlő nevében küldött bizonylat vagy levél), és a `Contracts` felületen kívül nem érhetné el.
+  - Az ország `default_locale` értékének változása (`Country` mentése vagy törlése) most üríti az adott országhoz tartozó bérlők nyelvének gyorsítótárát (`CoreServiceProvider`). Teszt: `LocaleSwitchingTest::test_country_default_locale_change_invalidates_cached_tenant_locales`. A „Nyitott feladatok” pontja törölve.
+- Kipróbálva: `docker compose run --rm -T ci`: minden futtatott lépés zöld (Pint 283 fájl; `ft:i18n:check` 354 kulcs, magázó alak nélkül; PHPStan + phpat 0 hiba; 539 PHP-teszt, 2429 assertion; `vite build`, `vp check`, `vue-tsc`; 89 bats-eset; a `compat` a worktree miatt kimaradt, migráció nem változott). A CI után csak a napló változott.
+- Nincs kipróbálva: a tegező szövegek böngészőben.
+- Következő: a `CI Gate`, és a QA-utókör eredménye (ceb7407..3d9d67d).
 
-### 2026-11-29, Claude, 1.6: a PR #16 behĂşzĂˇsa, meghĂ­vĂłk fordĂ­tĂˇsa, maradĂ©k felĂĽletek, validĂˇciĂłs ĂĽzenetek (PR #17)
-- KĂ©szĂĽlt:
-  - `origin/main` (`a0e951d`, PR #16) merge a `feature/1.6-i18n-intl` Ăˇgba (merge, nem rebase: 15 commit ugyanazokat a fĂˇjlokat Ă©rintette). ĂśtkĂ¶zĂ©sek: `AGENTS.md`, `docs/handoff-log.md`, `modules/Core/AGENTS.md`, `CoreServiceProvider`, `RateLimitServiceProvider`, `RateLimitTest`; mindegyiknĂ©l mindkĂ©t oldal megmaradt.
-  - A `users.locale` migrĂˇciĂł Ăˇtnevezve: `2026_11_28_160000_add_locale_to_users_table` â†’ `2026_11_29_100000_add_locale_to_users_table`, mert a #16 `2026_11_28_160000_create_core_tenant_user_table` migrĂˇciĂłja ugyanazt az idĹ‘bĂ©lyeget kapta. Az enyĂ©m mĂ©g nincs kiadva, ezĂ©rt ez ĂˇtnevezhetĹ‘ volt.
-  - MeghĂ­vĂłk: `core::invitations` kulcsok (en, hu) az `Invitations.vue`-hoz, az `AcceptInvitation.vue`-hoz, az â€žInvitationsâ€ť menĂĽponthoz Ă©s a szerepkĂ¶rnevekhez. A meghĂ­vĂłlevĂ©lben a szerepkĂ¶r le van fordĂ­tva, a lejĂˇrat `IntlFormatter`-rel formĂˇzott. A nem hasznĂˇlt `errors.forbidden` kulcs tĂ¶rĂ¶lve.
-  - A meghĂ­vĂłlevĂ©l nyelve (dĂ¶ntĂ©s): ha a meghĂ­vottnak mĂˇr van fiĂłkja, annak a nyelve; kĂĽlĂ¶nben a bĂ©rlĹ‘ nyelve (`settings.locale`, majd az orszĂˇg alapnyelve, `LocaleResolver::forTenant()`); ha az sem tĂˇmogatott, a meghĂ­vĂł nyelve; vĂ©gĂĽl az alapĂ©rtelmezĂ©s. Indok: a meghĂ­vott a munkaterĂĽlethez csatlakozik, Ă©s fiĂłk nĂ©lkĂĽl nincs sajĂˇt beĂˇllĂ­tĂˇsa, Ă­gy a munkaterĂĽlet nyelve Ă­rja le legjobban az elvĂˇrt nyelvet. A meghĂ­vĂł szemĂ©lyes felĂĽleti nyelve (pl. magyar vezetĹ‘ romĂˇn bĂ©rlĹ‘nĂ©l) nem a meghĂ­vottĂ©.
-  - LefordĂ­tott felĂĽletek: `DeleteUser`, `ForgotPassword`, `ResetPassword`, `ConfirmPassword`, `VerifyEmail`, `TwoFactorChallenge`, `ManageTwoFactor`, `TwoFactorSetupModal`, `TwoFactorRecoveryCodes`, `ManagePasskeys`, `PasskeyItem`, `PasskeyRegister`, `PasskeyVerify` (a belĂ©pĹ‘oldal azonosĂ­tĂłkulcs-gombja is), `AlertError`; az `AuthCardLayout` Ă©s az `AuthSplitLayout` is kulcskĂ©nt fordĂ­tja a cĂ­met.
-  - A keretrendszer ĂĽzenetei: `lang/{en,hu}/{auth,passwords,pagination,validation}.php` (a `lang:publish` kimenete megjegyzĂ©s nĂ©lkĂĽl, `declare(strict_types=1)`-gyel), magyar mezĹ‘nevek a `validation.attributes` alatt. Az `ft:i18n:check` ezeket nem jelzi nem hasznĂˇltnak, de a kĂ©t nyelv egyezĂ©sĂ©t Ă©s a helyĹ‘rzĹ‘ket ellenĹ‘rzi.
-  - A magyar szĂ¶vegek egysĂ©gesen magĂˇzĂłk: a #16 tegezĹ‘ meghĂ­vĂł-szĂ¶vegei is (szabĂˇly az `ft-i18n` skillben).
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm -T ci`: minden futtatott lĂ©pĂ©s zĂ¶ld.
-    - `ft:i18n:check`: 354 kulcs, az en Ă©s a hu egyezik.
+### 2026-11-29, Claude, 1.6: a PR #16 behúzása, meghívók fordítása, maradék felületek, validációs üzenetek (PR #17)
+- Készült:
+  - `origin/main` (`a0e951d`, PR #16) merge a `feature/1.6-i18n-intl` ágba (merge, nem rebase: 15 commit ugyanazokat a fájlokat érintette). Ütközések: `AGENTS.md`, `docs/handoff-log.md`, `modules/Core/AGENTS.md`, `CoreServiceProvider`, `RateLimitServiceProvider`, `RateLimitTest`; mindegyiknél mindkét oldal megmaradt.
+  - A `users.locale` migráció átnevezve: `2026_11_28_160000_add_locale_to_users_table` → `2026_11_29_100000_add_locale_to_users_table`, mert a #16 `2026_11_28_160000_create_core_tenant_user_table` migrációja ugyanazt az időbélyeget kapta. Az enyém még nincs kiadva, ezért ez átnevezhető volt.
+  - Meghívók: `core::invitations` kulcsok (en, hu) az `Invitations.vue`-hoz, az `AcceptInvitation.vue`-hoz, az „Invitations” menüponthoz és a szerepkörnevekhez. A meghívólevélben a szerepkör le van fordítva, a lejárat `IntlFormatter`-rel formázott. A nem használt `errors.forbidden` kulcs törölve.
+  - A meghívólevél nyelve (döntés): ha a meghívottnak már van fiókja, annak a nyelve; különben a bérlő nyelve (`settings.locale`, majd az ország alapnyelve, `LocaleResolver::forTenant()`); ha az sem támogatott, a meghívó nyelve; végül az alapértelmezés. Indok: a meghívott a munkaterülethez csatlakozik, és fiók nélkül nincs saját beállítása, így a munkaterület nyelve írja le legjobban az elvárt nyelvet. A meghívó személyes felületi nyelve (pl. magyar vezető román bérlőnél) nem a meghívotté.
+  - Lefordított felületek: `DeleteUser`, `ForgotPassword`, `ResetPassword`, `ConfirmPassword`, `VerifyEmail`, `TwoFactorChallenge`, `ManageTwoFactor`, `TwoFactorSetupModal`, `TwoFactorRecoveryCodes`, `ManagePasskeys`, `PasskeyItem`, `PasskeyRegister`, `PasskeyVerify` (a belépőoldal azonosítókulcs-gombja is), `AlertError`; az `AuthCardLayout` és az `AuthSplitLayout` is kulcsként fordítja a címet.
+  - A keretrendszer üzenetei: `lang/{en,hu}/{auth,passwords,pagination,validation}.php` (a `lang:publish` kimenete megjegyzés nélkül, `declare(strict_types=1)`-gyel), magyar mezőnevek a `validation.attributes` alatt. Az `ft:i18n:check` ezeket nem jelzi nem használtnak, de a két nyelv egyezését és a helyőrzőket ellenőrzi.
+  - A magyar szövegek egységesen magázók: a #16 tegező meghívó-szövegei is (szabály az `ft-i18n` skillben).
+- Kipróbálva:
+  - `docker compose run --rm -T ci`: minden futtatott lépés zöld.
+    - `ft:i18n:check`: 354 kulcs, az en és a hu egyezik.
     - PHPStan + phpat: 0 hiba.
     - 537 PHP-teszt, 2418 assertion.
-    - `vite build`, `vp check` (74 fĂˇjl), `vue-tsc`; shellcheck + 89 bats-eset.
-    - A `compat` lĂ©pĂ©s a worktree miatt kimaradt.
-  - `bash scripts/ci-compat.sh` a gazdagĂ©prĹ‘l: a `main` (`a0e951d`) fĂĽsttesztje Ă©s 494 tesztje (2097 assertion) zĂ¶ld az Ăşj sĂ©mĂˇn; nincs Ăşj contract-migrĂˇciĂł.
-  - Ăšj tesztek: `InvitationMailLocaleTest` (4 eset: Ăşj meghĂ­vott angol meghĂ­vĂłtĂłl magyar bĂ©rlĹ‘nĂ©l magyar levelet kap; a bĂ©rlĹ‘ `settings.locale` Ă©rtĂ©ke felĂĽlĂ­rja az orszĂˇgot; meglĂ©vĹ‘ fiĂłk sajĂˇt nyelve; nem tĂˇmogatott bĂ©rlĹ‘nyelvnĂ©l a meghĂ­vĂł nyelve), `LocaleSwitchingTest::test_validation_messages_follow_the_active_locale`, `CheckTranslationsCommandTest::test_framework_group_files_are_not_reported_as_unused_but_still_need_parity`.
-- Nincs kiprĂłbĂˇlva:
-  - a meghĂ­vĂł- Ă©s a most lefordĂ­tott oldalak bĂ¶ngĂ©szĹ‘ben (csak build, `vue-tsc` Ă©s HTTP-szintĹ± tesztek);
-  - a meghĂ­vĂł-elfogadĂł oldal vendĂ©gnĂ©l a munkamenet vagy a bĂ¶ngĂ©szĹ‘ nyelvĂ©n jelenik meg, nem a levĂ©l nyelvĂ©n;
-  - a `Welcome.vue` (starter kit bemutatĂłoldal) angol maradt.
-- KĂ¶vetkezĹ‘: a `CI Gate` megvĂˇrĂˇsa; a nyitott pontok a `modules/Core/AGENTS.md` â€žNyitott feladatokâ€ť szakaszĂˇban.
+    - `vite build`, `vp check` (74 fájl), `vue-tsc`; shellcheck + 89 bats-eset.
+    - A `compat` lépés a worktree miatt kimaradt.
+  - `bash scripts/ci-compat.sh` a gazdagépről: a `main` (`a0e951d`) füsttesztje és 494 tesztje (2097 assertion) zöld az új sémán; nincs új contract-migráció.
+  - Új tesztek: `InvitationMailLocaleTest` (4 eset: új meghívott angol meghívótól magyar bérlőnél magyar levelet kap; a bérlő `settings.locale` értéke felülírja az országot; meglévő fiók saját nyelve; nem támogatott bérlőnyelvnél a meghívó nyelve), `LocaleSwitchingTest::test_validation_messages_follow_the_active_locale`, `CheckTranslationsCommandTest::test_framework_group_files_are_not_reported_as_unused_but_still_need_parity`.
+- Nincs kipróbálva:
+  - a meghívó- és a most lefordított oldalak böngészőben (csak build, `vue-tsc` és HTTP-szintű tesztek);
+  - a meghívó-elfogadó oldal vendégnél a munkamenet vagy a böngésző nyelvén jelenik meg, nem a levél nyelvén;
+  - a `Welcome.vue` (starter kit bemutatóoldal) angol maradt.
+- Következő: a `CI Gate` megvárása; a nyitott pontok a `modules/Core/AGENTS.md` „Nyitott feladatok” szakaszában.
 
-### 2026-11-29, Claude, 1.6 QA-review javĂ­tĂˇsok (PR #17)
-- KĂ©szĂĽlt (a QA-review pontjai szerint):
-  1. `settings/Profile.vue`: a nyelvvĂˇlasztĂł helyi `ref` + `v-model` kĂ¶tĂ©st kapott, Ă©s `watch`-csal kĂ¶veti a szerveroldali `user.locale`-t (a bĂ¶ngĂ©szĹ‘s prĂłba mutatta ki, hogy enĂ©lkĂĽl a fejlĂ©c nyelvvĂˇltĂłja utĂˇn a rĂ©gi nyelv ment volna vissza);
-  2. a pĂ©nznem tizedesjegyei a szerverrĹ‘l jĂ¶nnek: a `Money` JSON-ja `fractionDigits` mezĹ‘vel bĹ‘vĂĽlt (additĂ­v szerzĹ‘dĂ©svĂˇltozĂˇs), a `lib/intl.ts` kĂ©zi pĂ©nznem-listĂˇja megszĹ±nt, a `formatCurrency(money)` decimĂˇlis szĂ¶vegbĹ‘l (BigInt) formĂˇz;
-  3. `PhpIntlFormatter::formatCurrency()`: `(float)` helyett pontos formĂˇzĂˇs (egĂ©sz rĂ©sz `TYPE_INT64`-gyel, a tĂ¶rt rĂ©sz a minor Ă©rtĂ©kbĹ‘l), negatĂ­v, egy egysĂ©g alatti Ă¶sszegre is;
-  4. `User` â†’ `HasLocalePreference` (`preferredLocale()` csak tĂˇmogatott nyelvre); a Laravel levĂ©lszĂ¶vegei (jelszĂł-visszaĂˇllĂ­tĂˇs, e-mail-megerĹ‘sĂ­tĂ©s, levĂ©lfej Ă©s -lĂˇb) en+hu mondat-kulcskĂ©nt a `lang/*.json`-ban;
-  5. `ft:i18n:check`: hiba az ĂĽres fordĂ­tĂˇs, a nyelvenkĂ©nt eltĂ©rĹ‘ helyĹ‘rzĹ‘, a nem hasznĂˇlt kulcs (szĂł szerinti szĂ¶veg Ă©s dinamikus ``t(`x.${y}`)`` minta hasznĂˇltnak szĂˇmĂ­t), Ă©s minden tĂˇmogatott nyelvhez kĂ¶telezĹ‘ a `locale.<kĂłd>` kulcs; 4 nem hasznĂˇlt kulcs tĂ¶rĂ¶lve (`common.cancel`, `core::i18n.language`, `core::i18n.switch_to`, `core::i18n.unsupported_locale`);
-  6. `throttle:30,1` helyett nevesĂ­tett `locale` limiter (`RateLimitServiceProvider`, 30/perc felhasznĂˇlĂłnkĂ©nt vagy IP-nkĂ©nt);
-  7. `RequestLocaleResolver`: a bĂ©rlĹ‘ nyelve gyorsĂ­tĂłtĂˇrban (`core:i18n:tenant-locale:<id>`, 600 s), a `Tenant` mentĂ©sekor Ă©s tĂ¶rlĂ©sekor Ă©rvĂ©nytelenĂĽl (`CoreServiceProvider`);
-  8. a `vite-i18n.ts` `php`-fĂĽggĹ‘sĂ©ge dokumentĂˇlva (`ft-i18n` skill).
-- KiprĂłbĂˇlva:
-  - Ăşj Ă©s mĂłdosĂ­tott tesztek: `IntlFormatterTest` (2^53+1 HUF/EUR, negatĂ­v Ă©s egy egysĂ©g alatti Ă¶sszeg), `MailLocaleTest` (hu felhasznĂˇlĂł hu levelet kap en kĂ©rĂ©sbĹ‘l, sorba tett Ă©rtesĂ­tĂ©s is), `CheckTranslationsCommandTest` (ĂĽres, helyĹ‘rzĹ‘, nem hasznĂˇlt, `locale.<kĂłd>`, dinamikus minta), `LocaleSwitchingTest` (bĂ©rlĹ‘nyelv cache Ă©s Ă©rvĂ©nytelenĂ­tĂ©s), `RateLimitTest` (429 a 31. kĂ©rĂ©snĂ©l), `MoneyTest`;
-  - bĂ¶ngĂ©szĹ‘ben (a worktree sajĂˇt stackje, `http://localhost:21770`, prĂłbafelhasznĂˇlĂł): bejelentkezĂ©s, profil nyelvvĂˇlasztĂł `en` â†’ `hu` mentĂ©s (DB `hu`, a felĂĽlet Ă©s a `<html lang>` magyar), ĂşjratĂ¶ltĂ©s utĂˇn `hu` marad, `hu` â†’ `en` mentĂ©s (DB `en`), fejlĂ©c nyelvvĂˇltĂł `en` â†’ `hu` (DB `hu`, toast â€žA nyelvi beĂˇllĂ­tĂˇs frissĂ­tve.â€ť), a javĂ­tĂˇs utĂˇn a profil `select`-je is ĂˇtvĂˇlt, Ă©s a mentĂ©s `en`-t kĂĽld (DB `en`); az â€žalapĂ©rtelmezĂ©sâ€ť opciĂł mentĂ©se `NULL`-t Ă­r;
-  - `docker compose run --rm -T ci`: minden futtatott lĂ©pĂ©s zĂ¶ld (Pint 253 fĂˇjl; `ft:i18n:check` 81 kulcs; PHPStan + phpat 0 hiba; 506 PHP-teszt, 2143 assertion; `vite build`, `vp check`, `vue-tsc`; shellcheck + 89 bats-eset; `compat` a worktree miatt Ăˇtugorva). A `ci-compat.sh` nem futott Ăşjra: a QA-javĂ­tĂˇsok nem Ă©rintettek migrĂˇciĂłt, a sĂ©ma az elĹ‘zĹ‘, zĂ¶ld compat-futĂˇs Ăłta vĂˇltozatlan. A CI utĂˇn csak a `docs/definition-of-done.md`, a PR-sablon Ă©s a naplĂł vĂˇltozott.
-- Nincs kiprĂłbĂˇlva:
-  - tĂ¶bb starter kit felĂĽlet mĂ©g angol (`DeleteUser`, `ForgotPassword`, `ResetPassword`, `ConfirmPassword`, `ManagePasskeys`, `ManageTwoFactor`, `TwoFactorRecoveryCodes`, `TwoFactorSetupModal`, `AlertError`), Ă©s a validĂˇciĂłs ĂĽzenetek (`lang:publish`) sincsenek lefordĂ­tva;
-  - a meghĂ­vĂł-levĂ©l Ă©s a PR #16 meghĂ­vĂłoldalai (`AcceptInvitation.vue`, `core/Invitations.vue`): a #16 a munka vĂ©gĂ©n mĂ©g nyitott volt, ezĂ©rt nem rebase-eltem Ă©s nem fordĂ­tottam;
-  - a JS `formatCurrency` egysĂ©gteszttel (nincs JS tesztfuttatĂł; csak `vue-tsc` Ă©s build);
-  - az orszĂˇg `default_locale` vĂˇltozĂˇsa a bĂ©rlĹ‘-gyorsĂ­tĂłtĂˇrat nem ĂĽrĂ­ti (legfeljebb 600 s kĂ©sĂ©s).
-- DĂ¶ntĂ©s: Zsolt 2026-11-28-Ăˇn ĂˇllandĂł kivĂ©telt hagyott jĂłvĂˇ a P15-hĂ¶z (a forrĂˇs: a QA-koordinĂˇtor T3-szĂˇla): amĂ­g nincsenek modulonkĂ©nti csapatok, a `Contracts` a funkciĂł sajĂˇt PR-jĂ©ben is vĂˇltozhat, ha a PR-leĂ­rĂˇs kĂĽlĂ¶n â€žSzerzĹ‘dĂ©svĂˇltozĂˇsâ€ť szakaszban felsorolja, a QA-review kifejezetten ĂˇtnĂ©zi, Ă©s a `ModuleBoundaries.php` Ă©s a `phpstan.neon` nem vĂˇltozik. RĂ¶gzĂ­tve: `docs/definition-of-done.md` P15, `.github/pull_request_template.md`. Ezen a PR-en a szerzĹ‘dĂ©svĂˇltozĂˇs: `Contracts\I18n` (Ăşj), `Money::jsonSerialize()` `fractionDigits` (bĹ‘vĂ­tĂ©s), `App\Database\OnlineSchema::connection()` (hibajavĂ­tĂˇs).
-- KĂ¶vetkezĹ‘: a PR #16 beolvadĂˇsa utĂˇn rebase Ă©s a meghĂ­vĂłoldalak fordĂ­tĂˇsa; a maradĂ©k angol felĂĽletek fordĂ­tĂˇsa.
+### 2026-11-29, Claude, 1.6 QA-review javítások (PR #17)
+- Készült (a QA-review pontjai szerint):
+  1. `settings/Profile.vue`: a nyelvválasztó helyi `ref` + `v-model` kötést kapott, és `watch`-csal követi a szerveroldali `user.locale`-t (a böngészős próba mutatta ki, hogy enélkül a fejléc nyelvváltója után a régi nyelv ment volna vissza);
+  2. a pénznem tizedesjegyei a szerverről jönnek: a `Money` JSON-ja `fractionDigits` mezővel bővült (additív szerződésváltozás), a `lib/intl.ts` kézi pénznem-listája megszűnt, a `formatCurrency(money)` decimális szövegből (BigInt) formáz;
+  3. `PhpIntlFormatter::formatCurrency()`: `(float)` helyett pontos formázás (egész rész `TYPE_INT64`-gyel, a tört rész a minor értékből), negatív, egy egység alatti összegre is;
+  4. `User` → `HasLocalePreference` (`preferredLocale()` csak támogatott nyelvre); a Laravel levélszövegei (jelszó-visszaállítás, e-mail-megerősítés, levélfej és -láb) en+hu mondat-kulcsként a `lang/*.json`-ban;
+  5. `ft:i18n:check`: hiba az üres fordítás, a nyelvenként eltérő helyőrző, a nem használt kulcs (szó szerinti szöveg és dinamikus ``t(`x.${y}`)`` minta használtnak számít), és minden támogatott nyelvhez kötelező a `locale.<kód>` kulcs; 4 nem használt kulcs törölve (`common.cancel`, `core::i18n.language`, `core::i18n.switch_to`, `core::i18n.unsupported_locale`);
+  6. `throttle:30,1` helyett nevesített `locale` limiter (`RateLimitServiceProvider`, 30/perc felhasználónként vagy IP-nként);
+  7. `RequestLocaleResolver`: a bérlő nyelve gyorsítótárban (`core:i18n:tenant-locale:<id>`, 600 s), a `Tenant` mentésekor és törlésekor érvénytelenül (`CoreServiceProvider`);
+  8. a `vite-i18n.ts` `php`-függősége dokumentálva (`ft-i18n` skill).
+- Kipróbálva:
+  - új és módosított tesztek: `IntlFormatterTest` (2^53+1 HUF/EUR, negatív és egy egység alatti összeg), `MailLocaleTest` (hu felhasználó hu levelet kap en kérésből, sorba tett értesítés is), `CheckTranslationsCommandTest` (üres, helyőrző, nem használt, `locale.<kód>`, dinamikus minta), `LocaleSwitchingTest` (bérlőnyelv cache és érvénytelenítés), `RateLimitTest` (429 a 31. kérésnél), `MoneyTest`;
+  - böngészőben (a worktree saját stackje, `http://localhost:21770`, próbafelhasználó): bejelentkezés, profil nyelvválasztó `en` → `hu` mentés (DB `hu`, a felület és a `<html lang>` magyar), újratöltés után `hu` marad, `hu` → `en` mentés (DB `en`), fejléc nyelvváltó `en` → `hu` (DB `hu`, toast „A nyelvi beállítás frissítve.”), a javítás után a profil `select`-je is átvált, és a mentés `en`-t küld (DB `en`); az „alapértelmezés” opció mentése `NULL`-t ír;
+  - `docker compose run --rm -T ci`: minden futtatott lépés zöld (Pint 253 fájl; `ft:i18n:check` 81 kulcs; PHPStan + phpat 0 hiba; 506 PHP-teszt, 2143 assertion; `vite build`, `vp check`, `vue-tsc`; shellcheck + 89 bats-eset; `compat` a worktree miatt átugorva). A `ci-compat.sh` nem futott újra: a QA-javítások nem érintettek migrációt, a séma az előző, zöld compat-futás óta változatlan. A CI után csak a `docs/definition-of-done.md`, a PR-sablon és a napló változott.
+- Nincs kipróbálva:
+  - több starter kit felület még angol (`DeleteUser`, `ForgotPassword`, `ResetPassword`, `ConfirmPassword`, `ManagePasskeys`, `ManageTwoFactor`, `TwoFactorRecoveryCodes`, `TwoFactorSetupModal`, `AlertError`), és a validációs üzenetek (`lang:publish`) sincsenek lefordítva;
+  - a meghívó-levél és a PR #16 meghívóoldalai (`AcceptInvitation.vue`, `core/Invitations.vue`): a #16 a munka végén még nyitott volt, ezért nem rebase-eltem és nem fordítottam;
+  - a JS `formatCurrency` egységteszttel (nincs JS tesztfuttató; csak `vue-tsc` és build);
+  - az ország `default_locale` változása a bérlő-gyorsítótárat nem üríti (legfeljebb 600 s késés).
+- Döntés: Zsolt 2026-11-28-án állandó kivételt hagyott jóvá a P15-höz (a forrás: a QA-koordinátor T3-szála): amíg nincsenek modulonkénti csapatok, a `Contracts` a funkció saját PR-jében is változhat, ha a PR-leírás külön „Szerződésváltozás” szakaszban felsorolja, a QA-review kifejezetten átnézi, és a `ModuleBoundaries.php` és a `phpstan.neon` nem változik. Rögzítve: `docs/definition-of-done.md` P15, `.github/pull_request_template.md`. Ezen a PR-en a szerződésváltozás: `Contracts\I18n` (új), `Money::jsonSerialize()` `fractionDigits` (bővítés), `App\Database\OnlineSchema::connection()` (hibajavítás).
+- Következő: a PR #16 beolvadása után rebase és a meghívóoldalak fordítása; a maradék angol felületek fordítása.
 
-### 2026-11-28, Claude, 1.6: tĂ¶bbnyelvĹ±sĂ©g (en, hu), nyelvvĂˇltĂˇs, `Intl` formĂˇzĂˇs, hiĂˇnyzĂł kulcs ellenĹ‘rzĂ©s
-- KĂ©szĂĽlt (rĂ©szletek: `modules/Core/AGENTS.md`, `.ai/skills/ft-i18n/SKILL.md`):
-  - nyelvek: `config/locales.php` (`en`, `hu`: nĂ©v, `intl` kĂłd, irĂˇny, dĂˇtum- Ă©s szĂˇmformĂˇtum), `LocaleRegistry` (`ConfigLocaleRegistry`); Ăşj nyelv = Ăşj bejegyzĂ©s Ă©s fordĂ­tĂłfĂˇjlok;
-  - kulcs-alapĂş fordĂ­tĂˇs: gyĂ¶kĂ©r `lang/en.json`, `lang/hu.json` (`common.*`, `locale.*`, `nav.*`, `settings.*`, `auth.*`), a Core `core` nĂ©vtere (`core::i18n.*`); a starter kit Vue-oldalainak Ă©s -komponenseinek szĂ¶vegei kulcsra cserĂ©lve;
-  - frontend: `vite-i18n.ts` plugin (`virtual:ft-i18n`, ugyanazokbĂłl a fĂˇjlokbĂłl nyelvenkĂ©nt lusta modul), `resources/js/i18n` (`t(key, params)`, tartalĂ©k nyelv), `useI18n()` composable, `lib/intl.ts` (`Intl.NumberFormat`, `Intl.DateTimeFormat`, pĂ©nz a legkisebb egysĂ©gbĹ‘l), `LocaleSwitcher.vue`, `i18n` Inertia shared prop;
-  - nyelvvĂˇltĂˇs: `users.locale` oszlop (Core migrĂˇciĂł `2026_11_29_100000`, eredetileg `2026_11_28_160000`, a PR #16 azonos idĹ‘bĂ©lyege miatt Ăˇtnevezve, `OnlineSchema` `INSTANT`), `SetLocale` middleware a `web` csoportban, `RequestLocaleResolver` (Ăştvonal â†’ felhasznĂˇlĂł â†’ munkamenet â†’ bĂ©rlĹ‘ `settings.locale` / orszĂˇg `default_locale` â†’ `Accept-Language` â†’ `config('locales.default')`), `POST /locale` (`throttle:30,1`, `LocaleController`, `UpdateLocaleRequest`, engedĂ©lylista), a profilĹ±rlap `locale` mezĹ‘je; a felhasznĂˇlĂł nyelve fĂĽggetlen a bĂ©rlĹ‘ orszĂˇgĂˇtĂłl;
-  - `Intl` formĂˇzĂˇs PHP-ban: `IntlFormatter` (`PhpIntlFormatter`: `NumberFormatter`, `IntlDateFormatter`, `Money`); az `ext-intl` a `Dockerfile` `base` lĂ©pcsĹ‘jĂ©ben mĂˇr telepĂ­tve volt;
-  - CI: `ft:i18n:check` (`FileTranslationCatalog`) a `docker/ci/run.sh` `lint` lĂ©pĂ©sĂ©ben; elbukik, ha egy kulcs valamelyik nyelvbĹ‘l hiĂˇnyzik, vagy a forrĂˇsban hivatkozott (`__`, `trans`, `t(...)`) kulcs nincs meg;
-  - javĂ­tĂˇs: `App\Database\OnlineSchema::connection()` beĂˇllĂ­tja a schema grammart (`getSchemaBuilder()`); enĂ©lkĂĽl a `MigrationPlacementTest` `pretend` elemzĂ©se `TypeError`-ral bukott az elsĹ‘ `OnlineSchema::table()`-t hasznĂˇlĂł migrĂˇciĂłn.
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm -T test sh -c "php artisan migrate:fresh ... && php artisan migrate:rollback --step=1 ... && php artisan migrate ..."`: MariaDB 12.3-on hibĂˇtlan;
-  - `docker compose run --rm -T ci`: minden futtatott lĂ©pĂ©s zĂ¶ld (`lint`: Pint 251 fĂˇjl, `ft:i18n:check` 71 kulcs; `static`: PHPStan + phpat 0 hiba; `tests`: 493 PHP-teszt, 2019 assertion; `frontend`: `vite build`, `vp check`, `vue-tsc`; `deploy`: shellcheck + 89 bats-eset; `compat` a worktree miatt Ăˇtugorva);
-  - a `POST /locale` `throttle:30,1` korlĂˇtja a teljes CI utĂˇn kerĂĽlt be; utĂˇna a `modules/Core/tests/I18n` 22 tesztje Ă©s a Pint futott (zĂ¶ld), a teljes CI-t a `CI Gate` futtatja;
-  - `bash scripts/ci-compat.sh` a gazdagĂ©prĹ‘l: az elĹ‘zĹ‘ kiadĂˇs (`d98199a`) fĂĽsttesztje Ă©s teljes tesztkĂ©szlete (393 teszt) zĂ¶ld az Ăşj sĂ©mĂˇn.
-- Nincs kiprĂłbĂˇlva:
-  - a GitHub Actions `CI Gate` futĂˇsa a PR-en (a PR megnyitĂˇsakor indul);
-  - a nyelvvĂˇltĂł Ă©s a lefordĂ­tott felĂĽlet bĂ¶ngĂ©szĹ‘ben (csak build, tĂ­pus- Ă©s HTTP-szintĹ± tesztek futottak); a JS formĂˇzĂł segĂ©dekhez nincs frontend-egysĂ©gteszt (a projektben nincs JS tesztfuttatĂł);
-  - a dinamikus kulcsokat (pl. ``t(`locale.${code}`)``) az `ft:i18n:check` nem ellenĹ‘rzi;
-  - a bĂ©rlĹ‘ `settings.locale` Ă©rtĂ©kĂ©nek beĂˇllĂ­tĂˇsa felĂĽletrĹ‘l (mĂ©g nincs felĂĽlete), Ă©s a Fortify/validĂˇciĂłs ĂĽzenetek magyar fordĂ­tĂˇsa (`lang:publish` nem futott).
-- HatĂˇskĂ¶r: a `Contracts\I18n` szerzĹ‘dĂ©sek Ă©s az `OnlineSchema` javĂ­tĂˇsa az 1.6 feladat kĂ©rĂ©sĂ©re ezen az Ăˇgon kĂ©szĂĽlt; a `ModuleBoundaries.php` Ă©s a `phpstan.neon` vĂˇltozatlan.
-- KĂ¶vetkezĹ‘: a `CI Gate` megvĂˇrĂˇsa a PR-en, majd az 1.5 (regisztrĂˇciĂł orszĂˇggal).
+### 2026-11-28, Claude, 1.6: többnyelvűség (en, hu), nyelvváltás, `Intl` formázás, hiányzó kulcs ellenőrzés
+- Készült (részletek: `modules/Core/AGENTS.md`, `.ai/skills/ft-i18n/SKILL.md`):
+  - nyelvek: `config/locales.php` (`en`, `hu`: név, `intl` kód, irány, dátum- és számformátum), `LocaleRegistry` (`ConfigLocaleRegistry`); új nyelv = új bejegyzés és fordítófájlok;
+  - kulcs-alapú fordítás: gyökér `lang/en.json`, `lang/hu.json` (`common.*`, `locale.*`, `nav.*`, `settings.*`, `auth.*`), a Core `core` névtere (`core::i18n.*`); a starter kit Vue-oldalainak és -komponenseinek szövegei kulcsra cserélve;
+  - frontend: `vite-i18n.ts` plugin (`virtual:ft-i18n`, ugyanazokból a fájlokból nyelvenként lusta modul), `resources/js/i18n` (`t(key, params)`, tartalék nyelv), `useI18n()` composable, `lib/intl.ts` (`Intl.NumberFormat`, `Intl.DateTimeFormat`, pénz a legkisebb egységből), `LocaleSwitcher.vue`, `i18n` Inertia shared prop;
+  - nyelvváltás: `users.locale` oszlop (Core migráció `2026_11_29_100000`, eredetileg `2026_11_28_160000`, a PR #16 azonos időbélyege miatt átnevezve, `OnlineSchema` `INSTANT`), `SetLocale` middleware a `web` csoportban, `RequestLocaleResolver` (útvonal → felhasználó → munkamenet → bérlő `settings.locale` / ország `default_locale` → `Accept-Language` → `config('locales.default')`), `POST /locale` (`throttle:30,1`, `LocaleController`, `UpdateLocaleRequest`, engedélylista), a profilűrlap `locale` mezője; a felhasználó nyelve független a bérlő országától;
+  - `Intl` formázás PHP-ban: `IntlFormatter` (`PhpIntlFormatter`: `NumberFormatter`, `IntlDateFormatter`, `Money`); az `ext-intl` a `Dockerfile` `base` lépcsőjében már telepítve volt;
+  - CI: `ft:i18n:check` (`FileTranslationCatalog`) a `docker/ci/run.sh` `lint` lépésében; elbukik, ha egy kulcs valamelyik nyelvből hiányzik, vagy a forrásban hivatkozott (`__`, `trans`, `t(...)`) kulcs nincs meg;
+  - javítás: `App\Database\OnlineSchema::connection()` beállítja a schema grammart (`getSchemaBuilder()`); enélkül a `MigrationPlacementTest` `pretend` elemzése `TypeError`-ral bukott az első `OnlineSchema::table()`-t használó migráción.
+- Kipróbálva:
+  - `docker compose run --rm -T test sh -c "php artisan migrate:fresh ... && php artisan migrate:rollback --step=1 ... && php artisan migrate ..."`: MariaDB 12.3-on hibátlan;
+  - `docker compose run --rm -T ci`: minden futtatott lépés zöld (`lint`: Pint 251 fájl, `ft:i18n:check` 71 kulcs; `static`: PHPStan + phpat 0 hiba; `tests`: 493 PHP-teszt, 2019 assertion; `frontend`: `vite build`, `vp check`, `vue-tsc`; `deploy`: shellcheck + 89 bats-eset; `compat` a worktree miatt átugorva);
+  - a `POST /locale` `throttle:30,1` korlátja a teljes CI után került be; utána a `modules/Core/tests/I18n` 22 tesztje és a Pint futott (zöld), a teljes CI-t a `CI Gate` futtatja;
+  - `bash scripts/ci-compat.sh` a gazdagépről: az előző kiadás (`d98199a`) füsttesztje és teljes tesztkészlete (393 teszt) zöld az új sémán.
+- Nincs kipróbálva:
+  - a GitHub Actions `CI Gate` futása a PR-en (a PR megnyitásakor indul);
+  - a nyelvváltó és a lefordított felület böngészőben (csak build, típus- és HTTP-szintű tesztek futottak); a JS formázó segédekhez nincs frontend-egységteszt (a projektben nincs JS tesztfuttató);
+  - a dinamikus kulcsokat (pl. ``t(`locale.${code}`)``) az `ft:i18n:check` nem ellenőrzi;
+  - a bérlő `settings.locale` értékének beállítása felületről (még nincs felülete), és a Fortify/validációs üzenetek magyar fordítása (`lang:publish` nem futott).
+- Hatáskör: a `Contracts\I18n` szerződések és az `OnlineSchema` javítása az 1.6 feladat kérésére ezen az ágon készült; a `ModuleBoundaries.php` és a `phpstan.neon` változatlan.
+- Következő: a `CI Gate` megvárása a PR-en, majd az 1.5 (regisztráció országgal).
 
-### 2026-11-28, Claude, Core 1.2 QA-review javĂ­tĂˇsok (PR #16)
-- JavĂ­tva (a QA-review pontjai):
-  1. szerepkĂ¶r-emelĂ©s meghĂ­vĂłval: az `owner` kikerĂĽlt a meghĂ­vĂłval kioszthatĂł szerepek kĂ¶zĂĽl (`modules/Core/config/tenancy.php`: `manager`, `cashier`, `accountant`); a `StoreTenantInvitationRequest` Ă©s a `TenantInvitationService::create()` is elutasĂ­tja (422 `role` hibĂˇval). A tagsĂˇg mĂ©g nem tĂˇrol szerepet; a â€žlegfeljebb a sajĂˇt szerep, `owner`-t csak `owner` adhatâ€ť szabĂˇly az 1.3 feladata (`modules/Core/AGENTS.md`, Nyitott feladatok);
-  2. fĂ©lkĂ©sz kezelĹ‘i Ăştvonal (DoD F7): Ăşj `core.invitations` flag (`modules/Core/module.json`, alapbĂłl ki); a `/app/invitations` index, store Ă©s destroy Ăştvonal `feature:core.invitations` mĂ¶gĂ¶tt (kikapcsolva 404), a â€žInvitationsâ€ť menĂĽpont `feature` mezĹ‘vel; az elfogadĂł `/invitations/{token}` folyamat flag nĂ©lkĂĽl Ă©l;
-  3. jelszĂłvĂˇltĂˇs Ă©s -visszaĂˇllĂ­tĂˇs utĂˇn a tĂ¶bbi munkamenet kilĂ©p: `AuthenticateSession` a `web` csoportban (`bootstrap/app.php`); az aktuĂˇlis munkamenet a jelszĂłvĂˇltĂˇs utĂˇn belĂ©pve marad;
-  4. DoD-eltĂ©rĂ©sek a PR-leĂ­rĂˇsban formĂˇlisan rĂ¶gzĂ­tve; mindkettĹ‘t jĂłvĂˇhagyta: Zsolt, 2026-11-28 (a tulajdonosi Ă©s rendszergazdai 2FA kikĂ©nyszerĂ­tĂ©se â†’ 1.3; a Vue-feliratok `en` Ă©s `hu` kulcsai â†’ 1.6, PR #17).
-- Tesztek: `TenantInvitationTest::test_members_cannot_invite_with_the_owner_role`, `::test_management_routes_are_hidden_while_the_flag_is_off_and_acceptance_stays_live`, Ăşj `tests/Feature/Auth/OtherSessionsInvalidationTest` (3 eset; middleware nĂ©lkĂĽl a kĂ©t kilĂ©pĂ©ses eset elbukik, kiprĂłbĂˇlva); a `FeatureFlagCommandsTest` listĂˇi az Ăşj flaggel bĹ‘vĂĽltek.
-- KiprĂłbĂˇlva: `docker compose run --rm -T ci` zĂ¶ld (Pint 250 fĂˇjl, PHPStan + phpat 0 hiba, 494 PHP-teszt, 2097 assertion, `vite build`, `vp check`, `vue-tsc`, shellcheck, 89 bats; `compat` a worktree miatt Ăˇtugorva). A `bash scripts/ci-compat.sh` a `main` beolvasztĂˇsa utĂˇn (`e40fc85`) zĂ¶ld volt; e javĂ­tĂˇsok Ăłta nem futott Ăşjra (migrĂˇciĂł nem vĂˇltozott), a GitHub `compat` jobja ellenĹ‘rzi.
-- Nincs kiprĂłbĂˇlva: bĂ¶ngĂ©szĹ‘ben a menĂĽpont megjelenĂ©se bekapcsolt flaggel; a â€žremember meâ€ť sĂĽti alapĂş munkamenet kilĂ©ptetĂ©se jelszĂłvĂˇltĂˇs utĂˇn (csak a munkamenet-hash Ăˇg tesztelt).
-- KĂ¶vetkezĹ‘: `CI Gate` a PR-en; 1.3 szerepmĂˇtrix; 1.4 utĂˇn a `core.invitations` flag bekapcsolĂˇsa.
+### 2026-11-28, Claude, Core 1.2 QA-review javítások (PR #16)
+- Javítva (a QA-review pontjai):
+  1. szerepkör-emelés meghívóval: az `owner` kikerült a meghívóval kiosztható szerepek közül (`modules/Core/config/tenancy.php`: `manager`, `cashier`, `accountant`); a `StoreTenantInvitationRequest` és a `TenantInvitationService::create()` is elutasítja (422 `role` hibával). A tagság még nem tárol szerepet; a „legfeljebb a saját szerep, `owner`-t csak `owner` adhat” szabály az 1.3 feladata (`modules/Core/AGENTS.md`, Nyitott feladatok);
+  2. félkész kezelői útvonal (DoD F7): új `core.invitations` flag (`modules/Core/module.json`, alapból ki); a `/app/invitations` index, store és destroy útvonal `feature:core.invitations` mögött (kikapcsolva 404), a „Invitations” menüpont `feature` mezővel; az elfogadó `/invitations/{token}` folyamat flag nélkül él;
+  3. jelszóváltás és -visszaállítás után a többi munkamenet kilép: `AuthenticateSession` a `web` csoportban (`bootstrap/app.php`); az aktuális munkamenet a jelszóváltás után belépve marad;
+  4. DoD-eltérések a PR-leírásban formálisan rögzítve; mindkettőt jóváhagyta: Zsolt, 2026-11-28 (a tulajdonosi és rendszergazdai 2FA kikényszerítése → 1.3; a Vue-feliratok `en` és `hu` kulcsai → 1.6, PR #17).
+- Tesztek: `TenantInvitationTest::test_members_cannot_invite_with_the_owner_role`, `::test_management_routes_are_hidden_while_the_flag_is_off_and_acceptance_stays_live`, új `tests/Feature/Auth/OtherSessionsInvalidationTest` (3 eset; middleware nélkül a két kilépéses eset elbukik, kipróbálva); a `FeatureFlagCommandsTest` listái az új flaggel bővültek.
+- Kipróbálva: `docker compose run --rm -T ci` zöld (Pint 250 fájl, PHPStan + phpat 0 hiba, 494 PHP-teszt, 2097 assertion, `vite build`, `vp check`, `vue-tsc`, shellcheck, 89 bats; `compat` a worktree miatt átugorva). A `bash scripts/ci-compat.sh` a `main` beolvasztása után (`e40fc85`) zöld volt; e javítások óta nem futott újra (migráció nem változott), a GitHub `compat` jobja ellenőrzi.
+- Nincs kipróbálva: böngészőben a menüpont megjelenése bekapcsolt flaggel; a „remember me” süti alapú munkamenet kiléptetése jelszóváltás után (csak a munkamenet-hash ág tesztelt).
+- Következő: `CI Gate` a PR-en; 1.3 szerepmátrix; 1.4 után a `core.invitations` flag bekapcsolása.
 
-### 2026-11-28, Core 1.2 felhasznĂˇlĂłk, Fortify Ă©s meghĂ­vĂˇs (`core_tenant_user`, `core_tenant_invitations`)
-- KĂ©szĂĽlt (rĂ©szletek: `modules/Core/AGENTS.md`, `modules/Core/CHANGELOG.md`):
-  - `core_tenant_user` migrĂˇciĂł (`modules/Core/database/migrations/2026_11_28_160000_create_core_tenant_user_table.php`, expand): `id`, `tenant_id` (`constrained('tenants')`), `user_id` (`constrained('users')`), `status`, `joined_at`, `timestamps`, egyedi `(tenant_id, user_id)`; `TenantUser` pivot modell (`TenantMembershipStatus`), `Tenant::users()`, valamint `User::resolveRelationUsing('tenants', ...)` a `CoreServiceProvider`-ben (Ă­gy az `App\Models\User` nem sĂ©rti a `ModuleBoundaries` szabĂˇlyokat);
-  - hitelesĂ­tĂ©s (Laravel Fortify): a starter kit elemeinek (`login`, `register`, `MustVerifyEmail`, `password.reset`, `two-factor`, `passkeys`, `SameSite=Lax`, CSRF) ellenĹ‘rzĂ©se; `CreateNewUser` e-mail kisbetĹ±sĂ­tĂ©s (`fortify.lowercase_usernames`); teljes TOTP 2FA Ă©letciklus-teszt (aktivĂˇlĂˇs, megerĹ‘sĂ­tĂ©s, kĂłdos Ă©s egyszer hasznĂˇlatos helyreĂˇllĂ­tĂł kĂłdos belĂ©pĂ©s, kikapcsolĂˇs) Ă©s regisztrĂˇciĂłs `VerifyEmail` teszt;
-  - meghĂ­vĂˇs e-mailben (`modules/Core/database/migrations/2026_11_28_170000_create_core_tenant_invitations_table.php`, expand): `TenantInvitation` (`BelongsToTenant`, SHA-256 `token_hash` `$hidden`-nel), `TenantInvitationService` (256 bites token, nyers token soha nem kerĂĽl DB-be/sorba/naplĂłba, lejĂˇrat Ă©s `lockForUpdate` egyszeri felhasznĂˇlĂˇs ellenĹ‘rzĂ©ssel, Ăşj felhasznĂˇlĂłi regisztrĂˇciĂł Ă©s meglĂ©vĹ‘ felhasznĂˇlĂł csatolĂˇsa 2FA-megkerĂĽlĂ©s nĂ©lkĂĽl), `TenantInvitationPolicy` (aktĂ­v bĂ©rlĹ‘i tagsĂˇg), `TenantInvitationMail` (szinkron kĂĽldĂ©s, `Mail::fake()`-kel tesztelt), `TenantInvitationController` (`/app/invitations`), `AcceptTenantInvitationController` (`/invitations/{token}`), `TenantInvitationCreated`/`Accepted`/`Revoked` esemĂ©nyek, `core::invitations` `en`/`hu` fordĂ­tĂˇsok, `auth/AcceptInvitation.vue` Ă©s `core/Invitations.vue`;
-  - rate limit (`app/Providers/RateLimitServiceProvider.php`): Ăşj `invitation-accept` (5/perc IP) Ă©s `invitation-send` (10/perc aktor) limiterek `429`-es tesztekkel.
-- DĂ¶ntĂ©s: a `User::tenants()` relĂˇciĂł `User::resolveRelationUsing()`-gal a `CoreServiceProvider`-ben kerĂĽl feloldĂˇsra, Ă­gy az `App` nĂ©vtĂ©r nem hivatkozik a `FountainTrade\Core\Models` alĂˇ (`phpat` kompatibilis); a `TenantInvitationMail` szinkron kĂĽldĂ©ssel fut (`ShouldQueue` nĂ©lkĂĽl), hogy a nyers token ne kerĂĽljĂ¶n a `jobs` tĂˇblĂˇba; a `AcceptInvitation.vue` Ă©s `Invitations.vue` komponensekben ideiglenes angol szĂ¶vegek maradtak a 1.6 Vue-fordĂ­tĂˇsig (`ft-i18n`).
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm -T ci`: minden lĂ©pĂ©s zĂ¶ld (`pint`: 218 fĂˇjl, `phpstan` + `phpat`: 0 hiba, `phpunit`: 413 teszt, 1719 assertion, `vite build`, `vp check`: 79 + 67 fĂˇjl, `vue-tsc`, `shellcheck`, `bats`: 89 eset; `compat` a worktree miatt kihagyva);
-  - MariaDB migrĂˇciĂłs oda-vissza prĂłba (`docker compose run --rm -T test`): `migrate:fresh`, `migrate:rollback --step=2`, `migrate` hibĂˇtlan;
-  - Git Bash-sal `scripts/ci-compat.sh` (`ad983ea` az Ăşj sĂ©mĂˇn): zĂ¶ld (`ft:smoke` Ă©s 370/370 teszt, 1403 assertion).
-- Nincs kiprĂłbĂˇlva:
-  - bĂ¶ngĂ©szĹ‘s E2E prĂłba (Playwright / T3 preview) az `AcceptInvitation.vue` Ă©s `Invitations.vue` oldalakon;
-  - valĂłdi SMTP kĂ©zbesĂ­tĂ©s (Mailpit);
-  - Tulajdonos/Admin kĂ¶telezĹ‘ 2FA kikĂ©nyszerĂ­tĂ©se (1.3/2.3) Ă©s belĂ©pĂ©s utĂˇni bĂ©rlĹ‘vĂˇlasztĂł (1.4).
-- KĂ¶vetkezĹ‘: 1.3 szerepkĂ¶rĂ¶k Ă©s jogosultsĂˇgok (`spatie/laravel-permission`), 1.4 belĂ©pĂ©s utĂˇni bĂ©rlĹ‘vĂˇlasztĂˇs.
+### 2026-11-28, Core 1.2 felhasználók, Fortify és meghívás (`core_tenant_user`, `core_tenant_invitations`)
+- Készült (részletek: `modules/Core/AGENTS.md`, `modules/Core/CHANGELOG.md`):
+  - `core_tenant_user` migráció (`modules/Core/database/migrations/2026_11_28_160000_create_core_tenant_user_table.php`, expand): `id`, `tenant_id` (`constrained('tenants')`), `user_id` (`constrained('users')`), `status`, `joined_at`, `timestamps`, egyedi `(tenant_id, user_id)`; `TenantUser` pivot modell (`TenantMembershipStatus`), `Tenant::users()`, valamint `User::resolveRelationUsing('tenants', ...)` a `CoreServiceProvider`-ben (így az `App\Models\User` nem sérti a `ModuleBoundaries` szabályokat);
+  - hitelesítés (Laravel Fortify): a starter kit elemeinek (`login`, `register`, `MustVerifyEmail`, `password.reset`, `two-factor`, `passkeys`, `SameSite=Lax`, CSRF) ellenőrzése; `CreateNewUser` e-mail kisbetűsítés (`fortify.lowercase_usernames`); teljes TOTP 2FA életciklus-teszt (aktiválás, megerősítés, kódos és egyszer használatos helyreállító kódos belépés, kikapcsolás) és regisztrációs `VerifyEmail` teszt;
+  - meghívás e-mailben (`modules/Core/database/migrations/2026_11_28_170000_create_core_tenant_invitations_table.php`, expand): `TenantInvitation` (`BelongsToTenant`, SHA-256 `token_hash` `$hidden`-nel), `TenantInvitationService` (256 bites token, nyers token soha nem kerül DB-be/sorba/naplóba, lejárat és `lockForUpdate` egyszeri felhasználás ellenőrzéssel, új felhasználói regisztráció és meglévő felhasználó csatolása 2FA-megkerülés nélkül), `TenantInvitationPolicy` (aktív bérlői tagság), `TenantInvitationMail` (szinkron küldés, `Mail::fake()`-kel tesztelt), `TenantInvitationController` (`/app/invitations`), `AcceptTenantInvitationController` (`/invitations/{token}`), `TenantInvitationCreated`/`Accepted`/`Revoked` események, `core::invitations` `en`/`hu` fordítások, `auth/AcceptInvitation.vue` és `core/Invitations.vue`;
+  - rate limit (`app/Providers/RateLimitServiceProvider.php`): új `invitation-accept` (5/perc IP) és `invitation-send` (10/perc aktor) limiterek `429`-es tesztekkel.
+- Döntés: a `User::tenants()` reláció `User::resolveRelationUsing()`-gal a `CoreServiceProvider`-ben kerül feloldásra, így az `App` névtér nem hivatkozik a `FountainTrade\Core\Models` alá (`phpat` kompatibilis); a `TenantInvitationMail` szinkron küldéssel fut (`ShouldQueue` nélkül), hogy a nyers token ne kerüljön a `jobs` táblába; a `AcceptInvitation.vue` és `Invitations.vue` komponensekben ideiglenes angol szövegek maradtak a 1.6 Vue-fordításig (`ft-i18n`).
+- Kipróbálva:
+  - `docker compose run --rm -T ci`: minden lépés zöld (`pint`: 218 fájl, `phpstan` + `phpat`: 0 hiba, `phpunit`: 413 teszt, 1719 assertion, `vite build`, `vp check`: 79 + 67 fájl, `vue-tsc`, `shellcheck`, `bats`: 89 eset; `compat` a worktree miatt kihagyva);
+  - MariaDB migrációs oda-vissza próba (`docker compose run --rm -T test`): `migrate:fresh`, `migrate:rollback --step=2`, `migrate` hibátlan;
+  - Git Bash-sal `scripts/ci-compat.sh` (`ad983ea` az új sémán): zöld (`ft:smoke` és 370/370 teszt, 1403 assertion).
+- Nincs kipróbálva:
+  - böngészős E2E próba (Playwright / T3 preview) az `AcceptInvitation.vue` és `Invitations.vue` oldalakon;
+  - valódi SMTP kézbesítés (Mailpit);
+  - Tulajdonos/Admin kötelező 2FA kikényszerítése (1.3/2.3) és belépés utáni bérlőválasztó (1.4).
+- Következő: 1.3 szerepkörök és jogosultságok (`spatie/laravel-permission`), 1.4 belépés utáni bérlőválasztás.
 
-### 2026-11-28, Core 1.7: Money, ISO 4217 devizĂˇk, kĂ¶zponti ĂFA-szĂˇmĂ­tĂł, orszĂˇg- Ă©s ĂFA-tĂ¶rzs
-- KĂ©szĂĽlt (rĂ©szletek: `modules/Core/AGENTS.md`):
-  - `brick/money` (`0.15.2`, `brick/math` `1.0.0`): hozzĂˇadva a gyĂ¶kĂ©r `composer.json`-hoz (`composer.lock`) Ă©s a `modules/Core/composer.json`-hoz;
-  - `Money` Ă©s ISO 4217 (`Contracts\Money\{Money, Currency, RoundingRule, CurrencyMismatch, UnknownCurrency}`): minden Ă¶sszeg egĂ©sz szĂˇmkĂ©nt, a deviza legkisebb egysĂ©gĂ©ben tĂˇrolt, lebegĹ‘pontos szĂˇmĂ­tĂˇs Ă©s `float` bemenet tiltva (`strict_types=1`), `HUF` 0 tizedesjeggyel (1 Ft), `EUR`/`USD`/`GBP`/`CZK`/`PLN`/`RON`/`SEK`/`DKK` 2 tizedesjeggyel; egysĂ©ges kerekĂ­tĂ©si szabĂˇlyok (`HalfUp`, `HalfEven`, `Down`, `Up`, `Ceiling`, `Floor`, `Unnecessary`, `Cash5` 5 Ft-os kĂ©szpĂ©nz-kerekĂ­tĂ©s, `Ending90` 0,90 / ...90 kerekĂ­tĂ©s), arĂˇnyos elosztĂˇs (`allocate`, `split`);
-  - orszĂˇg- Ă©s ĂFA-tĂ¶rzs (`core_countries`, `core_vat_rates` migrĂˇciĂłk: `2026_11_28_150000`, `2026_11_28_150100`; `Models\{Country, VatRate}`; `Contracts\Countries\{CountryRepository, CountryData, CapabilityLevel, CountryNotFound}`; `CountryVatSeeder` Ă©s `ft:reference:seed` parancs): az EU 27 tagĂˇllama + `GB` + `US` (29 orszĂˇg), `HU` `full`, a tĂ¶bbi 28 `commercial` szinttel, `tax_id_format` / `address_format` metaadattal; magyar ĂFA-kulcsok (27%, 18%, 5%, 0%, AAM, TAM, valamint tĂ¶rtĂ©neti 25%) Ă©s fĹ‘bb EU-s, brit, amerikai kulcsok;
-  - kĂ¶zponti ĂFA-szĂˇmĂ­tĂł (`Contracts\Vat\{VatCalculator, VatRateResolver, VatBreakdown, VatLineInput, VatCountryLineInput, VatSummary, VatRateSummary, VatRateData, VatRoundingStrategy, VatRateNotFound}`, `Vat\{VatCalculatorService, EloquentVatRateResolver}`): nettĂł â†’ bruttĂł, bruttĂł â†’ nettĂł egĂ©sz szĂˇmokkal (`BigRational` Ă©s basis points), dĂˇtumhoz kĂ¶tĂ¶tt kulcs-feloldĂˇs (`valid_from` / `valid_to`, alkalmazĂˇs-idĹ‘zĂłnĂˇra normalizĂˇlva), tĂ©telenkĂ©nti (`PerLine`) Ă©s Ă¶sszesĂ­tett (`Aggregate`) tĂ¶bb-tĂ©teles kerekĂ­tĂ©s, valamint arĂˇnyos bruttĂł felosztĂˇs (`allocateGross`); a `Cash5`/`Ending90` Ă©s a negatĂ­v felosztĂˇsi tĂ©tel `InvalidArgumentException`-nel elutasĂ­tva;
-  - tesztek (`modules/Core/tests/Money/MoneyTest.php`, `Vat/VatCalculatorTest.php`, `Countries/CountryRegistryTest.php`): 76 Ăşj PHPUnit teszt/adatsor.
-- QA-review javĂ­tĂˇsok (PR #14):
-  - `VatCalculatorService`: elutasĂ­tja (`InvalidArgumentException`) a `Cash5` Ă©s `Ending90` kerekĂ­tĂ©si szabĂˇlyokat (`Money::round()`-ra valĂłk) Ă©s az `allocateGross` negatĂ­v tĂ©teleit;
-  - tĂˇblaelĹ‘tagok: `countries` â†’ `core_countries` Ă©s `vat_rates` â†’ `core_vat_rates` (migrĂˇciĂłk, modellek, `modules/Core/AGENTS.md`);
-  - `EloquentVatRateResolver`: a dĂˇtumot `config('app.timezone')`-ra normalizĂˇlja (`setTimezone`) a napi kulcs-feloldĂˇs elĹ‘tt.
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm -T test sh -c "php artisan migrate:fresh --no-interaction && php artisan migrate:rollback --step=2 --no-interaction && php artisan migrate --no-interaction"`: MariaDB 12.3-on hibĂˇtlan (kilĂ©pĂ©si kĂłd 0);
-  - `docker compose run --rm -T ci`: minden futtatott lĂ©pĂ©s zĂ¶ld (`lint`: Pint 211 fĂˇjl; `static`: PHPStan + phpat 0 hiba; `tests`: 446 PHP-teszt, 1726 assertion; `frontend`: `vite build`, `vp check`, `vue-tsc`; `deploy`: shellcheck + 89 bats-eset; `compat` a worktree miatt Ăˇtugorva);
-  - `bash scripts/ci-compat.sh` a gazdagĂ©prĹ‘l (a `countries`/`vat_rates` sĂ©ma mellett): az elĹ‘zĹ‘ kiadĂˇs (`587f33c`) fĂĽsttesztje (5/5) Ă©s teljes tesztkĂ©szlete (316 teszt, 1151 assertion) zĂ¶ld volt az expand sĂ©mĂˇn; a `core_` ĂˇtnevezĂ©s utĂˇn a GitHub `compat` jobja ellenĹ‘rzi.
-- Nincs kiprĂłbĂˇlva:
-  - a GitHub Actions `CI Gate` futĂˇsa a PR-en;
-  - a `DatabaseSeeder` nem futtatja automatikusan a `CountryVatSeeder`-t (a `ft:reference:seed` paranccsal vagy a seeder osztĂˇly hĂ­vĂˇsĂˇval futtathatĂł);
-  - kĂĽlsĹ‘ modulbĂłl (`Catalog`, `POS`, `Invoicing`) Ă©rkezĹ‘ valĂłs hĂ­vĂˇs Ă©s az 1.x `VatCalculator` / `VatAllocation` Ă©les adatbĂˇzison valĂł tĂ©teles Ă¶sszevetĂ©se (a `stock-manager-app` tĂˇr ezen a gĂ©pen nem Ă©rhetĹ‘ el).
-- HatĂˇskĂ¶r: a `Contracts\Money`, `Contracts\Vat`, `Contracts\Countries` szerzĹ‘dĂ©sek a 1.7-es feladat kĂ©rĂ©sĂ©re ezen az Ăˇgon kĂ©szĂĽltek el; a `ModuleBoundaries.php` Ă©s `phpstan.neon` vĂˇltozatlan.
-- KĂ¶vetkezĹ‘: a `CI Gate` megvĂˇrĂˇsa a PR-en, majd az 1.5 (regisztrĂˇciĂł orszĂˇggal).
+### 2026-11-28, Core 1.7: Money, ISO 4217 devizák, központi ÁFA-számító, ország- és ÁFA-törzs
+- Készült (részletek: `modules/Core/AGENTS.md`):
+  - `brick/money` (`0.15.2`, `brick/math` `1.0.0`): hozzáadva a gyökér `composer.json`-hoz (`composer.lock`) és a `modules/Core/composer.json`-hoz;
+  - `Money` és ISO 4217 (`Contracts\Money\{Money, Currency, RoundingRule, CurrencyMismatch, UnknownCurrency}`): minden összeg egész számként, a deviza legkisebb egységében tárolt, lebegőpontos számítás és `float` bemenet tiltva (`strict_types=1`), `HUF` 0 tizedesjeggyel (1 Ft), `EUR`/`USD`/`GBP`/`CZK`/`PLN`/`RON`/`SEK`/`DKK` 2 tizedesjeggyel; egységes kerekítési szabályok (`HalfUp`, `HalfEven`, `Down`, `Up`, `Ceiling`, `Floor`, `Unnecessary`, `Cash5` 5 Ft-os készpénz-kerekítés, `Ending90` 0,90 / ...90 kerekítés), arányos elosztás (`allocate`, `split`);
+  - ország- és ÁFA-törzs (`core_countries`, `core_vat_rates` migrációk: `2026_11_28_150000`, `2026_11_28_150100`; `Models\{Country, VatRate}`; `Contracts\Countries\{CountryRepository, CountryData, CapabilityLevel, CountryNotFound}`; `CountryVatSeeder` és `ft:reference:seed` parancs): az EU 27 tagállama + `GB` + `US` (29 ország), `HU` `full`, a többi 28 `commercial` szinttel, `tax_id_format` / `address_format` metaadattal; magyar ÁFA-kulcsok (27%, 18%, 5%, 0%, AAM, TAM, valamint történeti 25%) és főbb EU-s, brit, amerikai kulcsok;
+  - központi ÁFA-számító (`Contracts\Vat\{VatCalculator, VatRateResolver, VatBreakdown, VatLineInput, VatCountryLineInput, VatSummary, VatRateSummary, VatRateData, VatRoundingStrategy, VatRateNotFound}`, `Vat\{VatCalculatorService, EloquentVatRateResolver}`): nettó → bruttó, bruttó → nettó egész számokkal (`BigRational` és basis points), dátumhoz kötött kulcs-feloldás (`valid_from` / `valid_to`, alkalmazás-időzónára normalizálva), tételenkénti (`PerLine`) és összesített (`Aggregate`) több-tételes kerekítés, valamint arányos bruttó felosztás (`allocateGross`); a `Cash5`/`Ending90` és a negatív felosztási tétel `InvalidArgumentException`-nel elutasítva;
+  - tesztek (`modules/Core/tests/Money/MoneyTest.php`, `Vat/VatCalculatorTest.php`, `Countries/CountryRegistryTest.php`): 76 új PHPUnit teszt/adatsor.
+- QA-review javítások (PR #14):
+  - `VatCalculatorService`: elutasítja (`InvalidArgumentException`) a `Cash5` és `Ending90` kerekítési szabályokat (`Money::round()`-ra valók) és az `allocateGross` negatív tételeit;
+  - táblaelőtagok: `countries` → `core_countries` és `vat_rates` → `core_vat_rates` (migrációk, modellek, `modules/Core/AGENTS.md`);
+  - `EloquentVatRateResolver`: a dátumot `config('app.timezone')`-ra normalizálja (`setTimezone`) a napi kulcs-feloldás előtt.
+- Kipróbálva:
+  - `docker compose run --rm -T test sh -c "php artisan migrate:fresh --no-interaction && php artisan migrate:rollback --step=2 --no-interaction && php artisan migrate --no-interaction"`: MariaDB 12.3-on hibátlan (kilépési kód 0);
+  - `docker compose run --rm -T ci`: minden futtatott lépés zöld (`lint`: Pint 211 fájl; `static`: PHPStan + phpat 0 hiba; `tests`: 446 PHP-teszt, 1726 assertion; `frontend`: `vite build`, `vp check`, `vue-tsc`; `deploy`: shellcheck + 89 bats-eset; `compat` a worktree miatt átugorva);
+  - `bash scripts/ci-compat.sh` a gazdagépről (a `countries`/`vat_rates` séma mellett): az előző kiadás (`587f33c`) füsttesztje (5/5) és teljes tesztkészlete (316 teszt, 1151 assertion) zöld volt az expand sémán; a `core_` átnevezés után a GitHub `compat` jobja ellenőrzi.
+- Nincs kipróbálva:
+  - a GitHub Actions `CI Gate` futása a PR-en;
+  - a `DatabaseSeeder` nem futtatja automatikusan a `CountryVatSeeder`-t (a `ft:reference:seed` paranccsal vagy a seeder osztály hívásával futtatható);
+  - külső modulból (`Catalog`, `POS`, `Invoicing`) érkező valós hívás és az 1.x `VatCalculator` / `VatAllocation` éles adatbázison való tételes összevetése (a `stock-manager-app` tár ezen a gépen nem érhető el).
+- Hatáskör: a `Contracts\Money`, `Contracts\Vat`, `Contracts\Countries` szerződések a 1.7-es feladat kérésére ezen az ágon készültek el; a `ModuleBoundaries.php` és `phpstan.neon` változatlan.
+- Következő: a `CI Gate` megvárása a PR-en, majd az 1.5 (regisztráció országgal).
 
-### 2026-11-28, Core 1.1 bĂ©rlĹ‘kezelĂ©s alap (tenants, BelongsToTenant, TenantContext)
-- KĂ©szĂĽlt (rĂ©szletek: `modules/Core/AGENTS.md`, `modules/Core/CHANGELOG.md`, `.ai/skills/ft-tenancy/SKILL.md`):
-  - `tenants` migrĂˇciĂł (`modules/Core/database/migrations/2026_11_28_150000_create_tenants_table.php`, expand): `id`, `name`, `slug` (egyedi, max 191, automatikusan generĂˇlt Ă©s ĂĽtkĂ¶zĂ©smentesĂ­tett), `country_code` (`HU`), `currency_code` (`HUF`), `status` (`active`/`trial`/`suspended`), `settings` (`json`), `secrets` (`mediumText`, `encrypted:array`), `timestamps`, `softDeletes`;
-  - `FountainTrade\Core\Models\Tenant` Ă©s `Contracts\Tenancy\TenantStatus` enum: alapĂ©rtelmezett attribĂştumok (`HU`, `HUF`, `active`), `$hidden` a `secrets` mezĹ‘re (`secrets` nem `$fillable`), `setSecret()`/`secret()`/`hasSecret()`/`forgetSecret()` segĂ©dek `#[\SensitiveParameter]` jelĂ¶lĂ©ssel;
-  - `CurrentTenantContext` (`TenantContext` Ă©s `ManagesTenantContext` szerzĹ‘dĂ©sek): scoped kĂ¶tĂ©s a `CoreServiceProvider`-ben (a `NoTenantContext` tĂ¶rĂ¶lve), `currentTenantId()` alapbĂłl `null`, `exists()` a nem tĂ¶rĂ¶lt `tenants` rekordokra szĹ±r, `set()`/`clear()`/`push()`/`pop()`/`runAs()`/`forEachTenant()`;
-  - `Contracts\Tenancy\BelongsToTenant` trait, `TenantScope`, `MissingTenantContext`: minĹ‘sĂ­tett (`qualifyColumn`) `tenant_id` szĹ±rĂ©s minden lekĂ©rdezĂ©sen; aktĂ­v kontextus nĂ©lkĂĽl `MissingTenantContext` kivĂ©telt dob (nem szivĂˇrogtat mĂˇs bĂ©rlĹ‘i adatot); `creating`/`updating`/`deleting` Ĺ‘rĂ¶k az automatikus `tenant_id` kitĂ¶ltĂ©sre Ă©s a kereszthivatkozĂˇs tiltĂˇsĂˇra; `withoutTenantScope()` Ă©s `forTenant()` segĂ©dek;
-  - sorfeladat Ă©s ĂĽtemezĹ‘ terjesztĂ©se (`Tenancy\TenantQueuePropagator`, `Contracts\Tenancy\TenantAware`): `Queue::createPayloadUsing()` + `JobProcessing` / `JobAttempted` LIFO veremmel visszaĂˇllĂ­tja Ă©s tovĂˇbbĂ­tja a `tenant_id`-t (`sync` Ă©s `database` soron is, hiba esetĂ©n is), `ManagesTenantContext::forEachTenant()` Ă©s `ScheduledEvent::forTenant()` az ĂĽtemezett feladatokhoz;
-  - dokumentĂˇciĂł: `.ai/skills/ft-tenancy/SKILL.md`, `AGENTS.md`, `modules/Core/AGENTS.md`, `modules/Core/CHANGELOG.md` frissĂ­tve; `FeatureFlagServiceTest` a `CurrentTenantContext` kĂ¶tĂ©sre igazĂ­tva.
-- DĂ¶ntĂ©s: a `BelongsToTenant`, `TenantScope`, `MissingTenantContext`, `ManagesTenantContext`, `TenantAware`, `TenantStatus` a `Contracts\Tenancy` nĂ©vtĂ©rbe kerĂĽlt, hogy a tĂ¶bbi modul `ModuleBoundaries` (phpat) szabĂˇlyain belĂĽl tudja hasznĂˇlni anĂ©lkĂĽl, hogy a `Core\Models\Tenant`-ra hivatkozna; `TenantScope` aktĂ­v kontextus hiĂˇnyĂˇban kivĂ©telt dob (DoD 4. pont 1.1 minta #5 szerint).
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm -T test`: a `modules/Core/tests` 63 tesztje (332 assertion) zĂ¶ld (benne `TenantModelTest`, `BelongsToTenantTest` HTTP + Eloquent elkĂĽlĂ¶nĂ­tĂ©s, `TenantBackgroundWorkTest` `sync` + `database` worker + ĂĽtemezĹ‘, `TenantFeatureFlagIntegrationTest`);
-  - MariaDB migrĂˇciĂłs oda-vissza prĂłba (`docker compose run --rm -T test`): `migrate:fresh`, `migrate:rollback --step=1`, `migrate` hibĂˇtlan;
-  - `docker compose run --rm --no-deps -T boost boost:update --no-interaction`: 0, verziĂłzott generĂˇlt fĂˇjl nem vĂˇltozott;
-  - `docker compose run --rm -T ci`: minden lĂ©pĂ©s zĂ¶ld (`pint`: 197 fĂˇjl, `phpstan` + `phpat`: 0 hiba, `phpunit`: 391 teszt, 1516 assertion, `vite build`, `vp check`: 77 + 65 fĂˇjl, `vue-tsc`, `shellcheck`, `bats`: 89 eset; `compat` a worktree miatt Ăˇtugorva);
-  - `scripts/ci-compat.sh` (`origin/main` `587f33c` az Ăşj sĂ©mĂˇn): zĂ¶ld (`ft:smoke` Ă©s 316 teszt, 1151 assertion).
-- Nincs kiprĂłbĂˇlva:
-  - valĂłdi Redis sor-driverrel (`QUEUE_CONNECTION=redis`) futĂł kĂĽlĂ¶n `worker` kontĂ©nerben (tesztben `sync` Ă©s `database` sor `queue:work --once`-szal);
-  - `schedule:work` kĂĽlĂ¶n kontĂ©nerben futĂł cronnal (tesztben `ScheduledEvent::run()` Ă©s `forEachTenant()`).
-- QA-review javĂ­tĂˇsok (PR #15):
-  - `Queue::createPayloadUsing()` egyszeri regisztrĂˇlĂˇsa `TenantQueuePayloadHook` segĂ­tsĂ©gĂ©vel (nem fĹ±z hozzĂˇ tĂ¶bbszĂ¶ri `boot()`-nĂˇl, nem fogja a `$app`-ot), `TenantQueuePropagator::registerListeners()` egyszeri figyelĹ‘-kĂ¶tĂ©ssel, Ă©s kontextus nĂ©lkĂĽl determinisztikus `['tenant_id' => null]` payload;
-  - `BelongsToTenant::creating` aktĂ­v `TenantContext` hiĂˇnyĂˇban akkor is `MissingTenantContext` kivĂ©telt dob, ha kĂ©zzel adtak meg `tenant_id`-t (`forTenant()` hasznĂˇlata kĂ¶telezĹ‘);
-  - `ScheduledEvent::forTenant()` alprocesszes `Schedule::command()` esemĂ©nyre `LogicException`-t dob (csak in-process `Schedule::call()`/`Schedule::job()` tĂˇmogatott), dokumentĂˇlva a `CoreServiceProvider`-ben, `modules/Core/AGENTS.md`-ben Ă©s az `ft-tenancy` skillben;
-  - regressziĂłs tesztek (`BelongsToTenantTest`, `TenantBackgroundWorkTest`), `boost:update` Ă©s `docker compose run --rm -T ci` Ăşjrafuttatva: minden lĂ©pĂ©s zĂ¶ld (`pint`: 198 fĂˇjl, `phpstan` + `phpat`: 0 hiba, `phpunit`: 393 teszt, 1529 assertion, `bats`: 89 eset).
-- KĂ¶vetkezĹ‘: 1.2 felhasznĂˇlĂłk/belĂ©pĂ©s (Fortify), 1.3 szerepkĂ¶rĂ¶k/jogosultsĂˇgok, 1.4 belĂ©pĂ©s utĂˇni bĂ©rlĹ‘vĂˇlasztĂˇs.
+### 2026-11-28, Core 1.1 bérlőkezelés alap (tenants, BelongsToTenant, TenantContext)
+- Készült (részletek: `modules/Core/AGENTS.md`, `modules/Core/CHANGELOG.md`, `.ai/skills/ft-tenancy/SKILL.md`):
+  - `tenants` migráció (`modules/Core/database/migrations/2026_11_28_150000_create_tenants_table.php`, expand): `id`, `name`, `slug` (egyedi, max 191, automatikusan generált és ütközésmentesített), `country_code` (`HU`), `currency_code` (`HUF`), `status` (`active`/`trial`/`suspended`), `settings` (`json`), `secrets` (`mediumText`, `encrypted:array`), `timestamps`, `softDeletes`;
+  - `FountainTrade\Core\Models\Tenant` és `Contracts\Tenancy\TenantStatus` enum: alapértelmezett attribútumok (`HU`, `HUF`, `active`), `$hidden` a `secrets` mezőre (`secrets` nem `$fillable`), `setSecret()`/`secret()`/`hasSecret()`/`forgetSecret()` segédek `#[\SensitiveParameter]` jelöléssel;
+  - `CurrentTenantContext` (`TenantContext` és `ManagesTenantContext` szerződések): scoped kötés a `CoreServiceProvider`-ben (a `NoTenantContext` törölve), `currentTenantId()` alapból `null`, `exists()` a nem törölt `tenants` rekordokra szűr, `set()`/`clear()`/`push()`/`pop()`/`runAs()`/`forEachTenant()`;
+  - `Contracts\Tenancy\BelongsToTenant` trait, `TenantScope`, `MissingTenantContext`: minősített (`qualifyColumn`) `tenant_id` szűrés minden lekérdezésen; aktív kontextus nélkül `MissingTenantContext` kivételt dob (nem szivárogtat más bérlői adatot); `creating`/`updating`/`deleting` őrök az automatikus `tenant_id` kitöltésre és a kereszthivatkozás tiltására; `withoutTenantScope()` és `forTenant()` segédek;
+  - sorfeladat és ütemező terjesztése (`Tenancy\TenantQueuePropagator`, `Contracts\Tenancy\TenantAware`): `Queue::createPayloadUsing()` + `JobProcessing` / `JobAttempted` LIFO veremmel visszaállítja és továbbítja a `tenant_id`-t (`sync` és `database` soron is, hiba esetén is), `ManagesTenantContext::forEachTenant()` és `ScheduledEvent::forTenant()` az ütemezett feladatokhoz;
+  - dokumentáció: `.ai/skills/ft-tenancy/SKILL.md`, `AGENTS.md`, `modules/Core/AGENTS.md`, `modules/Core/CHANGELOG.md` frissítve; `FeatureFlagServiceTest` a `CurrentTenantContext` kötésre igazítva.
+- Döntés: a `BelongsToTenant`, `TenantScope`, `MissingTenantContext`, `ManagesTenantContext`, `TenantAware`, `TenantStatus` a `Contracts\Tenancy` névtérbe került, hogy a többi modul `ModuleBoundaries` (phpat) szabályain belül tudja használni anélkül, hogy a `Core\Models\Tenant`-ra hivatkozna; `TenantScope` aktív kontextus hiányában kivételt dob (DoD 4. pont 1.1 minta #5 szerint).
+- Kipróbálva:
+  - `docker compose run --rm -T test`: a `modules/Core/tests` 63 tesztje (332 assertion) zöld (benne `TenantModelTest`, `BelongsToTenantTest` HTTP + Eloquent elkülönítés, `TenantBackgroundWorkTest` `sync` + `database` worker + ütemező, `TenantFeatureFlagIntegrationTest`);
+  - MariaDB migrációs oda-vissza próba (`docker compose run --rm -T test`): `migrate:fresh`, `migrate:rollback --step=1`, `migrate` hibátlan;
+  - `docker compose run --rm --no-deps -T boost boost:update --no-interaction`: 0, verziózott generált fájl nem változott;
+  - `docker compose run --rm -T ci`: minden lépés zöld (`pint`: 197 fájl, `phpstan` + `phpat`: 0 hiba, `phpunit`: 391 teszt, 1516 assertion, `vite build`, `vp check`: 77 + 65 fájl, `vue-tsc`, `shellcheck`, `bats`: 89 eset; `compat` a worktree miatt átugorva);
+  - `scripts/ci-compat.sh` (`origin/main` `587f33c` az új sémán): zöld (`ft:smoke` és 316 teszt, 1151 assertion).
+- Nincs kipróbálva:
+  - valódi Redis sor-driverrel (`QUEUE_CONNECTION=redis`) futó külön `worker` konténerben (tesztben `sync` és `database` sor `queue:work --once`-szal);
+  - `schedule:work` külön konténerben futó cronnal (tesztben `ScheduledEvent::run()` és `forEachTenant()`).
+- QA-review javítások (PR #15):
+  - `Queue::createPayloadUsing()` egyszeri regisztrálása `TenantQueuePayloadHook` segítségével (nem fűz hozzá többszöri `boot()`-nál, nem fogja a `$app`-ot), `TenantQueuePropagator::registerListeners()` egyszeri figyelő-kötéssel, és kontextus nélkül determinisztikus `['tenant_id' => null]` payload;
+  - `BelongsToTenant::creating` aktív `TenantContext` hiányában akkor is `MissingTenantContext` kivételt dob, ha kézzel adtak meg `tenant_id`-t (`forTenant()` használata kötelező);
+  - `ScheduledEvent::forTenant()` alprocesszes `Schedule::command()` eseményre `LogicException`-t dob (csak in-process `Schedule::call()`/`Schedule::job()` támogatott), dokumentálva a `CoreServiceProvider`-ben, `modules/Core/AGENTS.md`-ben és az `ft-tenancy` skillben;
+  - regressziós tesztek (`BelongsToTenantTest`, `TenantBackgroundWorkTest`), `boost:update` és `docker compose run --rm -T ci` újrafuttatva: minden lépés zöld (`pint`: 198 fájl, `phpstan` + `phpat`: 0 hiba, `phpunit`: 393 teszt, 1529 assertion, `bats`: 89 eset).
+- Következő: 1.2 felhasználók/belépés (Fortify), 1.3 szerepkörök/jogosultságok, 1.4 belépés utáni bérlőválasztás.
 
 ### 2026-11-28, Claude (Claude Code), 0.14 feature flag rendszer a Core-ban
-- DĂ¶ntĂ©s: **sajĂˇt, vĂ©kony megoldĂˇs, nem Laravel Pennant** (a Pennant 1.28 tĂˇmogatja a Laravel 13-at, de nem szolgĂˇlja ki tisztĂˇn az igĂ©nyeket):
-  - a Pennant adatbĂˇzis-drivere az elsĹ‘ lekĂ©rdezĂ©skor elmenti a feloldott Ă©rtĂ©ket minden hatĂłkĂ¶rre (a forrĂˇsban ellenĹ‘rizve: `DatabaseDriver::get()` â†’ `insert`); Ă­gy egy felhasznĂˇlĂłnĂˇl eltĂˇrolt `false` utĂłbb felĂĽlĂ­rnĂˇ a platformszintĹ± bekapcsolĂˇst, Ă©s minden lĂˇtogatĂł sort hozna lĂ©tre;
-  - a Pennant hatĂłkĂ¶re egyetlen Ă©rtĂ©k; a platform â†’ bĂ©rlĹ‘ â†’ felhasznĂˇlĂł rĂ©tegzĂ©shez sajĂˇt driver Ă©s Ă¶sszetett hatĂłkĂ¶r kellett volna, vagyis a lĂ©nyeget Ăşgyis meg kellett volna Ă­rni;
-  - nincs folyamatok kĂ¶zĂ¶tti cache (csak kĂ©rĂ©sen belĂĽli), a kĂ©k-zĂ¶ld kĂ¶zĂ¶s Redishez Ăşgyis sajĂˇt Ă©rvĂ©nytelenĂ­tĂ©s kell;
-  - az `EnsureFeaturesAreActive` alapbĂłl 400-at ad (globĂˇlisan ĂˇtĂˇllĂ­thatĂł), az esemĂ©nyeiben nincs â€žki Ă©s honnanâ€ť;
-  - Ă­gy a PennantbĂłl csak a homlokzat Ă©s a middleware maradt volna, egy Ăşj fĂĽggĹ‘sĂ©g ĂˇrĂˇn. A szerzĹ‘dĂ©s (`FeatureFlags::active()`) Pennant-szerĹ±, kĂ©sĹ‘bb cserĂ©lhetĹ‘.
-- KĂ©szĂĽlt (rĂ©szletek: `ft-feature-flags` skill, `modules/Core/AGENTS.md`):
-  - definĂ­ciĂł: a `module.json` Ăşj `features` kulcsa (`ModuleManifest`, `ModuleFeature`): nĂ©v `<modul>.<kebab>`, kĂ¶telezĹ‘ `description`, opcionĂˇlis `since`, alapĂ©rtĂ©k nem adhatĂł (a `default` kulcs hibĂˇt dob);
-  - Ă©rtĂ©k: `core_feature_flags` tĂˇbla (Core migrĂˇciĂł, expand); hatĂłkĂ¶rĂ¶k: platform, bĂ©rlĹ‘, felhasznĂˇlĂł; a legszĹ±kebb tĂˇrolt Ă©rtĂ©k dĂ¶nt, kĂĽlĂ¶nben `false`; definiĂˇlatlan flag `false` Ă©s kĂ©rĂ©senkĂ©nt egy `feature_flag.undefined` figyelmeztetĂ©s; definiĂˇlatlan flag nem kapcsolhatĂł be;
-  - szerzĹ‘dĂ©sek: `Contracts\Features\{FeatureFlags, ManagesFeatureFlags, FeatureScope, FeatureScopeType, FeatureContext, FeatureChangeOrigin, UnknownFeatureFlag, RequiresFeature}`, `Contracts\Tenancy\TenantContext` (most `NoTenantContext`, az 1.1 kĂ¶ti Ăşjra); esemĂ©ny: `Events\FeatureFlagChanged` (ki, honnan, miĂ©rt, mikor, elĹ‘zĹ‘ Ă©s Ăşj Ă©rtĂ©k), figyelĹ‘: `feature_flag.changed` naplĂł;
-  - Ăştvonal: `feature:` middleware-alias, kikapcsolva 404; a middleware-prioritĂˇsban az `AuthenticatesRequests` elĂ© kerĂĽl, Ă­gy vendĂ©gnek is 404 (nem a belĂ©pĹ‘ oldal) Ă©s a route-binding elĹ‘tt fut;
-  - Inertia: `features` shared prop (csak a bekapcsolt flagek), `useFeatures()` composable, a `NavItem.feature` szerint szĹ±rĹ‘ `NavMain`;
-  - sorfeladat: `RequiresFeature` job-middleware (kikapcsolva tĂ¶rli a feladatot, `feature_flag.job_skipped`); ĂĽtemezĹ‘: `->whenFeatureActive('flag')` makrĂł (platform);
-  - parancsok: `ft:flag:list` (`--tenant`/`--user` hatĂˇsos Ă©rtĂ©kkel; a definiĂˇlatlan maradĂ©kokat is mutatja), `ft:flag:enable|disable` (pontosan egy hatĂłkĂ¶r kĂ¶telezĹ‘, `--by`, `--reason`), `ft:flag:purge` (flagek, egy hatĂłkĂ¶r vagy `--undefined`; Ă©lesben `--force` nĂ©lkĂĽl nem tĂ¶rĂ¶l);
-  - cache: hatĂłkĂ¶rĂ¶nkĂ©nt egy kulcs, `many()` egy kĂ¶rben, hiĂˇnynĂˇl egy lekĂ©rdezĂ©s; vĂˇltozĂˇskor az Ă©rintett kulcs tĂ¶rlĹ‘dik; a kĂ©t szĂ­n kĂ¶zĂ¶s RedisĂ©n Ă©s prefixĂ©n helyes;
-  - tesztsegĂ©d: `defineFeature`, `enableFeature`, `disableFeature` a `Tests\TestCase`-ben;
-  - minta: `tests/Fixtures/Modules/Pos` (`pos.sale-sound` flag, `pos.sale_sound.enabled` bĂ©rlĹ‘i beĂˇllĂ­tĂˇs a `settings.schema.json`-ban, `navigation.json`, Ăştvonal); Ăşj skill: `ft-feature-flags`; `ft-module-scaffold`, `AGENTS.md`, `.ai/guidelines/fountaintrade.md` kiegĂ©szĂ­tve.
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm ci`: minden lĂ©pĂ©s zĂ¶ld, 246 PHP-teszt (1102 assertion; elĹ‘tte 197), 31 bats-eset, kilĂ©pĂ©si kĂłd 0; az elsĹ‘ futĂˇsban a `vp check` a `useFeatures.ts` formĂˇzĂˇsĂˇt kifogĂˇsolta, `vp check --fix` utĂˇn zĂ¶ld;
-  - lekĂ©rdezĂ©sszĂˇm (teszttel mĂ©rve, `DB::listen`): hideg cache-sel egy kĂ©rĂ©s (platform + bĂ©rlĹ‘ + felhasznĂˇlĂł, 4 flag, `enabled()` is) **1** lekĂ©rdezĂ©s, meleg cache-sel **0**; HTTP-n a dashboard (shared props) hideg cache-sel 1, a kĂ¶vetkezĹ‘ kĂ©rĂ©s (gated Ăştvonal) 0 (`FeatureFlagCacheTest`, `FeatureGatedHttpTest`);
-  - kĂ©k-zĂ¶ld: kĂ©t kĂĽlĂ¶n szolgĂˇltatĂˇspĂ©ldĂˇny kĂ¶zĂ¶s cache-tĂˇrral (array store) â€“ az egyik vĂˇltoztat, a mĂˇsik a kĂ¶vetkezĹ‘ kĂ©rĂ©snĂ©l az Ăşj Ă©rtĂ©ket lĂˇtja; a rĂ©gebbi â€žimageâ€ť az Ăˇltala nem ismert flaget figyelmen kĂ­vĂĽl hagyja;
-  - `FeatureGatedRoutesTest` minden `feature:` middleware-es Ăştvonalat vĂ©gigjĂˇr: kikapcsolva vendĂ©gkĂ©nt Ă©s belĂ©pve 404, bekapcsolva (paramĂ©ter nĂ©lkĂĽli Ăştvonalon) nem 404; a hivatkozott flagnek definiĂˇltnak kell lennie; minden telepĂ­tett modul minden flagje friss adatbĂˇzison minden hatĂłkĂ¶rĂ¶n ki van kapcsolva;
-  - MariaDB-n kĂ©zzel: `migrate:fresh`, `migrate:rollback --step=1` (a tĂˇbla tĂ¶rlĹ‘dik), `migrate` (Ăşjra lĂ©trejĂ¶n); `ft:flag:list` (â€žNo feature flags are definedâ€ť, 0), definiĂˇlatlan flag bekapcsolĂˇsa 1, hatĂłkĂ¶r nĂ©lkĂĽli bekapcsolĂˇs 1, `ft:flag:purge --undefined` 0;
-  - Boost: `docker compose run --rm -T boost boost:update --no-interaction`: 0; a `boost.json` skill-listĂˇja bĹ‘vĂĽlt, az `AGENTS.md` 32 031 bĂˇjt (32 KiB alatt), a `.claude/` Ă©s az `.agents/` nincs verziĂłzva, az `ft-feature-flags` link a `.ai/skills`-re mutat.
-- Nincs kiprĂłbĂˇlva:
-  - valĂłdi Redis-cache (a tesztek array store-ral futnak; a `test` szolgĂˇltatĂˇs nem fĂĽgg a RedistĹ‘l), Ă©s a kĂ©t szĂ­n valĂłdi kontĂ©nerben;
-  - a menĂĽszĹ±rĂ©s bĂ¶ngĂ©szĹ‘ben (nincs mĂ©g flaggel jelĂ¶lt menĂĽpont; a `vue-tsc` Ă©s a build zĂ¶ld, frontend-teszt nincs);
-  - valĂłdi bĂ©rlĹ‘i hatĂłkĂ¶r (nincs `tenants` tĂˇbla; tesztben `FakeTenantContext`);
-  - az ĂĽtemezĹ‘ makrĂłja futĂł `schedule:run`-nal (csak `filtersPass` teszt), a job-middleware valĂłdi Redis-sorral (csak sync sor);
-  - ismert korlĂˇt: ha egy olvasĂˇs a vĂˇltozĂˇs vĂ©glegesĂ­tĂ©se elĹ‘tt olvasott, a rĂ©gi Ă©rtĂ©k legfeljebb a TTL-ig (300 s) a cache-ben maradhat.
-- HatĂˇskĂ¶r: a `Contracts`, a kĂ¶zĂ¶s esemĂ©ny Ă©s a `module.json` formĂˇtuma az Architekt terĂĽlete; ezeket a tulajdonos 0.14-es feladata kĂ©rte ezen az Ăˇgon (a PR-ben jelezve). A `ModuleBoundaries.php`-hez nem nyĂşltam. A `FeatureCatalog` az `App\Modules\ModuleManager`-re Ă©s `ModuleFeature`-re fĂĽgg (a jelenlegi phpat-szabĂˇlyok csak az `App\Http`-t tiltjĂˇk a modulokbĂłl); az Architekt szĂˇmĂˇra a `modules/Core/AGENTS.md` â€žSzerzĹ‘dĂ©s-igĂ©nyekâ€ť szakaszĂˇban feljegyezve, hogy kĂ©sĹ‘bb szerzĹ‘dĂ©s mĂ¶gĂ© kerĂĽljĂ¶n vagy phpat-szabĂˇly vĂ©dje.
-- QA-review javĂ­tĂˇsok (2026-11-28, rebase az `origin/main`-re a #11 Ă©s #12 utĂˇn): `ft:flag:purge` `--undefined` nĂ©lkĂĽl ellenĹ‘rzi, hogy az explicit flagek definiĂˇltak-e (`FAILURE` definiĂˇlatlannĂˇl); `FeatureValueRepository` `FeatureScopeType::tryFrom()` + null-ellenĹ‘rzĂ©ssel vĂ©dekezik Ă©rvĂ©nytelen DB-sor ellen (tesztekkel fedve); `MakeContractMigrationTest` csak a sajĂˇt lĂ©trehozott fĂˇjlt Ă©s az ĂĽres `contract` mappĂˇt tĂ¶rli (ne tĂ¶rĂ¶lje a Core `core_feature_flags` migrĂˇciĂłjĂˇt). A rebase Ă©s javĂ­tĂˇsok utĂˇn `docker compose run --rm ci`: minden lĂ©pĂ©s zĂ¶ld (`compat` a worktree miatt kihagyva), 370 PHP-teszt (1403 assertion), 89 bats-eset, kilĂ©pĂ©si kĂłd 0.
-- KĂ¶vetkezĹ‘: 1.1 `TenantContext`, 1.9 audit-kĂ¶tĂ©s, Admin flag-felĂĽlet; a DoD F7 â€ž0.14 elĹ‘ttiâ€ť Ăˇtmeneti szabĂˇlyĂˇnak cserĂ©je (a dokumentum Zsolt jĂłvĂˇhagyĂˇsĂˇra vĂˇr).
+- Döntés: **saját, vékony megoldás, nem Laravel Pennant** (a Pennant 1.28 támogatja a Laravel 13-at, de nem szolgálja ki tisztán az igényeket):
+  - a Pennant adatbázis-drivere az első lekérdezéskor elmenti a feloldott értéket minden hatókörre (a forrásban ellenőrizve: `DatabaseDriver::get()` → `insert`); így egy felhasználónál eltárolt `false` utóbb felülírná a platformszintű bekapcsolást, és minden látogató sort hozna létre;
+  - a Pennant hatóköre egyetlen érték; a platform → bérlő → felhasználó rétegzéshez saját driver és összetett hatókör kellett volna, vagyis a lényeget úgyis meg kellett volna írni;
+  - nincs folyamatok közötti cache (csak kérésen belüli), a kék-zöld közös Redishez úgyis saját érvénytelenítés kell;
+  - az `EnsureFeaturesAreActive` alapból 400-at ad (globálisan átállítható), az eseményeiben nincs „ki és honnan”;
+  - így a Pennantból csak a homlokzat és a middleware maradt volna, egy új függőség árán. A szerződés (`FeatureFlags::active()`) Pennant-szerű, később cserélhető.
+- Készült (részletek: `ft-feature-flags` skill, `modules/Core/AGENTS.md`):
+  - definíció: a `module.json` új `features` kulcsa (`ModuleManifest`, `ModuleFeature`): név `<modul>.<kebab>`, kötelező `description`, opcionális `since`, alapérték nem adható (a `default` kulcs hibát dob);
+  - érték: `core_feature_flags` tábla (Core migráció, expand); hatókörök: platform, bérlő, felhasználó; a legszűkebb tárolt érték dönt, különben `false`; definiálatlan flag `false` és kérésenként egy `feature_flag.undefined` figyelmeztetés; definiálatlan flag nem kapcsolható be;
+  - szerződések: `Contracts\Features\{FeatureFlags, ManagesFeatureFlags, FeatureScope, FeatureScopeType, FeatureContext, FeatureChangeOrigin, UnknownFeatureFlag, RequiresFeature}`, `Contracts\Tenancy\TenantContext` (most `NoTenantContext`, az 1.1 köti újra); esemény: `Events\FeatureFlagChanged` (ki, honnan, miért, mikor, előző és új érték), figyelő: `feature_flag.changed` napló;
+  - útvonal: `feature:` middleware-alias, kikapcsolva 404; a middleware-prioritásban az `AuthenticatesRequests` elé kerül, így vendégnek is 404 (nem a belépő oldal) és a route-binding előtt fut;
+  - Inertia: `features` shared prop (csak a bekapcsolt flagek), `useFeatures()` composable, a `NavItem.feature` szerint szűrő `NavMain`;
+  - sorfeladat: `RequiresFeature` job-middleware (kikapcsolva törli a feladatot, `feature_flag.job_skipped`); ütemező: `->whenFeatureActive('flag')` makró (platform);
+  - parancsok: `ft:flag:list` (`--tenant`/`--user` hatásos értékkel; a definiálatlan maradékokat is mutatja), `ft:flag:enable|disable` (pontosan egy hatókör kötelező, `--by`, `--reason`), `ft:flag:purge` (flagek, egy hatókör vagy `--undefined`; élesben `--force` nélkül nem töröl);
+  - cache: hatókörönként egy kulcs, `many()` egy körben, hiánynál egy lekérdezés; változáskor az érintett kulcs törlődik; a két szín közös Redisén és prefixén helyes;
+  - tesztsegéd: `defineFeature`, `enableFeature`, `disableFeature` a `Tests\TestCase`-ben;
+  - minta: `tests/Fixtures/Modules/Pos` (`pos.sale-sound` flag, `pos.sale_sound.enabled` bérlői beállítás a `settings.schema.json`-ban, `navigation.json`, útvonal); új skill: `ft-feature-flags`; `ft-module-scaffold`, `AGENTS.md`, `.ai/guidelines/fountaintrade.md` kiegészítve.
+- Kipróbálva:
+  - `docker compose run --rm ci`: minden lépés zöld, 246 PHP-teszt (1102 assertion; előtte 197), 31 bats-eset, kilépési kód 0; az első futásban a `vp check` a `useFeatures.ts` formázását kifogásolta, `vp check --fix` után zöld;
+  - lekérdezésszám (teszttel mérve, `DB::listen`): hideg cache-sel egy kérés (platform + bérlő + felhasználó, 4 flag, `enabled()` is) **1** lekérdezés, meleg cache-sel **0**; HTTP-n a dashboard (shared props) hideg cache-sel 1, a következő kérés (gated útvonal) 0 (`FeatureFlagCacheTest`, `FeatureGatedHttpTest`);
+  - kék-zöld: két külön szolgáltatáspéldány közös cache-tárral (array store) – az egyik változtat, a másik a következő kérésnél az új értéket látja; a régebbi „image” az általa nem ismert flaget figyelmen kívül hagyja;
+  - `FeatureGatedRoutesTest` minden `feature:` middleware-es útvonalat végigjár: kikapcsolva vendégként és belépve 404, bekapcsolva (paraméter nélküli útvonalon) nem 404; a hivatkozott flagnek definiáltnak kell lennie; minden telepített modul minden flagje friss adatbázison minden hatókörön ki van kapcsolva;
+  - MariaDB-n kézzel: `migrate:fresh`, `migrate:rollback --step=1` (a tábla törlődik), `migrate` (újra létrejön); `ft:flag:list` („No feature flags are defined”, 0), definiálatlan flag bekapcsolása 1, hatókör nélküli bekapcsolás 1, `ft:flag:purge --undefined` 0;
+  - Boost: `docker compose run --rm -T boost boost:update --no-interaction`: 0; a `boost.json` skill-listája bővült, az `AGENTS.md` 32 031 bájt (32 KiB alatt), a `.claude/` és az `.agents/` nincs verziózva, az `ft-feature-flags` link a `.ai/skills`-re mutat.
+- Nincs kipróbálva:
+  - valódi Redis-cache (a tesztek array store-ral futnak; a `test` szolgáltatás nem függ a Redistől), és a két szín valódi konténerben;
+  - a menüszűrés böngészőben (nincs még flaggel jelölt menüpont; a `vue-tsc` és a build zöld, frontend-teszt nincs);
+  - valódi bérlői hatókör (nincs `tenants` tábla; tesztben `FakeTenantContext`);
+  - az ütemező makrója futó `schedule:run`-nal (csak `filtersPass` teszt), a job-middleware valódi Redis-sorral (csak sync sor);
+  - ismert korlát: ha egy olvasás a változás véglegesítése előtt olvasott, a régi érték legfeljebb a TTL-ig (300 s) a cache-ben maradhat.
+- Hatáskör: a `Contracts`, a közös esemény és a `module.json` formátuma az Architekt területe; ezeket a tulajdonos 0.14-es feladata kérte ezen az ágon (a PR-ben jelezve). A `ModuleBoundaries.php`-hez nem nyúltam. A `FeatureCatalog` az `App\Modules\ModuleManager`-re és `ModuleFeature`-re függ (a jelenlegi phpat-szabályok csak az `App\Http`-t tiltják a modulokból); az Architekt számára a `modules/Core/AGENTS.md` „Szerződés-igények” szakaszában feljegyezve, hogy később szerződés mögé kerüljön vagy phpat-szabály védje.
+- QA-review javítások (2026-11-28, rebase az `origin/main`-re a #11 és #12 után): `ft:flag:purge` `--undefined` nélkül ellenőrzi, hogy az explicit flagek definiáltak-e (`FAILURE` definiálatlannál); `FeatureValueRepository` `FeatureScopeType::tryFrom()` + null-ellenőrzéssel védekezik érvénytelen DB-sor ellen (tesztekkel fedve); `MakeContractMigrationTest` csak a saját létrehozott fájlt és az üres `contract` mappát törli (ne törölje a Core `core_feature_flags` migrációját). A rebase és javítások után `docker compose run --rm ci`: minden lépés zöld (`compat` a worktree miatt kihagyva), 370 PHP-teszt (1403 assertion), 89 bats-eset, kilépési kód 0.
+- Következő: 1.1 `TenantContext`, 1.9 audit-kötés, Admin flag-felület; a DoD F7 „0.14 előtti” átmeneti szabályának cseréje (a dokumentum Zsolt jóváhagyására vár).
 
-### 2026-11-28, Claude (Claude Code), 0.15 QA-review javĂ­tĂˇsai (PR #11)
-- DĂ¶ntĂ©s (tulajdonos): a szigorĂşbb Ă©rtelmezĂ©s; `UnusedSince` = N, a contract legkorĂˇbban N+2, utĂˇna a visszalĂ©pĂ©si hatĂˇr N+1. A kĂłd eddig is Ă­gy mĹ±kĂ¶dĂ¶tt; a terv a `37a1ac0`-bĂłl szinkronizĂˇlva, a `docs/deploy.md` szĂ¶vege igazĂ­tva.
-- JavĂ­tva:
-  - 1. `MODIFY`: Ăşj `App\Deploy\SchemaChangeClassifier`. A meglĂ©vĹ‘ oszlop- Ă©s indexdefinĂ­ciĂłval veti Ă¶ssze a vĂˇltozĂˇst; expandban csak a `NOT NULL` â†’ `NULL`, a hosszabb `varchar` Ă©s a vĂˇltozatlan definĂ­ciĂł mehet Ăˇt. SzĹ±kĂ­tĂ©s, tĂ­pus- Ă©s pontossĂˇgvĂˇltĂˇs, `NOT NULL`, alapĂ©rtĂ©k-vĂˇltozĂˇs, kollĂˇciĂł-visszaĂˇllĂ­tĂˇs, ismeretlen oszlop: destruktĂ­v;
-  - 4. expandban az egyedi index (a `dropUnique` is `drop index`), az elsĹ‘dleges Ă©s az idegen kulcs, a `CHECK` Ă©s a `CONSTRAINT` dobĂˇsa tilos, a nem egyedi indexĂ© szabad;
-  - 2. hiĂˇnyos manifest: az `ft:migrate --contract` 4-gyel lĂ©p ki (`manifest incomplete: â€¦`), ha van fĂĽggĹ‘ vagy alkalmazott contract-migrĂˇciĂł, Ă©s a telepĂ­tett verziĂł, a visszalĂ©pĂ©si cĂ©l vagy egy `UnusedSince` hiĂˇnyzik a listĂˇbĂłl (a telepĂ­tett verziĂł automatikus hozzĂˇfĹ±zĂ©se megszĹ±nt). A telepĂ­tĹ‘ben ez `contract` lĂ©pĂ©s `manifest_incomplete` stĂˇtusszal, a `CONTRACT_STATUS` Ăˇllapotban Ă©s a `status` `contract:` sorĂˇban jelenik meg. Ăšj `ft:release:manifest X.Y.Z [--check]`; a CI `lint` jobja `v*` tagnĂ©l ellenĹ‘rzi;
-  - 3. egy contract-migrĂˇciĂł egy elemet tĂ¶rĂ¶l, egy utasĂ­tĂˇssal (`ContractMigrationShape`: a contract fĂˇzis Ă©s a `MigrationPlacementTest` ellenĹ‘rzi). Az `OnlineSchema` a dobĂˇsokat `IF EXISTS`-szel adja ki, a nem idempotens dobĂˇst a contract fĂˇzis megtagadja;
-  - 5. a `rollbackFloor` hibĂˇt dob, ha nincs N utĂˇni kiadĂˇs (nem csendes N);
-  - 6. a compat szĹ±rĹ‘je: `app/Console/Commands/` (a stubokkal), `config/deploy.php`;
-  - 7. a compat bĂˇzisa `merge-base origin/main HEAD` (a main-en `HEAD^`), `::notice`/`::warning`/`::error` annotĂˇciĂł Ă©s `GITHUB_STEP_SUMMARY`; `origin/main` nĂ©lkĂĽl piros;
-  - 8. az `OnlineSchema::alter()` `literal-string` (a Larastan level 7 kikĂ©nyszerĂ­ti, kiprĂłbĂˇlva egy ideiglenes hĂ­vĂˇssal) Ă©s futĂˇsidejĹ± ellenĹ‘rzĂ©s.
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm ci` zĂ¶ld: 316 teszt (1151 assertion), 45 bats;
-  - `bash scripts/ci-compat.sh` zĂ¶ld: a 30c3585 (main) a PR sĂ©mĂˇjĂˇn, fĂĽstteszt Ă©s 197/197. Az elsĹ‘ futĂˇs azĂ©rt bukott el, mert a kĂ¶zĂ¶s `fountaintrade-app:dev` image-et kĂ¶zben egy mĂˇsik worktree ĂşjraĂ©pĂ­tette `mariadb-client` nĂ©lkĂĽl; ĂşjraĂ©pĂ­tĂ©s utĂˇn zĂ¶ld (a CI-ben minden job sajĂˇt image-cĂ­mkĂ©t hasznĂˇl);
-  - e2e `all` harmadszor: minden eset a vĂˇrt (lĂˇsd `docs/deploy.md` 5. pont), utĂˇna le van bontva;
-  - shellcheck, actionlint hibĂˇtlan.
-- Nincs kiprĂłbĂˇlva: a tagnĂ©l futĂł manifest-ellenĹ‘rzĂ©s a GitHubon (mĂ©g nincs `v*` tag); a CI-beli compat-bĂˇzisfeloldĂˇs eredmĂ©nye a PR-ben.
-- Rebase: a #12 (0.13) a munka vĂ©gĂ©n mĂ©g nyitott volt, ezĂ©rt rebase nĂ©lkĂĽl adom le.
+### 2026-11-28, Claude (Claude Code), 0.15 QA-review javításai (PR #11)
+- Döntés (tulajdonos): a szigorúbb értelmezés; `UnusedSince` = N, a contract legkorábban N+2, utána a visszalépési határ N+1. A kód eddig is így működött; a terv a `37a1ac0`-ból szinkronizálva, a `docs/deploy.md` szövege igazítva.
+- Javítva:
+  - 1. `MODIFY`: új `App\Deploy\SchemaChangeClassifier`. A meglévő oszlop- és indexdefinícióval veti össze a változást; expandban csak a `NOT NULL` → `NULL`, a hosszabb `varchar` és a változatlan definíció mehet át. Szűkítés, típus- és pontosságváltás, `NOT NULL`, alapérték-változás, kolláció-visszaállítás, ismeretlen oszlop: destruktív;
+  - 4. expandban az egyedi index (a `dropUnique` is `drop index`), az elsődleges és az idegen kulcs, a `CHECK` és a `CONSTRAINT` dobása tilos, a nem egyedi indexé szabad;
+  - 2. hiányos manifest: az `ft:migrate --contract` 4-gyel lép ki (`manifest incomplete: …`), ha van függő vagy alkalmazott contract-migráció, és a telepített verzió, a visszalépési cél vagy egy `UnusedSince` hiányzik a listából (a telepített verzió automatikus hozzáfűzése megszűnt). A telepítőben ez `contract` lépés `manifest_incomplete` státusszal, a `CONTRACT_STATUS` állapotban és a `status` `contract:` sorában jelenik meg. Új `ft:release:manifest X.Y.Z [--check]`; a CI `lint` jobja `v*` tagnél ellenőrzi;
+  - 3. egy contract-migráció egy elemet töröl, egy utasítással (`ContractMigrationShape`: a contract fázis és a `MigrationPlacementTest` ellenőrzi). Az `OnlineSchema` a dobásokat `IF EXISTS`-szel adja ki, a nem idempotens dobást a contract fázis megtagadja;
+  - 5. a `rollbackFloor` hibát dob, ha nincs N utáni kiadás (nem csendes N);
+  - 6. a compat szűrője: `app/Console/Commands/` (a stubokkal), `config/deploy.php`;
+  - 7. a compat bázisa `merge-base origin/main HEAD` (a main-en `HEAD^`), `::notice`/`::warning`/`::error` annotáció és `GITHUB_STEP_SUMMARY`; `origin/main` nélkül piros;
+  - 8. az `OnlineSchema::alter()` `literal-string` (a Larastan level 7 kikényszeríti, kipróbálva egy ideiglenes hívással) és futásidejű ellenőrzés.
+- Kipróbálva:
+  - `docker compose run --rm ci` zöld: 316 teszt (1151 assertion), 45 bats;
+  - `bash scripts/ci-compat.sh` zöld: a 30c3585 (main) a PR sémáján, füstteszt és 197/197. Az első futás azért bukott el, mert a közös `fountaintrade-app:dev` image-et közben egy másik worktree újraépítette `mariadb-client` nélkül; újraépítés után zöld (a CI-ben minden job saját image-címkét használ);
+  - e2e `all` harmadszor: minden eset a várt (lásd `docs/deploy.md` 5. pont), utána le van bontva;
+  - shellcheck, actionlint hibátlan.
+- Nincs kipróbálva: a tagnél futó manifest-ellenőrzés a GitHubon (még nincs `v*` tag); a CI-beli compat-bázisfeloldás eredménye a PR-ben.
+- Rebase: a #12 (0.13) a munka végén még nyitott volt, ezért rebase nélkül adom le.
 
-### 2026-11-28, Claude (Claude Code), 0.15 contract-migrĂˇciĂłk
-- Terv: a `docs/fountaintrade-plan.md` a `c202304` commitbĂłl (csak a vĂˇrt eltĂ©rĂ©sek; a tĂˇrbeli SameSite-mondatot a 0.10 Ă­rta be, a forrĂˇs ugyanazt mondja mĂˇs szĂłrendben, a forrĂˇs szĂ¶vege maradt). A `docs/deploy.md` wpcaregrid-pontja tĂ¶rĂ¶lve (a tulajdonos elvetette).
-- KĂ©szĂĽlt (rĂ©szletek: `docs/deploy.md` 7. pont, `ft-migrations` skill):
-  - `database/migrations/contract/` (modulban `modules/<Modul>/database/migrations/contract/`), kĂ¶telezĹ‘ `#[UnusedSince('X.Y.Z')]` (`App\Database\UnusedSince`), `ft:make:contract-migration`;
-  - `ft:migrate` (az osztĂˇly Ăşj neve `DeployMigrate`): expand vĂˇltozatlanul tiltĂł; `--contract --installed --rollback-target`: csak jelĂ¶lt, elemezhetĹ‘ migrĂˇciĂł, a kiadĂˇsi szabĂˇly szerint, `due: N` Ă©s `rollback floor: X` kimenet; `--all` csak production alatt nem; ĂĽres adatbĂˇzison az expand utĂˇn a contract-migrĂˇciĂłk is futnak; `MigrationStarted`-kapu a contract fĂˇzison kĂ­vĂĽli futĂˇs ellen; `release-manifest.json` Ă©s `config/deploy.php`;
-  - a â€žkĂ©t kiadĂˇsâ€ť: a manifest listĂˇjĂˇn mĂ©rve; `UnusedSince` = N (az elsĹ‘ kiadĂˇs, amely nem olvassa); a telepĂ­tett â‰Ą N+2, a visszalĂ©pĂ©si cĂ©l > N (a terv â€žâ‰Ąâ€ť-jĂ©nĂ©l szigorĂşbb, PR-ben dĂ¶ntĂ©sre); a hatĂˇr N+1;
-  - `ft-deploy`: `lib/contract.sh` (a `stop_old` utĂˇn `contract_check`, `contract_backup` a meglĂ©vĹ‘ horoggal, `contract`; hiba esetĂ©n `warning`, siker marad), `ROLLBACK_FLOOR` az Ăˇllapotban, `rollback [verziĂł]` a hatĂˇr ellenĹ‘rzĂ©sĂ©vel; a `run_backup`-hoz nem nyĂşltam;
-  - `App\Database\OnlineSchema` (INSTANT, illetve INPLACE + LOCK=NONE, `OnlineDdlUnavailable`) Ă©s `App\Database\Backfill\Backfill`;
-  - CI: `compat` job (`docker/ci/compat.sh`, `scripts/ci-compat.sh` worktree-hez), `v*` tag trigger, a `CI Gate` hatra vĂˇr; `MigrationPlacementTest`; a dev image-ben `mariadb-client`, a `ci` szolgĂˇltatĂˇs Redisre is vĂˇr; a tesztek a contract utĂˇni sĂ©mĂˇn futnak (`Tests\TestCase::setUpTraits`);
-  - `ops/deploy-sim`: 2.2.0â€“2.2.6 hĂˇromkiadĂˇsos ĂˇtnevezĂ©s (`sim_items.title` â†’ `name`), `PATHS` a k6-ban.
-- KiprĂłbĂˇlva:
-  - MariaDB 12.3.3 online DDL kĂ©zzel Ă©s tesztben: INSTANT megy (Ăşj nullable vagy alapĂ©rtĂ©kes oszlop, eldobĂˇs, ĂˇtnevezĂ©s, `varchar` bĹ‘vĂ­tĂ©s); 1845 (`NOT NULL` â†’ `NULL`) Ă©s 1846 (index, `int` â†’ `bigint`) hibĂˇnĂˇl a tĂˇbla vĂˇltozatlan; INPLACE + LOCK=NONE megy indexre, `NULL`-lazĂ­tĂˇsra Ă©s PK-cserĂ©re, `int` â†’ `bigint`-re Ă©s fulltextre 1846;
-  - `docker compose run --rm ci`: zĂ¶ld, 263 teszt (1056 assertion, elĹ‘tte 197), 43 bats (elĹ‘tte 31); a `compat` lĂ©pĂ©s a worktree-ben kimarad, helyette `bash scripts/ci-compat.sh`: a main (30c3585) a PR sĂ©mĂˇjĂˇn zĂ¶ld (fĂĽstteszt, 197/197);
-  - rossz pĂ©lda helyben (`users.name` eldobĂˇsa contract-migrĂˇciĂłban): a contract utĂˇni sĂ©mĂˇn 46/197 bukott, a prĂłba piros; a PR sajĂˇt tesztjei is pirosak lettek (a tesztsĂ©ma a contract utĂˇni);
-  - e2e kĂ©tszer: minden ĂˇtnevezĂ©si deploy Ă©s egy kiadĂˇsos rollback 0 hibĂˇs kĂ©rĂ©ssel; a backfill utĂˇn 0 `NULL`; a contract elĹ‘tti mentĂ©s hibĂˇja: `success` + `warning`, a `title` megmaradt; a contract utĂˇn a hatĂˇr 2.2.2, `rollback 2.2.1` â†’ 3; tĂşl korai contract halasztva; jelĂ¶letlen contract megtagadva (a mĂˇr esedĂ©kes sem futott); 2.2.6-ban a halasztott lefutott, a hatĂˇr 2.2.4 lett. A szĂˇmok a `docs/deploy.md` 5. pontjĂˇban. A szimulĂˇciĂł le van bontva (`e2e.sh down`, ellenĹ‘rizve: nincs kontĂ©ner, volume, hĂˇlĂłzat, image).
-- Nincs kiprĂłbĂˇlva: valĂłdi VPS Ă©s nagy tĂˇbla (INPLACE ĂşjraĂ©pĂ­tĂ©si idĹ‘), `Backfill` nagy bĂ©rlĹ‘n, a prĂłba tagbĹ‘l Ă©pĂĽlt elĹ‘zĹ‘ kiadĂˇssal, a 0.13 Ăşj horga (`ft-backup full`) a contract-lĂ©pĂ©s elĹ‘tt.
-- MegfigyelĂ©s: a mĂˇsodik e2e-futĂˇsban a 0.12-es 10. eset (kĂ©zi rollback) 1-gyel visszalĂ©ptetett (kĂ©t egymĂˇs utĂˇni ready-ellenĹ‘rzĂ©s 3 s-os idĹ‘tĂşllĂ©pĂ©ssel az edge-en Ăˇt, 0 hibĂˇs kĂ©rĂ©s); az elsĹ‘ futĂˇsban `success` volt. KĂ¶zben a 0.13 szimulĂˇciĂłja is futott ugyanazon a gĂ©pen; a kĂ©t szimulĂˇciĂł ugyanazt a compose-projektet hasznĂˇlta, ezt a 0.13 paramĂ©terezte (`SIM_PROJECT`, `SIM_NET`). A 0.12-es `ft-deploy.bats` `! cmd` ĂˇllĂ­tĂˇsai hatĂˇstalanok (bash `set -e`); az Ăşj `contract.bats` a `refute` segĂ©det hasznĂˇlja.
-- KĂ¶vetkezĹ‘: QA-review (#11), dĂ¶ntĂ©s a â€žkĂ©t kiadĂˇsâ€ť Ă©rtelmezĂ©sĂ©rĹ‘l; a 0.13-mal valĂł rebase (`e2e.sh`, a horog); a kiadĂˇsi workflow vezesse a `release-manifest.json`-t; a rĂ©gi bats-tagadĂˇsok javĂ­tĂˇsa.
+### 2026-11-28, Claude (Claude Code), 0.15 contract-migrációk
+- Terv: a `docs/fountaintrade-plan.md` a `c202304` commitból (csak a várt eltérések; a tárbeli SameSite-mondatot a 0.10 írta be, a forrás ugyanazt mondja más szórendben, a forrás szövege maradt). A `docs/deploy.md` wpcaregrid-pontja törölve (a tulajdonos elvetette).
+- Készült (részletek: `docs/deploy.md` 7. pont, `ft-migrations` skill):
+  - `database/migrations/contract/` (modulban `modules/<Modul>/database/migrations/contract/`), kötelező `#[UnusedSince('X.Y.Z')]` (`App\Database\UnusedSince`), `ft:make:contract-migration`;
+  - `ft:migrate` (az osztály új neve `DeployMigrate`): expand változatlanul tiltó; `--contract --installed --rollback-target`: csak jelölt, elemezhető migráció, a kiadási szabály szerint, `due: N` és `rollback floor: X` kimenet; `--all` csak production alatt nem; üres adatbázison az expand után a contract-migrációk is futnak; `MigrationStarted`-kapu a contract fázison kívüli futás ellen; `release-manifest.json` és `config/deploy.php`;
+  - a „két kiadás”: a manifest listáján mérve; `UnusedSince` = N (az első kiadás, amely nem olvassa); a telepített ≥ N+2, a visszalépési cél > N (a terv „≥”-jénél szigorúbb, PR-ben döntésre); a határ N+1;
+  - `ft-deploy`: `lib/contract.sh` (a `stop_old` után `contract_check`, `contract_backup` a meglévő horoggal, `contract`; hiba esetén `warning`, siker marad), `ROLLBACK_FLOOR` az állapotban, `rollback [verzió]` a határ ellenőrzésével; a `run_backup`-hoz nem nyúltam;
+  - `App\Database\OnlineSchema` (INSTANT, illetve INPLACE + LOCK=NONE, `OnlineDdlUnavailable`) és `App\Database\Backfill\Backfill`;
+  - CI: `compat` job (`docker/ci/compat.sh`, `scripts/ci-compat.sh` worktree-hez), `v*` tag trigger, a `CI Gate` hatra vár; `MigrationPlacementTest`; a dev image-ben `mariadb-client`, a `ci` szolgáltatás Redisre is vár; a tesztek a contract utáni sémán futnak (`Tests\TestCase::setUpTraits`);
+  - `ops/deploy-sim`: 2.2.0–2.2.6 háromkiadásos átnevezés (`sim_items.title` → `name`), `PATHS` a k6-ban.
+- Kipróbálva:
+  - MariaDB 12.3.3 online DDL kézzel és tesztben: INSTANT megy (új nullable vagy alapértékes oszlop, eldobás, átnevezés, `varchar` bővítés); 1845 (`NOT NULL` → `NULL`) és 1846 (index, `int` → `bigint`) hibánál a tábla változatlan; INPLACE + LOCK=NONE megy indexre, `NULL`-lazításra és PK-cserére, `int` → `bigint`-re és fulltextre 1846;
+  - `docker compose run --rm ci`: zöld, 263 teszt (1056 assertion, előtte 197), 43 bats (előtte 31); a `compat` lépés a worktree-ben kimarad, helyette `bash scripts/ci-compat.sh`: a main (30c3585) a PR sémáján zöld (füstteszt, 197/197);
+  - rossz példa helyben (`users.name` eldobása contract-migrációban): a contract utáni sémán 46/197 bukott, a próba piros; a PR saját tesztjei is pirosak lettek (a tesztséma a contract utáni);
+  - e2e kétszer: minden átnevezési deploy és egy kiadásos rollback 0 hibás kéréssel; a backfill után 0 `NULL`; a contract előtti mentés hibája: `success` + `warning`, a `title` megmaradt; a contract után a határ 2.2.2, `rollback 2.2.1` → 3; túl korai contract halasztva; jelöletlen contract megtagadva (a már esedékes sem futott); 2.2.6-ban a halasztott lefutott, a határ 2.2.4 lett. A számok a `docs/deploy.md` 5. pontjában. A szimuláció le van bontva (`e2e.sh down`, ellenőrizve: nincs konténer, volume, hálózat, image).
+- Nincs kipróbálva: valódi VPS és nagy tábla (INPLACE újraépítési idő), `Backfill` nagy bérlőn, a próba tagből épült előző kiadással, a 0.13 új horga (`ft-backup full`) a contract-lépés előtt.
+- Megfigyelés: a második e2e-futásban a 0.12-es 10. eset (kézi rollback) 1-gyel visszaléptetett (két egymás utáni ready-ellenőrzés 3 s-os időtúllépéssel az edge-en át, 0 hibás kérés); az első futásban `success` volt. Közben a 0.13 szimulációja is futott ugyanazon a gépen; a két szimuláció ugyanazt a compose-projektet használta, ezt a 0.13 paraméterezte (`SIM_PROJECT`, `SIM_NET`). A 0.12-es `ft-deploy.bats` `! cmd` állításai hatástalanok (bash `set -e`); az új `contract.bats` a `refute` segédet használja.
+- Következő: QA-review (#11), döntés a „két kiadás” értelmezéséről; a 0.13-mal való rebase (`e2e.sh`, a horog); a kiadási workflow vezesse a `release-manifest.json`-t; a régi bats-tagadások javítása.
 
-### 2026-11-28, Claude (Claude Code), 0.13 QA-review javĂ­tĂˇsai (PR #12)
-- JavĂ­tva (a review pontjai szerint):
-  1. csak a teljes mentĂ©s szĂˇmĂ­t (`manifest.json` Ă©s `manifest.json.sig`): a megĹ‘rzĂ©s, a `latest` Ă©s a `list` a fĂ©lkĂ©sz mappĂˇt Ăˇtugorja; a 24 ĂłrĂˇnĂˇl (`FT_BACKUP_INCOMPLETE_HOURS`) rĂ©gebbi fĂ©lkĂ©sz mappĂˇt a `prune` tĂ¶rli, a frisset meghagyja; olvashatatlan manifestnĂ©l binlogot nem tĂ¶rĂ¶l;
-  2. Ed25519-alĂˇĂ­rĂˇs (OpenSSL az eszkĂ¶z-image-ben): a mentĂ©s alĂˇĂ­rja a manifestet Ă©s a binlog `.sha256` fĂˇjlokat (`FT_BACKUP_SIGNING_KEY_FILE`); a visszaĂˇllĂ­tĂˇs a nyilvĂˇnos kulccsal (`FT_BACKUP_VERIFY_KEY_FILE`) ellenĹ‘riz, mielĹ‘tt bĂˇrmit felhasznĂˇlna, Ă©s a manifest azonosĂ­tĂłja egyezik a mappĂˇĂ©val; Ăşj parancs: `ft-backup signing-keygen`;
-  3. a bats-tesztek `! cmd` sorai (a teszt kĂ¶zepĂ©n hatĂˇstalanok voltak) `docker_not_called`, `run !` vagy `[ -z â€¦ ]` alakra cserĂ©lve, a 0.12 telepĂ­tĹ‘ tesztjeiben is; `bats_require_minimum_version 1.5.0`;
-  4. `ft-backup list`: elĂ©rhetetlen kĂĽlsĹ‘ helynĂ©l 1 (eddig ĂĽres lista Ă©s 0); a `set -e` nem kerĂĽlt be (indok a PR-ben);
-  5. a manifest sĂ©ma- Ă©s tĂˇblaneve csak `[A-Za-z0-9_]{1,64}` lehet, kĂĽlĂ¶nben a prĂłba megtagad;
-  6. a binlog csak akkor szĂˇmĂ­t feltĂ¶ltĂ¶ttnek, ha a `.zst.age`, a `.sha256` Ă©s a `.sha256.sig` is fent van; kĂĽlĂ¶nben Ăşjra feltĂ¶lti;
-  - `compose.prod.yaml`: `--innodb-buffer-pool-size=${DB_INNODB_BUFFER_POOL_SIZE:-5G}`; a visszaĂˇllĂ­tĂˇsi pĂ©ldĂˇny `${FT_RESTORE_BUFFER_POOL_SIZE:-1G}`.
-- KiprĂłbĂˇlva:
-  - bats: 75 eset zĂ¶ld (44 a mentĂ©s-eszkĂ¶zĂ©, ebbĹ‘l 12 Ăşj);
-  - mutĂˇciĂłs prĂłba: a visszaĂˇllĂ­tĂˇsba tett `stop` az Ă©les projekten Ă©s a mĂˇsodik install megtagadĂˇsakor tett `up` a rĂ©gi tesztfĂˇjlokkal zĂ¶ld maradt, az Ăşjakkal piros;
-  - a szimulĂˇlt VPS-en a teljes forgatĂłkĂ¶nyv-sor Ăşjra (`SIM_PROJECT=ft-backup-sim`), plusz Ăşj esetek: ĂˇtĂ­rt `app_image` 3 (a gonosz image nem indult), mĂˇs azonosĂ­tĂł alatti alĂˇĂ­rt mentĂ©s 3, fĂ©lkĂ©sz legĂşjabb mappa mellett a `latest` a teljes mentĂ©st ĂˇllĂ­tja vissza, a `prune` a rĂ©gi fĂ©lkĂ©szt tĂ¶rli; a megĹ‘rzĂ©s (401 â†’ 20) Ă©s a prĂłba (0, 91 s) a szintetikus manifestek alĂˇĂ­rĂˇsĂˇval Ăşjrafuttatva; az Ă©les MariaDB buffer poolja 5 GiB (lekĂ©rdezve);
-  - a szimulĂˇciĂł lebontva; a helyi CI eredmĂ©nye a PR-ben.
-- Nincs kiprĂłbĂˇlva: a visszaĂˇllĂ­tĂˇsi pĂ©ldĂˇny 1 GiB-os buffer poolja (csak konfigurĂˇciĂł), alĂˇĂ­rĂłkulcs-csere, valĂłdi VPS Ă©s S3.
-- KĂ¶vetkezĹ‘: a tulajdonos ĂˇtnĂ©zĂ©se; az elsĹ‘ valĂłdi prĂłba a VPS-en.
+### 2026-11-28, Claude (Claude Code), 0.13 QA-review javításai (PR #12)
+- Javítva (a review pontjai szerint):
+  1. csak a teljes mentés számít (`manifest.json` és `manifest.json.sig`): a megőrzés, a `latest` és a `list` a félkész mappát átugorja; a 24 óránál (`FT_BACKUP_INCOMPLETE_HOURS`) régebbi félkész mappát a `prune` törli, a frisset meghagyja; olvashatatlan manifestnél binlogot nem töröl;
+  2. Ed25519-aláírás (OpenSSL az eszköz-image-ben): a mentés aláírja a manifestet és a binlog `.sha256` fájlokat (`FT_BACKUP_SIGNING_KEY_FILE`); a visszaállítás a nyilvános kulccsal (`FT_BACKUP_VERIFY_KEY_FILE`) ellenőriz, mielőtt bármit felhasználna, és a manifest azonosítója egyezik a mappáéval; új parancs: `ft-backup signing-keygen`;
+  3. a bats-tesztek `! cmd` sorai (a teszt közepén hatástalanok voltak) `docker_not_called`, `run !` vagy `[ -z … ]` alakra cserélve, a 0.12 telepítő tesztjeiben is; `bats_require_minimum_version 1.5.0`;
+  4. `ft-backup list`: elérhetetlen külső helynél 1 (eddig üres lista és 0); a `set -e` nem került be (indok a PR-ben);
+  5. a manifest séma- és táblaneve csak `[A-Za-z0-9_]{1,64}` lehet, különben a próba megtagad;
+  6. a binlog csak akkor számít feltöltöttnek, ha a `.zst.age`, a `.sha256` és a `.sha256.sig` is fent van; különben újra feltölti;
+  - `compose.prod.yaml`: `--innodb-buffer-pool-size=${DB_INNODB_BUFFER_POOL_SIZE:-5G}`; a visszaállítási példány `${FT_RESTORE_BUFFER_POOL_SIZE:-1G}`.
+- Kipróbálva:
+  - bats: 75 eset zöld (44 a mentés-eszközé, ebből 12 új);
+  - mutációs próba: a visszaállításba tett `stop` az éles projekten és a második install megtagadásakor tett `up` a régi tesztfájlokkal zöld maradt, az újakkal piros;
+  - a szimulált VPS-en a teljes forgatókönyv-sor újra (`SIM_PROJECT=ft-backup-sim`), plusz új esetek: átírt `app_image` 3 (a gonosz image nem indult), más azonosító alatti aláírt mentés 3, félkész legújabb mappa mellett a `latest` a teljes mentést állítja vissza, a `prune` a régi félkészt törli; a megőrzés (401 → 20) és a próba (0, 91 s) a szintetikus manifestek aláírásával újrafuttatva; az éles MariaDB buffer poolja 5 GiB (lekérdezve);
+  - a szimuláció lebontva; a helyi CI eredménye a PR-ben.
+- Nincs kipróbálva: a visszaállítási példány 1 GiB-os buffer poolja (csak konfiguráció), aláírókulcs-csere, valódi VPS és S3.
+- Következő: a tulajdonos átnézése; az első valódi próba a VPS-en.
 
-### 2026-11-28, Claude (Claude Code), 0.13 mentĂ©s Ă©s visszaĂˇllĂ­tĂˇsi prĂłba
-- KĂ©szĂĽlt (rĂ©szletek, szĂˇmok: `docs/backup.md`):
-  - `ops/backup/ft-backup` (bash, a 0.12 stĂ­lusĂˇban): `full` (Mariabackup-stream az Ă©les kontĂ©nerbĹ‘l, objektumtĂˇr-tĂĽkĂ¶r Ă©s `tar`, `zstd` + `age` titkosĂ­tĂˇs feltĂ¶ltĂ©s elĹ‘tt, manifest sha256-tal, mĂ©rettel, binlog-pozĂ­ciĂłval, image-digesttel, feltĂ¶ltĂ©s `rclone`-nal a kĂĽlsĹ‘ S3-ra, a manifest utoljĂˇra), `binlog` (5 percenkĂ©nt: `FLUSH BINARY LOGS`, a lezĂˇrt fĂˇjlok titkosĂ­tva, `.sha256`-tal), `prune` (7 napi / 4 heti / 12 havi, darabszĂˇm alapĂş; a mĂˇr nem kellĹ‘ binlog is), `restore <id|latest> [--until UTC|end]` (mindig kĂĽlĂ¶n `ft-restore-<nĂ©v>` projektbe Ă©s `<bucket>-restore-<nĂ©v>` bucketbe, az Ă©lesre megtagad), `drill` (latest + binlog, tĂˇblĂˇnkĂ©nti `COUNT(*)`, ellenĹ‘rzĹ‘ lekĂ©rdezĂ©sek, ready, smoke, jelentĂ©s JSON-ban, tĂ¶rlĂ©s), `discard`, `keygen`; kĂ©t zĂˇr (`backup.lock`, `restore.lock`); naplĂł a deploy-naplĂł formĂˇtumĂˇban (`backup.log`);
-  - eszkĂ¶z-image: `ops/backup/tools/Dockerfile` (`mariadb:12.3.3` + age 1.1.1 + jq + rclone 1.71.2) Ă©s a benne futĂł `ft-backup-tools`; `ops/backup/restore.override.yaml`; systemd-egysĂ©gek (`ops/backup/systemd`, napi, 5 perces, havi);
-  - `compose.prod.yaml`: binlog (`ROW`, `sync_binlog=1`, 7 nap); a telepĂ­tĹ‘ alapĂ©rtelmezett mentĂ©s-horga `ft-backup full`;
-  - CI `deploy` lĂ©pĂ©s: shellcheck Ă©s bats az `ops/backup`-ra is (a dev image-be `jq` kerĂĽlt);
-  - `ops/deploy-sim`: mĂˇsodik S3 (`backup-s3`) mint kĂĽlsĹ‘ hely; `backup-e2e.sh` (forgatĂłkĂ¶nyvek, mĂ©retmĂ©rĂ©s); a szimulĂˇciĂł neve, hĂˇlĂłzata Ă©s cĂ­mkĂ©i `SIM_PROJECT`/`SIM_NET` szerint (egy mĂˇsik szĂˇl ugyanazt a szimulĂˇciĂłt futtatta, ĂĽtkĂ¶ztĂĽnk).
-- DĂ¶ntĂ©s: Mariabackup, nem `mariadb-dump`: 1,38 GiB-on a dump visszatĂ¶ltĂ©se 775 s, a fizikai visszaĂˇllĂ­tĂˇs 33 s (~23Ă—); 25 GiB-ra ~4 Ăłra helyett ~10 perc (becslĂ©s).
-- KiprĂłbĂˇlva:
-  - bats: 32 eset (`ops/backup/tests`) zĂ¶ld a dev image-ben, a 31 telepĂ­tĹ‘-esettel egyĂĽtt; shellcheck hibĂˇtlan;
-  - a szimulĂˇlt VPS-en (`SIM_PROJECT=ft-backup-sim`), egy teljes futĂˇs: mentĂ©s 4 Ă­rĂł mellett (â’31% Ă­rĂˇs alatta), visszaĂˇllĂ­tĂˇs a mentĂ©s pontjĂˇra (6 invariĂˇns 0 hiba), az Ă¶sszes binloggal (`CHECKSUM TABLE` egyezik), PITR (50 tĂ¶rĂ¶lt sor vissza, 20 kĂ©sĹ‘bbi nincs), sĂ©rĂĽlt mentĂ©s 3 (checksum Ă©s age-hitelesĂ­tĂ©s), rossz kulcs 3, offline kulcs 0, elĂ©rhetetlen kĂĽlsĹ‘ hely: mentĂ©s 1, deploy 3 Ă©s nem indul Ăşj szĂ­n, utĂˇna deploy 0 mentĂ©ssel; megĹ‘rzĂ©s 401 â†’ 20, az elvĂˇrt listĂˇval egyezik; objektum visszajĂ¶tt (sha256); drill 0, 82 s;
-  - mĂ©ret: 1,38 GiB, 10,6 M sor: mentĂ©s 69 s, drill 125 s; a generĂˇlĂˇs a 128 MB-os alapĂ©rtelmezett buffer pool miatt lelassult, 1,2 M eladĂˇsnĂˇl leĂˇllĂ­tottam;
-  - a szimulĂˇciĂł kontĂ©nerei, hĂˇlĂłzatai, volume-jai Ă©s image-ei tĂ¶rĂ¶lve (ellenĹ‘rizve); a helyi CI eredmĂ©nye a PR-ben.
-- Nincs kiprĂłbĂˇlva: valĂłdi S3-szolgĂˇltatĂł, valĂłdi VPS, systemd/cron, riasztĂˇs, az ĂˇtvĂˇltĂˇs kĂ©zi lĂ©pĂ©sei (`docs/backup.md` 5. pont), 25 GiB (csak becslĂ©s), nagy objektumtĂˇr.
-- KĂ¶vetkezĹ‘: a buffer pool beĂˇllĂ­tĂˇsa a `compose.prod.yaml`-ban; az S3-szolgĂˇltatĂł Ă©s a kĂĽlsĹ‘ hely kivĂˇlasztĂˇsa; az elsĹ‘ valĂłdi prĂłba a VPS-en (ez az elsĹ‘ Ă©les telepĂ­tĂ©s feltĂ©tele); riasztĂˇs; a 0.15 contract-lĂ©pĂ©se ugyanezt a horgot hĂ­vja (a mĂˇsik szĂˇl szerint).
+### 2026-11-28, Claude (Claude Code), 0.13 mentés és visszaállítási próba
+- Készült (részletek, számok: `docs/backup.md`):
+  - `ops/backup/ft-backup` (bash, a 0.12 stílusában): `full` (Mariabackup-stream az éles konténerből, objektumtár-tükör és `tar`, `zstd` + `age` titkosítás feltöltés előtt, manifest sha256-tal, mérettel, binlog-pozícióval, image-digesttel, feltöltés `rclone`-nal a külső S3-ra, a manifest utoljára), `binlog` (5 percenként: `FLUSH BINARY LOGS`, a lezárt fájlok titkosítva, `.sha256`-tal), `prune` (7 napi / 4 heti / 12 havi, darabszám alapú; a már nem kellő binlog is), `restore <id|latest> [--until UTC|end]` (mindig külön `ft-restore-<név>` projektbe és `<bucket>-restore-<név>` bucketbe, az élesre megtagad), `drill` (latest + binlog, táblánkénti `COUNT(*)`, ellenőrző lekérdezések, ready, smoke, jelentés JSON-ban, törlés), `discard`, `keygen`; két zár (`backup.lock`, `restore.lock`); napló a deploy-napló formátumában (`backup.log`);
+  - eszköz-image: `ops/backup/tools/Dockerfile` (`mariadb:12.3.3` + age 1.1.1 + jq + rclone 1.71.2) és a benne futó `ft-backup-tools`; `ops/backup/restore.override.yaml`; systemd-egységek (`ops/backup/systemd`, napi, 5 perces, havi);
+  - `compose.prod.yaml`: binlog (`ROW`, `sync_binlog=1`, 7 nap); a telepítő alapértelmezett mentés-horga `ft-backup full`;
+  - CI `deploy` lépés: shellcheck és bats az `ops/backup`-ra is (a dev image-be `jq` került);
+  - `ops/deploy-sim`: második S3 (`backup-s3`) mint külső hely; `backup-e2e.sh` (forgatókönyvek, méretmérés); a szimuláció neve, hálózata és címkéi `SIM_PROJECT`/`SIM_NET` szerint (egy másik szál ugyanazt a szimulációt futtatta, ütköztünk).
+- Döntés: Mariabackup, nem `mariadb-dump`: 1,38 GiB-on a dump visszatöltése 775 s, a fizikai visszaállítás 33 s (~23×); 25 GiB-ra ~4 óra helyett ~10 perc (becslés).
+- Kipróbálva:
+  - bats: 32 eset (`ops/backup/tests`) zöld a dev image-ben, a 31 telepítő-esettel együtt; shellcheck hibátlan;
+  - a szimulált VPS-en (`SIM_PROJECT=ft-backup-sim`), egy teljes futás: mentés 4 író mellett (−31% írás alatta), visszaállítás a mentés pontjára (6 invariáns 0 hiba), az összes binloggal (`CHECKSUM TABLE` egyezik), PITR (50 törölt sor vissza, 20 későbbi nincs), sérült mentés 3 (checksum és age-hitelesítés), rossz kulcs 3, offline kulcs 0, elérhetetlen külső hely: mentés 1, deploy 3 és nem indul új szín, utána deploy 0 mentéssel; megőrzés 401 → 20, az elvárt listával egyezik; objektum visszajött (sha256); drill 0, 82 s;
+  - méret: 1,38 GiB, 10,6 M sor: mentés 69 s, drill 125 s; a generálás a 128 MB-os alapértelmezett buffer pool miatt lelassult, 1,2 M eladásnál leállítottam;
+  - a szimuláció konténerei, hálózatai, volume-jai és image-ei törölve (ellenőrizve); a helyi CI eredménye a PR-ben.
+- Nincs kipróbálva: valódi S3-szolgáltató, valódi VPS, systemd/cron, riasztás, az átváltás kézi lépései (`docs/backup.md` 5. pont), 25 GiB (csak becslés), nagy objektumtár.
+- Következő: a buffer pool beállítása a `compose.prod.yaml`-ban; az S3-szolgáltató és a külső hely kiválasztása; az első valódi próba a VPS-en (ez az első éles telepítés feltétele); riasztás; a 0.15 contract-lépése ugyanezt a horgot hívja (a másik szál szerint).
 
-### 2026-11-28, Claude (Claude Code), 0.12 kĂ©k-zĂ¶ld telepĂ­tĹ‘ automatikus visszalĂ©pĂ©ssel
-- KĂ©szĂĽlt (rĂ©szletek: `docs/deploy.md`):
-  - `/health/live` Ă©s `/health/ready` (adatbĂˇzis, Redis, tĂˇrolĂł, migrĂˇciĂłk, sor), csak belsĹ‘ hĂˇlĂłzatrĂłl vagy `X-Health-Token`-nel, kĂĽlĂ¶nben 404; a vĂˇlaszban csak `ok`/`fail`. `TrustProxies` a magĂˇnhĂˇlĂłzatokra (`TRUSTED_PROXIES`), Ă­gy az edge mĂ¶gĂĽl is a valĂłdi kliens cĂ­me lĂˇtszik (a rate limit is ezt hasznĂˇlja);
-  - parancsok: `ft:migrate` (a fĂĽggĹ‘ migrĂˇciĂłkat `pretend`-del elemzi, destruktĂ­v DDL-nĂ©l egyet sem futtat, kĂłd 3), `ft:smoke`, `ft:queue:idle`;
-  - image: prod entrypoint (config/route/view cache, migrĂˇciĂł nĂ©lkĂĽl), OCI-cĂ­mkĂ©k (`version`, `io.fountaintrade.min-upgrade-from`, a â€žkiadĂˇsi manifestâ€ť); a dev image-ben shellcheck 0.11.0 Ă©s bats 1.13.0;
-  - `compose.prod.yaml`: `blue`/`green` profil (`app`, `web`, `worker`, `scheduler`), `edge` (nginx 1.30.8, reload az ĂˇtvĂˇltĂˇshoz), hĂˇlĂłzatok szĂ­nenkĂ©nt;
-  - `ops/deploy/ft-deploy` (bash): `install`, `deploy`, `rollback`, `status`; zĂˇr, ĂˇllapotgĂ©p, JSON-soros naplĂł, elĹ‘ellenĹ‘rzĂ©s, mentĂ©s-horog (`hooks/backup-mariadb.sh`), automatikus visszalĂ©pĂ©s, megszakadt futĂˇs helyreĂˇllĂ­tĂˇsa; cosign Ă©s hĂşzĂˇs kapcsolĂłval;
-  - CI: Ăşj `deploy` job (shellcheck, bats), a `CI Gate` Ă¶tre vĂˇr; `docker/ci/run.sh deploy`;
-  - `ops/deploy-sim/`: dind-alapĂş szimulĂˇlt VPS, registry, S3, k6, `e2e.sh`.
-- JavĂ­tva menet kĂ¶zben: a `prod` image build a 0.10 Ăłta elbukott (a `wayfinder:generate` Ă©s a `package:discover` `.env` nĂ©lkĂĽl `production`-kĂ©nt bootolt, Ă©s a `ProductionConfigurationGuard` megĂˇllĂ­totta); a build-lĂ©pĂ©sek most `APP_ENV=build`-del futnak. A web-nginx `fastcgi_connect_timeout 3s` (kiesett php-fpm esetĂ©n 30 s lĂłgĂˇs helyett gyors 504).
-- KiprĂłbĂˇlva:
-  - PHP: 49 Ăşj teszt (`tests/Feature/Health`, `tests/Feature/Deploy`) MariaDB-n zĂ¶ld; Pint, Larastan hibĂˇtlan;
-  - bats: 31 eset zĂ¶ld a dev image-ben; shellcheck hibĂˇtlan; actionlint hibĂˇtlan;
-  - e2e kĂ©tszer vĂ©gigfuttatva a B16-on; a mĂˇsodik futĂˇs szĂˇmai (`docs/deploy.md` 5. pont): v1â†’v2 forgalom alatt 916 kĂ©rĂ©s, 0 hibĂˇs; hibĂˇs ready (v3): visszalĂ©pĂ©s, 898 kĂ©rĂ©s, 0 hibĂˇs, mind a v2-n; megfigyelĂ©si ablakban elbukĂł v3: visszalĂ©pĂ©s, 753 kĂ©rĂ©sbĹ‘l 127 hibĂˇs (504/502), 33 eldobott iterĂˇciĂł; elbukĂł mentĂ©s: 3, semmi nem indult; destruktĂ­v migrĂˇciĂł: 3-as kĂłd a `ft:migrate`-bĹ‘l, visszalĂ©pĂ©s, az oszlop megmaradt; rĂ©gebbi Ă©s kĂ¶zbensĹ‘ verziĂłt ĂˇtugrĂł kiadĂˇs: 3; mĂˇsodik install: 3; pĂˇrhuzamos deploy Ă©s rollback: 4; kĂ©zi rollback forgalom alatt: 878 kĂ©rĂ©s, 0 hibĂˇs;
-  - a szimulĂˇciĂł kontĂ©nerei, hĂˇlĂłzata, volume-jai Ă©s image-ei tĂ¶rĂ¶lve (`e2e.sh down`, ellenĹ‘rizve).
-  - `docker compose run --rm ci`: minden lĂ©pĂ©s zĂ¶ld, 197 PHP-teszt (872 assertion; elĹ‘tte 148), 31 bats-eset, kilĂ©pĂ©si kĂłd 0. Az elsĹ‘ futĂˇsban a `vp check` a `k6/traffic.js` formĂˇzĂˇsĂˇt kifogĂˇsolta, `vp check --fix` utĂˇn zĂ¶ld. A GitHub elsĹ‘ futĂˇsĂˇban a `deploy` job elbukott (126, a szkriptek futtatĂˇsi joga Windowson nem kerĂĽlt a gitbe; helyben a bind mount miatt nem jĂ¶tt elĹ‘); javĂ­tva `git update-index --chmod=+x`-szel, az eredmĂ©ny a PR-ben.
-- Nincs kiprĂłbĂˇlva: valĂłdi VPS, systemd, TLS, DNS, GHCR privĂˇt tokennel, cosign valĂłdi alĂˇĂ­rĂˇssal, a mentĂ©s visszaĂˇllĂ­tĂˇsa (0.13), objektumtĂˇr-pillanatkĂ©p, Ă©rtesĂ­tĂ©s sikertelen telepĂ­tĂ©snĂ©l, valĂłdi sorfeladatok az ĂˇtvĂˇltĂˇs kĂ¶rĂĽl.
-- KĂ¶vetkezĹ‘: GHCR-kiadĂˇs workflow (tag, build, cosign, SBOM; `docs/deploy.md` 4. pont), 0.13 mentĂ©s Ă©s visszaĂˇllĂ­tĂˇsi prĂłba; a contract-migrĂˇciĂłk (karbantartĂˇsi mĂłddal) mĂłdja; a wpcaregrid-eset leĂ­rĂˇsa a tulajdonostĂłl (26. pont 10.).
+### 2026-11-28, Claude (Claude Code), 0.12 kék-zöld telepítő automatikus visszalépéssel
+- Készült (részletek: `docs/deploy.md`):
+  - `/health/live` és `/health/ready` (adatbázis, Redis, tároló, migrációk, sor), csak belső hálózatról vagy `X-Health-Token`-nel, különben 404; a válaszban csak `ok`/`fail`. `TrustProxies` a magánhálózatokra (`TRUSTED_PROXIES`), így az edge mögül is a valódi kliens címe látszik (a rate limit is ezt használja);
+  - parancsok: `ft:migrate` (a függő migrációkat `pretend`-del elemzi, destruktív DDL-nél egyet sem futtat, kód 3), `ft:smoke`, `ft:queue:idle`;
+  - image: prod entrypoint (config/route/view cache, migráció nélkül), OCI-címkék (`version`, `io.fountaintrade.min-upgrade-from`, a „kiadási manifest”); a dev image-ben shellcheck 0.11.0 és bats 1.13.0;
+  - `compose.prod.yaml`: `blue`/`green` profil (`app`, `web`, `worker`, `scheduler`), `edge` (nginx 1.30.8, reload az átváltáshoz), hálózatok színenként;
+  - `ops/deploy/ft-deploy` (bash): `install`, `deploy`, `rollback`, `status`; zár, állapotgép, JSON-soros napló, előellenőrzés, mentés-horog (`hooks/backup-mariadb.sh`), automatikus visszalépés, megszakadt futás helyreállítása; cosign és húzás kapcsolóval;
+  - CI: új `deploy` job (shellcheck, bats), a `CI Gate` ötre vár; `docker/ci/run.sh deploy`;
+  - `ops/deploy-sim/`: dind-alapú szimulált VPS, registry, S3, k6, `e2e.sh`.
+- Javítva menet közben: a `prod` image build a 0.10 óta elbukott (a `wayfinder:generate` és a `package:discover` `.env` nélkül `production`-ként bootolt, és a `ProductionConfigurationGuard` megállította); a build-lépések most `APP_ENV=build`-del futnak. A web-nginx `fastcgi_connect_timeout 3s` (kiesett php-fpm esetén 30 s lógás helyett gyors 504).
+- Kipróbálva:
+  - PHP: 49 új teszt (`tests/Feature/Health`, `tests/Feature/Deploy`) MariaDB-n zöld; Pint, Larastan hibátlan;
+  - bats: 31 eset zöld a dev image-ben; shellcheck hibátlan; actionlint hibátlan;
+  - e2e kétszer végigfuttatva a B16-on; a második futás számai (`docs/deploy.md` 5. pont): v1→v2 forgalom alatt 916 kérés, 0 hibás; hibás ready (v3): visszalépés, 898 kérés, 0 hibás, mind a v2-n; megfigyelési ablakban elbukó v3: visszalépés, 753 kérésből 127 hibás (504/502), 33 eldobott iteráció; elbukó mentés: 3, semmi nem indult; destruktív migráció: 3-as kód a `ft:migrate`-ből, visszalépés, az oszlop megmaradt; régebbi és közbenső verziót átugró kiadás: 3; második install: 3; párhuzamos deploy és rollback: 4; kézi rollback forgalom alatt: 878 kérés, 0 hibás;
+  - a szimuláció konténerei, hálózata, volume-jai és image-ei törölve (`e2e.sh down`, ellenőrizve).
+  - `docker compose run --rm ci`: minden lépés zöld, 197 PHP-teszt (872 assertion; előtte 148), 31 bats-eset, kilépési kód 0. Az első futásban a `vp check` a `k6/traffic.js` formázását kifogásolta, `vp check --fix` után zöld. A GitHub első futásában a `deploy` job elbukott (126, a szkriptek futtatási joga Windowson nem került a gitbe; helyben a bind mount miatt nem jött elő); javítva `git update-index --chmod=+x`-szel, az eredmény a PR-ben.
+- Nincs kipróbálva: valódi VPS, systemd, TLS, DNS, GHCR privát tokennel, cosign valódi aláírással, a mentés visszaállítása (0.13), objektumtár-pillanatkép, értesítés sikertelen telepítésnél, valódi sorfeladatok az átváltás körül.
+- Következő: GHCR-kiadás workflow (tag, build, cosign, SBOM; `docs/deploy.md` 4. pont), 0.13 mentés és visszaállítási próba; a contract-migrációk (karbantartási móddal) módja; a wpcaregrid-eset leírása a tulajdonostól (26. pont 10.).
 
-### 2026-11-28, Claude (Claude Code), 0.11 definition of done Ă©s elfogadĂˇsi feltĂ©telek
-- KĂ©szĂĽlt: `docs/definition-of-done.md` (tervezet, Zsolt jĂłvĂˇhagyĂˇsĂˇra vĂˇr): PR-szintĹ± DoD (P1â€“P15), modul- Ă©s funkciĂłszintĹ± (F1â€“F9), szakasz- Ă©s kiadĂˇsszintĹ± (R1â€“R7), az elfogadĂˇsi feltĂ©tel formĂˇja (Adott / Amikor / Akkor, ellenĹ‘rzĹ‘lista; minta: 1.1 Ă©s a kasszacsilingelĂ©s), kivĂ©telek (csak Zsolt, a PR-ben Ă©s a naplĂłban rĂ¶gzĂ­tve), Ă©s a terv 0â€“2. szakaszĂˇnak â€žKĂ©sz, haâ€ť elemeire javaslatok (a terv nem vĂˇltozott). Ăšj `.github/pull_request_template.md` (eddig nem volt). HivatkozĂˇs: `AGENTS.md` (egy sor), `ft-handoff`, `ft-testing`.
-- DĂ¶ntĂ©s kell (a PR-ben felsorolva): mi helyettesĂ­ti a staging-telepĂ­tĂ©st, amĂ­g nincs staging; ki Ă©s mikor vĂ©gzi a QA-review-t; mely ellenĹ‘rzĂ©sek kerĂĽljenek a CI-be (AI-hivatkozĂˇs, migrĂˇciĂł oda-vissza, hiĂˇnyzĂł fordĂ­tĂˇs); a 0.7 merge queue pĂłtlĂˇsa; feature flag a 0.14 elĹ‘tt; a terhelĂ©ses teszt kĂĽszĂ¶be; a kasszacsilingelĂ©s jogosultsĂˇga.
-- KiprĂłbĂˇlva: `docker compose run --rm -T boost boost:update --no-interaction`: 0; az `AGENTS.md` 31 518 bĂˇjt, a Boost-blokk nem vĂˇltozott; a `.claude/` Ă©s az `.agents/` nincs verziĂłzva (`git check-ignore`, `git ls-files`), az `ft-*` linkek a `.ai/skills`-re mutatnak, Ă©s a link mĂ¶gĂ¶tt a frissĂ­tett skill van. `docker compose run --rm ci`: minden lĂ©pĂ©s zĂ¶ld, 148 teszt (757 assertion), kilĂ©pĂ©si kĂłd 0. A GitHub-futĂˇs eredmĂ©nye a PR-ben.
-- Nincs kiprĂłbĂˇlva: a PR-sablon megjelenĂ©se a GitHubon (Ăşj PR nyitĂˇsakor tĂ¶lti be), Ă©s a benne lĂ©vĹ‘ relatĂ­v DoD-link.
-- KĂ¶vetkezĹ‘: Zsolt jĂłvĂˇhagyĂˇsa vagy mĂłdosĂ­tĂˇsai; utĂˇna a javasolt CI-ellenĹ‘rzĂ©sek Ă©s a terv â€žKĂ©sz, haâ€ť pontosĂ­tĂˇsa kĂĽlĂ¶n PR-ekben.
+### 2026-11-28, Claude (Claude Code), 0.11 definition of done és elfogadási feltételek
+- Készült: `docs/definition-of-done.md` (tervezet, Zsolt jóváhagyására vár): PR-szintű DoD (P1–P15), modul- és funkciószintű (F1–F9), szakasz- és kiadásszintű (R1–R7), az elfogadási feltétel formája (Adott / Amikor / Akkor, ellenőrzőlista; minta: 1.1 és a kasszacsilingelés), kivételek (csak Zsolt, a PR-ben és a naplóban rögzítve), és a terv 0–2. szakaszának „Kész, ha” elemeire javaslatok (a terv nem változott). Új `.github/pull_request_template.md` (eddig nem volt). Hivatkozás: `AGENTS.md` (egy sor), `ft-handoff`, `ft-testing`.
+- Döntés kell (a PR-ben felsorolva): mi helyettesíti a staging-telepítést, amíg nincs staging; ki és mikor végzi a QA-review-t; mely ellenőrzések kerüljenek a CI-be (AI-hivatkozás, migráció oda-vissza, hiányzó fordítás); a 0.7 merge queue pótlása; feature flag a 0.14 előtt; a terheléses teszt küszöbe; a kasszacsilingelés jogosultsága.
+- Kipróbálva: `docker compose run --rm -T boost boost:update --no-interaction`: 0; az `AGENTS.md` 31 518 bájt, a Boost-blokk nem változott; a `.claude/` és az `.agents/` nincs verziózva (`git check-ignore`, `git ls-files`), az `ft-*` linkek a `.ai/skills`-re mutatnak, és a link mögött a frissített skill van. `docker compose run --rm ci`: minden lépés zöld, 148 teszt (757 assertion), kilépési kód 0. A GitHub-futás eredménye a PR-ben.
+- Nincs kipróbálva: a PR-sablon megjelenése a GitHubon (új PR nyitásakor tölti be), és a benne lévő relatív DoD-link.
+- Következő: Zsolt jóváhagyása vagy módosításai; utána a javasolt CI-ellenőrzések és a terv „Kész, ha” pontosítása külön PR-ekben.
 
-### 2026-11-28, Claude (Claude Code), 0.10 biztonsĂˇgi alapok
-- KĂ©szĂĽlt (rĂ©szletek Ă©s mintĂˇk: `ft-security` skill):
-  - naplĂłszĹ±rĹ‘: `app/Logging` (tap minden csatornĂˇn; Ă©rzĂ©keny kulcsok, kulcsâ€“Ă©rtĂ©k pĂˇrok, Bearer, JWT, jelszĂł-hash, URL-jelszĂł, a kĂ¶rnyezeti titkok Ă©rtĂ©ke; a kivĂ©tel kitakart ĂĽzenettel Ă©s trace-szel);
-  - hibakezelĹ‘: `ConcealInternalErrors`, `ErrorReference`, `ExceptionReportContext` (`app/Exceptions`). Ă‰lesben az 5xx vĂˇlasz ĂˇltalĂˇnos, fordĂ­tott ĂĽzenet Ă©s hivatkozĂˇsi azonosĂ­tĂł (JSON, HTML, Inertia); az azonosĂ­tĂł a naplĂłban is szerepel. Az 5xx `HttpException` is naplĂłzĂłdik. BĹ‘vĂ­tett `dontFlash`. Ăšj fĂˇjlok: `lang/en.json`, `lang/hu.json`, `resources/views/errors/server.blade.php`;
-  - `ProductionConfigurationGuard`: `production` alatt `APP_DEBUG=true` vagy nem biztonsĂˇgos sĂĽti esetĂ©n nem indul az alkalmazĂˇs;
-  - `AddSecurityHeaders`: nonce-os CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP, HSTS csak HTTPS-en; az inline script nonce-ot kap; a Vite dev szerver csak `public/hot` esetĂ©n kerĂĽl a CSP-be;
-  - `SameSite=Lax` munkamenet-sĂĽti (elĹ‘szĂ¶r Strict volt, lĂˇsd lent); a boot-ellenĹ‘rzĂ©s a `none`-t tiltja;
-  - `RateLimitServiceProvider`: `login` (e-mail+IP Ă©s IP), `two-factor`, `passkeys`, `password-reset`, `registration`, `api`, `pos-pin`; a Fortify jelszĂł- Ă©s regisztrĂˇciĂłs Ăştvonalaira a `then:` tesz limitert;
-  - `SourceHygieneTest`: tiltja a `dd`/`dump`/`ray`/`var_dump` hĂ­vĂˇst, az `env()`-et a `config/`-on kĂ­vĂĽl Ă©s a `->getMessage()`-et a HTTP-rĂ©tegben.
-- JavĂ­tva menet kĂ¶zben: az nginx 502-t adott (â€župstream sent too big headerâ€ť), mert a `Link` preload-fejlĂ©c, a CSP Ă©s a sĂĽtik egyĂĽtt 5 KB fĂ¶lĂ© mentek. EzĂ©rt `fastcgi_buffer_size 32k`. A `docker/nginx/default.conf` sajĂˇt `X-Frame-Options: SAMEORIGIN`-je ĂĽtkĂ¶zĂ¶tt az alkalmazĂˇsĂ©val, kikerĂĽlt; a `nosniff` a `/build/` alatt maradt.
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm ci`: minden lĂ©pĂ©s zĂ¶ld; a Lax-vĂˇltĂˇs utĂˇn 148 teszt (757 assertion), ebbĹ‘l 63 Ăşj (elĹ‘tte 85);
-  - Boost (`docker compose run --rm -T boost boost:update --no-interaction`): az `AGENTS.md` nem vĂˇltozott (31 336 bĂˇjt), a `.claude/` Ă©s az `.agents/` nincs verziĂłzva (`git check-ignore`), a skill-link a `.ai/skills/ft-security`-re mutat;
-  - bĂ¶ngĂ©szĹ‘ben (T3 preview, Chromium), a kĂ©sz builddel (`npm run build`), a worktree stackjĂ©n:
-    - a belĂ©pĂ©s, a regisztrĂˇciĂł, a dashboard Ă©s a profil-, megjelenĂ©s- Ă©s biztonsĂˇgi beĂˇllĂ­tĂˇs betĂ¶ltĹ‘dik, a Vue Ă©s az Inertia mĹ±kĂ¶dik;
-    - a dark mĂłd vĂˇltĂˇsa, a Reka-legĂ¶rdĂĽlĹ‘, a 2FA bekapcsolĂˇsa Ă©s a QR-kĂłd (`v-html` SVG) megjelenik;
-    - `securitypolicyviolation` esemĂ©ny Ă©s CSP-hiba a konzolon nem volt.
-- **SameSite: elĹ‘bb Strict, majd dĂ¶ntĂ©s alapjĂˇn Lax.**
-  - Strict mellett, kiprĂłbĂˇlva: mĂˇs oldalrĂłl (127.0.0.1 â†’ localhost) kattintott e-mail-megerĹ‘sĂ­tĹ‘ link a `/login`-ra vitt, belĂ©pĂ©s utĂˇn a `/dashboard`-ra, a cĂ­m nem lett megerĹ‘sĂ­tve. A vĂˇlasz Ăşj munkamenet-sĂĽtit adott, ezĂ©rt a belĂ©pett felhasznĂˇlĂł is kilĂ©pett.
-  - DĂ¶ntĂ©s (2026-11-28, a tulajdonos jĂłvĂˇhagyĂˇsĂˇval, egy mĂˇsik T3-szĂˇlbĂłl kĂ¶zvetĂ­tve): a munkamenet-sĂĽti `Lax`, a CSRF token marad. A Strict a fizetĂ©si (Stripe/PayPal) Ă©s az OAuth-visszatĂ©rĂ©st is vĂˇrhatĂłan eltĂ¶rnĂ©.
-  - Lax mellett ugyanezzel a mĂłdszerrel, kiprĂłbĂˇlva:
-    - (1) belĂ©pett felhasznĂˇlĂł a mĂˇs oldalrĂłl kattintott linkkel megerĹ‘sĂ­t, Ă©s belĂ©pve marad (utĂˇna a `/settings/profile` betĂ¶lt);
-    - (2) kilĂ©pett felhasznĂˇlĂł a linkrĹ‘l a `/login`-ra jut, belĂ©pĂ©s utĂˇn `/dashboard?verified=1`, a cĂ­m megerĹ‘sĂ­tve;
-    - (3) a mĂˇs oldalrĂłl kattintott jelszĂł-visszaĂˇllĂ­tĂł link mĹ±kĂ¶dik, az Ăşj jelszĂłval a belĂ©pĂ©s sikeres.
-  - A boot-ellenĹ‘rzĂ©s `production` alatt csak `lax` vagy `strict` Ă©rtĂ©ket enged. A terv 4. pontja Ă©s az `ft-security` skill frissĂ­tve.
-- Nincs kiprĂłbĂˇlva:
-  - CSP a Vite dev szerverrel bĂ¶ngĂ©szĹ‘ben: a dev szerver CORS-hibĂˇt adott (az `Access-Control-Allow-Origin` a dev szerver sajĂˇt cĂ­me volt, nem az alkalmazĂˇsĂ©), Ă­gy az oldal nem tĂ¶ltĂ¶tt be; CSP-sĂ©rtĂ©s nem volt a konzolon. A fejlĂ©c tartalma (`curl`) Ă©s a teszt rendben;
-  - HSTS valĂłdi HTTPS mĂ¶gĂ¶tt Ă©s a proxy (`TrustProxies`) beĂˇllĂ­tĂˇsa;
-  - a Redis-alapĂş limiter Ă©lesben (tesztben `array`);
-  - a passkey-folyamatok bĂ¶ngĂ©szĹ‘ben;
-  - a `loadtest/docker/nginx.conf` pufferje (ott nem mĂłdosĂ­tottam).
-- KĂ¶vetkezĹ‘: a Vite dev szerver CORS-beĂˇllĂ­tĂˇsa a worktree-portokkal; az 1. szakaszban a bĂ©rlĹ‘i kulcs az `api` limiterhez.
+### 2026-11-28, Claude (Claude Code), 0.10 biztonsági alapok
+- Készült (részletek és minták: `ft-security` skill):
+  - naplószűrő: `app/Logging` (tap minden csatornán; érzékeny kulcsok, kulcs–érték párok, Bearer, JWT, jelszó-hash, URL-jelszó, a környezeti titkok értéke; a kivétel kitakart üzenettel és trace-szel);
+  - hibakezelő: `ConcealInternalErrors`, `ErrorReference`, `ExceptionReportContext` (`app/Exceptions`). Élesben az 5xx válasz általános, fordított üzenet és hivatkozási azonosító (JSON, HTML, Inertia); az azonosító a naplóban is szerepel. Az 5xx `HttpException` is naplózódik. Bővített `dontFlash`. Új fájlok: `lang/en.json`, `lang/hu.json`, `resources/views/errors/server.blade.php`;
+  - `ProductionConfigurationGuard`: `production` alatt `APP_DEBUG=true` vagy nem biztonságos süti esetén nem indul az alkalmazás;
+  - `AddSecurityHeaders`: nonce-os CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP, HSTS csak HTTPS-en; az inline script nonce-ot kap; a Vite dev szerver csak `public/hot` esetén kerül a CSP-be;
+  - `SameSite=Lax` munkamenet-süti (először Strict volt, lásd lent); a boot-ellenőrzés a `none`-t tiltja;
+  - `RateLimitServiceProvider`: `login` (e-mail+IP és IP), `two-factor`, `passkeys`, `password-reset`, `registration`, `api`, `pos-pin`; a Fortify jelszó- és regisztrációs útvonalaira a `then:` tesz limitert;
+  - `SourceHygieneTest`: tiltja a `dd`/`dump`/`ray`/`var_dump` hívást, az `env()`-et a `config/`-on kívül és a `->getMessage()`-et a HTTP-rétegben.
+- Javítva menet közben: az nginx 502-t adott („upstream sent too big header”), mert a `Link` preload-fejléc, a CSP és a sütik együtt 5 KB fölé mentek. Ezért `fastcgi_buffer_size 32k`. A `docker/nginx/default.conf` saját `X-Frame-Options: SAMEORIGIN`-je ütközött az alkalmazáséval, kikerült; a `nosniff` a `/build/` alatt maradt.
+- Kipróbálva:
+  - `docker compose run --rm ci`: minden lépés zöld; a Lax-váltás után 148 teszt (757 assertion), ebből 63 új (előtte 85);
+  - Boost (`docker compose run --rm -T boost boost:update --no-interaction`): az `AGENTS.md` nem változott (31 336 bájt), a `.claude/` és az `.agents/` nincs verziózva (`git check-ignore`), a skill-link a `.ai/skills/ft-security`-re mutat;
+  - böngészőben (T3 preview, Chromium), a kész builddel (`npm run build`), a worktree stackjén:
+    - a belépés, a regisztráció, a dashboard és a profil-, megjelenés- és biztonsági beállítás betöltődik, a Vue és az Inertia működik;
+    - a dark mód váltása, a Reka-legördülő, a 2FA bekapcsolása és a QR-kód (`v-html` SVG) megjelenik;
+    - `securitypolicyviolation` esemény és CSP-hiba a konzolon nem volt.
+- **SameSite: előbb Strict, majd döntés alapján Lax.**
+  - Strict mellett, kipróbálva: más oldalról (127.0.0.1 → localhost) kattintott e-mail-megerősítő link a `/login`-ra vitt, belépés után a `/dashboard`-ra, a cím nem lett megerősítve. A válasz új munkamenet-sütit adott, ezért a belépett felhasználó is kilépett.
+  - Döntés (2026-11-28, a tulajdonos jóváhagyásával, egy másik T3-szálból közvetítve): a munkamenet-süti `Lax`, a CSRF token marad. A Strict a fizetési (Stripe/PayPal) és az OAuth-visszatérést is várhatóan eltörné.
+  - Lax mellett ugyanezzel a módszerrel, kipróbálva:
+    - (1) belépett felhasználó a más oldalról kattintott linkkel megerősít, és belépve marad (utána a `/settings/profile` betölt);
+    - (2) kilépett felhasználó a linkről a `/login`-ra jut, belépés után `/dashboard?verified=1`, a cím megerősítve;
+    - (3) a más oldalról kattintott jelszó-visszaállító link működik, az új jelszóval a belépés sikeres.
+  - A boot-ellenőrzés `production` alatt csak `lax` vagy `strict` értéket enged. A terv 4. pontja és az `ft-security` skill frissítve.
+- Nincs kipróbálva:
+  - CSP a Vite dev szerverrel böngészőben: a dev szerver CORS-hibát adott (az `Access-Control-Allow-Origin` a dev szerver saját címe volt, nem az alkalmazásé), így az oldal nem töltött be; CSP-sértés nem volt a konzolon. A fejléc tartalma (`curl`) és a teszt rendben;
+  - HSTS valódi HTTPS mögött és a proxy (`TrustProxies`) beállítása;
+  - a Redis-alapú limiter élesben (tesztben `array`);
+  - a passkey-folyamatok böngészőben;
+  - a `loadtest/docker/nginx.conf` pufferje (ott nem módosítottam).
+- Következő: a Vite dev szerver CORS-beállítása a worktree-portokkal; az 1. szakaszban a bérlői kulcs az `api` limiterhez.
 
-### 2026-11-28, Claude (Claude Code), 0.9 terhelĂ©ses teszt: terv Ă©s elsĹ‘ mĂ©rĂ©s
-- KĂ©szĂĽlt: `docs/load-test.md` (cĂ©l, feltevĂ©sek, egyidejĹ±sĂ©g, forgatĂłkĂ¶nyvek, eredmĂ©nyek, hosting-javaslat, S3-szempontok, nyitott kĂ©rdĂ©sek). `loadtest/` mappa, `LoadTest\` nĂ©vtĂ©rrel, csak az `autoload-dev`-ben:
-  - eldobhatĂł sĂ©ma (`lt_` tĂˇblĂˇk, minden index `tenant_id`-vel kezdĹ‘dik);
-  - `loadtest:generate` (MariaDB szekvencia-motor, `INSERT â€¦ SELECT`, idĹ‘rendben) Ă©s `loadtest:size`;
-  - mĂ©rĹ‘ vĂ©gpontok: POS-eladĂˇs sorzĂˇrral, vonalkĂłdos Ă©s nĂ©vkeresĂ©s, eladĂˇslista, napi Ă©s havi riport.
-- A vĂ©gpontok csak `APP_ENV=loadtest` alatt regisztrĂˇlĂłdnak (`AppServiceProvider`, `class_exists`-szel). A parancsok csak `loadtest` nevĹ± adatbĂˇzison futnak (`LoadTestGuard`). A `.dockerignore` kizĂˇrja a `loadtest/`-et a production image-bĹ‘l; kiprĂłbĂˇlva: a `prod` image-ben nincs `loadtest` mappa, Ă©s `class_exists` hamis.
-- FuttatĂłkĂ¶rnyezet: kĂĽlĂ¶n `ft-loadtest` compose-projekt (`loadtest/compose.yaml`, a `prod` image-re Ă©pĂĽlĹ‘ `loadtest/Dockerfile`), szintek a `loadtest/tiers/*.env` fĂˇjlokban (kĂ¶zĂ¶s `cpuset`, kontĂ©nerenkĂ©nti `mem_limit`), k6 `grafana/k6:1.8.3` (`loadtest/k6/pos.js`: smoke, warmup, baseline, peak, stress), futtatĂł: `loadtest/run.sh` (build, generate, measure, down; korlĂˇt-ellenĹ‘rzĂ©s, `docker stats` mintavĂ©tel, MariaDB-Ăˇllapot). 8 Ăşj teszt (`LoadTest` tesztkĂ©szlet, ~2,5 s; egyszer generĂˇl, tesztenkĂ©nt tranzakciĂłt gĂ¶rget vissza).
-- MĂ©rĂ©s a B16-on (laptop, i7-1165G7, 4 mag / 8 szĂˇl; **becslĂ©s, nem VPS-mĂ©rĂ©s**), a teljes 500 bĂ©rlĹ‘s, 365 napos adaton. Az adat 215 milliĂł sor, 25,3 GiB (volume 27 GB), a generĂˇlĂˇs 86 perc volt.
-  - 4c/8g: legfeljebb 168 kĂ©rĂ©s/s, p95 164 ms 140 kĂ©rĂ©s/s-nĂˇl.
-  - 6c/12g: legfeljebb 187 kĂ©rĂ©s/s, p95 104 ms 140 kĂ©rĂ©s/s-nĂˇl.
-  - A 280 kĂ©rĂ©s/s-os szigorĂş csĂşcsot egyik szint sem bĂ­rta (p95 2â€“2,4 s, 32â€“39% elmaradt).
-  - SzĹ±k keresztmetszet a CPU (~55% PHP, ~45% MariaDB); a legdrĂˇgĂˇbb kĂ©rĂ©s a nagy bĂ©rlĹ‘k havi riportja. A buffer pool talĂˇlati arĂˇnya 99,97% volt, holtpont nem volt.
-  - Javaslat: Ă©lesre 6 vCPU / 12 GB, a pilotra Ă©s a stagingre 4 vCPU / 8 GB; kĂĽlĂ¶n adatbĂˇzisgĂ©p az indulĂˇshoz mĂ©g nem kell (feltĂ©telei a dokumentumban).
-- MĂ©rĂ©s kĂ¶zben javĂ­tva: a k6 korlĂˇtlan egyidejĹ±sĂ©ge miatt kifogyott az nginx `worker_connections`; a FastCGI keepalive lekĂ¶tĂ¶tte a statikus php-fpm workereket (10 s-os akadĂˇsok). Az elsĹ‘ kĂ©t 4c/8g-futĂˇs eredmĂ©nyĂ©t ezĂ©rt elvetettem.
-- KiprĂłbĂˇlva:
-  - `docker compose run --rm test php artisan test --testsuite=LoadTest`: 8 zĂ¶ld.
-  - `docker compose run --rm ci` a rebase utĂˇn: az eredmĂ©ny a PR-ben.
-  - MindkĂ©t szinten a `run.sh measure` teljes sorozata, a korlĂˇtok ellenĹ‘rzĂ©se (`docker inspect`, `nproc`, `cpuset.cpus.effective`, `memory.max`, `docker stats`), OOM nem volt.
-  - A mĂ©rĂ©s utĂˇn `run.sh down`: az `ft-loadtest` kontĂ©nerei, hĂˇlĂłzata Ă©s volume-a tĂ¶rĂ¶lve, a kĂ©t Ă©pĂ­tett image is tĂ¶rĂ¶lve. A nyers eredmĂ©nyek csak helyben vannak (`loadtest/results/`, nincs verziĂłzva).
-- Nincs kiprĂłbĂˇlva vagy mĂ©rve: valĂłdi Contabo VPS; feed-generĂˇlĂˇs, marketplace-szinkron, sor, ĂĽtemezĹ‘, Redis, belĂ©pĂ©s Ă©s jogosultsĂˇg, Eloquent Ă©s globĂˇlis scope, mentĂ©s futĂˇs kĂ¶zben; az S3-szolgĂˇltatĂłk (fiĂłk nĂ©lkĂĽl nem mĂ©rhetĹ‘, csak a szempontok vannak leĂ­rva). A `warmup` hideg buffer poollal futott, nem Ă©rtĂ©keltem.
-- KĂ¶vetkezĹ‘: a mĂ©rĂ©s megismĂ©tlĂ©se a Contabo VPS-en; a riportok elĹ‘re Ă¶sszesĂ­tett tĂˇblĂˇja (Reports/POS); FrankenPHP/Octane Ă¶sszehasonlĂ­tĂˇs ugyanezen a mĂ©rĂ©sen; a cĂ©l-vĂˇlaszidĹ‘k jĂłvĂˇhagyĂˇsa (a dokumentum 8. pontja).
+### 2026-11-28, Claude (Claude Code), 0.9 terheléses teszt: terv és első mérés
+- Készült: `docs/load-test.md` (cél, feltevések, egyidejűség, forgatókönyvek, eredmények, hosting-javaslat, S3-szempontok, nyitott kérdések). `loadtest/` mappa, `LoadTest\` névtérrel, csak az `autoload-dev`-ben:
+  - eldobható séma (`lt_` táblák, minden index `tenant_id`-vel kezdődik);
+  - `loadtest:generate` (MariaDB szekvencia-motor, `INSERT … SELECT`, időrendben) és `loadtest:size`;
+  - mérő végpontok: POS-eladás sorzárral, vonalkódos és névkeresés, eladáslista, napi és havi riport.
+- A végpontok csak `APP_ENV=loadtest` alatt regisztrálódnak (`AppServiceProvider`, `class_exists`-szel). A parancsok csak `loadtest` nevű adatbázison futnak (`LoadTestGuard`). A `.dockerignore` kizárja a `loadtest/`-et a production image-ből; kipróbálva: a `prod` image-ben nincs `loadtest` mappa, és `class_exists` hamis.
+- Futtatókörnyezet: külön `ft-loadtest` compose-projekt (`loadtest/compose.yaml`, a `prod` image-re épülő `loadtest/Dockerfile`), szintek a `loadtest/tiers/*.env` fájlokban (közös `cpuset`, konténerenkénti `mem_limit`), k6 `grafana/k6:1.8.3` (`loadtest/k6/pos.js`: smoke, warmup, baseline, peak, stress), futtató: `loadtest/run.sh` (build, generate, measure, down; korlát-ellenőrzés, `docker stats` mintavétel, MariaDB-állapot). 8 új teszt (`LoadTest` tesztkészlet, ~2,5 s; egyszer generál, tesztenként tranzakciót görget vissza).
+- Mérés a B16-on (laptop, i7-1165G7, 4 mag / 8 szál; **becslés, nem VPS-mérés**), a teljes 500 bérlős, 365 napos adaton. Az adat 215 millió sor, 25,3 GiB (volume 27 GB), a generálás 86 perc volt.
+  - 4c/8g: legfeljebb 168 kérés/s, p95 164 ms 140 kérés/s-nál.
+  - 6c/12g: legfeljebb 187 kérés/s, p95 104 ms 140 kérés/s-nál.
+  - A 280 kérés/s-os szigorú csúcsot egyik szint sem bírta (p95 2–2,4 s, 32–39% elmaradt).
+  - Szűk keresztmetszet a CPU (~55% PHP, ~45% MariaDB); a legdrágább kérés a nagy bérlők havi riportja. A buffer pool találati aránya 99,97% volt, holtpont nem volt.
+  - Javaslat: élesre 6 vCPU / 12 GB, a pilotra és a stagingre 4 vCPU / 8 GB; külön adatbázisgép az induláshoz még nem kell (feltételei a dokumentumban).
+- Mérés közben javítva: a k6 korlátlan egyidejűsége miatt kifogyott az nginx `worker_connections`; a FastCGI keepalive lekötötte a statikus php-fpm workereket (10 s-os akadások). Az első két 4c/8g-futás eredményét ezért elvetettem.
+- Kipróbálva:
+  - `docker compose run --rm test php artisan test --testsuite=LoadTest`: 8 zöld.
+  - `docker compose run --rm ci` a rebase után: az eredmény a PR-ben.
+  - Mindkét szinten a `run.sh measure` teljes sorozata, a korlátok ellenőrzése (`docker inspect`, `nproc`, `cpuset.cpus.effective`, `memory.max`, `docker stats`), OOM nem volt.
+  - A mérés után `run.sh down`: az `ft-loadtest` konténerei, hálózata és volume-a törölve, a két épített image is törölve. A nyers eredmények csak helyben vannak (`loadtest/results/`, nincs verziózva).
+- Nincs kipróbálva vagy mérve: valódi Contabo VPS; feed-generálás, marketplace-szinkron, sor, ütemező, Redis, belépés és jogosultság, Eloquent és globális scope, mentés futás közben; az S3-szolgáltatók (fiók nélkül nem mérhető, csak a szempontok vannak leírva). A `warmup` hideg buffer poollal futott, nem értékeltem.
+- Következő: a mérés megismétlése a Contabo VPS-en; a riportok előre összesített táblája (Reports/POS); FrankenPHP/Octane összehasonlítás ugyanezen a mérésen; a cél-válaszidők jóváhagyása (a dokumentum 8. pontja).
 
-### 2026-11-28, Claude (Claude Code), sajĂˇt kiszolgĂˇlĂˇsĂş Instrument Sans
-- ElĹ‘zmĂ©ny: a `main` CI 12-es futĂˇsĂˇban (run 46085648815) a `frontend` job `ConnectTimeoutError`-ral bukott, mert a `vite.config.ts` `bunny('Instrument Sans')` hĂ­vĂˇsa a build kĂ¶zben a `fonts.bunny.net`-rĹ‘l tĂ¶ltĂ¶tt.
-- EllenĹ‘rizve (lefuttatva): a `laravel-vite-plugin` 3.2.1 `buildStart`-ja a `bunny` szolgĂˇltatĂłnĂˇl `fetch`-csel letĂ¶lti a CSS-t Ă©s a fontfĂˇjlokat a `node_modules/.cache/laravel-vite-plugin/fonts` alĂˇ (ĂĽres gyorsĂ­tĂłtĂˇrral 7 fĂˇjl: 1 CSS, 3 woff2, 3 woff), Ă©s a `public/build/assets` alĂˇ mĂˇsolja; futĂˇsidĹ‘ben a HTML (`/login`) csak a sajĂˇt hostra mutatott (preload a sajĂˇt woff2-kre, preconnect Ă©s kĂĽlsĹ‘ link nem volt). HĂˇlĂłzat nĂ©lkĂĽli kontĂ©nerben (`docker run --network none`, ĂĽres gyorsĂ­tĂłtĂˇrral) a build `getaddrinfo EAI_AGAIN fonts.bunny.net` hibĂˇval 1-gyel leĂˇllt. A bunny-s vĂˇltozat csak a `latin` subsetet tĂ¶ltĂ¶tte le, Ă­gy az `Ĺ‘`, `Ĺ±` (latin-ext) tartalĂ©k fonttal jelent meg.
-- KĂ©szĂĽlt: `@fontsource/instrument-sans` 5.3.0 (pontos verziĂł, OFL-1.1, a csomag `LICENSE`-a Ă©s a lock `license` mezĹ‘je szerint), `resources/css/app.css`: a `400.css`, `500.css`, `600.css` importja (csak `latin` Ă©s `latin-ext`, `unicode-range`-dzsel); a `bunny()` hĂ­vĂˇs Ă©s a `@fonts` direktĂ­va kikerĂĽlt; a `--font-sans` vĂˇltozatlan.
-- KiprĂłbĂˇlva: hĂˇlĂłzat nĂ©lkĂĽli build ĂĽres gyorsĂ­tĂłtĂˇrral: 0; a `public/build/assets` alatt 6 woff2 Ă©s 6 woff (latin, latin-ext Ă— 400, 500, 600); a generĂˇlt CSS-ben Ă©s a `/login`, `/` HTML-ben nincs kĂĽlsĹ‘ fontdomain (a CSS egyetlen URL-je a Tailwind licenckommentje); a woff2 HTTP 200, `font/woff2`; `docker compose run --rm ci`: minden lĂ©pĂ©s zĂ¶ld, 77 teszt (235 assertion).
-- Nincs kiprĂłbĂˇlva: bĂ¶ngĂ©szĹ‘ben a megjelenĂ©s; a font preloadja megszĹ±nt (a `@fonts` adta), ennek hatĂˇsa nincs mĂ©rve.
-- KĂ¶vetkezĹ‘: a PR CI-ja, majd beolvasztĂˇs a tulajdonos Ăˇltal.
+### 2026-11-28, Claude (Claude Code), saját kiszolgálású Instrument Sans
+- Előzmény: a `main` CI 12-es futásában (run 46085648815) a `frontend` job `ConnectTimeoutError`-ral bukott, mert a `vite.config.ts` `bunny('Instrument Sans')` hívása a build közben a `fonts.bunny.net`-ről töltött.
+- Ellenőrizve (lefuttatva): a `laravel-vite-plugin` 3.2.1 `buildStart`-ja a `bunny` szolgáltatónál `fetch`-csel letölti a CSS-t és a fontfájlokat a `node_modules/.cache/laravel-vite-plugin/fonts` alá (üres gyorsítótárral 7 fájl: 1 CSS, 3 woff2, 3 woff), és a `public/build/assets` alá másolja; futásidőben a HTML (`/login`) csak a saját hostra mutatott (preload a saját woff2-kre, preconnect és külső link nem volt). Hálózat nélküli konténerben (`docker run --network none`, üres gyorsítótárral) a build `getaddrinfo EAI_AGAIN fonts.bunny.net` hibával 1-gyel leállt. A bunny-s változat csak a `latin` subsetet töltötte le, így az `ő`, `ű` (latin-ext) tartalék fonttal jelent meg.
+- Készült: `@fontsource/instrument-sans` 5.3.0 (pontos verzió, OFL-1.1, a csomag `LICENSE`-a és a lock `license` mezője szerint), `resources/css/app.css`: a `400.css`, `500.css`, `600.css` importja (csak `latin` és `latin-ext`, `unicode-range`-dzsel); a `bunny()` hívás és a `@fonts` direktíva kikerült; a `--font-sans` változatlan.
+- Kipróbálva: hálózat nélküli build üres gyorsítótárral: 0; a `public/build/assets` alatt 6 woff2 és 6 woff (latin, latin-ext × 400, 500, 600); a generált CSS-ben és a `/login`, `/` HTML-ben nincs külső fontdomain (a CSS egyetlen URL-je a Tailwind licenckommentje); a woff2 HTTP 200, `font/woff2`; `docker compose run --rm ci`: minden lépés zöld, 77 teszt (235 assertion).
+- Nincs kipróbálva: böngészőben a megjelenés; a font preloadja megszűnt (a `@fonts` adta), ennek hatása nincs mérve.
+- Következő: a PR CI-ja, majd beolvasztás a tulajdonos által.
 
-### 2026-11-28, Claude (Claude Code), worktree-setup: stĂˇtuszfĂˇjl, naplĂł, `worktree-wait`
-- ElĹ‘zmĂ©ny: a T3 projekt-szkriptkĂ©nt (`runOnWorktreeCreate`) futtatja a `scripts\worktree-setup.ps1`-et, de a szĂˇllal pĂˇrhuzamosan (a munkamenet elejĂ©n nincs `vendor`, ĂĽres az `APP_KEY`), Ă©s a kimenetĂ©t, kilĂ©pĂ©si kĂłdjĂˇt az ĂĽgynĂ¶k nem lĂˇtja. A Claude Code a munkamenet indulĂˇsakor a fĹ‘ pĂ©ldĂˇny skilljeit tĂ¶lti be, a menet kĂ¶zben lĂ©trejĂ¶vĹ‘ worktree-skilleket nem.
-- KĂ©szĂĽlt: a `worktree-setup.sh` a teljes kimenetĂ©t a `storage/logs/worktree-setup.log`-ba is Ă­rja (`tee`, a szkript Ă¶nmagĂˇt hĂ­vja egy belsĹ‘ kĂ¶rnyezeti vĂˇltozĂłval), az eredmĂ©nyt a `storage/worktree-setup.status`-ba (`running`, `ok`, `failed <kĂłd>`, UTC idĹ‘bĂ©lyeggel; megszakĂ­tĂˇsnĂˇl `failed 130`). `.gitignore`: `/storage/worktree-setup.status*` (a naplĂł a `storage/logs/.gitignore` alĂˇ esik). Ăšj `scripts/worktree-wait.sh` (Ă©s `.ps1`): 2 s-onkĂ©nt olvassa a stĂˇtuszt, `ok` â†’ 0, `failed` â†’ 1 a naplĂł utolsĂł 40 sorĂˇval, idĹ‘korlĂˇt (alapbĂłl 600 s, `--timeout`) â†’ 1, ha 60 s alatt sincs stĂˇtuszfĂˇjl â†’ 1. DokumentĂˇciĂł: `docs/t3-code.md` (â€žA setup megvĂˇrĂˇsaâ€ť, a skill-korlĂˇt pontosĂ­tva), `AGENTS.md`, `ft-handoff`, README.
-- KiprĂłbĂˇlva (ideiglenes `C:\work\wt-probe2` worktree a sajĂˇt ĂˇgbĂłl, utĂˇna teardown, `git worktree remove`, az Ăˇg tĂ¶rĂ¶lve): a `.ps1`-en Ăˇt a setup 0-val lefutott, a stĂˇtusz `running`, majd `ok`; a naplĂł lĂ©trejĂ¶tt (27 KB, a `==>` szakaszokkal); a futĂˇs kĂ¶zben indĂ­tott `worktree-wait.ps1` ~68 s-ot vĂˇrt, `ok`, kilĂ©pĂ©si kĂłd 0. HibaĂˇg (`COMPOSE_FILE=does-not-exist.yaml`): a setup 1, stĂˇtusz `failed 1`, a `worktree-wait` 1-gyel lĂ©pett ki Ă©s kiĂ­rta a naplĂł vĂ©gĂ©t (a `docker compose` hibaĂĽzenetĂ©vel). `running` stĂˇtusz `--timeout 4`-gyel: 1. HiĂˇnyzĂł stĂˇtuszfĂˇjl: ~60 s utĂˇn 1. A setup elĹ‘tt indĂ­tott `worktree-wait` (stĂˇtuszfĂˇjl nĂ©lkĂĽl) megvĂˇrta a kĂ©sĹ‘bb indĂ­tott setupot: 0. HibĂˇs kapcsolĂł: 64. `git status` vĂ©gig tiszta. `shellcheck` 0.11.0 a hĂˇrom `.sh`-n: hibĂˇtlan. A fĹ‘ pĂ©ldĂˇnyban `docker compose run --rm ci`: minden lĂ©pĂ©s zĂ¶ld, 77 teszt (235 assertion), kilĂ©pĂ©si kĂłd 0.
-- TakarĂ­tĂˇs: a `probe-0.8-setup` worktree-ben a teardown leĂˇllĂ­totta az `ft-probe-0-8-setup` projektet (kontĂ©nerek, volume-ok tĂ¶rĂ¶lve); `docker compose ls -a` szerint mĂˇs `ft-probe-*` projekt nem futott. A T3 worktree-ket Ă©s Ăˇgakat nem tĂ¶rĂ¶ltem.
-- Nincs kiprĂłbĂˇlva: a mĂłdosĂ­tott szkript a T3 projekt-szkriptjekĂ©nt Ă©s T3 Ăˇltal lĂ©trehozott worktree-ben; valĂłdi T3-szĂˇl, amely elsĹ‘ lĂ©pĂ©skĂ©nt a `worktree-wait`-et futtatja; Linuxon Ă©s macOS-en.
-- KĂ¶vetkezĹ‘: egy T3-szĂˇl prĂłbĂˇja a `worktree-wait`-tel; 0.7 (CODEOWNERS), majd az 1. szakasz Core-feladatai.
+### 2026-11-28, Claude (Claude Code), worktree-setup: státuszfájl, napló, `worktree-wait`
+- Előzmény: a T3 projekt-szkriptként (`runOnWorktreeCreate`) futtatja a `scripts\worktree-setup.ps1`-et, de a szállal párhuzamosan (a munkamenet elején nincs `vendor`, üres az `APP_KEY`), és a kimenetét, kilépési kódját az ügynök nem látja. A Claude Code a munkamenet indulásakor a fő példány skilljeit tölti be, a menet közben létrejövő worktree-skilleket nem.
+- Készült: a `worktree-setup.sh` a teljes kimenetét a `storage/logs/worktree-setup.log`-ba is írja (`tee`, a szkript önmagát hívja egy belső környezeti változóval), az eredményt a `storage/worktree-setup.status`-ba (`running`, `ok`, `failed <kód>`, UTC időbélyeggel; megszakításnál `failed 130`). `.gitignore`: `/storage/worktree-setup.status*` (a napló a `storage/logs/.gitignore` alá esik). Új `scripts/worktree-wait.sh` (és `.ps1`): 2 s-onként olvassa a státuszt, `ok` → 0, `failed` → 1 a napló utolsó 40 sorával, időkorlát (alapból 600 s, `--timeout`) → 1, ha 60 s alatt sincs státuszfájl → 1. Dokumentáció: `docs/t3-code.md` („A setup megvárása”, a skill-korlát pontosítva), `AGENTS.md`, `ft-handoff`, README.
+- Kipróbálva (ideiglenes `C:\work\wt-probe2` worktree a saját ágból, utána teardown, `git worktree remove`, az ág törölve): a `.ps1`-en át a setup 0-val lefutott, a státusz `running`, majd `ok`; a napló létrejött (27 KB, a `==>` szakaszokkal); a futás közben indított `worktree-wait.ps1` ~68 s-ot várt, `ok`, kilépési kód 0. Hibaág (`COMPOSE_FILE=does-not-exist.yaml`): a setup 1, státusz `failed 1`, a `worktree-wait` 1-gyel lépett ki és kiírta a napló végét (a `docker compose` hibaüzenetével). `running` státusz `--timeout 4`-gyel: 1. Hiányzó státuszfájl: ~60 s után 1. A setup előtt indított `worktree-wait` (státuszfájl nélkül) megvárta a később indított setupot: 0. Hibás kapcsoló: 64. `git status` végig tiszta. `shellcheck` 0.11.0 a három `.sh`-n: hibátlan. A fő példányban `docker compose run --rm ci`: minden lépés zöld, 77 teszt (235 assertion), kilépési kód 0.
+- Takarítás: a `probe-0.8-setup` worktree-ben a teardown leállította az `ft-probe-0-8-setup` projektet (konténerek, volume-ok törölve); `docker compose ls -a` szerint más `ft-probe-*` projekt nem futott. A T3 worktree-ket és ágakat nem töröltem.
+- Nincs kipróbálva: a módosított szkript a T3 projekt-szkriptjeként és T3 által létrehozott worktree-ben; valódi T3-szál, amely első lépésként a `worktree-wait`-et futtatja; Linuxon és macOS-en.
+- Következő: egy T3-szál próbája a `worktree-wait`-tel; 0.7 (CODEOWNERS), majd az 1. szakasz Core-feladatai.
 
-### 2026-11-28, Claude (Claude Code), 0.8 worktree-elĹ‘kĂ©szĂ­tĂ©s a T3 Code-hoz
-- ElĹ‘zmĂ©ny: a T3 kĂ©t prĂłbĂˇja (`probe/0.8-claude`, `probe/0.8-codex`) hat hiĂˇnyt talĂˇlt: nem ASCII worktree-Ăştvonal, hiĂˇnyzĂł `.env` (production, `sqlite`, 48 tesztfigyelmeztetĂ©s), ĂĽtkĂ¶zĹ‘ portok Ă©s projektnĂ©v (az MCP nem csatlakozhat), a `boost` portot foglalĂł fĂĽggĹ‘sĂ©gei Ă©s ĂĽres `node_modules` mellett a `boost.json` mĂłdosĂ­tĂˇsa, hiĂˇnyzĂł `.claude/skills` Ă©s `.agents/skills`, a Codex 32 KiB-os `AGENTS.md`-hatĂˇra.
-- KĂ©szĂĽlt: `scripts/worktree-setup.sh` (Ă©s `.ps1` hĂ­vĂł, amely a Git Bash-t a `git --exec-path`-bĂłl keresi meg): `.env` a pĂ©ldĂˇbĂłl, worktree-ben egyedi `COMPOSE_PROJECT_NAME` (`ft-<Ăˇg-slug>`) Ă©s portblokk (`20000 + 10 Ă— slot`, a slot a projektnĂ©v `cksum`-ja; foglalt, Windows Ăˇltal kizĂˇrt vagy mĂˇs worktree `.env`-jĂ©ben lĂ©vĹ‘ port esetĂ©n a kĂ¶vetkezĹ‘ slot), `composer install`, `APP_KEY`, `npm ci`, `boost:update`, Ă©s hiba, ha a generĂˇlĂˇs verziĂłzott fĂˇjlt mĂłdosĂ­tott; `--up`: `npm run build`, `up -d app web`, `migrate`. `scripts/worktree-teardown.sh` (Ă©s `.ps1`): csak `ft-*` projektre Ă©s nem a fĹ‘ pĂ©ldĂˇnyban, `down --volumes --remove-orphans` minden profillal. `compose.yaml`: a `boost` fĂĽggĹ‘sĂ©g nĂ©lkĂĽl Ă©s `APP_ENV=local`-lal fut; a `test` entrypointja `.env` hiĂˇnyĂˇban a pĂ©ldĂˇbĂłl lĂ©trehozza (a figyelmeztetĂ©st a phpdotenv elnyomott `file_get_contents`-e adta, amit csak a Collision-nyomtatĂł jelez). A naplĂł az `AGENTS.md`-bĹ‘l a `docs/handoff-log.md`-be kerĂĽlt (a bejegyzĂ©sek vĂˇltozatlanok); az `AGENTS.md`, a `CLAUDE.md` Ă©s az `ft-handoff` erre mutat. `.codex/config.toml`: `project_doc_max_bytes = 65536`. `docs/t3-code.md`, README-szakasz.
-- MĂ©ret: a gyĂ¶kĂ©r `AGENTS.md` 47 127 bĂˇjtrĂłl 30 878 bĂˇjtra csĂ¶kkent (a Boost-blokkal egyĂĽtt, `wc -c`), a 32 768 bĂˇjtos hatĂˇr alatt.
-- Codex-kulcs: `project_doc_max_bytes`, felsĹ‘ szintĹ± kulcs, alapĂ©rtĂ©ke 32 KiB, a Codex dokumentĂˇciĂłja (`developers.openai.com/codex/guides/agents-md`) szerint az `AGENTS.md`-lĂˇnc egyĂĽttes mĂ©retĂ©re vonatkozik; projekt-szintĹ± `.codex/config.toml`-ot csak megbĂ­zhatĂł projektben olvas. KiprĂłbĂˇlva a `codex-cli 0.172.0` `codex debug prompt-input` parancsĂˇval (a modellnek Ăˇtadott bemenet, modellhĂ­vĂˇs nĂ©lkĂĽl): a rĂ©gi, 47 KB-os `AGENTS.md` 32 KiB-nĂˇl, egy rĂ©gi naplĂłbejegyzĂ©s kĂ¶zepĂ©n levĂˇgĂłdott; a kulccsal a projekt `.codex/config.toml`-jĂˇban (a fĹ‘ pĂ©ldĂˇny megbĂ­zhatĂł) a teljes fĂˇjl bekerĂĽlt; a nem megbĂ­zhatĂł `C:\work\wt-probe` worktree-ben a projekt-beĂˇllĂ­tĂˇs nĂ©lkĂĽl is a teljes, 30 878 bĂˇjtos `AGENTS.md` bekerĂĽlt (a zĂˇrĂł Boost-cĂ­mkĂ©ig).
-- KiprĂłbĂˇlva (ideiglenes `C:\work\wt-probe` worktree a `feat/worktree-setup`-bĂłl, utĂˇna teardown, `git worktree remove`, az Ăˇg tĂ¶rĂ¶lve): a szkript a `.ps1`-en Ăˇt 0-val lefutott; `.env`: `COMPOSE_PROJECT_NAME=ft-probe-wt-setup`, portok 22710â€“22715, `APP_URL=http://localhost:22710`, `APP_KEY` beĂˇllĂ­tva; `.claude/skills` Ă©s `.agents/skills` 15-15 skill (benne `inertia-vue-development`, a 8 `ft-*` szimbolikus link); `git diff --exit-code` 0, `git status` ĂĽres. MĂˇsodik futĂˇs bash-bĹ‘l: â€žalready configuredâ€ť, a `.env` bĂˇjtra azonos, munkafa tiszta. HibaĂˇg: az `AGENTS.md` Boost-blokkjĂˇnak kĂ©zi mĂłdosĂ­tĂˇsa utĂˇn a szkript 1-gyel Ăˇllt le Ă©s kiĂ­rta: `AGENTS.md`. `docker compose run --rm test`: 77 teszt (235 assertion), figyelmeztetĂ©s nĂ©lkĂĽl; `.env` nĂ©lkĂĽl is (a `.env` fĂ©lretĂ©ve, `-p ft-probe-wt-setup`): 77 teszt, figyelmeztetĂ©s nĂ©lkĂĽl, a `.env` a pĂ©ldĂˇbĂłl jĂ¶tt lĂ©tre; `.env` nĂ©lkĂĽl `test php artisan test --filter=RegistrationTest`: 2 passed (a javĂ­tĂˇs elĹ‘tt ugyanez â€ž2 warningsâ€ť). `--up` a futĂł fĹ‘ stack mellett: a worktree `web` a 22710-en, MariaDB 22711, RustFS 22713/22714; `/up` Ă©s `/login` HTTP 200, a fĹ‘ pĂ©ldĂˇny `/up` kĂ¶zben is 200; a migrĂˇciĂł lefutott. Boost MCP a `.mcp.json` parancsĂˇval a worktree-bĹ‘l, stdio-n: `initialize` (â€žLaravel Boostâ€ť, 2025-06-18), `tools/list` (9 eszkĂ¶z), `database-connections` â†’ `mariadb`, `get-absolute-url` â†’ `http://localhost:22710`, `database-query` `@@hostname` â†’ `8053cca16a06`, ami a `ft-probe-wt-setup-mariadb-1` kontĂ©ner (a fĹ‘ pĂ©ldĂˇnyĂ© `4c68ea29d17c`). Teardown: 0, nem maradt `ft-probe*` kontĂ©ner vagy volume; a fĹ‘ pĂ©ldĂˇnyban futtatva 1-gyel megtagadta, a fĹ‘ kontĂ©nerek futnak. `shellcheck` 0.11.0 a kĂ©t `.sh`-n: hibĂˇtlan. A fĹ‘ pĂ©ldĂˇnyban `docker compose run --rm ci`: minden lĂ©pĂ©s zĂ¶ld, 77 teszt (235 assertion), kilĂ©pĂ©si kĂłd 0.
-- Nincs kiprĂłbĂˇlva: a szkript futtatĂˇsa a T3 projekt-szkriptjekĂ©nt Ă©s T3 Ăˇltal lĂ©trehozott (nem ASCII ĂştvonalĂş) worktree-ben; futĂł Claude Code vagy Codex munkamenet a worktree-ben a generĂˇlt skillekkel Ă©s az MCP-vel (csak a `codex debug prompt-input` Ă©s a kĂ©zi stdio-prĂłba); Linuxon Ă©s macOS-en (`ss`, BSD `netstat`); a portkiosztĂˇs tĂ©nyleges ĂĽtkĂ¶zĂ©se (a blokk szabad volt, a kĂ¶vetkezĹ‘ slotra lĂ©pĂ©s nem futott).
-- KĂ¶vetkezĹ‘: a T3 projekt-szkript beĂˇllĂ­tĂˇsa (`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\worktree-setup.ps1`), egy valĂłdi T3-szĂˇl prĂłbĂˇja vele; 0.7 (CODEOWNERS), majd az 1. szakasz Core-feladatai.
+### 2026-11-28, Claude (Claude Code), 0.8 worktree-előkészítés a T3 Code-hoz
+- Előzmény: a T3 két próbája (`probe/0.8-claude`, `probe/0.8-codex`) hat hiányt talált: nem ASCII worktree-útvonal, hiányzó `.env` (production, `sqlite`, 48 tesztfigyelmeztetés), ütköző portok és projektnév (az MCP nem csatlakozhat), a `boost` portot foglaló függőségei és üres `node_modules` mellett a `boost.json` módosítása, hiányzó `.claude/skills` és `.agents/skills`, a Codex 32 KiB-os `AGENTS.md`-határa.
+- Készült: `scripts/worktree-setup.sh` (és `.ps1` hívó, amely a Git Bash-t a `git --exec-path`-ból keresi meg): `.env` a példából, worktree-ben egyedi `COMPOSE_PROJECT_NAME` (`ft-<ág-slug>`) és portblokk (`20000 + 10 × slot`, a slot a projektnév `cksum`-ja; foglalt, Windows által kizárt vagy más worktree `.env`-jében lévő port esetén a következő slot), `composer install`, `APP_KEY`, `npm ci`, `boost:update`, és hiba, ha a generálás verziózott fájlt módosított; `--up`: `npm run build`, `up -d app web`, `migrate`. `scripts/worktree-teardown.sh` (és `.ps1`): csak `ft-*` projektre és nem a fő példányban, `down --volumes --remove-orphans` minden profillal. `compose.yaml`: a `boost` függőség nélkül és `APP_ENV=local`-lal fut; a `test` entrypointja `.env` hiányában a példából létrehozza (a figyelmeztetést a phpdotenv elnyomott `file_get_contents`-e adta, amit csak a Collision-nyomtató jelez). A napló az `AGENTS.md`-ből a `docs/handoff-log.md`-be került (a bejegyzések változatlanok); az `AGENTS.md`, a `CLAUDE.md` és az `ft-handoff` erre mutat. `.codex/config.toml`: `project_doc_max_bytes = 65536`. `docs/t3-code.md`, README-szakasz.
+- Méret: a gyökér `AGENTS.md` 47 127 bájtról 30 878 bájtra csökkent (a Boost-blokkal együtt, `wc -c`), a 32 768 bájtos határ alatt.
+- Codex-kulcs: `project_doc_max_bytes`, felső szintű kulcs, alapértéke 32 KiB, a Codex dokumentációja (`developers.openai.com/codex/guides/agents-md`) szerint az `AGENTS.md`-lánc együttes méretére vonatkozik; projekt-szintű `.codex/config.toml`-ot csak megbízható projektben olvas. Kipróbálva a `codex-cli 0.172.0` `codex debug prompt-input` parancsával (a modellnek átadott bemenet, modellhívás nélkül): a régi, 47 KB-os `AGENTS.md` 32 KiB-nál, egy régi naplóbejegyzés közepén levágódott; a kulccsal a projekt `.codex/config.toml`-jában (a fő példány megbízható) a teljes fájl bekerült; a nem megbízható `C:\work\wt-probe` worktree-ben a projekt-beállítás nélkül is a teljes, 30 878 bájtos `AGENTS.md` bekerült (a záró Boost-címkéig).
+- Kipróbálva (ideiglenes `C:\work\wt-probe` worktree a `feat/worktree-setup`-ból, utána teardown, `git worktree remove`, az ág törölve): a szkript a `.ps1`-en át 0-val lefutott; `.env`: `COMPOSE_PROJECT_NAME=ft-probe-wt-setup`, portok 22710–22715, `APP_URL=http://localhost:22710`, `APP_KEY` beállítva; `.claude/skills` és `.agents/skills` 15-15 skill (benne `inertia-vue-development`, a 8 `ft-*` szimbolikus link); `git diff --exit-code` 0, `git status` üres. Második futás bash-ből: „already configured”, a `.env` bájtra azonos, munkafa tiszta. Hibaág: az `AGENTS.md` Boost-blokkjának kézi módosítása után a szkript 1-gyel állt le és kiírta: `AGENTS.md`. `docker compose run --rm test`: 77 teszt (235 assertion), figyelmeztetés nélkül; `.env` nélkül is (a `.env` félretéve, `-p ft-probe-wt-setup`): 77 teszt, figyelmeztetés nélkül, a `.env` a példából jött létre; `.env` nélkül `test php artisan test --filter=RegistrationTest`: 2 passed (a javítás előtt ugyanez „2 warnings”). `--up` a futó fő stack mellett: a worktree `web` a 22710-en, MariaDB 22711, RustFS 22713/22714; `/up` és `/login` HTTP 200, a fő példány `/up` közben is 200; a migráció lefutott. Boost MCP a `.mcp.json` parancsával a worktree-ből, stdio-n: `initialize` („Laravel Boost”, 2025-06-18), `tools/list` (9 eszköz), `database-connections` → `mariadb`, `get-absolute-url` → `http://localhost:22710`, `database-query` `@@hostname` → `8053cca16a06`, ami a `ft-probe-wt-setup-mariadb-1` konténer (a fő példányé `4c68ea29d17c`). Teardown: 0, nem maradt `ft-probe*` konténer vagy volume; a fő példányban futtatva 1-gyel megtagadta, a fő konténerek futnak. `shellcheck` 0.11.0 a két `.sh`-n: hibátlan. A fő példányban `docker compose run --rm ci`: minden lépés zöld, 77 teszt (235 assertion), kilépési kód 0.
+- Nincs kipróbálva: a szkript futtatása a T3 projekt-szkriptjeként és T3 által létrehozott (nem ASCII útvonalú) worktree-ben; futó Claude Code vagy Codex munkamenet a worktree-ben a generált skillekkel és az MCP-vel (csak a `codex debug prompt-input` és a kézi stdio-próba); Linuxon és macOS-en (`ss`, BSD `netstat`); a portkiosztás tényleges ütközése (a blokk szabad volt, a következő slotra lépés nem futott).
+- Következő: a T3 projekt-szkript beállítása (`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\worktree-setup.ps1`), egy valódi T3-szál próbája vele; 0.7 (CODEOWNERS), majd az 1. szakasz Core-feladatai.
 
-### 2026-11-27, Claude (Claude Code), 0.4 Laravel Boost Ă©s a 8 alap `ft-*` skill
-- KĂ©szĂĽlt: a terv ĂˇtvĂ©ve a tĂˇrba (`docs/fountaintrade-plan.md`, vĂˇltozatlanul; a git blob-hash egyezik a `stock-manager-app` `docs/fountaintrade-2-plan` ĂˇgĂˇn lĂ©vĹ‘vel), az `AGENTS.md` Ă©s a README erre hivatkozik. `laravel/boost` 2.10.4 dev-fĂĽggĹ‘sĂ©gkĂ©nt (vele `laravel/mcp` Ă©s `laravel/roster`). `boost.json` (ĂĽgynĂ¶kĂ¶k: `claude_code`, `codex`; `cloud`, `sail`, `nightwatch` kikapcsolva), `config/boost.php` (a Claude Code irĂˇnyelvei is az `AGENTS.md`-be mennek, a `deployments` irĂˇnyelv kizĂˇrva), `compose.yaml` `boost` szolgĂˇltatĂˇs (`tools` profil, a `BOOST_*_EXECUTABLE_PATH` vĂˇltozĂłkkal a Docker-parancsokra), `.ai/guidelines/fountaintrade.md` Ă©s `.ai/guidelines/phpunit/core.md` (a Boost PHPUnit-irĂˇnyelve Docker-parancsokkal). A 8 skill: `.ai/skills/ft-module-scaffold`, `ft-module-boundaries`, `ft-tenancy` (tervezett szabĂˇly, a bĂ©rlĹ‘kezelĂ©s nincs kĂ©sz), `ft-migrations`, `ft-i18n`, `ft-security`, `ft-testing`, `ft-handoff`; a tervbĹ‘l Ă©s a mostani kĂłdbĂłl Ă­rva, kĂĽlsĹ‘ forrĂˇs nĂ©lkĂĽl. `.gitignore`: a `boost.json`, a `.mcp.json` Ă©s a `.codex/config.toml` verziĂłzott, a `.claude/` Ă©s az `.agents/` generĂˇlt marad. `vite.config.ts`: a formĂˇzĂł nem nĂ©zi a `boost.json`, `.mcp.json`, `.codex/` fĂˇjlokat (a Boost Ă­rja Ĺ‘ket).
-- A Boost Ăˇltal generĂˇlt fĂˇjlok: az `AGENTS.md` vĂ©gi irĂˇnyelv-blokk (12 irĂˇnyelv, a sajĂˇt tartalom elĹ‘tte vĂˇltozatlan; a `CLAUDE.md` nem vĂˇltozott), `.claude/skills/` Ă©s `.agents/skills/` (15 skill: 7 beĂ©pĂ­tett mĂˇsolatkĂ©nt, a 8 `ft-*` relatĂ­v szimbolikus linkkĂ©nt a `.ai/skills/`-re), `.mcp.json` Ă©s `.codex/config.toml` (`docker compose exec -T app php artisan boost:mcp`), `boost.json` `skills` lista.
-- KiprĂłbĂˇlva: `docker compose run --rm boost boost:install --guidelines --skills --mcp --no-interaction` (kilĂ©pĂ©si kĂłd 0; Claude Code Ă©s Codex: irĂˇnyelvek, skillek, MCP âś“); `docker compose run --rm boost` (`boost:update`) kĂ©tszer egymĂˇs utĂˇn: az `AGENTS.md` bĂˇjtra azonos maradt. HibĂˇt talĂˇltam Ă©s javĂ­tottam: a Boost az elsĹ‘ szĂł szerinti nyitĂł cĂ­mkĂ©tĹ‘l cserĂ©l, ezĂ©rt a prĂłzĂˇban szereplĹ‘ cĂ­mke miatt az elsĹ‘ futĂˇs a sajĂˇt szĂ¶veg egy rĂ©szĂ©t felĂĽlĂ­rta volna (a mentĂ©sbĹ‘l visszaĂˇllĂ­tva, a szabĂˇly az `AGENTS.md` â€žLaravel Boostâ€ť szakaszĂˇban). A szimbolikus linkek WindowsbĂłl (PowerShell `Get-Item`: `SymbolicLink`, `..\..\.ai\skills\...`) Ă©s Git BashbĹ‘l is olvashatĂłk. MCP: a `.mcp.json` parancsĂˇval stdio-n `initialize` (szerver: â€žLaravel Boostâ€ť, protokoll 2025-06-18), `tools/list` (9 eszkĂ¶z: `browser-logs`, `database-connections`, `database-query`, `database-schema`, `get-absolute-url`, `last-error`, `read-log-entries`, `record-rule`, `search-docs`), `tools/call` `database-connections` (alapĂ©rtelmezett: `mariadb`) Ă©s `database-schema` (`users` tĂˇbla a MariaDB-bĹ‘l) vĂˇlaszolt. `docker compose exec -T app php artisan boost:list-skills`: 15 skill, a 8 `ft-*` `local` forrĂˇssal. `docker compose run --rm ci`: minden lĂ©pĂ©s zĂ¶ld, 77 teszt (235 assertion), kilĂ©pĂ©si kĂłd 0. GitHub Actions a PR #2-n (self-hosted runner, `40a04cd`): `lint`, `static`, `tests`, `frontend` Ă©s `CI Gate` zĂ¶ld (https://github.com/zsoltacsai/fountaintrade/actions/runs/46078491125). Claude Code (T3 Code-ban, a tĂˇr gyĂ¶kerĂ©bĹ‘l): a munkamenet betĂ¶ltĂ¶tte a `.claude/skills` 15 skilljĂ©t (a 8 `ft-*` is lĂˇtszik) Ă©s a `.mcp.json` `laravel-boost` szerverĂ©t; a `database-connections` eszkĂ¶z Claude Code-bĂłl hĂ­vva `mariadb` alapĂ©rtelmezĂ©st adott.
-- Nincs kiprĂłbĂˇlva: futĂł Codex munkamenet a skillek Ă©s az MCP betĂ¶ltĂ©sĂ©vel (a T3 Code beĂˇllĂ­tĂˇsa a 0.8 feladat). A Codex skill-betĂ¶ltĂ©sĂ©t (`.agents/skills`, a szimbolikus linkek kĂ¶vetĂ©se, a `.codex/config.toml` csak megbĂ­zhatĂł projektben) a Codex dokumentĂˇciĂłja alapjĂˇn Ă­rtam le. A `search-docs` MCP-eszkĂ¶z kĂĽlsĹ‘ szolgĂˇltatĂˇst hĂ­v, nem prĂłbĂˇltam.
-- Nyitott: a PR #1 (`docs/ci-runner-handover`) is az â€žĂtadĂˇsi naplĂłâ€ť elejĂ©re Ă­r; a mĂˇsodik beolvasztĂˇsnĂˇl rebase-szel, mindkĂ©t bejegyzĂ©s megtartĂˇsĂˇval oldhatĂł.
-- KĂ¶vetkezĹ‘: 0.7 (CODEOWNERS, merge queue), 0.8 (T3 Code: szĂˇlak, worktree-k, a skillek betĂ¶ltĂ©sĂ©nek ellenĹ‘rzĂ©se mindkĂ©t szolgĂˇltatĂłval), majd az 1. szakasz Core-feladatai; a szakmai skillek (`ft-money` stb.) az adott hullĂˇm elĹ‘tt.
+### 2026-11-27, Claude (Claude Code), 0.4 Laravel Boost és a 8 alap `ft-*` skill
+- Készült: a terv átvéve a tárba (`docs/fountaintrade-plan.md`, változatlanul; a git blob-hash egyezik a `stock-manager-app` `docs/fountaintrade-2-plan` ágán lévővel), az `AGENTS.md` és a README erre hivatkozik. `laravel/boost` 2.10.4 dev-függőségként (vele `laravel/mcp` és `laravel/roster`). `boost.json` (ügynökök: `claude_code`, `codex`; `cloud`, `sail`, `nightwatch` kikapcsolva), `config/boost.php` (a Claude Code irányelvei is az `AGENTS.md`-be mennek, a `deployments` irányelv kizárva), `compose.yaml` `boost` szolgáltatás (`tools` profil, a `BOOST_*_EXECUTABLE_PATH` változókkal a Docker-parancsokra), `.ai/guidelines/fountaintrade.md` és `.ai/guidelines/phpunit/core.md` (a Boost PHPUnit-irányelve Docker-parancsokkal). A 8 skill: `.ai/skills/ft-module-scaffold`, `ft-module-boundaries`, `ft-tenancy` (tervezett szabály, a bérlőkezelés nincs kész), `ft-migrations`, `ft-i18n`, `ft-security`, `ft-testing`, `ft-handoff`; a tervből és a mostani kódból írva, külső forrás nélkül. `.gitignore`: a `boost.json`, a `.mcp.json` és a `.codex/config.toml` verziózott, a `.claude/` és az `.agents/` generált marad. `vite.config.ts`: a formázó nem nézi a `boost.json`, `.mcp.json`, `.codex/` fájlokat (a Boost írja őket).
+- A Boost által generált fájlok: az `AGENTS.md` végi irányelv-blokk (12 irányelv, a saját tartalom előtte változatlan; a `CLAUDE.md` nem változott), `.claude/skills/` és `.agents/skills/` (15 skill: 7 beépített másolatként, a 8 `ft-*` relatív szimbolikus linkként a `.ai/skills/`-re), `.mcp.json` és `.codex/config.toml` (`docker compose exec -T app php artisan boost:mcp`), `boost.json` `skills` lista.
+- Kipróbálva: `docker compose run --rm boost boost:install --guidelines --skills --mcp --no-interaction` (kilépési kód 0; Claude Code és Codex: irányelvek, skillek, MCP ✓); `docker compose run --rm boost` (`boost:update`) kétszer egymás után: az `AGENTS.md` bájtra azonos maradt. Hibát találtam és javítottam: a Boost az első szó szerinti nyitó címkétől cserél, ezért a prózában szereplő címke miatt az első futás a saját szöveg egy részét felülírta volna (a mentésből visszaállítva, a szabály az `AGENTS.md` „Laravel Boost” szakaszában). A szimbolikus linkek Windowsból (PowerShell `Get-Item`: `SymbolicLink`, `..\..\.ai\skills\...`) és Git Bashből is olvashatók. MCP: a `.mcp.json` parancsával stdio-n `initialize` (szerver: „Laravel Boost”, protokoll 2025-06-18), `tools/list` (9 eszköz: `browser-logs`, `database-connections`, `database-query`, `database-schema`, `get-absolute-url`, `last-error`, `read-log-entries`, `record-rule`, `search-docs`), `tools/call` `database-connections` (alapértelmezett: `mariadb`) és `database-schema` (`users` tábla a MariaDB-ből) válaszolt. `docker compose exec -T app php artisan boost:list-skills`: 15 skill, a 8 `ft-*` `local` forrással. `docker compose run --rm ci`: minden lépés zöld, 77 teszt (235 assertion), kilépési kód 0. GitHub Actions a PR #2-n (self-hosted runner, `40a04cd`): `lint`, `static`, `tests`, `frontend` és `CI Gate` zöld (https://github.com/zsoltacsai/fountaintrade/actions/runs/46078491125). Claude Code (T3 Code-ban, a tár gyökeréből): a munkamenet betöltötte a `.claude/skills` 15 skilljét (a 8 `ft-*` is látszik) és a `.mcp.json` `laravel-boost` szerverét; a `database-connections` eszköz Claude Code-ból hívva `mariadb` alapértelmezést adott.
+- Nincs kipróbálva: futó Codex munkamenet a skillek és az MCP betöltésével (a T3 Code beállítása a 0.8 feladat). A Codex skill-betöltését (`.agents/skills`, a szimbolikus linkek követése, a `.codex/config.toml` csak megbízható projektben) a Codex dokumentációja alapján írtam le. A `search-docs` MCP-eszköz külső szolgáltatást hív, nem próbáltam.
+- Nyitott: a PR #1 (`docs/ci-runner-handover`) is az „Átadási napló” elejére ír; a második beolvasztásnál rebase-szel, mindkét bejegyzés megtartásával oldható.
+- Következő: 0.7 (CODEOWNERS, merge queue), 0.8 (T3 Code: szálak, worktree-k, a skillek betöltésének ellenőrzése mindkét szolgáltatóval), majd az 1. szakasz Core-feladatai; a szakmai skillek (`ft-money` stb.) az adott hullám előtt.
 
-### 2026-11-27, Claude (Claude Code), GitHub-tĂˇr, Dockeres runner, elsĹ‘ CI-futĂˇs, a `main` vĂ©delme
-- KĂ©szĂĽlt: `origin` = `https://github.com/zsoltacsai/fountaintrade` (privĂˇt), a `main` feltĂ¶ltve. `ops/ci-runner/`: sajĂˇt image a hivatalos `ghcr.io/actions/actions-runner:2.338.2`-re (a hivatalos image-ben nincs Compose bĹ‘vĂ­tmĂ©ny, ezĂ©rt `docker/compose-bin:v5.7.1`-bĹ‘l bekerĂĽl; a `runner` felhasznĂˇlĂł, uid 1001, kikerĂĽlt a `sudo` Ă©s a `docker` csoportbĂłl, a jelszĂł nĂ©lkĂĽli `sudo` szabĂˇly tĂ¶rĂ¶lve); `entrypoint.sh` (`register`, `unregister`, `run`; a regisztrĂˇciĂł adatai a `state` volume-ban, a token csak `RUNNER_TOKEN` kĂ¶rnyezeti vĂˇltozĂłbĂłl, a `config.sh` felĂ© `ACTIONS_RUNNER_INPUT_TOKEN`-kĂ©nt); `compose.yaml` (`runner` + `docker:29.9.3-dind` privilegizĂˇlt sidecar, `DOCKER_HOST=tcp://docker:2376` TLS-sel, a kliens-tanĂşsĂ­tvĂˇny a runnerben csak olvashatĂł, a CA kulcsa nem lĂˇtszik; a `work` volume mindkĂ©t kontĂ©nerben a `/runner/work` Ăştvonalon, Ă­gy a workflow bind mountjai a dind-ben is a checkoutra mutatnak; dind cĂ­m-tartomĂˇny `10.231.0.0/16`; `restart: unless-stopped`, naplĂłforgatĂˇs 10 MB Ă— 3); `hooks/job-started.sh`: minden job elĹ‘tt `busybox:1.37.0`-val visszaĂˇllĂ­tja a munkamappa tulajdonosĂˇt a runnerre (a dind kontĂ©nerei rootkĂ©nt Ă­rnak bele, ezt a checkout nem tudnĂˇ tĂ¶rĂ¶lni). `docs/ci-runner.md` ĂşjraĂ­rva (felĂ©pĂ­tĂ©s, izolĂˇciĂł, indĂ­tĂˇs, leĂˇllĂ­tĂˇs, frissĂ­tĂ©s, token-megĂşjĂ­tĂˇs, eltĂˇvolĂ­tĂˇs), README CI-szakasz frissĂ­tve.
-- A `main` vĂ©delme (klasszikus branch protection, `gh api -X PUT .../branches/main/protection`): kĂ¶telezĹ‘ Ăˇllapot-ellenĹ‘rzĂ©s `CI Gate` (`app_id` 15368, GitHub Actions), `strict: true` (a PR-nek naprakĂ©sznek kell lennie a `main`-nel); PR kĂ¶telezĹ‘, 0 jĂłvĂˇhagyĂˇssal; `enforce_admins: true`; force push Ă©s tĂ¶rlĂ©s tiltva. Merge queue szemĂ©lyes fiĂłk tĂˇrĂˇban nem Ă©rhetĹ‘ el, nincs beĂˇllĂ­tva.
-- KiprĂłbĂˇlva: a runner regisztrĂˇlt Ă©s online (`b16-docker-1`, cĂ­mkĂ©k: `self-hosted`, `Linux`, `X64`, `fountaintrade`); a runner kontĂ©nerbĹ‘l `docker version` a dind-et Ă©ri el TLS-sel (kliens 29.9.2, szerver 29.9.3), a runnernek nincs `sudo`-ja, nem privilegizĂˇlt, a gazdagĂ©p Docker-socketje nincs benne; a dind kontĂ©nerbe bind mounttal csatolt `/runner/work` alkĂ¶nyvtĂˇrat a dind kontĂ©nere lĂˇtja, a rootkĂ©nt Ă­rt fĂˇjlt a hook a runnerre ĂˇllĂ­totta. A kĂ©t kontĂ©ner ĂşjralĂ©trehozĂˇsa (`docker compose up -d` a naplĂłbeĂˇllĂ­tĂˇs utĂˇn) utĂˇn a runner a mentett regisztrĂˇciĂłval Ăşjra online lett. GitHub Actions: <https://github.com/zsoltacsai/fountaintrade/actions/runs/46074374513> (`46e3546`) Ă©s <https://github.com/zsoltacsai/fountaintrade/actions/runs/46075756476> (`dc0b37d`): mindkettĹ‘ben `lint`, `static`, `tests` (77 teszt, 235 assertion), `frontend` Ă©s `CI Gate` `success`; a jobok elĹ‘tt a hook lefutott; a futĂˇs utĂˇn a dind-ben nem maradt kontĂ©ner, volume vagy `ft-ci-*` hĂˇlĂłzat, csak a `mariadb`, `rustfs` Ă©s `busybox` image. `vp check` helyben hibĂˇtlan, `shellcheck` 0.11.0 a kĂ©t szkripten hibĂˇtlan. A vĂ©delem beĂˇllĂ­tĂˇsĂˇt a GitHub API visszaigazolta.
-- Nincs kiprĂłbĂˇlva: hogy a GitHub tĂ©nylegesen elutasĂ­tja-e a kĂ¶zvetlen pusht a `main`-re (szĂˇndĂ©kosan nem prĂłbĂˇltam); a runner Ă¶nfrissĂ­tĂ©se a kontĂ©nerben; a Docker Desktop ĂşjraindĂ­tĂˇsa utĂˇni automatikus indulĂˇs; az `unregister` parancs; hosszabb tĂˇvon a dind lemezfoglalĂˇsa (a takarĂ­tĂˇs kĂ©zi, lĂˇsd `docs/ci-runner.md`). A terv (`fountaintrade-plan.md`) a `stock-manager-app` tĂˇrban van, ebben a munkamenetben nem olvastam.
-- KĂ¶vetkezĹ‘: ennek a PR-nek a beolvasztĂˇsa (az elsĹ‘ PR a vĂ©dett `main`-re); utĂˇna az 1. szakasz Core-feladatai, PR-enkĂ©nt.
+### 2026-11-27, Claude (Claude Code), GitHub-tár, Dockeres runner, első CI-futás, a `main` védelme
+- Készült: `origin` = `https://github.com/zsoltacsai/fountaintrade` (privát), a `main` feltöltve. `ops/ci-runner/`: saját image a hivatalos `ghcr.io/actions/actions-runner:2.338.2`-re (a hivatalos image-ben nincs Compose bővítmény, ezért `docker/compose-bin:v5.7.1`-ből bekerül; a `runner` felhasználó, uid 1001, kikerült a `sudo` és a `docker` csoportból, a jelszó nélküli `sudo` szabály törölve); `entrypoint.sh` (`register`, `unregister`, `run`; a regisztráció adatai a `state` volume-ban, a token csak `RUNNER_TOKEN` környezeti változóból, a `config.sh` felé `ACTIONS_RUNNER_INPUT_TOKEN`-ként); `compose.yaml` (`runner` + `docker:29.9.3-dind` privilegizált sidecar, `DOCKER_HOST=tcp://docker:2376` TLS-sel, a kliens-tanúsítvány a runnerben csak olvasható, a CA kulcsa nem látszik; a `work` volume mindkét konténerben a `/runner/work` útvonalon, így a workflow bind mountjai a dind-ben is a checkoutra mutatnak; dind cím-tartomány `10.231.0.0/16`; `restart: unless-stopped`, naplóforgatás 10 MB × 3); `hooks/job-started.sh`: minden job előtt `busybox:1.37.0`-val visszaállítja a munkamappa tulajdonosát a runnerre (a dind konténerei rootként írnak bele, ezt a checkout nem tudná törölni). `docs/ci-runner.md` újraírva (felépítés, izoláció, indítás, leállítás, frissítés, token-megújítás, eltávolítás), README CI-szakasz frissítve.
+- A `main` védelme (klasszikus branch protection, `gh api -X PUT .../branches/main/protection`): kötelező állapot-ellenőrzés `CI Gate` (`app_id` 15368, GitHub Actions), `strict: true` (a PR-nek naprakésznek kell lennie a `main`-nel); PR kötelező, 0 jóváhagyással; `enforce_admins: true`; force push és törlés tiltva. Merge queue személyes fiók tárában nem érhető el, nincs beállítva.
+- Kipróbálva: a runner regisztrált és online (`b16-docker-1`, címkék: `self-hosted`, `Linux`, `X64`, `fountaintrade`); a runner konténerből `docker version` a dind-et éri el TLS-sel (kliens 29.9.2, szerver 29.9.3), a runnernek nincs `sudo`-ja, nem privilegizált, a gazdagép Docker-socketje nincs benne; a dind konténerbe bind mounttal csatolt `/runner/work` alkönyvtárat a dind konténere látja, a rootként írt fájlt a hook a runnerre állította. A két konténer újralétrehozása (`docker compose up -d` a naplóbeállítás után) után a runner a mentett regisztrációval újra online lett. GitHub Actions: <https://github.com/zsoltacsai/fountaintrade/actions/runs/46074374513> (`46e3546`) és <https://github.com/zsoltacsai/fountaintrade/actions/runs/46075756476> (`dc0b37d`): mindkettőben `lint`, `static`, `tests` (77 teszt, 235 assertion), `frontend` és `CI Gate` `success`; a jobok előtt a hook lefutott; a futás után a dind-ben nem maradt konténer, volume vagy `ft-ci-*` hálózat, csak a `mariadb`, `rustfs` és `busybox` image. `vp check` helyben hibátlan, `shellcheck` 0.11.0 a két szkripten hibátlan. A védelem beállítását a GitHub API visszaigazolta.
+- Nincs kipróbálva: hogy a GitHub ténylegesen elutasítja-e a közvetlen pusht a `main`-re (szándékosan nem próbáltam); a runner önfrissítése a konténerben; a Docker Desktop újraindítása utáni automatikus indulás; az `unregister` parancs; hosszabb távon a dind lemezfoglalása (a takarítás kézi, lásd `docs/ci-runner.md`). A terv (`fountaintrade-plan.md`) a `stock-manager-app` tárban van, ebben a munkamenetben nem olvastam.
+- Következő: ennek a PR-nek a beolvasztása (az első PR a védett `main`-re); utána az 1. szakasz Core-feladatai, PR-enként.
 
 ### 2026-11-27, Claude (Claude Code), 0.6 CI
-- KĂ©szĂĽlt: `phpat/phpat` 0.12.5 (PHPStan-bĹ‘vĂ­tmĂ©ny, a Larastannal egyĂĽtt fut; `phpstan.neon`: `extension.neon`, `show_rule_names`, a `Tests\Architecture\ModuleBoundaries` `phpat.test` szolgĂˇltatĂˇskĂ©nt). HĂˇrom szabĂˇly: modulbĂłl mĂˇs modulnak csak a `Contracts`/`Events` nĂ©vtere hasznĂˇlhatĂł (modulonkĂ©nt, a `modules/*` mappĂˇkbĂłl felderĂ­tve); az `App` Ă©s `Database` rĂ©teg modulbĂłl csak `Contracts`/`Events`-et hasznĂˇlhat; modul nem hivatkozhat az `App\Http` alĂˇ. `tests/Unit/Architecture/ModulePackageConventionTest.php`: minden modul a `FountainTrade\<mappanĂ©v>\` nĂ©vteret tĂ¶lti a `src/`-bĹ‘l, nincs `autoload-dev` Ă©s `extra.laravel`, a tesztnĂ©vtĂ©r a gyĂ¶kĂ©r `autoload-dev` alatt van.
-- Helyi CI: `docker compose run --rm ci` (`ci` szolgĂˇltatĂˇs a `ci` profilban, a `test` szolgĂˇltatĂˇs beĂˇllĂ­tĂˇsaival; a `mariadb-test` Ă©s a `rustfs-test` profilja `["test", "ci"]`), lĂ©pĂ©sei a `docker/ci/run.sh`-ban: `lint` (`.env` a pĂ©ldĂˇbĂłl, ha nincs; `composer validate --strict`, `composer install`, `pint --test`), `static` (Larastan + phpat), `tests` (teljes PHPUnit MariaDB-n Ă©s RustFS-en), `frontend` (`npm ci`, `npm run build`, `npm run check`, `npm run types:check`), `all`. Az `x-app` image-neve felĂĽlĂ­rhatĂł (`APP_IMAGE`, alapbĂłl `fountaintrade-app:dev`).
-- `vite.config.ts`: a Vite+ formĂˇzĂł (`vp check`) nem nĂ©zi a Markdown-, compose-, `pint.json` Ă©s `modules/` fĂˇjlokat (korĂˇbban 7 fĂˇjlon hibĂˇzott, Ă©s a tĂˇblĂˇzatokat, YAML-t ĂˇtĂ­rta volna).
-- `.github/workflows/ci.yml`: `pull_request` Ă©s `push` a `main`-re, `permissions: contents: read`, PR-enkĂ©nti `concurrency` (PR-nĂˇl megszakĂ­tja a rĂ©git), `runs-on: [self-hosted, linux, fountaintrade]`, `actions/checkout@v6` `persist-credentials: false`-szal; jobok: `lint`, `static`, `tests`, `frontend` (mindegyik a `docker compose ... run --rm ci <lĂ©pĂ©s>`-t hĂ­vja, egyedi `COMPOSE_PROJECT_NAME`-mel Ă©s image-taggel, `if: always()` takarĂ­tĂˇssal: `down --volumes --remove-orphans` Ă©s az image tĂ¶rlĂ©se) Ă©s a `CI Gate`. `.github/actionlint.yaml`: a `fountaintrade` cĂ­mke. `docs/ci-runner.md`: a runner tervezett beĂˇllĂ­tĂˇsa.
-- KiprĂłbĂˇlva: `docker compose run --rm ci` a munkapĂ©ldĂˇnyban: minden lĂ©pĂ©s zĂ¶ld, 77 teszt (235 assertion), kilĂ©pĂ©si kĂłd 0. Friss klĂłnban (`.env` nĂ©lkĂĽl, egyedi projektnĂ©vvel Ă©s image-taggel) a nĂ©gy job parancsa egymĂˇs utĂˇn, a workflow-val azonos mĂłdon: mind 0, 77 teszt, takarĂ­tĂˇs utĂˇn nem maradt `ft-ci-*` kontĂ©ner, volume vagy `:ci-` image. Az elsĹ‘ ilyen futĂˇsban `.env` nĂ©lkĂĽl a `php artisan test` 48 tesztnĂ©l `file_get_contents(/var/www/html/.env)` figyelmeztetĂ©st Ă­rt ki (a PHPUnit eredmĂ©nye ettĹ‘l OK maradt, a kilĂ©pĂ©si kĂłd 0 volt), ezĂ©rt a `run.sh` lĂ©trehozza a `.env`-et a pĂ©ldĂˇbĂłl. SzĂˇndĂ©kos szabĂˇlysĂ©rtĂ©sek (ideiglenes `modules/Probe` modul Ă©s kĂ©t osztĂˇly, utĂˇna tĂ¶rĂ¶lve, nincs commitolva): mindhĂˇrom szabĂˇly hibĂˇt adott (`[ERROR] Found 6 errors`, kilĂ©pĂ©si kĂłd 1), az engedett `Contracts`-hivatkozĂˇsra nem jĂ¶tt hiba. Pint-hiba esetĂ©n a `ci lint` kilĂ©pĂ©si kĂłdja 1, ismeretlen lĂ©pĂ©snĂ©l 64. A `CI Gate` szkriptje helyben, bashben: csupa `success` esetĂ©n 0, `failure`, `skipped` vagy `cancelled` esetĂ©n 1. `actionlint` 1.7.12 (`rhysd/actionlint:1.7.12`, shellcheck 0.11.0-val): 0 hiba; a `.github/actionlint.yaml` nĂ©lkĂĽl a `fountaintrade` cĂ­mkĂ©re hibĂˇt ad. A `run.sh`-ra kĂĽlĂ¶n a shellcheck sem jelzett hibĂˇt.
-- Nem kĂ©szĂĽlt vagy nincs kiprĂłbĂˇlva: a workflow **GitHubon nem futott** (nincs GitHub-tĂˇr Ă©s runner); az `actions/checkout@v6` Ă©s a self-hosted kĂ¶rnyezet viselkedĂ©se (rootless Docker, munkamappa-takarĂ­tĂˇs) nincs kiprĂłbĂˇlva; branch protection nincs. A terv (`fountaintrade-plan.md`) ebben a munkamenetben nem volt elĂ©rhetĹ‘ (nincs remote), a feladatleĂ­rĂˇs alapjĂˇn dolgoztam.
-- KĂ¶vetkezĹ‘: GitHub-tĂˇr (privĂˇt) Ă©s a runner beĂˇllĂ­tĂˇsa a `docs/ci-runner.md` szerint, elsĹ‘ futĂˇs, majd a `main` vĂ©delme a `CI Gate`-tel; utĂˇna az 1. szakasz Core-feladatai.
+- Készült: `phpat/phpat` 0.12.5 (PHPStan-bővítmény, a Larastannal együtt fut; `phpstan.neon`: `extension.neon`, `show_rule_names`, a `Tests\Architecture\ModuleBoundaries` `phpat.test` szolgáltatásként). Három szabály: modulból más modulnak csak a `Contracts`/`Events` névtere használható (modulonként, a `modules/*` mappákból felderítve); az `App` és `Database` réteg modulból csak `Contracts`/`Events`-et használhat; modul nem hivatkozhat az `App\Http` alá. `tests/Unit/Architecture/ModulePackageConventionTest.php`: minden modul a `FountainTrade\<mappanév>\` névteret tölti a `src/`-ből, nincs `autoload-dev` és `extra.laravel`, a tesztnévtér a gyökér `autoload-dev` alatt van.
+- Helyi CI: `docker compose run --rm ci` (`ci` szolgáltatás a `ci` profilban, a `test` szolgáltatás beállításaival; a `mariadb-test` és a `rustfs-test` profilja `["test", "ci"]`), lépései a `docker/ci/run.sh`-ban: `lint` (`.env` a példából, ha nincs; `composer validate --strict`, `composer install`, `pint --test`), `static` (Larastan + phpat), `tests` (teljes PHPUnit MariaDB-n és RustFS-en), `frontend` (`npm ci`, `npm run build`, `npm run check`, `npm run types:check`), `all`. Az `x-app` image-neve felülírható (`APP_IMAGE`, alapból `fountaintrade-app:dev`).
+- `vite.config.ts`: a Vite+ formázó (`vp check`) nem nézi a Markdown-, compose-, `pint.json` és `modules/` fájlokat (korábban 7 fájlon hibázott, és a táblázatokat, YAML-t átírta volna).
+- `.github/workflows/ci.yml`: `pull_request` és `push` a `main`-re, `permissions: contents: read`, PR-enkénti `concurrency` (PR-nál megszakítja a régit), `runs-on: [self-hosted, linux, fountaintrade]`, `actions/checkout@v6` `persist-credentials: false`-szal; jobok: `lint`, `static`, `tests`, `frontend` (mindegyik a `docker compose ... run --rm ci <lépés>`-t hívja, egyedi `COMPOSE_PROJECT_NAME`-mel és image-taggel, `if: always()` takarítással: `down --volumes --remove-orphans` és az image törlése) és a `CI Gate`. `.github/actionlint.yaml`: a `fountaintrade` címke. `docs/ci-runner.md`: a runner tervezett beállítása.
+- Kipróbálva: `docker compose run --rm ci` a munkapéldányban: minden lépés zöld, 77 teszt (235 assertion), kilépési kód 0. Friss klónban (`.env` nélkül, egyedi projektnévvel és image-taggel) a négy job parancsa egymás után, a workflow-val azonos módon: mind 0, 77 teszt, takarítás után nem maradt `ft-ci-*` konténer, volume vagy `:ci-` image. Az első ilyen futásban `.env` nélkül a `php artisan test` 48 tesztnél `file_get_contents(/var/www/html/.env)` figyelmeztetést írt ki (a PHPUnit eredménye ettől OK maradt, a kilépési kód 0 volt), ezért a `run.sh` létrehozza a `.env`-et a példából. Szándékos szabálysértések (ideiglenes `modules/Probe` modul és két osztály, utána törölve, nincs commitolva): mindhárom szabály hibát adott (`[ERROR] Found 6 errors`, kilépési kód 1), az engedett `Contracts`-hivatkozásra nem jött hiba. Pint-hiba esetén a `ci lint` kilépési kódja 1, ismeretlen lépésnél 64. A `CI Gate` szkriptje helyben, bashben: csupa `success` esetén 0, `failure`, `skipped` vagy `cancelled` esetén 1. `actionlint` 1.7.12 (`rhysd/actionlint:1.7.12`, shellcheck 0.11.0-val): 0 hiba; a `.github/actionlint.yaml` nélkül a `fountaintrade` címkére hibát ad. A `run.sh`-ra külön a shellcheck sem jelzett hibát.
+- Nem készült vagy nincs kipróbálva: a workflow **GitHubon nem futott** (nincs GitHub-tár és runner); az `actions/checkout@v6` és a self-hosted környezet viselkedése (rootless Docker, munkamappa-takarítás) nincs kipróbálva; branch protection nincs. A terv (`fountaintrade-plan.md`) ebben a munkamenetben nem volt elérhető (nincs remote), a feladatleírás alapján dolgoztam.
+- Következő: GitHub-tár (privát) és a runner beállítása a `docs/ci-runner.md` szerint, első futás, majd a `main` védelme a `CI Gate`-tel; utána az 1. szakasz Core-feladatai.
 
-### 2026-11-27, Claude (Claude Code), objektumtĂˇr: MinIO helyett RustFS, Ă©les S3
-- DĂ¶ntĂ©s (a tulajdonosĂ©): a MinIO kiesik; helyben Ă©s tesztben RustFS, Ă©lesben szolgĂˇltatott S3 (Contabo, Hetzner, Backblaze B2 vagy Cloudflare R2, a vĂˇlasztĂˇs kĂ©sĹ‘bb).
-- KĂ©szĂĽlt: `league/flysystem-aws-s3-v3` 3.35.3 (`aws/aws-sdk-php` 3.408.1); `compose.yaml`: `rustfs` (`rustfs/rustfs:1.0.7`, `rustfs-data` volume, health-check a `/health/ready` vĂ©gponton, portok Ă©s kulcsok a `.env`-bĹ‘l, a konzol a 9001-es porton, mindkĂ©t port csak `127.0.0.1`-en) Ă©s `rustfs-init` (a kĂ©pben lĂ©vĹ‘ `rc` kliens, `bucket create --ignore-existing`; az `app`, `worker`, `scheduler` ennek sikeres lefutĂˇsĂˇra vĂˇr); `test` profil: `rustfs-test` tmpfs-en; `.env.example`: `FILESYSTEM_DISK=s3`, `AWS_ENDPOINT=http://rustfs:9000`, `FORWARD_RUSTFS_PORT`, `FORWARD_RUSTFS_CONSOLE_PORT`; `config/filesystems.php`: az ĂĽres `AWS_URL` Ă©s `AWS_ENDPOINT` nem szĂˇmĂ­t beĂˇllĂ­tottnak (ĂĽres `AWS_URL` mellett az `url()` hibĂˇs cĂ­met adott volna), a path-style kapcsolĂł `bool`; `phpunit.xml`: `FILESYSTEM_DISK=local`; `tests/Feature/Storage/S3DiskIntegrationTest.php` (`s3` csoport); `compose.prod.yaml`: az S3 vĂˇltozĂłi kĂ¶telezĹ‘k (`:?`), `AWS_USE_PATH_STYLE_ENDPOINT` alapbĂłl `false`, `FILESYSTEM_DISK` alapbĂłl `s3`.
-- A helyi `.env`-ben (nincs a tĂˇrban) is ĂˇtĂˇllĂ­tottam: `FILESYSTEM_DISK=s3`, `AWS_ENDPOINT=http://rustfs:9000`, Ă©s felvettem a kĂ©t `FORWARD_RUSTFS_*` portot. A rĂ©gi `fountaintrade_minio-data` volume megmaradt, nincs tĂ¶rĂ¶lve.
-- KiprĂłbĂˇlva: `docker compose build`; `docker compose up -d`: a `rustfs` healthy, a `rustfs-init` `Exited (0)` (`"outcome": "created"`, Ăşjrafuttatva `"existing"`), `rc ls` mutatja a `fountaintrade` bucketet; `/up` HTTP 200, a RustFS `/health/ready` HTTP 200, a konzol (`/rustfs/console/`) HTTP 200; az app kontĂ©nerben `tinker`-rel az alapĂ©rtelmezett (`s3`) lemezen put, get, path-style `url()`, `temporaryUrl()` HTTP-lekĂ©rĂ©se Ă©s delete sikeres; `docker compose run --rm test`: 74 teszt zĂ¶ld (228 assertion), benne az `s3` csoport 3 tesztje; `--exclude-group=s3`: 71 zĂ¶ld; `--group=s3`: 3 zĂ¶ld (19 assertion); a manipulĂˇlt alĂˇĂ­rĂˇsĂş URL-re a RustFS 403-at ad; Pint Ă©s Larastan hibĂˇtlan (a Larastan a `tests/` mappĂˇt nem elemzi); `docker compose -f compose.prod.yaml config` prĂłbaĂ©rtĂ©kekkel hibĂˇtlan, nincs benne `rustfs` vagy `minio`.
-- Nem kĂ©szĂĽlt: a `compose.prod.yaml` indĂ­tĂˇsa (csak a `config` lett ellenĹ‘rizve), mert Ă©les S3-vĂ©gpont mĂ©g nincs; az Ă©les szolgĂˇltatĂł kivĂˇlasztĂˇsa.
-- KĂ¶vetkezĹ‘: az Ă©les S3-szolgĂˇltatĂł kivĂˇlasztĂˇsa Ă©s bekĂ¶tĂ©se (a path-style kapcsolĂłt a szolgĂˇltatĂłhoz kell igazĂ­tani); 0.6 CI.
+### 2026-11-27, Claude (Claude Code), objektumtár: MinIO helyett RustFS, éles S3
+- Döntés (a tulajdonosé): a MinIO kiesik; helyben és tesztben RustFS, élesben szolgáltatott S3 (Contabo, Hetzner, Backblaze B2 vagy Cloudflare R2, a választás később).
+- Készült: `league/flysystem-aws-s3-v3` 3.35.3 (`aws/aws-sdk-php` 3.408.1); `compose.yaml`: `rustfs` (`rustfs/rustfs:1.0.7`, `rustfs-data` volume, health-check a `/health/ready` végponton, portok és kulcsok a `.env`-ből, a konzol a 9001-es porton, mindkét port csak `127.0.0.1`-en) és `rustfs-init` (a képben lévő `rc` kliens, `bucket create --ignore-existing`; az `app`, `worker`, `scheduler` ennek sikeres lefutására vár); `test` profil: `rustfs-test` tmpfs-en; `.env.example`: `FILESYSTEM_DISK=s3`, `AWS_ENDPOINT=http://rustfs:9000`, `FORWARD_RUSTFS_PORT`, `FORWARD_RUSTFS_CONSOLE_PORT`; `config/filesystems.php`: az üres `AWS_URL` és `AWS_ENDPOINT` nem számít beállítottnak (üres `AWS_URL` mellett az `url()` hibás címet adott volna), a path-style kapcsoló `bool`; `phpunit.xml`: `FILESYSTEM_DISK=local`; `tests/Feature/Storage/S3DiskIntegrationTest.php` (`s3` csoport); `compose.prod.yaml`: az S3 változói kötelezők (`:?`), `AWS_USE_PATH_STYLE_ENDPOINT` alapból `false`, `FILESYSTEM_DISK` alapból `s3`.
+- A helyi `.env`-ben (nincs a tárban) is átállítottam: `FILESYSTEM_DISK=s3`, `AWS_ENDPOINT=http://rustfs:9000`, és felvettem a két `FORWARD_RUSTFS_*` portot. A régi `fountaintrade_minio-data` volume megmaradt, nincs törölve.
+- Kipróbálva: `docker compose build`; `docker compose up -d`: a `rustfs` healthy, a `rustfs-init` `Exited (0)` (`"outcome": "created"`, újrafuttatva `"existing"`), `rc ls` mutatja a `fountaintrade` bucketet; `/up` HTTP 200, a RustFS `/health/ready` HTTP 200, a konzol (`/rustfs/console/`) HTTP 200; az app konténerben `tinker`-rel az alapértelmezett (`s3`) lemezen put, get, path-style `url()`, `temporaryUrl()` HTTP-lekérése és delete sikeres; `docker compose run --rm test`: 74 teszt zöld (228 assertion), benne az `s3` csoport 3 tesztje; `--exclude-group=s3`: 71 zöld; `--group=s3`: 3 zöld (19 assertion); a manipulált aláírású URL-re a RustFS 403-at ad; Pint és Larastan hibátlan (a Larastan a `tests/` mappát nem elemzi); `docker compose -f compose.prod.yaml config` próbaértékekkel hibátlan, nincs benne `rustfs` vagy `minio`.
+- Nem készült: a `compose.prod.yaml` indítása (csak a `config` lett ellenőrizve), mert éles S3-végpont még nincs; az éles szolgáltató kiválasztása.
+- Következő: az éles S3-szolgáltató kiválasztása és bekötése (a path-style kapcsolót a szolgáltatóhoz kell igazítani); 0.6 CI.
 
 ### 2026-11-27, Claude (Claude Code), 0. szakasz: 0.1, 0.2, 0.3, 0.5
-- KĂ©szĂĽlt: helyi git tĂˇr (`main`, remote nĂ©lkĂĽl, GitHub-tĂˇr nincs); Laravel 13.44.1 a hivatalos Vue starter kitbĹ‘l (`laravel/vue-starter-kit` `dev-main`, a Laravel 13-hoz tartozĂł Ăˇg; minden auth-funkciĂł megtartva), PHP 8.5 kĂ¶telezĹ‘ (`^8.5`, platform 8.5.0), a `laravel/chisel` Ă©s a `laravel/sail` eltĂˇvolĂ­tva, a starter kit GitHub workflow-ja tĂ¶rĂ¶lve (a CI a 0.6 feladata).
-- Pint `declare_strict_types` szabĂˇllyal, lefuttatva; Larastan a `modules/` mappĂˇra is.
-- Docker: tĂ¶bblĂ©pcsĹ‘s `Dockerfile` (`php:8.5-fpm-bookworm`, pdo_mysql, redis, intl, bcmath, gd, zip, pcntl, OPcache; Node 24 a Vite buildhez), nginx; `compose.yaml` (app, web, worker, scheduler, mariadb 12.3.3, redis 8.12.0, mailpit 1.34.0, minio, vite `dev` profil, test + mariadb-test `test` profil); kĂĽlĂ¶n `compose.prod.yaml` vĂˇz.
-- ModulvĂˇz: `App\Modules\ModuleManager`, `ModuleManifest`, `InvalidModuleManifest`, `ModuleServiceProvider`; minta modul `modules/Core` (`module.json`, `composer.json`, `AGENTS.md`, `CHANGELOG.md`, `CoreServiceProvider`).
-- KiprĂłbĂˇlva: `docker compose build`; `composer install` Ă©s `npm ci && npm run build` a kontĂ©nerben; `docker compose up -d`, a nyitĂłoldal, a `/up` Ă©s a `/login` HTTP 200 a gazdagĂ©pen; a migrĂˇciĂłk lefutottak MariaDB-n; `docker compose run --rm test`: 71 teszt zĂ¶ld (209 assertion), ellenĹ‘rizve, hogy a `testing` MariaDB adatbĂˇzison futott; Pint Ă©s Larastan hibĂˇtlan; a `vite` profil elindul, a `public/hot` `http://localhost:5173`-at Ă­r, fĂˇjlvĂˇltozĂˇst pollinggal Ă©szlel (bĂ¶ngĂ©szĹ‘s HMR nincs kiprĂłbĂˇlva); a `compose.prod.yaml` buildelt, prĂłbaindĂ­tĂˇssal HTTP 200 (prĂłbatitkokkal, utĂˇna tĂ¶rĂ¶lve).
-- EltĂ©rĂ©s, dĂ¶ntĂ©st kĂ©r: a hivatalos `minio/minio` image mĂˇr nem Ă©rhetĹ‘ el (Docker Hub, quay.io); helyette a kĂ¶zĂ¶ssĂ©gi `pgsty/minio` fork rĂ¶gzĂ­tett verziĂłja fut. Az S3-meghajtĂł csomagja (`league/flysystem-aws-s3-v3`) mĂ©g nincs telepĂ­tve, a `FILESYSTEM_DISK` `local`.
-- Nem kĂ©szĂĽlt (nem volt feladat): 0.4 (Boost, skillek), 0.6 (CI), 0.7â€“0.14; bĂ©rlĹ‘kezelĂ©s, jogosultsĂˇg, tovĂˇbbi modulok.
-- KĂ¶vetkezĹ‘: 0.6 CI (Pint, Larastan, tesztek, architektĂşra-teszt a modulhatĂˇrra), majd az 1. szakasz Core-feladatai.
-
+- Készült: helyi git tár (`main`, remote nélkül, GitHub-tár nincs); Laravel 13.44.1 a hivatalos Vue starter kitből (`laravel/vue-starter-kit` `dev-main`, a Laravel 13-hoz tartozó ág; minden auth-funkció megtartva), PHP 8.5 kötelező (`^8.5`, platform 8.5.0), a `laravel/chisel` és a `laravel/sail` eltávolítva, a starter kit GitHub workflow-ja törölve (a CI a 0.6 feladata).
+- Pint `declare_strict_types` szabállyal, lefuttatva; Larastan a `modules/` mappára is.
+- Docker: többlépcsős `Dockerfile` (`php:8.5-fpm-bookworm`, pdo_mysql, redis, intl, bcmath, gd, zip, pcntl, OPcache; Node 24 a Vite buildhez), nginx; `compose.yaml` (app, web, worker, scheduler, mariadb 12.3.3, redis 8.12.0, mailpit 1.34.0, minio, vite `dev` profil, test + mariadb-test `test` profil); külön `compose.prod.yaml` váz.
+- Modulváz: `App\Modules\ModuleManager`, `ModuleManifest`, `InvalidModuleManifest`, `ModuleServiceProvider`; minta modul `modules/Core` (`module.json`, `composer.json`, `AGENTS.md`, `CHANGELOG.md`, `CoreServiceProvider`).
+- Kipróbálva: `docker compose build`; `composer install` és `npm ci && npm run build` a konténerben; `docker compose up -d`, a nyitóoldal, a `/up` és a `/login` HTTP 200 a gazdagépen; a migrációk lefutottak MariaDB-n; `docker compose run --rm test`: 71 teszt zöld (209 assertion), ellenőrizve, hogy a `testing` MariaDB adatbázison futott; Pint és Larastan hibátlan; a `vite` profil elindul, a `public/hot` `http://localhost:5173`-at ír, fájlváltozást pollinggal észlel (böngészős HMR nincs kipróbálva); a `compose.prod.yaml` buildelt, próbaindítással HTTP 200 (próbatitkokkal, utána törölve).
+- Eltérés, döntést kér: a hivatalos `minio/minio` image már nem érhető el (Docker Hub, quay.io); helyette a közösségi `pgsty/minio` fork rögzített verziója fut. Az S3-meghajtó csomagja (`league/flysystem-aws-s3-v3`) még nincs telepítve, a `FILESYSTEM_DISK` `local`.
+- Nem készült (nem volt feladat): 0.4 (Boost, skillek), 0.6 (CI), 0.7–0.14; bérlőkezelés, jogosultság, további modulok.
+- Következő: 0.6 CI (Pint, Larastan, tesztek, architektúra-teszt a modulhatárra), majd az 1. szakasz Core-feladatai.
+### 2026-12-02, Codex, Invoicing CI és adapter merge
+- Készült: külön Core PR #57 javítja a feature flag lista tesztjeinek változó táblázatszélesség-függését, és azt is ellenőrzi, hogy invalid scope nem jelenik meg. A Számlázz.hu adapter PR #55 a teljes CI zöld eredménye után merge-ölve lett: `ca2b847b64a9b1e5c61bc24e0c34bee644e4cd81`; adaptere fail-closed és nem választható ki.
+- Készült: a #56 PR static CI hibái után a kérésnormalizáló megtartja az elhagyott mezők hiányát, így a módosító számla az eredeti üzleti dátumokat örökli. Javultak a PHPStan input-shape típusok, és az Invoicing teszt Core seeder helyett Core `VatRateResolver` szerződést mockol.
+- Kipróbálva: `php -l` az érintett PHP fájlokon és `git diff --check` sikeres. A #55 összes ellenőrzése zöld; a #56 új `cf601c7` és a #57 `71f35ce` CI-ja még pending. A B16 pontos SHA `2b815a05b805b509d662be562b67b1f81fde0cf8` checkout igazolva, de CI-kimenet és exit code nincs: a napló `composer validate` kezdeténél állt; későbbi csak olvasási vizsgálat Compose újralétrehozást jelzett, ezért további parancsokat nem futtattunk.
+- Nyitott: a #54 Billingo PR régi tesztfutása a Core táblázat-teszteken bukott; #57 merge és friss CI után kell újraellenőrizni. A #54/#56/#57 PR-ek a #55 merge miatt main-alap frissítést és új CI-t igényelnek. Számlakiállítás, módosítás és sztornó változatlanul fail-closed; provider ÁFA-kezelési mapping és tenant partner-/blokk-konfiguráció még nincs teljesen lezárva.
+- Következő: a #56 és #57 ágat mainre hozni, a konfliktusokat naplóadat-vesztés nélkül rendezni, megvárni a zöld CI-t; utána #54/#56/#57 merge-biztonságot újraellenőrizni és befejezni.
