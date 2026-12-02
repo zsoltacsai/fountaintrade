@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Inertia;
+use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
 final readonly class BillingoConfigurationController
@@ -34,7 +34,12 @@ final readonly class BillingoConfigurationController
         Gate::authorize('invoicing.invoices.manage');
         $invoice = $this->invoices->find($invoiceId);
         abort_if($invoice === null, 404);
-        $validated = $request->validate(['partner_id' => ['required', 'string', 'regex:/^[1-9][0-9]{0,18}$/D']]);
+        $validated = $request->validate([
+            'partner_id' => ['required', 'string', 'regex:/^[1-9][0-9]{0,18}$/D'],
+            'buyer_name' => ['prohibited'],
+            'buyer_tax_number' => ['prohibited'],
+            'buyer_fingerprint' => ['prohibited'],
+        ]);
         $mapping = $this->directory->mapBuyer($invoice, $validated['partner_id']);
 
         if (! $request->wantsJson()) {

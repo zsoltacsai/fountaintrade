@@ -2,6 +2,8 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A Billingo settings oldal az Inertia csomag facade-ját használja; a partner mapping API elutasítja a vevő PII és fingerprint request mezőit.
+
 - Hozzáadva a jogosultságvédett tenant settings GET/PUT backend API és a bemenetvalidáció.
 - Hozzáadva a tenant számlatömb-, bankszámla-, explicit VAT mapping- és vevőpartner-beállítási felület magyar és angol fordítással.
 - Hozzáadva a jogosultságvédett tenant VAT mapping listázás, létrehozás és törlés API-ja validációval; partner mapping API szerveroldali invoice lookupkal elkészült: jogosultságvédett GET/PUT/DELETE, kizárólag partner_id input, HMAC-alapú törlés.

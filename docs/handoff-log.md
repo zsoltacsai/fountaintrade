@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Billingo settings UI és inputvalidáció CI-javítás
+- Készült: a settings oldali Inertia hívás a `Inertia\Inertia` facade-ot használja; a partner mapping API explicit tiltja a vevő PII/fingerprint mezőket.
+- Kipróbálva: `git diff --check` és a controller `php -l` sikeres; a korábbi CI #46883360251 1321 tesztet sikeresen, kettőt sikertelenül futtatott, az új CI még hátravan.
+- Következő: a friss #62 CI-ban ellenőrizni a PHPUnit és static lépéseket.
+
 ### 2026-12-02, Codex, Billingo frontend Pint javítása
 - Készült: a PR #62 CI `46875717169`, frontend job `143446481757` alapján a `Settings.vue` formázása javítva.
 - Kipróbálva: CI-ban a frontend build és lint sikeres volt; a `vp check` kizárólag ennél az egy fájlnál jelzett formázási hibát. A helyi `npm run check -- --fix`, utána `npm run check`, valamint `git diff --check` sikeres.

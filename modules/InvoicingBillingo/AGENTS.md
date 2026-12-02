@@ -38,6 +38,11 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 
 ## Átadási napló
 
+### 2026-12-02, Codex, settings UI és partner input CI-javítás
+- Készült: Inertia facade import a package namespace-re javítva; partner mapping API a nyers vevőadat és fingerprint mezőket tiltja.
+- Kipróbálva: `git diff --check` és controller `php -l` sikeres; PHPUnit CI-val fut újra.
+- Következő: új CI eredmény és további statikus diagnosztika.
+
 ### 2026-12-02, Codex, Billingo beállítási oldal Pint javítása
 - Készült: a CI `46875717169`, frontend job `143446481757` pontos hibája alapján a `Settings.vue` formázási eltérései javítva.
 - Kipróbálva: `npm run check -- --fix` és az ezt követő `npm run check` sikeres; CI build és lint lépése sikeres volt, ezt követően csak a `vp check` bukott a formázási hibán. PHPUnit és külső Billingo API nem érintett.
