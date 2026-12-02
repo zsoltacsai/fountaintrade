@@ -1,3 +1,9 @@
+### 2026-12-02, Codex, Billingo statikus CI-javítások
+- Készült: explicit `list<BillingoVatMapping>` típusannotáció a mapping directoryben; a Billingo konfigurációs API teszt saját Billingo tenant teszt concernre váltott, megszüntetve a tiltott Invoicing teszt-importot.
+- Kipróbálva: `docker compose run --rm test php artisan test modules/InvoicingBillingo/tests/BillingoConfigurationApiTest.php` nem jutott el a tesztekig: Docker hálózat létrehozása sikertelen, `all predefined address pools have been fully subnetted`. A `git diff --check` és az elérhetõ PHP syntax ellenõrzés eredményét a commit elõtt rögzítem.
+- Nincs kipróbálva: PHPUnit futtatás a Docker subnet hiba miatt; provider API hívás nem történt.
+- Következõ: a PR CI-ben ellenõrizni a javításokat.
+
 ### 2026-12-02, Codex, Billingo tenant mapping tÃ¡rolÃ¡s
 
 - KÃ©szÃ¼lt: Billingo sajÃ¡t tenant-beÃ¡llÃ­tÃ¡s, partner- Ã©s explicit ÃFA-mapping tÃ¡blÃ¡k/modellek, tenant-scoped repository Ã©s buyer-snapshot HMAC fingerprint. Az issue/mÃ³dosÃ­tÃ¡s/sztornÃ³ Ã©s az adapter kivÃ¡laszthatÃ³sÃ¡ga vÃ¡ltozatlanul fail-closed.

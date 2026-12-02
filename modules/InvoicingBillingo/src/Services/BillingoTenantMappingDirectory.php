@@ -111,7 +111,10 @@ final readonly class BillingoTenantMappingDirectory
     {
         $this->requireTenant();
 
-        return BillingoVatMapping::query()->orderBy('vat_rate_code')->get()->all();
+        /** @var list<BillingoVatMapping> $mappings */
+        $mappings = BillingoVatMapping::query()->orderBy('vat_rate_code')->get()->all();
+
+        return $mappings;
     }
 
     public function deleteVatMapping(string $vatRateCode): bool

@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingBillingo\Tests;
 
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
-use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
+use FountainTrade\InvoicingBillingo\Tests\Concerns\InteractsWithBillingoTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 final class BillingoConfigurationApiTest extends TestCase
 {
-    use InteractsWithInvoiceTenants;
+    use InteractsWithBillingoTenants;
     use RefreshDatabase;
 
     public function test_manager_can_read_and_update_only_the_current_tenant_settings(): void
