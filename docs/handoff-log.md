@@ -1,3 +1,9 @@
+### 2026-12-02, Codex, #67 main-szinkron és provider invoice date
+- Készült: a PR #67 Billingo ágába integráltam az aktuális `main` változásait; a handoffnapló ütközésénél mindkét ág bejegyzése megmaradt. A közös provider eredményszerződés immár opcionálisan tárolja a szolgáltató által igazolt számladátumot.
+- Kipróbálva: `git diff --cached --check`, a módosított 5 PHP-fájl célzott Pint- és `php -l` ellenőrzése sikeres PHP 8.5 Dockerben. Teljes GitHub CI még szükséges.
+- Korlát: Billingo issue, provider kiválasztás, módosítás és sztornó fail-closed marad, mert az API nem tudja előre igazolni a szükséges számladátumot és teljes eladói snapshotot.
+- Következő: a merge commit pusholása és új CI megvárása.
+
 ### 2026-12-02, Codex, Billingo Pint lint javítás
 - Készült: a PR #67 lint futásában jelzett két Pint-formázási hiba javítva: a provider osztályzárásánál fölösleges üres sor törölve, a mapper importjai rendezve és a `continue` elé előírt üres sor bekerült. A Billingo issuance, provider selection, módosítás és sztornó továbbra is fail-closed.
 - Kipróbálva: PHP 8.5 Docker-konténerben a két érintett fájl célzott `pint --test` ellenőrzése sikeres; mindkét fájl PHP szintaxisellenőrzése, `git diff --check` sikeres. Teljes CI és élő API nem futott.
@@ -25,6 +31,10 @@
 - Korlát: a [Billingo hivatalos OpenAPI 3.0.15](https://api.swaggerhub.com/apis/Billingo/Billingo/3.0.15/swagger.json) `DocumentInsert` sémájában nincs `invoice_date` kérésmező, és a `GET /organization` csak az adószámot adja vissza; így a számladátumot és a teljes eladó-pillanatképet nem lehet előre igazolni. Az issue kapu emiatt fail-closed marad. Deviza továbbra is fail-closed a Core árfolyam snapshot hiánya miatt.
 - Kipróbálva: `git diff --check` és a hét érintett PHP-fájl `php -l` sikeres PHP 8.6.0-val. PHP 8.5 Docker CI, Pint, Larastan és PHPUnit még nem futott; élő Billingo API-hívás nem történt.
 - Következő: a B16-on friss worktree-ben teljes `docker compose run --rm ci`; utána a dátumkorlát és a provider dispatch döntése, majd PR.
+### 2026-12-02, Codex, provider által igazolt számladátum szerződés
+- Készült: az `InvoiceProviderResult` opcionális `invoiceDate` mezőt kapott; a szinkron issue és az aszinkron eredményrögzítő sikeres, teljes provider-eredménynél menti a ténylegesen visszaadott dátumot. Bizonytalan/hiányos eredmény nem módosítja a korábban rögzített dátumot. Regressziós teszt lefedi az aszinkron rögzítést és a szinkron issue választ.
+- Kipróbálva: az öt módosított PHP-fájl `php -l` és `git diff --check` sikeres PHP 8.6 alatt. PHPUnit/Pint/Larastan nem futott: a helyi Docker démon socketje elérhető, de a felhasználó nem jogosult rá; `docker ps` permission denied. Éles provider-hívás nem történt.
+- Következő: a branch PR-je és B16G314 Docker CI; utána az adaptereknek a provider válaszából ki kell olvasniuk a számladátumot, ha azt az API visszaadja. A provider-választás/kiállítás addig fail-closed marad, amíg az adapterek teljes mezőellenőrzése és CI-ja zöld.
 
 ### 2026-12-02, Codex, #66 PDF retry teszt izolálása
 - Készült: a `InvoiceProviderLifecycleTest::provider_preflight_receives_operation_from_locked_invoice` tesztben a queue fake-eli a sikeres providereredmény után ütemezett PDF-archiválást, és ellenőrzi az egyetlen job dispatchét. A teszt nem futtatja inline a külső PDF-letöltést.
