@@ -60,6 +60,11 @@
 
 # Átadási napló
 
+### 2026-12-02, Codex, #66 Pint stílushiba
+- Készült: eltávolítottam a `InvoiceProviderLifecycleTest` két metódusa közötti fölösleges üres sort; a GitHub lint naplója ezt az egyetlen Pint hibát jelezte a 822 fájlból.
+- Kipróbálva: `php -l` és `git diff --check` sikeres. Pintet és PHPUnit-t helyben nem futtattam, mert a worktree-ben nincs telepített vendor, a B16G314 ebben a körben nem elérhető.
+- Következő: a javítást commit/push után a PR #66 CI-jával ellenőrizni.
+
 ### 2026-12-02, Codex, #66 provider preflight Larastan javítás
 - Készült: a Larastan által jelzett két duplikált `InvoiceData` named argument eltávolítva, és a tesztben a nullable preflight snapshot explicit típusellenőrzéssel szűkítve. Provider-működés nem változott.
 - Kipróbálva: `git diff --check` és mindkét módosított PHP-fájl `php -l` ellenőrzése sikeres; a korábbi CI static job négy diagnosztikával bukott.

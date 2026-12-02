@@ -145,7 +145,6 @@ final class InvoiceProviderLifecycleTest extends TestCase
         $this->assertNull($invoice->provider_code);
     }
 
-
     public function test_provider_preflight_rejects_incomplete_adapter_configuration_before_reserving(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);

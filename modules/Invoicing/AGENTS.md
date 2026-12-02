@@ -1,4 +1,9 @@
-﻿### 2026-12-02, Codex, számlasor VAT treatment snapshot
+﻿### 2026-12-02, Codex, #66 Pint stílushiba
+- Készült: eltávolítottam a `InvoiceProviderLifecycleTest` metódusai közötti fölösleges üres sort; a GitHub lint log egy Pint stílushibát jelzett.
+- Kipróbálva: `php -l` és `git diff --check` sikeres; Pint/PHPUnit helyben nem futott.
+- Következő: a friss #66 CI-ban igazolni a lint és a teljes ellenőrzés sikerét.
+
+### 2026-12-02, Codex, számlasor VAT treatment snapshot
 - Készült: kezelés mentése/kiolvasása és issue előtti Core-egyezés ellenőrzése; mismatch esetén provider issue() hívás tiltott. Teszt DB/DTO snapshotot és explicit no-call elvárást rögzít.
 - Kipróbálva: git diff --check sikeres; PHPUnit még nem futott.
 - Következő: Invoicing célzott teszt, Pint és teljes CI.
