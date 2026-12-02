@@ -104,6 +104,11 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Átadási napló
 
+### 2026-12-02, Codex, frontend formázási check
+- Készült: a #56 PR `vp check` által jelzett `resources/js/pages/invoicing/Index.vue` formázása javítva; `8141091fa8f1f14eaf99203b3e2a6cdce8ed8b87` pusholva a PR ágára.
+- Kipróbálva: `npm ci` sikeres (237 csomag); formatter előtti `npm run check` csak az `Index.vue`-t jelezte; `npm run check:fix` sikeres; az ismételt check 134 formázott fájllal és 121 lintelt fájllal zöld. GitHub Actions run 197 (`46805354503`) pending a bejegyzéskor; a helyi `ci frontend` Composer archívumhibán megállt.
+- Következő: a #56 CI eredményének ellenőrzése.
+
 Újabb bejegyzés kerüljön felülre.
 
 ### 2026-12-02, Codex, provideres kiállítás előtti ÁFA-ellenőrzés

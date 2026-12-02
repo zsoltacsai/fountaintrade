@@ -1,5 +1,10 @@
 # Átadási napló
 
+### 2026-12-02, Codex, Invoicing frontend formatter check
+- Készült: a #56 PR `vp check` által jelzett `resources/js/pages/invoicing/Index.vue` formázási hibája javítva; formatter commit `8141091fa8f1f14eaf99203b3e2a6cdce8ed8b87` pusholva a PR ágára.
+- Kipróbálva: `docker compose run --rm --no-deps app npm ci` sikeres (237 csomag); `npm run check` előtte csak az `Index.vue` fájlt jelezte; `npm run check:fix` sikeres; az ismételt `npm run check` sikeres (134 fájl formázása, 121 fájl lintje tiszta). GitHub Actions run 197 (`46805354503`) a naplózáskor pending. A `ci frontend` helyi futása Composer archívumhibán megállt, frontend lépésig nem jutott.
+- Következő: a #56 CI run eredményének ellenőrzése.
+
 ### 2026-12-02, Codex, Invoicing contract CI-javítások
 - Készült: #56 PR `cf601c7` javítja az elhagyott számlaadatok öröklését, a Laravel-validált vevő/tétel tömbök PHPStan-típusait és az Invoicing teszt Core-seeder függését. A számlakiállítás továbbra is fail-closed. A #55 Számlázz.hu adapter teljes CI után merge-ölve: `ca2b847b64a9b1e5c61bc24e0c34bee644e4cd81`.
 - Kipróbálva: `php -l` az érintett PHP fájlokon és `git diff --check` sikeres. A #56 korábbi run `46796952992` static hibáit pontosan javítottam; a friss run `46800367303` még pending. A #57 run `46796160825` is pending.
