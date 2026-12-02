@@ -97,6 +97,8 @@ trait InteractsWithInvoiceTenants
             'buyer_postal_code' => '1051',
             'buyer_city' => 'Budapest',
             'buyer_address_line' => 'Fő utca 1.',
+            'buyer_street' => 'Fő utca',
+            'buyer_house_number' => '1.',
             'note' => 'Draft note',
             'lines' => [[
                 'description' => 'Consulting',

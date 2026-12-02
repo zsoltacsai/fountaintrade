@@ -28,6 +28,11 @@ final class InvalidInvoice extends RuntimeException
         return new self('invalid_line');
     }
 
+    public static function invalidVatTreatment(): self
+    {
+        return new self('invalid_vat_treatment');
+    }
+
     public static function alreadyIssued(): self
     {
         return new self('already_issued');

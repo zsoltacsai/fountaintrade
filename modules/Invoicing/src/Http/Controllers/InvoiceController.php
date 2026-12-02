@@ -32,6 +32,32 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
+/**
+ * @phpstan-type InvoiceInput array{
+ *     buyer_name: string,
+ *     buyer_tax_number?: string|null,
+ *     buyer_country_code: string,
+ *     buyer_postal_code?: string|null,
+ *     buyer_city?: string|null,
+ *     buyer_address_line?: string|null,
+ *     buyer_street?: string|null,
+ *     buyer_house_number?: string|null,
+ *     note?: string|null,
+ *     invoice_date?: string|null,
+ *     fulfillment_date?: string|null,
+ *     due_date?: string|null,
+ *     payment_method?: string|null,
+ *     language_code?: string|null,
+ *     lines: list<array{
+ *         description: string,
+ *         quantity: string,
+ *         unit_price: string,
+ *         vat_rate_bp: int,
+ *         unit?: string|null,
+ *         vat_rate_code?: string|null
+ *     }>
+ * }
+ */
 final readonly class InvoiceController
 {
     public function __construct(
@@ -153,7 +179,7 @@ final readonly class InvoiceController
     {
         Gate::authorize('invoicing.invoices.manage');
 
-        /** @var array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, note?: string|null, lines: list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int}>} $validated */
+        /** @var InvoiceInput $validated */
         $validated = $request->validated();
 
         try {
@@ -162,6 +188,7 @@ final readonly class InvoiceController
                 lines: $validated['lines'],
                 note: $validated['note'] ?? null,
                 actorId: $this->actorId($request),
+                documentTerms: $this->documentTerms($validated),
             );
         } catch (InvalidInvoice $exception) {
             throw ValidationException::withMessages([
@@ -182,7 +209,7 @@ final readonly class InvoiceController
     {
         Gate::authorize('invoicing.invoices.manage');
 
-        /** @var array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, note?: string|null, lines: list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int}>} $validated */
+        /** @var InvoiceInput $validated */
         $validated = $request->validated();
 
         try {
@@ -192,6 +219,7 @@ final readonly class InvoiceController
                 lines: $validated['lines'],
                 note: $validated['note'] ?? null,
                 actorId: $this->actorId($request),
+                documentTerms: $this->documentTerms($validated),
             );
         } catch (InvalidInvoice $exception) {
             throw ValidationException::withMessages([
@@ -300,7 +328,7 @@ final readonly class InvoiceController
     {
         Gate::authorize('invoicing.invoices.manage');
 
-        /** @var array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, note?: string|null, lines: list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int}>} $validated */
+        /** @var InvoiceInput $validated */
         $validated = $request->validated();
 
         try {
@@ -311,6 +339,7 @@ final readonly class InvoiceController
                 actorId: $this->actorId($request),
                 type: InvoiceType::Modification,
                 originalInvoiceId: $invoice->id,
+                documentTerms: $this->documentTerms($validated),
             );
         } catch (InvalidInvoice $exception) {
             throw ValidationException::withMessages([
@@ -349,7 +378,7 @@ final readonly class InvoiceController
     }
 
     /**
-     * @return array{id: int, status: string, status_label: string, invoice_number: string|null, invoice_type: string, issued_at: string|null, original_invoice_id: int|null, provider_code: string|null, provider_invoice_id: string|null, has_pdf: bool, buyer_name: string, buyer_tax_number: string|null, buyer_country_code: string, buyer_postal_code: string|null, buyer_city: string|null, buyer_address_line: string|null, currency: string, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string, note: string|null, created_at: string, lines: list<array{id: int, description: string, quantity: string, unit_price_net: int, unit_price_net_major: string, unit_price_net_formatted: string, vat_rate_bp: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string}>}
+     * @return array<string, mixed>
      */
     private function serialize(InvoiceData $invoice, string $locale): array
     {
@@ -362,6 +391,11 @@ final readonly class InvoiceController
             'invoice_number' => $invoice->invoiceNumber,
             'invoice_type' => $invoice->type->value,
             'issued_at' => $invoice->issuedAt?->toIso8601String(),
+            'invoice_date' => $invoice->invoiceDate?->format('Y-m-d'),
+            'fulfillment_date' => $invoice->fulfillmentDate?->format('Y-m-d'),
+            'due_date' => $invoice->dueDate?->format('Y-m-d'),
+            'payment_method' => $invoice->paymentMethod,
+            'language_code' => $invoice->languageCode,
             'original_invoice_id' => $invoice->originalInvoiceId,
             'provider_code' => $invoice->providerCode,
             'provider_invoice_id' => $invoice->providerInvoiceId,
@@ -372,6 +406,8 @@ final readonly class InvoiceController
             'buyer_postal_code' => $invoice->buyerPostalCode,
             'buyer_city' => $invoice->buyerCity,
             'buyer_address_line' => $invoice->buyerAddressLine,
+            'buyer_street' => $invoice->buyerStreet,
+            'buyer_house_number' => $invoice->buyerHouseNumber,
             'currency' => $invoice->currencyCode,
             'net_total' => $invoice->netTotal,
             'vat_total' => $invoice->vatTotal,
@@ -389,6 +425,8 @@ final readonly class InvoiceController
                 'unit_price_net_major' => Money::ofMinor($line->unitPriceNet, $invoice->currencyCode)->majorAmount(),
                 'unit_price_net_formatted' => Money::ofMinor($line->unitPriceNet, $invoice->currencyCode)->format($locale),
                 'vat_rate_bp' => $line->vatRateBasisPoints,
+                'unit' => $line->unit,
+                'vat_rate_code' => $line->vatRateCode,
                 'net_total' => $line->netTotal,
                 'vat_total' => $line->vatTotal,
                 'gross_total' => $line->grossTotal,
@@ -407,6 +445,20 @@ final readonly class InvoiceController
         return $tenant?->summary->currencyCode ?? 'HUF';
     }
 
+    /** @param array<string, mixed> $validated
+     * @return array<string, mixed>
+     */
+    private function documentTerms(array $validated): array
+    {
+        return array_intersect_key($validated, array_flip([
+            'fulfillment_date',
+            'invoice_date',
+            'due_date',
+            'payment_method',
+            'language_code',
+        ]));
+    }
+
     private function errorField(string $reason): string
     {
         return match ($reason) {
@@ -420,6 +472,7 @@ final readonly class InvoiceController
         return match ($reason) {
             'empty_lines' => __('invoicing::invoicing.errors.empty_lines'),
             'invalid_line' => __('invoicing::invoicing.errors.invalid_line'),
+            'invalid_vat_treatment' => __('invoicing::invoicing.errors.invalid_vat_treatment'),
             'already_issued' => __('invoicing::invoicing.errors.already_issued'),
             'operation_key_conflict' => __('invoicing::invoicing.errors.operation_key_conflict'),
             'original_not_issued' => __('invoicing::invoicing.errors.original_not_issued'),

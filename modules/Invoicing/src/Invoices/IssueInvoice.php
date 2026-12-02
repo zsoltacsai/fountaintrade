@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\Invoices;
 
 use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
+use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
@@ -26,6 +27,7 @@ final readonly class IssueInvoice
         private InvoiceProviderRegistry $providers,
         private InvoiceProviderSettingsDirectory $providerSettings,
         private InvoicePdfArchive $pdfArchive,
+        private VatRateResolver $vatRates,
     ) {}
 
     public function issue(Invoice $invoice, string $operationKey, ?int $actorId): InvoiceData
@@ -194,10 +196,13 @@ final readonly class IssueInvoice
                 $snapshot = $current->seller_snapshot;
             }
 
+            $this->validateVatTreatments($current, $snapshot);
+
             $current->forceFill([
                 'status' => InvoiceStatus::Uncertain,
                 'invoice_type' => $current->invoice_type ?? 'normal',
-                'issued_at' => now()->toImmutable(),
+                'issue_attempted_at' => now()->toImmutable(),
+                'issued_at' => null,
                 'operation_key' => $operationKey,
                 'actor_id' => $actorId,
                 'provider_code' => $providerCode,
@@ -240,7 +245,7 @@ final readonly class IssueInvoice
                 'status' => $providerResultIsIssued ? InvoiceStatus::Issued : InvoiceStatus::Uncertain,
                 'provider_invoice_id' => $result->providerInvoiceId,
                 'invoice_number' => $providerResultIsIssued ? $result->invoiceNumber : null,
-                'issued_at' => $providerResultIsIssued ? now()->toImmutable() : $current->issued_at,
+                'issued_at' => $providerResultIsIssued ? ($result->issuedAt ?? now()->toImmutable()) : null,
             ])->save();
 
             return $current;
@@ -274,5 +279,27 @@ final readonly class IssueInvoice
         }
 
         return $updated->toData();
+    }
+
+    /** @param array<string, string|int|null> $sellerSnapshot */
+    private function validateVatTreatments(Invoice $invoice, array $sellerSnapshot): void
+    {
+        if ($invoice->invoice_date === null) {
+            throw InvalidInvoice::invalidVatTreatment();
+        }
+
+        $seller = InvoiceSellerSnapshot::fromArray($sellerSnapshot);
+
+        foreach ($invoice->lines as $line) {
+            if ($line->vat_rate_code === null) {
+                throw InvalidInvoice::invalidVatTreatment();
+            }
+
+            $rate = $this->vatRates->find($seller->countryCode, $line->vat_rate_code, $invoice->invoice_date);
+
+            if ($rate === null || $rate->rateBasisPoints !== $line->vat_rate_basis_points) {
+                throw InvalidInvoice::invalidVatTreatment();
+            }
+        }
     }
 }

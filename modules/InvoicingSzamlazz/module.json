@@ -1,0 +1,13 @@
+{
+    "name": "invoicing-szamlazz",
+    "version": "2.0.0",
+    "description": "Számlázz.hu Agent XML invoice provider adapter.",
+    "requires": {
+        "core": "^2.0",
+        "invoicing": "^2.0"
+    },
+    "provides": ["invoice-provider"],
+    "providers": [
+        "FountainTrade\\InvoicingSzamlazz\\Providers\\InvoicingSzamlazzServiceProvider"
+    ]
+}
