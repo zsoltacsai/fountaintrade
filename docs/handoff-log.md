@@ -1,5 +1,12 @@
 # Átadási napló
 
+### 2026-12-02, Codex, Invoicing CI és adapter merge
+- Készült: külön Core PR #57 javítja a feature flag lista tesztjeinek változó táblázatszélesség-függését, és azt is ellenőrzi, hogy invalid scope nem jelenik meg. A Számlázz.hu adapter PR #55 a teljes CI zöld eredménye után merge-ölve lett: `ca2b847b64a9b1e5c61bc24e0c34bee644e4cd81`; adaptere fail-closed és nem választható ki.
+- Készült: a #56 PR static CI hibái után a kérésnormalizáló megtartja az elhagyott mezők hiányát, így a módosító számla az eredeti üzleti dátumokat örökli. Javultak a PHPStan input-shape típusok, és az Invoicing teszt Core seeder helyett Core `VatRateResolver` szerződést mockol.
+- Kipróbálva: `php -l` az érintett PHP fájlokon és `git diff --check` sikeres. A #55 összes ellenőrzése zöld; a #56 új `cf601c7` és a #57 `71f35ce` CI-ja még pending. A B16 pontos SHA `2b815a05b805b509d662be562b67b1f81fde0cf8` checkout igazolva, de CI-kimenet és exit code nincs: a napló `composer validate` kezdeténél állt; későbbi csak olvasási vizsgálat Compose újralétrehozást jelzett, ezért további parancsokat nem futtattunk.
+- Nyitott: a #54 Billingo PR régi tesztfutása a Core táblázat-teszteken bukott; #57 merge és friss CI után kell újraellenőrizni. A #54/#56/#57 PR-ek a #55 merge miatt main-alap frissítést és új CI-t igényelnek. Számlakiállítás, módosítás és sztornó változatlanul fail-closed; provider ÁFA-kezelési mapping és tenant partner-/blokk-konfiguráció még nincs teljesen lezárva.
+- Következő: a #56 és #57 ágat mainre hozni, a konfliktusokat naplóadat-vesztés nélkül rendezni, megvárni a zöld CI-t; utána #54/#56/#57 merge-biztonságot újraellenőrizni és befejezni.
+
 ### 2026-12-02, Codex, Számlázz.hu reconcile CI lint-fix
 - Készült: a PR CI-ben Pint-hibát okozó teljesen kvalifikált `InvoiceOperation` név lecserélve importált névre a Számlázz.hu regression tesztben.
 - Kipróbálva: `git diff --check`; a `46788271007` lint job 802 fájlon egy Pint `fully_qualified_*` stílushibát talált. A javítás CI-ellenőrzése még nem futott.
