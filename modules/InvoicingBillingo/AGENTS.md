@@ -1,6 +1,14 @@
 # InvoicingBillingo modul – ügynöki leírás
 
-A projekt-szintű szabályok a gyökér AGENTS.md-ben vannak; ez a fájl csak a Billingo adapterre vonatkozik.
+## Friss állapot (2026-12-02)
+
+- Billingo saját tenant-beállítás, partner- és explicit ÁFA-mapping táblák/modellek, tenant-scoped repository és buyer-snapshot HMAC fingerprint került a külön mapping PR-be.
+- A vevő-pillanatképből csak alkalmazáskulccsal készített, tenantonként eltérő fingerprint tárolódik; nyers vevőadatot a mapping tábla nem tárol.
+- Application key rotációja után a fingerprint újragenerálódik; külön kulcsrotációs támogatásig a partner mappingeket újra fel kell venni.
+- A kiállítás, módosítás, sztornó és kiválaszthatóság továbbra is fail-closed. A konfigurációs UX/API és a request mapping még nincs megvalósítva.
+- Teszteredmény a PR CI után kerül rögzítésre; éles API-hívás nem történt.
+
+A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak a Billingo adapterre vonatkozik.
 
 ## Cél
 
@@ -8,26 +16,35 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 
 ## Jelenlegi állapot (2.0.0, fejlesztés alatt)
 
-- API-kulcs kizárólag tenantonkénti InvoiceProviderCredentials objektumból olvasható.
-- Kapcsolatpróba a GET /documents?per_page=1 végponttal működik.
-- Bizonytalan művelet egyeztetése a GET /documents/vendor/{vendor_id} végponttal történik; egyezés hiánya nem indít ismételt kiállítást.
+- API-kulcs kizárólag tenantonkénti `InvoiceProviderCredentials` objektumból olvasható.
+- Kapcsolatpróba a `GET /documents?per_page=1` végponttal működik.
+- Bizonytalan művelet egyeztetése a `GET /documents/vendor/{vendor_id}` végponttal történik; egyezés hiánya nem indít ismételt kiállítást.
 - Az egyeztetés csak az eredeti számla normál/módosító/sztornó típusának megfelelő provider dokumentumot fogadja el.
-- PDF a GET /documents/{id}/download, NAV-státusz a GET /documents/{id}/online-szamla végponton kérhető le.
-- A NAV-státusz olvasó csak a formai ellenőrzésen átment status kódot adja vissza; teljes provider payloadot nem továbbít.
-- A kiállítás, módosítás és sztornó fail-closed; a provider nincs regisztrálva, amíg a tenant konfiguráció, mapping és kötelező mező-ellenőrzés nem kész.
-- A tenant-beállítás (számlatömb, eladói bankszámla), a Billingo-partner mapping és az explicit canonical ÁFA-kód mapping Billingo-modul saját tenant_id-s tábláiban tárolódik.
-- A vevő-pillanatképből csak alkalmazáskulccsal készített, tenantonként eltérő HMAC fingerprint kerül partner mapping táblába; a nyers vevőadatot mapping tábla nem tárol.
-- Application key rotációja után a vevő fingerprint újragenerálódik; a partner mappingeket újra fel kell venni, amíg külön kulcsrotációs támogatás nincs.
+- PDF a `GET /documents/{id}/download`, NAV-státusz a `GET /documents/{id}/online-szamla` végponton kérhető le.
+- A NAV-státusz olvasó csak a formai ellenőrzésen átment `status` kódot adja vissza; teljes provider payloadot nem továbbít.
+- A kiállítás, módosítás és sztornó fail-closed; a provider-specifikus partner-/tömb-azonosító és ÁFA-kód leképezés nincs kész.
+- A provider nincs regisztrálva az Invoicing választható adapterei között, amíg a provider-specifikus konfiguráció, mapping és kötelező mező-ellenőrzés nincs kész.
+- A választest és a titkok nem kerülnek naplóba vagy hibaüzenetbe.
 
 ## Nyitott feladatok
 
-- Konfigurációs UI/API és jogosultsági szabály a tenant partner-/számlatömb-beállításhoz és explicit VAT mappinghez.
+- Tenant-scoped provider konfiguráció a partner-/számlatömb-azonosítóhoz és canonical tax treatment → Billingo VAT kód mapping.
 - A provider kiállítási és módosítási adatleképezése a fenti beállítások és a releváns számlamezők validációja után kapcsolható be.
 - Valódi Billingo tesztfiókos próba nincs elvégezve.
 
 ## Átadási napló
 
-### 2026-12-02, Codex, tenant mapping tárolás
-- Készült: Billingo saját tenant-beállítás, partner és explicit VAT mapping modellek/táblák, tenant-scoped repository és buyer-snapshot HMAC fingerprint; a provider issue/módosítás/sztornó és kiválaszthatóság fail-closed marad.
-- Kipróbálva: a tesztek és CI eredménye a PR után rögzítendő; live API-hívás nem történt.
-- Következő: a konfigurációs UX/API, majd a Billingo request mapping és provider reconcile/PDF archive integráció.
+### 2026-12-02, Codex, Billingo eredeti számla referenciájának ellenőrzése
+- Készült: a módosító/sztornó művelet a meglévő eredeti DTO `providerInvoiceId` mezőjét követeli meg és ellenőrzi az eredeti invoice ID-t és provider-kódot; új általános mezőt nem vezet be. Regressziós teszt a fail-closed viselkedéshez.
+- Kipróbálva: `git diff --check`; Docker/PHPUnit még nem futott.
+- Következő: a PR CI futásban ellenőrizni a tesztet.
+
+### 2026-12-02, Codex, Billingo egyeztetési művelettípus
+- Készült: reconciliation összeveti a visszaadott Billingo dokumentumtípust az invoice normal/modification/storno típusával; eltérésnél uncertain marad. Regressziós teszt készült.
+- Kipróbálva: `git diff --check`; Docker/PHP-teszt nem futott.
+- Következő: a B16 PR CI eredményét ellenőrizni; a Billingo issue API továbbra is fail-closed a hiányzó mezők miatt.
+
+### 2026-12-02, Codex
+- Készült: Billingo API v3 olvasó/egyeztető adapter és fail-closed kiállítási határ.
+- Kipróbálva: hivatalos OpenAPI 3.0.15 mező- és végpontellenőrzés. Kódteszt és Docker CI még nincs.
+- Következő: B16-on teljes CI, majd a nyitott Invoicing-szerződés áttekintése.
