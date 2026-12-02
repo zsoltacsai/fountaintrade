@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Invoices;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Money\RoundingRule;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Vat\VatCalculator;
+use FountainTrade\Core\Contracts\Vat\VatRateResolver;
+use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
@@ -26,6 +29,7 @@ final readonly class DraftInvoices
         private TenantContext $tenantContext,
         private TenantDirectory $tenants,
         private VatCalculator $vat,
+        private VatRateResolver $vatRates,
     ) {}
 
     /**
@@ -43,7 +47,8 @@ final readonly class DraftInvoices
         array $documentTerms = [],
     ): InvoiceData {
         $currency = $this->currencyCode();
-        $prepared = $this->prepareLines($lines, $currency);
+        $rateDate = CarbonImmutable::parse($documentTerms['invoice_date'] ?? now());
+        $prepared = $this->prepareLines($lines, $currency, $buyer['buyer_country_code'], $rateDate);
         $totals = $this->totals($prepared, $currency);
         $connection = DB::connection();
 
@@ -156,6 +161,7 @@ final readonly class DraftInvoices
                     'vat_rate_basis_points' => $line->vat_rate_basis_points,
                     'unit' => $line->unit,
                     'vat_rate_code' => $line->vat_rate_code,
+                    'vat_treatment' => $line->vat_treatment,
                     'net_total' => -$line->net_total,
                     'vat_total' => -$line->vat_total,
                     'gross_total' => -$line->gross_total,
@@ -188,7 +194,8 @@ final readonly class DraftInvoices
     public function update(Invoice $invoice, array $buyer, array $lines, ?string $note, ?int $actorId, array $documentTerms = []): InvoiceData
     {
         $currency = $this->currencyCode();
-        $prepared = $this->prepareLines($lines, $currency);
+        $rateDate = CarbonImmutable::parse($documentTerms['invoice_date'] ?? $invoice->invoice_date ?? now());
+        $prepared = $this->prepareLines($lines, $currency, $buyer['buyer_country_code'], $rateDate);
         $totals = $this->totals($prepared, $currency);
         $connection = DB::connection();
 
@@ -279,9 +286,9 @@ final readonly class DraftInvoices
 
     /**
      * @param  list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int, unit?: string|null, vat_rate_code?: string|null}>  $lines
-     * @return list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, net: Money, vat: Money, gross: Money}>
+     * @return list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, vat_treatment: string, net: Money, vat: Money, gross: Money}>
      */
-    private function prepareLines(array $lines, string $currency): array
+    private function prepareLines(array $lines, string $currency, string $countryCode, CarbonImmutable $rateDate): array
     {
         if ($lines === []) {
             throw InvalidInvoice::emptyLines();
@@ -300,6 +307,7 @@ final readonly class DraftInvoices
             $unitNet = Money::ofMajor($line['unit_price'], $currency, RoundingRule::HalfUp);
             $net = $unitNet->multipliedBy($quantity, RoundingRule::HalfUp);
             $breakdown = $this->vat->fromNet($net, $line['vat_rate_bp']);
+            $rate = isset($line['vat_rate_code']) ? $this->vatRates->find($countryCode, $line['vat_rate_code'], $rateDate) : null;
 
             $prepared[] = [
                 'description' => mb_substr($description, 0, 255),
@@ -308,6 +316,7 @@ final readonly class DraftInvoices
                 'vat_rate_bp' => $line['vat_rate_bp'],
                 'unit' => isset($line['unit']) && trim($line['unit']) !== '' ? mb_substr(trim($line['unit']), 0, 32) : null,
                 'vat_rate_code' => isset($line['vat_rate_code']) && trim($line['vat_rate_code']) !== '' ? $line['vat_rate_code'] : null,
+                'vat_treatment' => $rate?->treatment->value ?? VatTreatment::Unclassified->value,
                 'net' => $breakdown->net,
                 'vat' => $breakdown->vat,
                 'gross' => $breakdown->gross,
@@ -318,7 +327,7 @@ final readonly class DraftInvoices
     }
 
     /**
-     * @param  list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, net: Money, vat: Money, gross: Money}>  $prepared
+     * @param  list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, vat_treatment: string, net: Money, vat: Money, gross: Money}>  $prepared
      * @return array{net: Money, vat: Money, gross: Money}
      */
     private function totals(array $prepared, string $currency): array
@@ -337,7 +346,7 @@ final readonly class DraftInvoices
     }
 
     /**
-     * @param  list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, net: Money, vat: Money, gross: Money}>  $prepared
+     * @param  list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, vat_treatment: string, net: Money, vat: Money, gross: Money}>  $prepared
      */
     private function writeLines(Invoice $invoice, array $prepared): void
     {
@@ -350,6 +359,7 @@ final readonly class DraftInvoices
                 'vat_rate_basis_points' => $line['vat_rate_bp'],
                 'unit' => $line['unit'],
                 'vat_rate_code' => $line['vat_rate_code'],
+                'vat_treatment' => $line['vat_treatment'],
                 'net_total' => $line['net']->minorAmount(),
                 'vat_total' => $line['vat']->minorAmount(),
                 'gross_total' => $line['gross']->minorAmount(),

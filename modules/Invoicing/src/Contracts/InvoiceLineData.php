@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Contracts;
 
+use FountainTrade\Core\Contracts\Vat\VatTreatment;
+
 final readonly class InvoiceLineData
 {
     public function __construct(
@@ -17,5 +19,6 @@ final readonly class InvoiceLineData
         public int $grossTotal,
         public ?string $unit = null,
         public ?string $vatRateCode = null,
+        public VatTreatment $vatTreatment = VatTreatment::Unclassified,
     ) {}
 }
