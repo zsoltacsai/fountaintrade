@@ -115,8 +115,22 @@ final class AgentXmlMapper
             $section = $document->createElement($sectionName);
             $root->appendChild($section);
 
+            if ($sectionName === 'tetelek') {
+                foreach ($fields as $itemData) {
+                    $item = $document->createElement('tetel');
+                    $section->appendChild($item);
+
+                    foreach ($itemData as $name => $text) {
+                        $node = $document->createElement($name);
+                        $node->appendChild($document->createTextNode($text));
+                        $item->appendChild($node);
+                    }
+                }
+
+                continue;
+            }
+
             foreach ($fields as $fieldName => $value) {
-                if (is_array($value)) { foreach ($value as $itemData) { $item = $document->createElement('tetel'); $section->appendChild($item); foreach ($itemData as $name => $text) { $node = $document->createElement($name); $node->appendChild($document->createTextNode($text)); $item->appendChild($node); } } continue; }
                 $element = $document->createElement($fieldName);
                 $element->appendChild($document->createTextNode($value));
                 $section->appendChild($element);

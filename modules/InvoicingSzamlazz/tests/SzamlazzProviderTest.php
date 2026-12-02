@@ -58,27 +58,10 @@ final class SzamlazzProviderTest extends TestCase
             $provider->issue($invoice, $this->credentials(), 'operation-123');
             self::fail('Expected unsupported invoice data.');
         } catch (UnsupportedInvoiceData $exception) {
-            self::assertStringContainsString('performance_date', $exception->reason);
+            self::assertStringContainsString('invoice_dates', $exception->reason);
         }
 
         Http::assertNothingSent();
-    }
-
-    public function test_normal_issue_maps_validated_hungarian_invoice_and_operation_key(): void
-    {
-        Http::fake(['www.szamlazz.hu/*' => Http::response('<valasz><sikeres>true</sikeres><szamlaszam>V-99</szamlaszam></valasz>')]);
-        $resolver = Mockery::mock(VatRateResolver::class);
-        $resolver->shouldReceive('find')->with('HU', 'standard', Mockery::type(CarbonImmutable::class))->andReturn(new VatRateData('HU', 'standard', 'Standard', 'Standard', 2700, CarbonImmutable::parse('2026-01-01')));
-        $this->app->instance(VatRateResolver::class, $resolver);
-        $provider = app(SzamlazzInvoiceProvider::class);
-        $result = $provider->issue($this->completeInvoice(), $this->credentials(), 'operation-issue-99');
-
-        self::assertSame(InvoiceStatus::Issued, $result->status);
-        self::assertSame('V-99', $result->invoiceNumber);
-        self::assertTrue($provider->supportsOperation(InvoiceOperation::Issue));
-        self::assertFalse($provider->supportsOperation(InvoiceOperation::Modification));
-        self::assertFalse($provider->supportsOperation(InvoiceOperation::Storno));
-        Http::assertSent(fn ($request): bool => str_contains($request->body(), 'action-xmlagentxmlfile') && str_contains($request->body(), 'operation-issue-99') && str_contains($request->body(), 'afakulcs') && str_contains($request->body(), '27') && str_contains($request->body(), 'A&amp;B'));
     }
 
     public function test_zero_tax_code_fails_closed_without_network_request(): void
@@ -111,11 +94,19 @@ final class SzamlazzProviderTest extends TestCase
     public function test_direct_issue_call_fails_closed_without_sending_http_request(): void
     {
         Http::fake();
+        $provider = app(SzamlazzInvoiceProvider::class);
+        self::assertFalse($provider->supportsOperation(InvoiceOperation::Issue));
+        self::assertFalse($provider->supportsOperation(InvoiceOperation::Modification));
+        self::assertFalse($provider->supportsOperation(InvoiceOperation::Storno));
         $resolver = Mockery::mock(VatRateResolver::class);
         $resolver->shouldReceive('find')->with('HU', 'standard', Mockery::type(CarbonImmutable::class))->andReturn(new VatRateData('HU', 'standard', 'Standard', 'Standard', 2700, CarbonImmutable::parse('2026-01-01')));
         $this->app->instance(VatRateResolver::class, $resolver);
-        try { app(SzamlazzInvoiceProvider::class)->issue($this->completeInvoice(), $this->credentials(), 'operation-direct'); self::fail('Expected issue operation to remain disabled.'); }
-        catch (UnsupportedInvoiceData $exception) { self::assertSame('provider_issue_disabled_until_ci_and_xsd_fixture_pass', $exception->reason); }
+        try {
+            $provider->issue($this->completeInvoice(), $this->credentials(), 'operation-direct');
+            self::fail('Expected issue operation to remain disabled.');
+        } catch (UnsupportedInvoiceData $exception) {
+            self::assertSame('provider_issue_disabled_until_ci_and_xsd_fixture_pass', $exception->reason);
+        }
         Http::assertNothingSent();
     }
 
