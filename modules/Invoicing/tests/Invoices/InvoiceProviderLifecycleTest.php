@@ -107,6 +107,7 @@ final class InvoiceProviderLifecycleTest extends TestCase
         $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
         $provider = Mockery::mock(InvoiceProvider::class);
         $provider->shouldReceive('code')->andReturn('fake');
+        $provider->shouldReceive('supportsOperation')->andReturn(true);
         $provider->shouldReceive('issue')->never();
         $registry = Mockery::mock(InvoiceProviderRegistry::class);
         $registry->shouldReceive('find')->with('fake')->andReturn($provider);
@@ -137,11 +138,23 @@ final class InvoiceProviderLifecycleTest extends TestCase
 
     public function test_provider_is_not_called_when_frozen_vat_treatment_differs_from_core_rate(): void
     {
+        $rates = Mockery::mock(VatRateResolver::class);
+        $rates->shouldReceive('find')->andReturn(new VatRateData(
+            'HU',
+            'zero',
+            'Zero rated',
+            'Zero rated',
+            0,
+            VatTreatment::Unclassified,
+            CarbonImmutable::parse('2026-01-01'),
+        ));
+        $this->app->instance(VatRateResolver::class, $rates);
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $this->actAsTenant($tenantId);
         $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
         $provider = Mockery::mock(InvoiceProvider::class);
         $provider->shouldReceive('code')->andReturn('fake');
+        $provider->shouldReceive('supportsOperation')->andReturn(true);
         $provider->shouldReceive('issue')->never();
         $registry = Mockery::mock(InvoiceProviderRegistry::class);
         $registry->shouldReceive('find')->with('fake')->andReturn($provider);
@@ -159,7 +172,7 @@ final class InvoiceProviderLifecycleTest extends TestCase
             ->assertJsonValidationErrors(['invoice']);
 
         $this->assertSame(InvoiceStatus::Draft, $invoice->fresh()->status);
-        $provider->shouldHaveReceived('issue')->never();
+        $provider->shouldNotHaveReceived('issue');
     }
 
     public function test_zero_rate_treatments_are_snapshotted_as_distinct_values(): void

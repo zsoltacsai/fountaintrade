@@ -327,7 +327,7 @@ final readonly class DraftInvoices
     }
 
     /**
-     * @param  list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, net: Money, vat: Money, gross: Money}>  $prepared
+     * @param  list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, vat_treatment: string, net: Money, vat: Money, gross: Money}>  $prepared
      * @return array{net: Money, vat: Money, gross: Money}
      */
     private function totals(array $prepared, string $currency): array
@@ -346,7 +346,7 @@ final readonly class DraftInvoices
     }
 
     /**
-     * @param  list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, net: Money, vat: Money, gross: Money}>  $prepared
+     * @param  list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, vat_treatment: string, net: Money, vat: Money, gross: Money}>  $prepared
      */
     private function writeLines(Invoice $invoice, array $prepared): void
     {

@@ -5,6 +5,10 @@
 
 # Core modul – ügynöki leírás
 
+### 2026-12-02, Codex, ÁFA-kezelés static CI
+- A PR CI Larastan-találatai alapján a számlasor előkészített tömb PHPDoc-ja kiegészült a `vat_treatment` kulccsal, és a kiállítási validáció az adatbázis stringet `VatTreatment` enumra alakítva hasonlítja. A migration teszt most a külső kulcs szülő országát is előkészíti.
+- A fókuszált CI újrafuttatása még szükséges.
+
 A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak a Core modulra vonatkozik.
 
 ## Felelős

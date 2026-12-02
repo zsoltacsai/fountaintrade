@@ -298,7 +298,7 @@ final readonly class IssueInvoice
 
             $rate = $this->vatRates->find($seller->countryCode, $line->vat_rate_code, $invoice->invoice_date);
 
-            if ($rate === null || $rate->rateBasisPoints !== $line->vat_rate_basis_points || $rate->treatment === VatTreatment::Unclassified || $rate->treatment !== $line->vat_treatment) {
+            if ($rate === null || $rate->rateBasisPoints !== $line->vat_rate_basis_points || $rate->treatment === VatTreatment::Unclassified || $rate->treatment !== VatTreatment::tryFrom($line->vat_treatment)) {
                 throw InvalidInvoice::invalidVatTreatment();
             }
         }

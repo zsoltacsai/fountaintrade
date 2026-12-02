@@ -10,6 +10,10 @@
 
 # Invoicing modul – ügynöki leírás
 
+### 2026-12-02, Codex, VAT treatment issue guard CI
+- A CI szerint a tárolt számlasor `vat_treatment` szöveg; az issue guard most enumra alakítva ellenőrzi az immutable snapshotot. A provider mock tesztek explicit képességet adnak meg és helyes „nem történt hívás” ellenőrzést használnak.
+- A fókuszált CI újrafuttatása még szükséges.
+
 A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak az Invoicing modulra vonatkozik.
 
 ## Felelős

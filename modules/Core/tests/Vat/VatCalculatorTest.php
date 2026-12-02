@@ -52,6 +52,8 @@ final class VatCalculatorTest extends TestCase
 
     public function test_vat_treatment_migration_backfills_known_codes_and_keeps_unknown_codes_unclassified(): void
     {
+        $this->seed(CountryVatSeeder::class);
+        DB::table('core_vat_rates')->delete();
         $migration = require database_path('../modules/Core/database/migrations/2026_12_02_160000_add_vat_treatment_to_core_vat_rates.php');
         $migration->down();
         DB::table('core_vat_rates')->insert([
