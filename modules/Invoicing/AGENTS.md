@@ -104,6 +104,11 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Átadási napló
 
+### 2026-12-02, Codex, későn elkészülő provider PDF retry
+- Készült: a PDF-et még nem visszaadó provider-válasz többé nem zárja sikeresen az archiváló jobot; retryzható hibát ad, különösen a Billingo HTTP 202 feldolgozásához. Regressziós teszt kéri számon ezt az állapotot.
+- Kipróbálva: `git diff --check` és a két módosított PHP-fájl `php -l` ellenőrzése sikeres. PHPUnit/Pint/Larastan nem futott; Docker CI szükséges a PHP 8.5 ellenőrzéshez.
+- Következő: a PR CI-jában igazolni a retryt és az S3 archiválást.
+
 ### 2026-12-02, Codex, Invoicing PDF-archiválás retry
 - Készült: provider-issued PDF letöltése külön tenant-aware queue jobba került, 5 próbálkozással és növekvő várakozással; storage/provider hiba most retryzható, a sikeres archíválás idempotens. Sikertelen állapotnál nincs hamis letöltési hivatkozás.
 - Kipróbálva: `git diff --check` és az öt módosított/új PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. Worktree setup Composer lépése Docker socket jogosultsághiány miatt megállt; PHPUnit/Pint/Larastan nem futott.

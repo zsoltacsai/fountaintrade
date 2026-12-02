@@ -63,8 +63,10 @@ final class ArchiveInvoicePdf implements ShouldQueue, TenantAware
 
         $contents = $provider->fetchPdf($invoice->provider_invoice_id, $credentials);
 
-        if ($contents !== null) {
-            $archive->store($invoice, $contents);
+        if ($contents === null) {
+            throw new RuntimeException('Invoice PDF is not available yet.');
         }
+
+        $archive->store($invoice, $contents);
     }
 }

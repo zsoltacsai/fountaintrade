@@ -15,6 +15,7 @@ use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use FountainTrade\Invoicing\Tests\Fakes\FakeInvoiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Tests\TestCase;
 
 final class ArchiveInvoicePdfJobTest extends TestCase
@@ -71,5 +72,31 @@ final class ArchiveInvoicePdfJobTest extends TestCase
         self::assertSame($path, $invoice->fresh()->pdf_path);
         self::assertSame(5, $job->tries);
         self::assertSame([15, 60, 180, 600], $job->backoff);
+    }
+
+    public function test_it_retries_when_the_provider_pdf_is_not_ready(): void
+    {
+        Storage::fake('s3');
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload());
+        $invoice = Invoice::withoutTenantScope()->firstOrFail();
+        $invoice->forceFill([
+            'status' => InvoiceStatus::Issued,
+            'provider_code' => 'fake',
+            'provider_invoice_id' => 'provider-123',
+            'invoice_number' => 'FAKE-2026-001',
+            'issued_at' => now()->toImmutable(),
+        ])->save();
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Invoice PDF is not available yet.');
+
+        (new ArchiveInvoicePdf($tenantId, $invoice->id))->handle(
+            $this->app->make(InvoiceProviderRegistry::class),
+            $this->app->make(InvoiceProviderSettingsDirectory::class),
+            $this->app->make(InvoicePdfArchive::class),
+        );
     }
 }

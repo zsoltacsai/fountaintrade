@@ -2,6 +2,8 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A provider még nem elkészült PDF-válasza retryzható queue hibát okoz, így a Billingo HTTP 202 feldolgozása nem marad észrevétlenül archiválatlan.
+
 - Provider PDF-archiválás tenant-aware, retryzható queue jobban történik; a privát S3-írás idempotens maradt.
 
 - A provider-szerződés üzleti mezői a számla keltével, teljesítési és fizetési határidővel, fizetési móddal, számlanyelvvel, strukturált vevő-utcával/házszámmal, tétel-mértékegységgel és explicit ÁFA-kóddal egészültek ki; a piszkozat felület kezeli ezeket.
