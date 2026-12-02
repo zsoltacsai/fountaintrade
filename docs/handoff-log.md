@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Invoicing Core VAT CI-javítás
+- Készült: a PR #64 CI-ben jelzett Pint import- és teljesen minősített névhibái javítva.
+- Kipróbálva: `git diff --check` és a két módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. Pint és PHPUnit nem futott; GitHub CI szükséges.
+- Következő: a friss #64 CI eredményének ellenőrzése, majd a nyitott PDF-archiválási hibák kezelése.
+
 ### 2026-12-02, Codex, Core VAT treatment és számlasor snapshot
 - Készült: Core treatment katalógus és migrációs backfill, számlasor treatment snapshot és mismatch issue guard; regressziós tesztek a migrációra, DB/DTO round-tripre és provider-hívás tiltására.
 - Kipróbálva: `git diff --check` sikeres. PHPUnit, Pint és statikus ellenőrzés még nem futott.

@@ -114,6 +114,12 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Átadási napló
 
+### 2026-12-02, Codex, Invoicing Core VAT CI-javítás
+- Készült: a PR #64 CI-ben jelzett Pint import- és teljesen minősített névhibái javítva.
+- Kipróbálva: `git diff --check` és a két módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. Pint és PHPUnit nem futott; GitHub CI szükséges.
+- Következő: a friss #64 CI eredményének ellenőrzése, majd a nyitott PDF-archiválási hibák kezelése.
+
+
 ### 2026-12-02, Codex, main merge és Invoicing frontend check
 - Készült: az `origin/main` `304aa259e4f335d970ff6028844e479497b51af6` commitja merge-ölve lett; a #56 Invoicing módosítások és a Core feature flag teszt javítása megmaradt. Egyedüli ütközés: `docs/handoff-log.md`, a naplóbejegyzések összevonva.
 - Kipróbálva: `git diff --check`; `npm ci` (237 csomag) és `npm run check` sikeres (134 formázott fájl, 121 lintelt fájl). Merge után PHP statikus/tesztellenőrzés és `composer validate --strict` nem futott.

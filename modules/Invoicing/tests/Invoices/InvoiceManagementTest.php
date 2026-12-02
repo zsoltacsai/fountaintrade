@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Tests\Invoices;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
@@ -17,9 +18,8 @@ use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
-use PHPUnit\Framework\Attributes\DataProvider;
-use Carbon\CarbonImmutable;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class InvoiceManagementTest extends TestCase
@@ -124,7 +124,7 @@ final class InvoiceManagementTest extends TestCase
         $this->assertSame($tenantId, $invoice->tenant_id);
         $this->assertSame('standard', $invoice->lines->first()->vat_rate_code);
         $lineData = $invoice->toData()->lines[0];
-        $this->assertSame(\FountainTrade\Core\Contracts\Vat\VatTreatment::Standard, $lineData->vatTreatment);
+        $this->assertSame(VatTreatment::Standard, $lineData->vatTreatment);
         $this->assertSame('standard', DB::table('invoicing_invoice_lines')->where('invoice_id', $invoice->id)->value('vat_treatment'));
     }
 

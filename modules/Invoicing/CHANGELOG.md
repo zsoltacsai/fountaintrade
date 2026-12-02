@@ -2,6 +2,8 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A Core VAT treatment PR CI által jelzett Pint import- és névhasználati hibái javítva.
+
 - A provider-szerződés üzleti mezői a számla keltével, teljesítési és fizetési határidővel, fizetési móddal, számlanyelvvel, strukturált vevő-utcával/házszámmal, tétel-mértékegységgel és explicit ÁFA-kóddal egészültek ki; a piszkozat felület kezeli ezeket.
 - InvoiceProvider szerződés issue, módosítás, sztornó, idempotenciakulcs, kapcsolatpróba és PDF-lekérés műveletekkel.
 - Atomos, bérlőnkénti és évenkénti fejlesztői számsor `lockForUpdate()` zárolással; kiállítási státusz, számlaszám és audit-esemény. A szolgáltató marad a hivatalos számlaszám forrása.
