@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Invoicing Architekt-review döntés egységesítése
+- Készült: a 8. fejezet közvetlen NAV Online Számla-kibocsátó adapterét eltávolítottam, és a már rögzített Architekt-döntéssel egyezően külön `Invoicing.NavReporting` adatszolgáltatási integrációra cseréltem.
+- Kipróbálva: a módosított tervszakasz és az 1. fejezet 2026-12-01-i Architekt-döntése összevetve; nincs kód- vagy külső API-változás.
+- Következő: a PR CI-ját ellenőrizni, majd folytatni a közös számla-szerződés és provider workflow hiányait.
+
 ### 2026-12-02, Codex, Billingo tenant mapping tárolás
 
 - Készült: Billingo saját tenant-beállítás, partner- és explicit ÁFA-mapping táblák/modellek, tenant-scoped repository és buyer-snapshot HMAC fingerprint. Az issue/módosítás/sztornó és az adapter kiválaszthatósága változatlanul fail-closed.
