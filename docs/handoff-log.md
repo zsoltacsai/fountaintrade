@@ -25,6 +25,11 @@
 
 # Átadási napló
 
+### 2026-12-02, Codex, #61 Számlázz Pint javítás
+- Készült: a constructor nyitó kapcsos zárójele a Pint Laravel preset szerinti külön sorra került; az üres `DOMDocument` példányokból eltávolítottam a zárójeleket.
+- Kipróbálva: `git diff --check` és mindkét módosított PHP-fájl `php -l` ellenőrzése sikeres; a CI Pint két stílushibát jelzett.
+- Következő: a helyi ellenőrzések után commit/push és friss CI a #61 ágon.
+
 ### 2026-12-02, Codex, Számlázz Agent lekérdezési XML és XSD
 - Készült: a hivatalos XSD-dokumentáció ellenőrzése feltárta, hogy az uncertain XML-lekérdezés hibás `<beallitasok>` gyereket és a query sémában nem definiált `valaszVerzio` mezőt küldött. A PDF-lekérdezés szintén hibás gyökérelemet és struktúrát használt. Mindkét mapper javítva; az issue marad tiltva. Hozzáadtam a hivatalos query, PDF-query és issue XSD snapshotokat, valamint a három mapper-kimenet lokális XSD-validáló tesztjeit.
 - Kipróbálva: `git diff --check` és két módosított PHP-fájl `php -l` sikeres. PHPUnit/Pint/Larastan nem futott, mert a worktree-ben nincs vendor és helyi Docker daemon nincs elérhető.
