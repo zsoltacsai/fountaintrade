@@ -1,0 +1,27 @@
+# InvoicingSzamlazz modul
+
+## Cél és állapot
+
+Külön adaptermodul a Számlázz.hu Agent XML API-hoz. A modul az `invoice-provider` képességet biztosítja, de a választható provider-regisztráció a számlázási szerződés bővítéséig ki van kapcsolva.
+
+## Contract gap
+
+A jelenlegi Invoicing DTO nem tartalmaz teljesítési dátumot, vevői címrészeket, mennyiségi egységet, számlanyelvet, teljesítési/pénzügyi adatokat és azonosítható provider-specifikus áfakódot. A kötelező Agent XML mezők hiányában az issue, MODIFY és STORNO kérések `UnsupportedInvoiceData` kivétellel, hálózati hívás nélkül leállnak. Ezeket az adatokat az Architectnek kell a Core szerződésben rögzítenie; az adapter nem gyárt alapértéket.
+
+## Napló
+
+### 2026-12-02, Codex, Pint fully-qualified név javítása
+- Készült: a `InvoiceOperation` teszthivatkozás importált névre cserélve, a Pint hiba javítására.
+- Kipróbálva: `git diff --check`; az előző PR lint run 802 fájlban ezt az egy stílushibát mutatta, az új futás még nincs.
+- Következő: push és a PR CI eredményének ellenőrzése.
+
+### 2026-12-02, Codex, uncertain-egyeztetés és csomagfüggőség
+- Készült: a reconciler számlaszám nélkül is az operation key alapján kérdez le; a Composer-csomag explicit Invoicing-függőséget kapott.
+- Kipróbálva: `git diff --check`; Docker/PHP-teszt nem futott.
+- Következő: a külön PR Docker CI-ját megvárni; issue-küldés csak az üzleti DTO teljessége után oldható fel.
+
+### 2026-12-02, Codex, Számlázz.hu Agent adapter
+- Készült: provider modul, Agent XML/multipart kliens, lekérdezési/PDF út, fail-closed issue/módosítás/sztornó, maszkolt hitelesítő adat és válasz-ellenőrzés.
+- Kipróbálva: `docker compose run --rm test php artisan test modules/InvoicingSzamlazz/tests/SzamlazzProviderTest.php` — 5 teszt, 11 assertion; Pint és PHPStan/phpat zöld; teljes CI még fut.
+- Nincs kipróbálva: éles vagy tesztfiókos Számlázz.hu hívás; tesztfiók nem áll rendelkezésre.
+- Következő: Invoicing Core DTO contract gap feloldása Architect által, majd a kiállítási XML engedélyezése.
