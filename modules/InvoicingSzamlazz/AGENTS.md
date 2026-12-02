@@ -1,5 +1,11 @@
 # InvoicingSzamlazz modul
 
+### 2026-12-02, Codex, Pint lint javítás
+- Készült: a mapper konstruktorának kapcsos zárójel-elrendezése és a két tesztben a `!str_contains` formázás igazítva a Pint szabályaihoz.
+- Kipróbálva: `php -l` és `git diff --check` sikeres; Pint és PHPUnit még nem futott.
+- Következő: CI eredmény ellenőrzése; provider műveletek maradnak letiltva.
+
+
 ### 2026-12-02, Codex, #62 merge és #61 main-szinkron
 - Készült: a Billingo tenant konfigurációs PR bekerült a main ágba; a friss main integrálva a Számlázz worktree-be, a közös gyökérnapló összes bejegyzése megmaradt.
 - Kipróbálva: #62 minden CI-ellenőrzése, köztük a `CI Gate`, zöld; a #61 összevont teljes CI-ja push után fut.

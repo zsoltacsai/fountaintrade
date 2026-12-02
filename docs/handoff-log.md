@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Számlázz Pint lint javítás
+- Készült: a PR #61 lint logjában jelzett két Pint-formázást javítottam az XML mapper konstruktorában és a provider tesztek tagadó függvényhívásainál.
+- Kipróbálva: `git diff --check` és mindkét módosított fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. Pintet, PHPUnitot és Docker CI-t még nem futtattam; a push utáni GitHub CI szükséges.
+- Következő: a javítást pusholni, majd a #61 teljes CI-ját és a #66 kötelező CI-ját megvárni; provider capability továbbra is kikapcsolva.
+
 ### 2026-12-02, Codex, #62 Billingo konfiguráció merge és #61 main-szinkron
 - Készült: a #62 Billingo tenant konfigurációs API merge-elve; a friss `main` rámerge-elve a #61 adapterágra, a kézi konfliktusfeloldás minden közös átadási naplóbejegyzést megőrzött.
 - Kipróbálva: a #62 hét ellenőrzése és kötelező `CI Gate` zöld; az összevont PHP fájlok `php -l` és `git diff --cached --check` sikeres. A #61 friss teljes CI push után fut.

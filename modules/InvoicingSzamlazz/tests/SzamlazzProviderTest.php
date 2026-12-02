@@ -33,7 +33,7 @@ final class SzamlazzProviderTest extends TestCase
         $result = $provider->reconcile($invoice, $this->credentials(), 'operation-123');
 
         self::assertSame(InvoiceStatus::Issued, $result->status);
-        Http::assertSent(fn ($request): bool => str_contains($request->body(), 'action-szamla_agent_xml') && str_contains($request->body(), 'V-1') && str_contains($request->body(), 'operation-123') && ! str_contains($request->body(), 'action-xmlagentxmlfile'));
+        Http::assertSent(fn ($request): bool => str_contains($request->body(), 'action-szamla_agent_xml') && str_contains($request->body(), 'V-1') && str_contains($request->body(), 'operation-123') && !str_contains($request->body(), 'action-xmlagentxmlfile'));
     }
 
     public function test_reconcile_xml_validates_against_the_official_xsd(): void
@@ -56,7 +56,7 @@ final class SzamlazzProviderTest extends TestCase
 
         self::assertSame(InvoiceStatus::Issued, $result->status);
         self::assertSame('V-2', $result->invoiceNumber);
-        Http::assertSent(fn ($request): bool => str_contains($request->body(), 'action-szamla_agent_xml') && str_contains($request->body(), 'szamlaKulsoAzon') && str_contains($request->body(), 'operation-456') && ! str_contains($request->body(), 'action-xmlagentxmlfile'));
+        Http::assertSent(fn ($request): bool => str_contains($request->body(), 'action-szamla_agent_xml') && str_contains($request->body(), 'szamlaKulsoAzon') && str_contains($request->body(), 'operation-456') && !str_contains($request->body(), 'action-xmlagentxmlfile'));
     }
 
     public function test_issue_fails_closed_before_network_when_core_does_not_supply_required_agent_fields(): void

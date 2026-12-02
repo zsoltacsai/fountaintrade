@@ -16,3 +16,4 @@
 - Timeout utáni egyeztetés operation key alapján is működik akkor, ha a számlaszámot még nem kaptuk meg.
 - A Composer-csomag explicit Invoicing-függőséget deklarál.
 - Issue XML mapper es operation-key uncertain reconcile elokeszitve explicit HU VAT allowlisttel; operation capability tovabbra fail-closed a PHP 8.5 CI es fixture-XSD ellenorzesig.
+- A Számlázz adapter Pint-formázási hibáinak javítása a konstruktor kapcsos zárójeleinél és a tesztek tagadó hívásainál.
