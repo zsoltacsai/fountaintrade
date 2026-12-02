@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Számlázz hivatalos reconciliation XML
+- Készült: a reconcile parser most a hivatalos `szamla/alap` választ kezeli, a normál/helyesbítő/sztornó dokumentumtípus egyezését és az ISO számladátumot ellenőrzi. Csak egyező típusú, érvényes dátumú számla zárható `Issued` státuszba; eltérő vagy hibás válasz `Uncertain` marad. A két teszt notice-t adó üres PHPUnit mock stubra váltott.
+- Kipróbálva: PHP 8.5 Dockerben Pint 2 fájlon sikeres; célzott PHPUnit 15 teszt / 57 assertion zöld notice nélkül; célzott Larastan 0 hiba; `php -l` és `git diff --check` sikeres. Nincs élő provider API-hívás.
+- Következő: a friss javítás pusholása PR #61-re, majd az új teljes CI megvárása; issuance capability továbbra is fail-closed.
+
 ### 2026-12-02, Codex, #61 main-szinkron és provider invoice date
 - Készült: a PR #61 ágba beolvasztottam az aktuális `main` változásait; a handoffnapló ütközésénél mindkét ág bejegyzéseit megtartottam. Az új provider contract mező a szolgáltató által megerősített számladátumot menti szinkron és aszinkron sikeres kiállításnál.
 - Kipróbálva: Pint 5 érintett PHP-fájlra sikeres PHP 8.5 Dockerben; mind az 5 `php -l` sikeres; `git diff --cached --check` sikeres. PHPUnit és teljes CI még nem futott.
