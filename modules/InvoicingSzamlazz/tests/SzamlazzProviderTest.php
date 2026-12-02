@@ -7,6 +7,7 @@ namespace FountainTrade\InvoicingSzamlazz\Tests;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
+use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
@@ -99,7 +100,9 @@ final class SzamlazzProviderTest extends TestCase
         $resolver->expects(self::exactly(2))
             ->method('find')
             ->with('HU', 'standard', self::isInstanceOf(CarbonImmutable::class))
-            ->willReturn(new VatRateData('HU', 'standard', 'Standard', 'Standard', 2700, CarbonImmutable::parse('2026-01-01')));
+            ->willReturn(new VatRateData(
+                'HU', 'standard', 'Standard', 'Standard', 2700, VatTreatment::Standard, CarbonImmutable::parse('2026-01-01'),
+            ));
         $xml = (new AgentXmlMapper($resolver))->mapIssue($this->completeInvoice(), 'operation-xml-1', 'agent-secret');
         $document = new \DOMDocument;
         self::assertTrue($document->loadXML($xml));
@@ -121,7 +124,9 @@ final class SzamlazzProviderTest extends TestCase
         $resolver->expects(self::exactly(2))
             ->method('find')
             ->with('HU', 'standard', self::isInstanceOf(CarbonImmutable::class))
-            ->willReturn(new VatRateData('HU', 'standard', 'Standard', 'Standard', 2700, CarbonImmutable::parse('2026-01-01')));
+            ->willReturn(new VatRateData(
+                'HU', 'standard', 'Standard', 'Standard', 2700, VatTreatment::Standard, CarbonImmutable::parse('2026-01-01'),
+            ));
         $xml = (new AgentXmlMapper($resolver))->mapIssue($this->completeInvoice(), 'operation-xml-1', 'agent-secret');
         $document = new \DOMDocument;
 

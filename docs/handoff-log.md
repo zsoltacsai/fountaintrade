@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Számlázz CI TypeError javítása
+- Készült: a PR #61 tests job 143606289451 két hibájában a `VatRateData` konstruktor a kötelező `VatTreatment` paramétert kapja a kezdődátum előtt; a teszt fixture-ök `VatTreatment::Standard` értékkel frissültek.
+- Kipróbálva: `php -l modules/InvoicingSzamlazz/tests/SzamlazzProviderTest.php` és `git diff --check` sikeres PHP 8.6.0-val. A PHPUnit és Pint még nem futott a helyi Docker/vendor hiánya miatt.
+- Következő: a javítást PR #61-re pusholni, majd a teljes friss CI-t ellenőrizni; a provider továbbra fail-closed.
+
 ### 2026-12-02, Codex, Core VAT treatment merge a #61 adapterágba
 - Készült: a merge-elt #64 explicit VAT-treatment katalógus, számlasor snapshot és issue guard bekerült a Számlázz adapterágba; a naplóütközés mindkét oldalának bejegyzései megmaradtak.
 - Kipróbálva: `git diff --cached --check` és az összes módosult PHP-fájl `php -l` ellenőrzése sikeres; a friss Docker CI push után fut.

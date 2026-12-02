@@ -1,4 +1,9 @@
 # InvoicingSzamlazz modul
+### 2026-12-02, Codex, `VatRateData` CI fixture javítása
+- Készült: a két XSD/issue mapper teszt a kötelező `VatTreatment::Standard` argumentumot a dátum előtt adja át a `VatRateData` konstruktorának.
+- Kipróbálva: `php -l` és `git diff --check` sikeres; PHPUnit és Pint nem futott helyben.
+- Következő: push után a #61 teljes CI eredményének ellenőrzése.
+
 ### 2026-12-02, Codex, közvetlen issue() fail-closed sorrend
 - Készült: a közvetlen `issue()` a mapper validációja előtt elutasítja a kiállítást; a PR #61 CI-jében a közvetlen hívás tesztje validációs hibát kapott a tiltási ok helyett.
 - Kipróbálva: PHP 8.6.0 `php -l` és `git diff --check` sikeres. A javítás utáni CI még függőben van.
