@@ -20,6 +20,11 @@ A jelenlegi Invoicing DTO nem tartalmaz teljesítési dátumot, vevői címrész
 
 ## Napló
 
+### 2026-12-02, Codex, Számlázz XML lekérdezések XSD-javítása
+- Készült: a hivatalos XSD alapján javítottam az uncertain XML és PDF lekérdezés gyökérelemét, névterét, mezősorrendjét és közvetlen gyerekeit. A tesztfixture-ek a Számlázz.hu hivatalos XSD-végpontjairól származnak; három mapper-kimenet lokális XSD-validálása tesztbe került. Az issue továbbra is fail-closed.
+- Kipróbálva: `git diff --check` és a módosított PHP-fájlok `php -l` ellenőrzése sikeres. PHPUnit/Pint/Larastan nem futott; CI szükséges.
+- Következő: a friss #61 CI ellenőrzése és XSD-validáló tesztek eredményének vizsgálata.
+
 ### 2026-12-02, Codex, Számlázz PHPUnit mock típusjelölés
 - Készült: eltávolítottam a `createMock()` eredményére tett hibás `@var VatRateResolver` felülírást; a Larastan így a PHPUnit mock metódusait és a resolver-szerződést egyszerre ellenőrizheti.
 - Kipróbálva: `git diff --check` és `php -l modules/InvoicingSzamlazz/tests/SzamlazzProviderTest.php` sikeres PHP 8.6.0-val. A Larastan javítás utáni eredménye még nincs.

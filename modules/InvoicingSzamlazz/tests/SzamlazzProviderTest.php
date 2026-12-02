@@ -34,6 +34,16 @@ final class SzamlazzProviderTest extends TestCase
         Http::assertSent(fn ($request): bool => str_contains($request->body(), 'action-szamla_agent_xml') && str_contains($request->body(), 'V-1') && str_contains($request->body(), 'operation-123') && ! str_contains($request->body(), 'action-xmlagentxmlfile'));
     }
 
+    public function test_reconcile_xml_validates_against_the_official_xsd(): void
+    {
+        $resolver = $this->createMock(VatRateResolver::class);
+        $xml = (new AgentXmlMapper($resolver))->mapReconcile('V-1', 'operation-123', 'agent-secret');
+        $document = new \DOMDocument;
+
+        self::assertTrue($document->loadXML($xml));
+        self::assertTrue($document->schemaValidate(__DIR__.'/Fixtures/xmlszamlaxml.xsd'));
+    }
+
     public function test_uncertain_reconciliation_uses_the_external_operation_key_before_invoice_number_is_known(): void
     {
         Http::fake(['www.szamlazz.hu/*' => Http::response('<valasz><sikeres>true</sikeres><szamlaszam>V-2</szamlaszam></valasz>')]);
@@ -104,6 +114,30 @@ final class SzamlazzProviderTest extends TestCase
         $nodes = $xpath->query('//*[namespace-uri() != "http://www.szamlazz.hu/xmlszamla"]');
         self::assertNotFalse($nodes);
         self::assertSame(0, $nodes->length);
+    }
+
+    public function test_issue_xml_validates_against_the_official_xsd(): void
+    {
+        $resolver = $this->createMock(VatRateResolver::class);
+        $resolver->expects(self::once())
+            ->method('find')
+            ->with('HU', 'standard', self::isInstanceOf(CarbonImmutable::class))
+            ->willReturn(new VatRateData('HU', 'standard', 'Standard', 'Standard', 2700, CarbonImmutable::parse('2026-01-01')));
+        $xml = (new AgentXmlMapper($resolver))->mapIssue($this->completeInvoice(), 'operation-xml-1', 'agent-secret');
+        $document = new \DOMDocument;
+
+        self::assertTrue($document->loadXML($xml));
+        self::assertTrue($document->schemaValidate(__DIR__.'/Fixtures/xmlszamla.xsd'));
+    }
+
+    public function test_pdf_query_xml_validates_against_the_official_xsd(): void
+    {
+        $resolver = $this->createMock(VatRateResolver::class);
+        $xml = (new AgentXmlMapper($resolver))->mapPdfQuery('V-1', 'agent-secret');
+        $document = new \DOMDocument;
+
+        self::assertTrue($document->loadXML($xml));
+        self::assertTrue($document->schemaValidate(__DIR__.'/Fixtures/xmlszamlapdf.xsd'));
     }
 
     public function test_direct_issue_call_fails_closed_without_sending_http_request(): void

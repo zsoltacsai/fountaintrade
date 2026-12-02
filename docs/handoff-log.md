@@ -19,6 +19,12 @@
 - Következő: a CI eredmény javításai, majd konfigurációs UI/API és a Billingo request-mezők, egyeztetés és PDF-archiválás integrációja.
 
 # Átadási napló
+
+### 2026-12-02, Codex, Számlázz Agent lekérdezési XML és XSD
+- Készült: a hivatalos XSD-dokumentáció ellenőrzése feltárta, hogy az uncertain XML-lekérdezés hibás `<beallitasok>` gyereket és a query sémában nem definiált `valaszVerzio` mezőt küldött. A PDF-lekérdezés szintén hibás gyökérelemet és struktúrát használt. Mindkét mapper javítva; az issue marad tiltva. Hozzáadtam a hivatalos query, PDF-query és issue XSD snapshotokat, valamint a három mapper-kimenet lokális XSD-validáló tesztjeit.
+- Kipróbálva: `git diff --check` és két módosított PHP-fájl `php -l` sikeres. PHPUnit/Pint/Larastan nem futott, mert a worktree-ben nincs vendor és helyi Docker daemon nincs elérhető.
+- Következő: PR #61 CI-jával ellenőrizni az XSD-validálást és a teljes PHP/static teszteket; live API-kérés nincs.
+
 ### 2026-12-02, Codex, Számlázz közvetlen kiállítási guard sorrendje
 - Készült: a PR #61 CI-je egy tesztet jelzett, mert a letiltott közvetlen `issue()` előbb a mapper validációját futtatta. A `SzamlazzInvoiceProvider::issue()` most azonnal a letiltott művelet hibájával áll le, adatvalidáció és hálózati hívás előtt. Commit: `1f4b093`.
 - Kipróbálva: `php -l modules/InvoicingSzamlazz/src/Providers/SzamlazzInvoiceProvider.php` (PHP 8.6.0) és `git diff --check` sikeres. A #61 előző CI-futása 1317 tesztet sikeresnek, egyet sikertelennek jelzett; a javítás utáni CI eredménye még nincs.

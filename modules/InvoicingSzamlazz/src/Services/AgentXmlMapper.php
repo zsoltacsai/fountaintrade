@@ -20,22 +20,29 @@ final class AgentXmlMapper
         $root = $document->createElementNS('http://www.szamlazz.hu/xmlszamlaxml', 'xmlszamlaxml');
         $root->setAttributeNS('http://www.w3.org/2001/XMLSchema-instance', 'xsi:schemaLocation', 'http://www.szamlazz.hu/xmlszamlaxml https://www.szamlazz.hu/szamla/docs/xsds/agentxml/xmlszamlaxml.xsd');
         $document->appendChild($root);
-        $settings = $document->createElement('beallitasok');
-        $root->appendChild($settings);
-        foreach (array_filter(['szamlaagentkulcs' => $agentKey, 'szamlaszam' => $invoiceNumber, 'szamlaKulsoAzon' => $operationKey, 'valaszVerzio' => '2'], static fn (?string $value): bool => $value !== null) as $name => $value) {
-            $element = $document->createElement($name);
+        foreach (array_filter(['szamlaagentkulcs' => $agentKey, 'szamlaszam' => $invoiceNumber, 'szamlaKulsoAzon' => $operationKey], static fn (?string $value): bool => $value !== null) as $name => $value) {
+            $element = $document->createElementNS('http://www.szamlazz.hu/xmlszamlaxml', $name);
             $element->appendChild($document->createTextNode($value));
-            $settings->appendChild($element);
+            $root->appendChild($element);
         }
         return $document->saveXML() ?: throw new UnsupportedInvoiceData('xml_encoding');
     }
 
     public function mapPdfQuery(string $invoiceNumber, string $agentKey): string
     {
-        return $this->document('xmlszamla', [
-            'beallitasok' => ['szamlaagentkulcs' => $agentKey, 'valaszVerzio' => '1'],
-            'fejlec' => ['szamlaszam' => $invoiceNumber],
-        ]);
+        $document = new DOMDocument('1.0', 'UTF-8');
+        $namespace = 'http://www.szamlazz.hu/xmlszamlapdf';
+        $root = $document->createElementNS($namespace, 'xmlszamlapdf');
+        $root->setAttributeNS('http://www.w3.org/2001/XMLSchema-instance', 'xsi:schemaLocation', $namespace.' https://www.szamlazz.hu/szamla/docs/xsds/agentpdf/xmlszamlapdf.xsd');
+        $document->appendChild($root);
+
+        foreach (['szamlaagentkulcs' => $agentKey, 'szamlaszam' => $invoiceNumber, 'valaszVerzio' => '1'] as $name => $value) {
+            $element = $document->createElementNS($namespace, $name);
+            $element->appendChild($document->createTextNode($value));
+            $root->appendChild($element);
+        }
+
+        return $document->saveXML() ?: throw new UnsupportedInvoiceData('xml_encoding');
     }
 
     public function mapIssue(InvoiceData $invoice, string $operationKey, string $agentKey): string
