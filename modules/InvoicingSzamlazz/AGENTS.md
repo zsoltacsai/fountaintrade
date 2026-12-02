@@ -20,6 +20,12 @@ A jelenlegi Invoicing DTO nem tartalmaz teljesítési dátumot, vevői címrész
 
 ## Napló
 
+### 2026-12-02, Codex, Számlázz PHPUnit mock típusjelölés
+- Készült: eltávolítottam a `createMock()` eredményére tett hibás `@var VatRateResolver` felülírást; a Larastan így a PHPUnit mock metódusait és a resolver-szerződést egyszerre ellenőrizheti.
+- Kipróbálva: `git diff --check` és `php -l modules/InvoicingSzamlazz/tests/SzamlazzProviderTest.php` sikeres PHP 8.6.0-val. A Larastan javítás utáni eredménye még nincs.
+- Következő: a friss #61 CI ellenőrzése.
+
+
 ### 2026-12-02, Codex, Számlázz adapter Larastan/Pint CI-javítás
 - Készült: a DOM XML-mapper típusleírása és védekező típusellenőrzése pontosítva; a VatRateResolver tesztduplái PHPUnit-mockra cserélve; a DOMNodeList callback típusa javítva; a Pint által jelzett import- és try/catch-formázás rendezve. A provider műveletek továbbra is fail-closed állapotúak.
 - Kipróbálva: `git diff --check` és mindkét módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. PHPUnit, Pint és Larastan helyben nem futott; GitHub CI szükséges.

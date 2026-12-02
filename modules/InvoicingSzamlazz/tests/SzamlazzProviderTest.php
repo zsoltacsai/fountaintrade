@@ -66,7 +66,6 @@ final class SzamlazzProviderTest extends TestCase
     public function test_zero_tax_code_fails_closed_without_network_request(): void
     {
         Http::fake();
-        /** @var VatRateResolver $resolver */
         $resolver = $this->createMock(VatRateResolver::class);
         $resolver->expects(self::once())
             ->method('find')
