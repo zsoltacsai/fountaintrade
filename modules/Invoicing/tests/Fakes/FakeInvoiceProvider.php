@@ -8,11 +8,16 @@ use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderPreflight;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 
-final class FakeInvoiceProvider implements InvoiceProvider
+final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderPreflight
 {
+    public static bool $ready = true;
+
+    public static ?InvoiceData $preflightInvoice = null;
+
     public function code(): string
     {
         return 'fake';
@@ -43,6 +48,17 @@ final class FakeInvoiceProvider implements InvoiceProvider
     public function supportsOperation(InvoiceOperation $operation): bool
     {
         return true;
+    }
+
+    public function isLocallyReady(
+        InvoiceData $invoice,
+        InvoiceOperation $operation,
+        ?InvoiceData $original,
+        InvoiceProviderCredentials $credentials,
+    ): bool {
+        self::$preflightInvoice = $invoice;
+
+        return self::$ready;
     }
 
     public function requestModification(

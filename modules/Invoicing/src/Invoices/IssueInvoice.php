@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderPreflight;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
@@ -150,7 +151,7 @@ final readonly class IssueInvoice
             throw InvalidInvoice::providerUnavailable();
         }
 
-        [$reserved, $shouldSend] = DB::transaction(function () use ($invoice, $operationKey, $actorId, $providerCode): array {
+        [$reserved, $shouldSend] = DB::transaction(function () use ($invoice, $operationKey, $actorId, $providerCode, $provider, $credentials, $operation): array {
             $current = Invoice::query()->with('lines')->lockForUpdate()->findOrFail($invoice->id);
             $existingOperation = Invoice::query()->where('operation_key', $operationKey)->first();
 
@@ -197,6 +198,21 @@ final readonly class IssueInvoice
             }
 
             $this->validateVatTreatments($current, $snapshot);
+
+            if (! $provider instanceof InvoiceProviderPreflight) {
+                throw InvalidInvoice::providerUnavailable();
+            }
+
+            $current->forceFill(['seller_snapshot' => (array) $snapshot]);
+
+            if (! $provider->isLocallyReady(
+                $current->load('lines')->toData(),
+                $operation,
+                $original?->load('lines')->toData(),
+                $credentials,
+            )) {
+                throw InvalidInvoice::providerUnavailable();
+            }
 
             $current->forceFill([
                 'status' => InvoiceStatus::Uncertain,

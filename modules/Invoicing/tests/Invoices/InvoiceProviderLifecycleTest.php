@@ -38,6 +38,8 @@ final class InvoiceProviderLifecycleTest extends TestCase
             CarbonImmutable::parse('2026-01-01'),
         ));
         $this->app->instance(VatRateResolver::class, $rates);
+        FakeInvoiceProvider::$ready = true;
+        FakeInvoiceProvider::$preflightInvoice = null;
         config(['invoicing.providers.fake' => FakeInvoiceProvider::class]);
     }
 
@@ -123,5 +125,39 @@ final class InvoiceProviderLifecycleTest extends TestCase
         $this->assertNull($invoice->issue_attempted_at);
         $this->assertNull($invoice->operation_key);
         $this->assertNull($invoice->provider_code);
+    }
+
+    public function test_provider_preflight_rejects_incomplete_adapter_configuration_before_reserving(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload([
+            'invoice_date' => '2026-12-02',
+            'lines' => [[
+                'description' => 'Consulting',
+                'quantity' => '1',
+                'unit_price' => '1000',
+                'vat_rate_bp' => 2700,
+                'vat_rate_code' => 'standard',
+            ]],
+        ]));
+        $invoice = Invoice::withoutTenantScope()->firstOrFail();
+        FakeInvoiceProvider::$ready = false;
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12))])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['invoice']);
+
+        $invoice->refresh();
+        $this->assertSame(InvoiceStatus::Draft, $invoice->status);
+        $this->assertNull($invoice->issue_attempted_at);
+        $this->assertNull($invoice->operation_key);
+        $this->assertNull($invoice->provider_code);
+        $this->assertNull($invoice->seller_snapshot);
+        $this->assertNotNull(FakeInvoiceProvider::$preflightInvoice?->seller);
+        $this->assertSame('Fő utca', FakeInvoiceProvider::$preflightInvoice?->buyerStreet);
+        $this->assertSame('1.', FakeInvoiceProvider::$preflightInvoice?->buyerHouseNumber);
     }
 }

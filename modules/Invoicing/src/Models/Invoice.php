@@ -157,6 +157,8 @@ final class Invoice extends Model
             languageCode: $this->language_code,
             issueAttemptedAt: $this->issue_attempted_at?->toImmutable(),
             invoiceDate: $this->invoice_date?->toImmutable(),
+            buyerStreet: $this->buyer_street,
+            buyerHouseNumber: $this->buyer_house_number,
         );
     }
 }

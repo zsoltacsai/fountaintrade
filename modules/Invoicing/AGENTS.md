@@ -18,6 +18,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - Kiállítás: provider nélkül csak local/testing fejlesztői számozás; aktív provider esetén műveletet előbb `uncertain`-ként foglal, majd külső hívást tranzakción kívül végez. Ismeretlen válasz esetén nincs automatikus újraküldés.
 - Módosító piszkozat kiállított számlához kapcsolható; sztornó piszkozat az eredeti összegek és sorok pontos negatívjával készül, egy eredeti számlához legfeljebb egy sztornó.
 - `Contracts\InvoiceProvider`: szinkron/async issue, enqueue, módosítás, sztornó, bizonytalan művelet lekérdezése, kapcsolatpróba és PDF-lekérés felülete.
+- `Contracts\InvoiceProviderPreflight`: a provider helyi konfigurációját és mappingjeit a művelet-foglalás előtt ellenőrző, külső hálózati hívást nem végző kapu (`isLocallyReady`); hiányzó implementáció vagy nem kész állapot esetén a kiállítás fail-closed.
 - `Contracts\InvoiceProviderRegistry` és `InvoiceProviderSettingsDirectory`: adaptermodul-konfigurációból provider-feloldás, bérlőnként egy aktív provider, provider-kódonkénti titkos hitelesítőadatok. Provider beállítás olvasása: `GET /app/invoicing/provider`; mentés/kiválasztás: `PUT /app/invoicing/provider`.
 - Hitelesítőadat csak a `InvoiceProviderCredentials::secret()` metódussal olvasható; az objektum JSON/debug kimenete maszkolt, szerializálása hibát dob. A provider-választás `invoicing.provider.selected` auditot ír, titok nélkül.
 - Az `invoice-provider` képességet csak adapter-modul deklarálja; az Invoicing mag nem provider.
@@ -47,7 +48,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 ## Nyilvános szerződések
 
 - `Contracts\InvoiceDirectory`: `find(id): ?InvoiceData`, `recent(limit = 20): list<InvoiceData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<InvoiceData>` (zárt időszak, `created_at` szerint); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
-- `Contracts\InvoiceData` (teljesítés/fizetési határidő, fizetési mód, nyelv és külön provider-próba idő), `InvoiceLineData` (mértékegység és explicit ÁFA-kód), `InvoiceProviderResult` (provider kiállítási időpont), `InvoiceStatus` (`Draft`, `Issued`, `Uncertain`), `InvoiceType` (`Normal`, `Modification`, `Storno`), `InvoiceProvider`, `InvoiceProviderRegistry`, `InvoiceProviderSettingsDirectory`, `InvoiceProviderCredentials`.
+- `Contracts\InvoiceData` (teljesítés/fizetési határidő, fizetési mód, nyelv és külön provider-próba idő), `InvoiceLineData` (mértékegység és explicit ÁFA-kód), `InvoiceProviderResult` (provider kiállítási időpont), `InvoiceStatus` (`Draft`, `Issued`, `Uncertain`), `InvoiceType` (`Normal`, `Modification`, `Storno`), `InvoiceProvider`, `InvoiceProviderPreflight`, `InvoiceProviderRegistry`, `InvoiceProviderSettingsDirectory`, `InvoiceProviderCredentials`.
 
 ## Kiadott események
 
@@ -84,6 +85,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - A számlaadat külön tárolja a teljesítés és fizetés határidejét, a fizetési módot, a nyelvet, a sor mértékegységét és explicit országos ÁFA-kódját. Százalék alapján provider-kódot következtetni tilos.
 - A külső küldési próba `issue_attempted_at`; az `issued_at` csak megerősített kiállításkor állhat be. A `InvoiceProviderResult` opcionális szolgáltatói időpontot hoz vissza.
 - A régi vagy hiányos piszkozat provider adapterben továbbra is fail-closed; a jogi számlakiállítás csak a szükséges üzleti mezők és ország-/provider-ÁFA megfeleltetés jelenlétében kapcsolható be.
+- Az adapter `InvoiceProviderPreflight::isLocallyReady()` ellenőrzése az uncertain foglalással azonos tranzakcióban, de minden állapotírás előtt fut; meglévő idempotens művelet visszaadása nem függ új preflight-tól.
 
 ## Nyitott feladatok
 
@@ -91,6 +93,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - Provider-beállítási tároló és választó API elkészült; a szinkron küldés, az async enqueue és az eredmény-visszaírás be van kötve. Az `uncertain` státusz kézi egyeztető gombot kapott; az adapter saját szolgáltatói lekérdezése még nincs kész.
 - Devizás árfolyam és NAV-adatok.
 - A provideres kiállítás a Core `VatRateResolver` alapján validálja az explicit országkódot és kulcsot, a számla dátumával; a piszkozatban a kulcs a korábbi adatkompatibilitás miatt opcionális.
+- A provideres kiállítást az adapter saját `InvoiceProviderPreflight` implementációja csak a kötelező tenant mappingek és dokumentummezők meglétekor engedheti tovább; a jelenlegi adaptereknek ezt még implementálniuk kell.
 - A `vat_rate_code` értékeinek központi, országonként validált adókezelési katalógusa; a szolgáltató-adapter nem következtethet a kódból pusztán az ÁFA százaléka alapján.
 - Számlakibocsátó-adapterek (Számlázz.hu, Billingo) külön modulok; a mag egy aktív kibocsátót enged bérlőnként. A NAV Online Számla API külön `Invoicing.NavReporting` adatszolgáltatási integráció, nem számlakibocsátó.
 - A vevő kiválasztása a Customers szerződésből és a snapshot frissítésének szabálya (jelenleg kézi vevőadatok).
@@ -103,6 +106,12 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - **Architekt:** provider-váltáskor az előző credentials megőrzése most biztosítja a régi számlák olvasását; törlési/rotációs UX és adatmegőrzési idő még tisztázandó.
 
 ## Átadási napló
+
+### 2026-12-02, Codex, provider preflight szerződés
+- Készült: az `InvoiceProviderPreflight` kontraktus és az issue folyamatba illesztése; hiányzó vagy nem kész adapter nem tud uncertain foglalást létrehozni. A preflight a seller snapshotot, számlát, műveletet, eredeti számlát és tenant credentialt kapja.
+- Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres. A `bash scripts/worktree-setup.sh` az `.env` létrehozása után Composer telepítésnél elakadt, mert a Docker socket nem érhető el; PHPUnit és CI nem futott.
+- Nincs kipróbálva: Billingo/Számlázz adapter konkrét readiness mappingje és élő provider.
+- Következő: a célzott Invoicing teszt és CI; a szolgáltató PR-ekben az adaptereknek implementálniuk kell az interface-t a kiállítás engedélyezése előtt.
 
 ### 2026-12-02, Codex, main merge és Invoicing frontend check
 - Készült: az `origin/main` `304aa259e4f335d970ff6028844e479497b51af6` commitja merge-ölve lett; a #56 Invoicing módosítások és a Core feature flag teszt javítása megmaradt. Egyedüli ütközés: `docs/handoff-log.md`, a naplóbejegyzések összevonva.

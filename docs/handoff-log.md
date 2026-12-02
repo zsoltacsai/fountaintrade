@@ -1,3 +1,10 @@
+### 2026-12-02, Codex, Architekt: provider issuance preflight
+- Döntés: provider-specifikus konfiguráció, mapping és kötelező adatok ellenőrzése helyi preflight szerződésen keresztül, az uncertain művelet-foglalás előtt történik; a preflight nem végezhet külső HTTP-hívást. Hiányzó preflight implementáció vagy false eredmény esetén a kiállítás fail-closed marad.
+- Készült: `InvoiceProviderPreflight` Contracts interfész; a kiállítási állapotgép a foglalási tranzakcióban, minden állapotírás előtt hívja. A preflight a teljes számla-snapshotot, műveletet, eredeti számlát és tenant credentialt kapja.
+- Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres. A `bash scripts/worktree-setup.sh` az `.env` létrehozása után Composer telepítésnél elakadt, mert a Docker socket nem érhető el; PHPUnit és CI nem futott.
+- Nincs kipróbálva: a valódi Billingo és Számlázz mapping-előkészítés, élő API.
+- Következő: célzott teszt/CI, majd a két adapter preflight megvalósítása; kiállítás továbbra is letiltott.
+
 ### 2026-12-02, Codex, Invoicing Architekt-review döntés egységesítése
 - Készült: a 8. fejezet közvetlen NAV Online Számla-kibocsátó adapterét eltávolítottam, és a már rögzített Architekt-döntéssel egyezően külön `Invoicing.NavReporting` adatszolgáltatási integrációra cseréltem.
 - Kipróbálva: a módosított tervszakasz és az 1. fejezet 2026-12-01-i Architekt-döntése összevetve; nincs kód- vagy külső API-változás.
