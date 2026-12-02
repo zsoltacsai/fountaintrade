@@ -1,4 +1,9 @@
 # Átadási napló
+### 2026-12-02, Codex, Számlázz közvetlen kiállítási guard sorrendje
+- Készült: a PR #61 CI-je egy tesztet jelzett, mert a letiltott közvetlen `issue()` előbb a mapper validációját futtatta. A `SzamlazzInvoiceProvider::issue()` most azonnal a letiltott művelet hibájával áll le, adatvalidáció és hálózati hívás előtt. Commit: `1f4b093`.
+- Kipróbálva: `php -l modules/InvoicingSzamlazz/src/Providers/SzamlazzInvoiceProvider.php` (PHP 8.6.0) és `git diff --check` sikeres. A #61 előző CI-futása 1317 tesztet sikeresnek, egyet sikertelennek jelzett; a javítás utáni CI eredménye még nincs.
+- Következő: a friss #61 CI eredmény ellenőrzése; a szolgáltató marad fail-closed.
+
 ### 2026-12-02, Codex, Szamlazz static es Pint javitas
 - Keszult: 0db02c0 javitja a mapper tiouskezeleset es a teszt formatum/statisztikai hibait; PR #61-re pusholva.
 - Kiprobalva: git diff --check sikeres; Pint/Larastan/PHPUnit lokalisan nem futott Docker subnet hiba miatt. CI #226 pending.
