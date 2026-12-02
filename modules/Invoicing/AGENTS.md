@@ -123,6 +123,11 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Átadási napló
 
+### 2026-12-02, Codex, PR #65 merge és #64 ág szinkronizálása
+- Készült: a #65 PDF-archiválás retry szelet merge-ölve `ef6af4a`-val; a #64 VAT-snapshot ág szinkronizálva az új mainnel, a közös naplókonfliktusok mindkét oldalának megőrzésével.
+- Kipróbálva: a #65 hat GitHub CI jobja és CI Gate sikeres. A külön B16 local CI a Docker subnet-pool kimerülésén állt meg, a teszt/statisztikai lépések nem indultak. A szinkronizált #64 munkafán `git diff --check` és az érintett PHP-fájlok `php -l` sikeres.
+- Következő: a #64 friss CI ellenőrzése és hibajavítása.
+
 ### 2026-12-02, Codex, VAT snapshot statikus típusok és modulfal
 - Készült: a prepared számlasor PHPDoc-ja tartalmazza a `vat_treatment` mezőt; a snapshot teszt `VatRateResolver` contract mockot használ Core seeder közvetlen hívása helyett.
 - Kipróbálva: `git diff --check` és két érintett PHP-fájl `php -l` sikeres; teljes teszt/static még hátra van.
