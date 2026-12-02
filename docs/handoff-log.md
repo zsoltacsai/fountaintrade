@@ -1,3 +1,9 @@
+### 2026-12-02, Codex, Billingo frontend Pint javítása
+- Készült: a PR #62 CI `46875717169`, frontend job `143446481757` alapján a `Settings.vue` formázása javítva.
+- Kipróbálva: CI-ban a frontend build és lint sikeres volt; a `vp check` kizárólag ennél az egy fájlnál jelzett formázási hibát. A helyi `npm run check -- --fix`, utána `npm run check`, valamint `git diff --check` sikeres.
+- Korlát: helyi `npm run build` és `npm run types:check` nem futott végig, mert a worktree-ben nincs Composer `vendor` és Wayfinder generált fájl. A Docker PHP 8.5 teljes CI a commit után fut.
+- Következő: push, majd az új CI eredmény ellenőrzése.
+
 ### 2026-12-02, Codex, Billingo PR main-konflikt feloldása
 - Készült: a PR #62 docs/handoff-log.md konfliktusát a branch és a main naplóbejegyzéseinek megtartásával oldottam fel; a main NAV-reporting döntésének terv- és Invoicing modulmódosításai is bekerültek.
 - Kipróbálva: git merge-tree origin/main origin/feature/invoicing-billingo-config-api a konfliktust kizárólag a handoff naplóra jelezte; git diff --check sikeres.

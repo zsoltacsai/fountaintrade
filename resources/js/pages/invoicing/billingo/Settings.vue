@@ -74,7 +74,11 @@ const saveMapping = (): void => {
     mappingForm.post('/app/invoicing/billingo/vat-mappings', {
         preserveScroll: true,
         onSuccess: () => {
-            mappingForm.reset('vat_rate_code', 'rate_basis_points', 'billingo_vat_code');
+            mappingForm.reset(
+                'vat_rate_code',
+                'rate_basis_points',
+                'billingo_vat_code',
+            );
             refreshSettings();
         },
     });
@@ -95,10 +99,13 @@ const savePartner = (): void => {
         return;
     }
 
-    partnerForm.put(`/app/invoicing/billingo/partners/${selectedInvoiceId.value}`, {
-        preserveScroll: true,
-        onSuccess: refreshSettings,
-    });
+    partnerForm.put(
+        `/app/invoicing/billingo/partners/${selectedInvoiceId.value}`,
+        {
+            preserveScroll: true,
+            onSuccess: refreshSettings,
+        },
+    );
 };
 
 const deletePartner = (): void => {
@@ -106,10 +113,13 @@ const deletePartner = (): void => {
         return;
     }
 
-    router.delete(`/app/invoicing/billingo/partners/${selectedInvoiceId.value}`, {
-        preserveScroll: true,
-        onSuccess: refreshSettings,
-    });
+    router.delete(
+        `/app/invoicing/billingo/partners/${selectedInvoiceId.value}`,
+        {
+            preserveScroll: true,
+            onSuccess: refreshSettings,
+        },
+    );
 };
 </script>
 
@@ -131,7 +141,9 @@ const deletePartner = (): void => {
             </h2>
             <div class="grid gap-2">
                 <Label for="billingo-invoice-block">
-                    {{ t('invoicing-billingo::billingo.settings.invoice_block') }}
+                    {{
+                        t('invoicing-billingo::billingo.settings.invoice_block')
+                    }}
                 </Label>
                 <Input
                     id="billingo-invoice-block"
@@ -143,7 +155,9 @@ const deletePartner = (): void => {
             </div>
             <div class="grid gap-2">
                 <Label for="billingo-bank-account">
-                    {{ t('invoicing-billingo::billingo.settings.bank_account') }}
+                    {{
+                        t('invoicing-billingo::billingo.settings.bank_account')
+                    }}
                 </Label>
                 <Input
                     id="billingo-bank-account"
@@ -151,9 +165,15 @@ const deletePartner = (): void => {
                     required
                     inputmode="numeric"
                 />
-                <InputError :message="settingsForm.errors.seller_bank_account_id" />
+                <InputError
+                    :message="settingsForm.errors.seller_bank_account_id"
+                />
             </div>
-            <Button class="w-fit" type="submit" :disabled="settingsForm.processing">
+            <Button
+                class="w-fit"
+                type="submit"
+                :disabled="settingsForm.processing"
+            >
                 {{ t('invoicing-billingo::billingo.save') }}
             </Button>
         </form>
@@ -169,7 +189,8 @@ const deletePartner = (): void => {
                     class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3"
                 >
                     <span class="text-sm">
-                        {{ mapping.vat_rate_code }} · {{ mapping.rate_basis_points }} bp →
+                        {{ mapping.vat_rate_code }} ·
+                        {{ mapping.rate_basis_points }} bp →
                         {{ mapping.billingo_vat_code }}
                     </span>
                     <Button
@@ -184,10 +205,15 @@ const deletePartner = (): void => {
             <p v-else class="text-sm text-muted-foreground">
                 {{ t('invoicing-billingo::billingo.vat.empty') }}
             </p>
-            <form class="grid gap-4 sm:grid-cols-3" @submit.prevent="saveMapping">
+            <form
+                class="grid gap-4 sm:grid-cols-3"
+                @submit.prevent="saveMapping"
+            >
                 <div class="grid gap-2">
                     <Label for="billingo-canonical-vat">
-                        {{ t('invoicing-billingo::billingo.vat.canonical_code') }}
+                        {{
+                            t('invoicing-billingo::billingo.vat.canonical_code')
+                        }}
                     </Label>
                     <Input
                         id="billingo-canonical-vat"
@@ -198,7 +224,11 @@ const deletePartner = (): void => {
                 </div>
                 <div class="grid gap-2">
                     <Label for="billingo-rate-bp">
-                        {{ t('invoicing-billingo::billingo.vat.rate_basis_points') }}
+                        {{
+                            t(
+                                'invoicing-billingo::billingo.vat.rate_basis_points',
+                            )
+                        }}
                     </Label>
                     <Input
                         id="billingo-rate-bp"
@@ -208,20 +238,30 @@ const deletePartner = (): void => {
                         max="10000"
                         required
                     />
-                    <InputError :message="mappingForm.errors.rate_basis_points" />
+                    <InputError
+                        :message="mappingForm.errors.rate_basis_points"
+                    />
                 </div>
                 <div class="grid gap-2">
                     <Label for="billingo-provider-vat">
-                        {{ t('invoicing-billingo::billingo.vat.provider_code') }}
+                        {{
+                            t('invoicing-billingo::billingo.vat.provider_code')
+                        }}
                     </Label>
                     <Input
                         id="billingo-provider-vat"
                         v-model="mappingForm.billingo_vat_code"
                         required
                     />
-                    <InputError :message="mappingForm.errors.billingo_vat_code" />
+                    <InputError
+                        :message="mappingForm.errors.billingo_vat_code"
+                    />
                 </div>
-                <Button class="w-fit" type="submit" :disabled="mappingForm.processing">
+                <Button
+                    class="w-fit"
+                    type="submit"
+                    :disabled="mappingForm.processing"
+                >
                     {{ t('invoicing-billingo::billingo.save') }}
                 </Button>
             </form>
@@ -261,7 +301,11 @@ const deletePartner = (): void => {
                 </div>
                 <div class="grid gap-2">
                     <Label for="billingo-partner-id">
-                        {{ t('invoicing-billingo::billingo.partner.provider_id') }}
+                        {{
+                            t(
+                                'invoicing-billingo::billingo.partner.provider_id',
+                            )
+                        }}
                     </Label>
                     <Input
                         id="billingo-partner-id"
@@ -274,7 +318,9 @@ const deletePartner = (): void => {
                 <div class="flex flex-wrap gap-2 sm:col-span-2">
                     <Button
                         type="submit"
-                        :disabled="partnerForm.processing || selectedInvoiceId === null"
+                        :disabled="
+                            partnerForm.processing || selectedInvoiceId === null
+                        "
                     >
                         {{ t('invoicing-billingo::billingo.save') }}
                     </Button>

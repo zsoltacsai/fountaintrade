@@ -11,3 +11,4 @@
 - NAV státusz lekérése csak egy ellenőrzött státuszkódot ad vissza, nem továbbítja a teljes provider payloadot.
 - A módosító és sztornó bizonylat az eredeti számla meglévő provider-azonosítóját használja; ellenőrzi a számlaeredet/provider egyezését, és hiányzó vagy más providerhez tartozó referenciánál fail-closed.
 - Az operation key alapján megtalált dokumentum csak akkor zárja le a bizonytalan műveletet, ha a dokumentum típusa megfelel az eredeti számlának.
+- A Billingo beállítási oldal egységes Vite+ formázást kapott.

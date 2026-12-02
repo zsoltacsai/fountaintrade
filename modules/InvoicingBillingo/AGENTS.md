@@ -38,6 +38,12 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 
 ## Átadási napló
 
+### 2026-12-02, Codex, Billingo beállítási oldal Pint javítása
+- Készült: a CI `46875717169`, frontend job `143446481757` pontos hibája alapján a `Settings.vue` formázási eltérései javítva.
+- Kipróbálva: `npm run check -- --fix` és az ezt követő `npm run check` sikeres; CI build és lint lépése sikeres volt, ezt követően csak a `vp check` bukott a formázási hibán. PHPUnit és külső Billingo API nem érintett.
+- Következő: a friss commit teljes CI-jának ellenőrzése.
+
+
 ### 2026-12-02, Codex, PR #62 main-konflikt feloldása
 - Készült: a main ág naplóütközése feloldva az összes handoff-bejegyzés megtartásával; a Billingo issue/módosítás/sztornó továbbra is fail-closed.
 - Kipróbálva: konfliktusjelölők eltávolítva, git diff --check sikeres.
