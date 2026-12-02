@@ -65,11 +65,6 @@ final readonly class SzamlazzInvoiceProvider implements InvoiceProvider
     public function reconcile(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
         $number = $invoice->invoiceNumber ?? $invoice->providerInvoiceId;
-
-        if ($number === null || $number === '') {
-            return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'missing_provider_reference');
-        }
-
         $response = $this->client->send('action-szamla_agent_xml', $this->mapper->mapReconcile($number, $operationKey, $this->agentKey($credentials)));
         $this->client->assertSuccessful($response);
 

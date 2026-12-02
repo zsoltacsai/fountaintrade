@@ -10,11 +10,13 @@ use FountainTrade\InvoicingSzamlazz\Exceptions\UnsupportedInvoiceData;
 
 final class AgentXmlMapper
 {
-    public function mapReconcile(string $invoiceNumber, string $operationKey, string $agentKey): string
+    public function mapReconcile(?string $invoiceNumber, string $operationKey, string $agentKey): string
     {
+        $header = $invoiceNumber === null ? [] : ['szamlaszam' => $invoiceNumber];
+
         return $this->document('xmlszamla', [
             'beallitasok' => ['szamlaagentkulcs' => $agentKey, 'valaszVerzio' => '2', 'szamlaKulsoAzon' => $operationKey],
-            'fejlec' => ['szamlaszam' => $invoiceNumber],
+            'fejlec' => $header,
         ]);
     }
 

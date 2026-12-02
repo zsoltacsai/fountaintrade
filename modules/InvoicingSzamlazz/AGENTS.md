@@ -10,6 +10,11 @@ A jelenlegi Invoicing DTO nem tartalmaz teljesítési dátumot, vevői címrész
 
 ## Napló
 
+### 2026-12-02, Codex, uncertain-egyeztetés és csomagfüggőség
+- Készült: a reconciler számlaszám nélkül is az operation key alapján kérdez le; a Composer-csomag explicit Invoicing-függőséget kapott.
+- Kipróbálva: `git diff --check`; Docker/PHP-teszt nem futott.
+- Következő: a külön PR Docker CI-ját megvárni; issue-küldés csak az üzleti DTO teljessége után oldható fel.
+
 ### 2026-12-02, Codex, Számlázz.hu Agent adapter
 - Készült: provider modul, Agent XML/multipart kliens, lekérdezési/PDF út, fail-closed issue/módosítás/sztornó, maszkolt hitelesítő adat és válasz-ellenőrzés.
 - Kipróbálva: `docker compose run --rm test php artisan test modules/InvoicingSzamlazz/tests/SzamlazzProviderTest.php` — 5 teszt, 11 assertion; Pint és PHPStan/phpat zöld; teljes CI még fut.

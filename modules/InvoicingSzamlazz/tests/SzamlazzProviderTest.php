@@ -27,6 +27,19 @@ final class SzamlazzProviderTest extends TestCase
         Http::assertSent(fn ($request): bool => str_contains($request->body(), 'action-szamla_agent_xml') && str_contains($request->body(), 'V-1') && str_contains($request->body(), 'operation-123'));
     }
 
+    public function test_uncertain_reconciliation_uses_the_external_operation_key_before_invoice_number_is_known(): void
+    {
+        Http::fake(['www.szamlazz.hu/*' => Http::response('<valasz><sikeres>true</sikeres><szamlaszam>V-2</szamlaszam></valasz>')]);
+        $provider = app(SzamlazzInvoiceProvider::class);
+        $invoice = new InvoiceData(2, 1, InvoiceStatus::Uncertain, 'Buyer', '123', 'HU', '1000', 'Budapest', 'Main 1', 'HUF', 100, 27, 127, null, null, now()->toImmutable(), now()->toImmutable(), []);
+
+        $result = $provider->reconcile($invoice, $this->credentials(), 'operation-456');
+
+        self::assertSame(InvoiceStatus::Issued, $result->status);
+        self::assertSame('V-2', $result->invoiceNumber);
+        Http::assertSent(fn ($request): bool => str_contains($request->body(), 'szamlaKulsoAzon') && str_contains($request->body(), 'operation-456'));
+    }
+
     public function test_issue_fails_closed_before_network_when_core_does_not_supply_required_agent_fields(): void
     {
         Http::fake();
