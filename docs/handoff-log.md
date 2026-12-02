@@ -1,3 +1,87 @@
+### 2026-12-02, Codex, Számlázz hivatalos reconciliation XML
+- Készült: a reconcile parser most a hivatalos `szamla/alap` választ kezeli, a normál/helyesbítő/sztornó dokumentumtípus egyezését és az ISO számladátumot ellenőrzi. Csak egyező típusú, érvényes dátumú számla zárható `Issued` státuszba; eltérő vagy hibás válasz `Uncertain` marad. A két teszt notice-t adó üres PHPUnit mock stubra váltott.
+- Kipróbálva: PHP 8.5 Dockerben Pint 2 fájlon sikeres; célzott PHPUnit 15 teszt / 57 assertion zöld notice nélkül; célzott Larastan 0 hiba; `php -l` és `git diff --check` sikeres. Nincs élő provider API-hívás.
+- Következő: a friss javítás pusholása PR #61-re, majd az új teljes CI megvárása; issuance capability továbbra is fail-closed.
+
+### 2026-12-02, Codex, #61 main-szinkron és provider invoice date
+- Készült: a PR #61 ágba beolvasztottam az aktuális `main` változásait; a handoffnapló ütközésénél mindkét ág bejegyzéseit megtartottam. Az új provider contract mező a szolgáltató által megerősített számladátumot menti szinkron és aszinkron sikeres kiállításnál.
+- Kipróbálva: Pint 5 érintett PHP-fájlra sikeres PHP 8.5 Dockerben; mind az 5 `php -l` sikeres; `git diff --cached --check` sikeres. PHPUnit és teljes CI még nem futott.
+- Következő: a merge commit pusholása, majd PR #61 friss CI-jának ellenőrzése; a szolgáltatói kiállítás továbbra is fail-closed.
+
+### 2026-12-02, Codex, Számlázz mapper Pint CI-javítás
+- Készült: a PR #61 friss lint naplója az `AgentXmlMapper.php` egy Pint-hibáját jelezte; a Dockerben futtatott Pint több formázási eltérést rendezett a konstruktoron, tagadó operátorokon, `match` kifejezéseken és `return` előtti sorokon. A mapper üzleti logikája nem változott, a szolgáltatói műveletek fail-closed állapotban maradtak.
+- Kipróbálva: PHP 8.5 Docker-konténerben a célzott `pint --test` és `php -l` sikeres; `git diff --check` sikeres. PHPUnit és teljes CI nem futott.
+- Következő: a friss #61 CI-ja; siker esetén a kötelező `CI Gate` megvárása.
+
+### 2026-12-02, Codex, #61 Pint CI-jelzések javítása
+- Készült: a #61 `lint` workflow hibalogja két Pint eltérést jelzett: az XML mapper konstruktorának kapcsos zárójelét és a Számlázz provider teszt tagadó függvényhívásának szóközét. Mindkettő javítva; a module changelog és napló frissítve.
+- Kipróbálva: `php -l` mindkét módosított PHP-fájlon és `git diff --check` sikeres; Pint és teljes CI csak a push utáni GitHub-futásban lesz megerősítve.
+- Következő: commit/push a #61 ágra, majd a CI Gate megvárása; a #68 B16-konténer eredménye a B16-hozzáférés helyreállásáig nem ellenőrizhető.
+
+### 2026-12-02, Codex, Invoicing preflight merge és #61 kiállítási kapu
+- Készült: a PR #66 `6f397a2` headje mind a hét ellenőrzéssel, köztük a `CI Gate`-tel zölden merge-elve; a #61 `issue()` közvetlen hálózati útját fail-closed guard zárja le, az ehhez tartozó regressziós teszt nem enged HTTP-kérést. A #61 ágba a friss `main` (`46584e0`) merge-elve; csak a handoffnapló ütközött, mindkét oldal bejegyzései megmaradtak.
+- Kipróbálva: `php -l` a közvetlen issue-fájlon és teszten, `git diff --check`; a #66 teljes CI 7/7 zöld. A #61 `d151091` fején nem volt workflow, ezért a frissített ágon új CI szükséges.
+- Következő: a friss #61 push CI-ja; siker esetén adapter szerződés/preflight lezárása, addig kiállítás és kiválasztás kikapcsolva.
+
+### 2026-12-02, Codex, Számlázz közvetlen kiállítási regresszió lezárása
+- Készült: a PR #61 friss `issue()` útja ismét külső Agent XML hívást végezhetett, noha a provider capability és a preflight nincs engedélyezve. A közvetlen kiállítás fail-closed guardot kapott; a hálózati kiállítást feltételező tesztek helyett a tiltást és a nulla HTTP-kérést ellenőrizzük. A mapper XML/XSD tesztek külön megmaradtak.
+- Kipróbálva: `php -l` mindkét módosított PHP-fájlon és `git diff --check` sikeres PHP 8.6.0-val. PHPUnit/Pint/Larastan nem futott; a friss #61 SHA-n még nincs GitHub workflow.
+- Következő: a #61 teljes CI friss SHA-n; kiállítás engedélyezése csak teljes preflight, contract és CI után.
+
+### 2026-12-02, Codex, #61 PR reviewable állapot és CI indítás
+- Készült: a PR #61 reviewable állapotba került, a leírás frissült a `f383c3869d381dd815f91b33abf4477f3d36498a` fejre és a korábbi CI pontos eredményére.
+- Kipróbálva: a GitHub nem indított új workflow-t a draft PR-re pusholt `5b11f14` és `f383c38` commitokra; a korábbi, `92250164` SHA CI-ja lezárult, a lint kivételével zöld.
+- Következő: a reviewable PR-re új commitot pusholni, hogy a legfrissebb SHA-t a kötelező teljes CI ellenőrizze; #66 kapuja is vár.
+
+### 2026-12-02, Codex, Számlázz CI második Pint-kör
+- Készült: a `92250164` commit CI Pint logja két megmaradt hibát mutatott: üres konstruktor `braces_position`, és használatlan `InvoiceType` import. A javítás a `5b11f140d2ea376e6cd41a05afe08fcfa5719e9b` commitban fent van.
+- Kipróbálva: `92250164` SHA-n a teljes PHPUnit, `deploy` és `compat` zöld; Pint és CI Gate piros. A `5b11f14` commiton még nem jelent meg workflow ellenőrzés.
+- Következő: a friss SHA teljes CI-ja, utána a #66 teszt/static újbóli eredménye; merge csak minden kötelező ellenőrzés zöld állapotában.
+
+### 2026-12-02, Codex, Számlázz Pint ellenőrzés második köre
+- Készült: a PR #61 friss lintje megerősítette a korábbi két szabályt, de az üres konstruktor maradt; a `no_unused_import` a már nem használt `InvoiceType` importot jelezte. Ezeket a Pint kimenetnek megfelelően igazítottam.
+- Kipróbálva: Pintet CI futtatott, az első javító commit után 827 fájlból 2 hiba maradt (`braces_position`, `no_unused_import`). A teszt, deploy és compat job zöld. A második javítás után teljes lint és statikus ellenőrzés még nincs.
+- Következő: a második javító commit pusha, a friss #61 CI ellenőrzése és a #66 teszt/static eredmény tisztázása; merge csak teljes CI Gate után.
+
+### 2026-12-02, Codex, Számlázz Pint lint javítás
+- Készült: a PR #61 lint logjában jelzett két Pint-formázást javítottam az XML mapper konstruktorában és a provider tesztek tagadó függvényhívásainál.
+- Kipróbálva: `git diff --check` és mindkét módosított fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. Pintet, PHPUnitot és Docker CI-t még nem futtattam; a push utáni GitHub CI szükséges.
+- Következő: a javítást pusholni, majd a #61 teljes CI-ját és a #66 kötelező CI-ját megvárni; provider capability továbbra is kikapcsolva.
+
+### 2026-12-02, Codex, #62 Billingo konfiguráció merge és #61 main-szinkron
+- Készült: a #62 Billingo tenant konfigurációs API merge-elve; a friss `main` rámerge-elve a #61 adapterágra, a kézi konfliktusfeloldás minden közös átadási naplóbejegyzést megőrzött.
+- Kipróbálva: a #62 hét ellenőrzése és kötelező `CI Gate` zöld; az összevont PHP fájlok `php -l` és `git diff --cached --check` sikeres. A #61 friss teljes CI push után fut.
+- Következő: a szinkron merge pusholása, majd a #61 friss teljes CI és a #66 preflight CI eredményének követése.
+
+### 2026-12-02, Codex, Számlázz issue-válasz feldolgozás előkészítése
+- Készült: adapter-szintű issue útvonal kezeli a Core által előre bizonytalanná foglalt normál számlát, ellenőrzi az operation key formátumát, XML-ben küldi az issue payloadot, és csak igazolt `sikeres=true` + számlaszám esetén ad Issued eredményt. Ismeretlen vagy negatív válasz Uncertain marad. Provider capability, módosítás/sztornó és kiválasztás továbbra is letiltva.
+- Kipróbálva: `php -l` mindkét módosított PHP-fájlon és `git diff --check` sikeres PHP 8.6.0-val. PHPUnit, Pint és Larastan nem futott: vendor nincs, a Docker socket nem hozzáférhető. Nincs élő számlázói API-hívás.
+- Következő: a friss CI-val ellenőrizni a válaszkezelést és XSD-t; preflight-integráció és teljes tesztzöldség előtt provider nem választható.
+
+### 2026-12-02, Codex, Számlázz CI TypeError javítása
+- Készült: a PR #61 tests job 143606289451 két hibájában a `VatRateData` konstruktor a kötelező `VatTreatment` paramétert kapja a kezdődátum előtt; a teszt fixture-ök `VatTreatment::Standard` értékkel frissültek.
+- Kipróbálva: `php -l modules/InvoicingSzamlazz/tests/SzamlazzProviderTest.php` és `git diff --check` sikeres PHP 8.6.0-val. A PHPUnit és Pint még nem futott a helyi Docker/vendor hiánya miatt.
+- Következő: a javítást PR #61-re pusholni, majd a teljes friss CI-t ellenőrizni; a provider továbbra fail-closed.
+
+### 2026-12-02, Codex, Core VAT treatment merge a #61 adapterágba
+- Készült: a merge-elt #64 explicit VAT-treatment katalógus, számlasor snapshot és issue guard bekerült a Számlázz adapterágba; a naplóütközés mindkét oldalának bejegyzései megmaradtak.
+- Kipróbálva: `git diff --cached --check` és az összes módosult PHP-fájl `php -l` ellenőrzése sikeres; a friss Docker CI push után fut.
+- Következő: a friss #61 lint/static/tests/compat eredmény ellenőrzése; provider marad fail-closed.
+
+### 2026-12-02, Codex, #61 Számlázz PHPUnit CI-hibák
+- Készült: a tesztek a tényleges fail-closed issue viselkedést, a zero VAT-kód lookup nélküli elutasítását és a két mapper-validációs resolver-hívást rögzítik.
+- Kipróbálva: `git diff --check` és `php -l modules/InvoicingSzamlazz/tests/SzamlazzProviderTest.php` sikeres; a PHPUnit nem futott helyben Docker socket jogosultság miatt.
+- Következő: push utáni GitHub CI ellenőrzése; számlakiállító művelet továbbra sem engedélyezett.
+
+### 2026-12-02, Codex, Számlázz PHPUnit mock típusjelölés
+- Készült: eltávolítottam a `createMock()` eredményére tett hibás `@var VatRateResolver` felülírást; a Larastan így a PHPUnit mock metódusait és a resolver-szerződést egyszerre ellenőrizheti.
+- Kipróbálva: `git diff --check` és `php -l modules/InvoicingSzamlazz/tests/SzamlazzProviderTest.php` sikeres PHP 8.6.0-val. A Larastan javítás utáni eredménye még nincs.
+- Következő: a friss #61 CI ellenőrzése.
+
+### 2026-12-02, Codex, Számlázz adapter Larastan/Pint CI-javítás
+- Készült: a DOM XML-mapper típusleírása és védekező típusellenőrzése pontosítva; a VatRateResolver tesztduplái PHPUnit-mockra cserélve; a DOMNodeList callback típusa javítva; a Pint által jelzett import- és try/catch-formázás rendezve. A provider műveletek továbbra is fail-closed állapotúak.
+- Kipróbálva: `git diff --check` és mindkét módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. PHPUnit, Pint és Larastan helyben nem futott; GitHub CI szükséges.
+- Következő: a friss #61 CI eredményének ellenőrzése.
 ### 2026-12-02, Codex, provider által igazolt számladátum szerződés
 - Készült: az `InvoiceProviderResult` opcionális `invoiceDate` mezőt kapott; a szinkron issue és az aszinkron eredményrögzítő sikeres, teljes provider-eredménynél menti a ténylegesen visszaadott dátumot. Bizonytalan/hiányos eredmény nem módosítja a korábban rögzített dátumot. Regressziós teszt lefedi az aszinkron rögzítést és a szinkron issue választ.
 - Kipróbálva: az öt módosított PHP-fájl `php -l` és `git diff --check` sikeres PHP 8.6 alatt. PHPUnit/Pint/Larastan nem futott: a helyi Docker démon socketje elérhető, de a felhasználó nem jogosult rá; `docker ps` permission denied. Éles provider-hívás nem történt.
@@ -110,6 +194,33 @@
 - Következő: a CI eredmény javításai, majd konfigurációs UI/API és a Billingo request-mezők, egyeztetés és PDF-archiválás integrációja.
 
 # Átadási napló
+
+### 2026-12-02, Codex, #61 Számlázz Pint javítás
+- Készült: a constructor nyitó kapcsos zárójele a Pint Laravel preset szerinti külön sorra került; az üres `DOMDocument` példányokból eltávolítottam a zárójeleket.
+- Kipróbálva: `git diff --check` és mindkét módosított PHP-fájl `php -l` ellenőrzése sikeres; a CI Pint két stílushibát jelzett.
+- Következő: a helyi ellenőrzések után commit/push és friss CI a #61 ágon.
+
+### 2026-12-02, Codex, Számlázz Agent lekérdezési XML és XSD
+- Készült: a hivatalos XSD-dokumentáció ellenőrzése feltárta, hogy az uncertain XML-lekérdezés hibás `<beallitasok>` gyereket és a query sémában nem definiált `valaszVerzio` mezőt küldött. A PDF-lekérdezés szintén hibás gyökérelemet és struktúrát használt. Mindkét mapper javítva; az issue marad tiltva. Hozzáadtam a hivatalos query, PDF-query és issue XSD snapshotokat, valamint a három mapper-kimenet lokális XSD-validáló tesztjeit.
+- Kipróbálva: `git diff --check` és két módosított PHP-fájl `php -l` sikeres. PHPUnit/Pint/Larastan nem futott, mert a worktree-ben nincs vendor és helyi Docker daemon nincs elérhető.
+- Következő: PR #61 CI-jával ellenőrizni az XSD-validálást és a teljes PHP/static teszteket; live API-kérés nincs.
+
+### 2026-12-02, Codex, Számlázz közvetlen kiállítási guard sorrendje
+- Készült: a PR #61 CI-je egy tesztet jelzett, mert a letiltott közvetlen `issue()` előbb a mapper validációját futtatta. A `SzamlazzInvoiceProvider::issue()` most azonnal a letiltott művelet hibájával áll le, adatvalidáció és hálózati hívás előtt. Commit: `1f4b093`.
+- Kipróbálva: `php -l modules/InvoicingSzamlazz/src/Providers/SzamlazzInvoiceProvider.php` (PHP 8.6.0) és `git diff --check` sikeres. A #61 előző CI-futása 1317 tesztet sikeresnek, egyet sikertelennek jelzett; a javítás utáni CI eredménye még nincs.
+- Következő: a friss #61 CI eredmény ellenőrzése; a szolgáltató marad fail-closed.
+
+### 2026-12-02, Codex, Szamlazz static es Pint javitas
+- Keszult: 0db02c0 javitja a mapper tiouskezeleset es a teszt formatum/statisztikai hibait; PR #61-re pusholva.
+- Kiprobalva: git diff --check sikeres; Pint/Larastan/PHPUnit lokalisan nem futott Docker subnet hiba miatt. CI #226 pending.
+- Kovetkezo: CI eredmeny ellenorzese; provider tovabbra fail-closed.
+
+
+### 2026-12-02, Codex, Szamlazz issue/reconcile adapter szelet
+- Keszult: DOM-alapu issue XML mapper, operation-key azonosito es HU VAT explicit rate-code/bps allowlist; uncertain reconcile XML query kulcs alapjan, automatikus ujrakuldes nelkul; modositas/sztorno tovabbra tiltva.
+- Kiprobalva: git diff --check; host php -l 8.4.25-on, csak reszleges syntax check; hivatalos Agent XML es query XSD leirasok atnezve.
+- Nem futott: PHPUnit, Pint, relevans Docker CI (address pool kimerult); fixture XSD validacio es live API.
+- Kovetkezo: PHP 8.5 Docker CI zold ellenorzese; addig provider selectability es supportsOperation fail-closed.
 
 ### 2026-12-02, Codex, #66 Pint stílushiba
 - Készült: eltávolítottam a `InvoiceProviderLifecycleTest` két metódusa közötti fölösleges üres sort; a GitHub lint naplója ezt az egyetlen Pint hibát jelezte a 822 fájlból.
@@ -1283,6 +1394,14 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Készült: a #56 PR static CI hibái után a kérésnormalizáló megtartja az elhagyott mezők hiányát, így a módosító számla az eredeti üzleti dátumokat örökli. Javultak a PHPStan input-shape típusok, és az Invoicing teszt Core seeder helyett Core `VatRateResolver` szerződést mockol.
 - Kipróbálva: `php -l` az érintett PHP fájlokon és `git diff --check` sikeres. A #55 összes ellenőrzése zöld; a #56 új `cf601c7` és a #57 `71f35ce` CI-ja még pending. A B16 pontos SHA `2b815a05b805b509d662be562b67b1f81fde0cf8` checkout igazolva, de CI-kimenet és exit code nincs: a napló `composer validate` kezdeténél állt; későbbi csak olvasási vizsgálat Compose újralétrehozást jelzett, ezért további parancsokat nem futtattunk.
 - Nyitott: a #54 Billingo PR régi tesztfutása a Core táblázat-teszteken bukott; #57 merge és friss CI után kell újraellenőrizni. A #54/#56/#57 PR-ek a #55 merge miatt main-alap frissítést és új CI-t igényelnek. Számlakiállítás, módosítás és sztornó változatlanul fail-closed; provider ÁFA-kezelési mapping és tenant partner-/blokk-konfiguráció még nincs teljesen lezárva.
+- Következő: a #56 és #57 ágat mainre hozni, a konfliktusokat naplóadat-vesztés nélkül rendezni, megvárni a zöld CI-t; utána #54/#56/#57 merge-biztonságot újraellenőrizni és befejezni.### 2026-12-02, Codex, Szamlazz CI Pint whitespace javitas
+- Keszult: az `AgentXmlMapper` negy `! ` operator spacing hibaja javitva `!` alakra. A `SzamlazzProviderTest.php` jelenlegi `new` kifejezesei mind argumentumlistat tartalmaznak, beleertve az ures `new \\DOMDocument()` hivasokat; a `new_with_parentheses` CI jelzes helyi forrasban nem reprodukalhato, ezen nem tortent modositas.
+- Kiprobalva: `php -l` mindket fajlon; `git diff --check`. Pint nem futott: Docker daemon subnet pool hibaja; helyi Pint binaris/vendor/bin/pint nem erheto el.
+- Kovetkezo: push utani CI Pint eredmenye tisztazza a `new_with_parentheses` jelzest.
+### 2026-12-02, Codex, Szamlazz issue fail-closed sorrend
+- Keszult: a provider `issue()` azonnal a `provider_issue_disabled_until_ci_and_xsd_fixture_pass` hibaval leall; a mapper validacio es HTTP elott. A provider tovabbra sem tamogatott.
+- Kiprobalva: `php -l` a provider fajlon es `git diff --check` sikeres. A fokusz PHPUnit nem indult el: Docker compose halozatot nem tudott letrehozni (`all predefined address pools have been fully subnetted`).
+- Kovetkezo: push utani CI a fokusz tesztet es teljes tesztkeszletet ellenorizze; nincs szamlazz.hu API-hivas.
 - Következő: a #56 és #57 ágat mainre hozni, a konfliktusokat naplóadat-vesztés nélkül rendezni, megvárni a zöld CI-t; utána #54/#56/#57 merge-biztonságot újraellenőrizni és befejezni.
 ### 2026-12-02, Codex, Billingo settings API
 - Készült: a #60 mapping persistence fölé külön `feature/invoicing-billingo-config-api` branch-en tenant settings GET/PUT API `invoicing.invoices.manage` jogosultsággal, provider ID validációval, valamint unauthorized/tenant izoláció tesztekkel. Partner/VAT CRUD még nyitott.

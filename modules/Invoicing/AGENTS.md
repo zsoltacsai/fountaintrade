@@ -1,3 +1,13 @@
+### 2026-12-02, Codex, Számlázz reconcile válaszfeldolgozás
+- Készült: a hivatalos sikeres XML válasz `szamla/alap` mezői alapján történik a bizonylatszám, típus és provider által igazolt keltezés feldolgozása; típuseltérés és érvénytelen dátum nem zárja le a műveletet.
+- Kipróbálva: PHP 8.5 Dockerben Pint sikeres; a célzott 15 teszt/57 assertion és a célzott Larastan zöld; élő API nincs.
+- Következő: friss PR #61 teljes CI; a Számlázz issue capability továbbra is kikapcsolt.
+
+### 2026-12-02, Codex, provider által igazolt számladátum integrálása
+- Készült: a `main`-ből érkező `InvoiceProviderResult::invoiceDate` mező és szinkron/asenkron persistálás integrálva a Számlázz adapterágba; a naplóütközés mindkét ágának tartalma megmaradt.
+- Kipróbálva: Pint és PHP 8.5 szintaxisellenőrzés az öt érintett PHP-fájlon sikeres; PHPUnit és teljes CI még nincs.
+- Következő: friss PR #61 CI; provider capability továbbra is kikapcsolva.
+
 ### 2026-12-02, Codex, #62 merge és #66 main-szinkron
 - Készült: a tenant-scoped Billingo konfigurációs API a #62 PR-rel bekerült a main ágba; a friss main integrálva a #66 preflight worktree-be, a közös naplóbejegyzések adatvesztés nélkül egyesítve.
 - Kipróbálva: a #62 CI Gate zöld; a merge-elt érintett PHP fájlok `php -l` ellenőrzése és `git diff --cached --check` sikeres. A #66 friss teljes CI még hátravan.

@@ -2,9 +2,25 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A Számlázz XML-mapper Pint-formázása egységesítve a PHP 8.5 CI szabályaival.
+- A #61 lint eredményében jelzett `braces_position` és `not_operator_with_successor_space` Pint-szabályok igazítva.
+
+- A közvetlen `issue()` ismét fail-closed, amíg a provider preflight és capability nincs engedélyezve; regressziós teszt igazolja, hogy nem indul HTTP-kérés.
+
+- A Pint folyamatos ellenőrzésében jelzett üres konstruktor-formázás és használatlan tesztimport javítva.
+
+- A CI Pint által jelzett `braces_position` és `new_with_parentheses` eltérések javítva.
+
+- A Számlázz.hu bizonytalan XML- és PDF-lekérdezés a hivatalos XSD szerinti struktúrát használja; a mapper-kimenetet helyi XSD fixture-rel teszteljük.
+
+- A PR CI Larastan- és Pint-jelzései alapján a Számlázz mapper és tesztek statikus típusai/formázása javítva.
+
+- A közvetlen `issue()` a tiltási guarddal kezdődik, hogy hiányos számlaadatok se cseréljék fel a fail-closed hibát validációs üzenetre.
 - A Számlázz.hu reconciliáció az operation key alapján keresi vissza a nem ismert számlaszámú bizonytalan műveletet; a teszt import-sorrendje a Pint szabályához igazítva.
 - Számlázz.hu Agent adapter, multipart XML kliens, XML/PDF lekérdezési alap és válaszhiba maszkolás. A választható provider-regisztráció szerződéshiány miatt ki van kapcsolva.
 - A kötelező DTO-adatok hiánya miatt issue/MODIFY/STORNO fail-closed; Core szerződésbővítés szükséges a jogszerű kiállítás előtt.
 - Az egyeztetés a provider XML-válaszát és az operation key-t használja; az ismeretlen eredmény uncertain marad. A kapcsolatellenőrzés HTTP-kérést végez, a blokkolt issue műveletet a modul nem hirdeti támogatottnak.
 - Timeout utáni egyeztetés operation key alapján is működik akkor, ha a számlaszámot még nem kaptuk meg.
 - A Composer-csomag explicit Invoicing-függőséget deklarál.
+- Issue XML mapper es operation-key uncertain reconcile elokeszitve explicit HU VAT allowlisttel; operation capability tovabbra fail-closed a PHP 8.5 CI es fixture-XSD ellenorzesig.
+- A Számlázz adapter Pint-formázási hibáinak javítása a konstruktor kapcsos zárójeleinél és a tesztek tagadó hívásainál.
