@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\InvoicingBillingo\Services;
+
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Invoicing\Contracts\InvoiceData;
+use FountainTrade\InvoicingBillingo\Models\BillingoPartnerMapping;
+use FountainTrade\InvoicingBillingo\Models\BillingoTenantSetting;
+use FountainTrade\InvoicingBillingo\Models\BillingoVatMapping;
+use InvalidArgumentException;
+use RuntimeException;
+
+final readonly class BillingoTenantMappingDirectory
+{
+    public function __construct(
+        private TenantContext $tenantContext,
+        private BillingoBuyerFingerprint $buyerFingerprint,
+    ) {}
+
+    public function settings(): ?BillingoTenantSetting
+    {
+        $this->requireTenant();
+
+        return BillingoTenantSetting::query()->first();
+    }
+
+    public function saveSettings(string $invoiceBlockId, string $sellerBankAccountId): BillingoTenantSetting
+    {
+        $this->requireTenant();
+        $this->assertProviderId($invoiceBlockId);
+        $this->assertProviderId($sellerBankAccountId);
+
+        $setting = BillingoTenantSetting::query()->firstOrNew();
+        $setting->invoice_block_id = $invoiceBlockId;
+        $setting->seller_bank_account_id = $sellerBankAccountId;
+        $setting->save();
+
+        return $setting;
+    }
+
+    public function mapBuyer(InvoiceData $invoice, string $partnerId): BillingoPartnerMapping
+    {
+        $this->assertInvoiceTenant($invoice);
+        $this->assertProviderId($partnerId);
+        $fingerprint = $this->buyerFingerprint->forInvoice($invoice);
+        $mapping = BillingoPartnerMapping::query()->firstOrNew(['buyer_fingerprint' => $fingerprint]);
+        $mapping->partner_id = $partnerId;
+        $mapping->save();
+
+        return $mapping;
+    }
+
+    public function partnerIdFor(InvoiceData $invoice): ?string
+    {
+        $this->assertInvoiceTenant($invoice);
+        $fingerprint = $this->buyerFingerprint->forInvoice($invoice);
+        $partnerId = BillingoPartnerMapping::query()
+            ->where('buyer_fingerprint', $fingerprint)
+            ->value('partner_id');
+
+        return is_string($partnerId) ? $partnerId : null;
+    }
+
+    public function mapVatRate(string $vatRateCode, int $rateBasisPoints, string $billingoVatCode): BillingoVatMapping
+    {
+        $this->requireTenant();
+        $vatRateCode = strtoupper(trim($vatRateCode));
+        $billingoVatCode = trim($billingoVatCode);
+
+        if (preg_match('/^[A-Z0-9._-]{1,64}$/D', $vatRateCode) !== 1) {
+            throw new InvalidArgumentException('Invalid canonical VAT rate code.');
+        }
+
+        if ($rateBasisPoints < 0 || $rateBasisPoints > 10000) {
+            throw new InvalidArgumentException('Invalid VAT rate basis points.');
+        }
+
+        if (preg_match('/^[A-Za-z0-9._%-]{1,64}$/D', $billingoVatCode) !== 1) {
+            throw new InvalidArgumentException('Invalid Billingo VAT code.');
+        }
+
+        $mapping = BillingoVatMapping::query()->firstOrNew(['vat_rate_code' => $vatRateCode]);
+        $mapping->rate_basis_points = $rateBasisPoints;
+        $mapping->billingo_vat_code = $billingoVatCode;
+        $mapping->save();
+
+        return $mapping;
+    }
+
+    public function vatCodeFor(string $vatRateCode, int $rateBasisPoints): ?string
+    {
+        $this->requireTenant();
+        $vatRateCode = strtoupper(trim($vatRateCode));
+
+        if ($rateBasisPoints < 0 || $rateBasisPoints > 10000 || preg_match('/^[A-Z0-9._-]{1,64}$/D', $vatRateCode) !== 1) {
+            return null;
+        }
+
+        $mapping = BillingoVatMapping::query()
+            ->where('vat_rate_code', $vatRateCode)
+            ->where('rate_basis_points', $rateBasisPoints)
+            ->first();
+
+        return $mapping?->billingo_vat_code;
+    }
+
+    private function requireTenant(): string
+    {
+        $tenantId = $this->tenantContext->currentTenantId();
+
+        if ($tenantId === null || $tenantId === '') {
+            throw new RuntimeException('Tenant context is required for Billingo mappings.');
+        }
+
+        return $tenantId;
+    }
+
+    private function assertInvoiceTenant(InvoiceData $invoice): void
+    {
+        if ($this->requireTenant() !== (string) $invoice->tenantId) {
+            throw new RuntimeException('Invoice tenant does not match Billingo mapping context.');
+        }
+    }
+
+    private function assertProviderId(string $id): void
+    {
+        if (preg_match('/^[1-9][0-9]{0,18}$/D', $id) !== 1) {
+            throw new InvalidArgumentException('Invalid Billingo provider ID.');
+        }
+    }
+}
