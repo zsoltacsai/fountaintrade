@@ -25,7 +25,7 @@ trait NormalizesInvoiceInput
 
         $languageCode = $this->nullableTrimmed('language_code');
 
-        $this->merge([
+        $normalized = [
             'buyer_name' => $this->trimmed('buyer_name'),
             'buyer_tax_number' => $this->nullableTrimmed('buyer_tax_number'),
             'buyer_country_code' => $this->countryCode(),
@@ -35,13 +35,20 @@ trait NormalizesInvoiceInput
             'buyer_street' => $this->nullableTrimmed('buyer_street'),
             'buyer_house_number' => $this->nullableTrimmed('buyer_house_number'),
             'note' => $this->nullableTrimmed('note'),
-            'invoice_date' => $this->nullableTrimmed('invoice_date'),
-            'fulfillment_date' => $this->nullableTrimmed('fulfillment_date'),
-            'due_date' => $this->nullableTrimmed('due_date'),
-            'payment_method' => $this->nullableTrimmed('payment_method'),
-            'language_code' => $languageCode === null ? null : mb_strtolower($languageCode),
             'lines' => $lines,
-        ]);
+        ];
+
+        foreach (['invoice_date', 'fulfillment_date', 'due_date', 'payment_method'] as $field) {
+            if ($this->exists($field)) {
+                $normalized[$field] = $this->nullableTrimmed($field);
+            }
+        }
+
+        if ($this->exists('language_code')) {
+            $normalized['language_code'] = $languageCode === null ? null : mb_strtolower($languageCode);
+        }
+
+        $this->merge($normalized);
     }
 
     public function withValidator(Validator $validator): void
