@@ -1159,3 +1159,7 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Keszult: az `AgentXmlMapper` negy `! ` operator spacing hibaja javitva `!` alakra. A `SzamlazzProviderTest.php` jelenlegi `new` kifejezesei mind argumentumlistat tartalmaznak, beleertve az ures `new \\DOMDocument()` hivasokat; a `new_with_parentheses` CI jelzes helyi forrasban nem reprodukalhato, ezen nem tortent modositas.
 - Kiprobalva: `php -l` mindket fajlon; `git diff --check`. Pint nem futott: Docker daemon subnet pool hibaja; helyi Pint binaris/vendor/bin/pint nem erheto el.
 - Kovetkezo: push utani CI Pint eredmenye tisztazza a `new_with_parentheses` jelzest.
+### 2026-12-02, Codex, Szamlazz issue fail-closed sorrend
+- Keszult: a provider `issue()` azonnal a `provider_issue_disabled_until_ci_and_xsd_fixture_pass` hibaval leall; a mapper validacio es HTTP elott. A provider tovabbra sem tamogatott.
+- Kiprobalva: `php -l` a provider fajlon es `git diff --check` sikeres. A fokusz PHPUnit nem indult el: Docker compose halozatot nem tudott letrehozni (`all predefined address pools have been fully subnetted`).
+- Kovetkezo: push utani CI a fokusz tesztet es teljes tesztkeszletet ellenorizze; nincs szamlazz.hu API-hivas.
