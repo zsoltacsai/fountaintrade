@@ -5,13 +5,44 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingBillingo\Http\Controllers;
 
 use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
+use FountainTrade\Invoicing\Contracts\InvoiceDirectory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 final readonly class BillingoConfigurationController
 {
-    public function __construct(private BillingoTenantMappingDirectory $directory) {}
+    public function __construct(private BillingoTenantMappingDirectory $directory, private InvoiceDirectory $invoices) {}
+
+    public function partner(int $invoiceId): JsonResponse
+    {
+        Gate::authorize('invoicing.invoices.manage');
+        $invoice = $this->invoices->find($invoiceId);
+        abort_if($invoice === null, 404);
+
+        return response()->json(['partner_id' => $this->directory->partnerIdFor($invoice)]);
+    }
+
+    public function savePartner(Request $request, int $invoiceId): JsonResponse
+    {
+        Gate::authorize('invoicing.invoices.manage');
+        $invoice = $this->invoices->find($invoiceId);
+        abort_if($invoice === null, 404);
+        $validated = $request->validate(['partner_id' => ['required', 'string', 'regex:/^[1-9][0-9]{0,18}$/D']]);
+        $mapping = $this->directory->mapBuyer($invoice, $validated['partner_id']);
+
+        return response()->json(['partner_id' => $mapping->partner_id]);
+    }
+
+    public function deletePartner(int $invoiceId): JsonResponse
+    {
+        Gate::authorize('invoicing.invoices.manage');
+        $invoice = $this->invoices->find($invoiceId);
+        abort_if($invoice === null, 404);
+        abort_unless($this->directory->deleteBuyer($invoice), 404);
+
+        return response()->json(status: 204);
+    }
 
     public function settings(): JsonResponse
     {

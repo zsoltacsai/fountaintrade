@@ -5,7 +5,7 @@
 - Billingo saját tenant-beállítás, partner- és explicit ÁFA-mapping táblák/modellek, tenant-scoped repository és buyer-snapshot HMAC fingerprint került a külön mapping PR-be.
 - A vevő-pillanatképből csak alkalmazáskulccsal készített, tenantonként eltérő fingerprint tárolódik; nyers vevőadatot a mapping tábla nem tárol.
 - Application key rotációja után a fingerprint újragenerálódik; külön kulcsrotációs támogatásig a partner mappingeket újra fel kell venni.
-- A kiállítás, módosítás, sztornó és kiválaszthatóság továbbra is fail-closed. A konfigurációs UX/API és a request mapping még nincs megvalósítva.
+- A kiállítás, módosítás, sztornó és kiválaszthatóság továbbra is fail-closed. A partner mapping GET/PUT/DELETE API elkészült: szerveroldali InvoiceDirectory lookupot, invoicing.invoices.manage jogosultságot és numeric partner_id validációt használ; PII/fingerprint HTTP input nem fogadható el. A törlés tenant context és invoice tenant-egyezés után HMAC fingerprint alapján történik.
 - Teszteredmény a PR CI után kerül rögzítésre; éles API-hívás nem történt.
 
 A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak a Billingo adapterre vonatkozik.
@@ -34,7 +34,7 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 
 ## Átadási napló
 
-### 2026-12-02, Codex, Billingo VAT mapping API
+### 2026-12-02, Codex, Billingo partner mapping API`n- Készült: tenant-scoped partner mapping GET/PUT/DELETE és célzott feature tesztek; a provider fail-closed és nincs regisztrálva.`n- Kipróbálva: PHP lint Docker subnet hiba miatt nem futott (`all predefined address pools have been fully subnetted`); diff-check lefutott.`n- Következő: CI eredmények ellenőrzése.`n`n### 2026-12-02, Codex, Billingo VAT mapping API
 - Készült: jogosultságvédett VAT mapping listázás, létrehozás és törlés; tenant-szeparációs, authorization és validációs feature teszt. Partner mapping API nyitott a szerveroldali invoice lookup hiánya miatt.
 - Kipróbálva: `git diff --check`, PHP syntax check és PHPUnit eredmény lent/frissítendő.
 - Következő: a PHPUnit futtatás és partner lookup kialakítása.

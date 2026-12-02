@@ -16,4 +16,7 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
         Route::delete('vat-mappings/{vatRateCode}', [BillingoConfigurationController::class, 'deleteVatMapping'])
             ->where('vatRateCode', '[A-Za-z0-9._-]{1,64}')
             ->name('vat-mappings.delete');
+        Route::get('partners/{invoiceId}', [BillingoConfigurationController::class, 'partner'])->name('partners.show');
+        Route::put('partners/{invoiceId}', [BillingoConfigurationController::class, 'savePartner'])->name('partners.save');
+        Route::delete('partners/{invoiceId}', [BillingoConfigurationController::class, 'deletePartner'])->name('partners.delete');
     });

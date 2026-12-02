@@ -63,6 +63,14 @@ final readonly class BillingoTenantMappingDirectory
         return is_string($partnerId) ? $partnerId : null;
     }
 
+    public function deleteBuyer(InvoiceData $invoice): bool
+    {
+        $this->assertInvoiceTenant($invoice);
+        $fingerprint = $this->buyerFingerprint->forInvoice($invoice);
+
+        return BillingoPartnerMapping::query()->where('buyer_fingerprint', $fingerprint)->delete() > 0;
+    }
+
     public function mapVatRate(string $vatRateCode, int $rateBasisPoints, string $billingoVatCode): BillingoVatMapping
     {
         $this->requireTenant();
