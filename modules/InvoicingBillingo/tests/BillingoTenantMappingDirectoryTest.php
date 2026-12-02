@@ -46,6 +46,10 @@ final class BillingoTenantMappingDirectoryTest extends TestCase
         $this->assertSame('27%', $directory->vatCodeFor('HU_STANDARD', 2700));
         $this->assertNull($directory->vatCodeFor('HU_STANDARD', 1800));
         $this->assertSame('HU_STANDARD', $mapping->vat_rate_code);
+
+        $this->actAsTenant($this->tenantB);
+        $this->assertNull($this->directory()->settings());
+        $this->assertNull($this->directory()->vatCodeFor('HU_STANDARD', 2700));
     }
 
     public function test_buyer_mapping_uses_a_tenant_keyed_fingerprint_without_persisting_buyer_data(): void
