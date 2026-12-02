@@ -34,6 +34,12 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 
 ## Átadási napló
 
+### 2026-12-02, Codex, PR #62 main-konflikt feloldása
+- Készült: a main ág naplóütközése feloldva az összes handoff-bejegyzés megtartásával; a Billingo issue/módosítás/sztornó továbbra is fail-closed.
+- Kipróbálva: konfliktusjelölők eltávolítva, git diff --check sikeres.
+- Következő: merge commit utáni PR CI ellenőrzése.
+
+
 ### 2026-12-02, Codex, Billingo Pint utókövetés
 - Készült: CI #232 egyetlen lint hibája javítva a controller üres konstruktorának Pint formátumával; issue/módosítás/sztornó továbbra is fail-closed.
 - Kipróbálva: CI #232 Pint jelzése felhasználva; célzott Pint ellenőrzés sikeres, `git diff --check` sikeres. Éles API-hívás nem történt.

@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Billingo PR main-konflikt feloldása
+- Készült: a PR #62 docs/handoff-log.md konfliktusát a branch és a main naplóbejegyzéseinek megtartásával oldottam fel; a main NAV-reporting döntésének terv- és Invoicing modulmódosításai is bekerültek.
+- Kipróbálva: git merge-tree origin/main origin/feature/invoicing-billingo-config-api a konfliktust kizárólag a handoff naplóra jelezte; git diff --check sikeres.
+- Következő: a merge commit pusholása az PR-ágra, majd az új CI eredményének ellenőrzése.
+
 ### 2026-12-02, Codex, Billingo Pint utókövetés
 - Készült: a CI #232 run 46861413096 egyetlen lint hibája alapján a konfigurációs controller üres konstruktorának Pint formátuma javítva; a partner mapping API változatlanul fail-closed, az issue nincs aktiválva.
 - Kipróbálva: Pint módosítás előtti ellenőrzésben ezt az egy hibát jelezte a CI; az új formátum és a git diff --check lokális ellenőrzése sikeres. Éles Billingo API-hívás nem történt.
@@ -13,6 +18,10 @@
 - Kipr�b�lva: `docker compose run --rm test php artisan test modules/InvoicingBillingo/tests/BillingoConfigurationApiTest.php` nem jutott el a tesztekig: Docker h�l�zat l�trehoz�sa sikertelen, `all predefined address pools have been fully subnetted`. A `git diff --check` �s az el�rhet� PHP syntax ellen�rz�s eredm�ny�t a commit el�tt r�gz�tem.
 - Nincs kipr�b�lva: PHPUnit futtat�s a Docker subnet hiba miatt; provider API h�v�s nem t�rt�nt.
 - K�vetkez�: a PR CI-ben ellen�rizni a jav�t�sokat.
+### 2026-12-02, Codex, Invoicing Architekt-review döntés egységesítése
+- Készült: a 8. fejezet közvetlen NAV Online Számla-kibocsátó adapterét eltávolítottam, és a már rögzített Architekt-döntéssel egyezően külön `Invoicing.NavReporting` adatszolgáltatási integrációra cseréltem.
+- Kipróbálva: a módosított tervszakasz és az 1. fejezet 2026-12-01-i Architekt-döntése összevetve; nincs kód- vagy külső API-változás.
+- Következő: a PR CI-ját ellenőrizni, majd folytatni a közös számla-szerződés és provider workflow hiányait.
 
 ### 2026-12-02, Codex, Billingo tenant mapping tárolás
 
