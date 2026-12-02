@@ -1,3 +1,8 @@
+﻿### 2026-12-02, Codex, számlasor VAT treatment snapshot
+- Készült: kezelés mentése/kiolvasása és issue előtti Core-egyezés ellenőrzése; mismatch esetén provider issue() hívás tiltott. Teszt DB/DTO snapshotot és explicit no-call elvárást rögzít.
+- Kipróbálva: git diff --check sikeres; PHPUnit még nem futott.
+- Következő: Invoicing célzott teszt, Pint és teljes CI.
+
 # Invoicing modul – ügynöki leírás
 
 A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak az Invoicing modulra vonatkozik.

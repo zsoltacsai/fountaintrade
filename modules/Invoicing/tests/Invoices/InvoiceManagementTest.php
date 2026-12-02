@@ -118,6 +118,9 @@ final class InvoiceManagementTest extends TestCase
         $invoice = Invoice::withoutTenantScope()->with('lines')->firstOrFail();
         $this->assertSame($tenantId, $invoice->tenant_id);
         $this->assertSame('standard', $invoice->lines->first()->vat_rate_code);
+        $lineData = $invoice->toData()->lines[0];
+        $this->assertSame(\FountainTrade\Core\Contracts\Vat\VatTreatment::Standard, $lineData->vatTreatment);
+        $this->assertSame('standard', DB::table('invoicing_invoice_lines')->where('invoice_id', $invoice->id)->value('vat_treatment'));
     }
 
     public function test_a_manager_can_issue_a_draft_once_and_the_number_is_audited(): void

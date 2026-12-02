@@ -1,3 +1,8 @@
+﻿### 2026-12-02, Codex, VAT treatment katalógus
+- Készült: VatTreatment, expand migráció ismert kódok backfilljével, explicit ország+kód seeder mapping és unknown kód teszt.
+- Kipróbálva: git diff --check sikeres; migrációs PHPUnit teszt még nem futott.
+- Következő: Core célzott teszt és statikus ellenőrzés.
+
 # Core modul – ügynöki leírás
 
 A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak a Core modulra vonatkozik.

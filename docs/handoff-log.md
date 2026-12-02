@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Core VAT treatment és számlasor snapshot
+- Készült: Core treatment katalógus és migrációs backfill, számlasor treatment snapshot és mismatch issue guard; regressziós tesztek a migrációra, DB/DTO round-tripre és provider-hívás tiltására.
+- Kipróbálva: `git diff --check` sikeres. PHPUnit, Pint és statikus ellenőrzés még nem futott.
+- Következő: a Docker CI hálózatán célzott tesztek, Pint, Larastan/phpat és teljes CI.
+
 ### 2026-12-02, Codex, Invoicing Architekt-review döntés egységesítése
 - Készült: a 8. fejezet közvetlen NAV Online Számla-kibocsátó adapterét eltávolítottam, és a már rögzített Architekt-döntéssel egyezően külön `Invoicing.NavReporting` adatszolgáltatási integrációra cseréltem.
 - Kipróbálva: a módosított tervszakasz és az 1. fejezet 2026-12-01-i Architekt-döntése összevetve; nincs kód- vagy külső API-változás.
