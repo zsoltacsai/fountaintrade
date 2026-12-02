@@ -460,43 +460,89 @@ const reconcileInvoice = (invoice: Invoice): void => {
             </div>
 
             <div class="grid gap-2">
-                <Label for="invoice-buyer-street">{{ t('invoicing::invoicing.form.buyer_street') }}</Label>
-                <Input id="invoice-buyer-street" v-model="createForm.buyer_street" />
+                <Label for="invoice-buyer-street">{{
+                    t('invoicing::invoicing.form.buyer_street')
+                }}</Label>
+                <Input
+                    id="invoice-buyer-street"
+                    v-model="createForm.buyer_street"
+                />
                 <InputError :message="createForm.errors.buyer_street" />
             </div>
             <div class="grid gap-2">
-                <Label for="invoice-buyer-house-number">{{ t('invoicing::invoicing.form.buyer_house_number') }}</Label>
-                <Input id="invoice-buyer-house-number" v-model="createForm.buyer_house_number" />
+                <Label for="invoice-buyer-house-number">{{
+                    t('invoicing::invoicing.form.buyer_house_number')
+                }}</Label>
+                <Input
+                    id="invoice-buyer-house-number"
+                    v-model="createForm.buyer_house_number"
+                />
                 <InputError :message="createForm.errors.buyer_house_number" />
             </div>
 
             <div class="grid gap-2">
-                <Label for="invoice-date">{{ t('invoicing::invoicing.form.invoice_date') }}</Label>
-                <Input id="invoice-date" v-model="createForm.invoice_date" type="date" />
+                <Label for="invoice-date">{{
+                    t('invoicing::invoicing.form.invoice_date')
+                }}</Label>
+                <Input
+                    id="invoice-date"
+                    v-model="createForm.invoice_date"
+                    type="date"
+                />
                 <InputError :message="createForm.errors.invoice_date" />
             </div>
             <div class="grid gap-2">
-                <Label for="invoice-fulfillment-date">{{ t('invoicing::invoicing.form.fulfillment_date') }}</Label>
-                <Input id="invoice-fulfillment-date" v-model="createForm.fulfillment_date" type="date" />
+                <Label for="invoice-fulfillment-date">{{
+                    t('invoicing::invoicing.form.fulfillment_date')
+                }}</Label>
+                <Input
+                    id="invoice-fulfillment-date"
+                    v-model="createForm.fulfillment_date"
+                    type="date"
+                />
                 <InputError :message="createForm.errors.fulfillment_date" />
             </div>
             <div class="grid gap-2">
-                <Label for="invoice-due-date">{{ t('invoicing::invoicing.form.due_date') }}</Label>
-                <Input id="invoice-due-date" v-model="createForm.due_date" type="date" />
+                <Label for="invoice-due-date">{{
+                    t('invoicing::invoicing.form.due_date')
+                }}</Label>
+                <Input
+                    id="invoice-due-date"
+                    v-model="createForm.due_date"
+                    type="date"
+                />
                 <InputError :message="createForm.errors.due_date" />
             </div>
             <div class="grid gap-2">
-                <Label for="invoice-payment-method">{{ t('invoicing::invoicing.form.payment_method') }}</Label>
-                <select id="invoice-payment-method" v-model="createForm.payment_method" class="h-9 rounded-md border border-input bg-background px-3 text-sm">
-                    <option value="transfer">{{ t('invoicing::invoicing.form.payment_transfer') }}</option>
-                    <option value="cash">{{ t('invoicing::invoicing.form.payment_cash') }}</option>
-                    <option value="card">{{ t('invoicing::invoicing.form.payment_card') }}</option>
+                <Label for="invoice-payment-method">{{
+                    t('invoicing::invoicing.form.payment_method')
+                }}</Label>
+                <select
+                    id="invoice-payment-method"
+                    v-model="createForm.payment_method"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                    <option value="transfer">
+                        {{ t('invoicing::invoicing.form.payment_transfer') }}
+                    </option>
+                    <option value="cash">
+                        {{ t('invoicing::invoicing.form.payment_cash') }}
+                    </option>
+                    <option value="card">
+                        {{ t('invoicing::invoicing.form.payment_card') }}
+                    </option>
                 </select>
                 <InputError :message="createForm.errors.payment_method" />
             </div>
             <div class="grid gap-2">
-                <Label for="invoice-language">{{ t('invoicing::invoicing.form.language') }}</Label>
-                <select id="invoice-language" v-model="createForm.language_code" class="h-9 rounded-md border border-input bg-background px-3 text-sm">
+                <Label for="invoice-language">{{
+                    t('invoicing::invoicing.form.language')
+                }}</Label>
+                <select
+                    id="invoice-language"
+                    v-model="createForm.language_code"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
                     <option value="hu">Magyar</option>
                     <option value="en">English</option>
                 </select>
@@ -565,8 +611,13 @@ const reconcileInvoice = (invoice: Invoice): void => {
                         />
                     </div>
                     <div class="grid gap-1 sm:col-span-2">
-                        <Label :for="'invoice-line-unit-' + index">{{ t('invoicing::invoicing.form.unit') }}</Label>
-                        <Input :id="'invoice-line-unit-' + index" v-model="line.unit" />
+                        <Label :for="'invoice-line-unit-' + index">{{
+                            t('invoicing::invoicing.form.unit')
+                        }}</Label>
+                        <Input
+                            :id="'invoice-line-unit-' + index"
+                            v-model="line.unit"
+                        />
                         <InputError :message="fieldError('lines.' + index + '.unit')" />
                     </div>
                     <div class="grid gap-1 sm:col-span-2">
@@ -603,8 +654,14 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                 fieldError('lines.' + index + '.vat_rate_bp')
                             "
                         />
-                        <Label :for="'invoice-line-vat-code-' + index">{{ t('invoicing::invoicing.form.vat_treatment') }}</Label>
-                        <Input :id="'invoice-line-vat-code-' + index" v-model="line.vat_rate_code" placeholder="standard" />
+                        <Label :for="'invoice-line-vat-code-' + index">{{
+                            t('invoicing::invoicing.form.vat_treatment')
+                        }}</Label>
+                        <Input
+                            :id="'invoice-line-vat-code-' + index"
+                            v-model="line.vat_rate_code"
+                            placeholder="standard"
+                        />
                         <InputError :message="fieldError('lines.' + index + '.vat_rate_code')" />
                     </div>
                     <div class="flex items-end justify-end sm:col-span-1">
@@ -715,43 +772,89 @@ const reconcileInvoice = (invoice: Invoice): void => {
             </div>
 
             <div class="grid gap-2">
-                <Label for="edit-buyer-street">{{ t('invoicing::invoicing.form.buyer_street') }}</Label>
-                <Input id="edit-buyer-street" v-model="editForm.buyer_street" />
+                <Label for="edit-buyer-street">{{
+                    t('invoicing::invoicing.form.buyer_street')
+                }}</Label>
+                <Input
+                    id="edit-buyer-street"
+                    v-model="editForm.buyer_street"
+                />
                 <InputError :message="editForm.errors.buyer_street" />
             </div>
             <div class="grid gap-2">
-                <Label for="edit-buyer-house-number">{{ t('invoicing::invoicing.form.buyer_house_number') }}</Label>
-                <Input id="edit-buyer-house-number" v-model="editForm.buyer_house_number" />
+                <Label for="edit-buyer-house-number">{{
+                    t('invoicing::invoicing.form.buyer_house_number')
+                }}</Label>
+                <Input
+                    id="edit-buyer-house-number"
+                    v-model="editForm.buyer_house_number"
+                />
                 <InputError :message="editForm.errors.buyer_house_number" />
             </div>
 
             <div class="grid gap-2">
-                <Label for="edit-invoice-date">{{ t('invoicing::invoicing.form.invoice_date') }}</Label>
-                <Input id="edit-invoice-date" v-model="editForm.invoice_date" type="date" />
+                <Label for="edit-invoice-date">{{
+                    t('invoicing::invoicing.form.invoice_date')
+                }}</Label>
+                <Input
+                    id="edit-invoice-date"
+                    v-model="editForm.invoice_date"
+                    type="date"
+                />
                 <InputError :message="editForm.errors.invoice_date" />
             </div>
             <div class="grid gap-2">
-                <Label for="edit-invoice-fulfillment-date">{{ t('invoicing::invoicing.form.fulfillment_date') }}</Label>
-                <Input id="edit-invoice-fulfillment-date" v-model="editForm.fulfillment_date" type="date" />
+                <Label for="edit-invoice-fulfillment-date">{{
+                    t('invoicing::invoicing.form.fulfillment_date')
+                }}</Label>
+                <Input
+                    id="edit-invoice-fulfillment-date"
+                    v-model="editForm.fulfillment_date"
+                    type="date"
+                />
                 <InputError :message="editForm.errors.fulfillment_date" />
             </div>
             <div class="grid gap-2">
-                <Label for="edit-invoice-due-date">{{ t('invoicing::invoicing.form.due_date') }}</Label>
-                <Input id="edit-invoice-due-date" v-model="editForm.due_date" type="date" />
+                <Label for="edit-invoice-due-date">{{
+                    t('invoicing::invoicing.form.due_date')
+                }}</Label>
+                <Input
+                    id="edit-invoice-due-date"
+                    v-model="editForm.due_date"
+                    type="date"
+                />
                 <InputError :message="editForm.errors.due_date" />
             </div>
             <div class="grid gap-2">
-                <Label for="edit-invoice-payment-method">{{ t('invoicing::invoicing.form.payment_method') }}</Label>
-                <select id="edit-invoice-payment-method" v-model="editForm.payment_method" class="h-9 rounded-md border border-input bg-background px-3 text-sm">
-                    <option value="transfer">{{ t('invoicing::invoicing.form.payment_transfer') }}</option>
-                    <option value="cash">{{ t('invoicing::invoicing.form.payment_cash') }}</option>
-                    <option value="card">{{ t('invoicing::invoicing.form.payment_card') }}</option>
+                <Label for="edit-invoice-payment-method">{{
+                    t('invoicing::invoicing.form.payment_method')
+                }}</Label>
+                <select
+                    id="edit-invoice-payment-method"
+                    v-model="editForm.payment_method"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                    <option value="transfer">
+                        {{ t('invoicing::invoicing.form.payment_transfer') }}
+                    </option>
+                    <option value="cash">
+                        {{ t('invoicing::invoicing.form.payment_cash') }}
+                    </option>
+                    <option value="card">
+                        {{ t('invoicing::invoicing.form.payment_card') }}
+                    </option>
                 </select>
                 <InputError :message="editForm.errors.payment_method" />
             </div>
             <div class="grid gap-2">
-                <Label for="edit-invoice-language">{{ t('invoicing::invoicing.form.language') }}</Label>
-                <select id="edit-invoice-language" v-model="editForm.language_code" class="h-9 rounded-md border border-input bg-background px-3 text-sm">
+                <Label for="edit-invoice-language">{{
+                    t('invoicing::invoicing.form.language')
+                }}</Label>
+                <select
+                    id="edit-invoice-language"
+                    v-model="editForm.language_code"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
                     <option value="hu">Magyar</option>
                     <option value="en">English</option>
                 </select>
@@ -810,8 +913,13 @@ const reconcileInvoice = (invoice: Invoice): void => {
                         />
                     </div>
                     <div class="grid gap-1 sm:col-span-2">
-                        <Label :for="'edit-line-unit-' + index">{{ t('invoicing::invoicing.form.unit') }}</Label>
-                        <Input :id="'edit-line-unit-' + index" v-model="line.unit" />
+                        <Label :for="'edit-line-unit-' + index">{{
+                            t('invoicing::invoicing.form.unit')
+                        }}</Label>
+                        <Input
+                            :id="'edit-line-unit-' + index"
+                            v-model="line.unit"
+                        />
                         <InputError :message="editFieldError('lines.' + index + '.unit')" />
                     </div>
                     <div class="grid gap-1 sm:col-span-2">
@@ -850,9 +958,21 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                 )
                             "
                         />
-                        <Label :for="'edit-line-vat-code-' + index">{{ t('invoicing::invoicing.form.vat_treatment') }}</Label>
-                        <Input :id="'edit-line-vat-code-' + index" v-model="line.vat_rate_code" placeholder="standard" />
-                        <InputError :message="editFieldError('lines.' + index + '.vat_rate_code')" />
+                        <Label :for="'edit-line-vat-code-' + index">{{
+                            t('invoicing::invoicing.form.vat_treatment')
+                        }}</Label>
+                        <Input
+                            :id="'edit-line-vat-code-' + index"
+                            v-model="line.vat_rate_code"
+                            placeholder="standard"
+                        />
+                        <InputError
+                            :message="
+                                editFieldError(
+                                    'lines.' + index + '.vat_rate_code',
+                                )
+                            "
+                        />
                     </div>
                     <div class="flex items-end justify-end sm:col-span-1">
                         <Button
