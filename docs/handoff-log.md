@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Invoicing PDF-archiválás retry
+- Készült: provider-issued PDF letöltése külön tenant-aware queue jobba került, 5 próbálkozással és növekvő várakozással; storage/provider hiba most retryzható, a sikeres archíválás idempotens. Sikertelen állapotnál nincs hamis letöltési hivatkozás.
+- Kipróbálva: `git diff --check` és az hat módosított/új PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. Worktree setup Composer lépése Docker socket jogosultsághiány miatt megállt; PHPUnit/Pint/Larastan nem futott.
+- Következő: a külön PR Docker CI-ja ellenőrizze a queue retryt és S3-archívumot; nincs provider API-hívás.
+
 ### 2026-12-02, Codex, Invoicing Architekt-review döntés egységesítése
 - Készült: a 8. fejezet közvetlen NAV Online Számla-kibocsátó adapterét eltávolítottam, és a már rögzített Architekt-döntéssel egyezően külön `Invoicing.NavReporting` adatszolgáltatási integrációra cseréltem.
 - Kipróbálva: a módosított tervszakasz és az 1. fejezet 2026-12-01-i Architekt-döntése összevetve; nincs kód- vagy külső API-változás.

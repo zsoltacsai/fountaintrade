@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Invoicing\Tests\Invoices;
+
+use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
+use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\Invoicing\Invoices\InvoicePdfArchive;
+use FountainTrade\Invoicing\Jobs\ArchiveInvoicePdf;
+use FountainTrade\Invoicing\Models\Invoice;
+use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
+use FountainTrade\Invoicing\Tests\Fakes\FakeInvoiceProvider;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+final class ArchiveInvoicePdfJobTest extends TestCase
+{
+    use InteractsWithInvoiceTenants;
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        FakeInvoiceProvider::$pdfContents = null;
+        config(['invoicing.providers.fake' => FakeInvoiceProvider::class]);
+    }
+
+    protected function tearDown(): void
+    {
+        FakeInvoiceProvider::$pdfContents = null;
+        parent::tearDown();
+    }
+
+    public function test_it_archives_an_issued_invoice_pdf_idempotently(): void
+    {
+        Storage::fake('s3');
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $settings = $this->app->make(InvoiceProviderSettingsDirectory::class);
+        $settings->select('fake', ['api_key' => 'fake-api-secret-1234']);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload());
+        $invoice = Invoice::withoutTenantScope()->firstOrFail();
+        $invoice->forceFill([
+            'status' => InvoiceStatus::Issued,
+            'provider_code' => 'fake',
+            'provider_invoice_id' => 'provider-123',
+            'invoice_number' => 'FAKE-2026-001',
+            'issued_at' => now()->toImmutable(),
+        ])->save();
+        FakeInvoiceProvider::$pdfContents = "%PDF-1.7\nissued\n%%EOF";
+        $job = new ArchiveInvoicePdf($tenantId, $invoice->id);
+        $job->handle(
+            $this->app->make(InvoiceProviderRegistry::class),
+            $this->app->make(InvoiceProviderSettingsDirectory::class),
+            $this->app->make(InvoicePdfArchive::class),
+        );
+        $invoice->refresh();
+        $path = $invoice->pdf_path;
+
+        self::assertNotNull($path);
+        Storage::disk('s3')->assertExists($path);
+        $job->handle(
+            $this->app->make(InvoiceProviderRegistry::class),
+            $this->app->make(InvoiceProviderSettingsDirectory::class),
+            $this->app->make(InvoicePdfArchive::class),
+        );
+        self::assertSame($path, $invoice->fresh()->pdf_path);
+        self::assertSame(5, $job->tries);
+        self::assertSame([15, 60, 180, 600], $job->backoff);
+    }
+}
