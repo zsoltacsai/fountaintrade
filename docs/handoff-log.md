@@ -1,13 +1,18 @@
+### 2026-12-02, Codex, Billingo Pint utÃ³kÃ¶vetÃ©s
+- KÃ©szÃ¼lt: a CI #232 run 46861413096 egyetlen lint hibÃ¡ja alapjÃ¡n a konfigurÃ¡ciÃ³s controller Ã¼res konstruktorÃ¡nak Pint formÃ¡tuma javÃ­tva; a partner mapping API vÃ¡ltozatlanul fail-closed, az issue nincs aktivÃ¡lva.
+- KiprÃ³bÃ¡lva: Pint mÃ³dosÃ­tÃ¡s elÅ‘tti ellenÅ‘rzÃ©sben ezt az egy hibÃ¡t jelezte a CI; az Ãºj formÃ¡tum Ã©s a git diff --check lokÃ¡lis ellenÅ‘rzÃ©se sikeres. Ã‰les Billingo API-hÃ­vÃ¡s nem tÃ¶rtÃ©nt.
+- KÃ¶vetkezÅ‘: a Pint Ã©s diff-check eredmÃ©nyÃ©nek rÃ¶gzÃ­tÃ©se, majd push utÃ¡n az Ãºj CI futÃ¡s figyelÃ©se.
+
 ### 2026-12-02, Codex, Billingo partner mapping API
 - Keszult: jogosultsagvedett, tenant-scoped partner mapping GET/PUT/DELETE, szerveroldali invoice lookup, partner_id-validacio, HMAC-alapu torles es celzott feature tesztek. A provider fail-closed es nincs regisztralva.
 - Kiprobalva: git diff --check sikeres. PHP lint es fokuszalt PHPUnit nem futott a Docker subnet pool kimerulese miatt.
 - Kovetkezo: a PR CI eredmenyenek ellenorzese.
 
-### 2026-12-02, Codex, Billingo statikus CI-javítások
-- Készült: explicit `list<BillingoVatMapping>` típusannotáció a mapping directoryben; a Billingo konfigurációs API teszt saját Billingo tenant teszt concernre váltott, megszüntetve a tiltott Invoicing teszt-importot.
-- Kipróbálva: `docker compose run --rm test php artisan test modules/InvoicingBillingo/tests/BillingoConfigurationApiTest.php` nem jutott el a tesztekig: Docker hálózat létrehozása sikertelen, `all predefined address pools have been fully subnetted`. A `git diff --check` és az elérhetõ PHP syntax ellenõrzés eredményét a commit elõtt rögzítem.
-- Nincs kipróbálva: PHPUnit futtatás a Docker subnet hiba miatt; provider API hívás nem történt.
-- Következõ: a PR CI-ben ellenõrizni a javításokat.
+### 2026-12-02, Codex, Billingo statikus CI-javï¿½tï¿½sok
+- Kï¿½szï¿½lt: explicit `list<BillingoVatMapping>` tï¿½pusannotï¿½ciï¿½ a mapping directoryben; a Billingo konfigurï¿½ciï¿½s API teszt sajï¿½t Billingo tenant teszt concernre vï¿½ltott, megszï¿½ntetve a tiltott Invoicing teszt-importot.
+- Kiprï¿½bï¿½lva: `docker compose run --rm test php artisan test modules/InvoicingBillingo/tests/BillingoConfigurationApiTest.php` nem jutott el a tesztekig: Docker hï¿½lï¿½zat lï¿½trehozï¿½sa sikertelen, `all predefined address pools have been fully subnetted`. A `git diff --check` ï¿½s az elï¿½rhetï¿½ PHP syntax ellenï¿½rzï¿½s eredmï¿½nyï¿½t a commit elï¿½tt rï¿½gzï¿½tem.
+- Nincs kiprï¿½bï¿½lva: PHPUnit futtatï¿½s a Docker subnet hiba miatt; provider API hï¿½vï¿½s nem tï¿½rtï¿½nt.
+- Kï¿½vetkezï¿½: a PR CI-ben ellenï¿½rizni a javï¿½tï¿½sokat.
 
 ### 2026-12-02, Codex, Billingo tenant mapping tÃ¡rolÃ¡s
 

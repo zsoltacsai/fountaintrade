@@ -34,6 +34,11 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 
 ## Átadási napló
 
+### 2026-12-02, Codex, Billingo Pint utókövetés
+- Készült: CI #232 egyetlen lint hibája javítva a controller üres konstruktorának Pint formátumával; issue/módosítás/sztornó továbbra is fail-closed.
+- Kipróbálva: CI #232 Pint jelzése felhasználva; célzott Pint ellenőrzés sikeres, `git diff --check` sikeres. Éles API-hívás nem történt.
+- Következő: az új CI futás ellenőrzése.
+
 ### 2026-12-02, Codex, Billingo partner mapping API
 - Készült: tenant-scoped partner mapping GET/PUT/DELETE és célzott feature tesztek; a provider issue, módosítás és sztornó továbbra is fail-closed, és nincs regisztrálva.
 - Kipróbálva: CI #224 a legutóbbi ellenőrzéskor függőben/queue-ban volt. Helyi PHP/PHPUnit nem futott, mert a Docker hálózati subnet pool elfogyott (`all predefined address pools have been fully subnetted`). `git diff --check` ellenőrizve.

@@ -15,8 +15,7 @@ final readonly class BillingoConfigurationController
     public function __construct(
         private BillingoTenantMappingDirectory $directory,
         private InvoiceDirectory $invoices,
-    ) {
-    }
+    ) {}
 
     public function partner(int $invoiceId): JsonResponse
     {
