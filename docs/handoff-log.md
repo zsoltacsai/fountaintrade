@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Számlázz CI második Pint-kör
+- Készült: a `92250164` commit CI Pint logja két megmaradt hibát mutatott: üres konstruktor `braces_position`, és használatlan `InvoiceType` import. A javítás a `5b11f140d2ea376e6cd41a05afe08fcfa5719e9b` commitban fent van.
+- Kipróbálva: `92250164` SHA-n a teljes PHPUnit, `deploy` és `compat` zöld; Pint és CI Gate piros. A `5b11f14` commiton még nem jelent meg workflow ellenőrzés.
+- Következő: a friss SHA teljes CI-ja, utána a #66 teszt/static újbóli eredménye; merge csak minden kötelező ellenőrzés zöld állapotában.
+
 ### 2026-12-02, Codex, Számlázz Pint ellenőrzés második köre
 - Készült: a PR #61 friss lintje megerősítette a korábbi két szabályt, de az üres konstruktor maradt; a `no_unused_import` a már nem használt `InvoiceType` importot jelezte. Ezeket a Pint kimenetnek megfelelően igazítottam.
 - Kipróbálva: Pintet CI futtatott, az első javító commit után 827 fájlból 2 hiba maradt (`braces_position`, `no_unused_import`). A teszt, deploy és compat job zöld. A második javítás után teljes lint és statikus ellenőrzés még nincs.
