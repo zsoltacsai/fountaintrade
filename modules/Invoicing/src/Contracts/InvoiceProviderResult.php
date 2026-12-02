@@ -14,5 +14,6 @@ final readonly class InvoiceProviderResult
         public ?string $invoiceNumber,
         public ?string $messageCode = null,
         public ?CarbonImmutable $issuedAt = null,
+        public ?CarbonImmutable $invoiceDate = null,
     ) {}
 }

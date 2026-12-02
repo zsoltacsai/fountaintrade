@@ -82,7 +82,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 ## Nyilvános szerződések
 
 - `Contracts\InvoiceDirectory`: `find(id): ?InvoiceData`, `recent(limit = 20): list<InvoiceData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<InvoiceData>` (zárt időszak, `created_at` szerint); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
-- `Contracts\InvoiceData` (teljesítés/fizetési határidő, fizetési mód, nyelv és külön provider-próba idő), `InvoiceLineData` (mértékegység és explicit ÁFA-kód), `InvoiceProviderResult` (provider kiállítási időpont), `InvoiceStatus` (`Draft`, `Issued`, `Uncertain`), `InvoiceType` (`Normal`, `Modification`, `Storno`), `InvoiceProvider`, `InvoiceProviderPreflight`, `InvoiceProviderRegistry`, `InvoiceProviderSettingsDirectory`, `InvoiceProviderCredentials`.
+- `Contracts\InvoiceData` (teljesítés/fizetési határidő, fizetési mód, nyelv és külön provider-próba idő), `InvoiceLineData` (mértékegység és explicit ÁFA-kód), `InvoiceProviderResult` (provider kiállítási időpont és opcionálisan a ténylegesen visszaadott számladátum), `InvoiceStatus` (`Draft`, `Issued`, `Uncertain`), `InvoiceType` (`Normal`, `Modification`, `Storno`), `InvoiceProvider`, `InvoiceProviderPreflight`, `InvoiceProviderRegistry`, `InvoiceProviderSettingsDirectory`, `InvoiceProviderCredentials`.
 
 ## Kiadott események
 
@@ -117,7 +117,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 - Provider-specifikus partner- és számlatömb-azonosító az adapter tenant-beállításában/mappingjében marad; nem része a közös üzleti számlaadatoknak.
 - A számlaadat külön tárolja a teljesítés és fizetés határidejét, a fizetési módot, a nyelvet, a sor mértékegységét és explicit országos ÁFA-kódját. Százalék alapján provider-kódot következtetni tilos.
-- A külső küldési próba `issue_attempted_at`; az `issued_at` csak megerősített kiállításkor állhat be. A `InvoiceProviderResult` opcionális szolgáltatói időpontot hoz vissza.
+- A külső küldési próba `issue_attempted_at`; az `issued_at` csak megerősített kiállításkor állhat be. A `InvoiceProviderResult` opcionális szolgáltatói időpontot és a provider által igazolt számladátumot hozhat vissza; utóbbi csak megerősített kiállításkor írhatja felül az előre rögzített dátumot.
 - A régi vagy hiányos piszkozat provider adapterben továbbra is fail-closed; a jogi számlakiállítás csak a szükséges üzleti mezők és ország-/provider-ÁFA megfeleltetés jelenlétében kapcsolható be.
 - Az adapter `InvoiceProviderPreflight::isLocallyReady()` ellenőrzése az uncertain foglalással azonos tranzakcióban, de minden állapotírás előtt fut; meglévő idempotens művelet visszaadása nem függ új preflight-tól.
 

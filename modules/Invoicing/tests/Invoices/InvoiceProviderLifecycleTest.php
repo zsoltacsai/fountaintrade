@@ -49,6 +49,7 @@ final class InvoiceProviderLifecycleTest extends TestCase
         FakeInvoiceProvider::$preflightInvoice = null;
         FakeInvoiceProvider::$preflightOperation = null;
         FakeInvoiceProvider::$pdfContents = null;
+        FakeInvoiceProvider::$issueResult = null;
         config(['invoicing.providers.fake' => FakeInvoiceProvider::class]);
     }
 
@@ -91,7 +92,14 @@ final class InvoiceProviderLifecycleTest extends TestCase
 
         $recorder = $this->app->make(RecordInvoiceProviderResult::class);
         $providerIssuedAt = CarbonImmutable::parse('2026-12-02T09:30:00+01:00');
-        $result = new InvoiceProviderResult(InvoiceStatus::Issued, 'provider-123', 'FAKE-2026-001', issuedAt: $providerIssuedAt);
+        $providerInvoiceDate = CarbonImmutable::parse('2026-12-03');
+        $result = new InvoiceProviderResult(
+            InvoiceStatus::Issued,
+            'provider-123',
+            'FAKE-2026-001',
+            issuedAt: $providerIssuedAt,
+            invoiceDate: $providerInvoiceDate,
+        );
         Queue::fake();
         $recorder->record($invoice->id, $operationKey, $result);
         $recorder->record($invoice->id, $operationKey, $result);
@@ -102,11 +110,48 @@ final class InvoiceProviderLifecycleTest extends TestCase
         $this->assertSame('provider-123', $invoice->provider_invoice_id);
         $this->assertSame('FAKE-2026-001', $invoice->invoice_number);
         $this->assertSame($providerIssuedAt->toDateTimeString(), $invoice->issued_at->toDateTimeString());
+        $this->assertSame('2026-12-03', $invoice->invoice_date->toDateString());
         $this->assertSame(1, DB::table('core_audit_logs')
             ->where('tenant_id', $tenantId)
             ->where('action', 'invoicing.invoice.issued')
             ->where('subject_id', $invoice->id)
             ->count());
+    }
+
+    public function test_provider_issue_persists_the_provider_confirmed_invoice_date(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload([
+            'invoice_date' => '2026-12-02',
+            'lines' => [[
+                'description' => 'Consulting',
+                'quantity' => '1',
+                'unit_price' => '1000',
+                'vat_rate_bp' => 2700,
+                'vat_rate_code' => 'standard',
+            ]],
+        ]));
+        $invoice = Invoice::withoutTenantScope()->firstOrFail();
+        FakeInvoiceProvider::$issueResult = new InvoiceProviderResult(
+            InvoiceStatus::Issued,
+            'provider-456',
+            'FAKE-2026-002',
+            invoiceDate: CarbonImmutable::parse('2026-12-03'),
+        );
+        Queue::fake();
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), [
+                'operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12)),
+            ])
+            ->assertOk()
+            ->assertJsonPath('invoice.status', 'issued')
+            ->assertJsonPath('invoice.invoice_date', '2026-12-03');
+
+        $this->assertSame('2026-12-03', $invoice->fresh()->invoice_date->toDateString());
+        Queue::assertPushed(ArchiveInvoicePdf::class, 1);
     }
 
     public function test_provider_issue_rejects_vat_code_and_rate_mismatch_before_reserving(): void
