@@ -35,6 +35,12 @@ return new class extends Migration
 
     public function down(): void
     {
+        DB::table('invoicing_invoices')
+            ->where('status', 'uncertain')
+            ->whereNull('issued_at')
+            ->whereNotNull('issue_attempted_at')
+            ->update(['issued_at' => DB::raw('issue_attempted_at')]);
+
         Schema::table('invoicing_invoice_lines', function (Blueprint $table): void {
             $table->dropColumn(['unit', 'vat_rate_code']);
         });
