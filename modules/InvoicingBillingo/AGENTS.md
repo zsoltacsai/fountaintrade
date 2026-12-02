@@ -22,19 +22,24 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 - Az egyeztetés csak az eredeti számla normál/módosító/sztornó típusának megfelelő provider dokumentumot fogadja el.
 - PDF a `GET /documents/{id}/download`, NAV-státusz a `GET /documents/{id}/online-szamla` végponton kérhető le.
 - A NAV-státusz olvasó csak a formai ellenőrzésen átment `status` kódot adja vissza; teljes provider payloadot nem továbbít.
-- A tenant settings GET/PUT és VAT mapping GET/POST/DELETE backend végpontjai `invoicing.invoices.manage` jogosultság mögött vannak. Partner mapping API még nincs: csak szerveroldali, tenant-scoped invoice lookup után szabad snapshot fingerprintet képezni; nyers vevőadat vagy kliensoldali fingerprint nem fogadható el. A kiállítás, módosítás és sztornó fail-closed marad.
+- A tenant settings GET/PUT, partner mapping GET/PUT/DELETE és VAT mapping GET/POST/DELETE backend végpontjai `invoicing.invoices.manage` jogosultság mögött vannak. A partner mapping szerveroldali, tenant-scoped invoice lookupot használ; nyers vevőadat vagy kliensoldali fingerprint nem fogadható el. A kiállítás, módosítás és sztornó fail-closed marad.
 - A provider nincs regisztrálva az Invoicing választható adapterei között, amíg a provider-specifikus konfiguráció, mapping és kötelező mező-ellenőrzés nincs kész.
 - A választest és a titkok nem kerülnek naplóba vagy hibaüzenetbe.
 
 ## Nyitott feladatok
 
-- Konfigurációs UI/API és jogosultsági szabály a tenant partner-/számlatömb-beállításhoz és explicit VAT mappinghez.
+- A tenant partner-/számlatömb-beállítás és explicit VAT mapping konfigurációs UI-ja hiányzik; a szükséges backend API-k és jogosultság már rendelkezésre állnak.
 - A provider kiállítási és módosítási adatleképezése a fenti beállítások és a releváns számlamezők validációja után kapcsolható be.
 - Valódi Billingo tesztfiókos próba nincs elvégezve.
 
 ## Átadási napló
 
-### 2026-12-02, Codex, Billingo partner mapping API`n- Készült: tenant-scoped partner mapping GET/PUT/DELETE és célzott feature tesztek; a provider fail-closed és nincs regisztrálva.`n- Kipróbálva: PHP lint Docker subnet hiba miatt nem futott (`all predefined address pools have been fully subnetted`); diff-check lefutott.`n- Következő: CI eredmények ellenőrzése.`n`n### 2026-12-02, Codex, Billingo VAT mapping API
+### 2026-12-02, Codex, Billingo partner mapping API
+- Készült: tenant-scoped partner mapping GET/PUT/DELETE és célzott feature tesztek; a provider issue, módosítás és sztornó továbbra is fail-closed, és nincs regisztrálva.
+- Kipróbálva: CI #224 a legutóbbi ellenőrzéskor függőben/queue-ban volt. Helyi PHP/PHPUnit nem futott, mert a Docker hálózati subnet pool elfogyott (`all predefined address pools have been fully subnetted`). `git diff --check` ellenőrizve.
+- Következő: CI #224 eredményének ellenőrzése; konfigurációs UI elkészítése.
+
+### 2026-12-02, Codex, Billingo VAT mapping API
 - Készült: jogosultságvédett VAT mapping listázás, létrehozás és törlés; tenant-szeparációs, authorization és validációs feature teszt. Partner mapping API nyitott a szerveroldali invoice lookup hiánya miatt.
 - Kipróbálva: `git diff --check`, PHP syntax check és PHPUnit eredmény lent/frissítendő.
 - Következő: a PHPUnit futtatás és partner lookup kialakítása.
