@@ -18,6 +18,11 @@
 - Kipróbálva: `git diff --check` és PHP lint sikeres PHP 8.6.0-val; PHPUnit/Pint/Larastan még nem futott.
 - Következő: a teljes PHP 8.5 Docker CI eredményének ellenőrzése.
 
+### 2026-12-02, Codex, PDF retry lifecycle teszt
+- Készült: a preflight művelettípus-teszt most a queue fake-elésével ellenőrzi az archiváló job ütemezését, hogy a PHPUnit `sync` queue ne próbálja külső PDF nélkül az archiválást.
+- Kipróbálva: az eredeti B16 tesztfutásban a célteszt reprodukálta a `ArchiveInvoicePdf.php:67` kivételt; a módosított fájl PHP-szintaxisa és diff-checkje sikeres. A javítás utáni célzott Docker teszt hátravan.
+- Következő: célzott lifecycle PHPUnit, majd teljes CI.
+
 # Invoicing modul – ügynöki leírás
 
 ### 2026-12-02, Codex, VAT snapshot seed CI-javítás

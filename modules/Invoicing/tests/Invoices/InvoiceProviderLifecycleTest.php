@@ -201,11 +201,13 @@ final class InvoiceProviderLifecycleTest extends TestCase
         $this->actingAs($manager)->postJson(route('invoicing.issue', ['invoice' => $original->id]), [
             'operation_key' => $originalOperationKey,
         ])->assertOk();
+        Queue::fake();
         $this->app->make(RecordInvoiceProviderResult::class)->record(
             $original->id,
             $originalOperationKey,
             new InvoiceProviderResult(InvoiceStatus::Issued, 'provider-original-123', 'FAKE-2026-001'),
         );
+        Queue::assertPushed(ArchiveInvoicePdf::class, 1);
 
         $this->actingAs($manager)
             ->postJson(route('invoicing.modification', ['invoice' => $original->id]), $this->invoicePayload([

@@ -3,6 +3,7 @@
 ## 2.0.0 (fejlesztés alatt)
 
 - A provider lifecycle teszt Pint által jelzett fölösleges üres sora eltávolítva.
+- A provider preflight lifecycle teszt a PDF-archiváló jobot queue fake-kel izolálja, és az egyetlen dispatchét ellenőrzi a szinkron teszt queue helyett.
 - A provider preflight CI-ben talált statikus hibái javítva: eltávolítva a duplikált vevőcím argumentumokat, a teszt nullable snapshotot explicit módon szűkít.
 
 - A provider művelettípusa a zárolt aktuális számlarekordból származik, így a capability/preflight ellenőrzés és a külső kérés azonos művelettípust használ.

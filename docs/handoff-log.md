@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, #66 PDF retry teszt izolálása
+- Készült: a `InvoiceProviderLifecycleTest::provider_preflight_receives_operation_from_locked_invoice` tesztben a queue fake-eli a sikeres providereredmény után ütemezett PDF-archiválást, és ellenőrzi az egyetlen job dispatchét. A teszt nem futtatja inline a külső PDF-letöltést.
+- Kipróbálva: B16-on az `ArchiveInvoicePdfJobTest` 2 tesztje/7 assertion zöld; az érintett lifecycle fájl 5/6 tesztje futott át, a hibát a szinkron queue + hiányzó fake PDF okozta. Módosított fájlon `php -l` és `git diff --check` sikeres; javítás utáni PHPUnit és Pint még nem futott.
+- Következő: a célzott lifecycle tesztet futtatni B16 PHP 8.5 Dockerben, majd friss teljes CI és PR #66.
+
 ### 2026-12-02, Codex, #62 Billingo konfiguráció merge és #66 szinkron
 - Készült: a #62 Billingo tenant konfigurációs API merge-elve, majd a `main` rámerge-elve a #66 preflight ágra; a két naplóütközésben mindkét ág bejegyzéseit megőriztem.
 - Kipróbálva: a #62 hét ellenőrzése, köztük a kötelező `CI Gate`, zöld; a #66 összevont PHP fájlok `php -l` és `git diff --cached --check` ellenőrzése sikeres. A #66 új CI még nem indult el a szinkron merge után.
