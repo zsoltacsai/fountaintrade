@@ -1,4 +1,9 @@
 # Átadási napló
+### 2026-12-02, Codex, Szamlazz static es Pint javitas
+- Keszult: 0db02c0 javitja a mapper tiouskezeleset es a teszt formatum/statisztikai hibait; PR #61-re pusholva.
+- Kiprobalva: git diff --check sikeres; Pint/Larastan/PHPUnit lokalisan nem futott Docker subnet hiba miatt. CI #226 pending.
+- Kovetkezo: CI eredmeny ellenorzese; provider tovabbra fail-closed.
+
 
 ### 2026-12-02, Codex, Szamlazz issue/reconcile adapter szelet
 - Keszult: DOM-alapu issue XML mapper, operation-key azonosito es HU VAT explicit rate-code/bps allowlist; uncertain reconcile XML query kulcs alapjan, automatikus ujrakuldes nelkul; modositas/sztorno tovabbra tiltva.

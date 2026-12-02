@@ -1,4 +1,9 @@
 # InvoicingSzamlazz modul
+### 2026-12-02, Codex, Szamlazz static es Pint javitas
+- Keszult: 0db02c0 javitja a mapper tiouskezeleset es a teszt formatum/statisztikai hibait; PR #61-re pusholva.
+- Kiprobalva: git diff --check sikeres; Pint/Larastan/PHPUnit lokalisan nem futott Docker subnet hiba miatt. CI #226 pending.
+- Kovetkezo: CI eredmeny ellenorzese; provider tovabbra fail-closed.
+
 
 ## Cél és állapot
 
