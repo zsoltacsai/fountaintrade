@@ -18,6 +18,8 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderPrefl
 
     public static ?InvoiceData $preflightInvoice = null;
 
+    public static ?InvoiceOperation $preflightOperation = null;
+
     public function code(): string
     {
         return 'fake';
@@ -57,6 +59,7 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderPrefl
         InvoiceProviderCredentials $credentials,
     ): bool {
         self::$preflightInvoice = $invoice;
+        self::$preflightOperation = $operation;
 
         return self::$ready;
     }

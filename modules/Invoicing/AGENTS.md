@@ -107,6 +107,11 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Átadási napló
 
+### 2026-12-02, Codex, preflight és művelettípus zárolása
+- Készült: a művelettípus a zárolt számla állapotából származik, a provider capability/preflight és a külső kérés ugyanazt az értéket kapja; módosító számlára regressziós teszt készült.
+- Kipróbálva: `git diff --check` és három érintett PHP-fájl `php -l` ellenőrzése sikeres; PHPUnit nem futott, nincs `vendor/bin/phpunit`, a Docker socket nem érhető el.
+- Következő: PR #66 CI-ban ellenőrizni a módosító számla esetet.
+
 ### 2026-12-02, Codex, provider preflight szerződés
 - Készült: az `InvoiceProviderPreflight` kontraktus és az issue folyamatba illesztése; hiányzó vagy nem kész adapter nem tud uncertain foglalást létrehozni. A preflight a seller snapshotot, számlát, műveletet, eredeti számlát és tenant credentialt kapja.
 - Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres. A `bash scripts/worktree-setup.sh` az `.env` létrehozása után Composer telepítésnél elakadt, mert a Docker socket nem érhető el; PHPUnit és CI nem futott.

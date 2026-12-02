@@ -1,4 +1,7 @@
 ### 2026-12-02, Codex, Architekt: provider issuance preflight
+- Kiegészítés: a művelettípus a zárolt, aktuális számlarekordból származik; az adapter capability/preflight ellenőrzés és a későbbi provider-hívás ugyanazt a típust használja. Módosító számlára regressziós teszt került be.
+- Kipróbálva: `git diff --check` és az érintett három PHP-fájl `php -l` ellenőrzése sikeres; PHPUnit nem futott, mert nincs `vendor/bin/phpunit`, a helyi Docker socket pedig nem érhető el.
+- Következő: a friss PR #66 CI-ban igazolni ezt a módosító számla útját.
 - Döntés: provider-specifikus konfiguráció, mapping és kötelező adatok ellenőrzése helyi preflight szerződésen keresztül, az uncertain művelet-foglalás előtt történik; a preflight nem végezhet külső HTTP-hívást. Hiányzó preflight implementáció vagy false eredmény esetén a kiállítás fail-closed marad.
 - Készült: `InvoiceProviderPreflight` Contracts interfész; a kiállítási állapotgép a foglalási tranzakcióban, minden állapotírás előtt hívja. A preflight a teljes számla-snapshotot, műveletet, eredeti számlát és tenant credentialt kapja.
 - Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres. A `bash scripts/worktree-setup.sh` az `.env` létrehozása után Composer telepítésnél elakadt, mert a Docker socket nem érhető el; PHPUnit és CI nem futott.
