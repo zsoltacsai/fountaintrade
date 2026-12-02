@@ -1,211 +1,212 @@
-# FountainTrade 2.0 – projekt-összefoglaló
+﻿# FountainTrade 2.0 â€“ projekt-Ă¶sszefoglalĂł
 
-Ezt a fájlt a Claude és a Codex is olvassa, és mindkettő frissíti. A `CLAUDE.md` ide mutat. A modulokra vonatkozó részletek a `modules/<Modul>/AGENTS.md` fájlokban vannak; ez a fájl csak a teljes rendszerre vonatkozó döntéseket és a modul-összesítőt tartja.
+Ezt a fĂˇjlt a Claude Ă©s a Codex is olvassa, Ă©s mindkettĹ‘ frissĂ­ti. A `CLAUDE.md` ide mutat. A modulokra vonatkozĂł rĂ©szletek a `modules/<Modul>/AGENTS.md` fĂˇjlokban vannak; ez a fĂˇjl csak a teljes rendszerre vonatkozĂł dĂ¶ntĂ©seket Ă©s a modul-Ă¶sszesĂ­tĹ‘t tartja.
 
-## Névhasználat
+## NĂ©vhasznĂˇlat
 
-- **Belső név: FountainTrade.** A tár, a Composer-csomagok, a névterek (`FountainTrade\`), a modulok, a fájlnevek és a belső dokumentáció elnevezései maradnak. Átnevezés nem része a munkának.
-- **Nyilvános márka: Vendolum** (`vendolum.com`, jelmondat: „Clarity in commerce.”). A felhasználói felületen, a marketing oldalon, a levelekben és a jogi szövegekben ez a név szerepel; a FountainTrade külső szövegben nem jelenik meg. Döntés: 2026-11-29 (a `fountaintrade.com` foglalt volt, a rövid életű FountainDesk nevet a Vendolum váltotta). Arculat: `docs/assets/vendolum-brand-book.pdf`.
-- A szolgáltató továbbra is a Fountainbridge, a kapcsolattartó e-mail `contact@zsoltacsai.com`.
+- **BelsĹ‘ nĂ©v: FountainTrade.** A tĂˇr, a Composer-csomagok, a nĂ©vterek (`FountainTrade\`), a modulok, a fĂˇjlnevek Ă©s a belsĹ‘ dokumentĂˇciĂł elnevezĂ©sei maradnak. ĂtnevezĂ©s nem rĂ©sze a munkĂˇnak.
+- **NyilvĂˇnos mĂˇrka: Vendolum** (`vendolum.com`, jelmondat: â€žClarity in commerce.â€ť). A felhasznĂˇlĂłi felĂĽleten, a marketing oldalon, a levelekben Ă©s a jogi szĂ¶vegekben ez a nĂ©v szerepel; a FountainTrade kĂĽlsĹ‘ szĂ¶vegben nem jelenik meg. DĂ¶ntĂ©s: 2026-11-29 (a `fountaintrade.com` foglalt volt, a rĂ¶vid Ă©letĹ± FountainDesk nevet a Vendolum vĂˇltotta). Arculat: `docs/assets/vendolum-brand-book.pdf`.
+- A szolgĂˇltatĂł tovĂˇbbra is a Fountainbridge, a kapcsolattartĂł e-mail `contact@zsoltacsai.com`.
 
 ## A terv
 
-- A 2.0 terve: [`docs/fountaintrade-plan.md`](docs/fountaintrade-plan.md). Változatlan másolat a `zsoltacsai/stock-manager-app` tár `docs/fountaintrade-2-plan` ágáról (`fountaintrade-plan.md`, utoljára a `37a1ac0` commitból, 2026-11-28-án); ha a terv ott változik, a frissítés külön `docs:` commitban kerül át.
-- Új fejlesztés előtt olvasd el a terv érintett pontjait, legalább: 1. (alapdöntések), 3. (modulrendszer), 11. (technológia, Docker), 20. (ügynök-szabályok), 25. (megvalósítási terv), 26. (production-first).
-- Az 1.x (`stock-manager-app`) kódját nem portoljuk soronként; az üzleti szabályai és tesztjei specifikációként szolgálnak. Abban a tárban ne módosíts semmit a 2.0 munkája során.
+- A 2.0 terve: [`docs/fountaintrade-plan.md`](docs/fountaintrade-plan.md). VĂˇltozatlan mĂˇsolat a `zsoltacsai/stock-manager-app` tĂˇr `docs/fountaintrade-2-plan` ĂˇgĂˇrĂłl (`fountaintrade-plan.md`, utoljĂˇra a `37a1ac0` commitbĂłl, 2026-11-28-Ăˇn); ha a terv ott vĂˇltozik, a frissĂ­tĂ©s kĂĽlĂ¶n `docs:` commitban kerĂĽl Ăˇt.
+- Ăšj fejlesztĂ©s elĹ‘tt olvasd el a terv Ă©rintett pontjait, legalĂˇbb: 1. (alapdĂ¶ntĂ©sek), 3. (modulrendszer), 11. (technolĂłgia, Docker), 20. (ĂĽgynĂ¶k-szabĂˇlyok), 25. (megvalĂłsĂ­tĂˇsi terv), 26. (production-first).
+- Az 1.x (`stock-manager-app`) kĂłdjĂˇt nem portoljuk soronkĂ©nt; az ĂĽzleti szabĂˇlyai Ă©s tesztjei specifikĂˇciĂłkĂ©nt szolgĂˇlnak. Abban a tĂˇrban ne mĂłdosĂ­ts semmit a 2.0 munkĂˇja sorĂˇn.
 
-## Munkamegállapodás
+## MunkamegĂˇllapodĂˇs
 
-- A tulajdonos elsődleges nyelve a magyar: a dokumentáció, az `AGENTS.md` fájlok és a jelentések magyarul készülnek. A kód, a commit-üzenetek, az ágnevek és a fájlnevek angolul.
-- Tiszta kód. **Új kódba nem kerül magyarázó megjegyzés.** (A PHPDoc típusjelölés, pl. `@param array<string, string>`, nem magyarázó megjegyzés, használható.)
-- Minden saját PHP fájl `declare(strict_types=1)`-gyel kezdődik; a Pint `declare_strict_types` szabálya ezt kikényszeríti az `app/`, `modules/`, `tests/`, `database/`, `routes/` alatt.
-- Git: kis, logikus commitok, conventional commit üzenettel (`feat:`, `fix:`, `chore:`, `build:`, `docs:`, `test:`, `style:`, `refactor:`). A commit üzenetekben **nincs AI-hivatkozás és nincs `Co-Authored-By` sor**.
-- Minden munkamenet elején olvasd el ezt a fájlt, a [`docs/handoff-log.md`](docs/handoff-log.md) utolsó bejegyzéseit és az érintett modul `AGENTS.md`-jét. A munkamenet végén írj új bejegyzést (oda és a modul naplójába is, ha modult érintett).
-- Kódmódosítás előtt nézd meg, hogy a kért dolog nincs-e már megcsinálva (napló, `CHANGELOG.md`, `README.md`). Ne írj felül olyan javítást, ami a naplóban szerepel.
-- **Ami nincs kipróbálva, arról nem állítjuk, hogy működik.** A jelentésben és a naplóban külön szerepeljen, mi lett ténylegesen lefuttatva.
-- Definition of done (PR, modul, kiadás) és az elfogadási feltételek formája: [`docs/definition-of-done.md`](docs/definition-of-done.md); a PR-sablon ennek ellenőrzőlistája.
+- A tulajdonos elsĹ‘dleges nyelve a magyar: a dokumentĂˇciĂł, az `AGENTS.md` fĂˇjlok Ă©s a jelentĂ©sek magyarul kĂ©szĂĽlnek. A kĂłd, a commit-ĂĽzenetek, az Ăˇgnevek Ă©s a fĂˇjlnevek angolul.
+- Tiszta kĂłd. **Ăšj kĂłdba nem kerĂĽl magyarĂˇzĂł megjegyzĂ©s.** (A PHPDoc tĂ­pusjelĂ¶lĂ©s, pl. `@param array<string, string>`, nem magyarĂˇzĂł megjegyzĂ©s, hasznĂˇlhatĂł.)
+- Minden sajĂˇt PHP fĂˇjl `declare(strict_types=1)`-gyel kezdĹ‘dik; a Pint `declare_strict_types` szabĂˇlya ezt kikĂ©nyszerĂ­ti az `app/`, `modules/`, `tests/`, `database/`, `routes/` alatt.
+- Git: kis, logikus commitok, conventional commit ĂĽzenettel (`feat:`, `fix:`, `chore:`, `build:`, `docs:`, `test:`, `style:`, `refactor:`). A commit ĂĽzenetekben **nincs AI-hivatkozĂˇs Ă©s nincs `Co-Authored-By` sor**.
+- Minden munkamenet elejĂ©n olvasd el ezt a fĂˇjlt, a [`docs/handoff-log.md`](docs/handoff-log.md) utolsĂł bejegyzĂ©seit Ă©s az Ă©rintett modul `AGENTS.md`-jĂ©t. A munkamenet vĂ©gĂ©n Ă­rj Ăşj bejegyzĂ©st (oda Ă©s a modul naplĂłjĂˇba is, ha modult Ă©rintett).
+- KĂłdmĂłdosĂ­tĂˇs elĹ‘tt nĂ©zd meg, hogy a kĂ©rt dolog nincs-e mĂˇr megcsinĂˇlva (naplĂł, `CHANGELOG.md`, `README.md`). Ne Ă­rj felĂĽl olyan javĂ­tĂˇst, ami a naplĂłban szerepel.
+- **Ami nincs kiprĂłbĂˇlva, arrĂłl nem ĂˇllĂ­tjuk, hogy mĹ±kĂ¶dik.** A jelentĂ©sben Ă©s a naplĂłban kĂĽlĂ¶n szerepeljen, mi lett tĂ©nylegesen lefuttatva.
+- Definition of done (PR, modul, kiadĂˇs) Ă©s az elfogadĂˇsi feltĂ©telek formĂˇja: [`docs/definition-of-done.md`](docs/definition-of-done.md); a PR-sablon ennek ellenĹ‘rzĹ‘listĂˇja.
 
-## Rögzített technológiai döntések
+## RĂ¶gzĂ­tett technolĂłgiai dĂ¶ntĂ©sek
 
-| Téma | Döntés |
+| TĂ©ma | DĂ¶ntĂ©s |
 |---|---|
-| PHP | **8.5 a minimum, ez alatt nem fut** (`composer.json`: `"php": "^8.5"`, `config.platform.php` = `8.5.0`). 8.5 alatti PHP-t sem fejlesztésben, sem tesztben, sem az image-ben nem használunk. |
-| Keretrendszer | Laravel 13, a hivatalos Vue starter kit alapján (Inertia 3 + Vue 3 + Vite+, Fortify) |
-| Adatbázis | **MariaDB** élesben és tesztben (12.3 LTS, rögzített verzió); SQLite csak gyors egységtesztekhez |
+| PHP | **8.5 a minimum, ez alatt nem fut** (`composer.json`: `"php": "^8.5"`, `config.platform.php` = `8.5.0`). 8.5 alatti PHP-t sem fejlesztĂ©sben, sem tesztben, sem az image-ben nem hasznĂˇlunk. |
+| Keretrendszer | Laravel 13, a hivatalos Vue starter kit alapjĂˇn (Inertia 3 + Vue 3 + Vite+, Fortify) |
+| AdatbĂˇzis | **MariaDB** Ă©lesben Ă©s tesztben (12.3 LTS, rĂ¶gzĂ­tett verziĂł); SQLite csak gyors egysĂ©gtesztekhez |
 | Cache, munkamenet, sor | Redis (`phpredis`) |
-| Objektumtár | `s3` lemez (`league/flysystem-aws-s3-v3`), path-style végponttal. **Helyben és tesztben RustFS** (`rustfs/rustfs`, rögzített verzió); **élesben szolgáltatott S3** (a szolgáltató még nincs kiválasztva), a `compose.prod.yaml`-ban nincs objektumtár-konténer. A MinIO kiesett (a hivatalos image megszűnt, a fork egyetlen szereplőtől függ). |
+| ObjektumtĂˇr | `s3` lemez (`league/flysystem-aws-s3-v3`), path-style vĂ©gponttal. **Helyben Ă©s tesztben RustFS** (`rustfs/rustfs`, rĂ¶gzĂ­tett verziĂł); **Ă©lesben szolgĂˇltatott S3** (a szolgĂˇltatĂł mĂ©g nincs kivĂˇlasztva), a `compose.prod.yaml`-ban nincs objektumtĂˇr-kontĂ©ner. A MinIO kiesett (a hivatalos image megszĹ±nt, a fork egyetlen szereplĹ‘tĹ‘l fĂĽgg). |
 | Webszerver | **php-fpm + nginx** (nem FrankenPHP) |
-| Futtatás | Docker mindenhol; a gazdagépen nem kell PHP, Composer vagy Node |
-| Tesztek | PHPUnit (a starter kit alapértelmezése), `docker compose run --rm test`, külön MariaDB tesztadatbázison |
-| Minőség | Pint (`declare_strict_types`), Larastan (level 7), modulhatár-szabályok phpat-tel (`phpat/phpat` 0.12, a Larastannal együtt fut) |
-| CI | GitHub Actions (`.github/workflows/ci.yml`) self-hosted runneren (`[self-hosted, linux, fountaintrade]`), a jobok a tár `Dockerfile`-jából és `compose.yaml`-jából dolgoznak; helyben ugyanez: `docker compose run --rm ci`. Kötelező ellenőrzés: `CI Gate`. |
-| Környezetek | helyi: `compose.yaml`; éles: `compose.prod.yaml` – **külön fájl, nem azonos** (production-first, a terv 26. pontja) |
-| AI-ügynökök | Laravel Boost (`laravel/boost` 2.10, dev-függőség): irányelvek, skillek, MCP-szerver a konténerben; a projekt skilljei a `.ai/skills/ft-*` alatt (lásd lent) |
+| FuttatĂˇs | Docker mindenhol; a gazdagĂ©pen nem kell PHP, Composer vagy Node |
+| Tesztek | PHPUnit (a starter kit alapĂ©rtelmezĂ©se), `docker compose run --rm test`, kĂĽlĂ¶n MariaDB tesztadatbĂˇzison |
+| MinĹ‘sĂ©g | Pint (`declare_strict_types`), Larastan (level 7), modulhatĂˇr-szabĂˇlyok phpat-tel (`phpat/phpat` 0.12, a Larastannal egyĂĽtt fut) |
+| CI | GitHub Actions (`.github/workflows/ci.yml`) self-hosted runneren (`[self-hosted, linux, fountaintrade]`), a jobok a tĂˇr `Dockerfile`-jĂˇbĂłl Ă©s `compose.yaml`-jĂˇbĂłl dolgoznak; helyben ugyanez: `docker compose run --rm ci`. KĂ¶telezĹ‘ ellenĹ‘rzĂ©s: `CI Gate`. |
+| KĂ¶rnyezetek | helyi: `compose.yaml`; Ă©les: `compose.prod.yaml` â€“ **kĂĽlĂ¶n fĂˇjl, nem azonos** (production-first, a terv 26. pontja) |
+| AI-ĂĽgynĂ¶kĂ¶k | Laravel Boost (`laravel/boost` 2.10, dev-fĂĽggĹ‘sĂ©g): irĂˇnyelvek, skillek, MCP-szerver a kontĂ©nerben; a projekt skilljei a `.ai/skills/ft-*` alatt (lĂˇsd lent) |
 
-Windows: a tár és minden bind mount ASCII-s útvonalon legyen (pl. `C:\work\fountaintrade`); ékezetes útvonalon a PHP `proc_open` hibázott.
+Windows: a tĂˇr Ă©s minden bind mount ASCII-s Ăştvonalon legyen (pl. `C:\work\fountaintrade`); Ă©kezetes Ăştvonalon a PHP `proc_open` hibĂˇzott.
 
-## Futtatás és tesztelés
+## FuttatĂˇs Ă©s tesztelĂ©s
 
-A részletes parancsok a `README.md`-ben vannak. A legfontosabbak:
+A rĂ©szletes parancsok a `README.md`-ben vannak. A legfontosabbak:
 
-- Indítás: `docker compose up -d` (az első indítás lépései a README-ben).
-- Tesztek: `docker compose run --rm test` – ez a teljes tesztkészletet futtatja a `mariadb-test` szolgáltatáson. Minden ügynök ezt a parancsot használja.
-- Composer és npm csak a konténerben: `docker compose run --rm --no-deps app composer ...`, `... app npm ...`. A `vendor/` és a `node_modules/` nevesített volume-ban van.
+- IndĂ­tĂˇs: `docker compose up -d` (az elsĹ‘ indĂ­tĂˇs lĂ©pĂ©sei a README-ben).
+- Tesztek: `docker compose run --rm test` â€“ ez a teljes tesztkĂ©szletet futtatja a `mariadb-test` szolgĂˇltatĂˇson. Minden ĂĽgynĂ¶k ezt a parancsot hasznĂˇlja.
+- Composer Ă©s npm csak a kontĂ©nerben: `docker compose run --rm --no-deps app composer ...`, `... app npm ...`. A `vendor/` Ă©s a `node_modules/` nevesĂ­tett volume-ban van.
 - Pint: `docker compose run --rm --no-deps app vendor/bin/pint`; Larastan: `... app vendor/bin/phpstan analyse --memory-limit=1G`.
-- Helyi CI (ugyanazok a lépések, mint a workflow-ban): `docker compose run --rm ci`; egy lépés: `docker compose run --rm --no-deps ci lint|static|frontend|deploy`, illetve `docker compose run --rm ci tests|compat` (worktree-ben a compat: `bash scripts/ci-compat.sh`). Commit előtt fusson zölden.
+- Helyi CI (ugyanazok a lĂ©pĂ©sek, mint a workflow-ban): `docker compose run --rm ci`; egy lĂ©pĂ©s: `docker compose run --rm --no-deps ci lint|static|frontend|deploy`, illetve `docker compose run --rm ci tests|compat` (worktree-ben a compat: `bash scripts/ci-compat.sh`). Commit elĹ‘tt fusson zĂ¶lden.
 
 ## CI
 
-- A workflow: `.github/workflows/ci.yml`; jobok: `lint`, `static`, `tests`, `frontend`, `deploy` (shellcheck, bats), `compat` (az előző kiadás az új sémán, `docs/deploy.md` 7. pont) és az összesítő **`CI Gate`** (`needs:` mind a hatra, `if: always()`, csak akkor zöld, ha mindegyik `success`).
-- **PR csak zöld `CI Gate`-tel olvad be a `main`-be**; a `main` védelmében ez lesz az egyetlen kötelező ellenőrzés. A telepítés később csak zöld `CI Gate` és tag után indulhat.
-- A workflow lépései és a `docker compose run --rm ci` (`docker/ci/run.sh`) egyeznek; új ellenőrzés mindkettőbe egyszerre kerül (a `run.sh`-ba, a workflow ezt hívja).
-- Modulhatárok (phpat, `tests/Architecture/ModuleBoundaries.php`, a Larastannal fut): modulból más modulnak csak a `Contracts` és `Events` névtere használható; az `App` és a `Database` réteg modulból csak `Contracts`-ot és `Events`-et használhat; modul nem hivatkozhat az `App\Http` alá. Ezek a szabályok az Architekt hatáskörébe tartoznak; más ügynök nem lazíthat rajtuk.
-- Futtató: self-hosted runner (`[self-hosted, linux, fountaintrade]`) Docker-konténerben (`ops/ci-runner/`, példány: `b16-docker-1` a B16G314 gépen), külön `docker:dind` démonnal; kezelése a `docs/ci-runner.md`-ben. A tár: `https://github.com/zsoltacsai/fountaintrade` (privát). A `main` védett (kötelező PR és `CI Gate`, adminra is), oda közvetlenül nem pusholunk. Az actionök főverzióra rögzítettek. A workflow-t módosítás után `actionlint`-tel kell ellenőrizni (`rhysd/actionlint:1.7.12` image, a `.github/actionlint.yaml` ismeri a `fountaintrade` címkét).
+- A workflow: `.github/workflows/ci.yml`; jobok: `lint`, `static`, `tests`, `frontend`, `deploy` (shellcheck, bats), `compat` (az elĹ‘zĹ‘ kiadĂˇs az Ăşj sĂ©mĂˇn, `docs/deploy.md` 7. pont) Ă©s az Ă¶sszesĂ­tĹ‘ **`CI Gate`** (`needs:` mind a hatra, `if: always()`, csak akkor zĂ¶ld, ha mindegyik `success`).
+- **PR csak zĂ¶ld `CI Gate`-tel olvad be a `main`-be**; a `main` vĂ©delmĂ©ben ez lesz az egyetlen kĂ¶telezĹ‘ ellenĹ‘rzĂ©s. A telepĂ­tĂ©s kĂ©sĹ‘bb csak zĂ¶ld `CI Gate` Ă©s tag utĂˇn indulhat.
+- A workflow lĂ©pĂ©sei Ă©s a `docker compose run --rm ci` (`docker/ci/run.sh`) egyeznek; Ăşj ellenĹ‘rzĂ©s mindkettĹ‘be egyszerre kerĂĽl (a `run.sh`-ba, a workflow ezt hĂ­vja).
+- ModulhatĂˇrok (phpat, `tests/Architecture/ModuleBoundaries.php`, a Larastannal fut): modulbĂłl mĂˇs modulnak csak a `Contracts` Ă©s `Events` nĂ©vtere hasznĂˇlhatĂł; az `App` Ă©s a `Database` rĂ©teg modulbĂłl csak `Contracts`-ot Ă©s `Events`-et hasznĂˇlhat; modul nem hivatkozhat az `App\Http` alĂˇ. Ezek a szabĂˇlyok az Architekt hatĂˇskĂ¶rĂ©be tartoznak; mĂˇs ĂĽgynĂ¶k nem lazĂ­that rajtuk.
+- FuttatĂł: self-hosted runner (`[self-hosted, linux, fountaintrade]`) Docker-kontĂ©nerben (`ops/ci-runner/`, pĂ©ldĂˇny: `b16-docker-1` a B16G314 gĂ©pen), kĂĽlĂ¶n `docker:dind` dĂ©monnal; kezelĂ©se a `docs/ci-runner.md`-ben. A tĂˇr: `https://github.com/zsoltacsai/fountaintrade` (privĂˇt). A `main` vĂ©dett (kĂ¶telezĹ‘ PR Ă©s `CI Gate`, adminra is), oda kĂ¶zvetlenĂĽl nem pusholunk. Az actionĂ¶k fĹ‘verziĂłra rĂ¶gzĂ­tettek. A workflow-t mĂłdosĂ­tĂˇs utĂˇn `actionlint`-tel kell ellenĹ‘rizni (`rhysd/actionlint:1.7.12` image, a `.github/actionlint.yaml` ismeri a `fountaintrade` cĂ­mkĂ©t).
 
 ## Szerkezet
 
 ```
-app/                  keretrendszer-ragasztó (szolgáltatók, a starter kit vezérlői)
+app/                  keretrendszer-ragasztĂł (szolgĂˇltatĂłk, a starter kit vezĂ©rlĹ‘i)
 app/Modules/          ModuleManager, ModuleManifest, InvalidModuleManifest
-modules/<Modul>/      egy modul = egy Composer path-csomag (fountaintrade/module-<név>)
-  module.json         a modul leírója
-  composer.json       csomagnév, verzió (egyezik a module.json verziójával), PSR-4 autoload
-  AGENTS.md           a modul ügynöki leírása és naplója
-  CHANGELOG.md        a modul változásnaplója
+modules/<Modul>/      egy modul = egy Composer path-csomag (fountaintrade/module-<nĂ©v>)
+  module.json         a modul leĂ­rĂłja
+  composer.json       csomagnĂ©v, verziĂł (egyezik a module.json verziĂłjĂˇval), PSR-4 autoload
+  AGENTS.md           a modul ĂĽgynĂ¶ki leĂ­rĂˇsa Ă©s naplĂłja
+  CHANGELOG.md        a modul vĂˇltozĂˇsnaplĂłja
   src/                Providers, Contracts, Events, Models, Services, Http ...
-  tests/              a modul tesztjei (a phpunit.xml Modules tesztkészlete)
-.ai/skills/ft-*/      a projekt saját skilljei (SKILL.md), ez a forrás
-.ai/roles/            szerepkör-ellenőrzőlisták
-.ai/guidelines/       saját Boost-irányelvek (a generált Boost-blokkba kerülnek)
-docs/                 a terv, az átadási napló (handoff-log.md), üzemeltetési leírások
-loadtest/             terheléses teszt (0.9): eldobható séma, generátor, mérő végpontok, k6 (docs/load-test.md)
-ops/                  ci-runner; deploy: ft-deploy kék-zöld telepítő (docs/deploy.md); backup: ft-backup (docs/backup.md); deploy-sim: e2e
-scripts/              worktree-setup.sh, worktree-wait.sh, worktree-teardown.sh (és .ps1 hívók)
-docker/               php és nginx konfiguráció
-Dockerfile            többlépcsős: base, dev, vendor, assets, prod, web
-compose.yaml          helyi fejlesztés és teszt
-compose.prod.yaml     éles környezet (váz)
+  tests/              a modul tesztjei (a phpunit.xml Modules tesztkĂ©szlete)
+.ai/skills/ft-*/      a projekt sajĂˇt skilljei (SKILL.md), ez a forrĂˇs
+.ai/roles/            szerepkĂ¶r-ellenĹ‘rzĹ‘listĂˇk
+.ai/guidelines/       sajĂˇt Boost-irĂˇnyelvek (a generĂˇlt Boost-blokkba kerĂĽlnek)
+docs/                 a terv, az ĂˇtadĂˇsi naplĂł (handoff-log.md), ĂĽzemeltetĂ©si leĂ­rĂˇsok
+loadtest/             terhelĂ©ses teszt (0.9): eldobhatĂł sĂ©ma, generĂˇtor, mĂ©rĹ‘ vĂ©gpontok, k6 (docs/load-test.md)
+ops/                  ci-runner; deploy: ft-deploy kĂ©k-zĂ¶ld telepĂ­tĹ‘ (docs/deploy.md); backup: ft-backup (docs/backup.md); deploy-sim: e2e
+scripts/              worktree-setup.sh, worktree-wait.sh, worktree-teardown.sh (Ă©s .ps1 hĂ­vĂłk)
+docker/               php Ă©s nginx konfigurĂˇciĂł
+Dockerfile            tĂ¶bblĂ©pcsĹ‘s: base, dev, vendor, assets, prod, web
+compose.yaml          helyi fejlesztĂ©s Ă©s teszt
+compose.prod.yaml     Ă©les kĂ¶rnyezet (vĂˇz)
 ```
 
 ## Platform admin
 
-- Az `/admin` felület a platform üzemeltetőjének: bérlők, csomagok, modulok, rendszerállapot. Hozzáférés: `config/platform.php` `admins` listája (env `PLATFORM_ADMINS`, vesszővel elválasztott e-mail-címek, megerősített e-mail kötelező), a `PlatformAdministration` szerződésen és a `platform` / `platform.2fa` middleware-en át; 2FA nélkül a fiók biztonsági oldalára irányít.
-- A felület egyelőre az `app/` rétegben él; a későbbi Admin modul ugyanezekre a szerződésekre épül.
+- Az `/admin` felĂĽlet a platform ĂĽzemeltetĹ‘jĂ©nek: bĂ©rlĹ‘k, csomagok, modulok, rendszerĂˇllapot. HozzĂˇfĂ©rĂ©s: `config/platform.php` `admins` listĂˇja (env `PLATFORM_ADMINS`, vesszĹ‘vel elvĂˇlasztott e-mail-cĂ­mek, megerĹ‘sĂ­tett e-mail kĂ¶telezĹ‘), a `PlatformAdministration` szerzĹ‘dĂ©sen Ă©s a `platform` / `platform.2fa` middleware-en Ăˇt; 2FA nĂ©lkĂĽl a fiĂłk biztonsĂˇgi oldalĂˇra irĂˇnyĂ­t.
+- A felĂĽlet egyelĹ‘re az `app/` rĂ©tegben Ă©l; a kĂ©sĹ‘bbi Admin modul ugyanezekre a szerzĹ‘dĂ©sekre Ă©pĂĽl.
 
-## Belépési pontok
+## BelĂ©pĂ©si pontok
 
-- `GET /` – a nyilvános website (`Welcome.vue`, `home` útvonalnév). Belépés nélkül is elérhető, ez a marketing felület helye.
-- `GET /app` – az ügyfélfelület belépési pontja (`auth`, `verified`, `tenant` middleware), a dashboard `dashboard` néven. A Core modul `/app/*` útvonalai (bérlőválasztás, meghívók, tagok, szerepkörök, beállítások) ugyanez alatt futnak.
-- `GET /app/settings/*` – a fiók oldalai (`profile.*`, `security.edit`, `user-password.update`, `appearance.edit`), `auth` (illetve `verified`) mögött, bérlőválasztás nélkül is elérhetők.
-- Régi hivatkozások: `/dashboard` → `/app` és `/settings` → `/app/settings/profile` átirányítás.
-- A bejelentkezés utáni cél (`config/fortify.php` `home`) `/app`.
+- `GET /` â€“ a nyilvĂˇnos website (`Welcome.vue`, `home` ĂştvonalnĂ©v). BelĂ©pĂ©s nĂ©lkĂĽl is elĂ©rhetĹ‘, ez a marketing felĂĽlet helye.
+- `GET /app` â€“ az ĂĽgyfĂ©lfelĂĽlet belĂ©pĂ©si pontja (`auth`, `verified`, `tenant` middleware), a dashboard `dashboard` nĂ©ven. A Core modul `/app/*` Ăştvonalai (bĂ©rlĹ‘vĂˇlasztĂˇs, meghĂ­vĂłk, tagok, szerepkĂ¶rĂ¶k, beĂˇllĂ­tĂˇsok) ugyanez alatt futnak.
+- `GET /app/settings/*` â€“ a fiĂłk oldalai (`profile.*`, `security.edit`, `user-password.update`, `appearance.edit`), `auth` (illetve `verified`) mĂ¶gĂ¶tt, bĂ©rlĹ‘vĂˇlasztĂˇs nĂ©lkĂĽl is elĂ©rhetĹ‘k.
+- RĂ©gi hivatkozĂˇsok: `/dashboard` â†’ `/app` Ă©s `/settings` â†’ `/app/settings/profile` ĂˇtirĂˇnyĂ­tĂˇs.
+- A bejelentkezĂ©s utĂˇni cĂ©l (`config/fortify.php` `home`) `/app`.
 
 ## Modulrendszer
 
-- Saját, vékony `ModuleManager` (nem `nwidart/laravel-modules`). A gyökér `composer.json` a `modules/*` mappát path-repositoryként (symlinkkel) húzza be; minden modul szerepel a gyökér `require` listájában.
-- A `App\Providers\ModuleServiceProvider` a `modules/` mappát olvassa: minden almappában kötelező a `module.json`; a leíró hibája, ismeretlen kulcs, hiányzó vagy nem megfelelő verziójú függőség, körkörös függőség, névütközés vagy a `composer.json`-tól eltérő verzió esetén az alkalmazás **nem indul** (`InvalidModuleManifest`). A modulok függőségi sorrendben töltődnek be.
-- A `module.json` mezői (a terv 3. pontja szerint, két kiegészítéssel):
+- SajĂˇt, vĂ©kony `ModuleManager` (nem `nwidart/laravel-modules`). A gyĂ¶kĂ©r `composer.json` a `modules/*` mappĂˇt path-repositorykĂ©nt (symlinkkel) hĂşzza be; minden modul szerepel a gyĂ¶kĂ©r `require` listĂˇjĂˇban.
+- A `App\Providers\ModuleServiceProvider` a `modules/` mappĂˇt olvassa: minden almappĂˇban kĂ¶telezĹ‘ a `module.json`; a leĂ­rĂł hibĂˇja, ismeretlen kulcs, hiĂˇnyzĂł vagy nem megfelelĹ‘ verziĂłjĂş fĂĽggĹ‘sĂ©g, kĂ¶rkĂ¶rĂ¶s fĂĽggĹ‘sĂ©g, nĂ©vĂĽtkĂ¶zĂ©s vagy a `composer.json`-tĂłl eltĂ©rĹ‘ verziĂł esetĂ©n az alkalmazĂˇs **nem indul** (`InvalidModuleManifest`). A modulok fĂĽggĹ‘sĂ©gi sorrendben tĂ¶ltĹ‘dnek be.
+- A `module.json` mezĹ‘i (a terv 3. pontja szerint, kĂ©t kiegĂ©szĂ­tĂ©ssel):
 
-| Kulcs | Kötelező | Tartalom |
+| Kulcs | KĂ¶telezĹ‘ | Tartalom |
 |---|---|---|
-| `name` | igen | kebab-case név (`invoicing-szamlazz`) |
-| `version` | igen | szemantikus verzió (`2.0.0`), egyezik a modul `composer.json` verziójával |
-| `description` | nem | rövid leírás (kiegészítés) |
-| `requires` | nem | `{ "modulnév": "Composer-kényszer" }`, pl. `{ "core": "^2.0" }` |
-| `provides` | nem | képességek listája (pl. `invoice-provider`) |
-| `permissions` | nem | jogosultságok listája vagy objektuma alapkiosztással (`ft-permissions`, 1.3) |
-| `plans` | nem | csomagok, amelyekben a modul elérhető |
-| `settings` | nem | a beállítás-séma fájl relatív útvonala a modulon belül (léteznie kell) |
-| `navigation` | nem | a navigációs fájl relatív útvonala a modulon belül (léteznie kell) |
-| `providers` | nem | a regisztrálandó `ServiceProvider` osztályok (kiegészítés) |
-| `features` | nem | a modul feature flagjei: `{ "<modul>.<név>": { "description", "since"? } }`, alapérték nélkül (mindig ki); lásd `ft-feature-flags` (kiegészítés, 0.14) |
+| `name` | igen | kebab-case nĂ©v (`invoicing-szamlazz`) |
+| `version` | igen | szemantikus verziĂł (`2.0.0`), egyezik a modul `composer.json` verziĂłjĂˇval |
+| `description` | nem | rĂ¶vid leĂ­rĂˇs (kiegĂ©szĂ­tĂ©s) |
+| `requires` | nem | `{ "modulnĂ©v": "Composer-kĂ©nyszer" }`, pl. `{ "core": "^2.0" }` |
+| `provides` | nem | kĂ©pessĂ©gek listĂˇja (pl. `invoice-provider`) |
+| `permissions` | nem | jogosultsĂˇgok listĂˇja vagy objektuma alapkiosztĂˇssal (`ft-permissions`, 1.3) |
+| `plans` | nem | csomagok, amelyekben a modul elĂ©rhetĹ‘ |
+| `settings` | nem | a beĂˇllĂ­tĂˇs-sĂ©ma fĂˇjl relatĂ­v Ăştvonala a modulon belĂĽl (lĂ©teznie kell) |
+| `navigation` | nem | a navigĂˇciĂłs fĂˇjl relatĂ­v Ăştvonala a modulon belĂĽl (lĂ©teznie kell) |
+| `providers` | nem | a regisztrĂˇlandĂł `ServiceProvider` osztĂˇlyok (kiegĂ©szĂ­tĂ©s) |
+| `features` | nem | a modul feature flagjei: `{ "<modul>.<nĂ©v>": { "description", "since"? } }`, alapĂ©rtĂ©k nĂ©lkĂĽl (mindig ki); lĂˇsd `ft-feature-flags` (kiegĂ©szĂ­tĂ©s, 0.14) |
 
-- Szabályok (a terv 3. és 20. pontja): egy modul csak a másik modul `Contracts` felületét hívhatja; kommunikáció eseményekkel; táblanév-előtag modulonként; migráció csak a saját modulban, csak bővítő (expand) migráció egy kiadáson belül; modulonként saját `CHANGELOG.md` és verzió; szerződéses tesztek a `Contracts` felületeken. A modul-szolgáltatót ne a Composer package discovery regisztrálja (`extra.laravel.providers` ne legyen a modul `composer.json`-jában), hanem a `module.json` `providers` listája.
-- Új modul felvétele: `modules/<Modul>/` a fenti fájlokkal, majd `docker compose run --rm --no-deps app composer require fountaintrade/module-<név>:^2.0`, és a modul teszt-névtere a gyökér `autoload-dev` alá.
+- SzabĂˇlyok (a terv 3. Ă©s 20. pontja): egy modul csak a mĂˇsik modul `Contracts` felĂĽletĂ©t hĂ­vhatja; kommunikĂˇciĂł esemĂ©nyekkel; tĂˇblanĂ©v-elĹ‘tag modulonkĂ©nt; migrĂˇciĂł csak a sajĂˇt modulban, csak bĹ‘vĂ­tĹ‘ (expand) migrĂˇciĂł egy kiadĂˇson belĂĽl; modulonkĂ©nt sajĂˇt `CHANGELOG.md` Ă©s verziĂł; szerzĹ‘dĂ©ses tesztek a `Contracts` felĂĽleteken. A modul-szolgĂˇltatĂłt ne a Composer package discovery regisztrĂˇlja (`extra.laravel.providers` ne legyen a modul `composer.json`-jĂˇban), hanem a `module.json` `providers` listĂˇja.
+- Ăšj modul felvĂ©tele: `modules/<Modul>/` a fenti fĂˇjlokkal, majd `docker compose run --rm --no-deps app composer require fountaintrade/module-<nĂ©v>:^2.0`, Ă©s a modul teszt-nĂ©vtere a gyĂ¶kĂ©r `autoload-dev` alĂˇ.
 
-## Több ügynökös munka (a terv 20. pontja)
+## TĂ¶bb ĂĽgynĂ¶kĂ¶s munka (a terv 20. pontja)
 
-- **Egy ügynök = egy modul = egy ág (worktree).** Ágnév: `module/<modul>/<feladat>`.
-- Az ügynök csak a saját modul mappájában (`modules/<Modul>/`) módosíthat. A `Contracts`, a közös események, a `ModuleManager`, a modul-leíró formátuma és a Core változtatása az **Architekt** ügynök feladata, külön ágon; a többi ügynök ezt a modul `AGENTS.md`-jében, „Szerződés-igény” alatt kéri.
-- Migráció csak a saját modulban, időbélyeggel; két ág nem kezd migrációt ugyanabban a modulban egyszerre.
-- Minden ügynök ugyanazt a Docker környezetet használja (`docker compose run --rm test`). Új worktree-ben először `bash scripts/worktree-setup.sh` (saját `COMPOSE_PROJECT_NAME`, nem ütköző portok, függőségek, Boost-skillek; `--up`: saját stack az MCP-hez), törlés előtt `bash scripts/worktree-teardown.sh`. A T3 Code a setupot maga indítja, a szállal párhuzamosan: a szál első lépése `bash scripts/worktree-wait.sh` (0: kész, 1: hiba, a napló vége kiíródik). A Claude Code a fő példány skilljeit látja; ha az ág a `.ai/skills`-t módosítja, a skill-fájlt közvetlenül kell olvasni, vagy új munkamenet kell. A T3 Code beállítása és a korlátok: [`docs/t3-code.md`](docs/t3-code.md).
-- Minden modulban `AGENTS.md`: felelős ügynök, cél, nyilvános szerződések, kiadott és figyelt események, beállításkulcsok, nyitott feladatok, szerződés-igények, átadási napló.
+- **Egy ĂĽgynĂ¶k = egy modul = egy Ăˇg (worktree).** ĂgnĂ©v: `module/<modul>/<feladat>`.
+- Az ĂĽgynĂ¶k csak a sajĂˇt modul mappĂˇjĂˇban (`modules/<Modul>/`) mĂłdosĂ­that. A `Contracts`, a kĂ¶zĂ¶s esemĂ©nyek, a `ModuleManager`, a modul-leĂ­rĂł formĂˇtuma Ă©s a Core vĂˇltoztatĂˇsa az **Architekt** ĂĽgynĂ¶k feladata, kĂĽlĂ¶n Ăˇgon; a tĂ¶bbi ĂĽgynĂ¶k ezt a modul `AGENTS.md`-jĂ©ben, â€žSzerzĹ‘dĂ©s-igĂ©nyâ€ť alatt kĂ©ri.
+- MigrĂˇciĂł csak a sajĂˇt modulban, idĹ‘bĂ©lyeggel; kĂ©t Ăˇg nem kezd migrĂˇciĂłt ugyanabban a modulban egyszerre.
+- Minden ĂĽgynĂ¶k ugyanazt a Docker kĂ¶rnyezetet hasznĂˇlja (`docker compose run --rm test`). Ăšj worktree-ben elĹ‘szĂ¶r `bash scripts/worktree-setup.sh` (sajĂˇt `COMPOSE_PROJECT_NAME`, nem ĂĽtkĂ¶zĹ‘ portok, fĂĽggĹ‘sĂ©gek, Boost-skillek; `--up`: sajĂˇt stack az MCP-hez), tĂ¶rlĂ©s elĹ‘tt `bash scripts/worktree-teardown.sh`. A T3 Code a setupot maga indĂ­tja, a szĂˇllal pĂˇrhuzamosan: a szĂˇl elsĹ‘ lĂ©pĂ©se `bash scripts/worktree-wait.sh` (0: kĂ©sz, 1: hiba, a naplĂł vĂ©ge kiĂ­rĂłdik). A Claude Code a fĹ‘ pĂ©ldĂˇny skilljeit lĂˇtja; ha az Ăˇg a `.ai/skills`-t mĂłdosĂ­tja, a skill-fĂˇjlt kĂ¶zvetlenĂĽl kell olvasni, vagy Ăşj munkamenet kell. A T3 Code beĂˇllĂ­tĂˇsa Ă©s a korlĂˇtok: [`docs/t3-code.md`](docs/t3-code.md).
+- Minden modulban `AGENTS.md`: felelĹ‘s ĂĽgynĂ¶k, cĂ©l, nyilvĂˇnos szerzĹ‘dĂ©sek, kiadott Ă©s figyelt esemĂ©nyek, beĂˇllĂ­tĂˇskulcsok, nyitott feladatok, szerzĹ‘dĂ©s-igĂ©nyek, ĂˇtadĂˇsi naplĂł.
 
 ## Projekt-skillek
 
-A skill egy `SKILL.md` fájl (YAML front matter: `name`, `description`), amelyet az ügynök a témához betölt. **A forrás a `.ai/skills/<név>/SKILL.md`**; csak ezt szerkeszd. Ha az ügynök a skilleket nem tölti be magától, olvasd el közvetlenül a megfelelő fájlt.
+A skill egy `SKILL.md` fĂˇjl (YAML front matter: `name`, `description`), amelyet az ĂĽgynĂ¶k a tĂ©mĂˇhoz betĂ¶lt. **A forrĂˇs a `.ai/skills/<nĂ©v>/SKILL.md`**; csak ezt szerkeszd. Ha az ĂĽgynĂ¶k a skilleket nem tĂ¶lti be magĂˇtĂłl, olvasd el kĂ¶zvetlenĂĽl a megfelelĹ‘ fĂˇjlt.
 
 | Skill | Mikor kell |
 |---|---|
-| [`ft-module-scaffold`](.ai/skills/ft-module-scaffold/SKILL.md) | új modul: mappaszerkezet, `module.json`, Composer path-csomag, provider, útvonal, fordítás, teszt, modul-`AGENTS.md` sablon |
-| [`ft-module-boundaries`](.ai/skills/ft-module-boundaries/SKILL.md) | más modul, az `App` réteg vagy közös esemény érintése; phpat-szabályok; szerződés-igény |
-| [`ft-tenancy`](.ai/skills/ft-tenancy/SKILL.md) | bérlői adat (`tenant_id`, `BelongsToTenant`, `TenantContext`, sorfeladat, fájl, elkülönítési teszt) |
-| [`ft-migrations`](.ai/skills/ft-migrations/SKILL.md) | migráció: modulonként, táblaelőtag, háromkiadásos expand–contract (contract mappa, `UnusedSince`, online DDL, átmásolás), MariaDB, utf8mb4 |
-| [`ft-i18n`](.ai/skills/ft-i18n/SKILL.md) | felhasználói szöveg, fordítás (en, hu), nyelvkód, `Intl` formázás |
-| [`ft-security`](.ai/skills/ft-security/SKILL.md) | vezérlő, űrlap, válasz, naplózás, titok, fájl, külső rendszer; biztonsági átnézés |
-| [`ft-testing`](.ai/skills/ft-testing/SKILL.md) | tesztírás és -futtatás Dockerben, PHPUnit 12, szerződéses teszt, jelentés |
-| [`ft-handoff`](.ai/skills/ft-handoff/SKILL.md) | munkamenet eleje és vége, átadási napló, commit, PR, `CI Gate` |
-| [`ft-feature-flags`](.ai/skills/ft-feature-flags/SKILL.md) | új vagy félkész funkció flag mögé, flag felvétele, kapcsolása, törlése; flag és bérlői beállítás különbsége |
-| [`ft-permissions`](.ai/skills/ft-permissions/SKILL.md) | jogosultság, Gate/Policy, szerepkör, szinkronizálás, a `docs/permissions.md` mátrix |
+| [`ft-module-scaffold`](.ai/skills/ft-module-scaffold/SKILL.md) | Ăşj modul: mappaszerkezet, `module.json`, Composer path-csomag, provider, Ăştvonal, fordĂ­tĂˇs, teszt, modul-`AGENTS.md` sablon |
+| [`ft-module-boundaries`](.ai/skills/ft-module-boundaries/SKILL.md) | mĂˇs modul, az `App` rĂ©teg vagy kĂ¶zĂ¶s esemĂ©ny Ă©rintĂ©se; phpat-szabĂˇlyok; szerzĹ‘dĂ©s-igĂ©ny |
+| [`ft-tenancy`](.ai/skills/ft-tenancy/SKILL.md) | bĂ©rlĹ‘i adat (`tenant_id`, `BelongsToTenant`, `TenantContext`, sorfeladat, fĂˇjl, elkĂĽlĂ¶nĂ­tĂ©si teszt) |
+| [`ft-migrations`](.ai/skills/ft-migrations/SKILL.md) | migrĂˇciĂł: modulonkĂ©nt, tĂˇblaelĹ‘tag, hĂˇromkiadĂˇsos expandâ€“contract (contract mappa, `UnusedSince`, online DDL, ĂˇtmĂˇsolĂˇs), MariaDB, utf8mb4 |
+| [`ft-i18n`](.ai/skills/ft-i18n/SKILL.md) | felhasznĂˇlĂłi szĂ¶veg, fordĂ­tĂˇs (en, hu), nyelvkĂłd, `Intl` formĂˇzĂˇs |
+| [`ft-security`](.ai/skills/ft-security/SKILL.md) | vezĂ©rlĹ‘, Ĺ±rlap, vĂˇlasz, naplĂłzĂˇs, titok, fĂˇjl, kĂĽlsĹ‘ rendszer; biztonsĂˇgi ĂˇtnĂ©zĂ©s |
+| [`ft-testing`](.ai/skills/ft-testing/SKILL.md) | tesztĂ­rĂˇs Ă©s -futtatĂˇs Dockerben, PHPUnit 12, szerzĹ‘dĂ©ses teszt, jelentĂ©s |
+| [`ft-handoff`](.ai/skills/ft-handoff/SKILL.md) | munkamenet eleje Ă©s vĂ©ge, ĂˇtadĂˇsi naplĂł, commit, PR, `CI Gate` |
+| [`ft-feature-flags`](.ai/skills/ft-feature-flags/SKILL.md) | Ăşj vagy fĂ©lkĂ©sz funkciĂł flag mĂ¶gĂ©, flag felvĂ©tele, kapcsolĂˇsa, tĂ¶rlĂ©se; flag Ă©s bĂ©rlĹ‘i beĂˇllĂ­tĂˇs kĂĽlĂ¶nbsĂ©ge |
+| [`ft-permissions`](.ai/skills/ft-permissions/SKILL.md) | jogosultsĂˇg, Gate/Policy, szerepkĂ¶r, szinkronizĂˇlĂˇs, a `docs/permissions.md` mĂˇtrix |
 
-A szakmai skillek (`ft-money`, `ft-invoicing-provider`, `ft-nav` stb., a terv 20. pontja) az adott hullám előtt készülnek. Külső skill csak a terv 20. pontjának szabályai szerint vehető át; a „Kizárva” listán szereplők semmilyen formában nem.
+A szakmai skillek (`ft-money`, `ft-invoicing-provider`, `ft-nav` stb., a terv 20. pontja) az adott hullĂˇm elĹ‘tt kĂ©szĂĽlnek. KĂĽlsĹ‘ skill csak a terv 20. pontjĂˇnak szabĂˇlyai szerint vehetĹ‘ Ăˇt; a â€žKizĂˇrvaâ€ť listĂˇn szereplĹ‘k semmilyen formĂˇban nem.
 
-Szerepkör-ellenőrzőlisták: [`.ai/roles/`](.ai/roles/README.md) (ütközéskor az `AGENTS.md`, a DoD és az `ft-*` skillek az irányadók).
+SzerepkĂ¶r-ellenĹ‘rzĹ‘listĂˇk: [`.ai/roles/`](.ai/roles/README.md) (ĂĽtkĂ¶zĂ©skor az `AGENTS.md`, a DoD Ă©s az `ft-*` skillek az irĂˇnyadĂłk).
 
 ## Laravel Boost
 
-- A `laravel/boost` dev-függőség (2.10.4). A beállítás a `boost.json` (ügynökök: `claude_code`, `codex`; irányelvek, skillek, MCP) és a `config/boost.php` (a Claude Code irányelvei is az `AGENTS.md`-be kerülnek, mert a `CLAUDE.md` ezt importálja; a Laravel Cloud `deployments` irányelve ki van zárva).
-- A Boost a fájl végére, a „Laravel Boost irányelvei (generált)” fejezet alatti, `laravel-boost-guidelines` címkével közrezárt blokkba írja a saját irányelveit; frissítéskor csak a blokkot cseréli. **A blokkot kézzel ne szerkeszd**: a saját kiegészítés a `.ai/guidelines/` alá kerül (`fountaintrade.md`; a `phpunit/core.md` a Boost PHPUnit-irányelvét a Docker-parancsokra cseréli). Ütközés esetén a blokk előtti szabályok az irányadók.
-- **A nyitó címkét (kacsacsőrrel) a blokkon kívül, ebben vagy más fájlban, amelybe a Boost ír, ne írd le szó szerint**: a Boost a fájl első előfordulásától a záró címkéig mindent kicserél.
-- Frissítés (irányelvek és skillek, pl. `composer update` vagy skill-módosítás után, és friss klónban vagy worktree-ben): `docker compose run --rm boost`. Teljes újratelepítés: `docker compose run --rm boost boost:install --guidelines --skills --mcp --no-interaction`. A `boost` szolgáltatás (`tools` profil) adja át a Boostnak a Docker-parancsokat (`BOOST_*_EXECUTABLE_PATH`), ezért a generált irányelvekben és az MCP-beállításban a `docker compose ...` alak szerepel. Más módon (pl. `docker compose exec app php artisan boost:update`) ne futtasd, mert akkor a gazdagépen nem működő `php artisan` parancsok kerülnek a fájlokba.
-- Generált, nem verziózott: `.claude/skills/` (Claude Code) és `.agents/skills/` (Codex). A Boost beépített skilljeit ide másolja, a `.ai/skills/ft-*` skillekre relatív szimbolikus linket tesz. Verziózott: `boost.json`, `.mcp.json`, `.codex/config.toml`, `.ai/`.
-- MCP-szerver: a konténerben fut, `docker compose exec -T app php artisan boost:mcp` (a Claude Code a `.mcp.json`-ból, a Codex a `.codex/config.toml`-ból indítja). Előfeltétel: `docker compose up -d` (az `app` konténer fut), és a parancs a tár gyökeréből indul.
-- Codex: az `AGENTS.md`-t olvassa; a skilleket a dokumentációja szerint a `.agents/skills` mappából tölti be (a munkamappától a tár gyökeréig), a szimbolikus linket követi; a projekt `.codex/config.toml`-ját csak megbízhatónak jelölt projektben olvassa. Ezek futó Codexszel nincsenek kipróbálva; ha a skill nem töltődik be, a fenti táblázat fájljait kell közvetlenül olvasni.
+- A `laravel/boost` dev-fĂĽggĹ‘sĂ©g (2.10.4). A beĂˇllĂ­tĂˇs a `boost.json` (ĂĽgynĂ¶kĂ¶k: `claude_code`, `codex`; irĂˇnyelvek, skillek, MCP) Ă©s a `config/boost.php` (a Claude Code irĂˇnyelvei is az `AGENTS.md`-be kerĂĽlnek, mert a `CLAUDE.md` ezt importĂˇlja; a Laravel Cloud `deployments` irĂˇnyelve ki van zĂˇrva).
+- A Boost a fĂˇjl vĂ©gĂ©re, a â€žLaravel Boost irĂˇnyelvei (generĂˇlt)â€ť fejezet alatti, `laravel-boost-guidelines` cĂ­mkĂ©vel kĂ¶zrezĂˇrt blokkba Ă­rja a sajĂˇt irĂˇnyelveit; frissĂ­tĂ©skor csak a blokkot cserĂ©li. **A blokkot kĂ©zzel ne szerkeszd**: a sajĂˇt kiegĂ©szĂ­tĂ©s a `.ai/guidelines/` alĂˇ kerĂĽl (`fountaintrade.md`; a `phpunit/core.md` a Boost PHPUnit-irĂˇnyelvĂ©t a Docker-parancsokra cserĂ©li). ĂśtkĂ¶zĂ©s esetĂ©n a blokk elĹ‘tti szabĂˇlyok az irĂˇnyadĂłk.
+- **A nyitĂł cĂ­mkĂ©t (kacsacsĹ‘rrel) a blokkon kĂ­vĂĽl, ebben vagy mĂˇs fĂˇjlban, amelybe a Boost Ă­r, ne Ă­rd le szĂł szerint**: a Boost a fĂˇjl elsĹ‘ elĹ‘fordulĂˇsĂˇtĂłl a zĂˇrĂł cĂ­mkĂ©ig mindent kicserĂ©l.
+- FrissĂ­tĂ©s (irĂˇnyelvek Ă©s skillek, pl. `composer update` vagy skill-mĂłdosĂ­tĂˇs utĂˇn, Ă©s friss klĂłnban vagy worktree-ben): `docker compose run --rm boost`. Teljes ĂşjratelepĂ­tĂ©s: `docker compose run --rm boost boost:install --guidelines --skills --mcp --no-interaction`. A `boost` szolgĂˇltatĂˇs (`tools` profil) adja Ăˇt a Boostnak a Docker-parancsokat (`BOOST_*_EXECUTABLE_PATH`), ezĂ©rt a generĂˇlt irĂˇnyelvekben Ă©s az MCP-beĂˇllĂ­tĂˇsban a `docker compose ...` alak szerepel. MĂˇs mĂłdon (pl. `docker compose exec app php artisan boost:update`) ne futtasd, mert akkor a gazdagĂ©pen nem mĹ±kĂ¶dĹ‘ `php artisan` parancsok kerĂĽlnek a fĂˇjlokba.
+- GenerĂˇlt, nem verziĂłzott: `.claude/skills/` (Claude Code) Ă©s `.agents/skills/` (Codex). A Boost beĂ©pĂ­tett skilljeit ide mĂˇsolja, a `.ai/skills/ft-*` skillekre relatĂ­v szimbolikus linket tesz. VerziĂłzott: `boost.json`, `.mcp.json`, `.codex/config.toml`, `.ai/`.
+- MCP-szerver: a kontĂ©nerben fut, `docker compose exec -T app php artisan boost:mcp` (a Claude Code a `.mcp.json`-bĂłl, a Codex a `.codex/config.toml`-bĂłl indĂ­tja). ElĹ‘feltĂ©tel: `docker compose up -d` (az `app` kontĂ©ner fut), Ă©s a parancs a tĂˇr gyĂ¶kerĂ©bĹ‘l indul.
+- Codex: az `AGENTS.md`-t olvassa; a skilleket a dokumentĂˇciĂłja szerint a `.agents/skills` mappĂˇbĂłl tĂ¶lti be (a munkamappĂˇtĂłl a tĂˇr gyĂ¶kerĂ©ig), a szimbolikus linket kĂ¶veti; a projekt `.codex/config.toml`-jĂˇt csak megbĂ­zhatĂłnak jelĂ¶lt projektben olvassa. Ezek futĂł Codexszel nincsenek kiprĂłbĂˇlva; ha a skill nem tĂ¶ltĹ‘dik be, a fenti tĂˇblĂˇzat fĂˇjljait kell kĂ¶zvetlenĂĽl olvasni.
 
 ## Production-first (a terv 26. pontja)
 
-- A 2.0 először a production környezetbe kerül, a staging később, külön VPS-en. A helyi Docker nem staging, hanem fejlesztői és tesztkörnyezet.
-- Az első telepítés után minden változás image-csere, soha nem újratelepítés; mentés minden kiadás előtt; kék-zöld telepítés automatikus visszalépéssel; új funkció feature flaggal, alapból kikapcsolva; külső rendszerek (NAV, Számlázz.hu, WooCommerce) tesztmódban, amíg a tesztek nem igazolják.
-- A titkok környezeti változóból jönnek, nem kerülnek a tárba, a naplóba vagy API-válaszba.
+- A 2.0 elĹ‘szĂ¶r a production kĂ¶rnyezetbe kerĂĽl, a staging kĂ©sĹ‘bb, kĂĽlĂ¶n VPS-en. A helyi Docker nem staging, hanem fejlesztĹ‘i Ă©s tesztkĂ¶rnyezet.
+- Az elsĹ‘ telepĂ­tĂ©s utĂˇn minden vĂˇltozĂˇs image-csere, soha nem ĂşjratelepĂ­tĂ©s; mentĂ©s minden kiadĂˇs elĹ‘tt; kĂ©k-zĂ¶ld telepĂ­tĂ©s automatikus visszalĂ©pĂ©ssel; Ăşj funkciĂł feature flaggal, alapbĂłl kikapcsolva; kĂĽlsĹ‘ rendszerek (NAV, SzĂˇmlĂˇzz.hu, WooCommerce) tesztmĂłdban, amĂ­g a tesztek nem igazoljĂˇk.
+- A titkok kĂ¶rnyezeti vĂˇltozĂłbĂłl jĂ¶nnek, nem kerĂĽlnek a tĂˇrba, a naplĂłba vagy API-vĂˇlaszba.
 
-## Modul-összesítő
+## Modul-Ă¶sszesĂ­tĹ‘
 
-| Modul | Csomag | Verzió | Állapot | Felelős |
+| Modul | Csomag | VerziĂł | Ăllapot | FelelĹ‘s |
 |---|---|---|---|---|
-| Core | `fountaintrade/module-core` | 2.0.0 | váz; feature flagek (0.14); bérlőkezelés alap (1.1); felhasználók, Fortify, meghívás (1.2); többnyelvűség és `Intl` (1.6); Money/ÁFA/országok (1.7); szerepkörök (1.3); bérlőválasztás (1.4); regisztráció (1.5); Entitlements (1.8); audit napló és értesítési alap (1.9) | Core ügynök (Contracts: Architekt) |
-| Catalog | `fountaintrade/module-catalog` | 2.0.0 | váz; termékváz (3.1): bérlői terméklista, terméktípus (alapanyag, félkész, késztermék), termékkezelés, szerződés és események, audit; kategóriák (3.2); termékváltozatok (3.3) | Catalog és Import ügynök |
-| Customers | `fountaintrade/module-customers` | 2.0.0 | vevőtörzs: név, típus, számlázási alapadatok, e-mail/telefon, ország/cím; lista, keresés, létrehozás, módosítás, törlés, szerződés és események, audit | Customers ügynök |
-| Inventory | `fountaintrade/module-inventory` | 2.0.0 | váz; telephelyek, készletszintek és készletmozgások (3.4): szerződések, események, audit, saját jogosultságok | Inventory és Purchasing ügynök |
-| POS | `fountaintrade/module-pos` | 2.0.0 | online eladás kézi és katalógus-tételekkel, készletkiadás, készpénz/kártya fizetés, eladáslista, szerződés, események, audit | POS ügynök |
-| Cash | `fountaintrade/module-cash` | 2.0.0 | pénztárak, kasszanyitás/zárás, pénzmozgások, a készpénzes POS-eladás automatikus mozgása, audit | Cash ügynök |
-| Invoicing | `fountaintrade/module-invoicing` | 2.0.0 | vevő- és eladói snapshot, tenantonkénti aktív számlázó-provider beállítása titkosított kulcstárolással; piszkozat/módosítás/sztornó mag; provider nélküli kiállítás tiltva; privát S3 PDF-archiválás, audit és jogosultság | Invoicing ügynök |
+| Core | `fountaintrade/module-core` | 2.0.0 | vĂˇz; feature flagek (0.14); bĂ©rlĹ‘kezelĂ©s alap (1.1); felhasznĂˇlĂłk, Fortify, meghĂ­vĂˇs (1.2); tĂ¶bbnyelvĹ±sĂ©g Ă©s `Intl` (1.6); Money/ĂFA/orszĂˇgok (1.7); szerepkĂ¶rĂ¶k (1.3); bĂ©rlĹ‘vĂˇlasztĂˇs (1.4); regisztrĂˇciĂł (1.5); Entitlements (1.8); audit naplĂł Ă©s Ă©rtesĂ­tĂ©si alap (1.9) | Core ĂĽgynĂ¶k (Contracts: Architekt) |
+| Catalog | `fountaintrade/module-catalog` | 2.0.0 | vĂˇz; termĂ©kvĂˇz (3.1): bĂ©rlĹ‘i termĂ©klista, termĂ©ktĂ­pus (alapanyag, fĂ©lkĂ©sz, kĂ©sztermĂ©k), termĂ©kkezelĂ©s, szerzĹ‘dĂ©s Ă©s esemĂ©nyek, audit; kategĂłriĂˇk (3.2); termĂ©kvĂˇltozatok (3.3) | Catalog Ă©s Import ĂĽgynĂ¶k |
+| Customers | `fountaintrade/module-customers` | 2.0.0 | vevĹ‘tĂ¶rzs: nĂ©v, tĂ­pus, szĂˇmlĂˇzĂˇsi alapadatok, e-mail/telefon, orszĂˇg/cĂ­m; lista, keresĂ©s, lĂ©trehozĂˇs, mĂłdosĂ­tĂˇs, tĂ¶rlĂ©s, szerzĹ‘dĂ©s Ă©s esemĂ©nyek, audit | Customers ĂĽgynĂ¶k |
+| Inventory | `fountaintrade/module-inventory` | 2.0.0 | vĂˇz; telephelyek, kĂ©szletszintek Ă©s kĂ©szletmozgĂˇsok (3.4): szerzĹ‘dĂ©sek, esemĂ©nyek, audit, sajĂˇt jogosultsĂˇgok | Inventory Ă©s Purchasing ĂĽgynĂ¶k |
+| POS | `fountaintrade/module-pos` | 2.0.0 | online eladĂˇs kĂ©zi Ă©s katalĂłgus-tĂ©telekkel, kĂ©szletkiadĂˇs, kĂ©szpĂ©nz/kĂˇrtya fizetĂ©s, eladĂˇslista, szerzĹ‘dĂ©s, esemĂ©nyek, audit | POS ĂĽgynĂ¶k |
+| Cash | `fountaintrade/module-cash` | 2.0.0 | pĂ©nztĂˇrak, kasszanyitĂˇs/zĂˇrĂˇs, pĂ©nzmozgĂˇsok, a kĂ©szpĂ©nzes POS-eladĂˇs automatikus mozgĂˇsa, audit | Cash ĂĽgynĂ¶k |
+| Invoicing | `fountaintrade/module-invoicing` | 2.0.0 | vevĹ‘- Ă©s eladĂłi snapshot, tenantonkĂ©nti aktĂ­v szĂˇmlĂˇzĂł-provider beĂˇllĂ­tĂˇsa titkosĂ­tott kulcstĂˇrolĂˇssal; piszkozat/mĂłdosĂ­tĂˇs/sztornĂł mag; provider nĂ©lkĂĽli kiĂˇllĂ­tĂˇs tiltva; privĂˇt S3 PDF-archivĂˇlĂˇs, audit Ă©s jogosultsĂˇg | Invoicing ĂĽgynĂ¶k |
+| Invoicing.Billingo | `fountaintrade/module-invoicing-billingo` | 2.0.0 | API v3 kapcsolatprĂłba, vendor ID alapĂş egyeztetĂ©s Ă©s PDF/NAV-stĂˇtusz lekĂ©rĂ©s; kiĂˇllĂ­tĂˇs fail-closed a hiĂˇnyzĂł DTO-adatok miatt | Invoicing ĂĽgynĂ¶k |
 | Invoicing.Szamlazz | `fountaintrade/module-invoicing-szamlazz` | 2.0.0 | Agent XML/multipart adapter, műveletkulcsos egyeztetés és PDF-lekérés; issue/MODIFY/STORNO fail-closed, amíg a DTO-szerződés hiányos | Invoicing ügynök |
-| Purchasing | `fountaintrade/module-purchasing` | 2.0.0 | beszállítói törzs és áruátvétel, amely a telephely készletét növeli, szerződés, események, audit; beszerzési rendelés/deviza/értékelés nélkül | Beszerzés ügynök |
-| Reports | `fountaintrade/module-reports` | 2.0.0 | csak olvasható eladási, beszerzési, számlázási és készletriport időszakra, CSV-exporttal; saját tábla nélkül, a modulok szerződésein | Reports ügynök |
+| Purchasing | `fountaintrade/module-purchasing` | 2.0.0 | beszĂˇllĂ­tĂłi tĂ¶rzs Ă©s ĂˇruĂˇtvĂ©tel, amely a telephely kĂ©szletĂ©t nĂ¶veli, szerzĹ‘dĂ©s, esemĂ©nyek, audit; beszerzĂ©si rendelĂ©s/deviza/Ă©rtĂ©kelĂ©s nĂ©lkĂĽl | BeszerzĂ©s ĂĽgynĂ¶k |
+| Reports | `fountaintrade/module-reports` | 2.0.0 | csak olvashatĂł eladĂˇsi, beszerzĂ©si, szĂˇmlĂˇzĂˇsi Ă©s kĂ©szletriport idĹ‘szakra, CSV-exporttal; sajĂˇt tĂˇbla nĂ©lkĂĽl, a modulok szerzĹ‘dĂ©sein | Reports ĂĽgynĂ¶k |
 
-## Átadási napló
+## ĂtadĂˇsi naplĂł
 
-- A napló a [`docs/handoff-log.md`](docs/handoff-log.md) fájlban van (a teljes rendszert érintő munka); a modulmunka a modul `AGENTS.md`-jének naplójába is bekerül.
-- **Újabb bejegyzés felülre.** Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi nincs kipróbálva, mi a következő lépés (minta: `ft-handoff`).
-- Munkamenet elején olvasd el a napló utolsó bejegyzéseit; a munkamenet végén ott írj új bejegyzést.
-- A napló nem kerül vissza ebbe a fájlba: a Codex az `AGENTS.md`-ből csak a `project_doc_max_bytes` határig olvas (alapból 32 KiB, a lánc összesen), ezért ez a fájl a Boost-blokkal együtt maradjon e határ alatt.
+- A naplĂł a [`docs/handoff-log.md`](docs/handoff-log.md) fĂˇjlban van (a teljes rendszert Ă©rintĹ‘ munka); a modulmunka a modul `AGENTS.md`-jĂ©nek naplĂłjĂˇba is bekerĂĽl.
+- **Ăšjabb bejegyzĂ©s felĂĽlre.** FormĂˇtum: dĂˇtum, ki (Claude vagy Codex), mi kĂ©szĂĽlt, mi van kiprĂłbĂˇlva, mi nincs kiprĂłbĂˇlva, mi a kĂ¶vetkezĹ‘ lĂ©pĂ©s (minta: `ft-handoff`).
+- Munkamenet elejĂ©n olvasd el a naplĂł utolsĂł bejegyzĂ©seit; a munkamenet vĂ©gĂ©n ott Ă­rj Ăşj bejegyzĂ©st.
+- A naplĂł nem kerĂĽl vissza ebbe a fĂˇjlba: a Codex az `AGENTS.md`-bĹ‘l csak a `project_doc_max_bytes` hatĂˇrig olvas (alapbĂłl 32 KiB, a lĂˇnc Ă¶sszesen), ezĂ©rt ez a fĂˇjl a Boost-blokkal egyĂĽtt maradjon e hatĂˇr alatt.
 
-## Laravel Boost irányelvei (generált)
+## Laravel Boost irĂˇnyelvei (generĂˇlt)
 
-Az alábbi blokkot a `docker compose run --rm boost` írja újra; kézzel ne szerkeszd.
+Az alĂˇbbi blokkot a `docker compose run --rm boost` Ă­rja Ăşjra; kĂ©zzel ne szerkeszd.
 
 <laravel-boost-guidelines>
 === .ai/fountaintrade rules ===
 
 # FountainTrade
 
-- Az `AGENTS.md` elején lévő projektszabályok minden lenti Boost-irányelvnél erősebbek; eltérés esetén az `AGENTS.md` az irányadó.
-- A gazdagépen nincs PHP, Composer és Node: minden parancs Dockerben fut.
-  - Tesztek: `docker compose run --rm test` (PHPUnit 12, MariaDB és RustFS; egy teszt: `docker compose run --rm test php artisan test --filter=Name`).
-  - Helyi CI minden commit előtt: `docker compose run --rm ci`.
-  - Artisan: `docker compose exec app php artisan ...`; Composer és npm: `docker compose run --rm --no-deps app composer ...`, `... app npm ...`.
-- Új kódba nem kerül magyarázó megjegyzés; minden PHP fájl `declare(strict_types=1)`-gyel kezdődik.
-- A projekt saját skilljei: `.ai/skills/ft-*` (modulváz, modulhatárok, bérlők, jogosultságok, migrációk, fordítás, biztonság, tesztelés, átadás, feature flagek). Az adott témájú munka előtt töltsd be a megfelelőt.
+- Az `AGENTS.md` elejĂ©n lĂ©vĹ‘ projektszabĂˇlyok minden lenti Boost-irĂˇnyelvnĂ©l erĹ‘sebbek; eltĂ©rĂ©s esetĂ©n az `AGENTS.md` az irĂˇnyadĂł.
+- A gazdagĂ©pen nincs PHP, Composer Ă©s Node: minden parancs Dockerben fut.
+  - Tesztek: `docker compose run --rm test` (PHPUnit 12, MariaDB Ă©s RustFS; egy teszt: `docker compose run --rm test php artisan test --filter=Name`).
+  - Helyi CI minden commit elĹ‘tt: `docker compose run --rm ci`.
+  - Artisan: `docker compose exec app php artisan ...`; Composer Ă©s npm: `docker compose run --rm --no-deps app composer ...`, `... app npm ...`.
+- Ăšj kĂłdba nem kerĂĽl magyarĂˇzĂł megjegyzĂ©s; minden PHP fĂˇjl `declare(strict_types=1)`-gyel kezdĹ‘dik.
+- A projekt sajĂˇt skilljei: `.ai/skills/ft-*` (modulvĂˇz, modulhatĂˇrok, bĂ©rlĹ‘k, jogosultsĂˇgok, migrĂˇciĂłk, fordĂ­tĂˇs, biztonsĂˇg, tesztelĂ©s, ĂˇtadĂˇs, feature flagek). Az adott tĂ©mĂˇjĂş munka elĹ‘tt tĂ¶ltsd be a megfelelĹ‘t.
 
 === foundation rules ===
 
@@ -213,7 +214,7 @@ Az alábbi blokkot a `docker compose run --rm boost` írja újra; kézzel ne sze
 
 ## Foundational Context
 
-This application is a Laravel application running on PHP 8.5. Always use the APIs that match the installed major version of each package — do not assume a version.
+This application is a Laravel application running on PHP 8.5. Always use the APIs that match the installed major version of each package â€” do not assume a version.
 
 Before relying on a package's API, confirm its installed version:
 - PHP packages: run `docker compose run --rm --no-deps app composer show --direct` to list direct dependencies with versions, or `docker compose run --rm --no-deps app composer show <vendor/package>` for a single package.
@@ -221,7 +222,7 @@ Before relying on a package's API, confirm its installed version:
 
 ## Skills Activation
 
-This project has domain-specific skills available in `**/skills/**`. You MUST activate the relevant skill whenever you work in that domain—don't wait until you're stuck.
+This project has domain-specific skills available in `**/skills/**`. You MUST activate the relevant skill whenever you work in that domainâ€”don't wait until you're stuck.
 
 ## Conventions
 
@@ -375,13 +376,13 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 
 # PHPUnit
 
-- A projekt PHPUnit 12-t használ, nem Pestet. Új alkalmazás-teszt: `docker compose exec -T app php artisan make:test --phpunit {name}` (a `{name}` ne tartalmazza a tesztkészlet mappáját: `SomeFeatureTest`, nem `Feature/SomeFeatureTest`). Modulteszt a `modules/<Modul>/tests` alá kerül, a `FountainTrade\<Modul>\Tests` névtérbe (lásd az `ft-testing` skillt).
-- Tesztíráshoz olvasd el a `testing-best-practices` és az `ft-testing` skillt.
+- A projekt PHPUnit 12-t hasznĂˇl, nem Pestet. Ăšj alkalmazĂˇs-teszt: `docker compose exec -T app php artisan make:test --phpunit {name}` (a `{name}` ne tartalmazza a tesztkĂ©szlet mappĂˇjĂˇt: `SomeFeatureTest`, nem `Feature/SomeFeatureTest`). Modulteszt a `modules/<Modul>/tests` alĂˇ kerĂĽl, a `FountainTrade\<Modul>\Tests` nĂ©vtĂ©rbe (lĂˇsd az `ft-testing` skillt).
+- TesztĂ­rĂˇshoz olvasd el a `testing-best-practices` Ă©s az `ft-testing` skillt.
 
-## Tesztek futtatása
+## Tesztek futtatĂˇsa
 
-- A változást lefedő legszűkebb tesztkör: `docker compose run --rm test php artisan test --compact --filter=testName` (vagy fájlúttal). Ez a `mariadb-test` és a `rustfs-test` szolgáltatáson fut.
-- Változtatás után futtasd újra az érintett tesztet; commit előtt a teljes helyi CI: `docker compose run --rm ci`.
+- A vĂˇltozĂˇst lefedĹ‘ legszĹ±kebb tesztkĂ¶r: `docker compose run --rm test php artisan test --compact --filter=testName` (vagy fĂˇjlĂşttal). Ez a `mariadb-test` Ă©s a `rustfs-test` szolgĂˇltatĂˇson fut.
+- VĂˇltoztatĂˇs utĂˇn futtasd Ăşjra az Ă©rintett tesztet; commit elĹ‘tt a teljes helyi CI: `docker compose run --rm ci`.
 
 === inertia-vue/core rules ===
 
@@ -391,3 +392,4 @@ Vue components must have a single root element.
 - IMPORTANT: Activate `inertia-vue-development` when working with Inertia Vue client-side patterns.
 
 </laravel-boost-guidelines>
+
