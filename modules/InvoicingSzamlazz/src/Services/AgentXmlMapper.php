@@ -65,12 +65,12 @@ final class AgentXmlMapper
         if ($invoice->seller !== null && ($invoice->seller->countryCode !== 'HU' || $invoice->seller->taxNumber === null)) { $missing[] = 'seller_snapshot'; }
         if ($invoice->currencyCode !== 'HUF') { $missing[] = 'exchange_rate_source'; }
         if ($invoice->fulfillmentDate === null || $invoice->dueDate === null) { $missing[] = 'invoice_dates'; }
-        if ($invoice->paymentMethod === null || ! in_array($invoice->paymentMethod, ['transfer', 'cash', 'card'], true)) { $missing[] = 'payment_method'; }
-        if ($invoice->languageCode === null || ! in_array($invoice->languageCode, ['hu', 'en'], true)) { $missing[] = 'language'; }
+        if ($invoice->paymentMethod === null || !in_array($invoice->paymentMethod, ['transfer', 'cash', 'card'], true)) { $missing[] = 'payment_method'; }
+        if ($invoice->languageCode === null || !in_array($invoice->languageCode, ['hu', 'en'], true)) { $missing[] = 'language'; }
         if ($invoice->lines === []) { $missing[] = 'invoice_lines'; }
         foreach ($invoice->lines as $line) { if ($line->unit === null || $line->unit === '' || self::mappedVat($line, $invoice, $this->rates) === null) { $missing[] = 'provider_vat_code_or_unit'; break; } }
         foreach ($invoice->lines as $line) {
-            if (! preg_match('/^\d+(?:\.\d+)?$/', $line->quantity) || (float) $line->quantity <= 0 || $line->netTotal + $line->vatTotal !== $line->grossTotal) { $missing[] = 'line_quantity_or_totals'; break; }
+            if (!preg_match('/^\d+(?:\.\d+)?$/', $line->quantity) || (float) $line->quantity <= 0 || $line->netTotal + $line->vatTotal !== $line->grossTotal) { $missing[] = 'line_quantity_or_totals'; break; }
         }
         if ($missing !== []) { throw new UnsupportedInvoiceData(implode(',', array_unique($missing))); }
     }
@@ -78,7 +78,7 @@ final class AgentXmlMapper
     private static function mappedVat(InvoiceLineData $line, InvoiceData $invoice, VatRateResolver $rates): ?string
     {
         $effectiveDate = $invoice->invoiceDate ?? $invoice->fulfillmentDate;
-        if ($effectiveDate === null || ! in_array($line->vatRateCode, ['standard', 'reduced_1', 'reduced_2', 'aam', 'tam'], true)) { return null; }
+        if ($effectiveDate === null || !in_array($line->vatRateCode, ['standard', 'reduced_1', 'reduced_2', 'aam', 'tam'], true)) { return null; }
         $rate = $rates->find('HU', $line->vatRateCode, $effectiveDate);
         if ($rate === null || $rate->countryCode !== 'HU' || $rate->rateBasisPoints !== $line->vatRateBasisPoints) { return null; }
         return match ([$line->vatRateCode, $rate->rateBasisPoints]) {

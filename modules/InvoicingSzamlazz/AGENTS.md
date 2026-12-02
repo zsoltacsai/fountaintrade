@@ -30,3 +30,7 @@ A jelenlegi Invoicing DTO nem tartalmaz teljesítési dátumot, vevői címrész
 - Kiprobalva: diff-check, host PHP 8.4.25 syntax lint (reszleges), hivatalos XML/XSD docs olvasva.
 - Nem futott: PHPUnit/Pint/Docker CI (minden Docker address pool kiosztva); XSD fixture es live API.
 - Kovetkezo: CI ellenorzes; aktivacio csak zold tesztek utan.
+### 2026-12-02, Codex, Szamlazz CI Pint whitespace javitas
+- Keszult: az `AgentXmlMapper` negy `! ` operator spacing hibaja javitva `!` alakra. A `SzamlazzProviderTest.php` jelenlegi `new` kifejezesei mind argumentumlistat tartalmaznak, beleertve az ures `new \\DOMDocument()` hivasokat; a `new_with_parentheses` CI jelzes helyi forrasban nem reprodukalhato, ezen nem tortent modositas.
+- Kiprobalva: `php -l` mindket fajlon; `git diff --check`. Pint nem futott: Docker daemon subnet pool hibaja; helyi Pint binaris/vendor/bin/pint nem erheto el.
+- Kovetkezo: push utani CI Pint eredmenye tisztazza a `new_with_parentheses` jelzest.
