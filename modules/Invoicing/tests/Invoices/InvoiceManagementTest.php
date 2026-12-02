@@ -7,6 +7,9 @@ namespace FountainTrade\Invoicing\Tests\Invoices;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
+use FountainTrade\Core\Contracts\Vat\VatRateData;
+use FountainTrade\Core\Contracts\Vat\VatRateResolver;
+use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Invoices\IssueInvoice;
 use FountainTrade\Invoicing\Models\Invoice;
@@ -15,6 +18,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Carbon\CarbonImmutable;
+use Mockery;
 use Tests\TestCase;
 
 final class InvoiceManagementTest extends TestCase
@@ -121,6 +126,32 @@ final class InvoiceManagementTest extends TestCase
         $lineData = $invoice->toData()->lines[0];
         $this->assertSame(\FountainTrade\Core\Contracts\Vat\VatTreatment::Standard, $lineData->vatTreatment);
         $this->assertSame('standard', DB::table('invoicing_invoice_lines')->where('invoice_id', $invoice->id)->value('vat_treatment'));
+    }
+
+    public function test_vat_treatment_resolution_uses_the_invoice_date(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $rates = Mockery::mock(VatRateResolver::class);
+        $rates->shouldReceive('find')
+            ->once()
+            ->withArgs(static fn (string $country, string $code, \DateTimeInterface $date): bool => $country === 'HU' && $code === 'standard' && $date->format('Y-m-d') === '2011-06-01')
+            ->andReturn(new VatRateData('HU', 'standard', 'Standard', 'Standard', 2500, VatTreatment::Standard, CarbonImmutable::parse('2009-07-01')));
+        $this->app->instance(VatRateResolver::class, $rates);
+
+        $this->actingAs($manager)->postJson(route('invoicing.store'), $this->invoicePayload([
+            'invoice_date' => '2011-06-01',
+            'lines' => [[
+                'description' => 'Historical rate',
+                'quantity' => '1',
+                'unit_price' => '1000',
+                'vat_rate_bp' => 2500,
+                'vat_rate_code' => 'standard',
+            ]],
+        ]))->assertCreated();
+
+        $invoice = Invoice::withoutTenantScope()->with('lines')->firstOrFail();
+        $this->assertSame(VatTreatment::Standard->value, $invoice->lines->first()->vat_treatment);
     }
 
     public function test_a_manager_can_issue_a_draft_once_and_the_number_is_audited(): void
@@ -339,6 +370,7 @@ final class InvoiceManagementTest extends TestCase
 
         $storno = Invoice::withoutTenantScope()->where('invoice_type', 'storno')->firstOrFail();
         $this->assertSame($original->seller_snapshot, $storno->seller_snapshot);
+        $this->assertSame($original->lines()->firstOrFail()->vat_treatment, $storno->lines()->firstOrFail()->vat_treatment);
 
         $this->actingAs($manager)
             ->postJson(route('invoicing.storno', ['invoice' => $original->id]))

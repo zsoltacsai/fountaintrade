@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Invoices;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Money\RoundingRule;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
@@ -46,7 +47,8 @@ final readonly class DraftInvoices
         array $documentTerms = [],
     ): InvoiceData {
         $currency = $this->currencyCode();
-        $prepared = $this->prepareLines($lines, $currency, $buyer['buyer_country_code']);
+        $rateDate = CarbonImmutable::parse($documentTerms['invoice_date'] ?? now());
+        $prepared = $this->prepareLines($lines, $currency, $buyer['buyer_country_code'], $rateDate);
         $totals = $this->totals($prepared, $currency);
         $connection = DB::connection();
 
@@ -159,6 +161,7 @@ final readonly class DraftInvoices
                     'vat_rate_basis_points' => $line->vat_rate_basis_points,
                     'unit' => $line->unit,
                     'vat_rate_code' => $line->vat_rate_code,
+                    'vat_treatment' => $line->vat_treatment,
                     'net_total' => -$line->net_total,
                     'vat_total' => -$line->vat_total,
                     'gross_total' => -$line->gross_total,
@@ -191,7 +194,8 @@ final readonly class DraftInvoices
     public function update(Invoice $invoice, array $buyer, array $lines, ?string $note, ?int $actorId, array $documentTerms = []): InvoiceData
     {
         $currency = $this->currencyCode();
-        $prepared = $this->prepareLines($lines, $currency, $buyer['buyer_country_code']);
+        $rateDate = CarbonImmutable::parse($documentTerms['invoice_date'] ?? $invoice->invoice_date ?? now());
+        $prepared = $this->prepareLines($lines, $currency, $buyer['buyer_country_code'], $rateDate);
         $totals = $this->totals($prepared, $currency);
         $connection = DB::connection();
 
@@ -284,7 +288,7 @@ final readonly class DraftInvoices
      * @param  list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int, unit?: string|null, vat_rate_code?: string|null}>  $lines
      * @return list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, net: Money, vat: Money, gross: Money}>
      */
-    private function prepareLines(array $lines, string $currency, string $countryCode): array
+    private function prepareLines(array $lines, string $currency, string $countryCode, CarbonImmutable $rateDate): array
     {
         if ($lines === []) {
             throw InvalidInvoice::emptyLines();
@@ -303,7 +307,7 @@ final readonly class DraftInvoices
             $unitNet = Money::ofMajor($line['unit_price'], $currency, RoundingRule::HalfUp);
             $net = $unitNet->multipliedBy($quantity, RoundingRule::HalfUp);
             $breakdown = $this->vat->fromNet($net, $line['vat_rate_bp']);
-            $rate = isset($line['vat_rate_code']) ? $this->vatRates->find($countryCode, $line['vat_rate_code']) : null;
+            $rate = isset($line['vat_rate_code']) ? $this->vatRates->find($countryCode, $line['vat_rate_code'], $rateDate) : null;
 
             $prepared[] = [
                 'description' => mb_substr($description, 0, 255),

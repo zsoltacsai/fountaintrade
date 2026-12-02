@@ -3,6 +3,11 @@
 - Kipróbálva: git diff --check sikeres; PHPUnit még nem futott.
 - Következő: Invoicing célzott teszt, Pint és teljes CI.
 
+### 2026-12-02, Codex, VAT snapshot dátum és sztornó
+- Készült: a számlasor treatment a dokumentum dátuma szerint oldódik fel, a sztornó pedig átveszi az eredeti sor treatment értékét; mindkettőre regressziós teszt került.
+- Kipróbálva: `git diff --check` és PHP lint sikeres PHP 8.6.0-val; PHPUnit/Pint/Larastan még nem futott.
+- Következő: a teljes PHP 8.5 Docker CI eredményének ellenőrzése.
+
 # Invoicing modul – ügynöki leírás
 
 A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak az Invoicing modulra vonatkozik.
