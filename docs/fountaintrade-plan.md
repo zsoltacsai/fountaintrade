@@ -384,7 +384,7 @@ Az 1.x szabályát (kupon, pont, szint, utalvány) így pontosítjuk: az utalvá
 - Magyar szolgáltatók (csomag szerint választható):
   - **Számlázz.hu**: Számla Agent kulcs, XML API (meglévő tudás az 1.x-ben).
   - **Billingo**: API v3, API-kulcs; dokumentumtömb (számlatömb) kiválasztása, partner-szinkron. Új fejlesztés, a hivatalos API-dokumentációt kezdés előtt ellenőrizni kell.
-  - **NAV Online Számla közvetlenül**: saját számlaszám-sorozat, XML 3.0, technikai felhasználó, aláírókulcs, cserekulcs, teszt és éles környezet (meglévő tudás az 1.x-ben).
+  - **NAV Online Számla adatszolgáltatás**: külön `Invoicing.NavReporting` integráció, amely a Számlázz.hu vagy Billingo által már kiállított számlát jelenti; nem számlakibocsátó és nem `invoice-provider` adapter. Közvetlen NAV-os számlakiállító API-t nem feltételezünk az adatszolgáltatási API-ból.
 - Számlázz.hu és Billingo esetén a NAV-beküldést a számlázó végzi, mi csak az állapotot követjük.
 - Beérkezett számlák (NAV lekérdezés) külön modul, mert csak a NAV technikai felhasználóval működik, a szolgáltatótól független.
 - Devizás számla: a számla devizája eltérhet a bérlő alapdevizájától. A NAV forintos ÁFA-összeget és árfolyamot kér; az árfolyam alapból az MNB hivatalos árfolyama a teljesítés napjára (13. pont), és a számlán tárolva marad. A választott árfolyam-szabályt a könyvelővel egyeztetni kell.
