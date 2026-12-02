@@ -247,5 +247,4 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
             throw new UnsupportedInvoiceData(['original_provider_document_id']);
         }
     }
-
 }

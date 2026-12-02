@@ -7,8 +7,8 @@ namespace FountainTrade\InvoicingBillingo\Services;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
-use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingBillingo\Providers\UnsupportedInvoiceData;
 
 final readonly class BillingoDocumentMapper
@@ -156,6 +156,7 @@ final readonly class BillingoDocumentMapper
 
             if ($vatCode === null || ! in_array($vatCode, self::VAT_CODES, true)) {
                 $missing[] = 'billingo_vat_code';
+
                 continue;
             }
 

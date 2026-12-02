@@ -49,6 +49,11 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 
 ## Átadási napló
 
+### 2026-12-02, Codex, PR #67 Pint lint javítás
+- Készült: a CI két Pint-jelzése alapján a provider fájl fölösleges záró üres sora eltávolítva; a mapper import-sorrendje és `continue` előtti sortörése a Laravel formátumhoz igazítva. A provider műveletek továbbra is fail-closed.
+- Kipróbálva: PHP 8.5 Dockerben célzott `pint --test` sikeres; mindkét módosított PHP-fájl `php -l` és `git diff --check` sikeres. Teljes CI és Billingo API nem futott.
+- Következő: friss PR #67 lint és kötelező `CI Gate` ellenőrzés.
+
 ### 2026-12-02, Codex, settings UI és partner input CI-javítás
 - Készült: Inertia facade import a package namespace-re javítva; partner mapping API a nyers vevőadat és fingerprint mezőket tiltja.
 - Kipróbálva: `git diff --check` és controller `php -l` sikeres; PHPUnit CI-val fut újra.

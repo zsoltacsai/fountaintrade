@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Billingo Pint lint javítás
+- Készült: a PR #67 lint futásában jelzett két Pint-formázási hiba javítva: a provider osztályzárásánál fölösleges üres sor törölve, a mapper importjai rendezve és a `continue` elé előírt üres sor bekerült. A Billingo issuance, provider selection, módosítás és sztornó továbbra is fail-closed.
+- Kipróbálva: PHP 8.5 Docker-konténerben a két érintett fájl célzott `pint --test` ellenőrzése sikeres; mindkét fájl PHP szintaxisellenőrzése, `git diff --check` sikeres. Teljes CI és élő API nem futott.
+- Következő: push után PR #67 lint- és kötelező `CI Gate` eredményt megvárni; kiállítás engedélyezése továbbra is blokkolt a hiányzó Core számladátum és eladó-snapshot támogatás miatt.
+
 ### 2026-12-02, Codex, Billingo dokumentummapper regressziós teszt
 - Készült: célzott teszt ellenőrzi, hogy a mapper az explicit tenant mappingeket használja a partnerhez, számlatömbhöz, bankszámlához és VAT-kódhoz, az operation key-t adja át, és nem állít elő nem támogatott `invoice_date` mezőt. Az issue útvonal továbbra is fail-closed, külső HTTP nélkül.
 - Kipróbálva: `php -l` és `git diff --check` sikeres PHP 8.6 alatt. PHPUnit/Pint/Larastan nem futott; élő Billingo API-hívás nem történt.

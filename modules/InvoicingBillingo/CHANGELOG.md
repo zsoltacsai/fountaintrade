@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- Javítva a Billingo issue provider és dokumentummapper Pint-formázása.
 - Hozzáadva regressziós teszt a Billingo issue payload tenant mappingjeire és a számladátum kitalálásának tiltására.
 - Előkészítve a normál Billingo `DocumentInsert` lokális leképezése tenant-scoped számlatömb-/bankszámla-, partner- és explicit VAT mappinggal; a provider issue útvonala fail-closed marad, külső POST nincs.
 - Hozzáadva a helyi provider preflight, amely a tenant mappingeket és a Core dátum szerinti VAT treatmentet ellenőrzi provider HTTP kérés nélkül. A kiállítás továbbra is tiltott: a Billingo `DocumentInsert` nem fogad számladátumot, a `GET /organization` pedig nem igazolja a teljes eladó-pillanatképet.
