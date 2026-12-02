@@ -13,6 +13,7 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 - Bizonytalan művelet egyeztetése a `GET /documents/vendor/{vendor_id}` végponttal történik; egyezés hiánya nem indít ismételt kiállítást.
 - Az egyeztetés csak az eredeti számla normál/módosító/sztornó típusának megfelelő provider dokumentumot fogadja el.
 - PDF a `GET /documents/{id}/download`, NAV-státusz a `GET /documents/{id}/online-szamla` végponton kérhető le.
+- A NAV-státusz olvasó csak a formai ellenőrzésen átment `status` kódot adja vissza; teljes provider payloadot nem továbbít.
 - A kiállítás, módosítás és sztornó fail-closed; a jelenlegi Invoicing DTO nem tartalmaz minden Billingo által kötelező mezőt.
 - A provider nincs regisztrálva az Invoicing választható adapterei között, amíg a DTO-szerződés nem bővül; a félkész kiállító nem jelenik meg használhatóként.
 - A választest és a titkok nem kerülnek naplóba vagy hibaüzenetbe.

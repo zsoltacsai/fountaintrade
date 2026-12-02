@@ -161,7 +161,10 @@ final class BillingoInvoiceProviderTest extends TestCase
     {
         Http::fake([
             'https://api.billingo.hu/v3/documents/42/download' => Http::response('%PDF-test', 200, ['Content-Type' => 'application/pdf']),
-            'https://api.billingo.hu/v3/documents/42/online-szamla' => Http::response(['status' => 'done'], 200),
+            'https://api.billingo.hu/v3/documents/42/online-szamla' => Http::response([
+                'status' => 'done',
+                'seller_tax_number' => 'secret-tax-number',
+            ], 200),
         ]);
 
         $provider = $this->app->make(BillingoInvoiceProvider::class);

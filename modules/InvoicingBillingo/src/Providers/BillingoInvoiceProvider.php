@@ -143,7 +143,7 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider
         return str_starts_with($contentType, 'application/pdf') ? $response->body() : null;
     }
 
-    /** @return array<string, mixed>|null */
+    /** @return array{status: string}|null */
     public function onlineSzamlaStatus(string $providerInvoiceId, InvoiceProviderCredentials $credentials): ?array
     {
         if (preg_match('/^[1-9][0-9]*$/', $providerInvoiceId) !== 1) {
@@ -155,7 +155,11 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider
             'documents/'.rawurlencode($providerInvoiceId).'/online-szamla',
         )->json();
 
-        return is_array($payload) ? $payload : null;
+        $status = is_array($payload) ? ($payload['status'] ?? null) : null;
+
+        return is_string($status) && preg_match('/^[A-Za-z0-9._-]{1,64}$/', $status) === 1
+            ? ['status' => $status]
+            : null;
     }
 
     private function assertCredentials(InvoiceProviderCredentials $credentials): void
