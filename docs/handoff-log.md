@@ -1,5 +1,11 @@
 # Átadási napló
 
+### 2026-12-02, Codex, Invoicing/Billingo lezárás és átadási napló
+- Készült: a Billingo PR #54 merge commitja `327ab66e97e0ed3ab6411edb662ecfcd8cd7a0b0`; a Composer-függőségek és mindkét provider modulja megmaradt. Az issue/módosítás/sztornó műveletek fail-closed állapotban maradtak. A handoff-log UTF-8 javítása a #58 PR-rel merge-elve (`c790f1a9974fcd3a2f96ad37e1a2bd824e261d9a)); a #56 és Billingo bejegyzések helyreállítva.
+- Kipróbálva: PR #54 CI #204 és post-merge main #205 zöld; handoff PR #58 CI #206 és post-merge main #207 zöld. Composer manifest/lock validálás, JSON-parse és diff-ellenőrzés zöld. Éles Billingo API-hívás nem történt.
+- Nyitott: a korábban kért B16 QA-futás a `2b815a05b805b509d662be562b67b1f81fde0cf8` SHA-n nem adott ellenőrizhető teljes CI-kimenetet vagy exit code-ot; a QA konténereket ebben a körben nem érintettem. Billingo provider engedélyezése előtt tenant partner-/blokk-konfiguráció és adóleképezés szükséges.
+- Következő: tiszta, elkülönített B16 checkoutban újra ellenőrizni az exact SHA CI-t, majd a Billingo tenant mapping tervét és tesztjeit elkészíteni, provider hívás nélkül.
+
 ### 2026-12-02, Codex, Billingo és Számlázz merge
 - Készült: PR #54 merge commit 327ab66e97e0ed3ab6411edb662ecfcd8cd7a0b0; a Billingo és Számlázz modulok Composer-függősége és modul-összesítő bejegyzése megmaradt. Az eredeti provider-számla hivatkozás provider-kódja és invoice ID-ja ellenőrzött; issue/módosítás/sztornó fail-closed marad.
 - Kipróbálva: PR #54 CI run #204 minden jobja sikeres; merge utáni main CI run #205 minden jobja és a CI Gate sikeres. A Composer manifest és lock valid, JSON-parse és diff-ellenőrzés sikeres. Nem történt éles szolgáltatói API-hívás.
