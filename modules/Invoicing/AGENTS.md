@@ -1,4 +1,9 @@
-﻿### 2026-12-02, Codex, #66 Pint stílushiba
+### 2026-12-02, Codex, #62 merge és #66 main-szinkron
+- Készült: a tenant-scoped Billingo konfigurációs API a #62 PR-rel bekerült a main ágba; a friss main integrálva a #66 preflight worktree-be, a közös naplóbejegyzések adatvesztés nélkül egyesítve.
+- Kipróbálva: a #62 CI Gate zöld; a merge-elt érintett PHP fájlok `php -l` ellenőrzése és `git diff --cached --check` sikeres. A #66 friss teljes CI még hátravan.
+- Következő: a merge commit pusholása és a #66 CI ellenőrzése.
+
+### 2026-12-02, Codex, #66 Pint stílushiba
 - Készült: eltávolítottam a `InvoiceProviderLifecycleTest` metódusai közötti fölösleges üres sort; a GitHub lint log egy Pint stílushibát jelzett.
 - Kipróbálva: `php -l` és `git diff --check` sikeres; Pint/PHPUnit helyben nem futott.
 - Következő: a friss #66 CI-ban igazolni a lint és a teljes ellenőrzés sikerét.
@@ -141,6 +146,10 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres. A `bash scripts/worktree-setup.sh` az `.env` létrehozása után Composer telepítésnél elakadt, mert a Docker socket nem érhető el; PHPUnit és CI nem futott.
 - Nincs kipróbálva: Billingo/Számlázz adapter konkrét readiness mappingje és élő provider.
 - Következő: a célzott Invoicing teszt és CI; a szolgáltató PR-ekben az adaptereknek implementálniuk kell az interface-t a kiállítás engedélyezése előtt.
+### 2026-12-02, Codex, Billingo beállítási link
+- Készült: az Invoicing index az opcionális Billingo settings route regisztrálásakor, kezelői jogosultsággal jeleníti meg a beállítási hivatkozást; route nélkül a payload változatlan.
+- Kipróbálva: kódellenőrzés és Inertia/JSON teszt a Billingo PR-ben készült; PHP/Frontend CI még nem futott.
+- Következő: a Billingo konfigurációs felület és API CI-eredményének ellenőrzése.
 ### 2026-12-02, Codex, PR #65 merge és #64 ág szinkronizálása
 - Készült: a #65 PDF-archiválás retry szelet merge-ölve `ef6af4a`-val; a #64 VAT-snapshot ág szinkronizálva az új mainnel, a közös naplókonfliktusok mindkét oldalának megőrzésével.
 - Kipróbálva: a #65 hat GitHub CI jobja és CI Gate sikeres. A külön B16 local CI a Docker subnet-pool kimerülésén állt meg, a teszt/statisztikai lépések nem indultak. A szinkronizált #64 munkafán `git diff --check` és az érintett PHP-fájlok `php -l` sikeres.

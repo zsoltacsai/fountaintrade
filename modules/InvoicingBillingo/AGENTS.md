@@ -1,11 +1,16 @@
 # InvoicingBillingo modul – ügynöki leírás
 
+### 2026-12-02, Codex, tenant konfigurációs felület
+- Készült: Inertia oldal számlatömb- és bankszámla-beállításhoz, explicit VAT mapping CRUD-hoz és számlánkénti partner mappinghez; az Invoicing oldal csak a Billingo útvonal regisztrálásakor mutat linket. A beállítási API JSON és Inertia használatot is kezel.
+- Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val; a PHP 8.5 Docker CI, Pint, frontend check és PHPUnit nem futott.
+- Következő: a teljes CI, majd a nyitott adapter-leképezés és jogosultsági tesztek alapján folytatni.
+
 ## Friss állapot (2026-12-02)
 
 - Billingo saját tenant-beállítás, partner- és explicit ÁFA-mapping táblák/modellek, tenant-scoped repository és buyer-snapshot HMAC fingerprint került a külön mapping PR-be.
 - A vevő-pillanatképből csak alkalmazáskulccsal készített, tenantonként eltérő fingerprint tárolódik; nyers vevőadatot a mapping tábla nem tárol.
 - Application key rotációja után a fingerprint újragenerálódik; külön kulcsrotációs támogatásig a partner mappingeket újra fel kell venni.
-- A kiállítás, módosítás, sztornó és kiválaszthatóság továbbra is fail-closed. A konfigurációs UX/API és a request mapping még nincs megvalósítva.
+- A kiállítás, módosítás, sztornó és kiválaszthatóság továbbra is fail-closed. A partner mapping GET/PUT/DELETE API elkészült: szerveroldali InvoiceDirectory lookupot, invoicing.invoices.manage jogosultságot és numeric partner_id validációt használ; PII/fingerprint HTTP input nem fogadható el. A törlés tenant context és invoice tenant-egyezés után HMAC fingerprint alapján történik.
 - Teszteredmény a PR CI után kerül rögzítésre; éles API-hívás nem történt.
 
 A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak a Billingo adapterre vonatkozik.
@@ -22,17 +27,53 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 - Az egyeztetés csak az eredeti számla normál/módosító/sztornó típusának megfelelő provider dokumentumot fogadja el.
 - PDF a `GET /documents/{id}/download`, NAV-státusz a `GET /documents/{id}/online-szamla` végponton kérhető le.
 - A NAV-státusz olvasó csak a formai ellenőrzésen átment `status` kódot adja vissza; teljes provider payloadot nem továbbít.
-- A tenant-beállítás, partner mapping és explicit ÁFA-mapping tárolása rendelkezésre áll; a kiállítási kérésmezők bekötése, konfigurációs UX/API és jogosultság még hiányzik, ezért a kiállítás, módosítás és sztornó fail-closed marad.
+- A tenant settings GET/PUT, partner mapping GET/PUT/DELETE és VAT mapping GET/POST/DELETE backend végpontjai `invoicing.invoices.manage` jogosultság mögött vannak. A partner mapping szerveroldali, tenant-scoped invoice lookupot használ; nyers vevőadat vagy kliensoldali fingerprint nem fogadható el. A kiállítás, módosítás és sztornó fail-closed marad.
 - A provider nincs regisztrálva az Invoicing választható adapterei között, amíg a provider-specifikus konfiguráció, mapping és kötelező mező-ellenőrzés nincs kész.
 - A választest és a titkok nem kerülnek naplóba vagy hibaüzenetbe.
 
 ## Nyitott feladatok
 
-- Konfigurációs UI/API és jogosultsági szabály a tenant partner-/számlatömb-beállításhoz és explicit VAT mappinghez.
 - A provider kiállítási és módosítási adatleképezése a fenti beállítások és a releváns számlamezők validációja után kapcsolható be.
 - Valódi Billingo tesztfiókos próba nincs elvégezve.
 
 ## Átadási napló
+
+### 2026-12-02, Codex, settings UI és partner input CI-javítás
+- Készült: Inertia facade import a package namespace-re javítva; partner mapping API a nyers vevőadat és fingerprint mezőket tiltja.
+- Kipróbálva: `git diff --check` és controller `php -l` sikeres; PHPUnit CI-val fut újra.
+- Következő: új CI eredmény és további statikus diagnosztika.
+
+### 2026-12-02, Codex, Billingo beállítási oldal Pint javítása
+- Készült: a CI `46875717169`, frontend job `143446481757` pontos hibája alapján a `Settings.vue` formázási eltérései javítva.
+- Kipróbálva: `npm run check -- --fix` és az ezt követő `npm run check` sikeres; CI build és lint lépése sikeres volt, ezt követően csak a `vp check` bukott a formázási hibán. PHPUnit és külső Billingo API nem érintett.
+- Következő: a friss commit teljes CI-jának ellenőrzése.
+
+
+### 2026-12-02, Codex, PR #62 main-konflikt feloldása
+- Készült: a main ág naplóütközése feloldva az összes handoff-bejegyzés megtartásával; a Billingo issue/módosítás/sztornó továbbra is fail-closed.
+- Kipróbálva: konfliktusjelölők eltávolítva, git diff --check sikeres.
+- Következő: merge commit utáni PR CI ellenőrzése.
+
+
+### 2026-12-02, Codex, Billingo Pint utókövetés
+- Készült: CI #232 egyetlen lint hibája javítva a controller üres konstruktorának Pint formátumával; issue/módosítás/sztornó továbbra is fail-closed.
+- Kipróbálva: CI #232 Pint jelzése felhasználva; célzott Pint ellenőrzés sikeres, `git diff --check` sikeres. Éles API-hívás nem történt.
+- Következő: az új CI futás ellenőrzése.
+
+### 2026-12-02, Codex, Billingo partner mapping API
+- Készült: tenant-scoped partner mapping GET/PUT/DELETE és célzott feature tesztek; a provider issue, módosítás és sztornó továbbra is fail-closed, és nincs regisztrálva.
+- Kipróbálva: CI #224 a legutóbbi ellenőrzéskor függőben/queue-ban volt. Helyi PHP/PHPUnit nem futott, mert a Docker hálózati subnet pool elfogyott (`all predefined address pools have been fully subnetted`). `git diff --check` ellenőrizve.
+- Következő: CI #224 eredményének ellenőrzése; konfigurációs UI elkészítése.
+
+### 2026-12-02, Codex, Billingo VAT mapping API
+- Készült: jogosultságvédett VAT mapping listázás, létrehozás és törlés; tenant-szeparációs, authorization és validációs feature teszt. Partner mapping API nyitott a szerveroldali invoice lookup hiánya miatt.
+- Kipróbálva: `git diff --check`, PHP syntax check és PHPUnit eredmény lent/frissítendő.
+- Következő: a PHPUnit futtatás és partner lookup kialakítása.
+
+### 2026-12-02, Codex, Billingo settings API
+- Készült: tenant-scoped settings GET/PUT végpont és role/tenant/validáció feature teszt; titok/API-kulcs nem része a végpontnak.
+- Kipróbálva: `git diff --check`; Docker PHPUnit nem indult, mert a Docker hálózati címtartománya elfogyott.
+- Következő: a teszt futtatása felszabadult Docker subnet mellett, majd partner/VAT CRUD API és PR.
 
 ### 2026-12-02, Codex, Billingo eredeti számla referenciájának ellenőrzése
 - Készült: a módosító/sztornó művelet a meglévő eredeti DTO `providerInvoiceId` mezőjét követeli meg és ellenőrzi az eredeti invoice ID-t és provider-kódot; új általános mezőt nem vezet be. Regressziós teszt a fail-closed viselkedéshez.
@@ -48,3 +89,9 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 - Készült: Billingo API v3 olvasó/egyeztető adapter és fail-closed kiállítási határ.
 - Kipróbálva: hivatalos OpenAPI 3.0.15 mező- és végpontellenőrzés. Kódteszt és Docker CI még nincs.
 - Következő: B16-on teljes CI, majd a nyitott Invoicing-szerződés áttekintése.
+
+### 2026-12-02, Codex, CI #227 fix
+- Changes: fixed controller import and constructor formatting; partner API feature setup creates invoices through the Invoicing JSON endpoint, avoiding direct cross-module model use and missing tenant context.
+- Verified: diff check and PHP syntax checks passed for the controller, tenant concern, and feature test. Docker CI could not start because all predefined Docker address pools are subnetted.
+- Not run: PHPUnit, Pint, and phpat because Docker could not create its network. No live Billingo API call.
+- Next: inspect PR CI for this fix.
