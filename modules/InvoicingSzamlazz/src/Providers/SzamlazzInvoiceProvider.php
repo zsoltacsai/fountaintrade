@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingSzamlazz\Providers;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingSzamlazz\Exceptions\UnsupportedInvoiceData;
 use FountainTrade\InvoicingSzamlazz\Services\AgentClient;
 use FountainTrade\InvoicingSzamlazz\Services\AgentXmlMapper;
@@ -36,8 +38,7 @@ final readonly class SzamlazzInvoiceProvider implements InvoiceProvider
 
     public function issue(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
-        $this->mapper->assertIssueable($invoice);
-        throw new UnsupportedInvoiceData('required_contract_fields');
+        throw new UnsupportedInvoiceData('provider_issue_disabled_until_ci_and_xsd_fixture_pass');
     }
 
     public function enqueue(InvoiceData $invoice, InvoiceOperation $operation, string $operationKey): void
@@ -74,14 +75,34 @@ final readonly class SzamlazzInvoiceProvider implements InvoiceProvider
             return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'unrecognized_response');
         }
 
-        $successful = strtolower((string) ($xml->sikeres ?? ''));
-        $providerNumber = (string) ($xml->szamlaszam ?? '');
+        $xml->registerXPathNamespace('sz', 'http://www.szamlazz.hu/szamla');
+        $baseNodes = $xml->xpath('/sz:szamla/sz:alap');
+        $base = is_array($baseNodes) ? ($baseNodes[0] ?? null) : null;
+        $providerNumber = trim((string) ($base->szamlaszam ?? ''));
+        $providerType = trim((string) ($base->tipus ?? ''));
+        $providerDate = trim((string) ($base->kelt ?? ''));
+        $expectedType = match ($invoice->type) {
+            InvoiceType::Normal => 'SZ',
+            InvoiceType::Modification => 'HS',
+            InvoiceType::Storno => 'SS',
+        };
 
-        if ($successful !== 'true' || $providerNumber === '') {
+        if ($providerNumber === '' || $providerType === '' || $providerDate === '') {
             return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'provider_not_confirmed');
         }
 
-        return new InvoiceProviderResult(InvoiceStatus::Issued, $providerNumber, $providerNumber);
+        if ($providerType !== $expectedType) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, $providerNumber, null, 'document_type_mismatch');
+        }
+
+        $parsedDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $providerDate);
+        $dateErrors = \DateTimeImmutable::getLastErrors();
+
+        if ($parsedDate === false || $parsedDate->format('Y-m-d') !== $providerDate || ($dateErrors !== false && ($dateErrors['warning_count'] > 0 || $dateErrors['error_count'] > 0))) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, $providerNumber, null, 'invalid_invoice_date');
+        }
+
+        return new InvoiceProviderResult(InvoiceStatus::Issued, $providerNumber, $providerNumber, invoiceDate: CarbonImmutable::instance($parsedDate));
     }
 
     public function testConnection(InvoiceProviderCredentials $credentials): bool

@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A Számlázz bizonytalan művelet-egyeztetése a hivatalos XML válaszból ellenőrzi a dokumentumtípust és a keltezést; hibás dátum vagy eltérő típus esetén bizonytalan marad.
 - A provider eredmény opcionális, ténylegesen visszaadott számladátuma a szinkron és aszinkron kiállítás lezárásakor rögzül; uncertain eredmény nem változtatja meg a dátumot.
 - A provider lifecycle teszt Pint által jelzett fölösleges üres sora eltávolítva.
 - A provider preflight lifecycle teszt a PDF-archiváló jobot queue fake-kel izolálja, és az egyetlen dispatchét ellenőrzi a szinkron teszt queue helyett.

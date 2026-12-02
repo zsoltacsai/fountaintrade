@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Billingo ág main-szinkron a #61 merge után
+- Készült: a PR #67 tiszta worktree-jébe beolvasztottam az aktuális `origin/main` (`2d33e4f`) változásait, köztük a már merge-elt #61 Számlázz adaptert. A kézi ütközés a közös átadási naplóban és Invoicing `AGENTS.md`-ben volt; mindkét ág bejegyzéseit megtartottam. Az importált hivatalos XSD fixture-ökből eltávolítottam a záró whitespace-t.
+- Kipróbálva: a merge-elt fájlokra `git diff --cached --check` sikeres. A #61 GitHub CI-ja 7/7, a #67 korábbi SHA-jának CI-ja 7/7 zöld; a #67 új main-szinkron utáni GitHub CI még szükséges. A lokális #67 CI a merge közben indult, ezért nem tekintem az új állapot teljes ellenőrzésének.
+- Következő: a szinkron commit pusholása, majd a friss #67 CI megvárása és csak zöld `CI Gate` után merge.
+
 ### 2026-12-02, Codex, Billingo provider invoice date reconciliation
 - Készült: a Billingo reconcile a Document válasz dátumát validálja és továbbadja az `InvoiceProviderResult`-ban; hiányzó/rossz dátum miatt nincs `Issued` lezárás.
 - Kipróbálva: célzott PHPUnit 14/55 zöld MariaDB 12.3.3-on; Larastan 0 hiba; Pint és PHP syntax zöld. Live API nincs.
@@ -7,6 +12,16 @@
 - Készült: a `main`-ből érkező provider által visszaadott számladátum persistálása integrálva a Billingo issue ágba; meglévő adapterkorlátok és fail-closed működés változatlan.
 - Kipróbálva: merge eredmény ellenőrizve; teljes adapterteszt és CI még hátra van.
 - Következő: PR #67 friss CI; issuance engedélyezése továbbra is blokkolt.
+
+### 2026-12-02, Codex, Számlázz reconcile válaszfeldolgozás
+- Készült: a hivatalos sikeres XML válasz `szamla/alap` mezői alapján történik a bizonylatszám, típus és provider által igazolt keltezés feldolgozása; típuseltérés és érvénytelen dátum nem zárja le a műveletet.
+- Kipróbálva: PHP 8.5 Dockerben Pint sikeres; a célzott 15 teszt/57 assertion és a célzott Larastan zöld; élő API nincs.
+- Következő: friss PR #61 teljes CI; a Számlázz issue capability továbbra is kikapcsolt.
+
+### 2026-12-02, Codex, provider által igazolt számladátum integrálása
+- Készült: a `main`-ből érkező `InvoiceProviderResult::invoiceDate` mező és szinkron/asenkron persistálás integrálva a Számlázz adapterágba; a naplóütközés mindkét ágának tartalma megmaradt.
+- Kipróbálva: Pint és PHP 8.5 szintaxisellenőrzés az öt érintett PHP-fájlon sikeres; PHPUnit és teljes CI még nincs.
+- Következő: friss PR #61 CI; provider capability továbbra is kikapcsolva.
 
 ### 2026-12-02, Codex, #62 merge és #66 main-szinkron
 - Készült: a tenant-scoped Billingo konfigurációs API a #62 PR-rel bekerült a main ágba; a friss main integrálva a #66 preflight worktree-be, a közös naplóbejegyzések adatvesztés nélkül egyesítve.
@@ -161,10 +176,12 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - Kipróbálva: `git diff --check` és az öt módosított PHP-fájl `php -l` ellenőrzése sikeres. A `bash scripts/worktree-setup.sh` az `.env` létrehozása után Composer telepítésnél elakadt, mert a Docker socket nem érhető el; PHPUnit és CI nem futott.
 - Nincs kipróbálva: Billingo/Számlázz adapter konkrét readiness mappingje és élő provider.
 - Következő: a célzott Invoicing teszt és CI; a szolgáltató PR-ekben az adaptereknek implementálniuk kell az interface-t a kiállítás engedélyezése előtt.
+
 ### 2026-12-02, Codex, Billingo beállítási link
 - Készült: az Invoicing index az opcionális Billingo settings route regisztrálásakor, kezelői jogosultsággal jeleníti meg a beállítási hivatkozást; route nélkül a payload változatlan.
 - Kipróbálva: kódellenőrzés és Inertia/JSON teszt a Billingo PR-ben készült; PHP/Frontend CI még nem futott.
 - Következő: a Billingo konfigurációs felület és API CI-eredményének ellenőrzése.
+
 ### 2026-12-02, Codex, PR #65 merge és #64 ág szinkronizálása
 - Készült: a #65 PDF-archiválás retry szelet merge-ölve `ef6af4a`-val; a #64 VAT-snapshot ág szinkronizálva az új mainnel, a közös naplókonfliktusok mindkét oldalának megőrzésével.
 - Kipróbálva: a #65 hat GitHub CI jobja és CI Gate sikeres. A külön B16 local CI a Docker subnet-pool kimerülésén állt meg, a teszt/statisztikai lépések nem indultak. A szinkronizált #64 munkafán `git diff --check` és az érintett PHP-fájlok `php -l` sikeres.
