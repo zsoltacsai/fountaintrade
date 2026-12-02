@@ -19,6 +19,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingBillingo\Providers\BillingoInvoiceProvider;
 use FountainTrade\InvoicingBillingo\Providers\InvoicingBillingoServiceProvider;
 use FountainTrade\InvoicingBillingo\Providers\UnsupportedInvoiceData;
+use FountainTrade\InvoicingBillingo\Services\BillingoDocumentMapper;
 use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
@@ -107,6 +108,29 @@ final class BillingoInvoiceProviderTest extends TestCase
         );
 
         $this->assertFalse($ready);
+        Http::assertNothingSent();
+    }
+
+    public function test_document_mapper_uses_explicit_tenant_mappings_without_inventing_an_invoice_date(): void
+    {
+        [$tenantId] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+        $invoice = $this->issueableInvoice($tenantId);
+        $mappings = $this->app->make(BillingoTenantMappingDirectory::class);
+        $mappings->saveSettings('101', '202');
+        $mappings->mapBuyer($invoice, '303');
+        $mappings->mapVatRate('HU_STANDARD', 2700, '27%');
+
+        $payload = $this->app->make(BillingoDocumentMapper::class)->map($invoice, 'operation-key-mapping-123456');
+
+        $this->assertSame('operation-key-mapping-123456', $payload['vendor_id']);
+        $this->assertSame(303, $payload['partner_id']);
+        $this->assertSame(101, $payload['block_id']);
+        $this->assertSame(202, $payload['bank_account_id']);
+        $this->assertSame('wire_transfer', $payload['payment_method']);
+        $this->assertSame('27%', $payload['items'][0]['vat']);
+        $this->assertSame('net', $payload['items'][0]['unit_price_type']);
+        $this->assertArrayNotHasKey('invoice_date', $payload);
         Http::assertNothingSent();
     }
 

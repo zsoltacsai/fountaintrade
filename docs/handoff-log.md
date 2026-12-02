@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Billingo dokumentummapper regressziós teszt
+- Készült: célzott teszt ellenőrzi, hogy a mapper az explicit tenant mappingeket használja a partnerhez, számlatömbhöz, bankszámlához és VAT-kódhoz, az operation key-t adja át, és nem állít elő nem támogatott `invoice_date` mezőt. Az issue útvonal továbbra is fail-closed, külső HTTP nélkül.
+- Kipróbálva: `php -l` és `git diff --check` sikeres PHP 8.6 alatt. PHPUnit/Pint/Larastan nem futott; élő Billingo API-hívás nem történt.
+- Következő: a regressziós teszt CI-futtatása PR #67-en; az issuance engedélyezése továbbra is blokkolt a számladátum és seller snapshot API-korlátai miatt.
+
 ### 2026-12-02, Codex, Billingo preflight és friss main integráció
 - Készült: a közvetlen Billingo `issue()` fail-closed, külső GET/POST nem indulhat; a tenant-mappingeken alapuló helyi mapper és Core VAT preflight előkészítve, tenant-scoped service életciklussal. A `main` (`46584e0`) merge commitja `e79f842`, csak a handoffnaplóban kellett mindkét ág bejegyzéseit megőrizni.
 - Korlát: a hivatalos `DocumentInsert` nem ad `invoice_date` bemenetet, ezért a provider kiválasztása és issue capability false marad.
