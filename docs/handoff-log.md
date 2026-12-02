@@ -1,3 +1,9 @@
+### 2026-12-02, Codex, Billingo preflight és friss main integráció
+- Készült: a közvetlen Billingo `issue()` fail-closed, külső GET/POST nem indulhat; a tenant-mappingeken alapuló helyi mapper és Core VAT preflight előkészítve, tenant-scoped service életciklussal. A `main` (`46584e0`) merge commitja `e79f842`, csak a handoffnaplóban kellett mindkét ág bejegyzéseit megőrizni.
+- Korlát: a hivatalos `DocumentInsert` nem ad `invoice_date` bemenetet, ezért a provider kiválasztása és issue capability false marad.
+- Kipróbálva: `php -l` 7 PHP-fájlon, `git show --check` a fejlesztői commiton sikeres. PHPUnit/Pint/Larastan nem futott; élő API-hívás nincs.
+- Következő: a külön Billingo PR megnyitása és teljes CI; a kiállítás feloldásához előbb számladátum-contract szükséges.
+
 ### 2026-12-02, Codex, Billingo közvetlen kiállítási kapu
 - Készült: a korábban előkészített Billingo `issue()` közvetlenül küldhetett GET/POST kérést, noha a provider capability és a kiválaszthatóság false. A metódus most azonnal fail-closed kivételt ad, az el nem érhető seller/partner ellenőrző hívások és a POST kliens metódus törölve; a teszt tiltást és nulla HTTP-kérést vár.
 - Korlát: az API hivatalos `DocumentInsert` sémája nem tartalmaz `invoice_date` bemeneti mezőt, ezért a szerződés és a szolgáltatói dátum nem egyeztethető össze biztonságosan.
