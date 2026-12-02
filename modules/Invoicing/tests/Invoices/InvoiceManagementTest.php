@@ -11,6 +11,7 @@ use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
+use FountainTrade\Core\Database\Seeders\CountryVatSeeder;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Invoices\IssueInvoice;
 use FountainTrade\Invoicing\Models\Invoice;
@@ -90,6 +91,7 @@ final class InvoiceManagementTest extends TestCase
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $this->actAsTenant($tenantId);
+        $this->seed(CountryVatSeeder::class);
 
         $this->actingAs($manager)
             ->postJson(route('invoicing.store'), $this->invoicePayload([

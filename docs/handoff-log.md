@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, #64 VAT snapshot tesztadat CI-javítás
+- Készült: a round-trip teszt seederrel tölti be az országos ÁFA-katalógust; korábban üres katalógus mellett `Unclassified` treatmentet kapott a `standard` kulcs.
+- Kipróbálva: `git diff --check` és `php -l modules/Invoicing/tests/Invoices/InvoiceManagementTest.php` sikeres; PHPUnit nem futott helyi Docker socket-hozzáférés hiányában.
+- Következő: push utáni PR #64 CI teszt eredménye.
+
 ### 2026-12-02, Codex, Core VAT treatment CI-javítás
 - Készült: CI #242 (`46877001877`) static és tests hibák alapján javítva a számlasor VAT treatment snapshot típusleírása és enum összehasonlítása, a migrációteszt ország-előfeltétele, valamint a provider mock tesztek.
 - Kipróbálva: a B16 CI-ban 1319 teszt ment át, 5 bukott; az 5 okát a log azonosította. Larastan 4 hibát jelzett, ezek a módosított VAT treatment szerződés és egy új teszt assertion köré estek. Javítás lokális ellenőrzés alatt; új CI futás szükséges.

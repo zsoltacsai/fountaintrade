@@ -10,6 +10,11 @@
 
 # Invoicing modul – ügynöki leírás
 
+### 2026-12-02, Codex, VAT snapshot seed CI-javítás
+- Készült: a metadata round-trip teszt explicit betölti a `CountryVatSeeder` katalógust, hogy a HU `standard` kulcs Core-kezelése Standard legyen a snapshotban.
+- Kipróbálva: `git diff --check` és a teszt `php -l` sikeres; PHPUnit/Docker CI ezen a gépen nem futott.
+- Következő: a push utáni #64 tests eredmény ellenőrzése.
+
 ### 2026-12-02, Codex, VAT treatment issue guard CI
 - A CI szerint a tárolt számlasor `vat_treatment` szöveg; az issue guard most enumra alakítva ellenőrzi az immutable snapshotot. A provider mock tesztek explicit képességet adnak meg és helyes „nem történt hívás” ellenőrzést használnak.
 - A fókuszált CI újrafuttatása még szükséges.
