@@ -34,7 +34,7 @@ final class ArchiveInvoicePdf implements ShouldQueue, TenantAware
         public readonly int $invoiceId,
     ) {}
 
-    public function tenantId(): int|string|null
+    public function tenantId(): int
     {
         return $this->tenantId;
     }

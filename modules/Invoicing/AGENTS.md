@@ -104,6 +104,11 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Átadási napló
 
+### 2026-12-02, Codex, PDF queue tenantId Larastan javítás
+- Készült: az `ArchiveInvoicePdf::tenantId()` `int` visszatérési típusra szűkítve a static ellenőrzés `return.unusedType` diagnosztikája alapján.
+- Kipróbálva: `php -l` és `git diff --check` sikeres; a teljes Docker CI még hátravan.
+- Következő: a friss PR CI-ban ellenőrizni a Larastan és teszt lépéseket.
+
 ### 2026-12-02, Codex, későn elkészülő provider PDF retry
 - Készült: a PDF-et még nem visszaadó provider-válasz többé nem zárja sikeresen az archiváló jobot; retryzható hibát ad, különösen a Billingo HTTP 202 feldolgozásához. Regressziós teszt kéri számon ezt az állapotot.
 - Kipróbálva: `git diff --check` és a két módosított PHP-fájl `php -l` ellenőrzése sikeres. PHPUnit/Pint/Larastan nem futott; Docker CI szükséges a PHP 8.5 ellenőrzéshez.

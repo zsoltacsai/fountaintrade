@@ -2,6 +2,8 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- Az archiváló queue job tenant azonosító metódusának visszatérési típusa a tényleges `int` értékre szűkült, hogy megfeleljen a Larastan statikus ellenőrzésének.
+
 - A provider még nem elkészült PDF-válasza retryzható queue hibát okoz, így a Billingo HTTP 202 feldolgozása nem marad észrevétlenül archiválatlan.
 
 - Provider PDF-archiválás tenant-aware, retryzható queue jobban történik; a privát S3-írás idempotens maradt.

@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Invoicing PDF job Larastan javítás
+- Készült: a `ArchiveInvoicePdf::tenantId()` visszatérési típusa a tényleges `int` értékre szűkítve, mert a PR #65 static jobja két `return.unusedType` hibát jelzett az el nem érhető `null|string` ágak miatt.
+- Kipróbálva: `php -l` és `git diff --check` sikeres; PHPUnit/Pint/Larastan még nem futott a javítás után.
+- Következő: a friss PR #65 CI-ban megerősíteni, hogy a static ellenőrzés és a teljes kapu zöld.
+
 ### 2026-12-02, Codex, Invoicing PDF-archiválás retry
 - Készült: provider-issued PDF letöltése külön tenant-aware queue jobba került, 5 próbálkozással és növekvő várakozással; storage/provider hiba most retryzható, a sikeres archíválás idempotens. Sikertelen állapotnál nincs hamis letöltési hivatkozás.
 - Kipróbálva: `git diff --check` és az hat módosított/új PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. Worktree setup Composer lépése Docker socket jogosultsághiány miatt megállt; PHPUnit/Pint/Larastan nem futott.
