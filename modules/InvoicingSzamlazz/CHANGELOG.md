@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A Számlázz.hu reconciliáció az operation key alapján keresi vissza a nem ismert számlaszámú bizonytalan műveletet; a teszt import-sorrendje a Pint szabályához igazítva.
 - Számlázz.hu Agent adapter, multipart XML kliens, XML/PDF lekérdezési alap és válaszhiba maszkolás. A választható provider-regisztráció szerződéshiány miatt ki van kapcsolva.
 - A kötelező DTO-adatok hiánya miatt issue/MODIFY/STORNO fail-closed; Core szerződésbővítés szükséges a jogszerű kiállítás előtt.
 - Az egyeztetés a provider XML-válaszát és az operation key-t használja; az ismeretlen eredmény uncertain marad. A kapcsolatellenőrzés HTTP-kérést végez, a blokkolt issue műveletet a modul nem hirdeti támogatottnak.

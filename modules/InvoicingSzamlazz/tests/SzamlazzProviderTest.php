@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingSzamlazz\Tests;
 
 use FountainTrade\Invoicing\Contracts\InvoiceData;
-use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\InvoicingSzamlazz\Exceptions\UnsupportedInvoiceData;
 use FountainTrade\InvoicingSzamlazz\Providers\SzamlazzInvoiceProvider;

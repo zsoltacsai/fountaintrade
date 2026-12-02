@@ -1,5 +1,10 @@
 # Átadási napló
 
+### 2026-12-02, Codex, Számlázz.hu reconcile CI lint-fix
+- Készült: CI Pint-hibát okozó import-sorrend javítása a Számlázz.hu regression tesztben.
+- Kipróbálva: `git diff --check`; Docker/Pint újrafuttatás a következő PR CI-vel.
+- Következő: a teljes PHPUnit, Pint és static ellenőrzés eredményének bevárása.
+
 ### 2026-12-02, Codex, Számlázz.hu adapter előkészítése PR-re
 - Készült: külön `InvoicingSzamlazz` modul Agent XML/multipart klienssel, operation key alapú egyeztetéssel, XML-státusz ellenőrzéssel, PDF-lekérdezéssel, maszkolt hitelesítőadattal és fail-closed kiállítással. A globális modul-összesítő frissítve.
 - Kipróbálva: célzott teszt 5 teszt / 11 assertion; Pint és PHPStan/phpat zöld. A teljes B16 `docker compose run --rm ci` futás elindult azután, hogy 9 csatlakozatlan Docker-hálózatot biztonságosan eltávolítottunk; a teljes eredmény még nincs meg.
