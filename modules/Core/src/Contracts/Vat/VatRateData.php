@@ -14,6 +14,7 @@ final readonly class VatRateData
         public string $nameHu,
         public string $nameEn,
         public int $rateBasisPoints,
+        public VatTreatment $treatment,
         public CarbonImmutable $validFrom,
         public ?CarbonImmutable $validTo = null,
     ) {}

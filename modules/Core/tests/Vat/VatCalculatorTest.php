@@ -18,6 +18,7 @@ use FountainTrade\Core\Database\Seeders\CountryVatSeeder;
 use FountainTrade\Core\Models\Country;
 use FountainTrade\Core\Models\VatRate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -30,6 +31,40 @@ final class VatCalculatorTest extends TestCase
     {
         $this->assertInstanceOf(VatCalculator::class, $this->app->make(VatCalculator::class));
         $this->assertInstanceOf(VatRateResolver::class, $this->app->make(VatRateResolver::class));
+    }
+
+    public function test_seeded_vat_treatments_are_explicit_and_unknown_codes_stay_unclassified(): void
+    {
+        $this->seed(CountryVatSeeder::class);
+
+        foreach ([
+            ['HU', 'standard', 'standard'], ['HU', 'reduced_1', 'reduced'], ['HU', 'zero', 'zero_rated'],
+            ['HU', 'aam', 'subject_exempt'], ['HU', 'tam', 'activity_exempt'], ['US', 'exempt', 'not_applicable'],
+        ] as [$country, $code, $treatment]) {
+            $this->assertSame($treatment, VatRate::query()->where('country_code', $country)->where('code', $code)->value('treatment'));
+        }
+
+        $this->assertSame('unclassified', VatRate::query()->create([
+            'country_code' => 'HU', 'code' => 'unknown_test', 'name_hu' => 'Unknown', 'name_en' => 'Unknown',
+            'rate_basis_points' => 0, 'treatment' => 'unclassified', 'valid_from' => '2026-01-01',
+        ])->treatment);
+    }
+
+    public function test_vat_treatment_migration_backfills_known_codes_and_keeps_unknown_codes_unclassified(): void
+    {
+        $this->seed(CountryVatSeeder::class);
+        DB::table('core_vat_rates')->delete();
+        $migration = require database_path('../modules/Core/database/migrations/2026_12_02_160000_add_vat_treatment_to_core_vat_rates.php');
+        $migration->down();
+        DB::table('core_vat_rates')->insert([
+            ['country_code' => 'HU', 'code' => 'standard', 'name_hu' => 'Standard', 'name_en' => 'Standard', 'rate_basis_points' => 2700, 'valid_from' => '2026-01-01', 'created_at' => now(), 'updated_at' => now()],
+            ['country_code' => 'HU', 'code' => 'legacy_unknown', 'name_hu' => 'Unknown', 'name_en' => 'Unknown', 'rate_basis_points' => 0, 'valid_from' => '2026-01-01', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $migration->up();
+
+        $this->assertSame('standard', DB::table('core_vat_rates')->where('code', 'standard')->value('treatment'));
+        $this->assertSame('unclassified', DB::table('core_vat_rates')->where('code', 'legacy_unknown')->value('treatment'));
     }
 
     /**

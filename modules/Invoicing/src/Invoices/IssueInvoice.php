@@ -6,6 +6,7 @@ namespace FountainTrade\Invoicing\Invoices;
 
 use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
+use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
@@ -291,7 +292,7 @@ final readonly class IssueInvoice
 
             $rate = $this->vatRates->find($seller->countryCode, $line->vat_rate_code, $invoice->invoice_date);
 
-            if ($rate === null || $rate->rateBasisPoints !== $line->vat_rate_basis_points) {
+            if ($rate === null || $rate->rateBasisPoints !== $line->vat_rate_basis_points || $rate->treatment === VatTreatment::Unclassified || $rate->treatment !== VatTreatment::tryFrom($line->vat_treatment)) {
                 throw InvalidInvoice::invalidVatTreatment();
             }
         }

@@ -1,4 +1,23 @@
+﻿### 2026-12-02, Codex, számlasor VAT treatment snapshot
+- Készült: kezelés mentése/kiolvasása és issue előtti Core-egyezés ellenőrzése; mismatch esetén provider issue() hívás tiltott. Teszt DB/DTO snapshotot és explicit no-call elvárást rögzít.
+- Kipróbálva: git diff --check sikeres; PHPUnit még nem futott.
+- Következő: Invoicing célzott teszt, Pint és teljes CI.
+
+### 2026-12-02, Codex, VAT snapshot dátum és sztornó
+- Készült: a számlasor treatment a dokumentum dátuma szerint oldódik fel, a sztornó pedig átveszi az eredeti sor treatment értékét; mindkettőre regressziós teszt került.
+- Kipróbálva: `git diff --check` és PHP lint sikeres PHP 8.6.0-val; PHPUnit/Pint/Larastan még nem futott.
+- Következő: a teljes PHP 8.5 Docker CI eredményének ellenőrzése.
+
 # Invoicing modul – ügynöki leírás
+
+### 2026-12-02, Codex, VAT snapshot seed CI-javítás
+- Készült: a metadata round-trip teszt explicit betölti a `CountryVatSeeder` katalógust, hogy a HU `standard` kulcs Core-kezelése Standard legyen a snapshotban.
+- Kipróbálva: `git diff --check` és a teszt `php -l` sikeres; PHPUnit/Docker CI ezen a gépen nem futott.
+- Következő: a push utáni #64 tests eredmény ellenőrzése.
+
+### 2026-12-02, Codex, VAT treatment issue guard CI
+- A CI szerint a tárolt számlasor `vat_treatment` szöveg; az issue guard most enumra alakítva ellenőrzi az immutable snapshotot. A provider mock tesztek explicit képességet adnak meg és helyes „nem történt hívás” ellenőrzést használnak.
+- A fókuszált CI újrafuttatása még szükséges.
 
 A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak az Invoicing modulra vonatkozik.
 
@@ -103,6 +122,21 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - **Architekt:** provider-váltáskor az előző credentials megőrzése most biztosítja a régi számlák olvasását; törlési/rotációs UX és adatmegőrzési idő még tisztázandó.
 
 ## Átadási napló
+
+### 2026-12-02, Codex, PR #65 merge és #64 ág szinkronizálása
+- Készült: a #65 PDF-archiválás retry szelet merge-ölve `ef6af4a`-val; a #64 VAT-snapshot ág szinkronizálva az új mainnel, a közös naplókonfliktusok mindkét oldalának megőrzésével.
+- Kipróbálva: a #65 hat GitHub CI jobja és CI Gate sikeres. A külön B16 local CI a Docker subnet-pool kimerülésén állt meg, a teszt/statisztikai lépések nem indultak. A szinkronizált #64 munkafán `git diff --check` és az érintett PHP-fájlok `php -l` sikeres.
+- Következő: a #64 friss CI ellenőrzése és hibajavítása.
+
+### 2026-12-02, Codex, VAT snapshot statikus típusok és modulfal
+- Készült: a prepared számlasor PHPDoc-ja tartalmazza a `vat_treatment` mezőt; a snapshot teszt `VatRateResolver` contract mockot használ Core seeder közvetlen hívása helyett.
+- Kipróbálva: `git diff --check` és két érintett PHP-fájl `php -l` sikeres; teljes teszt/static még hátra van.
+- Következő: a PR #64 friss CI eredményét ellenőrizni.
+
+### 2026-12-02, Codex, Invoicing Core VAT CI-javítás
+- Készült: a PR #64 CI-ben jelzett Pint import- és teljesen minősített névhibái javítva.
+- Kipróbálva: `git diff --check` és a két módosított PHP-fájl `php -l` ellenőrzése sikeres PHP 8.6.0-val. Pint és PHPUnit nem futott; GitHub CI szükséges.
+- Következő: a friss #64 CI eredményének ellenőrzése, majd a nyitott PDF-archiválási hibák kezelése.
 
 ### 2026-12-02, Codex, PDF queue tenantId Larastan javítás
 - Készült: az `ArchiveInvoicePdf::tenantId()` `int` visszatérési típusra szűkítve a static ellenőrzés `return.unusedType` diagnosztikája alapján.

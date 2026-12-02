@@ -36,7 +36,7 @@ final class CountryVatSeeder extends Seeder
                     'code' => $rate['code'],
                     'valid_from' => $rate['valid_from'],
                 ],
-                $rate,
+                [...$rate, 'treatment' => self::treatment($rate['country_code'], $rate['code'])],
             );
         }
     }
@@ -301,5 +301,18 @@ final class CountryVatSeeder extends Seeder
             'valid_from' => $validFrom,
             'valid_to' => $validTo,
         ];
+    }
+
+    private static function treatment(string $countryCode, string $code): string
+    {
+        return match ([$countryCode, $code]) {
+            ['US', 'exempt'] => 'not_applicable',
+            ['HU', 'aam'] => 'subject_exempt',
+            ['HU', 'tam'] => 'activity_exempt',
+            ['HU', 'standard'], ['AT', 'standard'], ['DE', 'standard'], ['SK', 'standard'], ['CZ', 'standard'], ['PL', 'standard'], ['RO', 'standard'], ['FR', 'standard'], ['IT', 'standard'], ['ES', 'standard'], ['NL', 'standard'], ['GB', 'standard'] => 'standard',
+            ['HU', 'reduced_1'], ['HU', 'reduced_2'], ['AT', 'reduced_1'], ['AT', 'reduced_2'], ['DE', 'reduced_1'], ['SK', 'reduced_1'], ['SK', 'reduced_2'], ['CZ', 'reduced_1'], ['PL', 'reduced_1'], ['PL', 'reduced_2'], ['RO', 'reduced_1'], ['RO', 'reduced_2'], ['FR', 'reduced_1'], ['FR', 'reduced_2'], ['IT', 'reduced_1'], ['IT', 'reduced_2'], ['ES', 'reduced_1'], ['ES', 'reduced_2'], ['NL', 'reduced_1'], ['GB', 'reduced_1'] => 'reduced',
+            ['HU', 'zero'], ['AT', 'zero'], ['DE', 'zero'], ['SK', 'zero'], ['CZ', 'zero'], ['PL', 'zero'], ['RO', 'zero'], ['FR', 'zero'], ['IT', 'zero'], ['ES', 'zero'], ['NL', 'zero'], ['GB', 'zero'] => 'zero_rated',
+            default => 'unclassified',
+        };
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\Models;
 
 use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $gross_total
  * @property string|null $unit
  * @property string|null $vat_rate_code
+ * @property string $vat_treatment
  */
 #[Fillable([
     'invoice_id',
@@ -34,6 +36,7 @@ use Illuminate\Database\Eloquent\Model;
     'gross_total',
     'unit',
     'vat_rate_code',
+    'vat_treatment',
 ])]
 final class InvoiceLine extends Model
 {
@@ -68,6 +71,7 @@ final class InvoiceLine extends Model
             grossTotal: $this->gross_total,
             unit: $this->unit,
             vatRateCode: $this->vat_rate_code,
+            vatTreatment: VatTreatment::tryFrom($this->vat_treatment) ?? VatTreatment::Unclassified,
         );
     }
 }
