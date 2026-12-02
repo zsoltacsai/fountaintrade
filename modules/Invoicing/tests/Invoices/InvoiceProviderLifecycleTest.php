@@ -50,12 +50,6 @@ final class InvoiceProviderLifecycleTest extends TestCase
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $this->actAsTenant($tenantId);
         $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
-        $provider = Mockery::mock(InvoiceProvider::class);
-        $provider->shouldReceive('code')->andReturn('fake');
-        $provider->shouldReceive('issue')->never();
-        $registry = Mockery::mock(InvoiceProviderRegistry::class);
-        $registry->shouldReceive('find')->with('fake')->andReturn($provider);
-        $this->app->instance(InvoiceProviderRegistry::class, $registry);
         $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload([
             'invoice_date' => '2026-12-02',
             'lines' => [[
