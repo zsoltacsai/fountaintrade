@@ -1,10 +1,22 @@
 # Átadási napló
 
-### 2026-12-02, Codex, Invoicing adapter CI-regresszió
-- Készült: a PR #54 CI a `FeatureFlagCommandsTest` két `expectsTable` ellenőrzésén bukott, mert a modulkatalógusban megjelenő új leírás megváltoztatja a teljes táblázat szélességét. Külön Core-ághoz készült javítás: a tesztek a parancs kimenetének tartalmát vizsgálják, és az érvénytelen scope sorának hiányát is ellenőrzik. PR #57.
-- Kipróbálva: `php -l modules/Core/tests/Features/FeatureFlagCommandsTest.php` és `git diff --check` sikeres. A teljes Docker CI helyben nem indul, mert a host nem fér hozzá a `/var/run/docker.sock` sockethez. PR #57 GitHub CI még várakozik.
-- Állapot: a #54 Billingo, #55 Számlázz.hu és #56 Invoicing contract PR nyitott. A B16 külön checkoutja a kért `2b815a05b805b509d662be562b67b1f81fde0cf8` SHA-n van, de a `docker compose run --rm ci` még a `composer validate` indításánál áll; exit code és teljes eredmény nincs. Semmilyen provider API-t nem hívtunk.
-- Következő: a B16 futás és PR #57/#56/#55 CI eredményét ellenőrizni; a #57 zöldülése után a #54 tesztfutást újraellenőrizni, majd zöld és konfliktusmentes PR-eket merge-elni. A számlakiállítás marad fail-closed, amíg az explicit tenant/provider ÁFA-kezelés és Billingo partner-/blokk-mapping nincs meg.
+### 2026-12-02, Codex, Invoicing CI és adapter merge
+- Készült: külön Core PR #57 javítja a feature flag lista tesztjeinek változó táblázatszélesség-függését, és azt is ellenőrzi, hogy invalid scope nem jelenik meg. A Számlázz.hu adapter PR #55 a teljes CI zöld eredménye után merge-ölve lett: `ca2b847b64a9b1e5c61bc24e0c34bee644e4cd81`; adaptere fail-closed és nem választható ki.
+- Készült: a #56 PR static CI hibái után a kérésnormalizáló megtartja az elhagyott mezők hiányát, így a módosító számla az eredeti üzleti dátumokat örökli. Javultak a PHPStan input-shape típusok, és az Invoicing teszt Core seeder helyett Core `VatRateResolver` szerződést mockol.
+- Kipróbálva: `php -l` az érintett PHP fájlokon és `git diff --check` sikeres. A #55 összes ellenőrzése zöld; a #56 új `cf601c7` és a #57 `71f35ce` CI-ja még pending. A B16 pontos SHA `2b815a05b805b509d662be562b67b1f81fde0cf8` checkout igazolva, de CI-kimenet és exit code nincs: a napló `composer validate` kezdeténél állt; későbbi csak olvasási vizsgálat Compose újralétrehozást jelzett, ezért további parancsokat nem futtattunk.
+- Nyitott: a #54 Billingo PR régi tesztfutása a Core táblázat-teszteken bukott; #57 merge és friss CI után kell újraellenőrizni. A #54/#56/#57 PR-ek a #55 merge miatt main-alap frissítést és új CI-t igényelnek. Számlakiállítás, módosítás és sztornó változatlanul fail-closed; provider ÁFA-kezelési mapping és tenant partner-/blokk-konfiguráció még nincs teljesen lezárva.
+- Következő: a #56 és #57 ágat mainre hozni, a konfliktusokat naplóadat-vesztés nélkül rendezni, megvárni a zöld CI-t; utána #54/#56/#57 merge-biztonságot újraellenőrizni és befejezni.
+
+### 2026-12-02, Codex, Számlázz.hu reconcile CI lint-fix
+- Készült: a PR CI-ben Pint-hibát okozó teljesen kvalifikált `InvoiceOperation` név lecserélve importált névre a Számlázz.hu regression tesztben.
+- Kipróbálva: `git diff --check`; a `46788271007` lint job 802 fájlon egy Pint `fully_qualified_*` stílushibát talált. A javítás CI-ellenőrzése még nem futott.
+- Következő: push után a friss lint/static/tests eredményének bevárása.
+
+### 2026-12-02, Codex, Számlázz.hu adapter előkészítése PR-re
+- Készült: külön `InvoicingSzamlazz` modul Agent XML/multipart klienssel, operation key alapú egyeztetéssel, XML-státusz ellenőrzéssel, PDF-lekérdezéssel, maszkolt hitelesítőadattal és fail-closed kiállítással. A globális modul-összesítő frissítve.
+- Kipróbálva: célzott teszt 5 teszt / 11 assertion; Pint és PHPStan/phpat zöld. A teljes B16 `docker compose run --rm ci` futás elindult azután, hogy 9 csatlakozatlan Docker-hálózatot biztonságosan eltávolítottunk; a teljes eredmény még nincs meg.
+- Nyitott: a DTO-ból hiányzó teljesítési dátum, vevői címrészek, tétel-mennyiségi egység, számlanyelv és provider ÁFA-kód miatt a jogi számla küldése továbbra is tiltott.
+- Következő: a teljes Docker CI kimenetének rögzítése, tiszta `origin/main` alapú PR és az ellenőrzések lezárása.
 
 ### 2026-12-01, Codex, Invoicing Architekt-review folytatása és Számlázz.hu adapter
 - Döntés: a NAV Online Számla API adatszolgáltatást végez, nem számlakibocsátó; a `NAV` ezért nem `invoice-provider`. A tervben a NAV-kapcsolat külön `Invoicing.NavReporting` integráció, amely már kiállított számlaadatot küld. Számlakibocsátóként Számlázz.hu vagy Billingo választható; a NAV Online Számlázó külön termék, API-ját nem feltételezzük az Online Számla API alapján.

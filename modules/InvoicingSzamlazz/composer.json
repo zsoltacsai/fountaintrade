@@ -1,0 +1,16 @@
+{
+    "name": "fountaintrade/module-invoicing-szamlazz",
+    "description": "Számlázz.hu Agent provider adapter for FountainTrade Invoicing.",
+    "type": "library",
+    "version": "2.0.0",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.5",
+        "fountaintrade/module-invoicing": "^2.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "FountainTrade\\InvoicingSzamlazz\\": "src/"
+        }
+    }
+}
