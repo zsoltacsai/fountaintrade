@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingBillingo\Providers;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
@@ -160,7 +161,13 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
             return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'document_type_mismatch');
         }
 
-        return new InvoiceProviderResult(InvoiceStatus::Issued, (string) $id, $number);
+        $invoiceDate = $this->parseInvoiceDate($document['invoice_date'] ?? null);
+
+        if ($invoiceDate === null) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'invalid_invoice_date');
+        }
+
+        return new InvoiceProviderResult(InvoiceStatus::Issued, (string) $id, $number, invoiceDate: $invoiceDate);
     }
 
     public function testConnection(InvoiceProviderCredentials $credentials): bool
@@ -233,6 +240,22 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
         }
 
         return $apiKey;
+    }
+
+    private function parseInvoiceDate(mixed $value): ?CarbonImmutable
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        $errors = \DateTimeImmutable::getLastErrors();
+
+        if ($date === false || $date->format('Y-m-d') !== $value || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))) {
+            return null;
+        }
+
+        return CarbonImmutable::instance($date);
     }
 
     private function assertOriginalProviderInvoice(InvoiceData $invoice, InvoiceData $original): void

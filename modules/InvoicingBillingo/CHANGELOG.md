@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A provider reconciliation az issued Billingo dokumentum dátumát validálja és rögzíti; hiányzó vagy hibás dátum esetén bizonytalan állapot marad.
 - Javítva a Billingo issue provider és dokumentummapper Pint-formázása.
 - Hozzáadva regressziós teszt a Billingo issue payload tenant mappingjeire és a számladátum kitalálásának tiltására.
 - Előkészítve a normál Billingo `DocumentInsert` lokális leképezése tenant-scoped számlatömb-/bankszámla-, partner- és explicit VAT mappinggal; a provider issue útvonala fail-closed marad, külső POST nincs.

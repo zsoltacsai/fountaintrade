@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Billingo reconcile provider-dátum
+- Készült: a reconcile a hivatalos Billingo `Document.invoice_date` mezőből olvassa a keltezést; csak ISO `Y-m-d` dátum és egyező számlatípus mellett zár `Issued` státuszba. Hiányzó/érvénytelen dátumnál az állapot `Uncertain` marad.
+- Kipróbálva: PHP 8.5 Dockerben Pint 2 fájlon sikeres; PHP syntax sikeres; célzott PHPUnit 14 teszt / 55 assertion zöld MariaDB 12.3.3 tesztadatbázison; célzott Larastan 0 hiba; `git diff --check` sikeres. Élő Billingo API-hívás nem történt.
+- Következő: a friss javítás pusholása PR #67-re, majd az új teljes CI megvárása; Billingo issuance továbbra is fail-closed.
+
 ### 2026-12-02, Codex, #67 main-szinkron és provider invoice date
 - Készült: a PR #67 Billingo ágába integráltam az aktuális `main` változásait; a handoffnapló ütközésénél mindkét ág bejegyzése megmaradt. A közös provider eredményszerződés immár opcionálisan tárolja a szolgáltató által igazolt számladátumot.
 - Kipróbálva: `git diff --cached --check`, a módosított 5 PHP-fájl célzott Pint- és `php -l` ellenőrzése sikeres PHP 8.5 Dockerben. Teljes GitHub CI még szükséges.

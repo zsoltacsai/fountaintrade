@@ -1,5 +1,10 @@
 # InvoicingBillingo modul – ügynöki leírás
 
+### 2026-12-02, Codex, Billingo reconcile provider-dátum
+- Készült: a reconcile a Billingo `Document.invoice_date` mezőt szigorúan validálja és továbbadja az Invoicing provider eredménynek; hiányzó/hibás dátumnál nem zárja Issued státuszba.
+- Kipróbálva: Pint 2 fájlon, `php -l`, célzott PHPUnit 14 teszt / 55 assertion MariaDB 12.3.3-on, célzott Larastan 0 hiba. Élő API és teljes CI nem futott.
+- Következő: a friss #67 GitHub CI ellenőrzése; issuance capability továbbra is fail-closed.
+
 ### 2026-12-02, Codex, közvetlen Billingo issue fail-closed regresszió
 - Készült: a provider `issue()` azonnali tiltással kezdődik, amíg az immutable `invoice_date` és a teljes seller snapshot nem része a támogatott Billingo contractnak. A felesleges issue előtti Billingo GET/POST út eltávolítva.
 - Kipróbálva: `php -l` és mindkét staged/unstaged diff-check sikeres; PHPUnit/Pint/Larastan és live API nem futott.

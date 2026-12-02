@@ -1,3 +1,8 @@
+### 2026-12-02, Codex, Billingo provider invoice date reconciliation
+- Készült: a Billingo reconcile a Document válasz dátumát validálja és továbbadja az `InvoiceProviderResult`-ban; hiányzó/rossz dátum miatt nincs `Issued` lezárás.
+- Kipróbálva: célzott PHPUnit 14/55 zöld MariaDB 12.3.3-on; Larastan 0 hiba; Pint és PHP syntax zöld. Live API nincs.
+- Következő: PR #67 friss CI; issuance marad fail-closed.
+
 ### 2026-12-02, Codex, Billingo ág frissítése provider dátum szerződéssel
 - Készült: a `main`-ből érkező provider által visszaadott számladátum persistálása integrálva a Billingo issue ágba; meglévő adapterkorlátok és fail-closed működés változatlan.
 - Kipróbálva: merge eredmény ellenőrizve; teljes adapterteszt és CI még hátra van.

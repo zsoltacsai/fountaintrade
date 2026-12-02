@@ -161,6 +161,7 @@ final class BillingoInvoiceProviderTest extends TestCase
                 'invoice_number' => 'FT-2026-42',
                 'type' => 'invoice',
                 'cancelled' => false,
+                'invoice_date' => '2026-12-03',
             ], 200),
         ]);
 
@@ -173,7 +174,38 @@ final class BillingoInvoiceProviderTest extends TestCase
         $this->assertSame(InvoiceStatus::Issued, $result->status);
         $this->assertSame('42', $result->providerInvoiceId);
         $this->assertSame('FT-2026-42', $result->invoiceNumber);
+        $this->assertSame('2026-12-03', $result->invoiceDate?->toDateString());
         Http::assertSent(static fn (ClientRequest $request): bool => str_ends_with($request->url(), '/documents/vendor/operation-key-12345678'));
+    }
+
+    public function test_reconciliation_requires_a_valid_provider_invoice_date(): void
+    {
+        Http::fake([
+            'https://api.billingo.hu/v3/documents/vendor/missing-date-operation' => Http::response([
+                'id' => 45,
+                'invoice_number' => 'FT-2026-45',
+                'type' => 'invoice',
+                'cancelled' => false,
+            ], 200),
+            'https://api.billingo.hu/v3/documents/vendor/invalid-date-operation' => Http::response([
+                'id' => 46,
+                'invoice_number' => 'FT-2026-46',
+                'type' => 'invoice',
+                'cancelled' => false,
+                'invoice_date' => '2026-02-31',
+            ], 200),
+        ]);
+        $provider = $this->app->make(BillingoInvoiceProvider::class);
+
+        $missing = $provider->reconcile($this->invoice(), $this->credentials(), 'missing-date-operation');
+        $invalid = $provider->reconcile($this->invoice(), $this->credentials(), 'invalid-date-operation');
+
+        $this->assertSame(InvoiceStatus::Uncertain, $missing->status);
+        $this->assertSame(InvoiceStatus::Uncertain, $invalid->status);
+        $this->assertSame('invalid_invoice_date', $missing->messageCode);
+        $this->assertSame('invalid_invoice_date', $invalid->messageCode);
+        $this->assertNull($missing->invoiceNumber);
+        $this->assertNull($invalid->invoiceNumber);
     }
 
     public function test_reconciliation_remains_uncertain_when_the_document_is_missing_or_not_issued(): void
