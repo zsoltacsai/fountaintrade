@@ -106,6 +106,21 @@ final readonly class BillingoTenantMappingDirectory
         return $mapping?->billingo_vat_code;
     }
 
+    /** @return list<BillingoVatMapping> */
+    public function vatMappings(): array
+    {
+        $this->requireTenant();
+
+        return BillingoVatMapping::query()->orderBy('vat_rate_code')->get()->all();
+    }
+
+    public function deleteVatMapping(string $vatRateCode): bool
+    {
+        $this->requireTenant();
+
+        return BillingoVatMapping::query()->where('vat_rate_code', strtoupper(trim($vatRateCode)))->delete() > 0;
+    }
+
     private function requireTenant(): string
     {
         $tenantId = $this->tenantContext->currentTenantId();

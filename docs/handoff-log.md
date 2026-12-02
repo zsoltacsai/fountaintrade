@@ -1159,3 +1159,8 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Készült: a #60 mapping persistence fölé külön `feature/invoicing-billingo-config-api` branch-en tenant settings GET/PUT API `invoicing.invoices.manage` jogosultsággal, provider ID validációval, valamint unauthorized/tenant izoláció tesztekkel. Partner/VAT CRUD még nyitott.
 - Kipróbálva: `git diff --check`; Docker PHPUnit nem indult, Docker network subnet pool kimerült. Host hálózati beállítás nem módosult.
 - Következő: tesztek futtatása, partner/VAT endpointok, commit és draft PR.
+### 2026-12-02, Codex, Billingo VAT mapping API
+- Készült: a #62 branchen VAT mapping GET/POST/DELETE API készült, a directory list/map/delete műveleteivel, manage jogosultsággal, validációval és tenant/auth tesztekkel. Partner mapping nyitott: nyers buyer adatot/fingerprintet nem fogad el; szerveroldali tenant invoice lookup szükséges.
+- Kipróbálva: `git diff --check` és az érintett négy PHP-fájl `php -l` ellenőrzése sikeres. PHPUnit Docker hálózat létrehozásánál elbukott: Docker `all predefined address pools have been fully subnetted`.
+- Következő: a PHPUnit teszt futtatása felszabadult Docker címtartománnyal, majd biztonságos invoice lookupon alapuló partner mapping.
+

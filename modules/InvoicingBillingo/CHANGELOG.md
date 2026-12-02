@@ -3,6 +3,7 @@
 ## 2.0.0 (fejlesztés alatt)
 
 - Hozzáadva a jogosultságvédett tenant settings GET/PUT backend API és a bemenetvalidáció.
+- Hozzáadva a jogosultságvédett tenant VAT mapping listázás, létrehozás és törlés API-ja validációval; partner mapping API szerveroldali invoice lookupra vár.
 - Tenant-szintű számlatömb- és bankszámla-beállítás, partnerkapcsolat és explicit canonical ÁFA-kód mapping tárolása; a vevőazonosító HMAC fingerprint, nyers vevőadat nem kerül a mapping táblába.
 - Hozzáadva a Billingo API v3 kapcsolatpróba, vendor ID alapú egyeztetés, PDF-letöltés és Online Számla státusz-lekérés.
 - A számlakiállítás fail-closed, és az adapter nem választható, amíg a teljes kiállítási leképezés és konfigurációs felület nincs kész.

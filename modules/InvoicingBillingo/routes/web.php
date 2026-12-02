@@ -11,4 +11,9 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
     ->group(function (): void {
         Route::get('settings', [BillingoConfigurationController::class, 'settings'])->name('settings');
         Route::put('settings', [BillingoConfigurationController::class, 'saveSettings'])->name('settings.save');
+        Route::get('vat-mappings', [BillingoConfigurationController::class, 'vatMappings'])->name('vat-mappings');
+        Route::post('vat-mappings', [BillingoConfigurationController::class, 'saveVatMapping'])->name('vat-mappings.create');
+        Route::delete('vat-mappings/{vatRateCode}', [BillingoConfigurationController::class, 'deleteVatMapping'])
+            ->where('vatRateCode', '[A-Za-z0-9._-]{1,64}')
+            ->name('vat-mappings.delete');
     });

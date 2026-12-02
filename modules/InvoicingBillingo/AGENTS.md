@@ -22,7 +22,7 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 - Az egyeztetés csak az eredeti számla normál/módosító/sztornó típusának megfelelő provider dokumentumot fogadja el.
 - PDF a `GET /documents/{id}/download`, NAV-státusz a `GET /documents/{id}/online-szamla` végponton kérhető le.
 - A NAV-státusz olvasó csak a formai ellenőrzésen átment `status` kódot adja vissza; teljes provider payloadot nem továbbít.
-- A tenant-beállítás, partner mapping és explicit ÁFA-mapping tárolása rendelkezésre áll. A tenant settings GET/PUT backend végpontjai `invoicing.invoices.manage` jogosultság mögött vannak; partner/VAT mapping CRUD végpontjai még hiányoznak. A kiállítás, módosítás és sztornó fail-closed marad.
+- A tenant settings GET/PUT és VAT mapping GET/POST/DELETE backend végpontjai `invoicing.invoices.manage` jogosultság mögött vannak. Partner mapping API még nincs: csak szerveroldali, tenant-scoped invoice lookup után szabad snapshot fingerprintet képezni; nyers vevőadat vagy kliensoldali fingerprint nem fogadható el. A kiállítás, módosítás és sztornó fail-closed marad.
 - A provider nincs regisztrálva az Invoicing választható adapterei között, amíg a provider-specifikus konfiguráció, mapping és kötelező mező-ellenőrzés nincs kész.
 - A választest és a titkok nem kerülnek naplóba vagy hibaüzenetbe.
 
@@ -33,6 +33,11 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 - Valódi Billingo tesztfiókos próba nincs elvégezve.
 
 ## Átadási napló
+
+### 2026-12-02, Codex, Billingo VAT mapping API
+- Készült: jogosultságvédett VAT mapping listázás, létrehozás és törlés; tenant-szeparációs, authorization és validációs feature teszt. Partner mapping API nyitott a szerveroldali invoice lookup hiánya miatt.
+- Kipróbálva: `git diff --check`, PHP syntax check és PHPUnit eredmény lent/frissítendő.
+- Következő: a PHPUnit futtatás és partner lookup kialakítása.
 
 ### 2026-12-02, Codex, Billingo settings API
 - Készült: tenant-scoped settings GET/PUT végpont és role/tenant/validáció feature teszt; titok/API-kulcs nem része a végpontnak.

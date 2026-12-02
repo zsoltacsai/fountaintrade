@@ -38,4 +38,41 @@ final readonly class BillingoConfigurationController
             'seller_bank_account_id' => $settings->seller_bank_account_id,
         ]]);
     }
+
+    public function vatMappings(): JsonResponse
+    {
+        Gate::authorize('invoicing.invoices.manage');
+
+        return response()->json(['mappings' => array_map(static fn ($mapping): array => [
+            'vat_rate_code' => $mapping->vat_rate_code,
+            'rate_basis_points' => $mapping->rate_basis_points,
+            'billingo_vat_code' => $mapping->billingo_vat_code,
+        ], $this->directory->vatMappings())]);
+    }
+
+    public function saveVatMapping(Request $request): JsonResponse
+    {
+        Gate::authorize('invoicing.invoices.manage');
+        $validated = $request->validate([
+            'vat_rate_code' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/D'],
+            'rate_basis_points' => ['required', 'integer', 'between:0,10000'],
+            'billingo_vat_code' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9._%-]+$/D'],
+        ]);
+        $mapping = $this->directory->mapVatRate($validated['vat_rate_code'], (int) $validated['rate_basis_points'], $validated['billingo_vat_code']);
+
+        return response()->json(['mapping' => [
+            'vat_rate_code' => $mapping->vat_rate_code,
+            'rate_basis_points' => $mapping->rate_basis_points,
+            'billingo_vat_code' => $mapping->billingo_vat_code,
+        ]], 201);
+    }
+
+    public function deleteVatMapping(string $vatRateCode): JsonResponse
+    {
+        Gate::authorize('invoicing.invoices.manage');
+        abort_unless(preg_match('/^[A-Za-z0-9._-]{1,64}$/D', $vatRateCode) === 1, 404);
+        abort_unless($this->directory->deleteVatMapping($vatRateCode), 404);
+
+        return response()->json(status: 204);
+    }
 }
