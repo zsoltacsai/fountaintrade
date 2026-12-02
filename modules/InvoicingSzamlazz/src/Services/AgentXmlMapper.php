@@ -112,16 +112,16 @@ final class AgentXmlMapper
         $document->appendChild($root);
 
         foreach ($sections as $sectionName => $fields) {
-            $section = $document->createElement($sectionName);
+            $section = $document->createElementNS('http://www.szamlazz.hu/xmlszamla', $sectionName);
             $root->appendChild($section);
 
             if ($sectionName === 'tetelek') {
                 foreach ($fields as $itemData) {
-                    $item = $document->createElement('tetel');
+                    $item = $document->createElementNS('http://www.szamlazz.hu/xmlszamla', 'tetel');
                     $section->appendChild($item);
 
                     foreach ($itemData as $name => $text) {
-                        $node = $document->createElement($name);
+                        $node = $document->createElementNS('http://www.szamlazz.hu/xmlszamla', $name);
                         $node->appendChild($document->createTextNode($text));
                         $item->appendChild($node);
                     }
@@ -131,7 +131,7 @@ final class AgentXmlMapper
             }
 
             foreach ($fields as $fieldName => $value) {
-                $element = $document->createElement($fieldName);
+                $element = $document->createElementNS('http://www.szamlazz.hu/xmlszamla', $fieldName);
                 $element->appendChild($document->createTextNode($value));
                 $section->appendChild($element);
             }

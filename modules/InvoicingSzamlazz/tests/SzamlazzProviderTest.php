@@ -87,8 +87,9 @@ final class SzamlazzProviderTest extends TestCase
         $xpath = new \DOMXPath($document);
         $xpath->registerNamespace('s', 'http://www.szamlazz.hu/xmlszamla');
         self::assertSame(['beallitasok', 'fejlec', 'elado', 'vevo', 'tetelek'], array_map(static fn (\DOMNode $node): string => $node->localName, iterator_to_array($xpath->query('/s:xmlszamla/*'))));
-        self::assertSame('operation-xml-1', $xpath->evaluate('string(/s:xmlszamla/s:beallitasok/szamlaKulsoAzon)'));
+        self::assertSame('operation-xml-1', $xpath->evaluate('string(/s:xmlszamla/s:beallitasok/s:szamlaKulsoAzon)'));
         self::assertSame('27', $xpath->evaluate('string(/s:xmlszamla/s:tetelek/s:tetel/s:afakulcs)'));
+        self::assertSame(0, $xpath->query('//*[namespace-uri() != "http://www.szamlazz.hu/xmlszamla"]')->length);
     }
 
     public function test_direct_issue_call_fails_closed_without_sending_http_request(): void
