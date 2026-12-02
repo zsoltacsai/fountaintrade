@@ -67,6 +67,7 @@ final class SzamlazzProviderTest extends TestCase
     public function test_zero_tax_code_fails_closed_without_network_request(): void
     {
         Http::fake();
+        /** @var VatRateResolver $resolver */
         $resolver = Mockery::mock(VatRateResolver::class);
         $resolver->shouldReceive('find')->with('HU', 'zero', Mockery::type(CarbonImmutable::class))->andReturn(new VatRateData('HU', 'zero', 'Zero', 'Zero', 0, CarbonImmutable::parse('2026-01-01')));
         $this->app->instance(VatRateResolver::class, $resolver);
@@ -86,10 +87,14 @@ final class SzamlazzProviderTest extends TestCase
         self::assertTrue($document->loadXML($xml));
         $xpath = new \DOMXPath($document);
         $xpath->registerNamespace('s', 'http://www.szamlazz.hu/xmlszamla');
-        self::assertSame(['beallitasok', 'fejlec', 'elado', 'vevo', 'tetelek'], array_map(static fn (\DOMNode $node): string => $node->localName, iterator_to_array($xpath->query('/s:xmlszamla/*'))));
+        $sections = $xpath->query('/s:xmlszamla/*');
+        self::assertNotFalse($sections);
+        self::assertSame(['beallitasok', 'fejlec', 'elado', 'vevo', 'tetelek'], array_map(static fn (\DOMNode $node): string => $node->localName, iterator_to_array($sections)));
         self::assertSame('operation-xml-1', $xpath->evaluate('string(/s:xmlszamla/s:beallitasok/s:szamlaKulsoAzon)'));
         self::assertSame('27', $xpath->evaluate('string(/s:xmlszamla/s:tetelek/s:tetel/s:afakulcs)'));
-        self::assertSame(0, $xpath->query('//*[namespace-uri() != "http://www.szamlazz.hu/xmlszamla"]')->length);
+        $nodes = $xpath->query('//*[namespace-uri() != "http://www.szamlazz.hu/xmlszamla"]');
+        self::assertNotFalse($nodes);
+        self::assertSame(0, $nodes->length);
     }
 
     public function test_direct_issue_call_fails_closed_without_sending_http_request(): void

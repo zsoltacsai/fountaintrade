@@ -103,7 +103,7 @@ final class AgentXmlMapper
         return ['megnevezes' => $line->description, 'mennyiseg' => $line->quantity, 'mennyisegiEgyseg' => $line->unit ?? '', 'nettoEgysegar' => (string) $line->unitPriceNet, 'afakulcs' => $vat, 'nettoErtek' => (string) $line->netTotal, 'afaErtek' => (string) $line->vatTotal, 'bruttoErtek' => (string) $line->grossTotal];
     }
 
-    /** @param array<string, array<string, string|array<string, string>>> $sections */
+    /** @param array<string, array<array-key, string|array<string, string>>> $sections */
     private function document(string $rootName, array $sections): string
     {
         $document = new DOMDocument('1.0', 'UTF-8');
@@ -122,6 +122,9 @@ final class AgentXmlMapper
 
                     foreach ($itemData as $name => $text) {
                         $node = $document->createElementNS('http://www.szamlazz.hu/xmlszamla', $name);
+                        if (! is_string($text)) {
+                            throw new UnsupportedInvoiceData('xml_field');
+                        }
                         $node->appendChild($document->createTextNode($text));
                         $item->appendChild($node);
                     }
@@ -131,6 +134,9 @@ final class AgentXmlMapper
             }
 
             foreach ($fields as $fieldName => $value) {
+                if (! is_string($value)) {
+                    throw new UnsupportedInvoiceData('xml_field');
+                }
                 $element = $document->createElementNS('http://www.szamlazz.hu/xmlszamla', $fieldName);
                 $element->appendChild($document->createTextNode($value));
                 $section->appendChild($element);
