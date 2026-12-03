@@ -1,3 +1,8 @@
+### 2026-12-03, Codex, PR #74 MariaDB tesztfixture javítása
+- A `tests` CI 65 bukása azzal kezdődött, hogy a POS tesztsegéd a `core_vat_rates` táblába akart írni, mielőtt a `core_countries` táblában létrejött volna a HU országrekord. A teszt-adatbázis közös előkészítése most lefuttatja a már létező `ft:reference:seed` parancsot a sémamigrációk után. Eltávolítottam a POS-tesztből a részleges, kézzel írt Core VAT-fixture-t.
+- Kipróbálva: Pint/PHPStan és az új GitHub MariaDB tests futás még szükséges; az előző futás 1314 tesztet sikeresnek, 65-öt hibásnak jelzett ugyanezen FK miatt.
+- Következő: a javítást pusholni PR #74-re és ellenőrizni a teljes CI-t.
+
 ### 2026-12-03, Codex, POS Core ÁFA-azonosító az eNyugta előkészítéséhez
 - Készült: a POS többé nem fogad el szabadon megadott százalékot: a kiválasztott rate code-ot a szerver a bérlő országának Core ÁFA-törzséből oldja fel, és a Core `VatRateResolver` által visszaadott kulccsal számít. Az eladási és visszárú sorok a rate code-ot és canonical `VatTreatment`-et is megőrzik. A régi sorok értékei null-ok maradnak; nincs százalékból visszakövetkeztetett kategória. Ez az adatmodell még nem aktivál NAV beküldést.
 - Kipróbálva: Pint, Larastan (0 hiba), `vp check` a POS Vue oldalon, PHP syntax és `git diff --check` sikeres. A 33 célzott PHPUnit eset az SQLite migrációnál, a `users.locale ... ALGORITHM=INSTANT` SQL-nél állt meg, egyetlen teszt sem futott le. A Docker CI nem indult, mert a gép nem fér hozzá a Docker sockethez. GitHub CI még nincs az új commiton.
