@@ -1,3 +1,8 @@
+### 2026-12-03, Codex, PR #74 hitelesítési tesztek és env-higiénia
+- Készült: a CI két NAV-hitelesítési tesztje azért nem küldte ki a fake kérést, mert a `Http::fake()` callback `Illuminate\Http\Client\Response` típust deklarált, miközben a helper `FulfilledPromise`-t ad vissza; a tesztek most a kérést a callbackon kívül ellenőrzik. A NAV Online Számla konfigurációból az `env()`-hívások a gyökér `config/` alá kerültek, a modul csak alapértékeket tartalmaz.
+- Kipróbálva: a NAV Incoming auth teszt 2/2 (10 assertion), az eNyugta auth teszt 2/2 (13 assertion), a SourceHygiene 12/12 zöld; Pint és PHP syntax zöld; Composer validálás és `git diff --check` sikeres. A modul teljes feature tesztje helyben SQLite-on elakad a MariaDB `ALGORITHM=INSTANT` migráció miatt; a projekt CI-ja MariaDB-n fut.
+- Következő: a javítást pusholni PR #74-re, majd megvárni a friss PHP 8.5 MariaDB CI-t.
+
 ### 2026-12-03, Codex, PR #74 frontend formázási javítás
 - Készült: a frontend job a NAV Incoming és ReceiptData beállítási Vue-oldalain jelzett formázási eltérést. Mindkét fájl a Vite+ formázóval javítva.
 - Kipróbálva: `npm ci` sikeres; a célzott `npx vp check` mindkét fájlon sikeres, lintfigyelmeztetés nélkül. Teljes frontend CI a javított commiton még nem futott.

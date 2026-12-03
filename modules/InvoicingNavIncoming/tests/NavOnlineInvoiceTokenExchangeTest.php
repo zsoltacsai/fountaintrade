@@ -6,7 +6,6 @@ namespace FountainTrade\InvoicingNavIncoming\Tests;
 
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserCredentials;
 use FountainTrade\InvoicingNavIncoming\Services\NavOnlineInvoiceTokenExchange;
-use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -25,21 +24,23 @@ final class NavOnlineInvoiceTokenExchangeTest extends TestCase
             'exchange_key' => $exchangeKey,
         ]);
 
-        Http::fake(function ($request) use ($encodedToken): Response {
-            $body = $request->body();
-            $this->assertSame('https://api-test.onlineszamla.nav.gov.hu/invoiceService/v3/tokenExchange', $request->url());
-            $this->assertStringContainsString('<common:login>sandbox-user</common:login>', $body);
-            $this->assertStringContainsString(strtoupper(hash('sha512', 'sandbox-password')), $body);
-            $this->assertStringNotContainsString('sandbox-password', $body);
-            $this->assertStringNotContainsString('sandbox-signing-key', $body);
-            $this->assertStringNotContainsString('1234567890123456', $body);
-            $this->assertStringContainsString('cryptoType="SHA3-512"', $body);
+        $requestDetails = [];
+        Http::fake(function ($request) use ($encodedToken, &$requestDetails) {
+            $requestDetails = ['url' => $request->url(), 'body' => $request->body()];
 
             return Http::response('<TokenExchangeResponse xmlns="http://schemas.nav.gov.hu/OSA/3.0/api"><result><funcCode>OK</funcCode></result><encodedExchangeToken>'.$encodedToken.'</encodedExchangeToken></TokenExchangeResponse>');
         });
 
-        $this->assertTrue($this->app->make(NavOnlineInvoiceTokenExchange::class)->verify($credentials));
+        $connected = $this->app->make(NavOnlineInvoiceTokenExchange::class)->verify($credentials);
+        $this->assertSame('https://api-test.onlineszamla.nav.gov.hu/invoiceService/v3/tokenExchange', $requestDetails['url']);
+        $this->assertStringContainsString('<common:login>sandbox-user</common:login>', $requestDetails['body']);
+        $this->assertStringContainsString(strtoupper(hash('sha512', 'sandbox-password')), $requestDetails['body']);
+        $this->assertStringNotContainsString('sandbox-password', $requestDetails['body']);
+        $this->assertStringNotContainsString('sandbox-signing-key', $requestDetails['body']);
+        $this->assertStringNotContainsString('1234567890123456', $requestDetails['body']);
+        $this->assertStringContainsString('cryptoType="SHA3-512"', $requestDetails['body']);
         Http::assertSentCount(1);
+        $this->assertTrue($connected);
     }
 
     public function test_a_failed_or_incomplete_sandbox_response_does_not_confirm_connectivity(): void
