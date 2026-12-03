@@ -1,3 +1,8 @@
+### 2026-12-03, Codex, PR #74 Cash teszt-fixture VAT kód
+- Készült: a PR CI 1376 sikeres és 3 sikertelen tesztje után a Cash tenant teszt-segéd ugyanazt a Core VAT referencia-seedert használja a teszttranzakción belül, mint a POS tesztek; az eladási fixture a már támogatott `standard` `vat_rate_code`-ot küldi a korábbi `vat_rate_bp` helyett.
+- Kipróbálva: Pint és `git diff --check` sikeres. A Cash tesztfájl lokális PHPUnit futása mind a 12 teszt előtt elbukott, mert SQLite nem támogatja a Core migráció MariaDB `ALGORITHM=INSTANT` szintaxisát; ezért ez a futás nem igazolja a fixture viselkedését.
+- Következő: a változást a PR #74 ágára pusholni, majd a MariaDB-alapú CI `tests` eredményét ellenőrizni.
+
 ### 2026-12-03, Codex, PR #74 POS teszt referenciaadat a teszttranzakcióban
 - Az előző CI után kiderült, hogy a közös induló seedingből a POS tesztek tranzakciójában nem voltak elérhetők az ÁFA-sorok: 34 eladás `VatRateNotFound` miatt 422-t adott, és az opciólista üres volt. A fixture most a közös `Tests\Concerns\SeedsCoreVatReferenceData` segédet használja, közvetlenül a POS teszt tenant létrehozása előtt; ez a hivatalos Core seederrel, a teszt tranzakciójában tölti be az ország- és ÁFA-törzset. A globális tesztindítást visszaállítottam.
 - Kipróbálva: Pint/PHPStan és új MariaDB tesztfutás még szükséges.

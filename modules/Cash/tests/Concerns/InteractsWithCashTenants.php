@@ -12,14 +12,19 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\SeedsCoreVatReferenceData;
 
 trait InteractsWithCashTenants
 {
+    use SeedsCoreVatReferenceData;
+
     /**
      * @return array{0: int, 1: User}
      */
     protected function tenantWithMember(SystemRole $role = SystemRole::Owner): array
     {
+        $this->seedCoreVatReferenceData();
+
         $tenantId = (int) DB::table('tenants')->insertGetId([
             'name' => 'Cash Store',
             'slug' => 'cash-store-'.bin2hex(random_bytes(4)),
@@ -119,7 +124,7 @@ trait InteractsWithCashTenants
                 'description' => 'Manual line',
                 'quantity' => '1',
                 'unit_price' => '1000',
-                'vat_rate_bp' => 2700,
+                'vat_rate_code' => 'standard',
             ]],
         ], $overrides);
     }
