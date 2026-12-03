@@ -3,6 +3,11 @@
 - Kipróbálva: Pint `--test` mindkét PHP-fájlon sikeres; `php -l` mindkettőn és `git diff --check` sikeres. A helyi `composer install` függőségeket telepített, de az `artisan package:discover` post-autoload hook a projekt production konfigurációjában `SESSION_SECURE_COOKIE must be true` miatt hibázott. PHPUnit és teljes CI nem futott.
 - Következő: commit és push a PR #73 ágra, majd a friss lint és kötelező CI-ellenőrzések megvárása.
 
+### 2026-12-03, Codex, PR #73 frontend formázási javítás
+- Készült: a 278c4f1 commit frontend jobja a `resources/js/pages/invoicing/billingo/Settings.vue` formázását jelezte. A Vue-fájlt a Vite+ konfigurációjával egyező Oxfmt 0.79.0 beállításokkal újraformáztam.
+- Kipróbálva: az Oxfmt `--check` az érintett Vue-fájlon és `git diff --check` sikeres. A teljes `vp check` helyben nem futott: a Docker daemon socketje jogosultsághiány miatt nem érhető el, a Node-függőségek nincsenek telepítve.
+- Következő: a javítás commit/push, majd a friss frontend és kötelező CI ellenőrzések követése.
+
 ### 2026-12-03, Codex, NAV sandbox hozzáférések mentése
 - Készült: a felhasználó által megadott NAV Online Számla sandbox felhasználónév, XML aláírókulcs és XML cserekulcs a helyi T3 titoktárba került, külön fájlokba, 0600 jogosultsággal; a helyi `nav-online-szamla-sandbox.json` csak a titokfájlok hivatkozásait tartalmazza. Titok nem került a repóba, `.env`-be vagy naplóba.
 - Kipróbálva: a három titokfájl és a hivatkozásjegyzék létezése, 0600 fájljogosultság. NAV API-hívás nem történt, a titkokat nem ellenőriztem.

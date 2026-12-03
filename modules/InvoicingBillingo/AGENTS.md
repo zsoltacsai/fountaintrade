@@ -1,5 +1,10 @@
 # InvoicingBillingo modul – ügynöki leírás
 
+### 2026-12-03, Codex, PR #73 frontend formázási javítás
+- Készült: a sikertelen frontend check a Billingo beállítási Vue-oldal formázását jelezte; a fájl a Vite+ Oxfmt beállításaival újraformázva.
+- Kipróbálva: Oxfmt 0.79.0 `--check` az érintett Vue-fájlon és `git diff --check` sikeres. A teljes `vp check` nem futott helyben: a Docker sockethez nincs jogosultság, a projekt Node-függőségei pedig nincsenek telepítve.
+- Következő: a javítás pusholása, majd a friss PR frontend és kötelező CI-eredményének ellenőrzése. Billingo issuance továbbra is fail-closed.
+
 ### 2026-12-03, Codex, PR #73 Pint formázási javítás
 - Készült: a sikertelen lint két Pint-eltérését javítottam a konfigurációs katalógus PHPDoc igazításával és a provider teszt metódusának kapcsos zárójel-formátumával.
 - Kipróbálva: Pint `--test` a két érintett fájlon sikeres; mindkét fájl PHP szintaxisellenőrzése és `git diff --check` sikeres. A Composer post-autoload `artisan package:discover` lépése a helyi production konfiguráció `SESSION_SECURE_COOKIE` védelmén elbukott; PHPUnit és teljes CI nem futott.

@@ -89,10 +89,14 @@ const saveSettings = (): void => {
 };
 
 const verifySeller = (): void => {
-    router.post('/app/invoicing/billingo/settings/verify-seller', {}, {
-        preserveScroll: true,
-        onSuccess: refreshSettings,
-    });
+    router.post(
+        '/app/invoicing/billingo/settings/verify-seller',
+        {},
+        {
+            preserveScroll: true,
+            onSuccess: refreshSettings,
+        },
+    );
 };
 
 const loadCatalog = async (): Promise<void> => {
@@ -123,7 +127,9 @@ const loadCatalog = async (): Promise<void> => {
 
         catalog.value = payload;
     } catch {
-        catalogError.value = t('invoicing-billingo::billingo.catalog.unavailable');
+        catalogError.value = t(
+            'invoicing-billingo::billingo.catalog.unavailable',
+        );
     } finally {
         catalogLoading.value = false;
     }
@@ -231,14 +237,19 @@ const deletePartner = (): void => {
                     class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option value="" disabled>
-                        {{ t('invoicing-billingo::billingo.catalog.block_placeholder') }}
+                        {{
+                            t(
+                                'invoicing-billingo::billingo.catalog.block_placeholder',
+                            )
+                        }}
                     </option>
                     <option
                         v-for="block in catalog.document_blocks"
                         :key="block.id"
                         :value="String(block.id)"
                     >
-                        {{ block.name }}{{ block.prefix ? ` · ${block.prefix}` : '' }}
+                        {{ block.name
+                        }}{{ block.prefix ? ` · ${block.prefix}` : '' }}
                     </option>
                 </select>
                 <Input
@@ -264,7 +275,11 @@ const deletePartner = (): void => {
                     class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                 >
                     <option value="" disabled>
-                        {{ t('invoicing-billingo::billingo.catalog.bank_placeholder') }}
+                        {{
+                            t(
+                                'invoicing-billingo::billingo.catalog.bank_placeholder',
+                            )
+                        }}
                     </option>
                     <option
                         v-for="account in catalog.bank_accounts"
@@ -272,7 +287,11 @@ const deletePartner = (): void => {
                         :value="String(account.id)"
                     >
                         {{ account.name }} · {{ account.currency }}
-                        {{ account.account_hint ? ` · ${account.account_hint}` : '' }}
+                        {{
+                            account.account_hint
+                                ? ` · ${account.account_hint}`
+                                : ''
+                        }}
                     </option>
                 </select>
                 <Input
@@ -300,12 +319,22 @@ const deletePartner = (): void => {
                     :disabled="!settings"
                     @click="verifySeller"
                 >
-                    {{ t('invoicing-billingo::billingo.seller_verification.verify') }}
+                    {{
+                        t(
+                            'invoicing-billingo::billingo.seller_verification.verify',
+                        )
+                    }}
                 </Button>
                 <p class="text-sm text-muted-foreground">
-                    {{ settings?.seller_verified_at
-                        ? t('invoicing-billingo::billingo.seller_verification.verified')
-                        : t('invoicing-billingo::billingo.seller_verification.pending') }}
+                    {{
+                        settings?.seller_verified_at
+                            ? t(
+                                  'invoicing-billingo::billingo.seller_verification.verified',
+                              )
+                            : t(
+                                  'invoicing-billingo::billingo.seller_verification.pending',
+                              )
+                    }}
                 </p>
             </div>
         </form>
