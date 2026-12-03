@@ -1,3 +1,8 @@
+### 2026-12-03, Codex, PR #71 Pint javítás
+- Készült: a CI Pint ellenőrzése egyetlen hibát jelzett az S3 PDF-integrációs tesztben; az importok rendezésével és a teljes típusnév rövidítésével javítottam.
+- Kipróbálva: Pint 1.32.3 `--test` az érintett fájlon sikeres. Teljes CI és S3/PHPUnit futtatás nem történt ebben a javításban.
+- Következő: megvárni a PR #71 friss CI-eredményét.
+
 ### 2026-12-03, Codex, Invoicing PDF RustFS integrációs teszt
 - Készült: külön ág az `origin/main` `baa9d4e` commitjából; új, `s3` csoportba tartozó teszt valós RustFS/S3 lemezzel ellenőrzi a privát láthatóságot, a hitelesített PDF-letöltést és a másik bérlőtől kapott 404-et.
 - Kipróbálva: `git diff --check` sikeres. Helyi teszt és CI nem futott: a helyi Docker socket nem elérhető, a B16 Docker-pool kimerült, és az útvonalak alapján nem állapítható meg biztonságos szabad alhálózat.

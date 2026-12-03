@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Tests\Invoices;
 
+use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Invoicing\Invoices\InvoicePdfArchive;
 use FountainTrade\Invoicing\Models\Invoice;
@@ -70,7 +71,7 @@ final class InvoicePdfArchiveS3IntegrationTest extends TestCase
     }
 
     /**
-     * @return array{int, \App\Models\User, Invoice}
+     * @return array{int, User, Invoice}
      */
     private function issuedInvoice(): array
     {
