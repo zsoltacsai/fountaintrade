@@ -1,3 +1,8 @@
+### 2026-12-03, Codex, static CI típushibák
+- A PR static futása jelezte a fölösleges nullsafe dátumelérést, redundáns VAT rate null-ellenőrzést és a collection map eredményének lista-típusát. Mindhárom javítva.
+- Kipróbálva: CI log diagnosztika és `git diff --check`; helyi teszt és statikus futás nem történt.
+- Következő: új PR CI static futás ellenőrzése.
+
 # ReceiptData modul – ügynöki leírás
 
 ### 2026-12-03, Codex, tenant NAV ÁFA-kategória-megfeleltetés

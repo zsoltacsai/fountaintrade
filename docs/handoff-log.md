@@ -1,3 +1,8 @@
+### 2026-12-03, Codex, PR #74 tenant VAT mapping static javítás
+- Készült: a PHPStan három hibát jelzett az eNyugta mappingben: nullsafe `completedAt` elérés, redundáns VAT rate null-ellenőrzés és a lekérdezés map-eredményének nem garantált lista alakja. A hozzáférés és a lista-normalizálás javítva.
+- Kipróbálva: a hibát a PR static CI logja igazolta; a javítás utáni `git diff --check` sikeres. Helyi PHPStan/Pint/teszt ebben a körben nem futott.
+- Következő: a javítást PR #74-re pusholni és megvárni az új static eredményt.
+
 ### 2026-12-03, Codex, NAV eNyugta tenant VAT mapping
 - Készült: ReceiptData kézi, tenant-scoped NAV ÁFA-kategória mappinggel bővült. A mentés csak a friss NAV sandbox katalógus pontos név/érvényességi párját fogadja el, és a Core rate + NAV kategória érvényességi időszakának metszetét tárolja. A napi preview Core rate code és canonical VAT treatment alapján, eladásnál az eladás napján, visszárunál az eredeti eladás napján keresi a megfeleltetést; régi/eltérő VAT-identitásnál vagy hiányzó mappingnél blokkol. Ez nem küld NAV-adatot és nem oldja fel a többi beküldési kaput.
 - Kipróbálva: `git diff --check` sikeres. PHPUnit, Pint, Larastan és frontend check nem futott; teljes GitHub CI szükséges.

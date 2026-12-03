@@ -57,7 +57,7 @@ final readonly class BuildReceiptDataPreview
 
         foreach ($returns as $return) {
             $sale = $this->sales->find($return->saleId);
-            $originalDate = $sale?->completedAt ?? $applicableDate;
+            $originalDate = $sale->completedAt ?? $applicableDate;
 
             foreach ($return->lines as $line) {
                 $this->addLine($categories, $line, -$line->grossTotal, $tenantId, $originalDate, $sale !== null, $hasMissingVatIdentity, $hasMissingVatMapping);
@@ -120,7 +120,7 @@ final readonly class BuildReceiptDataPreview
             $hasMissingVatIdentity = true;
         }
 
-        $mapping = $identityIsValid && $rate !== null
+        $mapping = $identityIsValid
             ? $this->vatCategoryMappings->findForRate($tenantId, $rate, $transactionDate)
             : null;
 

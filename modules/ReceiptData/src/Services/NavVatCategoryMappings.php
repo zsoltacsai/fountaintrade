@@ -44,6 +44,7 @@ final readonly class NavVatCategoryMappings
                 'valid_from' => (string) $mapping->valid_from,
                 'valid_to' => $mapping->valid_to === null ? null : (string) $mapping->valid_to,
             ])
+            ->values()
             ->all();
     }
 
