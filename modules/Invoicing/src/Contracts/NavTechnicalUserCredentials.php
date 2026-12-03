@@ -31,6 +31,9 @@ final readonly class NavTechnicalUserCredentials implements JsonSerializable
         return true;
     }
 
+    /**
+     * @return array{configured: bool}
+     */
     public function jsonSerialize(): array
     {
         return ['configured' => $this->configured()];

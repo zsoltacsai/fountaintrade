@@ -6,14 +6,14 @@ namespace FountainTrade\InvoicingNavIncoming\Tests;
 
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
-use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\InteractsWithTenants;
 use Tests\TestCase;
 
 final class NavIncomingSettingsTest extends TestCase
 {
-    use InteractsWithInvoiceTenants;
+    use InteractsWithTenants;
     use RefreshDatabase;
 
     public function test_a_manager_can_save_nav_credentials_without_exposing_or_storing_plaintext_secrets(): void
@@ -75,7 +75,9 @@ final class NavIncomingSettingsTest extends TestCase
             ])
             ->assertRedirect();
 
-        $this->assertSame('sandbox-password-123', $directory->credentials()?->secret('password'));
-        $this->assertSame('1234567890123456', $directory->credentials()?->secret('exchange_key'));
+        $savedCredentials = $directory->credentials();
+        $this->assertNotNull($savedCredentials);
+        $this->assertSame('sandbox-password-123', $savedCredentials->secret('password'));
+        $this->assertSame('1234567890123456', $savedCredentials->secret('exchange_key'));
     }
 }

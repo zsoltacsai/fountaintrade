@@ -23,14 +23,15 @@ final class NavReceiptAuthTokenTest extends TestCase
         $token = 'opaque-sandbox-jwt-token';
         $validTo = now()->addHour()->toIso8601String();
 
-        $requestDetails = [];
-        Http::fake(function ($request) use ($token, $validTo, &$requestDetails) {
-            $requestDetails = ['url' => $request->url(), 'body' => $request->body()];
-
-            return Http::response('<ns3:AuthTokenResponse xmlns:ns3="http://schemas.nav.gov.hu/NTCA/1.0/receipt"><ns3:token>'.$token.'</ns3:token><ns3:validTo>'.$validTo.'</ns3:validTo></ns3:AuthTokenResponse>');
-        });
+        Http::fake(['*' => Http::response('<ns3:AuthTokenResponse xmlns:ns3="http://schemas.nav.gov.hu/NTCA/1.0/receipt"><ns3:token>'.$token.'</ns3:token><ns3:validTo>'.$validTo.'</ns3:validTo></ns3:AuthTokenResponse>')]);
 
         $result = $this->app->make(NavReceiptAuthToken::class)->verify($credentials);
+        $requestDetails = [];
+        Http::assertSent(function ($request) use (&$requestDetails): bool {
+            $requestDetails = ['url' => $request->url(), 'body' => $request->body()];
+
+            return true;
+        });
 
         $this->assertTrue($result);
         $this->assertSame('https://bv-receipt-if.enyugta.nav.gov.hu/v1/auth/token', $requestDetails['url']);

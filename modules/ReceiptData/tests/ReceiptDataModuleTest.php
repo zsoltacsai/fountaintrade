@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace FountainTrade\ReceiptData\Tests;
 
 use App\Modules\ModuleManager;
-use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use FountainTrade\ReceiptData\Providers\ReceiptDataServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\InteractsWithTenants;
 use Tests\TestCase;
 
 final class ReceiptDataModuleTest extends TestCase
 {
-    use InteractsWithInvoiceTenants;
+    use InteractsWithTenants;
     use RefreshDatabase;
 
     public function test_the_module_is_discovered_with_the_pos_and_invoicing_contracts(): void

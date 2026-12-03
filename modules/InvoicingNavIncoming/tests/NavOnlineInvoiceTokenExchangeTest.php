@@ -24,14 +24,15 @@ final class NavOnlineInvoiceTokenExchangeTest extends TestCase
             'exchange_key' => $exchangeKey,
         ]);
 
-        $requestDetails = [];
-        Http::fake(function ($request) use ($encodedToken, &$requestDetails) {
-            $requestDetails = ['url' => $request->url(), 'body' => $request->body()];
-
-            return Http::response('<TokenExchangeResponse xmlns="http://schemas.nav.gov.hu/OSA/3.0/api"><result><funcCode>OK</funcCode></result><encodedExchangeToken>'.$encodedToken.'</encodedExchangeToken></TokenExchangeResponse>');
-        });
+        Http::fake(['*' => Http::response('<TokenExchangeResponse xmlns="http://schemas.nav.gov.hu/OSA/3.0/api"><result><funcCode>OK</funcCode></result><encodedExchangeToken>'.$encodedToken.'</encodedExchangeToken></TokenExchangeResponse>')]);
 
         $connected = $this->app->make(NavOnlineInvoiceTokenExchange::class)->verify($credentials);
+        $requestDetails = [];
+        Http::assertSent(function ($request) use (&$requestDetails): bool {
+            $requestDetails = ['url' => $request->url(), 'body' => $request->body()];
+
+            return true;
+        });
         $this->assertSame('https://api-test.onlineszamla.nav.gov.hu/invoiceService/v3/tokenExchange', $requestDetails['url']);
         $this->assertStringContainsString('<common:login>sandbox-user</common:login>', $requestDetails['body']);
         $this->assertStringContainsString(strtoupper(hash('sha512', 'sandbox-password')), $requestDetails['body']);
