@@ -1,5 +1,10 @@
 # InvoicingBillingo modul – ügynöki leírás
 
+### 2026-12-03, Codex, PR #73 Larastan és fordítási CI-javítás
+- Készült: a seller-verifier strukturált provider payloadjai kaptak `array<string, mixed>` PHPDoc típusokat; a mindig string címérték felesleges `is_string()` ellenőrzése kikerült. A hibafordítások kiválasztása `match`-re váltott, így az i18n audit látja az `unavailable` és `mismatch` kulcsokat.
+- Kipróbálva: a CI static logban azonosított négy Larastan-hiba és a PHPUnit 1 fordításellenőrzési hibája. A javítás után teljes check még nem futott.
+- Következő: a friss PR CI `static` és `tests` eredményének ellenőrzése; issuance továbbra is fail-closed.
+
 ### 2026-12-03, Codex, Billingo seller verification és v3 issue gate
 - Készült: jogosultságvédett seller verification endpoint és UI-gomb. A tenant adatokat összeveti a v3 organization profile és a kiválasztott bankszámla adataival, ellenőrzi a számlatömböt; csak HMAC-ujjlenyomat és ellenőrzési idő kerül tárolásra. A konfiguráció megváltozásakor az igazolás törlődik, a helyi preflight ezt megköveteli.
 - Készült: JSON POST a `documents` végpontra, tenant-scoped determinisztikus 32 hex `vendor_id`, operation-key reconcile és Budapest szerinti mai számladátum-kapu. A szolgáltatói válasz dátumát ellenőrzi; a hivatalos API-specifikáció nem fogad `invoice_date` bemenetet.

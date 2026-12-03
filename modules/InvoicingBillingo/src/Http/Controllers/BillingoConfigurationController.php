@@ -161,7 +161,10 @@ final readonly class BillingoConfigurationController
 
     private function verificationFailure(Request $request, int $status, string $reason): JsonResponse|RedirectResponse
     {
-        $message = __('invoicing-billingo::billingo.seller_verification.'.$reason);
+        $message = match ($reason) {
+            'mismatch' => __('invoicing-billingo::billingo.seller_verification.mismatch'),
+            default => __('invoicing-billingo::billingo.seller_verification.unavailable'),
+        };
 
         if ($request->wantsJson()) {
             return response()->json(['message' => $message], $status);

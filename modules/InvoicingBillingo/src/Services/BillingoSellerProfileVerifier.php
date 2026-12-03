@@ -66,6 +66,7 @@ final readonly class BillingoSellerProfileVerifier
         return hash_equals($storedFingerprint, $this->fingerprint($seller, $credentials, $blockId, $bankAccountId));
     }
 
+    /** @param array<string, mixed> $profile */
     private function assertProfileMatches(InvoiceSellerSnapshot $seller, array $profile): void
     {
         $expected = [
@@ -116,8 +117,7 @@ final readonly class BillingoSellerProfileVerifier
             'address' => $this->sellerAddress($seller),
         ] as $field => $value) {
             if (
-                ! is_string($value)
-                || trim($value) === ''
+                trim($value) === ''
                 || ! is_string($address[$field] ?? null)
                 || $this->normalize($address[$field]) !== $this->normalize($value)
             ) {
@@ -126,6 +126,7 @@ final readonly class BillingoSellerProfileVerifier
         }
     }
 
+    /** @param array<string, mixed> $account */
     private function assertBankAccountMatches(InvoiceSellerSnapshot $seller, array $account): void
     {
         $providerNumber = $account['account_number'] ?? null;
@@ -194,6 +195,7 @@ final readonly class BillingoSellerProfileVerifier
         ], static fn (?string $part): bool => $part !== null && trim($part) !== ''));
     }
 
+    /** @return array<string, mixed> */
     private function payload(mixed $payload): array
     {
         if (! is_array($payload)) {

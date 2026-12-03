@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- Javítva a Billingo seller-verifier Larastan típusjelölése, és statikussá téve a hibaüzenet-fordítás kulcsválasztása, hogy az i18n audit felismerje a dinamikusan kért üzeneteket.
 - Hozzáadva a számlatömb- és bankszámla-lista betöltése a hivatalos Billingo API v3 végpontjaiból; a bankszámlaszám csak maszkolt utolsó négy karakterrel jelenik meg.
 - A provider reconciliation az issued Billingo dokumentum dátumát validálja és rögzíti; hiányzó vagy hibás dátum esetén bizonytalan állapot marad.
 - Javítva a Billingo issue provider és dokumentummapper Pint-formázása.
