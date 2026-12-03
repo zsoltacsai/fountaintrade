@@ -1,3 +1,8 @@
+### 2026-12-03, Codex, NAV eNyugta tenant VAT mapping
+- Készült: ReceiptData kézi, tenant-scoped NAV ÁFA-kategória mappinggel bővült. A mentés csak a friss NAV sandbox katalógus pontos név/érvényességi párját fogadja el, és a Core rate + NAV kategória érvényességi időszakának metszetét tárolja. A napi preview Core rate code és canonical VAT treatment alapján, eladásnál az eladás napján, visszárunál az eredeti eladás napján keresi a megfeleltetést; régi/eltérő VAT-identitásnál vagy hiányzó mappingnél blokkol. Ez nem küld NAV-adatot és nem oldja fel a többi beküldési kaput.
+- Kipróbálva: `git diff --check` sikeres. PHPUnit, Pint, Larastan és frontend check nem futott; teljes GitHub CI szükséges.
+- Következő: a változást PR #74-re pusholni és CI-t ellenőrizni; ezután a POS nyugtasorszám és visszáru-módosító azonosítók következnek.
+
 ### 2026-12-03, Codex, PR #74 Cash teszt-fixture VAT kód
 - Készült: a PR CI 1376 sikeres és 3 sikertelen tesztje után a Cash tenant teszt-segéd ugyanazt a Core VAT referencia-seedert használja a teszttranzakción belül, mint a POS tesztek; az eladási fixture a már támogatott `standard` `vat_rate_code`-ot küldi a korábbi `vat_rate_bp` helyett.
 - Kipróbálva: Pint és `git diff --check` sikeres. A Cash tesztfájl lokális PHPUnit futása mind a 12 teszt előtt elbukott, mert SQLite nem támogatja a Core migráció MariaDB `ALGORITHM=INSTANT` szintaxisát; ezért ez a futás nem igazolja a fixture viselkedését.

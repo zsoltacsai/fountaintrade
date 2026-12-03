@@ -14,6 +14,8 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
             ->name('settings.test-connection');
         Route::post('settings/reference-data', [ReceiptDataSettingsController::class, 'referenceData'])
             ->name('settings.reference-data');
+        Route::post('settings/vat-mappings', [ReceiptDataSettingsController::class, 'saveVatMapping'])
+            ->name('settings.vat-mappings');
         Route::post('settings/register-software', [ReceiptDataSettingsController::class, 'registerSoftware'])
             ->name('settings.register-software');
     });

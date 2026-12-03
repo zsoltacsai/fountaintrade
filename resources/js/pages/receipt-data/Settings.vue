@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { reactive, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/composables/useI18n';
@@ -18,6 +18,9 @@ const props = defineProps<{
         totalGrossMinor: number;
         vatCategories: {
             vat_rate_basis_points: number;
+            vat_rate_code: string | null;
+            vat_treatment: string | null;
+            nav_category_name: string | null;
             sale_gross_minor: number;
             modifying_gross_minor: number;
             total_gross_minor: number;
@@ -32,11 +35,62 @@ const props = defineProps<{
         }[];
         issuingSoftware: string[];
     } | null;
+    vatRates: {
+        code: string;
+        nameHu: string;
+        rateBasisPoints: number;
+        treatment: string;
+        validFrom: string;
+        validTo: string | null;
+    }[];
+    vatMappings: {
+        vat_rate_code: string;
+        vat_treatment: string;
+        core_rate_valid_from: string;
+        core_rate_valid_to: string | null;
+        nav_category_name: string;
+        nav_valid_from: string;
+        nav_valid_to: string | null;
+        valid_from: string;
+        valid_to: string | null;
+    }[];
     issuingSoftwareName: string;
 }>();
 
 const { t } = useI18n();
 const selectedDate = ref(props.previewDate);
+const mappingSelections = reactive<Record<string, string>>({});
+
+const rateKey = (code: string, validFrom: string): string =>
+    `${code}:${validFrom}`;
+
+const categoryKey = (category: {
+    name: string;
+    valid_from: string;
+    valid_to: string | null;
+}): string => JSON.stringify(category);
+
+const categoryOverlapsRate = (
+    category: { valid_from: string; valid_to: string | null },
+    rate: { validFrom: string; validTo: string | null },
+): boolean => {
+    const validFrom = category.valid_from > rate.validFrom ? category.valid_from : rate.validFrom;
+    const endDates = [category.valid_to, rate.validTo].filter(
+        (date): date is string => date !== null,
+    );
+    const validTo = endDates.length ? endDates.sort()[0] : null;
+
+    return validTo === null || validTo >= validFrom;
+};
+
+for (const mapping of props.vatMappings) {
+    mappingSelections[rateKey(mapping.vat_rate_code, mapping.core_rate_valid_from)] =
+        categoryKey({
+            name: mapping.nav_category_name,
+            valid_from: mapping.nav_valid_from,
+            valid_to: mapping.nav_valid_to,
+        });
+}
 
 const testConnection = (): void => {
     router.post(
@@ -60,6 +114,31 @@ const registerSoftware = (): void => {
     router.post(
         '/app/receipt-data/settings/register-software',
         {},
+        { preserveScroll: true },
+    );
+};
+
+const saveVatMapping = (rateCode: string, validFrom: string): void => {
+    const value = mappingSelections[rateKey(rateCode, validFrom)];
+
+    if (!value) {
+        return;
+    }
+
+    const category = JSON.parse(value) as {
+        name: string;
+        valid_from: string;
+        valid_to: string | null;
+    };
+
+    router.post(
+        '/app/receipt-data/settings/vat-mappings',
+        {
+            vat_rate_code: rateCode,
+            nav_category_name: category.name,
+            nav_valid_from: category.valid_from,
+            nav_valid_to: category.valid_to,
+        },
         { preserveScroll: true },
     );
 };
@@ -195,6 +274,68 @@ const formatHuf = (amount: number): string =>
         </section>
 
         <section class="grid gap-4 rounded-lg border border-border p-4">
+            <div>
+                <h3 class="font-medium">
+                    {{ t('receipt-data::receipt.vat_mapping_title') }}
+                </h3>
+                <p class="text-sm text-muted-foreground">
+                    {{ t('receipt-data::receipt.vat_mapping_description') }}
+                </p>
+            </div>
+            <p
+                v-if="!referenceData?.vatCategories.length"
+                class="text-sm text-muted-foreground"
+            >
+                {{ t('receipt-data::receipt.vat_mapping_needs_reference_data') }}
+            </p>
+            <div v-else class="grid gap-3">
+                <div
+                    v-for="rate in vatRates"
+                    :key="rateKey(rate.code, rate.validFrom)"
+                    class="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-[1fr_2fr_auto] sm:items-center"
+                >
+                    <div class="text-sm">
+                        <div class="font-medium">
+                            {{ rate.code }} · {{ rate.nameHu }}
+                        </div>
+                        <div class="text-muted-foreground">
+                            {{ (rate.rateBasisPoints / 100).toLocaleString('hu-HU') }}%
+                            · {{ rate.treatment }}
+                            · {{ rate.validFrom }}{{ rate.validTo ? ` – ${rate.validTo}` : '' }}
+                        </div>
+                    </div>
+                    <select
+                        v-model="mappingSelections[rateKey(rate.code, rate.validFrom)]"
+                        :aria-label="t('receipt-data::receipt.vat_mapping_select_label', { rate: rate.code })"
+                        class="rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    >
+                        <option value="">
+                            {{ t('receipt-data::receipt.vat_mapping_unselected') }}
+                        </option>
+                        <option
+                            v-for="category in referenceData.vatCategories.filter((item) => categoryOverlapsRate(item, rate))"
+                            :key="categoryKey(category)"
+                            :value="categoryKey(category)"
+                        >
+                            {{ category.name }} · {{ category.valid_from }}{{ category.valid_to ? ` – ${category.valid_to}` : '' }}
+                        </option>
+                    </select>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        :disabled="!configured || !mappingSelections[rateKey(rate.code, rate.validFrom)]"
+                        @click="saveVatMapping(rate.code, rate.validFrom)"
+                    >
+                        {{ t('receipt-data::receipt.save_vat_mapping') }}
+                    </Button>
+                </div>
+                <p v-if="!vatRates.length" class="text-sm text-muted-foreground">
+                    {{ t('receipt-data::receipt.no_current_vat_rates') }}
+                </p>
+            </div>
+        </section>
+
+        <section class="grid gap-4 rounded-lg border border-border p-4">
             <div class="flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <h3 class="font-medium">
@@ -247,6 +388,9 @@ const formatHuf = (amount: number): string =>
                                 {{ t('receipt-data::receipt.vat_rate') }}
                             </th>
                             <th class="p-2">
+                                {{ t('receipt-data::receipt.nav_vat_categories') }}
+                            </th>
+                            <th class="p-2">
                                 {{ t('receipt-data::receipt.sales') }}
                             </th>
                             <th class="p-2">
@@ -260,7 +404,7 @@ const formatHuf = (amount: number): string =>
                     <tbody>
                         <tr
                             v-for="category in preview.vatCategories"
-                            :key="category.vat_rate_basis_points"
+                            :key="`${category.vat_rate_code}-${category.vat_treatment}-${category.nav_category_name}`"
                             class="border-b border-border last:border-0"
                         >
                             <td class="p-2">
@@ -269,6 +413,13 @@ const formatHuf = (amount: number): string =>
                                         category.vat_rate_basis_points / 100
                                     ).toLocaleString('hu-HU')
                                 }}%
+                                <span v-if="category.vat_rate_code" class="text-muted-foreground">
+                                    · {{ category.vat_rate_code }}
+                                    · {{ category.vat_treatment }}
+                                </span>
+                            </td>
+                            <td class="p-2">
+                                {{ category.nav_category_name ?? '—' }}
                             </td>
                             <td class="p-2">
                                 {{ formatHuf(category.sale_gross_minor) }}

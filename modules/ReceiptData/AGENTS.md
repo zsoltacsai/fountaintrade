@@ -1,5 +1,10 @@
 # ReceiptData modul – ügynöki leírás
 
+### 2026-12-03, Codex, tenant NAV ÁFA-kategória-megfeleltetés
+- Készült: a HU-only beállítási felület Core aktív ÁFA-kulcsonként kézi NAV-kategória választást ment tenant-scoped táblába, a Core és NAV érvényességi időszak metszetével. Mentéskor a NAV-kategória nevét és dátumait a friss sandbox katalógussal ellenőrzi. A napi preview az eladás dátuma és visszárunál az eredeti eladás dátuma szerint mutatja a megfeleltetett kategóriát, és blokkol, ha régi sor ÁFA-identitása hiányzik/eltér vagy nincs mapping. NAV-adatküldés nincs engedélyezve.
+- Kipróbálva: `git diff --check` sikeres; PHPUnit, Pint, Larastan és frontend check ebben a körben még nem futott.
+- Következő: a CI eredményével ellenőrizni a migrációt, controller és preview statikus típusait, valamint a Vue oldalt; majd POS-nyugtasorszám és módosító-bizonylat lánc.
+
 ### 2026-12-03, Codex, NAV sandbox referenciaadatok
 - Készült: a NAV eNyugta 1.2 specifikáció alapján `/vat-category/list`, `/issuing-software/list` és `/issuing-software/create` művelet. A token csak szerveroldali HTTP Authorization fejlécben használható; lejárt, hibás vagy ERROR üzleti választ a kliens elutasít. A szoftverregisztráció előtte lekérdezi a listát, hogy ne küldjön duplikált `create` kérést. A beállítási oldalon lekérhetők a NAV VAT-kategóriák és regisztrálható a `Vendolum` szoftver; az útvonalak továbbra is csak HU bérlőknek érhetők el.
 - Kipróbálva: 45 célzott teszt / 117 assertion, Pint, Larastan (0 hiba), `vp check` és `vue-tsc` sikeres. A `vue-tsc` előtt `APP_ENV=local php artisan wayfinder:generate --with-form` futott; generált fájlok gitignore-oltak. NAV sandbox API-hívás és teljes MariaDB CI ebben a commitban még nem történt.
