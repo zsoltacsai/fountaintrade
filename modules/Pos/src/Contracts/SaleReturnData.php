@@ -13,6 +13,7 @@ final readonly class SaleReturnData
      */
     public function __construct(
         public int $id,
+        public ?string $receiptNumber,
         public int $tenantId,
         public int $saleId,
         public int $locationId,

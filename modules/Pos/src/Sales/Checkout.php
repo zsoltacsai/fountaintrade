@@ -22,6 +22,7 @@ use FountainTrade\Pos\Contracts\SaleData;
 use FountainTrade\Pos\Events\SaleCompleted;
 use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Models\SaleLine;
+use FountainTrade\Pos\Receipts\ReceiptNumberSequence;
 use Illuminate\Support\Facades\DB;
 
 final readonly class Checkout
@@ -34,6 +35,7 @@ final readonly class Checkout
         private CustomerDirectory $customers,
         private StockLedger $ledger,
         private VatCalculator $vat,
+        private ReceiptNumberSequence $receiptNumbers,
     ) {}
 
     /**
@@ -118,6 +120,7 @@ final readonly class Checkout
                 'paid_total' => $paid->minorAmount(),
                 'change_total' => $change->minorAmount(),
                 'note' => $note,
+                'receipt_number' => $this->receiptNumbers->next(),
                 'receipt_token' => bin2hex(random_bytes(32)),
                 'actor_id' => $actorId,
                 'completed_at' => now(),

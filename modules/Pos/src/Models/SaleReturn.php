@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string|null $receipt_number
  * @property int $tenant_id
  * @property int $sale_id
  * @property int $location_id
@@ -35,6 +36,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'sale_id',
+    'receipt_number',
     'location_id',
     'type',
     'refund_method',
@@ -87,6 +89,7 @@ final class SaleReturn extends Model
     {
         return new SaleReturnData(
             id: $this->id,
+            receiptNumber: $this->receipt_number,
             tenantId: $this->tenant_id,
             saleId: $this->sale_id,
             locationId: $this->location_id,

@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property string|null $receipt_number
  * @property int $tenant_id
  * @property int $location_id
  * @property int|null $customer_id
@@ -36,6 +37,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'location_id',
+    'receipt_number',
     'customer_id',
     'currency_code',
     'payment_method',
@@ -92,6 +94,7 @@ final class Sale extends Model
     {
         return new SaleData(
             id: $this->id,
+            receiptNumber: $this->receipt_number,
             tenantId: $this->tenant_id,
             locationId: $this->location_id,
             customerId: $this->customer_id,
