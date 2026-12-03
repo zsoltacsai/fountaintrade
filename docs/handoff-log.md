@@ -1,3 +1,8 @@
+### 2026-12-03, Codex, PR #74 list shape PHPStan javítás
+- Készült: a javított CI megerősítette a két másik static hiba eltűnését, de a Laravel Collection `values()->all()` PHPStan szerint továbbra sem garantál listát. Az eredmény most `array_values()`-szal normalizálódik.
+- Kipróbálva: CI static log igazolta az egy megmaradt hibát; `git diff --check` sikeres. Helyi PHPStan és tesztek nem futottak.
+- Következő: a listaalak javítását PR #74-re pusholni, majd az új static eredményre várni.
+
 ### 2026-12-03, Codex, PR #74 tenant VAT mapping static javítás
 - Készült: a PHPStan három hibát jelzett az eNyugta mappingben: nullsafe `completedAt` elérés, redundáns VAT rate null-ellenőrzés és a lekérdezés map-eredményének nem garantált lista alakja. A hozzáférés és a lista-normalizálás javítva.
 - Kipróbálva: a hibát a PR static CI logja igazolta; a javítás utáni `git diff --check` sikeres. Helyi PHPStan/Pint/teszt ebben a körben nem futott.

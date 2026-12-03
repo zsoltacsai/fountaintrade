@@ -17,7 +17,7 @@ final readonly class NavVatCategoryMappings
      */
     public function forTenant(int $tenantId): array
     {
-        return DB::table('receipt_data_nav_vat_category_mappings')
+        $mappings = DB::table('receipt_data_nav_vat_category_mappings')
             ->where('tenant_id', $tenantId)
             ->orderBy('vat_rate_code')
             ->orderBy('core_rate_valid_from')
@@ -44,8 +44,9 @@ final readonly class NavVatCategoryMappings
                 'valid_from' => (string) $mapping->valid_from,
                 'valid_to' => $mapping->valid_to === null ? null : (string) $mapping->valid_to,
             ])
-            ->values()
             ->all();
+
+        return array_values($mappings);
     }
 
     public function save(

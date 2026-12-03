@@ -1,3 +1,8 @@
+### 2026-12-03, Codex, Collection lista shape javítás
+- A CI szerint a `values()->all()` nem garantált PHPStan-listatípus; a visszatérő tömb `array_values()`-szal normalizálódik.
+- Kipróbálva: CI static log diagnosztika és `git diff --check`; helyi teszt/static futás nem történt.
+- Következő: új CI static futás ellenőrzése.
+
 ### 2026-12-03, Codex, static CI típushibák
 - A PR static futása jelezte a fölösleges nullsafe dátumelérést, redundáns VAT rate null-ellenőrzést és a collection map eredményének lista-típusát. Mindhárom javítva.
 - Kipróbálva: CI log diagnosztika és `git diff --check`; helyi teszt és statikus futás nem történt.
