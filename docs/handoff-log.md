@@ -1,7 +1,7 @@
 ### 2026-12-03, Codex, PR #74 frontend formázási javítás
 - Készült: a frontend job a NAV Incoming és ReceiptData beállítási Vue-oldalain jelzett formázási eltérést. Mindkét fájl a Vite+ formázóval javítva.
 - Kipróbálva: `npm ci` sikeres; a célzott `npx vp check` mindkét fájlon sikeres, lintfigyelmeztetés nélkül. Teljes frontend CI a javított commiton még nem futott.
-- Következő: a javítást pusholni a PR #74-re, megvárni a friss CI-t, majd a teszt/static eredmények szerint folytatni.
+- Következő: a javítás `ffb4714` pusholva a PR #74-re; várni a friss CI-t, majd a teszt/static eredmények szerint folytatni.
 
 ### 2026-12-03, Codex, NAV eNyugta külön HU mérföldkő
 - Döntés: a NAV eNyugta a számlázástól különálló 5a mérföldkő, csak magyar (`countryCode=HU`) bérlőknek látható; minden végpont szerveroldalon is ellenőrzi az országot. Az eNyugta nem azonos a NAV Online Számlával.
