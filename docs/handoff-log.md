@@ -1,3 +1,8 @@
+### 2026-12-04, Codex, POS bizonylatsorszám és módosító lánc
+- Készült: új `feature/pos-receipt-identifiers` ág az `origin/main` `b5f484c` állapotából. Új, tenantonkénti tranzakciós `FT-000001` sorozat ad sorszámot az új eladásoknak és visszáru/sztornó dokumentumoknak; az eredeti eladáshoz a meglévő `sale_id` kapcsolat marad. A szám megjelenik a nyugtán, POS listán, részletnézeten és válaszokban. Korábbi rekordoknál null marad, nincs belső ID-alapú visszamenőleges számozás. A NAV eNyugta beküldése nincs bekapcsolva.
+- Kipróbálva: Pint az érintett PHP-fájlokon, `php -l` 11 PHP-fájlon, `vp check` az érintett 3 Vue-fájlon és `git diff --check` sikeres. PHPUnit és teljes CI nem futott.
+- Következő: külön POS PR CI; zöld CI után a ReceiptData napi összesítő bővítése a bizonylatsorszámmal és az eredeti/módosító dokumentum kapcsolattal, NAV beküldés nélkül.
+
 ### 2026-12-03, Codex, PR #73 Pint lint javítás
 - Készült: a lint 2 Pint-hibát jelzett a `BillingoConfigurationCatalog.php` és `BillingoInvoiceProviderTest.php` fájlban. Helyben Pinttel javítva a PHPDoc igazítás és a metódus kapcsos zárójel-formátuma; a Billingo kiállítási kapu változatlanul fail-closed.
 - Kipróbálva: Pint `--test` mindkét PHP-fájlon sikeres; `php -l` mindkettőn és `git diff --check` sikeres. A helyi `composer install` függőségeket telepített, de az `artisan package:discover` post-autoload hook a projekt production konfigurációjában `SESSION_SECURE_COOKIE must be true` miatt hibázott. PHPUnit és teljes CI nem futott.

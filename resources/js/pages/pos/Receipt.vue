@@ -23,6 +23,7 @@ type ReceiptVatRow = {
 
 type ReceiptReturnRow = {
     id: number;
+    receipt_number: string | null;
     type_label: string;
     refund_method_label: string;
     gross_total_formatted: string;
@@ -32,6 +33,7 @@ type ReceiptReturnRow = {
 
 type Receipt = {
     sale_id: number;
+    receipt_number: string | null;
     completed_at: string;
     payment_method_label: string;
     net_total_formatted: string;
@@ -74,7 +76,13 @@ const printPage = (): void => {
 </script>
 
 <template>
-    <Head :title="t('pos::pos.receipt.title', { id: receipt.sale_id })" />
+    <Head
+        :title="
+            t('pos::pos.receipt.title', {
+                id: receipt.receipt_number ?? receipt.sale_id,
+            })
+        "
+    />
 
     <div
         class="mx-auto flex w-full max-w-md flex-col gap-4 p-6 print:max-w-none print:p-2"
@@ -119,9 +127,9 @@ const printPage = (): void => {
             >
                 <div class="flex justify-between">
                     <span>{{ t('pos::pos.receipt.sale_number') }}</span>
-                    <span class="font-mono font-medium"
-                        >#{{ receipt.sale_id }}</span
-                    >
+                    <span class="font-mono font-medium">{{
+                        receipt.receipt_number ?? `#${receipt.sale_id}`
+                    }}</span>
                 </div>
                 <div class="flex justify-between">
                     <span>{{ t('pos::pos.receipt.date') }}</span>
@@ -233,7 +241,10 @@ const printPage = (): void => {
                     :key="ret.id"
                     class="flex justify-between"
                 >
-                    <span>#{{ ret.id }} ({{ ret.type_label }})</span>
+                    <span>
+                        {{ ret.receipt_number ?? `#${ret.id}` }}
+                        ({{ ret.type_label }})
+                    </span>
                     <span>-{{ ret.gross_total_formatted }}</span>
                 </div>
                 <div class="flex justify-between font-bold">

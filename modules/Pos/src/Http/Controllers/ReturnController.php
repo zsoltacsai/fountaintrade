@@ -121,6 +121,7 @@ final readonly class ReturnController
             return response()->json([
                 'return' => [
                     'id' => $return->id,
+                    'receipt_number' => $return->receiptNumber,
                     'sale_id' => $return->saleId,
                     'type' => $return->type->value,
                     'refund_method' => $return->refundMethod->value,
@@ -148,7 +149,7 @@ final readonly class ReturnController
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => __('pos::pos.returns.completed', ['id' => $return->id]),
+            'message' => __('pos::pos.returns.completed', ['id' => $return->receiptNumber ?? $return->id]),
         ]);
 
         return redirect()->route('pos.sales.show', ['sale' => $sale]);

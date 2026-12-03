@@ -53,6 +53,7 @@ type SaleLine = {
 
 type Sale = {
     id: number;
+    receipt_number: string | null;
     location_id: number;
     payment_method_label: string;
     net_total_formatted: string;
@@ -472,7 +473,7 @@ const submit = (): void => {
                             class="border-t border-border align-top"
                         >
                             <td class="p-3 font-mono text-xs">
-                                {{ sale.id }}
+                                {{ sale.receipt_number ?? sale.id }}
                             </td>
                             <td class="p-3">
                                 <div class="font-medium">

@@ -27,6 +27,7 @@ type SaleLine = {
 
 type Sale = {
     id: number;
+    receipt_number: string | null;
     payment_method: string;
     payment_method_label: string;
     net_total_formatted: string;
@@ -40,6 +41,7 @@ type Sale = {
 
 type SaleReturn = {
     id: number;
+    receipt_number: string | null;
     type_label: string;
     refund_method_label: string;
     gross_total_formatted: string;
@@ -121,12 +123,22 @@ const submitStorno = (): void => {
 </script>
 
 <template>
-    <Head :title="t('pos::pos.returns.title', { id: sale.id })" />
+    <Head
+        :title="
+            t('pos::pos.returns.title', {
+                id: sale.receipt_number ?? sale.id,
+            })
+        "
+    />
 
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <Heading
-                :title="t('pos::pos.returns.title', { id: sale.id })"
+                :title="
+                    t('pos::pos.returns.title', {
+                        id: sale.receipt_number ?? sale.id,
+                    })
+                "
                 :description="t('pos::pos.returns.description')"
             />
             <div class="flex items-center gap-3">
@@ -410,7 +422,8 @@ const submitStorno = (): void => {
                             class="border-t border-border align-top"
                         >
                             <td class="p-3 font-mono text-xs">
-                                #{{ ret.id }} ({{ ret.type_label }})
+                                {{ ret.receipt_number ?? `#${ret.id}` }}
+                                ({{ ret.type_label }})
                             </td>
                             <td class="p-3">{{ ret.refund_method_label }}</td>
                             <td class="p-3 font-medium">

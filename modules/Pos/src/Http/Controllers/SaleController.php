@@ -194,7 +194,7 @@ final readonly class SaleController
             ], 201);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('pos::pos.sale_completed', ['id' => $sale->id])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('pos::pos.sale_completed', ['id' => $sale->receiptNumber ?? $sale->id])]);
         Inertia::flash('receipt_sale_id', $sale->id);
 
         return redirect()->route('pos.index');
@@ -249,6 +249,7 @@ final readonly class SaleController
 
         return [
             'id' => $sale->id,
+            'receipt_number' => $sale->receiptNumber,
             'location_id' => $sale->locationId,
             'customer_id' => $sale->customerId,
             'currency' => $sale->currencyCode,
@@ -283,6 +284,7 @@ final readonly class SaleController
 
         return [
             'id' => $return->id,
+            'receipt_number' => $return->receiptNumber,
             'sale_id' => $return->saleId,
             'type' => $return->type->value,
             'type_label' => $return->type->label(),
