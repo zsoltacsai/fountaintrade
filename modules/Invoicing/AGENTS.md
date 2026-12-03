@@ -171,6 +171,12 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Átadási napló
 
+### 2026-12-03, Codex, PDF RustFS integrációs teszt
+- Készült: új `#[Group('s3')]` integrációs teszt a valós `s3` lemez privát láthatóságára, a hitelesített PDF útvonalra és a másik bérlő 404 válaszára; az objektumot a teszt után törli. A két bérlő elkülönítését egy tesztfolyamatban ellenőrzi. Provider API-hívás nincs.
+- Kipróbálva: `git diff --cached --check` sikeres. Teszt és statikus ellenőrzés nem futott. A helyi Docker socket nem elérhető, a B16 Docker-hálózat poolja kimerült; nincs igazoltan szabad alhálózat.
+- Nincs kipróbálva: RustFS valódi ACL/láthatóság, PHPUnit, Pint, Larastan és teljes CI.
+- Következő: PR CI a self-hosted runneren; CI nélkül a teszt eredménye nem tekinthető igazoltnak.
+
 ### 2026-12-02, Codex, provider integrációk CI-zárása és fail-closed döntés
 - Készült: a #61–#68 Invoicing PR-ok mind merge-elve; a Core seller/VAT szerződések, provider registry és tenant kiválasztás, uncertain állapotgép, PDF privát S3-archívum, Számlázz XML-egyeztetés, Billingo konfiguráció/mapping és mindkét adapter előkészített issue/reconcile útja a `main` része. A Billingo adapterben hálózat nélküli `InvoiceProviderPreflight` is van; a Számlázz adapterben nincs.
 - Döntés: mindkét adapter `supportsOperation()`/kiállítási capability maradjon kikapcsolva. A Billingo preflight csak a helyi tenant konfigurációt, mappingeket és VAT-kezelést ellenőrzi; az `issue()` fail-closed, mert a dokumentált létrehozási kérésben nincs tervezett számlakelte mező, és az organization válasz nem igazolja a teljes eladó-pillanatképet. A Számlázz `issue()` szintén fail-closed, és preflight implementáció, valamint teljes kötelezőmező-igazolás még szükséges. Élő API és könyvelői/jogi jóváhagyás nem történt.
