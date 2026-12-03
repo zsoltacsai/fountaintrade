@@ -448,6 +448,22 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
 
+### 2026-11-29, 1.9: audit napló és értesítési alap (utólagos bejegyzés, 2026-12-03)
+- Készült (PR #23, merge `e6b4470`; commitok `4281f5f`, `858ecb7`, `3d92b5c`, `d6f8134`; részletek: `modules/Core/AGENTS.md`, [`docs/audit.md`](audit.md)):
+  - `core_audit_logs` (bővítő migráció `2026_11_29_140000`; `tenant_id` nullable a platformeseményekhez, `actor_id`/`actor_type`, `action`, `subject_type`/`subject_id`, `context`, `ip`, `user_agent`, `occurred_at`; indexek a bérlő+idő, a művelet+idő és a tárgy párosra) és `core_notifications` (`2026_11_29_140100`, bérlőnkénti database notification).
+  - `Contracts\Audit\AuditLog` (`record`, `recent`), `AuditEntry`, `AuditRecord`, `AuditLogger`, `AuditContextSanitizer`; a naplózás hiba esetén csak naplóz, kivételt nem dob, a `context`-ből kulcs szerint takarítja a titkokat (jelszó, token, API-kulcs, adószám, IBAN, stb.).
+  - `RecordAuditEvent` és `RecordAuthenticationEvent`: `auth.login`, `auth.logout`, `auth.failed` (csak e-mail-hash), `auth.two_factor.failed`, `tenant.created`, `tenant.switched`, meghívó-, szerep-, csomag-, modul-, entitlement- és feature flag-események; a bérlőbeállítás, az egyedi szerepkör és a bérlőprofil létrehozása közvetlenül naplózódik.
+  - `Contracts\Notifications\NotificationCenter`, `NotificationService`, `CoreNotification` (`BelongsToTenant`), a `User::notifications()` a bérlői táblára mutat; működő példa a `TenantCreated` utáni `TenantWelcomeNotification` a tulajdonosnak (`core::notifications.welcome.*`, en/hu).
+  - Megőrzés: `core_audit.retention_days` (365) és `ft:audit:prune` (`--days`, `--dry-run`, naponta ütemezve a `routes/console.php`-ban).
+  - Döntés: nincs külön `core_system_events` tábla; a platformszintű események `tenant_id = NULL` sorok a `core_audit_logs`-ban (indoklás: `docs/audit.md`).
+- Kipróbálva:
+  - GitHub CI (run `46271275535`) a PR #23 headjén (`d6f8134`): `lint`, `static`, `tests`, `frontend`, `deploy`, `compat` és a `CI Gate` egyaránt zöld; a `tests` job 751 tesztet (3747 assertion) futtatott.
+  - Helyben: `docker compose run --rm --no-deps ci lint` zöld (Pint 413 fájl, `ft:i18n:check` 486 kulcs); `php artisan test` 751 teszt / 3748 assertion (a végső, csak tesztet érintő commit előtt). A teljes helyi `docker compose run --rm ci` a sudo-jogosultság hiánya miatt nem futott le.
+- Nincs kipróbálva: a teljes helyi CI a végső headen; MariaDB `migrate`/`migrate:rollback` a két új migrációval helyben; a `ft:audit:prune` valódi adaton, éles ütemezéssel; e-mail értesítési csatorna (csak database).
+- Szerződésváltozás (DoD P15 kivétel): új `Contracts\Audit\{AuditLog, AuditEntry, AuditRecord}` és `Contracts\Notifications\NotificationCenter`; a `TenantInvitationCreated/Accepted/Revoked` események `occurredAt` és `toAuditContext()` mezőt kaptak; a `CustomRoleService::delete()` aktor paramétert vár; a `User::notifications()` a bérlői táblára mutat. A `ModuleBoundaries.php` és a `phpstan.neon` változatlan.
+- Következő: az audit- és értesítési központ felülete; a platformszintű napló admin nézete; a `core_system_events` külön tábla csak akkor, ha a rendszeresemények más olvasási jogot kapnak.
+- Megjegyzés: ez a bejegyzés a PR #23-ból kimaradt (a PR P13 pipája ellenére); a központi napló pótlása.
+
 ### 2026-12-01, Codex, tenant provider-választás és titkos beállítás
 - Készült: adaptermodulokból konfigurálható `InvoiceProviderRegistry`; tenantonként egy aktív provider, a korábbi provider-kulcsok megőrzésével; `encrypted:array` hitelesítőadat-tárolás, titokmentes JSON/debug szerializáció; provider-beállítás GET/PUT útvonalak, dinamikus mező-validáció, jogosultság és audit; Invoicing provider interface konfigurációs szerződése; migráció és tenant/secret regressziós tesztek.
 - Kipróbálva: `npm run check` (134 fájl formázva, 121 lint), `git diff --check`. PHPUnit és migráció ezen a változtatáson még nem futott. A `da4365c` fej CI-jában a compat/static/deploy/frontend zöld, a teszt job aktív volt a megfigyeléskor; az új providerbeállítás változása még nincs feltöltve.
