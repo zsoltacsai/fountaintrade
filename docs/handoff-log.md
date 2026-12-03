@@ -1,3 +1,9 @@
+### 2026-12-03, Codex, NAV sandbox hozzáférések mentése
+- Készült: a felhasználó által megadott NAV Online Számla sandbox felhasználónév, XML aláírókulcs és XML cserekulcs a helyi T3 titoktárba került, külön fájlokba, 0600 jogosultsággal; a helyi `nav-online-szamla-sandbox.json` csak a titokfájlok hivatkozásait tartalmazza. Titok nem került a repóba, `.env`-be vagy naplóba.
+- Kipróbálva: a három titokfájl és a hivatkozásjegyzék létezése, 0600 fájljogosultság. NAV API-hívás nem történt, a titkokat nem ellenőriztem.
+- Nincs beállítva: a repó jelenlegi NAV konfigurációja `NAV_PASSWORD` és `NAV_TAX_NUMBER` értéket is vár; ezek nem kerültek bekérésre vagy beállításra. A NAV Online Számla integráció még nincs implementálva.
+- Következő: a Billingo PR CI-zárása után NAV integrációs specifikáció; a további szükséges sandbox adatok bekérése a tesztelés előtt.
+
 ### 2026-12-03, Codex, Billingo v3 seller verification és aznapi issuance gate
 - Készült: tenant számlázási profil összevetése a Billingo v3 `organization-settings/profile` válaszával, a kiválasztott számlatömb és bankszámla ellenőrzése, beállítási UI és jogosultságvédett ellenőrzési végpont. Nyers kibocsátói profil/API-kulcs nem tárolódik; csak app-key HMAC és időbélyeg. A megváltozott beállítás invalidálja az igazolást.
 - Készült: v3 `POST /documents`, rövid tenant-scoped determinisztikus `vendor_id`, ugyanazzal a hivatkozással reconciliation, strict provider-result/date egyeztetés és Europe/Budapest szerinti aznapi számladátum kapu. A kiállítás konfigurációs flagje alapból `false`; provider nincs kiválasztva/regisztrálva, módosítás/sztornó tiltott.
