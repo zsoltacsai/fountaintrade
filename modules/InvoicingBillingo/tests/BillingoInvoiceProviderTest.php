@@ -395,8 +395,7 @@ final class BillingoInvoiceProviderTest extends TestCase
         int $tenantId,
         InvoiceStatus $status = InvoiceStatus::Uncertain,
         ?CarbonImmutable $invoiceDate = null,
-    ): InvoiceData
-    {
+    ): InvoiceData {
         return new InvoiceData(
             id: 1,
             tenantId: $tenantId,

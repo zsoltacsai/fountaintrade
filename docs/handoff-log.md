@@ -1,3 +1,8 @@
+### 2026-12-03, Codex, PR #73 Pint lint javítás
+- Készült: a lint 2 Pint-hibát jelzett a `BillingoConfigurationCatalog.php` és `BillingoInvoiceProviderTest.php` fájlban. Helyben Pinttel javítva a PHPDoc igazítás és a metódus kapcsos zárójel-formátuma; a Billingo kiállítási kapu változatlanul fail-closed.
+- Kipróbálva: Pint `--test` mindkét PHP-fájlon sikeres; `php -l` mindkettőn és `git diff --check` sikeres. A helyi `composer install` függőségeket telepített, de az `artisan package:discover` post-autoload hook a projekt production konfigurációjában `SESSION_SECURE_COOKIE must be true` miatt hibázott. PHPUnit és teljes CI nem futott.
+- Következő: commit és push a PR #73 ágra, majd a friss lint és kötelező CI-ellenőrzések megvárása.
+
 ### 2026-12-03, Codex, NAV sandbox hozzáférések mentése
 - Készült: a felhasználó által megadott NAV Online Számla sandbox felhasználónév, XML aláírókulcs és XML cserekulcs a helyi T3 titoktárba került, külön fájlokba, 0600 jogosultsággal; a helyi `nav-online-szamla-sandbox.json` csak a titokfájlok hivatkozásait tartalmazza. Titok nem került a repóba, `.env`-be vagy naplóba.
 - Kipróbálva: a három titokfájl és a hivatkozásjegyzék létezése, 0600 fájljogosultság. NAV API-hívás nem történt, a titkokat nem ellenőriztem.

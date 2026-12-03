@@ -63,7 +63,7 @@ final readonly class BillingoConfigurationCatalog
     }
 
     /** @param array<string, int|string> $query
-     *  @return list<mixed>
+     * @return list<mixed>
      */
     private function list(string $apiKey, string $path, array $query): array
     {

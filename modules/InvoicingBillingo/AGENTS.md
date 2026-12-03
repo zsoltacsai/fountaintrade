@@ -1,5 +1,10 @@
 # InvoicingBillingo modul – ügynöki leírás
 
+### 2026-12-03, Codex, PR #73 Pint formázási javítás
+- Készült: a sikertelen lint két Pint-eltérését javítottam a konfigurációs katalógus PHPDoc igazításával és a provider teszt metódusának kapcsos zárójel-formátumával.
+- Kipróbálva: Pint `--test` a két érintett fájlon sikeres; mindkét fájl PHP szintaxisellenőrzése és `git diff --check` sikeres. A Composer post-autoload `artisan package:discover` lépése a helyi production konfiguráció `SESSION_SECURE_COOKIE` védelmén elbukott; PHPUnit és teljes CI nem futott.
+- Következő: a javítás pusholása, majd a PR friss CI-jának ellenőrzése. Billingo issuance továbbra is fail-closed.
+
 ### 2026-12-03, Codex, PR #73 Larastan és fordítási CI-javítás
 - Készült: a seller-verifier strukturált provider payloadjai kaptak `array<string, mixed>` PHPDoc típusokat; a mindig string címérték felesleges `is_string()` ellenőrzése kikerült. A hibafordítások kiválasztása `match`-re váltott, így az i18n audit látja az `unavailable` és `mismatch` kulcsokat.
 - Kipróbálva: a CI static logban azonosított négy Larastan-hiba és a PHPUnit 1 fordításellenőrzési hibája. A javítás után teljes check még nem futott.
