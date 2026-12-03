@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\ReceiptData\Providers;
 
 use FountainTrade\ReceiptData\Services\NavReceiptAuthToken;
+use FountainTrade\ReceiptData\Services\NavReceiptReferenceData;
 use Illuminate\Support\ServiceProvider;
 
 final class ReceiptDataServiceProvider extends ServiceProvider
@@ -13,6 +14,7 @@ final class ReceiptDataServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/receipt-data.php', 'receipt-data');
         $this->app->singleton(NavReceiptAuthToken::class);
+        $this->app->singleton(NavReceiptReferenceData::class);
     }
 
     public function boot(): void

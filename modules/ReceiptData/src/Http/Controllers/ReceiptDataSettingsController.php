@@ -11,6 +11,7 @@ use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataPreviewUnavailable;
 use FountainTrade\ReceiptData\Services\BuildReceiptDataPreview;
 use FountainTrade\ReceiptData\Services\NavReceiptAuthToken;
+use FountainTrade\ReceiptData\Services\NavReceiptReferenceData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -22,6 +23,7 @@ final readonly class ReceiptDataSettingsController
     public function __construct(
         private NavTechnicalUserSettingsDirectory $credentials,
         private NavReceiptAuthToken $authToken,
+        private NavReceiptReferenceData $referenceData,
         private BuildReceiptDataPreview $previewBuilder,
         private TenantContext $tenantContext,
         private TenantDirectory $tenants,
@@ -53,6 +55,8 @@ final readonly class ReceiptDataSettingsController
                 'vatCategories' => $preview->vatCategories,
                 'blockingRequirements' => $preview->blockingRequirements,
             ],
+            'referenceData' => $request->session()->get('receipt_reference_data'),
+            'issuingSoftwareName' => config('receipt-data.issuing_software_name'),
         ]);
     }
 
@@ -66,6 +70,52 @@ final readonly class ReceiptDataSettingsController
         Inertia::flash('toast', [
             'type' => $connected ? 'success' : 'error',
             'message' => __($connected ? 'receipt-data::receipt.connection_success' : 'receipt-data::receipt.connection_failed'),
+        ]);
+
+        return back();
+    }
+
+    public function referenceData(): RedirectResponse
+    {
+        Gate::authorize('invoicing.invoices.manage');
+        $this->authorizeHungarianTenant();
+        $credentials = $this->credentials->credentials();
+        $categories = $credentials === null ? null : $this->referenceData->vatCategories($credentials);
+        $software = $credentials === null ? null : $this->referenceData->issuingSoftware($credentials);
+
+        if ($categories === null || $software === null) {
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => __('receipt-data::receipt.reference_data_failed'),
+            ]);
+
+            return back();
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => __('receipt-data::receipt.reference_data_loaded'),
+        ]);
+
+        return back()->with('receipt_reference_data', [
+            'vatCategories' => $categories,
+            'issuingSoftware' => $software,
+        ]);
+    }
+
+    public function registerSoftware(): RedirectResponse
+    {
+        Gate::authorize('invoicing.invoices.manage');
+        $this->authorizeHungarianTenant();
+        $credentials = $this->credentials->credentials();
+        $registered = $credentials !== null && $this->referenceData->registerIssuingSoftware(
+            $credentials,
+            (string) config('receipt-data.issuing_software_name'),
+        );
+
+        Inertia::flash('toast', [
+            'type' => $registered ? 'success' : 'error',
+            'message' => __($registered ? 'receipt-data::receipt.software_registered' : 'receipt-data::receipt.software_registration_failed'),
         ]);
 
         return back();

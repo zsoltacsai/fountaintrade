@@ -12,4 +12,8 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
         Route::get('settings', [ReceiptDataSettingsController::class, 'settings'])->name('settings');
         Route::post('settings/test-connection', [ReceiptDataSettingsController::class, 'testConnection'])
             ->name('settings.test-connection');
+        Route::post('settings/reference-data', [ReceiptDataSettingsController::class, 'referenceData'])
+            ->name('settings.reference-data');
+        Route::post('settings/register-software', [ReceiptDataSettingsController::class, 'registerSoftware'])
+            ->name('settings.register-software');
     });

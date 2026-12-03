@@ -1,5 +1,10 @@
 # ReceiptData modul – ügynöki leírás
 
+### 2026-12-03, Codex, NAV sandbox referenciaadatok
+- Készült: a NAV eNyugta 1.2 specifikáció alapján `/vat-category/list`, `/issuing-software/list` és `/issuing-software/create` művelet. A token csak szerveroldali HTTP Authorization fejlécben használható; lejárt, hibás vagy ERROR üzleti választ a kliens elutasít. A szoftverregisztráció előtte lekérdezi a listát, hogy ne küldjön duplikált `create` kérést. A beállítási oldalon lekérhetők a NAV VAT-kategóriák és regisztrálható a `Vendolum` szoftver; az útvonalak továbbra is csak HU bérlőknek érhetők el.
+- Kipróbálva: 45 célzott teszt / 117 assertion, Pint, Larastan (0 hiba), `vp check` és `vue-tsc` sikeres. A `vue-tsc` előtt `APP_ENV=local php artisan wayfinder:generate --with-form` futott; generált fájlok gitignore-oltak. NAV sandbox API-hívás és teljes MariaDB CI ebben a commitban még nem történt.
+- Következő: a friss CI ellenőrzése; zöld esetén NAV sandboxon VAT-katalógus és szoftverregisztrációs műveletek kipróbálása a tenant beállítása után. Utána külön fejlesztés a NAV VAT-kategória tenant mapping és POS nyugtaszám/modifikáció lánc.
+
 ### 2026-12-03, Codex, külön eNyugta mérföldkő
 - Cél: NAV eNyugta nyugtaadat-szolgáltatás külön modulként, magyar (`countryCode=HU`) bérlőknek.
 - Határ: csak `Contracts`/`Events` interfészen át függhet más moduloktól. NAV technikai hitelesítőadatot az Invoicing modul tenant-scoped titkos szerződése ad; a NAV Online Számla és az eNyugta külön protokoll.

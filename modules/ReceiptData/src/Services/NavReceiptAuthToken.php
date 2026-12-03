@@ -15,8 +15,13 @@ final readonly class NavReceiptAuthToken
 {
     public function verify(NavTechnicalUserCredentials $credentials): bool
     {
+        return $this->authenticate($credentials) !== null;
+    }
+
+    public function authenticate(NavTechnicalUserCredentials $credentials): ?NavReceiptAccessToken
+    {
         if (! $credentials->configured()) {
-            return false;
+            return null;
         }
 
         try {
@@ -28,24 +33,32 @@ final readonly class NavReceiptAuthToken
                 ->post(rtrim((string) config('receipt-data.sandbox_base_url'), '/').'/auth/token');
 
             if (! $response->successful()) {
-                return false;
+                return null;
             }
 
-            $xml = simplexml_load_string($response->body(), \SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOBLANKS);
+            $xml = $this->parseXml($response->body());
 
             if (! $xml instanceof \SimpleXMLElement) {
-                return false;
+                return null;
             }
 
             $token = $xml->xpath('//*[local-name()="token"]')[0] ?? null;
             $validTo = $xml->xpath('//*[local-name()="validTo"]')[0] ?? null;
 
-            return $token instanceof \SimpleXMLElement
-                && trim((string) $token) !== ''
-                && $validTo instanceof \SimpleXMLElement
-                && new DateTimeImmutable((string) $validTo) > new DateTimeImmutable('now', new DateTimeZone('UTC'));
+            if (! $token instanceof \SimpleXMLElement
+                || trim((string) $token) === ''
+                || ! $validTo instanceof \SimpleXMLElement
+            ) {
+                return null;
+            }
+
+            $expiresAt = new DateTimeImmutable((string) $validTo);
+
+            return $expiresAt > new DateTimeImmutable('now', new DateTimeZone('UTC'))
+                ? new NavReceiptAccessToken(trim((string) $token), $expiresAt)
+                : null;
         } catch (Throwable) {
-            return false;
+            return null;
         }
     }
 
@@ -99,5 +112,19 @@ final readonly class NavReceiptAuthToken
         $writer->writeAttribute('cryptoType', $cryptoType);
         $writer->text($value);
         $writer->endElement();
+    }
+
+    private function parseXml(string $body): ?\SimpleXMLElement
+    {
+        $previous = libxml_use_internal_errors(true);
+
+        try {
+            $xml = simplexml_load_string($body, \SimpleXMLElement::class, LIBXML_NONET | LIBXML_NOBLANKS);
+
+            return $xml instanceof \SimpleXMLElement ? $xml : null;
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+        }
     }
 }

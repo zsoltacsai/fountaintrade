@@ -45,5 +45,13 @@ final class ReceiptDataModuleTest extends TestCase
         $this->actingAs($manager)
             ->post(route('receipt-data.settings.test-connection'))
             ->assertNotFound();
+
+        $this->actingAs($manager)
+            ->post(route('receipt-data.settings.reference-data'))
+            ->assertNotFound();
+
+        $this->actingAs($manager)
+            ->post(route('receipt-data.settings.register-software'))
+            ->assertNotFound();
     }
 }

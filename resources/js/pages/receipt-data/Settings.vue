@@ -24,6 +24,15 @@ const props = defineProps<{
         }[];
         blockingRequirements: string[];
     } | null;
+    referenceData: {
+        vatCategories: {
+            name: string;
+            valid_from: string;
+            valid_to: string | null;
+        }[];
+        issuingSoftware: string[];
+    } | null;
+    issuingSoftwareName: string;
 }>();
 
 const { t } = useI18n();
@@ -36,6 +45,22 @@ const testConnection = (): void => {
         {
             preserveScroll: true,
         },
+    );
+};
+
+const loadReferenceData = (): void => {
+    router.post(
+        '/app/receipt-data/settings/reference-data',
+        {},
+        { preserveScroll: true },
+    );
+};
+
+const registerSoftware = (): void => {
+    router.post(
+        '/app/receipt-data/settings/register-software',
+        {},
+        { preserveScroll: true },
     );
 };
 
@@ -89,6 +114,84 @@ const formatHuf = (amount: number): string =>
             >
                 {{ t('receipt-data::receipt.test_connection') }}
             </Button>
+        </section>
+
+        <section class="grid gap-4 rounded-lg border border-border p-4">
+            <div>
+                <h3 class="font-medium">
+                    {{ t('receipt-data::receipt.reference_data_title') }}
+                </h3>
+                <p class="text-sm text-muted-foreground">
+                    {{ t('receipt-data::receipt.reference_data_description') }}
+                </p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <Button
+                    type="button"
+                    variant="outline"
+                    :disabled="!configured"
+                    @click="loadReferenceData"
+                >
+                    {{ t('receipt-data::receipt.load_reference_data') }}
+                </Button>
+                <Button
+                    type="button"
+                    :disabled="
+                        !configured ||
+                        referenceData?.issuingSoftware.includes(
+                            issuingSoftwareName,
+                        )
+                    "
+                    @click="registerSoftware"
+                >
+                    {{
+                        t('receipt-data::receipt.register_software', {
+                            name: issuingSoftwareName,
+                        })
+                    }}
+                </Button>
+            </div>
+            <div v-if="referenceData" class="grid gap-4 text-sm sm:grid-cols-2">
+                <div>
+                    <h4 class="font-medium">
+                        {{ t('receipt-data::receipt.registered_software') }}
+                    </h4>
+                    <ul class="mt-2 list-inside list-disc">
+                        <li
+                            v-for="software in referenceData.issuingSoftware"
+                            :key="software"
+                        >
+                            {{ software }}
+                        </li>
+                        <li v-if="!referenceData.issuingSoftware.length">
+                            {{
+                                t(
+                                    'receipt-data::receipt.no_registered_software',
+                                )
+                            }}
+                        </li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-medium">
+                        {{ t('receipt-data::receipt.nav_vat_categories') }}
+                    </h4>
+                    <ul class="mt-2 list-inside list-disc">
+                        <li
+                            v-for="category in referenceData.vatCategories"
+                            :key="`${category.name}-${category.valid_from}`"
+                        >
+                            {{ category.name }} · {{ category.valid_from }}
+                            <span v-if="category.valid_to">
+                                – {{ category.valid_to }}
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            <p class="text-xs text-muted-foreground">
+                {{ t('receipt-data::receipt.reference_data_disclaimer') }}
+            </p>
         </section>
 
         <section class="grid gap-4 rounded-lg border border-border p-4">
