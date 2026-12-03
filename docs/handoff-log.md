@@ -1,3 +1,14 @@
+### 2026-12-03, Codex, PR #71 Pint javítás
+- Készült: a CI Pint ellenőrzése egyetlen hibát jelzett az S3 PDF-integrációs tesztben; az importok rendezésével és a teljes típusnév rövidítésével javítottam.
+- Kipróbálva: Pint 1.32.3 `--test` az érintett fájlon sikeres. Teljes CI és S3/PHPUnit futtatás nem történt ebben a javításban.
+- Következő: megvárni a PR #71 friss CI-eredményét.
+
+### 2026-12-03, Codex, Invoicing PDF RustFS integrációs teszt
+- Készült: külön ág az `origin/main` `baa9d4e` commitjából; új, `s3` csoportba tartozó teszt valós RustFS/S3 lemezzel ellenőrzi a privát láthatóságot, a hitelesített PDF-letöltést és a másik bérlőtől kapott 404-et.
+- Kipróbálva: `git diff --check` sikeres. Helyi teszt és CI nem futott: a helyi Docker socket nem elérhető, a B16 Docker-pool kimerült, és az útvonalak alapján nem állapítható meg biztonságos szabad alhálózat.
+- Nincs kipróbálva: RustFS/S3 viselkedés, PHPUnit, Pint, Larastan és teljes CI. Külső számlázói API-t nem hívtam.
+- Következő: a változást PR-ba tenni és a GitHub `CI Gate`-en futtatni, ahol a self-hosted runner külön DinD-t használ. Az issue, módosítás és sztornó fail-closed marad.
+
 ### 2026-12-03, Codex, Invoicing PR CI és merge-konfliktus
 - Készült: a #69 docs PR 7/7 ellenőrzéssel, benne kötelező `CI Gate`, beolvasztva. A #70 Számlázz preflight PR eredeti commitja szintén 7/7 CI-t kapott, de a #69 merge után a merge konfliktusba futott a közös átadási naplóban; a #69 és #70 bejegyzéseinek megtartásával feloldottam.
 - Kipróbálva: `git diff --check` sikeres a konfliktusfeloldás után. A feloldás új commitja és CI-ja még nincs kész.
