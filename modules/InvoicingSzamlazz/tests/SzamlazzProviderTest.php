@@ -133,7 +133,7 @@ final class SzamlazzProviderTest extends TestCase
             ->willReturn(new VatRateData(
                 'HU', 'standard', 'Standard', 'Standard', 2700, VatTreatment::Standard, CarbonImmutable::parse('2026-01-01'),
             ));
-        $xml = (new AgentXmlMapper($resolver))->mapIssue($this->completeInvoice(), 'operation-xml-1', 'agent-secret');
+        $xml = (new AgentXmlMapper($resolver))->mapIssue($this->completeInvoice(), 'operation-xml-1', 'agent-secret', 'A');
         $document = new \DOMDocument;
         self::assertTrue($document->loadXML($xml));
         $xpath = new \DOMXPath($document);
@@ -142,6 +142,7 @@ final class SzamlazzProviderTest extends TestCase
         self::assertNotFalse($sections);
         self::assertSame(['beallitasok', 'fejlec', 'elado', 'vevo', 'tetelek'], array_map(static fn (\DOMNameSpaceNode|\DOMNode $node): string => $node->localName, iterator_to_array($sections)));
         self::assertSame('operation-xml-1', $xpath->evaluate('string(/s:xmlszamla/s:beallitasok/s:szamlaKulsoAzon)'));
+        self::assertSame('A', $xpath->evaluate('string(/s:xmlszamla/s:fejlec/s:szamlaszamElotag)'));
         self::assertSame('27', $xpath->evaluate('string(/s:xmlszamla/s:tetelek/s:tetel/s:afakulcs)'));
         $nodes = $xpath->query('//*[namespace-uri() != "http://www.szamlazz.hu/xmlszamla"]');
         self::assertNotFalse($nodes);
@@ -157,11 +158,14 @@ final class SzamlazzProviderTest extends TestCase
             ->willReturn(new VatRateData(
                 'HU', 'standard', 'Standard', 'Standard', 2700, VatTreatment::Standard, CarbonImmutable::parse('2026-01-01'),
             ));
-        $xml = (new AgentXmlMapper($resolver))->mapIssue($this->completeInvoice(), 'operation-xml-1', 'agent-secret');
+        $xml = (new AgentXmlMapper($resolver))->mapIssue($this->completeInvoice(), 'operation-xml-1', 'agent-secret', 'A');
         $document = new \DOMDocument;
 
         self::assertTrue($document->loadXML($xml));
         self::assertTrue($document->schemaValidate(__DIR__.'/Fixtures/xmlszamla.xsd'));
+        $xpath = new \DOMXPath($document);
+        $xpath->registerNamespace('s', 'http://www.szamlazz.hu/xmlszamla');
+        self::assertSame('A', $xpath->evaluate('string(/s:xmlszamla/s:fejlec/s:szamlaszamElotag)'));
     }
 
     public function test_pdf_query_xml_validates_against_the_official_xsd(): void
@@ -207,6 +211,12 @@ final class SzamlazzProviderTest extends TestCase
         $credentials = new InvoiceProviderCredentials('szamlazz', []);
 
         self::assertFalse($provider->isLocallyReady($this->completeInvoice(), InvoiceOperation::Issue, null, $credentials));
+        self::assertFalse($provider->isLocallyReady(
+            $this->completeInvoice(),
+            InvoiceOperation::Issue,
+            null,
+            new InvoiceProviderCredentials('szamlazz', ['agent_key' => 'secret-value', 'invoice_prefix' => 'LONGPREFIX']),
+        ));
         self::assertFalse($provider->isLocallyReady($this->completeInvoice(), InvoiceOperation::Modification, null, $this->credentials()));
         Http::assertNothingSent();
     }
@@ -229,6 +239,19 @@ final class SzamlazzProviderTest extends TestCase
         } catch (\RuntimeException $exception) {
             self::assertStringNotContainsString('secret-value', $exception->getMessage());
             self::assertStringContainsString('422', $exception->getMessage());
+        }
+    }
+
+    public function test_provider_error_body_is_rejected_even_with_http_success_status(): void
+    {
+        Http::fake(['www.szamlazz.hu/*' => Http::response('[ERR] secret-value ---------- [CEG:7]', 200)]);
+        $provider = app(SzamlazzInvoiceProvider::class);
+
+        try {
+            $provider->fetchPdf('V-1', $this->credentials());
+            self::fail('Expected provider failure.');
+        } catch (\RuntimeException $exception) {
+            self::assertSame('Számlázz.hu request failed with provider code 7.', $exception->getMessage());
         }
     }
 
@@ -258,6 +281,6 @@ final class SzamlazzProviderTest extends TestCase
 
     private function credentials(): InvoiceProviderCredentials
     {
-        return new InvoiceProviderCredentials('szamlazz', ['agent_key' => 'secret-value']);
+        return new InvoiceProviderCredentials('szamlazz', ['agent_key' => 'secret-value', 'invoice_prefix' => 'A']);
     }
 }

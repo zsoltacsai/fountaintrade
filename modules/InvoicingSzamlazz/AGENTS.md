@@ -54,13 +54,19 @@
 
 ## Cél és állapot
 
-Külön adaptermodul a Számlázz.hu Agent XML API-hoz. A DTO- és mapper-szerződés lefedi a jelenlegi normál HU számlakérés mezőit, és az adapter helyi preflightot végez. A provider-választás és a kiállítási/módosítási/sztornó capability továbbra is ki van kapcsolva.
+Külön adaptermodul a Számlázz.hu Agent XML API-hoz. A DTO- és mapper-szerződés lefedi a jelenlegi normál HU számlakérés mezőit, a tenant konfiguráció az Agent-kulcsot és a regisztrált számlaszám-előtagot tartalmazza, az adapter pedig helyi preflightot végez. A provider-választás és a kiállítási/módosítási/sztornó capability továbbra is ki van kapcsolva.
 
 ## Contract gap
 
-A nyitott blokk a Számlázz Agent-fiók kibocsátó-adatainak és a Core seller snapshot egyezésének bizonyítása: az issue XML az Agent-fiók seller adataira támaszkodik, az `elado` szakasz csak bankszámlaadatot küld. A helyi preflight nem tud hálózati fiókadatot lekérdezni, ezért a kapott snapshot teljességét ellenőrzi, de a szolgáltatói fiókkal való egyezést nem igazolja. A kiállítás csak a tesztfiókos szerződés és a jogi számlatartalom ellenőrzése után nyitható meg.
+A tesztfiókban az `A` előtaggal kiállított bizonylat `A-2026-2` számmal visszakereshető volt, a válasz tesztmódot jelzett, és a PDF-lekérés működött. A nyitott blokk továbbra is a Számlázz Agent-fiók kibocsátó-adatainak és a Core seller snapshot egyezésének bizonyítása: az issue XML az Agent-fiók seller adataira támaszkodik, az `elado` szakasz csak bankszámlaadatot küld. A tesztben használt seller snapshot szándékosan helykitöltő volt, ezért az egyezést nem ellenőriztem. A kiállítás és a provider kiválasztása csak az eladói snapshot és a jogi számlatartalom ellenőrzése után nyitható meg.
 
 ## Napló
+
+### 2026-12-03, Codex, Számlázz.hu tesztfiók-előtag és API-próba
+- Készült: az adapter tenant-beállítása kötelező `invoice_prefix` mezőt kapott; a mapper a `<szamlaszamElotag>` elemet legfeljebb öt nagybetű/szám karakterrel küldi; a preflight üres vagy hibás előtaggal elutasít. A providerhiba-teszt HTTP 200 melletti `[ERR]` választ is ellenőrzi.
+- Kipróbálva: Pint az érintett három PHP-fájlon sikeres; PHP 8.6.0 syntax lint és `git diff --check` sikeres; célzott PHPUnit 18 teszt / 68 assertion zöld. A hivatalos XSD elfogadta az XML-t. A megerősített tesztfiókban az `A-2026-2` számla operation key alapján visszakereshető volt, `teszt=true`, a PDF 19 882 bájtos volt. A helyi teljes Docker CI nem futott.
+- Korlát: a kiállítási válasz nem adott számlaszámot; az operation-key egyeztetés igen. A PDF eladói adatait nem hasonlítottam tenant seller snapshothoz; issue, provider-választás, módosítás és sztornó fail-closed marad. Az első közvetlen tesztsegéd nem fájlként küldte az XML-t (Agent 53-as hibakód), a fájl-multipart küldésre javítva a teszt sikerült.
+- Következő: a Számlázz tesztfiók kibocsátóadatait összevetni a tenant snapshot mezőivel, a jogi számlamezőket ellenőrizni, majd teljes PHP 8.5 CI után újraértékelni a capability-ket.
 
 ### 2026-12-02, Codex, PR #61 AgentXmlMapper Pint-javítás
 - Készült: a CI `braces_position` hibája után a célzott Pint a mapper további formázását is egységesítette: üres konstruktor, `!` operátorok szóközözése, `match` ágak és `return` előtti üres sorok javítva. Viselkedést nem módosítottam.

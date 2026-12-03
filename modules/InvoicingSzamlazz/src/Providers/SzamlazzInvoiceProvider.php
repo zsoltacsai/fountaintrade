@@ -29,7 +29,10 @@ final readonly class SzamlazzInvoiceProvider implements InvoiceProvider, Invoice
 
     public function configurationRules(): array
     {
-        return ['agent_key' => ['required', 'string', 'min:1', 'max:512']];
+        return [
+            'agent_key' => ['required', 'string', 'min:1', 'max:512'],
+            'invoice_prefix' => ['required', 'string', 'regex:/^[A-Z0-9]{1,5}$/'],
+        ];
     }
 
     public function isAsync(): bool
@@ -57,6 +60,7 @@ final readonly class SzamlazzInvoiceProvider implements InvoiceProvider, Invoice
             || $invoice->type !== InvoiceType::Normal
             || ($invoice->providerCode !== null && $invoice->providerCode !== $this->code())
             || $credentials->providerCode !== $this->code()
+            || preg_match('/^[A-Z0-9]{1,5}$/', strtoupper(trim($credentials->secret('invoice_prefix') ?? ''))) !== 1
             || $seller === null
             || $invoice->invoiceDate === null
             || trim($seller->legalName) === ''
