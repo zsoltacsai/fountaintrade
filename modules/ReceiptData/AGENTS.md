@@ -1,3 +1,8 @@
+### 2026-12-03, Codex, Vue formázási javítás
+- A frontend CI a ReceiptData `Settings.vue` formázását jelezte; `vp check --fix` javította.
+- Kipróbálva: célzott `vp check` sikeres, warning és lint hiba nélkül.
+- Következő: új frontend CI eredmény ellenőrzése.
+
 ### 2026-12-03, Codex, Pint javítás
 - A PR lint két ReceiptData PHP-fájl formázási eltérését jelezte; célzott Pint futás mindkettőt javította.
 - Kipróbálva: célzott Pint és `git diff --check` sikeres.

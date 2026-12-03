@@ -1,3 +1,8 @@
+### 2026-12-03, Codex, PR #74 frontend formázási javítás
+- Készült: a frontend CI a ReceiptData `Settings.vue` fájlban jelzett formázási eltérést; a `vp check --fix` rendezte a fájlt.
+- Kipróbálva: célzott `vp check` sikeres (format és lint), `git diff --check` sikeres.
+- Következő: a javítást PR #74-re pusholni és a friss frontend eredményt megvárni.
+
 ### 2026-12-03, Codex, PR #74 Pint formázási javítás
 - Készült: a CI lint két érintett ReceiptData PHP-fájlban Pint stíluseltérést talált; a projekt Pintje célzottan formázta a fájlokat.
 - Kipróbálva: `vendor/bin/pint` a két érintett fájlon sikeres; `git diff --check` sikeres.
