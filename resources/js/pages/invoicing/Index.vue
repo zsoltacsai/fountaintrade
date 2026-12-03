@@ -63,6 +63,8 @@ const props = defineProps<{
     invoices: Invoice[];
     canManage: boolean;
     billingoSettingsUrl: string | null;
+    navIncomingSettingsUrl: string | null;
+    receiptDataSettingsUrl: string | null;
 }>();
 
 const { t } = useI18n();
@@ -386,6 +388,22 @@ const reconcileInvoice = (invoice: Invoice): void => {
             class="w-fit text-sm text-primary underline-offset-4 hover:underline"
         >
             {{ t('invoicing-billingo::billingo.nav') }}
+        </a>
+
+        <a
+            v-if="canManage && navIncomingSettingsUrl"
+            :href="navIncomingSettingsUrl"
+            class="w-fit text-sm text-primary underline-offset-4 hover:underline"
+        >
+            {{ t('invoicing-nav-incoming::nav.settings_link') }}
+        </a>
+
+        <a
+            v-if="canManage && receiptDataSettingsUrl"
+            :href="receiptDataSettingsUrl"
+            class="w-fit text-sm text-primary underline-offset-4 hover:underline"
+        >
+            {{ t('receipt-data::receipt.nav') }}
         </a>
 
         <form

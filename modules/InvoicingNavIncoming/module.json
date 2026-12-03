@@ -1,0 +1,15 @@
+{
+    "name": "invoicing-nav-incoming",
+    "version": "2.0.0",
+    "description": "NAV Online Invoice incoming integration setup and sandbox connectivity.",
+    "requires": {
+        "core": "^2.0",
+        "invoicing": "^2.0"
+    },
+    "provides": [],
+    "permissions": [],
+    "plans": [],
+    "providers": [
+        "FountainTrade\\InvoicingNavIncoming\\Providers\\InvoicingNavIncomingServiceProvider"
+    ]
+}

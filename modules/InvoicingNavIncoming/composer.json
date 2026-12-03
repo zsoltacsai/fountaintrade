@@ -1,0 +1,17 @@
+{
+    "name": "fountaintrade/module-invoicing-nav-incoming",
+    "description": "Tenant-scoped NAV technical user settings and Online Invoice sandbox connectivity.",
+    "type": "library",
+    "version": "2.0.0",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.5",
+        "fountaintrade/module-core": "^2.0",
+        "fountaintrade/module-invoicing": "^2.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "FountainTrade\\InvoicingNavIncoming\\": "src/"
+        }
+    }
+}

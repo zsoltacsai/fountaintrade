@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Invoicing\Models;
+
+use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property array<string, string> $credentials
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
+ */
+#[Fillable(['credentials'])]
+#[Hidden(['credentials'])]
+final class NavTechnicalUserSetting extends Model
+{
+    use BelongsToTenant;
+
+    protected $table = 'invoicing_nav_technical_user_settings';
+
+    protected function casts(): array
+    {
+        return ['credentials' => 'encrypted:array'];
+    }
+}

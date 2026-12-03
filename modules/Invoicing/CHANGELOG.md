@@ -2,6 +2,8 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A tenant NAV technikai hitelesítőadatai a NAV Incoming és a külön HU-only ReceiptData modul számára közös, titkosított Invoicing-szerződésből érhetők el; nem kerülnek vissza API-válaszba.
+- Az Invoicing oldalon a NAV Incoming és ReceiptData beállítási hivatkozás csak magyar bérlőnek jelenik meg.
 - Valós RustFS/S3 integrációs teszt került be a privát PDF-láthatóságra, a hitelesített letöltési útvonalra és a tenantok közötti hozzáférés-tiltásra; a futtatás CI-re vár.
 - A Számlázz bizonytalan művelet-egyeztetése a hivatalos XML válaszból ellenőrzi a dokumentumtípust és a keltezést; hibás dátum vagy eltérő típus esetén bizonytalan marad.
 - A provider eredmény opcionális, ténylegesen visszaadott számladátuma a szinkron és aszinkron kiállítás lezárásakor rögzül; uncertain eredmény nem változtatja meg a dátumot.

@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Invoicing\Contracts;
+
+use JsonSerializable;
+use LogicException;
+use SensitiveParameter;
+
+final readonly class NavTechnicalUserCredentials implements JsonSerializable
+{
+    /**
+     * @param  array<string, string>  $values
+     */
+    public function __construct(#[SensitiveParameter] private array $values) {}
+
+    public function secret(string $name): ?string
+    {
+        return $this->values[$name] ?? null;
+    }
+
+    public function configured(): bool
+    {
+        foreach (['login', 'password', 'tax_number', 'signing_key', 'exchange_key'] as $name) {
+            if (($this->values[$name] ?? '') === '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function jsonSerialize(): array
+    {
+        return ['configured' => $this->configured()];
+    }
+
+    public function __debugInfo(): array
+    {
+        return ['configured' => $this->configured()];
+    }
+
+    public function __serialize(): array
+    {
+        throw new LogicException('NAV technical user credentials cannot be serialized.');
+    }
+}

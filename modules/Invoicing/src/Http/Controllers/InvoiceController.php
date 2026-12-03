@@ -93,11 +93,20 @@ final readonly class InvoiceController
             return response()->json($payload);
         }
 
+        $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
+        $tenant = $tenantId > 0 ? $this->tenants->find($tenantId) : null;
+
         return Inertia::render('invoicing/Index', [
             ...$payload,
             'canManage' => Gate::allows('invoicing.invoices.manage'),
             'billingoSettingsUrl' => Route::has('invoicing.billingo.settings')
                 ? route('invoicing.billingo.settings')
+                : null,
+            'navIncomingSettingsUrl' => $tenant?->summary->countryCode === 'HU' && Route::has('invoicing.nav-incoming.settings')
+                ? route('invoicing.nav-incoming.settings')
+                : null,
+            'receiptDataSettingsUrl' => $tenant?->summary->countryCode === 'HU' && Route::has('receipt-data.settings')
+                ? route('receipt-data.settings')
                 : null,
         ]);
     }

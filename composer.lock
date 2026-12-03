@@ -4,7 +4,7 @@
                     "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
                     "This file is @generated automatically"
                 ],
-    "content-hash": "45a1810f1626df3d0d15bea25a1e60dc",
+    "content-hash": "e67674190c2854bd68eb47275ffc5623",
     "packages":  [
                      {
                          "name":  "aws/aws-crt-php",
@@ -1127,9 +1127,10 @@
                          "dist":  {
                                       "type":  "path",
                                       "url":  "modules/InvoicingBillingo",
-                                      "reference":  "439b58faacb944c5188a9b13bc235127e1d81238"
+                                      "reference":  "ebe3f00e983bd16acf37faa699b9242722be39eb"
                                   },
                          "require":  {
+                                         "fountaintrade/module-core":  "^2.0",
                                          "fountaintrade/module-invoicing":  "^2.0",
                                          "php":  "^8.5"
                                      },
@@ -8746,14 +8747,43 @@
                          "published-time":  "2026-11-15T13:41:42+00:00"
                      },
                      {
+                         "name":  "fountaintrade/module-invoicing-nav-incoming",
+                         "version":  "2.0.0",
+                         "dist":  {
+                                      "type":  "path",
+                                      "url":  "modules/InvoicingNavIncoming",
+                                      "reference":  "a6face6bdf607daea8564b2d8d87d7c07a206e25"
+                                  },
+                         "require":  {
+                                         "fountaintrade/module-core":  "^2.0",
+                                         "fountaintrade/module-invoicing":  "^2.0",
+                                         "php":  "^8.5"
+                                     },
+                         "type":  "library",
+                         "autoload":  {
+                                          "psr-4":  {
+                                                           "FountainTrade\\InvoicingNavIncoming\\":  "src/"
+                                                       }
+                                      },
+                         "license":  [
+                                             "proprietary"
+                                         ],
+                         "description":  "Tenant-scoped NAV technical user settings and Online Invoice sandbox connectivity.",
+                         "transport-options":  {
+                                              "symlink":  true,
+                                              "relative":  true
+                                          }
+                     },
+                     {
                          "name":  "fountaintrade/module-invoicing-szamlazz",
                          "version":  "2.0.0",
                          "dist":  {
                                       "type":  "path",
                                       "url":  "modules/InvoicingSzamlazz",
-                                      "reference":  "9ca9761eee9b3d58dfc879857efda2e30b97feae"
+                                      "reference":  "3710e77ea5f0d252129fa150e265e0a74406be8b"
                                   },
                          "require":  {
+                                         "fountaintrade/module-invoicing":  "^2.0",
                                          "php":  "^8.5"
                                      },
                          "type":  "library",
@@ -8766,6 +8796,35 @@
                                          "proprietary"
                                      ],
                          "description":  "Számlázz.hu Agent provider adapter for FountainTrade Invoicing.",
+                         "transport-options":  {
+                                                   "symlink":  true,
+                                                   "relative":  true
+                                               }
+                     },
+                     {
+                         "name":  "fountaintrade/module-receipt-data",
+                         "version":  "2.0.0",
+                         "dist":  {
+                                      "type":  "path",
+                                      "url":  "modules/ReceiptData",
+                                      "reference":  "5ba043f0d0309a4880df07da5b79a8e04eafcd1a"
+                                  },
+                         "require":  {
+                                         "fountaintrade/module-core":  "^2.0",
+                                         "fountaintrade/module-invoicing":  "^2.0",
+                                         "fountaintrade/module-pos":  "^2.0",
+                                         "php":  "^8.5"
+                                     },
+                         "type":  "library",
+                         "autoload":  {
+                                          "psr-4":  {
+                                                        "FountainTrade\\ReceiptData\\":  "src/"
+                                                    }
+                                      },
+                         "license":  [
+                                         "proprietary"
+                                     ],
+                         "description":  "Hungarian NAV eNyugta receipt data reporting integration.",
                          "transport-options":  {
                                                    "symlink":  true,
                                                    "relative":  true

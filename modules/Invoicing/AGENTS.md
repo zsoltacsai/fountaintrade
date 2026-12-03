@@ -1,3 +1,8 @@
+### 2026-12-03, Codex, NAV hitelesítőadat-megosztás és HU eNyugta
+- Készült: az Invoicing titkos, bérlői NAV technikai hozzáférését a NAV Incoming és külön `ReceiptData` modul használja; az Invoicing oldal csak HU bérlőnek mutatja a beállítási hivatkozásokat. Az eNyugta külön mérföldkő, nem a NAV Online Számla része.
+- Kipróbálva: ebben a szakaszban automatikus kódellenőrzés és PHPUnit még nincs; külső NAV-hívás nem történt.
+- Következő: az eNyugta NAV-kategória, sorszám és módosító-bizonylat megfeleltetése; küldés marad tiltva, amíg ezek és az idempotens egyeztetés nincsenek igazolva.
+
 ### 2026-12-02, Codex, Billingo ág main-szinkron a #61 merge után
 - Készült: a PR #67 tiszta worktree-jébe beolvasztottam az aktuális `origin/main` (`2d33e4f`) változásait, köztük a már merge-elt #61 Számlázz adaptert. A kézi ütközés a közös átadási naplóban és Invoicing `AGENTS.md`-ben volt; mindkét ág bejegyzéseit megtartottam. Az importált hivatalos XSD fixture-ökből eltávolítottam a záró whitespace-t.
 - Kipróbálva: a merge-elt fájlokra `git diff --cached --check` sikeres. A #61 GitHub CI-ja 7/7, a #67 korábbi SHA-jának CI-ja 7/7 zöld; a #67 új main-szinkron utáni GitHub CI még szükséges. A lokális #67 CI a merge közben indult, ezért nem tekintem az új állapot teljes ellenőrzésének.

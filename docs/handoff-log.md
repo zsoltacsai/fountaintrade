@@ -1,3 +1,9 @@
+### 2026-12-03, Codex, NAV eNyugta külön HU mérföldkő
+- Döntés: a NAV eNyugta a számlázástól különálló 5a mérföldkő, csak magyar (`countryCode=HU`) bérlőknek látható; minden végpont szerveroldalon is ellenőrzi az országot. Az eNyugta nem azonos a NAV Online Számlával.
+- Készült: külön `ReceiptData` modul és sandbox hitelesítés; a Beállítások oldalon dátumra szűrhető napi HUF eladás/visszáru előnézet ÁFA-mértékenként. Az előnézet nem küld NAV-adatot, nem tekinti a POS belső ID-t NAV nyugtasorszámnak, és feltünteti a beküldést blokkoló hiányokat. A terv külön mérföldkővel, HU-korláttal és fokozatos beküldési kapukkal frissítve.
+- Kipróbálva: kódellenőrzés és tesztek még nem futottak; NAV-hívás nem történt.
+- Következő: a NAV eNyugta specifikáció alapján a regisztrációs és VAT-katalógus lekérést, POS nyugtasorszám/modifikáció azonosítókat, majd a sandboxos napi payloadot és egyeztetést befejezni, minden lépésben HU-only jogosultsággal.
+
 ### 2026-12-03, Codex, PR #73 Pint lint javítás
 - Készült: a lint 2 Pint-hibát jelzett a `BillingoConfigurationCatalog.php` és `BillingoInvoiceProviderTest.php` fájlban. Helyben Pinttel javítva a PHPDoc igazítás és a metódus kapcsos zárójel-formátuma; a Billingo kiállítási kapu változatlanul fail-closed.
 - Kipróbálva: Pint `--test` mindkét PHP-fájlon sikeres; `php -l` mindkettőn és `git diff --check` sikeres. A helyi `composer install` függőségeket telepített, de az `artisan package:discover` post-autoload hook a projekt production konfigurációjában `SESSION_SECURE_COOKIE must be true` miatt hibázott. PHPUnit és teljes CI nem futott.
