@@ -1,5 +1,10 @@
 # InvoicingSzamlazz modul
 
+### 2026-12-02, Codex, Számlázz issue preflight
+- Készült: a provider implementálja az `InvoiceProviderPreflight` szerződést; csak teljes normál piszkozat, magyar eladó-snapshot, Agent-kulcs és mapperrel előállítható mezők esetén jelez helyi készültséget. A `issue()` és az operation capability fail-closed maradt.
+- Kipróbálva: PHP 8.6.0 `php -l` az adapteren és teszten, `git diff --check` sikeres. PHPUnit/Pint/Larastan nem futott, mert a Docker socket nem érhető el; a GitHub CI még nem futott.
+- Következő: a provider-fiók eladói adatok egyezését és jogi megfelelést tesztfiókban tisztázni; csak ez után engedélyezni a capability-ket.
+
 ### 2026-12-02, Codex, #61 Pint CI-jelzések javítása
 - Készült: a CI 828 PHP-fájl ellenőrzése során jelzett mapper-konstruktor `braces_position` és a teszt `not_operator_with_successor_space` formázása javítva.
 - Kipróbálva: `php -l` és `git diff --check` a módosított fájlokon; Pint és teljes CI a következő GitHub-futásban ellenőrzendő.
@@ -49,11 +54,11 @@
 
 ## Cél és állapot
 
-Külön adaptermodul a Számlázz.hu Agent XML API-hoz. A modul az `invoice-provider` képességet biztosítja, de a választható provider-regisztráció a számlázási szerződés bővítéséig ki van kapcsolva.
+Külön adaptermodul a Számlázz.hu Agent XML API-hoz. A DTO- és mapper-szerződés lefedi a jelenlegi normál HU számlakérés mezőit, és az adapter helyi preflightot végez. A provider-választás és a kiállítási/módosítási/sztornó capability továbbra is ki van kapcsolva.
 
 ## Contract gap
 
-A jelenlegi Invoicing DTO nem tartalmaz teljesítési dátumot, vevői címrészeket, mennyiségi egységet, számlanyelvet, teljesítési/pénzügyi adatokat és azonosítható provider-specifikus áfakódot. A kötelező Agent XML mezők hiányában az issue, MODIFY és STORNO kérések `UnsupportedInvoiceData` kivétellel, hálózati hívás nélkül leállnak. Ezeket az adatokat az Architectnek kell a Core szerződésben rögzítenie; az adapter nem gyárt alapértéket.
+A nyitott blokk a Számlázz Agent-fiók kibocsátó-adatainak és a Core seller snapshot egyezésének bizonyítása: az issue XML az Agent-fiók seller adataira támaszkodik, az `elado` szakasz csak bankszámlaadatot küld. A helyi preflight nem tud hálózati fiókadatot lekérdezni, ezért a kapott snapshot teljességét ellenőrzi, de a szolgáltatói fiókkal való egyezést nem igazolja. A kiállítás csak a tesztfiókos szerződés és a jogi számlatartalom ellenőrzése után nyitható meg.
 
 ## Napló
 

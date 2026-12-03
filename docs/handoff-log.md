@@ -1,3 +1,12 @@
+### 2026-12-03, Codex, Invoicing PR CI és merge-konfliktus
+- Készült: a #69 docs PR 7/7 ellenőrzéssel, benne kötelező `CI Gate`, beolvasztva. A #70 Számlázz preflight PR eredeti commitja szintén 7/7 CI-t kapott, de a #69 merge után a merge konfliktusba futott a közös átadási naplóban; a #69 és #70 bejegyzéseinek megtartásával feloldottam.
+- Kipróbálva: `git diff --check` sikeres a konfliktusfeloldás után. A feloldás új commitja és CI-ja még nincs kész.
+- Következő: a #70 merge-commitot pusholni, új CI Gate-t megvárni, majd zöld esetén beolvasztani. Az issue capability továbbra is fail-closed; tesztfiókos és jogi/adatmező-igazolás még kell.
+
+### 2026-12-02, Codex, Számlázz helyi preflight
+- Készült: a Számlázz adapter implementálja az `InvoiceProviderPreflight` szerződést; a hálózat nélküli kapu csak teljes normál piszkozatnál, megfelelő HU seller snapshotnál, Agent-kulcsnál és mapper-validációnál jelez készültséget. A kiállítási `issue()` és az operation capability változatlanul fail-closed. A #61 és #67 CI-je a felhasználó jelzése, valamint a GitHub-ellenőrzés szerint 7/7 zöld.
+- Kipróbálva: PHP 8.6.0 `php -l` az adapteren és teszten, `git diff --check` sikeres. A worktree setup a `composer install` lépés előtt Docker socket jogosultsághiány miatt megállt; Pint, Larastan, PHPUnit és teljes CI nem futott helyben. Élő szolgáltatói API-hívás nem történt.
+- Következő: PR GitHub CI-ja; tesztfiókban a provider-fiók eladóadataival egyezés, számladátum és jogi kötelezőmezők igazolása, mielőtt bármilyen issue capability engedélyezve lenne.
 ### 2026-12-02, Codex, Invoicing adapter státusz pontosítása
 - Készült: a #61 és #67 PR-ről kapott jelzés szerint mindkét CI zöld; a #69 kézi ellenőrzése során pontosítottam a Billingo és a Számlázz adapter preflight-készültségét a központi és modulnaplóban. Billingónál létezik helyi preflight, Számlázznál még nincs; mindkét issuance fail-closed.
 - Kipróbálva: `git diff --check` sikeres. A #69 saját CI-ja a módosítás előtt még függőben volt; a docs-only módosítás új ellenőrzése szükséges. Provider API-t nem hívtam.

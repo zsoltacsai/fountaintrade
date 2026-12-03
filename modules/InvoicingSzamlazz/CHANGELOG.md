@@ -2,6 +2,8 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A Számlázz adapter hálózat nélküli preflighttal ellenőrzi a normál piszkozat, Agent-kulcs, magyar eladó-pillanatkép és számlamezők helyi teljességét; a kiállítási capability továbbra is le van tiltva.
+- A közvetlen kiállítás blokkoló oka az adapterben az eladófiók egyezésének és a jogi számlázási szerződésnek a hiányzó igazolására frissítve; a PHP 8.5 CI és az XSD fixture már teljesült.
 - A Számlázz XML-mapper Pint-formázása egységesítve a PHP 8.5 CI szabályaival.
 - A #61 lint eredményében jelzett `braces_position` és `not_operator_with_successor_space` Pint-szabályok igazítva.
 

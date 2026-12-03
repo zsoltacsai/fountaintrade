@@ -9,6 +9,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderPreflight;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
@@ -17,7 +18,7 @@ use FountainTrade\InvoicingSzamlazz\Services\AgentClient;
 use FountainTrade\InvoicingSzamlazz\Services\AgentXmlMapper;
 use RuntimeException;
 
-final readonly class SzamlazzInvoiceProvider implements InvoiceProvider
+final readonly class SzamlazzInvoiceProvider implements InvoiceProvider, InvoiceProviderPreflight
 {
     public function __construct(private AgentClient $client, private AgentXmlMapper $mapper) {}
 
@@ -38,7 +39,52 @@ final readonly class SzamlazzInvoiceProvider implements InvoiceProvider
 
     public function issue(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
-        throw new UnsupportedInvoiceData('provider_issue_disabled_until_ci_and_xsd_fixture_pass');
+        throw new UnsupportedInvoiceData('provider_issue_disabled_until_account_seller_and_legal_contract_are_verified');
+    }
+
+    public function isLocallyReady(
+        InvoiceData $invoice,
+        InvoiceOperation $operation,
+        ?InvoiceData $original,
+        InvoiceProviderCredentials $credentials,
+    ): bool {
+        $seller = $invoice->seller;
+
+        if (
+            $operation !== InvoiceOperation::Issue
+            || $original !== null
+            || $invoice->status !== InvoiceStatus::Draft
+            || $invoice->type !== InvoiceType::Normal
+            || ($invoice->providerCode !== null && $invoice->providerCode !== $this->code())
+            || $credentials->providerCode !== $this->code()
+            || $seller === null
+            || $invoice->invoiceDate === null
+            || trim($seller->legalName) === ''
+            || $seller->countryCode !== 'HU'
+            || $seller->taxNumber === null
+            || trim($seller->taxNumber) === ''
+            || trim($seller->postalCode) === ''
+            || trim($seller->city) === ''
+            || trim($seller->streetName) === ''
+            || $seller->streetType === null
+            || trim($seller->streetType) === ''
+            || $seller->houseNumber === null
+            || trim($seller->houseNumber) === ''
+        ) {
+            return false;
+        }
+
+        try {
+            if (($credentials->secret('agent_key') ?? '') === '') {
+                return false;
+            }
+
+            $this->mapper->assertIssueable($invoice);
+
+            return true;
+        } catch (UnsupportedInvoiceData|RuntimeException) {
+            return false;
+        }
     }
 
     public function enqueue(InvoiceData $invoice, InvoiceOperation $operation, string $operationKey): void
