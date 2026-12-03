@@ -65,7 +65,7 @@ abstract class TestCase extends BaseTestCase
     {
         $kernel = $this->app->make(Kernel::class);
 
-        foreach ([['migrate:fresh', []], ['ft:migrate', ['--contract' => true, '--all' => true]], ['ft:reference:seed', []], ['ft:permissions:sync', []], ['ft:plans:seed', []]] as [$command, $parameters]) {
+        foreach ([['migrate:fresh', []], ['ft:migrate', ['--contract' => true, '--all' => true]], ['ft:permissions:sync', []], ['ft:plans:seed', []]] as [$command, $parameters]) {
             if ($kernel->call($command, $parameters) !== 0) {
                 throw new RuntimeException("{$command} failed while preparing the test schema: ".$kernel->output());
             }

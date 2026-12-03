@@ -1,7 +1,12 @@
-### 2026-12-03, Codex, PR #74 MariaDB tesztfixture javítása
-- A `tests` CI 65 bukása azzal kezdődött, hogy a POS tesztsegéd a `core_vat_rates` táblába akart írni, mielőtt a `core_countries` táblában létrejött volna a HU országrekord. A teszt-adatbázis közös előkészítése most lefuttatja a már létező `ft:reference:seed` parancsot a sémamigrációk után. Eltávolítottam a POS-tesztből a részleges, kézzel írt Core VAT-fixture-t.
-- Kipróbálva: Pint/PHPStan és az új GitHub MariaDB tests futás még szükséges; az előző futás 1314 tesztet sikeresnek, 65-öt hibásnak jelzett ugyanezen FK miatt.
-- Következő: a javítást pusholni PR #74-re és ellenőrizni a teljes CI-t.
+### 2026-12-03, Codex, PR #74 POS teszt referenciaadat a teszttranzakcióban
+- Az előző CI után kiderült, hogy a közös induló seedingből a POS tesztek tranzakciójában nem voltak elérhetők az ÁFA-sorok: 34 eladás `VatRateNotFound` miatt 422-t adott, és az opciólista üres volt. A fixture most a közös `Tests\Concerns\SeedsCoreVatReferenceData` segédet használja, közvetlenül a POS teszt tenant létrehozása előtt; ez a hivatalos Core seederrel, a teszt tranzakciójában tölti be az ország- és ÁFA-törzset. A globális tesztindítást visszaállítottam.
+- Kipróbálva: Pint/PHPStan és új MariaDB tesztfutás még szükséges.
+- Következő: push a PR #74-re és ellenőrizni az új tests futást.
+
+### 2026-12-03, Codex, PR #74 korábbi seeding javítási kísérlet
+- A közös `tests/TestCase` előkészítéséhez hozzáadott referenciaadat-seeding nem tette elérhetővé a Core ÁFA-törzset a POS teszttranzakcióiban; ezért ezt a megoldást elvetettem. A helyes javítás a következő bejegyzésben szerepel.
+- Kipróbálva: a CI 1345 tesztet sikeresnek, 34-et hibásnak jelzett; a POS oldali eladás 422-t adott, a VAT-opciólista üres volt.
+- Következő: a POS fixture seeding a teszt tranzakciójába kerüljön.
 
 ### 2026-12-03, Codex, POS Core ÁFA-azonosító az eNyugta előkészítéséhez
 - Készült: a POS többé nem fogad el szabadon megadott százalékot: a kiválasztott rate code-ot a szerver a bérlő országának Core ÁFA-törzséből oldja fel, és a Core `VatRateResolver` által visszaadott kulccsal számít. Az eladási és visszárú sorok a rate code-ot és canonical `VatTreatment`-et is megőrzik. A régi sorok értékei null-ok maradnak; nincs százalékból visszakövetkeztetett kategória. Ez az adatmodell még nem aktivál NAV beküldést.
