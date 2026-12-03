@@ -29,9 +29,13 @@ const save = (): void => {
 };
 
 const testConnection = (): void => {
-    router.post('/app/invoicing/nav-incoming/settings/test-connection', {}, {
-        preserveScroll: true,
-    });
+    router.post(
+        '/app/invoicing/nav-incoming/settings/test-connection',
+        {},
+        {
+            preserveScroll: true,
+        },
+    );
 };
 </script>
 
@@ -45,11 +49,13 @@ const testConnection = (): void => {
         />
 
         <section class="grid gap-3 rounded-lg border border-border p-4">
-            <h3 class="font-medium">{{ t('invoicing-nav-incoming::nav.sandbox_title') }}</h3>
+            <h3 class="font-medium">
+                {{ t('invoicing-nav-incoming::nav.sandbox_title') }}
+            </h3>
             <p class="text-sm text-muted-foreground">
                 {{ t('invoicing-nav-incoming::nav.sandbox_description') }}
             </p>
-            <code class="break-all text-xs">{{ sandboxUrl }}</code>
+            <code class="text-xs break-all">{{ sandboxUrl }}</code>
             <p class="text-sm">
                 {{
                     t(
@@ -69,34 +75,67 @@ const testConnection = (): void => {
             </Button>
         </section>
 
-        <form class="grid gap-5 rounded-lg border border-border p-4" @submit.prevent="save">
+        <form
+            class="grid gap-5 rounded-lg border border-border p-4"
+            @submit.prevent="save"
+        >
             <div class="grid gap-2">
-                <Label for="nav-login">{{ t('invoicing-nav-incoming::nav.login') }}</Label>
+                <Label for="nav-login">{{
+                    t('invoicing-nav-incoming::nav.login')
+                }}</Label>
                 <Input id="nav-login" v-model="form.login" autocomplete="off" />
                 <InputError :message="form.errors.login" />
             </div>
 
             <div class="grid gap-2">
-                <Label for="nav-tax-number">{{ t('invoicing-nav-incoming::nav.tax_number') }}</Label>
-                <Input id="nav-tax-number" v-model="form.tax_number" inputmode="numeric" autocomplete="off" />
+                <Label for="nav-tax-number">{{
+                    t('invoicing-nav-incoming::nav.tax_number')
+                }}</Label>
+                <Input
+                    id="nav-tax-number"
+                    v-model="form.tax_number"
+                    inputmode="numeric"
+                    autocomplete="off"
+                />
                 <InputError :message="form.errors.tax_number" />
             </div>
 
             <div class="grid gap-2">
-                <Label for="nav-password">{{ t('invoicing-nav-incoming::nav.password') }}</Label>
-                <Input id="nav-password" v-model="form.password" type="password" autocomplete="new-password" />
+                <Label for="nav-password">{{
+                    t('invoicing-nav-incoming::nav.password')
+                }}</Label>
+                <Input
+                    id="nav-password"
+                    v-model="form.password"
+                    type="password"
+                    autocomplete="new-password"
+                />
                 <InputError :message="form.errors.password" />
             </div>
 
             <div class="grid gap-2">
-                <Label for="nav-signing-key">{{ t('invoicing-nav-incoming::nav.signing_key') }}</Label>
-                <Input id="nav-signing-key" v-model="form.signing_key" type="password" autocomplete="new-password" />
+                <Label for="nav-signing-key">{{
+                    t('invoicing-nav-incoming::nav.signing_key')
+                }}</Label>
+                <Input
+                    id="nav-signing-key"
+                    v-model="form.signing_key"
+                    type="password"
+                    autocomplete="new-password"
+                />
                 <InputError :message="form.errors.signing_key" />
             </div>
 
             <div class="grid gap-2">
-                <Label for="nav-exchange-key">{{ t('invoicing-nav-incoming::nav.exchange_key') }}</Label>
-                <Input id="nav-exchange-key" v-model="form.exchange_key" type="password" autocomplete="new-password" />
+                <Label for="nav-exchange-key">{{
+                    t('invoicing-nav-incoming::nav.exchange_key')
+                }}</Label>
+                <Input
+                    id="nav-exchange-key"
+                    v-model="form.exchange_key"
+                    type="password"
+                    autocomplete="new-password"
+                />
                 <InputError :message="form.errors.exchange_key" />
             </div>
 
