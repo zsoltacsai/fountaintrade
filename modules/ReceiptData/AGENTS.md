@@ -1,3 +1,8 @@
+### 2026-12-03, Codex, Pint javítás
+- A PR lint két ReceiptData PHP-fájl formázási eltérését jelezte; célzott Pint futás mindkettőt javította.
+- Kipróbálva: célzott Pint és `git diff --check` sikeres.
+- Következő: push utáni lint/static CI ellenőrzése.
+
 ### 2026-12-03, Codex, Collection lista shape javítás
 - A CI szerint a `values()->all()` nem garantált PHPStan-listatípus; a visszatérő tömb `array_values()`-szal normalizálódik.
 - Kipróbálva: CI static log diagnosztika és `git diff --check`; helyi teszt/static futás nem történt.

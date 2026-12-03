@@ -154,11 +154,9 @@ final readonly class ReceiptDataSettingsController
             'nav_valid_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:nav_valid_from'],
         ]);
         /** @var array{vat_rate_code: string, nav_category_name: string, nav_valid_from: string, nav_valid_to?: ?string} $validated */
-
         $credentials = $this->credentials->credentials();
         $categories = $credentials === null ? null : $this->referenceData->vatCategories($credentials);
-        $category = $categories === null ? null : collect($categories)->first(static fn (array $candidate): bool =>
-            $candidate['name'] === $validated['nav_category_name']
+        $category = $categories === null ? null : collect($categories)->first(static fn (array $candidate): bool => $candidate['name'] === $validated['nav_category_name']
             && $candidate['valid_from'] === $validated['nav_valid_from']
             && $candidate['valid_to'] === ($validated['nav_valid_to'] ?? null));
         $rate = $this->vatRates->find('HU', $validated['vat_rate_code'], now('Europe/Budapest'));

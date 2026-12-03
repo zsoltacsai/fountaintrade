@@ -1,3 +1,8 @@
+### 2026-12-03, Codex, PR #74 Pint formázási javítás
+- Készült: a CI lint két érintett ReceiptData PHP-fájlban Pint stíluseltérést talált; a projekt Pintje célzottan formázta a fájlokat.
+- Kipróbálva: `vendor/bin/pint` a két érintett fájlon sikeres; `git diff --check` sikeres.
+- Következő: a javítást PR #74-re pusholni, majd a friss lint/static eredményt megvárni.
+
 ### 2026-12-03, Codex, PR #74 list shape PHPStan javítás
 - Készült: a javított CI megerősítette a két másik static hiba eltűnését, de a Laravel Collection `values()->all()` PHPStan szerint továbbra sem garantál listát. Az eredmény most `array_values()`-szal normalizálódik.
 - Kipróbálva: CI static log igazolta az egy megmaradt hibát; `git diff --check` sikeres. Helyi PHPStan és tesztek nem futottak.

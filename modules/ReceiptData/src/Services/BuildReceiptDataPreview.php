@@ -9,9 +9,9 @@ use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Pos\Contracts\ReturnDirectory;
+use FountainTrade\Pos\Contracts\SaleDirectory;
 use FountainTrade\Pos\Contracts\SaleLineData;
 use FountainTrade\Pos\Contracts\SaleReturnLineData;
-use FountainTrade\Pos\Contracts\SaleDirectory;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataPreview;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataPreviewUnavailable;
 
