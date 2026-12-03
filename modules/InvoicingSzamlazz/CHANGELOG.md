@@ -2,6 +2,10 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A Számlázz.hu Agent tenant-beállítás kötelező `invoice_prefix` mezőt kapott; az adapter az `A` tesztfiók-előtagot küldi a számla-XML-ben, és a konfigurációs preflight ellenőrzi a legfeljebb öt nagybetűből vagy számból álló formátumot. Az első kézi tesztsegéd nem fájlként küldte az XML-t, ezért az Agent 53-as hibával elutasította; a segéd kijavítása után a teszt sikerült.
+- A tesztfiókban kiállított `A-2026-2` bizonylat operation key alapján visszakereshető volt (`teszt=true`, `SZ`, 2026-12-03, 1000/270/1270 HUF); a PDF-lekérés 19 882 bájtos PDF-et adott. A kiállítási válasz önmagában nem tartalmazta a számlaszámot.
+- A tesztfiók igazolta a számlázási és PDF útvonalat, de a provider issue és kiválasztás továbbra is fail-closed: a tesztben használt seller snapshot nem a tenant tényleges kibocsátóadata volt, és jogi megfelelőségi ellenőrzés még nincs.
+
 - A Számlázz adapter hálózat nélküli preflighttal ellenőrzi a normál piszkozat, Agent-kulcs, magyar eladó-pillanatkép és számlamezők helyi teljességét; a kiállítási capability továbbra is le van tiltva.
 - A közvetlen kiállítás blokkoló oka az adapterben az eladófiók egyezésének és a jogi számlázási szerződésnek a hiányzó igazolására frissítve; a PHP 8.5 CI és az XSD fixture már teljesült.
 - A Számlázz XML-mapper Pint-formázása egységesítve a PHP 8.5 CI szabályaival.

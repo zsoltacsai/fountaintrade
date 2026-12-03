@@ -1,3 +1,9 @@
+### 2026-12-03, Codex, Számlázz.hu Agent teszt és számlaszám-előtag
+- Készült: a Számlázz adapter tenant-konfigurációja kötelező `invoice_prefix` mezőt kapott; a mapper `<szamlaszamElotag>`-ot küld, a preflight csak 1–5 nagybetű/szám értéket fogad el. Teszt került a HTTP 200-as providerhiba-válasz biztonságos elutasítására.
+- Kipróbálva: Pint és `git diff --check` sikeres; PHP 8.6.0 syntax lint sikeres; célzott PHPUnit 18/18 teszt, 68 assertion. A kiállítási XML hivatalos helyi XSD-validálása sikeres. A Számlázz tesztfiókban `A` előtaggal `A-2026-2` mintaszámla jött létre; operation key alapján egyeztetve `teszt=true`, típus `SZ`, dátum `2026-12-03`, összegek 1000/270/1270 HUF; PDF-lekérés 19 882 bájtot adott. Nem volt e-mail-cím megadva. A teljes Docker CI nem futott. Az első közvetlen tesztsegéd string mezőként küldte az XML-t, ezért az Agent 53-as hibát adott; a helyes fájl-multipart küldésre javítva a teszt sikerült.
+- Korlát: a teszt XML seller snapshotja helykitöltő volt; a tényleges fiók kibocsátóadatait nem vetettem össze a tenant snapshot-tal, ezért a provider issue/választás/módosítás/sztornó továbbra is fail-closed. A korábbi téves éles kulccsal létrejött számlát nem érintettem. A tesztkulcsot és minden ideiglenes fájlt eltávolítottam.
+- Következő: a tesztfiók seller adatait tenant snapshothoz illeszteni, a magyar jogi számlatartalmat ellenőrizni, majd teljes PHP 8.5 CI után újraértékelni a Számlázz kiállítás engedélyezését. Billingo későbbi mérföldkő.
+
 ### 2026-12-03, Codex, PR #71 Pint javítás
 - Készült: a CI Pint ellenőrzése egyetlen hibát jelzett az S3 PDF-integrációs tesztben; az importok rendezésével és a teljes típusnév rövidítésével javítottam.
 - Kipróbálva: Pint 1.32.3 `--test` az érintett fájlon sikeres. Teljes CI és S3/PHPUnit futtatás nem történt ebben a javításban.

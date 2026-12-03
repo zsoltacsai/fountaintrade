@@ -46,16 +46,20 @@ final class AgentXmlMapper
         return $document->saveXML() ?: throw new UnsupportedInvoiceData('xml_encoding');
     }
 
-    public function mapIssue(InvoiceData $invoice, string $operationKey, string $agentKey): string
+    public function mapIssue(InvoiceData $invoice, string $operationKey, string $agentKey, string $invoicePrefix): string
     {
         $this->assertIssueable($invoice);
+        $invoicePrefix = strtoupper(trim($invoicePrefix));
+        if (preg_match('/^[A-Z0-9]{1,5}$/', $invoicePrefix) !== 1) {
+            throw new UnsupportedInvoiceData('invoice_prefix');
+        }
         $seller = $invoice->seller;
         $fields = [
             'beallitasok' => ['szamlaagentkulcs' => $agentKey, 'eszamla' => 'false', 'szamlaLetoltes' => 'false', 'szamlaKulsoAzon' => $operationKey],
             'fejlec' => [
                 'keltDatum' => ($invoice->invoiceDate ?? $invoice->fulfillmentDate)->format('Y-m-d'), 'teljesitesDatum' => $invoice->fulfillmentDate->format('Y-m-d'),
                 'fizetesiHataridoDatum' => $invoice->dueDate->format('Y-m-d'), 'fizmod' => self::paymentMethod($invoice->paymentMethod),
-                'penznem' => 'HUF', 'szamlaNyelve' => self::language($invoice->languageCode), 'megjegyzes' => $invoice->note ?? '',
+                'penznem' => 'HUF', 'szamlaNyelve' => self::language($invoice->languageCode), 'megjegyzes' => $invoice->note ?? '', 'szamlaszamElotag' => $invoicePrefix,
             ],
             'elado' => ['bank' => $seller->bankName ?? '', 'bankszamlaszam' => $seller->bankAccount ?? ''],
             'vevo' => ['nev' => $invoice->buyerName, 'orszag' => 'HU', 'irsz' => $invoice->buyerPostalCode, 'telepules' => $invoice->buyerCity, 'cim' => $invoice->buyerAddressLine, 'adoszam' => $invoice->buyerTaxNumber ?? ''],
