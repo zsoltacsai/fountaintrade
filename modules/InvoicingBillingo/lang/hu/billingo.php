@@ -10,6 +10,20 @@ return [
     'delete' => 'Törlés',
     'saved' => 'A Billingo-beállítások mentve.',
     'deleted' => 'A Billingo-mapping törölve.',
+    'catalog' => [
+        'load' => 'V3-as számlatömbök és bankszámlák betöltése',
+        'loading' => 'Betöltés…',
+        'unavailable' => 'A Billingo v3 beállításai most nem tölthetők be.',
+        'block_placeholder' => 'Válassz számlatömböt',
+        'bank_placeholder' => 'Válassz bankszámlát',
+    ],
+    'seller_verification' => [
+        'verify' => 'Kibocsátói adatok ellenőrzése',
+        'verified' => 'A Billingo kibocsátói adatok egyeznek a tenant számlázási profiljával.',
+        'pending' => 'A kibocsátói adatok ellenőrzése még nem történt meg.',
+        'unavailable' => 'A Billingo kibocsátói adatai most nem ellenőrizhetők.',
+        'mismatch' => 'A Billingo profil vagy bankszámla nem egyezik a tenant számlázási profiljával.',
+    ],
     'settings' => [
         'title' => 'Számlázási beállítások',
         'invoice_block' => 'Számlatömb azonosítója',

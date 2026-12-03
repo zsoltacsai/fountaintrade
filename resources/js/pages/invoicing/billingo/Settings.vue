@@ -3,6 +3,10 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import {
+    currentTenantSelection,
+    TENANT_SELECTION_HEADER,
+} from '@/lib/tenantSelection';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -11,6 +15,7 @@ import { useI18n } from '@/composables/useI18n';
 type Settings = {
     invoice_block_id: string | null;
     seller_bank_account_id: string | null;
+    seller_verified_at: string | null;
 } | null;
 
 type VatMapping = {
@@ -23,6 +28,16 @@ type InvoiceOption = {
     id: number;
     buyer_name: string;
     partner_id: string | null;
+};
+
+type BillingoCatalog = {
+    document_blocks: { id: number; name: string; prefix: string }[];
+    bank_accounts: {
+        id: number;
+        name: string;
+        currency: string;
+        account_hint: string;
+    }[];
 };
 
 const props = defineProps<{
@@ -49,6 +64,9 @@ const mappingForm = useForm({
     billingo_vat_code: '',
 });
 const partnerForm = useForm({ partner_id: '' });
+const catalog = ref<BillingoCatalog | null>(null);
+const catalogLoading = ref(false);
+const catalogError = ref('');
 
 watch(
     () => selectedInvoice.value?.partner_id,
@@ -68,6 +86,47 @@ const saveSettings = (): void => {
         preserveScroll: true,
         onSuccess: refreshSettings,
     });
+};
+
+const verifySeller = (): void => {
+    router.post('/app/invoicing/billingo/settings/verify-seller', {}, {
+        preserveScroll: true,
+        onSuccess: refreshSettings,
+    });
+};
+
+const loadCatalog = async (): Promise<void> => {
+    catalogLoading.value = true;
+    catalogError.value = '';
+
+    try {
+        const headers: Record<string, string> = {
+            Accept: 'application/json',
+        };
+        const tenantSelection = currentTenantSelection();
+
+        if (tenantSelection !== null) {
+            headers[TENANT_SELECTION_HEADER] = tenantSelection;
+        }
+
+        const response = await fetch('/app/invoicing/billingo/catalog', {
+            headers,
+            credentials: 'same-origin',
+        });
+        const payload = (await response.json()) as BillingoCatalog & {
+            message?: string;
+        };
+
+        if (!response.ok) {
+            throw new Error(payload.message ?? 'catalog unavailable');
+        }
+
+        catalog.value = payload;
+    } catch {
+        catalogError.value = t('invoicing-billingo::billingo.catalog.unavailable');
+    } finally {
+        catalogLoading.value = false;
+    }
 };
 
 const saveMapping = (): void => {
@@ -139,13 +198,51 @@ const deletePartner = (): void => {
             <h2 class="text-lg font-semibold sm:col-span-2">
                 {{ t('invoicing-billingo::billingo.settings.title') }}
             </h2>
+            <div class="flex flex-wrap items-center gap-3 sm:col-span-2">
+                <Button
+                    type="button"
+                    variant="outline"
+                    :disabled="catalogLoading"
+                    @click="loadCatalog"
+                >
+                    {{
+                        t(
+                            catalogLoading
+                                ? 'invoicing-billingo::billingo.catalog.loading'
+                                : 'invoicing-billingo::billingo.catalog.load',
+                        )
+                    }}
+                </Button>
+                <p v-if="catalogError" class="text-sm text-destructive">
+                    {{ catalogError }}
+                </p>
+            </div>
             <div class="grid gap-2">
                 <Label for="billingo-invoice-block">
                     {{
                         t('invoicing-billingo::billingo.settings.invoice_block')
                     }}
                 </Label>
+                <select
+                    v-if="catalog?.document_blocks.length"
+                    id="billingo-invoice-block"
+                    v-model="settingsForm.invoice_block_id"
+                    required
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                    <option value="" disabled>
+                        {{ t('invoicing-billingo::billingo.catalog.block_placeholder') }}
+                    </option>
+                    <option
+                        v-for="block in catalog.document_blocks"
+                        :key="block.id"
+                        :value="String(block.id)"
+                    >
+                        {{ block.name }}{{ block.prefix ? ` · ${block.prefix}` : '' }}
+                    </option>
+                </select>
                 <Input
+                    v-else
                     id="billingo-invoice-block"
                     v-model="settingsForm.invoice_block_id"
                     required
@@ -159,7 +256,27 @@ const deletePartner = (): void => {
                         t('invoicing-billingo::billingo.settings.bank_account')
                     }}
                 </Label>
+                <select
+                    v-if="catalog?.bank_accounts.length"
+                    id="billingo-bank-account"
+                    v-model="settingsForm.seller_bank_account_id"
+                    required
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                    <option value="" disabled>
+                        {{ t('invoicing-billingo::billingo.catalog.bank_placeholder') }}
+                    </option>
+                    <option
+                        v-for="account in catalog.bank_accounts"
+                        :key="account.id"
+                        :value="String(account.id)"
+                    >
+                        {{ account.name }} · {{ account.currency }}
+                        {{ account.account_hint ? ` · ${account.account_hint}` : '' }}
+                    </option>
+                </select>
                 <Input
+                    v-else
                     id="billingo-bank-account"
                     v-model="settingsForm.seller_bank_account_id"
                     required
@@ -176,6 +293,21 @@ const deletePartner = (): void => {
             >
                 {{ t('invoicing-billingo::billingo.save') }}
             </Button>
+            <div class="flex flex-wrap items-center gap-3 sm:col-span-2">
+                <Button
+                    type="button"
+                    variant="outline"
+                    :disabled="!settings"
+                    @click="verifySeller"
+                >
+                    {{ t('invoicing-billingo::billingo.seller_verification.verify') }}
+                </Button>
+                <p class="text-sm text-muted-foreground">
+                    {{ settings?.seller_verified_at
+                        ? t('invoicing-billingo::billingo.seller_verification.verified')
+                        : t('invoicing-billingo::billingo.seller_verification.pending') }}
+                </p>
+            </div>
         </form>
 
         <section class="grid gap-4 rounded-lg border border-border p-4">

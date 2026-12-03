@@ -179,7 +179,7 @@ final readonly class BillingoDocumentMapper
         }
 
         return [
-            'vendor_id' => $operationKey,
+            'vendor_id' => $this->mappings->vendorIdFor($invoice->tenantId, $operationKey),
             'partner_id' => (int) $partnerId,
             'block_id' => (int) $blockId,
             'bank_account_id' => (int) $bankAccountId,

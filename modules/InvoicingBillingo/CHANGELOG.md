@@ -2,11 +2,12 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- Hozzáadva a számlatömb- és bankszámla-lista betöltése a hivatalos Billingo API v3 végpontjaiból; a bankszámlaszám csak maszkolt utolsó négy karakterrel jelenik meg.
 - A provider reconciliation az issued Billingo dokumentum dátumát validálja és rögzíti; hiányzó vagy hibás dátum esetén bizonytalan állapot marad.
 - Javítva a Billingo issue provider és dokumentummapper Pint-formázása.
 - Hozzáadva regressziós teszt a Billingo issue payload tenant mappingjeire és a számladátum kitalálásának tiltására.
 - Előkészítve a normál Billingo `DocumentInsert` lokális leképezése tenant-scoped számlatömb-/bankszámla-, partner- és explicit VAT mappinggal; a provider issue útvonala fail-closed marad, külső POST nincs.
-- Hozzáadva a helyi provider preflight, amely a tenant mappingeket és a Core dátum szerinti VAT treatmentet ellenőrzi provider HTTP kérés nélkül. A kiállítás továbbra is tiltott: a Billingo `DocumentInsert` nem fogad számladátumot, a `GET /organization` pedig nem igazolja a teljes eladó-pillanatképet.
+- Hozzáadva a helyi provider preflight, amely a tenant mappingeket és a Core dátum szerinti VAT treatmentet ellenőrzi provider HTTP kérés nélkül. A kiállítás továbbra is alapból tiltott: a Billingo `DocumentInsert` nem fogad számladátumot, az eladói profilt konfigurációkor ellenőrizzük és a kiállítási dátumot a Billingo válaszából egyeztetjük.
 - A tenant contextet hordozó mapping directory, dokumentummapper és provider scoped életciklusra váltott; a modul Composer-függősége most explicit módon tartalmazza a Core csomagot.
 - A Billingo settings oldal az Inertia csomag facade-ját használja; a partner mapping API elutasítja a vevő PII és fingerprint request mezőit.
 
@@ -20,3 +21,6 @@
 - A módosító és sztornó bizonylat az eredeti számla meglévő provider-azonosítóját használja; ellenőrzi a számlaeredet/provider egyezését, és hiányzó vagy más providerhez tartozó referenciánál fail-closed.
 - Az operation key alapján megtalált dokumentum csak akkor zárja le a bizonytalan műveletet, ha a dokumentum típusa megfelel az eredeti számlának.
 - A Billingo beállítási oldal egységes Vite+ formázást kapott.
+- Hozzáadva a jogosultságvédett kibocsátói ellenőrzés: a Billingo v3 profil, kiválasztott számlatömb és bankszámla összevetése a tenant számlázási profiljával; csak HMAC-ujjlenyomat és ellenőrzési idő tárolódik.
+- Hozzáadva a v3 dokumentum-POST és operation key alapú, tenantonként rövidített `vendor_id`; a provider válasz és egyeztetett dátum ellenőrzése szigorú, az aznapi budapesti számladátum az egyetlen elfogadott.
+- A provider kiállítási képessége külön konfigurációs kapcsolóval alapértelmezetten kikapcsolt; módosítás és sztornó továbbra sem támogatott.

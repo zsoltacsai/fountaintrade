@@ -1,5 +1,21 @@
 # InvoicingBillingo modul – ügynöki leírás
 
+### 2026-12-03, Codex, Billingo seller verification és v3 issue gate
+- Készült: jogosultságvédett seller verification endpoint és UI-gomb. A tenant adatokat összeveti a v3 organization profile és a kiválasztott bankszámla adataival, ellenőrzi a számlatömböt; csak HMAC-ujjlenyomat és ellenőrzési idő kerül tárolásra. A konfiguráció megváltozásakor az igazolás törlődik, a helyi preflight ezt megköveteli.
+- Készült: JSON POST a `documents` végpontra, tenant-scoped determinisztikus 32 hex `vendor_id`, operation-key reconcile és Budapest szerinti mai számladátum-kapu. A szolgáltatói válasz dátumát ellenőrzi; a hivatalos API-specifikáció nem fogad `invoice_date` bemenetet.
+- Ellenőrizve: Billingo tesztkulccsal csak olvasó GET-ek HTTP 200-zal tértek vissza a `organization-settings/profile`, `bank-accounts`, `bank-accounts/{id}` és `document-blocks?type=invoice` útvonalakon. A szervezeti cím beágyazott objektum, a bankszámla részlet `account_number` mezőt ad; értékek nem kerültek kiírásra.
+- Kipróbálva: `git diff --check`; syntax, PHPUnit, Pint, Larastan, frontend és teljes CI nem futott. Számlát nem hoztunk létre; a `invoicing-billingo.issuance_enabled` alapból `false`, és a provider nincs regisztrálva.
+- Következő: a CI-ben ellenőrizni a provider DTO/POST és tenant verification útvonalat; a kiállítást csak a kibocsátói profil tényleges tesztfiókos egyezése és jogi mező-ellenőrzés után bekapcsolni. Billingo lezárása után a következő számlázási mérföldkő NAV.
+
+### 2026-12-03, Codex, Billingo v3 kibocsátói profil végpont
+- Készült: a hivatalos fejlesztői changelog 3.0.15.22-es bejegyzése említi a `GET /organization-settings/profile` végpontot, amely az örökölt `GET /organization` adószám-only válaszánál részletesebb profilt ad. A v3 tesztkulccsal végzett csak olvasó kérés HTTP 200-at és nevet, strukturált címet, adószámot, csoportazonosítót, EU-adószámot és vállalkozási/adózási jelzőket tartalmazó választ adott. Értékeket nem naplóztunk, számlát nem hoztunk létre. Az endpoint hiányzik a lekért SwaggerHub 3.0.15 sémából, ezért integráció előtt a hivatalos changelog és a tesztprofil élő válasza a bizonyíték.
+- Következő: a profile válasz teljes, tenant seller snapshothoz kötött validálása és v3 issuance-flow; a `DocumentInsert` továbbra sem tartalmaz `invoice_date` mezőt, ezért kiállítási dátum-szabályt kell alkalmazni, mielőtt a capability feloldható.
+
+### 2026-12-03, Codex, Billingo v3 konfigurációs katalógus
+- Készült: a hivatalos Billingo OpenAPI 3.0.15 alapján a beállítási oldal a `GET /document-blocks?type=invoice` és `GET /bank-accounts` végpontból töltheti be az elérhető v3-as azonosítókat; a listák lapozottak, a bankszámlaszám csak utolsó négy karakterrel jelenik meg. A végpont jogosultságvédett és csak a Billingo credentialt használja. A felhasználó engedélyezte a v2-t, de külön kérés nélkül nem építjük be: a hivatalos v2 dokumentáció elavultként jelöli, a v3 az ajánlott út.
+- Kipróbálva: `git diff --check` sikeres. PHPUnit, frontend check, Pint, Larastan és teljes Docker CI nem futott.
+- Következő: a konfigurációs katalógus célzott CI-ellenőrzése; a számlakiállítás továbbra is fail-closed, amíg a v3 által nem fogadott `invoice_date` és a teljes kibocsátói pillanatkép biztonságos szerződése nincs rendezve.
+
 ### 2026-12-02, Codex, Billingo reconcile provider-dátum
 - Készült: a reconcile a Billingo `Document.invoice_date` mezőt szigorúan validálja és továbbadja az Invoicing provider eredménynek; hiányzó/hibás dátumnál nem zárja Issued státuszba.
 - Kipróbálva: Pint 2 fájlon, `php -l`, célzott PHPUnit 14 teszt / 55 assertion MariaDB 12.3.3-on, célzott Larastan 0 hiba. Élő API és teljes CI nem futott.
@@ -21,7 +37,11 @@
 - Kipróbálva: a módosított PHP-fájlok `php -l` és mindkét indexelt diff `git diff --check` sikeres PHP 8.6.0-val; PHPUnit/Pint/Larastan és élő API nem futott.
 - Következő: B16 Docker CI a Billingo adapter ágon, a számladátum-korlát megoldása, majd csak utána provider dispatch engedélyezése.
 
-## Friss állapot (2026-12-02)
+## Friss állapot (2026-12-03)
+
+- A Billingo v3 `organization-settings/profile` válaszát a beállítási felületről indított, jogosultságvédett ellenőrzés egyezteti a tenant seller profillal (név, adószám, ország, irányítószám, város, cím, megadott csoport- és EU-adószám). A kiválasztott számlatömbnek és bankszámlának szerepelnie kell a v3 katalógusban, a bankszámlaszámnak egyeznie kell a tenant bankAccount/IBAN mezővel. Csak app-key HMAC és időbélyeg marad az adatbázisban; beállításváltozáskor a proof törlődik.
+- A v3 POST-útvonal és reconcile közös, tenant-szintű, 32 hex karakteres hash `vendor_id`-t használ; az operation key nincs kiküldve. A számlakiállítás csak a `Europe/Budapest` szerinti aktuális számladátummal fogadható el, a Billingo visszaadott dátumának pontosan egyeznie kell.
+- `invoicing-billingo.issuance_enabled` alapértéke `false`; módosítás/sztornó nem támogatott, a modul provider registryjébe nincs felvéve. API POST nem történt, jogi mező-ellenőrzés és teszt/CI még hátravan.
 
 - Billingo saját tenant-beállítás, partner- és explicit ÁFA-mapping táblák/modellek, tenant-scoped repository és buyer-snapshot HMAC fingerprint került a külön mapping PR-be.
 - A vevő-pillanatképből csak alkalmazáskulccsal készített, tenantonként eltérő fingerprint tárolódik; nyers vevőadatot a mapping tábla nem tárol.
@@ -49,8 +69,9 @@ Billingo API v3 integráció az Invoicing provider szerződésén keresztül. A 
 
 ## Nyitott feladatok
 
-- A provider kiállítási és módosítási adatleképezése a fenti beállítások és a releváns számlamezők validációja után kapcsolható be.
-- Valódi Billingo tesztfiókos próba nincs elvégezve.
+- A provider kiállítása csak a jogi számlatartalom és a provider konfigurációs felület CI-ellenőrzése után értékelhető újra. A `DocumentInsert` nem fogad `invoice_date` mezőt; az implementáció ezért kizárólag mai számladátumot enged, de a szolgáltatói tesztfiókos POST-minta és visszatérő mezők még nincsenek ellenőrizve.
+- A v3 tesztprofil API-kulcsával korábban csak olvasó próba történt; a kapcsolat működött, és egy letöltött PDF szövegében megjelent a `TESZT` jelölés. Új számlát ebben a körben nem hoztunk létre.
+- A beállítási oldal v3 katalógusbetöltése az API dokumentációja alapján elkészült; ellenőrző teszt és CI még nem futott.
 
 ## Átadási napló
 

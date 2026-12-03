@@ -18,6 +18,8 @@ use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingBillingo\Client\BillingoApiException;
 use FountainTrade\InvoicingBillingo\Client\BillingoClient;
 use FountainTrade\InvoicingBillingo\Services\BillingoDocumentMapper;
+use FountainTrade\InvoicingBillingo\Services\BillingoSellerProfileVerifier;
+use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
 use LogicException;
 
 final readonly class BillingoInvoiceProvider implements InvoiceProvider, InvoiceProviderPreflight
@@ -25,6 +27,8 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
     public function __construct(
         private BillingoClient $client,
         private BillingoDocumentMapper $mapper,
+        private BillingoTenantMappingDirectory $mappings,
+        private BillingoSellerProfileVerifier $sellerVerifier,
         private VatRateResolver $vatRates,
     ) {}
 
@@ -45,7 +49,84 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
 
     public function issue(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
-        throw new UnsupportedInvoiceData(['provider_issue_disabled_until_invoice_date_and_seller_snapshot_are_supported']);
+        if (! config('invoicing-billingo.issuance_enabled', false)) {
+            throw new UnsupportedInvoiceData(['issuance_disabled']);
+        }
+
+        if (
+            $invoice->status !== InvoiceStatus::Uncertain
+            || $invoice->type !== InvoiceType::Normal
+            || $invoice->providerCode !== $this->code()
+            || $invoice->seller === null
+            || $invoice->invoiceDate === null
+            || $invoice->invoiceDate->toDateString() !== CarbonImmutable::now('Europe/Budapest')->toDateString()
+        ) {
+            throw new UnsupportedInvoiceData(['invoice_date_or_state']);
+        }
+
+        $settings = $this->mappings->settings();
+
+        if ($settings === null || ! $this->sellerVerifier->matches(
+            $invoice->seller,
+            $credentials,
+            (string) $settings->invoice_block_id,
+            (string) $settings->seller_bank_account_id,
+            $settings->seller_verification_fingerprint,
+        )) {
+            throw new UnsupportedInvoiceData(['seller_profile_not_verified']);
+        }
+
+        $verification = $this->sellerVerifier->verify(
+            $invoice->seller,
+            $credentials,
+            (string) $settings->invoice_block_id,
+            (string) $settings->seller_bank_account_id,
+        );
+
+        if (! hash_equals((string) $settings->seller_verification_fingerprint, $verification)) {
+            throw new UnsupportedInvoiceData(['seller_profile_changed']);
+        }
+
+        $apiKey = $this->apiKey($credentials);
+        $vendorId = $this->mappings->vendorIdFor($invoice->tenantId, $operationKey);
+        $response = $this->client->post($apiKey, 'documents', $this->mapper->map($invoice, $operationKey));
+        $document = $response->json();
+
+        if (! is_array($document)) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'invalid_provider_response');
+        }
+
+        $id = $document['id'] ?? null;
+        $number = $document['invoice_number'] ?? null;
+        $invoiceDate = $this->parseInvoiceDate($document['invoice_date'] ?? null);
+        $returnedVendorId = $document['vendor_id'] ?? $vendorId;
+
+        if (
+            ! is_int($id)
+            || $id < 1
+            || ! is_string($number)
+            || trim($number) === ''
+            || ($document['type'] ?? null) !== 'invoice'
+            || ($document['cancelled'] ?? null) !== false
+            || ! is_string($returnedVendorId)
+            || ! hash_equals($vendorId, $returnedVendorId)
+            || $invoiceDate === null
+            || $invoiceDate->toDateString() !== $invoice->invoiceDate->toDateString()
+        ) {
+            return new InvoiceProviderResult(
+                InvoiceStatus::Uncertain,
+                is_int($id) && $id > 0 ? (string) $id : null,
+                null,
+                'provider_document_mismatch',
+            );
+        }
+
+        return new InvoiceProviderResult(
+            InvoiceStatus::Issued,
+            (string) $id,
+            trim($number),
+            invoiceDate: $invoiceDate,
+        );
     }
 
     public function enqueue(InvoiceData $invoice, InvoiceOperation $operation, string $operationKey): void
@@ -55,7 +136,7 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
 
     public function supportsOperation(InvoiceOperation $operation): bool
     {
-        return false;
+        return $operation === InvoiceOperation::Issue && config('invoicing-billingo.issuance_enabled', false);
     }
 
     public function isLocallyReady(
@@ -73,6 +154,7 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
             || $credentials->providerCode !== $this->code()
             || $invoice->seller === null
             || $invoice->invoiceDate === null
+            || $invoice->invoiceDate->toDateString() !== CarbonImmutable::now('Europe/Budapest')->toDateString()
         ) {
             return false;
         }
@@ -97,6 +179,21 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
                 ) {
                     return false;
                 }
+            }
+
+            $settings = $this->mappings->settings();
+
+            if (
+                $settings === null
+                || ! $this->sellerVerifier->matches(
+                    $invoice->seller,
+                    $credentials,
+                    (string) $settings->invoice_block_id,
+                    (string) $settings->seller_bank_account_id,
+                    $settings->seller_verification_fingerprint,
+                )
+            ) {
+                return false;
             }
 
             $this->mapper->validateDraft($invoice);
@@ -128,7 +225,7 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
         $apiKey = $this->apiKey($credentials);
 
         try {
-            $response = $this->client->get($apiKey, 'documents/vendor/'.rawurlencode($operationKey));
+            $response = $this->client->get($apiKey, 'documents/vendor/'.rawurlencode($this->mappings->vendorIdFor($invoice->tenantId, $operationKey)));
         } catch (BillingoApiException $exception) {
             if ($exception->httpStatus === 404) {
                 return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'document_not_found');
@@ -161,10 +258,21 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
             return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'document_type_mismatch');
         }
 
+        $expectedVendorId = $this->mappings->vendorIdFor($invoice->tenantId, $operationKey);
+        $returnedVendorId = $document['vendor_id'] ?? null;
+
+        if ($returnedVendorId !== null && (! is_string($returnedVendorId) || ! hash_equals($expectedVendorId, $returnedVendorId))) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'operation_reference_mismatch');
+        }
+
         $invoiceDate = $this->parseInvoiceDate($document['invoice_date'] ?? null);
 
         if ($invoiceDate === null) {
             return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'invalid_invoice_date');
+        }
+
+        if ($invoice->invoiceDate === null || $invoiceDate->toDateString() !== $invoice->invoiceDate->toDateString()) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'invoice_date_mismatch');
         }
 
         return new InvoiceProviderResult(InvoiceStatus::Issued, (string) $id, $number, invoiceDate: $invoiceDate);
@@ -244,14 +352,15 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
 
     private function parseInvoiceDate(mixed $value): ?CarbonImmutable
     {
-        if (! is_string($value)) {
+        if (! is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}(?:$|T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$)/D', $value) !== 1) {
             return null;
         }
 
-        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        $datePart = substr($value, 0, 10);
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $datePart);
         $errors = \DateTimeImmutable::getLastErrors();
 
-        if ($date === false || $date->format('Y-m-d') !== $value || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))) {
+        if ($date === false || $date->format('Y-m-d') !== $datePart || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))) {
             return null;
         }
 
