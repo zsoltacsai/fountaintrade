@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\Pos\Contracts;
 
+use FountainTrade\Core\Contracts\Vat\VatTreatment;
+
 final readonly class SaleReturnLineData
 {
     public function __construct(
@@ -14,6 +16,8 @@ final readonly class SaleReturnLineData
         public string $quantity,
         public int $unitPriceNet,
         public int $vatRateBasisPoints,
+        public ?string $vatRateCode,
+        public ?VatTreatment $vatTreatment,
         public int $netTotal,
         public int $vatTotal,
         public int $grossTotal,

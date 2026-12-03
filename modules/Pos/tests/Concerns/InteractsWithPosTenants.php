@@ -17,6 +17,8 @@ trait InteractsWithPosTenants
      */
     protected function tenantWithMember(SystemRole $role = SystemRole::Owner): array
     {
+        $this->seedVatRates();
+
         $tenantId = (int) DB::table('tenants')->insertGetId([
             'name' => 'POS Store',
             'slug' => 'pos-store-'.bin2hex(random_bytes(4)),
@@ -139,6 +141,33 @@ trait InteractsWithPosTenants
         ]);
     }
 
+    private function seedVatRates(): void
+    {
+        $rates = [
+            ['standard', 2700, 'standard', 'Általános ÁFA', 'Standard VAT', '2012-01-01'],
+            ['reduced_1', 1800, 'reduced', 'Kedvezményes ÁFA 18%', 'Reduced VAT 18%', '2009-07-01'],
+            ['reduced_2', 500, 'reduced', 'Kedvezményes ÁFA 5%', 'Reduced VAT 5%', '2004-05-01'],
+            ['zero', 0, 'zero_rated', '0%-os ÁFA', 'Zero-rated VAT', '2004-05-01'],
+            ['aam', 0, 'subject_exempt', 'Alanyi adómentes', 'Subject-exempt', '2004-05-01'],
+            ['tam', 0, 'activity_exempt', 'Tárgyi adómentes', 'Activity-exempt', '2004-05-01'],
+        ];
+
+        foreach ($rates as [$code, $basisPoints, $treatment, $nameHu, $nameEn, $validFrom]) {
+            DB::table('core_vat_rates')->updateOrInsert(
+                ['country_code' => 'HU', 'code' => $code, 'valid_from' => $validFrom],
+                [
+                    'name_hu' => $nameHu,
+                    'name_en' => $nameEn,
+                    'rate_basis_points' => $basisPoints,
+                    'treatment' => $treatment,
+                    'valid_to' => null,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ],
+            );
+        }
+    }
+
     /**
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
@@ -156,7 +185,7 @@ trait InteractsWithPosTenants
                 'description' => 'Manual line',
                 'quantity' => '1',
                 'unit_price' => '1000',
-                'vat_rate_bp' => 2700,
+                'vat_rate_code' => 'standard',
             ]],
         ], $overrides);
     }

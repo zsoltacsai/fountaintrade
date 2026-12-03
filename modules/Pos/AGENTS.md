@@ -14,7 +14,7 @@ A kassza online eladása, nyomtatható nyugta QR-kóddal és titkos tokennel, r�
 ## Jelenlegi állapot (2.0.0, fejlesztés alatt)
 
 - `pos_sales` (kriptográfiailag véletlen `receipt_token`), `pos_sale_lines`, `pos_returns`, `pos_return_lines`, `pos_daily_closings` táblák; modellek a `BelongsToTenant` traittal.
-- `/app/pos` oldal: telephely- és vevőválasztás, dinamikus tételek, készletkiadás (`StockLedger`), készpénz/kártya fizetés, visszajáró, eladáslista; a `receipt_token` **soha** nem kerül a lista- (`index`) és részlet- (`show`) válaszba.
+- `/app/pos` oldal: telephely- és vevőválasztás, dinamikus tételek, ország szerinti Core ÁFA-törzsválasztó, készletkiadás (`StockLedger`), készpénz/kártya fizetés, visszajáró, eladáslista; a `receipt_token` **soha** nem kerül a lista- (`index`) és részlet- (`show`) válaszba.
 - Nyugta: `/app/pos/sales/{sale}/receipt` (jogosultsághoz kötött nyomtatási nézet) és nyilvános `/receipt/{token}` (`throttle:receipt`, érvénytelen tokenre 404); `pos/Receipt` Vue oldal `@media print` stílussal és `BaconQrCode` alapú SVG QR-kóddal (`data:image/svg+xml;base64,...`).
 - Részleges visszárú és teljes sztornó: `/app/pos/sales/{sale}` (`Show`), `POST /app/pos/sales/{sale}/returns` és `POST /app/pos/sales/{sale}/storno`; `lockForUpdate()` az eladáson és a tételeken, egész számú `Money` + `VatCalculator` arányos számítás (`net + vat === gross`), készlet-visszavételezés a `StockLedger`-en, készpénzes visszatérítés a `CashBook::recordRefund`-on át (elégtelen kasszaegyenlegnél / zárt kasszánál teljes visszagördülés lefordított hibával).
 - Napi zárás: `/app/pos/closings` (`Closings`), `POST /app/pos/closings`, `/app/pos/closings/{closing}` (`ClosingShow`); időszaki/napi előnézet és mentett zárás ÁFA-kulcsonkénti és fizetési módonkénti bontással, valamint a `CashBook::dailySummary` napi kasszaállapotával összekapcsolva.
@@ -56,9 +56,9 @@ A kassza online eladása, nyomtatható nyugta QR-kóddal és titkos tokennel, r�
 ## Táblák
 
 - `pos_sales` (`tenant_id`, `location_id`, `customer_id` nullable, `currency_code`, `payment_method`, net/vat/gross/paid/change, `note`, `receipt_token` nullable unique, `actor_id`, `completed_at`).
-- `pos_sale_lines` (`tenant_id`, `sale_id`, `product_id` nullable, `description`, `quantity`, `unit_price_net`, `vat_rate_basis_points`, net/vat/gross; egyedi `(tenant_id, id)`).
+- `pos_sale_lines` (`tenant_id`, `sale_id`, `product_id` nullable, `description`, `quantity`, `unit_price_net`, `vat_rate_basis_points`, nullable legacy mezők `vat_rate_code` és `vat_treatment`, net/vat/gross; egyedi `(tenant_id, id)`).
 - `pos_returns` (`tenant_id`, `sale_id`, `location_id`, `type`, `refund_method`, `currency_code`, net/vat/gross, `reason`, `actor_id`, `returned_at`).
-- `pos_return_lines` (`tenant_id`, `return_id`, `sale_line_id`, `product_id` nullable, `description`, `quantity`, `unit_price_net`, `vat_rate_basis_points`, net/vat/gross).
+- `pos_return_lines` (`tenant_id`, `return_id`, `sale_line_id`, `product_id` nullable, `description`, `quantity`, `unit_price_net`, `vat_rate_basis_points`, nullable legacy mezők `vat_rate_code` és `vat_treatment`, net/vat/gross).
 - `pos_daily_closings` (`tenant_id`, `closing_date`, `location_id` nullable, `scope_key`, `currency_code`, sales/returns/net totals, `vat_breakdown` json, `payment_breakdown` json, `cash_summary` json, `note`, `actor_id`, `closed_at`).
 
 ## Jogosultságok
@@ -68,7 +68,7 @@ A kassza online eladása, nyomtatható nyugta QR-kóddal és titkos tokennel, r�
 ## Nyitott feladatok
 
 - E-mailes nyugta, részleges/több fizetési mód egy eladáson belül.
-- Árazás (Pricing) és akciók; most a nettó egységár kézi, az ÁFA-kulcs a felületről jön (`0`, `500`, `1800`, `2700`), nem a Core ÁFA-törzsből.
+- Árazás (Pricing) és akciók; most a nettó egységár kézi.
 - Vevő keresése/lapozása nagy adathalmazon; a mostani keresés a Customers szerződés 20 találatáig megy.
 - Offline PWA és eszköz-párosítás; a jelenlegi oldal online.
 - Eladás és készpénzmozgás egy tranzakcióban (a visszárú már közös tranzakcióban fut a `CashBook::recordRefund`-on át).
@@ -80,6 +80,11 @@ A kassza online eladása, nyomtatható nyugta QR-kóddal és titkos tokennel, r�
 ## Átadási napló
 
 Újabb bejegyzés kerüljön felülre.
+
+### 2026-12-03, Core ÁFA-kód mentése POS eladásnál
+- Készült: a POS ÁFA-választó a tenant országához tartozó aktív Core ÁFA-törzset használja; a szerver a Core `VatRateResolver` eredményéből számít, így a kliens nem adhat meg saját százalékot vagy NAV-besorolást. Az eladási és visszárú sorok a Core kódot és canonical kezelést is rögzítik; a régi sorok nullable mezőkkel maradnak meg, találgató visszatöltés nélkül.
+- Kipróbálva: célzott POS eladási, visszárú és zárási tesztek futtatása még hátravan.
+- Következő: a ReceiptData tenant mapping ezt a rögzített kód+kezelés adatot használja NAV kategória kiválasztásához; régi sorok mapping nélkül maradnak, amíg kézi egyeztetés nem történik.
 
 ### 2026-12-01, Nyugta QR-tokennel, részleges visszárú/sztornó és napi zárás
 - Készült: `pos_sales.receipt_token` + `ReceiptService` + `ReceiptController` (`/app/pos/sales/{sale}/receipt`, nyilvános `/receipt/{token}` `throttle:receipt` limiterrel), `pos/Receipt.vue` `@media print` + SVG QR-kóddal; `pos_returns` / `pos_return_lines` + `ProcessReturn` (`lockForUpdate()`, `Money`, `VatCalculator`, `StockLedger`, `CashBook::recordRefund` teljes visszagördüléssel) + `pos/Show.vue`; `pos_daily_closings` + `DailyClosingService` (ÁFA- és fizetési mód bontás + `CashBook::dailySummary`) + `pos/Closings.vue` / `ClosingShow.vue`; új `pos.returns.manage`, `pos.closings.view`, `pos.closings.manage` jogosultságok és 20 cellás HTTP mátrixteszt.

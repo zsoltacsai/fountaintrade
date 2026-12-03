@@ -2,6 +2,8 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A kassza az ország Core ÁFA-törzséből választ ÁFA-kódot; az eladás és a visszárú rögzíti a kódot és a canonical ÁFA-kezelést. A korábbi tételek mezői nullable-k maradnak, mert a százalékból nem biztonságos visszakövetkeztetni a kezelést.
+
 - Új POS modul (`fountaintrade/module-pos` 2.0.0): online eladás telephelyen, katalógus- és kézi tételekkel.
 - `pos_sales` / `pos_sale_lines` táblák, `SaleData`/`SaleLineData`/`PaymentMethod` szerződés, `SaleDirectory` olvasási felület.
 - Készletkiadás a `StockLedger` szerződésen át; elégtelen készletnél az eladás nem jön létre.
@@ -9,7 +11,7 @@
 - `SaleCompleted` esemény és `pos.sale.completed` audit; a Cash modul a készpénzes eladást mozgásként rögzíti.
 - `/app/pos` oldal, en/hu felület és súgó; `pos.sales.view` / `pos.sales.sell` jogosultságok.
 - `SaleDirectory::between(from, to)` a riportokhoz (zárt időszak, `completed_at` szerint).
-- A `StoreSaleRequest` `lines.*.vat_rate_bp` mezője az engedélyezett magyar ÁFA-kulcsokra (`0`, `500`, `1800`, `2700`) korlátozva.
+- A `StoreSaleRequest` a tenant országához tartozó aktív Core rate code-ot fogadja; a szerver számítja a Core törzs szerinti kulccsal és kezeli a `VatTreatment` besorolást.
 - Nyugta és kriptográfiailag véletlen `receipt_token` (`pos_sales.receipt_token`, `GET /app/pos/sales/{sale}/receipt`, nyilvános `GET /receipt/{token}`, QR-kód és `@media print` nézet); a token nem szerepel a lista- és részletválaszokban.
 - Részleges visszárú és teljes sztornó (`pos_returns`, `pos_return_lines`, `ReturnDirectory`, `SaleReturned` és `pos.sale.returned` audit): arányos pénzszámítás `Money`-val és `VatCalculator`-ral, készlet-visszavételezés a `StockLedger`-en, készpénzes visszatérítés a `CashBook`-on teljes visszagördüléssel elégtelen kasszaegyenleg esetén.
 - Napi zárás (`pos_daily_closings`, `DailyClosingDirectory`, `DailyClosingCreated` és `pos.closing.created` audit): eladások és visszárúk ÁFA-kulcs és fizetési mód szerinti bontása, összekapcsolva a `CashBook::dailySummary` napi kasszaállapotával; `pos.returns.manage`, `pos.closings.view`, `pos.closings.manage` jogosultságok.

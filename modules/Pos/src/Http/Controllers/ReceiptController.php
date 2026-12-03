@@ -97,6 +97,8 @@ final readonly class ReceiptController
                 'unit_price_net' => $line->unitPriceNet,
                 'unit_price_net_formatted' => $money($line->unitPriceNet),
                 'vat_rate_bp' => $line->vatRateBasisPoints,
+                'vat_rate_code' => $line->vatRateCode,
+                'vat_treatment' => $line->vatTreatment?->value,
                 'net_total' => $line->netTotal,
                 'vat_total' => $line->vatTotal,
                 'gross_total' => $line->grossTotal,

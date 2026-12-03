@@ -37,6 +37,8 @@ final class SaleManagementTest extends TestCase
                 ->has('locations', 1)
                 ->where('locations.0.name', 'Front shop')
                 ->has('sales', 0)
+                ->has('vat_rates', 6)
+                ->where('vat_rates.0.value', 'standard')
                 ->where('canSell', true)
                 ->where('currency', 'HUF'));
 
@@ -72,6 +74,8 @@ final class SaleManagementTest extends TestCase
         $this->assertSame(730, $sale->change_total);
         $this->assertSame(1, $sale->lines->count());
         $this->assertSame('Manual line', $sale->lines->first()->description);
+        $this->assertSame('standard', $sale->lines->first()->vat_rate_code);
+        $this->assertSame('standard', $sale->lines->first()->vat_treatment->value);
         $this->assertNull($sale->lines->first()->product_id);
 
         $this->assertDatabaseHas('core_audit_logs', [
@@ -100,7 +104,7 @@ final class SaleManagementTest extends TestCase
                     'description' => '',
                     'quantity' => '2',
                     'unit_price' => '500',
-                    'vat_rate_bp' => 2700,
+                    'vat_rate_code' => 'standard',
                 ]],
             ]))
             ->assertRedirect(route('pos.index'))
@@ -142,7 +146,7 @@ final class SaleManagementTest extends TestCase
                     'description' => '',
                     'quantity' => '2',
                     'unit_price' => '500',
-                    'vat_rate_bp' => 2700,
+                    'vat_rate_code' => 'standard',
                 ]],
             ]))
             ->assertSessionHasErrors('lines');
@@ -163,7 +167,7 @@ final class SaleManagementTest extends TestCase
             'description' => '',
             'quantity' => '1',
             'unit_price' => '100',
-            'vat_rate_bp' => 2700,
+            'vat_rate_code' => 'standard',
         ]]], 'lines'];
         yield 'empty lines' => [['lines' => []], 'lines'];
         yield 'invalid quantity' => [['lines' => [[
@@ -171,15 +175,15 @@ final class SaleManagementTest extends TestCase
             'description' => 'Line',
             'quantity' => 'abc',
             'unit_price' => '100',
-            'vat_rate_bp' => 2700,
+            'vat_rate_code' => 'standard',
         ]]], 'lines.0.quantity'];
         yield 'invalid vat rate' => [['lines' => [[
             'product_sku' => null,
             'description' => 'Line',
             'quantity' => '1',
             'unit_price' => '100',
-            'vat_rate_bp' => 99999,
-        ]]], 'lines.0.vat_rate_bp'];
+            'vat_rate_code' => 'missing',
+        ]]], 'lines'];
         yield 'invalid payment method' => [['payment_method' => 'transfer'], 'payment_method'];
     }
 
@@ -284,17 +288,15 @@ final class SaleManagementTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{int}>
+     * @return iterable<string, array{string}>
      */
     public static function disallowedVatRates(): iterable
     {
-        yield 'arbitrary rate 1234' => [1234];
-        yield 'arbitrary rate 9999' => [9999];
-        yield 'negative rate' => [-1];
+        yield 'unknown rate code' => ['missing'];
     }
 
     #[DataProvider('disallowedVatRates')]
-    public function test_disallowed_vat_rate_returns_422(int $vatRateBp): void
+    public function test_unknown_vat_rate_code_returns_422(string $vatRateCode): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $locationId = $this->createLocation($tenantId);
@@ -309,28 +311,30 @@ final class SaleManagementTest extends TestCase
                     'description' => 'Manual line',
                     'quantity' => '1',
                     'unit_price' => '1000',
-                    'vat_rate_bp' => $vatRateBp,
+                    'vat_rate_code' => $vatRateCode,
                 ]],
             ]))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('lines.0.vat_rate_bp');
+            ->assertJsonValidationErrors('lines');
 
         $this->assertSame(0, Sale::withoutTenantScope()->count());
     }
 
     /**
-     * @return iterable<string, array{int}>
+     * @return iterable<string, array{string, int}>
      */
     public static function allowedVatRates(): iterable
     {
-        yield '0%' => [0];
-        yield '5%' => [500];
-        yield '18%' => [1800];
-        yield '27%' => [2700];
+        yield 'standard' => ['standard', 2700];
+        yield 'reduced 18%' => ['reduced_1', 1800];
+        yield 'reduced 5%' => ['reduced_2', 500];
+        yield 'zero-rated' => ['zero', 0];
+        yield 'subject-exempt' => ['aam', 0];
+        yield 'activity-exempt' => ['tam', 0];
     }
 
     #[DataProvider('allowedVatRates')]
-    public function test_allowed_hungarian_vat_rates_are_accepted(int $vatRateBp): void
+    public function test_core_vat_rate_codes_are_accepted(string $vatRateCode, int $vatRateBp): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $locationId = $this->createLocation($tenantId);
@@ -345,9 +349,21 @@ final class SaleManagementTest extends TestCase
                     'description' => 'Manual line',
                     'quantity' => '1',
                     'unit_price' => '1000',
-                    'vat_rate_bp' => $vatRateBp,
+                    'vat_rate_code' => $vatRateCode,
                 ]],
             ]))
             ->assertCreated();
+
+        $line = DB::table('pos_sale_lines')->first();
+        $this->assertSame($vatRateCode, $line->vat_rate_code);
+        $this->assertSame($vatRateBp, (int) $line->vat_rate_basis_points);
+        $expectedTreatment = match ($vatRateCode) {
+            'zero' => 'zero_rated',
+            'aam' => 'subject_exempt',
+            'tam' => 'activity_exempt',
+            'standard' => 'standard',
+            default => 'reduced',
+        };
+        $this->assertSame($expectedTreatment, $line->vat_treatment);
     }
 }

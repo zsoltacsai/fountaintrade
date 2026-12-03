@@ -44,14 +44,14 @@ final class DailyClosingTest extends TestCase
                         'description' => 'Item 27%',
                         'quantity' => '2',
                         'unit_price' => '1000',
-                        'vat_rate_bp' => 2700,
+                        'vat_rate_code' => 'standard',
                     ],
                     [
                         'product_sku' => null,
                         'description' => 'Book 5%',
                         'quantity' => '1',
                         'unit_price' => '2000',
-                        'vat_rate_bp' => 500,
+                        'vat_rate_code' => 'reduced_2',
                     ],
                 ],
             ]))
@@ -66,7 +66,7 @@ final class DailyClosingTest extends TestCase
                     'description' => 'Exempt 0%',
                     'quantity' => '1',
                     'unit_price' => '1000',
-                    'vat_rate_bp' => 0,
+                    'vat_rate_code' => 'zero',
                 ]],
             ]))
             ->assertCreated();
@@ -217,7 +217,7 @@ final class DailyClosingTest extends TestCase
                     'description' => 'Day 1 Item',
                     'quantity' => '2',
                     'unit_price' => '1000',
-                    'vat_rate_bp' => 2700,
+                    'vat_rate_code' => 'standard',
                 ]],
             ]))
             ->assertCreated();
@@ -241,7 +241,7 @@ final class DailyClosingTest extends TestCase
                     'description' => 'Day 2 Item',
                     'quantity' => '3',
                     'unit_price' => '1000',
-                    'vat_rate_bp' => 2700,
+                    'vat_rate_code' => 'standard',
                 ]],
             ]))
             ->assertCreated();

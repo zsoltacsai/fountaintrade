@@ -44,7 +44,7 @@ final class ReturnManagementTest extends TestCase
                     'description' => '',
                     'quantity' => '3',
                     'unit_price' => '1000',
-                    'vat_rate_bp' => 2700,
+                    'vat_rate_code' => 'standard',
                 ]],
             ]))
             ->assertCreated();
@@ -73,6 +73,11 @@ final class ReturnManagementTest extends TestCase
         $this->assertSame('8.000', (string) DB::table('inventory_stock_levels')->where('product_id', $productId)->value('quantity'));
         $this->assertSame(7540, (int) DB::table('cash_sessions')->where('id', $session->id)->value('expected_cash'));
         $this->assertSame(1, DB::table('cash_movements')->where('session_id', $session->id)->where('type', CashMovementType::Out->value)->count());
+        $this->assertDatabaseHas('pos_return_lines', [
+            'return_id' => DB::table('pos_returns')->value('id'),
+            'vat_rate_code' => 'standard',
+            'vat_treatment' => 'standard',
+        ]);
 
         $this->assertDatabaseHas('core_audit_logs', [
             'action' => 'pos.sale.returned',
@@ -102,7 +107,7 @@ final class ReturnManagementTest extends TestCase
                     'description' => 'Bulk item',
                     'quantity' => '3',
                     'unit_price' => '33.33',
-                    'vat_rate_bp' => 2700,
+                    'vat_rate_code' => 'standard',
                 ]],
             ]))
             ->assertCreated();
@@ -160,7 +165,7 @@ final class ReturnManagementTest extends TestCase
                     'description' => '',
                     'quantity' => '2',
                     'unit_price' => '1000',
-                    'vat_rate_bp' => 2700,
+                    'vat_rate_code' => 'standard',
                 ]],
             ]))
             ->assertCreated();
@@ -225,7 +230,7 @@ final class ReturnManagementTest extends TestCase
                     'description' => '',
                     'quantity' => '1',
                     'unit_price' => '1000',
-                    'vat_rate_bp' => 2700,
+                    'vat_rate_code' => 'standard',
                 ]],
             ]))
             ->assertCreated();

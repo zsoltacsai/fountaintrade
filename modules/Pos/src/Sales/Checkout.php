@@ -11,6 +11,8 @@ use FountainTrade\Core\Contracts\Money\RoundingRule;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Vat\VatCalculator;
+use FountainTrade\Core\Contracts\Vat\VatRateResolver;
+use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Customers\Contracts\CustomerDirectory;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Inventory\Contracts\StockLedger;
@@ -34,10 +36,11 @@ final readonly class Checkout
         private CustomerDirectory $customers,
         private StockLedger $ledger,
         private VatCalculator $vat,
+        private VatRateResolver $vatRates,
     ) {}
 
     /**
-     * @param  list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_bp: int}>  $lines
+     * @param  list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_code: string}>  $lines
      */
     public function complete(
         int $locationId,
@@ -70,7 +73,7 @@ final readonly class Checkout
             throw InvalidSale::unknownCustomer();
         }
 
-        $prepared = $this->prepareLines($lines, $currency);
+        $prepared = $this->prepareLines($lines, $currency, $tenant->summary->countryCode);
         $netTotal = Money::zero($currency);
         $vatTotal = Money::zero($currency);
         $grossTotal = Money::zero($currency);
@@ -131,6 +134,8 @@ final readonly class Checkout
                     'quantity' => $line['quantity'],
                     'unit_price_net' => $line['unit_price_net']->minorAmount(),
                     'vat_rate_basis_points' => $line['vat_rate_bp'],
+                    'vat_rate_code' => $line['vat_rate_code'],
+                    'vat_treatment' => $line['vat_treatment']->value,
                     'net_total' => $line['net']->minorAmount(),
                     'vat_total' => $line['vat']->minorAmount(),
                     'gross_total' => $line['gross']->minorAmount(),
@@ -173,10 +178,10 @@ final readonly class Checkout
     }
 
     /**
-     * @param  list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_bp: int}>  $lines
-     * @return list<array{product_id: int|null, description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, net: Money, vat: Money, gross: Money}>
+     * @param  list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_code: string}>  $lines
+     * @return list<array{product_id: int|null, description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, vat_rate_code: string, vat_treatment: VatTreatment, net: Money, vat: Money, gross: Money}>
      */
-    private function prepareLines(array $lines, string $currency): array
+    private function prepareLines(array $lines, string $currency, string $countryCode): array
     {
         if ($lines === []) {
             throw InvalidSale::emptyLines();
@@ -204,14 +209,17 @@ final readonly class Checkout
 
             $unitNet = Money::ofMajor($line['unit_price'], $currency, RoundingRule::HalfUp);
             $net = $unitNet->multipliedBy($quantity, RoundingRule::HalfUp);
-            $breakdown = $this->vat->fromNet($net, $line['vat_rate_bp']);
+            $vatRate = $this->vatRates->resolve($countryCode, $line['vat_rate_code'], now());
+            $breakdown = $this->vat->fromNet($net, $vatRate->rateBasisPoints, $vatRate->code);
 
             $prepared[] = [
                 'product_id' => $product?->id,
                 'description' => mb_substr($description, 0, 255),
                 'quantity' => $quantity,
                 'unit_price_net' => $unitNet,
-                'vat_rate_bp' => $line['vat_rate_bp'],
+                'vat_rate_bp' => $vatRate->rateBasisPoints,
+                'vat_rate_code' => $vatRate->code,
+                'vat_treatment' => $vatRate->treatment,
                 'net' => $breakdown->net,
                 'vat' => $breakdown->vat,
                 'gross' => $breakdown->gross,
