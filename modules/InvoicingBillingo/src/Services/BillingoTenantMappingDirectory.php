@@ -26,6 +26,19 @@ final readonly class BillingoTenantMappingDirectory
         return BillingoTenantSetting::query()->first();
     }
 
+    public function vendorIdFor(int $tenantId, string $operationKey): string
+    {
+        if ($tenantId < 1) {
+            throw new InvalidArgumentException('Invalid invoice tenant ID.');
+        }
+
+        if (preg_match('/^[A-Za-z0-9._:-]{16,128}$/D', $operationKey) !== 1) {
+            throw new InvalidArgumentException('Invalid invoice operation key.');
+        }
+
+        return substr(hash('sha256', $tenantId."\0".$operationKey), 0, 32);
+    }
+
     public function saveSettings(string $invoiceBlockId, string $sellerBankAccountId): BillingoTenantSetting
     {
         $this->requireTenant();
@@ -35,6 +48,24 @@ final readonly class BillingoTenantMappingDirectory
         $setting = BillingoTenantSetting::query()->firstOrNew();
         $setting->invoice_block_id = $invoiceBlockId;
         $setting->seller_bank_account_id = $sellerBankAccountId;
+        $setting->seller_verification_fingerprint = null;
+        $setting->seller_verified_at = null;
+        $setting->save();
+
+        return $setting;
+    }
+
+    public function markSellerVerified(string $fingerprint): BillingoTenantSetting
+    {
+        $this->requireTenant();
+
+        if (preg_match('/^[a-f0-9]{64}$/D', $fingerprint) !== 1) {
+            throw new InvalidArgumentException('Invalid Billingo verification fingerprint.');
+        }
+
+        $setting = BillingoTenantSetting::query()->firstOrFail();
+        $setting->seller_verification_fingerprint = $fingerprint;
+        $setting->seller_verified_at = now();
         $setting->save();
 
         return $setting;

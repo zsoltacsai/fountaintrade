@@ -1,3 +1,26 @@
+### 2026-12-03, Codex, PR #73 Pint lint javítás
+- Készült: a lint 2 Pint-hibát jelzett a `BillingoConfigurationCatalog.php` és `BillingoInvoiceProviderTest.php` fájlban. Helyben Pinttel javítva a PHPDoc igazítás és a metódus kapcsos zárójel-formátuma; a Billingo kiállítási kapu változatlanul fail-closed.
+- Kipróbálva: Pint `--test` mindkét PHP-fájlon sikeres; `php -l` mindkettőn és `git diff --check` sikeres. A helyi `composer install` függőségeket telepített, de az `artisan package:discover` post-autoload hook a projekt production konfigurációjában `SESSION_SECURE_COOKIE must be true` miatt hibázott. PHPUnit és teljes CI nem futott.
+- Következő: commit és push a PR #73 ágra, majd a friss lint és kötelező CI-ellenőrzések megvárása.
+
+### 2026-12-03, Codex, PR #73 frontend formázási javítás
+- Készült: a 278c4f1 commit frontend jobja a `resources/js/pages/invoicing/billingo/Settings.vue` formázását jelezte. A Vue-fájlt a Vite+ konfigurációjával egyező Oxfmt 0.79.0 beállításokkal újraformáztam.
+- Kipróbálva: az Oxfmt `--check` az érintett Vue-fájlon és `git diff --check` sikeres. A teljes `vp check` helyben nem futott: a Docker daemon socketje jogosultsághiány miatt nem érhető el, a Node-függőségek nincsenek telepítve.
+- Következő: a javítás commit/push, majd a friss frontend és kötelező CI ellenőrzések követése.
+
+### 2026-12-03, Codex, NAV sandbox hozzáférések mentése
+- Készült: a felhasználó által megadott NAV Online Számla sandbox felhasználónév, XML aláírókulcs és XML cserekulcs a helyi T3 titoktárba került, külön fájlokba, 0600 jogosultsággal; a helyi `nav-online-szamla-sandbox.json` csak a titokfájlok hivatkozásait tartalmazza. Titok nem került a repóba, `.env`-be vagy naplóba.
+- Kipróbálva: a három titokfájl és a hivatkozásjegyzék létezése, 0600 fájljogosultság. NAV API-hívás nem történt, a titkokat nem ellenőriztem.
+- Nincs beállítva: a repó jelenlegi NAV konfigurációja `NAV_PASSWORD` és `NAV_TAX_NUMBER` értéket is vár; ezek nem kerültek bekérésre vagy beállításra. A NAV Online Számla integráció még nincs implementálva.
+- Következő: a Billingo PR CI-zárása után NAV integrációs specifikáció; a további szükséges sandbox adatok bekérése a tesztelés előtt.
+
+### 2026-12-03, Codex, Billingo v3 seller verification és aznapi issuance gate
+- Készült: tenant számlázási profil összevetése a Billingo v3 `organization-settings/profile` válaszával, a kiválasztott számlatömb és bankszámla ellenőrzése, beállítási UI és jogosultságvédett ellenőrzési végpont. Nyers kibocsátói profil/API-kulcs nem tárolódik; csak app-key HMAC és időbélyeg. A megváltozott beállítás invalidálja az igazolást.
+- Készült: v3 `POST /documents`, rövid tenant-scoped determinisztikus `vendor_id`, ugyanazzal a hivatkozással reconciliation, strict provider-result/date egyeztetés és Europe/Budapest szerinti aznapi számladátum kapu. A kiállítás konfigurációs flagje alapból `false`; provider nincs kiválasztva/regisztrálva, módosítás/sztornó tiltott.
+- NAV státusz: csak a Core regisztrációs `queryTaxpayer` tesztkonfiguráció van; NAV számlakiállító nincs beállítva. A felhasználó sorrendje szerint NAV lesz a következő számlázási mérföldkő a Billingo után.
+- Kipróbálva: `git diff --check`, PHP syntax lint és a Billingo tesztkulcs read-only GET-jei. A `organization-settings/profile`, a `bank-accounts` lista, egy `bank-accounts/{id}` rekord és a `document-blocks?type=invoice` mind HTTP 200-at adott; az anonimizált mezőszerkezetek egyeztek az implementáció elvárásaival, értékeket/azonosítókat nem írtam ki. PHPUnit, Pint, Larastan, frontend és teljes CI nem futott; Billingo POST-tal számla nem készült.
+- Következő: a konfigurációs/profile és issue/reconcile kód CI-ellenőrzése, majd a Billingo tesztfiókos mező-egyezés és számlajogi feltételek áttekintése a feature flag feloldása előtt. Utána NAV számlázási mérföldkő.
+
 ### 2026-12-03, Codex, Számlázz.hu Agent teszt és számlaszám-előtag
 - Készült: a Számlázz adapter tenant-konfigurációja kötelező `invoice_prefix` mezőt kapott; a mapper `<szamlaszamElotag>`-ot küld, a preflight csak 1–5 nagybetű/szám értéket fogad el. Teszt került a HTTP 200-as providerhiba-válasz biztonságos elutasítására.
 - Kipróbálva: Pint és `git diff --check` sikeres; PHP 8.6.0 syntax lint sikeres; célzott PHPUnit 18/18 teszt, 68 assertion. A kiállítási XML hivatalos helyi XSD-validálása sikeres. A Számlázz tesztfiókban `A` előtaggal `A-2026-2` mintaszámla jött létre; operation key alapján egyeztetve `teszt=true`, típus `SZ`, dátum `2026-12-03`, összegek 1000/270/1270 HUF; PDF-lekérés 19 882 bájtot adott. Nem volt e-mail-cím megadva. A teljes Docker CI nem futott. Az első közvetlen tesztsegéd string mezőként küldte az XML-t, ezért az Agent 53-as hibát adott; a helyes fájl-multipart küldésre javítva a teszt sikerült.
@@ -1520,3 +1543,12 @@ A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a
 - Készült: a PR #65 `ef6af4a4bd10ae7cb85239ff12cc39f5f5ea6a82` merge commitja bekerült a mainbe. A #64 ágat erre a mainre szinkronizáltam; a handoff-, modul- és changelog-bejegyzések konfliktusait egyesítettem, tartalmat nem dobtam el.
 - Kipróbálva: PR #65 GitHub CI run `46892102147` mind a hat jobja és a `CI Gate` sikeres. A B16G314 külön worktree-jében az exact SHA `36ce891e113c5d0125535cd7a2087957c3130a40` `docker compose run --rm ci` parancsa exit code 1-gyel, hálózat létrehozásakor állt meg (`all predefined address pools have been fully subnetted`); Pint/static/tests nem indultak el. A PR #64 merge után `git diff --check` és az érintett PHP-fájlok `php -l` ellenőrzése sikeres.
 - Következő: a szinkronizált #64 ág pusholása és teljes CI ellenőrzése; a #61, #62 és #66 ágak frissítése a merge-elt mainre.
+### 2026-12-03, Codex, Billingo v3 beállítási katalógus
+- Készült: a Billingo hivatalos OpenAPI 3.0.15 alapján beállítási végpont és felületi betöltés a számlatömbökhöz (`GET /document-blocks`, `type=invoice`) és bankszámlákhoz (`GET /bank-accounts`), lapozás- és válaszmező-validálással. A bankszámla száma a felületen maszkolt; a kezelői jogosultság és a tenant API-kulcs használata megmarad. A felhasználó a v2-t is megengedte, de a hivatalos v2 leírás elavultként jelöli, ezért a javasolt v3 marad az implementáció egyetlen verziója.
+- Kipróbálva: `git diff --check` sikeres. PHPUnit, Pint, Larastan, frontend check és teljes Docker CI nem futott.
+- Következő: célzott CI és a számlakiállítás szerződésének következő lépése. A v3 `DocumentInsert` nem tartalmaz `invoice_date` mezőt; a `/organization` csak adószámot ad vissza, ezért az issuance kapu továbbra is fail-closed.
+
+### 2026-12-03, Codex, Billingo v3 kibocsátói profil endpoint
+- Készült: a Billingo hivatalos fejlesztői changelogja szerint a 3.0.15.22 kiadás érintette az `organization-settings/profile` végpontot. A v3 teszt API-kulccsal végzett GET HTTP 200-at adott, és a sanitizált szerkezetben név, cím, adóazonosítók, vállalkozási forma és adózási jelzők szerepeltek. Ez pontosítja a korábbi állítást, hogy csak az adószám érhető el a `/organization` végpontról; teljes tenant snapshot-összevetés most már technikailag vizsgálható. A SwaggerHub 3.0.15 OpenAPI-ban az endpoint nem szerepel, ezért az implementáció előtt a válasz dokumentációját még egyeztetni kell.
+- Kipróbálva: kizárólag olvasó Billingo tesztprofil GET, HTTP 200; sem számlát, sem adatot nem módosítottunk. `git diff --check` sikeres.
+- Következő: a profilt összevetni a tenant seller snapshot mezőivel, a bankszámla-választást is ellenőrizni, majd a v3 dátumkezelésből biztonságos issue/reconcile folyamatot építeni; a közvetlen kiállítás marad tiltva addig.

@@ -62,11 +62,11 @@ final class BillingoInvoiceProviderTest extends TestCase
         $this->assertArrayNotHasKey('billingo', config('invoicing.providers', []));
     }
 
-    public function test_preflight_validates_tenant_mappings_and_core_vat_treatment_without_provider_requests(): void
+    public function test_preflight_fails_closed_until_the_seller_profile_is_verified(): void
     {
         [$tenantId] = $this->tenantWithMember();
         $this->actAsTenant($tenantId);
-        $invoice = $this->issueableInvoice($tenantId, InvoiceStatus::Draft);
+        $invoice = $this->issueableInvoice($tenantId, InvoiceStatus::Draft, CarbonImmutable::today('Europe/Budapest'));
         $mappings = $this->app->make(BillingoTenantMappingDirectory::class);
         $mappings->saveSettings('101', '202');
         $mappings->mapBuyer($invoice, '303');
@@ -90,7 +90,7 @@ final class BillingoInvoiceProviderTest extends TestCase
             $this->credentials(),
         );
 
-        $this->assertTrue($ready);
+        $this->assertFalse($ready);
         Http::assertNothingSent();
     }
 
@@ -123,7 +123,7 @@ final class BillingoInvoiceProviderTest extends TestCase
 
         $payload = $this->app->make(BillingoDocumentMapper::class)->map($invoice, 'operation-key-mapping-123456');
 
-        $this->assertSame('operation-key-mapping-123456', $payload['vendor_id']);
+        $this->assertSame($this->vendorId($invoice->tenantId, 'operation-key-mapping-123456'), $payload['vendor_id']);
         $this->assertSame(303, $payload['partner_id']);
         $this->assertSame(101, $payload['block_id']);
         $this->assertSame(202, $payload['bank_account_id']);
@@ -153,20 +153,23 @@ final class BillingoInvoiceProviderTest extends TestCase
         $this->assertFalse($this->app->make(BillingoInvoiceProvider::class)->testConnection($this->credentials()));
     }
 
-    public function test_reconciliation_uses_the_operation_key_and_only_accepts_issued_documents(): void
+    public function test_reconciliation_uses_the_tenant_scoped_vendor_reference_and_checks_the_date(): void
     {
+        $invoice = $this->invoice();
+        $vendorId = $this->vendorId($invoice->tenantId, 'operation-key-12345678');
+        $invoiceDate = CarbonImmutable::today('Europe/Budapest')->toDateString();
         Http::fake([
-            'https://api.billingo.hu/v3/documents/vendor/operation-key-12345678' => Http::response([
+            'https://api.billingo.hu/v3/documents/vendor/'.$vendorId => Http::response([
                 'id' => 42,
                 'invoice_number' => 'FT-2026-42',
                 'type' => 'invoice',
                 'cancelled' => false,
-                'invoice_date' => '2026-12-03',
+                'invoice_date' => $invoiceDate,
             ], 200),
         ]);
 
         $result = $this->app->make(BillingoInvoiceProvider::class)->reconcile(
-            $this->invoice(),
+            $invoice,
             $this->credentials(),
             'operation-key-12345678',
         );
@@ -174,20 +177,23 @@ final class BillingoInvoiceProviderTest extends TestCase
         $this->assertSame(InvoiceStatus::Issued, $result->status);
         $this->assertSame('42', $result->providerInvoiceId);
         $this->assertSame('FT-2026-42', $result->invoiceNumber);
-        $this->assertSame('2026-12-03', $result->invoiceDate?->toDateString());
-        Http::assertSent(static fn (ClientRequest $request): bool => str_ends_with($request->url(), '/documents/vendor/operation-key-12345678'));
+        $this->assertSame($invoiceDate, $result->invoiceDate?->toDateString());
+        Http::assertSent(static fn (ClientRequest $request): bool => str_ends_with($request->url(), '/documents/vendor/'.$vendorId));
     }
 
     public function test_reconciliation_requires_a_valid_provider_invoice_date(): void
     {
+        $invoice = $this->invoice();
+        $missingDateVendorId = $this->vendorId($invoice->tenantId, 'missing-date-operation');
+        $invalidDateVendorId = $this->vendorId($invoice->tenantId, 'invalid-date-operation');
         Http::fake([
-            'https://api.billingo.hu/v3/documents/vendor/missing-date-operation' => Http::response([
+            'https://api.billingo.hu/v3/documents/vendor/'.$missingDateVendorId => Http::response([
                 'id' => 45,
                 'invoice_number' => 'FT-2026-45',
                 'type' => 'invoice',
                 'cancelled' => false,
             ], 200),
-            'https://api.billingo.hu/v3/documents/vendor/invalid-date-operation' => Http::response([
+            'https://api.billingo.hu/v3/documents/vendor/'.$invalidDateVendorId => Http::response([
                 'id' => 46,
                 'invoice_number' => 'FT-2026-46',
                 'type' => 'invoice',
@@ -197,8 +203,8 @@ final class BillingoInvoiceProviderTest extends TestCase
         ]);
         $provider = $this->app->make(BillingoInvoiceProvider::class);
 
-        $missing = $provider->reconcile($this->invoice(), $this->credentials(), 'missing-date-operation');
-        $invalid = $provider->reconcile($this->invoice(), $this->credentials(), 'invalid-date-operation');
+        $missing = $provider->reconcile($invoice, $this->credentials(), 'missing-date-operation');
+        $invalid = $provider->reconcile($invoice, $this->credentials(), 'invalid-date-operation');
 
         $this->assertSame(InvoiceStatus::Uncertain, $missing->status);
         $this->assertSame(InvoiceStatus::Uncertain, $invalid->status);
@@ -210,9 +216,12 @@ final class BillingoInvoiceProviderTest extends TestCase
 
     public function test_reconciliation_remains_uncertain_when_the_document_is_missing_or_not_issued(): void
     {
+        $invoice = $this->invoice();
+        $missingVendorId = $this->vendorId($invoice->tenantId, 'missing-operation-123456');
+        $draftVendorId = $this->vendorId($invoice->tenantId, 'draft-operation-123456');
         Http::fake([
-            'https://api.billingo.hu/v3/documents/vendor/missing-operation-123456' => Http::response([], 404),
-            'https://api.billingo.hu/v3/documents/vendor/draft-operation-123456' => Http::response([
+            'https://api.billingo.hu/v3/documents/vendor/'.$missingVendorId => Http::response([], 404),
+            'https://api.billingo.hu/v3/documents/vendor/'.$draftVendorId => Http::response([
                 'id' => 43,
                 'invoice_number' => 'DRAFT-43',
                 'type' => 'draft',
@@ -222,8 +231,8 @@ final class BillingoInvoiceProviderTest extends TestCase
 
         $provider = $this->app->make(BillingoInvoiceProvider::class);
 
-        $missing = $provider->reconcile($this->invoice(), $this->credentials(), 'missing-operation-123456');
-        $draft = $provider->reconcile($this->invoice(), $this->credentials(), 'draft-operation-123456');
+        $missing = $provider->reconcile($invoice, $this->credentials(), 'missing-operation-123456');
+        $draft = $provider->reconcile($invoice, $this->credentials(), 'draft-operation-123456');
 
         $this->assertSame(InvoiceStatus::Uncertain, $missing->status);
         $this->assertSame(InvoiceStatus::Uncertain, $draft->status);
@@ -233,8 +242,10 @@ final class BillingoInvoiceProviderTest extends TestCase
 
     public function test_reconciliation_stays_uncertain_when_the_provider_document_type_does_not_match(): void
     {
+        $invoice = $this->invoice();
+        $vendorId = $this->vendorId($invoice->tenantId, 'operation-type-mismatch');
         Http::fake([
-            'https://api.billingo.hu/v3/documents/vendor/operation-type-mismatch' => Http::response([
+            'https://api.billingo.hu/v3/documents/vendor/'.$vendorId => Http::response([
                 'id' => 44,
                 'invoice_number' => 'MOD-44',
                 'type' => 'modification',
@@ -243,7 +254,7 @@ final class BillingoInvoiceProviderTest extends TestCase
         ]);
 
         $result = $this->app->make(BillingoInvoiceProvider::class)->reconcile(
-            $this->invoice(),
+            $invoice,
             $this->credentials(),
             'operation-type-mismatch',
         );
@@ -263,7 +274,7 @@ final class BillingoInvoiceProviderTest extends TestCase
             $provider->issue($this->invoice(), $this->credentials(), 'operation-key-12345678');
             $this->fail('Expected disabled provider issue.');
         } catch (UnsupportedInvoiceData $exception) {
-            $this->assertSame(['provider_issue_disabled_until_invoice_date_and_seller_snapshot_are_supported'], $exception->missingFields);
+            $this->assertSame(['issuance_disabled'], $exception->missingFields);
         }
 
         $this->assertFalse($provider->supportsOperation(InvoiceOperation::Issue));
@@ -376,11 +387,15 @@ final class BillingoInvoiceProviderTest extends TestCase
             updatedAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
             lines: [new InvoiceLineData(1, 'Test line', '1', 1000, 2700, 1000, 270, 1270)],
             type: InvoiceType::Normal,
+            invoiceDate: CarbonImmutable::today('Europe/Budapest'),
         );
     }
 
-    private function issueableInvoice(int $tenantId, InvoiceStatus $status = InvoiceStatus::Uncertain): InvoiceData
-    {
+    private function issueableInvoice(
+        int $tenantId,
+        InvoiceStatus $status = InvoiceStatus::Uncertain,
+        ?CarbonImmutable $invoiceDate = null,
+    ): InvoiceData {
         return new InvoiceData(
             id: 1,
             tenantId: $tenantId,
@@ -406,10 +421,15 @@ final class BillingoInvoiceProviderTest extends TestCase
             dueDate: CarbonImmutable::parse('2026-12-08'),
             paymentMethod: 'transfer',
             languageCode: 'hu',
-            invoiceDate: CarbonImmutable::parse('2026-12-01'),
+            invoiceDate: $invoiceDate ?? CarbonImmutable::parse('2026-12-01'),
             buyerStreet: 'Test utca',
             buyerHouseNumber: '1',
             providerCode: 'billingo',
         );
+    }
+
+    private function vendorId(int $tenantId, string $operationKey): string
+    {
+        return $this->app->make(BillingoTenantMappingDirectory::class)->vendorIdFor($tenantId, $operationKey);
     }
 }

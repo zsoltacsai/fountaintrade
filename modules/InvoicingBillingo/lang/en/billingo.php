@@ -10,6 +10,20 @@ return [
     'delete' => 'Delete',
     'saved' => 'Billingo settings saved.',
     'deleted' => 'Billingo mapping deleted.',
+    'catalog' => [
+        'load' => 'Load v3 invoice blocks and bank accounts',
+        'loading' => 'Loading…',
+        'unavailable' => 'Billingo v3 settings are unavailable right now.',
+        'block_placeholder' => 'Choose an invoice block',
+        'bank_placeholder' => 'Choose a bank account',
+    ],
+    'seller_verification' => [
+        'verify' => 'Verify seller details',
+        'verified' => 'Billingo seller details match the tenant invoice profile.',
+        'pending' => 'Seller details have not been verified yet.',
+        'unavailable' => 'Billingo seller details cannot be verified right now.',
+        'mismatch' => 'The Billingo profile or bank account does not match the tenant invoice profile.',
+    ],
     'settings' => [
         'title' => 'Invoice settings',
         'invoice_block' => 'Invoice block ID',

@@ -29,6 +29,26 @@ final class BillingoClient
         return $response;
     }
 
+    /** @param array<string, mixed> $payload */
+    public function post(string $apiKey, string $path, array $payload): Response
+    {
+        try {
+            $response = Http::acceptJson()
+                ->asJson()
+                ->withHeaders(['X-API-KEY' => $apiKey])
+                ->timeout((int) config('invoicing-billingo.timeout', 15))
+                ->post($this->baseUrl().'/'.ltrim($path, '/'), $payload);
+        } catch (ConnectionException) {
+            throw new BillingoApiException(null);
+        }
+
+        if (! $response->successful()) {
+            throw new BillingoApiException($response->status());
+        }
+
+        return $response;
+    }
+
     private function baseUrl(): string
     {
         $baseUrl = rtrim((string) config('invoicing-billingo.base_url'), '/');

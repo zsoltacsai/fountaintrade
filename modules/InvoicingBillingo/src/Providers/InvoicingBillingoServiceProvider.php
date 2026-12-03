@@ -6,7 +6,9 @@ namespace FountainTrade\InvoicingBillingo\Providers;
 
 use FountainTrade\InvoicingBillingo\Client\BillingoClient;
 use FountainTrade\InvoicingBillingo\Services\BillingoBuyerFingerprint;
+use FountainTrade\InvoicingBillingo\Services\BillingoConfigurationCatalog;
 use FountainTrade\InvoicingBillingo\Services\BillingoDocumentMapper;
+use FountainTrade\InvoicingBillingo\Services\BillingoSellerProfileVerifier;
 use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
 use Illuminate\Support\ServiceProvider;
 
@@ -17,6 +19,8 @@ final class InvoicingBillingoServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/invoicing-billingo.php', 'invoicing-billingo');
         $this->app->singleton(BillingoClient::class);
         $this->app->singleton(BillingoBuyerFingerprint::class);
+        $this->app->singleton(BillingoConfigurationCatalog::class);
+        $this->app->singleton(BillingoSellerProfileVerifier::class);
         $this->app->scoped(BillingoDocumentMapper::class);
         $this->app->scoped(BillingoTenantMappingDirectory::class);
         $this->app->scoped(BillingoInvoiceProvider::class);
