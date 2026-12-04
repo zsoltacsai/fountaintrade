@@ -1,3 +1,8 @@
+### 2026-12-04, Claude, napi összesítő teszt a #76 sorszámokkal
+- Készült: új `ReceiptDataPreviewTest`: HU bérlőnél két eladás, egy részleges visszáru és egy sztornó (`FT-000001..4`) után az előnézet 2 eladási és 2 módosító bizonylatot, az ÁFA-kategóriánként összevont eladási (3810), módosító (-2540) és összes (1270) bruttót adja a mentett NAV-mappinggel; a régi, ÁFA-azonosító nélküli sorokra `legacy_vat_identity` és `nav_vat_category_mapping` blokkolót jelez. A mapping migráció `2026_12_04_100000`-ra átnevezve (ütközött a POS `2026_12_03_180000` időbélyegével).
+- Kipróbálva: a ReceiptData és POS tesztek, valamint a teljes helyi CI zöld (lásd `docs/handoff-log.md`).
+- Következő: a bizonylatsorszám és az eredeti/módosító kapcsolat bevonása az előnézetbe; a `receipt_serial_mapping` és `modifying_document_serials` blokkolók addig maradnak.
+
 ### 2026-12-03, Codex, Vue formázási javítás
 - A frontend CI a ReceiptData `Settings.vue` formázását jelezte; `vp check --fix` javította.
 - Kipróbálva: célzott `vp check` sikeres, warning és lint hiba nélkül.
