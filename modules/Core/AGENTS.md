@@ -117,7 +117,7 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 
 ## Nyitott feladatok
 
-- A `core.invitations` flag bekapcsolása (a felület kész, a kiválasztott bérlőben fut): Zsolt döntése; a `core.members` és a `core.tenant-settings` a felület után; utána a flagek törlése.
+- A `core.invitations` flag bekapcsolása (döntve, 2026-12-04, Zsolt: a meghívók engedélyezettek): a flag értéke futásidejű és környezetenkénti, a kódban nincs alapérték, ezért a bekapcsolás a telepített környezetben történik (`ft:flag:enable core.invitations --reason="..."`), a pilot-telepítés lépéseként. Előtte a DoD szerinti böngészős végigjátszás kell (a meghívó felület csak HTTP-tesztekkel van kipróbálva). A `core.members` és a `core.tenant-settings` a felület után; utána a flagek törlése.
 - Böngészős végponttól végpontig próba a bérlőválasztásra (belépés, választás, váltás a sidebarban, két lap): a Playwright a CI-ben még nincs (DoD F2).
 - Felfüggesztett bérlő most nem választható (404, a választóban sem látszik); ha neki fizetési vagy tájékoztató oldal kell, az az előfizetés feladata.
 - Tag-, szerepkör- és bérlőbeállítás-felület (Vue), a jogosultságok felhasználói feliratai (`core::permissions.*`).
