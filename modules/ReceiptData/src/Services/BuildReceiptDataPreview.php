@@ -106,6 +106,7 @@ final readonly class BuildReceiptDataPreview
         bool &$hasMissingVatIdentity,
         bool &$hasMissingVatMapping,
     ): void {
+        $transactionDate = BudapestCalendarDay::of($transactionDate);
         $rateCode = $line->vatRateCode;
         $treatment = $line->vatTreatment?->value;
         $rate = $rateCode === null ? null : $this->vatRates->find('HU', $rateCode, $transactionDate);

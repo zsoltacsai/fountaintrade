@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataPreviewUnavailable;
+use FountainTrade\ReceiptData\Services\BudapestCalendarDay;
 use FountainTrade\ReceiptData\Services\BuildReceiptDataPreview;
 use FountainTrade\ReceiptData\Services\NavReceiptAuthToken;
 use FountainTrade\ReceiptData\Services\NavReceiptReferenceData;
@@ -75,7 +76,7 @@ final readonly class ReceiptDataSettingsController
                 'treatment' => $rate->treatment->value,
                 'validFrom' => $rate->validFrom->toDateString(),
                 'validTo' => $rate->validTo?->toDateString(),
-            ], $this->vatRates->forCountry('HU', now('Europe/Budapest'))),
+            ], $this->vatRates->forCountry('HU', BudapestCalendarDay::of(now()))),
             'vatMappings' => $this->vatCategoryMappings->forTenant($tenantId),
             'issuingSoftwareName' => config('receipt-data.issuing_software_name'),
         ]);
@@ -159,7 +160,7 @@ final readonly class ReceiptDataSettingsController
         $category = $categories === null ? null : collect($categories)->first(static fn (array $candidate): bool => $candidate['name'] === $validated['nav_category_name']
             && $candidate['valid_from'] === $validated['nav_valid_from']
             && $candidate['valid_to'] === ($validated['nav_valid_to'] ?? null));
-        $rate = $this->vatRates->find('HU', $validated['vat_rate_code'], now('Europe/Budapest'));
+        $rate = $this->vatRates->find('HU', $validated['vat_rate_code'], BudapestCalendarDay::of(now()));
         $saved = $category !== null
             && $rate !== null
             && $this->vatCategoryMappings->save(

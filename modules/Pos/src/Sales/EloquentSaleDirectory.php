@@ -32,11 +32,16 @@ final readonly class EloquentSaleDirectory implements SaleDirectory
     {
         return array_values(Sale::query()
             ->with('lines')
-            ->whereBetween('completed_at', [$from->startOfDay(), $to->endOfDay()])
+            ->whereBetween('completed_at', [$this->storedBound($from->startOfDay()), $this->storedBound($to->endOfDay())])
             ->orderBy('completed_at')
             ->orderBy('id')
             ->get()
             ->map(static fn (Sale $sale): SaleData => $sale->toData())
             ->all());
+    }
+
+    private function storedBound(CarbonImmutable $bound): CarbonImmutable
+    {
+        return $bound->setTimezone((string) config('app.timezone'));
     }
 }

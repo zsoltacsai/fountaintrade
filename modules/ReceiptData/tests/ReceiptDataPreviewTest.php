@@ -6,6 +6,7 @@ namespace FountainTrade\ReceiptData\Tests;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
+use FountainTrade\ReceiptData\Services\BudapestCalendarDay;
 use FountainTrade\ReceiptData\Services\NavVatCategoryMappings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,7 @@ final class ReceiptDataPreviewTest extends TestCase
 
     public function test_daily_preview_builds_on_sales_returns_and_storno_with_receipt_numbers_and_vat_identity(): void
     {
+        $this->enableFeature('receipt-data.enyugta');
         $this->seedCoreVatReferenceData();
         [$tenantId, $owner] = $this->tenantWithMember();
         $locationId = $this->createLocation($tenantId);
@@ -73,6 +75,7 @@ final class ReceiptDataPreviewTest extends TestCase
 
     public function test_daily_preview_keeps_blocking_a_return_whose_original_sale_line_has_no_vat_identity(): void
     {
+        $this->enableFeature('receipt-data.enyugta');
         $this->seedCoreVatReferenceData();
         [$tenantId, $owner] = $this->tenantWithMember();
         $locationId = $this->createLocation($tenantId);
@@ -106,9 +109,44 @@ final class ReceiptDataPreviewTest extends TestCase
                 ]));
     }
 
+    public function test_vat_rates_resolve_on_the_budapest_calendar_day_for_sales_and_the_daily_preview(): void
+    {
+        $this->enableFeature('receipt-data.enyugta');
+        $this->seedCoreVatReferenceData();
+        DB::table('core_vat_rates')->where('country_code', 'HU')->where('code', 'standard')->update(['valid_to' => '2026-12-31']);
+        $standard = (array) DB::table('core_vat_rates')->where('country_code', 'HU')->where('code', 'standard')->first();
+        unset($standard['id']);
+        DB::table('core_vat_rates')->insert(array_merge($standard, [
+            'rate_basis_points' => 2800,
+            'valid_from' => '2027-01-01',
+            'valid_to' => null,
+        ]));
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+        $this->travelTo(CarbonImmutable::parse('2026-12-31 23:30:00', 'UTC'));
+        $this->mapStandardRate($tenantId);
+
+        $this->actingAs($owner)
+            ->postJson(route('pos.store'), $this->salePayload($locationId, '1'))
+            ->assertCreated()
+            ->assertJsonPath('sale.lines.0.vat_rate_bp', 2800)
+            ->assertJsonPath('sale.gross_total', 1280);
+
+        $this->actingAs($owner)
+            ->get(route('receipt-data.settings', ['date' => '2027-01-01']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('preview.saleDocumentCount', 1)
+                ->where('preview.vatCategories.0.vat_rate_basis_points', 2800)
+                ->where('preview.vatCategories.0.nav_category_name', 'A')
+                ->where('preview.vatCategories.0.sale_gross_minor', 1280)
+                ->where('preview.blockingRequirements', ['receipt_serial_mapping', 'issuing_software_registration']));
+    }
+
     private function mapStandardRate(int $tenantId): void
     {
-        $rate = $this->app->make(VatRateResolver::class)->resolve('HU', 'standard', now('Europe/Budapest'));
+        $rate = $this->app->make(VatRateResolver::class)->resolve('HU', 'standard', BudapestCalendarDay::of(now()));
 
         $this->assertTrue($this->app->make(NavVatCategoryMappings::class)->save(
             $tenantId,

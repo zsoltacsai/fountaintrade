@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Pos\Sales;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\Core\Contracts\Money\Money;
@@ -212,7 +213,7 @@ final readonly class Checkout
 
             $unitNet = Money::ofMajor($line['unit_price'], $currency, RoundingRule::HalfUp);
             $net = $unitNet->multipliedBy($quantity, RoundingRule::HalfUp);
-            $vatRate = $this->vatRates->resolve($countryCode, $line['vat_rate_code'], now());
+            $vatRate = $this->vatRates->resolve($countryCode, $line['vat_rate_code'], $this->vatDate($countryCode));
             $breakdown = $this->vat->fromNet($net, $vatRate->rateBasisPoints, $vatRate->code);
 
             $prepared[] = [
@@ -251,5 +252,14 @@ final readonly class Checkout
         }
 
         return $product;
+    }
+
+    private function vatDate(string $countryCode): CarbonImmutable
+    {
+        if ($countryCode !== 'HU') {
+            return CarbonImmutable::instance(now());
+        }
+
+        return CarbonImmutable::parse(now('Europe/Budapest')->toDateString(), (string) config('app.timezone'));
     }
 }

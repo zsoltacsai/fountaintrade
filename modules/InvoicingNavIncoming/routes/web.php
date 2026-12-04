@@ -12,5 +12,6 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
         Route::get('settings', [NavIncomingSettingsController::class, 'settings'])->name('settings');
         Route::put('settings', [NavIncomingSettingsController::class, 'save'])->name('settings.save');
         Route::post('settings/test-connection', [NavIncomingSettingsController::class, 'testConnection'])
+            ->middleware('throttle:nav-sandbox')
             ->name('settings.test-connection');
     });

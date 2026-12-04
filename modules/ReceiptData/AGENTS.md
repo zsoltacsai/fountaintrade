@@ -1,3 +1,8 @@
+### 2026-12-04, Claude, QA javítások a #74-en
+- Készült: minden útvonal és az Invoicing oldal hivatkozása a `receipt-data.enyugta` feature flag mögé került (kikapcsolva 404; tesztelve be- és kikapcsolt állapotra); a négy NAV sandbox POST `throttle:nav-sandbox` (10/perc felhasználónként) mögött fut; az ÁFA-kulcs feloldás és a mapping-keresés a `BudapestCalendarDay` segéddel a Budapest szerinti naptári napot használja (00:30 Budapest / 23:30 UTC esetre célzott teszt). Feature flag: `receipt-data.enyugta` (alapból kikapcsolva, a bekapcsolás a tulajdonos külön lépése, törlése a teljes bevezetés után).
+- Kipróbálva: a modul tesztjei és a teljes helyi CI (lásd `docs/handoff-log.md`); NAV sandbox hívás nem történt.
+- Következő: a bizonylatsorszám és az eredeti/módosító kapcsolat bevonása az előnézetbe.
+
 ### 2026-12-04, Claude, napi összesítő teszt a #76 sorszámokkal
 - Készült: új `ReceiptDataPreviewTest`: HU bérlőnél két eladás, egy részleges visszáru és egy sztornó (`FT-000001..4`) után az előnézet 2 eladási és 2 módosító bizonylatot, az ÁFA-kategóriánként összevont eladási (3810), módosító (-2540) és összes (1270) bruttót adja a mentett NAV-mappinggel; a régi, ÁFA-azonosító nélküli sorokra `legacy_vat_identity` és `nav_vat_category_mapping` blokkolót jelez. A mapping migráció `2026_12_04_100000`-ra átnevezve (ütközött a POS `2026_12_03_180000` időbélyegével).
 - Kipróbálva: a ReceiptData és POS tesztek, valamint a teljes helyi CI zöld (lásd `docs/handoff-log.md`).

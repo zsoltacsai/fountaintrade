@@ -83,6 +83,11 @@ A kassza online eladása, nyomtatható nyugta QR-kóddal és titkos tokennel, r�
 
 Újabb bejegyzés kerüljön felülre.
 
+### 2026-12-04, Claude, Budapest napi határ a kasszában (QA javítás, #74)
+- Készült: a `Checkout` HU bérlőnél a Budapest szerinti naptári napra oldja fel az ÁFA-kulcsot (az alkalmazás időzónájú napi dátumként); az `EloquentSaleDirectory::between` és `EloquentReturnDirectory::between` a határokat az alkalmazás időzónájára váltja a lekérdezés előtt, így nem UTC időzónájú hívó (ReceiptData) is a tárolt időpontokhoz igazodó időszakot kap. UTC hívóknál a viselkedés nem változik. A bizonylatsorszám és a #76 számozás változatlan.
+- Nincs kezelve: a `SaleController` ÁFA-opciólistája ma (alkalmazás időzónája szerint) szűr, így Budapest 00:00–01:00 körül az új napon induló kulcs még nem jelenik meg az űrlapon.
+- Következő: az opciólista és a tenant időzóna (Core profil `timezone`) egységesítése külön döntéssel.
+
 ### 2026-12-04, Claude, PR #74 összeolvasztás a #76 bizonylatsorszámmal
 - Készült: a POS sorok ÁFA-azonosítója (`vat_rate_code`, `vat_treatment`) és a #76 `receipt_number` / `pos_document_sequences` együtt él; a `Checkout` és a `ProcessReturn` a Core `VatRateResolver`-t és a `ReceiptNumberSequence`-t is használja. Új `ReceiptIdentifiersTest`: eladás, részleges visszáru és sztornó sorszáma `FT-000001..4`, az ÁFA-azonosítók a soron és a DTO-n, az eredeti eladáshoz kötés, tenantonkénti független sorozat.
 - Kipróbálva: teljes helyi CI zöld (1387 teszt) és a host-oldali compat zöld; részletek a központi naplóbejegyzésben (`docs/handoff-log.md`).

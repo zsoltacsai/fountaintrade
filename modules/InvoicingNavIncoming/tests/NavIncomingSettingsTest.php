@@ -80,4 +80,16 @@ final class NavIncomingSettingsTest extends TestCase
         $this->assertSame('sandbox-password-123', $savedCredentials->secret('password'));
         $this->assertSame('1234567890123456', $savedCredentials->secret('exchange_key'));
     }
+
+    public function test_the_displayed_sandbox_url_comes_from_the_configured_target(): void
+    {
+        config(['invoicing-nav-incoming.sandbox_url' => 'https://sandbox.example.test/invoiceService/v3/tokenExchange']);
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)
+            ->get(route('invoicing.nav-incoming.settings'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('sandboxUrl', 'https://sandbox.example.test/invoiceService/v3'));
+    }
 }

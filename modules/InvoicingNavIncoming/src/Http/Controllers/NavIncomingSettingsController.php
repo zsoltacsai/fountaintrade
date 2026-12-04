@@ -11,6 +11,7 @@ use FountainTrade\InvoicingNavIncoming\Services\NavOnlineInvoiceTokenExchange;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -31,7 +32,7 @@ final readonly class NavIncomingSettingsController
 
         return Inertia::render('invoicing/nav-incoming/Settings', [
             'configured' => $this->settings->credentials()?->configured() ?? false,
-            'sandboxUrl' => 'https://api-test.onlineszamla.nav.gov.hu/invoiceService/v3',
+            'sandboxUrl' => Str::chopEnd((string) config('invoicing-nav-incoming.sandbox_url'), '/tokenExchange'),
         ]);
     }
 

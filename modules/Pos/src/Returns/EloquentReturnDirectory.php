@@ -32,11 +32,16 @@ final readonly class EloquentReturnDirectory implements ReturnDirectory
     {
         return array_values(SaleReturn::query()
             ->with('lines')
-            ->whereBetween('returned_at', [$from->startOfDay(), $to->endOfDay()])
+            ->whereBetween('returned_at', [$this->storedBound($from->startOfDay()), $this->storedBound($to->endOfDay())])
             ->orderBy('returned_at')
             ->orderBy('id')
             ->get()
             ->map(static fn (SaleReturn $return): SaleReturnData => $return->toData())
             ->all());
+    }
+
+    private function storedBound(CarbonImmutable $bound): CarbonImmutable
+    {
+        return $bound->setTimezone((string) config('app.timezone'));
     }
 }

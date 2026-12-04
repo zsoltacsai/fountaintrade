@@ -116,6 +116,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Nyilvános szerződések
 
+- `Contracts\NavTechnicalUserCredentials` és `NavTechnicalUserSettingsDirectory`: a bérlő NAV technikai felhasználójának (belépési név, jelszó, adószám, aláírókulcs, cserekulcs) titkos, tenant-scoped tárolása és olvasása. A titok csak a `secret(név)` metódussal olvasható, a JSON-kimenet csak a `configured` értéket adja; a `save()` a mentett kulcsokat egészíti ki. A NAV Incoming és a ReceiptData modul használja.
 - `Contracts\InvoiceDirectory`: `find(id): ?InvoiceData`, `recent(limit = 20): list<InvoiceData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<InvoiceData>` (zárt időszak, `created_at` szerint); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
 - `Contracts\InvoiceData` (teljesítés/fizetési határidő, fizetési mód, nyelv és külön provider-próba idő), `InvoiceLineData` (mértékegység és explicit ÁFA-kód), `InvoiceProviderResult` (provider kiállítási időpont és opcionálisan a ténylegesen visszaadott számladátum), `InvoiceStatus` (`Draft`, `Issued`, `Uncertain`), `InvoiceType` (`Normal`, `Modification`, `Storno`), `InvoiceProvider`, `InvoiceProviderPreflight`, `InvoiceProviderRegistry`, `InvoiceProviderSettingsDirectory`, `InvoiceProviderCredentials`.
 
@@ -134,6 +135,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - `invoicing_invoices` (`tenant_id`, `status`, invoice number/type, confirmed issue time, provider attempt time, fulfillment/due dates, payment method/language, original invoice link, provider/PDF references, idempotency key, vevő/eladó-pillanatkép, `currency_code`, net/vat/gross, `note`, `actor_id`; unique `(tenant_id, invoice_number)` és `(tenant_id, operation_key)`).
 - `invoicing_number_series` (`tenant_id`, `series_year`, `prefix`, `last_number`; unique `(tenant_id, series_year)`).
 - `invoicing_provider_settings` (`tenant_id` unique, `active_provider_code`, `credentials_by_provider` `encrypted:array` cast; a régi providerek credentialjei a váltáskor megmaradnak a korábbi számlákhoz).
+- `invoicing_nav_technical_user_settings` (`tenant_id` unique, `credentials` `encrypted:array`; a modell a `credentials` mezőt elrejti).
 - `invoicing_invoice_lines` (`tenant_id`, `invoice_id`, `description`, `quantity` `decimal(12,3)`, `unit_price_net`, `vat_rate_basis_points`, nullable `unit` és `vat_rate_code`, net/vat/gross; kompozit FK a számlára, cascade).
 
 ## Jogosultságok

@@ -37,6 +37,8 @@ return [
             'recovery_codes',
             'credentials',
             'signature',
+            'signing_key',
+            'exchange_key',
         ],
         'env_pattern' => '/(PASSWORD|SECRET|TOKEN|KEY|CREDENTIAL|DSN)/',
         'env_exclude_pattern' => '/_ID$/',
