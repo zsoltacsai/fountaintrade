@@ -3,7 +3,7 @@
 ## 2.0.0 (fejlesztés alatt)
 
 - A kassza az ország Core ÁFA-törzséből választ ÁFA-kódot; az eladás és a visszárú rögzíti a kódot és a canonical ÁFA-kezelést. A korábbi tételek mezői nullable-k maradnak, mert a százalékból nem biztonságos visszakövetkeztetni a kezelést.
-
+- Tenantonkénti, tranzakciós eladási és módosító bizonylatsorszám-sorozat készült; a nyugta és a POS felület a `receipt_number` értéket használja. A régi sorok sorszámát nem állítja elő utólag.
 - Új POS modul (`fountaintrade/module-pos` 2.0.0): online eladás telephelyen, katalógus- és kézi tételekkel.
 - `pos_sales` / `pos_sale_lines` táblák, `SaleData`/`SaleLineData`/`PaymentMethod` szerződés, `SaleDirectory` olvasási felület.
 - Készletkiadás a `StockLedger` szerződésen át; elégtelen készletnél az eladás nem jön létre.

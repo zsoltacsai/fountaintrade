@@ -21,6 +21,7 @@ use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Models\SaleLine;
 use FountainTrade\Pos\Models\SaleReturn;
 use FountainTrade\Pos\Models\SaleReturnLine;
+use FountainTrade\Pos\Receipts\ReceiptNumberSequence;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -30,6 +31,7 @@ final readonly class ProcessReturn
         private StockLedger $ledger,
         private CashBook $cash,
         private VatCalculator $vat,
+        private ReceiptNumberSequence $receiptNumbers,
     ) {}
 
     /**
@@ -182,6 +184,7 @@ final readonly class ProcessReturn
                 'sale_id' => $sale->id,
                 'location_id' => $sale->location_id,
                 'type' => $type,
+                'receipt_number' => $this->receiptNumbers->next(),
                 'refund_method' => $resolvedMethod,
                 'currency_code' => $currency,
                 'net_total' => $netTotal->minorAmount(),

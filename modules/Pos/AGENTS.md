@@ -18,6 +18,7 @@ A kassza online eladása, nyomtatható nyugta QR-kóddal és titkos tokennel, r�
 - Nyugta: `/app/pos/sales/{sale}/receipt` (jogosultsághoz kötött nyomtatási nézet) és nyilvános `/receipt/{token}` (`throttle:receipt`, érvénytelen tokenre 404); `pos/Receipt` Vue oldal `@media print` stílussal és `BaconQrCode` alapú SVG QR-kóddal (`data:image/svg+xml;base64,...`).
 - Részleges visszárú és teljes sztornó: `/app/pos/sales/{sale}` (`Show`), `POST /app/pos/sales/{sale}/returns` és `POST /app/pos/sales/{sale}/storno`; `lockForUpdate()` az eladáson és a tételeken, egész számú `Money` + `VatCalculator` arányos számítás (`net + vat === gross`), készlet-visszavételezés a `StockLedger`-en, készpénzes visszatérítés a `CashBook::recordRefund`-on át (elégtelen kasszaegyenlegnél / zárt kasszánál teljes visszagördülés lefordított hibával).
 - Napi zárás: `/app/pos/closings` (`Closings`), `POST /app/pos/closings`, `/app/pos/closings/{closing}` (`ClosingShow`); időszaki/napi előnézet és mentett zárás ÁFA-kulcsonkénti és fizetési módonkénti bontással, valamint a `CashBook::dailySummary` napi kasszaállapotával összekapcsolva.
+- Új eladás és visszáru egy tenanton belüli tranzakciós bizonylatsorozatból kap `FT-000001` alakú `receipt_number` értéket. A visszáru külön módosító-bizonylat számot kap, és a `sale_id` az eredeti eladáshoz köti. Korábbi sorok sorszáma null marad; nem következtetünk belső adatbázis-azonosítóból. A prefix jelenleg alapértelmezett `FT-`, beállítási felület még nincs.
 - Súgó: `/app/pos/help` (`pos/Help`), en/hu.
 - Nincs feature flag: a Tulajdonos, a Vezető és a Pénztáros számára teljes szelet; a Könyvelő a napi zárásokat olvashatja (`pos.closings.view`).
 
@@ -55,11 +56,12 @@ A kassza online eladása, nyomtatható nyugta QR-kóddal és titkos tokennel, r�
 
 ## Táblák
 
-- `pos_sales` (`tenant_id`, `location_id`, `customer_id` nullable, `currency_code`, `payment_method`, net/vat/gross/paid/change, `note`, `receipt_token` nullable unique, `actor_id`, `completed_at`).
+- `pos_sales` (`tenant_id`, `location_id`, `customer_id` nullable, `currency_code`, `payment_method`, net/vat/gross/paid/change, `note`, `receipt_number` nullable, `receipt_token` nullable unique, `actor_id`, `completed_at`).
 - `pos_sale_lines` (`tenant_id`, `sale_id`, `product_id` nullable, `description`, `quantity`, `unit_price_net`, `vat_rate_basis_points`, nullable legacy mezők `vat_rate_code` és `vat_treatment`, net/vat/gross; egyedi `(tenant_id, id)`).
-- `pos_returns` (`tenant_id`, `sale_id`, `location_id`, `type`, `refund_method`, `currency_code`, net/vat/gross, `reason`, `actor_id`, `returned_at`).
+- `pos_returns` (`tenant_id`, `sale_id`, `location_id`, `receipt_number` nullable, `type`, `refund_method`, `currency_code`, net/vat/gross, `reason`, `actor_id`, `returned_at`).
 - `pos_return_lines` (`tenant_id`, `return_id`, `sale_line_id`, `product_id` nullable, `description`, `quantity`, `unit_price_net`, `vat_rate_basis_points`, nullable legacy mezők `vat_rate_code` és `vat_treatment`, net/vat/gross).
 - `pos_daily_closings` (`tenant_id`, `closing_date`, `location_id` nullable, `scope_key`, `currency_code`, sales/returns/net totals, `vat_breakdown` json, `payment_breakdown` json, `cash_summary` json, `note`, `actor_id`, `closed_at`).
+- `pos_document_sequences` (`tenant_id`, `prefix`, `next_number`), egy tenanton belüli sorozat az eladási és módosító bizonylatokhoz.
 
 ## Jogosultságok
 
@@ -80,6 +82,16 @@ A kassza online eladása, nyomtatható nyugta QR-kóddal és titkos tokennel, r�
 ## Átadási napló
 
 Újabb bejegyzés kerüljön felülre.
+
+### 2026-12-04, Claude, PR #74 összeolvasztás a #76 bizonylatsorszámmal
+- Készült: a POS sorok ÁFA-azonosítója (`vat_rate_code`, `vat_treatment`) és a #76 `receipt_number` / `pos_document_sequences` együtt él; a `Checkout` és a `ProcessReturn` a Core `VatRateResolver`-t és a `ReceiptNumberSequence`-t is használja. Új `ReceiptIdentifiersTest`: eladás, részleges visszáru és sztornó sorszáma `FT-000001..4`, az ÁFA-azonosítók a soron és a DTO-n, az eredeti eladáshoz kötés, tenantonkénti független sorozat.
+- Kipróbálva: teljes helyi CI zöld (1387 teszt) és a host-oldali compat zöld; részletek a központi naplóbejegyzésben (`docs/handoff-log.md`).
+- Következő: a ReceiptData napi összesítő használja a sorszámokat NAV beküldés nélkül.
+
+### 2026-12-04, Codex, POS bizonylatsorszám-sorozat
+- Készült: külön POS ágon az új eladás és módosító/visszáru bizonylat tranzakciósan, tenantonkénti sorozatból kap `FT-000001` formátumú bizonylatsorszámot. A sorszám a nyugtán, eladáslistán, részletnézeten és visszáru-válaszon megjelenik. Korábbi sorok nullable maradnak; belső ID-ból nem gyártunk visszamenőleges azonosítót. A NAV eNyugta beküldése nincs engedélyezve.
+- Kipróbálva: Pint az érintett PHP-fájlokon, `php -l` 11 PHP-fájlon, `vp check` 3 Vue-fájlon és `git diff --check` sikeres. PHPUnit és teljes CI nem futott.
+- Következő: külön POS PR CI-ja; sikeres CI után a következő mérföldkő a bizonylat-azonosító és módosítási lánc használata a ReceiptData napi összesítőben, NAV beküldés nélkül.
 
 ### 2026-12-03, Core ÁFA-kód mentése POS eladásnál
 - Készült: a POS ÁFA-választó a tenant országához tartozó aktív Core ÁFA-törzset használja; a szerver a Core `VatRateResolver` eredményéből számít, így a kliens nem adhat meg saját százalékot vagy NAV-besorolást. Az eladási és visszárú sorok a Core kódot és canonical kezelést is rögzítik; a régi sorok nullable mezőkkel maradnak meg, találgató visszatöltés nélkül.

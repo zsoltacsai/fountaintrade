@@ -1,3 +1,15 @@
+### 2026-12-04, Claude, PR #74 összeolvasztása a main-nel (#76)
+- Készült: az `origin/main` (`6ffdb0f`, benne a #76 tenant bizonylatsorszám és módosító lánc) merge-commitként bekerült a #74 ágába. Ütközés négy fájlban volt: `docs/handoff-log.md` és `modules/Pos/AGENTS.md` (mindkét ág bejegyzése megmaradt, a legújabb legfelül), `modules/Pos/CHANGELOG.md`, `modules/Pos/src/Sales/Checkout.php` (a konstruktorban a #74 `VatRateResolver` és a #76 `ReceiptNumberSequence` is). A `pos_sale_lines` / `pos_return_lines` táblaleírás a `receipt_number` és az ÁFA-azonosító mezőket is tartalmazza. A többi POS-fájl (kontrollerek, `ProcessReturn`, `Index.vue`, DTO-k, modellek) ütközés nélkül egyesült, a #76 és #74 viselkedése nem változott. A ReceiptData mapping migrációja `2026_12_04_100000`-ra lett átnevezve, mert az időbélyege megegyezett a POS `2026_12_03_180000_add_receipt_number_series` migrációjáéval.
+- Új tesztek: `modules/Pos/tests/Receipts/ReceiptIdentifiersTest.php` (eladás, részleges visszáru és sztornó egyszerre hordozza az `FT-` sorszámot, a sorok ÁFA-azonosítóját és az eredeti eladás kapcsolatát; tenantonkénti független sorozat), `modules/ReceiptData/tests/ReceiptDataPreviewTest.php` (a napi összesítő eladásból, visszáruból és sztornóból helyesen számol; a régi, ÁFA-azonosító nélküli sorokat tiltja).
+- Kipróbálva: a merge után a POS és ReceiptData modulok 78 tesztje zöld (505 assertion); az új tesztekkel a két célzott könyvtár 12 tesztje zöld (137 assertion). Teljes helyi CI (`docker compose run --rm -T ci`) zöld: 1387 teszt / 7216 assertion, Pint, i18n, Larastan+phpat, Vite build, `vp check`, `vue-tsc`, shellcheck, bats; a konténeren belüli compat a worktree miatt kimaradt, ezért `bash scripts/ci-compat.sh` a gazdán: az előző kiadás (`b5f484c`) átmegy az új sémán (1357 teszt / 6986 assertion), nincs új contract migráció.
+- Nincs kipróbálva: NAV sandbox hívás (nem is történt); böngészős kézi ellenőrzés.
+- Következő: a ReceiptData napi összesítő használja a bizonylatsorszámot és az eredeti/módosító kapcsolatot (jelenleg a `receipt_serial_mapping` és `modifying_document_serials` blokkolók változatlanok); QA átvétel.
+
+### 2026-12-04, Codex, POS bizonylatsorszám és módosító lánc
+- Készült: új `feature/pos-receipt-identifiers` ág az `origin/main` `b5f484c` állapotából. Új, tenantonkénti tranzakciós `FT-000001` sorozat ad sorszámot az új eladásoknak és visszáru/sztornó dokumentumoknak; az eredeti eladáshoz a meglévő `sale_id` kapcsolat marad. A szám megjelenik a nyugtán, POS listán, részletnézeten és válaszokban. Korábbi rekordoknál null marad, nincs belső ID-alapú visszamenőleges számozás. A NAV eNyugta beküldése nincs bekapcsolva.
+- Kipróbálva: Pint az érintett PHP-fájlokon, `php -l` 11 PHP-fájlon, `vp check` az érintett 3 Vue-fájlon és `git diff --check` sikeres. PHPUnit és teljes CI nem futott.
+- Következő: külön POS PR CI; zöld CI után a ReceiptData napi összesítő bővítése a bizonylatsorszámmal és az eredeti/módosító dokumentum kapcsolattal, NAV beküldés nélkül.
+
 ### 2026-12-03, Codex, PR #74 frontend formázási javítás
 - Készült: a frontend CI a ReceiptData `Settings.vue` fájlban jelzett formázási eltérést; a `vp check --fix` rendezte a fájlt.
 - Kipróbálva: célzott `vp check` sikeres (format és lint), `git diff --check` sikeres.
@@ -518,6 +530,22 @@
 A FountainTrade 2.0 teljes rendszert érintő átadási naplója. A Claude és a Codex is olvassa és írja; a szabályok az [`AGENTS.md`](../AGENTS.md) „Átadási napló” szakaszában és az [`ft-handoff`](../.ai/skills/ft-handoff/SKILL.md) skillben vannak.
 
 Újabb bejegyzés kerüljön legfelülre. Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi a következő lépés.
+
+### 2026-11-29, 1.9: audit napló és értesítési alap (utólagos bejegyzés, 2026-12-03)
+- Készült (PR #23, merge `e6b4470`; commitok `4281f5f`, `858ecb7`, `3d92b5c`, `d6f8134`; részletek: `modules/Core/AGENTS.md`, [`docs/audit.md`](audit.md)):
+  - `core_audit_logs` (bővítő migráció `2026_11_29_140000`; `tenant_id` nullable a platformeseményekhez, `actor_id`/`actor_type`, `action`, `subject_type`/`subject_id`, `context`, `ip`, `user_agent`, `occurred_at`; indexek a bérlő+idő, a művelet+idő és a tárgy párosra) és `core_notifications` (`2026_11_29_140100`, bérlőnkénti database notification).
+  - `Contracts\Audit\AuditLog` (`record`, `recent`), `AuditEntry`, `AuditRecord`, `AuditLogger`, `AuditContextSanitizer`; a naplózás hiba esetén csak naplóz, kivételt nem dob, a `context`-ből kulcs szerint takarítja a titkokat (jelszó, token, API-kulcs, adószám, IBAN, stb.).
+  - `RecordAuditEvent` és `RecordAuthenticationEvent`: `auth.login`, `auth.logout`, `auth.failed` (csak e-mail-hash), `auth.two_factor.failed`, `tenant.created`, `tenant.switched`, meghívó-, szerep-, csomag-, modul-, entitlement- és feature flag-események; a bérlőbeállítás, az egyedi szerepkör és a bérlőprofil létrehozása közvetlenül naplózódik.
+  - `Contracts\Notifications\NotificationCenter`, `NotificationService`, `CoreNotification` (`BelongsToTenant`), a `User::notifications()` a bérlői táblára mutat; működő példa a `TenantCreated` utáni `TenantWelcomeNotification` a tulajdonosnak (`core::notifications.welcome.*`, en/hu).
+  - Megőrzés: `core_audit.retention_days` (365) és `ft:audit:prune` (`--days`, `--dry-run`, naponta ütemezve a `routes/console.php`-ban).
+  - Döntés: nincs külön `core_system_events` tábla; a platformszintű események `tenant_id = NULL` sorok a `core_audit_logs`-ban (indoklás: `docs/audit.md`).
+- Kipróbálva:
+  - GitHub CI (run `46271275535`) a PR #23 headjén (`d6f8134`): `lint`, `static`, `tests`, `frontend`, `deploy`, `compat` és a `CI Gate` egyaránt zöld; a `tests` job 751 tesztet (3747 assertion) futtatott.
+  - Helyben: `docker compose run --rm --no-deps ci lint` zöld (Pint 413 fájl, `ft:i18n:check` 486 kulcs); `php artisan test` 751 teszt / 3748 assertion (a végső, csak tesztet érintő commit előtt). A teljes helyi `docker compose run --rm ci` a sudo-jogosultság hiánya miatt nem futott le.
+- Nincs kipróbálva: a teljes helyi CI a végső headen; MariaDB `migrate`/`migrate:rollback` a két új migrációval helyben; a `ft:audit:prune` valódi adaton, éles ütemezéssel; e-mail értesítési csatorna (csak database).
+- Szerződésváltozás (DoD P15 kivétel): új `Contracts\Audit\{AuditLog, AuditEntry, AuditRecord}` és `Contracts\Notifications\NotificationCenter`; a `TenantInvitationCreated/Accepted/Revoked` események `occurredAt` és `toAuditContext()` mezőt kaptak; a `CustomRoleService::delete()` aktor paramétert vár; a `User::notifications()` a bérlői táblára mutat. A `ModuleBoundaries.php` és a `phpstan.neon` változatlan.
+- Következő: az audit- és értesítési központ felülete; a platformszintű napló admin nézete; a `core_system_events` külön tábla csak akkor, ha a rendszeresemények más olvasási jogot kapnak.
+- Megjegyzés: ez a bejegyzés a PR #23-ból kimaradt (a PR P13 pipája ellenére); a központi napló pótlása.
 
 ### 2026-12-01, Codex, tenant provider-választás és titkos beállítás
 - Készült: adaptermodulokból konfigurálható `InvoiceProviderRegistry`; tenantonként egy aktív provider, a korábbi provider-kulcsok megőrzésével; `encrypted:array` hitelesítőadat-tárolás, titokmentes JSON/debug szerializáció; provider-beállítás GET/PUT útvonalak, dinamikus mező-validáció, jogosultság és audit; Invoicing provider interface konfigurációs szerződése; migráció és tenant/secret regressziós tesztek.

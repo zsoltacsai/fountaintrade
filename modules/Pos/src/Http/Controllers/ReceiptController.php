@@ -70,6 +70,7 @@ final readonly class ReceiptController
 
         return [
             'sale_id' => $sale->id,
+            'receipt_number' => $sale->receiptNumber,
             'completed_at' => $sale->completedAt->toIso8601String(),
             'currency' => $sale->currencyCode,
             'payment_method' => $sale->paymentMethod->value,
@@ -117,6 +118,7 @@ final readonly class ReceiptController
             ], $receipt->vatBreakdown),
             'returns' => array_map(static fn (SaleReturnData $return): array => [
                 'id' => $return->id,
+                'receipt_number' => $return->receiptNumber,
                 'type' => $return->type->value,
                 'type_label' => $return->type->label(),
                 'refund_method_label' => $return->refundMethod->label(),
