@@ -1,5 +1,7 @@
 # FountainTrade 2.0
 
+> **Irányváltás (2026-12-04):** a 2.0 cél-backendje Laravel for Rust. A PHP 8.5/Laravel 13-as alkalmazás és az alábbi PHP/Docker parancsok átmeneti referenciaállapotot írnak le, nem az új backend fejlesztési útját. A Rust próbaszelet a [`rust/`](rust/) mappában van, indítási és tesztelési útmutatója a [`rust/README.md`](rust/README.md). A framework béta; az éles átállást a [migrációs terv 27. pontjának](docs/fountaintrade-plan.md#27-laravel-for-rust-migrációs-döntés-és-kapuk-2026-12-04) kapui előtt nem végezzük el.
+
 Több-bérlős (SaaS) bolt-, készlet- és webshopkezelő rendszer, kisboltok és webáruházak napi üzemeltetéséhez. A FountainTrade 1.x (`stock-manager-app`) utódja, új kódbázison: Laravel 13, PHP 8.5, Inertia + Vue 3, MariaDB, Redis, moduláris monolit.
 
 Állapot: **0. szakasz (előkészítés)**. A váz, a Docker-környezet és a modulbetöltő kész; üzleti funkció még nincs. A terv: [`docs/fountaintrade-plan.md`](docs/fountaintrade-plan.md) (változatlan másolat a `zsoltacsai/stock-manager-app` tár `docs/fountaintrade-2-plan` ágáról).

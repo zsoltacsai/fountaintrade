@@ -1,4 +1,4 @@
-# FountainTrade 2.0 – átépítési terv (Laravel)
+# FountainTrade 2.0 – átépítési terv (Laravel for Rust)
 
 Állapot: tervezet, 2026-11-27. Kód nem készült, a meglévő 1.6.0 kód csak olvasva lett.
 Alapja: `AGENTS.md`, `docs/ARCHITEKTURA.md` (elfogadott felhős irány), `README.md`, `ROADMAP.md`, a `schema.sql` táblái, a `src/` osztályai és a `webroot/api/` 173 végpontja.
@@ -8,13 +8,13 @@ Alapja: `AGENTS.md`, `docs/ARCHITEKTURA.md` (elfogadott felhős irány), `README
 | Téma | Terv |
 |---|---|
 | Verzió | **FountainTrade 2.0.0** az első kiadás. Az 1.x ág karbantartási ágként él tovább (a pilot ügyfeleknek), új funkció csak a 2.x-be kerül. |
-| Alap | Teljesen új kódbázis Laravelen (a `docs/ARCHITEKTURA.md` szerint Laravel 13, **PHP 8.5 minimum, ez alatt nem fut és nem támogatott**, `declare(strict_types=1)`). Az 1.x kódot nem portoljuk soronként: az üzleti szabályokat és a 2198 tesztet specifikációként használjuk. |
+| Alap | Teljesen új kódbázis a Laravel for Rust keretrendszerrel, Rust 1.99-es toolchainnel. A 2026-12-04-i irányváltási döntés és annak fokozatos migrációs kapui a 27. pontban vannak. Az 1.x kódot nem portoljuk soronként: az üzleti szabályokat és a 2198 tesztet specifikációként használjuk. |
 | Felépítés | Moduláris monolit: egy alkalmazás, belül szigorúan elválasztott, külön verziózott modulokkal. |
 | Bérlők | Közös adatbázis, `tenant_id` minden bérlői táblában, központi globális szűrővel (elfogadott döntés). |
 | Felhasználók | Több bérlő, bérlőnként több felhasználó, szerepkörök és jogosultságok, kasszán gyors PIN. |
 | Csomagok | A bérlő csomagja határozza meg, mely modulok és milyen korlátok (termékszám, felhasználó, telephely, csatorna) érvényesek. |
 | Nyelv | Angol és magyar induláskor, fordítófájlokkal, új nyelv fájl hozzáadásával bővíthető. |
-| Felület | Vezérlőpult: Inertia + Vue 3 (Vite). Kassza: külön Vue 3 PWA, offline-first. Saját CSS, CSS változók. |
+| Felület | Vezérlőpult: Inertia + Vue 3 (Vite). Kassza: külön Vue 3 PWA, offline-first. A Laravel for Rust próbaszeletnek meg kell őriznie ezt a Vue-célt; az első hivatalos váz React-alapú, ezért átállítása külön elfogadási kapu. Saját CSS, CSS változók. |
 | Futtatás | Docker fejlesztésben, tesztben és a VPS-en is. |
 | Frissítés | GitHub Release → aláírt Docker image → egy kattintás a rendszergazdai felületen, automatikus mentéssel és visszaállással. |
 | Méret | Első cél kb. 500 ügyfél (bérlő), **több országból**: az EU 27 tagállama, az Egyesült Királyság és az USA (döntve). |
@@ -451,8 +451,7 @@ Cél: séma-törlés leállás nélkül, a visszalépés végig működjön.
 
 | Elem | Terv |
 |---|---|
-| PHP | **8.5 a minimum, amelyen a rendszer fut** (döntve, 2026-11-27); 8.5 alatti verziót nem használunk, sem fejlesztésben, sem tesztben, sem a Docker image-ben. `php-fpm` vagy FrankenPHP (döntendő; FrankenPHP egyszerűbb image-et ad) |
-| Keretrendszer | Laravel 13 |
+| Keretrendszer és futtatókörnyezet | **Laravel for Rust** (béta, rögzített crate-verzióval) és Rust 1.99. A PHP 8.5/Laravel 13 stack migrációs referencia marad; nem futtatható együtt a Rust céllal éles forgalmon, amíg az adat- és funkcióparitás, valamint a visszaállási út nincs igazolva. |
 | Adatbázis | **MariaDB** éles és teszt (döntve, 2026-11-27), SQLite csak gyors egységtesztekhez |
 | Sor, cache, munkamenet | Redis, Laravel Horizon |
 | Ütemező | `schedule:work` külön konténerben |
@@ -460,10 +459,10 @@ Cél: séma-törlés leállás nélkül, a visszalépés végig működjön.
 | E-mail | Laravel Mail, fejlesztésben Mailpit |
 | Frontend | Vite, Vue 3, Inertia; kassza: Vue 3 PWA, Workbox, Dexie (IndexedDB), TypeScript a szinkron rétegben |
 | Tesztek | Pest vagy PHPUnit (Laravel 13 alapértelmezése szerint), Vitest a frontendhez, Playwright a kassza végponttól végpontig tesztjéhez |
-| Minőség | Larastan/PHPStan, Pint, architektúra-teszt a modulhatárokra |
+| Minőség | `cargo fmt --check`, `cargo clippy`, Rust tesztek, frontend típusellenőrzés és build; modulhatárokra külön architektúra-ellenőrzés |
 | Hibafigyelés | Sentry (vagy önhosztolt GlitchTip) |
 
-`compose.yaml` szolgáltatások: `app`, `web` (Caddy vagy nginx), `worker`, `scheduler`, `mariadb`, `redis`, `rustfs`, `mailpit`, `vite` (fejlesztés); `test` profil a CI-hez.
+`compose.yaml` szolgáltatások a Rust célverzióhoz: Rust alkalmazás, web proxy, worker, scheduler, MariaDB, Redis, RustFS, Mailpit és Vite; a `test` profil a CI-hez. A RustFS marad helyi és teszt objektumtár, élesben szolgáltatott S3.
 
 ## 12. Marketplace-összeköttetések (Channels)
 
@@ -613,7 +612,7 @@ Nyelvek: induláskor angol és magyar; az első öt országmodulhoz igazodva ezu
 
 | Szakasz | Tartalom | Kimenet |
 |---|---|---|
-| 0. Előkészítés | projekt-skillek alapkészlete és modul-`AGENTS.md` sablon (20. pont), Laravel Boost, CODEOWNERS, merge queue, új tár, a 17. pont nyitott döntései, CI (Actions blokk feloldása vagy self-hosted runner), Docker környezet, kódolási szabályok, cél-válaszidők | üres, futó Laravel 13 váz CI-vel |
+| 0. Előkészítés | projekt-skillek alapkészlete és modul-`AGENTS.md` sablon (20. pont), Laravel Boost megfelelő Rust-eszközökkel, CODEOWNERS, merge queue, új tár, a 17. pont nyitott döntései, Rust CI, Docker környezet, kódolási szabályok, cél-válaszidők | üres, futó Laravel for Rust váz CI-vel |
 | 1. Core | modulbetöltő, névnapok a dashboardon, bérlő, felhasználó, szerepkör, belépés utáni bérlőválasztás, regisztráció a 6. pont szerint (országgal), fordítás (en, hu), Money, ország- és ÁFA-törzs, Entitlements, audit, értesítés | regisztrálható, többnyelvű, több felhasználós üres rendszer |
 | 2. Website és Admin alap | nyilvános marketing oldalak (hu, en), rendszergazdai felület: bérlők, csomagok, modulok, rendszerállapot | kezelhető platform, bemutatkozó oldal |
 | 3. Catalog, Inventory, Import | termékek és termék-típus (alapanyag, félkész, készáru), vonalkód, címke, telephely, készletmozgás, leltár, import (termék, ügyfél, beszállító), termék-részletező | termékkezelés kész |
@@ -1104,16 +1103,17 @@ Az 1–4. pontokra (külföldi számla, adózás, osztrák aláírás) a javasla
 | # | Feladat | Kész, ha |
 |---|---|---|
 | 0.1 | Új tár létrehozása (`fountaintrade`), alapértelmezett ág, védelmi szabályok | a tárban van az alap README és a `.gitignore`; a `main` védett |
-| 0.2 | Laravel 13 váz, PHP 8.5, Inertia és Vue 3 (a hivatalos starter kit alapján, a szükséges részeket megtartva) | `composer install` és `npm run build` hibátlanul lefut Dockerben |
-| 0.3 | Docker: `Dockerfile` (php-fpm, nginx), `compose.yaml` (app, mariadb, redis, mailpit, rustfs; eredetileg minio), `test` profil | `docker compose up` és `docker compose run --rm test` lefut a B16-os gépen |
+| 0.2 | Laravel for Rust váz, rögzített Rust toolchain és MariaDB driver; Inertia + Vue 3 cél megtartása | reprodukálható Rust build és Vue asset build Dockerben |
+| 0.3 | Docker: Rust runtime/build image, web proxy és `compose.yaml` (app, MariaDB, Redis, Mailpit, RustFS), `test` profil | tiszta Docker környezetben app, adatbázis és tesztek indulnak |
 | 0.4 | Laravel Boost és a saját `ft-*` skillek alapkészlete (lásd 20. pont: 8 darab) | a skillek az `.ai/skills/` alatt vannak, a Boost telepítve |
 | 0.5 | Modul-váz: `modules/` mappa, a `ModuleManager` üres implementációja, egy minta modul (`Core`) `module.json`-nel és modul-`AGENTS.md`-vel | a minta modul betöltődik, és a szerződéses teszt zöld |
-| 0.6 | CI: lint (Pint, PHPStan/Larastan), tesztek, architektúra-teszt (modulhatár), a `CI Gate` névvel kötelező ellenőrzés | a PR-en lefut, a self-hosted runner és a GitHub kapcsolat működik |
+| 0.6 | CI: Rust formázás, clippy, adatbázis-teszt, frontend ellenőrzés, architektúra-teszt és kötelező `CI Gate` | a PR-en lefut, self-hosted runneren reprodukálható |
 | 0.7 | CODEOWNERS modulonként, a `main` védelme, merge queue | egy teszt-PR átmegy a sorban |
 | 0.8 | T3 Code beállítás: szálak (modulonként), worktree-stratégia, Codex és Claude Code szolgáltatók, a skill-mappa ellenőrzése | egy minta szálban az ügynök a saját worktree-ben dolgozik, és a skillek betöltődnek |
 | 0.9 | Terheléses teszt-terv és az első mérés (szintetikus adat: 500 bérlő, forgalom) | a mérés eredménye a dokumentumban, és a hosting-döntés ennek alapján |
 | 0.10 | Biztonsági alapok: titokkezelés (környezeti változók, nincs a naplóban), CSRF, rate limit, hibakezelő, `ft-security` skill | minden alap teszt zöld |
 | 0.11 | Elfogadási feltételek és a definition of done rögzítése | a dokumentum jóváhagyva |
+| 0.16 | Laravel for Rust technológiai próbaszelet: bejelentkezett felhasználó tenantja, tenant-szűrt Inventory lista és tranzakciós készletmódosítás, tenant+termék hatókörű idempotens újraküldés, tenant-azonosítót hordozó queue job, MariaDB elkülönítési/rollback/párhuzamossági tesztek, Vue-integráció és buildcache-mérés | minden tenant-határ, rollback, párhuzamos készletcsökkentési és idempotens újraküldési teszt zöld; az ismételhető build és futtatás mért; béta-kockázat, visszalépés és hiányzó funkciók dokumentálva; nincs éles forgalom |
 
 ### C. Megvalósítási terv: 1. szakasz (Core)
 
@@ -1197,3 +1197,29 @@ A staging külön VPS, a következő esetekben: (a) az első fizető ügyfél el
 
 ### Nyitott, a tulajdonosé
 1. A belső pilot bérlője: az 1.x-es bolt átállási idővonala (az 1.x-en marad, amíg a 2.0 nem éri el a paritást).
+
+## 27. Laravel for Rust migrációs döntés és kapuk (2026-12-04)
+
+A tulajdonos a Laravel for Rust irányt választotta, mert a hivatalos egyszerű JSON API benchmarkban látott gyorsulás a rendszer jelenlegi, körülbelül egyharmados készültségénél indokolttá teszi a korai vizsgálatot. Ez **technológiai irány és próba**, nem az éles átállás jóváhagyása. A keretrendszer béta; az upstream kompatibilitás, biztonsági javítások, ökoszisztéma, adatbázisviselkedés és frissítési út kockázat marad.
+
+- Az 1.x PHP alkalmazás külön karbantartási termék marad; a 2.0 PHP váz csak átmeneti referencia. A meglévő PHP-funkciókat nem portoljuk soronként.
+- Új 2.0 backendmunka a Rust próbaslice-ban készül, amíg a 0.16 kapui el nem dőlnek. A régi PHP-verzió nem törlendő addig, amíg a slice nem bizonyítja a szükséges viselkedést.
+- Az adatbázis MariaDB marad; a próbának valódi MariaDB-t kell használnia, nem csak SQLite-t. Bérlői adatokon explicit tenant-korlátozás és negatív elkülönítési teszt kötelező, beleértve a jobok tenant-azonosítóját.
+- A Vue 3 + Inertia felület projektkövetelmény. A Laravel for Rust hivatalos kezdőváz React-alapú, ezért a felület nem tekinthető migráltnak, amíg Vue builddel és Rust oldali Inertia válasszal nincs kipróbálva.
+- A hivatalos egyszerű HTTP benchmark nem FountainTrade kapacitásteszt. A célterhelést csak a MariaDB-s 2.0 adatmodellel, valódi lista-/módosítási műveletekkel, sorokkal és szintetikus tenant-adatokkal végzett mérés igazolhatja.
+- A próbaszelet készletmódosítása sorzárolással és tenant+termék idempotencia-kulccsal kezeli a konkurenciát és az újraküldést; MariaDB feature teszt igazolja a párhuzamos azonos/eltérő kéréseket. A kezdeti DB-konfiguráció `mysql://` URL-je a Rust MySQL-útvonalát választotta, amely audit insert után további SELECT-et végzett; `mariadb://`-re javítva 500 művelet SQL-száma 3500-ról 3000-re csökkent. Ugyanazon MariaDB-adatbázison, azonos 500 tenantos adatkészlettel, három szekvenciális fejlesztői kör mediánjai: kézzel írt PHP PDO 446,87 action/s (p50 2,15 ms, p95 2,96 ms), Rust ORM/action 93,58 action/s (10,04 ms, 14,42 ms), Rust Laravel DB query builder 125,15 action/s (7,42 ms, 11,09 ms). A DB query builder az ORM/action útvonalhoz képest kb. 34%-os throughput-javulást adott, de a PDO referenciánál kb. 3,6-szer lassabb maradt. Ez egy konkrét, nem HTTP-s írási próba, nem általános Rust–PHP vagy framework benchmark és nem az 1.x termékkód összehasonlítása; a későbbi PHP futások hostterhelés mellett ingadoztak.
+- A helyi, előre beléptetett k6 teszt a védett, tenant-szűrt Inventory GET útvonalon 20 másodpercig 40/60/80/120 kérés/s célrátát teljesített, 0 k6 által dobott iterációval; a p95 rendre 19,87/30,49/55,36/526,54 ms volt. Fejlesztői Rust buildet, 500 szintetikus tenantot és egy hoston futó app+DB+Redis+k6 stack-et használt. 140/160 célráta körül a k6 elérte a virtuális felhasználó limitjét, iterációkat dobott, a p95 több másodpercre nőtt; a host utólagos load average 8,21-et és 8,7 GiB swapot mutatott. Ezért a mérés nem határoz meg szerverkapacitás-küszöböt. Nincs PHP HTTP-összehasonlítás, release build, külön terhelőgép, írási/queue terhelés vagy VPS-mérés.
+- A GET route ideiglenes DB query-builder változatával végzett A/B-próba nem volt összehasonlítható: 40/80 req/s p95 41,70 ms/1,64 s lett, de a host load average a futás végére 12,22-re nőtt. A route-ot visszaállítottam ORM-re, mert nem látszott reprodukálható nyereség. Kapacitásdöntéshez külön, nyugodt terhelőgép és release profil kell.
+- Nincs production cutover addig, amíg legalább az auth/session/CSRF, tenant isolation, párhuzamos és újrapróbálható Inventory készletmódosítások, teljes eladás/foglalás/beszerzés tranzakciók, Invoicing sandbox-folyamatok, queue/újrapróbálás, mentés/visszaállítás, blue-green rollback, megfigyelhetőség, migráció és visszamenőleges adatkonverzió, funkcióparitás, 500 tenantos terhelés és havi patch-elhetőség külön kapun át nem megy.
+- Az első helyi hideg release build a B16-os gépen körülbelül 43 percet vett igénybe, a Docker image exportja és kicsomagolása pedig még körülbelül 2 percet. Ez kifejezett CI/build-cache és image-frissítési mérési kockázat; az első build nem egyenlő a tipikus inkrementális builddel.
+
+### Első slice határa
+
+Az első slice azonosítható bejelentkezett felhasználót kapcsol tenant-adathoz, egy tenant-szűrt Inventory erőforrást listáz vagy módosít, egy háttérfeladat ugyanazzal a tenant-azonosítóval dolgozik, és MariaDB-teszt igazolja, hogy más tenant adata nem érhető el. A frontenden a meglévő Vue/Inertia irányt kell megtartani. Ez nem kész Core, Catalog vagy Inventory modul, és nem jogosít fel éles kibocsátásra vagy migrációra.
+
+### Hivatkozások
+
+- [Laravel for Rust bejelentése](https://laravel.com/blog/introducing-laravel-for-rust)
+- [Laravel for Rust hivatalos kiadások](https://github.com/laravel/rust/releases)
+- [Hivatalos Laravel keretrendszer-benchmark](https://github.com/laravel/laravel-framework-benchmarking-2026)
+- A benchmark hatóköre egyszerű JSON API-olvasási útvonalakra korlátozódik; nem mér tenantos adatbázisírást, sorokat, teljes UI-t vagy a FountainTrade 500 tenantos terhelését.

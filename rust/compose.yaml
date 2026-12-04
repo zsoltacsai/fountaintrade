@@ -1,0 +1,64 @@
+services:
+    mariadb-test:
+        image: mariadb:12.3.3
+        command:
+            - --innodb-buffer-pool-size=256M
+            - --innodb-buffer-pool-size-max=256M
+        environment:
+            MARIADB_DATABASE: laravel
+            MARIADB_ROOT_PASSWORD: test-only
+        healthcheck:
+            test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+            interval: 2s
+            timeout: 2s
+            retries: 30
+        tmpfs:
+            - /var/lib/mysql
+
+    redis:
+        image: redis:8.12.0-alpine
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 2s
+            timeout: 2s
+            retries: 30
+
+    test:
+        image: fountaintrade-rust-ci:local
+        build:
+            context: .
+            dockerfile: Dockerfile
+        working_dir: /workspace
+        volumes:
+            - .:/workspace
+            - cargo-cache:/cargo
+            - rust-target:/workspace/target
+        environment:
+            CARGO_HOME: /cargo
+            CARGO_TARGET_DIR: /workspace/target
+            APP_ENV: testing
+            APP_DEBUG: "true"
+            BCRYPT_ROUNDS: "4"
+            DATABASE_URL: mariadb://root:test-only@mariadb-test:3306/laravel
+            DB_CONNECTION: mariadb
+            QUEUE_CONNECTION: sync
+            REDIS_URL: redis://redis:6379
+        depends_on:
+            mariadb-test:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+        command: cargo test
+
+    frontend:
+        image: node:24.11.1-bookworm
+        working_dir: /workspace
+        volumes:
+            - .:/workspace
+            - node-modules:/workspace/node_modules
+        command: npm run build
+
+volumes:
+    cargo-cache:
+    rust-target:
+    node-modules:

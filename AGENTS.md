@@ -1,5 +1,9 @@
 ﻿# FountainTrade 2.0 â€“ projekt-Ă¶sszefoglalĂł
 
+## 2026-12-04 migrációs irány
+
+A tulajdonos döntése alapján a FountainTrade 2.0 cél-backendje Laravel for Rust. A további PHP-központú technológiai és futtatási szabályok csak az átmeneti PHP referenciára vonatkoznak; a Rust alkalmazás szabályait a `rust/AGENTS.md` adja. A PHP 8.5/Laravel 13 itt átmeneti referencia és migrációs alap, az 1.x külön karbantartási termék. A Rust framework béta, ezért a változtatás nem jelent production cutovert: a 0.16 próbaszelet (session auth, MariaDB, tenant isolation, Inventory művelet, tenant-azonosítós queue job, Vue/Inertia és reprodukálható build) minden kapuját külön igazolni kell. Az irány, kockázatok és teljes cutover-feltételek a `docs/fountaintrade-plan.md` 27. pontjában vannak.
+
 Ezt a fĂˇjlt a Claude Ă©s a Codex is olvassa, Ă©s mindkettĹ‘ frissĂ­ti. A `CLAUDE.md` ide mutat. A modulokra vonatkozĂł rĂ©szletek a `modules/<Modul>/AGENTS.md` fĂˇjlokban vannak; ez a fĂˇjl csak a teljes rendszerre vonatkozĂł dĂ¶ntĂ©seket Ă©s a modul-Ă¶sszesĂ­tĹ‘t tartja.
 
 ## NĂ©vhasznĂˇlat
