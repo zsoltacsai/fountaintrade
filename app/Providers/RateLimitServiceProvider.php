@@ -69,6 +69,9 @@ class RateLimitServiceProvider extends ServiceProvider
         RateLimiter::for('locale', fn (Request $request): Limit => Limit::perMinute(30)
             ->by(self::actorKey($request)));
 
+        RateLimiter::for('nav-sandbox', fn (Request $request): Limit => Limit::perMinute(10)
+            ->by(self::actorKey($request)));
+
         RateLimiter::for('receipt', fn (Request $request): Limit => Limit::perMinute(60)
             ->by('ip:'.$request->ip()));
     }

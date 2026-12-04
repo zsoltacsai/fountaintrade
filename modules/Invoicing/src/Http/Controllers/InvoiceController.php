@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\Http\Controllers;
 
 use App\Models\User;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
@@ -71,6 +72,7 @@ final readonly class InvoiceController
         private InvoiceProviderRegistry $providers,
         private InvoiceProviderSettingsDirectory $providerSettings,
         private ReconcileInvoiceProviderOperation $reconciler,
+        private FeatureFlags $features,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -93,11 +95,20 @@ final readonly class InvoiceController
             return response()->json($payload);
         }
 
+        $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
+        $tenant = $tenantId > 0 ? $this->tenants->find($tenantId) : null;
+
         return Inertia::render('invoicing/Index', [
             ...$payload,
             'canManage' => Gate::allows('invoicing.invoices.manage'),
             'billingoSettingsUrl' => Route::has('invoicing.billingo.settings')
                 ? route('invoicing.billingo.settings')
+                : null,
+            'navIncomingSettingsUrl' => $tenant?->summary->countryCode === 'HU' && Route::has('invoicing.nav-incoming.settings')
+                ? route('invoicing.nav-incoming.settings')
+                : null,
+            'receiptDataSettingsUrl' => $tenant?->summary->countryCode === 'HU' && $this->features->active('receipt-data.enyugta') && Route::has('receipt-data.settings')
+                ? route('receipt-data.settings')
                 : null,
         ]);
     }

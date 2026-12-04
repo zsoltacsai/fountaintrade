@@ -8,6 +8,9 @@ use App\Models\User;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
+use FountainTrade\Core\Contracts\Vat\VatRateData;
+use FountainTrade\Core\Contracts\Vat\VatRateNotFound;
+use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Customers\Contracts\CustomerData;
 use FountainTrade\Customers\Contracts\CustomerDirectory;
 use FountainTrade\Inventory\Contracts\InactiveLocation;
@@ -47,6 +50,7 @@ final readonly class SaleController
         private TenantContext $tenantContext,
         private Checkout $checkout,
         private ReceiptService $receipts,
+        private VatRateResolver $vatRates,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -90,7 +94,7 @@ final readonly class SaleController
             ),
             'customer_query' => $customerQuery,
             'payment_methods' => self::paymentMethodOptions(),
-            'vat_rates' => self::vatRateOptions(),
+            'vat_rates' => $this->vatRateOptions(),
         ];
 
         if ($request->wantsJson() && ! $request->inertia()) {
@@ -147,7 +151,7 @@ final readonly class SaleController
     {
         Gate::authorize('pos.sales.sell');
 
-        /** @var array{location_id: int, customer_id?: int|null, payment_method: string, cash_received?: string|null, note?: string|null, lines: list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_bp: int}>} $validated */
+        /** @var array{location_id: int, customer_id?: int|null, payment_method: string, cash_received?: string|null, note?: string|null, lines: list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_code: string}>} $validated */
         $validated = $request->validated();
 
         try {
@@ -163,6 +167,10 @@ final readonly class SaleController
         } catch (InvalidSale $exception) {
             throw ValidationException::withMessages([
                 $this->invalidSaleField($exception->reason) => $this->invalidSaleMessage($exception->reason),
+            ]);
+        } catch (VatRateNotFound) {
+            throw ValidationException::withMessages([
+                'lines' => __('pos::pos.errors.invalid_line'),
             ]);
         } catch (InsufficientStock) {
             throw ValidationException::withMessages([
@@ -238,6 +246,8 @@ final readonly class SaleController
                 'unit_price_net' => $line->unitPriceNet,
                 'unit_price_net_formatted' => Money::ofMinor($line->unitPriceNet, $sale->currencyCode)->format($locale),
                 'vat_rate_bp' => $line->vatRateBasisPoints,
+                'vat_rate_code' => $line->vatRateCode,
+                'vat_treatment' => $line->vatTreatment?->value,
                 'net_total' => $line->netTotal,
                 'vat_total' => $line->vatTotal,
                 'gross_total' => $line->grossTotal,
@@ -304,6 +314,8 @@ final readonly class SaleController
                 'description' => $line->description,
                 'quantity' => $line->quantity,
                 'vat_rate_bp' => $line->vatRateBasisPoints,
+                'vat_rate_code' => $line->vatRateCode,
+                'vat_treatment' => $line->vatTreatment?->value,
                 'net_total' => $line->netTotal,
                 'vat_total' => $line->vatTotal,
                 'gross_total' => $line->grossTotal,
@@ -324,13 +336,27 @@ final readonly class SaleController
     }
 
     /**
-     * @return list<array{value: int, label: string}>
+     * @return list<array{value: string, rate_basis_points: int, treatment: string, label: string}>
      */
-    private static function vatRateOptions(): array
+    private function vatRateOptions(): array
     {
+        $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
+        $tenant = $tenantId > 0 ? $this->tenants->find($tenantId) : null;
+
+        if ($tenant === null) {
+            return [];
+        }
+
+        $locale = app()->getLocale();
+
         return array_map(
-            static fn (int $rate): array => ['value' => $rate, 'label' => intdiv($rate, 100).'%'],
-            [2700, 1800, 500, 0],
+            static fn (VatRateData $rate): array => [
+                'value' => $rate->code,
+                'rate_basis_points' => $rate->rateBasisPoints,
+                'treatment' => $rate->treatment->value,
+                'label' => ($rate->rateBasisPoints / 100).'% — '.($locale === 'hu' ? $rate->nameHu : $rate->nameEn),
+            ],
+            $this->vatRates->forCountry($tenant->summary->countryCode),
         );
     }
 

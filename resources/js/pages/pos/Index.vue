@@ -35,7 +35,9 @@ type PaymentMethodOption = {
 };
 
 type VatRateOption = {
-    value: number;
+    value: string;
+    rate_basis_points: number;
+    treatment: string;
     label: string;
 };
 
@@ -96,7 +98,7 @@ const createForm = useForm({
             description: '',
             quantity: '1',
             unit_price: '0.00',
-            vat_rate_bp: props.vat_rates[0]?.value ?? 2700,
+            vat_rate_code: props.vat_rates[0]?.value ?? 'standard',
         },
     ],
 });
@@ -123,7 +125,7 @@ const addLine = (): void => {
         description: '',
         quantity: '1',
         unit_price: '0.00',
-        vat_rate_bp: props.vat_rates[0]?.value ?? 2700,
+        vat_rate_code: props.vat_rates[0]?.value ?? 'standard',
     });
 };
 
@@ -144,7 +146,7 @@ const submit = (): void => {
                     description: '',
                     quantity: '1',
                     unit_price: '0.00',
-                    vat_rate_bp: props.vat_rates[0]?.value ?? 2700,
+                    vat_rate_code: props.vat_rates[0]?.value ?? 'standard',
                 },
             ];
         },
@@ -387,7 +389,7 @@ const submit = (): void => {
                         }}</Label>
                         <select
                             :id="'line-vat-' + index"
-                            v-model.number="line.vat_rate_bp"
+                            v-model="line.vat_rate_code"
                             class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         >
                             <option
@@ -400,7 +402,7 @@ const submit = (): void => {
                         </select>
                         <InputError
                             :message="
-                                fieldError('lines.' + index + '.vat_rate_bp')
+                                fieldError('lines.' + index + '.vat_rate_code')
                             "
                         />
                     </div>

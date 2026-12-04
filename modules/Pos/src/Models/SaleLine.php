@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Models;
 
 use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Pos\Contracts\SaleLineData;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -18,6 +19,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $quantity
  * @property int $unit_price_net
  * @property int $vat_rate_basis_points
+ * @property string|null $vat_rate_code
+ * @property VatTreatment|null $vat_treatment
  * @property int $net_total
  * @property int $vat_total
  * @property int $gross_total
@@ -29,6 +32,8 @@ use Illuminate\Database\Eloquent\Model;
     'quantity',
     'unit_price_net',
     'vat_rate_basis_points',
+    'vat_rate_code',
+    'vat_treatment',
     'net_total',
     'vat_total',
     'gross_total',
@@ -47,6 +52,7 @@ final class SaleLine extends Model
         return [
             'unit_price_net' => 'integer',
             'vat_rate_basis_points' => 'integer',
+            'vat_treatment' => VatTreatment::class,
             'net_total' => 'integer',
             'vat_total' => 'integer',
             'gross_total' => 'integer',
@@ -62,6 +68,8 @@ final class SaleLine extends Model
             quantity: $this->quantity,
             unitPriceNet: $this->unit_price_net,
             vatRateBasisPoints: $this->vat_rate_basis_points,
+            vatRateCode: $this->vat_rate_code,
+            vatTreatment: $this->vat_treatment,
             netTotal: $this->net_total,
             vatTotal: $this->vat_total,
             grossTotal: $this->gross_total,

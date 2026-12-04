@@ -1,7 +1,92 @@
+### 2026-12-04, Claude, PR #74 QA javítások
+- Készült: (1) a ReceiptData mind az 5 útvonala a `receipt-data.enyugta` feature flag mögé került (kikapcsolva 404), az Invoicing oldal hivatkozása is (`receiptDataSettingsUrl` null, amíg a flag ki van kapcsolva). (2) A log-redakció kulcslistája a `signing_key` és `exchange_key` kulccsal bővült. (3) `modules/InvoicingNavIncoming/AGENTS.md` és `CHANGELOG.md` pótolva. (4) `modules/Invoicing/AGENTS.md`: `NavTechnicalUserCredentials`, `NavTechnicalUserSettingsDirectory`, `invoicing_nav_technical_user_settings`. (6) A `EloquentVatRateResolver` változatlan (egy meglévő teszt rögzíti, hogy a kapott időpontot az alkalmazás időzónájára váltja, és az `app.timezone` UTC), ezért a hívók adnak Budapest szerinti naptári napot: `Checkout` (HU bérlő), `BuildReceiptDataPreview`, `ReceiptDataSettingsController` a `BudapestCalendarDay` segéddel. A vizsgálat közben kiderült, hogy a `SaleDirectory::between` / `ReturnDirectory::between` a nem UTC időzónájú határokat időzóna nélkül kötötte a lekérdezéshez, ezért a Budapest napi előnézet eltolt időszakot kapott; a két directory most az alkalmazás időzónájára váltja a határokat (UTC hívóknál nincs változás). (7) Új `nav-sandbox` rate limiter (10/perc felhasználónként) a ReceiptData négy POST útvonalán és a NAV Incoming `test-connection` útvonalán. (10) A NAV Incoming beállítási oldal a sandbox alap URL-t a konfigurációból (`sandbox_url`) származtatja.
+- Tesztek: ReceiptData flag be/ki (útvonalak, Invoicing hivatkozás), limiter beállítás és 429 a 11. kérésre, 00:30 Budapest / 23:30 UTC eladás és napi előnézet (2800-as kulcs, a bizonylat a Jan 1. napi előnézetben), redaktor mindkét kulccsal beágyazva és szabad szövegben, NAV Incoming sandbox URL.
+- Kipróbálva: teljes helyi CI (`docker compose run --rm -T ci`) zöld: 1392 teszt / 7309 assertion (a sandbox URL teszt ezután lett hozzáadva, célzottan zöld: NAV Incoming 7 teszt); compat ebben a körben nem futott újra (nincs új vagy módosított migráció). NAV sandbox hívás nem történt.
+- Nincs kezelve: a `SaleController` ÁFA-opciólistája (UI) ma az alkalmazás időzónája szerinti napra szűr, ezért Budapest 00:00–01:00 körül a Jan 1-jén induló kulcs még nem jelenik meg az űrlapon; a tenant időzónájának (Core profil) használata külön döntés.
+- Következő (külön döntés, nem része ennek a körnek): 5. a NAV hitelesítő mentés audit eseménye (új viselkedés), 8. APP_KEY-rotáció dokumentálása, 9. nettó/ÁFA bontás a beküldési mérföldkőnél; a ReceiptData napi összesítő használja a bizonylatsorszámot és az eredeti/módosító kapcsolatot.
+
+### 2026-12-04, Claude, PR #74 összeolvasztása a main-nel (#76)
+- Készült: az `origin/main` (`6ffdb0f`, benne a #76 tenant bizonylatsorszám és módosító lánc) merge-commitként bekerült a #74 ágába. Ütközés négy fájlban volt: `docs/handoff-log.md` és `modules/Pos/AGENTS.md` (mindkét ág bejegyzése megmaradt, a legújabb legfelül), `modules/Pos/CHANGELOG.md`, `modules/Pos/src/Sales/Checkout.php` (a konstruktorban a #74 `VatRateResolver` és a #76 `ReceiptNumberSequence` is). A `pos_sale_lines` / `pos_return_lines` táblaleírás a `receipt_number` és az ÁFA-azonosító mezőket is tartalmazza. A többi POS-fájl (kontrollerek, `ProcessReturn`, `Index.vue`, DTO-k, modellek) ütközés nélkül egyesült, a #76 és #74 viselkedése nem változott. A ReceiptData mapping migrációja `2026_12_04_100000`-ra lett átnevezve, mert az időbélyege megegyezett a POS `2026_12_03_180000_add_receipt_number_series` migrációjáéval.
+- Új tesztek: `modules/Pos/tests/Receipts/ReceiptIdentifiersTest.php` (eladás, részleges visszáru és sztornó egyszerre hordozza az `FT-` sorszámot, a sorok ÁFA-azonosítóját és az eredeti eladás kapcsolatát; tenantonkénti független sorozat), `modules/ReceiptData/tests/ReceiptDataPreviewTest.php` (a napi összesítő eladásból, visszáruból és sztornóból helyesen számol; a régi, ÁFA-azonosító nélküli sorokat tiltja).
+- Kipróbálva: a merge után a POS és ReceiptData modulok 78 tesztje zöld (505 assertion); az új tesztekkel a két célzott könyvtár 12 tesztje zöld (137 assertion). Teljes helyi CI (`docker compose run --rm -T ci`) zöld: 1387 teszt / 7216 assertion, Pint, i18n, Larastan+phpat, Vite build, `vp check`, `vue-tsc`, shellcheck, bats; a konténeren belüli compat a worktree miatt kimaradt, ezért `bash scripts/ci-compat.sh` a gazdán: az előző kiadás (`b5f484c`) átmegy az új sémán (1357 teszt / 6986 assertion), nincs új contract migráció.
+- Nincs kipróbálva: NAV sandbox hívás (nem is történt); böngészős kézi ellenőrzés.
+- Következő: a ReceiptData napi összesítő használja a bizonylatsorszámot és az eredeti/módosító kapcsolatot (jelenleg a `receipt_serial_mapping` és `modifying_document_serials` blokkolók változatlanok); QA átvétel.
+
 ### 2026-12-04, Codex, POS bizonylatsorszám és módosító lánc
 - Készült: új `feature/pos-receipt-identifiers` ág az `origin/main` `b5f484c` állapotából. Új, tenantonkénti tranzakciós `FT-000001` sorozat ad sorszámot az új eladásoknak és visszáru/sztornó dokumentumoknak; az eredeti eladáshoz a meglévő `sale_id` kapcsolat marad. A szám megjelenik a nyugtán, POS listán, részletnézeten és válaszokban. Korábbi rekordoknál null marad, nincs belső ID-alapú visszamenőleges számozás. A NAV eNyugta beküldése nincs bekapcsolva.
 - Kipróbálva: Pint az érintett PHP-fájlokon, `php -l` 11 PHP-fájlon, `vp check` az érintett 3 Vue-fájlon és `git diff --check` sikeres. PHPUnit és teljes CI nem futott.
 - Következő: külön POS PR CI; zöld CI után a ReceiptData napi összesítő bővítése a bizonylatsorszámmal és az eredeti/módosító dokumentum kapcsolattal, NAV beküldés nélkül.
+
+### 2026-12-03, Codex, PR #74 frontend formázási javítás
+- Készült: a frontend CI a ReceiptData `Settings.vue` fájlban jelzett formázási eltérést; a `vp check --fix` rendezte a fájlt.
+- Kipróbálva: célzott `vp check` sikeres (format és lint), `git diff --check` sikeres.
+- Következő: a javítást PR #74-re pusholni és a friss frontend eredményt megvárni.
+
+### 2026-12-03, Codex, PR #74 Pint formázási javítás
+- Készült: a CI lint két érintett ReceiptData PHP-fájlban Pint stíluseltérést talált; a projekt Pintje célzottan formázta a fájlokat.
+- Kipróbálva: `vendor/bin/pint` a két érintett fájlon sikeres; `git diff --check` sikeres.
+- Következő: a javítást PR #74-re pusholni, majd a friss lint/static eredményt megvárni.
+
+### 2026-12-03, Codex, PR #74 list shape PHPStan javítás
+- Készült: a javított CI megerősítette a két másik static hiba eltűnését, de a Laravel Collection `values()->all()` PHPStan szerint továbbra sem garantál listát. Az eredmény most `array_values()`-szal normalizálódik.
+- Kipróbálva: CI static log igazolta az egy megmaradt hibát; `git diff --check` sikeres. Helyi PHPStan és tesztek nem futottak.
+- Következő: a listaalak javítását PR #74-re pusholni, majd az új static eredményre várni.
+
+### 2026-12-03, Codex, PR #74 tenant VAT mapping static javítás
+- Készült: a PHPStan három hibát jelzett az eNyugta mappingben: nullsafe `completedAt` elérés, redundáns VAT rate null-ellenőrzés és a lekérdezés map-eredményének nem garantált lista alakja. A hozzáférés és a lista-normalizálás javítva.
+- Kipróbálva: a hibát a PR static CI logja igazolta; a javítás utáni `git diff --check` sikeres. Helyi PHPStan/Pint/teszt ebben a körben nem futott.
+- Következő: a javítást PR #74-re pusholni és megvárni az új static eredményt.
+
+### 2026-12-03, Codex, NAV eNyugta tenant VAT mapping
+- Készült: ReceiptData kézi, tenant-scoped NAV ÁFA-kategória mappinggel bővült. A mentés csak a friss NAV sandbox katalógus pontos név/érvényességi párját fogadja el, és a Core rate + NAV kategória érvényességi időszakának metszetét tárolja. A napi preview Core rate code és canonical VAT treatment alapján, eladásnál az eladás napján, visszárunál az eredeti eladás napján keresi a megfeleltetést; régi/eltérő VAT-identitásnál vagy hiányzó mappingnél blokkol. Ez nem küld NAV-adatot és nem oldja fel a többi beküldési kaput.
+- Kipróbálva: `git diff --check` sikeres. PHPUnit, Pint, Larastan és frontend check nem futott; teljes GitHub CI szükséges.
+- Következő: a változást PR #74-re pusholni és CI-t ellenőrizni; ezután a POS nyugtasorszám és visszáru-módosító azonosítók következnek.
+
+### 2026-12-03, Codex, PR #74 Cash teszt-fixture VAT kód
+- Készült: a PR CI 1376 sikeres és 3 sikertelen tesztje után a Cash tenant teszt-segéd ugyanazt a Core VAT referencia-seedert használja a teszttranzakción belül, mint a POS tesztek; az eladási fixture a már támogatott `standard` `vat_rate_code`-ot küldi a korábbi `vat_rate_bp` helyett.
+- Kipróbálva: Pint és `git diff --check` sikeres. A Cash tesztfájl lokális PHPUnit futása mind a 12 teszt előtt elbukott, mert SQLite nem támogatja a Core migráció MariaDB `ALGORITHM=INSTANT` szintaxisát; ezért ez a futás nem igazolja a fixture viselkedését.
+- Következő: a változást a PR #74 ágára pusholni, majd a MariaDB-alapú CI `tests` eredményét ellenőrizni.
+
+### 2026-12-03, Codex, PR #74 POS teszt referenciaadat a teszttranzakcióban
+- Az előző CI után kiderült, hogy a közös induló seedingből a POS tesztek tranzakciójában nem voltak elérhetők az ÁFA-sorok: 34 eladás `VatRateNotFound` miatt 422-t adott, és az opciólista üres volt. A fixture most a közös `Tests\Concerns\SeedsCoreVatReferenceData` segédet használja, közvetlenül a POS teszt tenant létrehozása előtt; ez a hivatalos Core seederrel, a teszt tranzakciójában tölti be az ország- és ÁFA-törzset. A globális tesztindítást visszaállítottam.
+- Kipróbálva: Pint/PHPStan és új MariaDB tesztfutás még szükséges.
+- Következő: push a PR #74-re és ellenőrizni az új tests futást.
+
+### 2026-12-03, Codex, PR #74 korábbi seeding javítási kísérlet
+- A közös `tests/TestCase` előkészítéséhez hozzáadott referenciaadat-seeding nem tette elérhetővé a Core ÁFA-törzset a POS teszttranzakcióiban; ezért ezt a megoldást elvetettem. A helyes javítás a következő bejegyzésben szerepel.
+- Kipróbálva: a CI 1345 tesztet sikeresnek, 34-et hibásnak jelzett; a POS oldali eladás 422-t adott, a VAT-opciólista üres volt.
+- Következő: a POS fixture seeding a teszt tranzakciójába kerüljön.
+
+### 2026-12-03, Codex, POS Core ÁFA-azonosító az eNyugta előkészítéséhez
+- Készült: a POS többé nem fogad el szabadon megadott százalékot: a kiválasztott rate code-ot a szerver a bérlő országának Core ÁFA-törzséből oldja fel, és a Core `VatRateResolver` által visszaadott kulccsal számít. Az eladási és visszárú sorok a rate code-ot és canonical `VatTreatment`-et is megőrzik. A régi sorok értékei null-ok maradnak; nincs százalékból visszakövetkeztetett kategória. Ez az adatmodell még nem aktivál NAV beküldést.
+- Kipróbálva: Pint, Larastan (0 hiba), `vp check` a POS Vue oldalon, PHP syntax és `git diff --check` sikeres. A 33 célzott PHPUnit eset az SQLite migrációnál, a `users.locale ... ALGORITHM=INSTANT` SQL-nél állt meg, egyetlen teszt sem futott le. A Docker CI nem indult, mert a gép nem fér hozzá a Docker sockethez. GitHub CI még nincs az új commiton.
+- Következő: push a PR #74-re és MariaDB CI megvárása; utána a ReceiptData tenant mapping a mentett rate code és kezelés alapján választhassa a NAV VAT-kategóriát. Hiányzó/ambivalens mappingnál a beküldés marad tiltva.
+
+### 2026-12-03, Codex, NAV eNyugta sandbox referenciaadatok
+- Készült: a NAV eNyugta aktuális 1.2 specifikációja alapján HU-only sandbox kliens a VAT-kategóriák lekéréséhez és a nyugtakiállító szoftver listázásához/regisztrálásához. Token kizárólag Authorization fejlécben marad, a Vendolum szoftver regisztrációja előbb meglévő listát ellenőriz, és csak gombnyomásra küld create kérést. Az éles URL-ek egyelőre nem kerültek a konfigurációba.
+- Kipróbálva: 45 célzott teszt / 117 assertion; Pint, Larastan (0 hiba), Vite+ ellenőrzés és `vue-tsc` sikeres. A típusellenőrzés előtt lefutott a Wayfinder route-generálás `--with-form` kapcsolóval; a generált fájlok gitignore-oltak. HU-only adatbázisos feature teszt és teljes GitHub CI még nincs az új kódra. NAV sandbox hívást nem végeztem.
+- Következő: commit/push a #74 ágra, friss CI megvárása; utána tesztkörnyezetes VAT-katalógus és szoftverregisztráció, majd bérlői kategóriamapping, POS nyugtaszám- és módosító-bizonylat lánc.
+
+### 2026-12-03, Codex, PR #74 static és teszt hibák javítása
+- Készült: a korábbi CI static futásból kapott DTO iterable-típus hiányt pótoltam; a NAV Incoming és ReceiptData tesztek a másik modul teszttrait-je helyett közös `Tests\Concerns` segédet használnak. A redundáns nullsafe hívást eltávolítottam. A NAV HTTP fake tesztek rögzített válaszokat használnak, a kéréseket külön `Http::assertSent()` vizsgálja. Az `env()`-használatot és az eredeti fake callback hibákat az előző, `a37f405` commit már javította.
+- Kipróbálva: Pint az érintett PHP-fájlokon, Composer validálás, PHP syntax lint és `git diff --check` sikeres; 43 célzott PHPUnit teszt 116 assertionnel zöld. A teljes PHPStan helyi indítása a production konfigurációs guard miatt először meghiúsult; `APP_ENV=local` módban elindult, de 90 másodpercig nem adott kimenetet, ezért megszakítottam. A teljes static CI és a MariaDB-s module tesztek eredménye még nincs meg.
+- Következő: a javítást PR #74-re pusholni, majd a friss static, tests és CI Gate eredményét ellenőrizni.
+
+### 2026-12-03, Codex, PR #74 hitelesítési tesztek és env-higiénia
+- Készült: a CI két NAV-hitelesítési tesztje azért nem küldte ki a fake kérést, mert a `Http::fake()` callback `Illuminate\Http\Client\Response` típust deklarált, miközben a helper `FulfilledPromise`-t ad vissza; a tesztek most a kérést a callbackon kívül ellenőrzik. A NAV Online Számla konfigurációból az `env()`-hívások a gyökér `config/` alá kerültek, a modul csak alapértékeket tartalmaz.
+- Kipróbálva: a NAV Incoming auth teszt 2/2 (10 assertion), az eNyugta auth teszt 2/2 (13 assertion), a SourceHygiene 12/12 zöld; Pint és PHP syntax zöld; Composer validálás és `git diff --check` sikeres. A modul teljes feature tesztje helyben SQLite-on elakad a MariaDB `ALGORITHM=INSTANT` migráció miatt; a projekt CI-ja MariaDB-n fut.
+- Következő: a javítást pusholni PR #74-re, majd megvárni a friss PHP 8.5 MariaDB CI-t.
+
+### 2026-12-03, Codex, PR #74 frontend formázási javítás
+- Készült: a frontend job a NAV Incoming és ReceiptData beállítási Vue-oldalain jelzett formázási eltérést. Mindkét fájl a Vite+ formázóval javítva.
+- Kipróbálva: `npm ci` sikeres; a célzott `npx vp check` mindkét fájlon sikeres, lintfigyelmeztetés nélkül. Teljes frontend CI a javított commiton még nem futott.
+- Következő: a javítás `ffb4714` pusholva a PR #74-re; várni a friss CI-t, majd a teszt/static eredmények szerint folytatni.
+
+### 2026-12-03, Codex, NAV eNyugta külön HU mérföldkő
+- Döntés: a NAV eNyugta a számlázástól különálló 5a mérföldkő, csak magyar (`countryCode=HU`) bérlőknek látható; minden végpont szerveroldalon is ellenőrzi az országot. Az eNyugta nem azonos a NAV Online Számlával.
+- Készült: külön `ReceiptData` modul és sandbox hitelesítés; a Beállítások oldalon dátumra szűrhető napi HUF eladás/visszáru előnézet ÁFA-mértékenként. Az előnézet nem küld NAV-adatot, nem tekinti a POS belső ID-t NAV nyugtasorszámnak, és feltünteti a beküldést blokkoló hiányokat. A terv külön mérföldkővel, HU-korláttal és fokozatos beküldési kapukkal frissítve.
+- Kipróbálva: kódellenőrzés és tesztek még nem futottak; NAV-hívás nem történt.
+- Következő: a NAV eNyugta specifikáció alapján a regisztrációs és VAT-katalógus lekérést, POS nyugtasorszám/modifikáció azonosítókat, majd a sandboxos napi payloadot és egyeztetést befejezni, minden lépésben HU-only jogosultsággal.
 
 ### 2026-12-03, Codex, PR #73 Pint lint javítás
 - Készült: a lint 2 Pint-hibát jelzett a `BillingoConfigurationCatalog.php` és `BillingoInvoiceProviderTest.php` fájlban. Helyben Pinttel javítva a PHPDoc igazítás és a metódus kapcsos zárójel-formátuma; a Billingo kiállítási kapu változatlanul fail-closed.
