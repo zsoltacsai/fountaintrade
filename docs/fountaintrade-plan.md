@@ -43,6 +43,10 @@ A korábbi napló szerint az 1. szakasz (Composer, a `Database.php` bontása) a 
 | Fizetés | Stripe és PayPal |
 | Előfizetés | Start, Üzlet, Prémium csomag, Marketplace és AI kiegészítő, kuponkód, rejtett, csak kóddal elérhető ingyenes Barát csomag (5. pont) |
 
+### Döntés (2026-12-04, Rust-próbaszelet lezárva)
+
+A FountainTrade 2.0 **marad PHP 8.5 / Laravel 13 alapon**. A Laravel for Rust próbaszelet mérései nem támasztották alá a váltást (a PHP PDO tranzakciós teszt gyorsabb volt, a HTTP-mérés a hoszt terhelése miatt nem értékelhető, a keretrendszer béta, a hideg release build kb. 43 perc). A kód az `archive/laravel-rust-spike` ágon van megőrizve, a mérések és az újraértékelés feltételei a `docs/laravel-rust-migration-spike.md` fájlban.
+
 ### Döntés (2026-12-01, Architekt-review)
 
 Az **Invoicing szolgáltató** bocsátja ki a számlát; a NAV Online Számla API az elkészült számla adatait fogadó adatszolgáltatási felület, nem számlakibocsátó. Ezért a tenant számlázója Számlázz.hu vagy Billingo, az `invoice-provider` képesség nem tartalmazhat NAV Online Számla modult. A NAV-adatszolgáltatás külön `Invoicing.NavReporting` integráció, amely egy már kiállított számlát kap meg. A NAV Online Számlázó alkalmazás külön termék; hozzá kiállító API-t nem feltételezünk a NAV Online Számla API-ból.
