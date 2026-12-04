@@ -93,8 +93,8 @@ final readonly class NavReceiptAuthToken
         ));
         $this->cryptoElement($writer, 'auth:requestSignature', $signature, 'SHA3-512');
         $writer->endElement();
-        $this->element($writer, 'srv:requestVersion', '1.0');
-        $this->element($writer, 'srv:headerVersion', '1.0');
+        $this->element($writer, 'auth:requestVersion', '1.0');
+        $this->element($writer, 'auth:headerVersion', '1.0');
         $writer->endElement();
         $writer->endDocument();
 
