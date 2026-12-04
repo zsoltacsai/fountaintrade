@@ -149,7 +149,7 @@ Ez a lépés a gyökér `composer.json`-t is módosítja; a PR leírásában jel
 1. `docker compose run --rm --no-deps app composer require fountaintrade/module-catalog:^2.0`
 2. A gyökér `composer.json` `autoload-dev.psr-4` alá: `"FountainTrade\\Catalog\\Tests\\": "modules/Catalog/tests/"`, majd `docker compose run --rm --no-deps app composer dump-autoload`.
 3. `docker compose run --rm ci`: a modulkonvenció-teszt, a phpat-szabályok és a modul tesztjei zöldek.
-4. A gyökér `AGENTS.md` „Modul-összesítő” táblázatába új sor.
+4. A `docs/module-overview.md` („Modul-összesítő”) táblázatába új sor.
 
 ## Modul-`AGENTS.md` sablon
 

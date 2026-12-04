@@ -32,7 +32,7 @@ Helye: a `docs/handoff-log.md` (a teljes rendszert érintő munka), és ha modul
 - Döntés, eltérés a tervtől, a tulajdonos döntését igénylő kérdés: külön pontban.
 - Titok, token, a `.env` tartalma nem kerül a naplóba (`ft-security`).
 
-Modulmunka végén ezek is frissülnek: a modul `CHANGELOG.md`-je, a modul `AGENTS.md` állapot-, szerződés- és eseményszakasza, és ha a modul verziója vagy állapota változott, a gyökér `AGENTS.md` „Modul-összesítő” táblázata.
+Modulmunka végén ezek is frissülnek: a modul `CHANGELOG.md`-je, a modul `AGENTS.md` állapot-, szerződés- és eseményszakasza, és ha a modul verziója vagy állapota változott, a `docs/module-overview.md` („Modul-összesítő”) táblázata.
 
 ## Commit
 
