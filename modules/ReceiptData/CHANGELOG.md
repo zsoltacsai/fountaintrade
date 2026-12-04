@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- Az eNyugta `/auth/token` kérésben a `requestVersion` és a `headerVersion` a NAV sémája szerint az `auth:` névtérbe került (korábban `srv:`), ezért a NAV sandbox már nem utasítja el `INVALID_REQUEST` hibával.
 - Az összes útvonal a `receipt-data.enyugta` feature flag mögött van (kikapcsolva 404), az Invoicing oldal hivatkozása is; a NAV sandboxot hívó négy POST útvonal `throttle:nav-sandbox` mögött fut.
 - Az ÁFA-kulcs feloldása és a NAV-megfeleltetés keresése a Budapest szerinti naptári napot használja; a napi előnézet időszak-határai a tárolt (alkalmazás időzónájú) időpontokhoz igazodnak.
 - Bérlői, érvényességi idővel tárolt NAV ÁFA-kategória-megfeleltetés készült; a választott kategóriát mentéskor friss NAV sandbox katalógusból ellenőrzi, és az előnézet jelzi a hiányzó megfeleltetést vagy régi POS-sor ÁFA-azonosítóját. Beküldés továbbra sincs engedélyezve.

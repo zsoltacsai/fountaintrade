@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\ReceiptData\Tests;
 
+use DOMDocument;
+use DOMElement;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserCredentials;
 use FountainTrade\ReceiptData\Services\NavReceiptAuthToken;
 use Illuminate\Support\Facades\Http;
@@ -47,6 +49,62 @@ final class NavReceiptAuthTokenTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_the_auth_token_request_follows_the_nav_receipt_schema_structure(): void
+    {
+        $credentials = new NavTechnicalUserCredentials([
+            'login' => 'sandbox-user',
+            'tax_number' => '12345678',
+            'password' => 'sandbox-password',
+            'signing_key' => 'sandbox-signing-key',
+            'exchange_key' => '1234567890123456',
+        ]);
+        Http::fake(['*' => Http::response('<AuthTokenResponse/>')]);
+
+        $this->app->make(NavReceiptAuthToken::class)->verify($credentials);
+
+        $body = '';
+        Http::assertSent(function ($request) use (&$body): bool {
+            $body = $request->body();
+
+            return true;
+        });
+
+        $receipt = 'http://schemas.nav.gov.hu/NTCA/1.0/receipt';
+        $auth = 'http://schemas.nav.gov.hu/NTCA/2.0/common/authservice';
+        $service = 'http://schemas.nav.gov.hu/NTCA/2.0/common/service';
+
+        $document = new DOMDocument;
+        $this->assertTrue($document->loadXML($body));
+        $root = $document->documentElement;
+
+        $this->assertSame('AuthTokenRequest', $root->localName);
+        $this->assertSame($receipt, $root->namespaceURI);
+        $this->assertSame(
+            [[$service, 'context'], [$auth, 'auth'], [$auth, 'requestVersion'], [$auth, 'headerVersion']],
+            $this->childNames($root),
+        );
+        $this->assertSame([[$service, 'requestId'], [$service, 'timestamp']], $this->childNames($this->child($root, $service, 'context')));
+        $this->assertSame(
+            [[$auth, 'login'], [$auth, 'passwordHash'], [$auth, 'taxNumber'], [$auth, 'requestSignature']],
+            $this->childNames($this->child($root, $auth, 'auth')),
+        );
+        $this->assertSame('1.0', $this->child($root, $auth, 'requestVersion')->textContent);
+        $this->assertSame('1.0', $this->child($root, $auth, 'headerVersion')->textContent);
+
+        $context = $this->child($root, $service, 'context');
+        $requestId = $this->child($context, $service, 'requestId')->textContent;
+        $timestamp = $this->child($context, $service, 'timestamp')->textContent;
+        $this->assertMatchesRegularExpression('/\A[+a-zA-Z0-9_]{1,30}\z/', $requestId);
+        $this->assertMatchesRegularExpression('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z\z/', $timestamp);
+
+        $signature = $this->child($this->child($root, $auth, 'auth'), $auth, 'requestSignature');
+        $this->assertSame('SHA3-512', $signature->getAttribute('cryptoType'));
+        $this->assertSame(
+            strtoupper(hash('sha3-512', $requestId.gmdate('YmdHis', (int) strtotime($timestamp)).'sandbox-signing-key')),
+            $signature->textContent,
+        );
+    }
+
     public function test_an_expired_authentication_token_does_not_confirm_connectivity(): void
     {
         $credentials = new NavTechnicalUserCredentials([
@@ -60,5 +118,30 @@ final class NavReceiptAuthTokenTest extends TestCase
         Http::fake(['*' => Http::response('<AuthTokenResponse><token>expired</token><validTo>'.$validTo.'</validTo></AuthTokenResponse>')]);
 
         $this->assertFalse($this->app->make(NavReceiptAuthToken::class)->verify($credentials));
+    }
+
+    /**
+     * @return list<array{0: string, 1: string}>
+     */
+    private function childNames(DOMElement $parent): array
+    {
+        $names = [];
+
+        foreach ($parent->childNodes as $node) {
+            if ($node instanceof DOMElement) {
+                $names[] = [(string) $node->namespaceURI, $node->localName];
+            }
+        }
+
+        return $names;
+    }
+
+    private function child(DOMElement $parent, string $namespace, string $name): DOMElement
+    {
+        $nodes = $parent->getElementsByTagNameNS($namespace, $name);
+        $node = $nodes->item(0);
+        $this->assertInstanceOf(DOMElement::class, $node);
+
+        return $node;
     }
 }
