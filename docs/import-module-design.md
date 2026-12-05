@@ -2,7 +2,7 @@
 
 Állapot: tervezet, 2026-12-05. **Jóváhagyásra vár:** Zsolt (a 13. pont „Zsolt” döntései) és az Architekt (a „Architekt” döntései és a 6. pont szerződései). Kód nem készült; a 6. pont interfész-vázlata tervezési eszköz, nem implementáció.
 
-A terv forrásai: [`fountaintrade-plan.md`](fountaintrade-plan.md) 15., 16. (3. és 10. szakasz), 19. („Ügyfél- és beszállító-import”, „Termékadat-import a magyar számlázó- és ügyviteli programokból”) és 20. pontja; a [`definition-of-done.md`](definition-of-done.md); a Catalog, Customers, Purchasing és Inventory modul `details.md` fájlja (a „Nyitott feladatok” alatt szerepel az Import írási szerződés-igénye); a `ft-tenancy`, `ft-security`, `ft-i18n`, `ft-migrations`, `ft-permissions`, `ft-feature-flags`, `ft-module-boundaries` és `ft-testing` skill.
+A terv forrásai: [`fountaintrade-plan.md`](fountaintrade-plan.md) 15., 16. (3. és 10. szakasz), 19. („Ügyfél- és beszállító-import”, „Termékadat-import a magyar számlázó- és ügyviteli programokból”) és 20. pontja; a [`definition-of-done.md`](definition-of-done.md); a Catalog, Customers és Purchasing modul `details.md` fájlja (a „Nyitott feladatok” alatt szerepel az Import írási szerződés-igénye vagy a tömeges import; az Inventory `details.md` fájlja csak a szerződéseit adja, Import-tétel nincs benne); a `ft-tenancy`, `ft-security`, `ft-i18n`, `ft-migrations`, `ft-permissions`, `ft-feature-flags`, `ft-module-boundaries` és `ft-testing` skill.
 
 ## 1. Összefoglaló
 
@@ -11,7 +11,7 @@ A terv forrásai: [`fountaintrade-plan.md`](fountaintrade-plan.md) 15., 16. (3. 
 - **Első szelet (javaslat): az ügyfélimport CSV-ből**, mert a Customers modul adatmodellje ma teljes a terv ügyfélmezőihez, a termék ma még csak cikkszámot, nevet, leírást, aktív jelzőt és kategóriát tárol (nincs vonalkód, ár, ÁFA-kulcs, márka, mértékegység, készletbetöltés), tehát egy mostani termékimport alig adna használható eredményt (3.3 pont).
 - Az idempotencia a természetes kulcson (ügyfél: adószám, majd e-mail; beszállító: adószám, majd név; termék: vonalkód, majd cikkszám) és a „változatlan” sorok felismerésén alapul: ugyanaz a fájl kétszer nem duplikál, a másodiktól nem lesz módosítás, esemény vagy audit.
 - A személyes adat a feltöltött fájlban és a visszavonási pillanatképben van; mindkettő rövid megőrzésű, privát, bérlőre szűrt tárolóban él. A sorhibák táblája, az audit és a napló **értéket nem tartalmaz**.
-- 19 nyitott döntés van (13. pont), mindegyiknél javasolt alapértékkel.
+- 21 nyitott döntés van (13. pont), mindegyiknél javasolt alapértékkel; **a D20 (kulcs-normalizálás tárolása) az I1 indulása előtti feltétel**.
 
 ## 2. Kiindulás: mi van ma a 2.0-ban
 
@@ -73,7 +73,7 @@ A termékképet URL-ből tölteni **nem része** az első szeleteknek: a szerver
 | Szelet | Tartalom | Függ tőle | Felelős (terv 20. pont) | Feature flag |
 |---|---|---|---|---|
 | **I0** | Core `Contracts\Import` (`ImportTarget` és értékobjektumok), tag-alapú regisztráció, szerződéses tesztalap, a limiterek (`import-*`) és a Core csomag-modullistája | – | Architekt | – |
-| **I1** | Import modulváz, motor (feltöltés, privát tárolás, CSV-olvasó UTF-8 és Windows-1250, oszlop-hozzárendelés, előnézet, próbaimport, sorfeladat, állapot, hibajelentés, takarítás, jogosultság, audit, en/hu felület) **és a Customers célpont** (`CustomerWriter` kivonása, természetes kulcs keresés és indexek, `CustomerImportTarget`) | I0 | Catalog és Import ügynök a motorra; Customers ügynök a célpontra (két ág) | `import.customers` |
+| **I1** | Import modulváz, motor (feltöltés, privát tárolás, CSV-olvasó UTF-8, Windows-1250 és ISO-8859-2, oszlop-hozzárendelés, előnézet, próbaimport, sorfeladat, állapot, hibajelentés, takarítás, jogosultság, audit, en/hu felület) **és a Customers célpont** (`CustomerWriter` kivonása, természetes kulcs keresés és indexek, `CustomerImportTarget`) | I0 | Catalog és Import ügynök a motorra; Customers ügynök a célpontra (két ág) | `import.customers` |
 | **I2** | XLSX- és XLS-olvasó a biztonsági korlátokkal, lapválasztás, mentett oszlop-hozzárendelés (sablon) | I1; könyvtár-jóváhagyás (D7) | Import | (azonos) |
 | **I3** | Beszállító célpont (`SupplierWriter`, kulcsok, index) | I1 | Import + Beszerzés | `import.suppliers` |
 | **I4** | Termék célpont a ma meglévő mezőkre; profil-motor (`profiles/*.json`), Axel Pro és JutaSoft profil az 1.x specifikáció és a mintafájl alapján, automatikus profilfelismerés fejlécből | I1; Catalog `ProductWriter`; a JutaSoft mintafájl | Catalog és Import | `import.products` |
@@ -147,6 +147,7 @@ Kódban angol kulcsok (`uploaded`, `mapped`, `validating`, `validated`, `validat
   - ügyfél: **adószám** (normalizálva: szóköz és kötőjel nélkül, nagybetűvel), ha nincs, **e-mail** (kisbetűs);
   - beszállító: **adószám**, ha nincs, **név** (normalizált: kis- és nagybetű, ismétlődő szóköz nem számít);
   - termék: **vonalkód**, majd **cikkszám** (a terv szerint). A vonalkód a Catalogban ma nincs, addig csak a cikkszám.
+  - **A kulcsok normalizált értéke tárolt és indexelt** (D20): a keresés soha nem függvényt alkalmaz az oszlopon; ahol az oszlop rendezési szabálya lazább a kulcs-azonosságnál (név, e-mail), az index jelölteket ad, a végső egyezést a célpont dönti el.
 - **Kétértelmű találat** (több meglévő rekord ugyanarra a kulcsra) → `ambiguous_match` hiba, a sor kimarad; ha az adószám és az e-mail két különböző rekordra mutat → `key_conflict`. **Kulcs nélküli sor** (nincs adószám és e-mail): alapértelmezés szerint `missing_key` hiba; futásszintű opcióval a név + irányítószám + város + cím normalizált összetett kulcsa használható tartalék kulcsként (D10), amelyet a felület figyelmeztetéssel jelöl.
 - **Frissítés szemantikája:** csak a hozzárendelt mezők íródnak; a nem hozzárendelt mezők, és (alapból) az üres cellák érintetlenek; az `active` csak akkor változik, ha hozzá van rendelve.
 
@@ -228,10 +229,10 @@ Tag-regisztráció: a célmodul providere `$this->app->tag([…ImportTarget::cla
 
 | Modul | Teendő (a modul ügynökének ágán, a szerződés után) | Szerződés/Core-igény |
 |---|---|---|
-| **Customers** (I1) | `CustomerWriter`: létrehozás/módosítás a mai `Http\Requests` szabályaival és `NormalizesCustomerInput` normalizálásával; `CustomerImportTarget` (kulcsok: adószám, e-mail); **index** `(tenant_id, tax_number)` (expand migráció, `ft-migrations`; az `(tenant_id, email)` megvan); az adószám kulcs-normalizálása (szóköz, kötőjel) a keresésnél; vevőtípus: ha nincs hozzárendelve, a futás alapértelmezése (Feltevés: nincs adószám → magánszemély; van adószám és az ország üres vagy `HU` → belföldi cég; ellenkező esetben a felhasználónak kell megadnia a típust, csendes következtetés nincs); jogosultság: `customers.manage`; flag: `import.customers` | a `CustomerDirectory` olvasási szerződése nem módosul |
-| **Purchasing** (I3) | `SupplierWriter` a mai szabályokkal (`NormalizesSupplierInput`); `SupplierImportTarget` (kulcsok: adószám, név); **index** `(tenant_id, tax_number)` és a név normalizált kereséséhez a `(tenant_id, name)` index (megvan); jogosultság: `purchasing.manage`; a célpont csak a Purchasing modult engedélyező csomagban látszik (Üzlet és fölötte) | – |
-| **Catalog** (I4) | `ProductWriter` (létrehozás/módosítás a mai szabályokkal); kategória keresése név szerint, **létrehozása csak akkor, ha a futás opciója engedi** (alapból hiba `unknown_category`); `ProductImportTarget` (kulcs: cikkszám; vonalkód, ha lesz); a terméktípus alapértelmezett értéke futásszintű opció (`finished_good` a javasolt, a fájlban nincs); a `products` csomagkorlát kikényszerítése létrehozáskor (`Entitlements::assertWithinLimit`), és a `plan()` jelezze a túllépést; jogosultság: `catalog.products.manage`; később minden új Catalog-mező (vonalkód, ár, ÁFA, márka, mértékegység) a `fields()` listába kerül | termékváltozat külön célpont lehet (I6 után), cikkszám-névtere külön |
-| **Inventory** (I6) | induló készlet célpont (`stock`): kulcs: terméknév/cikkszám + telephely; a **kívánt mennyiséget** kapja, és a különbözetet könyveli (`Adjustment`, vagy új `Opening` ok, D13), így az ismételt import nem növeli kétszer a készletet; a negatív készletet tiltó szabály (`InsufficientStock`) érvényes; jogosultság az Inventory saját kezelő jogosultsága | `StockMovementReason` bővítése (Architekt), ha az `Opening` ok kell |
+| **Customers** (I1) | `CustomerWriter`: létrehozás/módosítás a mai `Http\Requests` szabályaival és `NormalizesCustomerInput` normalizálásával; `CustomerImportTarget` (kulcsok: adószám, e-mail); **a kulcs normalizált értéke tárolt és indexelt (D20, az I1 indulása előtti feltétel):** a mai `NormalizesCustomerInput` az adószámot csak trimmeli, ha a normalizálás (szóköz és kötőjel nélkül, nagybetűvel) csak kereséskor történne, a nyers oszlopra tervezett index nem lenne használható (nem sargable), és a 100 000 soros futás táblaszkennel járna; ezért új, nullable `tax_number_key` oszlop (a megjelenített `tax_number` marad, ahogy a felhasználó megadta), amelyet a `CustomerWriter` **minden írásnál**, a kézi felületen is tölt, **index** `(tenant_id, tax_number_key)`, a meglévő sorok feltöltése backfill sorfeladattal (expand migráció, `ft-migrations`), a keresés a kulcs-oszlopra egyenlőséggel; az `(tenant_id, email)` index megvan, az e-mail tárolva kisbetűs; vevőtípus: ha nincs hozzárendelve, a futás alapértelmezése (Feltevés: nincs adószám → magánszemély; van adószám és az ország üres vagy `HU` → belföldi cég; ellenkező esetben a felhasználónak kell megadnia a típust, csendes következtetés nincs); jogosultság: `customers.manage`; flag: `import.customers` | a `CustomerDirectory` olvasási szerződése nem módosul |
+| **Purchasing** (I3) | `SupplierWriter` a mai szabályokkal (`NormalizesSupplierInput`); `SupplierImportTarget` (kulcsok: adószám, név); **normalizált kulcs tárolva és indexelve (D20):** a `NormalizesSupplierInput` az adószámot csak trimmeli, ezért ugyanúgy nullable `tax_number_key` oszlop, `(tenant_id, tax_number_key)` index és backfill kell; a névnél a `(tenant_id, name)` index megvan, de az oszlop rendezési szabálya (`utf8mb4_unicode_ci`) kis- és nagybetű- és ékezet-érzéketlen (pl. „Kovács” = „Kovacs”), ezért a keresés az indexen **jelölteket** hoz, a célpont pedig a végső egyezést a normalizált (kisbetűsített, a belső szóközöket összevonó, ékezet-érzékeny) összehasonlítással dönti el; az ismétlődő szóközök összevonása az írásnál történik; jogosultság: `purchasing.manage`; a célpont csak a Purchasing modult engedélyező csomagban látszik (Üzlet és fölötte) | – |
+| **Catalog** (I4) | `ProductWriter` (létrehozás/módosítás a mai szabályokkal); kategória keresése név szerint, **létrehozása csak akkor, ha a futás opciója engedi** (alapból hiba `unknown_category`); `ProductImportTarget` (kulcs: cikkszám; a `sku` ma trimmelve tárolt, és a `(tenant_id, sku)` egyedi index az `utf8mb4_unicode_ci` szabállyal azonosít, tehát a keresés az oszlopra egyenlőséggel sargable, és az import **ugyanazt az azonosságot** használja, mint az adatbázis egyedisége; ha a vonalkód bekerül, a Catalog szelete normalizált (csak számjegyes) értéket tároljon és indexeljen, D20); a terméktípus alapértelmezett értéke futásszintű opció (`finished_good` a javasolt, a fájlban nincs); a `products` csomagkorlát kikényszerítése létrehozáskor (`Entitlements::assertWithinLimit`), és a `plan()` jelezze a túllépést; jogosultság: `catalog.products.manage`; később minden új Catalog-mező (vonalkód, ár, ÁFA, márka, mértékegység) a `fields()` listába kerül | termékváltozat külön célpont lehet (I6 után), cikkszám-névtere külön |
+| **Inventory** (I6) | (az Inventory `details.md` „Nyitott feladatok” szakasza még nem említi az Importot; az I6 előtt az Inventory ügynöke vegye fel) induló készlet célpont (`stock`): kulcs: terméknév/cikkszám + telephely; a **kívánt mennyiséget** kapja, és a különbözetet könyveli (`Adjustment`, vagy új `Opening` ok, D13), így az ismételt import nem növeli kétszer a készletet; a negatív készletet tiltó szabály (`InsufficientStock`) érvényes; jogosultság az Inventory saját kezelő jogosultsága | `StockMovementReason` bővítése (Architekt), ha az `Opening` ok kell |
 
 ### 6.3 Hatáskör-határok és kikényszerítésük
 
@@ -299,7 +300,7 @@ A szerver által indított HTTP-letöltés (kép URL a termékimportban) SSRF, b
 | `import_run_rows` | **nem** (kulcs-HMAC, kódok) | 90 nap | |
 | `import_runs` | az eredeti fájlnév (ritkán nevet tartalmazhat) | a futás megőrzési ideje (D9) | a lista csak rövidítve és szűrve mutatja |
 | Audit napló (`core_audit_logs`) | **nem** | a Core szerinti (`core_audit.retention_days`, 365) | a célmodul auditja a mai szabály szerint adatminimalizált (a Customers audit nem tartalmaz e-mailt, telefont, címet) |
-| Alkalmazásnapló | **nem** | | a `LogRedaction` mellett sem kerül a naplóba cellaérték, a sorfeladat kivételszövege helyett kód |
+| Alkalmazásnapló | **nem** | | az `App\Logging\SensitiveDataRedactor` kulcs-alapú takarása mellett sem kerül cellaérték a naplóba (a takarás nem érték-felismerés), a sorfeladat kivételszövege helyett kód |
 | Sorfeladat-payload | **nem** (csak `run_id` és a bérlő) | | |
 | Előnézet | a fájlból, kérésre olvasva, tárolás nélkül | – | |
 
@@ -403,8 +404,8 @@ Felületi szabályok:
 | 6 | UTF-8 BOM-os, `;` elválasztós CSV, tizedes- és ezres elválasztóval | előnézetet kér | az oszlopok szétválnak, a mezők típusos értéke helyes | Teszt |
 | 7 | 10 sor: 6 új, 2 meglévő módosítással, 1 változatlan, 1 érvénytelen e-mail | előnézetet kér | az összesítő 6 új, 2 frissül, 1 változatlan, 1 hibás; a hibás sorban `invalid_value` a `email` mezőn, **cellaérték nélkül** | Teszt |
 | 8 | ugyanez | próbaimportot futtat | az adatbázisban az ügyfelek száma, az `updated_at` értékek és az audit sorok változatlanok, esemény nem ment ki | Teszt (`Event::fake()`) |
-| 9 | ugyanez, indítás | a sorfeladat lefut | 6 létrejött, 2 frissített, 1 változatlan, 1 kihagyott; minden létrehozott/módosított sorra `CustomerCreated`/`Updated` esemény és `customers.customer.*` audit az `importRunId`-vel és a futást indító aktorral | Teszt |
-| 10 | a 9. pont utáni állapot | **ugyanazt a fájlt** újra feltölti és lefuttatja | 0 létrejött, 0 frissített, 9 változatlan; nem keletkezik új ügyfél, esemény vagy audit sor; a felület jelezte, hogy a fájlt korábban importálta | Teszt |
+| 9 | ugyanez, indítás | a sorfeladat lefut | 6 létrejött, 2 frissített, 1 változatlan, 1 hibás (a hibás sorból nem keletkezik rekord); minden létrehozott/módosított sorra `CustomerCreated`/`Updated` esemény és `customers.customer.*` audit az `importRunId`-vel és a futást indító aktorral | Teszt |
+| 10 | a 9. pont utáni állapot | **ugyanazt a fájlt** újra feltölti és lefuttatja | 0 létrejött, 0 frissített, 9 változatlan, és a hibás sor **ugyanúgy hibás marad** ugyanazzal a hibakóddal (nem keletkezik belőle rekord, és nem számít sikeresnek vagy változatlannak); nem keletkezik új ügyfél, esemény vagy audit sor; a felület jelezte, hogy a fájlt korábban importálta | Teszt |
 | 11 | két sor ugyanazzal az adószámmal a fájlban | előnézet | az első sor érvényes, a második `duplicate_key_in_file` | Teszt |
 | 12 | a bérlőben két ügyfél ugyanazzal az e-mail címmel | a fájl sora ezt az e-mailt hordozza adószám nélkül | `ambiguous_match`, a sor kimarad, egyik ügyfél sem módosul | Teszt |
 | 13 | sor adószám és e-mail nélkül, alapbeállítás | előnézet | `missing_key` hiba | Teszt |
@@ -418,10 +419,12 @@ Felületi szabályok:
 | 21 | 21 MB-os fájl, 100 001 soros fájl, `.xlsx` néven CSV-tartalom | feltölt | elutasítva (`file_too_large`, `too_many_rows`, `format_mismatch`), nincs futás vagy `validation_failed` | Teszt |
 | 22 | a futás befejezése utáni 8. nap | az ütemezett takarítás lefut | a forrásfájl törölt, a futás `file expired`, a számlálók és a főkönyv megvan, a hibajelentés már csak kódokat és sorszámokat ad | Teszt |
 | 23 | Vezető | törli a forrásfájlt kézzel | a fájl azonnal törlődik, `import.file.deleted` audit készül | Teszt |
-| 24 | a futás és a hibák | a naplót (alkalmazásnapló, audit, főkönyv, feladat-payload) átnézzük | nincs benne e-mail, telefon, cím vagy adószám nyers értéke | Teszt (`LogRedactionTest` mintájú) |
+| 24 | a futás és a hibák | a naplót (alkalmazásnapló, audit, főkönyv, feladat-payload) átnézzük | nincs benne e-mail, telefon, cím vagy adószám nyers értéke | Teszt (a `LogRedactionTest` mintájára, az `App\Logging\SensitiveDataRedactor` mellett) |
 | 25 | hu és en felület | az oldalak megnyílnak | minden szöveg a saját nyelvén, hiányzó kulcs nélkül | CI (`ft:i18n:check`), Review |
 | 26 | Vezető a böngészőben | végigmegy a teljes folyamaton a mintafájllal | minden lépés sikeres, az üres és hibaállapotok megjelennek | Kézi (T3 preview, lépésekkel a naplóban) |
 | 27 | 100 000 soros ügyfélfájl | az import lefut | a memóriahasználat nem nő a sorszámmal, a futás befejeződik; az idő és a memória a naplóban | Kézi / terheléses teszt (DoD R3) |
+| 28 | meglévő ügyfél `12345678-1-23` adószámmal, a fájl sora `12345678123` (vagy kisbetűs/szóközös változat) | indítja az importot | ugyanaz az ügyfél frissül (nem keletkezik új), és a kézi felületen mentett adószám is ugyanazt a kulcs-értéket adja | Teszt |
+| 29 | 100 000 ügyfelű bérlő | a kulcs-keresés lefut | a lekérdezés a `(tenant_id, tax_number_key)` indexet használja, táblaszken nincs (`EXPLAIN` a naplóban) | Kézi / terheléses teszt (DoD R3) |
 
 A további szeletek feltételei az ő PR-jükkel készülnek ugyanebben a formában; a vázuk:
 
@@ -464,7 +467,7 @@ A terv 16. pontja szerint az Import a 3. szakaszba tartozik (Catalog, Inventory,
 **Mi kell előbb (sorrendben):**
 
 1. Az Architekt döntése a 6. pont megoldásáról (D2–D5) és az I0 szerződés.
-2. A Customers `CustomerWriter` kivonása és az adószám-index (a Customers ügynök, az I1 célpont része; az Import motorja tesztcélponttal addig is fejleszthető).
+2. A Customers `CustomerWriter` kivonása, a normalizált kulcs-oszlop és az index (D20; a Customers ügynök, az I1 célpont része, **a döntésnek az I1 indulása előtt meg kell lennie**; az Import motorja tesztcélponttal addig is fejleszthető).
 3. Zsolt döntései a korlátokról, megőrzési időkről, a kulcs nélküli sorokról (D8–D11), és az első szelet jóváhagyása (D1).
 4. Az XLSX/XLS könyvtár jóváhagyása és ellenőrzése (D7) az I2 előtt.
 5. Az objektumtár (privát `s3`) rendelkezésre állása a feltöltéshez; helyben és tesztben RustFS megvan; élesben a szolgáltató kiválasztása és a szerveroldali titkosítás (D17).
@@ -498,6 +501,8 @@ Javasolt alapérték mindegyiknél; **ha nincs ellenvetés, ezekkel indul a fejl
 | D17 | A forrásfájl titkosítása | Zsolt | szolgáltatói objektumtár-titkosítás (a szolgáltató kiválasztásakor igazolandó); alkalmazásszintű titkosítás nem az első szeletekben |
 | D18 | Profilok kezelése | Zsolt | profilok a tárban (`modules/Import/profiles/*.json`), a rendszergazdai feltöltés az Admin (2.3) után külön szeletben |
 | D19 | Pont és összes költés az ügyfél-importban | Zsolt | az oszlopok figyelmeztetéssel kimaradnak, amíg a Loyalty/POS meg nincs; a számlálóban látszik |
+| D20 | Kulcs-normalizálás tárolása (**az I1 indulása előtti feltétel**) | Architekt, Customers és Beszerzés ügynök | a `CustomerWriter` és a `SupplierWriter` a normalizált adószámot külön, indexelt `tax_number_key` oszlopba írja (a megjelenített érték változatlan; backfill sorfeladattal); a név- és e-mail-egyezés index-jelölteken és célpont-oldali végső összehasonlításon alapul; a Catalog `sku` ma is sargable, a vonalkód normalizáltan tárolva jön. Alternatíva: a normalizált érték írása a `tax_number` oszlopba (megváltoztatná a megjelenített adószámot és az Invoicing pillanatképét) |
+| D21 | Az ügyfél- és beszállítókulcs sorrendje | Zsolt | ügyfél: adószám, majd e-mail; beszállító: adószám, majd név. Indok: a terv 19. pontja a kulcsokat sorrend nélkül sorolja („e-mail vagy adószám”, „adószám vagy név”); az adószám (különösen a cégnél) megbízhatóbban azonosít, az e-mail a Customers táblában nem egyedi, és gyakran közös (pénzügyi kapcsolattartó), így e-mail-első sorrendnél több lenne a `ambiguous_match`. Alternatíva: e-mail első |
 
 **Feltevések, amelyeket Zsolt megerősítése kér** (DoD 4. pont): az ügyfél alapértelmezett típusa (6.2, Customers sor); a termék alapértelmezett típusa `finished_good`; az Import jogosultsága a Könyvelőnek nincs; a hibajelentés magyar Excelhez `;` elválasztóval és UTF-8 BOM-mal készül.
 
