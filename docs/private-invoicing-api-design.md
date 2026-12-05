@@ -21,6 +21,7 @@ A jelölések: **ellenőrzött** = a tár adott fájljában utánanéztem (a hiv
 | Első szelet | API-mag + CLI + admin kiosztás, **csak piszkozat** (`invoices:issue` scope alapból nincs); a WooCommerce-oldali gomb egy vékony bővítmény, a WP CareGrid-oldali hívás egy `InvoiceSubmissionProvider` megvalósítás | a Channels magja nélkül működik (4. pont) |
 | Kiállítás | a meglévő kapukon át (provider preflight, aznapi számladátum-kapu); az API ezeket nem kerüli meg | 11.6 |
 | Csomag | nincs csomaghoz kötve, nincs `module.json` jogosultság, nincs bérlői felület | rejtett (7.4) |
+| Belső integrációs útmutató | az API elkészülte után **kötelező szállítandó**: ügynök-olvasható útmutató `docs/modules/Invoicing/private-api-integration.md` + vékony projekt-skill `ft-private-invoicing-api`; automatikus egyezés-teszt a route-listával; átvételi teszt: egy másik ügynök csak az útmutatóból tesztszámlát készít egy próbabérlőn (18. pont) | a WP CareGrid, a WooCommerce-bővítmény és a jövőbeli szolgáltatások önállóan, titok-szivárgás nélkül csatlakozhassanak |
 
 ## 2. Cél, nem-célok, felhasználási esetek
 
@@ -117,6 +118,7 @@ A WP CareGrid oldalon a legkisebb beavatkozás egy **új `InvoiceSubmissionProvi
 - **Sor:** a hívás a meglévő sorfeladatból fut (a `PrepareInvoiceIntentJob`/az `InvoiceIssuanceWorkflow::submit` hívó lánca), **nem** a Stripe-webhook tranzakciójában; `$tries` és `backoff` a meglévő minta szerint, a `failed()` a szándékot hibaállapotba írja. A webhook-kezelő így nem függ a mi rendszerünk elérhetőségétől.
 - **Eredmény-leképezés:** `201/200` + `status: issued` → `ProviderSubmissionResult` sikeres kimenet számlaszámmal; `202` + `status: uncertain` → az a kimenet, amely a szándékot `reconciliation_required`-ra viszi, `lookupByExternalReference` pedig `GET /invoices?external_reference=…` hívás; `409 issuing_unavailable` → a meglévő `issuance_disabled` állapot.
 - **Konfiguráció:** új config-fájl a `szamlazz.php` mintájára: alap URL, token **csak környezeti változóból** (`config()`-on át; a név tartalmazza a `TOKEN` szót), időkorlátok, `enabled` (alapból `false`), `dry_run` (alapból `true`: ilyenkor `issue=false`, azaz csak piszkozat jön létre nálunk), engedélyezett környezetek.
+- **A WP CareGrid tár publikus**, ezért abba **nem kerülhet** az útmutató, token, alap URL vagy bármilyen titok; a mi API-nk alap URL-je (gazdagép **és** útvonal-prefix) csak környezeti változóból jöjjön (a kliens kódja ne tartalmazza az `/api/private/…` előtagot), és a tesztekben kitalált értékek szerepeljenek. A kliens kódjából így is kiolvasható marad a végpontok alakja (pl. `/invoices`), ez a hitelesítés nélküli 404 miatt elfogadott maradék kockázat (18.6). A WooCommerce-bővítmény tára is **privát** legyen.
 - **Kiváltás vagy párhuzamos futás** (nyitott döntés, 16. pont): a WP CareGrid ma a saját Számlázz.hu-hozzáférésével számláz; a mi API-nk használata a kibocsátót a mi bérlőnk providerére cseréli. Az `InvoiceIssuanceWorkflow` Számlázz-specifikus előfeltételei (pl. `invoice_prefix_unconfigured`, `approved_tax_decision_missing`) az átállásnál felülvizsgálandók (`InvoiceIssuanceWorkflow.php`, `blockReason`).
 
 ## 6. Közös végpont és mezőleképezés
@@ -482,6 +484,9 @@ Minden tesztet MariaDB-n (a `docker compose run --rm test` szolgáltatáson) kel
 | 27 | migrációk | `migrate`, `migrate:rollback`, `migrate` | zöld; az előző kiadás az új sémán (`compat`) | CI |
 | 28 | WP CareGrid-kliens (az ő tárában) | `Http::fake` szerződéses teszt | a 5.2 szerinti leképezés, újrapróbálás csak hálózati hibára és 5xx-re, az idempotencia-kulcs azonos az újrapróbálásnál | Teszt (ottani tár) |
 | 29 | WooCommerce-bővítmény (külön tár) | WordPress-teszt | leképezés a 6.3 szerint, a token nem kerül a böngészőbe | Teszt (külön tár) |
+| 30 | az útmutató és a route-lista | `PrivateApiGuideTest` (18.4) | az útmutató gépi blokkjában szereplő végpontok, scope-ok és hibakódok pontosan egyeznek a regisztrált útvonalakkal és a hibakód-felsorolással | Teszt (CI) |
+| 31 | az útmutató és a rejtettség | `PrivateApiGuideHygieneTest` | az útmutató és a skill nem hivatkozott a `lang` fájlokból, a `public/` alatt nincs másolata, nincs hozzá útvonal vagy sitemap-bejegyzés, a fájlokban nincs token-szerű érték | Teszt (CI) |
+| 32 | egy **másik ügynök**, csak az útmutatót olvasva | tesztszámla létrehozása egy próbabérlőn (18.5) | a számla (a próbabérlő módjának megfelelően piszkozat vagy kiállított) létrejön, az ismétlés ugyanazt a számlát adja, a titok nem szerepel a repóban, a naplóban és a beszélgetésben | Kézi (átvételi teszt) |
 
 **Kézi, a kibocsátás engedélyezése előtt (nincs kipróbálva, amíg el nem készül):** teljes lánc szolgáltatói **tesztfiókkal** (WooCommerce teszt-áruház és WP CareGrid staging → API → piszkozat → kiállítás), éles szolgáltatói kulccsal ügynök nem dolgozik. Biztonsági átnézés a `security-review` és a `code-review` skillekkel (DoD F6).
 
@@ -500,9 +505,10 @@ A becslés ügynök-munkanap (≈ egy fókuszált munkanap), tájékoztató, nem
 | S4 | WP CareGrid-kliens (az ő tárában, a tulajdonos döntése szerint): `InvoiceSubmissionProvider`, config, sorfeladat-illesztés, szerződéses teszt | 2–3 nap | S1; a 16. pont 9–10. döntése |
 | S5 | opcionális: kérés-aláírás és WooCommerce natív webhook-fogadó (HMAC), `app-key-rotation` frissítés | 3–4 nap | S1; Zsolt döntése automatikus számlázásról |
 | S6 | keményítés: QA és biztonsági átnézés, a 6. pont CI-ellenőrzése, dokumentáció (`details.md`, `audit.md`, `ft-security`), terheléses próba a hívásnapló írására | 2–3 nap | S1–S4 |
-| Összesen | S0–S4 és S6 (S5 nélkül) | ≈ 19–25 nap | |
+| S7 | belső integrációs útmutató (18. pont): az útmutató, a vékony skill, a `docs/project-skills.md` sor, az egyezés- és higiénia-teszt, az átvételi teszt lefuttatása és naplózása | 2–3 nap | S1 (stabil végpontok), S2 (token kiosztás), próbabérlő |
+| Összesen | S0–S4, S6 és S7 (S5 nélkül) | ≈ 21–28 nap | |
 
-Külső függőségek, amelyek nem ennek a tervnek a részei: az Invoicing issue-képességének engedélyezése (provider-igazolás tesztfiókkal és jogi/adatmező-jóváhagyás) és a `vat_rate_code` katalógus; ezek nélkül az API **piszkozatot** készít, kiállítani nem tud. Sorrend: S0 → S1 → (S2 ‖ S3 ‖ S4) → S6.
+Külső függőségek, amelyek nem ennek a tervnek a részei: az Invoicing issue-képességének engedélyezése (provider-igazolás tesztfiókkal és jogi/adatmező-jóváhagyás) és a `vat_rate_code` katalógus; ezek nélkül az API **piszkozatot** készít, kiállítani nem tud. Sorrend: S0 → S1 → (S2 ‖ S3 ‖ S4) → S6 → S7. **Az API-szelet (S1) és az integráció (S3, S4) csak akkor „kész”, ha az S7 átvételi tesztje (18.5) lefutott**, vagyis az útmutató nem utólagos kiegészítés, hanem a „kész, ha” része.
 
 ## 16. Nyitott döntések (Zsolt, Architekt) javasolt alapértelmezéssel
 
@@ -525,6 +531,9 @@ Külső függőségek, amelyek nem ennek a tervnek a részei: az Invoicing issue
 | D15 | Napi kiállítási plafon | 200/nap grantonként, felülírható | Zsolt |
 | D16 | Token-előtag | `vdl_` | Zsolt |
 | D17 | A számlasor-modell bővítése (sor-nettó összeg vagy több tizedes) | az Invoicing agent és az Architekt a kerekítési eltérés mérése után dönt | Architekt |
+| D18 | A belső útmutató helye és formája | `docs/modules/Invoicing/private-api-integration.md` + vékony `ft-private-invoicing-api` skill (18.1) | Zsolt, Architekt |
+| D19 | `sandbox`/`live` mód a grantban, és a sandbox kiállítás feltétele | `sandbox` az alap; `live` külön admin-megerősítéssel; a sandbox grant csak olyan bérlőre adható, amelynek a providere tesztfiókkal fut (az adapterek tesztmód-jelzése ellenőrizendő, szerződés-igény lehet) | Zsolt, Architekt |
+| D20 | A DoD kiegészítése („az API-t módosító PR frissíti az útmutatót”) | új P-pont a `docs/definition-of-done.md`-ben (jóváhagyáshoz kötött, DoD 5. pont) | Zsolt |
 
 ## 17. Ellenőrizendő (nem igazolt)
 
@@ -538,6 +547,87 @@ Külső függőségek, amelyek nem ennek a tervnek a részei: az Invoicing issue
 - A WP CareGrid: a kibocsátó jogi személye és az AAM-kezelés kódjai, a Stripe számla bruttó/nettó értelmezése, az `InvoiceIssuanceWorkflow` Számlázz-specifikus előfeltételei; a WP CareGrid más számlaszándék-célja (`purpose`) a `subscription_invoice` mellett.
 - Adatvédelem: a számviteli megőrzés és az érintetti jogok kapcsolata, a hívásnapló IP-címeinek jogalapja.
 - Nincs lefuttatva semmi a megvalósításból: ez a dokumentum csak a tár fájljainak és a WP CareGrid tár olvasott fájljainak elemzése.
+
+## 18. Belső integrációs útmutató
+
+Az API elkészülte után kötelező szállítandó egy **belső, ügynök-olvasható útmutató**, amelyből más AI-ügynökök és fejlesztők önállóan, kérdezés nélkül tudnak a rejtett API-hoz csatlakozni (WP CareGrid, WooCommerce-összekötés, jövőbeli saját szolgáltatások). Most **nem készül el** (az API még nem létezik); ez a pont rögzíti, mit, hol, milyen tartalommal és milyen ellenőrzéssel kell szállítani. Az útmutató az S7 szelet terméke, és a „kész, ha” feltétel része (15. és 18.5 pont).
+
+### 18.1 Hely és forma (választás indoklással)
+
+A tár konvenciói: a modul hosszú leírásai a `docs/modules/<Modul>/` alatt vannak (`docs/module-docs.md`); a projekt-skillek forrása a `.ai/skills/<név>/SKILL.md`, a listájuk a `docs/project-skills.md`-ben van, a gyökér `AGENTS.md`-hez nem nyúlunk (30 052 / 32 768 bájt, a Codex 32 KiB-os korlátja miatt); `docs/internal/` mappa a tárban nincs.
+
+| Változat | Előny | Hátrány |
+|---|---|---|
+| `docs/internal/private-invoicing-api-integration.md` (új mappa) | a „belső” jelleg a névben | új konvenció a tárban; a modul-részletek helye a `docs/modules/Invoicing/` |
+| csak skill | az ügynök betölti a témához | a skill rövid, kötött szerkezetű; hosszú referencia (példák, hibakódok) oda nem illik, és a skill-leírások minden munkamenet kontextusába bekerülnek |
+| **útmutató a `docs/modules/Invoicing/` alatt + vékony skill (javasolt)** | a modul-dokumentáció konvenciójának megfelel; a hosszú referencia nem terheli az `AGENTS.md`-láncot (nem töltődik automatikusan); a skill megoldja a felfedezést | két fájl, ezért a skill nem ismételheti meg a tartalmat (drift) |
+
+**Javaslat (D18):**
+
+- Az útmutató: `docs/modules/Invoicing/private-api-integration.md`. A modul `AGENTS.md` „Részletek és napló” szakaszába egyetlen hivatkozás kerül (a modulfájl 3 KiB alatt marad); az `AGENTS.md`-lánc nem nő érdemben.
+- A skill: `.ai/skills/ft-private-invoicing-api/SKILL.md` (a `docs/project-skills.md` táblázatába egy sor kerül, **csak oda**; a gyökér `AGENTS.md` és a generált Boost-blokk változatlan). A skill rövid: mikor kell (privát számlázó-API hívása vagy módosítása), a **kemény szabályok** (titokkezelés, éles számla tiltása tesztből, a rejtettség), és hivatkozás az útmutatóra; a végpont-referencia **csak az útmutatóban** van.
+- A skill leírása semmilyen felhasználói felületre nem jut el: a skillek az ügynökök eszközei (a Boost a fejlesztői ügynökök mappáiba generálja), a frontend szótárba nem kerülnek.
+- A mozgatás költsége kicsi: ha Zsolt a `docs/internal/` változatot kéri, az útmutató mozgatható, a skill hivatkozása egy sor.
+
+**Rejtettség:** az útmutató és a skill **nem kerülhet** nyilvános oldalra, marketing-, ÁSZF- vagy felhasználói súgó-szövegbe, nyelvi fájlba (`lang`), sitemapba, útvonalra, és a `public/` alá sem; a rendes felhasználó semmilyen felületén nem jelenhet meg. A `docs/` mappa nincs útvonalon kiszolgálva (a webgyökér a `public/`); hogy a gyártási image tartalmazza-e a `docs/` mappát, ellenőrizendő (a `.dockerignore` nem zárja ki), de kiszolgálva nincs. A 31. számú teszt ezt rögzíti (14. pont).
+
+### 18.2 Tartalom-vázlat (tartalomjegyzék, az átvétel feltétele)
+
+Az útmutató **önálló**: egyetlen fájlból érthető, külső tár fájljaira nem épít (hogy egy másik tár ügynöke a tulajdonostól kapott másolatból is használni tudja). A tartalomjegyzék:
+
+1. **Mi ez és mire való**: a hatókör, a nem-célok, a rejtettség elve, a `sandbox` és `live` mód különbsége (D19).
+2. **Hozzáférés kérése**: nem önkiszolgáló; a platform admin osztja ki (felhasználó, bérlő, scope-ok, lejárat, IP-lista); ki a felelős és hogyan kérhető (a kapcsolattartó a 18.7 szerint); mit kell a kérésben megadni (kliens neve, `client_key`, futtató IP-k, szükséges scope-ok, indoklás).
+3. **Token átvétele és tárolása (titokkezelés ügynöknek)**: a token az admin felületen egyszer látszik, és a **tulajdonos** helyezi el a céltár titokkezelőjében vagy környezeti változójában; **ügynök soha nem kér, nem lát és nem másol tokent** beszélgetésbe, promptba, parancssorba, repóba, naplóba, tesztkimenetbe, PR-leírásba vagy dokumentumba; a kódban csak a változó neve szerepel (`config()`-on át); ha a token mégis kiszivárgott, azonnali visszavonás és új token (18.6).
+4. **Alap URL-ek környezetenként**: helyi (Docker, a helyi stack portja), staging (a terv 26. pontja szerint később, külön VPS-en), éles (a Vendolum domainen; a pontos gazdagép a megvalósításkor kerül be). Az alap URL a **gazdagépet és az útvonal-prefixet** együtt egyetlen környezeti változóban adja; a céltárban a prefix nem lehet beégetve (a WP CareGrid tár publikus, 5.2).
+5. **Hitelesítés és scope-ok**: a `Authorization: Bearer` fejléc; a scope-ok táblája (`invoices:create`, `invoices:issue`, `invoices:read`) és a hozzájuk tartozó bérlői jogosultság; a `GET /self` használata az induló ellenőrzéshez (mód, scope-ok, lejárat, pénznem, `can_issue`); az egységes 404 jelentése (ha minden hívás 404: a token, a grant, az IP vagy a flag a hibás, nem az útvonal; ezt a 18.6 hibakeresési lista bontja).
+6. **Végpont-referencia**: minden végponthoz metódus, útvonal, scope, fejlécek, kérés- és válasz-JSON **kitalált, nem valós adatokkal** (kitalált vevő, kitalált adószám-forma, kitalált azonosítók, `example.test` címek), minden státuszkód külön példával; a mezők táblázata (típus, kötelező-e, korlát, forrás: `StoreInvoiceRequest` szabályai).
+7. **Hibamodell és kódok**: a 10.2 szerinti forma, a teljes kódlista jelentéssel, és hogy melyik hibára mit kell tenni (újrapróbálható, nem újrapróbálható, emberi beavatkozás).
+8. **Idempotencia használata**: az `Idempotency-Key` és az `external_reference` képzési szabálya (WooCommerce: kliens + rendelés; Stripe: számlaazonosító + cél), mit jelent a `Idempotent-Replayed`, a 409 esetek kezelése, **bizonytalan állapotban tilos új kulccsal újraküldeni**, helyette `GET` egyeztetés.
+9. **Újrapróbálás és időkorlátok**: ajánlott `timeout`/`connectTimeout`, újrapróbálás csak hálózati hibára és 5xx-re ugyanazzal a kulccsal, exponenciális visszalépés, a `Retry-After` tiszteletben tartása, a sorfeladat `tries`/`backoff` mintája (Laravel).
+10. **Throttle**: a limiterek értékei és a 429 kezelése (csak érvényes tokennél), a napi kiállítási plafon.
+11. **Tesztelés**: a **próbabérlő** és a hozzá tartozó `sandbox` grant; a számlakibocsátó **tesztfiókja**; kötelező szabályok: **éles számla kiállítása tesztből tilos**; teszt csak `sandbox` módú tokennel fut, a teszt indulásakor `GET /self` `mode = sandbox` ellenőrzése, különben leáll; külső hívás a saját tesztben `Http::fake()` mögött; a tesztadatok kitaláltak; hogyan kell a próbabérlőn létrejött tesztszámlákat a tulajdonosnak jelezni (a törlés nem az ügynök feladata).
+12. **Példa-integrációk vázlata**: (a) WooCommerce: a bővítmény folyamata, a rendelés → bemenet leképezés (6.3), a beállítások, hibakezelés a rendelés oldalán; (b) Laravel / WP CareGrid: `InvoiceSubmissionProvider` megvalósítás, `Http` kliens, sorfeladat, eredmény-leképezés (5.2). Mindkettő rövid, **kitalált értékekkel**, a végleges kód nem része.
+13. **Biztonsági ellenőrzőlista az integrálónak**: a token csak szerveroldalon; nem böngészőből; TLS ellenőrzés be; átirányítás követése ki; a token és a törzs nem kerül naplóba (a vevői személyes adat sem); a hibaüzenet nem kerül a végfelhasználónak; a céltár nyilvános-e (akkor nincs benne az útmutató, token, alap URL); függőségek és titokellenőrzés (secret scanning); IP-lista beállítva; lejárat és rotáció naptárba véve.
+14. **Hibakeresési útmutató**: „minden hívás 404” döntési fa (flag, token formája, lejárat, visszavonás, IP, grant, tagság, jogosultság, útvonal-prefix); 403 `insufficient_scope`; 409 típusok; 422 mezőhibák; `issuing_unavailable`; `uncertain` állapot; 429; hogyan kell a `request_id`-t kérni a tulajdonostól a hívásnapló megnézéséhez (az admin felületen).
+15. **Verziózás és változásnapló**: az útmutató és az API verziója (`v1`), kompatibilitási szabályok (mezőt hozzáadni szabad, törölni nem; új hibakód csak bővítés), elavulási folyamat, és a változásnapló (dátum, verzió, mi változott, kit érint).
+16. **Kapcsolattartó és felelős**: az API felelőse (Invoicing ügynök, Architekt a szerződéseknél), a tulajdonos (Zsolt) elérhetősége a hozzáférés-kéréshez és a vészhelyzethez (a `contact@zsoltacsai.com` a repóban dokumentált szolgáltatói kapcsolat; az integrálóknak szánt csatorna a megvalósításkor rögzítendő).
+
+A végpontok, a scope-ok és a hibakódok az útmutatóban **gépi blokkban** (rögzített formátumú, a 18.4 teszt által olvasott kódblokk) is szerepelnek, a fenti szöveges referencia mellett.
+
+### 18.3 Titokkezelés az útmutatóban
+
+- Az útmutatóban, a skillben és a mellékelt példákban **semmilyen valós token, kulcs, gazdagép-titok vagy személyes adat** nem szerepel; a token-forma illusztrációja nyilvánvalóan hamis (`vdl_EXAMPLE000000.…`), és a CI titokellenőrzése (31. teszt) azt a mintát elutasítja, amely valódi token alakú és nem a jelölt példa.
+- Az útmutató kimondja az ügynökre vonatkozó szabályt: a `.env`, a titokfájlok és a tokenek tartalmát nem olvassa ki, nem írja ki (összhangban az `ft-security` „Az ügynök szabályai” szakaszával); ha a feladathoz token kell, a tulajdonost kéri meg, hogy a futtatási környezetben állítsa be.
+
+### 18.4 Karbantartás és automatikus ellenőrzés
+
+- **Folyamat:** az API-t (útvonal, mező, hibakód, scope, limiter, viselkedés) módosító minden PR frissíti az útmutatót, annak verzióját és a változásnaplót. Javaslat (D20): új pont a `docs/definition-of-done.md` 1. szakaszába („Ha a privát számlázó-API viselkedése változik, az útmutató és a változásnapló frissül, az egyezés-teszt zöld”); a DoD módosítása Zsolt jóváhagyását kéri (DoD 5. pont), ezért itt csak javaslat. Addig a modul `details.md` „Nyitott feladatok” sora és a skill szabálya tartja.
+- **Egyezés-teszt (kicsi, ≈ fél–egy nap): `PrivateApiGuideTest`.** Az útmutató gépi blokkja soronként `METHOD /útvonal scope` alakú végpont-listát és a hibakódok listáját tartalmazza. A teszt (1) beolvassa a blokkot, (2) a regisztrált útvonalakból (`Route::getRoutes()`, a privát prefix alatt, a fallback nélkül) összeállítja a `METHOD útvonal scope` halmazt (a scope az útvonal middleware-paraméteréből), (3) összeveti a kettőt mindkét irányban (hiányzó vagy felesleges végpont bukik), (4) ugyanígy veti össze a dokumentált hibakódokat a kód hibakód-felsorolásával (`enum`), (5) ellenőrzi, hogy a dokumentált verzió egyezik a konfigurált API-verzióval. Új végpont dokumentálás nélkül így nem megy át a CI-n.
+- **Higiénia-teszt: `PrivateApiGuideHygieneTest`.** A fájlok léteznek a kijelölt helyen; a `lang` fájlok, az Inertia propok, a `routes/*.php` (nem privát) és a `public/` nem hivatkoznak rájuk és nem tartalmazzák; nincs rájuk útvonal és sitemap-bejegyzés; a fájlok nem tartalmaznak token-szerű értéket (a jelölt példa kivételével).
+- A teszteket a `docker compose run --rm test` futtatja; az útmutató változása a `CI Gate` részeként ellenőrződik.
+
+### 18.5 „Kész, ha” és átvételi teszt
+
+Az API-szelet (S1), a WooCommerce-bővítmény (S3) és a WP CareGrid-kliens (S4) **kész, ha** az általános DoD mellett ezek teljesülnek:
+
+1. Az útmutató a 18.2 tartalomjegyzék minden pontját tartalmazza, a példák kitalált adatokkal futtathatók.
+2. A `PrivateApiGuideTest` és a `PrivateApiGuideHygieneTest` zöld a `CI Gate`-en.
+3. A skill és a `docs/project-skills.md` sor megvan; a gyökér `AGENTS.md` változatlan (méret-ellenőrzés zöld).
+4. **Átvételi teszt:** egy **másik ügynök** (friss munkamenet, nincs előzetes kontextus a tervről és a kódról), **kizárólag az útmutatót** olvasva, egy **próbabérlőn** (sandbox grant, a számlakibocsátó tesztfiókja) sikeresen létrehoz egy **tesztszámlát**: `GET /self` ellenőrzés; `POST /invoices` kitalált adatokkal; az ismétlés ugyanazt a számlát adja (`Idempotent-Replayed`); `GET` állapot-lekérdezés. Ha a próbabérlő providerén a kiállítás még nincs engedélyezve, az átvétel piszkozatra szól, és a kiállításos kör a képesség engedélyezése után külön, naplózott lépés. A token **nem** a beszélgetésen át érkezik: a tulajdonos előre beállítja a futtatási környezetben.
+5. Az átvételi teszt bizonyítéka: az ügynök kimenete és a hívásnapló sorai (`request_id`-k), a megállapítás, hogy az ügynök **mit nem tudott az útmutatóból megoldani** (ezek az útmutató javítandó hiányai, a javítás után a próba megismétlendő); a titok nincs a repóban, a naplóban és a beszélgetésben.
+6. Éles számla a tesztben nem készült (a grant `sandbox` módú; a `live` mód külön admin-lépés).
+
+A folyamat és az eredmény a `docs/handoff-log.md` és a modul naplójának bejegyzésében szerepel (mi futott, mi nem).
+
+### 18.6 Maradék kockázatok
+
+- A publikus céltárak kódjából (WP CareGrid) a végpontok alakja kiolvasható; ellensúly: az alap URL és a prefix környezeti változóból jön, a hitelesítés nélküli hívó 404-et kap, a token nincs a tárban.
+- Egy ügynök vagy fejlesztő mégis token-értéket másolhat naplóba vagy promptba: ellensúly a rövid lejárat, az IP-lista, a `sandbox` mód, az azonnali visszavonás és a titokellenőrzés (secret scanning) a céltárakban.
+- Az útmutató elavulhat: ellensúly az egyezés-teszt és a DoD-pont; ami a tesztnek nem ellenőrizhető (leírások, példák), azt az átvételi teszt megismétlése fogja meg nagyobb változás után.
+
+### 18.7 Kapcsolattartó
+
+A hozzáférés kérésének és a vészhelyzeti visszavonásnak a felelőse a tulajdonos (Zsolt); a szolgáltatói kapcsolattartó e-mail a gyökér `AGENTS.md`-ben dokumentált cím. A integrálók felé szánt, rejtettséget nem sértő csatornát (pl. magánszálon átadott útmutató-másolat) a megvalósításkor kell rögzíteni; nyilvános tárba az útmutató nem másolható.
 
 ## Függelék: forrásjegyzék a WP CareGrid tárból
 

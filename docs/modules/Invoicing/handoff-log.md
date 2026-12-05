@@ -4,7 +4,7 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 ### 2026-12-05, Claude, privát számlázó-API terv (`docs/private-invoicing-api-design`)
 - Készült: [`docs/private-invoicing-api-design.md`](../../private-invoicing-api-design.md) (csak terv, kód nincs): az Invoicingban élő, rejtett, tokenes belépő saját szolgáltatásoknak; új táblák (`invoicing_api_grants`, `_tokens`, `_requests`, `_calls`, csak bővítő), új feature flag `invoicing.private-api` (alapból ki), nincs új jogosultság, csomag-kötés vagy bérlői felület. A `details.md` „Nyitott feladatok” szakasza hivatkozik rá.
-- Szerződés-igények az Architektnek (a terv 13.2 pontja): rejtett flag, munkamenet nélküli tagság-ellenőrzés, `platform.concealed` alias, útvonal/CORS/limiter váz; az Invoicing sorbemenetének bővítése (sor-nettó összeg) és a `vat_rate_code` katalógus.
+- Szerződés-igények az Architektnek (a terv 13.2 pontja): rejtett flag, munkamenet nélküli tagság-ellenőrzés, `platform.concealed` alias, útvonal/CORS/limiter váz; az Invoicing sorbemenetének bővítése (sor-nettó összeg) és a `vat_rate_code` katalógus. A terv 18. pontja rögzíti a később szállítandó belső integrációs útmutatót (`docs/modules/Invoicing/private-api-integration.md` + vékony skill, egyezés-teszt, átvételi teszt); 20 nyitott döntés (D1–D20), ≈ 21–28 ügynök-munkanap.
 - Kipróbálva: dokumentáció-ellenőrzés (`scripts/check-agents-size.sh`, `ci lint`); kód nem futott. Nincs kipróbálva: minden, ami megvalósítást igényel.
 - Következő: Zsolt és az Architekt döntése a terv 16. pontja szerint, majd S0 és S1.
 
