@@ -3,6 +3,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import PermissionMatrix from '@/components/PermissionMatrix.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ import {
     store as storeRole,
     update as updateRole,
 } from '@/routes/core/roles';
+import type { PermissionGroup } from '@/types';
 
 type RoleItem = {
     id: number;
@@ -24,17 +26,6 @@ type RoleItem = {
     permissions: string[];
     assignable: boolean;
     members_count: number;
-};
-
-type PermissionItem = {
-    name: string;
-    description: string;
-    held: boolean;
-};
-
-type PermissionGroup = {
-    module: string;
-    permissions: PermissionItem[];
 };
 
 const props = defineProps<{
@@ -50,42 +41,6 @@ const page = usePage();
 const systemRoles = computed(() => props.roles.filter((role) => role.system));
 const customRoles = computed(() => props.roles.filter((role) => !role.system));
 const canEdit = computed(() => props.canManage && props.customRolesEnabled);
-
-const descriptions = computed(() => {
-    const map: Record<string, string> = {};
-
-    for (const group of props.permissionGroups) {
-        for (const permission of group.permissions) {
-            map[permission.name] = permission.description;
-        }
-    }
-
-    return map;
-});
-
-const permissionLabel = (name: string, description?: string): string => {
-    const label = t(`core::permissions.labels.${name}`);
-
-    return label === `core::permissions.labels.${name}`
-        ? (description ?? descriptions.value[name] ?? name)
-        : label;
-};
-
-const groupLabel = (module: string): string => {
-    const label = t(`core::permissions.groups.${module}`);
-
-    return label === `core::permissions.groups.${module}` ? module : label;
-};
-
-const groupedPermissions = (role: RoleItem): PermissionGroup[] =>
-    props.permissionGroups
-        .map((group) => ({
-            ...group,
-            permissions: group.permissions.filter((permission) =>
-                role.permissions.includes(permission.name),
-            ),
-        }))
-        .filter((group) => group.permissions.length > 0);
 
 const expanded = ref<Set<number>>(new Set());
 
@@ -127,19 +82,12 @@ const cancelEdit = (): void => {
     form.clearErrors();
 };
 
-const togglePermission = (
-    permission: PermissionItem,
-    checked: boolean,
-): void => {
-    const next = new Set(form.permissions);
+const totalCount = computed(
+    () => props.permissionGroups.flatMap((group) => group.permissions).length,
+);
 
-    if (checked) {
-        next.add(permission.name);
-    } else {
-        next.delete(permission.name);
-    }
-
-    form.permissions = [...next];
+const clearPermissions = (): void => {
+    form.permissions = [];
 };
 
 const submit = (): void => {
@@ -251,30 +199,16 @@ const deleteError = computed(() => {
 
                 <div
                     v-if="expanded.has(role.id)"
-                    class="grid gap-3 border-t border-border pt-3 sm:grid-cols-2"
+                    class="flex flex-col gap-2 border-t border-border pt-3"
                 >
-                    <div
-                        v-for="group in groupedPermissions(role)"
-                        :key="group.module"
-                        class="text-sm"
-                    >
-                        <p class="font-medium">
-                            {{ groupLabel(group.module) }}
-                        </p>
-                        <ul class="mt-1 list-disc pl-5 text-muted-foreground">
-                            <li
-                                v-for="permission in group.permissions"
-                                :key="permission.name"
-                            >
-                                {{
-                                    permissionLabel(
-                                        permission.name,
-                                        permission.description,
-                                    )
-                                }}
-                            </li>
-                        </ul>
-                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        {{ t('core::roles.matrix.system_read_only') }}
+                    </p>
+                    <PermissionMatrix
+                        :groups="permissionGroups"
+                        :model-value="role.permissions"
+                        readonly
+                    />
                 </div>
             </div>
         </section>
@@ -345,55 +279,36 @@ const deleteError = computed(() => {
                         {{ t('core::roles.form.permissions_help') }}
                     </p>
 
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div
-                            v-for="group in permissionGroups"
-                            :key="group.module"
-                            class="grid content-start gap-2 text-sm"
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
+                    >
+                        <p
+                            class="text-xs text-muted-foreground"
+                            data-test="role-selected-count"
                         >
-                            <p class="font-medium">
-                                {{ groupLabel(group.module) }}
-                            </p>
-                            <label
-                                v-for="permission in group.permissions"
-                                :key="permission.name"
-                                class="flex items-start gap-2"
-                                :class="{
-                                    'text-muted-foreground': !permission.held,
-                                }"
-                                :title="
-                                    permission.held
-                                        ? undefined
-                                        : t('core::roles.form.not_held')
-                                "
-                            >
-                                <input
-                                    type="checkbox"
-                                    class="mt-0.5 size-4 rounded border-input"
-                                    :checked="
-                                        form.permissions.includes(
-                                            permission.name,
-                                        )
-                                    "
-                                    :disabled="!permission.held"
-                                    :data-test="`perm-${permission.name}`"
-                                    @change="
-                                        togglePermission(
-                                            permission,
-                                            ($event.target as HTMLInputElement)
-                                                .checked,
-                                        )
-                                    "
-                                />
-                                <span>{{
-                                    permissionLabel(
-                                        permission.name,
-                                        permission.description,
-                                    )
-                                }}</span>
-                            </label>
-                        </div>
+                            {{
+                                t('core::roles.matrix.selected', {
+                                    selected: form.permissions.length,
+                                    total: totalCount,
+                                })
+                            }}
+                        </p>
+                        <Button
+                            v-if="form.permissions.length > 0"
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            data-test="role-clear-permissions"
+                            @click="clearPermissions"
+                        >
+                            {{ t('core::roles.matrix.clear_all') }}
+                        </Button>
                     </div>
+
+                    <PermissionMatrix
+                        v-model="form.permissions"
+                        :groups="permissionGroups"
+                    />
                     <InputError :message="form.errors.permissions" />
                 </fieldset>
 
@@ -505,17 +420,16 @@ const deleteError = computed(() => {
                     {{ t('core::roles.no_permissions') }}
                 </p>
 
-                <ul
+                <div
                     v-if="expanded.has(role.id)"
-                    class="list-disc border-t border-border pt-3 pl-5 text-sm text-muted-foreground"
+                    class="border-t border-border pt-3"
                 >
-                    <li
-                        v-for="permission in role.permissions"
-                        :key="permission"
-                    >
-                        {{ permissionLabel(permission) }}
-                    </li>
-                </ul>
+                    <PermissionMatrix
+                        :groups="permissionGroups"
+                        :model-value="role.permissions"
+                        readonly
+                    />
+                </div>
             </div>
         </section>
     </div>
