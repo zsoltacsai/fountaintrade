@@ -12,7 +12,10 @@ use Throwable;
 
 final readonly class ConcealInternalErrors
 {
-    public function __construct(private ErrorReference $references) {}
+    public function __construct(
+        private ErrorReference $references,
+        private ErrorPage $pages,
+    ) {}
 
     public function __invoke(Response $response, Throwable $exception, Request $request): Response
     {
@@ -22,17 +25,12 @@ final readonly class ConcealInternalErrors
 
         $status = $response->getStatusCode();
         $reference = $this->references->for($exception);
-        $message = __('errors.server');
 
         if ($request->expectsJson() || $request->is('api/*')) {
-            return new JsonResponse(['message' => $message, 'reference' => $reference], $status);
+            return new JsonResponse(['message' => __('errors.server'), 'reference' => $reference], $status);
         }
 
-        return response()->view('errors.server', [
-            'status' => $status,
-            'message' => $message,
-            'reference' => $reference,
-        ], $status);
+        return $this->pages->render($status, $request, reference: $reference);
     }
 
     private function shouldConceal(Response $response, Throwable $exception): bool
