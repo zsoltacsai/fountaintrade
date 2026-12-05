@@ -8,6 +8,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use FountainTrade\Core\Contracts\Money\Money;
+use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\Inventory\Contracts\LocationData;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Pos\Closings\DailyClosingPreview;
@@ -36,6 +37,7 @@ final readonly class DailyClosingController
         private DailyClosingDirectory $closings,
         private LocationDirectory $locations,
         private IntlFormatter $intl,
+        private TenantTimezone $timezones,
     ) {}
 
     public function index(DailyClosingFilterRequest $request): InertiaResponse|JsonResponse
@@ -63,6 +65,7 @@ final readonly class DailyClosingController
         }
 
         $locale = app()->getLocale();
+        $timezone = $this->timezones->current();
         $locations = $this->locations->all();
         usort($locations, static fn (LocationData $a, LocationData $b): int => [$a->name, $a->id] <=> [$b->name, $b->id]);
 
@@ -86,7 +89,7 @@ final readonly class DailyClosingController
             ], $locations),
             'preview' => $this->serializePreview($preview, $locale),
             'closings' => array_map(
-                fn (DailyClosingData $closing): array => $this->serializeClosing($closing, $locationNames, $locale),
+                fn (DailyClosingData $closing): array => $this->serializeClosing($closing, $locationNames, $locale, $timezone),
                 $this->closings->recent(30),
             ),
         ];
@@ -133,7 +136,7 @@ final readonly class DailyClosingController
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json([
-                'closing' => $this->serializeClosing($closing, $locationNames, $locale),
+                'closing' => $this->serializeClosing($closing, $locationNames, $locale, $this->timezones->current()),
             ], 201);
         }
 
@@ -166,7 +169,7 @@ final readonly class DailyClosingController
         }
 
         $payload = [
-            'closing' => $this->serializeClosing($closingData, $locationNames, $locale),
+            'closing' => $this->serializeClosing($closingData, $locationNames, $locale, $this->timezones->current()),
         ];
 
         if ($request->wantsJson() && ! $request->inertia()) {
@@ -205,7 +208,7 @@ final readonly class DailyClosingController
      * @param  array<int, string>  $locationNames
      * @return array<string, mixed>
      */
-    private function serializeClosing(DailyClosingData $closing, array $locationNames, string $locale): array
+    private function serializeClosing(DailyClosingData $closing, array $locationNames, string $locale, string $timezone): array
     {
         return [
             'id' => $closing->id,
@@ -216,7 +219,7 @@ final readonly class DailyClosingController
                 : ($locationNames[$closing->locationId] ?? '#'.$closing->locationId),
             'note' => $closing->note,
             'closed_at' => $closing->closedAt->toIso8601String(),
-            'closed_at_formatted' => $this->intl->formatDateTime($closing->closedAt, $locale),
+            'closed_at_formatted' => $this->intl->formatDateTime($closing->closedAt, $locale, $timezone),
             ...$this->serializeReportData(
                 currency: $closing->currencyCode,
                 salesCount: $closing->salesCount,

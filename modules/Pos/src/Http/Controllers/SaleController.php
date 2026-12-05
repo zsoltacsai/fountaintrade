@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
+use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatRateNotFound;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
@@ -53,6 +54,7 @@ final readonly class SaleController
         private ReceiptService $receipts,
         private VatRateResolver $vatRates,
         private IntlFormatter $intl,
+        private TenantTimezone $timezones,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -60,6 +62,7 @@ final readonly class SaleController
         Gate::authorize('pos.sales.view');
 
         $locale = app()->getLocale();
+        $timezone = $this->timezones->current();
         $currency = $this->currencyCode();
         $customerQuery = mb_substr(trim((string) $request->query('customer_q', '')), 0, 100);
 
@@ -83,6 +86,7 @@ final readonly class SaleController
                     $sale,
                     $this->returns->forSale($sale->id),
                     $locale,
+                    $timezone,
                 ),
                 $recentSales,
             ),
@@ -122,18 +126,19 @@ final readonly class SaleController
         }
 
         $locale = app()->getLocale();
+        $timezone = $this->timezones->current();
         $saleReturns = $this->returns->forSale($saleData->id);
         $location = $this->locations->find($saleData->locationId);
 
         $payload = [
-            'sale' => $this->serializeSale($saleData, $saleReturns, $locale),
+            'sale' => $this->serializeSale($saleData, $saleReturns, $locale, $timezone),
             'location' => [
                 'id' => $saleData->locationId,
                 'name' => $location === null ? '#'.$saleData->locationId : $location->name,
                 'code' => $location === null ? '' : $location->code,
             ],
             'returns' => array_map(
-                fn (SaleReturnData $return): array => $this->serializeReturn($return, $locale),
+                fn (SaleReturnData $return): array => $this->serializeReturn($return, $locale, $timezone),
                 $saleReturns,
             ),
             'payment_methods' => self::paymentMethodOptions(),
@@ -196,7 +201,7 @@ final readonly class SaleController
             $receipt = $this->receipts->forSale($sale->id);
 
             return response()->json([
-                'sale' => $this->serializeSale($sale, [], app()->getLocale()),
+                'sale' => $this->serializeSale($sale, [], app()->getLocale(), $this->timezones->current()),
                 'receipt' => $receipt === null ? null : [
                     'token' => $receipt->receiptToken,
                     'url' => $receipt->receiptUrl,
@@ -214,7 +219,7 @@ final readonly class SaleController
      * @param  list<SaleReturnData>  $returns
      * @return array<string, mixed>
      */
-    private function serializeSale(SaleData $sale, array $returns, string $locale): array
+    private function serializeSale(SaleData $sale, array $returns, string $locale, string $timezone): array
     {
         $money = static fn (int $amount): string => Money::ofMinor($amount, $sale->currencyCode)->format($locale);
 
@@ -283,7 +288,7 @@ final readonly class SaleController
             'is_fully_returned' => $totalRemainingMillis === 0,
             'note' => $sale->note,
             'completed_at' => $sale->completedAt->toIso8601String(),
-            'completed_at_formatted' => $this->intl->formatDateTime($sale->completedAt, $locale),
+            'completed_at_formatted' => $this->intl->formatDateTime($sale->completedAt, $locale, $timezone),
             'lines' => $serializedLines,
         ];
     }
@@ -291,7 +296,7 @@ final readonly class SaleController
     /**
      * @return array<string, mixed>
      */
-    private function serializeReturn(SaleReturnData $return, string $locale): array
+    private function serializeReturn(SaleReturnData $return, string $locale, string $timezone): array
     {
         $money = static fn (int $amount): string => Money::ofMinor($amount, $return->currencyCode)->format($locale);
 
@@ -311,7 +316,7 @@ final readonly class SaleController
             'gross_total_formatted' => $money($return->grossTotal),
             'reason' => $return->reason,
             'returned_at' => $return->returnedAt->toIso8601String(),
-            'returned_at_formatted' => $this->intl->formatDateTime($return->returnedAt, $locale),
+            'returned_at_formatted' => $this->intl->formatDateTime($return->returnedAt, $locale, $timezone),
             'lines' => array_map(static fn ($line): array => [
                 'id' => $line->id,
                 'sale_line_id' => $line->saleLineId,

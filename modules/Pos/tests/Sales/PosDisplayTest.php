@@ -83,7 +83,7 @@ final class PosDisplayTest extends TestCase
         $this->actingAs($manager)->withSession(['locale' => 'hu'])->get(route('pos.sales.show', ['sale' => $saleId]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('sale.completed_at_formatted', fn (string $value): bool => str_contains($value, '2026. dec. 4.') && str_contains($value, '15:30'))
+                ->where('sale.completed_at_formatted', fn (string $value): bool => str_contains($value, '2026. dec. 4.') && str_contains($value, '16:30'))
                 ->where('sale.completed_at', '2026-12-04T15:30:00+00:00')
                 ->where('returns.0.returned_at_formatted', fn (string $value): bool => str_contains($value, '2026. dec. 4.')));
 

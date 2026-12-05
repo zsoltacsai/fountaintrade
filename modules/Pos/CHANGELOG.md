@@ -2,8 +2,9 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- Az eladás-, visszárú- és zárásidők, valamint a nyilvános nyugta időpontja a bérlő Core-szerződésből (`TenantTimezone`) kapott időzónájában jelenik meg (hiányzó vagy érvénytelen érték: `Europe/Budapest`); a tárolás UTC, a napi zárás határa nem változott.
 - A magyar és angol validációs üzenetek a tételmezők nevét fordítva mutatják (`lines.*.unit_price` → „egységár” / „unit price”); a `lang/{hu,en}/validation.php` `attributes` kulcsai (a közös fájlban, a POS és a ReceiptData mezőivel).
-- Az eladás-, visszárú- és zárás-oldalak időpontjai az aktív nyelven formázottak (`*_formatted`, `IntlFormatter`), a nyers ISO UTC érték helyett; az alkalmazás időzónájában (a Core nem ad bérlői időzónát).
+- Az eladás-, visszárú- és zárás-oldalak időpontjai az aktív nyelven formázottak (`*_formatted`, `IntlFormatter`), a nyers ISO UTC érték helyett (a bérlői időzónában formázva, lásd fent).
 
 - A kassza az ország Core ÁFA-törzséből választ ÁFA-kódot; az eladás és a visszárú rögzíti a kódot és a canonical ÁFA-kezelést. A korábbi tételek mezői nullable-k maradnak, mert a százalékból nem biztonságos visszakövetkeztetni a kezelést.
 - Tenantonkénti, tranzakciós eladási és módosító bizonylatsorszám-sorozat készült; a nyugta és a POS felület a `receipt_number` értéket használja. A régi sorok sorszámát nem állítja elő utólag.

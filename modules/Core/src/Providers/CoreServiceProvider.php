@@ -45,6 +45,7 @@ use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
 use FountainTrade\Core\Contracts\Tenancy\TenantRegistration;
+use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\Core\Contracts\Vat\VatCalculator;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Countries\EloquentCountryRepository;
@@ -96,6 +97,7 @@ use FountainTrade\Core\Registration\TenantRegistrationService;
 use FountainTrade\Core\Tenancy\CurrentTenantContext;
 use FountainTrade\Core\Tenancy\EloquentTenantDirectory;
 use FountainTrade\Core\Tenancy\EloquentTenantInvoiceProfileDirectory;
+use FountainTrade\Core\Tenancy\ProfileTenantTimezone;
 use FountainTrade\Core\Tenancy\TenantQueuePayloadHook;
 use FountainTrade\Core\Tenancy\TenantQueuePropagator;
 use FountainTrade\Core\Tenancy\TenantSelector;
@@ -175,6 +177,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(LegalDocuments::class, MarkdownLegalDocuments::class);
         $this->app->singleton(TenantDirectory::class, EloquentTenantDirectory::class);
         $this->app->scoped(TenantInvoiceProfileDirectory::class, EloquentTenantInvoiceProfileDirectory::class);
+        $this->app->singleton(TenantTimezone::class, ProfileTenantTimezone::class);
         $this->app->scoped(NotificationCenter::class, NotificationService::class);
 
         $this->registerEntitlementServices();

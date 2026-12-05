@@ -14,7 +14,7 @@ A kassza online eladása, nyomtatható nyugta QR-kóddal és titkos tokennel, r�
 ## Szerződés-igények
 
 - **Architekt:** a későbbi Invoicing/Reports bővítéshez lapozott eladás- és visszárú-olvasó szerződés.
-- **Architekt:** a bérlő időzónáját adó Core szerződés (a Core profil `timezone` mezője ma nem érhető el szerződésen át). Addig a POS időpontjai az alkalmazás időzónájában (alapból UTC) jelennek meg.
+- Lezárva: a bérlő időzónáját a Core `TenantTimezone` szerződés adja (2026-12-05); a POS időpontjai ebben jelennek meg, a napi zárás határai nem (lásd `details.md`).
 
 ## Részletek és napló
 

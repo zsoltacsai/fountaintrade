@@ -6,6 +6,7 @@ namespace FountainTrade\Pos\Http\Controllers;
 
 use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use FountainTrade\Core\Contracts\Money\Money;
+use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\Pos\Contracts\SaleLineData;
 use FountainTrade\Pos\Contracts\SaleReturnData;
 use FountainTrade\Pos\Receipts\ReceiptData;
@@ -21,6 +22,7 @@ final readonly class ReceiptController
     public function __construct(
         private ReceiptService $receipts,
         private IntlFormatter $intl,
+        private TenantTimezone $timezones,
     ) {}
 
     public function print(Request $request, int $sale): InertiaResponse|JsonResponse
@@ -68,13 +70,14 @@ final readonly class ReceiptController
     private function serialize(ReceiptData $receipt, string $locale): array
     {
         $sale = $receipt->sale;
+        $timezone = $this->timezones->forTenant($sale->tenantId);
         $money = static fn (int $amount): string => Money::ofMinor($amount, $sale->currencyCode)->format($locale);
 
         return [
             'sale_id' => $sale->id,
             'receipt_number' => $sale->receiptNumber,
             'completed_at' => $sale->completedAt->toIso8601String(),
-            'completed_at_formatted' => $this->intl->formatDateTime($sale->completedAt, $locale),
+            'completed_at_formatted' => $this->intl->formatDateTime($sale->completedAt, $locale, $timezone),
             'currency' => $sale->currencyCode,
             'payment_method' => $sale->paymentMethod->value,
             'payment_method_label' => $sale->paymentMethod->label(),
@@ -128,7 +131,7 @@ final readonly class ReceiptController
                 'gross_total' => $return->grossTotal,
                 'gross_total_formatted' => $money($return->grossTotal),
                 'returned_at' => $return->returnedAt->toIso8601String(),
-                'returned_at_formatted' => $this->intl->formatDateTime($return->returnedAt, $locale),
+                'returned_at_formatted' => $this->intl->formatDateTime($return->returnedAt, $locale, $timezone),
                 'reason' => $return->reason,
             ], $receipt->returns),
             'returned_net_total' => $receipt->returnedNetTotal,
