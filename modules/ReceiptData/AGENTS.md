@@ -7,7 +7,7 @@
 - Tenant-adat csak tenant-szűrt szerződésből érhető el.
 - NAV-kategóriát nem szabad pusztán ÁFA-százalékból kitalálni.
 - Ne engedélyezd éles vagy teszt adatszolgáltatás küldését hiányos azonosítókkal vagy nem egyeztetett retry-val.
-- Az ÁFA-összeget nem számoljuk újra a kategória-nettóból: a kategória-összeg a kiállított bizonylatok tételenként kerekített értékeinek egész számú összege (részletek: `details.md`, „Döntések”).
+- Az ÁFA-összeget nem számoljuk újra a kategória-nettóból: a kategória-összeg a kiállított bizonylatok tételenként kerekített értékeinek egész számú összege (részletek: `details.md`, „Döntések”). A NAV adatszolgáltatás csak kategóriánkénti bruttót kér, kerekítési szabályt nem ír elő; a nem igazolt pontok (5 forintos készpénz-kerekítés, `total`-ellenőrzés tűrése) a `details.md` „NAV kerekítési szabály – igazolás” szakaszában vannak.
 
 ## Részletek és napló
 

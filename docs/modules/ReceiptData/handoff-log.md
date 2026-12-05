@@ -2,6 +2,11 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/ReceiptData/AGENTS.md`](../../../modules/ReceiptData/AGENTS.md). 
 
+### 2026-12-05, Claude, NAV kerekítési szabály igazolása (`docs/nav-rounding-and-mojibake`)
+- Új szakasz a `details.md`-ben („NAV kerekítési szabály – igazolás”): a NAV nyugta-adatszolgáltatás (leírás v1.3) ÁFA-kategóriánként csak bruttó összeget kér, kerekítési szabályt vagy tűrést nem ír elő; a #82 „nincs újrakerekítés” döntése ezért a NAV felé nem kockázatos. Egyezik, eltérés nem található, kód nem változott.
+- Nem igazolt: 5 forintos készpénz-kerekítés az adatszolgáltatásban; a `total` / darabszám NAV-oldali ellenőrzése és tűrése; az Áfa tv. ÁFA-kerekítési szabálya; a leírás–séma verziópárosítás.
+- Következő: beküldő építésekor NAV-kategória szerinti összevonás (`EPGP0020`), nem negatív `saleDocument`, `N.00` formátum; a nyitott pontok sandboxban vagy a NAV-tól igazolandók.
+
 ### 2026-12-05, Claude, NAV hitelesítő mentési audit (`feat/audit-invitations-nav-credentials`)
 - A ReceiptData csak olvassa a technikai felhasználó adatait (`NavTechnicalUserSettingsDirectory::credentials()`), a mentés egyetlen útja a `InvoicingNavIncoming` beállítási űrlapja az Invoicing hitelesítőadat-tárán át; ezt a tár naplózza (`invoicing.nav_credentials.changed`, csak mezőnevek `set` / `changed` / `removed` bontásban, érték soha). A ReceiptData kódja nem változott. Log-redakció: a `password`, `signing_key`, `exchange_key` és (QA-javításként) a `tax_number` kulcs a Monolog-redaktorban takart (`config/logging.php` `redaction.keys`, `LogRedactionTest`), a `login` szándékosan nem (a NAV kérésekben nyílt azonosító, és a kulcs túl általános). Részletek és tesztek: `docs/modules/Invoicing/handoff-log.md`.
 
