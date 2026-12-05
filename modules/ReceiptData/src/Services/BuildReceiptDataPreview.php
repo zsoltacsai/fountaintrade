@@ -45,32 +45,56 @@ final readonly class BuildReceiptDataPreview
         }
 
         $categories = [];
-        $hasMissingVatIdentity = false;
-        $hasMissingVatMapping = false;
+        $findings = new PreviewFindings;
         $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
 
         foreach ($sales as $sale) {
+            $documentAmounts = VatAmounts::zero();
+
             foreach ($sale->lines as $line) {
-                $this->addLine($categories, $line, $line->grossTotal, $tenantId, $sale->completedAt, true, $hasMissingVatIdentity, $hasMissingVatMapping);
+                $amounts = $this->lineAmounts($line, $findings);
+                $documentAmounts = $documentAmounts->plus($amounts);
+                $this->addLine($categories, $line, $amounts, false, $tenantId, $sale->completedAt, true, $findings);
             }
+
+            $this->assertDocumentTotals($documentAmounts, new VatAmounts($sale->netTotal, $sale->vatTotal, $sale->grossTotal), $findings);
         }
 
         foreach ($returns as $return) {
             $sale = $this->sales->find($return->saleId);
             $originalDate = $sale->completedAt ?? $applicableDate;
+            $documentAmounts = VatAmounts::zero();
 
             foreach ($return->lines as $line) {
-                $this->addLine($categories, $line, -$line->grossTotal, $tenantId, $originalDate, $sale !== null, $hasMissingVatIdentity, $hasMissingVatMapping);
+                $amounts = $this->lineAmounts($line, $findings);
+                $documentAmounts = $documentAmounts->plus($amounts);
+                $this->addLine($categories, $line, $amounts->negated(), true, $tenantId, $originalDate, $sale !== null, $findings);
             }
+
+            $this->assertDocumentTotals($documentAmounts, new VatAmounts($return->netTotal, $return->vatTotal, $return->grossTotal), $findings);
         }
 
         $vatCategories = [];
-        $totalGross = 0;
+        $total = VatAmounts::zero();
 
         foreach ($categories as $category) {
-            $category['total_gross_minor'] = $category['sale_gross_minor'] + $category['modifying_gross_minor'];
-            $totalGross += $category['total_gross_minor'];
-            $vatCategories[] = $category;
+            $categoryTotal = $category['sale']->plus($category['modifying']);
+            $total = $total->plus($categoryTotal);
+            $vatCategories[] = [
+                'vat_rate_basis_points' => $category['vat_rate_basis_points'],
+                'vat_rate_code' => $category['vat_rate_code'],
+                'vat_treatment' => $category['vat_treatment'],
+                'nav_category_name' => $category['nav_category_name'],
+                'sale_net_minor' => $category['sale']->net,
+                'sale_vat_minor' => $category['sale']->vat,
+                'sale_gross_minor' => $category['sale']->gross,
+                'modifying_net_minor' => $category['modifying']->net,
+                'modifying_vat_minor' => $category['modifying']->vat,
+                'modifying_gross_minor' => $category['modifying']->gross,
+                'total_net_minor' => $categoryTotal->net,
+                'total_vat_minor' => $categoryTotal->vat,
+                'total_gross_minor' => $categoryTotal->gross,
+            ];
         }
 
         usort($vatCategories, static function (array $left, array $right): int {
@@ -87,24 +111,44 @@ final readonly class BuildReceiptDataPreview
             currencyCode: 'HUF',
             saleDocumentCount: count($sales),
             modifyingDocumentCount: count($returns),
-            totalGrossMinor: $totalGross,
+            totalNetMinor: $total->net,
+            totalVatMinor: $total->vat,
+            totalGrossMinor: $total->gross,
             vatCategories: $vatCategories,
-            blockingRequirements: $this->blockingRequirements($sales !== [] || $returns !== [], $returns !== [], $hasMissingVatIdentity, $hasMissingVatMapping),
+            blockingRequirements: $this->blockingRequirements($sales !== [] || $returns !== [], $returns !== [], $findings),
         );
     }
 
+    private function lineAmounts(SaleLineData|SaleReturnLineData $line, PreviewFindings $findings): VatAmounts
+    {
+        $amounts = new VatAmounts($line->netTotal, $line->vatTotal, $line->grossTotal);
+
+        if (! $amounts->isBalanced()) {
+            $findings->inconsistentAmounts = true;
+        }
+
+        return $amounts;
+    }
+
+    private function assertDocumentTotals(VatAmounts $fromLines, VatAmounts $stored, PreviewFindings $findings): void
+    {
+        if (! $fromLines->equals($stored)) {
+            $findings->inconsistentAmounts = true;
+        }
+    }
+
     /**
-     * @param  array<string, array{vat_rate_basis_points: int, vat_rate_code: ?string, vat_treatment: ?string, nav_category_name: ?string, sale_gross_minor: int, modifying_gross_minor: int}>  $categories
+     * @param  array<string, array{vat_rate_basis_points: int, vat_rate_code: ?string, vat_treatment: ?string, nav_category_name: ?string, sale: VatAmounts, modifying: VatAmounts}>  $categories
      */
     private function addLine(
         array &$categories,
         SaleLineData|SaleReturnLineData $line,
-        int $amount,
+        VatAmounts $amounts,
+        bool $modifying,
         int $tenantId,
         CarbonImmutable $transactionDate,
         bool $originalSaleFound,
-        bool &$hasMissingVatIdentity,
-        bool &$hasMissingVatMapping,
+        PreviewFindings $findings,
     ): void {
         $transactionDate = BudapestCalendarDay::of($transactionDate);
         $rateCode = $line->vatRateCode;
@@ -118,7 +162,7 @@ final readonly class BuildReceiptDataPreview
             && $rate->rateBasisPoints === $line->vatRateBasisPoints;
 
         if (! $identityIsValid) {
-            $hasMissingVatIdentity = true;
+            $findings->missingVatIdentity = true;
         }
 
         $mapping = $identityIsValid
@@ -126,7 +170,7 @@ final readonly class BuildReceiptDataPreview
             : null;
 
         if ($mapping === null) {
-            $hasMissingVatMapping = true;
+            $findings->missingVatMapping = true;
         }
 
         $navCategoryName = $mapping['nav_category_name'] ?? null;
@@ -142,23 +186,18 @@ final readonly class BuildReceiptDataPreview
             'vat_rate_code' => $rateCode,
             'vat_treatment' => $treatment,
             'nav_category_name' => $navCategoryName,
-            'sale_gross_minor' => 0,
-            'modifying_gross_minor' => 0,
+            'sale' => VatAmounts::zero(),
+            'modifying' => VatAmounts::zero(),
         ];
 
-        if ($amount >= 0) {
-            $categories[$key]['sale_gross_minor'] += $amount;
-
-            return;
-        }
-
-        $categories[$key]['modifying_gross_minor'] += $amount;
+        $bucket = $modifying ? 'modifying' : 'sale';
+        $categories[$key][$bucket] = $categories[$key][$bucket]->plus($amounts);
     }
 
     /**
      * @return list<string>
      */
-    private function blockingRequirements(bool $hasDocuments, bool $hasReturns, bool $hasMissingVatIdentity, bool $hasMissingVatMapping): array
+    private function blockingRequirements(bool $hasDocuments, bool $hasReturns, PreviewFindings $findings): array
     {
         if (! $hasDocuments) {
             return [];
@@ -170,12 +209,16 @@ final readonly class BuildReceiptDataPreview
             $requirements[] = 'modifying_document_serials';
         }
 
-        if ($hasMissingVatIdentity) {
+        if ($findings->missingVatIdentity) {
             $requirements[] = 'legacy_vat_identity';
         }
 
-        if ($hasMissingVatMapping) {
+        if ($findings->missingVatMapping) {
             $requirements[] = 'nav_vat_category_mapping';
+        }
+
+        if ($findings->inconsistentAmounts) {
+            $requirements[] = 'amount_inconsistency';
         }
 
         return $requirements;
