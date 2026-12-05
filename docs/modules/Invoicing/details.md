@@ -95,3 +95,4 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - A piszkozat és a POS-eladás összekötése; most a modul független.
 - Lapozás és keresés a számlalistán; most 20 piszkozat.
 - Egyidejű, külön adatbázis-kapcsolatokon futó kiállítási terheléspróba.
+- Privát (rejtett) számlázó-API saját szolgáltatásoknak (WooCommerce rendelés, WP CareGrid Stripe fizetés): tervezet, kód még nincs; a platform adminból kiosztott hozzáférés, a tokenes, 404-et adó belépő és az idempotencia leírása: [`docs/private-invoicing-api-design.md`](../../private-invoicing-api-design.md). Szerződés-igények az Architektnek a 13.2 pontban; nem azonos a terv 19. pontjának nyilvános API-jával.
