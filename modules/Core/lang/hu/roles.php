@@ -62,6 +62,7 @@ return [
         'owner_only' => 'Ezt csak tulajdonos teheti meg.',
         'last_owner' => 'Az utolsó tulajdonos nem távolítható el, és nem fokozható le. Előbb add át a tulajdonjogot.',
         'self_change' => 'A tulajdonjogot magadnak nem adhatod át.',
+        'self_management' => 'A saját szerepkörödet nem módosíthatod, és magadat nem távolíthatod el. Kérj meg erre egy másik tulajdonost vagy vezetőt.',
         'already_owner' => 'Ez a tag már tulajdonos.',
         'reserved_name' => 'Ez a név egy beépített szerepkörnek van fenntartva.',
         'name_taken' => 'Ilyen nevű szerepkör már létezik.',

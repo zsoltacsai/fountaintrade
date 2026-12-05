@@ -48,6 +48,7 @@ const props = defineProps<{
     roles: RoleOption[];
     canManage: boolean;
     isOwner: boolean;
+    invitationsEnabled: boolean;
 }>();
 
 const { t, formatDate } = useI18n();
@@ -319,7 +320,10 @@ const joinedLabel = (member: MemberItem): string | null =>
             </li>
         </ul>
 
-        <p v-if="canManage" class="text-sm text-muted-foreground">
+        <p
+            v-if="canManage && invitationsEnabled"
+            class="text-sm text-muted-foreground"
+        >
             {{ t('core::members.invitations_hint') }}
             <Link
                 :href="invitationsIndex()"

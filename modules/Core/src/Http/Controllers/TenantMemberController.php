@@ -10,6 +10,7 @@ use FountainTrade\Core\Authorization\RoleLabel;
 use FountainTrade\Core\Authorization\TenantRoleManager;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Http\Concerns\ChoosesResponseFormat;
 use FountainTrade\Core\Http\Requests\TransferOwnershipRequest;
 use FountainTrade\Core\Http\Requests\UpdateMemberRoleRequest;
@@ -28,6 +29,7 @@ final readonly class TenantMemberController
     public function __construct(
         private TenantRoleManager $roles,
         private TenantPermissions $permissions,
+        private FeatureFlags $features,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -58,6 +60,7 @@ final readonly class TenantMemberController
                 : [],
             'canManage' => $canManage,
             'isOwner' => $isOwner,
+            'invitationsEnabled' => $this->features->active('core.invitations'),
         ]);
     }
 

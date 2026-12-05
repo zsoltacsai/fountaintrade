@@ -56,6 +56,11 @@ final class RoleAssignmentException extends RuntimeException
         return new self(422, 'core::roles.errors.self_change', 'The ownership cannot be transferred to the actor.');
     }
 
+    public static function selfManagement(): self
+    {
+        return new self(422, 'core::roles.errors.self_management', 'An actor cannot change their own role or remove themselves.');
+    }
+
     public static function alreadyOwner(): self
     {
         return new self(422, 'core::roles.errors.already_owner', 'The member is already an owner.');

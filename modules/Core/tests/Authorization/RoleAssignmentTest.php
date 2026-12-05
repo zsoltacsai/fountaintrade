@@ -114,12 +114,35 @@ final class RoleAssignmentTest extends TestCase
         $this->assertTrue($this->app->make(TenantPermissions::class)->hasRole($owner, SystemRole::Owner));
     }
 
-    public function test_an_owner_can_step_down_while_another_owner_remains(): void
+    public function test_an_actor_cannot_change_its_own_role_or_remove_itself_even_while_another_owner_remains(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $manager = $this->memberWithRole($this->tenant, SystemRole::Manager);
+
+        foreach ([[$owner, 'manager'], [$manager, 'cashier']] as [$actor, $role]) {
+            $this->actingAs($actor)
+                ->putJson(route('core.members.role.update', ['member' => $actor->id]), ['role' => $role])
+                ->assertUnprocessable()
+                ->assertJsonPath('message', __('core::roles.errors.self_management'));
+            $this->actingAs($actor)
+                ->deleteJson(route('core.members.destroy', ['member' => $actor->id]))
+                ->assertUnprocessable()
+                ->assertJsonPath('message', __('core::roles.errors.self_management'));
+        }
+
+        $permissions = $this->app->make(TenantPermissions::class);
+        $this->assertSame(2, $this->ownerCount());
+        $this->assertSame(['manager'], $permissions->rolesFor($manager));
+        $this->assertTrue($this->app->make(TenantRoleManager::class)->isActiveMember($this->tenant->id, $manager));
+    }
+
+    public function test_another_owner_can_still_demote_an_owner_and_the_last_owner_stays_protected(): void
     {
         $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
         $secondOwner = $this->memberWithRole($this->tenant, SystemRole::Owner);
 
-        $this->actingAs($owner)
+        $this->actingAs($secondOwner)
             ->putJson(route('core.members.role.update', ['member' => $owner->id]), ['role' => 'manager'])
             ->assertOk()
             ->assertJsonPath('member.roles', ['manager']);

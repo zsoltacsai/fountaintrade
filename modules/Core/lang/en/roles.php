@@ -62,6 +62,7 @@ return [
         'owner_only' => 'Only an owner can do this.',
         'last_owner' => 'The last owner cannot be removed or demoted. Transfer the ownership first.',
         'self_change' => 'You cannot transfer the ownership to yourself.',
+        'self_management' => 'You cannot change your own role or remove yourself. Ask another owner or manager.',
         'already_owner' => 'This member is already an owner.',
         'reserved_name' => 'This name is reserved for a built-in role.',
         'name_taken' => 'A role with this name already exists.',

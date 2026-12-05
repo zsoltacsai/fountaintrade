@@ -182,6 +182,7 @@ final readonly class TenantRoleManager
             $owners = $this->lockOwnersAndMembership($tenantId, $actor, $target);
             $this->assertOwnerManagedByOwner($owners, $actor, $target);
             $this->assertNotLastOwner($owners, $target);
+            $this->assertNotSelf($actor, $target);
 
             return $this->replaceRoles($tenantId, $target, $role, $actor);
         }));
@@ -201,6 +202,7 @@ final readonly class TenantRoleManager
             $owners = $this->lockOwnersAndMembership($tenantId, $actor, $target);
             $this->assertOwnerManagedByOwner($owners, $actor, $target);
             $this->assertNotLastOwner($owners, $target);
+            $this->assertNotSelf($actor, $target);
 
             $previous = $this->assignedRoles($tenantId, $target);
             $this->detachRoles($tenantId, $target);
@@ -427,6 +429,13 @@ final readonly class TenantRoleManager
     {
         if (in_array($target->id, $owners, true) && count($owners) <= 1) {
             throw RoleAssignmentException::lastOwner();
+        }
+    }
+
+    private function assertNotSelf(User $actor, User $target): void
+    {
+        if ($actor->is($target)) {
+            throw RoleAssignmentException::selfManagement();
         }
     }
 

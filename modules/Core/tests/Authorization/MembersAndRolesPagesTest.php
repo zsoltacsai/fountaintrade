@@ -70,6 +70,21 @@ final class MembersAndRolesPagesTest extends TestCase
                 ->where('roles', fn (mixed $roles): bool => $roles instanceof Collection && $roles->pluck('name')->all() === ['manager', 'cashier', 'accountant']));
     }
 
+    public function test_the_members_page_exposes_the_invitation_link_only_while_the_invitations_flag_is_active(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+
+        $this->actingAs($owner)
+            ->get(route('core.members.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('invitationsEnabled', false));
+
+        $this->enableFeature('core.invitations');
+
+        $this->actingAs($owner)
+            ->get(route('core.members.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('invitationsEnabled', true));
+    }
+
     public function test_the_owner_sees_the_ownership_transfer_on_non_owners_only(): void
     {
         $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
