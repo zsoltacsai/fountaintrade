@@ -34,6 +34,8 @@ lint() {
     php_dependencies
     section 'pint --test'
     vendor/bin/pint --test
+    section 'composer audit'
+    composer audit --locked --no-interaction
     section 'i18n translation keys'
     php artisan ft:i18n:check --no-interaction
     if [ -n "${FT_RELEASE_TAG:-}" ]; then
