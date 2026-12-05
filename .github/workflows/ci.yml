@@ -32,7 +32,7 @@ jobs:
                   persist-credentials: false
             - name: Build image
               run: docker compose build ci
-            - name: Pint (and on a tag, the release manifest)
+            - name: Pint, composer audit, translations (and on a tag, the release manifest)
               env:
                   FT_RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
               run: docker compose run --rm --no-deps -e FT_RELEASE_TAG ci lint
