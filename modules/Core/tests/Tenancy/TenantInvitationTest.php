@@ -450,6 +450,129 @@ final class TenantInvitationTest extends TestCase
         $this->get(route('invitations.show', ['token' => $rawToken]))->assertOk();
     }
 
+    public function test_the_invitation_list_reports_pending_expired_and_accepted_status(): void
+    {
+        $tenant = Tenant::create(['name' => 'Status Store']);
+        $owner = $this->createMember($tenant);
+        $this->app->make(ManagesTenantContext::class)->set($tenant->id);
+
+        foreach ([
+            'pending@example.test' => [now()->addDay(), null],
+            'expired@example.test' => [now()->subDay(), null],
+            'accepted@example.test' => [now()->addDay(), now()->subHour()],
+            'accepted-and-old@example.test' => [now()->subDay(), now()->subDays(2)],
+        ] as $email => [$expiresAt, $acceptedAt]) {
+            TenantInvitation::query()->create([
+                'email' => $email,
+                'role' => 'cashier',
+                'token_hash' => hash('sha256', $email),
+                'invited_by' => $owner->id,
+                'expires_at' => $expiresAt,
+                'accepted_at' => $acceptedAt,
+            ]);
+        }
+
+        $statuses = [];
+
+        foreach ($this->actingAs($owner)->getJson(route('core.invitations.index'))->assertOk()->json('invitations') as $invitation) {
+            $statuses[(string) $invitation['email']] = (string) $invitation['status'];
+        }
+
+        ksort($statuses);
+
+        $this->assertSame([
+            'accepted-and-old@example.test' => 'accepted',
+            'accepted@example.test' => 'accepted',
+            'expired@example.test' => 'expired',
+            'pending@example.test' => 'pending',
+        ], $statuses);
+
+        $this->actingAs($owner)
+            ->get(route('core.invitations.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('core/Invitations')
+                ->has('invitations', 4)
+                ->where('invitations.0.status', fn (string $status): bool => in_array($status, ['pending', 'expired', 'accepted'], true)));
+    }
+
+    public function test_the_invitation_list_is_empty_for_a_workspace_without_invitations(): void
+    {
+        $tenant = Tenant::create(['name' => 'Empty Store']);
+        $owner = $this->createMember($tenant);
+        $this->app->make(ManagesTenantContext::class)->set($tenant->id);
+
+        $this->actingAs($owner)
+            ->get(route('core.invitations.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('core/Invitations')->has('invitations', 0));
+    }
+
+    public function test_invitation_status_and_empty_state_texts_exist_in_both_languages(): void
+    {
+        foreach (['en', 'hu'] as $locale) {
+            foreach (['status.pending', 'status.expired', 'status.accepted', 'dates.pending', 'dates.expired', 'dates.accepted', 'empty.title', 'empty.description'] as $key) {
+                $this->assertNotSame("core::invitations.{$key}", __("core::invitations.{$key}", [], $locale), "{$locale} {$key}");
+            }
+        }
+
+        $this->assertSame('Lejárt', __('core::invitations.status.expired', [], 'hu'));
+    }
+
+    public function test_an_expired_or_used_invitation_link_shows_the_translated_branded_page_even_in_debug_mode(): void
+    {
+        Mail::fake();
+        config(['app.debug' => true]);
+
+        $tenant = Tenant::create(['name' => 'Gone Store']);
+        $owner = $this->createMember($tenant);
+        $this->app->make(ManagesTenantContext::class)->set($tenant->id);
+
+        foreach (['expired@example.test', 'used@example.test'] as $email) {
+            $this->actingAs($owner)->postJson(route('core.invitations.store'), ['email' => $email, 'role' => 'cashier'])->assertCreated();
+        }
+
+        $expiredToken = $this->extractTokenFromSentMail('expired@example.test');
+        $usedToken = $this->extractTokenFromSentMail('used@example.test');
+        TenantInvitation::query()->where('email', 'expired@example.test')->update(['expires_at' => now()->subMinute()]);
+        TenantInvitation::query()->where('email', 'used@example.test')->update(['accepted_at' => now()]);
+
+        $this->app->make(ManagesTenantContext::class)->clear();
+        $this->app['auth']->forgetGuards();
+
+        foreach ([[$expiredToken, 'hu', 'Ez a meghívó lejárt.'], [$usedToken, 'en', 'This invitation has already been used.']] as [$token, $locale, $message]) {
+            $response = $this->withSession(['locale' => $locale])->get(route('invitations.show', ['token' => $token]));
+
+            $response->assertStatus(410)->assertSee($message, false)->assertSee('<html lang="'.$locale.'">', false);
+            $content = (string) $response->getContent();
+            $this->assertLessThan(20000, strlen($content));
+            $this->assertStringNotContainsString('Something is broken', $content);
+            $this->assertStringNotContainsString('Symfony', $content);
+            $this->assertStringNotContainsString($token, $content);
+        }
+    }
+
+    public function test_accepting_with_a_different_account_shows_the_translated_forbidden_page(): void
+    {
+        Mail::fake();
+
+        $tenant = Tenant::create(['name' => 'Mismatch Store']);
+        $owner = $this->createMember($tenant);
+        $this->app->make(ManagesTenantContext::class)->set($tenant->id);
+
+        $this->actingAs($owner)->postJson(route('core.invitations.store'), ['email' => 'invited@example.test', 'role' => 'cashier'])->assertCreated();
+        $token = $this->extractTokenFromSentMail('invited@example.test');
+        $this->app->make(ManagesTenantContext::class)->clear();
+        $this->app['auth']->forgetGuards();
+
+        $this->actingAs(User::factory()->create(['email' => 'someone-else@example.test']))
+            ->withSession(['locale' => 'hu'])
+            ->get(route('invitations.show', ['token' => $token]))
+            ->assertForbidden()
+            ->assertSee('Ez a meghívó egy másik e-mail-címre szól.', false)
+            ->assertSee('Nincs hozzáférésed', false)
+            ->assertSee('<html lang="hu">', false);
+    }
+
     private function createMember(Tenant $tenant, ?string $email = null, SystemRole $role = SystemRole::Owner): User
     {
         return $this->memberWithRole($tenant, $role, $email !== null ? ['email' => $email] : []);
