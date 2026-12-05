@@ -2,6 +2,13 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Invoicing/AGENTS.md`](../../../modules/Invoicing/AGENTS.md). A részletek: [`details.md`](details.md).
 
+### 2026-12-05, Claude, privát számlázó-API első szelet (`feat/private-invoicing-api-slice-1`)
+- Készült: `Contracts\PrivateApi`, négy új tábla (bővítő migráció), `src/PrivateApi` (token, jogosultság, idempotens számlalétrehozás és kiállítás, limiterek, hívásnapló, audit), `routes/private-api.php`, `ft:private-api:prune-calls`, rejtett `invoicing.private-api` flag. Az admin felület (`/admin/integrations`) az App rétegben él, csak a `PrivateApiAccess` szerződést használja. A részletek: [`details.md`](details.md) „Privát (rejtett) számlázó-API” szakasz; a teljes napló a [`docs/handoff-log.md`](../../handoff-log.md) 2026-12-05-i bejegyzésében.
+- Szerződésváltozás: új `Contracts\PrivateApi` névtér, új táblák és flag; meglévő szerződés nem változott.
+- Kipróbálva: `PrivateApi*` tesztek (Concealment, Invoice, Access, Admin, Hygiene), a `FakeInvoiceProvider` számlálóval. Nincs kipróbálva: valódi szolgáltatói kiállítás, párhuzamos kérések versenye, böngészős admin felület.
+- Következő: WooCommerce webhook-fogadó HMAC-val, CareGrid kliens, PDF-végpont, sandbox/éles mód.
+
+
 ### 2026-12-05, Claude, privát számlázó-API terv (`docs/private-invoicing-api-design`)
 - Készült: [`docs/private-invoicing-api-design.md`](../../private-invoicing-api-design.md) (csak terv, kód nincs): az Invoicingban élő, rejtett, tokenes belépő saját szolgáltatásoknak; új táblák (`invoicing_api_grants`, `_tokens`, `_requests`, `_calls`, csak bővítő), új feature flag `invoicing.private-api` (alapból ki), nincs új jogosultság, csomag-kötés vagy bérlői felület. A `details.md` „Nyitott feladatok” szakasza hivatkozik rá.
 - Szerződés-igények az Architektnek (a terv 13.2 pontja): rejtett flag, munkamenet nélküli tagság-ellenőrzés, `platform.concealed` alias, útvonal/CORS/limiter váz; az Invoicing sorbemenetének bővítése (sor-nettó összeg) és a `vat_rate_code` katalógus. A terv 18. pontja rögzíti a később szállítandó belső integrációs útmutatót (`docs/modules/Invoicing/private-api-integration.md` + vékony skill, egyezés-teszt, átvételi teszt); 20 nyitott döntés (D1–D20), ≈ 21–28 ügynök-munkanap.
