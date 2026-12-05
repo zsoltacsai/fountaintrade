@@ -10,7 +10,7 @@ Ezt a fájlt a Claude és a Codex is olvassa, és mindkettő frissíti. A `CLAUD
 
 ## A terv
 
-- A 2.0 terve: [`docs/fountaintrade-plan.md`](docs/fountaintrade-plan.md). Változatlan másolat a `zsoltacsai/stock-manager-app` tár `docs/fountaintrade-2-plan` ágáról (`fountaintrade-plan.md`, utoljára a `37a1ac0` commitból, 2026-11-28-án); ha a terv ott változik, a frissítés külön `docs:` commitban kerül át.
+- A 2.0 terve: [`docs/fountaintrade-plan.md`](docs/fountaintrade-plan.md). A tárbeli példány a mérvadó munkapéldány; az eredeti a `zsoltacsai/stock-manager-app` tár `docs/fountaintrade-2-plan` ágán van (`fountaintrade-plan.md`, a `37a1ac0` commitig), azt a 2.0 munka alatt nem módosítjuk; a terv változásai külön `docs:` commitban kerülnek ide.
 - Új fejlesztés előtt olvasd el a terv érintett pontjait, legalább: 1. (alapdöntések), 3. (modulrendszer), 11. (technológia, Docker), 20. (ügynök-szabályok), 25. (megvalósítási terv), 26. (production-first).
 - Az 1.x (`stock-manager-app`) kódját nem portoljuk soronként; az üzleti szabályai és tesztjei specifikációként szolgálnak. Abban a tárban ne módosíts semmit a 2.0 munkája során.
 
