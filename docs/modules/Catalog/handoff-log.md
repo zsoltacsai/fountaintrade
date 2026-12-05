@@ -1,0 +1,40 @@
+# Catalog modul – átadási napló
+
+A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Catalog/AGENTS.md`](../../../modules/Catalog/AGENTS.md). A részletek: [`details.md`](details.md).
+
+Újabb bejegyzés kerüljön legfelülre.
+
+### 2026-11-30, Claude, termékváltozatok QA-utóellenőrzés (harmadik kör)
+- Készült: a `Services\ProductDeletion` a termék- és változat-eseményeket `DB::afterCommit`-tel a legfelső tranzakció sikeres commitja után küldi ki; külső tranzakció rollbackje esetén sem esemény, sem audit nem keletkezik. Új `ProductDeletionEventTest` (`DatabaseTruncation`) a valódi commitot és a külső rollbacket is ellenőrzi; a korábbi sikeres esemény/audit teszt ide került, nem gyengült. A `DatabaseTruncation` osztály a `RefreshDatabase` tranzakciót elkerüli, a séma-baseline-t (permissions, plans) setUp/tearDown állítja helyre.
+- Kipróbálva: fókuszált Catalog tesztek 84/350; teljes helyi CI 915/5010, Pint, PHPStan + phpat, i18n 719, frontend; a host compat és a PR `CI Gate` a központi naplóban.
+- Nincs kipróbálva: böngészős végigjátszás, valódi kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR `CI Gate`-je és a QA jóváhagyása, majd merge; utána Inventory és Import.
+
+### 2026-11-30, Claude, termékváltozatok QA-javítás (második kör)
+- Készült: a termék törlésének invariánsa a `Services\ProductDeletion` belépési pontba került; a termék- és a változatsorok `lockForUpdate`-dal zárolva, a változat-pillanatkép a tranzakción belül készül, a `ProductVariantDeleted` események a `ProductDeleted` előtt, csak a sikeres commit után mennek ki. Új regressziós teszt: hibára futó terméktörlés rollbackje nem küld eseményt, nem ír auditot, a termék és a változatai megmaradnak. A meglévő törlési teszt az események sorrendjét is ellenőrzi. A `ProductVariantCatalog` dokumentációja kiegészült a bérlő-kontextus nélküli `MissingTenantContext` viselkedéssel.
+- Kipróbálva: fókuszált Catalog tesztek 83/343; teljes helyi CI 914/5003, Pint, PHPStan + phpat 0 hiba, i18n 719 kulcs, frontend; host compat a `11f7468` kiadáson 875/4845, nincs új contract-migráció.
+- Nincs kipróbálva: böngészős végigjátszás, valódi kék-zöld telepítés; a GitHub `CI Gate` a push után.
+- Következő: a PR `CI Gate`-je és a QA jóváhagyása, majd merge; utána Inventory és Import.
+
+### 2026-11-30, Claude, termékváltozatok QA-javítás
+- Készült: a termék törlése tranzakcióban fut, a `ProductDeleted` és minden változat `ProductVariantDeleted` eseménye csak sikeres commit után megy ki; a regressziós teszt az eseményeket és a változatonkénti auditot is ellenőrzi. Új tesztek: update-kori SKU-ütközés, idegen változat a saját termék útvonalán, bérlő-kontextus nélküli szerződés. Migrációs rollback-korlát dokumentálva.
+- Kipróbálva: fókuszált Catalog tesztek 82/335, teljes CI 913/4995, Pint, PHPStan, i18n, frontend; a host compat és a PR `CI Gate` a központi naplóban.
+- Következő: a PR `CI Gate`-je és QA-review, majd Inventory és Import.
+
+### 2026-11-30, Claude, termékváltozatok (3.3)
+- Készült: `catalog_product_variants` tábla és kompozit termék-FK, `ProductVariant` modell, `ProductVariantCatalog`/`ProductVariantData`, változat-események és audit, termékhez kapcsolt változatkezelő oldal, terméklista változatszámmal, en/hu szövegek.
+- Döntés: a változat SKU-ja bérlőn belül egyedi, de a termék-SKU-tól külön névtér; a termék törlése a változatokat is törli; nincs új jogosultság és feature flag.
+- Kipróbálva: fókuszált Catalog tesztek 79/322, teljes helyi CI 910/4982, Pint, PHPStan, i18n (719 kulcs), MariaDB migrációs kör, frontend build/check/types, host compat 819/4626; a PR `CI Gate` a központi naplóban.
+- Következő: a PR `CI Gate`-je és QA-review, majd Inventory és Import.
+
+### 2026-11-30, Codex, termékkategóriák (3.2)
+- Készült: tenant-scoped kategória-törzs és termék-hozzárendelés; kategórialista, létrehozás, szerkesztés, törlés; kategóriaaudit; magyar és angol felület; izolációs és kezelési tesztek.
+- Döntés: a kezdeti modellben egy termék egy kategóriába kerül; a kategóriák laposak. Törléskor a termék megmarad, kategória nélkül.
+- Kipróbálva: a PR `CI Gate` a B16 Docker runneren zöld (run `46392744841`): minden 7 job sikeres; 875 PHPUnit teszt / 4845 assertion. Böngészős ellenőrzés nem történt.
+- Következő: termékváltozatok, majd Inventory és Import.
+
+### 2026-11-30, Claude, Catalog: termékváz (3.1)
+- Készült: lásd „Jelenlegi állapot”, „Nyilvános szerződések”, „Kiadott események”, „Táblák”; migráció `2026_11_30_120000_create_catalog_products_table` (expand); a gyökér `composer.json` path-csomagja és `autoload-dev` névtere; `docs/permissions.md` `## catalog` szakasz; a menüpont.
+- Kipróbálva: lásd a központi `docs/handoff-log.md` bejegyzését.
+- Nincs kipróbálva: böngészős végigjátszás; termékváltozatok és árazás (még nincs); a terméklista nagy adathalmazon (nincs lapozás).
+- Következő: termékváltozatok és kategóriák, majd az Inventory és az Import szeletei.

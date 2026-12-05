@@ -26,12 +26,20 @@ const props = defineProps<{
             vat_rate_code: string | null;
             vat_treatment: string | null;
             nav_category_name: string | null;
+            sale_net_minor: number;
+            sale_vat_minor: number;
             sale_gross_minor: number;
+            modifying_net_minor: number;
+            modifying_vat_minor: number;
             modifying_gross_minor: number;
             total_net_minor: number;
             total_vat_minor: number;
             total_gross_minor: number;
+            sale_net_formatted: string;
+            sale_vat_formatted: string;
             sale_gross_formatted: string;
+            modifying_net_formatted: string;
+            modifying_vat_formatted: string;
             modifying_gross_formatted: string;
             total_net_formatted: string;
             total_vat_formatted: string;
@@ -474,13 +482,13 @@ const loadPreview = (): void => {
                                 }}
                             </th>
                             <th class="p-2 text-right">
-                                {{ t('receipt-data::receipt.net') }}
+                                {{ t('receipt-data::receipt.table_net') }}
                             </th>
                             <th class="p-2 text-right">
-                                {{ t('receipt-data::receipt.vat') }}
+                                {{ t('receipt-data::receipt.table_vat') }}
                             </th>
                             <th class="p-2 text-right">
-                                {{ t('receipt-data::receipt.gross') }}
+                                {{ t('receipt-data::receipt.table_gross') }}
                             </th>
                             <th class="p-2 text-right">
                                 {{ t('receipt-data::receipt.sales_gross') }}
@@ -496,8 +504,8 @@ const loadPreview = (): void => {
                     </thead>
                     <tbody>
                         <tr
-                            v-for="category in preview.vatCategories"
-                            :key="`${category.vat_rate_code}-${category.vat_treatment}-${category.nav_category_name}`"
+                            v-for="(category, index) in preview.vatCategories"
+                            :key="`${index}-${category.vat_rate_code}-${category.vat_treatment}-${category.nav_category_name}`"
                             class="border-b border-border last:border-0"
                         >
                             <td class="p-2">

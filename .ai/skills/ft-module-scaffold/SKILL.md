@@ -153,6 +153,8 @@ Ez a lépés a gyökér `composer.json`-t is módosítja; a PR leírásában jel
 
 ## Modul-`AGENTS.md` sablon
 
+A Codex az `AGENTS.md`-láncot (gyökér + modul) csak 32 KiB-ig olvassa, ezért a modul `AGENTS.md`-je **tömör** (kb. 2–3 KiB): felelős, cél, kötelező szabályok, szerződés-igények és hivatkozás. A hosszú részek a `docs/modules/<Modul>/` alatt vannak (`details.md`, `handoff-log.md`; leírás: `docs/module-docs.md`). A méretet a `scripts/check-agents-size.sh` figyeli (a CI `lint` lépése).
+
 ```markdown
 # <Modul> modul – ügynöki leírás
 
@@ -162,17 +164,17 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 - Ügynök: **<szerep>** (a terv 20. pontja). Ág: `module/<név>/<feladat>`, saját worktree-ben.
 
 ## Cél
-## Jelenlegi állapot (<verzió>)
-## Nyilvános szerződések (`src/Contracts`)
-## Kiadott események
-## Figyelt események
-## Beállításkulcsok
-## Táblák
-- Előtag: `<előtag>_`.
-## Nyitott feladatok
+
 ## Szerződés-igények
-## Átadási napló
-Újabb bejegyzés kerüljön legfelülre (formátum: `ft-handoff`).
+
+## Részletek és napló
+
+A Codex az `AGENTS.md`-láncot csak 32 KiB-ig olvassa, ezért a modul hosszú részei a `docs/modules/<Modul>/` alatt vannak (leírás: [`docs/module-docs.md`](../../docs/module-docs.md)). **Munka előtt olvasd el:**
+
+- [`details.md`](../../docs/modules/<Modul>/details.md): Jelenlegi állapot, Nyilvános szerződések, Kiadott események, Figyelt események, Beállításkulcsok, Táblák, Nyitott feladatok.
+- [`handoff-log.md`](../../docs/modules/<Modul>/handoff-log.md): az átadási napló (újabb bejegyzés felülre); az utolsó bejegyzéseket olvasd el, és a munka végén ide írj újat.
 ```
+
+A `docs/modules/<Modul>/details.md` szakaszai: `## Jelenlegi állapot (<verzió>)`, `## Nyilvános szerződések (`src/Contracts`)`, `## Kiadott események`, `## Figyelt események`, `## Beállításkulcsok`, `## Táblák` (előtag: `<előtag>_`), `## Nyitott feladatok`. A `handoff-log.md` bejegyzései `### <dátum>, <ki>, <téma>` fejlécűek, a formátum az `ft-handoff` szerint.
 
 A `CHANGELOG.md` első sora: `# <Modul> – változásnapló`, alatta `## <verzió> (fejlesztés alatt)` és a változások listája.
