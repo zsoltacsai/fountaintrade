@@ -6,6 +6,7 @@
 - Kipróbálva:
   - NAV-források (csak publikus, NAV-API hívás nélkül): a `nav-gov-hu/eRECEIPT` tár leírása (v1.3 PDF, szövegkinyerés `pdftotext`-tel), a `receipt-if-schema-v1.1.1.xsd` és `v1.1.xsd` (`xs:assert` 0 db, „kerek” szótő a leírásban és a sémában 0 találat), a NAV hivatalos GYIK-ja (1–2. oldal), a tár README-je és a #74, #89 vita oldalszövege.
   - Mojibake-ellenőrzés: minden `docs/**/*.md` és `modules/**/*.md` fájl soronként; a javítás utáni állapotban egyetlen U+FFFD sincs. A diff a `docs/handoff-log.md`-ben pontosan az 5 sort érinti, a fájl mérete 333 640 → 333 600 bájt (−40: 40 hárombájtos U+FFFD helyett 40 kétbájtos magyar betű); a gyökér `AGENTS.md` változatlan (30 052 bájt).
+  - Helyi CI (`docker compose run --rm -T ci`): zöld – Pint, `composer audit`, `ft:i18n:check`, `AGENTS.md` méret-ellenőrzés, PHPStan + phpat, PHPUnit 1467 teszt / 8465 assertion, `vite build`, `vp check`, `vue-tsc`, shellcheck + bats; a `compat` lépés a git worktree miatt kimaradt.
 - Nincs kipróbálva / nem igazolt:
   - Az 5 forintos készpénz-kerekítés kezelése az adatszolgáltatásban; hogy a NAV a `total` és a kategóriák összegét, a darabszámokat és a tűrést ellenőrzi-e; az Áfa tv. ÁFA-kerekítési szabálya (a törvényszöveg nem lett lekérve); hogy a v1.3 leírás a `v1.1.1` sémát használja-e. Mindez a `details.md`-ben „nem igazolt”-ként szerepel.
   - A visszaállított 40 karakter nem gépi visszafordítás eredménye, hanem szövegkörnyezetből következtetett (a szöveg egyértelmű magyar, de az eredeti bájtok nem hozzáférhetők).
