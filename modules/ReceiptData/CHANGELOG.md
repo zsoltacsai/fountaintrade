@@ -2,6 +2,10 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- Az eNyugta `/auth/token` kérés `auth:taxNumber` értéke a tárolt adószám első 8 számjegye (`NavTaxpayerId`, közös a `vat-category/list` és az `issuing-software/*` hívásokkal); a formázott adószám (`12345678-1-42`) már nem ad NAV 400 `EPGP9001` hibát.
+- A beállítási oldal a mentett NAV ÁFA-megfeleltetéseket NAV-hívás nélkül, az adatbázisból listázza; a referenciaadat-lekérés csak a szerkeszthető katalógust frissíti.
+- A napi előnézet összegei szerveroldalon, az aktív nyelven formázottak (`Money::format`), ezres tagolással.
+
 - Az eNyugta `/auth/token` kérésben a `requestVersion` és a `headerVersion` a NAV sémája szerint az `auth:` névtérbe került (korábban `srv:`), ezért a NAV sandbox már nem utasítja el `INVALID_REQUEST` hibával.
 - Az összes útvonal a `receipt-data.enyugta` feature flag mögött van (kikapcsolva 404), az Invoicing oldal hivatkozása is; a NAV sandboxot hívó négy POST útvonal `throttle:nav-sandbox` mögött fut.
 - Az ÁFA-kulcs feloldása és a NAV-megfeleltetés keresése a Budapest szerinti naptári napot használja; a napi előnézet időszak-határai a tárolt (alkalmazás időzónájú) időpontokhoz igazodnak.
