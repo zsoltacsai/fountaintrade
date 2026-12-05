@@ -20,7 +20,9 @@ final readonly class NavReceiptAuthToken
 
     public function authenticate(NavTechnicalUserCredentials $credentials): ?NavReceiptAccessToken
     {
-        if (! $credentials->configured()) {
+        $taxpayerId = NavTaxpayerId::fromCredentials($credentials);
+
+        if (! $credentials->configured() || $taxpayerId === null) {
             return null;
         }
 
@@ -28,7 +30,7 @@ final readonly class NavReceiptAuthToken
             $timestamp = new DateTimeImmutable('now', new DateTimeZone('UTC'));
             $requestId = 'FT'.strtoupper(bin2hex(random_bytes(12)));
             $response = Http::accept('application/xml')
-                ->withBody($this->requestXml($credentials, $requestId, $timestamp), 'application/xml')
+                ->withBody($this->requestXml($credentials, $taxpayerId, $requestId, $timestamp), 'application/xml')
                 ->timeout(15)
                 ->post(rtrim((string) config('receipt-data.sandbox_base_url'), '/').'/auth/token');
 
@@ -64,6 +66,7 @@ final readonly class NavReceiptAuthToken
 
     private function requestXml(
         NavTechnicalUserCredentials $credentials,
+        string $taxpayerId,
         string $requestId,
         DateTimeImmutable $timestamp,
     ): string {
@@ -86,7 +89,7 @@ final readonly class NavReceiptAuthToken
             strtoupper(hash('sha512', (string) $credentials->secret('password'))),
             'SHA-512',
         );
-        $this->element($writer, 'auth:taxNumber', (string) $credentials->secret('tax_number'));
+        $this->element($writer, 'auth:taxNumber', $taxpayerId);
         $signature = strtoupper(hash(
             'sha3-512',
             $requestId.$timestamp->format('YmdHis').(string) $credentials->secret('signing_key'),

@@ -57,7 +57,7 @@ final readonly class NavReceiptReferenceData
     public function issuingSoftware(NavTechnicalUserCredentials $credentials): ?array
     {
         $xml = $this->request($credentials, 'issuing-software/list', 'IssuingSoftwareListRequest', [
-            'taxPayerId' => $this->taxpayerId($credentials),
+            'taxPayerId' => NavTaxpayerId::fromCredentials($credentials),
         ]);
 
         if (! $xml instanceof SimpleXMLElement) {
@@ -100,7 +100,7 @@ final readonly class NavReceiptReferenceData
         }
 
         return $this->request($credentials, 'issuing-software/create', 'CreateIssuingSoftwareRequest', [
-            'taxPayerId' => $this->taxpayerId($credentials),
+            'taxPayerId' => NavTaxpayerId::fromCredentials($credentials),
             'name' => $name,
         ]) instanceof SimpleXMLElement;
     }
@@ -114,7 +114,7 @@ final readonly class NavReceiptReferenceData
         string $root,
         array $fields = [],
     ): ?SimpleXMLElement {
-        $taxpayerId = $this->taxpayerId($credentials);
+        $taxpayerId = NavTaxpayerId::fromCredentials($credentials);
         $token = $taxpayerId === null ? null : $this->authToken->authenticate($credentials);
 
         if ($token === null) {
@@ -209,13 +209,6 @@ final readonly class NavReceiptReferenceData
             libxml_clear_errors();
             libxml_use_internal_errors($previous);
         }
-    }
-
-    private function taxpayerId(NavTechnicalUserCredentials $credentials): ?string
-    {
-        $digits = preg_replace('/\D+/', '', (string) $credentials->secret('tax_number'));
-
-        return is_string($digits) && strlen($digits) >= 8 ? substr($digits, 0, 8) : null;
     }
 
     private function isDate(string $date): bool
