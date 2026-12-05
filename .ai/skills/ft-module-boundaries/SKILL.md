@@ -50,7 +50,7 @@ A `tests/Unit/Architecture/ModulePackageConventionTest.php` azt ellenőrzi, hogy
 Ha a feladathoz másik modul (vagy a Core) új vagy módosított `Contracts` felülete, új közös esemény, a `ModuleManager` vagy a modul-leíró változása kell:
 
 1. Ne írd meg magad, és ne nyúlj a másik modul mappájához.
-2. Írd be a **saját** modulod `AGENTS.md`-jébe, a „Szerződés-igények” alá; ha a másik modul `AGENTS.md`-jében is van „Szerződés-igények” szakasz, oda is vegyél fel egy hivatkozást (ez az egyetlen megengedett módosítás más modul mappájában, és csak ha a feladat engedi):
+2. Írd be a **saját** modulod `AGENTS.md`-jébe (ez a szakasz a rövid, kötelező részben marad), a „Szerződés-igények” alá; ha a másik modul `AGENTS.md`-jében is van „Szerződés-igények” szakasz, oda is vegyél fel egy hivatkozást (ez az egyetlen megengedett módosítás más modul mappájában, és csak ha a feladat engedi):
 
 ```markdown
 - 2026-11-28, Inventory → Catalog: `FountainTrade\Catalog\Contracts\ProductLookup::findBySku(string $sku): ?ProductData`; ok: a készletmozgás SKU alapján keres terméket. Esemény: `ProductUpdated` (`productId`, `tenantId`, `changedFields`). Állapot: nyitott.

@@ -59,7 +59,7 @@ A POS még nincs meg; a minta a `tests/Fixtures/Modules/Pos` alatt van, a teszt:
    - **Alapértéket nem lehet megadni** (a `default` kulcs hibát dob): minden új flag ki van kapcsolva minden hatókörön.
 2. A funkció minden belépési pontja a flag mögé kerül (lent).
 3. Teszt mindkét állapotra: kikapcsolva 404 (vagy nem fut), bekapcsolva működik. A `FeatureGatedRoutesTest` minden `feature:` middleware-es útvonalat automatikusan végigjár.
-4. A modul `AGENTS.md`-jében a „Feature flagek” sor (név, cél, bekapcsolás feltétele), a `CHANGELOG.md`-ben a bevezetés; a kiadási jegyzet felsorolja a bekapcsolható flageket (DoD R4).
+4. A modul `docs/modules/<Modul>/details.md` fájljában a „Feature flagek” sor (név, cél, bekapcsolás feltétele), a `CHANGELOG.md`-ben a bevezetés; a kiadási jegyzet felsorolja a bekapcsolható flageket (DoD R4).
 
 ## A flag mögé tett belépési pontok
 
@@ -136,7 +136,7 @@ $this->disableFeature('pos.sale-sound', FeatureScope::user($user->id));
 - A flag ideiglenes. Ha a platformon be van kapcsolva, és nincs kikapcsolt bérlői vagy felhasználói kivétel (`ft:flag:list`: Platform `on`, `x/0`), a flag **legkésőbb két kiadáson belül** törlendő.
 - Sorrend: (1) a kódból kikerül a flag-ellenőrzés, a funkció feltétel nélkül fut; (2) a `module.json`-ból kikerül a definíció; (3) a telepítés után `ft:flag:purge --undefined --force`. A régi szín a kék-zöld átváltás alatt még ismeri a flaget, ezért a purge az átváltás **után** fut.
 - Kikapcsolt és elvetett funkciónál ugyanígy: a kód, a definíció, majd a purge.
-- A modul `AGENTS.md` „Nyitott feladatok” szakaszában a flag mellett ott a törlés tervezett kiadása.
+- A modul `docs/modules/<Modul>/details.md` „Nyitott feladatok” szakaszában a flag mellett ott a törlés tervezett kiadása.
 
 ## Tilos
 
