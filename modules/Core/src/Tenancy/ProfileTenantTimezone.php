@@ -12,7 +12,7 @@ use FountainTrade\Core\Models\TenantProfile;
 final class ProfileTenantTimezone implements TenantTimezone
 {
     /** @var array<string, true>|null */
-    private ?array $known = null;
+    private static ?array $known = null;
 
     public function __construct(private readonly TenantContext $tenantContext) {}
 
@@ -38,8 +38,8 @@ final class ProfileTenantTimezone implements TenantTimezone
 
     public function isValid(string $identifier): bool
     {
-        $this->known ??= array_fill_keys(DateTimeZone::listIdentifiers(DateTimeZone::ALL), true);
+        self::$known ??= array_fill_keys(DateTimeZone::listIdentifiers(DateTimeZone::ALL), true);
 
-        return isset($this->known[$identifier]);
+        return isset(self::$known[$identifier]);
     }
 }

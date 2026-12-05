@@ -111,6 +111,22 @@ final class TenantTimezoneTest extends TestCase
         $this->assertSame('Europe/Budapest', $this->timezones()->forTenant($budapest));
     }
 
+    public function test_a_scoped_context_reset_between_jobs_never_leaks_the_previous_tenant_timezone(): void
+    {
+        $tokyo = $this->tenant('Tokyo Shop');
+        $berlin = $this->tenant('Berlin Shop');
+        $this->profile($tokyo, 'Asia/Tokyo');
+        $this->profile($berlin, 'Europe/Berlin');
+
+        $this->app->make(ManagesTenantContext::class)->set($tokyo);
+        $this->assertSame('Asia/Tokyo', $this->app->make(TenantTimezone::class)->current());
+
+        $this->app->forgetScopedInstances();
+        $this->app->make(ManagesTenantContext::class)->set($berlin);
+
+        $this->assertSame('Europe/Berlin', $this->app->make(TenantTimezone::class)->current());
+    }
+
     public function test_budapest_display_follows_the_daylight_saving_transitions(): void
     {
         $tenantId = $this->tenant('Budapest Shop');

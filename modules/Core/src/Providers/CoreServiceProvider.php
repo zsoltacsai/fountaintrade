@@ -177,7 +177,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(LegalDocuments::class, MarkdownLegalDocuments::class);
         $this->app->singleton(TenantDirectory::class, EloquentTenantDirectory::class);
         $this->app->scoped(TenantInvoiceProfileDirectory::class, EloquentTenantInvoiceProfileDirectory::class);
-        $this->app->singleton(TenantTimezone::class, ProfileTenantTimezone::class);
+        $this->app->scoped(TenantTimezone::class, ProfileTenantTimezone::class);
         $this->app->scoped(NotificationCenter::class, NotificationService::class);
 
         $this->registerEntitlementServices();
