@@ -7,9 +7,11 @@
 - Tenant-adat csak tenant-szűrt szerződésből érhető el.
 - NAV-kategóriát nem szabad pusztán ÁFA-százalékból kitalálni.
 - Ne engedélyezd éles vagy teszt adatszolgáltatás küldését hiányos azonosítókkal vagy nem egyeztetett retry-val.
+- Az ÁFA-összeget nem számoljuk újra a kategória-nettóból: a kategória-összeg a kiállított bizonylatok tételenként kerekített értékeinek egész számú összege (részletek: `details.md`, „Döntések”).
 
 ## Részletek és napló
 
 A Codex az `AGENTS.md`-láncot csak 32 KiB-ig olvassa, ezért a modul hosszú részei a `docs/modules/ReceiptData/` alatt vannak (leírás: [`docs/module-docs.md`](../../docs/module-docs.md)). **Munka előtt olvasd el:**
 
+- [`details.md`](../../docs/modules/ReceiptData/details.md): a nettó / ÁFA / bruttó bontás és a kerekítési döntés.
 - [`handoff-log.md`](../../docs/modules/ReceiptData/handoff-log.md): az átadási napló (újabb bejegyzés felülre); az utolsó bejegyzéseket olvasd el, és a munka végén ide írj újat.

@@ -15,18 +15,34 @@ const props = defineProps<{
         currencyCode: string;
         saleDocumentCount: number;
         modifyingDocumentCount: number;
+        totalNetMinor: number;
+        totalVatMinor: number;
         totalGrossMinor: number;
+        totalNetFormatted: string;
+        totalVatFormatted: string;
         totalGrossFormatted: string;
         vatCategories: {
             vat_rate_basis_points: number;
             vat_rate_code: string | null;
             vat_treatment: string | null;
             nav_category_name: string | null;
+            sale_net_minor: number;
+            sale_vat_minor: number;
             sale_gross_minor: number;
+            modifying_net_minor: number;
+            modifying_vat_minor: number;
             modifying_gross_minor: number;
+            total_net_minor: number;
+            total_vat_minor: number;
             total_gross_minor: number;
+            sale_net_formatted: string;
+            sale_vat_formatted: string;
             sale_gross_formatted: string;
+            modifying_net_formatted: string;
+            modifying_vat_formatted: string;
             modifying_gross_formatted: string;
+            total_net_formatted: string;
+            total_vat_formatted: string;
             total_gross_formatted: string;
         }[];
         blockingRequirements: string[];
@@ -414,7 +430,7 @@ const loadPreview = (): void => {
                     />
                 </label>
             </div>
-            <dl class="grid gap-2 text-sm sm:grid-cols-3">
+            <dl class="grid gap-2 text-sm sm:grid-cols-5">
                 <div>
                     <dt class="text-muted-foreground">
                         {{ t('receipt-data::receipt.sales_count') }}
@@ -429,7 +445,19 @@ const loadPreview = (): void => {
                 </div>
                 <div>
                     <dt class="text-muted-foreground">
-                        {{ t('receipt-data::receipt.total') }}
+                        {{ t('receipt-data::receipt.net') }}
+                    </dt>
+                    <dd>{{ preview ? preview.totalNetFormatted : '—' }}</dd>
+                </div>
+                <div>
+                    <dt class="text-muted-foreground">
+                        {{ t('receipt-data::receipt.vat') }}
+                    </dt>
+                    <dd>{{ preview ? preview.totalVatFormatted : '—' }}</dd>
+                </div>
+                <div>
+                    <dt class="text-muted-foreground">
+                        {{ t('receipt-data::receipt.gross') }}
                     </dt>
                     <dd>
                         {{ preview ? preview.totalGrossFormatted : '—' }}
@@ -453,21 +481,31 @@ const loadPreview = (): void => {
                                     )
                                 }}
                             </th>
-                            <th class="p-2">
-                                {{ t('receipt-data::receipt.sales') }}
+                            <th class="p-2 text-right">
+                                {{ t('receipt-data::receipt.table_net') }}
                             </th>
-                            <th class="p-2">
-                                {{ t('receipt-data::receipt.modifications') }}
+                            <th class="p-2 text-right">
+                                {{ t('receipt-data::receipt.table_vat') }}
                             </th>
-                            <th class="p-2">
-                                {{ t('receipt-data::receipt.total') }}
+                            <th class="p-2 text-right">
+                                {{ t('receipt-data::receipt.table_gross') }}
+                            </th>
+                            <th class="p-2 text-right">
+                                {{ t('receipt-data::receipt.sales_gross') }}
+                            </th>
+                            <th class="p-2 text-right">
+                                {{
+                                    t(
+                                        'receipt-data::receipt.modifications_gross',
+                                    )
+                                }}
                             </th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr
-                            v-for="category in preview.vatCategories"
-                            :key="`${category.vat_rate_code}-${category.vat_treatment}-${category.nav_category_name}`"
+                            v-for="(category, index) in preview.vatCategories"
+                            :key="`${index}-${category.vat_rate_code}-${category.vat_treatment}-${category.nav_category_name}`"
                             class="border-b border-border last:border-0"
                         >
                             <td class="p-2">
@@ -487,14 +525,20 @@ const loadPreview = (): void => {
                             <td class="p-2">
                                 {{ category.nav_category_name ?? '—' }}
                             </td>
-                            <td class="p-2">
+                            <td class="p-2 text-right">
+                                {{ category.total_net_formatted }}
+                            </td>
+                            <td class="p-2 text-right">
+                                {{ category.total_vat_formatted }}
+                            </td>
+                            <td class="p-2 text-right">
+                                {{ category.total_gross_formatted }}
+                            </td>
+                            <td class="p-2 text-right">
                                 {{ category.sale_gross_formatted }}
                             </td>
-                            <td class="p-2">
+                            <td class="p-2 text-right">
                                 {{ category.modifying_gross_formatted }}
-                            </td>
-                            <td class="p-2">
-                                {{ category.total_gross_formatted }}
                             </td>
                         </tr>
                     </tbody>

@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
+use FountainTrade\ReceiptData\Contracts\ReceiptDataPreview;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataPreviewUnavailable;
 use FountainTrade\ReceiptData\Services\BudapestCalendarDay;
 use FountainTrade\ReceiptData\Services\BuildReceiptDataPreview;
@@ -22,6 +23,9 @@ use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
+/**
+ * @phpstan-import-type VatCategoryRow from ReceiptDataPreview
+ */
 final readonly class ReceiptDataSettingsController
 {
     public function __construct(
@@ -57,20 +61,13 @@ final readonly class ReceiptDataSettingsController
                 'currencyCode' => $preview->currencyCode,
                 'saleDocumentCount' => $preview->saleDocumentCount,
                 'modifyingDocumentCount' => $preview->modifyingDocumentCount,
+                'totalNetMinor' => $preview->totalNetMinor,
+                'totalVatMinor' => $preview->totalVatMinor,
                 'totalGrossMinor' => $preview->totalGrossMinor,
+                'totalNetFormatted' => $this->money($preview->totalNetMinor, $preview->currencyCode),
+                'totalVatFormatted' => $this->money($preview->totalVatMinor, $preview->currencyCode),
                 'totalGrossFormatted' => $this->money($preview->totalGrossMinor, $preview->currencyCode),
-                'vatCategories' => array_map(fn (array $category): array => [
-                    'vat_rate_basis_points' => $category['vat_rate_basis_points'],
-                    'vat_rate_code' => $category['vat_rate_code'],
-                    'vat_treatment' => $category['vat_treatment'],
-                    'nav_category_name' => $category['nav_category_name'],
-                    'sale_gross_minor' => $category['sale_gross_minor'],
-                    'modifying_gross_minor' => $category['modifying_gross_minor'],
-                    'total_gross_minor' => $category['total_gross_minor'],
-                    'sale_gross_formatted' => $this->money($category['sale_gross_minor'], $preview->currencyCode),
-                    'modifying_gross_formatted' => $this->money($category['modifying_gross_minor'], $preview->currencyCode),
-                    'total_gross_formatted' => $this->money($category['total_gross_minor'], $preview->currencyCode),
-                ], $preview->vatCategories),
+                'vatCategories' => array_map(fn (array $category): array => $category + $this->formattedAmounts($category, $preview->currencyCode), $preview->vatCategories),
                 'blockingRequirements' => $preview->blockingRequirements,
             ],
             'referenceData' => $this->sessionReferenceData($request, $tenantId),
@@ -216,6 +213,25 @@ final readonly class ReceiptDataSettingsController
         return [
             'vatCategories' => $categories,
             'issuingSoftware' => $software,
+        ];
+    }
+
+    /**
+     * @param  VatCategoryRow  $category
+     * @return array<string, string>
+     */
+    private function formattedAmounts(array $category, string $currencyCode): array
+    {
+        return [
+            'sale_net_formatted' => $this->money($category['sale_net_minor'], $currencyCode),
+            'sale_vat_formatted' => $this->money($category['sale_vat_minor'], $currencyCode),
+            'sale_gross_formatted' => $this->money($category['sale_gross_minor'], $currencyCode),
+            'modifying_net_formatted' => $this->money($category['modifying_net_minor'], $currencyCode),
+            'modifying_vat_formatted' => $this->money($category['modifying_vat_minor'], $currencyCode),
+            'modifying_gross_formatted' => $this->money($category['modifying_gross_minor'], $currencyCode),
+            'total_net_formatted' => $this->money($category['total_net_minor'], $currencyCode),
+            'total_vat_formatted' => $this->money($category['total_vat_minor'], $currencyCode),
+            'total_gross_formatted' => $this->money($category['total_gross_minor'], $currencyCode),
         ];
     }
 
