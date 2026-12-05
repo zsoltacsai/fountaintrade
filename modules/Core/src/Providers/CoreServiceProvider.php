@@ -59,6 +59,7 @@ use FountainTrade\Core\Events\TenantCreated;
 use FountainTrade\Core\Events\TenantEntitlementOverridden;
 use FountainTrade\Core\Events\TenantInvitationAccepted;
 use FountainTrade\Core\Events\TenantInvitationCreated;
+use FountainTrade\Core\Events\TenantInvitationResent;
 use FountainTrade\Core\Events\TenantInvitationRevoked;
 use FountainTrade\Core\Events\TenantModuleEntitlementChanged;
 use FountainTrade\Core\Events\TenantSwitched;
@@ -281,6 +282,7 @@ final class CoreServiceProvider extends ServiceProvider
             FeatureFlagChanged::class,
             TenantInvitationCreated::class,
             TenantInvitationAccepted::class,
+            TenantInvitationResent::class,
             TenantInvitationRevoked::class,
             RoleAssigned::class,
             RoleRevoked::class,

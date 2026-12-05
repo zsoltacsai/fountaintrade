@@ -91,6 +91,11 @@ final class TenantInvitation extends Model
         return hash('sha256', $token);
     }
 
+    public static function hashEmail(string $email): string
+    {
+        return hash('sha256', mb_strtolower(trim($email)));
+    }
+
     public static function findByToken(#[SensitiveParameter] string $token): ?self
     {
         if ($token === '') {

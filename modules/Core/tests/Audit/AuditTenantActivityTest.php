@@ -8,6 +8,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Closure;
 use FountainTrade\Core\Authorization\CustomRoleService;
+use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Features\FeatureChangeOrigin;
@@ -15,8 +16,10 @@ use FountainTrade\Core\Contracts\Features\FeatureScope;
 use FountainTrade\Core\Contracts\Features\ManagesFeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Events\TenantCreated;
+use FountainTrade\Core\Mail\TenantInvitationMail;
 use FountainTrade\Core\Models\Role;
 use FountainTrade\Core\Models\Tenant;
+use FountainTrade\Core\Models\TenantInvitation;
 use FountainTrade\Core\Notifications\TenantWelcomeNotification;
 use FountainTrade\Core\Tests\Concerns\InteractsWithAuditLog;
 use FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles;
@@ -107,6 +110,98 @@ final class AuditTenantActivityTest extends TestCase
         $this->assertSame('tenant_invitation', $row['subject_type']);
         $this->assertSame('cashier', $this->auditContext($row)['role']);
         $this->assertStringNotContainsString('new-member@example.test', (string) $row['context']);
+    }
+
+    public function test_resending_an_invitation_records_the_replaced_and_the_new_invitation(): void
+    {
+        Mail::fake();
+
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+
+        $this->actingAs($owner);
+        $this->actAsTenant($this->tenant);
+
+        $this->postJson(route('core.invitations.store'), ['email' => 'Resend@Example.test', 'role' => 'cashier'])->assertCreated();
+        $first = TenantInvitation::query()->where('email', 'resend@example.test')->firstOrFail();
+        $firstToken = $this->invitationToken('resend@example.test');
+        $this->assertNoAuditRow('tenant.invitation.resent');
+
+        $this->postJson(route('core.invitations.store'), ['email' => 'resend@example.test', 'role' => 'manager'])->assertCreated();
+        $second = TenantInvitation::query()->where('email', 'resend@example.test')->firstOrFail();
+        $secondToken = $this->invitationToken('resend@example.test');
+        $this->assertNotSame($first->id, $second->id);
+        $this->assertNotSame($firstToken, $secondToken);
+
+        $row = $this->auditRow('tenant.invitation.resent');
+        $context = $this->auditContext($row);
+
+        $this->assertSame($this->tenant->id, (int) $row['tenant_id']);
+        $this->assertSame($owner->id, (int) $row['actor_id']);
+        $this->assertSame('tenant_invitation', $row['subject_type']);
+        $this->assertSame((string) $second->id, $row['subject_id']);
+        $this->assertSame([$first->id], $context['replaced_invitation_ids']);
+        $this->assertSame($second->id, $context['invitation_id']);
+        $this->assertSame($owner->id, $context['resent_by']);
+        $this->assertSame('manager', $context['role']);
+        $this->assertSame(hash('sha256', 'resend@example.test'), $context['email_hash']);
+        $this->assertSame(2, DB::table('core_audit_logs')->where('action', 'tenant.invitation.created')->count());
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'tenant.invitation.resent')->count());
+        $this->assertAuditLogHoldsNoInvitationSecrets(['resend@example.test', 'Resend@Example.test', $firstToken, $secondToken, $second->token_hash]);
+    }
+
+    public function test_revoking_an_invitation_records_who_revoked_which_invitation(): void
+    {
+        Mail::fake();
+
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+
+        $this->actingAs($owner);
+        $this->actAsTenant($this->tenant);
+
+        $this->postJson(route('core.invitations.store'), ['email' => 'revoked@example.test', 'role' => 'cashier'])->assertCreated();
+        $invitation = TenantInvitation::query()->where('email', 'revoked@example.test')->firstOrFail();
+        $token = $this->invitationToken('revoked@example.test');
+
+        $this->deleteJson(route('core.invitations.destroy', ['invitation' => $invitation->id]))->assertOk();
+
+        $row = $this->auditRow('tenant.invitation.revoked');
+        $context = $this->auditContext($row);
+
+        $this->assertSame($this->tenant->id, (int) $row['tenant_id']);
+        $this->assertSame($owner->id, (int) $row['actor_id']);
+        $this->assertSame('tenant_invitation', $row['subject_type']);
+        $this->assertSame((string) $invitation->id, $row['subject_id']);
+        $this->assertSame($owner->id, $context['revoked_by']);
+        $this->assertSame(hash('sha256', 'revoked@example.test'), $context['email_hash']);
+        $this->assertAuditLogHoldsNoInvitationSecrets(['revoked@example.test', $token, $invitation->token_hash]);
+    }
+
+    public function test_invitation_audit_entries_belong_to_the_inviting_tenant_only(): void
+    {
+        Mail::fake();
+
+        $other = Tenant::create(['name' => 'Beta Store']);
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $audit = $this->app->make(AuditLog::class);
+
+        $this->actingAs($owner);
+        $this->actAsTenant($this->tenant);
+
+        foreach (['cashier', 'manager'] as $role) {
+            $this->postJson(route('core.invitations.store'), ['email' => 'isolated@example.test', 'role' => $role])->assertCreated();
+        }
+
+        $invitationId = TenantInvitation::query()->where('email', 'isolated@example.test')->value('id');
+        $this->deleteJson(route('core.invitations.destroy', ['invitation' => $invitationId]))->assertOk();
+
+        $actions = static fn (int $tenantId): array => array_map(static fn ($record): string => $record->action, $audit->recent($tenantId));
+
+        foreach (['tenant.invitation.created', 'tenant.invitation.resent', 'tenant.invitation.revoked'] as $action) {
+            $this->assertContains($action, $actions($this->tenant->id));
+            $this->assertNotContains($action, $actions($other->id));
+        }
+
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'like', 'tenant.invitation.%')->where('tenant_id', '!=', $this->tenant->id)->count());
     }
 
     public function test_plan_and_module_entitlement_changes_are_recorded(): void
@@ -209,6 +304,29 @@ final class AuditTenantActivityTest extends TestCase
         $data = json_decode((string) $notification->data, true, 64, JSON_THROW_ON_ERROR);
         $this->assertSame('Üdv a FountainTrade-ben', $data['title'] ?? null);
         $this->assertSame('Gamma Store', $data['tenant'] ?? null);
+    }
+
+    private function invitationToken(string $email): string
+    {
+        $mails = Mail::sent(TenantInvitationMail::class, static fn (TenantInvitationMail $mail): bool => $mail->hasTo($email));
+        $mail = $mails->last();
+
+        $this->assertInstanceOf(TenantInvitationMail::class, $mail);
+
+        return basename((string) parse_url($mail->acceptUrl, PHP_URL_PATH));
+    }
+
+    /**
+     * @param  list<string>  $secrets
+     */
+    private function assertAuditLogHoldsNoInvitationSecrets(array $secrets): void
+    {
+        $dump = json_encode(DB::table('core_audit_logs')->get()->all(), JSON_THROW_ON_ERROR);
+
+        foreach ($secrets as $secret) {
+            $this->assertNotSame('', $secret);
+            $this->assertStringNotContainsString($secret, $dump);
+        }
     }
 
     /**

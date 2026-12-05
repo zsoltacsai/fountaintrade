@@ -13,10 +13,11 @@ final readonly class TenantInvitationRevoked
         public int $tenantId,
         public int $revokedBy,
         public CarbonImmutable $occurredAt,
+        public ?string $emailHash = null,
     ) {}
 
     /**
-     * @return array{invitation_id: int, tenant_id: int, revoked_by: int, occurred_at: string}
+     * @return array{invitation_id: int, tenant_id: int, revoked_by: int, occurred_at: string, email_hash?: string}
      */
     public function toAuditContext(): array
     {
@@ -25,6 +26,7 @@ final readonly class TenantInvitationRevoked
             'tenant_id' => $this->tenantId,
             'revoked_by' => $this->revokedBy,
             'occurred_at' => $this->occurredAt->toIso8601String(),
+            ...($this->emailHash === null ? [] : ['email_hash' => $this->emailHash]),
         ];
     }
 }
