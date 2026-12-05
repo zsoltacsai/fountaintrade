@@ -9,7 +9,7 @@ A Claude és a Codex ugyanazt a naplót olvassa és írja. A szabályok forrása
 
 ## Munkamenet elején
 
-1. Olvasd el a gyökér `AGENTS.md`-t, a `docs/handoff-log.md` utolsó bejegyzéseit és az érintett modul `modules/<Modul>/AGENTS.md`-jét.
+1. Olvasd el a gyökér `AGENTS.md`-t, a `docs/handoff-log.md` utolsó bejegyzéseit és az érintett modul `modules/<Modul>/AGENTS.md`-jét, valamint a `docs/modules/<Modul>/details.md` fájlját és a `handoff-log.md` utolsó bejegyzéseit.
 2. Nézd meg, hogy a kért dolog nincs-e már kész (napló, `CHANGELOG.md`, `README.md`, `git log`). A naplóban szereplő javítást ne írd felül.
 3. A terv érintett pontjai: `docs/fountaintrade-plan.md`.
 4. Új ág a friss `origin/main`-ből: `git fetch origin`, majd `git switch -c <ág> origin/main`. Modulmunka ága: `module/<modul>/<feladat>`; más munka: `feat/...`, `fix/...`, `docs/...`, `build/...`.
@@ -17,7 +17,7 @@ A Claude és a Codex ugyanazt a naplót olvassa és írja. A szabályok forrása
 
 ## Átadási napló
 
-Helye: a `docs/handoff-log.md` (a teljes rendszert érintő munka), és ha modult érintett, a modul `AGENTS.md`-jének „Átadási napló” szakasza is. **Újabb bejegyzés legfelülre** (a fájl bevezetője alá). Magyarul. A gyökér `AGENTS.md`-be napló nem kerül: a Codex abból csak 32 KiB-ot olvas (`project_doc_max_bytes`).
+Helye: a `docs/handoff-log.md` (a teljes rendszert érintő munka), és ha modult érintett, a `docs/modules/<Modul>/handoff-log.md` is (a modul `AGENTS.md`-jébe napló nem kerül: lásd `docs/module-docs.md`). **Újabb bejegyzés legfelülre** (a fájl bevezetője alá). Magyarul. A gyökér `AGENTS.md`-be napló nem kerül: a Codex abból csak 32 KiB-ot olvas (`project_doc_max_bytes`).
 
 ```markdown
 ### 2026-11-28, Codex, Catalog: termékváz (3.1)
@@ -32,7 +32,7 @@ Helye: a `docs/handoff-log.md` (a teljes rendszert érintő munka), és ha modul
 - Döntés, eltérés a tervtől, a tulajdonos döntését igénylő kérdés: külön pontban.
 - Titok, token, a `.env` tartalma nem kerül a naplóba (`ft-security`).
 
-Modulmunka végén ezek is frissülnek: a modul `CHANGELOG.md`-je, a modul `AGENTS.md` állapot-, szerződés- és eseményszakasza, és ha a modul verziója vagy állapota változott, a `docs/module-overview.md` („Modul-összesítő”) táblázata.
+Modulmunka végén ezek is frissülnek: a modul `CHANGELOG.md`-je, a modul állapot-, szerződés- és eseményszakasza (`docs/modules/<Modul>/details.md`), és ha a modul verziója vagy állapota változott, a `docs/module-overview.md` („Modul-összesítő”) táblázata.
 
 ## Commit
 

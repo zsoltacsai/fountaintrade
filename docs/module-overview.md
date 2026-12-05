@@ -13,3 +13,5 @@
 | Invoicing.Szamlazz | `fountaintrade/module-invoicing-szamlazz` | 2.0.0 | Agent XML/multipart adapter, műveletkulcsos egyeztetés és PDF-lekérés; issue/MODIFY/STORNO fail-closed, amíg a DTO-szerződés hiányos | Invoicing ügynök |
 | Purchasing | `fountaintrade/module-purchasing` | 2.0.0 | beszállítói törzs és áruátvétel, amely a telephely készletét növeli, szerződés, események, audit; beszerzési rendelés/deviza/értékelés nélkül | Beszerzés ügynök |
 | Reports | `fountaintrade/module-reports` | 2.0.0 | csak olvasható eladási, beszerzési, számlázási és készletriport időszakra, CSV-exporttal; saját tábla nélkül, a modulok szerződésein | Reports ügynök |
+
+A modulok részletes leírása és naplója a `docs/modules/<Modul>/` alatt van (`details.md`, `handoff-log.md`); a modulok `AGENTS.md`-je tömör, mert a Codex az `AGENTS.md`-láncot csak 32 KiB-ig olvassa: [`module-docs.md`](module-docs.md).
