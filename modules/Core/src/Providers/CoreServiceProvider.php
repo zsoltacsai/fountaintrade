@@ -63,6 +63,7 @@ use FountainTrade\Core\Events\TenantInvitationCreated;
 use FountainTrade\Core\Events\TenantInvitationResent;
 use FountainTrade\Core\Events\TenantInvitationRevoked;
 use FountainTrade\Core\Events\TenantModuleEntitlementChanged;
+use FountainTrade\Core\Events\TenantProfileUpdated;
 use FountainTrade\Core\Events\TenantSwitched;
 use FountainTrade\Core\Features\FeatureCatalog;
 use FountainTrade\Core\Features\FeatureFlagService;
@@ -294,6 +295,7 @@ final class CoreServiceProvider extends ServiceProvider
             PlanChanged::class,
             TenantModuleEntitlementChanged::class,
             TenantEntitlementOverridden::class,
+            TenantProfileUpdated::class,
         ], RecordAuditEvent::class);
 
         Event::listen([
