@@ -75,7 +75,7 @@ Ez pontosan azokat a lépéseket futtatja, mint a GitHub Actions workflow (`.git
 
 | Lépés | Parancs | Tartalom |
 |---|---|---|
-| `lint` | `docker compose run --rm --no-deps ci lint` | `composer validate --strict`, `composer install`, Pint (`--test`) |
+| `lint` | `docker compose run --rm --no-deps ci lint` | `composer validate --strict`, `composer install`, Pint (`--test`), `composer audit --locked`, `ft:i18n:check` |
 | `static` | `docker compose run --rm --no-deps ci static` | Larastan (level 7) és a modulhatár-szabályok (phpat, `tests/Architecture/ModuleBoundaries.php`) |
 | `tests` | `docker compose run --rm ci tests` | a teljes PHPUnit-készlet a `mariadb-test` és `rustfs-test` szolgáltatáson |
 | `frontend` | `docker compose run --rm --no-deps ci frontend` | `npm ci`, `npm run build`, `npm run check` (Vite+ lint és formázás), `npm run types:check` (`vue-tsc`) |
