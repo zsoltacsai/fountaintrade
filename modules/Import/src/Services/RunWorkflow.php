@@ -1,0 +1,221 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Import\Services;
+
+use App\Models\User;
+use FountainTrade\Core\Contracts\Import\ImportTarget;
+use FountainTrade\Import\Jobs\ProcessImportRun;
+use FountainTrade\Import\Models\ImportRun;
+use FountainTrade\Import\Reading\EncodingDetector;
+use FountainTrade\Import\Support\ImportPhase;
+use FountainTrade\Import\Support\ImportRunException;
+use FountainTrade\Import\Support\ImportStatus;
+use Illuminate\Filesystem\FilesystemManager;
+use Illuminate\Support\Facades\Cache;
+
+final readonly class RunWorkflow
+{
+    private const array ENGINE_OPTIONS = [
+        'on_existing' => ['update', 'skip'],
+        'empty_value' => ['ignore', 'clear'],
+        'error_policy' => ['skip_invalid', 'require_clean'],
+    ];
+
+    public function __construct(
+        private ColumnMapper $mapper,
+        private ImportAudit $audit,
+        private FilesystemManager $storage,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $mapping
+     * @param  array<string, mixed>  $options
+     */
+    public function saveMapping(ImportRun $run, ImportTarget $target, array $mapping, array $options, string $encoding, string $delimiter, int $headerRow, int $columnCount): ImportRun
+    {
+        if (! $run->status->isEditable() || ! $run->hasFile()) {
+            throw new ImportRunException('run_not_editable', 409);
+        }
+
+        if (! in_array($encoding, EncodingDetector::SUPPORTED, true) || ! in_array($delimiter, [';', ',', "\t"], true)) {
+            throw new ImportRunException('invalid_option');
+        }
+
+        $clean = $this->mapper->validate($target->fields(), $mapping, $columnCount);
+        $resolved = $this->options($target, $options);
+
+        $run->forceFill([
+            'mapping' => $clean,
+            'options' => $resolved,
+            'encoding' => $encoding,
+            'delimiter' => $delimiter,
+            'header_row' => $headerRow,
+            'mapping_hash' => $this->mapper->hash($clean, $resolved, $encoding, $delimiter, $headerRow),
+            'validated_hash' => null,
+            'status' => ImportStatus::Mapped,
+            'failure_code' => null,
+            'file_issues' => null,
+        ])->save();
+
+        return $run;
+    }
+
+    public function queueValidation(ImportRun $run): void
+    {
+        if (! $run->status->isEditable() || $run->mapping === null || ! $run->hasFile()) {
+            throw new ImportRunException('run_not_ready', 409);
+        }
+
+        $this->transition($run, [$run->status], ImportStatus::Validating, ImportPhase::Validate);
+        ProcessImportRun::dispatch($run->tenant_id, $run->id, ImportPhase::Validate->value);
+    }
+
+    public function queueDryRun(ImportRun $run): void
+    {
+        $this->assertValidated($run);
+        $this->transition($run, [ImportStatus::Validated, ImportStatus::DryRunDone], ImportStatus::DryRunning, ImportPhase::DryRun);
+        ProcessImportRun::dispatch($run->tenant_id, $run->id, ImportPhase::DryRun->value);
+    }
+
+    public function start(ImportRun $run, User $user): void
+    {
+        $this->assertValidated($run);
+
+        if (($run->options['error_policy'] ?? 'skip_invalid') === 'require_clean' && $run->rows_failed > 0) {
+            throw new ImportRunException('errors_present');
+        }
+
+        $lock = Cache::lock('tenant:'.$run->tenant_id.':import:'.$run->target, 30);
+
+        if (! $lock->get()) {
+            throw new ImportRunException('run_in_progress', 409);
+        }
+
+        try {
+            $busy = ImportRun::query()
+                ->where('target', $run->target)
+                ->whereKeyNot($run->id)
+                ->whereIn('status', array_map(static fn (ImportStatus $status): string => $status->value, array_filter(ImportStatus::cases(), static fn (ImportStatus $status): bool => $status->isActive())))
+                ->exists();
+
+            if ($busy) {
+                throw new ImportRunException('run_in_progress', 409);
+            }
+
+            $this->transition($run, [ImportStatus::Validated, ImportStatus::DryRunDone], ImportStatus::Queued, ImportPhase::Apply);
+        } finally {
+            $lock->release();
+        }
+
+        $this->audit->record('import.run.started', $run, $user->id, ['rows_total' => $run->rows_total]);
+        ProcessImportRun::dispatch($run->tenant_id, $run->id, ImportPhase::Apply->value);
+    }
+
+    public function cancel(ImportRun $run): void
+    {
+        if (! in_array($run->status, [ImportStatus::Queued, ImportStatus::Running], true)) {
+            throw new ImportRunException('not_cancellable', 409);
+        }
+
+        $run->forceFill(['cancel_requested_at' => now()])->save();
+    }
+
+    public function resume(ImportRun $run): void
+    {
+        $resumable = ($run->status === ImportStatus::Failed || $run->isStalled()) && $run->phase === ImportPhase::Apply && $run->hasFile();
+
+        if (! $resumable) {
+            throw new ImportRunException('not_resumable', 409);
+        }
+
+        $run->forceFill([
+            'status' => ImportStatus::Queued,
+            'failure_code' => null,
+            'finished_at' => null,
+            'cancel_requested_at' => null,
+            'heartbeat_at' => now(),
+        ])->save();
+
+        ProcessImportRun::dispatch($run->tenant_id, $run->id, ImportPhase::Apply->value);
+    }
+
+    public function deleteFile(ImportRun $run, User $user): void
+    {
+        if ($run->status->isActive()) {
+            throw new ImportRunException('run_in_progress', 409);
+        }
+
+        if ($run->source_path !== null) {
+            $this->storage->disk((string) config('import.disk', 's3'))->delete($run->source_path);
+        }
+
+        $run->forceFill([
+            'source_path' => null,
+            'file_deleted_at' => now(),
+            'status' => $run->status->isFinished() ? $run->status : ImportStatus::Expired,
+        ])->save();
+
+        $this->audit->record('import.file.deleted', $run, $user->id, ['reason' => 'manual']);
+    }
+
+    private function assertValidated(ImportRun $run): void
+    {
+        if (! $run->status->canStart() || $run->mapping_hash === null || $run->validated_hash !== $run->mapping_hash || ! $run->hasFile()) {
+            throw new ImportRunException('revalidate_required', 409);
+        }
+    }
+
+    /**
+     * @param  list<ImportStatus>  $from
+     */
+    private function transition(ImportRun $run, array $from, ImportStatus $to, ImportPhase $phase): void
+    {
+        $changed = ImportRun::query()
+            ->whereKey($run->id)
+            ->whereIn('status', array_map(static fn (ImportStatus $status): string => $status->value, $from))
+            ->update(['status' => $to->value, 'phase' => $phase->value, 'failure_code' => null, 'cancel_requested_at' => null, 'heartbeat_at' => now()]);
+
+        if ($changed !== 1) {
+            throw new ImportRunException('run_in_progress', 409);
+        }
+
+        $run->refresh();
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, string>
+     */
+    private function options(ImportTarget $target, array $input): array
+    {
+        $allowed = self::ENGINE_OPTIONS;
+
+        foreach ($target->options() as $option) {
+            $allowed[$option->key] = $option->values;
+        }
+
+        $resolved = [];
+
+        foreach ($allowed as $key => $values) {
+            $default = $key === 'on_existing' ? 'update' : ($key === 'empty_value' ? 'ignore' : ($key === 'error_policy' ? 'skip_invalid' : ''));
+
+            foreach ($target->options() as $option) {
+                if ($option->key === $key) {
+                    $default = $option->default;
+                }
+            }
+
+            $value = $input[$key] ?? $default;
+
+            if (! is_string($value) || ! in_array($value, $values, true)) {
+                throw new ImportRunException('invalid_option');
+            }
+
+            $resolved[$key] = $value;
+        }
+
+        return $resolved;
+    }
+}

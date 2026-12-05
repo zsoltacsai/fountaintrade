@@ -1,0 +1,29 @@
+{
+    "name": "import",
+    "version": "2.0.0",
+    "description": "Generic data import engine: upload, column mapping, preview, dry run, queued import and error report.",
+    "requires": {
+        "core": "^2.0"
+    },
+    "provides": [],
+    "permissions": {
+        "import.view": {
+            "description": "List the import runs and open their status.",
+            "roles": ["manager"]
+        },
+        "import.run": {
+            "description": "Upload files, map columns, preview, dry run, start and cancel imports and download the error report.",
+            "roles": ["manager"]
+        }
+    },
+    "plans": [],
+    "features": {
+        "import.customers": {
+            "description": "Customer import from CSV files and the import pages.",
+            "since": "2.0.0"
+        }
+    },
+    "providers": [
+        "FountainTrade\\Import\\Providers\\ImportServiceProvider"
+    ]
+}

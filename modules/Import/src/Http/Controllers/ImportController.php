@@ -1,0 +1,416 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Import\Http\Controllers;
+
+use App\Models\User;
+use FountainTrade\Core\Contracts\Import\ImportField;
+use FountainTrade\Core\Contracts\Import\ImportOption;
+use FountainTrade\Core\Contracts\Import\ImportTarget;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Import\Http\Requests\StoreImportRunRequest;
+use FountainTrade\Import\Http\Requests\UpdateImportMappingRequest;
+use FountainTrade\Import\Models\ImportRun;
+use FountainTrade\Import\Models\ImportRunRow;
+use FountainTrade\Import\Services\ColumnMapper;
+use FountainTrade\Import\Services\ErrorReport;
+use FountainTrade\Import\Services\ImportUploader;
+use FountainTrade\Import\Services\PreviewReader;
+use FountainTrade\Import\Services\RunWorkflow;
+use FountainTrade\Import\Services\TargetAccess;
+use FountainTrade\Import\Services\TargetRegistry;
+use FountainTrade\Import\Support\ImportPhase;
+use FountainTrade\Import\Support\ImportRunException;
+use FountainTrade\Import\Support\ImportStatus;
+use FountainTrade\Import\Support\IssueMessages;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
+final readonly class ImportController
+{
+    private const array DELIMITERS = ['semicolon' => ';', 'comma' => ',', 'tab' => "\t"];
+
+    public function __construct(
+        private TargetAccess $access,
+        private TargetRegistry $registry,
+        private ImportUploader $uploader,
+        private PreviewReader $previews,
+        private ColumnMapper $mapper,
+        private RunWorkflow $workflow,
+        private ErrorReport $report,
+        private TenantContext $tenants,
+    ) {}
+
+    public function index(Request $request): InertiaResponse|JsonResponse
+    {
+        Gate::authorize('import.view');
+
+        $user = $this->user($request);
+        $targets = array_map(fn (ImportTarget $target): array => [
+            'key' => $target->key(),
+            'label' => $this->targetLabel($target),
+            'fields' => array_map(fn (ImportField $field): array => ['key' => $field->key, 'label' => __($field->labelKey), 'required' => $field->required, 'is_key' => $field->isKey], $target->fields()),
+        ], $this->access->visibleTo($user));
+
+        $runs = ImportRun::query()->orderByDesc('id')->limit(50)->get()
+            ->map(fn (ImportRun $run): array => $this->summary($run))
+            ->values()
+            ->all();
+
+        $data = ['runs' => $runs, 'targets' => $targets, 'limits' => $this->limits()];
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json($data);
+        }
+
+        return Inertia::render('import/Index', [...$data, 'canRun' => Gate::allows('import.run')]);
+    }
+
+    public function store(StoreImportRunRequest $request): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('import.run');
+
+        $user = $this->user($request);
+        $target = $this->access->authorize((string) $request->input('target'), $user);
+        $file = $request->file('file');
+
+        if ($file === null || ! $file->isValid()) {
+            throw ValidationException::withMessages(['file' => [$this->message('upload_failed')]]);
+        }
+
+        try {
+            $run = $this->uploader->store($file, $target, $user, $this->tenantId());
+        } catch (ImportRunException $exception) {
+            throw $this->invalid($exception, 'file');
+        }
+
+        $previous = $this->previousRun($run);
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json(['run' => $this->summary($run), 'previous_run' => $previous], 201);
+        }
+
+        return redirect()->route('import.runs.show', ['run' => $run->id]);
+    }
+
+    public function show(Request $request, ImportRun $run): InertiaResponse|JsonResponse
+    {
+        Gate::authorize('import.view');
+
+        $target = $this->registry->find($run->target) ?? throw new HttpException(404);
+        $manage = Gate::allows('import.run') && $this->canManage($target, $this->user($request));
+
+        $data = [
+            'run' => [...$this->summary($run), 'mapping' => $run->mapping, 'options' => $run->options, 'encoding' => $run->encoding, 'delimiter' => $run->delimiter, 'header_row' => $run->header_row, 'file_issues' => $run->file_issues, 'validated' => $run->validated_hash !== null && $run->validated_hash === $run->mapping_hash],
+            'previous_run' => $this->previousRun($run),
+            'fields' => array_map(fn (ImportField $field): array => ['key' => $field->key, 'label' => __($field->labelKey), 'required' => $field->required, 'is_key' => $field->isKey], $target->fields()),
+            'target_options' => array_map(fn (ImportOption $option): array => [
+                'key' => $option->key,
+                'label' => __($option->labelKey),
+                'help' => $option->helpKey === null ? null : __($option->helpKey),
+                'values' => array_map(static fn (string $value): array => ['value' => $value, 'label' => __($option->valueLabelKeys[$value] ?? $value)], $option->values),
+                'default' => $option->default,
+            ], $target->options()),
+            'problems' => $this->problems($request, $run, $target),
+            'can' => ['manage' => $manage],
+        ];
+
+        if ($manage && $run->status->isEditable() && $run->hasFile()) {
+            $delimiter = self::DELIMITERS[(string) $request->query('delimiter')] ?? null;
+            $headerRow = $request->query('header_row');
+            $preview = $this->previews->read($run, is_string($request->query('encoding')) ? $request->query('encoding') : null, $delimiter, is_numeric($headerRow) ? (int) $headerRow : null);
+            $data['preview'] = $preview;
+            $data['suggested_mapping'] = $run->mapping ?? $this->mapper->suggest($target->fields(), $preview['headers']);
+        }
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json($data);
+        }
+
+        return Inertia::render('import/Run', $data);
+    }
+
+    public function updateMapping(UpdateImportMappingRequest $request, ImportRun $run): RedirectResponse|JsonResponse
+    {
+        $target = $this->authorizeManage($request, $run);
+
+        $delimiter = self::DELIMITERS[(string) $request->input('delimiter', 'semicolon')] ?? ';';
+        $headerRow = (int) $request->input('header_row', $run->header_row);
+        $encoding = (string) ($request->input('encoding') ?: ($run->encoding ?? 'UTF-8'));
+        $preview = $this->previews->read($run, $encoding, $delimiter, $headerRow);
+
+        try {
+            if ($preview['error'] !== null) {
+                throw new ImportRunException($preview['error']);
+            }
+
+            /** @var array<string, mixed> $mapping */
+            $mapping = (array) $request->input('mapping', []);
+            /** @var array<string, mixed> $options */
+            $options = (array) $request->input('options', []);
+
+            $this->workflow->saveMapping($run, $target, $mapping, $options, $encoding, $delimiter, $headerRow, $preview['columns']);
+        } catch (ImportRunException $exception) {
+            throw $this->invalid($exception, 'mapping');
+        }
+
+        return $this->done($request, $run);
+    }
+
+    public function validateRun(Request $request, ImportRun $run): RedirectResponse|JsonResponse
+    {
+        $this->authorizeManage($request, $run);
+
+        return $this->perform($request, $run, fn () => $this->workflow->queueValidation($run));
+    }
+
+    public function dryRun(Request $request, ImportRun $run): RedirectResponse|JsonResponse
+    {
+        $this->authorizeManage($request, $run);
+
+        return $this->perform($request, $run, fn () => $this->workflow->queueDryRun($run));
+    }
+
+    public function start(Request $request, ImportRun $run): RedirectResponse|JsonResponse
+    {
+        $this->authorizeManage($request, $run);
+
+        return $this->perform($request, $run, fn () => $this->workflow->start($run, $this->user($request)));
+    }
+
+    public function cancel(Request $request, ImportRun $run): RedirectResponse|JsonResponse
+    {
+        $this->authorizeManage($request, $run);
+
+        return $this->perform($request, $run, fn () => $this->workflow->cancel($run));
+    }
+
+    public function resume(Request $request, ImportRun $run): RedirectResponse|JsonResponse
+    {
+        $this->authorizeManage($request, $run);
+
+        return $this->perform($request, $run, fn () => $this->workflow->resume($run));
+    }
+
+    public function destroyFile(Request $request, ImportRun $run): RedirectResponse|JsonResponse
+    {
+        $this->authorizeManage($request, $run);
+
+        return $this->perform($request, $run, fn () => $this->workflow->deleteFile($run, $this->user($request)));
+    }
+
+    public function errors(Request $request, ImportRun $run): StreamedResponse
+    {
+        $target = $this->authorizeManage($request, $run);
+
+        return $this->report->stream($run, $target);
+    }
+
+    public function sample(Request $request, string $target): StreamedResponse
+    {
+        Gate::authorize('import.run');
+
+        $resolved = $this->access->authorize($target, $this->user($request));
+        $header = array_map(static fn (ImportField $field): string => (string) __($field->labelKey), $resolved->fields());
+
+        return response()->streamDownload(static function () use ($header): void {
+            $out = fopen('php://output', 'wb');
+
+            if ($out === false) {
+                return;
+            }
+
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, $header, ';', '"', '');
+            fclose($out);
+        }, 'import-'.$resolved->key().'-sample.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function authorizeManage(Request $request, ImportRun $run): ImportTarget
+    {
+        Gate::authorize('import.run');
+
+        return $this->access->authorize($run->target, $this->user($request));
+    }
+
+    private function canManage(ImportTarget $target, User $user): bool
+    {
+        try {
+            $this->access->authorize($target->key(), $user);
+
+            return true;
+        } catch (HttpException) {
+            return false;
+        }
+    }
+
+    private function perform(Request $request, ImportRun $run, callable $action): RedirectResponse|JsonResponse
+    {
+        try {
+            $action();
+        } catch (ImportRunException $exception) {
+            throw $this->invalid($exception, 'import');
+        }
+
+        return $this->done($request, $run);
+    }
+
+    private function done(Request $request, ImportRun $run): RedirectResponse|JsonResponse
+    {
+        $run->refresh();
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json(['run' => $this->summary($run)]);
+        }
+
+        return redirect()->route('import.runs.show', ['run' => $run->id]);
+    }
+
+    private function invalid(ImportRunException $exception, string $field): ValidationException
+    {
+        if ($exception->codeName === 'storage_unavailable') {
+            throw new HttpException(503);
+        }
+
+        return ValidationException::withMessages([$field => [$this->message($exception->codeName)]])->status(422);
+    }
+
+    private function targetLabel(ImportTarget $target): string
+    {
+        return (string) __($target->module().'::import.target');
+    }
+
+    private function targetLabelFor(string $key): string
+    {
+        $target = $this->registry->find($key);
+
+        return $target === null ? $key : $this->targetLabel($target);
+    }
+
+    private function message(string $code): string
+    {
+        return (string) __('import::issues.'.$code);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function summary(ImportRun $run): array
+    {
+        return [
+            'id' => $run->id,
+            'target' => $run->target,
+            'target_label' => $this->targetLabelFor($run->target),
+            'status' => $run->status->value,
+            'phase' => $run->phase?->value,
+            'original_name' => $run->original_name,
+            'source_size' => $run->source_size,
+            'rows' => [
+                'total' => $run->rows_total,
+                'current' => $run->current_row,
+                'created' => $run->rows_created,
+                'updated' => $run->rows_updated,
+                'unchanged' => $run->rows_unchanged,
+                'skipped' => $run->rows_skipped,
+                'failed' => $run->rows_failed,
+                'warning' => $run->rows_warning,
+            ],
+            'failure_code' => $run->failure_code,
+            'failure_message' => $run->failure_code === null ? null : $this->message($run->failure_code),
+            'file_available' => $run->hasFile(),
+            'stalled' => $run->isStalled(),
+            'created_at' => $run->created_at?->toIso8601String(),
+            'finished_at' => $run->finished_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @return array{id: int, finished_at: string|null}|null
+     */
+    private function previousRun(ImportRun $run): ?array
+    {
+        $previous = ImportRun::query()
+            ->where('target', $run->target)
+            ->where('source_sha256', $run->source_sha256)
+            ->whereKeyNot($run->id)
+            ->whereIn('status', [ImportStatus::Completed->value, ImportStatus::CompletedWithErrors->value])
+            ->orderByDesc('id')
+            ->first();
+
+        return $previous === null ? null : ['id' => $previous->id, 'finished_at' => $previous->finished_at?->toIso8601String()];
+    }
+
+    /**
+     * @return array{data: array<int, array<string, mixed>>, page: int, has_more: bool, filter: string}
+     */
+    private function problems(Request $request, ImportRun $run, ImportTarget $target): array
+    {
+        $filter = in_array($request->query('filter'), ['errors', 'warnings'], true) ? (string) $request->query('filter') : 'all';
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = (int) config('import.problems_per_page', 50);
+
+        $query = ImportRunRow::query()
+            ->where('run_id', $run->id)
+            ->where('phase', ($run->phase ?? ImportPhase::Validate)->value)
+            ->orderBy('row_number');
+
+        match ($filter) {
+            'errors' => $query->where('outcome', 'failed'),
+            'warnings' => $query->where('has_warning', true),
+            default => $query->where(static function ($builder): void {
+                $builder->where('outcome', 'failed')->orWhere('has_warning', true);
+            }),
+        };
+
+        $rows = $query->offset(($page - 1) * $perPage)->limit($perPage + 1)->get();
+
+        return [
+            'data' => $rows->take($perPage)->map(fn (ImportRunRow $row): array => [
+                'row_number' => $row->row_number,
+                'outcome' => $row->outcome,
+                'issues' => array_map(fn (array $issue): array => [
+                    ...$issue,
+                    'message' => IssueMessages::message($issue['code'], $target->module()),
+                ], $row->issues ?? []),
+            ])->values()->all(),
+            'page' => $page,
+            'has_more' => $rows->count() > $perPage,
+            'filter' => $filter,
+        ];
+    }
+
+    /**
+     * @return array{max_file_mb: int, max_rows: int}
+     */
+    private function limits(): array
+    {
+        return [
+            'max_file_mb' => (int) floor((int) config('import.max_file_bytes') / 1048576),
+            'max_rows' => (int) config('import.max_rows'),
+        ];
+    }
+
+    private function tenantId(): int
+    {
+        return (int) ($this->tenants->currentTenantId() ?? 0);
+    }
+
+    private function user(Request $request): User
+    {
+        $user = $request->user();
+
+        if (! $user instanceof User) {
+            throw new HttpException(403);
+        }
+
+        return $user;
+    }
+}
