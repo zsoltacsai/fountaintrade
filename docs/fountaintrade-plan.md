@@ -630,6 +630,7 @@ Nyelvek: induláskor angol és magyar; az első öt országmodulhoz igazodva ezu
 | 8a. Manufacturing | `Manufacturing` modul: termék-típusok használata, BOM, gyártási megrendelés, összeszerelés, komponens-készlet, utánrendelés; a Purchasing-gal együtt | gyártás és összeszerelés 2.0.0-ban |
 | 9. Channels mag, Webshop réteg, WooCommerce, AI | csatlakozó-felület, rendelés-tár, közös webáruház-réteg, WooCommerce kétirányú szinkron, AI modul | teljes paritás |
 | 9a. Shopify, PrestaShop | `Channels.Shopify` (egyedi alkalmazásként, majd App Store), `Channels.PrestaShop` (Webservice API és saját PrestaShop-modul a valós idejű termékszinkronhoz) | három webáruház-motor |
+| 9c. Privát számlázó-API (rejtett, csak saját szolgáltatásokhoz; a Channels nélkül is) | az Invoicing rejtett, nem nyilvános, tokenes belépője (WooCommerce rendelés és a WP CareGrid Stripe fizetése alapján számla); platform adminból kiosztott hozzáférés, 404 jogosulatlan hívónak; a részletes terv: [`private-invoicing-api-design.md`](private-invoicing-api-design.md); a kész API-hoz belső integrációs útmutató is tartozik (a terv 18. pontja: kész, ha egy másik ügynök csak ebből tesztszámlát tud létrehozni) | a saját szolgáltatások számlát kérhetnek, a nyilvános API-tól (14a) függetlenül |
 | 10. Billing alap, adatátvitel, pilot | csomagok, Entitlements a csomagból, kuponok, Barát kódok (a pilot ügyfelek kóddal, fizetés nélkül), `import-v1`, pilot ügyfelek átállítása | 2.0.0 kiadás |
 | 11. Feed-csatornák | Árukereső és Pepita feed | Marketplace csomag első része |
 | 12. API-csatornák | eMAG, Allegro, majd foodora (vendéglátós pilot ügyfél esetén) | teljes Marketplace csomag |
@@ -733,6 +734,8 @@ A Shoprenter és az UNAS a webshop-motorokkal azonos csomagszabályt kap (Üzlet
 
 A termékimport mintájára: ügyféllista (név, cím, adószám, e-mail, telefon, pont, összes költés) és beszállító-törzs importálható CSV, XLS és XLSX fájlból, ugyanazzal az előnézettel, hibalistával és próbaimporttal. Egyeztetés: ügyfélnél e-mail vagy adószám, beszállítónál adószám vagy név. Ha a forrásprogram ügyfélexportja a magyar számlázókból (pl. Számlázz.hu, Billingo) jön, a mintafájl a tulajdonostól érkezik, mint a termékeknél.
 
+Megvalósítási terv (szeletek, szerződés-igények, biztonság, döntések): [`import-module-design.md`](import-module-design.md).
+
 ### Termékadat-import a magyar számlázó- és ügyviteli programokból (Import modul)
 
 Cél (döntve, 2026-11-27): a termékadat-import a legnépszerűbb magyar számlázó- és ügyviteli programokkal legyen kompatibilis. Az 1.x ma két profilt ismer (`src/ImportProfiles.php`): **Axel Pro** és **JutaSoft**; ezek a 2.0-ba változatlan viselkedéssel átkerülnek (a JutaSoft regressziós mintafájllal együtt).
@@ -792,7 +795,7 @@ Források: [OTP: POS-terminál](https://www.otpbank.hu/portal/hu/kartyaelfogadas
 
 ### Hely az ütemtervben
 - Könyvelői hozzáférés és demo bolt: a Core és a Website szakaszban (1–2.), mert a marketinghez és a pilothoz kell.
-- Importprofilok: a 3. szakaszban (Import).
+- Importprofilok: a 3. szakaszban (Import); az Import modul megvalósítási terve: [`import-module-design.md`](import-module-design.md).
 - Digitális nyugta, vevőkijelző, mobil leltár: a 4. és 6. szakaszban (POS, offline kassza).
 - Bármikori adatexport, állapotoldal: a 7–8. szakaszban (üzemeltetés, Backup).
 - Shoprenter, UNAS: a 9a. szakasz után; Google és Meta feed: a 11. szakaszban (feed-csatornák).

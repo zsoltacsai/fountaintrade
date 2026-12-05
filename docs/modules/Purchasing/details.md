@@ -66,5 +66,5 @@ A mátrix a `docs/permissions.md` `## purchasing` szakaszában; a Könyvelő olv
 - Beszállítói elszámolás, tartozás és fizetési ütemezés; a Cash/Invoicing szeletekkel való összekötés.
 - Devizás beszerzés és árfolyam; most a bérlő pénzneme.
 - Készletértékelés (súlyozott átlag, FIFO) és annak követése az áruátvételkor; most csak mennyiség.
-- Beszállító keresése/lapozása, tömeges import; most teljes lista.
+- Beszállító keresése/lapozása, tömeges import; most teljes lista. A tömeges import terve: [`import-module-design.md`](../../import-module-design.md), 6. pont (`SupplierWriter` kivonása, `SupplierImportTarget`, `(tenant_id, tax_number)` index; az I3 szelet, csak az Üzlet csomagtól).
 - A vevő/beszállító törzs közös címtárként való kezelése (jelenleg külön modell).
