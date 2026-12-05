@@ -2,6 +2,12 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
 
+### 2026-12-05, Claude, `Contracts\Import` (Import I1, `feat/import-i1-customers-csv`)
+- Készült: a Core `Contracts\Import` névtér (`ImportTarget`, `ImportField`, `ImportFieldType`, `ImportOption`, `ImportRecord`, `ImportContext`, `ImportPlan`, `ImportResult`, `ImportIssue`, `ImportMode`, `ImportAction`, `ImportOutcome`, `ImportSeverity`); a célmodulok `core.import.targets` taggel regisztrálnak. Kizárólag bővítés, visszafelé kompatibilis; nincs új tábla vagy migráció.
+- Kipróbálva: `ImportContractTest` (értékobjektumok, a regisztrált célpontok szerződés-ellenőrzése); az Import modul tesztjei a szerződésen át.
+- Nincs kipróbálva: a `GitHub CI Gate`; a szerződés több célpontos használata (csak a `customers` van).
+- Következő: D16 (a `CsvCell` Core-ba költöztetése, Architekt).
+
 ### 2026-12-05, Claude, Core UI első szelet: csapattagok, szerepkörök, bérlőprofil és időzóna (`feat/core-members-roles-profile-ui`)
 - Kiindulás: `main` (a #86 utáni állapot). A meglévő szolgáltatásokra és jogosultságokra épül; új tábla és migráció nincs. A meghívó-felület (`core.invitations`) érintetlen, csak egy hivatkozás mutat rá a Csapat oldalról.
 - Készült:

@@ -62,6 +62,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - Előtag: `customers_`.
 - `customers_customers` (`id`, `tenant_id` FK → `tenants` cascade, `name`, `type`, `email` nullable, `phone` nullable, `tax_number` nullable, `country_code` nullable (2), `postal_code` nullable (16), `city` nullable (120), `address_line` nullable, `notes` nullable, `active` alapból igaz, időbélyegek; index: `tenant_id` + `name`, `tenant_id` + `email`).
 - A tábla neve szándékosan `customers_customers`: a modul előtagja `customers_`, az entitás neve `customers`; így a tábla egyértelműen a modulhoz tartozik, és nem ütközik a későbbi `Loyalty`, `POS` vagy `Invoicing` táblákkal.
+- `tax_number_key` (string(32), nullable; index `(tenant_id, tax_number_key)`): az adószám normalizált kulcsa (szóköz, nbsp, kötőjelek nélkül, nagybetűs). A `CustomerWriter` írja minden létrehozáskor és módosításkor; a migráció bővítő, a meglévő sorokat a `BackfillCustomerTaxNumberKey` sorfeladat (`ft:customers:backfill-tax-number-key`, a telepítés expand-lépése) tölti, a kulcs nélkül maradt sorokat az import a `CustomerTaxKeyRepair`-rel bérlőnként, lustán javítja. Az üres string azt jelzi, hogy a sor adószáma kulccsá nem alakítható (kitöltve, de nincs egyezés).
 - Az e-mail nem egyedi: ugyanaz az e-mail cím több vevőnél és több bérlőnél is szerepelhet (pl. közös pénzügyi kontakt). A duplikáció kezelése nyitott feladat.
 
 ## Jogosultsági mátrix
@@ -77,7 +78,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - GDPR export és törlés, valamint annak eldöntése, hogy az audit napló vevőnevet tartalmazó sorai hogyan viszonyulnak a törlési kéréshez.
 - POS/Loyalty integráció (vevő kiválasztása a kasszán, pontok, vásárlási előzmény), ehhez írási szerződés vagy esemény-alapú szinkron.
 - Vevői értesítések (e-mail/SMS sablonok, születésnap, visszahívás) a 8a. szakaszban.
-- Vevőimport (CSV/XLS/XLSX) az Import modulban; ehhez a modulnak írási felület kell (szerződés-igény). Terv: [`import-module-design.md`](../../import-module-design.md), 6. pont (`CustomerWriter` kivonása a `Http\Requests` szabályaiból, `CustomerImportTarget`, `(tenant_id, tax_number)` index, kétértelmű találat kezelése; az I1 szelet, a javasolt első szelet).
+- Vevőimport: a CSV (I1) kész ([`Import`](../Import/details.md)); az XLS/XLSX az I2 szelet. A normalizált kulcs a `tax_number_key` (lásd Táblák); az e-mail-egyezés a kisbetűsített, vágott érték egyenlőségi keresése az `(tenant_id, email)` indexen (a tábla kisbetű-érzéketlen rendezése miatt a tárolt, vegyes kisbetűs értéket is megtalálja); ezt a viselkedést MariaDB-n a teszt még nem igazolja külön, külön `email_key` oszlop csak mérés után indokolt.
 - Cím országonkénti strukturált bontása (utcatípus, házszám) és irányítószám-kereső.
 - Lapozás és nagy adathalmaz: a lista most a bérlő összes vevőjét betölti (a keresés szűkít); a lista és a szerződés `search` az inaktív vevőket is visszaadja, az aktívra szűrés a POS/értesítési szelet igénye.
 - Soft delete és a hivatkozó modulok (eladás, számla) viselkedése; most a törlés végleges.

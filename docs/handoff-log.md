@@ -1,3 +1,15 @@
+### 2026-12-05, Claude, Import modul I1: ügyfél-CSV import (`feat/import-i1-customers-csv`)
+- Kiindulás: `main` (`0b0a74c`); a [`import-module-design.md`](import-module-design.md) szerint, egy PR-ben. Részletes napló: [`modules/Import/handoff-log.md`](modules/Import/handoff-log.md), döntések: [`modules/Import/details.md`](modules/Import/details.md).
+- Készült:
+  - **D20 előfeltétel:** `customers_customers.tax_number_key` + index, bővítő migráció, `Backfill` sorfeladat és `ft:customers:backfill-tax-number-key` (a `deploy.expand_commands` része), lusta bérlőnkénti javítás.
+  - **Core:** `Contracts\Import` (`ImportTarget` és értékobjektumok), szerződéses teszt.
+  - **Customers:** `CustomerWriter`/`CustomerInputNormalizer`/`CustomerRules` (közös az űrlappal), `CustomerImportTarget`, `importRunId` az eseményeken.
+  - **Import:** új modul: feltöltés-biztonság (méret, sor, oszlop, tartalom–kiterjesztés), kódolás- és elválasztófelismerés, hozzárendelés, előnézet, ellenőrzés, próbafuttatás (visszagörgetve, esemény/audit nélkül), szakaszos, folytatható, megszakítható futás, idempotencia, képletsemlegesített hibajelentés, `import.run.*` audit, értesítés, prune; `/app/import` felület hu+en; `import.view`/`import.run`, `import.customers` flag (alapból ki); limiterek.
+- Szerződésváltozás: Core `Contracts\Import` (bővítés); Customers `CustomerCreated`/`CustomerUpdated` új, opcionális záró paramétere; új migráció (bővítő). A meglévő throttle-értékek változatlanok, új limiterek: `import-upload`, `import-start`, `import-process`, `import-download`.
+- Kipróbálva (Docker, helyben): `ci lint` (Pint, `composer validate`, AGENTS-méret 30 087 bájt, i18n), `ci static` (PHPStan + phpat), `vite build`, `vp check`, `vue-tsc` zöld; szűrt PHPUnit (Customer, Import, PermissionMatrix, RateLimit, modul- és architektúratesztek) 372 teszt zöld. A `CI Gate` állapota a PR-en.
+- Nincs kipróbálva: teljes helyi tesztkészlet és `compat`; böngészős végigjátszás; 100 000 soros terhelés; valódi magyar exportfájlok; XLSX/XLS.
+- Következő: `CI Gate`; I2–I5 szeletek.
+
 ### 2026-12-05, Claude, Core UI első szelet: csapattagok, szerepkörök, bérlőprofil és időzóna (`feat/core-members-roles-profile-ui`)
 - Kiindulás: `main` (a #86 utáni állapot). A meglévő szolgáltatásokra és jogosultságokra épül; új tábla és migráció nincs. A meghívó-felület (`core.invitations`) érintetlen, csak egy hivatkozás mutat rá a Csapat oldalról.
 - Készült:
