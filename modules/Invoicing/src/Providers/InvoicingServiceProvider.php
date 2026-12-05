@@ -8,6 +8,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
+use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiAccess;
 use FountainTrade\Invoicing\Events\InvoiceDeleted;
 use FountainTrade\Invoicing\Events\InvoiceDrafted;
 use FountainTrade\Invoicing\Events\InvoiceIssued;
@@ -21,6 +22,9 @@ use FountainTrade\Invoicing\Invoices\EloquentNavTechnicalUserSettingsDirectory;
 use FountainTrade\Invoicing\Listeners\RecordInvoiceAudit;
 use FountainTrade\Invoicing\Listeners\RecordNavCredentialsAudit;
 use FountainTrade\Invoicing\Listeners\RecordProviderSelectionAudit;
+use FountainTrade\Invoicing\PrivateApi\Console\PrunePrivateApiCalls;
+use FountainTrade\Invoicing\PrivateApi\EloquentPrivateApiAccess;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -33,11 +37,13 @@ final class InvoicingServiceProvider extends ServiceProvider
         $this->app->singleton(InvoiceProviderRegistry::class, ConfiguredInvoiceProviderRegistry::class);
         $this->app->scoped(InvoiceProviderSettingsDirectory::class, EloquentInvoiceProviderSettingsDirectory::class);
         $this->app->scoped(NavTechnicalUserSettingsDirectory::class, EloquentNavTechnicalUserSettingsDirectory::class);
+        $this->app->singleton(PrivateApiAccess::class, EloquentPrivateApiAccess::class);
     }
 
     public function boot(): void
     {
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
+        $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/private-api.php');
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
         $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'invoicing');
 
@@ -49,5 +55,10 @@ final class InvoicingServiceProvider extends ServiceProvider
         ], RecordInvoiceAudit::class);
         Event::listen(InvoiceProviderSelected::class, RecordProviderSelectionAudit::class);
         Event::listen(NavTechnicalUserCredentialsChanged::class, RecordNavCredentialsAudit::class);
+
+        $this->commands([PrunePrivateApiCalls::class]);
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            $schedule->command(PrunePrivateApiCalls::NAME)->daily();
+        });
     }
 }
