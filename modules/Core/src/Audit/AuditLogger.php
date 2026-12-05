@@ -6,7 +6,10 @@ namespace FountainTrade\Core\Audit;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
+use FountainTrade\Core\Contracts\Audit\AuditFilter;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
+use FountainTrade\Core\Contracts\Audit\AuditLogReader;
+use FountainTrade\Core\Contracts\Audit\AuditPage;
 use FountainTrade\Core\Contracts\Audit\AuditRecord;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Contracts\Container\Container;
@@ -16,9 +19,13 @@ use JsonException;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
-final readonly class AuditLogger implements AuditLog
+final readonly class AuditLogger implements AuditLog, AuditLogReader
 {
     private const int MAX_LIMIT = 500;
+
+    private const int MAX_PER_PAGE = 100;
+
+    private const int MAX_ACTIONS = 200;
 
     public function __construct(
         private DatabaseManager $database,
@@ -82,6 +89,77 @@ final readonly class AuditLogger implements AuditLog
         }
 
         return $records;
+    }
+
+    public function search(AuditFilter $filter, int $page = 1, int $perPage = 25): AuditPage
+    {
+        $page = max(1, $page);
+        $perPage = max(1, min($perPage, self::MAX_PER_PAGE));
+        $tenantId = $this->currentTenantId();
+
+        if ($tenantId === null) {
+            return new AuditPage([], $page, $perPage, false);
+        }
+
+        $query = $this->database->connection()->table('core_audit_logs')->where('tenant_id', $tenantId);
+
+        if ($filter->action !== null) {
+            $query->where('action', $filter->action);
+        }
+
+        if ($filter->actorId !== null) {
+            $query->where('actor_id', $filter->actorId);
+        }
+
+        if ($filter->from !== null) {
+            $query->where('occurred_at', '>=', $filter->from->utc()->format('Y-m-d H:i:s'));
+        }
+
+        if ($filter->until !== null) {
+            $query->where('occurred_at', '<', $filter->until->utc()->format('Y-m-d H:i:s'));
+        }
+
+        $rows = $query
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->offset(($page - 1) * $perPage)
+            ->limit($perPage + 1)
+            ->get();
+
+        $records = [];
+
+        foreach ($rows as $row) {
+            $record = $this->toRecord($row);
+
+            if ($record instanceof AuditRecord) {
+                $records[] = $record;
+            }
+        }
+
+        $hasMore = count($rows) > $perPage;
+
+        return new AuditPage(array_slice($records, 0, $perPage), $page, $perPage, $hasMore);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function actions(): array
+    {
+        $tenantId = $this->currentTenantId();
+
+        if ($tenantId === null) {
+            return [];
+        }
+
+        return array_values($this->database->connection()->table('core_audit_logs')
+            ->where('tenant_id', $tenantId)
+            ->distinct()
+            ->orderBy('action')
+            ->limit(self::MAX_ACTIONS)
+            ->pluck('action')
+            ->map(static fn (mixed $action): string => (string) $action)
+            ->all());
     }
 
     /**

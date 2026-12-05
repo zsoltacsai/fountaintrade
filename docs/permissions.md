@@ -29,6 +29,7 @@ Szerep-szabályok (nem jogosultságok, a `TenantRoleManager` és a `RoleAssignme
 | `core.invitations.manage` | ✓ | ✓ | – | – | meghívók listája, küldése és visszavonása |
 | `core.roles.view` | ✓ | ✓ | – | – | a rendszer- és az egyedi szerepkörök listája a jogosultságaikkal |
 | `core.roles.manage` | ✓ | – | – | – | egyedi szerepkör létrehozása, módosítása, törlése (létrehozás és módosítás csak a `core.custom-roles` funkciót tartalmazó csomagban: Prémium, Barát) |
+| `core.audit.view` | ✓ | – | – | – | a tevékenységnapló (audit) olvasása: ki, mikor, mit tett a bérlőben; IP-cím, eszköz és személyes adat nélkül; csak a bérlő saját sorai; export nincs |
 | `core.settings.view` | ✓ | ✓ | – | ✓ | a bérlő beállításai és a bérlőprofil (név, nyelv, ország, pénznem, kapcsolattartó, időzóna) |
 | `core.settings.manage` | ✓ | – | – | – | a bérlő beállításainak és a bérlőprofil (kapcsolattartó, számlaértesítő cím, fizetési alapértékek, időzóna) módosítása |
 

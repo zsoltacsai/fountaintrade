@@ -377,7 +377,7 @@ final class AuditTenantActivityTest extends TestCase
         $this->assertSame(TenantWelcomeNotification::class, $notification->type);
 
         $data = json_decode((string) $notification->data, true, 64, JSON_THROW_ON_ERROR);
-        $this->assertSame('Üdv a FountainTrade-ben', $data['title'] ?? null);
+        $this->assertSame('Üdv a Vendolumban', $data['title'] ?? null);
         $this->assertSame('Gamma Store', $data['tenant'] ?? null);
     }
 
