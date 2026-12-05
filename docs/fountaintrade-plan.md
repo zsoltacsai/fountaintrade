@@ -630,6 +630,7 @@ Nyelvek: induláskor angol és magyar; az első öt országmodulhoz igazodva ezu
 | 8a. Manufacturing | `Manufacturing` modul: termék-típusok használata, BOM, gyártási megrendelés, összeszerelés, komponens-készlet, utánrendelés; a Purchasing-gal együtt | gyártás és összeszerelés 2.0.0-ban |
 | 9. Channels mag, Webshop réteg, WooCommerce, AI | csatlakozó-felület, rendelés-tár, közös webáruház-réteg, WooCommerce kétirányú szinkron, AI modul | teljes paritás |
 | 9a. Shopify, PrestaShop | `Channels.Shopify` (egyedi alkalmazásként, majd App Store), `Channels.PrestaShop` (Webservice API és saját PrestaShop-modul a valós idejű termékszinkronhoz) | három webáruház-motor |
+| 9c. Privát számlázó-API (rejtett, csak saját szolgáltatásokhoz; a Channels nélkül is) | az Invoicing rejtett, nem nyilvános, tokenes belépője (WooCommerce rendelés és a WP CareGrid Stripe fizetése alapján számla); platform adminból kiosztott hozzáférés, 404 jogosulatlan hívónak; a részletes terv: [`private-invoicing-api-design.md`](private-invoicing-api-design.md) | a saját szolgáltatások számlát kérhetnek, a nyilvános API-tól (14a) függetlenül |
 | 10. Billing alap, adatátvitel, pilot | csomagok, Entitlements a csomagból, kuponok, Barát kódok (a pilot ügyfelek kóddal, fizetés nélkül), `import-v1`, pilot ügyfelek átállítása | 2.0.0 kiadás |
 | 11. Feed-csatornák | Árukereső és Pepita feed | Marketplace csomag első része |
 | 12. API-csatornák | eMAG, Allegro, majd foodora (vendéglátós pilot ügyfél esetén) | teljes Marketplace csomag |
