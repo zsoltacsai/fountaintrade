@@ -6,6 +6,7 @@ namespace FountainTrade\InvoicingNavIncoming\Http\Controllers;
 
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
+use FountainTrade\Invoicing\Contracts\NavTechnicalUserCredentials;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
 use FountainTrade\InvoicingNavIncoming\Services\NavOnlineInvoiceTokenExchange;
 use Illuminate\Http\RedirectResponse;
@@ -50,7 +51,7 @@ final readonly class NavIncomingSettingsController
         ]);
         $values = [];
 
-        foreach (['login', 'password', 'tax_number', 'signing_key', 'exchange_key'] as $name) {
+        foreach (NavTechnicalUserCredentials::FIELDS as $name) {
             $value = (string) ($validated[$name] ?? '');
 
             if (in_array($name, ['login', 'tax_number'], true)) {

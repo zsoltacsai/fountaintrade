@@ -10,6 +10,8 @@ use SensitiveParameter;
 
 final readonly class NavTechnicalUserCredentials implements JsonSerializable
 {
+    public const array FIELDS = ['login', 'password', 'tax_number', 'signing_key', 'exchange_key'];
+
     /**
      * @param  array<string, string>  $values
      */
@@ -22,7 +24,7 @@ final readonly class NavTechnicalUserCredentials implements JsonSerializable
 
     public function configured(): bool
     {
-        foreach (['login', 'password', 'tax_number', 'signing_key', 'exchange_key'] as $name) {
+        foreach (self::FIELDS as $name) {
             if (($this->values[$name] ?? '') === '') {
                 return false;
             }

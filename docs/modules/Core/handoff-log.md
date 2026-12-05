@@ -2,6 +2,12 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
 
+### 2026-12-05, Claude, meghívó újraküldés és visszavonás naplózása (`feat/audit-invitations-nav-credentials`)
+- Készült: a meglévő audit mechanizmusra (`AuditLog`, `RecordAuditEvent`) kötve: új `Events\TenantInvitationResent` esemény és `tenant.invitation.resent` naplóbejegyzés (a lecserélt meghívók azonosítói + az új azonosító, aktor, bérlő, idő); a `TenantInvitationService::create()` a lecserélt, el nem fogadott meghívók azonosítóit a törlés előtt összegyűjti, és csak akkor ad ki `Resent` eseményt, ha volt lecserélt. A `Created`/`Resent`/`Revoked` kontextus `email_hash`-t (SHA-256) kapott; a token és a nyers e-mail nem kerül a naplóba. A létrehozás és a visszavonás eseménye már korábban is naplózódott, de a visszavonás auditsorára nem volt teszt. QA-javítás: az események a levélküldés előtt mennek ki (a meglévő viselkedés egyébként nem változik: a levélhiba továbbra is kivételként jelenik meg), így a már létrejött meghívó akkor is naplózódik, ha a levél nem megy el.
+- Szerződésváltozás: új közös esemény `Events\TenantInvitationResent`; `TenantInvitationCreated` és `TenantInvitationRevoked` opcionális, utolsó `emailHash` paramétert kapott (visszafelé kompatibilis); `TenantInvitation::hashEmail()`. Nincs új tábla, migráció vagy beállításkulcs.
+- Kipróbálva: `AuditTenantActivityTest` (újraküldés, visszavonás, bérlői elkülönítés, token és e-mail nincs a naplótáblában és a log fájlban sem, levélhiba esetén is van `created` sor), `TenantInvitationTest`.
+- Nincs kipróbálva: böngészőben nem; audit-olvasó felület nincs (a napló írása kész).
+
 ### 2026-12-02, Codex, VAT treatment katalógus
 - Készült: VatTreatment, expand migráció ismert kódok backfilljével, explicit ország+kód seeder mapping és unknown kód teszt.
 - Kipróbálva: git diff --check sikeres; migrációs PHPUnit teszt még nem futott.
@@ -14,8 +20,8 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 ### 2026-12-05, Claude, meghívólista állapota és hibaoldalak (`fix/error-pages-and-ui-polish`)
 - Készült: a `TenantInvitationController::serializeInvitation` `status` mezőt ad (`accepted` / `expired` / `pending`), a `Invitations.vue` állapotjelvényt, dátumsort (`core::invitations.dates.*`) és üres állapotot (`core::invitations.empty.*`) mutat, en/hu. A lejárt vagy felhasznált meghívó (410) és a rossz fiókkal elfogadott meghívó (403) az `app/` rétegbeli közös hibaoldalt kapja (`ErrorPage`, `RenderClientErrors`, `resources/views/errors/page.blade.php`); debug módban sem a Symfony oldal jön (~1 MB), hanem a rövid, fordított oldal. A `ft-feature-flags` skill leírja, hogy a `ft:flag:enable|disable` hatókör (`--platform`, `--tenant`, `--user`) nélkül hibával áll le.
 - Kipróbálva: `TenantInvitationTest` (állapot JSON-ban és Inertiában, üres lista, szövegek mindkét nyelven, 410 debug módban <20 KB és nem szivárog, 403 oldal); böngészőben (390 px) a lista három állapota és a magyar 410 oldal.
-- Nincs kezelve: a meghívó visszavonása és újraküldése audit nélkül marad (az azonos címre újraküldött meghívó csendben lecseréli a régit); külön döntés.
-- Következő: a visszavonás/újraküldés auditja.
+- A meghívó visszavonásának és újraküldésének auditja: lásd a 2026-12-05 meghívó-audit bejegyzést.
+- Következő: a visszavonás/újraküldés auditja (kész, lásd a 2026-12-05 meghívó-audit bejegyzést).
 
 ### 2026-12-01, Codex, Invoicing eladói profil-szerződés
 - Készült: `TenantInvoiceProfileDirectory::current()` és `TenantInvoiceProfile`; csak aktív bérlő kontextusban olvas, a számlázási profiladatokat adja át, kapcsolattartói személyes adat nélkül.

@@ -14,10 +14,11 @@ final readonly class TenantInvitationCreated
         public ?int $invitedBy,
         public string $role,
         public CarbonImmutable $occurredAt,
+        public ?string $emailHash = null,
     ) {}
 
     /**
-     * @return array{invitation_id: int, tenant_id: int, invited_by: int|null, role: string, occurred_at: string}
+     * @return array{invitation_id: int, tenant_id: int, invited_by: int|null, role: string, occurred_at: string, email_hash?: string}
      */
     public function toAuditContext(): array
     {
@@ -27,6 +28,7 @@ final readonly class TenantInvitationCreated
             'invited_by' => $this->invitedBy,
             'role' => $this->role,
             'occurred_at' => $this->occurredAt->toIso8601String(),
+            ...($this->emailHash === null ? [] : ['email_hash' => $this->emailHash]),
         ];
     }
 }

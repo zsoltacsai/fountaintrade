@@ -46,11 +46,13 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - `InvoiceDrafted`, `InvoiceUpdated`, `InvoiceDeleted` (`tenantId`, `invoiceId`, vevőnév, pénznem/összegek, `actorId`, `occurredAt`, `toAuditContext()`), a legfelső tranzakció commitja után.
 - `InvoiceProviderSelected` (`tenantId`, `providerCode`, `actorId`, `occurredAt`, `toAuditContext()`); a `RecordProviderSelectionAudit` csak a provider-kódot naplózza.
+- `NavTechnicalUserCredentialsChanged` (`tenantId`, `actorId`, `set`, `changed`, `removed`: mezőnevek listái, `occurredAt`, `toAuditContext()`): a `NavTechnicalUserSettingsDirectory::save()` adja ki, ha legalább egy mező változott; érték, hash vagy részlet nem része. A mezők körét a `NavTechnicalUserCredentials::FIELDS` állandó adja (ezt használja a `configured()`, az audit és a NAV Incoming űrlap is); az állandón kívüli kulcs nem kerül az auditba.
 - `Invoices\RecordInvoiceProviderResult::record()` az async provider-feladatok tenant-scope-olt eredménykapuja; csak a műveletkulccsal egyező bizonytalan számlát zárhat le, az `InvoiceIssued` eseményt egyszer küldi ki.
 
 ## Figyelt események
 
 - A saját négy eseményét a `RecordInvoiceAudit` naplózza (`invoicing.invoice.drafted` / `.updated` / `.deleted` / `.issued`, subject `invoicing_invoice`).
+- `NavTechnicalUserCredentialsChanged` → `RecordNavCredentialsAudit` (`invoicing.nav_credentials.changed`, subject `nav_technical_user`, a bérlő azonosítójával): csak a mezők neve szerepel `set` / `changed` / `removed` bontásban.
 
 ## Táblák
 

@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A meghívó újraküldése (azonos címre újabb meghívó, a régi lecserélődik) és visszavonása auditált: új `TenantInvitationResent` esemény és `tenant.invitation.resent` naplóbejegyzés; a meghívó-bejegyzések (`created`, `resent`, `revoked`) `email_hash`-t (SHA-256) kapnak, token és nyers e-mail nélkül.
 - A meghívólista minden meghívóhoz állapotot ad (`pending`, `expired`, `accepted`; en/hu felirat és dátum) és üres állapotot mutat; a `TenantInvitationController` a `status` mezőt is visszaadja.
 - A lejárt vagy felhasznált meghívó (410) és a rossz fiókkal elfogadott meghívó (403) a közös, fordított, Vendolum arculatú hibaoldalt kapja a Symfony hibaoldal helyett (`app/Exceptions/ErrorPage`, `RenderClientErrors`; leírás: `ft-security` skill).
 

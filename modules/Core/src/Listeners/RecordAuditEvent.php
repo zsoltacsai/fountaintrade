@@ -15,6 +15,7 @@ use FountainTrade\Core\Events\TenantCreated;
 use FountainTrade\Core\Events\TenantEntitlementOverridden;
 use FountainTrade\Core\Events\TenantInvitationAccepted;
 use FountainTrade\Core\Events\TenantInvitationCreated;
+use FountainTrade\Core\Events\TenantInvitationResent;
 use FountainTrade\Core\Events\TenantInvitationRevoked;
 use FountainTrade\Core\Events\TenantModuleEntitlementChanged;
 use FountainTrade\Core\Events\TenantSwitched;
@@ -60,6 +61,15 @@ final readonly class RecordAuditEvent
                 action: 'tenant.invitation.created',
                 tenantId: $event->tenantId,
                 actorId: $event->invitedBy,
+                subjectType: 'tenant_invitation',
+                subjectId: $event->invitationId,
+                context: $event->toAuditContext(),
+                occurredAt: $event->occurredAt,
+            ),
+            $event instanceof TenantInvitationResent => new AuditEntry(
+                action: 'tenant.invitation.resent',
+                tenantId: $event->tenantId,
+                actorId: $event->resentBy,
                 subjectType: 'tenant_invitation',
                 subjectId: $event->invitationId,
                 context: $event->toAuditContext(),

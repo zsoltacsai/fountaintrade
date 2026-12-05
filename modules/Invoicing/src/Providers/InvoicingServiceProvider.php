@@ -13,11 +13,13 @@ use FountainTrade\Invoicing\Events\InvoiceDrafted;
 use FountainTrade\Invoicing\Events\InvoiceIssued;
 use FountainTrade\Invoicing\Events\InvoiceProviderSelected;
 use FountainTrade\Invoicing\Events\InvoiceUpdated;
+use FountainTrade\Invoicing\Events\NavTechnicalUserCredentialsChanged;
 use FountainTrade\Invoicing\Invoices\ConfiguredInvoiceProviderRegistry;
 use FountainTrade\Invoicing\Invoices\EloquentInvoiceDirectory;
 use FountainTrade\Invoicing\Invoices\EloquentInvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Invoices\EloquentNavTechnicalUserSettingsDirectory;
 use FountainTrade\Invoicing\Listeners\RecordInvoiceAudit;
+use FountainTrade\Invoicing\Listeners\RecordNavCredentialsAudit;
 use FountainTrade\Invoicing\Listeners\RecordProviderSelectionAudit;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -46,5 +48,6 @@ final class InvoicingServiceProvider extends ServiceProvider
             InvoiceDeleted::class,
         ], RecordInvoiceAudit::class);
         Event::listen(InvoiceProviderSelected::class, RecordProviderSelectionAudit::class);
+        Event::listen(NavTechnicalUserCredentialsChanged::class, RecordNavCredentialsAudit::class);
     }
 }

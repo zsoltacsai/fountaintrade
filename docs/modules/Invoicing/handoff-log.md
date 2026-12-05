@@ -2,6 +2,12 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Invoicing/AGENTS.md`](../../../modules/Invoicing/AGENTS.md). A részletek: [`details.md`](details.md).
 
+### 2026-12-05, Claude, NAV hitelesítő mentési audit (`feat/audit-invitations-nav-credentials`)
+- Készült: az `EloquentNavTechnicalUserSettingsDirectory::save()` a mentés előtti és utáni értékeket összeveti, és ha változott, `NavTechnicalUserCredentialsChanged` eseményt ad ki (`login`, `password`, `tax_number`, `signing_key`, `exchange_key` mezőnevekkel `set` / `changed` / `removed` bontásban); a `RecordNavCredentialsAudit` hallgató `invoicing.nav_credentials.changed` audit sort ír (bérlő, aktor, idő). A mentési pont a hitelesítőadat-tár; a mentés egyetlen útja ma a NAV Incoming beállítási űrlap (`InvoicingNavIncoming`, az Invoicing tárán át), ezért minden mentés fedett. A ReceiptData csak olvassa a hitelesítő adatokat (NAV hívásokhoz), nem ment. Érték, hash vagy utolsó karakterek nincsenek a bejegyzésben. A mezők körét a `NavTechnicalUserCredentials::FIELDS` állandó adja, ezt használja a `configured()`, az audit és az űrlap is.
+- Szerződésváltozás: az `Invoicing\Events` új eseménye; a `NavTechnicalUserCredentials` új `FIELDS` állandója (bővítő); a `NavTechnicalUserSettingsDirectory` aláírása nem változott. Nincs új tábla vagy migráció.
+- Kipróbálva: `NavTechnicalUserCredentialsAuditTest` (első mentés, csak a módosult mező, változatlan mentés nem naplózódik, üres érték `removed`, az állandón kívüli kulcs nincs az auditban, aktor nélküli mentés, bérlői elkülönítés, hibás audit nem töri a mentést és nem szivárog a naplóba), `NavIncomingSettingsTest` (HTTP mentés).
+- Nincs kipróbálva: NAV hívás nem történt; a törlés művelet nem létezik, ezért csak az üres értékre állítás (`removed`) tesztelt.
+
 ### 2026-12-03, Codex, NAV hitelesítőadat-megosztás és HU eNyugta
 - Készült: az Invoicing titkos, bérlői NAV technikai hozzáférését a NAV Incoming és külön `ReceiptData` modul használja; az Invoicing oldal csak HU bérlőnek mutatja a beállítási hivatkozásokat. Az eNyugta külön mérföldkő, nem a NAV Online Számla része.
 - Kipróbálva: ebben a szakaszban automatikus kódellenőrzés és PHPUnit még nincs; külső NAV-hívás nem történt.

@@ -48,7 +48,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 ## Kiadott események
 
 - `Events\FeatureFlagChanged` (flag, hatókör, előző és új érték, `actor`, `source`, `reason`, időpont); minden flag-változáskor. Az 1.9 audit napló erre köt rá.
-- `Events\TenantInvitationCreated` (`invitationId`, `tenantId`, `invitedBy`, `role`, `occurredAt`, `toAuditContext()`), `Events\TenantInvitationAccepted` (`invitationId`, `tenantId`, `userId`, `role`, `occurredAt`, `toAuditContext()`), `Events\TenantInvitationRevoked` (`invitationId`, `tenantId`, `revokedBy`, `occurredAt`, `toAuditContext()`).
+- `Events\TenantInvitationCreated` (`invitationId`, `tenantId`, `invitedBy`, `role`, `occurredAt`, `toAuditContext()`), `Events\TenantInvitationAccepted` (`invitationId`, `tenantId`, `userId`, `role`, `occurredAt`, `toAuditContext()`), `Events\TenantInvitationRevoked` (`invitationId`, `tenantId`, `revokedBy`, `occurredAt`, `emailHash?`, `toAuditContext()`), `Events\TenantInvitationResent` (`invitationId`, `replacedInvitationIds`, `tenantId`, `resentBy`, `role`, `emailHash`, `occurredAt`, `toAuditContext()`); a `TenantInvitationCreated` is kapott opcionális `emailHash`-t. Az `emailHash` a kisbetűsített cím SHA-256 értéke (`TenantInvitation::hashEmail()`). A `TenantInvitationService::create()` az eseményeket a levélküldés előtt adja ki, ezért a meghívó akkor is naplózódik, ha a levél nem megy el.
 - `Events\RoleAssigned`, `Events\RoleRevoked` (1.3; `tenantId`, `userId`, `role`, `systemRole`, `actorId`, `occurredAt`, `toAuditContext()`): kiosztás, szerepcsere, eltávolítás, tulajdonosátadás, meghívó-elfogadás. Az 1.9 audit napló erre köt rá.
 - `Events\TenantSwitched` (1.4; `tenantId`, `userId`, `previousTenantId`, `automatic`, `occurredAt`, `toAuditContext()`): minden bérlő-kiválasztáskor (kézi váltás és automatikus választás). Az 1.9 audit napló erre köt rá.
 - `Events\TenantCreated` (1.5; `tenantId`, `userId`, `countryCode`, `occurredAt`): a regisztráció tranzakciója után, minden bérlő-létrehozáskor. Az 1.9 audit napló erre köt rá.
@@ -57,7 +57,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 ## Figyelt események
 
 - `FeatureFlagChanged` → `LogFeatureFlagChange` (`feature_flag.changed` naplóbejegyzés) és `RecordAuditEvent` (audit sor, `feature_flag.changed`).
-- `TenantInvitationCreated`/`Accepted`/`Revoked`, `RoleAssigned`/`RoleRevoked`, `TenantSwitched`, `TenantCreated`, `PlanChanged`, `TenantModuleEntitlementChanged`, `TenantEntitlementOverridden` → `RecordAuditEvent` (a művelet–esemény leképezés a [`docs/audit.md`](../../audit.md)-ban).
+- `TenantInvitationCreated`/`Accepted`/`Resent`/`Revoked`, `RoleAssigned`/`RoleRevoked`, `TenantSwitched`, `TenantCreated`, `PlanChanged`, `TenantModuleEntitlementChanged`, `TenantEntitlementOverridden` → `RecordAuditEvent` (a művelet–esemény leképezés a [`docs/audit.md`](../../audit.md)-ban).
 - `Illuminate\Auth\Events\Login`, `Logout`, `Failed` és `Laravel\Fortify\Events\TwoFactorAuthenticationFailed` → `RecordAuthenticationEvent`; a `Login` a munkamenet bérlő-választását is törli.
 - `TenantCreated` → `SendTenantWelcomeNotification` (`TenantWelcomeNotification` a tulajdonosnak, a címzett nyelvén; hiba esetén csak naplóz).
 - `JobProcessing` → a spatie katalógus memóriabeli másolata eldobva (a worker friss adatot lát); `User::deleted` → a felhasználó szerep-kiosztásai törölve.

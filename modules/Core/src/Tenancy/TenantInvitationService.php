@@ -16,6 +16,7 @@ use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantMembershipStatus;
 use FountainTrade\Core\Events\TenantInvitationAccepted;
 use FountainTrade\Core\Events\TenantInvitationCreated;
+use FountainTrade\Core\Events\TenantInvitationResent;
 use FountainTrade\Core\Events\TenantInvitationRevoked;
 use FountainTrade\Core\Mail\TenantInvitationMail;
 use FountainTrade\Core\Models\Tenant;
@@ -77,28 +78,30 @@ final readonly class TenantInvitationService
         $ttlDaysConfig = config('core_tenancy.invitations.ttl_days', 7);
         $ttlDays = max(1, is_numeric($ttlDaysConfig) ? (int) $ttlDaysConfig : 7);
 
-        /** @var TenantInvitation $invitation */
-        $invitation = DB::transaction(static function () use ($normalizedEmail, $role, $rawToken, $inviter, $ttlDays): TenantInvitation {
-            TenantInvitation::query()
+        /** @var array{invitation: TenantInvitation, replaced: list<int>} $created */
+        $created = DB::transaction(static function () use ($normalizedEmail, $role, $rawToken, $inviter, $ttlDays): array {
+            $pending = TenantInvitation::query()
                 ->where('email', $normalizedEmail)
-                ->whereNull('accepted_at')
-                ->delete();
+                ->whereNull('accepted_at');
 
-            return TenantInvitation::create([
-                'email' => $normalizedEmail,
-                'role' => $role,
-                'token_hash' => TenantInvitation::hashToken($rawToken),
-                'invited_by' => $inviter->id,
-                'expires_at' => now()->addDays($ttlDays),
-            ]);
+            $replaced = array_values($pending->pluck('id')->map(static fn (mixed $id): int => (int) $id)->all());
+
+            $pending->delete();
+
+            return [
+                'invitation' => TenantInvitation::create([
+                    'email' => $normalizedEmail,
+                    'role' => $role,
+                    'token_hash' => TenantInvitation::hashToken($rawToken),
+                    'invited_by' => $inviter->id,
+                    'expires_at' => now()->addDays($ttlDays),
+                ]),
+                'replaced' => $replaced,
+            ];
         });
 
-        Mail::to($normalizedEmail)->locale($this->invitationLocale($normalizedEmail, $tenantId, $inviter))->send(new TenantInvitationMail(
-            tenantName: $tenant->name,
-            role: $role,
-            acceptUrl: route('invitations.show', ['token' => $rawToken]),
-            expiresAt: $invitation->expires_at,
-        ));
+        $invitation = $created['invitation'];
+        $emailHash = TenantInvitation::hashEmail($normalizedEmail);
 
         Event::dispatch(new TenantInvitationCreated(
             invitationId: $invitation->id,
@@ -106,6 +109,26 @@ final readonly class TenantInvitationService
             invitedBy: $inviter->id,
             role: $invitation->role,
             occurredAt: CarbonImmutable::now(),
+            emailHash: $emailHash,
+        ));
+
+        if ($created['replaced'] !== []) {
+            Event::dispatch(new TenantInvitationResent(
+                invitationId: $invitation->id,
+                replacedInvitationIds: $created['replaced'],
+                tenantId: $invitation->tenant_id,
+                resentBy: $inviter->id,
+                role: $invitation->role,
+                emailHash: $emailHash,
+                occurredAt: CarbonImmutable::now(),
+            ));
+        }
+
+        Mail::to($normalizedEmail)->locale($this->invitationLocale($normalizedEmail, $tenantId, $inviter))->send(new TenantInvitationMail(
+            tenantName: $tenant->name,
+            role: $role,
+            acceptUrl: route('invitations.show', ['token' => $rawToken]),
+            expiresAt: $invitation->expires_at,
         ));
 
         return $invitation;
@@ -217,6 +240,7 @@ final readonly class TenantInvitationService
 
         $invitationId = $invitation->id;
         $tenantId = $invitation->tenant_id;
+        $emailHash = TenantInvitation::hashEmail($invitation->email);
 
         $invitation->delete();
 
@@ -225,6 +249,7 @@ final readonly class TenantInvitationService
             tenantId: $tenantId,
             revokedBy: $actor->id,
             occurredAt: CarbonImmutable::now(),
+            emailHash: $emailHash,
         ));
     }
 
