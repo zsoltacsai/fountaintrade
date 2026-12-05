@@ -16,6 +16,7 @@ const props = defineProps<{
         saleDocumentCount: number;
         modifyingDocumentCount: number;
         totalGrossMinor: number;
+        totalGrossFormatted: string;
         vatCategories: {
             vat_rate_basis_points: number;
             vat_rate_code: string | null;
@@ -24,6 +25,9 @@ const props = defineProps<{
             sale_gross_minor: number;
             modifying_gross_minor: number;
             total_gross_minor: number;
+            sale_gross_formatted: string;
+            modifying_gross_formatted: string;
+            total_gross_formatted: string;
         }[];
         blockingRequirements: string[];
     } | null;
@@ -57,7 +61,7 @@ const props = defineProps<{
     issuingSoftwareName: string;
 }>();
 
-const { t } = useI18n();
+const { t, formatNumber } = useI18n();
 const selectedDate = ref(props.previewDate);
 const mappingSelections = reactive<Record<string, string>>({});
 
@@ -154,13 +158,6 @@ const loadPreview = (): void => {
         { preserveScroll: true },
     );
 };
-
-const formatHuf = (amount: number): string =>
-    new Intl.NumberFormat('hu-HU', {
-        style: 'currency',
-        currency: props.preview?.currencyCode ?? 'HUF',
-        maximumFractionDigits: 0,
-    }).format(amount);
 </script>
 
 <template>
@@ -286,14 +283,42 @@ const formatHuf = (amount: number): string =>
                     {{ t('receipt-data::receipt.vat_mapping_description') }}
                 </p>
             </div>
-            <p
-                v-if="!referenceData?.vatCategories.length"
-                class="text-sm text-muted-foreground"
-            >
-                {{
-                    t('receipt-data::receipt.vat_mapping_needs_reference_data')
-                }}
-            </p>
+            <template v-if="!referenceData?.vatCategories.length">
+                <ul
+                    v-if="vatMappings.length"
+                    class="grid gap-2"
+                    data-test="saved-vat-mappings"
+                >
+                    <li
+                        v-for="mapping in vatMappings"
+                        :key="`${mapping.vat_rate_code}:${mapping.core_rate_valid_from}:${mapping.nav_valid_from}`"
+                        class="rounded-md border border-border p-3 text-sm"
+                    >
+                        <span class="font-medium">{{
+                            mapping.vat_rate_code
+                        }}</span>
+                        <span class="text-muted-foreground">
+                            · {{ mapping.vat_treatment }} →
+                        </span>
+                        {{ mapping.nav_category_name }}
+                        <span class="text-muted-foreground">
+                            · {{ mapping.nav_valid_from
+                            }}{{
+                                mapping.nav_valid_to
+                                    ? ` – ${mapping.nav_valid_to}`
+                                    : ''
+                            }}
+                        </span>
+                    </li>
+                </ul>
+                <p class="text-sm text-muted-foreground">
+                    {{
+                        t(
+                            'receipt-data::receipt.vat_mapping_needs_reference_data',
+                        )
+                    }}
+                </p>
+            </template>
             <div v-else class="grid gap-3">
                 <div
                     v-for="rate in vatRates"
@@ -305,11 +330,8 @@ const formatHuf = (amount: number): string =>
                             {{ rate.code }} · {{ rate.nameHu }}
                         </div>
                         <div class="text-muted-foreground">
-                            {{
-                                (rate.rateBasisPoints / 100).toLocaleString(
-                                    'hu-HU',
-                                )
-                            }}% · {{ rate.treatment }} · {{ rate.validFrom
+                            {{ formatNumber(rate.rateBasisPoints / 100) }}% ·
+                            {{ rate.treatment }} · {{ rate.validFrom
                             }}{{ rate.validTo ? ` – ${rate.validTo}` : '' }}
                         </div>
                     </div>
@@ -410,7 +432,7 @@ const formatHuf = (amount: number): string =>
                         {{ t('receipt-data::receipt.total') }}
                     </dt>
                     <dd>
-                        {{ preview ? formatHuf(preview.totalGrossMinor) : '—' }}
+                        {{ preview ? preview.totalGrossFormatted : '—' }}
                     </dd>
                 </div>
             </dl>
@@ -450,9 +472,9 @@ const formatHuf = (amount: number): string =>
                         >
                             <td class="p-2">
                                 {{
-                                    (
-                                        category.vat_rate_basis_points / 100
-                                    ).toLocaleString('hu-HU')
+                                    formatNumber(
+                                        category.vat_rate_basis_points / 100,
+                                    )
                                 }}%
                                 <span
                                     v-if="category.vat_rate_code"
@@ -466,13 +488,13 @@ const formatHuf = (amount: number): string =>
                                 {{ category.nav_category_name ?? '—' }}
                             </td>
                             <td class="p-2">
-                                {{ formatHuf(category.sale_gross_minor) }}
+                                {{ category.sale_gross_formatted }}
                             </td>
                             <td class="p-2">
-                                {{ formatHuf(category.modifying_gross_minor) }}
+                                {{ category.modifying_gross_formatted }}
                             </td>
                             <td class="p-2">
-                                {{ formatHuf(category.total_gross_minor) }}
+                                {{ category.total_gross_formatted }}
                             </td>
                         </tr>
                     </tbody>

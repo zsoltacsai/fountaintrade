@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\ReceiptData\Http\Controllers;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
@@ -57,7 +58,8 @@ final readonly class ReceiptDataSettingsController
                 'saleDocumentCount' => $preview->saleDocumentCount,
                 'modifyingDocumentCount' => $preview->modifyingDocumentCount,
                 'totalGrossMinor' => $preview->totalGrossMinor,
-                'vatCategories' => array_map(static fn (array $category): array => [
+                'totalGrossFormatted' => $this->money($preview->totalGrossMinor, $preview->currencyCode),
+                'vatCategories' => array_map(fn (array $category): array => [
                     'vat_rate_basis_points' => $category['vat_rate_basis_points'],
                     'vat_rate_code' => $category['vat_rate_code'],
                     'vat_treatment' => $category['vat_treatment'],
@@ -65,6 +67,9 @@ final readonly class ReceiptDataSettingsController
                     'sale_gross_minor' => $category['sale_gross_minor'],
                     'modifying_gross_minor' => $category['modifying_gross_minor'],
                     'total_gross_minor' => $category['total_gross_minor'],
+                    'sale_gross_formatted' => $this->money($category['sale_gross_minor'], $preview->currencyCode),
+                    'modifying_gross_formatted' => $this->money($category['modifying_gross_minor'], $preview->currencyCode),
+                    'total_gross_formatted' => $this->money($category['total_gross_minor'], $preview->currencyCode),
                 ], $preview->vatCategories),
                 'blockingRequirements' => $preview->blockingRequirements,
             ],
@@ -212,6 +217,11 @@ final readonly class ReceiptDataSettingsController
             'vatCategories' => $categories,
             'issuingSoftware' => $software,
         ];
+    }
+
+    private function money(int $minorAmount, string $currencyCode): string
+    {
+        return Money::ofMinor($minorAmount, $currencyCode)->format(app()->getLocale());
     }
 
     private function authorizeHungarianTenant(): int

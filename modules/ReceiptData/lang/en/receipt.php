@@ -26,7 +26,7 @@ return [
     'reference_data_failed' => 'NAV sandbox reference data could not be fetched. Response details are not shown.',
     'vat_mapping_title' => 'Tenant VAT category mapping',
     'vat_mapping_description' => 'Manually map Core VAT identities to freshly fetched NAV categories. The system never infers a NAV category from the percentage alone.',
-    'vat_mapping_needs_reference_data' => 'Fetch NAV sandbox reference data first.',
+    'vat_mapping_needs_reference_data' => 'To change the mappings, fetch the NAV sandbox reference data.',
     'vat_mapping_unselected' => 'Select a NAV category',
     'vat_mapping_select_label' => 'NAV category for :rate',
     'save_vat_mapping' => 'Save mapping',
