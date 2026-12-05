@@ -4,6 +4,14 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerüljön felülre.
 
+### 2026-12-05, Claude, bérlői időzóna a POS időpontokon (`feat/tenant-timezone-contract`)
+- Készült: a `SaleController`, a `ReceiptController` és a `DailyClosingController` az `IntlFormatter::formatDateTime` hívásához a Core `TenantTimezone` időzónáját adja át (a nyilvános nyugta `forTenant($sale->tenantId)`-val, mert a bérlő-kontextus a `ReceiptService::byToken` után már nincs beállítva). Az „időzóna” Szerződés-igény lezárva.
+- Viselkedésváltozás: bérlői profil nélküli bérlőnél (a POS tesztek bérlői) az alkalmazás-időzóna (UTC) helyett `Europe/Budapest` látszik; a `PosDisplayTest` várt ideje ennek megfelelően 16:30.
+- Üzleti logika szándékosan nem változott: a napi zárás és a listák `between` napi határa, a `closing_date`, a zárás dátum-alapértéke, az `index` „mai nap” és az ÁFA-opciólista napja az alkalmazás időzónájában (UTC) számol; az eltérést a `details.md` írja le.
+- Kipróbálva: `TenantTimezoneDisplayTest` (más időzóna + UTC tárolás, profil nélkül Budapest, két bérlő két időzónával, nyilvános nyugta munkamenet nélkül, zárásidő), a POS, ReceiptData és Core Tenancy tesztkészlet.
+- Nincs kipróbálva: böngésző; a napi zárás határának átállítása (szándékosan nincs).
+- Következő: a napi zárás határa és a „mai nap” a bérlői időzónában (Cash, ReceiptData és a mentett zárások egyeztetésével). Addig a megjelenített idő és a zárás napi határa eltérhet: a záráslistán a `closing_date` UTC-nap, a `closed_at_formatted` bérlői zóna (00:30 Budapest körül a két nap különbözik).
+
 ### 2026-12-05, Claude, magyar felület javítások (`fix/error-pages-and-ui-polish`)
 - Készült: a validációs üzenetek mezőnevei fordítottak (`lang/{hu,en}/validation.php` `attributes`, köztük a `lines.*.unit_price`-szerű csillagos kulcsok); az eladás-, visszárú- és zárás-oldalak időpontjai az `IntlFormatter`-rel formázottak (`completed_at_formatted`, `returned_at_formatted`, `closed_at_formatted`, a nyers ISO érték megmarad az adatok mellett).
 - Korlát: az időpontok az alkalmazás időzónájában jelennek meg (a Core nem ad bérlői időzónát); lásd a Szerződés-igényt.

@@ -69,6 +69,8 @@ $formatter->formatCurrency(Money::ofMinor(1990, 'HUF'));
 $formatter->formatDate($date, timezone: 'Europe/Budapest');
 ```
 
+A bérlőhöz tartozó időpontot a Core `TenantTimezone` szerződés időzónájával formázd (`$formatter->formatDateTime($at, timezone: app(TenantTimezone::class)->current())`); a tárolás UTC marad.
+
 A `locale` paraméter nélkül az aktív nyelvet (`App::getLocale()`) használja; nem támogatott nyelvre `UnsupportedLocale` kivételt dob.
 
 A pénznem a bérlő pénzneme vagy a bizonylat devizája, nem a nyelvből következik. Pénzt belül egész számként, a legkisebb egységben tárolunk (`ft-money`, később); a formázás csak megjelenítéskor történik.
