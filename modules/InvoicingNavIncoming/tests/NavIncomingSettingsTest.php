@@ -81,6 +81,45 @@ final class NavIncomingSettingsTest extends TestCase
         $this->assertSame('1234567890123456', $savedCredentials->secret('exchange_key'));
     }
 
+    public function test_saving_credentials_is_audited_with_field_names_only(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $credentials = [
+            'login' => 'audit-sandbox-user',
+            'tax_number' => '87654321',
+            'password' => 'audit-sandbox-password',
+            'signing_key' => 'audit-sandbox-signing-key',
+            'exchange_key' => 'auditexchangek16',
+        ];
+
+        $this->actingAs($manager)->put(route('invoicing.nav-incoming.settings.save'), $credentials)->assertRedirect();
+
+        $row = (array) DB::table('core_audit_logs')->where('action', 'invoicing.nav_credentials.changed')->first();
+        $this->assertSame($tenantId, (int) $row['tenant_id']);
+        $this->assertSame($manager->id, (int) $row['actor_id']);
+        $this->assertSame(['login', 'password', 'tax_number', 'signing_key', 'exchange_key'], json_decode((string) $row['context'], true, 16, JSON_THROW_ON_ERROR)['set']);
+
+        $this->actingAs($manager)->put(route('invoicing.nav-incoming.settings.save'), [
+            'login' => '', 'tax_number' => '', 'password' => '', 'signing_key' => '', 'exchange_key' => '',
+        ])->assertRedirect();
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'invoicing.nav_credentials.changed')->count());
+
+        $this->actingAs($manager)->put(route('invoicing.nav-incoming.settings.save'), [
+            'login' => '', 'tax_number' => '', 'password' => 'audit-rotated-password', 'signing_key' => '', 'exchange_key' => '',
+        ])->assertRedirect();
+
+        $this->assertSame(2, DB::table('core_audit_logs')->where('action', 'invoicing.nav_credentials.changed')->count());
+        $changed = DB::table('core_audit_logs')->where('action', 'invoicing.nav_credentials.changed')->orderByDesc('id')->value('context');
+        $this->assertSame(['password'], json_decode((string) $changed, true, 16, JSON_THROW_ON_ERROR)['changed']);
+
+        $audit = json_encode(DB::table('core_audit_logs')->get()->all(), JSON_THROW_ON_ERROR);
+
+        foreach ([...array_values($credentials), 'audit-rotated-password'] as $value) {
+            $this->assertStringNotContainsString($value, $audit);
+        }
+    }
+
     public function test_the_displayed_sandbox_url_comes_from_the_configured_target(): void
     {
         config(['invoicing-nav-incoming.sandbox_url' => 'https://sandbox.example.test/invoiceService/v3/tokenExchange']);
