@@ -66,7 +66,7 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 ## Kiadott események
 
 - `Events\FeatureFlagChanged` (flag, hatókör, előző és új érték, `actor`, `source`, `reason`, időpont); minden flag-változáskor. Az 1.9 audit napló erre köt rá.
-- `Events\TenantInvitationCreated` (`invitationId`, `tenantId`, `invitedBy`, `role`, `occurredAt`, `toAuditContext()`), `Events\TenantInvitationAccepted` (`invitationId`, `tenantId`, `userId`, `role`, `occurredAt`, `toAuditContext()`), `Events\TenantInvitationRevoked` (`invitationId`, `tenantId`, `revokedBy`, `occurredAt`, `toAuditContext()`).
+- `Events\TenantInvitationCreated` (`invitationId`, `tenantId`, `invitedBy`, `role`, `occurredAt`, `toAuditContext()`), `Events\TenantInvitationAccepted` (`invitationId`, `tenantId`, `userId`, `role`, `occurredAt`, `toAuditContext()`), `Events\TenantInvitationRevoked` (`invitationId`, `tenantId`, `revokedBy`, `occurredAt`, `emailHash?`, `toAuditContext()`), `Events\TenantInvitationResent` (`invitationId`, `replacedInvitationIds`, `tenantId`, `resentBy`, `role`, `emailHash`, `occurredAt`, `toAuditContext()`); a `TenantInvitationCreated` is kapott opcionális `emailHash`-t. Az `emailHash` a kisbetűsített cím SHA-256 értéke (`TenantInvitation::hashEmail()`).
 - `Events\RoleAssigned`, `Events\RoleRevoked` (1.3; `tenantId`, `userId`, `role`, `systemRole`, `actorId`, `occurredAt`, `toAuditContext()`): kiosztás, szerepcsere, eltávolítás, tulajdonosátadás, meghívó-elfogadás. Az 1.9 audit napló erre köt rá.
 - `Events\TenantSwitched` (1.4; `tenantId`, `userId`, `previousTenantId`, `automatic`, `occurredAt`, `toAuditContext()`): minden bérlő-kiválasztáskor (kézi váltás és automatikus választás). Az 1.9 audit napló erre köt rá.
 - `Events\TenantCreated` (1.5; `tenantId`, `userId`, `countryCode`, `occurredAt`): a regisztráció tranzakciója után, minden bérlő-létrehozáskor. Az 1.9 audit napló erre köt rá.
@@ -75,7 +75,7 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 ## Figyelt események
 
 - `FeatureFlagChanged` → `LogFeatureFlagChange` (`feature_flag.changed` naplóbejegyzés) és `RecordAuditEvent` (audit sor, `feature_flag.changed`).
-- `TenantInvitationCreated`/`Accepted`/`Revoked`, `RoleAssigned`/`RoleRevoked`, `TenantSwitched`, `TenantCreated`, `PlanChanged`, `TenantModuleEntitlementChanged`, `TenantEntitlementOverridden` → `RecordAuditEvent` (a művelet–esemény leképezés a [`docs/audit.md`](../../docs/audit.md)-ban).
+- `TenantInvitationCreated`/`Accepted`/`Resent`/`Revoked`, `RoleAssigned`/`RoleRevoked`, `TenantSwitched`, `TenantCreated`, `PlanChanged`, `TenantModuleEntitlementChanged`, `TenantEntitlementOverridden` → `RecordAuditEvent` (a művelet–esemény leképezés a [`docs/audit.md`](../../docs/audit.md)-ban).
 - `Illuminate\Auth\Events\Login`, `Logout`, `Failed` és `Laravel\Fortify\Events\TwoFactorAuthenticationFailed` → `RecordAuthenticationEvent`; a `Login` a munkamenet bérlő-választását is törli.
 - `TenantCreated` → `SendTenantWelcomeNotification` (`TenantWelcomeNotification` a tulajdonosnak, a címzett nyelvén; hiba esetén csak naplóz).
 - `JobProcessing` → a spatie katalógus memóriabeli másolata eldobva (a worker friss adatot lát); `User::deleted` → a felhasználó szerep-kiosztásai törölve.
@@ -140,11 +140,17 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 
 ## Átadási napló
 
+### 2026-12-05, Claude, meghívó újraküldés és visszavonás naplózása (`feat/audit-invitations-nav-credentials`)
+- Készült: a meglévő audit mechanizmusra (`AuditLog`, `RecordAuditEvent`) kötve: új `Events\TenantInvitationResent` esemény és `tenant.invitation.resent` naplóbejegyzés (a lecserélt meghívók azonosítói + az új azonosító, aktor, bérlő, idő); a `TenantInvitationService::create()` a lecserélt, el nem fogadott meghívók azonosítóit a törlés előtt összegyűjti, és csak akkor ad ki `Resent` eseményt, ha volt lecserélt. A `Created`/`Resent`/`Revoked` kontextus `email_hash`-t (SHA-256) kapott; a token és a nyers e-mail nem kerül a naplóba. A létrehozás és a visszavonás eseménye már korábban is naplózódott, de a visszavonás auditsorára nem volt teszt.
+- Szerződésváltozás: új közös esemény `Events\TenantInvitationResent`; `TenantInvitationCreated` és `TenantInvitationRevoked` opcionális, utolsó `emailHash` paramétert kapott (visszafelé kompatibilis); `TenantInvitation::hashEmail()`. Nincs új tábla, migráció vagy beállításkulcs.
+- Kipróbálva: `AuditTenantActivityTest` (újraküldés, visszavonás, bérlői elkülönítés, token és e-mail nincs a naplóban), `TenantInvitationTest`.
+- Nincs kipróbálva: böngészőben nem; audit-olvasó felület nincs (a napló írása kész).
+
 ### 2026-12-05, Claude, meghívólista állapota és hibaoldalak (`fix/error-pages-and-ui-polish`)
 - Készült: a `TenantInvitationController::serializeInvitation` `status` mezőt ad (`accepted` / `expired` / `pending`), a `Invitations.vue` állapotjelvényt, dátumsort (`core::invitations.dates.*`) és üres állapotot (`core::invitations.empty.*`) mutat, en/hu. A lejárt vagy felhasznált meghívó (410) és a rossz fiókkal elfogadott meghívó (403) az `app/` rétegbeli közös hibaoldalt kapja (`ErrorPage`, `RenderClientErrors`, `resources/views/errors/page.blade.php`); debug módban sem a Symfony oldal jön (~1 MB), hanem a rövid, fordított oldal. A `ft-feature-flags` skill leírja, hogy a `ft:flag:enable|disable` hatókör (`--platform`, `--tenant`, `--user`) nélkül hibával áll le.
 - Kipróbálva: `TenantInvitationTest` (állapot JSON-ban és Inertiában, üres lista, szövegek mindkét nyelven, 410 debug módban <20 KB és nem szivárog, 403 oldal); böngészőben (390 px) a lista három állapota és a magyar 410 oldal.
-- Nincs kezelve: a meghívó visszavonása és újraküldése audit nélkül marad (az azonos címre újraküldött meghívó csendben lecseréli a régit); külön döntés.
-- Következő: a visszavonás/újraküldés auditja.
+- A meghívó visszavonásának és újraküldésének auditja: lásd a 2026-12-05 meghívó-audit bejegyzést.
+- Következő: a visszavonás/újraküldés auditja (kész, lásd a 2026-12-05 meghívó-audit bejegyzést).
 
 ### 2026-12-01, Codex, Invoicing eladói profil-szerződés
 - Készült: `TenantInvoiceProfileDirectory::current()` és `TenantInvoiceProfile`; csak aktív bérlő kontextusban olvas, a számlázási profiladatokat adja át, kapcsolattartói személyes adat nélkül.

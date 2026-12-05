@@ -124,11 +124,13 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 - `InvoiceDrafted`, `InvoiceUpdated`, `InvoiceDeleted` (`tenantId`, `invoiceId`, vevőnév, pénznem/összegek, `actorId`, `occurredAt`, `toAuditContext()`), a legfelső tranzakció commitja után.
 - `InvoiceProviderSelected` (`tenantId`, `providerCode`, `actorId`, `occurredAt`, `toAuditContext()`); a `RecordProviderSelectionAudit` csak a provider-kódot naplózza.
+- `NavTechnicalUserCredentialsChanged` (`tenantId`, `actorId`, `set`, `changed`, `removed`: mezőnevek listái, `occurredAt`, `toAuditContext()`): a `NavTechnicalUserSettingsDirectory::save()` adja ki, ha legalább egy mező változott; érték, hash vagy részlet nem része.
 - `Invoices\RecordInvoiceProviderResult::record()` az async provider-feladatok tenant-scope-olt eredménykapuja; csak a műveletkulccsal egyező bizonytalan számlát zárhat le, az `InvoiceIssued` eseményt egyszer küldi ki.
 
 ## Figyelt események
 
 - A saját négy eseményét a `RecordInvoiceAudit` naplózza (`invoicing.invoice.drafted` / `.updated` / `.deleted` / `.issued`, subject `invoicing_invoice`).
+- `NavTechnicalUserCredentialsChanged` → `RecordNavCredentialsAudit` (`invoicing.nav_credentials.changed`, subject `nav_technical_user`, a bérlő azonosítójával): csak a mezők neve szerepel `set` / `changed` / `removed` bontásban.
 
 ## Táblák
 
@@ -177,6 +179,12 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 - **Architekt:** provider-váltáskor az előző credentials megőrzése most biztosítja a régi számlák olvasását; törlési/rotációs UX és adatmegőrzési idő még tisztázandó.
 
 ## Átadási napló
+
+### 2026-12-05, Claude, NAV hitelesítő mentési audit (`feat/audit-invitations-nav-credentials`)
+- Készült: az `EloquentNavTechnicalUserSettingsDirectory::save()` a mentés előtti és utáni értékeket összeveti, és ha változott, `NavTechnicalUserCredentialsChanged` eseményt ad ki (`login`, `password`, `tax_number`, `signing_key`, `exchange_key` mezőnevekkel `set` / `changed` / `removed` bontásban); a `RecordNavCredentialsAudit` hallgató `invoicing.nav_credentials.changed` audit sort ír (bérlő, aktor, idő). A mentési pont a hitelesítőadat-tár, ezért a NAV Incoming űrlap és minden más hívó (ReceiptData is) fedett. Érték, hash vagy utolsó karakterek nincsenek a bejegyzésben.
+- Szerződésváltozás: az `Invoicing\Events` új eseménye; a `NavTechnicalUserSettingsDirectory` szerződés aláírása nem változott. Nincs új tábla vagy migráció.
+- Kipróbálva: `NavTechnicalUserCredentialsAuditTest` (első mentés, csak a módosult mező, változatlan mentés nem naplózódik, üres érték `removed`, aktor nélküli mentés, bérlői elkülönítés, hibás audit nem töri a mentést és nem szivárog a naplóba), `NavIncomingSettingsTest` (HTTP mentés).
+- Nincs kipróbálva: NAV hívás nem történt; a törlés művelet nem létezik, ezért csak az üres értékre állítás (`removed`) van tesztelve.
 
 ### 2026-12-03, Codex, PDF RustFS integrációs teszt
 - Készült: új `#[Group('s3')]` integrációs teszt a valós `s3` lemez privát láthatóságára, a hitelesített PDF útvonalra és a másik bérlő 404 válaszára; az objektumot a teszt után törli. A két bérlő elkülönítését egy tesztfolyamatban ellenőrzi. Provider API-hívás nincs.

@@ -43,6 +43,7 @@ Laravel database notification séma, bérlői kötéssel: `id` (uuid), `tenant_i
 | `tenant.created` | `Events\TenantCreated` | az új bérlő | a regisztráló | tenant |
 | `tenant.switched` | `Events\TenantSwitched` | az új bérlő | user | tenant |
 | `tenant.invitation.created` | `Events\TenantInvitationCreated` | bérlő | a meghívó | tenant_invitation |
+| `tenant.invitation.resent` | `Events\TenantInvitationResent` | bérlő | az újraküldő | tenant_invitation (az új meghívó) |
 | `tenant.invitation.accepted` | `Events\TenantInvitationAccepted` | bérlő | az elfogadó | tenant_invitation |
 | `tenant.invitation.revoked` | `Events\TenantInvitationRevoked` | bérlő | a visszavonó | tenant_invitation |
 | `role.assigned` | `Events\RoleAssigned` | bérlő | a kiosztó | user |
@@ -54,10 +55,15 @@ Laravel database notification séma, bérlői kötéssel: `id` (uuid), `tenant_i
 | `tenant.module.changed` | `Events\TenantModuleEntitlementChanged` | bérlő | `context.actor` | module |
 | `tenant.entitlement.overridden` | `Events\TenantEntitlementOverridden` | bérlő | `context.actor` | entitlement_override |
 | `feature_flag.changed` | `Events\FeatureFlagChanged` | bérlői hatókörnél a bérlő, egyébként platform | `context.actor` | feature_flag |
+| `invoicing.nav_credentials.changed` | `Invoicing\Events\NavTechnicalUserCredentialsChanged` | bérlő | user (nincs, ha nem kérésből jön) | nav_technical_user (a bérlő azonosítója) |
 | `tenant.settings.updated` | `TenantSettingsController::update` | bérlő | user | tenant |
 | `tenant.profile.created` | `TenantRegistrationService::register` | az új bérlő | a regisztráló | tenant_profile |
 
 A szerepkör- és tagságváltozás eseményeken át naplózódik (`RoleAssigned`/`RoleRevoked`); az egyedi szerepkör definíciójának változása és a bérlőbeállítás módosítása még nem ad ki közös eseményt, ezért ott a szolgáltatás, illetve a vezérlő naplóz közvetlenül. Indok: ezekre ma csak az audit reagál, egy új közös esemény üres felület lenne; amikor más modul (pl. admin felület) is figyelni fogja, eseménnyé alakítható.
+
+A meghívó naplóbejegyzései (`created`, `resent`, `revoked`) a meghívó és a bérlő azonosítóját, a szerepet és az aktort hordozzák; a token és a nyers e-mail-cím soha, az e-mail-cím csak `email_hash` (SHA-256, kisbetűsítve és vágva) alakban, hogy a törölt meghívó is visszakereshető legyen. Az újraküldés (azonos bérlőn belül azonos címre újabb meghívó) a régi, még el nem fogadott meghívókat lecseréli; a `resent` bejegyzés `replaced_invitation_ids` mezője felsorolja a lecserélteket, az `invitation_id` az újat. Az újraküldés az új meghívóra a `created` bejegyzést is létrehozza.
+
+A NAV technikai felhasználó mentése (`invoicing.nav_credentials.changed`) a `context.set` / `changed` / `removed` listában csak a mezők nevét (`login`, `password`, `tax_number`, `signing_key`, `exchange_key`) adja, értéket, hash-t vagy részletet soha; a nem változtató mentés nem naplózódik. A bejegyzést a hitelesítőadat-tár (`NavTechnicalUserSettingsDirectory::save`) adja ki, így minden mentési útvonal (NAV Incoming űrlap, ReceiptData) lefedett. Törlő művelet ma nincs; a `removed` jelzés akkor kerül be, ha egy mező üres értékre áll.
 
 Nem naplózott, mert nem állapotváltoztató vagy mert a naplózás titkot hordozna: belépési űrlap beküldése nélkül semmi, jelszó-visszaállítás kérése (a token nem kerülhet naplóba), NAV adószám-lekérdezés, puszta olvasás (lista, részlet).
 

@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A NAV technikai felhasználó hitelesítő adatainak mentése auditált (`invoicing.nav_credentials.changed`): a bejegyzés csak a megváltozott mezők nevét (`set` / `changed` / `removed`), a bérlőt és az aktort tartalmazza, értéket soha.
 - A tenant NAV technikai hitelesítőadatai a NAV Incoming és a külön HU-only ReceiptData modul számára közös, titkosított Invoicing-szerződésből érhetők el; nem kerülnek vissza API-válaszba.
 - Az Invoicing oldalon a NAV Incoming és ReceiptData beállítási hivatkozás csak magyar bérlőnek jelenik meg.
 - Valós RustFS/S3 integrációs teszt került be a privát PDF-láthatóságra, a hitelesített letöltési útvonalra és a tenantok közötti hozzáférés-tiltásra; a futtatás CI-re vár.
