@@ -12,6 +12,21 @@
 - Nincs kipróbálva: böngészőben; a `compat` lépés (git worktree miatt kimarad, a GitHub `CI Gate` futtatja); NAV hívás nem történt; nem Budapest időzónájú bérlő kézi végigjátszása.
 - Következő: a bérlőprofil módosító végpontja és felülete az időzóna szerkesztésével (`TenantTimezone::isValid()`, audit); a napi zárás határa és a „mai nap” a bérlői időzónában (zárások, Cash, ReceiptData egyeztetése, adatátvezetési terv); a Cash, Reports és ReceiptData időpont-megjelenítése használhatja a szerződést.
 
+### 2026-12-05, Claude, dokumentáció: NAV eNyugta kerekítési szabály igazolása és a handoff-napló sérült karakterei (`docs/nav-rounding-and-mojibake`)
+- Kiindulás: `main` (`90a6e48`, #81 és #82 után). Kód nem változott; csak dokumentáció.
+- Készült:
+  - A) A #82 kerekítési döntésének spec-szintű ellenőrzése. Új szakasz: `docs/modules/ReceiptData/details.md`, „NAV kerekítési szabály – igazolás” (források, kérdésenkénti igazolt állítások, összevetés a ReceiptData és a POS `VatCalculatorService` megvalósításával, nyitott pontok, a beküldő építésének kötései). Fő eredmény: a NAV nyugta-adatszolgáltatás (`/receipt/create`, leírás v1.3, 2026-08-31) ÁFA-kategóriánként **csak bruttó** összeget kér (`saleDocument` ≥ 0, `modifyingDocument` előjeles, max. 2 tizedes), nettó és ÁFA mező nincs; ezért a #82 „nincs újrakerekítés” döntése a NAV felé nem hordoz kerekítési kockázatot. **Egyezik, eltérés nem található, kód nem változott.** A modul `AGENTS.md` kerekítési szabály sora és a `details.md` „Döntések” szakasza igazodott (a „nincs igazolva” mondat helyett a tényleges eredmény).
+  - B) A „Billingo statikus CI-javítások” (2026-12-02) bejegyzés (5 sor, 40 karakter) nem duplán kódolt (cp1250→UTF-8) volt, hanem **U+FFFD helyettesítő karakterekre cserélt** (az eredeti bájtok már az f0669e9 commitban is elvesztek). A keresőszkript (a scratchpadben, a tárba nem került) az összes `docs/**/*.md` és `modules/**/*.md` fájlra: cp1250-visszafordítással javítható sor 0; U+FFFD-t csak ez az 5 sor tartalmaz. Ezért a visszafordítás nem alkalmazható; a 40 karaktert a magyar szövegkörnyezetből állítottam vissza kézzel (pl. `jav_t_sok` → `javítások`, `ellen_rz_s` → `ellenőrzés`), a bejegyzés többi része változatlan.
+- Kipróbálva:
+  - NAV-források (csak publikus, NAV-API hívás nélkül): a `nav-gov-hu/eRECEIPT` tár leírása (v1.3 PDF, szövegkinyerés `pdftotext`-tel), a `receipt-if-schema-v1.1.1.xsd` és `v1.1.xsd` (`xs:assert` 0 db, „kerek” szótő a leírásban és a sémában 0 találat), a NAV hivatalos GYIK-ja (1–2. oldal), a tár README-je és a #74, #89 vita oldalszövege.
+  - Mojibake-ellenőrzés: minden `docs/**/*.md` és `modules/**/*.md` fájl soronként; a javítás utáni állapotban egyetlen U+FFFD sincs. A diff a `docs/handoff-log.md`-ben pontosan az 5 sort érinti, a fájl mérete 333 640 → 333 600 bájt (−40: 40 hárombájtos U+FFFD helyett 40 kétbájtos magyar betű); a gyökér `AGENTS.md` változatlan (30 052 bájt).
+  - Helyi CI (`docker compose run --rm -T ci`): zöld – Pint, `composer audit`, `ft:i18n:check`, `AGENTS.md` méret-ellenőrzés, PHPStan + phpat, PHPUnit 1467 teszt / 8465 assertion, `vite build`, `vp check`, `vue-tsc`, shellcheck + bats; a `compat` lépés a git worktree miatt kimaradt.
+- Nincs kipróbálva / nem igazolt:
+  - Az 5 forintos készpénz-kerekítés kezelése az adatszolgáltatásban; hogy a NAV a `total` és a kategóriák összegét, a darabszámokat és a tűrést ellenőrzi-e; az Áfa tv. ÁFA-kerekítési szabálya (a törvényszöveg nem lett lekérve); hogy a v1.3 leírás a `v1.1.1` sémát használja-e. Mindez a `details.md`-ben „nem igazolt”-ként szerepel.
+  - A visszaállított 40 karakter nem gépi visszafordítás eredménye, hanem szövegkörnyezetből következtetett (a szöveg egyértelmű magyar, de az eredeti bájtok nem hozzáférhetők).
+  - NAV sandbox hívás nem történt; a `compat` lépés a git worktree miatt a helyi CI-ban kimarad (a GitHub `CI Gate` futtatja).
+- Következő: a NAV-beküldő építésekor a kategóriasorokat NAV-kategórianév szerint össze kell vonni (`EPGP0020`: egy kategória egyszer szerepelhet), a `saleDocument` nem lehet negatív, az összeg egész minor unitból (`N.00`) készüljön; az 5 forintos kerekítés és a `total`-ellenőrzés tűrése a NAV sandboxban igazolandó, vagy a NAV-tól (`enyugta@nav.gov.hu`, GitHub-vita) kérdezendő.
+
 ### 2026-12-05, Claude, audit: meghívó újraküldés/visszavonás és NAV hitelesítő mentés (`feat/audit-invitations-nav-credentials`)
 - Kiindulás: `main` (`85d1521`). A meglévő audit mechanizmust használja (`Core\Contracts\Audit\AuditLog`, `core_audit_logs`, `RecordAuditEvent`, `docs/audit.md`); új infrastruktúra nem készült.
 - Készült:
@@ -464,11 +479,11 @@
 - Kiprobalva: git diff --check sikeres. PHP lint es fokuszalt PHPUnit nem futott a Docker subnet pool kimerulese miatt.
 - Kovetkezo: a PR CI eredmenyenek ellenorzese.
 
-### 2026-12-02, Codex, Billingo statikus CI-jav�t�sok
-- K�sz�lt: explicit `list<BillingoVatMapping>` t�pusannot�ci� a mapping directoryben; a Billingo konfigur�ci�s API teszt saj�t Billingo tenant teszt concernre v�ltott, megsz�ntetve a tiltott Invoicing teszt-importot.
-- Kipr�b�lva: `docker compose run --rm test php artisan test modules/InvoicingBillingo/tests/BillingoConfigurationApiTest.php` nem jutott el a tesztekig: Docker h�l�zat l�trehoz�sa sikertelen, `all predefined address pools have been fully subnetted`. A `git diff --check` �s az el�rhet� PHP syntax ellen�rz�s eredm�ny�t a commit el�tt r�gz�tem.
-- Nincs kipr�b�lva: PHPUnit futtat�s a Docker subnet hiba miatt; provider API h�v�s nem t�rt�nt.
-- K�vetkez�: a PR CI-ben ellen�rizni a jav�t�sokat.
+### 2026-12-02, Codex, Billingo statikus CI-javítások
+- Készült: explicit `list<BillingoVatMapping>` típusannotáció a mapping directoryben; a Billingo konfigurációs API teszt saját Billingo tenant teszt concernre váltott, megszüntetve a tiltott Invoicing teszt-importot.
+- Kipróbálva: `docker compose run --rm test php artisan test modules/InvoicingBillingo/tests/BillingoConfigurationApiTest.php` nem jutott el a tesztekig: Docker hálózat létrehozása sikertelen, `all predefined address pools have been fully subnetted`. A `git diff --check` és az elérhető PHP syntax ellenőrzés eredményét a commit előtt rögzítem.
+- Nincs kipróbálva: PHPUnit futtatás a Docker subnet hiba miatt; provider API hívás nem történt.
+- Következő: a PR CI-ben ellenőrizni a javításokat.
 
 ### 2026-12-02, Codex, Invoicing VAT Larastan javítás
 - Készült: a `DraftInvoices::prepareLines()` PHPDoc-ja most tartalmazza a létrehozott `vat_treatment` kulcsot; a VAT snapshot teszt Core seeder helyett a publikus `VatRateResolver` szerződést mockolja, így nem sérti a modulszabályt.
