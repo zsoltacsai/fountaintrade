@@ -20,7 +20,7 @@ Ezt a fájlt a Claude és a Codex is olvassa, és mindkettő frissíti. A `CLAUD
 - Tiszta kód. **Új kódba nem kerül magyarázó megjegyzés.** (A PHPDoc típusjelölés, pl. `@param array<string, string>`, nem magyarázó megjegyzés, használható.)
 - Minden saját PHP fájl `declare(strict_types=1)`-gyel kezdődik; a Pint `declare_strict_types` szabálya ezt kikényszeríti az `app/`, `modules/`, `tests/`, `database/`, `routes/` alatt.
 - Git: kis, logikus commitok, conventional commit üzenettel (`feat:`, `fix:`, `chore:`, `build:`, `docs:`, `test:`, `style:`, `refactor:`). A commit üzenetekben **nincs AI-hivatkozás és nincs `Co-Authored-By` sor**.
-- Minden munkamenet elején olvasd el ezt a fájlt, a [`docs/handoff-log.md`](docs/handoff-log.md) utolsó bejegyzéseit és az érintett modul `AGENTS.md`-jét. A munkamenet végén írj új bejegyzést (oda és a modul naplójába is, ha modult érintett).
+- Minden munkamenet elején olvasd el ezt a fájlt, a [`docs/handoff-log.md`](docs/handoff-log.md) utolsó bejegyzéseit és az érintett modul `AGENTS.md`-jét és `docs/modules/<Modul>/details.md` fájlját. A munkamenet végén írj új bejegyzést (oda és a modul `handoff-log.md` naplójába is, ha modult érintett).
 - Kódmódosítás előtt nézd meg, hogy a kért dolog nincs-e már megcsinálva (napló, `CHANGELOG.md`, `README.md`). Ne írj felül olyan javítást, ami a naplóban szerepel.
 - **Ami nincs kipróbálva, arról nem állítjuk, hogy működik.** A jelentésben és a naplóban külön szerepeljen, mi lett ténylegesen lefuttatva.
 - Definition of done (PR, modul, kiadás) és az elfogadási feltételek formája: [`docs/definition-of-done.md`](docs/definition-of-done.md); a PR-sablon ennek ellenőrzőlistája.
@@ -104,24 +104,8 @@ compose.prod.yaml     éles környezet (váz)
 
 - Saját, vékony `ModuleManager` (nem `nwidart/laravel-modules`). A gyökér `composer.json` a `modules/*` mappát path-repositoryként (symlinkkel) húzza be; minden modul szerepel a gyökér `require` listájában.
 - A `App\Providers\ModuleServiceProvider` a `modules/` mappát olvassa: minden almappában kötelező a `module.json`; a leíró hibája, ismeretlen kulcs, hiányzó vagy nem megfelelő verziójú függőség, körkörös függőség, névütközés vagy a `composer.json`-tól eltérő verzió esetén az alkalmazás **nem indul** (`InvalidModuleManifest`). A modulok függőségi sorrendben töltődnek be.
-- A `module.json` mezői (a terv 3. pontja szerint, két kiegészítéssel):
-
-| Kulcs | Kötelező | Tartalom |
-|---|---|---|
-| `name` | igen | kebab-case név (`invoicing-szamlazz`) |
-| `version` | igen | szemantikus verzió (`2.0.0`), egyezik a modul `composer.json` verziójával |
-| `description` | nem | rövid leírás (kiegészítés) |
-| `requires` | nem | `{ "modulnév": "Composer-kényszer" }`, pl. `{ "core": "^2.0" }` |
-| `provides` | nem | képességek listája (pl. `invoice-provider`) |
-| `permissions` | nem | jogosultságok listája vagy objektuma alapkiosztással (`ft-permissions`, 1.3) |
-| `plans` | nem | csomagok, amelyekben a modul elérhető |
-| `settings` | nem | a beállítás-séma fájl relatív útvonala a modulon belül (léteznie kell) |
-| `navigation` | nem | a navigációs fájl relatív útvonala a modulon belül (léteznie kell) |
-| `providers` | nem | a regisztrálandó `ServiceProvider` osztályok (kiegészítés) |
-| `features` | nem | a modul feature flagjei: `{ "<modul>.<név>": { "description", "since"? } }`, alapérték nélkül (mindig ki); lásd `ft-feature-flags` (kiegészítés, 0.14) |
-
+- A `module.json` mezői (kulcs, kötelező-e, tartalom) és az új modul felvételének lépései: [`docs/module-system.md`](docs/module-system.md).
 - Szabályok (a terv 3. és 20. pontja): egy modul csak a másik modul `Contracts` felületét hívhatja; kommunikáció eseményekkel; táblanév-előtag modulonként; migráció csak a saját modulban, csak bővítő (expand) migráció egy kiadáson belül; modulonként saját `CHANGELOG.md` és verzió; szerződéses tesztek a `Contracts` felületeken. A modul-szolgáltatót ne a Composer package discovery regisztrálja (`extra.laravel.providers` ne legyen a modul `composer.json`-jában), hanem a `module.json` `providers` listája.
-- Új modul felvétele: `modules/<Modul>/` a fenti fájlokkal, majd `docker compose run --rm --no-deps app composer require fountaintrade/module-<név>:^2.0`, és a modul teszt-névtere a gyökér `autoload-dev` alá.
 
 ## Több ügynökös munka (a terv 20. pontja)
 
@@ -129,7 +113,7 @@ compose.prod.yaml     éles környezet (váz)
 - Az ügynök csak a saját modul mappájában (`modules/<Modul>/`) módosíthat. A `Contracts`, a közös események, a `ModuleManager`, a modul-leíró formátuma és a Core változtatása az **Architekt** ügynök feladata, külön ágon; a többi ügynök ezt a modul `AGENTS.md`-jében, „Szerződés-igény” alatt kéri.
 - Migráció csak a saját modulban, időbélyeggel; két ág nem kezd migrációt ugyanabban a modulban egyszerre.
 - Minden ügynök ugyanazt a Docker környezetet használja (`docker compose run --rm test`). Új worktree-ben először `bash scripts/worktree-setup.sh` (saját `COMPOSE_PROJECT_NAME`, nem ütköző portok, függőségek, Boost-skillek; `--up`: saját stack az MCP-hez), törlés előtt `bash scripts/worktree-teardown.sh`. A T3 Code a setupot maga indítja, a szállal párhuzamosan: a szál első lépése `bash scripts/worktree-wait.sh` (0: kész, 1: hiba, a napló vége kiíródik). A Claude Code a fő példány skilljeit látja; ha az ág a `.ai/skills`-t módosítja, a skill-fájlt közvetlenül kell olvasni, vagy új munkamenet kell. A T3 Code beállítása és a korlátok: [`docs/t3-code.md`](docs/t3-code.md).
-- Minden modulban `AGENTS.md`: felelős ügynök, cél, nyilvános szerződések, kiadott és figyelt események, beállításkulcsok, nyitott feladatok, szerződés-igények, átadási napló.
+- Minden modulban `AGENTS.md`: tömör, kötelező rész (felelős, cél, szabályok, szerződés-igények); a szerződések, események, nyitott feladatok és a napló a `docs/modules/<Modul>/` alatt ([`docs/module-docs.md`](docs/module-docs.md)).
 
 ## Projekt-skillek
 
@@ -145,7 +129,7 @@ A skill egy `SKILL.md` fájl (YAML front matter: `name`, `description`), amelyet
 
 - A 2.0 először a production környezetbe kerül, a staging később, külön VPS-en. A helyi Docker nem staging, hanem fejlesztői és tesztkörnyezet.
 - Az első telepítés után minden változás image-csere, soha nem újratelepítés; mentés minden kiadás előtt; kék-zöld telepítés automatikus visszalépéssel; új funkció feature flaggal, alapból kikapcsolva; külső rendszerek (NAV, Számlázz.hu, WooCommerce) tesztmódban, amíg a tesztek nem igazolják.
-- A titkok környezeti változóból jönnek, nem kerülnek a tárba, a naplóba vagy API-válaszba.
+- A titkok környezeti változóból jönnek, nem kerülnek a tárba, a naplóba vagy API-válaszba. `APP_KEY` rotáció: [`docs/app-key-rotation.md`](docs/app-key-rotation.md); pilot telepítés: [`docs/pilot-install-checklist.md`](docs/pilot-install-checklist.md).
 
 ## Modul-összesítő
 
@@ -153,7 +137,7 @@ A modulok csomagja, verziója, állapota és felelőse a [`docs/module-overview.
 
 ## Átadási napló
 
-- A napló a [`docs/handoff-log.md`](docs/handoff-log.md) fájlban van (a teljes rendszert érintő munka); a modulmunka a modul `AGENTS.md`-jének naplójába is bekerül.
+- A napló a [`docs/handoff-log.md`](docs/handoff-log.md) fájlban van (a teljes rendszert érintő munka); a modulmunka a `docs/modules/<Modul>/handoff-log.md` naplójába is.
 - **Újabb bejegyzés felülre.** Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi nincs kipróbálva, mi a következő lépés (minta: `ft-handoff`).
 - Munkamenet elején olvasd el a napló utolsó bejegyzéseit; a munkamenet végén ott írj új bejegyzést.
 - A napló nem kerül vissza ebbe a fájlba: a Codex az `AGENTS.md`-ből csak a `project_doc_max_bytes` határig olvas (alapból 32 KiB, a lánc összesen), ezért ez a fájl a Boost-blokkal együtt maradjon e határ alatt.

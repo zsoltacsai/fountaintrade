@@ -64,6 +64,7 @@ Minden elnevezett limiter az `app/Providers/RateLimitServiceProvider.php`-ban va
 
 - Titok csak környezeti változóból jön, a kódban `config()`-on át (az `env()` csak a `config/` fájlokban). Titok nem kerül a tárba, a naplóba, a kivételüzenetbe, az API-válaszba, az Inertia-propba, a commitba, a PR-be vagy az `AGENTS.md`-be.
 - Bérlőnkénti titok (Számlázz.hu, Billingo, NAV, WooCommerce, AI kulcs): `encrypted` cast, a modellben `$hidden`, és a válaszban legfeljebb a megléte jelenik meg („be van állítva”).
+- Az `APP_KEY` mit titkosít, és hogyan rotálható (előző kulcsok, a kulcstól függő HMAC-ek, passkey): [`docs/app-key-rotation.md`](../../../docs/app-key-rotation.md).
 - Érzékeny paraméter: `#[\SensitiveParameter]`. Naplóba azonosító és esemény kerül, jelszó, token, kulcs, teljes kérés- vagy választörzs nem.
 - A nyugta-QR titkos tokenje nem kerül lista- vagy részlet-válaszba.
 - A válaszban mezők engedélylistával (API Resource vagy explicit tömb), nem a teljes modell.
