@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Http\Controllers;
 
 use App\Models\User;
+use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
@@ -51,6 +52,7 @@ final readonly class SaleController
         private Checkout $checkout,
         private ReceiptService $receipts,
         private VatRateResolver $vatRates,
+        private IntlFormatter $intl,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -281,6 +283,7 @@ final readonly class SaleController
             'is_fully_returned' => $totalRemainingMillis === 0,
             'note' => $sale->note,
             'completed_at' => $sale->completedAt->toIso8601String(),
+            'completed_at_formatted' => $this->intl->formatDateTime($sale->completedAt, $locale),
             'lines' => $serializedLines,
         ];
     }
@@ -308,6 +311,7 @@ final readonly class SaleController
             'gross_total_formatted' => $money($return->grossTotal),
             'reason' => $return->reason,
             'returned_at' => $return->returnedAt->toIso8601String(),
+            'returned_at_formatted' => $this->intl->formatDateTime($return->returnedAt, $locale),
             'lines' => array_map(static fn ($line): array => [
                 'id' => $line->id,
                 'sale_line_id' => $line->saleLineId,

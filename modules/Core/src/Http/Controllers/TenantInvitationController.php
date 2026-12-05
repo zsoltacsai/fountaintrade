@@ -97,6 +97,15 @@ final readonly class TenantInvitationController
         return back();
     }
 
+    private static function status(TenantInvitation $invitation): string
+    {
+        return match (true) {
+            $invitation->isAccepted() => 'accepted',
+            $invitation->isExpired() => 'expired',
+            default => 'pending',
+        };
+    }
+
     /**
      * @return array<string, int|string|null>
      */
@@ -107,6 +116,7 @@ final readonly class TenantInvitationController
             'email' => $invitation->email,
             'role' => $invitation->role,
             'role_label' => RoleLabel::for($invitation->role),
+            'status' => self::status($invitation),
             'expires_at' => $invitation->expires_at->toIso8601String(),
             'accepted_at' => $invitation->accepted_at?->toIso8601String(),
             'created_at' => $invitation->created_at?->toIso8601String(),

@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace FountainTrade\ReceiptData\Tests;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\ReceiptData\Services\BudapestCalendarDay;
 use FountainTrade\ReceiptData\Services\NavVatCategoryMappings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\InteractsWithTenants;
 use Tests\Concerns\SeedsCoreVatReferenceData;
@@ -142,6 +144,67 @@ final class ReceiptDataPreviewTest extends TestCase
                 ->where('preview.vatCategories.0.nav_category_name', 'A')
                 ->where('preview.vatCategories.0.sale_gross_minor', 1280)
                 ->where('preview.blockingRequirements', ['receipt_serial_mapping', 'issuing_software_registration']));
+    }
+
+    public function test_preview_amounts_are_formatted_by_the_money_formatter_in_the_active_language(): void
+    {
+        $this->enableFeature('receipt-data.enyugta');
+        $this->seedCoreVatReferenceData();
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+        $this->mapStandardRate($tenantId);
+
+        $sale = $this->actingAs($owner)
+            ->postJson(route('pos.store'), $this->salePayload($locationId, '3'))
+            ->assertCreated();
+        $this->actingAs($owner)
+            ->postJson(route('pos.returns.storno', ['sale' => (int) $sale->json('sale.id')]), ['refund_method' => 'card'])
+            ->assertCreated();
+        $this->actingAs($owner)
+            ->postJson(route('pos.store'), $this->salePayload($locationId, '8'))
+            ->assertCreated();
+
+        $date = now('Europe/Budapest')->format('Y-m-d');
+
+        foreach (['hu', 'en'] as $locale) {
+            $this->actingAs($owner)
+                ->withSession(['locale' => $locale])
+                ->get(route('receipt-data.settings', ['date' => $date]))
+                ->assertOk()
+                ->assertInertia(fn (AssertableInertia $page) => $page
+                    ->where('preview.totalGrossFormatted', Money::ofMinor(10160, 'HUF')->format($locale))
+                    ->where('preview.vatCategories.0.sale_gross_formatted', Money::ofMinor(13970, 'HUF')->format($locale))
+                    ->where('preview.vatCategories.0.modifying_gross_formatted', Money::ofMinor(-3810, 'HUF')->format($locale))
+                    ->where('preview.vatCategories.0.total_gross_formatted', Money::ofMinor(10160, 'HUF')->format($locale)));
+        }
+
+        $this->actingAs($owner)
+            ->withSession(['locale' => 'hu'])
+            ->get(route('receipt-data.settings', ['date' => $date]))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('preview.vatCategories.0.total_gross_formatted', fn (string $formatted): bool => preg_match('/^10\s160\s/u', $formatted) === 1));
+    }
+
+    public function test_saved_vat_mappings_are_listed_without_any_nav_call(): void
+    {
+        Http::preventStrayRequests();
+        $this->enableFeature('receipt-data.enyugta');
+        $this->seedCoreVatReferenceData();
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+        $this->mapStandardRate($tenantId);
+
+        $this->actingAs($owner)
+            ->get(route('receipt-data.settings'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('referenceData', null)
+                ->has('vatMappings', 1)
+                ->where('vatMappings.0.vat_rate_code', 'standard')
+                ->where('vatMappings.0.nav_category_name', 'A'));
+
+        Http::assertNothingSent();
     }
 
     private function mapStandardRate(int $tenantId): void

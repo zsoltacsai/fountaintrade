@@ -9,6 +9,7 @@ use DOMElement;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserCredentials;
 use FountainTrade\ReceiptData\Services\NavReceiptAuthToken;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class NavReceiptAuthTokenTest extends TestCase
@@ -118,6 +119,55 @@ final class NavReceiptAuthTokenTest extends TestCase
         Http::fake(['*' => Http::response('<AuthTokenResponse><token>expired</token><validTo>'.$validTo.'</validTo></AuthTokenResponse>')]);
 
         $this->assertFalse($this->app->make(NavReceiptAuthToken::class)->verify($credentials));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function taxNumbers(): iterable
+    {
+        yield 'plain eight digits' => ['12345678'];
+        yield 'plain eleven digits' => ['12345678142'];
+        yield 'formatted with dashes' => ['12345678-1-42'];
+        yield 'formatted with spaces' => [' 12345678 - 1 - 42 '];
+    }
+
+    #[DataProvider('taxNumbers')]
+    public function test_the_auth_token_request_sends_only_the_eight_digit_taxpayer_id(string $taxNumber): void
+    {
+        $credentials = new NavTechnicalUserCredentials([
+            'login' => 'sandbox-user',
+            'tax_number' => $taxNumber,
+            'password' => 'sandbox-password',
+            'signing_key' => 'sandbox-signing-key',
+            'exchange_key' => '1234567890123456',
+        ]);
+        Http::fake(['*' => Http::response('', 400)]);
+
+        $this->app->make(NavReceiptAuthToken::class)->verify($credentials);
+
+        Http::assertSent(function ($request): bool {
+            $document = new DOMDocument;
+            $document->loadXML($request->body());
+            $nodes = $document->getElementsByTagNameNS('http://schemas.nav.gov.hu/NTCA/2.0/common/authservice', 'taxNumber');
+
+            return $nodes->length === 1 && $nodes->item(0)?->textContent === '12345678';
+        });
+    }
+
+    public function test_a_tax_number_without_eight_digits_sends_no_request(): void
+    {
+        $credentials = new NavTechnicalUserCredentials([
+            'login' => 'sandbox-user',
+            'tax_number' => '1234-5',
+            'password' => 'sandbox-password',
+            'signing_key' => 'sandbox-signing-key',
+            'exchange_key' => '1234567890123456',
+        ]);
+        Http::fake();
+
+        $this->assertFalse($this->app->make(NavReceiptAuthToken::class)->verify($credentials));
+        Http::assertNothingSent();
     }
 
     /**

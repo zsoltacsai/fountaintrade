@@ -28,6 +28,7 @@ type ReceiptReturnRow = {
     refund_method_label: string;
     gross_total_formatted: string;
     returned_at: string;
+    returned_at_formatted: string;
     reason: string | null;
 };
 
@@ -35,6 +36,7 @@ type Receipt = {
     sale_id: number;
     receipt_number: string | null;
     completed_at: string;
+    completed_at_formatted: string;
     payment_method_label: string;
     net_total_formatted: string;
     vat_total_formatted: string;
@@ -133,7 +135,7 @@ const printPage = (): void => {
                 </div>
                 <div class="flex justify-between">
                     <span>{{ t('pos::pos.receipt.date') }}</span>
-                    <span>{{ receipt.completed_at }}</span>
+                    <span>{{ receipt.completed_at_formatted }}</span>
                 </div>
                 <div class="flex justify-between">
                     <span>{{ t('pos::pos.receipt.payment_method') }}</span>

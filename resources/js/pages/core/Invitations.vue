@@ -2,6 +2,7 @@
 import { Head, router, useForm } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,11 +14,14 @@ type RoleOption = {
     label: string;
 };
 
+type InvitationStatus = 'pending' | 'expired' | 'accepted';
+
 type InvitationItem = {
     id: number;
     email: string;
     role: string;
     role_label: string;
+    status: InvitationStatus;
     expires_at: string;
     accepted_at: string | null;
     created_at: string | null;
@@ -28,7 +32,22 @@ const props = defineProps<{
     roles: RoleOption[];
 }>();
 
-const { t } = useI18n();
+const { t, formatDate } = useI18n();
+
+const statusVariants = {
+    pending: 'secondary',
+    expired: 'outline',
+    accepted: 'default',
+} as const;
+
+const statusDate = (invitation: InvitationItem): string =>
+    t(`core::invitations.dates.${invitation.status}`, {
+        date: formatDate(
+            invitation.status === 'accepted' && invitation.accepted_at
+                ? invitation.accepted_at
+                : invitation.expires_at,
+        ),
+    });
 
 const form = useForm({
     email: '',
@@ -100,18 +119,35 @@ const revokeInvitation = (id: number): void => {
             </div>
         </form>
 
-        <div class="flex flex-col gap-3">
+        <div
+            v-if="invitations.length === 0"
+            class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-border p-8 text-center"
+        >
+            <p class="font-medium">{{ t('core::invitations.empty.title') }}</p>
+            <p class="text-sm text-muted-foreground">
+                {{ t('core::invitations.empty.description') }}
+            </p>
+        </div>
+
+        <div v-else class="flex flex-col gap-3">
             <div
                 v-for="invitation in invitations"
                 :key="invitation.id"
-                class="flex items-center justify-between rounded-lg border border-border p-4"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-4"
             >
-                <div class="text-sm">
-                    <p class="font-medium">{{ invitation.email }}</p>
+                <div class="min-w-0 text-sm">
+                    <p class="truncate font-medium">{{ invitation.email }}</p>
                     <p class="text-muted-foreground">
                         {{ invitation.role_label }}
                     </p>
+                    <p class="text-muted-foreground">
+                        {{ statusDate(invitation) }}
+                    </p>
                 </div>
+
+                <Badge :variant="statusVariants[invitation.status]">
+                    {{ t(`core::invitations.status.${invitation.status}`) }}
+                </Badge>
 
                 <Button
                     v-if="!invitation.accepted_at"

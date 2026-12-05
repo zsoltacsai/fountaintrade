@@ -26,7 +26,7 @@ return [
     'reference_data_failed' => 'A NAV sandbox referenciaadatai nem kérhetők le. A válasz részletei nem jelennek meg.',
     'vat_mapping_title' => 'Bérlői ÁFA-kategória-megfeleltetés',
     'vat_mapping_description' => 'A Core ÁFA-azonosítókat kézzel rendeld hozzá a NAV frissen lekért kategóriáihoz. A rendszer nem következtet a NAV-kategóriára pusztán a százalékból.',
-    'vat_mapping_needs_reference_data' => 'Előbb kérd le a NAV sandbox referenciaadatait.',
+    'vat_mapping_needs_reference_data' => 'A megfeleltetések módosításához kérd le a NAV sandbox referenciaadatait.',
     'vat_mapping_unselected' => 'Válassz NAV-kategóriát',
     'vat_mapping_select_label' => ':rate NAV-kategóriája',
     'save_vat_mapping' => 'Megfeleltetés mentése',

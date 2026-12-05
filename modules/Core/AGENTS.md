@@ -140,6 +140,12 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 
 ## Átadási napló
 
+### 2026-12-05, Claude, meghívólista állapota és hibaoldalak (`fix/error-pages-and-ui-polish`)
+- Készült: a `TenantInvitationController::serializeInvitation` `status` mezőt ad (`accepted` / `expired` / `pending`), a `Invitations.vue` állapotjelvényt, dátumsort (`core::invitations.dates.*`) és üres állapotot (`core::invitations.empty.*`) mutat, en/hu. A lejárt vagy felhasznált meghívó (410) és a rossz fiókkal elfogadott meghívó (403) az `app/` rétegbeli közös hibaoldalt kapja (`ErrorPage`, `RenderClientErrors`, `resources/views/errors/page.blade.php`); debug módban sem a Symfony oldal jön (~1 MB), hanem a rövid, fordított oldal. A `ft-feature-flags` skill leírja, hogy a `ft:flag:enable|disable` hatókör (`--platform`, `--tenant`, `--user`) nélkül hibával áll le.
+- Kipróbálva: `TenantInvitationTest` (állapot JSON-ban és Inertiában, üres lista, szövegek mindkét nyelven, 410 debug módban <20 KB és nem szivárog, 403 oldal); böngészőben (390 px) a lista három állapota és a magyar 410 oldal.
+- Nincs kezelve: a meghívó visszavonása és újraküldése audit nélkül marad (az azonos címre újraküldött meghívó csendben lecseréli a régit); külön döntés.
+- Következő: a visszavonás/újraküldés auditja.
+
 ### 2026-12-01, Codex, Invoicing eladói profil-szerződés
 - Készült: `TenantInvoiceProfileDirectory::current()` és `TenantInvoiceProfile`; csak aktív bérlő kontextusban olvas, a számlázási profiladatokat adja át, kapcsolattartói személyes adat nélkül.
 - Kipróbálva: a tenant-szűrést az Invoicing HTTP-tesztek fedik; a GitHub CI még szükséges a PHP/Larastan ellenőrzéshez.

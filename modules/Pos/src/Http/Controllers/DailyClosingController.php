@@ -6,6 +6,7 @@ namespace FountainTrade\Pos\Http\Controllers;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Inventory\Contracts\LocationData;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
@@ -34,6 +35,7 @@ final readonly class DailyClosingController
         private DailyClosingService $service,
         private DailyClosingDirectory $closings,
         private LocationDirectory $locations,
+        private IntlFormatter $intl,
     ) {}
 
     public function index(DailyClosingFilterRequest $request): InertiaResponse|JsonResponse
@@ -214,6 +216,7 @@ final readonly class DailyClosingController
                 : ($locationNames[$closing->locationId] ?? '#'.$closing->locationId),
             'note' => $closing->note,
             'closed_at' => $closing->closedAt->toIso8601String(),
+            'closed_at_formatted' => $this->intl->formatDateTime($closing->closedAt, $locale),
             ...$this->serializeReportData(
                 currency: $closing->currencyCode,
                 salesCount: $closing->salesCount,

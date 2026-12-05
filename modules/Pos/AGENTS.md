@@ -78,10 +78,17 @@ A kassza online eladása, nyomtatható nyugta QR-kóddal és titkos tokennel, r�
 ## Szerződés-igények
 
 - **Architekt:** a későbbi Invoicing/Reports bővítéshez lapozott eladás- és visszárú-olvasó szerződés.
+- **Architekt:** a bérlő időzónáját adó Core szerződés (a Core profil `timezone` mezője ma nem érhető el szerződésen át). Addig a POS időpontjai az alkalmazás időzónájában (alapból UTC) jelennek meg.
 
 ## Átadási napló
 
 Újabb bejegyzés kerüljön felülre.
+
+### 2026-12-05, Claude, magyar felület javítások (`fix/error-pages-and-ui-polish`)
+- Készült: a validációs üzenetek mezőnevei fordítottak (`lang/{hu,en}/validation.php` `attributes`, köztük a `lines.*.unit_price`-szerű csillagos kulcsok); az eladás-, visszárú- és zárás-oldalak időpontjai az `IntlFormatter`-rel formázottak (`completed_at_formatted`, `returned_at_formatted`, `closed_at_formatted`, a nyers ISO érték megmarad az adatok mellett).
+- Korlát: az időpontok az alkalmazás időzónájában jelennek meg (a Core nem ad bérlői időzónát); lásd a Szerződés-igényt.
+- Kipróbálva: `PosDisplayTest` (hu/en mezőnevek, hu/en dátumformátum); a teljes helyi CI eredménye a `docs/handoff-log.md` bejegyzésben.
+- Következő: a bérlői időzóna szerződés (Architekt).
 
 ### 2026-12-04, Claude, Budapest napi határ a kasszában (QA javítás, #74)
 - Készült: a `Checkout` HU bérlőnél a Budapest szerinti naptári napra oldja fel az ÁFA-kulcsot (az alkalmazás időzónájú napi dátumként); az `EloquentSaleDirectory::between` és `EloquentReturnDirectory::between` a határokat az alkalmazás időzónájára váltja a lekérdezés előtt, így nem UTC időzónájú hívó (ReceiptData) is a tárolt időpontokhoz igazodó időszakot kap. UTC hívóknál a viselkedés nem változik. A bizonylatsorszám és a #76 számozás változatlan.

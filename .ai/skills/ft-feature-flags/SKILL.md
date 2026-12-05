@@ -95,7 +95,13 @@ docker compose exec -T app php artisan ft:flag:purge pos.sale-sound --force --no
 docker compose exec -T app php artisan ft:flag:purge --undefined --force --no-interaction           # a kódból már törölt flagek maradékai
 ```
 
-- Az `enable`/`disable` hatókör nélkül nem fut (nincs véletlen platformszintű bekapcsolás); egyszerre csak egy hatókör adható.
+- Az `enable`/`disable` hatókör nélkül **hibával leáll** (nincs véletlen platformszintű bekapcsolás): `ERROR  A scope is required: give exactly one of --platform, --tenant or --user.` Mindig adj meg pontosan egy hatókört; egyszerre csak egy adható. Helyi, saját stacken a platformra kapcsolás:
+
+  ```bash
+  docker compose exec -T app php artisan ft:flag:enable core.invitations --platform --by=zsolt --reason="local check" --no-interaction
+  docker compose exec -T app php artisan ft:flag:enable receipt-data.enyugta --tenant=12 --by=zsolt --reason="pilot" --no-interaction
+  docker compose exec -T app php artisan ft:flag:enable pos.sale-sound --user=7 --by=zsolt --no-interaction
+  ```
 - A `purge` élesben `--force` nélkül, nem interaktívan nem töröl.
 - Ügynök flaget **élesben nem kapcsol be**; a bekapcsolás a tulajdonos külön lépése (a terv 26. pontja). Ügynök csak tesztben és a saját fejlesztői stackjén kapcsol.
 

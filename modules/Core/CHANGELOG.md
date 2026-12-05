@@ -2,6 +2,9 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A meghívólista minden meghívóhoz állapotot ad (`pending`, `expired`, `accepted`; en/hu felirat és dátum) és üres állapotot mutat; a `TenantInvitationController` a `status` mezőt is visszaadja.
+- A lejárt vagy felhasznált meghívó (410) és a rossz fiókkal elfogadott meghívó (403) a közös, fordított, Vendolum arculatú hibaoldalt kapja a Symfony hibaoldal helyett (`app/Exceptions/ErrorPage`, `RenderClientErrors`; leírás: `ft-security` skill).
+
 - `TenantInvoiceProfileDirectory` és `TenantInvoiceProfile`: aktuális bérlő számlázási adatai kizárólag tenant-kontextusban, kapcsolattartói személyes adatok nélkül.
 - A modul váza: `module.json`, Composer path-csomag, `CoreServiceProvider`.
 - Feature flagek (0.14): `FeatureFlags`, `ManagesFeatureFlags`, `TenantContext` szerződés, `FeatureFlagChanged` esemény, `feature:` middleware, `RequiresFeature`, `whenFeatureActive`, `ft:flag:*` parancsok, `core_feature_flags` tábla (migráció `2026_11_28_140000`).

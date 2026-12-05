@@ -66,6 +66,7 @@ type Sale = {
     has_returns: boolean;
     is_fully_returned: boolean;
     completed_at: string;
+    completed_at_formatted: string;
     lines: SaleLine[];
 };
 
@@ -517,7 +518,7 @@ const submit = (): void => {
                                 </div>
                             </td>
                             <td class="p-3 text-xs text-muted-foreground">
-                                {{ sale.completed_at }}
+                                {{ sale.completed_at_formatted }}
                             </td>
                             <td class="p-3">
                                 <div class="flex flex-wrap justify-end gap-2">

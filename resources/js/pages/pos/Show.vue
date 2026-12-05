@@ -36,6 +36,7 @@ type Sale = {
     returned_gross_total_formatted: string;
     is_fully_returned: boolean;
     completed_at: string;
+    completed_at_formatted: string;
     lines: SaleLine[];
 };
 
@@ -47,6 +48,7 @@ type SaleReturn = {
     gross_total_formatted: string;
     reason: string | null;
     returned_at: string;
+    returned_at_formatted: string;
     lines: {
         id: number;
         description: string;
@@ -441,7 +443,7 @@ const submitStorno = (): void => {
                                 {{ ret.reason ?? '–' }}
                             </td>
                             <td class="p-3 text-xs text-muted-foreground">
-                                {{ ret.returned_at }}
+                                {{ ret.returned_at_formatted }}
                             </td>
                         </tr>
                         <tr v-if="returns.length === 0">

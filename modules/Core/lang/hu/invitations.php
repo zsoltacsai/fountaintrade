@@ -9,6 +9,20 @@ return [
     'sent' => 'Meghívó elküldve.',
     'revoked' => 'Meghívó visszavonva.',
     'accepted' => 'Meghívó elfogadva.',
+    'status' => [
+        'pending' => 'Függőben',
+        'expired' => 'Lejárt',
+        'accepted' => 'Elfogadva',
+    ],
+    'dates' => [
+        'pending' => 'Lejár: :date',
+        'expired' => 'Lejárt: :date',
+        'accepted' => 'Elfogadva: :date',
+    ],
+    'empty' => [
+        'title' => 'Még nincs meghívó',
+        'description' => 'Az elküldött meghívók itt jelennek meg az állapotukkal együtt.',
+    ],
     'form' => [
         'email' => 'E-mail-cím',
         'email_placeholder' => 'kollega@example.com',

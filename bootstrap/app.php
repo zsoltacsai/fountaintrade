@@ -2,6 +2,7 @@
 
 use App\Exceptions\ConcealInternalErrors;
 use App\Exceptions\ExceptionReportContext;
+use App\Exceptions\RenderClientErrors;
 use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\EnsurePlatformAdministrator;
 use App\Http\Middleware\EnsurePlatformTwoFactor;
@@ -66,7 +67,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->context(fn (Throwable $exception): array => app(ExceptionReportContext::class)($exception));
 
-        $exceptions->respond(
-            fn (Response $response, Throwable $exception, Request $request): Response => app(ConcealInternalErrors::class)($response, $exception, $request),
-        );
+        $exceptions->respond(function (Response $response, Throwable $exception, Request $request): Response {
+            $response = app(RenderClientErrors::class)($response, $exception, $request);
+
+            return app(ConcealInternalErrors::class)($response, $exception, $request);
+        });
     })->create();

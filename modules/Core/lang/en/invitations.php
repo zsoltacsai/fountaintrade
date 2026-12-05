@@ -9,6 +9,20 @@ return [
     'sent' => 'Invitation sent.',
     'revoked' => 'Invitation revoked.',
     'accepted' => 'Invitation accepted.',
+    'status' => [
+        'pending' => 'Pending',
+        'expired' => 'Expired',
+        'accepted' => 'Accepted',
+    ],
+    'dates' => [
+        'pending' => 'Expires on :date',
+        'expired' => 'Expired on :date',
+        'accepted' => 'Accepted on :date',
+    ],
+    'empty' => [
+        'title' => 'No invitations yet',
+        'description' => 'Invitations you send will appear here with their status.',
+    ],
     'form' => [
         'email' => 'Email address',
         'email_placeholder' => 'colleague@example.com',
