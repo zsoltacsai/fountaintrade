@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Pos\Http\Controllers;
 
+use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Pos\Contracts\SaleLineData;
 use FountainTrade\Pos\Contracts\SaleReturnData;
@@ -19,6 +20,7 @@ final readonly class ReceiptController
 {
     public function __construct(
         private ReceiptService $receipts,
+        private IntlFormatter $intl,
     ) {}
 
     public function print(Request $request, int $sale): InertiaResponse|JsonResponse
@@ -72,6 +74,7 @@ final readonly class ReceiptController
             'sale_id' => $sale->id,
             'receipt_number' => $sale->receiptNumber,
             'completed_at' => $sale->completedAt->toIso8601String(),
+            'completed_at_formatted' => $this->intl->formatDateTime($sale->completedAt, $locale),
             'currency' => $sale->currencyCode,
             'payment_method' => $sale->paymentMethod->value,
             'payment_method_label' => $sale->paymentMethod->label(),
@@ -116,7 +119,7 @@ final readonly class ReceiptController
                 'vat_formatted' => $money($row['vat']),
                 'gross_formatted' => $money($row['gross']),
             ], $receipt->vatBreakdown),
-            'returns' => array_map(static fn (SaleReturnData $return): array => [
+            'returns' => array_map(fn (SaleReturnData $return): array => [
                 'id' => $return->id,
                 'receipt_number' => $return->receiptNumber,
                 'type' => $return->type->value,
@@ -125,6 +128,7 @@ final readonly class ReceiptController
                 'gross_total' => $return->grossTotal,
                 'gross_total_formatted' => $money($return->grossTotal),
                 'returned_at' => $return->returnedAt->toIso8601String(),
+                'returned_at_formatted' => $this->intl->formatDateTime($return->returnedAt, $locale),
                 'reason' => $return->reason,
             ], $receipt->returns),
             'returned_net_total' => $receipt->returnedNetTotal,

@@ -30,6 +30,7 @@ type SavedClosing = {
     location_name: string;
     note: string | null;
     closed_at: string;
+    closed_at_formatted: string;
     sales_count: number;
     returns_count: number;
     sales_gross_total_formatted: string;

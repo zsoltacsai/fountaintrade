@@ -80,6 +80,7 @@ type SavedClosing = PreviewReport & {
     closing_date: string;
     location_name: string;
     closed_at: string;
+    closed_at_formatted: string;
 };
 
 const props = defineProps<{
@@ -628,7 +629,7 @@ const submitClosing = (): void => {
                                 {{ closing.gross_total_formatted }}
                             </td>
                             <td class="p-3 text-xs text-muted-foreground">
-                                {{ closing.closed_at }}
+                                {{ closing.closed_at_formatted }}
                             </td>
                         </tr>
                         <tr v-if="closings.length === 0">
