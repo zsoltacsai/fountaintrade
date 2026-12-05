@@ -4,6 +4,7 @@ use App\Exceptions\ConcealInternalErrors;
 use App\Exceptions\ExceptionReportContext;
 use App\Exceptions\RenderClientErrors;
 use App\Http\Middleware\AddSecurityHeaders;
+use App\Http\Middleware\EnsureConcealedPlatformAdministrator;
 use App\Http\Middleware\EnsurePlatformAdministrator;
 use App\Http\Middleware\EnsurePlatformTwoFactor;
 use App\Http\Middleware\HandleAppearance;
@@ -41,6 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'platform' => EnsurePlatformAdministrator::class,
+            'platform.concealed' => EnsureConcealedPlatformAdministrator::class,
             'platform.2fa' => EnsurePlatformTwoFactor::class,
         ]);
 
