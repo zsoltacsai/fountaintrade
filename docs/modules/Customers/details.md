@@ -77,7 +77,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - GDPR export és törlés, valamint annak eldöntése, hogy az audit napló vevőnevet tartalmazó sorai hogyan viszonyulnak a törlési kéréshez.
 - POS/Loyalty integráció (vevő kiválasztása a kasszán, pontok, vásárlási előzmény), ehhez írási szerződés vagy esemény-alapú szinkron.
 - Vevői értesítések (e-mail/SMS sablonok, születésnap, visszahívás) a 8a. szakaszban.
-- Vevőimport (CSV/XLS/XLSX) az Import modulban; ehhez a modulnak írási felület kell (szerződés-igény).
+- Vevőimport (CSV/XLS/XLSX) az Import modulban; ehhez a modulnak írási felület kell (szerződés-igény). Terv: [`import-module-design.md`](../../import-module-design.md), 6. pont (`CustomerWriter` kivonása a `Http\Requests` szabályaiból, `CustomerImportTarget`, `(tenant_id, tax_number)` index, kétértelmű találat kezelése; az I1 szelet, a javasolt első szelet).
 - Cím országonkénti strukturált bontása (utcatípus, házszám) és irányítószám-kereső.
 - Lapozás és nagy adathalmaz: a lista most a bérlő összes vevőjét betölti (a keresés szűkít); a lista és a szerződés `search` az inaktív vevőket is visszaadja, az aktívra szűrés a POS/értesítési szelet igénye.
 - Soft delete és a hivatkozó modulok (eladás, számla) viselkedése; most a törlés végleges.

@@ -50,5 +50,5 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - Vonalkód (EAN-13) és címkenyomtatás (Labels almodul).
 - Keresés és lapozás a terméklistán; a mostani lista a bérlő összes termékét egyszerre tölti be.
 - Törölt termék megőrzése (soft delete) és a hivatkozó modulok (készlet, eladás) viselkedése; most a törlés végleges.
-- A termék írási felülete az Import modul számára (szerződés-igény az Architektnél), amikor az import indul.
+- A termék írási felülete az Import modul számára (szerződés-igény az Architektnél), amikor az import indul. Terv: [`import-module-design.md`](../../import-module-design.md), 6. pont (`ProductWriter` kivonása, `ProductImportTarget`, kategória név szerint, `products` korlát létrehozáskor; az I4 szelet).
 - Döntés a `catalog.products` feature flagről: ebben a szeletben nincs flag, mert a funkció a Tulajdonos/Vezető számára teljes, nem félkész; ha a tulajdonos fokozatos bevezetést kér, a flag és a globális flaglistát ellenőrző Core-teszt frissítése külön, az Architekt ágán megy.
