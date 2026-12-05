@@ -7,6 +7,7 @@
 - Kipróbálva: `composer validate --strict --no-check-publish` zöld; `composer show laravel/framework` v13.44.1; `composer audit` és `composer audit --locked` „No security vulnerability advisories found”; a teljes helyi CI eredménye alább, a PR-ben.
 - Nincs kipróbálva: a `compat` lépés a worktree miatt kimarad a helyi CI-ban (a GitHub `CI Gate` futtatja); a `1e999999`-es bemenet viselkedése nem lett tesztelve, mert nincs érintett szabály a kódban.
 - Következő: ha valaha `multiple_of` vagy numerikus mezőt összehasonlító `gt/gte/lt/lte` kerül a kódba, előtte `bail|numeric|min|max` korlát és `1e999999`-es teszt (422) kell; a Dependabot/Renovate-szerű automatikus frissítés még nincs (javaslat).
+
 ### 2026-12-05, Claude, dokumentáció: `APP_KEY` rotáció, pilot ellenőrzőlista, modul-`AGENTS.md` méret (`docs/app-key-pilot-agents-size`)
 - Kiindulás: `main` (`85d1521`), ág: `docs/app-key-pilot-agents-size`. Kód nem változott; egy kis ellenőrző szkript és a CI-bekötése készült.
 - Készült:
