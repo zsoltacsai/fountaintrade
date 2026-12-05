@@ -26,6 +26,7 @@ final class CustomRoleTest extends TestCase
 
         $this->enableFeature('core.members');
         $this->tenant = Tenant::create(['name' => 'Custom Store']);
+        $this->grantCustomRoles($this->tenant);
         $this->actAsTenant($this->tenant);
     }
 

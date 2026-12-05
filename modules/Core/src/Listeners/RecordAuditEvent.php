@@ -18,6 +18,7 @@ use FountainTrade\Core\Events\TenantInvitationCreated;
 use FountainTrade\Core\Events\TenantInvitationResent;
 use FountainTrade\Core\Events\TenantInvitationRevoked;
 use FountainTrade\Core\Events\TenantModuleEntitlementChanged;
+use FountainTrade\Core\Events\TenantProfileUpdated;
 use FountainTrade\Core\Events\TenantSwitched;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -125,6 +126,15 @@ final readonly class RecordAuditEvent
                 tenantId: $event->tenantId,
                 actorId: $event->userId,
                 subjectType: 'tenant',
+                subjectId: $event->tenantId,
+                context: $event->toAuditContext(),
+                occurredAt: $event->occurredAt,
+            ),
+            $event instanceof TenantProfileUpdated => new AuditEntry(
+                action: 'tenant.profile.updated',
+                tenantId: $event->tenantId,
+                actorId: $event->actorId,
+                subjectType: 'tenant_profile',
                 subjectId: $event->tenantId,
                 context: $event->toAuditContext(),
                 occurredAt: $event->occurredAt,

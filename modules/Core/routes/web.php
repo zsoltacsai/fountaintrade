@@ -73,6 +73,8 @@ Route::middleware(['web', 'feature:core.tenant-settings', 'auth', 'verified', 't
             ->name('tenant-settings.show');
         Route::patch('settings/tenant', [TenantSettingsController::class, 'update'])
             ->name('tenant-settings.update');
+        Route::patch('settings/tenant/profile', [TenantSettingsController::class, 'updateProfile'])
+            ->name('tenant-settings.profile.update');
     });
 
 Route::middleware(['web'])

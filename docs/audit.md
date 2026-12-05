@@ -58,8 +58,11 @@ Laravel database notification séma, bérlői kötéssel: `id` (uuid), `tenant_i
 | `invoicing.nav_credentials.changed` | `Invoicing\Events\NavTechnicalUserCredentialsChanged` | bérlő | user (nincs, ha nem kérésből jön) | nav_technical_user (a bérlő azonosítója) |
 | `tenant.settings.updated` | `TenantSettingsController::update` | bérlő | user | tenant |
 | `tenant.profile.created` | `TenantRegistrationService::register` | az új bérlő | a regisztráló | tenant_profile |
+| `tenant.profile.updated` | `Events\TenantProfileUpdated` | bérlő | a módosító | tenant_profile (a bérlő azonosítója) |
 
 A szerepkör- és tagságváltozás eseményeken át naplózódik (`RoleAssigned`/`RoleRevoked`); az egyedi szerepkör definíciójának változása és a bérlőbeállítás módosítása még nem ad ki közös eseményt, ezért ott a szolgáltatás, illetve a vezérlő naplóz közvetlenül. Indok: ezekre ma csak az audit reagál, egy új közös esemény üres felület lenne; amikor más modul (pl. admin felület) is figyelni fogja, eseménnyé alakítható.
+
+A bérlőprofil módosítása (`tenant.profile.updated`) csak a módosított mezők neveit (`changed_fields`) naplózza; érték csak az időzónánál szerepel (`previous_timezone`, `timezone`), a kapcsolattartó neve, e-mail-címe és telefonszáma, a számlaértesítő cím soha. Ha egy mentés semmit sem változtat, nem kerül be sor.
 
 A meghívó naplóbejegyzései (`created`, `resent`, `revoked`) a meghívó és a bérlő azonosítóját, a szerepet és az aktort hordozzák; a token és a nyers e-mail-cím soha, az e-mail-cím csak `email_hash` (SHA-256, kisbetűsítve és vágva) alakban, hogy a törölt meghívó is visszakereshető legyen. Az újraküldés (azonos bérlőn belül azonos címre újabb meghívó) a régi, még el nem fogadott meghívókat lecseréli; a `resent` bejegyzés `replaced_invitation_ids` mezője felsorolja a lecserélteket, az `invitation_id` az újat. Az újraküldés az új meghívóra a `created` bejegyzést is létrehozza.
 

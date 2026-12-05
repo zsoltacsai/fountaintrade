@@ -7,6 +7,7 @@ namespace FountainTrade\Core\Tests\Concerns;
 use App\Models\User;
 use FountainTrade\Core\Authorization\TenantRoleManager;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantMembershipStatus;
 use FountainTrade\Core\Models\Tenant;
@@ -46,6 +47,11 @@ trait InteractsWithTenantRoles
             $roles = $this->app->make(TenantRoleManager::class);
             $roles->assign($user, $roles->role($role instanceof SystemRole ? $role->value : $role));
         });
+    }
+
+    protected function grantCustomRoles(Tenant $tenant, string $plan = 'premium'): void
+    {
+        $this->app->make(Entitlements::class)->assignPlanForTenant($tenant->id, $plan, actor: 'test');
     }
 
     protected function actAsTenant(Tenant $tenant): string

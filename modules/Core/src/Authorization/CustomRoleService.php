@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Models\Role;
@@ -20,12 +21,20 @@ final readonly class CustomRoleService
 {
     public const int NAME_MAX_LENGTH = 64;
 
+    public const string FEATURE = 'core.custom-roles';
+
     public function __construct(
         private PermissionCatalog $catalog,
         private ConnectionInterface $database,
         private Container $container,
         private AuditLog $audit,
+        private Entitlements $entitlements,
     ) {}
+
+    public function isEntitled(): bool
+    {
+        return $this->entitlements->canUseFeature(self::FEATURE);
+    }
 
     public function find(int $roleId): Role
     {
@@ -48,6 +57,7 @@ final readonly class CustomRoleService
     public function create(User $actor, string $name, array $permissions): Role
     {
         $tenantId = $this->currentTenantId();
+        $this->assertEntitled();
         $name = $this->validName($name);
         $permissions = $this->validPermissions($actor, $permissions);
 
@@ -84,6 +94,7 @@ final readonly class CustomRoleService
     public function update(User $actor, Role $role, string $name, array $permissions): Role
     {
         $tenantId = $this->currentTenantId();
+        $this->assertEntitled();
         $role = $this->find($role->id);
         $name = $this->validName($name);
         $permissions = $this->validPermissions($actor, $permissions);
@@ -143,6 +154,13 @@ final readonly class CustomRoleService
             subjectId: $roleId,
             context: ['name' => $roleName],
         ));
+    }
+
+    private function assertEntitled(): void
+    {
+        if (! $this->isEntitled()) {
+            throw RoleAssignmentException::customRolesNotEntitled();
+        }
     }
 
     private function validName(string $name): string

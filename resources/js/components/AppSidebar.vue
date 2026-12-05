@@ -8,16 +8,19 @@ import {
     CircleHelp,
     FileText,
     FolderGit2,
+    KeyRound,
     LayoutGrid,
     MailPlus,
     MapPin,
     Package,
     Receipt,
+    Settings2,
     ShoppingCart,
     Tags,
     ShieldCheck,
     Truck,
     Users,
+    UsersRound,
 } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
@@ -36,6 +39,9 @@ import {
 import { dashboard } from '@/routes';
 import { index as productsIndex } from '@/routes/catalog/products';
 import { index as invitationsIndex } from '@/routes/core/invitations';
+import { index as membersIndex } from '@/routes/core/members';
+import { index as rolesIndex } from '@/routes/core/roles';
+import { show as tenantSettingsShow } from '@/routes/core/tenant-settings';
 import { index as customersIndex } from '@/routes/customers';
 import { help as inventoryHelp } from '@/routes/inventory';
 import { index as locationsIndex } from '@/routes/inventory/locations';
@@ -136,6 +142,27 @@ const mainNavItems = computed<NavItem[]>(() => [
         icon: MailPlus,
         feature: 'core.invitations',
         permission: 'core.invitations.manage',
+    },
+    {
+        title: 'core::members.nav',
+        href: membersIndex(),
+        icon: UsersRound,
+        feature: 'core.members',
+        permission: 'core.members.view',
+    },
+    {
+        title: 'core::roles.nav',
+        href: rolesIndex(),
+        icon: KeyRound,
+        feature: 'core.members',
+        permission: 'core.roles.view',
+    },
+    {
+        title: 'core::tenant-settings.nav',
+        href: tenantSettingsShow(),
+        icon: Settings2,
+        feature: 'core.tenant-settings',
+        permission: 'core.settings.view',
     },
     ...(isPlatformAdmin.value
         ? [

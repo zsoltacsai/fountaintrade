@@ -65,6 +65,7 @@ final class PermissionTeamAndCacheTest extends TestCase
     {
         $tenantA = Tenant::create(['name' => 'Tenant A']);
         $tenantB = Tenant::create(['name' => 'Tenant B']);
+        $this->grantCustomRoles($tenantA);
         $owner = $this->memberWithRole($tenantA, SystemRole::Owner);
         $context = $this->app->make(ManagesTenantContext::class);
 
@@ -85,6 +86,7 @@ final class PermissionTeamAndCacheTest extends TestCase
     public function test_a_role_change_flushes_the_shared_catalog_cache_seen_by_the_other_colour(): void
     {
         $tenant = Tenant::create(['name' => 'Blue Green Store']);
+        $this->grantCustomRoles($tenant);
         $owner = $this->memberWithRole($tenant, SystemRole::Owner);
         $cache = $this->app->make('cache')->store();
         $key = (string) config('permission.cache.key');

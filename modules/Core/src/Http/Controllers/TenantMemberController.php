@@ -6,59 +6,138 @@ namespace FountainTrade\Core\Http\Controllers;
 
 use App\Models\User;
 use FountainTrade\Core\Authorization\RoleAssignmentException;
+use FountainTrade\Core\Authorization\RoleLabel;
 use FountainTrade\Core\Authorization\TenantRoleManager;
+use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
+use FountainTrade\Core\Http\Concerns\ChoosesResponseFormat;
 use FountainTrade\Core\Http\Requests\TransferOwnershipRequest;
 use FountainTrade\Core\Http\Requests\UpdateMemberRoleRequest;
+use FountainTrade\Core\Models\Role;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 final readonly class TenantMemberController
 {
-    public function __construct(private TenantRoleManager $roles) {}
+    use ChoosesResponseFormat;
 
-    public function index(): JsonResponse
+    public function __construct(
+        private TenantRoleManager $roles,
+        private TenantPermissions $permissions,
+        private FeatureFlags $features,
+    ) {}
+
+    public function index(Request $request): InertiaResponse|JsonResponse
     {
         Gate::authorize('core.members.view');
 
-        return response()->json(['members' => $this->roles->members()]);
+        $members = $this->roles->members();
+
+        if ($this->wantsJson($request)) {
+            return response()->json(['members' => $members]);
+        }
+
+        $actor = $this->actor($request);
+        $canManage = $this->permissions->allows($actor, 'core.members.manage');
+        $isOwner = $this->permissions->hasRole($actor, SystemRole::Owner);
+        $users = User::query()->whereIn('id', array_column($members, 'id'))->get()->keyBy('id');
+
+        return Inertia::render('core/Members', [
+            'members' => array_map(
+                fn (array $member): array => $this->presentMember($member, $actor, $users->get($member['id']), $canManage, $isOwner),
+                $members,
+            ),
+            'roles' => $canManage
+                ? $this->roles->assignableRoles($actor)
+                    ->map(static fn (Role $role): array => ['name' => $role->name, 'label' => $role->isSystem() ? RoleLabel::for($role->name) : $role->name])
+                    ->values()
+                    ->all()
+                : [],
+            'canManage' => $canManage,
+            'isOwner' => $isOwner,
+            'invitationsEnabled' => $this->features->active('core.invitations'),
+        ]);
     }
 
-    public function updateRole(UpdateMemberRoleRequest $request, int $member): JsonResponse
+    public function updateRole(UpdateMemberRoleRequest $request, int $member): JsonResponse|RedirectResponse
     {
         Gate::authorize('core.members.manage');
 
         /** @var array{role: string} $validated */
         $validated = $request->validated();
 
-        $this->attempt(fn () => $this->roles->changeRole($this->actor($request), $this->member($member), $validated['role']));
+        $this->attempt($request, fn () => $this->roles->changeRole($this->actor($request), $this->member($member), $validated['role']));
 
-        return response()->json(['member' => $this->attempt(fn (): array => $this->roles->member($member))]);
+        if ($this->wantsJson($request)) {
+            return response()->json(['member' => $this->attempt($request, fn (): array => $this->roles->member($member))]);
+        }
+
+        $this->toast('success', __('core::members.role_updated'));
+
+        return back();
     }
 
-    public function destroy(Request $request, int $member): JsonResponse
+    public function destroy(Request $request, int $member): JsonResponse|RedirectResponse
     {
         Gate::authorize('core.members.manage');
 
-        $this->attempt(fn () => $this->roles->removeMember($this->actor($request), $this->member($member)));
+        $this->attempt($request, fn () => $this->roles->removeMember($this->actor($request), $this->member($member)));
 
-        return response()->json(['removed' => true]);
+        if ($this->wantsJson($request)) {
+            return response()->json(['removed' => true]);
+        }
+
+        $this->toast('success', __('core::members.removed'));
+
+        return back();
     }
 
-    public function transferOwnership(TransferOwnershipRequest $request, int $member): JsonResponse
+    public function transferOwnership(TransferOwnershipRequest $request, int $member): JsonResponse|RedirectResponse
     {
         Gate::authorize('core.members.manage');
 
         /** @var array{actor_role?: string|null} $validated */
         $validated = $request->validated();
 
-        $this->attempt(fn () => $this->roles->transferOwnership(
+        $this->attempt($request, fn () => $this->roles->transferOwnership(
             $this->actor($request),
             $this->member($member),
             $validated['actor_role'] ?? null,
         ));
 
-        return response()->json(['member' => $this->attempt(fn (): array => $this->roles->member($member))]);
+        if ($this->wantsJson($request)) {
+            return response()->json(['member' => $this->attempt($request, fn (): array => $this->roles->member($member))]);
+        }
+
+        $this->toast('success', __('core::members.ownership_transferred'));
+
+        return back();
+    }
+
+    /**
+     * @param  array{id: int, name: string, email: string, status: string, joined_at: string|null, roles: list<string>}  $member
+     * @return array{id: int, name: string, email: string, status: string, joined_at: string|null, roles: list<string>, role_labels: list<string>, is_self: bool, is_owner: bool, can_change_role: bool, can_remove: bool, can_transfer_ownership: bool}
+     */
+    private function presentMember(array $member, User $actor, ?User $user, bool $canManage, bool $actorIsOwner): array
+    {
+        $isSelf = $member['id'] === $actor->id;
+        $isOwner = in_array(SystemRole::Owner->value, $member['roles'], true);
+        $manageable = $canManage && ! $isSelf && $user instanceof User && $this->roles->canManage($actor, $user);
+
+        return [
+            ...$member,
+            'role_labels' => array_map(static fn (string $role): string => in_array($role, SystemRole::names(), true) ? RoleLabel::for($role) : $role, $member['roles']),
+            'is_self' => $isSelf,
+            'is_owner' => $isOwner,
+            'can_change_role' => $manageable,
+            'can_remove' => $manageable,
+            'can_transfer_ownership' => $canManage && $actorIsOwner && ! $isSelf && ! $isOwner,
+        ];
     }
 
     private function actor(Request $request): User
@@ -83,12 +162,12 @@ final readonly class TenantMemberController
      * @param  callable(): TResult  $operation
      * @return TResult
      */
-    private function attempt(callable $operation): mixed
+    private function attempt(Request $request, callable $operation): mixed
     {
         try {
             return $operation();
         } catch (RoleAssignmentException $exception) {
-            abort($exception->statusCode(), __($exception->translationKey()));
+            $this->rejectWith($request, $exception->statusCode(), __($exception->translationKey()));
         }
     }
 }
