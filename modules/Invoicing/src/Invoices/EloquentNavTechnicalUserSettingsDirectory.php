@@ -15,8 +15,6 @@ use SensitiveParameter;
 
 final readonly class EloquentNavTechnicalUserSettingsDirectory implements NavTechnicalUserSettingsDirectory
 {
-    private const array FIELDS = ['login', 'password', 'tax_number', 'signing_key', 'exchange_key'];
-
     public function credentials(): ?NavTechnicalUserCredentials
     {
         $values = NavTechnicalUserSetting::query()->value('credentials');
@@ -46,7 +44,7 @@ final readonly class EloquentNavTechnicalUserSettingsDirectory implements NavTec
         $changed = [];
         $removed = [];
 
-        foreach (self::FIELDS as $field) {
+        foreach (NavTechnicalUserCredentials::FIELDS as $field) {
             $before = $previous[$field] ?? '';
             $after = $current[$field] ?? '';
 

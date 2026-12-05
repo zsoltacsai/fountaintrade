@@ -8,6 +8,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Closure;
 use FountainTrade\Core\Authorization\CustomRoleService;
+use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
@@ -21,12 +22,16 @@ use FountainTrade\Core\Models\Role;
 use FountainTrade\Core\Models\Tenant;
 use FountainTrade\Core\Models\TenantInvitation;
 use FountainTrade\Core\Notifications\TenantWelcomeNotification;
+use FountainTrade\Core\Tenancy\TenantInvitationService;
 use FountainTrade\Core\Tests\Concerns\InteractsWithAuditLog;
 use FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use RuntimeException;
 use Tests\TestCase;
 
 final class AuditTenantActivityTest extends TestCase
@@ -174,6 +179,75 @@ final class AuditTenantActivityTest extends TestCase
         $this->assertSame($owner->id, $context['revoked_by']);
         $this->assertSame(hash('sha256', 'revoked@example.test'), $context['email_hash']);
         $this->assertAuditLogHoldsNoInvitationSecrets(['revoked@example.test', $token, $invitation->token_hash]);
+    }
+
+    public function test_an_invitation_is_audited_even_when_the_mail_cannot_be_sent(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+
+        $this->actingAs($owner);
+        $this->actAsTenant($this->tenant);
+        Mail::shouldReceive('to')->once()->andThrow(new RuntimeException('smtp down'));
+
+        try {
+            $this->app->make(TenantInvitationService::class)->create($owner, 'unsent@example.test', 'cashier');
+            $this->fail('The mail failure must surface.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('smtp down', $exception->getMessage());
+        }
+
+        $row = $this->auditRow('tenant.invitation.created');
+
+        $this->assertSame($this->tenant->id, (int) $row['tenant_id']);
+        $this->assertSame($owner->id, (int) $row['actor_id']);
+        $this->assertStringNotContainsString('unsent@example.test', (string) $row['context']);
+    }
+
+    public function test_invitation_secrets_do_not_reach_the_log_file_when_the_audit_fails(): void
+    {
+        Mail::fake();
+
+        $logFile = storage_path('logs/invitation-audit-test-'.uniqid().'.log');
+        config(['logging.channels.single.path' => $logFile, 'logging.channels.stack.channels' => ['single']]);
+        Log::forgetChannel('stack');
+        Log::forgetChannel('single');
+
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+
+        $this->actingAs($owner);
+        $this->actAsTenant($this->tenant);
+
+        $this->app->instance(AuditLog::class, new class implements AuditLog
+        {
+            public function record(AuditEntry $entry): void
+            {
+                throw new RuntimeException(json_encode($entry, JSON_THROW_ON_ERROR));
+            }
+
+            public function recent(?int $tenantId = null, int $limit = 50): array
+            {
+                return [];
+            }
+        });
+
+        try {
+            $this->postJson(route('core.invitations.store'), ['email' => 'Logged@Example.test', 'role' => 'cashier'])->assertCreated();
+            $firstToken = $this->invitationToken('logged@example.test');
+            $this->postJson(route('core.invitations.store'), ['email' => 'logged@example.test', 'role' => 'cashier'])->assertCreated();
+            $secondToken = $this->invitationToken('logged@example.test');
+            $invitationId = TenantInvitation::query()->where('email', 'logged@example.test')->value('id');
+            $this->deleteJson(route('core.invitations.destroy', ['invitation' => $invitationId]))->assertOk();
+
+            $log = File::get($logFile);
+
+            $this->assertStringContainsString('audit.event_failed', $log);
+
+            foreach ([$firstToken, $secondToken, 'logged@example.test', 'Logged@Example.test', hash('sha256', $secondToken)] as $secret) {
+                $this->assertStringNotContainsString($secret, $log);
+            }
+        } finally {
+            File::delete($logFile);
+        }
     }
 
     public function test_invitation_audit_entries_belong_to_the_inviting_tenant_only(): void

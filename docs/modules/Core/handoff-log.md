@@ -1,0 +1,125 @@
+# Core modul – átadási napló
+
+A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
+
+### 2026-12-05, Claude, meghívó újraküldés és visszavonás naplózása (`feat/audit-invitations-nav-credentials`)
+- Készült: a meglévő audit mechanizmusra (`AuditLog`, `RecordAuditEvent`) kötve: új `Events\TenantInvitationResent` esemény és `tenant.invitation.resent` naplóbejegyzés (a lecserélt meghívók azonosítói + az új azonosító, aktor, bérlő, idő); a `TenantInvitationService::create()` a lecserélt, el nem fogadott meghívók azonosítóit a törlés előtt összegyűjti, és csak akkor ad ki `Resent` eseményt, ha volt lecserélt. A `Created`/`Resent`/`Revoked` kontextus `email_hash`-t (SHA-256) kapott; a token és a nyers e-mail nem kerül a naplóba. A létrehozás és a visszavonás eseménye már korábban is naplózódott, de a visszavonás auditsorára nem volt teszt. QA-javítás: az események a levélküldés előtt mennek ki (a meglévő viselkedés egyébként nem változik: a levélhiba továbbra is kivételként jelenik meg), így a már létrejött meghívó akkor is naplózódik, ha a levél nem megy el.
+- Szerződésváltozás: új közös esemény `Events\TenantInvitationResent`; `TenantInvitationCreated` és `TenantInvitationRevoked` opcionális, utolsó `emailHash` paramétert kapott (visszafelé kompatibilis); `TenantInvitation::hashEmail()`. Nincs új tábla, migráció vagy beállításkulcs.
+- Kipróbálva: `AuditTenantActivityTest` (újraküldés, visszavonás, bérlői elkülönítés, token és e-mail nincs a naplótáblában és a log fájlban sem, levélhiba esetén is van `created` sor), `TenantInvitationTest`.
+- Nincs kipróbálva: böngészőben nem; audit-olvasó felület nincs (a napló írása kész).
+
+### 2026-12-02, Codex, VAT treatment katalógus
+- Készült: VatTreatment, expand migráció ismert kódok backfilljével, explicit ország+kód seeder mapping és unknown kód teszt.
+- Kipróbálva: git diff --check sikeres; migrációs PHPUnit teszt még nem futott.
+- Következő: Core célzott teszt és statikus ellenőrzés.
+
+### 2026-12-02, Codex, ÁFA-kezelés static CI
+- A PR CI Larastan-találatai alapján a számlasor előkészített tömb PHPDoc-ja kiegészült a `vat_treatment` kulccsal, és a kiállítási validáció az adatbázis stringet `VatTreatment` enumra alakítva hasonlítja. A migration teszt most a külső kulcs szülő országát is előkészíti.
+- A fókuszált CI újrafuttatása még szükséges.
+
+### 2026-12-05, Claude, meghívólista állapota és hibaoldalak (`fix/error-pages-and-ui-polish`)
+- Készült: a `TenantInvitationController::serializeInvitation` `status` mezőt ad (`accepted` / `expired` / `pending`), a `Invitations.vue` állapotjelvényt, dátumsort (`core::invitations.dates.*`) és üres állapotot (`core::invitations.empty.*`) mutat, en/hu. A lejárt vagy felhasznált meghívó (410) és a rossz fiókkal elfogadott meghívó (403) az `app/` rétegbeli közös hibaoldalt kapja (`ErrorPage`, `RenderClientErrors`, `resources/views/errors/page.blade.php`); debug módban sem a Symfony oldal jön (~1 MB), hanem a rövid, fordított oldal. A `ft-feature-flags` skill leírja, hogy a `ft:flag:enable|disable` hatókör (`--platform`, `--tenant`, `--user`) nélkül hibával áll le.
+- Kipróbálva: `TenantInvitationTest` (állapot JSON-ban és Inertiában, üres lista, szövegek mindkét nyelven, 410 debug módban <20 KB és nem szivárog, 403 oldal); böngészőben (390 px) a lista három állapota és a magyar 410 oldal.
+- A meghívó visszavonásának és újraküldésének auditja: lásd a 2026-12-05 meghívó-audit bejegyzést.
+- Következő: a visszavonás/újraküldés auditja (kész, lásd a 2026-12-05 meghívó-audit bejegyzést).
+
+### 2026-12-01, Codex, Invoicing eladói profil-szerződés
+- Készült: `TenantInvoiceProfileDirectory::current()` és `TenantInvoiceProfile`; csak aktív bérlő kontextusban olvas, a számlázási profiladatokat adja át, kapcsolattartói személyes adat nélkül.
+- Kipróbálva: a tenant-szűrést az Invoicing HTTP-tesztek fedik; a GitHub CI még szükséges a PHP/Larastan ellenőrzéshez.
+- Következő: a teljes Invoicing-szelet részeként CI, majd a szerződés használata a PDF/provider folyamatban.
+
+
+Újabb bejegyzés kerüljön legfelülre.
+
+### 2026-11-29, 1.9 audit napló és értesítési alap
+- Készült: lásd „Jelenlegi állapot” (1.9), „Nyilvános szerződések”, „Kiadott események”, „Figyelt események”, „Beállításkulcsok”, „Táblák”; migrációk `2026_11_29_140000_create_core_audit_logs_table` és `2026_11_29_140100_create_core_notifications_table` (expand); `Contracts\Audit\{AuditLog, AuditEntry, AuditRecord}`, `Contracts\Notifications\NotificationCenter`; `AuditLogger`, `AuditContextSanitizer`, `RecordAuditEvent`, `RecordAuthenticationEvent`, `NotificationService`, `CoreNotification`, `TenantWelcomeNotification`, `SendTenantWelcomeNotification`, `PruneAuditLogs` (`ft:audit:prune`); a meghívóesemények `occurredAt` és `toAuditContext` mezőt kaptak; a `CustomRoleService::delete()` aktort vár; a `User::notifications()` a bérlői táblára mutat; `core_audit.retention_days`.
+- Kipróbálva: lásd a központi naplót.
+- Nincs kipróbálva: audit- és értesítési felület böngészőben (nincs), valódi kék-zöld telepítés a két új migrációval, GitHub `CI Gate`.
+- Következő: PR `CI Gate`, QA-review; az audit és az értesítési központ felülete.
+
+### 2026-11-29, 1.5 regisztráció országgal, céges adatokkal és NAV-adószám előtöltéssel
+- Készült: lásd „Jelenlegi állapot” (1.5), „Nyilvános szerződések”, „Kiadott események”, „Beállításkulcsok”, „Táblák”; migrációk `2026_11_29_130000_create_core_tenant_profiles_table` és `2026_11_29_130100_add_registration_fields_to_users_table` (expand, `INSTANT`); `Contracts\Tenancy\TenantRegistration`, `TaxpayerLookup`, `CompanyType`, `PaymentMethod`, `VatStatus`, `TaxpayerData`, `TaxpayerLookupResult`, `TaxpayerLookupStatus`; `TenantRegistrationService`, `TenantProfile`, `NavTaxpayerLookup`, `TenantCreated`; `TaxpayerLookupController` + `TaxpayerLookupRequest`, `throttle:taxpayer-lookup`; `core::registration` fordítások (en, hu) és `validation` kulcsok; az `App\Http\Responses\RegisterResponse`, a `Register.vue` ország-lépése és a `nav` konfiguráció (`config/services.php`, `.env.example`, `compose.prod.yaml`).
+- Kipróbálva: lásd a központi naplót.
+- Következő: PR `CI Gate`, QA-review; a regisztrációs űrlap böngészős E2E próba.
+
+### 2026-11-29, 1.8 Entitlements (csomagok, kiegészítők, korlátok, modul-engedélyezés)
+- Készült: lásd „Jelenlegi állapot” (1.8), „Nyilvános szerződések”, „Kiadott események”, „Beállításkulcsok”, „Táblák”; migráció `2026_11_29_120000_create_core_entitlement_tables` (expand).
+- Kipróbálva: `docker compose run --rm ci` zöld (676 teszt, 3082 assertion; Pint 359 fájl; `ft:i18n:check` 374 kulcs; PHPStan + phpat 0 hiba; frontend; 89 bats), `scripts/ci-compat.sh` zöld (`d522c0a`, 655 teszt, 2898 assertion), MariaDB `migrate:fresh` → `rollback --step=1` → `migrate` → `ft:plans:seed` hibátlan; részletek a központi naplóban.
+- Nincs kipróbálva: GitHub `CI Gate`, valódi külön konténeres Redis két szín között, `CustomRoleService` `core.custom-roles` bekötése (1.5 után).
+- Következő: PR `CI Gate`, 1.4/1.5/1.9/2.3 kapcsolódó feladatok.
+
+### 2026-11-29, 1.4 bérlőválasztás belépés után
+- Készült: lásd „Jelenlegi állapot” (1.4), „Kiadott események”, „Figyelt események”, „Feature flagek”, „Táblák”; migráció `2026_11_29_120000_add_last_selected_at_to_core_tenant_user_table` (expand, `INSTANT`). A `TenantPermissionResolver::tenantsWhereUserHas()` megszűnt (csak az 1.3 ideiglenes 2FA-szabálya használta; nem szerződés).
+- Kipróbálva: lásd a központi naplót.
+
+### 2026-11-29, 1.3 QA-review javítások (PR #18)
+- Készült: `unused_since` jelölés és `ft:permissions:prune` contract lépés a `ContractPolicy` szerint (a `ft:migrate --contract` futtatja); a meghívó elfogadásakor a meghívó jogosultsága és tagsága újra ellenőrizve; a jogosultság-deklaráció bootkor ellenőrizve; zárolás a tulajdonosátadásban és a tulajdonost érintő műveletekben egységes sorrendben; a mátrix-teszt minden jogosultságot deklaráló modulnál megköveteli a dokumentum-szakaszt és a HTTP-s mátrix-tesztet.
+- Kipróbálva: lásd a központi naplót.
+
+### 2026-11-29, 1.3 szerepkörök és jogosultságok
+- Készült: lásd „Jelenlegi állapot” (1.3), „Nyilvános szerződések”, „Kiadott események”, „Jogosultságok”, „Feature flagek”, „Táblák”; migráció `2026_11_29_110000_create_core_permission_tables` (expand).
+- Kipróbálva: lásd a központi naplót.
+- Következő: 1.4 bérlőválasztás, utána a flagek bekapcsolása; a felületek.
+
+### 2026-11-29, 1.6 magyar tegezés
+- Készült: a `core::invitations` magyar szövegei tegezők (döntés: Zsolt, 2026-11-28); `ft:i18n:check` magázó-heurisztika (`FileTranslationCatalog::FORMAL_ADDRESS`, `TranslationAuditResult::$formalAddressByLocale`).
+- Kipróbálva: lásd a központi naplót.
+
+### 2026-11-29, 1.6 a main (PR #16) behúzása után: meghívók fordítása, maradék felületek, validáció
+- Készült: `origin/main` merge (a `users.locale` migráció átnevezve `2026_11_29_100000`-ra az azonos időbélyegű `create_core_tenant_user_table` miatt); `core::invitations` kulcsok a két meghívóoldalhoz, a menüponthoz és a szerepkörnevekhez (en, hu, magázó hu szöveg); a meghívólevél nyelve: a meghívott meglévő fiókjának nyelve → a bérlő nyelve (`LocaleResolver::forTenant()`) → a meghívó nyelve → alapértelmezés, a lejárat `IntlFormatter`-rel, a szerepkör lefordítva; `errors.forbidden` (nem használt) törölve; `InvitationMailLocaleTest`.
+- Kipróbálva: lásd a központi naplót.
+- Következő: PR `CI Gate`.
+
+### 2026-11-29, 1.6 QA-review javítások (PR #17)
+- Készült: `PhpIntlFormatter::formatCurrency()` pontos (nem `float`), `Money::jsonSerialize()` + `fractionDigits`, `TranslationAuditResult` + `emptyByLocale`, `placeholderMismatches`, `unusedKeys`, `FileTranslationCatalog` új ellenőrzései és `locale.<kód>` kötelező kulcs, `RequestLocaleResolver` bérlőnyelv-cache (`tenantCacheKey()`, `TENANT_LOCALE_TTL`), érvénytelenítés a `CoreServiceProvider`-ben; `MailLocaleTest`, bővített `IntlFormatterTest`, `CheckTranslationsCommandTest`, `LocaleSwitchingTest`.
+- Kipróbálva: `docker compose run --rm -T ci` zöld (506 teszt, 2143 assertion); böngészős próba a profil- és fejléc-nyelvváltóval (részletek: `docs/handoff-log.md`).
+- Nincs kipróbálva: a PR #16 meghívó-felületeinek fordítása (a #16 még nyitott).
+- Következő: PR `CI Gate`.
+
+### 2026-11-28, többnyelvűség, nyelvváltás, `Intl` formázás (1.6)
+- Készült: `Contracts\I18n\{LocaleRegistry, LocaleData, LocaleResolver, IntlFormatter, IntlDateStyle, TranslationCatalog, TranslationAuditResult, UnsupportedLocale}`, `I18n\{ConfigLocaleRegistry, RequestLocaleResolver, PhpIntlFormatter, FileTranslationCatalog}`, `ft:i18n:check` parancs, `core` fordítási névtér (`lang/en/i18n.php`, `lang/hu/i18n.php`), `users.locale` migráció (`2026_11_29_100000`), valamint `LocaleSwitchingTest`, `IntlFormatterTest`, `CheckTranslationsCommandTest`.
+- Kipróbálva: `docker compose run --rm -T ci` zöld (493 PHP-teszt, 2019 assertion; Pint 251 fájl; `ft:i18n:check` 71 kulcs; PHPStan/phpat 0 hiba; frontend; 89 bats-eset), `bash scripts/ci-compat.sh` zöld (`d98199a`, 393 teszt), `migrate:fresh` → `migrate:rollback --step=1` → `migrate` MariaDB-n 0.
+- Nincs kipróbálva: GitHub Actions `CI Gate`, a nyelvváltó böngészőben, a bérlő `settings.locale` beállítása felületről (még nincs felülete).
+- Következő: PR `CI Gate`.
+
+### 2026-11-28, Core 1.2 QA-review javítások (PR #16)
+- Javítva: az `owner` kikerült a meghívóval kiosztható szerepek közül (kérés-validáció és szolgáltatás-ellenőrzés, 422); a `/app/invitations` kezelői útvonalak és a menüpont a `core.invitations` flag mögé kerültek (kikapcsolva 404, az elfogadás él); az `AuthenticateSession` a `web` csoportban: jelszóváltás és -visszaállítás után a többi munkamenet kilép, az aktuális megmarad.
+- Kipróbálva: lásd a központi naplót.
+- Következő: 1.3 szerepmátrix (kiosztható szerepek), 1.4 után a flag bekapcsolása.
+
+### 2026-11-28, Core 1.2 felhasználók, Fortify és meghívás
+- Készült: lásd „Jelenlegi állapot”, „Nyilvános szerződések”, „Kiadott események”, „Táblák”; migrációk: `2026_11_28_160000_create_core_tenant_user_table`, `2026_11_28_170000_create_core_tenant_invitations_table` (expand); `User::tenants()` (`resolveRelationUsing`) és `Tenant::users()`; Fortify 2FA/regisztráció tesztbővítés; `TenantInvitationService`, `TenantInvitationPolicy`, `TenantInvitationMail`, HTTP végpontok és `invitation-accept`/`invitation-send` rate limiterek; `en`/`hu` fordítások (`core::invitations`); `AcceptInvitation.vue` és `Invitations.vue` (ideiglenes angol Vue szövegek az 1.6-ig).
+- Kipróbálva: `docker compose run --rm -T ci` zöld (413 PHP-teszt, 1719 assertion; Pint 218 fájl; Larastan + phpat 0 hiba; `vite build` + `vp check` 79+67 fájl + `vue-tsc`; shellcheck + 89 bats); MariaDB `migrate:fresh`, `migrate:rollback --step=2`, `migrate` hibátlan; `scripts/ci-compat.sh` (`ad983ea` az új sémán) zöld (`ft:smoke` és 370/370 teszt, 1403 assertion).
+- Nincs kipróbálva: böngészős E2E (Playwright / T3 preview), valódi SMTP küldés (Mailpit; tesztben `Mail::fake()`), Tulajdonos/Admin kötelező 2FA kikényszerítése (1.3/2.3) és munkamenet-alapú bérlőváltó (1.4).
+- Következő: 1.3 szerepkörök és jogosultságok, 1.4 bérlőválasztás belépés után.
+
+### 2026-11-28, Money, ISO 4217, központi ÁFA-számító, ország- és ÁFA-törzs (1.7)
+- Készült: `brick/money` (`0.15.2`), `Contracts\Money\{Money, Currency, RoundingRule, CurrencyMismatch, UnknownCurrency}`, `Contracts\Countries\{CountryRepository, CountryData, CapabilityLevel, CountryNotFound}`, `Contracts\Vat\{VatCalculator, VatRateResolver, VatBreakdown, VatLineInput, VatCountryLineInput, VatSummary, VatRateSummary, VatRateData, VatRoundingStrategy, VatRateNotFound}`, `core_countries` és `core_vat_rates` migrációk (`2026_11_28_150000`, `2026_11_28_150100`), `CountryVatSeeder` (`ft:reference:seed`), `EloquentCountryRepository`, `EloquentVatRateResolver`, `VatCalculatorService`, valamint `MoneyTest`, `VatCalculatorTest`, `CountryRegistryTest`.
+- QA-review javítások (PR #14): `VatCalculatorService` elutasítja a `Cash5`/`Ending90` szabályokat és a negatív `allocateGross` tételeket; táblák `core_countries`/`core_vat_rates` előtagra cserélve; `EloquentVatRateResolver` dátum-normalizálása `config('app.timezone')`-ra állítva.
+- Kipróbálva: `docker compose run --rm -T ci` zöld (446 PHP-teszt, 1726 assertion; Pint 211 fájl; PHPStan/phpat 0 hiba; frontend; 89 bats-eset), `migrate:fresh` → `migrate:rollback --step=2` → `migrate` MariaDB-n 0.
+- Nincs kipróbálva: GitHub Actions `CI Gate`, külső modulból történő hívás, 1.x tárbeli közvetlen összevetés.
+- Következő: PR `CI Gate`, majd 1.5.
+
+### 2026-11-28, Core 1.1 QA-review javítások (PR #15)
+- Javítva: `TenantQueuePayloadHook` egyszeri `Queue::createPayloadUsing` regisztráció (dinamikus `app()` feloldással, determinisztikus `'tenant_id' => null` kulccsal) és egyszeri figyelő-kötés (`TenantQueuePropagator::registerListeners`); `BelongsToTenant::creating` aktív `TenantContext` nélkül kézi `tenant_id`-nál is `MissingTenantContext`-et dob; `ScheduledEvent::forTenant()` `Schedule::command()` eseményre `LogicException`-t dob és dokumentálva lett.
+- Kipróbálva: `docker compose run --rm -T ci` zöld (393 PHP-teszt, 1529 assertion; 89 bats; Pint 198 fájl, Larastan + phpat 0 hiba, frontend).
+
+### 2026-11-28, Core 1.1 bérlőkezelés alap
+- Készült: lásd „Jelenlegi állapot”, „Nyilvános szerződések”; migráció: `2026_11_28_150000_create_tenants_table` (expand); `Tenant` modell (`encrypted:array` secrets, `SoftDeletes`), `CurrentTenantContext`, `ManagesTenantContext`, `BelongsToTenant`, `TenantScope`, `MissingTenantContext`, `TenantAware`, `TenantQueuePropagator`, `ScheduledEvent::forTenant()`.
+- Kipróbálva: `docker compose run --rm -T ci` zöld (391 PHP-teszt, 1516 assertion; 89 bats; Pint, Larastan + phpat, frontend), `scripts/ci-compat.sh` zöld (316/316), MariaDB `migrate:fresh`/`rollback`/`migrate` zöld; részletek a központi naplóban.
+- Nincs kipróbálva: valódi Redis sor-driver külön `worker` konténerben és külön `schedule:work` folyamat.
+- Következő: 1.2 felhasználók/belépés, 1.3 szerepkörök, 1.4 bérlőválasztás belépés után.
+
+### 2026-11-28, 0.14 QA-review javítások
+- Javítva: `PurgeFeatureFlags` definíció-ellenőrzés (`--undefined` nélkül definiálatlan flagnél `FAILURE`), védekező `FeatureScopeType::tryFrom` olvasás a `FeatureValueRepository`-ban, `MakeContractMigrationTest` célzott takarítása (ne törölje a Core migrációt), valamint a `FeatureCatalog` → `App\Modules` függőség feljegyzése az Architektnek.
+- Kipróbálva: `docker compose run --rm ci`: minden lépés zöld (`compat` a worktree miatt kihagyva), 370 PHP-teszt (1403 assertion), 89 bats-eset, kilépési kód 0.
+
+### 2026-11-28, Claude (Claude Code), feature flag rendszer (0.14)
+- Készült: lásd „Jelenlegi állapot”, „Nyilvános szerződések”; migráció: `2026_11_28_140000_create_core_feature_flags_table` (új tábla, expand).
+- Kipróbálva: a Core és a flag-tesztek MariaDB-n (`docker compose run --rm test`), részletek a központi naplóban.
+- Következő: 1.1 `TenantContext`, 1.9 audit, Admin felület.
+
+### 2026-11-27, Claude (Claude Code), modulváz (0.5)
+- Készült: a Core modul váza és a `CoreServiceProvider`; a modul a gyökér `composer.json` path-repositoryjából (`modules/*`, symlink) töltődik be.
+- Kipróbálva: `docker compose run --rm test` – a `CoreModuleTest` 3 tesztje zöld (a modul felderítése, a szolgáltató regisztrálása, a `module.json` és a `composer.json` verziójának egyezése).
+- Következő: az 1. szakasz Core-feladatai (bérlő, felhasználó, Money, szerződések).

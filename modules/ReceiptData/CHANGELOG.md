@@ -2,7 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
-- A NAV hitelesítő adatainak mentése (a közös Invoicing hitelesítőadat-tárban) auditált; a ReceiptData kódja nem változott, a bejegyzés csak mezőneveket tartalmaz.
+- A NAV hitelesítő adatainak mentése (egyetlen útja a NAV Incoming űrlap az Invoicing hitelesítőadat-tárán át) auditált; a ReceiptData csak olvassa az adatokat, a kódja nem változott.
 - Az eNyugta `/auth/token` kérés `auth:taxNumber` értéke a tárolt adószám első 8 számjegye (`NavTaxpayerId`, közös a `vat-category/list` és az `issuing-software/*` hívásokkal); a formázott adószám (`12345678-1-42`) már nem ad NAV 400 `EPGP9001` hibát.
 - A beállítási oldal a mentett NAV ÁFA-megfeleltetéseket NAV-hívás nélkül, az adatbázisból listázza; a referenciaadat-lekérés csak a szerkeszthető katalógust frissíti.
 - A napi előnézet összegei szerveroldalon, az aktív nyelven formázottak (`Money::format`), ezres tagolással.

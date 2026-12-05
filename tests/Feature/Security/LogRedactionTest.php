@@ -96,13 +96,14 @@ final class LogRedactionTest extends TestCase
 
         $redacted = $redactor->redactArray([
             'signing_key' => 'nav-signing-key-value',
-            'nav' => ['nav_payload' => ['exchange_key' => '1234567890123456', 'login' => 'tech-user']],
+            'nav' => ['nav_payload' => ['exchange_key' => '1234567890123456', 'login' => 'tech-user', 'tax_number' => '12345678']],
             'request' => ['Exchange-Key' => '6543210987654321', 'Signing_Key' => 'other-signing-key'],
         ]);
 
         $this->assertSame(SensitiveDataRedactor::MASK, $redacted['signing_key']);
         $this->assertSame(SensitiveDataRedactor::MASK, $redacted['nav']['nav_payload']['exchange_key']);
         $this->assertSame('tech-user', $redacted['nav']['nav_payload']['login']);
+        $this->assertSame(SensitiveDataRedactor::MASK, $redacted['nav']['nav_payload']['tax_number']);
         $this->assertSame(SensitiveDataRedactor::MASK, $redacted['request']['Exchange-Key']);
         $this->assertSame(SensitiveDataRedactor::MASK, $redacted['request']['Signing_Key']);
 

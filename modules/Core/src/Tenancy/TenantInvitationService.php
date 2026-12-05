@@ -103,13 +103,6 @@ final readonly class TenantInvitationService
         $invitation = $created['invitation'];
         $emailHash = TenantInvitation::hashEmail($normalizedEmail);
 
-        Mail::to($normalizedEmail)->locale($this->invitationLocale($normalizedEmail, $tenantId, $inviter))->send(new TenantInvitationMail(
-            tenantName: $tenant->name,
-            role: $role,
-            acceptUrl: route('invitations.show', ['token' => $rawToken]),
-            expiresAt: $invitation->expires_at,
-        ));
-
         Event::dispatch(new TenantInvitationCreated(
             invitationId: $invitation->id,
             tenantId: $invitation->tenant_id,
@@ -130,6 +123,13 @@ final readonly class TenantInvitationService
                 occurredAt: CarbonImmutable::now(),
             ));
         }
+
+        Mail::to($normalizedEmail)->locale($this->invitationLocale($normalizedEmail, $tenantId, $inviter))->send(new TenantInvitationMail(
+            tenantName: $tenant->name,
+            role: $role,
+            acceptUrl: route('invitations.show', ['token' => $rawToken]),
+            expiresAt: $invitation->expires_at,
+        ));
 
         return $invitation;
     }

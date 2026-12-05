@@ -8,6 +8,7 @@ use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Audit\AuditRecord;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Invoicing\Contracts\NavTechnicalUserCredentials;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -64,7 +65,8 @@ final class NavTechnicalUserCredentialsAuditTest extends TestCase
         $this->assertSame($tenantId, (int) $row['tenant_id']);
         $this->assertSame($manager->id, (int) $row['actor_id']);
         $this->assertSame('nav_technical_user', $row['subject_type']);
-        $this->assertSame(['login', 'password', 'tax_number', 'signing_key', 'exchange_key'], $context['set']);
+        $this->assertSame(NavTechnicalUserCredentials::FIELDS, array_keys(self::RAW));
+        $this->assertSame(NavTechnicalUserCredentials::FIELDS, $context['set']);
         $this->assertSame([], $context['changed']);
         $this->assertSame([], $context['removed']);
         $this->assertAuditAndLogHoldNoRawValue();
@@ -90,6 +92,18 @@ final class NavTechnicalUserCredentialsAuditTest extends TestCase
         $this->assertSame([], $context['removed']);
 
         $this->assertAuditAndLogHoldNoRawValue('rotated-password-9');
+    }
+
+    public function test_a_key_outside_the_credential_fields_is_never_reported(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager);
+
+        $this->directory()->save(['unrelated_extra' => 'unrelated-secret-value']);
+
+        $this->assertSame(0, $this->auditRowCount());
+        $this->assertAuditAndLogHoldNoRawValue('unrelated-secret-value');
     }
 
     public function test_clearing_a_field_is_recorded_as_removed(): void
