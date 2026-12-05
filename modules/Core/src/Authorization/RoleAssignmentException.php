@@ -61,6 +61,11 @@ final class RoleAssignmentException extends RuntimeException
         return new self(422, 'core::roles.errors.already_owner', 'The member is already an owner.');
     }
 
+    public static function customRolesNotEntitled(): self
+    {
+        return new self(403, 'core::roles.errors.custom_roles_not_entitled', 'The plan of the tenant does not include custom roles.');
+    }
+
     public function statusCode(): int
     {
         return $this->statusCode;

@@ -334,6 +334,7 @@ final class AuditTenantActivityTest extends TestCase
 
     public function test_custom_role_changes_are_recorded(): void
     {
+        $this->grantCustomRoles($this->tenant);
         $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
         $roles = $this->app->make(CustomRoleService::class);
 

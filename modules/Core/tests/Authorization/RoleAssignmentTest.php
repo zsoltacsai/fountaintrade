@@ -36,6 +36,7 @@ final class RoleAssignmentTest extends TestCase
         $this->enableFeature('core.invitations');
         $this->enableFeature('core.members');
         $this->tenant = Tenant::create(['name' => 'Role Store']);
+        $this->grantCustomRoles($this->tenant);
         $this->actAsTenant($this->tenant);
         Mail::fake();
     }

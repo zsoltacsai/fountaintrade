@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'groups' => [
+        'core' => 'Munkaterület',
+        'catalog' => 'Katalógus',
+        'customers' => 'Vevők',
+        'pos' => 'Kassza',
+        'cash' => 'Pénztár',
+        'invoicing' => 'Számlázás',
+        'purchasing' => 'Beszerzés',
+        'reports' => 'Riportok',
+        'inventory' => 'Készlet',
+    ],
+    'labels' => [
+        'core' => [
+            'members' => [
+                'view' => 'Tagok és szerepköreik megtekintése',
+                'manage' => 'Tagok szerepkörének módosítása és tagok eltávolítása',
+            ],
+            'invitations' => [
+                'manage' => 'Meghívók küldése és visszavonása',
+            ],
+            'roles' => [
+                'view' => 'Szerepkörök és jogosultságaik megtekintése',
+                'manage' => 'Egyedi szerepkörök létrehozása, szerkesztése és törlése',
+            ],
+            'settings' => [
+                'view' => 'A munkaterület beállításainak megtekintése',
+                'manage' => 'A munkaterület beállításainak módosítása',
+            ],
+        ],
+        'catalog' => [
+            'products' => [
+                'view' => 'Termékek és kategóriák megtekintése',
+                'manage' => 'Termékek és kategóriák létrehozása, szerkesztése és törlése',
+            ],
+        ],
+        'customers' => [
+            'view' => 'Vevők megtekintése',
+            'manage' => 'Vevők létrehozása, szerkesztése és törlése',
+        ],
+        'pos' => [
+            'sales' => [
+                'view' => 'Eladások és a kasszaoldal megtekintése',
+                'sell' => 'Eladás rögzítése a kasszán',
+            ],
+            'returns' => [
+                'manage' => 'Visszárú és sztornó rögzítése',
+            ],
+            'closings' => [
+                'view' => 'Napi zárási riportok megtekintése',
+                'manage' => 'Napi zárás létrehozása és lezárása',
+            ],
+        ],
+        'cash' => [
+            'view' => 'Pénztárak és pénzmozgások megtekintése',
+            'manage' => 'Pénztárak kezelése és pénzmozgások rögzítése',
+        ],
+        'invoicing' => [
+            'invoices' => [
+                'view' => 'Számlák megtekintése',
+                'manage' => 'Piszkozat-számlák létrehozása, szerkesztése és törlése',
+            ],
+        ],
+        'purchasing' => [
+            'view' => 'Beszállítók és áruátvételek megtekintése',
+            'manage' => 'Beszállítók kezelése és áruátvétel rögzítése',
+        ],
+        'reports' => [
+            'view' => 'Riportok megtekintése',
+            'export' => 'Riportok exportálása CSV-be',
+        ],
+        'inventory' => [
+            'locations' => [
+                'view' => 'Telephelyek megtekintése',
+                'manage' => 'Telephelyek létrehozása, szerkesztése és törlése',
+            ],
+            'stock' => [
+                'view' => 'Készletszintek és készletmozgások megtekintése',
+                'manage' => 'Készletmozgás és korrekció rögzítése',
+            ],
+        ],
+    ],
+];

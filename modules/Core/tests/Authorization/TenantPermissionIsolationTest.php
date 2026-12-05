@@ -41,6 +41,7 @@ final class TenantPermissionIsolationTest extends TestCase
         $this->enableFeature('core.members');
         $this->enableFeature('core.tenant-settings');
         $this->tenantA = Tenant::create(['name' => 'Tenant A']);
+        $this->grantCustomRoles($this->tenantA);
         $this->tenantB = Tenant::create(['name' => 'Tenant B']);
         PermissionRecordingJob::$observations = [];
     }

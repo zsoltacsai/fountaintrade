@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'groups' => [
+        'core' => 'Workspace',
+        'catalog' => 'Catalog',
+        'customers' => 'Customers',
+        'pos' => 'Point of sale',
+        'cash' => 'Cash',
+        'invoicing' => 'Invoicing',
+        'purchasing' => 'Purchasing',
+        'reports' => 'Reports',
+        'inventory' => 'Inventory',
+    ],
+    'labels' => [
+        'core' => [
+            'members' => [
+                'view' => 'View members and their roles',
+                'manage' => 'Change member roles and remove members',
+            ],
+            'invitations' => [
+                'manage' => 'Send and revoke invitations',
+            ],
+            'roles' => [
+                'view' => 'View roles and their permissions',
+                'manage' => 'Create, edit and delete custom roles',
+            ],
+            'settings' => [
+                'view' => 'View workspace settings',
+                'manage' => 'Change workspace settings',
+            ],
+        ],
+        'catalog' => [
+            'products' => [
+                'view' => 'View products and categories',
+                'manage' => 'Create, edit and delete products and categories',
+            ],
+        ],
+        'customers' => [
+            'view' => 'View customers',
+            'manage' => 'Create, edit and delete customers',
+        ],
+        'pos' => [
+            'sales' => [
+                'view' => 'View sales and the checkout page',
+                'sell' => 'Record sales at the checkout',
+            ],
+            'returns' => [
+                'manage' => 'Record returns and voids',
+            ],
+            'closings' => [
+                'view' => 'View daily closing reports',
+                'manage' => 'Create and finish daily closings',
+            ],
+        ],
+        'cash' => [
+            'view' => 'View cash registers and cash movements',
+            'manage' => 'Manage cash registers and record cash movements',
+        ],
+        'invoicing' => [
+            'invoices' => [
+                'view' => 'View invoices',
+                'manage' => 'Create, edit and delete draft invoices',
+            ],
+        ],
+        'purchasing' => [
+            'view' => 'View suppliers and goods receipts',
+            'manage' => 'Manage suppliers and record goods receipts',
+        ],
+        'reports' => [
+            'view' => 'View reports',
+            'export' => 'Export reports to CSV',
+        ],
+        'inventory' => [
+            'locations' => [
+                'view' => 'View locations',
+                'manage' => 'Create, edit and delete locations',
+            ],
+            'stock' => [
+                'view' => 'View stock levels and movements',
+                'manage' => 'Record stock movements and corrections',
+            ],
+        ],
+    ],
+];

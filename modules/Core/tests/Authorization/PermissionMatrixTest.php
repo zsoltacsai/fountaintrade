@@ -92,6 +92,7 @@ final class PermissionMatrixTest extends TestCase
     public function test_each_matrix_cell_holds_over_http(string $permission, string $role, bool $allowed): void
     {
         $tenant = Tenant::create(['name' => 'Matrix Store']);
+        $this->grantCustomRoles($tenant);
         $actor = $this->memberWithRole($tenant, SystemRole::from($role));
         $this->actAsTenant($tenant);
 

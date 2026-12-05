@@ -28,9 +28,9 @@ Szerep-szabályok (nem jogosultságok, a `TenantRoleManager` és a `RoleAssignme
 | `core.members.manage` | ✓ | ✓ | – | – | tag szerepének módosítása, tag eltávolítása (a szerep-szabályok szerint) |
 | `core.invitations.manage` | ✓ | ✓ | – | – | meghívók listája, küldése és visszavonása |
 | `core.roles.view` | ✓ | ✓ | – | – | a rendszer- és az egyedi szerepkörök listája a jogosultságaikkal |
-| `core.roles.manage` | ✓ | – | – | – | egyedi szerepkör létrehozása, módosítása, törlése |
-| `core.settings.view` | ✓ | ✓ | – | ✓ | a bérlő beállításai (név, nyelv, ország, pénznem) |
-| `core.settings.manage` | ✓ | – | – | – | a bérlő beállításainak módosítása |
+| `core.roles.manage` | ✓ | – | – | – | egyedi szerepkör létrehozása, módosítása, törlése (létrehozás és módosítás csak a `core.custom-roles` funkciót tartalmazó csomagban: Prémium, Barát) |
+| `core.settings.view` | ✓ | ✓ | – | ✓ | a bérlő beállításai és a bérlőprofil (név, nyelv, ország, pénznem, kapcsolattartó, időzóna) |
+| `core.settings.manage` | ✓ | – | – | – | a bérlő beállításainak és a bérlőprofil (kapcsolattartó, számlaértesítő cím, fizetési alapértékek, időzóna) módosítása |
 
 A feature flag kezelése (`ft:flag:*`) platform-szintű, ezért nem bérlői jogosultság.
 
