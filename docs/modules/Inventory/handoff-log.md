@@ -4,6 +4,12 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerülj felülre.
 
+### 2026-12-06, Claude, Import I6: induló készlet CSV célpont (`feat/import-opening-stock-csv`)
+- Készült: `Import\StockImportTarget` (`stock`, `import.stock` flag, `import.run` + `inventory.stock.manage`), `QuantityParser`, `inventory::import.*` fordítások; `StockMovementInput`/`StockChanged` opcionális `importRunId` (audit: `import_run_id`). Termék: `ProductCatalog::findBySku` (új Catalog-szerződés nincs); telephely: kód, majd egyedi név, hiányában az egyetlen aktív telephely; írás: `StockLedger::record()`, `Adjustment`, megjegyzés `Opening stock import #<futás>`.
+- Döntések (részletek a `details.md` „Import: induló készlet” szakaszában): (1) idempotencia állapot-alapú, de alapból csak az első indulásra ír (`existing_stock=keep`: meglévő készlettörténetnél a sor kimarad), mert egy régi vagy újra feltöltött fájl a tisztán célállapot-alapú módban visszaírná az eladott készletet; `reconcile` opcióval a különbözet könyvelhető; (2) nincs új `Opening` ok (D13); (3) a mennyiség `Text` mező és saját értelmező, mert az általános tizedes-értelmező az `1,500`-at 1500-nak olvasná; (4) vonalkód és beszerzési egységár nincs (a Catalog/készletmodell nem tárolja).
+- Kipróbálva: `modules/Inventory/tests/Import` (QuantityParser, StockImportTarget) és `modules/Import` (ImportStockFlowTest és a meglévők) zöld; `ci lint` zöld. Nincs kipróbálva: teljes tesztkészlet, böngésző, nagy fájl, valódi exportfájlok, a két ügynök (két kapcsolat) valódi párhuzamos futása a telephelyzár alatt.
+- Következő: vonalkód szerinti feloldás a Catalog vonalkód-szelete után; beszerzési ár; leltár (`stock_takes`) abszolút értékű helyesbítéssel.
+
 ### 2026-12-01, Claude, a main beolvasztása és az F2 lezárása
 - Készült:
   - A #44 (Customers) mainbe olvadása (`6f98015`) után a #43 ág konfliktusának feloldása (`835be56`): `AGENTS.md`, `composer.json`, `composer.lock`, `docs/handoff-log.md`, `docs/permissions.md`, `AppSidebar.vue` – mindkét fél változása megmaradt, a main-oldali 39 fájl hiánytalanul bejött; force-push nem történt.

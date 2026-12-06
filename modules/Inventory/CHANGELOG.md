@@ -11,4 +11,6 @@
 - Saját jogosultságok: `inventory.locations.view/manage`, `inventory.stock.view/manage`, szerepmátrixszal és HTTP-mátrix teszttel.
 - Felhasználói súgó (F5): `/app/inventory/help` oldal en/hu tartalommal, menüpont és „Súgó” hivatkozás a telephely- és készletoldalon.
 - Playwright E2E (`e2e/`, `npm run e2e`) a fő készletfolyamatra: bejelentkezés, telephely, bevételezés, kiadás, elutasított kiadás, súgó; a `main` beolvasztása után chromiumon és firefoxon zöld.
+- Import (I6): `stock` célpont (`Import\StockImportTarget`), induló készlet CSV-ből `Adjustment` mozgásként a `StockLedger`-en át; állapot-alapú és alapból csak az első indulásra író idempotencia (`existing_stock=keep|reconcile`); szigorú mennyiség-értelmezés (`QuantityParser`); `import.stock` flag.
+- `StockMovementInput` és `StockChanged`: opcionális `importRunId`, az audit kontextusban `import_run_id` (bővítő).
 - `en`/`hu` fordítások.
