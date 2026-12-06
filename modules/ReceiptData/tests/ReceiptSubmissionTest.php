@@ -322,7 +322,7 @@ final class ReceiptSubmissionTest extends TestCase
         }
 
         $failed = $this->submissions()->find($submission->id);
-        $this->assertSame(ReceiptSubmissionStatus::Failed, $failed?->status);
+        $this->assertSame(ReceiptSubmissionStatus::Failed, $failed->status);
         $this->assertSame(ReceiptSubmissionRunner::MAX_ATTEMPTS, $failed->attempts);
         $this->assertSame('http_503', $failed->errorCode);
         $this->assertNull($failed->nextAttemptAt);
