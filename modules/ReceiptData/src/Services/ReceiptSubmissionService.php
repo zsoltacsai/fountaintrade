@@ -1,0 +1,143 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\ReceiptData\Services;
+
+use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\ReceiptData\Contracts\ReceiptDataSubmissions;
+use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionBlocked;
+use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionData;
+use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionStatus;
+use FountainTrade\ReceiptData\Jobs\SubmitReceiptData;
+use FountainTrade\ReceiptData\Models\ReceiptSubmission;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+
+final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
+{
+    public function __construct(
+        private BuildReceiptDataReport $reports,
+        private TenantContext $tenantContext,
+    ) {}
+
+    public function submit(CarbonImmutable $date, ?int $requestedBy = null, bool $allowOpenDay = false): ReceiptSubmissionData
+    {
+        return $this->enqueue($this->reports->forDate($date, $allowOpenDay), $requestedBy, false);
+    }
+
+    public function retry(int $submissionId, ?int $requestedBy = null): ?ReceiptSubmissionData
+    {
+        $submission = ReceiptSubmission::query()->find($submissionId);
+
+        if ($submission === null) {
+            return null;
+        }
+
+        if (! $submission->status->canBeRetriedManually()) {
+            throw ReceiptSubmissionBlocked::because(['not_retryable']);
+        }
+
+        $date = CarbonImmutable::createFromFormat('!Y-m-d', $submission->applicable_date->format('Y-m-d'), 'Europe/Budapest');
+
+        if ($date === false) {
+            throw ReceiptSubmissionBlocked::because(['not_retryable']);
+        }
+
+        return $this->enqueue($this->reports->forDate($date), $requestedBy, true);
+    }
+
+    public function find(int $submissionId): ?ReceiptSubmissionData
+    {
+        return ReceiptSubmission::query()->find($submissionId)?->toData();
+    }
+
+    public function recent(int $limit = 20): array
+    {
+        return ReceiptSubmission::query()
+            ->orderByDesc('applicable_date')
+            ->limit(max(1, min($limit, 100)))
+            ->get()
+            ->map(static fn (ReceiptSubmission $submission): ReceiptSubmissionData => $submission->toData())
+            ->values()
+            ->all();
+    }
+
+    private function enqueue(ReceiptDataReport $report, ?int $requestedBy, bool $forceRetry): ReceiptSubmissionData
+    {
+        $tenantId = (int) ($this->tenantContext->currentTenantId() ?? throw MissingTenantContext::forModel(ReceiptSubmission::class));
+
+        try {
+            [$submission, $dispatch] = DB::transaction(fn (): array => $this->store($report, $requestedBy, $forceRetry));
+        } catch (UniqueConstraintViolationException) {
+            [$submission, $dispatch] = DB::transaction(fn (): array => $this->store($report, $requestedBy, $forceRetry));
+        }
+
+        if ($dispatch) {
+            SubmitReceiptData::dispatch($tenantId, $submission->id)->afterCommit();
+        }
+
+        return $submission->refresh()->toData();
+    }
+
+    /**
+     * @return array{0: ReceiptSubmission, 1: bool}
+     */
+    private function store(ReceiptDataReport $report, ?int $requestedBy, bool $forceRetry): array
+    {
+        $existing = ReceiptSubmission::query()
+            ->where('applicable_date', $report->applicableDate->toDateString())
+            ->lockForUpdate()
+            ->first();
+        $values = [
+            'currency_code' => $report->currencyCode,
+            'serial_number' => $report->serialNumber,
+            'payload' => $report->toPayload(),
+            'payload_hash' => $report->hash(),
+            'status' => ReceiptSubmissionStatus::Queued,
+            'attempts' => 0,
+            'next_attempt_at' => null,
+            'locked_until' => null,
+            'error_code' => null,
+            'requested_by' => $requestedBy,
+        ];
+
+        if ($existing === null) {
+            $submission = new ReceiptSubmission($values + ['applicable_date' => $report->applicableDate->toDateString()]);
+            $submission->save();
+
+            return [$submission, true];
+        }
+
+        $sameData = hash_equals($existing->payload_hash, $report->hash());
+
+        return match ($existing->status) {
+            ReceiptSubmissionStatus::Submitted => $sameData
+                ? [$existing, false]
+                : throw ReceiptSubmissionBlocked::because(['already_submitted_with_different_data']),
+            ReceiptSubmissionStatus::Conflict => throw ReceiptSubmissionBlocked::because(['conflicting_nav_receipt']),
+            ReceiptSubmissionStatus::Submitting => $sameData
+                ? [$existing, false]
+                : throw ReceiptSubmissionBlocked::because(['submission_in_progress']),
+            ReceiptSubmissionStatus::Queued, ReceiptSubmissionStatus::RetryScheduled => $sameData
+                ? [$existing, false]
+                : $this->requeue($existing, $values),
+            ReceiptSubmissionStatus::Rejected, ReceiptSubmissionStatus::Failed => $sameData && ! $forceRetry
+                ? [$existing, false]
+                : $this->requeue($existing, $values),
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @return array{0: ReceiptSubmission, 1: bool}
+     */
+    private function requeue(ReceiptSubmission $submission, array $values): array
+    {
+        $submission->forceFill($values)->save();
+
+        return [$submission, true];
+    }
+}

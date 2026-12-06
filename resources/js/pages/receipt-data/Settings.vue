@@ -75,6 +75,22 @@ const props = defineProps<{
         valid_to: string | null;
     }[];
     issuingSoftwareName: string;
+    submissionEnabled: boolean;
+    submissions: {
+        id: number;
+        applicableDate: string;
+        serialNumber: string;
+        status: string;
+        attempts: number;
+        saleDocumentCount: number;
+        modifyingDocumentCount: number;
+        totalGrossFormatted: string;
+        navReceiptId: string | null;
+        errorCode: string | null;
+        nextAttemptAt: string | null;
+        submittedAt: string | null;
+        canRetry: boolean;
+    }[];
 }>();
 
 const { t, formatNumber } = useI18n();
@@ -163,6 +179,45 @@ const saveVatMapping = (rateCode: string, validFrom: string): void => {
             nav_valid_from: category.valid_from,
             nav_valid_to: category.valid_to,
         },
+        { preserveScroll: true },
+    );
+};
+
+const knownErrorCodes = [
+    'EPGP0002',
+    'EPGP0013',
+    'EPGP0017',
+    'EPGP0020',
+    'EPGP0046',
+    'EPGP9001',
+    'authentication_failed',
+    'conflicting_receipt',
+    'connection',
+    'credentials_missing',
+    'endpoint_not_allowed',
+    'internal_error',
+    'invalid_response',
+    'payload_invalid',
+    'rate_limited',
+];
+
+const errorLabel = (code: string): string =>
+    knownErrorCodes.includes(code)
+        ? t(`receipt-data::receipt.error_codes.${code}`)
+        : code;
+
+const submitDay = (): void => {
+    router.post(
+        '/app/receipt-data/submissions',
+        { date: selectedDate.value },
+        { preserveScroll: true },
+    );
+};
+
+const retrySubmission = (id: number): void => {
+    router.post(
+        `/app/receipt-data/submissions/${id}/retry`,
+        {},
         { preserveScroll: true },
     );
 };
@@ -563,6 +618,131 @@ const loadPreview = (): void => {
             <p class="text-xs text-muted-foreground">
                 {{ t('receipt-data::receipt.preview_disclaimer') }}
             </p>
+        </section>
+
+        <section
+            v-if="submissionEnabled"
+            class="grid gap-3 rounded-lg border border-border p-4"
+        >
+            <h3 class="font-medium">
+                {{ t('receipt-data::receipt.submission_title') }}
+            </h3>
+            <p class="text-sm text-muted-foreground">
+                {{ t('receipt-data::receipt.submission_description') }}
+            </p>
+            <div>
+                <Button
+                    type="button"
+                    :disabled="!preview"
+                    @click="submitDay"
+                >
+                    {{ t('receipt-data::receipt.submit_day') }}
+                </Button>
+            </div>
+            <p
+                v-if="!submissions.length"
+                class="text-sm text-muted-foreground"
+            >
+                {{ t('receipt-data::receipt.submission_empty') }}
+            </p>
+            <div v-else class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="border-b border-border">
+                            <th class="p-2">
+                                {{ t('receipt-data::receipt.date') }}
+                            </th>
+                            <th class="p-2">
+                                {{ t('receipt-data::receipt.sales_count') }}
+                            </th>
+                            <th class="p-2">
+                                {{
+                                    t(
+                                        'receipt-data::receipt.modifications_count',
+                                    )
+                                }}
+                            </th>
+                            <th class="p-2 text-right">
+                                {{ t('receipt-data::receipt.gross') }}
+                            </th>
+                            <th class="p-2">
+                                {{
+                                    t(
+                                        'receipt-data::receipt.submission_attempts',
+                                    )
+                                }}
+                            </th>
+                            <th class="p-2"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="submission in submissions"
+                            :key="submission.id"
+                            class="border-b border-border last:border-0"
+                        >
+                            <td class="p-2">
+                                {{ submission.applicableDate }}
+                                <span class="block text-xs text-muted-foreground">
+                                    {{ submission.serialNumber }}
+                                </span>
+                            </td>
+                            <td class="p-2">
+                                {{ submission.saleDocumentCount }}
+                            </td>
+                            <td class="p-2">
+                                {{ submission.modifyingDocumentCount }}
+                            </td>
+                            <td class="p-2 text-right">
+                                {{ submission.totalGrossFormatted }}
+                            </td>
+                            <td class="p-2">
+                                {{ submission.attempts }}
+                            </td>
+                            <td class="p-2">
+                                <span class="font-medium">
+                                    {{
+                                        t(
+                                            `receipt-data::receipt.submission_status.${submission.status}`,
+                                        )
+                                    }}
+                                </span>
+                                <span
+                                    v-if="submission.errorCode"
+                                    class="block text-xs text-muted-foreground"
+                                >
+                                    {{ errorLabel(submission.errorCode) }}
+                                </span>
+                                <span
+                                    v-if="submission.navReceiptId"
+                                    class="block text-xs text-muted-foreground"
+                                >
+                                    {{
+                                        t(
+                                            'receipt-data::receipt.submission_nav_id',
+                                        )
+                                    }}:
+                                    {{ submission.navReceiptId }}
+                                </span>
+                                <Button
+                                    v-if="submission.canRetry"
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    class="mt-1"
+                                    @click="retrySubmission(submission.id)"
+                                >
+                                    {{
+                                        t(
+                                            'receipt-data::receipt.submission_retry',
+                                        )
+                                    }}
+                                </Button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
 
         <p class="text-sm text-muted-foreground">

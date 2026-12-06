@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use FountainTrade\ReceiptData\Http\Controllers\ReceiptDataSettingsController;
+use FountainTrade\ReceiptData\Http\Controllers\ReceiptDataSubmissionController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'feature:receipt-data.enyugta', 'auth', 'verified', 'tenant'])
@@ -22,4 +23,17 @@ Route::middleware(['web', 'feature:receipt-data.enyugta', 'auth', 'verified', 't
         Route::post('settings/register-software', [ReceiptDataSettingsController::class, 'registerSoftware'])
             ->middleware('throttle:nav-sandbox')
             ->name('settings.register-software');
+    });
+
+Route::middleware(['web', 'feature:receipt-data.enyugta', 'feature:receipt-data.enyugta-submission', 'auth', 'verified', 'tenant'])
+    ->prefix('app/receipt-data/submissions')
+    ->name('receipt-data.submissions.')
+    ->group(function (): void {
+        Route::post('/', [ReceiptDataSubmissionController::class, 'store'])
+            ->middleware('throttle:nav-sandbox')
+            ->name('store');
+        Route::post('{submission}/retry', [ReceiptDataSubmissionController::class, 'retry'])
+            ->whereNumber('submission')
+            ->middleware('throttle:nav-sandbox')
+            ->name('retry');
     });

@@ -89,6 +89,8 @@ final class ReceiptDataModuleTest extends TestCase
             'receipt-data.settings.reference-data',
             'receipt-data.settings.vat-mappings',
             'receipt-data.settings.register-software',
+            'receipt-data.submissions.store',
+            'receipt-data.submissions.retry',
             'invoicing.nav-incoming.settings.test-connection',
         ];
 
