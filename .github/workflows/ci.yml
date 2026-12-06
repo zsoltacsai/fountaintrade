@@ -21,7 +21,7 @@ defaults:
 jobs:
     lint:
         name: lint
-        runs-on: [self-hosted, linux, fountaintrade]
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
         timeout-minutes: 20
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-lint
@@ -31,20 +31,23 @@ jobs:
               with:
                   persist-credentials: false
             - name: Build image
-              run: docker compose build ci
+              uses: ./.github/actions/ci-image
+              with:
+                  image: ${{ env.APP_IMAGE }}
+                  export-cache: "true"
             - name: Pint, composer audit, translations (and on a tag, the release manifest)
               env:
                   FT_RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
               run: docker compose run --rm --no-deps -e FT_RELEASE_TAG ci lint
             - name: Clean up
-              if: always()
+              if: always() && runner.environment == 'self-hosted'
               run: |
                   docker compose --profile ci down --volumes --remove-orphans
                   docker image rm --force "$APP_IMAGE" || true
 
     static:
         name: static
-        runs-on: [self-hosted, linux, fountaintrade]
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
         timeout-minutes: 20
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-static
@@ -54,18 +57,20 @@ jobs:
               with:
                   persist-credentials: false
             - name: Build image
-              run: docker compose build ci
+              uses: ./.github/actions/ci-image
+              with:
+                  image: ${{ env.APP_IMAGE }}
             - name: Larastan and architecture rules
               run: docker compose run --rm --no-deps ci static
             - name: Clean up
-              if: always()
+              if: always() && runner.environment == 'self-hosted'
               run: |
                   docker compose --profile ci down --volumes --remove-orphans
                   docker image rm --force "$APP_IMAGE" || true
 
     tests:
         name: tests
-        runs-on: [self-hosted, linux, fountaintrade]
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
         timeout-minutes: 30
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-tests
@@ -75,18 +80,20 @@ jobs:
               with:
                   persist-credentials: false
             - name: Build image
-              run: docker compose build ci
+              uses: ./.github/actions/ci-image
+              with:
+                  image: ${{ env.APP_IMAGE }}
             - name: PHPUnit on MariaDB and RustFS
               run: docker compose run --rm ci tests
             - name: Clean up
-              if: always()
+              if: always() && runner.environment == 'self-hosted'
               run: |
                   docker compose --profile ci down --volumes --remove-orphans
                   docker image rm --force "$APP_IMAGE" || true
 
     frontend:
         name: frontend
-        runs-on: [self-hosted, linux, fountaintrade]
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
         timeout-minutes: 30
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-frontend
@@ -96,18 +103,20 @@ jobs:
               with:
                   persist-credentials: false
             - name: Build image
-              run: docker compose build ci
+              uses: ./.github/actions/ci-image
+              with:
+                  image: ${{ env.APP_IMAGE }}
             - name: Build, lint and type-check the frontend
               run: docker compose run --rm --no-deps ci frontend
             - name: Clean up
-              if: always()
+              if: always() && runner.environment == 'self-hosted'
               run: |
                   docker compose --profile ci down --volumes --remove-orphans
                   docker image rm --force "$APP_IMAGE" || true
 
     deploy:
         name: deploy
-        runs-on: [self-hosted, linux, fountaintrade]
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
         timeout-minutes: 20
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-deploy
@@ -117,18 +126,20 @@ jobs:
               with:
                   persist-credentials: false
             - name: Build image
-              run: docker compose build ci
+              uses: ./.github/actions/ci-image
+              with:
+                  image: ${{ env.APP_IMAGE }}
             - name: Shellcheck and bats for the deployer
               run: docker compose run --rm --no-deps ci deploy
             - name: Clean up
-              if: always()
+              if: always() && runner.environment == 'self-hosted'
               run: |
                   docker compose --profile ci down --volumes --remove-orphans
                   docker image rm --force "$APP_IMAGE" || true
 
     compat:
         name: compat
-        runs-on: [self-hosted, linux, fountaintrade]
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
         timeout-minutes: 40
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-compat
@@ -139,7 +150,9 @@ jobs:
                   persist-credentials: false
                   fetch-depth: 0
             - name: Build image
-              run: docker compose build ci
+              uses: ./.github/actions/ci-image
+              with:
+                  image: ${{ env.APP_IMAGE }}
             - name: The previous release on the new schema
               env:
                   FT_COMPAT_FORCE: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '0' }}
@@ -154,7 +167,7 @@ jobs:
                       echo '### compat: no result (the step did not reach the probe)' >>"$GITHUB_STEP_SUMMARY"
                   fi
             - name: Clean up
-              if: always()
+              if: always() && runner.environment == 'self-hosted'
               run: |
                   docker compose --profile ci down --volumes --remove-orphans
                   docker image rm --force "$APP_IMAGE" || true
@@ -163,7 +176,7 @@ jobs:
         name: CI Gate
         if: always()
         needs: [lint, static, tests, frontend, deploy, compat]
-        runs-on: [self-hosted, linux, fountaintrade]
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
         timeout-minutes: 5
         steps:
             - name: Require every job to succeed

@@ -11,6 +11,17 @@
 - Nincs kipróbálva: **valódi ügyfélfájl** (a profilok a tulajdonostól kapott szerkezetleírásra és szintetikus fixture-ökre épülnek); böngészős végigjátszás; a teljes tesztkészlet és a `compat` helyben (a GitHub `CI Gate` futtatja); az `AJT`/`KAH` ÁFA-jelölés megfeleltetése (nincs találgatva, sorhiba); nem HUF pénznem; CSV export profillal.
 - Következő: `CI Gate` és merge (orchestrátor); az első valódi JutaSoft/Axel Pro fájllal a profilok finomítása (`version` emelés); `AJT`/`KAH` döntés a tulajdonostól; további profilok (I6); profilfeltöltő felület (D18, Admin 2.3 után).
 
+### 2026-12-06, Claude, CI: kapcsolható futtató (`chore/ci-switchable-runner`)
+- Kiindulás: `main` (#98 után). Cél: a CI futtatója kód és PR nélkül váltható a self-hosted Docker runner és a GitHub-hosted (`ubuntu-latest`) között, mert a tulajdonos ideiglenesen a GitHub ingyenes perceit (~3000) használná. Leírás: [`ci-runners.md`](ci-runners.md).
+- Készült:
+  - Minden job (`lint`, `static`, `tests`, `frontend`, `deploy`, `compat`, `CI Gate`) `runs-on` értéke: `${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}`. Változó nélkül (alapértelmezés) a self-hosted futtató marad. Váltás: `gh variable set CI_RUNS_ON --body '["ubuntu-latest"]'`, vissza: `gh variable delete CI_RUNS_ON`.
+  - Új összetett action: `.github/actions/ci-image` (self-hosted: `docker compose build ci`, mint eddig; hosted: `docker/setup-buildx-action@v4` + `docker/build-push-action@v7`, `type=gha` réteg-gyorsítótár, a `lint` job írja vissza, a többi csak olvassa; az image a job `APP_IMAGE` címkéjével töltődik be, a `docker compose run` ezt használja). A `Clean up` lépés csak self-hosted módban fut (`runner.environment`).
+  - A `CI Gate` logikája, a jobnevek (kötelező ellenőrzések), a `concurrency`, a `permissions: contents: read` és a `persist-credentials: false` változatlan; új titok nincs. A `docker/ci/run.sh` és a `compose.yaml` változatlan. A gyökér `AGENTS.md` nem változott.
+- Szerződésváltozás: nincs.
+- Kipróbálva: `actionlint` 1.7.12 (`rhysd/actionlint`) hibátlan, negatív kontrollal (a kifejezés szintaxisát ellenőrzi: az elrontott függvénynevet jelzi; a változó értékét nem, a `fromJSON`-ba kerülő érvénytelen JSON futásidejű hiba); a PR saját CI-ja a változó nélkül, self-hosted módban (állapot a PR-en). **GitHub-hosted mód éles próbája:** eldobható próbaágon (alapértelmezés `["ubuntu-latest"]`, draft PR #100, utána bezárva és az ág törölve; a tár változóját nem állítottam) két futás zöld volt, a másodikban a `compat` próba is lefutott (`FT_COMPAT_FORCE=1`): hideg gyorsítótárral 25, meleg gyorsítótárral 16 számlázott perc futásonként (részletes táblázat: `ci-runners.md`), ez ~150–200 futás 3000 percből.
+- Nincs kipróbálva: a hosted mód tényleges bekapcsolása a `CI_RUNS_ON` repo-változóval (azt az orchestrátor állítja a merge után; a próbaág ugyanazt a kifejezést a beégetett alapértékkel használta); Docker Hub letöltési korlát (`toomanyrequests`) hosted módban nagyobb terhelésnél; a tag-futás (`v*`) hosted módban; a gyorsítótár viselkedése a `main` push-futás után a PR-okon (a PR-ok onnan olvasnak).
+- Következő: a `CI_RUNS_ON` beállítása a merge után; ha a percek szűkülnek, Composer/npm gyorsítótár és a `compat` futtatása csak migrációváltozásnál (már most kimarad); visszatéréskor `gh variable delete CI_RUNS_ON`.
+
 ### 2026-12-06, Claude, Catalog: vonalkód, mértékegység, ár és ÁFA (`feat/catalog-barcode-price-vat-fields`)
 - Kiindulás: `main` (`b438a23`, a #95 termék-import után); az I4 (JutaSoft, Axel Pro profilok) előfeltétele. Részletes napló: [`modules/Catalog/handoff-log.md`](modules/Catalog/handoff-log.md); döntések (K1–K8): [`modules/Catalog/details.md`](modules/Catalog/details.md). A profilok maguk nem részei.
 - Készült (Catalog, minden új oszlop nullable, bővítő migráció):
@@ -25,6 +36,7 @@
 - Kipróbálva (Docker, helyben): lásd a Catalog-napló és a PR leírás pontos eredményeit (Pint, PHPStan + phpat, i18n, frontend, Catalog + Import PHPUnit).
 - Nincs kipróbálva: a teljes tesztkészlet és a `compat` helyben (a GitHub `CI Gate` futtatja); böngészős végigjátszás; valódi JutaSoft/Axel Pro mintafájl; 100 000 soros terhelés (a vonalkód-keresés indexelt, nincs mérve); XLSX.
 - Következő: `CI Gate`; I4 profilok (JutaSoft, Axel Pro: `AJT`/`KAH` jelentése, hányados-alapú ÁFA, placeholder sorok), a bérlői mértékegység-lista, ár-audit/ártörténet, címke- és vonalkód-generálás (Labels).
+
 ### 2026-12-06, Claude, I2: XLSX és XLS olvasó (`feat/import-i2-xlsx-xls-reader`)
 - Kiindulás: `main` (az I1 #92 után), a [`import-module-design.md`](import-module-design.md) 8.4, D7 és I2 pontja szerint. Részletek: [`docs/modules/Import/details.md`](modules/Import/details.md), napló: [`docs/modules/Import/handoff-log.md`](modules/Import/handoff-log.md).
 - Készült:
