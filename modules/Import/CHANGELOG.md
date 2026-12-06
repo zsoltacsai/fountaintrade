@@ -13,3 +13,4 @@
 - Audit: `import.run.created|started|completed|cancelled|failed`, `import.file.deleted`.
 - `ft:import:prune` (naponta): lejárt forrásfájlok és 90 napnál régebbi főkönyvsorok törlése.
 - `en`/`hu` fordítások, `/app/import` felület.
+- I6: `import.stock` feature flag (induló készlet célpont, Inventory); az útvonalak és a menüpont bármely célpont-flagre elérhetők (`EnsureImportTargetEnabled`, a menü `feature` több flaget is elfogad).

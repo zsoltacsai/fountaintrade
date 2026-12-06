@@ -21,6 +21,10 @@
         "import.customers": {
             "description": "Customer import from CSV files and the import pages.",
             "since": "2.0.0"
+        },
+        "import.stock": {
+            "description": "Opening stock import from CSV files (inventory).",
+            "since": "2.0.0"
         }
     },
     "providers": [

@@ -4,7 +4,8 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 
 ## Jelenlegi állapot (2.0.0, fejlesztés alatt)
 
-- **Szelet:** I1, ügyfél-CSV import. A motor általános (nem ismer entitást); az egyetlen célpont a `customers` (`Customers\Import\CustomerImportTarget`).
+- **Szelet:** I1, ügyfél-CSV import, és az I6 induló készlet szelete. A motor általános (nem ismer entitást); a célpontok: `customers` (`Customers\Import\CustomerImportTarget`) és `stock` (`Inventory\Import\StockImportTarget`, a részletek az Inventory `details.md` „Import: induló készlet” szakaszában).
+- **Kapuzás:** az Import útvonalai (`EnsureImportTargetEnabled`) és a menüpont akkor érhetők el, ha **legalább egy** célpont feature flagje aktív; a célpontot a saját flagje (`import.customers`, `import.stock`), a csomagja és a jogosultsága külön kapuzza (`TargetAccess`).
 - **Folyamat:** feltöltés (`uploaded`) → hozzárendelés mentése (`mapped`) → ellenőrzés (`validating` → `validated` / `validation_failed`) → opcionális próbafuttatás (`dry_running` → `dry_run_done`) → indítás (`queued` → `running` → `completed` / `completed_with_errors` / `failed` / `cancelled`); a nem indított futás 24 óra után, a befejezett fájl 7 nap után `expired`. Az indítás csak akkor megy, ha a hozzárendelés és a beállítások hash-e egyezik az utoljára ellenőrzöttel (`revalidate_required` különben).
 - **Fájlkezelés:** `s3` lemez (`import.disk`), kulcs `tenants/{bérlő}/imports/{futás}/source.csv`; méret, üres fájl, kiterjesztés és tartalom (ZIP/OLE jel = XLSX/XLS álcázva) ellenőrzése, oszlop- és sorkorlát, cellahossz-korlát; a fájl beolvasáskor `php://temp`-be másolódik.
 - **Kódolás:** BOM → UTF-8 érvényesség → Windows-1250 (alapértelmezett az érvénytelen UTF-8-ra) / ISO-8859-2 heurisztika; UTF-16 BOM-mal. A felületről felülbírálható (kódolás, elválasztó, fejlécsor).
@@ -66,6 +67,11 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 | 21 | lejárt fájl és 90 napnál régebbi főkönyv | `ft:import:prune` | törlés, `import.file.deleted` (`expired`) audit | Teszt (`ImportCustomersFlowTest`) |
 | 22 | kézi fájltörlés | törlés kérése | a fájl törlődik, `import.file.deleted` (`manual`) audit | Teszt (`ImportCustomersFlowTest`) |
 | 23 | magyar és angol felület | az oldalak megnyílnak | minden szöveg a saját nyelvén | CI (`ft:i18n:check`) |
+| 24 | induló készlet fájl, `import.stock` flag, Vezető | feltölt, ellenőriz, próbafuttat, indít | a nem létező sorok a készletszintet `Adjustment` mozgással kapják, `import_run_id` az `inventory.stock.changed` auditon; a próbafuttatás nem könyvel | Teszt (`ImportStockFlowTest`, `StockImportTargetTest`) |
+| 25 | ugyanaz a fájl újra | ellenőrzés és indítás | minden sor `Unchanged`, nincs új mozgás | Teszt (`ImportStockFlowTest`) |
+| 26 | induló import után mozgott készlet, a régi fájl újra | ellenőrzés és indítás | a sorok `Skipped` + `stock_already_present`, a készlet változatlan; `existing_stock=reconcile` a különbözetet könyveli | Teszt (`ImportStockFlowTest`, `StockImportTargetTest`) |
+| 27 | ismeretlen cikkszám/telephely, negatív, 3-nál több tizedes, túl nagy vagy kétszeri pár | ellenőrzés | soronkénti hiba, nincs írás, a jó sorok könyvelődnek | Teszt (`ImportStockFlowTest`, `StockImportTargetTest`, `QuantityParserTest`) |
+| 28 | egyéni szerep `import.run`-nal, `inventory.stock.manage` nélkül; Pénztáros | feltölt | 403, a célpont nem látszik; kikapcsolt `import.stock` 404 | Teszt (`ImportStockFlowTest`) |
 
 ## Nyilvános szerződések
 
@@ -83,7 +89,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 ## Beállításkulcsok
 
 - `config/import.php`: `disk` (`s3`), `max_file_bytes`, `max_rows`, `max_columns`, `max_cell_length`, `chunk_size`, `preview_rows`, `upload_retention_hours`, `file_retention_days`, `ledger_retention_days`, `stalled_after_minutes`, `problems_per_page`.
-- Feature flag: `import.customers` (alapból ki).
+- Feature flagek: `import.customers`, `import.stock` (mindkettő alapból ki).
 
 ## Táblák
 

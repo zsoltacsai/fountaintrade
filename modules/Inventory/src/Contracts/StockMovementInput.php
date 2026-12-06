@@ -13,5 +13,6 @@ final readonly class StockMovementInput
         public StockMovementReason $reason,
         public ?string $note = null,
         public ?int $actorId = null,
+        public ?int $importRunId = null,
     ) {}
 }
