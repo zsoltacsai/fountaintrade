@@ -6,16 +6,17 @@ namespace FountainTrade\Import\Http\Middleware;
 
 use Closure;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
-use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Import\Services\TargetRegistry;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-final readonly class EnsureImportTargetEnabled
+final readonly class EnsureAnyImportTargetIsActive
 {
+    public const string ALIAS = 'import.available';
+
     public function __construct(
-        private TargetRegistry $registry,
+        private TargetRegistry $targets,
         private FeatureFlags $features,
     ) {}
 
@@ -24,15 +25,12 @@ final readonly class EnsureImportTargetEnabled
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $enabled = array_any(
-            $this->registry->all(),
-            fn (ImportTarget $target): bool => $this->features->active($target->featureFlag()),
-        );
-
-        if (! $enabled) {
-            throw new NotFoundHttpException;
+        foreach ($this->targets->all() as $target) {
+            if ($this->features->active($target->featureFlag())) {
+                return $next($request);
+            }
         }
 
-        return $next($request);
+        throw new NotFoundHttpException;
     }
 }

@@ -5,10 +5,16 @@ A modul átadási naplója. Újabb bejegyzés felülre. A rövid, kötelező ré
 Újabb bejegyzés kerüljön legfelülre.
 
 ### 2026-12-06, Claude, I6: induló készlet célpont és bármely-célpont kapuzás (`feat/import-opening-stock-csv`)
-- Készült: `import.stock` feature flag a `module.json`-ban; `EnsureImportTargetEnabled` útvonal-middleware (az Import útvonalai bármely célpont-flagre elérhetők, korábban csak `import.customers`-ra); menüpont `feature`: több flag (`useFeatures`, `NavItem`). A célpont az Inventoryban él (`Inventory\Import\StockImportTarget`), a motor nem változott. `ImportStockFlowTest` (10 teszt) az Import tesztjei között.
+- Készült: `import.stock` feature flag a `module.json`-ban; a menüpont `feature` listája az `import.stock` flaggel bővült (a bármely-célpont kapuzást az `import.available` middleware adja, a main-ből). A célpont az Inventoryban él (`Inventory\Import\StockImportTarget`), a motor nem változott. `ImportStockFlowTest` (10 teszt) az Import tesztjei között.
 - Döntés: a célpont a saját flagjén és jogosultságán át kapuzott (`TargetAccess`); a motor-szintű 404 csak akkor jön, ha egyetlen célpont flagje sem aktív.
 - Kipróbálva/Nincs kipróbálva: lásd a központi napló bejegyzését.
 - Következő: I2 (XLSX/XLS), I3 (sablonok), I4 (termék-célpont), I5 (visszavonás).
+
+### 2026-12-06, Claude, termék-célpont a motorra (`feat/import-products-csv`)
+- Készült: `import.available` útvonal-middleware (a célpont-flagek függetlenek), `import.products` flag, menü több flaggel; a Catalog oldalán `ProductWriter`, `ProductRules`, `ProductInputNormalizer` (az űrlap és az import közös szabálya és írási útja), `Import\ProductImportTarget`, `ProductCreated`/`ProductUpdated` `importRunId`, hu+en `import.php`, `import.products` flag az Importban. Döntések és indoklás: `details.md` (Import döntések P1-P4) és a központi napló.
+- Kipróbálva: `ProductImportTargetTest` és az Import termék-folyam tesztjei; lásd a központi naplót a CI-lépésekkel.
+- Nincs kipróbálva: lásd a központi napló.
+- Következő: a Catalog új mezői (vonalkód, ár, ÁFA, márka, mértékegység) a célpont `fields()` listájába; a kézi űrlap `products` korlátja.
 
 ### 2026-12-05, Claude, I1: ügyfél-CSV import (`feat/import-i1-customers-csv`)
 - Kiindulás: `main` (`0b0a74c`), a [`import-module-design.md`](../../import-module-design.md) szerint. Előfeltétel a terv D20 pontja (normalizált, indexelt adószámkulcs).
