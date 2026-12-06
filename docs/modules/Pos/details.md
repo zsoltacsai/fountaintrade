@@ -10,7 +10,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - Részleges visszárú és teljes sztornó: `/app/pos/sales/{sale}` (`Show`), `POST /app/pos/sales/{sale}/returns` és `POST /app/pos/sales/{sale}/storno`; `lockForUpdate()` az eladáson és a tételeken, egész számú `Money` + `VatCalculator` arányos számítás (`net + vat === gross`), készlet-visszavételezés a `StockLedger`-en, készpénzes visszatérítés a `CashBook::recordRefund`-on át (elégtelen kasszaegyenlegnél / zárt kasszánál teljes visszagördülés lefordított hibával).
 - Napi zárás: `/app/pos/closings` (`Closings`), `POST /app/pos/closings`, `/app/pos/closings/{closing}` (`ClosingShow`); időszaki/napi előnézet és mentett zárás ÁFA-kulcsonkénti és fizetési módonkénti bontással, valamint a `CashBook::dailySummary` napi kasszaállapotával összekapcsolva.
 - Új eladás és visszáru egy tenanton belüli tranzakciós bizonylatsorozatból kap `FT-000001` alakú `receipt_number` értéket. A visszáru külön módosító-bizonylat számot kap, és a `sale_id` az eredeti eladáshoz köti. Korábbi sorok sorszáma null marad; nem következtetünk belső adatbázis-azonosítóból. A prefix jelenleg alapértelmezett `FT-`, beállítási felület még nincs.
-- Időzóna: a megjelenített időpontok (`completed_at_formatted`, `returned_at_formatted`, `closed_at_formatted`, a nyilvános nyugtán is) a Core `TenantTimezone` szerinti bérlői időzónában készülnek (hiányzó profil vagy érvénytelen érték: `Europe/Budapest`); a nyers `*_at` ISO érték és a tárolás UTC. **Nem változott** (alkalmazás-időzóna, alapból UTC): a napi zárás és az eladás-/visszárú-lista `between` napi határa (`startOfDay`/`endOfDay`), a `closing_date`, a zárás dátum-alapértéke és az `index` „mai nap” értéke, valamint a `SaleController` ÁFA-opciólistájának napja; magyar bérlőnél a `Checkout` ÁFA-kulcsának napja Budapest szerinti. Következmény: egy 00:30-kor (Budapest) rögzített eladás a nyugtán a Budapest szerinti napon látszik, a napi zárásban viszont az UTC nap alá esik; a záráslistán és a záráson ezért a `closing_date` (UTC-nap) és a `closed_at_formatted` (bérlői zóna) eltérhet (a 00:30-kor lezárt nap `closing_date`-je az előző nap, a `closed_at_formatted` a Budapest szerinti új nap); a határ átállítása a zárások és a `CashBook::dailySummary` közös döntése (lásd „Nyitott feladatok”).
+- Időzóna: a megjelenített időpontok (`completed_at_formatted`, `returned_at_formatted`, `closed_at_formatted`, a nyilvános nyugtán is) a Core `TenantTimezone` szerinti bérlői időzónában készülnek (hiányzó profil vagy érvénytelen érték: `Europe/Budapest`); a nyers `*_at` ISO érték és a tárolás UTC. **A napi zárás napi határa és a „mai nap” is a bérlői időzónában számol** (lásd „Napi zárás időzónája és átállás”); az eladás-/visszárú-lista `between` napi határa a hívó `CarbonImmutable` időzónáját követi (a ReceiptData Budapest), a `SaleController` ÁFA-opciólistájának napja és a `Checkout` ÁFA-kulcsának napja (magyar bérlőnél Budapest) **nem változott**.
 - Súgó: `/app/pos/help` (`pos/Help`), en/hu.
 - Nincs feature flag: a Tulajdonos, a Vezető és a Pénztáros számára teljes szelet; a Könyvelő a napi zárásokat olvashatja (`pos.closings.view`).
 
@@ -29,11 +29,46 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | 9 | Könyvelő | eladna, visszavételezne vagy zárna | 403; a napi zárást (`pos.closings.view`) viszont látja | Teszt (mátrix) |
 | 10 | sikeres eladás / visszárú / zárás | lefut | `pos.sale.completed` / `pos.sale.returned` / `pos.closing.created` audit | Teszt |
 
+## Napi zárás időzónája és átállás
+
+**Szabály.** A zárás napja a bérlő Core `TenantTimezone` szerinti naptári napja; az ablak `[nap 00:00, következő nap 00:00)` helyi időben, UTC-re váltva és félig nyitva (`>=` kezdet, `<` vég) kérdezve, így a DST-átállási nap 23 (tavasz) vagy 25 (ősz) órás (magyar és román bérlő: 2026-10-25 25 óra, 2027-03-28 23 óra). A `closing_date` a helyi naptári nap. A „mai nap” (a záráslista alapértéke, a zárás dátum-alapértéke) szintén a bérlői időzóna szerinti. A bérlőt a `TenantContext` adja (`TenantTimezone::forTenant`), így sorfeladatban és kérésen kívül is ugyanaz; érvénytelen vagy hiányzó profilnál `Europe/Budapest`.
+
+**Mit kapnak a lekérdezések.** Az eladás (`completed_at`), a visszárú (`returned_at`) és a kasszamozgás (`occurred_at`) ugyanazt az ablakot kapja: a POS közvetlenül, a Cash a `CashBook::windowSummary(startsAt, endsAt, locationId)` szerződéssel (új, additív; a `rangeSummary` ezt hívja, és mostantól a hívó `CarbonImmutable` időzónájában értelmezi a napot; UTC hívónál a viselkedés nem változott). A kasszaműszak akkor esik az ablakba, ha `opened_at < vég` és (`closed_at` NULL vagy `closed_at >= kezdet`).
+
+**Mentett ablak.** A zárás elmenti a tényleges ablakot (`timezone`, `window_starts_at`, `window_ends_at`); a lezárt nap eredménye ezután a bérlői időzóna későbbi változásától függetlenül reprodukálható: egy már lezárt napra az előnézet a mentett ablakot használja, az ismételt zárás 422 (`already_closed`, a `scope_key` + `closing_date` egyediség változatlan).
+
+**Átállás (expand / contract, nincs adatmásolás).**
+
+| Lépés | Mi történik |
+|---|---|
+| N (ez a kiadás, expand) | Három új nullable oszlop a `pos_daily_closings`-on (`OnlineSchema` `INSTANT`). Az új zárás mindhármat írja. A régi zárásoknál NULL marad, ami **jelentés**: „az eredeti, alkalmazás-időzónájú (UTC) napi határ” – az ablak olvasáskor számolódik (`[closing_date 00:00, +1 nap)` UTC-ben, `legacy_utc_boundary = true`); a mentett összegek és a `closing_date` **nem változnak**. |
+| N+1 | Semmi kötelező. Opcionálisan egy `Backfill` sorfeladat a NULL ablakokat `timezone = 'UTC'`-vel kitöltheti; a kód a NULL-t továbbra is ismeri. |
+| N+2 (contract) | **Nincs.** Az oszlopok szándékosan nullable-k maradnak (a NULL a „régi határ” jelölő), `NOT NULL` nem lesz, oszlop nem törlődik. |
+
+*Átmeneti szabályok* (`ClosingWindowResolver`, azonos `scope_key`-en belül; a `scope_key` szerinti `all` és `loc:X` zárások egymástól függetlenek):
+
+1. Ha a kért nap ≤ a legutóbbi régi (NULL ablakú) zárás napja, a zárás a **régi UTC-határt** kapja (`timezone = 'UTC'`), így a visszamenőleges (kihagyott nap) zárás illeszkedik a régi szomszédaihoz, sem hézag, sem átfedés nem keletkezik.
+2. Különben a bérlői időzóna szerinti ablak, amelynek eleje a meglévő zárások vége után kezdődik: az átállás utáni első zárás a legutóbbi régi UTC-zárás végén indul (pl. Budapest téli időben a régi 12-09 zárás 12-10 00:00 UTC-kor, azaz 01:00 helyi időkor végződik, az új 12-10 zárás ekkor kezdődik, és 22 órás). Így egy eladás sem szerepel két zárásban.
+3. Ha a meglévő zárás az ablak végét fedi, a vég vágódik le; ha az ablak teljesen fedett vagy egy meglévő zárás az ablak belsejében van, a zárás 422 (`window_overlaps_existing`, a `date` mezőn).
+4. A bérlő időzónájának későbbi módosítása ugyanígy kezelt (a szomszédos zárásokhoz vágás); sorrenden kívüli zárásnál a szomszédos zárások között határonként legfeljebb az időzóna-eltolódásnyi hézag maradhat, ami a tartományos előnézetben látszik (a tartományos előnézet nem vág).
+
+**Következmények és ismert korlátok.**
+
+- A záráslista `closing_date` oszlopa a helyi nap; a `closed_at_formatted` bérlői zónában formázott – a korábbi „00:30-kor lezárt nap előző napi `closing_date`” eltérés megszűnt új zárásoknál.
+- Az átállás napján (és időzóna-váltáskor) a zárás ablaka rövidebb lehet 23–25 óránál; az ablak a zárás API-választ és az oldalt mutatja (`window.starts_at/ends_at`).
+- Az egynapos előnézet ablaka megegyezik a mentett zárásével (a vágással és a régi UTC-szabállyal együtt, a `window.legacy_utc_boundary` jelölővel). Ha a zárás ablaka ütközne (`window_overlaps_existing`), az előnézet **nem** esik vissza vágatlan ablakra: üres ablakot (kezdet = vég), nulla összegeket és `warning` szöveget ad, hogy ne mutasson olyan számokat, amelyeket a mentés 422-vel visszautasítana. A több napos (tartományos) előnézet sima helyi-napi ablakot használ, vágás és figyelmeztetés nélkül.
+- A régi (átállás előtti) határ definíciója explicit UTC (`ClosingWindow::legacyDay`, `timezone = 'UTC'`), nem az `app.timezone` konfigurációé. A régi szabállyal mentett visszamenőleges zárás `timezone = 'UTC'`-t kap, de nincs külön jelölő oszlopa, ezért a mentés után a `legacy_utc_boundary` csak a NULL ablakú (átállás előtti) sorokon igaz; mentés előtt az előnézeten igaz.
+- Egyidejűség: a mentés `Cache::lock('pos:closing:{tenant}:{scope_key}')` zár alatt fut (a tranzakció a záron belül indul és commitol, így a szomszéd nap zárása már látja a mentett ablakot); a szomszéd zárások ablaka így nem menthető átfedéssel. 5 másodpercnyi várakozás után a mentés 422 (`closing_in_progress`). Éles környezetben a zár Redis-en (közös gyorsítótár) működik.
+- Bevezetés: a változás feature flag nélkül, minden bérlőre egyszerre lép életbe (tulajdonosi döntés, 2026-12-06): a POS még nem volt kiadva éles bérlőknek, az átmeneti szabályok nem destruktívak (a régi zárások tartalma és `closing_date`-je nem változik).
+- **ReceiptData / NAV:** a napi összesítő előnézete Budapest-naphoz kötött (`Europe/Budapest`), a NAV időmezői is magyar időt várnak; magyar bérlőnél, alapértelmezett időzónával a zárás napja és a ReceiptData napja azonos (teszt: `DailyClosingTimezoneTest`, az eladáslista `between` ugyanazt a napot adja). Ha egy magyar bérlő más időzónát választ, a kettő eltér; ezt a Core időzóna-beállítás szövege jelzi, a ReceiptData átállása külön döntés. NAV-hívás nem történt és nem is része a változásnak.
+- A régi zárások tartalma (összegek, ÁFA- és fizetési bontás) bármilyen időzónában helyes maradt a saját UTC-határára; a változás visszamenőleg nem írja át őket.
+
 ## Nyilvános szerződések
 
 - `Contracts\SaleDirectory`: `find(id): ?SaleData`, `recent(limit = 20): list<SaleData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<SaleData>`; bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
 - `Contracts\ReturnDirectory`: `find(id): ?SaleReturnData`, `forSale(saleId): list<SaleReturnData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<SaleReturnData>`.
 - `Contracts\DailyClosingDirectory`: `find(id): ?DailyClosingData`, `recent(limit = 30): list<DailyClosingData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<DailyClosingData>`.
+- `DailyClosingData` az átállással három additív mezőt kapott (`timezone`, `windowStartsAt`, `windowEndsAt`, `legacyBoundary`): a mentett zárás tényleges, félig nyitott `[windowStartsAt, windowEndsAt)` időablaka (UTC-ben tárolva) és az időzónája; a régi zárásnál az UTC-nap, `legacyBoundary = true`. A `DailyClosingDirectory::between` továbbra is `closing_date` szerint szűr.
 - `Contracts\SaleData`, `SaleLineData`, `PaymentMethod` (`cash`, `card`), `ReturnType` (`partial`, `storno`), `SaleReturnData`, `SaleReturnLineData`, `DailyClosingData`, `VatBreakdownRow`, `PaymentBreakdownRow`, `ClosingCashSummary`, `ClosingCashSessionSummary`.
 
 ## Kiadott események
@@ -52,7 +87,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `pos_sale_lines` (`tenant_id`, `sale_id`, `product_id` nullable, `description`, `quantity`, `unit_price_net`, `vat_rate_basis_points`, nullable legacy mezők `vat_rate_code` és `vat_treatment`, net/vat/gross; egyedi `(tenant_id, id)`).
 - `pos_returns` (`tenant_id`, `sale_id`, `location_id`, `receipt_number` nullable, `type`, `refund_method`, `currency_code`, net/vat/gross, `reason`, `actor_id`, `returned_at`).
 - `pos_return_lines` (`tenant_id`, `return_id`, `sale_line_id`, `product_id` nullable, `description`, `quantity`, `unit_price_net`, `vat_rate_basis_points`, nullable legacy mezők `vat_rate_code` és `vat_treatment`, net/vat/gross).
-- `pos_daily_closings` (`tenant_id`, `closing_date`, `location_id` nullable, `scope_key`, `currency_code`, sales/returns/net totals, `vat_breakdown` json, `payment_breakdown` json, `cash_summary` json, `note`, `actor_id`, `closed_at`).
+- `pos_daily_closings` (`tenant_id`, `closing_date`, `location_id` nullable, `scope_key`, `currency_code`, sales/returns/net totals, `vat_breakdown` json, `payment_breakdown` json, `cash_summary` json, `note`, `actor_id`, `closed_at`, `timezone` nullable, `window_starts_at` nullable, `window_ends_at` nullable; a három utóbbi NULL-ja az átállás előtti, UTC-határú zárást jelöli).
 - `pos_document_sequences` (`tenant_id`, `prefix`, `next_number`), egy tenanton belüli sorozat az eladási és módosító bizonylatokhoz.
 
 ## Jogosultságok
@@ -61,7 +96,9 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 ## Nyitott feladatok
 
-- A napi zárás napi határának és a „mai nap” meghatározásának átállítása a bérlői időzónára (`TenantTimezone`): a már mentett zárások (`closing_date`, UTC határral számolt összegek), a duplikált-zárás ellenőrzés, a `CashBook::dailySummary` és a ReceiptData napi előnézete együtt érintett; külön döntés és adatátvezetési terv kell, addig a viselkedés változatlan.
+- A Cash saját UI-ja és a `CashBook::dailySummary` hívói (a Cash felület) a hívó időzónáját követik; a napi zárás a `CashBook::windowSummary`-t hívja. A Cash UI „mai nap”-ja a bérlői időzónára állítása a Cash modul feladata.
+- A ReceiptData napi előnézete Budapest-naphoz kötött (NAV-szemantika); ha egy magyar bérlő más időzónát állít be, a napi zárás és a ReceiptData napja eltér (lásd „Napi zárás időzónája és átállás”).
+- Opcionális, később: a régi (NULL ablakú) zárások tényleges ablakának feltöltése `Backfill` sorfeladattal; nem szükséges a működéshez.
 - E-mailes nyugta, részleges/több fizetési mód egy eladáson belül.
 - Árazás (Pricing) és akciók; most a nettó egységár kézi.
 - Vevő keresése/lapozása nagy adathalmazon; a mostani keresés a Customers szerződés 20 találatáig megy.

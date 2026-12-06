@@ -2,7 +2,8 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
-- Az eladás-, visszárú- és zárásidők, valamint a nyilvános nyugta időpontja a bérlő Core-szerződésből (`TenantTimezone`) kapott időzónájában jelenik meg (hiányzó vagy érvénytelen érték: `Europe/Budapest`); a tárolás UTC, a napi zárás határa nem változott.
+- A napi zárás napi határa és a „mai nap” a bérlő időzónájában számol (Core `TenantTimezone`), félig nyitott ablakkal, így a DST-átállási nap 23/25 órás; a zárás elmenti a tényleges ablakát (`timezone`, `window_starts_at`, `window_ends_at`, új nullable oszlopok, expand migráció), a lezárt nap reprodukálható és az ismételt zárás továbbra is 422. A régi (NULL ablakú) zárások UTC-határa megmarad (`legacy_utc_boundary`), az átállás utáni első zárás a régi zárás végétől indul; az ütköző ablak 422 (`window_overlaps_existing`). `DailyClosingData` additív mezőkkel bővült (`timezone`, `windowStartsAt`, `windowEndsAt`, `legacyBoundary`); az előnézet és a zárás JSON-ja `window` blokkot kap; a zárás-oldalak mutatják az ablakot. Az ütköző ablakú egynapos előnézet üres ablakot és figyelmeztetést ad; a mentés tenant+scope zár alatt fut (`closing_in_progress`); a régi határ explicit UTC.
+- Az eladás-, visszárú- és zárásidők, valamint a nyilvános nyugta időpontja a bérlő Core-szerződésből (`TenantTimezone`) kapott időzónájában jelenik meg (hiányzó vagy érvénytelen érték: `Europe/Budapest`); a tárolás UTC.
 - A magyar és angol validációs üzenetek a tételmezők nevét fordítva mutatják (`lines.*.unit_price` → „egységár” / „unit price”); a `lang/{hu,en}/validation.php` `attributes` kulcsai (a közös fájlban, a POS és a ReceiptData mezőivel).
 - Az eladás-, visszárú- és zárás-oldalak időpontjai az aktív nyelven formázottak (`*_formatted`, `IntlFormatter`), a nyers ISO UTC érték helyett (a bérlői időzónában formázva, lásd fent).
 

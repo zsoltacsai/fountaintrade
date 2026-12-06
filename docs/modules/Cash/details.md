@@ -30,7 +30,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 ## Nyilvános szerződések
 
-- `Contracts\CashBook`: `registers`, `register`, `createRegister`, `current`, `sessions`, `session`, `movements`, `open`, `close`, `recordMovement` (opcionális `reference`), `recordSale`, `recordRefund`, `dailySummary`, `rangeSummary`; bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
+- `Contracts\CashBook`: `registers`, `register`, `createRegister`, `current`, `sessions`, `session`, `movements`, `open`, `close`, `recordMovement` (opcionális `reference`), `recordSale`, `recordRefund`, `dailySummary`, `rangeSummary`, `windowSummary` (félig nyitott `[startsAt, endsAt)` időablak, a határ saját időzónájával; a POS napi zárása a bérlői napi ablakkal hívja); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
   - **Hiányzó pénztár vs. zárt kassza:** ha egy telephelyhez egyáltalán nincs aktív pénztár konfigurálva, a `recordSale` és a `recordRefund` szándékosan `warning` naplót ír (`cash.sale_movement_skipped` / `cash.refund_movement_skipped`, `reason: no_active_register`) és `null`-t ad vissza (így a kasszamodul nélküli telephelyen az eladás és a visszárú is működik). Ha viszont létezik aktív pénztár a telephelyen, de nincs nyitott kassza (`no_open_session`), a `recordRefund` `CashOperationRejected::noOpenSession()` kivételt dob, így a hívó visszárú-tranzakció teljes egészében visszagördül.
 - `Contracts\CashRegisterData`, `CashSessionData`, `CashMovementData`, `CashDailySummaryData`, `CashSessionSummaryData`, `CashSessionStatus`, `CashMovementType`.
 - `Contracts\CashOperationRejected` (ok-kulcsok a fordítási üzenethez, köztük `insufficient_cash`).

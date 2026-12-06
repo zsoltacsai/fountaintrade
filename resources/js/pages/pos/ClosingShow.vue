@@ -24,8 +24,16 @@ type PaymentRow = {
     net_gross_formatted: string;
 };
 
+type ClosingWindow = {
+    timezone: string;
+    legacy_utc_boundary: boolean;
+    starts_at_formatted: string;
+    ends_at_formatted: string;
+};
+
 type SavedClosing = {
     id: number;
+    window: ClosingWindow;
     closing_date: string;
     location_name: string;
     note: string | null;
@@ -73,6 +81,21 @@ const { t } = useI18n();
                 {{ t('pos::pos.actions.back_to_closings') }}
             </Link>
         </div>
+
+        <p class="text-sm text-muted-foreground">
+            {{
+                t(
+                    closing.window.legacy_utc_boundary
+                        ? 'pos::pos.closings.window_legacy'
+                        : 'pos::pos.closings.window',
+                    {
+                        from: closing.window.starts_at_formatted,
+                        to: closing.window.ends_at_formatted,
+                        timezone: closing.window.timezone,
+                    },
+                )
+            }}
+        </p>
 
         <div class="grid gap-4 sm:grid-cols-3">
             <div class="rounded-lg border border-border p-4">
