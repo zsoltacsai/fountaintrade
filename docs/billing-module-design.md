@@ -66,7 +66,7 @@ A platform üzemeltetője (Fountainbridge) a bérlőktől előfizetési díjat s
 
 ## 3. Kiindulás: mi van a tárban (ellenőrzött tények)
 
-Az alábbiakat a tár jelenlegi állapotában (`main`, `d27d76f`) ellenőriztem; ahol nem, az 16. pont tartalmazza.
+Az alábbiakat a tár állapotán ellenőriztem: az első változat a `main` `d27d76f` fején készült, a QA-javítások során újra ellenőriztem a `main` `b03c88b` fején (a #91 privát számlázó-API első szelete és a #92 Import I1 már benne van). Az Invoicing modul (`modules/Invoicing`, `docs/modules/Invoicing/`) a `main`-en megvan, a privát API-val együtt. Forrásként a modul `AGENTS.md`-je és az általa hivatkozott `docs/modules/<Modul>/details.md` szolgál; ahol nem tudtam ellenőrizni, a 16. pont tartalmazza.
 
 ### 3.1 Core Entitlements, csomagok
 
@@ -74,7 +74,7 @@ Az alábbiakat a tár jelenlegi állapotában (`main`, `d27d76f`) ellenőriztem;
 - Szerződés `Contracts\Entitlements\Entitlements`: `hasModule`, `canUseFeature`, `limit`, `withinLimit`, `assertWithinLimit` (`LimitExceeded`: 403 és JSON), `assignPlanForTenant(tenant, plan, addons, actor, source)`, `setAddonsForTenant`, `set/clearLimitOverrideForTenant`, `set/clearFeatureOverrideForTenant`, `enable/disable/resetModuleForTenant`, `currentPlan`, `activeAddons`, `enabledModules`, `forget`. `PlanRepository`: `find`, `get`, `all`, `public`, `findAddon`, `allAddons`.
 - A `PlanSeeder` a terv 5. pontjának csomagjait és két kiegészítőjét (Marketplace, AI) tartalmazza, az árak minor unit-ban (HUF, EUR, GBP, USD). Korlát-kulcsok: `locations`, `registers`, `users`, `products`, `storage_mb`, `marketplace_channels`, `marketplace_monthly_orders`, `ai_monthly_budget_cents`. A Barát csomag nem publikus, mindkét kiegészítővel.
 - Események: `PlanChanged`, `TenantEntitlementOverridden`, `TenantModuleEntitlementChanged` (mind `actor`, `source`, `occurredAt`, `toAuditContext()`), a Core audit-naplója ezekre köt.
-- **A regisztráló bérlőnek ma nincs csomagja**: a Core `details.md` szerint a regisztrációkori alapcsomag az üzleti döntés után kerül be. A Billing ezt a rést tölti be a próbaidővel (B4).
+- **A regisztráló bérlőnek ma nincs csomagja**: a `modules/Core/AGENTS.md` által hivatkozott `docs/modules/Core/details.md` (Nyitott feladatok) szerint a regisztrációkori alapcsomag az üzleti döntés után kerül be; ugyanott: a felfüggesztett bérlő nem választható (404), a fizetési vagy tájékoztató oldal az előfizetés feladata. A Billing ezt a rést tölti be a próbaidővel (B4).
 - A rendszergazdai felület (`app/Http/Controllers/Admin/TenantController::updatePlan`) ma közvetlenül az `Entitlements::assignPlanForTenant`-et hívja; a `PlanController` csak olvas. Az `app/` réteg a `platform` és `platform.2fa` middleware-t használja.
 - `TenantStatus`: `active`, `trial`, `suspended`. A felfüggesztett bérlő a választóban sem látszik (404): ez **nem** a „csak olvasható” mód, ahhoz új hozzáférési mód kell (SZ1).
 - Pénz: a Core `Money` egész minor unit, a **HUF kitevője 0** (`Currency.php`), azaz a forint minor egysége a forint. Ez a Stripe-kapcsolatnál konverziót igényel (6.5).
@@ -88,15 +88,16 @@ Az alábbiakat a tár jelenlegi állapotában (`main`, `d27d76f`) ellenőriztem;
 
 ### 3.3 Invoicing
 
-- Tenant-hatókörű (`BelongsToTenant`); a kiállítás fail-closed: provider nélkül csak local/testing fejlesztői számozás. **Az Invoicing `details.md` szerint egyik szolgáltatói adapter (Számlázz.hu, Billingo) issue-képessége sincs engedélyezve**, amíg a szolgáltatói tesztfiókos igazolás meg nem történik; a devizás árfolyam és a NAV-adatok még nyitottak.
+- Tenant-hatókörű (`BelongsToTenant`); a kiállítás fail-closed: provider nélkül csak local/testing fejlesztői számozás. **A `docs/modules/Invoicing/details.md` (Nyitott feladatok) szerint egyik szolgáltatói adapter (Számlázz.hu, Billingo) issue-képessége sincs engedélyezve**, amíg a szolgáltatói tesztfiókos igazolás meg nem történik; a devizás árfolyam és a NAV-adatok még nyitottak.
 - Idempotencia: a kiállításnál `operation_key` (egyedi `(tenant_id, operation_key)`), ismeretlen szolgáltatói válasz `uncertain`, ismételt küldés előtt egyeztetés (Architekt-döntés, 2026-12-01).
-- A szerződések (`InvoiceDirectory`, `InvoiceData`, `InvoiceProvider*`, `NavTechnicalUser*`) olvasásra és adapter-oldalra valók: **modulból számlát kérni** ma csak belső osztályokkal lehet (`DraftInvoices`, `IssueInvoice` a privát API terv 3. pontja szerint), ezek nem `Contracts`. Ezért SZ5.
+- A szerződések (`InvoiceDirectory`, `InvoiceData`, `InvoiceProvider*`, `NavTechnicalUser*`) olvasásra és adapter-oldalra valók; a `Contracts\PrivateApi\*` (`PrivateApiAccess` stb.) a **hozzáférés- és tokenkezelés** szerződése az admin felületnek, nem számlakérésé. **Modulból számlát kérni** ma csak belső osztályokkal lehet (`DraftInvoices`, `IssueInvoice`, `PrivateApi\PrivateApiInvoices`), ezek nem `Contracts` (ellenőrzött: `modules/Invoicing/src/Contracts`, `src/PrivateApi`). Ezért SZ5.
 - PDF: privát S3, `tenants/{tenant_id}/invoices/{invoice_id}/…`.
 
 ### 3.4 A privát számlázó-API terve és a WP CareGrid
 
-- `docs/private-invoicing-api-design.md` (tervezet, jóváhagyásra vár): rejtett, tokenes belépő az Invoicing felé a saját szolgáltatásoknak; a WP CareGrid Stripe-fizetése után számla. A 5.1 pont rögzíti, a WP CareGrid hogyan kezeli a Stripe-ot: aláírt webhook (`AcceptStripeWebhook`: aláírás, 5 perces tolerancia, mód-ellenőrzés), beérkezési napló és `ShouldBeUnique` sorfeladat (`tries = 5`, `backoff = [30, 120, 600, 1800]`), egyszeri feldolgozás (`stripe_events`, ugyanabban a tranzakcióban, mint a hatás), a számlaszándék a Stripe **számla** azonosítójára idempotens (nem az eseményére). Ezeket a tényeket **a privát API terv alapján vettem át**, a WP CareGrid tárat ehhez nem olvastam újra (az ott ellenőrzött fej: `b0275eac4878a178d2c4aa1797afbae425a4208d`, 2026-12-05).
-- A privát API **nem a Billing útja**: a Billing ugyanabban az alkalmazásban fut, ezért folyamaton belüli szerződést kap (SZ5), nem HTTP-hívást. A kettő viszont ugyanazt az idempotencia-elvet követi (7.4).
+- A privát számlázó-API terve: `docs/private-invoicing-api-design.md`; **az első szelet a `main`-en van** (#91: `modules/Invoicing/src/PrivateApi`, `routes/private-api.php`, `invoicing_api_*` táblák, `invoicing.private-api` rejtett flag, admin: `/admin/integrations`; leírás: `docs/modules/Invoicing/details.md` „Privát (rejtett) számlázó-API”, belső útmutató: `docs/internal/private-invoicing-api-integration.md`). Tokenes, rejtett belépő az Invoicing felé a saját szolgáltatásoknak (WooCommerce, WP CareGrid); az idempotencia `(tenant, client_key, external_reference)` és `Idempotency-Key`, a kiállítás művelet-kulcsa a számlából származik.
+- A WP CareGrid Stripe-kezelése (a terv 5.1 pontja szerint): aláírt webhook (`AcceptStripeWebhook`: aláírás, 5 perces tolerancia, mód-ellenőrzés), beérkezési napló és `ShouldBeUnique` sorfeladat (`tries = 5`, `backoff = [30, 120, 600, 1800]`), egyszeri feldolgozás (`stripe_events`, ugyanabban a tranzakcióban, mint a hatás), a számlaszándék a Stripe **számla** azonosítójára idempotens (nem az eseményére). Ezeket a tényeket **a privát API terv alapján vettem át**, a WP CareGrid tárat ehhez nem olvastam újra (az ott ellenőrzött fej: `b0275eac4878a178d2c4aa1797afbae425a4208d`, 2026-12-05).
+- A privát API **nem a Billing útja**: a Billing ugyanabban az alkalmazásban fut, ezért folyamaton belüli szerződést kap (SZ5), nem HTTP-hívást és nem tokent. A kettő viszont ugyanazt az idempotencia-elvet követi (7.4); a kész `PrivateApiInvoices` logika a SZ5 megvalósításánál újrahasznosítható (az Invoicing ügynök döntése).
 
 ### 3.5 Ami nincs
 
@@ -183,10 +184,17 @@ Egy előfizetés-sor bérlőnként (`billing_subscriptions.tenant_id` egyedi): a
 | `suspended` | sikeres fizetés / új Checkout | `active` | – (teljes mód) | „visszaállt” | `SubscriptionReactivated` |
 | `active` | bérlői lemondás | `active`, `cancel_at_period_end = true` | – | megerősítés, következmények | `CancellationScheduled` |
 | `active`, `cancel_at_period_end` | a periódus vége | `canceled` | – (csak olvasható) | „megszűnt; export 30 napig” | `SubscriptionCanceled` |
-| `canceled` / `suspended` | új Checkout 30 napon belül | `active` | – | – | `SubscriptionReactivated` |
+| `canceled` / `suspended` | új Checkout a megszűnéstől számított 30 napon belül | `active` | – (teljes mód) | – | `SubscriptionReactivated` |
+| `canceled` | új Checkout **30 napon túl** | `active` / `paid` (**ugyanaz a sor**, új periódus; a sor `status`-a, `provider_subscription_id`-ja és időpontjai felülíródnak, az előzmény az eseménynaplóban marad) | a választott csomag | üdvözlő, nyugta | `SubscriptionActivated` (a `reason`: `resubscribed`) |
+| `past_due` | bérlői lemondás | `canceled` **azonnal** (a lejárt periódus miatt nincs „periódus vége”; a szolgáltatói előfizetés megszűnik, további fizetési kísérlet nincs) | – (csak olvasható, 30 nap export) | megerősítés | `SubscriptionCanceled` (`reason`: `canceled_while_past_due`) |
+| `trialing` | bérlői lemondás | `trialing`, `cancel_at_period_end = true`: a próba a `trial_ends_at`-ig teljes, a végén `canceled` (nem `expired`, így a „válassz csomagot” emlékeztető nem megy ki) | a próba végéig Üzlet | megerősítés | `CancellationScheduled` |
+| `active` (paid), `suspended` | admin: `SubscriptionAdministration::suspend` | `suspended` (csak olvasható, indoklással) | – | értesítés a Tulajdonosnak | `SubscriptionSuspended` (`source`: `admin:<id>`) |
+| `suspended` | admin: `SubscriptionAdministration::reactivate` | `active` (a billing_mode változatlan; fizetős előfizetésnél a következő fizetési kísérlet a szolgáltatónál marad, a türelmi idő órája újraindul, ha a periódus lejárt) | – (teljes mód) | értesítés | `SubscriptionReactivated` (`source`: `admin:<id>`) |
 | bármely | admin: comped hozzárendelés / meghosszabbítás | `active` / `comped` | a csomag szerint | – | `SubscriptionGranted` |
 | `active` (comped) | `comped_until` közeledik (30, 7, 1 nap) | – | – | emlékeztető | `CompedExpiring` |
 | `active` (comped) | `comped_until` lejárt | `expired` → `suspended` | változatlan | értesítés | `SubscriptionSuspended` |
+
+**Az árgarancia sorsa (`price_locked_until`)**: a zárolás a **folyamatos** előfizetőnek jár (terv 19. pont: korai ügyfél árgarancia). Megszűnés után 30 napon belüli újraaktiváláskor megmarad; 30 napon túli új előfizetésnél törlődik (a bérlő az aktuális árverziót kapja), kivéve ha a tulajdonos rendszergazdai döntéssel megtartja (indoklással, auditálva). Deviza-váltásnál (5.8) a szabály ugyanez: a zárolt `price_version` megmarad, ha az új előfizetés a 30 napos ablakon belül indul, és ha az árjegyzékben van ár az új devizára az adott verzióban; ha nincs, az aktuális verzió érvényes, és a zárolás törlődik.
 
 Minden átmenet **egy tranzakcióban**, `lockForUpdate` alatt, a `billing_subscription_events` sorával együtt történik; az esemény (a Core eseményeihez hasonlóan) a commit után megy ki. Érvénytelen átmenet kivétel és audit, nem „kijavított” állapot.
 
@@ -224,7 +232,7 @@ Minden átmenet **egy tranzakcióban**, `lockForUpdate` alatt, a `billing_subscr
 
 ### 5.8 Deviza
 
-Az előfizetés devizája a létrehozáskor rögzül (a bérlő alapdevizája, ha szerepel az árjegyzékben, különben EUR), és nem változik; deviza-váltás csak lemondás + új előfizetés. Az első fizetős szeletben csak HUF (7.3).
+Az előfizetés devizája a létrehozáskor rögzül (a bérlő alapdevizája, ha szerepel az árjegyzékben, különben EUR), és nem változik; deviza-váltás csak lemondás + új előfizetés (az árgarancia megtartásának szabálya az 5.2 pont végén). Az első fizetős szeletben csak HUF (7.3).
 
 ## 6. Fizetési szolgáltató-absztrakció
 
@@ -256,7 +264,7 @@ A WP CareGrid mintája (3.4) szerint:
 2. **Aláírás**: a **nyers** törzsön, a `Stripe-Signature` fejléc alapján (időbélyeg + HMAC-SHA256 a végpont titkával, állandó idejű összehasonlítás, **5 perces tolerancia**; ellenőrizendő a hivatalos dokumentációban), JSON-értelmezés előtt. Több titok fogadható egyszerre (rotáció átfedése). Hibára általános 400, nincs részlet.
 3. **Mód-ellenőrzés**: az esemény `livemode` értéke egyezzen a konfigurált móddal, különben figyelmen kívül hagyás és riasztás.
 4. **Tartós beérkezés**: az ellenőrzött esemény azonnal a `billing_webhook_events` táblába kerül (`UNIQUE(provider, provider_event_id)`: az ismételt kézbesítés nem hoz létre második sort), a végpont **2xx**-et ad; a feldolgozás sorfeladatban fut, ezért a Billing elérhetősége nem függ a Stripe-tól és fordítva.
-5. **Feldolgozás**: `ProcessBillingWebhookEvent` (`ShouldBeUnique` az esemény azonosítóján, `tries = 5`, `backoff = [30, 120, 600, 1800, 7200]`, `failed()` a sort `failed` állapotba írja és riaszt). A Stripe nem garantálja a sorrendet, ezért a kezelő **nem a payload-ra, hanem az újraolvasott szolgáltatói állapotra** (`retrieveSubscription`) épít; a hatás és az esemény `processed` jelölése **ugyanabban a tranzakcióban** történik (a WP CareGrid `stripe_events` mintája).
+5. **Feldolgozás**: `ProcessBillingWebhookEvent` (`ShouldBeUnique` az esemény azonosítóján, `tries = 5`, `backoff = [30, 120, 600, 1800, 7200]`, `failed()` a sort `failed` állapotba írja és riaszt; a WP CareGrid mintája a `[30, 120, 600, 1800]` (3.4), a mi ötödik, `7200` mp-es lépésünk **saját döntés**, a hosszabb szolgáltatói kiesésre). A Stripe nem garantálja a sorrendet, ezért a kezelő **nem a payload-ra, hanem az újraolvasott szolgáltatói állapotra** (`retrieveSubscription`) épít; a hatás és az esemény `processed` jelölése **ugyanabban a tranzakcióban** történik (a WP CareGrid `stripe_events` mintája).
 6. **Ismeretlen típus**: eltárolva, `ignored`; nincs hiba.
 7. **Idempotencia**: az előfizetés- és számlahatások a szolgáltatói **számla/előfizetés azonosítóra** egyediek (nem az eseményre): egy fizetés több eseményt is adhat, a számla stabil.
 8. **Visszajátszás**: rendszergazdai „újrafeldolgozás” a naplóból (indoklással, auditálva); idempotens, ezért biztonságos.
@@ -276,7 +284,7 @@ Minden módosító kimenő hívás a mi műveletünk-azonosítónkból képzett 
 ### 6.5 Pénzösszegek és a szolgáltató
 
 - A Core `Money` minor unit-ja a forintnál 0 tizedes; a Stripe a forintot **kétszámjegyes** pénznemként kezeli (az összeg ×100, a végén két nulla; ellenőrizendő a hivatalos dokumentációban). Az adapter egyetlen, 100%-os tesztelt konverziós pontot tartalmaz (`ProviderMoney`), minden irányban, az összes támogatott devizára; eltérés esetén a feldolgozás megáll, nem kerekít.
-- A `invoice.paid` feldolgozásánál a szolgáltatói összeget össze kell vetni a várt (árjegyzék + kupon + adó) összeggel; eltérésnél `amount_mismatch` jelölés és rendszergazdai felülvizsgálat, a platform számla nem készül magától.
+- A `invoice.paid` feldolgozásánál a szolgáltatói összeget össze kell vetni a várt (árjegyzék + kupon + adó) összeggel; eltérésnél `amount_mismatch` jelölés és rendszergazdai felülvizsgálat, a platform számla nem készül magától. A szolgáltató kerekítése kuponnál és adónál eltérhet a helyi számítástól; a hamis riasztás ellen kerekítési egyezés-teszt és tűrés kell (16. pont).
 
 ### 6.6 Kuponok a szolgáltató felé
 
@@ -412,7 +420,7 @@ A Billing modul tábla-előtagja `billing_`; minden migráció a `modules/Billin
 | **SZ1** | **Hozzáférési mód** a bérlőn (`full` / `read_only`), amelyet a Billing állít egy Core-szerződésen át (`TenantAccess`, esemény: `TenantAccessModeChanged`), és a Core `tenant` middleware érvényesít (engedőlista: olvasás, export, Billing-oldalak, kijelentkezés, bérlőváltás); a POS offline szinkron 72 órás kivétele | Core (Architekt), POS | **B5** | a `TenantStatus::Suspended` nem megfelelő (nem választható, 404); hozzáférés-kezelés nem lehet a Billing dolga |
 | **SZ2** | `UsageMeter` + `UsageSnapshot` (használat olvasása korlátkulcsonként) | Core, modulok | B8 | a lefelé váltás előnézetéhez és a számlázási oldalhoz |
 | **SZ3** | mennyiségi kiegészítők az Entitlements-ben (`setAddonQuantities`, kulcsonkénti bónusz × mennyiség, a rendszergazdai felülírástól külön) | Core | B12 | |
-| **SZ4** | Billing-eseményekre figyelő értesítési sablonok és az Inertia megosztott prop (sáv) bővítési pontja, ha nincs | Core | B5 | ellenőrizendő, 10.1 |
+| **SZ4** | Billing-eseményekre figyelő értesítési sablonok és az Inertia megosztott prop (próba-, türelmi idő- és csak olvasható sáv) bővítési pontja, ha nincs | Core | **B4** (az első sáv a próba-sáv; ha a bővítési pont már megvan, nincs szerződésváltozás) | ellenőrizendő, 10.1; a B4 szelet ezt várja |
 | **SZ5** | Az Invoicing **`Contracts\PlatformInvoiceRequests`** (név a modul döntése): számla-piszkozat kérése idempotens kulccsal egy kijelölt bérlő nevében, kiállítás kérése, állapot lekérdezése, PDF átadása; hívás a platform bérlő kontextusában (`runAs`) | Invoicing (Architekt, Invoicing ügynök) | **B9** | a privát API terv `invoices:create` + `external_reference` + `Idempotency-Key` elve folyamaton belül, a kapuk (provider preflight, számladátum-kapu) megkerülése nélkül |
 | **SZ6** | a Core `tenants` törlésének **számviteli megőrzése**: a végleges törlés előtt a Billing számviteli sorai nem törölhetők (nincs kaszkád); törlési folyamat a Billing `RetentionGuard` hívásával | Core / 7a | B9 | |
 | **SZ7** | a Billing admin menüpontja és a bérlői menüpont felvétele a navigációba (`module.json navigation`), ha nincs rá mechanizmus | Core | B1 | ellenőrizendő |
@@ -535,14 +543,14 @@ A Stripe-payload fixture-ök a hivatalos dokumentáció példáiból készülnek
 
 ## 14. Szeletelés (B1…B12)
 
-A szeletek a terv 16. pontjának **10. sorát** (Billing alap: B1–B5) és **13. sorát** (Billing fizetés: B6–B11) bontják; a B12 a későbbi bővítés. Egy szelet = egy ág (`module/billing/<szelet>`), egy PR, flag mögött; az Architekt-szerződésváltozások külön ágon és PR-ban előzik meg az őket igénylő szeletet.
+A szeletek a terv 16. pontjának **10. sorát** (Billing alap: B1–B5) és **13. sorát** (Billing fizetés: B6–B11) bontják; a **B12 a 2.0.0 utáni bővítés**, nem tartozik a 10./10a. vagy a 13. sorhoz (a terv 16. pontjában a 14a. „Kiegészítő funkciók” mellett külön sort kap, amikor elindul). Egy szelet = egy ág (`module/billing/<szelet>`), egy PR, flag mögött; az Architekt-szerződésváltozások külön ágon és PR-ban előzik meg az őket igénylő szeletet.
 
 | Szelet | Tartalom | Függés | Flag | Mérhető kimenet („kész, ha”) | Méret |
 |---|---|---|---|---|---|
 | **B1** Váz, kézi előfizetés, Entitlements-vezérlés | modulváz (`module.json`, provider, config, jogosultságok, `ft-billing` skill, `docs/modules/Billing`), `billing_subscriptions`, `billing_subscription_events`, állapotgép (`active`/`comped`/`canceled`), `SubscriptionEntitlementSync`, `SubscriptionAdministration`, `SubscriptionSummary`, események, audit, admin: bérlő comped csomag-hozzárendelése, előfizetések lista és részlet, drift-jelzés | – (Core meglévő szerződései; SZ7 ha kell) | `billing.subscriptions` | a 13.2 táblázat 1–3. sora zöld; az admin a Billingen át ad csomagot, az `Entitlements` követi, auditálva; bérlő-elkülönítési teszt zöld; **külső rendszer nélkül** | M |
 | **B2** Árjegyzék és csomagválasztó-adat | `billing_prices`, seed a `PlanSeeder`-ből, `PriceCalculator`, `PublicPriceCatalog`, admin árverzió-lista és -létrehozás (aktiválás nélkül élesben), az `/arak` és regisztrációs választó adata | B1 | `billing.subscriptions` | a végösszeg helyes minden csomagnál, kiegészítővel, ciklussal, devizában (13.2 / 7. sor, a terv 2.4 tétele) | M |
 | **B3** Kuponok, Barát kódok | kupon- és kódtáblák, hash-elt kódok, egyszeri megjelenítés és CSV, beváltás (`CouponRedemption`, rate limit, egységes válasz), `plan_grant` → comped előfizetés, „Barát regisztráció engedélyezve”, Barát landing szerződés, admin | B1 | `billing.coupons` | 13.2 / 4–6. sor; a kupon beváltható, a kapcsoló működik (terv 2.5): **a pilot ügyfelek kóddal, fizetés nélkül indulnak** | M |
-| **B4** Próbaidő | `TenantCreated` figyelő → 14 napos Üzlet próba, `billing_trial_claims` (HMAC), ütemező (lejárati emlékeztető, lejárat), értesítések, bérlői sáv | B1; a csak olvasható érvényesítés a B5-tel él | `billing.trial` | 13.2 / 13. sor; új bérlő a próba alatt Üzlet jogosultságot kap, ugyanazzal az adószámmal nem indul újra | S–M |
+| **B4** Próbaidő | `TenantCreated` figyelő → 14 napos Üzlet próba, `billing_trial_claims` (HMAC), ütemező (lejárati emlékeztető, lejárat), értesítések, bérlői sáv | B1; **SZ4** (megosztott prop a sávhoz); a csak olvasható érvényesítés a B5-tel él | `billing.trial` | 13.2 / 13. sor; új bérlő a próba alatt Üzlet jogosultságot kap, ugyanazzal az adószámmal nem indul újra | S–M |
 | **B5** Türelmi idő és csak olvasható mód | **SZ1 (Core, előzetes ág)**, a hozzáférési mód beállítása a Billingből, türelmi idő ütemező, értesítések, felfüggesztés/visszaaktiválás admin, `billing.enforcement` | B1, SZ1 | `billing.enforcement` | 13.2 / 10–12. sor; felfüggesztett bérlő olvas és exportál, nem módosít; visszaaktiválás azonnal oldja | M |
 | **B6** Fizetési absztrakció, Fake adapter, webhook-napló | `PaymentProvider`, `FakePaymentProvider`, `billing_webhook_events`, aláírás-keret, feldolgozó sorfeladat, egyeztetés-váz, admin webhook-napló és állapotoldal, a teljes életciklus Fake-kel | B1, B5 | `billing.checkout` (még Fake) | 13.2 / 8–9., 14. sor; a szimulált, aláírt események az életciklust hálózat nélkül végigviszik; duplikált és fordított sorrendű esemény biztonságos | M–L |
 | **B7** Stripe adapter, test mód | `stripe/stripe-php` (**függőség-jóváhagyás**), `ProviderMoney`, ár- és ügyfélszinkron, Checkout, portál, webhook végpont, kulcs-előtag és mód-kapu, kupon-specifikáció a szolgáltatónak, `ft-billing` skill kiegészítése | B6, D1 jóváhagyás | `billing.checkout` (csak test mód) | Stripe test módban teszt-kártyával egy próbabérlő előfizet, a webhook aktiválja, az `Entitlements` követi (kézi, naplózva); a 13.2 / 14. sor | L |
@@ -555,7 +563,7 @@ A szeletek a terv 16. pontjának **10. sorát** (Billing alap: B1–B5) és **13
 - **Az első mérhető szelet a B1**, mert (a) kicsi, (b) nem függ külső rendszertől vagy Architekt-szerződéstől, (c) a pilot ügyfelek kóddal és fizetés nélkül való indulását (terv 16. pont, 10. sor) már a B1+B3 lehetővé teszi, (d) a Billing minden későbbi része a `SubscriptionEntitlementSync`-re és az eseménykészletre épül.
 - Párhuzamosítható: B2 és B3 (B1 után), a B6 a B3–B5-tel; a B5 az Architekt SZ1-ét várja, ezért a SZ1 ágat a B1 PR-jával egy időben érdemes indítani.
 - A B10 előtt **kötelező**: staging VPS, mentés előtte, visszaállítási próba, a három éles kapu, a könyvelői jóváhagyás (D4, D5), az Invoicing issue-képesség igazolása vagy a C (kézi) út.
-- A modul-összesítő (`docs/module-overview.md`) és a modul `AGENTS.md`/`details.md`/`handoff-log.md` a **B1** PR-jában jön létre; ehhez a tervhez csak a hivatkozás és az ütemterv-sor tartozik.
+- A modul-összesítő a **`docs/module-overview.md`** (ellenőrzött: a `main`-en megvan, táblázat modulonként; a gyökér `AGENTS.md` „Modul-összesítő” szakasza csak ide mutat, ezért a gyökér `AGENTS.md` változtatására a Billing-szeletek nem számítanak). A Billing sora, a modul `AGENTS.md`, `docs/modules/Billing/details.md` és `handoff-log.md` a **B1** PR-jában jön létre; ehhez a tervhez csak a hivatkozás és az ütemterv-sor tartozik.
 
 ## 15. Nyitott döntések (javasolt alapértelmezéssel)
 
@@ -604,6 +612,8 @@ A tulajdonos kérése szerint az orchestrátor dönt; a javasolt alapértelmezé
 - A Core entitlement-cache (`EntitlementCache`) viselkedése többszálas írásnál és a `forget` hívások szerepe a Billing-szinkron után.
 - A WP CareGrid-ből átvett tények (3.4) a privát API terv alapján szerepelnek; **a tárat ehhez nem olvastam újra** (a pontos osztálynevek és értékek a megvalósítás előtt újraellenőrizendők).
 - A CI Gate hogyan kezeli a külön `@group stripe` csoportot (kihagyás hiányzó kulcsnál).
+- **Stripe-oldali kupon-kerekítés és a helyi `PriceCalculator`**: a Stripe a százalékos kupon és az adó kerekítését a saját szabálya szerint végzi (forintnál a végösszeg és az utolsó két számjegy kezelése is); ha ez a mi kerekítésünktől akár 1 minor egységgel eltér, a 6.5 pont `amount_mismatch` ellenőrzése **hamis riasztást** adna minden kuponos számlán. Megvalósítás előtt kell egy kerekítési egyezés-teszt (kuponok × adókulcsok × devizák a Stripe teszt módban) és egy megengedett eltérés (tűrés) szabálya; a döntés addig nyitott: javaslat, hogy a `PriceCalculator` a Stripe által ténylegesen számlázott összeget tekintse hiteles forrásnak, és a helyi számítás csak az előnézethez és az ellenőrzéshez tűréssel szolgáljon.
+- **Nyugtaadási kötelezettség kártyás fizetésnél**: a fizetés (Stripe `invoice.paid`) és a platform számla kiállítása között eltelő idő alatt (a számlakérés sorfeladat, az Invoicing kiállítása aszinkron lehet, a B9 előtt kézi) keletkezik-e a bérlő felé azonnali nyugtaadási vagy számlakiállítási kötelezettség, és mi a számla kiállításának határideje; kell-e a fizetéskor a Stripe-nyugtán túl bármilyen bizonylat (könyvelői és jogi kérdés; a 7.4 „időzítés” pont ettől függ).
 
 **Jogi, adózási, könyvelői**
 - Az előfizetési díj adózása (alanyi adómentesség, AAM jelölés a számlán, a cégalapítás utáni ÁFA), EU B2B fordított adózás VIES-sel, OSS, UK, USA (terv 17. pont 3.).
