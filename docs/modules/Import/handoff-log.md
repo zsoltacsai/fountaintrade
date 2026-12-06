@@ -17,6 +17,11 @@ A modul átadási naplója. Újabb bejegyzés felülre. A rövid, kötelező ré
 - Kipróbálva (Docker, helyben): `modules/Import` teljes tesztkészlete 137 teszt zöld (köztük az új `SpreadsheetReadingTest` 21, `SpreadsheetSecurityTest` 18, `ImportSpreadsheetFlowTest` 21 és a bővített `ValueParserTest`); a fuzz-teszt egy valódi hibát talált (a PhpSpreadsheet OLE-olvasója sérült fejlécnél több GB-ot próbált lefoglalni) → `OleGuard`. A `ci lint`, `ci static`, `ci frontend` eredménye a PR-en.
 - Nincs kipróbálva: a valódi Axel Pro `.xls` export (ügyféladat, nincs a tárban; csak a szerkezetét utánzó szintetikus fixture, `BuildsWorkbooks`); jelszóval védett valódi Excel-fájl (csak szintetikus OLE/ZIP jelek); valódi 20 MB-os / 100 000 soros munkafüzet teljesítménye és memóriája; Excelben készült dátum/1904-es fájl (a PhpSpreadsheet-tel írt fixture igen); LibreOffice/Google Sheets exportok; böngészős végigjátszás (a Vue csak build- és típusellenőrzésen); a teljes helyi tesztkészlet és a `compat` (a GitHub `CI Gate` futtatja).
 - Következő: `CI Gate`; I3 (sablonok, profilok), I4 (termék-célpont; ott lesz a vonalkód/cikkszám mező), I5; valódi minta kipróbálása a pilotban; a munkafüzet-olvasás mérése nagy fájlon (R3).
+### 2026-12-06, Claude, termék-célpont a motorra (`feat/import-products-csv`)
+- Készült: `import.available` útvonal-middleware (a célpont-flagek függetlenek), `import.products` flag, menü több flaggel; a Catalog oldalán `ProductWriter`, `ProductRules`, `ProductInputNormalizer` (az űrlap és az import közös szabálya és írási útja), `Import\ProductImportTarget`, `ProductCreated`/`ProductUpdated` `importRunId`, hu+en `import.php`, `import.products` flag az Importban. Döntések és indoklás: `details.md` (Import döntések P1-P4) és a központi napló.
+- Kipróbálva: `ProductImportTargetTest` és az Import termék-folyam tesztjei; lásd a központi naplót a CI-lépésekkel.
+- Nincs kipróbálva: lásd a központi napló.
+- Következő: a Catalog új mezői (vonalkód, ár, ÁFA, márka, mértékegység) a célpont `fields()` listájába; a kézi űrlap `products` korlátja.
 
 ### 2026-12-05, Claude, I1: ügyfél-CSV import (`feat/import-i1-customers-csv`)
 - Kiindulás: `main` (`0b0a74c`), a [`import-module-design.md`](../../import-module-design.md) szerint. Előfeltétel a terv D20 pontja (normalizált, indexelt adószámkulcs).

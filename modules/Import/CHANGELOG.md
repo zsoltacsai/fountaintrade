@@ -3,6 +3,7 @@
 ## 2.0.0 (fejlesztés alatt)
 
 - I2: XLSX és XLS olvasó (`phpoffice/phpspreadsheet` 5.12.0): lap kiválasztása (rejtett lap nem), ablakos olvasás, a szám cellák egész/szöveg alakra normalizálása (`5997412751154.0` → `5997412751154`), a 11–12 jegyű szám cella `possible_lost_leading_zeros` és a képlet cella `formula_cell` figyelmeztetése, 1900/1904 dátumrendszer, képlet nem értékelődik ki. Biztonság: zip-bomba (méret, arány, bejegyzésszám, útvonal), OLE2 szerkezet-ellenőrzés, XXE/entitás elutasítás, makrós/jelszavas/hibás fájl elutasítása, idő- és memóriaplafon, `max_cells`. Új `import_runs.sheet` és `import_runs.sheets` oszlop (bővítő migráció).
+- Termék-célpont (Catalog, `import.products` flag): a célpontok flagjei függetlenek, az Import oldalai addig érhetők el, amíg legalább egy célpont flagje be van kapcsolva (`import.available` útvonal-middleware); a menüpont is bármelyik flaghez igazodik.
 - Új Import modul (`fountaintrade/module-import` 2.0.0, `core ^2.0`): általános import-motor és az I1 szelet, a vevő-CSV import.
 - Feltöltés-biztonság: 20 MB, 100 000 sor, 200 oszlop, 32 767 karakteres cella; kiterjesztés és tartalom egyeztetése (XLSX/XLS álcázott CSV elutasítva); a forrásfájl a `tenants/{bérlő}/imports/{futás}/source.csv` kulcson, 24 óra (nem indított) vagy 7 nap (befejezett) megőrzéssel.
 - Kódolás- és elválasztó-felismerés (BOM, UTF-8, UTF-16, Windows-1250, ISO-8859-2; `;`, `,`, tabulátor), felülbírálható felületről; fejlécsor kiválasztható.

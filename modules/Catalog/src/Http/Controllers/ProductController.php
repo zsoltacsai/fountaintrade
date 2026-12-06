@@ -6,14 +6,12 @@ namespace FountainTrade\Catalog\Http\Controllers;
 
 use App\Models\User;
 use FountainTrade\Catalog\Contracts\ProductType;
-use FountainTrade\Catalog\Events\ProductCreated;
-use FountainTrade\Catalog\Events\ProductUpdated;
 use FountainTrade\Catalog\Http\Requests\StoreProductRequest;
 use FountainTrade\Catalog\Http\Requests\UpdateProductRequest;
 use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Models\ProductCategory;
 use FountainTrade\Catalog\Services\ProductDeletion;
-use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Catalog\Services\ProductWriter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,34 +50,14 @@ final readonly class ProductController
         ]);
     }
 
-    public function store(StoreProductRequest $request): RedirectResponse|JsonResponse
+    public function store(StoreProductRequest $request, ProductWriter $writer): RedirectResponse|JsonResponse
     {
         Gate::authorize('catalog.products.manage');
 
-        /** @var array{sku: string, name: string, type: string, category_id?: int|null, description?: string|null, active?: bool} $validated */
-        $validated = $request->validated();
-
-        $product = Product::query()->create([
-            'sku' => $validated['sku'],
-            'name' => $validated['name'],
-            'type' => ProductType::from($validated['type']),
-            'category_id' => $validated['category_id'] ?? null,
-            'description' => $validated['description'] ?? null,
-            'active' => $validated['active'] ?? true,
-        ]);
+        $product = $writer->create($this->attributes($request), $this->actorId($request));
 
         $product->load('category');
         $product->loadCount('variants');
-
-        event(new ProductCreated(
-            tenantId: $this->tenantId(),
-            productId: $product->id,
-            sku: $product->sku,
-            name: $product->name,
-            type: $product->type,
-            actorId: $this->actorId($request),
-            occurredAt: now()->toImmutable(),
-        ));
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json(['product' => self::serialize($product)], 201);
@@ -90,41 +68,14 @@ final readonly class ProductController
         return redirect()->route('catalog.products.index');
     }
 
-    public function update(UpdateProductRequest $request, Product $product): RedirectResponse|JsonResponse
+    public function update(UpdateProductRequest $request, Product $product, ProductWriter $writer): RedirectResponse|JsonResponse
     {
         Gate::authorize('catalog.products.manage');
 
-        /** @var array{sku: string, name: string, type: string, category_id?: int|null, description?: string|null, active?: bool} $validated */
-        $validated = $request->validated();
+        $product = $writer->update($product, $this->attributes($request), $this->actorId($request));
 
-        $product->fill([
-            'sku' => $validated['sku'],
-            'name' => $validated['name'],
-            'type' => ProductType::from($validated['type']),
-            'description' => $validated['description'] ?? null,
-        ]);
-
-        if (array_key_exists('category_id', $validated)) {
-            $product->category_id = $validated['category_id'];
-        }
-
-        if (array_key_exists('active', $validated)) {
-            $product->active = $validated['active'];
-        }
-
-        $product->save();
         $product->load('category');
         $product->loadCount('variants');
-
-        event(new ProductUpdated(
-            tenantId: $this->tenantId(),
-            productId: $product->id,
-            sku: $product->sku,
-            name: $product->name,
-            type: $product->type,
-            actorId: $this->actorId($request),
-            occurredAt: now()->toImmutable(),
-        ));
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json(['product' => self::serialize($product)]);
@@ -183,9 +134,15 @@ final readonly class ProductController
         );
     }
 
-    private function tenantId(): int
+    /**
+     * @return array{sku: string, name: string, type: ProductType, category_id?: int|null, description?: string|null, active?: bool}
+     */
+    private function attributes(StoreProductRequest|UpdateProductRequest $request): array
     {
-        return (int) (app(TenantContext::class)->currentTenantId() ?? 0);
+        /** @var array{sku: string, name: string, type: string, category_id?: int|null, description?: string|null, active?: bool} $validated */
+        $validated = $request->validated();
+
+        return [...$validated, 'type' => ProductType::from($validated['type'])];
     }
 
     private function actorId(Request $request): ?int

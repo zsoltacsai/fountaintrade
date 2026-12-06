@@ -5,7 +5,7 @@ declare(strict_types=1);
 use FountainTrade\Import\Http\Controllers\ImportController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['web', 'feature:import.customers', 'auth', 'verified', 'tenant'])
+Route::middleware(['web', 'import.available', 'auth', 'verified', 'tenant'])
     ->prefix('app/import')
     ->name('import.')
     ->group(function (): void {
