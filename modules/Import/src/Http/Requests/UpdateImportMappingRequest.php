@@ -23,6 +23,7 @@ final class UpdateImportMappingRequest extends FormRequest
             'delimiter' => ['nullable', 'string', 'in:semicolon,comma,tab'],
             'header_row' => ['nullable', 'integer', 'between:1,20'],
             'sheet' => ['nullable', 'string', 'max:255'],
+            'profile' => ['nullable', 'string', 'max:64'],
         ];
     }
 }

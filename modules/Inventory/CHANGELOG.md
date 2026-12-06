@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- I4 profilok: az induló készlet célpont `barcode` mezőt kapott (a cikkszám nélküli sor a `ProductCatalog::findByBarcode` szerződéssel oldja fel a terméket; természetes kulcs `barcode` + `location`), a `sku` már nem önmagában kötelező, és új `default_location` opció (a bérlő aktív telephelyei) a telephely nélküli sorokra. Bővítő, szerződés- és migrációváltozás nélkül.
 - A `StockLedger` kötése `scoped` (a `ProductCatalog` bérlőfüggő kontextusát nem fogja be singletonban).
 - Telephelyek (3.4): tenant-scoped `inventory_locations` törzs, lista és űrlap, létrehozás, módosítás, törlés; audit és események, a legfelső tranzakció commitja után.
 - Készlet (3.4): telephelyenkénti készletszint és változhatatlan készletmozgás-napló, `StockLedger`/`LocationDirectory` szerződések, `StockChanged` esemény commit után, negatív készlet és túlcsordulás tiltása.

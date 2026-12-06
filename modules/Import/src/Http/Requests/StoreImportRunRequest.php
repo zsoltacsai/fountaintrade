@@ -17,6 +17,7 @@ final class StoreImportRunRequest extends FormRequest
         return [
             'target' => ['required', 'string', 'max:32'],
             'file' => ['required', 'file'],
+            'profile' => ['nullable', 'string', 'max:64'],
         ];
     }
 }

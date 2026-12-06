@@ -6,6 +6,7 @@ namespace FountainTrade\Import\Providers;
 
 use FountainTrade\Import\Console\PruneImports;
 use FountainTrade\Import\Http\Middleware\EnsureAnyImportTargetIsActive;
+use FountainTrade\Import\Profiles\ProfileRepository;
 use FountainTrade\Import\Services\TargetRegistry;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
@@ -18,6 +19,7 @@ final class ImportServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/import.php', 'import');
         $this->app->scoped(TargetRegistry::class);
+        $this->app->singleton(ProfileRepository::class);
     }
 
     public function boot(): void
