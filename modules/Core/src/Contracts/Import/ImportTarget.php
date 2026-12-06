@@ -34,4 +34,6 @@ interface ImportTarget
     public function plan(ImportRecord $record, ImportContext $context): ImportPlan;
 
     public function apply(ImportRecord $record, ImportContext $context): ImportResult;
+
+    public function revert(ImportChange $change, ImportContext $context): RevertResult;
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Purchasing\Import;
 
 use FountainTrade\Core\Contracts\Import\ImportAction;
+use FountainTrade\Core\Contracts\Import\ImportChange;
 use FountainTrade\Core\Contracts\Import\ImportContext;
 use FountainTrade\Core\Contracts\Import\ImportField;
 use FountainTrade\Core\Contracts\Import\ImportFieldType;
@@ -13,9 +14,12 @@ use FountainTrade\Core\Contracts\Import\ImportOutcome;
 use FountainTrade\Core\Contracts\Import\ImportPlan;
 use FountainTrade\Core\Contracts\Import\ImportRecord;
 use FountainTrade\Core\Contracts\Import\ImportResult;
+use FountainTrade\Core\Contracts\Import\ImportRevertGuards;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
+use FountainTrade\Core\Contracts\Import\RevertResult;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Purchasing\Models\Supplier;
+use FountainTrade\Purchasing\Services\SupplierDeletion;
 use FountainTrade\Purchasing\Services\SupplierInputNormalizer;
 use FountainTrade\Purchasing\Services\SupplierRules;
 use FountainTrade\Purchasing\Services\SupplierTaxKeyRepair;
@@ -40,6 +44,8 @@ final readonly class SupplierImportTarget implements ImportTarget
         private SupplierWriter $writer,
         private SupplierTaxKeyRepair $repair,
         private TenantContext $tenants,
+        private SupplierDeletion $deletion,
+        private ImportRevertGuards $guards,
     ) {}
 
     public function key(): string
@@ -122,13 +128,71 @@ final readonly class SupplierImportTarget implements ImportTarget
             if ($resolution->existing === null) {
                 $supplier = $this->writer->create($attributes, $context->actorId, $context->runId);
 
-                return new ImportResult(ImportOutcome::Created, $supplier->id, $resolution->issues, $resolution->key);
+                return new ImportResult(ImportOutcome::Created, $supplier->id, $resolution->issues, $resolution->key, $this->change(ImportOutcome::Created, $supplier, []));
             }
 
+            $previous = $this->current($resolution->existing);
             $supplier = $this->writer->update($resolution->existing, $attributes, $context->actorId, $context->runId);
 
-            return new ImportResult(ImportOutcome::Updated, $supplier->id, $resolution->issues, $resolution->key);
+            return new ImportResult(ImportOutcome::Updated, $supplier->id, $resolution->issues, $resolution->key, $this->change(ImportOutcome::Updated, $supplier, array_intersect_key($previous, array_flip($resolution->changed))));
         });
+    }
+
+    public function revert(ImportChange $change, ImportContext $context): RevertResult
+    {
+        return DB::transaction(function () use ($change, $context): RevertResult {
+            $supplier = Supplier::query()->whereKey((int) $change->entityId)->lockForUpdate()->first();
+
+            if ($supplier === null) {
+                return RevertResult::skipped('record_missing');
+            }
+
+            if (! $change->matches(ImportChange::fingerprint($this->current($supplier)))) {
+                return RevertResult::skipped('modified_since_import');
+            }
+
+            if ($change->action === ImportOutcome::Created) {
+                if ($this->guards->isReferenced('suppliers', $supplier->id)) {
+                    return RevertResult::skipped('record_in_use');
+                }
+
+                $this->deletion->delete($supplier, $context->actorId);
+
+                return RevertResult::reverted();
+            }
+
+            $restored = array_replace($this->current($supplier), $change->before);
+
+            if ($this->conflicts($supplier, $restored)) {
+                return RevertResult::skipped('key_conflict');
+            }
+
+            if ($this->validate($restored) !== []) {
+                return RevertResult::skipped('previous_value_invalid');
+            }
+
+            $this->writer->update($supplier, $this->attributesForWriter($restored), $context->actorId, $context->runId);
+
+            return RevertResult::reverted();
+        });
+    }
+
+    /**
+     * @param  array<string, scalar|null>  $before
+     */
+    private function change(ImportOutcome $action, Supplier $supplier, array $before): ImportChange
+    {
+        return new ImportChange($action, $supplier->id, $before, ImportChange::fingerprint($this->current($supplier->refresh())));
+    }
+
+    /**
+     * @param  array<string, mixed>  $restored
+     */
+    private function conflicts(Supplier $supplier, array $restored): bool
+    {
+        $taxKey = SupplierInputNormalizer::taxNumberKey($this->stringOf($restored['tax_number'] ?? null));
+
+        return $taxKey !== null && $taxKey !== '' && Supplier::query()->where('tax_number_key', $taxKey)->whereKeyNot($supplier->id)->exists();
     }
 
     private function resolve(ImportRecord $record, ImportContext $context, bool $lock): Resolution
@@ -238,7 +302,7 @@ final readonly class SupplierImportTarget implements ImportTarget
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<string, scalar|null>
      */
     private function current(Supplier $existing): array
     {

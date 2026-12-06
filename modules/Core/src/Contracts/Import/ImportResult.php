@@ -14,5 +14,6 @@ final readonly class ImportResult
         public int|string|null $entityId = null,
         public array $issues = [],
         public ?string $key = null,
+        public ?ImportChange $change = null,
     ) {}
 }

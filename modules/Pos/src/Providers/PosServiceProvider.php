@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Pos\Providers;
 
+use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
 use FountainTrade\Pos\Closings\EloquentDailyClosingDirectory;
 use FountainTrade\Pos\Contracts\DailyClosingDirectory;
 use FountainTrade\Pos\Contracts\ReturnDirectory;
@@ -11,6 +12,7 @@ use FountainTrade\Pos\Contracts\SaleDirectory;
 use FountainTrade\Pos\Events\DailyClosingCreated;
 use FountainTrade\Pos\Events\SaleCompleted;
 use FountainTrade\Pos\Events\SaleReturned;
+use FountainTrade\Pos\Import\SaleReferenceGuard;
 use FountainTrade\Pos\Listeners\RecordPosAudit;
 use FountainTrade\Pos\Returns\EloquentReturnDirectory;
 use FountainTrade\Pos\Sales\EloquentSaleDirectory;
@@ -24,6 +26,7 @@ final class PosServiceProvider extends ServiceProvider
         $this->app->singleton(SaleDirectory::class, EloquentSaleDirectory::class);
         $this->app->singleton(ReturnDirectory::class, EloquentReturnDirectory::class);
         $this->app->singleton(DailyClosingDirectory::class, EloquentDailyClosingDirectory::class);
+        $this->app->tag([SaleReferenceGuard::class], ImportRevertGuard::TAG);
     }
 
     public function boot(): void

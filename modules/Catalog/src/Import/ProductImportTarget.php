@@ -11,12 +11,14 @@ use FountainTrade\Catalog\Models\ProductCategory;
 use FountainTrade\Catalog\Services\BarcodeNormalizer;
 use FountainTrade\Catalog\Services\ProductAttributeChecks;
 use FountainTrade\Catalog\Services\ProductBarcodeConflict;
+use FountainTrade\Catalog\Services\ProductDeletion;
 use FountainTrade\Catalog\Services\ProductInputNormalizer;
 use FountainTrade\Catalog\Services\ProductPricing;
 use FountainTrade\Catalog\Services\ProductRules;
 use FountainTrade\Catalog\Services\ProductWriter;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Import\ImportAction;
+use FountainTrade\Core\Contracts\Import\ImportChange;
 use FountainTrade\Core\Contracts\Import\ImportContext;
 use FountainTrade\Core\Contracts\Import\ImportField;
 use FountainTrade\Core\Contracts\Import\ImportFieldType;
@@ -27,8 +29,10 @@ use FountainTrade\Core\Contracts\Import\ImportOutcome;
 use FountainTrade\Core\Contracts\Import\ImportPlan;
 use FountainTrade\Core\Contracts\Import\ImportRecord;
 use FountainTrade\Core\Contracts\Import\ImportResult;
+use FountainTrade\Core\Contracts\Import\ImportRevertGuards;
 use FountainTrade\Core\Contracts\Import\ImportSeverity;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
+use FountainTrade\Core\Contracts\Import\RevertResult;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use Illuminate\Support\Facades\DB;
@@ -78,6 +82,8 @@ final class ProductImportTarget implements ImportTarget
         private readonly TenantContext $tenants,
         private readonly ProductAttributeChecks $checks,
         private readonly ProductPricing $pricing,
+        private readonly ProductDeletion $deletion,
+        private readonly ImportRevertGuards $guards,
     ) {}
 
     public function key(): string
@@ -170,11 +176,13 @@ final class ProductImportTarget implements ImportTarget
 
             $attributes = $this->attributesForWriter($resolution->merged);
 
+            $previous = $resolution->existing === null ? [] : $this->state($resolution->existing);
+
             try {
                 if ($resolution->existing === null) {
                     $product = $this->writer->create($attributes, $context->actorId, $context->runId);
 
-                    return new ImportResult(ImportOutcome::Created, $product->id, $resolution->issues, $resolution->key);
+                    return new ImportResult(ImportOutcome::Created, $product->id, $resolution->issues, $resolution->key, $this->change(ImportOutcome::Created, $product, []));
                 }
 
                 $product = $this->writer->update($resolution->existing, $attributes, $context->actorId, $context->runId);
@@ -182,8 +190,82 @@ final class ProductImportTarget implements ImportTarget
                 return new ImportResult(ImportOutcome::Failed, $resolution->existing?->id, [...$resolution->issues, new ImportIssue('duplicate_barcode', 'barcode')], $resolution->key);
             }
 
-            return new ImportResult(ImportOutcome::Updated, $product->id, $resolution->issues, $resolution->key);
+            return new ImportResult(ImportOutcome::Updated, $product->id, $resolution->issues, $resolution->key, $this->change(ImportOutcome::Updated, $product, $previous));
         });
+    }
+
+    public function revert(ImportChange $change, ImportContext $context): RevertResult
+    {
+        return DB::transaction(function () use ($change, $context): RevertResult {
+            $product = Product::query()->with('barcodes')->whereKey((int) $change->entityId)->lockForUpdate()->first();
+
+            if ($product === null) {
+                return RevertResult::skipped('record_missing');
+            }
+
+            if (! $change->matches(ImportChange::fingerprint($this->state($product)))) {
+                return RevertResult::skipped('modified_since_import');
+            }
+
+            if ($change->action === ImportOutcome::Created) {
+                if ($product->variants()->exists() || $this->guards->isReferenced('products', $product->id)) {
+                    return RevertResult::skipped('record_in_use');
+                }
+
+                $this->deletion->delete($product, $context->actorId);
+
+                return RevertResult::reverted();
+            }
+
+            if (($change->before['category_id'] ?? null) !== null && ! ProductCategory::query()->whereKey($change->before['category_id'])->exists()) {
+                return RevertResult::skipped('previous_value_invalid');
+            }
+
+            try {
+                $this->writer->restore($product, $change->before, $context->actorId, $context->runId);
+            } catch (ProductBarcodeConflict) {
+                return RevertResult::skipped('key_conflict');
+            }
+
+            return RevertResult::reverted();
+        });
+    }
+
+    /**
+     * @param  array<string, scalar|null>  $before
+     */
+    private function change(ImportOutcome $action, Product $product, array $before): ImportChange
+    {
+        $fresh = Product::query()->with('barcodes')->whereKey($product->id)->firstOrFail();
+
+        return new ImportChange($action, $product->id, $before, ImportChange::fingerprint($this->state($fresh)));
+    }
+
+    /**
+     * @return array<string, scalar|null>
+     */
+    private function state(Product $product): array
+    {
+        $product->loadMissing('barcodes');
+        $secondary = $product->secondaryBarcodes();
+        sort($secondary);
+
+        return [
+            'sku' => $product->sku,
+            'name' => $product->name,
+            'type' => $product->type->value,
+            'description' => $product->description,
+            'active' => $product->active,
+            'category_id' => $product->category_id,
+            'unit' => $product->unit,
+            'price_currency' => $product->price_currency,
+            'sale_price_net' => $product->sale_price_net,
+            'sale_price_gross' => $product->sale_price_gross,
+            'purchase_price_net' => $product->purchase_price_net,
+            'vat_rate_code' => $product->vat_rate_code,
+            'barcode' => $product->primaryBarcode(),
+            'secondary_barcodes' => json_encode($secondary, JSON_THROW_ON_ERROR),
+        ];
     }
 
     private function resolve(ImportRecord $record, ImportContext $context, bool $lock): ProductResolution

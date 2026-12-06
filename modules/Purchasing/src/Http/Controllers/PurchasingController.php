@@ -20,12 +20,12 @@ use FountainTrade\Purchasing\Contracts\PurchaseReceiptDirectory;
 use FountainTrade\Purchasing\Contracts\PurchaseReceiptLineData;
 use FountainTrade\Purchasing\Contracts\SupplierData;
 use FountainTrade\Purchasing\Contracts\SupplierDirectory;
-use FountainTrade\Purchasing\Events\SupplierDeleted;
 use FountainTrade\Purchasing\Http\Requests\StoreReceiptRequest;
 use FountainTrade\Purchasing\Http\Requests\StoreSupplierRequest;
 use FountainTrade\Purchasing\Http\Requests\UpdateSupplierRequest;
 use FountainTrade\Purchasing\Models\Supplier;
 use FountainTrade\Purchasing\Purchasing\ReceivePurchase;
+use FountainTrade\Purchasing\Services\SupplierDeletion;
 use FountainTrade\Purchasing\Services\SupplierWriter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -124,21 +124,12 @@ final readonly class PurchasingController
         return redirect()->route('purchasing.index');
     }
 
-    public function destroySupplier(Request $request, Supplier $supplier): RedirectResponse|JsonResponse
+    public function destroySupplier(Request $request, Supplier $supplier, SupplierDeletion $deletion): RedirectResponse|JsonResponse
     {
         Gate::authorize('purchasing.manage');
 
         $name = $supplier->name;
-        $supplierId = $supplier->id;
-        $supplier->delete();
-
-        event(new SupplierDeleted(
-            tenantId: $this->tenantId(),
-            supplierId: $supplierId,
-            name: $name,
-            actorId: $this->actorId($request),
-            occurredAt: now()->toImmutable(),
-        ));
+        $deletion->delete($supplier, $this->actorId($request));
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json(['deleted' => true]);
@@ -273,11 +264,6 @@ final readonly class PurchasingController
             'invalid_line' => __('purchasing::purchasing.errors.invalid_line'),
             default => __('purchasing::purchasing.errors.unknown_tenant'),
         };
-    }
-
-    private function tenantId(): int
-    {
-        return (int) ($this->tenantContext->currentTenantId() ?? 0);
     }
 
     private function actorId(Request $request): ?int
