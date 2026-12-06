@@ -4,6 +4,10 @@ A modul átadási naplója. Újabb bejegyzés felülre. A rövid, kötelező ré
 
 Újabb bejegyzés kerüljön legfelülre.
 
+### 2026-12-06, Claude, I3: beszállító célpont (`feat/import-suppliers-csv`)
+- A motor változatlan; új: `import.suppliers` flag, az `import.available` middleware (termék-PR) és a menü `feature` listája a három flaggel. A `suppliers` célpontot a Purchasing valósítja meg (`purchasing.manage`, az Üzlet csomagtól).
+- Tesztek: `ImportSuppliersFlowTest` (13), `PermissionMatrixTest` bővítve (egyetlen flag, csomag és jogosultság a beszállító-célpontra); a segéd (`InteractsWithImports`) a célpontot paraméterként kapja.
+- Döntések: D22, D23 (`details.md`). Következő: I2, I4, I5.
 ### 2026-12-06, Claude, I6: induló készlet célpont és bármely-célpont kapuzás (`feat/import-opening-stock-csv`)
 - Készült: `import.stock` feature flag a `module.json`-ban; a menüpont `feature` listája az `import.stock` flaggel bővült (a bármely-célpont kapuzást az `import.available` middleware adja, a main-ből). A célpont az Inventoryban él (`Inventory\Import\StockImportTarget`), a motor nem változott. `ImportStockFlowTest` (10 teszt) az Import tesztjei között.
 - Döntés: a célpont a saját flagjén és jogosultságán át kapuzott (`TargetAccess`); a motor-szintű 404 csak akkor jön, ha egyetlen célpont flagje sem aktív.

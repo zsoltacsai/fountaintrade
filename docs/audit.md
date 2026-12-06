@@ -61,13 +61,15 @@ Laravel database notification séma, bérlői kötéssel: `id` (uuid), `tenant_i
 | `tenant.settings.updated` | `TenantSettingsController::update` | bérlő | user | tenant |
 | `tenant.profile.created` | `TenantRegistrationService::register` | az új bérlő | a regisztráló | tenant_profile |
 | `tenant.profile.updated` | `Events\TenantProfileUpdated` | bérlő | a módosító | tenant_profile (a bérlő azonosítója) |
+| `purchasing.supplier.created` / `.updated` / `.deleted` | `Purchasing\Listeners\RecordPurchaseAudit` (`SupplierCreated` / `SupplierUpdated` / `SupplierDeleted`) | bérlő | a mentő user; importnál a futás létrehozója (a feltöltő, `created_by`) | purchasing_supplier (importnál `context.import_run_id`; érték: csak a beszállító neve) |
+| `customers.customer.created` / `.updated` / `.deleted` | `Customers\Listeners\RecordCustomerAudit` | bérlő | a mentő user; importnál a futás létrehozója (a feltöltő, `created_by`) | customers_customer (importnál `context.import_run_id`) |
 | `inventory.stock.changed` | `Inventory\Events\StockChanged` (`RecordInventoryAudit`) | bérlő | a mozgást rögzítő user | inventory_stock_movement (importból a `context.import_run_id` a futás azonosítója; cellaérték nincs benne) |
 | `import.run.created` | `Import\Services\ImportUploader` | bérlő | a feltöltő user | import_run |
 | `import.run.started` | `Import\Services\RunWorkflow::start` | bérlő | az indító user | import_run |
 | `import.run.completed` / `.cancelled` / `.failed` | `Import\Services\RunProcessor` | bérlő | a futás létrehozója | import_run (számlálók vagy `failure_code`; cellaérték soha) |
 | `import.file.deleted` | `Import\Services\RunWorkflow::deleteFile`, `ft:import:prune` | bérlő | user (kézi törlés) vagy nincs (lejárt, `context.reason = expired`) | import_run |
 
-Import közben a célmodul meglévő sorai (például `customers.customer.created`, `catalog.product.created` és `.updated`) a `context.import_run_id` mezőt is viszik, az aktor a futást indító user; a próbafuttatás és az ellenőrzés nem ír ilyen sort.
+Import közben a célmodul meglévő sorai (például `customers.customer.created`, `purchasing.supplier.created`, `catalog.product.created` és `.updated`) a `context.import_run_id` mezőt is viszik, az aktor a futás létrehozója (a feltöltő, `created_by`; nem feltétlenül az indító); a próbafuttatás és az ellenőrzés nem ír ilyen sort.
 
 A szerepkör- és tagságváltozás eseményeken át naplózódik (`RoleAssigned`/`RoleRevoked`); az egyedi szerepkör definíciójának változása és a bérlőbeállítás módosítása még nem ad ki közös eseményt, ezért ott a szolgáltatás, illetve a vezérlő naplóz közvetlenül. Indok: ezekre ma csak az audit reagál, egy új közös esemény üres felület lenne; amikor más modul (pl. admin felület) is figyelni fogja, eseménnyé alakítható.
 

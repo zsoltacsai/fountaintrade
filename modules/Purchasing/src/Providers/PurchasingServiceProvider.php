@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace FountainTrade\Purchasing\Providers;
 
+use FountainTrade\Core\Contracts\Import\ImportTarget;
+use FountainTrade\Purchasing\Console\BackfillSupplierTaxNumberKeys;
 use FountainTrade\Purchasing\Contracts\PurchaseReceiptDirectory;
 use FountainTrade\Purchasing\Contracts\SupplierDirectory;
 use FountainTrade\Purchasing\Events\PurchaseReceived;
 use FountainTrade\Purchasing\Events\SupplierCreated;
 use FountainTrade\Purchasing\Events\SupplierDeleted;
 use FountainTrade\Purchasing\Events\SupplierUpdated;
+use FountainTrade\Purchasing\Import\SupplierImportTarget;
 use FountainTrade\Purchasing\Listeners\RecordPurchaseAudit;
 use FountainTrade\Purchasing\Purchasing\EloquentReceiptDirectory;
 use FountainTrade\Purchasing\Purchasing\EloquentSupplierDirectory;
+use FountainTrade\Purchasing\Services\SupplierTaxKeyRepair;
+use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -22,6 +27,17 @@ final class PurchasingServiceProvider extends ServiceProvider
     {
         $this->app->singleton(SupplierDirectory::class, EloquentSupplierDirectory::class);
         $this->app->singleton(PurchaseReceiptDirectory::class, EloquentReceiptDirectory::class);
+        $this->app->scoped(SupplierTaxKeyRepair::class);
+        $this->app->scoped(SupplierImportTarget::class);
+        $this->app->tag([SupplierImportTarget::class], ImportTarget::TAG);
+
+        $config = $this->app->make(ConfigRepository::class);
+        $commands = $config->get('deploy.expand_commands', []);
+        $commands = is_array($commands) ? $commands : [];
+
+        if (! in_array(BackfillSupplierTaxNumberKeys::NAME, $commands, true)) {
+            $config->set('deploy.expand_commands', [...$commands, BackfillSupplierTaxNumberKeys::NAME]);
+        }
     }
 
     public function boot(): void
@@ -36,5 +52,9 @@ final class PurchasingServiceProvider extends ServiceProvider
             SupplierDeleted::class,
             PurchaseReceived::class,
         ], RecordPurchaseAudit::class);
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([BackfillSupplierTaxNumberKeys::class]);
+        }
     }
 }
