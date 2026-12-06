@@ -144,7 +144,7 @@ const mainNavItems = computed<NavItem[]>(() => [
         title: 'import::import.nav',
         href: importIndex(),
         icon: FileUp,
-        feature: ['import.customers', 'import.suppliers'],
+        feature: ['import.customers', 'import.products', 'import.suppliers'],
         permission: 'import.view',
     },
     {

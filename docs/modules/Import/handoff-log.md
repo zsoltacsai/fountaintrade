@@ -5,9 +5,16 @@ A modul átadási naplója. Újabb bejegyzés felülre. A rövid, kötelező ré
 Újabb bejegyzés kerüljön legfelülre.
 
 ### 2026-12-06, Claude, I3: beszállító célpont (`feat/import-suppliers-csv`)
-- A motor változatlan; új: `import.suppliers` flag, `EnsureAnyImportTargetIsActive` (az útvonalak bármely aktív célpont-flagnél elérhetők, egyébként 404), az `AppSidebar` menüpontja a `feature` tömbbel (`useFeatures` bármelyiket elfogadja). A `suppliers` célpontot a Purchasing valósítja meg (`purchasing.manage`, az Üzlet csomagtól).
+- A motor változatlan; új: `import.suppliers` flag, az `import.available` middleware (termék-PR) és a menü `feature` listája a három flaggel. A `suppliers` célpontot a Purchasing valósítja meg (`purchasing.manage`, az Üzlet csomagtól).
 - Tesztek: `ImportSuppliersFlowTest` (13), `PermissionMatrixTest` bővítve (egyetlen flag, csomag és jogosultság a beszállító-célpontra); a segéd (`InteractsWithImports`) a célpontot paraméterként kapja.
 - Döntések: D22, D23 (`details.md`). Következő: I2, I4, I5.
+
+### 2026-12-06, Claude, termék-célpont a motorra (`feat/import-products-csv`)
+- Készült: `import.available` útvonal-middleware (a célpont-flagek függetlenek), `import.products` flag, menü több flaggel; a Catalog oldalán `ProductWriter`, `ProductRules`, `ProductInputNormalizer` (az űrlap és az import közös szabálya és írási útja), `Import\ProductImportTarget`, `ProductCreated`/`ProductUpdated` `importRunId`, hu+en `import.php`, `import.products` flag az Importban. Döntések és indoklás: `details.md` (Import döntések P1-P4) és a központi napló.
+- Kipróbálva: `ProductImportTargetTest` és az Import termék-folyam tesztjei; lásd a központi naplót a CI-lépésekkel.
+- Nincs kipróbálva: lásd a központi napló.
+- Következő: a Catalog új mezői (vonalkód, ár, ÁFA, márka, mértékegység) a célpont `fields()` listájába; a kézi űrlap `products` korlátja.
+
 ### 2026-12-05, Claude, I1: ügyfél-CSV import (`feat/import-i1-customers-csv`)
 - Kiindulás: `main` (`0b0a74c`), a [`import-module-design.md`](../../import-module-design.md) szerint. Előfeltétel a terv D20 pontja (normalizált, indexelt adószámkulcs).
 - Készült:

@@ -30,6 +30,7 @@ final class ImportSuppliersFlowTest extends TestCase
         parent::setUp();
 
         $this->prepareImports();
+        $this->enableFeature('import.suppliers');
         [$this->tenantId, $this->user] = $this->tenantWithMember(SystemRole::Manager, 'business');
         $this->actAsTenant($this->tenantId);
     }

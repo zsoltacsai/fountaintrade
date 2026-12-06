@@ -4,7 +4,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 
 ## Jelenlegi állapot (2.0.0, fejlesztés alatt)
 
-- **Szelet:** I1 (ügyfél-CSV) és I3 (beszállító-CSV). A motor általános (nem ismer entitást); a célpontok: `customers` (`Customers\Import\CustomerImportTarget`) és `suppliers` (`Purchasing\Import\SupplierImportTarget`, jog `purchasing.manage`, flag `import.suppliers`, az Üzlet csomagtól).
+- **Szelet:** I1 (ügyfél-CSV), I3 (beszállító-CSV) és az I4 termék-célpontja a Catalog mai mezőire. A motor általános (nem ismer entitást); a célpontok: `customers` (`Customers\Import\CustomerImportTarget`), `products` (`Catalog\Import\ProductImportTarget`, részletek és döntések: Catalog `details.md`) és `suppliers` (`Purchasing\Import\SupplierImportTarget`, jog `purchasing.manage`, flag `import.suppliers`, az Üzlet csomagtól). A célpontok flagjei függetlenek (`import.customers`, `import.products`, `import.suppliers`); az Import útvonalai az `import.available` middleware-rel addig elérhetők, amíg legalább egy célpont flagje be van kapcsolva, a célpont-specifikus hívások a saját flagjét és jogosultságát kérik; a célpont-választó csak a látható célpontokat adja (flag, csomag és jogosultság szerint).
 - **Folyamat:** feltöltés (`uploaded`) → hozzárendelés mentése (`mapped`) → ellenőrzés (`validating` → `validated` / `validation_failed`) → opcionális próbafuttatás (`dry_running` → `dry_run_done`) → indítás (`queued` → `running` → `completed` / `completed_with_errors` / `failed` / `cancelled`); a nem indított futás 24 óra után, a befejezett fájl 7 nap után `expired`. Az indítás csak akkor megy, ha a hozzárendelés és a beállítások hash-e egyezik az utoljára ellenőrzöttel (`revalidate_required` különben).
 - **Fájlkezelés:** `s3` lemez (`import.disk`), kulcs `tenants/{bérlő}/imports/{futás}/source.csv`; méret, üres fájl, kiterjesztés és tartalom (ZIP/OLE jel = XLSX/XLS álcázva) ellenőrzése, oszlop- és sorkorlát, cellahossz-korlát; a fájl beolvasáskor `php://temp`-be másolódik.
 - **Kódolás:** BOM → UTF-8 érvényesség → Windows-1250 (alapértelmezett az érvénytelen UTF-8-ra) / ISO-8859-2 heurisztika; UTF-16 BOM-mal. A felületről felülbírálható (kódolás, elválasztó, fejlécsor).
@@ -12,7 +12,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 - **Próbafuttatás:** a célpont `apply()` hívása tranzakcióban, visszagörgetve; a commit utáni események és az audit így nem keletkeznek.
 - **Hibajelentés:** `errors.csv`, `;` elválasztó, UTF-8 BOM, az eredeti sor celláival, minden cella képletsemlegesítve (`'` előtag `= + - @ TAB CR` esetén).
 - **Párhuzamosság:** célpontonként egyszerre egy aktív futás bérlőnként (cache-zár és állapotvizsgálat); különben `run_in_progress`.
-- **Felület:** `/app/import` (lista és feltöltés), `/app/import/runs/{id}` (hozzárendelés, előnézet, beállítások, összegzés, hibatábla szűrővel és lapozással, folyamatjelző `aria-live`-val, 2 mp-es lekérdezés aktív futásnál). A menüpont az `import.customers` vagy az `import.suppliers` flaghez (bármelyik elég) és az `import.view` jogosultsághoz kötött; az útvonalak a `EnsureAnyImportTargetIsActive` middleware mögött vannak (egyik célpont-flag sem aktív: 404), a célpont-választó pedig csak a látható célpontokat adja (flag, csomag és jogosultság szerint).
+- **Felület:** `/app/import` (lista és feltöltés), `/app/import/runs/{id}` (hozzárendelés, előnézet, beállítások, összegzés, hibatábla szűrővel és lapozással, folyamatjelző `aria-live`-val, 2 mp-es lekérdezés aktív futásnál). A menüpont bármelyik célpont-flaghez és az `import.view` jogosultsághoz kötött. A beszállító-célpont flagje az `import.suppliers`.
 - **Purchasing-oldal (I3):** `tax_number_key` oszlop, `SupplierWriter`, `SupplierInputNormalizer`, `SupplierRules`, `SupplierTaxKeyRepair`, `ft:purchasing:backfill-supplier-tax-number-key` (lásd a Purchasing `details.md`).
 - **Customers-oldal:** `tax_number_key` oszlop (lásd a Customers `details.md`), `CustomerWriter`, `CustomerInputNormalizer`, `CustomerRules`, `CustomerTaxKeyRepair`, `ft:customers:backfill-tax-number-key` (a telepítés expand-lépése).
 
@@ -38,6 +38,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 | D20 | `customers_customers.tax_number_key` (nullable, 32), index `(tenant_id, tax_number_key)`; bővítő migráció, `Backfill` sorfeladat és lusta, bérlőnkénti javítás (`CustomerTaxKeyRepair`) az átmeneti időszak régi kiadás által írt sorai miatt. |
 | D21 | Ügyfélkulcs: adószám, majd e-mail; az e-mail-egyezés kisbetűs, a többértelmű találat `ambiguous_match`, a két kulcs eltérő rekordra mutatása `key_conflict`. |
 | új | `import-process` limiter (60/óra/felhasználó) az ellenőrzés, próbafuttatás és folytatás hívásaira; a feltöltés, indítás és letöltés limiterei a tervben szereplő értékek (10/óra/felhasználó és 30/óra/bérlő, 10/óra, 30/óra). |
+| P | Termék-célpont (I4, a Catalog mai mezőire): flag `import.products`; jogosultság `catalog.products.manage` + `import.run`; kulcs a cikkszám (nincs normalizált kulcs-oszlop, indoklás a Catalog `details.md`-ben); csak CSV. Az útvonalak `feature:import.customers` kapuja `import.available`-re cserélve, hogy egy célpont flagje ne függjön a másiktól. |
 | D22 (I3) | Beszállítókulcs: normalizált adószám, majd normalizált név (kis-/nagybetű és ismétlődő szóköz nem számít, ékezet-érzékeny); a névnél az index jelölteket ad (lapozva), a célpont dönt. Név-kulcsú egyezésnél a név nem íródik át, adószám-kulcsúnál igen. `key_conflict` nincs (a beszállítók neve legitim módon ismétlődhet), és nincs tartalék kulcs / `missing_key`, mert a név kötelező. Beszerzési ár és cikk–beszállító kapcsolat: halasztva (nincs egyértelmű modell). |
 | D23 (I3) | A flagek célpontonként kapcsolnak (`import.customers`, `import.suppliers`); az Import útvonalai és a menü akkor érhetők el, ha legalább egy célpont flagje aktív; a konkrét célpont a saját flagjével 404-et ad. |
 | új | A `TargetAccess` szigorú: a modul és a célmodul `Entitlements::hasModule` értéke is igaz kell legyen, csomag nélküli bérlő 403-at kap. |
@@ -90,7 +91,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 ## Beállításkulcsok
 
 - `config/import.php`: `disk` (`s3`), `max_file_bytes`, `max_rows`, `max_columns`, `max_cell_length`, `chunk_size`, `preview_rows`, `upload_retention_hours`, `file_retention_days`, `ledger_retention_days`, `stalled_after_minutes`, `problems_per_page`.
-- Feature flag: `import.customers` (alapból ki).
+- Feature flagek: `import.customers`, `import.products` (alapból ki).
 
 ## Táblák
 
@@ -109,7 +110,7 @@ Az `import.run` mellé a célpont jogosultsága is kell (vevőnél `customers.ma
 
 ## Nyitott feladatok
 
-- I2: XLSX/XLS olvasó; I3: sablonok és profilok; I4: termék-célpont; I5: visszavonás (`revert()`), beszállító-célpont; további célpontok flagjei.
+- I2: XLSX/XLS olvasó; I3: sablonok és profilok; I4 bővítése (profilok, további termékmezők a Catalog szeleteivel); I5: visszavonás (`revert()`), beszállító-célpont; további célpontok flagjei.
 - D16: a `CsvCell` közös Core segédbe költöztetése és a Reports CSV-exportjának átállítása (Architekt, külön PR).
 - A soronkénti audit mennyisége 100 000 soros futásnál nincs mérve (R3); mérés után futásszintű összevonás.
 - A terheléses (100 000 sor) és a valódi magyar exportfájlos (Windows-1250 / ISO-8859-2 megkülönböztetés) próba nem történt meg.

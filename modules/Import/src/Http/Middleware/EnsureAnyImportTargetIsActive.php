@@ -13,8 +13,10 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final readonly class EnsureAnyImportTargetIsActive
 {
+    public const string ALIAS = 'import.available';
+
     public function __construct(
-        private TargetRegistry $registry,
+        private TargetRegistry $targets,
         private FeatureFlags $features,
     ) {}
 
@@ -23,7 +25,7 @@ final readonly class EnsureAnyImportTargetIsActive
      */
     public function handle(Request $request, Closure $next): Response
     {
-        foreach ($this->registry->all() as $target) {
+        foreach ($this->targets->all() as $target) {
             if ($this->features->active($target->featureFlag())) {
                 return $next($request);
             }

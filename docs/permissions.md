@@ -58,7 +58,7 @@ A Pénztáros vevőhozzáférése a POS szeletével, a Könyvelő olvasási joga
 | `import.view` | ✓ | ✓ | – | – | az importfuttatások listájának és állapotának megtekintése |
 | `import.run` | ✓ | ✓ | – | – | fájl feltöltése, oszlop-hozzárendelés, előnézet, próbafuttatás, indítás, megszakítás, hibajelentés letöltése és a feltöltött fájl törlése |
 
-Az `import.run` önmagában nem elég: az adott import célja a saját jogosultságát is kéri (vevőimportnál `customers.manage`, beszállítóimportnál `purchasing.manage`), a célmodul pedig csak akkor érhető el, ha a bérlő csomagja tartalmazza (a beszállítóimport az Üzlet csomagtól). Az `import.customers` és az `import.suppliers` feature flag célpontonként kapcsol: kikapcsolva a célpont 404-et ad, és ha egyik célpont flagje sem aktív, az egész Import 404.
+Az `import.run` önmagában nem elég: az adott import célja a saját jogosultságát is kéri (vevőimportnál `customers.manage`, termékimportnál `catalog.products.manage`, beszállítóimportnál `purchasing.manage`), a célmodul pedig csak akkor érhető el, ha a bérlő csomagja tartalmazza (a beszállítóimport az Üzlet csomagtól). Az Import oldalai 404-et adnak, ha egyetlen célpont flagje sincs bekapcsolva (`import.customers`, `import.products`, `import.suppliers`); egy célpont flagje kikapcsolva az adott célpontot rejti el.
 
 ## pos
 

@@ -22,6 +22,10 @@
             "description": "Customer import from CSV files and the import pages.",
             "since": "2.0.0"
         },
+        "import.products": {
+            "description": "Product import from CSV files (Catalog import target).",
+            "since": "2.0.0"
+        },
         "import.suppliers": {
             "description": "Supplier import from CSV files.",
             "since": "2.0.0"

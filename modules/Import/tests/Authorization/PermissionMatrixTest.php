@@ -75,7 +75,6 @@ final class PermissionMatrixTest extends TestCase
         [$tenantId, $user] = $this->tenantWithMember(SystemRole::Owner);
         $this->actAsTenant($tenantId);
         $this->disableFeature('import.customers');
-        $this->disableFeature('import.suppliers');
 
         $this->actingAs($user)->getJson(route('import.index'))->assertNotFound();
         $this->uploadCsv($user, "name\nHidden\n")->assertNotFound();
@@ -85,6 +84,7 @@ final class PermissionMatrixTest extends TestCase
     {
         [$tenantId, $user] = $this->tenantWithMember(SystemRole::Owner, 'premium');
         $this->actAsTenant($tenantId);
+        $this->enableFeature('import.suppliers');
         $this->disableFeature('import.customers');
 
         $this->actingAs($user)->getJson(route('import.index'))
@@ -97,6 +97,7 @@ final class PermissionMatrixTest extends TestCase
 
     public function test_the_supplier_target_needs_the_purchasing_module_and_its_permission(): void
     {
+        $this->enableFeature('import.suppliers');
         [$startTenant, $startOwner] = $this->tenantWithMember(SystemRole::Owner, 'start');
         $this->actAsTenant($startTenant);
 

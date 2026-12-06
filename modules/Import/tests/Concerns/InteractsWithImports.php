@@ -22,7 +22,6 @@ trait InteractsWithImports
     {
         Storage::fake((string) config('import.disk'));
         $this->enableFeature('import.customers');
-        $this->enableFeature('import.suppliers');
     }
 
     /**
