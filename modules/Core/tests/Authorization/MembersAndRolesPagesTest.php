@@ -308,6 +308,33 @@ final class MembersAndRolesPagesTest extends TestCase
         $this->auditRow('role.created');
     }
 
+    public function test_the_matrix_data_shows_each_system_role_read_only_and_the_audit_permission_for_the_owner_only(): void
+    {
+        $this->grantCustomRoles($this->tenant);
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $system = Role::query()->system()->where('name', 'manager')->firstOrFail();
+
+        $this->actingAs($owner)
+            ->get(route('core.roles.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('roles.0.permissions', fn (mixed $permissions): bool => $permissions instanceof Collection && $permissions->contains('core.audit.view'))
+                ->where('roles.1.permissions', fn (mixed $permissions): bool => $permissions instanceof Collection && ! $permissions->contains('core.audit.view'))
+                ->where('permissionGroups', fn (mixed $groups): bool => $groups instanceof Collection
+                    && $groups->flatMap(fn (array $group): array => $group['permissions'])->pluck('name')->contains('core.audit.view')));
+
+        $this->actingAs($owner)
+            ->withHeaders($this->inertiaHeaders())
+            ->put(route('core.roles.update', ['role' => $system->id]), ['name' => 'Manager', 'permissions' => ['core.audit.view']])
+            ->assertRedirect();
+        $this->actingAs($owner)
+            ->withHeaders($this->inertiaHeaders())
+            ->delete(route('core.roles.destroy', ['role' => $system->id]))
+            ->assertRedirect();
+
+        $this->assertNotContains('core.audit.view', Role::query()->system()->where('name', 'manager')->firstOrFail()->permissionNames());
+        $this->assertNotNull(Role::query()->find($system->id));
+    }
+
     public function test_deleting_a_role_that_is_still_in_use_reports_a_validation_error_on_the_page(): void
     {
         $this->grantCustomRoles($this->tenant);

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\I18n\LocaleData;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
+use FountainTrade\Core\Contracts\Notifications\NotificationInbox;
 use FountainTrade\Core\Contracts\Privacy\ConsentCategory;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
@@ -62,6 +64,15 @@ class HandleInertiaRequests extends Middleware
             },
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'features' => fn (): array => app(FeatureFlags::class)->enabled(),
+            'unreadNotifications' => static function () use ($request): int {
+                $user = $request->user();
+
+                if (! $user instanceof User || ! app(FeatureFlags::class)->active('core.notifications')) {
+                    return 0;
+                }
+
+                return app(NotificationInbox::class)->unreadCount($user);
+            },
             'consent' => [
                 'policyVersion' => (string) config('core_privacy.policy_version'),
                 'categories' => ConsentCategory::values(),

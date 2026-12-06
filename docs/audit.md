@@ -82,7 +82,7 @@ A `context` soha nem tartalmaz jelszót, tokent, API-kulcsot, adószámot, IBAN-
 - A naplózás soha nem töri el a kérést: az `AuditLogger::record()` minden hibát elkap, a naplóba csak az action és a kivétel osztálya kerül (a kivételüzenet nem, mert az SQL-t vagy értéket hordozhat). A hallgatók (`RecordAuditEvent`, `RecordAuthenticationEvent`) ugyanígy védekeznek.
 - A `Contracts\Audit\AuditLog::recent()` kizárólag a megadott (vagy az aktuális kontextus szerinti) bérlő sorait adja vissza; platformszintű (`tenant_id = NULL`) sorokat és más bérlő sorait nem. Bérlőkontextus nélkül üres listát ad.
 - A `Contracts\Audit\AuditLog::recent()` explicit `tenantId` paramétere belső, kiszolgálóoldali hívásra való; a jövőbeli végpontnak a munkamenet bérlőjét kell átadnia, nem a kliens által küldött azonosítót.
-- A bérlői olvasás a szerződésen át megy; a táblához közvetlen lekérdezés csak a naplózóban, a takarító parancsban és a tesztekben van.
+- A bérlői olvasás a szerződésen át megy (`AuditLog::recent()`, az olvasó felületnek `AuditLogReader`); a táblához közvetlen lekérdezés csak a naplózóban, a takarító parancsban és a tesztekben van.
 
 ## Megőrzés
 
@@ -96,4 +96,22 @@ A `context` soha nem tartalmaz jelszót, tokent, API-kulcsot, adószámot, IBAN-
 - A `User` a `Notifiable` traitet használja; a `notifications()` reláció a `core_notifications` táblára mutat, ezért `$user->notifications` és `$user->unreadNotifications` is a bérlői sorokat adja.
 - Működő példa: a `TenantCreated` esemény után a `SendTenantWelcomeNotification` hallgató `TenantWelcomeNotification` értesítést küld a tulajdonosnak. A szöveg a címzett nyelvén, a `core::notifications.welcome.*` kulcsokból (`en`, `hu`) készül; a cím és a szöveg a küldéskor renderelődik, ezért a későbbi nyelvváltás nem írja át.
 - Az értesítés nem kritikus: a hallgató a hibát naplózza, de a regisztrációt nem töri el.
-- Az értesítési központ felülete (lista, olvasott jelölés) nem része az 1.9-nek; a szerződés és a tábla készen áll rá.
+- Az értesítési központ felülete (2.6) a lenti „Értesítési központ felülete” szakaszban van.
+
+## Olvasó felület (2.6)
+
+- Útvonal és kapu: `GET /app/audit` (`core.audit.index`), `core.audit-log` feature flag (alapból ki), `auth` + `verified` + `tenant` middleware és `Gate::authorize('core.audit.view')`. **A `core.audit.view` jogosultság új** (korábban nem volt audit-olvasási jog): alapból csak a Tulajdonosé (a `module.json` `roles` listája üres), egyedi szerepkörrel megadható; a Vezető, a Pénztáros és a Könyvelő alapból nem kapja. Indok: a napló a tagok tevékenységét mutatja, ezért a kiosztás a tulajdonos döntése.
+- Olvasás: az új `Contracts\Audit\AuditLogReader` szerződésen át (`search(AuditFilter, page, perPage): AuditPage`, `actions()`), amelyet az `AuditLogger` valósít meg; a bérlő mindig a `TenantContext`-ből jön, soha a kérésből, kontextus nélkül üres az eredmény. Az `AuditLog` szerződés nem változott (a tesztek hamis megvalósításai érvényben maradnak). Platformszintű (`tenant_id = NULL`) és más bérlői sor soha nem látszik.
+- Szűrők (mind opcionális, szerveroldali validációval, `AuditLogIndexRequest`): `action` (pontos egyezés; a választólista a bérlő saját műveleteiből áll, legfeljebb 200), `actor` (tag azonosítója), `from` / `to` (nap, a bérlő időzónájában: `[from 00:00, to+1 nap 00:00)`), `page` (1–1000). Lapozás: 25 bejegyzés/oldal, „újabbak / régebbiek”; összesítő darabszám nincs (nagy táblán drága), csak „van-e következő oldal”. Sorrend: `occurred_at`, `id` szerint csökkenő.
+- Megjelenített mezők (`AuditEntryPresenter`): időpont (bérlői időzónában formázva), művelet, tárgy (típus és azonosító), végrehajtó (név csak akkor, ha a felhasználó tagja a bérlőnek; korábbi tag vagy ismeretlen aktor neve nem látszik; `system` aktor „Rendszer”), és a kontextusból **engedélyezőlistás** részletek (`role`, `system_role`, csomag- és modulmezők, `changed_fields`, időzóna, összegek és pénznem stb.; egyedi szerepkör eseményeknél a szerepkör neve és jogosultságai).
+- **Nem jelenik meg**: IP-cím, user agent, `email_hash`, a kontextus bármely más kulcsa (pl. vevő- és vevőnév, számlavevő neve, `actor` szöveg, `reason`, szabad szöveges `reference`), a `tenant_id` és az `actor_id` kontextuskulcs (a végrehajtó azonosítója csak az `actor` objektumban van, a szűrőhöz). A teszt (`AuditLogPageTest`) rögzíti: tárolt személyes adatok és IP nem kerülnek a válaszba. Új kontextuskulcs csak az `AuditEntryPresenter::DETAIL_KEYS` bővítésével látszik, ezért az új naplózott művelet alapból nem szivárogtat.
+- Export nincs (nincs CSV/JSON letöltő végpont; a teszt a `core.audit.*` útvonalakra is ellenőrzi, hogy csak egy GET végpont van). A megőrzési idő (`core_audit.retention_days`) az oldalon látszik.
+- JSON: `Accept: application/json` kérésre `{entries, page, has_more}` (ugyanazokkal a mezőkkel, mint az Inertia-oldal `entries` propja).
+
+## Értesítési központ felülete (2.6)
+
+- Útvonalak (`core.notifications.*`, `core.notifications` feature flag, alapból ki; `auth` + `verified` + `tenant`): `GET /app/notifications` (lista, `filter=all|unread`, `page`, 20/oldal), `PATCH /app/notifications/{uuid}/read`, `POST /app/notifications/read-all`. Külön jogosultság nincs: a felhasználó mindig csak a saját, aktuális bérlőbeli értesítéseit éri el. Idegen felhasználó vagy más bérlő értesítésének olvasottnak jelölése 404.
+- Szerződés: `Contracts\Notifications\NotificationInbox` (`unreadCount`, `page`, `markRead`, `markAllRead`), megvalósítás: `Notifications\DatabaseNotificationInbox` (a `CoreNotification` bérlői scope-ján és a címzett szűrésén át; bérlőkontextus nélkül üres/0/false). A `NotificationCenter` (küldés) nem változott.
+- Csengő-számláló: az Inertia megosztott `unreadNotifications` prop (egész szám, lusta kiértékelésű; 0, ha nincs belépett felhasználó vagy a `core.notifications` flag ki van kapcsolva); a csengő (`NotificationBell`) a fejlécben a flag és a kiválasztott bérlő mellett látszik, 99 felett „99+”.
+- A lista a `data.title` és `data.body` mezőt mutatja (500 karakterre vágva); a `data.url` csak belső, `/`-lel kezdődő, `//`, `\`, séma és szokatlan karakter nélküli útvonal lehet, különben nincs hivatkozás (nyílt átirányítás és `javascript:` ellen). Az értesítés szövege küldéskor készül (a címzett nyelvén), ezért a már tárolt szöveg nem fordítódik újra.
+- A `TenantWelcomeNotification` szövege Vendolum névre változott (a felhasználónak látszó felületen nem szerepel a belső név); a már tárolt, régi szövegű sorok nem íródnak át.

@@ -23,6 +23,7 @@ declare module '@inertiajs/core' {
             auth: Auth;
             sidebarOpen: boolean;
             features: string[];
+            unreadNotifications: number;
             i18n: I18nSharedProps;
             tenancy: TenancySharedProps;
             [key: string]: unknown;
