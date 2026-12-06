@@ -52,6 +52,14 @@ return [
         'edit_action' => 'Edit',
         'delete_confirm' => 'Delete the role :name? This cannot be undone.',
     ],
+    'matrix' => [
+        'group_count' => ':selected / :total',
+        'selected' => 'Selected: :selected of :total permissions',
+        'select_group' => 'Select group',
+        'clear_group' => 'Clear group',
+        'clear_all' => 'Clear all',
+        'system_read_only' => 'The permissions of built-in roles cannot be changed.',
+    ],
     'two_factor_required' => 'As an owner, you need to turn on two-factor authentication before you continue.',
     'errors' => [
         'not_a_member' => 'This user is not a member of this workspace.',
