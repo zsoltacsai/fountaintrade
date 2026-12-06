@@ -25,6 +25,10 @@
         "import.products": {
             "description": "Product import from CSV files (Catalog import target).",
             "since": "2.0.0"
+        },
+        "import.stock": {
+            "description": "Opening stock import from CSV files (inventory).",
+            "since": "2.0.0"
         }
     },
     "providers": [

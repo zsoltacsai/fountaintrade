@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace FountainTrade\Inventory\Providers;
 
+use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Events\LocationCreated;
 use FountainTrade\Inventory\Events\LocationDeleted;
 use FountainTrade\Inventory\Events\LocationUpdated;
 use FountainTrade\Inventory\Events\StockChanged;
+use FountainTrade\Inventory\Import\StockImportTarget;
 use FountainTrade\Inventory\Listeners\RecordInventoryAudit;
 use FountainTrade\Inventory\Services\EloquentLocationDirectory;
 use FountainTrade\Inventory\Services\EloquentStockLedger;
@@ -22,6 +24,8 @@ final class InventoryServiceProvider extends ServiceProvider
     {
         $this->app->singleton(LocationDirectory::class, EloquentLocationDirectory::class);
         $this->app->singleton(StockLedger::class, EloquentStockLedger::class);
+        $this->app->scoped(StockImportTarget::class);
+        $this->app->tag([StockImportTarget::class], ImportTarget::TAG);
     }
 
     public function boot(): void
