@@ -1,3 +1,18 @@
+### 2026-12-05, Claude, Import modul I1: ügyfél-CSV import (`feat/import-i1-customers-csv`)
+- Kiindulás: `main` (`0b0a74c`); a [`import-module-design.md`](import-module-design.md) szerint, egy PR-ben. Részletes napló: [`modules/Import/handoff-log.md`](modules/Import/handoff-log.md), döntések: [`modules/Import/details.md`](modules/Import/details.md).
+- Készült:
+  - **D20 előfeltétel:** `customers_customers.tax_number_key` + index, bővítő migráció, `Backfill` sorfeladat és `ft:customers:backfill-tax-number-key` (a `deploy.expand_commands` része), lusta bérlőnkénti javítás.
+  - **Core:** `Contracts\Import` (`ImportTarget` és értékobjektumok), szerződéses teszt.
+  - **Customers:** `CustomerWriter`/`CustomerInputNormalizer`/`CustomerRules` (közös az űrlappal), `CustomerImportTarget`, `importRunId` az eseményeken.
+  - **Import:** új modul: feltöltés-biztonság (méret, sor, oszlop, tartalom–kiterjesztés), kódolás- és elválasztófelismerés, hozzárendelés, előnézet, ellenőrzés, próbafuttatás (visszagörgetve, esemény/audit nélkül), szakaszos, folytatható, megszakítható futás, idempotencia, képletsemlegesített hibajelentés, `import.run.*` audit, értesítés, prune; `/app/import` felület hu+en; `import.view`/`import.run`, `import.customers` flag (alapból ki); limiterek.
+- Szerződésváltozás: Core `Contracts\Import` (bővítés); Customers `CustomerCreated`/`CustomerUpdated` új, opcionális záró paramétere; új migráció (bővítő). A meglévő throttle-értékek változatlanok, új limiterek: `import-upload`, `import-start`, `import-process`, `import-download`.
+- Kipróbálva (Docker, helyben): `ci lint` (Pint, `composer validate`, AGENTS-méret 30 087 bájt, i18n), `ci static` (PHPStan + phpat), `vite build`, `vp check`, `vue-tsc` zöld; szűrt PHPUnit (Customer, Import, PermissionMatrix, RateLimit, modul- és architektúratesztek) 372 teszt zöld. A `CI Gate` állapota a PR-en.
+- Nincs kipróbálva: teljes helyi tesztkészlet és `compat`; böngészős végigjátszás; 100 000 soros terhelés; valódi magyar exportfájlok; XLSX/XLS.
+- Merge a `main`-nel (#90 után): a dokumentációs ütközéseknél mindkét oldal megmaradt. A #90 kötelező címke-tesztje miatt a Core `permissions.labels` (en+hu) kapta az `import.view` és `import.run` címkét és az `import` csoportnevet; `MembersAndRolesPagesTest` (17 teszt) és `ft:i18n:check` helyben zöld.
+- QA-javítások (független QA a `b53c35a` fején, nincs blokkoló): (1) `RunWorkflow::resume()` is a bérlő/célpont zár alatt futtatja a „foglalt” ellenőrzést, mint a `start()` (közös `withExclusiveTarget`); (2) az ügyfél címalapú tartalék-egyeztetés lapozva keresi a találatokat (nincs csendes 50-es vágás); (3) `docs/audit.md`: `import.*` műveletek; (6) Windows-1250/ISO-8859-2 ágon szigorú konverzió, érvénytelen bájt `encoding_unreadable`; (7) `docs/module-overview.md` elírás. Új tesztek: resume elutasítás aktív futás mellett, 51 azonos nevű vevő, érvénytelen bájt.
+- Elfogadva/halasztva (QA 4., 5., 8., 9. pont, az orchestrátor jelölése szerint): nincs kipróbálva és nincs javítva ebben a PR-ben; a felvett döntések a `docs/modules/Import/details.md`-ben.
+- Következő: `CI Gate`; I2–I5 szeletek.
+
 ### 2026-12-05, Claude, privát (rejtett) számlázó-API első szelet (`feat/private-invoicing-api-slice-1`)
 - Kiindulás: `main` (a #89 utáni állapot), a mergelt `docs/private-invoicing-api-design.md` S0 és S1 szeletének első eleme. Döntések (Zsolt, véglegesek): saját hash-elt, jogosultság-szűkített token (nem Sanctum); WooCommerce webhook/REST-alapú első szelet (nincs WP-bővítmény), a WP CareGrid ugyanezt a közös végpontot használja; hozzáférés csak platform ADMIN által, felhasználónként; rejtett feature; a számlakiállítási kapuk megmaradnak.
 - Készült:

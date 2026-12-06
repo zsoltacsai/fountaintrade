@@ -13,6 +13,7 @@ return [
         'purchasing' => 'Beszerzés',
         'reports' => 'Riportok',
         'inventory' => 'Készlet',
+        'import' => 'Import',
     ],
     'labels' => [
         'core' => [
@@ -85,6 +86,10 @@ return [
                 'view' => 'Készletszintek és készletmozgások megtekintése',
                 'manage' => 'Készletmozgás és korrekció rögzítése',
             ],
+        ],
+        'import' => [
+            'view' => 'Importfuttatások és állapotuk megtekintése',
+            'run' => 'Fájlok feltöltése, oszlopok hozzárendelése, előnézet, importok indítása és megszakítása, hibajelentés letöltése',
         ],
     ],
 ];

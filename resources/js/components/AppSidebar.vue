@@ -7,6 +7,7 @@ import {
     Boxes,
     CircleHelp,
     FileText,
+    FileUp,
     FolderGit2,
     KeyRound,
     LayoutGrid,
@@ -45,6 +46,7 @@ import { index as membersIndex } from '@/routes/core/members';
 import { index as rolesIndex } from '@/routes/core/roles';
 import { show as tenantSettingsShow } from '@/routes/core/tenant-settings';
 import { index as customersIndex } from '@/routes/customers';
+import { index as importIndex } from '@/routes/import';
 import { help as inventoryHelp } from '@/routes/inventory';
 import { index as locationsIndex } from '@/routes/inventory/locations';
 import { index as stockIndex } from '@/routes/inventory/stock';
@@ -137,6 +139,13 @@ const mainNavItems = computed<NavItem[]>(() => [
         href: '/app/reports',
         icon: BarChart3,
         permission: 'reports.view',
+    },
+    {
+        title: 'import::import.nav',
+        href: importIndex(),
+        icon: FileUp,
+        feature: 'import.customers',
+        permission: 'import.view',
     },
     {
         title: 'core::invitations.nav',

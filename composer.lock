@@ -4,7 +4,7 @@
                     "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
                     "This file is @generated automatically"
                 ],
-    "content-hash": "29cdccf1971b4cec43f949466776f948",
+    "content-hash": "22fea829f2777a455794db9f4eb3ea0b",
     "packages":  [
                      {
                          "name":  "aws/aws-crt-php",
@@ -1064,6 +1064,32 @@
                                          "proprietary"
                                      ],
                          "description":  "FountainTrade Customers module.",
+                         "transport-options":  {
+                                                   "symlink":  true,
+                                                   "relative":  true
+                                               }
+                     },
+                     {
+                         "name":  "fountaintrade/module-import",
+                         "version":  "2.0.0",
+                         "dist":  {
+                                      "type":  "path",
+                                      "url":  "modules/Import",
+                                      "reference":  "c94bacf207be315e3e8169083f3925bc741bce76"
+                                  },
+                         "require":  {
+                                         "php":  "^8.5"
+                                     },
+                         "type":  "library",
+                         "autoload":  {
+                                          "psr-4":  {
+                                                        "FountainTrade\\Import\\":  "src/"
+                                                    }
+                                      },
+                         "license":  [
+                                         "proprietary"
+                                     ],
+                         "description":  "FountainTrade Import module.",
                          "transport-options":  {
                                                    "symlink":  true,
                                                    "relative":  true

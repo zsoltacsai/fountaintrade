@@ -4,6 +4,13 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerüljön legfelülre.
 
+### 2026-12-05, Claude, Import I1 előfeltétel és vevő-célpont (`feat/import-i1-customers-csv`)
+- Készült: `tax_number_key` bővítő migráció (nullable string(32), index `(tenant_id, tax_number_key)`), `BackfillCustomerTaxNumberKey` + `ft:customers:backfill-tax-number-key` (deploy expand-lépés), lusta `CustomerTaxKeyRepair`; `CustomerWriter` (az űrlap és az import közös írója), `CustomerInputNormalizer`, `CustomerRules`; `CustomerImportTarget` (`customers` célpont, `import.customers` flag, kulcssorrend adószám → e-mail, opcionális név/cím összetett kulcs); `CustomerCreated`/`CustomerUpdated` opcionális `importRunId`.
+- Döntés: az üres string a `tax_number_key`-ben azt jelzi, hogy az adószám kulccsá nem alakítható; az e-mail-egyezés a tábla kisbetű-érzéketlen rendezésére támaszkodik (külön `email_key` oszlop csak mérés után).
+- Kipróbálva: `CustomerTaxNumberKeyTest` (kulcs-normalizálás, űrlap írja a kulcsot, backfill, lusta javítás, esemény `importRunId`), az Import tesztek a vevő-célponton át; részletek az Import naplójában és a központi naplóban.
+- Nincs kipróbálva: a backfill nagy táblán; az e-mail-egyezés kis/nagybetű-érzéketlensége külön teszttel; a `compat` (előző kiadás az új sémán).
+- Következő: `CI Gate`; XLSX (I2).
+
 ### 2026-12-01, Claude, QA-átnézés
 - Készült: az audit `subject_type` `customers_customer`; a keresőszűrő a létrehozás/szerkesztés után is megmarad (Wayfinder query); a `q` 100 karakterre vágva; a dokumentáció pontosítva (nincs külön adatlap; a céges adószám nem kötelező; a lista/keresés inaktív vevőket is mutat).
 - Kipróbálva: fókuszált Customers tesztek 46/157; teljes készlet 965/5183; Pint, PHPStan + phpat, `vp check`, `vue-tsc`, build; böngészős folyamat újra zöld.

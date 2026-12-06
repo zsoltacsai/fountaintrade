@@ -13,6 +13,7 @@ return [
         'purchasing' => 'Purchasing',
         'reports' => 'Reports',
         'inventory' => 'Inventory',
+        'import' => 'Import',
     ],
     'labels' => [
         'core' => [
@@ -85,6 +86,10 @@ return [
                 'view' => 'View stock levels and movements',
                 'manage' => 'Record stock movements and corrections',
             ],
+        ],
+        'import' => [
+            'view' => 'View import runs and their status',
+            'run' => 'Upload files, map columns, preview, start and cancel imports and download the error report',
         ],
     ],
 ];
