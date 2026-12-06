@@ -79,6 +79,7 @@ return [
         'auth_two_factor_failed' => 'Failed two-factor check',
         'tenant_created' => 'Workspace created',
         'tenant_switched' => 'Workspace switched',
+        'tenant_access_mode_changed' => 'Workspace access mode changed',
         'tenant_invitation_created' => 'Invitation created',
         'tenant_invitation_resent' => 'Invitation resent',
         'tenant_invitation_accepted' => 'Invitation accepted',

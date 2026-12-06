@@ -24,4 +24,5 @@ return [
     'selection_required' => 'A folytatáshoz válassz munkaterületet.',
     'selection_lost' => 'A korábban kiválasztott munkaterülethez már nincs hozzáférésed.',
     'switched_elsewhere' => 'Egy másik lapon munkaterületet váltottál, ezért ez az oldal újratöltődött. Az utolsó műveleted nem lett elmentve.',
+    'read_only' => 'A munkaterület csak olvasható. A teljes hozzáférés visszaállításához nyisd meg a számlázás oldalt.',
 ];

@@ -79,6 +79,7 @@ return [
         'auth_two_factor_failed' => 'Sikertelen kétlépcsős azonosítás',
         'tenant_created' => 'Munkaterület létrehozva',
         'tenant_switched' => 'Munkaterület váltása',
+        'tenant_access_mode_changed' => 'Munkaterület hozzáférési módja módosítva',
         'tenant_invitation_created' => 'Meghívó létrehozva',
         'tenant_invitation_resent' => 'Meghívó újraküldve',
         'tenant_invitation_accepted' => 'Meghívó elfogadva',

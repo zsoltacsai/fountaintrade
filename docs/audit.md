@@ -61,6 +61,7 @@ Laravel database notification séma, bérlői kötéssel: `id` (uuid), `tenant_i
 | `tenant.settings.updated` | `TenantSettingsController::update` | bérlő | user | tenant |
 | `tenant.profile.created` | `TenantRegistrationService::register` | az új bérlő | a regisztráló | tenant_profile |
 | `tenant.profile.updated` | `Events\TenantProfileUpdated` | bérlő | a módosító | tenant_profile (a bérlő azonosítója) |
+| `tenant.access_mode.changed` | `Events\TenantAccessModeChanged` | bérlő | a módosító (vagy rendszer) | tenant |
 | `purchasing.supplier.created` / `.updated` / `.deleted` | `Purchasing\Listeners\RecordPurchaseAudit` (`SupplierCreated` / `SupplierUpdated` / `SupplierDeleted`) | bérlő | a mentő user; importnál a futás létrehozója (a feltöltő, `created_by`) | purchasing_supplier (importnál `context.import_run_id`; érték: csak a beszállító neve) |
 | `customers.customer.created` / `.updated` / `.deleted` | `Customers\Listeners\RecordCustomerAudit` | bérlő | a mentő user; importnál a futás létrehozója (a feltöltő, `created_by`) | customers_customer (importnál `context.import_run_id`) |
 | `billing.subscription.granted` / `.canceled` | `Billing\Listeners\RecordBillingAudit` (`SubscriptionGranted` / `SubscriptionCanceled`) | bérlő | a platform admin (`actor_id`) | billing_subscription (a `public_id`; `context`: csomag, korábbi csomag és állapot, lejárat, az admin indoklása; e-mail, név, kártya- vagy titokadat nincs) |
