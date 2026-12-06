@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A `StockLedger` kötése `scoped` (a `ProductCatalog` bérlőfüggő kontextusát nem fogja be singletonban).
 - Telephelyek (3.4): tenant-scoped `inventory_locations` törzs, lista és űrlap, létrehozás, módosítás, törlés; audit és események, a legfelső tranzakció commitja után.
 - Készlet (3.4): telephelyenkénti készletszint és változhatatlan készletmozgás-napló, `StockLedger`/`LocationDirectory` szerződések, `StockChanged` esemény commit után, negatív készlet és túlcsordulás tiltása.
 - Párhuzamos mozgások: atomi, sorzáró `upsert` a készletszinten, három próbálkozásos tranzakció és egységes zárási sorrend (telephely → készletszint); a telephely törlése ugyanazzal a zárással és FK-ütközés-kezeléssel megy.

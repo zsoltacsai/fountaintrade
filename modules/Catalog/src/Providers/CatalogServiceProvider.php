@@ -16,6 +16,7 @@ use FountainTrade\Catalog\Events\ProductVariantDeleted;
 use FountainTrade\Catalog\Events\ProductVariantUpdated;
 use FountainTrade\Catalog\Import\ProductImportTarget;
 use FountainTrade\Catalog\Listeners\RecordProductAudit;
+use FountainTrade\Catalog\Services\ProductPricing;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -24,7 +25,8 @@ final class CatalogServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(ProductCatalog::class, EloquentProductCatalog::class);
+        $this->app->scoped(ProductPricing::class);
+        $this->app->scoped(ProductCatalog::class, EloquentProductCatalog::class);
         $this->app->singleton(ProductVariantCatalog::class, EloquentProductVariantCatalog::class);
         $this->app->scoped(ProductImportTarget::class);
         $this->app->tag([ProductImportTarget::class], ImportTarget::TAG);

@@ -23,7 +23,7 @@ final class InventoryServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(LocationDirectory::class, EloquentLocationDirectory::class);
-        $this->app->singleton(StockLedger::class, EloquentStockLedger::class);
+        $this->app->scoped(StockLedger::class, EloquentStockLedger::class);
         $this->app->scoped(StockImportTarget::class);
         $this->app->tag([StockImportTarget::class], ImportTarget::TAG);
     }

@@ -8,19 +8,23 @@ use FountainTrade\Catalog\Contracts\ProductType;
 use FountainTrade\Catalog\Events\ProductCreated;
 use FountainTrade\Catalog\Events\ProductUpdated;
 use FountainTrade\Catalog\Models\Product;
+use FountainTrade\Catalog\Models\ProductBarcode;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 final readonly class ProductWriter
 {
+    public function __construct(private ProductPricing $pricing) {}
+
     /**
-     * @param  array{sku: string, name: string, type: ProductType, category_id?: int|null, description?: string|null, active?: bool}  $attributes
+     * @param  array{sku: string, name: string, type: ProductType, category_id?: int|null, description?: string|null, active?: bool, unit?: string|null, barcode?: string|null, secondary_barcodes?: list<string>|null, sale_price_net?: string|null, sale_price_gross?: string|null, purchase_price_net?: string|null, vat_rate_code?: string|null}  $attributes
      */
     public function create(array $attributes, ?int $actorId, ?int $importRunId = null): Product
     {
         $connection = DB::connection();
 
         return $connection->transaction(function () use ($connection, $attributes, $actorId, $importRunId): Product {
-            $product = Product::query()->create([
+            $product = new Product([
                 'sku' => $attributes['sku'],
                 'name' => $attributes['name'],
                 'type' => $attributes['type'],
@@ -28,6 +32,10 @@ final readonly class ProductWriter
                 'description' => $attributes['description'] ?? null,
                 'active' => $attributes['active'] ?? true,
             ]);
+
+            $this->fillCommercial($product, $attributes, null);
+            $product->save();
+            $this->syncBarcodes($product, $attributes);
 
             $event = new ProductCreated(
                 tenantId: $product->tenant_id,
@@ -47,7 +55,7 @@ final readonly class ProductWriter
     }
 
     /**
-     * @param  array{sku: string, name: string, type: ProductType, category_id?: int|null, description?: string|null, active?: bool}  $attributes
+     * @param  array{sku: string, name: string, type: ProductType, category_id?: int|null, description?: string|null, active?: bool, unit?: string|null, barcode?: string|null, secondary_barcodes?: list<string>|null, sale_price_net?: string|null, sale_price_gross?: string|null, purchase_price_net?: string|null, vat_rate_code?: string|null}  $attributes
      */
     public function update(Product $product, array $attributes, ?int $actorId, ?int $importRunId = null): Product
     {
@@ -69,7 +77,9 @@ final readonly class ProductWriter
                 $product->active = $attributes['active'];
             }
 
+            $this->fillCommercial($product, $attributes, $product);
             $product->save();
+            $this->syncBarcodes($product, $attributes);
 
             $event = new ProductUpdated(
                 tenantId: $product->tenant_id,
@@ -86,5 +96,120 @@ final readonly class ProductWriter
 
             return $product;
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function fillCommercial(Product $product, array $attributes, ?Product $existing): void
+    {
+        if (array_key_exists('unit', $attributes)) {
+            $product->unit = $attributes['unit'];
+        }
+
+        $pricing = $this->pricing->resolve($attributes, $existing);
+
+        if (! $pricing->touched) {
+            return;
+        }
+
+        $product->sale_price_net = $pricing->saleNet;
+        $product->sale_price_gross = $pricing->saleGross;
+        $product->purchase_price_net = $pricing->purchaseNet;
+        $product->vat_rate_code = $pricing->vatRateCode;
+        $product->price_currency = $pricing->hasPrices() ? $pricing->currencyCode : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function syncBarcodes(Product $product, array $attributes): void
+    {
+        if (! array_key_exists('barcode', $attributes) && ! array_key_exists('secondary_barcodes', $attributes)) {
+            return;
+        }
+
+        $product->load('barcodes');
+
+        $primary = array_key_exists('barcode', $attributes) ? $this->canonical($attributes['barcode']) : $product->primaryBarcode();
+        $secondary = array_key_exists('secondary_barcodes', $attributes)
+            ? $this->canonicalList($attributes['secondary_barcodes'])
+            : $product->secondaryBarcodes();
+
+        if (array_key_exists('barcode', $attributes) && ! array_key_exists('secondary_barcodes', $attributes)) {
+            $previous = $product->primaryBarcode();
+
+            if ($primary !== null && $previous !== null && $previous !== $primary) {
+                $secondary[] = $previous;
+            }
+        }
+
+        $desired = [];
+
+        foreach (array_filter([$primary, ...$secondary], is_string(...)) as $barcode) {
+            $desired[BarcodeNormalizer::key($barcode)] ??= $barcode;
+        }
+
+        if ($primary === null && $desired !== []) {
+            $primary = array_values($desired)[0];
+        }
+
+        $primaryKey = $primary === null ? null : BarcodeNormalizer::key($primary);
+        $current = $product->barcodes->keyBy('barcode_key');
+
+        foreach ($current as $key => $row) {
+            if (! array_key_exists($key, $desired)) {
+                $row->delete();
+            }
+        }
+
+        try {
+            foreach ($desired as $key => $barcode) {
+                $isPrimary = $key === $primaryKey;
+                $row = $current->get($key);
+
+                if ($row === null) {
+                    ProductBarcode::query()->create([
+                        'product_id' => $product->id,
+                        'barcode' => $barcode,
+                        'barcode_key' => $key,
+                        'is_primary' => $isPrimary,
+                    ]);
+                } elseif ($row->is_primary !== $isPrimary || $row->barcode !== $barcode) {
+                    $row->forceFill(['barcode' => $barcode, 'is_primary' => $isPrimary])->save();
+                }
+            }
+        } catch (UniqueConstraintViolationException $exception) {
+            throw new ProductBarcodeConflict('barcode_conflict', 0, $exception);
+        }
+
+        $product->load('barcodes');
+    }
+
+    private function canonical(mixed $value): ?string
+    {
+        return is_string($value) ? BarcodeNormalizer::canonical($value) : null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function canonicalList(mixed $values): array
+    {
+        if (! is_array($values)) {
+            return [];
+        }
+
+        $list = [];
+
+        foreach ($values as $value) {
+            $canonical = $this->canonical($value);
+
+            if ($canonical !== null) {
+                $list[] = $canonical;
+            }
+        }
+
+        return $list;
     }
 }

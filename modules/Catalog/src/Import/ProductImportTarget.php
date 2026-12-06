@@ -6,8 +6,13 @@ namespace FountainTrade\Catalog\Import;
 
 use FountainTrade\Catalog\Contracts\ProductType;
 use FountainTrade\Catalog\Models\Product;
+use FountainTrade\Catalog\Models\ProductBarcode;
 use FountainTrade\Catalog\Models\ProductCategory;
+use FountainTrade\Catalog\Services\BarcodeNormalizer;
+use FountainTrade\Catalog\Services\ProductAttributeChecks;
+use FountainTrade\Catalog\Services\ProductBarcodeConflict;
 use FountainTrade\Catalog\Services\ProductInputNormalizer;
+use FountainTrade\Catalog\Services\ProductPricing;
 use FountainTrade\Catalog\Services\ProductRules;
 use FountainTrade\Catalog\Services\ProductWriter;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
@@ -22,19 +27,33 @@ use FountainTrade\Core\Contracts\Import\ImportOutcome;
 use FountainTrade\Core\Contracts\Import\ImportPlan;
 use FountainTrade\Core\Contracts\Import\ImportRecord;
 use FountainTrade\Core\Contracts\Import\ImportResult;
+use FountainTrade\Core\Contracts\Import\ImportSeverity;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 final class ProductImportTarget implements ImportTarget
 {
-    private const array COLUMNS = ['sku', 'name', 'type', 'description', 'active', 'category'];
+    private const array COLUMNS = ['sku', 'name', 'type', 'description', 'active', 'category', 'unit', 'barcode', 'secondary_barcodes', 'sale_price_net', 'sale_price_gross', 'purchase_price_net', 'vat_rate'];
+
+    private const array COMMERCIAL = ['unit', 'barcode', 'secondary_barcodes', 'sale_price_net', 'sale_price_gross', 'purchase_price_net', 'vat_rate_code'];
+
+    private const array VAT_ALIASES = ['aam' => 'aam', 'alanyi' => 'aam', 'alanyiadomentes' => 'aam', 'tam' => 'tam', 'targyi' => 'tam', 'targyiadomentes' => 'tam'];
 
     public const array MESSAGE_KEYS = [
         'target' => 'catalog::import.target',
         'unknown_category' => 'catalog::import.issues.unknown_category',
         'limit_exceeded' => 'catalog::import.issues.limit_exceeded',
+        'invalid_barcode' => 'catalog::import.issues.invalid_barcode',
+        'duplicate_barcode' => 'catalog::import.issues.duplicate_barcode',
+        'duplicate_barcode_in_file' => 'catalog::import.issues.duplicate_barcode_in_file',
+        'barcode_checksum' => 'catalog::import.issues.barcode_checksum',
+        'negative_price' => 'catalog::import.issues.negative_price',
+        'invalid_price' => 'catalog::import.issues.invalid_price',
+        'unknown_vat_rate' => 'catalog::import.issues.unknown_vat_rate',
+        'price_vat_mismatch' => 'catalog::import.issues.price_vat_mismatch',
     ];
 
     /** @var array<string, int|null> */
@@ -46,12 +65,19 @@ final class ProductImportTarget implements ImportTarget
     /** @var array<string, int> */
     private array $previewCounts = [];
 
+    private string $fileBucket = '';
+
+    /** @var array<string, string> */
+    private array $fileBarcodes = [];
+
     public function __construct(
         private readonly ProductInputNormalizer $normalizer,
         private readonly ProductRules $rules,
         private readonly ProductWriter $writer,
         private readonly Entitlements $entitlements,
         private readonly TenantContext $tenants,
+        private readonly ProductAttributeChecks $checks,
+        private readonly ProductPricing $pricing,
     ) {}
 
     public function key(): string
@@ -83,6 +109,13 @@ final class ProductImportTarget implements ImportTarget
             new ImportField('category', 'catalog::import.fields.category', maxLength: 120, aliases: ['category', 'product category', 'kategoria', 'termekkategoria', 'csoport', 'termekcsoport']),
             new ImportField('description', 'catalog::import.fields.description', maxLength: 5000, aliases: ['description', 'product description', 'leiras', 'termekleiras']),
             new ImportField('active', 'catalog::import.fields.active', ImportFieldType::Boolean, aliases: ['active', 'aktiv', 'allapot', 'status']),
+            new ImportField('barcode', 'catalog::import.fields.barcode', maxLength: 64, aliases: ['barcode', 'ean', 'ean13', 'ean 13', 'gtin', 'upc', 'vonalkod', 'vonalkod 1', 'elsodleges vonalkod']),
+            new ImportField('secondary_barcodes', 'catalog::import.fields.secondary_barcodes', maxLength: 640, aliases: ['secondary barcodes', 'secondary barcode', 'other barcodes', 'masodlagos vonalkod', 'masodlagos vonalkodok', 'tovabbi vonalkodok']),
+            new ImportField('unit', 'catalog::import.fields.unit', maxLength: 32, aliases: ['unit', 'unit of measure', 'uom', 'egyseg', 'mertekegyseg', 'mennyisegi egyseg', 'me']),
+            new ImportField('sale_price_net', 'catalog::import.fields.sale_price_net', ImportFieldType::Decimal, aliases: ['sale price net', 'net sale price', 'net price', 'netto eladasi ar', 'netto ar', 'netto egysegar']),
+            new ImportField('sale_price_gross', 'catalog::import.fields.sale_price_gross', ImportFieldType::Decimal, aliases: ['sale price gross', 'gross sale price', 'gross price', 'brutto eladasi ar', 'brutto ar', 'brutto egysegar']),
+            new ImportField('purchase_price_net', 'catalog::import.fields.purchase_price_net', ImportFieldType::Decimal, aliases: ['purchase price net', 'net purchase price', 'cost price', 'netto beszerzesi ar', 'beszerzesi ar', 'netto beszerzesi egysegar']),
+            new ImportField('vat_rate', 'catalog::import.fields.vat_rate', maxLength: 32, aliases: ['vat', 'vat rate', 'tax rate', 'afa', 'afa kulcs', 'afakulcs', 'afa %']),
         ];
     }
 
@@ -96,12 +129,13 @@ final class ProductImportTarget implements ImportTarget
 
         return [
             new ImportOption('default_type', 'catalog::import.options.default_type', array_keys($typeLabels), ProductType::FinishedGood->value, 'catalog::import.options.default_type_help', $typeLabels),
+            new ImportOption('sku_from_barcode', 'catalog::import.options.sku_from_barcode', ['off', 'on'], 'off', 'catalog::import.options.sku_from_barcode_help', ['off' => 'catalog::import.options.off', 'on' => 'catalog::import.options.on']),
         ];
     }
 
     public function naturalKeys(): array
     {
-        return [['sku']];
+        return [['sku'], ['barcode']];
     }
 
     public function plan(ImportRecord $record, ImportContext $context): ImportPlan
@@ -136,13 +170,17 @@ final class ProductImportTarget implements ImportTarget
 
             $attributes = $this->attributesForWriter($resolution->merged);
 
-            if ($resolution->existing === null) {
-                $product = $this->writer->create($attributes, $context->actorId, $context->runId);
+            try {
+                if ($resolution->existing === null) {
+                    $product = $this->writer->create($attributes, $context->actorId, $context->runId);
 
-                return new ImportResult(ImportOutcome::Created, $product->id, $resolution->issues, $resolution->key);
+                    return new ImportResult(ImportOutcome::Created, $product->id, $resolution->issues, $resolution->key);
+                }
+
+                $product = $this->writer->update($resolution->existing, $attributes, $context->actorId, $context->runId);
+            } catch (ProductBarcodeConflict) {
+                return new ImportResult(ImportOutcome::Failed, $resolution->existing?->id, [...$resolution->issues, new ImportIssue('duplicate_barcode', 'barcode')], $resolution->key);
             }
-
-            $product = $this->writer->update($resolution->existing, $attributes, $context->actorId, $context->runId);
 
             return new ImportResult(ImportOutcome::Updated, $product->id, $resolution->issues, $resolution->key);
         });
@@ -154,11 +192,25 @@ final class ProductImportTarget implements ImportTarget
         $sku = $provided['sku'] ?? null;
 
         if (! is_string($sku) || $sku === '') {
-            return ProductResolution::invalid([new ImportIssue('required_missing', 'sku')]);
+            $derived = $context->option('sku_from_barcode', 'off') === 'on' && is_string($provided['barcode'] ?? null)
+                ? BarcodeNormalizer::canonical($provided['barcode'])
+                : null;
+
+            if ($derived === null) {
+                return ProductResolution::invalid([new ImportIssue('required_missing', 'sku')]);
+            }
+
+            $key = 'barcode:'.BarcodeNormalizer::key($derived);
+            $existing = $this->lookupByBarcode($derived, $lock);
+
+            if ($existing === null) {
+                $provided['sku'] = $derived;
+            }
+        } else {
+            $key = 'sku:'.ProductInputNormalizer::skuKey($sku);
+            $existing = $this->lookup($sku, $lock);
         }
 
-        $key = 'sku:'.ProductInputNormalizer::skuKey($sku);
-        $existing = $this->lookup($sku, $lock);
         $issues = [];
 
         if (array_key_exists('category', $provided)) {
@@ -187,7 +239,11 @@ final class ProductImportTarget implements ImportTarget
             ? $this->forCreate($provided, $context)
             : $this->forUpdate($existing, $provided);
 
-        $issues = [...$issues, ...$this->validate($merged, $existing)];
+        $issues = [...$issues, ...$this->validate($merged, $existing), ...$this->commercialIssues($merged, $existing)];
+
+        if (! $this->hasErrors($issues)) {
+            $issues = [...$issues, ...$this->fileBarcodeIssues($merged, $context, $key)];
+        }
 
         if ($this->hasErrors($issues)) {
             return ProductResolution::invalid($issues, $existing, $key);
@@ -223,12 +279,19 @@ final class ProductImportTarget implements ImportTarget
                 continue;
             }
 
+            if ($column === 'vat_rate') {
+                $provided['vat_rate_code'] = $this->vatRateCode($record->get('vat_rate'));
+
+                continue;
+            }
+
             $provided[$column] = match ($column) {
                 'sku', 'name' => $normalized[$column],
                 'description' => $normalized['description'],
                 'type' => is_string($record->get('type')) ? mb_strtolower(trim((string) $record->get('type'))) : null,
                 'active' => is_bool($record->get('active')) ? $record->get('active') : null,
                 'category' => $this->categoryName($record->get('category')),
+                'unit', 'barcode', 'secondary_barcodes', 'sale_price_net', 'sale_price_gross', 'purchase_price_net' => $normalized[$column] ?? null,
             };
         }
 
@@ -306,7 +369,7 @@ final class ProductImportTarget implements ImportTarget
                 'required' => 'required_missing',
                 'max', 'size' => 'value_too_long',
                 default => 'invalid_value',
-            }, $field === 'category_id' ? 'category' : (string) $field);
+            }, $this->reportedField(explode('.', (string) $field)[0]));
         }
 
         return $issues;
@@ -337,7 +400,19 @@ final class ProductImportTarget implements ImportTarget
         $changed = [];
 
         foreach ($providedFields as $field) {
-            if (array_key_exists($field, $merged) && array_key_exists($field, $current) && $merged[$field] !== $current[$field]) {
+            if (! array_key_exists($field, $merged)) {
+                continue;
+            }
+
+            if (in_array($field, self::COMMERCIAL, true)) {
+                if ($this->commercialChanged($existing, $field, $merged[$field])) {
+                    $changed[] = $field;
+                }
+
+                continue;
+            }
+
+            if (array_key_exists($field, $current) && $merged[$field] !== $current[$field]) {
                 $changed[] = $field;
             }
         }
@@ -351,22 +426,162 @@ final class ProductImportTarget implements ImportTarget
      */
     private function reported(array $fields): array
     {
-        return array_map(static fn (string $field): string => $field === 'category_id' ? 'category' : $field, $fields);
+        return array_map($this->reportedField(...), $fields);
+    }
+
+    private function reportedField(string $field): string
+    {
+        return match ($field) {
+            'category_id' => 'category',
+            'vat_rate_code' => 'vat_rate',
+            default => $field,
+        };
+    }
+
+    private function commercialChanged(Product $existing, string $field, mixed $value): bool
+    {
+        $existing->loadMissing('barcodes');
+
+        return match ($field) {
+            'unit' => $value !== $existing->unit,
+            'barcode' => (is_string($value) ? (BarcodeNormalizer::canonical($value) ?? $value) : null) !== $existing->primaryBarcode(),
+            'secondary_barcodes' => $this->barcodeKeys($value) !== $this->barcodeKeys($existing->secondaryBarcodes()),
+            'sale_price_net', 'sale_price_gross', 'purchase_price_net' => ($value === null ? null : $this->pricing->minor((string) $value, $existing->price_currency)) !== $existing->{$field},
+            default => $value !== $existing->vat_rate_code,
+        };
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function barcodeKeys(mixed $values): array
+    {
+        $keys = [];
+
+        foreach (is_array($values) ? $values : [] as $value) {
+            $canonical = is_string($value) ? BarcodeNormalizer::canonical($value) : null;
+            $keys[] = $canonical === null ? (string) $value : BarcodeNormalizer::key($canonical);
+        }
+
+        sort($keys);
+
+        return $keys;
     }
 
     /**
      * @param  array<string, mixed>  $merged
-     * @return array{sku: string, name: string, type: ProductType, category_id?: int|null, description?: string|null, active?: bool}
+     * @return list<ImportIssue>
+     */
+    private function commercialIssues(array $merged, ?Product $existing): array
+    {
+        $issues = [];
+
+        foreach ($this->checks->check(array_intersect_key($merged, array_flip(self::COMMERCIAL)), $existing) as $issue) {
+            $issues[] = new ImportIssue($issue->code, $this->reportedField($issue->field), $issue->warning ? ImportSeverity::Warning : ImportSeverity::Error);
+        }
+
+        return $issues;
+    }
+
+    /**
+     * @param  array<string, mixed>  $merged
+     * @return list<ImportIssue>
+     */
+    private function fileBarcodeIssues(array $merged, ImportContext $context, string $rowKey): array
+    {
+        if ($context->mode === ImportMode::Apply) {
+            return [];
+        }
+
+        $bucket = $context->runId.':'.$context->mode->value;
+
+        if ($bucket !== $this->fileBucket) {
+            $this->fileBucket = $bucket;
+            $this->fileBarcodes = [];
+        }
+
+        $keys = [];
+
+        foreach ([$merged['barcode'] ?? null, ...(is_array($merged['secondary_barcodes'] ?? null) ? $merged['secondary_barcodes'] : [])] as $value) {
+            $canonical = is_string($value) ? BarcodeNormalizer::canonical($value) : null;
+
+            if ($canonical !== null) {
+                $keys[] = BarcodeNormalizer::key($canonical);
+            }
+        }
+
+        foreach ($keys as $key) {
+            if (isset($this->fileBarcodes[$key]) && $this->fileBarcodes[$key] !== $rowKey) {
+                return [new ImportIssue('duplicate_barcode_in_file', 'barcode')];
+            }
+        }
+
+        foreach ($keys as $key) {
+            $this->fileBarcodes[$key] = $rowKey;
+        }
+
+        return [];
+    }
+
+    private function vatRateCode(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $text = str_replace([' ', '%'], '', ProductInputNormalizer::skuKey($value));
+
+        if ($text === '') {
+            return null;
+        }
+
+        if (isset(self::VAT_ALIASES[$text])) {
+            return self::VAT_ALIASES[$text];
+        }
+
+        if (preg_match('/^\d{1,3}([.,]\d{1,2})?$/', $text) === 1) {
+            $basisPoints = (int) round(((float) str_replace(',', '.', $text)) * 100);
+
+            foreach ($this->pricing->rates() as $rate) {
+                if ($rate->rateBasisPoints === $basisPoints && in_array($rate->treatment, [VatTreatment::Standard, VatTreatment::Reduced, VatTreatment::ZeroRated], true)) {
+                    return $rate->code;
+                }
+            }
+        }
+
+        return $text;
+    }
+
+    /**
+     * @param  array<string, mixed>  $merged
+     * @return array{sku: string, name: string, type: ProductType, category_id?: int|null, description?: string|null, active?: bool, unit?: string|null, barcode?: string|null, secondary_barcodes?: list<string>|null, sale_price_net?: string|null, sale_price_gross?: string|null, purchase_price_net?: string|null, vat_rate_code?: string|null}
      */
     private function attributesForWriter(array $merged): array
     {
-        /** @var array{sku: string, name: string, type: string, category_id?: int|null, description?: string|null, active?: bool} $merged */
+        /** @var array{sku: string, name: string, type: string, category_id?: int|null, description?: string|null, active?: bool, unit?: string|null, barcode?: string|null, secondary_barcodes?: list<string>|null, sale_price_net?: string|null, sale_price_gross?: string|null, purchase_price_net?: string|null, vat_rate_code?: string|null} $merged */
         return [...$merged, 'type' => ProductType::from($merged['type'])];
+    }
+
+    private function lookupByBarcode(string $canonical, bool $lock): ?Product
+    {
+        $productId = ProductBarcode::query()->where('barcode_key', BarcodeNormalizer::key($canonical))->value('product_id');
+
+        if ($productId === null) {
+            return null;
+        }
+
+        $query = Product::query()->with('barcodes')->whereKey($productId);
+
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+
+        return $query->first();
     }
 
     private function lookup(string $sku, bool $lock): ?Product
     {
-        $query = Product::query()->where('sku', $sku)->orderBy('id');
+        $query = Product::query()->with('barcodes')->where('sku', $sku)->orderBy('id');
 
         if ($lock) {
             $query->lockForUpdate();
