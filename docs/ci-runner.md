@@ -1,6 +1,6 @@
 # Self-hosted GitHub Actions runner
 
-A CI (`.github/workflows/ci.yml`, `runs-on: [self-hosted, linux, fountaintrade]`) egy **Docker-konténerben futó** self-hosted runneren megy. A GitHub által adott futtatókat nem használjuk. A runner a tárban verziózott: [`ops/ci-runner/`](../ops/ci-runner/).
+A CI (`.github/workflows/ci.yml`, alapértelmezett `runs-on`: `[self-hosted, linux, fountaintrade]`) egy **Docker-konténerben futó** self-hosted runneren megy. Alapértelmezésben a GitHub által adott futtatókat nem használjuk; a váltás (`CI_RUNS_ON` változó) leírása: [`ci-runners.md`](ci-runners.md). A runner a tárban verziózott: [`ops/ci-runner/`](../ops/ci-runner/).
 
 Jelenlegi példány: `b16-docker-1`, a B16G314 gépen (Windows, Docker Desktop), a `zsoltacsai/fountaintrade` privát tárhoz regisztrálva.
 
