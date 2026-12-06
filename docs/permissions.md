@@ -106,3 +106,9 @@ Az `import.run` önmagában nem elég: az adott import célja a saját jogosults
 | `inventory.locations.manage` | ✓ | ✓ | – | – | telephely létrehozása, módosítása és törlése |
 | `inventory.stock.view` | ✓ | ✓ | – | – | készletszintek és készletmozgások megtekintése |
 | `inventory.stock.manage` | ✓ | ✓ | – | – | készletmozgás és korrekció rögzítése |
+
+## billing
+
+| Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
+|---|---|---|---|---|---|
+| `billing.subscription.view` | ✓ | ✓ | – | – | a munkaterület előfizetésének (csomag, állapot, lejárat) megtekintése |

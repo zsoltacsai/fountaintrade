@@ -12,6 +12,7 @@
         "php": "^8.5",
         "brick/money": "^0.15.2",
         "composer/semver": "^3.4",
+        "fountaintrade/module-billing": "^2.0",
         "fountaintrade/module-cash": "^2.0",
         "fountaintrade/module-catalog": "^2.0",
         "fountaintrade/module-core": "^2.0",
@@ -57,6 +58,7 @@
     "autoload-dev":  {
                          "psr-4":  {
                                        "Tests\\":  "tests/",
+                                       "FountainTrade\\Billing\\Tests\\":  "modules/Billing/tests/",
                                        "FountainTrade\\Catalog\\Tests\\":  "modules/Catalog/tests/",
                                        "FountainTrade\\Core\\Tests\\":  "modules/Core/tests/",
                                        "FountainTrade\\Customers\\Tests\\":  "modules/Customers/tests/",

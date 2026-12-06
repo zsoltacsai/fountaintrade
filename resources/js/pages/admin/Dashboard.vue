@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import { useFeatures } from '@/composables/useFeatures';
 import { useI18n } from '@/composables/useI18n';
 
 type Stats = {
@@ -20,6 +21,7 @@ defineProps<{
 }>();
 
 const { t } = useI18n();
+const { isActive } = useFeatures();
 </script>
 
 <template>
@@ -53,6 +55,13 @@ const { t } = useI18n();
                     class="rounded-lg border px-3 py-1.5 hover:bg-muted"
                 >
                     {{ t('admin.nav.system') }}
+                </Link>
+                <Link
+                    v-if="isActive('billing.subscriptions')"
+                    href="/admin/billing"
+                    class="rounded-lg border px-3 py-1.5 hover:bg-muted"
+                >
+                    {{ t('billing::billing.admin.nav') }}
                 </Link>
                 <Link
                     href="/admin/integrations"
