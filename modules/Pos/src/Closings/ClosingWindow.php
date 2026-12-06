@@ -16,6 +16,7 @@ final readonly class ClosingWindow
         public string $timezone,
         CarbonImmutable $startsAt,
         CarbonImmutable $endsAt,
+        public bool $legacy = false,
     ) {
         $storage = (string) config('app.timezone');
 
@@ -30,19 +31,17 @@ final readonly class ClosingWindow
 
     public static function legacyDay(string $date): self
     {
-        $storage = (string) config('app.timezone');
-
-        return self::ofDays($storage, $date, $date);
+        return new self('UTC', self::dayStart($date, 'UTC'), self::dayStart(self::nextDate($date), 'UTC'), true);
     }
 
     public function withStart(CarbonImmutable $startsAt): self
     {
-        return new self($this->timezone, $startsAt, $this->endsAt);
+        return new self($this->timezone, $startsAt, $this->endsAt, $this->legacy);
     }
 
     public function withEnd(CarbonImmutable $endsAt): self
     {
-        return new self($this->timezone, $this->startsAt, $endsAt);
+        return new self($this->timezone, $this->startsAt, $endsAt, $this->legacy);
     }
 
     public function overlaps(self $other): bool

@@ -184,5 +184,6 @@ return [
         'cash_refund_rejected' => 'The cash refund movement was rejected.',
         'already_closed' => 'A daily closing already exists for this date and scope.',
         'window_overlaps_existing' => 'The closing window overlaps an existing closing; close the neighbouring day first or check the workspace time zone.',
+        'closing_in_progress' => 'Another closing for this scope is being saved; try again in a few seconds.',
     ],
 ];

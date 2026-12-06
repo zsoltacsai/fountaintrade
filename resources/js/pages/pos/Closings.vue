@@ -55,6 +55,7 @@ type CashSessionRow = {
 
 type PreviewReport = {
     window: ClosingWindow;
+    warning: string | null;
     sales_count: number;
     returns_count: number;
     sales_gross_total_formatted: string;
@@ -201,13 +202,26 @@ const submitClosing = (): void => {
             </div>
         </form>
 
+        <p
+            v-if="preview.warning"
+            class="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+            role="alert"
+        >
+            {{ preview.warning }}
+        </p>
+
         <p class="text-sm text-muted-foreground">
             {{
-                t('pos::pos.closings.window', {
-                    from: preview.window.starts_at_formatted,
-                    to: preview.window.ends_at_formatted,
-                    timezone: preview.window.timezone,
-                })
+                t(
+                    preview.window.legacy_utc_boundary
+                        ? 'pos::pos.closings.window_legacy'
+                        : 'pos::pos.closings.window',
+                    {
+                        from: preview.window.starts_at_formatted,
+                        to: preview.window.ends_at_formatted,
+                        timezone: preview.window.timezone,
+                    },
+                )
             }}
         </p>
 

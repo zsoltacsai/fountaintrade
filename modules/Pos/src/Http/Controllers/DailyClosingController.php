@@ -185,7 +185,8 @@ final readonly class DailyClosingController
     private function serializePreview(DailyClosingPreview $preview, string $locale): array
     {
         return [
-            'window' => $this->serializeWindow($preview->timezone, $preview->windowStartsAt, $preview->windowEndsAt, false, $locale),
+            'window' => $this->serializeWindow($preview->timezone, $preview->windowStartsAt, $preview->windowEndsAt, $preview->legacyBoundary, $locale),
+            'warning' => $preview->blockedReason === null ? null : $this->closingErrorMessage($preview->blockedReason),
             ...$this->serializeReportData(
                 currency: $preview->currencyCode,
                 salesCount: $preview->salesCount,
@@ -384,6 +385,7 @@ final readonly class DailyClosingController
             'already_closed' => __('pos::pos.errors.already_closed'),
             'unknown_location' => __('pos::pos.errors.unknown_location'),
             'window_overlaps_existing' => __('pos::pos.errors.window_overlaps_existing'),
+            'closing_in_progress' => __('pos::pos.errors.closing_in_progress'),
             default => __('pos::pos.errors.unknown_tenant'),
         };
     }

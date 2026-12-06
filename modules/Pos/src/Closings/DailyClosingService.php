@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Closings;
 
 use Carbon\CarbonImmutable;
+use Closure;
 use FountainTrade\Cash\Contracts\CashBook;
 use FountainTrade\Cash\Contracts\CashDailySummaryData;
 use FountainTrade\Cash\Contracts\CashSessionSummaryData;
@@ -22,7 +23,9 @@ use FountainTrade\Pos\Events\DailyClosingCreated;
 use FountainTrade\Pos\Models\DailyClosing;
 use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Models\SaleReturn;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 final readonly class DailyClosingService
@@ -39,17 +42,21 @@ final readonly class DailyClosingService
     {
         [$tenantId, $currencyCode] = $this->resolveTenant($locationId);
 
+        $blockedReason = null;
+
         if ($from->toDateString() === $to->toDateString()) {
             try {
                 $window = $this->windows->forClosing($tenantId, $from, self::scopeKey($locationId));
-            } catch (InvalidDailyClosing) {
-                $window = $this->windows->forRange($tenantId, $from, $to);
+            } catch (InvalidDailyClosing $exception) {
+                $plain = $this->windows->forRange($tenantId, $from, $to);
+                $window = new ClosingWindow($plain->timezone, $plain->startsAt, $plain->startsAt);
+                $blockedReason = $exception->reason;
             }
         } else {
             $window = $this->windows->forRange($tenantId, $from, $to);
         }
 
-        return $this->report($window, $from, $to, $locationId, $currencyCode);
+        return $this->report($window, $from, $to, $locationId, $currencyCode, $blockedReason);
     }
 
     /**
@@ -81,7 +88,7 @@ final readonly class DailyClosingService
         return $locationId === null ? 'all' : 'loc:'.$locationId;
     }
 
-    private function report(ClosingWindow $window, CarbonImmutable $from, CarbonImmutable $to, ?int $locationId, string $currencyCode): DailyClosingPreview
+    private function report(ClosingWindow $window, CarbonImmutable $from, CarbonImmutable $to, ?int $locationId, string $currencyCode, ?string $blockedReason = null): DailyClosingPreview
     {
         $salesQuery = Sale::query()
             ->with('lines')
@@ -226,7 +233,9 @@ final readonly class DailyClosingService
             );
         }
 
-        $cashDaily = $this->cash->windowSummary($window->startsAt, $window->endsAt, $locationId);
+        $cashSummary = $window->isEmpty()
+            ? $this->emptyCashSummary()
+            : $this->mapCashSummary($this->cash->windowSummary($window->startsAt, $window->endsAt, $locationId));
 
         return new DailyClosingPreview(
             from: $from->startOfDay(),
@@ -246,10 +255,12 @@ final readonly class DailyClosingService
             grossTotal: $salesGrossTotal - $returnsGrossTotal,
             vatBreakdown: $vatBreakdown,
             paymentBreakdown: $paymentBreakdown,
-            cashSummary: $this->mapCashSummary($cashDaily),
+            cashSummary: $cashSummary,
             timezone: $window->timezone,
             windowStartsAt: $window->startsAt,
             windowEndsAt: $window->endsAt,
+            legacyBoundary: $window->legacy,
+            blockedReason: $blockedReason,
         );
     }
 
@@ -266,7 +277,7 @@ final readonly class DailyClosingService
         $connection = DB::connection();
 
         try {
-            $closing = $connection->transaction(function () use (
+            $closing = $this->withScopeLock($tenantId, $scopeKey, fn (): DailyClosing => $connection->transaction(function () use (
                 $connection,
                 $tenantId,
                 $currencyCode,
@@ -373,12 +384,41 @@ final readonly class DailyClosingService
                 )));
 
                 return $closing;
-            });
+            }));
         } catch (UniqueConstraintViolationException) {
             throw InvalidDailyClosing::alreadyClosed();
         }
 
         return $closing->toData();
+    }
+
+    private function emptyCashSummary(): ClosingCashSummary
+    {
+        return new ClosingCashSummary(
+            sessionCount: 0,
+            openSessionCount: 0,
+            closedSessionCount: 0,
+            openingFloatTotal: 0,
+            cashSalesTotal: 0,
+            cashInTotal: 0,
+            cashOutTotal: 0,
+            expectedCashTotal: 0,
+            countedCashTotal: null,
+            differenceTotal: null,
+            sessions: [],
+        );
+    }
+
+    /**
+     * @param  Closure(): DailyClosing  $callback
+     */
+    private function withScopeLock(int $tenantId, string $scopeKey, Closure $callback): DailyClosing
+    {
+        try {
+            return Cache::lock('pos:closing:'.$tenantId.':'.$scopeKey, 30)->block(5, $callback);
+        } catch (LockTimeoutException) {
+            throw InvalidDailyClosing::closingInProgress();
+        }
     }
 
     private function mapCashSummary(CashDailySummaryData $summary): ClosingCashSummary

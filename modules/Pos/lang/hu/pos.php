@@ -184,5 +184,6 @@ return [
         'cash_refund_rejected' => 'A készpénzes visszatérítés kasszamozgása elutasításra került.',
         'already_closed' => 'Erre a napra és körre már létezik napi zárás.',
         'window_overlaps_existing' => 'A zárás ablaka ütközik egy meglévő zárással; zárd előbb a szomszédos napot, vagy ellenőrizd a bérlő időzónáját.',
+        'closing_in_progress' => 'Ugyanerre a körre éppen másik zárás készül; próbáld újra néhány másodperc múlva.',
     ],
 ];

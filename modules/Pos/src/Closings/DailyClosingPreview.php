@@ -37,5 +37,7 @@ final readonly class DailyClosingPreview
         public string $timezone,
         public CarbonImmutable $windowStartsAt,
         public CarbonImmutable $windowEndsAt,
+        public bool $legacyBoundary = false,
+        public ?string $blockedReason = null,
     ) {}
 }

@@ -16,7 +16,9 @@ use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class DailyClosingTimezoneTest extends TestCase
@@ -459,6 +461,166 @@ final class DailyClosingTimezoneTest extends TestCase
             ->assertJsonValidationErrors('date');
 
         $this->assertSame(1, DailyClosing::query()->count());
+    }
+
+    public function test_preview_of_a_blocked_day_is_empty_with_a_warning_and_the_save_is_rejected(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->setTimezone($tenantId, 'Europe/Budapest');
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $this->createSale($tenantId, $locationId, '2026-12-10 12:00:00');
+
+        DailyClosing::forTenant($tenantId, fn () => DailyClosing::query()->create($this->closingAttributes('2026-12-09', 'all', [
+            'timezone' => 'Asia/Tokyo',
+            'window_starts_at' => CarbonImmutable::parse('2026-12-09 15:00:00', 'UTC'),
+            'window_ends_at' => CarbonImmutable::parse('2026-12-11 15:00:00', 'UTC'),
+        ])));
+
+        $response = $this->actingAs($manager)
+            ->getJson(route('pos.closings.index', ['date' => '2026-12-10']))
+            ->assertOk()
+            ->assertJsonPath('preview.sales_count', 0)
+            ->assertJsonPath('preview.gross_total', 0)
+            ->assertJsonPath('preview.cash_summary.session_count', 0)
+            ->assertJsonPath('preview.window.timezone', 'Europe/Budapest');
+
+        $this->assertSame($response->json('preview.window.starts_at'), $response->json('preview.window.ends_at'));
+        $this->assertSame(__('pos::pos.errors.window_overlaps_existing'), $response->json('preview.warning'));
+
+        $this->actingAs($manager)
+            ->postJson(route('pos.closings.store'), ['date' => '2026-12-10'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('date');
+
+        $this->actingAs($manager)
+            ->getJson(route('pos.closings.index', ['date' => '2026-12-12']))
+            ->assertOk()
+            ->assertJsonPath('preview.warning', null);
+    }
+
+    public function test_preview_before_the_last_legacy_closing_carries_the_legacy_boundary_label(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->setTimezone($tenantId, 'Europe/Budapest');
+        $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $this->legacyClosing($tenantId, '2026-12-09');
+
+        $this->actingAs($manager)
+            ->getJson(route('pos.closings.index', ['date' => '2026-12-08']))
+            ->assertOk()
+            ->assertJsonPath('preview.window.legacy_utc_boundary', true)
+            ->assertJsonPath('preview.window.timezone', 'UTC');
+
+        $this->actingAs($manager)
+            ->getJson(route('pos.closings.index', ['date' => '2026-12-09']))
+            ->assertOk()
+            ->assertJsonPath('preview.window.legacy_utc_boundary', true);
+
+        $this->actingAs($manager)
+            ->getJson(route('pos.closings.index', ['date' => '2026-12-10']))
+            ->assertOk()
+            ->assertJsonPath('preview.window.legacy_utc_boundary', false)
+            ->assertJsonPath('preview.window.timezone', 'Europe/Budapest');
+    }
+
+    public function test_the_closing_is_saved_under_a_tenant_and_scope_lock_that_is_released_afterwards(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->setTimezone($tenantId, 'Europe/Budapest');
+        $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $lockName = 'pos:closing:'.$tenantId.':all';
+        $heldWhileSaving = null;
+
+        DailyClosing::creating(function () use ($lockName, &$heldWhileSaving): void {
+            $competitor = Cache::lock($lockName, 1);
+            $heldWhileSaving = ! $competitor->get();
+        });
+
+        try {
+            $this->actingAs($manager)
+                ->postJson(route('pos.closings.store'), ['date' => '2026-12-10'])
+                ->assertCreated();
+        } finally {
+            DailyClosing::flushEventListeners();
+        }
+
+        $this->assertTrue($heldWhileSaving);
+
+        $after = Cache::lock($lockName, 1);
+        $this->assertTrue($after->get());
+        $after->release();
+    }
+
+    public function test_a_closing_that_cannot_get_the_scope_lock_is_rejected_without_saving(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->setTimezone($tenantId, 'Europe/Budapest');
+        $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $holder = Cache::lock('pos:closing:'.$tenantId.':all', 30);
+        $this->assertTrue($holder->get());
+
+        try {
+            $this->actingAs($manager)
+                ->postJson(route('pos.closings.store'), ['date' => '2026-12-10'])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('date');
+        } finally {
+            $holder->release();
+        }
+
+        $this->assertSame(0, DailyClosing::query()->count());
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string, 2: string, 3: string, 4: string, 5: string}>
+     */
+    public static function calendarEdgeProvider(): array
+    {
+        return [
+            'year end budapest' => ['Europe/Budapest', '2026-12-31', '2026-12-30 23:00:00', '2026-12-31 23:00:00', '2027-01-01', '2027-01-01 23:00:00'],
+            'year end bucharest' => ['Europe/Bucharest', '2026-12-31', '2026-12-30 22:00:00', '2026-12-31 22:00:00', '2027-01-01', '2027-01-01 22:00:00'],
+            'leap day budapest' => ['Europe/Budapest', '2028-02-29', '2028-02-28 23:00:00', '2028-02-29 23:00:00', '2028-03-01', '2028-03-01 23:00:00'],
+            'leap day bucharest' => ['Europe/Bucharest', '2028-02-29', '2028-02-28 22:00:00', '2028-02-29 22:00:00', '2028-03-01', '2028-03-01 22:00:00'],
+        ];
+    }
+
+    #[DataProvider('calendarEdgeProvider')]
+    public function test_year_end_and_leap_day_windows_are_contiguous(string $timezone, string $date, string $start, string $boundary, string $nextDate, string $nextEnd): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->setTimezone($tenantId, $timezone);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $before = CarbonImmutable::parse($boundary, 'UTC')->subSecond()->toDateTimeString();
+        $this->createSale($tenantId, $locationId, $start);
+        $this->createSale($tenantId, $locationId, $before);
+        $this->createSale($tenantId, $locationId, $boundary);
+
+        $first = $this->actingAs($manager)
+            ->postJson(route('pos.closings.store'), ['date' => $date])
+            ->assertCreated()
+            ->assertJsonPath('closing.closing_date', $date)
+            ->assertJsonPath('closing.sales_count', 2)
+            ->assertJsonPath('closing.window.timezone', $timezone);
+
+        $second = $this->actingAs($manager)
+            ->postJson(route('pos.closings.store'), ['date' => $nextDate])
+            ->assertCreated()
+            ->assertJsonPath('closing.sales_count', 1);
+
+        $this->assertInstant($start, $first->json('closing.window.starts_at'));
+        $this->assertInstant($boundary, $first->json('closing.window.ends_at'));
+        $this->assertInstant($boundary, $second->json('closing.window.starts_at'));
+        $this->assertInstant($nextEnd, $second->json('closing.window.ends_at'));
     }
 
     private function cashSale(Authenticatable $manager, int $locationId): int
