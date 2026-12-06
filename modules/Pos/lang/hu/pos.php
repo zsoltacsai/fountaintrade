@@ -108,6 +108,8 @@ return [
         'description' => 'Eladások, visszárúk, ÁFA-bontás, fizetési módok és kasszaállapot áttekintése, valamint a napi zárás rögzítése.',
         'detail_title' => 'Napi zárás #:id',
         'created' => 'A(z) :date napi zárás rögzítve.',
+        'window' => 'A zárás ablaka: :from – :to (:timezone).',
+        'window_legacy' => 'A zárás ablaka: :from – :to (:timezone; régi, UTC szerinti napi határ).',
         'filter_from' => 'Kezdő dátum',
         'filter_to' => 'Záró dátum',
         'filter_location' => 'Telephely',
@@ -181,5 +183,7 @@ return [
         'no_open_cash_session' => 'Nincs nyitott kassza ehhez a készpénzes visszatérítéshez.',
         'cash_refund_rejected' => 'A készpénzes visszatérítés kasszamozgása elutasításra került.',
         'already_closed' => 'Erre a napra és körre már létezik napi zárás.',
+        'window_overlaps_existing' => 'A zárás ablaka ütközik egy meglévő zárással; zárd előbb a szomszédos napot, vagy ellenőrizd a bérlő időzónáját.',
+        'closing_in_progress' => 'Ugyanerre a körre éppen másik zárás készül; próbáld újra néhány másodperc múlva.',
     ],
 ];
