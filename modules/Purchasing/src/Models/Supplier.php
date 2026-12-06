@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $tenant_id
  * @property string $name
  * @property string|null $tax_number
+ * @property string|null $tax_number_key
  * @property string|null $email
  * @property string|null $phone
  * @property string|null $country_code
@@ -26,6 +27,7 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable([
     'name',
     'tax_number',
+    'tax_number_key',
     'email',
     'phone',
     'country_code',
