@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Billing\Providers;
 
+use FountainTrade\Billing\Console\RunLifecycle;
 use FountainTrade\Billing\Console\SeedPriceList;
 use FountainTrade\Billing\Contracts\CouponRedemption;
 use FountainTrade\Billing\Contracts\PublicPriceCatalog;
@@ -11,21 +12,31 @@ use FountainTrade\Billing\Contracts\SubscriptionAdministration;
 use FountainTrade\Billing\Contracts\SubscriptionSummary;
 use FountainTrade\Billing\Coupons\CouponRedeemer;
 use FountainTrade\Billing\Events\BillingAuditEvent;
+use FountainTrade\Billing\Events\SubscriptionLifecycleEvent;
+use FountainTrade\Billing\Lifecycle\BannerData;
 use FountainTrade\Billing\Listeners\RecordBillingAudit;
+use FountainTrade\Billing\Listeners\SendLifecycleNotice;
+use FountainTrade\Billing\Listeners\StartTrialOnTenantCreated;
 use FountainTrade\Billing\Prices\EloquentPublicPriceCatalog;
 use FountainTrade\Billing\Subscriptions\EloquentSubscriptionSummary;
 use FountainTrade\Billing\Subscriptions\SubscriptionManager;
+use FountainTrade\Core\Events\TenantCreated;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Inertia\Inertia;
 
 final class BillingServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/billing.php', 'billing');
+
+        $this->app->scoped(SubscriptionManager::class);
         $this->app->scoped(SubscriptionAdministration::class, SubscriptionManager::class);
         $this->app->scoped(SubscriptionSummary::class, EloquentSubscriptionSummary::class);
         $this->app->scoped(PublicPriceCatalog::class, EloquentPublicPriceCatalog::class);
@@ -41,6 +52,14 @@ final class BillingServiceProvider extends ServiceProvider
         $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'billing');
 
         Event::listen(BillingAuditEvent::class, RecordBillingAudit::class);
+        Event::listen(SubscriptionLifecycleEvent::class, SendLifecycleNotice::class);
+        Event::listen(TenantCreated::class, StartTrialOnTenantCreated::class);
+
+        Inertia::share('billing_banner', static fn (): ?array => app(BannerData::class)->current());
+
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            $schedule->command(RunLifecycle::NAME)->hourly()->withoutOverlapping()->whenFeatureActive('billing.subscriptions');
+        });
 
         RateLimiter::for('billing-coupons', static fn (Request $request): array => [
             Limit::perMinute(5)->by('user:'.($request->user()?->getAuthIdentifier() ?? 'guest').'|'.$request->ip()),
@@ -48,7 +67,7 @@ final class BillingServiceProvider extends ServiceProvider
         ]);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SeedPriceList::class]);
+            $this->commands([SeedPriceList::class, RunLifecycle::class]);
         }
     }
 

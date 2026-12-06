@@ -2,6 +2,7 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
+import { useBillingLabels } from '@/composables/useBillingLabels';
 import { useI18n } from '@/composables/useI18n';
 
 type SubscriptionView = {
@@ -11,6 +12,9 @@ type SubscriptionView = {
     plan_name_en: string;
     comped_until: string | null;
     canceled_at: string | null;
+    trial_ends_at: string | null;
+    grace_ends_at: string | null;
+    read_only_since: string | null;
 };
 
 const props = defineProps<{
@@ -28,6 +32,7 @@ function redeem(): void {
 }
 
 const { t, locale, formatDate } = useI18n();
+const { statusLabel, modeLabel } = useBillingLabels();
 
 const planName = computed(() =>
     props.subscription === null
@@ -74,11 +79,7 @@ const planName = computed(() =>
                     </dt>
                     <dd>
                         <span class="rounded-full border px-2 py-0.5 text-xs">
-                            {{
-                                subscription.status === 'active'
-                                    ? t('billing::billing.status.active')
-                                    : t('billing::billing.status.canceled')
-                            }}
+                            {{ statusLabel(subscription.status) }}
                         </span>
                     </dd>
                 </div>
@@ -86,13 +87,31 @@ const planName = computed(() =>
                     <dt class="text-muted-foreground">
                         {{ t('billing::billing.overview.mode') }}
                     </dt>
-                    <dd>{{ t('billing::billing.mode.comped') }}</dd>
+                    <dd>{{ modeLabel(subscription.billing_mode) }}</dd>
                 </div>
                 <div v-if="subscription.comped_until !== null">
                     <dt class="text-muted-foreground">
                         {{ t('billing::billing.overview.comped_until') }}
                     </dt>
                     <dd>{{ formatDate(subscription.comped_until) }}</dd>
+                </div>
+                <div v-if="subscription.trial_ends_at !== null">
+                    <dt class="text-muted-foreground">
+                        {{ t('billing::billing.overview.trial_ends_at') }}
+                    </dt>
+                    <dd>{{ formatDate(subscription.trial_ends_at) }}</dd>
+                </div>
+                <div v-if="subscription.grace_ends_at !== null">
+                    <dt class="text-muted-foreground">
+                        {{ t('billing::billing.overview.grace_ends_at') }}
+                    </dt>
+                    <dd>{{ formatDate(subscription.grace_ends_at) }}</dd>
+                </div>
+                <div v-if="subscription.read_only_since !== null">
+                    <dt class="text-muted-foreground">
+                        {{ t('billing::billing.overview.read_only_since') }}
+                    </dt>
+                    <dd>{{ formatDate(subscription.read_only_since) }}</dd>
                 </div>
                 <div v-if="subscription.canceled_at !== null">
                     <dt class="text-muted-foreground">

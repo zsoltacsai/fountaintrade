@@ -11,10 +11,13 @@ final class ExpectedEntitlements
 {
     public function for(?SubscriptionData $subscription): ?EntitlementState
     {
-        if (! $subscription instanceof SubscriptionData || $subscription->status !== SubscriptionStatus::Active) {
+        if (! $subscription instanceof SubscriptionData) {
             return null;
         }
 
-        return EntitlementState::of($subscription->planSlug, []);
+        return match ($subscription->status) {
+            SubscriptionStatus::Active, SubscriptionStatus::Trialing, SubscriptionStatus::PastDue => EntitlementState::of($subscription->planSlug, []),
+            SubscriptionStatus::Suspended, SubscriptionStatus::Canceled => null,
+        };
     }
 }

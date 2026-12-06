@@ -7,10 +7,15 @@ return [
     'status' => [
         'active' => 'Aktív',
         'canceled' => 'Lemondva',
+        'trialing' => 'Próbaidőszak',
+        'past_due' => 'Fizetés késik',
+        'suspended' => 'Felfüggesztve (csak olvasható)',
         'none' => 'Nincs előfizetés',
     ],
     'mode' => [
         'comped' => 'Ingyenes hozzárendelés',
+        'trial' => 'Próbaidőszak',
+        'paid' => 'Fizetős',
     ],
     'overview' => [
         'title' => 'Előfizetés',
@@ -22,6 +27,16 @@ return [
         'mode' => 'Számlázás',
         'comped_until' => 'Ingyenes eddig',
         'canceled_at' => 'Lemondva ekkor',
+        'trial_ends_at' => 'A próbaidőszak vége',
+        'grace_ends_at' => 'A türelmi idő vége',
+        'read_only_since' => 'Csak olvasható ekkortól',
+    ],
+    'banner' => [
+        'trial' => 'A próbaidőszak :date napján ér véget. Válassz csomagot a teljes hozzáférés megtartásához.',
+        'grace' => 'Nem sikerült a fizetés. A teljes hozzáférés :date napján megszűnik, ha addig nem érkezik meg.',
+        'read_only' => 'A munkaterület csak olvasható. Az adataidat olvashatod és exportálhatod.',
+        'comped' => 'Az ingyenes csomag :date napján lejár.',
+        'action' => 'Számlázás megnyitása',
     ],
     'admin' => [
         'nav' => 'Előfizetések',
@@ -51,13 +66,31 @@ return [
         ],
         'cancel' => [
             'title' => 'Előfizetés lemondása',
-            'description' => 'Az előfizetés azonnal megszűnik. A munkaterület a csomagját megtartja, amíg a csak olvasható mód be nem kerül.',
+            'description' => 'Az előfizetés azonnal megszűnik. A munkaterület csak olvasható lesz, amint a hozzáférés-érvényesítés be van kapcsolva.',
             'submit' => 'Előfizetés lemondása',
+        ],
+        'suspend' => [
+            'title' => 'Előfizetés felfüggesztése',
+            'description' => 'A munkaterület csak olvasható módba kerül. Az adatokat továbbra is lehet olvasni és exportálni.',
+            'submit' => 'Felfüggesztés',
+        ],
+        'reactivate' => [
+            'title' => 'Előfizetés visszaaktiválása',
+            'description' => 'Visszaállítja a teljes hozzáférést. A próbaidőszak vagy a lejárt ingyenes időszak nem aktiválható vissza: rendelj hozzá csomagot.',
+            'submit' => 'Visszaaktiválás',
         ],
         'timeline' => [
             'title' => 'Előzmények',
             'granted' => 'Csomag hozzárendelve',
             'canceled' => 'Előfizetés lemondva',
+            'trial_started' => 'Próbaidőszak elindult',
+            'trial_expired' => 'Próbaidőszak lejárt',
+            'payment_failed' => 'Sikertelen fizetés',
+            'payment_succeeded' => 'Fizetés megérkezett',
+            'grace_expired' => 'Türelmi idő lejárt',
+            'comped_expired' => 'Ingyenes időszak lejárt',
+            'suspended' => 'Előfizetés felfüggesztve',
+            'reactivated' => 'Előfizetés visszaaktiválva',
             'empty' => 'Még nincs rögzített esemény.',
         ],
         'errors' => [

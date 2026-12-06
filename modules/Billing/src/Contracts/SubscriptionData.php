@@ -16,5 +16,8 @@ final readonly class SubscriptionData
         public string $planSlug,
         public ?CarbonImmutable $compedUntil,
         public ?CarbonImmutable $canceledAt,
+        public ?CarbonImmutable $trialEndsAt = null,
+        public ?CarbonImmutable $graceEndsAt = null,
+        public ?CarbonImmutable $readOnlySince = null,
     ) {}
 }

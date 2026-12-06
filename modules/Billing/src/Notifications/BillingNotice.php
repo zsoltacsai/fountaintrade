@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Billing\Notifications;
+
+use Illuminate\Notifications\Notification;
+
+final class BillingNotice extends Notification
+{
+    /**
+     * @var array<string, array{0: string, 1: string}>
+     */
+    private const array KEYS = [
+        'trial_started' => ['billing::notifications.trial_started.title', 'billing::notifications.trial_started.body'],
+        'trial_ending' => ['billing::notifications.trial_ending.title', 'billing::notifications.trial_ending.body'],
+        'trial_expired' => ['billing::notifications.trial_expired.title', 'billing::notifications.trial_expired.body'],
+        'comped_ending' => ['billing::notifications.comped_ending.title', 'billing::notifications.comped_ending.body'],
+        'comped_expired' => ['billing::notifications.comped_expired.title', 'billing::notifications.comped_expired.body'],
+        'grace_started' => ['billing::notifications.grace_started.title', 'billing::notifications.grace_started.body'],
+        'grace_reminder' => ['billing::notifications.grace_reminder.title', 'billing::notifications.grace_reminder.body'],
+        'grace_expired' => ['billing::notifications.grace_expired.title', 'billing::notifications.grace_expired.body'],
+        'suspended' => ['billing::notifications.suspended.title', 'billing::notifications.suspended.body'],
+        'reactivated' => ['billing::notifications.reactivated.title', 'billing::notifications.reactivated.body'],
+        'payment_recovered' => ['billing::notifications.payment_recovered.title', 'billing::notifications.payment_recovered.body'],
+    ];
+
+    /**
+     * @param  array<string, string>  $replace
+     */
+    public function __construct(
+        private readonly string $kind,
+        private readonly array $replace = [],
+    ) {}
+
+    /**
+     * @return list<string>
+     */
+    public function via(object $notifiable): array
+    {
+        return ['database'];
+    }
+
+    /**
+     * @return array{title: string, body: string, kind: string, url: string}
+     */
+    public function toArray(object $notifiable): array
+    {
+        [$title, $body] = self::KEYS[$this->kind];
+
+        return [
+            'title' => __($title, $this->replace),
+            'body' => __($body, $this->replace),
+            'kind' => $this->kind,
+            'url' => '/app/billing',
+        ];
+    }
+}

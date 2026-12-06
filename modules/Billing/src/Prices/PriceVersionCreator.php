@@ -11,6 +11,8 @@ use FountainTrade\Billing\Models\Price;
 use FountainTrade\Core\Contracts\Money\Money;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Throwable;
 
 final readonly class PriceVersionCreator
 {
@@ -25,7 +27,7 @@ final readonly class PriceVersionCreator
      */
     public function createDraft(array $matrix, int $actorId, string $reason): int
     {
-        $version = $this->database->transaction(function () use ($matrix): int {
+        $version = retry(3, fn (): int => $this->database->transaction(function () use ($matrix): int {
             $version = $this->prices->latestVersion() + 1;
 
             foreach ($matrix as $itemKey => $currencies) {
@@ -47,7 +49,7 @@ final readonly class PriceVersionCreator
             }
 
             return $version;
-        });
+        }), 0, static fn (Throwable $exception): bool => $exception instanceof UniqueConstraintViolationException);
 
         $this->events->dispatch(new PriceVersionCreated(
             priceVersion: $version,

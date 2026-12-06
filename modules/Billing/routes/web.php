@@ -52,4 +52,14 @@ Route::middleware(['web', 'feature:billing.subscriptions', 'auth', 'verified', '
             ->whereNumber('tenant')
             ->middleware('throttle:api')
             ->name('cancel');
+        Route::middleware('feature:billing.enforcement')->group(function (): void {
+            Route::post('tenants/{tenant}/suspend', [SubscriptionController::class, 'suspend'])
+                ->whereNumber('tenant')
+                ->middleware('throttle:api')
+                ->name('suspend');
+            Route::post('tenants/{tenant}/reactivate', [SubscriptionController::class, 'reactivate'])
+                ->whereNumber('tenant')
+                ->middleware('throttle:api')
+                ->name('reactivate');
+        });
     });

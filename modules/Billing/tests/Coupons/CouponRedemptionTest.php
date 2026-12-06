@@ -144,6 +144,26 @@ final class CouponRedemptionTest extends TestCase
         $this->assertTrue($this->redeemer()->check($second, $two));
     }
 
+    public function test_two_codes_of_one_coupon_cannot_both_be_redeemed_by_the_same_tenant(): void
+    {
+        $tenantId = $this->createTenant();
+        $issued = $this->app->make(CouponIssuer::class)->issue('Batch', 'friend', null, null, null, null, 2, 1, 'Test');
+        [$one, $two] = $issued['codes'];
+
+        $this->redeemer()->redeem($tenantId, $one, 1);
+
+        try {
+            $this->redeemer()->redeem($tenantId, $two, 1);
+            $this->fail('The second code must be rejected.');
+        } catch (CouponRejected $exception) {
+            $this->assertSame('The code cannot be redeemed.', $exception->getMessage());
+        }
+
+        $this->assertSame(1, CouponRedemptionModel::withoutTenantScope()->where('tenant_id', $tenantId)->count());
+        $this->assertSame(1, CouponCodeModel::query()->whereNull('redeemed_at')->count());
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'billing.coupon.redemption_rejected')->count());
+    }
+
     public function test_a_failed_grant_gives_the_code_back(): void
     {
         $tenantId = $this->createTenant();

@@ -11,6 +11,7 @@ use FountainTrade\Billing\Contracts\SubscriptionSummary;
 use FountainTrade\Billing\Contracts\SubscriptionTenantNotFound;
 use FountainTrade\Billing\Http\Requests\CancelSubscriptionRequest;
 use FountainTrade\Billing\Http\Requests\GrantCompedSubscriptionRequest;
+use FountainTrade\Billing\Http\Requests\ReasonRequest;
 use FountainTrade\Billing\Models\SubscriptionEvent;
 use FountainTrade\Billing\Subscriptions\EntitlementDrift;
 use FountainTrade\Billing\Subscriptions\EntitlementDriftReport;
@@ -18,6 +19,7 @@ use FountainTrade\Billing\Subscriptions\PlatformBillingQueries;
 use FountainTrade\Core\Contracts\Entitlements\PlanData;
 use FountainTrade\Core\Contracts\Entitlements\PlanNotFound;
 use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Tenancy\TenantSummary;
 use Illuminate\Http\RedirectResponse;
@@ -35,6 +37,7 @@ final readonly class SubscriptionController
         private PlatformBillingQueries $queries,
         private EntitlementDrift $drift,
         private PlanRepository $plans,
+        private FeatureFlags $features,
     ) {}
 
     public function index(Request $request): Response
@@ -64,6 +67,7 @@ final readonly class SubscriptionController
                 'next_page_url' => $page->nextUrl,
             ],
             'filters' => ['search' => $search],
+            'coupons_enabled' => $this->features->active('billing.coupons'),
         ]);
     }
 
@@ -75,6 +79,7 @@ final readonly class SubscriptionController
         $drift = $this->drift->check($subscription, $detail->summary->planSlug, $detail->addons);
 
         return Inertia::render('admin/billing/Show', [
+            'enforcement' => $this->features->active('billing.enforcement'),
             'tenant' => [
                 'id' => $detail->summary->id,
                 'name' => $detail->summary->name,
@@ -147,13 +152,39 @@ final readonly class SubscriptionController
         return back()->with('status', 'billing-subscription-canceled');
     }
 
+    public function suspend(ReasonRequest $request, string $tenant): RedirectResponse
+    {
+        try {
+            $this->administration->suspend((int) $tenant, $this->actorId($request), (string) $request->validated('reason'));
+        } catch (SubscriptionTenantNotFound) {
+            throw new NotFoundHttpException;
+        } catch (InvalidSubscriptionTransition) {
+            return back()->withErrors(['subscription' => __('billing::billing.admin.errors.invalid_transition')]);
+        }
+
+        return back()->with('status', 'billing-subscription-suspended');
+    }
+
+    public function reactivate(ReasonRequest $request, string $tenant): RedirectResponse
+    {
+        try {
+            $this->administration->reactivate((int) $tenant, $this->actorId($request), (string) $request->validated('reason'));
+        } catch (SubscriptionTenantNotFound) {
+            throw new NotFoundHttpException;
+        } catch (InvalidSubscriptionTransition) {
+            return back()->withErrors(['subscription' => __('billing::billing.admin.errors.invalid_transition')]);
+        }
+
+        return back()->with('status', 'billing-subscription-reactivated');
+    }
+
     private function actorId(Request $request): int
     {
         return (int) $request->user()?->getAuthIdentifier();
     }
 
     /**
-     * @return array{public_id: string, status: string, billing_mode: string, plan: string, comped_until: string|null, canceled_at: string|null}
+     * @return array{public_id: string, status: string, billing_mode: string, plan: string, comped_until: string|null, canceled_at: string|null, trial_ends_at: string|null, grace_ends_at: string|null, read_only_since: string|null}
      */
     private static function subscription(SubscriptionData $subscription): array
     {
@@ -164,6 +195,9 @@ final readonly class SubscriptionController
             'plan' => $subscription->planSlug,
             'comped_until' => $subscription->compedUntil?->toIso8601String(),
             'canceled_at' => $subscription->canceledAt?->toIso8601String(),
+            'trial_ends_at' => $subscription->trialEndsAt?->toIso8601String(),
+            'grace_ends_at' => $subscription->graceEndsAt?->toIso8601String(),
+            'read_only_since' => $subscription->readOnlySince?->toIso8601String(),
         ];
     }
 }

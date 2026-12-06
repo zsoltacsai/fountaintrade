@@ -19,6 +19,7 @@ use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Throwable;
 
 final readonly class CouponRedeemer implements CouponRedemptionContract
@@ -139,13 +140,27 @@ final readonly class CouponRedeemer implements CouponRedemptionContract
                 return $problem ?? 'unknown';
             }
 
-            $model->forceFill(['redeemed_at' => now()])->save();
+            $redemption = $this->tenants->runAs($tenantId, function () use ($model): ?CouponRedemptionModel {
+                if (CouponRedemptionModel::query()->where('coupon_id', $model->coupon_id)->exists()) {
+                    return null;
+                }
 
-            $redemption = $this->tenants->runAs($tenantId, fn (): CouponRedemptionModel => CouponRedemptionModel::query()->create([
-                'coupon_id' => $model->coupon_id,
-                'code_id' => $model->id,
-                'redeemed_at' => now(),
-            ]));
+                try {
+                    return $this->database->transaction(static fn (): CouponRedemptionModel => CouponRedemptionModel::query()->create([
+                        'coupon_id' => $model->coupon_id,
+                        'code_id' => $model->id,
+                        'redeemed_at' => now(),
+                    ]));
+                } catch (UniqueConstraintViolationException) {
+                    return null;
+                }
+            });
+
+            if (! $redemption instanceof CouponRedemptionModel) {
+                return 'tenant_already_redeemed';
+            }
+
+            $model->forceFill(['redeemed_at' => now()])->save();
 
             return [$model->coupon, $model, $redemption];
         });

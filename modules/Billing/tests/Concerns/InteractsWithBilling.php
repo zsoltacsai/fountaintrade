@@ -6,14 +6,18 @@ namespace FountainTrade\Billing\Tests\Concerns;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use FountainTrade\Billing\Contracts\BillingMode;
 use FountainTrade\Billing\Contracts\SubscriptionAdministration;
+use FountainTrade\Billing\Contracts\SubscriptionStatus;
 use FountainTrade\Billing\Coupons\CouponIssuer;
 use FountainTrade\Billing\Coupons\FriendRegistrationSwitch;
+use FountainTrade\Billing\Models\Subscription;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 trait InteractsWithBilling
 {
@@ -37,6 +41,38 @@ trait InteractsWithBilling
         $issued = $this->app->make(CouponIssuer::class)->issue('Test batch', $plan, $months, $expiresAt, null, $countries, 1, 1, 'Test');
 
         return $issued['codes'][0];
+    }
+
+    protected function createProfile(int $tenantId, ?string $taxNumber, string $contactEmail): void
+    {
+        DB::table('core_tenant_profiles')->insert([
+            'tenant_id' => $tenantId,
+            'company_type' => 'kft',
+            'legal_name' => 'Test Kft.',
+            'tax_number' => $taxNumber,
+            'vat_status' => 'vat_registered',
+            'headquarters_country' => 'HU',
+            'headquarters_postal_code' => '1051',
+            'headquarters_city' => 'Budapest',
+            'headquarters_street_name' => 'Fő',
+            'contact_name' => 'Owner',
+            'contact_email' => $contactEmail,
+            'invoice_notification_email' => $contactEmail,
+            'timezone' => 'Europe/Budapest',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    protected function createSubscription(int $tenantId, SubscriptionStatus $status, BillingMode $mode, string $plan = 'start', ?CarbonImmutable $compedUntil = null): Subscription
+    {
+        return $this->app->make(ManagesTenantContext::class)->runAs($tenantId, fn (): Subscription => Subscription::query()->create([
+            'public_id' => strtolower((string) Str::ulid()),
+            'status' => $status,
+            'billing_mode' => $mode,
+            'plan_slug' => $plan,
+            'comped_until' => $compedUntil,
+        ]));
     }
 
     protected function seedPrices(): void
