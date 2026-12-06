@@ -109,7 +109,7 @@ final readonly class ImportController
         $manage = Gate::allows('import.run') && $this->canManage($target, $this->user($request));
 
         $data = [
-            'run' => [...$this->summary($run), 'mapping' => $run->mapping, 'options' => $run->options, 'encoding' => $run->encoding, 'delimiter' => $run->delimiter, 'header_row' => $run->header_row, 'file_issues' => $run->file_issues, 'validated' => $run->validated_hash !== null && $run->validated_hash === $run->mapping_hash],
+            'run' => [...$this->summary($run), 'mapping' => $run->mapping, 'options' => $run->options, 'encoding' => $run->encoding, 'delimiter' => $run->delimiter, 'format' => $run->format, 'sheet' => $run->sheet, 'sheets' => $run->sheets, 'header_row' => $run->header_row, 'file_issues' => $run->file_issues, 'validated' => $run->validated_hash !== null && $run->validated_hash === $run->mapping_hash],
             'previous_run' => $this->previousRun($run),
             'fields' => array_map(fn (ImportField $field): array => ['key' => $field->key, 'label' => __($field->labelKey), 'required' => $field->required, 'is_key' => $field->isKey], $target->fields()),
             'target_options' => array_map(fn (ImportOption $option): array => [
@@ -126,9 +126,11 @@ final readonly class ImportController
         if ($manage && $run->status->isEditable() && $run->hasFile()) {
             $delimiter = self::DELIMITERS[(string) $request->query('delimiter')] ?? null;
             $headerRow = $request->query('header_row');
-            $preview = $this->previews->read($run, is_string($request->query('encoding')) ? $request->query('encoding') : null, $delimiter, is_numeric($headerRow) ? (int) $headerRow : null);
+            $sheet = $request->query('sheet');
+            $preview = $this->previews->read($run, is_string($request->query('encoding')) ? $request->query('encoding') : null, $delimiter, is_numeric($headerRow) ? (int) $headerRow : null, is_string($sheet) ? $sheet : null);
             $data['preview'] = $preview;
-            $data['suggested_mapping'] = $run->mapping ?? $this->mapper->suggest($target->fields(), $preview['headers']);
+            $sheetChanged = $preview['sheet'] !== $run->sheet;
+            $data['suggested_mapping'] = ($sheetChanged ? null : $run->mapping) ?? $this->mapper->suggest($target->fields(), $preview['headers']);
         }
 
         if ($request->wantsJson() && ! $request->inertia()) {
@@ -144,8 +146,9 @@ final readonly class ImportController
 
         $delimiter = self::DELIMITERS[(string) $request->input('delimiter', 'semicolon')] ?? ';';
         $headerRow = (int) $request->input('header_row', $run->header_row);
-        $encoding = (string) ($request->input('encoding') ?: ($run->encoding ?? 'UTF-8'));
-        $preview = $this->previews->read($run, $encoding, $delimiter, $headerRow);
+        $encoding = $run->format === 'csv' ? (string) ($request->input('encoding') ?: ($run->encoding ?? 'UTF-8')) : null;
+        $sheet = is_string($request->input('sheet')) && $request->input('sheet') !== '' ? (string) $request->input('sheet') : null;
+        $preview = $this->previews->read($run, $encoding, $delimiter, $headerRow, $sheet);
 
         try {
             if ($preview['error'] !== null) {
@@ -157,7 +160,7 @@ final readonly class ImportController
             /** @var array<string, mixed> $options */
             $options = (array) $request->input('options', []);
 
-            $this->workflow->saveMapping($run, $target, $mapping, $options, $encoding, $delimiter, $headerRow, $preview['columns']);
+            $this->workflow->saveMapping($run, $target, $mapping, $options, $encoding, $delimiter, $headerRow, $preview['columns'], $preview['sheet']);
         } catch (ImportRunException $exception) {
             throw $this->invalid($exception, 'mapping');
         }

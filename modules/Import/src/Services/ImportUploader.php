@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Import\Models\ImportRun;
 use FountainTrade\Import\Reading\CsvFile;
 use FountainTrade\Import\Reading\FileSniffer;
+use FountainTrade\Import\Reading\SpreadsheetFile;
 use FountainTrade\Import\Support\ImportRunException;
 use FountainTrade\Import\Support\ImportStatus;
 use Illuminate\Filesystem\FilesystemManager;
@@ -36,12 +37,21 @@ final readonly class ImportUploader
             throw new ImportRunException('file_empty');
         }
 
-        $this->assertFormat($path, $extension);
+        $format = $this->assertFormat($path, $extension);
 
-        [$encoding, $delimiter] = $this->detect($path);
+        $sheet = null;
+        $sheets = null;
+
+        if ($format === 'csv') {
+            [$encoding, $delimiter] = $this->detect($path);
+        } else {
+            [$encoding, $delimiter] = [null, null];
+            [$sheet, $sheets] = $this->inspect($path, $format);
+        }
+
         $options = $this->defaultOptions($target);
 
-        $run = DB::transaction(function () use ($file, $path, $size, $user, $target, $encoding, $delimiter, $options): ImportRun {
+        $run = DB::transaction(function () use ($file, $path, $size, $user, $target, $format, $encoding, $delimiter, $sheet, $sheets, $options): ImportRun {
             $run = ImportRun::query()->create([
                 'target' => $target->key(),
                 'status' => ImportStatus::Uploaded,
@@ -50,9 +60,11 @@ final readonly class ImportUploader
                 'original_name' => $this->displayName($file->getClientOriginalName()),
                 'source_size' => $size,
                 'source_sha256' => (string) hash_file('sha256', $path),
-                'format' => 'csv',
+                'format' => $format,
                 'encoding' => $encoding,
                 'delimiter' => $delimiter,
+                'sheet' => $sheet,
+                'sheets' => $sheets,
                 'header_row' => 1,
                 'options' => $options,
                 'file_expires_at' => now()->addHours((int) config('import.upload_retention_hours', 24)),
@@ -61,7 +73,7 @@ final readonly class ImportUploader
             $stored = $this->storage->disk($this->disk())->putFileAs(
                 'tenants/'.$run->tenant_id.'/imports/'.$run->id,
                 $file,
-                'source.csv',
+                'source.'.$format,
             );
 
             if (! is_string($stored)) {
@@ -102,7 +114,7 @@ final readonly class ImportUploader
         return $options;
     }
 
-    private function assertFormat(string $path, string $extension): void
+    private function assertFormat(string $path, string $extension): string
     {
         $kind = FileSniffer::sniff($path);
 
@@ -110,21 +122,55 @@ final readonly class ImportUploader
             throw new ImportRunException('file_empty');
         }
 
-        if (! in_array($extension, ['csv', 'xlsx', 'xls', 'xlsm', 'xlsb'], true)) {
+        if ($extension === 'xlsm') {
+            throw new ImportRunException('macro_enabled');
+        }
+
+        if (! in_array($extension, ['csv', 'xlsx', 'xls'], true)) {
             throw new ImportRunException('unsupported_format');
         }
 
-        if ($extension === 'csv' && $kind !== FileSniffer::TEXT) {
+        if ($extension === 'csv') {
+            if ($kind !== FileSniffer::TEXT) {
+                throw new ImportRunException('format_mismatch');
+            }
+
+            return 'csv';
+        }
+
+        if (! in_array($kind, [FileSniffer::ZIP, FileSniffer::OLE], true)) {
             throw new ImportRunException('format_mismatch');
         }
 
-        if ($extension !== 'csv' && ! in_array($kind, [FileSniffer::ZIP, FileSniffer::OLE], true)) {
+        $workbook = FileSniffer::workbook($path);
+
+        if ($workbook === FileSniffer::WORKBOOK_ENCRYPTED) {
+            throw new ImportRunException('encrypted_file');
+        }
+
+        if ($workbook === FileSniffer::WORKBOOK_MACRO) {
+            throw new ImportRunException('macro_enabled');
+        }
+
+        if ($workbook !== $extension) {
             throw new ImportRunException('format_mismatch');
         }
 
-        if ($extension !== 'csv') {
-            throw new ImportRunException('unsupported_format');
-        }
+        return $extension;
+    }
+
+    /**
+     * @return array{0: string, 1: list<array{name: string, rows: int, columns: int}>}
+     */
+    private function inspect(string $path, string $format): array
+    {
+        $file = SpreadsheetFile::ofPath($path, $format);
+
+        $file->guard();
+        $sheet = $file->defaultSheet();
+        $file->select($sheet)->assertWithinLimits();
+
+        return [(string) $sheet, $file->selectableSheets()];
     }
 
     /**

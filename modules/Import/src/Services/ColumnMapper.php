@@ -93,11 +93,17 @@ final class ColumnMapper
      * @param  array<string, int>  $mapping
      * @param  array<string, string>  $options
      */
-    public function hash(array $mapping, array $options, string $encoding, string $delimiter, int $headerRow): string
+    public function hash(array $mapping, array $options, ?string $encoding, ?string $delimiter, int $headerRow, ?string $sheet = null): string
     {
         ksort($mapping);
         ksort($options);
 
-        return hash('sha256', (string) json_encode([$mapping, $options, $encoding, $delimiter, $headerRow], JSON_THROW_ON_ERROR));
+        $parts = [$mapping, $options, $encoding, $delimiter, $headerRow];
+
+        if ($sheet !== null) {
+            $parts[] = $sheet;
+        }
+
+        return hash('sha256', (string) json_encode($parts, JSON_THROW_ON_ERROR));
     }
 }

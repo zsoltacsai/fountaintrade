@@ -26,6 +26,8 @@ use Illuminate\Support\Carbon;
  * @property string $format
  * @property string|null $encoding
  * @property string|null $delimiter
+ * @property string|null $sheet
+ * @property list<array{name: string, rows: int, columns: int}>|null $sheets
  * @property int $header_row
  * @property array<string, int>|null $mapping
  * @property string|null $mapping_hash
@@ -52,7 +54,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'target', 'status', 'phase', 'created_by', 'locale', 'original_name', 'source_path', 'source_size', 'source_sha256',
-    'format', 'encoding', 'delimiter', 'header_row', 'mapping', 'mapping_hash', 'validated_hash', 'options', 'file_issues',
+    'format', 'encoding', 'delimiter', 'sheet', 'sheets', 'header_row', 'mapping', 'mapping_hash', 'validated_hash', 'options', 'file_issues',
     'rows_total', 'current_row', 'rows_created', 'rows_updated', 'rows_unchanged', 'rows_skipped', 'rows_failed',
     'rows_warning', 'failure_code', 'cancel_requested_at', 'heartbeat_at', 'started_at', 'finished_at',
     'file_expires_at', 'file_deleted_at',
@@ -74,6 +76,7 @@ final class ImportRun extends Model
             'mapping' => 'array',
             'options' => 'array',
             'file_issues' => 'array',
+            'sheets' => 'array',
             'cancel_requested_at' => 'datetime',
             'heartbeat_at' => 'datetime',
             'started_at' => 'datetime',

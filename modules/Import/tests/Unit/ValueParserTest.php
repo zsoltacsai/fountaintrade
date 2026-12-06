@@ -44,6 +44,32 @@ final class ValueParserTest extends TestCase
         $this->assertSame($expected, $parsed->value);
     }
 
+    /**
+     * @return iterable<string, array{ImportFieldType, string, bool, bool, string|int|bool|null}>
+     */
+    public static function numericCells(): iterable
+    {
+        yield 'decimal dot with three digits stays a fraction' => [ImportFieldType::Decimal, '1.234', false, true, '1.234'];
+        yield 'decimal integer cell' => [ImportFieldType::Decimal, '5997412751154', false, true, '5997412751154'];
+        yield 'decimal rejects separators in a numeric cell' => [ImportFieldType::Decimal, '1,234', false, false, null];
+        yield 'date serial 1900 system' => [ImportFieldType::Date, '45000', false, true, '2023-03-15'];
+        yield 'date serial with time part' => [ImportFieldType::Date, '45000.75', false, true, '2023-03-15'];
+        yield 'date serial 1904 system' => [ImportFieldType::Date, '43538', true, true, '2023-03-15'];
+        yield 'date serial out of range' => [ImportFieldType::Date, '2', false, false, null];
+        yield 'date serial rejects fraction text' => [ImportFieldType::Date, '12,5', false, false, null];
+        yield 'integer from a float cell' => [ImportFieldType::Integer, '12', false, true, 12];
+        yield 'integer rejects a fraction' => [ImportFieldType::Integer, '12.5', false, false, null];
+    }
+
+    #[DataProvider('numericCells')]
+    public function test_numeric_workbook_cells_are_parsed_without_text_heuristics(ImportFieldType $type, string $raw, bool $date1904, bool $valid, string|int|bool|null $expected): void
+    {
+        $parsed = (new ValueParser)->parse(new ImportField('f', 'label', $type), $raw, true, $date1904);
+
+        $this->assertSame($valid, $parsed->valid);
+        $this->assertSame($expected, $parsed->value);
+    }
+
     public function test_enum_values_match_by_normalized_value_and_alias(): void
     {
         $field = new ImportField(
