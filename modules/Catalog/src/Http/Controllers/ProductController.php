@@ -6,46 +6,60 @@ namespace FountainTrade\Catalog\Http\Controllers;
 
 use App\Models\User;
 use FountainTrade\Catalog\Contracts\ProductType;
+use FountainTrade\Catalog\Contracts\ProductUnit;
 use FountainTrade\Catalog\Http\Requests\StoreProductRequest;
 use FountainTrade\Catalog\Http\Requests\UpdateProductRequest;
 use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Models\ProductCategory;
+use FountainTrade\Catalog\Services\ProductAttributeChecks;
+use FountainTrade\Catalog\Services\ProductBarcodeConflict;
 use FountainTrade\Catalog\Services\ProductDeletion;
+use FountainTrade\Catalog\Services\ProductPricing;
 use FountainTrade\Catalog\Services\ProductWriter;
+use FountainTrade\Core\Contracts\Vat\VatRateData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
 final readonly class ProductController
 {
+    public function __construct(private ProductPricing $pricing, private ProductAttributeChecks $checks) {}
+
     public function index(Request $request): InertiaResponse|JsonResponse
     {
         Gate::authorize('catalog.products.view');
 
         $products = Product::query()
-            ->with('category')
+            ->with(['category', 'barcodes'])
             ->withCount('variants')
             ->orderBy('name')
             ->orderBy('id')
             ->get()
-            ->map(static fn (Product $product): array => self::serialize($product))
+            ->map(fn (Product $product): array => $this->serialize($product))
             ->values()
             ->all();
 
         $types = self::typeOptions();
         $categories = ProductCategory::query()->orderBy('name')->get(['id', 'name']);
+        $units = self::unitOptions();
+        $vatRates = $this->vatRateOptions();
+        $currency = $this->pricing->currencyCode();
 
         if ($request->wantsJson() && ! $request->inertia()) {
-            return response()->json(['products' => $products, 'types' => $types, 'categories' => $categories]);
+            return response()->json(['products' => $products, 'types' => $types, 'categories' => $categories, 'units' => $units, 'vat_rates' => $vatRates, 'currency' => $currency]);
         }
 
         return Inertia::render('catalog/Products', [
             'products' => $products,
             'types' => $types,
             'categories' => $categories,
+            'units' => $units,
+            'vatRates' => $vatRates,
+            'currency' => $currency,
             'canManage' => Gate::allows('catalog.products.manage'),
         ]);
     }
@@ -54,16 +68,18 @@ final readonly class ProductController
     {
         Gate::authorize('catalog.products.manage');
 
-        $product = $writer->create($this->attributes($request), $this->actorId($request));
+        $attributes = $this->attributes($request);
+        $warnings = $this->warnings($attributes, null);
+        $product = $this->write(fn (): Product => $writer->create($attributes, $this->actorId($request)));
 
-        $product->load('category');
+        $product->load(['category', 'barcodes']);
         $product->loadCount('variants');
 
         if ($request->wantsJson() && ! $request->inertia()) {
-            return response()->json(['product' => self::serialize($product)], 201);
+            return response()->json(['product' => $this->serialize($product), 'warnings' => $warnings], 201);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog::products.created', ['name' => $product->name])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $this->message(__('catalog::products.created', ['name' => $product->name]), $warnings)]);
 
         return redirect()->route('catalog.products.index');
     }
@@ -72,16 +88,18 @@ final readonly class ProductController
     {
         Gate::authorize('catalog.products.manage');
 
-        $product = $writer->update($product, $this->attributes($request), $this->actorId($request));
+        $attributes = $this->attributes($request);
+        $warnings = $this->warnings($attributes, $product);
+        $product = $this->write(fn (): Product => $writer->update($product, $attributes, $this->actorId($request)));
 
-        $product->load('category');
+        $product->load(['category', 'barcodes']);
         $product->loadCount('variants');
 
         if ($request->wantsJson() && ! $request->inertia()) {
-            return response()->json(['product' => self::serialize($product)]);
+            return response()->json(['product' => $this->serialize($product), 'warnings' => $warnings]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog::products.updated', ['name' => $product->name])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $this->message(__('catalog::products.updated', ['name' => $product->name]), $warnings)]);
 
         return redirect()->route('catalog.products.index');
     }
@@ -104,10 +122,12 @@ final readonly class ProductController
     }
 
     /**
-     * @return array{id: int, sku: string, name: string, type: string, type_label: string, category_id: int|null, category_name: string|null, description: string|null, active: bool, variants_count: int, updated_at: string|null}
+     * @return array<string, mixed>
      */
-    private static function serialize(Product $product): array
+    private function serialize(Product $product): array
     {
+        $currency = $product->price_currency ?? $this->pricing->currencyCode();
+
         return [
             'id' => $product->id,
             'sku' => $product->sku,
@@ -119,8 +139,91 @@ final readonly class ProductController
             'description' => $product->description,
             'active' => $product->active,
             'variants_count' => $product->variants_count,
+            'unit' => $product->unit,
+            'barcode' => $product->primaryBarcode(),
+            'secondary_barcodes' => $product->secondaryBarcodes(),
+            'sale_price_net' => $this->majorOrNull($product->sale_price_net, $currency),
+            'sale_price_gross' => $this->majorOrNull($product->sale_price_gross, $currency),
+            'purchase_price_net' => $this->majorOrNull($product->purchase_price_net, $currency),
+            'price_currency' => $product->price_currency,
+            'vat_rate_code' => $product->vat_rate_code,
             'updated_at' => $product->updated_at?->toIso8601String(),
         ];
+    }
+
+    private function majorOrNull(?int $minor, string $currency): ?string
+    {
+        return $minor === null ? null : $this->pricing->major($minor, $currency);
+    }
+
+    /**
+     * @return list<array{value: string, label: string}>
+     */
+    private static function unitOptions(): array
+    {
+        return array_map(
+            static fn (ProductUnit $unit): array => ['value' => $unit->value, 'label' => $unit->label()],
+            ProductUnit::cases(),
+        );
+    }
+
+    /**
+     * @return list<array{value: string, label: string, rate_basis_points: int, treatment: string}>
+     */
+    private function vatRateOptions(): array
+    {
+        $locale = app()->getLocale();
+
+        return array_map(
+            static fn (VatRateData $rate): array => [
+                'value' => $rate->code,
+                'label' => ($rate->rateBasisPoints / 100).'% — '.($locale === 'hu' ? $rate->nameHu : $rate->nameEn),
+                'rate_basis_points' => $rate->rateBasisPoints,
+                'treatment' => $rate->treatment->value,
+            ],
+            $this->pricing->rates(),
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return list<array{code: string, field: string}>
+     */
+    private function warnings(array $attributes, ?Product $existing): array
+    {
+        $warnings = [];
+
+        foreach ($this->checks->check($attributes, $existing) as $issue) {
+            if ($issue->warning) {
+                $warnings[] = ['code' => $issue->code, 'field' => $issue->field];
+            }
+        }
+
+        return $warnings;
+    }
+
+    /**
+     * @param  list<array{code: string, field: string}>  $warnings
+     */
+    private function message(string $message, array $warnings): string
+    {
+        if ($warnings === []) {
+            return $message;
+        }
+
+        return $message.' '.implode(' ', array_map(static fn (array $warning): string => __('catalog::products.issues.barcode_checksum'), $warnings));
+    }
+
+    /**
+     * @param  callable(): Product  $write
+     */
+    private function write(callable $write): Product
+    {
+        try {
+            return $write();
+        } catch (ProductBarcodeConflict) {
+            throw ValidationException::withMessages(['barcode' => __('catalog::products.issues.duplicate_barcode')]);
+        }
     }
 
     /**
@@ -135,11 +238,11 @@ final readonly class ProductController
     }
 
     /**
-     * @return array{sku: string, name: string, type: ProductType, category_id?: int|null, description?: string|null, active?: bool}
+     * @return array{sku: string, name: string, type: ProductType, category_id?: int|null, description?: string|null, active?: bool, unit?: string|null, barcode?: string|null, secondary_barcodes?: list<string>|null, sale_price_net?: string|null, sale_price_gross?: string|null, purchase_price_net?: string|null, vat_rate_code?: string|null}
      */
     private function attributes(StoreProductRequest|UpdateProductRequest $request): array
     {
-        /** @var array{sku: string, name: string, type: string, category_id?: int|null, description?: string|null, active?: bool} $validated */
+        /** @var array{sku: string, name: string, type: string, category_id?: int|null, description?: string|null, active?: bool, unit?: string|null, barcode?: string|null, secondary_barcodes?: list<string>|null, sale_price_net?: string|null, sale_price_gross?: string|null, purchase_price_net?: string|null, vat_rate_code?: string|null} $validated */
         $validated = $request->validated();
 
         return [...$validated, 'type' => ProductType::from($validated['type'])];
