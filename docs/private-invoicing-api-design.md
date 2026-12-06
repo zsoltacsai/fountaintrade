@@ -2,6 +2,9 @@
 
 Állapot: tervezet, 2026-12-05. **Jóváhagyásra vár (Zsolt, Architekt).** Csak dokumentáció, kód nincs. A megvalósítás a 15. pont szeletei szerint, külön PR-okban jön; a Contracts, a Core és a `bootstrap/app.php` változásai az Architekt hatáskörébe tartoznak (a 13. pont felsorolja).
 
+> **Megvalósítási állapot (2026-12-05):** az S0 és az S1 első szelete elkészült a `feat/private-invoicing-api-slice-1` ágon: a rejtett flag (`hidden`), `platform.concealed`, üres CORS, a hozzáférés- és tokenkezelés, a `POST/GET /invoices`, `GET /invoices/{id}`, `POST /invoices/{id}/issue` végpont, az idempotencia, a hívásnapló, az audit és az admin felület. Nincs megvalósítva: WooCommerce webhook-fogadó HMAC-aláírással és WP-bővítmény (S2/S3), WP CareGrid (S4), PDF-végpont, sandbox/éles szétválasztás. Eltérések a tervtől és a részletek: [`docs/modules/Invoicing/details.md`](modules/Invoicing/details.md) és a [`handoff-log.md`](handoff-log.md) 2026-12-05-i bejegyzése; belső útmutató: [`docs/internal/private-invoicing-api-integration.md`](internal/private-invoicing-api-integration.md).
+
+
 Az igény eredete: Zsolt (tulajdonos) kérése, hogy a számlázó (Invoicing) **nem nyilvános** hozzáféréssel külsőleg is hívható legyen a saját szolgáltatásaiból: (1) WooCommerce webáruház rendeléséből egy kattintással számla készüljön; (2) a WP CareGrid (saját Laravel-szolgáltatás, Stripe fizetés) sikeres fizetés után számlát kérjen; (3) később más saját szolgáltatás is. A funkció **rejtett**: a rendes felhasználó ne tudjon róla, a végpontok jogosulatlan hívónak semmit ne áruljanak el (404, nem 403), és kizárólag a platform adminban legyen kioszthatóan beállítható, hogy melyik felhasználónak, melyik bérlőjében van hozzá joga.
 
 A jelölések: **ellenőrzött** = a tár adott fájljában utánanéztem (a hivatkozás ott van); **ellenőrizendő** = nem volt ellenőrizhető vagy nem lett ellenőrizve, a megvalósítás előtt igazolni kell; **szerződés-igény** = az Architekt hatáskörébe tartozó változtatás.
@@ -438,7 +441,7 @@ CLI-egyenérték (üzemeltetői, a `ft:flag:*` mintájára): `ft:private-api:gra
 |---|---|
 | `invoicing_api_grants` | `tenant_id`, `user_id`, `status`, `scope_ceiling` (json), `expires_at`, `reason`, `granted_by`, `revoked_at`, `revoked_by`, `revoke_reason`; egyedi `(tenant_id, user_id)` |
 | `invoicing_api_tokens` | `grant_id`, `tenant_id`, `key_id` (egyedi), `secret_hash` (64), `name`, `client_key`, `scopes` (json), `ip_allowlist` (json, null), `expires_at`, `last_used_at`, `last_used_ip`, `revoked_at`, `rotated_from_id`, `signing_secret` (`encrypted`, null, csak S5), `created_by` |
-| `invoicing_api_requests` | `tenant_id`, `client_key`, `operation` (`create`/`issue`), `idempotency_key`, `external_reference` (null az `issue` soron), `request_hash`, `invoice_id`, `response_status`; egyedi `(tenant_id, operation, idempotency_key)` és `(tenant_id, client_key, external_reference)` |
+| `invoicing_api_requests` | `tenant_id`, `client_key`, `operation` (`create`/`issue`), `idempotency_key`, `external_reference` (null az `issue` soron), `request_hash`, `invoice_id`, `response_status`; egyedi `(tenant_id, client_key, operation, idempotency_key)` és `(tenant_id, client_key, external_reference)` |
 | `invoicing_api_calls` | `tenant_id`, `grant_id`, `token_id`, `method`, `route`, `status`, `error_code`, `invoice_id`, `ip`, `user_agent`, `request_id`, `duration_ms`, `replayed`, `occurred_at`; indexek `(tenant_id, occurred_at)`, `(token_id, occurred_at)` |
 
 A kompatibilitási (`compat`) lépés szempontjából az új táblák az előző kiadást nem érintik. Az `invoicing_api_tokens.signing_secret` mező csak az S5-tel jön, vele együtt a `docs/app-key-rotation.md` frissítése.

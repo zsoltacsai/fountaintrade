@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $email
  * @property string|null $phone
  * @property string|null $tax_number
+ * @property string|null $tax_number_key
  * @property string|null $country_code
  * @property string|null $postal_code
  * @property string|null $city
@@ -34,6 +35,7 @@ use Illuminate\Support\Carbon;
     'email',
     'phone',
     'tax_number',
+    'tax_number_key',
     'country_code',
     'postal_code',
     'city',

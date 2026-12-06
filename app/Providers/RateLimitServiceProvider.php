@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Routing\RouteCollectionInterface;
@@ -74,6 +75,20 @@ class RateLimitServiceProvider extends ServiceProvider
 
         RateLimiter::for('receipt', fn (Request $request): Limit => Limit::perMinute(60)
             ->by('ip:'.$request->ip()));
+
+        RateLimiter::for('import-upload', fn (Request $request): array => [
+            Limit::perHour(10)->by(self::actorKey($request)),
+            Limit::perHour(30)->by('tenant:'.(app(TenantContext::class)->currentTenantId() ?? 'none')),
+        ]);
+
+        RateLimiter::for('import-start', fn (Request $request): Limit => Limit::perHour(10)
+            ->by(self::actorKey($request)));
+
+        RateLimiter::for('import-process', fn (Request $request): Limit => Limit::perHour(60)
+            ->by(self::actorKey($request)));
+
+        RateLimiter::for('import-download', fn (Request $request): Limit => Limit::perHour(30)
+            ->by(self::actorKey($request)));
     }
 
     public static function attachToRoutes(RouteCollectionInterface $routes): void

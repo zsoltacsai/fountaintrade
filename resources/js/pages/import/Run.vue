@@ -1,0 +1,899 @@
+<script setup lang="ts">
+import type { RequestPayload } from '@inertiajs/core';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import {
+    computed,
+    onBeforeUnmount,
+    onMounted,
+    reactive,
+    ref,
+    watch,
+} from 'vue';
+import Heading from '@/components/Heading.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { useI18n } from '@/composables/useI18n';
+import { index as importIndex } from '@/routes/import';
+import {
+    cancel,
+    dryRun,
+    errors,
+    resume,
+    show as showRun,
+    start,
+    validate,
+} from '@/routes/import/runs';
+import { destroy as destroyFile } from '@/routes/import/runs/file';
+import { update as updateMapping } from '@/routes/import/runs/mapping';
+
+type Rows = {
+    total: number;
+    current: number;
+    created: number;
+    updated: number;
+    unchanged: number;
+    skipped: number;
+    failed: number;
+    warning: number;
+};
+
+type Run = {
+    id: number;
+    target: string;
+    target_label: string;
+    status: string;
+    phase: string | null;
+    original_name: string;
+    source_size: number;
+    rows: Rows;
+    failure_code: string | null;
+    failure_message: string | null;
+    file_available: boolean;
+    stalled: boolean;
+    created_at: string | null;
+    finished_at: string | null;
+    mapping: Record<string, number> | null;
+    options: Record<string, string> | null;
+    encoding: string | null;
+    delimiter: string | null;
+    header_row: number;
+    file_issues: { code: string; column?: string }[] | null;
+    validated: boolean;
+};
+
+type Field = { key: string; label: string; required: boolean; is_key: boolean };
+
+type TargetOption = {
+    key: string;
+    label: string;
+    help: string | null;
+    values: { value: string; label: string }[];
+    default: string;
+};
+
+type Problem = {
+    row_number: number;
+    outcome: string;
+    issues: {
+        code: string;
+        field: string | null;
+        severity: string;
+        message: string;
+    }[];
+};
+
+type Preview = {
+    encoding: string;
+    delimiter: string;
+    header_row: number;
+    headers: string[];
+    rows: string[][];
+    columns: number;
+    error: string | null;
+};
+
+const props = defineProps<{
+    run: Run;
+    previous_run: { id: number; finished_at: string | null } | null;
+    fields: Field[];
+    target_options: TargetOption[];
+    problems: {
+        data: Problem[];
+        page: number;
+        has_more: boolean;
+        filter: string;
+    };
+    can: { manage: boolean };
+    preview?: Preview;
+    suggested_mapping?: Record<string, number>;
+}>();
+
+const { t, formatDateTime, formatNumber } = useI18n();
+
+const page = usePage();
+const actionError = computed(() => {
+    const errors = (page.props.errors ?? {}) as Record<
+        string,
+        string | undefined
+    >;
+
+    return errors.import ?? errors.mapping ?? null;
+});
+
+const encodings = [
+    'UTF-8',
+    'UTF-16LE',
+    'UTF-16BE',
+    'Windows-1250',
+    'ISO-8859-2',
+];
+const delimiterTokens: Record<string, string> = {
+    ';': 'semicolon',
+    ',': 'comma',
+    '\t': 'tab',
+};
+
+const engineOptions: { key: string; values: string[]; default: string }[] = [
+    { key: 'on_existing', values: ['update', 'skip'], default: 'update' },
+    { key: 'empty_value', values: ['ignore', 'clear'], default: 'ignore' },
+    {
+        key: 'error_policy',
+        values: ['skip_invalid', 'require_clean'],
+        default: 'skip_invalid',
+    },
+];
+
+const mapping = reactive<Record<string, string>>({});
+const options = reactive<Record<string, string>>({});
+const encoding = ref('UTF-8');
+const delimiter = ref('semicolon');
+const headerRow = ref(1);
+const busy = ref(false);
+const pollFailed = ref(false);
+
+const applyState = (): void => {
+    const source = props.suggested_mapping ?? props.run.mapping ?? {};
+
+    for (const field of props.fields) {
+        mapping[field.key] =
+            source[field.key] === undefined ? '' : String(source[field.key]);
+    }
+
+    for (const option of engineOptions) {
+        options[option.key] = props.run.options?.[option.key] ?? option.default;
+    }
+
+    for (const option of props.target_options) {
+        options[option.key] = props.run.options?.[option.key] ?? option.default;
+    }
+
+    encoding.value = props.preview?.encoding ?? props.run.encoding ?? 'UTF-8';
+    delimiter.value =
+        delimiterTokens[
+            props.preview?.delimiter ?? props.run.delimiter ?? ';'
+        ] ?? 'semicolon';
+    headerRow.value = props.preview?.header_row ?? props.run.header_row;
+};
+
+applyState();
+
+watch(
+    () => props.run.id,
+    () => applyState(),
+);
+
+const status = computed(() => props.run.status);
+const active = computed(() =>
+    ['validating', 'dry_running', 'queued', 'running'].includes(status.value),
+);
+const editable = computed(
+    () =>
+        props.can.manage &&
+        props.run.file_available &&
+        [
+            'uploaded',
+            'mapped',
+            'validated',
+            'validation_failed',
+            'dry_run_done',
+        ].includes(status.value) &&
+        props.preview !== undefined,
+);
+const hasMapping = computed(() => props.run.mapping !== null);
+const showSummary = computed(
+    () =>
+        !['uploaded', 'mapped', 'expired'].includes(status.value) &&
+        !(status.value === 'validation_failed' && props.run.rows.total === 0),
+);
+const canStart = computed(
+    () =>
+        props.can.manage &&
+        props.run.validated &&
+        ['validated', 'dry_run_done'].includes(status.value),
+);
+const progress = computed(() =>
+    props.run.rows.total === 0
+        ? 0
+        : Math.min(
+              100,
+              Math.round((props.run.rows.current / props.run.rows.total) * 100),
+          ),
+);
+const hasReport = computed(
+    () => props.run.rows.failed > 0 || props.run.rows.warning > 0,
+);
+
+const reloadPreview = (): void => {
+    router.get(
+        showRun.url(props.run.id, {
+            query: {
+                encoding: encoding.value,
+                delimiter: delimiter.value,
+                header_row: headerRow.value,
+            },
+        }),
+        {},
+        {
+            only: ['preview', 'suggested_mapping'],
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            onSuccess: () => applyState(),
+        },
+    );
+};
+
+const post = (
+    url: string,
+    method: 'post' | 'put' | 'delete' = 'post',
+    data: RequestPayload = {},
+): void => {
+    busy.value = true;
+
+    const options = {
+        preserveScroll: true,
+        onFinish: () => {
+            busy.value = false;
+        },
+    };
+
+    if (method === 'delete') {
+        router.delete(url, options);
+
+        return;
+    }
+
+    router[method](url, data, options);
+};
+
+const saveMapping = (): void => {
+    const payload: Record<string, number | null> = {};
+
+    for (const field of props.fields) {
+        payload[field.key] =
+            mapping[field.key] === '' ? null : Number(mapping[field.key]);
+    }
+
+    post(updateMapping.url(props.run.id), 'put', {
+        mapping: payload,
+        options: { ...options },
+        encoding: encoding.value,
+        delimiter: delimiter.value,
+        header_row: headerRow.value,
+    });
+};
+
+const confirmStart = (): void => {
+    const message = t('import::import.start_confirm', {
+        created: formatNumber(props.run.rows.created),
+        updated: formatNumber(props.run.rows.updated),
+        skipped: formatNumber(
+            props.run.rows.unchanged +
+                props.run.rows.skipped +
+                props.run.rows.failed,
+        ),
+    });
+
+    if (window.confirm(message)) {
+        post(start.url(props.run.id));
+    }
+};
+
+const removeFile = (): void => {
+    if (window.confirm(t('import::import.delete_file_confirm'))) {
+        post(destroyFile.url(props.run.id), 'delete');
+    }
+};
+
+const filterProblems = (filter: string, page = 1): void => {
+    router.get(
+        showRun.url(props.run.id, { query: { filter, page } }),
+        {},
+        {
+            only: ['problems'],
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        },
+    );
+};
+
+let timer: ReturnType<typeof setInterval> | null = null;
+let removeNetworkListener: (() => void) | null = null;
+
+const poll = (): void => {
+    if (!active.value && !props.run.stalled) {
+        return;
+    }
+
+    router.reload({
+        only: ['run', 'problems'],
+        onSuccess: () => {
+            pollFailed.value = false;
+        },
+    });
+};
+
+onMounted(() => {
+    timer = setInterval(poll, 2000);
+    removeNetworkListener = router.on('networkError', () => {
+        pollFailed.value = true;
+    });
+});
+
+onBeforeUnmount(() => {
+    if (timer !== null) {
+        clearInterval(timer);
+    }
+
+    removeNetworkListener?.();
+});
+
+const statusLabel = computed(() => t(`import::import.status.${status.value}`));
+const sizeKb = computed(() =>
+    formatNumber(Math.max(1, Math.round(props.run.source_size / 1024))),
+);
+</script>
+
+<template>
+    <Head :title="t('import::import.run.title', { name: run.original_name })" />
+
+    <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
+        <Heading
+            :title="run.original_name"
+            :description="
+                t('import::import.run.subtitle', {
+                    target: run.target_label,
+                    size: sizeKb,
+                })
+            "
+        />
+
+        <div class="flex flex-wrap items-center gap-3">
+            <Badge variant="secondary">{{ statusLabel }}</Badge>
+            <Link :href="importIndex.url()" class="text-sm underline">
+                {{ t('import::import.back') }}
+            </Link>
+        </div>
+
+        <p
+            v-if="previous_run"
+            role="status"
+            class="rounded-lg border border-border bg-muted/40 p-3 text-sm"
+        >
+            {{
+                t('import::import.previous_run', {
+                    date: previous_run.finished_at
+                        ? formatDateTime(previous_run.finished_at)
+                        : '',
+                })
+            }}
+        </p>
+
+        <p
+            v-if="run.failure_message"
+            role="alert"
+            class="rounded-lg border border-destructive p-3 text-sm text-destructive"
+        >
+            {{ run.failure_message }}
+        </p>
+
+        <p
+            v-if="actionError"
+            role="alert"
+            class="rounded-lg border border-destructive p-3 text-sm text-destructive"
+        >
+            {{ actionError }}
+        </p>
+
+        <p v-if="pollFailed" role="alert" class="text-sm text-destructive">
+            {{ t('import::import.poll_failed') }}
+        </p>
+
+        <p
+            v-if="
+                !run.file_available &&
+                ![
+                    'completed',
+                    'completed_with_errors',
+                    'failed',
+                    'cancelled',
+                ].includes(status)
+            "
+            role="status"
+            class="rounded-lg border border-border p-3 text-sm"
+        >
+            {{ t('import::import.file_expired') }}
+        </p>
+
+        <p
+            v-else-if="!run.file_available"
+            role="status"
+            class="text-sm text-muted-foreground"
+        >
+            {{ t('import::import.file_deleted') }}
+        </p>
+
+        <section v-if="active" class="grid gap-2" aria-live="polite">
+            <p class="text-sm font-medium">
+                {{
+                    t('import::import.progress', {
+                        current: formatNumber(run.rows.current),
+                        total: formatNumber(run.rows.total),
+                    })
+                }}
+            </p>
+            <div
+                class="h-2 w-full overflow-hidden rounded bg-muted"
+                role="progressbar"
+                :aria-valuenow="progress"
+                aria-valuemin="0"
+                aria-valuemax="100"
+            >
+                <div
+                    class="h-full bg-primary"
+                    :style="{ width: progress + '%' }"
+                />
+            </div>
+        </section>
+
+        <section
+            v-if="editable && preview"
+            class="grid gap-4 rounded-lg border border-border p-4"
+        >
+            <h2 class="text-base font-semibold">
+                {{ t('import::import.mapping.title') }}
+            </h2>
+
+            <p
+                v-if="preview.error"
+                role="alert"
+                class="text-sm text-destructive"
+            >
+                {{ t(`import::issues.${preview.error}`) }}
+            </p>
+
+            <div class="grid gap-4 sm:grid-cols-3">
+                <div class="grid gap-2">
+                    <Label for="import-encoding">{{
+                        t('import::import.mapping.encoding')
+                    }}</Label>
+                    <select
+                        id="import-encoding"
+                        v-model="encoding"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                        @change="reloadPreview"
+                    >
+                        <option
+                            v-for="item in encodings"
+                            :key="item"
+                            :value="item"
+                        >
+                            {{ item }}
+                        </option>
+                    </select>
+                </div>
+                <div class="grid gap-2">
+                    <Label for="import-delimiter">{{
+                        t('import::import.mapping.delimiter')
+                    }}</Label>
+                    <select
+                        id="import-delimiter"
+                        v-model="delimiter"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                        @change="reloadPreview"
+                    >
+                        <option value="semicolon">
+                            {{
+                                t('import::import.mapping.delimiters.semicolon')
+                            }}
+                        </option>
+                        <option value="comma">
+                            {{ t('import::import.mapping.delimiters.comma') }}
+                        </option>
+                        <option value="tab">
+                            {{ t('import::import.mapping.delimiters.tab') }}
+                        </option>
+                    </select>
+                </div>
+                <div class="grid gap-2">
+                    <Label for="import-header-row">{{
+                        t('import::import.mapping.header_row')
+                    }}</Label>
+                    <select
+                        id="import-header-row"
+                        v-model.number="headerRow"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                        @change="reloadPreview"
+                    >
+                        <option v-for="n in 20" :key="n" :value="n">
+                            {{ n }}
+                        </option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto rounded-lg border border-border">
+                <table class="w-full text-left text-sm">
+                    <caption class="sr-only">
+                        {{ t('import::import.mapping.preview') }}
+                    </caption>
+                    <thead class="bg-muted/50">
+                        <tr>
+                            <th
+                                v-for="(header, index) in preview.headers"
+                                :key="index"
+                                scope="col"
+                                class="p-2"
+                            >
+                                {{ header }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="(row, rowIndex) in preview.rows"
+                            :key="rowIndex"
+                            class="border-t border-border"
+                        >
+                            <td
+                                v-for="(cell, cellIndex) in row"
+                                :key="cellIndex"
+                                class="p-2"
+                            >
+                                {{ cell }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div
+                    v-for="field in fields"
+                    :key="field.key"
+                    class="grid gap-1"
+                >
+                    <Label :for="'map-' + field.key">
+                        {{ field.label }}
+                        <span v-if="field.required" aria-hidden="true"> *</span>
+                        <span
+                            v-if="field.is_key"
+                            class="text-xs text-muted-foreground"
+                        >
+                            ({{ t('import::import.upload.key') }})</span
+                        >
+                    </Label>
+                    <select
+                        :id="'map-' + field.key"
+                        v-model="mapping[field.key]"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                        <option value="">
+                            {{ t('import::import.mapping.skip') }}
+                        </option>
+                        <option
+                            v-for="(header, index) in preview.headers"
+                            :key="index"
+                            :value="String(index)"
+                        >
+                            {{ header }}
+                        </option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div
+                    v-for="option in engineOptions"
+                    :key="option.key"
+                    class="grid gap-1"
+                >
+                    <Label :for="'opt-' + option.key">{{
+                        t(`import::import.options.${option.key}.label`)
+                    }}</Label>
+                    <select
+                        :id="'opt-' + option.key"
+                        v-model="options[option.key]"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                        <option
+                            v-for="value in option.values"
+                            :key="value"
+                            :value="value"
+                        >
+                            {{
+                                t(
+                                    `import::import.options.${option.key}.${value}`,
+                                )
+                            }}
+                        </option>
+                    </select>
+                    <p class="text-xs text-muted-foreground">
+                        {{ t(`import::import.options.${option.key}.help`) }}
+                    </p>
+                </div>
+                <div
+                    v-for="option in target_options"
+                    :key="option.key"
+                    class="grid gap-1"
+                >
+                    <Label :for="'opt-' + option.key">{{ option.label }}</Label>
+                    <select
+                        :id="'opt-' + option.key"
+                        v-model="options[option.key]"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                        <option
+                            v-for="value in option.values"
+                            :key="value.value"
+                            :value="value.value"
+                        >
+                            {{ value.label }}
+                        </option>
+                    </select>
+                    <p v-if="option.help" class="text-xs text-muted-foreground">
+                        {{ option.help }}
+                    </p>
+                </div>
+            </div>
+
+            <div>
+                <Button type="button" :disabled="busy" @click="saveMapping">
+                    {{ t('import::import.mapping.save') }}
+                </Button>
+            </div>
+        </section>
+
+        <section v-if="can.manage" class="flex flex-wrap items-center gap-3">
+            <Button
+                v-if="
+                    hasMapping &&
+                    run.file_available &&
+                    [
+                        'mapped',
+                        'validated',
+                        'validation_failed',
+                        'dry_run_done',
+                    ].includes(status)
+                "
+                type="button"
+                variant="outline"
+                :disabled="busy"
+                @click="post(validate.url(run.id))"
+            >
+                {{ t('import::import.actions.validate') }}
+            </Button>
+            <Button
+                v-if="
+                    run.validated &&
+                    ['validated', 'dry_run_done'].includes(status)
+                "
+                type="button"
+                variant="outline"
+                :disabled="busy"
+                @click="post(dryRun.url(run.id))"
+            >
+                {{ t('import::import.actions.dry_run') }}
+            </Button>
+            <Button
+                v-if="canStart"
+                type="button"
+                :disabled="busy"
+                @click="confirmStart"
+            >
+                {{ t('import::import.actions.start') }}
+            </Button>
+            <Button
+                v-if="['queued', 'running'].includes(status)"
+                type="button"
+                variant="outline"
+                :disabled="busy"
+                @click="post(cancel.url(run.id))"
+            >
+                {{ t('import::import.actions.cancel') }}
+            </Button>
+            <Button
+                v-if="
+                    (status === 'failed' &&
+                        run.phase === 'apply' &&
+                        run.file_available) ||
+                    run.stalled
+                "
+                type="button"
+                variant="outline"
+                :disabled="busy"
+                @click="post(resume.url(run.id))"
+            >
+                {{ t('import::import.actions.resume') }}
+            </Button>
+            <a
+                v-if="hasReport"
+                :href="errors.url(run.id)"
+                class="text-sm underline"
+            >
+                {{ t('import::import.actions.report') }}
+            </a>
+            <Button
+                v-if="run.file_available && !active"
+                type="button"
+                variant="ghost"
+                :disabled="busy"
+                @click="removeFile"
+            >
+                {{ t('import::import.actions.delete_file') }}
+            </Button>
+        </section>
+
+        <p v-if="run.stalled" role="alert" class="text-sm text-destructive">
+            {{ t('import::import.stalled') }}
+        </p>
+
+        <section v-if="showSummary" class="grid gap-3">
+            <h2 class="text-base font-semibold">
+                {{ t('import::import.summary.title') }}
+            </h2>
+            <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                <div
+                    v-for="key in [
+                        'created',
+                        'updated',
+                        'unchanged',
+                        'skipped',
+                        'failed',
+                        'warning',
+                    ] as const"
+                    :key="key"
+                    class="rounded-lg border border-border p-3"
+                >
+                    <dt class="text-xs text-muted-foreground">
+                        {{ t(`import::import.summary.${key}`) }}
+                    </dt>
+                    <dd class="text-xl font-semibold">
+                        {{ formatNumber(run.rows[key]) }}
+                    </dd>
+                </div>
+            </dl>
+
+            <ul
+                v-if="run.file_issues && run.file_issues.length > 0"
+                class="text-sm text-muted-foreground"
+            >
+                <li v-for="(issue, index) in run.file_issues" :key="index">
+                    {{ t(`import::issues.${issue.code}`) }}
+                    <span v-if="issue.column">: {{ issue.column }}</span>
+                </li>
+            </ul>
+        </section>
+
+        <section v-if="showSummary" class="grid gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-base font-semibold">
+                    {{ t('import::import.problems.title') }}
+                </h2>
+                <div class="flex items-center gap-2">
+                    <Label for="problem-filter" class="text-sm">{{
+                        t('import::import.problems.filter')
+                    }}</Label>
+                    <select
+                        id="problem-filter"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                        :value="problems.filter"
+                        @change="
+                            filterProblems(
+                                ($event.target as HTMLSelectElement).value,
+                            )
+                        "
+                    >
+                        <option value="all">
+                            {{ t('import::import.problems.all') }}
+                        </option>
+                        <option value="errors">
+                            {{ t('import::import.problems.errors') }}
+                        </option>
+                        <option value="warnings">
+                            {{ t('import::import.problems.warnings') }}
+                        </option>
+                    </select>
+                </div>
+            </div>
+
+            <p
+                v-if="problems.data.length === 0"
+                class="text-sm text-muted-foreground"
+            >
+                {{ t('import::import.problems.empty') }}
+            </p>
+
+            <div v-else class="overflow-x-auto rounded-lg border border-border">
+                <table class="w-full text-left text-sm">
+                    <caption class="sr-only">
+                        {{ t('import::import.problems.title') }}
+                    </caption>
+                    <thead class="bg-muted/50">
+                        <tr>
+                            <th scope="col" class="p-3">
+                                {{ t('import::import.problems.row') }}
+                            </th>
+                            <th scope="col" class="p-3">
+                                {{ t('import::import.problems.field') }}
+                            </th>
+                            <th scope="col" class="p-3">
+                                {{ t('import::import.problems.severity') }}
+                            </th>
+                            <th scope="col" class="p-3">
+                                {{ t('import::import.problems.message') }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template
+                            v-for="problem in problems.data"
+                            :key="problem.row_number"
+                        >
+                            <tr
+                                v-for="(issue, index) in problem.issues"
+                                :key="problem.row_number + '-' + index"
+                                class="border-t border-border"
+                            >
+                                <td class="p-3">{{ problem.row_number }}</td>
+                                <td class="p-3">{{ issue.field ?? '' }}</td>
+                                <td class="p-3">
+                                    {{
+                                        t(
+                                            `import::import.problems.severities.${issue.severity}`,
+                                        )
+                                    }}
+                                </td>
+                                <td class="p-3">{{ issue.message }}</td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+
+            <div
+                v-if="problems.page > 1 || problems.has_more"
+                class="flex gap-2"
+            >
+                <Button
+                    type="button"
+                    variant="outline"
+                    :disabled="problems.page <= 1"
+                    @click="filterProblems(problems.filter, problems.page - 1)"
+                >
+                    {{ t('import::import.problems.previous') }}
+                </Button>
+                <Button
+                    type="button"
+                    variant="outline"
+                    :disabled="!problems.has_more"
+                    @click="filterProblems(problems.filter, problems.page + 1)"
+                >
+                    {{ t('import::import.problems.next') }}
+                </Button>
+            </div>
+        </section>
+    </div>
+</template>

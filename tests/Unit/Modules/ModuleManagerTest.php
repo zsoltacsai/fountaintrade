@@ -124,6 +124,24 @@ final class ModuleManagerTest extends TestCase
         $this->assertNull($features['pos.offline.sync-v2']->since);
     }
 
+    public function test_hidden_features_are_flagged_and_listed(): void
+    {
+        $this->module('Pos', [
+            'name' => 'pos',
+            'version' => '2.0.0',
+            'features' => [
+                'pos.sale-sound' => ['description' => 'Sale sound'],
+                'pos.back-door' => ['description' => 'Back door', 'hidden' => true],
+            ],
+        ]);
+
+        $manager = new ModuleManager($this->root);
+
+        $this->assertFalse($manager->get('pos')->features['pos.sale-sound']->hidden);
+        $this->assertTrue($manager->get('pos')->features['pos.back-door']->hidden);
+        $this->assertSame(['pos.back-door'], $manager->hiddenFeatures());
+    }
+
     public function test_unknown_module_lookup_fails(): void
     {
         $this->expectException(OutOfBoundsException::class);
@@ -169,6 +187,7 @@ final class ModuleManagerTest extends TestCase
         yield 'feature without description' => [['name' => 'pos', 'version' => '2.0.0', 'features' => ['pos.sale-sound' => []]], '"features.pos.sale-sound.description" must be a non-empty string'];
         yield 'feature with a default value' => [['name' => 'pos', 'version' => '2.0.0', 'features' => ['pos.sale-sound' => ['description' => 'x', 'default' => true]]], '"features.pos.sale-sound" has unknown keys: default'];
         yield 'feature with invalid since' => [['name' => 'pos', 'version' => '2.0.0', 'features' => ['pos.sale-sound' => ['description' => 'x', 'since' => 'soon']]], '"features.pos.sale-sound.since" must be a semantic version'];
+        yield 'feature with a non-boolean hidden' => [['name' => 'pos', 'version' => '2.0.0', 'features' => ['pos.sale-sound' => ['description' => 'x', 'hidden' => 'yes']]], '"features.pos.sale-sound.hidden" must be a boolean'];
     }
 
     /**

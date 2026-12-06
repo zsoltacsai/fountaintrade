@@ -16,6 +16,6 @@ A gyökér `AGENTS.md` „Modulrendszer” szakaszából kiszervezve, változatl
 | `settings` | nem | a beállítás-séma fájl relatív útvonala a modulon belül (léteznie kell) |
 | `navigation` | nem | a navigációs fájl relatív útvonala a modulon belül (léteznie kell) |
 | `providers` | nem | a regisztrálandó `ServiceProvider` osztályok (kiegészítés) |
-| `features` | nem | a modul feature flagjei: `{ "<modul>.<név>": { "description", "since"? } }`, alapérték nélkül (mindig ki); lásd `ft-feature-flags` (kiegészítés, 0.14) |
+| `features` | nem | a modul feature flagjei: `{ "<modul>.<név>": { "description", "since"?, "hidden"? } }`, alapérték nélkül (mindig ki); a `hidden: true` flag neve nem kerül az Inertia `features` propba (rejtett funkció); lásd `ft-feature-flags` (kiegészítés, 0.14) |
 
 - Új modul felvétele: `modules/<Modul>/` a fenti fájlokkal, majd `docker compose run --rm --no-deps app composer require fountaintrade/module-<név>:^2.0`, és a modul teszt-névtere a gyökér `autoload-dev` alá.

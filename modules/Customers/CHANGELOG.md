@@ -10,3 +10,8 @@
 - Események: `CustomerCreated`, `CustomerUpdated`, `CustomerDeleted`; a modul audit naplóba írja őket.
 - Jogosultság: `customers.view` és `customers.manage` (Tulajdonos, Vezető); `docs/permissions.md` mátrix és HTTP-mátrix teszt.
 - `en`/`hu` fordítások.
+- Import-előfeltétel (D20): új `tax_number_key` oszlop (nullable, 32) és `(tenant_id, tax_number_key)` index, bővítő migráció; a kulcs az adószám szóköz-, kötőjel- és nbsp-mentes, nagybetűs alakja, a megjelenített adószám változatlan. `BackfillCustomerTaxNumberKey` sorfeladat és `ft:customers:backfill-tax-number-key` parancs (a telepítés `deploy.expand_commands` lépése), valamint `CustomerTaxKeyRepair` lusta, bérlőnkénti javítás a régi kiadás által kulcs nélkül írt sorokra.
+- Vevő-írási felület kivonva: `Services\CustomerWriter` (létrehozás/módosítás tranzakcióban, kulcs írása, commit utáni esemény), `CustomerInputNormalizer`, `CustomerRules`; az űrlapok és a vevő-importcélpont ugyanezt használja.
+- `Import\CustomerImportTarget` (`customers` célpont, `customers.manage`, `import.customers` flag): mezők, típuskövetkeztetés, kulcssorrend adószám → e-mail (+ opcionális név/cím összetett kulcs), `ambiguous_match`, `key_conflict`; csak a `CustomerWriter`-en át ír.
+- `CustomerCreated` és `CustomerUpdated` opcionális záró `?int $importRunId = null` paramétert kapott; az audit kontextus csak nem null értéknél tartalmaz `import_run_id`-t.
+- `en`/`hu` fordítások az importhoz (`customers::import.*`).

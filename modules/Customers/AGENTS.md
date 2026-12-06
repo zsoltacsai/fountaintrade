@@ -13,7 +13,7 @@ A vevőtörzs kezelése a számlázáshoz és az eladáshoz: vevő neve, típusa
 
 ## Szerződés-igények
 
-- **Architekt:** az Import modul vevő-létrehozásához és -frissítéséhez írási szerződés kell (a mostani `CustomerDirectory` csak olvas). Amíg nincs, az import nem tud a Customers modulon kívülről vevőt létrehozni.
+- **Import (megoldva, I1):** az írási felület a Core `Contracts\Import\ImportTarget` szerződés `Customers\Import\CustomerImportTarget` megvalósítása; a `CustomerDirectory` olvasó marad. A vevőt csak a `Services\CustomerWriter` írja (űrlap és import egyaránt).
 - **Invoicing:** a vevő `CustomerType` → NAV `customerVatStatus` megfeleltetést a számlázási szeletben kell rögzíteni; ehhez nem kell új szerződés, a `CustomerData` tartalmazza a típust.
 
 ## Részletek és napló
