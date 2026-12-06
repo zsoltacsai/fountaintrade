@@ -77,5 +77,9 @@ final class QuantityParserTest extends TestCase
         $this->assertFalse(QuantityParser::parse('1,50')->separatorAmbiguous);
         $this->assertFalse(QuantityParser::parse('1.234,500')->separatorAmbiguous);
         $this->assertFalse(QuantityParser::parse('1.234.567')->separatorAmbiguous);
+        $this->assertFalse(QuantityParser::parse('0,125')->separatorAmbiguous);
+        $this->assertFalse(QuantityParser::parse('0.500')->separatorAmbiguous);
+        $this->assertFalse(QuantityParser::parse('0,5')->separatorAmbiguous);
+        $this->assertTrue(QuantityParser::parse('2.500')->separatorAmbiguous);
     }
 }

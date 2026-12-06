@@ -220,6 +220,30 @@ final class ImportStockFlowTest extends TestCase
         $this->assertSame('5.000', $this->quantity($this->mainId, $this->coffeeId));
     }
 
+    public function test_an_ambiguous_separator_only_warns_by_default_and_blocks_the_start_under_require_clean(): void
+    {
+        $csv = $this->csv('COF-1;MAIN;1,500', 'TEA-1;MAIN;0,125');
+
+        $lenient = $this->validated($csv);
+        $this->assertSame(2, $lenient->rows_created);
+        $this->assertSame(1, $lenient->rows_warning);
+        $this->start($lenient);
+        $this->assertSame('1.500', $this->quantity($this->mainId, $this->coffeeId));
+        $this->assertSame('0.125', $this->quantity($this->mainId, $this->teaId));
+
+        DB::table('inventory_stock_levels')->where('tenant_id', $this->tenantId)->delete();
+        DB::table('inventory_stock_movements')->where('tenant_id', $this->tenantId)->delete();
+
+        $strict = $this->validated($csv, ['error_policy' => 'require_clean']);
+        $this->assertSame(0, $strict->rows_failed);
+        $this->actingAs($this->user)->postJson(route('import.runs.start', ['run' => $strict->id]))->assertStatus(422);
+        $this->assertSame(0, $this->movements());
+
+        $clean = $this->validated($this->csv('COF-1;MAIN;1,5', 'TEA-1;MAIN;0,125'), ['error_policy' => 'require_clean']);
+        $this->start($clean);
+        $this->assertSame('1.500', $this->quantity($this->mainId, $this->coffeeId));
+    }
+
     public function test_row_errors_are_reported_per_row_and_the_good_rows_are_booked(): void
     {
         $run = $this->validated($this->csv(

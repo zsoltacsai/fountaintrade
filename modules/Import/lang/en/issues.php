@@ -30,6 +30,7 @@ return [
     'run_not_ready' => 'The import is not ready for this step.',
     'run_in_progress' => 'Another import of the same kind is already running.',
     'revalidate_required' => 'The mapping or options changed. Run the validation again.',
+    'blocking_warnings_present' => 'The file has warnings that the error policy treats as errors (for example an ambiguous decimal separator). Fix the file or allow skipping problem rows.',
     'errors_present' => 'The file has errors and the error policy requires a clean file.',
     'not_cancellable' => 'This import cannot be cancelled now.',
     'not_resumable' => 'This import cannot be resumed.',

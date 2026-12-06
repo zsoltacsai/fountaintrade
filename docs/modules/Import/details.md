@@ -88,7 +88,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 
 ## Beállításkulcsok
 
-- `config/import.php`: `disk` (`s3`), `max_file_bytes`, `max_rows`, `max_columns`, `max_cell_length`, `chunk_size`, `preview_rows`, `upload_retention_hours`, `file_retention_days`, `ledger_retention_days`, `stalled_after_minutes`, `problems_per_page`.
+- `config/import.php`: `disk` (`s3`), `max_file_bytes`, `max_rows`, `max_columns`, `max_cell_length`, `chunk_size`, `preview_rows`, `upload_retention_hours`, `file_retention_days`, `ledger_retention_days`, `stalled_after_minutes`, `problems_per_page`, `require_clean_blocking_warnings` (figyelmeztetés-kódok, amelyeket az `error_policy=require_clean` hibaként kezel és az indítást `blocking_warnings_present` (422) hibával tiltja; ma: `quantity_separator_ambiguous`).
 - Feature flagek: `import.customers`, `import.stock` (mindkettő alapból ki).
 
 ## Táblák

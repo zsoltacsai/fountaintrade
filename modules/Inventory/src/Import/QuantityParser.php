@@ -91,7 +91,7 @@ final class QuantityParser
             return null;
         }
 
-        return [$whole, $fraction, strlen($fraction) === self::SCALE && strlen($whole) >= 1 && strlen($whole) <= 3];
+        return [$whole, $fraction, strlen($fraction) === self::SCALE && strlen($whole) >= 1 && strlen($whole) <= 3 && $whole[0] !== '0'];
     }
 
     private static function grouped(string $value, string $separator): bool
