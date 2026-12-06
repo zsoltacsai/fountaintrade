@@ -13,8 +13,10 @@ use FountainTrade\Import\Reading\SpreadsheetFile;
 use FountainTrade\Import\Support\ImportPhase;
 use FountainTrade\Import\Support\ImportRunException;
 use FountainTrade\Import\Support\ImportStatus;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 final readonly class RunWorkflow
 {
@@ -104,12 +106,39 @@ final readonly class RunWorkflow
             throw new ImportRunException('errors_present');
         }
 
+        if (($run->options['error_policy'] ?? 'skip_invalid') === 'require_clean' && $this->hasBlockingWarnings($run)) {
+            throw new ImportRunException('blocking_warnings_present');
+        }
+
         $this->withExclusiveTarget($run, function () use ($run): void {
             $this->transition($run, [ImportStatus::Validated, ImportStatus::DryRunDone], ImportStatus::Queued, ImportPhase::Apply);
         });
 
         $this->audit->record('import.run.started', $run, $user->id, ['rows_total' => $run->rows_total]);
         ProcessImportRun::dispatch($run->tenant_id, $run->id, ImportPhase::Apply->value);
+    }
+
+    private function hasBlockingWarnings(ImportRun $run): bool
+    {
+        $codes = config('import.require_clean_blocking_warnings', []);
+
+        if (! is_array($codes) || $codes === []) {
+            return false;
+        }
+
+        $query = DB::table('import_run_rows')
+            ->where('run_id', $run->id)
+            ->where('phase', ImportPhase::Validate->value)
+            ->where('has_warning', true)
+            ->where(static function (Builder $where) use ($codes): void {
+                foreach ($codes as $code) {
+                    if (is_string($code)) {
+                        $where->orWhere('issues', 'like', '%"code":"'.$code.'"%');
+                    }
+                }
+            });
+
+        return $query->exists();
     }
 
     public function cancel(ImportRun $run): void

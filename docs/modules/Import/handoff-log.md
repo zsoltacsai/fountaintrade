@@ -17,6 +17,13 @@ A modul átadási naplója. Újabb bejegyzés felülre. A rövid, kötelező ré
 - Kipróbálva (Docker, helyben): `modules/Import` teljes tesztkészlete 137 teszt zöld (köztük az új `SpreadsheetReadingTest` 21, `SpreadsheetSecurityTest` 18, `ImportSpreadsheetFlowTest` 21 és a bővített `ValueParserTest`); a fuzz-teszt egy valódi hibát talált (a PhpSpreadsheet OLE-olvasója sérült fejlécnél több GB-ot próbált lefoglalni) → `OleGuard`. A `ci lint`, `ci static`, `ci frontend` eredménye a PR-en.
 - Nincs kipróbálva: a valódi Axel Pro `.xls` export (ügyféladat, nincs a tárban; csak a szerkezetét utánzó szintetikus fixture, `BuildsWorkbooks`); jelszóval védett valódi Excel-fájl (csak szintetikus OLE/ZIP jelek); valódi 20 MB-os / 100 000 soros munkafüzet teljesítménye és memóriája; Excelben készült dátum/1904-es fájl (a PhpSpreadsheet-tel írt fixture igen); LibreOffice/Google Sheets exportok; böngészős végigjátszás (a Vue csak build- és típusellenőrzésen); a teljes helyi tesztkészlet és a `compat` (a GitHub `CI Gate` futtatja).
 - Következő: `CI Gate`; I3 (sablonok, profilok), I4 (termék-célpont; ott lesz a vonalkód/cikkszám mező), I5; valódi minta kipróbálása a pilotban; a munkafüzet-olvasás mérése nagy fájlon (R3).
+
+### 2026-12-06, Claude, I6: induló készlet célpont és bármely-célpont kapuzás (`feat/import-opening-stock-csv`)
+- Készült: `import.stock` feature flag a `module.json`-ban; a menüpont `feature` listája az `import.stock` flaggel bővült (a bármely-célpont kapuzást az `import.available` middleware adja, a main-ből). A célpont az Inventoryban él (`Inventory\Import\StockImportTarget`), a motor nem változott. `ImportStockFlowTest` (10 teszt) az Import tesztjei között.
+- Döntés: a célpont a saját flagjén és jogosultságán át kapuzott (`TargetAccess`); a motor-szintű 404 csak akkor jön, ha egyetlen célpont flagje sem aktív.
+- Kipróbálva/Nincs kipróbálva: lásd a központi napló bejegyzését.
+- Következő: I2 (XLSX/XLS), I3 (sablonok), I4 (termék-célpont), I5 (visszavonás).
+
 ### 2026-12-06, Claude, termék-célpont a motorra (`feat/import-products-csv`)
 - Készült: `import.available` útvonal-middleware (a célpont-flagek függetlenek), `import.products` flag, menü több flaggel; a Catalog oldalán `ProductWriter`, `ProductRules`, `ProductInputNormalizer` (az űrlap és az import közös szabálya és írási útja), `Import\ProductImportTarget`, `ProductCreated`/`ProductUpdated` `importRunId`, hu+en `import.php`, `import.products` flag az Importban. Döntések és indoklás: `details.md` (Import döntések P1-P4) és a központi napló.
 - Kipróbálva: `ProductImportTargetTest` és az Import termék-folyam tesztjei; lásd a központi naplót a CI-lépésekkel.

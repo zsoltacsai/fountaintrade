@@ -20,14 +20,15 @@ final readonly class StockChanged
         public StockMovementReason $reason,
         public ?int $actorId,
         public CarbonImmutable $occurredAt,
+        public ?int $importRunId = null,
     ) {}
 
     /**
-     * @return array{tenant_id: int, location_id: int, product_id: int, movement_id: int, quantity_before: string, quantity_after: string, quantity_delta: string, reason: string, actor_id: int|null, occurred_at: string}
+     * @return array{tenant_id: int, location_id: int, product_id: int, movement_id: int, quantity_before: string, quantity_after: string, quantity_delta: string, reason: string, actor_id: int|null, occurred_at: string, import_run_id?: int}
      */
     public function toAuditContext(): array
     {
-        return [
+        $context = [
             'tenant_id' => $this->tenantId,
             'location_id' => $this->locationId,
             'product_id' => $this->productId,
@@ -39,5 +40,11 @@ final readonly class StockChanged
             'actor_id' => $this->actorId,
             'occurred_at' => $this->occurredAt->toIso8601String(),
         ];
+
+        if ($this->importRunId !== null) {
+            $context['import_run_id'] = $this->importRunId;
+        }
+
+        return $context;
     }
 }

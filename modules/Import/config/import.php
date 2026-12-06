@@ -16,6 +16,7 @@ return [
     'ledger_retention_days' => 90,
     'stalled_after_minutes' => 15,
     'problems_per_page' => 50,
+    'require_clean_blocking_warnings' => ['quantity_separator_ambiguous'],
     'archive' => [
         'max_entries' => 200,
         'max_entry_bytes' => 64 * 1024 * 1024,

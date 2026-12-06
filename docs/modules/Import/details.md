@@ -4,7 +4,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 
 ## Jelenlegi állapot (2.0.0, fejlesztés alatt)
 
-- **Szelet:** I1 (ügyfél-CSV import), az I4 termék-célpontja a Catalog mai mezőire és I2 (XLSX/XLS olvasó). A motor általános (nem ismer entitást); a célpontok a `customers` (`Customers\Import\CustomerImportTarget`) és a `products` (`Catalog\Import\ProductImportTarget`, részletek és döntések: Catalog `details.md`). A célpontok flagjei függetlenek (`import.customers`, `import.products`); az Import útvonalai az `import.available` middleware-rel addig elérhetők, amíg legalább egy célpont flagje be van kapcsolva, a célpont-specifikus hívások a saját flagjét és jogosultságát kérik.
+- **Szelet:** I1 (ügyfél-CSV import), az I4 termék-célpontja a Catalog mai mezőire, az I6 induló készlet szelete és az I2 (XLSX/XLS olvasó). A motor általános (nem ismer entitást); a célpontok a `customers` (`Customers\Import\CustomerImportTarget`), a `stock` (`Inventory`, `StockImportTarget`; részletek: Inventory `details.md` „Import: induló készlet”) és a `products` (`Catalog\Import\ProductImportTarget`, részletek és döntések: Catalog `details.md`). A célpontok flagjei függetlenek (`import.customers`, `import.products`, `import.stock`); az Import útvonalai az `import.available` middleware-rel addig elérhetők, amíg legalább egy célpont flagje be van kapcsolva, a célpont-specifikus hívások a saját flagjét és jogosultságát kérik.
   A fájl formátuma (`import_runs.format`: `csv`, `xlsx`, `xls`) csak az olvasót választja ki; a hozzárendelés, az előnézet, a próbafuttatás és az indítás minden formátumnál ugyanaz.
 - **Folyamat:** feltöltés (`uploaded`) → hozzárendelés mentése (`mapped`) → ellenőrzés (`validating` → `validated` / `validation_failed`) → opcionális próbafuttatás (`dry_running` → `dry_run_done`) → indítás (`queued` → `running` → `completed` / `completed_with_errors` / `failed` / `cancelled`); a nem indított futás 24 óra után, a befejezett fájl 7 nap után `expired`. Az indítás csak akkor megy, ha a hozzárendelés és a beállítások hash-e egyezik az utoljára ellenőrzöttel (`revalidate_required` különben).
 - **Fájlkezelés:** `s3` lemez (`import.disk`), kulcs `tenants/{bérlő}/imports/{futás}/source.{csv|xlsx|xls}`; méret, üres fájl, kiterjesztés és tartalom egyeztetése (CSV csak szöveg; XLSX csak ZIP + `[Content_Types].xml` + `xl/workbook.xml`; XLS csak OLE2 `Workbook`/`Book` folyammal), oszlop-, sor- és cellakorlát, cellahossz-korlát; a CSV beolvasáskor `php://temp`-be, a munkafüzet 0600-as ideiglenes fájlba másolódik, amelyet a `close()` töröl.
@@ -71,12 +71,17 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 | 21 | lejárt fájl és 90 napnál régebbi főkönyv | `ft:import:prune` | törlés, `import.file.deleted` (`expired`) audit | Teszt (`ImportCustomersFlowTest`) |
 | 22 | kézi fájltörlés | törlés kérése | a fájl törlődik, `import.file.deleted` (`manual`) audit | Teszt (`ImportCustomersFlowTest`) |
 | 23 | magyar és angol felület | az oldalak megnyílnak | minden szöveg a saját nyelvén | CI (`ft:i18n:check`) |
-| 24 | XLSX és XLS munkafüzet (Axel-szerkezet: üres első lap, lebegőpontos kód cellák) | feltöltés, hozzárendelés, ellenőrzés, próbafuttatás, indítás | az első nem üres látható lap, a kódok egész szövegként, a vevők létrejönnek | Teszt (`ImportSpreadsheetFlowTest`, `SpreadsheetReadingTest`) |
-| 25 | rejtett vagy ismeretlen lap | lap választása | 422 `sheet_unavailable`, a futás nem változik | Teszt (`ImportSpreadsheetFlowTest`) |
-| 26 | makrós, jelszavas, csonka, zip-bombás, tartalmában eltérő munkafüzet | feltöltés | 422 a megfelelő kóddal, nem keletkezik futás | Teszt (`ImportSpreadsheetFlowTest`, `SpreadsheetSecurityTest`) |
-| 27 | XXE, „billion laughs”, külső entitás a munkafüzet XML-jében | olvasás | `file_unreadable`, nincs hálózati kérés és fájlolvasás | Teszt (`SpreadsheetSecurityTest`) |
-| 28 | 11–12 jegyű szám cella szöveg mezőben | ellenőrzés | `possible_lost_leading_zeros` figyelmeztetés, az érték változatlan | Teszt (`ImportSpreadsheetFlowTest`) |
-| 29 | véletlenszerűen sérített XLSX és XLS | olvasás | csak `ImportRunException`, soha összeomlás | Teszt (`SpreadsheetSecurityTest`, determinisztikus) |
+| 24 | induló készlet fájl, `import.stock` flag, Vezető | feltölt, ellenőriz, próbafuttat, indít | a nem létező sorok a készletszintet `Adjustment` mozgással kapják, `import_run_id` az `inventory.stock.changed` auditon; a próbafuttatás nem könyvel | Teszt (`ImportStockFlowTest`, `StockImportTargetTest`) |
+| 25 | ugyanaz a fájl újra | ellenőrzés és indítás | minden sor `Unchanged`, nincs új mozgás | Teszt (`ImportStockFlowTest`) |
+| 26 | induló import után mozgott készlet, a régi fájl újra | ellenőrzés és indítás | a sorok `Skipped` + `stock_already_present`, a készlet változatlan; `existing_stock=reconcile` a különbözetet könyveli | Teszt (`ImportStockFlowTest`, `StockImportTargetTest`) |
+| 27 | ismeretlen cikkszám/telephely, negatív, 3-nál több tizedes, túl nagy vagy kétszeri pár | ellenőrzés | soronkénti hiba, nincs írás, a jó sorok könyvelődnek | Teszt (`ImportStockFlowTest`, `StockImportTargetTest`, `QuantityParserTest`) |
+| 28 | egyéni szerep `import.run`-nal, `inventory.stock.manage` nélkül; Pénztáros | feltölt | 403, a célpont nem látszik; kikapcsolt `import.stock` 404 | Teszt (`ImportStockFlowTest`) |
+| 29 | XLSX és XLS munkafüzet (Axel-szerkezet: üres első lap, lebegőpontos kód cellák) | feltöltés, hozzárendelés, ellenőrzés, próbafuttatás, indítás | az első nem üres látható lap, a kódok egész szövegként, a vevők létrejönnek | Teszt (`ImportSpreadsheetFlowTest`, `SpreadsheetReadingTest`) |
+| 30 | rejtett vagy ismeretlen lap | lap választása | 422 `sheet_unavailable`, a futás nem változik | Teszt (`ImportSpreadsheetFlowTest`) |
+| 31 | makrós, jelszavas, csonka, zip-bombás, tartalmában eltérő munkafüzet | feltöltés | 422 a megfelelő kóddal, nem keletkezik futás | Teszt (`ImportSpreadsheetFlowTest`, `SpreadsheetSecurityTest`) |
+| 32 | XXE, „billion laughs”, külső entitás a munkafüzet XML-jében | olvasás | `file_unreadable`, nincs hálózati kérés és fájlolvasás | Teszt (`SpreadsheetSecurityTest`) |
+| 33 | 11–12 jegyű szám cella szöveg mezőben | ellenőrzés | `possible_lost_leading_zeros` figyelmeztetés, az érték változatlan | Teszt (`ImportSpreadsheetFlowTest`) |
+| 34 | véletlenszerűen sérített XLSX és XLS | olvasás | csak `ImportRunException`, soha összeomlás | Teszt (`SpreadsheetSecurityTest`, determinisztikus) |
 
 ## Nyilvános szerződések
 
@@ -93,8 +98,8 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 
 ## Beállításkulcsok
 
-- `config/import.php`: `disk` (`s3`), `max_file_bytes`, `max_rows`, `max_columns`, `max_cells` (sor × oszlop, munkafüzetnél), `max_cell_length`, `chunk_size`, `preview_rows`, `upload_retention_hours`, `file_retention_days`, `ledger_retention_days`, `stalled_after_minutes`, `problems_per_page`; `archive.*` (`max_entries`, `max_entry_bytes`, `max_total_bytes`, `max_ratio`), `spreadsheet.*` (`window_cells`, `max_seconds`, `max_memory_bytes`).
-- Feature flagek: `import.customers`, `import.products` (alapból ki).
+- `config/import.php`: `disk` (`s3`), `max_file_bytes`, `max_rows`, `max_columns`, `max_cells` (sor × oszlop, munkafüzetnél), `max_cell_length`, `chunk_size`, `preview_rows`, `upload_retention_hours`, `file_retention_days`, `ledger_retention_days`, `stalled_after_minutes`, `problems_per_page`, `require_clean_blocking_warnings` (figyelmeztetés-kódok, amelyeket az `error_policy=require_clean` hibaként kezel és az indítást `blocking_warnings_present` (422) hibával tiltja; ma: `quantity_separator_ambiguous`); `archive.*` (`max_entries`, `max_entry_bytes`, `max_total_bytes`, `max_ratio`), `spreadsheet.*` (`window_cells`, `max_seconds`, `max_memory_bytes`).
+- Feature flagek: `import.customers`, `import.products`, `import.stock` (alapból ki).
 
 ## Táblák
 

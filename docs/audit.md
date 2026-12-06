@@ -61,6 +61,7 @@ Laravel database notification séma, bérlői kötéssel: `id` (uuid), `tenant_i
 | `tenant.settings.updated` | `TenantSettingsController::update` | bérlő | user | tenant |
 | `tenant.profile.created` | `TenantRegistrationService::register` | az új bérlő | a regisztráló | tenant_profile |
 | `tenant.profile.updated` | `Events\TenantProfileUpdated` | bérlő | a módosító | tenant_profile (a bérlő azonosítója) |
+| `inventory.stock.changed` | `Inventory\Events\StockChanged` (`RecordInventoryAudit`) | bérlő | a mozgást rögzítő user | inventory_stock_movement (importból a `context.import_run_id` a futás azonosítója; cellaérték nincs benne) |
 | `import.run.created` | `Import\Services\ImportUploader` | bérlő | a feltöltő user | import_run |
 | `import.run.started` | `Import\Services\RunWorkflow::start` | bérlő | az indító user | import_run |
 | `import.run.completed` / `.cancelled` / `.failed` | `Import\Services\RunProcessor` | bérlő | a futás létrehozója | import_run (számlálók vagy `failure_code`; cellaérték soha) |

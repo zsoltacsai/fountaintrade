@@ -40,6 +40,7 @@ return [
     'run_not_ready' => 'Az import még nem áll készen erre a lépésre.',
     'run_in_progress' => 'Ugyanilyen import már fut.',
     'revalidate_required' => 'A hozzárendelés vagy a beállítások megváltoztak. Futtasd újra az ellenőrzést.',
+    'blocking_warnings_present' => 'A fájlban olyan figyelmeztetések vannak, amelyeket a hibakezelési szabály hibaként kezel (például kétértelmű tizedeselválasztó). Javítsd a fájlt, vagy engedd meg a problémás sorok kihagyását.',
     'errors_present' => 'A fájl hibás sorokat tartalmaz, a hibakezelési beállítás pedig hibátlan fájlt vár.',
     'not_cancellable' => 'Ez az import most nem szakítható meg.',
     'not_resumable' => 'Ez az import nem folytatható.',
