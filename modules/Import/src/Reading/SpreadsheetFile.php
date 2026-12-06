@@ -120,7 +120,7 @@ final class SpreadsheetFile implements TabularFile
                     'name' => (string) $info['worksheetName'],
                     'rows' => (int) $info['totalRows'],
                     'columns' => (int) $info['totalColumns'],
-                    'visible' => (string) ($info['sheetState'] ?? 'visible') === 'visible',
+                    'visible' => (string) $info['sheetState'] === 'visible',
                 ];
             }
         } catch (Throwable $exception) {
