@@ -21,7 +21,7 @@ defaults:
 jobs:
     lint:
         name: lint
-        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
         timeout-minutes: 20
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-lint
@@ -47,7 +47,7 @@ jobs:
 
     static:
         name: static
-        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
         timeout-minutes: 20
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-static
@@ -70,7 +70,7 @@ jobs:
 
     tests:
         name: tests
-        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
         timeout-minutes: 30
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-tests
@@ -93,7 +93,7 @@ jobs:
 
     frontend:
         name: frontend
-        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
         timeout-minutes: 30
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-frontend
@@ -116,7 +116,7 @@ jobs:
 
     deploy:
         name: deploy
-        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
         timeout-minutes: 20
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-deploy
@@ -139,7 +139,7 @@ jobs:
 
     compat:
         name: compat
-        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
         timeout-minutes: 40
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-compat
@@ -176,7 +176,7 @@ jobs:
         name: CI Gate
         if: always()
         needs: [lint, static, tests, frontend, deploy, compat]
-        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["ubuntu-latest"]') }}
         timeout-minutes: 5
         steps:
             - name: Require every job to succeed
