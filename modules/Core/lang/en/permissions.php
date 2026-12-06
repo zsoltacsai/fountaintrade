@@ -27,6 +27,9 @@ return [
                 'view' => 'View roles and their permissions',
                 'manage' => 'Create, edit and delete custom roles',
             ],
+            'audit' => [
+                'view' => 'View the activity log',
+            ],
             'settings' => [
                 'view' => 'View workspace settings',
                 'manage' => 'Change workspace settings',

@@ -25,6 +25,10 @@
             "description": "Create, edit and delete the custom roles of the tenant.",
             "roles": []
         },
+        "core.audit.view": {
+            "description": "View the audit log of the tenant: who did what and when, without addresses or device details.",
+            "roles": []
+        },
         "core.settings.view": {
             "description": "View the tenant settings (name, locale, country, currency).",
             "roles": ["manager", "accountant"]
@@ -42,6 +46,14 @@
         },
         "core.members": {
             "description": "Tenant member and custom role management endpoints.",
+            "since": "2.0.0"
+        },
+        "core.audit-log": {
+            "description": "Tenant audit log viewer page for members with the audit permission.",
+            "since": "2.0.0"
+        },
+        "core.notifications": {
+            "description": "Notification center page and unread counter for tenant members.",
             "since": "2.0.0"
         },
         "core.tenant-settings": {

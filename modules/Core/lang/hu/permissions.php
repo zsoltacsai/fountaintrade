@@ -27,6 +27,9 @@ return [
                 'view' => 'Szerepkörök és jogosultságaik megtekintése',
                 'manage' => 'Egyedi szerepkörök létrehozása, szerkesztése és törlése',
             ],
+            'audit' => [
+                'view' => 'A tevékenységnapló megtekintése',
+            ],
             'settings' => [
                 'view' => 'A munkaterület beállításainak megtekintése',
                 'manage' => 'A munkaterület beállításainak módosítása',

@@ -59,7 +59,7 @@ Forrás: a terv 26. pontja (production-first, kompenzáló intézkedések), a De
 
 ## 4. Feature flagek
 
-A flag alapból **ki** van, az értéke futásidejű és környezetenkénti (az adatbázisban, `core_feature_flags`); a kód nem ad alapértéket (`ft-feature-flags`). A bekapcsolás a Tulajdonos külön döntése. Definiált flagek: `core.invitations`, `core.members`, `core.tenant-settings`, `invoicing-billingo.provider`, `receipt-data.enyugta` (a `module.json` `features` kulcsai).
+A flag alapból **ki** van, az értéke futásidejű és környezetenkénti (az adatbázisban, `core_feature_flags`); a kód nem ad alapértéket (`ft-feature-flags`). A bekapcsolás a Tulajdonos külön döntése. Definiált flagek: `core.invitations`, `core.members`, `core.tenant-settings`, `core.audit-log`, `core.notifications`, `invoicing-billingo.provider`, `receipt-data.enyugta` (a `module.json` `features` kulcsai).
 
 Parancs (az aktív szín `app` konténerében; a `<szín>` a `ft-deploy status` szerint): `docker compose -p fountaintrade -f compose.prod.yaml exec -T app-<szín> php artisan ft:flag:enable <flag> <hatókör> --by=<név> --reason="<ok>" --no-interaction`. A compose-hívás pontos alakja (profil, `--env-file`) **ellenőrizendő** a valódi VPS-en.
 

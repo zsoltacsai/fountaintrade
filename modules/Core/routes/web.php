@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use FountainTrade\Core\Http\Controllers\AcceptTenantInvitationController;
+use FountainTrade\Core\Http\Controllers\AuditLogController;
+use FountainTrade\Core\Http\Controllers\NotificationController;
 use FountainTrade\Core\Http\Controllers\TaxpayerLookupController;
 use FountainTrade\Core\Http\Controllers\TenantInvitationController;
 use FountainTrade\Core\Http\Controllers\TenantMemberController;
@@ -63,6 +65,26 @@ Route::middleware(['web', 'feature:core.members', 'auth', 'verified', 'tenant'])
         Route::delete('roles/{role}', [TenantRoleController::class, 'destroy'])
             ->whereNumber('role')
             ->name('roles.destroy');
+    });
+
+Route::middleware(['web', 'feature:core.audit-log', 'auth', 'verified', 'tenant'])
+    ->prefix('app')
+    ->name('core.')
+    ->group(function (): void {
+        Route::get('audit', [AuditLogController::class, 'index'])
+            ->name('audit.index');
+    });
+
+Route::middleware(['web', 'feature:core.notifications', 'auth', 'verified', 'tenant'])
+    ->prefix('app')
+    ->name('core.')
+    ->group(function (): void {
+        Route::get('notifications', [NotificationController::class, 'index'])
+            ->name('notifications.index');
+        Route::post('notifications/read-all', [NotificationController::class, 'markAllRead'])
+            ->name('notifications.read-all');
+        Route::patch('notifications/{notification}/read', [NotificationController::class, 'markRead'])
+            ->name('notifications.read');
     });
 
 Route::middleware(['web', 'feature:core.tenant-settings', 'auth', 'verified', 'tenant'])

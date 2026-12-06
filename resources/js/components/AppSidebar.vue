@@ -15,6 +15,7 @@ import {
     MapPin,
     Package,
     Receipt,
+    ScrollText,
     Settings2,
     ShoppingCart,
     Tags,
@@ -39,6 +40,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { index as productsIndex } from '@/routes/catalog/products';
+import { index as auditIndex } from '@/routes/core/audit';
 import { index as invitationsIndex } from '@/routes/core/invitations';
 import { index as membersIndex } from '@/routes/core/members';
 import { index as rolesIndex } from '@/routes/core/roles';
@@ -165,6 +167,13 @@ const mainNavItems = computed<NavItem[]>(() => [
         icon: KeyRound,
         feature: 'core.members',
         permission: 'core.roles.view',
+    },
+    {
+        title: 'core::audit.nav',
+        href: auditIndex(),
+        icon: ScrollText,
+        feature: 'core.audit-log',
+        permission: 'core.audit.view',
     },
     {
         title: 'core::tenant-settings.nav',

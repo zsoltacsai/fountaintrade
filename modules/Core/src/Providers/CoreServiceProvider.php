@@ -23,6 +23,7 @@ use FountainTrade\Core\Console\Commands\SeedPlans;
 use FountainTrade\Core\Console\Commands\SeedReferenceData;
 use FountainTrade\Core\Console\Commands\SyncPermissions;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
+use FountainTrade\Core\Contracts\Audit\AuditLogReader;
 use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Calendar\NameDays;
@@ -38,6 +39,7 @@ use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\I18n\TranslationCatalog;
 use FountainTrade\Core\Contracts\Legal\LegalDocuments;
 use FountainTrade\Core\Contracts\Notifications\NotificationCenter;
+use FountainTrade\Core\Contracts\Notifications\NotificationInbox;
 use FountainTrade\Core\Contracts\Privacy\ConsentLog;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TaxpayerLookup;
@@ -90,6 +92,7 @@ use FountainTrade\Core\Models\TenantEntitlement;
 use FountainTrade\Core\Models\TenantInvitation;
 use FountainTrade\Core\Models\TenantModule;
 use FountainTrade\Core\Models\TenantUser;
+use FountainTrade\Core\Notifications\DatabaseNotificationInbox;
 use FountainTrade\Core\Notifications\NotificationService;
 use FountainTrade\Core\Policies\TenantInvitationPolicy;
 use FountainTrade\Core\Privacy\DatabaseConsentLog;
@@ -174,12 +177,14 @@ final class CoreServiceProvider extends ServiceProvider
 
         $this->app->singleton(AuditContextSanitizer::class);
         $this->app->singleton(AuditLog::class, AuditLogger::class);
+        $this->app->singleton(AuditLogReader::class, AuditLogger::class);
         $this->app->singleton(ConsentLog::class, DatabaseConsentLog::class);
         $this->app->singleton(LegalDocuments::class, MarkdownLegalDocuments::class);
         $this->app->singleton(TenantDirectory::class, EloquentTenantDirectory::class);
         $this->app->scoped(TenantInvoiceProfileDirectory::class, EloquentTenantInvoiceProfileDirectory::class);
         $this->app->scoped(TenantTimezone::class, ProfileTenantTimezone::class);
         $this->app->scoped(NotificationCenter::class, NotificationService::class);
+        $this->app->scoped(NotificationInbox::class, DatabaseNotificationInbox::class);
 
         $this->registerEntitlementServices();
         $this->registerPermissionServices();
