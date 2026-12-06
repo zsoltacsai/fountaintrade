@@ -71,7 +71,7 @@ Mért értékek (próbafutás a GitHub-hosted módban, egy eldobható draft PR-e
 - A workflow `permissions: contents: read`, az `actions/checkout` `persist-credentials: false`; ez GitHub-hosted módban is így marad. A CI-nek nincs titka, és a váltás nem ad hozzá újat; a tesztkulcsok a `compose.yaml` tesztszolgáltatásaiban vannak.
 - A tár privát, ezért fork PR nem releváns. Ha a tár valaha nyilvános lesz, a self-hosted runnert (privilegizált dind) előbb le kell választani, a hosted mód ettől független.
 - A GitHub-hosted VM minden futás után megsemmisül: a konténerek által gyökérként írt fájlok (`.env`, `public/build`, `storage`) nem maradnak vissza, a self-hosted `job-started` hook itt nem kell.
-- A `CI_RUNS_ON` változó a tárban írható (admin) jogú felhasználóknak módosítható; egy rossz érték (nem JSON, nem létező címke) a jobokat `queued` vagy hibás állapotban hagyja, a `CI Gate` ekkor nem zöld. Javítás: a változó törlése.
+- A `CI_RUNS_ON` változó a tárban írható (admin) jogú felhasználóknak módosítható. Az `actionlint` csak a kifejezés szintaxisát ellenőrzi, az értéket nem: érvénytelen JSON (pl. `ubuntu-latest` idézőjel és szögletes zárójel nélkül) a `fromJSON`-ban futásidejű hibát ad, a nem létező címke a jobot `queued` állapotban hagyja. A `null` és a `[]` szöveg nem üres, ezért **nem** esik vissza az alapértelmezésre (a job nem kap érvényes futtatót); csak az üres vagy törölt változó ad self-hosted futtatót. Egyik esetben sem zöld a `CI Gate`. Javítás: a változó törlése vagy helyes JSON-tömb beállítása.
 
 ## Visszatérés a self-hosted futtatóra
 
