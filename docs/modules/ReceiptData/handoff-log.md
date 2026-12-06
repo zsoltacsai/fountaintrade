@@ -2,6 +2,13 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/ReceiptData/AGENTS.md`](../../../modules/ReceiptData/AGENTS.md). 
 
+### 2026-12-06, Claude, NAV eNyugta beküldés a sandboxba (`feat/nav-enyugta-submission`)
+- A teljes leírás: `docs/handoff-log.md` (központi), a tervezési döntések és a kézi sandbox-próba: [`details.md`](details.md) „Beküldés a NAV sandboxba”.
+- Modulban készült: `Contracts\ReceiptDataSubmissions` (+ adat, állapot, blokkoló kivétel), `ReceiptSubmission` modell és `receipt_data_submissions` migráció, `BuildReceiptDataReport`, `NavReceiptClient`, `NavReceiptEndpoint` (sandbox-őr), `ReceiptSubmissionRunner` / `ReceiptSubmissionService`, `SubmitReceiptData` sorfeladat, két Artisan parancs, vezérlő és útvonalak (`throttle:nav-sandbox`), beállítási oldal beküldési szakasz (hu+en), `receipt-data.enyugta-submission` flag.
+- Döntések: bruttó = bizonylatérték, nem a kerekített fizetés; `total` tűrése 0; a beküldés nem számol ÁFÁ-t; egy nap egy adatszolgáltatás; ismeretlen kimenetel után `/receipt/list` egyeztetés az újraküldés előtt.
+- Kipróbálva: helyi Pint és a modul tesztjei (`Http::fake`, NAV-hívás nélkül). Nincs kipróbálva: valódi sandbox-hívás, PHPStan/phpat (CI), böngésző.
+- Következő: kézi sandbox-próba és a tűrés/kerekítés rögzítése; `/receipt/modify`, `/receipt/invalidate`; sorszámhézag-jelzés.
+
 ### 2026-12-05, Claude, NAV kerekítési szabály igazolása (`docs/nav-rounding-and-mojibake`)
 - Új szakasz a `details.md`-ben („NAV kerekítési szabály – igazolás”): a NAV nyugta-adatszolgáltatás (leírás v1.3) ÁFA-kategóriánként csak bruttó összeget kér, kerekítési szabályt vagy tűrést nem ír elő; a #82 „nincs újrakerekítés” döntése ezért a NAV felé nem kockázatos. Egyezik, eltérés nem található, kód nem változott.
 - Nem igazolt: 5 forintos készpénz-kerekítés az adatszolgáltatásban; a `total` / darabszám NAV-oldali ellenőrzése és tűrése; az Áfa tv. ÁFA-kerekítési szabálya; a leírás–séma verziópárosítás.
