@@ -14,6 +14,7 @@
 - Kipróbálva: `bash scripts/check-agents-size.sh`; a hivatkozott tárbeli fájlok és szerződések utánanézése (a dokumentum 3. pontja).
 - Nincs kipróbálva: semmi a megvalósításból (nincs kód); a Stripe-tényezők (aláírás-séma, tolerancia, HUF-kezelés, Checkout/portál beállítások, korlátozott kulcs jogai), a PHP 8.5/Laravel 13 kompatibilitás, a navigáció és az Inertia megosztott prop bővítési pontja, a `tenant` middleware csak olvasható hookja, az Invoicing folyamaton belüli hívása, a WP CareGrid-tények újraellenőrzése (a privát API terv 5.1 pontjából vettem át, a tárat nem olvastam újra), a jogi és adózási kérdések (mind „ellenőrizendő” a dokumentum 16. pontjában).
 - Következő: a tulajdonos és az Architekt megerősítése a D1 (Cashier), D3–D5 (platform számla, első fizetős kör, ÁFA) és D21 (kupon) döntésről; utána B1 (modulváz, kézi előfizetés, Entitlements-vezérlés) és az Architekt SZ1 ága egy időben.
+
 ### 2026-12-06, Claude, Import: termék-CSV célpont a Catalogban (`feat/import-products-csv`)
 - Kiindulás: `main` (`b03c88b`, az I1 PR #92 után); a [`import-module-design.md`](import-module-design.md) 6.2 és I4 pontja szerint, az I1 mintájára. Részletes napló: [`modules/Catalog/handoff-log.md`](modules/Catalog/handoff-log.md), [`modules/Import/handoff-log.md`](modules/Import/handoff-log.md); döntések: [`modules/Catalog/details.md`](modules/Catalog/details.md).
 - Készült:
