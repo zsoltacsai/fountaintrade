@@ -132,6 +132,22 @@ final class ImportStockFlowTest extends TestCase
         $this->assertSame('keep', $show->json('target_options.0.default'));
     }
 
+    public function test_the_target_picker_lists_customers_products_and_stock_together(): void
+    {
+        $this->enableFeature('import.products');
+
+        $targets = $this->actingAs($this->user)->getJson(route('import.index'))->assertOk()->json('targets');
+        $keys = array_column($targets, 'key');
+        sort($keys);
+
+        $this->assertSame(['customers', 'products', 'stock'], $keys);
+        $this->assertSame(['Induló készlet'], array_column(array_filter($targets, static fn (array $target): bool => $target['key'] === 'stock'), 'label'));
+
+        $this->disableFeature('import.customers');
+        $this->disableFeature('import.products');
+        $this->assertSame(['stock'], array_column($this->actingAs($this->user)->getJson(route('import.index'))->assertOk()->json('targets'), 'key'));
+    }
+
     public function test_validation_and_dry_run_book_nothing(): void
     {
         $run = $this->validated($this->csv('COF-1;MAIN;5', 'TEA-1;WH;2,5'));
