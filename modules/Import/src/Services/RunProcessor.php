@@ -16,6 +16,9 @@ use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Core\Contracts\Notifications\NotificationCenter;
 use FountainTrade\Import\Models\ImportRun;
 use FountainTrade\Import\Notifications\ImportFinishedNotification;
+use FountainTrade\Import\Profiles\ImportProfile;
+use FountainTrade\Import\Profiles\ProfileRepository;
+use FountainTrade\Import\Profiles\ProfileRuntime;
 use FountainTrade\Import\Reading\SourceRow;
 use FountainTrade\Import\Reading\TabularFile;
 use FountainTrade\Import\Support\ImportPhase;
@@ -35,6 +38,7 @@ final readonly class RunProcessor
         private RecordBuilder $records,
         private KeyHasher $hasher,
         private ImportAudit $audit,
+        private ProfileRepository $profiles,
         private NotificationCenter $notifications,
         private LoggerInterface $logger,
     ) {}
@@ -117,7 +121,7 @@ final readonly class RunProcessor
         }
 
         $run->forceFill([
-            'rows_created' => 0, 'rows_updated' => 0, 'rows_unchanged' => 0, 'rows_skipped' => 0, 'rows_failed' => 0, 'rows_warning' => 0,
+            'rows_created' => 0, 'rows_updated' => 0, 'rows_unchanged' => 0, 'rows_skipped' => 0, 'rows_profile_skipped' => 0, 'rows_failed' => 0, 'rows_warning' => 0,
             'current_row' => 0, 'failure_code' => null,
         ])->save();
     }
@@ -136,6 +140,8 @@ final readonly class RunProcessor
         $chunkSize = max(1, (int) config('import.chunk_size', 200));
         $maxRows = (int) config('import.max_rows');
 
+        $profile = $this->profile($run, $target);
+        $runtime = null;
         $headers = [];
         $buffer = [];
         $total = 0;
@@ -153,6 +159,14 @@ final readonly class RunProcessor
                     throw new ImportRunException('too_many_columns');
                 }
 
+                if ($profile !== null) {
+                    if ($profile->missingRequired($profile->resolveColumns($headers)) !== []) {
+                        throw new ImportRunException('profile_mismatch');
+                    }
+
+                    $runtime = ProfileRuntime::make($profile, $run->target, $headers, $options);
+                }
+
                 continue;
             }
 
@@ -163,7 +177,7 @@ final readonly class RunProcessor
             $buffer[$rowNumber] = $row;
 
             if (count($buffer) >= $chunkSize) {
-                if (! $this->chunk($run, $phase, $target, $context, $fields, $mapping, $clearEmpty, $buffer, $internalErrors)) {
+                if (! $this->chunk($run, $phase, $target, $context, $fields, $mapping, $clearEmpty, $buffer, $internalErrors, $runtime)) {
                     $this->cancel($run);
 
                     return;
@@ -173,13 +187,28 @@ final readonly class RunProcessor
             }
         }
 
-        if ($buffer !== [] && ! $this->chunk($run, $phase, $target, $context, $fields, $mapping, $clearEmpty, $buffer, $internalErrors)) {
+        if ($buffer !== [] && ! $this->chunk($run, $phase, $target, $context, $fields, $mapping, $clearEmpty, $buffer, $internalErrors, $runtime)) {
             $this->cancel($run);
 
             return;
         }
 
-        $this->complete($run, $phase, $headers, $mapping, $total);
+        $this->complete($run, $phase, $headers, $mapping, $total, $runtime?->skippedCounts() ?? []);
+    }
+
+    private function profile(ImportRun $run, ImportTarget $target): ?ImportProfile
+    {
+        if ($run->profile === null) {
+            return null;
+        }
+
+        $profile = $this->profiles->find($run->profile);
+
+        if ($profile === null || $profile->version !== $run->profile_version || ! $profile->supports($run->target, $run->format) || ! $profile->declaredBy($target)) {
+            throw new ImportRunException('profile_outdated');
+        }
+
+        return $profile;
     }
 
     /**
@@ -187,7 +216,7 @@ final readonly class RunProcessor
      * @param  array<string, int>  $mapping
      * @param  array<int, SourceRow>  $buffer
      */
-    private function chunk(ImportRun $run, ImportPhase $phase, ImportTarget $target, ImportContext $context, array $fields, array $mapping, bool $clearEmpty, array $buffer, int &$internalErrors): bool
+    private function chunk(ImportRun $run, ImportPhase $phase, ImportTarget $target, ImportContext $context, array $fields, array $mapping, bool $clearEmpty, array $buffer, int &$internalErrors, ?ProfileRuntime $runtime): bool
     {
         $rowNumbers = array_keys($buffer);
         $done = $phase === ImportPhase::Apply ? $this->ledgerRows($run, $phase, $rowNumbers) : [];
@@ -200,10 +229,22 @@ final readonly class RunProcessor
                 continue;
             }
 
-            $built = $this->records->build($rowNumber, $fields, $mapping, $row, $clearEmpty);
+            if ($runtime?->skips($row) === true) {
+                continue;
+            }
+
+            $built = $this->records->build($rowNumber, $fields, $mapping, $row, $clearEmpty, $runtime);
 
             if ($built->blank) {
                 continue;
+            }
+
+            if ($runtime !== null) {
+                $built = $runtime->refine($built, $row);
+
+                if ($built === null) {
+                    continue;
+                }
             }
 
             $result = $this->evaluate($run, $phase, $target, $context, $built, isset($duplicates[$rowNumber]), $internalErrors);
@@ -410,10 +451,12 @@ final readonly class RunProcessor
     /**
      * @param  list<string>  $headers
      * @param  array<string, int>  $mapping
+     * @param  array<string, int>  $skipped
      */
-    private function complete(ImportRun $run, ImportPhase $phase, array $headers, array $mapping, int $total): void
+    private function complete(ImportRun $run, ImportPhase $phase, array $headers, array $mapping, int $total, array $skipped): void
     {
         $this->recount($run, $phase);
+        $run->forceFill(['rows_profile_skipped' => array_sum($skipped)]);
 
         if ($phase === ImportPhase::Validate) {
             $mapped = array_flip($mapping);
@@ -423,6 +466,10 @@ final readonly class RunProcessor
                 if (! isset($mapped[$index]) && count($issues) < 50) {
                     $issues[] = ['code' => 'column_skipped', 'column' => mb_substr($header, 0, 80)];
                 }
+            }
+
+            foreach ($skipped as $reason => $count) {
+                $issues[] = ['code' => 'profile_skipped_'.$reason, 'count' => $count];
             }
 
             $run->forceFill(['rows_total' => $total, 'file_issues' => $issues]);

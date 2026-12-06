@@ -121,8 +121,8 @@ final class StockImportTargetTest extends TestCase
         $this->assertSame('inventory', $target->module());
         $this->assertSame('inventory.stock.manage', $target->requiredPermission());
         $this->assertSame('import.stock', $target->featureFlag());
-        $this->assertSame([['sku', 'location']], $target->naturalKeys());
-        $this->assertSame(['sku', 'location', 'quantity'], array_map(static fn ($field): string => $field->key, $target->fields()));
+        $this->assertSame([['sku', 'location'], ['barcode', 'location']], $target->naturalKeys());
+        $this->assertSame(['sku', 'barcode', 'location', 'quantity'], array_map(static fn ($field): string => $field->key, $target->fields()));
         $this->assertSame('keep', $target->options()[0]->default);
     }
 
@@ -359,5 +359,117 @@ final class StockImportTargetTest extends TestCase
         $this->assertSame(ImportAction::Unchanged, $same->action);
         $this->assertSame($before, $this->movements());
         $this->assertSame('2.000', $this->level());
+    }
+
+    private function barcode(string $barcode): void
+    {
+        DB::table('catalog_product_barcodes')->insert([
+            'tenant_id' => $this->tenantId,
+            'product_id' => $this->productId,
+            'barcode' => $barcode,
+            'barcode_key' => str_pad($barcode, 14, '0', STR_PAD_LEFT),
+            'is_primary' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    public function test_a_row_with_only_a_barcode_finds_the_product_by_barcode(): void
+    {
+        $this->barcode('5998000000012');
+
+        $result = $this->apply(['sku' => null, 'barcode' => '5998000000012']);
+
+        $this->assertSame(ImportOutcome::Created, $result->outcome);
+        $this->assertSame('5.000', $this->level());
+
+        $unknown = $this->target()->plan($this->record(['sku' => null, 'barcode' => '5998000000029']), $this->context(ImportMode::Plan));
+        $this->assertSame(['unknown_product'], $this->codes($unknown->issues));
+        $this->assertSame('barcode', $unknown->issues[0]->field);
+    }
+
+    public function test_the_sku_wins_over_the_barcode_and_a_row_with_neither_is_invalid(): void
+    {
+        $this->barcode('5998000000012');
+        [, $otherSku] = $this->createProduct($this->tenantId, 'SKU-2', 'Tea');
+
+        $plan = $this->target()->plan($this->record(['sku' => $otherSku, 'barcode' => '5998000000012']), $this->context(ImportMode::Plan));
+        $this->assertSame(ImportAction::Create, $plan->action);
+        $this->assertSame('stock:'.$this->location->id.':'.DB::table('catalog_products')->where('sku', 'SKU-2')->value('id'), $plan->key);
+
+        $none = $this->target()->plan($this->record(['sku' => null, 'barcode' => null]), $this->context(ImportMode::Plan));
+        $this->assertSame(ImportAction::Invalid, $none->action);
+        $this->assertSame(['required_missing'], $this->codes($none->issues));
+    }
+
+    public function test_the_barcode_of_another_tenant_is_unknown(): void
+    {
+        [$otherTenantId] = $this->tenantWithMember(SystemRole::Manager);
+        [$theirProduct] = $this->createProduct($otherTenantId, 'THEIR-SKU');
+        DB::table('catalog_product_barcodes')->insert([
+            'tenant_id' => $otherTenantId,
+            'product_id' => $theirProduct,
+            'barcode' => '5998000000036',
+            'barcode_key' => '05998000000036',
+            'is_primary' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->actAsTenant($this->tenantId);
+
+        $plan = $this->target()->plan($this->record(['sku' => null, 'barcode' => '5998000000036']), $this->context(ImportMode::Plan));
+
+        $this->assertSame(['unknown_product'], $this->codes($plan->issues));
+    }
+
+    public function test_the_chosen_location_applies_to_rows_without_a_location_cell_and_never_warns(): void
+    {
+        $other = $this->createLocation($this->tenantId, ['code' => 'WH', 'name' => 'Warehouse']);
+
+        $none = $this->target()->plan($this->record(['location' => null]), $this->context(ImportMode::Plan));
+        $this->assertSame(['location_required'], $this->codes($none->issues));
+
+        $chosen = $this->context(ImportMode::Apply, ['default_location' => (string) $other->id]);
+        $plan = $this->target()->plan($this->record(['location' => null]), $this->context(ImportMode::Plan, ['default_location' => (string) $other->id]));
+        $this->assertSame(ImportAction::Create, $plan->action);
+        $this->assertNotContains('default_location_used', $this->codes($plan->issues));
+
+        $this->target()->apply($this->record(['location' => null]), $chosen);
+        $this->assertSame(1, DB::table('inventory_stock_levels')->where('location_id', $other->id)->where('product_id', $this->productId)->count());
+        $this->assertSame(0, DB::table('inventory_stock_levels')->where('location_id', $this->location->id)->count());
+
+        $explicit = $this->target()->plan($this->record(['location' => 'MAIN']), $this->context(ImportMode::Plan, ['default_location' => (string) $other->id]));
+        $this->assertSame('stock:'.$this->location->id.':'.$this->productId, $explicit->key);
+    }
+
+    public function test_a_chosen_location_that_is_inactive_or_foreign_is_rejected(): void
+    {
+        $closed = $this->createLocation($this->tenantId, ['code' => 'OLD', 'name' => 'Closed', 'active' => false]);
+        [$otherTenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $theirs = $this->createLocation($otherTenantId, ['code' => 'THEIRS', 'name' => 'Other shop']);
+        $this->actAsTenant($this->tenantId);
+
+        $inactive = $this->target()->plan($this->record(['location' => null]), $this->context(ImportMode::Plan, ['default_location' => (string) $closed->id]));
+        $foreign = $this->target()->plan($this->record(['location' => null]), $this->context(ImportMode::Plan, ['default_location' => (string) $theirs->id]));
+        $garbage = $this->target()->plan($this->record(['location' => null]), $this->context(ImportMode::Plan, ['default_location' => 'abc']));
+
+        $this->assertSame(['location_inactive'], $this->codes($inactive->issues));
+        $this->assertSame(['unknown_location'], $this->codes($foreign->issues));
+        $this->assertSame(ImportAction::Create, $garbage->action);
+    }
+
+    public function test_the_location_option_lists_only_the_active_locations_of_the_tenant(): void
+    {
+        $this->createLocation($this->tenantId, ['code' => 'OLD', 'name' => 'Closed', 'active' => false]);
+        [$otherTenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $this->createLocation($otherTenantId, ['code' => 'THEIRS', 'name' => 'Other shop']);
+        $this->actAsTenant($this->tenantId);
+
+        $option = collect($this->target()->options())->firstWhere('key', 'default_location');
+
+        $this->assertNotNull($option);
+        $this->assertSame(['', (string) $this->location->id], $option->values);
+        $this->assertSame('', $option->default);
+        $this->assertContains('Main shop', $option->valueLabelKeys);
     }
 }

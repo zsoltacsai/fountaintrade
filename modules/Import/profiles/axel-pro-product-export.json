@@ -1,0 +1,72 @@
+{
+    "key": "axelpro_product_export",
+    "program": "axelpro",
+    "version": 1,
+    "formats": ["xls", "xlsx"],
+    "columns": {
+        "name": {"headers": ["Megnevezés"], "required": true},
+        "sku": {"headers": ["Cikkszám"], "required": true},
+        "group": {"headers": ["Csoport"], "required": true},
+        "stock": {"headers": ["Készlet"], "required": true},
+        "unit": {"headers": ["Mértékegység"], "required": true},
+        "purchase_net": {"headers": ["Nettó Beszerzési ár"], "required": true},
+        "purchase_currency": {"headers": ["Beszerzési ár pénznem"]},
+        "sale_net": {"headers": ["Nettó Eladási ár"], "required": true},
+        "sale_gross": {"headers": ["Bruttó Eladási ár"], "required": true},
+        "sale_currency": {"headers": ["Eladási ár pénznem"]},
+        "barcode": {"headers": ["Vonalkód"], "required": true}
+    },
+    "targets": {
+        "products": {
+            "columns": {
+                "sku": "sku",
+                "name": "name",
+                "barcode": "barcode",
+                "unit": "unit",
+                "sale_price_net": "sale_net",
+                "sale_price_gross": "sale_gross",
+                "purchase_price_net": "purchase_net"
+            },
+            "options": {"sku_from_barcode": "on"},
+            "row_rules": [
+                {
+                    "reason": "purchase_currency",
+                    "action": "fail",
+                    "code": "unsupported_currency",
+                    "field": "purchase_price_net",
+                    "when": [
+                        {"column": "purchase_currency", "op": "not_empty"},
+                        {"column": "purchase_currency", "op": "not_in", "value": ["HUF"]}
+                    ]
+                },
+                {
+                    "reason": "sale_currency",
+                    "action": "fail",
+                    "code": "unsupported_currency",
+                    "field": "sale_price_net",
+                    "when": [
+                        {"column": "sale_currency", "op": "not_empty"},
+                        {"column": "sale_currency", "op": "not_in", "value": ["HUF"]}
+                    ]
+                }
+            ],
+            "record_rules": [
+                {"type": "drop_short_digits", "field": "barcode", "min_digits": 4, "code": "profile_barcode_ignored"},
+                {"type": "derive_vat_rate", "field": "vat_rate", "net": "sale_price_net", "gross": "sale_price_gross", "rates": ["27", "18", "5"], "tolerance": "1"}
+            ],
+            "leading_zero_lengths": {"barcode": [11, 12]}
+        },
+        "stock": {
+            "columns": {
+                "sku": "sku",
+                "barcode": "barcode",
+                "quantity": "stock"
+            },
+            "record_rules": [
+                {"type": "drop_short_digits", "field": "barcode", "min_digits": 4, "code": "profile_barcode_ignored"},
+                {"type": "skip_when_zero", "field": "quantity", "reason": "zero_quantity"}
+            ],
+            "leading_zero_lengths": {"barcode": [11, 12]}
+        }
+    }
+}

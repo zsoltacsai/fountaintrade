@@ -10,17 +10,20 @@ use FountainTrade\Core\Contracts\Import\ImportIssue;
 use FountainTrade\Core\Contracts\Import\ImportRecord;
 use FountainTrade\Core\Contracts\Import\ImportSeverity;
 use FountainTrade\Import\Parsing\ValueParser;
+use FountainTrade\Import\Profiles\ProfileRuntime;
 use FountainTrade\Import\Reading\SourceRow;
 
 final readonly class RecordBuilder
 {
+    private const array LEADING_ZERO_LENGTHS = [11, 12, 13, 14];
+
     public function __construct(private ValueParser $parser) {}
 
     /**
      * @param  list<ImportField>  $fields
      * @param  array<string, int>  $mapping
      */
-    public function build(int $rowNumber, array $fields, array $mapping, SourceRow $row, bool $clearEmpty): BuiltRow
+    public function build(int $rowNumber, array $fields, array $mapping, SourceRow $row, bool $clearEmpty, ?ProfileRuntime $profile = null): BuiltRow
     {
         $values = [];
         $issues = [];
@@ -60,7 +63,7 @@ final readonly class RecordBuilder
                 $issues[] = new ImportIssue('formula_cell', $field->key, ImportSeverity::Warning);
             }
 
-            if ($isNumeric && $field->type === ImportFieldType::Text && preg_match('/^\d{11,14}$/', trim($raw)) === 1) {
+            if ($isNumeric && $field->type === ImportFieldType::Text && $this->mayHaveLostZeros(trim($raw), $profile?->leadingZeroLengths($field->key) ?? self::LEADING_ZERO_LENGTHS)) {
                 $issues[] = new ImportIssue('possible_lost_leading_zeros', $field->key, ImportSeverity::Warning);
             }
 
@@ -76,6 +79,14 @@ final readonly class RecordBuilder
         }
 
         return new BuiltRow(new ImportRecord($rowNumber, $values), $issues, $blank);
+    }
+
+    /**
+     * @param  list<int>  $lengths
+     */
+    private function mayHaveLostZeros(string $value, array $lengths): bool
+    {
+        return ctype_digit($value) && in_array(strlen($value), $lengths, true);
     }
 
     private function isFormulaLike(ImportField $field, string $value): bool

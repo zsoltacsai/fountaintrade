@@ -4,6 +4,13 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerülj felülre.
 
+### 2026-12-06, Claude, Inventory: induló készlet import, vonalkód és raktár-paraméter (Import I4 profilokhoz, `feat/import-i4-profiles-jutasoft-axelpro`)
+- Készült (`StockImportTarget`, additív): új `barcode` mező (a cikkszám üres esetén a `ProductCatalog::findByBarcode` oldja fel a terméket, ismeretlen: `unknown_product` a `barcode` mezőn; a cikkszám erősebb), a `sku` már nem önmagában kötelező (a kettő közül az egyik kell), új természetes kulcs `(barcode, location)`, új `default_location` opció (a bérlő aktív telephelyei; a telephely nélküli sorokra érvényes figyelmeztetés nélkül, a sor saját cellája erősebb; inaktív vagy más bérlő telephelye hiba). Fordítás hu+en.
+- Szerződésváltozás: nincs (a `ProductCatalog::findByBarcode` a Catalog #99-es szelete; a célpont mezői és opciói az Import motor felé additívak).
+- Kipróbálva (Docker): `StockImportTargetTest` 29 teszt (vonalkód-keresés, cikkszám elsőbbsége, másik bérlő vonalkódja, választott telephely, inaktív/idegen telephely, a telephely-opció tartalma). Nincs kipróbálva: a teljes tesztkészlet helyben (a `CI Gate` futtatja).
+- Következő: lásd az Import napló I4 bejegyzését.
+
+
 ### 2026-12-06, Claude, Import I6: induló készlet CSV célpont (`feat/import-opening-stock-csv`)
 - Készült: `Import\StockImportTarget` (`stock`, `import.stock` flag, `import.run` + `inventory.stock.manage`), `QuantityParser`, `inventory::import.*` fordítások; `StockMovementInput`/`StockChanged` opcionális `importRunId` (audit: `import_run_id`). Termék: `ProductCatalog::findBySku` (új Catalog-szerződés nincs); telephely: kód, majd egyedi név, hiányában az egyetlen aktív telephely; írás: `StockLedger::record()`, `Adjustment`, megjegyzés `Opening stock import #<futás>`.
 - Döntések (részletek a `details.md` „Import: induló készlet” szakaszában): (1) idempotencia állapot-alapú, de alapból csak az első indulásra ír (`existing_stock=keep`: meglévő készlettörténetnél a sor kimarad), mert egy régi vagy újra feltöltött fájl a tisztán célállapot-alapú módban visszaírná az eladott készletet; `reconcile` opcióval a különbözet könyvelhető; (2) nincs új `Opening` ok (D13); (3) a mennyiség `Text` mező és saját értelmező, mert az általános tizedes-értelmező az `1,500`-at 1500-nak olvasná; (4) vonalkód és beszerzési egységár nincs (a Catalog/készletmodell nem tárolja).

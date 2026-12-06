@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
@@ -19,6 +19,12 @@ type TargetItem = {
         label: string;
         required: boolean;
         is_key: boolean;
+    }[];
+    profiles: {
+        key: string;
+        name: string;
+        description: string;
+        formats: string[];
     }[];
 };
 
@@ -41,14 +47,40 @@ const props = defineProps<{
 
 const { t, formatDateTime, formatNumber } = useI18n();
 
-const form = useForm<{ target: string; file: File | null }>({
+const form = useForm<{ target: string; file: File | null; profile: string }>({
     target: props.targets[0]?.key ?? '',
     file: null,
+    profile: '',
 });
+
+watch(
+    () => form.target,
+    () => {
+        form.profile = '';
+    },
+);
 
 const selectedTarget = computed(() =>
     props.targets.find((target) => target.key === form.target),
 );
+
+const fileFormat = computed(
+    () => form.file?.name.split('.').pop()?.toLowerCase() ?? null,
+);
+
+const profileOptions = computed(() =>
+    (selectedTarget.value?.profiles ?? []).filter(
+        (item) =>
+            fileFormat.value === null ||
+            item.formats.includes(fileFormat.value),
+    ),
+);
+
+watch(profileOptions, (options) => {
+    if (!options.some((item) => item.key === form.profile)) {
+        form.profile = '';
+    }
+});
 
 const onFile = (event: Event): void => {
     const input = event.target as HTMLInputElement;
@@ -107,6 +139,29 @@ const submit = (): void => {
                     </option>
                 </select>
                 <InputError :message="form.errors.target" />
+            </div>
+
+            <div v-if="profileOptions.length > 0" class="grid gap-2">
+                <Label for="import-profile">{{
+                    t('import::import.upload.profile')
+                }}</Label>
+                <select
+                    id="import-profile"
+                    v-model="form.profile"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                    <option value="">
+                        {{ t('import::import.upload.profile_auto') }}
+                    </option>
+                    <option
+                        v-for="item in profileOptions"
+                        :key="item.key"
+                        :value="item.key"
+                    >
+                        {{ item.name }}
+                    </option>
+                </select>
+                <InputError :message="form.errors.profile" />
             </div>
 
             <div class="grid gap-2">

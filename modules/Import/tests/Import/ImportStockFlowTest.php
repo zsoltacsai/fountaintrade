@@ -288,7 +288,7 @@ final class ImportStockFlowTest extends TestCase
         $this->assertSame(['unknown_product', 'unknown_location', 'quantity_negative', 'quantity_precision', 'duplicate_key_in_file', 'required_missing'], $codes);
 
         $report = $this->actingAs($this->user)->get(route('import.runs.errors', ['run' => $run->id]))->assertOk();
-        $this->assertStringContainsString('Ilyen cikkszámú termék nincs a katalógusban.', $report->streamedContent());
+        $this->assertStringContainsString('Ilyen cikkszámú vagy vonalkódú termék nincs a katalógusban.', $report->streamedContent());
     }
 
     public function test_a_file_without_a_location_column_uses_the_only_active_location(): void

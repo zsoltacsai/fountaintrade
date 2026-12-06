@@ -7,6 +7,8 @@ namespace FountainTrade\Import\Services;
 use App\Models\User;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Import\Models\ImportRun;
+use FountainTrade\Import\Profiles\ImportProfile;
+use FountainTrade\Import\Profiles\ProfileRepository;
 use FountainTrade\Import\Reading\CsvFile;
 use FountainTrade\Import\Reading\FileSniffer;
 use FountainTrade\Import\Reading\SpreadsheetFile;
@@ -21,9 +23,10 @@ final readonly class ImportUploader
     public function __construct(
         private FilesystemManager $storage,
         private ImportAudit $audit,
+        private ProfileRepository $profiles,
     ) {}
 
-    public function store(UploadedFile $file, ImportTarget $target, User $user, int $tenantId): ImportRun
+    public function store(UploadedFile $file, ImportTarget $target, User $user, int $tenantId, ?string $profileKey = null): ImportRun
     {
         $path = $file->getRealPath();
         $size = (int) $file->getSize();
@@ -49,9 +52,10 @@ final readonly class ImportUploader
             [$sheet, $sheets] = $this->inspect($path, $format);
         }
 
-        $options = $this->defaultOptions($target);
+        $profile = $this->profile($profileKey, $target, $format);
+        $options = [...$this->defaultOptions($target), ...($profile === null ? [] : [...$profile->defaultOptions(), ...$profile->targets[$target->key()]->options])];
 
-        $run = DB::transaction(function () use ($file, $path, $size, $user, $target, $format, $encoding, $delimiter, $sheet, $sheets, $options): ImportRun {
+        $run = DB::transaction(function () use ($file, $path, $size, $user, $target, $format, $encoding, $delimiter, $sheet, $sheets, $options, $profile): ImportRun {
             $run = ImportRun::query()->create([
                 'target' => $target->key(),
                 'status' => ImportStatus::Uploaded,
@@ -65,6 +69,8 @@ final readonly class ImportUploader
                 'delimiter' => $delimiter,
                 'sheet' => $sheet,
                 'sheets' => $sheets,
+                'profile' => $profile?->key,
+                'profile_version' => $profile?->version,
                 'header_row' => 1,
                 'options' => $options,
                 'file_expires_at' => now()->addHours((int) config('import.upload_retention_hours', 24)),
@@ -93,6 +99,21 @@ final readonly class ImportUploader
         ]);
 
         return $run;
+    }
+
+    private function profile(?string $key, ImportTarget $target, string $format): ?ImportProfile
+    {
+        if ($key === null || $key === '') {
+            return null;
+        }
+
+        $profile = $this->profiles->find($key);
+
+        if ($profile === null || ! $profile->supports($target->key(), $format) || ! $profile->declaredBy($target)) {
+            throw new ImportRunException('profile_unavailable');
+        }
+
+        return $profile;
     }
 
     public function disk(): string
