@@ -6,19 +6,23 @@ return [
     'target' => 'Induló készlet',
     'fields' => [
         'sku' => 'Cikkszám',
+        'barcode' => 'Vonalkód',
         'location' => 'Raktár / telephely',
         'quantity' => 'Mennyiség',
     ],
     'options' => [
+        'default_location' => 'Telephely a telephely nélküli sorokhoz',
+        'default_location_help' => 'Nincs telephely oszlop a fájlban? Válaszd ki azt a telephelyet, amelyhez a mennyiségek tartoznak. A fájlban lévő telephely oszlop mindig erősebb. Üresen hagyva az egyetlen aktív telephely lesz használva; egynél több aktív telephelynél minden sorhoz kell telephely oszlop.',
         'existing_stock' => 'Olyan termék sora, amelynek már van készlete a telephelyen',
         'existing_stock_help' => 'Megtartás (alapértelmezett): a sor kimarad, így egy ismételt vagy régi fájl sem módosítja a már mozgó készletet. Egyeztetés: a fájl és a jelenlegi mennyiség különbsége korrekcióként könyvelődik; csak egy hibás induló import javítására használd. Az általános beállításoknál a „Sor kihagyása” mindig megtartja a jelenlegi készletet.',
         'values' => [
+            'no_default_location' => 'Nincs alapértelmezés (a fájl vagy az egyetlen aktív telephely)',
             'keep' => 'A jelenlegi készlet megtartása',
             'reconcile' => 'A különbség könyvelése korrekcióként',
         ],
     ],
     'issues' => [
-        'unknown_product' => 'Ilyen cikkszámú termék nincs a katalógusban.',
+        'unknown_product' => 'Ilyen cikkszámú vagy vonalkódú termék nincs a katalógusban.',
         'unknown_location' => 'Nincs ilyen kódú vagy nevű telephely.',
         'ambiguous_location' => 'Több telephelynek is ez a neve. Használd a telephely kódját.',
         'location_required' => 'A sorban nincs telephely, és a munkaterületnek több aktív telephelye van. Rendelj hozzá telephely oszlopot.',

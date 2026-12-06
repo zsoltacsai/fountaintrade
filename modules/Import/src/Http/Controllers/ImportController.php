@@ -13,6 +13,11 @@ use FountainTrade\Import\Http\Requests\StoreImportRunRequest;
 use FountainTrade\Import\Http\Requests\UpdateImportMappingRequest;
 use FountainTrade\Import\Models\ImportRun;
 use FountainTrade\Import\Models\ImportRunRow;
+use FountainTrade\Import\Profiles\ImportProfile;
+use FountainTrade\Import\Profiles\ProfileAdvice;
+use FountainTrade\Import\Profiles\ProfileAdvisor;
+use FountainTrade\Import\Profiles\ProfileRepository;
+use FountainTrade\Import\Profiles\ProfileRuntime;
 use FountainTrade\Import\Services\ColumnMapper;
 use FountainTrade\Import\Services\ErrorReport;
 use FountainTrade\Import\Services\ImportUploader;
@@ -44,6 +49,8 @@ final readonly class ImportController
         private ImportUploader $uploader,
         private PreviewReader $previews,
         private ColumnMapper $mapper,
+        private ProfileAdvisor $advisor,
+        private ProfileRepository $profiles,
         private RunWorkflow $workflow,
         private ErrorReport $report,
         private TenantContext $tenants,
@@ -58,6 +65,7 @@ final readonly class ImportController
             'key' => $target->key(),
             'label' => $this->targetLabel($target),
             'fields' => array_map(fn (ImportField $field): array => ['key' => $field->key, 'label' => __($field->labelKey), 'required' => $field->required, 'is_key' => $field->isKey], $target->fields()),
+            'profiles' => array_map($this->profileSummary(...), array_values(array_filter($this->profiles->all(), static fn (ImportProfile $profile): bool => isset($profile->targets[$target->key()])))),
         ], $this->access->visibleTo($user));
 
         $runs = ImportRun::query()->orderByDesc('id')->limit(50)->get()
@@ -87,7 +95,7 @@ final readonly class ImportController
         }
 
         try {
-            $run = $this->uploader->store($file, $target, $user, $this->tenantId());
+            $run = $this->uploader->store($file, $target, $user, $this->tenantId(), $request->input('profile') === null ? null : (string) $request->input('profile'));
         } catch (ImportRunException $exception) {
             throw $this->invalid($exception, 'file');
         }
@@ -109,16 +117,10 @@ final readonly class ImportController
         $manage = Gate::allows('import.run') && $this->canManage($target, $this->user($request));
 
         $data = [
-            'run' => [...$this->summary($run), 'mapping' => $run->mapping, 'options' => $run->options, 'encoding' => $run->encoding, 'delimiter' => $run->delimiter, 'format' => $run->format, 'sheet' => $run->sheet, 'sheets' => $run->sheets, 'header_row' => $run->header_row, 'file_issues' => $run->file_issues, 'validated' => $run->validated_hash !== null && $run->validated_hash === $run->mapping_hash],
+            'run' => [...$this->summary($run), 'mapping' => $run->mapping, 'options' => $run->options, 'encoding' => $run->encoding, 'delimiter' => $run->delimiter, 'format' => $run->format, 'sheet' => $run->sheet, 'sheets' => $run->sheets, 'profile' => $run->profile, 'profile_name' => $this->profileName($run->profile), 'header_row' => $run->header_row, 'file_issues' => $run->file_issues, 'validated' => $run->validated_hash !== null && $run->validated_hash === $run->mapping_hash],
             'previous_run' => $this->previousRun($run),
             'fields' => array_map(fn (ImportField $field): array => ['key' => $field->key, 'label' => __($field->labelKey), 'required' => $field->required, 'is_key' => $field->isKey], $target->fields()),
-            'target_options' => array_map(fn (ImportOption $option): array => [
-                'key' => $option->key,
-                'label' => __($option->labelKey),
-                'help' => $option->helpKey === null ? null : __($option->helpKey),
-                'values' => array_map(static fn (string $value): array => ['value' => $value, 'label' => __($option->valueLabelKeys[$value] ?? $value)], $option->values),
-                'default' => $option->default,
-            ], $target->options()),
+            'target_options' => $this->optionPayload($target->options()),
             'problems' => $this->problems($request, $run, $target),
             'can' => ['manage' => $manage],
         ];
@@ -127,10 +129,24 @@ final readonly class ImportController
             $delimiter = self::DELIMITERS[(string) $request->query('delimiter')] ?? null;
             $headerRow = $request->query('header_row');
             $sheet = $request->query('sheet');
-            $preview = $this->previews->read($run, is_string($request->query('encoding')) ? $request->query('encoding') : null, $delimiter, is_numeric($headerRow) ? (int) $headerRow : null, is_string($sheet) ? $sheet : null);
+            $sample = $this->previews->sample($run, is_string($request->query('encoding')) ? $request->query('encoding') : null, $delimiter, is_string($sheet) ? $sheet : null);
+            $advice = $this->advisor->advise($run, $sample['top'], $request->query->has('profile') ? (string) $request->query('profile') : null);
+            $explicitHeaderRow = is_numeric($headerRow) && (int) $headerRow >= 1 && (int) $headerRow <= 20 ? (int) $headerRow : null;
+            $preview = $this->previews->slice($sample, $explicitHeaderRow ?? $advice->selectedMatch->headerRow ?? $run->header_row);
             $data['preview'] = $preview;
-            $sheetChanged = $preview['sheet'] !== $run->sheet;
-            $data['suggested_mapping'] = ($sheetChanged ? null : $run->mapping) ?? $this->mapper->suggest($target->fields(), $preview['headers']);
+            $fresh = $run->mapping === null || $preview['sheet'] !== $run->sheet || $advice->selected?->key !== $run->profile;
+            $data['suggested_mapping'] = ($fresh ? null : $run->mapping) ?? $this->mapper->suggest($target->fields(), $preview['headers']);
+            $data['profiles'] = $this->profilePayload($advice, $preview['headers']);
+
+            if ($advice->selected !== null) {
+                $data['target_options'] = $this->optionPayload([...$target->options(), ...$advice->selected->options]);
+
+                if ($fresh) {
+                    $runtime = ProfileRuntime::make($advice->selected, $target->key(), $preview['headers'], []);
+                    $data['suggested_mapping'] = $runtime->mapping();
+                    $data['suggested_options'] = [...$advice->selected->defaultOptions(), ...$runtime->targetOptions()];
+                }
+            }
         }
 
         if ($request->wantsJson() && ! $request->inertia()) {
@@ -160,7 +176,7 @@ final readonly class ImportController
             /** @var array<string, mixed> $options */
             $options = (array) $request->input('options', []);
 
-            $this->workflow->saveMapping($run, $target, $mapping, $options, $encoding, $delimiter, $headerRow, $preview['columns'], $preview['sheet']);
+            $this->workflow->saveMapping($run, $target, $mapping, $options, $encoding, $delimiter, $headerRow, $preview['columns'], $preview['sheet'], $request->input('profile') === null ? null : (string) $request->input('profile'), $preview['headers']);
         } catch (ImportRunException $exception) {
             throw $this->invalid($exception, 'mapping');
         }
@@ -283,7 +299,63 @@ final readonly class ImportController
             throw new HttpException(503);
         }
 
+        $field = str_starts_with($exception->codeName, 'profile_') ? 'profile' : $field;
+
         return ValidationException::withMessages([$field => [$this->message($exception->codeName)]])->status(422);
+    }
+
+    /**
+     * @param  list<ImportOption>  $options
+     * @return list<array<string, mixed>>
+     */
+    private function optionPayload(array $options): array
+    {
+        return array_map(fn (ImportOption $option): array => [
+            'key' => $option->key,
+            'label' => __($option->labelKey),
+            'help' => $option->helpKey === null ? null : __($option->helpKey),
+            'values' => array_map(static fn (string $value): array => ['value' => $value, 'label' => __($option->valueLabelKeys[$value] ?? $value)], $option->values),
+            'default' => $option->default,
+        ], $options);
+    }
+
+    /**
+     * @return array{key: string, name: string, description: string, formats: list<string>}
+     */
+    private function profileSummary(ImportProfile $profile): array
+    {
+        return [
+            'key' => $profile->key,
+            'name' => (string) __($profile->nameKey()),
+            'description' => (string) __($profile->descriptionKey()),
+            'formats' => $profile->formats,
+        ];
+    }
+
+    private function profileName(?string $key): ?string
+    {
+        $profile = $key === null ? null : $this->profiles->find($key);
+
+        return $profile === null ? null : (string) __($profile->nameKey());
+    }
+
+    /**
+     * @param  list<string>  $headers
+     * @return array<string, mixed>
+     */
+    private function profilePayload(ProfileAdvice $advice, array $headers): array
+    {
+        $selected = $advice->selected;
+
+        return [
+            'available' => array_map($this->profileSummary(...), $advice->available),
+            'selected' => $selected?->key,
+            'mismatch' => $selected !== null && $selected->missingRequired($selected->resolveColumns($headers)) !== [],
+            'detected' => $advice->detected === null ? null : [
+                ...$this->profileSummary($advice->detected->profile),
+                'header_row' => $advice->detected->headerRow,
+            ],
+        ];
     }
 
     private function targetLabel(ImportTarget $target): string
@@ -323,6 +395,7 @@ final readonly class ImportController
                 'updated' => $run->rows_updated,
                 'unchanged' => $run->rows_unchanged,
                 'skipped' => $run->rows_skipped,
+                'profile_skipped' => $run->rows_profile_skipped,
                 'failed' => $run->rows_failed,
                 'warning' => $run->rows_warning,
             ],

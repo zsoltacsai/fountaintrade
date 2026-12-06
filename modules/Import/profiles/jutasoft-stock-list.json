@@ -1,0 +1,71 @@
+{
+    "key": "jutasoft_stock_list",
+    "program": "jutasoft",
+    "version": 1,
+    "formats": ["xlsx"],
+    "columns": {
+        "barcode": {"headers": ["Vonalkód"], "required": true},
+        "name": {"headers": ["Megnevezés"], "required": true},
+        "group": {"headers": ["Típus"], "required": true},
+        "gross_price": {"headers": ["Egys.ár"], "required": true},
+        "stock": {"headers": ["Készlet"], "required": true},
+        "consignment": {"headers": ["Bizomány"], "required": true},
+        "purchase_net": {"headers": ["Besz.ár"], "required": true},
+        "vat": {"headers": ["ÁFA%"], "required": true},
+        "code": {"headers": ["Kód"], "required": true},
+        "unit": {"headers": ["M.Egys"], "required": true},
+        "secondary_barcodes": {"headers": ["Másodlagos vonalkódok"]}
+    },
+    "options": [
+        {"key": "skip_placeholder_rows", "values": ["on", "off"], "default": "on"}
+    ],
+    "row_rules": [
+        {
+            "reason": "summary",
+            "when": [
+                {"column": "barcode", "op": "empty"},
+                {"column": "name", "op": "matches", "value": "^Eladási érték\\b"}
+            ]
+        },
+        {
+            "reason": "placeholder",
+            "option": {"key": "skip_placeholder_rows", "value": "on"},
+            "when": [
+                {"column": "barcode", "op": "matches", "value": "^\\d{1,8}$"},
+                {"column": "barcode", "op": "equals_column", "value": "code"},
+                {"column": "stock", "op": "zero_or_empty"},
+                {"column": "consignment", "op": "zero_or_empty"},
+                {"column": "gross_price", "op": "zero_or_empty"},
+                {"column": "purchase_net", "op": "zero_or_empty"}
+            ]
+        }
+    ],
+    "targets": {
+        "products": {
+            "columns": {
+                "sku": "code",
+                "name": "name",
+                "barcode": "barcode",
+                "secondary_barcodes": "secondary_barcodes",
+                "unit": "unit",
+                "sale_price_gross": "gross_price",
+                "purchase_price_net": "purchase_net",
+                "vat_rate": "vat"
+            },
+            "record_rules": [
+                {"type": "drop_short_digits", "field": "barcode", "min_digits": 4, "code": "profile_barcode_ignored"}
+            ]
+        },
+        "stock": {
+            "columns": {
+                "sku": "code",
+                "barcode": "barcode",
+                "quantity": "stock"
+            },
+            "record_rules": [
+                {"type": "drop_short_digits", "field": "barcode", "min_digits": 4, "code": "profile_barcode_ignored"},
+                {"type": "skip_when_zero", "field": "quantity", "reason": "zero_quantity"}
+            ]
+        }
+    }
+}

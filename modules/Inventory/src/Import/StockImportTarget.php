@@ -76,7 +76,8 @@ final readonly class StockImportTarget implements ImportTarget
     public function fields(): array
     {
         return [
-            new ImportField('sku', 'inventory::import.fields.sku', required: true, maxLength: 64, aliases: ['sku', 'cikkszam', 'cikk szam', 'termekkod', 'termek kod', 'cikkkod', 'cikk kod', 'kod', 'azonosito', 'item code', 'item number', 'product code', 'article number'], isKey: true),
+            new ImportField('sku', 'inventory::import.fields.sku', maxLength: 64, aliases: ['sku', 'cikkszam', 'cikk szam', 'termekkod', 'termek kod', 'cikkkod', 'cikk kod', 'kod', 'azonosito', 'item code', 'item number', 'product code', 'article number'], isKey: true),
+            new ImportField('barcode', 'inventory::import.fields.barcode', maxLength: 64, aliases: ['barcode', 'ean', 'ean13', 'ean 13', 'gtin', 'upc', 'vonalkod', 'vonalkod 1', 'elsodleges vonalkod'], isKey: true),
             new ImportField('location', 'inventory::import.fields.location', maxLength: 255, aliases: ['location', 'warehouse', 'store', 'site', 'raktar', 'raktar kod', 'raktar neve', 'telephely', 'telephely kod', 'telephely neve', 'bolt', 'hely'], isKey: true),
             new ImportField('quantity', 'inventory::import.fields.quantity', required: true, maxLength: 32, aliases: ['quantity', 'qty', 'stock', 'on hand', 'opening stock', 'opening quantity', 'mennyiseg', 'keszlet', 'keszlet mennyiseg', 'nyito keszlet', 'induloi keszlet', 'kezdo keszlet', 'darab', 'db']),
         ];
@@ -96,12 +97,13 @@ final readonly class StockImportTarget implements ImportTarget
                     'reconcile' => 'inventory::import.options.values.reconcile',
                 ],
             ),
+            $this->locationOption(),
         ];
     }
 
     public function naturalKeys(): array
     {
-        return [['sku', 'location']];
+        return [['sku', 'location'], ['barcode', 'location']];
     }
 
     public function plan(ImportRecord $record, ImportContext $context): ImportPlan
@@ -167,6 +169,7 @@ final readonly class StockImportTarget implements ImportTarget
     {
         $issues = [];
         $sku = $this->text($record->get('sku'));
+        $barcode = $this->text($record->get('barcode'));
         $rawQuantity = $this->text($record->get('quantity'));
         $rawLocation = $this->text($record->get('location'));
 
@@ -174,13 +177,19 @@ final readonly class StockImportTarget implements ImportTarget
         $location = null;
         $quantity = null;
 
-        if ($sku === '') {
+        if ($sku === '' && $barcode === '') {
             $issues[] = new ImportIssue('required_missing', 'sku');
-        } else {
+        } elseif ($sku !== '') {
             $product = $this->products->findBySku($sku);
 
             if ($product === null) {
                 $issues[] = new ImportIssue('unknown_product', 'sku');
+            }
+        } else {
+            $product = $this->products->findByBarcode($barcode);
+
+            if ($product === null) {
+                $issues[] = new ImportIssue('unknown_product', 'barcode');
             }
         }
 
@@ -200,7 +209,7 @@ final readonly class StockImportTarget implements ImportTarget
             }
         }
 
-        $locationIssue = $this->resolveLocation($rawLocation, $lock, $location);
+        $locationIssue = $this->resolveLocation($rawLocation, $context, $lock, $location);
 
         if ($locationIssue !== null) {
             $issues[] = $locationIssue;
@@ -210,7 +219,7 @@ final readonly class StockImportTarget implements ImportTarget
             return StockResolution::invalid($issues, $product?->id, $location?->id, $this->keyOf($product, $location));
         }
 
-        if ($rawLocation === '') {
+        if ($rawLocation === '' && $this->chosenLocationId($context) === null) {
             $issues[] = new ImportIssue('default_location_used', 'location', ImportSeverity::Warning);
         }
 
@@ -251,9 +260,17 @@ final readonly class StockImportTarget implements ImportTarget
         return $context->option('existing_stock', 'keep') === 'reconcile' && $context->option('on_existing', 'update') !== 'skip';
     }
 
-    private function resolveLocation(string $raw, bool $lock, ?Location &$location): ?ImportIssue
+    private function resolveLocation(string $raw, ImportContext $context, bool $lock, ?Location &$location): ?ImportIssue
     {
-        if ($raw === '') {
+        $chosen = $this->chosenLocationId($context);
+
+        if ($raw === '' && $chosen !== null) {
+            $location = Location::query()->find($chosen);
+
+            if ($location === null) {
+                return new ImportIssue('unknown_location', 'location');
+            }
+        } elseif ($raw === '') {
             $active = Location::query()->where('active', true)->orderBy('id')->limit(2)->get();
 
             if ($active->count() !== 1) {
@@ -292,6 +309,34 @@ final readonly class StockImportTarget implements ImportTarget
         }
 
         return null;
+    }
+
+    private function chosenLocationId(ImportContext $context): ?int
+    {
+        $value = $context->option('default_location', '');
+
+        return ctype_digit($value) && $value !== '0' ? (int) $value : null;
+    }
+
+    private function locationOption(): ImportOption
+    {
+        $labels = ['' => 'inventory::import.options.values.no_default_location'];
+        $values = [''];
+
+        foreach (Location::query()->where('active', true)->orderBy('name')->orderBy('id')->limit(100)->get(['id', 'name']) as $location) {
+            $values[] = (string) $location->id;
+            $labels[(string) $location->id] = $location->name;
+        }
+
+        /** @var array<string, string> $labels */
+        return new ImportOption(
+            'default_location',
+            'inventory::import.options.default_location',
+            $values,
+            '',
+            'inventory::import.options.default_location_help',
+            $labels,
+        );
     }
 
     private function keyOf(?ProductData $product, ?Location $location): ?string
