@@ -20,14 +20,13 @@ use FountainTrade\Purchasing\Contracts\PurchaseReceiptDirectory;
 use FountainTrade\Purchasing\Contracts\PurchaseReceiptLineData;
 use FountainTrade\Purchasing\Contracts\SupplierData;
 use FountainTrade\Purchasing\Contracts\SupplierDirectory;
-use FountainTrade\Purchasing\Events\SupplierCreated;
 use FountainTrade\Purchasing\Events\SupplierDeleted;
-use FountainTrade\Purchasing\Events\SupplierUpdated;
 use FountainTrade\Purchasing\Http\Requests\StoreReceiptRequest;
 use FountainTrade\Purchasing\Http\Requests\StoreSupplierRequest;
 use FountainTrade\Purchasing\Http\Requests\UpdateSupplierRequest;
 use FountainTrade\Purchasing\Models\Supplier;
 use FountainTrade\Purchasing\Purchasing\ReceivePurchase;
+use FountainTrade\Purchasing\Services\SupplierWriter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -95,33 +94,11 @@ final readonly class PurchasingController
         ]);
     }
 
-    public function storeSupplier(StoreSupplierRequest $request): RedirectResponse|JsonResponse
+    public function storeSupplier(StoreSupplierRequest $request, SupplierWriter $writer): RedirectResponse|JsonResponse
     {
         Gate::authorize('purchasing.manage');
 
-        /** @var array{name: string, tax_number?: string|null, email?: string|null, phone?: string|null, country_code?: string|null, postal_code?: string|null, city?: string|null, address_line?: string|null, notes?: string|null, active?: bool} $validated */
-        $validated = $request->validated();
-
-        $supplier = Supplier::query()->create([
-            'name' => $validated['name'],
-            'tax_number' => $validated['tax_number'] ?? null,
-            'email' => $validated['email'] ?? null,
-            'phone' => $validated['phone'] ?? null,
-            'country_code' => $validated['country_code'] ?? null,
-            'postal_code' => $validated['postal_code'] ?? null,
-            'city' => $validated['city'] ?? null,
-            'address_line' => $validated['address_line'] ?? null,
-            'notes' => $validated['notes'] ?? null,
-            'active' => $validated['active'] ?? true,
-        ]);
-
-        event(new SupplierCreated(
-            tenantId: $this->tenantId(),
-            supplierId: $supplier->id,
-            name: $supplier->name,
-            actorId: $this->actorId($request),
-            occurredAt: now()->toImmutable(),
-        ));
+        $supplier = $writer->create($this->supplierAttributes($request), $this->actorId($request));
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json(['supplier' => $supplier->toData()], 201);
@@ -132,38 +109,11 @@ final readonly class PurchasingController
         return redirect()->route('purchasing.index');
     }
 
-    public function updateSupplier(UpdateSupplierRequest $request, Supplier $supplier): RedirectResponse|JsonResponse
+    public function updateSupplier(UpdateSupplierRequest $request, Supplier $supplier, SupplierWriter $writer): RedirectResponse|JsonResponse
     {
         Gate::authorize('purchasing.manage');
 
-        /** @var array{name: string, tax_number?: string|null, email?: string|null, phone?: string|null, country_code?: string|null, postal_code?: string|null, city?: string|null, address_line?: string|null, notes?: string|null, active?: bool} $validated */
-        $validated = $request->validated();
-
-        $supplier->fill([
-            'name' => $validated['name'],
-            'tax_number' => $validated['tax_number'] ?? null,
-            'email' => $validated['email'] ?? null,
-            'phone' => $validated['phone'] ?? null,
-            'country_code' => $validated['country_code'] ?? null,
-            'postal_code' => $validated['postal_code'] ?? null,
-            'city' => $validated['city'] ?? null,
-            'address_line' => $validated['address_line'] ?? null,
-            'notes' => $validated['notes'] ?? null,
-        ]);
-
-        if (array_key_exists('active', $validated)) {
-            $supplier->active = $validated['active'];
-        }
-
-        $supplier->save();
-
-        event(new SupplierUpdated(
-            tenantId: $this->tenantId(),
-            supplierId: $supplier->id,
-            name: $supplier->name,
-            actorId: $this->actorId($request),
-            occurredAt: now()->toImmutable(),
-        ));
+        $supplier = $writer->update($supplier, $this->supplierAttributes($request), $this->actorId($request));
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json(['supplier' => $supplier->toData()]);
@@ -280,6 +230,17 @@ final readonly class PurchasingController
                 'gross_total_formatted' => Money::ofMinor($line->grossTotal, $receipt->currencyCode)->format($locale),
             ], $receipt->lines),
         ];
+    }
+
+    /**
+     * @return array{name: string, tax_number?: string|null, email?: string|null, phone?: string|null, country_code?: string|null, postal_code?: string|null, city?: string|null, address_line?: string|null, notes?: string|null, active?: bool}
+     */
+    private function supplierAttributes(StoreSupplierRequest|UpdateSupplierRequest $request): array
+    {
+        /** @var array{name: string, tax_number?: string|null, email?: string|null, phone?: string|null, country_code?: string|null, postal_code?: string|null, city?: string|null, address_line?: string|null, notes?: string|null, active?: bool} $validated */
+        $validated = $request->validated();
+
+        return $validated;
     }
 
     private function currencyCode(): string

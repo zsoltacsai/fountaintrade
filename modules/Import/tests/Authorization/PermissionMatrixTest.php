@@ -75,8 +75,43 @@ final class PermissionMatrixTest extends TestCase
         [$tenantId, $user] = $this->tenantWithMember(SystemRole::Owner);
         $this->actAsTenant($tenantId);
         $this->disableFeature('import.customers');
+        $this->disableFeature('import.suppliers');
 
         $this->actingAs($user)->getJson(route('import.index'))->assertNotFound();
         $this->uploadCsv($user, "name\nHidden\n")->assertNotFound();
+    }
+
+    public function test_a_single_active_target_flag_keeps_the_pages_and_hides_only_the_other_target(): void
+    {
+        [$tenantId, $user] = $this->tenantWithMember(SystemRole::Owner, 'premium');
+        $this->actAsTenant($tenantId);
+        $this->disableFeature('import.customers');
+
+        $this->actingAs($user)->getJson(route('import.index'))
+            ->assertOk()
+            ->assertJsonCount(1, 'targets')
+            ->assertJsonPath('targets.0.key', 'suppliers');
+        $this->uploadCsv($user, "name\nHidden customer\n")->assertNotFound();
+        $this->uploadCsv($user, "name\nShown supplier\n", 'suppliers.csv', 'suppliers')->assertCreated();
+    }
+
+    public function test_the_supplier_target_needs_the_purchasing_module_and_its_permission(): void
+    {
+        [$startTenant, $startOwner] = $this->tenantWithMember(SystemRole::Owner, 'start');
+        $this->actAsTenant($startTenant);
+
+        $this->actingAs($startOwner)->getJson(route('import.index'))->assertOk()->assertJsonMissing(['key' => 'suppliers']);
+        $this->uploadCsv($startOwner, "name\nNo purchasing\n", 'suppliers.csv', 'suppliers')->assertForbidden();
+
+        [$tenantId] = $this->tenantWithMember(SystemRole::Owner, 'business');
+        $this->actAsTenant($tenantId);
+        $importer = $this->memberOf($tenantId, $this->customRoleId($tenantId, 'Importer', ['import.view', 'import.run', 'customers.manage']));
+
+        $this->actingAs($importer)->getJson(route('import.index'))->assertOk()->assertJsonCount(1, 'targets')->assertJsonPath('targets.0.key', 'customers');
+        $this->uploadCsv($importer, "name\nNo purchasing permission\n", 'suppliers.csv', 'suppliers')->assertForbidden();
+        $this->actingAs($importer)->get(route('import.sample', ['target' => 'suppliers']))->assertForbidden();
+
+        $buyer = $this->memberOf($tenantId, $this->customRoleId($tenantId, 'Buyer', ['import.view', 'import.run', 'purchasing.manage']));
+        $this->uploadCsv($buyer, "name\nBuyer supplier\n", 'suppliers.csv', 'suppliers')->assertCreated();
     }
 }

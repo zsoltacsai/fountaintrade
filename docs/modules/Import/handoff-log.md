@@ -4,6 +4,10 @@ A modul átadási naplója. Újabb bejegyzés felülre. A rövid, kötelező ré
 
 Újabb bejegyzés kerüljön legfelülre.
 
+### 2026-12-06, Claude, I3: beszállító célpont (`feat/import-suppliers-csv`)
+- A motor változatlan; új: `import.suppliers` flag, `EnsureAnyImportTargetIsActive` (az útvonalak bármely aktív célpont-flagnél elérhetők, egyébként 404), az `AppSidebar` menüpontja a `feature` tömbbel (`useFeatures` bármelyiket elfogadja). A `suppliers` célpontot a Purchasing valósítja meg (`purchasing.manage`, az Üzlet csomagtól).
+- Tesztek: `ImportSuppliersFlowTest` (13), `PermissionMatrixTest` bővítve (egyetlen flag, csomag és jogosultság a beszállító-célpontra); a segéd (`InteractsWithImports`) a célpontot paraméterként kapja.
+- Döntések: D22, D23 (`details.md`). Következő: I2, I4, I5.
 ### 2026-12-05, Claude, I1: ügyfél-CSV import (`feat/import-i1-customers-csv`)
 - Kiindulás: `main` (`0b0a74c`), a [`import-module-design.md`](../../import-module-design.md) szerint. Előfeltétel a terv D20 pontja (normalizált, indexelt adószámkulcs).
 - Készült:

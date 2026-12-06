@@ -13,6 +13,8 @@ A beszerzés magja: beszállítói törzs és áruátvételek, amelyek a válasz
 
 ## Szerződés-igények
 
+- **Import (megoldva, I3):** a beszállítót csak a `Services\SupplierWriter` írja (űrlap és import egyaránt); az import a Core `ImportTarget` szerződés `Import\SupplierImportTarget` megvalósítása, a `SupplierDirectory` olvasó marad.
+
 - **Architekt:** a készletértékeléshez a `StockLedger`/`StockMovementInput` kiegészítése egységköltséggel (a beszerzési ár átvezetése a készletértékbe).
 
 ## Részletek és napló

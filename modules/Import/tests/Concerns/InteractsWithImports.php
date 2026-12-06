@@ -22,6 +22,7 @@ trait InteractsWithImports
     {
         Storage::fake((string) config('import.disk'));
         $this->enableFeature('import.customers');
+        $this->enableFeature('import.suppliers');
     }
 
     /**
@@ -137,17 +138,17 @@ trait InteractsWithImports
     /**
      * @return TestResponse<Response>
      */
-    protected function uploadCsv(User $user, string $content, string $name = 'customers.csv'): TestResponse
+    protected function uploadCsv(User $user, string $content, string $name = 'customers.csv', string $target = 'customers'): TestResponse
     {
         return $this->actingAs($user)->post(route('import.runs.store'), [
-            'target' => 'customers',
+            'target' => $target,
             'file' => $this->csvFile($content, $name),
         ], ['Accept' => 'application/json']);
     }
 
-    protected function uploadedRun(User $user, string $content, string $name = 'customers.csv'): ImportRun
+    protected function uploadedRun(User $user, string $content, string $name = 'customers.csv', string $target = 'customers'): ImportRun
     {
-        $response = $this->uploadCsv($user, $content, $name);
+        $response = $this->uploadCsv($user, $content, $name, $target);
         $response->assertCreated();
 
         return ImportRun::query()->withoutGlobalScopes()->findOrFail((int) $response->json('run.id'));
