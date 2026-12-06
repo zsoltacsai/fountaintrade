@@ -441,7 +441,7 @@ CLI-egyenérték (üzemeltetői, a `ft:flag:*` mintájára): `ft:private-api:gra
 |---|---|
 | `invoicing_api_grants` | `tenant_id`, `user_id`, `status`, `scope_ceiling` (json), `expires_at`, `reason`, `granted_by`, `revoked_at`, `revoked_by`, `revoke_reason`; egyedi `(tenant_id, user_id)` |
 | `invoicing_api_tokens` | `grant_id`, `tenant_id`, `key_id` (egyedi), `secret_hash` (64), `name`, `client_key`, `scopes` (json), `ip_allowlist` (json, null), `expires_at`, `last_used_at`, `last_used_ip`, `revoked_at`, `rotated_from_id`, `signing_secret` (`encrypted`, null, csak S5), `created_by` |
-| `invoicing_api_requests` | `tenant_id`, `client_key`, `operation` (`create`/`issue`), `idempotency_key`, `external_reference` (null az `issue` soron), `request_hash`, `invoice_id`, `response_status`; egyedi `(tenant_id, operation, idempotency_key)` és `(tenant_id, client_key, external_reference)` |
+| `invoicing_api_requests` | `tenant_id`, `client_key`, `operation` (`create`/`issue`), `idempotency_key`, `external_reference` (null az `issue` soron), `request_hash`, `invoice_id`, `response_status`; egyedi `(tenant_id, client_key, operation, idempotency_key)` és `(tenant_id, client_key, external_reference)` |
 | `invoicing_api_calls` | `tenant_id`, `grant_id`, `token_id`, `method`, `route`, `status`, `error_code`, `invoice_id`, `ip`, `user_agent`, `request_id`, `duration_ms`, `replayed`, `occurred_at`; indexek `(tenant_id, occurred_at)`, `(token_id, occurred_at)` |
 
 A kompatibilitási (`compat`) lépés szempontjából az új táblák az előző kiadást nem érintik. Az `invoicing_api_tokens.signing_secret` mező csak az S5-tel jön, vele együtt a `docs/app-key-rotation.md` frissítése.

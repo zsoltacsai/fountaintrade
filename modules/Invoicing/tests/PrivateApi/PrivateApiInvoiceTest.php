@@ -456,6 +456,43 @@ final class PrivateApiInvoiceTest extends TestCase
         $this->assertSame('127.0.0.1', $row->last_used_ip);
     }
 
+    public function test_the_same_idempotency_key_and_payload_from_two_clients_never_share_an_invoice(): void
+    {
+        $first = $this->serviceAccess(scopes: PrivateApiScope::values(), clientKey: 'shop-a');
+        $second = $this->serviceAccess(scopes: PrivateApiScope::values(), clientKey: 'shop-b', tenantId: $first['tenantId'], user: $first['user'], grantId: $first['grant']->id);
+        $key = $this->idempotencyKey();
+        $payload = $this->apiPayload(['external_reference' => 'order-shared']);
+
+        $a = $this->postJson(self::API.'/invoices', $payload, $this->bearer($first['raw'], $key))->assertCreated();
+        $b = $this->postJson(self::API.'/invoices', $payload, $this->bearer($second['raw'], $key))->assertCreated();
+
+        $this->assertNotSame($a->json('data.id'), $b->json('data.id'));
+        $this->assertFalse($b->headers->has('Idempotent-Replayed'));
+        $this->assertSame(2, Invoice::withoutTenantScope()->count());
+
+        $this->getJson(self::API.'/invoices/'.$a->json('data.id'), $this->bearer($second['raw']))->assertNotFound();
+        $this->postJson(self::API.'/invoices/'.$a->json('data.id').'/issue', [], $this->bearer($second['raw'], $this->idempotencyKey()))->assertNotFound();
+        $this->postJson(self::API.'/invoices', $payload, $this->bearer($first['raw'], $key))
+            ->assertOk()
+            ->assertHeader('Idempotent-Replayed', 'true')
+            ->assertJsonPath('data.id', $a->json('data.id'));
+        $this->assertSame(2, Invoice::withoutTenantScope()->count());
+    }
+
+    public function test_a_draft_level_rejection_returns_no_internal_reason(): void
+    {
+        $access = $this->serviceAccess();
+        $payload = $this->apiPayload(['lines' => [['description' => 'Consulting', 'quantity' => '0', 'unit_price' => '1000', 'vat_rate_bp' => 2700, 'vat_rate_code' => 'standard']]]);
+
+        $response = $this->postJson(self::API.'/invoices', $payload, $this->bearer($access['raw'], $this->idempotencyKey()))
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'validation_failed')
+            ->assertJsonMissingPath('error.details');
+
+        $this->assertStringNotContainsString('invalid_line', (string) $response->getContent());
+        $this->assertSame(0, Invoice::withoutTenantScope()->count());
+    }
+
     /**
      * @param  array<string, string>  $headers
      * @return array<string, string>

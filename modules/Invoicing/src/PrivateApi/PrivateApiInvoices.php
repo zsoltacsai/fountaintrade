@@ -215,8 +215,8 @@ final readonly class PrivateApiInvoices
                 'vat' => (string) $mismatch->vat,
                 'gross' => (string) $mismatch->gross,
             ]);
-        } catch (InvalidInvoice $exception) {
-            return ApiOutcome::error(422, 'validation_failed', 'The invoice input is not valid.', ['lines' => $exception->reason]);
+        } catch (InvalidInvoice) {
+            return ApiOutcome::error(422, 'validation_failed', 'The invoice input is not valid.');
         }
 
         if (($input['issue'] ?? false) === true) {
@@ -287,6 +287,7 @@ final readonly class PrivateApiInvoices
     {
         return PrivateApiRequest::query()
             ->where('tenant_id', $principal->tenantId)
+            ->where('client_key', $principal->clientKey)
             ->where('operation', $operation)
             ->where('idempotency_key', $key)
             ->first();

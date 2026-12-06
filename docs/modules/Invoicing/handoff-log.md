@@ -5,6 +5,7 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 ### 2026-12-05, Claude, privát számlázó-API első szelet (`feat/private-invoicing-api-slice-1`)
 - Készült: `Contracts\PrivateApi`, négy új tábla (bővítő migráció), `src/PrivateApi` (token, jogosultság, idempotens számlalétrehozás és kiállítás, limiterek, hívásnapló, audit), `routes/private-api.php`, `ft:private-api:prune-calls`, rejtett `invoicing.private-api` flag. Az admin felület (`/admin/integrations`) az App rétegben él, csak a `PrivateApiAccess` szerződést használja. A részletek: [`details.md`](details.md) „Privát (rejtett) számlázó-API” szakasz; a teljes napló a [`docs/handoff-log.md`](../../handoff-log.md) 2026-12-05-i bejegyzésében.
 - Szerződésváltozás: új `Contracts\PrivateApi` névtér, új táblák és flag; meglévő szerződés nem változott.
+- QA utáni javítás: az idempotencia-kulcs `client_key`-szűkített (egyedi index és keresés), a 422 nem ad belső okot; a Wayfinder/build-grep CI-ellenőrzés halasztva.
 - Kipróbálva: `PrivateApi*` tesztek (Concealment, Invoice, Access, Admin, Hygiene), a `FakeInvoiceProvider` számlálóval. Nincs kipróbálva: valódi szolgáltatói kiállítás, párhuzamos kérések versenye, böngészős admin felület.
 - Következő: WooCommerce webhook-fogadó HMAC-val, CareGrid kliens, PDF-végpont, sandbox/éles mód.
 

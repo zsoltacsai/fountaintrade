@@ -63,7 +63,7 @@ return new class extends Migration
             $table->unsignedSmallInteger('response_status')->nullable();
             $table->timestamps();
 
-            $table->unique(['tenant_id', 'operation', 'idempotency_key'], 'invoicing_api_requests_idempotency_unique');
+            $table->unique(['tenant_id', 'client_key', 'operation', 'idempotency_key'], 'invoicing_api_requests_idempotency_unique');
             $table->unique(['tenant_id', 'client_key', 'external_reference'], 'invoicing_api_requests_reference_unique');
             $table->index(['tenant_id', 'invoice_id']);
             $table->foreign(['tenant_id', 'invoice_id'], 'invoicing_api_requests_invoice_foreign')
