@@ -39,6 +39,10 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | 14 | magyar és angol felület | a felület megnyílik | minden szöveg a saját nyelvén, hiányzó kulcs nélkül | CI (`ft:i18n:check`), Review |
 | 15 | Vezető a böngészőben | végigmegy a lista → létrehozás → szerkesztés → keresés → törlés folyamaton | minden lépés sikeres, a toast megjelenik, a keresőkifejezés a törlés után is megmarad | Kézi (böngészős próba, 2026-11-30) |
 
+## Import: visszavonás (I5)
+
+- A `CustomerImportTarget::revert()` (I5): a létrehozott ügyfelet a `CustomerDeletion`-nel törli, ha a rekord azóta nem változott (ujjlenyomat) és az `ImportRevertGuard`-ok szerint nincs rá hivatkozás (Pos: `SaleReferenceGuard`, `Sale.customer_id`); a módosítottnál a módosult mezők korábbi értékét írja vissza (`key_conflict`, ha a visszaírt adószám vagy e-mail közben másé lett). Az `apply()` az `ImportChange`-et adja. Részletek: Import `details.md`.
+
 ## Nyilvános szerződések (`src/Contracts`)
 
 - `Contracts\CustomerDirectory`: `find(int|string $id): ?CustomerData`, `search(string $term, int $limit = 20): list<CustomerData>`; mindig az aktuális bérlőre szűrve, bérlő-kontextus nélkül `MissingTenantContext`. Az üres keresőkifejezés üres listát ad, a `limit` 1 és 100 közé szorítva.

@@ -25,6 +25,10 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - **Próbafuttatás:** az `apply()` visszagörgetett tranzakcióban fut; esemény és audit nincs. **Hibajelentés, audit, értesítés:** a motoré; a soronkénti audit a `StockChanged`-ből jön (`inventory.stock.changed`, `import_run_id`).
 - **Fordítás:** `inventory::import.*` (en és hu): célpont neve, mezők, opciók, hibakódok.
 
+## Import: visszavonás (I5)
+
+- A `StockImportTarget::revert()` (I5): a bevételezést **ellenmozgással** (`Adjustment`, jegyzet és `importRunId`) állítja vissza, a készlet nem mehet negatívba (`insufficient_stock`), inaktív telephelyen `location_inactive`. A `StockReferenceGuard` jelzi, hogy a terméknek van készletszintje vagy mozgása (a Catalog termék törlése ilyenkor kimarad). Részletek: Import `details.md`.
+
 ## Nyilvános szerződések (`src/Contracts`)
 
 - `Contracts\LocationDirectory`: `find(int|string $id): ?LocationData`, `all(): list<LocationData>`; mindig az aktuális bérlőre szűrve, bérlő-kontextus nélkül `MissingTenantContext`.
