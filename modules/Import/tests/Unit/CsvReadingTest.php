@@ -50,9 +50,7 @@ final class CsvReadingTest extends TestCase
 
     public function test_an_undefined_byte_in_a_single_byte_encoding_is_refused_instead_of_dropped(): void
     {
-        $file = CsvFile::copyOf($this->stream("Name;City
-Kovács;Gyr
-"));
+        $file = CsvFile::copyOf($this->stream("Name;City\nKov\xE1cs;Gy\x81r\n"));
 
         try {
             $this->expectException(ImportRunException::class);

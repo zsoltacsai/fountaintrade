@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Validator;
 final readonly class CustomerImportTarget implements ImportTarget
 {
     private const array COLUMNS = ['name', 'type', 'email', 'phone', 'tax_number', 'country_code', 'postal_code', 'city', 'address_line', 'notes', 'active'];
+
     private const int FALLBACK_PAGE = 50;
 
     public const array MESSAGE_KEYS = [
