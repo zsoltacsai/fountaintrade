@@ -292,6 +292,63 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertNull($this->submissions()->retry(999_999));
     }
 
+    public function test_a_manual_retry_keeps_the_open_day_permission_of_the_original_submission(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $this->sellOn('2026-12-03', [['100', 'standard']]);
+        Http::fake($this->navResponses(create: [
+            Http::response($this->error('EPGP0002'), 200),
+            Http::response($this->success('12345678_20261203_7')),
+        ]));
+        $today = CarbonImmutable::parse('2026-12-03', 'Europe/Budapest');
+
+        $rejected = $this->submissions()->submit($today, null, true);
+
+        $this->assertSame(ReceiptSubmissionStatus::Rejected, $rejected->status);
+        $this->assertTrue(ReceiptSubmission::query()->findOrFail($rejected->id)->allow_open_day);
+
+        $retried = $this->submissions()->retry($rejected->id, $this->owner->id);
+
+        $this->assertSame(ReceiptSubmissionStatus::Submitted, $retried?->status);
+        $this->assertSame(2, $this->requestsTo('/receipt/create'));
+    }
+
+    public function test_a_manual_retry_of_a_regular_submission_does_not_gain_the_open_day_permission(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(create: [Http::response($this->error('EPGP0002'), 200)]));
+
+        $rejected = $this->submissions()->submit($this->day());
+
+        $this->assertFalse(ReceiptSubmission::query()->findOrFail($rejected->id)->allow_open_day);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 20:00:00', 'Europe/Budapest'));
+        $this->assertBlocked(['day_not_closed'], fn () => $this->submissions()->retry($rejected->id));
+    }
+
+    public function test_the_lease_covers_the_worst_case_authentication_and_listing_time_of_one_attempt(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $lockedUntil = null;
+        Http::fake([
+            '*/receipt/create' => function () use (&$lockedUntil) {
+                $lockedUntil = ReceiptSubmission::query()->first()?->locked_until;
+
+                return Http::response($this->success('12345678_20261201_5'));
+            },
+        ] + $this->navResponses());
+        Queue::fake();
+
+        $this->submissions()->submit($this->day());
+        $this->runner()->run((int) ReceiptSubmission::query()->value('id'));
+
+        $this->assertNotNull($lockedUntil);
+        $this->assertTrue($lockedUntil->equalTo(now()->addSeconds(ReceiptSubmissionRunner::LEASE_SECONDS)));
+        $this->assertGreaterThanOrEqual(300, ReceiptSubmissionRunner::LEASE_SECONDS);
+    }
+
     public function test_an_accepted_submission_cannot_be_retried_manually(): void
     {
         $this->sellOn(self::DAY, [['100', 'standard']]);

@@ -13,8 +13,10 @@ use FountainTrade\ReceiptData\Services\NavReceiptAuthToken;
 use FountainTrade\ReceiptData\Services\NavReceiptClient;
 use FountainTrade\ReceiptData\Services\ReceiptDataReport;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use SimpleXMLElement;
 use Tests\TestCase;
@@ -121,6 +123,43 @@ final class NavReceiptClientTest extends TestCase
         $this->assertSame('connection', $outcome->code);
     }
 
+    public function test_a_generic_http_client_failure_has_an_unknown_outcome(): void
+    {
+        Http::fake([
+            '*/auth/token' => Http::response($this->authResponse()),
+            '*/receipt/create' => fn () => throw new HttpClientException('transport'),
+        ]);
+
+        $outcome = $this->client()->create($this->credentials(), $this->report(), 'Vendolum', 'req-1');
+
+        $this->assertSame(NavOutcomeKind::Unknown, $outcome->kind);
+        $this->assertSame('request_failed', $outcome->code);
+    }
+
+    public function test_a_programming_error_while_creating_is_not_swallowed_as_a_retryable_outcome(): void
+    {
+        Http::fake([
+            '*/auth/token' => Http::response($this->authResponse()),
+            '*/receipt/create' => fn () => throw new LogicException('bug'),
+        ]);
+
+        $this->expectException(LogicException::class);
+
+        $this->client()->create($this->credentials(), $this->report(), 'Vendolum', 'req-1');
+    }
+
+    public function test_a_programming_error_while_listing_is_not_swallowed_as_an_unavailable_list(): void
+    {
+        Http::fake([
+            '*/auth/token' => Http::response($this->authResponse()),
+            '*/receipt/list' => fn () => throw new LogicException('bug'),
+        ]);
+
+        $this->expectException(LogicException::class);
+
+        $this->client()->findExisting($this->credentials(), $this->report());
+    }
+
     public function test_a_failed_authentication_is_retryable_and_never_sends_the_report(): void
     {
         Http::fake(['*/auth/token' => Http::response('', 500)]);
@@ -193,6 +232,37 @@ final class NavReceiptClientTest extends TestCase
         ]);
 
         $this->assertSame(NavOutcomeKind::Conflict, $this->client()->findExisting($this->credentials(), $this->report())->kind);
+    }
+
+    /**
+     * @return iterable<string, array{0: int|string, 1: NavOutcomeKind}>
+     */
+    public static function listedTotals(): iterable
+    {
+        yield 'two decimals' => ['1270.00', NavOutcomeKind::Found];
+        yield 'one decimal' => ['1270.0', NavOutcomeKind::Found];
+        yield 'no decimals' => ['1270', NavOutcomeKind::Found];
+        yield 'integer' => [1270, NavOutcomeKind::Found];
+        yield 'other amount' => ['1269.00', NavOutcomeKind::Conflict];
+        yield 'fraction is not rounded to a match' => ['1270.50', NavOutcomeKind::Conflict];
+        yield 'extra decimals' => ['1270.001', NavOutcomeKind::Conflict];
+        yield 'exponent' => ['1.27E3', NavOutcomeKind::Conflict];
+        yield 'thousands separator' => ['1,270.00', NavOutcomeKind::Conflict];
+        yield 'text' => ['abc', NavOutcomeKind::Conflict];
+        yield 'too many digits' => ['12700000000000000000', NavOutcomeKind::Conflict];
+    }
+
+    #[DataProvider('listedTotals')]
+    public function test_the_listed_total_is_compared_as_a_strict_whole_amount_without_floating_point(int|string $total, NavOutcomeKind $kind): void
+    {
+        Http::fake([
+            '*/auth/token' => Http::response($this->authResponse()),
+            '*/receipt/list' => Http::response($this->listResponse([
+                ['12345678_20261205_3', '2026-12-05', 'FT-000001', 2, 2, $total, 'RECORDED'],
+            ])),
+        ]);
+
+        $this->assertSame($kind, $this->client()->findExisting($this->credentials(), $this->report())->kind);
     }
 
     public function test_an_unrelated_or_empty_list_means_the_report_is_not_there(): void
@@ -270,7 +340,7 @@ final class NavReceiptClientTest extends TestCase
     }
 
     /**
-     * @param  list<array{0: string, 1: string, 2: string, 3: int, 4: int, 5: int, 6: string}>  $receipts
+     * @param  list<array{0: string, 1: string, 2: string, 3: int, 4: int, 5: int|string, 6: string}>  $receipts
      */
     private function listResponse(array $receipts): string
     {
