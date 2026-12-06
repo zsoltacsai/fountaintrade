@@ -35,5 +35,9 @@ final readonly class DailyClosingData
         public ?string $note,
         public ?int $actorId,
         public CarbonImmutable $closedAt,
+        public string $timezone,
+        public CarbonImmutable $windowStartsAt,
+        public CarbonImmutable $windowEndsAt,
+        public bool $legacyBoundary,
     ) {}
 }

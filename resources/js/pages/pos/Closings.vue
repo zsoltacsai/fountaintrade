@@ -54,6 +54,7 @@ type CashSessionRow = {
 };
 
 type PreviewReport = {
+    window: ClosingWindow;
     sales_count: number;
     returns_count: number;
     sales_gross_total_formatted: string;
@@ -73,6 +74,13 @@ type PreviewReport = {
         difference_total_formatted: string | null;
         sessions: CashSessionRow[];
     };
+};
+
+type ClosingWindow = {
+    timezone: string;
+    legacy_utc_boundary: boolean;
+    starts_at_formatted: string;
+    ends_at_formatted: string;
 };
 
 type SavedClosing = PreviewReport & {
@@ -192,6 +200,16 @@ const submitClosing = (): void => {
                 </Button>
             </div>
         </form>
+
+        <p class="text-sm text-muted-foreground">
+            {{
+                t('pos::pos.closings.window', {
+                    from: preview.window.starts_at_formatted,
+                    to: preview.window.ends_at_formatted,
+                    timezone: preview.window.timezone,
+                })
+            }}
+        </p>
 
         <div class="grid gap-4 sm:grid-cols-3">
             <div class="rounded-lg border border-border p-4">

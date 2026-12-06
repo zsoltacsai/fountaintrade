@@ -108,6 +108,8 @@ return [
         'description' => 'Review sales, returns, VAT breakdown, payment methods and cash sessions, and lock the daily closing.',
         'detail_title' => 'Daily closing #:id',
         'created' => 'Daily closing for :date recorded.',
+        'window' => 'Closing window: :from – :to (:timezone).',
+        'window_legacy' => 'Closing window: :from – :to (:timezone; legacy UTC day boundary).',
         'filter_from' => 'From',
         'filter_to' => 'To',
         'filter_location' => 'Location',
@@ -181,5 +183,6 @@ return [
         'no_open_cash_session' => 'There is no open cash session for this cash refund.',
         'cash_refund_rejected' => 'The cash refund movement was rejected.',
         'already_closed' => 'A daily closing already exists for this date and scope.',
+        'window_overlaps_existing' => 'The closing window overlaps an existing closing; close the neighbouring day first or check the workspace time zone.',
     ],
 ];

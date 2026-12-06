@@ -34,5 +34,8 @@ final readonly class DailyClosingPreview
         public array $vatBreakdown,
         public array $paymentBreakdown,
         public ClosingCashSummary $cashSummary,
+        public string $timezone,
+        public CarbonImmutable $windowStartsAt,
+        public CarbonImmutable $windowEndsAt,
     ) {}
 }

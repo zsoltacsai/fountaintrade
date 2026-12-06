@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Models;
 
 use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+use FountainTrade\Pos\Closings\ClosingWindow;
 use FountainTrade\Pos\Contracts\ClosingCashSessionSummary;
 use FountainTrade\Pos\Contracts\ClosingCashSummary;
 use FountainTrade\Pos\Contracts\DailyClosingData;
@@ -39,6 +40,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $note
  * @property int|null $actor_id
  * @property Carbon $closed_at
+ * @property string|null $timezone
+ * @property Carbon|null $window_starts_at
+ * @property Carbon|null $window_ends_at
  */
 #[Fillable([
     'closing_date',
@@ -62,6 +66,9 @@ use Illuminate\Support\Carbon;
     'note',
     'actor_id',
     'closed_at',
+    'timezone',
+    'window_starts_at',
+    'window_ends_at',
 ])]
 final class DailyClosing extends Model
 {
@@ -91,11 +98,29 @@ final class DailyClosing extends Model
             'payment_breakdown' => 'array',
             'cash_summary' => 'array',
             'closed_at' => 'immutable_datetime',
+            'window_starts_at' => 'immutable_datetime',
+            'window_ends_at' => 'immutable_datetime',
         ];
+    }
+
+    public function isLegacyBoundary(): bool
+    {
+        return $this->timezone === null || $this->window_starts_at === null || $this->window_ends_at === null;
+    }
+
+    public function window(): ClosingWindow
+    {
+        if ($this->timezone === null || $this->window_starts_at === null || $this->window_ends_at === null) {
+            return ClosingWindow::legacyDay($this->closing_date->toDateString());
+        }
+
+        return new ClosingWindow($this->timezone, $this->window_starts_at->toImmutable(), $this->window_ends_at->toImmutable());
     }
 
     public function toData(): DailyClosingData
     {
+        $window = $this->window();
+
         $vatRows = array_map(
             static fn (array $row): VatBreakdownRow => new VatBreakdownRow(
                 vatRateBasisPoints: (int) ($row['vat_rate_bp'] ?? 0),
@@ -176,6 +201,10 @@ final class DailyClosing extends Model
             note: $this->note,
             actorId: $this->actor_id,
             closedAt: $this->closed_at->toImmutable(),
+            timezone: $window->timezone,
+            windowStartsAt: $window->startsAt,
+            windowEndsAt: $window->endsAt,
+            legacyBoundary: $this->isLegacyBoundary(),
         );
     }
 }

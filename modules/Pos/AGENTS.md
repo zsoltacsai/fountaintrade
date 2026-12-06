@@ -14,7 +14,7 @@ A kassza online eladása, nyomtatható nyugta QR-kóddal és titkos tokennel, r�
 ## Szerződés-igények
 
 - **Architekt:** a későbbi Invoicing/Reports bővítéshez lapozott eladás- és visszárú-olvasó szerződés.
-- Lezárva: a bérlő időzónáját a Core `TenantTimezone` szerződés adja (2026-12-05); a POS időpontjai ebben jelennek meg, a napi zárás határai nem (lásd `details.md`).
+- Lezárva: a bérlő időzónáját a Core `TenantTimezone` szerződés adja (2026-12-05); a POS időpontjai és a napi zárás határai (félig nyitott, DST-helyes bérlői napi ablak, mentett ablakkal és átmeneti szabályokkal) ebben számolnak (2026-12-06; lásd `details.md`, „Napi zárás időzónája és átállás”).
 
 ## Részletek és napló
 

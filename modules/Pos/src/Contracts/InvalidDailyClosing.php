@@ -27,4 +27,9 @@ final class InvalidDailyClosing extends RuntimeException
     {
         return new self('already_closed');
     }
+
+    public static function windowOverlapsExisting(): self
+    {
+        return new self('window_overlaps_existing');
+    }
 }

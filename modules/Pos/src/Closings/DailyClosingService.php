@@ -32,9 +32,30 @@ final readonly class DailyClosingService
         private TenantDirectory $tenants,
         private LocationDirectory $locations,
         private CashBook $cash,
+        private ClosingWindowResolver $windows,
     ) {}
 
     public function preview(CarbonImmutable $from, CarbonImmutable $to, ?int $locationId = null): DailyClosingPreview
+    {
+        [$tenantId, $currencyCode] = $this->resolveTenant($locationId);
+
+        if ($from->toDateString() === $to->toDateString()) {
+            try {
+                $window = $this->windows->forClosing($tenantId, $from, self::scopeKey($locationId));
+            } catch (InvalidDailyClosing) {
+                $window = $this->windows->forRange($tenantId, $from, $to);
+            }
+        } else {
+            $window = $this->windows->forRange($tenantId, $from, $to);
+        }
+
+        return $this->report($window, $from, $to, $locationId, $currencyCode);
+    }
+
+    /**
+     * @return array{0: int, 1: string}
+     */
+    private function resolveTenant(?int $locationId): array
     {
         $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
         $tenant = $tenantId > 0 ? $this->tenants->find($tenantId) : null;
@@ -47,17 +68,31 @@ final readonly class DailyClosingService
             throw InvalidDailyClosing::unknownLocation();
         }
 
-        $start = $from->startOfDay();
-        $end = $to->endOfDay();
+        return [$tenantId, $tenant->summary->currencyCode];
+    }
 
+    public function today(): CarbonImmutable
+    {
+        return $this->windows->today((int) ($this->tenantContext->currentTenantId() ?? 0));
+    }
+
+    public static function scopeKey(?int $locationId): string
+    {
+        return $locationId === null ? 'all' : 'loc:'.$locationId;
+    }
+
+    private function report(ClosingWindow $window, CarbonImmutable $from, CarbonImmutable $to, ?int $locationId, string $currencyCode): DailyClosingPreview
+    {
         $salesQuery = Sale::query()
             ->with('lines')
-            ->whereBetween('completed_at', [$start, $end])
+            ->where('completed_at', '>=', $window->startsAt)
+            ->where('completed_at', '<', $window->endsAt)
             ->orderBy('id');
 
         $returnsQuery = SaleReturn::query()
             ->with('lines')
-            ->whereBetween('returned_at', [$start, $end])
+            ->where('returned_at', '>=', $window->startsAt)
+            ->where('returned_at', '<', $window->endsAt)
             ->orderBy('id');
 
         if ($locationId !== null) {
@@ -191,13 +226,13 @@ final readonly class DailyClosingService
             );
         }
 
-        $cashDaily = $this->cash->rangeSummary($from, $to, $locationId);
+        $cashDaily = $this->cash->windowSummary($window->startsAt, $window->endsAt, $locationId);
 
         return new DailyClosingPreview(
             from: $from->startOfDay(),
             to: $to->endOfDay(),
             locationId: $locationId,
-            currencyCode: $tenant->summary->currencyCode,
+            currencyCode: $currencyCode,
             salesCount: $sales->count(),
             returnsCount: $returns->count(),
             salesNetTotal: $salesNetTotal,
@@ -212,6 +247,9 @@ final readonly class DailyClosingService
             vatBreakdown: $vatBreakdown,
             paymentBreakdown: $paymentBreakdown,
             cashSummary: $this->mapCashSummary($cashDaily),
+            timezone: $window->timezone,
+            windowStartsAt: $window->startsAt,
+            windowEndsAt: $window->endsAt,
         );
     }
 
@@ -221,24 +259,17 @@ final readonly class DailyClosingService
         ?string $note,
         ?int $actorId,
     ): DailyClosingData {
-        $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
-        $tenant = $tenantId > 0 ? $this->tenants->find($tenantId) : null;
-
-        if ($tenant === null) {
-            throw InvalidDailyClosing::unknownTenant();
-        }
-
-        if ($locationId !== null && $this->locations->find($locationId) === null) {
-            throw InvalidDailyClosing::unknownLocation();
-        }
+        [$tenantId, $currencyCode] = $this->resolveTenant($locationId);
 
         $closingDate = $date->toDateString();
-        $scopeKey = $locationId === null ? 'all' : 'loc:'.$locationId;
+        $scopeKey = self::scopeKey($locationId);
         $connection = DB::connection();
 
         try {
             $closing = $connection->transaction(function () use (
                 $connection,
+                $tenantId,
+                $currencyCode,
                 $date,
                 $closingDate,
                 $locationId,
@@ -256,7 +287,8 @@ final readonly class DailyClosingService
                     throw InvalidDailyClosing::alreadyClosed();
                 }
 
-                $preview = $this->preview($date, $date, $locationId);
+                $window = $this->windows->forClosing($tenantId, $date, $scopeKey);
+                $preview = $this->report($window, $date, $date, $locationId, $currencyCode);
 
                 $closing = DailyClosing::query()->create([
                     'closing_date' => $closingDate,
@@ -320,6 +352,9 @@ final readonly class DailyClosingService
                     'note' => $note,
                     'actor_id' => $actorId,
                     'closed_at' => now(),
+                    'timezone' => $window->timezone,
+                    'window_starts_at' => $window->startsAt,
+                    'window_ends_at' => $window->endsAt,
                 ]);
 
                 $connection->afterCommit(static fn () => event(new DailyClosingCreated(
