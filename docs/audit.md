@@ -66,6 +66,8 @@ Laravel database notification séma, bérlői kötéssel: `id` (uuid), `tenant_i
 | `import.run.completed` / `.cancelled` / `.failed` | `Import\Services\RunProcessor` | bérlő | a futás létrehozója | import_run (számlálók vagy `failure_code`; cellaérték soha) |
 | `import.file.deleted` | `Import\Services\RunWorkflow::deleteFile`, `ft:import:prune` | bérlő | user (kézi törlés) vagy nincs (lejárt, `context.reason = expired`) | import_run |
 
+Import közben a célmodul meglévő sorai (például `customers.customer.created`, `catalog.product.created` és `.updated`) a `context.import_run_id` mezőt is viszik, az aktor a futást indító user; a próbafuttatás és az ellenőrzés nem ír ilyen sort.
+
 A szerepkör- és tagságváltozás eseményeken át naplózódik (`RoleAssigned`/`RoleRevoked`); az egyedi szerepkör definíciójának változása és a bérlőbeállítás módosítása még nem ad ki közös eseményt, ezért ott a szolgáltatás, illetve a vezérlő naplóz közvetlenül. Indok: ezekre ma csak az audit reagál, egy új közös esemény üres felület lenne; amikor más modul (pl. admin felület) is figyelni fogja, eseménnyé alakítható.
 
 A bérlőprofil módosítása (`tenant.profile.updated`) csak a módosított mezők neveit (`changed_fields`) naplózza; érték csak az időzónánál szerepel (`previous_timezone`, `timezone`), a kapcsolattartó neve, e-mail-címe és telefonszáma, a számlaértesítő cím soha. Ha egy mentés semmit sem változtat, nem kerül be sor.

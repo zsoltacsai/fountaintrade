@@ -4,6 +4,12 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerüljön legfelülre.
 
+### 2026-12-06, Claude, termék-CSV import célpont (`feat/import-products-csv`)
+- Készült: `ProductWriter`, `ProductRules`, `ProductInputNormalizer` (az űrlap és az import közös szabálya és írási útja), `Import\ProductImportTarget`, `ProductCreated`/`ProductUpdated` `importRunId`, hu+en `import.php`, `import.products` flag az Importban. Döntések és indoklás: `details.md` (Import döntések P1-P4) és a központi napló.
+- Kipróbálva: `ProductImportTargetTest` és az Import termék-folyam tesztjei; lásd a központi naplót a CI-lépésekkel.
+- Nincs kipróbálva: lásd a központi napló.
+- Következő: a Catalog új mezői (vonalkód, ár, ÁFA, márka, mértékegység) a célpont `fields()` listájába; a kézi űrlap `products` korlátja.
+
 ### 2026-11-30, Claude, termékváltozatok QA-utóellenőrzés (harmadik kör)
 - Készült: a `Services\ProductDeletion` a termék- és változat-eseményeket `DB::afterCommit`-tel a legfelső tranzakció sikeres commitja után küldi ki; külső tranzakció rollbackje esetén sem esemény, sem audit nem keletkezik. Új `ProductDeletionEventTest` (`DatabaseTruncation`) a valódi commitot és a külső rollbacket is ellenőrzi; a korábbi sikeres esemény/audit teszt ide került, nem gyengült. A `DatabaseTruncation` osztály a `RefreshDatabase` tranzakciót elkerüli, a séma-baseline-t (permissions, plans) setUp/tearDown állítja helyre.
 - Kipróbálva: fókuszált Catalog tesztek 84/350; teljes helyi CI 915/5010, Pint, PHPStan + phpat, i18n 719, frontend; a host compat és a PR `CI Gate` a központi naplóban.
