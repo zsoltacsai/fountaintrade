@@ -155,7 +155,7 @@ jobs:
                   image: ${{ env.APP_IMAGE }}
             - name: The previous release on the new schema
               env:
-                  FT_COMPAT_FORCE: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '0' }}
+                  FT_COMPAT_FORCE: '1'
                   FT_COMPAT_SUMMARY: storage/ft-compat-summary.md
               run: docker compose run --rm -e FT_COMPAT_FORCE -e FT_COMPAT_SUMMARY ci compat
             - name: Compat summary
