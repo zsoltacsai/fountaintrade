@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9e3753072209d7fb4aca25380b9ff426",
+    "content-hash": "e8f7cdbfa5acd810c1db47300459c3c5",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1039,6 +1039,32 @@
             ],
             "time": "2026-11-22T16:52:20+00:00",
             "published-time": "2026-11-22T22:05:57+00:00"
+        },
+        {
+            "name": "fountaintrade/module-billing",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/Billing",
+                "reference": "8e41fdfb5700e6ed38ed37cea952e642fa0cb134"
+            },
+            "require": {
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\Billing\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade Billing module.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
         },
         {
             "name": "fountaintrade/module-cash",

@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Billing\Models;
+
+use Carbon\CarbonImmutable;
+use FountainTrade\Billing\Contracts\BillingMode;
+use FountainTrade\Billing\Contracts\SubscriptionData;
+use FountainTrade\Billing\Contracts\SubscriptionStatus;
+use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property string $public_id
+ * @property SubscriptionStatus $status
+ * @property BillingMode $billing_mode
+ * @property string $plan_slug
+ * @property Carbon|null $comped_until
+ * @property Carbon|null $canceled_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
+#[Fillable([
+    'public_id',
+    'status',
+    'billing_mode',
+    'plan_slug',
+    'comped_until',
+    'canceled_at',
+])]
+final class Subscription extends Model
+{
+    use BelongsToTenant;
+
+    protected $table = 'billing_subscriptions';
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'status' => SubscriptionStatus::class,
+            'billing_mode' => BillingMode::class,
+            'comped_until' => 'datetime',
+            'canceled_at' => 'datetime',
+        ];
+    }
+
+    public function toData(): SubscriptionData
+    {
+        return new SubscriptionData(
+            publicId: $this->public_id,
+            tenantId: $this->tenant_id,
+            status: $this->status,
+            billingMode: $this->billing_mode,
+            planSlug: $this->plan_slug,
+            compedUntil: $this->comped_until === null ? null : CarbonImmutable::instance($this->comped_until),
+            canceledAt: $this->canceled_at === null ? null : CarbonImmutable::instance($this->canceled_at),
+        );
+    }
+}

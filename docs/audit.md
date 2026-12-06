@@ -63,6 +63,8 @@ Laravel database notification séma, bérlői kötéssel: `id` (uuid), `tenant_i
 | `tenant.profile.updated` | `Events\TenantProfileUpdated` | bérlő | a módosító | tenant_profile (a bérlő azonosítója) |
 | `purchasing.supplier.created` / `.updated` / `.deleted` | `Purchasing\Listeners\RecordPurchaseAudit` (`SupplierCreated` / `SupplierUpdated` / `SupplierDeleted`) | bérlő | a mentő user; importnál a futás létrehozója (a feltöltő, `created_by`) | purchasing_supplier (importnál `context.import_run_id`; érték: csak a beszállító neve) |
 | `customers.customer.created` / `.updated` / `.deleted` | `Customers\Listeners\RecordCustomerAudit` | bérlő | a mentő user; importnál a futás létrehozója (a feltöltő, `created_by`) | customers_customer (importnál `context.import_run_id`) |
+| `billing.subscription.granted` / `.canceled` | `BillingListenersRecordBillingAudit` (`SubscriptionGranted` / `SubscriptionCanceled`) | bérlő | a platform admin (`actor_id`) | billing_subscription (a `public_id`; `context`: csomag, korábbi csomag és állapot, lejárat, az admin indoklása; e-mail, név, kártya- vagy titokadat nincs) |
+| `billing.subscription.transition_rejected` | `BillingSubscriptionsSubscriptionManager` (érvénytelen átmenet, esemény nélkül) | bérlő | a platform admin | billing_subscription (`context`: átmenet, korábbi állapot) |
 | `inventory.stock.changed` | `Inventory\Events\StockChanged` (`RecordInventoryAudit`) | bérlő | a mozgást rögzítő user | inventory_stock_movement (importból a `context.import_run_id` a futás azonosítója; cellaérték nincs benne) |
 | `import.run.created` | `Import\Services\ImportUploader` | bérlő | a feltöltő user | import_run |
 | `import.run.started` | `Import\Services\RunWorkflow::start` | bérlő | az indító user | import_run |

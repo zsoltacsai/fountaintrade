@@ -1,3 +1,12 @@
+### 2026-12-06, Claude, Billing B1: modulváz, előfizetés-életciklus alapja, entitlement-leképezés (`feat/billing-b1`)
+- Kiindulás: `main` (`410a701`); a [`billing-module-design.md`](billing-module-design.md) 14. pontja szerinti első szelet. Részletek: [`modules/Billing/details.md`](modules/Billing/details.md), napló: [`modules/Billing/handoff-log.md`](modules/Billing/handoff-log.md).
+- Készült: új `modules/Billing` modul (`billing.subscriptions` flag, alapból ki): két bővítő migráció (`billing_subscriptions`, `billing_subscription_events`), táblázatvezérelt állapotgép (`active`/`canceled`), `SubscriptionManager`, az `Entitlements`-hez csak commit után, idempotensen kapcsolódó `SubscriptionEntitlementSync`, drift-jelzés, platform-admin felület (`/admin/billing`, `platform` + `platform.2fa`, indoklás kötelező), bérlői csak olvasható áttekintés (`/app/billing`, `billing.subscription.view`), audit, Core jogosultság- és audit-címkék hu+en, `ft-billing` skill.
+- Szerződésváltozás (additív, új modul-szerződések): `SubscriptionSummary`, `SubscriptionAdministration`, `SubscriptionData`, `SubscriptionStatus`, `BillingMode`, `InvalidSubscriptionTransition`, `SubscriptionTenantNotFound`; események `SubscriptionGranted`, `SubscriptionCanceled`. Core, Invoicing, `Contracts`, `ModuleBoundaries.php`, throttle-értékek és függőségek nem változtak; NAV- és Stripe-hívás nincs.
+- Döntések: a szolgáltató-absztrakció, a fake provider és a webhook a terv szerint B6, ezért nincsenek; a lemondás nem szűkíti a jogosultságot (B5); a `comped_until` csak adat.
+- Kipróbálva (Docker, helyben): Pint, PHPStan + phpat, `ft:i18n:check`, AGENTS-méret tiszta; PHPUnit (`modules/Billing/tests`, Core Authorization és I18n, FeatureFlags, `tests/Unit`) 333 teszt zöld; `vite build` zöld; `vp check` és `vue-tsc` eredménye a PR-en.
+- Nincs kipróbálva: teljes tesztkészlet és `compat` (a `CI Gate` futtatja); böngészős végigjátszás; Stripe; comped lejárat ütemezése.
+- Következő: `CI Gate`; B2 árjegyzék, B3 kuponok és Barát kódok, B4 próbaidő, B5 türelmi idő és csak olvasható mód, B6 fizetési absztrakció.
+
 ### 2026-12-06, Claude, Catalog: vonalkód, mértékegység, ár és ÁFA (`feat/catalog-barcode-price-vat-fields`)
 - Kiindulás: `main` (`b438a23`, a #95 termék-import után); az I4 (JutaSoft, Axel Pro profilok) előfeltétele. Részletes napló: [`modules/Catalog/handoff-log.md`](modules/Catalog/handoff-log.md); döntések (K1–K8): [`modules/Catalog/details.md`](modules/Catalog/details.md). A profilok maguk nem részei.
 - Készült (Catalog, minden új oszlop nullable, bővítő migráció):

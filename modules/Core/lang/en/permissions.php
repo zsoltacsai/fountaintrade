@@ -14,6 +14,7 @@ return [
         'reports' => 'Reports',
         'inventory' => 'Inventory',
         'import' => 'Import',
+        'billing' => 'Subscription',
     ],
     'labels' => [
         'core' => [
@@ -85,6 +86,11 @@ return [
             'stock' => [
                 'view' => 'View stock levels and movements',
                 'manage' => 'Record stock movements and corrections',
+            ],
+        ],
+        'billing' => [
+            'subscription' => [
+                'view' => 'View the workspace subscription',
             ],
         ],
         'import' => [

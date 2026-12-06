@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Billing\Tests\Concerns;
+
+use App\Models\User;
+use FountainTrade\Billing\Contracts\SubscriptionAdministration;
+use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
+use Illuminate\Support\Facades\DB;
+
+trait InteractsWithBilling
+{
+    protected function enableBilling(): void
+    {
+        $this->enableFeature('billing.subscriptions');
+    }
+
+    protected function createTenant(string $name = 'Billing Store'): int
+    {
+        return (int) DB::table('tenants')->insertGetId([
+            'name' => $name,
+            'slug' => 'billing-store-'.bin2hex(random_bytes(4)),
+            'country_code' => 'HU',
+            'currency_code' => 'HUF',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    /**
+     * @return array{0: int, 1: User}
+     */
+    protected function tenantWithMember(SystemRole $role = SystemRole::Owner, string $name = 'Billing Store'): array
+    {
+        $tenantId = $this->createTenant($name);
+        $user = $role === SystemRole::Owner
+            ? User::factory()->withTwoFactor()->create()
+            : User::factory()->create();
+
+        DB::table('core_tenant_user')->insert([
+            'tenant_id' => $tenantId,
+            'user_id' => $user->id,
+            'status' => 'active',
+            'joined_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $roleId = DB::table('core_roles')
+            ->whereNull('tenant_id')
+            ->where('guard_name', TenantPermissions::GUARD)
+            ->where('name', $role->value)
+            ->value('id');
+
+        DB::table('core_model_has_roles')->insert([
+            'role_id' => $roleId,
+            'model_type' => (new User)->getMorphClass(),
+            'model_id' => $user->id,
+            'tenant_id' => $tenantId,
+        ]);
+
+        return [$tenantId, $user];
+    }
+
+    protected function actAsTenant(int $tenantId): void
+    {
+        $this->seedCountries();
+
+        $this->app->make(ManagesTenantContext::class)->set((string) $tenantId);
+        $this->withSession(['core.tenant' => ['tenant_id' => $tenantId, 'key' => 'billing-selection-'.$tenantId.'-'.bin2hex(random_bytes(8))]]);
+    }
+
+    protected function platformAdmin(): User
+    {
+        config(['platform.admins' => ['billing-admin@example.com']]);
+
+        return User::factory()->create([
+            'email' => 'billing-admin@example.com',
+            'email_verified_at' => now(),
+            'two_factor_secret' => 'secret',
+            'two_factor_confirmed_at' => now(),
+        ]);
+    }
+
+    protected function seedCountries(): void
+    {
+        DB::table('core_countries')->insertOrIgnore([
+            'code' => 'HU',
+            'name_hu' => 'Magyarország',
+            'name_en' => 'Hungary',
+            'default_currency' => 'HUF',
+            'default_locale' => 'hu',
+            'default_timezone' => 'Europe/Budapest',
+            'capability_level' => 'full',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    protected function administration(): SubscriptionAdministration
+    {
+        return $this->app->make(SubscriptionAdministration::class);
+    }
+}
