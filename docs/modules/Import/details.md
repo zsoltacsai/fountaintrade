@@ -4,7 +4,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 
 ## Jelenlegi állapot (2.0.0, fejlesztés alatt)
 
-- **Szelet:** I1 (ügyfél-CSV), I3 (beszállító-CSV), az I4 termék-célpontja a Catalog mai mezőire, az I6 induló készlet és az I2 (XLSX/XLS olvasó). A motor általános (nem ismer entitást); a célpontok: `customers` (`Customers\Import\CustomerImportTarget`), `products` (`Catalog\Import\ProductImportTarget`, részletek és döntések: Catalog `details.md`), `suppliers` (`Purchasing\Import\SupplierImportTarget`, jog `purchasing.manage`, flag `import.suppliers`, az Üzlet csomagtól) és `stock` (`Inventory\Import\StockImportTarget`; részletek: Inventory `details.md` „Import: induló készlet”). A célpontok flagjei függetlenek (`import.customers`, `import.products`, `import.suppliers`, `import.stock`); az Import útvonalai az `import.available` middleware-rel addig elérhetők, amíg legalább egy célpont flagje be van kapcsolva, a célpont-specifikus hívások a saját flagjét és jogosultságát kérik; a célpont-választó csak a látható célpontokat adja (flag, csomag és jogosultság szerint).
+- **Szelet:** I1 (ügyfél-CSV), I3 (beszállító-CSV), az I4 termék-célpontja a Catalog mai mezőire és a profil-motor két profillal (JutaSoft, Axel Pro; lásd „Profilok”), az I6 induló készlet és az I2 (XLSX/XLS olvasó). A motor általános (nem ismer entitást); a célpontok: `customers` (`Customers\Import\CustomerImportTarget`), `products` (`Catalog\Import\ProductImportTarget`, részletek és döntések: Catalog `details.md`), `suppliers` (`Purchasing\Import\SupplierImportTarget`, jog `purchasing.manage`, flag `import.suppliers`, az Üzlet csomagtól) és `stock` (`Inventory\Import\StockImportTarget`; részletek: Inventory `details.md` „Import: induló készlet”). A célpontok flagjei függetlenek (`import.customers`, `import.products`, `import.suppliers`, `import.stock`); az Import útvonalai az `import.available` middleware-rel addig elérhetők, amíg legalább egy célpont flagje be van kapcsolva, a célpont-specifikus hívások a saját flagjét és jogosultságát kérik; a célpont-választó csak a látható célpontokat adja (flag, csomag és jogosultság szerint).
   A fájl formátuma (`import_runs.format`: `csv`, `xlsx`, `xls`) csak az olvasót választja ki; a hozzárendelés, az előnézet, a próbafuttatás és az indítás minden formátumnál ugyanaz.
 - **Folyamat:** feltöltés (`uploaded`) → hozzárendelés mentése (`mapped`) → ellenőrzés (`validating` → `validated` / `validation_failed`) → opcionális próbafuttatás (`dry_running` → `dry_run_done`) → indítás (`queued` → `running` → `completed` / `completed_with_errors` / `failed` / `cancelled`); a nem indított futás 24 óra után, a befejezett fájl 7 nap után `expired`. Az indítás csak akkor megy, ha a hozzárendelés és a beállítások hash-e egyezik az utoljára ellenőrzöttel (`revalidate_required` különben).
 - **Fájlkezelés:** `s3` lemez (`import.disk`), kulcs `tenants/{bérlő}/imports/{futás}/source.{csv|xlsx|xls}`; méret, üres fájl, kiterjesztés és tartalom egyeztetése (CSV csak szöveg; XLSX csak ZIP + `[Content_Types].xml` + `xl/workbook.xml`; XLS csak OLE2 `Workbook`/`Book` folyammal), oszlop-, sor- és cellakorlát, cellahossz-korlát; a CSV beolvasáskor `php://temp`-be, a munkafüzet 0600-as ideiglenes fájlba másolódik, amelyet a `close()` töröl.
@@ -48,6 +48,16 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 | D22 (I3) | Beszállítókulcs: normalizált adószám, majd normalizált név (kis-/nagybetű és ismétlődő szóköz nem számít, ékezet-érzékeny); a névnél az index jelölteket ad (lapozva), a célpont dönt. Név-kulcsú egyezésnél a név nem íródik át, adószám-kulcsúnál igen. `key_conflict` nincs (a beszállítók neve legitim módon ismétlődhet), és nincs tartalék kulcs / `missing_key`, mert a név kötelező. Beszerzési ár és cikk–beszállító kapcsolat: halasztva (nincs egyértelmű modell). |
 | D23 (I3) | A flagek célpontonként kapcsolnak (`import.customers`, `import.suppliers`); az Import útvonalai és a menü akkor érhetők el, ha legalább egy célpont flagje aktív; a konkrét célpont a saját flagjével 404-et ad. |
 | új | A `TargetAccess` szigorú: a modul és a célmodul `Entitlements::hasModule` értéke is igaz kell legyen, csomag nélküli bérlő 403-at kap. |
+| P1 (I4 profil) | A profil deklaratív JSON (`modules/Import/profiles/`), szigorú betöltővel (ismeretlen kulcs, rossz típus, ismeretlen oszlop- vagy opcióhivatkozás: `InvalidProfile`, az alkalmazás nem fut hibás profillal); nincs admin feltöltő (D18 halasztva). |
+| P2 | A profil nem mellékcsatorna: sorszabályok a nyers cellákon (elrendezés, összesítő, helyőrző), rekordszabályok az épített rekordon a hozzárendelés és az érték-elemzés után; a célpont ugyanazokat az ellenőrzéseket futtatja, a felhasználó a javasolt hozzárendelést szerkesztheti. |
+| P3 | Felismerés: minden kötelező oszlop megtalálható a lap első 20 sorában (normalizált fejléc); csak felajánlás, megerősítéssel. A választott profil fejlécsora a futás `header_row`-ja. |
+| P4 | A futás rögzíti a profil kulcsát és verzióját; a változott verzió `profile_outdated` (újramentés). A profil része a `mapping_hash`-nek. |
+| P5 | Pénzügyi számítás lebegőpont nélkül (`VatDerivation`, skálázott egészek); az ÁFA-kulcs levezetése szigorú (27/18/5, tűrés 1 pénzegység), eltérés sorhiba, nincs találgatás. |
+| P6 | JutaSoft: a bruttó `Egys.ár` és a nettó `Besz.ár` a megfelelő bruttó/nettó mezőbe megy; a `Bizomány` nem saját készlet, nem importáljuk; `AJT`/`KAH` nincs hozzárendelve (`unknown_vat_rate`). |
+| P7 | Axel Pro: ÁFA oszlop nincs, a kulcs a hányadosból jön; üres cikkszámnál a vonalkód az azonosító (`sku_from_barcode`); csak HUF. |
+| P8 | A raktár a készlet-importnál feltöltési paraméter (`default_location` opció, bérlő aktív telephelyei); a `StockImportTarget` additív bővítése: `barcode` mező, a cikkszám már nem kötelező önmagában, új természetes kulcs `(barcode, location)`; nulla mennyiség kimarad, a negatív az Inventory szabálya. |
+| P9 | A kimaradt sorok (összesítő, helyőrző, nulla mennyiség) számlálóként látszanak a `file_issues`-ban, nem sorhibaként. |
+| P10 | Nincs új jogosultság, feature flag, throttle-változás és NAV-hívás; a `import.run.started` audit a profilkulcsot és -verziót is viszi. |
 
 ## Elfogadási feltételek
 
@@ -91,6 +101,60 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 | 36 | XXE, „billion laughs”, külső entitás a munkafüzet XML-jében | olvasás | `file_unreadable`, nincs hálózati kérés és fájlolvasás | Teszt (`SpreadsheetSecurityTest`) |
 | 37 | 11–14 jegyű szám cella szöveg mezőben | ellenőrzés | `possible_lost_leading_zeros` figyelmeztetés, az érték változatlan | Teszt (`ImportSpreadsheetFlowTest`) |
 | 38 | véletlenszerűen sérített XLSX és XLS | olvasás | csak `ImportRunException`, soha összeomlás | Teszt (`SpreadsheetSecurityTest`, determinisztikus) |
+| 39 | JutaSoft raktárkészlet-lista XLSX (előszó-sorok, fejléc a 10. sorban, összesítő sorok) | feltöltés, profil felismerése és alkalmazása, ellenőrzés, indítás | a fejlécsor és a hozzárendelés javasolt, az összesítő és a helyőrző sorok kimaradnak (nem hiba, számolva), a bruttó ár nettóra számolódik, a bizomány nem kerül be, `AJT`/`KAH` sorhiba | Teszt (`ImportProfilesFlowTest`, `ProfileRuntimeTest`, `ProfileDetectorTest`) |
+| 40 | Axel Pro XLS (`Munka2` lap, lebegőpontos kódok, nincs ÁFA oszlop) | profil alkalmazása, ellenőrzés, indítás | az ÁFA a hányadosból, vonalkód-azonosító üres cikkszámnál, eltérő hányados / nem HUF / ismétlődő és hiányzó vonalkód sorhiba, a vezető nulla gyanúja figyelmeztetés | Teszt (`ImportProfilesFlowTest`, `VatDerivationTest`) |
+| 41 | a profil nem illik a fájlhoz, ismeretlen vagy a célponthoz nem illő profil, mentés után módosult profil | mentés / feltöltés / ellenőrzés | `profile_mismatch` / `profile_unavailable` / `profile_outdated` 422 vagy hibás ellenőrzés | Teszt (`ImportProfilesFlowTest`) |
+| 42 | készlet-célpont profillal, raktár kiválasztva | ellenőrzés, indítás | a raktár nélkül `location_required`; nulla mennyiség kimarad; a vonalkód azonosít; a negatív mennyiség hiba; a bizomány nem könyvelődik | Teszt (`ImportProfilesFlowTest`, `StockImportTargetTest`) |
+| 43 | a felhasználó módosítja a profil javasolta hozzárendelést | mentés, ellenőrzés | a módosítás érvényesül (a profil nem mellékcsatorna), a sorszabályok megmaradnak | Teszt (`ImportProfilesFlowTest`) |
+| 44 | másik bérlő | a futás profiljával hív | 404 | Teszt (`ImportProfilesFlowTest`) |
+| 45 | 5000 soros JutaSoft XLSX és Axel Pro XLS | a teljes folyamat | szakaszosan lefut, minden sor létrejön | Mérés (`ImportProfilesPerformanceTest`, `IMPORT_PERF_REPORT=1`, alapból kihagyva) |
+
+
+## Profilok (I4: JutaSoft, Axel Pro)
+
+A profil **deklaratív leírás** (`modules/Import/profiles/*.json`, a tárban, verziózva, tesztelve; nincs feltöltő felület, az az Admin modul utáni külön döntés, D18). Egy profil a forrásprogram egy exportját írja le: formátum, fejléc-ujjlenyomat, célpontonkénti oszlop-hozzárendelés, sorszabályok és rekordszabályok. A profil **nem mellékcsatorna**: a hozzárendelést a felhasználó a profil alkalmazása után is szerkesztheti, az eredmény ugyanazokon az ellenőrzéseken megy át (`ColumnMapper`, `ValueParser`, a célpont `plan()`/`apply()`), mint a kézi hozzárendelés; a profil csak előkészíti a hozzárendelést és kiszűri a nem adatsorokat.
+
+- **Kiválasztás és felismerés.** Feltöltéskor választható profil (`profile` mező, a lista a célpontra és a formátumra szűrt), vagy automatikus felismerés: a `ProfileDetector` a lap első 20 sorában keresi azt a fejlécsort, amelyben a profil **minden kötelező oszlopa** megtalálható (a fejléc-összehasonlítás ékezet-, kis-/nagybetű- és szóköz-független, `HeaderNormalizer`). A felismert profilt a felület **felajánlja** („Profil használata”), magától nem alkalmazza. A választott profil fejlécsora (`header_row`) az előnézetet és a hozzárendelést a megfelelő sorra állítja; ha a profil nem illik a fájlhoz (hiányzó kötelező oszlop), a felület figyelmeztet, a mentés `profile_mismatch` hibával tér vissza.
+- **Verziózás.** A futás rögzíti a profil kulcsát és verzióját (`import_runs.profile`, `profile_version`; bővítő migráció, nullable). A profil `version` mezője a fájl tartalmi változásánál nő; ha a mentés óta változott, az ellenőrzés `profile_outdated` hibát ad, és a hozzárendelést újra kell menteni. A profil és a verzió része a `mapping_hash`-nek, tehát módosítás után újra kell ellenőrizni.
+- **Sorszabályok (`row_rules`, nyers cellákon):** `summary` (összesítő sor: a JutaSoftnál üres vonalkód és „Eladási érték … ÁFA” a névben), `placeholder` (JutaSoft: 1–8 jegyű vonalkód egyenlő a kóddal, készlet, bizomány és árak nulla; opció `skip_placeholder_rows`, alapból `on`), és hibaszabály (`action: fail`, Axel: nem HUF pénznem → `unsupported_currency`). A kimaradt sorok száma okonként a `file_issues`-ban (`profile_skipped_*`, szám, **nem hiba**), az összegzésben látszik.
+- **Rekordszabályok (`record_rules`, az épített rekordon, a `ValueParser` után):** `drop_short_digits` (a 4 számjegynél rövidebb vonalkód nem vonalkód: eldobja, `profile_barcode_ignored` figyelmeztetéssel), `skip_when_zero` (nulla mennyiség a készlet-célpontnál kimarad, `profile_skipped_zero_quantity`), `derive_vat_rate` (ÁFA-kulcs a bruttó/nettó hányadosból, lásd lent). A `leading_zero_lengths` a `possible_lost_leading_zeros` figyelmeztetést a profil szerinti hosszokra szűkíti (Axel: 11–12 jegy).
+- **Pénzügyi szabály: nincs lebegőpontos számítás.** A `VatDerivation` skálázott egész számokkal (4 tizedes) dolgozik; a jelöltek 27, 18, 5 %, a tűrés 1 pénzegység. Egyetlen kulcs illik → az ÁFA-kód; több vagy egy sem → `vat_ratio_mismatch` **sorhiba** (soha nem találgat); nulla nettó és bruttó ár → `vat_rate_underivable` figyelmeztetés, a termék ÁFA-kulcs nélkül kerül be.
+- **Készlet-célpont.** A raktár **feltöltési paraméter**, nem oszlop: a `default_location` opció (az Inventory `StockImportTarget` adja, a bérlő aktív telephelyei), amelyet a hozzárendelés oldalon kell kiválasztani; nélküle `location_required`. A sor `location` cellája, ha van, erősebb. A nulla mennyiség kimarad, a negatív az Inventory szabálya szerint `quantity_negative` hiba. A cikkszám üres vagy hiányzó esetén a vonalkód azonosít (`ProductCatalog::findByBarcode`), a cikkszám erősebb.
+- **Nyelv és jog.** Minden profil- és opciónév hu+en (`import::profiles.*`, `ProfileLabels` jegyzék), az új kódok az `import::issues.*` alatt. Nincs új jogosultság és nincs új feature flag (a profilok a célpontok flagjei mögött élnek); a `import.run.started` audit a `profile` és `profile_version` mezőt is viszi (cellaérték nincs benne).
+
+### JutaSoft: „Raktárkészlet lista” (XLSX, `jutasoft_stock_list`)
+
+- Szerkezet: 8 előszó-sor, üres sor, fejléc a 10. sorban, üres sor, adatsorok, a végén összesítő sorok („Eladási érték 5% / 18% / 27% / AJT / KAH-os ÁFA”).
+- Hozzárendelés (termék): `Kód` → cikkszám, `Megnevezés` → név, `Vonalkód` → vonalkód, `Másodlagos vonalkódok` → további vonalkódok, `M.Egys` → mértékegység (`DB` → `pcs`), `Egys.ár` → **bruttó** eladási ár, `Besz.ár` → **nettó** beszerzési ár, `ÁFA%` → ÁFA-kulcs (`27%`, `18%`, `5%`). Készlet-célpont: `Kód`/`Vonalkód` → termék, `Készlet` → mennyiség.
+- A `Bizomány` oszlop **nem saját készlet**, soha nem kerül be. A vonalkód szöveg (a vezető nulla megmarad); a hamis (ellenőrzőszám-hibás) vonalkód `barcode_checksum` sorhiba, ahogy a kézi importnál.
+- **Ismert korlát:** az `AJT` (alanyi adómentes) és `KAH` (különleges adómentes) ÁFA-jelölés **nincs hozzárendelve** ÁFA-kódhoz: `unknown_vat_rate` sorhiba marad, amíg a tulajdonos nem dönt a megfeleltetésről (ezt itt nem találgatjuk).
+
+### Axel Pro: termék export (XLS/XLSX, `axelpro_product_export`)
+
+- Szerkezet: az adat a `Munka2` lapon (a `Munka1` üres), az 1. sor a fejléc; a lap felismerése az első látható, nem üres lap (I2).
+- Hozzárendelés (termék): `Cikkszám` → cikkszám (90%-ban üres, ilyenkor a **vonalkód az azonosító**: `sku_from_barcode=on`), `Megnevezés` → név (nem egyedi), `Vonalkód`, `Mértékegység` (`db` → `pcs`, `m`, `cs` változatlan szövegként), `Nettó Eladási ár`, `Bruttó Eladási ár`, `Nettó Beszerzési ár`. **ÁFA oszlop nincs**: a kulcs a bruttó/nettó hányadosból vezetődik le (fent). Készlet-célpont: `Cikkszám` vagy `Vonalkód` → termék, `Készlet` → mennyiség.
+- A lebegőpontos cikkszám/vonalkód cella egész szövegként olvasódik (I2). A 11–12 jegyű vonalkód elveszíthette a vezető nulláját: `possible_lost_leading_zeros` figyelmeztetés (az érték változatlan). A 2–3 jegyű érték nem vonalkód (`profile_barcode_ignored`).
+- Üres vagy ismétlődő vonalkód: `required_missing` / `duplicate_barcode_in_file` sorhiba; negatív készlet a készlet-célpontnál `quantity_negative`; a 0 nettó eladási árú sor ÁFA-kulcs nélkül, `vat_rate_underivable` figyelmeztetéssel kerül be.
+- Csak HUF árak (a pénznem oszlop más értékénél `unsupported_currency`).
+
+### Teljesítmény (mérve)
+
+Szintetikus, 5000 soros fájlok, a teljes folyamat (feltöltés, hozzárendelés mentése, ellenőrzés, indítás; a sor szinkron, MariaDB teszt-adatbázis Dockerben, helyi gép, **a mérés alatt egy PHPStan-futás is terhelte a gépet**, tehát az abszolút idők felső becslések):
+
+| Fájl | Ellenőrzés | Indítás (írás) | Memória-csúcs |
+|---|---|---|---|
+| JutaSoft XLSX, 5000 sor, profillal | 76,9 s | 109,4 s | 190 MB |
+| Axel Pro XLS, 5000 sor, profillal | 71,2 s | 118,4 s | 196 MB |
+| ugyanennyi sor CSV-ben, profil nélkül (összehasonlítás) | 73,3 s | 103,2 s | 190 MB |
+
+A profil rétege (soronkénti szabály-kiértékelés, ÁFA-levezetés) a mérés zaján belül nem lassít a profil nélküli importhoz képest; az idő nagy része a soronkénti termékírásból (audit, esemény) és a 200 soros szakaszok főkönyvéből adódik, és a memória nem nő a sorok számával. A mérés `ImportProfilesPerformanceTest` (csoport: `performance`), alapból kihagyva: `IMPORT_PERF_REPORT=1`-gyel futtatható (`docker compose run --rm -e IMPORT_PERF_REPORT=1 test php artisan test --filter=ImportProfilesPerformanceTest`). A valódi fájlok 3644 és 4973 soros, tehát hasonló nagyságrend; a valódi tartalommal nem mértük.
+
+### Nem kipróbált (ismert korlátok)
+
+- **Valódi ügyfélfájl nem volt:** a két profil a tulajdonostól kapott minta **szerkezetleírására** és szintetikus, kitalált adatokra épülő fixture-ökre támaszkodik (`BuildsProfileFixtures`); valódi ügyfél-export (főleg a JutaSoft XLSX és az Axel Pro XLS) még nem futott át rajta. Az első valódi fájl után a profilok `version` mezőjét emelve javítandók.
+- A valódi fájlok mérete (3644 és 4973 sor) szintetikus 5000 soros fájlokkal volt mérve, nem a valódi tartalommal.
+- Az `AJT` / `KAH` ÁFA-jelölés megfeleltetése (fent), a nem HUF pénznem (Axel), a JutaSoft `Utolsó eladás` / `Bevét.dátuma` oszlopai (nem importáljuk), a `Szállító` oszlop (nincs cikk–beszállító kapcsolat), az Axel `Csoport` (kategória-megfeleltetés külön döntés) és a JutaSoft/Axel **CSV** exportja (nem része ennek a szeletnek) nincs kezelve.
+- Új profil felvétele kód- (JSON + `ProfileLabels` + fordítás + teszt) feladat; a profilok adminisztrációs feltöltése halasztott (D18).
 
 ## Nyilvános szerződések
 
@@ -113,7 +177,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 ## Táblák
 
 - Előtag: `import_`.
-- `import_runs`: futás (célpont, állapot, fázis, létrehozó, nyelv, fájlmetaadat, `format`, `sheet` és `sheets` (munkafüzet; bővítő migráció, nullable), `source_sha256`, hozzárendelés és opciók json, `mapping_hash`, `validated_hash`, számlálók, `cancel_requested_at`, `heartbeat_at`, időbélyegek, `file_expires_at`); egyedi `(tenant_id, id)`.
+- `import_runs`: futás (célpont, állapot, fázis, létrehozó, nyelv, fájlmetaadat, `format`, `sheet` és `sheets` (munkafüzet; bővítő migráció, nullable), `profile` és `profile_version` (I4 profil; bővítő migráció, nullable), `source_sha256`, hozzárendelés és opciók json, `mapping_hash`, `validated_hash`, számlálók, `cancel_requested_at`, `heartbeat_at`, időbélyegek, `file_expires_at`); egyedi `(tenant_id, id)`.
 - `import_run_rows`: főkönyv (`run_id`, `phase`, `row_number`, `outcome`, `entity_id`, `key_hmac`, `has_warning`, `issues` json); egyedi `(run_id, phase, row_number)`, összetett idegen kulcs az `import_runs`-ra. Az `issues` csak kódot, mezőnevet és súlyt tartalmaz; a `key_hmac` az `app.key`-ből származtatott HMAC, nem visszafejthető kulcs.
 
 ## Jogosultsági mátrix
@@ -127,7 +191,7 @@ Az `import.run` mellé a célpont jogosultsága is kell (vevőnél `customers.ma
 
 ## Nyitott feladatok
 
-- I3: sablonok és profilok; I4 bővítése (profilok, további termékmezők a Catalog szeleteivel); I5: visszavonás (`revert()`), beszállító-célpont; további célpontok flagjei.
+- I3: sablonok; további profilok mintafájlonként (I6), a profilok adminisztrációs feltöltése (D18, Admin 2.3 után); I5: visszavonás (`revert()`), beszállító-célpont; további célpontok flagjei.
 - D16: a `CsvCell` közös Core segédbe költöztetése és a Reports CSV-exportjának átállítása (Architekt, külön PR).
 - A soronkénti audit mennyisége 100 000 soros futásnál nincs mérve (R3); mérés után futásszintű összevonás.
 - A terheléses (100 000 sor) és a valódi magyar exportfájlos (Windows-1250 / ISO-8859-2 megkülönböztetés) próba nem történt meg.

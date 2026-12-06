@@ -18,6 +18,8 @@ return [
         'sample' => 'Mintafájl letöltése',
         'fields' => 'Importálható mezők (a * kötelező):',
         'key' => 'azonosítja a rekordot',
+        'profile' => 'Forrásprogram profilja',
+        'profile_auto' => 'Felismerés a fájlból (a következő lépésben megerősíted)',
     ],
     'runs' => [
         'title' => 'Legutóbbi importok',
@@ -56,6 +58,15 @@ return [
     'progress' => ':total sorból :current feldolgozva',
     'start_confirm' => 'Elindítod az importot? :created új, :updated frissített és :skipped kihagyott vagy változatlan sor.',
     'delete_file_confirm' => 'Törlöd a feltöltött fájlt? Az eredmények megmaradnak, de a hibajelentés már nem tartalmazhatja az eredeti sorokat.',
+    'profile' => [
+        'title' => 'Forrásprogram profilja',
+        'none' => 'Nincs profil, magam rendelem hozzá az oszlopokat',
+        'help' => 'A profil kitölti a fejlécsort, az oszlop-hozzárendelést és a beállításokat egy ismert forrásprogramhoz. Mentés előtt minden hozzárendelést módosíthatsz.',
+        'detected' => 'Ez a fájl :name exportjának látszik (fejlécsor: :row).',
+        'use_detected' => 'Profil használata',
+        'mismatch' => 'A fájl fejlécsorában nincsenek meg a profil által várt oszlopok. Válassz másik fejlécsort, másik profilt, vagy ne használj profilt.',
+        'applied' => 'Profil: :name',
+    ],
     'mapping' => [
         'title' => 'Fájl és mezők hozzárendelése',
         'sheet' => 'Munkalap',

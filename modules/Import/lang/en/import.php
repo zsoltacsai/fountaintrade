@@ -18,6 +18,8 @@ return [
         'sample' => 'Download a sample file',
         'fields' => 'Fields you can import (* is required):',
         'key' => 'identifies the record',
+        'profile' => 'Source program profile',
+        'profile_auto' => 'Detect from the file (you confirm it next)',
     ],
     'runs' => [
         'title' => 'Recent imports',
@@ -56,6 +58,15 @@ return [
     'progress' => ':current of :total rows processed',
     'start_confirm' => 'Start the import? :created new, :updated updated and :skipped skipped or unchanged rows.',
     'delete_file_confirm' => 'Delete the uploaded file? The results stay, but the error report can no longer include the original rows.',
+    'profile' => [
+        'title' => 'Source program profile',
+        'none' => 'No profile, map the columns myself',
+        'help' => 'A profile fills in the header row, the column mapping and the options for a known source program. You can still change every mapping before saving.',
+        'detected' => 'This file looks like :name (header row :row).',
+        'use_detected' => 'Use this profile',
+        'mismatch' => 'The header row of the file does not contain the columns this profile expects. Pick another header row, another profile or no profile.',
+        'applied' => 'Profile: :name',
+    ],
     'mapping' => [
         'title' => 'File and field mapping',
         'sheet' => 'Sheet',

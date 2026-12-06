@@ -8,6 +8,8 @@ use App\Models\User;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Import\Jobs\ProcessImportRun;
 use FountainTrade\Import\Models\ImportRun;
+use FountainTrade\Import\Profiles\ImportProfile;
+use FountainTrade\Import\Profiles\ProfileRepository;
 use FountainTrade\Import\Reading\EncodingDetector;
 use FountainTrade\Import\Reading\SpreadsheetFile;
 use FountainTrade\Import\Support\ImportPhase;
@@ -30,13 +32,15 @@ final readonly class RunWorkflow
         private ColumnMapper $mapper,
         private ImportAudit $audit,
         private FilesystemManager $storage,
+        private ProfileRepository $profiles,
     ) {}
 
     /**
      * @param  array<string, mixed>  $mapping
      * @param  array<string, mixed>  $options
+     * @param  list<string>  $headers
      */
-    public function saveMapping(ImportRun $run, ImportTarget $target, array $mapping, array $options, ?string $encoding, ?string $delimiter, int $headerRow, int $columnCount, ?string $sheet = null): ImportRun
+    public function saveMapping(ImportRun $run, ImportTarget $target, array $mapping, array $options, ?string $encoding, ?string $delimiter, int $headerRow, int $columnCount, ?string $sheet = null, ?string $profileKey = null, array $headers = []): ImportRun
     {
         if (! $run->status->isEditable() || ! $run->hasFile()) {
             throw new ImportRunException('run_not_editable', 409);
@@ -62,7 +66,8 @@ final readonly class RunWorkflow
         }
 
         $clean = $this->mapper->validate($target->fields(), $mapping, $columnCount);
-        $resolved = $this->options($target, $options);
+        $profile = $this->profile($run, $profileKey, $headers);
+        $resolved = $this->options($target, $options, $profile);
 
         $run->forceFill([
             'mapping' => $clean,
@@ -70,8 +75,10 @@ final readonly class RunWorkflow
             'encoding' => $encoding,
             'delimiter' => $delimiter,
             'sheet' => $sheet,
+            'profile' => $profile?->key,
+            'profile_version' => $profile?->version,
             'header_row' => $headerRow,
-            'mapping_hash' => $this->mapper->hash($clean, $resolved, $encoding, $delimiter, $headerRow, $sheet),
+            'mapping_hash' => $this->mapper->hash($clean, $resolved, $encoding, $delimiter, $headerRow, $sheet, $profile?->key, $profile?->version),
             'validated_hash' => null,
             'status' => ImportStatus::Mapped,
             'failure_code' => null,
@@ -114,7 +121,7 @@ final readonly class RunWorkflow
             $this->transition($run, [ImportStatus::Validated, ImportStatus::DryRunDone], ImportStatus::Queued, ImportPhase::Apply);
         });
 
-        $this->audit->record('import.run.started', $run, $user->id, ['rows_total' => $run->rows_total]);
+        $this->audit->record('import.run.started', $run, $user->id, ['rows_total' => $run->rows_total, ...($run->profile === null ? [] : ['profile' => $run->profile, 'profile_version' => (int) $run->profile_version])]);
         ProcessImportRun::dispatch($run->tenant_id, $run->id, ImportPhase::Apply->value);
     }
 
@@ -240,14 +247,37 @@ final readonly class RunWorkflow
     }
 
     /**
+     * @param  list<string>  $headers
+     */
+    private function profile(ImportRun $run, ?string $key, array $headers): ?ImportProfile
+    {
+        if ($key === null || $key === '') {
+            return null;
+        }
+
+        $profile = $this->profiles->find($key);
+
+        if ($profile === null || ! $profile->supports($run->target, $run->format)) {
+            throw new ImportRunException('profile_unavailable');
+        }
+
+        if ($profile->missingRequired($profile->resolveColumns($headers)) !== []) {
+            throw new ImportRunException('profile_mismatch');
+        }
+
+        return $profile;
+    }
+
+    /**
      * @param  array<string, mixed>  $input
      * @return array<string, string>
      */
-    private function options(ImportTarget $target, array $input): array
+    private function options(ImportTarget $target, array $input, ?ImportProfile $profile = null): array
     {
         $allowed = self::ENGINE_OPTIONS;
+        $declared = [...$target->options(), ...($profile->options ?? [])];
 
-        foreach ($target->options() as $option) {
+        foreach ($declared as $option) {
             $allowed[$option->key] = $option->values;
         }
 
@@ -256,7 +286,7 @@ final readonly class RunWorkflow
         foreach ($allowed as $key => $values) {
             $default = $key === 'on_existing' ? 'update' : ($key === 'empty_value' ? 'ignore' : ($key === 'error_policy' ? 'skip_invalid' : ''));
 
-            foreach ($target->options() as $option) {
+            foreach ($declared as $option) {
                 if ($option->key === $key) {
                     $default = $option->default;
                 }

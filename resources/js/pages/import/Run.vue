@@ -60,8 +60,10 @@ type Run = {
     format: string;
     sheet: string | null;
     sheets: { name: string; rows: number; columns: number }[] | null;
+    profile: string | null;
+    profile_name: string | null;
     header_row: number;
-    file_issues: { code: string; column?: string }[] | null;
+    file_issues: { code: string; column?: string; count?: number }[] | null;
     validated: boolean;
 };
 
@@ -97,11 +99,27 @@ type Preview = {
     error: string | null;
 };
 
+type ProfileItem = {
+    key: string;
+    name: string;
+    description: string;
+    formats: string[];
+};
+
+type ProfileState = {
+    available: ProfileItem[];
+    selected: string | null;
+    mismatch: boolean;
+    detected: (ProfileItem & { header_row: number }) | null;
+};
+
 const props = defineProps<{
     run: Run;
     previous_run: { id: number; finished_at: string | null } | null;
     fields: Field[];
     target_options: TargetOption[];
+    profiles?: ProfileState;
+    suggested_options?: Record<string, string>;
     problems: {
         data: Problem[];
         page: number;
@@ -154,6 +172,7 @@ const encoding = ref('UTF-8');
 const delimiter = ref('semicolon');
 const headerRow = ref(1);
 const sheet = ref('');
+const profile = ref('');
 const busy = ref(false);
 const pollFailed = ref(false);
 
@@ -170,8 +189,13 @@ const applyState = (): void => {
     }
 
     for (const option of props.target_options) {
-        options[option.key] = props.run.options?.[option.key] ?? option.default;
+        options[option.key] =
+            props.suggested_options?.[option.key] ??
+            props.run.options?.[option.key] ??
+            option.default;
     }
+
+    profile.value = props.profiles?.selected ?? '';
 
     encoding.value = props.preview?.encoding ?? props.run.encoding ?? 'UTF-8';
     delimiter.value =
@@ -231,19 +255,28 @@ const hasReport = computed(
     () => props.run.rows.failed > 0 || props.run.rows.warning > 0,
 );
 
-const reloadPreview = (): void => {
+const hasProfiles = computed(() => (props.profiles?.available.length ?? 0) > 0);
+
+const reloadPreview = (profileChanged = false): void => {
     router.get(
         showRun.url(props.run.id, {
             query: {
                 encoding: encoding.value,
                 delimiter: delimiter.value,
-                header_row: headerRow.value,
+                ...(profileChanged ? {} : { header_row: headerRow.value }),
                 ...(isSpreadsheet.value ? { sheet: sheet.value } : {}),
+                ...(hasProfiles.value ? { profile: profile.value } : {}),
             },
         }),
         {},
         {
-            only: ['preview', 'suggested_mapping'],
+            only: [
+                'preview',
+                'suggested_mapping',
+                'suggested_options',
+                'profiles',
+                'target_options',
+            ],
             preserveState: true,
             preserveScroll: true,
             replace: true,
@@ -290,7 +323,13 @@ const saveMapping = (): void => {
         delimiter: delimiter.value,
         header_row: headerRow.value,
         ...(isSpreadsheet.value ? { sheet: sheet.value } : {}),
+        ...(hasProfiles.value ? { profile: profile.value } : {}),
     });
+};
+
+const chooseProfile = (key: string): void => {
+    profile.value = key;
+    reloadPreview(true);
 };
 
 const confirmStart = (): void => {
@@ -385,6 +424,12 @@ const sizeKb = computed(() =>
                 {{ t('import::import.back') }}
             </Link>
         </div>
+
+        <p v-if="run.profile_name" class="text-sm text-muted-foreground">
+            {{
+                t('import::import.profile.applied', { name: run.profile_name })
+            }}
+        </p>
 
         <p
             v-if="previous_run"
@@ -483,6 +528,64 @@ const sizeKb = computed(() =>
                 {{ t(`import::issues.${preview.error}`) }}
             </p>
 
+            <div v-if="hasProfiles && profiles" class="grid gap-2">
+                <Label for="import-profile">{{
+                    t('import::import.profile.title')
+                }}</Label>
+                <select
+                    id="import-profile"
+                    v-model="profile"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    @change="chooseProfile(profile)"
+                >
+                    <option value="">
+                        {{ t('import::import.profile.none') }}
+                    </option>
+                    <option
+                        v-for="item in profiles.available"
+                        :key="item.key"
+                        :value="item.key"
+                    >
+                        {{ item.name }}
+                    </option>
+                </select>
+                <p class="text-xs text-muted-foreground">
+                    {{
+                        profiles.available.find((item) => item.key === profile)
+                            ?.description ?? t('import::import.profile.help')
+                    }}
+                </p>
+                <p
+                    v-if="
+                        profiles.detected && profile !== profiles.detected.key
+                    "
+                    role="status"
+                    class="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-3 text-sm"
+                >
+                    {{
+                        t('import::import.profile.detected', {
+                            name: profiles.detected.name,
+                            row: profiles.detected.header_row,
+                        })
+                    }}
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        @click="chooseProfile(profiles.detected.key)"
+                    >
+                        {{ t('import::import.profile.use_detected') }}
+                    </Button>
+                </p>
+                <p
+                    v-if="profiles.mismatch"
+                    role="alert"
+                    class="text-sm text-destructive"
+                >
+                    {{ t('import::import.profile.mismatch') }}
+                </p>
+            </div>
+
             <div class="grid gap-4 sm:grid-cols-3">
                 <div v-if="isSpreadsheet" class="grid gap-2">
                     <Label for="import-sheet">{{
@@ -492,7 +595,7 @@ const sizeKb = computed(() =>
                         id="import-sheet"
                         v-model="sheet"
                         class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                        @change="reloadPreview"
+                        @change="reloadPreview()"
                     >
                         <option
                             v-for="item in run.sheets ?? []"
@@ -511,7 +614,7 @@ const sizeKb = computed(() =>
                         id="import-encoding"
                         v-model="encoding"
                         class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                        @change="reloadPreview"
+                        @change="reloadPreview()"
                     >
                         <option
                             v-for="item in encodings"
@@ -530,7 +633,7 @@ const sizeKb = computed(() =>
                         id="import-delimiter"
                         v-model="delimiter"
                         class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                        @change="reloadPreview"
+                        @change="reloadPreview()"
                     >
                         <option value="semicolon">
                             {{
@@ -553,7 +656,7 @@ const sizeKb = computed(() =>
                         id="import-header-row"
                         v-model.number="headerRow"
                         class="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                        @change="reloadPreview"
+                        @change="reloadPreview()"
                     >
                         <option v-for="n in 20" :key="n" :value="n">
                             {{ n }}
@@ -809,7 +912,11 @@ const sizeKb = computed(() =>
                 class="text-sm text-muted-foreground"
             >
                 <li v-for="(issue, index) in run.file_issues" :key="index">
-                    {{ t(`import::issues.${issue.code}`) }}
+                    {{
+                        t(`import::issues.${issue.code}`, {
+                            count: formatNumber(issue.count ?? 0),
+                        })
+                    }}
                     <span v-if="issue.column">: {{ issue.column }}</span>
                 </li>
             </ul>

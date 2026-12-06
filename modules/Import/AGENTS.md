@@ -9,7 +9,7 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 
 ## Cél
 
-Általános adatimport-motor: feltöltés, oszlop-hozzárendelés, előnézet, próbafuttatás, sorba állított import, hibajelentés. A motor nem ismer entitást és nem ír célmodul-táblát: a célmodul a Core `Contracts\Import\ImportTarget` szerződést valósítja meg, és `core.import.targets` taggel regisztrálja. Célpontok: `customers` (I1), `suppliers` (I3), `stock` (I6) (a célmodulban élnek). Az I2 az XLSX/XLS olvasót adja (`phpoffice/phpspreadsheet`, csak olvasás, egy lap, képlet nem fut le).
+Általános adatimport-motor: feltöltés, oszlop-hozzárendelés, előnézet, próbafuttatás, sorba állított import, hibajelentés. A motor nem ismer entitást és nem ír célmodul-táblát: a célmodul a Core `Contracts\Import\ImportTarget` szerződést valósítja meg, és `core.import.targets` taggel regisztrálja. Célpontok: `customers` (I1), `suppliers` (I3), `stock` (I6) (a célmodulban élnek). Az I2 az XLSX/XLS olvasót adja (`phpoffice/phpspreadsheet`, csak olvasás, egy lap, képlet nem fut le). Az I4 profil-motorja (`modules/Import/profiles/*.json`, `Profiles`) a JutaSoft és az Axel Pro exportot a termék- és készlet-célpontra képezi le.
 
 ## Szabályok
 
@@ -17,6 +17,7 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 - Cellaérték nem kerül naplóba, auditba vagy főkönyvbe (csak kód, mezőnév, számláló, sha256); a hibajelentés minden cellát semlegesít (`CsvCell`).
 - A sorfeladat a bérlőt a payloadból veszi (`TenantAware`); minden lekérdezés bérlő-szűrt, más bérlő futása 404.
 - Munkafüzetet csak a `Reading\SpreadsheetFile` olvas, az `ArchiveGuard`/`OleGuard` után; az olvasó csak `ImportRunException`-t dobhat.
+- Profil = deklaratív JSON (`profiles/`), szigorú betöltővel; a profil nem mellékcsatorna (a célpont ugyanazokat az ellenőrzéseket futtatja), pénzügyi számítás lebegőpont nélkül; új profil: JSON + `ProfileLabels` + hu/en fordítás + teszt.
 - Új célpont új feature flaget kap (`import.<cél>`, alapból ki), és a célmodul a saját `import.target` és `import.issues.*` fordításait adja.
 
 ## Szerződés-igények

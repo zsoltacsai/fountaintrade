@@ -28,12 +28,14 @@ use Illuminate\Support\Carbon;
  * @property string|null $delimiter
  * @property string|null $sheet
  * @property list<array{name: string, rows: int, columns: int}>|null $sheets
+ * @property string|null $profile
+ * @property int|null $profile_version
  * @property int $header_row
  * @property array<string, int>|null $mapping
  * @property string|null $mapping_hash
  * @property string|null $validated_hash
  * @property array<string, string>|null $options
- * @property list<array{code: string, column?: string}>|null $file_issues
+ * @property list<array{code: string, column?: string, count?: int}>|null $file_issues
  * @property int $rows_total
  * @property int $current_row
  * @property int $rows_created
@@ -54,7 +56,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'target', 'status', 'phase', 'created_by', 'locale', 'original_name', 'source_path', 'source_size', 'source_sha256',
-    'format', 'encoding', 'delimiter', 'sheet', 'sheets', 'header_row', 'mapping', 'mapping_hash', 'validated_hash', 'options', 'file_issues',
+    'format', 'encoding', 'delimiter', 'sheet', 'sheets', 'profile', 'profile_version', 'header_row', 'mapping', 'mapping_hash', 'validated_hash', 'options', 'file_issues',
     'rows_total', 'current_row', 'rows_created', 'rows_updated', 'rows_unchanged', 'rows_skipped', 'rows_failed',
     'rows_warning', 'failure_code', 'cancel_requested_at', 'heartbeat_at', 'started_at', 'finished_at',
     'file_expires_at', 'file_deleted_at',
