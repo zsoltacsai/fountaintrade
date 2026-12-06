@@ -385,6 +385,19 @@ final readonly class EloquentCashBook implements CashBook
 
     public function rangeSummary(CarbonImmutable $from, CarbonImmutable $to, ?int $locationId = null): CashDailySummaryData
     {
+        return $this->windowSummary(
+            $from->startOfDay(),
+            CarbonImmutable::createFromFormat('!Y-m-d', $to->toDateString(), $to->getTimezone())->addDay()->startOfDay(),
+            $locationId,
+        );
+    }
+
+    public function windowSummary(CarbonImmutable $startsAt, CarbonImmutable $endsAt, ?int $locationId = null): CashDailySummaryData
+    {
+        $storage = (string) config('app.timezone');
+        $start = $startsAt->setTimezone($storage);
+        $end = $endsAt->setTimezone($storage);
+
         $registersQuery = CashRegister::query();
 
         if ($locationId !== null) {
@@ -409,12 +422,9 @@ final readonly class EloquentCashBook implements CashBook
             );
         }
 
-        $start = $from->startOfDay();
-        $end = $to->endOfDay();
-
         $sessions = CashSession::query()
             ->whereIn('register_id', $registers->keys()->all())
-            ->where('opened_at', '<=', $end)
+            ->where('opened_at', '<', $end)
             ->where(static function (Builder $query) use ($start): void {
                 $query->whereNull('closed_at')
                     ->orWhere('closed_at', '>=', $start);
@@ -430,7 +440,8 @@ final readonly class EloquentCashBook implements CashBook
         if ($sessionIds !== []) {
             foreach (CashMovement::query()
                 ->whereIn('session_id', $sessionIds)
-                ->whereBetween('occurred_at', [$start, $end])
+                ->where('occurred_at', '>=', $start)
+                ->where('occurred_at', '<', $end)
                 ->get() as $movement) {
                 match ($movement->type) {
                     CashMovementType::Sale => $cashSalesTotal += $movement->amount,
