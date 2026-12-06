@@ -7,6 +7,8 @@ namespace FountainTrade\Import\Tests\Import;
 use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Import\Models\ImportRun;
+use FountainTrade\Import\Profiles\ProfileRepository;
+use FountainTrade\Import\Services\TargetRegistry;
 use FountainTrade\Import\Tests\Concerns\BuildsProfileFixtures;
 use FountainTrade\Import\Tests\Concerns\BuildsWorkbooks;
 use FountainTrade\Import\Tests\Concerns\InteractsWithImports;
@@ -219,7 +221,7 @@ final class ImportProfilesFlowTest extends TestCase
         $this->assertSame(1, $run->profile_version);
         $this->assertSame(10, $this->actingAs($this->user)->getJson(route('import.runs.show', ['run' => $run->id]))->json('preview.header_row'));
 
-        $this->postUpload($this->jutasoftWorkbook(), 'stock-list.xlsx', 'products', 'does_not_exist')->assertUnprocessable();
+        $this->postUpload($this->jutasoftWorkbook(), 'stock-list.xlsx', 'products', 'does_not_exist')->assertUnprocessable()->assertJsonValidationErrors(['profile']);
         $this->postUpload("a;b\n1;2\n", 'plain.csv', 'products', 'jutasoft_stock_list')->assertUnprocessable();
     }
 
@@ -246,6 +248,9 @@ final class ImportProfilesFlowTest extends TestCase
         $this->assertSame(7, $run->rows_created);
         $this->assertSame(2, $run->rows_failed);
         $this->assertEquals(['profile_skipped_summary' => 5, 'profile_skipped_placeholder' => 2], $this->skipped($run));
+        $this->assertSame(7, $run->rows_profile_skipped);
+        $this->assertSame($run->rows_total, $run->rows_created + $run->rows_updated + $run->rows_unchanged + $run->rows_skipped + $run->rows_failed + $run->rows_profile_skipped);
+        $this->assertSame(7, $this->actingAs($this->user)->getJson(route('import.runs.show', ['run' => $run->id]))->json('run.rows.profile_skipped'));
 
         $problems = $this->problems($run);
         $this->assertContains('unknown_vat_rate', $problems[17] ?? []);
@@ -489,5 +494,36 @@ final class ImportProfilesFlowTest extends TestCase
 
         $this->actingAs($other)->getJson(route('import.runs.show', ['run' => $run->id, 'profile' => 'axelpro_product_export']))->assertNotFound();
         $this->actingAs($other)->putJson(route('import.runs.mapping.update', ['run' => $run->id]), ['mapping' => [], 'profile' => 'axelpro_product_export'])->assertNotFound();
+    }
+
+    public function test_a_price_pair_that_fits_more_than_one_vat_rate_is_a_row_error_and_never_imported_without_vat(): void
+    {
+        $rows = [$this->axelRow('Tiny', 'AX-T', 1.0, 1, 1, 1, null), $this->axelRow('Normal', 'AX-N', 1.0, 500, 1000, 1270, null)];
+        $run = $this->validated($this->workbookBytes($this->axelWorkbook($rows), 'xls'), 'products.xls', 'products', 'axelpro_product_export');
+
+        $this->assertSame(1, $run->rows_created);
+        $this->assertSame(1, $run->rows_failed);
+        $this->assertContains('vat_rate_ambiguous', $this->problems($run)[2] ?? []);
+
+        $this->start($run);
+
+        $this->assertNull($this->product('AX-T'));
+        $this->assertNotNull($this->product('AX-N'));
+    }
+
+    public function test_every_bundled_profile_only_uses_fields_and_options_its_targets_declare(): void
+    {
+        $registry = $this->app->make(TargetRegistry::class);
+        $profiles = $this->app->make(ProfileRepository::class)->all();
+
+        $this->assertNotSame([], $profiles);
+
+        foreach ($profiles as $profile) {
+            foreach (array_keys($profile->targets) as $targetKey) {
+                $target = $registry->find($targetKey);
+                $this->assertNotNull($target, $profile->key.' → '.$targetKey);
+                $this->assertTrue($profile->declaredBy($target), $profile->key.' → '.$targetKey);
+            }
+        }
     }
 }

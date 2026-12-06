@@ -57,6 +57,6 @@ return [
     'profile_barcode_ignored' => 'A vonalkód túl rövid ahhoz, hogy vonalkód legyen (például kód vagy sorszám), ezért figyelmen kívül maradt.',
     'vat_ratio_mismatch' => 'A bruttó/nettó ár hányadosa egyetlen engedélyezett ÁFA-kulccsal sem egyezik, ezért az ÁFA-kulcs nem vezethető le. Javítsd az árakat, vagy rendelj hozzá ÁFA oszlopot.',
     'vat_rate_underivable' => 'Mindkét ár nulla, ezért az ÁFA-kulcs nem vezethető le. Az árak ÁFA-kulcs nélkül kerülnek be.',
-    'vat_rate_ambiguous' => 'A bruttó és nettó árhoz több ÁFA-kulcs is illik (alacsony árak), ezért nem lett ÁFA-kulcs beállítva.',
+    'vat_rate_ambiguous' => 'A bruttó és nettó árhoz több ÁFA-kulcs is illik (alacsony árak), ezért az ÁFA-kulcs nem vezethető le. Javítsd az árakat, vagy rendelj hozzá ÁFA oszlopot.',
     'unsupported_currency' => 'Ezzel a profillal csak HUF árak importálhatók.',
 ];

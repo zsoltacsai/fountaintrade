@@ -39,6 +39,6 @@ final class VatDerivationTest extends TestCase
 
         $this->assertSame($rate, $result->rate);
         $this->assertSame($issue, $result->issue);
-        $this->assertSame($issue === 'vat_ratio_mismatch', $result->error);
+        $this->assertSame(in_array($issue, ['vat_ratio_mismatch', 'vat_rate_ambiguous'], true), $result->error);
     }
 }

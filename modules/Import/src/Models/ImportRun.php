@@ -42,6 +42,7 @@ use Illuminate\Support\Carbon;
  * @property int $rows_updated
  * @property int $rows_unchanged
  * @property int $rows_skipped
+ * @property int $rows_profile_skipped
  * @property int $rows_failed
  * @property int $rows_warning
  * @property string|null $failure_code
@@ -57,7 +58,7 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'target', 'status', 'phase', 'created_by', 'locale', 'original_name', 'source_path', 'source_size', 'source_sha256',
     'format', 'encoding', 'delimiter', 'sheet', 'sheets', 'profile', 'profile_version', 'header_row', 'mapping', 'mapping_hash', 'validated_hash', 'options', 'file_issues',
-    'rows_total', 'current_row', 'rows_created', 'rows_updated', 'rows_unchanged', 'rows_skipped', 'rows_failed',
+    'rows_total', 'current_row', 'rows_created', 'rows_updated', 'rows_unchanged', 'rows_skipped', 'rows_profile_skipped', 'rows_failed',
     'rows_warning', 'failure_code', 'cancel_requested_at', 'heartbeat_at', 'started_at', 'finished_at',
     'file_expires_at', 'file_deleted_at',
 ])]

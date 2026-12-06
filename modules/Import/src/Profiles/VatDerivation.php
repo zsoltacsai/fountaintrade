@@ -46,7 +46,7 @@ final readonly class VatDerivation
         return match (count($matching)) {
             1 => new self($matching[0]),
             0 => new self(null, 'vat_ratio_mismatch', true),
-            default => new self(null, 'vat_rate_ambiguous'),
+            default => new self(null, 'vat_rate_ambiguous', true),
         };
     }
 

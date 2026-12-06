@@ -13,13 +13,14 @@ return new class extends Migration
         Schema::table('import_runs', function (Blueprint $table): void {
             $table->string('profile', 64)->nullable()->after('sheets');
             $table->unsignedSmallInteger('profile_version')->nullable()->after('profile');
+            $table->unsignedInteger('rows_profile_skipped')->default(0)->after('rows_skipped');
         });
     }
 
     public function down(): void
     {
         Schema::table('import_runs', function (Blueprint $table): void {
-            $table->dropColumn(['profile', 'profile_version']);
+            $table->dropColumn(['profile', 'profile_version', 'rows_profile_skipped']);
         });
     }
 };

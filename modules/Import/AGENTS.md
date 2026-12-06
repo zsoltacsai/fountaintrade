@@ -9,7 +9,7 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 
 ## Cél
 
-Általános adatimport-motor: feltöltés, oszlop-hozzárendelés, előnézet, próbafuttatás, sorba állított import, hibajelentés. A motor nem ismer entitást és nem ír célmodul-táblát: a célmodul a Core `Contracts\Import\ImportTarget` szerződést valósítja meg, és `core.import.targets` taggel regisztrálja. Célpontok: `customers` (I1), `suppliers` (I3), `stock` (I6) (a célmodulban élnek). Az I2 az XLSX/XLS olvasót adja (`phpoffice/phpspreadsheet`, csak olvasás, egy lap, képlet nem fut le). Az I4 profil-motorja (`modules/Import/profiles/*.json`, `Profiles`) a JutaSoft és az Axel Pro exportot a termék- és készlet-célpontra képezi le.
+Általános adatimport-motor: feltöltés, oszlop-hozzárendelés, előnézet, próbafuttatás, sorba állított import, hibajelentés. A motor nem ismer entitást és nem ír célmodul-táblát: a célmodul a Core `Contracts\Import\ImportTarget` szerződést valósítja meg, és `core.import.targets` taggel regisztrálja. Célpontok: `customers` (I1), `suppliers` (I3), `stock` (I6) (a célmodulban élnek). Az I2 az XLSX/XLS olvasót adja (`phpoffice/phpspreadsheet`, csak olvasás, egy lap, képlet nem fut le). Az I4 profil-motorja (`profiles/*.json`, `src/Profiles/`) a JutaSoft és az Axel Pro exportot a termék- és készlet-célpontra képezi le.
 
 ## Szabályok
 

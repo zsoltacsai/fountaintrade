@@ -109,7 +109,7 @@ final readonly class ImportUploader
 
         $profile = $this->profiles->find($key);
 
-        if ($profile === null || ! $profile->supports($target->key(), $format)) {
+        if ($profile === null || ! $profile->supports($target->key(), $format) || ! $profile->declaredBy($target)) {
             throw new ImportRunException('profile_unavailable');
         }
 

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace FountainTrade\Import\Profiles;
 
+use FountainTrade\Core\Contracts\Import\ImportField;
 use FountainTrade\Core\Contracts\Import\ImportOption;
+use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Import\Parsing\HeaderNormalizer;
 
 final readonly class ImportProfile
@@ -30,6 +32,41 @@ final readonly class ImportProfile
     public function supports(string $targetKey, string $format): bool
     {
         return isset($this->targets[$targetKey]) && in_array($format, $this->formats, true);
+    }
+
+    public function declaredBy(ImportTarget $target): bool
+    {
+        $mine = $this->targets[$target->key()] ?? null;
+
+        if ($mine === null) {
+            return false;
+        }
+
+        $fields = array_map(static fn (ImportField $field): string => $field->key, $target->fields());
+
+        if (array_any(array_keys($mine->columns), static fn (string $field): bool => ! in_array($field, $fields, true))) {
+            return false;
+        }
+
+        foreach ($mine->recordRules as $rule) {
+            if ($rule->type === ProfileRecordRule::DERIVE_VAT_RATE && ! in_array((string) ($rule->parameters['field'] ?? ''), $fields, true)) {
+                return false;
+            }
+        }
+
+        $known = [];
+
+        foreach ([...$target->options(), ...$this->options] as $option) {
+            $known[$option->key] = $option->values;
+        }
+
+        foreach ($mine->options as $key => $value) {
+            if (! isset($known[$key]) || ! in_array($value, $known[$key], true)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function nameKey(): string

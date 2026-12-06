@@ -117,6 +117,7 @@ return [
         'updated' => 'Frissített',
         'unchanged' => 'Változatlan',
         'skipped' => 'Kihagyott',
+        'profile_skipped' => 'A profil kihagyta',
         'failed' => 'Hiba',
         'warning' => 'Figyelmeztetés',
     ],

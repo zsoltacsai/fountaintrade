@@ -29,12 +29,12 @@ final class ProfileLoader
         $profile = new ImportProfile(
             key: $key,
             program: $this->name($data['program'], $source.'.program'),
-            version: $this->positive($data['version'], $source.'.version'),
+            version: $this->positive($data['version'], $source.'.version', 65535),
             formats: $this->formats($data['formats'], $source.'.formats'),
             columns: $columns,
             rowRules: $this->rowRules($data['row_rules'] ?? [], array_keys($columns), $optionKeys, $source.'.row_rules'),
             options: $options,
-            targets: $this->targets($data['targets'], array_keys($columns), $optionKeys, $source.'.targets'),
+            targets: $this->targets($data['targets'], array_keys($columns), $options, $source.'.targets'),
         );
 
         if ($profile->targets === []) {
@@ -106,6 +106,14 @@ final class ProfileLoader
             $key = $this->name($definition['key'], $path.'.'.$index.'.key');
             $values = array_map(fn (mixed $item): string => $this->name($item, $path.'.'.$index.'.values'), $this->list($definition['values'], $path.'.'.$index.'.values'));
             $default = $this->name($definition['default'], $path.'.'.$index.'.default');
+
+            if (count($values) !== count(array_unique($values))) {
+                throw new InvalidProfile($path.'.'.$index.'.values: duplicate values.');
+            }
+
+            if (array_any($options, static fn (ImportOption $existing): bool => $existing->key === $key)) {
+                throw new InvalidProfile($path.'.'.$index.'.key: duplicate option key.');
+            }
 
             if (! in_array($default, $values, true)) {
                 throw new InvalidProfile($path.'.'.$index.'.default: must be one of the values.');
@@ -228,12 +236,13 @@ final class ProfileLoader
 
     /**
      * @param  list<string>  $columnIds
-     * @param  list<string>  $optionKeys
+     * @param  list<ImportOption>  $profileOptions
      * @return array<string, ProfileTarget>
      */
-    private function targets(mixed $value, array $columnIds, array $optionKeys, string $path): array
+    private function targets(mixed $value, array $columnIds, array $profileOptions, string $path): array
     {
         $targets = [];
+        $optionKeys = array_map(static fn (ImportOption $option): string => $option->key, $profileOptions);
 
         foreach ($this->map($value, $path) as $key => $definition) {
             $key = $this->name($key, $path);
@@ -264,7 +273,15 @@ final class ProfileLoader
             $options = [];
 
             foreach ($this->map($definition['options'] ?? [], $at.'.options') as $option => $optionValue) {
-                $options[$this->name($option, $at.'.options')] = $this->name($optionValue, $at.'.options.'.$option);
+                $name = $this->name($option, $at.'.options');
+                $chosen = $this->name($optionValue, $at.'.options.'.$name);
+                $declared = array_find($profileOptions, static fn (ImportOption $candidate): bool => $candidate->key === $name);
+
+                if ($declared !== null && ! in_array($chosen, $declared->values, true)) {
+                    throw new InvalidProfile($at.'.options.'.$name.': must be one of the declared values.');
+                }
+
+                $options[$name] = $chosen;
             }
 
             $targets[$key] = new ProfileTarget(
@@ -273,7 +290,7 @@ final class ProfileLoader
                 $options,
                 $this->rowRules($definition['row_rules'] ?? [], $columnIds, $optionKeys, $at.'.row_rules'),
                 $this->recordRules($definition['record_rules'] ?? [], array_keys($columns), $at.'.record_rules'),
-                $this->leadingZeroLengths($definition['leading_zero_lengths'] ?? [], $at.'.leading_zero_lengths'),
+                $this->leadingZeroLengths($definition['leading_zero_lengths'] ?? [], array_keys($columns), $at.'.leading_zero_lengths'),
             );
         }
 
@@ -373,8 +390,14 @@ final class ProfileLoader
             throw new InvalidProfile($path.'.tolerance: a decimal number is required.');
         }
 
+        $target = $this->name($definition['field'], $path.'.field');
+
+        if (in_array($target, $fields, true)) {
+            throw new InvalidProfile($path.'.field: the derived field must not be mapped from a column.');
+        }
+
         return [
-            'field' => $this->name($definition['field'], $path.'.field'),
+            'field' => $target,
             'net' => $this->field($definition['net'], $fields, $path.'.net'),
             'gross' => $this->field($definition['gross'], $fields, $path.'.gross'),
             'rates' => $rates,
@@ -383,14 +406,15 @@ final class ProfileLoader
     }
 
     /**
+     * @param  list<string>  $fields
      * @return array<string, list<int>>
      */
-    private function leadingZeroLengths(mixed $value, string $path): array
+    private function leadingZeroLengths(mixed $value, array $fields, string $path): array
     {
         $lengths = [];
 
         foreach ($this->map($value, $path) as $field => $list) {
-            $field = $this->name($field, $path);
+            $field = $this->field($field, $fields, $path);
             $lengths[$field] = array_map(fn (mixed $length): int => $this->positive($length, $path.'.'.$field), $this->list($list, $path.'.'.$field));
         }
 
@@ -491,9 +515,9 @@ final class ProfileLoader
         return $value;
     }
 
-    private function positive(mixed $value, string $path): int
+    private function positive(mixed $value, string $path, int $max = 100000): int
     {
-        if (! is_int($value) || $value < 1 || $value > 100000) {
+        if (! is_int($value) || $value < 1 || $value > $max) {
             throw new InvalidProfile($path.': a positive whole number is required.');
         }
 

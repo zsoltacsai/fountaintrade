@@ -299,6 +299,8 @@ final readonly class ImportController
             throw new HttpException(503);
         }
 
+        $field = str_starts_with($exception->codeName, 'profile_') ? 'profile' : $field;
+
         return ValidationException::withMessages([$field => [$this->message($exception->codeName)]])->status(422);
     }
 
@@ -393,6 +395,7 @@ final readonly class ImportController
                 'updated' => $run->rows_updated,
                 'unchanged' => $run->rows_unchanged,
                 'skipped' => $run->rows_skipped,
+                'profile_skipped' => $run->rows_profile_skipped,
                 'failed' => $run->rows_failed,
                 'warning' => $run->rows_warning,
             ],

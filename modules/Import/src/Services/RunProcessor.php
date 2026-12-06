@@ -121,7 +121,7 @@ final readonly class RunProcessor
         }
 
         $run->forceFill([
-            'rows_created' => 0, 'rows_updated' => 0, 'rows_unchanged' => 0, 'rows_skipped' => 0, 'rows_failed' => 0, 'rows_warning' => 0,
+            'rows_created' => 0, 'rows_updated' => 0, 'rows_unchanged' => 0, 'rows_skipped' => 0, 'rows_profile_skipped' => 0, 'rows_failed' => 0, 'rows_warning' => 0,
             'current_row' => 0, 'failure_code' => null,
         ])->save();
     }
@@ -140,7 +140,7 @@ final readonly class RunProcessor
         $chunkSize = max(1, (int) config('import.chunk_size', 200));
         $maxRows = (int) config('import.max_rows');
 
-        $profile = $this->profile($run);
+        $profile = $this->profile($run, $target);
         $runtime = null;
         $headers = [];
         $buffer = [];
@@ -196,7 +196,7 @@ final readonly class RunProcessor
         $this->complete($run, $phase, $headers, $mapping, $total, $runtime?->skippedCounts() ?? []);
     }
 
-    private function profile(ImportRun $run): ?ImportProfile
+    private function profile(ImportRun $run, ImportTarget $target): ?ImportProfile
     {
         if ($run->profile === null) {
             return null;
@@ -204,7 +204,7 @@ final readonly class RunProcessor
 
         $profile = $this->profiles->find($run->profile);
 
-        if ($profile === null || $profile->version !== $run->profile_version || ! $profile->supports($run->target, $run->format)) {
+        if ($profile === null || $profile->version !== $run->profile_version || ! $profile->supports($run->target, $run->format) || ! $profile->declaredBy($target)) {
             throw new ImportRunException('profile_outdated');
         }
 
@@ -456,6 +456,7 @@ final readonly class RunProcessor
     private function complete(ImportRun $run, ImportPhase $phase, array $headers, array $mapping, int $total, array $skipped): void
     {
         $this->recount($run, $phase);
+        $run->forceFill(['rows_profile_skipped' => array_sum($skipped)]);
 
         if ($phase === ImportPhase::Validate) {
             $mapped = array_flip($mapping);

@@ -117,6 +117,7 @@ return [
         'updated' => 'Updated',
         'unchanged' => 'Unchanged',
         'skipped' => 'Skipped',
+        'profile_skipped' => 'Left out by the profile',
         'failed' => 'Errors',
         'warning' => 'Warnings',
     ],

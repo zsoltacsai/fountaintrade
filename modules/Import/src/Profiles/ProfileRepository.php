@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\Import\Profiles;
 
+use Psr\Log\LoggerInterface;
+
 final class ProfileRepository
 {
     /** @var array<string, ImportProfile>|null */
@@ -12,6 +14,7 @@ final class ProfileRepository
     public function __construct(
         private readonly ProfileLoader $loader,
         private readonly ?string $directory = null,
+        private readonly ?LoggerInterface $logger = null,
     ) {}
 
     /**
@@ -19,33 +22,12 @@ final class ProfileRepository
      */
     public function all(): array
     {
-        if ($this->profiles !== null) {
-            return $this->profiles;
-        }
+        return $this->profiles ??= $this->read(false);
+    }
 
-        $directory = $this->directory ?? dirname(__DIR__, 2).'/profiles';
-        $files = glob($directory.'/*.json');
-        $profiles = [];
-
-        foreach ($files === false ? [] : $files as $file) {
-            $contents = file_get_contents($file);
-
-            if ($contents === false) {
-                throw new InvalidProfile(basename($file).': the file cannot be read.');
-            }
-
-            $profile = $this->loader->load($contents, basename($file));
-
-            if (isset($profiles[$profile->key])) {
-                throw new InvalidProfile(basename($file).': duplicate profile key '.$profile->key.'.');
-            }
-
-            $profiles[$profile->key] = $profile;
-        }
-
-        ksort($profiles);
-
-        return $this->profiles = $profiles;
+    public function assertValid(): void
+    {
+        $this->read(true);
     }
 
     public function find(string $key): ?ImportProfile
@@ -59,5 +41,45 @@ final class ProfileRepository
     public function supporting(string $targetKey, string $format): array
     {
         return array_values(array_filter($this->all(), static fn (ImportProfile $profile): bool => $profile->supports($targetKey, $format)));
+    }
+
+    /**
+     * @return array<string, ImportProfile>
+     */
+    private function read(bool $strict): array
+    {
+        $directory = $this->directory ?? dirname(__DIR__, 2).'/profiles';
+        $files = glob($directory.'/*.json');
+        $profiles = [];
+
+        foreach ($files === false ? [] : $files as $file) {
+            try {
+                $contents = file_get_contents($file);
+
+                if ($contents === false) {
+                    throw new InvalidProfile(basename($file).': the file cannot be read.');
+                }
+
+                $profile = $this->loader->load($contents, basename($file));
+
+                if (isset($profiles[$profile->key])) {
+                    throw new InvalidProfile(basename($file).': duplicate profile key '.$profile->key.'.');
+                }
+            } catch (InvalidProfile $exception) {
+                if ($strict) {
+                    throw $exception;
+                }
+
+                $this->logger?->error('import.profile_invalid', ['error' => $exception->getMessage()]);
+
+                continue;
+            }
+
+            $profiles[$profile->key] = $profile;
+        }
+
+        ksort($profiles);
+
+        return $profiles;
     }
 }

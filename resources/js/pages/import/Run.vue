@@ -34,6 +34,7 @@ type Rows = {
     updated: number;
     unchanged: number;
     skipped: number;
+    profile_skipped: number;
     failed: number;
     warning: number;
 };
@@ -140,7 +141,7 @@ const actionError = computed(() => {
         string | undefined
     >;
 
-    return errors.import ?? errors.mapping ?? null;
+    return errors.import ?? errors.mapping ?? errors.profile ?? null;
 });
 
 const encodings = [
@@ -332,6 +333,21 @@ const chooseProfile = (key: string): void => {
     reloadPreview(true);
 };
 
+const summaryKeys = computed(
+    () =>
+        [
+            'created',
+            'updated',
+            'unchanged',
+            'skipped',
+            ...(props.run.rows.profile_skipped > 0
+                ? (['profile_skipped'] as const)
+                : []),
+            'failed',
+            'warning',
+        ] as const,
+);
+
 const confirmStart = (): void => {
     const message = t('import::import.start_confirm', {
         created: formatNumber(props.run.rows.created),
@@ -339,6 +355,7 @@ const confirmStart = (): void => {
         skipped: formatNumber(
             props.run.rows.unchanged +
                 props.run.rows.skipped +
+                props.run.rows.profile_skipped +
                 props.run.rows.failed,
         ),
     });
@@ -887,14 +904,7 @@ const sizeKb = computed(() =>
             </h2>
             <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 <div
-                    v-for="key in [
-                        'created',
-                        'updated',
-                        'unchanged',
-                        'skipped',
-                        'failed',
-                        'warning',
-                    ] as const"
+                    v-for="key in summaryKeys"
                     :key="key"
                     class="rounded-lg border border-border p-3"
                 >

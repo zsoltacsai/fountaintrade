@@ -66,7 +66,7 @@ final readonly class RunWorkflow
         }
 
         $clean = $this->mapper->validate($target->fields(), $mapping, $columnCount);
-        $profile = $this->profile($run, $profileKey, $headers);
+        $profile = $this->profile($run, $target, $profileKey, $headers);
         $resolved = $this->options($target, $options, $profile);
 
         $run->forceFill([
@@ -249,7 +249,7 @@ final readonly class RunWorkflow
     /**
      * @param  list<string>  $headers
      */
-    private function profile(ImportRun $run, ?string $key, array $headers): ?ImportProfile
+    private function profile(ImportRun $run, ImportTarget $target, ?string $key, array $headers): ?ImportProfile
     {
         if ($key === null || $key === '') {
             return null;
@@ -257,7 +257,7 @@ final readonly class RunWorkflow
 
         $profile = $this->profiles->find($key);
 
-        if ($profile === null || ! $profile->supports($run->target, $run->format)) {
+        if ($profile === null || ! $profile->supports($run->target, $run->format) || ! $profile->declaredBy($target)) {
             throw new ImportRunException('profile_unavailable');
         }
 

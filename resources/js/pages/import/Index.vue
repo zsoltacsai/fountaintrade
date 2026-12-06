@@ -64,6 +64,24 @@ const selectedTarget = computed(() =>
     props.targets.find((target) => target.key === form.target),
 );
 
+const fileFormat = computed(
+    () => form.file?.name.split('.').pop()?.toLowerCase() ?? null,
+);
+
+const profileOptions = computed(() =>
+    (selectedTarget.value?.profiles ?? []).filter(
+        (item) =>
+            fileFormat.value === null ||
+            item.formats.includes(fileFormat.value),
+    ),
+);
+
+watch(profileOptions, (options) => {
+    if (!options.some((item) => item.key === form.profile)) {
+        form.profile = '';
+    }
+});
+
 const onFile = (event: Event): void => {
     const input = event.target as HTMLInputElement;
     form.file = input.files?.[0] ?? null;
@@ -123,10 +141,7 @@ const submit = (): void => {
                 <InputError :message="form.errors.target" />
             </div>
 
-            <div
-                v-if="selectedTarget && selectedTarget.profiles.length > 0"
-                class="grid gap-2"
-            >
+            <div v-if="profileOptions.length > 0" class="grid gap-2">
                 <Label for="import-profile">{{
                     t('import::import.upload.profile')
                 }}</Label>
@@ -139,7 +154,7 @@ const submit = (): void => {
                         {{ t('import::import.upload.profile_auto') }}
                     </option>
                     <option
-                        v-for="item in selectedTarget.profiles"
+                        v-for="item in profileOptions"
                         :key="item.key"
                         :value="item.key"
                     >

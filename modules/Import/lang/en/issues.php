@@ -57,6 +57,6 @@ return [
     'profile_barcode_ignored' => 'The barcode is too short to be a barcode (for example a code or a counter) and was ignored.',
     'vat_ratio_mismatch' => 'The gross/net price ratio matches none of the allowed VAT rates, so the VAT rate cannot be derived. Fix the prices or map a VAT column.',
     'vat_rate_underivable' => 'Both prices are zero, so the VAT rate cannot be derived. The prices are imported without a VAT rate.',
-    'vat_rate_ambiguous' => 'More than one VAT rate fits the gross/net prices (low prices), so no VAT rate was set.',
+    'vat_rate_ambiguous' => 'More than one VAT rate fits the gross/net prices (low prices), so the VAT rate cannot be derived. Fix the prices or map a VAT column.',
     'unsupported_currency' => 'Only prices in HUF can be imported with this profile.',
 ];
