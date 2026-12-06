@@ -4,10 +4,13 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 
 ## Jelenlegi állapot (2.0.0, fejlesztés alatt)
 
-- **Szelet:** I1, ügyfél-CSV import. A motor általános (nem ismer entitást); az egyetlen célpont a `customers` (`Customers\Import\CustomerImportTarget`).
+- **Szelet:** I1 (ügyfél-CSV import) és I2 (XLSX/XLS olvasó). A motor általános (nem ismer entitást); az egyetlen célpont a `customers` (`Customers\Import\CustomerImportTarget`). A fájl formátuma (`import_runs.format`: `csv`, `xlsx`, `xls`) csak az olvasót választja ki; a hozzárendelés, az előnézet, a próbafuttatás és az indítás minden formátumnál ugyanaz.
 - **Folyamat:** feltöltés (`uploaded`) → hozzárendelés mentése (`mapped`) → ellenőrzés (`validating` → `validated` / `validation_failed`) → opcionális próbafuttatás (`dry_running` → `dry_run_done`) → indítás (`queued` → `running` → `completed` / `completed_with_errors` / `failed` / `cancelled`); a nem indított futás 24 óra után, a befejezett fájl 7 nap után `expired`. Az indítás csak akkor megy, ha a hozzárendelés és a beállítások hash-e egyezik az utoljára ellenőrzöttel (`revalidate_required` különben).
-- **Fájlkezelés:** `s3` lemez (`import.disk`), kulcs `tenants/{bérlő}/imports/{futás}/source.csv`; méret, üres fájl, kiterjesztés és tartalom (ZIP/OLE jel = XLSX/XLS álcázva) ellenőrzése, oszlop- és sorkorlát, cellahossz-korlát; a fájl beolvasáskor `php://temp`-be másolódik.
-- **Kódolás:** BOM → UTF-8 érvényesség → Windows-1250 (alapértelmezett az érvénytelen UTF-8-ra) / ISO-8859-2 heurisztika; UTF-16 BOM-mal. A felületről felülbírálható (kódolás, elválasztó, fejlécsor).
+- **Fájlkezelés:** `s3` lemez (`import.disk`), kulcs `tenants/{bérlő}/imports/{futás}/source.{csv|xlsx|xls}`; méret, üres fájl, kiterjesztés és tartalom egyeztetése (CSV csak szöveg; XLSX csak ZIP + `[Content_Types].xml` + `xl/workbook.xml`; XLS csak OLE2 `Workbook`/`Book` folyammal), oszlop-, sor- és cellakorlát, cellahossz-korlát; a CSV beolvasáskor `php://temp`-be, a munkafüzet 0600-as ideiglenes fájlba másolódik, amelyet a `close()` töröl.
+- **Munkafüzet (I2):** `phpoffice/phpspreadsheet` 5.12.0 (fix verzió), `Reading\SpreadsheetFile` mögött; csak olvasás (`setReadDataOnly(true)`, üres cella nincs), képlet **nem** értékelődik ki (`getOldCalculatedValue()`, a hívás nem számol), külső hivatkozás, makró, kép, beágyazott objektum és diagram nem töltődik be. Csak egy lap: a feltöltéskor az első látható, nem üres lap (az `import_runs.sheet`), a látható lapok listája az `import_runs.sheets` json-ban; rejtett (`hidden`, `veryHidden`) lap nem választható (`sheet_unavailable`). A lap a hozzárendelés mentésével váltható, és a `mapping_hash` része (váltás után újra kell ellenőrizni). Az olvasás ablakos (a `read()` egy ablaknyi sort tölt be, az ablak a `import.spreadsheet.window_cells` cellaszámból adódik), így a memória nem a teljes lapmérettel nő; az ablakonkénti újraolvasás miatt a nagy munkafüzet lassabb, mint a CSV.
+- **Cellatípusok (I2):** a szám cella lebegőpontos alakból egész/szöveg alakra normalizálódik (`5997412751154.0` → `5997412751154`, 15 értékes jegy, soha nem exponenciális); a szöveg cella változatlan marad (vezető nullák, `=`/`+`/`-`/`@` kezdet is). A szám cellák jelölve vannak (`SourceRow` `numeric` tömbje): a `Decimal` mező a pontot mindig tizedesjelnek veszi (nem ezres elválasztónak), a `Date` mező a munkafüzet dátumrendszere szerint (1900 vagy 1904, a `SourceRow` `date1904` jelzője) értelmezi a sorszámot. A `readDataOnly` miatt a dátum formátumú cella az előnézetben sorszámként látszik; dátum mezőnek hozzárendelve helyes dátum lesz. Logikai cella `TRUE`/`FALSE`, hibacella (`#N/A`) üres. A **11–12 jegyű szám cella** szöveg mezőben `possible_lost_leading_zeros` figyelmeztetést kap (az érték változatlanul kerül be, nincs találgatásos kitöltés); a képlet cella `formula_cell` figyelmeztetést.
+- **Munkafüzet-biztonság (I2):** `FileSniffer::workbook()` (tartalom–kiterjesztés), `ArchiveGuard` (XLSX: legfeljebb 200 bejegyzés, bejegyzésenként 64 MB, összesen 200 MB, 1 MB fölött legfeljebb 100:1 tömörítési arány, útvonal-bejárás/abszolút/Windows-útvonal és ismétlődő név tiltva, titkosított bejegyzés `encrypted_file`; a deklarált méreten túl a tényleges kicsomagolt bájtokat is számolja), `OleGuard` (XLS: az OLE2 fejléc, a FAT/DIFAT/mini-FAT láncok és a könyvtárbejegyzések ellenőrzése, mielőtt a könyvtár olvasná; a PhpSpreadsheet `OLERead` sérült fejlécnél több GB-ot próbált lefoglalni, ezt a fuzz-teszt találta), `XmlScanner` (a könyvtár elutasít minden `<!ENTITY`-t; XXE és „billion laughs” teszttel igazolva, nincs hálózati kérés és fájlolvasás), idő- (`import.spreadsheet.max_seconds`) és memóriaplafon (`max_memory_bytes`, az ablakok között ellenőrizve). Makrós (`.xlsm`, `vbaProject.bin`, `macroEnabled` tartalomtípus), jelszóval védett, hibás vagy csonka fájl elutasítva; minden olvasói kivétel `file_unreadable` kóddá fordul.
+- **Kódolás (csak CSV):** BOM → UTF-8 érvényesség → Windows-1250 (alapértelmezett az érvénytelen UTF-8-ra) / ISO-8859-2 heurisztika; UTF-16 BOM-mal. A felületről felülbírálható (kódolás, elválasztó, fejlécsor).
 - **Feldolgozás:** `ProcessImportRun` (`ShouldQueue`, `TenantAware`, 3 próba, 3600 s), 200 soros szakaszok; szakaszhatáron megszakítás és szívverés; 20 egymás utáni belső hiba után a futás `internal` kóddal leáll. Újraindításnál a már lefutott sorokat a főkönyv (`import_run_rows`, egyedi `(run_id, phase, row_number)`) miatt kihagyja.
 - **Próbafuttatás:** a célpont `apply()` hívása tranzakcióban, visszagörgetve; a commit utáni események és az audit így nem keletkeznek.
 - **Hibajelentés:** `errors.csv`, `;` elválasztó, UTF-8 BOM, az eredeti sor celláival, minden cella képletsemlegesítve (`'` előtag `= + - @ TAB CR` esetén).
@@ -24,7 +27,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 | D4 | Soronkénti audit a célmodul meglévő auditjával (`import_run_id` a kontextusban) és futásszintű `import.run.*`. Mérés (R3) nem történt. |
 | D5 | `CustomerCreated` és `CustomerUpdated` opcionális záró `?int $importRunId = null` paramétert kap; az audit kontextus csak nem null értéknél viszi. |
 | D6 | `default` sor, szakaszos feldolgozás; külön sor/worker nincs. |
-| D7 | Csak CSV, saját olvasóval; az XLSX/XLS az I2-ben. |
+| D7 | A CSV saját olvasóval; az XLSX és az XLS (I2) a `phpoffice/phpspreadsheet` 5.12.0 csomaggal (jóváhagyva az orchestrátor által, Zsolt megbízásából; MIT, PHP ^8.2 → a 8.5-ön fut, `composer audit` tiszta, a függőségei: `composer/pcre`, `maennchen/zipstream-php`, `markbaker/complex`, `markbaker/matrix`, `phpoffice/wmf`). Eltérés a javasolt streamelő megoldástól: az XLS-hez ez az egyetlen olvasó, ezért mindkét formátum ugyanazzal megy, ablakos olvasással. A választás indokai és a kockázatok: lásd az I2 naplóbejegyzést. |
 | D8 | 20 MB, 100 000 sor, 200 oszlop (`config/import.php`). |
 | D9 | Nem indított feltöltés 24 óra, forrásfájl 7 nap, főkönyv 90 nap; a visszavonási ablak az I5-ben. |
 | D10 | Kulcs nélküli sor: `missing_key` hiba; az `fallback_key=on` opcióval név + irányítószám + város + cím összetett kulcs, `fallback_key_used` figyelmeztetéssel. |
@@ -66,6 +69,12 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 | 21 | lejárt fájl és 90 napnál régebbi főkönyv | `ft:import:prune` | törlés, `import.file.deleted` (`expired`) audit | Teszt (`ImportCustomersFlowTest`) |
 | 22 | kézi fájltörlés | törlés kérése | a fájl törlődik, `import.file.deleted` (`manual`) audit | Teszt (`ImportCustomersFlowTest`) |
 | 23 | magyar és angol felület | az oldalak megnyílnak | minden szöveg a saját nyelvén | CI (`ft:i18n:check`) |
+| 24 | XLSX és XLS munkafüzet (Axel-szerkezet: üres első lap, lebegőpontos kód cellák) | feltöltés, hozzárendelés, ellenőrzés, próbafuttatás, indítás | az első nem üres látható lap, a kódok egész szövegként, a vevők létrejönnek | Teszt (`ImportSpreadsheetFlowTest`, `SpreadsheetReadingTest`) |
+| 25 | rejtett vagy ismeretlen lap | lap választása | 422 `sheet_unavailable`, a futás nem változik | Teszt (`ImportSpreadsheetFlowTest`) |
+| 26 | makrós, jelszavas, csonka, zip-bombás, tartalmában eltérő munkafüzet | feltöltés | 422 a megfelelő kóddal, nem keletkezik futás | Teszt (`ImportSpreadsheetFlowTest`, `SpreadsheetSecurityTest`) |
+| 27 | XXE, „billion laughs”, külső entitás a munkafüzet XML-jében | olvasás | `file_unreadable`, nincs hálózati kérés és fájlolvasás | Teszt (`SpreadsheetSecurityTest`) |
+| 28 | 11–12 jegyű szám cella szöveg mezőben | ellenőrzés | `possible_lost_leading_zeros` figyelmeztetés, az érték változatlan | Teszt (`ImportSpreadsheetFlowTest`) |
+| 29 | véletlenszerűen sérített XLSX és XLS | olvasás | csak `ImportRunException`, soha összeomlás | Teszt (`SpreadsheetSecurityTest`, determinisztikus) |
 
 ## Nyilvános szerződések
 
@@ -82,13 +91,13 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 
 ## Beállításkulcsok
 
-- `config/import.php`: `disk` (`s3`), `max_file_bytes`, `max_rows`, `max_columns`, `max_cell_length`, `chunk_size`, `preview_rows`, `upload_retention_hours`, `file_retention_days`, `ledger_retention_days`, `stalled_after_minutes`, `problems_per_page`.
+- `config/import.php`: `disk` (`s3`), `max_file_bytes`, `max_rows`, `max_columns`, `max_cells` (sor × oszlop, munkafüzetnél), `max_cell_length`, `chunk_size`, `preview_rows`, `upload_retention_hours`, `file_retention_days`, `ledger_retention_days`, `stalled_after_minutes`, `problems_per_page`; `archive.*` (`max_entries`, `max_entry_bytes`, `max_total_bytes`, `max_ratio`), `spreadsheet.*` (`window_cells`, `max_seconds`, `max_memory_bytes`).
 - Feature flag: `import.customers` (alapból ki).
 
 ## Táblák
 
 - Előtag: `import_`.
-- `import_runs`: futás (célpont, állapot, fázis, létrehozó, nyelv, fájlmetaadat, `source_sha256`, hozzárendelés és opciók json, `mapping_hash`, `validated_hash`, számlálók, `cancel_requested_at`, `heartbeat_at`, időbélyegek, `file_expires_at`); egyedi `(tenant_id, id)`.
+- `import_runs`: futás (célpont, állapot, fázis, létrehozó, nyelv, fájlmetaadat, `format`, `sheet` és `sheets` (munkafüzet; bővítő migráció, nullable), `source_sha256`, hozzárendelés és opciók json, `mapping_hash`, `validated_hash`, számlálók, `cancel_requested_at`, `heartbeat_at`, időbélyegek, `file_expires_at`); egyedi `(tenant_id, id)`.
 - `import_run_rows`: főkönyv (`run_id`, `phase`, `row_number`, `outcome`, `entity_id`, `key_hmac`, `has_warning`, `issues` json); egyedi `(run_id, phase, row_number)`, összetett idegen kulcs az `import_runs`-ra. Az `issues` csak kódot, mezőnevet és súlyt tartalmaz; a `key_hmac` az `app.key`-ből származtatott HMAC, nem visszafejthető kulcs.
 
 ## Jogosultsági mátrix
@@ -102,7 +111,7 @@ Az `import.run` mellé a célpont jogosultsága is kell (vevőnél `customers.ma
 
 ## Nyitott feladatok
 
-- I2: XLSX/XLS olvasó; I3: sablonok és profilok; I4: termék-célpont; I5: visszavonás (`revert()`), beszállító-célpont; további célpontok flagjei.
+- I3: sablonok és profilok; I4: termék-célpont; I5: visszavonás (`revert()`), beszállító-célpont; további célpontok flagjei.
 - D16: a `CsvCell` közös Core segédbe költöztetése és a Reports CSV-exportjának átállítása (Architekt, külön PR).
 - A soronkénti audit mennyisége 100 000 soros futásnál nincs mérve (R3); mérés után futásszintű összevonás.
 - A terheléses (100 000 sor) és a valódi magyar exportfájlos (Windows-1250 / ISO-8859-2 megkülönböztetés) próba nem történt meg.

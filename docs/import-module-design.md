@@ -488,7 +488,7 @@ Javasolt alapérték mindegyiknél; **ha nincs ellenvetés, ezekkel indul a fejl
 | D4 | Soronkénti audit az importnál | Architekt | igen, a célmodul meglévő auditja a futás azonosítójával, plusz futásszintű `import.run.*` audit; ha a mennyiség gondot okoz (100 000 sor = 100 000 audit sor), a mérés (R3) után futásszintű összevonás |
 | D5 | A célmodulok eseményei kapjanak-e `importRunId`-t | Architekt | igen, opcionális, záró paraméterként, visszafelé kompatibilisen |
 | D6 | Sor az importnak | Architekt, DevOps | I1: `default` sor szakaszos feldolgozással; külön `imports` sor és worker, ha a terheléses teszt indokolja |
-| D7 | XLSX/XLS olvasó könyvtár | Architekt, Zsolt | CSV saját olvasóval; XLSX streamelő könyvtárral; XLS csak olvasó módban, korlátozva, vagy „mentsd XLSX-ként” útmutatással, a könyvtár PHP 8.5-ös, licenc-, XXE- és memória-ellenőrzése után |
+| D7 | XLSX/XLS olvasó könyvtár (döntve az I2-ben: `phpoffice/phpspreadsheet` 5.12.0, lásd `docs/modules/Import/details.md`) | Architekt, Zsolt | CSV saját olvasóval; XLSX streamelő könyvtárral; XLS csak olvasó módban, korlátozva, vagy „mentsd XLSX-ként” útmutatással, a könyvtár PHP 8.5-ös, licenc-, XXE- és memória-ellenőrzése után |
 | D8 | Korlátok | Zsolt | 20 MB, 100 000 sor, 200 oszlop; az átmeneti fájl nem számít a `storage_mb` korlátba |
 | D9 | Megőrzési idők | Zsolt | nem indított feltöltés 24 óra; forrásfájl a befejezés után 7 nap; visszavonási ablak 14 nap; főkönyv 90 nap (`import.upload_retention_hours`, `import.file_retention_days`, `import.undo_window_days`, `import.ledger_retention_days` konfiguráció) |
 | D10 | Kulcs nélküli ügyfélsor | Zsolt | hiba (`missing_key`); opcióra név + irányítószám + város + cím összetett kulcs, figyelmeztetéssel |
