@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Modules\ModuleManager;
 use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
@@ -63,7 +64,10 @@ class HandleInertiaRequests extends Middleware
                 return $user instanceof Authenticatable && app(PlatformAdministration::class)->isAdministrator($user);
             },
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            'features' => fn (): array => app(FeatureFlags::class)->enabled(),
+            'features' => fn (): array => array_values(array_diff(
+                app(FeatureFlags::class)->enabled(),
+                app(ModuleManager::class)->hiddenFeatures(),
+            )),
             'unreadNotifications' => static function () use ($request): int {
                 $user = $request->user();
 

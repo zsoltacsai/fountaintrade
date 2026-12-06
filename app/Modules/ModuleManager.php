@@ -40,6 +40,24 @@ final class ModuleManager
     }
 
     /**
+     * @return list<string>
+     */
+    public function hiddenFeatures(): array
+    {
+        $hidden = [];
+
+        foreach ($this->all() as $module) {
+            foreach ($module->features as $feature) {
+                if ($feature->hidden) {
+                    $hidden[] = $feature->name;
+                }
+            }
+        }
+
+        return $hidden;
+    }
+
+    /**
      * @return list<class-string<ServiceProvider>>
      */
     public function providers(): array

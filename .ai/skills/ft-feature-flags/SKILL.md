@@ -57,6 +57,7 @@ A POS még nincs meg; a minta a `tests/Fixtures/Modules/Pos` alatt van, a teszt:
    - Név: `<modulnév>.<kebab-case>` (pontokkal tagolható: `pos.offline.sync-v2`), a modul nevével kezdődik; különben az alkalmazás nem indul (`InvalidModuleManifest`).
    - Kötelező a `description` (angolul, belső, a bérlő nem látja); a `since` a modul verziója, amelyben a flag megjelent.
    - **Alapértéket nem lehet megadni** (a `default` kulcs hibát dob): minden új flag ki van kapcsolva minden hatókörön.
+   - Rejtett funkciónál `"hidden": true` (logikai; más érték hibát dob): a flag neve nem kerül az Inertia `features` propba (`ModuleManager::hiddenFeatures()`), így a kliens nem látja, hogy létezik. A belépési pontok jogosulatlan hívónak ilyenkor is 404-et adjanak, és a szöveg- és forrásfájlokban se legyen utalás a funkcióra (minta: `invoicing.private-api`).
 2. A funkció minden belépési pontja a flag mögé kerül (lent).
 3. Teszt mindkét állapotra: kikapcsolva 404 (vagy nem fut), bekapcsolva működik. A `FeatureGatedRoutesTest` minden `feature:` middleware-es útvonalat automatikusan végigjár.
 4. A modul `docs/modules/<Modul>/details.md` fájljában a „Feature flagek” sor (név, cél, bekapcsolás feltétele), a `CHANGELOG.md`-ben a bevezetés; a kiadási jegyzet felsorolja a bekapcsolható flageket (DoD R4).
