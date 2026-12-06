@@ -468,7 +468,8 @@ final class PrivateApiInvoiceTest extends TestCase
 
         $this->assertNotSame($a->json('data.id'), $b->json('data.id'));
         $this->assertFalse($b->headers->has('Idempotent-Replayed'));
-        $this->assertSame(2, Invoice::withoutTenantScope()->count());
+        $countBefore = Invoice::withoutTenantScope()->count();
+        $this->assertSame(2, $countBefore);
 
         $this->getJson(self::API.'/invoices/'.$a->json('data.id'), $this->bearer($second['raw']))->assertNotFound();
         $this->postJson(self::API.'/invoices/'.$a->json('data.id').'/issue', [], $this->bearer($second['raw'], $this->idempotencyKey()))->assertNotFound();
@@ -476,7 +477,7 @@ final class PrivateApiInvoiceTest extends TestCase
             ->assertOk()
             ->assertHeader('Idempotent-Replayed', 'true')
             ->assertJsonPath('data.id', $a->json('data.id'));
-        $this->assertSame(2, Invoice::withoutTenantScope()->count());
+        $this->assertSame($countBefore, Invoice::withoutTenantScope()->count());
     }
 
     public function test_a_draft_level_rejection_returns_no_internal_reason(): void
