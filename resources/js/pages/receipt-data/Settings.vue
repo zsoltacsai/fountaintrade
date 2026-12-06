@@ -631,18 +631,11 @@ const loadPreview = (): void => {
                 {{ t('receipt-data::receipt.submission_description') }}
             </p>
             <div>
-                <Button
-                    type="button"
-                    :disabled="!preview"
-                    @click="submitDay"
-                >
+                <Button type="button" :disabled="!preview" @click="submitDay">
                     {{ t('receipt-data::receipt.submit_day') }}
                 </Button>
             </div>
-            <p
-                v-if="!submissions.length"
-                class="text-sm text-muted-foreground"
-            >
+            <p v-if="!submissions.length" class="text-sm text-muted-foreground">
                 {{ t('receipt-data::receipt.submission_empty') }}
             </p>
             <div v-else class="overflow-x-auto">
@@ -683,7 +676,9 @@ const loadPreview = (): void => {
                         >
                             <td class="p-2">
                                 {{ submission.applicableDate }}
-                                <span class="block text-xs text-muted-foreground">
+                                <span
+                                    class="block text-xs text-muted-foreground"
+                                >
                                     {{ submission.serialNumber }}
                                 </span>
                             </td>

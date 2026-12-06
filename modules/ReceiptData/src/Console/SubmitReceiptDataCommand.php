@@ -38,7 +38,7 @@ final class SubmitReceiptDataCommand extends Command
         $tenantId = (int) $this->argument('tenant');
         $date = CarbonImmutable::createFromFormat('!Y-m-d', (string) $this->argument('date'), 'Europe/Budapest');
 
-        if ($tenantId <= 0 || $date === false) {
+        if ($tenantId <= 0 || ! $date instanceof CarbonImmutable) {
             $this->error('The tenant must be a positive id and the date must be formatted as Y-m-d.');
 
             return self::INVALID;

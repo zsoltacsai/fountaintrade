@@ -42,7 +42,7 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
 
         $date = CarbonImmutable::createFromFormat('!Y-m-d', $submission->applicable_date->format('Y-m-d'), 'Europe/Budapest');
 
-        if ($date === false) {
+        if (! $date instanceof CarbonImmutable) {
             throw ReceiptSubmissionBlocked::because(['not_retryable']);
         }
 
@@ -56,13 +56,12 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
 
     public function recent(int $limit = 20): array
     {
-        return ReceiptSubmission::query()
+        return array_values(ReceiptSubmission::query()
             ->orderByDesc('applicable_date')
             ->limit(max(1, min($limit, 100)))
             ->get()
             ->map(static fn (ReceiptSubmission $submission): ReceiptSubmissionData => $submission->toData())
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function enqueue(ReceiptDataReport $report, ?int $requestedBy, bool $forceRetry): ReceiptSubmissionData

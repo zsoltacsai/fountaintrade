@@ -25,6 +25,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Testing\PendingCommand;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Concerns\InteractsWithTenants;
@@ -224,7 +225,7 @@ final class ReceiptSubmissionTest extends TestCase
 
         $submission = $this->submissions()->find($queued->id);
         $this->assertSame(ReceiptSubmissionStatus::Submitted, $submission?->status);
-        $this->assertSame('12345678_20261201_9', $submission?->navReceiptId);
+        $this->assertSame('12345678_20261201_9', $submission->navReceiptId);
         $this->assertSame(1, $this->requestsTo('/receipt/create'));
         $this->assertSame(1, $this->requestsTo('/receipt/list'));
     }
@@ -261,7 +262,7 @@ final class ReceiptSubmissionTest extends TestCase
 
         $submission = $this->submissions()->find($queued->id);
         $this->assertSame(ReceiptSubmissionStatus::Conflict, $submission?->status);
-        $this->assertSame('conflicting_receipt', $submission?->errorCode);
+        $this->assertSame('conflicting_receipt', $submission->errorCode);
         $this->assertSame(1, $this->requestsTo('/receipt/create'));
         $this->assertBlockedSubmit(['conflicting_nav_receipt']);
     }
@@ -285,7 +286,7 @@ final class ReceiptSubmissionTest extends TestCase
         $retried = $this->submissions()->retry($rejected->id, $this->owner->id);
 
         $this->assertSame(ReceiptSubmissionStatus::Submitted, $retried?->status);
-        $this->assertSame(1, $retried?->attempts);
+        $this->assertSame(1, $retried->attempts);
         $this->assertNull($retried->errorCode);
         $this->assertSame(2, $this->requestsTo('/receipt/create'));
         $this->assertNull($this->submissions()->retry(999_999));
@@ -497,15 +498,15 @@ final class ReceiptSubmissionTest extends TestCase
             'status' => ReceiptSubmissionStatus::RetryScheduled->value,
             'next_attempt_at' => now()->addMinutes(10),
         ]);
-        $this->artisan(ProcessDueReceiptSubmissionsCommand::NAME)->assertSuccessful();
+        $this->command(ProcessDueReceiptSubmissionsCommand::NAME)->assertSuccessful();
         Queue::assertPushed(SubmitReceiptData::class, 1);
 
         $this->travelTo(now()->addMinutes(11));
-        $this->artisan(ProcessDueReceiptSubmissionsCommand::NAME)->assertSuccessful();
+        $this->command(ProcessDueReceiptSubmissionsCommand::NAME)->assertSuccessful();
         Queue::assertPushed(SubmitReceiptData::class, 2);
 
         $this->disableFeature('receipt-data.enyugta-submission');
-        $this->artisan(ProcessDueReceiptSubmissionsCommand::NAME)->assertSuccessful();
+        $this->command(ProcessDueReceiptSubmissionsCommand::NAME)->assertSuccessful();
         Queue::assertPushed(SubmitReceiptData::class, 2);
     }
 
@@ -516,22 +517,33 @@ final class ReceiptSubmissionTest extends TestCase
         Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_5'))]));
         Queue::fake();
 
-        $this->artisan('ft:receipt-data:submit', ['tenant' => $this->tenantId, 'date' => self::DAY, '--dry-run' => true])
+        $this->command('ft:receipt-data:submit', ['tenant' => $this->tenantId, 'date' => self::DAY, '--dry-run' => true])
             ->expectsOutputToContain('"serial_number": "FT-000001"')
             ->assertSuccessful();
         Http::assertNothingSent();
         $this->assertSame(0, DB::table('receipt_data_submissions')->count());
 
-        $this->artisan('ft:receipt-data:submit', ['tenant' => $this->tenantId, 'date' => self::DAY])
+        $this->command('ft:receipt-data:submit', ['tenant' => $this->tenantId, 'date' => self::DAY])
             ->expectsOutputToContain('submitted (attempts: 1, NAV id: 12345678_20261201_5)')
             ->assertSuccessful();
 
-        $this->artisan('ft:receipt-data:submit', ['tenant' => $this->tenantId, 'date' => '2026-12-03'])
+        $this->command('ft:receipt-data:submit', ['tenant' => $this->tenantId, 'date' => '2026-12-03'])
             ->expectsOutputToContain('Blocked: day_not_closed')
             ->assertFailed();
 
         $this->disableFeature('receipt-data.enyugta-submission');
-        $this->artisan('ft:receipt-data:submit', ['tenant' => $this->tenantId, 'date' => self::DAY])->assertFailed();
+        $this->command('ft:receipt-data:submit', ['tenant' => $this->tenantId, 'date' => self::DAY])->assertFailed();
+    }
+
+    /**
+     * @param  array<string, mixed>  $parameters
+     */
+    private function command(string $command, array $parameters = []): PendingCommand
+    {
+        $pending = $this->artisan($command, $parameters);
+        $this->assertInstanceOf(PendingCommand::class, $pending);
+
+        return $pending;
     }
 
     private function runner(): ReceiptSubmissionRunner

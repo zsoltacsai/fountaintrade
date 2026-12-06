@@ -49,26 +49,26 @@ final class NavReceiptClientTest extends TestCase
             $xml = new SimpleXMLElement($request->body());
             $xml->registerXPathNamespace('r', self::NS);
             $xml->registerXPathNamespace('s', 'http://schemas.nav.gov.hu/NTCA/2.0/common/service');
-            $categories = $xml->xpath('//r:vatCategoryItems/r:vatCategory');
+            $categories = $this->xpathNodes($xml, '//r:vatCategoryItems/r:vatCategory');
 
             return $request->hasHeader('Authorization', 'Bearer sandbox-token')
                 && $xml->getName() === 'CreateReceiptRequest'
-                && (string) $xml->xpath('//s:context/s:requestId')[0] === 'req-1'
-                && (string) $xml->xpath('//r:taxPayerId')[0] === '12345678'
-                && (string) $xml->xpath('//r:issuingSoftware/r:name')[0] === 'Vendolum'
-                && (string) $xml->xpath('//r:applicableDate')[0] === '2026-12-05'
-                && (string) $xml->xpath('//r:serialNumber')[0] === 'FT-000001'
-                && (string) $xml->xpath('//r:currency')[0] === 'HUF'
-                && (string) $xml->xpath('//r:exchangeRate')[0] === '1'
+                && $this->xpathValue($xml, '//s:context/s:requestId') === 'req-1'
+                && $this->xpathValue($xml, '//r:taxPayerId') === '12345678'
+                && $this->xpathValue($xml, '//r:issuingSoftware/r:name') === 'Vendolum'
+                && $this->xpathValue($xml, '//r:applicableDate') === '2026-12-05'
+                && $this->xpathValue($xml, '//r:serialNumber') === 'FT-000001'
+                && $this->xpathValue($xml, '//r:currency') === 'HUF'
+                && $this->xpathValue($xml, '//r:exchangeRate') === '1'
                 && count($categories) === 2
                 && (string) $categories[0]->children(self::NS)->vat === '27%'
                 && (string) $categories[0]->children(self::NS)->saleDocument === '3810.00'
                 && (string) $categories[0]->children(self::NS)->modifyingDocument === '-2540.00'
                 && (string) $categories[1]->children(self::NS)->vat === 'AAM'
                 && (string) $categories[1]->children(self::NS)->modifyingDocument === '0.00'
-                && (string) $xml->xpath('//r:total')[0] === '1270.00'
-                && (string) $xml->xpath('//r:numberOfSaleDocument')[0] === '2'
-                && (string) $xml->xpath('//r:numberOfModifyingDocument')[0] === '2'
+                && $this->xpathValue($xml, '//r:total') === '1270.00'
+                && $this->xpathValue($xml, '//r:numberOfSaleDocument') === '2'
+                && $this->xpathValue($xml, '//r:numberOfModifyingDocument') === '2'
                 && ! str_contains($request->body(), 'sandbox-password')
                 && ! str_contains($request->body(), 'sandbox-signing-key')
                 && ! str_contains($request->body(), 'sandbox-token');
@@ -176,10 +176,10 @@ final class NavReceiptClientTest extends TestCase
             $xml = new SimpleXMLElement($request->body());
             $xml->registerXPathNamespace('r', self::NS);
 
-            return (string) $xml->xpath('//r:from')[0] === '2026-12-05'
-                && (string) $xml->xpath('//r:to')[0] === '2026-12-05'
-                && (string) $xml->xpath('//r:taxPayerId')[0] === '12345678'
-                && (string) $xml->xpath('//r:paging/*[local-name()="pageSize"]')[0] === '100';
+            return $this->xpathValue($xml, '//r:from') === '2026-12-05'
+                && $this->xpathValue($xml, '//r:to') === '2026-12-05'
+                && $this->xpathValue($xml, '//r:taxPayerId') === '12345678'
+                && $this->xpathValue($xml, '//r:paging/*[local-name()="pageSize"]') === '100';
         });
     }
 
@@ -284,5 +284,22 @@ final class NavReceiptClientTest extends TestCase
 
         return '<ReceiptListResponse xmlns="http://schemas.nav.gov.hu/NTCA/1.0/receipt"><resultCode>SUCCESS</resultCode>'
             .'<paging><totalRowCount>'.count($receipts).'</totalRowCount></paging><result>'.$items.'</result></ReceiptListResponse>';
+    }
+
+    private function xpathValue(SimpleXMLElement $xml, string $path): string
+    {
+        $nodes = $this->xpathNodes($xml, $path);
+
+        return $nodes === [] ? '' : (string) $nodes[0];
+    }
+
+    /**
+     * @return list<SimpleXMLElement>
+     */
+    private function xpathNodes(SimpleXMLElement $xml, string $path): array
+    {
+        $nodes = $xml->xpath($path);
+
+        return is_array($nodes) ? array_values($nodes) : [];
     }
 }

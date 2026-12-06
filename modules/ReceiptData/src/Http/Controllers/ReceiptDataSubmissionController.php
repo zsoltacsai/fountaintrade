@@ -30,7 +30,9 @@ final readonly class ReceiptDataSubmissionController
         $validated = $request->validate(['date' => ['required', 'date_format:Y-m-d']]);
         $date = CarbonImmutable::createFromFormat('!Y-m-d', (string) $validated['date'], 'Europe/Budapest');
 
-        abort_if($date === false, 422);
+        if (! $date instanceof CarbonImmutable) {
+            abort(422);
+        }
 
         $userId = $this->userId($request);
 

@@ -29,19 +29,23 @@ final class ReceiptSerialRange
         }
 
         $prefixes = [];
-        $first = null;
+        $firstSerial = null;
+        $firstNumber = null;
 
         foreach ($this->serials as $serial) {
-            preg_match(self::PATTERN, $serial, $parts);
-            $prefixes[$parts['prefix']] = true;
-            $number = $parts['number'];
+            if (preg_match(self::PATTERN, $serial, $parts) !== 1) {
+                continue;
+            }
 
-            if ($first === null || $this->compare($number, $first['number']) < 0) {
-                $first = ['serial' => $serial, 'number' => $number];
+            $prefixes[$parts['prefix']] = true;
+
+            if ($firstNumber === null || $this->compare($parts['number'], $firstNumber) < 0) {
+                $firstSerial = $serial;
+                $firstNumber = $parts['number'];
             }
         }
 
-        return count($prefixes) === 1 && $first !== null ? $first['serial'] : null;
+        return count($prefixes) === 1 ? $firstSerial : null;
     }
 
     private function compare(string $left, string $right): int
