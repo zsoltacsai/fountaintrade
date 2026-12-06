@@ -90,10 +90,12 @@ final class ImportSuppliersFlowTest extends TestCase
     public function test_the_supplier_target_is_listed_with_its_fields_and_a_sample_file(): void
     {
         $index = $this->actingAs($this->user)->getJson(route('import.index'))->assertOk();
-        $index->assertJsonPath('targets.0.key', 'customers');
-        $index->assertJsonPath('targets.1.key', 'suppliers');
-        $index->assertJsonPath('targets.1.label', __('purchasing::import.target'));
-        $this->assertContains('tax_number', array_column((array) $index->json('targets.1.fields'), 'key'));
+        $targets = array_column((array) $index->json('targets'), null, 'key');
+
+        $this->assertArrayHasKey('customers', $targets);
+        $this->assertArrayHasKey('suppliers', $targets);
+        $this->assertSame(__('purchasing::import.target'), $targets['suppliers']['label']);
+        $this->assertContains('tax_number', array_column((array) $targets['suppliers']['fields'], 'key'));
 
         $this->actingAs($this->user)->get(route('import.sample', ['target' => 'suppliers']))->assertOk();
     }
