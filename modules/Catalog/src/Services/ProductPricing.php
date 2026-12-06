@@ -132,6 +132,14 @@ final class ProductPricing
         $netProvided = array_key_exists('sale_price_net', $provided);
         $grossProvided = array_key_exists('sale_price_gross', $provided);
 
+        if (! $netProvided && ! $grossProvided) {
+            if ($net !== null && $gross !== null && $rate !== null && array_key_exists('vat_rate_code', $provided) && ! $this->consistent($net, $gross, $rate, $currency)) {
+                $issues[] = new ProductIssue('price_vat_mismatch', 'sale_price_gross');
+            }
+
+            return [$net, $gross];
+        }
+
         if ($netProvided && $grossProvided && $net === null && $gross === null) {
             return [null, null];
         }
@@ -144,7 +152,7 @@ final class ProductPricing
             return [$net, $gross];
         }
 
-        if ($net !== null && ($netProvided || ! $grossProvided)) {
+        if ($net !== null && $netProvided) {
             return [$net, $rate === null ? ($grossProvided ? $gross : null) : $this->grossOf($net, $rate, $currency)];
         }
 

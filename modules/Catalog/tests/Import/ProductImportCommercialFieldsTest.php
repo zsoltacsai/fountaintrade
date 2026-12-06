@@ -189,6 +189,33 @@ final class ProductImportCommercialFieldsTest extends TestCase
         $this->assertSame([0, 0, 0], [Product::query()->where('sku', 'P-2')->value('sale_price_net'), Product::query()->where('sku', 'P-2')->value('sale_price_gross'), Product::query()->where('sku', 'P-2')->value('purchase_price_net')]);
     }
 
+    public function test_a_row_without_prices_leaves_the_sale_pair_of_a_product_without_vat_unchanged(): void
+    {
+        $this->target->apply($this->record(['sale_price_net' => '787', 'sale_price_gross' => '1000']), $this->context());
+
+        $purchaseOnly = $this->target->apply($this->record(['purchase_price_net' => '500']), $this->context());
+        $this->assertSame(ImportOutcome::Updated, $purchaseOnly->outcome);
+
+        $product = Product::query()->firstOrFail();
+        $this->assertSame([787, 1000, 500, null], [$product->sale_price_net, $product->sale_price_gross, $product->purchase_price_net, $product->vat_rate_code]);
+
+        $vatOnly = $this->target->apply($this->record(['vat_rate' => '27%']), $this->context());
+        $this->assertSame(ImportOutcome::Updated, $vatOnly->outcome);
+
+        $product->refresh();
+        $this->assertSame([787, 1000, 'standard'], [$product->sale_price_net, $product->sale_price_gross, $product->vat_rate_code]);
+    }
+
+    public function test_a_vat_only_row_that_contradicts_the_stored_pair_fails(): void
+    {
+        $this->target->apply($this->record(['sale_price_net' => '1000', 'sale_price_gross' => '1270']), $this->context());
+
+        $plan = $this->target->plan($this->record(['vat_rate' => '5%']), $this->context(ImportMode::Plan));
+
+        $this->assertSame(['price_vat_mismatch@sale_price_gross'], $this->codes($plan->issues));
+        $this->assertSame(1270, Product::query()->firstOrFail()->sale_price_gross);
+    }
+
     public function test_a_barcode_owned_by_another_product_fails_the_row_in_the_database_and_in_the_file(): void
     {
         $this->target->apply($this->record(['barcode' => '5998000000012']), $this->context());

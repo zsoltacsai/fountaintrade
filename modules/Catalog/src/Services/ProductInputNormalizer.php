@@ -61,7 +61,7 @@ final readonly class ProductInputNormalizer
 
     public function barcode(mixed $value): ?string
     {
-        if (is_int($value)) {
+        if (is_int($value) || is_float($value)) {
             $value = (string) $value;
         }
 

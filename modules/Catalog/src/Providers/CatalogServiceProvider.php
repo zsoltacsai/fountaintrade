@@ -26,7 +26,7 @@ final class CatalogServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(ProductPricing::class);
-        $this->app->singleton(ProductCatalog::class, EloquentProductCatalog::class);
+        $this->app->scoped(ProductCatalog::class, EloquentProductCatalog::class);
         $this->app->singleton(ProductVariantCatalog::class, EloquentProductVariantCatalog::class);
         $this->app->scoped(ProductImportTarget::class);
         $this->app->tag([ProductImportTarget::class], ImportTarget::TAG);

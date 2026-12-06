@@ -8,6 +8,10 @@ use App\Models\User;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductType;
 use FountainTrade\Catalog\Models\Product;
+use FountainTrade\Catalog\Services\ProductAttributeChecks;
+use FountainTrade\Catalog\Services\ProductInputNormalizer;
+use FountainTrade\Catalog\Services\ProductIssue;
+use FountainTrade\Catalog\Services\ProductPricing;
 use FountainTrade\Catalog\Tests\Concerns\InteractsWithCatalogTenants;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
@@ -235,6 +239,39 @@ final class ProductBarcodeAndPricingTest extends TestCase
         $this->actAsTenant($otherTenant);
 
         $this->assertNull($this->app->make(ProductCatalog::class)->findByBarcode('5998000000012'));
+    }
+
+    public function test_the_catalog_contract_follows_the_tenant_after_the_scope_is_reset(): void
+    {
+        [$german] = $this->tenantWithMember(SystemRole::Manager);
+        DB::table('tenants')->where('id', $german)->update(['country_code' => 'DE', 'currency_code' => 'EUR']);
+        $this->createProduct($this->tenantId, ['sku' => 'HU-1', 'sale_price_net' => 1000, 'price_currency' => 'HUF', 'vat_rate_code' => 'standard']);
+        $this->createProduct($german, ['sku' => 'DE-1', 'sale_price_net' => 1000, 'price_currency' => 'EUR', 'vat_rate_code' => 'standard']);
+
+        $hungarian = $this->app->make(ProductCatalog::class)->findBySku('HU-1');
+        $this->assertSame(2700, $hungarian?->vatRateBasisPoints);
+        $this->assertSame('HUF', $this->app->make(ProductPricing::class)->currencyCode());
+
+        $this->app->forgetScopedInstances();
+        $this->actAsTenant($german);
+
+        $catalog = $this->app->make(ProductCatalog::class);
+        $this->assertNull($catalog->findBySku('HU-1'));
+        $data = $catalog->findBySku('DE-1');
+        $this->assertNotNull($data);
+        $this->assertSame(1900, $data->vatRateBasisPoints);
+        $this->assertSame('DE', $this->app->make(ProductPricing::class)->countryCode());
+        $this->assertSame('EUR', $this->app->make(ProductPricing::class)->currencyCode());
+    }
+
+    public function test_a_float_barcode_beyond_the_float_precision_is_rejected_not_dropped(): void
+    {
+        $this->assertSame('5998000000012', $this->app->make(ProductInputNormalizer::class)->barcode(5998000000012));
+        $this->assertSame('5.998E+15', $this->app->make(ProductInputNormalizer::class)->barcode(5.998E+15));
+
+        $issues = $this->app->make(ProductAttributeChecks::class)->check(['barcode' => $this->app->make(ProductInputNormalizer::class)->barcode(5.998E+15)], null);
+
+        $this->assertSame(['invalid_barcode'], array_map(static fn (ProductIssue $issue): string => $issue->code, $issues));
     }
 
     public function test_a_cashier_cannot_write_the_new_fields(): void

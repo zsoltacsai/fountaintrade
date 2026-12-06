@@ -9,6 +9,7 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 - Döntések: `details.md` K1–K8 (külön vonalkód-tábla GTIN-kulccsal, szabad szövegű, normalizált mértékegység, legkisebb pénzegységben tárolt ár, ÁFA-kód a Core kulcsaival, tűrés `max(1 főegység, 0,5%)`, hiányzó kulcs = változatlan, közös ellenőrzés, import).
 - Kipróbálva: `ci lint`, `ci static` (PHPStan level 7 + phpat), `ci frontend`; Catalog és Import PHPUnit (új: `BarcodeNormalizerTest`, `ProductBarcodeAndPricingTest`, `ProductImportCommercialFieldsTest`, `ImportProductsCommercialFlowTest`; módosítva: `ProductImportTargetTest`, `ImportProductsFlowTest`). A pontos eredmény a központi naplóban és a PR-en.
 - Nincs kipróbálva: lásd a központi napló.
+- QA-javítások: `ProductCatalog` `scoped` kötés (és Inventory `StockLedger`), K5/K6 egyoldalas ár/ÁFA-szabály, float vonalkód hiba; részletek a központi naplóban és a `details.md` K5/K9 pontjában.
 - Következő: lásd a központi napló.
 
 ### 2026-12-06, Claude, termék-CSV import célpont (`feat/import-products-csv`)
