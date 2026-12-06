@@ -4,7 +4,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 
 ## Jelenlegi állapot (2.0.0, fejlesztés alatt)
 
-Csak a **B1** szelet (a terv 14. pontja) van meg. A modul alapból ki van kapcsolva (`billing.subscriptions` flag), a bérlő csomagját **kézi hozzárendelés** állítja; fizetés, külső szolgáltató, webhook, kupon, próbaidő, számla nincs.
+A **B1–B5** szelet (a terv 14. pontja) megvan: kézi (comped) előfizetés, árjegyzék és árszámoló, kuponok és Barát kódok, 14 napos próba, türelmi idő és csak olvasható mód. A modul alapból ki van kapcsolva (a flagek lent), a fizetési szolgáltató, a webhook és a platform számla (B6+) **nincs**: a fizetési események (`failPayment`, `recoverPayment`) belső életciklus-hívások a későbbi webhook-feldolgozónak, élesben senki nem hívja őket.
 
 - **Előfizetés**: bérlőnként egy `billing_subscriptions` sor (`status`: `active` / `canceled`; `billing_mode`: `comped`; `plan_slug`; `comped_until`; `canceled_at`; `public_id` ULID). A hozzárendelés (`grantComped`) létrehozza vagy újraaktiválja ugyanazt a sort (lemondott előfizetés is újraindítható), a lemondás (`cancel`, csak `active`-ból) lezárja. A comped lejárat (`comped_until`) **csak adat**: a lejáratkezelés (`expired` → `suspended`) a B5-ben jön, addig nincs ütemező.
 - **Előzmény**: `billing_subscription_events` hozzáfűzős (a modell frissítést és törlést tilt): esemény, előző és új állapot, csomag, `source` (`admin:<user_id>`), az admin indoklása.
@@ -26,37 +26,60 @@ Csak a **B1** szelet (a terv 14. pontja) van meg. A modul alapból ki van kapcso
 - **Throttle**: új limiter nincs; a két admin írás a meglévő `throttle:api`-t használja (az értékek változatlanok).
 - **Audit-kontextus**: azonosítók, csomag, korábbi állapot, aktor-azonosító és az admin indoklása; nincs e-mail, név, kártya- vagy titokadat. A bérlő saját audit-megjelenítője a `reason` mezőt nem mutatja (nincs az engedélylistán; SZ4).
 
+## B2–B5 (2026-12-07): döntések és működés
+
+**Szeletszámozás.** A feladat szövege eltérően számozott; a terv 14. pontja az irányadó: B2 árjegyzék, B3 kuponok, B4 próba, B5 türelmi idő és csak olvasható mód. Egy PR, szeletenként külön commit (a B4 és a B5 közös állapotgép-alapja miatt egy commitban van).
+
+**Állapotgép** (`SubscriptionStateMachine`, táblázatvezérelt): új állapotok `trialing`, `past_due`, `suspended`; új módok `trial`, `paid`. Átmenetek: `trial_started`, `trial_expired`, `payment_failed`, `payment_succeeded`, `grace_expired`, `comped_expired`, `suspended`, `reactivated` (a `granted` és `canceled` bővült). A módhoz kötött szabályokat a `SubscriptionManager` őrzi (pl. `payment_failed` csak `paid`, `trial_expired` csak `trial`, `comped_expired` csak `comped`); `reactivated` próbán és lejárt comped időszakon `InvalidSubscriptionTransition` (ott csomag-hozzárendelés kell). **Eltérés a terv 5.2 táblájától:** nincs külön `expired` állapot, a lejárt próba és comped azonnal `suspended` (a tábla is „→ azonnal `suspended`”-et ír); a `canceled` bérlő is csak olvasható (a terv 5.6 szerint), de ez csak a `billing.enforcement` bekapcsolásakor érvényesül.
+
+**Entitlement-leképezés.** `trialing` → Üzlet csomag (`billing.trial_plan`), kiegészítők nélkül; `active`, `past_due` → a `plan_slug`; `suspended`, `canceled` → **változatlan** (a csomag nem zsugorodik, csak a hozzáférési mód változik).
+
+**B2 – árjegyzék.** `billing_prices` (elem, deviza, ciklus, `price_version`, `amount_minor`, állapot `draft`/`active`/`retired`; egyedi `(elem, deviza, ciklus, verzió)`). A v1 az `ft:billing:prices:seed` (deploy expand lépés, idempotens) írja a Core `PlanSeeder` havi árából, az éves ár **explicit érték** a `InitialPriceSeeder`-ben (10 havi ár, nem képlet; D12). `PriceListPolicy`: HUF havi csomagár `…990`, más deviza `…90` végű, éves ár és kiegészítő egész főegység. `PriceCalculator` / `PublicPriceCatalog` (szerződés): számolás szerveroldalon, a kliens összegét nem fogadja; deviza-tartalék EUR. Admin: árverzió-lista és **piszkozat** létrehozása (aktiválás nincs, a verziószám ütközésnél újrapróbál). Bérlői csomagválasztó `/app/billing/plans` (csak megjelenítés és árajánlat; a Checkout B7).
+
+**B3 – kuponok.** Csak `plan_grant` típus (comped csomag N hónapra); a százalékos és fix kedvezmény a checkouttal jön (B7/B8). Minden kód egyszer használható, 16 karakteres (`ABCDEFGHJKLMNPQRSTUVWXYZ23456789`), **csak SHA-256 hash** tárolódik + az utolsó 4 karakter; a nyers kódok egyszer látszanak (session flash) és CSV-ként letölthetők. Beváltás (`CouponRedemption` szerződés): csak a Tulajdonos (`billing.subscription.manage`, `"roles": []`), egységes elutasítás minden hibára (ismeretlen, használt, visszavont, lejárt, inaktív, ország, kapcsoló ki, a bérlő már beváltott ebből a kuponból), a pontos ok csak az auditban; limiter `billing-coupons` (5/perc felhasználó+IP, 20/perc IP). A „Barát regisztráció engedélyezve” kapcsoló (`billing_platform_settings`) alapból ki; kikapcsolva a meglévő Barát bérlők megtartják a csomagot. A beváltott előfizetés `source` = `coupon:<id>`, az entitlement `actor` = `system:billing`. A fizetős előfizetés védelme beváltáskor a B6+ szelettel jön (ma nincs fizetős sor).
+
+**B4 – próba.** `billing.trial` flag mögött a `TenantCreated` figyelő 14 napos (`billing.trial_days`) Üzlet próbát indít, ha a bérlőnek még nincs előfizetése. Egyszeri használat: `billing_trial_claims` kulcsos HMAC-SHA256 hash a normalizált adószámra és az e-mailekre (kapcsolattartó + a regisztráló fiók); a kulcs a `BILLING_IDENTITY_KEY` környezeti változó (nem az `APP_KEY`); **kulcs nélkül nincs próba** (fail closed, naplózott hiba). A találat nem árul el semmit másik bérlőről (`billing.trial.denied`, ok: `already_used`). Megőrzés 24 hónap (`ft:billing:lifecycle:run` törli a lejártat). Ütemező: `ft:billing:lifecycle:run` óránként (`billing.subscriptions` flag mögött, `withoutOverlapping`): lejárt próba/comped/türelmi idő → `suspended`, emlékeztetők (próba vége előtt 3 nappal; comped 30/7/1 nappal, mindig a legkisebb érintett küszöb; türelmi idő 3. és 6. nap) a `billing_notice_logs` egyedi kulcsával **egyszer**. Értesítés a bérlő Tulajdonosainak (`TenantOwners`, Core): az értesítés szövege a küldéskor érvényes nyelven készül (a Core szokása szerint), a Tulajdonos saját nyelvén nem. Tenant sáv: az Inertia megosztott `billing_banner` prop (`trial` / `grace` / `read_only` / `comped`), a `BillingBanner` komponens mindkét elrendezésben.
+
+**B5 – türelmi idő és csak olvasható mód.** `failPayment` (csak `paid`): `past_due`, `grace_ends_at` = most + 7 nap (`billing.grace_days`), a bérlő végig teljes módban; `expireGrace` → `suspended`; `recoverPayment` → `active`, azonnal teljes mód. Admin: `SubscriptionAdministration::suspend` / `reactivate` (indoklás kötelező; `billing.enforcement` flag mögött 404). **SZ1 (Core, külön commit):** `Contracts\Tenancy\TenantAccess` (`mode`, `set`), `TenantAccessMode` (`full`, `read_only`), `TenantAccessModeChanged` (audit `tenant.access_mode.changed`), tábla `core_tenant_access_modes`, `TenantOwners`; a `tenant` middleware csak olvasható módban az állapotváltoztató kérést 403 `billing_read_only` (JSON) vagy visszairányítás + toast (Inertia) válasszal tiltja, **csak ha a `billing.enforcement` flag az adott bérlőre aktív**. Engedőlista: GET/HEAD/OPTIONS (olvasás, export), `billing.*`, `core.tenants.*`, `core.notifications.*`, `logout`. A Billing a módot **mindig** rögzíti az állapot szerint (`suspended`, `canceled` → `read_only`, különben `full`), így a flag későbbi bekapcsolása visszamenőleg is érvényesül; a flag a kapcsoló. **A POS offline szinkron 72 órás kivétele nem valósult meg:** ma nincs offline szinkron végpont (nincs mit kivételezni); a POS offline szinkronjával együtt kell megoldani. Nincs `ReconcileEntitlements` automatikus javítás (a drift-jelzés megvan).
+
+**Nem része (B6+):** fizetési szolgáltató, webhook, Checkout, platform számla, csomag-/ciklusváltás, százalékos és fix kupon, ajánlói program, árgarancia.
+
 ## Nyilvános szerződések (`src/Contracts`)
 
 - `SubscriptionSummary` (olvasó): `forTenant(int): ?SubscriptionData`, `forTenants(list<int>): array<int, SubscriptionData>`. Nem tartalmaz személyes adatot vagy szolgáltatói azonosítót.
-- `SubscriptionAdministration` (platform-művelet): `grantComped(tenantId, planSlug, ?compedUntil, actorId, reason)`, `cancel(tenantId, actorId, reason)`; kivételek: `PlanNotFound` (Core), `SubscriptionTenantNotFound`, `InvalidSubscriptionTransition`.
-- `SubscriptionData`, `SubscriptionStatus` (`active`, `canceled`), `BillingMode` (`comped`).
-- A `PublicPriceCatalog` és a `CouponRedemption` a B2/B3 szeletben jön.
+- `SubscriptionAdministration` (platform-művelet): `grantComped(tenantId, planSlug, ?compedUntil, actorId, reason)`, `cancel(tenantId, actorId, reason)`, `suspend(tenantId, actorId, reason)`, `reactivate(tenantId, actorId, reason)`; kivételek: `PlanNotFound` (Core), `SubscriptionTenantNotFound`, `InvalidSubscriptionTransition`.
+- `SubscriptionData` (új: `trialEndsAt`, `graceEndsAt`, `readOnlySince`), `SubscriptionStatus` (`trialing`, `active`, `past_due`, `suspended`, `canceled`), `BillingMode` (`comped`, `trial`, `paid`).
+- `PublicPriceCatalog` (`currencyFor`, `plans`, `addons`, `quote`), `BillingCycle`, `CatalogPlan`, `CatalogAddon`, `PriceQuote`, `PriceLine`, `PriceNotAvailable` (B2).
+- `CouponRedemption` (`check`, `redeem`) és `CouponRejected` (egységes kivétel, B3).
 
 ## Kiadott események
 
-`SubscriptionGranted`, `SubscriptionCanceled` (`Events` névtér, `final readonly`, `toAuditContext()`): a commit után mennek ki, a `RecordBillingAudit` az audit naplóba írja (`billing.subscription.granted` / `.canceled`, tárgy: `billing_subscription`, a `public_id`). Az elutasított átmenet a `billing.subscription.transition_rejected` auditot adja (esemény nélkül). A Core `plan.changed` audit-sora az entitlement-írásnál külön keletkezik.
+`SubscriptionGranted`, `SubscriptionCanceled`, `PriceVersionCreated`, `CouponCreated`, `CouponRevoked`, `CouponRedeemed`, `CouponRedemptionRejected`, `PlatformSettingChanged` és az általános `SubscriptionLifecycleEvent` (próba, fizetés, türelmi idő, felfüggesztés; `action` = `billing.trial.started` stb.) mind `BillingAuditEvent`, a `RecordBillingAudit` egy általános figyelővel naplózza. Az eredeti kettő (`Events` névtér, `final readonly`, `toAuditContext()`): a commit után mennek ki, a `RecordBillingAudit` az audit naplóba írja (`billing.subscription.granted` / `.canceled`, tárgy: `billing_subscription`, a `public_id`). Az elutasított átmenet a `billing.subscription.transition_rejected` auditot adja (esemény nélkül). A Core `plan.changed` audit-sora az entitlement-írásnál külön keletkezik.
 
 ## Figyelt események
 
-Nincs (a `TenantCreated` figyelő a B4-gyel jön).
+`TenantCreated` (Core): `StartTrialOnTenantCreated` (`billing.trial` flag mögött).
 
 ## Beállításkulcsok
 
-Nincs (a `billing_platform_settings` a B3-mal jön).
+`friend_registration_enabled` (`billing_platform_settings`, alapból ki), a `FriendRegistrationSwitch` kezeli. Környezeti változó: `BILLING_IDENTITY_KEY` (a `config/billing.php`-ban).
 
 ## Jogosultságok
 
 | Jogosultság | Tulajdonos | Vezető | Pénztáros | Könyvelő |
 |---|---|---|---|---|
 | `billing.subscription.view` | ✓ | ✓ | – | – |
+| `billing.subscription.manage` | ✓ | – | – | – |
 
 A mátrix: [`docs/permissions.md`](../../permissions.md) `## billing`; a HTTP-teszt: `modules/Billing/tests/Authorization/PermissionMatrixTest`. A Core jogosultság-címkéi (hu, en) a `modules/Core/lang/*/permissions.php`-ban vannak (`MembersAndRolesPagesTest` ellenőrzi).
 
 ## Feature flagek
 
 - `billing.subscriptions`: a platform admin oldalak és a bérlő saját előfizetés-oldala; alapból ki. Bekapcsolás: a tulajdonos külön lépése (`ft:flag:enable billing.subscriptions --platform ...`), ügynök élesben nem kapcsol. A flag a teljes bevezetés után törlendő (két kiadáson belül, `ft-feature-flags`).
-- Későbbi flagek (a terv 10.3): `billing.coupons`, `billing.trial`, `billing.enforcement`, `billing.checkout`, `billing.platform-invoicing`; a használó szelettel kerülnek a `module.json`-ba.
+- `billing.coupons`: kuponok és Barát kódok (admin és beváltás), alapból ki.
+- `billing.trial`: a 14 napos próba az új bérlőknek, alapból ki.
+- `billing.enforcement`: a csak olvasható mód érvényesítése (Core `tenant` middleware) és a felfüggesztés/visszaaktiválás admin; alapból ki.
+- Későbbi flagek (a terv 10.3): `billing.checkout`, `billing.platform-invoicing`; a használó szelettel kerülnek a `module.json`-ba.
 
 ## Táblák (előtag: `billing_`)
 
@@ -64,6 +87,8 @@ A mátrix: [`docs/permissions.md`](../../permissions.md) `## billing`; a HTTP-te
 |---|---|---|
 | `billing_subscriptions` | igen | `tenant_id` (egyedi, `restrictOnDelete`), `public_id` (egyedi ULID), `status`, `billing_mode`, `plan_slug`, `comped_until`, `canceled_at`; index `(status, comped_until)` |
 | `billing_subscription_events` | igen | hozzáfűzős: `subscription_id`, `tenant_id` (mindkettő `restrictOnDelete`), `event`, `from_status`, `to_status`, `billing_mode`, `plan_slug`, `source`, `note`, `occurred_at`; index `(subscription_id, occurred_at)`, `(tenant_id, occurred_at)` |
+
+B2–B5 táblák: `billing_prices` (B2), `billing_coupons`, `billing_coupon_codes` (kód-hash), `billing_coupon_redemptions` (egyedi `(coupon, bérlő)` és `code`), `billing_platform_settings` (B3), `billing_trial_claims`, `billing_notice_logs` és három új nullable oszlop a `billing_subscriptions`-on (`trial_ends_at`, `grace_ends_at`, `read_only_since`; B4/B5), a Core-ban `core_tenant_access_modes` (SZ1). Mind bővítő (expand) migráció.
 
 Mindkét migráció új tábla (expand), nincs contract-lépés; a számviteli megőrzés miatt a bérlő fizikai törlése a Billing sorokkal nem lehetséges (SZ6 a GDPR-folyamatban).
 
@@ -78,9 +103,22 @@ Mindkét migráció új tábla (expand), nincs contract-lépés; a számviteli m
 | 5 | érvénytelen átmenet, ismeretlen csomag, múltbeli lejárat | admin művelet | kivétel/422, nincs változás, az érvénytelen átmenet auditált | Teszt (`SubscriptionAdministrationTest`, `SubscriptionStateMachineTest`) |
 | 6 | rendszergazdai limit- és funkciófelülírás | a csomag változik | a felülírás megmarad | Teszt (`SubscriptionAdministrationTest`) |
 
+## Elfogadási feltételek (B2–B5, a terv 13.2 táblázata)
+
+| # | Sor | Teszt |
+|---|---|---|
+| 4–6 | érvényes Barát kód beváltása, kapcsoló, egységes elutasítás és rate limit | `Coupons\CouponRedemptionTest`, `Coupons\CouponHttpTest` |
+| 7 | árszámolás (5 990 Ft, € 16.90, a 2.4 példák) | `Prices\PriceCalculatorTest`, `Prices\PriceListTest` |
+| 10 | `past_due`, a türelmi idő lejár: `suspended`, esemény, kétszeri futás egy átmenet | `Lifecycle\GraceAndReadOnlyTest` |
+| 11 | `suspended` bérlő: 403 `billing_read_only`, olvasás engedett | `Lifecycle\GraceAndReadOnlyTest`, Core `TenantAccessTest` |
+| 12 | `suspended`, sikeres fizetés: `active`, teljes mód azonnal | `Lifecycle\GraceAndReadOnlyTest` (a fizetést a belső `recoverPayment` jelzi, webhook nincs) |
+| 13 | felhasznált próba (adószám/e-mail), nem árul el másik bérlőt | `Trial\TrialTest` |
+
 ## Nyitott feladatok
 
-- B2 árjegyzék és csomagválasztó-adat, B3 kuponok és Barát kódok (a pilot ügyfelek kóddal indulnak), B4 próbaidő (SZ4), B5 türelmi idő és csak olvasható mód (SZ1, `billing.enforcement`, `ReconcileEntitlements`), B6 fizetési absztrakció, Fake adapter, webhook-napló: a terv 14. pontja szerint.
-- A comped lejárat (`comped_until`) kezelése és a lejárati értesítések (30, 7, 1 nap): B5.
+- B6+: fizetési szolgáltató, webhook, Checkout (a `failPayment`/`recoverPayment` a webhook-feldolgozót várja), platform számla, csomag-/ciklusváltás, százalékos/fix kupon, ajánlói program.
+- A POS offline szinkron 72 órás kivétele csak olvasható módban (SZ1 része): a POS offline szinkron végpontjával együtt.
+- Az értesítések a Tulajdonos saját nyelvén (ma a küldéskor érvényes nyelven készülnek); az automatikus drift-javítás (`ReconcileEntitlements`, a `billing.enforcement` mögött).
+- Az új Vue-oldalak a meglévő B1 mintát követik (szövegesen írt útvonalak); Wayfinder-függvényekre cserélés külön, a teljes billing felületen egyszerre.
 - Az admin csomag-hozzárendelés (`TenantController::updatePlan`) a Billing szerződésére cserélése az Architekt dolga (a közvetlen Core-hívás drift-jelzést ad).
 - A `ft-billing` skill a B7-ben kapja a hivatalos Stripe-skill hivatkozását.

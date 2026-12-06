@@ -1,6 +1,6 @@
 # Billing alap – terv
 
-Állapot: tervezet, 2026-12-06; a **B1** szelet megvalósult (`modules/Billing`, `docs/modules/Billing/details.md`), a többi szelet (B2…B12) nem. A megvalósítás a 14. pont szeletei (B1…B12) szerint jön, külön PR-okban, külön ágakon. A `Contracts`, a Core, a `bootstrap/app.php` és az Invoicing szerződéseinek változtatása az Architekt hatáskörébe tartozik; a 10. pont felsorolja a szerződés-igényeket.
+Állapot: tervezet, 2026-12-06; a **B1–B5** szelet megvalósult (`modules/Billing`, `docs/modules/Billing/details.md`), a többi szelet (B6…B12) nem. A megvalósítás a 14. pont szeletei (B1…B12) szerint jön, külön PR-okban, külön ágakon. A `Contracts`, a Core, a `bootstrap/app.php` és az Invoicing szerződéseinek változtatása az Architekt hatáskörébe tartozik; a 10. pont felsorolja a szerződés-igényeket.
 
 Az igény: a terv 5. pontja (csomagok, kuponok, Barát csomag, Stripe és PayPal), a 16. pont ütemterve (10. sor „Billing alap”, 13. sor „Billing fizetés”), a 25. pont 2.4–2.6 tételei és a 19. pont ügyfélszerzési tételei (korai árgarancia, ajánlói program) egyetlen, szeletekre bontott tervbe foglalva.
 
