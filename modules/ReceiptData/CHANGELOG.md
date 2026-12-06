@@ -2,6 +2,9 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- NAV eNyugta nyugtaadat-beküldés a sandboxba (`receipt-data.enyugta-submission` flag, alapból ki): napi adatszolgáltatás (`BuildReceiptDataReport`: NAV-kategória szerinti összevonás, `N.00` összegek, pontos `total`, kezdő sorszám), idempotens `receipt_data_submissions` sor naponként, sorfeladat (`SubmitReceiptData`) atomi foglalással, korlátozott újrapróbálás, ismeretlen kimenetel után `/receipt/list` egyeztetés, állapotkövetés a felületen, `Contracts\ReceiptDataSubmissions`; kimenő hívás csak a sandbox hosztra (`NavReceiptEndpoint`).
+- Új parancsok: `ft:receipt-data:submit` (kézi sandbox-próba, `--dry-run`, `--open-day`) és `ft:receipt-data:process-due` (5 percenként). A napi előnézet `receipt_serial_mapping` / `modifying_document_serials` jelzése a tényleges POS-sorszámokból számolódik, a mindig jelzett `issuing_software_registration` megszűnt.
+- Döntések: a bruttó a bizonylat értéke (nem a 5 forintra kerekített fizetés), a `total` tűrése 0, az ÁFA-t a beküldés nem számolja újra (`docs/modules/ReceiptData/details.md`).
 - A NAV hitelesítő adatainak mentése (egyetlen útja a NAV Incoming űrlap az Invoicing hitelesítőadat-tárán át) auditált; a ReceiptData csak olvassa az adatokat, a kódja nem változott.
 - A napi előnézet kategóriánként és összesen nettó / ÁFA / bruttó bontást ad (eladások, módosító bizonylatok és összes külön), egész számú összegzéssel, újrakerekítés nélkül; az ellentmondó tárolt összegeket `amount_inconsistency` blokkoló jelzi. A bontás hu/en formázva jelenik meg.
 - Az eNyugta `/auth/token` kérés `auth:taxNumber` értéke a tárolt adószám első 8 számjegye (`NavTaxpayerId`, közös a `vat-category/list` és az `issuing-software/*` hívásokkal); a formázott adószám (`12345678-1-42`) már nem ad NAV 400 `EPGP9001` hibát.

@@ -39,5 +39,6 @@ final readonly class ReceiptDataPreview
         public int $totalGrossMinor,
         public array $vatCategories,
         public array $blockingRequirements,
+        public ?string $startSerialNumber = null,
     ) {}
 }

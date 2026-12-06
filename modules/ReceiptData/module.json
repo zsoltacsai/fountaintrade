@@ -14,6 +14,10 @@
         "receipt-data.enyugta": {
             "description": "NAV eNyugta receipt data reporting for Hungarian tenants.",
             "since": "2.0.0"
+        },
+        "receipt-data.enyugta-submission": {
+            "description": "Queued submission of the daily NAV eNyugta data report to the configured NAV sandbox endpoint.",
+            "since": "2.0.0"
         }
     },
     "providers": [

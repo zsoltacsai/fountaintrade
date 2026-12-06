@@ -46,9 +46,14 @@ final readonly class BuildReceiptDataPreview
 
         $categories = [];
         $findings = new PreviewFindings;
+        $serialRange = new ReceiptSerialRange;
         $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
 
         foreach ($sales as $sale) {
+            if (! $serialRange->add($sale->receiptNumber)) {
+                $findings->missingSaleSerial = true;
+            }
+
             $documentAmounts = VatAmounts::zero();
 
             foreach ($sale->lines as $line) {
@@ -61,6 +66,10 @@ final readonly class BuildReceiptDataPreview
         }
 
         foreach ($returns as $return) {
+            if (! $serialRange->add($return->receiptNumber)) {
+                $findings->missingModifyingSerial = true;
+            }
+
             $sale = $this->sales->find($return->saleId);
             $originalDate = $sale->completedAt ?? $applicableDate;
             $documentAmounts = VatAmounts::zero();
@@ -106,6 +115,12 @@ final readonly class BuildReceiptDataPreview
                 <=> [$right['vat_rate_code'] ?? '', $right['nav_category_name'] ?? ''];
         });
 
+        $startSerialNumber = $serialRange->start();
+
+        if ($startSerialNumber === null && ! $findings->missingSaleSerial && ! $findings->missingModifyingSerial && ($sales !== [] || $returns !== [])) {
+            $findings->unusableSerialRange = true;
+        }
+
         return new ReceiptDataPreview(
             applicableDate: $applicableDate,
             currencyCode: 'HUF',
@@ -115,7 +130,8 @@ final readonly class BuildReceiptDataPreview
             totalVatMinor: $total->vat,
             totalGrossMinor: $total->gross,
             vatCategories: $vatCategories,
-            blockingRequirements: $this->blockingRequirements($sales !== [] || $returns !== [], $returns !== [], $findings),
+            blockingRequirements: $this->blockingRequirements($sales !== [] || $returns !== [], $findings),
+            startSerialNumber: $startSerialNumber,
         );
     }
 
@@ -197,15 +213,19 @@ final readonly class BuildReceiptDataPreview
     /**
      * @return list<string>
      */
-    private function blockingRequirements(bool $hasDocuments, bool $hasReturns, PreviewFindings $findings): array
+    private function blockingRequirements(bool $hasDocuments, PreviewFindings $findings): array
     {
         if (! $hasDocuments) {
             return [];
         }
 
-        $requirements = ['receipt_serial_mapping', 'issuing_software_registration'];
+        $requirements = [];
 
-        if ($hasReturns) {
+        if ($findings->missingSaleSerial || $findings->unusableSerialRange) {
+            $requirements[] = 'receipt_serial_mapping';
+        }
+
+        if ($findings->missingModifyingSerial) {
             $requirements[] = 'modifying_document_serials';
         }
 

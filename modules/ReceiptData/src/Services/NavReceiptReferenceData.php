@@ -126,7 +126,7 @@ final readonly class NavReceiptReferenceData
                 ->withHeaders(['Authorization' => $token->authorizationHeader()])
                 ->withBody($this->requestXml($root, $fields), 'application/xml')
                 ->timeout(15)
-                ->post(rtrim((string) config('receipt-data.sandbox_base_url'), '/').'/'.$path);
+                ->post(NavReceiptEndpoint::url($path));
 
             if (! $response->successful()) {
                 return null;
