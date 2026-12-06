@@ -8,6 +8,7 @@
 - Szerződésváltozás: Core `Contracts\Import` (bővítés); Customers `CustomerCreated`/`CustomerUpdated` új, opcionális záró paramétere; új migráció (bővítő). A meglévő throttle-értékek változatlanok, új limiterek: `import-upload`, `import-start`, `import-process`, `import-download`.
 - Kipróbálva (Docker, helyben): `ci lint` (Pint, `composer validate`, AGENTS-méret 30 087 bájt, i18n), `ci static` (PHPStan + phpat), `vite build`, `vp check`, `vue-tsc` zöld; szűrt PHPUnit (Customer, Import, PermissionMatrix, RateLimit, modul- és architektúratesztek) 372 teszt zöld. A `CI Gate` állapota a PR-en.
 - Nincs kipróbálva: teljes helyi tesztkészlet és `compat`; böngészős végigjátszás; 100 000 soros terhelés; valódi magyar exportfájlok; XLSX/XLS.
+- Merge a `main`-nel (#90 után): a dokumentációs ütközéseknél mindkét oldal megmaradt. A #90 kötelező címke-tesztje miatt a Core `permissions.labels` (en+hu) kapta az `import.view` és `import.run` címkét és az `import` csoportnevet; `MembersAndRolesPagesTest` (17 teszt) és `ft:i18n:check` helyben zöld.
 - Következő: `CI Gate`; I2–I5 szeletek.
 
 ### 2026-12-05, Claude, Core UI második szelet: audit-megjelenítő, értesítési központ, jogosultság-mátrix (`feat/core-ui-slice-2`)
