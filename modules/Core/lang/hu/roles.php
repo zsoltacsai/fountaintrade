@@ -52,6 +52,14 @@ return [
         'edit_action' => 'Szerkesztés',
         'delete_confirm' => 'Törlöd a(z) :name szerepkört? Ez nem vonható vissza.',
     ],
+    'matrix' => [
+        'group_count' => ':selected / :total',
+        'selected' => 'Kijelölve: :selected / :total jogosultság',
+        'select_group' => 'Csoport kijelölése',
+        'clear_group' => 'Csoport kijelölésének törlése',
+        'clear_all' => 'Minden kijelölés törlése',
+        'system_read_only' => 'A beépített szerepkörök jogosultságai nem módosíthatók.',
+    ],
     'two_factor_required' => 'Tulajdonosként a folytatás előtt be kell kapcsolnod a kétlépcsős azonosítást.',
     'errors' => [
         'not_a_member' => 'Ez a felhasználó nem tagja ennek a munkaterületnek.',

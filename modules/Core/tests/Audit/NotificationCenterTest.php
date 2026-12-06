@@ -51,6 +51,6 @@ final class NotificationCenterTest extends TestCase
         $this->assertSame($user->getMorphClass(), $row->notifiable_type);
 
         $data = json_decode((string) $row->data, true, 64, JSON_THROW_ON_ERROR);
-        $this->assertSame('Welcome to FountainTrade', $data['title'] ?? null);
+        $this->assertSame('Welcome to Vendolum', $data['title'] ?? null);
     }
 }
