@@ -62,6 +62,7 @@ return [
         ],
         'errors' => [
             'invalid_transition' => 'Ez a módosítás az előfizetés jelenlegi állapotában nem lehetséges.',
+            'unknown_plan' => 'Ez a csomag nem található.',
         ],
     ],
 ];

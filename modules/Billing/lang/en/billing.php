@@ -62,6 +62,7 @@ return [
         ],
         'errors' => [
             'invalid_transition' => 'This change is not possible in the current subscription state.',
+            'unknown_plan' => 'This plan could not be found.',
         ],
     ],
 ];

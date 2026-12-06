@@ -53,7 +53,11 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
         $now = CarbonImmutable::now();
 
         if ($compedUntil instanceof CarbonImmutable && $compedUntil->lessThanOrEqualTo($now)) {
-            throw InvalidSubscriptionTransition::expiredComp();
+            $exception = InvalidSubscriptionTransition::expiredComp($this->currentStatus($tenantId));
+
+            $this->recordRejection($tenantId, $actorId, $exception);
+
+            throw $exception;
         }
 
         $applied = $this->apply(
@@ -183,6 +187,11 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
                 'actor_id' => $actorId,
             ],
         ));
+    }
+
+    private function currentStatus(int $tenantId): ?SubscriptionStatus
+    {
+        return $this->tenants->runAs($tenantId, static fn (): ?SubscriptionStatus => Subscription::query()->first()?->status);
     }
 
     private function assertTenantExists(int $tenantId): void

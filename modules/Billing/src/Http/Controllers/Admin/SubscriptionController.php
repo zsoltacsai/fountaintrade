@@ -16,6 +16,7 @@ use FountainTrade\Billing\Subscriptions\EntitlementDrift;
 use FountainTrade\Billing\Subscriptions\EntitlementDriftReport;
 use FountainTrade\Billing\Subscriptions\PlatformBillingQueries;
 use FountainTrade\Core\Contracts\Entitlements\PlanData;
+use FountainTrade\Core\Contracts\Entitlements\PlanNotFound;
 use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Tenancy\TenantSummary;
@@ -120,6 +121,8 @@ final readonly class SubscriptionController
             );
         } catch (SubscriptionTenantNotFound) {
             throw new NotFoundHttpException;
+        } catch (PlanNotFound) {
+            return back()->withErrors(['plan' => __('billing::billing.admin.errors.unknown_plan')]);
         } catch (InvalidSubscriptionTransition) {
             return back()->withErrors(['subscription' => __('billing::billing.admin.errors.invalid_transition')]);
         }
