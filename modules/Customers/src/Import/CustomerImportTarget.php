@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Validator;
 final readonly class CustomerImportTarget implements ImportTarget
 {
     private const array COLUMNS = ['name', 'type', 'email', 'phone', 'tax_number', 'country_code', 'postal_code', 'city', 'address_line', 'notes', 'active'];
+    private const int FALLBACK_PAGE = 50;
 
     public const array MESSAGE_KEYS = [
         'target' => 'customers::import.target',
@@ -446,26 +447,33 @@ final readonly class CustomerImportTarget implements ImportTarget
             return [];
         }
 
-        $query = Customer::query()->where('name', $name)->orderBy('id')->limit(50);
-
-        if ($lock) {
-            $query->lockForUpdate();
-        }
-
         $matches = [];
+        $afterId = 0;
 
-        foreach ($query->get() as $candidate) {
-            $candidateKey = implode('|', [
-                $this->squash($candidate->name),
-                $this->squash($candidate->postal_code),
-                $this->squash($candidate->city),
-                $this->squash($candidate->address_line),
-            ]);
+        do {
+            $query = Customer::query()->where('name', $name)->where('id', '>', $afterId)->orderBy('id')->limit(self::FALLBACK_PAGE);
 
-            if ($candidateKey === $key) {
-                $matches[] = $candidate;
+            if ($lock) {
+                $query->lockForUpdate();
             }
-        }
+
+            $page = $query->get();
+
+            foreach ($page as $candidate) {
+                $candidateKey = implode('|', [
+                    $this->squash($candidate->name),
+                    $this->squash($candidate->postal_code),
+                    $this->squash($candidate->city),
+                    $this->squash($candidate->address_line),
+                ]);
+
+                if ($candidateKey === $key) {
+                    $matches[] = $candidate;
+                }
+
+                $afterId = $candidate->id;
+            }
+        } while ($page->count() === self::FALLBACK_PAGE);
 
         return $matches;
     }

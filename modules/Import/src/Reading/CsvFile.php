@@ -102,9 +102,19 @@ final class CsvFile
     private function decode(string $cell, string $encoding, bool $convert): string
     {
         if ($convert) {
-            $converted = iconv($encoding, 'UTF-8//IGNORE', $cell);
+            set_error_handler(static fn (): bool => true);
 
-            return $converted === false ? '' : $converted;
+            try {
+                $converted = iconv($encoding, 'UTF-8', $cell);
+            } finally {
+                restore_error_handler();
+            }
+
+            if ($converted === false) {
+                throw new ImportRunException('encoding_unreadable');
+            }
+
+            return $converted;
         }
 
         if (! mb_check_encoding($cell, 'UTF-8')) {

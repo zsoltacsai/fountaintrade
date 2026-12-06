@@ -7,6 +7,7 @@ namespace FountainTrade\Import\Tests\Unit;
 use FountainTrade\Import\Reading\CsvFile;
 use FountainTrade\Import\Reading\EncodingDetector;
 use FountainTrade\Import\Support\CsvCell;
+use FountainTrade\Import\Support\ImportRunException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -45,6 +46,21 @@ final class CsvReadingTest extends TestCase
         $this->assertSame(EncodingDetector::WINDOWS_1250, $encoding);
         $this->assertSame(';', $delimiter);
         $this->assertSame([1 => ['Név', 'Város'], 2 => ['Kovács', 'Győr']], $rows);
+    }
+
+    public function test_an_undefined_byte_in_a_single_byte_encoding_is_refused_instead_of_dropped(): void
+    {
+        $file = CsvFile::copyOf($this->stream("Name;City
+Kovács;Gyr
+"));
+
+        try {
+            $this->expectException(ImportRunException::class);
+            $this->expectExceptionMessage('encoding_unreadable');
+            iterator_to_array($file->rows(EncodingDetector::WINDOWS_1250, ';'));
+        } finally {
+            $file->close();
+        }
     }
 
     public function test_the_delimiter_is_detected_outside_quoted_cells(): void

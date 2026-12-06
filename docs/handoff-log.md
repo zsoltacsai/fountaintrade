@@ -9,6 +9,8 @@
 - Kipróbálva (Docker, helyben): `ci lint` (Pint, `composer validate`, AGENTS-méret 30 087 bájt, i18n), `ci static` (PHPStan + phpat), `vite build`, `vp check`, `vue-tsc` zöld; szűrt PHPUnit (Customer, Import, PermissionMatrix, RateLimit, modul- és architektúratesztek) 372 teszt zöld. A `CI Gate` állapota a PR-en.
 - Nincs kipróbálva: teljes helyi tesztkészlet és `compat`; böngészős végigjátszás; 100 000 soros terhelés; valódi magyar exportfájlok; XLSX/XLS.
 - Merge a `main`-nel (#90 után): a dokumentációs ütközéseknél mindkét oldal megmaradt. A #90 kötelező címke-tesztje miatt a Core `permissions.labels` (en+hu) kapta az `import.view` és `import.run` címkét és az `import` csoportnevet; `MembersAndRolesPagesTest` (17 teszt) és `ft:i18n:check` helyben zöld.
+- QA-javítások (független QA a `b53c35a` fején, nincs blokkoló): (1) `RunWorkflow::resume()` is a bérlő/célpont zár alatt futtatja a „foglalt” ellenőrzést, mint a `start()` (közös `withExclusiveTarget`); (2) az ügyfél címalapú tartalék-egyeztetés lapozva keresi a találatokat (nincs csendes 50-es vágás); (3) `docs/audit.md`: `import.*` műveletek; (6) Windows-1250/ISO-8859-2 ágon szigorú konverzió, érvénytelen bájt `encoding_unreadable`; (7) `docs/module-overview.md` elírás. Új tesztek: resume elutasítás aktív futás mellett, 51 azonos nevű vevő, érvénytelen bájt.
+- Elfogadva/halasztva (QA 4., 5., 8., 9. pont, az orchestrátor jelölése szerint): nincs kipróbálva és nincs javítva ebben a PR-ben; a felvett döntések a `docs/modules/Import/details.md`-ben.
 - Következő: `CI Gate`; I2–I5 szeletek.
 
 ### 2026-12-05, Claude, privát (rejtett) számlázó-API első szelet (`feat/private-invoicing-api-slice-1`)

@@ -278,6 +278,39 @@ final class ImportCustomersFlowTest extends TestCase
         $this->assertSame('Kovács Kft.', DB::table('customers_customers')->value('name'));
     }
 
+    public function test_the_address_fallback_looks_past_the_first_fifty_same_named_customers(): void
+    {
+        for ($i = 0; $i < 50; $i++) {
+            $this->customer(['name' => 'Dup', 'city' => 'Other']);
+        }
+        $this->customer(['name' => 'Dup', 'city' => 'Target']);
+
+        $run = $this->validated($this->csv('Dup;;;Target'), ['fallback_key' => 'on']);
+        $this->start($run);
+
+        $run->refresh();
+        $this->assertSame(0, $run->rows_created);
+        $this->assertSame(51, $this->customerCount());
+    }
+
+    public function test_resuming_a_failed_run_is_refused_while_another_run_of_the_target_is_active(): void
+    {
+        $failed = $this->validated($this->csv('A;a@example.com;;X'));
+        $this->start($failed);
+        ImportRun::withoutTenantScope()->whereKey($failed->id)->update(['status' => 'failed', 'finished_at' => now()]);
+
+        $other = $this->validated($this->csv('B;b@example.com;;X'));
+        ImportRun::withoutTenantScope()->whereKey($other->id)->update(['status' => 'running', 'phase' => 'apply', 'heartbeat_at' => now()]);
+
+        $this->actingAs($this->user)->postJson(route('import.runs.resume', ['run' => $failed->id]))->assertUnprocessable()->assertJsonValidationErrors('import');
+        $this->assertSame('failed', $this->runStatus($failed));
+
+        ImportRun::withoutTenantScope()->whereKey($other->id)->update(['status' => 'completed']);
+
+        $this->actingAs($this->user)->postJson(route('import.runs.resume', ['run' => $failed->id]))->assertOk();
+        $this->assertSame('completed', $this->runStatus($failed));
+    }
+
     public function test_the_mid_run_cancel_stops_at_the_next_chunk(): void
     {
         config(['import.chunk_size' => 1]);

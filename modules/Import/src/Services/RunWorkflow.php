@@ -87,27 +87,9 @@ final readonly class RunWorkflow
             throw new ImportRunException('errors_present');
         }
 
-        $lock = Cache::lock('tenant:'.$run->tenant_id.':import:'.$run->target, 30);
-
-        if (! $lock->get()) {
-            throw new ImportRunException('run_in_progress', 409);
-        }
-
-        try {
-            $busy = ImportRun::query()
-                ->where('target', $run->target)
-                ->whereKeyNot($run->id)
-                ->whereIn('status', array_map(static fn (ImportStatus $status): string => $status->value, array_filter(ImportStatus::cases(), static fn (ImportStatus $status): bool => $status->isActive())))
-                ->exists();
-
-            if ($busy) {
-                throw new ImportRunException('run_in_progress', 409);
-            }
-
+        $this->withExclusiveTarget($run, function () use ($run): void {
             $this->transition($run, [ImportStatus::Validated, ImportStatus::DryRunDone], ImportStatus::Queued, ImportPhase::Apply);
-        } finally {
-            $lock->release();
-        }
+        });
 
         $this->audit->record('import.run.started', $run, $user->id, ['rows_total' => $run->rows_total]);
         ProcessImportRun::dispatch($run->tenant_id, $run->id, ImportPhase::Apply->value);
@@ -130,13 +112,15 @@ final readonly class RunWorkflow
             throw new ImportRunException('not_resumable', 409);
         }
 
-        $run->forceFill([
-            'status' => ImportStatus::Queued,
-            'failure_code' => null,
-            'finished_at' => null,
-            'cancel_requested_at' => null,
-            'heartbeat_at' => now(),
-        ])->save();
+        $this->withExclusiveTarget($run, static function () use ($run): void {
+            $run->forceFill([
+                'status' => ImportStatus::Queued,
+                'failure_code' => null,
+                'finished_at' => null,
+                'cancel_requested_at' => null,
+                'heartbeat_at' => now(),
+            ])->save();
+        });
 
         ProcessImportRun::dispatch($run->tenant_id, $run->id, ImportPhase::Apply->value);
     }
@@ -158,6 +142,31 @@ final readonly class RunWorkflow
         ])->save();
 
         $this->audit->record('import.file.deleted', $run, $user->id, ['reason' => 'manual']);
+    }
+
+    private function withExclusiveTarget(ImportRun $run, callable $callback): void
+    {
+        $lock = Cache::lock('tenant:'.$run->tenant_id.':import:'.$run->target, 30);
+
+        if (! $lock->get()) {
+            throw new ImportRunException('run_in_progress', 409);
+        }
+
+        try {
+            $busy = ImportRun::query()
+                ->where('target', $run->target)
+                ->whereKeyNot($run->id)
+                ->whereIn('status', array_map(static fn (ImportStatus $status): string => $status->value, array_filter(ImportStatus::cases(), static fn (ImportStatus $status): bool => $status->isActive())))
+                ->exists();
+
+            if ($busy) {
+                throw new ImportRunException('run_in_progress', 409);
+            }
+
+            $callback();
+        } finally {
+            $lock->release();
+        }
     }
 
     private function assertValidated(ImportRun $run): void
