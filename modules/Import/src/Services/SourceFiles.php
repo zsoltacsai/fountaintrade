@@ -32,7 +32,7 @@ final readonly class SourceFiles
                 $file = SpreadsheetFile::copyOf($stream, $run->format);
 
                 try {
-                    return $file->guard()->select($sheet ?? $run->sheet);
+                    return $file->guard(self::verdictKey($run))->select($sheet ?? $run->sheet);
                 } catch (ImportRunException $exception) {
                     $file->close();
 
@@ -44,5 +44,10 @@ final readonly class SourceFiles
         } finally {
             fclose($stream);
         }
+    }
+
+    public static function verdictKey(ImportRun $run): string
+    {
+        return 'import:archive-verdict:'.$run->id.':'.$run->source_sha256;
     }
 }

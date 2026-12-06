@@ -60,7 +60,7 @@ final readonly class RecordBuilder
                 $issues[] = new ImportIssue('formula_cell', $field->key, ImportSeverity::Warning);
             }
 
-            if ($isNumeric && $field->type === ImportFieldType::Text && preg_match('/^\d{11,12}$/', trim($raw)) === 1) {
+            if ($isNumeric && $field->type === ImportFieldType::Text && preg_match('/^\d{11,14}$/', trim($raw)) === 1) {
                 $issues[] = new ImportIssue('possible_lost_leading_zeros', $field->key, ImportSeverity::Warning);
             }
 

@@ -8,7 +8,7 @@ return [
     'value_too_long' => 'Az érték túl hosszú.',
     'formula_like_value' => 'Az érték képletjellel kezdődik; szövegként kerül be.',
     'formula_cell' => 'A cella képlet; a munkafüzetben mentett eredményt olvassuk be, a képlet nem fut le.',
-    'possible_lost_leading_zeros' => 'A számként tárolt cella 11–12 jegyű: elveszhettek a vezető nullák (például vonalkódnál). Az érték változatlanul kerül be, ellenőrizd.',
+    'possible_lost_leading_zeros' => 'A számként tárolt cella 11–14 jegyű: elveszhettek a vezető nullák (például vonalkódnál). Az érték változatlanul kerül be, ellenőrizd.',
     'missing_key' => 'A sorban nincs azonosító érték (adószám vagy e-mail).',
     'ambiguous_match' => 'Több meglévő rekord is egyezik ezzel a sorral.',
     'key_conflict' => 'Az azonosító értékek különböző meglévő rekordokra mutatnak.',

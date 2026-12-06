@@ -9,6 +9,7 @@ use FountainTrade\Import\Reading\FileSniffer;
 use FountainTrade\Import\Reading\SpreadsheetFile;
 use FountainTrade\Import\Support\ImportRunException;
 use FountainTrade\Import\Tests\Concerns\BuildsWorkbooks;
+use Illuminate\Support\Facades\Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 use ZipArchive;
@@ -82,6 +83,23 @@ final class SpreadsheetSecurityTest extends TestCase
 
         $this->assertRefused('archive_unsafe', fn () => ArchiveGuard::assertSafe($this->writeTemporary($bomb)));
         $this->assertRefused('archive_unsafe', fn () => $this->readAll($bomb, 'xlsx'));
+    }
+
+    public function test_a_passed_guard_verdict_is_cached_by_its_key_and_a_refusal_is_not(): void
+    {
+        $key = 'import:archive-verdict:test:'.bin2hex(random_bytes(6));
+        $good = $this->workbookBytes(['S' => $this->axelRows(3)]);
+        $bomb = $this->zipBytes(['xl/worksheets/sheet1.xml' => str_repeat('0', 8 * 1048576)]);
+
+        $this->assertFalse(Cache::has($key));
+        SpreadsheetFile::ofPath($this->writeTemporary($good), 'xlsx')->guard($key);
+        $this->assertTrue(Cache::has($key));
+
+        SpreadsheetFile::ofPath($this->writeTemporary($bomb), 'xlsx')->guard($key);
+
+        $this->assertRefused('archive_unsafe', fn () => SpreadsheetFile::ofPath($this->writeTemporary($bomb), 'xlsx')->guard($key.'-other'));
+        $this->assertFalse(Cache::has($key.'-other'));
+        $this->assertRefused('archive_unsafe', fn () => SpreadsheetFile::ofPath($this->writeTemporary($bomb), 'xlsx')->guard());
     }
 
     public function test_entry_and_total_size_limits_are_enforced(): void

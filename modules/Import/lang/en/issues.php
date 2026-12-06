@@ -8,7 +8,7 @@ return [
     'value_too_long' => 'The value is too long.',
     'formula_like_value' => 'The value starts with a formula character; it is imported as text.',
     'formula_cell' => 'The cell is a formula; the result saved in the workbook is read and the formula is not evaluated.',
-    'possible_lost_leading_zeros' => 'The numeric cell has 11–12 digits: leading zeros may have been lost (for example in a barcode). The value is imported unchanged, please check it.',
+    'possible_lost_leading_zeros' => 'The numeric cell has 11–14 digits: leading zeros may have been lost (for example in a barcode). The value is imported unchanged, please check it.',
     'missing_key' => 'The row has no identifying value (tax number or e-mail).',
     'ambiguous_match' => 'More than one existing record matches this row.',
     'key_conflict' => 'The identifying values point to different existing records.',

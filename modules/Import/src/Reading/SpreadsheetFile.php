@@ -6,6 +6,7 @@ namespace FountainTrade\Import\Reading;
 
 use FountainTrade\Import\Support\ImportRunException;
 use Generator;
+use Illuminate\Support\Facades\Cache;
 use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -68,9 +69,15 @@ final class SpreadsheetFile implements TabularFile
         return new self($path, $format, false);
     }
 
-    public function guard(): self
+    public function guard(?string $verdictKey = null): self
     {
         if ($this->guarded) {
+            return $this;
+        }
+
+        if ($verdictKey !== null && Cache::has($verdictKey)) {
+            $this->guarded = true;
+
             return $this;
         }
 
@@ -85,6 +92,10 @@ final class SpreadsheetFile implements TabularFile
         }
 
         $this->guarded = true;
+
+        if ($verdictKey !== null) {
+            Cache::put($verdictKey, true, now()->addDays(max(1, (int) config('import.file_retention_days', 7))));
+        }
 
         return $this;
     }

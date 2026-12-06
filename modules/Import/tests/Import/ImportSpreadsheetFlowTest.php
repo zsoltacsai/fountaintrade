@@ -7,9 +7,11 @@ namespace FountainTrade\Import\Tests\Import;
 use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Import\Models\ImportRun;
+use FountainTrade\Import\Services\SourceFiles;
 use FountainTrade\Import\Tests\Concerns\BuildsWorkbooks;
 use FountainTrade\Import\Tests\Concerns\InteractsWithImports;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -104,6 +106,11 @@ final class ImportSpreadsheetFlowTest extends TestCase
         $this->assertSame($format, $show->json('run.format'));
         $this->assertSame(0, $show->json('suggested_mapping.name'));
         $this->assertSame('12345678123', $show->json('preview.rows.0.2'));
+
+        $run->refresh();
+        $this->assertTrue(Cache::has(SourceFiles::verdictKey($run)));
+        $this->assertStringContainsString($run->source_sha256, SourceFiles::verdictKey($run));
+        $this->actingAs($this->user)->getJson(route('import.runs.show', ['run' => $run->id]))->assertOk();
     }
 
     #[DataProvider('formats')]
