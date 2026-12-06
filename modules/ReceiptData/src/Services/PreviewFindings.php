@@ -11,4 +11,10 @@ final class PreviewFindings
     public bool $missingVatMapping = false;
 
     public bool $inconsistentAmounts = false;
+
+    public bool $missingSaleSerial = false;
+
+    public bool $missingModifyingSerial = false;
+
+    public bool $unusableSerialRange = false;
 }

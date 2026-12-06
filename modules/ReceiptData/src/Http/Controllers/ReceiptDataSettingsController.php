@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\ReceiptData\Http\Controllers;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
@@ -12,11 +13,14 @@ use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataPreview;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataPreviewUnavailable;
+use FountainTrade\ReceiptData\Contracts\ReceiptDataSubmissions;
+use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionData;
 use FountainTrade\ReceiptData\Services\BudapestCalendarDay;
 use FountainTrade\ReceiptData\Services\BuildReceiptDataPreview;
 use FountainTrade\ReceiptData\Services\NavReceiptAuthToken;
 use FountainTrade\ReceiptData\Services\NavReceiptReferenceData;
 use FountainTrade\ReceiptData\Services\NavVatCategoryMappings;
+use FountainTrade\ReceiptData\Services\ReceiptSubmissionRunner;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -37,6 +41,8 @@ final readonly class ReceiptDataSettingsController
         private VatRateResolver $vatRates,
         private TenantContext $tenantContext,
         private TenantDirectory $tenants,
+        private FeatureFlags $features,
+        private ReceiptDataSubmissions $submissions,
     ) {}
 
     public function settings(Request $request): InertiaResponse
@@ -45,6 +51,8 @@ final readonly class ReceiptDataSettingsController
         $tenantId = $this->authorizeHungarianTenant();
         $validated = $request->validate(['date' => ['sometimes', 'date_format:Y-m-d']]);
         $date = CarbonImmutable::createFromFormat('!Y-m-d', $validated['date'] ?? now('Europe/Budapest')->format('Y-m-d'), 'Europe/Budapest');
+        $submissionEnabled = $this->features->active(ReceiptSubmissionRunner::FEATURE);
+
         try {
             $preview = $this->previewBuilder->forDate($date);
         } catch (ReceiptDataPreviewUnavailable) {
@@ -81,6 +89,8 @@ final readonly class ReceiptDataSettingsController
             ], $this->vatRates->forCountry('HU', BudapestCalendarDay::of(now()))),
             'vatMappings' => $this->vatCategoryMappings->forTenant($tenantId),
             'issuingSoftwareName' => config('receipt-data.issuing_software_name'),
+            'submissionEnabled' => $submissionEnabled,
+            'submissions' => $submissionEnabled ? array_map($this->submissionRow(...), $this->submissions->recent()) : [],
         ]);
     }
 
@@ -232,6 +242,28 @@ final readonly class ReceiptDataSettingsController
             'total_net_formatted' => $this->money($category['total_net_minor'], $currencyCode),
             'total_vat_formatted' => $this->money($category['total_vat_minor'], $currencyCode),
             'total_gross_formatted' => $this->money($category['total_gross_minor'], $currencyCode),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function submissionRow(ReceiptSubmissionData $submission): array
+    {
+        return [
+            'id' => $submission->id,
+            'applicableDate' => $submission->applicableDate->toDateString(),
+            'serialNumber' => $submission->serialNumber,
+            'status' => $submission->status->value,
+            'attempts' => $submission->attempts,
+            'saleDocumentCount' => $submission->saleDocumentCount,
+            'modifyingDocumentCount' => $submission->modifyingDocumentCount,
+            'totalGrossFormatted' => $this->money($submission->totalGrossMinor, $submission->currencyCode),
+            'navReceiptId' => $submission->navReceiptId,
+            'errorCode' => $submission->errorCode,
+            'nextAttemptAt' => $submission->nextAttemptAt?->toIso8601String(),
+            'submittedAt' => $submission->submittedAt?->toIso8601String(),
+            'canRetry' => $submission->status->canBeRetriedManually(),
         ];
     }
 

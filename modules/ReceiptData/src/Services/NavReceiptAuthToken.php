@@ -32,7 +32,7 @@ final readonly class NavReceiptAuthToken
             $response = Http::accept('application/xml')
                 ->withBody($this->requestXml($credentials, $taxpayerId, $requestId, $timestamp), 'application/xml')
                 ->timeout(15)
-                ->post(rtrim((string) config('receipt-data.sandbox_base_url'), '/').'/auth/token');
+                ->post(NavReceiptEndpoint::url('auth/token'));
 
             if (! $response->successful()) {
                 return null;
