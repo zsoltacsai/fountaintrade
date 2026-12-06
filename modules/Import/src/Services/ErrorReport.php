@@ -6,12 +6,12 @@ namespace FountainTrade\Import\Services;
 
 use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Import\Models\ImportRun;
-use FountainTrade\Import\Reading\CsvFile;
+use FountainTrade\Import\Reading\SourceRow;
+use FountainTrade\Import\Reading\TabularFile;
 use FountainTrade\Import\Support\CsvCell;
 use FountainTrade\Import\Support\ImportPhase;
 use FountainTrade\Import\Support\IssueMessages;
 use Generator;
-use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
 use stdClass;
@@ -20,7 +20,7 @@ use Throwable;
 
 final readonly class ErrorReport
 {
-    public function __construct(private FilesystemManager $storage) {}
+    public function __construct(private SourceFiles $files) {}
 
     public function stream(ImportRun $run, ImportTarget $target): StreamedResponse
     {
@@ -45,7 +45,7 @@ final readonly class ErrorReport
             fputcsv($out, $header, ';', '"', '');
 
             $file = $this->openSource($run);
-            $source = $file?->rows($run->encoding ?? 'UTF-8', $run->delimiter ?? ';');
+            $source = $file?->read($run->encoding ?? 'UTF-8', $run->delimiter ?? ';');
             $pending = null;
 
             try {
@@ -94,31 +94,18 @@ final readonly class ErrorReport
             ->cursor();
     }
 
-    private function openSource(ImportRun $run): ?CsvFile
+    private function openSource(ImportRun $run): ?TabularFile
     {
-        if (! $run->hasFile() || $run->source_path === null) {
-            return null;
-        }
-
         try {
-            $stream = $this->storage->disk((string) config('import.disk', 's3'))->readStream($run->source_path);
-
-            if (! is_resource($stream)) {
-                return null;
-            }
-
-            $file = CsvFile::copyOf($stream);
-            fclose($stream);
-
-            return $file;
+            return $this->files->open($run);
         } catch (Throwable) {
             return null;
         }
     }
 
     /**
-     * @param  Generator<int, list<string>>  $source
-     * @param  array{0: int, 1: list<string>}|null  $pending
+     * @param  Generator<int, SourceRow>  $source
+     * @param  array{0: int, 1: SourceRow}|null  $pending
      * @return list<string>
      */
     private function cellsFor(Generator $source, int $rowNumber, int $headerRow, ?array &$pending): array
@@ -139,7 +126,7 @@ final readonly class ErrorReport
                 continue;
             }
 
-            return $pending[0] === $rowNumber ? $pending[1] : [];
+            return $pending[0] === $rowNumber ? $pending[1]->cells : [];
         }
     }
 }

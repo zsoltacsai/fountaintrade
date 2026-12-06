@@ -57,6 +57,9 @@ type Run = {
     options: Record<string, string> | null;
     encoding: string | null;
     delimiter: string | null;
+    format: string;
+    sheet: string | null;
+    sheets: { name: string; rows: number; columns: number }[] | null;
     header_row: number;
     file_issues: { code: string; column?: string }[] | null;
     validated: boolean;
@@ -84,8 +87,9 @@ type Problem = {
 };
 
 type Preview = {
-    encoding: string;
-    delimiter: string;
+    encoding: string | null;
+    delimiter: string | null;
+    sheet: string | null;
     header_row: number;
     headers: string[];
     rows: string[][];
@@ -149,6 +153,7 @@ const options = reactive<Record<string, string>>({});
 const encoding = ref('UTF-8');
 const delimiter = ref('semicolon');
 const headerRow = ref(1);
+const sheet = ref('');
 const busy = ref(false);
 const pollFailed = ref(false);
 
@@ -174,6 +179,7 @@ const applyState = (): void => {
             props.preview?.delimiter ?? props.run.delimiter ?? ';'
         ] ?? 'semicolon';
     headerRow.value = props.preview?.header_row ?? props.run.header_row;
+    sheet.value = props.preview?.sheet ?? props.run.sheet ?? '';
 };
 
 applyState();
@@ -200,6 +206,7 @@ const editable = computed(
         ].includes(status.value) &&
         props.preview !== undefined,
 );
+const isSpreadsheet = computed(() => props.run.format !== 'csv');
 const hasMapping = computed(() => props.run.mapping !== null);
 const showSummary = computed(
     () =>
@@ -231,6 +238,7 @@ const reloadPreview = (): void => {
                 encoding: encoding.value,
                 delimiter: delimiter.value,
                 header_row: headerRow.value,
+                ...(isSpreadsheet.value ? { sheet: sheet.value } : {}),
             },
         }),
         {},
@@ -281,6 +289,7 @@ const saveMapping = (): void => {
         encoding: encoding.value,
         delimiter: delimiter.value,
         header_row: headerRow.value,
+        ...(isSpreadsheet.value ? { sheet: sheet.value } : {}),
     });
 };
 
@@ -475,7 +484,26 @@ const sizeKb = computed(() =>
             </p>
 
             <div class="grid gap-4 sm:grid-cols-3">
-                <div class="grid gap-2">
+                <div v-if="isSpreadsheet" class="grid gap-2">
+                    <Label for="import-sheet">{{
+                        t('import::import.mapping.sheet')
+                    }}</Label>
+                    <select
+                        id="import-sheet"
+                        v-model="sheet"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                        @change="reloadPreview"
+                    >
+                        <option
+                            v-for="item in run.sheets ?? []"
+                            :key="item.name"
+                            :value="item.name"
+                        >
+                            {{ item.name }}
+                        </option>
+                    </select>
+                </div>
+                <div v-if="!isSpreadsheet" class="grid gap-2">
                     <Label for="import-encoding">{{
                         t('import::import.mapping.encoding')
                     }}</Label>
@@ -494,7 +522,7 @@ const sizeKb = computed(() =>
                         </option>
                     </select>
                 </div>
-                <div class="grid gap-2">
+                <div v-if="!isSpreadsheet" class="grid gap-2">
                     <Label for="import-delimiter">{{
                         t('import::import.mapping.delimiter')
                     }}</Label>

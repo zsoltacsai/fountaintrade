@@ -116,7 +116,7 @@ const submit = (): void => {
                 <input
                     id="import-file"
                     type="file"
-                    accept=".csv,text/csv"
+                    accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
                     class="text-sm"
                     @change="onFile"
                 />

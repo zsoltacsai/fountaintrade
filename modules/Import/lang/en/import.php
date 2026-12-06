@@ -5,15 +5,15 @@ declare(strict_types=1);
 return [
     'nav' => 'Import',
     'title' => 'Import',
-    'description' => 'Bring records into FountainTrade from a CSV file. Every import is checked first and can be tried out without saving anything.',
+    'description' => 'Bring records into FountainTrade from a CSV, XLSX or XLS file. Every import is checked first and can be tried out without saving anything.',
     'no_targets' => 'There is nothing you can import right now.',
     'back' => 'Back to imports',
     'upload' => [
         'title' => 'New import',
         'privacy' => 'The file is kept in your workspace storage and deleted automatically after a few days. You can delete it earlier at any time.',
         'target' => 'What do you want to import?',
-        'file' => 'CSV file',
-        'limits' => 'Up to :size MB and :rows rows. Semicolon, comma or tab separated; UTF-8 or Windows-1250.',
+        'file' => 'CSV, XLSX or XLS file',
+        'limits' => 'Up to :size MB and :rows rows. CSV files can be separated by semicolon, comma or tab and encoded as UTF-8 or Windows-1250; a workbook is read one sheet at a time and hidden sheets cannot be chosen.',
         'submit' => 'Upload and continue',
         'sample' => 'Download a sample file',
         'fields' => 'Fields you can import (* is required):',
@@ -58,6 +58,7 @@ return [
     'delete_file_confirm' => 'Delete the uploaded file? The results stay, but the error report can no longer include the original rows.',
     'mapping' => [
         'title' => 'File and field mapping',
+        'sheet' => 'Sheet',
         'encoding' => 'Encoding',
         'delimiter' => 'Separator',
         'delimiters' => [
