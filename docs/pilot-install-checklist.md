@@ -59,7 +59,7 @@ Forrás: a terv 26. pontja (production-first, kompenzáló intézkedések), a De
 
 ## 4. Feature flagek
 
-A flag alapból **ki** van, az értéke futásidejű és környezetenkénti (az adatbázisban, `core_feature_flags`); a kód nem ad alapértéket (`ft-feature-flags`). A bekapcsolás a Tulajdonos külön döntése. Definiált flagek: `core.invitations`, `core.members`, `core.tenant-settings`, `core.audit-log`, `core.notifications`, `invoicing-billingo.provider`, `receipt-data.enyugta` (a `module.json` `features` kulcsai).
+A flag alapból **ki** van, az értéke futásidejű és környezetenkénti (az adatbázisban, `core_feature_flags`); a kód nem ad alapértéket (`ft-feature-flags`). A bekapcsolás a Tulajdonos külön döntése. Definiált flagek: `core.invitations`, `core.members`, `core.tenant-settings`, `core.audit-log`, `core.notifications`, `invoicing-billingo.provider`, `receipt-data.enyugta`, `receipt-data.enyugta-submission` (a `module.json` `features` kulcsai).
 
 Parancs (az aktív szín `app` konténerében; a `<szín>` a `ft-deploy status` szerint): `docker compose -p fountaintrade -f compose.prod.yaml exec -T app-<szín> php artisan ft:flag:enable <flag> <hatókör> --by=<név> --reason="<ok>" --no-interaction`. A compose-hívás pontos alakja (profil, `--env-file`) **ellenőrizendő** a valódi VPS-en.
 
@@ -85,16 +85,17 @@ A DoD szerint a meghívó felületet böngészőben végig kell játszani, miel�
 ### 4.2. Egyéb flagek
 
 - `receipt-data.enyugta`: bérlőnként, csak a NAV sandbox-lépésekhez (5. pont).
+- `receipt-data.enyugta-submission`: bérlőnként, csak a kézi NAV sandbox-beküldési próbához (`docs/modules/ReceiptData/details.md`, „Kézi sandbox-próba”); a kimenő hívás csak a sandbox hosztra mehet.
 - `invoicing-billingo.provider`: csak ha a pilot Billingót használ; a számlakiállítás itt fail-closed, a Billingo-teszt után kapcsolható (`docs/modules/InvoicingBillingo/`). **Ellenőrizendő**, hogy a pilot ezt igényli-e.
 
 ## 5. NAV: sandbox, az éles váltás feltételei, szoftverregisztráció
 
-**A kódban jelenleg nincs éles NAV-kapcsoló.** Az eNyugta alap-URL-je a modulkonfigurációban fix sandbox (`modules/ReceiptData/config/receipt-data.php`: `sandbox_base_url`), az Online Számla token-cseréje a NAV tesztre mutat (`NAV_INCOMING_SANDBOX_URL`), a platformszintű `NAV_BASE_URL` alapértéke a NAV teszt. Nyugtaadat- és számlaadat-beküldés a NAV felé **nincs engedélyezve** (`ReceiptData` szabályai). A pilot ezért **kizárólag sandboxban** fut (terv 26. pont, 6. intézkedés).
+**A kódban jelenleg nincs éles NAV-kapcsoló.** Az eNyugta alap-URL-je a modulkonfigurációban fix sandbox (`modules/ReceiptData/config/receipt-data.php`: `sandbox_base_url`), az Online Számla token-cseréje a NAV tesztre mutat (`NAV_INCOMING_SANDBOX_URL`), a platformszintű `NAV_BASE_URL` alapértéke a NAV teszt. Éles nyugtaadat- és számlaadat-beküldés a NAV felé **nincs engedélyezve**; a nyugtaadat-beküldés kizárólag a sandboxba és a `receipt-data.enyugta-submission` flag mögött működik (`ReceiptData` szabályai). A pilot ezért **kizárólag sandboxban** fut (terv 26. pont, 6. intézkedés).
 
 Az éles váltás feltételei (a terv, a DoD és a modulszabályok szerint; a lista nem végleges, a váltás **nincs megvalósítva**):
 
 - [ ] a terv 5. és 9. szakaszának NAV-tesztjei zöldek, az átjárás igazolt (terv 26. pont, 6. intézkedés: „éles számla csak ezután”);
-- [ ] a beküldés megvalósítva és engedélyezve: bizonylatsorszám, módosító bizonylat lánc, idempotens újrapróbálás (`ReceiptData` szabályok); ma ez nincs kész;
+- [ ] az éles beküldés megvalósítva és engedélyezve (a sandbox-beküldés, a bizonylatsorszám és az idempotens újrapróbálás kész; a módosító adatszolgáltatás `/receipt/modify` és az éles végpont még nincs, `ReceiptData` szabályok);
 - [ ] a Tulajdonos külön, dokumentált jóváhagyása (nem ügynöki döntés);
 - [ ] bérlői éles NAV technikai felhasználó, **ellenőrizendő**, hogyan kerül be (a mostani felület csak sandbox-hitelesítést ellenőriz);
 - [ ] éles szoftverregisztráció a NAV éles oldalán: a mostani gomb csak a sandboxot éri el, **az éles regisztráció útja nincs megvalósítva**;

@@ -76,7 +76,7 @@ final class ReceiptDataVatBreakdownTest extends TestCase
                 ->where('preview.totalNetMinor', 333)
                 ->where('preview.totalVatMinor', 84)
                 ->where('preview.totalGrossMinor', 417)
-                ->where('preview.blockingRequirements', ['receipt_serial_mapping', 'issuing_software_registration']));
+                ->where('preview.blockingRequirements', []));
     }
 
     public function test_category_vat_is_not_recomputed_from_the_category_net(): void
@@ -175,7 +175,7 @@ final class ReceiptDataVatBreakdownTest extends TestCase
                 ->where('preview.vatCategories.0.total_vat_minor', 0)
                 ->where('preview.vatCategories.0.total_gross_minor', 0)
                 ->where('preview.totalGrossMinor', 0)
-                ->where('preview.blockingRequirements', ['receipt_serial_mapping', 'issuing_software_registration']));
+                ->where('preview.blockingRequirements', []));
     }
 
     public function test_a_missing_vat_mapping_is_reported_as_a_blocker_and_keeps_the_amounts(): void
@@ -199,7 +199,7 @@ final class ReceiptDataVatBreakdownTest extends TestCase
                 ->where('preview.vatCategories.0.total_gross_minor', 1050)
                 ->where('preview.vatCategories.1.nav_category_name', 'A')
                 ->where('preview.totalGrossMinor', 2320)
-                ->where('preview.blockingRequirements', ['receipt_serial_mapping', 'issuing_software_registration', 'nav_vat_category_mapping']));
+                ->where('preview.blockingRequirements', ['nav_vat_category_mapping']));
     }
 
     public function test_inconsistent_stored_amounts_block_the_preview_instead_of_failing(): void
@@ -218,14 +218,14 @@ final class ReceiptDataVatBreakdownTest extends TestCase
 
         $this->previewFor($owner, $date)
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('preview.blockingRequirements', ['receipt_serial_mapping', 'issuing_software_registration', 'amount_inconsistency']));
+                ->where('preview.blockingRequirements', ['amount_inconsistency']));
 
         DB::table('pos_sale_lines')->update(['gross_total' => 1270]);
         DB::table('pos_sales')->update(['vat_total' => 269]);
 
         $this->previewFor($owner, $date)
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('preview.blockingRequirements', ['receipt_serial_mapping', 'issuing_software_registration', 'amount_inconsistency']));
+                ->where('preview.blockingRequirements', ['amount_inconsistency']));
     }
 
     public function test_the_breakdown_formats_net_vat_and_gross_in_the_active_language(): void
@@ -287,7 +287,7 @@ final class ReceiptDataVatBreakdownTest extends TestCase
                 ->where('preview.totalVatMinor', 270)
                 ->where('preview.totalGrossMinor', 1270)
                 ->where('preview.vatCategories.0.nav_category_name', null)
-                ->where('preview.blockingRequirements', ['receipt_serial_mapping', 'issuing_software_registration', 'nav_vat_category_mapping']));
+                ->where('preview.blockingRequirements', ['nav_vat_category_mapping']));
 
         $this->actAsTenant($tenantB);
         $this->previewFor($ownerB, $date)
@@ -297,7 +297,7 @@ final class ReceiptDataVatBreakdownTest extends TestCase
                 ->where('preview.totalVatMinor', 1350)
                 ->where('preview.totalGrossMinor', 6350)
                 ->where('preview.vatCategories.0.nav_category_name', 'A')
-                ->where('preview.blockingRequirements', ['receipt_serial_mapping', 'issuing_software_registration']));
+                ->where('preview.blockingRequirements', []));
 
         Http::assertNothingSent();
     }
