@@ -7,7 +7,7 @@ namespace FountainTrade\Import\Reading;
 use FountainTrade\Import\Support\ImportRunException;
 use Generator;
 
-final class CsvFile
+final class CsvFile implements TabularFile
 {
     /**
      * @param  resource  $stream
@@ -62,6 +62,16 @@ final class CsvFile
         $best = (string) array_key_first($counts);
 
         return $counts[$best] === 0 ? ';' : $best;
+    }
+
+    /**
+     * @return Generator<int, SourceRow>
+     */
+    public function read(string $encoding, string $delimiter): Generator
+    {
+        foreach ($this->rows($encoding, $delimiter) as $rowNumber => $cells) {
+            yield $rowNumber => new SourceRow($cells);
+        }
     }
 
     /**

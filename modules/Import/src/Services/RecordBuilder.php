@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Import\ImportIssue;
 use FountainTrade\Core\Contracts\Import\ImportRecord;
 use FountainTrade\Core\Contracts\Import\ImportSeverity;
 use FountainTrade\Import\Parsing\ValueParser;
+use FountainTrade\Import\Reading\SourceRow;
 
 final readonly class RecordBuilder
 {
@@ -18,21 +19,24 @@ final readonly class RecordBuilder
     /**
      * @param  list<ImportField>  $fields
      * @param  array<string, int>  $mapping
-     * @param  list<string>  $cells
      */
-    public function build(int $rowNumber, array $fields, array $mapping, array $cells, bool $clearEmpty): BuiltRow
+    public function build(int $rowNumber, array $fields, array $mapping, SourceRow $row, bool $clearEmpty): BuiltRow
     {
         $values = [];
         $issues = [];
         $blank = true;
         $maxCell = (int) config('import.max_cell_length', 32767);
+        $numeric = array_flip($row->numeric);
+        $formulas = array_flip($row->formulas);
 
         foreach ($fields as $field) {
             if (! isset($mapping[$field->key])) {
                 continue;
             }
 
-            $raw = $cells[$mapping[$field->key]] ?? '';
+            $column = $mapping[$field->key];
+            $raw = $row->cells[$column] ?? '';
+            $isNumeric = isset($numeric[$column]);
 
             if (trim($raw) !== '') {
                 $blank = false;
@@ -44,12 +48,20 @@ final readonly class RecordBuilder
                 continue;
             }
 
-            $parsed = $this->parser->parse($field, $raw);
+            $parsed = $this->parser->parse($field, $raw, $isNumeric, $row->date1904);
 
             if (! $parsed->valid) {
                 $issues[] = new ImportIssue('invalid_value', $field->key);
 
                 continue;
+            }
+
+            if (isset($formulas[$column]) && trim($raw) !== '') {
+                $issues[] = new ImportIssue('formula_cell', $field->key, ImportSeverity::Warning);
+            }
+
+            if ($isNumeric && $field->type === ImportFieldType::Text && preg_match('/^\d{11,14}$/', trim($raw)) === 1) {
+                $issues[] = new ImportIssue('possible_lost_leading_zeros', $field->key, ImportSeverity::Warning);
             }
 
             if ($parsed->value === null && ! $clearEmpty) {

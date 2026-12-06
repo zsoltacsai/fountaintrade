@@ -5,15 +5,15 @@ declare(strict_types=1);
 return [
     'nav' => 'Import',
     'title' => 'Import',
-    'description' => 'Hozz be adatokat CSV fájlból. Minden importot előbb ellenőrzünk, és mentés nélkül ki is próbálhatod.',
+    'description' => 'Hozz be adatokat CSV, XLSX vagy XLS fájlból. Minden importot előbb ellenőrzünk, és mentés nélkül ki is próbálhatod.',
     'no_targets' => 'Most nincs olyan adat, amit importálhatnál.',
     'back' => 'Vissza az importokhoz',
     'upload' => [
         'title' => 'Új import',
         'privacy' => 'A fájl a munkaterületed tárhelyén van, néhány nap után automatikusan törlődik. Korábban is bármikor törölheted.',
         'target' => 'Mit szeretnél importálni?',
-        'file' => 'CSV fájl',
-        'limits' => 'Legfeljebb :size MB és :rows sor. Pontosvesszővel, vesszővel vagy tabulátorral tagolt; UTF-8 vagy Windows-1250.',
+        'file' => 'CSV, XLSX vagy XLS fájl',
+        'limits' => 'Legfeljebb :size MB és :rows sor. CSV esetén pontosvesszővel, vesszővel vagy tabulátorral tagolt, UTF-8 vagy Windows-1250; munkafüzetnél egyszerre egy lap, a rejtett lapok nem választhatók.',
         'submit' => 'Feltöltés és tovább',
         'sample' => 'Mintafájl letöltése',
         'fields' => 'Importálható mezők (a * kötelező):',
@@ -58,6 +58,7 @@ return [
     'delete_file_confirm' => 'Törlöd a feltöltött fájlt? Az eredmények megmaradnak, de a hibajelentés már nem tartalmazhatja az eredeti sorokat.',
     'mapping' => [
         'title' => 'Fájl és mezők hozzárendelése',
+        'sheet' => 'Munkalap',
         'encoding' => 'Kódolás',
         'delimiter' => 'Elválasztó',
         'delimiters' => [

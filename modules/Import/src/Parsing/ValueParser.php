@@ -13,7 +13,7 @@ final class ValueParser
 
     private const array FALSE_VALUES = ['0', 'false', 'no', 'n', 'nem', 'inaktiv', 'inactive', 'off'];
 
-    public function parse(ImportField $field, string $raw): ParsedValue
+    public function parse(ImportField $field, string $raw, bool $numericCell = false, bool $date1904 = false): ParsedValue
     {
         $cleaned = trim(str_replace(["\0", "\u{FEFF}"], '', $raw));
 
@@ -24,11 +24,34 @@ final class ValueParser
         return match ($field->type) {
             ImportFieldType::Text, ImportFieldType::Email, ImportFieldType::CountryCode => ParsedValue::of($cleaned),
             ImportFieldType::Integer => $this->integer($cleaned),
-            ImportFieldType::Decimal => $this->decimal($cleaned),
+            ImportFieldType::Decimal => $numericCell ? $this->numericDecimal($cleaned) : $this->decimal($cleaned),
             ImportFieldType::Boolean => $this->boolean($cleaned),
-            ImportFieldType::Date => $this->date($cleaned),
+            ImportFieldType::Date => $numericCell ? $this->serialDate($cleaned, $date1904) : $this->date($cleaned),
             ImportFieldType::Enum => $this->enum($field, $cleaned),
         };
+    }
+
+    private function numericDecimal(string $value): ParsedValue
+    {
+        return preg_match('/^[+-]?\d+(\.\d+)?$/', $value) === 1 ? ParsedValue::of($value) : ParsedValue::invalid();
+    }
+
+    private function serialDate(string $value, bool $date1904): ParsedValue
+    {
+        if (preg_match('/^\d+(\.\d+)?$/', $value) !== 1) {
+            return ParsedValue::invalid();
+        }
+
+        $days = (int) floor((float) $value);
+        $minimum = $date1904 ? 0 : 61;
+
+        if ($days < $minimum || $days > 2958465) {
+            return ParsedValue::invalid();
+        }
+
+        $base = new \DateTimeImmutable($date1904 ? '1904-01-01' : '1899-12-30');
+
+        return ParsedValue::of($base->modify('+'.$days.' days')->format('Y-m-d'));
     }
 
     private function integer(string $value): ParsedValue

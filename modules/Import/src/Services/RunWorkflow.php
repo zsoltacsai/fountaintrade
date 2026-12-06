@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Import\Jobs\ProcessImportRun;
 use FountainTrade\Import\Models\ImportRun;
 use FountainTrade\Import\Reading\EncodingDetector;
+use FountainTrade\Import\Reading\SpreadsheetFile;
 use FountainTrade\Import\Support\ImportPhase;
 use FountainTrade\Import\Support\ImportRunException;
 use FountainTrade\Import\Support\ImportStatus;
@@ -35,14 +36,29 @@ final readonly class RunWorkflow
      * @param  array<string, mixed>  $mapping
      * @param  array<string, mixed>  $options
      */
-    public function saveMapping(ImportRun $run, ImportTarget $target, array $mapping, array $options, string $encoding, string $delimiter, int $headerRow, int $columnCount): ImportRun
+    public function saveMapping(ImportRun $run, ImportTarget $target, array $mapping, array $options, ?string $encoding, ?string $delimiter, int $headerRow, int $columnCount, ?string $sheet = null): ImportRun
     {
         if (! $run->status->isEditable() || ! $run->hasFile()) {
             throw new ImportRunException('run_not_editable', 409);
         }
 
-        if (! in_array($encoding, EncodingDetector::SUPPORTED, true) || ! in_array($delimiter, [';', ',', "\t"], true)) {
-            throw new ImportRunException('invalid_option');
+        if ($run->format === 'csv') {
+            if (! in_array($encoding, EncodingDetector::SUPPORTED, true) || ! in_array($delimiter, [';', ',', "\t"], true)) {
+                throw new ImportRunException('invalid_option');
+            }
+
+            $sheet = null;
+        } else {
+            $encoding = null;
+            $delimiter = null;
+            $sheet ??= $run->sheet;
+            $known = array_find($run->sheets ?? [], static fn (array $candidate): bool => $candidate['name'] === $sheet);
+
+            if ($known === null) {
+                throw new ImportRunException('sheet_unavailable');
+            }
+
+            SpreadsheetFile::assertSheetWithinLimits($known);
         }
 
         $clean = $this->mapper->validate($target->fields(), $mapping, $columnCount);
@@ -53,8 +69,9 @@ final readonly class RunWorkflow
             'options' => $resolved,
             'encoding' => $encoding,
             'delimiter' => $delimiter,
+            'sheet' => $sheet,
             'header_row' => $headerRow,
-            'mapping_hash' => $this->mapper->hash($clean, $resolved, $encoding, $delimiter, $headerRow),
+            'mapping_hash' => $this->mapper->hash($clean, $resolved, $encoding, $delimiter, $headerRow, $sheet),
             'validated_hash' => null,
             'status' => ImportStatus::Mapped,
             'failure_code' => null,

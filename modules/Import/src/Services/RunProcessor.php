@@ -16,11 +16,11 @@ use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Core\Contracts\Notifications\NotificationCenter;
 use FountainTrade\Import\Models\ImportRun;
 use FountainTrade\Import\Notifications\ImportFinishedNotification;
-use FountainTrade\Import\Reading\CsvFile;
+use FountainTrade\Import\Reading\SourceRow;
+use FountainTrade\Import\Reading\TabularFile;
 use FountainTrade\Import\Support\ImportPhase;
 use FountainTrade\Import\Support\ImportRunException;
 use FountainTrade\Import\Support\ImportStatus;
-use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Support\Facades\DB;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -31,7 +31,7 @@ final readonly class RunProcessor
 
     public function __construct(
         private TargetRegistry $registry,
-        private FilesystemManager $storage,
+        private SourceFiles $files,
         private RecordBuilder $records,
         private KeyHasher $hasher,
         private ImportAudit $audit,
@@ -49,7 +49,13 @@ final readonly class RunProcessor
             return;
         }
 
-        $file = $this->open($run);
+        try {
+            $file = $this->files->open($run);
+        } catch (ImportRunException $exception) {
+            $this->fail($run, $phase, $exception->codeName);
+
+            return;
+        }
 
         if ($file === null) {
             $this->fail($run, $phase, 'storage_unavailable');
@@ -96,25 +102,6 @@ final readonly class RunProcessor
         $this->notify($run, ImportStatus::Cancelled->value);
     }
 
-    private function open(ImportRun $run): ?CsvFile
-    {
-        if (! $run->hasFile() || $run->source_path === null) {
-            return null;
-        }
-
-        $stream = $this->storage->disk((string) config('import.disk', 's3'))->readStream($run->source_path);
-
-        if (! is_resource($stream)) {
-            return null;
-        }
-
-        try {
-            return CsvFile::copyOf($stream);
-        } finally {
-            fclose($stream);
-        }
-    }
-
     private function prepare(ImportRun $run, ImportPhase $phase): void
     {
         $existing = DB::table('import_run_rows')->where('run_id', $run->id)->where('phase', $phase->value)->exists();
@@ -135,7 +122,7 @@ final readonly class RunProcessor
         ])->save();
     }
 
-    private function run(ImportRun $run, ImportPhase $phase, ImportTarget $target, CsvFile $file): void
+    private function run(ImportRun $run, ImportPhase $phase, ImportTarget $target, TabularFile $file): void
     {
         $fields = $target->fields();
         $mapping = $run->mapping ?? [];
@@ -154,13 +141,13 @@ final readonly class RunProcessor
         $total = 0;
         $internalErrors = 0;
 
-        foreach ($file->rows($run->encoding ?? 'UTF-8', $run->delimiter ?? ';') as $rowNumber => $cells) {
+        foreach ($file->read($run->encoding ?? 'UTF-8', $run->delimiter ?? ';') as $rowNumber => $row) {
             if ($rowNumber < $run->header_row) {
                 continue;
             }
 
             if ($rowNumber === $run->header_row) {
-                $headers = $cells;
+                $headers = $row->cells;
 
                 if (count($headers) > (int) config('import.max_columns')) {
                     throw new ImportRunException('too_many_columns');
@@ -173,7 +160,7 @@ final readonly class RunProcessor
                 throw new ImportRunException('too_many_rows');
             }
 
-            $buffer[$rowNumber] = $cells;
+            $buffer[$rowNumber] = $row;
 
             if (count($buffer) >= $chunkSize) {
                 if (! $this->chunk($run, $phase, $target, $context, $fields, $mapping, $clearEmpty, $buffer, $internalErrors)) {
@@ -198,7 +185,7 @@ final readonly class RunProcessor
     /**
      * @param  list<ImportField>  $fields
      * @param  array<string, int>  $mapping
-     * @param  array<int, list<string>>  $buffer
+     * @param  array<int, SourceRow>  $buffer
      */
     private function chunk(ImportRun $run, ImportPhase $phase, ImportTarget $target, ImportContext $context, array $fields, array $mapping, bool $clearEmpty, array $buffer, int &$internalErrors): bool
     {
@@ -208,12 +195,12 @@ final readonly class RunProcessor
         $insert = [];
         $seen = [];
 
-        foreach ($buffer as $rowNumber => $cells) {
+        foreach ($buffer as $rowNumber => $row) {
             if (isset($done[$rowNumber])) {
                 continue;
             }
 
-            $built = $this->records->build($rowNumber, $fields, $mapping, $cells, $clearEmpty);
+            $built = $this->records->build($rowNumber, $fields, $mapping, $row, $clearEmpty);
 
             if ($built->blank) {
                 continue;
