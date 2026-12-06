@@ -125,7 +125,7 @@ final class ImportProductsFlowTest extends TestCase
 
         $targets = array_column($response->json('targets'), null, 'key');
         $this->assertArrayHasKey('products', $targets);
-        $this->assertSame(['sku', 'name', 'type', 'category', 'description', 'active'], array_column($targets['products']['fields'], 'key'));
+        $this->assertSame(['sku', 'name', 'type', 'category', 'description', 'active', 'barcode', 'secondary_barcodes', 'unit', 'sale_price_net', 'sale_price_gross', 'purchase_price_net', 'vat_rate'], array_column($targets['products']['fields'], 'key'));
 
         $sample = $this->actingAs($this->user)->get(route('import.sample', ['target' => 'products']));
         $sample->assertOk();

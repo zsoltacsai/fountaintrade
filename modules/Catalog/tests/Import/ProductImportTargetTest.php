@@ -86,7 +86,7 @@ final class ProductImportTargetTest extends TestCase
         $this->assertSame('catalog', $this->target->module());
         $this->assertSame('catalog.products.manage', $this->target->requiredPermission());
         $this->assertSame('import.products', $this->target->featureFlag());
-        $this->assertSame([['sku']], $this->target->naturalKeys());
+        $this->assertSame([['sku'], ['barcode']], $this->target->naturalKeys());
     }
 
     /**
