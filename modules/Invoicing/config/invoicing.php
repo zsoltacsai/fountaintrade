@@ -7,4 +7,23 @@ return [
     'development_issuer' => [
         'enabled' => false,
     ],
+    'private_api' => [
+        'flag' => 'invoicing.private-api',
+        'prefix' => 'api/private/v1',
+        'token_prefix' => 'vdl',
+        'max_body_bytes' => 262144,
+        'default_token_days' => 90,
+        'max_token_days' => 365,
+        'max_grant_days' => 365,
+        'max_active_tokens' => 3,
+        'rotation_overlap_days' => 7,
+        'daily_issue_limit' => 200,
+        'call_retention_days' => 180,
+        'limits' => [
+            'miss_per_minute' => 30,
+            'per_minute' => 60,
+            'write_per_minute' => 20,
+            'issue_per_minute' => 20,
+        ],
+    ],
 ];

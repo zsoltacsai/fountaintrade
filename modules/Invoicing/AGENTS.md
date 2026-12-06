@@ -15,6 +15,10 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 - **Architekt:** provider-váltáskor az előző credentials megőrzése most biztosítja a régi számlák olvasását; törlési/rotációs UX és adatmegőrzési idő még tisztázandó.
 
+## Privát API
+
+A rejtett, tokenes számlázó-API (`invoicing.private-api` flag, `/api/private/v1`) a modul `src/PrivateApi` és `Contracts/PrivateApi` részében él; a részletek a `details.md` „Privát (rejtett) számlázó-API” szakaszában vannak. Az API létezésére nem utalunk nyilvános szövegben, fordításban vagy a frontend forrásaiban (higiéniai teszt).
+
 ## Részletek és napló
 
 A Codex az `AGENTS.md`-láncot csak 32 KiB-ig olvassa, ezért a modul hosszú részei a `docs/modules/Invoicing/` alatt vannak (leírás: [`docs/module-docs.md`](../../docs/module-docs.md)). **Munka előtt olvasd el:**

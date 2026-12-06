@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- Privát (rejtett) számlázó-API első szelete a `invoicing.private-api` rejtett flag mögött: saját, hash-elt, jogosultság-szűkített token (`vdl_…`), platform admin által kiadott hozzáférés felhasználónként és bérlőnként, `POST/GET /invoices`, `POST /invoices/{id}/issue` idempotencia-kulccsal, egységes 404 minden hibára, külön limiterek, hívásnapló (`ft:private-api:prune-calls`), platformszintű audit. Új `ContractsPrivateApi` névtér, négy új tábla (`invoicing_api_grants`, `_tokens`, `_requests`, `_calls`; csak bővítő migráció). Admin felület: `/admin/integrations`.
 - A NAV technikai felhasználó hitelesítő adatainak mentése auditált (`invoicing.nav_credentials.changed`): a bejegyzés csak a megváltozott mezők nevét (`set` / `changed` / `removed`), a bérlőt és az aktort tartalmazza, értéket soha. A mezők körét a `NavTechnicalUserCredentials::FIELDS` állandó adja.
 - A tenant NAV technikai hitelesítőadatai a NAV Incoming és a külön HU-only ReceiptData modul számára közös, titkosított Invoicing-szerződésből érhetők el; nem kerülnek vissza API-válaszba.
 - Az Invoicing oldalon a NAV Incoming és ReceiptData beállítási hivatkozás csak magyar bérlőnek jelenik meg.

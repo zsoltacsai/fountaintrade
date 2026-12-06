@@ -56,6 +56,8 @@ Laravel database notification séma, bérlői kötéssel: `id` (uuid), `tenant_i
 | `tenant.entitlement.overridden` | `Events\TenantEntitlementOverridden` | bérlő | `context.actor` | entitlement_override |
 | `feature_flag.changed` | `Events\FeatureFlagChanged` | bérlői hatókörnél a bérlő, egyébként platform | `context.actor` | feature_flag |
 | `invoicing.nav_credentials.changed` | `Invoicing\Events\NavTechnicalUserCredentialsChanged` | bérlő | user (nincs, ha nem kérésből jön) | nav_technical_user (a bérlő azonosítója) |
+| `invoicing.private_api.grant.created` / `.revoked` | `PrivateApiAccess::createGrant` / `revokeGrant` | platform (`tenant_id` NULL; a bérlő a `context.target_tenant_id`) | a platform admin | invoicing_api_grant |
+| `invoicing.private_api.token.created` / `.rotated` / `.revoked` | `PrivateApiAccess::createToken` / `rotateToken` / `revokeToken` | platform (`tenant_id` NULL) | a platform admin | invoicing_api_token |
 | `tenant.settings.updated` | `TenantSettingsController::update` | bérlő | user | tenant |
 | `tenant.profile.created` | `TenantRegistrationService::register` | az új bérlő | a regisztráló | tenant_profile |
 | `tenant.profile.updated` | `Events\TenantProfileUpdated` | bérlő | a módosító | tenant_profile (a bérlő azonosítója) |
@@ -115,3 +117,5 @@ A `context` soha nem tartalmaz jelszót, tokent, API-kulcsot, adószámot, IBAN-
 - Csengő-számláló: az Inertia megosztott `unreadNotifications` prop (egész szám, lusta kiértékelésű; 0, ha nincs belépett felhasználó vagy a `core.notifications` flag ki van kapcsolva); a csengő (`NotificationBell`) a fejlécben a flag és a kiválasztott bérlő mellett látszik, 99 felett „99+”.
 - A lista a `data.title` és `data.body` mezőt mutatja (500 karakterre vágva); a `data.url` csak belső, `/`-lel kezdődő, `//`, `\`, séma és szokatlan karakter nélküli útvonal lehet, különben nincs hivatkozás (nyílt átirányítás és `javascript:` ellen). Az értesítés szövege küldéskor készül (a címzett nyelvén), ezért a már tárolt szöveg nem fordítódik újra.
 - A `TenantWelcomeNotification` szövege Vendolum névre változott (a felhasználónak látszó felületen nem szerepel a belső név); a már tárolt, régi szövegű sorok nem íródnak át.
+
+A privát számlázó-API hozzáférés- és tokenbejegyzései (`invoicing.private_api.*`) platformszintűek: a `tenant_id` NULL, az érintett bérlő a `context.target_tenant_id`; a kontextusban `grant_id`, `key_id`, jogosultságok és lejárat szerepel, nyers token, titok vagy lenyomat soha. A bejegyzés a bérlő saját naplójában (`AuditLog::recent($tenantId)`) nem jelenik meg. A hívásnapló (`invoicing_api_calls`) nem audit: operatív napló törzs nélkül, 180 nap megőrzéssel.

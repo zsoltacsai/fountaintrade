@@ -11,5 +11,6 @@ final readonly class ModuleFeature
         public string $module,
         public string $description,
         public ?string $since = null,
+        public bool $hidden = false,
     ) {}
 }
