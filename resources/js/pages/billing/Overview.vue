@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
@@ -15,7 +15,17 @@ type SubscriptionView = {
 
 const props = defineProps<{
     subscription: SubscriptionView | null;
+    can_redeem: boolean;
 }>();
+
+const redeemForm = useForm({ code: '' });
+
+function redeem(): void {
+    redeemForm.post('/app/billing/redeem', {
+        preserveScroll: true,
+        onSuccess: () => redeemForm.reset(),
+    });
+}
 
 const { t, locale, formatDate } = useI18n();
 
@@ -92,6 +102,47 @@ const planName = computed(() =>
                 </div>
             </dl>
         </section>
+
+        <form
+            v-if="can_redeem"
+            class="flex flex-col gap-2 rounded-xl border p-4"
+            @submit.prevent="redeem"
+        >
+            <h2 class="font-medium">
+                {{ t('billing::coupons.redeem.title') }}
+            </h2>
+            <p class="text-sm text-muted-foreground">
+                {{ t('billing::coupons.redeem.description') }}
+            </p>
+            <div class="flex flex-wrap items-start gap-2">
+                <label class="flex min-w-64 flex-col gap-1 text-sm">
+                    <span class="sr-only">
+                        {{ t('billing::coupons.redeem.label') }}
+                    </span>
+                    <input
+                        v-model="redeemForm.code"
+                        type="text"
+                        autocomplete="off"
+                        :placeholder="t('billing::coupons.redeem.placeholder')"
+                        class="h-10 rounded-lg border px-3 font-mono"
+                    />
+                    <span
+                        v-if="redeemForm.errors.code"
+                        class="text-xs text-destructive"
+                        role="alert"
+                    >
+                        {{ redeemForm.errors.code }}
+                    </span>
+                </label>
+                <button
+                    type="submit"
+                    class="h-10 rounded-lg bg-foreground px-4 text-sm font-medium text-background disabled:opacity-50"
+                    :disabled="redeemForm.processing || redeemForm.code === ''"
+                >
+                    {{ t('billing::coupons.redeem.submit') }}
+                </button>
+            </div>
+        </form>
 
         <Link
             href="/app/billing/plans"

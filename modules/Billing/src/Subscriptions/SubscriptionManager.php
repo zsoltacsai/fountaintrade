@@ -47,6 +47,28 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
         int $actorId,
         string $reason,
     ): SubscriptionData {
+        return $this->grant($tenantId, $planSlug, $compedUntil, $actorId, $reason, 'admin:'.$actorId);
+    }
+
+    public function grantFromCoupon(
+        int $tenantId,
+        string $planSlug,
+        ?CarbonImmutable $compedUntil,
+        int $userId,
+        int $couponId,
+    ): SubscriptionData {
+        return $this->grant($tenantId, $planSlug, $compedUntil, $userId, 'Coupon redeemed', 'coupon:'.$couponId, 'user:'.$userId);
+    }
+
+    private function grant(
+        int $tenantId,
+        string $planSlug,
+        ?CarbonImmutable $compedUntil,
+        int $actorId,
+        string $reason,
+        string $source,
+        ?string $actor = null,
+    ): SubscriptionData {
         $this->assertTenantExists($tenantId);
 
         $plan = $this->plans->find($planSlug) ?? throw PlanNotFound::slug($planSlug);
@@ -66,6 +88,7 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
             $actorId,
             $reason,
             $now,
+            $source,
             static function (Subscription $subscription) use ($plan, $compedUntil): void {
                 $subscription->fill([
                     'billing_mode' => BillingMode::Comped,
@@ -88,7 +111,7 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
             occurredAt: $now,
         ));
 
-        $this->sync->sync($applied->data, $applied->subscriptionId, SubscriptionTransition::Grant, 'admin:'.$actorId);
+        $this->sync->sync($applied->data, $applied->subscriptionId, SubscriptionTransition::Grant, $actor ?? $source);
 
         return $applied->data;
     }
@@ -105,6 +128,7 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
             $actorId,
             $reason,
             $now,
+            'admin:'.$actorId,
             static function (Subscription $subscription) use ($now): void {
                 $subscription->canceled_at = Carbon::instance($now);
             },
@@ -134,11 +158,12 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
         int $actorId,
         string $reason,
         CarbonImmutable $now,
+        string $source,
         Closure $mutate,
     ): AppliedTransition {
         try {
             return $this->tenants->runAs($tenantId, fn (): AppliedTransition => $this->database->transaction(
-                function () use ($transition, $actorId, $reason, $now, $mutate): AppliedTransition {
+                function () use ($transition, $reason, $now, $source, $mutate): AppliedTransition {
                     $existing = Subscription::query()->lockForUpdate()->first();
                     $from = $existing?->status;
                     $to = $this->machine->next($from, $transition);
@@ -158,7 +183,7 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
                         'to_status' => $to,
                         'billing_mode' => $subscription->billing_mode,
                         'plan_slug' => $subscription->plan_slug,
-                        'source' => 'admin:'.$actorId,
+                        'source' => $source,
                         'note' => $reason,
                         'occurred_at' => $now,
                     ]);

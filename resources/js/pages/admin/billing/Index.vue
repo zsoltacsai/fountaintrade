@@ -69,6 +69,12 @@ function apply(): void {
                 >
                     {{ t('billing::prices.admin.nav') }}
                 </Link>
+                <Link
+                    href="/admin/billing/coupons"
+                    class="underline underline-offset-4"
+                >
+                    {{ t('billing::coupons.admin.nav') }}
+                </Link>
                 <Link href="/admin" class="underline underline-offset-4">
                     {{ t('admin.nav.dashboard') }}
                 </Link>

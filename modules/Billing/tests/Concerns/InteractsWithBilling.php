@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace FountainTrade\Billing\Tests\Concerns;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use FountainTrade\Billing\Contracts\SubscriptionAdministration;
+use FountainTrade\Billing\Coupons\CouponIssuer;
+use FountainTrade\Billing\Coupons\FriendRegistrationSwitch;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
@@ -17,6 +20,23 @@ trait InteractsWithBilling
     protected function enableBilling(): void
     {
         $this->enableFeature('billing.subscriptions');
+    }
+
+    protected function enableCoupons(): void
+    {
+        $this->enableBilling();
+        $this->enableFeature('billing.coupons');
+        $this->app->make(FriendRegistrationSwitch::class)->set(true, 1, 'Test');
+    }
+
+    /**
+     * @param  list<string>|null  $countries
+     */
+    protected function issueCode(string $plan = 'friend', ?int $months = null, ?CarbonImmutable $expiresAt = null, ?array $countries = null): string
+    {
+        $issued = $this->app->make(CouponIssuer::class)->issue('Test batch', $plan, $months, $expiresAt, null, $countries, 1, 1, 'Test');
+
+        return $issued['codes'][0];
     }
 
     protected function seedPrices(): void

@@ -10,12 +10,20 @@
         "billing.subscription.view": {
             "description": "View the workspace's own subscription.",
             "roles": ["manager"]
+        },
+        "billing.subscription.manage": {
+            "description": "Redeem codes and manage the workspace subscription.",
+            "roles": []
         }
     },
     "plans": [],
     "features": {
         "billing.subscriptions": {
             "description": "Subscription management: platform admin pages and the workspace's own subscription page.",
+            "since": "2.0.0"
+        },
+        "billing.coupons": {
+            "description": "Coupon and Friend code redemption, and the platform admin coupon pages.",
             "since": "2.0.0"
         }
     },
