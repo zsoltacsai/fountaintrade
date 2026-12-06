@@ -5,7 +5,9 @@ import type { ComputedRef } from 'vue';
 export type UseFeaturesReturn = {
     features: ComputedRef<string[]>;
     isActive: (flag: string) => boolean;
-    visibleItems: <T extends { feature?: string }>(items: T[]) => T[];
+    visibleItems: <T extends { feature?: string | readonly string[] }>(
+        items: T[],
+    ) => T[];
 };
 
 export function useFeatures(): UseFeaturesReturn {
@@ -14,9 +16,15 @@ export function useFeatures(): UseFeaturesReturn {
 
     const isActive = (flag: string): boolean => features.value.includes(flag);
 
-    const visibleItems = <T extends { feature?: string }>(items: T[]): T[] =>
+    const visibleItems = <T extends { feature?: string | readonly string[] }>(
+        items: T[],
+    ): T[] =>
         items.filter(
-            (item) => item.feature === undefined || isActive(item.feature),
+            (item) =>
+                item.feature === undefined ||
+                (typeof item.feature === 'string'
+                    ? isActive(item.feature)
+                    : item.feature.some(isActive)),
         );
 
     return { features, isActive, visibleItems };

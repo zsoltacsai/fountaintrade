@@ -13,7 +13,7 @@ A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alap
 
 ## Szerződés-igények
 
-- **Architekt:** az Import modul termék-létrehozásához és -frissítéséhez írási szerződés kell (a mostani `ProductCatalog` csak olvas). Amíg nincs, az import nem tud a Catalogon kívülről terméket létrehozni.
+- Nincs nyitott igény. Az import a Core `ImportTarget` szerződésén át ír (`Import\ProductImportTarget`); a `ProductCatalog` olvasási szerződés marad.
 
 ## Részletek és napló
 
