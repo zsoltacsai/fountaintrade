@@ -8,6 +8,11 @@ A modul átadási naplója. Újabb bejegyzés felülre. A rövid, kötelező ré
 - A motor változatlan; új: `import.suppliers` flag, az `import.available` middleware (termék-PR) és a menü `feature` listája a három flaggel. A `suppliers` célpontot a Purchasing valósítja meg (`purchasing.manage`, az Üzlet csomagtól).
 - Tesztek: `ImportSuppliersFlowTest` (13), `PermissionMatrixTest` bővítve (egyetlen flag, csomag és jogosultság a beszállító-célpontra); a segéd (`InteractsWithImports`) a célpontot paraméterként kapja.
 - Döntések: D22, D23 (`details.md`). Következő: I2, I4, I5.
+### 2026-12-06, Claude, I6: induló készlet célpont és bármely-célpont kapuzás (`feat/import-opening-stock-csv`)
+- Készült: `import.stock` feature flag a `module.json`-ban; a menüpont `feature` listája az `import.stock` flaggel bővült (a bármely-célpont kapuzást az `import.available` middleware adja, a main-ből). A célpont az Inventoryban él (`Inventory\Import\StockImportTarget`), a motor nem változott. `ImportStockFlowTest` (10 teszt) az Import tesztjei között.
+- Döntés: a célpont a saját flagjén és jogosultságán át kapuzott (`TargetAccess`); a motor-szintű 404 csak akkor jön, ha egyetlen célpont flagje sem aktív.
+- Kipróbálva/Nincs kipróbálva: lásd a központi napló bejegyzését.
+- Következő: I2 (XLSX/XLS), I3 (sablonok), I4 (termék-célpont), I5 (visszavonás).
 
 ### 2026-12-06, Claude, termék-célpont a motorra (`feat/import-products-csv`)
 - Készült: `import.available` útvonal-middleware (a célpont-flagek függetlenek), `import.products` flag, menü több flaggel; a Catalog oldalán `ProductWriter`, `ProductRules`, `ProductInputNormalizer` (az űrlap és az import közös szabálya és írási útja), `Import\ProductImportTarget`, `ProductCreated`/`ProductUpdated` `importRunId`, hu+en `import.php`, `import.products` flag az Importban. Döntések és indoklás: `details.md` (Import döntések P1-P4) és a központi napló.

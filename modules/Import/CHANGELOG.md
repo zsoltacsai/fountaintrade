@@ -15,3 +15,5 @@
 - `ft:import:prune` (naponta): lejárt forrásfájlok és 90 napnál régebbi főkönyvsorok törlése.
 - `en`/`hu` fordítások, `/app/import` felület.
 - I3: beszállító-CSV célpont (`suppliers`, a Purchasing modul valósítja meg); `import.suppliers` feature flag (alapból ki); az útvonalakat és a menüt a célpont-flagek közül bármelyik aktiválja.
+- `error_policy=require_clean`: a `require_clean_blocking_warnings` konfiguráció kódjait hordozó figyelmeztetések is tiltják az indítást (`blocking_warnings_present`).
+- I6: `import.stock` feature flag (induló készlet célpont, Inventory); a menüpont `feature` listája bővült (az útvonalakat az `import.available` kapuzza).

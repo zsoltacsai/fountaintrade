@@ -150,6 +150,7 @@ final readonly class EloquentStockLedger implements StockLedger
                 reason: $movement->reason,
                 actorId: $movement->actorId,
                 occurredAt: $occurredAt,
+                importRunId: $movement->importRunId,
             );
 
             return $entry->toData();
@@ -182,6 +183,7 @@ final readonly class EloquentStockLedger implements StockLedger
         StockMovementReason $reason,
         ?int $actorId,
         CarbonImmutable $occurredAt,
+        ?int $importRunId,
     ): void {
         DB::connection()->afterCommit(static function () use (
             $tenantId,
@@ -194,6 +196,7 @@ final readonly class EloquentStockLedger implements StockLedger
             $reason,
             $actorId,
             $occurredAt,
+            $importRunId,
         ): void {
             event(new StockChanged(
                 tenantId: $tenantId,
@@ -206,6 +209,7 @@ final readonly class EloquentStockLedger implements StockLedger
                 reason: $reason,
                 actorId: $actorId,
                 occurredAt: $occurredAt,
+                importRunId: $importRunId,
             ));
         });
     }
