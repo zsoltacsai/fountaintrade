@@ -37,7 +37,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 | D20 | `customers_customers.tax_number_key` (nullable, 32), index `(tenant_id, tax_number_key)`; bővítő migráció, `Backfill` sorfeladat és lusta, bérlőnkénti javítás (`CustomerTaxKeyRepair`) az átmeneti időszak régi kiadás által írt sorai miatt. |
 | D21 | Ügyfélkulcs: adószám, majd e-mail; az e-mail-egyezés kisbetűs, a többértelmű találat `ambiguous_match`, a két kulcs eltérő rekordra mutatása `key_conflict`. |
 | új | `import-process` limiter (60/óra/felhasználó) az ellenőrzés, próbafuttatás és folytatás hívásaira; a feltöltés, indítás és letöltés limiterei a tervben szereplő értékek (10/óra/felhasználó és 30/óra/bérlő, 10/óra, 30/óra). |
-| P | Termék-célpont (I4, a Catalog mai mezőire): flag `import.products`; jogosultság `catalog.products.manage` + `import.run`; kulcs a cikkszám (nincs normalizált kulcs-oszlop, indoklás a Catalog `details.md`-ben); csak CSV. Az útvonalak `feature:import.customers` kapuja `import.available`-re cserélve, hogy egy célpont flagje ne függjön a másiktól. |
+| P | Termék-célpont (I4; a Catalog kereskedelmi szelete után vonalkód-, ár-, ÁFA- és mértékegység-mezőkkel, ld. Catalog `details.md` K1–K8): flag `import.products`; jogosultság `catalog.products.manage` + `import.run`; kulcs a cikkszám (nincs normalizált kulcs-oszlop, indoklás a Catalog `details.md`-ben); csak CSV. Az útvonalak `feature:import.customers` kapuja `import.available`-re cserélve, hogy egy célpont flagje ne függjön a másiktól. |
 | új | A `TargetAccess` szigorú: a modul és a célmodul `Entitlements::hasModule` értéke is igaz kell legyen, csomag nélküli bérlő 403-at kap. |
 
 ## Elfogadási feltételek

@@ -4,6 +4,13 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerüljön legfelülre.
 
+### 2026-12-06, Claude, kereskedelmi mezők: vonalkód, mértékegység, ár, ÁFA (`feat/catalog-barcode-price-vat-fields`)
+- Készült: `catalog_product_barcodes` tábla és `Models\ProductBarcode`; `catalog_products` új nullable oszlopai (`unit`, `price_currency`, `sale_price_net/gross`, `purchase_price_net`, `vat_rate_code`, `OnlineSchema` INSTANT); `Services\BarcodeNormalizer`, `ProductPricing`, `ProductAttributeChecks`, `ProductIssue`, `PricingResult`, `ProductBarcodeConflict`; `Contracts\ProductUnit`; `ProductWriter`, `ProductRules`, `ProductInputNormalizer`, `ProductController`, `Products.vue` bővítve; `ProductCatalog::findByBarcode`, `ProductData` új záró mezői; `ProductImportTarget` új mezői, hibakódjai és `sku_from_barcode` opciója; hu+en `products.php`/`import.php`.
+- Döntések: `details.md` K1–K8 (külön vonalkód-tábla GTIN-kulccsal, szabad szövegű, normalizált mértékegység, legkisebb pénzegységben tárolt ár, ÁFA-kód a Core kulcsaival, tűrés `max(1 főegység, 0,5%)`, hiányzó kulcs = változatlan, közös ellenőrzés, import).
+- Kipróbálva: `ci lint`, `ci static` (PHPStan level 7 + phpat), `ci frontend`; Catalog és Import PHPUnit (új: `BarcodeNormalizerTest`, `ProductBarcodeAndPricingTest`, `ProductImportCommercialFieldsTest`, `ImportProductsCommercialFlowTest`; módosítva: `ProductImportTargetTest`, `ImportProductsFlowTest`). A pontos eredmény a központi naplóban és a PR-en.
+- Nincs kipróbálva: lásd a központi napló.
+- Következő: lásd a központi napló.
+
 ### 2026-12-06, Claude, termék-CSV import célpont (`feat/import-products-csv`)
 - Készült: `ProductWriter`, `ProductRules`, `ProductInputNormalizer` (az űrlap és az import közös szabálya és írási útja), `Import\ProductImportTarget`, `ProductCreated`/`ProductUpdated` `importRunId`, hu+en `import.php`, `import.products` flag az Importban. Döntések és indoklás: `details.md` (Import döntések P1-P4) és a központi napló.
 - Kipróbálva: `ProductImportTargetTest` és az Import termék-folyam tesztjei; lásd a központi naplót a CI-lépésekkel.
