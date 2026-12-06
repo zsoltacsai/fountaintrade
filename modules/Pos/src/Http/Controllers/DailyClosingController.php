@@ -47,7 +47,7 @@ final readonly class DailyClosingController
         /** @var array{date?: string|null, from?: string|null, to?: string|null, location_id?: int|string|null} $validated */
         $validated = $request->validated();
 
-        $today = CarbonImmutable::today();
+        $today = $this->service->today();
         $from = isset($validated['from'])
             ? CarbonImmutable::parse($validated['from'])
             : (isset($validated['date']) ? CarbonImmutable::parse($validated['date']) : $today);
@@ -108,10 +108,10 @@ final readonly class DailyClosingController
     {
         Gate::authorize('pos.closings.manage');
 
-        /** @var array{date: string, location_id?: int|string|null, note?: string|null} $validated */
+        /** @var array{date?: string|null, location_id?: int|string|null, note?: string|null} $validated */
         $validated = $request->validated();
 
-        $date = CarbonImmutable::parse($validated['date']);
+        $date = isset($validated['date']) ? CarbonImmutable::parse($validated['date']) : $this->service->today();
         $locationId = isset($validated['location_id']) ? (int) $validated['location_id'] : null;
 
         try {
@@ -184,24 +184,43 @@ final readonly class DailyClosingController
      */
     private function serializePreview(DailyClosingPreview $preview, string $locale): array
     {
-        return $this->serializeReportData(
-            currency: $preview->currencyCode,
-            salesCount: $preview->salesCount,
-            returnsCount: $preview->returnsCount,
-            salesNetTotal: $preview->salesNetTotal,
-            salesVatTotal: $preview->salesVatTotal,
-            salesGrossTotal: $preview->salesGrossTotal,
-            returnsNetTotal: $preview->returnsNetTotal,
-            returnsVatTotal: $preview->returnsVatTotal,
-            returnsGrossTotal: $preview->returnsGrossTotal,
-            netTotal: $preview->netTotal,
-            vatTotal: $preview->vatTotal,
-            grossTotal: $preview->grossTotal,
-            vatBreakdown: $preview->vatBreakdown,
-            paymentBreakdown: $preview->paymentBreakdown,
-            cashSummary: $preview->cashSummary,
-            locale: $locale,
-        );
+        return [
+            'window' => $this->serializeWindow($preview->timezone, $preview->windowStartsAt, $preview->windowEndsAt, $preview->legacyBoundary, $locale),
+            'warning' => $preview->blockedReason === null ? null : $this->closingErrorMessage($preview->blockedReason),
+            ...$this->serializeReportData(
+                currency: $preview->currencyCode,
+                salesCount: $preview->salesCount,
+                returnsCount: $preview->returnsCount,
+                salesNetTotal: $preview->salesNetTotal,
+                salesVatTotal: $preview->salesVatTotal,
+                salesGrossTotal: $preview->salesGrossTotal,
+                returnsNetTotal: $preview->returnsNetTotal,
+                returnsVatTotal: $preview->returnsVatTotal,
+                returnsGrossTotal: $preview->returnsGrossTotal,
+                netTotal: $preview->netTotal,
+                vatTotal: $preview->vatTotal,
+                grossTotal: $preview->grossTotal,
+                vatBreakdown: $preview->vatBreakdown,
+                paymentBreakdown: $preview->paymentBreakdown,
+                cashSummary: $preview->cashSummary,
+                locale: $locale,
+            ),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeWindow(string $timezone, CarbonImmutable $startsAt, CarbonImmutable $endsAt, bool $legacy, string $locale): array
+    {
+        return [
+            'timezone' => $timezone,
+            'legacy_utc_boundary' => $legacy,
+            'starts_at' => $startsAt->toIso8601String(),
+            'ends_at' => $endsAt->toIso8601String(),
+            'starts_at_formatted' => $this->intl->formatDateTime($startsAt, $locale, $timezone),
+            'ends_at_formatted' => $this->intl->formatDateTime($endsAt, $locale, $timezone),
+        ];
     }
 
     /**
@@ -220,6 +239,7 @@ final readonly class DailyClosingController
             'note' => $closing->note,
             'closed_at' => $closing->closedAt->toIso8601String(),
             'closed_at_formatted' => $this->intl->formatDateTime($closing->closedAt, $locale, $timezone),
+            'window' => $this->serializeWindow($closing->timezone, $closing->windowStartsAt, $closing->windowEndsAt, $closing->legacyBoundary, $locale),
             ...$this->serializeReportData(
                 currency: $closing->currencyCode,
                 salesCount: $closing->salesCount,
@@ -364,6 +384,8 @@ final readonly class DailyClosingController
         return match ($reason) {
             'already_closed' => __('pos::pos.errors.already_closed'),
             'unknown_location' => __('pos::pos.errors.unknown_location'),
+            'window_overlaps_existing' => __('pos::pos.errors.window_overlaps_existing'),
+            'closing_in_progress' => __('pos::pos.errors.closing_in_progress'),
             default => __('pos::pos.errors.unknown_tenant'),
         };
     }

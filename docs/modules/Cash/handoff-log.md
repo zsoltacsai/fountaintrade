@@ -4,6 +4,12 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerüljön felülre.
 
+### 2026-12-06, Claude, `CashBook::windowSummary` a POS napi zárás bérlői ablakához (`feat/pos-daily-closing-tenant-timezone`)
+- Készült: új additív `CashBook::windowSummary(startsAt, endsAt, locationId)` (félig nyitott `[startsAt, endsAt)` ablak, a határ saját időzónáját az alkalmazás időzónájára váltva kérdezi); a `rangeSummary` ezt hívja, és a napot a hívó `CarbonImmutable` időzónájában értelmezi (UTC hívónál a viselkedés nem változott).
+- Kipróbálva: a Cash PHPUnit körök és a POS napi zárási tesztek (a POS bejegyzésben részletezve).
+- Nincs kipróbálva: a Cash saját UI-ja nem változott (a „mai nap” ott még UTC).
+- Következő: a Cash felület „mai nap”-ja a bérlői időzónára (Core `TenantTimezone`).
+
 ### 2026-12-01, POS visszatérítés és napi összegzés (`recordRefund`, `dailySummary`)
 - Készült: `CashBook::recordRefund` (készpénzes visszatérítéshez `Out` mozgás, elégtelen kasszaegyenlegnél vagy zárt kasszánál `CashOperationRejected` kivétel a hívó tranzakció visszagördítéséhez), `CashBook::dailySummary` (`CashDailySummaryData`, `CashSessionSummaryData`), opcionális `reference` paraméter a `recordMovement()` híváson; `CashManagementTest` szerződéses teszt.
 - Kipróbálva: teljes helyi CI (`docker compose run --rm ci` — **1257 teszt / 6466 assertion**), `scripts/ci-compat.sh` (`8cebef0` zöld az új sémán).

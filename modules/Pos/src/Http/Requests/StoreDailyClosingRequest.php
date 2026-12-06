@@ -16,7 +16,7 @@ final class StoreDailyClosingRequest extends FormRequest
         $this->merge([
             'date' => is_string($this->input('date')) && trim((string) $this->input('date')) !== ''
                 ? trim((string) $this->input('date'))
-                : now()->toDateString(),
+                : null,
             'location_id' => $locationId === '' || $locationId === null ? null : $locationId,
             'note' => is_string($this->input('note')) && trim((string) $this->input('note')) !== ''
                 ? trim((string) $this->input('note'))
@@ -30,7 +30,7 @@ final class StoreDailyClosingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'date' => ['required', 'date_format:Y-m-d'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
             'location_id' => ['nullable', 'integer', 'min:1'],
             'note' => ['nullable', 'string', 'max:500'],
         ];

@@ -24,6 +24,11 @@ final class DailyClosingTest extends TestCase
     use InteractsWithPosTenants;
     use RefreshDatabase;
 
+    private function tenantToday(): CarbonImmutable
+    {
+        return CarbonImmutable::createFromFormat('!Y-m-d', CarbonImmutable::now('Europe/Budapest')->toDateString(), 'UTC');
+    }
+
     public function test_daily_closing_computes_vat_breakdown_payment_breakdown_and_cash_summary_with_returns(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
@@ -84,7 +89,7 @@ final class DailyClosingTest extends TestCase
             ])
             ->assertCreated();
 
-        $today = CarbonImmutable::today()->toDateString();
+        $today = $this->tenantToday()->toDateString();
 
         $closingResponse = $this->actingAs($manager)
             ->postJson(route('pos.closings.store'), [
@@ -150,7 +155,7 @@ final class DailyClosingTest extends TestCase
 
         $directory = $this->app->make(DailyClosingDirectory::class);
         $this->assertNotNull($directory->find($closingId));
-        $this->assertCount(1, $directory->between(CarbonImmutable::today(), CarbonImmutable::today()));
+        $this->assertCount(1, $directory->between($this->tenantToday(), $this->tenantToday()));
     }
 
     public function test_daily_closings_are_isolated_per_tenant_and_contract_requires_context(): void
@@ -169,7 +174,7 @@ final class DailyClosingTest extends TestCase
             ->assertCreated();
 
         $this->actingAs($managerB)
-            ->postJson(route('pos.closings.store'), ['date' => CarbonImmutable::today()->toDateString()])
+            ->postJson(route('pos.closings.store'), ['date' => $this->tenantToday()->toDateString()])
             ->assertCreated();
 
         $foreignClosingId = (int) DailyClosing::withoutTenantScope()->value('id');
@@ -199,8 +204,8 @@ final class DailyClosingTest extends TestCase
         $locationId = $this->createLocation($tenantId);
         $this->actAsTenant($tenantId);
 
-        $day1 = CarbonImmutable::today()->subDay();
-        $day2 = CarbonImmutable::today();
+        $day1 = $this->tenantToday()->subDay();
+        $day2 = $this->tenantToday();
 
         $cash = $this->app->make(CashBook::class);
         $register = $cash->createRegister($locationId, 'Main Desk', 'HUF', $manager->id);
@@ -298,7 +303,7 @@ final class DailyClosingTest extends TestCase
 
         try {
             $this->actingAs($manager)
-                ->postJson(route('pos.closings.store'), ['date' => CarbonImmutable::today()->toDateString()])
+                ->postJson(route('pos.closings.store'), ['date' => $this->tenantToday()->toDateString()])
                 ->assertUnprocessable()
                 ->assertJsonValidationErrors('date');
         } finally {

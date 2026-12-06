@@ -89,4 +89,9 @@ interface CashBook
      * @throws MissingTenantContext
      */
     public function rangeSummary(CarbonImmutable $from, CarbonImmutable $to, ?int $locationId = null): CashDailySummaryData;
+
+    /**
+     * @throws MissingTenantContext
+     */
+    public function windowSummary(CarbonImmutable $startsAt, CarbonImmutable $endsAt, ?int $locationId = null): CashDailySummaryData;
 }
