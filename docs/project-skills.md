@@ -13,6 +13,7 @@ A skill egy `SKILL.md` fájl (YAML front matter: `name`, `description`), amelyet
 | [`ft-testing`](../.ai/skills/ft-testing/SKILL.md) | tesztírás és -futtatás Dockerben, PHPUnit 12, szerződéses teszt, jelentés |
 | [`ft-handoff`](../.ai/skills/ft-handoff/SKILL.md) | munkamenet eleje és vége, átadási napló, commit, PR, `CI Gate` |
 | [`ft-feature-flags`](../.ai/skills/ft-feature-flags/SKILL.md) | új vagy félkész funkció flag mögé, flag felvétele, kapcsolása, törlése; flag és bérlői beállítás különbsége |
+| [`ft-billing`](../.ai/skills/ft-billing/SKILL.md) | a Billing modul: előfizetés-állapotgép, entitlement-szinkron, fizetési szolgáltató és webhook szabályai, teszt-mód, PCI, szeletek (B1…B12) |
 | [`ft-permissions`](../.ai/skills/ft-permissions/SKILL.md) | jogosultság, Gate/Policy, szerepkör, szinkronizálás, a `docs/permissions.md` mátrix |
 
 A szakmai skillek (`ft-money`, `ft-invoicing-provider`, `ft-nav` stb., a terv 20. pontja) az adott hullám előtt készülnek. Külső skill csak a terv 20. pontjának szabályai szerint vehető át; a „Kizárva” listán szereplők semmilyen formában nem.

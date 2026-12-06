@@ -14,6 +14,7 @@ return [
         'reports' => 'Riportok',
         'inventory' => 'Készlet',
         'import' => 'Import',
+        'billing' => 'Előfizetés',
     ],
     'labels' => [
         'core' => [
@@ -85,6 +86,11 @@ return [
             'stock' => [
                 'view' => 'Készletszintek és készletmozgások megtekintése',
                 'manage' => 'Készletmozgás és korrekció rögzítése',
+            ],
+        ],
+        'billing' => [
+            'subscription' => [
+                'view' => 'A munkaterület előfizetésének megtekintése',
             ],
         ],
         'import' => [

@@ -1,0 +1,25 @@
+{
+    "name": "billing",
+    "version": "2.0.0",
+    "description": "Tenant subscriptions to the platform: manual (comped) subscriptions that drive the Core Entitlements.",
+    "requires": {
+        "core": "^2.0"
+    },
+    "provides": [],
+    "permissions": {
+        "billing.subscription.view": {
+            "description": "View the workspace's own subscription.",
+            "roles": ["manager"]
+        }
+    },
+    "plans": [],
+    "features": {
+        "billing.subscriptions": {
+            "description": "Subscription management: platform admin pages and the workspace's own subscription page.",
+            "since": "2.0.0"
+        }
+    },
+    "providers": [
+        "FountainTrade\\Billing\\Providers\\BillingServiceProvider"
+    ]
+}

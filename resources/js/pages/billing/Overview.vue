@@ -1,0 +1,96 @@
+<script setup lang="ts">
+import { Head } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import Heading from '@/components/Heading.vue';
+import { useI18n } from '@/composables/useI18n';
+
+type SubscriptionView = {
+    status: string;
+    billing_mode: string;
+    plan_name_hu: string;
+    plan_name_en: string;
+    comped_until: string | null;
+    canceled_at: string | null;
+};
+
+const props = defineProps<{
+    subscription: SubscriptionView | null;
+}>();
+
+const { t, locale, formatDate } = useI18n();
+
+const planName = computed(() =>
+    props.subscription === null
+        ? ''
+        : locale.value === 'hu'
+          ? props.subscription.plan_name_hu
+          : props.subscription.plan_name_en,
+);
+</script>
+
+<template>
+    <Head :title="t('billing::billing.overview.title')" />
+
+    <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+        <Heading
+            :title="t('billing::billing.overview.title')"
+            :description="t('billing::billing.overview.description')"
+        />
+
+        <section
+            v-if="subscription === null"
+            class="rounded-xl border p-4 text-sm"
+            role="status"
+        >
+            <p class="font-medium">
+                {{ t('billing::billing.overview.none_title') }}
+            </p>
+            <p class="mt-1 text-muted-foreground">
+                {{ t('billing::billing.overview.none_description') }}
+            </p>
+        </section>
+
+        <section v-else class="rounded-xl border p-4">
+            <dl class="grid gap-3 text-sm sm:grid-cols-2">
+                <div>
+                    <dt class="text-muted-foreground">
+                        {{ t('billing::billing.overview.plan') }}
+                    </dt>
+                    <dd class="font-medium">{{ planName }}</dd>
+                </div>
+                <div>
+                    <dt class="text-muted-foreground">
+                        {{ t('billing::billing.overview.status') }}
+                    </dt>
+                    <dd>
+                        <span class="rounded-full border px-2 py-0.5 text-xs">
+                            {{
+                                subscription.status === 'active'
+                                    ? t('billing::billing.status.active')
+                                    : t('billing::billing.status.canceled')
+                            }}
+                        </span>
+                    </dd>
+                </div>
+                <div>
+                    <dt class="text-muted-foreground">
+                        {{ t('billing::billing.overview.mode') }}
+                    </dt>
+                    <dd>{{ t('billing::billing.mode.comped') }}</dd>
+                </div>
+                <div v-if="subscription.comped_until !== null">
+                    <dt class="text-muted-foreground">
+                        {{ t('billing::billing.overview.comped_until') }}
+                    </dt>
+                    <dd>{{ formatDate(subscription.comped_until) }}</dd>
+                </div>
+                <div v-if="subscription.canceled_at !== null">
+                    <dt class="text-muted-foreground">
+                        {{ t('billing::billing.overview.canceled_at') }}
+                    </dt>
+                    <dd>{{ formatDate(subscription.canceled_at) }}</dd>
+                </div>
+            </dl>
+        </section>
+    </div>
+</template>

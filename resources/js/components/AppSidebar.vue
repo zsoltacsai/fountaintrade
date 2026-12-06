@@ -6,6 +6,7 @@ import {
     BookOpen,
     Boxes,
     CircleHelp,
+    CreditCard,
     FileText,
     FileUp,
     FolderGit2,
@@ -129,6 +130,13 @@ const mainNavItems = computed<NavItem[]>(() => [
         permission: 'invoicing.invoices.view',
     },
     {
+        title: 'billing::billing.nav',
+        href: '/app/billing',
+        icon: CreditCard,
+        feature: 'billing.subscriptions',
+        permission: 'billing.subscription.view',
+    },
+    {
         title: 'purchasing::purchasing.nav',
         href: '/app/purchasing',
         icon: Truck,
@@ -193,6 +201,12 @@ const mainNavItems = computed<NavItem[]>(() => [
                   title: 'admin.nav.dashboard',
                   href: '/admin',
                   icon: ShieldCheck,
+              },
+              {
+                  title: 'billing::billing.admin.nav',
+                  href: '/admin/billing',
+                  icon: CreditCard,
+                  feature: 'billing.subscriptions',
               },
           ]
         : []),
