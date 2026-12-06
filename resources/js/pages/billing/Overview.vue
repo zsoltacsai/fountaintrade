@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
@@ -92,5 +92,12 @@ const planName = computed(() =>
                 </div>
             </dl>
         </section>
+
+        <Link
+            href="/app/billing/plans"
+            class="text-sm underline underline-offset-4"
+        >
+            {{ t('billing::prices.plans.nav') }}
+        </Link>
     </div>
 </template>

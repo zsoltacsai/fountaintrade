@@ -62,9 +62,17 @@ function apply(): void {
                     {{ t('billing::billing.admin.description') }}
                 </p>
             </div>
-            <Link href="/admin" class="text-sm underline underline-offset-4">
-                {{ t('admin.nav.dashboard') }}
-            </Link>
+            <div class="flex gap-4 text-sm">
+                <Link
+                    href="/admin/billing/prices"
+                    class="underline underline-offset-4"
+                >
+                    {{ t('billing::prices.admin.nav') }}
+                </Link>
+                <Link href="/admin" class="underline underline-offset-4">
+                    {{ t('admin.nav.dashboard') }}
+                </Link>
+            </div>
         </div>
 
         <form class="flex flex-wrap gap-2" @submit.prevent="apply">

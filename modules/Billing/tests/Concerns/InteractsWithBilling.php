@@ -9,6 +9,7 @@ use FountainTrade\Billing\Contracts\SubscriptionAdministration;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
 trait InteractsWithBilling
@@ -18,13 +19,18 @@ trait InteractsWithBilling
         $this->enableFeature('billing.subscriptions');
     }
 
-    protected function createTenant(string $name = 'Billing Store'): int
+    protected function seedPrices(): void
+    {
+        Artisan::call('ft:billing:prices:seed');
+    }
+
+    protected function createTenant(string $name = 'Billing Store', string $currency = 'HUF'): int
     {
         return (int) DB::table('tenants')->insertGetId([
             'name' => $name,
             'slug' => 'billing-store-'.bin2hex(random_bytes(4)),
             'country_code' => 'HU',
-            'currency_code' => 'HUF',
+            'currency_code' => $currency,
             'status' => 'active',
             'created_at' => now(),
             'updated_at' => now(),
@@ -34,9 +40,9 @@ trait InteractsWithBilling
     /**
      * @return array{0: int, 1: User}
      */
-    protected function tenantWithMember(SystemRole $role = SystemRole::Owner, string $name = 'Billing Store'): array
+    protected function tenantWithMember(SystemRole $role = SystemRole::Owner, string $name = 'Billing Store', string $currency = 'HUF'): array
     {
-        $tenantId = $this->createTenant($name);
+        $tenantId = $this->createTenant($name, $currency);
         $user = $role === SystemRole::Owner
             ? User::factory()->withTwoFactor()->create()
             : User::factory()->create();
