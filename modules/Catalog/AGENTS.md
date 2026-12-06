@@ -9,7 +9,7 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 
 ## Cél
 
-A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alapanyag, félkész, késztermék), termékváltozatok, kategóriák, később márkák, kép, leírás, ártörténet és ár-validáció, valamint a vonalkód és a címkenyomtatás (Labels almodul). Az import (CSV, XLS, XLSX, importprofilok) külön Import modul, amely erre épül.
+A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alapanyag, félkész, késztermék), termékváltozatok, kategóriák, vonalkódok, mértékegység, eladási és beszerzési ár, ÁFA-kulcs; később márkák, kép, ártörténet és a címkenyomtatás (Labels almodul). Az import (CSV, XLS, XLSX, importprofilok) külön Import modul, amely erre épül.
 
 ## Szerződés-igények
 

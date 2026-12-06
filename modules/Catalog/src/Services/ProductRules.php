@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Catalog\Services;
 
 use FountainTrade\Catalog\Contracts\ProductType;
+use FountainTrade\Catalog\Contracts\ProductUnit;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
@@ -37,6 +38,14 @@ final readonly class ProductRules
             ],
             'description' => ['nullable', 'string', 'max:5000'],
             'active' => ['sometimes', 'boolean'],
+            'unit' => ['sometimes', 'nullable', 'string', 'max:'.ProductUnit::MAX_LENGTH],
+            'barcode' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'secondary_barcodes' => ['sometimes', 'nullable', 'array', 'max:20'],
+            'secondary_barcodes.*' => ['string', 'max:64'],
+            'sale_price_net' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'sale_price_gross' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'purchase_price_net' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'vat_rate_code' => ['sometimes', 'nullable', 'string', 'max:32'],
         ];
     }
 }

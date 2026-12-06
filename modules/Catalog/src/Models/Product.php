@@ -6,8 +6,11 @@ namespace FountainTrade\Catalog\Models;
 
 use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\Catalog\Contracts\ProductType;
+use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+use FountainTrade\Core\Contracts\Vat\VatRateData;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,13 +25,20 @@ use Illuminate\Support\Carbon;
  * @property string|null $description
  * @property bool $active
  * @property int|null $category_id
+ * @property string|null $unit
+ * @property string|null $price_currency
+ * @property int|null $sale_price_net
+ * @property int|null $sale_price_gross
+ * @property int|null $purchase_price_net
+ * @property string|null $vat_rate_code
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read int $variants_count
  * @property-read ProductCategory|null $category
  * @property-read HasMany<ProductVariant, $this> $variants
+ * @property-read Collection<int, ProductBarcode> $barcodes
  */
-#[Fillable(['sku', 'name', 'type', 'description', 'active', 'category_id'])]
+#[Fillable(['sku', 'name', 'type', 'description', 'active', 'category_id', 'unit', 'price_currency', 'sale_price_net', 'sale_price_gross', 'purchase_price_net', 'vat_rate_code'])]
 final class Product extends Model
 {
     use BelongsToTenant;
@@ -54,10 +64,13 @@ final class Product extends Model
         return [
             'type' => ProductType::class,
             'active' => 'boolean',
+            'sale_price_net' => 'integer',
+            'sale_price_gross' => 'integer',
+            'purchase_price_net' => 'integer',
         ];
     }
 
-    public function toData(): ProductData
+    public function toData(?VatRateData $rate = null): ProductData
     {
         return new ProductData(
             id: $this->id,
@@ -68,7 +81,48 @@ final class Product extends Model
             description: $this->description,
             active: $this->active,
             categoryId: $this->category_id,
+            unit: $this->unit,
+            primaryBarcode: $this->primaryBarcode(),
+            secondaryBarcodes: $this->secondaryBarcodes(),
+            salePriceNet: $this->money($this->sale_price_net),
+            salePriceGross: $this->money($this->sale_price_gross),
+            purchasePriceNet: $this->money($this->purchase_price_net),
+            vatRateCode: $this->vat_rate_code,
+            vatRateBasisPoints: $rate?->rateBasisPoints,
+            vatTreatment: $rate?->treatment,
         );
+    }
+
+    public function primaryBarcode(): ?string
+    {
+        return $this->barcodes->firstWhere('is_primary', true)?->barcode;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function secondaryBarcodes(): array
+    {
+        $barcodes = [];
+
+        foreach ($this->barcodes->where('is_primary', false)->sortBy('id') as $barcode) {
+            $barcodes[] = $barcode->barcode;
+        }
+
+        return $barcodes;
+    }
+
+    /**
+     * @return HasMany<ProductBarcode, $this>
+     */
+    public function barcodes(): HasMany
+    {
+        return $this->hasMany(ProductBarcode::class, 'product_id');
+    }
+
+    private function money(?int $minor): ?Money
+    {
+        return $minor === null || $this->price_currency === null ? null : Money::ofMinor($minor, $this->price_currency);
     }
 
     /**

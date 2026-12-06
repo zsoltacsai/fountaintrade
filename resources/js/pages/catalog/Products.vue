@@ -31,7 +31,20 @@ type ProductItem = {
     description: string | null;
     active: boolean;
     variants_count: number;
+    unit: string | null;
+    barcode: string | null;
+    secondary_barcodes: string[];
+    sale_price_net: string | null;
+    sale_price_gross: string | null;
+    purchase_price_net: string | null;
+    price_currency: string | null;
+    vat_rate_code: string | null;
     updated_at: string | null;
+};
+
+type SelectOption = {
+    value: string;
+    label: string;
 };
 
 type ProductCategoryOption = {
@@ -43,6 +56,9 @@ const props = defineProps<{
     products: ProductItem[];
     types: ProductTypeOption[];
     categories: ProductCategoryOption[];
+    units: SelectOption[];
+    vatRates: SelectOption[];
+    currency: string;
     canManage: boolean;
 }>();
 
@@ -57,6 +73,13 @@ const createForm = useForm({
     category_id: null as number | null,
     description: '',
     active: true,
+    unit: '',
+    barcode: '',
+    secondary_barcodes: '',
+    sale_price_net: '',
+    sale_price_gross: '',
+    purchase_price_net: '',
+    vat_rate_code: '',
 });
 
 const editForm = useForm({
@@ -66,13 +89,31 @@ const editForm = useForm({
     category_id: null as number | null,
     description: '',
     active: true,
+    unit: '',
+    barcode: '',
+    secondary_barcodes: '',
+    sale_price_net: '',
+    sale_price_gross: '',
+    purchase_price_net: '',
+    vat_rate_code: '',
 });
 
 const submitCreate = (): void => {
     createForm.post(storeProduct.url(), {
         preserveScroll: true,
         onSuccess: () => {
-            createForm.reset('sku', 'name', 'description');
+            createForm.reset(
+                'sku',
+                'name',
+                'description',
+                'unit',
+                'barcode',
+                'secondary_barcodes',
+                'sale_price_net',
+                'sale_price_gross',
+                'purchase_price_net',
+                'vat_rate_code',
+            );
             createForm.category_id = null;
         },
     });
@@ -87,6 +128,13 @@ const startEdit = (product: ProductItem): void => {
     editForm.category_id = product.category_id;
     editForm.description = product.description ?? '';
     editForm.active = product.active;
+    editForm.unit = product.unit ?? '';
+    editForm.barcode = product.barcode ?? '';
+    editForm.secondary_barcodes = product.secondary_barcodes.join(', ');
+    editForm.sale_price_net = product.sale_price_net ?? '';
+    editForm.sale_price_gross = product.sale_price_gross ?? '';
+    editForm.purchase_price_net = product.purchase_price_net ?? '';
+    editForm.vat_rate_code = product.vat_rate_code ?? '';
 };
 
 const cancelEdit = (): void => {
@@ -220,6 +268,121 @@ const removeProduct = (product: ProductItem): void => {
                 <InputError :message="createForm.errors.category_id" />
             </div>
 
+            <div class="grid gap-2">
+                <Label for="product-barcode">{{
+                    t('catalog::products.form.barcode')
+                }}</Label>
+                <Input
+                    id="product-barcode"
+                    v-model="createForm.barcode"
+                    inputmode="numeric"
+                    :placeholder="
+                        t('catalog::products.form.barcode_placeholder')
+                    "
+                />
+                <InputError :message="createForm.errors.barcode" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="product-secondary-barcodes">{{
+                    t('catalog::products.form.secondary_barcodes')
+                }}</Label>
+                <Input
+                    id="product-secondary-barcodes"
+                    v-model="createForm.secondary_barcodes"
+                    :placeholder="
+                        t(
+                            'catalog::products.form.secondary_barcodes_placeholder',
+                        )
+                    "
+                />
+                <InputError :message="createForm.errors.secondary_barcodes" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="product-unit">{{
+                    t('catalog::products.form.unit')
+                }}</Label>
+                <Input
+                    id="product-unit"
+                    v-model="createForm.unit"
+                    list="product-unit-options"
+                    :placeholder="t('catalog::products.form.unit_placeholder')"
+                />
+                <datalist id="product-unit-options">
+                    <option
+                        v-for="unit in units"
+                        :key="unit.value"
+                        :value="unit.value"
+                    >
+                        {{ unit.label }}
+                    </option>
+                </datalist>
+                <InputError :message="createForm.errors.unit" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="product-vat-rate">{{
+                    t('catalog::products.form.vat_rate')
+                }}</Label>
+                <select
+                    id="product-vat-rate"
+                    v-model="createForm.vat_rate_code"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                    <option value="">
+                        {{ t('catalog::products.form.vat_rate_none') }}
+                    </option>
+                    <option
+                        v-for="rate in vatRates"
+                        :key="rate.value"
+                        :value="rate.value"
+                    >
+                        {{ rate.label }}
+                    </option>
+                </select>
+                <InputError :message="createForm.errors.vat_rate_code" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="product-sale-net">{{
+                    t('catalog::products.form.sale_price_net')
+                }}</Label>
+                <Input
+                    id="product-sale-net"
+                    v-model="createForm.sale_price_net"
+                    inputmode="decimal"
+                />
+                <InputError :message="createForm.errors.sale_price_net" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="product-sale-gross">{{
+                    t('catalog::products.form.sale_price_gross')
+                }}</Label>
+                <Input
+                    id="product-sale-gross"
+                    v-model="createForm.sale_price_gross"
+                    inputmode="decimal"
+                />
+                <InputError :message="createForm.errors.sale_price_gross" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="product-purchase-net">{{
+                    t('catalog::products.form.purchase_price_net')
+                }}</Label>
+                <Input
+                    id="product-purchase-net"
+                    v-model="createForm.purchase_price_net"
+                    inputmode="decimal"
+                />
+                <InputError :message="createForm.errors.purchase_price_net" />
+                <p class="text-xs text-muted-foreground">
+                    {{ t('catalog::products.form.price_help', { currency }) }}
+                </p>
+            </div>
+
             <div class="grid gap-1">
                 <label class="flex items-center gap-2 text-sm">
                     <input
@@ -321,6 +484,121 @@ const removeProduct = (product: ProductItem): void => {
                 <InputError :message="editForm.errors.category_id" />
             </div>
 
+            <div class="grid gap-2">
+                <Label for="edit-product-barcode">{{
+                    t('catalog::products.form.barcode')
+                }}</Label>
+                <Input
+                    id="edit-product-barcode"
+                    v-model="editForm.barcode"
+                    inputmode="numeric"
+                    :placeholder="
+                        t('catalog::products.form.barcode_placeholder')
+                    "
+                />
+                <InputError :message="editForm.errors.barcode" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="edit-product-secondary-barcodes">{{
+                    t('catalog::products.form.secondary_barcodes')
+                }}</Label>
+                <Input
+                    id="edit-product-secondary-barcodes"
+                    v-model="editForm.secondary_barcodes"
+                    :placeholder="
+                        t(
+                            'catalog::products.form.secondary_barcodes_placeholder',
+                        )
+                    "
+                />
+                <InputError :message="editForm.errors.secondary_barcodes" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="edit-product-unit">{{
+                    t('catalog::products.form.unit')
+                }}</Label>
+                <Input
+                    id="edit-product-unit"
+                    v-model="editForm.unit"
+                    list="edit-product-unit-options"
+                    :placeholder="t('catalog::products.form.unit_placeholder')"
+                />
+                <datalist id="edit-product-unit-options">
+                    <option
+                        v-for="unit in units"
+                        :key="unit.value"
+                        :value="unit.value"
+                    >
+                        {{ unit.label }}
+                    </option>
+                </datalist>
+                <InputError :message="editForm.errors.unit" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="edit-product-vat-rate">{{
+                    t('catalog::products.form.vat_rate')
+                }}</Label>
+                <select
+                    id="edit-product-vat-rate"
+                    v-model="editForm.vat_rate_code"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                    <option value="">
+                        {{ t('catalog::products.form.vat_rate_none') }}
+                    </option>
+                    <option
+                        v-for="rate in vatRates"
+                        :key="rate.value"
+                        :value="rate.value"
+                    >
+                        {{ rate.label }}
+                    </option>
+                </select>
+                <InputError :message="editForm.errors.vat_rate_code" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="edit-product-sale-net">{{
+                    t('catalog::products.form.sale_price_net')
+                }}</Label>
+                <Input
+                    id="edit-product-sale-net"
+                    v-model="editForm.sale_price_net"
+                    inputmode="decimal"
+                />
+                <InputError :message="editForm.errors.sale_price_net" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="edit-product-sale-gross">{{
+                    t('catalog::products.form.sale_price_gross')
+                }}</Label>
+                <Input
+                    id="edit-product-sale-gross"
+                    v-model="editForm.sale_price_gross"
+                    inputmode="decimal"
+                />
+                <InputError :message="editForm.errors.sale_price_gross" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="edit-product-purchase-net">{{
+                    t('catalog::products.form.purchase_price_net')
+                }}</Label>
+                <Input
+                    id="edit-product-purchase-net"
+                    v-model="editForm.purchase_price_net"
+                    inputmode="decimal"
+                />
+                <InputError :message="editForm.errors.purchase_price_net" />
+                <p class="text-xs text-muted-foreground">
+                    {{ t('catalog::products.form.price_help', { currency }) }}
+                </p>
+            </div>
+
             <label class="flex items-center gap-2 text-sm">
                 <input
                     v-model="editForm.active"
@@ -362,6 +640,9 @@ const removeProduct = (product: ProductItem): void => {
                         <th class="p-3 font-medium">
                             {{ t('catalog::products.categories.title') }}
                         </th>
+                        <th class="p-3 text-right font-medium">
+                            {{ t('catalog::products.form.sale_price_gross') }}
+                        </th>
                         <th class="p-3 text-right font-medium"></th>
                     </tr>
                 </thead>
@@ -371,7 +652,15 @@ const removeProduct = (product: ProductItem): void => {
                         :key="product.id"
                         class="border-t border-border"
                     >
-                        <td class="p-3 font-mono text-xs">{{ product.sku }}</td>
+                        <td class="p-3 font-mono text-xs">
+                            <div>{{ product.sku }}</div>
+                            <div
+                                v-if="product.barcode"
+                                class="text-muted-foreground"
+                            >
+                                {{ product.barcode }}
+                            </div>
+                        </td>
                         <td class="p-3">
                             <div class="font-medium">{{ product.name }}</div>
                             <div
@@ -399,6 +688,18 @@ const removeProduct = (product: ProductItem): void => {
                                 product.category_name ??
                                 t('catalog::products.categories.uncategorized')
                             }}
+                        </td>
+                        <td class="p-3 text-right tabular-nums">
+                            <template v-if="product.sale_price_gross !== null">
+                                {{ product.sale_price_gross }}
+                                {{ product.price_currency }}
+                                <span
+                                    v-if="product.unit"
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    / {{ product.unit }}
+                                </span>
+                            </template>
                         </td>
                         <td class="p-3 text-right">
                             <div class="flex justify-end gap-2">
@@ -433,7 +734,7 @@ const removeProduct = (product: ProductItem): void => {
                     </tr>
                     <tr v-if="products.length === 0">
                         <td
-                            colspan="5"
+                            colspan="6"
                             class="p-6 text-center text-muted-foreground"
                         >
                             {{ t('catalog::products.empty') }}

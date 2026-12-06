@@ -2,6 +2,10 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- Kereskedelmi mezők (additív, nullable): több vonalkód termékenként (`catalog_product_barcodes`, elsődleges + másodlagos, bérlőn belül egyedi GTIN-normalizált kulcs, ellenőrző számjegy figyelmeztetésként), mértékegység (`ProductUnit` alapértékek), nettó és bruttó eladási ár, beszerzési ár (a pénznem legkisebb egységében), ÁFA-kulcs (`vat_rate_code`, a Core `VatRateResolver` kulcsai); nettó–bruttó konzisztencia-ellenőrzés tűréssel.
+- Szerződés (additív): `ProductCatalog::findByBarcode`, a `ProductData` új, alapértékes záró mezői (`unit`, `primaryBarcode`, `secondaryBarcodes`, `salePriceNet`, `salePriceGross`, `purchasePriceNet`, `vatRateCode`, `vatRateBasisPoints`, `vatTreatment`).
+- Termékűrlap és JSON API: új mezők, hiányzó kulcs = változatlan; hu+en szövegek.
+- Termék-CSV import: új mezők (`barcode`, `secondary_barcodes`, `unit`, `sale_price_net`, `sale_price_gross`, `purchase_price_net`, `vat_rate`), sorhibák (`invalid_barcode`, `duplicate_barcode`, `duplicate_barcode_in_file`, `negative_price`, `invalid_price`, `unknown_vat_rate`, `price_vat_mismatch`), `barcode_checksum` figyelmeztetés, `sku_from_barcode` opció.
 - Termék-CSV import célpont (`ProductImportTarget`, `import.products` flag, `catalog.products.manage` jogosultság): cikkszám szerinti upsert, kategória név szerint, terméktípus-opció, `products` csomagkorlát, próbafuttatás.
 - `Services\ProductWriter`, `ProductRules`, `ProductInputNormalizer`: a termékűrlap és az import közös írási útja és szabálya; az események a commit után mennek ki.
 - `ProductCreated` és `ProductUpdated` opcionális `importRunId` paramétert kap (audit: `import_run_id`).
