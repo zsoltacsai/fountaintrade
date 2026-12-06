@@ -61,7 +61,9 @@ function description(item: CatalogItem): string {
 }
 
 function price(item: CatalogItem): string {
-    return formatCurrency(cycle.value === 'monthly' ? item.monthly : item.yearly);
+    return formatCurrency(
+        cycle.value === 'monthly' ? item.monthly : item.yearly,
+    );
 }
 
 const suffix = computed(() =>
@@ -159,7 +161,9 @@ watch([plan, cycle, selectedAddons], refresh, { immediate: true, deep: true });
                         :value="item.slug"
                         class="sr-only"
                     />
-                    <span class="text-base font-semibold">{{ name(item) }}</span>
+                    <span class="text-base font-semibold">{{
+                        name(item)
+                    }}</span>
                     <span class="text-muted-foreground">
                         {{ description(item) }}
                     </span>
@@ -181,7 +185,11 @@ watch([plan, cycle, selectedAddons], refresh, { immediate: true, deep: true });
                     :key="item.slug"
                     class="flex items-center gap-2"
                 >
-                    <input v-model="selectedAddons" type="checkbox" :value="item.slug" />
+                    <input
+                        v-model="selectedAddons"
+                        type="checkbox"
+                        :value="item.slug"
+                    />
                     <span>{{ name(item) }}</span>
                     <span class="text-muted-foreground">
                         + {{ price(item) }} {{ suffix }}
@@ -189,7 +197,11 @@ watch([plan, cycle, selectedAddons], refresh, { immediate: true, deep: true });
                 </label>
             </fieldset>
 
-            <section class="rounded-xl border p-4" role="status" aria-live="polite">
+            <section
+                class="rounded-xl border p-4"
+                role="status"
+                aria-live="polite"
+            >
                 <p class="text-sm text-muted-foreground">
                     {{ t('billing::prices.plans.total') }}
                 </p>

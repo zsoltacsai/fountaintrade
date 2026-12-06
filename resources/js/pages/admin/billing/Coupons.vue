@@ -30,7 +30,10 @@ const friendForm = useForm({
 
 const issueForm = useForm({
     name: '',
-    plan: props.plans.find((plan) => plan.slug === 'friend')?.slug ?? props.plans[0]?.slug ?? '',
+    plan:
+        props.plans.find((plan) => plan.slug === 'friend')?.slug ??
+        props.plans[0]?.slug ??
+        '',
     months: null as number | null,
     expires_at: '',
     issued_to: '',
@@ -79,7 +82,10 @@ function issue(): void {
                     {{ t('billing::coupons.admin.description') }}
                 </p>
             </div>
-            <Link href="/admin/billing" class="text-sm underline underline-offset-4">
+            <Link
+                href="/admin/billing"
+                class="text-sm underline underline-offset-4"
+            >
                 {{ t('billing::coupons.admin.back') }}
             </Link>
         </div>
@@ -94,7 +100,10 @@ function issue(): void {
                         {{ t('billing::coupons.admin.friend.description') }}
                     </p>
                 </div>
-                <span class="rounded-full border px-3 py-1 text-sm" role="status">
+                <span
+                    class="rounded-full border px-3 py-1 text-sm"
+                    role="status"
+                >
                     {{
                         friend_registration_enabled
                             ? t('billing::coupons.admin.friend.on')
@@ -102,11 +111,22 @@ function issue(): void {
                     }}
                 </span>
             </div>
-            <form class="flex flex-wrap items-end gap-2" @submit.prevent="toggleFriend">
+            <form
+                class="flex flex-wrap items-end gap-2"
+                @submit.prevent="toggleFriend"
+            >
                 <label class="flex min-w-64 flex-1 flex-col gap-1 text-sm">
                     <span>{{ t('billing::billing.admin.reason') }}</span>
-                    <input v-model="friendForm.reason" type="text" class="h-10 rounded-lg border px-3" />
-                    <span v-if="friendForm.errors.reason" class="text-xs text-destructive" role="alert">
+                    <input
+                        v-model="friendForm.reason"
+                        type="text"
+                        class="h-10 rounded-lg border px-3"
+                    />
+                    <span
+                        v-if="friendForm.errors.reason"
+                        class="text-xs text-destructive"
+                        role="alert"
+                    >
                         {{ friendForm.errors.reason }}
                     </span>
                 </label>
@@ -128,16 +148,32 @@ function issue(): void {
             <table class="w-full text-sm">
                 <thead class="bg-muted/50 text-left">
                     <tr>
-                        <th class="px-4 py-2 font-medium">{{ t('billing::coupons.admin.columns.name') }}</th>
-                        <th class="px-4 py-2 font-medium">{{ t('billing::coupons.admin.columns.plan') }}</th>
-                        <th class="px-4 py-2 font-medium">{{ t('billing::coupons.admin.columns.issued_to') }}</th>
-                        <th class="px-4 py-2 font-medium">{{ t('billing::coupons.admin.columns.codes') }}</th>
-                        <th class="px-4 py-2 font-medium">{{ t('billing::coupons.admin.columns.expires') }}</th>
-                        <th class="px-4 py-2 font-medium">{{ t('billing::coupons.admin.columns.status') }}</th>
+                        <th class="px-4 py-2 font-medium">
+                            {{ t('billing::coupons.admin.columns.name') }}
+                        </th>
+                        <th class="px-4 py-2 font-medium">
+                            {{ t('billing::coupons.admin.columns.plan') }}
+                        </th>
+                        <th class="px-4 py-2 font-medium">
+                            {{ t('billing::coupons.admin.columns.issued_to') }}
+                        </th>
+                        <th class="px-4 py-2 font-medium">
+                            {{ t('billing::coupons.admin.columns.codes') }}
+                        </th>
+                        <th class="px-4 py-2 font-medium">
+                            {{ t('billing::coupons.admin.columns.expires') }}
+                        </th>
+                        <th class="px-4 py-2 font-medium">
+                            {{ t('billing::coupons.admin.columns.status') }}
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="coupon in coupons" :key="coupon.id" class="border-t">
+                    <tr
+                        v-for="coupon in coupons"
+                        :key="coupon.id"
+                        class="border-t"
+                    >
                         <td class="px-4 py-2">
                             <Link
                                 :href="`/admin/billing/coupons/${coupon.id}`"
@@ -147,23 +183,41 @@ function issue(): void {
                             </Link>
                         </td>
                         <td class="px-4 py-2">{{ coupon.plan ?? '—' }}</td>
-                        <td class="px-4 py-2 text-muted-foreground">{{ coupon.issued_to ?? '—' }}</td>
-                        <td class="px-4 py-2">{{ coupon.codes_redeemed }} / {{ coupon.codes_total }}</td>
                         <td class="px-4 py-2 text-muted-foreground">
-                            {{ coupon.expires_at ? formatDate(coupon.expires_at) : '—' }}
+                            {{ coupon.issued_to ?? '—' }}
                         </td>
                         <td class="px-4 py-2">
-                            <span class="rounded-full border px-2 py-0.5 text-xs">
+                            {{ coupon.codes_redeemed }} /
+                            {{ coupon.codes_total }}
+                        </td>
+                        <td class="px-4 py-2 text-muted-foreground">
+                            {{
+                                coupon.expires_at
+                                    ? formatDate(coupon.expires_at)
+                                    : '—'
+                            }}
+                        </td>
+                        <td class="px-4 py-2">
+                            <span
+                                class="rounded-full border px-2 py-0.5 text-xs"
+                            >
                                 {{
                                     coupon.is_active
-                                        ? t('billing::coupons.admin.status.active')
-                                        : t('billing::coupons.admin.status.inactive')
+                                        ? t(
+                                              'billing::coupons.admin.status.active',
+                                          )
+                                        : t(
+                                              'billing::coupons.admin.status.inactive',
+                                          )
                                 }}
                             </span>
                         </td>
                     </tr>
                     <tr v-if="coupons.length === 0">
-                        <td colspan="6" class="px-4 py-6 text-center text-muted-foreground">
+                        <td
+                            colspan="6"
+                            class="px-4 py-6 text-center text-muted-foreground"
+                        >
                             {{ t('billing::coupons.admin.show.empty') }}
                         </td>
                     </tr>
@@ -171,49 +225,123 @@ function issue(): void {
             </table>
         </div>
 
-        <form class="grid gap-3 rounded-xl border p-4 sm:grid-cols-2" @submit.prevent="issue">
+        <form
+            class="grid gap-3 rounded-xl border p-4 sm:grid-cols-2"
+            @submit.prevent="issue"
+        >
             <h2 class="text-lg font-medium sm:col-span-2">
                 {{ t('billing::coupons.admin.new.title') }}
             </h2>
             <label class="flex flex-col gap-1 text-sm">
                 <span>{{ t('billing::coupons.admin.new.name') }}</span>
-                <input v-model="issueForm.name" type="text" class="h-10 rounded-lg border px-3" />
-                <span v-if="issueForm.errors.name" class="text-xs text-destructive" role="alert">{{ issueForm.errors.name }}</span>
+                <input
+                    v-model="issueForm.name"
+                    type="text"
+                    class="h-10 rounded-lg border px-3"
+                />
+                <span
+                    v-if="issueForm.errors.name"
+                    class="text-xs text-destructive"
+                    role="alert"
+                    >{{ issueForm.errors.name }}</span
+                >
             </label>
             <label class="flex flex-col gap-1 text-sm">
                 <span>{{ t('billing::coupons.admin.new.plan') }}</span>
-                <select v-model="issueForm.plan" class="h-10 rounded-lg border px-3">
-                    <option v-for="plan in plans" :key="plan.slug" :value="plan.slug">{{ plan.name }}</option>
+                <select
+                    v-model="issueForm.plan"
+                    class="h-10 rounded-lg border px-3"
+                >
+                    <option
+                        v-for="plan in plans"
+                        :key="plan.slug"
+                        :value="plan.slug"
+                    >
+                        {{ plan.name }}
+                    </option>
                 </select>
-                <span v-if="issueForm.errors.plan" class="text-xs text-destructive" role="alert">{{ issueForm.errors.plan }}</span>
+                <span
+                    v-if="issueForm.errors.plan"
+                    class="text-xs text-destructive"
+                    role="alert"
+                    >{{ issueForm.errors.plan }}</span
+                >
             </label>
             <label class="flex flex-col gap-1 text-sm">
                 <span>{{ t('billing::coupons.admin.new.months') }}</span>
-                <input v-model.number="issueForm.months" type="number" min="1" max="120" class="h-10 rounded-lg border px-3" />
-                <span v-if="issueForm.errors.months" class="text-xs text-destructive" role="alert">{{ issueForm.errors.months }}</span>
+                <input
+                    v-model.number="issueForm.months"
+                    type="number"
+                    min="1"
+                    max="120"
+                    class="h-10 rounded-lg border px-3"
+                />
+                <span
+                    v-if="issueForm.errors.months"
+                    class="text-xs text-destructive"
+                    role="alert"
+                    >{{ issueForm.errors.months }}</span
+                >
             </label>
             <label class="flex flex-col gap-1 text-sm">
                 <span>{{ t('billing::coupons.admin.new.expires_at') }}</span>
-                <input v-model="issueForm.expires_at" type="date" class="h-10 rounded-lg border px-3" />
-                <span v-if="issueForm.errors.expires_at" class="text-xs text-destructive" role="alert">{{ issueForm.errors.expires_at }}</span>
+                <input
+                    v-model="issueForm.expires_at"
+                    type="date"
+                    class="h-10 rounded-lg border px-3"
+                />
+                <span
+                    v-if="issueForm.errors.expires_at"
+                    class="text-xs text-destructive"
+                    role="alert"
+                    >{{ issueForm.errors.expires_at }}</span
+                >
             </label>
             <label class="flex flex-col gap-1 text-sm">
                 <span>{{ t('billing::coupons.admin.new.issued_to') }}</span>
-                <input v-model="issueForm.issued_to" type="text" class="h-10 rounded-lg border px-3" />
+                <input
+                    v-model="issueForm.issued_to"
+                    type="text"
+                    class="h-10 rounded-lg border px-3"
+                />
             </label>
             <label class="flex flex-col gap-1 text-sm">
                 <span>{{ t('billing::coupons.admin.new.countries') }}</span>
-                <input v-model="issueForm.countries_text" type="text" class="h-10 rounded-lg border px-3" />
+                <input
+                    v-model="issueForm.countries_text"
+                    type="text"
+                    class="h-10 rounded-lg border px-3"
+                />
             </label>
             <label class="flex flex-col gap-1 text-sm">
                 <span>{{ t('billing::coupons.admin.new.count') }}</span>
-                <input v-model.number="issueForm.count" type="number" min="1" max="200" class="h-10 rounded-lg border px-3" />
-                <span v-if="issueForm.errors.count" class="text-xs text-destructive" role="alert">{{ issueForm.errors.count }}</span>
+                <input
+                    v-model.number="issueForm.count"
+                    type="number"
+                    min="1"
+                    max="200"
+                    class="h-10 rounded-lg border px-3"
+                />
+                <span
+                    v-if="issueForm.errors.count"
+                    class="text-xs text-destructive"
+                    role="alert"
+                    >{{ issueForm.errors.count }}</span
+                >
             </label>
             <label class="flex flex-col gap-1 text-sm">
                 <span>{{ t('billing::coupons.admin.new.reason') }}</span>
-                <input v-model="issueForm.reason" type="text" class="h-10 rounded-lg border px-3" />
-                <span v-if="issueForm.errors.reason" class="text-xs text-destructive" role="alert">{{ issueForm.errors.reason }}</span>
+                <input
+                    v-model="issueForm.reason"
+                    type="text"
+                    class="h-10 rounded-lg border px-3"
+                />
+                <span
+                    v-if="issueForm.errors.reason"
+                    class="text-xs text-destructive"
+                    role="alert"
+                    >{{ issueForm.errors.reason }}</span
+                >
             </label>
             <div class="sm:col-span-2">
                 <button

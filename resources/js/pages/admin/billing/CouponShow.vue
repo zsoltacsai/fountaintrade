@@ -38,10 +38,13 @@ const csvHref = computed(() =>
 );
 
 function deactivate(): void {
-    deactivateForm.post(`/admin/billing/coupons/${props.coupon.id}/deactivate`, {
-        preserveScroll: true,
-        onSuccess: () => deactivateForm.reset(),
-    });
+    deactivateForm.post(
+        `/admin/billing/coupons/${props.coupon.id}/deactivate`,
+        {
+            preserveScroll: true,
+            onSuccess: () => deactivateForm.reset(),
+        },
+    );
 }
 
 function revoke(code: CodeRow): void {
@@ -58,24 +61,39 @@ function revoke(code: CodeRow): void {
     <div class="flex flex-col gap-6 p-6">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight">{{ coupon.name }}</h1>
+                <h1 class="text-2xl font-semibold tracking-tight">
+                    {{ coupon.name }}
+                </h1>
                 <p class="mt-1 text-sm text-muted-foreground">
                     {{ coupon.plan }} ·
                     {{
                         coupon.months === null
                             ? t('billing::coupons.admin.show.unlimited')
-                            : t('billing::coupons.admin.show.months', { months: coupon.months })
+                            : t('billing::coupons.admin.show.months', {
+                                  months: coupon.months,
+                              })
                     }}
-                    <span v-if="coupon.issued_to"> · {{ coupon.issued_to }}</span>
+                    <span v-if="coupon.issued_to">
+                        · {{ coupon.issued_to }}</span
+                    >
                 </p>
             </div>
-            <Link href="/admin/billing/coupons" class="text-sm underline underline-offset-4">
+            <Link
+                href="/admin/billing/coupons"
+                class="text-sm underline underline-offset-4"
+            >
                 {{ t('billing::coupons.admin.title') }}
             </Link>
         </div>
 
-        <section v-if="new_codes" class="rounded-xl border border-amber-500 p-4" role="status">
-            <h2 class="font-medium">{{ t('billing::coupons.admin.created.title') }}</h2>
+        <section
+            v-if="new_codes"
+            class="rounded-xl border border-amber-500 p-4"
+            role="status"
+        >
+            <h2 class="font-medium">
+                {{ t('billing::coupons.admin.created.title') }}
+            </h2>
             <p class="mt-1 text-sm text-muted-foreground">
                 {{ t('billing::coupons.admin.created.warning') }}
             </p>
@@ -98,22 +116,44 @@ function revoke(code: CodeRow): void {
         >
             <label class="flex min-w-64 flex-1 flex-col gap-1 text-sm">
                 <span>{{ t('billing::coupons.admin.show.reason') }}</span>
-                <input v-model="deactivateForm.reason" type="text" class="h-10 rounded-lg border px-3" />
-                <span v-if="deactivateForm.errors.reason" class="text-xs text-destructive" role="alert">
+                <input
+                    v-model="deactivateForm.reason"
+                    type="text"
+                    class="h-10 rounded-lg border px-3"
+                />
+                <span
+                    v-if="deactivateForm.errors.reason"
+                    class="text-xs text-destructive"
+                    role="alert"
+                >
                     {{ deactivateForm.errors.reason }}
                 </span>
             </label>
-            <button type="submit" class="h-10 rounded-lg border px-4 text-sm" :disabled="deactivateForm.processing">
+            <button
+                type="submit"
+                class="h-10 rounded-lg border px-4 text-sm"
+                :disabled="deactivateForm.processing"
+            >
                 {{ t('billing::coupons.admin.show.deactivate') }}
             </button>
         </form>
 
         <section class="flex flex-col gap-3">
-            <h2 class="text-lg font-medium">{{ t('billing::coupons.admin.show.codes') }}</h2>
+            <h2 class="text-lg font-medium">
+                {{ t('billing::coupons.admin.show.codes') }}
+            </h2>
             <label class="flex max-w-md flex-col gap-1 text-sm">
                 <span>{{ t('billing::coupons.admin.show.reason') }}</span>
-                <input v-model="revokeForm.reason" type="text" class="h-10 rounded-lg border px-3" />
-                <span v-if="revokeForm.errors.reason" class="text-xs text-destructive" role="alert">
+                <input
+                    v-model="revokeForm.reason"
+                    type="text"
+                    class="h-10 rounded-lg border px-3"
+                />
+                <span
+                    v-if="revokeForm.errors.reason"
+                    class="text-xs text-destructive"
+                    role="alert"
+                >
                     {{ revokeForm.errors.reason }}
                 </span>
             </label>
@@ -121,22 +161,48 @@ function revoke(code: CodeRow): void {
                 <table class="w-full text-sm">
                     <thead class="bg-muted/50 text-left">
                         <tr>
-                            <th class="px-4 py-2 font-medium">{{ t('billing::coupons.admin.show.hint') }}</th>
-                            <th class="px-4 py-2 font-medium">{{ t('billing::coupons.admin.columns.status') }}</th>
-                            <th class="px-4 py-2 font-medium">{{ t('billing::coupons.admin.show.tenant') }}</th>
-                            <th class="px-4 py-2 font-medium">{{ t('billing::coupons.admin.show.redeemed_at') }}</th>
+                            <th class="px-4 py-2 font-medium">
+                                {{ t('billing::coupons.admin.show.hint') }}
+                            </th>
+                            <th class="px-4 py-2 font-medium">
+                                {{ t('billing::coupons.admin.columns.status') }}
+                            </th>
+                            <th class="px-4 py-2 font-medium">
+                                {{ t('billing::coupons.admin.show.tenant') }}
+                            </th>
+                            <th class="px-4 py-2 font-medium">
+                                {{
+                                    t('billing::coupons.admin.show.redeemed_at')
+                                }}
+                            </th>
                             <th class="px-4 py-2" />
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="code in codes" :key="code.id" class="border-t">
-                            <td class="px-4 py-2 font-mono">…{{ code.hint }}</td>
-                            <td class="px-4 py-2">
-                                {{ t(`billing::coupons.admin.code_status.${code.status}`) }}
+                        <tr
+                            v-for="code in codes"
+                            :key="code.id"
+                            class="border-t"
+                        >
+                            <td class="px-4 py-2 font-mono">
+                                …{{ code.hint }}
                             </td>
-                            <td class="px-4 py-2 text-muted-foreground">{{ code.tenant ?? '—' }}</td>
+                            <td class="px-4 py-2">
+                                {{
+                                    t(
+                                        `billing::coupons.admin.code_status.${code.status}`,
+                                    )
+                                }}
+                            </td>
                             <td class="px-4 py-2 text-muted-foreground">
-                                {{ code.redeemed_at ? formatDateTime(code.redeemed_at) : '—' }}
+                                {{ code.tenant ?? '—' }}
+                            </td>
+                            <td class="px-4 py-2 text-muted-foreground">
+                                {{
+                                    code.redeemed_at
+                                        ? formatDateTime(code.redeemed_at)
+                                        : '—'
+                                }}
                             </td>
                             <td class="px-4 py-2 text-right">
                                 <button
@@ -146,7 +212,9 @@ function revoke(code: CodeRow): void {
                                     :disabled="revokeForm.processing"
                                     @click="revoke(code)"
                                 >
-                                    {{ t('billing::coupons.admin.show.revoke') }}
+                                    {{
+                                        t('billing::coupons.admin.show.revoke')
+                                    }}
                                 </button>
                             </td>
                         </tr>

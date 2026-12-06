@@ -48,7 +48,11 @@ function submit(): void {
     });
 }
 
-function fieldError(item: PriceItem, currency: string, cycle: Cycle): string | undefined {
+function fieldError(
+    item: PriceItem,
+    currency: string,
+    cycle: Cycle,
+): string | undefined {
     return (form.errors as Record<string, string>)[
         `prices.${item.key}.${currency}.${cycle}`
     ];
@@ -177,7 +181,9 @@ function fieldError(item: PriceItem, currency: string, cycle: Cycle): string | u
                                 class="px-3 py-2 font-medium"
                             >
                                 {{ currency }}
-                                <span class="block text-xs font-normal text-muted-foreground">
+                                <span
+                                    class="block text-xs font-normal text-muted-foreground"
+                                >
                                     {{ t('billing::prices.admin.monthly') }} /
                                     {{ t('billing::prices.admin.yearly') }}
                                 </span>
@@ -192,8 +198,12 @@ function fieldError(item: PriceItem, currency: string, cycle: Cycle): string | u
                         >
                             <th class="px-3 py-2 text-left font-medium">
                                 {{ itemName(item) }}
-                                <span class="block text-xs font-normal text-muted-foreground">
-                                    {{ t(`billing::prices.admin.${item.type}`) }}
+                                <span
+                                    class="block text-xs font-normal text-muted-foreground"
+                                >
+                                    {{
+                                        t(`billing::prices.admin.${item.type}`)
+                                    }}
                                 </span>
                             </th>
                             <td
@@ -203,7 +213,10 @@ function fieldError(item: PriceItem, currency: string, cycle: Cycle): string | u
                             >
                                 <div class="flex gap-1">
                                     <template
-                                        v-for="cycle in (['monthly', 'yearly'] as Cycle[])"
+                                        v-for="cycle in [
+                                            'monthly',
+                                            'yearly',
+                                        ] as Cycle[]"
                                         :key="cycle"
                                     >
                                         <div class="flex flex-col">
@@ -219,11 +232,23 @@ function fieldError(item: PriceItem, currency: string, cycle: Cycle): string | u
                                                 :aria-label="`${itemName(item)} ${currency} ${t(`billing::prices.admin.${cycle}`)}`"
                                             />
                                             <span
-                                                v-if="fieldError(item, currency, cycle)"
+                                                v-if="
+                                                    fieldError(
+                                                        item,
+                                                        currency,
+                                                        cycle,
+                                                    )
+                                                "
                                                 class="mt-0.5 max-w-24 text-xs text-destructive"
                                                 role="alert"
                                             >
-                                                {{ fieldError(item, currency, cycle) }}
+                                                {{
+                                                    fieldError(
+                                                        item,
+                                                        currency,
+                                                        cycle,
+                                                    )
+                                                }}
                                             </span>
                                         </div>
                                     </template>

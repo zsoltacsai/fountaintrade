@@ -40,7 +40,7 @@ final readonly class EloquentPublicPriceCatalog implements PublicPriceCatalog
     {
         $book = $this->prices->active();
 
-        return array_values(array_map(
+        return array_map(
             fn (PlanData $plan): CatalogPlan => new CatalogPlan(
                 $plan->slug,
                 $plan->nameHu,
@@ -53,14 +53,14 @@ final readonly class EloquentPublicPriceCatalog implements PublicPriceCatalog
                     ?? throw PriceNotAvailable::for(Price::TYPE_PLAN, $plan->slug, $currency, BillingCycle::Yearly),
             ),
             $this->plans->public(),
-        ));
+        );
     }
 
     public function addons(string $currency): array
     {
         $book = $this->prices->active();
 
-        return array_values(array_map(
+        return array_map(
             fn (AddonData $addon): CatalogAddon => new CatalogAddon(
                 $addon->slug,
                 $addon->nameHu,
@@ -73,7 +73,7 @@ final readonly class EloquentPublicPriceCatalog implements PublicPriceCatalog
                     ?? throw PriceNotAvailable::for(Price::TYPE_ADDON, $addon->slug, $currency, BillingCycle::Yearly),
             ),
             $this->plans->allAddons(),
-        ));
+        );
     }
 
     public function quote(string $planSlug, array $addons, string $currency, BillingCycle $cycle): PriceQuote
