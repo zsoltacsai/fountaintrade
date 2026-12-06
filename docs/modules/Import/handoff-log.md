@@ -4,6 +4,12 @@ A modul átadási naplója. Újabb bejegyzés felülre. A rövid, kötelező ré
 
 Újabb bejegyzés kerüljön legfelülre.
 
+### 2026-12-06, Claude, termék-célpont a motorra (`feat/import-products-csv`)
+- Készült: `import.available` útvonal-middleware (a célpont-flagek függetlenek), `import.products` flag, menü több flaggel; a Catalog oldalán `ProductWriter`, `ProductRules`, `ProductInputNormalizer` (az űrlap és az import közös szabálya és írási útja), `Import\ProductImportTarget`, `ProductCreated`/`ProductUpdated` `importRunId`, hu+en `import.php`, `import.products` flag az Importban. Döntések és indoklás: `details.md` (Import döntések P1-P4) és a központi napló.
+- Kipróbálva: `ProductImportTargetTest` és az Import termék-folyam tesztjei; lásd a központi naplót a CI-lépésekkel.
+- Nincs kipróbálva: lásd a központi napló.
+- Következő: a Catalog új mezői (vonalkód, ár, ÁFA, márka, mértékegység) a célpont `fields()` listájába; a kézi űrlap `products` korlátja.
+
 ### 2026-12-05, Claude, I1: ügyfél-CSV import (`feat/import-i1-customers-csv`)
 - Kiindulás: `main` (`0b0a74c`), a [`import-module-design.md`](../../import-module-design.md) szerint. Előfeltétel a terv D20 pontja (normalizált, indexelt adószámkulcs).
 - Készült:
