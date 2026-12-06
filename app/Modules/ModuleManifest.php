@@ -20,7 +20,7 @@ final readonly class ModuleManifest
         'plans', 'settings', 'navigation', 'providers', 'features',
     ];
 
-    private const array KNOWN_FEATURE_KEYS = ['description', 'since'];
+    private const array KNOWN_FEATURE_KEYS = ['description', 'since', 'hidden'];
 
     private const array KNOWN_PERMISSION_KEYS = ['description', 'roles', 'unused_since'];
 
@@ -184,7 +184,13 @@ final readonly class ModuleManifest
                 throw InvalidModuleManifest::at($source, sprintf('"features.%s.since" must be a semantic version', $flag));
             }
 
-            $result[$flag] = new ModuleFeature($flag, $module, $description, $since);
+            $hidden = $definition['hidden'] ?? false;
+
+            if (! is_bool($hidden)) {
+                throw InvalidModuleManifest::at($source, sprintf('"features.%s.hidden" must be a boolean', $flag));
+            }
+
+            $result[$flag] = new ModuleFeature($flag, $module, $description, $since, $hidden);
         }
 
         return $result;

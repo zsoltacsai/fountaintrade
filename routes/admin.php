@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\IntegrationAccessController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TenantController;
@@ -33,4 +34,27 @@ Route::middleware(['auth', 'verified', 'platform', 'platform.2fa'])
 
         Route::get('plans', PlanController::class)->name('plans.index');
         Route::get('system', SystemController::class)->name('system');
+    });
+
+Route::middleware(['platform.concealed', 'platform.2fa'])
+    ->prefix('admin/integrations')
+    ->name('admin.integrations.')
+    ->group(function (): void {
+        Route::get('/', [IntegrationAccessController::class, 'index'])->name('index');
+        Route::post('grants', [IntegrationAccessController::class, 'store'])->name('grants.store');
+        Route::get('grants/{grant}', [IntegrationAccessController::class, 'show'])
+            ->whereNumber('grant')
+            ->name('show');
+        Route::post('grants/{grant}/revoke', [IntegrationAccessController::class, 'revoke'])
+            ->whereNumber('grant')
+            ->name('grants.revoke');
+        Route::post('grants/{grant}/tokens', [IntegrationAccessController::class, 'storeToken'])
+            ->whereNumber('grant')
+            ->name('tokens.store');
+        Route::post('tokens/{token}/rotate', [IntegrationAccessController::class, 'rotateToken'])
+            ->whereNumber('token')
+            ->name('tokens.rotate');
+        Route::post('tokens/{token}/revoke', [IntegrationAccessController::class, 'revokeToken'])
+            ->whereNumber('token')
+            ->name('tokens.revoke');
     });
