@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Http\Middleware;
 
 use Closure;
+use FountainTrade\Core\Contracts\Features\FeatureContext;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\TenantAccess;
 use FountainTrade\Core\Contracts\Tenancy\TenantAccessMode;
 use FountainTrade\Core\Tenancy\TenantSelector;
@@ -24,6 +26,7 @@ final readonly class EnsureTenantIsSelected
     public function __construct(
         private TenantSelector $selector,
         private TenantAccess $access,
+        private FeatureFlags $features,
     ) {}
 
     /**
@@ -54,7 +57,9 @@ final readonly class EnsureTenantIsSelected
 
         $tenant = $this->selector->current($request);
 
-        return $tenant !== null && $this->access->mode($tenant->id) === TenantAccessMode::ReadOnly;
+        return $tenant !== null
+            && $this->access->mode($tenant->id) === TenantAccessMode::ReadOnly
+            && $this->features->active(TenantAccess::ENFORCEMENT_FLAG, new FeatureContext($tenant->id));
     }
 
     private function readOnly(Request $request): Response

@@ -25,6 +25,6 @@ final readonly class RoleBasedTenantOwners implements TenantOwners
             ->pluck('core_model_has_roles.model_id')
             ->all();
 
-        return User::query()->whereIn('id', $ids)->orderBy('id')->get()->all();
+        return array_values(User::query()->whereIn('id', $ids)->orderBy('id')->get()->all());
     }
 }

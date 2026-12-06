@@ -28,6 +28,7 @@ final class TenantAccessTest extends TestCase
         $this->enableFeature('core.members');
         $this->enableFeature('core.invitations');
         $this->enableFeature('core.notifications');
+        $this->enableFeature('billing.enforcement');
         $this->tenant = Tenant::create(['name' => 'Alpha Store', 'settings' => ['locale' => 'en']]);
     }
 
@@ -65,6 +66,24 @@ final class TenantAccessTest extends TestCase
             ->assertJsonPath('message', __('core::tenancy.read_only'));
 
         $this->assertSame(0, DB::table('core_tenant_invitations')->count());
+    }
+
+    public function test_the_mode_is_not_enforced_while_the_enforcement_flag_is_off(): void
+    {
+        $this->disableFeature('billing.enforcement');
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $this->actAsTenant($this->tenant);
+        $this->access()->set($this->tenant->id, TenantAccessMode::ReadOnly, 'billing:test');
+
+        $this->actingAs($owner)
+            ->postJson(route('core.invitations.store'), ['email' => 'new@example.com', 'role' => 'manager'])
+            ->assertCreated();
+
+        $this->enableFeature('billing.enforcement');
+
+        $this->actingAs($owner)
+            ->postJson(route('core.invitations.store'), ['email' => 'again@example.com', 'role' => 'manager'])
+            ->assertForbidden();
     }
 
     public function test_the_workspace_picker_and_notifications_stay_usable_in_read_only_mode(): void
