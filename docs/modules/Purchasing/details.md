@@ -11,7 +11,9 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - Minden áruátvételi tétel `receipt` okú készletmozgást ad az Inventory `StockLedger` szerződésén át; hiba esetén a teljes bizonylat visszagördül.
 - `/app/purchasing` oldal és `/app/purchasing/help` súgó, en/hu; JSON-válasz is.
 - `Purchasing\Events\SupplierCreated` / `SupplierUpdated` / `SupplierDeleted` / `PurchaseReceived` és `RecordPurchaseAudit`.
-- Nincs feature flag: a Tulajdonos/Vezető számára teljes szelet.
+- A beszállítót az űrlap és az import is a `Services\SupplierWriter`-en át írja (`SupplierInputNormalizer`: trim, e-mail kisbetűs, országkód nagybetűs, a név ismétlődő szóközei összevonva; `SupplierRules`: a validációs szabályok, az űrlap és az import közös forrása). A `tax_number_key` (az adószám szóköz, nbsp és kötőjelek nélkül, nagybetűs alakja) minden íráskor töltődik; a megjelenített `tax_number` marad, ahogy a felhasználó megadta.
+- **Import (I3):** `Import\SupplierImportTarget` (`suppliers`, modul `purchasing`, jog `purchasing.manage`, flag `import.suppliers`, a Core `ImportTarget` szerződés, `core.import.targets` tag). Kulcsok prioritási sorrendben: normalizált adószám (`tax_number_key`, egyenlőség az indexen), ennek híján a normalizált név (kis- és nagybetű, ismétlődő szóköz nem számít; ékezet-érzékeny). A név keresése az `(tenant_id, name)` indexen a `utf8mb4_unicode_ci` szerinti jelölteket hozza (az `Kovács` és `Kovacs` egyformának számít), a végső egyezést a célpont a normalizált, ékezet-érzékeny összehasonlítással dönti el; a jelölteket lapozva olvassa, csendes vágás nincs. Több találat `ambiguous_match` (a sor kimarad); kulcs nélküli sor nincs, mert a név kötelező (üres név `required_missing`). `on_existing=skip` kihagyja a meglévőt, a változatlan sor nem ír (nincs `updated_at`, esemény, audit). Az adószám-kulcsú egyezésnél a név frissülhet; a név-kulcsú egyezésnél a név nem íródik át (csak a kis-/nagybetűs eltérés miatt). Futásszintű opció nincs.
+- A flag a Purchasing modulban nincs: a `purchasing.view`/`.manage` jogosultság a kapu; az import az `import.suppliers` flag (alapból ki) mögött van, és csak az Üzlet csomagtól elérhető (`Entitlements::hasModule('purchasing')`).
 
 ## Elfogadási feltételek
 
@@ -38,7 +40,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 ## Kiadott események
 
-- `SupplierCreated`, `SupplierUpdated`, `SupplierDeleted` (`tenantId`, `supplierId`, név, `actorId`, `occurredAt`, `toAuditContext()`).
+- `SupplierCreated`, `SupplierUpdated`, `SupplierDeleted` (`tenantId`, `supplierId`, név, `actorId`, `occurredAt`, `toAuditContext()`). A `SupplierCreated` és a `SupplierUpdated` opcionális záró `?int $importRunId = null` paramétert kap; az audit kontextus csak nem null értéknél viszi az `import_run_id` kulcsot.
 - `PurchaseReceived` (`tenantId`, `receiptId`, `supplierId`, `locationId`, `currencyCode`, net/vat/gross, `actorId`, `occurredAt`, `toAuditContext()`), a legfelső tranzakció commitja után.
 
 ## Figyelt események
@@ -47,7 +49,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 ## Táblák
 
-- `purchasing_suppliers` (`tenant_id`, `name`, `tax_number`, `email`, `phone`, `country_code`, `postal_code`, `city`, `address_line`, `notes`, `active`, időbélyegek; index `(tenant_id, name)`).
+- `purchasing_suppliers` (`tenant_id`, `name`, `tax_number`, `tax_number_key` nullable string(32), `email`, `phone`, `country_code`, `postal_code`, `city`, `address_line`, `notes`, `active`, időbélyegek; index `(tenant_id, name)` és `(tenant_id, tax_number_key)`). A `tax_number_key` bővítő migrációval jött (`2026_12_06_120000`); a meglévő sorokat a `ft:purchasing:backfill-supplier-tax-number-key` (`Backfill` sorfeladat, a `deploy.expand_commands` része, a telepítés expand-lépése) tölti fel, a régi kiadás által kulcs nélkül írt sorokat a `SupplierTaxKeyRepair` az import első sora előtt bérlőnként pótolja. Az adószám csak szóközt/kötőjelet tartalmazó sora `''` kulcsot kap (a keresés ezt nem használja).
 - `purchasing_receipts` (`tenant_id`, `supplier_id` nullable, `supplier_name` pillanatkép, `location_id`, `currency_code`, net/vat/gross, `note`, `actor_id`, `received_at`, időbélyegek; egyedi `(tenant_id, id)`, index `(tenant_id, received_at, id)`).
 - `purchasing_receipt_lines` (`tenant_id`, `receipt_id`, `product_id`, `description`, `quantity` `decimal(12,3)`, `unit_cost_net`, `vat_rate_basis_points`, net/vat/gross; kompozit FK a bizonylatra, cascade).
 
@@ -66,5 +68,5 @@ A mátrix a `docs/permissions.md` `## purchasing` szakaszában; a Könyvelő olv
 - Beszállítói elszámolás, tartozás és fizetési ütemezés; a Cash/Invoicing szeletekkel való összekötés.
 - Devizás beszerzés és árfolyam; most a bérlő pénzneme.
 - Készletértékelés (súlyozott átlag, FIFO) és annak követése az áruátvételkor; most csak mennyiség.
-- Beszállító keresése/lapozása, tömeges import; most teljes lista. A tömeges import terve: [`import-module-design.md`](../../import-module-design.md), 6. pont (`SupplierWriter` kivonása, `SupplierImportTarget`, `(tenant_id, tax_number)` index; az I3 szelet, csak az Üzlet csomagtól).
+- Beszállító keresése/lapozása; most teljes lista. A tömeges beszállító-import (I3) kész, CSV-ből: [`import-module-design.md`](../../import-module-design.md), 6. pont. **Halasztva:** a beszerzési ár és a cikk–beszállító kapcsolat importja (nincs ilyen mező vagy modell a Purchasing/Catalog oldalon: az áruátvétel tételei készletmozgást adnak, nem törzsadatot; az I4/I6 szelet előfeltétele a Catalog árszelete); az XLSX/XLS (I2); a visszavonás (I5). A régi, kétszeres belső szóközt tartalmazó nevek (az írás előtti sorok) csak akkor egyeznek név alapján, ha a fájlbeli név ugyanígy tartalmazza a szóközt; az első mentés vagy import utáni név már összevont.
 - A vevő/beszállító törzs közös címtárként való kezelése (jelenleg külön modell).

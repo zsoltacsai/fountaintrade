@@ -2,6 +2,8 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- Import (I3): `SupplierImportTarget` (`suppliers` célpont, kulcsok: adószám, majd név), a beszállítót az űrlap és az import is a `Services\SupplierWriter`-en át írja (`SupplierInputNormalizer`, `SupplierRules`); új, bővítő migráció: `purchasing_suppliers.tax_number_key` (nullable) és `(tenant_id, tax_number_key)` index, `ft:purchasing:backfill-supplier-tax-number-key` (a telepítés expand-lépése), lusta bérlőnkénti javítás. `SupplierCreated` / `SupplierUpdated` új, opcionális záró `importRunId` paramétert kap. A beszállító neve az írásnál összevonja az ismétlődő szóközöket.
+
 - Új Purchasing modul (`fountaintrade/module-purchasing` 2.0.0): bérlői beszállítói törzs és áruátvételek.
 - `purchasing_suppliers` / `purchasing_receipts` / `purchasing_receipt_lines` táblák; `SupplierDirectory`, `SupplierData`, `PurchaseReceiptDirectory`, `PurchaseReceiptData`, `PurchaseReceiptLineData` szerződések.
 - Beszállító CRUD és áruátvétel (`/app/purchasing`), en/hu felület és súgó; nettó/ÁFA/bruttó a Core `VatCalculator`-ral, bérlői pénznemben.
