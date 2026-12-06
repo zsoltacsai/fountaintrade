@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Import\Services;
 
 use App\Models\User;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Import\ImportAction;
 use FountainTrade\Core\Contracts\Import\ImportContext;
 use FountainTrade\Core\Contracts\Import\ImportField;
@@ -15,6 +16,7 @@ use FountainTrade\Core\Contracts\Import\ImportPlan;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Core\Contracts\Notifications\NotificationCenter;
 use FountainTrade\Import\Models\ImportRun;
+use FountainTrade\Import\Models\ImportRunChange;
 use FountainTrade\Import\Notifications\ImportFinishedNotification;
 use FountainTrade\Import\Profiles\ImportProfile;
 use FountainTrade\Import\Profiles\ProfileRepository;
@@ -25,6 +27,7 @@ use FountainTrade\Import\Support\ImportPhase;
 use FountainTrade\Import\Support\ImportRunException;
 use FountainTrade\Import\Support\ImportStatus;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -40,6 +43,7 @@ final readonly class RunProcessor
         private ImportAudit $audit,
         private ProfileRepository $profiles,
         private NotificationCenter $notifications,
+        private FeatureFlags $features,
         private LoggerInterface $logger,
     ) {}
 
@@ -89,6 +93,7 @@ final readonly class RunProcessor
         ])->save();
 
         if (! $fileLevel) {
+            $this->sealChanges($run);
             $this->audit->record('import.run.failed', $run, $run->created_by, ['failure_code' => $code]);
             $this->notify($run, ImportStatus::Failed->value);
         }
@@ -96,6 +101,8 @@ final readonly class RunProcessor
 
     public function cancel(ImportRun $run): void
     {
+        $this->sealChanges($run);
+
         $run->forceFill([
             'status' => ImportStatus::Cancelled,
             'finished_at' => now(),
@@ -135,12 +142,14 @@ final readonly class RunProcessor
             ImportPhase::Validate => ImportMode::Plan,
             ImportPhase::DryRun => ImportMode::DryRun,
             ImportPhase::Apply => ImportMode::Apply,
+            ImportPhase::Revert => throw new LogicException('revert_phase_unsupported'),
         }, $options);
         $clearEmpty = ($options['empty_value'] ?? 'ignore') === 'clear';
         $chunkSize = max(1, (int) config('import.chunk_size', 200));
         $maxRows = (int) config('import.max_rows');
 
         $profile = $this->profile($run, $target);
+        $recordChanges = $phase === ImportPhase::Apply && $this->features->active('import.undo');
         $runtime = null;
         $headers = [];
         $buffer = [];
@@ -177,7 +186,7 @@ final readonly class RunProcessor
             $buffer[$rowNumber] = $row;
 
             if (count($buffer) >= $chunkSize) {
-                if (! $this->chunk($run, $phase, $target, $context, $fields, $mapping, $clearEmpty, $buffer, $internalErrors, $runtime)) {
+                if (! $this->chunk($run, $phase, $target, $context, $fields, $mapping, $clearEmpty, $buffer, $internalErrors, $runtime, $recordChanges)) {
                     $this->cancel($run);
 
                     return;
@@ -187,7 +196,7 @@ final readonly class RunProcessor
             }
         }
 
-        if ($buffer !== [] && ! $this->chunk($run, $phase, $target, $context, $fields, $mapping, $clearEmpty, $buffer, $internalErrors, $runtime)) {
+        if ($buffer !== [] && ! $this->chunk($run, $phase, $target, $context, $fields, $mapping, $clearEmpty, $buffer, $internalErrors, $runtime, $recordChanges)) {
             $this->cancel($run);
 
             return;
@@ -216,7 +225,7 @@ final readonly class RunProcessor
      * @param  array<string, int>  $mapping
      * @param  array<int, SourceRow>  $buffer
      */
-    private function chunk(ImportRun $run, ImportPhase $phase, ImportTarget $target, ImportContext $context, array $fields, array $mapping, bool $clearEmpty, array $buffer, int &$internalErrors, ?ProfileRuntime $runtime): bool
+    private function chunk(ImportRun $run, ImportPhase $phase, ImportTarget $target, ImportContext $context, array $fields, array $mapping, bool $clearEmpty, array $buffer, int &$internalErrors, ?ProfileRuntime $runtime, bool $recordChanges): bool
     {
         $rowNumbers = array_keys($buffer);
         $done = $phase === ImportPhase::Apply ? $this->ledgerRows($run, $phase, $rowNumbers) : [];
@@ -247,7 +256,7 @@ final readonly class RunProcessor
                 }
             }
 
-            $result = $this->evaluate($run, $phase, $target, $context, $built, isset($duplicates[$rowNumber]), $internalErrors);
+            $result = $this->evaluate($run, $phase, $target, $context, $built, isset($duplicates[$rowNumber]), $internalErrors, $recordChanges);
 
             if ($internalErrors >= self::MAX_CONSECUTIVE_INTERNAL_ERRORS) {
                 throw new ImportRunException('internal');
@@ -280,7 +289,7 @@ final readonly class RunProcessor
         return ! $cancelled;
     }
 
-    private function evaluate(ImportRun $run, ImportPhase $phase, ImportTarget $target, ImportContext $context, BuiltRow $built, bool $duplicate, int &$internalErrors): RowResult
+    private function evaluate(ImportRun $run, ImportPhase $phase, ImportTarget $target, ImportContext $context, BuiltRow $built, bool $duplicate, int &$internalErrors, bool $recordChanges): RowResult
     {
         if ($built->hasErrors()) {
             return RowResult::failed($built->issues);
@@ -306,10 +315,23 @@ final readonly class RunProcessor
 
                 $result = new RowResult($applied->outcome, $applied->entityId, $applied->key, [...$built->issues, ...$applied->issues]);
             } else {
-                $result = DB::transaction(function () use ($run, $phase, $target, $record, $context, $built): RowResult {
+                $result = DB::transaction(function () use ($run, $phase, $target, $record, $context, $built, $recordChanges): RowResult {
                     $applied = $target->apply($record, $context);
                     $row = new RowResult($applied->outcome, $applied->entityId, $applied->key, [...$built->issues, ...$applied->issues], true);
                     DB::table('import_run_rows')->insert($this->ledger($run, $phase, $record->rowNumber, $row));
+
+                    if ($recordChanges && $applied->change !== null) {
+                        ImportRunChange::query()->create([
+                            'run_id' => $run->id,
+                            'row_number' => $record->rowNumber,
+                            'entity_id' => (int) $applied->change->entityId,
+                            'action' => $applied->change->action->value,
+                            'before' => $applied->change->before,
+                            'after_hash' => $applied->change->afterHash,
+                            'expires_at' => now()->addDays((int) config('import.undo_window_days', 14)),
+                            'created_at' => now(),
+                        ]);
+                    }
 
                     return $row;
                 });
@@ -491,6 +513,8 @@ final readonly class RunProcessor
             return;
         }
 
+        $this->sealChanges($run);
+
         $status = $run->rows_failed > 0 ? ImportStatus::CompletedWithErrors : ImportStatus::Completed;
 
         $run->forceFill([
@@ -502,6 +526,14 @@ final readonly class RunProcessor
 
         $this->audit->record('import.run.completed', $run, $run->created_by, ImportAudit::counters($run));
         $this->notify($run, $status->value);
+    }
+
+    private function sealChanges(ImportRun $run): void
+    {
+        DB::table('import_run_changes')
+            ->where('run_id', $run->id)
+            ->whereNull('revert_outcome')
+            ->update(['expires_at' => now()->addDays((int) config('import.undo_window_days', 14))]);
     }
 
     private function notify(ImportRun $run, string $status): void

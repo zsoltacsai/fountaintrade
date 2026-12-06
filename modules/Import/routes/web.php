@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use FountainTrade\Import\Http\Controllers\ImportController;
+use FountainTrade\Import\Http\Controllers\ImportTemplateController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'import.available', 'auth', 'verified', 'tenant'])
@@ -42,9 +43,24 @@ Route::middleware(['web', 'import.available', 'auth', 'verified', 'tenant'])
             ->whereNumber('run')
             ->middleware('throttle:import-download')
             ->name('runs.errors');
+        Route::post('runs/{run}/revert', [ImportController::class, 'revert'])
+            ->whereNumber('run')
+            ->middleware('throttle:import-process')
+            ->name('runs.revert');
+        Route::get('runs/{run}/revert-report.csv', [ImportController::class, 'revertReport'])
+            ->whereNumber('run')
+            ->middleware('throttle:import-download')
+            ->name('runs.revert-report');
         Route::delete('runs/{run}/file', [ImportController::class, 'destroyFile'])
             ->whereNumber('run')
             ->name('runs.file.destroy');
+        Route::get('templates', [ImportTemplateController::class, 'index'])->name('templates.index');
+        Route::post('templates', [ImportTemplateController::class, 'store'])
+            ->middleware('throttle:import-process')
+            ->name('templates.store');
+        Route::delete('templates/{template}', [ImportTemplateController::class, 'destroy'])
+            ->whereNumber('template')
+            ->name('templates.destroy');
         Route::get('{target}/sample.csv', [ImportController::class, 'sample'])
             ->where('target', '[a-z_]+')
             ->middleware('throttle:import-download')

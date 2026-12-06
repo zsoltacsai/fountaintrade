@@ -14,6 +14,10 @@
         "import.run": {
             "description": "Upload files, map columns, preview, dry run, start and cancel imports and download the error report.",
             "roles": ["manager"]
+        },
+        "import.undo": {
+            "description": "Revert a finished import within the undo window.",
+            "roles": ["manager"]
         }
     },
     "plans": [],
@@ -32,6 +36,10 @@
         },
         "import.stock": {
             "description": "Opening stock import from CSV files (inventory).",
+            "since": "2.0.0"
+        },
+        "import.undo": {
+            "description": "Revert a finished import run within the undo window.",
             "since": "2.0.0"
         }
     },

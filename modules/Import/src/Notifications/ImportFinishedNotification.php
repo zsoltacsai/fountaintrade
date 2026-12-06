@@ -35,6 +35,8 @@ final class ImportFinishedNotification extends Notification
                 'completed' => __('import::notifications.finished.completed', [], $this->locale),
                 'completed_with_errors' => __('import::notifications.finished.completed_with_errors', [], $this->locale),
                 'cancelled' => __('import::notifications.finished.cancelled', [], $this->locale),
+                'reverted' => __('import::notifications.finished.reverted', [], $this->locale),
+                'partially_reverted' => __('import::notifications.finished.partially_reverted', [], $this->locale),
                 default => __('import::notifications.finished.failed', [], $this->locale),
             },
             'run_id' => $this->runId,

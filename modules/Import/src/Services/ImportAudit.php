@@ -7,6 +7,7 @@ namespace FountainTrade\Import\Services;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Import\Models\ImportRun;
+use FountainTrade\Import\Models\ImportTemplate;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -30,6 +31,22 @@ final readonly class ImportAudit
                 subjectType: 'import_run',
                 subjectId: $run->id,
                 context: ['target' => $run->target, ...$context],
+            ));
+        } catch (Throwable $exception) {
+            $this->logger->error('audit.event_failed', ['event' => $action, 'error' => $exception::class]);
+        }
+    }
+
+    public function recordTemplate(string $action, ImportTemplate $template, ?int $actorId): void
+    {
+        try {
+            $this->audit->record(new AuditEntry(
+                action: $action,
+                tenantId: $template->tenant_id,
+                actorId: $actorId,
+                subjectType: 'import_template',
+                subjectId: $template->id,
+                context: ['target' => $template->target],
             ));
         } catch (Throwable $exception) {
             $this->logger->error('audit.event_failed', ['event' => $action, 'error' => $exception::class]);

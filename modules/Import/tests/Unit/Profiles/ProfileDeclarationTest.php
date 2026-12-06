@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Import\Tests\Unit\Profiles;
 
+use FountainTrade\Core\Contracts\Import\ImportChange;
 use FountainTrade\Core\Contracts\Import\ImportContext;
 use FountainTrade\Core\Contracts\Import\ImportField;
 use FountainTrade\Core\Contracts\Import\ImportOption;
@@ -11,6 +12,7 @@ use FountainTrade\Core\Contracts\Import\ImportPlan;
 use FountainTrade\Core\Contracts\Import\ImportRecord;
 use FountainTrade\Core\Contracts\Import\ImportResult;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
+use FountainTrade\Core\Contracts\Import\RevertResult;
 use FountainTrade\Import\Profiles\ImportProfile;
 use FountainTrade\Import\Profiles\ProfileLoader;
 use LogicException;
@@ -73,6 +75,11 @@ final class ProfileDeclarationTest extends TestCase
             }
 
             public function apply(ImportRecord $record, ImportContext $context): ImportResult
+            {
+                throw new LogicException;
+            }
+
+            public function revert(ImportChange $change, ImportContext $context): RevertResult
             {
                 throw new LogicException;
             }

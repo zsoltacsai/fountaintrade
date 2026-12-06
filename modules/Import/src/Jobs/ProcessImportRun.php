@@ -7,6 +7,7 @@ namespace FountainTrade\Import\Jobs;
 use FountainTrade\Core\Contracts\Tenancy\TenantAware;
 use FountainTrade\Import\Models\ImportRun;
 use FountainTrade\Import\Services\RunProcessor;
+use FountainTrade\Import\Services\RunReverter;
 use FountainTrade\Import\Support\ImportPhase;
 use FountainTrade\Import\Support\ImportStatus;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -41,7 +42,7 @@ final class ProcessImportRun implements ShouldQueue, TenantAware
         return $this->tenantId;
     }
 
-    public function handle(RunProcessor $processor): void
+    public function handle(RunProcessor $processor, RunReverter $reverter): void
     {
         $run = ImportRun::query()->findOrFail($this->runId);
 
@@ -52,6 +53,12 @@ final class ProcessImportRun implements ShouldQueue, TenantAware
         $phase = ImportPhase::from($this->phase);
 
         if (! $this->expectedState($run, $phase)) {
+            return;
+        }
+
+        if ($phase === ImportPhase::Revert) {
+            $reverter->process($run);
+
             return;
         }
 
@@ -75,9 +82,17 @@ final class ProcessImportRun implements ShouldQueue, TenantAware
         ImportRun::forTenant($this->tenantId, function (): void {
             $run = ImportRun::query()->find($this->runId);
 
-            if ($run instanceof ImportRun && $run->status->isActive()) {
-                app(RunProcessor::class)->fail($run, ImportPhase::from($this->phase), 'internal');
+            if (! $run instanceof ImportRun || ! $run->status->isActive()) {
+                return;
             }
+
+            if ($run->status === ImportStatus::Reverting) {
+                app(RunReverter::class)->fail($run, 'internal');
+
+                return;
+            }
+
+            app(RunProcessor::class)->fail($run, ImportPhase::from($this->phase), 'internal');
         });
     }
 
@@ -87,6 +102,7 @@ final class ProcessImportRun implements ShouldQueue, TenantAware
             ImportPhase::Validate => $run->status === ImportStatus::Validating,
             ImportPhase::DryRun => $run->status === ImportStatus::DryRunning,
             ImportPhase::Apply => in_array($run->status, [ImportStatus::Queued, ImportStatus::Running], true),
+            ImportPhase::Revert => $run->status === ImportStatus::Reverting,
         };
     }
 }

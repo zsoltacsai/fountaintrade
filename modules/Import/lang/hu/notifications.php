@@ -9,5 +9,7 @@ return [
         'completed_with_errors' => 'Az import lefutott, de néhány sor hiba miatt kimaradt.',
         'cancelled' => 'Az importot megszakítottad.',
         'failed' => 'Az import sikertelen volt.',
+        'reverted' => 'Az import visszavonva.',
+        'partially_reverted' => 'Az import visszavonva, de néhány rekord változatlan maradt.',
     ],
 ];

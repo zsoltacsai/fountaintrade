@@ -14,6 +14,8 @@ return [
     'upload_retention_hours' => 24,
     'file_retention_days' => 7,
     'ledger_retention_days' => 90,
+    'undo_window_days' => 14,
+    'max_templates' => 50,
     'stalled_after_minutes' => 15,
     'problems_per_page' => 50,
     'require_clean_blocking_warnings' => ['quantity_separator_ambiguous'],
