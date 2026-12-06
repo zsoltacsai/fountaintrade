@@ -41,7 +41,7 @@ final class OleGuardTest extends TestCase
     }
 
     /**
-     * @param  array{type: int, start: int, size: int}  $entry
+     * @param  array{type: int<0, 255>, start: int, size: int}  $entry
      */
     private static function entry(array $entry): string
     {
@@ -51,7 +51,7 @@ final class OleGuardTest extends TestCase
     /**
      * @param  array<string, mixed>  $header
      * @param  array<int, int>  $fat
-     * @param  list<array{type: int, start: int, size: int}>  $entries
+     * @param  list<array{type: int<0, 255>, start: int, size: int}>  $entries
      * @param  array<int, string>  $sectors
      */
     private function ole(array $header = [], array $fat = [], array $entries = [], array $sectors = [], int $count = 3): string
