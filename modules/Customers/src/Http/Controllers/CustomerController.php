@@ -7,14 +7,13 @@ namespace FountainTrade\Customers\Http\Controllers;
 use App\Models\User;
 use FountainTrade\Core\Contracts\Countries\CountryData;
 use FountainTrade\Core\Contracts\Countries\CountryRepository;
-use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Customers\Contracts\CustomerType;
-use FountainTrade\Customers\Events\CustomerCreated;
-use FountainTrade\Customers\Events\CustomerUpdated;
 use FountainTrade\Customers\Http\Requests\StoreCustomerRequest;
 use FountainTrade\Customers\Http\Requests\UpdateCustomerRequest;
 use FountainTrade\Customers\Models\Customer;
 use FountainTrade\Customers\Services\CustomerDeletion;
+use FountainTrade\Customers\Services\CustomerWriter;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -66,35 +65,11 @@ final readonly class CustomerController
         ]);
     }
 
-    public function store(StoreCustomerRequest $request): RedirectResponse|JsonResponse
+    public function store(StoreCustomerRequest $request, CustomerWriter $writer): RedirectResponse|JsonResponse
     {
         Gate::authorize('customers.manage');
 
-        /** @var array{name: string, type: string, email?: string|null, phone?: string|null, tax_number?: string|null, country_code?: string|null, postal_code?: string|null, city?: string|null, address_line?: string|null, notes?: string|null, active?: bool} $validated */
-        $validated = $request->validated();
-
-        $customer = Customer::query()->create([
-            'name' => $validated['name'],
-            'type' => CustomerType::from($validated['type']),
-            'email' => $validated['email'] ?? null,
-            'phone' => $validated['phone'] ?? null,
-            'tax_number' => $validated['tax_number'] ?? null,
-            'country_code' => $validated['country_code'] ?? null,
-            'postal_code' => $validated['postal_code'] ?? null,
-            'city' => $validated['city'] ?? null,
-            'address_line' => $validated['address_line'] ?? null,
-            'notes' => $validated['notes'] ?? null,
-            'active' => $validated['active'] ?? true,
-        ]);
-
-        event(new CustomerCreated(
-            tenantId: $this->tenantId(),
-            customerId: $customer->id,
-            name: $customer->name,
-            type: $customer->type,
-            actorId: $this->actorId($request),
-            occurredAt: now()->toImmutable(),
-        ));
+        $customer = $writer->create($this->attributes($request), $this->actorId($request));
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json([
@@ -107,40 +82,11 @@ final readonly class CustomerController
         return $this->indexRedirect($request);
     }
 
-    public function update(UpdateCustomerRequest $request, Customer $customer): RedirectResponse|JsonResponse
+    public function update(UpdateCustomerRequest $request, Customer $customer, CustomerWriter $writer): RedirectResponse|JsonResponse
     {
         Gate::authorize('customers.manage');
 
-        /** @var array{name: string, type: string, email?: string|null, phone?: string|null, tax_number?: string|null, country_code?: string|null, postal_code?: string|null, city?: string|null, address_line?: string|null, notes?: string|null, active?: bool} $validated */
-        $validated = $request->validated();
-
-        $customer->fill([
-            'name' => $validated['name'],
-            'type' => CustomerType::from($validated['type']),
-            'email' => $validated['email'] ?? null,
-            'phone' => $validated['phone'] ?? null,
-            'tax_number' => $validated['tax_number'] ?? null,
-            'country_code' => $validated['country_code'] ?? null,
-            'postal_code' => $validated['postal_code'] ?? null,
-            'city' => $validated['city'] ?? null,
-            'address_line' => $validated['address_line'] ?? null,
-            'notes' => $validated['notes'] ?? null,
-        ]);
-
-        if (array_key_exists('active', $validated)) {
-            $customer->active = $validated['active'];
-        }
-
-        $customer->save();
-
-        event(new CustomerUpdated(
-            tenantId: $this->tenantId(),
-            customerId: $customer->id,
-            name: $customer->name,
-            type: $customer->type,
-            actorId: $this->actorId($request),
-            occurredAt: now()->toImmutable(),
-        ));
+        $customer = $writer->update($customer, $this->attributes($request), $this->actorId($request));
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json([
@@ -238,9 +184,15 @@ final readonly class CustomerController
         );
     }
 
-    private function tenantId(): int
+    /**
+     * @return array{name: string, type: CustomerType, email?: string|null, phone?: string|null, tax_number?: string|null, country_code?: string|null, postal_code?: string|null, city?: string|null, address_line?: string|null, notes?: string|null, active?: bool}
+     */
+    private function attributes(FormRequest $request): array
     {
-        return (int) (app(TenantContext::class)->currentTenantId() ?? 0);
+        /** @var array{name: string, type: string, email?: string|null, phone?: string|null, tax_number?: string|null, country_code?: string|null, postal_code?: string|null, city?: string|null, address_line?: string|null, notes?: string|null, active?: bool} $validated */
+        $validated = $request->validated();
+
+        return [...$validated, 'type' => CustomerType::from($validated['type'])];
     }
 
     private function indexRedirect(Request $request): RedirectResponse

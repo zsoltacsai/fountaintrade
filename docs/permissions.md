@@ -51,6 +51,15 @@ A feature flag kezelése (`ft:flag:*`) platform-szintű, ezért nem bérlői jog
 
 A Pénztáros vevőhozzáférése a POS szeletével, a Könyvelő olvasási joga a számlázás/riportok szeletével jön; addig egyikük sem látja a vevőket.
 
+## import
+
+| Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
+|---|---|---|---|---|---|
+| `import.view` | ✓ | ✓ | – | – | az importfuttatások listájának és állapotának megtekintése |
+| `import.run` | ✓ | ✓ | – | – | fájl feltöltése, oszlop-hozzárendelés, előnézet, próbafuttatás, indítás, megszakítás, hibajelentés letöltése és a feltöltött fájl törlése |
+
+Az `import.run` önmagában nem elég: az adott import célja a saját jogosultságát is kéri (vevőimportnál `customers.manage`, termékimportnál `catalog.products.manage`), a célmodul pedig csak akkor érhető el, ha a bérlő csomagja tartalmazza. Az Import oldalai 404-et adnak, ha egyetlen célpont flagje sincs bekapcsolva (`import.customers`, `import.products`); egy célpont flagje kikapcsolva az adott célpontot rejti el.
+
 ## pos
 
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
