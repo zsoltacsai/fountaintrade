@@ -22,7 +22,7 @@ Forrás: a terv 26. pontja (production-first, kompenzáló intézkedések), a De
 - [ ] **R6** Visszaállítási terv megvan (8. pont); az automatikus visszalépés szándékosan hibás image-dzsel ki van próbálva (a szimulációban igen, valódi VPS-en nem).
 - [ ] **R3** Ha teljesítményt érintő rész változott: terheléses teszt ([`load-test.md`](load-test.md)); a belső pilot méretén a mérést a valódi VPS-en meg kell ismételni (terv 11. pont, `load-test.md`).
 - [ ] QA és biztonság átnézés megtörtént, a megállapítások a PR-ben vannak.
-- [ ] **Image-kiadás.** A `.github/workflows/` alatt csak a `ci.yml` van: a GHCR-re töltés és a cosign-aláírás workflow-ja **nincs meg** (`deploy.md` 4. pont: nem része a 0.12-nek). Amíg nincs, az image-ek építése és feltöltése kézi (`docker build --target prod` és `--target web`, `FT_VERSION` és `FT_MIN_UPGRADE_FROM` build-argumentummal). **Ellenőrizendő**, hogy a pilot ezzel indul-e, vagy a workflow előbb elkészül.
+- [ ] **Image-kiadás.** A `.github/workflows/release.yml` (GHCR-re töltés, cosign-aláírás, SBOM, GitHub Release) elkészült, de **GitHubon még nem futott** (`release-process.md` 9. pont). Az első kiadás (`v2.0.0`) a `release-process.md` 5. pontjának ellenőrzőlistája szerint megy; a modulok changelogjaiban a „fejlesztés alatt” jelölést a kiadási PR-nak el kell távolítania. **Ellenőrizendő** a kiadás után: Release, `cosign verify`, image-címkék.
 
 ## 2. Gazdagép és környezet
 

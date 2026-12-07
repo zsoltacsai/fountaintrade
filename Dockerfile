@@ -88,9 +88,17 @@ COPY --chmod=0755 docker/php/entrypoint-prod.sh /usr/local/bin/ft-entrypoint
 
 ARG FT_VERSION=0.0.0-dev
 ARG FT_MIN_UPGRADE_FROM=0.0.0
+ARG FT_REQUIRES_MAINTENANCE=false
+ARG FT_REVISION=unknown
+ARG FT_SOURCE=
+ENV FT_VERSION=${FT_VERSION} \
+    FT_REVISION=${FT_REVISION}
 LABEL org.opencontainers.image.title="fountaintrade-app" \
       org.opencontainers.image.version="${FT_VERSION}" \
-      io.fountaintrade.min-upgrade-from="${FT_MIN_UPGRADE_FROM}"
+      org.opencontainers.image.revision="${FT_REVISION}" \
+      org.opencontainers.image.source="${FT_SOURCE}" \
+      io.fountaintrade.min-upgrade-from="${FT_MIN_UPGRADE_FROM}" \
+      io.fountaintrade.requires-maintenance="${FT_REQUIRES_MAINTENANCE}"
 
 ENTRYPOINT ["ft-entrypoint"]
 CMD ["php-fpm"]
@@ -102,6 +110,12 @@ COPY --from=prod /var/www/html/public /var/www/html/public
 
 ARG FT_VERSION=0.0.0-dev
 ARG FT_MIN_UPGRADE_FROM=0.0.0
+ARG FT_REQUIRES_MAINTENANCE=false
+ARG FT_REVISION=unknown
+ARG FT_SOURCE=
 LABEL org.opencontainers.image.title="fountaintrade-web" \
       org.opencontainers.image.version="${FT_VERSION}" \
-      io.fountaintrade.min-upgrade-from="${FT_MIN_UPGRADE_FROM}"
+      org.opencontainers.image.revision="${FT_REVISION}" \
+      org.opencontainers.image.source="${FT_SOURCE}" \
+      io.fountaintrade.min-upgrade-from="${FT_MIN_UPGRADE_FROM}" \
+      io.fountaintrade.requires-maintenance="${FT_REQUIRES_MAINTENANCE}"
