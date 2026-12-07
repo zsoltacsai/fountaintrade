@@ -7,12 +7,16 @@ return [
         'name' => 'Cookie',
         'category' => 'Category',
         'purpose' => 'Purpose',
+        'provider' => 'Provider',
         'lifetime' => 'Lifetime',
     ],
     'categories' => [
         'necessary' => 'Strictly necessary',
         'analytics' => 'Analytics',
         'marketing' => 'Marketing',
+    ],
+    'providers' => [
+        'first_party' => 'Vendolum (first party)',
     ],
     'purposes' => [
         'session' => 'Identifies the signed-in session.',

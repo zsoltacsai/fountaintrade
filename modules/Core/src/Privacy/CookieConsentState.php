@@ -49,7 +49,9 @@ final readonly class CookieConsentState implements ConsentState
         }
 
         if ($gpc) {
-            $categories[ConsentCategory::Marketing->value] = false;
+            foreach (ConsentCategory::optional() as $category) {
+                $categories[$category->value] = false;
+            }
         }
 
         return new ConsentDecision($categories, $stored['version'], $stored['decided_at'], $gpc);

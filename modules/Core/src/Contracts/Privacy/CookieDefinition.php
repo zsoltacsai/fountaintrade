@@ -11,5 +11,6 @@ final readonly class CookieDefinition
         public ConsentCategory $category,
         public string $purposeKey,
         public string $lifetimeKey,
+        public ?string $provider = null,
     ) {}
 }

@@ -1,3 +1,10 @@
+### 2026-12-07, Claude, Adatvédelmi alapok S3: QA-javítások a #120-hoz (`feat/data-protection-consent-state`)
+- A #120 QA-ja három észrevételt hozott; mindhárom javítva:
+- (1) KÖZEPES: `Sec-GPC: 1` esetén az elemzés és a marketing is tiltott (`CookieConsentState::decision`, `ConsentController::store`), a napló és a süti is ezt rögzíti; tesztek: `ConsentStateTest`, `tests/Feature/ConsentTest.php`.
+- (2) A süti-nyilvántartás szolgáltatót tart (`CookieDefinition::$provider`, `config/privacy.php` `provider`, `null`/`first_party` = első fél); a generált táblázat „Szolgáltató” oszlopot kapott (hu, en); tesztek: `CookieRegistryTest`.
+- (3) A jogrendszer szerinti alapérték (az `defaults()` csak szigorú opt-in) tudatosan az S4-re halasztva: `docs/data-protection.md` S3/S4 sora és a PR „Eltérés a DoD-tól” pontja rögzíti.
+- Kipróbálva: lásd a PR-t (helyi Pint, `ft:i18n:check`, az érintett tesztek). Nincs kipróbálva: teljes PHPStan/phpat helyben.
+
 ### 2026-12-07, Claude, Adatvédelmi alapok: a #116 (S2) QA-észrevételeinek javítása (`feat/data-protection-consent-state`)
 - Az orchestrátor QA-ja öt alacsony súlyú észrevételt hozott a #116-ra; a javítás a #120 ágán (S3) készült, mert a #116 már a `main`-ben van, és ugyanaz az ág a #120 ütközését is feloldotta (`origin/main` beolvasva, mindkét oldal bejegyzése megmaradt).
 - Javítva: a JSON-válasz `reviewed` jelzője; az `other` profil hatósági linkje; a határidők és évek `Intl`-formázása; az USA-állami törvénylista kiegészítése (tervezet-jelöléssel, `stateLawVerified`); a `forTenant(int)` szűk használata a Core `AGENTS.md`-ben.
@@ -8,7 +15,7 @@
 ### 2026-12-07, Claude, Adatvédelmi alapok S3: hozzájárulás szerveroldali állapota és süti-nyilvántartás (`feat/data-protection-consent-state`)
 - Kiindulás: `main` (`08b0d1b`, a #112 után); a [`docs/data-protection.md`](data-protection.md) S3 szelete (D2 háttér). A #116 (S2) tőle független, a lang- és konfigfájlok külön nevűek.
 - Készült: `ConsentState` + `CookieConsentState` (szerver által olvasható döntés), `ConsentDecision`, `CookieRegistry` + `ConfigCookieRegistry` + `CookieDefinition`, `ConsentRecord`, `ConsentLog::history`, `ConsentChoice::$globalPrivacyControl`; `core_consent_logs.gpc` (bővítő, `INSTANT`); a `ConsentController` beállítja a `vendolum_consent` sütit és GPC esetén tiltja a marketinget; a `consent.decision` Inertia-prop; az adatkezelési tájékoztató süti-táblázata generált (`{{cookies.table}}`).
-- Döntések: az `appearance` és `sidebar_state` sütik „feltétlenül szükséges” besorolást kaptak (a felhasználó kérésére megjegyzett felületi állapot; **a besorolást a jogász ellenőrzi**); GPC esetén csak a marketing tiltott (az elemzés a hozzájárulástól függ); más házirend-verzió újra-megkérdezést jelent; a tájékoztató táblázata a dokumentum saját nyelvén készül (az angol szöveg hiányában magyarul).
+- Döntések: az `appearance` és `sidebar_state` sütik „feltétlenül szükséges” besorolást kaptak (a felhasználó kérésére megjegyzett felületi állapot; **a besorolást a jogász ellenőrzi**); GPC esetén a marketing és az elemzés is tiltott (a szeletterv szerint; a QA javította); más házirend-verzió újra-megkérdezést jelent; a tájékoztató táblázata a dokumentum saját nyelvén készül (az angol szöveg hiányában magyarul).
 - Szerződésváltozás: additív (a Core `Contracts\Privacy` névtere); a `ConsentLog` új metódust kapott (egyetlen megvalósítása a `DatabaseConsentLog`), a `ConsentChoice` záró, alapértékes paramétert.
 - Kipróbálva (Docker): `modules/Core/tests/Privacy` (új: `ConsentStateTest`, `CookieRegistryTest`, a `ConsentLogTest` bővítve), `tests/Feature/ConsentTest` (11), a jogi dokumentumok tesztjei.
 - Nincs kipróbálva: a teljes PHPStan és phpat helyben (a `CI Gate` futtatja); a felület (a süti-sáv a szerveres döntésből még nem inicializálódik: S4).

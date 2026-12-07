@@ -108,14 +108,16 @@ final readonly class MarkdownLegalDocuments implements LegalDocuments
             '| '.$this->translator->get('core::cookies.table.name', [], $locale)
                 .' | '.$this->translator->get('core::cookies.table.category', [], $locale)
                 .' | '.$this->translator->get('core::cookies.table.purpose', [], $locale)
+                .' | '.$this->translator->get('core::cookies.table.provider', [], $locale)
                 .' | '.$this->translator->get('core::cookies.table.lifetime', [], $locale).' |',
-            '|---|---|---|---|',
+            '|---|---|---|---|---|',
         ];
 
         foreach ($this->cookies->all() as $cookie) {
             $rows[] = '| `'.$cookie->name.'`'
                 .' | '.$this->categoryLabel($cookie->category, $locale)
                 .' | '.$this->cell($this->translator->get($cookie->purposeKey, [], $locale))
+                .' | '.$this->cell($cookie->provider ?? $this->translator->get('core::cookies.providers.first_party', [], $locale))
                 .' | '.$this->cell($this->translator->get($cookie->lifetimeKey, [], $locale)).' |';
         }
 

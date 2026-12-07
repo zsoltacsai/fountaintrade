@@ -7,12 +7,16 @@ return [
         'name' => 'Süti',
         'category' => 'Kategória',
         'purpose' => 'Cél',
+        'provider' => 'Szolgáltató',
         'lifetime' => 'Élettartam',
     ],
     'categories' => [
         'necessary' => 'Feltétlenül szükséges',
         'analytics' => 'Elemzés',
         'marketing' => 'Marketing',
+    ],
+    'providers' => [
+        'first_party' => 'Vendolum (első fél)',
     ],
     'purposes' => [
         'session' => 'A bejelentkezett munkamenet azonosítója.',

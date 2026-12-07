@@ -55,7 +55,7 @@ final class ConsentStateTest extends TestCase
         }
     }
 
-    public function test_global_privacy_control_blocks_marketing_even_after_a_consent(): void
+    public function test_global_privacy_control_blocks_analytics_and_marketing_even_after_a_consent(): void
     {
         $cookie = $this->state()->encode(new ConsentChoice(['analytics' => true, 'marketing' => true], '2026-11'));
         $request = $this->request($cookie, ['Sec-GPC' => '1']);
@@ -63,6 +63,17 @@ final class ConsentStateTest extends TestCase
         $decision = $this->state()->decision($request);
 
         $this->assertTrue($decision->globalPrivacyControl);
+        $this->assertFalse($decision->allows(ConsentCategory::Analytics));
+        $this->assertFalse($decision->allows(ConsentCategory::Marketing));
+        $this->assertTrue($decision->allows(ConsentCategory::Necessary));
+    }
+
+    public function test_without_the_signal_a_consent_to_analytics_stays_effective(): void
+    {
+        $cookie = $this->state()->encode(new ConsentChoice(['analytics' => true, 'marketing' => false], '2026-11'));
+
+        $decision = $this->state()->decision($this->request($cookie));
+
         $this->assertTrue($decision->allows(ConsentCategory::Analytics));
         $this->assertFalse($decision->allows(ConsentCategory::Marketing));
     }

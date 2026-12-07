@@ -27,7 +27,9 @@ final class ConsentController
         $categories = $request->categories();
 
         if ($globalPrivacyControl) {
-            $categories[ConsentCategory::Marketing->value] = false;
+            foreach (ConsentCategory::optional() as $category) {
+                $categories[$category->value] = false;
+            }
         }
 
         $choice = new ConsentChoice(

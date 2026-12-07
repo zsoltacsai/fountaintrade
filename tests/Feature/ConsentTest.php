@@ -122,7 +122,7 @@ final class ConsentTest extends TestCase
         );
     }
 
-    public function test_global_privacy_control_turns_marketing_off_in_the_log_and_the_cookie(): void
+    public function test_global_privacy_control_turns_analytics_and_marketing_off_in_the_log_and_the_cookie(): void
     {
         $response = $this->withHeader('Sec-GPC', '1')
             ->post('/consent', ['categories' => ['analytics' => true, 'marketing' => true]]);
@@ -133,12 +133,13 @@ final class ConsentTest extends TestCase
         $categories = json_decode((string) $row['categories'], true);
 
         $this->assertFalse($categories['marketing']);
-        $this->assertTrue($categories['analytics']);
+        $this->assertFalse($categories['analytics']);
         $this->assertSame(1, (int) $row['gpc']);
 
         $payload = json_decode((string) $response->getCookie('vendolum_consent')?->getValue(), true);
 
         $this->assertFalse($payload['categories']['marketing']);
+        $this->assertFalse($payload['categories']['analytics']);
 
         $this->withHeader('Sec-GPC', '1')->get('/')->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
             ->where('consent.decision.globalPrivacyControl', true),

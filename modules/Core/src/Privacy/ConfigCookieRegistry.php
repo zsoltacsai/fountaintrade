@@ -11,6 +11,8 @@ use Illuminate\Contracts\Config\Repository as ConfigRepository;
 
 final readonly class ConfigCookieRegistry implements CookieRegistry
 {
+    public const string FIRST_PARTY = 'first_party';
+
     private const array PURPOSES = [
         'session' => 'core::cookies.purposes.session',
         'xsrf' => 'core::cookies.purposes.xsrf',
@@ -56,6 +58,7 @@ final readonly class ConfigCookieRegistry implements CookieRegistry
                 category: $category,
                 purposeKey: $purpose,
                 lifetimeKey: $lifetime,
+                provider: $this->provider($entry),
             );
         }
 
@@ -71,6 +74,16 @@ final readonly class ConfigCookieRegistry implements CookieRegistry
             $this->all(),
             static fn (CookieDefinition $cookie): bool => $cookie->category === $category,
         ));
+    }
+
+    /**
+     * @param  array<mixed>  $entry
+     */
+    private function provider(array $entry): ?string
+    {
+        $provider = $entry['provider'] ?? self::FIRST_PARTY;
+
+        return is_string($provider) && $provider !== '' && $provider !== self::FIRST_PARTY ? $provider : null;
     }
 
     /**

@@ -40,6 +40,41 @@ final class CookieRegistryTest extends TestCase
         }
     }
 
+    public function test_every_registered_cookie_is_first_party_unless_a_provider_is_named(): void
+    {
+        foreach ($this->app->make(CookieRegistry::class)->all() as $cookie) {
+            $this->assertNull($cookie->provider, $cookie->name);
+        }
+
+        config(['core_privacy.cookies' => [
+            ['name' => 'own', 'category' => 'necessary', 'purpose' => 'session', 'lifetime' => 'year', 'provider' => 'first_party'],
+            ['name' => 'implicit', 'category' => 'necessary', 'purpose' => 'session', 'lifetime' => 'year'],
+            ['name' => '_ga', 'category' => 'analytics', 'purpose' => 'session', 'lifetime' => 'year', 'provider' => 'Example Analytics Ltd'],
+        ]]);
+
+        $providers = array_map(
+            static fn ($cookie): ?string => $cookie->provider,
+            $this->app->make(CookieRegistry::class)->all(),
+        );
+
+        $this->assertSame([null, null, 'Example Analytics Ltd'], $providers);
+    }
+
+    public function test_the_generated_table_names_the_provider_of_each_cookie(): void
+    {
+        config(['core_privacy.cookies' => [
+            ['name' => 'own', 'category' => 'necessary', 'purpose' => 'session', 'lifetime' => 'year', 'provider' => 'first_party'],
+            ['name' => '_ga', 'category' => 'analytics', 'purpose' => 'session', 'lifetime' => 'year', 'provider' => 'Example Analytics Ltd'],
+        ]]);
+
+        $document = $this->app->make(LegalDocuments::class)->find('privacy', 'hu');
+
+        $this->assertNotNull($document);
+        $this->assertStringContainsString('Szolgáltató', $document->html);
+        $this->assertStringContainsString('Vendolum (első fél)', $document->html);
+        $this->assertStringContainsString('Example Analytics Ltd', $document->html);
+    }
+
     public function test_a_cookie_with_an_unknown_category_or_name_is_skipped(): void
     {
         config(['core_privacy.cookies' => [
