@@ -54,7 +54,8 @@ final class PrivacyRegimePageTest extends TestCase
             ->getJson(route('core.tenant-settings.privacy'))
             ->assertOk()
             ->assertJsonPath('regime.key', 'eu')
-            ->assertJsonPath('regime.consent_model', 'opt_in');
+            ->assertJsonPath('regime.consent_model', 'opt_in')
+            ->assertJsonPath('reviewed', false);
     }
 
     public function test_a_manager_may_view_the_regime(): void

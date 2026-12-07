@@ -7,6 +7,7 @@ return [
     'description' => 'A summary of the data protection rules that apply to this workspace by its country.',
     'draft_notice' => 'Draft: this summary is an informational template and is not legal advice until a lawyer has approved it.',
     'retention_unverified' => 'The accounting retention period for this country has not yet been confirmed by an accountant.',
+    'state_law_unverified' => 'The state law is shown as a draft: it has not yet been confirmed by a lawyer.',
     'basis' => [
         'country' => 'Country',
         'state' => 'State',
@@ -17,12 +18,12 @@ return [
     'duties' => [
         'title' => 'Deadlines and duties',
         'requests' => 'Responding to data subject requests',
-        'requests_value' => ':days days, extendable by a further :extension days where justified.',
+        'requests_value' => ':days, extendable by a further :extension where justified.',
         'breach' => 'Reporting a personal data breach to the authority',
-        'breach_value' => 'within :hours hours',
+        'breach_value' => 'within :hours',
         'breach_none' => 'Varies by state.',
         'retention' => 'Retention of accounting records',
-        'retention_value' => ':years years',
+        'retention_value' => ':years',
     ],
     'consent' => [
         'title' => 'Cookies and tracking',

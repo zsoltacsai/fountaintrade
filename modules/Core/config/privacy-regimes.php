@@ -18,7 +18,20 @@ return [
         'TX' => 'TDPSA',
         'UT' => 'UCPA',
         'VA' => 'VCDPA',
+        'DE' => 'DPDPA',
+        'IA' => 'ICDPA',
+        'IN' => 'INDPA',
+        'KY' => 'KCDPA',
+        'MD' => 'MODPA',
+        'MN' => 'MNCDPA',
+        'NE' => 'NDPA',
+        'NH' => 'NHPA',
+        'NJ' => 'NJDPA',
+        'RI' => 'RIDPA',
+        'TN' => 'TIPA',
     ],
+
+    'unverified_us_state_laws' => ['DE', 'IA', 'IN', 'KY', 'MD', 'MN', 'NE', 'NH', 'NJ', 'RI', 'TN'],
 
     'verified_retention_countries' => ['HU'],
 
@@ -79,7 +92,7 @@ return [
             'laws' => ['GDPR-equivalent baseline'],
             'authority' => [
                 'name' => 'Local data protection authority',
-                'url' => 'https://www.edpb.europa.eu/about-edpb/about-edpb/members_en',
+                'url' => 'https://globalprivacyassembly.org',
             ],
             'request_deadline_days' => 30,
             'request_extension_days' => 60,
