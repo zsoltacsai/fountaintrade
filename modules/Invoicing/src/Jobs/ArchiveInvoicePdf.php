@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Jobs;
 
+use FountainTrade\Core\Contracts\Queue\QueueName;
 use FountainTrade\Core\Contracts\Tenancy\TenantAware;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
@@ -32,7 +33,9 @@ final class ArchiveInvoicePdf implements ShouldQueue, TenantAware
     public function __construct(
         public readonly int $tenantId,
         public readonly int $invoiceId,
-    ) {}
+    ) {
+        $this->onQueue(QueueName::Invoicing->value);
+    }
 
     public function tenantId(): int
     {

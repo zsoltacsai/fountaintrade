@@ -31,7 +31,7 @@ services:
 
     worker:
         <<: *app
-        command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=3", "--max-time=3600"]
+        command: ["php", "artisan", "queue:work", "--queue=critical,default,invoicing,channels,feeds,ai,mail", "--sleep=1", "--tries=3", "--max-time=3600"]
         restart: unless-stopped
 
     scheduler:

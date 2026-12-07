@@ -1,0 +1,1 @@
+- Új `Contracts\Queue` névtér (kizárólag bővítés): `QueueName` (a sor-nevek: `critical`, `default`, `invoicing`, `channels`, `feeds`, `ai`, `mail`) és a `TenantFairness` feladat-middleware (bérlőnként és soronként párhuzamossági és percenkénti korlát; `docs/scaling.md`).
