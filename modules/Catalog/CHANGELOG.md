@@ -2,6 +2,9 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- Katalógus-kiegészítés (`feat/catalog-inventory-completion`): márkák (`catalog_brands`, `catalog_products.brand_id`, kompozit FK, CRUD, audit), ártörténet (`catalog_price_history`, forrásjelölés kézi/import, `ProductPriceChanged` esemény, `GET products/{product}/price-history`), kereső és lapozott terméklista (szűrés márka, kategória, típus, aktív szerint), belső EAN-13 vonalkód-generálás (`catalog_barcode_sequences`, `200` előtag, bérlőnként számláló) és címkenyomtatás (`catalog/Labels`, EAN-13/EAN-8/UPC-A SVG).
+- Szerződés (additív): `ProductCatalog::findMany`, `ProductCatalog::search`, `ProductData::$brandId` (záró, alapértékes), `ProductPriceHistory`, `PriceChangeData`, `PriceChangeSource`, `Events\ProductPriceChanged`.
+- Termék-CSV import: `brand` mező, `create_missing` opció (hiányzó kategória és márka létrehozása), `unknown_brand` sorhiba; a visszavonás állapota a márkát is tartalmazza.
 - Kereskedelmi mezők (additív, nullable): több vonalkód termékenként (`catalog_product_barcodes`, elsődleges + másodlagos, bérlőn belül egyedi GTIN-normalizált kulcs, ellenőrző számjegy figyelmeztetésként), mértékegység (`ProductUnit` alapértékek), nettó és bruttó eladási ár, beszerzési ár (a pénznem legkisebb egységében), ÁFA-kulcs (`vat_rate_code`, a Core `VatRateResolver` kulcsai); nettó–bruttó konzisztencia-ellenőrzés tűréssel.
 - Szerződés (additív): `ProductCatalog::findByBarcode`, a `ProductData` új, alapértékes záró mezői (`unit`, `primaryBarcode`, `secondaryBarcodes`, `salePriceNet`, `salePriceGross`, `purchasePriceNet`, `vatRateCode`, `vatRateBasisPoints`, `vatTreatment`).
 - Termékűrlap és JSON API: új mezők, hiányzó kulcs = változatlan; hu+en szövegek.

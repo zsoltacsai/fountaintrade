@@ -10,9 +10,12 @@ import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
 import {
     destroy as destroyProduct,
+    index as indexProducts,
     store as storeProduct,
     update as updateProduct,
 } from '@/routes/catalog/products';
+import { index as labelsIndex } from '@/routes/catalog/labels';
+import { generate as generateBarcode } from '@/routes/catalog/products/barcode';
 import { index as variantsIndex } from '@/routes/catalog/products/variants';
 
 type ProductTypeOption = {
@@ -28,6 +31,8 @@ type ProductItem = {
     type_label: string;
     category_id: number | null;
     category_name: string | null;
+    brand_id: number | null;
+    brand_name: string | null;
     description: string | null;
     active: boolean;
     variants_count: number;
@@ -52,10 +57,33 @@ type ProductCategoryOption = {
     name: string;
 };
 
+type ProductBrandOption = {
+    id: number;
+    name: string;
+};
+
+type ProductPagination = {
+    page: number;
+    per_page: number;
+    total: number;
+    last_page: number;
+};
+
+type ProductFilters = {
+    q: string;
+    category_id: number | null;
+    brand_id: number | null;
+    type: string | null;
+    active: boolean | null;
+};
+
 const props = defineProps<{
     products: ProductItem[];
+    pagination: ProductPagination;
+    filters: ProductFilters;
     types: ProductTypeOption[];
     categories: ProductCategoryOption[];
+    brands: ProductBrandOption[];
     units: SelectOption[];
     vatRates: SelectOption[];
     currency: string;
@@ -66,11 +94,35 @@ const { t } = useI18n();
 
 const editingId = ref<number | null>(null);
 
+const searchTerm = ref(props.filters.q);
+const categoryFilter = ref<number | null>(props.filters.category_id);
+const brandFilter = ref<number | null>(props.filters.brand_id);
+const typeFilter = ref<string>(props.filters.type ?? '');
+const activeFilter = ref<string>(
+    props.filters.active === null ? '' : props.filters.active ? '1' : '0',
+);
+
+const applyFilters = (page = 1): void => {
+    router.get(
+        indexProducts.url(),
+        {
+            q: searchTerm.value || undefined,
+            category_id: categoryFilter.value ?? undefined,
+            brand_id: brandFilter.value ?? undefined,
+            type: typeFilter.value || undefined,
+            active: activeFilter.value || undefined,
+            page: page > 1 ? page : undefined,
+        },
+        { preserveScroll: true, preserveState: true },
+    );
+};
+
 const createForm = useForm({
     sku: '',
     name: '',
     type: props.types[0]?.value ?? 'finished_good',
     category_id: null as number | null,
+    brand_id: null as number | null,
     description: '',
     active: true,
     unit: '',
@@ -87,6 +139,7 @@ const editForm = useForm({
     name: '',
     type: props.types[0]?.value ?? 'finished_good',
     category_id: null as number | null,
+    brand_id: null as number | null,
     description: '',
     active: true,
     unit: '',
@@ -115,6 +168,7 @@ const submitCreate = (): void => {
                 'vat_rate_code',
             );
             createForm.category_id = null;
+            createForm.brand_id = null;
         },
     });
 };
@@ -126,6 +180,7 @@ const startEdit = (product: ProductItem): void => {
     editForm.name = product.name;
     editForm.type = product.type;
     editForm.category_id = product.category_id;
+    editForm.brand_id = product.brand_id;
     editForm.description = product.description ?? '';
     editForm.active = product.active;
     editForm.unit = product.unit ?? '';
@@ -153,6 +208,10 @@ const submitEdit = (): void => {
             editingId.value = null;
         },
     });
+};
+
+const generateProductBarcode = (product: ProductItem): void => {
+    router.post(generateBarcode.url(product.id), {}, { preserveScroll: true });
 };
 
 const removeProduct = (product: ProductItem): void => {
@@ -266,6 +325,28 @@ const removeProduct = (product: ProductItem): void => {
                     </option>
                 </select>
                 <InputError :message="createForm.errors.category_id" />
+            </div>
+            <div class="grid gap-2">
+                <Label for="product-brand">{{
+                    t('catalog::products.brands.field')
+                }}</Label>
+                <select
+                    id="product-brand"
+                    v-model="createForm.brand_id"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                    <option :value="null">
+                        {{ t('catalog::products.brands.no_brand') }}
+                    </option>
+                    <option
+                        v-for="brand in brands"
+                        :key="brand.id"
+                        :value="brand.id"
+                    >
+                        {{ brand.name }}
+                    </option>
+                </select>
+                <InputError :message="createForm.errors.brand_id" />
             </div>
 
             <div class="grid gap-2">
@@ -483,6 +564,28 @@ const removeProduct = (product: ProductItem): void => {
                 </select>
                 <InputError :message="editForm.errors.category_id" />
             </div>
+            <div class="grid gap-2">
+                <Label for="edit-product-brand">{{
+                    t('catalog::products.brands.field')
+                }}</Label>
+                <select
+                    id="edit-product-brand"
+                    v-model="editForm.brand_id"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                    <option :value="null">
+                        {{ t('catalog::products.brands.no_brand') }}
+                    </option>
+                    <option
+                        v-for="brand in brands"
+                        :key="brand.id"
+                        :value="brand.id"
+                    >
+                        {{ brand.name }}
+                    </option>
+                </select>
+                <InputError :message="editForm.errors.brand_id" />
+            </div>
 
             <div class="grid gap-2">
                 <Label for="edit-product-barcode">{{
@@ -624,6 +727,115 @@ const removeProduct = (product: ProductItem): void => {
             </div>
         </form>
 
+        <form
+            class="flex flex-wrap items-end gap-3"
+            @submit.prevent="applyFilters()"
+        >
+            <div class="grid gap-1">
+                <Label for="product-search">{{
+                    t('catalog::products.filters.search')
+                }}</Label>
+                <Input
+                    id="product-search"
+                    v-model="searchTerm"
+                    type="search"
+                    :placeholder="
+                        t('catalog::products.filters.search_placeholder')
+                    "
+                />
+            </div>
+            <div class="grid gap-1">
+                <Label for="product-filter-category">{{
+                    t('catalog::products.categories.title')
+                }}</Label>
+                <select
+                    id="product-filter-category"
+                    v-model="categoryFilter"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    @change="applyFilters()"
+                >
+                    <option :value="null">
+                        {{ t('catalog::products.filters.all') }}
+                    </option>
+                    <option
+                        v-for="category in categories"
+                        :key="category.id"
+                        :value="category.id"
+                    >
+                        {{ category.name }}
+                    </option>
+                </select>
+            </div>
+            <div class="grid gap-1">
+                <Label for="product-filter-brand">{{
+                    t('catalog::products.brands.field')
+                }}</Label>
+                <select
+                    id="product-filter-brand"
+                    v-model="brandFilter"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    @change="applyFilters()"
+                >
+                    <option :value="null">
+                        {{ t('catalog::products.filters.all') }}
+                    </option>
+                    <option
+                        v-for="brand in brands"
+                        :key="brand.id"
+                        :value="brand.id"
+                    >
+                        {{ brand.name }}
+                    </option>
+                </select>
+            </div>
+            <div class="grid gap-1">
+                <Label for="product-filter-type">{{
+                    t('catalog::products.form.type')
+                }}</Label>
+                <select
+                    id="product-filter-type"
+                    v-model="typeFilter"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    @change="applyFilters()"
+                >
+                    <option value="">
+                        {{ t('catalog::products.filters.all') }}
+                    </option>
+                    <option
+                        v-for="type in types"
+                        :key="type.value"
+                        :value="type.value"
+                    >
+                        {{ type.label }}
+                    </option>
+                </select>
+            </div>
+            <div class="grid gap-1">
+                <Label for="product-filter-active">{{
+                    t('catalog::products.form.active')
+                }}</Label>
+                <select
+                    id="product-filter-active"
+                    v-model="activeFilter"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    @change="applyFilters()"
+                >
+                    <option value="">
+                        {{ t('catalog::products.filters.all') }}
+                    </option>
+                    <option value="1">
+                        {{ t('catalog::products.filters.active_only') }}
+                    </option>
+                    <option value="0">
+                        {{ t('catalog::products.inactive') }}
+                    </option>
+                </select>
+            </div>
+            <Button type="submit" variant="outline">{{
+                t('catalog::products.filters.apply')
+            }}</Button>
+        </form>
+
         <div class="overflow-x-auto rounded-lg border border-border">
             <table class="w-full border-collapse text-sm">
                 <thead class="bg-muted/40 text-left text-muted-foreground">
@@ -711,7 +923,31 @@ const removeProduct = (product: ProductItem): void => {
                                         ({{ product.variants_count }})
                                     </Link>
                                 </Button>
+                                <Button variant="outline" size="sm" as-child>
+                                    <Link
+                                        :href="
+                                            labelsIndex.url({
+                                                query: { 'ids[]': product.id },
+                                            })
+                                        "
+                                    >
+                                        {{ t('catalog::products.labels.open') }}
+                                    </Link>
+                                </Button>
                                 <template v-if="canManage">
+                                    <Button
+                                        v-if="!product.barcode"
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="generateProductBarcode(product)"
+                                    >
+                                        {{
+                                            t(
+                                                'catalog::products.barcode_generation.generate',
+                                            )
+                                        }}
+                                    </Button>
                                     <Button
                                         type="button"
                                         variant="outline"
@@ -742,6 +978,39 @@ const removeProduct = (product: ProductItem): void => {
                     </tr>
                 </tbody>
             </table>
+        </div>
+
+        <div
+            v-if="pagination.last_page > 1"
+            class="flex items-center justify-between text-sm text-muted-foreground"
+        >
+            <span>{{
+                t('catalog::products.pagination.summary', {
+                    page: pagination.page,
+                    pages: pagination.last_page,
+                    total: pagination.total,
+                })
+            }}</span>
+            <div class="flex gap-2">
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    :disabled="pagination.page <= 1"
+                    @click="applyFilters(pagination.page - 1)"
+                >
+                    {{ t('catalog::products.pagination.previous') }}
+                </Button>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    :disabled="pagination.page >= pagination.last_page"
+                    @click="applyFilters(pagination.page + 1)"
+                >
+                    {{ t('catalog::products.pagination.next') }}
+                </Button>
+            </div>
         </div>
     </div>
 </template>

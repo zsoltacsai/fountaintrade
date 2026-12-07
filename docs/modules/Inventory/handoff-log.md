@@ -4,6 +4,13 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerülj felülre.
 
+### 2026-12-07, Claude, alacsony készlet, átvezetés, leltár (`feat/catalog-inventory-completion`)
+- Készült: `inventory_stock_thresholds`, `LowStockMonitor`, `LowStockReached` (küszöb-átlépéskor); `inventory_stock_transfers` + `StockTransfers` (azonnali, atomi, `TransferOut`/`TransferIn`); `inventory_stock_takes` + `StockTakes`; felületek (`LowStock`, `Transfers`, `StockTakes`, `StockTake`); a készletlista `findMany`-vel old fel. Döntések: `details.md` „Alacsony készlet, átvezetés, leltár (L1–L3)”.
+- Szerződésváltozás: additív (új szerződések és események, `StockMovementReason::TransferOut|TransferIn`); a kézi mozgásűrlap csak a kézi okokat fogadja.
+- Kipróbálva: Inventory PHPUnit (új: `LowStockTest`, `StockTransferTest`, `StockTakeTest`); PHPStan a modulra, Pint, `ft:i18n:check`, `vue-tsc`.
+- Nincs kipróbálva: böngészős végigjátszás; párhuzamos átvezetés valódi két kapcsolattal; a teljes suite és a `compat` a `CI Gate`-en.
+- Következő: lot/FEFO, „úton lévő” átvezetés, a készletlista keresése és lapozása, értesítő csatorna a `LowStockReached` eseményre.
+
 ### 2026-12-06, Claude, Inventory: induló készlet import, vonalkód és raktár-paraméter (Import I4 profilokhoz, `feat/import-i4-profiles-jutasoft-axelpro`)
 - Készült (`StockImportTarget`, additív): új `barcode` mező (a cikkszám üres esetén a `ProductCatalog::findByBarcode` oldja fel a terméket, ismeretlen: `unknown_product` a `barcode` mezőn; a cikkszám erősebb), a `sku` már nem önmagában kötelező (a kettő közül az egyik kell), új természetes kulcs `(barcode, location)`, új `default_location` opció (a bérlő aktív telephelyei; a telephely nélküli sorokra érvényes figyelmeztetés nélkül, a sor saját cellája erősebb; inaktív vagy más bérlő telephelye hiba). Fordítás hu+en.
 - Szerződésváltozás: nincs (a `ProductCatalog::findByBarcode` a Catalog #99-es szelete; a célpont mezői és opciói az Import motor felé additívak).

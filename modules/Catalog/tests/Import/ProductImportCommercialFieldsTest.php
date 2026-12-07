@@ -78,7 +78,7 @@ final class ProductImportCommercialFieldsTest extends TestCase
     {
         $keys = array_map(static fn ($field): string => $field->key, $this->target->fields());
 
-        $this->assertSame(['sku', 'name', 'type', 'category', 'description', 'active', 'barcode', 'secondary_barcodes', 'unit', 'sale_price_net', 'sale_price_gross', 'purchase_price_net', 'vat_rate'], $keys);
+        $this->assertSame(['sku', 'name', 'type', 'category', 'brand', 'description', 'active', 'barcode', 'secondary_barcodes', 'unit', 'sale_price_net', 'sale_price_gross', 'purchase_price_net', 'vat_rate'], $keys);
     }
 
     /**

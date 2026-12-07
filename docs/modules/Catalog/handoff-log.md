@@ -4,6 +4,13 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerüljön legfelülre.
 
+### 2026-12-07, Claude, márkák, ártörténet, keresés, vonalkód-generálás, címke (`feat/catalog-inventory-completion`)
+- Készült: `catalog_brands` + `brand_id`, `catalog_price_history` + `ProductPriceChanged`, kereső/lapozott lista és `ProductCatalog::findMany`/`search`, `catalog_barcode_sequences` + belső EAN-13 generálás, `Labels.vue` (EAN-13/EAN-8/UPC-A SVG), import `brand` mező és `create_missing` opció. Döntések: `details.md` „Márkák, ártörténet, keresés, vonalkód-generálás, címke (C1–C7)”.
+- Szerződésváltozás: additív (`ProductCatalog::findMany`, `search`, `ProductData::$brandId`, `ProductPriceHistory`, `PriceChangeData`, `PriceChangeSource`, `ProductPriceChanged`).
+- Kipróbálva: Catalog PHPUnit (új: `ProductSearchTest`, `ProductBrandTest`, `ProductPriceHistoryTest`, `ProductBarcodeGenerationTest`, `LinearBarcodeTest`); PHPStan a modulra, Pint, `ft:i18n:check`, `vp check`, `vue-tsc`.
+- Nincs kipróbálva: böngészős végigjátszás, a címke tényleges nyomtatása, kép, soft delete; a teljes suite és a `compat` a `CI Gate`-en.
+- Következő: kép; a `products` csomagkorlát a kézi űrlapon; soft delete.
+
 ### 2026-12-06, Claude, kereskedelmi mezők: vonalkód, mértékegység, ár, ÁFA (`feat/catalog-barcode-price-vat-fields`)
 - Készült: `catalog_product_barcodes` tábla és `Models\ProductBarcode`; `catalog_products` új nullable oszlopai (`unit`, `price_currency`, `sale_price_net/gross`, `purchase_price_net`, `vat_rate_code`, `OnlineSchema` INSTANT); `Services\BarcodeNormalizer`, `ProductPricing`, `ProductAttributeChecks`, `ProductIssue`, `PricingResult`, `ProductBarcodeConflict`; `Contracts\ProductUnit`; `ProductWriter`, `ProductRules`, `ProductInputNormalizer`, `ProductController`, `Products.vue` bővítve; `ProductCatalog::findByBarcode`, `ProductData` új záró mezői; `ProductImportTarget` új mezői, hibakódjai és `sku_from_barcode` opciója; hu+en `products.php`/`import.php`.
 - Döntések: `details.md` K1–K8 (külön vonalkód-tábla GTIN-kulccsal, szabad szövegű, normalizált mértékegység, legkisebb pénzegységben tárolt ár, ÁFA-kód a Core kulcsaival, tűrés `max(1 főegység, 0,5%)`, hiányzó kulcs = változatlan, közös ellenőrzés, import).
