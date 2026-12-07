@@ -51,6 +51,8 @@ return [
             'sales' => [
                 'view' => 'Eladások és a kasszaoldal megtekintése',
                 'sell' => 'Eladás rögzítése a kasszán',
+                'manual-line' => 'Kézi tétel felvétele az eladásra',
+                'approve-manual-line' => 'Kézi tétel felvétele, ha a munkaterület jóváhagyáshoz köti',
             ],
             'returns' => [
                 'manage' => 'Visszárú és sztornó rögzítése',
@@ -58,6 +60,9 @@ return [
             'closings' => [
                 'view' => 'Napi zárási riportok megtekintése',
                 'manage' => 'Napi zárás létrehozása és lezárása',
+            ],
+            'settings' => [
+                'manage' => 'A kassza beállításainak módosítása',
             ],
         ],
         'cash' => [

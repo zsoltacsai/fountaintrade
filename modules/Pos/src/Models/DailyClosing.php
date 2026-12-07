@@ -9,6 +9,7 @@ use FountainTrade\Pos\Closings\ClosingWindow;
 use FountainTrade\Pos\Contracts\ClosingCashSessionSummary;
 use FountainTrade\Pos\Contracts\ClosingCashSummary;
 use FountainTrade\Pos\Contracts\DailyClosingData;
+use FountainTrade\Pos\Contracts\ManualLineSummary;
 use FountainTrade\Pos\Contracts\PaymentBreakdownRow;
 use FountainTrade\Pos\Contracts\PaymentMethod;
 use FountainTrade\Pos\Contracts\VatBreakdownRow;
@@ -37,6 +38,7 @@ use Illuminate\Support\Carbon;
  * @property array<int, array<string, mixed>> $vat_breakdown
  * @property array<int, array<string, mixed>> $payment_breakdown
  * @property array<string, mixed> $cash_summary
+ * @property array<string, mixed>|null $manual_summary
  * @property string|null $note
  * @property int|null $actor_id
  * @property Carbon $closed_at
@@ -63,6 +65,7 @@ use Illuminate\Support\Carbon;
     'vat_breakdown',
     'payment_breakdown',
     'cash_summary',
+    'manual_summary',
     'note',
     'actor_id',
     'closed_at',
@@ -97,6 +100,7 @@ final class DailyClosing extends Model
             'vat_breakdown' => 'array',
             'payment_breakdown' => 'array',
             'cash_summary' => 'array',
+            'manual_summary' => 'array',
             'closed_at' => 'immutable_datetime',
             'window_starts_at' => 'immutable_datetime',
             'window_ends_at' => 'immutable_datetime',
@@ -151,6 +155,7 @@ final class DailyClosing extends Model
             array_values($this->payment_breakdown),
         );
 
+        $manual = $this->manual_summary ?? [];
         $cash = $this->cash_summary;
         $rawSessions = is_array($cash['sessions'] ?? null) ? $cash['sessions'] : [];
         $cashSessions = array_map(
@@ -207,6 +212,12 @@ final class DailyClosing extends Model
             windowStartsAt: $window->startsAt,
             windowEndsAt: $window->endsAt,
             legacyBoundary: $this->isLegacyBoundary(),
+            manualLines: new ManualLineSummary(
+                salesLineCount: (int) ($manual['sales_line_count'] ?? 0),
+                salesGross: (int) ($manual['sales_gross'] ?? 0),
+                returnsLineCount: (int) ($manual['returns_line_count'] ?? 0),
+                returnsGross: (int) ($manual['returns_gross'] ?? 0),
+            ),
         );
     }
 }

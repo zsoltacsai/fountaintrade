@@ -6,6 +6,7 @@ namespace FountainTrade\Pos\Tests\Authorization;
 
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Pos\Models\Sale;
+use FountainTrade\Pos\Settings\PosSettings;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -52,6 +53,24 @@ final class PermissionMatrixTest extends TestCase
                 [SystemRole::Cashier, true],
                 [SystemRole::Accountant, false],
             ],
+            'pos.sales.manual-line' => [
+                [SystemRole::Owner, true],
+                [SystemRole::Manager, true],
+                [SystemRole::Cashier, true],
+                [SystemRole::Accountant, false],
+            ],
+            'pos.sales.approve-manual-line' => [
+                [SystemRole::Owner, true],
+                [SystemRole::Manager, true],
+                [SystemRole::Cashier, false],
+                [SystemRole::Accountant, false],
+            ],
+            'pos.settings.manage' => [
+                [SystemRole::Owner, true],
+                [SystemRole::Manager, true],
+                [SystemRole::Cashier, false],
+                [SystemRole::Accountant, false],
+            ],
         ];
 
         foreach ($matrix as $permission => $roles) {
@@ -68,6 +87,10 @@ final class PermissionMatrixTest extends TestCase
         $locationId = $this->createLocation($tenantId);
         $this->actAsTenant($tenantId);
 
+        if ($permission === 'pos.sales.approve-manual-line') {
+            $this->app->make(PosSettings::class)->set(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL, true);
+        }
+
         if ($permission === 'pos.returns.manage') {
             [$_other, $manager] = $this->tenantWithMember(SystemRole::Manager);
             $saleId = $this->createSaleFor($tenantId, $locationId, $manager->id);
@@ -80,6 +103,9 @@ final class PermissionMatrixTest extends TestCase
                 'pos.sales.sell' => $this->actingAs($user)->postJson(route('pos.store'), $this->salePayload($locationId)),
                 'pos.closings.view' => $this->actingAs($user)->getJson(route('pos.closings.index')),
                 'pos.closings.manage' => $this->actingAs($user)->postJson(route('pos.closings.store'), ['date' => now()->toDateString()]),
+                'pos.sales.manual-line' => $this->actingAs($user)->postJson(route('pos.store'), $this->salePayload($locationId)),
+                'pos.sales.approve-manual-line' => $this->actingAs($user)->postJson(route('pos.store'), $this->salePayload($locationId)),
+                'pos.settings.manage' => $this->actingAs($user)->getJson(route('pos.settings.edit')),
                 default => $this->fail("Unhandled permission [{$permission}]."),
             };
         }

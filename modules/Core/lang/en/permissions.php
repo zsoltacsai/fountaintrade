@@ -51,6 +51,8 @@ return [
             'sales' => [
                 'view' => 'View sales and the checkout page',
                 'sell' => 'Record sales at the checkout',
+                'manual-line' => 'Add manual lines to a sale',
+                'approve-manual-line' => 'Add manual lines when the workspace requires approval',
             ],
             'returns' => [
                 'manage' => 'Record returns and voids',
@@ -58,6 +60,9 @@ return [
             'closings' => [
                 'view' => 'View daily closing reports',
                 'manage' => 'Create and finish daily closings',
+            ],
+            'settings' => [
+                'manage' => 'Change the point of sale settings',
             ],
         ],
         'cash' => [

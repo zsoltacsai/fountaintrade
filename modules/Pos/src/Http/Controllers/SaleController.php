@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Http\Controllers;
 
 use App\Models\User;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
@@ -33,6 +34,7 @@ use FountainTrade\Pos\Http\Requests\StoreSaleRequest;
 use FountainTrade\Pos\Receipts\ReceiptService;
 use FountainTrade\Pos\Returns\QuantityMillis;
 use FountainTrade\Pos\Sales\Checkout;
+use FountainTrade\Pos\Settings\PosSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -55,6 +57,8 @@ final readonly class SaleController
         private VatRateResolver $vatRates,
         private IntlFormatter $intl,
         private TenantTimezone $timezones,
+        private PosSettings $settings,
+        private FeatureFlags $features,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -112,6 +116,10 @@ final readonly class SaleController
             'canSell' => Gate::allows('pos.sales.sell'),
             'canManageReturns' => Gate::allows('pos.returns.manage'),
             'canViewClosings' => Gate::allows('pos.closings.view'),
+            'canUseManualLines' => Gate::allows('pos.sales.manual-line') && (! $this->settings->enabled(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL) || Gate::allows('pos.sales.approve-manual-line')),
+            'manualLineRequiresApproval' => $this->settings->enabled(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL),
+            'saleSoundEnabled' => $this->features->active('pos.sale-sound') && $this->settings->enabled(PosSettings::SALE_SOUND),
+            'canManageSettings' => Gate::allows('pos.settings.manage'),
         ]);
     }
 
@@ -158,8 +166,10 @@ final readonly class SaleController
     {
         Gate::authorize('pos.sales.sell');
 
-        /** @var array{location_id: int, customer_id?: int|null, payment_method: string, cash_received?: string|null, note?: string|null, lines: list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_code: string}>} $validated */
+        /** @var array{location_id: int, customer_id?: int|null, payment_method: string, cash_received?: string|null, note?: string|null, lines: list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_code: string, price_basis?: string|null}>} $validated */
         $validated = $request->validated();
+
+        $this->authorizeManualLines($validated['lines']);
 
         try {
             $sale = $this->checkout->complete(
@@ -381,6 +391,32 @@ final readonly class SaleController
         $tenant = $tenantId > 0 ? $this->tenants->find($tenantId) : null;
 
         return $tenant?->summary->currencyCode ?? 'HUF';
+    }
+
+    /**
+     * @param  list<array{product_sku?: string|null}>  $lines
+     */
+    private function authorizeManualLines(array $lines): void
+    {
+        $hasManualLine = false;
+
+        foreach ($lines as $line) {
+            if (trim((string) ($line['product_sku'] ?? '')) === '') {
+                $hasManualLine = true;
+
+                break;
+            }
+        }
+
+        if (! $hasManualLine) {
+            return;
+        }
+
+        Gate::authorize('pos.sales.manual-line');
+
+        if ($this->settings->enabled(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL)) {
+            Gate::authorize('pos.sales.approve-manual-line');
+        }
     }
 
     private function invalidSaleField(string $reason): string

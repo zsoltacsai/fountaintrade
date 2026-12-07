@@ -21,5 +21,6 @@ final readonly class SaleReturnLineData
         public int $netTotal,
         public int $vatTotal,
         public int $grossTotal,
+        public bool $isManual = false,
     ) {}
 }

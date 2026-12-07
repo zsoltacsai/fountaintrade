@@ -16,6 +16,7 @@ use FountainTrade\Pos\Contracts\ClosingCashSessionSummary;
 use FountainTrade\Pos\Contracts\ClosingCashSummary;
 use FountainTrade\Pos\Contracts\DailyClosingData;
 use FountainTrade\Pos\Contracts\InvalidDailyClosing;
+use FountainTrade\Pos\Contracts\ManualLineSummary;
 use FountainTrade\Pos\Contracts\PaymentBreakdownRow;
 use FountainTrade\Pos\Contracts\PaymentMethod;
 use FountainTrade\Pos\Contracts\VatBreakdownRow;
@@ -127,6 +128,10 @@ final readonly class DailyClosingService
             ];
         }
 
+        $manualSalesCount = 0;
+        $manualSalesGross = 0;
+        $manualReturnsCount = 0;
+        $manualReturnsGross = 0;
         $salesNetTotal = 0;
         $salesVatTotal = 0;
         $salesGrossTotal = 0;
@@ -150,6 +155,11 @@ final readonly class DailyClosingService
             $paymentMap[$methodKey]['sales_rounding'] += $sale->rounding_total;
 
             foreach ($sale->lines as $line) {
+                if ($line->is_manual) {
+                    $manualSalesCount++;
+                    $manualSalesGross += $line->gross_total;
+                }
+
                 $rate = $line->vat_rate_basis_points;
                 $vatMap[$rate] ??= [
                     'sales_net' => 0,
@@ -188,6 +198,11 @@ final readonly class DailyClosingService
             $paymentMap[$methodKey]['returns_rounding'] += $return->rounding_total;
 
             foreach ($return->lines as $line) {
+                if ($line->is_manual) {
+                    $manualReturnsCount++;
+                    $manualReturnsGross += $line->gross_total;
+                }
+
                 $rate = $line->vat_rate_basis_points;
                 $vatMap[$rate] ??= [
                     'sales_net' => 0,
@@ -272,6 +287,7 @@ final readonly class DailyClosingService
             windowStartsAt: $window->startsAt,
             windowEndsAt: $window->endsAt,
             legacyBoundary: $window->legacy,
+            manualLines: new ManualLineSummary($manualSalesCount, $manualSalesGross, $manualReturnsCount, $manualReturnsGross),
             blockedReason: $blockedReason,
         );
     }
@@ -373,6 +389,12 @@ final readonly class DailyClosingService
                             'counted_cash' => $session->countedCash,
                             'difference' => $session->difference,
                         ], $preview->cashSummary->sessions),
+                    ],
+                    'manual_summary' => [
+                        'sales_line_count' => $preview->manualLines->salesLineCount,
+                        'sales_gross' => $preview->manualLines->salesGross,
+                        'returns_line_count' => $preview->manualLines->returnsLineCount,
+                        'returns_gross' => $preview->manualLines->returnsGross,
                     ],
                     'note' => $note,
                     'actor_id' => $actorId,
