@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import { useBillingLabels } from '@/composables/useBillingLabels';
 import { useI18n } from '@/composables/useI18n';
 
 type SubscriptionRow = {
@@ -34,9 +35,11 @@ type Paginator = {
 const props = defineProps<{
     tenants: Paginator;
     filters: { search: string };
+    coupons_enabled: boolean;
 }>();
 
 const { t, formatDate } = useI18n();
+const { statusLabel } = useBillingLabels();
 
 const search = ref(props.filters.search);
 
@@ -62,9 +65,24 @@ function apply(): void {
                     {{ t('billing::billing.admin.description') }}
                 </p>
             </div>
-            <Link href="/admin" class="text-sm underline underline-offset-4">
-                {{ t('admin.nav.dashboard') }}
-            </Link>
+            <div class="flex gap-4 text-sm">
+                <Link
+                    href="/admin/billing/prices"
+                    class="underline underline-offset-4"
+                >
+                    {{ t('billing::prices.admin.nav') }}
+                </Link>
+                <Link
+                    v-if="coupons_enabled"
+                    href="/admin/billing/coupons"
+                    class="underline underline-offset-4"
+                >
+                    {{ t('billing::coupons.admin.nav') }}
+                </Link>
+                <Link href="/admin" class="underline underline-offset-4">
+                    {{ t('admin.nav.dashboard') }}
+                </Link>
+            </div>
         </div>
 
         <form class="flex flex-wrap gap-2" @submit.prevent="apply">
@@ -139,11 +157,7 @@ function apply(): void {
                                 v-else
                                 class="rounded-full border px-2 py-0.5 text-xs"
                             >
-                                {{
-                                    tenant.subscription.status === 'active'
-                                        ? t('billing::billing.status.active')
-                                        : t('billing::billing.status.canceled')
-                                }}
+                                {{ statusLabel(tenant.subscription.status) }}
                             </span>
                         </td>
                         <td class="px-4 py-2">

@@ -50,6 +50,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `Contracts\Import\ImportTarget` (Import I1; `TAG = 'core.import.targets'`): a célmodul valósítja meg és `$container->tag()`-gel regisztrálja; `key()`, `module()`, `requiredPermission()`, `featureFlag()`, `fields(): list<ImportField>`, `options(): list<ImportOption>`, `naturalKeys()`, `plan(ImportRecord, ImportContext): ImportPlan`, `apply(ImportRecord, ImportContext): ImportResult`. Értékobjektumok: `ImportField` (kulcs, `labelKey`, `ImportFieldType`, `required`, `maxLength`, `enumValues`, `enumAliases`, `aliases`, `isKey`), `ImportOption`, `ImportRecord`, `ImportContext` (`runId`, `actorId`, `ImportMode`, opciók), `ImportPlan`, `ImportResult`, `ImportIssue` (csak kód, mező és súly, cellaérték nélkül); enumok: `ImportFieldType`, `ImportMode` (`Plan`, `DryRun`, `Apply`), `ImportAction`, `ImportOutcome`, `ImportSeverity`. Szerződéses teszt: `Tests\Import\ImportContractTest`.
 - `Contracts\Notifications\NotificationInbox` (2.6, új, additív): `unreadCount(User)`, `page(User, int $page, int $perPage, bool $unreadOnly): NotificationPage`, `markRead(User, string $id): bool`, `markAllRead(User): int`; értékobjektumok: `NotificationItem`, `NotificationPage`. Mindig az aktuális bérlő és a megadott felhasználó értesítéseit éri el, kontextus nélkül üres/0/false.
 - A többi szerződés (aktuális felhasználó) az 1. szakaszban készül, az Architekt ágán. A 0.14, 1.1, 1.3, 1.6, 1.7 és 1.8 szerződéseit a tulajdonos feladata kérte ezen az ágon (DoD P15 kivétel).
+- `Contracts\Tenancy\TenantAccess` (`mode()`, `set()`, `ENFORCEMENT_FLAG` = `billing.enforcement`), `TenantAccessMode` (`full`, `read_only`) és `TenantOwners::of()` (SZ1, Billing B5, additív): a hozzáférési mód a `core_tenant_access_modes` táblában van; a `tenant` middleware (`EnsureTenantIsSelected`) csak olvasható módban az állapotváltoztató kérést 403 `billing_read_only` (JSON) vagy visszairányítás + toast (Inertia) válasszal tiltja, **csak ha a `billing.enforcement` flag az adott bérlőre aktív**; engedőlista: biztonságos metódusok, `billing.*`, `core.tenants.*`, `core.notifications.*`, `logout`. A `TenantOwners` a bérlő Tulajdonosait adja az értesítésekhez.
 
 ## Kiadott események
 
@@ -59,6 +60,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `Events\RoleAssigned`, `Events\RoleRevoked` (1.3; `tenantId`, `userId`, `role`, `systemRole`, `actorId`, `occurredAt`, `toAuditContext()`): kiosztás, szerepcsere, eltávolítás, tulajdonosátadás, meghívó-elfogadás. Az 1.9 audit napló erre köt rá.
 - `Events\TenantSwitched` (1.4; `tenantId`, `userId`, `previousTenantId`, `automatic`, `occurredAt`, `toAuditContext()`): minden bérlő-kiválasztáskor (kézi váltás és automatikus választás). Az 1.9 audit napló erre köt rá.
 - `Events\TenantCreated` (1.5; `tenantId`, `userId`, `countryCode`, `occurredAt`): a regisztráció tranzakciója után, minden bérlő-létrehozáskor. Az 1.9 audit napló erre köt rá.
+- `Events\TenantAccessModeChanged` (SZ1; `tenantId`, `previousMode`, `mode`, `source`, `actorId`, `occurredAt`, `toAuditContext()`): audit `tenant.access_mode.changed`.
 - `Events\PlanChanged`, `Events\TenantModuleEntitlementChanged`, `Events\TenantEntitlementOverridden` (1.8; `tenantId`, `actor`, `source`, `occurredAt`, `toAuditContext()`). Az 1.9 audit napló erre köt rá.
 
 ## Figyelt események
@@ -96,6 +98,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `users.phone`, `users.timezone`, `users.terms_accepted_at`, `users.terms_version`, `users.privacy_accepted_at`, `users.privacy_version`, `users.newsletter_consent_at` (1.5, `2026_11_29_130100`, `INSTANT`).
 - `tenants` (bérlőtörzs: `id`, `name`, `slug`, `country_code`, `currency_code`, `status`, `settings`, `secrets`, időbélyegek, `deleted_at`).
 - Előtag: `core_`.
+  - `core_tenant_access_modes` (SZ1; `tenant_id` egyedi, `mode`, `source`, `changed_at`; bővítő, `2026_12_06_150000`).
   - `core_feature_flags` (flag, `scope_type`, `scope_id`, `enabled`, `changed_by`, `changed_from`; egyedi: flag + hatókör).
   - `core_tenant_user` (`id`, `tenant_id`, `user_id`, `status`, `joined_at`, `last_selected_at` (1.4, nullable, `2026_11_29_120000`, `INSTANT`), időbélyegek; egyedi: `tenant_id` + `user_id`).
   - `core_tenant_invitations` (`id`, `tenant_id`, `email`, `role`, `token_hash` egyedi, `invited_by`, `expires_at`, `accepted_at`, időbélyegek).

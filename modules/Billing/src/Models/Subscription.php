@@ -22,6 +22,9 @@ use Illuminate\Support\Carbon;
  * @property string $plan_slug
  * @property Carbon|null $comped_until
  * @property Carbon|null $canceled_at
+ * @property Carbon|null $trial_ends_at
+ * @property Carbon|null $grace_ends_at
+ * @property Carbon|null $read_only_since
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -32,6 +35,9 @@ use Illuminate\Support\Carbon;
     'plan_slug',
     'comped_until',
     'canceled_at',
+    'trial_ends_at',
+    'grace_ends_at',
+    'read_only_since',
 ])]
 final class Subscription extends Model
 {
@@ -49,6 +55,9 @@ final class Subscription extends Model
             'billing_mode' => BillingMode::class,
             'comped_until' => 'datetime',
             'canceled_at' => 'datetime',
+            'trial_ends_at' => 'datetime',
+            'grace_ends_at' => 'datetime',
+            'read_only_since' => 'datetime',
         ];
     }
 
@@ -62,6 +71,9 @@ final class Subscription extends Model
             planSlug: $this->plan_slug,
             compedUntil: $this->comped_until === null ? null : CarbonImmutable::instance($this->comped_until),
             canceledAt: $this->canceled_at === null ? null : CarbonImmutable::instance($this->canceled_at),
+            trialEndsAt: $this->trial_ends_at === null ? null : CarbonImmutable::instance($this->trial_ends_at),
+            graceEndsAt: $this->grace_ends_at === null ? null : CarbonImmutable::instance($this->grace_ends_at),
+            readOnlySince: $this->read_only_since === null ? null : CarbonImmutable::instance($this->read_only_since),
         );
     }
 }

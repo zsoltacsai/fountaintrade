@@ -91,6 +91,7 @@ return [
         'billing' => [
             'subscription' => [
                 'view' => 'View the workspace subscription',
+                'manage' => 'Redeem codes and manage the subscription',
             ],
         ],
         'import' => [

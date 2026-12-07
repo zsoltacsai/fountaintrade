@@ -2,6 +2,12 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
 
+### 2026-12-07, Claude, SZ1: hozzáférési mód és csak olvasható érvényesítés (Billing B5, `feat/billing-b2-b5`)
+- **Core-érintő változás, a Billing PR-jában, külön commitokban** (`feat(core): add the tenant access mode contract…`, `fix(core): gate the read-only enforcement…`). Az Architekt-hatáskör miatt a Billing PR leírásának „Szerződésváltozás” szakasza is tartalmazza.
+- Készült (kizárólag bővítés): `Contracts\Tenancy\TenantAccess` / `TenantAccessMode` / `TenantOwners`, `Events\TenantAccessModeChanged` (audit `tenant.access_mode.changed`), `core_tenant_access_modes` tábla, `TenantAccessManager`, `RoleBasedTenantOwners`; a `tenant` middleware csak olvasható módban tiltja az állapotváltoztató kérést (403 `billing_read_only` / Inertia toast), engedőlista: biztonságos metódusok, `billing.*`, `core.tenants.*`, `core.notifications.*`, `logout`. Az érvényesítés a `billing.enforcement` flag mögött van (alapból ki).
+- Kipróbálva (Docker, helyben): `Tests\Tenancy\TenantAccessTest` (6 teszt: mód és audit, olvasás engedett és írás tiltott, engedőlista, flag ki/be, más bérlő érintetlen, Tulajdonosok listája) és `TenantSelectionTest` zöld; PHPStan a Core-ra tiszta.
+- Nincs kipróbálva: a POS offline szinkron 72 órás kivétele (nincs offline szinkron végpont); a teljes Core tesztkészlet helyben (a `CI Gate` futtatja).
+
 ### 2026-12-05, Claude, `Contracts\Import` (Import I1, `feat/import-i1-customers-csv`)
 - Készült: a Core `Contracts\Import` névtér (`ImportTarget`, `ImportField`, `ImportFieldType`, `ImportOption`, `ImportRecord`, `ImportContext`, `ImportPlan`, `ImportResult`, `ImportIssue`, `ImportMode`, `ImportAction`, `ImportOutcome`, `ImportSeverity`); a célmodulok `core.import.targets` taggel regisztrálnak. Kizárólag bővítés, visszafelé kompatibilis; nincs új tábla vagy migráció.
 - Kipróbálva: `ImportContractTest` (értékobjektumok, a regisztrált célpontok szerződés-ellenőrzése); az Import modul tesztjei a szerződésen át.

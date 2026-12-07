@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'plans' => [
+        'title' => 'Plan selector',
+        'description' => 'Net monthly and yearly prices of the plans; the total updates with the selected add-ons.',
+        'nav' => 'Plans and prices',
+        'cycle' => 'Billing cycle',
+        'monthly' => 'Monthly',
+        'yearly' => 'Yearly',
+        'per_month' => '/ month',
+        'per_year' => '/ year',
+        'addons' => 'Add-ons',
+        'total' => 'Total (net)',
+        'loading' => 'Calculating the total…',
+        'unavailable_title' => 'The price list is not available yet',
+        'unavailable_description' => 'There is no active price list at the moment. Please try again later.',
+        'unavailable_quote' => 'No total can be calculated for this selection.',
+        'pick' => 'Select plan',
+        'selected' => 'Selected',
+        'no_checkout' => 'Changing plans and paying are not available yet; this page only shows the total.',
+    ],
+    'admin' => [
+        'title' => 'Price list',
+        'description' => 'Price versions and the active prices. A new version is created as a draft; activation is a separate, later step.',
+        'nav' => 'Price list',
+        'back' => 'Back to subscriptions',
+        'versions' => 'Price versions',
+        'version' => 'Version',
+        'status' => 'Status',
+        'rows' => 'Items',
+        'valid_from' => 'Valid from',
+        'created_at' => 'Created',
+        'statuses' => [
+            'draft' => 'Draft',
+            'active' => 'Active',
+            'retired' => 'Retired',
+        ],
+        'new_title' => 'New price version (draft)',
+        'new_description' => 'The defaults come from the active version; amounts are net, in the major unit (for example 3990 or 10.90). Creating a version does not change the live prices.',
+        'item' => 'Item',
+        'monthly' => 'Monthly',
+        'yearly' => 'Yearly',
+        'reason' => 'Reason (recorded in the audit log)',
+        'submit' => 'Create draft',
+        'plan' => 'Plan',
+        'addon' => 'Add-on',
+        'empty' => 'There is no price version yet. The first one is filled in by the installation.',
+        'created' => 'The price version was created as a draft.',
+    ],
+    'errors' => [
+        'amount' => 'Enter a valid amount (at most two decimals).',
+        'ending' => 'The amount ending does not match the pricing rule.',
+        'unavailable' => 'No price is available for this selection.',
+    ],
+];

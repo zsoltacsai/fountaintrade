@@ -7,6 +7,7 @@ namespace FountainTrade\Billing\Http\Controllers;
 use FountainTrade\Billing\Contracts\SubscriptionData;
 use FountainTrade\Billing\Contracts\SubscriptionSummary;
 use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -18,6 +19,7 @@ final readonly class SubscriptionOverviewController
         private TenantContext $tenant,
         private SubscriptionSummary $summaries,
         private PlanRepository $plans,
+        private FeatureFlags $features,
     ) {}
 
     public function __invoke(): Response
@@ -28,6 +30,7 @@ final readonly class SubscriptionOverviewController
         $plan = $subscription instanceof SubscriptionData ? $this->plans->find($subscription->planSlug) : null;
 
         return Inertia::render('billing/Overview', [
+            'can_redeem' => $this->features->active('billing.coupons') && Gate::allows('billing.subscription.manage'),
             'subscription' => $subscription instanceof SubscriptionData ? [
                 'status' => $subscription->status->value,
                 'billing_mode' => $subscription->billingMode->value,
@@ -35,6 +38,9 @@ final readonly class SubscriptionOverviewController
                 'plan_name_en' => $plan->nameEn ?? $subscription->planSlug,
                 'comped_until' => $subscription->compedUntil?->toIso8601String(),
                 'canceled_at' => $subscription->canceledAt?->toIso8601String(),
+                'trial_ends_at' => $subscription->trialEndsAt?->toIso8601String(),
+                'grace_ends_at' => $subscription->graceEndsAt?->toIso8601String(),
+                'read_only_since' => $subscription->readOnlySince?->toIso8601String(),
             ] : null,
         ]);
     }

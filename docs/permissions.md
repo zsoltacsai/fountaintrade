@@ -113,3 +113,4 @@ Az `import.run` önmagában nem elég: az adott import célja a saját jogosults
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
 |---|---|---|---|---|---|
 | `billing.subscription.view` | ✓ | ✓ | – | – | a munkaterület előfizetésének (csomag, állapot, lejárat) megtekintése |
+| `billing.subscription.manage` | ✓ | – | – | – | kuponkód beváltása és az előfizetés kezelése (csak a Tulajdonos) |

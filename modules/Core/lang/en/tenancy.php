@@ -24,4 +24,5 @@ return [
     'selection_required' => 'Choose a workspace to continue.',
     'selection_lost' => 'You no longer have access to the workspace you selected earlier.',
     'switched_elsewhere' => 'You switched workspace in another tab, so this page was reloaded. Your last action was not saved.',
+    'read_only' => 'This workspace is read-only. Open the billing page to restore full access.',
 ];

@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Billing\Contracts;
+
+use FountainTrade\Core\Contracts\Money\Money;
+
+final readonly class CatalogAddon
+{
+    public function __construct(
+        public string $slug,
+        public string $nameHu,
+        public string $nameEn,
+        public string $descriptionHu,
+        public string $descriptionEn,
+        public Money $monthly,
+        public Money $yearly,
+    ) {}
+}

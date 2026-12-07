@@ -25,8 +25,17 @@ final class InvalidSubscriptionTransition extends RuntimeException
         ), $from, $transition);
     }
 
-    public static function expiredComp(): self
+    public static function expiredComp(?SubscriptionStatus $from = null): self
     {
-        return new self('A comped subscription must end in the future.');
+        return new self('A comped subscription must end in the future.', $from, 'granted');
+    }
+
+    public static function wrongMode(?SubscriptionStatus $from, string $transition, BillingMode $mode): self
+    {
+        return new self(sprintf(
+            'The transition [%s] is not allowed for the billing mode [%s].',
+            $transition,
+            $mode->value,
+        ), $from, $transition);
     }
 }

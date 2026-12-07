@@ -40,6 +40,11 @@ final class BillingModuleTest extends TestCase
         $this->assertInstanceOf(BillingServiceProvider::class, $this->app->getProvider(BillingServiceProvider::class));
     }
 
+    public function test_the_price_list_seed_is_a_deploy_expand_step(): void
+    {
+        $this->assertContains('ft:billing:prices:seed', (array) config('deploy.expand_commands'));
+    }
+
     public function test_manifest_version_matches_the_composer_package(): void
     {
         $composer = json_decode((string) file_get_contents(dirname(__DIR__).'/composer.json'), true, 32, JSON_THROW_ON_ERROR);

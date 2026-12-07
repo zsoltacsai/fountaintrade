@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
+import { useBillingLabels } from '@/composables/useBillingLabels';
 import { useI18n } from '@/composables/useI18n';
 
 type SubscriptionView = {
@@ -11,13 +12,27 @@ type SubscriptionView = {
     plan_name_en: string;
     comped_until: string | null;
     canceled_at: string | null;
+    trial_ends_at?: string | null;
+    grace_ends_at?: string | null;
+    read_only_since?: string | null;
 };
 
 const props = defineProps<{
     subscription: SubscriptionView | null;
+    can_redeem: boolean;
 }>();
 
+const redeemForm = useForm({ code: '' });
+
+function redeem(): void {
+    redeemForm.post('/app/billing/redeem', {
+        preserveScroll: true,
+        onSuccess: () => redeemForm.reset(),
+    });
+}
+
 const { t, locale, formatDate } = useI18n();
+const { statusLabel, modeLabel } = useBillingLabels();
 
 const planName = computed(() =>
     props.subscription === null
@@ -64,11 +79,7 @@ const planName = computed(() =>
                     </dt>
                     <dd>
                         <span class="rounded-full border px-2 py-0.5 text-xs">
-                            {{
-                                subscription.status === 'active'
-                                    ? t('billing::billing.status.active')
-                                    : t('billing::billing.status.canceled')
-                            }}
+                            {{ statusLabel(subscription.status) }}
                         </span>
                     </dd>
                 </div>
@@ -76,15 +87,33 @@ const planName = computed(() =>
                     <dt class="text-muted-foreground">
                         {{ t('billing::billing.overview.mode') }}
                     </dt>
-                    <dd>{{ t('billing::billing.mode.comped') }}</dd>
+                    <dd>{{ modeLabel(subscription.billing_mode) }}</dd>
                 </div>
-                <div v-if="subscription.comped_until !== null">
+                <div v-if="subscription.comped_until">
                     <dt class="text-muted-foreground">
                         {{ t('billing::billing.overview.comped_until') }}
                     </dt>
                     <dd>{{ formatDate(subscription.comped_until) }}</dd>
                 </div>
-                <div v-if="subscription.canceled_at !== null">
+                <div v-if="subscription.trial_ends_at">
+                    <dt class="text-muted-foreground">
+                        {{ t('billing::billing.overview.trial_ends_at') }}
+                    </dt>
+                    <dd>{{ formatDate(subscription.trial_ends_at) }}</dd>
+                </div>
+                <div v-if="subscription.grace_ends_at">
+                    <dt class="text-muted-foreground">
+                        {{ t('billing::billing.overview.grace_ends_at') }}
+                    </dt>
+                    <dd>{{ formatDate(subscription.grace_ends_at) }}</dd>
+                </div>
+                <div v-if="subscription.read_only_since">
+                    <dt class="text-muted-foreground">
+                        {{ t('billing::billing.overview.read_only_since') }}
+                    </dt>
+                    <dd>{{ formatDate(subscription.read_only_since) }}</dd>
+                </div>
+                <div v-if="subscription.canceled_at">
                     <dt class="text-muted-foreground">
                         {{ t('billing::billing.overview.canceled_at') }}
                     </dt>
@@ -92,5 +121,53 @@ const planName = computed(() =>
                 </div>
             </dl>
         </section>
+
+        <form
+            v-if="can_redeem"
+            class="flex flex-col gap-2 rounded-xl border p-4"
+            @submit.prevent="redeem"
+        >
+            <h2 class="font-medium">
+                {{ t('billing::coupons.redeem.title') }}
+            </h2>
+            <p class="text-sm text-muted-foreground">
+                {{ t('billing::coupons.redeem.description') }}
+            </p>
+            <div class="flex flex-wrap items-start gap-2">
+                <label class="flex min-w-64 flex-col gap-1 text-sm">
+                    <span class="sr-only">
+                        {{ t('billing::coupons.redeem.label') }}
+                    </span>
+                    <input
+                        v-model="redeemForm.code"
+                        type="text"
+                        autocomplete="off"
+                        :placeholder="t('billing::coupons.redeem.placeholder')"
+                        class="h-10 rounded-lg border px-3 font-mono"
+                    />
+                    <span
+                        v-if="redeemForm.errors.code"
+                        class="text-xs text-destructive"
+                        role="alert"
+                    >
+                        {{ redeemForm.errors.code }}
+                    </span>
+                </label>
+                <button
+                    type="submit"
+                    class="h-10 rounded-lg bg-foreground px-4 text-sm font-medium text-background disabled:opacity-50"
+                    :disabled="redeemForm.processing || redeemForm.code === ''"
+                >
+                    {{ t('billing::coupons.redeem.submit') }}
+                </button>
+            </div>
+        </form>
+
+        <Link
+            href="/app/billing/plans"
+            class="text-sm underline underline-offset-4"
+        >
+            {{ t('billing::prices.plans.nav') }}
+        </Link>
     </div>
 </template>

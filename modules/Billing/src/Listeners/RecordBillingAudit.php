@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Billing\Listeners;
 
-use FountainTrade\Billing\Events\SubscriptionCanceled;
-use FountainTrade\Billing\Events\SubscriptionGranted;
+use FountainTrade\Billing\Events\BillingAuditEvent;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use Psr\Log\LoggerInterface;
@@ -18,17 +17,17 @@ final readonly class RecordBillingAudit
         private LoggerInterface $logger,
     ) {}
 
-    public function handle(SubscriptionGranted|SubscriptionCanceled $event): void
+    public function handle(BillingAuditEvent $event): void
     {
         try {
             $this->audit->record(new AuditEntry(
-                action: $event instanceof SubscriptionGranted ? 'billing.subscription.granted' : 'billing.subscription.canceled',
-                tenantId: $event->tenantId,
-                actorId: $event->actorId,
-                subjectType: 'billing_subscription',
-                subjectId: $event->subscriptionId,
+                action: $event->auditAction(),
+                tenantId: $event->auditTenantId(),
+                actorId: $event->auditActorId(),
+                subjectType: $event->auditSubjectType(),
+                subjectId: $event->auditSubjectId(),
                 context: $event->toAuditContext(),
-                occurredAt: $event->occurredAt,
+                occurredAt: $event->occurredAt(),
             ));
         } catch (Throwable $exception) {
             $this->logger->error('audit.event_failed', [
