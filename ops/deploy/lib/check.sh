@@ -27,6 +27,10 @@ check_fetch() {
     curl "${arguments[@]}" -- "$url"
 }
 
+check_redact() {
+    sed -E 's#://[^/@[:space:]]*@#://***@#g' <<<"$1"
+}
+
 check_sorted_versions() {
     local -a versions=("$@") sorted=()
     local version index inserted
@@ -55,7 +59,17 @@ check_write_error() {
         previous=$(<"$STATUS_DIR/available.json")
     fi
 
-    jq --arg now "$(timestamp)" --arg error "${message:0:300}" '. + {schema: 1, checked_at: $now, error: $error}' <<<"$previous" | status_write "$STATUS_DIR/available.json"
+    local written
+
+    written=$(jq --arg now "$(timestamp)" --arg error "$(check_redact "${message:0:300}")" '. + {schema: 1, checked_at: $now, error: $error}' <<<"$previous") || return 1
+    printf '%s\n' "$written" | status_write "$STATUS_DIR/available.json"
+}
+
+check_fail() {
+    CHECK_ERROR=$1
+    check_write_error "$CHECK_ERROR" || true
+
+    return 1
 }
 
 check_releases() {
@@ -73,8 +87,8 @@ check_releases() {
     fi
 
     if ! listing=$(check_fetch "$url" "application/vnd.github+json" 2>&1) || ! jq -e 'type == "array"' >/dev/null 2>&1 <<<"$listing"; then
-        CHECK_ERROR="cannot read the release list: ${listing:0:200}"
-        check_write_error "$CHECK_ERROR"
+        check_fail "cannot read the release list: $(check_redact "${listing:0:200}")"
+
         return 1
     fi
 
@@ -87,7 +101,7 @@ check_releases() {
         [[ -n $meta_url ]] || continue
 
         if ! meta=$(check_fetch "$meta_url" "application/octet-stream" 2>/dev/null) ||
-            ! jq -e --arg version "$version" '.schema == 1 and .version == $version and (.min_upgrade_from | type == "string") and (.requires_maintenance | type == "boolean")' >/dev/null 2>&1 <<<"$meta"; then
+            ! jq -e --arg version "$version" '.schema == 1 and .version == $version and (.min_upgrade_from | type == "string") and (.requires_maintenance | type == "boolean") and (.tag | type == "string") and (.modules | type == "array" and all(type == "object")) and (.migrations | type == "object") and (.migrations.expand | type == "array") and (.migrations.contract | type == "array")' >/dev/null 2>&1 <<<"$meta"; then
             continue
         fi
 
@@ -128,7 +142,7 @@ check_releases() {
                 reason="requires $minimum or newer to be installed first"
             fi
 
-            entries=$(jq --argjson meta "${metas[$version]}" \
+            if ! entries=$(jq --argjson meta "${metas[$version]}" \
                 --arg published "${published[$version]}" \
                 --argjson prerelease "${prerelease[$version]}" \
                 --arg notes "${notes[$version]}" \
@@ -147,11 +161,22 @@ check_releases() {
                     reason: (if $reason == "" then null else $reason end),
                     modules_changed: [$meta.modules[] | select(.changed) | .directory],
                     migrations: {expand: ($meta.migrations.expand | length), contract: ($meta.migrations.contract | length)}
-                }]' <<<"$entries")
+                }]' <<<"$entries"); then
+                check_fail "cannot build the release list for $version"
+
+                return 1
+            fi
         done < <(check_sorted_versions "${versions[@]}")
     fi
 
-    jq -n --arg now "$(timestamp)" --arg source "$url" --arg active "$active" --argjson releases "$entries" \
-        '{schema: 1, checked_at: $now, source: $source, active_version: (if $active == "" then null else $active end), error: null, releases: $releases}' |
-        status_write "$STATUS_DIR/available.json"
+    local document
+
+    if ! document=$(jq -n --arg now "$(timestamp)" --arg source "$(check_redact "$url")" --arg active "$active" --argjson releases "$entries" \
+        '{schema: 1, checked_at: $now, source: $source, active_version: (if $active == "" then null else $active end), error: null, releases: $releases}'); then
+        check_fail "cannot build the release list document"
+
+        return 1
+    fi
+
+    printf '%s\n' "$document" | status_write "$STATUS_DIR/available.json"
 }
