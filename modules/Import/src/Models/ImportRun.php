@@ -112,7 +112,7 @@ final class ImportRun extends Model
 
     public function isStalled(): bool
     {
-        if ($this->status !== ImportStatus::Running || $this->heartbeat_at === null) {
+        if (! in_array($this->status, [ImportStatus::Running, ImportStatus::Reverting], true) || $this->heartbeat_at === null) {
             return false;
         }
 

@@ -97,6 +97,29 @@ final class ImportTemplatesFlowTest extends TestCase
         $this->actingAs($this->user)->postJson(route('import.templates.store'), ['run_id' => $run->id, 'name' => "bad\x07name"])->assertStatus(422)->assertJsonValidationErrors('name');
     }
 
+    public function test_a_blank_or_padded_template_name_is_validated_and_trimmed(): void
+    {
+        $run = $this->mappedRun("Partner;Mail\nAnna;anna@example.test\n", ['name' => 0, 'email' => 1]);
+
+        foreach (['   ', "\u{00A0}\u{200B}", ''] as $blank) {
+            $this->actingAs($this->user)->postJson(route('import.templates.store'), ['run_id' => $run->id, 'name' => $blank])->assertStatus(422)->assertJsonValidationErrors('name');
+        }
+
+        $this->saveTemplate($run, "  Padded name \u{00A0}");
+
+        $this->assertSame('Padded name', DB::table('import_templates')->value('name'));
+    }
+
+    public function test_names_that_differ_only_by_accents_never_fail_with_a_server_error(): void
+    {
+        $run = $this->mappedRun("Partner;Mail\nAnna;anna@example.test\n", ['name' => 0, 'email' => 1]);
+
+        $this->saveTemplate($run, 'Káva');
+        $this->saveTemplate($run, 'Kava');
+
+        $this->assertGreaterThanOrEqual(1, DB::table('import_templates')->where('tenant_id', $this->tenantId)->count());
+    }
+
     public function test_deleting_a_template_is_audited_and_isolated_between_tenants(): void
     {
         $run = $this->mappedRun("Partner;Mail\nAnna;anna@example.test\n", ['name' => 0, 'email' => 1]);

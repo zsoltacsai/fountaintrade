@@ -44,6 +44,8 @@ return [
     'errors_present' => 'The file has errors and the error policy requires a clean file.',
     'template_empty' => 'The mapping has no column with a header name, so it cannot be saved as a template.',
     'template_limit' => 'You have reached the limit of saved mappings for this import. Delete one first.',
+    'template_name_required' => 'The template name cannot be empty.',
+    'template_conflict' => 'The template could not be saved because of a conflict, try again.',
     'not_revertible' => 'This import cannot be undone now.',
     'revert_unavailable' => 'There is nothing left to undo, or the undo period has ended.',
     'not_cancellable' => 'This import cannot be cancelled now.',

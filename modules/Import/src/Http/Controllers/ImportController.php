@@ -230,7 +230,11 @@ final readonly class ImportController
 
     public function resume(Request $request, ImportRun $run): RedirectResponse|JsonResponse
     {
-        $this->authorizeManage($request, $run);
+        if ($run->status === ImportStatus::Reverting) {
+            $this->authorizeRevert($request, $run);
+        } else {
+            $this->authorizeManage($request, $run);
+        }
 
         return $this->perform($request, $run, fn () => $this->workflow->resume($run));
     }

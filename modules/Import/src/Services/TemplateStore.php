@@ -10,6 +10,7 @@ use FountainTrade\Import\Models\ImportRun;
 use FountainTrade\Import\Models\ImportTemplate;
 use FountainTrade\Import\Parsing\HeaderNormalizer;
 use FountainTrade\Import\Support\ImportRunException;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 final readonly class TemplateStore
 {
@@ -50,6 +51,11 @@ final readonly class TemplateStore
 
         $display = mb_substr(trim($name), 0, 80);
         $key = mb_strtolower($display);
+
+        if ($key === '') {
+            throw new ImportRunException('template_name_required');
+        }
+
         $existing = ImportTemplate::query()->where('target', $run->target)->where('name_key', $key)->first();
 
         if ($existing === null && ImportTemplate::query()->where('target', $run->target)->count() >= (int) config('import.max_templates', 50)) {
@@ -75,7 +81,19 @@ final readonly class TemplateStore
             return $existing;
         }
 
-        return ImportTemplate::query()->create([...$attributes, 'target' => $run->target, 'name_key' => $key, 'created_by' => $user->id]);
+        try {
+            return ImportTemplate::query()->create([...$attributes, 'target' => $run->target, 'name_key' => $key, 'created_by' => $user->id]);
+        } catch (UniqueConstraintViolationException) {
+            $concurrent = ImportTemplate::query()->where('target', $run->target)->where('name_key', $key)->first();
+
+            if ($concurrent === null) {
+                throw new ImportRunException('template_conflict', 409);
+            }
+
+            $concurrent->forceFill($attributes)->save();
+
+            return $concurrent;
+        }
     }
 
     /**

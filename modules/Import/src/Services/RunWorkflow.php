@@ -190,6 +190,12 @@ final readonly class RunWorkflow
 
     public function resume(ImportRun $run): void
     {
+        if ($run->status === ImportStatus::Reverting && $run->isStalled()) {
+            $this->resumeRevert($run);
+
+            return;
+        }
+
         $resumable = ($run->status === ImportStatus::Failed || $run->isStalled()) && $run->phase === ImportPhase::Apply && $run->hasFile();
 
         if (! $resumable) {
@@ -207,6 +213,16 @@ final readonly class RunWorkflow
         });
 
         ProcessImportRun::dispatch($run->tenant_id, $run->id, ImportPhase::Apply->value);
+    }
+
+    private function resumeRevert(ImportRun $run): void
+    {
+        $this->withExclusiveTarget($run, static function () use ($run): void {
+            $run->forceFill(['heartbeat_at' => now()])->save();
+        });
+
+        $this->audit->record('import.run.revert_resumed', $run, $run->reverted_by, []);
+        ProcessImportRun::dispatch($run->tenant_id, $run->id, ImportPhase::Revert->value);
     }
 
     public function deleteFile(ImportRun $run, User $user): void

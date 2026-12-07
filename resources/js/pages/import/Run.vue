@@ -519,7 +519,7 @@ const poll = (): void => {
     }
 
     router.reload({
-        only: ['run', 'problems'],
+        only: ['run', 'problems', 'revert'],
         onSuccess: () => {
             pollFailed.value = false;
         },

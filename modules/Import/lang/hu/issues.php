@@ -44,6 +44,8 @@ return [
     'errors_present' => 'A fájl hibás sorokat tartalmaz, a hibakezelési beállítás pedig hibátlan fájlt vár.',
     'template_empty' => 'A hozzárendelésben egyetlen oszlopnak sincs fejléc-neve, ezért nem menthető sablonként.',
     'template_limit' => 'Elérted ennek az importnak a mentett hozzárendelés-korlátját. Először törölj egyet.',
+    'template_name_required' => 'A sablon neve nem lehet üres.',
+    'template_conflict' => 'A sablon mentése közben ütközés történt, próbáld újra.',
     'not_revertible' => 'Ez az import most nem vonható vissza.',
     'revert_unavailable' => 'Nincs mit visszavonni, vagy a visszavonási határidő lejárt.',
     'not_cancellable' => 'Ez az import most nem szakítható meg.',

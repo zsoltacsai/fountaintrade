@@ -76,7 +76,7 @@ Laravel database notification séma, bérlői kötéssel: `id` (uuid), `tenant_i
 | `import.run.created` | `Import\Services\ImportUploader` | bérlő | a feltöltő user | import_run |
 | `import.run.started` | `Import\Services\RunWorkflow::start` | bérlő | az indító user | import_run (profil használatakor `context.profile` és `context.profile_version`; cellaérték nincs) |
 | `import.run.completed` / `.cancelled` / `.failed` | `Import\Services\RunProcessor` | bérlő | a futás létrehozója | import_run (számlálók vagy `failure_code`; cellaérték soha) |
-| `import.run.revert_started` / `.reverted` / `.revert_failed` | `Import\Services\RunWorkflow::revert`, `Import\Services\RunReverter` | bérlő | a visszavonást indító user (`reverted_by`) | import_run (számlálók, `failure_code`; cellaérték soha) |
+| `import.run.revert_started` / `.revert_resumed` / `.reverted` / `.revert_failed` | `Import\Services\RunWorkflow::revert`, `Import\Services\RunReverter` | bérlő | a visszavonást indító user (`reverted_by`) | import_run (számlálók, `failure_code`; cellaérték soha) |
 | `import.template.saved` / `.deleted` | `Import\Services\ImportAudit::recordTemplate` | bérlő | a mentő vagy törlő user | import_template (`context.target`; a hozzárendelés nincs benne) |
 | `import.file.deleted` | `Import\Services\RunWorkflow::deleteFile`, `ft:import:prune` | bérlő | user (kézi törlés) vagy nincs (lejárt, `context.reason = expired`) | import_run |
 

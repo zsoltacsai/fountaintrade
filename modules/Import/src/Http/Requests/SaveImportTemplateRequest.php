@@ -9,6 +9,15 @@ use Illuminate\Foundation\Http\FormRequest;
 
 final class SaveImportTemplateRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $name = $this->input('name');
+
+        if (is_string($name)) {
+            $this->merge(['name' => (string) preg_replace('/^[\s\x{200B}\x{FEFF}]+|[\s\x{200B}\x{FEFF}]+$/u', '', $name)]);
+        }
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */

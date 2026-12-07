@@ -327,6 +327,41 @@ final class ImportRevertFlowTest extends TestCase
         $this->assertSame('record_in_use', DB::table('import_run_changes')->where('run_id', $run->id)->value('revert_reason'));
     }
 
+    public function test_a_created_product_that_a_return_line_refers_to_is_kept(): void
+    {
+        $run = $this->runImport('products', "sku;name\nNEW-1;Brand new\n", ['sku' => 0, 'name' => 1]);
+        $productId = (int) DB::table('catalog_products')->where('sku', 'NEW-1')->value('id');
+        $location = $this->location();
+        $now = now();
+
+        $saleId = (int) DB::table('pos_sales')->insertGetId([
+            'tenant_id' => $this->tenantId, 'location_id' => $location, 'currency_code' => 'HUF', 'payment_method' => 'cash',
+            'net_total' => 100, 'vat_total' => 27, 'gross_total' => 127, 'paid_total' => 127, 'change_total' => 0,
+            'completed_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $lineId = (int) DB::table('pos_sale_lines')->insertGetId([
+            'tenant_id' => $this->tenantId, 'sale_id' => $saleId, 'product_id' => null, 'description' => 'Item', 'quantity' => 1,
+            'unit_price_net' => 100, 'vat_rate_basis_points' => 2700, 'net_total' => 100, 'vat_total' => 27, 'gross_total' => 127,
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $returnId = (int) DB::table('pos_returns')->insertGetId([
+            'tenant_id' => $this->tenantId, 'sale_id' => $saleId, 'location_id' => $location, 'type' => 'return', 'refund_method' => 'cash',
+            'currency_code' => 'HUF', 'net_total' => 100, 'vat_total' => 27, 'gross_total' => 127, 'returned_at' => $now,
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        DB::table('pos_return_lines')->insert([
+            'tenant_id' => $this->tenantId, 'return_id' => $returnId, 'sale_line_id' => $lineId, 'product_id' => $productId, 'description' => 'Item',
+            'quantity' => 1, 'unit_price_net' => 100, 'vat_rate_basis_points' => 2700, 'net_total' => 100, 'vat_total' => 27, 'gross_total' => 127,
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+
+        $this->revert($run);
+
+        $this->assertSame('partially_reverted', $run->refresh()->status->value);
+        $this->assertSame(1, DB::table('catalog_products')->where('sku', 'NEW-1')->count());
+        $this->assertSame('record_in_use', DB::table('import_run_changes')->where('run_id', $run->id)->value('revert_reason'));
+    }
+
     public function test_reverting_opening_stock_books_an_opposite_movement(): void
     {
         $location = $this->location();
@@ -351,6 +386,137 @@ final class ImportRevertFlowTest extends TestCase
         $this->assertSame(4, DB::table('inventory_stock_movements')->count());
         $this->assertSame('insufficient_stock', DB::table('import_run_changes')->where('run_id', $run->id)->where('revert_outcome', 'skipped')->value('revert_reason'));
         $this->assertSame(['adjustment'], DB::table('inventory_stock_movements')->distinct()->pluck('reason')->all());
+    }
+
+    public function test_reverting_a_supplier_update_restores_the_previous_values(): void
+    {
+        $id = (int) DB::table('purchasing_suppliers')->insertGetId([
+            'tenant_id' => $this->tenantId,
+            'name' => 'Old Name',
+            'tax_number' => '12345678-1-23',
+            'tax_number_key' => '12345678123',
+            'city' => 'Szeged',
+            'active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $run = $this->runImport('suppliers', "name;tax;city\nNew Name;12345678-1-23;Pécs\n", ['name' => 0, 'tax_number' => 1, 'city' => 2]);
+
+        $this->assertSame(1, $run->rows_updated);
+        $this->assertSame('New Name', DB::table('purchasing_suppliers')->where('id', $id)->value('name'));
+
+        $this->revert($run);
+
+        $this->assertSame('reverted', $run->refresh()->status->value);
+        $this->assertSame('Old Name', DB::table('purchasing_suppliers')->where('id', $id)->value('name'));
+        $this->assertSame('Szeged', DB::table('purchasing_suppliers')->where('id', $id)->value('city'));
+    }
+
+    public function test_a_customer_email_that_another_customer_took_in_the_meantime_is_a_key_conflict(): void
+    {
+        $this->customer(['name' => 'First', 'tax_number' => '12345678-1-23', 'tax_number_key' => '12345678123', 'email' => 'old@example.test']);
+
+        $run = $this->runImport('customers', "name;tax;email\nFirst;12345678-1-23;new@example.test\n", ['name' => 0, 'tax_number' => 1, 'email' => 2]);
+
+        $this->assertSame(1, $run->rows_updated);
+
+        $this->customer(['name' => 'Second', 'email' => 'old@example.test']);
+
+        $this->revert($run);
+
+        $this->assertSame('partially_reverted', $run->refresh()->status->value);
+        $this->assertSame('key_conflict', DB::table('import_run_changes')->where('run_id', $run->id)->value('revert_reason'));
+        $this->assertSame(1, DB::table('customers_customers')->where('email', 'new@example.test')->count());
+    }
+
+    public function test_a_product_barcode_that_another_product_took_is_a_key_conflict(): void
+    {
+        $updatedId = $this->product('UPD-1');
+        DB::table('catalog_product_barcodes')->insert([
+            'tenant_id' => $this->tenantId,
+            'product_id' => $updatedId,
+            'barcode' => '5901234123457',
+            'barcode_key' => '05901234123457',
+            'is_primary' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $run = $this->runImport('products', "sku;name;barcode;secondary\nUPD-1;Renamed;4006381333931;4012345678901\n", ['sku' => 0, 'name' => 1, 'barcode' => 2, 'secondary_barcodes' => 3]);
+
+        $this->assertSame(1, $run->rows_updated);
+
+        DB::table('catalog_product_barcodes')->insert([
+            'tenant_id' => $this->tenantId,
+            'product_id' => $this->product('OTHER-1'),
+            'barcode' => '5901234123457',
+            'barcode_key' => '05901234123457',
+            'is_primary' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->revert($run);
+
+        $this->assertSame('partially_reverted', $run->refresh()->status->value);
+        $this->assertSame('key_conflict', DB::table('import_run_changes')->where('run_id', $run->id)->value('revert_reason'));
+        $this->assertSame('Renamed', DB::table('catalog_products')->where('id', $updatedId)->value('name'));
+    }
+
+    public function test_a_product_whose_previous_category_is_gone_is_skipped(): void
+    {
+        $coffee = (int) DB::table('catalog_categories')->insertGetId(['tenant_id' => $this->tenantId, 'name' => 'Coffee', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('catalog_categories')->insert(['tenant_id' => $this->tenantId, 'name' => 'Tea', 'created_at' => now(), 'updated_at' => now()]);
+        $productId = $this->product('UPD-1', ['category_id' => $coffee]);
+
+        $run = $this->runImport('products', "sku;name;category\nUPD-1;Renamed;Tea\n", ['sku' => 0, 'name' => 1, 'category' => 2]);
+
+        $this->assertSame(1, $run->rows_updated);
+
+        DB::table('catalog_categories')->where('id', $coffee)->delete();
+
+        $this->revert($run);
+
+        $this->assertSame('partially_reverted', $run->refresh()->status->value);
+        $this->assertSame('previous_value_invalid', DB::table('import_run_changes')->where('run_id', $run->id)->value('revert_reason'));
+        $this->assertSame('Renamed', DB::table('catalog_products')->where('id', $productId)->value('name'));
+    }
+
+    public function test_a_stalled_revert_is_flagged_and_can_be_resumed_idempotently(): void
+    {
+        $run = $this->runImport('customers', "name;email\nAnna;anna@example.test\nBela;bela@example.test\n", ['name' => 0, 'email' => 1]);
+        $firstChange = (int) DB::table('import_run_changes')->where('run_id', $run->id)->orderByDesc('row_number')->value('id');
+        $created = $this->customerCount();
+
+        DB::table('import_run_changes')->where('id', $firstChange)->update(['revert_outcome' => 'reverted', 'reverted_at' => now()]);
+        $customerId = (int) DB::table('import_run_changes')->where('id', $firstChange)->value('entity_id');
+        DB::table('customers_customers')->where('id', $customerId)->delete();
+
+        $run->forceFill(['status' => 'reverting', 'phase' => 'revert', 'reverted_by' => $this->user->id, 'revert_started_at' => now()->subHour(), 'heartbeat_at' => now()->subHour()])->save();
+
+        $show = $this->actingAs($this->user)->getJson(route('import.runs.show', ['run' => $run->id]))->assertOk();
+        $this->assertTrue($show->json('run.stalled'));
+
+        $this->actingAs($this->user)->postJson(route('import.runs.resume', ['run' => $run->id]))->assertOk();
+
+        $run->refresh();
+        $this->assertSame('reverted', $run->status->value);
+        $this->assertSame(2, $run->rows_reverted);
+        $this->assertSame($created - 2, $this->customerCount());
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'import.run.revert_resumed')->count());
+
+        $this->actingAs($this->user)->postJson(route('import.runs.resume', ['run' => $run->id]))->assertStatus(422);
+    }
+
+    public function test_a_revert_that_is_still_running_cannot_be_resumed(): void
+    {
+        $run = $this->runImport('customers', "name;email\nAnna;anna@example.test\n", ['name' => 0, 'email' => 1]);
+
+        $run->forceFill(['status' => 'reverting', 'phase' => 'revert', 'reverted_by' => $this->user->id, 'heartbeat_at' => now()])->save();
+
+        $this->actingAs($this->user)->postJson(route('import.runs.resume', ['run' => $run->id]))->assertStatus(422);
+        $this->assertFalse($this->actingAs($this->user)->getJson(route('import.runs.show', ['run' => $run->id]))->json('run.stalled'));
     }
 
     public function test_expired_snapshots_are_pruned_but_active_ones_stay(): void
