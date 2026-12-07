@@ -12,6 +12,8 @@ final readonly class HostStatusReader
 {
     private const array STATUSES = ['ok', 'warn', 'crit', 'unknown'];
 
+    private const int MAX_BYTES = 65536;
+
     public function __construct(private string $directory, private int $staleFactor = 3) {}
 
     /**
@@ -22,12 +24,14 @@ final readonly class HostStatusReader
         $unavailable = ['available' => false, 'overall' => null, 'updated_at' => null, 'stale' => false, 'checks' => []];
         $file = rtrim($this->directory, '/').'/monitor.json';
 
-        if (! is_file($file) || ! is_readable($file) || filesize($file) > 65536) {
+        $contents = $this->contents($file);
+
+        if ($contents === null) {
             return $unavailable;
         }
 
         try {
-            $data = json_decode((string) file_get_contents($file), true, 8, JSON_THROW_ON_ERROR);
+            $data = json_decode($contents, true, 8, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             return $unavailable;
         }
@@ -55,6 +59,30 @@ final readonly class HostStatusReader
             'stale' => $this->isStale($data['updated_at'], $interval),
             'checks' => $checks,
         ];
+    }
+
+    private function contents(string $file): ?string
+    {
+        if (is_link($file) || ! is_file($file) || ! is_readable($file)) {
+            return null;
+        }
+
+        $directory = realpath($this->directory);
+        $real = realpath($file);
+
+        if ($directory === false || $real === false || ! str_starts_with($real, $directory.DIRECTORY_SEPARATOR)) {
+            return null;
+        }
+
+        $size = filesize($real);
+
+        if ($size === false || $size > self::MAX_BYTES) {
+            return null;
+        }
+
+        $contents = file_get_contents($real, false, null, 0, self::MAX_BYTES + 1);
+
+        return $contents === false || strlen($contents) > self::MAX_BYTES ? null : $contents;
     }
 
     private function isStale(string $updatedAt, int $interval): bool
