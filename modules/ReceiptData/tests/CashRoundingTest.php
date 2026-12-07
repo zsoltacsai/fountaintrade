@@ -51,7 +51,15 @@ final class CashRoundingTest extends TestCase
         $this->assertSame($expected - $gross, CashRounding::difference($gross, PaymentMethod::Cash));
     }
 
-    #[DataProvider('cashAmounts')]
+    /**
+     * @return array<string, array{0: int}>
+     */
+    public static function cardAmounts(): array
+    {
+        return array_map(static fn (array $row): array => [$row[0]], self::cashAmounts());
+    }
+
+    #[DataProvider('cardAmounts')]
     public function test_card_amounts_are_never_rounded(int $gross): void
     {
         $this->assertSame($gross, CashRounding::payable($gross, PaymentMethod::Card));
