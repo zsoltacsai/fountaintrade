@@ -194,7 +194,11 @@ function problemLabel(code: string): string {
                         {{ t('admin.integrations.new.mode') }}
                     </legend>
                     <label class="flex items-center gap-2">
-                        <input v-model="form.mode" type="radio" value="sandbox" />
+                        <input
+                            v-model="form.mode"
+                            type="radio"
+                            value="sandbox"
+                        />
                         <span>{{ t('admin.integrations.mode.sandbox') }}</span>
                     </label>
                     <label class="flex items-center gap-2">
@@ -206,7 +210,9 @@ function problemLabel(code: string): string {
                         class="mt-1 flex items-center gap-2 text-red-600"
                     >
                         <input v-model="form.confirm_live" type="checkbox" />
-                        <span>{{ t('admin.integrations.new.confirm_live') }}</span>
+                        <span>{{
+                            t('admin.integrations.new.confirm_live')
+                        }}</span>
                     </label>
                 </fieldset>
 
