@@ -4,6 +4,11 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerüljön felülre.
 
+### 2026-12-07, Claude, a készpénzes eladás és visszatérítés a kerekített összeggel (POS K1, `feat/pos-cash-rounding`)
+- Készült: a `RecordCashSale` a `SaleCompleted::grossTotal + roundingTotal` összeget rögzíti (magyar forint, készpénz: 5/0 Ft kerekítés, a Pos írja le); a POS visszárú a kerekített készpénzt adja vissza a `CashBook::recordRefund`-on át. A `CashBook` szerződés nem változott.
+- Kipróbálva: a Pos `CashRoundingSaleTest` a kassza várt készpénzét ellenőrzi eladás, készpénzes sztornó (nullázódik) és kártyás visszatérítés (a kerekítés a fiókban marad) után; a Cash modulteszt zöld (eredmény a PR-ben).
+- Következő: lásd a Pos naplót (K2, K3).
+
 ### 2026-12-06, Claude, `CashBook::windowSummary` a POS napi zárás bérlői ablakához (`feat/pos-daily-closing-tenant-timezone`)
 - Készült: új additív `CashBook::windowSummary(startsAt, endsAt, locationId)` (félig nyitott `[startsAt, endsAt)` ablak, a határ saját időzónáját az alkalmazás időzónájára váltva kérdezi); a `rangeSummary` ezt hívja, és a napot a hívó `CarbonImmutable` időzónájában értelmezi (UTC hívónál a viselkedés nem változott).
 - Kipróbálva: a Cash PHPUnit körök és a POS napi zárási tesztek (a POS bejegyzésben részletezve).

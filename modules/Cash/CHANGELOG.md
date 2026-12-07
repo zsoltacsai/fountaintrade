@@ -2,6 +2,7 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- A `RecordCashSale` a készpénzes eladás kerekített összegét (`grossTotal + roundingTotal`) rögzíti mozgásként; a POS visszárú a kerekített készpénzt adja vissza (`recordRefund`). A `CashBook` szerződés nem változott.
 - `CashBook::windowSummary(startsAt, endsAt, locationId)`: a napi/időszaki összesítő félig nyitott `[startsAt, endsAt)` időablakra (a határok saját időzónájukat őrzik, tárolás előtt az alkalmazás időzónájára váltva); a `rangeSummary` ezt hívja, és a napot a hívó `CarbonImmutable` időzónájában értelmezi (UTC hívónál változatlan). A POS napi zárása a bérlői időzóna szerinti ablakkal hívja.
 - Új Cash modul (`fountaintrade/module-cash` 2.0.0): pénztárak, kasszanyitás/zárás, pénzmozgások.
 - `cash_registers`, `cash_sessions`, `cash_movements` táblák; `CashBook` szerződés és DTO-k.
