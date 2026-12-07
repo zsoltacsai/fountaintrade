@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace FountainTrade\ReceiptData\Services;
 
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
+use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\Notifications\NotificationCenter;
 use FountainTrade\Core\Contracts\Tenancy\TenantOwners;
 use FountainTrade\Pos\Contracts\ReturnDirectory;
@@ -34,6 +36,7 @@ final readonly class ReceiptDeadlineMonitor
         private NotificationCenter $notifications,
         private AuditLog $audit,
         private LoggerInterface $logger,
+        private LocaleResolver $locales,
     ) {}
 
     /**
@@ -130,14 +133,23 @@ final readonly class ReceiptDeadlineMonitor
             ));
 
             foreach ($this->owners->of($tenantId) as $owner) {
-                $this->notifications->send(
-                    $owner,
-                    new ReceiptDeadlineNotification($day->toDateString(), $deadline->toDateString(), $level),
-                    $tenantId,
-                );
+                $this->notifications->send($owner, $this->notification($owner, $tenantId, $day, $deadline, $level), $tenantId);
             }
         } catch (Throwable $exception) {
             $this->logger->error('receipt_data.deadline_notice_failed', ['tenant_id' => $tenantId, 'error' => $exception::class]);
         }
+    }
+
+    private function notification(User $owner, int $tenantId, CarbonImmutable $day, CarbonImmutable $deadline, string $level): ReceiptDeadlineNotification
+    {
+        $notification = new ReceiptDeadlineNotification($day->toDateString(), $deadline->toDateString(), $level);
+        $locale = $owner->preferredLocale();
+
+        if ($locale === null) {
+            $locale = $this->locales->forTenant((string) $tenantId);
+            $this->logger->info('receipt_data.deadline_notice_locale_fallback', ['tenant_id' => $tenantId, 'recipient_id' => $owner->id, 'locale' => $locale]);
+        }
+
+        return $locale === null ? $notification : $notification->locale($locale);
     }
 }

@@ -43,6 +43,7 @@ final readonly class NavReceiptClient
 
         try {
             $response = Http::accept('application/xml')
+                ->withoutRedirecting()
                 ->withHeaders(['Authorization' => $token->authorizationHeader()])
                 ->withBody($body, 'application/xml')
                 ->timeout(self::TIMEOUT_SECONDS)
@@ -76,6 +77,7 @@ final readonly class NavReceiptClient
 
             try {
                 $response = Http::accept('application/xml')
+                    ->withoutRedirecting()
                     ->withHeaders(['Authorization' => $token->authorizationHeader()])
                     ->withBody($body, 'application/xml')
                     ->timeout(self::TIMEOUT_SECONDS)

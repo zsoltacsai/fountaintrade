@@ -45,7 +45,7 @@ final class NavReceiptEndpointTest extends TestCase
         $this->enableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
 
         $this->assertFalse(NavReceiptEndpoint::productionAllowed());
-        $this->assertSame(NavEnvironment::Production, NavReceiptEndpoint::environment());
+        $this->assertSame(NavEnvironment::Sandbox, NavReceiptEndpoint::environment());
         $this->expectException(NavEndpointNotAllowed::class);
 
         NavReceiptEndpoint::url('receipt/create', NavEnvironment::Production);
@@ -57,6 +57,7 @@ final class NavReceiptEndpointTest extends TestCase
         $this->enableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
 
         $this->assertTrue(NavReceiptEndpoint::productionAllowed());
+        $this->assertSame(NavEnvironment::Production, NavReceiptEndpoint::environment());
         $this->assertSame('https://receipt-if.enyugta.nav.gov.hu/v1/receipt/create', NavReceiptEndpoint::url('receipt/create', NavEnvironment::Production));
         $this->assertSame('https://bv-receipt-if.enyugta.nav.gov.hu/v1/receipt/create', NavReceiptEndpoint::url('receipt/create'));
     }

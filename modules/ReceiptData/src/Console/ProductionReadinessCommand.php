@@ -48,6 +48,10 @@ final class ProductionReadinessCommand extends Command
             ? 'The preconditions are met; the production switch and flag are separate owner decisions.'
             : 'NOT READY: do not enable the production switch or flag.');
 
+        if ($checks['production_flag'] && ! $checks['production_switch']) {
+            $this->warn('The production flag is on but the production switch is off: nothing is sent and submissions stay sandbox. Enable RECEIPT_DATA_PRODUCTION_ENABLED first, then the flag.');
+        }
+
         return $preconditions ? self::SUCCESS : self::FAILURE;
     }
 }

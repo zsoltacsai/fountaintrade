@@ -9,8 +9,11 @@ use Carbon\CarbonImmutable;
 use DateTimeImmutable;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
+use FountainTrade\Pos\Contracts\SaleData;
+use FountainTrade\Pos\Contracts\SaleDirectory;
 use FountainTrade\ReceiptData\Console\CheckReceiptDeadlinesCommand;
 use FountainTrade\ReceiptData\Console\ProcessDueReceiptSubmissionsCommand;
 use FountainTrade\ReceiptData\Console\ProductionReadinessCommand;
@@ -35,6 +38,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\PendingCommand;
 use Illuminate\Testing\TestResponse;
 use InvalidArgumentException;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Concerns\InteractsWithTenants;
 use Tests\Concerns\SeedsCoreVatReferenceData;
@@ -182,24 +186,6 @@ final class ReceiptSubmissionTest extends TestCase
             ->expectsOutputToContain('The preconditions are met')
             ->assertSuccessful();
         Http::assertNothingSent();
-    }
-
-    public function test_the_production_endpoint_is_refused_by_default_and_a_production_flag_without_the_deployment_switch_sends_nothing(): void
-    {
-        $this->sellOn(self::DAY, [['100', 'standard']]);
-        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
-        Http::fake();
-        config(['receipt-data.pos_cash_rounding_ready' => true]);
-        $this->enableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
-        $this->saveProductionCredentials();
-
-        $submission = $this->submissions()->submit($this->day());
-
-        $this->assertSame(NavEnvironment::Production, $submission->environment);
-        $this->assertSame(ReceiptSubmissionStatus::Queued, $submission->status);
-        $this->assertNull($this->runner()->run($submission->id));
-        Http::assertNothingSent();
-        $this->assertSame(0, $this->requestsTo('/auth/token'));
     }
 
     public function test_a_production_submission_uses_the_production_host_and_only_the_production_credentials(): void
@@ -392,6 +378,94 @@ final class ReceiptSubmissionTest extends TestCase
         DB::table('pos_sales')->delete();
         $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 0 deadline alert(s).')->assertSuccessful();
         $this->assertSame(0, DB::table('receipt_data_deadline_alerts')->count());
+    }
+
+    public function test_a_failing_tenant_does_not_stop_the_deadline_check_of_the_others_and_the_command_fails(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 08:00:00', 'Europe/Budapest'));
+        $this->enableProduction();
+        $failingTenantId = $this->tenantId;
+
+        [$this->tenantId, $this->owner] = $this->tenantWithMember();
+        $this->locationId = $this->createLocation($this->tenantId);
+        $this->actAsTenant($this->tenantId);
+        $this->mapRate($this->tenantId, 'standard', 'A');
+        $this->saveProductionCredentials();
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+
+        $this->app->extend(SaleDirectory::class, static fn (SaleDirectory $sales): SaleDirectory => new class($sales, $failingTenantId) implements SaleDirectory
+        {
+            public function __construct(private readonly SaleDirectory $inner, private readonly int $failingTenantId) {}
+
+            public function find(int|string $id): ?SaleData
+            {
+                return $this->inner->find($id);
+            }
+
+            public function recent(int $limit = 20): array
+            {
+                return $this->inner->recent($limit);
+            }
+
+            public function between(CarbonImmutable $from, CarbonImmutable $to): array
+            {
+                if (app(TenantContext::class)->currentTenantId() === (string) $this->failingTenantId) {
+                    throw new RuntimeException('Sales are unavailable.');
+                }
+
+                return $this->inner->between($from, $to);
+            }
+        });
+
+        $this->command(CheckReceiptDeadlinesCommand::NAME)
+            ->expectsOutputToContain('Raised 1 deadline alert(s).')
+            ->expectsOutputToContain('The deadline check failed for 1 tenant(s).')
+            ->assertFailed();
+
+        $this->assertSame(1, $this->deadlineNotifications('due_soon'));
+        $this->assertSame(1, DB::table('receipt_data_deadline_alerts')->where('tenant_id', $this->tenantId)->count());
+        $this->assertSame(0, DB::table('receipt_data_deadline_alerts')->where('tenant_id', $failingTenantId)->count());
+        $this->assertSame(1, DB::table('core_audit_logs')->where('tenant_id', $failingTenantId)->where('action', 'receipt_data.deadline.check_failed')->count());
+    }
+
+    public function test_the_deadline_notice_uses_the_recipient_locale_and_falls_back_to_the_tenant_locale(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 08:00:00', 'Europe/Budapest'));
+        $this->enableProduction();
+        $this->saveProductionCredentials();
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+
+        $this->owner->forceFill(['locale' => 'en'])->save();
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->assertSuccessful();
+        $this->assertSame('NAV eNyugta report due soon', $this->deadlineNoticeTitle());
+
+        DB::table('core_notifications')->delete();
+        DB::table('receipt_data_deadline_alerts')->delete();
+        $this->owner->forceFill(['locale' => null])->save();
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->assertSuccessful();
+        $this->assertSame('Lejáró NAV eNyugta adatszolgáltatás', $this->deadlineNoticeTitle());
+    }
+
+    public function test_the_production_flag_without_the_deployment_switch_creates_only_sandbox_submissions_and_the_readiness_command_warns(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $this->saveProductionCredentials();
+        $this->enableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
+        Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_5'))]));
+
+        $submission = $this->submissions()->submit($this->day());
+
+        $this->assertSame(NavEnvironment::Sandbox, $submission->environment);
+        $this->assertSame(ReceiptSubmissionStatus::Submitted, $submission->status);
+        $this->assertSame(0, ReceiptSubmission::withoutTenantScope()->where('environment', NavEnvironment::Production->value)->count());
+        Http::assertNotSent(static fn (Request $request): bool => str_contains($request->url(), 'https://receipt-if.enyugta.nav.gov.hu'));
+
+        $this->command(ProductionReadinessCommand::NAME, ['tenant' => $this->tenantId])
+            ->expectsOutputToContain('The production flag is on but the production switch is off')
+            ->assertFailed();
     }
 
     public function test_categories_are_merged_by_the_nav_category_name_and_returns_are_signed_modifying_amounts(): void
@@ -1031,6 +1105,13 @@ final class ReceiptSubmissionTest extends TestCase
             'signing_key' => 'production-signing-key',
             'exchange_key' => 'abcdefghijklmnop',
         ]);
+    }
+
+    private function deadlineNoticeTitle(): string
+    {
+        $data = json_decode((string) DB::table('core_notifications')->where('notifiable_id', $this->owner->id)->value('data'), true, 512, JSON_THROW_ON_ERROR);
+
+        return (string) (is_array($data) ? ($data['title'] ?? '') : '');
     }
 
     private function deadlineNotifications(?string $kind = null): int

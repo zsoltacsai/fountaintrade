@@ -31,6 +31,7 @@ final readonly class NavReceiptAuthToken
             $timestamp = new DateTimeImmutable('now', new DateTimeZone('UTC'));
             $requestId = 'FT'.strtoupper(bin2hex(random_bytes(12)));
             $response = Http::accept('application/xml')
+                ->withoutRedirecting()
                 ->withBody($this->requestXml($credentials, $taxpayerId, $requestId, $timestamp), 'application/xml')
                 ->timeout(15)
                 ->post(NavReceiptEndpoint::url('auth/token', $environment));

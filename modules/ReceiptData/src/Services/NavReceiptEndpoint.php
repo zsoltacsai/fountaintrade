@@ -19,7 +19,7 @@ final readonly class NavReceiptEndpoint
 
     public static function environment(): NavEnvironment
     {
-        return app(FeatureFlags::class)->active(self::PRODUCTION_FEATURE) ? NavEnvironment::Production : NavEnvironment::Sandbox;
+        return self::productionAllowed() ? NavEnvironment::Production : NavEnvironment::Sandbox;
     }
 
     public static function productionAllowed(): bool

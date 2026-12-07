@@ -35,7 +35,7 @@ Minden pont külön jelölendő (dátum, ki). A sorrend kötött.
 ### D. A kapcsolók bekapcsolása (két külön lépés, tulajdonosi jóváhagyással)
 
 12. [ ] **Üzemeltetői kapcsoló** (előtte `ft:receipt-data:production-readiness` kimenete `The preconditions are met`): `RECEIPT_DATA_PRODUCTION_ENABLED=true` az éles környezetben (`compose.prod.yaml`/környezeti változó; alapértéke `false`), a szolgáltatás újraindítása/image-csere. Ez önmagában semmit nem küld.
-13. [ ] **Bérlői flag:** `docker compose exec app php artisan ft:flag:enable receipt-data.enyugta-production --tenant=<id> --reason="<indok>"` (a `receipt-data.enyugta` és a `receipt-data.enyugta-submission` flag mellett). Csak most nyílik meg az éles végpont az adott bérlőnek.
+13. [ ] **Bérlői flag** (csak a 12. pont után; fordított sorrendben a flag önmagában nem nyit éles végpontot: a beküldések `sandbox` környezetűek maradnak, a `production-readiness` figyelmeztet, és a javítás az üzemeltetői kapcsoló bekapcsolása, a már sandbox sorokhoz nem kell nyúlni, mert az első éles beküldés felülírja őket): `docker compose exec app php artisan ft:flag:enable receipt-data.enyugta-production --tenant=<id> --reason="<indok>"` (a `receipt-data.enyugta` és a `receipt-data.enyugta-submission` flag mellett). Csak most nyílik meg az éles végpont az adott bérlőnek.
 14. [ ] **Első éles nap:** kézi beküldés egy lezárt napra: `ft:receipt-data:submit <tenant> <nap> --dry-run`, majd élesen; a kimeneten a végpont `https://receipt-if.enyugta.nav.gov.hu/v1/`, az állapot `submitted`. A NAV azonosítót (`<adószám 8>_<YYYYMMDD>_<n>`) rögzíteni a naplóban.
 15. [ ] A következő napokon a napi összesítő beküldése (kézi vagy a felületről) 3 naptári napon belül; a határidő-riasztások nem érkeznek.
 
