@@ -17,8 +17,11 @@ use FountainTrade\Core\Console\Commands\EnableFeatureFlag;
 use FountainTrade\Core\Console\Commands\ListFeatureFlags;
 use FountainTrade\Core\Console\Commands\PruneAuditLogs;
 use FountainTrade\Core\Console\Commands\PruneConsentLogs;
+use FountainTrade\Core\Console\Commands\PruneInvitations;
+use FountainTrade\Core\Console\Commands\PruneNotifications;
 use FountainTrade\Core\Console\Commands\PrunePermissions;
 use FountainTrade\Core\Console\Commands\PurgeFeatureFlags;
+use FountainTrade\Core\Console\Commands\ReportRetention;
 use FountainTrade\Core\Console\Commands\SeedPlans;
 use FountainTrade\Core\Console\Commands\SeedReferenceData;
 use FountainTrade\Core\Console\Commands\SyncPermissions;
@@ -47,6 +50,8 @@ use FountainTrade\Core\Contracts\Privacy\ConsentState;
 use FountainTrade\Core\Contracts\Privacy\CookieRegistry;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRegimes;
+use FountainTrade\Core\Contracts\Privacy\RetentionPolicy;
+use FountainTrade\Core\Contracts\Privacy\RetentionRuleSource;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TaxpayerLookup;
 use FountainTrade\Core\Contracts\Tenancy\TenantAccess;
@@ -107,10 +112,13 @@ use FountainTrade\Core\Notifications\DatabaseNotificationInbox;
 use FountainTrade\Core\Notifications\NotificationService;
 use FountainTrade\Core\Policies\TenantInvitationPolicy;
 use FountainTrade\Core\Privacy\AuditPersonalDataAccessLog;
+use FountainTrade\Core\Privacy\ChunkedDeleter;
 use FountainTrade\Core\Privacy\ConfigCookieRegistry;
 use FountainTrade\Core\Privacy\ConfigPrivacyRegimes;
+use FountainTrade\Core\Privacy\ConfigRetentionRuleSource;
 use FountainTrade\Core\Privacy\CookieConsentState;
 use FountainTrade\Core\Privacy\DatabaseConsentLog;
+use FountainTrade\Core\Privacy\TaggedRetentionPolicy;
 use FountainTrade\Core\Registration\NavTaxpayerLookup;
 use FountainTrade\Core\Registration\TenantRegistrationService;
 use FountainTrade\Core\Tenancy\CurrentTenantContext;
@@ -159,6 +167,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/audit.php', 'core_audit');
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/privacy.php', 'core_privacy');
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/privacy-regimes.php', 'core_privacy_regimes');
+        $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/retention.php', 'core_retention');
 
         $this->app->scoped(CurrentTenantContext::class);
         $this->app->bindIf(TenantContext::class, fn (): TenantContext => $this->app->make(CurrentTenantContext::class));
@@ -203,6 +212,9 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(PrivacyRegimes::class, ConfigPrivacyRegimes::class);
         $this->app->singleton(DataProcessingAgreement::class, TenantDataProcessingAgreement::class);
         $this->app->singleton(DpaAcceptances::class, DatabaseDpaAcceptances::class);
+        $this->app->singleton(ChunkedDeleter::class);
+        $this->app->tag([ConfigRetentionRuleSource::class], RetentionRuleSource::TAG);
+        $this->app->singleton(RetentionPolicy::class, TaggedRetentionPolicy::class);
         $this->app->singleton(LegalDocuments::class, MarkdownLegalDocuments::class);
         $this->app->singleton(TenantDirectory::class, EloquentTenantDirectory::class);
         $this->app->scoped(TenantAccess::class, TenantAccessManager::class);
@@ -368,6 +380,9 @@ final class CoreServiceProvider extends ServiceProvider
                 CheckTranslations::class,
                 PruneAuditLogs::class,
                 PruneConsentLogs::class,
+                PruneNotifications::class,
+                PruneInvitations::class,
+                ReportRetention::class,
             ]);
         }
     }
