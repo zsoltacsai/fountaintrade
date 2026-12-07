@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Core\Tests\Privacy;
 
+use Closure;
 use FountainTrade\Core\Contracts\Privacy\ConsentCategory;
 use FountainTrade\Core\Contracts\Privacy\ConsentChoice;
 use FountainTrade\Core\Contracts\Privacy\ConsentState;
@@ -68,7 +69,7 @@ final class ConsentRegimeDefaultTest extends TestCase
         $this->assertFalse($decision->allows(ConsentCategory::Marketing));
     }
 
-    private function inTenant(Tenant $tenant, callable $callback): mixed
+    private function inTenant(Tenant $tenant, Closure $callback): mixed
     {
         return $this->app->make(ManagesTenantContext::class)->runAs($tenant->id, $callback);
     }
