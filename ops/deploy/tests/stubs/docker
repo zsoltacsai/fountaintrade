@@ -36,6 +36,11 @@ case $arguments in
         printf '%s\n' "${STUB_VERSION:-${reference##*:}}"
         exit 0
         ;;
+    *"io.fountaintrade.requires-maintenance"*)
+        printf '%s
+' "${STUB_MAINTENANCE:-<no value>}"
+        exit 0
+        ;;
     *"io.fountaintrade.min-upgrade-from"*)
         printf '%s\n' "${STUB_MIN_FROM:-<no value>}"
         exit 0
