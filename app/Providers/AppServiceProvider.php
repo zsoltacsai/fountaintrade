@@ -14,12 +14,17 @@ use App\Health\Checks\QueueCheck;
 use App\Health\Checks\RedisCheck;
 use App\Health\Checks\StorageCheck;
 use App\Health\ReadinessProbe;
+use App\Monitoring\ExceptionCounter;
+use App\Monitoring\MetricsCollector;
+use App\Monitoring\SchedulerHeartbeat;
 use App\Security\ProductionConfigurationGuard;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Events\MigrationStarted;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Queue\QueueManager;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -37,6 +42,17 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(ErrorReference::class);
         $this->app->singleton(PlatformAdministration::class, ConfiguredPlatformAdministration::class);
         $this->app->singleton(ContractPhase::class);
+
+        $this->app->bind(MetricsCollector::class, fn (Application $app): MetricsCollector => new MetricsCollector(
+            $app->make(QueueManager::class),
+            $app->make(SchedulerHeartbeat::class),
+            $app->make(ExceptionCounter::class),
+            array_values(array_map(strval(...), (array) config('monitoring.queues'))),
+            (string) config('monitoring.version'),
+            (int) config('monitoring.exception_window_minutes'),
+        ));
+        $this->app->bind(ExceptionCounter::class, fn (Application $app): ExceptionCounter => new ExceptionCounter($app->make(CacheRepository::class)));
+        $this->app->bind(SchedulerHeartbeat::class, fn (Application $app): SchedulerHeartbeat => new SchedulerHeartbeat($app->make(CacheRepository::class)));
 
         $this->app->bind(ReadinessProbe::class, fn (Application $app): ReadinessProbe => new ReadinessProbe([
             $app->make(DatabaseCheck::class),
