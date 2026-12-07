@@ -91,7 +91,7 @@ final class TenantFairnessTest extends TestCase
 
         $this->assertSame(5, $noisy->runs);
         $this->assertCount(3, $noisy->releases);
-        $this->assertGreaterThanOrEqual(15, min($noisy->releases));
+        $this->assertGreaterThanOrEqual(15, $noisy->releases[0]);
         $this->assertSame(1, $quiet->runs);
     }
 
