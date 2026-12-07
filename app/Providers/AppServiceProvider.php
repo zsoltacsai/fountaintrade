@@ -15,6 +15,7 @@ use App\Health\Checks\RedisCheck;
 use App\Health\Checks\StorageCheck;
 use App\Health\ReadinessProbe;
 use App\Monitoring\ExceptionCounter;
+use App\Monitoring\HostStatusReader;
 use App\Monitoring\MetricsCollector;
 use App\Monitoring\SchedulerHeartbeat;
 use App\Security\ProductionConfigurationGuard;
@@ -55,6 +56,7 @@ class AppServiceProvider extends ServiceProvider
             (string) config('monitoring.version'),
             (int) config('monitoring.exception_window_minutes'),
         ));
+        $this->app->bind(HostStatusReader::class, fn (): HostStatusReader => new HostStatusReader((string) config('monitoring.status_dir')));
         $this->app->bind(ExceptionCounter::class, fn (Application $app): ExceptionCounter => new ExceptionCounter($app->make(CacheRepository::class)));
         $this->app->bind(SchedulerHeartbeat::class, fn (Application $app): SchedulerHeartbeat => new SchedulerHeartbeat($app->make(CacheRepository::class)));
 
