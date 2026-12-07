@@ -19,12 +19,13 @@ final readonly class SaleCompleted
         public int $netTotal,
         public int $vatTotal,
         public int $grossTotal,
+        public int $roundingTotal,
         public ?int $actorId,
         public CarbonImmutable $occurredAt,
     ) {}
 
     /**
-     * @return array{tenant_id: int, sale_id: int, location_id: int, customer_id: int|null, currency: string, payment_method: string, net_total: int, vat_total: int, gross_total: int, actor_id: int|null, occurred_at: string}
+     * @return array{tenant_id: int, sale_id: int, location_id: int, customer_id: int|null, currency: string, payment_method: string, net_total: int, vat_total: int, gross_total: int, rounding_total: int, actor_id: int|null, occurred_at: string}
      */
     public function toAuditContext(): array
     {
@@ -38,6 +39,7 @@ final readonly class SaleCompleted
             'net_total' => $this->netTotal,
             'vat_total' => $this->vatTotal,
             'gross_total' => $this->grossTotal,
+            'rounding_total' => $this->roundingTotal,
             'actor_id' => $this->actorId,
             'occurred_at' => $this->occurredAt->toIso8601String(),
         ];

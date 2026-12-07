@@ -28,6 +28,22 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | 8 | eladások vegyes ÁFA-val és visszárúval | napi zárást készít | az ÁFA-kulcs, fizetési mód és kasszaösszesítő pontos; duplikált zárás 422 | Teszt |
 | 9 | Könyvelő | eladna, visszavételezne vagy zárna | 403; a napi zárást (`pos.closings.view`) viszont látja | Teszt (mátrix) |
 | 10 | sikeres eladás / visszárú / zárás | lefut | `pos.sale.completed` / `pos.sale.returned` / `pos.closing.created` audit | Teszt |
+| 11 | magyar forintos készpénzes eladás, bruttó 1273 Ft | fizetés 1275 Ft-tal | `rounding_total = 2`, a visszajáró a 1275-höz mért, a kasszába 1275 kerül; 1274 Ft átvett készpénz 422 | Teszt (`CashRoundingSaleTest`) |
+| 12 | bankkártyás eladás vagy készpénzes sztornó | lefut | kártyánál nincs kerekítés; készpénzes sztornó pontosan nullázza a kasszát, a kártyás visszatérítés nem | Teszt (`CashRoundingSaleTest`, `CashRoundingTest`) |
+
+## Készpénz-kerekítés (2026-12-07)
+
+**Szabály.** Magyar forintos (`HUF`) készpénzes fizetésnél a fizetendő bruttót 5 forintra kerekítjük: az utolsó számjegy 0, 1, 2 -> 0; 3, 4, 5, 6, 7 -> 5; 8, 9 -> 10 (a különbözet legfeljebb ±2 Ft). Bankkártyás fizetésnél és más pénznemnél nincs kerekítés. A számítás helye: `Pos\Sales\CashRounding` (tiszta függvény; negatív összegnél az abszolút érték kerekedik, az előjel marad).
+
+**Adat.** `pos_sales.rounding_total` és `pos_returns.rounding_total` (egész, alapérték 0): `fizetendő - bruttó`, előjeles, a bizonylat bruttójával azonos előjel-konvencióban (a visszáru bruttója pozitív). A `gross_total`, a `net_total` és a `vat_total` **nem változik**: a kerekítés nem ÁFA-alap, `net + vat = gross` marad. `fizetendő = gross + rounding`. A régi sorok 0-t kapnak.
+
+**Folyamat.**
+- Eladás: `paid_total` (átvett készpénz) legalább a fizetendő; `change_total = paid - fizetendő`; kevesebb 422 (`cash_short`). A kasszába a fizetendő összeg kerül (`SaleCompleted::roundingTotal`, `RecordCashSale`).
+- Visszárú és sztornó: a visszatérítés módja szerint kerekedik (készpénznél a fizetendő összeg, kártyánál nem). Egy készpénzes eladás teljes készpénzes sztornója ezért pontosan nullázza a kasszát; a kártyára visszatérített készpénzes eladás a kerekítési különbözetet a fiókban hagyja. A részleges visszárúk külön-külön kerekednek (visszárúnként legfeljebb ±2 Ft eltérés az eredeti fizetett összegtől).
+- Nyugta (`pos/Receipt`): a bruttó alatt külön `Kerekítés` és `Fizetendő` sor, ha a kerekítés nem 0. Az eladás- és visszárú-JSON `rounding_total`, `payable_total` (eladás) és `*_formatted` mezőket ad.
+- Napi zárás: a fizetési mód szerinti bontás soronként `salesRounding` és `returnsRounding` (a zárás JSON-jában `sales_rounding`, `returns_rounding`); a felületen `Kerekítés` és `Fizetett` oszlop. A kasszaösszesítő a Cash tényleges mozgásaiból jön, ezért eleve a kerekített összegekkel számol.
+
+**ReceiptData.** A `RECEIPT_DATA_POS_CASH_ROUNDING_READY` előfeltétele ezzel teljesült a POS oldalán. A ReceiptData jelenleg a fizetési módból származtatja a kerekítést; a POS `roundingTotal` mezőjére való átállás a K9 szelet (`offline.md`). Élesben igazolni kell, mielőtt a flag `true` lesz.
 
 ## Napi zárás időzónája és átállás
 
@@ -73,12 +89,13 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `Contracts\ReturnDirectory`: `find(id): ?SaleReturnData`, `forSale(saleId): list<SaleReturnData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<SaleReturnData>`.
 - `Contracts\DailyClosingDirectory`: `find(id): ?DailyClosingData`, `recent(limit = 30): list<DailyClosingData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<DailyClosingData>`.
 - `DailyClosingData` az átállással három additív mezőt kapott (`timezone`, `windowStartsAt`, `windowEndsAt`, `legacyBoundary`): a mentett zárás tényleges, félig nyitott `[windowStartsAt, windowEndsAt)` időablaka (UTC-ben tárolva) és az időzónája; a régi zárásnál az UTC-nap, `legacyBoundary = true`. A `DailyClosingDirectory::between` továbbra is `closing_date` szerint szűr.
+- `SaleData::roundingTotal` és `SaleReturnData::roundingTotal` (2026-12-07, additív): fizetendő - bruttó, előjeles; `PaymentBreakdownRow::salesRounding` és `returnsRounding` (alapérték 0).
 - `Contracts\SaleData`, `SaleLineData`, `PaymentMethod` (`cash`, `card`), `ReturnType` (`partial`, `storno`), `SaleReturnData`, `SaleReturnLineData`, `DailyClosingData`, `VatBreakdownRow`, `PaymentBreakdownRow`, `ClosingCashSummary`, `ClosingCashSessionSummary`.
 
 ## Kiadott események
 
-- `Events\SaleCompleted` (`tenantId`, `saleId`, `locationId`, `customerId`, `currencyCode`, `paymentMethod`, net/vat/gross, `actorId`, `occurredAt`, `toAuditContext()`), a legfelső tranzakció commitja után.
-- `Events\SaleReturned` (`tenantId`, `returnId`, `saleId`, `locationId`, `type`, `refundMethod`, `currencyCode`, net/vat/gross, `actorId`, `occurredAt`, `toAuditContext()`), a legfelső tranzakció commitja után.
+- `Events\SaleCompleted` (`tenantId`, `saleId`, `locationId`, `customerId`, `currencyCode`, `paymentMethod`, net/vat/gross, `roundingTotal`, `actorId`, `occurredAt`, `toAuditContext()`), a legfelső tranzakció commitja után.
+- `Events\SaleReturned` (`tenantId`, `returnId`, `saleId`, `locationId`, `type`, `refundMethod`, `currencyCode`, net/vat/gross, `roundingTotal`, `actorId`, `occurredAt`, `toAuditContext()`), a legfelső tranzakció commitja után.
 - `Events\DailyClosingCreated` (`tenantId`, `closingId`, `closingDate`, `locationId`, `currencyCode`, `salesCount`, `returnsCount`, net/vat/gross, `actorId`, `occurredAt`, `toAuditContext()`), a legfelső tranzakció commitja után.
 
 ## Figyelt események
@@ -87,9 +104,9 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 ## Táblák
 
-- `pos_sales` (`tenant_id`, `location_id`, `customer_id` nullable, `currency_code`, `payment_method`, net/vat/gross/paid/change, `note`, `receipt_number` nullable, `receipt_token` nullable unique, `actor_id`, `completed_at`).
+- `pos_sales` (`tenant_id`, `location_id`, `customer_id` nullable, `currency_code`, `payment_method`, net/vat/gross/paid/change, `rounding_total`, `note`, `receipt_number` nullable, `receipt_token` nullable unique, `actor_id`, `completed_at`).
 - `pos_sale_lines` (`tenant_id`, `sale_id`, `product_id` nullable, `description`, `quantity`, `unit_price_net`, `vat_rate_basis_points`, nullable legacy mezők `vat_rate_code` és `vat_treatment`, net/vat/gross; egyedi `(tenant_id, id)`).
-- `pos_returns` (`tenant_id`, `sale_id`, `location_id`, `receipt_number` nullable, `type`, `refund_method`, `currency_code`, net/vat/gross, `reason`, `actor_id`, `returned_at`).
+- `pos_returns` (`tenant_id`, `sale_id`, `location_id`, `receipt_number` nullable, `type`, `refund_method`, `currency_code`, net/vat/gross, `rounding_total`, `reason`, `actor_id`, `returned_at`).
 - `pos_return_lines` (`tenant_id`, `return_id`, `sale_line_id`, `product_id` nullable, `description`, `quantity`, `unit_price_net`, `vat_rate_basis_points`, nullable legacy mezők `vat_rate_code` és `vat_treatment`, net/vat/gross).
 - `pos_daily_closings` (`tenant_id`, `closing_date`, `location_id` nullable, `scope_key`, `currency_code`, sales/returns/net totals, `vat_breakdown` json, `payment_breakdown` json, `cash_summary` json, `note`, `actor_id`, `closed_at`, `timezone` nullable, `window_starts_at` nullable, `window_ends_at` nullable; a három utóbbi NULL-ja az átállás előtti, UTC-határú zárást jelöli).
 - `pos_document_sequences` (`tenant_id`, `prefix`, `next_number`), egy tenanton belüli sorozat az eladási és módosító bizonylatokhoz.

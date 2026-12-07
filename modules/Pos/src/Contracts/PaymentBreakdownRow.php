@@ -13,5 +13,7 @@ final readonly class PaymentBreakdownRow
         public int $returnsCount,
         public int $returnsGross,
         public int $netGross,
+        public int $salesRounding = 0,
+        public int $returnsRounding = 0,
     ) {}
 }

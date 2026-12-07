@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -8,7 +8,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
-import { update as updateSettings } from '@/routes/core/tenant-settings';
+import {
+    privacy as privacySettings,
+    update as updateSettings,
+} from '@/routes/core/tenant-settings';
 import { update as updateProfile } from '@/routes/core/tenant-settings/profile';
 
 type TenantItem = {
@@ -405,5 +408,13 @@ const selectClass =
                 </Button>
             </div>
         </form>
+
+        <Link
+            :href="privacySettings.url()"
+            class="text-sm underline"
+            data-test="privacy-regime-link"
+        >
+            {{ t('core::privacy.title') }}
+        </Link>
     </div>
 </template>
