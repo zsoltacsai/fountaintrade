@@ -1,3 +1,14 @@
+### 2026-12-07, Claude, Kassza és offline PWA: szeletterv és offline szabályok (K0, `feat/pos-offline-pwa`)
+- Megbízás: a Kassza (POS, Cash) és az offline PWA teljes megvalósítása a terv 16. pontjának 4. és 6. szakasza és a 19. pont „Kassza és bolt” táblája szerint, szeletenként egy PR-ben. Kiindulás: `main` (`1e5aba5`, #110 után).
+- Felmérés (a repó állapota): kész az online kassza (`Checkout`), nyugta + QR + nyilvános token, részleges visszárú és sztornó, napi zárás bérlői időzónával, a Cash modul (pénztár, kassza, mozgás), tranzakciós `FT-000001` sorszám. Hiányzik: készpénz 5/0 Ft kerekítés (`roundingTotal`), kézi tétel jogosultsága/jelölése/riport-csoportja, kassza beállítások (nincs modulbeállítás-tár), az offline PWA, eszköz-párosítás, eszközönkénti nyugtaszám, 12 órás korlát, ütközés-szabályok, vevőkijelző, e-mailes nyugta, mobil leltár. A részletes tábla: [`modules/Pos/offline.md`](modules/Pos/offline.md).
+- Döntés: a terv által hivatkozott `docs/ARCHITEKTURA.md` **nem létezik** a tárban, ezért az offline szabályokat (eszköz-token, kliens-UUID idempotencia, `FT-D01-000017` eszközönkénti nyugtaszám, a 12 óra az utolsó szerver-érintkezéstől számít, ütközés-sor ahelyett, hogy bármi elveszne, FIFO sor, negatív készlet megengedett jelöléssel, a vevő által fizetett ár nyer, lezárt nap nem módosul) a `docs/modules/Pos/offline.md` rögzíti; ez innentől a mérvadó. Új `ft-pos-offline` skill.
+- Szeletek (K0–K9, egy PR/szelet): K0 szeletterv; K1 készpénz-kerekítés (`roundingTotal`, a ReceiptData éles előfeltétele); K2 kassza beállítások és kézi tétel; K3 eszközök és szinkron-API; K4 PWA és offline eladás; K5 ütközés- és eszközkezelő felület; K6 vevőkijelző; K7 e-mailes nyugta; K8 mobil leltár; K9 ReceiptData átáll a POS-kerekítésre + lefedettségi tábla.
+- Nem része: éles NAV-hívás, bankkártya-terminál, e-pénztárgép/fiskalizáció, Loyalty/Discounts/ExchangeRates (külön modulok), a ReceiptData éles flagjének élesre állítása.
+- Szerződésváltozás: nincs (csak dokumentáció és skill).
+- Kipróbálva: `scripts/check-agents-size.sh`. Kód nem változott, csak dokumentáció és egy skill.
+- Nincs kipróbálva: a teljes CI (a GitHub `CI Gate` futtatja).
+- Következő: K1 (kerekítés) és K2 (beállítások, kézi tétel) párhuzamosan, K3 a K1 beolvadása után.
+
 ### 2026-12-07, Claude, Catalog és Inventory kiegészítés az Import I1–I7 alá (`feat/catalog-inventory-completion`)
 - Kiindulás: `main` (`16c3b65`, #107 után); megbízás: a terv Catalog és Inventory pontjainak hiányai, az Import igényei szerint. Részletek és döntések: [`modules/Catalog/details.md`](modules/Catalog/details.md) (C1–C7), [`modules/Inventory/details.md`](modules/Inventory/details.md) (L1–L3); modul-naplók: [`modules/Catalog/handoff-log.md`](modules/Catalog/handoff-log.md), [`modules/Inventory/handoff-log.md`](modules/Inventory/handoff-log.md).
 - Készült (egy PR, két commit modulonként):
