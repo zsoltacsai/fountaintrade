@@ -33,7 +33,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 ## Készpénz-kerekítés (2026-12-07)
 
-**Szabály.** Magyar forintos (`HUF`) készpénzes fizetésnél a fizetendő bruttót 5 forintra kerekítjük: az utolsó számjegy 0, 1, 2 -> 0; 3, 4, 5, 6, 7 -> 5; 8, 9 -> 10 (a különbözet legfeljebb ±2 Ft). Bankkártyás fizetésnél és más pénznemnél nincs kerekítés. A számítás helye: `PosSalesCashRounding` (tiszta függvény; negatív összegnél az abszolút érték kerekedik, az előjel marad).
+**Szabály.** Magyar forintos (`HUF`) készpénzes fizetésnél a fizetendő bruttót 5 forintra kerekítjük: az utolsó számjegy 0, 1, 2 -> 0; 3, 4, 5, 6, 7 -> 5; 8, 9 -> 10 (a különbözet legfeljebb ±2 Ft). Bankkártyás fizetésnél és más pénznemnél nincs kerekítés. A számítás helye: `Pos\Sales\CashRounding` (tiszta függvény; negatív összegnél az abszolút érték kerekedik, az előjel marad).
 
 **Adat.** `pos_sales.rounding_total` és `pos_returns.rounding_total` (egész, alapérték 0): `fizetendő - bruttó`, előjeles, a bizonylat bruttójával azonos előjel-konvencióban (a visszáru bruttója pozitív). A `gross_total`, a `net_total` és a `vat_total` **nem változik**: a kerekítés nem ÁFA-alap, `net + vat = gross` marad. `fizetendő = gross + rounding`. A régi sorok 0-t kapnak.
 

@@ -194,6 +194,82 @@ final class CashRoundingSaleTest extends TestCase
         $this->assertSame(1275, (int) DB::table('cash_sessions')->where('id', $session->id)->value('expected_cash'));
     }
 
+    public function test_partial_cash_returns_are_rounded_individually(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $cash = $this->app->make(CashBook::class);
+        $register = $cash->createRegister($locationId, 'Desk 1', 'HUF', $manager->id);
+        $session = $cash->open($register->id, '10000', $manager->id);
+
+        $sale = $this->actingAs($manager)
+            ->postJson(route('pos.store'), $this->salePayload($locationId, [
+                'cash_received' => '2545',
+                'lines' => [$this->line('1002'), $this->line('1003')],
+            ]))
+            ->assertCreated()
+            ->assertJsonPath('sale.gross_total', 2547)
+            ->assertJsonPath('sale.rounding_total', -2);
+
+        $saleId = (int) $sale->json('sale.id');
+        $firstLineId = (int) $sale->json('sale.lines.0.id');
+        $secondLineId = (int) $sale->json('sale.lines.1.id');
+
+        $this->actingAs($manager)
+            ->postJson(route('pos.returns.store', ['sale' => $saleId]), [
+                'refund_method' => 'cash',
+                'lines' => [['sale_line_id' => $firstLineId, 'quantity' => '1']],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('return.gross_total', 1273)
+            ->assertJsonPath('return.rounding_total', 2);
+
+        $this->actingAs($manager)
+            ->postJson(route('pos.returns.store', ['sale' => $saleId]), [
+                'refund_method' => 'cash',
+                'lines' => [['sale_line_id' => $secondLineId, 'quantity' => '1']],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('return.gross_total', 1274)
+            ->assertJsonPath('return.rounding_total', 1);
+
+        $this->assertSame([2, 1], SaleReturn::withoutTenantScope()->orderBy('id')->pluck('rounding_total')->all());
+        $this->assertSame(9995, (int) DB::table('cash_sessions')->where('id', $session->id)->value('expected_cash'));
+    }
+
+    public function test_a_card_sale_returned_in_cash_is_rounded_on_the_refund(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $cash = $this->app->make(CashBook::class);
+        $register = $cash->createRegister($locationId, 'Desk 1', 'HUF', $manager->id);
+        $session = $cash->open($register->id, '10000', $manager->id);
+
+        $sale = $this->actingAs($manager)
+            ->postJson(route('pos.store'), $this->salePayload($locationId, [
+                'payment_method' => 'card',
+                'cash_received' => null,
+                'lines' => [$this->line('1002')],
+            ]))
+            ->assertCreated()
+            ->assertJsonPath('sale.rounding_total', 0);
+
+        $this->actingAs($manager)
+            ->postJson(route('pos.returns.store', ['sale' => (int) $sale->json('sale.id')]), [
+                'refund_method' => 'cash',
+                'lines' => [['sale_line_id' => (int) $sale->json('sale.lines.0.id'), 'quantity' => '1']],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('return.gross_total', 1273)
+            ->assertJsonPath('return.rounding_total', 2);
+
+        $this->assertSame(8725, (int) DB::table('cash_sessions')->where('id', $session->id)->value('expected_cash'));
+    }
+
     public function test_the_closing_reports_the_rounding_per_payment_method(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
