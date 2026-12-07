@@ -11,10 +11,10 @@ use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
-use FountainTrade\Invoicing\Contracts\InvoiceDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
+use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\Invoicing\Events\InvoiceProviderSelected;
 use FountainTrade\Invoicing\Http\Requests\StoreInvoiceRequest;
@@ -24,6 +24,7 @@ use FountainTrade\Invoicing\Invoices\InvoicePdfArchive;
 use FountainTrade\Invoicing\Invoices\IssueInvoice;
 use FountainTrade\Invoicing\Invoices\ReconcileInvoiceProviderOperation;
 use FountainTrade\Invoicing\Models\Invoice;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -62,10 +63,11 @@ use Inertia\Response as InertiaResponse;
  */
 final readonly class InvoiceController
 {
+    private const int PAGE_SIZE = 20;
+
     public function __construct(
         private TenantContext $tenantContext,
         private TenantDirectory $tenants,
-        private InvoiceDirectory $directory,
         private DraftInvoices $invoices,
         private IssueInvoice $issuer,
         private InvoicePdfArchive $pdfArchive,
@@ -81,14 +83,23 @@ final readonly class InvoiceController
 
         $currency = $this->currencyCode();
         $locale = app()->getLocale();
+        $filters = $this->listFilters($request);
+        $page = $this->filteredInvoices($filters)->paginate(perPage: self::PAGE_SIZE, page: $filters['page']);
         $invoices = array_map(
-            fn (InvoiceData $invoice): array => $this->serialize($invoice, $locale),
-            $this->directory->recent(20),
+            fn (Invoice $invoice): array => $this->serialize($invoice->toData(), $locale),
+            $page->items(),
         );
 
         $payload = [
             'currency' => $currency,
             'invoices' => $invoices,
+            'pagination' => [
+                'page' => $page->currentPage(),
+                'per_page' => self::PAGE_SIZE,
+                'total' => $page->total(),
+                'last_page' => $page->lastPage(),
+            ],
+            'filters' => ['search' => $filters['search'], 'status' => $filters['status']],
         ];
 
         if ($request->wantsJson() && ! $request->inertia()) {
@@ -111,6 +122,46 @@ final readonly class InvoiceController
                 ? route('receipt-data.settings')
                 : null,
         ]);
+    }
+
+    /**
+     * @return array{page: int, search: string, status: string}
+     */
+    private function listFilters(Request $request): array
+    {
+        $search = $request->query('search');
+        $status = $request->query('status');
+        $page = $request->query('page');
+
+        return [
+            'page' => is_string($page) && ctype_digit($page) ? max(1, min((int) $page, 100000)) : 1,
+            'search' => is_string($search) ? mb_substr(trim($search), 0, 80) : '',
+            'status' => is_string($status) && InvoiceStatus::tryFrom($status) !== null ? $status : '',
+        ];
+    }
+
+    /**
+     * @param  array{page: int, search: string, status: string}  $filters
+     * @return Builder<Invoice>
+     */
+    private function filteredInvoices(array $filters): Builder
+    {
+        $query = Invoice::query()->with('lines');
+
+        if ($filters['status'] !== '') {
+            $query->where('status', $filters['status']);
+        }
+
+        if ($filters['search'] !== '') {
+            $like = '%'.addcslashes($filters['search'], '\%_').'%';
+            $query->where(static function (Builder $builder) use ($like): void {
+                $builder->where('buyer_name', 'like', $like)
+                    ->orWhere('invoice_number', 'like', $like)
+                    ->orWhere('buyer_tax_number', 'like', $like);
+            });
+        }
+
+        return $query->orderByDesc('created_at')->orderByDesc('id');
     }
 
     public function providerSettings(): JsonResponse
