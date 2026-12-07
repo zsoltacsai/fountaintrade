@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Customers\Import;
 
 use FountainTrade\Core\Contracts\Import\ImportAction;
+use FountainTrade\Core\Contracts\Import\ImportChange;
 use FountainTrade\Core\Contracts\Import\ImportContext;
 use FountainTrade\Core\Contracts\Import\ImportField;
 use FountainTrade\Core\Contracts\Import\ImportFieldType;
@@ -14,11 +15,14 @@ use FountainTrade\Core\Contracts\Import\ImportOutcome;
 use FountainTrade\Core\Contracts\Import\ImportPlan;
 use FountainTrade\Core\Contracts\Import\ImportRecord;
 use FountainTrade\Core\Contracts\Import\ImportResult;
+use FountainTrade\Core\Contracts\Import\ImportRevertGuards;
 use FountainTrade\Core\Contracts\Import\ImportSeverity;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
+use FountainTrade\Core\Contracts\Import\RevertResult;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Customers\Contracts\CustomerType;
 use FountainTrade\Customers\Models\Customer;
+use FountainTrade\Customers\Services\CustomerDeletion;
 use FountainTrade\Customers\Services\CustomerInputNormalizer;
 use FountainTrade\Customers\Services\CustomerRules;
 use FountainTrade\Customers\Services\CustomerTaxKeyRepair;
@@ -45,6 +49,8 @@ final readonly class CustomerImportTarget implements ImportTarget
         private CustomerWriter $writer,
         private CustomerTaxKeyRepair $repair,
         private TenantContext $tenants,
+        private CustomerDeletion $deletion,
+        private ImportRevertGuards $guards,
     ) {}
 
     public function key(): string
@@ -138,13 +144,97 @@ final readonly class CustomerImportTarget implements ImportTarget
             if ($resolution->existing === null) {
                 $customer = $this->writer->create($attributes, $context->actorId, $context->runId);
 
-                return new ImportResult(ImportOutcome::Created, $customer->id, $resolution->issues, $resolution->key);
+                return new ImportResult(ImportOutcome::Created, $customer->id, $resolution->issues, $resolution->key, $this->change(ImportOutcome::Created, $customer, []));
             }
 
+            $previous = $this->state($resolution->existing);
             $customer = $this->writer->update($resolution->existing, $attributes, $context->actorId, $context->runId);
 
-            return new ImportResult(ImportOutcome::Updated, $customer->id, $resolution->issues, $resolution->key);
+            return new ImportResult(ImportOutcome::Updated, $customer->id, $resolution->issues, $resolution->key, $this->change(ImportOutcome::Updated, $customer, array_intersect_key($previous, array_flip($resolution->changed))));
         });
+    }
+
+    public function revert(ImportChange $change, ImportContext $context): RevertResult
+    {
+        return DB::transaction(function () use ($change, $context): RevertResult {
+            $customer = Customer::query()->whereKey((int) $change->entityId)->lockForUpdate()->first();
+
+            if ($customer === null) {
+                return RevertResult::skipped('record_missing');
+            }
+
+            if (! $change->matches(ImportChange::fingerprint($this->state($customer)))) {
+                return RevertResult::skipped('modified_since_import');
+            }
+
+            if ($change->action === ImportOutcome::Created) {
+                if ($this->guards->isReferenced('customers', $customer->id)) {
+                    return RevertResult::skipped('record_in_use');
+                }
+
+                $this->deletion->delete($customer, $context->actorId);
+
+                return RevertResult::reverted();
+            }
+
+            $restored = array_replace($this->state($customer), $change->before);
+
+            if ($this->conflicts($customer, $restored)) {
+                return RevertResult::skipped('key_conflict');
+            }
+
+            if ($this->validate($restored) !== []) {
+                return RevertResult::skipped('previous_value_invalid');
+            }
+
+            $this->writer->update($customer, $this->attributesForWriter($restored), $context->actorId, $context->runId);
+
+            return RevertResult::reverted();
+        });
+    }
+
+    /**
+     * @param  array<string, scalar|null>  $before
+     */
+    private function change(ImportOutcome $action, Customer $customer, array $before): ImportChange
+    {
+        return new ImportChange($action, $customer->id, $before, ImportChange::fingerprint($this->state($customer->refresh())));
+    }
+
+    /**
+     * @param  array<string, mixed>  $restored
+     */
+    private function conflicts(Customer $customer, array $restored): bool
+    {
+        $taxKey = CustomerInputNormalizer::taxNumberKey($this->stringOf($restored['tax_number'] ?? null));
+
+        if ($taxKey !== null && $taxKey !== '' && Customer::query()->where('tax_number_key', $taxKey)->whereKeyNot($customer->id)->exists()) {
+            return true;
+        }
+
+        $emailKey = CustomerInputNormalizer::emailKey($this->stringOf($restored['email'] ?? null));
+
+        return $emailKey !== null && Customer::query()->where('email', $emailKey)->whereKeyNot($customer->id)->exists();
+    }
+
+    /**
+     * @return array<string, scalar|null>
+     */
+    private function state(Customer $customer): array
+    {
+        return [
+            'name' => $customer->name,
+            'type' => $customer->type->value,
+            'email' => $customer->email,
+            'phone' => $customer->phone,
+            'tax_number' => $customer->tax_number,
+            'country_code' => $customer->country_code,
+            'postal_code' => $customer->postal_code,
+            'city' => $customer->city,
+            'address_line' => $customer->address_line,
+            'notes' => $customer->notes,
+            'active' => $customer->active,
+        ];
     }
 
     private function resolve(ImportRecord $record, ImportContext $context, bool $lock): Resolution
@@ -282,21 +372,7 @@ final readonly class CustomerImportTarget implements ImportTarget
             unset($provided['tax_number']);
         }
 
-        $current = [
-            'name' => $existing->name,
-            'type' => $existing->type->value,
-            'email' => $existing->email,
-            'phone' => $existing->phone,
-            'tax_number' => $existing->tax_number,
-            'country_code' => $existing->country_code,
-            'postal_code' => $existing->postal_code,
-            'city' => $existing->city,
-            'address_line' => $existing->address_line,
-            'notes' => $existing->notes,
-            'active' => $existing->active,
-        ];
-
-        return array_replace($current, $provided);
+        return array_replace($this->state($existing), $provided);
     }
 
     /**
@@ -363,20 +439,7 @@ final readonly class CustomerImportTarget implements ImportTarget
      */
     private function changedFields(Customer $existing, array $merged, array $providedFields): array
     {
-        $current = [
-            'name' => $existing->name,
-            'type' => $existing->type->value,
-            'email' => $existing->email,
-            'phone' => $existing->phone,
-            'tax_number' => $existing->tax_number,
-            'country_code' => $existing->country_code,
-            'postal_code' => $existing->postal_code,
-            'city' => $existing->city,
-            'address_line' => $existing->address_line,
-            'notes' => $existing->notes,
-            'active' => $existing->active,
-        ];
-
+        $current = $this->state($existing);
         $changed = [];
 
         foreach ($providedFields as $field) {

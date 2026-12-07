@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Import\Tests\Authorization;
 
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Import\Tests\Concerns\InteractsWithImports;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -35,6 +36,7 @@ final class PermissionMatrixTest extends TestCase
         ] as [$role, $allowed]) {
             yield "import.view {$role->value}" => ['import.view', $role, $allowed];
             yield "import.run {$role->value}" => ['import.run', $role, $allowed];
+            yield "import.undo {$role->value}" => ['import.undo', $role, $allowed];
         }
     }
 
@@ -43,6 +45,12 @@ final class PermissionMatrixTest extends TestCase
     {
         [$tenantId, $user] = $this->tenantWithMember($role);
         $this->actAsTenant($tenantId);
+
+        if ($permission === 'import.undo') {
+            $this->assertSame($allowed, $this->app->make(TenantPermissions::class)->allows($user, 'import.undo'), "[{$role->value}] [{$permission}]");
+
+            return;
+        }
 
         $response = $permission === 'import.view'
             ? $this->actingAs($user)->getJson(route('import.index'))

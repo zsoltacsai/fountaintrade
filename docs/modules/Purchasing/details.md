@@ -31,6 +31,10 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | 10 | Pénztáros vagy Könyvelő | listázna vagy kezelne | 403 | Teszt (mátrix) |
 | 11 | nincs bérlő-kontextus | a szerződést hívja | `MissingTenantContext` | Teszt |
 
+## Import: visszavonás (I5)
+
+- A `SupplierImportTarget::revert()` (I5): a létrehozott beszállítót a `SupplierDeletion`-nel törli (a vezérlő is ezt használja, az esemény commit után megy ki), ha nincs rá átvétel (`PurchaseReferenceGuard`); a módosítottnál a korábbi mezőket írja vissza. A `PurchaseReferenceGuard` a termékre is jelzi az átvételi sort. Részletek: Import `details.md`.
+
 ## Nyilvános szerződések
 
 - `Contracts\SupplierDirectory`: `all(): list<SupplierData>`, `find(id): ?SupplierData`; bérlőre szűrve, kontextus nélkül `MissingTenantContext`.

@@ -17,7 +17,7 @@ final class PruneImports extends Command
 
     protected $signature = self::NAME;
 
-    protected $description = 'Delete the expired import source files and the old import row ledger';
+    protected $description = 'Delete the expired import source files, the old import row ledger and the expired undo snapshots';
 
     public function handle(FilesystemManager $storage, ImportAudit $audit): int
     {
@@ -55,7 +55,18 @@ final class PruneImports extends Command
             $rows += $deleted;
         } while ($deleted > 0);
 
-        $this->info(sprintf('Deleted %d import source files and %d ledger rows.', $files, $rows));
+        $changes = 0;
+        $activeRuns = ImportRun::withoutTenantScope()
+            ->whereIn('status', array_map(static fn (ImportStatus $status): string => $status->value, array_filter(ImportStatus::cases(), static fn (ImportStatus $status): bool => $status->isActive())))
+            ->select('id');
+
+        do {
+            $ids = DB::table('import_run_changes')->where('expires_at', '<', now())->whereNotIn('run_id', $activeRuns->toBase())->orderBy('id')->limit(1000)->pluck('id')->all();
+            $deleted = $ids === [] ? 0 : DB::table('import_run_changes')->whereIn('id', $ids)->delete();
+            $changes += $deleted;
+        } while ($deleted > 0);
+
+        $this->info(sprintf('Deleted %d import source files, %d ledger rows and %d undo snapshots.', $files, $rows, $changes));
 
         return self::SUCCESS;
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Purchasing\Providers;
 
+use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Purchasing\Console\BackfillSupplierTaxNumberKeys;
 use FountainTrade\Purchasing\Contracts\PurchaseReceiptDirectory;
@@ -12,6 +13,7 @@ use FountainTrade\Purchasing\Events\PurchaseReceived;
 use FountainTrade\Purchasing\Events\SupplierCreated;
 use FountainTrade\Purchasing\Events\SupplierDeleted;
 use FountainTrade\Purchasing\Events\SupplierUpdated;
+use FountainTrade\Purchasing\Import\PurchaseReferenceGuard;
 use FountainTrade\Purchasing\Import\SupplierImportTarget;
 use FountainTrade\Purchasing\Listeners\RecordPurchaseAudit;
 use FountainTrade\Purchasing\Purchasing\EloquentReceiptDirectory;
@@ -30,6 +32,7 @@ final class PurchasingServiceProvider extends ServiceProvider
         $this->app->scoped(SupplierTaxKeyRepair::class);
         $this->app->scoped(SupplierImportTarget::class);
         $this->app->tag([SupplierImportTarget::class], ImportTarget::TAG);
+        $this->app->tag([PurchaseReferenceGuard::class], ImportRevertGuard::TAG);
 
         $config = $this->app->make(ConfigRepository::class);
         $commands = $config->get('deploy.expand_commands', []);

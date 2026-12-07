@@ -737,6 +737,8 @@ A termékimport mintájára: ügyféllista (név, cím, adószám, e-mail, telef
 
 Megvalósítási terv (szeletek, szerződés-igények, biztonság, döntések): [`import-module-design.md`](import-module-design.md).
 
+Visszavonás (I5, 2026-12-07): a termék visszavonása a soft delete hiánya miatt végleges törlés, csak hivatkozás nélküli rekordra; soft delete bevezetésekor felülvizsgálandó (részletek: az `import-module-design.md` 5.5 pontja és D12).
+
 ### Termékadat-import a magyar számlázó- és ügyviteli programokból (Import modul)
 
 Cél (döntve, 2026-11-27): a termékadat-import a legnépszerűbb magyar számlázó- és ügyviteli programokkal legyen kompatibilis. Az 1.x ma két profilt ismer (`src/ImportProfiles.php`): **Axel Pro** és **JutaSoft**; ezek a 2.0-ba változatlan viselkedéssel átkerülnek (a JutaSoft regressziós mintafájllal együtt).

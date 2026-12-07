@@ -8,6 +8,7 @@ use App\Models\User;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Import\Jobs\ProcessImportRun;
 use FountainTrade\Import\Models\ImportRun;
+use FountainTrade\Import\Models\ImportRunChange;
 use FountainTrade\Import\Profiles\ImportProfile;
 use FountainTrade\Import\Profiles\ProfileRepository;
 use FountainTrade\Import\Reading\EncodingDetector;
@@ -157,8 +158,44 @@ final readonly class RunWorkflow
         $run->forceFill(['cancel_requested_at' => now()])->save();
     }
 
+    public function pendingReverts(ImportRun $run): int
+    {
+        if (! $run->status->canRevert()) {
+            return 0;
+        }
+
+        return ImportRunChange::query()->where('run_id', $run->id)->whereNull('revert_outcome')->where('expires_at', '>', now())->count();
+    }
+
+    public function revert(ImportRun $run, User $user): void
+    {
+        if (! $run->status->canRevert()) {
+            throw new ImportRunException('not_revertible', 409);
+        }
+
+        $pending = $this->pendingReverts($run);
+
+        if ($pending === 0) {
+            throw new ImportRunException('revert_unavailable', 409);
+        }
+
+        $this->withExclusiveTarget($run, function () use ($run, $user): void {
+            $this->transition($run, [$run->status], ImportStatus::Reverting, ImportPhase::Revert);
+            $run->forceFill(['reverted_by' => $user->id, 'revert_started_at' => now(), 'reverted_at' => null])->save();
+        });
+
+        $this->audit->record('import.run.revert_started', $run, $user->id, ['pending' => $pending]);
+        ProcessImportRun::dispatch($run->tenant_id, $run->id, ImportPhase::Revert->value);
+    }
+
     public function resume(ImportRun $run): void
     {
+        if ($run->status === ImportStatus::Reverting && $run->isStalled()) {
+            $this->resumeRevert($run);
+
+            return;
+        }
+
         $resumable = ($run->status === ImportStatus::Failed || $run->isStalled()) && $run->phase === ImportPhase::Apply && $run->hasFile();
 
         if (! $resumable) {
@@ -176,6 +213,16 @@ final readonly class RunWorkflow
         });
 
         ProcessImportRun::dispatch($run->tenant_id, $run->id, ImportPhase::Apply->value);
+    }
+
+    private function resumeRevert(ImportRun $run): void
+    {
+        $this->withExclusiveTarget($run, static function () use ($run): void {
+            $run->forceFill(['heartbeat_at' => now()])->save();
+        });
+
+        $this->audit->record('import.run.revert_resumed', $run, $run->reverted_by, []);
+        ProcessImportRun::dispatch($run->tenant_id, $run->id, ImportPhase::Revert->value);
     }
 
     public function deleteFile(ImportRun $run, User $user): void

@@ -20,11 +20,17 @@ import {
     dryRun,
     errors,
     resume,
+    revert as revertRun,
+    revertReport,
     show as showRun,
     start,
     validate,
 } from '@/routes/import/runs';
 import { destroy as destroyFile } from '@/routes/import/runs/file';
+import {
+    destroy as destroyTemplate,
+    store as storeTemplate,
+} from '@/routes/import/templates';
 import { update as updateMapping } from '@/routes/import/runs/mapping';
 
 type Rows = {
@@ -37,6 +43,19 @@ type Rows = {
     profile_skipped: number;
     failed: number;
     warning: number;
+    reverted: number;
+    revert_skipped: number;
+};
+
+type Revert = {
+    enabled: boolean;
+    available: boolean;
+    pending: number;
+    until: string | null;
+    reverted: number;
+    skipped: number;
+    reasons: { code: string; count: number; message: string }[];
+    skipped_rows: { row_number: number; reason: string; message: string }[];
 };
 
 type Run = {
@@ -89,6 +108,17 @@ type Problem = {
     }[];
 };
 
+type Template = {
+    id: number;
+    name: string;
+    format_options: {
+        encoding?: string | null;
+        delimiter?: string | null;
+        header_row?: number;
+        sheet?: string | null;
+    };
+};
+
 type Preview = {
     encoding: string | null;
     delimiter: string | null;
@@ -120,6 +150,8 @@ const props = defineProps<{
     fields: Field[];
     target_options: TargetOption[];
     profiles?: ProfileState;
+    templates?: Template[];
+    applied_template?: number | null;
     suggested_options?: Record<string, string>;
     problems: {
         data: Problem[];
@@ -128,6 +160,7 @@ const props = defineProps<{
         filter: string;
     };
     can: { manage: boolean };
+    revert: Revert;
     preview?: Preview;
     suggested_mapping?: Record<string, number>;
 }>();
@@ -141,7 +174,13 @@ const actionError = computed(() => {
         string | undefined
     >;
 
-    return errors.import ?? errors.mapping ?? errors.profile ?? null;
+    return (
+        errors.import ??
+        errors.mapping ??
+        errors.profile ??
+        errors.template ??
+        null
+    );
 });
 
 const encodings = [
@@ -174,6 +213,8 @@ const delimiter = ref('semicolon');
 const headerRow = ref(1);
 const sheet = ref('');
 const profile = ref('');
+const template = ref('');
+const templateName = ref('');
 const busy = ref(false);
 const pollFailed = ref(false);
 
@@ -197,6 +238,10 @@ const applyState = (): void => {
     }
 
     profile.value = props.profiles?.selected ?? '';
+    template.value =
+        props.applied_template === undefined || props.applied_template === null
+            ? ''
+            : String(props.applied_template);
 
     encoding.value = props.preview?.encoding ?? props.run.encoding ?? 'UTF-8';
     delimiter.value =
@@ -216,7 +261,9 @@ watch(
 
 const status = computed(() => props.run.status);
 const active = computed(() =>
-    ['validating', 'dry_running', 'queued', 'running'].includes(status.value),
+    ['validating', 'dry_running', 'queued', 'running', 'reverting'].includes(
+        status.value,
+    ),
 );
 const editable = computed(
     () =>
@@ -256,6 +303,18 @@ const hasReport = computed(
     () => props.run.rows.failed > 0 || props.run.rows.warning > 0,
 );
 
+const revertAttempted = computed(
+    () =>
+        ['reverting', 'reverted', 'partially_reverted'].includes(
+            status.value,
+        ) || props.revert.reverted + props.revert.skipped > 0,
+);
+const showRevert = computed(
+    () =>
+        props.revert.enabled &&
+        (props.revert.available || revertAttempted.value),
+);
+
 const hasProfiles = computed(() => (props.profiles?.available.length ?? 0) > 0);
 
 const reloadPreview = (profileChanged = false): void => {
@@ -267,6 +326,7 @@ const reloadPreview = (profileChanged = false): void => {
                 ...(profileChanged ? {} : { header_row: headerRow.value }),
                 ...(isSpreadsheet.value ? { sheet: sheet.value } : {}),
                 ...(hasProfiles.value ? { profile: profile.value } : {}),
+                ...(template.value !== '' ? { template: template.value } : {}),
             },
         }),
         {},
@@ -276,6 +336,8 @@ const reloadPreview = (profileChanged = false): void => {
                 'suggested_mapping',
                 'suggested_options',
                 'profiles',
+                'templates',
+                'applied_template',
                 'target_options',
             ],
             preserveState: true,
@@ -330,7 +392,62 @@ const saveMapping = (): void => {
 
 const chooseProfile = (key: string): void => {
     profile.value = key;
+    template.value = '';
     reloadPreview(true);
+};
+
+const chooseTemplate = (id: string): void => {
+    template.value = id;
+
+    const chosen = props.templates?.find((item) => String(item.id) === id);
+
+    if (chosen !== undefined) {
+        const format = chosen.format_options;
+
+        if (!isSpreadsheet.value && format.encoding) {
+            encoding.value = format.encoding;
+        }
+
+        if (!isSpreadsheet.value && format.delimiter) {
+            delimiter.value = format.delimiter;
+        }
+
+        if (format.header_row) {
+            headerRow.value = format.header_row;
+        }
+
+        if (
+            isSpreadsheet.value &&
+            format.sheet &&
+            props.run.sheets?.some((item) => item.name === format.sheet)
+        ) {
+            sheet.value = format.sheet;
+        }
+    }
+
+    reloadPreview();
+};
+
+const saveTemplate = (): void => {
+    if (templateName.value.trim() === '') {
+        return;
+    }
+
+    post(storeTemplate.url(), 'post', {
+        run_id: props.run.id,
+        name: templateName.value,
+    });
+    templateName.value = '';
+};
+
+const removeTemplate = (): void => {
+    if (
+        template.value !== '' &&
+        window.confirm(t('import::import.templates.delete_confirm'))
+    ) {
+        post(destroyTemplate.url(Number(template.value)), 'delete');
+        template.value = '';
+    }
 };
 
 const summaryKeys = computed(
@@ -345,6 +462,9 @@ const summaryKeys = computed(
                 : []),
             'failed',
             'warning',
+            ...(revertAttempted.value
+                ? (['reverted', 'revert_skipped'] as const)
+                : []),
         ] as const,
 );
 
@@ -362,6 +482,12 @@ const confirmStart = (): void => {
 
     if (window.confirm(message)) {
         post(start.url(props.run.id));
+    }
+};
+
+const confirmRevert = (): void => {
+    if (window.confirm(t('import::import.revert.confirm'))) {
+        post(revertRun.url(props.run.id));
     }
 };
 
@@ -393,7 +519,7 @@ const poll = (): void => {
     }
 
     router.reload({
-        only: ['run', 'problems'],
+        only: ['run', 'problems', 'revert'],
         onSuccess: () => {
             pollFailed.value = false;
         },
@@ -490,6 +616,9 @@ const sizeKb = computed(() =>
                     'completed_with_errors',
                     'failed',
                     'cancelled',
+                    'reverting',
+                    'reverted',
+                    'partially_reverted',
                 ].includes(status)
             "
             role="status"
@@ -601,6 +730,72 @@ const sizeKb = computed(() =>
                 >
                     {{ t('import::import.profile.mismatch') }}
                 </p>
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="import-template">{{
+                    t('import::import.templates.title')
+                }}</Label>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select
+                        id="import-template"
+                        :value="template"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                        :disabled="(templates?.length ?? 0) === 0"
+                        @change="
+                            chooseTemplate(
+                                ($event.target as HTMLSelectElement).value,
+                            )
+                        "
+                    >
+                        <option value="">
+                            {{ t('import::import.templates.none') }}
+                        </option>
+                        <option
+                            v-for="item in templates ?? []"
+                            :key="item.id"
+                            :value="String(item.id)"
+                        >
+                            {{ item.name }}
+                        </option>
+                    </select>
+                    <Button
+                        v-if="template !== ''"
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        :disabled="busy"
+                        @click="removeTemplate"
+                    >
+                        {{ t('import::import.templates.delete') }}
+                    </Button>
+                </div>
+                <p class="text-xs text-muted-foreground">
+                    {{ t('import::import.templates.help') }}
+                </p>
+                <div
+                    v-if="hasMapping"
+                    class="flex flex-wrap items-center gap-2"
+                >
+                    <input
+                        id="import-template-name"
+                        v-model="templateName"
+                        type="text"
+                        maxlength="80"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                        :aria-label="t('import::import.templates.name')"
+                        :placeholder="t('import::import.templates.name')"
+                    />
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        :disabled="busy || templateName.trim() === ''"
+                        @click="saveTemplate"
+                    >
+                        {{ t('import::import.templates.save') }}
+                    </Button>
+                </div>
             </div>
 
             <div class="grid gap-4 sm:grid-cols-3">
@@ -930,6 +1125,92 @@ const sizeKb = computed(() =>
                     <span v-if="issue.column">: {{ issue.column }}</span>
                 </li>
             </ul>
+        </section>
+
+        <section v-if="showRevert" class="grid gap-3">
+            <h2 class="text-base font-semibold">
+                {{ t('import::import.revert.title') }}
+            </h2>
+            <p class="text-sm text-muted-foreground">
+                {{ t('import::import.revert.help') }}
+            </p>
+            <p v-if="revert.available && revert.until" class="text-sm">
+                {{
+                    t('import::import.revert.until', {
+                        date: formatDateTime(revert.until),
+                    })
+                }}
+            </p>
+            <p v-if="status === 'reverting'" role="status" class="text-sm">
+                {{ t('import::import.revert.running') }}
+            </p>
+            <p
+                v-else-if="revertAttempted"
+                role="status"
+                class="text-sm font-medium"
+            >
+                {{
+                    t('import::import.revert.result', {
+                        reverted: formatNumber(revert.reverted),
+                        skipped: formatNumber(revert.skipped),
+                    })
+                }}
+            </p>
+            <div class="flex flex-wrap items-center gap-3">
+                <Button
+                    v-if="revert.available"
+                    type="button"
+                    variant="destructive"
+                    :disabled="busy"
+                    @click="confirmRevert"
+                >
+                    {{ t('import::import.actions.revert') }}
+                </Button>
+                <a
+                    v-if="revert.skipped > 0"
+                    :href="revertReport.url(run.id)"
+                    class="text-sm underline"
+                >
+                    {{ t('import::import.revert.report') }}
+                </a>
+            </div>
+            <div v-if="revert.skipped_rows.length > 0" class="grid gap-2">
+                <h3 class="text-sm font-medium">
+                    {{ t('import::import.revert.skipped_title') }}
+                </h3>
+                <ul class="grid gap-1 text-sm text-muted-foreground">
+                    <li v-for="item in revert.reasons" :key="item.code">
+                        {{ item.message }} ({{ formatNumber(item.count) }})
+                    </li>
+                </ul>
+                <div class="overflow-x-auto rounded-lg border border-border">
+                    <table class="w-full text-left text-sm">
+                        <caption class="sr-only">
+                            {{ t('import::import.revert.skipped_title') }}
+                        </caption>
+                        <thead class="bg-muted/40 text-xs">
+                            <tr>
+                                <th scope="col" class="px-3 py-2">
+                                    {{ t('import::import.revert.row') }}
+                                </th>
+                                <th scope="col" class="px-3 py-2">
+                                    {{ t('import::import.revert.reason') }}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="item in revert.skipped_rows"
+                                :key="item.row_number"
+                                class="border-t border-border"
+                            >
+                                <td class="px-3 py-2">{{ item.row_number }}</td>
+                                <td class="px-3 py-2">{{ item.message }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </section>
 
         <section v-if="showSummary" class="grid gap-3">

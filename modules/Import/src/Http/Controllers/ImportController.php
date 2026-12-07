@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Import\Http\Controllers;
 
 use App\Models\User;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Import\ImportField;
 use FountainTrade\Core\Contracts\Import\ImportOption;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
@@ -12,7 +13,9 @@ use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Import\Http\Requests\StoreImportRunRequest;
 use FountainTrade\Import\Http\Requests\UpdateImportMappingRequest;
 use FountainTrade\Import\Models\ImportRun;
+use FountainTrade\Import\Models\ImportRunChange;
 use FountainTrade\Import\Models\ImportRunRow;
+use FountainTrade\Import\Models\ImportTemplate;
 use FountainTrade\Import\Profiles\ImportProfile;
 use FountainTrade\Import\Profiles\ProfileAdvice;
 use FountainTrade\Import\Profiles\ProfileAdvisor;
@@ -25,13 +28,14 @@ use FountainTrade\Import\Services\PreviewReader;
 use FountainTrade\Import\Services\RunWorkflow;
 use FountainTrade\Import\Services\TargetAccess;
 use FountainTrade\Import\Services\TargetRegistry;
-use FountainTrade\Import\Support\ImportPhase;
+use FountainTrade\Import\Services\TemplateStore;
 use FountainTrade\Import\Support\ImportRunException;
 use FountainTrade\Import\Support\ImportStatus;
 use FountainTrade\Import\Support\IssueMessages;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -54,6 +58,8 @@ final readonly class ImportController
         private RunWorkflow $workflow,
         private ErrorReport $report,
         private TenantContext $tenants,
+        private FeatureFlags $features,
+        private TemplateStore $templates,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -123,6 +129,7 @@ final readonly class ImportController
             'target_options' => $this->optionPayload($target->options()),
             'problems' => $this->problems($request, $run, $target),
             'can' => ['manage' => $manage],
+            'revert' => $this->revertPayload($run, $target, $manage),
         ];
 
         if ($manage && $run->status->isEditable() && $run->hasFile()) {
@@ -137,6 +144,15 @@ final readonly class ImportController
             $fresh = $run->mapping === null || $preview['sheet'] !== $run->sheet || $advice->selected?->key !== $run->profile;
             $data['suggested_mapping'] = ($fresh ? null : $run->mapping) ?? $this->mapper->suggest($target->fields(), $preview['headers']);
             $data['profiles'] = $this->profilePayload($advice, $preview['headers']);
+
+            $data['templates'] = array_map(ImportTemplateController::payload(...), $this->templates->forTarget($target->key()));
+            $template = $advice->selected === null ? $this->chosenTemplate($request, $target) : null;
+            $data['applied_template'] = $template?->id;
+
+            if ($template !== null) {
+                $data['suggested_mapping'] = $this->templates->resolveMapping($template, $preview['headers']);
+                $data['suggested_options'] = $this->templates->applicableOptions($template, $target);
+            }
 
             if ($advice->selected !== null) {
                 $data['target_options'] = $this->optionPayload([...$target->options(), ...$advice->selected->options]);
@@ -214,9 +230,27 @@ final readonly class ImportController
 
     public function resume(Request $request, ImportRun $run): RedirectResponse|JsonResponse
     {
-        $this->authorizeManage($request, $run);
+        if ($run->status === ImportStatus::Reverting) {
+            $this->authorizeRevert($request, $run);
+        } else {
+            $this->authorizeManage($request, $run);
+        }
 
         return $this->perform($request, $run, fn () => $this->workflow->resume($run));
+    }
+
+    public function revert(Request $request, ImportRun $run): RedirectResponse|JsonResponse
+    {
+        $this->authorizeRevert($request, $run);
+
+        return $this->perform($request, $run, fn () => $this->workflow->revert($run, $this->user($request)));
+    }
+
+    public function revertReport(Request $request, ImportRun $run): StreamedResponse
+    {
+        $this->authorizeRevert($request, $run);
+
+        return $this->report->streamRevert($run);
     }
 
     public function destroyFile(Request $request, ImportRun $run): RedirectResponse|JsonResponse
@@ -258,6 +292,68 @@ final readonly class ImportController
         Gate::authorize('import.run');
 
         return $this->access->authorize($run->target, $this->user($request));
+    }
+
+    private function chosenTemplate(Request $request, ImportTarget $target): ?ImportTemplate
+    {
+        $id = $request->query('template');
+
+        if (! is_string($id) || ! ctype_digit($id)) {
+            return null;
+        }
+
+        return ImportTemplate::query()->where('target', $target->key())->whereKey((int) $id)->first();
+    }
+
+    private function authorizeRevert(Request $request, ImportRun $run): ImportTarget
+    {
+        if (! $this->features->active('import.undo')) {
+            throw new HttpException(404);
+        }
+
+        Gate::authorize('import.undo');
+
+        return $this->access->authorize($run->target, $this->user($request));
+    }
+
+    /**
+     * @return array{enabled: bool, available: bool, pending: int, until: string|null, reverted: int, skipped: int, reasons: list<array{code: string, count: int, message: string}>, skipped_rows: list<array{row_number: int, reason: string, message: string}>}
+     */
+    private function revertPayload(ImportRun $run, ImportTarget $target, bool $manage): array
+    {
+        $enabled = $this->features->active('import.undo');
+        $pending = $enabled ? $this->workflow->pendingReverts($run) : 0;
+        $until = $pending === 0 ? null : ImportRunChange::query()->where('run_id', $run->id)->whereNull('revert_outcome')->max('expires_at');
+        $attempted = in_array($run->status, [ImportStatus::Reverting, ImportStatus::Reverted, ImportStatus::PartiallyReverted], true) || $run->rows_reverted + $run->rows_revert_skipped > 0;
+        $skipped = $attempted ? ImportRunChange::query()->where('run_id', $run->id)->where('revert_outcome', 'skipped')->orderBy('row_number')->get(['row_number', 'revert_reason']) : collect();
+
+        return [
+            'enabled' => $enabled,
+            'available' => $enabled && $manage && $pending > 0 && Gate::allows('import.undo'),
+            'pending' => $pending,
+            'until' => is_string($until) ? Carbon::parse($until)->toIso8601String() : null,
+            'reverted' => $run->rows_reverted,
+            'skipped' => $run->rows_revert_skipped,
+            'reasons' => array_values($skipped->groupBy('revert_reason')->map(fn ($rows, $code): array => ['code' => (string) $code, 'count' => $rows->count(), 'message' => $this->revertMessage((string) $code)])->all()),
+            'skipped_rows' => array_values($skipped->take(50)->map(fn (ImportRunChange $change): array => ['row_number' => $change->row_number, 'reason' => (string) $change->revert_reason, 'message' => $this->revertMessage((string) $change->revert_reason)])->all()),
+        ];
+    }
+
+    private function revertMessage(string $code): string
+    {
+        $keys = [
+            'record_missing' => 'import::import.revert.reasons.record_missing',
+            'modified_since_import' => 'import::import.revert.reasons.modified_since_import',
+            'record_in_use' => 'import::import.revert.reasons.record_in_use',
+            'key_conflict' => 'import::import.revert.reasons.key_conflict',
+            'previous_value_invalid' => 'import::import.revert.reasons.previous_value_invalid',
+            'insufficient_stock' => 'import::import.revert.reasons.insufficient_stock',
+            'location_inactive' => 'import::import.revert.reasons.location_inactive',
+            'invalid_movement' => 'import::import.revert.reasons.invalid_movement',
+            'internal_error' => 'import::import.revert.reasons.internal_error',
+        ];
+
+        return (string) __($keys[$code] ?? $keys['internal_error']);
     }
 
     private function canManage(ImportTarget $target, User $user): bool
@@ -398,6 +494,8 @@ final readonly class ImportController
                 'profile_skipped' => $run->rows_profile_skipped,
                 'failed' => $run->rows_failed,
                 'warning' => $run->rows_warning,
+                'reverted' => $run->rows_reverted,
+                'revert_skipped' => $run->rows_revert_skipped,
             ],
             'failure_code' => $run->failure_code,
             'failure_message' => $run->failure_code === null ? null : $this->message($run->failure_code),
@@ -435,7 +533,7 @@ final readonly class ImportController
 
         $query = ImportRunRow::query()
             ->where('run_id', $run->id)
-            ->where('phase', ($run->phase ?? ImportPhase::Validate)->value)
+            ->where('phase', $run->ledgerPhase()->value)
             ->orderBy('row_number');
 
         match ($filter) {

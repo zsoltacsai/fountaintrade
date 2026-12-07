@@ -99,6 +99,50 @@ final readonly class ProductWriter
     }
 
     /**
+     * @param  array<string, scalar|null>  $state
+     */
+    public function restore(Product $product, array $state, ?int $actorId, ?int $importRunId): Product
+    {
+        $connection = DB::connection();
+
+        return $connection->transaction(function () use ($connection, $product, $state, $actorId, $importRunId): Product {
+            $product->forceFill([
+                'sku' => $state['sku'],
+                'name' => $state['name'],
+                'type' => ProductType::from((string) $state['type']),
+                'description' => $state['description'] ?? null,
+                'active' => (bool) ($state['active'] ?? true),
+                'category_id' => $state['category_id'] ?? null,
+                'unit' => $state['unit'] ?? null,
+                'price_currency' => $state['price_currency'] ?? null,
+                'sale_price_net' => $state['sale_price_net'] ?? null,
+                'sale_price_gross' => $state['sale_price_gross'] ?? null,
+                'purchase_price_net' => $state['purchase_price_net'] ?? null,
+                'vat_rate_code' => $state['vat_rate_code'] ?? null,
+            ]);
+            $product->save();
+
+            $secondary = json_decode((string) ($state['secondary_barcodes'] ?? '[]'), true);
+            $this->syncBarcodes($product, ['barcode' => $state['barcode'] ?? null, 'secondary_barcodes' => is_array($secondary) ? $secondary : []]);
+
+            $event = new ProductUpdated(
+                tenantId: $product->tenant_id,
+                productId: $product->id,
+                sku: $product->sku,
+                name: $product->name,
+                type: $product->type,
+                actorId: $actorId,
+                occurredAt: now()->toImmutable(),
+                importRunId: $importRunId,
+            );
+
+            $connection->afterCommit(static fn () => event($event));
+
+            return $product;
+        });
+    }
+
+    /**
      * @param  array<string, mixed>  $attributes
      */
     private function fillCommercial(Product $product, array $attributes, ?Product $existing): void

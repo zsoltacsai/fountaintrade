@@ -7,6 +7,7 @@ namespace FountainTrade\Inventory\Import;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\Core\Contracts\Import\ImportAction;
+use FountainTrade\Core\Contracts\Import\ImportChange;
 use FountainTrade\Core\Contracts\Import\ImportContext;
 use FountainTrade\Core\Contracts\Import\ImportField;
 use FountainTrade\Core\Contracts\Import\ImportIssue;
@@ -17,6 +18,7 @@ use FountainTrade\Core\Contracts\Import\ImportRecord;
 use FountainTrade\Core\Contracts\Import\ImportResult;
 use FountainTrade\Core\Contracts\Import\ImportSeverity;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
+use FountainTrade\Core\Contracts\Import\RevertResult;
 use FountainTrade\Inventory\Contracts\InactiveLocation;
 use FountainTrade\Inventory\Contracts\InsufficientStock;
 use FountainTrade\Inventory\Contracts\InvalidStockMovement;
@@ -157,7 +159,55 @@ final readonly class StockImportTarget implements ImportTarget
             return $this->rejected($resolution, 'quantity_too_large', 'quantity');
         }
 
-        return new ImportResult($outcome, $resolution->productId, $resolution->issues, $resolution->key);
+        $before = ['location_id' => (int) $resolution->locationId, 'delta_millis' => $resolution->deltaMillis];
+        $change = new ImportChange($outcome, (int) $resolution->productId, $before, ImportChange::fingerprint([...$before, 'product_id' => (int) $resolution->productId]));
+
+        return new ImportResult($outcome, $resolution->productId, $resolution->issues, $resolution->key, $change);
+    }
+
+    public function revert(ImportChange $change, ImportContext $context): RevertResult
+    {
+        $locationId = $change->before['location_id'] ?? null;
+        $delta = $change->before['delta_millis'] ?? null;
+        $productId = (int) $change->entityId;
+
+        if (! is_int($locationId) || ! is_int($delta) || $delta === 0) {
+            return RevertResult::skipped('record_missing');
+        }
+
+        if (! $change->matches(ImportChange::fingerprint(['location_id' => $locationId, 'delta_millis' => $delta, 'product_id' => $productId]))) {
+            return RevertResult::skipped('modified_since_import');
+        }
+
+        return DB::transaction(function () use ($locationId, $delta, $productId, $context): RevertResult {
+            $location = Location::query()->whereKey($locationId)->lockForUpdate()->first();
+
+            if ($location === null) {
+                return RevertResult::skipped('record_missing');
+            }
+
+            try {
+                $this->ledger->record(new StockMovementInput(
+                    locationId: $locationId,
+                    productId: $productId,
+                    quantity: Quantity::fromMillis(-$delta),
+                    reason: StockMovementReason::Adjustment,
+                    note: 'Revert of stock import #'.$context->runId,
+                    actorId: $context->actorId,
+                    importRunId: $context->runId,
+                ));
+            } catch (InsufficientStock) {
+                return RevertResult::skipped('insufficient_stock');
+            } catch (InactiveLocation) {
+                return RevertResult::skipped('location_inactive');
+            } catch (ProductNotInCatalog) {
+                return RevertResult::skipped('record_missing');
+            } catch (InvalidStockMovement|StockQuantityOverflow) {
+                return RevertResult::skipped('invalid_movement');
+            }
+
+            return RevertResult::reverted();
+        });
     }
 
     private function rejected(StockResolution $resolution, string $code, string $field): ImportResult

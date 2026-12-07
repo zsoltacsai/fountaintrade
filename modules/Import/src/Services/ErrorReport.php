@@ -6,10 +6,10 @@ namespace FountainTrade\Import\Services;
 
 use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Import\Models\ImportRun;
+use FountainTrade\Import\Models\ImportRunChange;
 use FountainTrade\Import\Reading\SourceRow;
 use FountainTrade\Import\Reading\TabularFile;
 use FountainTrade\Import\Support\CsvCell;
-use FountainTrade\Import\Support\ImportPhase;
 use FountainTrade\Import\Support\IssueMessages;
 use Generator;
 use Illuminate\Support\Facades\DB;
@@ -78,6 +78,34 @@ final readonly class ErrorReport
         }, 'import-'.$run->id.'-errors.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    public function streamRevert(ImportRun $run): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($run): void {
+            $out = fopen('php://output', 'wb');
+
+            if ($out === false) {
+                return;
+            }
+
+            fwrite($out, "\xEF\xBB\xBF");
+
+            $locale = $run->locale;
+            fputcsv($out, [
+                (string) __('import::import.report.row', [], $locale),
+                (string) __('import::import.report.code', [], $locale),
+                (string) __('import::import.report.message', [], $locale),
+            ], ';', '"', '');
+
+            foreach (ImportRunChange::query()->where('run_id', $run->id)->where('revert_outcome', 'skipped')->orderBy('row_number')->cursor() as $change) {
+                $code = (string) $change->revert_reason;
+
+                fputcsv($out, [(string) $change->row_number, $code, (string) __('import::import.revert.reasons.'.$code, [], $locale)], ';', '"', '');
+            }
+
+            fclose($out);
+        }, 'import-'.$run->id.'-revert-report.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
     /**
      * @return LazyCollection<int, stdClass>
      */
@@ -85,7 +113,7 @@ final readonly class ErrorReport
     {
         return DB::table('import_run_rows')
             ->where('run_id', $run->id)
-            ->where('phase', ($run->phase ?? ImportPhase::Validate)->value)
+            ->where('phase', $run->ledgerPhase()->value)
             ->where(static function ($query): void {
                 $query->where('outcome', 'failed')->orWhere('has_warning', true);
             })

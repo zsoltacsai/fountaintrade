@@ -63,6 +63,10 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - **ReceiptData / NAV:** a napi összesítő előnézete Budapest-naphoz kötött (`Europe/Budapest`), a NAV időmezői is magyar időt várnak; magyar bérlőnél, alapértelmezett időzónával a zárás napja és a ReceiptData napja azonos (teszt: `DailyClosingTimezoneTest`, az eladáslista `between` ugyanazt a napot adja). Ha egy magyar bérlő más időzónát választ, a kettő eltér; ezt a Core időzóna-beállítás szövege jelzi, a ReceiptData átállása külön döntés. NAV-hívás nem történt és nem is része a változásnak.
 - A régi zárások tartalma (összegek, ÁFA- és fizetési bontás) bármilyen időzónában helyes maradt a saját UTC-határára; a változás visszamenőleg nem írja át őket.
 
+## Import: visszavonás (I5)
+
+- Az Import visszavonásához (I5) a `Pos\Import\SaleReferenceGuard` (`ImportRevertGuard`, `core.import.revert_guards` tag) jelzi, ha egy ügyfélre vagy termékre eladás hivatkozik; ilyen rekord a visszavonásnál nem törlődik. Részletek: Import `details.md`.
+
 ## Nyilvános szerződések
 
 - `Contracts\SaleDirectory`: `find(id): ?SaleData`, `recent(limit = 20): list<SaleData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<SaleData>`; bérlőre szűrve, kontextus nélkül `MissingTenantContext`.

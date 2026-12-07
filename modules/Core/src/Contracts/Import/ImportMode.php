@@ -9,4 +9,5 @@ enum ImportMode: string
     case Plan = 'plan';
     case DryRun = 'dry_run';
     case Apply = 'apply';
+    case Revert = 'revert';
 }

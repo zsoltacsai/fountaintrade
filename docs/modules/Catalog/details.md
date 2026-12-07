@@ -31,6 +31,10 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - **K9 Életciklus:** a `ProductCatalog` és (a belőle függő) Inventory `StockLedger` kötése `scoped`, mert a `ProductPricing` a bérlő-kontextustól (ország, pénznem, ÁFA-kulcsok) függ; singletonban egy queue-workerben az előző bérlő kontextusa maradna meg. Regressziós teszt: `forgetScopedInstances()` után másik országú bérlő saját ÁFA-kulcsot és pénznemet kap. A `naturalKeys()` a `[['sku'], ['barcode']]`-t adja, de a vonalkód csak a `sku_from_barcode` opcióval működik egyeztető kulcsként (K8).
 
+## Import: visszavonás (I5)
+
+- A `ProductImportTarget::revert()` (I5): a létrehozott terméket a `ProductDeletion`-nel törli, ha nincs változata és nincs rá hivatkozás (Inventory: készletszint vagy mozgás; Purchasing: átvételi sor; Pos: eladási sor); a módosítottnál a teljes korábbi állapotot a `ProductWriter::restore()` írja vissza (törölt kategória vagy vonalkód-ütközés: kihagyás). Részletek: Import `details.md`.
+
 ## Nyilvános szerződések (`src/Contracts`)
 
 - `Contracts\ProductCatalog`: `find(int|string $id): ?ProductData`, `findBySku(string $sku): ?ProductData`, **`findByBarcode(string $barcode): ?ProductData`** (új, a kanonikus és a GTIN-kitöltött kulcson keres, tehát az UPC-A és az EAN-13 forma ugyanazt a terméket adja; érvénytelen vagy ismeretlen kódra `null`); mindig az aktuális bérlőre szűrve, bérlő-kontextus nélkül `MissingTenantContext`.
