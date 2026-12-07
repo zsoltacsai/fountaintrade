@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Console\Commands\UpdatesSync;
 use FountainTrade\Core\Console\Commands\PruneAuditLogs;
 use FountainTrade\Core\Console\Commands\PruneConsentLogs;
 use FountainTrade\Core\Console\Commands\PruneInvitations;
@@ -21,3 +22,5 @@ Schedule::command(PruneImports::NAME)->daily();
 Schedule::command(PruneNotifications::NAME)->daily();
 Schedule::command(PruneInvitations::NAME)->daily();
 Schedule::command('queue:prune-failed', ['--hours' => (int) config('core_retention.failed_jobs_days', 14) * 24])->daily();
+
+Schedule::command(UpdatesSync::NAME)->everyTenMinutes()->withoutOverlapping();

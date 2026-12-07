@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\IntegrationAccessController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TenantController;
+use App\Http\Controllers\Admin\UpdateController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified', 'platform', 'platform.2fa'])
@@ -34,6 +35,11 @@ Route::middleware(['auth', 'verified', 'platform', 'platform.2fa'])
 
         Route::get('plans', PlanController::class)->name('plans.index');
         Route::get('system', SystemController::class)->name('system');
+
+        Route::get('updates', [UpdateController::class, 'index'])->name('updates.index');
+        Route::post('updates/check', [UpdateController::class, 'check'])->middleware('throttle:6,1')->name('updates.check');
+        Route::post('updates/install', [UpdateController::class, 'install'])->middleware('throttle:6,1')->name('updates.install');
+        Route::post('updates/rollback', [UpdateController::class, 'rollback'])->middleware('throttle:6,1')->name('updates.rollback');
     });
 
 Route::middleware(['platform.concealed', 'platform.2fa'])
