@@ -1,0 +1,92 @@
+# Adatvédelmi alapok (7a. szakasz): lefedettség és szeletterv
+
+Állapot: 2026-12-07. A terv 7a. sora: „adatfeldolgozói szerződés sablon, sütikezelés, hozzájárulás-nyilvántartás, adatmegőrzési szabályok (EU, UK és USA-beli bérlőknek is)”; kész, ha az éles használat jogszerűen indulhat. A 21. pont szerint az Adatvédelmi alapok a Core és a Website rétegbe kerülnek, az országonkénti eltérések jelzése pedig az országmodulok helyett (amíg azok nincsenek) a Core-ba.
+
+**Tervezet-szabály.** Minden jogi szöveg és sablon (adatfeldolgozói szerződés, adatvédelmi tájékoztató, süti-tájékoztató, a bérlőknek szóló sablonok) sablon, jogászi jóváhagyásig „tervezet”: a felületen sáv jelzi (`config/legal.php` → `reviewed: false`), a letöltött fájlban vízjel-sor áll, és ez a doksi is így tartja nyilván (5. pont). Jogi tanácsnak nem tekinthető; a jóváhagyás a tulajdonos (jogász) feladata, a lista a [`legal-todo.md`](legal-todo.md)-ban él.
+
+## 1. A 7a. szakasz pontjai
+
+| Jel | Tétel | A feladat szövege szerint |
+|---|---|---|
+| D1 | Adatfeldolgozói szerződés (DPA) sablon | bérlő mint adatkezelő, platform mint adatfeldolgozó; magyar és angol; elfogadás nyilvántartással |
+| D2 | Sütikezelés és hozzájárulás-nyilvántartás | nyilvános oldalak és alkalmazás |
+| D3 | Adatmegőrzési szabályok | megőrzés, törlés, anonimizálás; számviteli megőrzési kivétel; bérlői export és törlés kérés kezelése |
+| D4 | Adatalany-jogok | hozzáférés, helyesbítés, törlés, hordozhatóság |
+| D5 | Adatvédelmi tájékoztató és adatkezelési leírás sablonok | a platformé és a bérlőknek (az ő vásárlóik felé) |
+| D6 | EU, UK és USA bérlők eltérései | országfüggő kezelés |
+| D7 | Audit-naplózás a személyes adat hozzáféréseire | ki, mikor, mihez fért hozzá |
+
+## 2. Ami a repóban már megvan (2026-12-07, `main` `1e5aba5`)
+
+**Core**
+- Jogi dokumentumok: `Contracts\Legal\LegalDocuments`, `Legal\MarkdownLegalDocuments`, `config/legal.php`; három magyar szöveg (`resources/legal/hu/`: ÁSZF, adatkezelési tájékoztató, adatfeldolgozói szerződés); `/terms`, `/privacy`, `/dpa` (és `/{locale}/…`); „tervezet” sáv; angol felületen a magyar szöveg „tájékoztató fordítás” jelzéssel (nincs angol szöveg).
+- Regisztráció: az ÁSZF és az adatkezelési tájékoztató elfogadása verzióval és időbélyeggel a `users`-ben (`terms_*`, `privacy_*`), hírlevél-hozzájárulás; a DPA külön elfogadása **nincs**.
+- Hozzájárulás-napló: `core_consent_logs`, `Contracts\Privacy\ConsentLog` (csak `record`), `DatabaseConsentLog` (IP HMAC-hash, user agent, házirend-verzió, forrás), `ft:consent:prune` (730 nap).
+- Audit: `core_audit_logs`, `AuditLog`/`AuditLogReader`, `/app/audit` (`core.audit.view`), `ft:audit:prune` (365 nap); **csak írási és hitelesítési események**, a személyes adat olvasásáról nincs bejegyzés.
+- Bérlő: soft delete a modellen; a platform admin csak a státuszt állítja (`Active`, `Trial`, `Suspended`); törlési folyamat, export és késleltetés **nincs**.
+- Egy `ProfileController::destroy` a felhasználót azonnal törli, ellenőrzés nélkül (nincs tulajdonos-ellenőrzés, nincs adatexport).
+
+**Website (`app/` és `resources/js`)**
+- Süti-sáv (`CookieConsent.vue`, `useConsent.ts`): csak a `Welcome` és a jogi dokumentum oldalon jelenik meg; a döntés a böngésző `localStorage`-ában van, a szerver csak a naplót kapja (`POST /consent`, `vendolum_visitor` süti); a szerver nem tudja, mit döntött a látogató. A bejelentkezési, regisztrációs oldalakon és az alkalmazásban nincs sáv és nincs beállítási felület.
+- A süti-táblázat kézzel van az adatkezelési tájékoztatóban; nincs süti-nyilvántartás, nincs süti-oldal.
+- Nincs Global Privacy Control (GPC) kezelés.
+
+**Customers**
+- Vevőtörzs (név, e-mail, telefon, cím, adószám, megjegyzés); törlés végleges; **nincs** GDPR export, anonimizálás, helyesbítési kérelem-kezelés; a POS (`customer_id`) és az Invoicing (vevő-pillanatkép a számlán) a vevőre hivatkozik, a törlés viselkedése nincs rögzítve (a `details.md` nyitott feladata).
+
+**Egyéb**
+- Mentés: `ops/backup` üzemeltetési mentés; a bérlői (üzleti) export a Backup modul feladata (8. szakasz), az még nincs meg.
+- Az `Import` adatmegőrzése (`PruneImports`) és a hitelesítési naplók takarítása működik; más adatra megőrzési szabály nincs.
+
+## 3. Hiányzó szeletek (egy szelet egy PR; sorrend)
+
+Minden szelet az előzőnek a `main`-be olvadása után indul az `origin/main`-ről. Mindegyik tesztet, `en`/`hu` szöveget és a „tervezet” jelzést tartalmaz, ahol jogi szöveg van.
+
+| # | Ág | Tartalom | Érinti | Kész, ha |
+|---|---|---|---|---|
+| S1 | `feat/data-protection-basics` | Ez a doksi, a szeletlista, a napló | docs | a lista a naplóban és itt rögzítve van |
+| S2 | `feat/data-protection-regimes` | **D6**: jogrendszer-profilok (`eu`, `uk`, `us`, `other`) országkód szerint: jogszabály, felügyeleti hatóság, határidők (érintetti kérelem, incidens-bejelentés), hozzájárulási modell (opt-in/opt-out, GPC), adattovábbítási eszköz, számviteli megőrzési idő (ellenőrzendő jelzéssel), amerikai állam-jelző; `Contracts\Privacy\PrivacyRegimes`; a bérlő jogrendszere a profiljából | Core | egy bérlő országa alapján lekérdezhető a jogrendszer és annak szabályai; a szabályok forrása és „ellenőrzendő” jelzése látszik |
+| S3 | `feat/data-protection-consent-state` | **D2 (háttér)**: süti-nyilvántartás (név, kategória, cél, élettartam, szolgáltató) egy helyen; a döntés szerveroldalon is olvasható (`ConsentState`, a `vendolum_consent` süti), GPC és jogrendszer szerinti alapérték; `ConsentLog::history`; visszavonás naplózása; a tájékoztató süti-táblázata a nyilvántartásból generálódik | Core, app | a szerver tudja, mit engedett a látogató; GPC esetén a marketing/elemzés tiltott; teszt |
+| S4 | `feat/data-protection-consent-ui` | **D2 (felület)**: süti-sáv minden oldalon (nyilvános, auth, alkalmazás), `/cookies` süti-tájékoztató oldal (tervezet), `/app/settings/privacy`: saját hozzájárulások és előzmény, visszavonás | app, resources | a sáv az alkalmazásban is megjelenik és módosítható; a hozzájárulás naplózódik |
+| S5 | `feat/data-protection-access-audit` | **D7**: `Contracts\Privacy\PersonalDataAccessLog`; `privacy.access.*` műveletek az audit naplóban (tárgy, darabszám, cél; érték soha); alkalmazva: Customers lista, Core tagok és bérlői adatlap, audit-megjelenítő, admin bérlő-adatlap, Invoicing számla, a későbbi export és adatalany-műveletek; külön megőrzési idő; szűrő az audit oldalon | Core, Customers, Invoicing, app | a felsorolt olvasások naplót írnak, a napló nem tartalmaz személyes adat értéket |
+| S6 | `feat/data-protection-retention` | **D3 (szabályok)**: megőrzési nyilvántartás (adatkör, idő, jogalap, művelet: törlés/anonimizálás, számviteli kivétel), `Contracts\Privacy\RetentionPolicy`, jelentés-parancs, a hiányzó takarítások (lejárt meghívó, olvasott értesítés, lejárt export); `docs/data-retention.md` | Core, docs | minden adatkörnek van szabálya; a számviteli adat nem törlődik; a jelentés listázza |
+| S7 | `feat/data-protection-data-subject-rights` | **D4**: kérelem-nyilvántartás (`core_privacy_requests`: típus, állapot, határidő a jogrendszer szerint, kezelő, napló); `PersonalDataSource` és `PersonalDataEraser` szerződések (címkézve, a modulok regisztrálják); megvalósítás: Customers (hozzáférés, helyesbítés, törlés/anonimizálás, hordozhatóság JSON/CSV), POS és Invoicing (hivatkozó adatok: a számviteli rész marad, a hivatkozás anonimizálódik), Purchasing (beszállítói kapcsolattartó); felület a Customers oldalon és az alkalmazás beállításai közt; a saját fiók exportja és törlése (tulajdonos-ellenőrzéssel) | Core, Customers, Pos, Invoicing, Purchasing, app | egy vevő adata exportálható és anonimizálható, a kérelem határidővel nyilvántartott |
+| S8 | `feat/data-protection-tenant-lifecycle` | **D3 (bérlő)**: bérlői export-kérés (sorfeladat, letöltés, értesítés) és törlés-kérés (tulajdonos, jelszó-megerősítés, haladékidő `retention.delete_days`, visszavonható, a platform admin látja); a haladékidő után törlés/anonimizálás a megőrzési szabályok szerint, a számviteli adat korlátozott hozzáféréssel marad; teljes üzleti export a Backup modul (8. szakasz) marad | Core, app, modulok (tag) | a törlés-kérés végigfut, a számlák megmaradnak, a személyes adat törlődik/anonimizálódik |
+| S9 | `feat/data-protection-dpa` | **D1**: az adatfeldolgozói szerződés angol és magyar szövege jogrendszer-mellékletekkel (EU: SCC hivatkozás; UK: Addendum; US: szolgáltatói feltételek), 1–3. melléklet (a feldolgozás részletei, technikai intézkedések, al-adatfeldolgozók); az elfogadás nyilvántartása (`core_dpa_acceptances`: bérlő, elfogadó, verzió, időbélyeg, jogrendszer, IP-hash); regisztrációkor az elfogadás, verzióváltáskor újraelfogadás a tulajdonosnak; letölthető példány | Core, app, docs | minden bérlőnek van elfogadott DPA-rekordja, a verzióváltás újraelfogadást kér |
+| S10 | `feat/data-protection-templates` | **D5**: adatvédelmi tájékoztató angol szöveg; a bérlőknek szóló sablonok (adatvédelmi tájékoztató a vásárlóik felé, adatkezelési nyilvántartás a 30. cikk szerint), a bérlő adataival és jogrendszerével kitöltve, letölthetően; az utolsó PR leírásában a lefedettségi tábla | Core, app, docs | a tulajdonos kitöltött sablont tölt le; a lefedettségi tábla a PR-ban |
+
+Az S2 azért előz meg mindent, mert a határidők, a hozzájárulási modell, a megőrzési idő és a DPA-melléklet is a jogrendszertől függ.
+
+## 4. Alapdöntések (a szeletek ezekre épülnek)
+
+- **Szerepek.** A bérlő a vásárlói, munkatársai és kapcsolattartói adatainak **adatkezelője**, a platform (Fountainbridge, márka: Vendolum) **adatfeldolgozó**. A platform a regisztráló, a kapcsolattartó és a webhely-látogató adataira **saját adatkezelő**. Az adatkezelési tájékoztató (platform) és az adatfeldolgozói szerződés ezt a két szerepet külön tárgyalja; a bérlőknek szóló sablonok a bérlő adatkezelői szerepét szolgálják (S10).
+- **Bővítés szerződéssel és címkével.** A modulok az adatalany-műveletekben a Core `Contracts\Privacy` szerződésein át vesznek részt (`PersonalDataSource`, `PersonalDataEraser`, `RetentionRule`), a container címkéjével, ahogy az `ImportTarget`. Modul modult nem hív; a szerződések additívak. Az `Architekt`-hatáskör miatt a szerződésváltozást minden PR leírásának „Szerződésváltozás” szakasza felsorolja.
+- **Törlés vagy anonimizálás.** Ahol a számviteli törvény megőrzést ír elő (Magyarországon az Sztv. 169. §-a szerint a bizonylatok 8 évig), ott a személyes adat nem törölhető; ilyenkor a nyilvántartás korlátozott hozzáférésű marad, a nem kötelező mezők (megjegyzés, telefon, e-mail) törlődnek vagy anonimizálódnak. Ahol nincs ilyen kötelezettség, törlés. A hivatkozó rekord (`customer_id`) anonimizáláskor megmarad, a vevő adatai ürülnek: a statisztika és a számlalánc érintetlen. A külföldi megőrzési idők az S2-ben „ellenőrzendő” jelzéssel szerepelnek (könyvelő).
+- **Határidők.** Érintetti kérelem: EU és UK egy hónap (meghosszabbítható), USA-ban állam szerint (Kaliforniában 45 nap, meghosszabbítható); az S2 jogrendszer-profilja tartja, a kérelem-nyilvántartás ebből számol határidőt. A pontos szabályokat jogász hagyja jóvá.
+- **Hozzájárulási modell.** EU/UK: opt-in (elemzés és marketing alapból tiltott). USA: a követő sütik az „eladás/megosztás” tiltására vonatkozó jelzésig (GPC) engedhetők a bérlő-jogrend szerint; a nyilvános látogató országát nem ismerjük (nincs geo-IP), ezért a nyilvános oldalon a szigorúbb (opt-in) a mérvadó, a GPC mindenhol tiszteletben tartott.
+- **Napló, nem adat.** A hozzáférési napló (S5) és a kérelem-nyilvántartás (S7) azonosítót, darabszámot és célt tárol, személyes adat értéket soha.
+- **Nincs új függőség és nincs külső szolgáltatás.** A sablonok Markdownból (a meglévő `MarkdownLegalDocuments`), az export a meglévő sorfeladat-infrastruktúrából készül.
+
+## 5. Jogászi jóváhagyásra váró szövegek
+
+A szövegek forrása a megadott fájl; a „tervezet” jelzés a `config/legal.php` `reviewed` kapcsolójáig érvényes. A lista szeletenként bővül; az utolsó PR leírása a végleges lefedettségi táblát tartalmazza.
+
+| Szöveg | Fájl | Állapot |
+|---|---|---|
+| Adatfeldolgozói szerződés (hu) | `resources/legal/hu/adatfeldolgozoi-szerzodes.md` | megvan, tervezet; S9 bővíti mellékletekkel |
+| Adatfeldolgozói szerződés (en) | `resources/legal/en/…` | S9 |
+| Adatkezelési tájékoztató (hu) | `resources/legal/hu/adatkezelesi-tajekoztato.md` | megvan, tervezet; S3 a süti-táblázatot generálja |
+| Adatkezelési tájékoztató (en) | `resources/legal/en/…` | S10 |
+| Süti-tájékoztató (hu, en) | `resources/legal/*/…` | S4 |
+| Jogrendszer-melléklet (EU/UK/US) | S2 (konfiguráció), S9 (melléklet) | S2, S9 |
+| Bérlői adatvédelmi tájékoztató sablon, adatkezelési nyilvántartás sablon | S10 | S10 |
+| Az érintetti kérelmekre adott válasz-sablonok | S7 | S7 |
+
+## 6. Nyitott kérdések a tulajdonosnak és a jogásznak
+
+1. A tényleges adatfeldolgozók (e-mail-kézbesítő, fizetési és számlázási szolgáltató, tárhely helye) a `config/legal.php`-ban helyőrzők; a DPA 3. mellékletébe az igaziak kerülnek.
+2. Az adattovábbítási eszköz az EGT-n kívülre (SCC-modul, UK Addendum, az USA-ban az adatvédelmi keret): jogász döntése.
+3. A számviteli megőrzési idő és a bizonylat-megőrzés országonként (S2 jelzése alapján könyvelő).
+4. Az USA-beli bérlők állami jogszabályai (Kalifornia mellett más államok): az S2 az állam-jelzőt tárolja, a részletes szabályok jogász jóváhagyásig csak tájékoztató jellegűek.
+5. A 48 órás incidens-bejelentés a DPA-ban (a GDPR 33. cikke az adatfeldolgozótól „indokolatlan késedelem nélkül”-t kér; a 48 óra szerződéses vállalás): jogász hagyja jóvá.
+6. Az angol ÁSZF nem része a 7a. szakasznak; az angol adatvédelmi szövegek az S9–S10-ben készülnek.

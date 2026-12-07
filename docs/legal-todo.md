@@ -1,6 +1,6 @@
 # Jogi dokumentumok – nyitott feladatok
 
-A jogi oldalak (`/terms`, `/privacy`, `/dpa`) és a forrásuk (`resources/legal/hu/*.md`, `config/legal.php`) elkészültek. Az alábbi pontok a tulajdonos feladatai, amíg nincsenek kész, a dokumentumok „tervezet” állapotban jelennek meg (`config/legal.php` → `reviewed: false`).
+A jogi oldalak (`/terms`, `/privacy`, `/dpa`) és a forrásuk (`resources/legal/hu/*.md`, `config/legal.php`) elkészültek. A 7a. szakasz (adatvédelmi alapok) szeletterve és a jóváhagyásra váró szövegek listája: [`data-protection.md`](data-protection.md). Az alábbi pontok a tulajdonos feladatai, amíg nincsenek kész, a dokumentumok „tervezet” állapotban jelennek meg (`config/legal.php` → `reviewed: false`).
 
 ## Kötelező a hatálybalépés előtt
 
