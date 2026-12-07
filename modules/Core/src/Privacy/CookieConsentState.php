@@ -18,6 +18,9 @@ final readonly class CookieConsentState implements ConsentState
 {
     public function __construct(private ConfigRepository $config) {}
 
+    /**
+     * @return non-empty-string
+     */
     public function cookieName(): string
     {
         $name = $this->config->get('core_privacy.consent_cookie');

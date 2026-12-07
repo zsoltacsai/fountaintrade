@@ -47,6 +47,9 @@ final class ConsentController
             ->withCookie($this->cookie($consentState->cookieName(), $consentState->encode($choice), $minutes, $request->isSecure()));
     }
 
+    /**
+     * @param  non-empty-string  $name
+     */
     private function cookie(string $name, string $value, int $minutes, bool $secure): Cookie
     {
         return cookie(
