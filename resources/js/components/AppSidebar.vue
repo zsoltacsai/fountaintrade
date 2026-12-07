@@ -84,6 +84,12 @@ const mainNavItems = computed<NavItem[]>(() => [
         permission: 'catalog.products.view',
     },
     {
+        title: 'catalog::products.brands.nav',
+        href: '/app/catalog/brands',
+        icon: Tags,
+        permission: 'catalog.products.view',
+    },
+    {
         title: 'customers::customers.nav',
         href: customersIndex(),
         icon: Users,
@@ -92,6 +98,24 @@ const mainNavItems = computed<NavItem[]>(() => [
     {
         title: 'inventory::inventory.stock.nav',
         href: stockIndex(),
+        icon: Boxes,
+        permission: 'inventory.stock.view',
+    },
+    {
+        title: 'inventory::inventory.stock_takes.nav',
+        href: '/app/inventory/stock-takes',
+        icon: Boxes,
+        permission: 'inventory.stock.view',
+    },
+    {
+        title: 'inventory::inventory.transfers.nav',
+        href: '/app/inventory/transfers',
+        icon: Boxes,
+        permission: 'inventory.stock.view',
+    },
+    {
+        title: 'inventory::inventory.low_stock.nav',
+        href: '/app/inventory/low-stock',
         icon: Boxes,
         permission: 'inventory.stock.view',
     },

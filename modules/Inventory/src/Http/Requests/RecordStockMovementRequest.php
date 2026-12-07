@@ -20,7 +20,7 @@ final class RecordStockMovementRequest extends FormRequest
     {
         return [
             'product_sku' => ['required', 'string', 'max:64'],
-            'reason' => ['required', Rule::enum(StockMovementReason::class)],
+            'reason' => ['required', Rule::in(array_map(static fn (StockMovementReason $reason): string => $reason->value, StockMovementReason::manual()))],
             'quantity' => ['required', 'string', 'regex:/^-?\d{1,9}(?:\.\d{1,3})?$/'],
             'note' => ['nullable', 'string', 'max:500'],
         ];

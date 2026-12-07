@@ -9,6 +9,7 @@ return [
         'name' => 'Név',
         'type' => 'Terméktípus',
         'category' => 'Kategória',
+        'brand' => 'Márka',
         'description' => 'Leírás',
         'active' => 'Aktív',
         'barcode' => 'Vonalkód (elsődleges)',
@@ -22,6 +23,8 @@ return [
     'options' => [
         'default_type' => 'Terméktípus, ha a fájlban nincs',
         'default_type_help' => 'Csak az új termékekre vonatkozik; a meglévő termék megtartja a típusát, ha a fájlban nincs típus oszlop.',
+        'create_missing' => 'Hiányzó kategória és márka létrehozása',
+        'create_missing_help' => 'Ha be van kapcsolva, az ismeretlen kategória- és márkanevet a futás létrehozza (naplózva); egyébként a sor hibás. A visszavonás a létrehozott kategóriát és márkát nem törli.',
         'sku_from_barcode' => 'Üres cikkszámnál a vonalkód használata',
         'sku_from_barcode_help' => 'A cikkszám nélküli sort a vonalkódja alapján egyeztetjük; az új termék cikkszáma a vonalkód lesz.',
         'off' => 'Ki',
@@ -29,6 +32,7 @@ return [
     ],
     'issues' => [
         'unknown_category' => 'A kategória nem létezik. Hozd létre előbb, vagy javítsd a nevet.',
+        'unknown_brand' => 'A márka nem létezik. Hozd létre előbb, vagy javítsd a nevet.',
         'limit_exceeded' => 'A jelenlegi csomag termékkorlátját túllépné.',
         'invalid_barcode' => 'A vonalkód csak számjegyekből állhat (4–32 számjegy).',
         'duplicate_barcode' => 'A vonalkód már egy másik termékhez tartozik.',

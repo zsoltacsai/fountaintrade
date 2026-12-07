@@ -6,7 +6,6 @@ namespace FountainTrade\Inventory\Http\Controllers;
 
 use App\Models\User;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
-use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\Inventory\Contracts\InactiveLocation;
 use FountainTrade\Inventory\Contracts\InsufficientStock;
 use FountainTrade\Inventory\Contracts\InvalidStockMovement;
@@ -52,11 +51,14 @@ final readonly class StockController
 
         $levels = [];
         $movements = [];
-        $resolved = [];
 
         if ($location instanceof Location) {
-            foreach (StockLevel::query()->where('location_id', $location->id)->orderBy('product_id')->get() as $level) {
-                $product = $this->product($level->product_id, $resolved);
+            $stockLevels = StockLevel::query()->where('location_id', $location->id)->orderBy('product_id')->get();
+            $recent = StockMovement::query()->where('location_id', $location->id)->orderByDesc('id')->limit(20)->get();
+            $resolved = $this->products->findMany(array_values(array_unique([...$stockLevels->pluck('product_id')->all(), ...$recent->pluck('product_id')->all()])));
+
+            foreach ($stockLevels as $level) {
+                $product = $resolved[$level->product_id] ?? null;
 
                 $levels[] = [
                     'product_id' => $level->product_id,
@@ -67,8 +69,8 @@ final readonly class StockController
                 ];
             }
 
-            foreach (StockMovement::query()->where('location_id', $location->id)->orderByDesc('id')->limit(20)->get() as $movement) {
-                $product = $this->product($movement->product_id, $resolved);
+            foreach ($recent as $movement) {
+                $product = $resolved[$movement->product_id] ?? null;
 
                 $movements[] = [
                     'id' => $movement->id,
@@ -176,18 +178,6 @@ final readonly class StockController
         return redirect()->route('inventory.stock.index', ['location' => $location->id]);
     }
 
-    /**
-     * @param  array<int, ProductData|null>  $resolved
-     */
-    private function product(int $productId, array &$resolved): ?ProductData
-    {
-        if (! array_key_exists($productId, $resolved)) {
-            $resolved[$productId] = $this->products->find($productId);
-        }
-
-        return $resolved[$productId];
-    }
-
     private static function signedQuantity(StockMovementReason $reason, string $quantity): string
     {
         if ($reason !== StockMovementReason::Issue || str_starts_with($quantity, '-')) {
@@ -204,7 +194,7 @@ final readonly class StockController
     {
         return array_map(
             static fn (StockMovementReason $reason): array => ['value' => $reason->value, 'label' => $reason->label()],
-            StockMovementReason::cases(),
+            StockMovementReason::manual(),
         );
     }
 

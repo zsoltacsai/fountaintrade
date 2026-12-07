@@ -1,0 +1,213 @@
+<script setup lang="ts">
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import { useI18n } from '@/composables/useI18n';
+
+type BrandItem = {
+    id: number;
+    name: string;
+    products_count: number;
+};
+
+const props = defineProps<{
+    brands: BrandItem[];
+    canManage: boolean;
+}>();
+
+const { t } = useI18n();
+const editingId = ref<number | null>(null);
+const createForm = useForm({ name: '' });
+const editForm = useForm({ name: '' });
+
+const submitCreate = (): void => {
+    createForm.post('/app/catalog/brands', {
+        preserveScroll: true,
+        onSuccess: () => createForm.reset(),
+    });
+};
+
+const startEdit = (brand: BrandItem): void => {
+    editingId.value = brand.id;
+    editForm.clearErrors();
+    editForm.name = brand.name;
+};
+
+const cancelEdit = (): void => {
+    editingId.value = null;
+    editForm.clearErrors();
+};
+
+const submitEdit = (): void => {
+    if (editingId.value === null) {
+        return;
+    }
+
+    editForm.put(`/app/catalog/brands/${editingId.value}`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            editingId.value = null;
+        },
+    });
+};
+
+const removeBrand = (brand: BrandItem): void => {
+    if (
+        !window.confirm(
+            t('catalog::products.brands.delete_confirm', {
+                name: brand.name,
+            }),
+        )
+    ) {
+        return;
+    }
+
+    router.delete(`/app/catalog/brands/${brand.id}`, {
+        preserveScroll: true,
+    });
+};
+</script>
+
+<template>
+    <Head :title="t('catalog::products.brands.title')" />
+
+    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 p-6">
+        <Heading
+            :title="t('catalog::products.brands.title')"
+            :description="t('catalog::products.brands.description')"
+        />
+
+        <form
+            v-if="canManage && editingId === null"
+            class="flex flex-col gap-4 rounded-lg border border-border p-4 sm:flex-row sm:items-end"
+            @submit.prevent="submitCreate"
+        >
+            <div class="grid flex-1 gap-2">
+                <Label for="brand-name">{{
+                    t('catalog::products.brands.form.name')
+                }}</Label>
+                <Input
+                    id="brand-name"
+                    v-model="createForm.name"
+                    required
+                    :placeholder="
+                        t('catalog::products.brands.form.name_placeholder')
+                    "
+                />
+                <InputError :message="createForm.errors.name" />
+            </div>
+            <Button type="submit" :disabled="createForm.processing">
+                <Spinner v-if="createForm.processing" />
+                {{ t('catalog::products.brands.form.create') }}
+            </Button>
+        </form>
+
+        <form
+            v-if="canManage && editingId !== null"
+            class="flex flex-col gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4 sm:flex-row sm:items-end"
+            @submit.prevent="submitEdit"
+        >
+            <div class="grid flex-1 gap-2">
+                <Label for="edit-brand-name">{{
+                    t('catalog::products.brands.form.name')
+                }}</Label>
+                <Input id="edit-brand-name" v-model="editForm.name" required />
+                <InputError :message="editForm.errors.name" />
+            </div>
+            <div class="flex gap-2">
+                <Button type="button" variant="outline" @click="cancelEdit">
+                    {{ t('catalog::products.brands.form.cancel') }}
+                </Button>
+                <Button type="submit" :disabled="editForm.processing">
+                    <Spinner v-if="editForm.processing" />
+                    {{ t('catalog::products.brands.form.update') }}
+                </Button>
+            </div>
+        </form>
+
+        <div class="overflow-x-auto rounded-lg border border-border">
+            <table class="w-full border-collapse text-sm">
+                <thead class="bg-muted/40 text-left text-muted-foreground">
+                    <tr>
+                        <th class="p-3 font-medium">
+                            {{ t('catalog::products.brands.form.name') }}
+                        </th>
+                        <th class="p-3 font-medium">
+                            {{
+                                t(
+                                    'catalog::products.brands.product_count_heading',
+                                )
+                            }}
+                        </th>
+                        <th
+                            v-if="canManage"
+                            class="p-3 text-right font-medium"
+                        ></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="brand in brands"
+                        :key="brand.id"
+                        class="border-t border-border"
+                    >
+                        <td class="p-3 font-medium">{{ brand.name }}</td>
+                        <td class="p-3 text-muted-foreground">
+                            {{
+                                t('catalog::products.brands.product_count', {
+                                    count: brand.products_count,
+                                })
+                            }}
+                        </td>
+                        <td v-if="canManage" class="p-3 text-right">
+                            <div class="flex justify-end gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    @click="startEdit(brand)"
+                                >
+                                    {{
+                                        t('catalog::products.brands.form.edit')
+                                    }}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="destructive"
+                                    size="sm"
+                                    @click="removeBrand(brand)"
+                                >
+                                    {{
+                                        t(
+                                            'catalog::products.brands.form.delete',
+                                        )
+                                    }}
+                                </Button>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr v-if="brands.length === 0">
+                        <td
+                            :colspan="canManage ? 3 : 2"
+                            class="p-6 text-center text-muted-foreground"
+                        >
+                            {{ t('catalog::products.brands.empty') }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <Link
+            href="/app/catalog/products"
+            class="text-sm text-primary underline"
+        >
+            {{ t('catalog::products.nav') }}
+        </Link>
+    </div>
+</template>

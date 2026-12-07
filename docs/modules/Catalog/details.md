@@ -31,6 +31,16 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - **K9 Életciklus:** a `ProductCatalog` és (a belőle függő) Inventory `StockLedger` kötése `scoped`, mert a `ProductPricing` a bérlő-kontextustól (ország, pénznem, ÁFA-kulcsok) függ; singletonban egy queue-workerben az előző bérlő kontextusa maradna meg. Regressziós teszt: `forgetScopedInstances()` után másik országú bérlő saját ÁFA-kulcsot és pénznemet kap. A `naturalKeys()` a `[['sku'], ['barcode']]`-t adja, de a vonalkód csak a `sku_from_barcode` opcióval működik egyeztető kulcsként (K8).
 
+## Márkák, ártörténet, keresés, vonalkód-generálás, címke (C1–C7)
+
+- **Márkák (C1):** `catalog_brands` (bérlői, egyedi név, kompozit `(tenant_id, id)` kulcs), `catalog_products.brand_id` nullable kompozit FK-val (`ON DELETE RESTRICT`, a használt márka nem törölhető). `ProductBrandController` (`catalog.brands.*`), `catalog.products.manage` jogosultság, audit; a termékűrlap és az import `brand_id`/`brand` mezője.
+- **Ártörténet (C2):** `catalog_price_history` minden eladási/beszerzési ár változásánál egy sort ír (`PriceChangeSource::Manual|Import`, `actor_id`, a nettó és bruttó ár előtte/utána csak a változott párra), a `ProductWriter` ugyanabban a tranzakcióban; változatlan ár nem ír sort. `Contracts\ProductPriceHistory::forProduct`, `Events\ProductPriceChanged` (commit után), `GET products/{product}/price-history` (`catalog.products.view`). A termék törlésekor a történet is törlődik.
+- **Keresés és lapozás (C3):** a terméklista `q` (SKU, név, vonalkód), `category`, `brand`, `type`, `active` szűrőt és lapozást kap (`Product::scopeMatching`); `ProductCatalog::search` (legfeljebb 200 találat) és `findMany` (azonosító szerinti tömeges feloldás, kulcs: azonosító) az N+1 elkerüléséhez más moduloknak.
+- **Import (C4):** `brand` mező, `create_missing` opció (a hiányzó kategória és márka létrejön; a sor későbbi hibája esetén is megmarad, a visszavonás nem törli), `unknown_brand` sorhiba; az `state()` a `brand_id`-t is tartalmazza, ezért a bevezetés előtt készült, még visszavonható futások ujjlenyomata nem egyezik (a visszavonás `previous_value_invalid`/`key_conflict` kimenetet ad).
+- **Vonalkód-generálás (C6):** `catalog_barcode_sequences` bérlőnként számlálót tart; a belső kód `200` + 9 jegyű sorszám + ellenőrző számjegy (EAN-13, a GS1 „belső használat” sávja). A számláló sorzárolt, a már foglalt kódot átugorja, a kimerülés `InternalBarcodeExhausted`. Csak vonalkód nélküli termékre, `POST products/{product}/barcode`.
+- **Címke (C7):** `GET labels?ids[]=&copies=` (`catalog.products.view`): az idegen bérlő termékét kihagyja, a vonalkódot `Services\LinearBarcode` EAN-13/EAN-8/UPC-A SVG-vé alakítja (ellenőrző számjegy nélküli vagy hibás kódhoz nincs szimbólum, csak a szöveg), a böngésző nyomtat. Nincs külön nyomtató-integráció.
+- Nem készült: kép (objektumtár-feltöltés), soft delete, a `products` csomagkorlát a kézi űrlapon.
+
 ## Import: visszavonás (I5)
 
 - A `ProductImportTarget::revert()` (I5): a létrehozott terméket a `ProductDeletion`-nel törli, ha nincs változata és nincs rá hivatkozás (Inventory: készletszint vagy mozgás; Purchasing: átvételi sor; Pos: eladási sor); a módosítottnál a teljes korábbi állapotot a `ProductWriter::restore()` írja vissza (törölt kategória vagy vonalkód-ütközés: kihagyás). Részletek: Import `details.md`.
@@ -65,17 +75,17 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `catalog_products` új, nullable oszlopai (bővítő migráció, `OnlineSchema` INSTANT): `unit` (16), `price_currency` (3), `sale_price_net`, `sale_price_gross`, `purchase_price_net` (előjel nélküli bigint, legkisebb pénzegység), `vat_rate_code` (32).
 - `catalog_product_barcodes` (`id`, `tenant_id` FK → `tenants` cascade, `product_id`, `barcode` (32), `barcode_key` (32), `is_primary`, időbélyegek; egyedi: `tenant_id` + `barcode_key`; index: `tenant_id` + `product_id`; kompozit FK `(tenant_id, product_id)` → `catalog_products` cascade).
 - `catalog_product_variants` (`id`, `tenant_id` FK → `tenants` cascade, `product_id`, `sku`, `name`, `size` nullable, `color` nullable, `active` alapból igaz, időbélyegek; egyedi: `tenant_id` + `sku`; index: `tenant_id` + `product_id`). A `(tenant_id, product_id)` kompozit FK a `catalog_products` `(tenant_id, id)` egyedi kulcsára mutat, így adatbázis-szinten is csak azonos bérlő termékéhez tartozhat; a termék törléskor a változatai is törlődnek (cascade).
+- `catalog_brands`, `catalog_products.brand_id`, `catalog_price_history`, `catalog_barcode_sequences` (2026_12_07, bővítő migrációk; a kompozit FK-k a `(tenant_id, id)` kulcsra mutatnak).
 - Migrációs sorrend: a `2026_11_30_140000` egyedi kulcsa a `2026_11_30_140100` kompozit FK előfeltétele. A migrációk csak a normál fordított sorrendben (140100 → 140000) göngyölhetők vissza; a 140000 önálló rollbackje a függő FK miatt nem támogatott használat.
 
 ## Nyitott feladatok
 
-- Márkák, kép, ártörténet és ár-validáció (a terv 3. és 5. pontja).
-- Címkenyomtatás (Labels almodul); a vonalkód-generálás (belső kód kiosztása) és az EAN-ellenőrzés generálásnál.
-- Ártörténet és ár-audit: az ár- és vonalkódváltozás ma a meglévő `catalog.product.updated` audit-eseménybe esik (érték nélkül); mezőszintű előtte/utána napló külön döntés.
+- Kép (objektumtár-feltöltés) és bővített ár-validáció (a terv 3. és 5. pontja).
+- Címkesablonok (méret, mezők) és közvetlen nyomtató-integráció; a mostani címke böngészőből nyomtatható.
+- Az ár-audit érték nélkül marad a `catalog.product.updated` eseményben; az előtte/utána érték az ártörténetben (`catalog_price_history`) van.
 - Bővíthető, bérlői mértékegység-lista kezelőfelülettel (K2); a `unit` ma szabad szövegű, a beépített alapértékekre normalizálva.
 - Az `ajt`/`kah` ÁFA-státusz jelentése (K4) és a hányados alapú ÁFA-kulcs következtetés (Axel Pro) az I4 profilokra marad.
-- Keresés és lapozás a terméklistán; a mostani lista a bérlő összes termékét egyszerre tölti be.
 - Törölt termék megőrzése (soft delete) és a hivatkozó modulok (készlet, eladás) viselkedése; most a törlés végleges.
 - A `products` csomagkorlát a kézi termékűrlapon (létrehozás) is: ma csak az import érvényesíti. Külön döntés, mert a meglévő létrehozás viselkedését változtatja.
-- Termékimport: a márka mező a Catalog szeletével (I6; a vonalkód, mértékegység, ár, ÁFA-kulcs mezők megvannak); automatikus kategória-létrehozás opció; visszavonás (I5) a soft delete döntése után. Terv: [`import-module-design.md`](../../import-module-design.md).
+- Termékimport: visszavonás (I5) a soft delete döntése után (a márka mező és a `create_missing` opció megvan). Terv: [`import-module-design.md`](../../import-module-design.md).
 - Döntés a `catalog.products` feature flagről: ebben a szeletben nincs flag, mert a funkció a Tulajdonos/Vezető számára teljes, nem félkész; ha a tulajdonos fokozatos bevezetést kér, a flag és a globális flaglistát ellenőrző Core-teszt frissítése külön, az Architekt ágán megy.
