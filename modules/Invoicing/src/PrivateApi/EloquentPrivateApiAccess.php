@@ -154,7 +154,23 @@ final readonly class EloquentPrivateApiAccess implements PrivateApiAccess
         return $this->grantData($grant, []);
     }
 
-    public function revokeGrant(int $grantId, int $administratorId, string $reason): void
+    public function revokeAllGrants(?int $administratorId, string $reason): int
+    {
+        $revoked = 0;
+
+        foreach (PrivateApiGrant::query()->where('status', PrivateApiGrant::ACTIVE)->pluck('id') as $grantId) {
+            try {
+                $this->revokeGrant((int) $grantId, $administratorId, $reason);
+                $revoked++;
+            } catch (PrivateApiException) {
+                continue;
+            }
+        }
+
+        return $revoked;
+    }
+
+    public function revokeGrant(int $grantId, ?int $administratorId, string $reason): void
     {
         $revokedTokens = 0;
 
@@ -368,7 +384,7 @@ final readonly class EloquentPrivateApiAccess implements PrivateApiAccess
         return new PrivateApiIssuedToken($this->tokenData($token), $generated['raw']);
     }
 
-    private function revokeTokensOf(int $grantId, int $administratorId): int
+    private function revokeTokensOf(int $grantId, ?int $administratorId): int
     {
         return PrivateApiToken::query()
             ->where('grant_id', $grantId)
