@@ -69,9 +69,7 @@ function productIndex(count) {
 const thresholds = {};
 
 function posThresholds(filter) {
-    thresholds[`http_req_duration{${filter}}`] = [
-        `p(95)<${LIMITS.posP95}`,
-    ];
+    thresholds[`http_req_duration{${filter}}`] = [`p(95)<${LIMITS.posP95}`];
     thresholds[`http_req_failed{${filter}}`] = [`rate<${LIMITS.posFailed}`];
     thresholds[`http_reqs{${filter}}`] = ['count>=0'];
 }

@@ -7,6 +7,7 @@ namespace LoadTest\Http;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use RuntimeException;
 
 final readonly class FeedController
 {
@@ -25,7 +26,7 @@ final readonly class FeedController
 
         set_time_limit(120);
 
-        $compressor = deflate_init(ZLIB_ENCODING_GZIP);
+        $compressor = deflate_init(ZLIB_ENCODING_GZIP) ?: throw new RuntimeException('zlib deflate is unavailable');
         $checksum = hash_init('sha256');
         $bytes = 0;
         $compressed = 0;
@@ -54,9 +55,12 @@ final readonly class FeedController
                 ->get(['lt_products.id', 'lt_products.sku', 'lt_products.barcode', 'lt_products.name', 'lt_products.price', 'lt_products.vat_rate', 'lt_stock.quantity']);
 
             foreach ($rows as $row) {
-                $emit($this->line($format, $row, $products === 0));
+                /** @var array{id: int|string, sku: string, barcode: string, name: string, price: int|string, vat_rate: int|string, quantity: int|float|string} $record */
+                $record = get_object_vars($row);
+
+                $emit($this->line($format, $record, $products === 0));
                 $products++;
-                $cursor = (int) $row->id;
+                $cursor = (int) $record['id'];
             }
 
             $chunks += $rows->isEmpty() ? 0 : 1;
@@ -92,28 +96,32 @@ final readonly class FeedController
         };
     }
 
-    private function line(string $format, object $row, bool $first): string
+    /**
+     * @param  array{id: int|string, sku: string, barcode: string, name: string, price: int|string, vat_rate: int|string, quantity: int|float|string}  $row
+     */
+    private function line(string $format, array $row, bool $first): string
     {
         return match ($format) {
-            'csv' => sprintf("%d,%s,%s,\"%s\",%d,%d,%s\n", $row->id, $row->sku, $row->barcode, str_replace('"', '""', (string) $row->name), $row->price, $row->vat_rate, $row->quantity),
+            'csv' => sprintf('%d,%s,%s,"%s",%d,%d,%s
+', $row['id'], $row['sku'], $row['barcode'], str_replace('"', '""', $row['name']), $row['price'], $row['vat_rate'], $row['quantity']),
             'json' => ($first ? '' : ',').json_encode([
-                'id' => (int) $row->id,
-                'sku' => $row->sku,
-                'barcode' => $row->barcode,
-                'name' => $row->name,
-                'price' => (int) $row->price,
-                'vat_rate' => (int) $row->vat_rate,
-                'quantity' => (string) $row->quantity,
+                'id' => (int) $row['id'],
+                'sku' => $row['sku'],
+                'barcode' => $row['barcode'],
+                'name' => $row['name'],
+                'price' => (int) $row['price'],
+                'vat_rate' => (int) $row['vat_rate'],
+                'quantity' => (string) $row['quantity'],
             ], JSON_THROW_ON_ERROR),
             default => sprintf(
                 '<product id="%d"><sku>%s</sku><barcode>%s</barcode><name>%s</name><price>%d</price><vat>%d</vat><quantity>%s</quantity></product>',
-                $row->id,
-                htmlspecialchars((string) $row->sku, ENT_XML1),
-                htmlspecialchars((string) $row->barcode, ENT_XML1),
-                htmlspecialchars((string) $row->name, ENT_XML1),
-                $row->price,
-                $row->vat_rate,
-                $row->quantity,
+                $row['id'],
+                htmlspecialchars($row['sku'], ENT_XML1),
+                htmlspecialchars($row['barcode'], ENT_XML1),
+                htmlspecialchars($row['name'], ENT_XML1),
+                $row['price'],
+                $row['vat_rate'],
+                $row['quantity'],
             ),
         };
     }
