@@ -80,6 +80,37 @@ final class InvoiceListTest extends TestCase
             ->assertJsonCount(0, 'invoices');
     }
 
+    public function test_a_backslash_in_the_search_is_matched_literally(): void
+    {
+        [, $manager] = $this->managerWithDrafts(1, 'Plain');
+        $path = 'Path\\_x Kft';
+        $trailing = 'Trailing\\';
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload(['buyer_name' => $path]));
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload(['buyer_name' => $trailing]));
+
+        $this->actingAs($manager)->getJson(route('invoicing.index', ['search' => '\\_']))
+            ->assertOk()
+            ->assertJsonCount(1, 'invoices')
+            ->assertJsonPath('invoices.0.buyer_name', $path);
+        $this->actingAs($manager)->getJson(route('invoicing.index', ['search' => $trailing]))
+            ->assertOk()
+            ->assertJsonCount(1, 'invoices')
+            ->assertJsonPath('invoices.0.buyer_name', $trailing);
+        $this->actingAs($manager)->getJson(route('invoicing.index', ['search' => 'Plain\\']))
+            ->assertOk()
+            ->assertJsonCount(0, 'invoices');
+    }
+
+    public function test_the_requested_page_is_capped_without_failing(): void
+    {
+        [, $manager] = $this->managerWithDrafts(1);
+
+        $this->actingAs($manager)->getJson(route('invoicing.index', ['page' => 99999999]))
+            ->assertOk()
+            ->assertJsonPath('pagination.page', 1000)
+            ->assertJsonCount(0, 'invoices');
+    }
+
     public function test_the_status_filter_only_accepts_known_statuses(): void
     {
         [, $manager] = $this->managerWithDrafts(2);

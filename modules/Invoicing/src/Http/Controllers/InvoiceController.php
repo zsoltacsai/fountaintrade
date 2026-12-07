@@ -65,6 +65,8 @@ final readonly class InvoiceController
 {
     private const int PAGE_SIZE = 20;
 
+    private const int MAX_PAGE = 1000;
+
     public function __construct(
         private TenantContext $tenantContext,
         private TenantDirectory $tenants,
@@ -134,7 +136,7 @@ final readonly class InvoiceController
         $page = $request->query('page');
 
         return [
-            'page' => is_string($page) && ctype_digit($page) ? max(1, min((int) $page, 100000)) : 1,
+            'page' => is_string($page) && ctype_digit($page) ? max(1, min((int) $page, self::MAX_PAGE)) : 1,
             'search' => is_string($search) ? mb_substr(trim($search), 0, 80) : '',
             'status' => is_string($status) && InvoiceStatus::tryFrom($status) !== null ? $status : '',
         ];
@@ -153,7 +155,7 @@ final readonly class InvoiceController
         }
 
         if ($filters['search'] !== '') {
-            $like = '%'.addcslashes($filters['search'], '\%_').'%';
+            $like = '%'.addcslashes($filters['search'], '\\%_').'%';
             $query->where(static function (Builder $builder) use ($like): void {
                 $builder->where('buyer_name', 'like', $like)
                     ->orWhere('invoice_number', 'like', $like)

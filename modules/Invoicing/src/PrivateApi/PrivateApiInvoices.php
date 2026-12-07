@@ -125,6 +125,7 @@ final readonly class PrivateApiInvoices
         }
 
         $outcome = $this->performIssue($principal, $invoice, $owned->external_reference);
+        $this->recordResponseStatus($principal, PrivateApiRequest::ISSUE, $idempotencyKey, $outcome->status);
 
         return $replayed ? $outcome->asReplay() : $outcome;
     }
@@ -243,7 +244,10 @@ final readonly class PrivateApiInvoices
         if (($input['issue'] ?? false) === true) {
             $model = Invoice::query()->find($invoice->id);
 
-            return $model === null ? $this->invoiceNotFound() : $this->performIssue($principal, $model, (string) $input['external_reference']);
+            $outcome = $model === null ? $this->invoiceNotFound() : $this->performIssue($principal, $model, (string) $input['external_reference']);
+            $this->recordResponseStatus($principal, PrivateApiRequest::CREATE, $idempotencyKey, $outcome->status);
+
+            return $outcome;
         }
 
         return ApiOutcome::ok(201, ['data' => InvoiceResource::from($invoice, (string) $input['external_reference'])], $invoice->id);
@@ -306,6 +310,16 @@ final readonly class PrivateApiInvoices
             InvoiceStatus::Uncertain => ApiOutcome::ok(202, $resource, $invoice->id),
             InvoiceStatus::Draft => ApiOutcome::error(409, 'issuing_unavailable', 'The invoice cannot be issued right now.', ['invoice_id' => $invoice->id], invoiceId: $invoice->id),
         };
+    }
+
+    private function recordResponseStatus(PrivateApiPrincipal $principal, string $operation, string $key, int $status): void
+    {
+        PrivateApiRequest::query()
+            ->where('tenant_id', $principal->tenantId)
+            ->where('client_key', $principal->clientKey)
+            ->where('operation', $operation)
+            ->where('idempotency_key', $key)
+            ->update(['response_status' => $status]);
     }
 
     private function requestFor(PrivateApiPrincipal $principal, string $operation, string $key): ?PrivateApiRequest

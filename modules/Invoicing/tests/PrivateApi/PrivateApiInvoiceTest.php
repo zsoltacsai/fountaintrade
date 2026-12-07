@@ -305,6 +305,7 @@ final class PrivateApiInvoiceTest extends TestCase
             ->assertJsonPath('error.code', 'sandbox_mode');
 
         $this->assertSame(0, FakeInvoiceProvider::$issueCalls);
+        $this->assertSame([409, 409], DB::table('invoicing_api_requests')->orderBy('id')->pluck('response_status')->map(static fn ($status): int => (int) $status)->all());
         $this->assertSame(InvoiceStatus::Draft, $draft->fresh()->status);
         $this->assertSame($draft->id, $created->json('error.details.invoice_id'));
     }
