@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\IntegrationAccessController;
+use App\Http\Controllers\Admin\ModuleController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\TenantController;
@@ -33,6 +34,7 @@ Route::middleware(['auth', 'verified', 'platform', 'platform.2fa'])
             ->name('tenants.modules.reset');
 
         Route::get('plans', PlanController::class)->name('plans.index');
+        Route::get('modules', ModuleController::class)->name('modules.index');
         Route::get('system', SystemController::class)->name('system');
     });
 
