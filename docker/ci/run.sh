@@ -61,14 +61,15 @@ tests() {
 }
 
 deploy_scripts() {
-    section 'shellcheck (deployer, backup, release, hooks, simulation, compatibility probe)'
+    section 'shellcheck (deployer, backup, release, load test, hooks, simulation, compatibility probe)'
     shellcheck -x -P ops/deploy ops/deploy/ft-deploy ops/deploy/hooks/*.sh ops/deploy/tests/stubs/* docker/php/entrypoint-prod.sh docker/ci/compat.sh scripts/ci-compat.sh scripts/check-agents-size.sh scripts/check-private-api-concealment.sh
     shellcheck -x -P scripts scripts/check-handoff-log.sh scripts/handoff-log-build.sh scripts/lib/handoff-log.sh
     shellcheck -x -P ops/backup ops/backup/ft-backup ops/backup/tools/ft-backup-tools ops/backup/tests/stubs/*
     shellcheck -x -P ops/deploy-sim ops/deploy-sim/e2e.sh ops/deploy-sim/backup-e2e.sh
     shellcheck -x -P ops/release ops/release/ft-release ops/release/tests/helpers.bash
-    section 'bats (deployer, backup, release, scripts)'
-    bats ops/deploy/tests ops/backup/tests ops/release/tests scripts/tests
+    shellcheck -x -P loadtest loadtest/verdict.sh loadtest/vps-500.sh
+    section 'bats (deployer, backup, release, load test, scripts)'
+    bats ops/deploy/tests ops/backup/tests ops/release/tests loadtest/tests scripts/tests
 }
 
 compat() {

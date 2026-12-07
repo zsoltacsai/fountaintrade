@@ -302,9 +302,62 @@ Nyitott kérdés: melyik szolgáltató; a döntéshez fiók kell, és a VPS-ről
 
 1. **A mérést meg kell ismételni a valódi Contabo VPS-en** (4c/8g és 6c/12g), ugyanazokkal a parancsokkal; a B16-os számok csak becslések. Különösen a 6c/12g előnye kérdéses, mert itt hyperthreadeken futott.
 2. A feltevéseket (F1–F12) a belső pilot adataival kell ellenőrizni (az 1.x anonimizált exportja, 25. pont F): valós eladásszám, tételszám, kasszaszám, napi eloszlás és csúcsidő.
-3. Nem mért terhelések, a valódi modulokon (1., 3–5. szakasz) újramérendők: feed-generálás és marketplace-szinkron (a 14. pont szerint a pilot előtt kötelező), sorfeladatok (worker), ütemező, Redis-alapú cache és munkamenet, kérésenkénti belépés- és jogosultság-ellenőrzés, a `BelongsToTenant` globális scope és az Eloquent költsége, audit napló, idegen kulcsok.
+3. Nem mért terhelések, a valódi modulokon (1., 3–5. szakasz) újramérendők: feed-generálás és marketplace-szinkron (a 14. pont szerint a pilot előtt kötelező; a közelítő sémán az 11. szakasz forgatókönyvei fedik, a végleges moduloknál újra kell mérni), sorfeladatok (worker), ütemező, Redis-alapú cache és munkamenet, kérésenkénti belépés- és jogosultság-ellenőrzés, a `BelongsToTenant` globális scope és az Eloquent költsége, audit napló, idegen kulcsok.
 4. Nem mért: a futás közbeni mentés (mysqldump vagy mariabackup) hatása a kassza válaszidejére, a visszaállítás ideje a 25 GiB-os adatbázison, a binlog mérete.
 5. A riportok előre összesített táblája és külön workere (lásd a javaslatot): melyik modul felelőssége, a Reportsé vagy a POS esemény-feldolgozójáé.
 6. A FrankenPHP/Octane összehasonlítás ugyanezen a mérésen (a 25. pont 7. tétele).
 7. Az S3-szolgáltató (9. pont): fiók és mérés a VPS-ről.
 8. A Contabo-csomagok pontos adatai a döntés napján: vCPU-típus, RAM, lemez, ár, és a fix kimenő IP az eMAG miatt.
+
+## 11. Feed, marketplace-szinkron, méltányosság és a 500 bérlős VPS-futás (R7)
+
+A 3. szakasz végpontjai a POS-t modellezik. A terv 14. pontja a pilot előtt a feed-generálás és a marketplace-szinkron mérését is kéri 500 bérlőre, ezek moduljai (Feeds, Channels) még nem léteznek, ezért ugyanazon a közelítő sémán két új mérő végpont és négy új forgatókönyv készült. A számok ugyanúgy feltevések, a végpontok a végleges modulok terhelés-alakját utánozzák, nem a kódjukat.
+
+### Új mérő végpontok (csak `APP_ENV=loadtest`)
+
+| Végpont | Mit csinál |
+|---|---|
+| `POST /loadtest/feeds/generate` (`format`: `csv`, `json`, `xml`) | a bérlő teljes terméklistája (termék ⨝ készlet) 1000-es kulcs szerinti lapokban, formázva, SHA-256 és gzip folyamatosan (a memória nem nő a termékszámmal); a válasz: termékszám, lapok, méret, tömörített méret, ellenőrző összeg. A nagy bérlő 50 000 termékét dolgozza fel. |
+| `POST /loadtest/marketplace/sync` (`batch` ≤ 1000, `after`, `latency_ms` ≤ 2000) | egy szinkron-köteg: a termékek és készletük beolvasása a kurzor után, a külső API-hívás késleltetése (`latency_ms`, alapból 40 ms, `usleep`), majd a köteg szinkron-időbélyegének írása (`updated_at`). A válasz: a szinkronizált sorok száma, a következő kurzor. |
+
+Mindkettő a bérlő-feloldáson (`X-Loadtest-Tenant`) megy át, és csak a saját bérlő sorait olvassa és írja (teszt: `loadtest/tests/EndpointsTest.php`).
+
+### Új forgatókönyvek (`loadtest/k6/mixed.js`)
+
+| Forgatókönyv | Mit mér | Alapértelmezés |
+|---|---|---|
+| `feeds` | egyidejű feed-generálás (a közepes bérlők 80%-a, a nagyoké 20%) | 30 feed/perc, 300 s |
+| `sync` | marketplace-szinkron-kötegek | 20 köteg/s, kötegenként 200 termék, 40 ms külső késleltetés |
+| `combined` | a POS-forgalom fele (140/s), a feed és a szinkron **egyszerre** | a fenti értékekkel, 300 s |
+| `fairness` | zajos szomszéd: 90 s csak a kis bérlők POS-forgalma (60/s), majd 180 s alatt a nagy bérlő (1-es) folyamatosan 8 párhuzamos feedet generál, közben a kis bérlők POS-a változatlanul megy | a kis bérlők p95-je a zaj alatt / előtte ≤ 1,5 |
+
+A küszöbök a k6 `thresholds`-ában és a `loadtest/verdict.sh`-ban azonosak, környezeti változókkal felülírhatók (`LIMIT_POS_P95_MS` 500, `LIMIT_POS_FAILED` 0,01, `LIMIT_FEED_P95_MS` 30 000, `LIMIT_SYNC_P95_MS` 5 000, `LIMIT_FAILED` 0,01, `LIMIT_VICTIM_RATIO` 1,5). A POS-küszöb a 4. szakasz „még elfogadható” szintje (p95 < 500 ms, hiba < 1%); a feed és a szinkron küszöbei **javaslatok**, a pilot után finomítandók.
+
+A `run.sh` a `feeds`, `sync`, `combined`, `fairness` nevet a `mixed.js`-hez irányítja, a többit a `pos.js`-hez; a `POS_RATE`, `FEEDS_PER_MINUTE`, `SYNC_*`, `NOISY_*`, `DURATION` stb. változókat átadja a k6-nak. `bash loadtest/run.sh full <szint>` az összes forgatókönyvet lefuttatja.
+
+### A 500 bérlős VPS-futás
+
+```bash
+bash loadtest/vps-500.sh vps-4c-8g            # build, 500 bérlő / 365 nap generálása, minden forgatókönyv, ítélet, takarítás
+bash loadtest/vps-500.sh vps-6c-12g --skip-generate --keep
+bash loadtest/vps-500.sh vps-4c-8g --dry-run  # csak a lépéseket írja ki
+```
+
+A szkript előbb ellenőrzi a gépet (docker, compose, jq, legalább 70 GiB szabad hely, annyi CPU, amennyit a szint rögzít), a végén a `loadtest/verdict.sh` kiértékeli a `results/<szint>/*.json` fájlokat (baseline és peak: p95 és hibaarány, peak: nincs elmaradt iteráció; feeds, sync, combined: soronként; fairness: arány), és a `verdict.txt`-be írja a PASS/FAIL sorokat; a kilépési kód 1, ha bármelyik küszöb sérült. A teljes futás a B16-os mérés alapján (86 perc generálás + 4 × ~10 perc mérés + az új forgatókönyvek ~20 perce) kb. 2,5–3 óra.
+
+### Kipróbálva és nincs kipróbálva (R7)
+
+- **Kipróbálva:** a két új végpont (`EndpointsTest`: minden formátum, bérlő-elkülönítés, kötegelés, érvénytelen bemenet), a `verdict.sh` (10 bats-teszt: határértékek, elmaradt iteráció, hiányzó sor, fairness-arány, felülírás), a `vps-500.sh` (6 bats-teszt: használati hibák, `--dry-run` lépéssor, kapcsolók), a `mixed.js` betöltése és a forgatókönyvek összeállítása a k6 `inspect` parancsával mind a négy forgatókönyvre, a `shellcheck`. A kis helyi futás eredménye a PR leírásában és az átadási naplóban.
+- **Nincs kipróbálva:** a teljes 500 bérlős, 365 napos futás VPS-en (a terv 14. pontjának kötelező pilot előtti mérése); a `feeds`, `sync`, `combined` és `fairness` forgatókönyvek teljes hosszon és terhelésen; a küszöbök (különösen a feed 30 s és a fairness 1,5×) hangolása; a végleges Feeds- és Channels-modulokon (a mérő végpontok csak a terhelés alakját utánozzák).
+- **A fairness-forgatókönyv korlátja:** a zajos szomszéd itt egy HTTP-kérésben futó feed, nem sorfeladat, ezért a `TenantFairness` middleware (R4, `docs/scaling.md`) nincs a mért útvonalon; a forgatókönyv a gép erőforrás-megosztását (CPU, adatbázis-kapcsolatok, buffer pool) méri bérlők között. A sor-szintű méltányosságot az R4 PHPUnit-tesztjei fedik.
+
+### Kis helyi futás (B16, `smoke` szint, nem mérés)
+
+A `loadtest/tiers/smoke.env` (4 vCPU, 1 GiB app, 1,5 GiB MariaDB) és egy 40 bérlős, 7 napos minta (`generate --tenants=40 --days=7 --sales-factor=0.05 --products-factor=0.02`) csak azt igazolja, hogy a végpontok, a k6-szkript, a `run.sh` és a `verdict.sh` végigfut; a számok nem becslések.
+
+| Futás | pos p95 | feed p95 | sync p95 | zajos szomszéd (p95 zaj alatt / előtte) | ítélet |
+|---|---:|---:|---:|---:|---|
+| 1. (egymás után a négy forgatókönyv) | 88 ms | 85 ms | 133 ms | 1,27 | minden küszöb alatt |
+| 2. (ugyanaz, a gép közben terheltebb) | 928 ms | 916 ms | 973 ms | 2,04 | `verdict.sh`: FAIL (pos p95 > 500 ms, fairness-arány > 1,5) |
+
+A két futás eltérése mutatja, hogy a laptopon a k6, az app, az adatbázis és a gép többi terhelése ugyanazon a magokon osztozik; a küszöb-ítélet működik (FAIL-t ad és nem nullával lép ki), de a küszöbértékek hangolásához VPS-futás kell.

@@ -17,6 +17,8 @@ Usage: loadtest/run.sh <command> [args]
   size                       row counts and table sizes
   measure <tier> [scenario…] restart with tiers/<tier>.env, check the limits, run k6 (default: warmup baseline peak stress)
   k6 <tier> <scenario>       run one k6 scenario against the running stack
+                             scenarios: warmup baseline peak stress (pos.js); feeds sync combined fairness (mixed.js)
+  full <tier>                warmup baseline peak stress feeds sync combined fairness in one go
   down                       stop the stack and delete its volumes
 USAGE
 }
@@ -103,8 +105,32 @@ summarize_stats() {
         }' "$1"
 }
 
+K6_PASSTHROUGH=(POS_RATE FEEDS_PER_MINUTE SYNC_RATE SYNC_BATCH SYNC_LATENCY_MS DURATION BASELINE_DURATION NOISY_DURATION NOISY_CONCURRENCY NOISY_TENANT VICTIM_RATE LIMIT_POS_P95_MS LIMIT_POS_FAILED LIMIT_FEED_P95_MS LIMIT_SYNC_P95_MS LIMIT_FAILED LIMIT_VICTIM_RATIO)
+
+k6_script() {
+    case "$1" in
+        feeds | sync | combined | fairness) echo mixed.js ;;
+        *) echo pos.js ;;
+    esac
+}
+
+k6_extra_env() {
+    local name
+    for name in "${K6_PASSTHROUGH[@]}"; do
+        if [ -n "${!name:-}" ]; then
+            printf -- '-e\n%s=%s\n' "$name" "${!name}"
+        fi
+    done
+}
+
 run_k6() {
     local scenario="$1" dir="results/${TIER}"
+    local script
+    local -a extra=()
+    script="$(k6_script "$scenario")"
+    while IFS= read -r line; do
+        extra+=("$line")
+    done < <(k6_extra_env)
     mkdir -p "$dir"
     local flag="${dir}/.sampling"
     db_status > "${dir}/${scenario}.db-before.txt"
@@ -115,7 +141,8 @@ run_k6() {
     compose --profile k6 run --rm -T --name ft-loadtest-k6 \
         -e SCENARIO="$scenario" -e OUT="${TIER}/${scenario}" -e TENANTS="${LT_TENANTS:-500}" \
         -e STRESS_FACTORS="${LT_STRESS_FACTORS:-0.25,0.5,0.75,1,1.25,1.5,2,2.5,3}" \
-        k6 run --quiet /scripts/pos.js || status=$?
+        ${extra[@]+"${extra[@]}"} \
+        k6 run --quiet "/scripts/${script}" || status=$?
     rm -f "$flag"
     wait "$sampler" || true
     db_status > "${dir}/${scenario}.db-after.txt"
@@ -166,6 +193,9 @@ case "$command" in
         for scenario in "${scenarios[@]}"; do
             run_k6 "$scenario"
         done
+        ;;
+    full)
+        "$0" measure "${1:?tier}" warmup baseline peak stress feeds sync combined fairness
         ;;
     k6)
         TIER="${1:?tier}"
