@@ -105,7 +105,13 @@ A figyelő minden futáson átírja az `FT_STATE_DIR/edge/status/` alatti `index
 | `maintenance crit` | a karbantartási mód be maradt: `ft-deploy maintenance off`. |
 | `certificate warn/crit` | `ft-tls status`, `ft-tls renew`, `systemctl status ft-tls-renew.timer` ([`operations/tls.md`](operations/tls.md)). |
 
-## 6. Kipróbálva és nincs kipróbálva
+## 6. Az admin felület nézetei (R6)
+
+- **Rendszerállapot** (`/admin/system`): a `/health/metrics` mérőszámai (soronkénti várakozó, késleltetett és futó feladat, sikertelen feladatok, ütemező-szívverés kora, kivételszám az ablakban, verzió) és a gazdagép-figyelő állapota (`monitor.json`: összesített eredmény, minden ellenőrzés, elavulás-jelzés, ha a frissítés `3 × interval_seconds`-nál régebbi); külön „Mentések” kártya a `backup` és `binlog` ellenőrzésből.
+- **Modulok** (`/admin/modules`): a `ModuleManager` leírói (név, verzió, függőségek, csomagok, funkciójelzők, jogosultságok száma). Csak olvasható.
+- A `monitor.json`-t az alkalmazás csak olvassa, ugyanabból a (csak olvasható) állapotmappából, amelyet a frissítések oldal is használ (`MONITORING_STATUS_DIR`, ennek hiányában `UPDATES_STATUS_DIR`); ha a fájl nincs vagy hibás, az oldal „a figyelő még nem tett közzé állapotot” üzenetet mutat, hiba nélkül. Titok és belső útvonal nem kerül a nézetbe (a figyelő üzenetei eleve titokmentesek).
+
+## 7. Kipróbálva és nincs kipróbálva
 
 **Kipróbálva (helyben):**
 
