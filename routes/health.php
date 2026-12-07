@@ -7,3 +7,4 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/health/live', [HealthController::class, 'live'])->name('health.live');
 Route::get('/health/ready', [HealthController::class, 'ready'])->name('health.ready');
+Route::get('/health/metrics', [HealthController::class, 'metrics'])->name('health.metrics');
