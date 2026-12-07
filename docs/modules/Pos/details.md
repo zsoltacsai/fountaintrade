@@ -45,6 +45,14 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 **ReceiptData.** A `RECEIPT_DATA_POS_CASH_ROUNDING_READY` előfeltétele ezzel teljesült a POS oldalán. A ReceiptData jelenleg a fizetési módból származtatja a kerekítést; a POS `roundingTotal` mezőjére való átállás a K9 szelet (`offline.md`). Élesben igazolni kell, mielőtt a flag `true` lesz.
 
+## Kassza beállítások és kézi tétel (K2)
+
+- Beállítások: `pos_settings` (`tenant_id`, `key`, `value`; unique `tenant_id`+`key`), a `Settings\PosSettings` olvassa és írja, a kulcsok kódban rögzítettek (`pos.sale_sound.enabled`, `pos.manual_line.requires_approval`), az ismeretlen kulcs nem írható. Alapérték: kikapcsolva. A hang csak akkor él, ha a `pos.sale-sound` flag is aktív (alapból nem).
+- Kézi tétel: a cikkszám nélküli sor. `is_manual` az eladás- és a visszárú-tételen (a visszárú az eredeti tételtől örökli). Felvétele `pos.sales.manual-line` jog (tulajdonos, vezető, pénztáros); ha a `pos.manual_line.requires_approval` be van kapcsolva, `pos.sales.approve-manual-line` is kell (tulajdonos, vezető). Jog nélkül a kérés 403, az eladás nem jön létre. Az eladás oldala a `canUseManualLines` és a `manualLineRequiresApproval` Inertia-propokból tudja, mit mutasson.
+- Ár alapja: a sor `price_basis` mezője `net` (alapérték) vagy `gross`; bruttónál az ÁFA a `VatCalculator::fromGross` szerint számol, a nettó egységár a nettóból visszaosztott érték. A tételek összege és a bruttó ugyanúgy a sor (mennyiség × egységár) bruttója.
+- Napi zárás: külön „Kézi tételek” csoport (eladott és visszavett kézi tétel darabszáma és bruttója) az előnézeten és a mentett záráson (`manual_summary` JSON, nullable; a régi zárások 0-val olvasódnak).
+- Audit: a beállítás módosítása `pos.settings.updated` (a módosult kulcsok a kontextusban), az eladás eseménye (`SaleCompleted`) a kézi tételek számát és bruttóját is hordozza.
+
 ## Napi zárás időzónája és átállás
 
 **Szabály.** A zárás napja a bérlő Core `TenantTimezone` szerinti naptári napja; az ablak `[nap 00:00, következő nap 00:00)` helyi időben, UTC-re váltva és félig nyitva (`>=` kezdet, `<` vég) kérdezve, így a DST-átállási nap 23 (tavasz) vagy 25 (ősz) órás (magyar és román bérlő: 2026-10-25 25 óra, 2027-03-28 23 óra). A `closing_date` a helyi naptári nap. A „mai nap” (a záráslista alapértéke, a zárás dátum-alapértéke) szintén a bérlői időzóna szerinti. A bérlőt a `TenantContext` adja (`TenantTimezone::forTenant`), így sorfeladatban és kérésen kívül is ugyanaz; érvénytelen vagy hiányzó profilnál `Europe/Budapest`.
@@ -109,11 +117,12 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `pos_returns` (`tenant_id`, `sale_id`, `location_id`, `receipt_number` nullable, `type`, `refund_method`, `currency_code`, net/vat/gross, `rounding_total`, `reason`, `actor_id`, `returned_at`).
 - `pos_return_lines` (`tenant_id`, `return_id`, `sale_line_id`, `product_id` nullable, `description`, `quantity`, `unit_price_net`, `vat_rate_basis_points`, nullable legacy mezők `vat_rate_code` és `vat_treatment`, net/vat/gross).
 - `pos_daily_closings` (`tenant_id`, `closing_date`, `location_id` nullable, `scope_key`, `currency_code`, sales/returns/net totals, `vat_breakdown` json, `payment_breakdown` json, `cash_summary` json, `note`, `actor_id`, `closed_at`, `timezone` nullable, `window_starts_at` nullable, `window_ends_at` nullable; a három utóbbi NULL-ja az átállás előtti, UTC-határú zárást jelöli).
+- `pos_settings` (`tenant_id`, `key`, `value`; unique `tenant_id`+`key`). Az `is_manual` bit az eladás- és visszárú-tételen, a `manual_summary` JSON a zárásban (nullable).
 - `pos_document_sequences` (`tenant_id`, `prefix`, `next_number`), egy tenanton belüli sorozat az eladási és módosító bizonylatokhoz.
 
 ## Jogosultságok
 
-- `pos.sales.view`, `pos.sales.sell`, `pos.returns.manage`, `pos.closings.manage` (Tulajdonos, Vezető, Pénztáros) és `pos.closings.view` (Tulajdonos, Vezető, Pénztáros, Könyvelő); a mátrix a `docs/permissions.md` `## pos` szakaszában.
+- `pos.sales.view`, `pos.sales.sell`, `pos.returns.manage`, `pos.closings.manage` (Tulajdonos, Vezető, Pénztáros) és `pos.closings.view` (Tulajdonos, Vezető, Pénztáros, Könyvelő); K2: `pos.sales.manual-line` (Tulajdonos, Vezető, Pénztáros), `pos.sales.approve-manual-line` és `pos.settings.manage` (Tulajdonos, Vezető); a mátrix a `docs/permissions.md` `## pos` szakaszában.
 
 ## Nyitott feladatok
 
