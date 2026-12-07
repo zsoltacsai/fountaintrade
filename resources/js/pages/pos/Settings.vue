@@ -70,11 +70,10 @@ const submit = (): void => {
                 </div>
             </div>
 
-            <div class="flex items-start gap-3">
+            <div v-if="sale_sound_available" class="flex items-start gap-3">
                 <Checkbox
                     id="sale_sound_enabled"
                     :model-value="form.sale_sound_enabled"
-                    :disabled="!sale_sound_available"
                     data-test="pos-settings-sale-sound"
                     @update:model-value="
                         (value) => (form.sale_sound_enabled = value === true)
@@ -85,11 +84,7 @@ const submit = (): void => {
                         {{ t('pos::pos.settings.sale_sound') }}
                     </Label>
                     <p class="text-sm text-muted-foreground">
-                        {{
-                            sale_sound_available
-                                ? t('pos::pos.settings.sale_sound_help')
-                                : t('pos::pos.settings.sale_sound_unavailable')
-                        }}
+                        {{ t('pos::pos.settings.sale_sound_help') }}
                     </p>
                     <InputError :message="form.errors.sale_sound_enabled" />
                 </div>

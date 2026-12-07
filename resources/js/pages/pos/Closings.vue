@@ -372,9 +372,15 @@ const submitClosing = (): void => {
                     </p>
                     <p class="text-sm text-muted-foreground">
                         {{
-                            t('pos::pos.closings.manual_count', {
-                                count: preview.manual_lines.sales_line_count,
-                            })
+                            t(
+                                preview.manual_lines.sales_line_count === 1
+                                    ? 'pos::pos.closings.manual_count_one'
+                                    : 'pos::pos.closings.manual_count_other',
+                                {
+                                    count: preview.manual_lines
+                                        .sales_line_count,
+                                },
+                            )
                         }}
                     </p>
                 </div>
@@ -387,9 +393,15 @@ const submitClosing = (): void => {
                     </p>
                     <p class="text-sm text-muted-foreground">
                         {{
-                            t('pos::pos.closings.manual_count', {
-                                count: preview.manual_lines.returns_line_count,
-                            })
+                            t(
+                                preview.manual_lines.returns_line_count === 1
+                                    ? 'pos::pos.closings.manual_count_one'
+                                    : 'pos::pos.closings.manual_count_other',
+                                {
+                                    count: preview.manual_lines
+                                        .returns_line_count,
+                                },
+                            )
                         }}
                     </p>
                 </div>

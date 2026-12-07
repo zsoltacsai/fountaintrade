@@ -8,6 +8,7 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Settings\PosSettings;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -149,6 +150,53 @@ final class PosSettingsTest extends TestCase
         $preview->assertOk()
             ->assertJsonPath('preview.manual_lines.sales_line_count', 1)
             ->assertJsonPath('preview.manual_lines.returns_line_count', 0);
+    }
+
+    public function test_an_unchanged_value_is_neither_written_nor_audited(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)->putJson(route('pos.settings.update'), ['manual_line_requires_approval' => false])->assertOk();
+        $this->assertSame(0, DB::table('pos_settings')->count());
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'pos.settings.updated')->count());
+
+        $this->actingAs($manager)->putJson(route('pos.settings.update'), ['manual_line_requires_approval' => true])->assertOk();
+        $this->actingAs($manager)->putJson(route('pos.settings.update'), ['manual_line_requires_approval' => true])->assertOk();
+
+        $this->assertSame(1, DB::table('pos_settings')->count());
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'pos.settings.updated')->count());
+    }
+
+    public function test_a_concurrent_first_write_of_the_same_key_falls_back_to_an_update(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+
+        $lookups = 0;
+        DB::listen(static function (QueryExecuted $query) use (&$lookups, $tenantId): void {
+            if ($lookups >= 2 || ! str_starts_with($query->sql, 'select') || ! str_contains($query->sql, 'pos_settings')) {
+                return;
+            }
+
+            $lookups++;
+
+            if ($lookups === 2) {
+                DB::table('pos_settings')->insert([
+                    'tenant_id' => $tenantId,
+                    'key' => PosSettings::MANUAL_LINE_REQUIRES_APPROVAL,
+                    'value' => '0',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        });
+
+        $changed = $this->app->make(PosSettings::class)->set(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL, true);
+
+        $this->assertTrue($changed);
+        $this->assertTrue($this->app->make(PosSettings::class)->enabled(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL));
+        $this->assertSame(1, DB::table('pos_settings')->count());
     }
 
     public function test_the_manual_line_permissions_follow_the_role_matrix(): void

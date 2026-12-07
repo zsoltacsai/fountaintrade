@@ -50,13 +50,11 @@ final readonly class SettingsController
         $changed = [];
 
         if (array_key_exists('sale_sound_enabled', $validated) && $soundAvailable) {
-            $this->settings->set(PosSettings::SALE_SOUND, (bool) $validated['sale_sound_enabled']);
-            $changed[PosSettings::SALE_SOUND] = (bool) $validated['sale_sound_enabled'];
+            $this->record($changed, PosSettings::SALE_SOUND, (bool) $validated['sale_sound_enabled']);
         }
 
         if (array_key_exists('manual_line_requires_approval', $validated)) {
-            $this->settings->set(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL, (bool) $validated['manual_line_requires_approval']);
-            $changed[PosSettings::MANUAL_LINE_REQUIRES_APPROVAL] = (bool) $validated['manual_line_requires_approval'];
+            $this->record($changed, PosSettings::MANUAL_LINE_REQUIRES_APPROVAL, (bool) $validated['manual_line_requires_approval']);
         }
 
         $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
@@ -81,6 +79,16 @@ final readonly class SettingsController
         Inertia::flash('toast', ['type' => 'success', 'message' => __('pos::pos.settings.saved')]);
 
         return redirect()->route('pos.settings.edit');
+    }
+
+    /**
+     * @param  array<string, bool>  $changed
+     */
+    private function record(array &$changed, string $key, bool $value): void
+    {
+        if ($this->settings->set($key, $value)) {
+            $changed[$key] = $value;
+        }
     }
 
     /**

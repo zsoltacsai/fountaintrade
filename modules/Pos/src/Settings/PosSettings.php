@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Settings;
 
 use FountainTrade\Pos\Models\PosSetting;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 final readonly class PosSettings
 {
@@ -31,13 +32,21 @@ final readonly class PosSettings
         return $value === '1';
     }
 
-    public function set(string $key, bool $value): void
+    public function set(string $key, bool $value): bool
     {
-        if (! in_array($key, self::keys(), true)) {
-            return;
+        if (! in_array($key, self::keys(), true) || $this->enabled($key) === $value) {
+            return false;
         }
 
-        PosSetting::query()->updateOrCreate(['key' => $key], ['value' => $value ? '1' : '0']);
+        $stored = $value ? '1' : '0';
+
+        try {
+            PosSetting::query()->updateOrCreate(['key' => $key], ['value' => $stored]);
+        } catch (UniqueConstraintViolationException) {
+            PosSetting::query()->where('key', $key)->update(['value' => $stored]);
+        }
+
+        return true;
     }
 
     /**

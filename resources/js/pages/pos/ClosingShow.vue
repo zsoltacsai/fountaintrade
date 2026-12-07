@@ -236,9 +236,15 @@ const { t } = useI18n();
                     </p>
                     <p class="text-sm text-muted-foreground">
                         {{
-                            t('pos::pos.closings.manual_count', {
-                                count: closing.manual_lines.sales_line_count,
-                            })
+                            t(
+                                closing.manual_lines.sales_line_count === 1
+                                    ? 'pos::pos.closings.manual_count_one'
+                                    : 'pos::pos.closings.manual_count_other',
+                                {
+                                    count: closing.manual_lines
+                                        .sales_line_count,
+                                },
+                            )
                         }}
                     </p>
                 </div>
@@ -251,9 +257,15 @@ const { t } = useI18n();
                     </p>
                     <p class="text-sm text-muted-foreground">
                         {{
-                            t('pos::pos.closings.manual_count', {
-                                count: closing.manual_lines.returns_line_count,
-                            })
+                            t(
+                                closing.manual_lines.returns_line_count === 1
+                                    ? 'pos::pos.closings.manual_count_one'
+                                    : 'pos::pos.closings.manual_count_other',
+                                {
+                                    count: closing.manual_lines
+                                        .returns_line_count,
+                                },
+                            )
                         }}
                     </p>
                 </div>
