@@ -4,6 +4,10 @@ A modul átadási naplója. Újabb bejegyzés felülre. A rövid, kötelező ré
 
 Újabb bejegyzés kerüljön legfelülre.
 
+### 2026-12-07, Claude, `AGENTS.md` tömörítése a 32 KiB-os lánchatár miatt (`chore/agents-chain-size`)
+- A `modules/Import/AGENTS.md` 3575 → 2461 bájt (lánc 33662 → 32548, tartalék 220 bájt). A kivett részek a `details.md`-be kerültek: új „Cél” szakasz (a régi „Cél” szöveg szó szerint) és „Szabályok (kifejtve)” (a régi „Szabályok” teljes szövege). Kód és szerződés nem változott.
+- Kipróbálva: `scripts/check-agents-size.sh`, `codex debug prompt-input` (a lánc vége látszik). Nincs kipróbálva: teljes CI.
+
 ### 2026-12-07, Claude, Import I5 (visszavonás), I6 (mentett sablonok), I7 (API-felmérés) (`feat/import-i5-i7`)
 - Kiindulás: `main` az I4 (#103) után; terv: [`import-module-design.md`](../../import-module-design.md) (I5–I7), részletek és döntések (D24–D27): [`modules/Import/details.md`](details.md); I7: [`import-api-survey.md`](../../import-api-survey.md).
 - Készült:

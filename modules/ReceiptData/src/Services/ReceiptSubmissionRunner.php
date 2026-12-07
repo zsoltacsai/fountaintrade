@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\ReceiptData\Services;
 
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
-use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
+use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionStatus;
 use FountainTrade\ReceiptData\Models\ReceiptSubmission;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,7 +25,7 @@ final readonly class ReceiptSubmissionRunner
     private const array BACKOFF_SECONDS = [60, 300, 900, 3600, 7200];
 
     public function __construct(
-        private NavTechnicalUserSettingsDirectory $credentials,
+        private ReceiptDataCredentials $credentials,
         private NavReceiptClient $client,
         private FeatureFlags $features,
     ) {}
@@ -37,6 +37,10 @@ final readonly class ReceiptSubmissionRunner
         }
 
         $submission = ReceiptSubmission::query()->find($submissionId);
+
+        if ($submission !== null && $submission->environment === NavEnvironment::Production && ! NavReceiptEndpoint::productionAllowed()) {
+            return null;
+        }
 
         if ($submission === null || ! $this->claim($submission)) {
             return null;
@@ -59,7 +63,7 @@ final readonly class ReceiptSubmissionRunner
 
     private function attempt(ReceiptSubmission $submission): ?int
     {
-        $credentials = $this->credentials->credentials();
+        $credentials = $this->credentials->for($submission->environment);
 
         if ($credentials === null || ! $credentials->configured()) {
             $this->finish($submission, ReceiptSubmissionStatus::Failed, 'credentials_missing');
@@ -70,7 +74,7 @@ final readonly class ReceiptSubmissionRunner
         $report = ReceiptDataReport::fromPayload($submission->payload);
 
         if ($submission->outcome_uncertain) {
-            $existing = $this->client->findExisting($credentials, $report);
+            $existing = $this->client->findExisting($credentials, $report, $submission->environment);
 
             switch ($existing->kind) {
                 case NavOutcomeKind::Found:
@@ -96,6 +100,7 @@ final readonly class ReceiptSubmissionRunner
             $report,
             (string) config('receipt-data.issuing_software_name'),
             $requestId,
+            $submission->environment,
         );
 
         return match ($outcome->kind) {

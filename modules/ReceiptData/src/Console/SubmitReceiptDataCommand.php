@@ -44,14 +44,6 @@ final class SubmitReceiptDataCommand extends Command
             return self::INVALID;
         }
 
-        try {
-            $this->line('Endpoint: '.NavReceiptEndpoint::url(''));
-        } catch (NavEndpointNotAllowed $exception) {
-            $this->error($exception->getMessage());
-
-            return self::FAILURE;
-        }
-
         return (int) $tenants->runAs($tenantId, function () use ($date, $reports, $submissions, $runner, $features): int {
             if (! $features->active(ReceiptSubmissionRunner::FEATURE)) {
                 $this->error('The '.ReceiptSubmissionRunner::FEATURE.' feature is not enabled for this tenant.');
@@ -60,6 +52,8 @@ final class SubmitReceiptDataCommand extends Command
             }
 
             try {
+                $this->line('Endpoint: '.NavReceiptEndpoint::url('', NavReceiptEndpoint::environment()));
+
                 if ($this->option('dry-run')) {
                     $report = $reports->forDate($date, (bool) $this->option('open-day'));
                     $this->line((string) json_encode($report->toPayload(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
@@ -74,6 +68,10 @@ final class SubmitReceiptDataCommand extends Command
                 return self::FAILURE;
             } catch (ReceiptDataPreviewUnavailable $unavailable) {
                 $this->error($unavailable->getMessage());
+
+                return self::FAILURE;
+            } catch (NavEndpointNotAllowed $exception) {
+                $this->error($exception->getMessage());
 
                 return self::FAILURE;
             }

@@ -7,12 +7,12 @@
 - Tenant-adat csak tenant-szűrt szerződésből érhető el.
 - NAV-kategóriát nem szabad pusztán ÁFA-százalékból kitalálni.
 - Ne engedélyezd éles vagy teszt adatszolgáltatás küldését hiányos azonosítókkal vagy nem egyeztetett retry-val.
-- Az ÁFA-összeget nem számoljuk újra a kategória-nettóból: a kategória-összeg a kiállított bizonylatok tételenként kerekített értékeinek egész számú összege (részletek: `details.md`, „Döntések”). A NAV adatszolgáltatás csak kategóriánkénti bruttót kér, kerekítési szabályt nem ír elő; a nem igazolt pontok (5 forintos készpénz-kerekítés, `total`-ellenőrzés tűrése) a `details.md` „NAV kerekítési szabály – igazolás” szakaszában vannak.
-- Kimenő NAV-hívás csak a `NavReceiptEndpoint` őrön át, csak a sandbox hosztra; éles NAV-hívás nincs. Beküldés csak a `receipt-data.enyugta-submission` flag mögött, csak lezárt napra, egy nap egy idempotens sor; ismeretlen kimenetel után előbb `/receipt/list` egyeztetés, csak utána újraküldés. Összeg: a bizonylat bruttó értéke (nem a kerekített fizetés), `total` tűrése 0 (`details.md`, „Beküldés a NAV sandboxba”).
+- Az ÁFA-összeget nem számoljuk újra a kategória-nettóból (részletek: `details.md`, „Döntések”). A NAV kategóriánként a ténylegesen fizetett bruttót kapja: készpénznél 5 forintra kerekítve, bankkártyánál nem (`CashRounding`; a kerekítési különbözet a bizonylat legnagyobb kategóriájába kerül, `details.md` „Készpénz-kerekítés”).
+- Kimenő NAV-hívás csak a `NavReceiptEndpoint` őrön át; alapból sandbox. Az éles host csak a `RECEIPT_DATA_PRODUCTION_ENABLED` (alapból ki) **és** a `receipt-data.enyugta-production` flag együtt nyitja, külön hitelesítővel; az élesítés tulajdonosi döntés, a lépések: `production-checklist.md`. Beküldés csak a `receipt-data.enyugta-submission` flag mögött, csak lezárt napra, egy nap egy idempotens sor; ismeretlen kimenetel után előbb `/receipt/list` egyeztetés. `total` tűrése 0. Éles beküldés fail-closed, amíg a POS-kerekítés nincs megerősítve (`RECEIPT_DATA_POS_CASH_ROUNDING_READY`). A 3 naptári napos határidőt az `ft:receipt-data:check-deadlines` figyeli.
 
 ## Részletek és napló
 
 A Codex az `AGENTS.md`-láncot csak 32 KiB-ig olvassa, ezért a modul hosszú részei a `docs/modules/ReceiptData/` alatt vannak (leírás: [`docs/module-docs.md`](../../docs/module-docs.md)). **Munka előtt olvasd el:**
 
-- [`details.md`](../../docs/modules/ReceiptData/details.md): a nettó / ÁFA / bruttó bontás és a kerekítési döntés.
+- [`details.md`](../../docs/modules/ReceiptData/details.md): a nettó / ÁFA / bruttó bontás, a kerekítési döntések, a beküldés és az éles előkészítés; [`production-checklist.md`](../../docs/modules/ReceiptData/production-checklist.md): az éles bekapcsolás ellenőrzőlistája és a nyitott könyvelői kérdések.
 - [`handoff-log.md`](../../docs/modules/ReceiptData/handoff-log.md): az átadási napló (újabb bejegyzés felülre); az utolsó bejegyzéseket olvasd el, és a munka végén ide írj újat.

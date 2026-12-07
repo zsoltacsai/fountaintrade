@@ -6,9 +6,11 @@ namespace FountainTrade\ReceiptData\Console;
 
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
+use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionStatus;
 use FountainTrade\ReceiptData\Jobs\SubmitReceiptData;
 use FountainTrade\ReceiptData\Models\ReceiptSubmission;
+use FountainTrade\ReceiptData\Services\NavReceiptEndpoint;
 use FountainTrade\ReceiptData\Services\ReceiptSubmissionRunner;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
@@ -33,8 +35,10 @@ final class ProcessDueReceiptSubmissionsCommand extends Command
             }
 
             $now = now();
+            $production = NavReceiptEndpoint::productionAllowed();
 
             ReceiptSubmission::query()
+                ->when(! $production, static fn (Builder $query) => $query->where('environment', NavEnvironment::Sandbox->value))
                 ->where(static function (Builder $query) use ($now): void {
                     $query->where(static function (Builder $retry) use ($now): void {
                         $retry->where('status', ReceiptSubmissionStatus::RetryScheduled->value)->where('next_attempt_at', '<=', $now);
