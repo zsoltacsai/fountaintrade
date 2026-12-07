@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Console\Commands\UpdatesSync;
 use FountainTrade\Core\Console\Commands\PruneAuditLogs;
 use FountainTrade\Core\Console\Commands\PruneConsentLogs;
 use FountainTrade\Import\Console\PruneImports;
@@ -16,3 +17,5 @@ Artisan::command('inspire', function () {
 Schedule::command(PruneAuditLogs::NAME)->daily();
 Schedule::command(PruneConsentLogs::NAME)->daily();
 Schedule::command(PruneImports::NAME)->daily();
+
+Schedule::command(UpdatesSync::NAME)->everyTenMinutes()->withoutOverlapping();
