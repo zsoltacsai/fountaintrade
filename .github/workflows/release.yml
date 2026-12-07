@@ -1,0 +1,219 @@
+name: Release
+
+on:
+    push:
+        tags: ["v*.*.*"]
+
+permissions: {}
+
+concurrency:
+    group: release-${{ github.ref }}
+    cancel-in-progress: false
+
+defaults:
+    run:
+        shell: bash
+
+jobs:
+    release:
+        name: release
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
+        timeout-minutes: 150
+        permissions:
+            contents: write
+            packages: write
+            id-token: write
+            checks: read
+        env:
+            COMPOSE_PROJECT_NAME: ft-release-${{ github.run_id }}-${{ github.run_attempt }}
+            APP_IMAGE: fountaintrade-app:release-${{ github.run_id }}-${{ github.run_attempt }}
+            FT_RELEASE_TAG: ${{ github.ref_name }}
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  fetch-depth: 0
+                  fetch-tags: true
+                  persist-credentials: false
+
+            - name: The tag is on main
+              run: |
+                  git fetch --no-tags origin main:refs/remotes/origin/main
+                  if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
+                      echo "::error::$FT_RELEASE_TAG ($GITHUB_SHA) is not on main; releases are cut from main only"
+                      exit 1
+                  fi
+
+            - name: Wait for a green CI Gate on this commit
+              uses: actions/github-script@v8
+              with:
+                  script: |
+                      const deadline = Date.now() + 100 * 60 * 1000;
+                      const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+                      while (Date.now() < deadline) {
+                          const { data } = await github.rest.checks.listForRef({
+                              owner: context.repo.owner,
+                              repo: context.repo.repo,
+                              ref: context.sha,
+                              check_name: 'CI Gate',
+                              per_page: 100,
+                          });
+                          const runs = data.check_runs;
+                          if (runs.some((run) => run.status === 'completed' && run.conclusion === 'success')) {
+                              core.info('CI Gate is green for ' + context.sha);
+                              return;
+                          }
+                          const pending = runs.filter((run) => run.status !== 'completed');
+                          if (runs.length > 0 && pending.length === 0) {
+                              core.setFailed('CI Gate did not succeed for ' + context.sha + ' (' + runs.map((run) => run.conclusion).join(', ') + ')');
+                              return;
+                          }
+                          core.info('Waiting for CI Gate (' + runs.length + ' run(s) seen)');
+                          await pause(30000);
+                      }
+                      core.setFailed('Timed out waiting for CI Gate on ' + context.sha);
+
+            - name: Build the CI image
+              uses: ./.github/actions/ci-image
+              with:
+                  image: ${{ env.APP_IMAGE }}
+
+            - name: Release is ready (version, manifest, modules, changelogs)
+              run: docker compose run --rm --no-deps -T --entrypoint bash ci ops/release/ft-release check "$FT_RELEASE_TAG"
+
+            - name: Image build arguments
+              run: |
+                  docker compose run --rm --no-deps -T --entrypoint bash ci ops/release/ft-release build-args "$FT_RELEASE_TAG" | grep '^FT_' >>"$GITHUB_ENV"
+                  owner="${GITHUB_REPOSITORY_OWNER,,}"
+                  {
+                      echo "FT_APP_REPOSITORY=ghcr.io/${owner}/fountaintrade-app"
+                      echo "FT_WEB_REPOSITORY=ghcr.io/${owner}/fountaintrade-web"
+                      echo "FT_TOOLS_REPOSITORY=ghcr.io/${owner}/fountaintrade-backup-tools"
+                  } >>"$GITHUB_ENV"
+
+            - name: Set up Buildx
+              uses: docker/setup-buildx-action@v4
+
+            - name: Log in to GHCR
+              uses: docker/login-action@v4
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: The version is not published yet
+              run: |
+                  for repository in "$FT_APP_REPOSITORY" "$FT_WEB_REPOSITORY" "$FT_TOOLS_REPOSITORY"; do
+                      if docker buildx imagetools inspect "${repository}:${FT_VERSION}" >/dev/null 2>&1; then
+                          echo "::error::${repository}:${FT_VERSION} already exists; a published version is never overwritten (see docs/release-process.md, \"A kiadás újrafuttatása\")"
+                          exit 1
+                      fi
+                  done
+
+            - name: Build and push the app image
+              id: app
+              uses: docker/build-push-action@v7
+              env:
+                  DOCKER_BUILD_SUMMARY: "false"
+                  DOCKER_BUILD_RECORD_UPLOAD: "false"
+              with:
+                  context: .
+                  target: prod
+                  push: true
+                  provenance: mode=max
+                  sbom: true
+                  tags: ${{ env.FT_APP_REPOSITORY }}:${{ env.FT_VERSION }}
+                  build-args: |
+                      FT_VERSION=${{ env.FT_VERSION }}
+                      FT_MIN_UPGRADE_FROM=${{ env.FT_MIN_UPGRADE_FROM }}
+                      FT_REQUIRES_MAINTENANCE=${{ env.FT_REQUIRES_MAINTENANCE }}
+                      FT_REVISION=${{ github.sha }}
+                      FT_SOURCE=${{ github.server_url }}/${{ github.repository }}
+
+            - name: Build and push the web image
+              id: web
+              uses: docker/build-push-action@v7
+              env:
+                  DOCKER_BUILD_SUMMARY: "false"
+                  DOCKER_BUILD_RECORD_UPLOAD: "false"
+              with:
+                  context: .
+                  target: web
+                  push: true
+                  provenance: mode=max
+                  sbom: true
+                  tags: ${{ env.FT_WEB_REPOSITORY }}:${{ env.FT_VERSION }}
+                  build-args: |
+                      FT_VERSION=${{ env.FT_VERSION }}
+                      FT_MIN_UPGRADE_FROM=${{ env.FT_MIN_UPGRADE_FROM }}
+                      FT_REQUIRES_MAINTENANCE=${{ env.FT_REQUIRES_MAINTENANCE }}
+                      FT_REVISION=${{ github.sha }}
+                      FT_SOURCE=${{ github.server_url }}/${{ github.repository }}
+
+            - name: Build and push the backup tools image
+              id: tools
+              uses: docker/build-push-action@v7
+              env:
+                  DOCKER_BUILD_SUMMARY: "false"
+                  DOCKER_BUILD_RECORD_UPLOAD: "false"
+              with:
+                  context: ops/backup/tools
+                  push: true
+                  provenance: mode=max
+                  sbom: true
+                  tags: ${{ env.FT_TOOLS_REPOSITORY }}:${{ env.FT_VERSION }}
+
+            - name: Install cosign
+              uses: sigstore/cosign-installer@v3
+
+            - name: Sign the images (keyless) and verify the signatures
+              env:
+                  APP_DIGEST: ${{ steps.app.outputs.digest }}
+                  WEB_DIGEST: ${{ steps.web.outputs.digest }}
+                  TOOLS_DIGEST: ${{ steps.tools.outputs.digest }}
+              run: |
+                  {
+                      echo "FT_APP_REF=${FT_APP_REPOSITORY}@${APP_DIGEST}"
+                      echo "FT_WEB_REF=${FT_WEB_REPOSITORY}@${WEB_DIGEST}"
+                      echo "FT_TOOLS_REF=${FT_TOOLS_REPOSITORY}@${TOOLS_DIGEST}"
+                  } >>"$GITHUB_ENV"
+                  identity="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/tags/${FT_RELEASE_TAG}"
+                  for reference in "${FT_APP_REPOSITORY}@${APP_DIGEST}" "${FT_WEB_REPOSITORY}@${WEB_DIGEST}" "${FT_TOOLS_REPOSITORY}@${TOOLS_DIGEST}"; do
+                      cosign sign --yes "$reference"
+                      cosign verify \
+                          --certificate-identity "$identity" \
+                          --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+                          "$reference" >/dev/null
+                  done
+
+            - name: SBOMs
+              run: |
+                  docker buildx imagetools inspect "$FT_APP_REF" --format '{{ json .SBOM }}' >"sbom-app-${FT_VERSION}.json"
+                  docker buildx imagetools inspect "$FT_WEB_REF" --format '{{ json .SBOM }}' >"sbom-web-${FT_VERSION}.json"
+                  docker buildx imagetools inspect "$FT_TOOLS_REF" --format '{{ json .SBOM }}' >"sbom-backup-tools-${FT_VERSION}.json"
+
+            - name: Release notes and metadata
+              run: |
+                  arguments=(--app-ref "$FT_APP_REF" --web-ref "$FT_WEB_REF" --tools-ref "$FT_TOOLS_REF")
+                  docker compose run --rm --no-deps -T --entrypoint bash ci ops/release/ft-release notes "$FT_RELEASE_TAG" "${arguments[@]}" >release-notes.md
+                  docker compose run --rm --no-deps -T --entrypoint bash ci ops/release/ft-release meta "$FT_RELEASE_TAG" "${arguments[@]}" >release-meta.json
+                  docker compose run --rm --no-deps -T --entrypoint jq ci -e --arg version "$FT_VERSION" '.version == $version and (.images.app | startswith("ghcr.io/"))' <release-meta.json >/dev/null
+
+            - name: GitHub Release
+              uses: softprops/action-gh-release@v3
+              with:
+                  tag_name: ${{ github.ref_name }}
+                  name: FountainTrade ${{ env.FT_VERSION }}
+                  body_path: release-notes.md
+                  prerelease: ${{ contains(github.ref_name, '-') }}
+                  fail_on_unmatched_files: true
+                  files: |
+                      release-meta.json
+                      sbom-app-${{ env.FT_VERSION }}.json
+                      sbom-web-${{ env.FT_VERSION }}.json
+                      sbom-backup-tools-${{ env.FT_VERSION }}.json
+
+            - name: Clean up
+              if: always() && runner.environment == 'self-hosted'
+              run: |
+                  docker compose --profile ci down --volumes --remove-orphans
+                  docker image rm --force "$APP_IMAGE" || true
