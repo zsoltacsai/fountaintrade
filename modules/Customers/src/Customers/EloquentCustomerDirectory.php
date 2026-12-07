@@ -4,15 +4,35 @@ declare(strict_types=1);
 
 namespace FountainTrade\Customers\Customers;
 
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessKind;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Customers\Contracts\CustomerData;
 use FountainTrade\Customers\Contracts\CustomerDirectory;
 use FountainTrade\Customers\Models\Customer;
 
 final readonly class EloquentCustomerDirectory implements CustomerDirectory
 {
+    public function __construct(private PersonalDataAccessLog $accessLog) {}
+
     public function find(int|string $id): ?CustomerData
     {
-        return Customer::query()->find($id)?->toData();
+        $customer = Customer::query()->find($id);
+
+        if (! $customer instanceof Customer) {
+            return null;
+        }
+
+        $this->accessLog->record(new PersonalDataAccess(
+            kind: PersonalDataAccessKind::Viewed,
+            subjectType: 'customers_customer',
+            subjectId: $customer->id,
+            count: 1,
+            purpose: 'customer_lookup',
+            fields: ['identity', 'contact', 'address', 'tax_id'],
+        ));
+
+        return $customer->toData();
     }
 
     public function search(string $term, int $limit = 20): array
@@ -40,6 +60,18 @@ final readonly class EloquentCustomerDirectory implements CustomerDirectory
             ->map(static fn (Customer $customer): CustomerData => $customer->toData())
             ->values()
             ->all();
+
+        if ($customers !== []) {
+            $this->accessLog->record(new PersonalDataAccess(
+                kind: PersonalDataAccessKind::Listed,
+                subjectType: 'customers_customer',
+                subjectId: null,
+                count: count($customers),
+                purpose: 'customer_lookup',
+                fields: ['identity', 'contact', 'address', 'tax_id'],
+                filtered: true,
+            ));
+        }
 
         return $customers;
     }

@@ -11,6 +11,9 @@ use FountainTrade\Core\Authorization\TenantRoleManager;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessKind;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Core\Http\Concerns\ChoosesResponseFormat;
 use FountainTrade\Core\Http\Requests\TransferOwnershipRequest;
 use FountainTrade\Core\Http\Requests\UpdateMemberRoleRequest;
@@ -30,6 +33,7 @@ final readonly class TenantMemberController
         private TenantRoleManager $roles,
         private TenantPermissions $permissions,
         private FeatureFlags $features,
+        private PersonalDataAccessLog $accessLog,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -37,6 +41,15 @@ final readonly class TenantMemberController
         Gate::authorize('core.members.view');
 
         $members = $this->roles->members();
+
+        $this->accessLog->record(new PersonalDataAccess(
+            kind: PersonalDataAccessKind::Listed,
+            subjectType: 'core_member',
+            subjectId: null,
+            count: count($members),
+            purpose: 'member_management',
+            fields: ['identity', 'contact'],
+        ));
 
         if ($this->wantsJson($request)) {
             return response()->json(['members' => $members]);

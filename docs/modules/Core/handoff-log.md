@@ -14,6 +14,10 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 - Nincs kipróbálva: a takarítások éles adatmennyiségen; a jogalapok és időtartamok jogi jóváhagyása.
 - Következő: S4 (a #120 után), S7.
 
+### 2026-12-07, Claude, S5 QA-javítás (`feat/data-protection-access-audit`)
+- A deduplikációs kulcs a `TenantContext` bérlőjét használja; privát API PDF naplózása; az `ft:audit:prune` kiírja a hozzáférési határt is. Részletek: [`docs/handoff-log.md`](../../handoff-log.md). Kipróbálva: `PersonalDataAccessLogTest`, `PrivateApiPdfTest`, `AuditRetentionTest`.
+### 2026-12-07, Claude, Személyes adat hozzáférési napló (7a. S5, `feat/data-protection-access-audit`)
+- Lásd: [`docs/handoff-log.md`](../../handoff-log.md) (7a. S5), [`docs/audit.md`](../../audit.md). Kipróbálva: a modul tesztjei. Nincs kipróbálva: teljes PHPStan/phpat helyben.
 ### 2026-12-07, Claude, Adatvédelmi alapok S3: QA-javítások a #120-hoz (`feat/data-protection-consent-state`)
 - A #120 QA-ja három észrevételt hozott; mindhárom javítva:
 - (1) KÖZEPES: `Sec-GPC: 1` esetén az elemzés és a marketing is tiltott (`CookieConsentState::decision`, `ConsentController::store`), a napló és a süti is ezt rögzíti; tesztek: `ConsentStateTest`, `tests/Feature/ConsentTest.php`.
