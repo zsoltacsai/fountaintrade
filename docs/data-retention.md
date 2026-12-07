@@ -1,0 +1,45 @@
+# Adatmegőrzési nyilvántartás (7a. S6, D3)
+
+A nyilvántartás minden személyes adatot tartalmazó adatkörhöz megmondja, meddig őrizzük, milyen jogalapon, mi történik utána (törlés vagy anonimizálás), van-e számviteli kivétel, és melyik parancs vagy mechanizmus kényszeríti ki. A szövegek és az időtartamok **tervezetek** a jogi jóváhagyásig; a számviteli idők közül csak a magyar (8 év, Sztv. 169. §) ellenőrzött (`docs/data-protection.md`, S2).
+
+## Hol van
+
+- Szabályok: `modules/Core/config/retention.php` (`core_retention.rules`); minden szabály egy `Contracts\Privacy\RetentionRule` (azonosító, modul, adatkör, időtartam fajtája, nap, jogalap, művelet, számviteli kivétel, kikényszerítő parancs, megjegyzés).
+- Bővítés: a modulok saját szabályt a `Contracts\Privacy\RetentionRuleSource` szerződéssel és a `RetentionRuleSource::TAG` (`core.privacy.retention-rules`) container-címkével adhatnak (mint az `ImportTarget`); ugyanazzal az azonosítóval két szabály nem lehet (`LogicException`).
+- Lekérdezés: `Contracts\Privacy\RetentionPolicy` (`rules()`, `rule($id)`, `earliestDeletion($ruleId, $recordedAt, $countryCode)`, `mayDelete(...)`). A számviteli szabályok időtartama az S2 jogrendszer-profiljából jön (országkód szerint); az S7 és az S8 ezt hívja, mielőtt töröl vagy anonimizál.
+- Jelentés: `docker compose exec app php artisan ft:retention:report [--country=HU] [--json] [--strict]`. A `--strict` hibával tér vissza, ha egy időalapú szabálynak nincs működő takarítása.
+
+## Időtartam-fajták és állapotok
+
+| Fajta | Jelentés | Állapot a jelentésben |
+|---|---|---|
+| `days` | rögzített nap, a konfigurációból (az érték 0: a takarítás ki van kapcsolva) | `enforced`, ha a megadott parancs létezik; `missing command`, ha nem; `gap`, ha nincs parancs |
+| `accounting` | a számviteli megőrzési idő az ország szerint | `retained (accounting)`: **automatikus törlés nincs** |
+| `account_lifetime` | amíg a fiók/bérlő fennáll; kérelemre vagy a bérlő törlésekor töröljük/anonimizáljuk | `on request` (S7, S8) |
+| `framework` | a keretrendszer lejáratja (munkamenet, jelszó-visszaállító token) | `framework` |
+
+## A szabályok (a konfiguráció a mérvadó)
+
+| Szabály | Idő | Jogalap | Művelet | Kikényszerítés |
+|---|---|---|---|---|
+| `core.audit_logs` | 365 nap | jogos érdek | törlés | `ft:audit:prune` |
+| `core.consent_logs` | 730 nap | jogi kötelezettség (elszámoltathatóság) | törlés | `ft:consent:prune` |
+| `core.notifications` | olvasott 90 nap, olvasatlan 365 nap | jogos érdek | törlés | `ft:notifications:prune` (új) |
+| `core.invitations` | lejárat vagy elfogadás után 30 nap | jogos érdek | törlés | `ft:invitations:prune` (új) |
+| `core.users`, `core.tenants` | amíg a fiók fennáll | szerződés | törlés / anonimizálás | kérelemre (S7, S8) |
+| `core.sessions`, `core.password_resets` | keretrendszer | szerződés | törlés | `framework` |
+| `core.failed_jobs` | 14 nap | jogos érdek | törlés | `queue:prune-failed` (ütemezve) |
+| `import.files` | 7 nap (a főkönyv 90) | szerződés | törlés | `ft:import:prune` |
+| `customers.customers` | amíg a bérlő fennáll | jogos érdek | anonimizálás | kérelemre (S7); a számlán a pillanatkép marad |
+| `invoicing.invoices` | számviteli idő | jogi kötelezettség | törlés a határidő után | nincs automatikus törlés |
+| `invoicing.api_calls` | 180 nap | jogos érdek | törlés | `ft:private-api:prune-calls` |
+| `pos.sales`, `cash.records`, `purchasing.receipts`, `inventory.movements`, `receipt_data.submissions`, `billing.subscriptions` | számviteli idő | jogi kötelezettség | törlés a határidő után | nincs automatikus törlés |
+| `purchasing.suppliers` | amíg a bérlő fennáll | jogos érdek | anonimizálás | kérelemre (S7) |
+| `billing.trial_claims` | 24 hónap | jogos érdek | törlés | **nincs takarítás (rés)** |
+
+## Nyitott pontok
+
+- **Billing:** a `billing.claim_retention_months` beállítás létezik, de nincs, ami a lejárt próba-igényléseket (`billing_trial_claims`) törölné. A jelentés ezt `gap`-ként listázza; a takarítás a Billing modul feladata (szerződés-igény a Billing `AGENTS.md`-be nem került, a jelentés és ez a lista jelzi).
+- **Lejárt export:** a bérlői export (S8) és a hozzáférési kérelem exportja (S7) még nincs; a saját lejárati szabályukat és takarításukat az adott szelet adja hozzá a `RetentionRuleSource` címkén át.
+- **Hozzáférési napló (S5):** az `privacy.access.*` bejegyzések külön megőrzési ablaka az S5 (`feat/data-protection-access-audit`) beolvadása után kerül a nyilvántartásba (`core.audit_access_logs`).
+- **Jogi jóváhagyás:** a jogalapok, az időtartamok (különösen a nem magyar számviteli idők, az olvasatlan értesítés, a hibás sorfeladat és a hozzájárulási napló ideje) jogászi és könyvelői jóváhagyásra várnak.
