@@ -93,7 +93,7 @@ Az install ugyanez mentés, verzió-összevetés és kritikus-sor ellenőrzés n
 
 ### A deploy-napló (`/var/lib/fountaintrade/deploy.log`)
 
-Soronként egy JSON-objektum, csak hozzáfűzés. Mezők: `ts` (UTC), `deploy_id`, `command`, `step`, `status` (`started`, `ok`, `failed`, `refused`, `warning`, `manifest_incomplete`, illetve a `result` sorban az eredmény), `duration_ms` (a lépés vagy a futás ideje), `color` (a célszín), `from_version`, `to_version`, `message` (legfeljebb 500 karakter; titok nem kerül bele, a mentési horog kimenetéből csak az utolsó sor).
+Soronként egy JSON-objektum, csak hozzáfűzés. A fájl 0640 módú (a `request` sorok `message` mezője a kérő e-mail-címét is tartalmazza, ezért nem világosan olvasható). Mezők: `ts` (UTC), `deploy_id`, `command`, `step`, `status` (`started`, `ok`, `failed`, `refused`, `warning`, `manifest_incomplete`, illetve a `result` sorban az eredmény), `duration_ms` (a lépés vagy a futás ideje), `color` (a célszín), `from_version`, `to_version`, `message` (legfeljebb 500 karakter; titok nem kerül bele, a mentési horog kimenetéből csak az utolsó sor).
 
 ```json
 {"ts":"2026-11-28T12:00:41Z","deploy_id":"20261128T115930Z-1a2b3c4d","command":"deploy","step":"observe","status":"failed","duration_ms":6120,"color":"green","from_version":"2.0.2","to_version":"2.0.4","message":"ready failed 2 times in a row through the edge (check 3)"}
@@ -116,12 +116,13 @@ Előfeltétel a gazdagépen: Docker Engine és compose plugin, bash 5, a tár `c
 
 A kilépési kód és a napló `result` sora a riasztás alapja (a 26. pont 9. intézkedése); az értesítés bekötése még nincs kész.
 
-## 4. GHCR és cosign: mi kell a kiadási workflow-hoz (nem része ennek a tételnek)
+## 4. GHCR és cosign: a kiadási workflow
 
-- Tag (`v2.1.0`) után, csak zöld `CI Gate` mellett: `docker build --target prod` és `--target web` a `FT_VERSION` és a `FT_MIN_UPGRADE_FROM` build-argumentummal, push a `ghcr.io/<owner>/fountaintrade-app` és `-web` repositoryba (`permissions: packages: write`, a `GITHUB_TOKEN`-nel; külön titok nem kell).
-- Kulcs nélküli cosign-aláírás (`permissions: id-token: write`, `cosign sign --yes <repo>@<digest>`), SBOM (pl. `syft` vagy `docker buildx --sbom`), és a GitHub Release a modulonkénti jegyzettel és a migrációk listájával.
-- A VPS-en: `FT_COSIGN_VERIFY=1`, `FT_COSIGN_ARGS` a workflow identitásával (minta a `deploy.env.example`-ben), cosign telepítve.
-- A `min-upgrade-from` értéke a kiadás döntése (kötelező közbenső verzió); a forrása egy tárbeli fájl vagy a workflow bemenete lesz.
+A `.github/workflows/release.yml` (`v*.*.*` címkére, csak a `main`-en lévő, zöld `CI Gate`-es commitból) elkészült; leírása, a `release.json` és a kiadási ellenőrzőlista: [`release-process.md`](release-process.md). Ami a telepítőt érinti:
+
+- Az image-ek: `ghcr.io/<owner>/fountaintrade-app:X.Y.Z` és `-web:X.Y.Z` (plusz `-backup-tools:X.Y.Z`), a címkéken az `org.opencontainers.image.version`, `io.fountaintrade.min-upgrade-from` és `io.fountaintrade.requires-maintenance`; az app image-ben `FT_VERSION` és `FT_REVISION` környezeti változó.
+- A VPS-en: `FT_COSIGN_VERIFY=1`, `FT_COSIGN_ARGS` a workflow identitásával (minta a `deploy.env.example`-ben), cosign telepítve; privát tárnál `docker login ghcr.io` olvasási tokennel.
+- A `min-upgrade-from` a `release.json`-ból jön (a kiadás döntése); a Release mellékletében a `release-meta.json` gépi leírása van.
 
 ## 5. Bizonyítás a szimulált környezetben
 
@@ -279,3 +280,91 @@ Absztrakt sorfeladat: `table()`, `pending()` (még át nem másolt sorok), `copy
 - Worktree-ben a konténer nem látja a git-történetet; ott `bash scripts/ci-compat.sh` (a gazdagépen bontja ki a bázist). A `docker compose run --rm ci` ilyenkor kiírja, hogy a próba kimaradt.
 - A szándékosan rossz példa (contract-migráció, amely a még használt `users.name`-et dobja): a contract utáni sémán a bázis 197 tesztjéből 46 elbukott, a job piros (helyben és a GitHubon, lásd az átadási naplót).
 - Statikus ellenőrzés (`tests/Feature/Deploy/MigrationPlacementTest`, a `tests` jobban): a rendes mappákban nincs destruktív utasítás (a fenti osztályozóval) és nincs `#[UnusedSince]`; a contract mappában minden fájl jelölt, elemezhető, és egy elemet töröl idempotensen.
+
+## 8. Az ügynök üzemmódja: aláírt kérések, kiadás-ellenőrzés, karbantartási mód, állapot (R2)
+
+A terv 10. pontja szerint az alkalmazás-konténer nem kap Docker-socketet: a „telepítsd a vX.Y.Z-t” kérést a gazdagépen futó ügynök fogadja. Az ügynök ugyanaz a `ft-deploy`, `agent` paranccsal (`ops/deploy/systemd/ft-deploy-agent.service`); a függőségei a bashon kívül `jq`, `openssl` (3.0 vagy újabb) és `curl`.
+
+### Parancsok
+
+```
+ft-deploy agent [--once]       a kérések fogadása és a kiadás-ellenőrzés ciklusa (--once: egy kör, tesztekhez)
+ft-deploy check                a közzétett kiadások listája és telepíthetősége (status/available.json)
+ft-deploy maintenance on|off   a karbantartási oldal kézi be- és kikapcsolása (az /health/* és az /_edge/* elérhető marad)
+```
+
+### A kérés-postaláda (`FT_STATE_DIR/requests/`)
+
+| Mappa | Ki írja | Tartalom |
+|---|---|---|
+| `inbox/` (0770, `FT_REQUEST_OWNER`, alapból 33:33 = `www-data`) | az alkalmazás (az admin „Frissítések” oldal, R3) | `<id>.json` és `<id>.sig` |
+| `processed/`, `seen/` (0700) | az ügynök | a feldolgozott kérés másolata; a már felhasznált azonosítók |
+| `../status/requests/<id>.json` (0644) | az ügynök | a kérés eredménye az alkalmazásnak |
+
+- **Kérés** (`<id>.json`, legfeljebb 4096 bájt): `{"v":1,"id":"…","action":"check|deploy|rollback","version":"X.Y.Z","requested_by":"…","issued_at":"UTC","expires_at":"UTC"}`; a `version` `deploy`-nál kötelező, `rollback`-nél elhagyható, `check`-nél tilos. Az `id` 8–64 karakter (`A–Z a–z 0–9 -`), egyezik a fájlnévvel.
+- **Aláírás** (`<id>.sig`): a `.json` fájl pontos bájtjainak Ed25519 aláírása, base64-ben. Az alkalmazás a titkos kulcsot csak a saját környezetében tartja; a gazdagépen csak a nyilvános kulcs van (`FT_REQUEST_PUBLIC_KEY`, PEM). Az alkalmazás előbb a `.sig`-et, utána a `.json`-t írja (átnevezéssel), így a `.json` megjelenése jelzi, hogy a kérés kész.
+- **Ellenőrzések** (mind elbukhat „rejected” eredménnyel, semmit nem hajt végre): a fájlok kis, szabályos fájlok (szimbolikus link nem); az aláírás érvényes; a mezők pontosan a fentiek; az `action` az engedélyezett három közül való; a verzió szemantikus; az érvényesség 1–`FT_REQUEST_MAX_AGE` (600) másodperc, még nem járt le, és legfeljebb `FT_REQUEST_CLOCK_SKEW` (60) másodperccel van a jövőben; az `id` még nem szerepelt (nincs újrajátszás). A kérés a **feldolgozás előtt** átkerül az ügynök privát mappájába, így az alkalmazás már nem cserélheti ki.
+- **Mit nem tud a kérés:** parancsot, útvonalat, image-hivatkozást nem hordoz. A `deploy` kérés ugyanazt az előellenőrzést futtatja, mint a kézi `ft-deploy deploy` (cosign, verzió, `min-upgrade-from`, szabad hely, kritikus sorfeladatok, mentés), tehát egy feltört alkalmazás sem tud mást kérni, mint egy aláírt, újabb, még telepíthető kiadás telepítését.
+- **Adatvédelem:** a kérés `requested_by` mezője a kérő admin e-mail-címe; a `processed/` (0700) és a `deploy.log` (0640) mellett az eredményfájl (`status/requests/<id>.json`, 0644) is tartalmazza, mert az alkalmazásnak olvasnia kell. Ez szándékos: az eredményfájlt csak a gazdagép és az alkalmazás konténere olvassa, nyilvánosan nem szolgáljuk ki.
+- **Eredmény:** `status` (`done` vagy `rejected`), `outcome` (`success`, `rolled_back`, `refused`, `failed`, `rollback_failed`, `busy`, `rejected`), `exit_code`, `reason`, `deploy_id`; az utolsó 100 marad.
+- A kérés-ellenőrzés a `deploy.log`-ban `request` lépésként is megjelenik (`accepted`, `rejected`).
+
+### Kiadás-ellenőrzés (`check`)
+
+A GitHub Releases API-t olvassa (`FT_GITHUB_REPOSITORY` vagy `FT_RELEASES_URL`; privát tárnál `FT_GITHUB_TOKEN_FILE`, a token csak fejlécként megy ki, parancssorban és naplóban nem jelenik meg). Minden nem piszkozat kiadásnál a `release-meta.json` mellékletet olvassa (`docs/release-process.md` 7. pont), és csak az aktívnál újabb verziókat veszi fel az `available.json`-ba (legújabb elöl): `installable` és `reason` (előkiadás; a telepített verzió régebbi a `min_upgrade_from`-nál, tehát előbb a közbenső kiadás kell; nincs telepítve), `requires_maintenance`, a változott modulok, a migrációk száma, a jegyzet hivatkozása. Hiba esetén az előző lista marad és az `error` mező kitöltődik; a forrás-URL-be írt hitelesítő adat (`user:token@`) a `source` és az `error` mezőben `***`-ra cserélődik. A hibás típusú metaadatú kiadást (`modules`, `migrations`) kihagyja. Az ügynök `FT_CHECK_INTERVAL` másodpercenként (alapból óránként) ellenőriz; 0 kikapcsolja.
+
+### Karbantartási mód
+
+- Csak akkor, ha az image `io.fountaintrade.requires-maintenance=true` címkéjű (a `release.json` döntése). Menete: `maintenance_on` (az edge a 503 oldalt adja, `Retry-After: 120`; az `/api/v1` szinkron-kérések is 503-at kapnak, a kassza a sorában tartja őket), `start`, `migrate`, … `observe`, `stop_old`, `maintenance_off`.
+- **Hiba a migráció előtt:** visszalépés és a karbantartás kikapcsolása. **Hiba a migráció indítása után:** a visszalépés az edge-et visszaállítja, de **a karbantartási oldal bekapcsolva marad**, az eredmény `rollback_failed` (5), mert a régi kód az új sémán nem biztonságosan fut: mentésből visszaállítás (`docs/backup.md`) vagy javítás előre, majd `ft-deploy maintenance off`.
+- A kapcsoló az edge `maintenance-on.map` fájlja (`FT_STATE_DIR/edge`); a `ft-deploy status` és a `status/current.json` mutatja. Az edge `nginx.conf` változása host-oldali fájlcsere és `nginx -s reload` (a telepítő csak image-eket cserél).
+
+### Állapot-export (`FT_STATE_DIR/status/`, 0755, csak olvasásra az alkalmazásnak)
+
+| Fájl | Tartalom |
+|---|---|
+| `current.json` | telepítve-e, fut-e, aktív és inaktív szín és verzió, visszalépési határ, contract állapot, karbantartás, utolsó eredmény |
+| `history.json` | az utolsó 50 telepítési eredmény, legújabb elöl |
+| `available.json` | a `check` eredménye |
+| `notice.json` | a tervezett frissítés közleménye (a telepítés előtt kerül ki, a végén törlődik; az állapotoldal és az admin felület mutatja: terv 26. pont 4.) |
+| `agent.json` | az ügynök szívverése (`heartbeat_at`), a monitor ezt figyeli (R5) |
+| `requests/<id>.json` | a kérések eredménye |
+
+Titok, jelszó, token nincs bennük (teszt: `status.bats`).
+
+### Értesítés sikertelen telepítésnél
+
+`FT_NOTIFY_COMMAND` (bash-parancs) fut minden nem sikeres eredménynél (`FT_NOTIFY_ON=all`: sikernél is), a környezetében `FT_NOTIFY_EVENT=deploy.result`, `FT_NOTIFY_STATUS`, `FT_NOTIFY_MESSAGE`, `FT_NOTIFY_DEPLOY_ID`, `FT_NOTIFY_COMMAND_NAME`, `FT_NOTIFY_FROM_VERSION`, `FT_NOTIFY_TO_VERSION`; legfeljebb 30 másodpercig. A hibája csak `notify warning` naplósor, a kilépési kód nem változik. A konkrét küldő (webhook, e-mail) a monitorozás szelet (R5) része; az admin felület értesítése az R3-é.
+
+### Mi van kipróbálva és mi nincs (R2)
+
+- Kipróbálva: bats (`requests.bats`, `check.bats`, `maintenance.bats`, `status.bats`; az aláírás php/libsodium-mal készül, az ellenőrzés a gazdagép `openssl pkeyutl`-jával: a két oldal együttműködése így tesztelt); a karbantartási oldal egy valódi `nginx:1.30.8-alpine` edge-en (503, `Retry-After`, a kérés a `/health/*` és `/_edge/*` útvonalra átmegy, kikapcsolás után visszaáll).
+- **Nincs kipróbálva:** valódi GitHub API és token (a `curl` a tesztekben stub), a systemd-egység valódi gépen, az `agent` hosszú futása (memória, naplóforgatás), a kérés-postaláda jogosultságai az alkalmazás-konténerrel (R3 köti be), a karbantartási oldal valódi felhasználói forgalom alatt (a kassza-PWA 503-kezelése), a `rollback_failed` karbantartás-ág valódi sémaváltozással.
+
+## 9. Az admin felület: egy kattintásos frissítés (R3)
+
+Az `/admin/updates` oldal (platform admin, 2FA) az ügynök állapot-exportját olvassa, és a kéréseit aláírva a postaládába teszi; az alkalmazás **nem fér hozzá** a Dockerhez, a hoszthoz vagy a telepítőhöz.
+
+### Kulcspár
+
+1. `docker compose run --rm --no-deps app php artisan ft:updates:keygen --public-key-file=/tmp/update-request.pub` (a titkos kulcs egyszer jelenik meg, `UPDATE_REQUEST_SIGNING_KEY=…` alakban).
+2. A titkos kulcs a produkciós `.env`-be kerül (`UPDATE_REQUEST_SIGNING_KEY`), a tárba, naplóba nem. A publikus PEM a hoszton `/etc/fountaintrade/update-request.pub` (`FT_REQUEST_PUBLIC_KEY`), 0644. Kulcscsere: új pár, a PEM cseréje, az `.env` frissítése, az app újraindítása; a régi kulccsal aláírt kérés a következő ellenőrzéskor elutasul.
+3. A `compose.prod.yaml` az app és az ütemező szolgáltatásokba köti: `FT_STATE_DIR/status` (csak olvasható) és `FT_STATE_DIR/requests/inbox` (írható; az `ft-deploy install` és az `agent` hozza létre, 0770, tulajdonos `FT_REQUEST_OWNER`, alapból 33:33 = www-data).
+
+### Műveletek és védelem
+
+| Művelet | Útvonal | Védelem |
+|---|---|---|
+| Ellenőrzés most | `POST /admin/updates/check` | platform admin + 2FA, `throttle:6,1`; csak üres várakozási sor mellett |
+| Telepítés | `POST /admin/updates/install` | + a jelenlegi jelszó; csak az `available.json`-ban szereplő, `installable` verzió |
+| Visszagörgetés | `POST /admin/updates/rollback` | + a jelenlegi jelszó; csak ha van inaktív szín |
+
+- Minden kérés Ed25519-tel aláírt, 300 másodperces érvényességű, egyszer használható azonosítóval (az ügynök a lejárt, ismétlődő, hibás aláírású kérést elutasítja, `docs/deploy.md` 8. pont). Egyszerre egy kérés lehet folyamatban: a foglaltság-ellenőrzés és a függő kérés rögzítése a gyorsítótár `updates.submit` zárja alatt fut (két egyidejű kattintásból csak egy jut át; a másik `busy`). A `updates.pending` kulcs a kérés eredményéig él, legfeljebb `UPDATE_PENDING_TTL` (3600) másodpercig, hogy egy hosszú telepítés eredménye is megjelenhessen; az ügynök által soha meg nem válaszolt kérés `UPDATE_REQUEST_TTL` + 60 másodperc után már nem tart foglaltnak (a futó telepítést a `current.json` `running` jelzője továbbra is foglaltnak mutatja). A kérés fájlpárjából (`.sig`, `.json`) a `.json` írási hibájakor a `.sig` is törlődik.
+- Az elutasított kérés (hibás jelszó vagy mező: `platform.update.{deploy,rollback}_rejected`) és a megtagadott kérés (`platform.update.{check,deploy,rollback}_refused`) is audit-bejegyzést kap, `reason` kóddal és érték nélkül (jelszó, verzió nem kerül bele). Minden kérés audit-bejegyzést kap: `platform.update.{check,deploy,rollback}_requested` (a kérő, a verzió, az IP); az eredmény az ügynök naplójában és a `status/requests/<id>.json` fájlban van.
+- Az oldal a folyamatban lévő frissítés alatt négy másodpercenként frissül; a tervezett frissítés közleménye (`notice.json`) is itt jelenik meg.
+- `ft:updates:sync` (10 percenként az ütemezőből): e-mailt küld a `PLATFORM_ADMINS` címekre az új telepíthető kiadásról és a sikertelen, visszagörgetett frissítésről, mindegyikről egyszer (`updates.notified.*` kulcsok a gyorsítótárban).
+
+### Mi van kipróbálva és mi nincs (R3)
+
+- Kipróbálva (PHPUnit): hozzáférés (nem admin 403), az oldal állapotfájlok nélkül és ezekkel, a szívverés lejárata, az aláírt kérés felépítése és az **`openssl pkeyutl -rawin` ellenőrzés** a PHP-val aláírt kérésen, a jelszó-megerősítés, ismeretlen és nem telepíthető verzió elutasítása, offline ügynök és folyamatban lévő frissítés, a függő kérés feloldása, hiányzó kulcs, audit-bejegyzés, a kulcsgenerálás, az értesítések egyszeri küldése.
+- **Nincs kipróbálva:** a postaláda jogosultságai valódi konténerrel és hoszt-felhasználóval (az `ft-deploy` ellenőrzi a hoszton), egy valódi e-mail kiküldése, a Vue oldal böngészőben (csak típus- és build-ellenőrzés fut), a frissítés végigfutása az admin felületről valódi hoszton.

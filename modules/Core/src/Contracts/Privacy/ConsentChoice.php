@@ -14,6 +14,7 @@ final readonly class ConsentChoice
         public string $policyVersion,
         public string $source = 'banner',
         public ?string $visitorId = null,
+        public bool $globalPrivacyControl = false,
     ) {}
 
     public function allows(ConsentCategory $category): bool

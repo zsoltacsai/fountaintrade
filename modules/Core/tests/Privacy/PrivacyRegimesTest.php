@@ -97,6 +97,24 @@ final class PrivacyRegimesTest extends TestCase
         $this->assertSame('us', $regime->dpaAnnex);
     }
 
+    public function test_a_non_eu_country_without_a_profile_does_not_point_to_the_european_authority_list(): void
+    {
+        $regime = $this->regimes()->forCountry('BR');
+
+        $this->assertSame(PrivacyRegimeKey::Other, $regime->key);
+        $this->assertStringNotContainsString('edpb.europa.eu', $regime->authorityUrl);
+    }
+
+    public function test_the_newer_us_state_laws_are_present_and_marked_as_drafts(): void
+    {
+        $verified = $this->regimes()->forCountry('US', 'CA');
+        $draft = $this->regimes()->forCountry('US', 'NJ');
+
+        $this->assertTrue($verified->stateLawVerified);
+        $this->assertSame('NJDPA', $draft->stateLaw);
+        $this->assertFalse($draft->stateLawVerified);
+    }
+
     public function test_an_unknown_or_malformed_us_state_has_no_state_law(): void
     {
         $this->assertNull($this->regimes()->forCountry('US', 'ZZ')->stateLaw);

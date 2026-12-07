@@ -322,3 +322,26 @@ load helpers
     run ft unknown
     [ "$status" -eq 2 ]
 }
+
+@test "an interrupted run clears a stale maintenance notice" {
+    installed_at 2.0.1
+    mkdir -p "$FT_STATE_DIR/status"
+    printf '{"kind":"update"}' >"$FT_STATE_DIR/status/notice.json"
+    printf 'DEPLOY_ID=old\nCOMMAND=deploy\nTARGET_COLOR=green\n' >"$FT_STATE_DIR/inflight.env"
+    sed -i 's/web-blue/web-green/' "$FT_STATE_DIR/edge/active.conf"
+
+    run ft deploy 2.0.2
+
+    [ "$status" -eq 0 ]
+    [ ! -f "$FT_STATE_DIR/status/notice.json" ]
+}
+
+@test "the deploy log is created readable by the owner and group only" {
+    installed_at 2.0.1
+    rm -f "$FT_STATE_DIR/deploy.log"
+
+    run ft deploy 2.0.2
+
+    [ "$status" -eq 0 ]
+    [ "$(stat -c %a "$FT_STATE_DIR/deploy.log")" = 640 ]
+}
