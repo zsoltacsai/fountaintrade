@@ -7,6 +7,7 @@ namespace FountainTrade\ReceiptData\Services;
 use DateTimeImmutable;
 use DateTimeZone;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserCredentials;
+use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 use XMLWriter;
@@ -18,7 +19,7 @@ final readonly class NavReceiptAuthToken
         return $this->authenticate($credentials) !== null;
     }
 
-    public function authenticate(NavTechnicalUserCredentials $credentials): ?NavReceiptAccessToken
+    public function authenticate(NavTechnicalUserCredentials $credentials, NavEnvironment $environment = NavEnvironment::Sandbox): ?NavReceiptAccessToken
     {
         $taxpayerId = NavTaxpayerId::fromCredentials($credentials);
 
@@ -32,7 +33,7 @@ final readonly class NavReceiptAuthToken
             $response = Http::accept('application/xml')
                 ->withBody($this->requestXml($credentials, $taxpayerId, $requestId, $timestamp), 'application/xml')
                 ->timeout(15)
-                ->post(NavReceiptEndpoint::url('auth/token'));
+                ->post(NavReceiptEndpoint::url('auth/token', $environment));
 
             if (! $response->successful()) {
                 return null;

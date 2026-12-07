@@ -21,6 +21,9 @@ const props = defineProps<{
         totalNetFormatted: string;
         totalVatFormatted: string;
         totalGrossFormatted: string;
+        totalRoundingMinor: number;
+        totalRoundingFormatted: string;
+        totalSettledFormatted: string;
         vatCategories: {
             vat_rate_basis_points: number;
             vat_rate_code: string | null;
@@ -523,6 +526,18 @@ const loadPreview = (): void => {
                     <dd>
                         {{ preview ? preview.totalGrossFormatted : '—' }}
                     </dd>
+                </div>
+                <div v-if="preview?.totalRoundingMinor">
+                    <dt class="text-muted-foreground">
+                        {{ t('receipt-data::receipt.cash_rounding') }}
+                    </dt>
+                    <dd>{{ preview.totalRoundingFormatted }}</dd>
+                </div>
+                <div v-if="preview?.totalRoundingMinor">
+                    <dt class="text-muted-foreground">
+                        {{ t('receipt-data::receipt.settled_total') }}
+                    </dt>
+                    <dd>{{ preview.totalSettledFormatted }}</dd>
                 </div>
             </dl>
             <p v-if="!preview" class="text-sm text-muted-foreground">

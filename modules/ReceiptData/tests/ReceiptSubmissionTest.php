@@ -7,18 +7,24 @@ namespace FountainTrade\ReceiptData\Tests;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
+use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
+use FountainTrade\ReceiptData\Console\CheckReceiptDeadlinesCommand;
 use FountainTrade\ReceiptData\Console\ProcessDueReceiptSubmissionsCommand;
+use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataSubmissions;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionBlocked;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionStatus;
 use FountainTrade\ReceiptData\Jobs\SubmitReceiptData;
 use FountainTrade\ReceiptData\Models\ReceiptSubmission;
 use FountainTrade\ReceiptData\Services\BudapestCalendarDay;
+use FountainTrade\ReceiptData\Services\BuildReceiptDataPreview;
 use FountainTrade\ReceiptData\Services\BuildReceiptDataReport;
+use FountainTrade\ReceiptData\Services\NavReceiptEndpoint;
 use FountainTrade\ReceiptData\Services\NavVatCategoryMappings;
+use FountainTrade\ReceiptData\Services\ReceiptDataCredentials;
 use FountainTrade\ReceiptData\Services\ReceiptSubmissionRunner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -27,6 +33,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\PendingCommand;
 use Illuminate\Testing\TestResponse;
+use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Concerns\InteractsWithTenants;
 use Tests\Concerns\SeedsCoreVatReferenceData;
@@ -61,18 +68,290 @@ final class ReceiptSubmissionTest extends TestCase
         $this->saveCredentials();
     }
 
-    public function test_the_report_uses_the_issued_document_gross_and_never_the_cash_rounded_payment(): void
+    public function test_a_cash_sale_is_reported_with_the_cash_rounded_amount_that_was_actually_paid(): void
     {
         $this->sellOn(self::DAY, [['1003', 'standard']], 'cash', '2000')->assertJsonPath('sale.gross_total', 1274);
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
 
         $report = $this->reports()->forDate($this->day());
+        $preview = $this->app->make(BuildReceiptDataPreview::class)->forDate($this->day());
 
-        $this->assertSame(1274, $report->totalMinor);
-        $this->assertSame([['vat' => 'A', 'sale_minor' => 1274, 'modifying_minor' => 0]], $report->categories);
+        $this->assertSame(1275, $report->totalMinor);
+        $this->assertSame([['vat' => 'A', 'sale_minor' => 1275, 'modifying_minor' => 0]], $report->categories);
         $this->assertSame('FT-000001', $report->serialNumber);
         $this->assertSame(1, $report->saleDocumentCount);
         $this->assertSame(0, $report->modifyingDocumentCount);
+        $this->assertSame(1274, $preview->totalGrossMinor);
+        $this->assertSame(1, $preview->totalRoundingMinor);
+        $this->assertSame(1275, $preview->totalSettledMinor);
+        $this->assertSame(1, $preview->vatCategories[0]['sale_rounding_minor']);
+        $this->assertSame(1275, $preview->vatCategories[0]['sale_settled_minor']);
+        $this->assertSame(1274, $preview->vatCategories[0]['sale_gross_minor']);
+        $this->assertSame(1274, $preview->vatCategories[0]['sale_net_minor'] + $preview->vatCategories[0]['sale_vat_minor']);
+    }
+
+    public function test_a_card_sale_is_reported_with_the_exact_gross_without_rounding(): void
+    {
+        $this->sellOn(self::DAY, [['1003', 'standard']], 'card')->assertJsonPath('sale.gross_total', 1274);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+
+        $report = $this->reports()->forDate($this->day());
+        $preview = $this->app->make(BuildReceiptDataPreview::class)->forDate($this->day());
+
+        $this->assertSame(1274, $report->totalMinor);
+        $this->assertSame(0, $preview->totalRoundingMinor);
+        $this->assertSame($preview->totalGrossMinor, $preview->totalSettledMinor);
+    }
+
+    public function test_the_cash_rounding_of_a_document_goes_to_its_largest_category_and_the_total_still_matches(): void
+    {
+        $this->mapRate($this->tenantId, 'reduced_2', 'C');
+        $this->sellOn(self::DAY, [['1002', 'standard'], ['10', 'reduced_2']], 'cash', '2000')->assertJsonPath('sale.gross_total', 1284);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+
+        $report = $this->reports()->forDate($this->day());
+        $categories = array_column($report->categories, null, 'vat');
+
+        $this->assertSame(1274, $categories['A']['sale_minor']);
+        $this->assertSame(11, $categories['C']['sale_minor']);
+        $this->assertSame(1285, $report->totalMinor);
+        $this->assertSame(
+            $report->totalMinor,
+            array_sum(array_map(static fn (array $row): int => $row['sale_minor'] + $row['modifying_minor'], $report->categories)),
+        );
+    }
+
+    public function test_a_cash_refund_of_a_cash_sale_nets_to_zero_and_a_card_refund_keeps_the_rounding_difference(): void
+    {
+        $sale = $this->sellOn(self::DAY, [['101', 'standard']], 'cash', '200')->assertJsonPath('sale.gross_total', 128);
+        $this->postJsonOn(self::DAY, route('pos.returns.store', ['sale' => (int) $sale->json('sale.id')]), [
+            'refund_method' => 'cash',
+            'lines' => [['sale_line_id' => (int) $sale->json('sale.lines.0.id'), 'quantity' => '1']],
+        ])->assertCreated();
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+
+        $report = $this->reports()->forDate($this->day());
+
+        $this->assertSame(130, $report->categories[0]['sale_minor']);
+        $this->assertSame(-130, $report->categories[0]['modifying_minor']);
+        $this->assertSame(0, $report->totalMinor);
+        $this->assertSame(1, $report->modifyingDocumentCount);
+
+        DB::table('pos_returns')->update(['refund_method' => 'card']);
+        $cardRefund = $this->reports()->forDate($this->day());
+
+        $this->assertSame(130, $cardRefund->categories[0]['sale_minor']);
+        $this->assertSame(-128, $cardRefund->categories[0]['modifying_minor']);
+        $this->assertSame(2, $cardRefund->totalMinor);
+    }
+
+    public function test_the_production_endpoint_is_refused_by_default_and_a_production_flag_without_the_deployment_switch_sends_nothing(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake();
+        $this->enableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
+        $this->saveProductionCredentials();
+
+        $submission = $this->submissions()->submit($this->day());
+
+        $this->assertSame(NavEnvironment::Production, $submission->environment);
+        $this->assertSame(ReceiptSubmissionStatus::Queued, $submission->status);
+        $this->assertNull($this->runner()->run($submission->id));
+        Http::assertNothingSent();
+        $this->assertSame(0, $this->requestsTo('/auth/token'));
+    }
+
+    public function test_a_production_submission_uses_the_production_host_and_only_the_production_credentials(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $this->enableProduction();
+        $this->saveProductionCredentials();
+        Http::fake($this->navResponses(create: [Http::response($this->success('12345678_20261201_5'))]));
+
+        $submission = $this->submissions()->submit($this->day());
+
+        $this->assertSame(NavEnvironment::Production, $submission->environment);
+        $this->assertSame(ReceiptSubmissionStatus::Submitted, $submission->status);
+        $this->assertSame('production', DB::table('receipt_data_submissions')->value('environment'));
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://receipt-if.enyugta.nav.gov.hu/v1/receipt/create');
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://receipt-if.enyugta.nav.gov.hu/v1/auth/token'
+            && str_contains($request->body(), '<auth:login>production-user</auth:login>'));
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'bv-receipt-if'));
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->body(), 'sandbox-user'));
+    }
+
+    public function test_sandbox_credentials_are_never_used_for_production(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $this->enableProduction();
+        Http::fake();
+
+        $submission = $this->submissions()->submit($this->day());
+
+        $this->assertSame(ReceiptSubmissionStatus::Failed, $submission->status);
+        $this->assertSame('credentials_missing', $submission->errorCode);
+        Http::assertNothingSent();
+    }
+
+    public function test_a_sandbox_trial_of_a_day_is_replaced_by_the_production_submission_but_never_the_other_way_around(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(create: [
+            Http::response($this->success('12345678_20261201_5')),
+            Http::response($this->success('12345678_20261201_9')),
+        ]));
+
+        $sandbox = $this->submissions()->submit($this->day());
+        $this->assertSame(NavEnvironment::Sandbox, $sandbox->environment);
+        $this->assertSame('12345678_20261201_5', $sandbox->navReceiptId);
+
+        $this->enableProduction();
+        $this->saveProductionCredentials();
+        $production = $this->submissions()->submit($this->day());
+
+        $this->assertSame($sandbox->id, $production->id);
+        $this->assertSame(NavEnvironment::Production, $production->environment);
+        $this->assertSame(ReceiptSubmissionStatus::Submitted, $production->status);
+        $this->assertSame('12345678_20261201_9', $production->navReceiptId);
+        $this->assertSame(1, DB::table('receipt_data_submissions')->count());
+
+        $this->disableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
+        $this->assertBlockedSubmit(['production_submission_exists']);
+        $this->assertSame('production', DB::table('receipt_data_submissions')->value('environment'));
+    }
+
+    public function test_the_due_sweeper_leaves_production_work_alone_while_production_is_disabled(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $this->enableProduction();
+        $this->saveProductionCredentials();
+        Queue::fake();
+        $submission = $this->submissions()->submit($this->day());
+        Queue::assertPushed(SubmitReceiptData::class, 1);
+
+        ReceiptSubmission::query()->whereKey($submission->id)->update([
+            'status' => ReceiptSubmissionStatus::RetryScheduled->value,
+            'next_attempt_at' => now()->subMinute(),
+        ]);
+        $this->disableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
+        $this->command(ProcessDueReceiptSubmissionsCommand::NAME)->assertSuccessful();
+        Queue::assertPushed(SubmitReceiptData::class, 1);
+
+        $this->enableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
+        $this->command(ProcessDueReceiptSubmissionsCommand::NAME)->assertSuccessful();
+        Queue::assertPushed(SubmitReceiptData::class, 2);
+    }
+
+    public function test_production_credentials_are_stored_encrypted_separately_and_audited_without_secrets(): void
+    {
+        $sandbox = $this->app->make(ReceiptDataCredentials::class)->for(NavEnvironment::Sandbox);
+        $this->assertNull($this->app->make(ReceiptDataCredentials::class)->for(NavEnvironment::Production));
+
+        $this->saveProductionCredentials();
+
+        $credentials = $this->app->make(ReceiptDataCredentials::class);
+        $this->assertSame('production-user', $credentials->for(NavEnvironment::Production)?->secret('login'));
+        $this->assertSame($sandbox?->secret('login'), $credentials->for(NavEnvironment::Sandbox)?->secret('login'));
+        $this->assertSame('sandbox-user', $credentials->for(NavEnvironment::Sandbox)?->secret('login'));
+
+        $stored = (string) DB::table('receipt_data_production_credentials')->value('credentials');
+        $this->assertStringNotContainsString('production-password', $stored);
+        $this->assertStringNotContainsString('production-user', $stored);
+
+        $audit = json_encode($this->app->make(AuditLog::class)->recent($this->tenantId), JSON_THROW_ON_ERROR);
+        $this->assertStringContainsString('receipt_data.production_credentials.saved', $audit);
+        $this->assertStringNotContainsString('production-password', $audit);
+        $this->assertStringNotContainsString('production-signing-key', $audit);
+
+        $this->expectException(InvalidArgumentException::class);
+        $credentials->saveProduction(['login' => 'x']);
+    }
+
+    public function test_the_production_credentials_command_asks_for_the_secrets_and_refuses_a_non_interactive_run(): void
+    {
+        $this->command('ft:receipt-data:production-credentials', ['tenant' => $this->tenantId, '--no-interaction' => true])->assertExitCode(2);
+        $this->assertSame(0, DB::table('receipt_data_production_credentials')->count());
+
+        $this->command('ft:receipt-data:production-credentials', ['tenant' => $this->tenantId])
+            ->expectsQuestion('login', 'production-user')
+            ->expectsQuestion('password', 'production-password')
+            ->expectsQuestion('tax_number', '12345678-1-42')
+            ->expectsQuestion('signing_key', 'production-signing-key')
+            ->expectsQuestion('exchange_key', 'abcdefghijklmnop')
+            ->assertSuccessful();
+
+        $this->assertSame(1, DB::table('receipt_data_production_credentials')->where('tenant_id', $this->tenantId)->count());
+    }
+
+    public function test_an_unaccepted_day_near_the_three_day_deadline_alerts_the_owner_once_per_level(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 08:00:00', 'Europe/Budapest'));
+        $this->enableProduction();
+        $this->saveProductionCredentials();
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 09:00:00', 'Europe/Budapest'));
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 0 deadline alert(s).')->assertSuccessful();
+        $this->assertSame(0, $this->deadlineNotifications());
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 1 deadline alert(s).')->assertSuccessful();
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 0 deadline alert(s).')->assertSuccessful();
+        $this->assertSame(1, $this->deadlineNotifications('due_soon'));
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-04 09:00:00', 'Europe/Budapest'));
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 0 deadline alert(s).')->assertSuccessful();
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 09:00:00', 'Europe/Budapest'));
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 1 deadline alert(s).')->assertSuccessful();
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 0 deadline alert(s).')->assertSuccessful();
+
+        $this->assertSame(1, $this->deadlineNotifications('overdue'));
+        $this->assertSame(2, $this->deadlineNotifications());
+        $this->assertSame(2, DB::table('receipt_data_deadline_alerts')->where('tenant_id', $this->tenantId)->count());
+        $this->assertSame(['2026-12-01', '2026-12-01'], array_map(static fn (string $date): string => substr($date, 0, 10), DB::table('receipt_data_deadline_alerts')->orderBy('id')->pluck('applicable_date')->all()));
+    }
+
+    public function test_an_accepted_production_day_raises_no_deadline_alert_but_a_sandbox_acceptance_does_not_count(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 08:00:00', 'Europe/Budapest'));
+        $this->saveProductionCredentials();
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 09:00:00', 'Europe/Budapest'));
+        Http::fake($this->navResponses(create: [
+            Http::response($this->success('12345678_20261201_5')),
+            Http::response($this->success('12345678_20261201_6')),
+        ]));
+
+        $this->assertSame(ReceiptSubmissionStatus::Submitted, $this->submissions()->submit($this->day())->status);
+        $this->enableProduction();
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 1 deadline alert(s).')->assertSuccessful();
+
+        $this->assertSame(ReceiptSubmissionStatus::Submitted, $this->submissions()->submit($this->day())->status);
+        $this->travelTo(CarbonImmutable::parse('2026-12-05 09:00:00', 'Europe/Budapest'));
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 0 deadline alert(s).')->assertSuccessful();
+    }
+
+    public function test_no_deadline_alert_is_raised_while_production_is_disabled_or_for_days_without_documents(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 08:00:00', 'Europe/Budapest'));
+        $this->saveProductionCredentials();
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-06 09:00:00', 'Europe/Budapest'));
+
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 0 deadline alert(s).')->assertSuccessful();
+
+        $this->enableProduction();
+        DB::table('pos_sales')->delete();
+        $this->command(CheckReceiptDeadlinesCommand::NAME)->expectsOutputToContain('Raised 0 deadline alert(s).')->assertSuccessful();
+        $this->assertSame(0, DB::table('receipt_data_deadline_alerts')->count());
     }
 
     public function test_categories_are_merged_by_the_nav_category_name_and_returns_are_signed_modifying_amounts(): void
@@ -695,6 +974,31 @@ final class ReceiptSubmissionTest extends TestCase
             .'<numberOfSaleDocument>'.$sales.'</numberOfSaleDocument><numberOfModifyingDocument>'.$modifications.'</numberOfModifyingDocument>'
             .'<totalAmount>'.$total.'</totalAmount><totalAmountInForint>'.$total.'</totalAmountInForint><status>RECORDED</status>'
             .'</receipt></result></ReceiptListResponse>';
+    }
+
+    private function enableProduction(): void
+    {
+        config(['receipt-data.production_enabled' => true]);
+        $this->enableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
+    }
+
+    private function saveProductionCredentials(): void
+    {
+        $this->app->make(ReceiptDataCredentials::class)->saveProduction([
+            'login' => 'production-user',
+            'tax_number' => '12345678-1-42',
+            'password' => 'production-password',
+            'signing_key' => 'production-signing-key',
+            'exchange_key' => 'abcdefghijklmnop',
+        ]);
+    }
+
+    private function deadlineNotifications(?string $kind = null): int
+    {
+        return DB::table('core_notifications')
+            ->where('notifiable_id', $this->owner->id)
+            ->where('data', 'like', '%'.($kind === null ? 'receipt_data.deadline' : 'receipt_data.deadline.'.$kind).'%')
+            ->count();
     }
 
     private function saveCredentials(): void

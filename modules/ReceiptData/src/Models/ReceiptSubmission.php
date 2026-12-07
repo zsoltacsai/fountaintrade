@@ -6,6 +6,7 @@ namespace FountainTrade\ReceiptData\Models;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionData;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $tenant_id
  * @property Carbon $applicable_date
+ * @property NavEnvironment $environment
  * @property string $currency_code
  * @property string $serial_number
  * @property array<string, mixed> $payload
@@ -36,6 +38,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'applicable_date',
+    'environment',
     'currency_code',
     'serial_number',
     'payload',
@@ -64,6 +67,7 @@ final class ReceiptSubmission extends Model
     {
         return [
             'applicable_date' => 'date',
+            'environment' => NavEnvironment::class,
             'payload' => 'array',
             'status' => ReceiptSubmissionStatus::class,
             'attempts' => 'integer',
@@ -87,6 +91,7 @@ final class ReceiptSubmission extends Model
                 ?: throw new \LogicException('Stored receipt submission date is malformed.'),
             currencyCode: $this->currency_code,
             serialNumber: $this->serial_number,
+            environment: $this->environment,
             status: $this->status,
             attempts: $this->attempts,
             saleDocumentCount: (int) ($payload['sale_document_count'] ?? 0),

@@ -42,6 +42,7 @@ x-app-environment: &app-environment
     NAV_PASSWORD: "${NAV_PASSWORD:-}"
     NAV_SIGNING_KEY: "${NAV_SIGNING_KEY:-}"
     NAV_TAX_NUMBER: "${NAV_TAX_NUMBER:-}"
+    RECEIPT_DATA_PRODUCTION_ENABLED: "${RECEIPT_DATA_PRODUCTION_ENABLED:-false}"
 
 x-app: &app
     restart: unless-stopped

@@ -13,6 +13,7 @@ final readonly class ReceiptSubmissionData
         public CarbonImmutable $applicableDate,
         public string $currencyCode,
         public string $serialNumber,
+        public NavEnvironment $environment,
         public ReceiptSubmissionStatus $status,
         public int $attempts,
         public int $saleDocumentCount,

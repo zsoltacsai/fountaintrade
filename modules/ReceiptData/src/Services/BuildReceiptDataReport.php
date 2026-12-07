@@ -58,8 +58,8 @@ final readonly class BuildReceiptDataReport
             }
 
             $merged[$name] ??= ['vat' => $name, 'sale_minor' => 0, 'modifying_minor' => 0];
-            $merged[$name]['sale_minor'] += $row['sale_gross_minor'];
-            $merged[$name]['modifying_minor'] += $row['modifying_gross_minor'];
+            $merged[$name]['sale_minor'] += $row['sale_settled_minor'];
+            $merged[$name]['modifying_minor'] += $row['modifying_settled_minor'];
         }
 
         $categories = array_values($merged);
@@ -77,7 +77,7 @@ final readonly class BuildReceiptDataReport
             $total += $category['sale_minor'] + $category['modifying_minor'];
         }
 
-        if ($total !== $preview->totalGrossMinor && $requirements === []) {
+        if ($total !== $preview->totalSettledMinor && $requirements === []) {
             $requirements[] = 'total_mismatch';
         }
 

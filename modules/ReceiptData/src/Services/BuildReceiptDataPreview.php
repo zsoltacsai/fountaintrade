@@ -55,12 +55,16 @@ final readonly class BuildReceiptDataPreview
             }
 
             $documentAmounts = VatAmounts::zero();
+            $documentKeys = [];
 
             foreach ($sale->lines as $line) {
                 $amounts = $this->lineAmounts($line, $findings);
                 $documentAmounts = $documentAmounts->plus($amounts);
-                $this->addLine($categories, $line, $amounts, false, $tenantId, $sale->completedAt, true, $findings);
+                $key = $this->addLine($categories, $line, $amounts, false, $tenantId, $sale->completedAt, true, $findings);
+                $documentKeys[$key] = ($documentKeys[$key] ?? 0) + $amounts->gross;
             }
+
+            $categories = $this->allocateRounding($categories, $documentKeys, false, CashRounding::difference($sale->grossTotal, $sale->paymentMethod));
 
             $this->assertDocumentTotals($documentAmounts, new VatAmounts($sale->netTotal, $sale->vatTotal, $sale->grossTotal), $findings);
         }
@@ -73,22 +77,29 @@ final readonly class BuildReceiptDataPreview
             $sale = $this->sales->find($return->saleId);
             $originalDate = $sale->completedAt ?? $applicableDate;
             $documentAmounts = VatAmounts::zero();
+            $documentKeys = [];
 
             foreach ($return->lines as $line) {
                 $amounts = $this->lineAmounts($line, $findings);
                 $documentAmounts = $documentAmounts->plus($amounts);
-                $this->addLine($categories, $line, $amounts->negated(), true, $tenantId, $originalDate, $sale !== null, $findings);
+                $key = $this->addLine($categories, $line, $amounts->negated(), true, $tenantId, $originalDate, $sale !== null, $findings);
+                $documentKeys[$key] = ($documentKeys[$key] ?? 0) + $amounts->gross;
             }
+
+            $categories = $this->allocateRounding($categories, $documentKeys, true, -CashRounding::difference($return->grossTotal, $return->refundMethod));
 
             $this->assertDocumentTotals($documentAmounts, new VatAmounts($return->netTotal, $return->vatTotal, $return->grossTotal), $findings);
         }
 
         $vatCategories = [];
         $total = VatAmounts::zero();
+        $totalRounding = 0;
 
         foreach ($categories as $category) {
             $categoryTotal = $category['sale']->plus($category['modifying']);
             $total = $total->plus($categoryTotal);
+            $categoryRounding = $category['sale_rounding'] + $category['modifying_rounding'];
+            $totalRounding += $categoryRounding;
             $vatCategories[] = [
                 'vat_rate_basis_points' => $category['vat_rate_basis_points'],
                 'vat_rate_code' => $category['vat_rate_code'],
@@ -103,6 +114,12 @@ final readonly class BuildReceiptDataPreview
                 'total_net_minor' => $categoryTotal->net,
                 'total_vat_minor' => $categoryTotal->vat,
                 'total_gross_minor' => $categoryTotal->gross,
+                'sale_rounding_minor' => $category['sale_rounding'],
+                'modifying_rounding_minor' => $category['modifying_rounding'],
+                'total_rounding_minor' => $categoryRounding,
+                'sale_settled_minor' => $category['sale']->gross + $category['sale_rounding'],
+                'modifying_settled_minor' => $category['modifying']->gross + $category['modifying_rounding'],
+                'total_settled_minor' => $categoryTotal->gross + $categoryRounding,
             ];
         }
 
@@ -132,6 +149,8 @@ final readonly class BuildReceiptDataPreview
             vatCategories: $vatCategories,
             blockingRequirements: $this->blockingRequirements($sales !== [] || $returns !== [], $findings),
             startSerialNumber: $startSerialNumber,
+            totalRoundingMinor: $totalRounding,
+            totalSettledMinor: $total->gross + $totalRounding,
         );
     }
 
@@ -154,7 +173,7 @@ final readonly class BuildReceiptDataPreview
     }
 
     /**
-     * @param  array<string, array{vat_rate_basis_points: int, vat_rate_code: ?string, vat_treatment: ?string, nav_category_name: ?string, sale: VatAmounts, modifying: VatAmounts}>  $categories
+     * @param  array<string, array{vat_rate_basis_points: int, vat_rate_code: ?string, vat_treatment: ?string, nav_category_name: ?string, sale: VatAmounts, modifying: VatAmounts, sale_rounding: int, modifying_rounding: int}>  $categories
      */
     private function addLine(
         array &$categories,
@@ -165,7 +184,7 @@ final readonly class BuildReceiptDataPreview
         CarbonImmutable $transactionDate,
         bool $originalSaleFound,
         PreviewFindings $findings,
-    ): void {
+    ): string {
         $transactionDate = BudapestCalendarDay::of($transactionDate);
         $rateCode = $line->vatRateCode;
         $treatment = $line->vatTreatment?->value;
@@ -204,10 +223,50 @@ final readonly class BuildReceiptDataPreview
             'nav_category_name' => $navCategoryName,
             'sale' => VatAmounts::zero(),
             'modifying' => VatAmounts::zero(),
+            'sale_rounding' => 0,
+            'modifying_rounding' => 0,
         ];
 
         $bucket = $modifying ? 'modifying' : 'sale';
         $categories[$key][$bucket] = $categories[$key][$bucket]->plus($amounts);
+
+        return $key;
+    }
+
+    /**
+     * @param  array<string, array{vat_rate_basis_points: int, vat_rate_code: ?string, vat_treatment: ?string, nav_category_name: ?string, sale: VatAmounts, modifying: VatAmounts, sale_rounding: int, modifying_rounding: int}>  $categories
+     * @param  array<string, int>  $documentKeys
+     * @return array<string, array{vat_rate_basis_points: int, vat_rate_code: ?string, vat_treatment: ?string, nav_category_name: ?string, sale: VatAmounts, modifying: VatAmounts, sale_rounding: int, modifying_rounding: int}>
+     */
+    private function allocateRounding(array $categories, array $documentKeys, bool $modifying, int $difference): array
+    {
+        if ($difference === 0 || $documentKeys === []) {
+            return $categories;
+        }
+
+        $keys = array_keys($documentKeys);
+        usort($keys, static fn (string $left, string $right): int => [
+            $documentKeys[$right],
+            $categories[$right]['vat_rate_basis_points'],
+            $left,
+        ] <=> [
+            $documentKeys[$left],
+            $categories[$left]['vat_rate_basis_points'],
+            $right,
+        ]);
+
+        $target = $keys[0];
+        $category = $categories[$target];
+
+        if ($modifying) {
+            $category['modifying_rounding'] += $difference;
+        } else {
+            $category['sale_rounding'] += $difference;
+        }
+
+        $categories[$target] = $category;
+
+        return $categories;
     }
 
     /**

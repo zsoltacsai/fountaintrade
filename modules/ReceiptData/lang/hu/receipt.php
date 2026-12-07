@@ -44,6 +44,8 @@ return [
     'vat_rate' => 'ÁFA-mérték',
     'net' => 'Nettó',
     'vat' => 'ÁFA',
+    'cash_rounding' => 'Kerekítési különbözet (készpénz, 5 Ft)',
+    'settled_total' => 'Ténylegesen fizetett összeg (beküldött)',
     'gross' => 'Bruttó',
     'table_net' => 'Nettó (eladás − visszáru)',
     'table_vat' => 'ÁFA (eladás − visszáru)',
@@ -71,6 +73,7 @@ return [
         'conflicting_nav_receipt' => 'A NAV-nál ehhez a naphoz és sorszámhoz eltérő adatú adatszolgáltatás van; kézi egyeztetés kell.',
         'submission_in_progress' => 'Ennek a napnak a beküldése folyamatban van.',
         'not_retryable' => 'Csak elutasított vagy sikertelen beküldés próbálható újra.',
+        'production_submission_exists' => 'Ehhez a naphoz már van éles beküldés; sandbox-próbával nem írható felül.',
     ],
     'submission_title' => 'Napi adatszolgáltatás beküldése (sandbox)',
     'submission_description' => 'Egy lezárt nap napi összesítőjét sorba állítja a NAV sandboxba. A beküldés naponként idempotens; a sikertelen kísérleteket a rendszer automatikusan újrapróbálja, és ismeretlen kimenetelű kísérlet után a NAV-val egyeztet, mielőtt újra küldene.',
@@ -101,7 +104,7 @@ return [
         'EPGP9001' => 'A NAV érvénytelennek minősítette az adatszolgáltatást.',
         'authentication_failed' => 'A NAV hitelesítés nem sikerült.',
         'credentials_missing' => 'A NAV technikai hozzáférés nincs beállítva.',
-        'endpoint_not_allowed' => 'A beállított végpont nem engedélyezett NAV sandbox végpont.',
+        'endpoint_not_allowed' => 'A beállított végpont nem engedélyezett NAV végpont, vagy az éles végpont nincs bekapcsolva.',
         'rate_limited' => 'A NAV hívási korlátját elérte a rendszer.',
         'connection' => 'A NAV nem érhető el.',
         'conflicting_receipt' => 'A NAV-nál ehhez a naphoz és sorszámhoz eltérő adatszolgáltatás van.',
@@ -112,5 +115,17 @@ return [
         'http_503' => 'A NAV szolgáltatás átmenetileg nem elérhető (HTTP 503).',
         'request_failed' => 'A NAV kérés nem sikerült, az eredmény bizonytalan.',
         'list_unavailable' => 'A NAV egyeztető lista nem érhető el.',
+    ],
+    'notifications' => [
+        'deadline' => [
+            'due_soon' => [
+                'title' => 'Lejáró NAV eNyugta adatszolgáltatás',
+                'body' => 'A(z) :date napi nyugtaadat-szolgáltatás még nincs elfogadva a NAV-nál; a beküldési határidő :deadline (kibocsátás után 3 naptári nap).',
+            ],
+            'overdue' => [
+                'title' => 'Lejárt NAV eNyugta beküldési határidő',
+                'body' => 'A(z) :date napi nyugtaadat-szolgáltatás határideje (:deadline) lejárt, és a NAV még nem fogadta be. Azonnal küldd be, és egyeztess a könyvelővel.',
+            ],
+        ],
     ],
 ];

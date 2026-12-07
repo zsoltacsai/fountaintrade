@@ -44,6 +44,8 @@ return [
     'vat_rate' => 'VAT rate',
     'net' => 'Net',
     'vat' => 'VAT',
+    'cash_rounding' => 'Cash rounding difference (5 HUF)',
+    'settled_total' => 'Amount actually paid (reported)',
     'gross' => 'Gross',
     'table_net' => 'Net (sales − returns)',
     'table_vat' => 'VAT (sales − returns)',
@@ -71,6 +73,7 @@ return [
         'conflicting_nav_receipt' => 'NAV holds a report for this day and serial number with different data; it needs manual reconciliation.',
         'submission_in_progress' => 'A submission for this day is in progress.',
         'not_retryable' => 'Only a rejected or failed submission can be retried.',
+        'production_submission_exists' => 'This day already has a production submission; it cannot be overwritten by a sandbox trial.',
     ],
     'submission_title' => 'Daily report submission (sandbox)',
     'submission_description' => 'Queues the daily aggregate report of a closed day for the NAV sandbox. Submissions are idempotent per day; failed attempts are retried automatically, and an attempt with an unknown outcome is reconciled with NAV before it is sent again.',
@@ -101,7 +104,7 @@ return [
         'EPGP9001' => 'NAV rejected the report as invalid.',
         'authentication_failed' => 'NAV authentication failed.',
         'credentials_missing' => 'The NAV technical access is not configured.',
-        'endpoint_not_allowed' => 'The configured endpoint is not an allowed NAV sandbox endpoint.',
+        'endpoint_not_allowed' => 'The configured endpoint is not an allowed NAV endpoint, or the production endpoint is not enabled.',
         'rate_limited' => 'NAV rate limit reached.',
         'connection' => 'NAV could not be reached.',
         'conflicting_receipt' => 'NAV holds a different report for this day and serial number.',
@@ -112,5 +115,17 @@ return [
         'http_503' => 'The NAV service is temporarily unavailable (HTTP 503).',
         'request_failed' => 'The NAV request failed and the outcome is uncertain.',
         'list_unavailable' => 'The NAV reconciliation list is unavailable.',
+    ],
+    'notifications' => [
+        'deadline' => [
+            'due_soon' => [
+                'title' => 'NAV eNyugta report due soon',
+                'body' => 'The receipt data report for :date has not been accepted by NAV yet; the submission deadline is :deadline (3 calendar days after issue).',
+            ],
+            'overdue' => [
+                'title' => 'NAV eNyugta submission deadline missed',
+                'body' => 'The deadline (:deadline) for the receipt data report of :date has passed and NAV has not accepted it. Submit it immediately and consult your accountant.',
+            ],
+        ],
     ],
 ];
