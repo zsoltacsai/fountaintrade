@@ -11,6 +11,22 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 - Nincs kipróbálva: a szöveg jogi tartalma (SCC 2021/914 2. és 3. modul, UK Addendum/IDTA, CCPA „service provider” feltételek; a szolgáltató adatai és az al-adatfeldolgozók helyőrzők); böngészős megjelenítés; a letöltött fájl nyomtatott kinézete.
 - Következő: S10 (angol adatvédelmi tájékoztató, bérlői sablonok); az S4 a #120 után.
 
+### 2026-12-07, Claude, Adatvédelmi alapok S3: QA-javítások a #120-hoz (`feat/data-protection-consent-state`)
+- A #120 QA-ja három észrevételt hozott; mindhárom javítva:
+- (1) KÖZEPES: `Sec-GPC: 1` esetén az elemzés és a marketing is tiltott (`CookieConsentState::decision`, `ConsentController::store`), a napló és a süti is ezt rögzíti; tesztek: `ConsentStateTest`, `tests/Feature/ConsentTest.php`.
+- (2) A süti-nyilvántartás szolgáltatót tart (`CookieDefinition::$provider`, `config/privacy.php` `provider`, `null`/`first_party` = első fél); a generált táblázat „Szolgáltató” oszlopot kapott (hu, en); tesztek: `CookieRegistryTest`.
+- (3) A jogrendszer szerinti alapérték (az `defaults()` csak szigorú opt-in) tudatosan az S4-re halasztva: `docs/data-protection.md` S3/S4 sora és a PR „Eltérés a DoD-tól” pontja rögzíti.
+- Kipróbálva: lásd a PR-t (helyi Pint, `ft:i18n:check`, az érintett tesztek). Nincs kipróbálva: teljes PHPStan/phpat helyben.
+
+### 2026-12-07, Claude, Adatvédelmi alapok: a #116 (S2) QA-észrevételeinek javítása (`feat/data-protection-consent-state`)
+- Az orchestrátor QA-ja öt alacsony súlyú észrevételt hozott a #116-ra; a javítás a #120 ágán (S3) készült, mert a #116 már a `main`-ben van, és ugyanaz az ág a #120 ütközését is feloldotta (`origin/main` beolvasva, mindkét oldal bejegyzése megmaradt).
+- Javítva: a JSON-válasz `reviewed` jelzője; az `other` profil hatósági linkje; a határidők és évek `Intl`-formázása; az USA-állami törvénylista kiegészítése (tervezet-jelöléssel, `stateLawVerified`); a `forTenant(int)` szűk használata a Core `AGENTS.md`-ben.
+- Szerződésváltozás: additív; a `PrivacyRegime` záró, alapértékes `stateLawVerified` mezőt kapott.
+- Kipróbálva: lásd a PR-t (helyi Pint, `ft:i18n:check`, `PrivacyRegime*Test`); a teljes CI a GitHubon.
+- Nincs kipróbálva: az új állami törvény-rövidítések (DE, IA, IN, KY, MD, MN, NE, NH, NJ, RI, TN) jogi ellenőrzése; a böngészős megjelenítés.
+
+### 2026-12-07, Claude, Hozzájárulás szerveroldali állapota (7a. S3, `feat/data-protection-consent-state`)
+- `ConsentState`, `CookieRegistry`, `ConsentLog::history`, `gpc` oszlop, generált süti-táblázat; részletek: [`docs/handoff-log.md`](../../handoff-log.md). Kipróbálva: `modules/Core/tests/Privacy`, `tests/Feature/ConsentTest`. Nincs kipróbálva: teljes PHPStan/phpat helyben.
 ### 2026-12-07, Claude, Jogrendszer-profilok (7a. S2, `feat/data-protection-regimes`)
 - Új `Contracts\Privacy\PrivacyRegimes` és társai, `ConfigPrivacyRegimes`, `config/privacy-regimes.php`, `GET /app/settings/tenant/privacy`; részletek: [`docs/handoff-log.md`](../../handoff-log.md), [`docs/data-protection.md`](../../data-protection.md). Kipróbálva: `modules/Core/tests/Privacy` (32 teszt). Nincs kipróbálva: teljes PHPStan/phpat helyben.
 

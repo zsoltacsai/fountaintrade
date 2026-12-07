@@ -15,6 +15,7 @@ use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
 use FountainTrade\Core\Contracts\Legal\DpaAcceptances;
 use FountainTrade\Core\Contracts\Notifications\NotificationInbox;
 use FountainTrade\Core\Contracts\Privacy\ConsentCategory;
+use FountainTrade\Core\Contracts\Privacy\ConsentState;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
@@ -99,6 +100,16 @@ class HandleInertiaRequests extends Middleware
             'consent' => [
                 'policyVersion' => (string) config('core_privacy.policy_version'),
                 'categories' => ConsentCategory::values(),
+                'decision' => static function () use ($request): array {
+                    $decision = app(ConsentState::class)->decision($request);
+
+                    return [
+                        'decided' => $decision->decided(),
+                        'categories' => $decision->categories,
+                        'decidedAt' => $decision->decidedAt?->toIso8601String(),
+                        'globalPrivacyControl' => $decision->globalPrivacyControl,
+                    ];
+                },
             ],
             'i18n' => function (): array {
                 $locales = app(LocaleRegistry::class);

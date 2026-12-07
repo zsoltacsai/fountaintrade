@@ -91,6 +91,68 @@ final class ConsentTest extends TestCase
         );
     }
 
+    public function test_the_decision_is_stored_in_a_server_readable_cookie_and_shared_with_the_pages(): void
+    {
+        $response = $this->post('/consent', ['categories' => ['analytics' => true, 'marketing' => false]]);
+
+        $response->assertCookie('vendolum_consent');
+
+        $payload = json_decode((string) $response->getCookie('vendolum_consent')?->getValue(), true);
+
+        $this->assertSame('2026-11', $payload['version']);
+        $this->assertSame(['analytics' => true, 'marketing' => false], $payload['categories']);
+
+        $this->withCookie('vendolum_consent', (string) json_encode($payload))
+            ->get('/')
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+                ->where('consent.decision.decided', true)
+                ->where('consent.decision.categories.analytics', true)
+                ->where('consent.decision.categories.marketing', false)
+                ->where('consent.decision.globalPrivacyControl', false),
+            );
+    }
+
+    public function test_an_undecided_visitor_gets_only_the_necessary_category_in_the_shared_decision(): void
+    {
+        $this->get('/')->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('consent.decision.decided', false)
+            ->where('consent.decision.categories.necessary', true)
+            ->where('consent.decision.categories.analytics', false)
+            ->where('consent.decision.categories.marketing', false),
+        );
+    }
+
+    public function test_global_privacy_control_turns_analytics_and_marketing_off_in_the_log_and_the_cookie(): void
+    {
+        $response = $this->withHeader('Sec-GPC', '1')
+            ->post('/consent', ['categories' => ['analytics' => true, 'marketing' => true]]);
+
+        $row = $this->row();
+
+        /** @var array<string, bool> $categories */
+        $categories = json_decode((string) $row['categories'], true);
+
+        $this->assertFalse($categories['marketing']);
+        $this->assertFalse($categories['analytics']);
+        $this->assertSame(1, (int) $row['gpc']);
+
+        $payload = json_decode((string) $response->getCookie('vendolum_consent')?->getValue(), true);
+
+        $this->assertFalse($payload['categories']['marketing']);
+        $this->assertFalse($payload['categories']['analytics']);
+
+        $this->withHeader('Sec-GPC', '1')->get('/')->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+            ->where('consent.decision.globalPrivacyControl', true),
+        );
+    }
+
+    public function test_the_gpc_flag_is_off_without_the_signal(): void
+    {
+        $this->post('/consent', ['categories' => ['marketing' => true]]);
+
+        $this->assertSame(0, (int) $this->row()['gpc']);
+    }
+
     public function test_the_privacy_page_is_public(): void
     {
         $this->get('/privacy')

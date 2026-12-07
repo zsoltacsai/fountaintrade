@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace FountainTrade\Core\Privacy;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Privacy\ConsentCategory;
 use FountainTrade\Core\Contracts\Privacy\ConsentChoice;
 use FountainTrade\Core\Contracts\Privacy\ConsentLog;
+use FountainTrade\Core\Contracts\Privacy\ConsentRecord;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use JsonException;
 
@@ -33,10 +36,52 @@ final readonly class DatabaseConsentLog implements ConsentLog
             'categories' => json_encode($this->normalize($choice->categories), JSON_THROW_ON_ERROR),
             'policy_version' => $choice->policyVersion,
             'source' => $choice->source,
+            'gpc' => $choice->globalPrivacyControl,
             'ip_hash' => $this->ipHash(),
             'user_agent' => $this->userAgent(),
             'created_at' => now(),
         ]);
+    }
+
+    /**
+     * @return list<ConsentRecord>
+     */
+    public function history(?string $visitorId, ?int $userId, int $limit = 50): array
+    {
+        if ($visitorId === null && $userId === null) {
+            return [];
+        }
+
+        $rows = $this->database->connection()->table('core_consent_logs')
+            ->where(static function (Builder $query) use ($visitorId, $userId): void {
+                if ($visitorId !== null) {
+                    $query->orWhere('visitor_id', $visitorId);
+                }
+
+                if ($userId !== null) {
+                    $query->orWhere('user_id', $userId);
+                }
+            })
+            ->orderByDesc('id')
+            ->limit(max(1, min($limit, 200)))
+            ->get();
+
+        $records = [];
+
+        foreach ($rows as $row) {
+            $categories = json_decode((string) $row->categories, true);
+
+            $records[] = new ConsentRecord(
+                id: (int) $row->id,
+                categories: $this->normalize(is_array($categories) ? $categories : []),
+                policyVersion: (string) $row->policy_version,
+                source: (string) $row->source,
+                globalPrivacyControl: (bool) $row->gpc,
+                recordedAt: CarbonImmutable::parse((string) $row->created_at),
+            );
+        }
+
+        return $records;
     }
 
     /**

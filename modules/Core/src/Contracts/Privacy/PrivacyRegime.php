@@ -27,5 +27,6 @@ final readonly class PrivacyRegime
         public int $accountingRetentionYears,
         public bool $accountingRetentionVerified,
         public string $dpaAnnex,
+        public bool $stateLawVerified = true,
     ) {}
 }
