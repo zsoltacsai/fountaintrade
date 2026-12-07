@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+use FountainTrade\Catalog\Http\Controllers\ProductBarcodeController;
+use FountainTrade\Catalog\Http\Controllers\ProductBrandController;
 use FountainTrade\Catalog\Http\Controllers\ProductCategoryController;
 use FountainTrade\Catalog\Http\Controllers\ProductController;
+use FountainTrade\Catalog\Http\Controllers\ProductLabelController;
+use FountainTrade\Catalog\Http\Controllers\ProductPriceHistoryController;
 use FountainTrade\Catalog\Http\Controllers\ProductVariantController;
 use Illuminate\Support\Facades\Route;
 
@@ -21,6 +25,14 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
         Route::delete('products/{product}', [ProductController::class, 'destroy'])
             ->whereNumber('product')
             ->name('products.destroy');
+        Route::get('labels', [ProductLabelController::class, 'index'])
+            ->name('labels.index');
+        Route::post('products/{product}/barcode', [ProductBarcodeController::class, 'store'])
+            ->whereNumber('product')
+            ->name('products.barcode.generate');
+        Route::get('products/{product}/price-history', [ProductPriceHistoryController::class, 'show'])
+            ->whereNumber('product')
+            ->name('products.price-history');
         Route::get('products/{product}/variants', [ProductVariantController::class, 'index'])
             ->whereNumber('product')
             ->name('products.variants.index');
@@ -35,6 +47,16 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
             ->whereNumber('product')
             ->whereNumber('variant')
             ->name('products.variants.destroy');
+        Route::get('brands', [ProductBrandController::class, 'index'])
+            ->name('brands.index');
+        Route::post('brands', [ProductBrandController::class, 'store'])
+            ->name('brands.store');
+        Route::put('brands/{brand}', [ProductBrandController::class, 'update'])
+            ->whereNumber('brand')
+            ->name('brands.update');
+        Route::delete('brands/{brand}', [ProductBrandController::class, 'destroy'])
+            ->whereNumber('brand')
+            ->name('brands.destroy');
         Route::get('categories', [ProductCategoryController::class, 'index'])
             ->name('categories.index');
         Route::post('categories', [ProductCategoryController::class, 'store'])

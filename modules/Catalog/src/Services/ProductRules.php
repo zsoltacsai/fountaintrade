@@ -36,6 +36,12 @@ final readonly class ProductRules
                 'integer',
                 Rule::exists('catalog_categories', 'id')->where('tenant_id', $tenantId),
             ],
+            'brand_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::exists('catalog_brands', 'id')->where('tenant_id', $tenantId),
+            ],
             'description' => ['nullable', 'string', 'max:5000'],
             'active' => ['sometimes', 'boolean'],
             'unit' => ['sometimes', 'nullable', 'string', 'max:'.ProductUnit::MAX_LENGTH],

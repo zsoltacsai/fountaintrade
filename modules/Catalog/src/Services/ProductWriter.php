@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace FountainTrade\Catalog\Services;
 
+use FountainTrade\Catalog\Contracts\PriceChangeSource;
 use FountainTrade\Catalog\Contracts\ProductType;
 use FountainTrade\Catalog\Events\ProductCreated;
+use FountainTrade\Catalog\Events\ProductPriceChanged;
 use FountainTrade\Catalog\Events\ProductUpdated;
 use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Models\ProductBarcode;
+use FountainTrade\Catalog\Models\ProductPriceChange;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -17,7 +20,7 @@ final readonly class ProductWriter
     public function __construct(private ProductPricing $pricing) {}
 
     /**
-     * @param  array{sku: string, name: string, type: ProductType, category_id?: int|null, description?: string|null, active?: bool, unit?: string|null, barcode?: string|null, secondary_barcodes?: list<string>|null, sale_price_net?: string|null, sale_price_gross?: string|null, purchase_price_net?: string|null, vat_rate_code?: string|null}  $attributes
+     * @param  array{sku: string, name: string, type: ProductType, category_id?: int|null, brand_id?: int|null, description?: string|null, active?: bool, unit?: string|null, barcode?: string|null, secondary_barcodes?: list<string>|null, sale_price_net?: string|null, sale_price_gross?: string|null, purchase_price_net?: string|null, vat_rate_code?: string|null}  $attributes
      */
     public function create(array $attributes, ?int $actorId, ?int $importRunId = null): Product
     {
@@ -29,6 +32,7 @@ final readonly class ProductWriter
                 'name' => $attributes['name'],
                 'type' => $attributes['type'],
                 'category_id' => $attributes['category_id'] ?? null,
+                'brand_id' => $attributes['brand_id'] ?? null,
                 'description' => $attributes['description'] ?? null,
                 'active' => $attributes['active'] ?? true,
             ]);
@@ -36,6 +40,7 @@ final readonly class ProductWriter
             $this->fillCommercial($product, $attributes, null);
             $product->save();
             $this->syncBarcodes($product, $attributes);
+            $this->recordPriceChange($product, true, $importRunId === null ? PriceChangeSource::Manual : PriceChangeSource::Import, $actorId, $importRunId);
 
             $event = new ProductCreated(
                 tenantId: $product->tenant_id,
@@ -55,7 +60,7 @@ final readonly class ProductWriter
     }
 
     /**
-     * @param  array{sku: string, name: string, type: ProductType, category_id?: int|null, description?: string|null, active?: bool, unit?: string|null, barcode?: string|null, secondary_barcodes?: list<string>|null, sale_price_net?: string|null, sale_price_gross?: string|null, purchase_price_net?: string|null, vat_rate_code?: string|null}  $attributes
+     * @param  array{sku: string, name: string, type: ProductType, category_id?: int|null, brand_id?: int|null, description?: string|null, active?: bool, unit?: string|null, barcode?: string|null, secondary_barcodes?: list<string>|null, sale_price_net?: string|null, sale_price_gross?: string|null, purchase_price_net?: string|null, vat_rate_code?: string|null}  $attributes
      */
     public function update(Product $product, array $attributes, ?int $actorId, ?int $importRunId = null): Product
     {
@@ -73,6 +78,10 @@ final readonly class ProductWriter
                 $product->category_id = $attributes['category_id'];
             }
 
+            if (array_key_exists('brand_id', $attributes)) {
+                $product->brand_id = $attributes['brand_id'];
+            }
+
             if (array_key_exists('active', $attributes)) {
                 $product->active = $attributes['active'];
             }
@@ -80,6 +89,7 @@ final readonly class ProductWriter
             $this->fillCommercial($product, $attributes, $product);
             $product->save();
             $this->syncBarcodes($product, $attributes);
+            $this->recordPriceChange($product, false, $importRunId === null ? PriceChangeSource::Manual : PriceChangeSource::Import, $actorId, $importRunId);
 
             $event = new ProductUpdated(
                 tenantId: $product->tenant_id,
@@ -90,6 +100,29 @@ final readonly class ProductWriter
                 actorId: $actorId,
                 occurredAt: now()->toImmutable(),
                 importRunId: $importRunId,
+            );
+
+            $connection->afterCommit(static fn () => event($event));
+
+            return $product;
+        });
+    }
+
+    public function assignBarcode(Product $product, string $barcode, ?int $actorId): Product
+    {
+        $connection = DB::connection();
+
+        return $connection->transaction(function () use ($connection, $product, $barcode, $actorId): Product {
+            $this->syncBarcodes($product, ['barcode' => $barcode]);
+
+            $event = new ProductUpdated(
+                tenantId: $product->tenant_id,
+                productId: $product->id,
+                sku: $product->sku,
+                name: $product->name,
+                type: $product->type,
+                actorId: $actorId,
+                occurredAt: now()->toImmutable(),
             );
 
             $connection->afterCommit(static fn () => event($event));
@@ -113,6 +146,7 @@ final readonly class ProductWriter
                 'description' => $state['description'] ?? null,
                 'active' => (bool) ($state['active'] ?? true),
                 'category_id' => $state['category_id'] ?? null,
+                'brand_id' => $state['brand_id'] ?? null,
                 'unit' => $state['unit'] ?? null,
                 'price_currency' => $state['price_currency'] ?? null,
                 'sale_price_net' => $state['sale_price_net'] ?? null,
@@ -121,6 +155,7 @@ final readonly class ProductWriter
                 'vat_rate_code' => $state['vat_rate_code'] ?? null,
             ]);
             $product->save();
+            $this->recordPriceChange($product, false, PriceChangeSource::ImportRevert, $actorId, $importRunId);
 
             $secondary = json_decode((string) ($state['secondary_barcodes'] ?? '[]'), true);
             $this->syncBarcodes($product, ['barcode' => $state['barcode'] ?? null, 'secondary_barcodes' => is_array($secondary) ? $secondary : []]);
@@ -140,6 +175,41 @@ final readonly class ProductWriter
 
             return $product;
         });
+    }
+
+    private function recordPriceChange(Product $product, bool $created, PriceChangeSource $source, ?int $actorId, ?int $importRunId): void
+    {
+        $hasPrice = $product->sale_price_net !== null || $product->sale_price_gross !== null || $product->purchase_price_net !== null;
+        $changed = $created
+            ? $hasPrice
+            : $product->wasChanged(['sale_price_net', 'sale_price_gross', 'purchase_price_net', 'vat_rate_code', 'price_currency']);
+
+        if (! $changed) {
+            return;
+        }
+
+        ProductPriceChange::query()->create([
+            'product_id' => $product->id,
+            'price_currency' => $product->price_currency,
+            'sale_price_net' => $product->sale_price_net,
+            'sale_price_gross' => $product->sale_price_gross,
+            'purchase_price_net' => $product->purchase_price_net,
+            'vat_rate_code' => $product->vat_rate_code,
+            'source' => $source->value,
+            'actor_id' => $actorId,
+            'import_run_id' => $importRunId,
+        ]);
+
+        $event = new ProductPriceChanged(
+            tenantId: $product->tenant_id,
+            productId: $product->id,
+            sku: $product->sku,
+            actorId: $actorId,
+            occurredAt: now()->toImmutable(),
+            importRunId: $importRunId,
+        );
+
+        DB::connection()->afterCommit(static fn () => event($event));
     }
 
     /**

@@ -9,6 +9,7 @@ return [
         'name' => 'Name',
         'type' => 'Product type',
         'category' => 'Category',
+        'brand' => 'Brand',
         'description' => 'Description',
         'active' => 'Active',
         'barcode' => 'Barcode (primary)',
@@ -22,6 +23,8 @@ return [
     'options' => [
         'default_type' => 'Product type when the file has none',
         'default_type_help' => 'Applied to new products only; existing products keep their type unless the file has a type column.',
+        'create_missing' => 'Create missing categories and brands',
+        'create_missing_help' => 'When on, an unknown category or brand name is created by the run (audited); otherwise the row is rejected. Reverting the run does not delete the created categories and brands.',
         'sku_from_barcode' => 'Use the barcode when the SKU is empty',
         'sku_from_barcode_help' => 'Rows without a SKU are matched by their barcode; a new product gets the barcode as its SKU.',
         'off' => 'Off',
@@ -29,6 +32,7 @@ return [
     ],
     'issues' => [
         'unknown_category' => 'The category does not exist. Create it first or fix the name.',
+        'unknown_brand' => 'The brand does not exist. Create it first or fix the name.',
         'limit_exceeded' => 'The product limit of the current plan would be exceeded.',
         'invalid_barcode' => 'The barcode must contain digits only (4 to 32 digits).',
         'duplicate_barcode' => 'The barcode already belongs to another product.',
