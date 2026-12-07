@@ -27,9 +27,8 @@
 - Egy `ProfileController::destroy` a felhasználót azonnal törli, ellenőrzés nélkül (nincs tulajdonos-ellenőrzés, nincs adatexport).
 
 **Website (`app/` és `resources/js`)**
-- Süti-sáv (`CookieConsent.vue`, `useConsent.ts`): csak a `Welcome` és a jogi dokumentum oldalon jelenik meg; a döntés a böngésző `localStorage`-ában van, a szerver csak a naplót kapja (`POST /consent`, `vendolum_visitor` süti); a szerver nem tudja, mit döntött a látogató. A bejelentkezési, regisztrációs oldalakon és az alkalmazásban nincs sáv és nincs beállítási felület.
-- A süti-táblázat kézzel van az adatkezelési tájékoztatóban; nincs süti-nyilvántartás, nincs süti-oldal.
-- Nincs Global Privacy Control (GPC) kezelés.
+- Süti-sáv (`CookieConsent.vue`, `useConsent.ts`): az S4 óta minden oldalon megjelenik (nyilvános, bejelentkezési és alkalmazás-oldalak); a szerver a döntést a `vendolum_consent` sütiből is ismeri, és a sáv ebből tudja, hogy már döntöttél (új böngészőben nem kér újra). A süti-tájékoztató a `/cookies` oldalon, a saját döntés és az előzmény a `/app/settings/privacy` oldalon érhető el; a jogrendszer szerinti alapérték (USA: opt-out) csak bérlő-kontextusban él, a nyilvános oldalon szigorú opt-in.
+- A süti-nyilvántartás (S3) és a süti-tájékoztató oldal (`/cookies`, S4) megvan; a süti-táblázat a nyilvántartásból generálódik. A Global Privacy Control jelzést (`Sec-GPC: 1`) a szerver az S3 óta kezeli.
 
 **Customers**
 - Vevőtörzs (név, e-mail, telefon, cím, adószám, megjegyzés); törlés végleges; **nincs** GDPR export, anonimizálás, helyesbítési kérelem-kezelés; a POS (`customer_id`) és az Invoicing (vevő-pillanatkép a számlán) a vevőre hivatkozik, a törlés viselkedése nincs rögzítve (a `details.md` nyitott feladata).
@@ -77,7 +76,7 @@ A szövegek forrása a megadott fájl; a „tervezet” jelzés a `config/legal.
 | Adatfeldolgozói szerződés (en) | `resources/legal/en/adatfeldolgozoi-szerzodes.md` | tervezet (S9), a magyar szöveg fordítása |
 | Adatkezelési tájékoztató (hu) | `resources/legal/hu/adatkezelesi-tajekoztato.md` | megvan, tervezet; S3 a süti-táblázatot generálja |
 | Adatkezelési tájékoztató (en) | `resources/legal/en/…` | S10 |
-| Süti-tájékoztató (hu, en) | `resources/legal/*/…` | S4 |
+| Süti-tájékoztató (hu, en) | `resources/legal/{hu,en}/suti-tajekoztato.md` | tervezet (S4); a süti-táblázat a nyilvántartásból generálódik; a verziója egyezik a `core_privacy.policy_version` értékkel |
 | Jogrendszer-melléklet (EU/UK/US, hu és en) | `resources/legal/{hu,en}/adatfeldolgozoi-szerzodes-melleklet-{eu,uk,us}.md` | tervezet (S9); az SCC-, UK Addendum- és CCPA-hivatkozások jogi ellenőrzésre várnak |
 | Bérlői adatvédelmi tájékoztató sablon, adatkezelési nyilvántartás sablon | S10 | S10 |
 | Az érintetti kérelmekre adott válasz-sablonok | S7 | S7 |

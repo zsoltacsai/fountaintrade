@@ -94,7 +94,48 @@ final class ConsentLogTest extends TestCase
         $log->record(new ConsentChoice(['marketing' => true], '2026-11', 'settings', 'visitor-3'));
 
         $this->assertCount(1, $log->history(null, $user->id));
-        $this->assertCount(3, $log->history('visitor-1', $user->id));
+        $this->assertCount(1, $log->history('visitor-1', $user->id));
+        $this->assertCount(2, $log->history('visitor-1', null));
+    }
+
+    public function test_two_accounts_in_the_same_browser_do_not_see_each_others_history(): void
+    {
+        $log = $this->app->make(ConsentLog::class);
+        $first = User::factory()->create();
+        $second = User::factory()->create();
+
+        $this->actingAs($first);
+        $log->record(new ConsentChoice(['analytics' => true], '2026-11', 'settings', 'shared-browser'));
+        $this->actingAs($second);
+        $log->record(new ConsentChoice(['marketing' => true], '2026-11', 'settings', 'shared-browser'));
+
+        $this->assertCount(1, $log->history('shared-browser', $first->id));
+        $this->assertCount(1, $log->history('shared-browser', $second->id));
+        $this->assertTrue($log->history('shared-browser', $first->id)[0]->categories['analytics']);
+        $this->assertFalse($log->history('shared-browser', $second->id)[0]->categories['analytics']);
+        $this->assertSame([], $log->history('shared-browser', null));
+    }
+
+    public function test_the_history_of_a_signed_in_user_is_limited_to_the_current_workspace(): void
+    {
+        $user = User::factory()->create();
+        $first = Tenant::create(['name' => 'First Shop']);
+        $second = Tenant::create(['name' => 'Second Shop']);
+        $log = $this->app->make(ConsentLog::class);
+        $context = $this->app->make(ManagesTenantContext::class);
+        $this->actingAs($user);
+
+        $context->runAs($first->id, fn () => $log->record(new ConsentChoice(['analytics' => true], '2026-11', 'settings', 'visitor-1')));
+        $context->runAs($second->id, fn () => $log->record(new ConsentChoice(['marketing' => true], '2026-11', 'settings', 'visitor-1')));
+
+        $inFirst = $context->runAs($first->id, fn () => $log->history('visitor-1', $user->id));
+        $inSecond = $context->runAs($second->id, fn () => $log->history('visitor-1', $user->id));
+
+        $this->assertCount(1, $inFirst);
+        $this->assertTrue($inFirst[0]->categories['analytics']);
+        $this->assertCount(1, $inSecond);
+        $this->assertTrue($inSecond[0]->categories['marketing']);
+        $this->assertCount(2, $log->history('visitor-1', $user->id));
     }
 
     public function test_the_history_is_empty_without_an_identity_and_respects_the_limit(): void
