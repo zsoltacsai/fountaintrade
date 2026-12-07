@@ -32,6 +32,8 @@ type Sale = {
     payment_method_label: string;
     net_total_formatted: string;
     vat_total_formatted: string;
+    rounding_total: number;
+    rounding_total_formatted: string;
     gross_total_formatted: string;
     returned_gross_total_formatted: string;
     is_fully_returned: boolean;
@@ -182,6 +184,14 @@ const submitStorno = (): void => {
                     {{ t('pos::pos.totals.gross') }}
                 </div>
                 <div class="font-medium">{{ sale.gross_total_formatted }}</div>
+            </div>
+            <div v-if="sale.rounding_total !== 0">
+                <div class="text-xs text-muted-foreground">
+                    {{ t('pos::pos.totals.rounding') }}
+                </div>
+                <div class="font-medium">
+                    {{ sale.rounding_total_formatted }}
+                </div>
             </div>
             <div>
                 <div class="text-xs text-muted-foreground">

@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property int $vat_total
  * @property int $gross_total
  * @property int $paid_total
+ * @property int $rounding_total
  * @property int $change_total
  * @property string|null $note
  * @property string|null $receipt_token
@@ -45,6 +46,7 @@ use Illuminate\Support\Carbon;
     'vat_total',
     'gross_total',
     'paid_total',
+    'rounding_total',
     'change_total',
     'note',
     'receipt_token',
@@ -69,6 +71,7 @@ final class Sale extends Model
             'vat_total' => 'integer',
             'gross_total' => 'integer',
             'paid_total' => 'integer',
+            'rounding_total' => 'integer',
             'change_total' => 'integer',
             'completed_at' => 'immutable_datetime',
         ];
@@ -104,6 +107,7 @@ final class Sale extends Model
             vatTotal: $this->vat_total,
             grossTotal: $this->gross_total,
             paidTotal: $this->paid_total,
+            roundingTotal: $this->rounding_total,
             changeTotal: $this->change_total,
             note: $this->note,
             actorId: $this->actor_id,

@@ -338,9 +338,12 @@ final readonly class DailyClosingController
                 'returns_count' => $row->returnsCount,
                 'returns_gross' => $row->returnsGross,
                 'net_gross' => $row->netGross,
+                'net_rounding' => $row->salesRounding - $row->returnsRounding,
                 'sales_gross_formatted' => $money($row->salesGross),
                 'returns_gross_formatted' => $money($row->returnsGross),
                 'net_gross_formatted' => $money($row->netGross),
+                'net_rounding_formatted' => $money($row->salesRounding - $row->returnsRounding),
+                'net_settled_formatted' => $money($row->netGross + $row->salesRounding - $row->returnsRounding),
             ], $paymentBreakdown),
             'cash_summary' => [
                 'session_count' => $cashSummary->sessionCount,
