@@ -12,6 +12,7 @@ type Regime = {
     us_state: string | null;
     laws: string[];
     state_law: string | null;
+    state_law_verified: boolean;
     authority: { name: string; url: string };
     request_deadline_days: number;
     request_extension_days: number;
@@ -30,7 +31,10 @@ defineProps<{
     reviewed: boolean;
 }>();
 
-const { t } = useI18n();
+const { t, formatNumber } = useI18n();
+
+const unit = (value: number, unit: 'day' | 'hour' | 'year'): string =>
+    formatNumber(value, { style: 'unit', unit, unitDisplay: 'long' });
 </script>
 
 <template>
@@ -79,7 +83,16 @@ const { t } = useI18n();
                     <dt class="text-muted-foreground">
                         {{ t('core::privacy.basis.state_law') }}
                     </dt>
-                    <dd>{{ regime.state_law }}</dd>
+                    <dd>
+                        {{ regime.state_law }}
+                        <span
+                            v-if="!regime.state_law_verified"
+                            class="text-xs text-muted-foreground"
+                            data-test="privacy-state-law-unverified"
+                        >
+                            ({{ t('core::privacy.state_law_unverified') }})
+                        </span>
+                    </dd>
                 </div>
                 <div>
                     <dt class="text-muted-foreground">
@@ -110,8 +123,8 @@ const { t } = useI18n();
                 </span>
                 {{
                     t('core::privacy.duties.requests_value', {
-                        days: regime.request_deadline_days,
-                        extension: regime.request_extension_days,
+                        days: unit(regime.request_deadline_days, 'day'),
+                        extension: unit(regime.request_extension_days, 'day'),
                     })
                 }}
             </p>
@@ -123,7 +136,7 @@ const { t } = useI18n();
                     regime.breach_notice_hours === null
                         ? t('core::privacy.duties.breach_none')
                         : t('core::privacy.duties.breach_value', {
-                              hours: regime.breach_notice_hours,
+                              hours: unit(regime.breach_notice_hours, 'hour'),
                           })
                 }}
             </p>
@@ -133,7 +146,7 @@ const { t } = useI18n();
                 </span>
                 {{
                     t('core::privacy.duties.retention_value', {
-                        years: regime.accounting_retention_years,
+                        years: unit(regime.accounting_retention_years, 'year'),
                     })
                 }}
             </p>

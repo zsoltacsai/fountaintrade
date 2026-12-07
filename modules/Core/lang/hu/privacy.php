@@ -7,6 +7,7 @@ return [
     'description' => 'A munkaterület országa szerint rád vonatkozó adatvédelmi szabályok összefoglalója.',
     'draft_notice' => 'Tervezet: az összefoglaló tájékoztató jellegű sablon, jogászi jóváhagyásig nem tekinthető jogi tanácsnak.',
     'retention_unverified' => 'A számviteli megőrzési idő ennél az országnál még nincs könyvelővel megerősítve.',
+    'state_law_unverified' => 'Az állami törvény tervezetként szerepel: jogász még nem erősítette meg.',
     'basis' => [
         'country' => 'Ország',
         'state' => 'Állam',
@@ -17,12 +18,12 @@ return [
     'duties' => [
         'title' => 'Határidők és kötelezettségek',
         'requests' => 'Érintetti kérelem megválaszolása',
-        'requests_value' => ':days nap, indokolt esetben további :extension nappal hosszabbítható.',
+        'requests_value' => ':days, indokolt esetben további :extension hosszabbítással.',
         'breach' => 'Adatvédelmi incidens bejelentése a hatóságnak',
-        'breach_value' => ':hours órán belül',
+        'breach_value' => 'legfeljebb :hours',
         'breach_none' => 'Államonként eltér.',
         'retention' => 'Számviteli bizonylatok megőrzése',
-        'retention_value' => ':years év',
+        'retention_value' => ':years',
     ],
     'consent' => [
         'title' => 'Sütik és követés',
