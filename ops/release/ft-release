@@ -83,7 +83,7 @@ file_at() {
 }
 
 module_directories() {
-    git_ ls-tree --name-only "$FT_RELEASE_REF" modules/ 2>/dev/null | sed 's#^modules/##' | sort
+    git_ ls-tree --name-only "$FT_RELEASE_REF" modules/ | sed 's#^modules/##' | sort
 }
 
 module_json_version() {
@@ -247,13 +247,15 @@ command_build_args() {
 }
 
 migration_entries() {
-    local previous=$1 status path kind change unused
+    local previous=$1 status path kind change unused listing
 
     if [[ -n $previous ]]; then
-        git_ diff --name-status --no-renames "$previous" "$FT_RELEASE_REF" -- database modules
+        listing=$(git_ diff --name-status --no-renames "$previous" "$FT_RELEASE_REF" -- database modules) || return 1
     else
-        git_ ls-tree -r --name-only "$FT_RELEASE_REF" -- database modules | sed 's/^/A\t/'
-    fi | grep -E "$MIGRATION_PATH_PATTERN" | while IFS=$'\t' read -r status path; do
+        listing=$(git_ ls-tree -r --name-only "$FT_RELEASE_REF" -- database modules | sed 's/^/A\t/') || return 1
+    fi
+
+    { grep -E "$MIGRATION_PATH_PATTERN" <<<"$listing" || true; } | while IFS=$'\t' read -r status path; do
         [[ $path == *.php ]] || continue
 
         case $status in
@@ -279,7 +281,9 @@ migration_entries() {
 }
 
 module_entries() {
-    local previous=$1 directory current before changed
+    local previous=$1 directory current before changed directories
+
+    directories=$(module_directories) || return 1
 
     while IFS= read -r directory; do
         [[ -n $directory ]] || continue
@@ -297,16 +301,23 @@ module_entries() {
 
         jq -cn --arg directory "$directory" --arg version "$current" --arg before "$before" --argjson changed "$changed" \
             '{directory: $directory, version: $version, previous_version: (if $before == "" then null else $before end), changed: $changed}'
-    done < <(module_directories)
+    done <<<"$directories"
 }
 
 command_meta() {
-    local version=$1 previous json build date revision
+    local version=$1 previous json build date revision modules migrations
 
     previous=$(previous_tag "$version")
-    json=$(release_json)
+    json=$(release_json) || return 1
     date=${FT_RELEASE_DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
-    revision=$(git_ rev-parse "$FT_RELEASE_REF^{commit}")
+    revision=$(git_ rev-parse "$FT_RELEASE_REF^{commit}") || return 1
+    modules=$(module_entries "$previous") || return 1
+    migrations=$(migration_entries "$previous") || return 1
+
+    if [[ -z $modules ]]; then
+        printf 'ft-release: no modules found at %s\n' "$FT_RELEASE_REF" >&2
+        return 1
+    fi
 
     build=$(jq -n \
         --argjson release "$json" \
@@ -315,8 +326,8 @@ command_meta() {
         --arg revision "$revision" \
         --arg date "$date" \
         --arg app "$APP_REF" --arg web "$WEB_REF" --arg tools "$TOOLS_REF" \
-        --slurpfile modules <(module_entries "$previous") \
-        --slurpfile migrations <(migration_entries "$previous") \
+        --slurpfile modules <(printf '%s\n' "$modules") \
+        --slurpfile migrations <(printf '%s\n' "$migrations") \
         '{
             schema: 1,
             version: $version,
@@ -337,7 +348,7 @@ command_meta() {
                 expand: [$migrations[] | select(.kind == "expand")],
                 contract: [$migrations[] | select(.kind == "contract")]
             }
-        }')
+        }') || return 1
 
     printf '%s\n' "$build"
 }
