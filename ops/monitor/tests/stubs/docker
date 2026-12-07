@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -u
+
+printf '%s\n' "$*" >>"${STUB_LOG:-/dev/null}"
+printf 'token=%s\n' "${FT_HEALTH_TOKEN:-}" >>"${STUB_ENV_LOG:-/dev/null}"
+
+target=""
+for argument in "$@"; do
+    case $argument in
+        */health/ready | */health/metrics) target=$argument ;;
+    esac
+done
+
+[[ -n $target ]] || exit 1
+
+http=0
+[[ $* == *" nc "* ]] && http=1
+
+emit() {
+    if ((http)); then
+        printf 'HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n'
+    fi
+    cat
+}
+
+case $target in
+    */health/ready)
+        [[ -z ${STUB_READY_FAIL:-} ]] || exit 1
+        printf '{"status":"ok"}' | emit
+        ;;
+    */health/metrics)
+        [[ -f ${STUB_METRICS:-} ]] || exit 1
+        emit <"$STUB_METRICS"
+        ;;
+esac

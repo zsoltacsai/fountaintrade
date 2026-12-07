@@ -1,0 +1,13 @@
+[Unit]
+Description=FountainTrade monitoring checks and alerts
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/fountaintrade/ops/monitor/ft-monitor run
+SuccessExitStatus=1
+Nice=10
+TimeoutStartSec=2min
+NoNewPrivileges=true
+ProtectHome=true

@@ -1,0 +1,643 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+readonly EXIT_PROBLEM=1
+readonly EXIT_USAGE=2
+
+readonly MONITOR_KEYS=(
+    FT_COMPOSE_PROJECT FT_STATE_DIR FT_BACKUP_LOG
+    FT_MONITOR_EDGE_CONTAINER FT_MONITOR_HEALTH_TOKEN_FILE FT_MONITOR_PROBE_TIMEOUT FT_MONITOR_INTERVAL
+    FT_MONITOR_HEARTBEAT_WARN FT_MONITOR_HEARTBEAT_CRIT FT_MONITOR_FAILED_JOBS_WARN
+    FT_MONITOR_QUEUE_PENDING_WARN FT_MONITOR_CRITICAL_QUEUES FT_MONITOR_CRITICAL_PENDING_WARN
+    FT_MONITOR_EXCEPTIONS_WARN FT_MONITOR_DISK_PATH FT_MONITOR_DISK_WARN_PERCENT FT_MONITOR_DISK_CRIT_PERCENT
+    FT_MONITOR_DISK_MIN_FREE_MB FT_MONITOR_BACKUP_MAX_HOURS FT_MONITOR_BINLOG_MAX_MINUTES
+    FT_MONITOR_AGENT_MAX_SECONDS FT_MONITOR_MAINTENANCE_MAX_MINUTES FT_MONITOR_CERT_FILE
+    FT_MONITOR_CERT_WARN_DAYS FT_MONITOR_CERT_CRIT_DAYS FT_MONITOR_BACKUP_CHECK FT_MONITOR_AGENT_CHECK
+    FT_ALERT_COMMAND FT_ALERT_REPEAT_MINUTES FT_ALERT_HOST
+)
+
+declare -a CHECK_ORDER=()
+declare -A CHECK_STATUS=()
+declare -A CHECK_MESSAGE=()
+declare -A PREVIOUS_STATUS=()
+declare -A PREVIOUS_ALERTED=()
+declare -A METRIC_CACHE=()
+
+usage() {
+    cat >&2 <<'USAGE'
+usage: ft-monitor <command>
+
+commands:
+  run       run every check once, write the status files and send alerts on state changes
+  check     run every check once and print the result without alerts or status files
+  status    print the last result of `run`
+
+Exit code: 0 when every check is ok, 1 when a check is warning or critical, 2 on usage errors.
+USAGE
+    exit "$EXIT_USAGE"
+}
+
+load_config() {
+    local config_file=${FT_MONITOR_CONFIG:-/etc/fountaintrade/monitor.env}
+    local deploy_file=${FT_CONFIG:-/etc/fountaintrade/deploy.env}
+    local name
+    local -A overrides=()
+
+    for name in "${MONITOR_KEYS[@]}"; do
+        if [[ -v $name ]]; then
+            overrides[$name]=${!name}
+        fi
+    done
+
+    if [[ -f $deploy_file ]]; then
+        # shellcheck source=/dev/null
+        source "$deploy_file"
+    fi
+
+    if [[ -f $config_file ]]; then
+        # shellcheck source=/dev/null
+        source "$config_file"
+    fi
+
+    for name in "${!overrides[@]}"; do
+        printf -v "$name" '%s' "${overrides[$name]}"
+    done
+
+    : "${FT_COMPOSE_PROJECT:=fountaintrade}"
+    : "${FT_STATE_DIR:=/var/lib/fountaintrade}"
+    : "${FT_BACKUP_LOG:=$FT_STATE_DIR/backup.log}"
+    : "${FT_MONITOR_EDGE_CONTAINER:=${FT_COMPOSE_PROJECT}-edge-1}"
+    : "${FT_MONITOR_HEALTH_TOKEN_FILE:=}"
+    : "${FT_MONITOR_PROBE_TIMEOUT:=8}"
+    : "${FT_MONITOR_INTERVAL:=60}"
+    : "${FT_MONITOR_HEARTBEAT_WARN:=180}"
+    : "${FT_MONITOR_HEARTBEAT_CRIT:=600}"
+    : "${FT_MONITOR_FAILED_JOBS_WARN:=50}"
+    : "${FT_MONITOR_QUEUE_PENDING_WARN:=1000}"
+    : "${FT_MONITOR_CRITICAL_QUEUES:=critical invoicing}"
+    : "${FT_MONITOR_CRITICAL_PENDING_WARN:=50}"
+    : "${FT_MONITOR_EXCEPTIONS_WARN:=25}"
+    : "${FT_MONITOR_DISK_PATH:=$FT_STATE_DIR}"
+    : "${FT_MONITOR_DISK_WARN_PERCENT:=80}"
+    : "${FT_MONITOR_DISK_CRIT_PERCENT:=90}"
+    : "${FT_MONITOR_DISK_MIN_FREE_MB:=2048}"
+    : "${FT_MONITOR_BACKUP_MAX_HOURS:=26}"
+    : "${FT_MONITOR_BINLOG_MAX_MINUTES:=15}"
+    : "${FT_MONITOR_AGENT_MAX_SECONDS:=120}"
+    : "${FT_MONITOR_MAINTENANCE_MAX_MINUTES:=30}"
+    : "${FT_MONITOR_CERT_FILE:=}"
+    : "${FT_MONITOR_CERT_WARN_DAYS:=14}"
+    : "${FT_MONITOR_CERT_CRIT_DAYS:=5}"
+    : "${FT_MONITOR_BACKUP_CHECK:=1}"
+    : "${FT_MONITOR_AGENT_CHECK:=1}"
+    : "${FT_ALERT_COMMAND:=}"
+    : "${FT_ALERT_REPEAT_MINUTES:=360}"
+    : "${FT_ALERT_HOST:=$(hostname 2>/dev/null || printf unknown)}"
+
+    STATUS_DIR=$FT_STATE_DIR/status
+    EDGE_DIR=$FT_STATE_DIR/edge
+    PUBLIC_DIR=$EDGE_DIR/status
+    STATE_FILE=$FT_STATE_DIR/monitor.state
+    LOG_FILE=$FT_STATE_DIR/monitor.log
+}
+
+now_epoch() {
+    printf '%(%s)T' -1
+}
+
+timestamp() {
+    printf '%(%Y-%m-%dT%H:%M:%SZ)T' -1
+}
+
+record() {
+    local name=$1 status=$2 message=$3
+
+    CHECK_ORDER+=("$name")
+    CHECK_STATUS[$name]=$status
+    CHECK_MESSAGE[$name]=$message
+}
+
+iso_to_epoch() {
+    date -u -d "$1" +%s 2>/dev/null
+}
+
+probe_with_token() {
+    local path=$1 response status
+
+    # shellcheck disable=SC2016
+    response=$(FT_HEALTH_TOKEN=$(<"$FT_MONITOR_HEALTH_TOKEN_FILE") timeout "$((FT_MONITOR_PROBE_TIMEOUT + 4))" \
+        docker exec -e FT_HEALTH_TOKEN "$FT_MONITOR_EDGE_CONTAINER" sh -c \
+        'printf "GET %s HTTP/1.0\r\nHost: localhost\r\nX-Health-Token: %s\r\n\r\n" "$1" "$FT_HEALTH_TOKEN" | nc -w "$2" 127.0.0.1 80' \
+        sh "$path" "$FT_MONITOR_PROBE_TIMEOUT") || return 1
+
+    status=$(head -n 1 <<<"$response" | awk '{print $2}')
+    [[ $status == 200 ]] || return 1
+
+    sed '1,/^\r\{0,1\}$/d' <<<"$response"
+}
+
+probe() {
+    local path=$1
+
+    if [[ -n $FT_MONITOR_HEALTH_TOKEN_FILE && -r $FT_MONITOR_HEALTH_TOKEN_FILE ]]; then
+        probe_with_token "$path"
+        return
+    fi
+
+    timeout "$((FT_MONITOR_PROBE_TIMEOUT + 4))" docker exec "$FT_MONITOR_EDGE_CONTAINER" wget -q -O - -T "$FT_MONITOR_PROBE_TIMEOUT" "http://127.0.0.1$path"
+}
+
+check_ready() {
+    if probe /health/ready >/dev/null 2>&1; then
+        record application ok "readiness probe passed"
+    else
+        record application crit "readiness probe failed"
+    fi
+}
+
+load_metrics() {
+    local body
+
+    if ! body=$(probe /health/metrics 2>/dev/null) || ! jq -e . >/dev/null 2>&1 <<<"$body"; then
+        METRIC_CACHE[json]=""
+        return 1
+    fi
+
+    METRIC_CACHE[json]=$body
+}
+
+metric() {
+    jq -r "$1" <<<"${METRIC_CACHE[json]}"
+}
+
+check_metrics() {
+    local age failed exceptions queue pending seen=0 worst=ok messages=()
+
+    if ! load_metrics; then
+        record scheduler unknown "metrics endpoint unavailable"
+        record queues unknown "metrics endpoint unavailable"
+        record failed_jobs unknown "metrics endpoint unavailable"
+        record exceptions unknown "metrics endpoint unavailable"
+        return 0
+    fi
+
+    age=$(metric '.scheduler_heartbeat_age_seconds // "null"')
+    if [[ $age == null ]]; then
+        record scheduler crit "no scheduler heartbeat recorded"
+    elif ((age >= FT_MONITOR_HEARTBEAT_CRIT)); then
+        record scheduler crit "last scheduler heartbeat ${age}s ago"
+    elif ((age >= FT_MONITOR_HEARTBEAT_WARN)); then
+        record scheduler warn "last scheduler heartbeat ${age}s ago"
+    else
+        record scheduler ok "last scheduler heartbeat ${age}s ago"
+    fi
+
+    while IFS=$'\t' read -r queue pending; do
+        [[ -n $queue ]] || continue
+        seen=$((seen + 1))
+        if [[ $pending == null ]]; then
+            messages+=("$queue unreadable")
+            [[ $worst == ok ]] && worst=warn
+            continue
+        fi
+        if [[ " $FT_MONITOR_CRITICAL_QUEUES " == *" $queue "* ]]; then
+            if ((pending > FT_MONITOR_CRITICAL_PENDING_WARN)); then
+                messages+=("$queue has $pending pending jobs")
+                worst=warn
+            fi
+        elif ((pending > FT_MONITOR_QUEUE_PENDING_WARN)); then
+            messages+=("$queue has $pending pending jobs")
+            worst=warn
+        fi
+    done < <(metric '(.queues // {}) | to_entries[] | "\(.key)\t\(.value.pending // "null")"')
+
+    if ((seen == 0)); then
+        record queues unknown "the metrics list no queues"
+    elif [[ $worst == ok ]]; then
+        record queues ok "queue depths within limits"
+    else
+        record queues "$worst" "$(IFS=';'; printf '%s' "${messages[*]}")"
+    fi
+
+    failed=$(metric '.failed_jobs // "null"')
+    if [[ $failed == null ]]; then
+        record failed_jobs warn "failed job count unavailable"
+    elif ((failed > FT_MONITOR_FAILED_JOBS_WARN)); then
+        record failed_jobs warn "$failed failed jobs"
+    else
+        record failed_jobs ok "$failed failed jobs"
+    fi
+
+    exceptions=$(metric '.exceptions.count // 0')
+    if ((exceptions > FT_MONITOR_EXCEPTIONS_WARN)); then
+        record exceptions warn "$exceptions exceptions in the last $(metric '.exceptions.window_minutes // 5') minutes"
+    else
+        record exceptions ok "$exceptions exceptions in the last $(metric '.exceptions.window_minutes // 5') minutes"
+    fi
+}
+
+check_disk() {
+    local line used available
+
+    if ! line=$(df -Pm "$FT_MONITOR_DISK_PATH" 2>/dev/null | awk 'NR==2 {gsub("%", "", $5); print $4, $5}') || [[ -z $line ]]; then
+        record disk unknown "disk usage unavailable"
+        return 0
+    fi
+
+    read -r available used <<<"$line"
+
+    if ((used >= FT_MONITOR_DISK_CRIT_PERCENT || available < FT_MONITOR_DISK_MIN_FREE_MB)); then
+        record disk crit "${used}% used, ${available} MB free"
+    elif ((used >= FT_MONITOR_DISK_WARN_PERCENT)); then
+        record disk warn "${used}% used, ${available} MB free"
+    else
+        record disk ok "${used}% used, ${available} MB free"
+    fi
+}
+
+last_backup_success() {
+    local command=$1 line
+
+    [[ -f $FT_BACKUP_LOG ]] || return 1
+
+    line=$(grep -F "\"command\":\"$command\"" "$FT_BACKUP_LOG" | grep -F '"step":"result"' | grep -F '"status":"success"' | tail -n 1) || return 1
+    [[ -n $line ]] || return 1
+
+    jq -r '.ts' <<<"$line"
+}
+
+check_backups() {
+    [[ $FT_MONITOR_BACKUP_CHECK == 1 ]] || return 0
+
+    local now stamp epoch age
+
+    now=$(now_epoch)
+
+    if stamp=$(last_backup_success full) && epoch=$(iso_to_epoch "$stamp"); then
+        age=$(((now - epoch) / 60))
+        if ((age > FT_MONITOR_BACKUP_MAX_HOURS * 60)); then
+            record backup crit "last successful full backup $((age / 60)) hours ago"
+        else
+            record backup ok "last successful full backup $((age / 60)) hours ago"
+        fi
+    else
+        record backup crit "no successful full backup recorded"
+    fi
+
+    if stamp=$(last_backup_success binlog) && epoch=$(iso_to_epoch "$stamp"); then
+        age=$(((now - epoch) / 60))
+        if ((age > FT_MONITOR_BINLOG_MAX_MINUTES)); then
+            record binlog crit "last binlog shipment ${age} minutes ago"
+        else
+            record binlog ok "last binlog shipment ${age} minutes ago"
+        fi
+    else
+        record binlog crit "no successful binlog shipment recorded"
+    fi
+}
+
+check_agent() {
+    [[ $FT_MONITOR_AGENT_CHECK == 1 ]] || return 0
+
+    local file=$STATUS_DIR/agent.json stamp epoch age
+
+    if [[ ! -f $file ]] || ! stamp=$(jq -r '.heartbeat_at // empty' "$file" 2>/dev/null) || [[ -z $stamp ]] || ! epoch=$(iso_to_epoch "$stamp"); then
+        record agent warn "no update agent heartbeat"
+        return 0
+    fi
+
+    age=$(($(now_epoch) - epoch))
+    if ((age > FT_MONITOR_AGENT_MAX_SECONDS)); then
+        record agent warn "update agent heartbeat ${age}s ago"
+    else
+        record agent ok "update agent heartbeat ${age}s ago"
+    fi
+}
+
+check_deploy() {
+    local file=$STATUS_DIR/current.json maintenance_file=$EDGE_DIR/maintenance-on.map status command modified age
+
+    if [[ -f $maintenance_file ]]; then
+        modified=$(stat -c %Y "$maintenance_file" 2>/dev/null || printf 0)
+        age=$((($(now_epoch) - modified) / 60))
+        if ((age > FT_MONITOR_MAINTENANCE_MAX_MINUTES)); then
+            record maintenance crit "maintenance mode has been on for ${age} minutes"
+        else
+            record maintenance ok "maintenance mode is on for ${age} minutes"
+        fi
+    else
+        record maintenance ok "maintenance mode is off"
+    fi
+
+    if [[ ! -f $file ]]; then
+        record deploy ok "no deploy recorded"
+        return 0
+    fi
+
+    status=$(jq -r '.last_result.status // empty' "$file" 2>/dev/null || true)
+    command=$(jq -r '.last_result.command // "deploy"' "$file" 2>/dev/null || printf deploy)
+
+    case $status in
+        '' | success) record deploy ok "last $command: ${status:-none}" ;;
+        refused) record deploy warn "last $command was refused" ;;
+        *) record deploy crit "last $command ended with $status" ;;
+    esac
+}
+
+check_certificate() {
+    [[ -n $FT_MONITOR_CERT_FILE ]] || return 0
+
+    if [[ ! -r $FT_MONITOR_CERT_FILE ]]; then
+        record certificate warn "certificate file is not readable"
+    elif ! openssl x509 -checkend 0 -noout -in "$FT_MONITOR_CERT_FILE" >/dev/null 2>&1; then
+        record certificate crit "certificate has expired"
+    elif ! openssl x509 -checkend "$((FT_MONITOR_CERT_CRIT_DAYS * 86400))" -noout -in "$FT_MONITOR_CERT_FILE" >/dev/null 2>&1; then
+        record certificate crit "certificate expires within $FT_MONITOR_CERT_CRIT_DAYS days"
+    elif ! openssl x509 -checkend "$((FT_MONITOR_CERT_WARN_DAYS * 86400))" -noout -in "$FT_MONITOR_CERT_FILE" >/dev/null 2>&1; then
+        record certificate warn "certificate expires within $FT_MONITOR_CERT_WARN_DAYS days"
+    else
+        record certificate ok "certificate is valid"
+    fi
+}
+
+run_checks() {
+    CHECK_ORDER=()
+    CHECK_STATUS=()
+    CHECK_MESSAGE=()
+
+    check_ready
+    check_metrics
+    check_disk
+    check_backups
+    check_agent
+    check_deploy
+    check_certificate
+}
+
+overall_status() {
+    local name worst=ok
+
+    for name in "${CHECK_ORDER[@]}"; do
+        case ${CHECK_STATUS[$name]} in
+            crit) printf crit; return 0 ;;
+            warn | unknown) worst=warn ;;
+        esac
+    done
+
+    printf '%s' "$worst"
+}
+
+print_result() {
+    local name
+
+    for name in "${CHECK_ORDER[@]}"; do
+        printf '%-12s %-8s %s\n' "$name" "${CHECK_STATUS[$name]}" "${CHECK_MESSAGE[$name]}"
+    done
+}
+
+write_atomic() {
+    local target=$1 tmp
+
+    mkdir -p "$(dirname -- "$target")"
+    tmp=$(mktemp "$(dirname -- "$target")/.tmp.XXXXXX")
+    if ! cat >"$tmp"; then
+        rm -f "$tmp"
+        return 1
+    fi
+    chmod 0644 "$tmp"
+    mv -f "$tmp" "$target"
+}
+
+write_status_files() {
+    local overall name json='{}'
+
+    overall=$(overall_status)
+
+    for name in "${CHECK_ORDER[@]}"; do
+        json=$(jq -c --arg name "$name" --arg status "${CHECK_STATUS[$name]}" --arg message "${CHECK_MESSAGE[$name]}" '. + {($name): {status: $status, message: $message}}' <<<"$json")
+    done
+
+    jq -n --arg updated "$(timestamp)" --arg overall "$overall" --argjson checks "$json" --argjson interval "$FT_MONITOR_INTERVAL" \
+        '{schema: 1, updated_at: $updated, interval_seconds: $interval, overall: $overall, checks: $checks}' | write_atomic "$STATUS_DIR/monitor.json"
+
+    write_public_page
+}
+
+public_component() {
+    local label=$1
+    shift
+    local name worst=ok
+
+    for name in "$@"; do
+        [[ -v CHECK_STATUS[$name] ]] || continue
+        case ${CHECK_STATUS[$name]} in
+            crit) worst=crit ;;
+            warn | unknown) [[ $worst == crit ]] || worst=warn ;;
+        esac
+    done
+
+    printf '%s\t%s\n' "$label" "$worst"
+}
+
+write_public_page() {
+    local maintenance=false state application processing label status html rows=""
+    local -a components=()
+
+    [[ -f $EDGE_DIR/maintenance-on.map ]] && maintenance=true
+
+    application=$(public_component application application)
+    processing=$(public_component processing scheduler queues failed_jobs)
+    components=("$application" "$processing")
+
+    state=operational
+    if [[ ${processing##*$'\t'} != ok ]]; then
+        state=degraded
+    fi
+    case ${application##*$'\t'} in
+        crit) state=outage ;;
+        ok) ;;
+        *) state=degraded ;;
+    esac
+
+    if [[ $maintenance == true ]]; then
+        state=maintenance
+    fi
+
+    jq -n --arg updated "$(timestamp)" --arg state "$state" \
+        --arg application "${application##*$'\t'}" --arg processing "${processing##*$'\t'}" \
+        '{schema: 1, updated_at: $updated, state: $state, components: {application: $application, background_processing: $processing}}' |
+        write_atomic "$PUBLIC_DIR/status.json"
+
+    for label in "${components[@]}"; do
+        status=${label##*$'\t'}
+        label=${label%%$'\t'*}
+        case $label in
+            application) label="Application / Alkalmaz&aacute;s" ;;
+            *) label="Background processing / H&aacute;tt&eacute;rfeldolgoz&aacute;s" ;;
+        esac
+        case $status in
+            ok) status="Operational / M&#369;k&ouml;dik" ;;
+            warn) status="Degraded / Lassabb" ;;
+            *) status="Disruption / Hiba" ;;
+        esac
+        rows+="<tr><td>$label</td><td>$status</td></tr>"
+    done
+
+    case $state in
+        operational) html="All systems operational / Minden rendszer m&#369;k&ouml;dik" ;;
+        degraded) html="Degraded performance / Cs&ouml;kkent teljes&iacute;tm&eacute;ny" ;;
+        maintenance) html="Scheduled maintenance / Karbantart&aacute;s" ;;
+        *) html="Service disruption / Szolg&aacute;ltat&aacute;s-kies&eacute;s" ;;
+    esac
+
+    {
+        printf '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        printf '<meta http-equiv="refresh" content="60"><title>Vendolum status</title></head>'
+        printf '<body style="font-family:system-ui,sans-serif;max-width:36rem;margin:3rem auto;padding:0 1rem">'
+        printf '<h1>Vendolum status</h1><p><strong>%s</strong></p><table style="border-collapse:collapse;width:100%%">%s</table>' "$html" "$rows"
+        printf '<p style="color:#666;font-size:.85rem">Updated / Friss&iacute;tve: %s</p></body></html>\n' "$(timestamp)"
+    } | write_atomic "$PUBLIC_DIR/index.html"
+}
+
+load_state() {
+    local name status alerted
+
+    PREVIOUS_STATUS=()
+    PREVIOUS_ALERTED=()
+
+    [[ -f $STATE_FILE ]] || return 0
+
+    while IFS=$'\t' read -r name status alerted; do
+        [[ -n $name ]] || continue
+        PREVIOUS_STATUS[$name]=$status
+        PREVIOUS_ALERTED[$name]=${alerted:-0}
+    done <"$STATE_FILE"
+}
+
+save_state() {
+    local name
+
+    for name in "${CHECK_ORDER[@]}"; do
+        printf '%s\t%s\t%s\n' "$name" "${CHECK_STATUS[$name]}" "${PREVIOUS_ALERTED[$name]:-0}"
+    done | write_atomic "$STATE_FILE"
+}
+
+log_alert() {
+    local name=$1 status=$2 message=$3 delivered=$4
+
+    jq -cn --arg ts "$(timestamp)" --arg check "$name" --arg status "$status" --arg message "$message" --arg delivered "$delivered" \
+        '{ts: $ts, check: $check, status: $status, message: $message, delivered: $delivered}' >>"$LOG_FILE"
+}
+
+send_alert() {
+    local name=$1 status=$2 previous=$3 message=$4
+
+    if [[ -z $FT_ALERT_COMMAND ]]; then
+        log_alert "$name" "$status" "$message" skipped
+        return 0
+    fi
+
+    if FT_ALERT_CHECK=$name FT_ALERT_STATUS=$status FT_ALERT_PREVIOUS=$previous FT_ALERT_MESSAGE=$message FT_ALERT_HOST=$FT_ALERT_HOST \
+        timeout 60 bash -c "$FT_ALERT_COMMAND" >/dev/null 2>&1; then
+        log_alert "$name" "$status" "$message" yes
+        return 0
+    fi
+
+    log_alert "$name" "$status" "$message" failed
+    return 1
+}
+
+dispatch_alerts() {
+    local name status previous message now repeat last
+
+    now=$(now_epoch)
+    repeat=$((FT_ALERT_REPEAT_MINUTES * 60))
+
+    for name in "${CHECK_ORDER[@]}"; do
+        status=${CHECK_STATUS[$name]}
+        message=${CHECK_MESSAGE[$name]}
+        previous=${PREVIOUS_STATUS[$name]:-ok}
+        last=${PREVIOUS_ALERTED[$name]:-0}
+
+        if [[ $status == "$previous" ]]; then
+            if [[ $status == crit || $status == warn ]] && ((now - last >= repeat)); then
+                if send_alert "$name" "$status" "$previous" "$message (still)"; then
+                    PREVIOUS_ALERTED[$name]=$now
+                fi
+            fi
+            continue
+        fi
+
+        if [[ $status == unknown ]]; then
+            continue
+        fi
+
+        if [[ $status == ok ]]; then
+            send_alert "$name" ok "$previous" "$message" || true
+            PREVIOUS_ALERTED[$name]=0
+        elif send_alert "$name" "$status" "$previous" "$message"; then
+            PREVIOUS_ALERTED[$name]=$now
+        fi
+    done
+}
+
+carry_unknown() {
+    local name
+
+    for name in "${CHECK_ORDER[@]}"; do
+        if [[ ${CHECK_STATUS[$name]} == unknown && -n ${PREVIOUS_STATUS[$name]:-} ]]; then
+            CHECK_STATUS[$name]=${PREVIOUS_STATUS[$name]}
+        fi
+    done
+}
+
+command_run() {
+    mkdir -p "$STATUS_DIR" "$PUBLIC_DIR"
+    load_state
+    run_checks
+    dispatch_alerts
+    carry_unknown
+    write_status_files
+    save_state
+    print_result
+    [[ $(overall_status) == ok ]] || return "$EXIT_PROBLEM"
+}
+
+command_check() {
+    run_checks
+    print_result
+    [[ $(overall_status) == ok ]] || return "$EXIT_PROBLEM"
+}
+
+command_status() {
+    [[ -f $STATUS_DIR/monitor.json ]] || {
+        printf 'ft-monitor: no result recorded yet\n' >&2
+        return "$EXIT_PROBLEM"
+    }
+
+    jq -r '"overall: \(.overall) (updated \(.updated_at))", (.checks | to_entries[] | "\(.key)\t\(.value.status)\t\(.value.message)")' "$STATUS_DIR/monitor.json"
+}
+
+main() {
+    [[ $# -eq 1 ]] || usage
+
+    local command=$1
+
+    for tool in jq docker; do
+        command -v "$tool" >/dev/null 2>&1 || {
+            printf 'ft-monitor: %s is required\n' "$tool" >&2
+            exit "$EXIT_USAGE"
+        }
+    done
+
+    load_config
+
+    case $command in
+        run) command_run ;;
+        check) command_check ;;
+        status) command_status ;;
+        *) usage ;;
+    esac
+}
+
+main "$@"

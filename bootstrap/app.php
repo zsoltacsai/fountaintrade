@@ -11,6 +11,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RestrictToInternalNetwork;
 use App\Http\Middleware\SetLocale;
+use App\Monitoring\ExceptionCounter;
 use App\Providers\RateLimitServiceProvider;
 use App\Security\SensitiveInput;
 use Illuminate\Foundation\Application;
@@ -66,6 +67,10 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Throwable $exception): bool => $exception instanceof HttpExceptionInterface
                 && ($exception->getStatusCode() < 500 || $exception->getStatusCode() === 503),
         );
+
+        $exceptions->report(function (Throwable $exception): void {
+            app(ExceptionCounter::class)->record($exception);
+        });
 
         $exceptions->context(fn (Throwable $exception): array => app(ExceptionReportContext::class)($exception));
 
