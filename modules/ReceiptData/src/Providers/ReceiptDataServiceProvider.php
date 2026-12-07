@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace FountainTrade\ReceiptData\Providers;
 
+use FountainTrade\ReceiptData\Console\CheckReceiptDeadlinesCommand;
 use FountainTrade\ReceiptData\Console\ProcessDueReceiptSubmissionsCommand;
+use FountainTrade\ReceiptData\Console\ProductionReadinessCommand;
+use FountainTrade\ReceiptData\Console\SaveProductionCredentialsCommand;
 use FountainTrade\ReceiptData\Console\SubmitReceiptDataCommand;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataSubmissions;
 use FountainTrade\ReceiptData\Services\NavReceiptAuthToken;
 use FountainTrade\ReceiptData\Services\NavReceiptClient;
 use FountainTrade\ReceiptData\Services\NavReceiptReferenceData;
 use FountainTrade\ReceiptData\Services\NavVatCategoryMappings;
+use FountainTrade\ReceiptData\Services\ReceiptDataCredentials;
 use FountainTrade\ReceiptData\Services\ReceiptSubmissionService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
@@ -24,6 +28,7 @@ final class ReceiptDataServiceProvider extends ServiceProvider
         $this->app->singleton(NavReceiptReferenceData::class);
         $this->app->singleton(NavReceiptClient::class);
         $this->app->singleton(NavVatCategoryMappings::class);
+        $this->app->scoped(ReceiptDataCredentials::class);
         $this->app->scoped(ReceiptDataSubmissions::class, ReceiptSubmissionService::class);
     }
 
@@ -33,9 +38,16 @@ final class ReceiptDataServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
         $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'receipt-data');
 
-        $this->commands([SubmitReceiptDataCommand::class, ProcessDueReceiptSubmissionsCommand::class]);
+        $this->commands([
+            SubmitReceiptDataCommand::class,
+            ProcessDueReceiptSubmissionsCommand::class,
+            CheckReceiptDeadlinesCommand::class,
+            SaveProductionCredentialsCommand::class,
+            ProductionReadinessCommand::class,
+        ]);
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(ProcessDueReceiptSubmissionsCommand::NAME)->everyFiveMinutes()->withoutOverlapping();
+            $schedule->command(CheckReceiptDeadlinesCommand::NAME)->dailyAt('08:00')->timezone('Europe/Budapest')->withoutOverlapping();
         });
     }
 }

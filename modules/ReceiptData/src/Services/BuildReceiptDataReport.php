@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\ReceiptData\Services;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataPreviewUnavailable;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionBlocked;
 
@@ -30,6 +31,10 @@ final readonly class BuildReceiptDataReport
             $requirements[] = 'future_date';
         } elseif (! $allowOpenDay && $preview->applicableDate->equalTo($today)) {
             $requirements[] = 'day_not_closed';
+        }
+
+        if (NavReceiptEndpoint::environment() === NavEnvironment::Production && ! PosCashRounding::confirmed()) {
+            $requirements[] = 'pos_cash_rounding_missing';
         }
 
         if ($preview->saleDocumentCount === 0 && $preview->modifyingDocumentCount === 0) {
@@ -58,8 +63,8 @@ final readonly class BuildReceiptDataReport
             }
 
             $merged[$name] ??= ['vat' => $name, 'sale_minor' => 0, 'modifying_minor' => 0];
-            $merged[$name]['sale_minor'] += $row['sale_gross_minor'];
-            $merged[$name]['modifying_minor'] += $row['modifying_gross_minor'];
+            $merged[$name]['sale_minor'] += $row['sale_settled_minor'];
+            $merged[$name]['modifying_minor'] += $row['modifying_settled_minor'];
         }
 
         $categories = array_values($merged);
@@ -77,7 +82,7 @@ final readonly class BuildReceiptDataReport
             $total += $category['sale_minor'] + $category['modifying_minor'];
         }
 
-        if ($total !== $preview->totalGrossMinor && $requirements === []) {
+        if ($total !== $preview->totalSettledMinor && $requirements === []) {
             $requirements[] = 'total_mismatch';
         }
 

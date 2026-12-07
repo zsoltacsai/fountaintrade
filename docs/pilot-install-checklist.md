@@ -91,14 +91,14 @@ A DoD szerint a meghívó felületet böngészőben végig kell játszani, miel�
 
 ## 5. NAV: sandbox, az éles váltás feltételei, szoftverregisztráció
 
-**A kódban jelenleg nincs éles NAV-kapcsoló.** Az eNyugta alap-URL-je a modulkonfigurációban fix sandbox (`modules/ReceiptData/config/receipt-data.php`: `sandbox_base_url`), az Online Számla token-cseréje a NAV tesztre mutat (`NAV_INCOMING_SANDBOX_URL`), a platformszintű `NAV_BASE_URL` alapértéke a NAV teszt. Éles nyugtaadat- és számlaadat-beküldés a NAV felé **nincs engedélyezve**; a nyugtaadat-beküldés kizárólag a sandboxba és a `receipt-data.enyugta-submission` flag mögött működik (`ReceiptData` szabályai). A pilot ezért **kizárólag sandboxban** fut (terv 26. pont, 6. intézkedés).
+**Az eNyugta éles végpontja előkészített, de alapból tiltott** (2026-12-07): a `RECEIPT_DATA_PRODUCTION_ENABLED` (alapból `false`) és a `receipt-data.enyugta-production` flag együtt nyitja, külön éles hitelesítővel; a bekapcsolás külön tulajdonosi döntés, a lépések és a nyitott könyvelői kérdések: [`modules/ReceiptData/production-checklist.md`](modules/ReceiptData/production-checklist.md). A pilot ettől függetlenül sandboxban fut. Az eNyugta alap-URL-je a modulkonfigurációban sandbox (`modules/ReceiptData/config/receipt-data.php`: `sandbox_base_url`), az Online Számla token-cseréje a NAV tesztre mutat (`NAV_INCOMING_SANDBOX_URL`), a platformszintű `NAV_BASE_URL` alapértéke a NAV teszt. Éles nyugtaadat- és számlaadat-beküldés a NAV felé **nincs engedélyezve**; a nyugtaadat-beküldés kizárólag a sandboxba és a `receipt-data.enyugta-submission` flag mögött működik (`ReceiptData` szabályai). A pilot ezért **kizárólag sandboxban** fut (terv 26. pont, 6. intézkedés).
 
 Az éles váltás feltételei (a terv, a DoD és a modulszabályok szerint; a lista nem végleges, a váltás **nincs megvalósítva**):
 
 - [ ] a terv 5. és 9. szakaszának NAV-tesztjei zöldek, az átjárás igazolt (terv 26. pont, 6. intézkedés: „éles számla csak ezután”);
-- [ ] az éles beküldés megvalósítva és engedélyezve (a sandbox-beküldés, a bizonylatsorszám és az idempotens újrapróbálás kész; a módosító adatszolgáltatás `/receipt/modify` és az éles végpont még nincs, `ReceiptData` szabályok);
+- [ ] az éles beküldés engedélyezve (a sandbox-beküldés, a bizonylatsorszám, az idempotens újrapróbálás és az éles végpont előkészítése kész, de kikapcsolt; a módosító adatszolgáltatás `/receipt/modify` még nincs; a POS-oldali készpénz-kerekítés megvalósítandó, `ReceiptData` szabályok);
 - [ ] a Tulajdonos külön, dokumentált jóváhagyása (nem ügynöki döntés);
-- [ ] bérlői éles NAV technikai felhasználó, **ellenőrizendő**, hogyan kerül be (a mostani felület csak sandbox-hitelesítést ellenőriz);
+- [ ] bérlői éles NAV technikai felhasználó: `ft:receipt-data:production-credentials <tenant-id>` (külön, titkosított tár; a sandbox felhasználó éles kérésben nem használható);
 - [ ] éles szoftverregisztráció a NAV éles oldalán: a mostani gomb csak a sandboxot éri el, **az éles regisztráció útja nincs megvalósítva**;
 - [ ] a bekapcsolás flaggel, alapból kikapcsolva, külön lépésként (`ft-feature-flags`), a kulcsrotáció (`app-key-rotation.md`) és a hitelesítők cseréje utáni állapotban.
 
