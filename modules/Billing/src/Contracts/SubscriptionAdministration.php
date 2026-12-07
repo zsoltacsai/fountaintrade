@@ -27,4 +27,16 @@ interface SubscriptionAdministration
      * @throws InvalidSubscriptionTransition
      */
     public function cancel(int $tenantId, int $actorId, string $reason): SubscriptionData;
+
+    /**
+     * @throws SubscriptionTenantNotFound
+     * @throws InvalidSubscriptionTransition
+     */
+    public function suspend(int $tenantId, int $actorId, string $reason): SubscriptionData;
+
+    /**
+     * @throws SubscriptionTenantNotFound
+     * @throws InvalidSubscriptionTransition
+     */
+    public function reactivate(int $tenantId, int $actorId, string $reason): SubscriptionData;
 }

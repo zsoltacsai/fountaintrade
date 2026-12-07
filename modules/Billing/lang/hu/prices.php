@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'plans' => [
+        'title' => 'Csomagválasztó',
+        'description' => 'A csomagok nettó havi és éves díja; a végösszeg a kiválasztott kiegészítőkkel együtt frissül.',
+        'nav' => 'Csomagok és árak',
+        'cycle' => 'Fizetési ciklus',
+        'monthly' => 'Havi',
+        'yearly' => 'Éves',
+        'per_month' => '/ hó',
+        'per_year' => '/ év',
+        'addons' => 'Kiegészítők',
+        'total' => 'Végösszeg (nettó)',
+        'loading' => 'A végösszeg számítása…',
+        'unavailable_title' => 'Az árlista még nem érhető el',
+        'unavailable_description' => 'Jelenleg nincs aktív árlista. Próbáld meg később.',
+        'unavailable_quote' => 'Ehhez a kiválasztáshoz nem számítható végösszeg.',
+        'pick' => 'Csomag kiválasztása',
+        'selected' => 'Kiválasztva',
+        'no_checkout' => 'A csomagváltás és a fizetés még nem érhető el; ez az oldal csak a végösszeget mutatja.',
+    ],
+    'admin' => [
+        'title' => 'Árlista',
+        'description' => 'Az árverziók és az aktív árak. Az új verzió piszkozatként készül; az aktiválás külön, későbbi lépés.',
+        'nav' => 'Árlista',
+        'back' => 'Vissza az előfizetésekhez',
+        'versions' => 'Árverziók',
+        'version' => 'Verzió',
+        'status' => 'Állapot',
+        'rows' => 'Tételek',
+        'valid_from' => 'Érvényes ettől',
+        'created_at' => 'Létrehozva',
+        'statuses' => [
+            'draft' => 'Piszkozat',
+            'active' => 'Aktív',
+            'retired' => 'Lejárt',
+        ],
+        'new_title' => 'Új árverzió (piszkozat)',
+        'new_description' => 'Az alapérték az aktív verzió; az összegek nettó, a főegységben (pl. 3990 vagy 10.90). Egy verzió létrehozása nem módosítja az élő árakat.',
+        'item' => 'Tétel',
+        'monthly' => 'Havi',
+        'yearly' => 'Éves',
+        'reason' => 'Indoklás (az audit naplóba kerül)',
+        'submit' => 'Piszkozat létrehozása',
+        'plan' => 'Csomag',
+        'addon' => 'Kiegészítő',
+        'empty' => 'Még nincs árverzió. Az első verziót a telepítés tölti fel.',
+        'created' => 'Az árverzió piszkozatként elkészült.',
+    ],
+    'errors' => [
+        'amount' => 'Adj meg érvényes összeget (legfeljebb két tizedessel).',
+        'ending' => 'Az összeg végződése nem felel meg az árképzési szabálynak.',
+        'unavailable' => 'Ehhez a kiválasztáshoz nem áll rendelkezésre ár.',
+    ],
+];

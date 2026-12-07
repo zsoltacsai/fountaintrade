@@ -7,10 +7,15 @@ return [
     'status' => [
         'active' => 'Active',
         'canceled' => 'Canceled',
+        'trialing' => 'Trial',
+        'past_due' => 'Payment overdue',
+        'suspended' => 'Suspended (read-only)',
         'none' => 'No subscription',
     ],
     'mode' => [
         'comped' => 'Complimentary',
+        'trial' => 'Trial',
+        'paid' => 'Paid',
     ],
     'overview' => [
         'title' => 'Subscription',
@@ -22,6 +27,16 @@ return [
         'mode' => 'Billing',
         'comped_until' => 'Complimentary until',
         'canceled_at' => 'Canceled on',
+        'trial_ends_at' => 'Trial ends',
+        'grace_ends_at' => 'Grace period ends',
+        'read_only_since' => 'Read-only since',
+    ],
+    'banner' => [
+        'trial' => 'Your trial ends on :date. Choose a plan to keep full access.',
+        'grace' => 'Your payment failed. Full access ends on :date unless it goes through.',
+        'read_only' => 'This workspace is read-only. You can read and export your data.',
+        'comped' => 'Your free plan ends on :date.',
+        'action' => 'Open billing',
     ],
     'admin' => [
         'nav' => 'Subscriptions',
@@ -51,17 +66,36 @@ return [
         ],
         'cancel' => [
             'title' => 'Cancel the subscription',
-            'description' => 'Ends the subscription immediately. The workspace keeps its current plan until read-only mode is introduced.',
+            'description' => 'Ends the subscription immediately. The workspace becomes read-only once access enforcement is on.',
             'submit' => 'Cancel subscription',
+        ],
+        'suspend' => [
+            'title' => 'Suspend the subscription',
+            'description' => 'Switches the workspace to read-only mode. People can still read and export their data.',
+            'submit' => 'Suspend',
+        ],
+        'reactivate' => [
+            'title' => 'Reactivate the subscription',
+            'description' => 'Restores full access. A trial or an ended complimentary period cannot be reactivated: assign a plan instead.',
+            'submit' => 'Reactivate',
         ],
         'timeline' => [
             'title' => 'History',
             'granted' => 'Plan assigned',
             'canceled' => 'Subscription canceled',
+            'trial_started' => 'Trial started',
+            'trial_expired' => 'Trial ended',
+            'payment_failed' => 'Payment failed',
+            'payment_succeeded' => 'Payment received',
+            'grace_expired' => 'Grace period ended',
+            'comped_expired' => 'Complimentary period ended',
+            'suspended' => 'Subscription suspended',
+            'reactivated' => 'Subscription reactivated',
             'empty' => 'Nothing recorded yet.',
         ],
         'errors' => [
             'invalid_transition' => 'This change is not possible in the current subscription state.',
+            'unknown_plan' => 'This plan could not be found.',
         ],
     ],
 ];

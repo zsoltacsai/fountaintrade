@@ -61,10 +61,17 @@ Laravel database notification séma, bérlői kötéssel: `id` (uuid), `tenant_i
 | `tenant.settings.updated` | `TenantSettingsController::update` | bérlő | user | tenant |
 | `tenant.profile.created` | `TenantRegistrationService::register` | az új bérlő | a regisztráló | tenant_profile |
 | `tenant.profile.updated` | `Events\TenantProfileUpdated` | bérlő | a módosító | tenant_profile (a bérlő azonosítója) |
+| `tenant.access_mode.changed` | `Events\TenantAccessModeChanged` | bérlő | a módosító (vagy rendszer) | tenant |
 | `purchasing.supplier.created` / `.updated` / `.deleted` | `Purchasing\Listeners\RecordPurchaseAudit` (`SupplierCreated` / `SupplierUpdated` / `SupplierDeleted`) | bérlő | a mentő user; importnál a futás létrehozója (a feltöltő, `created_by`) | purchasing_supplier (importnál `context.import_run_id`; érték: csak a beszállító neve) |
 | `customers.customer.created` / `.updated` / `.deleted` | `Customers\Listeners\RecordCustomerAudit` | bérlő | a mentő user; importnál a futás létrehozója (a feltöltő, `created_by`) | customers_customer (importnál `context.import_run_id`) |
-| `billing.subscription.granted` / `.canceled` | `BillingListenersRecordBillingAudit` (`SubscriptionGranted` / `SubscriptionCanceled`) | bérlő | a platform admin (`actor_id`) | billing_subscription (a `public_id`; `context`: csomag, korábbi csomag és állapot, lejárat, az admin indoklása; e-mail, név, kártya- vagy titokadat nincs) |
-| `billing.subscription.transition_rejected` | `BillingSubscriptionsSubscriptionManager` (érvénytelen átmenet, esemény nélkül) | bérlő | a platform admin | billing_subscription (`context`: átmenet, korábbi állapot) |
+| `billing.subscription.granted` / `.canceled` | `Billing\Listeners\RecordBillingAudit` (`SubscriptionGranted` / `SubscriptionCanceled`) | bérlő | a platform admin (`actor_id`) | billing_subscription (a `public_id`; `context`: csomag, korábbi csomag és állapot, lejárat, az admin indoklása; e-mail, név, kártya- vagy titokadat nincs) |
+| `billing.subscription.transition_rejected` | `Billing\Subscriptions\SubscriptionManager` (érvénytelen átmenet, esemény nélkül) | bérlő | a platform admin | billing_subscription (`context`: átmenet, korábbi állapot) |
+| `billing.price_version.created` | `Billing\Events\PriceVersionCreated` | platform | a platform admin | billing_price_version |
+| `billing.coupon.created` / `.deactivated` / `.code_revoked` / `.redeemed` / `.redemption_rejected` | `Billing\Events\Coupon*` (`BillingAuditEvent`) | platform; a beváltás a bérlő | a platform admin; a beváltó felhasználó | billing_coupon (nyers kód soha, a kudarc oka kódként) |
+| `billing.setting.changed` | `Billing\Events\PlatformSettingChanged` | platform | a platform admin | billing_setting (Barát regisztráció kapcsoló, indoklással) |
+| `billing.trial.started` / `.expired` / `.denied` | `Billing\Events\SubscriptionLifecycleEvent` | bérlő | rendszer (a `denied`: a regisztráló) | billing_subscription (a `denied` ok: `already_used` / `no_identity`, másik bérlő nélkül) |
+| `billing.payment.failed` / `.recovered`, `billing.grace.expired`, `billing.comped.expired` | `Billing\Events\SubscriptionLifecycleEvent` | bérlő | rendszer (`source`: `system:scheduler` vagy a szolgáltató) | billing_subscription |
+| `billing.subscription.suspended` / `.reactivated` | `Billing\Events\SubscriptionLifecycleEvent` | bérlő | a platform admin (vagy rendszer) | billing_subscription (indoklással) |
 | `inventory.stock.changed` | `Inventory\Events\StockChanged` (`RecordInventoryAudit`) | bérlő | a mozgást rögzítő user | inventory_stock_movement (importból a `context.import_run_id` a futás azonosítója; cellaérték nincs benne) |
 | `import.run.created` | `Import\Services\ImportUploader` | bérlő | a feltöltő user | import_run |
 | `import.run.started` | `Import\Services\RunWorkflow::start` | bérlő | az indító user | import_run (profil használatakor `context.profile` és `context.profile_version`; cellaérték nincs) |

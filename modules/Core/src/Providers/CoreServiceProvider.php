@@ -43,9 +43,11 @@ use FountainTrade\Core\Contracts\Notifications\NotificationInbox;
 use FountainTrade\Core\Contracts\Privacy\ConsentLog;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TaxpayerLookup;
+use FountainTrade\Core\Contracts\Tenancy\TenantAccess;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
+use FountainTrade\Core\Contracts\Tenancy\TenantOwners;
 use FountainTrade\Core\Contracts\Tenancy\TenantRegistration;
 use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\Core\Contracts\Vat\VatCalculator;
@@ -58,6 +60,7 @@ use FountainTrade\Core\Events\FeatureFlagChanged;
 use FountainTrade\Core\Events\PlanChanged;
 use FountainTrade\Core\Events\RoleAssigned;
 use FountainTrade\Core\Events\RoleRevoked;
+use FountainTrade\Core\Events\TenantAccessModeChanged;
 use FountainTrade\Core\Events\TenantCreated;
 use FountainTrade\Core\Events\TenantEntitlementOverridden;
 use FountainTrade\Core\Events\TenantInvitationAccepted;
@@ -102,6 +105,8 @@ use FountainTrade\Core\Tenancy\CurrentTenantContext;
 use FountainTrade\Core\Tenancy\EloquentTenantDirectory;
 use FountainTrade\Core\Tenancy\EloquentTenantInvoiceProfileDirectory;
 use FountainTrade\Core\Tenancy\ProfileTenantTimezone;
+use FountainTrade\Core\Tenancy\RoleBasedTenantOwners;
+use FountainTrade\Core\Tenancy\TenantAccessManager;
 use FountainTrade\Core\Tenancy\TenantQueuePayloadHook;
 use FountainTrade\Core\Tenancy\TenantQueuePropagator;
 use FountainTrade\Core\Tenancy\TenantSelector;
@@ -181,6 +186,8 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(ConsentLog::class, DatabaseConsentLog::class);
         $this->app->singleton(LegalDocuments::class, MarkdownLegalDocuments::class);
         $this->app->singleton(TenantDirectory::class, EloquentTenantDirectory::class);
+        $this->app->scoped(TenantAccess::class, TenantAccessManager::class);
+        $this->app->scoped(TenantOwners::class, RoleBasedTenantOwners::class);
         $this->app->scoped(TenantInvoiceProfileDirectory::class, EloquentTenantInvoiceProfileDirectory::class);
         $this->app->scoped(TenantTimezone::class, ProfileTenantTimezone::class);
         $this->app->scoped(NotificationCenter::class, NotificationService::class);
@@ -301,6 +308,7 @@ final class CoreServiceProvider extends ServiceProvider
             TenantModuleEntitlementChanged::class,
             TenantEntitlementOverridden::class,
             TenantProfileUpdated::class,
+            TenantAccessModeChanged::class,
         ], RecordAuditEvent::class);
 
         Event::listen([

@@ -91,6 +91,7 @@ return [
         'billing' => [
             'subscription' => [
                 'view' => 'A munkaterület előfizetésének megtekintése',
+                'manage' => 'Kód beváltása és az előfizetés kezelése',
             ],
         ],
         'import' => [

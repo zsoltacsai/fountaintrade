@@ -149,6 +149,28 @@ final class SubscriptionAdministrationTest extends TestCase
             ->where('tenant_id', $tenantId)->orderBy('id')->pluck('event')->all());
     }
 
+    public function test_a_comped_end_in_the_past_is_rejected_and_audited(): void
+    {
+        $tenantId = $this->createTenant();
+        $admin = $this->platformAdmin();
+        $this->administration()->grantComped($tenantId, 'friend', null, $admin->id, 'Pilot');
+
+        try {
+            $this->administration()->grantComped($tenantId, 'friend', CarbonImmutable::now()->subDay(), $admin->id, 'Backdated');
+            $this->fail('A past comped end must be rejected.');
+        } catch (InvalidSubscriptionTransition $exception) {
+            $this->assertSame(SubscriptionStatus::Active, $exception->fromStatus);
+        }
+
+        $rejected = DB::table('core_audit_logs')->where('action', 'billing.subscription.transition_rejected')->sole();
+        $this->assertSame($tenantId, (int) $rejected->tenant_id);
+        $this->assertSame($admin->id, (int) $rejected->actor_id);
+        $context = json_decode((string) $rejected->context, true, 16, JSON_THROW_ON_ERROR);
+        $this->assertSame('granted', $context['transition']);
+        $this->assertSame('active', $context['from_status']);
+        $this->assertSame(1, DB::table('billing_subscription_events')->where('tenant_id', $tenantId)->count());
+    }
+
     public function test_an_invalid_transition_changes_nothing_and_is_audited(): void
     {
         $tenantId = $this->createTenant();
