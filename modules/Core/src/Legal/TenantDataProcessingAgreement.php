@@ -98,18 +98,18 @@ final readonly class TenantDataProcessingAgreement implements DataProcessingAgre
             return [];
         }
 
-        $street = trim(implode(' ', array_filter([
+        $street = implode(' ', array_filter([
             $profile->headquarters_street_name,
             $profile->headquarters_street_type,
             $profile->headquarters_house_number,
-        ], static fn (mixed $part): bool => is_string($part) && $part !== '')));
+        ]));
 
         $address = implode(', ', array_filter([
             $profile->headquarters_postal_code,
             $profile->headquarters_city,
             $street,
             $profile->headquarters_country,
-        ], static fn (mixed $part): bool => is_string($part) && $part !== ''));
+        ]));
 
         return array_filter([
             'customer.legal_name' => (string) $profile->legal_name,

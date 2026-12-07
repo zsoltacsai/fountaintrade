@@ -95,14 +95,13 @@ final readonly class DatabaseDpaAcceptances implements DpaAcceptances
 
     public function history(int $tenantId): array
     {
-        return $this->database->connection()->table(self::TABLE)
+        return array_values($this->database->connection()->table(self::TABLE)
             ->where('tenant_id', $tenantId)
             ->orderByDesc('accepted_at')
             ->orderByDesc('id')
             ->get()
             ->map(fn (stdClass $row): DpaAcceptance => $this->hydrate($row))
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function forVersion(int $tenantId, string $version): ?DpaAcceptance
