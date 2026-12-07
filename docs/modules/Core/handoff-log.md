@@ -1,3 +1,7 @@
+# Core modul – átadási napló
+
+A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
+
 ### 2026-12-07, Claude, Adatvédelmi alapok S6: megőrzési nyilvántartás (`feat/data-protection-retention`)
 - Kiindulás: `main` (`3e57015`); a [`docs/data-protection.md`](data-protection.md) S6 szelete (D3, szabályok). Új tábla és migráció nincs.
 - Készült: `Contracts\Privacy\RetentionPolicy`/`RetentionRule`/`RetentionRuleSource` (címke) és enumok; a Core szabályai a `config/retention.php`-ban (21 szabály, 10 modul); `ft:retention:report` (`--country`, `--json`, `--strict`); új takarítások: `ft:notifications:prune`, `ft:invitations:prune`, `queue:prune-failed` ütemezve; [`docs/data-retention.md`](data-retention.md).
@@ -7,10 +11,6 @@
 - Kipróbálva (Docker): `RetentionPolicyTest`, `RetentionReportTest`, `RetentionCleanupTest` (25 teszt, zöld); Pint helyben. A teljes PHPStan/phpat és a teljes tesztkészlet a CI-n.
 - Nincs kipróbálva: a takarítások éles adatmennyiségen; a jogalapok és időtartamok jogi jóváhagyása.
 - Következő: S4 (a #120 után), S7.
-
-# Core modul – átadási napló
-
-A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
 
 ### 2026-12-07, Claude, Jogrendszer-profilok (7a. S2, `feat/data-protection-regimes`)
 - Új `Contracts\Privacy\PrivacyRegimes` és társai, `ConfigPrivacyRegimes`, `config/privacy-regimes.php`, `GET /app/settings/tenant/privacy`; részletek: [`docs/handoff-log.md`](../../handoff-log.md), [`docs/data-protection.md`](../../data-protection.md). Kipróbálva: `modules/Core/tests/Privacy` (32 teszt). Nincs kipróbálva: teljes PHPStan/phpat helyben.
