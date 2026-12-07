@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Printer, ShoppingCart } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -9,12 +9,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import { playSaleSound } from '@/lib/saleSound';
 import {
     help as posHelp,
     index as posIndex,
     store as storeSale,
 } from '@/routes/pos';
 import { index as closingsIndex } from '@/routes/pos/closings';
+import { edit as posSettings } from '@/routes/pos/settings';
 import { receipt as saleReceipt, show as saleShow } from '@/routes/pos/sales';
 
 type LocationOption = {
@@ -81,6 +83,10 @@ const props = defineProps<{
     canSell: boolean;
     canManageReturns: boolean;
     canViewClosings: boolean;
+    canUseManualLines: boolean;
+    manualLineRequiresApproval: boolean;
+    saleSoundEnabled: boolean;
+    canManageSettings: boolean;
 }>();
 
 const { t } = useI18n();
@@ -100,6 +106,7 @@ const createForm = useForm({
             quantity: '1',
             unit_price: '0.00',
             vat_rate_code: props.vat_rates[0]?.value ?? 'standard',
+            price_basis: 'net',
         },
     ],
 });
@@ -127,6 +134,7 @@ const addLine = (): void => {
         quantity: '1',
         unit_price: '0.00',
         vat_rate_code: props.vat_rates[0]?.value ?? 'standard',
+        price_basis: 'net',
     });
 };
 
@@ -136,10 +144,20 @@ const removeLine = (index: number): void => {
     }
 };
 
+const hasBlockedManualLine = computed(
+    (): boolean =>
+        !props.canUseManualLines &&
+        createForm.lines.some((line) => line.product_sku.trim() === ''),
+);
+
 const submit = (): void => {
     createForm.post(storeSale.url(), {
         preserveScroll: true,
         onSuccess: () => {
+            if (props.saleSoundEnabled) {
+                playSaleSound();
+            }
+
             createForm.reset('customer_id', 'cash_received', 'note');
             createForm.lines = [
                 {
@@ -148,6 +166,7 @@ const submit = (): void => {
                     quantity: '1',
                     unit_price: '0.00',
                     vat_rate_code: props.vat_rates[0]?.value ?? 'standard',
+                    price_basis: 'net',
                 },
             ];
         },
@@ -171,6 +190,13 @@ const submit = (): void => {
                 class="text-primary underline-offset-4 hover:underline"
             >
                 {{ t('pos::pos.closings.nav') }}
+            </Link>
+            <Link
+                v-if="canManageSettings"
+                :href="posSettings.url()"
+                class="text-primary underline-offset-4 hover:underline"
+            >
+                {{ t('pos::pos.settings.nav') }}
             </Link>
             <Link
                 :href="posHelp.url()"
@@ -370,13 +396,28 @@ const submit = (): void => {
 
                     <div class="grid gap-1 sm:col-span-2">
                         <Label :for="'line-price-' + index">{{
-                            t('pos::pos.form.unit_price')
+                            line.price_basis === 'gross'
+                                ? t('pos::pos.form.unit_price_gross')
+                                : t('pos::pos.form.unit_price')
                         }}</Label>
                         <Input
                             :id="'line-price-' + index"
                             v-model="line.unit_price"
                             inputmode="decimal"
                         />
+                        <select
+                            :id="'line-price-basis-' + index"
+                            v-model="line.price_basis"
+                            :aria-label="t('pos::pos.form.price_basis')"
+                            class="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                        >
+                            <option value="net">
+                                {{ t('pos::pos.form.price_basis_net') }}
+                            </option>
+                            <option value="gross">
+                                {{ t('pos::pos.form.price_basis_gross') }}
+                            </option>
+                        </select>
                         <InputError
                             :message="
                                 fieldError('lines.' + index + '.unit_price')
@@ -420,6 +461,26 @@ const submit = (): void => {
                         </Button>
                     </div>
                 </div>
+                <p
+                    v-if="
+                        createForm.lines.some(
+                            (line) => line.product_sku.trim() === '',
+                        )
+                    "
+                    class="text-xs text-muted-foreground"
+                >
+                    {{ t('pos::pos.form.manual_line_hint') }}
+                </p>
+                <p
+                    v-if="hasBlockedManualLine"
+                    class="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900"
+                >
+                    {{
+                        manualLineRequiresApproval
+                            ? t('pos::pos.form.manual_line_needs_approval')
+                            : t('pos::pos.form.manual_line_forbidden')
+                    }}
+                </p>
                 <InputError :message="createForm.errors.lines" />
             </div>
 
@@ -434,7 +495,12 @@ const submit = (): void => {
                     <InputError :message="createForm.errors.note" />
                 </div>
                 <div class="flex items-end justify-end">
-                    <Button type="submit" :disabled="createForm.processing">
+                    <Button
+                        type="submit"
+                        :disabled="
+                            createForm.processing || hasBlockedManualLine
+                        "
+                    >
                         <Spinner v-if="createForm.processing" />
                         <ShoppingCart class="size-4" />
                         {{ t('pos::pos.form.sell') }}

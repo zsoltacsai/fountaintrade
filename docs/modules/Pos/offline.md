@@ -29,7 +29,7 @@ Nem része a munkának (tulajdonosi döntés vagy a terv szerint más modulé): 
 |---|---|---|
 | K0 | szeletterv, offline szabályok (ez a fájl), `ft-pos-offline` skill | – |
 | K1 | készpénz-kerekítés: `CashRounding`, `rounding_total` (eladás, visszárú), `SaleData`/`SaleReturnData::roundingTotal`, kerekített készpénz a kasszában és a zárásban, nyugtasor, felület | – |
-| K2 | kassza beállítások (`pos_settings`), kézi tétel: `pos.sales.manual_line` jog, vezetői jóváhagyás beállítás, `is_manual` jelölés, külön csoport a zárásban, audit | – |
+| K2 | kassza beállítások (`pos_settings`), kézi tétel: `pos.sales.manual-line` jog, vezetői jóváhagyás beállítás, `is_manual` jelölés, külön csoport a zárásban, audit | – |
 | K3 | eszközök és szinkron-API: `pos_devices`, párosítás, eszköz-token, `/api/v1/pos`, UUID-idempotencia, eszközönkénti nyugtaszám, 12 órás korlát, ütközésszabályok, `pos_offline_conflicts`, Inventory `allowNegative` (additív), flag `pos.offline` | K1 |
 | K4 | PWA: külön Vue 3 belépő (`/pos-terminal`), manifest, service worker, IndexedDB sor, offline eladás és visszárú, szinkron-állapot, 12 órás zár a kliensen, csilingelés | K3 |
 | K5 | ütközéskezelő felület (Vezető: elfogad / elvet), eszközkezelő felület | K3 |

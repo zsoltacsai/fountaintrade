@@ -1,5 +1,7 @@
 # Cash – változásnapló
 
+> **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Cash/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Cash`.
+
 ## 2.0.0 (fejlesztés alatt)
 
 - A `RecordCashSale` a készpénzes eladás kerekített összegét (`grossTotal + roundingTotal`) rögzíti mozgásként; a POS visszárú a kerekített készpénzt adja vissza (`recordRefund`). A `CashBook` szerződés nem változott.

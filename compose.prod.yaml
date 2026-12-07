@@ -1,6 +1,9 @@
 x-app-environment: &app-environment
     APP_NAME: Vendolum
     PLATFORM_ADMINS: "${PLATFORM_ADMINS:-}"
+    UPDATES_STATUS_DIR: /var/lib/fountaintrade/status
+    UPDATES_INBOX_DIR: /var/lib/fountaintrade/requests/inbox
+    UPDATE_REQUEST_SIGNING_KEY: "${UPDATE_REQUEST_SIGNING_KEY:-}"
     BILLING_IDENTITY_KEY: "${BILLING_IDENTITY_KEY:-}"
     APP_ENV: production
     APP_DEBUG: "false"
@@ -85,6 +88,11 @@ x-app: &app
         redis:
             condition: service_healthy
 
+x-update-volumes: &update-volumes
+    - app-storage:/var/www/html/storage/app
+    - "${FT_STATE_DIR:-/var/lib/fountaintrade}/status:/var/lib/fountaintrade/status:ro"
+    - "${FT_STATE_DIR:-/var/lib/fountaintrade}/requests/inbox:/var/lib/fountaintrade/requests/inbox"
+
 x-app-healthcheck: &app-healthcheck
     test: ["CMD-SHELL", "php-fpm -t >/dev/null 2>&1 || exit 1"]
     interval: 10s
@@ -109,6 +117,7 @@ x-worker-command: &worker-command
 services:
     app-blue:
         <<: *app
+        volumes: *update-volumes
         image: "${FT_BLUE_APP_IMAGE:-fountaintrade-unset:0}"
         profiles: ["blue"]
         healthcheck: *app-healthcheck
@@ -133,6 +142,7 @@ services:
 
     scheduler-blue:
         <<: *app
+        volumes: *update-volumes
         image: "${FT_BLUE_APP_IMAGE:-fountaintrade-unset:0}"
         profiles: ["blue"]
         command: ["php", "artisan", "schedule:work"]
@@ -140,6 +150,7 @@ services:
 
     app-green:
         <<: *app
+        volumes: *update-volumes
         image: "${FT_GREEN_APP_IMAGE:-fountaintrade-unset:0}"
         profiles: ["green"]
         healthcheck: *app-healthcheck
@@ -164,6 +175,7 @@ services:
 
     scheduler-green:
         <<: *app
+        volumes: *update-volumes
         image: "${FT_GREEN_APP_IMAGE:-fountaintrade-unset:0}"
         profiles: ["green"]
         command: ["php", "artisan", "schedule:work"]

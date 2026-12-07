@@ -123,6 +123,18 @@ load helpers
     [ "$status" -eq 0 ]
 }
 
+@test "a changelog fragment alone needs no version bump" {
+    first_release_repo
+    mkdir -p "$FT_REPO_ROOT/modules/Pos/changelog.d"
+    printf -- '- a noted change
+' >"$FT_REPO_ROOT/modules/Pos/changelog.d/noted.md"
+    write_release_files 2.1.0
+    commit "changelog fragment only"
+
+    run release check 2.1.0
+    [ "$status" -eq 0 ]
+}
+
 @test "the check refuses a changed module with no changelog section or a development marker" {
     first_release_repo
     write_module Pos 2.1.0 "2.0.9"

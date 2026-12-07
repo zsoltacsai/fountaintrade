@@ -33,9 +33,17 @@ type ClosingWindow = {
     ends_at_formatted: string;
 };
 
+type ManualLines = {
+    sales_line_count: number;
+    sales_gross_formatted: string;
+    returns_line_count: number;
+    returns_gross_formatted: string;
+};
+
 type SavedClosing = {
     id: number;
     window: ClosingWindow;
+    manual_lines: ManualLines;
     closing_date: string;
     location_name: string;
     note: string | null;
@@ -203,6 +211,64 @@ const { t } = useI18n();
                         </tr>
                     </tbody>
                 </table>
+            </div>
+        </div>
+
+        <div
+            v-if="
+                closing.manual_lines.sales_line_count > 0 ||
+                closing.manual_lines.returns_line_count > 0
+            "
+            class="flex flex-col gap-3"
+        >
+            <h2 class="text-lg font-semibold">
+                {{ t('pos::pos.closings.manual_title') }}
+            </h2>
+            <div
+                class="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2"
+            >
+                <div>
+                    <p class="text-sm text-muted-foreground">
+                        {{ t('pos::pos.closings.manual_sales') }}
+                    </p>
+                    <p class="text-lg font-semibold">
+                        {{ closing.manual_lines.sales_gross_formatted }}
+                    </p>
+                    <p class="text-sm text-muted-foreground">
+                        {{
+                            t(
+                                closing.manual_lines.sales_line_count === 1
+                                    ? 'pos::pos.closings.manual_count_one'
+                                    : 'pos::pos.closings.manual_count_other',
+                                {
+                                    count: closing.manual_lines
+                                        .sales_line_count,
+                                },
+                            )
+                        }}
+                    </p>
+                </div>
+                <div>
+                    <p class="text-sm text-muted-foreground">
+                        {{ t('pos::pos.closings.manual_returns') }}
+                    </p>
+                    <p class="text-lg font-semibold">
+                        {{ closing.manual_lines.returns_gross_formatted }}
+                    </p>
+                    <p class="text-sm text-muted-foreground">
+                        {{
+                            t(
+                                closing.manual_lines.returns_line_count === 1
+                                    ? 'pos::pos.closings.manual_count_one'
+                                    : 'pos::pos.closings.manual_count_other',
+                                {
+                                    count: closing.manual_lines
+                                        .returns_line_count,
+                                },
+                            )
+                        }}
+                    </p>
+                </div>
             </div>
         </div>
 

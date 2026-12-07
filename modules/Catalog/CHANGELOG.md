@@ -1,5 +1,7 @@
 # Catalog – változásnapló
 
+> **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Catalog/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Catalog`.
+
 ## 2.0.0 (fejlesztés alatt)
 
 - Katalógus-kiegészítés (`feat/catalog-inventory-completion`): márkák (`catalog_brands`, `catalog_products.brand_id`, kompozit FK, CRUD, audit), ártörténet (`catalog_price_history`, forrásjelölés kézi/import, `ProductPriceChanged` esemény, `GET products/{product}/price-history`), kereső és lapozott terméklista (szűrés márka, kategória, típus, aktív szerint), belső EAN-13 vonalkód-generálás (`catalog_barcode_sequences`, `200` előtag, bérlőnként számláló) és címkenyomtatás (`catalog/Labels`, EAN-13/EAN-8/UPC-A SVG).

@@ -1,8 +1,11 @@
 # Invoicing – változásnapló
 
+> **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Invoicing/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Invoicing`.
+
 ## 2.0.0 (fejlesztés alatt)
 
-- Az `ArchiveInvoicePdf` feladat az `invoicing` soron fut (`QueueName::Invoicing`).
+- A privát számlázó-API PDF-végpontja (`GET /invoices/{id}/pdf`) sikeres letöltéskor `privacy.access.exported` bejegyzést ír (`purpose = private_api`, a kliens bérlője, aktor nélkül).
+- A számlalista és a számla-PDF megtekintése a Core `PersonalDataAccessLog` szerződésén át `privacy.access.*` bejegyzést ír az audit naplóba (a vevő adatait érintő olvasás; érték nélkül).
 - Privát számlázó-API: `GET /invoices/{id}/pdf` (archivált PDF, csak a kliens saját számlájára), sandbox/éles mód a hozzáféréseken (`invoicing_api_grants.mode`, alap `sandbox`, sandboxban `409 sandbox_mode`), `RequirePrivateApiScope` útvonal-middleware, `ft:private-api:list` és `ft:private-api:revoke` (`--all` vészleállítás), a `createGrant` új `PrivateApiMode` paramétere és a `revokeAllGrants` szerződés-metódus; a belső integrációs útmutató 1.1.0, `ft-private-invoicing-api` skill, `PrivateApiGuideTest`.
 - A számlalista lapozott és kereshető (`page`, `search`, `status`); a lista JSON-válasza `pagination` és `filters` mezőt kap.
 - CI: a `frontend` lépés `scripts/check-private-api-concealment.sh`-val ellenőrzi, hogy a build nem említi a rejtett API-t.

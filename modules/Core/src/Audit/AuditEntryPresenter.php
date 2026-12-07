@@ -23,6 +23,7 @@ final readonly class AuditEntryPresenter
         'previous_timezone', 'timezone', 'automatic', 'country_code', 'type', 'key', 'currency',
         'payment_method', 'net_total', 'vat_total', 'gross_total', 'amount',
         'invitation_id', 'replaced_invitation_ids',
+        'purpose', 'count', 'fields', 'filtered',
     ];
 
     private const array ROLE_DETAIL_KEYS = ['name', 'previous_name', 'permissions'];

@@ -12,6 +12,7 @@ import {
     privacy as privacySettings,
     update as updateSettings,
 } from '@/routes/core/tenant-settings';
+import { show as dpaSettings } from '@/routes/core/tenant-settings/dpa';
 import { update as updateProfile } from '@/routes/core/tenant-settings/profile';
 
 type TenantItem = {
@@ -415,6 +416,14 @@ const selectClass =
             data-test="privacy-regime-link"
         >
             {{ t('core::privacy.title') }}
+        </Link>
+
+        <Link
+            :href="dpaSettings.url()"
+            class="text-sm underline"
+            data-test="dpa-link"
+        >
+            {{ t('core::dpa.title') }}
         </Link>
     </div>
 </template>

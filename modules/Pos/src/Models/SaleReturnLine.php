@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $net_total
  * @property int $vat_total
  * @property int $gross_total
+ * @property bool $is_manual
  */
 #[Fillable([
     'return_id',
@@ -39,6 +40,7 @@ use Illuminate\Database\Eloquent\Model;
     'net_total',
     'vat_total',
     'gross_total',
+    'is_manual',
 ])]
 final class SaleReturnLine extends Model
 {
@@ -58,6 +60,7 @@ final class SaleReturnLine extends Model
             'net_total' => 'integer',
             'vat_total' => 'integer',
             'gross_total' => 'integer',
+            'is_manual' => 'boolean',
         ];
     }
 
@@ -76,6 +79,7 @@ final class SaleReturnLine extends Model
             netTotal: $this->net_total,
             vatTotal: $this->vat_total,
             grossTotal: $this->gross_total,
+            isManual: $this->is_manual,
         );
     }
 }

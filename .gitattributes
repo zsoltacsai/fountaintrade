@@ -9,3 +9,7 @@
 CHANGELOG.md export-ignore
 README.md export-ignore
 .github/workflows/browser-tests.yml export-ignore
+
+docs/handoff-log.md merge=union
+docs/modules/*/handoff-log.md merge=union
+modules/*/CHANGELOG.md merge=union

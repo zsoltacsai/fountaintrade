@@ -7,6 +7,9 @@ namespace FountainTrade\Customers\Http\Controllers;
 use App\Models\User;
 use FountainTrade\Core\Contracts\Countries\CountryData;
 use FountainTrade\Core\Contracts\Countries\CountryRepository;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessKind;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Customers\Contracts\CustomerType;
 use FountainTrade\Customers\Http\Requests\StoreCustomerRequest;
 use FountainTrade\Customers\Http\Requests\UpdateCustomerRequest;
@@ -23,7 +26,7 @@ use Inertia\Response as InertiaResponse;
 
 final readonly class CustomerController
 {
-    public function index(Request $request, CountryRepository $countries): InertiaResponse|JsonResponse
+    public function index(Request $request, CountryRepository $countries, PersonalDataAccessLog $accessLog): InertiaResponse|JsonResponse
     {
         Gate::authorize('customers.view');
 
@@ -47,6 +50,18 @@ final readonly class CustomerController
             ->map(static fn (Customer $customer): array => self::serialize($customer, $countryNames))
             ->values()
             ->all();
+
+        if ($customers !== []) {
+            $accessLog->record(new PersonalDataAccess(
+                kind: PersonalDataAccessKind::Listed,
+                subjectType: 'customers_customer',
+                subjectId: null,
+                count: count($customers),
+                purpose: 'customer_management',
+                fields: ['identity', 'contact', 'address', 'tax_id'],
+                filtered: $search !== '',
+            ));
+        }
 
         $data = [
             'customers' => $customers,

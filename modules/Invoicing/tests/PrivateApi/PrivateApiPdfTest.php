@@ -52,6 +52,35 @@ final class PrivateApiPdfTest extends TestCase
         );
     }
 
+    public function test_a_streamed_pdf_is_recorded_as_a_personal_data_access_of_the_tenant(): void
+    {
+        $access = $this->serviceAccess();
+        $id = $this->issuedInvoiceWithPdf($access);
+
+        $this->get(self::API.'/invoices/'.$id.'/pdf', $this->bearer($access['raw']))->assertOk();
+
+        $row = DB::table('core_audit_logs')->where('action', 'privacy.access.exported')->first();
+
+        $this->assertNotNull($row);
+        $this->assertSame($access['tenantId'], (int) $row->tenant_id);
+        $this->assertSame('invoicing_invoice', $row->subject_type);
+        $this->assertSame((string) $id, $row->subject_id);
+        $this->assertSame('system', $row->actor_type);
+        $this->assertStringContainsString('private_api', (string) $row->context);
+    }
+
+    public function test_a_pdf_that_is_not_available_is_not_recorded_as_an_access(): void
+    {
+        $access = $this->serviceAccess();
+        $draft = $this->postJson(self::API.'/invoices', $this->apiPayload(), $this->bearer($access['raw'], $this->idempotencyKey()))
+            ->assertCreated()
+            ->json('data.id');
+
+        $this->getJson(self::API.'/invoices/'.$draft.'/pdf', $this->bearer($access['raw']))->assertNotFound();
+
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'privacy.access.exported')->count());
+    }
+
     public function test_a_draft_or_an_invoice_without_an_archived_pdf_is_not_available(): void
     {
         $access = $this->serviceAccess();
