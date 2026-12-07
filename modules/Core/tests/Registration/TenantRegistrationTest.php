@@ -7,6 +7,7 @@ namespace FountainTrade\Core\Tests\Registration;
 use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Legal\DpaAcceptances;
 use FountainTrade\Core\Contracts\Tenancy\CompanyType;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
@@ -90,6 +91,12 @@ final class TenantRegistrationTest extends TestCase
         $this->assertSame('HU', $tenant->country_code);
         $this->assertSame('HUF', $tenant->currency_code);
         $this->assertSame('hu', $tenant->settings['locale'] ?? null);
+
+        $dpa = $this->app->make(DpaAcceptances::class)->current($tenant->id);
+        $this->assertNotNull($dpa);
+        $this->assertSame($user->id, $dpa->userId);
+        $this->assertSame('registration', $dpa->source);
+        $this->assertSame('eu', $dpa->annex);
 
         $membership = TenantUser::query()
             ->where('tenant_id', $tenant->id)

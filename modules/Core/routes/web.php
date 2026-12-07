@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use FountainTrade\Core\Http\Controllers\AcceptTenantInvitationController;
 use FountainTrade\Core\Http\Controllers\AuditLogController;
+use FountainTrade\Core\Http\Controllers\DataProcessingAgreementController;
 use FountainTrade\Core\Http\Controllers\NotificationController;
 use FountainTrade\Core\Http\Controllers\PrivacyRegimeController;
 use FountainTrade\Core\Http\Controllers\TaxpayerLookupController;
@@ -100,6 +101,12 @@ Route::middleware(['web', 'feature:core.tenant-settings', 'auth', 'verified', 't
             ->name('tenant-settings.profile.update');
         Route::get('settings/tenant/privacy', [PrivacyRegimeController::class, 'show'])
             ->name('tenant-settings.privacy');
+        Route::get('settings/tenant/dpa', [DataProcessingAgreementController::class, 'show'])
+            ->name('tenant-settings.dpa.show');
+        Route::post('settings/tenant/dpa', [DataProcessingAgreementController::class, 'accept'])
+            ->name('tenant-settings.dpa.accept');
+        Route::get('settings/tenant/dpa/download', [DataProcessingAgreementController::class, 'download'])
+            ->name('tenant-settings.dpa.download');
     });
 
 Route::middleware(['web'])

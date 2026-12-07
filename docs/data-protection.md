@@ -73,12 +73,12 @@ A szövegek forrása a megadott fájl; a „tervezet” jelzés a `config/legal.
 
 | Szöveg | Fájl | Állapot |
 |---|---|---|
-| Adatfeldolgozói szerződés (hu) | `resources/legal/hu/adatfeldolgozoi-szerzodes.md` | megvan, tervezet; S9 bővíti mellékletekkel |
-| Adatfeldolgozói szerződés (en) | `resources/legal/en/…` | S9 |
+| Adatfeldolgozói szerződés (hu) | `resources/legal/hu/adatfeldolgozoi-szerzodes.md` | tervezet; S9: 1–3. melléklettel (feldolgozás részletei, technikai intézkedések, al-adatfeldolgozók), verzió `2026-12-07` |
+| Adatfeldolgozói szerződés (en) | `resources/legal/en/adatfeldolgozoi-szerzodes.md` | tervezet (S9), a magyar szöveg fordítása |
 | Adatkezelési tájékoztató (hu) | `resources/legal/hu/adatkezelesi-tajekoztato.md` | megvan, tervezet; S3 a süti-táblázatot generálja |
 | Adatkezelési tájékoztató (en) | `resources/legal/en/…` | S10 |
 | Süti-tájékoztató (hu, en) | `resources/legal/*/…` | S4 |
-| Jogrendszer-melléklet (EU/UK/US) | S2 (konfiguráció), S9 (melléklet) | S2, S9 |
+| Jogrendszer-melléklet (EU/UK/US, hu és en) | `resources/legal/{hu,en}/adatfeldolgozoi-szerzodes-melleklet-{eu,uk,us}.md` | tervezet (S9); az SCC-, UK Addendum- és CCPA-hivatkozások jogi ellenőrzésre várnak |
 | Bérlői adatvédelmi tájékoztató sablon, adatkezelési nyilvántartás sablon | S10 | S10 |
 | Az érintetti kérelmekre adott válasz-sablonok | S7 | S7 |
 

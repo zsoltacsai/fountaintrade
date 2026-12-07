@@ -4,7 +4,7 @@ Hatályos: {{legal.updated_at}} · Verzió: {{legal.version}}
 
 ## 1. A felek
 
-**Adatkezelő (Megrendelő):** a {{service.name}} szolgáltatásra előfizető gazdálkodó szervezet vagy egyéni vállalkozó, a regisztrációkor megadott adatok szerint.
+**Adatkezelő (Megrendelő):** a {{service.name}} szolgáltatásra előfizető gazdálkodó szervezet vagy egyéni vállalkozó: {{customer.legal_name}}, székhely: {{customer.address}}, adószám: {{customer.tax_number}}, kapcsolattartó e-mail-cím: {{customer.contact_email}} (a regisztrációkor megadott adatok szerint).
 
 **Adatfeldolgozó (Szolgáltató):** {{provider.legal_name}}, székhely: {{provider.address}}, adószám: {{provider.tax_number}}, e-mail: {{provider.email}}.
 
@@ -77,6 +77,8 @@ Hatályos: {{legal.updated_at}} · Verzió: {{legal.version}}
 
 9.2. Ha egy al-adatfeldolgozó az EGT-n kívül működik, a továbbítás az Európai Bizottság megfelelőségi határozata vagy a GDPR 46. cikke szerinti garanciák alapján történik.
 
+9.3. A Megrendelő székhelye szerinti jogrendszerre (EU/EGT, Egyesült Királyság, Egyesült Államok vagy egyéb ország) vonatkozó külön rendelkezéseket a 4. melléklet tartalmazza; a Megrendelőre a székhelye szerinti melléklet alkalmazandó, a többi melléklet rá nem vonatkozik.
+
 ## 10. Ellenőrzés
 
 10.1. A Megrendelő jogosult a Szolgáltató adatfeldolgozási gyakorlatának ellenőrzésére, évente legfeljebb egy alkalommal, előzetes egyeztetéssel, a Szolgáltató telephelyén vagy dokumentumok alapján.
@@ -112,3 +114,38 @@ Hatályos: {{legal.updated_at}} · Verzió: {{legal.version}}
 13.2. A szerződés módosítása a Szolgáltató részéről a Megrendelő előzetes tájékoztatásával, a vonatkozó pontokban megadott határidővel történhet.
 
 13.3. A szerződésre a magyar jog irányadó; a jogvitákra a Fő szerződés 15. pontja alkalmazandó.
+
+13.4. A szerződés mellékletei annak elválaszthatatlan részei. A szerződés elfogadását a Szolgáltató a verzió, az időpont és a szöveg lenyomata (hash) szerint nyilvántartja; a szerződés módosított változatát a Megrendelő tulajdonosa újra elfogadja.
+
+## 1. melléklet: A feldolgozás részletei
+
+| Elem | Tartalom |
+|---|---|
+| Tárgy és cél | A Szolgáltatás nyújtása a Megrendelő részére (kassza, készlet, számlázás, vevő- és beszállítói nyilvántartás, kapcsolódó integrációk). |
+| Műveletek | Tárolás, rendszerezés, módosítás, lekérdezés, megjelenítés, exportálás, mentés, törlés és anonimizálás. |
+| Időtartam | A Fő szerződés hatálya, majd a 12. pont szerinti törlési időszak. |
+| Érintettek | A Megrendelő vásárlói, beszállítói kapcsolattartói, munkatársai és a rendszer felhasználói. |
+| Adatkategóriák | Azonosító és kapcsolati adatok (név, e-mail, telefon, cím), adószám, vásárlási és számlázási adatok, belépési és tevékenységnapló, munkatársi szerepkör. |
+| Különleges adatok | Nem szándékos kezelés; a Megrendelő nem vihet be különleges kategóriájú adatot. |
+| Helye | Elsődlegesen az EGT ({{hosting.location}}); az al-adatfeldolgozókat a 3. melléklet sorolja fel. |
+
+## 2. melléklet: Technikai és szervezési intézkedések
+
+- **Hozzáférés-szabályozás:** szerepkör-alapú jogosultság, bérlőnkénti adat-elkülönítés, kétlépcsős azonosítás, jelszó-hash, munkamenet-lejárat.
+- **Titkosítás:** titkosított átvitel (TLS); az érzékeny beállítások (jelszavak, hozzáférési kulcsok) titkosítva tárolva.
+- **Naplózás:** a hitelesítési és a módosító események, valamint a személyes adatok megtekintésének naplója, megőrzési idő szerint takarítva.
+- **Rendelkezésre állás:** rendszeres biztonsági mentés és helyreállítási próba, a hibás kiadás automatikus visszagörgetése.
+- **Fejlesztés és üzemeltetés:** fejlesztői és éles környezet szétválasztása, automatizált tesztek és statikus elemzés, sebezhetőség- és függőségkezelés, a titkok környezeti változóban, nem a forráskódban.
+- **Szervezési intézkedések:** titoktartási kötelezettség, a hozzáférés szükséges mértékre korlátozása, incidenskezelési eljárás (jelentés 48 órán belül), az adatalany-kérelmek kezelésének nyilvántartása.
+- **Adatmegőrzés:** adatkörönkénti megőrzési szabályok; a számviteli adat a jogszabályi határidőig korlátozott hozzáféréssel marad.
+
+## 3. melléklet: Al-adatfeldolgozók
+
+| Al-adatfeldolgozó | Feladat | Helye |
+|---|---|---|
+| {{hosting.provider}} | Tárhely és infrastruktúra | {{hosting.location}} |
+| {{email.provider}} | E-mail-kézbesítés | A szolgáltató tájékoztatása szerint |
+| {{payment.provider}} | Előfizetési díj bankkártyás fizetése | A szolgáltató tájékoztatása szerint |
+| {{invoicing.provider}} | A Szolgáltató saját számlázása | A szolgáltató tájékoztatása szerint |
+
+A Megrendelő által a Szolgáltatásban bekapcsolt külső szolgáltatások (például számlázó-, webshop- vagy adóhatósági integráció) a Megrendelő saját szerződésével működnek; azok nem a Szolgáltató al-adatfeldolgozói.

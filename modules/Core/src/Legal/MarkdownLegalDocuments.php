@@ -13,7 +13,7 @@ final readonly class MarkdownLegalDocuments implements LegalDocuments
 {
     public function __construct(private ConfigRepository $config) {}
 
-    public function find(string $key, string $locale): ?LegalDocument
+    public function find(string $key, string $locale, array $variables = []): ?LegalDocument
     {
         $documents = $this->config->get('legal.documents');
 
@@ -28,6 +28,27 @@ final readonly class MarkdownLegalDocuments implements LegalDocuments
             return null;
         }
 
+        return $this->render($key, $definition, $file, $locale, $variables);
+    }
+
+    public function findAnnex(string $key, string $annex, string $locale, array $variables = []): ?LegalDocument
+    {
+        $definition = $this->config->get('legal.documents.'.$key);
+        $file = is_array($definition) ? ($definition['annexes'][$annex] ?? null) : null;
+
+        if (! is_array($definition) || ! is_string($file) || $file === '') {
+            return null;
+        }
+
+        return $this->render($key, $definition, $file, $locale, $variables);
+    }
+
+    /**
+     * @param  array<string, mixed>  $definition
+     * @param  array<string, string>  $variables
+     */
+    private function render(string $key, array $definition, string $file, string $locale, array $variables): ?LegalDocument
+    {
         $markdown = $this->markdown($file, $locale);
         $translated = $markdown !== null;
 
@@ -37,7 +58,9 @@ final readonly class MarkdownLegalDocuments implements LegalDocuments
             return null;
         }
 
-        $html = Str::markdown($this->substitute($markdown), [
+        $markdown = $this->substitute($markdown, $locale, $definition, $variables);
+
+        $html = Str::markdown($markdown, [
             'html_input' => 'strip',
             'allow_unsafe_links' => false,
         ]);
@@ -48,11 +71,13 @@ final readonly class MarkdownLegalDocuments implements LegalDocuments
             key: $key,
             title: $this->title($definition, $locale),
             html: $html,
-            version: $this->string('legal.version'),
-            updatedAt: $this->string('legal.updated_at'),
+            version: $this->documentValue($definition, 'version', 'legal.version', $locale),
+            updatedAt: $this->documentValue($definition, 'updated_at', 'legal.updated_at', $locale),
             reviewed: (bool) $this->config->get('legal.reviewed', false),
             translated: $translated,
             sections: $sections,
+            markdown: $markdown,
+            hash: hash('sha256', $markdown),
         );
     }
 
@@ -79,10 +104,21 @@ final readonly class MarkdownLegalDocuments implements LegalDocuments
         return $contents === false ? null : $contents;
     }
 
-    private function substitute(string $markdown): string
+    /**
+     * @param  array<string, mixed>  $definition
+     * @param  array<string, string>  $runtime
+     */
+    private function substitute(string $markdown, string $locale, array $definition, array $runtime): string
     {
         $variables = $this->config->get('legal.variables');
         $variables = is_array($variables) ? $variables : [];
+
+        $localized = $this->config->get('legal.variables_by_locale.'.$locale);
+        $variables = [...$variables, ...(is_array($localized) ? $localized : [])];
+
+        $variables['legal.version'] = $this->documentValue($definition, 'version', 'legal.version', $locale);
+        $variables['legal.updated_at'] = $this->documentValue($definition, 'updated_at', 'legal.updated_at', $locale);
+        $variables = [...$variables, ...$runtime];
 
         $variables['session.cookie'] = Str::slug((string) $this->config->get('app.name')).'-session';
         $variables['visitor.cookie'] = $this->string('core_privacy.visitor_cookie');
@@ -142,6 +178,17 @@ final readonly class MarkdownLegalDocuments implements LegalDocuments
         $title = $titles[$locale] ?? $titles[$this->defaultLocale()] ?? null;
 
         return is_string($title) ? $title : '';
+    }
+
+    /**
+     * @param  array<string, mixed>  $definition
+     */
+    private function documentValue(array $definition, string $field, string $fallbackKey, string $locale): string
+    {
+        $value = $definition[$field] ?? null;
+        $value = is_array($value) ? ($value[$locale] ?? $value[$this->defaultLocale()] ?? null) : $value;
+
+        return is_string($value) && $value !== '' ? $value : $this->string($fallbackKey);
     }
 
     private function defaultLocale(): string

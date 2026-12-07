@@ -4,6 +4,8 @@ A jogi oldalak (`/terms`, `/privacy`, `/dpa`) és a forrásuk (`resources/legal/
 
 ## Kötelező a hatálybalépés előtt
 
+0. **Adatfeldolgozói szerződés (S9):** a `variables` szakasz `provider.*`, `email.provider`, `payment.provider`, `invoicing.provider` értékei az 1. és 3. mellékletbe és a 8. pontba kerülnek; a hu és en szöveg, valamint az EU/UK/US melléklet jogi felülvizsgálata után a `legal.reviewed` kapcsolja ki a „tervezet” jelzést. A DPA verzióját (`legal.documents.dpa.version`) a jóváhagyott szöveg után kell emelni, hogy minden bérlő újra elfogadja.
+
 1. **Szolgáltató adatai** a `config/legal.php` `variables` szakaszában:
    - `provider.legal_name` – a szolgáltató teljes neve (cég vagy egyéni vállalkozó),
    - `provider.address` – székhely,

@@ -7,12 +7,15 @@ namespace App\Http\Middleware;
 use App\Models\User;
 use App\Modules\ModuleManager;
 use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
+use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\I18n\LocaleData;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
+use FountainTrade\Core\Contracts\Legal\DpaAcceptances;
 use FountainTrade\Core\Contracts\Notifications\NotificationInbox;
 use FountainTrade\Core\Contracts\Privacy\ConsentCategory;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -76,6 +79,22 @@ class HandleInertiaRequests extends Middleware
                 }
 
                 return app(NotificationInbox::class)->unreadCount($user);
+            },
+            'dpaBanner' => static function () use ($request): ?array {
+                $user = $request->user();
+                $tenantId = app(TenantContext::class)->currentTenantId();
+
+                if (! $user instanceof User || $tenantId === null || ! ctype_digit($tenantId)) {
+                    return null;
+                }
+
+                if (! app(FeatureFlags::class)->active('core.tenant-settings') || ! app(TenantPermissions::class)->hasRole($user, SystemRole::Owner)) {
+                    return null;
+                }
+
+                $acceptances = app(DpaAcceptances::class);
+
+                return $acceptances->isCurrent((int) $tenantId) ? null : ['version' => $acceptances->currentVersion()];
             },
             'consent' => [
                 'policyVersion' => (string) config('core_privacy.policy_version'),

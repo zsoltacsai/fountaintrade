@@ -67,6 +67,7 @@ const props = defineProps<{
     legalVersions: {
         terms: string;
         privacy: string;
+        dpa: string;
     };
 }>();
 
@@ -1065,6 +1066,7 @@ const submit = (): void => {
                             <span>{{
                                 t('core::registration.fields.terms_accepted', {
                                     version: legalVersions.terms,
+                                    dpaVersion: legalVersions.dpa,
                                 })
                             }}</span>
                         </Label>
