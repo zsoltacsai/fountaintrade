@@ -18,7 +18,7 @@ final readonly class PrivateApiAudit
     /**
      * @param  array<string, mixed>  $context
      */
-    public function record(string $action, int $administratorId, string $subjectType, int $subjectId, int $targetTenantId, array $context): void
+    public function record(string $action, ?int $administratorId, string $subjectType, int $subjectId, int $targetTenantId, array $context): void
     {
         $entry = new AuditEntry(
             action: 'invoicing.private_api.'.$action,

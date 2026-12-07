@@ -10,6 +10,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
 import {
     destroy as destroyInvoice,
+    index as listInvoices,
     store as storeInvoice,
     update as updateInvoice,
 } from '@/routes/invoicing';
@@ -61,6 +62,13 @@ type Invoice = {
 const props = defineProps<{
     currency: string;
     invoices: Invoice[];
+    pagination: {
+        page: number;
+        per_page: number;
+        total: number;
+        last_page: number;
+    };
+    filters: { search: string; status: string };
     canManage: boolean;
     billingoSettingsUrl: string | null;
     navIncomingSettingsUrl: string | null;
@@ -68,6 +76,27 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+
+const searchTerm = ref(props.filters.search);
+const statusFilter = ref(props.filters.status);
+
+function loadList(page: number): void {
+    router.get(
+        listInvoices.url(),
+        {
+            search: searchTerm.value || undefined,
+            status: statusFilter.value || undefined,
+            page: page > 1 ? page : undefined,
+        },
+        { preserveScroll: true, preserveState: true, replace: true },
+    );
+}
+
+function resetFilters(): void {
+    searchTerm.value = '';
+    statusFilter.value = '';
+    loadList(1);
+}
 
 const editingId = ref<number | null>(null);
 const modificationOriginalId = ref<number | null>(null);
@@ -1049,6 +1078,62 @@ const reconcileInvoice = (invoice: Invoice): void => {
             </div>
         </form>
 
+        <form
+            class="flex flex-wrap items-end gap-2"
+            @submit.prevent="loadList(1)"
+        >
+            <div class="grid gap-1">
+                <Label for="invoice-search">{{
+                    t('invoicing::invoicing.list.search')
+                }}</Label>
+                <Input
+                    id="invoice-search"
+                    v-model="searchTerm"
+                    type="search"
+                    maxlength="80"
+                    class="w-64"
+                    :placeholder="
+                        t('invoicing::invoicing.list.search_placeholder')
+                    "
+                />
+            </div>
+            <div class="grid gap-1">
+                <Label for="invoice-status">{{
+                    t('invoicing::invoicing.list.status')
+                }}</Label>
+                <select
+                    id="invoice-status"
+                    v-model="statusFilter"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    @change="loadList(1)"
+                >
+                    <option value="">
+                        {{ t('invoicing::invoicing.list.status_all') }}
+                    </option>
+                    <option value="draft">
+                        {{ t('invoicing::invoicing.list.status_draft') }}
+                    </option>
+                    <option value="issued">
+                        {{ t('invoicing::invoicing.list.status_issued') }}
+                    </option>
+                    <option value="uncertain">
+                        {{ t('invoicing::invoicing.list.status_uncertain') }}
+                    </option>
+                </select>
+            </div>
+            <Button type="submit" variant="secondary">
+                {{ t('invoicing::invoicing.list.filter') }}
+            </Button>
+            <Button
+                v-if="filters.search || filters.status"
+                type="button"
+                variant="ghost"
+                @click="resetFilters"
+            >
+                {{ t('invoicing::invoicing.list.reset') }}
+            </Button>
+        </form>
+
         <div class="overflow-x-auto rounded-lg border border-border">
             <table class="w-full border-collapse text-sm">
                 <thead class="bg-muted/40 text-left text-muted-foreground">
@@ -1220,11 +1305,49 @@ const reconcileInvoice = (invoice: Invoice): void => {
                             colspan="5"
                             class="p-6 text-center text-muted-foreground"
                         >
-                            {{ t('invoicing::invoicing.empty') }}
+                            {{
+                                filters.search || filters.status
+                                    ? t('invoicing::invoicing.list.no_results')
+                                    : t('invoicing::invoicing.empty')
+                            }}
                         </td>
                     </tr>
                 </tbody>
             </table>
         </div>
+
+        <nav
+            v-if="pagination.last_page > 1"
+            class="flex items-center justify-between gap-2 text-sm"
+            :aria-label="t('invoicing::invoicing.list.pagination')"
+        >
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                :disabled="pagination.page <= 1"
+                @click="loadList(pagination.page - 1)"
+            >
+                {{ t('invoicing::invoicing.list.previous') }}
+            </Button>
+            <span class="text-muted-foreground">
+                {{
+                    t('invoicing::invoicing.list.page_of', {
+                        page: pagination.page,
+                        last: pagination.last_page,
+                        total: pagination.total,
+                    })
+                }}
+            </span>
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                :disabled="pagination.page >= pagination.last_page"
+                @click="loadList(pagination.page + 1)"
+            >
+                {{ t('invoicing::invoicing.list.next') }}
+            </Button>
+        </nav>
     </div>
 </template>
