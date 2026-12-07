@@ -1,0 +1,1 @@
+- A `SubmitReceiptData` feladat az `invoicing` soron fut (`QueueName::Invoicing`).

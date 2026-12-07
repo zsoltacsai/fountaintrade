@@ -16,7 +16,7 @@ return [
 
     'storage_probe_directory' => 'health',
 
-    'critical_queues' => $list((string) env('DEPLOY_CRITICAL_QUEUES', 'critical')),
+    'critical_queues' => $list((string) env('DEPLOY_CRITICAL_QUEUES', 'critical,invoicing')),
 
     'smoke_timeout' => (int) env('SMOKE_TIMEOUT', 10),
 
