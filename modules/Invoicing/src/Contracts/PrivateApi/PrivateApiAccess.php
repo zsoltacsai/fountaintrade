@@ -31,6 +31,7 @@ interface PrivateApiAccess
         CarbonImmutable $expiresAt,
         string $reason,
         int $dailyIssueLimit,
+        PrivateApiMode $mode = PrivateApiMode::Sandbox,
     ): PrivateApiGrantData;
 
     public function revokeGrant(int $grantId, int $administratorId, string $reason): void;

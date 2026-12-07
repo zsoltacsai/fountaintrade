@@ -16,6 +16,7 @@
         "wayfinder-development",
         "inertia-vue-development",
         "tailwindcss-development",
+        "ft-billing",
         "ft-feature-flags",
         "ft-handoff",
         "ft-i18n",

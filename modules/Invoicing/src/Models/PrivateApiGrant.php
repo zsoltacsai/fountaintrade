@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\Models;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiMode;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $tenant_id
  * @property int $user_id
  * @property string $status
+ * @property string $mode
  * @property list<string> $scope_ceiling
  * @property int $daily_issue_limit
  * @property CarbonImmutable $expires_at
@@ -29,6 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'tenant_id',
     'user_id',
     'status',
+    'mode',
     'scope_ceiling',
     'daily_issue_limit',
     'expires_at',
@@ -65,6 +68,11 @@ final class PrivateApiGrant extends Model
     public function tokens(): HasMany
     {
         return $this->hasMany(PrivateApiToken::class, 'grant_id')->orderBy('id');
+    }
+
+    public function isLive(): bool
+    {
+        return $this->mode === PrivateApiMode::Live->value;
     }
 
     public function isUsable(): bool

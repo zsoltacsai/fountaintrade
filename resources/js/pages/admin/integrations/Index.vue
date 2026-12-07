@@ -9,6 +9,7 @@ type Grant = {
     user_name: string;
     user_email: string;
     status: string;
+    mode: string;
     scope_ceiling: string[];
     expires_at: string;
     active_tokens: number;
@@ -31,6 +32,7 @@ const props = defineProps<{
     filters: { email: string };
     scopes: string[];
     defaults: {
+        mode: string;
         scopes: string[];
         expires_in_days: number;
         daily_issue_limit: number;
@@ -47,6 +49,8 @@ const selected = ref<Candidate | null>(null);
 const form = useForm({
     user_id: 0,
     tenant_id: 0,
+    mode: props.defaults.mode,
+    confirm_live: false,
     scopes: [...props.defaults.scopes],
     expires_in_days: props.defaults.expires_in_days,
     daily_issue_limit: props.defaults.daily_issue_limit,
@@ -187,6 +191,27 @@ function problemLabel(code: string): string {
 
                 <fieldset class="flex flex-col gap-1 text-sm sm:col-span-2">
                     <legend class="text-muted-foreground">
+                        {{ t('admin.integrations.new.mode') }}
+                    </legend>
+                    <label class="flex items-center gap-2">
+                        <input v-model="form.mode" type="radio" value="sandbox" />
+                        <span>{{ t('admin.integrations.mode.sandbox') }}</span>
+                    </label>
+                    <label class="flex items-center gap-2">
+                        <input v-model="form.mode" type="radio" value="live" />
+                        <span>{{ t('admin.integrations.mode.live') }}</span>
+                    </label>
+                    <label
+                        v-if="form.mode === 'live'"
+                        class="mt-1 flex items-center gap-2 text-red-600"
+                    >
+                        <input v-model="form.confirm_live" type="checkbox" />
+                        <span>{{ t('admin.integrations.new.confirm_live') }}</span>
+                    </label>
+                </fieldset>
+
+                <fieldset class="flex flex-col gap-1 text-sm sm:col-span-2">
+                    <legend class="text-muted-foreground">
                         {{ t('admin.integrations.new.scopes') }}
                     </legend>
                     <label
@@ -293,6 +318,9 @@ function problemLabel(code: string): string {
                                 {{ t('admin.integrations.grants.status') }}
                             </th>
                             <th class="py-1 pr-3">
+                                {{ t('admin.integrations.grants.mode') }}
+                            </th>
+                            <th class="py-1 pr-3">
                                 {{ t('admin.integrations.grants.expires') }}
                             </th>
                             <th class="py-1 pr-3">
@@ -324,6 +352,9 @@ function problemLabel(code: string): string {
                                         `admin.integrations.status.${grant.status}`,
                                     )
                                 }}
+                            </td>
+                            <td class="py-2 pr-3">
+                                {{ t(`admin.integrations.mode.${grant.mode}`) }}
                             </td>
                             <td class="py-2 pr-3">
                                 {{ formatDateTime(grant.expires_at) }}

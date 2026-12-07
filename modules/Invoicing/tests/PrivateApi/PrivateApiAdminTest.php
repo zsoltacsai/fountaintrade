@@ -104,6 +104,40 @@ final class PrivateApiAdminTest extends TestCase
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'invoicing.private_api.grant.created')->count());
     }
 
+    public function test_a_grant_is_a_sandbox_by_default_and_live_needs_an_explicit_confirmation(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $payload = [
+            'user_id' => $manager->id,
+            'tenant_id' => $tenantId,
+            'scopes' => PrivateApiScope::values(),
+            'expires_in_days' => 30,
+            'daily_issue_limit' => 100,
+            'reason' => 'Shop integration',
+            'password' => 'correct-password',
+        ];
+
+        $this->actingAs($this->admin)->post('/admin/integrations/grants', [...$payload, 'mode' => 'live'])
+            ->assertSessionHasErrors('confirm_live');
+        $this->assertSame(0, DB::table('invoicing_api_grants')->count());
+
+        $this->actingAs($this->admin)->post('/admin/integrations/grants', $payload);
+        $this->assertSame('sandbox', DB::table('invoicing_api_grants')->value('mode'));
+
+        $grantId = (int) DB::table('invoicing_api_grants')->value('id');
+        $this->actingAs($this->admin)->post('/admin/integrations/grants/'.$grantId.'/revoke', [
+            'reason' => 'Switching to live',
+            'password' => 'correct-password',
+        ]);
+        $this->actingAs($this->admin)->post('/admin/integrations/grants', [...$payload, 'mode' => 'live', 'confirm_live' => true]);
+
+        $this->assertSame('live', DB::table('invoicing_api_grants')->value('mode'));
+        $this->assertSame(
+            'live',
+            json_decode((string) DB::table('core_audit_logs')->where('action', 'invoicing.private_api.grant.created')->latest('id')->value('context'), true)['mode'],
+        );
+    }
+
     public function test_an_ineligible_user_is_refused_with_the_reasons(): void
     {
         [$tenantId] = $this->tenantWithMember(SystemRole::Manager);

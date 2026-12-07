@@ -37,6 +37,7 @@ type Grant = {
     user_name: string;
     user_email: string;
     status: string;
+    mode: string;
     scope_ceiling: string[];
     daily_issue_limit: number;
     expires_at: string;
@@ -211,6 +212,12 @@ function dismiss(): void {
                     <dd class="font-mono text-xs">
                         {{ grant.scope_ceiling.join(', ') }}
                     </dd>
+                </div>
+                <div>
+                    <dt class="text-xs text-muted-foreground">
+                        {{ t('admin.integrations.detail.mode') }}
+                    </dt>
+                    <dd>{{ t(`admin.integrations.mode.${grant.mode}`) }}</dd>
                 </div>
                 <div>
                     <dt class="text-xs text-muted-foreground">

@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiMode;
 use FountainTrade\Invoicing\Invoices\DraftInvoices;
 use FountainTrade\Invoicing\Invoices\InvoicePdfArchive;
 use FountainTrade\Invoicing\Invoices\IssueInvoice;
@@ -276,6 +277,10 @@ final readonly class PrivateApiInvoices
 
     private function performIssue(PrivateApiPrincipal $principal, Invoice $invoice, ?string $externalReference): ApiOutcome
     {
+        if ($principal->mode !== PrivateApiMode::Live) {
+            return ApiOutcome::error(409, 'sandbox_mode', 'The token is in sandbox mode and cannot issue invoices.', ['invoice_id' => $invoice->id], invoiceId: $invoice->id);
+        }
+
         if ($invoice->status === InvoiceStatus::Draft) {
             $retryAfter = $this->issueLimiter->retryAfter($principal);
 

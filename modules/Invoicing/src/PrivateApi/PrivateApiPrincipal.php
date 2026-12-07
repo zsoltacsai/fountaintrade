@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\PrivateApi;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiMode;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiScope;
 
 final readonly class PrivateApiPrincipal
@@ -23,6 +24,7 @@ final readonly class PrivateApiPrincipal
         public int $dailyIssueLimit,
         public CarbonImmutable $tokenExpiresAt,
         public string $currency,
+        public PrivateApiMode $mode = PrivateApiMode::Sandbox,
     ) {}
 
     public function can(PrivateApiScope $scope): bool

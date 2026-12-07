@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\PrivateApi\Http\Controllers;
 
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
+use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiMode;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiScope;
 use FountainTrade\Invoicing\PrivateApi\ApiOutcome;
 use FountainTrade\Invoicing\PrivateApi\InvoiceInputInvalid;
@@ -32,6 +33,7 @@ final readonly class PrivateApiController
     {
         $principal = $this->principal($request);
         $canIssue = $principal->can(PrivateApiScope::InvoicesIssue)
+            && $principal->mode === PrivateApiMode::Live
             && ($this->providerSettings->currentProviderCode() !== null
                 || ($this->config->get('invoicing.development_issuer.enabled', false) && app()->environment(['local', 'testing'])));
 
@@ -41,6 +43,7 @@ final readonly class PrivateApiController
             'scopes' => $principal->scopes,
             'expires_at' => $principal->tokenExpiresAt->toIso8601String(),
             'currency' => $principal->currency,
+            'mode' => $principal->mode->value,
             'can_issue' => $canIssue,
         ]]);
     }
