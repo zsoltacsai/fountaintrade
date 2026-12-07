@@ -18,6 +18,10 @@
         "receipt-data.enyugta-submission": {
             "description": "Queued submission of the daily NAV eNyugta data report to the configured NAV sandbox endpoint.",
             "since": "2.0.0"
+        },
+        "receipt-data.enyugta-production": {
+            "description": "Submission of the daily NAV eNyugta data report to the NAV production endpoint. Off by default; also needs RECEIPT_DATA_PRODUCTION_ENABLED on the deployment.",
+            "since": "2.0.0"
         }
     },
     "providers": [

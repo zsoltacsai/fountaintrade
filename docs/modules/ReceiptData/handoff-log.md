@@ -2,6 +2,13 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/ReceiptData/AGENTS.md`](../../../modules/ReceiptData/AGENTS.md). 
 
+### 2026-12-07, Claude, Éles eNyugta előkészítése, készpénz-kerekítés, határidő-figyelés (`feat/enyugta-production-prep`)
+- A teljes leírás: `docs/handoff-log.md` (központi); részletek: [`details.md`](details.md) („Üzleti keret”, „Készpénz-kerekítés”, „Éles környezet előkészítése”, „Beküldési határidő figyelése”) és [`production-checklist.md`](production-checklist.md).
+- Modulban készült: `CashRounding` + a napi előnézet/jelentés a ténylegesen fizetett bruttóra (készpénz 5 Ft); `NavReceiptEndpoint` éles host kapcsolók mögött (`RECEIPT_DATA_PRODUCTION_ENABLED` + `receipt-data.enyugta-production` flag, alapból ki), `NavEnvironment`, környezet a beküldési soron; külön éles hitelesítő (`ReceiptDataCredentials`, `ft:receipt-data:production-credentials`); `ReceiptDeadlineMonitor` + `ft:receipt-data:check-deadlines`; új tesztek (`CashRoundingTest`, `NavReceiptEndpointTest`, bővített `ReceiptSubmissionTest`).
+- Döntések: a Vendolum nem e-pénztárgép (számítógépes nyugtázás + adatszolgáltatás; nyitott a jogi/könyvelői megerősítés); a készpénz-kerekítés a POS feladata (szerződés leírva, nincs megépítve), a ReceiptData addig a fizetési módból származtatja.
+- QA utáni javítások: határidő-figyelő bérlőnkénti hibaelkülönítése, a figyelmeztetés a címzett nyelvén, `environment()` csak mindkét kapcsolóval éles, `withoutRedirecting()` a NAV-kéréseken (részletek: központi napló, `details.md`).
+- Kipróbálva és nincs kipróbálva: lásd a központi naplóbejegyzést. Éles NAV-hívás nem történt.
+
 ### 2026-12-07, Claude, Sandbox-próba eredménye és a #105 QA alacsony tételei (`fix/enyugta-sandbox-results`)
 - A teljes leírás: `docs/handoff-log.md` (központi); az eredmények: [`details.md`](details.md) „Sandbox-próba eredménye (2026-12-06/07)”.
 - Modulban készült: `NavReceiptClient` (szigorú egész összeg a `/receipt/list` egyeztetésben, szűk kivételkezelés), `ReceiptSubmissionRunner` (300 s bérlet), `ReceiptSubmissionService` / `ReceiptSubmission` (`allow_open_day`, új bővítő migráció), `Settings.vue` és a `lang` hibakódok (hu+en), tesztek.

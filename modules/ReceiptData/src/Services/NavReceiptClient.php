@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\ReceiptData\Services;
 
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserCredentials;
+use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Http\Client\Response;
@@ -28,10 +29,11 @@ final readonly class NavReceiptClient
         ReceiptDataReport $report,
         string $softwareName,
         string $requestId,
+        NavEnvironment $environment = NavEnvironment::Sandbox,
     ): NavReceiptOutcome {
-        $url = NavReceiptEndpoint::url('receipt/create');
+        $url = NavReceiptEndpoint::url('receipt/create', $environment);
         $taxpayerId = NavTaxpayerId::fromCredentials($credentials);
-        $token = $taxpayerId === null ? null : $this->authToken->authenticate($credentials);
+        $token = $taxpayerId === null ? null : $this->authToken->authenticate($credentials, $environment);
 
         if ($taxpayerId === null || $token === null) {
             return NavReceiptOutcome::transient('authentication_failed');
@@ -41,6 +43,7 @@ final readonly class NavReceiptClient
 
         try {
             $response = Http::accept('application/xml')
+                ->withoutRedirecting()
                 ->withHeaders(['Authorization' => $token->authorizationHeader()])
                 ->withBody($body, 'application/xml')
                 ->timeout(self::TIMEOUT_SECONDS)
@@ -57,10 +60,11 @@ final readonly class NavReceiptClient
     public function findExisting(
         NavTechnicalUserCredentials $credentials,
         ReceiptDataReport $report,
+        NavEnvironment $environment = NavEnvironment::Sandbox,
     ): NavReceiptOutcome {
-        $url = NavReceiptEndpoint::url('receipt/list');
+        $url = NavReceiptEndpoint::url('receipt/list', $environment);
         $taxpayerId = NavTaxpayerId::fromCredentials($credentials);
-        $token = $taxpayerId === null ? null : $this->authToken->authenticate($credentials);
+        $token = $taxpayerId === null ? null : $this->authToken->authenticate($credentials, $environment);
 
         if ($taxpayerId === null || $token === null) {
             return NavReceiptOutcome::transient('authentication_failed');
@@ -73,6 +77,7 @@ final readonly class NavReceiptClient
 
             try {
                 $response = Http::accept('application/xml')
+                    ->withoutRedirecting()
                     ->withHeaders(['Authorization' => $token->authorizationHeader()])
                     ->withBody($body, 'application/xml')
                     ->timeout(self::TIMEOUT_SECONDS)
