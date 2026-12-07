@@ -36,7 +36,8 @@ x-app-environment: &app-environment
     AWS_USE_PATH_STYLE_ENDPOINT: "${AWS_USE_PATH_STYLE_ENDPOINT:-false}"
     AWS_URL: "${AWS_URL:-}"
     HEALTH_TOKEN: "${HEALTH_TOKEN:-}"
-    DEPLOY_CRITICAL_QUEUES: "${DEPLOY_CRITICAL_QUEUES:-critical}"
+    DEPLOY_CRITICAL_QUEUES: "${DEPLOY_CRITICAL_QUEUES:-critical,invoicing}"
+    QUEUE_WORKERS: "${QUEUE_WORKERS:-critical,default,mail:2;invoicing:2;channels,feeds,ai:2}"
     NAV_BASE_URL: "${NAV_BASE_URL:-https://api-test.onlineszamla.nav.gov.hu/invoiceService/v3}"
     NAV_LOGIN: "${NAV_LOGIN:-}"
     NAV_PASSWORD: "${NAV_PASSWORD:-}"
@@ -75,7 +76,7 @@ x-web: &web
         start_period: 30s
 
 x-worker-command: &worker-command
-    ["php", "artisan", "queue:work", "--queue=critical,default", "--sleep=3", "--tries=3", "--max-time=3600"]
+    ["ft-worker"]
 
 services:
     app-blue:

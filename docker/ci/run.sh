@@ -61,10 +61,11 @@ tests() {
 deploy_scripts() {
     section 'shellcheck (deployer, backup, hooks, simulation, compatibility probe)'
     shellcheck -x -P ops/deploy ops/deploy/ft-deploy ops/deploy/hooks/*.sh ops/deploy/tests/stubs/* docker/php/entrypoint-prod.sh docker/ci/compat.sh scripts/ci-compat.sh scripts/check-agents-size.sh scripts/check-private-api-concealment.sh
+    shellcheck -x -P docker/php docker/php/ft-worker docker/php/tests/stubs/*
     shellcheck -x -P ops/backup ops/backup/ft-backup ops/backup/tools/ft-backup-tools ops/backup/tests/stubs/*
     shellcheck -x -P ops/deploy-sim ops/deploy-sim/e2e.sh ops/deploy-sim/backup-e2e.sh
     section 'bats (deployer, backup, scripts)'
-    bats ops/deploy/tests ops/backup/tests scripts/tests
+    bats ops/deploy/tests ops/backup/tests docker/php/tests scripts/tests
 }
 
 compat() {

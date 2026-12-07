@@ -42,7 +42,7 @@ internet ──► edge (nginx 1.30.8, a gazdagép 80-as portja)
 | `php artisan ft:migrate --contract --all` | fejlesztésben és tesztben: minden jelölt contract-migráció, a kiadási szabály nélkül; `production` alatt 2 | 0, 1, 2, 3 |
 | `php artisan ft:make:contract-migration <név> --unused-since=X.Y.Z --table=… [--column=…] [--module=…]` | jelölt contract-migráció a `database/migrations/contract/` (vagy a modul `database/migrations/contract/`) mappába | 0, 2 |
 | `php artisan ft:smoke --url=http://web-<szín>` | `/health/live`, `/health/ready`, `/`, `/login` (200, átirányítás nem elég), adatbázis írás és olvasás visszagörgetett tranzakcióban | 0, 1 |
-| `php artisan ft:queue:idle` | a kritikus sorok (`DEPLOY_CRITICAL_QUEUES`, alapból `critical`) futó (lefoglalt) feladatai | 0 = nincs, 1 = fut |
+| `php artisan ft:queue:idle` | a kritikus sorok (`DEPLOY_CRITICAL_QUEUES`, alapból `critical,invoicing`; a sorok: `docs/scaling.md`) futó (lefoglalt) feladatai | 0 = nincs, 1 = fut |
 
 A destruktív változás (oszlop vagy tábla eldobása, átnevezés befejezése, típusváltás) a contract fázisban fut, a 7. pont szerint.
 

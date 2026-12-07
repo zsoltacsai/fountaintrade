@@ -85,6 +85,7 @@ RUN composer dump-autoload --no-dev --optimize --classmap-authoritative --no-scr
 USER www-data
 
 COPY --chmod=0755 docker/php/entrypoint-prod.sh /usr/local/bin/ft-entrypoint
+COPY --chmod=0755 docker/php/ft-worker /usr/local/bin/ft-worker
 
 ARG FT_VERSION=0.0.0-dev
 ARG FT_MIN_UPGRADE_FROM=0.0.0

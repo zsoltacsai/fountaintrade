@@ -42,7 +42,7 @@ Forrás: a terv 26. pontja (production-first, kompenzáló intézkedések), a De
 | `PLATFORM_ADMINS` | az `/admin` felület e-mail-címei; megerősített e-mail és 2FA kell |
 | `BILLING_IDENTITY_KEY` | a próba egyszeri használatát védő HMAC kulcsa (véletlen, hosszú; **nem** az `APP_KEY`, nem forgatható próba-adat elvesztése nélkül); a `billing.trial` bekapcsolása előtt kötelező, kulcs nélkül nem indul próba |
 | `MAIL_MAILER` (alapból `smtp`), `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | a meghívó-levél szinkron megy ki: SMTP nélkül a meghívó nem küldhető (4. pont) |
-| `HEALTH_TOKEN`, `HTTP_PORT`, `LOG_LEVEL` (alapból `warning`), `DEPLOY_CRITICAL_QUEUES`, `DB_INNODB_BUFFER_POOL_SIZE`, `DB_BINLOG_EXPIRE_SECONDS` | |
+| `HEALTH_TOKEN`, `HTTP_PORT`, `LOG_LEVEL` (alapból `warning`), `DEPLOY_CRITICAL_QUEUES`, `QUEUE_WORKERS` (worker-folyamatok, `docs/scaling.md`), `DB_INNODB_BUFFER_POOL_SIZE`, `DB_BINLOG_EXPIRE_SECONDS` | |
 | `NAV_BASE_URL` (alapból a NAV teszt), `NAV_LOGIN`, `NAV_PASSWORD`, `NAV_SIGNING_KEY`, `NAV_TAX_NUMBER` | platformszintű NAV-adatok; **élesre nem állítandó** (5. pont) |
 
 - [ ] **Hiányzik a `compose.prod.yaml`-ból** (az `x-app-environment` nem adja át, ezért az `app.env`-ben megadva sem jutna a konténerhez): `APP_PREVIOUS_KEYS`, `PASSKEYS_USER_HANDLE_SECRET`. A pótlás külön PR (Architekt/DevOps); az első éles telepítés előtt kell, különben a későbbi kulcsrotáció elveszíti a passkey-eket és nem hajtható végre előző kulccsal (`app-key-rotation.md` 3. pont). A `TRUSTED_PROXIES` és a `HEALTH_ALLOWED_NETWORKS` sincs átadva; az alapértékük a magánhálózatok (`config/health.php`). **Ellenőrizendő**, hogy az edge mögötti topológiában ez elég-e.
