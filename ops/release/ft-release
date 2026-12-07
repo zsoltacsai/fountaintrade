@@ -1,0 +1,454 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+FT_RELEASE_HOME=$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")
+
+# shellcheck source=../deploy/lib/semver.sh
+source "$FT_RELEASE_HOME/../deploy/lib/semver.sh"
+
+FT_REPO_ROOT=${FT_REPO_ROOT:-$(cd -- "$FT_RELEASE_HOME/../.." && pwd)}
+FT_RELEASE_REF=${FT_RELEASE_REF:-HEAD}
+FT_RELEASE_DATE=${FT_RELEASE_DATE:-}
+
+MIGRATION_PATH_PATTERN='(^|	)(database|modules/[^/]+/database)/migrations/'
+PREVIOUS_ARGUMENT=""
+APP_REF=""
+WEB_REF=""
+TOOLS_REF=""
+ERRORS=()
+
+usage() {
+    cat <<'USAGE'
+Usage: ft-release <command> <version> [options]
+
+  check <version>        verify that the tree at --ref is ready to be released as <version>
+  build-args <version>   print the image build arguments (FT_VERSION=..., FT_MIN_UPGRADE_FROM=..., ...)
+  previous <version>     print the closest older release tag (v*), empty for the first release
+  meta <version>         print the release metadata (JSON): modules, migrations, images
+  notes <version>        print the release notes (Markdown)
+
+Options:
+  --previous <tag>       compare with this tag instead of the closest older v* tag
+  --app-ref <ref>        app image reference (repository@sha256:digest) for meta and notes
+  --web-ref <ref>        web image reference
+  --tools-ref <ref>      backup tools image reference
+Environment: FT_REPO_ROOT, FT_RELEASE_REF (default HEAD), FT_RELEASE_DATE (default: now, UTC)
+
+Exit codes: 0 success, 1 the release is not ready, 2 usage
+USAGE
+}
+
+git_() {
+    git -c safe.directory='*' -C "$FT_REPO_ROOT" "$@"
+}
+
+error() {
+    ERRORS+=("$1")
+}
+
+fail_usage() {
+    printf 'ft-release: %s\n' "$1" >&2
+    exit 2
+}
+
+
+previous_tag() {
+    local version=$1 best="" best_version="" tag candidate
+
+    if [[ -n $PREVIOUS_ARGUMENT ]]; then
+        printf '%s' "$PREVIOUS_ARGUMENT"
+        return 0
+    fi
+
+    while IFS= read -r tag; do
+        candidate=${tag#v}
+        if ! semver_valid "$candidate" || [[ $(semver_compare "$candidate" "$version") != -1 ]]; then
+            continue
+        fi
+        if [[ -z $best_version || $(semver_compare "$candidate" "$best_version") == 1 ]]; then
+            best=$tag
+            best_version=$candidate
+        fi
+    done < <(git_ tag --list 'v*')
+
+    printf '%s' "$best"
+}
+
+release_json() {
+    git_ show "$FT_RELEASE_REF:release.json" 2>/dev/null
+}
+
+file_at() {
+    git_ show "$1:$2" 2>/dev/null
+}
+
+module_directories() {
+    git_ ls-tree --name-only "$FT_RELEASE_REF" modules/ | sed 's#^modules/##' | sort
+}
+
+module_json_version() {
+    file_at "$1" "modules/$2/module.json" | jq -r '.version // empty' 2>/dev/null
+}
+
+module_changed() {
+    local directory=$1 previous=$2
+
+    ! git_ diff --quiet "$previous" "$FT_RELEASE_REF" -- \
+        "modules/$directory" \
+        ":(exclude)modules/$directory/tests" \
+        ":(exclude)modules/$directory/AGENTS.md" \
+        ":(exclude)modules/$directory/CHANGELOG.md"
+}
+
+changelog_heading() {
+    file_at "$FT_RELEASE_REF" "modules/$1/CHANGELOG.md" | awk -v version="$2" '$1 == "##" && $2 == version { print; exit }'
+}
+
+changelog_section() {
+    file_at "$FT_RELEASE_REF" "modules/$1/CHANGELOG.md" | awk -v version="$2" '
+        $1 == "##" {
+            if (found) { exit }
+            if ($2 == version) { found = 1; next }
+        }
+        found { print }
+    ' | sed -e :a -e '/^[[:space:]]*$/{$d;N;ba' -e '}' | sed '/./,$!d'
+}
+
+check_release_json() {
+    local json=$1 version=$2 minimum maintenance reason
+
+    if [[ -z $json ]] || ! jq -e . >/dev/null 2>&1 <<<"$json"; then
+        error "release.json is missing or not valid JSON"
+        return
+    fi
+
+    if [[ $(jq -r 'keys_unsorted | sort | join(",")' <<<"$json") != "maintenance_reason,min_upgrade_from,requires_maintenance" ]]; then
+        error "release.json must have exactly the keys min_upgrade_from, requires_maintenance and maintenance_reason"
+        return
+    fi
+
+    minimum=$(jq -r '.min_upgrade_from' <<<"$json")
+    maintenance=$(jq -r '.requires_maintenance | type' <<<"$json")
+    reason=$(jq -r '.maintenance_reason | if type == "string" then . else "" end' <<<"$json")
+
+    if ! semver_valid "$minimum"; then
+        error "release.json: min_upgrade_from is not a semantic version: $minimum"
+    elif [[ $(semver_compare "$minimum" "$version") == 1 ]]; then
+        error "release.json: min_upgrade_from ($minimum) is newer than the release ($version)"
+    fi
+
+    if [[ $maintenance != boolean ]]; then
+        error "release.json: requires_maintenance must be true or false"
+    elif [[ $(jq -r '.requires_maintenance' <<<"$json") == true && -z $reason ]]; then
+        error "release.json: requires_maintenance is true but maintenance_reason is empty"
+    elif [[ $(jq -r '.requires_maintenance' <<<"$json") == false && -n $reason ]]; then
+        error "release.json: maintenance_reason is set but requires_maintenance is false"
+    fi
+}
+
+check_manifest() {
+    local version=$1 manifest last
+
+    manifest=$(file_at "$FT_RELEASE_REF" release-manifest.json)
+
+    if ! jq -e '.releases | type == "array"' >/dev/null 2>&1 <<<"$manifest"; then
+        error "release-manifest.json is missing or has no releases list"
+        return
+    fi
+
+    last=$(jq -r '.releases[-1] // empty' <<<"$manifest")
+
+    if [[ $last != "$version" ]]; then
+        error "release-manifest.json must end with $version (last entry: ${last:-none}); run php artisan ft:release:manifest $version in the release commit"
+    fi
+}
+
+check_modules() {
+    local version=$1 previous=$2 directory current composer_version before changed heading
+
+    while IFS= read -r directory; do
+        [[ -n $directory ]] || continue
+
+        current=$(module_json_version "$FT_RELEASE_REF" "$directory")
+        composer_version=$(file_at "$FT_RELEASE_REF" "modules/$directory/composer.json" | jq -r '.version // empty' 2>/dev/null)
+
+        if ! semver_valid "$current"; then
+            error "modules/$directory/module.json has no valid version"
+            continue
+        fi
+        if [[ $current != "$composer_version" ]]; then
+            error "modules/$directory: module.json version ($current) differs from composer.json ($composer_version)"
+        fi
+
+        changed=1
+        if [[ -n $previous ]]; then
+            before=$(module_json_version "$previous" "$directory")
+            if [[ -z $before ]]; then
+                changed=1
+            elif module_changed "$directory" "$previous"; then
+                changed=1
+                if [[ $(semver_compare "$current" "$before") != 1 ]]; then
+                    error "modules/$directory changed since $previous but its version is still $current (it must be newer than $before)"
+                fi
+            else
+                changed=0
+            fi
+        fi
+
+        heading=$(changelog_heading "$directory" "$current")
+
+        if [[ -z $heading ]]; then
+            if ((changed)); then
+                error "modules/$directory/CHANGELOG.md has no section for $current"
+            fi
+        elif ((changed)) && [[ $heading == *"fejlesztés alatt"* ]]; then
+            error "modules/$directory/CHANGELOG.md still marks $current as in development (\"$heading\")"
+        fi
+    done < <(module_directories)
+}
+
+command_check() {
+    local version=$1 previous
+
+    previous=$(previous_tag "$version")
+
+    if [[ -n $previous ]] && ! git_ rev-parse --verify --quiet "$previous^{commit}" >/dev/null; then
+        error "the previous tag $previous does not exist; fetch the tags (git fetch --tags)"
+        previous=""
+    fi
+
+    check_release_json "$(release_json)" "$version"
+    check_manifest "$version"
+    check_modules "$version" "$previous"
+
+    if ((${#ERRORS[@]} > 0)); then
+        printf 'Release %s is not ready:\n' "$version" >&2
+        printf ' - %s\n' "${ERRORS[@]}" >&2
+        return 1
+    fi
+
+    printf 'Release %s is ready (previous: %s)\n' "$version" "${previous:-none}"
+}
+
+command_build_args() {
+    local version=$1 json
+
+    json=$(release_json)
+    check_release_json "$json" "$version"
+
+    if ((${#ERRORS[@]} > 0)); then
+        printf ' - %s\n' "${ERRORS[@]}" >&2
+        return 1
+    fi
+
+    printf 'FT_VERSION=%s\n' "$version"
+    printf 'FT_MIN_UPGRADE_FROM=%s\n' "$(jq -r '.min_upgrade_from' <<<"$json")"
+    printf 'FT_REQUIRES_MAINTENANCE=%s\n' "$(jq -r '.requires_maintenance' <<<"$json")"
+}
+
+migration_entries() {
+    local previous=$1 status path kind change unused listing
+
+    if [[ -n $previous ]]; then
+        listing=$(git_ diff --name-status --no-renames "$previous" "$FT_RELEASE_REF" -- database modules) || return 1
+    else
+        listing=$(git_ ls-tree -r --name-only "$FT_RELEASE_REF" -- database modules | sed 's/^/A\t/') || return 1
+    fi
+
+    { grep -E "$MIGRATION_PATH_PATTERN" <<<"$listing" || true; } | while IFS=$'\t' read -r status path; do
+        [[ $path == *.php ]] || continue
+
+        case $status in
+            A) change=added ;;
+            M) change=modified ;;
+            D) change=removed ;;
+            *) continue ;;
+        esac
+
+        kind="expand"
+        unused=""
+
+        if [[ $path == */contract/* ]]; then
+            kind=contract
+            if [[ $change != removed ]]; then
+                unused=$(file_at "$FT_RELEASE_REF" "$path" | sed -nE "s/.*UnusedSince\\(['\"]([^'\"]+)['\"].*/\\1/p" | head -n 1)
+            fi
+        fi
+
+        jq -cn --arg path "$path" --arg kind "$kind" --arg change "$change" --arg unused "$unused" \
+            '{path: $path, kind: $kind, change: $change, unused_since: (if $unused == "" then null else $unused end)}'
+    done
+}
+
+module_entries() {
+    local previous=$1 directory current before changed directories
+
+    directories=$(module_directories) || return 1
+
+    while IFS= read -r directory; do
+        [[ -n $directory ]] || continue
+
+        current=$(module_json_version "$FT_RELEASE_REF" "$directory")
+        before=""
+        changed=true
+
+        if [[ -n $previous ]]; then
+            before=$(module_json_version "$previous" "$directory")
+            if [[ -n $before ]] && ! module_changed "$directory" "$previous"; then
+                changed=false
+            fi
+        fi
+
+        jq -cn --arg directory "$directory" --arg version "$current" --arg before "$before" --argjson changed "$changed" \
+            '{directory: $directory, version: $version, previous_version: (if $before == "" then null else $before end), changed: $changed}'
+    done <<<"$directories"
+}
+
+command_meta() {
+    local version=$1 previous json build date revision modules migrations
+
+    previous=$(previous_tag "$version")
+    json=$(release_json) || return 1
+    date=${FT_RELEASE_DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
+    revision=$(git_ rev-parse "$FT_RELEASE_REF^{commit}") || return 1
+    modules=$(module_entries "$previous") || return 1
+    migrations=$(migration_entries "$previous") || return 1
+
+    if [[ -z $modules ]]; then
+        printf 'ft-release: no modules found at %s\n' "$FT_RELEASE_REF" >&2
+        return 1
+    fi
+
+    build=$(jq -n \
+        --argjson release "$json" \
+        --arg version "$version" \
+        --arg previous "$previous" \
+        --arg revision "$revision" \
+        --arg date "$date" \
+        --arg app "$APP_REF" --arg web "$WEB_REF" --arg tools "$TOOLS_REF" \
+        --slurpfile modules <(printf '%s\n' "$modules") \
+        --slurpfile migrations <(printf '%s\n' "$migrations") \
+        '{
+            schema: 1,
+            version: $version,
+            tag: ("v" + $version),
+            previous_tag: (if $previous == "" then null else $previous end),
+            revision: $revision,
+            released_at: $date,
+            min_upgrade_from: $release.min_upgrade_from,
+            requires_maintenance: $release.requires_maintenance,
+            maintenance_reason: $release.maintenance_reason,
+            images: {
+                app: (if $app == "" then null else $app end),
+                web: (if $web == "" then null else $web end),
+                backup_tools: (if $tools == "" then null else $tools end)
+            },
+            modules: $modules,
+            migrations: {
+                expand: [$migrations[] | select(.kind == "expand")],
+                contract: [$migrations[] | select(.kind == "contract")]
+            }
+        }') || return 1
+
+    printf '%s\n' "$build"
+}
+
+command_notes() {
+    local version=$1 meta previous directory module_version heading section line
+
+    meta=$(command_meta "$version") || return 1
+    previous=$(jq -r '.previous_tag // empty' <<<"$meta")
+
+    printf '# FountainTrade %s\n\n' "$version"
+
+    if [[ -n $previous ]]; then
+        printf "Előző kiadás: \`%s\`.\n\n" "$previous"
+    else
+        printf 'Első kiadás.\n\n'
+    fi
+
+    printf '## Telepítés\n\n'
+    printf -- "- Legrégebbi verzió, amelyről közvetlenül frissíthető: \`%s\` (a közbenső kiadások nem ugorhatók át).\n" "$(jq -r '.min_upgrade_from' <<<"$meta")"
+
+    if [[ $(jq -r '.requires_maintenance' <<<"$meta") == true ]]; then
+        printf -- '- **Karbantartási mód kell** a telepítés alatt: %s\n' "$(jq -r '.maintenance_reason' <<<"$meta")"
+    else
+        printf -- '- Karbantartási mód nem kell: a telepítés kék-zöld, leállás nélkül.\n'
+    fi
+
+    printf -- "- Visszalépés: a telepítő az előző kiadásra léphet vissza, a visszalépési határnál régebbire soha (\`docs/deploy.md\`, 7. pont).\n\n"
+
+    if [[ $(jq -r '[.images[] | select(. != null)] | length' <<<"$meta") -gt 0 ]]; then
+        printf '## Image-ek\n\n'
+        jq -r '.images | to_entries[] | select(.value != null) | "- \(.key): `\(.value)`"' <<<"$meta"
+        printf '\n'
+    fi
+
+    printf '## Modulok\n\n| Modul | Verzió | Előző | Változott |\n|---|---|---|---|\n'
+    jq -r '.modules[] | "| \(.directory) | \(.version) | \(.previous_version // "–") | \(if .changed then "igen" else "nem" end) |"' <<<"$meta"
+    printf '\n'
+
+    while IFS=$'\t' read -r directory module_version; do
+        section=$(changelog_section "$directory" "$module_version")
+        [[ -n $section ]] || continue
+
+        printf '### %s %s\n\n%s\n\n' "$directory" "$module_version" "$section"
+    done < <(jq -r '.modules[] | select(.changed) | [.directory, .version] | @tsv' <<<"$meta")
+
+    printf '## Migrációk\n\n### Bővítő (expand)\n\n'
+    if [[ $(jq '.migrations.expand | length' <<<"$meta") -eq 0 ]]; then
+        printf 'Nincs.\n\n'
+    else
+        jq -r '.migrations.expand[] | "- `\(.path)` (\(.change))"' <<<"$meta"
+        printf '\n'
+    fi
+
+    printf "### Contract (destruktív, \`UnusedSince\` jelöléssel)\n\n"
+    if [[ $(jq '.migrations.contract | length' <<<"$meta") -eq 0 ]]; then
+        printf 'Nincs.\n'
+    else
+        while IFS= read -r line; do
+            printf '%s\n' "$line"
+        done < <(jq -r '.migrations.contract[] | "- `\(.path)` (\(.change)); UnusedSince: \(.unused_since // "nincs jelölés")"' <<<"$meta")
+    fi
+}
+
+main() {
+    local command=${1:-} version
+
+    if [[ -z $command || $command == -h || $command == --help ]]; then
+        usage
+        [[ -n $command ]] && return 0
+        return 2
+    fi
+    shift
+
+    version=${1:-}
+    [[ -n $version ]] || fail_usage "$command needs a version"
+    shift
+    version=${version#v}
+    semver_valid "$version" || fail_usage "not a semantic version: $version"
+
+    while (($# > 0)); do
+        case $1 in
+            --previous) PREVIOUS_ARGUMENT=${2:-}; shift 2 ;;
+            --app-ref) APP_REF=${2:-}; shift 2 ;;
+            --web-ref) WEB_REF=${2:-}; shift 2 ;;
+            --tools-ref) TOOLS_REF=${2:-}; shift 2 ;;
+            *) fail_usage "unknown option: $1" ;;
+        esac
+    done
+
+    command -v jq >/dev/null 2>&1 || fail_usage "jq is required"
+
+    case $command in
+        check) command_check "$version" ;;
+        build-args) command_build_args "$version" ;;
+        previous) previous_tag "$version"; printf '\n' ;;
+        meta) command_meta "$version" ;;
+        notes) command_notes "$version" ;;
+        *) fail_usage "unknown command: $command" ;;
+    esac
+}
+
+main "$@"
