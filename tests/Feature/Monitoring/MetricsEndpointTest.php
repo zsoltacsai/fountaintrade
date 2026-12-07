@@ -7,6 +7,7 @@ namespace Tests\Feature\Monitoring;
 use App\Monitoring\ExceptionCounter;
 use App\Monitoring\SchedulerHeartbeat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -62,7 +63,7 @@ final class MetricsEndpointTest extends TestCase
     {
         $this->getJson('/health/metrics')->assertJsonPath('scheduler_heartbeat_age_seconds', null);
 
-        $this->artisan('ft:monitor:heartbeat')->assertSuccessful();
+        $this->assertSame(0, Artisan::call('ft:monitor:heartbeat'));
 
         $age = $this->getJson('/health/metrics')->json('scheduler_heartbeat_age_seconds');
         $this->assertIsInt($age);
