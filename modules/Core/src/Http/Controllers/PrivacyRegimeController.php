@@ -26,14 +26,15 @@ final readonly class PrivacyRegimeController
 
         $regime = $this->regimes->forCurrentTenant();
         $payload = self::serialize($regime);
+        $reviewed = (bool) config('legal.reviewed', false);
 
         if ($this->wantsJson($request)) {
-            return response()->json(['regime' => $payload]);
+            return response()->json(['regime' => $payload, 'reviewed' => $reviewed]);
         }
 
         return Inertia::render('core/PrivacyRegime', [
             'regime' => $payload,
-            'reviewed' => (bool) config('legal.reviewed', false),
+            'reviewed' => $reviewed,
         ]);
     }
 
@@ -58,6 +59,7 @@ final readonly class PrivacyRegimeController
             'us_state' => $regime->usState,
             'laws' => $regime->laws,
             'state_law' => $regime->stateLaw,
+            'state_law_verified' => $regime->stateLawVerified,
             'authority' => ['name' => $regime->authorityName, 'url' => $regime->authorityUrl],
             'request_deadline_days' => $regime->requestDeadlineDays,
             'request_extension_days' => $regime->requestExtensionDays,
