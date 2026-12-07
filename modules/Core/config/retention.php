@@ -31,11 +31,22 @@ return [
         [
             'id' => 'core.notifications',
             'module' => 'Core',
-            'data' => 'In-app notifications (read ones; unread ones after the longer window)',
+            'data' => 'In-app notifications (read ones)',
             'period' => ['kind' => 'days', 'config' => 'core_retention.notification_read_days', 'default' => 90],
             'basis' => 'legitimate_interest',
             'action' => 'delete',
             'enforced_by' => 'ft:notifications:prune',
+            'note' => 'Counted from the moment the notification was read.',
+        ],
+        [
+            'id' => 'core.notifications_unread',
+            'module' => 'Core',
+            'data' => 'In-app notifications (unread ones)',
+            'period' => ['kind' => 'days', 'config' => 'core_retention.notification_unread_days', 'default' => 365],
+            'basis' => 'legitimate_interest',
+            'action' => 'delete',
+            'enforced_by' => 'ft:notifications:prune',
+            'note' => 'Counted from the creation of the notification.',
         ],
         [
             'id' => 'core.invitations',

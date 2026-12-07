@@ -2,6 +2,8 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
 
+### 2026-12-07, Claude, S6 QA-javítás (`feat/data-protection-retention`)
+- Új `core.notifications_unread` megőrzési szabály, index-igény a `docs/data-retention.md`-ben; részletek: [`docs/handoff-log.md`](../../handoff-log.md).
 ### 2026-12-07, Claude, Adatvédelmi alapok S6: megőrzési nyilvántartás (`feat/data-protection-retention`)
 - Kiindulás: `main` (`3e57015`); a [`docs/data-protection.md`](data-protection.md) S6 szelete (D3, szabályok). Új tábla és migráció nincs.
 - Készült: `Contracts\Privacy\RetentionPolicy`/`RetentionRule`/`RetentionRuleSource` (címke) és enumok; a Core szabályai a `config/retention.php`-ban (21 szabály, 10 modul); `ft:retention:report` (`--country`, `--json`, `--strict`); új takarítások: `ft:notifications:prune`, `ft:invitations:prune`, `queue:prune-failed` ütemezve; [`docs/data-retention.md`](data-retention.md).

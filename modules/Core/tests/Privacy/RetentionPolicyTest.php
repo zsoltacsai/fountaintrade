@@ -76,6 +76,27 @@ final class RetentionPolicyTest extends TestCase
         $this->assertSame(400, $this->policy()->rule('core.audit_logs')?->days);
     }
 
+    public function test_the_unread_notification_window_is_its_own_rule_counted_from_the_creation(): void
+    {
+        config(['core_retention.notification_read_days' => 30, 'core_retention.notification_unread_days' => 200]);
+        $created = CarbonImmutable::parse('2026-01-15 10:00:00');
+
+        $this->assertSame(200, $this->policy()->rule('core.notifications_unread')?->days);
+        $this->assertEquals($created->addDays(200), $this->policy()->earliestDeletion('core.notifications_unread', $created, 'HU'));
+        $this->assertEquals($created->addDays(30), $this->policy()->earliestDeletion('core.notifications', $created, 'HU'));
+        $this->assertSame(
+            $this->policy()->rule('core.notifications')?->enforcedBy,
+            $this->policy()->rule('core.notifications_unread')?->enforcedBy,
+        );
+    }
+
+    public function test_a_disabled_notification_window_has_no_deletion_date(): void
+    {
+        config(['core_retention.notification_unread_days' => 0]);
+
+        $this->assertNull($this->policy()->earliestDeletion('core.notifications_unread', CarbonImmutable::now(), 'HU'));
+    }
+
     public function test_months_are_converted_to_days(): void
     {
         config(['billing.claim_retention_months' => 2]);
