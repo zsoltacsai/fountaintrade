@@ -32,7 +32,7 @@
 
 | Téma | Állapot |
 |---|---|
-| VPS-szolgáltató és méret | a terv szerint Contabo, belső pilotra és stagingre 4 vCPU / 8 GB (terv 17. pont, 9. döntés); a végleges kiválasztás a Tulajdonosé |
+| VPS-szolgáltató és méret | a terv eredetileg Contabót, 4 vCPU / 8 GB méretet jelölt (terv 17. pont, 9. döntés); a pilot VPS-e a Hostingertől érkezik, az átadás kb. 2026-12-12/13; a csomag pontos adatait (vCPU, RAM, lemez, kernel, cgroup) az átvételi jegyzőkönyvben és a terheléses teszt jegyzőkönyvében rögzíteni kell |
 | Szolgáltatott S3 (alkalmazás-fájlok) | **nincs kiválasztva** (terv 11. pont); a mérés a 0.9 szeleten volt, a végleges döntés nyitott |
 | Külső mentési hely | **más szolgáltató vagy más fiók**, mint az alkalmazás S3-ja ([`../backup.md`](../backup.md) 3. pont); nincs kiválasztva |
 | Domain és DNS | a nyilvános név a Vendolum (`vendolum.com`); a pilot gazdanevét és a DNS-szolgáltatót a Tulajdonos adja meg |
