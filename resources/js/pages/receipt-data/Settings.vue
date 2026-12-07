@@ -185,10 +185,12 @@ const saveVatMapping = (rateCode: string, validFrom: string): void => {
 
 const knownErrorCodes = [
     'EPGP0002',
+    'EPGP0010',
     'EPGP0013',
     'EPGP0017',
     'EPGP0020',
     'EPGP0046',
+    'EPGP9000',
     'EPGP9001',
     'authentication_failed',
     'conflicting_receipt',
@@ -196,9 +198,13 @@ const knownErrorCodes = [
     'credentials_missing',
     'endpoint_not_allowed',
     'internal_error',
+    'http_404',
+    'http_503',
     'invalid_response',
+    'list_unavailable',
     'payload_invalid',
     'rate_limited',
+    'request_failed',
 ];
 
 const errorLabel = (code: string): string =>

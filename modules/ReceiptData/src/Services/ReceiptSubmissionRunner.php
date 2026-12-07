@@ -20,7 +20,7 @@ final readonly class ReceiptSubmissionRunner
 
     public const int MAX_ATTEMPTS = 6;
 
-    private const int LEASE_SECONDS = 120;
+    public const int LEASE_SECONDS = 300;
 
     private const array BACKOFF_SECONDS = [60, 300, 900, 3600, 7200];
 

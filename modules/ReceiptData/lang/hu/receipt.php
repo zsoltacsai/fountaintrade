@@ -93,9 +93,11 @@ return [
     'error_codes' => [
         'EPGP0002' => 'A nyugtakiállító szoftver nincs regisztrálva a NAV-nál.',
         'EPGP0013' => 'A NAV nem ismeri a pénznemet.',
+        'EPGP0010' => 'A NAV mentési hibát jelzett, az adatszolgáltatás sorsa bizonytalan; a rendszer újrapróbálás előtt egyeztet.',
         'EPGP0017' => 'A NAV nem ismer egy ÁFA-kategóriát az adatszolgáltatásban.',
         'EPGP0020' => 'Egy ÁFA-kategória többször szerepel.',
         'EPGP0046' => 'Az adószám nem egyezik a tokenben szereplővel.',
+        'EPGP9000' => 'A NAV belső hibát jelzett, a kérést nem dolgozta fel; a rendszer újrapróbálja.',
         'EPGP9001' => 'A NAV érvénytelennek minősítette az adatszolgáltatást.',
         'authentication_failed' => 'A NAV hitelesítés nem sikerült.',
         'credentials_missing' => 'A NAV technikai hozzáférés nincs beállítva.',
@@ -106,5 +108,9 @@ return [
         'internal_error' => 'Belső hiba.',
         'payload_invalid' => 'A tárolt adatszolgáltatás nem olvasható.',
         'invalid_response' => 'A NAV váratlan választ adott.',
+        'http_404' => 'A NAV végpont nem található (HTTP 404).',
+        'http_503' => 'A NAV szolgáltatás átmenetileg nem elérhető (HTTP 503).',
+        'request_failed' => 'A NAV kérés nem sikerült, az eredmény bizonytalan.',
+        'list_unavailable' => 'A NAV egyeztető lista nem érhető el.',
     ],
 ];

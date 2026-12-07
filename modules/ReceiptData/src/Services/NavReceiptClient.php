@@ -6,11 +6,11 @@ namespace FountainTrade\ReceiptData\Services;
 
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserCredentials;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use SimpleXMLElement;
-use Throwable;
 use XMLWriter;
 
 final readonly class NavReceiptClient
@@ -37,15 +37,17 @@ final readonly class NavReceiptClient
             return NavReceiptOutcome::transient('authentication_failed');
         }
 
+        $body = $this->createXml($report, $taxpayerId, $softwareName, $requestId);
+
         try {
             $response = Http::accept('application/xml')
                 ->withHeaders(['Authorization' => $token->authorizationHeader()])
-                ->withBody($this->createXml($report, $taxpayerId, $softwareName, $requestId), 'application/xml')
+                ->withBody($body, 'application/xml')
                 ->timeout(self::TIMEOUT_SECONDS)
                 ->post($url);
         } catch (ConnectionException) {
             return NavReceiptOutcome::unknown('connection');
-        } catch (Throwable) {
+        } catch (HttpClientException) {
             return NavReceiptOutcome::unknown('request_failed');
         }
 
@@ -67,13 +69,15 @@ final readonly class NavReceiptClient
         $conflict = false;
 
         for ($page = 1; $page <= self::LIST_MAX_PAGES; $page++) {
+            $body = $this->listXml($report, $taxpayerId, $page);
+
             try {
                 $response = Http::accept('application/xml')
                     ->withHeaders(['Authorization' => $token->authorizationHeader()])
-                    ->withBody($this->listXml($report, $taxpayerId, $page), 'application/xml')
+                    ->withBody($body, 'application/xml')
                     ->timeout(self::TIMEOUT_SECONDS)
                     ->post($url);
-            } catch (Throwable) {
+            } catch (HttpClientException) {
                 return NavReceiptOutcome::transient('list_unavailable');
             }
 
@@ -116,7 +120,7 @@ final readonly class NavReceiptClient
 
         $sameData = (int) $this->value($receipt, 'numberOfSaleDocument') === $report->saleDocumentCount
             && (int) $this->value($receipt, 'numberOfModifyingDocument') === $report->modifyingDocumentCount
-            && (int) round((float) $this->value($receipt, 'totalAmount')) === $report->totalMinor;
+            && $this->wholeAmount($this->value($receipt, 'totalAmount')) === $report->totalMinor;
 
         return $sameData && $this->validReceiptId($id) ? NavReceiptOutcome::found($id) : NavReceiptOutcome::conflict();
     }
@@ -243,6 +247,15 @@ final readonly class NavReceiptClient
     private function amount(int $minor): string
     {
         return sprintf('%d.00', $minor);
+    }
+
+    private function wholeAmount(?string $amount): ?int
+    {
+        if ($amount === null || preg_match('/\A(-?[0-9]{1,15})(?:\.0{1,2})?\z/', $amount, $matches) !== 1) {
+            return null;
+        }
+
+        return (int) $matches[1];
     }
 
     private function validReceiptId(string $id): bool
