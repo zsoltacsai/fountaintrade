@@ -116,12 +116,13 @@ Előfeltétel a gazdagépen: Docker Engine és compose plugin, bash 5, a tár `c
 
 A kilépési kód és a napló `result` sora a riasztás alapja (a 26. pont 9. intézkedése); az értesítés bekötése még nincs kész.
 
-## 4. GHCR és cosign: mi kell a kiadási workflow-hoz (nem része ennek a tételnek)
+## 4. GHCR és cosign: a kiadási workflow
 
-- Tag (`v2.1.0`) után, csak zöld `CI Gate` mellett: `docker build --target prod` és `--target web` a `FT_VERSION` és a `FT_MIN_UPGRADE_FROM` build-argumentummal, push a `ghcr.io/<owner>/fountaintrade-app` és `-web` repositoryba (`permissions: packages: write`, a `GITHUB_TOKEN`-nel; külön titok nem kell).
-- Kulcs nélküli cosign-aláírás (`permissions: id-token: write`, `cosign sign --yes <repo>@<digest>`), SBOM (pl. `syft` vagy `docker buildx --sbom`), és a GitHub Release a modulonkénti jegyzettel és a migrációk listájával.
-- A VPS-en: `FT_COSIGN_VERIFY=1`, `FT_COSIGN_ARGS` a workflow identitásával (minta a `deploy.env.example`-ben), cosign telepítve.
-- A `min-upgrade-from` értéke a kiadás döntése (kötelező közbenső verzió); a forrása egy tárbeli fájl vagy a workflow bemenete lesz.
+A `.github/workflows/release.yml` (`v*.*.*` címkére, csak a `main`-en lévő, zöld `CI Gate`-es commitból) elkészült; leírása, a `release.json` és a kiadási ellenőrzőlista: [`release-process.md`](release-process.md). Ami a telepítőt érinti:
+
+- Az image-ek: `ghcr.io/<owner>/fountaintrade-app:X.Y.Z` és `-web:X.Y.Z` (plusz `-backup-tools:X.Y.Z`), a címkéken az `org.opencontainers.image.version`, `io.fountaintrade.min-upgrade-from` és `io.fountaintrade.requires-maintenance`; az app image-ben `FT_VERSION` és `FT_REVISION` környezeti változó.
+- A VPS-en: `FT_COSIGN_VERIFY=1`, `FT_COSIGN_ARGS` a workflow identitásával (minta a `deploy.env.example`-ben), cosign telepítve; privát tárnál `docker login ghcr.io` olvasási tokennel.
+- A `min-upgrade-from` a `release.json`-ból jön (a kiadás döntése); a Release mellékletében a `release-meta.json` gépi leírása van.
 
 ## 5. Bizonyítás a szimulált környezetben
 
