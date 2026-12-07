@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace FountainTrade\Pos\Tests\Authorization;
 
-use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Settings\PosSettings;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -89,6 +87,10 @@ final class PermissionMatrixTest extends TestCase
         $locationId = $this->createLocation($tenantId);
         $this->actAsTenant($tenantId);
 
+        if ($permission === 'pos.sales.approve-manual-line') {
+            $this->app->make(PosSettings::class)->set(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL, true);
+        }
+
         if ($permission === 'pos.returns.manage') {
             [$_other, $manager] = $this->tenantWithMember(SystemRole::Manager);
             $saleId = $this->createSaleFor($tenantId, $locationId, $manager->id);
@@ -102,7 +104,7 @@ final class PermissionMatrixTest extends TestCase
                 'pos.closings.view' => $this->actingAs($user)->getJson(route('pos.closings.index')),
                 'pos.closings.manage' => $this->actingAs($user)->postJson(route('pos.closings.store'), ['date' => now()->toDateString()]),
                 'pos.sales.manual-line' => $this->actingAs($user)->postJson(route('pos.store'), $this->salePayload($locationId)),
-                'pos.sales.approve-manual-line' => $this->postManualLineSaleWithApprovalRequired($user, $locationId),
+                'pos.sales.approve-manual-line' => $this->actingAs($user)->postJson(route('pos.store'), $this->salePayload($locationId)),
                 'pos.settings.manage' => $this->actingAs($user)->getJson(route('pos.settings.edit')),
                 default => $this->fail("Unhandled permission [{$permission}]."),
             };
@@ -113,13 +115,6 @@ final class PermissionMatrixTest extends TestCase
         } else {
             $response->assertForbidden();
         }
-    }
-
-    private function postManualLineSaleWithApprovalRequired(User $user, int $locationId): TestResponse
-    {
-        $this->app->make(PosSettings::class)->set(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL, true);
-
-        return $this->actingAs($user)->postJson(route('pos.store'), $this->salePayload($locationId));
     }
 
     private function createSaleFor(int $tenantId, int $locationId, int $actorId): int
