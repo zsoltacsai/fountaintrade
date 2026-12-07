@@ -1,3 +1,12 @@
+### 2026-12-07, Claude, Adatvédelmi alapok S2: jogrendszer-profilok (`feat/data-protection-regimes`)
+- Kiindulás: `main` (a #111 után); a [`docs/data-protection.md`](data-protection.md) S2 szelete (D6). Csak Core; kizárólag bővítés, új tábla és migráció nincs.
+- Készült: `Contracts\Privacy\PrivacyRegimes` + `PrivacyRegime`, `PrivacyRegimeKey`, `ConsentModel`, `TransferMechanism`; `ConfigPrivacyRegimes` és `config/privacy-regimes.php` (EU/EGT, UK, USA állam-jelzővel, egyéb); `GET /app/settings/tenant/privacy` oldal és JSON (`core.settings.view`, `core.tenant-settings` flag); hu/en szövegek; a bérlőbeállítások oldala hivatkozik rá.
+- Döntések: az `other` ország GDPR-hasonló alapszabályt kap; a számviteli megőrzési idő csak HU-ra „megerősített” (8 év), a többi (EU 8, UK 6, USA 7) helyőrző, könyvelő ellenőrzi; az USA-állam törvényeinek listája (CA, CO, CT, MT, OR, TX, UT, VA) tájékoztató, jogász ellenőrzi; a felület „tervezet” sávot mutat, amíg a `legal.reviewed` hamis.
+- Szerződésváltozás: additív, a Core `Contracts\Privacy` névterében (lásd fent); breaking nincs.
+- Kipróbálva (Docker): `modules/Core/tests/Privacy` 32 teszt zöld (a `PrivacyRegimesTest` és a `PrivacyRegimePageTest` új), Pint tiszta.
+- Nincs kipróbálva: a teljes PHPStan és a phpat helyben (időtúllépés a terhelt gépen; a `CI Gate` futtatja); az oldal böngészőben; `vue-tsc` a generált útvonalak nélkül.
+- Következő: S3 (`feat/data-protection-consent-state`).
+
 ### 2026-12-07, Claude, Adatvédelmi alapok (7a.): a hiányzó szeletek listája (`feat/data-protection-basics`)
 - Kiindulás: `main` (`1e5aba5`, #110 után); megbízás: a terv 7a. szakasza teljes egészében, egymás utáni PR-ekben (egy szelet egy PR, a következő az előző merge-e után az `origin/main`-ről; a merge-et a tulajdonos végzi); az utolsó PR leírásában lefedettségi tábla (terv-pont → PR/állapot → jogászi jóváhagyásra váró szöveg). A jogi szövegek sablonok, jogászi jóváhagyásig „tervezet” jelzéssel (felületen és doksiban).
 - Készült (ez a PR, csak dokumentáció): [`docs/data-protection.md`](data-protection.md): a 7a. hét tétele (D1–D7), a repó állapota Core / Website / Customers / audit szerint, a tíz szelet (S1–S10) sorrenddel és „kész, ha” feltétellel, az alapdöntések, a jogászi jóváhagyásra váró szövegek listája, nyitott kérdések.
