@@ -12,9 +12,9 @@ type SubscriptionView = {
     plan_name_en: string;
     comped_until: string | null;
     canceled_at: string | null;
-    trial_ends_at: string | null;
-    grace_ends_at: string | null;
-    read_only_since: string | null;
+    trial_ends_at?: string | null;
+    grace_ends_at?: string | null;
+    read_only_since?: string | null;
 };
 
 const props = defineProps<{
@@ -89,31 +89,31 @@ const planName = computed(() =>
                     </dt>
                     <dd>{{ modeLabel(subscription.billing_mode) }}</dd>
                 </div>
-                <div v-if="subscription.comped_until !== null">
+                <div v-if="subscription.comped_until">
                     <dt class="text-muted-foreground">
                         {{ t('billing::billing.overview.comped_until') }}
                     </dt>
                     <dd>{{ formatDate(subscription.comped_until) }}</dd>
                 </div>
-                <div v-if="subscription.trial_ends_at !== null">
+                <div v-if="subscription.trial_ends_at">
                     <dt class="text-muted-foreground">
                         {{ t('billing::billing.overview.trial_ends_at') }}
                     </dt>
                     <dd>{{ formatDate(subscription.trial_ends_at) }}</dd>
                 </div>
-                <div v-if="subscription.grace_ends_at !== null">
+                <div v-if="subscription.grace_ends_at">
                     <dt class="text-muted-foreground">
                         {{ t('billing::billing.overview.grace_ends_at') }}
                     </dt>
                     <dd>{{ formatDate(subscription.grace_ends_at) }}</dd>
                 </div>
-                <div v-if="subscription.read_only_since !== null">
+                <div v-if="subscription.read_only_since">
                     <dt class="text-muted-foreground">
                         {{ t('billing::billing.overview.read_only_since') }}
                     </dt>
                     <dd>{{ formatDate(subscription.read_only_since) }}</dd>
                 </div>
-                <div v-if="subscription.canceled_at !== null">
+                <div v-if="subscription.canceled_at">
                     <dt class="text-muted-foreground">
                         {{ t('billing::billing.overview.canceled_at') }}
                     </dt>

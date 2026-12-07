@@ -13,6 +13,8 @@ final class RunLifecycle extends Command
 {
     public const string NAME = 'ft:billing:lifecycle:run';
 
+    public const array FLAGS = ['billing.subscriptions', 'billing.trial', 'billing.enforcement'];
+
     protected $signature = self::NAME;
 
     protected $description = 'Expire trials, comped periods and grace periods and send the lifecycle reminders.';

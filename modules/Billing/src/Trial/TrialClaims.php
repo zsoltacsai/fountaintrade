@@ -73,6 +73,25 @@ final readonly class TrialClaims
         return true;
     }
 
+    /**
+     * @param  list<array{kind: string, hash: string}>  $identities
+     */
+    public function heldBy(int $tenantId, array $identities): bool
+    {
+        foreach ($identities as $identity) {
+            $owner = $this->database->table('billing_trial_claims')
+                ->where('kind', $identity['kind'])
+                ->where('identity_hash', $identity['hash'])
+                ->value('tenant_id');
+
+            if ($owner !== null && (int) $owner === $tenantId) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function release(int $tenantId): void
     {
         $this->database->table('billing_trial_claims')->where('tenant_id', $tenantId)->delete();

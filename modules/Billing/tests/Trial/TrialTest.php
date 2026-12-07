@@ -122,7 +122,7 @@ final class TrialTest extends TestCase
         $this->assertCount(2, $denied);
 
         foreach ($denied as $row) {
-            $this->assertStringNotContainsString((string) $first, (string) $row->context);
+            $this->assertNotSame($first, json_decode((string) $row->context, true, 512, JSON_THROW_ON_ERROR)['tenant_id'] ?? null);
             $this->assertStringContainsString('already_used', (string) $row->context);
         }
     }

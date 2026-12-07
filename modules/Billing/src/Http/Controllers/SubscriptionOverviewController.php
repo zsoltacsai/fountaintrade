@@ -38,6 +38,9 @@ final readonly class SubscriptionOverviewController
                 'plan_name_en' => $plan->nameEn ?? $subscription->planSlug,
                 'comped_until' => $subscription->compedUntil?->toIso8601String(),
                 'canceled_at' => $subscription->canceledAt?->toIso8601String(),
+                'trial_ends_at' => $subscription->trialEndsAt?->toIso8601String(),
+                'grace_ends_at' => $subscription->graceEndsAt?->toIso8601String(),
+                'read_only_since' => $subscription->readOnlySince?->toIso8601String(),
             ] : null,
         ]);
     }

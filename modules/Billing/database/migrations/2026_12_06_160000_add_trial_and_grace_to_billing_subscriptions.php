@@ -46,5 +46,11 @@ return new class extends Migration
     {
         Schema::dropIfExists('billing_notice_logs');
         Schema::dropIfExists('billing_trial_claims');
+
+        Schema::table('billing_subscriptions', function (Blueprint $table): void {
+            $table->dropIndex(['status', 'trial_ends_at']);
+            $table->dropIndex(['status', 'grace_ends_at']);
+            $table->dropColumn(['trial_ends_at', 'grace_ends_at', 'read_only_since']);
+        });
     }
 };

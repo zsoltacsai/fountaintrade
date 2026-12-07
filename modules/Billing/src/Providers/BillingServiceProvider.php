@@ -20,6 +20,8 @@ use FountainTrade\Billing\Listeners\StartTrialOnTenantCreated;
 use FountainTrade\Billing\Prices\EloquentPublicPriceCatalog;
 use FountainTrade\Billing\Subscriptions\EloquentSubscriptionSummary;
 use FountainTrade\Billing\Subscriptions\SubscriptionManager;
+use FountainTrade\Core\Contracts\Features\FeatureContext;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Events\TenantCreated;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
@@ -58,7 +60,20 @@ final class BillingServiceProvider extends ServiceProvider
         Inertia::share('billing_banner', static fn (): ?array => app(BannerData::class)->current());
 
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
-            $schedule->command(RunLifecycle::NAME)->hourly()->withoutOverlapping()->whenFeatureActive('billing.subscriptions');
+            $schedule->command(RunLifecycle::NAME)
+                ->hourly()
+                ->withoutOverlapping()
+                ->when(static function (): bool {
+                    $features = app(FeatureFlags::class);
+
+                    foreach (RunLifecycle::FLAGS as $flag) {
+                        if ($features->active($flag, FeatureContext::platform())) {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                });
         });
 
         RateLimiter::for('billing-coupons', static fn (Request $request): array => [

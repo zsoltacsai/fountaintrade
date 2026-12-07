@@ -47,7 +47,13 @@ final readonly class TrialStarter
         $identities = $this->claims->identities($detail->taxNumber, $detail->contactEmail ?? '', $owner instanceof User ? $owner->email : '');
         $now = CarbonImmutable::now();
 
-        if ($identities === [] || ! $this->claims->claim($tenantId, $identities, $now)) {
+        $claimed = $identities !== [] && $this->claims->claim($tenantId, $identities, $now);
+
+        if (! $claimed) {
+            if ($identities !== [] && $this->claims->heldBy($tenantId, $identities)) {
+                return null;
+            }
+
             $this->events->dispatch(new SubscriptionLifecycleEvent(
                 action: 'billing.trial.denied',
                 tenantId: $tenantId,
