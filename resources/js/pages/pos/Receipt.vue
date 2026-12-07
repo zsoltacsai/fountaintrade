@@ -41,6 +41,9 @@ type Receipt = {
     net_total_formatted: string;
     vat_total_formatted: string;
     gross_total_formatted: string;
+    rounding_total: number;
+    rounding_total_formatted: string;
+    payable_total_formatted: string;
     paid_total_formatted: string;
     change_total_formatted: string;
     note: string | null;
@@ -203,6 +206,20 @@ const printPage = (): void => {
                 <div class="flex justify-between text-sm font-bold">
                     <span>{{ t('pos::pos.totals.gross') }}</span>
                     <span>{{ receipt.gross_total_formatted }}</span>
+                </div>
+                <div
+                    v-if="receipt.rounding_total !== 0"
+                    class="flex justify-between"
+                >
+                    <span>{{ t('pos::pos.totals.rounding') }}</span>
+                    <span>{{ receipt.rounding_total_formatted }}</span>
+                </div>
+                <div
+                    v-if="receipt.rounding_total !== 0"
+                    class="flex justify-between font-bold"
+                >
+                    <span>{{ t('pos::pos.totals.payable') }}</span>
+                    <span>{{ receipt.payable_total_formatted }}</span>
                 </div>
                 <div class="flex justify-between">
                     <span>{{ t('pos::pos.totals.paid') }}</span>

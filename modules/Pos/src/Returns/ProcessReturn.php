@@ -22,6 +22,7 @@ use FountainTrade\Pos\Models\SaleLine;
 use FountainTrade\Pos\Models\SaleReturn;
 use FountainTrade\Pos\Models\SaleReturnLine;
 use FountainTrade\Pos\Receipts\ReceiptNumberSequence;
+use FountainTrade\Pos\Sales\CashRounding;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -179,6 +180,7 @@ final readonly class ProcessReturn
             }
 
             $resolvedMethod = $refundMethod ?? $sale->payment_method;
+            $roundingMinor = CashRounding::difference($grossTotal->minorAmount(), $currency, $resolvedMethod);
 
             $saleReturn = SaleReturn::query()->create([
                 'sale_id' => $sale->id,
@@ -190,6 +192,7 @@ final readonly class ProcessReturn
                 'net_total' => $netTotal->minorAmount(),
                 'vat_total' => $vatTotal->minorAmount(),
                 'gross_total' => $grossTotal->minorAmount(),
+                'rounding_total' => $roundingMinor,
                 'reason' => $reason,
                 'actor_id' => $actorId,
                 'returned_at' => now(),
@@ -227,10 +230,12 @@ final readonly class ProcessReturn
                 ));
             }
 
-            if ($resolvedMethod === PaymentMethod::Cash && $grossTotal->isPositive()) {
+            $refundPayable = Money::ofMinor($grossTotal->minorAmount() + $roundingMinor, $currency);
+
+            if ($resolvedMethod === PaymentMethod::Cash && $refundPayable->isPositive()) {
                 $this->cash->recordRefund(
                     locationId: $sale->location_id,
-                    amount: $grossTotal->majorAmount(),
+                    amount: $refundPayable->majorAmount(),
                     reference: 'return:#'.$saleReturn->id,
                     actorId: $actorId,
                 );
@@ -247,6 +252,7 @@ final readonly class ProcessReturn
                 netTotal: $saleReturn->net_total,
                 vatTotal: $saleReturn->vat_total,
                 grossTotal: $saleReturn->gross_total,
+                roundingTotal: $saleReturn->rounding_total,
                 actorId: $saleReturn->actor_id,
                 occurredAt: $saleReturn->returned_at->toImmutable(),
             )));

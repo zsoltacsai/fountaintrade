@@ -169,6 +169,35 @@ load helpers
     [ "$(jq -r '.released_at' <<<"$output")" = 2026-12-07T10:00:00Z ]
 }
 
+@test "the meta fails with a message and no output when the release manifest cannot be read" {
+    first_release_repo
+    git -C "$FT_REPO_ROOT" rm -q release.json
+    git -C "$FT_REPO_ROOT" commit -q -m "drop release.json"
+
+    run release meta 2.0.0
+    [ "$status" -ne 0 ]
+    [ -z "$output" ]
+}
+
+@test "the meta fails when the repository has no modules" {
+    write_release_files 2.0.0
+    commit "empty"
+
+    run release meta 2.0.0
+    [ "$status" -ne 0 ]
+    [[ $output == *"no modules found"* ]]
+}
+
+@test "the notes fail instead of printing a partial document when the meta fails" {
+    first_release_repo
+    git -C "$FT_REPO_ROOT" rm -q release.json
+    git -C "$FT_REPO_ROOT" commit -q -m "drop release.json"
+
+    run release notes 2.0.0
+    [ "$status" -ne 0 ]
+    [ -z "$output" ]
+}
+
 @test "the meta lists only the migrations added since the previous tag and reads UnusedSince from contract migrations" {
     first_release_repo
     mkdir -p "$FT_REPO_ROOT/modules/Catalog/database/migrations/contract"

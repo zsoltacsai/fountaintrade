@@ -28,6 +28,7 @@ jobs:
             COMPOSE_PROJECT_NAME: ft-release-${{ github.run_id }}-${{ github.run_attempt }}
             APP_IMAGE: fountaintrade-app:release-${{ github.run_id }}-${{ github.run_attempt }}
             FT_RELEASE_TAG: ${{ github.ref_name }}
+            CI_GATE_CHECK: CI Gate
         steps:
             - uses: actions/checkout@v6
               with:
@@ -37,7 +38,10 @@ jobs:
 
             - name: The tag is on main
               run: |
-                  git fetch --no-tags origin main:refs/remotes/origin/main
+                  if ! git rev-parse --verify --quiet refs/remotes/origin/main >/dev/null; then
+                      echo "::error::origin/main was not fetched by the checkout"
+                      exit 1
+                  fi
                   if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
                       echo "::error::$FT_RELEASE_TAG ($GITHUB_SHA) is not on main; releases are cut from main only"
                       exit 1
@@ -47,6 +51,8 @@ jobs:
               uses: actions/github-script@v8
               with:
                   script: |
+                      const gate = process.env.CI_GATE_CHECK;
+                      const started = Date.now();
                       const deadline = Date.now() + 100 * 60 * 1000;
                       const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
                       while (Date.now() < deadline) {
@@ -54,23 +60,27 @@ jobs:
                               owner: context.repo.owner,
                               repo: context.repo.repo,
                               ref: context.sha,
-                              check_name: 'CI Gate',
+                              check_name: gate,
                               per_page: 100,
                           });
                           const runs = data.check_runs;
                           if (runs.some((run) => run.status === 'completed' && run.conclusion === 'success')) {
-                              core.info('CI Gate is green for ' + context.sha);
+                              core.info(gate + ' is green for ' + context.sha);
                               return;
                           }
                           const pending = runs.filter((run) => run.status !== 'completed');
                           if (runs.length > 0 && pending.length === 0) {
-                              core.setFailed('CI Gate did not succeed for ' + context.sha + ' (' + runs.map((run) => run.conclusion).join(', ') + ')');
+                              core.setFailed(gate + ' did not succeed for ' + context.sha + ' (' + runs.map((run) => run.conclusion).join(', ') + ')');
                               return;
                           }
-                          core.info('Waiting for CI Gate (' + runs.length + ' run(s) seen)');
+                          if (runs.length === 0 && Date.now() - started > 20 * 60 * 1000) {
+                              core.setFailed('No check named "' + gate + '" exists on ' + context.sha + ' after 20 minutes; was the CI Gate job renamed? Update CI_GATE_CHECK in this workflow.');
+                              return;
+                          }
+                          core.info('Waiting for ' + gate + ' (' + runs.length + ' run(s) seen)');
                           await pause(30000);
                       }
-                      core.setFailed('Timed out waiting for CI Gate on ' + context.sha);
+                      core.setFailed('Timed out waiting for ' + gate + ' on ' + context.sha);
 
             - name: Build the CI image
               uses: ./.github/actions/ci-image
@@ -190,6 +200,9 @@ jobs:
                   docker buildx imagetools inspect "$FT_APP_REF" --format '{{ json .SBOM }}' >"sbom-app-${FT_VERSION}.json"
                   docker buildx imagetools inspect "$FT_WEB_REF" --format '{{ json .SBOM }}' >"sbom-web-${FT_VERSION}.json"
                   docker buildx imagetools inspect "$FT_TOOLS_REF" --format '{{ json .SBOM }}' >"sbom-backup-tools-${FT_VERSION}.json"
+                  for file in sbom-app-${FT_VERSION}.json sbom-web-${FT_VERSION}.json sbom-backup-tools-${FT_VERSION}.json; do
+                      docker compose run --rm --no-deps -T --entrypoint jq ci -e 'type == "object" and length > 0' <"$file" >/dev/null || { echo "::error::$file does not contain an SBOM"; exit 1; }
+                  done
 
             - name: Release notes and metadata
               run: |
