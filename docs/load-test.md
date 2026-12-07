@@ -361,3 +361,80 @@ A `loadtest/tiers/smoke.env` (4 vCPU, 1 GiB app, 1,5 GiB MariaDB) és egy 40 bé
 | 2. (ugyanaz, a gép közben terheltebb) | 928 ms | 916 ms | 973 ms | 2,04 | `verdict.sh`: FAIL (pos p95 > 500 ms, fairness-arány > 1,5) |
 
 A két futás eltérése mutatja, hogy a laptopon a k6, az app, az adatbázis és a gép többi terhelése ugyanazon a magokon osztozik; a küszöb-ítélet működik (FAIL-t ad és nem nullával lép ki), de a küszöbértékek hangolásához VPS-futás kell.
+
+## 12. A VPS-futtatás útmutatója (R7)
+
+A cél: az első valódi VPS-en (a pilot VPS-e a Hostingertől, a mérés tervezett ideje 2026-12-12/13 körül; a csomag adatait a futás előtt rögzítsd a sablonban) a 500 bérlős mérés **egy lépéssorral, kérdések nélkül** lefusson, és a végén egy kitöltött jegyzőkönyv legyen. A lépések helyben, a `--dry-run` kapcsolóval és a bats-tesztekkel tesztelve vannak; **valódi VPS-en egyik sincs kipróbálva**.
+
+### 12.1. VPS-előkészítő ellenőrzőlista
+
+A terheléses teszt a saját, eldobható Compose-projektjében (`ft-loadtest`) fut, saját MariaDB-volume-mal, **nem publikál portot**, és nem érinti az éles stacket. Az alábbi lista a mérés és az utána következő éles telepítés előfeltételeit együtt tartalmazza; a mérés csak a **Gazdagép** pontokat igényli, a többi az éles telepítés előkészítése (részletek: a [`deploy.md`](deploy.md), [`backup.md`](backup.md) és a [`pilot-install-checklist.md`](pilot-install-checklist.md) 2. és 6. pontja).
+
+| Terület | Ellenőrzés | Parancs | Mérés előtt kell |
+|---|---|---|---|
+| Gazdagép | Linux, 64 bit, a vCPU- és RAM-szám a csomag szerint | `nproc`, `free -m`, `uname -a` | igen |
+| Gazdagép | cgroup v2 (a `run.sh` a korlátokat ebből ellenőrzi) | `stat -fc %T /sys/fs/cgroup` (várt: `cgroup2fs`) | igen |
+| Gazdagép | szabad hely legalább 70 GiB a Docker adatkönyvtárán | `df -h /var/lib/docker` | igen |
+| Gazdagép | Docker Engine és compose plugin, `git`, `jq`, `tmux` | `docker --version`, `docker compose version`, `jq --version` | igen |
+| Gazdagép | nincs swap, vagy a szolgáltató a korlátot nem lépteti át (a konténerek `memswap_limit` = `mem_limit`) | `swapon --show` | ajánlott |
+| Gazdagép | ismert, hogy nem fut más terhelés (az éles stack, mentés, CI) a mérés alatt | `docker ps`, `systemctl list-timers` | igen |
+| Gazdagép | idő szinkronban, hogy a napló és a jegyzőkönyv időbélyegei egyezzenek | `timedatectl` | ajánlott |
+| Tűzfal | a mérés nem igényel bejövő portot; éles: csak 22, 80 és 443 (a Docker a kitett portokat a gazdagép tűzfalán átnyitja, a MariaDB és a Redis ezért nem publikált) | kívülről `nmap -Pn -p 22,80,443,3306,6379 <host>` | nem |
+| DNS és TLS | az éles név A rekordja a VPS-re mutat, a TLS-lezárás beállítva | `dig +short <név>`, majd a TLS lépései az üzemeltetési kézikönyvben (R8) | nem |
+| Mentés | az éles telepítés előtt: a külső hely, a kulcsok, az első `ft-backup full`, `drill` ([`backup.md`](backup.md) 3. pont); a **mérés adata eldobható, mentésre nem szorul** | `ft-backup list` | nem |
+| `deploy.env` | `/etc/fountaintrade/deploy.env` az `ops/deploy/deploy.env.example` alapján, az `OWNER` helyőrző cseréjével (repository, cosign-azonosság) | `grep OWNER /etc/fountaintrade/deploy.env` (nincs találat) | nem |
+| Titkok | az `app.env` `0600`, a titkok nem a tárban és nem a jegyzőkönyvben | `stat -c '%a' /etc/fountaintrade/app.env` | nem |
+
+### 12.2. Futtatás lépésről lépésre
+
+Minden parancs a tár gyökeréből indul. A teljes futás kb. 2,5–3 óra (a 86 perces generálás, a négy POS-forgatókönyv és az új négy forgatókönyv); a generált adat kb. 50–70 GiB.
+
+1. **A tár a gépen, egy rögzített commiton.** `git clone <tár-URL> /opt/fountaintrade-loadtest && cd /opt/fountaintrade-loadtest && git checkout <commit vagy címke>`; a commit azonosítóját írd a jegyzőkönyvbe (`git rev-parse HEAD`). A tár privát: olvasási jogú deploy kulcs vagy token kell, ezek nem kerülnek a naplóba.
+2. **Gépleírás a jegyzőkönyvhöz.** `nproc; free -m; df -h /var/lib/docker; uname -a; docker --version; docker compose version` kimenetét mentsd el.
+3. **A szint a géphez méretezve.** `bash loadtest/vps-tier.sh` (alapnév: `vps-local`; `--dry-run`: csak kiírja). A `loadtest/tiers/vps-4c-8g.env` és a `vps-6c-12g.env` szint a laptop 8 magját feltételezi (a k6 külön magokon fut), egy 4 vCPU-s VPS-en az `vps-500.sh` előellenőrzése ezért elutasítaná; a `vps-tier.sh` a gép magjait **közösen** osztja az `app`, a `web`, a MariaDB és a k6 között, 1 GiB-ot az operációs rendszernek hagy, a többit 30% / 70% arányban osztja a php-fpm és a MariaDB között (a buffer pool a MariaDB-memória 66%-a), és a `LT_DB_FLUSH=1` (tartós commit) értéket állítja, mint élesben. Nézd át a kiírt értékeket.
+4. **Próba.** `bash loadtest/vps-500.sh vps-local --dry-run`: kiírja a lépéseket; hibát ad, ha a gép nem felel meg.
+5. **A futás egy tartós munkamenetben.** `tmux new -s loadtest`, majd `bash loadtest/vps-500.sh vps-local --keep 2>&1 | tee loadtest-vps.log`. (A `--keep` megtartja a stacket és az adatot, így egy forgatókönyv újrafuttatható: `bash loadtest/run.sh measure vps-local peak`; a `--skip-generate` a meglévő adatra épít.) A szétkapcsolt munkamenetet a `tmux attach -t loadtest` hozza vissza.
+6. **Ítélet.** A szkript végén a `loadtest/results/vps-local/verdict.txt` PASS/FAIL sorai és a `verdict: PASS` vagy `verdict: FAIL (N failed)`; a kilépési kód 0 vagy 1. Az ítélet a 12.3. pont küszöbeit alkalmazza.
+7. **Eredmények kimentése.** `tar czf loadtest-results-$(date +%F).tgz loadtest/results/vps-local loadtest-vps.log`, majd `scp` a munkaállomásra. Az eredmények a `results/` alatt nincsenek verziózva; a tárba csak a kitöltött jegyzőkönyv kerül ([`load-test-result-template.md`](load-test-result-template.md) alapján, `docs/` alá).
+8. **Takarítás.** `bash loadtest/run.sh down` (a stack és a volume törlése), `docker image prune -f`. A `--keep` nélküli futás ezt maga elvégzi.
+9. **Megszakadt futás.** Ha a futás közben megszakad: `bash loadtest/run.sh down`, majd újra az 5. lépéstől (a generálás újra fut), vagy `--skip-generate`-tel a meglévő adaton, ha a `generate` lépés befejeződött.
+
+Amit **nem** szabad: a mérést az éles adatbázison vagy az éles stack futása közben indítani (a közös erőforrások torzítják a mérést és az éles forgalmat), a `loadtest` környezetet (`APP_ENV=loadtest`) éles image-ben bekapcsolni (a mérő végpontok csak ebben a környezetben léteznek, és a tesztek őrzik, hogy máshol nincsenek).
+
+### 12.3. Mérőszámok és elfogadási küszöbök
+
+A `loadtest/verdict.sh` az alábbi küszöböket alkalmazza (környezeti változóval felülírhatók, lásd a 11. pontot). A **POS-küszöb** a 4. szakasz „még elfogadható” szintje; a **feed**, a **szinkron** és a **fairness** küszöb javaslat, amelyet az első VPS-mérés után kell megerősíteni vagy módosítani.
+
+| Forgatókönyv | Mérőszám | Elfogadási küszöb | Változó |
+|---|---|---|---|
+| `baseline` | POS p95 | ≤ 500 ms, hiba < 1% | `LIMIT_POS_P95_MS`, `LIMIT_POS_FAILED` |
+| `peak` | POS p95 és hiba | ugyanaz; nincs elmaradt iteráció (a cél-forgalom elérve) | – |
+| `feeds` | feed p95 (a nagy bérlő 50 000 termékével is) | ≤ 30 s, hiba < 1% | `LIMIT_FEED_P95_MS`, `LIMIT_FAILED` |
+| `sync` | szinkron-köteg p95 | ≤ 5 s, hiba < 1% | `LIMIT_SYNC_P95_MS`, `LIMIT_FAILED` |
+| `combined` | POS, feed és szinkron együtt, soronként | a három fenti küszöb | – |
+| `fairness` | a kis bérlők POS p95-je a zajos szomszéd alatt / előtte | ≤ 1,5 | `LIMIT_VICTIM_RATIO` |
+| `stress` | tájékoztató: az az átbocsátóképesség, ahol a p95 vagy a hiba a küszöböt átlépi | nincs ítélet; a jegyzőkönyvbe kerül a törési pont | – |
+
+Az ítélet mellett a jegyzőkönyvbe a következő, a `results/<szint>/` alatt keletkező mérőszámok kerülnek, és a következő **kiegészítő elfogadási feltételek** érvényesek (a `verdict.sh` ezeket nem ítéli meg, kézzel kell ellenőrizni):
+
+| Mérőszám | Honnan | Elfogadás |
+|---|---|---|
+| OOM-leállítás, újraindítás | `<forgatókönyv>.stats.txt` (`oom_killed`, `restarts`) | minden konténerre `false` és `0` |
+| A korlátok érvényesültek | `limits.txt` (`cpuset`, `memory.max`, `nproc`) | megegyezik a szinttel |
+| Zárolási várakozás és holtpont | `<forgatókönyv>.db-before.txt` és `.db-after.txt` különbsége (`Innodb_row_lock_waits`, `Innodb_deadlocks`) | holtpont: 0; a zárolási várakozás nem nő a forgalommal arányon felül |
+| Buffer pool találati arány | `Innodb_buffer_pool_reads` / `Innodb_buffer_pool_read_requests` különbsége | a lemezről olvasás aránya < 1% a `baseline` és a `peak` alatt |
+| Kapcsolatok | `Max_used_connections`, `Threads_connected` | `Max_used_connections` a `max_connections` alatt |
+| Erőforrás-használat | `<forgatókönyv>.stats.txt` (`cpu_avg`, `cpu_max`, `mem_max`) | a `peak` alatt a memória a korlát alatt; a CPU-telítettség a jegyzőkönyvben (a k6 ugyanazokon a magokon fut, ezért a számok **konzervatívak**) |
+| Adat mérete | `loadtest:size` kimenete | a jegyzőkönyvbe |
+
+**Az átvétel feltétele:** `verdict: PASS` (a 12.3. táblázat szerint), és a kiegészítő feltételek teljesülnek. FAIL esetén a jegyzőkönyvben szerepel, melyik küszöb sérült, és a javasolt következő lépés (hangolás: a `LT_FPM_CHILDREN`, a MariaDB-memória és a buffer pool a `vps-tier.sh` kimenetében; sor-szintű beállítások: [`scaling.md`](scaling.md)), majd a futás ismétlése. A küszöbök módosítása csak indoklással és a Tulajdonos jóváhagyásával, a jegyzőkönyvben dokumentálva.
+
+### 12.4. Az eredmény-sablon
+
+A jegyzőkönyv sablonja: [`load-test-result-template.md`](load-test-result-template.md). Másold le a futás dátumával (`docs/load-test-result-YYYY-MM-DD.md`), töltsd ki a `results/<szint>/` fájlokból, és commitold; a nyers fájlok (`*.json`, `*.stats.csv`) nem kerülnek a tárba.
+
+### 12.5. Korlátok
+
+- A k6 és a mért stack ugyanazon a VPS-en fut; a kiadott szint nem hagy külön magot a terheléskeltőnek. A mért számok emiatt **alsó becslések** (a valódi forgalmat külső kliensek keltik). Ha a pontosabb érték kell, a k6-ot egy másik gépről kell futtatni (ehhez a `web` szolgáltatás portját és a `BASE_URL`-t kellene kitenni; ez **nincs megvalósítva**).
+- A terhelés a feed és a szinkron mérő végpontokon a végleges modulok terhelés-alakját utánozza, nem a kódjukat (11. pont).
+- A szolgáltató és a szomszédok hatása a futások között eltérhet; ha lehet, a `baseline` és a `peak` forgatókönyvet kétszer, különböző napszakban érdemes lefuttatni, és mindkét eredményt rögzíteni.
