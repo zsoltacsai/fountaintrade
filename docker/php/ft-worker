@@ -6,6 +6,8 @@ set -u
 : "${QUEUE_WORKER_MAX_TIME:=3600}"
 : "${QUEUE_WORKER_SLEEP:=3}"
 : "${QUEUE_WORKER_RESPAWN_DELAY:=1}"
+: "${QUEUE_WORKER_MIN_UPTIME:=10}"
+: "${QUEUE_WORKER_MAX_FAST_FAILURES:=5}"
 : "${QUEUE_WORKER_ARTISAN:=php artisan}"
 
 readonly QUEUE_NAME_PATTERN='^[a-z][a-z0-9_-]*$'
@@ -55,7 +57,7 @@ parse_spec() {
 }
 
 run_slot() {
-    local queues=$1 child=0 stop=0
+    local queues=$1 child=0 stop=0 failures=0 started code delay
     local -a artisan
 
     read -ra artisan <<<"$QUEUE_WORKER_ARTISAN"
@@ -63,19 +65,37 @@ run_slot() {
     trap 'stop=1; if ((child != 0)); then kill -TERM "$child" 2>/dev/null; fi' TERM INT
 
     while ((stop == 0)); do
+        started=$SECONDS
         "${artisan[@]}" queue:work "--queue=$queues" "--sleep=$QUEUE_WORKER_SLEEP" "--tries=$QUEUE_WORKER_TRIES" "--max-time=$QUEUE_WORKER_MAX_TIME" &
         child=$!
 
+        code=0
         while kill -0 "$child" 2>/dev/null; do
             wait "$child" 2>/dev/null
+            code=$?
         done
 
         child=0
 
-        if ((stop == 0)); then
-            sleep "$QUEUE_WORKER_RESPAWN_DELAY" &
-            wait $! 2>/dev/null
+        if ((stop != 0)); then
+            break
         fi
+
+        if ((code != 0 && SECONDS - started < QUEUE_WORKER_MIN_UPTIME)); then
+            failures=$((failures + 1))
+        else
+            failures=0
+        fi
+
+        if ((failures >= QUEUE_WORKER_MAX_FAST_FAILURES)); then
+            printf 'ft-worker: queue:work for "%s" failed %d times in a row right after starting, giving up
+' "$queues" "$failures" >&2
+            return 1
+        fi
+
+        delay=$(awk -v base="$QUEUE_WORKER_RESPAWN_DELAY" -v n="$failures" 'BEGIN { d = base * 2 ^ (n > 0 ? n - 1 : 0); if (d > 30) d = 30; print d }')
+        sleep "$delay" &
+        wait $! 2>/dev/null
     done
 }
 

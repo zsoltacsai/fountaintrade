@@ -2,6 +2,10 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
 
+### 2026-12-07, Claude, Sor-topológia és bérlőnkénti méltányosság (ops R4, `feat/ops-queues-fairness`)
+- Új `Contracts\Queue\QueueName` (a sorok nevei) és `Contracts\Queue\TenantFairness` (feladat-middleware, `TenantAware` feladatokra): sorra és bérlőre egyszerre legfeljebb `concurrency` feladat, percenként legfeljebb `per_minute` indulhat; a korlát az atomi `add`/`increment` gyorsítótár-műveleteken alapul (Redis élesben), a slot `finally`-ban szabadul, a slot élettartama legalább a feladat `$timeout` + 60 s, a korai lejárat naplóba kerül; szinkron (`sync`) sorban a middleware átengedi a feladatot. Szerződésváltozás: kizárólag bővítés.
+- Kipróbálva: `modules/Core/tests/Queue` (10 teszt). Nincs kipróbálva: valódi Redis és több worker-folyamat; részletek: [`docs/handoff-log.md`](../../handoff-log.md), [`docs/scaling.md`](../../scaling.md).
+
 ### 2026-12-07, Claude, Jogrendszer-profilok (7a. S2, `feat/data-protection-regimes`)
 - Új `Contracts\Privacy\PrivacyRegimes` és társai, `ConfigPrivacyRegimes`, `config/privacy-regimes.php`, `GET /app/settings/tenant/privacy`; részletek: [`docs/handoff-log.md`](../../handoff-log.md), [`docs/data-protection.md`](../../data-protection.md). Kipróbálva: `modules/Core/tests/Privacy` (32 teszt). Nincs kipróbálva: teljes PHPStan/phpat helyben.
 

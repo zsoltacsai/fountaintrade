@@ -98,3 +98,29 @@ wait_for_starts() {
     [ "$status" -eq 2 ]
     [ "$(started)" -eq 0 ]
 }
+
+@test "a worker that keeps failing right after the start is given up after the configured number of tries" {
+    export QUEUE_WORKERS='critical' WORKER_EXIT_AFTER=0 WORKER_EXIT_CODE=1
+    export QUEUE_WORKER_MAX_FAST_FAILURES=3 QUEUE_WORKER_MIN_UPTIME=5
+
+    local code=0
+    "$WORKER" 2>"$BATS_TEST_TMPDIR/err.log" || code=$?
+
+    [ "$code" -eq 1 ]
+    [ "$(started)" -eq 3 ]
+    grep -q "giving up" "$BATS_TEST_TMPDIR/err.log"
+}
+
+@test "a worker that exits cleanly right after the start is not counted as a failure" {
+    export QUEUE_WORKERS='critical' WORKER_EXIT_AFTER=0 WORKER_EXIT_CODE=0
+    export QUEUE_WORKER_MAX_FAST_FAILURES=2 QUEUE_WORKER_MIN_UPTIME=5
+
+    "$WORKER" 2>/dev/null &
+    local pid=$!
+    wait_for_starts 5
+
+    kill -TERM "$pid"
+    wait "$pid"
+
+    [ "$(started)" -ge 5 ]
+}

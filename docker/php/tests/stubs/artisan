@@ -3,7 +3,7 @@ printf 'start %s\n' "$*" >>"$WORKER_LOG"
 trap 'printf "term %s\n" "$*" >>"$WORKER_LOG"; exit 0' TERM
 if [[ -n ${WORKER_EXIT_AFTER:-} ]]; then
     sleep "$WORKER_EXIT_AFTER"
-    exit 0
+    exit "${WORKER_EXIT_CODE:-0}"
 fi
 while true; do
     sleep 0.1

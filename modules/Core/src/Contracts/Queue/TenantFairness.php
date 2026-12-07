@@ -7,8 +7,9 @@ namespace FountainTrade\Core\Contracts\Queue;
 use Closure;
 use FountainTrade\Core\Contracts\Tenancy\TenantAware;
 use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Log;
 
 final class TenantFairness
 {
@@ -20,6 +21,8 @@ final class TenantFairness
 
     private const int DEFAULT_SLOT_TTL = 900;
 
+    private const int SLOT_TTL_MARGIN = 60;
+
     public function __construct(
         private readonly ?int $concurrency = null,
         private readonly ?int $perMinute = null,
@@ -29,7 +32,7 @@ final class TenantFairness
     {
         $tenantId = $job instanceof TenantAware ? $job->tenantId() : null;
 
-        if ($tenantId === null) {
+        if ($tenantId === null || $this->runsSynchronously($job)) {
             $next($job);
 
             return;
@@ -39,15 +42,7 @@ final class TenantFairness
         [$concurrency, $perMinute] = $this->limits($queue);
         $delay = $this->releaseDelay();
 
-        $rateKey = sprintf('tenant-fair:rate:%s:%s', $queue, $tenantId);
-
-        if ($perMinute > 0 && RateLimiter::tooManyAttempts($rateKey, $perMinute)) {
-            $this->postpone($job, max($delay, RateLimiter::availableIn($rateKey)));
-
-            return;
-        }
-
-        $slot = $concurrency > 0 ? $this->acquire($queue, $tenantId, $concurrency) : '';
+        $slot = $concurrency > 0 ? $this->acquire($queue, $tenantId, $concurrency, $this->slotTtl($job)) : '';
 
         if ($slot === null) {
             $this->postpone($job, $delay);
@@ -55,23 +50,30 @@ final class TenantFairness
             return;
         }
 
-        if ($perMinute > 0) {
-            RateLimiter::hit($rateKey, 60);
-        }
-
         try {
+            $retryAfter = 0;
+
+            if ($perMinute > 0 && ! $this->withinRate($queue, $tenantId, $perMinute, $retryAfter)) {
+                $this->postpone($job, max($delay, $retryAfter));
+
+                return;
+            }
+
             $next($job);
         } finally {
             if ($slot !== '') {
-                $this->store()->forget($slot);
+                $this->free($slot, $queue, $tenantId);
             }
         }
     }
 
-    private function acquire(string $queue, int|string $tenantId, int $concurrency): ?string
+    private function runsSynchronously(object $job): bool
     {
-        $ttl = (int) config('queues.tenant_fairness.slot_ttl', self::DEFAULT_SLOT_TTL);
+        return isset($job->job) && $job->job instanceof SyncJob;
+    }
 
+    private function acquire(string $queue, int|string $tenantId, int $concurrency, int $ttl): ?string
+    {
         for ($index = 0; $index < $concurrency; $index++) {
             $key = sprintf('tenant-fair:slot:%s:%s:%d', $queue, $tenantId, $index);
 
@@ -81,6 +83,42 @@ final class TenantFairness
         }
 
         return null;
+    }
+
+    private function free(string $slot, string $queue, int|string $tenantId): void
+    {
+        if ($this->store()->pull($slot) === null) {
+            Log::warning('The tenant fairness slot expired before the job finished; raise the job timeout or QUEUE_FAIRNESS_SLOT_TTL.', [
+                'queue' => $queue,
+                'tenant_id' => $tenantId,
+            ]);
+        }
+    }
+
+    private function withinRate(string $queue, int|string $tenantId, int $perMinute, int &$retryAfter): bool
+    {
+        $now = now()->getTimestamp();
+        $key = sprintf('tenant-fair:rate:%s:%s:%d', $queue, $tenantId, intdiv($now, 60));
+
+        $this->store()->add($key, 0, 120);
+        $count = $this->store()->increment($key);
+
+        if (! is_int($count) || $count <= $perMinute) {
+            return true;
+        }
+
+        $this->store()->decrement($key);
+        $retryAfter = 60 - ($now % 60);
+
+        return false;
+    }
+
+    private function slotTtl(object $job): int
+    {
+        $configured = (int) config('queues.tenant_fairness.slot_ttl', self::DEFAULT_SLOT_TTL);
+        $timeout = property_exists($job, 'timeout') && is_int($job->timeout) ? $job->timeout : 0;
+
+        return max($configured, $timeout + self::SLOT_TTL_MARGIN);
     }
 
     private function postpone(object $job, int $seconds): void

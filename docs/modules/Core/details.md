@@ -1,4 +1,5 @@
 # Core modul – részletek
+- `ContractsQueueQueueName` (a sorok nevei), `ContractsQueueTenantFairness` (feladat-middleware `TenantAware` feladatokra: bérlőnkénti és soronkénti párhuzamossági és percenkénti korlát, atomi gyorsítótár-műveletekkel; `docs/scaling.md`).
 
 A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A napló: [`handoff-log.md`](handoff-log.md).
 

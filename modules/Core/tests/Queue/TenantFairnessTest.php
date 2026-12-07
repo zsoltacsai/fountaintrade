@@ -7,7 +7,10 @@ namespace FountainTrade\Core\Tests\Queue;
 use FountainTrade\Core\Contracts\Queue\QueueName;
 use FountainTrade\Core\Contracts\Queue\TenantFairness;
 use FountainTrade\Core\Contracts\Tenancy\TenantAware;
+use Illuminate\Queue\Jobs\SyncJob;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 final class TenantFairnessTest extends TestCase
@@ -95,6 +98,73 @@ final class TenantFairnessTest extends TestCase
         $this->assertSame(1, $quiet->runs);
     }
 
+    public function test_a_synchronously_run_job_is_never_skipped(): void
+    {
+        $middleware = new TenantFairness(concurrency: 1, perMinute: 1);
+        $job = new FairnessProbeJob(5, 'channels');
+        $job->job = new SyncJob($this->app, '{}', 'sync', 'channels');
+
+        for ($i = 0; $i < 3; $i++) {
+            $middleware->handle($job, fn () => $job->runs++);
+        }
+
+        $this->assertSame(3, $job->runs);
+        $this->assertSame([], $job->releases);
+    }
+
+    public function test_a_rate_limited_job_does_not_keep_its_slot_and_rejections_are_not_counted(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-07 10:00:10'));
+        $middleware = new TenantFairness(concurrency: 1, perMinute: 2);
+        $job = new FairnessProbeJob(6, 'feeds');
+
+        for ($i = 0; $i < 6; $i++) {
+            $middleware->handle($job, fn () => $job->runs++);
+        }
+
+        $this->assertSame(2, $job->runs);
+        $this->assertCount(4, $job->releases);
+        $this->assertSame(50, $job->releases[0]);
+        $this->assertFalse(Cache::has('tenant-fair:slot:feeds:6:0'));
+
+        Carbon::setTestNow(Carbon::parse('2026-12-07 10:01:05'));
+        $middleware->handle($job, fn () => $job->runs++);
+        $middleware->handle($job, fn () => $job->runs++);
+        $middleware->handle($job, fn () => $job->runs++);
+
+        $this->assertSame(4, $job->runs);
+        Carbon::setTestNow();
+    }
+
+    public function test_a_slot_that_expired_during_the_job_is_logged(): void
+    {
+        Log::shouldReceive('warning')->once();
+        $middleware = new TenantFairness(concurrency: 1, perMinute: 0);
+        $job = new FairnessProbeJob(9, 'channels');
+
+        $middleware->handle($job, function (): void {
+            Cache::forget('tenant-fair:slot:channels:9:0');
+        });
+
+        $this->assertSame([], $job->releases);
+    }
+
+    public function test_the_slot_lives_at_least_as_long_as_the_job_timeout(): void
+    {
+        config(['queues.tenant_fairness.slot_ttl' => 60]);
+        Log::shouldReceive('warning')->never();
+        $middleware = new TenantFairness(concurrency: 1, perMinute: 0);
+        $job = new FairnessProbeJob(10, 'channels');
+        $job->timeout = 3600;
+
+        $middleware->handle($job, function (): void {
+            Carbon::setTestNow(Carbon::now()->addSeconds(600));
+        });
+
+        $this->assertSame([], $job->releases);
+        Carbon::setTestNow();
+    }
+
     public function test_the_limits_are_per_queue(): void
     {
         $middleware = new TenantFairness;
@@ -117,6 +187,8 @@ final class FairnessProbeJob implements TenantAware
     public array $releases = [];
 
     public ?object $job;
+
+    public int $timeout = 0;
 
     public function __construct(private readonly int|string|null $tenant, string $queue)
     {
