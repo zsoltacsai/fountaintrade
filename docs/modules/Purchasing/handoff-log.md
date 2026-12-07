@@ -4,6 +4,8 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerüljön felülre.
 
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/modules/Purchasing/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](../../handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --module Purchasing`.
+
 ### 2026-12-06, Claude, I3: beszállító-CSV import célpont (`feat/import-suppliers-csv`)
 - Kiindulás: `main` (`b03c88b`). A beszállítót eddig a vezérlő írta; most a `SupplierWriter` (közös az űrlappal és az importtal).
 - Készült: lásd a `docs/handoff-log.md` I3 bejegyzését. Modulszinten: `Services\SupplierWriter|SupplierInputNormalizer|SupplierRules|SupplierTaxKeyRepair`, `Import\SupplierImportTarget|Resolution`, `Jobs\BackfillSupplierTaxNumberKey`, `Console\BackfillSupplierTaxNumberKeys`, migráció `2026_12_06_120000`, `lang/{en,hu}/import.php`, tesztek: `SupplierTaxNumberKeyTest` (kulcs-normalizálás, űrlap, esemény `importRunId`, backfill, lusta javítás).

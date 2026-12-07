@@ -24,7 +24,7 @@ A telepítő (`ft-deploy`) a kiadást a címke szerinti image-ekből és a Relea
 | Mi | Szabály |
 |---|---|
 | Alkalmazás | szemantikus verzió (`X.Y.Z`, előkiadás: `X.Y.Z-rc.1`); a címke `vX.Y.Z`; az image-ek címkéje `X.Y.Z` (nincs `latest`) |
-| Modul | a `module.json` és a `composer.json` verziója egyezik (a rendszer indulása ellenőrzi); **ha egy modul a legutóbbi címke óta változott** (a `tests/`, az `AGENTS.md` és a `CHANGELOG.md` nem számít), a verziója nagyobb legyen, és a `CHANGELOG.md`-ben legyen a verzióhoz szakasz `## X.Y.Z` fejléccel (a „fejlesztés alatt” jelölés a kiadáskor már nem maradhat) |
+| Modul | a `module.json` és a `composer.json` verziója egyezik (a rendszer indulása ellenőrzi); **ha egy modul a legutóbbi címke óta változott** (a `tests/`, az `AGENTS.md`, a `CHANGELOG.md` és a `changelog.d/` nem számít), a verziója nagyobb legyen, és a `CHANGELOG.md`-ben legyen a verzióhoz szakasz `## X.Y.Z` fejléccel (a „fejlesztés alatt” jelölés a kiadáskor már nem maradhat); a szakaszt a kiadási commit állítja össze a `modules/<Modul>/changelog.d/` részletekből (a részletek törlődnek, `sh scripts/check-handoff-log.sh --write-manifest` frissíti a jegyzéket: [`docs/handoff/README.md`](handoff/README.md)) |
 | Kiadási jegyzék | a `release-manifest.json` a kiadások sorrendje; a telepítő ebből dönti el, hogy két verzió között hány kiadás van (contract fázis, 7. pont); a kiadási commitban `php artisan ft:release:manifest X.Y.Z` írja be |
 | Kiadás-döntések | a `release.json`: `min_upgrade_from` (a legrégebbi verzió, amelyről közvetlenül lehet frissíteni; a közbenső kiadás nem ugorható át), `requires_maintenance` és `maintenance_reason` |
 

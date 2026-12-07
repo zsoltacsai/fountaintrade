@@ -1,5 +1,7 @@
 # Invoicing – változásnapló
 
+> **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Invoicing/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Invoicing`.
+
 ## 2.0.0 (fejlesztés alatt)
 
 - A privát számlázó-API PDF-végpontja (`GET /invoices/{id}/pdf`) sikeres letöltéskor `privacy.access.exported` bejegyzést ír (`purpose = private_api`, a kliens bérlője, aktor nélkül).
