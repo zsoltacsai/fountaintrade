@@ -4,6 +4,8 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerüljön felülre.
 
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/modules/Reports/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](../../handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --module Reports`.
+
 ### 2026-12-01, Day 3–7 QA-javítás (CSV formula injection és pénznem-átadás)
 - Készült: `ReportController::sanitizeCsvCell()` minden CSV-cellára (CWE-1236) és a `$currency` átadása a `salesCsv()`/`purchasesCsv()`/`major()` láncnak; `ReportExportTest` regressziós teszt (`=cmd()`, `+1+1`, `@SUM(...)`, `\t-1+1`).
 - Kipróbálva: teljes tesztkészlet (1226 teszt / 6184 assertion), `ReportExportTest` (8/26), Pint, PHPStan + phpat, `ft:i18n:check`.

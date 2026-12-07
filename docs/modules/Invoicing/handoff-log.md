@@ -2,6 +2,8 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Invoicing/AGENTS.md`](../../../modules/Invoicing/AGENTS.md). A részletek: [`details.md`](details.md).
 
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/modules/Invoicing/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](../../handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --module Invoicing`.
+
 ### 2026-12-07, Claude, Hozzáférési napló a számlalistán és a PDF-en (7a. S5)
 - Lásd: [`docs/handoff-log.md`](../../handoff-log.md) (7a. S5), [`docs/audit.md`](../../audit.md). Kipróbálva: a modul tesztjei. Nincs kipróbálva: teljes PHPStan/phpat helyben.
 

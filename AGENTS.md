@@ -20,7 +20,7 @@ Ezt a fájlt a Claude és a Codex is olvassa, és mindkettő frissíti. A `CLAUD
 - Tiszta kód. **Új kódba nem kerül magyarázó megjegyzés.** (A PHPDoc típusjelölés, pl. `@param array<string, string>`, nem magyarázó megjegyzés, használható.)
 - Minden saját PHP fájl `declare(strict_types=1)`-gyel kezdődik; a Pint `declare_strict_types` szabálya ezt kikényszeríti az `app/`, `modules/`, `tests/`, `database/`, `routes/` alatt.
 - Git: kis, logikus commitok, conventional commit üzenettel (`feat:`, `fix:`, `chore:`, `build:`, `docs:`, `test:`, `style:`, `refactor:`). A commit üzenetekben **nincs AI-hivatkozás és nincs `Co-Authored-By` sor**.
-- Minden munkamenet elején olvasd el ezt a fájlt, a [`docs/handoff-log.md`](docs/handoff-log.md) utolsó bejegyzéseit és az érintett modul `AGENTS.md`-jét és `docs/modules/<Modul>/details.md` fájlját. A munkamenet végén írj új bejegyzést (oda és a modul `handoff-log.md` naplójába is, ha modult érintett).
+- Minden munkamenet elején olvasd el ezt a fájlt, a [`docs/handoff/`](docs/handoff/README.md) utolsó bejegyzéseit és az érintett modul `AGENTS.md`-jét és `docs/modules/<Modul>/details.md` fájlját. A munkamenet végén írj új bejegyzés-fájlt („Átadási napló”).
 - Kódmódosítás előtt nézd meg, hogy a kért dolog nincs-e már megcsinálva (napló, `CHANGELOG.md`, `README.md`). Ne írj felül olyan javítást, ami a naplóban szerepel.
 - **Ami nincs kipróbálva, arról nem állítjuk, hogy működik.** A jelentésben és a naplóban külön szerepeljen, mi lett ténylegesen lefuttatva.
 - Definition of done (PR, modul, kiadás) és az elfogadási feltételek formája: [`docs/definition-of-done.md`](docs/definition-of-done.md); a PR-sablon ennek ellenőrzőlistája.
@@ -77,7 +77,7 @@ modules/<Modul>/      egy modul = egy Composer path-csomag (fountaintrade/module
 .ai/skills/ft-*/      a projekt saját skilljei (SKILL.md), ez a forrás
 .ai/roles/            szerepkör-ellenőrzőlisták
 .ai/guidelines/       saját Boost-irányelvek (a generált Boost-blokkba kerülnek)
-docs/                 a terv, az átadási napló (handoff-log.md), üzemeltetési leírások
+docs/                 a terv, az átadási napló (handoff/, archív handoff-log.md), üzemeltetési leírások
 loadtest/             terheléses teszt (0.9): eldobható séma, generátor, mérő végpontok, k6 (docs/load-test.md)
 ops/                  ci-runner; deploy: ft-deploy kék-zöld telepítő (docs/deploy.md); release: ft-release és release.yml (docs/release-process.md); backup: ft-backup (docs/backup.md); deploy-sim: e2e
 scripts/              worktree-setup.sh, worktree-wait.sh, worktree-teardown.sh (és .ps1 hívók)
@@ -137,9 +137,7 @@ A modulok csomagja, verziója, állapota és felelőse a [`docs/module-overview.
 
 ## Átadási napló
 
-- A napló a [`docs/handoff-log.md`](docs/handoff-log.md) fájlban van (a teljes rendszert érintő munka); a modulmunka a `docs/modules/<Modul>/handoff-log.md` naplójába is.
-- **Újabb bejegyzés felülre.** Formátum: dátum, ki (Claude vagy Codex), mi készült, mi van kipróbálva, mi nincs kipróbálva, mi a következő lépés (minta: `ft-handoff`).
-- Munkamenet elején olvasd el a napló utolsó bejegyzéseit; a munkamenet végén ott írj új bejegyzést.
+- **Új bejegyzés PR-onként külön fájlba, a közös naplót nem szerkeszted:** `docs/handoff/entries/<dátum>-<téma>.md`, modulmunkánál `docs/modules/<Modul>/handoff/<dátum>-<téma>.md` és `modules/<Modul>/changelog.d/<téma>.md`. A `docs/handoff-log.md`, a modulnaplók és a `CHANGELOG.md` változatlan archívum (a CI ellenőrzi). Formátum, összefésült nézet, migráció: [`docs/handoff/README.md`](docs/handoff/README.md).
 - A napló nem kerül vissza ebbe a fájlba: a Codex az `AGENTS.md`-ből csak a `project_doc_max_bytes` határig olvas (alapból 32 KiB, a lánc összesen), ezért ez a fájl a Boost-blokkal együtt maradjon e határ alatt.
 
 ## Laravel Boost irányelvei (generált)

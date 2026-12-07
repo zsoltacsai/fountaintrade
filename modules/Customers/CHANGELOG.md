@@ -1,5 +1,7 @@
 # Customers – változásnapló
 
+> **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Customers/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Customers`.
+
 ## 2.0.0 (fejlesztés alatt)
 
 - A vevőlista (`customers.index`) és a `CustomerDirectory` (`find`, `search`) a Core `PersonalDataAccessLog` szerződésén át `privacy.access.*` bejegyzést ír az audit naplóba (cél, rekordszám, adatkörök; érték nélkül).

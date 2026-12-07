@@ -1,5 +1,7 @@
 # Reports – változásnapló
 
+> **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Reports/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Reports`.
+
 ## 2.0.0 (fejlesztés alatt)
 
 - Új Reports modul (`fountaintrade/module-reports` 2.0.0): csak olvasható időszakos eladási, beszerzési, piszkozat-számla- és készletriport.

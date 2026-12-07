@@ -1,5 +1,7 @@
 # Inventory – változásnapló
 
+> **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Inventory/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Inventory`.
+
 ## 2.0.0 (fejlesztés alatt)
 
 - Készlet-kiegészítés (`feat/catalog-inventory-completion`): alacsony készlet küszöbök (`inventory_stock_thresholds`, `LowStockMonitor`, `LowStockReached` esemény a küszöb átlépésekor, napi átlag-kiadás alapú készletnapok), telephelyek közötti átvezetés (`inventory_stock_transfers`, `StockTransfers`, azonnali, atomi, `TransferOut`/`TransferIn` mozgások) és leltár (`inventory_stock_takes`, `StockTakes`; a különbség a számolás pillanatában várt készlethez képest keletkezik, a lezáráskor `Adjustment` mozgásként).
