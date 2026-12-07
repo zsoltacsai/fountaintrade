@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\PrivateApi\Http\Controllers;
 
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessKind;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiMode;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiScope;
@@ -27,6 +30,7 @@ final readonly class PrivateApiController
         private InvoiceInputValidator $validator,
         private InvoiceProviderSettingsDirectory $providerSettings,
         private ConfigRepository $config,
+        private PersonalDataAccessLog $accessLog,
     ) {}
 
     public function self(Request $request): JsonResponse
@@ -95,6 +99,16 @@ final readonly class PrivateApiController
         }
 
         $request->attributes->set(PrivateApiResponder::INVOICE_ID, (int) $invoice);
+
+        $this->accessLog->record(new PersonalDataAccess(
+            kind: PersonalDataAccessKind::Exported,
+            subjectType: 'invoicing_invoice',
+            subjectId: (int) $invoice,
+            count: 1,
+            purpose: 'private_api',
+            fields: ['identity', 'address', 'tax_id'],
+            tenantId: $principal->tenantId,
+        ));
 
         return new Response($result, 200, [
             'Content-Type' => 'application/pdf',

@@ -11,6 +11,9 @@ use App\Models\User;
 use App\Modules\ModuleManager;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessKind;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Tenancy\TenantStatus;
 use FountainTrade\Core\Contracts\Tenancy\TenantSummary;
@@ -27,6 +30,7 @@ final readonly class TenantController
         private TenantDirectory $directory,
         private Entitlements $entitlements,
         private PlanRepository $plans,
+        private PersonalDataAccessLog $accessLog,
     ) {}
 
     public function index(Request $request): Response
@@ -54,6 +58,16 @@ final readonly class TenantController
     public function show(string $tenant): Response
     {
         $detail = $this->directory->find((int) $tenant) ?? throw new NotFoundHttpException;
+
+        $this->accessLog->record(new PersonalDataAccess(
+            kind: PersonalDataAccessKind::Viewed,
+            subjectType: 'core_tenant_profile',
+            subjectId: $detail->summary->id,
+            count: 1,
+            purpose: 'platform_administration',
+            fields: ['identity', 'contact'],
+            tenantId: $detail->summary->id,
+        ));
 
         return Inertia::render('admin/tenants/Show', [
             'tenant' => [

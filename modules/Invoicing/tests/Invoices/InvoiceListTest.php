@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 final class InvoiceListTest extends TestCase
@@ -149,5 +150,21 @@ final class InvoiceListTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'invoices')
             ->assertJsonPath('invoices.0.buyer_name', 'Shared 01');
+    }
+
+    public function test_listing_the_invoices_records_an_access_entry_without_buyer_values(): void
+    {
+        [$tenantId, $manager] = $this->managerWithDrafts(2, 'Secretive');
+
+        $this->actingAs($manager)->getJson(route('invoicing.index', ['search' => 'Secretive']))->assertOk();
+
+        $row = DB::table('core_audit_logs')->where('action', 'privacy.access.listed')->where('subject_type', 'invoicing_invoice')->latest('id')->first();
+
+        $this->assertNotNull($row);
+        $this->assertSame($tenantId, (int) $row->tenant_id);
+        $this->assertSame($manager->id, (int) $row->actor_id);
+        $this->assertStringContainsString('invoice_management', (string) $row->context);
+        $this->assertStringContainsString('"count":2', (string) $row->context);
+        $this->assertStringNotContainsString('Secretive', (string) $row->context);
     }
 }
