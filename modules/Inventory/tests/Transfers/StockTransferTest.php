@@ -180,4 +180,26 @@ final class StockTransferTest extends TestCase
         $this->actingAs($manager)->get(route('inventory.stock.index'))
             ->assertInertia(fn (Assert $page): Assert => $page->has('reasons', 3));
     }
+
+    public function test_a_note_at_the_limit_is_kept_on_the_transfer_and_truncated_on_the_movements(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $from = $this->createLocation($tenantId);
+        $to = $this->createLocation($tenantId);
+        [$coffee] = $this->createProduct($tenantId, 'COF-1');
+        $this->createStockLevel($tenantId, $from->id, $coffee, '5.000');
+        $this->actAsTenant($tenantId);
+        $note = str_repeat('é', 500);
+
+        $this->actingAs($manager)->postJson(route('inventory.transfers.store'), [
+            'from_location_id' => $from->id,
+            'to_location_id' => $to->id,
+            'note' => $note,
+            'lines' => [['product_sku' => 'COF-1', 'quantity' => '1']],
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('inventory_stock_transfers', ['tenant_id' => $tenantId, 'note' => $note]);
+        $this->assertSame(2, DB::table('inventory_stock_movements')->whereIn('reason', ['transfer_out', 'transfer_in'])->where('note', 'like', 'Transfer #%')->count());
+        $this->assertSame(0, DB::table('inventory_stock_movements')->whereRaw('CHAR_LENGTH(note) > 500')->count());
+    }
 }

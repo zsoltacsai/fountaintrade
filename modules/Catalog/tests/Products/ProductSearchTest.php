@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace FountainTrade\Catalog\Tests\Products;
 
 use FountainTrade\Catalog\Contracts\ProductCatalog;
+use FountainTrade\Catalog\Contracts\ProductType;
 use FountainTrade\Catalog\Models\ProductBarcode;
+use FountainTrade\Catalog\Models\ProductBrand;
 use FountainTrade\Catalog\Tests\Concerns\InteractsWithCatalogTenants;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -106,5 +108,22 @@ final class ProductSearchTest extends TestCase
         $this->assertSame(['M-1', 'M-2'], array_map(static fn ($data): string => $data->sku, $catalog->search('mug')));
         $this->assertCount(1, $catalog->search('mug', 1));
         $this->assertSame([], $catalog->search('   '));
+    }
+
+    public function test_the_list_filters_by_brand_and_type(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $brand = ProductBrand::forTenant($tenantId, static fn (): ProductBrand => ProductBrand::query()->create(['name' => 'Acme']));
+        $this->createProduct($tenantId, ['sku' => 'A', 'name' => 'A', 'brand_id' => $brand->id]);
+        $this->createProduct($tenantId, ['sku' => 'B', 'name' => 'B', 'brand_id' => $brand->id, 'type' => ProductType::RawMaterial]);
+        $this->createProduct($tenantId, ['sku' => 'C', 'name' => 'C']);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)->get(route('catalog.products.index', ['brand_id' => $brand->id]))
+            ->assertInertia(fn (Assert $page): Assert => $page->has('products', 2)->where('filters.brand_id', $brand->id));
+        $this->actingAs($manager)->get(route('catalog.products.index', ['brand_id' => $brand->id, 'type' => 'raw_material']))
+            ->assertInertia(fn (Assert $page): Assert => $page->has('products', 1)->where('products.0.sku', 'B')->where('filters.type', 'raw_material'));
+        $this->actingAs($manager)->get(route('catalog.products.index', ['type' => 'bogus']))
+            ->assertInertia(fn (Assert $page): Assert => $page->has('products', 3)->where('filters.type', null));
     }
 }

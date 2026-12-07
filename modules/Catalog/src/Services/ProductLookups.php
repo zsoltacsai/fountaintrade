@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 final class ProductLookups
 {
@@ -56,7 +57,17 @@ final class ProductLookups
             return $existing;
         }
 
-        $created = $model::query()->create(['name' => $name]);
+        try {
+            $created = $model::query()->create(['name' => $name]);
+        } catch (UniqueConstraintViolationException $exception) {
+            $concurrent = $this->existingId($model, $name, true);
+
+            if ($concurrent === null) {
+                throw $exception;
+            }
+
+            return $concurrent;
+        }
 
         $this->audit->record(new AuditEntry(
             action: $action,
@@ -74,9 +85,10 @@ final class ProductLookups
     /**
      * @param  class-string<Model>  $model
      */
-    private function existingId(string $model, string $name): ?int
+    private function existingId(string $model, string $name, bool $latest = false): ?int
     {
-        $id = $model::query()->where('name', $name)->value('id');
+        $query = $model::query()->where('name', $name);
+        $id = ($latest ? $query->lockForUpdate() : $query)->value('id');
 
         return $id === null ? null : (int) $id;
     }

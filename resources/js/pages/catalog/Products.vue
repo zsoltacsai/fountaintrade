@@ -72,6 +72,8 @@ type ProductPagination = {
 type ProductFilters = {
     q: string;
     category_id: number | null;
+    brand_id: number | null;
+    type: string | null;
     active: boolean | null;
 };
 
@@ -94,6 +96,8 @@ const editingId = ref<number | null>(null);
 
 const searchTerm = ref(props.filters.q);
 const categoryFilter = ref<number | null>(props.filters.category_id);
+const brandFilter = ref<number | null>(props.filters.brand_id);
+const typeFilter = ref<string>(props.filters.type ?? '');
 const activeFilter = ref<string>(
     props.filters.active === null ? '' : props.filters.active ? '1' : '0',
 );
@@ -104,6 +108,8 @@ const applyFilters = (page = 1): void => {
         {
             q: searchTerm.value || undefined,
             category_id: categoryFilter.value ?? undefined,
+            brand_id: brandFilter.value ?? undefined,
+            type: typeFilter.value || undefined,
             active: activeFilter.value || undefined,
             page: page > 1 ? page : undefined,
         },
@@ -757,6 +763,50 @@ const removeProduct = (product: ProductItem): void => {
                         :value="category.id"
                     >
                         {{ category.name }}
+                    </option>
+                </select>
+            </div>
+            <div class="grid gap-1">
+                <Label for="product-filter-brand">{{
+                    t('catalog::products.brands.field')
+                }}</Label>
+                <select
+                    id="product-filter-brand"
+                    v-model="brandFilter"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    @change="applyFilters()"
+                >
+                    <option :value="null">
+                        {{ t('catalog::products.filters.all') }}
+                    </option>
+                    <option
+                        v-for="brand in brands"
+                        :key="brand.id"
+                        :value="brand.id"
+                    >
+                        {{ brand.name }}
+                    </option>
+                </select>
+            </div>
+            <div class="grid gap-1">
+                <Label for="product-filter-type">{{
+                    t('catalog::products.form.type')
+                }}</Label>
+                <select
+                    id="product-filter-type"
+                    v-model="typeFilter"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    @change="applyFilters()"
+                >
+                    <option value="">
+                        {{ t('catalog::products.filters.all') }}
+                    </option>
+                    <option
+                        v-for="type in types"
+                        :key="type.value"
+                        :value="type.value"
+                    >
+                        {{ type.label }}
                     </option>
                 </select>
             </div>

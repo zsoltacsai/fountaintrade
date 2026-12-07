@@ -78,7 +78,7 @@ final readonly class EloquentStockTransfers implements StockTransfers
                 'actor_id' => $input->actorId,
             ]);
 
-            $note = trim('Transfer #'.$transfer->id.($input->note === null ? '' : ': '.$input->note));
+            $note = mb_substr(trim('Transfer #'.$transfer->id.($input->note === null ? '' : ': '.$input->note)), 0, 500);
             $stored = [];
 
             foreach ($lines as $line) {

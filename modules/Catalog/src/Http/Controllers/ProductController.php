@@ -44,6 +44,14 @@ final readonly class ProductController
             $query->matching($filters['q']);
         }
 
+        if ($filters['brand_id'] !== null) {
+            $query->where('brand_id', $filters['brand_id']);
+        }
+
+        if ($filters['type'] !== null) {
+            $query->where('type', $filters['type']);
+        }
+
         if ($filters['category_id'] !== null) {
             $query->where('category_id', $filters['category_id']);
         }
@@ -140,17 +148,21 @@ final readonly class ProductController
     }
 
     /**
-     * @return array{q: string, category_id: int|null, active: bool|null}
+     * @return array{q: string, category_id: int|null, brand_id: int|null, type: string|null, active: bool|null}
      */
     private function filters(Request $request): array
     {
         $term = $request->query('q');
         $category = $request->integer('category_id');
+        $brand = $request->integer('brand_id');
+        $type = ProductType::tryFrom((string) $request->query('type'));
         $active = $request->query('active');
 
         return [
             'q' => is_string($term) ? mb_substr(trim($term), 0, 120) : '',
             'category_id' => $category > 0 ? $category : null,
+            'brand_id' => $brand > 0 ? $brand : null,
+            'type' => $type?->value,
             'active' => match ($active) {
                 '1', 'true' => true,
                 '0', 'false' => false,

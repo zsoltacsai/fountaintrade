@@ -19,6 +19,7 @@ use FountainTrade\Core\Contracts\Import\ImportMode;
 use FountainTrade\Core\Contracts\Import\ImportOutcome;
 use FountainTrade\Core\Contracts\Import\ImportRecord;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -177,5 +178,29 @@ final class ProductBrandTest extends TestCase
         $again = $target->apply(new ImportRecord(3, ['sku' => 'CM-2', 'name' => 'Second', 'brand' => 'fresh brand']), new ImportContext(5, null, ImportMode::Apply, ['create_missing' => 'on']));
         $this->assertSame(ImportOutcome::Created, $again->outcome);
         $this->assertSame(1, ProductBrand::query()->count());
+    }
+
+    public function test_a_concurrent_creation_of_the_same_lookup_resolves_to_the_existing_row(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, 'start', actor: 'test');
+        $this->actAsTenant($tenantId);
+        $raced = false;
+        ProductBrand::creating(function (ProductBrand $brand) use (&$raced, $tenantId): void {
+            if ($raced) {
+                return;
+            }
+
+            $raced = true;
+            DB::table('catalog_brands')->insert(['tenant_id' => $tenantId, 'name' => $brand->name, 'created_at' => now(), 'updated_at' => now()]);
+        });
+        $target = $this->app->make(ProductImportTarget::class);
+
+        $result = $target->apply(new ImportRecord(2, ['sku' => 'RC-1', 'name' => 'Raced', 'brand' => 'Raced Brand']), new ImportContext(6, null, ImportMode::Apply, ['create_missing' => 'on']));
+
+        $this->assertTrue($raced);
+        $this->assertSame(ImportOutcome::Created, $result->outcome);
+        $this->assertSame(1, ProductBrand::query()->count());
+        $this->assertSame(ProductBrand::query()->value('id'), Product::query()->where('sku', 'RC-1')->value('brand_id'));
     }
 }

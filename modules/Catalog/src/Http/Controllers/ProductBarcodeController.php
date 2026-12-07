@@ -13,6 +13,7 @@ use FountainTrade\Catalog\Services\ProductWriter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -25,15 +26,19 @@ final readonly class ProductBarcodeController
     {
         Gate::authorize('catalog.products.manage');
 
-        $product->load('barcodes');
-
-        if ($product->primaryBarcode() !== null) {
-            throw ValidationException::withMessages(['barcode' => __('catalog::products.barcode_generation.already_has_barcode')]);
-        }
-
         try {
-            $barcode = $this->generator->next();
-            $this->writer->assignBarcode($product, $barcode, $request->user() instanceof User ? $request->user()->id : null);
+            $barcode = DB::connection()->transaction(function () use ($product, $request): string {
+                $locked = Product::query()->whereKey($product->getKey())->lockForUpdate()->firstOrFail()->load('barcodes');
+
+                if ($locked->primaryBarcode() !== null) {
+                    throw ValidationException::withMessages(['barcode' => __('catalog::products.barcode_generation.already_has_barcode')]);
+                }
+
+                $generated = $this->generator->next();
+                $this->writer->assignBarcode($locked, $generated, $request->user() instanceof User ? $request->user()->id : null);
+
+                return $generated;
+            });
         } catch (InternalBarcodeExhausted|ProductBarcodeConflict) {
             throw ValidationException::withMessages(['barcode' => __('catalog::products.barcode_generation.failed')]);
         }
