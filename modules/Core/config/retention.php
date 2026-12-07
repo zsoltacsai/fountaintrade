@@ -19,6 +19,16 @@ return [
             'enforced_by' => 'ft:audit:prune',
         ],
         [
+            'id' => 'core.audit_access_logs',
+            'module' => 'Core',
+            'data' => 'Audit entries of personal data accesses (privacy.access.*)',
+            'period' => ['kind' => 'days', 'config' => 'core_audit.access_retention_days', 'default' => 730],
+            'basis' => 'legitimate_interest',
+            'action' => 'delete',
+            'enforced_by' => 'ft:audit:prune',
+            'note' => 'A separate window from the other audit entries.',
+        ],
+        [
             'id' => 'core.consent_logs',
             'module' => 'Core',
             'data' => 'Cookie and consent decisions (visitor identifier, IP hash, user agent)',
