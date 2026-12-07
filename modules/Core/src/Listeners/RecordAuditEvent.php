@@ -11,6 +11,7 @@ use FountainTrade\Core\Events\FeatureFlagChanged;
 use FountainTrade\Core\Events\PlanChanged;
 use FountainTrade\Core\Events\RoleAssigned;
 use FountainTrade\Core\Events\RoleRevoked;
+use FountainTrade\Core\Events\TenantAccessModeChanged;
 use FountainTrade\Core\Events\TenantCreated;
 use FountainTrade\Core\Events\TenantEntitlementOverridden;
 use FountainTrade\Core\Events\TenantInvitationAccepted;
@@ -163,6 +164,16 @@ final readonly class RecordAuditEvent
                 actorType: $event->actor === null ? null : 'system',
                 subjectType: 'entitlement_override',
                 subjectId: $event->type.'.'.$event->key,
+                context: $event->toAuditContext(),
+                occurredAt: $event->occurredAt,
+            ),
+            $event instanceof TenantAccessModeChanged => new AuditEntry(
+                action: 'tenant.access_mode.changed',
+                tenantId: $event->tenantId,
+                actorId: $event->actorId,
+                actorType: $event->actorId === null ? 'system' : null,
+                subjectType: 'tenant',
+                subjectId: $event->tenantId,
                 context: $event->toAuditContext(),
                 occurredAt: $event->occurredAt,
             ),

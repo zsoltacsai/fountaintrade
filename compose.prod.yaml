@@ -1,6 +1,7 @@
 x-app-environment: &app-environment
     APP_NAME: Vendolum
     PLATFORM_ADMINS: "${PLATFORM_ADMINS:-}"
+    BILLING_IDENTITY_KEY: "${BILLING_IDENTITY_KEY:-}"
     APP_ENV: production
     APP_DEBUG: "false"
     APP_KEY: "${APP_KEY:?APP_KEY is required}"

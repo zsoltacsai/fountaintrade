@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\Billing\Tests\Http;
 
+use FountainTrade\Billing\Contracts\BillingMode;
+use FountainTrade\Billing\Contracts\SubscriptionStatus;
 use FountainTrade\Billing\Tests\Concerns\InteractsWithBilling;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -71,5 +73,43 @@ final class SubscriptionOverviewTest extends TestCase
         $this->actingAs($ownerA)
             ->get('/app/billing?tenant_id='.$tenantB.'&tenant='.$tenantB)
             ->assertInertia(fn (Assert $page): Assert => $page->where('subscription', null));
+    }
+
+    public function test_the_page_carries_the_trial_grace_and_read_only_dates(): void
+    {
+        $this->enableBilling();
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $this->createSubscription($tenantId, SubscriptionStatus::PastDue, BillingMode::Paid, 'start')
+            ->forceFill([
+                'trial_ends_at' => '2026-12-20 10:00:00',
+                'grace_ends_at' => '2026-12-27 10:00:00',
+                'read_only_since' => '2026-12-28 10:00:00',
+            ])->save();
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($owner)
+            ->get('/app/billing')
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('subscription.status', 'past_due')
+                ->where('subscription.billing_mode', 'paid')
+                ->has('subscription.trial_ends_at')
+                ->has('subscription.grace_ends_at')
+                ->has('subscription.read_only_since')
+                ->where('subscription.grace_ends_at', fn (string $value): bool => str_starts_with($value, '2026-12-27')));
+    }
+
+    public function test_the_dates_are_null_when_the_subscription_has_none(): void
+    {
+        $this->enableBilling();
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $this->administration()->grantComped($tenantId, 'friend', null, 1, 'Pilot');
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($owner)
+            ->get('/app/billing')
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('subscription.trial_ends_at', null)
+                ->where('subscription.grace_ends_at', null)
+                ->where('subscription.read_only_since', null));
     }
 }

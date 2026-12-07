@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace FountainTrade\Billing\Tests\Http;
 
 use App\Models\User;
+use FountainTrade\Billing\Contracts\SubscriptionAdministration;
 use FountainTrade\Billing\Tests\Concerns\InteractsWithBilling;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
+use FountainTrade\Core\Contracts\Entitlements\PlanNotFound;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -181,5 +184,20 @@ final class AdminSubscriptionPagesTest extends TestCase
             ->assertSessionHasErrors('subscription');
 
         $this->assertSame(0, DB::table('billing_subscriptions')->count());
+    }
+
+    public function test_a_plan_that_disappears_between_validation_and_the_grant_comes_back_as_a_plan_error(): void
+    {
+        $tenantId = $this->createTenant();
+
+        $this->mock(SubscriptionAdministration::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('grantComped')->once()->andThrow(PlanNotFound::slug('friend'));
+        });
+
+        $this->actingAs($this->admin)
+            ->from('/admin/billing/tenants/'.$tenantId)
+            ->post('/admin/billing/tenants/'.$tenantId.'/comped', ['plan' => 'friend', 'reason' => 'Pilot partner'])
+            ->assertRedirect('/admin/billing/tenants/'.$tenantId)
+            ->assertSessionHasErrors('plan');
     }
 }

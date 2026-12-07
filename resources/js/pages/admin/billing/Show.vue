@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import { useBillingLabels } from '@/composables/useBillingLabels';
 import { useI18n } from '@/composables/useI18n';
 
 type SubscriptionRow = {
@@ -10,6 +11,9 @@ type SubscriptionRow = {
     plan: string;
     comped_until: string | null;
     canceled_at: string | null;
+    trial_ends_at: string | null;
+    grace_ends_at: string | null;
+    read_only_since: string | null;
 };
 
 type EventRow = {
@@ -42,8 +46,10 @@ const props = defineProps<{
     } | null;
     events: EventRow[];
     plans: { slug: string; name: string; is_public: boolean }[];
+    enforcement: boolean;
 }>();
 
+const { statusLabel, modeLabel, eventLabel } = useBillingLabels();
 const { t, formatDate, formatDateTime } = useI18n();
 
 const grantForm = useForm({
@@ -55,12 +61,16 @@ const grantForm = useForm({
     reason: '',
 });
 const cancelForm = useForm({ reason: '' });
+const suspendForm = useForm({ reason: '' });
+const reactivateForm = useForm({ reason: '' });
 
 const subscriptionError = computed(() => {
-    const errors = { ...grantForm.errors, ...cancelForm.errors } as Record<
-        string,
-        string | undefined
-    >;
+    const errors = {
+        ...grantForm.errors,
+        ...cancelForm.errors,
+        ...suspendForm.errors,
+        ...reactivateForm.errors,
+    } as Record<string, string | undefined>;
 
     return errors.subscription ?? errors.plan ?? null;
 });
@@ -78,6 +88,31 @@ function cancel(): void {
         onSuccess: () => cancelForm.reset('reason'),
     });
 }
+
+function suspend(): void {
+    suspendForm.post(`/admin/billing/tenants/${props.tenant.id}/suspend`, {
+        preserveScroll: true,
+        onSuccess: () => suspendForm.reset('reason'),
+    });
+}
+
+function reactivate(): void {
+    reactivateForm.post(
+        `/admin/billing/tenants/${props.tenant.id}/reactivate`,
+        {
+            preserveScroll: true,
+            onSuccess: () => reactivateForm.reset('reason'),
+        },
+    );
+}
+
+const cancelable = computed(
+    () =>
+        props.subscription !== null &&
+        ['active', 'trialing', 'past_due', 'suspended'].includes(
+            props.subscription.status,
+        ),
+);
 </script>
 
 <template>
@@ -123,18 +158,14 @@ function cancel(): void {
                             {{ t('billing::billing.overview.status') }}
                         </dt>
                         <dd>
-                            {{
-                                subscription.status === 'active'
-                                    ? t('billing::billing.status.active')
-                                    : t('billing::billing.status.canceled')
-                            }}
+                            {{ statusLabel(subscription.status) }}
                         </dd>
                     </div>
                     <div>
                         <dt class="text-muted-foreground">
                             {{ t('billing::billing.overview.mode') }}
                         </dt>
-                        <dd>{{ t('billing::billing.mode.comped') }}</dd>
+                        <dd>{{ modeLabel(subscription.billing_mode) }}</dd>
                     </div>
                     <div>
                         <dt class="text-muted-foreground">
@@ -153,6 +184,24 @@ function cancel(): void {
                                     : '—'
                             }}
                         </dd>
+                    </div>
+                    <div v-if="subscription.trial_ends_at">
+                        <dt class="text-muted-foreground">
+                            {{ t('billing::billing.overview.trial_ends_at') }}
+                        </dt>
+                        <dd>{{ formatDate(subscription.trial_ends_at) }}</dd>
+                    </div>
+                    <div v-if="subscription.grace_ends_at">
+                        <dt class="text-muted-foreground">
+                            {{ t('billing::billing.overview.grace_ends_at') }}
+                        </dt>
+                        <dd>{{ formatDate(subscription.grace_ends_at) }}</dd>
+                    </div>
+                    <div v-if="subscription.read_only_since">
+                        <dt class="text-muted-foreground">
+                            {{ t('billing::billing.overview.read_only_since') }}
+                        </dt>
+                        <dd>{{ formatDate(subscription.read_only_since) }}</dd>
                     </div>
                 </dl>
                 <p v-else class="mt-3 text-sm text-muted-foreground">
@@ -297,13 +346,99 @@ function cancel(): void {
                         <button
                             type="submit"
                             class="h-10 rounded-lg border px-4 text-sm font-medium disabled:opacity-50"
-                            :disabled="
-                                cancelForm.processing ||
-                                subscription === null ||
-                                subscription.status !== 'active'
-                            "
+                            :disabled="cancelForm.processing || !cancelable"
                         >
                             {{ t('billing::billing.admin.cancel.submit') }}
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <section v-if="enforcement" class="rounded-xl border p-4">
+                <h2 class="text-sm font-semibold">
+                    {{ t('billing::billing.admin.suspend.title') }}
+                </h2>
+                <p class="mt-2 text-sm text-muted-foreground">
+                    {{ t('billing::billing.admin.suspend.description') }}
+                </p>
+                <form
+                    class="mt-3 flex flex-col gap-3"
+                    @submit.prevent="suspend"
+                >
+                    <label class="flex flex-col gap-1 text-sm">
+                        <span class="text-muted-foreground">
+                            {{ t('billing::billing.admin.reason') }}
+                        </span>
+                        <textarea
+                            v-model="suspendForm.reason"
+                            rows="2"
+                            maxlength="500"
+                            class="rounded-lg border px-3 py-2"
+                        />
+                        <span
+                            v-if="suspendForm.errors.reason"
+                            class="text-sm text-red-600"
+                        >
+                            {{ suspendForm.errors.reason }}
+                        </span>
+                    </label>
+                    <div>
+                        <button
+                            type="submit"
+                            class="h-10 rounded-lg border px-4 text-sm font-medium disabled:opacity-50"
+                            :disabled="
+                                suspendForm.processing ||
+                                subscription === null ||
+                                !['active', 'trialing', 'past_due'].includes(
+                                    subscription.status,
+                                )
+                            "
+                        >
+                            {{ t('billing::billing.admin.suspend.submit') }}
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <section v-if="enforcement" class="rounded-xl border p-4">
+                <h2 class="text-sm font-semibold">
+                    {{ t('billing::billing.admin.reactivate.title') }}
+                </h2>
+                <p class="mt-2 text-sm text-muted-foreground">
+                    {{ t('billing::billing.admin.reactivate.description') }}
+                </p>
+                <form
+                    class="mt-3 flex flex-col gap-3"
+                    @submit.prevent="reactivate"
+                >
+                    <label class="flex flex-col gap-1 text-sm">
+                        <span class="text-muted-foreground">
+                            {{ t('billing::billing.admin.reason') }}
+                        </span>
+                        <textarea
+                            v-model="reactivateForm.reason"
+                            rows="2"
+                            maxlength="500"
+                            class="rounded-lg border px-3 py-2"
+                        />
+                        <span
+                            v-if="reactivateForm.errors.reason"
+                            class="text-sm text-red-600"
+                        >
+                            {{ reactivateForm.errors.reason }}
+                        </span>
+                    </label>
+                    <div>
+                        <button
+                            type="submit"
+                            class="h-10 rounded-lg border px-4 text-sm font-medium disabled:opacity-50"
+                            :disabled="
+                                reactivateForm.processing ||
+                                subscription === null ||
+                                subscription.status !== 'suspended'
+                            "
+                        >
+                            {{ t('billing::billing.admin.reactivate.submit') }}
                         </button>
                     </div>
                 </form>
@@ -320,15 +455,7 @@ function cancel(): void {
                         class="rounded-lg border p-3"
                     >
                         <p class="font-medium">
-                            {{
-                                event.event === 'subscription_granted'
-                                    ? t(
-                                          'billing::billing.admin.timeline.granted',
-                                      )
-                                    : t(
-                                          'billing::billing.admin.timeline.canceled',
-                                      )
-                            }}
+                            {{ eventLabel(event.event) }}
                             <span
                                 class="font-mono text-xs text-muted-foreground"
                             >

@@ -15,10 +15,33 @@ final class SubscriptionStateMachine
     private const array TRANSITIONS = [
         'none' => [
             'granted' => SubscriptionStatus::Active,
+            'trial_started' => SubscriptionStatus::Trialing,
+        ],
+        'trialing' => [
+            'granted' => SubscriptionStatus::Active,
+            'canceled' => SubscriptionStatus::Canceled,
+            'trial_expired' => SubscriptionStatus::Suspended,
+            'suspended' => SubscriptionStatus::Suspended,
         ],
         'active' => [
             'granted' => SubscriptionStatus::Active,
             'canceled' => SubscriptionStatus::Canceled,
+            'payment_failed' => SubscriptionStatus::PastDue,
+            'comped_expired' => SubscriptionStatus::Suspended,
+            'suspended' => SubscriptionStatus::Suspended,
+        ],
+        'past_due' => [
+            'granted' => SubscriptionStatus::Active,
+            'canceled' => SubscriptionStatus::Canceled,
+            'payment_succeeded' => SubscriptionStatus::Active,
+            'grace_expired' => SubscriptionStatus::Suspended,
+            'suspended' => SubscriptionStatus::Suspended,
+        ],
+        'suspended' => [
+            'granted' => SubscriptionStatus::Active,
+            'canceled' => SubscriptionStatus::Canceled,
+            'payment_succeeded' => SubscriptionStatus::Active,
+            'reactivated' => SubscriptionStatus::Active,
         ],
         'canceled' => [
             'granted' => SubscriptionStatus::Active,

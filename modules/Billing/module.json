@@ -10,12 +10,28 @@
         "billing.subscription.view": {
             "description": "View the workspace's own subscription.",
             "roles": ["manager"]
+        },
+        "billing.subscription.manage": {
+            "description": "Redeem codes and manage the workspace subscription.",
+            "roles": []
         }
     },
     "plans": [],
     "features": {
         "billing.subscriptions": {
             "description": "Subscription management: platform admin pages and the workspace's own subscription page.",
+            "since": "2.0.0"
+        },
+        "billing.coupons": {
+            "description": "Coupon and Friend code redemption, and the platform admin coupon pages.",
+            "since": "2.0.0"
+        },
+        "billing.trial": {
+            "description": "A 14-day Business trial for every new workspace, once per tax number and email.",
+            "since": "2.0.0"
+        },
+        "billing.enforcement": {
+            "description": "Read-only access mode for suspended and canceled workspaces and the platform admin suspend and reactivate actions.",
             "since": "2.0.0"
         }
     },

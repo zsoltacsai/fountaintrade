@@ -40,6 +40,7 @@ Forrás: a terv 26. pontja (production-first, kompenzáló intézkedések), a De
 | Opcionális, de a pilothoz döntendő | Megjegyzés |
 |---|---|
 | `PLATFORM_ADMINS` | az `/admin` felület e-mail-címei; megerősített e-mail és 2FA kell |
+| `BILLING_IDENTITY_KEY` | a próba egyszeri használatát védő HMAC kulcsa (véletlen, hosszú; **nem** az `APP_KEY`, nem forgatható próba-adat elvesztése nélkül); a `billing.trial` bekapcsolása előtt kötelező, kulcs nélkül nem indul próba |
 | `MAIL_MAILER` (alapból `smtp`), `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | a meghívó-levél szinkron megy ki: SMTP nélkül a meghívó nem küldhető (4. pont) |
 | `HEALTH_TOKEN`, `HTTP_PORT`, `LOG_LEVEL` (alapból `warning`), `DEPLOY_CRITICAL_QUEUES`, `DB_INNODB_BUFFER_POOL_SIZE`, `DB_BINLOG_EXPIRE_SECONDS` | |
 | `NAV_BASE_URL` (alapból a NAV teszt), `NAV_LOGIN`, `NAV_PASSWORD`, `NAV_SIGNING_KEY`, `NAV_TAX_NUMBER` | platformszintű NAV-adatok; **élesre nem állítandó** (5. pont) |

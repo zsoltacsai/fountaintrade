@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Http\Middleware;
 
 use Closure;
+use FountainTrade\Core\Contracts\Features\FeatureContext;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
+use FountainTrade\Core\Contracts\Tenancy\TenantAccess;
+use FountainTrade\Core\Contracts\Tenancy\TenantAccessMode;
 use FountainTrade\Core\Tenancy\TenantSelector;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -14,7 +18,16 @@ final readonly class EnsureTenantIsSelected
 {
     public const string ALIAS = 'tenant';
 
-    public function __construct(private TenantSelector $selector) {}
+    /**
+     * @var list<string>
+     */
+    private const array READ_ONLY_ALLOWED_ROUTES = ['billing.*', 'core.tenants.*', 'core.notifications.*', 'logout'];
+
+    public function __construct(
+        private TenantSelector $selector,
+        private TenantAccess $access,
+        private FeatureFlags $features,
+    ) {}
 
     /**
      * @param  Closure(Request): Response  $next
@@ -29,7 +42,37 @@ final readonly class EnsureTenantIsSelected
             return $this->staleSelection($request);
         }
 
+        if ($this->isBlockedByReadOnlyMode($request)) {
+            return $this->readOnly($request);
+        }
+
         return $next($request);
+    }
+
+    private function isBlockedByReadOnlyMode(Request $request): bool
+    {
+        if ($request->isMethodSafe() || $request->routeIs(...self::READ_ONLY_ALLOWED_ROUTES)) {
+            return false;
+        }
+
+        $tenant = $this->selector->current($request);
+
+        return $tenant !== null
+            && $this->access->mode($tenant->id) === TenantAccessMode::ReadOnly
+            && $this->features->active(TenantAccess::ENFORCEMENT_FLAG, new FeatureContext($tenant->id));
+    }
+
+    private function readOnly(Request $request): Response
+    {
+        $message = __('core::tenancy.read_only');
+
+        if ($request->expectsJson() && ! $request->inertia()) {
+            return response()->json(['message' => $message, 'code' => 'billing_read_only'], Response::HTTP_FORBIDDEN);
+        }
+
+        Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
+
+        return redirect()->back(fallback: route('dashboard'));
     }
 
     private function isStale(Request $request): bool
