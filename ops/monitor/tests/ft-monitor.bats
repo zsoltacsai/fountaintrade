@@ -261,3 +261,35 @@ load helpers
     run monitor frobnicate
     [ "$status" -eq 2 ]
 }
+
+@test "the health token never reaches the command line and is passed through the environment" {
+    printf 'secret-token-value\n' >"$BATS_TEST_TMPDIR/health.token"
+    export STUB_ENV_LOG=$BATS_TEST_TMPDIR/env.log
+    : >"$STUB_ENV_LOG"
+
+    FT_MONITOR_HEALTH_TOKEN_FILE=$BATS_TEST_TMPDIR/health.token run monitor check
+    [ "$status" -eq 0 ]
+    [ "$(result_of application)" = ok ]
+    [ "$(result_of scheduler)" = ok ]
+    ! grep -q 'secret-token-value' "$STUB_LOG"
+    grep -q 'token=secret-token-value' "$STUB_ENV_LOG"
+    grep -q 'X-Health-Token' "$STUB_LOG"
+}
+
+@test "a failing probe with a token is critical like without one" {
+    printf 'secret-token-value\n' >"$BATS_TEST_TMPDIR/health.token"
+    export STUB_READY_FAIL=1
+
+    FT_MONITOR_HEALTH_TOKEN_FILE=$BATS_TEST_TMPDIR/health.token run monitor check
+    [ "$(result_of application)" = crit ]
+}
+
+@test "metrics without a queues list or with an empty one make the queue check unknown" {
+    jq 'del(.queues)' "$STUB_METRICS" >"$STUB_METRICS.tmp" && mv "$STUB_METRICS.tmp" "$STUB_METRICS"
+    run monitor check
+    [ "$(result_of queues)" = unknown ]
+
+    jq '. + {queues: {}}' "$STUB_METRICS" >"$STUB_METRICS.tmp" && mv "$STUB_METRICS.tmp" "$STUB_METRICS"
+    run monitor check
+    [ "$(result_of queues)" = unknown ]
+}

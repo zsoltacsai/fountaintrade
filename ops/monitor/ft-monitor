@@ -121,15 +121,30 @@ iso_to_epoch() {
     date -u -d "$1" +%s 2>/dev/null
 }
 
+probe_with_token() {
+    local path=$1 response status
+
+    # shellcheck disable=SC2016
+    response=$(FT_HEALTH_TOKEN=$(<"$FT_MONITOR_HEALTH_TOKEN_FILE") timeout "$((FT_MONITOR_PROBE_TIMEOUT + 4))" \
+        docker exec -e FT_HEALTH_TOKEN "$FT_MONITOR_EDGE_CONTAINER" sh -c \
+        'printf "GET %s HTTP/1.0\r\nHost: localhost\r\nX-Health-Token: %s\r\n\r\n" "$1" "$FT_HEALTH_TOKEN" | nc -w "$2" 127.0.0.1 80' \
+        sh "$path" "$FT_MONITOR_PROBE_TIMEOUT") || return 1
+
+    status=$(head -n 1 <<<"$response" | awk '{print $2}')
+    [[ $status == 200 ]] || return 1
+
+    sed '1,/^\r\{0,1\}$/d' <<<"$response"
+}
+
 probe() {
     local path=$1
-    local -a arguments=(wget -q -O - -T "$FT_MONITOR_PROBE_TIMEOUT")
 
     if [[ -n $FT_MONITOR_HEALTH_TOKEN_FILE && -r $FT_MONITOR_HEALTH_TOKEN_FILE ]]; then
-        arguments+=(--header "X-Health-Token: $(<"$FT_MONITOR_HEALTH_TOKEN_FILE")")
+        probe_with_token "$path"
+        return
     fi
 
-    timeout "$((FT_MONITOR_PROBE_TIMEOUT + 4))" docker exec "$FT_MONITOR_EDGE_CONTAINER" "${arguments[@]}" "http://127.0.0.1$path"
+    timeout "$((FT_MONITOR_PROBE_TIMEOUT + 4))" docker exec "$FT_MONITOR_EDGE_CONTAINER" wget -q -O - -T "$FT_MONITOR_PROBE_TIMEOUT" "http://127.0.0.1$path"
 }
 
 check_ready() {
@@ -156,7 +171,7 @@ metric() {
 }
 
 check_metrics() {
-    local age failed exceptions queue pending worst=ok messages=()
+    local age failed exceptions queue pending seen=0 worst=ok messages=()
 
     if ! load_metrics; then
         record scheduler unknown "metrics endpoint unavailable"
@@ -179,6 +194,7 @@ check_metrics() {
 
     while IFS=$'\t' read -r queue pending; do
         [[ -n $queue ]] || continue
+        seen=$((seen + 1))
         if [[ $pending == null ]]; then
             messages+=("$queue unreadable")
             [[ $worst == ok ]] && worst=warn
@@ -193,9 +209,11 @@ check_metrics() {
             messages+=("$queue has $pending pending jobs")
             worst=warn
         fi
-    done < <(metric '.queues | to_entries[] | "\(.key)\t\(.value.pending // "null")"')
+    done < <(metric '(.queues // {}) | to_entries[] | "\(.key)\t\(.value.pending // "null")"')
 
-    if [[ $worst == ok ]]; then
+    if ((seen == 0)); then
+        record queues unknown "the metrics list no queues"
+    elif [[ $worst == ok ]]; then
         record queues ok "queue depths within limits"
     else
         record queues "$worst" "$(IFS=';'; printf '%s' "${messages[*]}")"

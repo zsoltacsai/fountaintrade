@@ -15,7 +15,7 @@ A terv 7. szakasza („monitorozás”) és a 26. pont (production-first) VPS-f�
 | `GET /health/metrics` | sorok mélysége, sikertelen jobok, az ütemező szívverése, kivételszámláló, verzió | ugyanaz |
 | `GET /health/metrics?format=prometheus` | ugyanez Prometheus szöveges formában (`ft_queue_pending{queue="…"}` stb.) | ugyanaz |
 
-Az edge nginx a `/health/` útvonalat csak `127.0.0.1`-ről engedi át, kívülről nem érhető el. A figyelő a `docker exec <edge-konténer> wget …` hívással éri el (a konténer neve: `<FT_COMPOSE_PROJECT>-edge-1`, felülírható: `FT_MONITOR_EDGE_CONTAINER`). Ha a végpont tokent kér (`HEALTH_TOKEN`), a token fájlja: `FT_MONITOR_HEALTH_TOKEN_FILE` (a fájl nem kerül a tárba).
+Az edge nginx a `/health/` útvonalat csak `127.0.0.1`-ről engedi át, kívülről nem érhető el. A figyelő a `docker exec <edge-konténer> wget …` hívással éri el (a konténer neve: `<FT_COMPOSE_PROJECT>-edge-1`, felülírható: `FT_MONITOR_EDGE_CONTAINER`). Ha a végpont tokent kér (`HEALTH_TOKEN`), a token fájlja: `FT_MONITOR_HEALTH_TOKEN_FILE` (a fájl nem kerül a tárba, jogosultsága 0600). A token nem kerül parancssorba: a figyelő környezeti változóként adja át a `docker exec -e`-vel, a konténerben a `nc` a kérés fejlécét a szabványos bemenetről kapja.
 
 A `/health/metrics` JSON-ja:
 
@@ -29,14 +29,14 @@ A `/health/metrics` JSON-ja:
 }
 ```
 
-- A sorok listája: `MONITORING_QUEUES` (alapból az `App\Queue` nevei: `critical,default,invoicing,channels,feeds,ai,mail`).
+- A sorok listája: `MONITORING_QUEUES` (az alapérték a `config/monitoring.php`-ban van: `critical,default,invoicing,channels,feeds,ai,mail`).
 - Az ütemező szívverését az `ft:monitor:heartbeat` parancs írja percenként a gyorsítótárba; a mért érték a legutóbbi írás kora. `null`: még nem futott.
 - A kivételszámláló az `bootstrap/app.php` jelentési horgában számol (percenkénti vödrök a gyorsítótárban, `MONITORING_EXCEPTION_WINDOW` perces ablak); a kivétel szövege nem kerül a válaszba.
 - Egy sor, amelynek mélysége nem olvasható (pl. Redis kiesett), `null` értékeket ad, a végpont nem hibázik.
 
 ## 2. A figyelő (`ft-monitor`)
 
-Telepítés (a VPS-en, a `docs/operations/` kézikönyv lépései szerint): `ops/monitor/systemd/ft-monitor.{service,timer}` a `/etc/systemd/system/` alá, `ops/monitor/monitor.env.example` → `/etc/fountaintrade/monitor.env`, `systemctl enable --now ft-monitor.timer`. A logrotate-fájl: `ops/monitor/logrotate/fountaintrade` → `/etc/logrotate.d/fountaintrade`.
+Telepítés (a VPS-en; a `docs/operations/` kézikönyv lépésekre bontva még **tervezett**, az R8 szelet hozza létre, addig ez a leírás az irányadó): `ops/monitor/systemd/ft-monitor.{service,timer}` a `/etc/systemd/system/` alá, `ops/monitor/monitor.env.example` → `/etc/fountaintrade/monitor.env`, `systemctl enable --now ft-monitor.timer`. A logrotate-fájl: `ops/monitor/logrotate/fountaintrade` → `/etc/logrotate.d/fountaintrade`.
 
 Parancsok: `ft-monitor run` (ellenőrzés, állapotfájlok, riasztás), `ft-monitor check` (csak kiírás), `ft-monitor status` (az utolsó eredmény). Kilépési kód: 0 minden rendben, 1 figyelmeztetés vagy kritikus, 2 hibás használat.
 
@@ -59,7 +59,7 @@ Parancsok: `ft-monitor run` (ellenőrzés, állapotfájlok, riasztás), `ft-moni
 
 A mentés-ellenőrzés a `backup.log` (`FT_BACKUP_LOG`) `"step":"result","status":"success"` sorait olvassa a `full` és `binlog` parancsra, ezért a `ft-backup` naplóformátumához kötött.
 
-A sorok küszöbei a `docs/scaling.md` sor-topológiájából jönnek; a küszöbök a terheléses teszt (`docs/load-test.md`) valódi gépen mért értékei után finomítandók.
+A sorok küszöbei a sor-topológiából jönnek (`docs/scaling.md`, a sor-topológia és a worker-felosztás PR-jával, #122, érkezik); a küszöbök a terheléses teszt (`docs/load-test.md`) valódi gépen mért értékei után finomítandók.
 
 ### Riasztás küldése
 
@@ -95,7 +95,7 @@ A figyelő minden futáson átírja az `FT_STATE_DIR/edge/status/` alatti `index
 |---|---|
 | `application crit` | `docker compose ps`, `docker logs <web-szín>`; ha a legutóbbi telepítés után kezdődött: `ft-deploy rollback` (az admin felületen is); adatbázis/Redis: `docker compose ps mariadb redis`. |
 | `scheduler crit/warn` | az `scheduler-<szín>` konténer fut-e (`docker compose ps`), `docker logs`; újraindítás: `docker compose restart scheduler-<szín>`. |
-| `queues warn` | melyik sor: a `worker-<szín>` konténer naplója; a `docs/scaling.md` „worker-bővítés” része (`QUEUE_WORKERS`); tartós torlódás: a bérlőnkénti korlát (`QUEUE_FAIRNESS_*`) és a hibás job vizsgálata. |
+| `queues warn` | melyik sor: a `worker-<szín>` konténer naplója; a worker-bővítés (`QUEUE_WORKERS`, leírása a `docs/scaling.md`-ben a #122-vel); tartós torlódás: a bérlőnkénti korlát (`QUEUE_FAIRNESS_*`) és a hibás job vizsgálata. |
 | `failed_jobs warn` | `php artisan queue:failed`; okot megszüntetni, majd `queue:retry`; a sikertelen jobok a bérlői adatot nem sértik. |
 | `exceptions warn` | `docker logs <app-szín>`, a kivétel-kontextus a naplóban; frissítés után: visszalépés mérlegelése. |
 | `disk warn/crit` | `docker system df`; a régi image-ek törlése (`docker image prune`), a mentések lejárata (`FT_BACKUP_KEEP_*`), a naplók mérete; a binlog-megőrzés (`DB_BINLOG_EXPIRE_SECONDS`). |
@@ -103,14 +103,15 @@ A figyelő minden futáson átírja az `FT_STATE_DIR/edge/status/` alatti `index
 | `agent warn` | `systemctl status ft-deploy-agent`, `journalctl -u ft-deploy-agent`. |
 | `deploy crit` | `ft-deploy status`, a `deploy.log` utolsó sorai; az automatikus visszalépés eredménye (`docs/deploy.md` 7. pont). |
 | `maintenance crit` | a karbantartási mód be maradt: `ft-deploy maintenance off`. |
-| `certificate warn/crit` | a tanúsítvány megújítása (a TLS-megoldás a VPS-konfigurációban, `docs/operations/`). |
+| `certificate warn/crit` | a tanúsítvány megújítása (a TLS-megoldás a VPS-konfigurációban; a lépések a tervezett `docs/operations/` kézikönyvben lesznek, R8). |
 
 ## 6. Kipróbálva és nincs kipróbálva
 
 **Kipróbálva (helyben):**
 
 - A `/health/metrics` végpont és a Prometheus-forma, a szívverés, a kivételszámláló, a hozzáférési korlát: PHPUnit (`tests/Feature/Monitoring`).
-- A figyelő minden ellenőrzése, a küszöbök, a riasztási és helyreállási logika, az ismétlés, a hibás riasztóparancs, a nyilvános oldal tartalma és a belső részletek hiánya: bats (`ops/monitor/tests`, 29 teszt; `docker`, `df` csonkokkal), shellcheck.
+- A figyelő minden ellenőrzése, a küszöbök, a riasztási és helyreállási logika, az ismétlés, a hibás riasztóparancs, a nyilvános oldal tartalma és a belső részletek hiánya: bats (`ops/monitor/tests`, 32 teszt; `docker`, `df` csonkokkal), shellcheck.
+- A tokenes lekérdezés `printf | nc` kérése a valódi busybox `nc`-vel és nginx-szel (`nginx:1.30.8-alpine`, `/_edge/health` ellen: 200).
 - Az edge nginx konfigurációja a `/status` és `/status.json` útvonalakkal: `nginx -t` és valódi kérés a rögzített `nginx:1.30.8-alpine` image-en.
 - A `compose.prod.yaml` naplókorlátja minden szolgáltatáson (`docker compose config`).
 
