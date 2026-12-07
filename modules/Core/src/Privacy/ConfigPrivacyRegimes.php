@@ -94,6 +94,7 @@ final readonly class ConfigPrivacyRegimes implements PrivacyRegimes
             accountingRetentionYears: is_int($retention) ? $retention : $this->int($definition['accounting_retention_years'] ?? null),
             accountingRetentionVerified: $verified && is_int($retention),
             dpaAnnex: $this->text($definition['dpa_annex'] ?? null),
+            stateLawVerified: $state === null || ! in_array($state, $this->strings('core_privacy_regimes.unverified_us_state_laws'), true),
         );
     }
 
