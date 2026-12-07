@@ -46,9 +46,15 @@ return [
         'contact_phone' => 'Contact phone',
         'invoice_notification_email' => 'Invoice notification email',
         'contact_fallback_hint' => 'If left empty, your owner account name, email and phone are used.',
-        'terms_accepted' => 'I accept the Terms of Service (version :version)',
+        'terms_accepted' => 'I accept the Terms of Service (version :version) and the Data Processing Agreement (version :dpaVersion)',
         'privacy_accepted' => 'I acknowledge the Privacy Policy (version :version)',
         'newsletter_consent' => 'I agree to receive product updates and newsletters (optional)',
+    ],
+    'documents' => [
+        'open_hint' => 'The texts open in a new tab:',
+        'terms' => 'Terms of Service',
+        'dpa' => 'Data Processing Agreement',
+        'privacy' => 'Privacy Policy',
     ],
     'company_types' => [
         'sole_proprietor' => 'Sole proprietor',

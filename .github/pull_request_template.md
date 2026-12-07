@@ -30,6 +30,6 @@
 - [ ] P10 `ft-security`: hibaválasz, napló, CSRF, rate limit, titok, jogosultság
 - [ ] P11 nincs AI-hivatkozás a commitokban és a PR-ben
 - [ ] P12 a „Nincs kipróbálva” szakasz kitöltve
-- [ ] P13 átadási napló bejegyzés (és modulnapló, `CHANGELOG.md`)
+- [ ] P13 új átadási napló bejegyzés-fájl (`docs/handoff/entries/`; modulmunkánál `handoff/` és `changelog.d/`), a közös naplófájlok érintetlenek
 - [ ] P14 modul-`AGENTS.md` vagy skill frissítve, ha a minta változott
 - [ ] P15 egy modul vagy téma; szerződés-változás az Architekt ágán, vagy a „Szerződésváltozás” szakaszban felsorolva és a QA által átnézve

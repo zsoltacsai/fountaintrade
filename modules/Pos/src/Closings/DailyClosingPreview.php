@@ -6,6 +6,7 @@ namespace FountainTrade\Pos\Closings;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Pos\Contracts\ClosingCashSummary;
+use FountainTrade\Pos\Contracts\ManualLineSummary;
 use FountainTrade\Pos\Contracts\PaymentBreakdownRow;
 use FountainTrade\Pos\Contracts\VatBreakdownRow;
 
@@ -38,6 +39,7 @@ final readonly class DailyClosingPreview
         public CarbonImmutable $windowStartsAt,
         public CarbonImmutable $windowEndsAt,
         public bool $legacyBoundary = false,
+        public ManualLineSummary $manualLines = new ManualLineSummary,
         public ?string $blockedReason = null,
     ) {}
 }

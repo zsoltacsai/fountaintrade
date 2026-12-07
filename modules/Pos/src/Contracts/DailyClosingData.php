@@ -39,5 +39,6 @@ final readonly class DailyClosingData
         public CarbonImmutable $windowStartsAt,
         public CarbonImmutable $windowEndsAt,
         public bool $legacyBoundary,
+        public ManualLineSummary $manualLines = new ManualLineSummary,
     ) {}
 }

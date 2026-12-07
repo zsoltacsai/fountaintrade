@@ -2,6 +2,8 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/InvoicingBillingo/AGENTS.md`](../../../modules/InvoicingBillingo/AGENTS.md). A részletek: [`details.md`](details.md).
 
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/modules/InvoicingBillingo/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](../../handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --module InvoicingBillingo`.
+
 ### 2026-12-03, Codex, PR #73 frontend formázási javítás
 - Készült: a sikertelen frontend check a Billingo beállítási Vue-oldal formázását jelezte; a fájl a Vite+ Oxfmt beállításaival újraformázva.
 - Kipróbálva: Oxfmt 0.79.0 `--check` az érintett Vue-fájlon és `git diff --check` sikeres. A teljes `vp check` nem futott helyben: a Docker sockethez nincs jogosultság, a projekt Node-függőségei pedig nincsenek telepítve.

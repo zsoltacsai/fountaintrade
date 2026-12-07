@@ -17,8 +17,11 @@ use FountainTrade\Core\Console\Commands\EnableFeatureFlag;
 use FountainTrade\Core\Console\Commands\ListFeatureFlags;
 use FountainTrade\Core\Console\Commands\PruneAuditLogs;
 use FountainTrade\Core\Console\Commands\PruneConsentLogs;
+use FountainTrade\Core\Console\Commands\PruneInvitations;
+use FountainTrade\Core\Console\Commands\PruneNotifications;
 use FountainTrade\Core\Console\Commands\PrunePermissions;
 use FountainTrade\Core\Console\Commands\PurgeFeatureFlags;
+use FountainTrade\Core\Console\Commands\ReportRetention;
 use FountainTrade\Core\Console\Commands\SeedPlans;
 use FountainTrade\Core\Console\Commands\SeedReferenceData;
 use FountainTrade\Core\Console\Commands\SyncPermissions;
@@ -37,13 +40,18 @@ use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
 use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\I18n\TranslationCatalog;
+use FountainTrade\Core\Contracts\Legal\DataProcessingAgreement;
+use FountainTrade\Core\Contracts\Legal\DpaAcceptances;
 use FountainTrade\Core\Contracts\Legal\LegalDocuments;
 use FountainTrade\Core\Contracts\Notifications\NotificationCenter;
 use FountainTrade\Core\Contracts\Notifications\NotificationInbox;
 use FountainTrade\Core\Contracts\Privacy\ConsentLog;
 use FountainTrade\Core\Contracts\Privacy\ConsentState;
 use FountainTrade\Core\Contracts\Privacy\CookieRegistry;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRegimes;
+use FountainTrade\Core\Contracts\Privacy\RetentionPolicy;
+use FountainTrade\Core\Contracts\Privacy\RetentionRuleSource;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TaxpayerLookup;
 use FountainTrade\Core\Contracts\Tenancy\TenantAccess;
@@ -85,7 +93,9 @@ use FountainTrade\Core\I18n\ConfigLocaleRegistry;
 use FountainTrade\Core\I18n\FileTranslationCatalog;
 use FountainTrade\Core\I18n\PhpIntlFormatter;
 use FountainTrade\Core\I18n\RequestLocaleResolver;
+use FountainTrade\Core\Legal\DatabaseDpaAcceptances;
 use FountainTrade\Core\Legal\MarkdownLegalDocuments;
+use FountainTrade\Core\Legal\TenantDataProcessingAgreement;
 use FountainTrade\Core\Listeners\LogFeatureFlagChange;
 use FountainTrade\Core\Listeners\RecordAuditEvent;
 use FountainTrade\Core\Listeners\RecordAuthenticationEvent;
@@ -101,10 +111,14 @@ use FountainTrade\Core\Models\TenantUser;
 use FountainTrade\Core\Notifications\DatabaseNotificationInbox;
 use FountainTrade\Core\Notifications\NotificationService;
 use FountainTrade\Core\Policies\TenantInvitationPolicy;
+use FountainTrade\Core\Privacy\AuditPersonalDataAccessLog;
+use FountainTrade\Core\Privacy\ChunkedDeleter;
 use FountainTrade\Core\Privacy\ConfigCookieRegistry;
 use FountainTrade\Core\Privacy\ConfigPrivacyRegimes;
+use FountainTrade\Core\Privacy\ConfigRetentionRuleSource;
 use FountainTrade\Core\Privacy\CookieConsentState;
 use FountainTrade\Core\Privacy\DatabaseConsentLog;
+use FountainTrade\Core\Privacy\TaggedRetentionPolicy;
 use FountainTrade\Core\Registration\NavTaxpayerLookup;
 use FountainTrade\Core\Registration\TenantRegistrationService;
 use FountainTrade\Core\Tenancy\CurrentTenantContext;
@@ -153,6 +167,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/audit.php', 'core_audit');
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/privacy.php', 'core_privacy');
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/privacy-regimes.php', 'core_privacy_regimes');
+        $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/retention.php', 'core_retention');
 
         $this->app->scoped(CurrentTenantContext::class);
         $this->app->bindIf(TenantContext::class, fn (): TenantContext => $this->app->make(CurrentTenantContext::class));
@@ -191,9 +206,15 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(AuditLog::class, AuditLogger::class);
         $this->app->singleton(AuditLogReader::class, AuditLogger::class);
         $this->app->singleton(ConsentLog::class, DatabaseConsentLog::class);
+        $this->app->singleton(PersonalDataAccessLog::class, AuditPersonalDataAccessLog::class);
         $this->app->singleton(ConsentState::class, CookieConsentState::class);
         $this->app->singleton(CookieRegistry::class, ConfigCookieRegistry::class);
         $this->app->singleton(PrivacyRegimes::class, ConfigPrivacyRegimes::class);
+        $this->app->singleton(DataProcessingAgreement::class, TenantDataProcessingAgreement::class);
+        $this->app->singleton(DpaAcceptances::class, DatabaseDpaAcceptances::class);
+        $this->app->singleton(ChunkedDeleter::class);
+        $this->app->tag([ConfigRetentionRuleSource::class], RetentionRuleSource::TAG);
+        $this->app->singleton(RetentionPolicy::class, TaggedRetentionPolicy::class);
         $this->app->singleton(LegalDocuments::class, MarkdownLegalDocuments::class);
         $this->app->singleton(TenantDirectory::class, EloquentTenantDirectory::class);
         $this->app->scoped(TenantAccess::class, TenantAccessManager::class);
@@ -359,6 +380,9 @@ final class CoreServiceProvider extends ServiceProvider
                 CheckTranslations::class,
                 PruneAuditLogs::class,
                 PruneConsentLogs::class,
+                PruneNotifications::class,
+                PruneInvitations::class,
+                ReportRetention::class,
             ]);
         }
     }

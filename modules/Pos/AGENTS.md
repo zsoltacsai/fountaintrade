@@ -4,7 +4,7 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 
 ## Felelős
 
-- Ügynök: **POS** (a terv 4. és 20. pontja). Ág: `feature/pos-receipts-returns-closing`, saját worktree-ben.
+- Ügynök: **POS** (a terv 4. és 20. pontja).
 - A `Contracts`, a közös események és a Core változtatása az **Architekt** feladata; a modul igényét a „Szerződés-igények” alatt jelzi.
 
 ## Cél
@@ -14,7 +14,8 @@ A kassza online eladása, nyomtatható nyugta QR-kóddal és titkos tokennel, r�
 ## Szerződés-igények
 
 - **Architekt:** a későbbi Invoicing/Reports bővítéshez lapozott eladás- és visszárú-olvasó szerződés.
-- Lezárva: a bérlő időzónáját a Core `TenantTimezone` szerződés adja (2026-12-05); a POS időpontjai és a napi zárás határai (félig nyitott, DST-helyes bérlői napi ablak, mentett ablakkal és átmeneti szabályokkal) ebben számolnak (2026-12-06; lásd `details.md`, „Napi zárás időzónája és átállás”).
+- Lezárva: bérlői időzóna (Core `TenantTimezone`, 2026-12-05/06; `details.md`).
+- Core, nem szerződés (K2): a `permissions.labels` en/hu címkéi az új jogokhoz; minden új jog címkét kér a Core-ban.
 
 ## Részletek és napló
 

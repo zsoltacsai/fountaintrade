@@ -18,7 +18,11 @@ use App\Monitoring\ExceptionCounter;
 use App\Monitoring\MetricsCollector;
 use App\Monitoring\SchedulerHeartbeat;
 use App\Security\ProductionConfigurationGuard;
+use App\Updates\UpdateManager;
+use App\Updates\UpdateRequestWriter;
+use App\Updates\UpdateStatusReader;
 use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Foundation\Application;
@@ -53,6 +57,25 @@ class AppServiceProvider extends ServiceProvider
         ));
         $this->app->bind(ExceptionCounter::class, fn (Application $app): ExceptionCounter => new ExceptionCounter($app->make(CacheRepository::class)));
         $this->app->bind(SchedulerHeartbeat::class, fn (Application $app): SchedulerHeartbeat => new SchedulerHeartbeat($app->make(CacheRepository::class)));
+
+        $this->app->singleton(UpdateStatusReader::class, fn (): UpdateStatusReader => new UpdateStatusReader(
+            (string) config('updates.status_dir'),
+            (int) config('updates.agent_stale_after'),
+        ));
+        $this->app->singleton(UpdateRequestWriter::class, fn (): UpdateRequestWriter => new UpdateRequestWriter(
+            (string) config('updates.inbox_dir'),
+            config('updates.signing_key') === null ? null : (string) config('updates.signing_key'),
+            (int) config('updates.request_ttl'),
+        ));
+        $this->app->bind(UpdateManager::class, fn (Application $app): UpdateManager => new UpdateManager(
+            $app->make(UpdateStatusReader::class),
+            $app->make(UpdateRequestWriter::class),
+            $app->make(AuditLog::class),
+            $app->make('cache.store'),
+            (string) config('updates.version'),
+            (int) config('updates.pending_ttl'),
+            (int) config('updates.request_ttl'),
+        ));
 
         $this->app->bind(ReadinessProbe::class, fn (Application $app): ReadinessProbe => new ReadinessProbe([
             $app->make(DatabaseCheck::class),

@@ -25,6 +25,13 @@ return [
         ],
         'dpa' => [
             'file' => 'adatfeldolgozoi-szerzodes.md',
+            'version' => '2026-12-07',
+            'updated_at' => ['hu' => '2026. december 7.', 'en' => 'December 7, 2026'],
+            'annexes' => [
+                'eu' => 'adatfeldolgozoi-szerzodes-melleklet-eu.md',
+                'uk' => 'adatfeldolgozoi-szerzodes-melleklet-uk.md',
+                'us' => 'adatfeldolgozoi-szerzodes-melleklet-us.md',
+            ],
             'titles' => [
                 'hu' => 'Adatfeldolgozói szerződés',
                 'en' => 'Data Processing Agreement',
@@ -59,5 +66,29 @@ return [
         'supervisory.email' => 'ugyfelszolgalat@naih.hu',
         'supervisory.phone' => '+36 1 391 1400',
         'supervisory.web' => 'https://naih.hu',
+        'customer.legal_name' => '[A Megrendelő teljes neve]',
+        'customer.address' => '[A Megrendelő székhelye]',
+        'customer.tax_number' => '[A Megrendelő adószáma]',
+        'customer.contact_email' => '[A Megrendelő e-mail-címe]',
+    ],
+
+    'variables_by_locale' => [
+        'en' => [
+            'provider.legal_name' => '[Provider legal name]',
+            'provider.address' => '[Registered office]',
+            'provider.tax_number' => '[Tax number]',
+            'provider.registration' => '[Registration number]',
+            'provider.phone' => '[Phone number]',
+            'billing.period' => 'monthly',
+            'availability.target' => '99.5%',
+            'hosting.location' => 'Germany',
+            'email.provider' => '[E-mail provider]',
+            'payment.provider' => '[Payment provider]',
+            'invoicing.provider' => '[Invoicing provider]',
+            'customer.legal_name' => '[Customer legal name]',
+            'customer.address' => '[Customer registered office]',
+            'customer.tax_number' => '[Customer tax number]',
+            'customer.contact_email' => '[Customer e-mail address]',
+        ],
     ],
 ];

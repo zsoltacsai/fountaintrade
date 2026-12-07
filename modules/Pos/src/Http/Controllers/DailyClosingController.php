@@ -18,6 +18,7 @@ use FountainTrade\Pos\Contracts\ClosingCashSummary;
 use FountainTrade\Pos\Contracts\DailyClosingData;
 use FountainTrade\Pos\Contracts\DailyClosingDirectory;
 use FountainTrade\Pos\Contracts\InvalidDailyClosing;
+use FountainTrade\Pos\Contracts\ManualLineSummary;
 use FountainTrade\Pos\Contracts\PaymentBreakdownRow;
 use FountainTrade\Pos\Contracts\VatBreakdownRow;
 use FountainTrade\Pos\Http\Requests\DailyClosingFilterRequest;
@@ -186,6 +187,7 @@ final readonly class DailyClosingController
     {
         return [
             'window' => $this->serializeWindow($preview->timezone, $preview->windowStartsAt, $preview->windowEndsAt, $preview->legacyBoundary, $locale),
+            'manual_lines' => $this->serializeManualLines($preview->manualLines, $preview->currencyCode, $locale),
             'warning' => $preview->blockedReason === null ? null : $this->closingErrorMessage($preview->blockedReason),
             ...$this->serializeReportData(
                 currency: $preview->currencyCode,
@@ -205,6 +207,19 @@ final readonly class DailyClosingController
                 cashSummary: $preview->cashSummary,
                 locale: $locale,
             ),
+        ];
+    }
+
+    /**
+     * @return array<string, int|string>
+     */
+    private function serializeManualLines(ManualLineSummary $manual, string $currency, string $locale): array
+    {
+        return [
+            'sales_line_count' => $manual->salesLineCount,
+            'sales_gross_formatted' => Money::ofMinor($manual->salesGross, $currency)->format($locale),
+            'returns_line_count' => $manual->returnsLineCount,
+            'returns_gross_formatted' => Money::ofMinor($manual->returnsGross, $currency)->format($locale),
         ];
     }
 
@@ -240,6 +255,7 @@ final readonly class DailyClosingController
             'closed_at' => $closing->closedAt->toIso8601String(),
             'closed_at_formatted' => $this->intl->formatDateTime($closing->closedAt, $locale, $timezone),
             'window' => $this->serializeWindow($closing->timezone, $closing->windowStartsAt, $closing->windowEndsAt, $closing->legacyBoundary, $locale),
+            'manual_lines' => $this->serializeManualLines($closing->manualLines, $closing->currencyCode, $locale),
             ...$this->serializeReportData(
                 currency: $closing->currencyCode,
                 salesCount: $closing->salesCount,
