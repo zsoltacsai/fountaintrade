@@ -17,7 +17,7 @@ A teljes referencia (végpontok, hibakódok, idempotencia, hibakeresés) egyetle
 
 ## Az API módosításakor
 
-- **Rejtettség:** minden jogosulatlan hívás ugyanaz a 404; nincs `Set-Cookie`, CORS, 405 vagy 429 hitelesítés nélkül. Az API nincs a felhasználói felületen, a súgóban, a `lang` fájlokban, az Inertia propokban, a frontend forrásaiban és a buildben (`PrivateApiHygieneTest`, `scripts/check-public-build.sh`). Hibaüzenet nem kap fordítókulcsot.
+- **Rejtettség:** minden jogosulatlan hívás ugyanaz a 404; nincs `Set-Cookie`, CORS, 405 vagy 429 hitelesítés nélkül. Az API nincs a felhasználói felületen, a súgóban, a `lang` fájlokban, az Inertia propokban, a frontend forrásaiban és a buildben (`PrivateApiHygieneTest`, `scripts/check-private-api-concealment.sh`). Hibaüzenet nem kap fordítókulcsot.
 - **Útmutató:** az útmutató (és verziója, változásnaplója, gépi blokkja) ugyanabban a PR-ben frissül; a `PrivateApiGuideTest` a végpontokat, jogosultságokat, hibakódokat és módokat összeveti a kóddal. Új hibakód vagy végpont dokumentálás nélkül nem megy át a CI-n.
 - **Kapuk:** a kiállítás a meglévő `IssueInvoice` útján megy; új kiállító út, kapcsoló vagy dátum-felülírás nem keletkezik. A throttle-értékek és a meglévő limiterek változatlanok.
 - **Bérlői elkülönítés:** a bérlő kizárólag a hozzáférésből jön; minden lekérdezés bérlő- és `client_key`-szűrt; új végponthoz kötelező izolációs teszt (`ft-tenancy`).

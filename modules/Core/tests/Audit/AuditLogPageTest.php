@@ -106,6 +106,22 @@ final class AuditLogPageTest extends TestCase
             ->assertJsonCount(1, 'entries');
     }
 
+    public function test_the_day_filter_follows_the_tenant_day_across_the_autumn_clock_change(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $this->record('role.created', $this->tenant, $owner, '2026-10-24 21:30:00');
+        $this->record('role.updated', $this->tenant, $owner, '2026-10-24 22:30:00');
+        $this->record('role.deleted', $this->tenant, $owner, '2026-10-25 22:30:00');
+        $this->record('role.assigned', $this->tenant, $owner, '2026-10-25 23:30:00');
+
+        $this->actingAs($owner)
+            ->getJson(route('core.audit.index', ['from' => '2026-10-25', 'to' => '2026-10-25']))
+            ->assertOk()
+            ->assertJsonCount(2, 'entries')
+            ->assertJsonPath('entries.0.action', 'role.deleted')
+            ->assertJsonPath('entries.1.action', 'role.updated');
+    }
+
     public function test_the_log_is_paginated_with_a_next_page_indicator(): void
     {
         $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);

@@ -3,6 +3,13 @@ import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useBillingLabels } from '@/composables/useBillingLabels';
 import { useI18n } from '@/composables/useI18n';
+import {
+    cancel as cancelRoute,
+    grant as grantRoute,
+    index as billingIndex,
+    reactivate as reactivateRoute,
+    suspend as suspendRoute,
+} from '@/routes/admin/billing';
 
 type SubscriptionRow = {
     public_id: string;
@@ -76,34 +83,31 @@ const subscriptionError = computed(() => {
 });
 
 function grant(): void {
-    grantForm.post(`/admin/billing/tenants/${props.tenant.id}/comped`, {
+    grantForm.post(grantRoute.url(props.tenant.id), {
         preserveScroll: true,
         onSuccess: () => grantForm.reset('reason', 'comped_until'),
     });
 }
 
 function cancel(): void {
-    cancelForm.post(`/admin/billing/tenants/${props.tenant.id}/cancel`, {
+    cancelForm.post(cancelRoute.url(props.tenant.id), {
         preserveScroll: true,
         onSuccess: () => cancelForm.reset('reason'),
     });
 }
 
 function suspend(): void {
-    suspendForm.post(`/admin/billing/tenants/${props.tenant.id}/suspend`, {
+    suspendForm.post(suspendRoute.url(props.tenant.id), {
         preserveScroll: true,
         onSuccess: () => suspendForm.reset('reason'),
     });
 }
 
 function reactivate(): void {
-    reactivateForm.post(
-        `/admin/billing/tenants/${props.tenant.id}/reactivate`,
-        {
-            preserveScroll: true,
-            onSuccess: () => reactivateForm.reset('reason'),
-        },
-    );
+    reactivateForm.post(reactivateRoute.url(props.tenant.id), {
+        preserveScroll: true,
+        onSuccess: () => reactivateForm.reset('reason'),
+    });
 }
 
 const cancelable = computed(
@@ -129,7 +133,7 @@ const cancelable = computed(
                 </p>
             </div>
             <Link
-                href="/admin/billing"
+                :href="billingIndex.url()"
                 class="text-sm underline underline-offset-4"
             >
                 {{ t('admin.tenants.back') }}

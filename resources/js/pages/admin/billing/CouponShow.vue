@@ -2,6 +2,11 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useI18n } from '@/composables/useI18n';
+import {
+    deactivate as deactivateRoute,
+    index as couponsIndex,
+    revoke as revokeRoute,
+} from '@/routes/admin/billing/coupons';
 
 type CodeRow = {
     id: number;
@@ -38,17 +43,14 @@ const csvHref = computed(() =>
 );
 
 function deactivate(): void {
-    deactivateForm.post(
-        `/admin/billing/coupons/${props.coupon.id}/deactivate`,
-        {
-            preserveScroll: true,
-            onSuccess: () => deactivateForm.reset(),
-        },
-    );
+    deactivateForm.post(deactivateRoute.url(props.coupon.id), {
+        preserveScroll: true,
+        onSuccess: () => deactivateForm.reset(),
+    });
 }
 
 function revoke(code: CodeRow): void {
-    revokeForm.post(`/admin/billing/coupon-codes/${code.id}/revoke`, {
+    revokeForm.post(revokeRoute.url(code.id), {
         preserveScroll: true,
         onSuccess: () => revokeForm.reset(),
     });
@@ -79,7 +81,7 @@ function revoke(code: CodeRow): void {
                 </p>
             </div>
             <Link
-                href="/admin/billing/coupons"
+                :href="couponsIndex.url()"
                 class="text-sm underline underline-offset-4"
             >
                 {{ t('billing::coupons.admin.title') }}
