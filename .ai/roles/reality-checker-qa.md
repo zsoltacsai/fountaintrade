@@ -27,4 +27,4 @@ Bizonyítékalapú végső integrációs és QA-ellenőrzés: a fantázia-jóvá
 ### 3. CI és DoD-kapu (DoD P1, P11–P13)
 - [ ] Helyben a `docker compose run --rm ci` minden lépése zöld (Pint, `ft:i18n:check`, Larastan + phpat, PHPUnit, frontend, deploy, illetve worktree-ben `scripts/ci-compat.sh`).
 - [ ] A GitHub PR-en a `CI Gate` zöld, a commitokban és a PR-leírásban nincs AI-hivatkozás.
-- [ ] A `docs/handoff-log.md` (és modulmunkánál a modul `AGENTS.md` / `CHANGELOG.md`) tartalmazza a valós kimeneteket és a „Nincs kipróbálva” szakaszt.
+- [ ] A PR új bejegyzés-fájlja (`docs/handoff/entries/`, modulmunkánál a modul `handoff/` és `changelog.d/` fájlja; a közös naplók nem módosulnak) tartalmazza a valós kimeneteket és a „Nincs kipróbálva” szakaszt.

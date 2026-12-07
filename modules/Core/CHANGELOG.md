@@ -1,5 +1,7 @@
 # Core – változásnapló
 
+> **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Core/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Core`.
+
 ## 2.0.0 (fejlesztés alatt)
 
 - Adatvédelmi alapok S5 QA (7a., D7): az `AuditPersonalDataAccessLog` a deduplikációs kulcsban a `TenantContext` bérlőjét használja, ha a hívó nem ad meg bérlőt; az `ft:audit:prune` a próbafuttatás és a törlés üzenetében a hozzáférési bejegyzések határát is kiírja.

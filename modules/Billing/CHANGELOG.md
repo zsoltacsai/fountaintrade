@@ -1,5 +1,7 @@
 # Billing – változásnapló
 
+> **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Billing/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Billing`.
+
 ## 2.0.0 (fejlesztés alatt)
 
 - B5 szelet: türelmi idő és csak olvasható mód. Új állapotok `past_due`, `suspended`; `failPayment` (csak `paid`, 7 nap `grace_ends_at`), `recoverPayment`, `expireGrace`, `expireComp`, `suspend`, `reactivate` (a `SubscriptionAdministration` új, additív metódusai: `suspend`, `reactivate`); `ft:billing:lifecycle:run` (óránkénti ütemezés, lejáratok és emlékeztetők egyszer, `billing_notice_logs`); a hozzáférési módot a Core `TenantAccess` szerződésén át állítja (SZ1), az érvényesítés a `billing.enforcement` flag mögött van; admin felfüggesztés és visszaaktiválás indoklással. Tenant sáv: Inertia `billing_banner` prop.

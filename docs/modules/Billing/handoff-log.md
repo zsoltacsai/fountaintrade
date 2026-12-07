@@ -4,6 +4,8 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve. Újabb bejegyzés f
 
 Újabb bejegyzés kerüljön legfelülre.
 
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/modules/Billing/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](../../handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --module Billing`.
+
 ### 2026-12-07, Claude, Wayfinder a Billing-oldalakon (`chore/core-ui2-followups`)
 - Készült: a billing Vue-oldalak, a `BillingBanner`, az admin irányítópult hivatkozása és az oldalsáv két billing-eleme a generált Wayfinder-függvényeket használja; a szerver adta lapozó URL-ek változatlanok. Szerződésváltozás: nincs. Kipróbálva: `vue-tsc`, `vp check`, `npm run build`. Nincs kipróbálva: böngészős végigjátszás.
 

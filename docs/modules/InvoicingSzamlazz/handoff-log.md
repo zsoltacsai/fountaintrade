@@ -2,6 +2,8 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/InvoicingSzamlazz/AGENTS.md`](../../../modules/InvoicingSzamlazz/AGENTS.md). A részletek: [`details.md`](details.md).
 
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/modules/InvoicingSzamlazz/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](../../handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --module InvoicingSzamlazz`.
+
 ### 2026-12-02, Codex, Számlázz issue preflight
 - Készült: a provider implementálja az `InvoiceProviderPreflight` szerződést; csak teljes normál piszkozat, magyar eladó-snapshot, Agent-kulcs és mapperrel előállítható mezők esetén jelez helyi készültséget. A `issue()` és az operation capability fail-closed maradt.
 - Kipróbálva: PHP 8.6.0 `php -l` az adapteren és teszten, `git diff --check` sikeres. PHPUnit/Pint/Larastan nem futott, mert a Docker socket nem érhető el; a GitHub CI még nem futott.

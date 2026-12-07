@@ -1,3 +1,5 @@
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/handoff/entries/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh`.
+
 ### 2026-12-07, Claude, S5 QA-javítás: bérlőfüggő deduplikáció, privát API PDF, vágási határ (`feat/data-protection-access-audit`)
 - Készült: (1) az `AuditPersonalDataAccessLog` a `TenantContext` bérlőjét teszi a deduplikációs kulcsba, ha a hívó nem ad bérlőt (a `'current'` literál helyett); két bérlős teszt; (2) a Customers/Invoicing fogyasztók jóváhagyása rögzítve a Core `AGENTS.md` „Szerződés-igények” alatt és a PR-ban; (3) a `PrivateApiController::pdf` sikeres letöltéskor `privacy.access.exported` sort ír (`purpose = private_api`, a principal bérlője, `system` aktor), 404-nél nem; két teszt; (4) az `ft:audit:prune` próbafuttatása és törlése kiírja a hozzáférési bejegyzések határát (vagy a `kept` jelzést).
 - Döntés: a privát API `show` végpontja (JSON a vevő adataival) nincs naplózva, a Core details.md nyitott pontként rögzíti.

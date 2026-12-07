@@ -4,6 +4,8 @@ A modul átadási naplója. Újabb bejegyzés felülre. A rövid, kötelező ré
 
 Újabb bejegyzés kerüljön legfelülre.
 
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/modules/Import/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](../../handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --module Import`.
+
 ### 2026-12-07, Claude, `AGENTS.md` tömörítése a 32 KiB-os lánchatár miatt (`chore/agents-chain-size`)
 - A `modules/Import/AGENTS.md` 3575 → 2461 bájt (lánc 33662 → 32548, tartalék 220 bájt). A kivett részek a `details.md`-be kerültek: új „Cél” szakasz (a régi „Cél” szöveg szó szerint) és „Szabályok (kifejtve)” (a régi „Szabályok” teljes szövege). Kód és szerződés nem változott.
 - Kipróbálva: `scripts/check-agents-size.sh`, `codex debug prompt-input` (a lánc vége látszik). Nincs kipróbálva: teljes CI.

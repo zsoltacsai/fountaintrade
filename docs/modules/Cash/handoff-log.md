@@ -4,6 +4,8 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerüljön felülre.
 
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/modules/Cash/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](../../handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --module Cash`.
+
 ### 2026-12-07, Claude, a készpénzes eladás és visszatérítés a kerekített összeggel (POS K1, `feat/pos-cash-rounding`)
 - Készült: a `RecordCashSale` a `SaleCompleted::grossTotal + roundingTotal` összeget rögzíti (magyar forint, készpénz: 5/0 Ft kerekítés, a Pos írja le); a POS visszárú a kerekített készpénzt adja vissza a `CashBook::recordRefund`-on át. A `CashBook` szerződés nem változott.
 - Kipróbálva: a Pos `CashRoundingSaleTest` a kassza várt készpénzét ellenőrzi eladás, készpénzes sztornó (nullázódik) és kártyás visszatérítés (a kerekítés a fiókban marad) után; a Cash modulteszt zöld (eredmény a PR-ben).
