@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { usePage } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { onMounted, ref, watch } from 'vue';
 import { useConsent } from '@/composables/useConsent';
+import type { ConsentCategories } from '@/composables/useConsent';
 import { useI18n } from '@/composables/useI18n';
+import { cookies } from '@/routes';
 
 const { t } = useI18n();
 const { state, init, decide, acceptAll, rejectOptional, categories } =
@@ -11,11 +13,18 @@ const { state, init, decide, acceptAll, rejectOptional, categories } =
 const preferencesOpen = ref(false);
 
 const props = usePage().props as unknown as {
-    consent?: { policyVersion?: string };
+    consent?: {
+        policyVersion?: string;
+        decision?: {
+            decided: boolean;
+            categories: Partial<ConsentCategories>;
+            decidedAt: string | null;
+        };
+    };
 };
 
 onMounted(() => {
-    init(props.consent?.policyVersion ?? '');
+    init(props.consent?.policyVersion ?? '', props.consent?.decision);
 
     if (state.stored !== null) {
         preferencesOpen.value = false;
@@ -72,6 +81,13 @@ function savePreferences(): void {
                         class="mt-1 text-sm leading-relaxed text-brand-ink-muted"
                     >
                         {{ t('welcome.cookies.description') }}
+                        <Link
+                            :href="cookies()"
+                            class="underline underline-offset-4 hover:text-brand-ink"
+                            data-test="cookie-notice-link"
+                        >
+                            {{ t('welcome.cookies.notice_link') }}
+                        </Link>
                     </p>
                 </div>
             </div>

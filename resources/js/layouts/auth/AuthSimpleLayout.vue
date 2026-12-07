@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import LocaleSwitcher from '@/components/LocaleSwitcher.vue';
+import CookieConsent from '@/components/marketing/CookieConsent.vue';
 import { useI18n } from '@/composables/useI18n';
 import { home } from '@/routes';
 
@@ -61,5 +62,6 @@ const widthClass = computed(() =>
                 <slot />
             </div>
         </div>
+        <CookieConsent />
     </div>
 </template>

@@ -108,9 +108,32 @@ function open(): void {
     state.visible = true;
 }
 
-function init(version: string): void {
+type ServerDecision = {
+    decided: boolean;
+    categories: Partial<ConsentCategories>;
+    decidedAt: string | null;
+};
+
+function init(version: string, decision?: ServerDecision): void {
     state.version = version;
     state.stored = readStored();
+
+    if (
+        (state.stored === null || state.stored.version !== version) &&
+        decision?.decided === true &&
+        decision.decidedAt !== null
+    ) {
+        state.stored = {
+            version,
+            decidedAt: decision.decidedAt,
+            categories: {
+                necessary: true,
+                analytics: decision.categories.analytics === true,
+                marketing: decision.categories.marketing === true,
+            },
+        };
+    }
+
     state.visible = state.stored === null || state.stored.version !== version;
 }
 

@@ -63,6 +63,6 @@ final class MarkdownLegalDocumentsTest extends TestCase
         $documents = $this->app->make(LegalDocuments::class);
 
         $this->assertNull($documents->find('missing', 'hu'));
-        $this->assertSame(['terms', 'privacy', 'dpa'], $documents->keys());
+        $this->assertSame(['terms', 'privacy', 'cookies', 'dpa'], $documents->keys());
     }
 }
