@@ -93,9 +93,11 @@ return [
     'error_codes' => [
         'EPGP0002' => 'The issuing software is not registered with NAV.',
         'EPGP0013' => 'NAV does not know the currency.',
+        'EPGP0010' => 'NAV reported a save error and the outcome is uncertain; the system reconciles before retrying.',
         'EPGP0017' => 'NAV does not know a VAT category in the report.',
         'EPGP0020' => 'A VAT category appears more than once.',
         'EPGP0046' => 'The tax number does not match the access token.',
+        'EPGP9000' => 'NAV reported an internal error and did not process the request; it will be retried.',
         'EPGP9001' => 'NAV rejected the report as invalid.',
         'authentication_failed' => 'NAV authentication failed.',
         'credentials_missing' => 'The NAV technical access is not configured.',
@@ -106,5 +108,9 @@ return [
         'internal_error' => 'Internal error.',
         'payload_invalid' => 'The stored report is unreadable.',
         'invalid_response' => 'NAV answered with an unexpected response.',
+        'http_404' => 'The NAV endpoint was not found (HTTP 404).',
+        'http_503' => 'The NAV service is temporarily unavailable (HTTP 503).',
+        'request_failed' => 'The NAV request failed and the outcome is uncertain.',
+        'list_unavailable' => 'The NAV reconciliation list is unavailable.',
     ],
 ];

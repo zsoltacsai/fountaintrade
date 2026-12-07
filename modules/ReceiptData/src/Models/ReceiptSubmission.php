@@ -32,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $error_code
  * @property CarbonImmutable|null $submitted_at
  * @property int|null $requested_by
+ * @property bool $allow_open_day
  */
 #[Fillable([
     'applicable_date',
@@ -50,6 +51,7 @@ use Illuminate\Support\Carbon;
     'error_code',
     'submitted_at',
     'requested_by',
+    'allow_open_day',
 ])]
 #[Hidden(['payload'])]
 final class ReceiptSubmission extends Model
@@ -71,6 +73,7 @@ final class ReceiptSubmission extends Model
             'last_attempt_at' => 'immutable_datetime',
             'submitted_at' => 'immutable_datetime',
             'requested_by' => 'integer',
+            'allow_open_day' => 'boolean',
         ];
     }
 

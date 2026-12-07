@@ -25,7 +25,7 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
 
     public function submit(CarbonImmutable $date, ?int $requestedBy = null, bool $allowOpenDay = false): ReceiptSubmissionData
     {
-        return $this->enqueue($this->reports->forDate($date, $allowOpenDay), $requestedBy, false);
+        return $this->enqueue($this->reports->forDate($date, $allowOpenDay), $requestedBy, false, $allowOpenDay);
     }
 
     public function retry(int $submissionId, ?int $requestedBy = null): ?ReceiptSubmissionData
@@ -46,7 +46,7 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
             throw ReceiptSubmissionBlocked::because(['not_retryable']);
         }
 
-        return $this->enqueue($this->reports->forDate($date), $requestedBy, true);
+        return $this->enqueue($this->reports->forDate($date, $submission->allow_open_day), $requestedBy, true, $submission->allow_open_day);
     }
 
     public function find(int $submissionId): ?ReceiptSubmissionData
@@ -64,14 +64,14 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
             ->all());
     }
 
-    private function enqueue(ReceiptDataReport $report, ?int $requestedBy, bool $forceRetry): ReceiptSubmissionData
+    private function enqueue(ReceiptDataReport $report, ?int $requestedBy, bool $forceRetry, bool $allowOpenDay): ReceiptSubmissionData
     {
         $tenantId = (int) ($this->tenantContext->currentTenantId() ?? throw MissingTenantContext::forModel(ReceiptSubmission::class));
 
         try {
-            [$submission, $dispatch] = DB::transaction(fn (): array => $this->store($report, $requestedBy, $forceRetry));
+            [$submission, $dispatch] = DB::transaction(fn (): array => $this->store($report, $requestedBy, $forceRetry, $allowOpenDay));
         } catch (UniqueConstraintViolationException) {
-            [$submission, $dispatch] = DB::transaction(fn (): array => $this->store($report, $requestedBy, $forceRetry));
+            [$submission, $dispatch] = DB::transaction(fn (): array => $this->store($report, $requestedBy, $forceRetry, $allowOpenDay));
         }
 
         if ($dispatch) {
@@ -84,7 +84,7 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
     /**
      * @return array{0: ReceiptSubmission, 1: bool}
      */
-    private function store(ReceiptDataReport $report, ?int $requestedBy, bool $forceRetry): array
+    private function store(ReceiptDataReport $report, ?int $requestedBy, bool $forceRetry, bool $allowOpenDay): array
     {
         $existing = ReceiptSubmission::query()
             ->where('applicable_date', $report->applicableDate->toDateString())
@@ -101,6 +101,7 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
             'locked_until' => null,
             'error_code' => null,
             'requested_by' => $requestedBy,
+            'allow_open_day' => $allowOpenDay,
         ];
 
         if ($existing === null) {

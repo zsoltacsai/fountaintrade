@@ -2,6 +2,13 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/ReceiptData/AGENTS.md`](../../../modules/ReceiptData/AGENTS.md). 
 
+### 2026-12-07, Claude, Sandbox-próba eredménye és a #105 QA alacsony tételei (`fix/enyugta-sandbox-results`)
+- A teljes leírás: `docs/handoff-log.md` (központi); az eredmények: [`details.md`](details.md) „Sandbox-próba eredménye (2026-12-06/07)”.
+- Modulban készült: `NavReceiptClient` (szigorú egész összeg a `/receipt/list` egyeztetésben, szűk kivételkezelés), `ReceiptSubmissionRunner` (300 s bérlet), `ReceiptSubmissionService` / `ReceiptSubmission` (`allow_open_day`, új bővítő migráció), `Settings.vue` és a `lang` hibakódok (hu+en), tesztek.
+- Igazolt a sandboxban: auth, referenciaadat, `create`, `list`, `total`-tűrés 0, nullás sor, sorszámformátum, kategórianév, UUID `requestId`. Nem igazolható: 5 forintos kerekítés (könyvelői kérdés), módosító bizonylat napja, Áfa tv. kerekítés (POS).
+- Kipróbálva: Pint, a modul 90 tesztje (`Http::fake`). Nincs kipróbálva: teljes suite, `compat`, teljes PHPStan (CI).
+- Következő: könyvelői válasz a kerekítésről; `/receipt/modify`, `/receipt/invalidate`; sorszámhézag-jelzés.
+
 ### 2026-12-06, Claude, NAV eNyugta beküldés a sandboxba (`feat/nav-enyugta-submission`)
 - A teljes leírás: `docs/handoff-log.md` (központi), a tervezési döntések és a kézi sandbox-próba: [`details.md`](details.md) „Beküldés a NAV sandboxba”.
 - Modulban készült: `Contracts\ReceiptDataSubmissions` (+ adat, állapot, blokkoló kivétel), `ReceiptSubmission` modell és `receipt_data_submissions` migráció, `BuildReceiptDataReport`, `NavReceiptClient`, `NavReceiptEndpoint` (sandbox-őr), `ReceiptSubmissionRunner` / `ReceiptSubmissionService`, `SubmitReceiptData` sorfeladat, két Artisan parancs, vezérlő és útvonalak (`throttle:nav-sandbox`), beállítási oldal beküldési szakasz (hu+en), `receipt-data.enyugta-submission` flag.
