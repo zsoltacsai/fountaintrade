@@ -22,7 +22,9 @@ use FountainTrade\Invoicing\Invoices\EloquentNavTechnicalUserSettingsDirectory;
 use FountainTrade\Invoicing\Listeners\RecordInvoiceAudit;
 use FountainTrade\Invoicing\Listeners\RecordNavCredentialsAudit;
 use FountainTrade\Invoicing\Listeners\RecordProviderSelectionAudit;
+use FountainTrade\Invoicing\PrivateApi\Console\ListPrivateApiGrants;
 use FountainTrade\Invoicing\PrivateApi\Console\PrunePrivateApiCalls;
+use FountainTrade\Invoicing\PrivateApi\Console\RevokePrivateApiGrants;
 use FountainTrade\Invoicing\PrivateApi\EloquentPrivateApiAccess;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
@@ -56,7 +58,7 @@ final class InvoicingServiceProvider extends ServiceProvider
         Event::listen(InvoiceProviderSelected::class, RecordProviderSelectionAudit::class);
         Event::listen(NavTechnicalUserCredentialsChanged::class, RecordNavCredentialsAudit::class);
 
-        $this->commands([PrunePrivateApiCalls::class]);
+        $this->commands([PrunePrivateApiCalls::class, ListPrivateApiGrants::class, RevokePrivateApiGrants::class]);
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(PrunePrivateApiCalls::NAME)->daily();
         });

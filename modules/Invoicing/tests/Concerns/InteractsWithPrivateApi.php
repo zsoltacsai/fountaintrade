@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiAccess;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiGrantData;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiIssuedToken;
+use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiMode;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiScope;
 
 trait InteractsWithPrivateApi
@@ -48,6 +49,7 @@ trait InteractsWithPrivateApi
         ?User $user = null,
         ?int $grantId = null,
         array $ceiling = [],
+        PrivateApiMode $mode = PrivateApiMode::Live,
     ): array {
         if ($tenantId === null) {
             [$tenantId, $user] = $this->tenantWithMember($role);
@@ -65,6 +67,7 @@ trait InteractsWithPrivateApi
                 expiresAt: CarbonImmutable::now()->addDays(30),
                 reason: 'Integration test',
                 dailyIssueLimit: 200,
+                mode: $mode,
             );
         $issued = $this->access()->createToken(
             grantId: $grant->id,

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\PrivateApi\Http\Controllers;
 
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
+use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiMode;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiScope;
+use FountainTrade\Invoicing\PrivateApi\ApiOutcome;
 use FountainTrade\Invoicing\PrivateApi\InvoiceInputInvalid;
 use FountainTrade\Invoicing\PrivateApi\InvoiceInputValidator;
 use FountainTrade\Invoicing\PrivateApi\PrivateApiInvoices;
@@ -14,6 +16,7 @@ use FountainTrade\Invoicing\PrivateApi\PrivateApiResponder;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 final readonly class PrivateApiController
 {
@@ -30,6 +33,7 @@ final readonly class PrivateApiController
     {
         $principal = $this->principal($request);
         $canIssue = $principal->can(PrivateApiScope::InvoicesIssue)
+            && $principal->mode === PrivateApiMode::Live
             && ($this->providerSettings->currentProviderCode() !== null
                 || ($this->config->get('invoicing.development_issuer.enabled', false) && app()->environment(['local', 'testing'])));
 
@@ -39,6 +43,7 @@ final readonly class PrivateApiController
             'scopes' => $principal->scopes,
             'expires_at' => $principal->tokenExpiresAt->toIso8601String(),
             'currency' => $principal->currency,
+            'mode' => $principal->mode->value,
             'can_issue' => $canIssue,
         ]]);
     }
@@ -46,10 +51,6 @@ final readonly class PrivateApiController
     public function store(Request $request): JsonResponse
     {
         $principal = $this->principal($request);
-
-        if (! $principal->can(PrivateApiScope::InvoicesCreate)) {
-            return $this->insufficientScope($request);
-        }
 
         $key = $this->idempotencyKey($request);
 
@@ -80,20 +81,31 @@ final readonly class PrivateApiController
     {
         $principal = $this->principal($request);
 
-        if (! $principal->can(PrivateApiScope::InvoicesRead)) {
-            return $this->insufficientScope($request);
+        return PrivateApiResponder::respond($request, $this->invoices->show($principal, (int) $invoice));
+    }
+
+    public function pdf(Request $request, string $invoice): Response
+    {
+        $principal = $this->principal($request);
+
+        $result = $this->invoices->pdf($principal, (int) $invoice);
+
+        if ($result instanceof ApiOutcome) {
+            return PrivateApiResponder::respond($request, $result);
         }
 
-        return PrivateApiResponder::respond($request, $this->invoices->show($principal, (int) $invoice));
+        $request->attributes->set(PrivateApiResponder::INVOICE_ID, (int) $invoice);
+
+        return new Response($result, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => sprintf('attachment; filename="invoice-%d.pdf"', (int) $invoice),
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function index(Request $request): JsonResponse
     {
         $principal = $this->principal($request);
-
-        if (! $principal->can(PrivateApiScope::InvoicesRead)) {
-            return $this->insufficientScope($request);
-        }
 
         $reference = $request->query('external_reference');
 
@@ -107,10 +119,6 @@ final readonly class PrivateApiController
     public function issue(Request $request, string $invoice): JsonResponse
     {
         $principal = $this->principal($request);
-
-        if (! $principal->can(PrivateApiScope::InvoicesIssue)) {
-            return $this->insufficientScope($request);
-        }
 
         $key = $this->idempotencyKey($request);
 
