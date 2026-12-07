@@ -5,11 +5,13 @@ usage() {
     cat <<'EOF2'
 Usage: scripts/check-private-api-concealment.sh [--root DIR] [--needle TEXT]... [DIR...]
 
-Fails when the built frontend or the generated route files mention the hidden
-private API. Scans public/build and the Wayfinder output (resources/js/routes,
-resources/js/actions, resources/js/wayfinder) under --root unless DIR arguments
-are given (relative to --root). A missing public/build fails the check, so the
-step cannot pass before the frontend was built.
+Fails when the built frontend mentions the hidden private API. Scans public/build
+under --root unless DIR arguments are given (relative to --root). public/build is
+the only frontend output that ships in the production image; the Wayfinder output
+(resources/js/routes, resources/js/actions) lists every named route, the private API
+included, and is not shipped, so it is not scanned by default: an import of it would
+land in public/build and is caught there. A missing or empty public/build fails the
+check, so the step cannot pass before the frontend was built.
 
 Default needles: api/private, invoicing.private-api
 EOF2
@@ -54,10 +56,7 @@ invoicing.private-api'
 fi
 
 if [ -z "$dirs" ]; then
-    dirs='public/build
-resources/js/routes
-resources/js/actions
-resources/js/wayfinder'
+    dirs='public/build'
     required='public/build'
 else
     required=
@@ -68,6 +67,11 @@ root=${root%/}
 
 if [ -n "$required" ] && [ ! -d "$root/$required" ]; then
     printf 'error: %s/%s does not exist; build the frontend first\n' "$root" "$required" >&2
+    exit 1
+fi
+
+if [ -n "$required" ] && [ -z "$(find "$root/$required" -type f 2>/dev/null | head -n 1)" ]; then
+    printf 'error: %s/%s has no files; build the frontend first\n' "$root" "$required" >&2
     exit 1
 fi
 
