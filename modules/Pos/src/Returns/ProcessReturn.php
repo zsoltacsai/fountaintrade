@@ -167,6 +167,7 @@ final readonly class ProcessReturn
                 $preparedLines[] = [
                     'sale_line_id' => $saleLine->id,
                     'product_id' => $saleLine->product_id,
+                    'is_manual' => $saleLine->is_manual,
                     'description' => $saleLine->description,
                     'quantity' => QuantityMillis::fromMillis($qtyMillis),
                     'unit_price_net' => $saleLine->unit_price_net,
@@ -212,6 +213,7 @@ final readonly class ProcessReturn
                     'net_total' => $line['net']->minorAmount(),
                     'vat_total' => $line['vat']->minorAmount(),
                     'gross_total' => $line['gross']->minorAmount(),
+                    'is_manual' => $line['is_manual'],
                 ]);
             }
 

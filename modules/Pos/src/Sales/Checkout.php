@@ -43,7 +43,7 @@ final readonly class Checkout
     ) {}
 
     /**
-     * @param  list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_code: string}>  $lines
+     * @param  list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_code: string, price_basis?: string|null}>  $lines
      */
     public function complete(
         int $locationId,
@@ -148,6 +148,7 @@ final readonly class Checkout
                     'net_total' => $line['net']->minorAmount(),
                     'vat_total' => $line['vat']->minorAmount(),
                     'gross_total' => $line['gross']->minorAmount(),
+                    'is_manual' => $line['is_manual'],
                 ]);
             }
 
@@ -166,6 +167,9 @@ final readonly class Checkout
                 ));
             }
 
+            $manualLines = array_values(array_filter($prepared, static fn (array $line): bool => $line['is_manual']));
+            $manualGross = array_sum(array_map(static fn (array $line): int => $line['gross']->minorAmount(), $manualLines));
+
             $connection->afterCommit(static fn () => event(new SaleCompleted(
                 tenantId: $sale->tenant_id,
                 saleId: $sale->id,
@@ -177,6 +181,8 @@ final readonly class Checkout
                 vatTotal: $sale->vat_total,
                 grossTotal: $sale->gross_total,
                 roundingTotal: $sale->rounding_total,
+                manualLineCount: count($manualLines),
+                manualGrossTotal: $manualGross,
                 actorId: $sale->actor_id,
                 occurredAt: $sale->completed_at->toImmutable(),
             )));
@@ -188,8 +194,8 @@ final readonly class Checkout
     }
 
     /**
-     * @param  list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_code: string}>  $lines
-     * @return list<array{product_id: int|null, description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, vat_rate_code: string, vat_treatment: VatTreatment, net: Money, vat: Money, gross: Money}>
+     * @param  list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_code: string, price_basis?: string|null}>  $lines
+     * @return list<array{product_id: int|null, is_manual: bool, description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, vat_rate_code: string, vat_treatment: VatTreatment, net: Money, vat: Money, gross: Money}>
      */
     private function prepareLines(array $lines, string $currency, string $countryCode): array
     {
@@ -217,13 +223,21 @@ final readonly class Checkout
                 throw InvalidSale::invalidLine();
             }
 
-            $unitNet = Money::ofMajor($line['unit_price'], $currency, RoundingRule::HalfUp);
-            $net = $unitNet->multipliedBy($quantity, RoundingRule::HalfUp);
+            $priceBasis = ($line['price_basis'] ?? 'net') === 'gross' ? 'gross' : 'net';
+            $unitPrice = Money::ofMajor($line['unit_price'], $currency, RoundingRule::HalfUp);
             $vatRate = $this->vatRates->resolve($countryCode, $line['vat_rate_code'], $this->vatDate($countryCode));
-            $breakdown = $this->vat->fromNet($net, $vatRate->rateBasisPoints, $vatRate->code);
+
+            if ($priceBasis === 'gross') {
+                $breakdown = $this->vat->fromGross($unitPrice->multipliedBy($quantity, RoundingRule::HalfUp), $vatRate->rateBasisPoints, $vatRate->code);
+                $unitNet = $breakdown->net->dividedBy($quantity, RoundingRule::HalfUp);
+            } else {
+                $unitNet = $unitPrice;
+                $breakdown = $this->vat->fromNet($unitNet->multipliedBy($quantity, RoundingRule::HalfUp), $vatRate->rateBasisPoints, $vatRate->code);
+            }
 
             $prepared[] = [
                 'product_id' => $product?->id,
+                'is_manual' => $product === null,
                 'description' => mb_substr($description, 0, 255),
                 'quantity' => $quantity,
                 'unit_price_net' => $unitNet,

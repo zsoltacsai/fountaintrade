@@ -29,9 +29,27 @@
         "pos.closings.manage": {
             "description": "Create and lock POS daily closings.",
             "roles": ["manager", "cashier"]
+        },
+        "pos.sales.manual-line": {
+            "description": "Add manual lines (no catalogue product) to a sale.",
+            "roles": ["manager", "cashier"]
+        },
+        "pos.sales.approve-manual-line": {
+            "description": "Add manual lines when the workspace requires approval for them.",
+            "roles": ["manager"]
+        },
+        "pos.settings.manage": {
+            "description": "Change the POS settings of the workspace.",
+            "roles": ["manager"]
         }
     },
     "plans": [],
+    "features": {
+        "pos.sale-sound": {
+            "description": "Sale sound setting and playback on the till after a successful sale.",
+            "since": "2.0.0"
+        }
+    },
     "providers": [
         "FountainTrade\\Pos\\Providers\\PosServiceProvider"
     ]
