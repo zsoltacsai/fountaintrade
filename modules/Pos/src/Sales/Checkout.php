@@ -87,15 +87,18 @@ final readonly class Checkout
             $grossTotal = $grossTotal->plus($line['gross']);
         }
 
+        $roundingMinor = CashRounding::difference($grossTotal->minorAmount(), $currency, $paymentMethod);
+        $payable = Money::ofMinor($grossTotal->minorAmount() + $roundingMinor, $currency);
+
         $paid = $paymentMethod === PaymentMethod::Card
             ? $grossTotal
             : Money::ofMajor($cashReceived ?? '0', $currency, RoundingRule::HalfUp);
 
-        if ($paymentMethod === PaymentMethod::Cash && $paid->lessThan($grossTotal)) {
+        if ($paymentMethod === PaymentMethod::Cash && $paid->lessThan($payable)) {
             throw InvalidSale::cashShort();
         }
 
-        $change = $paid->minus($grossTotal);
+        $change = $paid->minus($payable);
 
         $connection = DB::connection();
         $sale = $connection->transaction(function () use (
@@ -112,6 +115,7 @@ final readonly class Checkout
             $grossTotal,
             $paid,
             $change,
+            $roundingMinor,
         ): Sale {
             $sale = Sale::query()->create([
                 'location_id' => $locationId,
@@ -123,6 +127,7 @@ final readonly class Checkout
                 'gross_total' => $grossTotal->minorAmount(),
                 'paid_total' => $paid->minorAmount(),
                 'change_total' => $change->minorAmount(),
+                'rounding_total' => $roundingMinor,
                 'note' => $note,
                 'receipt_number' => $this->receiptNumbers->next(),
                 'receipt_token' => bin2hex(random_bytes(32)),
@@ -171,6 +176,7 @@ final readonly class Checkout
                 netTotal: $sale->net_total,
                 vatTotal: $sale->vat_total,
                 grossTotal: $sale->gross_total,
+                roundingTotal: $sale->rounding_total,
                 actorId: $sale->actor_id,
                 occurredAt: $sale->completed_at->toImmutable(),
             )));

@@ -7,7 +7,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `cash_registers`, `cash_sessions`, `cash_movements` táblák; `CashRegister`, `CashSession`, `CashMovement` modellek a `BelongsToTenant` traittal.
 - Telephelyenként egy pénztár; pénztáranként egyszerre egy nyitott kassza.
 - `/app/cash` oldal: pénztár létrehozása, kassza nyitása nyitó összeggel, befizetés/kifizetés rögzítése, kassza zárása a megszámolt készpénzzel (várt, megszámolt, eltérés), legutóbbi kasszák és mozgások; JSON-válasz is.
-- A készpénzes POS-eladás a `Pos\Events\SaleCompleted` eseményen át automatikusan mozgást kap a telephely nyitott kasszájához; kártyás eladás nem mozdít készpénzt.
+- A készpénzes POS-eladás a `Pos\Events\SaleCompleted` eseményen át automatikusan mozgást kap a telephely nyitott kasszájához (a kerekített fizetendő összeggel, `grossTotal + roundingTotal`, magyar forintnál 5/0 Ft szabály); kártyás eladás nem mozdít készpénzt.
 - A pénznem a bérlő pénzneme; az összegek egész minor egységben, `Money`-val.
 - Súgó: `/app/cash/help` (`cash/Help`), en/hu.
 - Nincs feature flag: a Tulajdonos, a Vezető és a Pénztáros számára teljes szelet.

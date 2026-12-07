@@ -5,6 +5,7 @@ declare(strict_types=1);
 use FountainTrade\Core\Http\Controllers\AcceptTenantInvitationController;
 use FountainTrade\Core\Http\Controllers\AuditLogController;
 use FountainTrade\Core\Http\Controllers\NotificationController;
+use FountainTrade\Core\Http\Controllers\PrivacyRegimeController;
 use FountainTrade\Core\Http\Controllers\TaxpayerLookupController;
 use FountainTrade\Core\Http\Controllers\TenantInvitationController;
 use FountainTrade\Core\Http\Controllers\TenantMemberController;
@@ -97,6 +98,8 @@ Route::middleware(['web', 'feature:core.tenant-settings', 'auth', 'verified', 't
             ->name('tenant-settings.update');
         Route::patch('settings/tenant/profile', [TenantSettingsController::class, 'updateProfile'])
             ->name('tenant-settings.profile.update');
+        Route::get('settings/tenant/privacy', [PrivacyRegimeController::class, 'show'])
+            ->name('tenant-settings.privacy');
     });
 
 Route::middleware(['web'])

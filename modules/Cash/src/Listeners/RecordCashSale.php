@@ -25,7 +25,7 @@ final readonly class RecordCashSale
         }
 
         try {
-            $amount = Money::ofMinor($event->grossTotal, $event->currencyCode)->majorAmount();
+            $amount = Money::ofMinor($event->grossTotal + $event->roundingTotal, $event->currencyCode)->majorAmount();
 
             $this->cash->recordSale($event->locationId, $amount, '#'.$event->saleId, $event->actorId);
         } catch (Throwable $exception) {
