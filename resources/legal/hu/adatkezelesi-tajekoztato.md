@@ -54,11 +54,7 @@ A díjak befizetéséről a Szolgáltató számlát állít ki, amelyet a számv
 
 A webhely a működéshez feltétlenül szükséges sütiket mindig használja; az analitikai és marketing sütik csak a látogató hozzájárulásával működnek. A hozzájárulás a lábléc „Sütibeállítások” hivatkozásán bármikor módosítható.
 
-| Süti | Cél | Élettartam |
-|---|---|---|
-| `{{session.cookie}}` | Bejelentkezett munkamenet azonosítója | Munkamenet |
-| `XSRF-TOKEN` | Kérések hamisítás elleni védelme | Munkamenet |
-| `{{visitor.cookie}}` | A sütibeállítás-nyilatkozat azonosítója | 1 év |
+{{cookies.table}}
 
 ## 6. Kik ismerhetik meg az adatokat
 
