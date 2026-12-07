@@ -4,7 +4,7 @@ set -u
 printf '%s\n' "$*" >>"${STUB_CURL_LOG:-/dev/null}"
 
 if [[ -n ${STUB_CURL_FAIL:-} ]]; then
-    printf 'curl: (22) The requested URL returned error: 500\n' >&2
+    printf 'curl: (22) The requested URL %s returned error: 500\n' "${*: -1}" >&2
     exit 22
 fi
 

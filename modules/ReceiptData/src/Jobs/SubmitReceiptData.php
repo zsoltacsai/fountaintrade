@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\ReceiptData\Jobs;
 
+use FountainTrade\Core\Contracts\Queue\QueueName;
 use FountainTrade\Core\Contracts\Tenancy\TenantAware;
 use FountainTrade\ReceiptData\Services\ReceiptSubmissionRunner;
 use Illuminate\Bus\Queueable;
@@ -22,7 +23,9 @@ final class SubmitReceiptData implements ShouldQueue, TenantAware
     public function __construct(
         public readonly int $tenantId,
         public readonly int $submissionId,
-    ) {}
+    ) {
+        $this->onQueue(QueueName::Invoicing->value);
+    }
 
     public function tenantId(): int
     {

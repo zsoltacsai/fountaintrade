@@ -1182,6 +1182,11 @@ final class ReceiptSubmissionTest extends TestCase
         return $this->postJsonOn($day, route('pos.store'), $payload)->assertCreated();
     }
 
+    public function test_the_submission_job_runs_on_the_invoicing_queue(): void
+    {
+        $this->assertSame('invoicing', (new SubmitReceiptData(1, 1))->queue);
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      * @return TestResponse<Response>

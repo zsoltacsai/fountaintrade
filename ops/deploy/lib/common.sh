@@ -145,6 +145,10 @@ log_event() {
     fi
     line+="}"
 
+    if [[ ! -e $LOG_FILE ]]; then
+        (umask 027 && : >"$LOG_FILE")
+    fi
+
     printf '%s\n' "$line" >>"$LOG_FILE"
     printf 'ft-deploy: %s %s%s\n' "$step" "$status" "${message:+ ($message)}" >&2
 }

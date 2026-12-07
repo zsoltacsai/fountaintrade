@@ -61,12 +61,13 @@ tests() {
 deploy_scripts() {
     section 'shellcheck (deployer, backup, release, monitor, hooks, simulation, compatibility probe)'
     shellcheck -x -P ops/deploy ops/deploy/ft-deploy ops/deploy/hooks/*.sh ops/deploy/tests/stubs/* docker/php/entrypoint-prod.sh docker/ci/compat.sh scripts/ci-compat.sh scripts/check-agents-size.sh scripts/check-private-api-concealment.sh
+    shellcheck -x -P docker/php docker/php/ft-worker docker/php/tests/stubs/*
     shellcheck -x -P ops/backup ops/backup/ft-backup ops/backup/tools/ft-backup-tools ops/backup/tests/stubs/*
     shellcheck -x -P ops/deploy-sim ops/deploy-sim/e2e.sh ops/deploy-sim/backup-e2e.sh
     shellcheck -x -P ops/release ops/release/ft-release ops/release/tests/helpers.bash
     shellcheck -x -P ops/monitor ops/monitor/ft-monitor ops/monitor/ft-alert-webhook ops/monitor/tests/helpers.bash ops/monitor/tests/stubs/*
-    section 'bats (deployer, backup, release, monitor, scripts)'
-    bats ops/deploy/tests ops/backup/tests ops/release/tests ops/monitor/tests scripts/tests
+    section 'bats (deployer, backup, release, worker, monitor, scripts)'
+    bats ops/deploy/tests ops/backup/tests ops/release/tests docker/php/tests ops/monitor/tests scripts/tests
 }
 
 compat() {

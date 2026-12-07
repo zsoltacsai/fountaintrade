@@ -2,6 +2,10 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
 
+### 2026-12-07, Claude, Sor-topológia és bérlőnkénti méltányosság (ops R4, `feat/ops-queues-fairness`)
+- Új `Contracts\Queue\QueueName` (a sorok nevei) és `Contracts\Queue\TenantFairness` (feladat-middleware, `TenantAware` feladatokra): sorra és bérlőre egyszerre legfeljebb `concurrency` feladat, percenként legfeljebb `per_minute` indulhat; a korlát az atomi `add`/`increment` gyorsítótár-műveleteken alapul (Redis élesben), a slot `finally`-ban szabadul, a slot élettartama legalább a feladat `$timeout` + 60 s, a korai lejárat naplóba kerül; szinkron (`sync`) sorban a middleware átengedi a feladatot. Szerződésváltozás: kizárólag bővítés.
+- Kipróbálva: `modules/Core/tests/Queue` (10 teszt). Nincs kipróbálva: valódi Redis és több worker-folyamat; részletek: [`docs/handoff-log.md`](../../handoff-log.md), [`docs/scaling.md`](../../scaling.md).
+
 ### 2026-12-07, Claude, Adatvédelmi alapok S3: QA-javítások a #120-hoz (`feat/data-protection-consent-state`)
 - A #120 QA-ja három észrevételt hozott; mindhárom javítva:
 - (1) KÖZEPES: `Sec-GPC: 1` esetén az elemzés és a marketing is tiltott (`CookieConsentState::decision`, `ConsentController::store`), a napló és a süti is ezt rögzíti; tesztek: `ConsentStateTest`, `tests/Feature/ConsentTest.php`.
