@@ -1,5 +1,7 @@
 # ReceiptData – változásnapló
 
+> **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/ReceiptData/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog ReceiptData`.
+
 ## 2.0.0 (fejlesztés alatt)
 
 - **Éles NAV eNyugta előkészítése (alapból kikapcsolva):** `NavReceiptEndpoint` az éles hosttal bővítve (`receipt-if.enyugta.nav.gov.hu`), de csak a `RECEIPT_DATA_PRODUCTION_ENABLED` környezeti kapcsoló és az új `receipt-data.enyugta-production` flag együtt nyitja; környezetenként külön host-ellenőrzés; a beküldés sora környezetet kap (`receipt_data_submissions.environment`, bővítő migráció); külön, titkosított éles hitelesítő (`receipt_data_production_credentials`, `ft:receipt-data:production-credentials`), a sandbox hitelesítő éles kérésben nem használható.

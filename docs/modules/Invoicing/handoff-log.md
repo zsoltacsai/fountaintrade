@@ -2,6 +2,11 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Invoicing/AGENTS.md`](../../../modules/Invoicing/AGENTS.md). A részletek: [`details.md`](details.md).
 
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/modules/Invoicing/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](../../handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --module Invoicing`.
+
+### 2026-12-07, Claude, Hozzáférési napló a számlalistán és a PDF-en (7a. S5)
+- Lásd: [`docs/handoff-log.md`](../../handoff-log.md) (7a. S5), [`docs/audit.md`](../../audit.md). Kipróbálva: a modul tesztjei. Nincs kipróbálva: teljes PHPStan/phpat helyben.
+
 ### 2026-12-07, Claude, privát számlázó-API további szeletei és belső útmutató (`feat/invoicing-finalization-private-api`)
 - Készült: PDF-végpont, sandbox/éles mód (`invoicing_api_grants.mode`, `409 sandbox_mode`), `ft:private-api:list` és `ft:private-api:revoke` (`--all`), `RequirePrivateApiScope`, útmutató 1.1.0 és `ft-private-invoicing-api` skill, `PrivateApiGuideTest`, a `scripts/check-private-api-concealment.sh` CI-ellenőrzés, a számlalista lapozása és keresése. A teljes napló, a halasztott elemek indoka és a tervtől való eltérések: [`docs/handoff-log.md`](../../handoff-log.md) 2026-12-07-i Invoicing-bejegyzése.
 - Szerződésváltozás: `Contracts\PrivateApi\PrivateApiMode`, `createGrant(…, PrivateApiMode $mode = Sandbox)`, `revokeGrant(?int …)`, `revokeAllGrants()`, `PrivateApiGrantData::$mode`; bővítő migráció.

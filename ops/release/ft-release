@@ -97,7 +97,7 @@ module_changed() {
         "modules/$directory" \
         ":(exclude)modules/$directory/tests" \
         ":(exclude)modules/$directory/AGENTS.md" \
-        ":(exclude)modules/$directory/CHANGELOG.md"
+        ":(exclude)modules/$directory/CHANGELOG.md"         ":(exclude)modules/$directory/changelog.d"
 }
 
 changelog_heading() {

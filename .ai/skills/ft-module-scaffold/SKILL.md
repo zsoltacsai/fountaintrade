@@ -172,9 +172,9 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 A Codex az `AGENTS.md`-láncot csak 32 KiB-ig olvassa, ezért a modul hosszú részei a `docs/modules/<Modul>/` alatt vannak (leírás: [`docs/module-docs.md`](../../docs/module-docs.md)). **Munka előtt olvasd el:**
 
 - [`details.md`](../../docs/modules/<Modul>/details.md): Jelenlegi állapot, Nyilvános szerződések, Kiadott események, Figyelt események, Beállításkulcsok, Táblák, Nyitott feladatok.
-- [`handoff-log.md`](../../docs/modules/<Modul>/handoff-log.md): az átadási napló (újabb bejegyzés felülre); az utolsó bejegyzéseket olvasd el, és a munka végén ide írj újat.
+- [`handoff/`](../../docs/modules/<Modul>/handoff): az átadási napló bejegyzés-fájljai (`<ÉÉÉÉ-HH-NN>-<téma>.md`); az utolsó bejegyzéseket olvasd el, és a munka végén új fájlt írj (szabály: `docs/handoff/README.md`).
 ```
 
-A `docs/modules/<Modul>/details.md` szakaszai: `## Jelenlegi állapot (<verzió>)`, `## Nyilvános szerződések (`src/Contracts`)`, `## Kiadott események`, `## Figyelt események`, `## Beállításkulcsok`, `## Táblák` (előtag: `<előtag>_`), `## Nyitott feladatok`. A `handoff-log.md` bejegyzései `### <dátum>, <ki>, <téma>` fejlécűek, a formátum az `ft-handoff` szerint.
+A `docs/modules/<Modul>/details.md` szakaszai: `## Jelenlegi állapot (<verzió>)`, `## Nyilvános szerződések (`src/Contracts`)`, `## Kiadott események`, `## Figyelt események`, `## Beállításkulcsok`, `## Táblák` (előtag: `<előtag>_`), `## Nyitott feladatok`. A `handoff/` bejegyzés-fájljai `### <dátum>, <ki>, <téma>` fejlécűek, a formátum az `ft-handoff` szerint; új modulnak nincs `handoff-log.md`-je (az archívum), csak `handoff/` mappája.
 
-A `CHANGELOG.md` első sora: `# <Modul> – változásnapló`, alatta `## <verzió> (fejlesztés alatt)` és a változások listája.
+A `CHANGELOG.md` új modulnál csak a címsor (`# <Modul> – változásnapló`) és a `docs/handoff-log.md`-ből átvett `> **Archívum.**` megjegyzés sora (modul-specifikus útvonalakkal); a változások a `changelog.d/<téma>.md` fájlokba kerülnek (`- ` listaelemek), a `## <verzió>` fejlécet a kiadás állítja össze.

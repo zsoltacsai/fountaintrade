@@ -11,6 +11,9 @@ use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\I18n\LocaleData;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessKind;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\PaymentMethod;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
@@ -37,6 +40,7 @@ final readonly class TenantSettingsController
         private TenantProfileService $profiles,
         private TenantPermissions $permissions,
         private LocaleRegistry $locales,
+        private PersonalDataAccessLog $accessLog,
     ) {}
 
     public function show(Request $request): InertiaResponse|JsonResponse
@@ -51,6 +55,17 @@ final readonly class TenantSettingsController
 
         $actor = $request->user();
         $profile = $this->profiles->current();
+
+        if ($profile instanceof TenantProfile) {
+            $this->accessLog->record(new PersonalDataAccess(
+                kind: PersonalDataAccessKind::Viewed,
+                subjectType: 'core_tenant_profile',
+                subjectId: $tenant->id,
+                count: 1,
+                purpose: 'workspace_settings',
+                fields: ['identity', 'contact', 'address', 'bank'],
+            ));
+        }
 
         return Inertia::render('core/TenantSettings', [
             'tenant' => self::serialize($tenant),

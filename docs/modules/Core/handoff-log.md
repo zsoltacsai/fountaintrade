@@ -2,17 +2,12 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
 
-### 2026-12-07, Claude, S9 QA-javítás (`feat/data-protection-dpa`)
-- Tervezet-fejléc és -megjegyzés a DPA-n, regisztrációs hivatkozások, docs; részletek: [`docs/handoff-log.md`](../../handoff-log.md).
-### 2026-12-07, Claude, Adatvédelmi alapok S9: adatfeldolgozói szerződés, mellékletek, elfogadás (`feat/data-protection-dpa`)
-- Kiindulás: `main` (a #116 után); a [`docs/data-protection.md`](data-protection.md) S9 szelete (D1). Független az S3/S5/S6-tól.
-- Készült: a magyar szöveg bővítve az 1–3. melléklettel és a megrendelő adataival; angol szöveg; EU, UK és US jogrendszeri melléklet hu+en; `DataProcessingAgreement` (bérlői példány a jogrendszer mellékletével és a cégadatokkal, nyilvános teljes változat); `core_dpa_acceptances` + `DpaAcceptances` (verziónként egyszeri, SHA-256 lenyomat, IP-hash, audit); regisztrációkori elfogadás; `/app/settings/tenant/dpa` oldal (megtekintés, tulajdonosi elfogadás, letöltés), `dpaBanner` sáv a tulajdonosnak; `/dpa` a mellékletekkel.
-- Döntések: a verzióváltás nem blokkolja az alkalmazást (sáv, nem kapu), hogy ne akadjon el a kassza; meglévő bérlőnek nincs automatikus elfogadás, az első tulajdonosi látogatáskor kér; az ÁSZF-elfogadás szövege kiegészült a DPA-val (külön jelölőnégyzet nincs); az `other` jogrendszer az EU-mellékletet kapja; a DPA verziója külön kulcs, hogy az ÁSZF módosítása ne kérjen újraelfogadást.
-- Szerződésváltozás (additív): Core `Contracts\Legal` (`DataProcessingAgreement`, `DpaAcceptances`, `DpaAcceptance`, `LegalDocuments::findAnnex`, `find(..., $variables)`, `LegalDocument::$markdown/$hash`); új tábla (expand).
-- Kipróbálva (Docker): `DataProcessingAgreementTest`, `DpaAcceptancesTest`, `DataProcessingAgreementPageTest`, a regisztrációs tesztek; Pint, `ft:i18n:check`, `npm run types:check`, `vp check`. A teljes PHPStan/phpat és a teljes tesztkészlet a CI-n.
-- Nincs kipróbálva: a szöveg jogi tartalma (SCC 2021/914 2. és 3. modul, UK Addendum/IDTA, CCPA „service provider” feltételek; a szolgáltató adatai és az al-adatfeldolgozók helyőrzők); böngészős megjelenítés; a letöltött fájl nyomtatott kinézete.
-- Következő: S10 (angol adatvédelmi tájékoztató, bérlői sablonok); az S4 a #120 után.
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/modules/Core/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](../../handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --module Core`.
 
+### 2026-12-07, Claude, S5 QA-javítás (`feat/data-protection-access-audit`)
+- A deduplikációs kulcs a `TenantContext` bérlőjét használja; privát API PDF naplózása; az `ft:audit:prune` kiírja a hozzáférési határt is. Részletek: [`docs/handoff-log.md`](../../handoff-log.md). Kipróbálva: `PersonalDataAccessLogTest`, `PrivateApiPdfTest`, `AuditRetentionTest`.
+### 2026-12-07, Claude, Személyes adat hozzáférési napló (7a. S5, `feat/data-protection-access-audit`)
+- Lásd: [`docs/handoff-log.md`](../../handoff-log.md) (7a. S5), [`docs/audit.md`](../../audit.md). Kipróbálva: a modul tesztjei. Nincs kipróbálva: teljes PHPStan/phpat helyben.
 ### 2026-12-07, Claude, Adatvédelmi alapok S3: QA-javítások a #120-hoz (`feat/data-protection-consent-state`)
 - A #120 QA-ja három észrevételt hozott; mindhárom javítva:
 - (1) KÖZEPES: `Sec-GPC: 1` esetén az elemzés és a marketing is tiltott (`CookieConsentState::decision`, `ConsentController::store`), a napló és a süti is ezt rögzíti; tesztek: `ConsentStateTest`, `tests/Feature/ConsentTest.php`.

@@ -4,6 +4,8 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerülj felülre.
 
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/modules/Inventory/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](../../handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --module Inventory`.
+
 ### 2026-12-07, Claude, alacsony készlet, átvezetés, leltár (`feat/catalog-inventory-completion`)
 - Készült: `inventory_stock_thresholds`, `LowStockMonitor`, `LowStockReached` (küszöb-átlépéskor); `inventory_stock_transfers` + `StockTransfers` (azonnali, atomi, `TransferOut`/`TransferIn`); `inventory_stock_takes` + `StockTakes`; felületek (`LowStock`, `Transfers`, `StockTakes`, `StockTake`); a készletlista `findMany`-vel old fel. Döntések: `details.md` „Alacsony készlet, átvezetés, leltár (L1–L3)”.
 - Szerződésváltozás: additív (új szerződések és események, `StockMovementReason::TransferOut|TransferIn`); a kézi mozgásűrlap csak a kézi okokat fogadja.
