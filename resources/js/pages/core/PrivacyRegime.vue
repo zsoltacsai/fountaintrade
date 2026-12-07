@@ -167,7 +167,9 @@ const { t } = useI18n();
             class="flex flex-col gap-2 rounded-lg border border-border p-4 text-sm"
             data-test="privacy-regime-transfers"
         >
-            <h3 class="font-medium">{{ t('core::privacy.transfers.title') }}</h3>
+            <h3 class="font-medium">
+                {{ t('core::privacy.transfers.title') }}
+            </h3>
             <p v-if="regime.transfer_mechanism === 'scc'">
                 {{ t('core::privacy.transfers.scc') }}
             </p>

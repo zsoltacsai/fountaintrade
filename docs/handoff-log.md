@@ -1,3 +1,12 @@
+### 2026-12-07, Claude, Adatvédelmi alapok S2: jogrendszer-profilok (`feat/data-protection-regimes`)
+- Kiindulás: `main` (a #111 után); a [`docs/data-protection.md`](data-protection.md) S2 szelete (D6). Csak Core; kizárólag bővítés, új tábla és migráció nincs.
+- Készült: `Contracts\Privacy\PrivacyRegimes` + `PrivacyRegime`, `PrivacyRegimeKey`, `ConsentModel`, `TransferMechanism`; `ConfigPrivacyRegimes` és `config/privacy-regimes.php` (EU/EGT, UK, USA állam-jelzővel, egyéb); `GET /app/settings/tenant/privacy` oldal és JSON (`core.settings.view`, `core.tenant-settings` flag); hu/en szövegek; a bérlőbeállítások oldala hivatkozik rá.
+- Döntések: az `other` ország GDPR-hasonló alapszabályt kap; a számviteli megőrzési idő csak HU-ra „megerősített” (8 év), a többi (EU 8, UK 6, USA 7) helyőrző, könyvelő ellenőrzi; az USA-állam törvényeinek listája (CA, CO, CT, MT, OR, TX, UT, VA) tájékoztató, jogász ellenőrzi; a felület „tervezet” sávot mutat, amíg a `legal.reviewed` hamis.
+- Szerződésváltozás: additív, a Core `Contracts\Privacy` névterében (lásd fent); breaking nincs.
+- Kipróbálva (Docker): `modules/Core/tests/Privacy` 32 teszt zöld (a `PrivacyRegimesTest` és a `PrivacyRegimePageTest` új), Pint tiszta.
+- Nincs kipróbálva: a teljes PHPStan és a phpat helyben (időtúllépés a terhelt gépen; a `CI Gate` futtatja); az oldal böngészőben; `vue-tsc` a generált útvonalak nélkül.
+- Következő: S3 (`feat/data-protection-consent-state`).
+
 ### 2026-12-07, Claude, Kassza és offline PWA: szeletterv és offline szabályok (K0, `feat/pos-offline-pwa`)
 - Megbízás: a Kassza (POS, Cash) és az offline PWA teljes megvalósítása a terv 16. pontjának 4. és 6. szakasza és a 19. pont „Kassza és bolt” táblája szerint, szeletenként egy PR-ben. Kiindulás: `main` (`1e5aba5`, #110 után).
 - Felmérés (a repó állapota): kész az online kassza (`Checkout`), nyugta + QR + nyilvános token, részleges visszárú és sztornó, napi zárás bérlői időzónával, a Cash modul (pénztár, kassza, mozgás), tranzakciós `FT-000001` sorszám. Hiányzik: készpénz 5/0 Ft kerekítés (`roundingTotal`), kézi tétel jogosultsága/jelölése/riport-csoportja, kassza beállítások (nincs modulbeállítás-tár), az offline PWA, eszköz-párosítás, eszközönkénti nyugtaszám, 12 órás korlát, ütközés-szabályok, vevőkijelző, e-mailes nyugta, mobil leltár. A részletes tábla: [`modules/Pos/offline.md`](modules/Pos/offline.md).

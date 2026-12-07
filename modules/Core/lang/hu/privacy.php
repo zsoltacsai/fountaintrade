@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 return [
     'title' => 'Adatvédelmi jogrendszer',
-    'nav' => 'Adatvédelmi jogrendszer',
     'description' => 'A munkaterület országa szerint rád vonatkozó adatvédelmi szabályok összefoglalója.',
     'draft_notice' => 'Tervezet: az összefoglaló tájékoztató jellegű sablon, jogászi jóváhagyásig nem tekinthető jogi tanácsnak.',
     'retention_unverified' => 'A számviteli megőrzési idő ennél az országnál még nincs könyvelővel megerősítve.',

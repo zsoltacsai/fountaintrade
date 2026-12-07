@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 return [
     'title' => 'Privacy regime',
-    'nav' => 'Privacy regime',
     'description' => 'A summary of the data protection rules that apply to this workspace by its country.',
     'draft_notice' => 'Draft: this summary is an informational template and is not legal advice until a lawyer has approved it.',
     'retention_unverified' => 'The accounting retention period for this country has not yet been confirmed by an accountant.',
