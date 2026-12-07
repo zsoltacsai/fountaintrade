@@ -42,6 +42,7 @@ use FountainTrade\Core\Contracts\Notifications\NotificationCenter;
 use FountainTrade\Core\Contracts\Notifications\NotificationInbox;
 use FountainTrade\Core\Contracts\Privacy\ConsentLog;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
+use FountainTrade\Core\Contracts\Privacy\PrivacyRegimes;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TaxpayerLookup;
 use FountainTrade\Core\Contracts\Tenancy\TenantAccess;
@@ -100,6 +101,7 @@ use FountainTrade\Core\Notifications\DatabaseNotificationInbox;
 use FountainTrade\Core\Notifications\NotificationService;
 use FountainTrade\Core\Policies\TenantInvitationPolicy;
 use FountainTrade\Core\Privacy\AuditPersonalDataAccessLog;
+use FountainTrade\Core\Privacy\ConfigPrivacyRegimes;
 use FountainTrade\Core\Privacy\DatabaseConsentLog;
 use FountainTrade\Core\Registration\NavTaxpayerLookup;
 use FountainTrade\Core\Registration\TenantRegistrationService;
@@ -148,6 +150,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/tenancy.php', 'core_tenancy');
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/audit.php', 'core_audit');
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/privacy.php', 'core_privacy');
+        $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/privacy-regimes.php', 'core_privacy_regimes');
 
         $this->app->scoped(CurrentTenantContext::class);
         $this->app->bindIf(TenantContext::class, fn (): TenantContext => $this->app->make(CurrentTenantContext::class));
@@ -187,6 +190,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(AuditLogReader::class, AuditLogger::class);
         $this->app->singleton(ConsentLog::class, DatabaseConsentLog::class);
         $this->app->singleton(PersonalDataAccessLog::class, AuditPersonalDataAccessLog::class);
+        $this->app->singleton(PrivacyRegimes::class, ConfigPrivacyRegimes::class);
         $this->app->singleton(LegalDocuments::class, MarkdownLegalDocuments::class);
         $this->app->singleton(TenantDirectory::class, EloquentTenantDirectory::class);
         $this->app->scoped(TenantAccess::class, TenantAccessManager::class);

@@ -28,6 +28,7 @@ use Illuminate\Support\Carbon;
  * @property int $net_total
  * @property int $vat_total
  * @property int $gross_total
+ * @property int $rounding_total
  * @property string|null $reason
  * @property int|null $actor_id
  * @property Carbon $returned_at
@@ -44,6 +45,7 @@ use Illuminate\Support\Carbon;
     'net_total',
     'vat_total',
     'gross_total',
+    'rounding_total',
     'reason',
     'actor_id',
     'returned_at',
@@ -65,6 +67,7 @@ final class SaleReturn extends Model
             'net_total' => 'integer',
             'vat_total' => 'integer',
             'gross_total' => 'integer',
+            'rounding_total' => 'integer',
             'returned_at' => 'immutable_datetime',
         ];
     }
@@ -99,6 +102,7 @@ final class SaleReturn extends Model
             netTotal: $this->net_total,
             vatTotal: $this->vat_total,
             grossTotal: $this->gross_total,
+            roundingTotal: $this->rounding_total,
             reason: $this->reason,
             actorId: $this->actor_id,
             returnedAt: $this->returned_at->toImmutable(),

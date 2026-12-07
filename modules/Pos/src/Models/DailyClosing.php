@@ -145,6 +145,8 @@ final class DailyClosing extends Model
                 returnsCount: (int) ($row['returns_count'] ?? 0),
                 returnsGross: (int) ($row['returns_gross'] ?? 0),
                 netGross: (int) ($row['net_gross'] ?? 0),
+                salesRounding: (int) ($row['sales_rounding'] ?? 0),
+                returnsRounding: (int) ($row['returns_rounding'] ?? 0),
             ),
             array_values($this->payment_breakdown),
         );

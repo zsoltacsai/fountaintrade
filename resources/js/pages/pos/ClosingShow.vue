@@ -22,6 +22,8 @@ type PaymentRow = {
     returns_count: number;
     returns_gross_formatted: string;
     net_gross_formatted: string;
+    net_rounding_formatted: string;
+    net_settled_formatted: string;
 };
 
 type ClosingWindow = {
@@ -238,6 +240,12 @@ const { t } = useI18n();
                             <th scope="col" class="p-3 text-right font-medium">
                                 {{ t('pos::pos.closings.columns.gross') }}
                             </th>
+                            <th scope="col" class="p-3 text-right font-medium">
+                                {{ t('pos::pos.closings.columns.rounding') }}
+                            </th>
+                            <th scope="col" class="p-3 text-right font-medium">
+                                {{ t('pos::pos.closings.columns.settled') }}
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
@@ -263,6 +271,12 @@ const { t } = useI18n();
                             </td>
                             <td class="p-3 text-right font-medium">
                                 {{ row.net_gross_formatted }}
+                            </td>
+                            <td class="p-3 text-right">
+                                {{ row.net_rounding_formatted }}
+                            </td>
+                            <td class="p-3 text-right font-medium">
+                                {{ row.net_settled_formatted }}
                             </td>
                         </tr>
                     </tbody>

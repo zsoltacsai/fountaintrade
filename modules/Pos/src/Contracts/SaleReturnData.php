@@ -23,6 +23,7 @@ final readonly class SaleReturnData
         public int $netTotal,
         public int $vatTotal,
         public int $grossTotal,
+        public int $roundingTotal,
         public ?string $reason,
         public ?int $actorId,
         public CarbonImmutable $returnedAt,
