@@ -6,12 +6,19 @@ namespace FountainTrade\Core\Legal;
 
 use FountainTrade\Core\Contracts\Legal\LegalDocument;
 use FountainTrade\Core\Contracts\Legal\LegalDocuments;
+use FountainTrade\Core\Contracts\Privacy\ConsentCategory;
+use FountainTrade\Core\Contracts\Privacy\CookieRegistry;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
+use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Support\Str;
 
 final readonly class MarkdownLegalDocuments implements LegalDocuments
 {
-    public function __construct(private ConfigRepository $config) {}
+    public function __construct(
+        private ConfigRepository $config,
+        private CookieRegistry $cookies,
+        private Translator $translator,
+    ) {}
 
     public function find(string $key, string $locale): ?LegalDocument
     {
@@ -37,7 +44,7 @@ final readonly class MarkdownLegalDocuments implements LegalDocuments
             return null;
         }
 
-        $html = Str::markdown($this->substitute($markdown), [
+        $html = Str::markdown($this->substitute($markdown, $translated ? $locale : $this->defaultLocale()), [
             'html_input' => 'strip',
             'allow_unsafe_links' => false,
         ]);
@@ -79,13 +86,12 @@ final readonly class MarkdownLegalDocuments implements LegalDocuments
         return $contents === false ? null : $contents;
     }
 
-    private function substitute(string $markdown): string
+    private function substitute(string $markdown, string $locale): string
     {
         $variables = $this->config->get('legal.variables');
         $variables = is_array($variables) ? $variables : [];
 
-        $variables['session.cookie'] = Str::slug((string) $this->config->get('app.name')).'-session';
-        $variables['visitor.cookie'] = $this->string('core_privacy.visitor_cookie');
+        $variables['cookies.table'] = $this->cookieTable($locale);
 
         $replacements = [];
 
@@ -94,6 +100,42 @@ final readonly class MarkdownLegalDocuments implements LegalDocuments
         }
 
         return strtr($markdown, $replacements);
+    }
+
+    private function cookieTable(string $locale): string
+    {
+        $rows = [
+            '| '.$this->translator->get('core::cookies.table.name', [], $locale)
+                .' | '.$this->translator->get('core::cookies.table.category', [], $locale)
+                .' | '.$this->translator->get('core::cookies.table.purpose', [], $locale)
+                .' | '.$this->translator->get('core::cookies.table.lifetime', [], $locale).' |',
+            '|---|---|---|---|',
+        ];
+
+        foreach ($this->cookies->all() as $cookie) {
+            $rows[] = '| `'.$cookie->name.'`'
+                .' | '.$this->categoryLabel($cookie->category, $locale)
+                .' | '.$this->cell($this->translator->get($cookie->purposeKey, [], $locale))
+                .' | '.$this->cell($this->translator->get($cookie->lifetimeKey, [], $locale)).' |';
+        }
+
+        return implode('
+', $rows);
+    }
+
+    private function categoryLabel(ConsentCategory $category, string $locale): string
+    {
+        return $this->translator->get(match ($category) {
+            ConsentCategory::Necessary => 'core::cookies.categories.necessary',
+            ConsentCategory::Analytics => 'core::cookies.categories.analytics',
+            ConsentCategory::Marketing => 'core::cookies.categories.marketing',
+        }, [], $locale);
+    }
+
+    private function cell(mixed $text): string
+    {
+        return str_replace(['|', '
+'], ['/', ' '], is_string($text) ? $text : '');
     }
 
     /**
