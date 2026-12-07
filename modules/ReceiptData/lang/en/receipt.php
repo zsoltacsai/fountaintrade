@@ -73,6 +73,7 @@ return [
         'conflicting_nav_receipt' => 'NAV holds a report for this day and serial number with different data; it needs manual reconciliation.',
         'submission_in_progress' => 'A submission for this day is in progress.',
         'not_retryable' => 'Only a rejected or failed submission can be retried.',
+        'pos_cash_rounding_missing' => 'Production submission is allowed only when the POS really rounds cash payments (RECEIPT_DATA_POS_CASH_ROUNDING_READY); until then the reported amount may differ from what was paid.',
         'production_submission_exists' => 'This day already has a production submission; it cannot be overwritten by a sandbox trial.',
     ],
     'submission_title' => 'Daily report submission (sandbox)',

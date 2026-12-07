@@ -16,6 +16,7 @@
         "wayfinder-development",
         "inertia-vue-development",
         "tailwindcss-development",
+        "ft-billing",
         "ft-feature-flags",
         "ft-handoff",
         "ft-i18n",
@@ -23,6 +24,7 @@
         "ft-module-boundaries",
         "ft-module-scaffold",
         "ft-permissions",
+        "ft-private-invoicing-api",
         "ft-security",
         "ft-tenancy",
         "ft-testing"

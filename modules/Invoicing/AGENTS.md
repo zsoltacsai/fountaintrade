@@ -17,7 +17,7 @@ A számlázás magja: vevő-pillanatképpel rendelkező piszkozat- és kiállít
 
 ## Privát API
 
-A rejtett, tokenes számlázó-API (`invoicing.private-api` flag, `/api/private/v1`) a modul `src/PrivateApi` és `Contracts/PrivateApi` részében él; a részletek a `details.md` „Privát (rejtett) számlázó-API” szakaszában vannak. Az API létezésére nem utalunk nyilvános szövegben, fordításban vagy a frontend forrásaiban (higiéniai teszt).
+A rejtett, tokenes számlázó-API (`invoicing.private-api` flag, `/api/private/v1`) a modul `src/PrivateApi` és `Contracts/PrivateApi` részében él; a részletek a `details.md` „Privát (rejtett) számlázó-API” szakaszában vannak. Az API-t módosító PR frissíti a belső útmutatót (`docs/internal/private-invoicing-api-integration.md`, verzió és változásnapló); az `ft-private-invoicing-api` skill és a `PrivateApiGuideTest` ezt tartja karban. Az API létezésére nem utalunk nyilvános szövegben, fordításban vagy a frontend forrásaiban (higiéniai teszt).
 
 ## Részletek és napló
 

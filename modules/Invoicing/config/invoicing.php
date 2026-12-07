@@ -9,6 +9,7 @@ return [
     ],
     'private_api' => [
         'flag' => 'invoicing.private-api',
+        'version' => 'v1',
         'prefix' => 'api/private/v1',
         'token_prefix' => 'vdl',
         'max_body_bytes' => 262144,

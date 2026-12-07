@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
 import type { MoneyValue } from '@/types';
+import { overview, quote as quoteRoute } from '@/routes/billing';
 
 type Cycle = 'monthly' | 'yearly';
 
@@ -83,7 +84,7 @@ async function refresh(): Promise<void> {
     http.cycle = cycle.value;
 
     try {
-        const result = await http.post('/app/billing/quote');
+        const result = await http.post(quoteRoute.url());
 
         if (current === requestId.value) {
             quote.value = result;
@@ -110,7 +111,7 @@ watch([plan, cycle, selectedAddons], refresh, { immediate: true, deep: true });
                 :description="t('billing::prices.plans.description')"
             />
             <Link
-                href="/app/billing"
+                :href="overview.url()"
                 class="text-sm underline underline-offset-4"
             >
                 {{ t('billing::billing.overview.title') }}

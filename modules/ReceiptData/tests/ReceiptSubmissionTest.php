@@ -13,6 +13,7 @@ use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
 use FountainTrade\ReceiptData\Console\CheckReceiptDeadlinesCommand;
 use FountainTrade\ReceiptData\Console\ProcessDueReceiptSubmissionsCommand;
+use FountainTrade\ReceiptData\Console\ProductionReadinessCommand;
 use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataSubmissions;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionBlocked;
@@ -145,11 +146,50 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertSame(2, $cardRefund->totalMinor);
     }
 
+    public function test_a_production_report_fails_closed_until_the_pos_cash_rounding_is_confirmed(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $this->enableProduction();
+        config(['receipt-data.pos_cash_rounding_ready' => false]);
+        Http::fake();
+
+        $this->assertBlocked(['pos_cash_rounding_missing'], fn () => $this->reports()->forDate($this->day()));
+        $this->assertBlockedSubmit(['pos_cash_rounding_missing']);
+        Http::assertNothingSent();
+
+        $this->disableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
+        $this->assertSame(100 + 27, $this->reports()->forDate($this->day())->totalMinor);
+    }
+
+    public function test_the_readiness_command_reports_every_precondition_without_calling_nav(): void
+    {
+        Http::fake();
+
+        $this->command(ProductionReadinessCommand::NAME, ['tenant' => $this->tenantId])
+            ->expectsOutputToContain('pos_cash_rounding: MISSING')
+            ->expectsOutputToContain('production_credentials: MISSING')
+            ->expectsOutputToContain('NOT READY')
+            ->assertFailed();
+
+        $this->saveProductionCredentials();
+        config(['receipt-data.pos_cash_rounding_ready' => true]);
+
+        $this->command(ProductionReadinessCommand::NAME, ['tenant' => $this->tenantId])
+            ->expectsOutputToContain('pos_cash_rounding: OK')
+            ->expectsOutputToContain('production_switch: MISSING')
+            ->expectsOutputToContain('production_flag: MISSING')
+            ->expectsOutputToContain('The preconditions are met')
+            ->assertSuccessful();
+        Http::assertNothingSent();
+    }
+
     public function test_the_production_endpoint_is_refused_by_default_and_a_production_flag_without_the_deployment_switch_sends_nothing(): void
     {
         $this->sellOn(self::DAY, [['100', 'standard']]);
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
         Http::fake();
+        config(['receipt-data.pos_cash_rounding_ready' => true]);
         $this->enableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
         $this->saveProductionCredentials();
 
@@ -978,7 +1018,7 @@ final class ReceiptSubmissionTest extends TestCase
 
     private function enableProduction(): void
     {
-        config(['receipt-data.production_enabled' => true]);
+        config(['receipt-data.production_enabled' => true, 'receipt-data.pos_cash_rounding_ready' => true]);
         $this->enableFeature(NavReceiptEndpoint::PRODUCTION_FEATURE);
     }
 

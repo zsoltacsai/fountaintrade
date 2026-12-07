@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Tenancy\TenantStatus;
+use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiMode;
 use FountainTrade\Invoicing\Models\PrivateApiGrant;
 use FountainTrade\Invoicing\Models\PrivateApiToken;
 use Illuminate\Http\Request;
@@ -93,6 +94,7 @@ final readonly class PrivateApiAuthenticator
             dailyIssueLimit: $grant->daily_issue_limit,
             tokenExpiresAt: $token->expires_at,
             currency: $tenant->summary->currencyCode,
+            mode: $grant->isLive() ? PrivateApiMode::Live : PrivateApiMode::Sandbox,
         );
     }
 

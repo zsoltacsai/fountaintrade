@@ -6,6 +6,7 @@ namespace FountainTrade\ReceiptData\Providers;
 
 use FountainTrade\ReceiptData\Console\CheckReceiptDeadlinesCommand;
 use FountainTrade\ReceiptData\Console\ProcessDueReceiptSubmissionsCommand;
+use FountainTrade\ReceiptData\Console\ProductionReadinessCommand;
 use FountainTrade\ReceiptData\Console\SaveProductionCredentialsCommand;
 use FountainTrade\ReceiptData\Console\SubmitReceiptDataCommand;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataSubmissions;
@@ -42,6 +43,7 @@ final class ReceiptDataServiceProvider extends ServiceProvider
             ProcessDueReceiptSubmissionsCommand::class,
             CheckReceiptDeadlinesCommand::class,
             SaveProductionCredentialsCommand::class,
+            ProductionReadinessCommand::class,
         ]);
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(ProcessDueReceiptSubmissionsCommand::NAME)->everyFiveMinutes()->withoutOverlapping();

@@ -30,5 +30,6 @@ final readonly class PrivateApiGrantData
         public ?CarbonImmutable $lastUsedAt,
         public array $tokens,
         public CarbonImmutable $createdAt,
+        public PrivateApiMode $mode = PrivateApiMode::Sandbox,
     ) {}
 }

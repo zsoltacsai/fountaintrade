@@ -100,7 +100,7 @@ A kerekítés *forrása* a POS: a kasszának ténylegesen is a kerekített össz
 3. A `SaleData` és `SaleReturnData` (`modules/Pos/src/Contracts`) új, nem negatívra szűkített `int $roundingTotal` mezőt kap (fizetett − bruttó, előjeles; a módosító bizonylatnál a visszatérített összeg előjelével), a kassza zárása (`DailyClosingData`) a készpénzt a kerekített összegekből számolja.
 4. Amint a POS ezt a mezőt kiadja, a `CashRounding` származtatása (fizetési mód + bruttó) helyébe a POS saját értéke lép; a ReceiptData-ban ez egyetlen hely (`BuildReceiptDataPreview`), a tesztek változatlanok maradnak.
 
-Addig a ReceiptData a fizetési módból és a bruttóból **származtatja** a kerekítést; ez csak akkor egyezik a valósággal, ha a POS tényleg kerekít. **Ezért az élesítési ellenőrzőlista kötelező pontja, hogy a POS-kerekítés megvalósult és élesben kipróbált.** A sandbox ezt nem tudja ellenőrizni (a NAV mindkét összeget elfogadná).
+Addig a ReceiptData a fizetési módból és a bruttóból **származtatja** a kerekítést; ez csak akkor egyezik a valósággal, ha a POS tényleg kerekít. **Ezért az éles beküldés fail-closed:** a `BuildReceiptDataReport` éles környezetben `pos_cash_rounding_missing` blokkolóval megáll, amíg a `RECEIPT_DATA_POS_CASH_ROUNDING_READY` (alapból `false`, üzemeltetői, `config/receipt-data.php`) nincs `true`-ra állítva, amit csak a POS-kerekítés megvalósítása és élesben igazolása után szabad; a sandbox nem érintett. A flag-bekapcsolás előtt az `ft:receipt-data:production-readiness <tenant>` mutatja meg (NAV-hívás nélkül) a POS-kerekítés, az éles hitelesítő és a beküldési flag állapotát. Az élesítési ellenőrzőlista kötelező pontja. A sandbox ezt nem tudja ellenőrizni (a NAV mindkét összeget elfogadná).
 
 ## Éles környezet előkészítése (2026-12-07)
 

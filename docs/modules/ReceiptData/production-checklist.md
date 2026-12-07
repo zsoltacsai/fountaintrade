@@ -16,7 +16,7 @@ Minden pont külön jelölendő (dátum, ki). A sorrend kötött.
 
 1. [ ] **Jogi/könyvelői megerősítés a modellről:** a Vendolum nem e-pénztárgép (tulajdonosi döntés, 2026-12-07: nincs engedélyeztetés, a felhőalapú e-pénztárgép igazgatási díja 1 000 000 Ft, ügyintézés kb. 30 nap + típusvizsgálat, 8/2025. (III. 31.) NGM rendelet; újragondolás 500 előfizetőnél), hanem számítógépes nyugtázás + eNyugta adatszolgáltatás. Jogszerű-e ez engedély nélkül a Vendolumra? (A forgalmazói tájékoztató erről nem szól.) **Írásos válasz nélkül az élesítés nem indulhat.**
 2. [ ] A könyvelő megerősítette a lenti „Nyitott könyvelői / NAV kérdések” listát, különösen a kerekítést és a módosító bizonylatot; a válasz rögzítve a naplóban.
-3. [ ] A POS ténylegesen alkalmazza a készpénz-kerekítést (`details.md`, „POS-szerződés”): a kassza kerekített összeget kér és ad vissza, a bizonylaton külön sor a kerekítés, élesben kipróbálva. **E nélkül a beküldött összeg eltér a ténylegesen fizetettől.**
+3. [ ] **Kötelező előfeltétel, fail-closed:** a POS ténylegesen alkalmazza a készpénz-kerekítést (`details.md`, „POS-szerződés”): a kassza kerekített összeget kér és ad vissza, a bizonylaton külön sor a kerekítés, élesben kipróbálva. Amíg ez nincs meg, a `RECEIPT_DATA_POS_CASH_ROUNDING_READY` marad `false`, és az éles beküldés `pos_cash_rounding_missing` blokkolóval **megáll** (a sandbox nem érintett). A `true` értéket csak a POS-kerekítés megvalósítása és élesben igazolása után szabad beállítani. Ellenőrzés a flag-bekapcsolás előtt: `docker compose exec app php artisan ft:receipt-data:production-readiness <tenant-id>` (NAV-hívás nélkül; `NOT READY`, ha a POS-kerekítés, az éles hitelesítő vagy a beküldési flag hiányzik). **E nélkül a beküldött összeg eltér a ténylegesen fizetettől.**
 4. [ ] Legalább egy teljes napot sandboxban átvittünk a végleges kerekítési szabállyal, és a `receipt/list` egyeztetés rendben volt.
 5. [ ] A határidő-figyelés (`ft:receipt-data:check-deadlines`, naponta 08:00) fut az ütemezőn, és az értesítések eljutnak a bérlő tulajdonosához (a próba a staging/pilot környezetben, hamis nap adattal).
 
@@ -34,7 +34,7 @@ Minden pont külön jelölendő (dátum, ki). A sorrend kötött.
 
 ### D. A kapcsolók bekapcsolása (két külön lépés, tulajdonosi jóváhagyással)
 
-12. [ ] **Üzemeltetői kapcsoló:** `RECEIPT_DATA_PRODUCTION_ENABLED=true` az éles környezetben (`compose.prod.yaml`/környezeti változó; alapértéke `false`), a szolgáltatás újraindítása/image-csere. Ez önmagában semmit nem küld.
+12. [ ] **Üzemeltetői kapcsoló** (előtte `ft:receipt-data:production-readiness` kimenete `The preconditions are met`): `RECEIPT_DATA_PRODUCTION_ENABLED=true` az éles környezetben (`compose.prod.yaml`/környezeti változó; alapértéke `false`), a szolgáltatás újraindítása/image-csere. Ez önmagában semmit nem küld.
 13. [ ] **Bérlői flag:** `docker compose exec app php artisan ft:flag:enable receipt-data.enyugta-production --tenant=<id> --reason="<indok>"` (a `receipt-data.enyugta` és a `receipt-data.enyugta-submission` flag mellett). Csak most nyílik meg az éles végpont az adott bérlőnek.
 14. [ ] **Első éles nap:** kézi beküldés egy lezárt napra: `ft:receipt-data:submit <tenant> <nap> --dry-run`, majd élesen; a kimeneten a végpont `https://receipt-if.enyugta.nav.gov.hu/v1/`, az állapot `submitted`. A NAV azonosítót (`<adószám 8>_<YYYYMMDD>_<n>`) rögzíteni a naplóban.
 15. [ ] A következő napokon a napi összesítő beküldése (kézi vagy a felületről) 3 naptári napon belül; a határidő-riasztások nem érkeznek.

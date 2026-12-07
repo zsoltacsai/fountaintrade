@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\ReceiptData\Services;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataPreviewUnavailable;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionBlocked;
 
@@ -30,6 +31,10 @@ final readonly class BuildReceiptDataReport
             $requirements[] = 'future_date';
         } elseif (! $allowOpenDay && $preview->applicableDate->equalTo($today)) {
             $requirements[] = 'day_not_closed';
+        }
+
+        if (NavReceiptEndpoint::environment() === NavEnvironment::Production && ! PosCashRounding::confirmed()) {
+            $requirements[] = 'pos_cash_rounding_missing';
         }
 
         if ($preview->saleDocumentCount === 0 && $preview->modifyingDocumentCount === 0) {

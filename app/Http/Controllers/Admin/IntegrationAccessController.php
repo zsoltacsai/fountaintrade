@@ -17,6 +17,7 @@ use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiException;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiGrantData;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiIssuedToken;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiMembershipOption;
+use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiMode;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiScope;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiTokenData;
 use Illuminate\Http\JsonResponse;
@@ -60,6 +61,7 @@ final readonly class IntegrationAccessController
             'filters' => ['email' => $email],
             'scopes' => PrivateApiScope::values(),
             'defaults' => [
+                'mode' => PrivateApiMode::Sandbox->value,
                 'scopes' => PrivateApiScope::defaults(),
                 'expires_in_days' => (int) config('invoicing.private_api.max_grant_days', 365) >= 90 ? 90 : (int) config('invoicing.private_api.max_grant_days', 365),
                 'daily_issue_limit' => (int) config('invoicing.private_api.daily_issue_limit', 200),
@@ -82,6 +84,7 @@ final readonly class IntegrationAccessController
                 expiresAt: CarbonImmutable::now()->addDays((int) $data['expires_in_days']),
                 reason: (string) $data['reason'],
                 dailyIssueLimit: (int) $data['daily_issue_limit'],
+                mode: PrivateApiMode::tryFrom((string) ($data['mode'] ?? '')) ?? PrivateApiMode::Sandbox,
             );
         } catch (PrivateApiException $exception) {
             throw self::invalid($exception, 'user_id');
@@ -210,6 +213,7 @@ final readonly class IntegrationAccessController
             'user_name' => $grant->userName,
             'user_email' => $grant->userEmail,
             'status' => $grant->status,
+            'mode' => $grant->mode->value,
             'scope_ceiling' => $grant->scopeCeiling,
             'daily_issue_limit' => $grant->dailyIssueLimit,
             'expires_at' => $grant->expiresAt->toIso8601String(),

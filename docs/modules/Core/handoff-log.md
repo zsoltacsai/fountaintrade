@@ -2,6 +2,10 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
 
+### 2026-12-07, Claude, Core UI 2 QA-maradék (`chore/core-ui2-followups`)
+- Készült: `AuditLog.vue` lapozás az alkalmazott szűrőkből; `docs/audit.md` (az `unreadNotifications` closure-prop nem lusta) és `docs/permissions.md` pontosítás; új tesztek: DST-határnap az audit nap-szűrőjén, nem-UUID értesítés-azonosító 404, csengő-számláló frissessége az olvasottnak jelölés után, 0 bérlő-kontextus nélkül. A „csengő-számláló elavul” QA-észrevétel nem reprodukálható (az átirányítás teljes oldalt kér).
+- Szerződésváltozás: nincs. Kipróbálva: `NotificationCenterPageTest` (13), `AuditLogPageTest`, `vue-tsc`, `vp check`. Nincs kipróbálva: böngészős lapozás, teljes Core tesztkészlet (`CI Gate`).
+
 ### 2026-12-07, Claude, SZ1: hozzáférési mód és csak olvasható érvényesítés (Billing B5, `feat/billing-b2-b5`)
 - **Core-érintő változás, a Billing PR-jában, külön commitokban** (`feat(core): add the tenant access mode contract…`, `fix(core): gate the read-only enforcement…`). Az Architekt-hatáskör miatt a Billing PR leírásának „Szerződésváltozás” szakasza is tartalmazza.
 - Készült (kizárólag bővítés): `Contracts\Tenancy\TenantAccess` / `TenantAccessMode` / `TenantOwners`, `Events\TenantAccessModeChanged` (audit `tenant.access_mode.changed`), `core_tenant_access_modes` tábla, `TenantAccessManager`, `RoleBasedTenantOwners`; a `tenant` middleware csak olvasható módban tiltja az állapotváltoztató kérést (403 `billing_read_only` / Inertia toast), engedőlista: biztonságos metódusok, `billing.*`, `core.tenants.*`, `core.notifications.*`, `logout`. Az érvényesítés a `billing.enforcement` flag mögött van (alapból ki).

@@ -12,6 +12,7 @@ use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiMode;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiScope;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithPrivateApi;
@@ -283,6 +284,39 @@ final class PrivateApiInvoiceTest extends TestCase
         $this->getJson(self::API.'/invoices?external_reference=order-9', $this->bearer($b['raw']))->assertNotFound();
         $this->postJson(self::API.'/invoices/'.$id.'/issue', [], $this->bearer($b['raw'], $this->idempotencyKey()))->assertNotFound();
         $this->assertSame(InvoiceStatus::Draft, Invoice::withoutTenantScope()->findOrFail($id)->status);
+    }
+
+    public function test_a_sandbox_grant_makes_drafts_but_never_reaches_the_provider(): void
+    {
+        $access = $this->serviceAccess(scopes: PrivateApiScope::values(), mode: PrivateApiMode::Sandbox);
+        $this->actAsTenant($access['tenantId']);
+        $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
+
+        $this->getJson(self::API.'/self', $this->bearer($access['raw']))
+            ->assertOk()
+            ->assertJsonPath('data.mode', 'sandbox')
+            ->assertJsonPath('data.can_issue', false);
+        $created = $this->postJson(self::API.'/invoices', $this->apiPayload(['issue' => true]), $this->bearer($access['raw'], $this->idempotencyKey()))
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'sandbox_mode');
+        $draft = Invoice::withoutTenantScope()->where('status', 'draft')->firstOrFail();
+        $this->postJson(self::API.'/invoices/'.$draft->id.'/issue', [], $this->bearer($access['raw'], $this->idempotencyKey()))
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'sandbox_mode');
+
+        $this->assertSame(0, FakeInvoiceProvider::$issueCalls);
+        $this->assertSame([409, 409], DB::table('invoicing_api_requests')->orderBy('id')->pluck('response_status')->map(static fn ($status): int => (int) $status)->all());
+        $this->assertSame(InvoiceStatus::Draft, $draft->fresh()->status);
+        $this->assertSame($draft->id, $created->json('error.details.invoice_id'));
+    }
+
+    public function test_a_live_grant_reports_its_mode(): void
+    {
+        $access = $this->serviceAccess(scopes: PrivateApiScope::values());
+
+        $this->getJson(self::API.'/self', $this->bearer($access['raw']))
+            ->assertOk()
+            ->assertJsonPath('data.mode', 'live');
     }
 
     public function test_issuing_is_unavailable_without_a_provider_and_keeps_the_draft(): void

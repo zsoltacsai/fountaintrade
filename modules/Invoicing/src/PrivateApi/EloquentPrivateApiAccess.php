@@ -13,6 +13,7 @@ use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiException;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiGrantData;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiIssuedToken;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiMembershipOption;
+use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiMode;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiScope;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiTokenData;
 use FountainTrade\Invoicing\Models\PrivateApiCall;
@@ -93,6 +94,7 @@ final readonly class EloquentPrivateApiAccess implements PrivateApiAccess
         CarbonImmutable $expiresAt,
         string $reason,
         int $dailyIssueLimit,
+        PrivateApiMode $mode = PrivateApiMode::Sandbox,
     ): PrivateApiGrantData {
         $user = User::query()->find($userId) ?? throw PrivateApiException::userNotFound();
         $scopeCeiling = $this->validScopes($scopeCeiling);
@@ -106,7 +108,7 @@ final readonly class EloquentPrivateApiAccess implements PrivateApiAccess
 
         $dailyIssueLimit = max(1, min($dailyIssueLimit, 10000));
 
-        $grant = $this->database->transaction(function () use ($administratorId, $userId, $tenantId, $scopeCeiling, $expiresAt, $reason, $dailyIssueLimit): PrivateApiGrant {
+        $grant = $this->database->transaction(function () use ($administratorId, $userId, $tenantId, $scopeCeiling, $expiresAt, $reason, $dailyIssueLimit, $mode): PrivateApiGrant {
             $existing = PrivateApiGrant::query()
                 ->where('tenant_id', $tenantId)
                 ->where('user_id', $userId)
@@ -119,6 +121,7 @@ final readonly class EloquentPrivateApiAccess implements PrivateApiAccess
 
             $attributes = [
                 'status' => PrivateApiGrant::ACTIVE,
+                'mode' => $mode->value,
                 'scope_ceiling' => $scopeCeiling,
                 'daily_issue_limit' => $dailyIssueLimit,
                 'expires_at' => $expiresAt,
@@ -141,6 +144,7 @@ final readonly class EloquentPrivateApiAccess implements PrivateApiAccess
 
         $this->audit->record('grant.created', $administratorId, 'invoicing_api_grant', $grant->id, $tenantId, [
             'user_id' => $userId,
+            'mode' => $mode->value,
             'scopes' => $scopeCeiling,
             'expires_at' => $expiresAt->toIso8601String(),
             'daily_issue_limit' => $dailyIssueLimit,
@@ -150,7 +154,23 @@ final readonly class EloquentPrivateApiAccess implements PrivateApiAccess
         return $this->grantData($grant, []);
     }
 
-    public function revokeGrant(int $grantId, int $administratorId, string $reason): void
+    public function revokeAllGrants(?int $administratorId, string $reason): int
+    {
+        $revoked = 0;
+
+        foreach (PrivateApiGrant::query()->where('status', PrivateApiGrant::ACTIVE)->pluck('id') as $grantId) {
+            try {
+                $this->revokeGrant((int) $grantId, $administratorId, $reason);
+                $revoked++;
+            } catch (PrivateApiException) {
+                continue;
+            }
+        }
+
+        return $revoked;
+    }
+
+    public function revokeGrant(int $grantId, ?int $administratorId, string $reason): void
     {
         $revokedTokens = 0;
 
@@ -364,7 +384,7 @@ final readonly class EloquentPrivateApiAccess implements PrivateApiAccess
         return new PrivateApiIssuedToken($this->tokenData($token), $generated['raw']);
     }
 
-    private function revokeTokensOf(int $grantId, int $administratorId): int
+    private function revokeTokensOf(int $grantId, ?int $administratorId): int
     {
         return PrivateApiToken::query()
             ->where('grant_id', $grantId)
@@ -467,6 +487,7 @@ final readonly class EloquentPrivateApiAccess implements PrivateApiAccess
             lastUsedAt: $lastUsed,
             tokens: $tokenData,
             createdAt: $grant->created_at,
+            mode: PrivateApiMode::tryFrom($grant->mode) ?? PrivateApiMode::Sandbox,
         );
     }
 
