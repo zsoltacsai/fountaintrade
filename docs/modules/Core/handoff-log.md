@@ -2,6 +2,8 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
 
+### 2026-12-07, Claude, S5 QA-javítás (`feat/data-protection-access-audit`)
+- A deduplikációs kulcs a `TenantContext` bérlőjét használja; privát API PDF naplózása; az `ft:audit:prune` kiírja a hozzáférési határt is. Részletek: [`docs/handoff-log.md`](../../handoff-log.md). Kipróbálva: `PersonalDataAccessLogTest`, `PrivateApiPdfTest`, `AuditRetentionTest`.
 ### 2026-12-07, Claude, Személyes adat hozzáférési napló (7a. S5, `feat/data-protection-access-audit`)
 - Lásd: [`docs/handoff-log.md`](../../handoff-log.md) (7a. S5), [`docs/audit.md`](../../audit.md). Kipróbálva: a modul tesztjei. Nincs kipróbálva: teljes PHPStan/phpat helyben.
 ### 2026-12-07, Claude, Jogrendszer-profilok (7a. S2, `feat/data-protection-regimes`)

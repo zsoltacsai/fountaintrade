@@ -53,7 +53,7 @@ final class PruneAuditLogs extends Command
         });
 
         if ($this->option('dry-run') === true) {
-            $this->info(sprintf('Would delete %d audit log entries older than %s.', $query()->count(), $cutoff));
+            $this->info(sprintf('Would delete %d audit log entries older than %s (personal data access entries: %s).', $query()->count(), $cutoff, $accessDays > 0 ? 'older than '.$accessCutoff : 'kept'));
 
             return self::SUCCESS;
         }
@@ -72,7 +72,7 @@ final class PruneAuditLogs extends Command
             $deleted += $connection->table('core_audit_logs')->whereIn('id', $ids)->delete();
         }
 
-        $this->info(sprintf('Deleted %d audit log entries older than %s.', $deleted, $cutoff));
+        $this->info(sprintf('Deleted %d audit log entries older than %s (personal data access entries: %s).', $deleted, $cutoff, $accessDays > 0 ? 'older than '.$accessCutoff : 'kept'));
 
         return self::SUCCESS;
     }

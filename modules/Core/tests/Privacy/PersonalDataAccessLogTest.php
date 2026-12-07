@@ -11,6 +11,7 @@ use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessKind;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
+use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Models\Tenant;
 use FountainTrade\Core\Tests\Concerns\InteractsWithAuditLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -83,6 +84,22 @@ final class PersonalDataAccessLogTest extends TestCase
         $this->assertSame(2, DB::table('core_audit_logs')->where('action', 'privacy.access.viewed')->count());
     }
 
+    public function test_the_same_access_in_two_tenants_is_recorded_for_each_tenant(): void
+    {
+        $first = Tenant::create(['name' => 'Dedupe One']);
+        $second = Tenant::create(['name' => 'Dedupe Two']);
+        $this->actingAs(User::factory()->create());
+        $access = new PersonalDataAccess(PersonalDataAccessKind::Listed, 'customers_customer', null, 5, 'customer_management');
+        $context = $this->app->make(ManagesTenantContext::class);
+
+        $context->runAs($first->id, fn () => $this->log()->record($access));
+        $context->runAs($first->id, fn () => $this->log()->record($access));
+        $context->runAs($second->id, fn () => $this->log()->record($access));
+
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'privacy.access.listed')->where('tenant_id', $first->id)->count());
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'privacy.access.listed')->where('tenant_id', $second->id)->count());
+    }
+
     public function test_the_window_can_be_switched_off(): void
     {
         config(['core_audit.access_dedupe_seconds' => 0]);
@@ -118,6 +135,21 @@ final class PersonalDataAccessLogTest extends TestCase
 
         $this->assertSame(0, Artisan::call('ft:audit:prune', ['--days' => 30, '--access-days' => 50]));
         $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'privacy.access.viewed')->count());
+    }
+
+    public function test_the_dry_run_reports_both_cutoffs(): void
+    {
+        $this->record('privacy.access.viewed', CarbonImmutable::now()->subDays(100));
+
+        Artisan::call('ft:audit:prune', ['--days' => 30, '--access-days' => 50, '--dry-run' => true]);
+        $output = Artisan::output();
+
+        $this->assertStringContainsString('Would delete 1 audit log entries older than '.CarbonImmutable::now()->subDays(30)->format('Y-m-d'), $output);
+        $this->assertStringContainsString('personal data access entries: older than '.CarbonImmutable::now()->subDays(50)->format('Y-m-d'), $output);
+
+        Artisan::call('ft:audit:prune', ['--days' => 30, '--access-days' => 0, '--dry-run' => true]);
+
+        $this->assertStringContainsString('personal data access entries: kept', Artisan::output());
     }
 
     private function log(): PersonalDataAccessLog

@@ -8,6 +8,7 @@ use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
@@ -20,6 +21,7 @@ final readonly class AuditPersonalDataAccessLog implements PersonalDataAccessLog
         private AuthFactory $auth,
         private Cache $cache,
         private ConfigRepository $config,
+        private TenantContext $tenant,
     ) {}
 
     public function record(PersonalDataAccess $access): void
@@ -64,7 +66,7 @@ final readonly class AuditPersonalDataAccessLog implements PersonalDataAccessLog
 
         $key = 'core:privacy-access:'.sha1(implode('|', [
             $actorId ?? 'system',
-            $access->tenantId ?? 'current',
+            $access->tenantId ?? $this->tenant->currentTenantId() ?? 'none',
             $access->kind->value,
             $access->subjectType,
             $access->subjectId ?? '-',

@@ -15,6 +15,8 @@ A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés
 
 - **Architekt:** a `FeatureCatalog` és (1.3-tól) a `PermissionCatalog` közvetlenül az `App\Modules\ModuleManager` és az `App\Modules\ModuleFeature`/`ModulePermission` osztályokra függ (a `tests/Architecture/ModuleBoundaries.php` jelenlegi phpat-szabályai csak az `App\Http` névteret tiltják a modulokból, az `App\Modules`-t nem). A modulrendszer következő érintésekor érdemes egy szerződés (`Contracts`) mögé tenni, vagy a phpat-szabályokat kiterjeszteni rá.
 
+- **Személyes adat hozzáférési napló (7a. S5, #124):** a Core `PersonalDataAccessLog` szerződését a Customers (`CustomerController`, `EloquentCustomerDirectory`) és az Invoicing (`InvoiceController`, `PrivateApiController`) használja; a több modult érintő módosítást a tulajdonos nevében jóváhagyták (QA, 2026-12-07). Új fogyasztó modul a saját kontrollerében hívja, a szerződés bővítést nem igényel.
+
 ## Részletek és napló
 
 A Codex az `AGENTS.md`-láncot csak 32 KiB-ig olvassa, ezért a modul hosszú részei a `docs/modules/Core/` alatt vannak (leírás: [`docs/module-docs.md`](../../docs/module-docs.md)). **Munka előtt olvasd el:**
