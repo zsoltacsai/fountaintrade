@@ -1,0 +1,104 @@
+# Pos modul – Kassza és offline PWA: szeletterv és szabályok
+
+Állapot: 2026-12-07. A terv 16. pontjának 4. („eladás online”) és 6. („Kassza offline”) szakasza, valamint a 19. pont „Kassza és bolt” táblája. A terv a `docs/ARCHITEKTURA.md`-re hivatkozik, de **az a fájl a tárban nincs** (a központi napló is jelzi); az offline szabályok innentől **ez a fájl** a mérvadó. A modul rövid szabályai: [`modules/Pos/AGENTS.md`](../../../modules/Pos/AGENTS.md); részletek: [`details.md`](details.md); napló: [`handoff-log.md`](handoff-log.md).
+
+## 1. Kiindulás (a repó 2026-12-07-i állapota, `1e5aba5`)
+
+| Terv-pont | Állapot a `main`-en |
+|---|---|
+| Online kassza (`/app/pos`): katalógus- és kézi tételes eladás, készpénz/kártya, visszajáró | kész (`Checkout`) |
+| Nyugta: nyomtatási nézet, titkos tokenes nyilvános nyugta, QR | kész |
+| Visszárú (részleges) és teljes sztornó, készlet- és kassza-visszavezetés | kész |
+| Napi zárás (ÁFA- és fizetésimód-bontás, bérlői időzóna, mentett ablak) | kész |
+| Cash: pénztár, kassza nyitás/zárás, pénzmozgás, POS-eladás → mozgás | kész |
+| Tranzakciós bizonylatsorszám (`FT-000001`, bérlőnként egy sorozat) | kész |
+| **Készpénz 5/0 Ft kerekítés** (`roundingTotal`) | **hiányzik** (a ReceiptData éles bekapcsolásának kötelező előfeltétele) |
+| **Kézi tétel**: jogosultság, vezetői jóváhagyás, külön csoport a riportban | részben: sor leírással van, jogosultság, jelölés, riport-csoport és jóváhagyás nincs |
+| **Kassza beállítások** (Beállítások → Kassza), csilingelés `pos.sale_sound.enabled` | **hiányzik** (nincs modulbeállítás-tár a Core-ban) |
+| **Offline PWA**: manifest, service worker, helyi sor, szinkron | **hiányzik** |
+| **Eszköz-párosítás**, eszközönkénti nyugtaszám, 12 órás korlát, ütközés-szabályok | **hiányzik** |
+| **Vevőkijelző** (`POS.CustomerDisplay`) | **hiányzik** |
+| **E-mailes digitális nyugta** | **hiányzik** (QR/nyilvános nyugta kész) |
+| **Mobil leltár kamerával** (`Inventory.MobileCount`) | **hiányzik** |
+
+Nem része a munkának (tulajdonosi döntés vagy a terv szerint más modulé): éles NAV-hívás; bankkártya-terminál (`Payments.*`); e-pénztárgép és fiskalizáció (a Vendolum nem e-pénztárgép, 2026-12-07); Loyalty, Discounts, ExchangeRates modul (devizás készpénz, pont, kupon, utalvány); NTAK; a ReceiptData `RECEIPT_DATA_POS_CASH_ROUNDING_READY` flagjének élesre állítása (tulajdonosi lépés).
+
+## 2. Szeletek (egy szelet = egy PR, sorban)
+
+| Szelet | Tartalom | Függ |
+|---|---|---|
+| K0 | szeletterv, offline szabályok (ez a fájl), `ft-pos-offline` skill | – |
+| K1 | készpénz-kerekítés: `CashRounding`, `rounding_total` (eladás, visszárú), `SaleData`/`SaleReturnData::roundingTotal`, kerekített készpénz a kasszában és a zárásban, nyugtasor, felület | – |
+| K2 | kassza beállítások (`pos_settings`), kézi tétel: `pos.sales.manual_line` jog, vezetői jóváhagyás beállítás, `is_manual` jelölés, külön csoport a zárásban, audit | – |
+| K3 | eszközök és szinkron-API: `pos_devices`, párosítás, eszköz-token, `/api/v1/pos`, UUID-idempotencia, eszközönkénti nyugtaszám, 12 órás korlát, ütközésszabályok, `pos_offline_conflicts`, Inventory `allowNegative` (additív), flag `pos.offline` | K1 |
+| K4 | PWA: külön Vue 3 belépő (`/pos-terminal`), manifest, service worker, IndexedDB sor, offline eladás és visszárú, szinkron-állapot, 12 órás zár a kliensen, csilingelés | K3 |
+| K5 | ütközéskezelő felület (Vezető: elfogad / elvet), eszközkezelő felület | K3 |
+| K6 | vevőkijelző: második képernyő (`BroadcastChannel`) és tablet (párosított, szerveren át) | K4 |
+| K7 | e-mailes digitális nyugta | K3 |
+| K8 | mobil leltár kamerával (PWA-oldal, offline, szinkron után leltárba) | K3 |
+| K9 | ReceiptData átáll a POS `roundingTotal`-jára; lefedettségi tábla | K1, #111 |
+
+A K1 és a K2 egymástól független (párhuzamos ágon mehet), a K3-tól a függőség szerint sorban.
+
+## 3. Offline szabályok
+
+### 3.1 Eszköz és hitelesítés
+
+- Az eszközt a Tulajdonos/Vezető (`pos.devices.manage`) veszi fel egy telephelyhez, és egyszer használatos, 15 percig érvényes **párosítókódot** kap (8 karakter, kétértelmű jelek nélkül). A PWA a kóddal hív (`POST /api/v1/pos/pair`), válaszul **eszköz-tokent** kap (64 hex karakter, csak hash-e tárolt). A token egyetlen bérlőhöz, telephelyhez és eszközhöz kötött, az eszközkezelőben visszavonható; visszavont vagy ismeretlen tokenre 401.
+- A token **csak** a `/api/v1/pos/*` végpontokra jó, a webes munkamenetre nem. Az API nevesített rate limiterek mögött fut, a limitek az üzemi értékekkel; a kódpróbálkozás külön szigorú limitet kap.
+- Az eladás felelőse (`actor_id`) az eszközt párosító felhasználó; a PIN-es pénztárosváltás későbbi bővítés (nyitott feladat).
+
+### 3.2 Azonosítók és idempotencia
+
+- Minden offline eladás és visszárú a kliensen generált **UUID**-t (`client_uuid`) kap. A szerveren a `(tenant_id, client_uuid)` egyedi: az ismételt küldés **nem hoz létre újat**, hanem a már mentett eredményt adja vissza (`200`, az első mentés `201`). A hálózati megszakadás utáni újraküldés ezért mindig biztonságos.
+- A `receipt_token` a kliensen készül (32 bájt `crypto.getRandomValues`, 64 hex), hogy az offline kinyomtatott QR a szinkron után működjön; a szerver a formátumot ellenőrzi, ütközésnél az eladás ütközés-sorba kerül (`token_collision`).
+- A kliens által küldött `tenant_id`-t a szerver nem fogadja el; a bérlő és a telephely a tokenből jön.
+
+### 3.3 Eszközönkénti nyugtaszám
+
+- Online (`/app/pos`) eladás: marad a bérlői `FT-000001` sorozat.
+- A PWA minden eladása és módosító bizonylata eszközönkénti sorozatból kap számot: `FT-D<eszköz sorszáma 2 jegyen>-<folyamatos szám 6 jegyen>` (pl. `FT-D01-000017`). Az eszköz sorszáma bérlőnként 1-től folyamatos (`pos_devices.device_number`, egyedi). A számláló a kliensen él (IndexedDB), az eladással **egy tranzakcióban** lép; offline is lyukmentes.
+- A szerver ellenőrzi: `(tenant_id, receipt_number)` egyedi; ugyanaz a szám más `client_uuid`-dal ütközés (`receipt_number_conflict`). Ha a beérkező szám nem az eszköz legutóbbi száma + 1, az eladás **elfogadott**, de `sequence_gap` jelölést kap (a nyugta a vevőnél már ott van), és a Vezető felületén látszik.
+- A ReceiptData nyugtatömbként (sorszámtartományként) kezeli a `FT-D01-…` sorozatot; a K9 ellenőrzi, hogy a `receipt_serial_mapping` ezt befogadja.
+
+### 3.4 12 órás korlát
+
+- A korlát **a szerverrel való utolsó sikeres érintkezés óta eltelt idő**, nem a sor kora. Az érintkezés: bármely sikeres `/api/v1/pos` válasz (szinkron, `ping`, katalógus).
+- Kliens: az utolsó érintkezés ideje a szerver órájával együtt tárolt (`serverTime`, `deviceTime`); ha `eszközidő − (utolsó érintkezés eszközideje) > 12 óra`, vagy az óra visszaugrott az utolsó érintkezés elé, a **pénztár zárolódik** (új eladás nem indítható), a sor szinkronja viszont tovább megy. Újracsatlakozás és sikeres `ping` után a zár feloldódik.
+- Szerver: egy beérkező eladás akkor elfogadott, ha `device_completed_at ≤ eszköz.last_contact_at (a kérés előtti érték) + 12 óra` és `device_completed_at ≤ szerveridő + 5 perc`. Egyébként ütközés-sor: `offline_window_exceeded` illetve `clock_in_future`. A tartalom **sosem vész el**: a Vezető elfogadhatja (a korlát felülbírálásával, naplózva) vagy elvetheti.
+- A 12 óra konstans (`config/`-ból nem állítható bérlőnként); a tesztek `Carbon::setTestNow`-val vizsgálják.
+
+### 3.5 Ütközés-szabályok (szinkronkor)
+
+A sor **eszközönként szigorúan FIFO** (`device_sequence` szerint); az ütközés nem állítja meg a sort, csak az átmeneti (hálózati/5xx) hiba.
+
+| Helyzet | Döntés |
+|---|---|
+| Nincs elég készlet | az eladás **megmarad** (a termék fizikailag elment): a készletmozgás negatív készletet is rögzíthet (`allowNegative`), a sor `negative_stock` jelölést kap |
+| Ismeretlen, törölt vagy inaktív termék (SKU) | az eladás megmarad, a sor `product_id = null`, a leírás megmarad, `product_unknown` jelölés |
+| Ár eltér a katalógustól | a **vevő által fizetett ár nyer** (a kliens küldte); nincs ütközés |
+| ÁFA-kulcs | a kulcsot az **eszköz eladási napján** érvényes törzsből oldjuk fel; ismeretlen kulcskód: ütközés-sor `unknown_vat_rate` |
+| Inaktív vagy idegen telephely | ütközés-sor `invalid_location` |
+| A nap már le van zárva | az eladás ütközés-sorba kerül `closed_day`; elfogadáskor a `completed_at` a szerver ideje (a lezárt nap nem módosul), a `device_completed_at` megmarad |
+| Nincs nyitott kassza (készpénzes eladás) | az eladás megmarad, a `cash_not_recorded` jelölés; a mozgást a Vezető pótolja |
+| Visszárú: az eladás a szerveren még nincs meg | a sor FIFO-ban az eladás után jön; a visszárú az eladásra `sale_client_uuid`-dal hivatkozik; ismeretlen hivatkozás: ütközés-sor `unknown_sale` |
+| Visszárú többlet-mennyiség / dupla sztornó | ütközés-sor `invalid_return` |
+| Érvénytelen kérés (séma, összeg) | `422`, nem kerül ütközés-sorba, ha a hiba a kérés formájában van; az üzleti tartalom hibája (pl. összeg-eltérés) ütközés |
+
+Az ütközés-sor (`pos_offline_conflicts`) a teljes kérést (token és titok nélkül) és az okot őrzi; csak a Vezető és a Tulajdonos látja. Az elfogadás ugyanazt a `Checkout` útvonalat futtatja a korlátok felülbírálásával; minden döntés naplózott.
+
+### 3.6 Offline kapcsolódó szabályok
+
+- **Offline visszárú:** csak az adott eszközön, a helyi sorban lévő (még nem szinkronizált), vagy az eszköz által a legutóbbi szinkron óta ismert eladásra. Idegen eszköz eladására offline visszárú nincs (a Vezető online végzi).
+- **Katalógus:** a PWA a termékeket, ÁFA-kulcsokat és a telephely adatait induláskor és minden érintkezéskor frissíti (`/api/v1/pos/catalog`, verziózott `updated_after`); a service worker a shellt és az eszközöket gyorsítótárazza.
+- **Kártyás fizetés:** terminál nincs; a kártyás eladás kézi rögzítés (a terv szerint).
+- **Csilingelés:** a hang a PWA-ban tárolt fájl, offline is szól; a bérlői beállítás (`pos.sale_sound.enabled`) és a `pos.sale-sound` flag együtt dönt.
+- **Vevőkijelző:** ugyanazon az eszközön `BroadcastChannel`, külön tableten a szerveren át (párosítókóddal), a tabletes mód csak online működik.
+
+## 4. Flagek (alapból kikapcsolva)
+
+`pos.offline` (K3–K5, K7–K8 belépési pontjai), `pos.customer-display` (K6), `pos.sale-sound` (K2/K4). A flag kikapcsolva: az útvonal 404, a menüpont nincs. A kerekítés (K1) és a kézi tétel szabályai (K2) nem flaggelt, a kerekítés a magyar HUF készpénzes eladásra törvényi követelmény; a ReceiptData éles beküldése külön, fail-closed flag mögött marad.
+
+## 5. Lefedettségi tábla
+
+A tábla a K9 PR-ben lesz végleges; addig a szeletenként frissül (`terv-pont → PR / állapot`). Az aktuális állapot: a [`handoff-log.md`](handoff-log.md) legfelső bejegyzése.
