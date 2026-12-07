@@ -1,3 +1,10 @@
+### 2026-12-07, Claude, Adatvédelmi alapok: a #116 (S2) QA-észrevételeinek javítása (`feat/data-protection-consent-state`)
+- Az orchestrátor QA-ja öt alacsony súlyú észrevételt hozott a #116-ra; a javítás a #120 ágán (S3) készült, mert a #116 már a `main`-ben van, és ugyanaz az ág a #120 ütközését is feloldotta (`origin/main` beolvasva, mindkét oldal bejegyzése megmaradt).
+- Javítva: a JSON-válasz `reviewed` jelzője; az `other` profil hatósági linkje; a határidők és évek `Intl`-formázása; az USA-állami törvénylista kiegészítése (tervezet-jelöléssel, `stateLawVerified`); a `forTenant(int)` szűk használata a Core `AGENTS.md`-ben.
+- Szerződésváltozás: additív; a `PrivacyRegime` záró, alapértékes `stateLawVerified` mezőt kapott.
+- Kipróbálva: lásd a PR-t (helyi Pint, `ft:i18n:check`, `PrivacyRegime*Test`); a teljes CI a GitHubon.
+- Nincs kipróbálva: az új állami törvény-rövidítések (DE, IA, IN, KY, MD, MN, NE, NH, NJ, RI, TN) jogi ellenőrzése; a böngészős megjelenítés.
+
 ### 2026-12-07, Claude, Adatvédelmi alapok S3: hozzájárulás szerveroldali állapota és süti-nyilvántartás (`feat/data-protection-consent-state`)
 - Kiindulás: `main` (`08b0d1b`, a #112 után); a [`docs/data-protection.md`](data-protection.md) S3 szelete (D2 háttér). A #116 (S2) tőle független, a lang- és konfigfájlok külön nevűek.
 - Készült: `ConsentState` + `CookieConsentState` (szerver által olvasható döntés), `ConsentDecision`, `CookieRegistry` + `ConfigCookieRegistry` + `CookieDefinition`, `ConsentRecord`, `ConsentLog::history`, `ConsentChoice::$globalPrivacyControl`; `core_consent_logs.gpc` (bővítő, `INSTANT`); a `ConsentController` beállítja a `vendolum_consent` sütit és GPC esetén tiltja a marketinget; a `consent.decision` Inertia-prop; az adatkezelési tájékoztató süti-táblázata generált (`{{cookies.table}}`).
