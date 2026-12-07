@@ -18,6 +18,9 @@ Route::middleware(AuthenticatePrivateApi::class)
         Route::get('invoices/{invoice}', [PrivateApiController::class, 'show'])
             ->whereNumber('invoice')
             ->name('invoices.show');
+        Route::get('invoices/{invoice}/pdf', [PrivateApiController::class, 'pdf'])
+            ->whereNumber('invoice')
+            ->name('invoices.pdf');
         Route::post('invoices/{invoice}/issue', [PrivateApiController::class, 'issue'])
             ->whereNumber('invoice')
             ->name('invoices.issue');

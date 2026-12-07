@@ -10,6 +10,7 @@ use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Invoices\DraftInvoices;
+use FountainTrade\Invoicing\Invoices\InvoicePdfArchive;
 use FountainTrade\Invoicing\Invoices\IssueInvoice;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Models\PrivateApiRequest;
@@ -22,6 +23,7 @@ final readonly class PrivateApiInvoices
     public function __construct(
         private DraftInvoices $drafts,
         private IssueInvoice $issuer,
+        private InvoicePdfArchive $pdfArchive,
         private PrivateApiIssueLimiter $issueLimiter,
         private TenantTimezone $timezone,
         private ConnectionInterface $database,
@@ -136,6 +138,24 @@ final readonly class PrivateApiInvoices
         }
 
         return ApiOutcome::ok(200, ['data' => InvoiceResource::from($invoice->toData(), $owned->external_reference)], $invoice->id);
+    }
+
+    public function pdf(PrivateApiPrincipal $principal, int $invoiceId): ApiOutcome|string
+    {
+        $owned = $this->ownedRequest($principal, $invoiceId);
+        $invoice = $owned === null ? null : Invoice::query()->find($invoiceId);
+
+        if ($owned === null || $invoice === null) {
+            return $this->invoiceNotFound();
+        }
+
+        $contents = $invoice->pdf_path === null ? null : $this->pdfArchive->contents($invoice);
+
+        if ($contents === null) {
+            return ApiOutcome::error(404, 'pdf_not_available', 'The PDF is not available.', invoiceId: $invoice->id);
+        }
+
+        return $contents;
     }
 
     public function findByReference(PrivateApiPrincipal $principal, string $reference): ApiOutcome

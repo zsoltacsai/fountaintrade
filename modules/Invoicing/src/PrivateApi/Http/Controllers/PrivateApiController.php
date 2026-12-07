@@ -6,6 +6,7 @@ namespace FountainTrade\Invoicing\PrivateApi\Http\Controllers;
 
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiScope;
+use FountainTrade\Invoicing\PrivateApi\ApiOutcome;
 use FountainTrade\Invoicing\PrivateApi\InvoiceInputInvalid;
 use FountainTrade\Invoicing\PrivateApi\InvoiceInputValidator;
 use FountainTrade\Invoicing\PrivateApi\PrivateApiInvoices;
@@ -14,6 +15,7 @@ use FountainTrade\Invoicing\PrivateApi\PrivateApiResponder;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 final readonly class PrivateApiController
 {
@@ -85,6 +87,29 @@ final readonly class PrivateApiController
         }
 
         return PrivateApiResponder::respond($request, $this->invoices->show($principal, (int) $invoice));
+    }
+
+    public function pdf(Request $request, string $invoice): Response
+    {
+        $principal = $this->principal($request);
+
+        if (! $principal->can(PrivateApiScope::InvoicesRead)) {
+            return $this->insufficientScope($request);
+        }
+
+        $result = $this->invoices->pdf($principal, (int) $invoice);
+
+        if ($result instanceof ApiOutcome) {
+            return PrivateApiResponder::respond($request, $result);
+        }
+
+        $request->attributes->set(PrivateApiResponder::INVOICE_ID, (int) $invoice);
+
+        return new Response($result, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => sprintf('attachment; filename="invoice-%d.pdf"', (int) $invoice),
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function index(Request $request): JsonResponse
