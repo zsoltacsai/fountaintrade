@@ -7,16 +7,25 @@ namespace FountainTrade\Inventory\Providers;
 use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
+use FountainTrade\Inventory\Contracts\LowStockMonitor;
 use FountainTrade\Inventory\Contracts\StockLedger;
+use FountainTrade\Inventory\Contracts\StockTakes;
+use FountainTrade\Inventory\Contracts\StockTransfers;
 use FountainTrade\Inventory\Events\LocationCreated;
 use FountainTrade\Inventory\Events\LocationDeleted;
 use FountainTrade\Inventory\Events\LocationUpdated;
 use FountainTrade\Inventory\Events\StockChanged;
+use FountainTrade\Inventory\Events\StockTakeStatusChanged;
+use FountainTrade\Inventory\Events\StockThresholdChanged;
+use FountainTrade\Inventory\Events\StockTransferred;
 use FountainTrade\Inventory\Import\StockImportTarget;
 use FountainTrade\Inventory\Import\StockReferenceGuard;
 use FountainTrade\Inventory\Listeners\RecordInventoryAudit;
 use FountainTrade\Inventory\Services\EloquentLocationDirectory;
+use FountainTrade\Inventory\Services\EloquentLowStockMonitor;
 use FountainTrade\Inventory\Services\EloquentStockLedger;
+use FountainTrade\Inventory\Services\EloquentStockTakes;
+use FountainTrade\Inventory\Services\EloquentStockTransfers;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -26,6 +35,9 @@ final class InventoryServiceProvider extends ServiceProvider
     {
         $this->app->singleton(LocationDirectory::class, EloquentLocationDirectory::class);
         $this->app->scoped(StockLedger::class, EloquentStockLedger::class);
+        $this->app->scoped(LowStockMonitor::class, EloquentLowStockMonitor::class);
+        $this->app->scoped(StockTransfers::class, EloquentStockTransfers::class);
+        $this->app->scoped(StockTakes::class, EloquentStockTakes::class);
         $this->app->scoped(StockImportTarget::class);
         $this->app->tag([StockImportTarget::class], ImportTarget::TAG);
         $this->app->tag([StockReferenceGuard::class], ImportRevertGuard::TAG);
@@ -42,6 +54,9 @@ final class InventoryServiceProvider extends ServiceProvider
             LocationUpdated::class,
             LocationDeleted::class,
             StockChanged::class,
+            StockThresholdChanged::class,
+            StockTransferred::class,
+            StockTakeStatusChanged::class,
         ], RecordInventoryAudit::class);
     }
 }

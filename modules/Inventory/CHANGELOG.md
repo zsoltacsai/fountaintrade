@@ -2,6 +2,9 @@
 
 ## 2.0.0 (fejlesztés alatt)
 
+- Készlet-kiegészítés (`feat/catalog-inventory-completion`): alacsony készlet küszöbök (`inventory_stock_thresholds`, `LowStockMonitor`, `LowStockReached` esemény a küszöb átlépésekor, napi átlag-kiadás alapú készletnapok), telephelyek közötti átvezetés (`inventory_stock_transfers`, `StockTransfers`, azonnali, atomi, `TransferOut`/`TransferIn` mozgások) és leltár (`inventory_stock_takes`, `StockTakes`; a különbség a számolás pillanatában várt készlethez képest keletkezik, a lezáráskor `Adjustment` mozgásként).
+- Szerződés (additív): `LowStockMonitor`, `LowStockItem`, `StockTransfers` (+ input/data/hiba), `StockTakes` (+ data/status/hiba), `StockMovementReason::TransferOut|TransferIn`, események: `LowStockReached`, `StockThresholdChanged`, `StockTransferred`, `StockTakeStatusChanged`; a kézi mozgásűrlap csak a kézi okokat fogadja.
+- Felület: alacsony készlet, átvezetések, leltárak és leltárlap; az új oldalak terméknevei a `ProductCatalog::findMany` szerződésen oldódnak fel.
 - I4 profilok: az induló készlet célpont `barcode` mezőt kapott (a cikkszám nélküli sor a `ProductCatalog::findByBarcode` szerződéssel oldja fel a terméket; természetes kulcs `barcode` + `location`), a `sku` már nem önmagában kötelező, és új `default_location` opció (a bérlő aktív telephelyei) a telephely nélküli sorokra. Bővítő, szerződés- és migrációváltozás nélkül.
 - A `StockLedger` kötése `scoped` (a `ProductCatalog` bérlőfüggő kontextusát nem fogja be singletonban).
 - Telephelyek (3.4): tenant-scoped `inventory_locations` törzs, lista és űrlap, létrehozás, módosítás, törlés; audit és események, a legfelső tranzakció commitja után.

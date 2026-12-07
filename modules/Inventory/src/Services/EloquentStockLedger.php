@@ -18,10 +18,12 @@ use FountainTrade\Inventory\Contracts\StockMovementData;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
+use FountainTrade\Inventory\Events\LowStockReached;
 use FountainTrade\Inventory\Events\StockChanged;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Models\StockLevel;
 use FountainTrade\Inventory\Models\StockMovement;
+use FountainTrade\Inventory\Models\StockThreshold;
 use Illuminate\Support\Facades\DB;
 
 final readonly class EloquentStockLedger implements StockLedger
@@ -138,6 +140,13 @@ final readonly class EloquentStockLedger implements StockLedger
             ]);
 
             $occurredAt = ($entry->created_at ?? $recordedAt)->toImmutable();
+            $minimum = StockThreshold::query()
+                ->where('location_id', $location->id)
+                ->where('product_id', $movement->productId)
+                ->value('min_quantity');
+            $lowStockMinimum = is_string($minimum) && $before > Quantity::toMillis($minimum) && $after <= Quantity::toMillis($minimum)
+                ? $minimum
+                : null;
 
             $this->dispatchAfterCommit(
                 tenantId: $tenantId,
@@ -151,6 +160,7 @@ final readonly class EloquentStockLedger implements StockLedger
                 actorId: $movement->actorId,
                 occurredAt: $occurredAt,
                 importRunId: $movement->importRunId,
+                lowStockMinimum: $lowStockMinimum,
             );
 
             return $entry->toData();
@@ -163,11 +173,11 @@ final readonly class EloquentStockLedger implements StockLedger
             throw InvalidStockMovement::zeroQuantity();
         }
 
-        if ($reason === StockMovementReason::Receipt && $delta < 0) {
+        if (in_array($reason, [StockMovementReason::Receipt, StockMovementReason::TransferIn], true) && $delta < 0) {
             throw InvalidStockMovement::wrongDirection($reason, $quantity);
         }
 
-        if ($reason === StockMovementReason::Issue && $delta > 0) {
+        if (in_array($reason, [StockMovementReason::Issue, StockMovementReason::TransferOut], true) && $delta > 0) {
             throw InvalidStockMovement::wrongDirection($reason, $quantity);
         }
     }
@@ -184,6 +194,7 @@ final readonly class EloquentStockLedger implements StockLedger
         ?int $actorId,
         CarbonImmutable $occurredAt,
         ?int $importRunId,
+        ?string $lowStockMinimum = null,
     ): void {
         DB::connection()->afterCommit(static function () use (
             $tenantId,
@@ -197,6 +208,7 @@ final readonly class EloquentStockLedger implements StockLedger
             $actorId,
             $occurredAt,
             $importRunId,
+            $lowStockMinimum,
         ): void {
             event(new StockChanged(
                 tenantId: $tenantId,
@@ -211,6 +223,17 @@ final readonly class EloquentStockLedger implements StockLedger
                 occurredAt: $occurredAt,
                 importRunId: $importRunId,
             ));
+
+            if ($lowStockMinimum !== null) {
+                event(new LowStockReached(
+                    tenantId: $tenantId,
+                    locationId: $locationId,
+                    productId: $productId,
+                    quantity: Quantity::fromMillis($after),
+                    minQuantity: $lowStockMinimum,
+                    occurredAt: $occurredAt,
+                ));
+            }
         });
     }
 
