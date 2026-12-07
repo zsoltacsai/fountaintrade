@@ -52,6 +52,12 @@ final class PermissionMatrixTest extends TestCase
                 [SystemRole::Cashier, true],
                 [SystemRole::Accountant, false],
             ],
+            'pos.settings.manage' => [
+                [SystemRole::Owner, true],
+                [SystemRole::Manager, true],
+                [SystemRole::Cashier, false],
+                [SystemRole::Accountant, false],
+            ],
         ];
 
         foreach ($matrix as $permission => $roles) {
@@ -80,6 +86,7 @@ final class PermissionMatrixTest extends TestCase
                 'pos.sales.sell' => $this->actingAs($user)->postJson(route('pos.store'), $this->salePayload($locationId)),
                 'pos.closings.view' => $this->actingAs($user)->getJson(route('pos.closings.index')),
                 'pos.closings.manage' => $this->actingAs($user)->postJson(route('pos.closings.store'), ['date' => now()->toDateString()]),
+                'pos.settings.manage' => $this->actingAs($user)->getJson(route('pos.settings.edit')),
                 default => $this->fail("Unhandled permission [{$permission}]."),
             };
         }
