@@ -54,7 +54,14 @@ final readonly class UpdateRequestWriter
         sodium_memzero($secret);
 
         $this->place($id.'.sig', $signature);
-        $this->place($id.'.json', $json);
+
+        try {
+            $this->place($id.'.json', $json);
+        } catch (UpdatesNotConfigured $exception) {
+            @unlink(rtrim($this->inboxDirectory, '/').'/'.$id.'.sig');
+
+            throw $exception;
+        }
 
         return $id;
     }

@@ -135,7 +135,7 @@ function submit(): void {
     }
 
     form.version = selected.value ?? '';
-    form.post('/admin/updates/install', options);
+    form.transform((data) => data).post('/admin/updates/install', options);
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;

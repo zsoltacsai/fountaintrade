@@ -9,6 +9,8 @@ use Illuminate\Foundation\Http\FormRequest;
 
 final class InstallUpdateRequest extends FormRequest
 {
+    use RecordsRejectedUpdateRequest;
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -18,5 +20,10 @@ final class InstallUpdateRequest extends FormRequest
             'version' => ['required', 'string', 'max:64', 'regex:/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/'],
             'password' => ['required', 'string', 'current_password'],
         ];
+    }
+
+    protected function updateAction(): string
+    {
+        return 'deploy';
     }
 }

@@ -487,8 +487,8 @@
     "admin.updates.error.inbox_unavailable": "The request could not be handed to the agent.",
     "admin.updates.mail.action": "Open the updates page",
     "admin.updates.mail.maintenance": "This release needs a short maintenance window.",
-    "admin.updates.mail.available.subject": "Vendolum {version} is available",
-    "admin.updates.mail.available.line": "Release {version} can be installed from the admin updates page.",
-    "admin.updates.mail.failed.subject": "Update to {version} did not complete",
-    "admin.updates.mail.failed.line": "The update to {version} did not finish successfully. Check the updates page."
+    "admin.updates.mail.available.subject": "Vendolum :version is available",
+    "admin.updates.mail.available.line": "Release :version can be installed from the admin updates page.",
+    "admin.updates.mail.failed.subject": "Update to :version did not complete",
+    "admin.updates.mail.failed.line": "The update to :version did not finish successfully. Check the updates page."
 }

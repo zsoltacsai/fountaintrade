@@ -7,11 +7,17 @@ namespace App\Updates;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
-use Illuminate\Contracts\Cache\Repository as Cache;
+use Illuminate\Cache\Repository as Cache;
+use Illuminate\Contracts\Cache\LockProvider;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 
 final readonly class UpdateManager
 {
     public const string PENDING_KEY = 'updates.pending';
+
+    private const string LOCK_KEY = 'updates.submit';
+
+    private const int LAPSE_GRACE_SECONDS = 60;
 
     public function __construct(
         private UpdateStatusReader $status,
@@ -20,6 +26,7 @@ final readonly class UpdateManager
         private Cache $cache,
         private string $currentVersion,
         private int $pendingTtl,
+        private int $requestTtl,
     ) {}
 
     /**
@@ -48,39 +55,55 @@ final readonly class UpdateManager
 
     public function check(int $actorId, string $actorEmail, ?string $ip): string
     {
-        $this->ensureReady();
+        return $this->guarded('check', $actorId, $ip, function () use ($actorId, $actorEmail, $ip): string {
+            $this->ensureReady();
 
-        return $this->submit('check', null, $actorId, $actorEmail, $ip);
+            return $this->submit('check', null, $actorId, $actorEmail, $ip);
+        });
     }
 
     public function install(string $version, int $actorId, string $actorEmail, ?string $ip): string
     {
-        $this->ensureReady();
+        return $this->guarded('deploy', $actorId, $ip, function () use ($version, $actorId, $actorEmail, $ip): string {
+            $this->ensureReady();
 
-        $release = collect($this->availableReleases())->firstWhere('version', $version);
+            $release = collect($this->availableReleases())->firstWhere('version', $version);
 
-        if (! is_array($release)) {
-            throw UpdateRequestRefused::because('unknown_version');
-        }
+            if (! is_array($release)) {
+                throw UpdateRequestRefused::because('unknown_version');
+            }
 
-        if (($release['installable'] ?? false) !== true) {
-            throw UpdateRequestRefused::because('not_installable');
-        }
+            if (($release['installable'] ?? false) !== true) {
+                throw UpdateRequestRefused::because('not_installable');
+            }
 
-        return $this->submit('deploy', $version, $actorId, $actorEmail, $ip);
+            return $this->submit('deploy', $version, $actorId, $actorEmail, $ip);
+        });
     }
 
     public function rollback(int $actorId, string $actorEmail, ?string $ip): string
     {
-        $this->ensureReady();
+        return $this->guarded('rollback', $actorId, $ip, function () use ($actorId, $actorEmail, $ip): string {
+            $this->ensureReady();
 
-        $current = $this->status->current();
+            if (($this->status->current()['inactive'] ?? null) === null) {
+                throw UpdateRequestRefused::because('nothing_to_roll_back_to');
+            }
 
-        if (($current['inactive'] ?? null) === null) {
-            throw UpdateRequestRefused::because('nothing_to_roll_back_to');
-        }
+            return $this->submit('rollback', null, $actorId, $actorEmail, $ip);
+        });
+    }
 
-        return $this->submit('rollback', null, $actorId, $actorEmail, $ip);
+    public function recordRejected(string $action, ?int $actorId, ?string $ip, string $reason): void
+    {
+        $this->audit->record(new AuditEntry(
+            action: 'platform.update.'.$action.'_rejected',
+            actorId: $actorId,
+            actorType: 'user',
+            subjectType: 'update_request',
+            context: ['reason' => $reason],
+            ip: $ip,
+        ));
     }
 
     /**
@@ -104,6 +127,45 @@ final readonly class UpdateManager
     }
 
     /**
+     * @param  callable(): string  $callback
+     */
+    private function guarded(string $action, int $actorId, ?string $ip, callable $callback): string
+    {
+        try {
+            return $this->exclusive($callback);
+        } catch (UpdateRequestRefused $refusal) {
+            $this->audit->record(new AuditEntry(
+                action: 'platform.update.'.$action.'_refused',
+                actorId: $actorId,
+                actorType: 'user',
+                subjectType: 'update_request',
+                context: ['reason' => $refusal->reason],
+                ip: $ip,
+            ));
+
+            throw $refusal;
+        }
+    }
+
+    /**
+     * @param  callable(): string  $callback
+     */
+    private function exclusive(callable $callback): string
+    {
+        $store = $this->cache->getStore();
+
+        if (! $store instanceof LockProvider) {
+            return $callback();
+        }
+
+        try {
+            return (string) $store->lock(self::LOCK_KEY, 15)->block(5, $callback);
+        } catch (LockTimeoutException) {
+            throw UpdateRequestRefused::because('busy');
+        }
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     private function availableReleases(): array
@@ -123,7 +185,17 @@ final readonly class UpdateManager
             return true;
         }
 
-        return $pending !== null && $pending['result'] === null;
+        return $pending !== null && $pending['result'] === null && ! $this->lapsed($pending);
+    }
+
+    /**
+     * @param  array<string, mixed>  $pending
+     */
+    private function lapsed(array $pending): bool
+    {
+        $requestedAt = is_string($pending['requested_at'] ?? null) ? CarbonImmutable::parse($pending['requested_at']) : null;
+
+        return $requestedAt !== null && $requestedAt->addSeconds($this->requestTtl + self::LAPSE_GRACE_SECONDS)->isPast();
     }
 
     private function ensureReady(): void

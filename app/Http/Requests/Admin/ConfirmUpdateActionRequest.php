@@ -9,6 +9,8 @@ use Illuminate\Foundation\Http\FormRequest;
 
 final class ConfirmUpdateActionRequest extends FormRequest
 {
+    use RecordsRejectedUpdateRequest;
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -17,5 +19,10 @@ final class ConfirmUpdateActionRequest extends FormRequest
         return [
             'password' => ['required', 'string', 'current_password'],
         ];
+    }
+
+    protected function updateAction(): string
+    {
+        return 'rollback';
     }
 }

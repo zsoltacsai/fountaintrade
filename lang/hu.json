@@ -487,8 +487,8 @@
     "admin.updates.error.inbox_unavailable": "A kérést nem sikerült átadni az ügynöknek.",
     "admin.updates.mail.action": "A frissítések oldal megnyitása",
     "admin.updates.mail.maintenance": "Ez a kiadás rövid karbantartási ablakot igényel.",
-    "admin.updates.mail.available.subject": "Elérhető a Vendolum {version}",
-    "admin.updates.mail.available.line": "A(z) {version} kiadás telepíthető az admin frissítések oldalról.",
-    "admin.updates.mail.failed.subject": "A(z) {version} frissítés nem fejeződött be",
-    "admin.updates.mail.failed.line": "A(z) {version} frissítés nem sikerült. Nézd meg a frissítések oldalt."
+    "admin.updates.mail.available.subject": "Elérhető a Vendolum :version",
+    "admin.updates.mail.available.line": "A(z) :version kiadás telepíthető az admin frissítések oldalról.",
+    "admin.updates.mail.failed.subject": "A(z) :version frissítés nem fejeződött be",
+    "admin.updates.mail.failed.line": "A(z) :version frissítés nem sikerült. Nézd meg a frissítések oldalt."
 }

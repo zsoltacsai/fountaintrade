@@ -241,6 +241,52 @@ final class AdminUpdatesTest extends TestCase
             ->assertSessionHasErrors('update');
     }
 
+    public function test_rejected_and_refused_requests_are_audited_without_values(): void
+    {
+        $this->publishStatus(installed: true);
+
+        $this->actingAs($this->admin)
+            ->post('/admin/updates/install', ['version' => '2.1.0', 'password' => 'wrong-password'])
+            ->assertSessionHasErrors('password');
+
+        $this->actingAs($this->admin)
+            ->post('/admin/updates/install', ['version' => '9.9.9', 'password' => 'password'])
+            ->assertSessionHasErrors('update');
+
+        $rejected = DB::table('core_audit_logs')->where('action', 'platform.update.deploy_rejected')->first();
+        $refused = DB::table('core_audit_logs')->where('action', 'platform.update.deploy_refused')->first();
+
+        $this->assertNotNull($rejected);
+        $this->assertNotNull($refused);
+        $this->assertSame(['reason' => 'password'], json_decode((string) $rejected->context, true));
+        $this->assertSame(['reason' => 'unknown_version'], json_decode((string) $refused->context, true));
+        $this->assertStringNotContainsString('wrong-password', json_encode(DB::table('core_audit_logs')->get()->all(), JSON_THROW_ON_ERROR));
+    }
+
+    public function test_the_submit_lock_is_released_after_a_request(): void
+    {
+        $this->publishStatus(installed: true);
+
+        $this->actingAs($this->admin)->post('/admin/updates/check')->assertRedirect('/admin/updates');
+
+        $lock = Cache::lock('updates.submit', 5);
+        $this->assertTrue($lock->get());
+        $lock->release();
+    }
+
+    public function test_a_request_the_agent_never_answered_stops_blocking_once_it_has_lapsed(): void
+    {
+        $this->publishStatus(installed: true);
+
+        $this->actingAs($this->admin)->post('/admin/updates/check')->assertRedirect('/admin/updates');
+        $this->actingAs($this->admin)->post('/admin/updates/check')->assertSessionHasErrors('update');
+
+        $this->travel((int) config('updates.request_ttl') + 61)->seconds();
+        $this->publishStatus(installed: true);
+
+        $this->actingAs($this->admin)->post('/admin/updates/check')->assertRedirect('/admin/updates');
+    }
+
     private function opensslSupportsRawEd25519(): bool
     {
         exec('openssl pkeyutl -help 2>&1', $output);
