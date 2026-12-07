@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import { useI18n } from '@/composables/useI18n';
 
 type Runtime = {
@@ -14,13 +15,63 @@ type Runtime = {
     filesystem: string;
 };
 
-defineProps<{
+type QueueDepth = {
+    pending: number | null;
+    delayed: number | null;
+    reserved: number | null;
+};
+
+type Metrics = {
+    version: string;
+    queues: Record<string, QueueDepth>;
+    failed_jobs: number | null;
+    scheduler_heartbeat_age_seconds: number | null;
+    exceptions: { window_minutes: number; count: number | null };
+};
+
+type HostCheck = { status: string; message: string };
+
+type Host = {
+    available: boolean;
+    overall: string | null;
+    updated_at: string | null;
+    stale: boolean;
+    checks: Record<string, HostCheck>;
+};
+
+const props = defineProps<{
     checks: Record<string, boolean>;
     runtime: Runtime;
     counts: Record<string, number>;
+    metrics: Metrics;
+    host: Host;
 }>();
 
-const { t } = useI18n();
+const { t, formatDateTime } = useI18n();
+
+const backupChecks = computed(() =>
+    Object.entries(props.host.checks).filter(([name]) =>
+        ['backup', 'binlog'].includes(name),
+    ),
+);
+
+function statusLabel(status: string | null): string {
+    return status === null ? '-' : t(`admin.system.status.${status}`);
+}
+
+function statusClass(status: string | null): string {
+    if (status === 'ok') {
+        return 'text-emerald-600';
+    }
+
+    return status === 'warn' || status === 'unknown'
+        ? 'text-amber-600'
+        : 'text-red-600';
+}
+
+function depth(value: number | null): string {
+    return value === null ? '-' : String(value);
+}
 </script>
 
 <template>
@@ -80,6 +131,163 @@ const { t } = useI18n();
                         <dd class="font-mono text-xs">{{ value }}</dd>
                     </div>
                 </dl>
+            </section>
+
+            <section class="rounded-xl border p-4">
+                <h2 class="text-sm font-semibold">
+                    {{ t('admin.system.queues') }}
+                </h2>
+                <table class="mt-2 w-full text-sm">
+                    <thead class="text-left text-xs text-muted-foreground">
+                        <tr>
+                            <th class="font-normal">&nbsp;</th>
+                            <th class="text-right font-normal">
+                                {{ t('admin.system.queue.pending') }}
+                            </th>
+                            <th class="text-right font-normal">
+                                {{ t('admin.system.queue.delayed') }}
+                            </th>
+                            <th class="text-right font-normal">
+                                {{ t('admin.system.queue.reserved') }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="(queue, name) in metrics.queues" :key="name">
+                            <td class="font-mono text-xs">{{ name }}</td>
+                            <td class="text-right">
+                                {{ depth(queue.pending) }}
+                            </td>
+                            <td class="text-right">
+                                {{ depth(queue.delayed) }}
+                            </td>
+                            <td class="text-right">
+                                {{ depth(queue.reserved) }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <dl class="mt-3 grid gap-1 text-sm">
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-xs text-muted-foreground">
+                            {{ t('admin.system.failed_jobs') }}
+                        </dt>
+                        <dd class="font-mono text-xs">
+                            {{ depth(metrics.failed_jobs) }}
+                        </dd>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-xs text-muted-foreground">
+                            {{ t('admin.system.scheduler') }}
+                        </dt>
+                        <dd class="font-mono text-xs">
+                            {{
+                                metrics.scheduler_heartbeat_age_seconds === null
+                                    ? t('admin.system.scheduler_missing')
+                                    : t('admin.system.scheduler_age', {
+                                          seconds:
+                                              metrics.scheduler_heartbeat_age_seconds,
+                                      })
+                            }}
+                        </dd>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-xs text-muted-foreground">
+                            {{
+                                t('admin.system.exceptions', {
+                                    minutes: metrics.exceptions.window_minutes,
+                                })
+                            }}
+                        </dt>
+                        <dd class="font-mono text-xs">
+                            {{ depth(metrics.exceptions.count) }}
+                        </dd>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-xs text-muted-foreground">
+                            {{ t('admin.system.version') }}
+                        </dt>
+                        <dd class="font-mono text-xs">{{ metrics.version }}</dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section class="rounded-xl border p-4">
+                <div class="flex items-baseline justify-between gap-3">
+                    <h2 class="text-sm font-semibold">
+                        {{ t('admin.system.host') }}
+                    </h2>
+                    <span
+                        v-if="host.available"
+                        :class="statusClass(host.overall)"
+                        class="text-xs font-medium"
+                    >
+                        {{ statusLabel(host.overall) }}
+                    </span>
+                </div>
+                <p
+                    v-if="!host.available"
+                    class="mt-2 text-sm text-muted-foreground"
+                >
+                    {{ t('admin.system.host_unavailable') }}
+                </p>
+                <template v-else>
+                    <p v-if="host.stale" class="mt-2 text-sm text-amber-600">
+                        {{ t('admin.system.host_stale') }}
+                    </p>
+                    <p
+                        v-if="host.updated_at !== null"
+                        class="mt-1 text-xs text-muted-foreground"
+                    >
+                        {{ formatDateTime(host.updated_at) }}
+                    </p>
+                    <ul class="mt-2 space-y-1 text-sm">
+                        <li
+                            v-for="(check, name) in host.checks"
+                            :key="name"
+                            class="flex items-start justify-between gap-4"
+                        >
+                            <span class="font-mono text-xs">{{ name }}</span>
+                            <span class="text-right text-xs">
+                                <span :class="statusClass(check.status)">
+                                    {{ statusLabel(check.status) }}
+                                </span>
+                                <span class="block text-muted-foreground">
+                                    {{ check.message }}
+                                </span>
+                            </span>
+                        </li>
+                    </ul>
+                </template>
+            </section>
+
+            <section class="rounded-xl border p-4 lg:col-span-2">
+                <h2 class="text-sm font-semibold">
+                    {{ t('admin.system.backups') }}
+                </h2>
+                <p
+                    v-if="backupChecks.length === 0"
+                    class="mt-2 text-sm text-muted-foreground"
+                >
+                    {{ t('admin.system.backups_missing') }}
+                </p>
+                <ul v-else class="mt-2 space-y-1 text-sm">
+                    <li
+                        v-for="[name, check] in backupChecks"
+                        :key="name"
+                        class="flex items-start justify-between gap-4"
+                    >
+                        <span class="font-mono text-xs">{{ name }}</span>
+                        <span class="text-right text-xs">
+                            <span :class="statusClass(check.status)">
+                                {{ statusLabel(check.status) }}
+                            </span>
+                            <span class="block text-muted-foreground">
+                                {{ check.message }}
+                            </span>
+                        </span>
+                    </li>
+                </ul>
             </section>
 
             <section class="rounded-xl border p-4 lg:col-span-2">

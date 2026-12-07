@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+url_file=${FT_ALERT_WEBHOOK_URL_FILE:-/etc/fountaintrade/alert-webhook.url}
+
+if [[ ! -r $url_file ]]; then
+    printf 'ft-alert-webhook: %s is not readable\n' "$url_file" >&2
+    exit 1
+fi
+
+check=${FT_ALERT_CHECK:?FT_ALERT_CHECK is required}
+status=${FT_ALERT_STATUS:?FT_ALERT_STATUS is required}
+previous=${FT_ALERT_PREVIOUS:-}
+message=${FT_ALERT_MESSAGE:-}
+host=${FT_ALERT_HOST:-unknown}
+
+case $status in
+    ok) icon=OK ;;
+    warn) icon=WARNING ;;
+    *) icon=CRITICAL ;;
+esac
+
+payload=$(jq -cn --arg text "[$icon] $host: $check ($previous -> $status) $message" \
+    --arg check "$check" --arg status "$status" --arg previous "$previous" --arg message "$message" --arg host "$host" \
+    '{text: $text, check: $check, status: $status, previous: $previous, message: $message, host: $host}')
+
+curl --silent --show-error --fail --max-time 15 \
+    --header 'Content-Type: application/json' \
+    --config <(printf 'url = "%s"\n' "$(<"$url_file")") \
+    --data "$payload"

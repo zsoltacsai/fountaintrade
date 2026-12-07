@@ -52,6 +52,12 @@ const { isActive } = useFeatures();
                     {{ t('admin.nav.plans') }}
                 </Link>
                 <Link
+                    href="/admin/modules"
+                    class="rounded-lg border px-3 py-1.5 hover:bg-muted"
+                >
+                    {{ t('admin.nav.modules') }}
+                </Link>
+                <Link
                     href="/admin/system"
                     class="rounded-lg border px-3 py-1.5 hover:bg-muted"
                 >

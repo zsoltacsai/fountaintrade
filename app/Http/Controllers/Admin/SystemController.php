@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Health\ReadinessProbe;
+use App\Monitoring\HostStatusReader;
+use App\Monitoring\MetricsCollector;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
 final readonly class SystemController
 {
-    public function __invoke(ReadinessProbe $probe): Response
+    public function __invoke(ReadinessProbe $probe, MetricsCollector $metrics, HostStatusReader $host): Response
     {
         return Inertia::render('admin/System', [
             'checks' => $probe->run(),
+            'metrics' => $metrics->collect(),
+            'host' => $host->read(),
             'runtime' => [
                 'php' => PHP_VERSION,
                 'laravel' => app()->version(),

@@ -1,0 +1,295 @@
+#!/usr/bin/env bats
+
+load helpers
+
+@test "a healthy host reports every check ok and exits zero" {
+    run monitor check
+    [ "$status" -eq 0 ]
+    [ "$(result_of application)" = ok ]
+    [ "$(result_of scheduler)" = ok ]
+    [ "$(result_of queues)" = ok ]
+    [ "$(result_of disk)" = ok ]
+    [ "$(result_of backup)" = ok ]
+    [ "$(result_of binlog)" = ok ]
+    [ "$(result_of agent)" = ok ]
+    [ "$(result_of maintenance)" = ok ]
+}
+
+@test "the probes run inside the edge container of the compose project" {
+    run monitor check
+    [ "$status" -eq 0 ]
+    grep -q '^exec ftt-edge-1 wget' "$STUB_LOG"
+}
+
+@test "a failing readiness probe is critical" {
+    export STUB_READY_FAIL=1
+    run monitor check
+    [ "$status" -eq 1 ]
+    [ "$(result_of application)" = crit ]
+}
+
+@test "an unreachable metrics endpoint is unknown and does not fail the run on its own" {
+    rm "$STUB_METRICS"
+    run monitor check
+    [ "$(result_of scheduler)" = unknown ]
+    [ "$(result_of queues)" = unknown ]
+}
+
+@test "a stale scheduler heartbeat warns and then turns critical" {
+    sed -i 's/"scheduler_heartbeat_age_seconds":20/"scheduler_heartbeat_age_seconds":240/' "$STUB_METRICS"
+    run monitor check
+    [ "$(result_of scheduler)" = warn ]
+
+    sed -i 's/"scheduler_heartbeat_age_seconds":240/"scheduler_heartbeat_age_seconds":900/' "$STUB_METRICS"
+    run monitor check
+    [ "$(result_of scheduler)" = crit ]
+}
+
+@test "a missing scheduler heartbeat is critical" {
+    sed -i 's/"scheduler_heartbeat_age_seconds":20/"scheduler_heartbeat_age_seconds":null/' "$STUB_METRICS"
+    run monitor check
+    [ "$(result_of scheduler)" = crit ]
+}
+
+@test "a backed-up critical queue warns with a lower limit than the others" {
+    sed -i 's/"invoicing":{"pending":1/"invoicing":{"pending":60/' "$STUB_METRICS"
+    run monitor check
+    [ "$(result_of queues)" = warn ]
+    [[ $output == *"invoicing has 60 pending jobs"* ]]
+
+    healthy_metrics
+    sed -i 's/"default":{"pending":3/"default":{"pending":60/' "$STUB_METRICS"
+    run monitor check
+    [ "$(result_of queues)" = ok ]
+}
+
+@test "failed jobs and exceptions above the limit warn" {
+    sed -i 's/"failed_jobs":0/"failed_jobs":80/; s/"count":0/"count":40/' "$STUB_METRICS"
+    run monitor check
+    [ "$(result_of failed_jobs)" = warn ]
+    [ "$(result_of exceptions)" = warn ]
+}
+
+@test "disk usage warns at 80 percent and is critical at 90 percent or low free space" {
+    STUB_DISK_USED=85 run monitor check
+    [ "$(result_of disk)" = warn ]
+
+    STUB_DISK_USED=95 run monitor check
+    [ "$(result_of disk)" = crit ]
+
+    STUB_DISK_USED=20 STUB_DISK_FREE=500 run monitor check
+    [ "$(result_of disk)" = crit ]
+}
+
+@test "a missing or old full backup is critical" {
+    rm "$FT_STATE_DIR/backup.log"
+    run monitor check
+    [ "$(result_of backup)" = crit ]
+    [ "$(result_of binlog)" = crit ]
+
+    fresh_backups
+    rm "$FT_STATE_DIR/backup.log"
+    write_backup_result full $((30 * 3600))
+    write_backup_result binlog 60
+    run monitor check
+    [ "$(result_of backup)" = crit ]
+    [ "$(result_of binlog)" = ok ]
+}
+
+@test "a failed backup result does not count as a successful one" {
+    rm "$FT_STATE_DIR/backup.log"
+    write_backup_result full 60 failed
+    write_backup_result binlog 60 failed
+    run monitor check
+    [ "$(result_of backup)" = crit ]
+    [ "$(result_of binlog)" = crit ]
+}
+
+@test "a binlog shipment older than the RPO window is critical" {
+    rm "$FT_STATE_DIR/backup.log"
+    write_backup_result full 60
+    write_backup_result binlog $((20 * 60))
+    run monitor check
+    [ "$(result_of binlog)" = crit ]
+}
+
+@test "backup checks can be switched off" {
+    rm "$FT_STATE_DIR/backup.log"
+    FT_MONITOR_BACKUP_CHECK=0 run monitor check
+    [ "$status" -eq 0 ]
+    [ -z "$(result_of backup)" ]
+}
+
+@test "a stale or missing agent heartbeat warns" {
+    printf '{"schema":1,"heartbeat_at":"%s"}\n' "$(epoch_to_iso $(($(date +%s) - 600)))" >"$FT_STATE_DIR/status/agent.json"
+    run monitor check
+    [ "$(result_of agent)" = warn ]
+
+    rm "$FT_STATE_DIR/status/agent.json"
+    run monitor check
+    [ "$(result_of agent)" = warn ]
+}
+
+@test "a failed last deploy is critical and a refused one warns" {
+    printf '{"last_result":{"command":"deploy","status":"failed"}}\n' >"$FT_STATE_DIR/status/current.json"
+    run monitor check
+    [ "$(result_of deploy)" = crit ]
+
+    printf '{"last_result":{"command":"deploy","status":"refused"}}\n' >"$FT_STATE_DIR/status/current.json"
+    run monitor check
+    [ "$(result_of deploy)" = warn ]
+
+    printf '{"last_result":{"command":"deploy","status":"success"}}\n' >"$FT_STATE_DIR/status/current.json"
+    run monitor check
+    [ "$(result_of deploy)" = ok ]
+}
+
+@test "maintenance mode that lasts too long is critical" {
+    : >"$FT_STATE_DIR/edge/maintenance-on.map"
+    run monitor check
+    [ "$(result_of maintenance)" = ok ]
+
+    touch -d '2 hours ago' "$FT_STATE_DIR/edge/maintenance-on.map"
+    run monitor check
+    [ "$(result_of maintenance)" = crit ]
+}
+
+@test "the certificate check reads the expiry of the configured file" {
+    command -v openssl >/dev/null || skip "openssl is not installed"
+    local key=$BATS_TEST_TMPDIR/key.pem cert=$BATS_TEST_TMPDIR/cert.pem
+
+    openssl req -x509 -newkey rsa:2048 -nodes -keyout "$key" -out "$cert" -days 3 -subj /CN=test >/dev/null 2>&1
+    FT_MONITOR_CERT_FILE=$cert run monitor check
+    [ "$(result_of certificate)" = crit ]
+
+    openssl req -x509 -newkey rsa:2048 -nodes -keyout "$key" -out "$cert" -days 10 -subj /CN=test >/dev/null 2>&1
+    FT_MONITOR_CERT_FILE=$cert run monitor check
+    [ "$(result_of certificate)" = warn ]
+
+    openssl req -x509 -newkey rsa:2048 -nodes -keyout "$key" -out "$cert" -days 60 -subj /CN=test >/dev/null 2>&1
+    FT_MONITOR_CERT_FILE=$cert run monitor check
+    [ "$(result_of certificate)" = ok ]
+}
+
+@test "an unreadable certificate file warns" {
+    FT_MONITOR_CERT_FILE=$BATS_TEST_TMPDIR/none.pem run monitor check
+    [ "$(result_of certificate)" = warn ]
+}
+
+@test "run writes the private status, the public status page and the public JSON" {
+    run monitor run
+    [ "$status" -eq 0 ]
+    [ "$(jq -r .overall "$FT_STATE_DIR/status/monitor.json")" = ok ]
+    [ "$(jq -r .checks.backup.status "$FT_STATE_DIR/status/monitor.json")" = ok ]
+    [ "$(jq -r .state "$FT_STATE_DIR/edge/status/status.json")" = operational ]
+    grep -q 'All systems operational' "$FT_STATE_DIR/edge/status/index.html"
+}
+
+@test "the public status exposes no internal check names or messages" {
+    run monitor run
+    [ "$status" -eq 0 ]
+    ! grep -qiE 'backup|binlog|disk|scheduler|heartbeat' "$FT_STATE_DIR/edge/status/status.json" "$FT_STATE_DIR/edge/status/index.html"
+}
+
+@test "the public status shows an outage when readiness fails and maintenance when it is on" {
+    export STUB_READY_FAIL=1
+    run monitor run
+    [ "$(jq -r .state "$FT_STATE_DIR/edge/status/status.json")" = outage ]
+
+    unset STUB_READY_FAIL
+    : >"$FT_STATE_DIR/edge/maintenance-on.map"
+    run monitor run
+    [ "$(jq -r .state "$FT_STATE_DIR/edge/status/status.json")" = maintenance ]
+}
+
+@test "a degraded background queue shows as degraded and not as an outage" {
+    sed -i 's/"scheduler_heartbeat_age_seconds":20/"scheduler_heartbeat_age_seconds":900/' "$STUB_METRICS"
+    run monitor run
+    [ "$(jq -r .state "$FT_STATE_DIR/edge/status/status.json")" = degraded ]
+}
+
+@test "an alert is sent once when a check turns critical and a recovery when it is ok again" {
+    export STUB_READY_FAIL=1
+    run monitor run
+    run monitor run
+    [ "$(grep -c '^application crit ok$' "$ALERT_LOG")" -eq 1 ]
+
+    unset STUB_READY_FAIL
+    run monitor run
+    grep -q '^application ok crit$' "$ALERT_LOG"
+    [ "$(wc -l <"$ALERT_LOG")" -eq 2 ]
+}
+
+@test "a still-failing check alerts again only after the repeat interval" {
+    export STUB_READY_FAIL=1
+    export FT_ALERT_REPEAT_MINUTES=0
+    run monitor run
+    run monitor run
+    [ "$(grep -c '^application crit' "$ALERT_LOG")" -eq 2 ]
+}
+
+@test "a failing alert command is retried on the next run" {
+    export STUB_READY_FAIL=1
+    FT_ALERT_COMMAND=false run monitor run
+    [ "$(jq -r 'select(.check=="application") | .delivered' "$FT_STATE_DIR/monitor.log" | head -n1)" = failed ]
+    FT_ALERT_COMMAND=false run monitor run
+    [ "$(wc -l <"$FT_STATE_DIR/monitor.log")" -ge 2 ]
+}
+
+@test "without an alert command changes are only logged" {
+    export STUB_READY_FAIL=1
+    FT_ALERT_COMMAND= run monitor run
+    [ "$(jq -r 'select(.check=="application") | .delivered' "$FT_STATE_DIR/monitor.log" | head -n1)" = skipped ]
+}
+
+@test "unknown results keep the previous state instead of raising an alert" {
+    run monitor run
+    rm "$STUB_METRICS"
+    run monitor run
+    [ ! -s "$ALERT_LOG" ]
+    [ "$(jq -r .checks.scheduler.status "$FT_STATE_DIR/status/monitor.json")" = ok ]
+}
+
+@test "status prints the last stored result" {
+    run monitor run
+    run monitor status
+    [ "$status" -eq 0 ]
+    [[ $output == *"overall: ok"* ]]
+}
+
+@test "an unknown command prints the usage and exits with 2" {
+    run monitor frobnicate
+    [ "$status" -eq 2 ]
+}
+
+@test "the health token never reaches the command line and is passed through the environment" {
+    printf 'secret-token-value\n' >"$BATS_TEST_TMPDIR/health.token"
+    export STUB_ENV_LOG=$BATS_TEST_TMPDIR/env.log
+    : >"$STUB_ENV_LOG"
+
+    FT_MONITOR_HEALTH_TOKEN_FILE=$BATS_TEST_TMPDIR/health.token run monitor check
+    [ "$status" -eq 0 ]
+    [ "$(result_of application)" = ok ]
+    [ "$(result_of scheduler)" = ok ]
+    ! grep -q 'secret-token-value' "$STUB_LOG"
+    grep -q 'token=secret-token-value' "$STUB_ENV_LOG"
+    grep -q 'X-Health-Token' "$STUB_LOG"
+}
+
+@test "a failing probe with a token is critical like without one" {
+    printf 'secret-token-value\n' >"$BATS_TEST_TMPDIR/health.token"
+    export STUB_READY_FAIL=1
+
+    FT_MONITOR_HEALTH_TOKEN_FILE=$BATS_TEST_TMPDIR/health.token run monitor check
+    [ "$(result_of application)" = crit ]
+}
+
+@test "metrics without a queues list or with an empty one make the queue check unknown" {
+    jq 'del(.queues)' "$STUB_METRICS" >"$STUB_METRICS.tmp" && mv "$STUB_METRICS.tmp" "$STUB_METRICS"
+    run monitor check
+    [ "$(result_of queues)" = unknown ]
+
+    jq '. + {queues: {}}' "$STUB_METRICS" >"$STUB_METRICS.tmp" && mv "$STUB_METRICS.tmp" "$STUB_METRICS"
+    run monitor check
+    [ "$(result_of queues)" = unknown ]
+}
