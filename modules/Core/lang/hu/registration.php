@@ -46,9 +46,15 @@ return [
         'contact_phone' => 'Kapcsolattartó telefonszáma',
         'invoice_notification_email' => 'Számlaértesítő e-mail-cím',
         'contact_fallback_hint' => 'Ha üresen hagyod, a tulajdonosi fiók nevét, e-mail-címét és telefonszámát használjuk.',
-        'terms_accepted' => 'Elfogadom az Általános Szerződési Feltételeket (:version verzió)',
+        'terms_accepted' => 'Elfogadom az Általános Szerződési Feltételeket (:version verzió) és az Adatfeldolgozói szerződést (:dpaVersion verzió)',
         'privacy_accepted' => 'Megismertem és elfogadom az Adatkezelési tájékoztatót (:version verzió)',
         'newsletter_consent' => 'Hozzájárulok termékhírek és hírlevelek küldéséhez (opcionális)',
+    ],
+    'documents' => [
+        'open_hint' => 'A szövegek új lapon nyílnak meg:',
+        'terms' => 'Általános Szerződési Feltételek',
+        'dpa' => 'Adatfeldolgozói szerződés',
+        'privacy' => 'Adatkezelési tájékoztató',
     ],
     'company_types' => [
         'sole_proprietor' => 'Egyéni vállalkozó',

@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use FountainTrade\Core\Contracts\Legal\DataProcessingAgreement;
+use FountainTrade\Core\Contracts\Legal\LegalDocument;
 use FountainTrade\Core\Contracts\Legal\LegalDocuments;
 use Inertia\Inertia;
 use Inertia\Response;
 
 final readonly class LegalDocumentController
 {
-    public function __construct(private LegalDocuments $documents) {}
+    public function __construct(
+        private LegalDocuments $documents,
+        private DataProcessingAgreement $agreement,
+    ) {}
 
     public function terms(): Response
     {
@@ -24,13 +29,16 @@ final readonly class LegalDocumentController
 
     public function dpa(): Response
     {
-        return $this->render('dpa');
+        return $this->present($this->agreement->forPublic(app()->getLocale()));
     }
 
     private function render(string $key): Response
     {
-        $legal = $this->documents->find($key, app()->getLocale());
+        return $this->present($this->documents->find($key, app()->getLocale()));
+    }
 
+    private function present(?LegalDocument $legal): Response
+    {
         if ($legal === null) {
             abort(404);
         }

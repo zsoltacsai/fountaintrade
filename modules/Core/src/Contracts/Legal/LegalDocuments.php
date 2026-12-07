@@ -6,7 +6,15 @@ namespace FountainTrade\Core\Contracts\Legal;
 
 interface LegalDocuments
 {
-    public function find(string $key, string $locale): ?LegalDocument;
+    /**
+     * @param  array<string, string>  $variables
+     */
+    public function find(string $key, string $locale, array $variables = []): ?LegalDocument;
+
+    /**
+     * @param  array<string, string>  $variables
+     */
+    public function findAnnex(string $key, string $annex, string $locale, array $variables = []): ?LegalDocument;
 
     /**
      * @return list<string>

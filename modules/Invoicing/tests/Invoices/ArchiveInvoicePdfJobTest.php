@@ -74,6 +74,11 @@ final class ArchiveInvoicePdfJobTest extends TestCase
         self::assertSame([15, 60, 180, 600], $job->backoff);
     }
 
+    public function test_it_runs_on_the_invoicing_queue(): void
+    {
+        self::assertSame('invoicing', (new ArchiveInvoicePdf(1, 1))->queue);
+    }
+
     public function test_it_retries_when_the_provider_pdf_is_not_ready(): void
     {
         Storage::fake('s3');

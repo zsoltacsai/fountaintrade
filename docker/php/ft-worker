@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+set -u
+
+: "${QUEUE_WORKERS:=critical,default,mail:2;invoicing:2;channels,feeds,ai:2}"
+: "${QUEUE_WORKER_TRIES:=3}"
+: "${QUEUE_WORKER_MAX_TIME:=3600}"
+: "${QUEUE_WORKER_SLEEP:=3}"
+: "${QUEUE_WORKER_RESPAWN_DELAY:=1}"
+: "${QUEUE_WORKER_MIN_UPTIME:=10}"
+: "${QUEUE_WORKER_MAX_FAST_FAILURES:=5}"
+: "${QUEUE_WORKER_ARTISAN:=php artisan}"
+
+readonly QUEUE_NAME_PATTERN='^[a-z][a-z0-9_-]*$'
+
+declare -a SLOT_QUEUES=()
+declare -a SLOT_PIDS=()
+STOPPING=0
+
+parse_spec() {
+    local group queues count index queue
+    local -a names
+
+    IFS=';' read -ra groups <<<"$QUEUE_WORKERS"
+
+    for group in "${groups[@]}"; do
+        group=${group//[[:space:]]/}
+        [[ -n $group ]] || continue
+
+        queues=${group%%:*}
+        count=1
+        if [[ $group == *:* ]]; then
+            count=${group#*:}
+        fi
+
+        if [[ ! $count =~ ^[1-9][0-9]?$ ]]; then
+            printf 'ft-worker: invalid process count in "%s"\n' "$group" >&2
+            return 1
+        fi
+
+        IFS=',' read -ra names <<<"$queues"
+        for queue in "${names[@]}"; do
+            if [[ ! $queue =~ $QUEUE_NAME_PATTERN ]]; then
+                printf 'ft-worker: invalid queue name "%s"\n' "$queue" >&2
+                return 1
+            fi
+        done
+
+        for ((index = 0; index < count; index++)); do
+            SLOT_QUEUES+=("$queues")
+        done
+    done
+
+    if ((${#SLOT_QUEUES[@]} == 0)); then
+        printf 'ft-worker: QUEUE_WORKERS is empty\n' >&2
+        return 1
+    fi
+}
+
+run_slot() {
+    local queues=$1 child=0 stop=0 failures=0 started code delay
+    local -a artisan
+
+    read -ra artisan <<<"$QUEUE_WORKER_ARTISAN"
+
+    trap 'stop=1; if ((child != 0)); then kill -TERM "$child" 2>/dev/null; fi' TERM INT
+
+    while ((stop == 0)); do
+        started=$SECONDS
+        "${artisan[@]}" queue:work "--queue=$queues" "--sleep=$QUEUE_WORKER_SLEEP" "--tries=$QUEUE_WORKER_TRIES" "--max-time=$QUEUE_WORKER_MAX_TIME" &
+        child=$!
+
+        code=0
+        while kill -0 "$child" 2>/dev/null; do
+            wait "$child" 2>/dev/null
+            code=$?
+        done
+
+        child=0
+
+        if ((stop != 0)); then
+            break
+        fi
+
+        if ((code != 0 && SECONDS - started < QUEUE_WORKER_MIN_UPTIME)); then
+            failures=$((failures + 1))
+        else
+            failures=0
+        fi
+
+        if ((failures >= QUEUE_WORKER_MAX_FAST_FAILURES)); then
+            printf 'ft-worker: queue:work for "%s" failed %d times in a row right after starting, giving up
+' "$queues" "$failures" >&2
+            return 1
+        fi
+
+        delay=$(awk -v base="$QUEUE_WORKER_RESPAWN_DELAY" -v n="$failures" 'BEGIN { d = base * 2 ^ (n > 0 ? n - 1 : 0); if (d > 30) d = 30; print d }')
+        sleep "$delay" &
+        wait $! 2>/dev/null
+    done
+}
+
+stop_all() {
+    local pid
+
+    STOPPING=1
+
+    for pid in "${SLOT_PIDS[@]}"; do
+        kill -TERM "$pid" 2>/dev/null
+    done
+}
+
+main() {
+    local queues pid failed=0
+
+    parse_spec || return 2
+
+    trap stop_all TERM INT
+
+    for queues in "${SLOT_QUEUES[@]}"; do
+        run_slot "$queues" &
+        SLOT_PIDS+=("$!")
+    done
+
+    printf 'ft-worker: %d worker process(es): %s
+' "${#SLOT_PIDS[@]}" "$QUEUE_WORKERS" >&2
+
+    wait -n 2>/dev/null
+
+    if ((STOPPING == 0)); then
+        printf 'ft-worker: a worker slot ended unexpectedly, stopping all
+' >&2
+        failed=1
+        stop_all
+    fi
+
+    for pid in "${SLOT_PIDS[@]}"; do
+        wait "$pid" 2>/dev/null
+    done
+
+    return "$failed"
+}
+
+main "$@"
