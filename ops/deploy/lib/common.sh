@@ -13,6 +13,9 @@ readonly CONFIG_KEYS=(
     FT_BACKUP_COMMAND FT_BACKUP_DIR FT_MIN_FREE_MB FT_INFRA_SERVICES FT_START_TIMEOUT
     FT_READY_ATTEMPTS FT_READY_INTERVAL FT_SWITCH_ATTEMPTS
     FT_OBSERVE_SECONDS FT_OBSERVE_INTERVAL FT_OBSERVE_MAX_FAILURES
+    FT_REQUEST_PUBLIC_KEY FT_REQUEST_MAX_AGE FT_REQUEST_CLOCK_SKEW FT_REQUEST_OWNER FT_AGENT_INTERVAL
+    FT_GITHUB_REPOSITORY FT_RELEASES_URL FT_GITHUB_TOKEN_FILE FT_ALLOW_PRERELEASE FT_CHECK_INTERVAL FT_CHECK_TIMEOUT
+    FT_NOTIFY_COMMAND FT_NOTIFY_ON
 )
 
 DEPLOY_ID=""
@@ -63,6 +66,19 @@ load_config() {
     : "${FT_OBSERVE_SECONDS:=60}"
     : "${FT_OBSERVE_INTERVAL:=2}"
     : "${FT_OBSERVE_MAX_FAILURES:=2}"
+    : "${FT_REQUEST_PUBLIC_KEY:=/etc/fountaintrade/update-request.pub}"
+    : "${FT_REQUEST_MAX_AGE:=600}"
+    : "${FT_REQUEST_CLOCK_SKEW:=60}"
+    : "${FT_REQUEST_OWNER:=33:33}"
+    : "${FT_AGENT_INTERVAL:=5}"
+    : "${FT_GITHUB_REPOSITORY:=}"
+    : "${FT_RELEASES_URL:=}"
+    : "${FT_GITHUB_TOKEN_FILE:=}"
+    : "${FT_ALLOW_PRERELEASE:=0}"
+    : "${FT_CHECK_INTERVAL:=3600}"
+    : "${FT_CHECK_TIMEOUT:=20}"
+    : "${FT_NOTIFY_COMMAND:=}"
+    : "${FT_NOTIFY_ON:=failures}"
 
     STATE_FILE=$FT_STATE_DIR/state.env
     INSTALLED_FILE=$FT_STATE_DIR/installed
@@ -71,6 +87,12 @@ load_config() {
     LOG_FILE=$FT_STATE_DIR/deploy.log
     EDGE_DIR=$FT_STATE_DIR/edge
     EDGE_FILE=$EDGE_DIR/active.conf
+    EDGE_MAINTENANCE_FILE=$EDGE_DIR/maintenance-on.map
+    STATUS_DIR=$FT_STATE_DIR/status
+    REQUEST_DIR=$FT_STATE_DIR/requests
+    REQUEST_INBOX=$REQUEST_DIR/inbox
+    REQUEST_SEEN=$REQUEST_DIR/seen
+    REQUEST_PROCESSED=$REQUEST_DIR/processed
 }
 
 now_ms() {
@@ -122,6 +144,10 @@ log_event() {
         line+=",\"message\":$(json_string "${message:0:500}")"
     fi
     line+="}"
+
+    if [[ ! -e $LOG_FILE ]]; then
+        (umask 027 && : >"$LOG_FILE")
+    fi
 
     printf '%s\n' "$line" >>"$LOG_FILE"
     printf 'ft-deploy: %s %s%s\n' "$step" "$status" "${message:+ ($message)}" >&2

@@ -1,5 +1,7 @@
 # shellcheck shell=bash
 
+MAINTENANCE_REQUIRED=0
+MIGRATION_STARTED=0
 APP_REF=""
 WEB_REF=""
 APP_IMAGE=""
@@ -190,6 +192,10 @@ release_check_labels() {
             return 1
             ;;
     esac
+
+    if [[ $(image_label "$APP_IMAGE" io.fountaintrade.requires-maintenance) == true ]]; then
+        MAINTENANCE_REQUIRED=1
+    fi
 
     minimum=$(image_label "$APP_IMAGE" io.fountaintrade.min-upgrade-from)
 
@@ -427,6 +433,22 @@ wait_edge_active() {
 
     STEP_MESSAGE="the edge still answers '$answer' instead of '$color $version'"
     return 1
+}
+
+edge_maintenance() {
+    local mode=$1
+
+    case $mode in
+        on)
+            printf '~.* 1;\n' >"$EDGE_MAINTENANCE_FILE.tmp" && mv -f "$EDGE_MAINTENANCE_FILE.tmp" "$EDGE_MAINTENANCE_FILE" || return 1
+            ;;
+        off)
+            rm -f "$EDGE_MAINTENANCE_FILE"
+            ;;
+    esac
+
+    edge_reload || return 1
+    STEP_MESSAGE="maintenance mode $mode"
 }
 
 swap_scheduler() {
