@@ -55,8 +55,16 @@ type CashSessionRow = {
     difference_formatted: string | null;
 };
 
+type ManualLines = {
+    sales_line_count: number;
+    sales_gross_formatted: string;
+    returns_line_count: number;
+    returns_gross_formatted: string;
+};
+
 type PreviewReport = {
     window: ClosingWindow;
+    manual_lines: ManualLines;
     warning: string | null;
     sales_count: number;
     returns_count: number;
@@ -339,6 +347,52 @@ const submitClosing = (): void => {
                         </tr>
                     </tbody>
                 </table>
+            </div>
+        </div>
+
+        <div
+            v-if="
+                preview.manual_lines.sales_line_count > 0 ||
+                preview.manual_lines.returns_line_count > 0
+            "
+            class="flex flex-col gap-3"
+        >
+            <h2 class="text-lg font-semibold">
+                {{ t('pos::pos.closings.manual_title') }}
+            </h2>
+            <div
+                class="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2"
+            >
+                <div>
+                    <p class="text-sm text-muted-foreground">
+                        {{ t('pos::pos.closings.manual_sales') }}
+                    </p>
+                    <p class="text-lg font-semibold">
+                        {{ preview.manual_lines.sales_gross_formatted }}
+                    </p>
+                    <p class="text-sm text-muted-foreground">
+                        {{
+                            t('pos::pos.closings.manual_count', {
+                                count: preview.manual_lines.sales_line_count,
+                            })
+                        }}
+                    </p>
+                </div>
+                <div>
+                    <p class="text-sm text-muted-foreground">
+                        {{ t('pos::pos.closings.manual_returns') }}
+                    </p>
+                    <p class="text-lg font-semibold">
+                        {{ preview.manual_lines.returns_gross_formatted }}
+                    </p>
+                    <p class="text-sm text-muted-foreground">
+                        {{
+                            t('pos::pos.closings.manual_count', {
+                                count: preview.manual_lines.returns_line_count,
+                            })
+                        }}
+                    </p>
+                </div>
             </div>
         </div>
 
