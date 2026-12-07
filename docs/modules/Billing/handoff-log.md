@@ -4,6 +4,9 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve. Újabb bejegyzés f
 
 Újabb bejegyzés kerüljön legfelülre.
 
+### 2026-12-07, Claude, Wayfinder a Billing-oldalakon (`chore/core-ui2-followups`)
+- Készült: a billing Vue-oldalak, a `BillingBanner`, az admin irányítópult hivatkozása és az oldalsáv két billing-eleme a generált Wayfinder-függvényeket használja; a szerver adta lapozó URL-ek változatlanok. Szerződésváltozás: nincs. Kipróbálva: `vue-tsc`, `vp check`, `npm run build`. Nincs kipróbálva: böngészős végigjátszás.
+
 ### 2026-12-07, Claude, Billing B2–B5: árjegyzék, kuponok, próba, türelmi idő és csak olvasható mód (`feat/billing-b2-b5`)
 - Kiindulás: `main` a Billing B1 (#102) után; terv: [`billing-module-design.md`](../../billing-module-design.md) 5., 13.2, 14. pont (a szeletszámozás a terv 14. pontja szerint: B2 árjegyzék, B3 kuponok, B4 próba, B5 türelmi idő és csak olvasható mód). Részletek és döntések: [`modules/Billing/details.md`](details.md) „B2–B5” szakasz, napló: [`modules/Billing/handoff-log.md`](handoff-log.md).
 - Készült (egy PR, szeletenként commit; a B4 és B5 a közös állapotgép miatt egy commitban):

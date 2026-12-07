@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { useBillingLabels } from '@/composables/useBillingLabels';
 import { useI18n } from '@/composables/useI18n';
+import { plans as plansRoute, redeem as redeemRoute } from '@/routes/billing';
 
 type SubscriptionView = {
     status: string;
@@ -25,7 +26,7 @@ const props = defineProps<{
 const redeemForm = useForm({ code: '' });
 
 function redeem(): void {
-    redeemForm.post('/app/billing/redeem', {
+    redeemForm.post(redeemRoute.url(), {
         preserveScroll: true,
         onSuccess: () => redeemForm.reset(),
     });
@@ -164,7 +165,7 @@ const planName = computed(() =>
         </form>
 
         <Link
-            href="/app/billing/plans"
+            :href="plansRoute.url()"
             class="text-sm underline underline-offset-4"
         >
             {{ t('billing::prices.plans.nav') }}

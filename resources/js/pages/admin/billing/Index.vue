@@ -3,6 +3,12 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { useBillingLabels } from '@/composables/useBillingLabels';
 import { useI18n } from '@/composables/useI18n';
+import {
+    index as billingIndex,
+    show as tenantShow,
+} from '@/routes/admin/billing';
+import { index as couponsIndex } from '@/routes/admin/billing/coupons';
+import { index as pricesIndex } from '@/routes/admin/billing/prices';
 
 type SubscriptionRow = {
     public_id: string;
@@ -45,7 +51,7 @@ const search = ref(props.filters.search);
 
 function apply(): void {
     router.get(
-        '/admin/billing',
+        billingIndex.url(),
         { search: search.value },
         { preserveState: true, replace: true },
     );
@@ -67,14 +73,14 @@ function apply(): void {
             </div>
             <div class="flex gap-4 text-sm">
                 <Link
-                    href="/admin/billing/prices"
+                    :href="pricesIndex.url()"
                     class="underline underline-offset-4"
                 >
                     {{ t('billing::prices.admin.nav') }}
                 </Link>
                 <Link
                     v-if="coupons_enabled"
-                    href="/admin/billing/coupons"
+                    :href="couponsIndex.url()"
                     class="underline underline-offset-4"
                 >
                     {{ t('billing::coupons.admin.nav') }}
@@ -135,7 +141,7 @@ function apply(): void {
                     >
                         <td class="px-4 py-2">
                             <Link
-                                :href="`/admin/billing/tenants/${tenant.id}`"
+                                :href="tenantShow.url(tenant.id)"
                                 class="font-medium underline-offset-4 hover:underline"
                             >
                                 {{ tenant.name }}
@@ -213,7 +219,7 @@ function apply(): void {
                     :disabled="tenants.prev_page_url === null"
                     @click="
                         router.get(
-                            tenants.prev_page_url ?? '/admin/billing',
+                            tenants.prev_page_url ?? billingIndex.url(),
                             {},
                             { preserveState: true },
                         )
@@ -227,7 +233,7 @@ function apply(): void {
                     :disabled="tenants.next_page_url === null"
                     @click="
                         router.get(
-                            tenants.next_page_url ?? '/admin/billing',
+                            tenants.next_page_url ?? billingIndex.url(),
                             {},
                             { preserveState: true },
                         )

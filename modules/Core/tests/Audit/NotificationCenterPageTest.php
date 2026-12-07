@@ -119,6 +119,41 @@ final class NotificationCenterPageTest extends TestCase
         $this->assertNotNull($this->row($second->id)->read_at);
     }
 
+    public function test_the_bell_counter_is_fresh_on_the_page_the_read_redirect_returns_to(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $first = $this->notify($owner, 'First', 'Body');
+        $this->notify($owner, 'Second', 'Body');
+        $headers = ['X-Tenant-Selection' => $this->selectionKey];
+
+        $this->actingAs($owner)
+            ->withHeaders($headers)
+            ->get(route('core.notifications.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('unreadNotifications', 2));
+
+        $this->actingAs($owner)
+            ->withHeaders($headers + ['X-Inertia' => 'true'])
+            ->patch(route('core.notifications.read', ['notification' => $first->id]))
+            ->assertRedirect();
+
+        $this->actingAs($owner)
+            ->withHeaders($headers)
+            ->withoutHeader('X-Inertia')
+            ->get(route('core.notifications.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('unreadNotifications', 1)
+                ->where('unread', 1));
+    }
+
+    public function test_a_malformed_notification_identifier_is_not_found(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+
+        $this->actingAs($owner)
+            ->patchJson(route('core.notifications.read', ['notification' => 'not-a-uuid']))
+            ->assertNotFound();
+    }
+
     public function test_a_notification_of_another_tenant_cannot_be_marked_read(): void
     {
         $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
@@ -173,6 +208,21 @@ final class NotificationCenterPageTest extends TestCase
 
         $this->actingAs($owner)
             ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page->where('unreadNotifications', 0));
+    }
+
+    public function test_the_bell_counter_is_zero_on_a_page_without_a_tenant_context(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $foreign = Tenant::create(['name' => 'Foreign Store']);
+        $this->joinTenant($foreign, $owner, SystemRole::Owner);
+        $this->notify($owner, 'One', 'Body');
+        $this->app->make(ManagesTenantContext::class)->clear();
+        $this->flushSession();
+
+        $this->actingAs($owner)
+            ->get(route('profile.edit'))
+            ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('unreadNotifications', 0));
     }
 

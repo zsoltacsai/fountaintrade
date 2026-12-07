@@ -129,7 +129,7 @@ final class ImportProductsFlowTest extends TestCase
 
         $sample = $this->actingAs($this->user)->get(route('import.sample', ['target' => 'products']));
         $sample->assertOk();
-        $header = implode(';', array_map(static fn (string $field): string => (string) __('catalog::import.fields.'.$field), ['sku', 'name', 'type', 'category', 'description', 'active']));
+        $header = implode(';', array_map(static fn (string $field): string => (string) __('catalog::import.fields.'.$field), ['sku', 'name', 'type', 'category', 'brand', 'description', 'active']));
         $this->assertStringContainsString($header, $sample->streamedContent());
     }
 

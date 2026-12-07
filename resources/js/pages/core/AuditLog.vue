@@ -116,40 +116,54 @@ const hasFilters = computed(
         props.filters.to !== null,
 );
 
-const visit = (page: number): void => {
+const buildQuery = (
+    source: {
+        action: string | null;
+        actor: string | number | null;
+        from: string | null;
+        to: string | null;
+    },
+    page: number,
+): Record<string, string | number> => {
     const query: Record<string, string | number> = {};
 
-    if (draft.action !== '') {
-        query.action = draft.action;
+    if (source.action !== null && source.action !== '') {
+        query.action = source.action;
     }
 
-    if (draft.actor !== '') {
-        query.actor = draft.actor;
+    if (source.actor !== null && source.actor !== '') {
+        query.actor = source.actor;
     }
 
-    if (draft.from !== '') {
-        query.from = draft.from;
+    if (source.from !== null && source.from !== '') {
+        query.from = source.from;
     }
 
-    if (draft.to !== '') {
-        query.to = draft.to;
+    if (source.to !== null && source.to !== '') {
+        query.to = source.to;
     }
 
     if (page > 1) {
         query.page = page;
     }
 
+    return query;
+};
+
+const visit = (query: Record<string, string | number>): void => {
     router.get(auditIndex.url({ query }), {}, { preserveScroll: true });
 };
 
-const apply = (): void => visit(1);
+const goToPage = (page: number): void => visit(buildQuery(props.filters, page));
+
+const apply = (): void => visit(buildQuery(draft, 1));
 
 const reset = (): void => {
     draft.action = '';
     draft.actor = '';
     draft.from = '';
     draft.to = '';
-    visit(1);
+    visit({});
 };
 </script>
 
@@ -311,7 +325,7 @@ const reset = (): void => {
                 variant="outline"
                 :disabled="page <= 1"
                 data-test="audit-previous"
-                @click="visit(page - 1)"
+                @click="goToPage(page - 1)"
             >
                 {{ t('core::audit.pagination.previous') }}
             </Button>
@@ -323,7 +337,7 @@ const reset = (): void => {
                 variant="outline"
                 :disabled="!hasMore"
                 data-test="audit-next"
-                @click="visit(page + 1)"
+                @click="goToPage(page + 1)"
             >
                 {{ t('core::audit.pagination.next') }}
             </Button>

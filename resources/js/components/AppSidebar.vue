@@ -40,6 +40,8 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as adminBillingIndex } from '@/routes/admin/billing';
+import { overview as billingOverview } from '@/routes/billing';
 import { index as productsIndex } from '@/routes/catalog/products';
 import { index as auditIndex } from '@/routes/core/audit';
 import { index as invitationsIndex } from '@/routes/core/invitations';
@@ -155,7 +157,7 @@ const mainNavItems = computed<NavItem[]>(() => [
     },
     {
         title: 'billing::billing.nav',
-        href: '/app/billing',
+        href: billingOverview(),
         icon: CreditCard,
         feature: 'billing.subscriptions',
         permission: 'billing.subscription.view',
@@ -228,7 +230,7 @@ const mainNavItems = computed<NavItem[]>(() => [
               },
               {
                   title: 'billing::billing.admin.nav',
-                  href: '/admin/billing',
+                  href: adminBillingIndex(),
                   icon: CreditCard,
                   feature: 'billing.subscriptions',
               },

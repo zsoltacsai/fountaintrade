@@ -2,6 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { useFeatures } from '@/composables/useFeatures';
 import { useI18n } from '@/composables/useI18n';
+import { index as billingIndex } from '@/routes/admin/billing';
 
 type Stats = {
     tenants: {
@@ -58,7 +59,7 @@ const { isActive } = useFeatures();
                 </Link>
                 <Link
                     v-if="isActive('billing.subscriptions')"
-                    href="/admin/billing"
+                    :href="billingIndex.url()"
                     class="rounded-lg border px-3 py-1.5 hover:bg-muted"
                 >
                     {{ t('billing::billing.admin.nav') }}

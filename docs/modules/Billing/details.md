@@ -123,6 +123,6 @@ Mindkét migráció új tábla (expand), nincs contract-lépés; a számviteli m
 - B6+: fizetési szolgáltató, webhook, Checkout (a `failPayment`/`recoverPayment` a webhook-feldolgozót várja), platform számla, csomag-/ciklusváltás, százalékos/fix kupon, ajánlói program.
 - A POS offline szinkron 72 órás kivétele csak olvasható módban (SZ1 része): a POS offline szinkron végpontjával együtt.
 - Az értesítések a Tulajdonos saját nyelvén (ma a küldéskor érvényes nyelven készülnek); az automatikus drift-javítás (`ReconcileEntitlements`, a `billing.enforcement` mögött).
-- Az új Vue-oldalak a meglévő B1 mintát követik (szövegesen írt útvonalak); Wayfinder-függvényekre cserélés külön, a teljes billing felületen egyszerre.
+- A Vue-oldalak és a billing-hivatkozások (oldalsáv, sáv, admin irányítópult) a Wayfinder által generált útvonal-függvényeket használják (`@/routes/billing`, `@/routes/admin/billing[/coupons|/prices|/settings]`); keménykódolt `/app/billing…` vagy `/admin/billing…` URL nincs. A névvel ellátott útvonal átnevezése így a `vue-tsc`-n elbukik.
 - Az admin csomag-hozzárendelés (`TenantController::updatePlan`) a Billing szerződésére cserélése az Architekt dolga (a közvetlen Core-hívás drift-jelzést ad).
 - A `ft-billing` skill a B7-ben kapja a hivatalos Stripe-skill hivatkozását.

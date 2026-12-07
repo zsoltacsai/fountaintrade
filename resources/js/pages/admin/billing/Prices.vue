@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { useI18n } from '@/composables/useI18n';
+import { index as billingIndex } from '@/routes/admin/billing';
+import { store as pricesStore } from '@/routes/admin/billing/prices';
 
 type Cycle = 'monthly' | 'yearly';
 
@@ -42,7 +44,7 @@ function itemName(item: PriceItem): string {
 }
 
 function submit(): void {
-    form.post('/admin/billing/prices', {
+    form.post(pricesStore.url(), {
         preserveScroll: true,
         onSuccess: () => form.reset('reason'),
     });
@@ -73,7 +75,7 @@ function fieldError(
                 </p>
             </div>
             <Link
-                href="/admin/billing"
+                :href="billingIndex.url()"
                 class="text-sm underline underline-offset-4"
             >
                 {{ t('billing::prices.admin.back') }}
