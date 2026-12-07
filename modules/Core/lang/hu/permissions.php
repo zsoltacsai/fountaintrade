@@ -96,6 +96,7 @@ return [
         'import' => [
             'view' => 'Importfuttatások és állapotuk megtekintése',
             'run' => 'Fájlok feltöltése, oszlopok hozzárendelése, előnézet, importok indítása és megszakítása, hibajelentés letöltése',
+            'undo' => 'Befejezett import visszavonása a visszavonási határidőn belül',
         ],
     ],
 ];

@@ -96,6 +96,7 @@ return [
         'import' => [
             'view' => 'View import runs and their status',
             'run' => 'Upload files, map columns, preview, start and cancel imports and download the error report',
+            'undo' => 'Revert a finished import within the undo window',
         ],
     ],
 ];
