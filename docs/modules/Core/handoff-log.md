@@ -1,13 +1,13 @@
+# Core modul – átadási napló
+
+A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
+
 ### 2026-12-07, Claude, Adatvédelmi alapok: a #116 (S2) QA-észrevételeinek javítása (`feat/data-protection-consent-state`)
 - Az orchestrátor QA-ja öt alacsony súlyú észrevételt hozott a #116-ra; a javítás a #120 ágán (S3) készült, mert a #116 már a `main`-ben van, és ugyanaz az ág a #120 ütközését is feloldotta (`origin/main` beolvasva, mindkét oldal bejegyzése megmaradt).
 - Javítva: a JSON-válasz `reviewed` jelzője; az `other` profil hatósági linkje; a határidők és évek `Intl`-formázása; az USA-állami törvénylista kiegészítése (tervezet-jelöléssel, `stateLawVerified`); a `forTenant(int)` szűk használata a Core `AGENTS.md`-ben.
 - Szerződésváltozás: additív; a `PrivacyRegime` záró, alapértékes `stateLawVerified` mezőt kapott.
 - Kipróbálva: lásd a PR-t (helyi Pint, `ft:i18n:check`, `PrivacyRegime*Test`); a teljes CI a GitHubon.
 - Nincs kipróbálva: az új állami törvény-rövidítések (DE, IA, IN, KY, MD, MN, NE, NH, NJ, RI, TN) jogi ellenőrzése; a böngészős megjelenítés.
-
-# Core modul – átadási napló
-
-A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
 
 ### 2026-12-07, Claude, Hozzájárulás szerveroldali állapota (7a. S3, `feat/data-protection-consent-state`)
 - `ConsentState`, `CookieRegistry`, `ConsentLog::history`, `gpc` oszlop, generált süti-táblázat; részletek: [`docs/handoff-log.md`](../../handoff-log.md). Kipróbálva: `modules/Core/tests/Privacy`, `tests/Feature/ConsentTest`. Nincs kipróbálva: teljes PHPStan/phpat helyben.
