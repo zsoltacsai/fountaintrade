@@ -22,4 +22,4 @@ A Codex az `AGENTS.md`-láncot csak 32 KiB-ig olvassa, ezért a modul hosszú r�
 
 - [`details.md`](../../docs/modules/Pos/details.md): Jelenlegi állapot, Elfogadási feltételek, Nyilvános szerződések, Kiadott események, Figyelt események, Táblák, Jogosultságok, Nyitott feladatok.
 - [`handoff-log.md`](../../docs/modules/Pos/handoff-log.md): az átadási napló (újabb bejegyzés felülre); az utolsó bejegyzéseket olvasd el, és a munka végén ide írj újat.
-- [`offline.md`](../../docs/modules/Pos/offline.md): a Kassza offline PWA szeletterve (K0–K9) és szabályai (eszköz, UUID, nyugtaszám, 12 óra, ütközés); a skill: `ft-pos-offline`.
+- [`offline.md`](../../docs/modules/Pos/offline.md): offline PWA szeletterv és szabályok (`ft-pos-offline`).
