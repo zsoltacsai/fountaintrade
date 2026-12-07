@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { useI18n } from '@/composables/useI18n';
+import { index as billingIndex } from '@/routes/admin/billing';
+import {
+    show as couponShow,
+    store as couponStore,
+} from '@/routes/admin/billing/coupons';
+import { friend } from '@/routes/admin/billing/settings';
 
 type CouponRow = {
     id: number;
@@ -44,7 +50,7 @@ const issueForm = useForm({
 
 function toggleFriend(): void {
     friendForm.enabled = !props.friend_registration_enabled;
-    friendForm.post('/admin/billing/settings/friend-registration', {
+    friendForm.post(friend.url(), {
         preserveScroll: true,
         onSuccess: () => friendForm.reset('reason'),
     });
@@ -65,7 +71,7 @@ function issue(): void {
             count: data.count,
             reason: data.reason,
         }))
-        .post('/admin/billing/coupons');
+        .post(couponStore.url());
 }
 </script>
 
@@ -83,7 +89,7 @@ function issue(): void {
                 </p>
             </div>
             <Link
-                href="/admin/billing"
+                :href="billingIndex.url()"
                 class="text-sm underline underline-offset-4"
             >
                 {{ t('billing::coupons.admin.back') }}
@@ -176,7 +182,7 @@ function issue(): void {
                     >
                         <td class="px-4 py-2">
                             <Link
-                                :href="`/admin/billing/coupons/${coupon.id}`"
+                                :href="couponShow.url(coupon.id)"
                                 class="font-medium underline-offset-4 hover:underline"
                             >
                                 {{ coupon.name }}
