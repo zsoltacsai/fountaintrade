@@ -7,6 +7,7 @@ namespace FountainTrade\ReceiptData\Services;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\ReceiptData\Contracts\NavEnvironment;
 use FountainTrade\ReceiptData\Contracts\ReceiptDataSubmissions;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionBlocked;
 use FountainTrade\ReceiptData\Contracts\ReceiptSubmissionData;
@@ -90,7 +91,9 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
             ->where('applicable_date', $report->applicableDate->toDateString())
             ->lockForUpdate()
             ->first();
+        $environment = NavReceiptEndpoint::environment();
         $values = [
+            'environment' => $environment,
             'currency_code' => $report->currencyCode,
             'serial_number' => $report->serialNumber,
             'payload' => $report->toPayload(),
@@ -109,6 +112,20 @@ final readonly class ReceiptSubmissionService implements ReceiptDataSubmissions
             $submission->save();
 
             return [$submission, true];
+        }
+
+        if ($existing->environment !== $environment) {
+            if ($existing->environment === NavEnvironment::Production) {
+                throw ReceiptSubmissionBlocked::because(['production_submission_exists']);
+            }
+
+            return $this->requeue($existing, $values + [
+                'outcome_uncertain' => false,
+                'last_request_id' => null,
+                'last_attempt_at' => null,
+                'nav_receipt_id' => null,
+                'submitted_at' => null,
+            ]);
         }
 
         $sameData = hash_equals($existing->payload_hash, $report->hash());

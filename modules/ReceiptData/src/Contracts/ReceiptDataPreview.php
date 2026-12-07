@@ -21,6 +21,12 @@ use Carbon\CarbonImmutable;
  *     total_net_minor: int,
  *     total_vat_minor: int,
  *     total_gross_minor: int,
+ *     sale_rounding_minor: int,
+ *     modifying_rounding_minor: int,
+ *     total_rounding_minor: int,
+ *     sale_settled_minor: int,
+ *     modifying_settled_minor: int,
+ *     total_settled_minor: int,
  * }
  */
 final readonly class ReceiptDataPreview
@@ -40,5 +46,7 @@ final readonly class ReceiptDataPreview
         public array $vatCategories,
         public array $blockingRequirements,
         public ?string $startSerialNumber = null,
+        public int $totalRoundingMinor = 0,
+        public int $totalSettledMinor = 0,
     ) {}
 }
