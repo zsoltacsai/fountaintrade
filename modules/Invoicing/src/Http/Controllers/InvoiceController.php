@@ -7,6 +7,9 @@ namespace FountainTrade\Invoicing\Http\Controllers;
 use App\Models\User;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Money\Money;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessKind;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
@@ -77,6 +80,7 @@ final readonly class InvoiceController
         private InvoiceProviderSettingsDirectory $providerSettings,
         private ReconcileInvoiceProviderOperation $reconciler,
         private FeatureFlags $features,
+        private PersonalDataAccessLog $accessLog,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -91,6 +95,18 @@ final readonly class InvoiceController
             fn (Invoice $invoice): array => $this->serialize($invoice->toData(), $locale),
             $page->items(),
         );
+
+        if ($invoices !== []) {
+            $this->accessLog->record(new PersonalDataAccess(
+                kind: PersonalDataAccessKind::Listed,
+                subjectType: 'invoicing_invoice',
+                subjectId: null,
+                count: count($invoices),
+                purpose: 'invoice_management',
+                fields: ['identity', 'address', 'tax_id'],
+                filtered: $filters['search'] !== '' || $filters['status'] !== '',
+            ));
+        }
 
         $payload = [
             'currency' => $currency,
@@ -333,6 +349,15 @@ final readonly class InvoiceController
         $contents = $this->pdfArchive->contents($invoice);
 
         abort_if($contents === null, 404);
+
+        $this->accessLog->record(new PersonalDataAccess(
+            kind: PersonalDataAccessKind::Viewed,
+            subjectType: 'invoicing_invoice',
+            subjectId: $invoice->id,
+            count: 1,
+            purpose: 'invoice_management',
+            fields: ['identity', 'address', 'tax_id'],
+        ));
 
         return response($contents, 200, [
             'Content-Type' => 'application/pdf',
