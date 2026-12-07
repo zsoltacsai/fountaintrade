@@ -153,7 +153,7 @@ final class PosSettingsTest extends TestCase
 
     public function test_the_manual_line_permissions_follow_the_role_matrix(): void
     {
-        [$tenantId, $owner] = $this->tenantWithMember(SystemRole::Owner);
+        [$tenantId] = $this->tenantWithMember(SystemRole::Owner);
         $this->actAsTenant($tenantId);
 
         $expected = [
@@ -169,7 +169,5 @@ final class PosSettingsTest extends TestCase
             $this->assertSame($manualLine, $user->can('pos.sales.manual-line'), "{$role->value} manual-line");
             $this->assertSame($approve, $user->can('pos.sales.approve-manual-line'), "{$role->value} approve-manual-line");
         }
-
-        $this->assertNotNull($owner);
     }
 }
