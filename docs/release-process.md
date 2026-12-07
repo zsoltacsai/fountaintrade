@@ -84,16 +84,18 @@ Esemény: `v*.*.*` címke push. Futtató: ugyanaz a `CI_RUNS_ON` kifejezés, min
 
 | Lépés | Mit csinál | Ha elbukik |
 |---|---|---|
-| a címke a `main`-en van | `git merge-base --is-ancestor` a `main` ellen | nincs kiadás (csak a `main`-ből) |
-| CI Gate | `actions/github-script`: a címke SHA-jára a `CI Gate` ellenőrzés zöldjét várja (legfeljebb 100 perc) | nincs kiadás |
+| a címke a `main`-en van | `git merge-base --is-ancestor` az `origin/main` ellen; a `main` ágat az `actions/checkout` (`fetch-depth: 0`) hozza be, külön `git fetch` nincs, mert a `persist-credentials: false` miatt privát tárnál hitelesítés nélkül elbukna | nincs kiadás (csak a `main`-ből) |
+| CI Gate | `actions/github-script`: a címke SHA-jára az ellenőrzés zöldjét várja (legfeljebb 100 perc). Az ellenőrzés neve egy helyen, a job `CI_GATE_CHECK` környezeti változójában van; ha 20 percig egyetlen ilyen nevű ellenőrzés sem jelenik meg (pl. átnevezték a CI Gate jobot), a lépés érdemi hibaüzenettel elbukik, nem vár a végtelenségig | nincs kiadás |
 | `ft-release check` | verzió, `release.json`, a manifest utolsó eleme, modulverziók, changelogok (a CI-image-ben fut: `jq`, `git`) | nincs kiadás |
 | `ft-release build-args` | a `FT_VERSION`, `FT_MIN_UPGRADE_FROM`, `FT_REQUIRES_MAINTENANCE` a `release.json`-ból | nincs kiadás |
 | „még nincs kiadva” | ha a három repositoryban az `X.Y.Z` címke már létezik, elbukik: **kiadott verziót soha nem írunk felül** | nincs kiadás |
 | image-ek | `prod` → `…/fountaintrade-app:X.Y.Z`, `web` → `…/fountaintrade-web:X.Y.Z`, `ops/backup/tools` → `…/fountaintrade-backup-tools:X.Y.Z`; `sbom: true`, `provenance: mode=max`; az image-ben: `FT_VERSION`, `FT_REVISION` (env), `org.opencontainers.image.version/revision/source`, `io.fountaintrade.min-upgrade-from`, `io.fountaintrade.requires-maintenance` (címke) | az image-ek lehet, hogy már fent vannak; lásd a 8. pontot |
 | cosign | `cosign sign --yes <repo>@<digest>` (kulcs nélkül, a workflow OIDC-azonosságával), azonnal `cosign verify` az azonossággal | lásd a 8. pontot |
-| SBOM | `docker buildx imagetools inspect --format '{{ json .SBOM }}'` mindhárom image-re | |
+| SBOM | `docker buildx imagetools inspect --format '{{ json .SBOM }}'` mindhárom image-re; a lépés ellenőrzi, hogy a fájl nem üres JSON-objektum (lásd lent) | nincs kiadás |
 | jegyzet és meta | `ft-release notes` és `ft-release meta` a digest-hivatkozásokkal | |
 | GitHub Release | `softprops/action-gh-release`: jegyzet, `release-meta.json`, SBOM-ok; a `-` jelű verzió (pl. `2.1.0-rc.1`) előkiadás | |
+
+Az SBOM-fájlok (`sbom-app-X.Y.Z.json`, `sbom-web-X.Y.Z.json`, `sbom-backup-tools-X.Y.Z.json`) formája a buildx `{{ json .SBOM }}` sablonjának kimenete, nem önmagában egy SPDX-dokumentum: a buildx az image-index platformonkénti attesztációit gyűjti egy JSON-objektumba. Várt alak többplatformos image-nél `{"linux/amd64": {"SPDX": { ...SPDX-dokumentum... }}}`, egyetlen platformnál `{"SPDX": { ...SPDX-dokumentum... }}`; az SPDX-dokumentum a `spdxVersion`, `packages`, `relationships` mezőket tartalmazza. Az eszközök (pl. `grype sbom:`, `jq '.. | .SPDX? // empty'`) előtt az `SPDX` kulcs alatti részt kell kivenni. Az alak az első valódi kiadáskor ellenőrzendő (lásd lent); a workflow csak annyit kényszerít ki, hogy a kimenet nem üres JSON-objektum.
 
 Az aláírás azonossága (a telepítőnek, `ops/deploy/deploy.env.example` `FT_COSIGN_ARGS`): `https://github.com/<owner>/fountaintrade/.github/workflows/release.yml@refs/tags/vX.Y.Z`, kibocsátó `https://token.actions.githubusercontent.com`. A telepítő a tervezett `FT_COSIGN_VERIFY=1` mellett a digestre rögzített hivatkozást ellenőrzi.
 
@@ -130,6 +132,7 @@ cosign verify \
 
 **Nincs kipróbálva** (GitHub és a VPS kell hozzá):
 
+- Az SBOM-fájl pontos alakja egy valódi buildx-kimeneten (a fenti leírás a buildx dokumentációján alapul, nincs kipróbálva).
 - A `release.yml` tényleges futása GitHubon: a GHCR-be töltés (`packages: write` a tár beállításaiban), a `docker/build-push-action` SBOM- és provenance-melléklete, a cosign kulcs nélküli aláírás (a Fulcio/Rekor elérése a self-hosted runnerről), a `softprops/action-gh-release` melléklet-feltöltése, a CI Gate várakozás (`checks: read`), a `buildx imagetools inspect --format '{{ json .SBOM }}'` kimenete.
 - A self-hosted runner dind-démonjával a buildx `docker-container` driver és a GHCR-login.
 - A GHCR-csomagok láthatósága (privát tár: a VPS-nek olvasási token kell, `docs/deploy.md` 3. pont).
