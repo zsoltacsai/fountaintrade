@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -u
+
+printf 'Filesystem 1M-blocks Used Available Capacity Mounted on\n'
+printf '/dev/test 100000 %s %s %s%% /\n' "$((100000 - ${STUB_DISK_FREE:-80000}))" "${STUB_DISK_FREE:-80000}" "${STUB_DISK_USED:-20}"

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -u
+
+printf '%s\n' "$*" >>"${STUB_LOG:-/dev/null}"
+
+url=${*: -1}
+
+case $url in
+    */health/ready)
+        [[ -z ${STUB_READY_FAIL:-} ]] || exit 1
+        printf '{"status":"ok"}'
+        ;;
+    */health/metrics)
+        [[ -f ${STUB_METRICS:-} ]] || exit 1
+        cat "$STUB_METRICS"
+        ;;
+    *)
+        exit 1
+        ;;
+esac
