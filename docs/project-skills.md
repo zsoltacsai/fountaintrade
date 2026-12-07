@@ -15,6 +15,7 @@ A skill egy `SKILL.md` fájl (YAML front matter: `name`, `description`), amelyet
 | [`ft-feature-flags`](../.ai/skills/ft-feature-flags/SKILL.md) | új vagy félkész funkció flag mögé, flag felvétele, kapcsolása, törlése; flag és bérlői beállítás különbsége |
 | [`ft-billing`](../.ai/skills/ft-billing/SKILL.md) | a Billing modul: előfizetés-állapotgép, entitlement-szinkron, fizetési szolgáltató és webhook szabályai, teszt-mód, PCI, szeletek (B1…B12) |
 | [`ft-private-invoicing-api`](../.ai/skills/ft-private-invoicing-api/SKILL.md) | a rejtett számlázó-API hívása vagy módosítása: tokenkezelés ügynöknek, sandbox/éles, rejtettség, útmutató-karbantartás |
+| [`ft-pos-offline`](../.ai/skills/ft-pos-offline/SKILL.md) | a Kassza offline PWA: eszköz-párosítás, UUID-idempotencia, eszközönkénti nyugtaszám, 12 órás korlát, ütközés-szabályok, szinkron-API |
 | [`ft-permissions`](../.ai/skills/ft-permissions/SKILL.md) | jogosultság, Gate/Policy, szerepkör, szinkronizálás, a `docs/permissions.md` mátrix |
 
 A szakmai skillek (`ft-money`, `ft-invoicing-provider`, `ft-nav` stb., a terv 20. pontja) az adott hullám előtt készülnek. Külső skill csak a terv 20. pontjának szabályai szerint vehető át; a „Kizárva” listán szereplők semmilyen formában nem.
