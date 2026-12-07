@@ -340,3 +340,31 @@ Titok, jelszó, token nincs bennük (teszt: `status.bats`).
 
 - Kipróbálva: bats (`requests.bats`, `check.bats`, `maintenance.bats`, `status.bats`; az aláírás php/libsodium-mal készül, az ellenőrzés a gazdagép `openssl pkeyutl`-jával: a két oldal együttműködése így tesztelt); a karbantartási oldal egy valódi `nginx:1.30.8-alpine` edge-en (503, `Retry-After`, a kérés a `/health/*` és `/_edge/*` útvonalra átmegy, kikapcsolás után visszaáll).
 - **Nincs kipróbálva:** valódi GitHub API és token (a `curl` a tesztekben stub), a systemd-egység valódi gépen, az `agent` hosszú futása (memória, naplóforgatás), a kérés-postaláda jogosultságai az alkalmazás-konténerrel (R3 köti be), a karbantartási oldal valódi felhasználói forgalom alatt (a kassza-PWA 503-kezelése), a `rollback_failed` karbantartás-ág valódi sémaváltozással.
+
+## 9. Az admin felület: egy kattintásos frissítés (R3)
+
+Az `/admin/updates` oldal (platform admin, 2FA) az ügynök állapot-exportját olvassa, és a kéréseit aláírva a postaládába teszi; az alkalmazás **nem fér hozzá** a Dockerhez, a hoszthoz vagy a telepítőhöz.
+
+### Kulcspár
+
+1. `docker compose run --rm --no-deps app php artisan ft:updates:keygen --public-key-file=/tmp/update-request.pub` (a titkos kulcs egyszer jelenik meg, `UPDATE_REQUEST_SIGNING_KEY=…` alakban).
+2. A titkos kulcs a produkciós `.env`-be kerül (`UPDATE_REQUEST_SIGNING_KEY`), a tárba, naplóba nem. A publikus PEM a hoszton `/etc/fountaintrade/update-request.pub` (`FT_REQUEST_PUBLIC_KEY`), 0644. Kulcscsere: új pár, a PEM cseréje, az `.env` frissítése, az app újraindítása; a régi kulccsal aláírt kérés a következő ellenőrzéskor elutasul.
+3. A `compose.prod.yaml` az app és az ütemező szolgáltatásokba köti: `FT_STATE_DIR/status` (csak olvasható) és `FT_STATE_DIR/requests/inbox` (írható; az `ft-deploy install` és az `agent` hozza létre, 0770, tulajdonos `FT_REQUEST_OWNER`, alapból 33:33 = www-data).
+
+### Műveletek és védelem
+
+| Művelet | Útvonal | Védelem |
+|---|---|---|
+| Ellenőrzés most | `POST /admin/updates/check` | platform admin + 2FA, `throttle:6,1`; csak üres várakozási sor mellett |
+| Telepítés | `POST /admin/updates/install` | + a jelenlegi jelszó; csak az `available.json`-ban szereplő, `installable` verzió |
+| Visszagörgetés | `POST /admin/updates/rollback` | + a jelenlegi jelszó; csak ha van inaktív szín |
+
+- Minden kérés Ed25519-tel aláírt, 300 másodperces érvényességű, egyszer használható azonosítóval (az ügynök a lejárt, ismétlődő, hibás aláírású kérést elutasítja, `docs/deploy.md` 8. pont). Egyszerre egy kérés lehet folyamatban: a foglaltság-ellenőrzés és a függő kérés rögzítése a gyorsítótár `updates.submit` zárja alatt fut (két egyidejű kattintásból csak egy jut át; a másik `busy`). A `updates.pending` kulcs a kérés eredményéig él, legfeljebb `UPDATE_PENDING_TTL` (3600) másodpercig, hogy egy hosszú telepítés eredménye is megjelenhessen; az ügynök által soha meg nem válaszolt kérés `UPDATE_REQUEST_TTL` + 60 másodperc után már nem tart foglaltnak (a futó telepítést a `current.json` `running` jelzője továbbra is foglaltnak mutatja). A kérés fájlpárjából (`.sig`, `.json`) a `.json` írási hibájakor a `.sig` is törlődik.
+- Az elutasított kérés (hibás jelszó vagy mező: `platform.update.{deploy,rollback}_rejected`) és a megtagadott kérés (`platform.update.{check,deploy,rollback}_refused`) is audit-bejegyzést kap, `reason` kóddal és érték nélkül (jelszó, verzió nem kerül bele). Minden kérés audit-bejegyzést kap: `platform.update.{check,deploy,rollback}_requested` (a kérő, a verzió, az IP); az eredmény az ügynök naplójában és a `status/requests/<id>.json` fájlban van.
+- Az oldal a folyamatban lévő frissítés alatt négy másodpercenként frissül; a tervezett frissítés közleménye (`notice.json`) is itt jelenik meg.
+- `ft:updates:sync` (10 percenként az ütemezőből): e-mailt küld a `PLATFORM_ADMINS` címekre az új telepíthető kiadásról és a sikertelen, visszagörgetett frissítésről, mindegyikről egyszer (`updates.notified.*` kulcsok a gyorsítótárban).
+
+### Mi van kipróbálva és mi nincs (R3)
+
+- Kipróbálva (PHPUnit): hozzáférés (nem admin 403), az oldal állapotfájlok nélkül és ezekkel, a szívverés lejárata, az aláírt kérés felépítése és az **`openssl pkeyutl -rawin` ellenőrzés** a PHP-val aláírt kérésen, a jelszó-megerősítés, ismeretlen és nem telepíthető verzió elutasítása, offline ügynök és folyamatban lévő frissítés, a függő kérés feloldása, hiányzó kulcs, audit-bejegyzés, a kulcsgenerálás, az értesítések egyszeri küldése.
+- **Nincs kipróbálva:** a postaláda jogosultságai valódi konténerrel és hoszt-felhasználóval (az `ft-deploy` ellenőrzi a hoszton), egy valódi e-mail kiküldése, a Vue oldal böngészőben (csak típus- és build-ellenőrzés fut), a frissítés végigfutása az admin felületről valódi hoszton.
