@@ -526,7 +526,6 @@
     "settings.privacy.description": "A sütibeállításaid, a hozzájárulásaid módosítása és visszavonása, valamint az előzményeik.",
     "settings.privacy.status.decided": "Utolsó döntésed: {date}.",
     "settings.privacy.status.undecided": "Még nem döntöttél: csak a szükséges sütik működnek.",
-    "settings.privacy.status.opt_out_default": "A területedre vonatkozó szabály szerint az elemzési és a marketing kategória a döntésed nélkül alapból engedélyezett; bármikor kikapcsolhatod.",
     "settings.privacy.gpc": "A böngésződ Global Privacy Control jelzést küld, ezért az elemzési és a marketing kategória nem kapcsolható be.",
     "settings.privacy.save": "Beállítások mentése",
     "settings.privacy.withdraw": "Minden hozzájárulás visszavonása",
@@ -541,5 +540,7 @@
     "settings.privacy.denied": "Letiltva",
     "settings.privacy.gpc_marker": "GPC",
     "settings.privacy.source.banner": "Süti-sáv",
-    "settings.privacy.source.settings": "Beállítások"
+    "settings.privacy.source.settings": "Beállítások",
+    "settings.privacy.status.undecided_opt_out": "Még nem döntöttél: a területedre vonatkozó szabály szerint az elemzés és a marketing alapból engedett, amíg le nem tiltod őket.",
+    "welcome.cookies.gpc": "A böngésződ Global Privacy Control jelzést küld, ezért az elemzési és a marketing kategória ki van kapcsolva, és nem módosítható."
 }

@@ -66,6 +66,26 @@ final class ConsentSettingsTest extends TestCase
             );
     }
 
+    public function test_two_accounts_in_the_same_browser_see_only_their_own_history(): void
+    {
+        $first = User::factory()->create();
+        $second = User::factory()->create();
+
+        $recorded = $this->actingAs($first)
+            ->post('/consent', ['categories' => ['analytics' => true], 'source' => 'settings']);
+        $visitor = $recorded->getCookie('vendolum_visitor')?->getValue();
+
+        $this->assertIsString($visitor);
+
+        $this->actingAs($second)->withCookie('vendolum_visitor', $visitor)
+            ->get('/app/settings/privacy')
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->where('history', []));
+
+        $this->actingAs($first)->withCookie('vendolum_visitor', $visitor)
+            ->get('/app/settings/privacy')
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->has('history', 1));
+    }
+
     public function test_the_history_of_another_user_is_not_shown(): void
     {
         $other = User::factory()->create();

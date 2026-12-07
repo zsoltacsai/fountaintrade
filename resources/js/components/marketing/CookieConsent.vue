@@ -7,7 +7,7 @@ import { useI18n } from '@/composables/useI18n';
 import { cookies } from '@/routes';
 
 const { t } = useI18n();
-const { state, init, decide, acceptAll, rejectOptional, categories } =
+const { state, init, decide, acceptAll, rejectOptional, categories, gpc } =
     useConsent();
 
 const preferencesOpen = ref(false);
@@ -19,6 +19,7 @@ const props = usePage().props as unknown as {
             decided: boolean;
             categories: Partial<ConsentCategories>;
             decidedAt: string | null;
+            globalPrivacyControl?: boolean;
         };
     };
 };
@@ -53,8 +54,8 @@ function openPreferences(): void {
 function savePreferences(): void {
     decide({
         necessary: true,
-        analytics: draft.value.analytics,
-        marketing: draft.value.marketing,
+        analytics: !gpc.value && draft.value.analytics,
+        marketing: !gpc.value && draft.value.marketing,
     });
 }
 </script>
@@ -62,8 +63,7 @@ function savePreferences(): void {
 <template>
     <div
         v-if="state.visible"
-        role="dialog"
-        aria-modal="false"
+        role="region"
         :aria-label="t('welcome.cookies.title')"
         class="fixed inset-x-0 bottom-0 z-50 px-3 pb-3 sm:px-6 sm:pb-6"
     >
@@ -93,6 +93,13 @@ function savePreferences(): void {
             </div>
 
             <div v-if="preferencesOpen" class="flex flex-col gap-3">
+                <p
+                    v-if="gpc"
+                    class="rounded-xl border border-brand-line bg-brand-tint p-3 text-sm text-brand-ink"
+                    data-test="cookie-gpc-notice"
+                >
+                    {{ t('welcome.cookies.gpc') }}
+                </p>
                 <div
                     class="flex items-start justify-between gap-4 rounded-xl border border-brand-line bg-brand-surface p-3"
                 >
@@ -125,6 +132,7 @@ function savePreferences(): void {
                     <input
                         v-model="draft.analytics"
                         type="checkbox"
+                        :disabled="gpc"
                         class="mt-1 size-5 shrink-0 accent-brand-accent"
                     />
                 </label>
@@ -143,6 +151,7 @@ function savePreferences(): void {
                     <input
                         v-model="draft.marketing"
                         type="checkbox"
+                        :disabled="gpc"
                         class="mt-1 size-5 shrink-0 accent-brand-accent"
                     />
                 </label>

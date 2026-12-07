@@ -114,16 +114,13 @@ function allowedLabel(value: boolean | undefined): string {
                     })
                 }}
             </template>
+            <template v-else-if="props.defaultModel === 'opt_out' && !gpc">
+                {{ t('settings.privacy.status.undecided_opt_out') }}
+            </template>
             <template v-else>
                 {{ t('settings.privacy.status.undecided') }}
             </template>
         </p>
-
-        <Alert v-if="!decision.decided && props.defaultModel === 'opt_out'">
-            <AlertDescription data-test="consent-opt-out-default">
-                {{ t('settings.privacy.status.opt_out_default') }}
-            </AlertDescription>
-        </Alert>
 
         <Alert v-if="gpc">
             <AlertDescription data-test="consent-gpc">
