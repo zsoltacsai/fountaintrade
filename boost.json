@@ -24,6 +24,7 @@
         "ft-module-boundaries",
         "ft-module-scaffold",
         "ft-permissions",
+        "ft-private-invoicing-api",
         "ft-security",
         "ft-tenancy",
         "ft-testing"

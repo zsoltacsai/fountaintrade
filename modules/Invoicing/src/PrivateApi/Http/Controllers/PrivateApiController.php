@@ -52,10 +52,6 @@ final readonly class PrivateApiController
     {
         $principal = $this->principal($request);
 
-        if (! $principal->can(PrivateApiScope::InvoicesCreate)) {
-            return $this->insufficientScope($request);
-        }
-
         $key = $this->idempotencyKey($request);
 
         if ($key instanceof JsonResponse) {
@@ -85,20 +81,12 @@ final readonly class PrivateApiController
     {
         $principal = $this->principal($request);
 
-        if (! $principal->can(PrivateApiScope::InvoicesRead)) {
-            return $this->insufficientScope($request);
-        }
-
         return PrivateApiResponder::respond($request, $this->invoices->show($principal, (int) $invoice));
     }
 
     public function pdf(Request $request, string $invoice): Response
     {
         $principal = $this->principal($request);
-
-        if (! $principal->can(PrivateApiScope::InvoicesRead)) {
-            return $this->insufficientScope($request);
-        }
 
         $result = $this->invoices->pdf($principal, (int) $invoice);
 
@@ -119,10 +107,6 @@ final readonly class PrivateApiController
     {
         $principal = $this->principal($request);
 
-        if (! $principal->can(PrivateApiScope::InvoicesRead)) {
-            return $this->insufficientScope($request);
-        }
-
         $reference = $request->query('external_reference');
 
         if (! is_string($reference) || preg_match('/^[A-Za-z0-9._:-]{1,80}$/', $reference) !== 1) {
@@ -135,10 +119,6 @@ final readonly class PrivateApiController
     public function issue(Request $request, string $invoice): JsonResponse
     {
         $principal = $this->principal($request);
-
-        if (! $principal->can(PrivateApiScope::InvoicesIssue)) {
-            return $this->insufficientScope($request);
-        }
 
         $key = $this->idempotencyKey($request);
 

@@ -6,6 +6,7 @@ namespace FountainTrade\Invoicing\Tests\PrivateApi;
 
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithPrivateApi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -25,10 +26,11 @@ final class PrivateApiCommandsTest extends TestCase
     {
         $access = $this->serviceAccess();
 
-        $this->artisan('ft:private-api:list')
-            ->expectsOutputToContain($access['user']->email)
-            ->doesntExpectOutputToContain(explode('.', $access['raw'])[1])
-            ->assertSuccessful();
+        $this->assertSame(0, Artisan::call('ft:private-api:list'));
+
+        $output = Artisan::output();
+        $this->assertStringContainsString($access['user']->email, $output);
+        $this->assertStringNotContainsString(explode('.', $access['raw'])[1], $output);
     }
 
     public function test_a_single_grant_is_revoked_with_its_tokens_and_audited_without_an_actor(): void
@@ -36,8 +38,7 @@ final class PrivateApiCommandsTest extends TestCase
         $access = $this->serviceAccess();
         $this->getJson(self::API.'/self', $this->bearer($access['raw']))->assertOk();
 
-        $this->artisan('ft:private-api:revoke', ['grant' => $access['grant']->id, '--reason' => 'Suspected leak'])
-            ->assertSuccessful();
+        $this->assertSame(0, Artisan::call('ft:private-api:revoke', ['grant' => (string) $access['grant']->id, '--reason' => 'Suspected leak']));
 
         $this->getJson(self::API.'/self', $this->bearer($access['raw']))->assertNotFound();
         $row = DB::table('core_audit_logs')->where('action', 'invoicing.private_api.grant.revoked')->first();
@@ -52,9 +53,8 @@ final class PrivateApiCommandsTest extends TestCase
         $first = $this->serviceAccess();
         $second = $this->serviceAccess();
 
-        $this->artisan('ft:private-api:revoke', ['--all' => true])
-            ->expectsOutputToContain('Revoked 2 grants.')
-            ->assertSuccessful();
+        $this->assertSame(0, Artisan::call('ft:private-api:revoke', ['--all' => true]));
+        $this->assertStringContainsString('Revoked 2 grants.', Artisan::output());
 
         foreach ([$first, $second] as $access) {
             $this->getJson(self::API.'/self', $this->bearer($access['raw']))->assertNotFound();
@@ -65,7 +65,7 @@ final class PrivateApiCommandsTest extends TestCase
 
     public function test_the_revoke_command_needs_a_target_and_reports_unknown_grants(): void
     {
-        $this->artisan('ft:private-api:revoke')->assertExitCode(2);
-        $this->artisan('ft:private-api:revoke', ['grant' => '999999'])->assertFailed();
+        $this->assertSame(2, Artisan::call('ft:private-api:revoke'));
+        $this->assertSame(1, Artisan::call('ft:private-api:revoke', ['grant' => '999999']));
     }
 }
