@@ -129,7 +129,9 @@ final readonly class ReturnController
                     'net_total' => $return->netTotal,
                     'vat_total' => $return->vatTotal,
                     'gross_total' => $return->grossTotal,
+                    'rounding_total' => $return->roundingTotal,
                     'gross_total_formatted' => $money($return->grossTotal),
+                    'rounding_total_formatted' => $money($return->roundingTotal),
                     'reason' => $return->reason,
                     'returned_at' => $return->returnedAt->toIso8601String(),
                     'lines' => array_map(static fn ($line): array => [

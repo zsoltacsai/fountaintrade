@@ -23,6 +23,7 @@ final readonly class SaleData
         public int $vatTotal,
         public int $grossTotal,
         public int $paidTotal,
+        public int $roundingTotal,
         public int $changeTotal,
         public ?string $note,
         public ?int $actorId,

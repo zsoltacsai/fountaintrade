@@ -113,7 +113,7 @@ final readonly class DailyClosingService
         /** @var array<int, array{sales_net: int, sales_vat: int, sales_gross: int, returns_net: int, returns_vat: int, returns_gross: int}> $vatMap */
         $vatMap = [];
 
-        /** @var array<string, array{sales_count: int, sales_gross: int, returns_count: int, returns_gross: int}> $paymentMap */
+        /** @var array<string, array{sales_count: int, sales_gross: int, returns_count: int, returns_gross: int, sales_rounding: int, returns_rounding: int}> $paymentMap */
         $paymentMap = [];
 
         foreach (PaymentMethod::cases() as $method) {
@@ -122,6 +122,8 @@ final readonly class DailyClosingService
                 'sales_gross' => 0,
                 'returns_count' => 0,
                 'returns_gross' => 0,
+                'sales_rounding' => 0,
+                'returns_rounding' => 0,
             ];
         }
 
@@ -140,9 +142,12 @@ final readonly class DailyClosingService
                 'sales_gross' => 0,
                 'returns_count' => 0,
                 'returns_gross' => 0,
+                'sales_rounding' => 0,
+                'returns_rounding' => 0,
             ];
             $paymentMap[$methodKey]['sales_count']++;
             $paymentMap[$methodKey]['sales_gross'] += $sale->gross_total;
+            $paymentMap[$methodKey]['sales_rounding'] += $sale->rounding_total;
 
             foreach ($sale->lines as $line) {
                 $rate = $line->vat_rate_basis_points;
@@ -175,9 +180,12 @@ final readonly class DailyClosingService
                 'sales_gross' => 0,
                 'returns_count' => 0,
                 'returns_gross' => 0,
+                'sales_rounding' => 0,
+                'returns_rounding' => 0,
             ];
             $paymentMap[$methodKey]['returns_count']++;
             $paymentMap[$methodKey]['returns_gross'] += $return->gross_total;
+            $paymentMap[$methodKey]['returns_rounding'] += $return->rounding_total;
 
             foreach ($return->lines as $line) {
                 $rate = $line->vat_rate_basis_points;
@@ -222,6 +230,8 @@ final readonly class DailyClosingService
                 'sales_gross' => 0,
                 'returns_count' => 0,
                 'returns_gross' => 0,
+                'sales_rounding' => 0,
+                'returns_rounding' => 0,
             ];
             $paymentBreakdown[] = new PaymentBreakdownRow(
                 paymentMethod: $method,
@@ -230,6 +240,8 @@ final readonly class DailyClosingService
                 returnsCount: $totals['returns_count'],
                 returnsGross: $totals['returns_gross'],
                 netGross: $totals['sales_gross'] - $totals['returns_gross'],
+                salesRounding: $totals['sales_rounding'],
+                returnsRounding: $totals['returns_rounding'],
             );
         }
 
@@ -336,6 +348,8 @@ final readonly class DailyClosingService
                         'returns_count' => $row->returnsCount,
                         'returns_gross' => $row->returnsGross,
                         'net_gross' => $row->netGross,
+                        'sales_rounding' => $row->salesRounding,
+                        'returns_rounding' => $row->returnsRounding,
                     ], $preview->paymentBreakdown),
                     'cash_summary' => [
                         'session_count' => $preview->cashSummary->sessionCount,

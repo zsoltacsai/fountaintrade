@@ -2,6 +2,9 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
 
+### 2026-12-07, Claude, Jogrendszer-profilok (7a. S2, `feat/data-protection-regimes`)
+- Új `Contracts\Privacy\PrivacyRegimes` és társai, `ConfigPrivacyRegimes`, `config/privacy-regimes.php`, `GET /app/settings/tenant/privacy`; részletek: [`docs/handoff-log.md`](../../handoff-log.md), [`docs/data-protection.md`](../../data-protection.md). Kipróbálva: `modules/Core/tests/Privacy` (32 teszt). Nincs kipróbálva: teljes PHPStan/phpat helyben.
+
 ### 2026-12-07, Claude, Core UI 2 QA-maradék (`chore/core-ui2-followups`)
 - Készült: `AuditLog.vue` lapozás az alkalmazott szűrőkből; `docs/audit.md` (az `unreadNotifications` closure-prop nem lusta) és `docs/permissions.md` pontosítás; új tesztek: DST-határnap az audit nap-szűrőjén, nem-UUID értesítés-azonosító 404, csengő-számláló frissessége az olvasottnak jelölés után, 0 bérlő-kontextus nélkül. A „csengő-számláló elavul” QA-észrevétel nem reprodukálható (az átirányítás teljes oldalt kér).
 - Szerződésváltozás: nincs. Kipróbálva: `NotificationCenterPageTest` (13), `AuditLogPageTest`, `vue-tsc`, `vp check`. Nincs kipróbálva: böngészős lapozás, teljes Core tesztkészlet (`CI Gate`).
