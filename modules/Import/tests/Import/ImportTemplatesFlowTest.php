@@ -30,6 +30,10 @@ final class ImportTemplatesFlowTest extends TestCase
         $this->actAsTenant($this->tenantId);
     }
 
+    /**
+     * @param  array<string, int>  $mapping
+     * @param  array<string, string>  $options
+     */
     private function mappedRun(string $csv, array $mapping, array $options = []): ImportRun
     {
         $run = $this->uploadedRun($this->user, $csv);
