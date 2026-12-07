@@ -75,6 +75,8 @@ require_installed() {
 }
 
 recover_interrupted() {
+    notice_clear
+
     if [[ ! -f $INFLIGHT_FILE ]]; then
         return 0
     fi

@@ -118,3 +118,60 @@ load helpers
     [ "$status" -eq 1 ]
     [[ $output == *"not readable"* ]]
 }
+
+@test "release metadata with the wrong module or migration types is skipped" {
+    configure_check
+    installed_at 2.0.1
+    publish_release 2.0.2
+    publish_release 2.0.3
+    publish_release 2.0.4
+    publish_release 2.0.5
+    jq '.modules = "none"' "$STUB_CURL_DIR/meta-2.0.3.json" >"$STUB_CURL_DIR/next.json" && mv "$STUB_CURL_DIR/next.json" "$STUB_CURL_DIR/meta-2.0.3.json"
+    jq '.migrations = []' "$STUB_CURL_DIR/meta-2.0.4.json" >"$STUB_CURL_DIR/next.json" && mv "$STUB_CURL_DIR/next.json" "$STUB_CURL_DIR/meta-2.0.4.json"
+    jq '.modules = [1]' "$STUB_CURL_DIR/meta-2.0.5.json" >"$STUB_CURL_DIR/next.json" && mv "$STUB_CURL_DIR/next.json" "$STUB_CURL_DIR/meta-2.0.5.json"
+
+    run ft check
+
+    [ "$status" -eq 0 ]
+    [ "$(jq -r '[.releases[].version] | join(",")' "$FT_STATE_DIR/status/available.json")" = 2.0.2 ]
+}
+
+@test "a jq failure while building the list keeps the previous file and fails the check" {
+    configure_check
+    installed_at 2.0.1
+    publish_release 2.0.2
+    ft check
+    cp "$FT_STATE_DIR/status/available.json" "$BATS_TEST_TMPDIR/before.json"
+    publish_release 2.0.3
+
+    mkdir -p "$BATS_TEST_TMPDIR/jqbin"
+    real_jq=$(command -v jq)
+    printf '#!/usr/bin/env bash\nfor argument in "$@"; do\n    if [[ $argument == --argjson ]]; then\n        exit 5\n    fi\ndone\nexec "%s" "$@"\n' "$real_jq" >"$BATS_TEST_TMPDIR/jqbin/jq"
+    chmod +x "$BATS_TEST_TMPDIR/jqbin/jq"
+    PATH=$BATS_TEST_TMPDIR/jqbin:$PATH run ft check
+
+    [ "$status" -eq 1 ]
+    file=$FT_STATE_DIR/status/available.json
+    [ -s "$file" ]
+    [ "$(jq -r '.releases[0].version' "$file")" = 2.0.2 ]
+    [ "$(jq -r '.releases | length' "$file")" = 1 ]
+}
+
+@test "credentials in the release URL are redacted from the source and the error" {
+    configure_check
+    export FT_RELEASES_URL=https://robot:ghp_topsecret@api.test/releases?per_page=30
+    installed_at 2.0.1
+    publish_release 2.0.2
+
+    ft check
+
+    file=$FT_STATE_DIR/status/available.json
+    [ "$(jq -r '.source' "$file")" = "https://***@api.test/releases?per_page=30" ]
+    ! grep -q ghp_topsecret "$file"
+
+    export STUB_CURL_FAIL=1
+    run ft check
+
+    [ "$status" -eq 1 ]
+    ! grep -rq ghp_topsecret "$FT_STATE_DIR/status" "$FT_STATE_DIR/deploy.log"
+}
