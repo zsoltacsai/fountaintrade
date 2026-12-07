@@ -18,5 +18,7 @@ final readonly class LegalDocument
         public bool $reviewed,
         public bool $translated,
         public array $sections,
+        public string $markdown = '',
+        public string $hash = '',
     ) {}
 }

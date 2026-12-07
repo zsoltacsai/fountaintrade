@@ -1,5 +1,7 @@
 # POS – változásnapló
 
+> **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Pos/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Pos`.
+
 ## 2.0.0 (fejlesztés alatt)
 
 - Készpénz 5/0 Ft kerekítés (magyar forint, csak készpénz): a fizetendő összeg 0, 1, 2 -> 0; 3-7 -> 5; 8, 9 -> 10, bankkártyánál nincs kerekítés. Új `pos_sales.rounding_total` és `pos_returns.rounding_total` (expand migráció, `INSTANT`, alapérték 0); a `SaleData` és a `SaleReturnData` új `roundingTotal` mezőt kap (fizetett - bruttó, előjeles), a `SaleCompleted` és a `SaleReturned` esemény is. A visszajáró a kerekített összegből számol, a kasszába a kerekített összeg kerül (`RecordCashSale`, `recordRefund`), a nyugta külön kerekítés- és fizetendő sort ír, a napi zárás fizetési mód szerinti bontása külön mutatja a kerekítést (`PaymentBreakdownRow::salesRounding`, `returnsRounding`; a régi zárások 0-val olvasódnak). A bruttó, a nettó és az ÁFA változatlan (a kerekítés nem ÁFA-alap).

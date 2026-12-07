@@ -11,6 +11,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - Jogosultság: `customers.view` és `customers.manage` (Tulajdonos, Vezető). A Pénztáros vevőhozzáférése a POS szeletével, a Könyvelő olvasási joga a számlázás/riportok szeletével jön.
 - Jogosultsági mátrix: mindkét jogosultsággal a Tulajdonos és a Vezető listázhat és kezelhet; a Pénztáros és a Könyvelő egyik műveletet sem végezheti. A HTTP-mátrix teszt a `tests/Authorization/PermissionMatrixTest`.
 - Audit: a létrehozás, módosítás és törlés `customers.customer.created` / `.updated` / `.deleted` bejegyzést ír a Core audit naplójába (`RecordCustomerAudit`). Az audit kontextus csak a vevő azonosítóját, nevét, típusát és az aktort tartalmazza; az e-mail, telefon és cím szándékosan nem kerül a naplóba (adatminimalizálás, a GDPR-szeletig).
+- Hozzáférési napló (7a. S5): a lista (`customers.index`) és a `CustomerDirectory::find`/`search` a Core `PersonalDataAccessLog`-ján át `privacy.access.viewed`/`.listed` bejegyzést ír (`subject_type = customers_customer`, cél `customer_management` vagy `customer_lookup`, rekordszám, adatkörök, `filtered`); név, e-mail vagy más érték soha nem kerül bele; üres találat nem naplózódik.
 - Törlés: `Services\CustomerDeletion` belépési pont, sorzárolással; a `CustomerDeleted` esemény `afterCommit`-tel a legfelső tranzakció sikeres commitja után megy ki, külső rollback esetén sem esemény, sem audit nem keletkezik.
 
 ## Modulterv (ez a szelet)

@@ -34,7 +34,7 @@ A gyökér `AGENTS.md`: 30 974 → 30 052 bájt (a `module.json`-tábla a `docs/
 
 - **`modules/<Modul>/AGENTS.md`**: csak a tömör, kötelező rész, azaz a cím és a bevezető, a „Felelős”, a „Cél” (illetve „Cél és állapot”), a „Szabályok” (ahol van), a „Szerződés-igények”, és a „Részletek és napló” hivatkozás. Cél: egy modulfájl kb. 2–3 KiB, mert a lánc a gyökérrel együtt 32 KiB alatt marad.
 - **`docs/modules/<Modul>/details.md`**: a modul többi szakasza, **változatlan tartalommal és sorrendben**: „Jelenlegi állapot”, „Elfogadási feltételek”, „Nyilvános szerződések”, „Kiadott események”, „Figyelt események”, „Beállításkulcsok”, „Feature flagek”, „Táblák”, „Jogosultságok”, „Döntések” és „Architekt-döntések”, „Nyitott feladatok”, valamint a modulonként még meglévő egyéb szakaszok.
-- **`docs/modules/<Modul>/handoff-log.md`**: a modul átadási naplója (minden `### <dátum>, …` bejegyzés, az eredeti sorrendben, változatlanul). **Újabb bejegyzés felülre**, a bevezető alá.
+- **`docs/modules/<Modul>/handoff-log.md`**: a modul átadási naplójának változatlan archívuma (minden `### <dátum>, …` bejegyzés, az eredeti sorrendben). **Új bejegyzés ide nem kerül:** külön fájlba megy, `docs/modules/<Modul>/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md` (szabály: [`docs/handoff/README.md`](handoff/README.md)).
 - A gyökér `AGENTS.md`-ből a `module.json` mezőinek táblázata és az új modul felvételének lépése a [`module-system.md`](module-system.md)-be került; a modulrendszer szabályai a gyökérben maradtak.
 
 ## Mi hol van (a régi hivatkozások fordítása)
@@ -53,8 +53,8 @@ A DoD szövege (`definition-of-done.md`) és a terv nem módosult: tartós vált
 
 ## Szabályok az újonnan írt tartalomra
 
-- Munka előtt: a gyökér `AGENTS.md`, a modul `AGENTS.md`-je, a `details.md`, és a `handoff-log.md` utolsó bejegyzései.
-- Új szerződés, esemény, tábla, beállításkulcs, nyitott feladat: a `details.md`-be. Új napló: a `handoff-log.md` elejére (és a `docs/handoff-log.md`-be, ha a teljes rendszert érinti; `ft-handoff`).
+- Munka előtt: a gyökér `AGENTS.md`, a modul `AGENTS.md`-je, a `details.md`, és a `handoff/` utolsó bejegyzései (utána az archív `handoff-log.md` teteje).
+- Új szerződés, esemény, tábla, beállításkulcs, nyitott feladat: a `details.md`-be. Új napló: külön fájl a `docs/modules/<Modul>/handoff/` alá (és a `docs/handoff/entries/` alá, ha a teljes rendszert érinti; `ft-handoff`).
 - A modul `AGENTS.md`-je nem nő: ide csak olyan kötelező szabály kerülhet, amelyet a Codex-nek minden munkánál tudnia kell, és a fájl 3 KiB alatt marad. A hosszú leírás a `docs/modules/`-ba megy.
 - A gyökér `AGENTS.md`-be napló és modulrészlet nem kerül (lásd a gyökér „Átadási napló” szakaszát).
 

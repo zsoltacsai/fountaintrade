@@ -1,7 +1,10 @@
 # Customers – változásnapló
 
+> **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Customers/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Customers`.
+
 ## 2.0.0 (fejlesztés alatt)
 
+- A vevőlista (`customers.index`) és a `CustomerDirectory` (`find`, `search`) a Core `PersonalDataAccessLog` szerződésén át `privacy.access.*` bejegyzést ír az audit naplóba (cél, rekordszám, adatkörök; érték nélkül).
 - Új Customers modul (`fountaintrade/module-customers` 2.0.0, `core ^2.0`): path-csomag, `module.json`, `CustomersServiceProvider`, migráció, fordítások, teszt.
 - Tenant-scoped vevőtörzs (`customers_customers`): név, típus (magánszemély, belföldi cég, EU-s cég, EU-n kívüli cég), adószám, e-mail, telefon, ország, irányítószám, város, cím, megjegyzés, aktív jelző.
 - Vevőkezelés: `/app/customers` lista kereséssel, létrehozás, módosítás, törlés; JSON-válasz is. A keresőkifejezés a létrehozás, szerkesztés és törlés után is megmarad; a kifejezés hossza 100 karakterre vágva.

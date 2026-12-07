@@ -1,5 +1,7 @@
 # Import – változásnapló
 
+> **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Import/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Import`.
+
 ## 2.0.0 (fejlesztés alatt)
 
 - I5: futás visszavonása (`import.undo` flag és jogosultság, alapból ki): a befejezett futás létrehozott és módosított rekordjait a célpont `revert()`-je állítja vissza (törlés hivatkozás nélkül, a módosult mezők visszaírása, készletnél ellenmozgás), csak ha a rekord azóta nem változott (HMAC-ujjlenyomat) és nincs rá hivatkozás. Új `import_run_changes` tábla (a korábbi állapot titkosítva), új `import_runs` oszlopok és állapotok (`reverting`, `reverted`, `partially_reverted`), `POST runs/{run}/revert`, `GET runs/{run}/revert-report.csv`, értesítés és audit, `ft:import:prune` a lejárt változásokra, `import.undo_window_days` (14).

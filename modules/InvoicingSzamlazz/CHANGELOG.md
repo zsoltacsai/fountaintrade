@@ -1,5 +1,7 @@
 # InvoicingSzamlazz – változásnapló
 
+> **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/InvoicingSzamlazz/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog InvoicingSzamlazz`.
+
 ## 2.0.0 (fejlesztés alatt)
 
 - A Számlázz.hu Agent tenant-beállítás kötelező `invoice_prefix` mezőt kapott; az adapter az `A` tesztfiók-előtagot küldi a számla-XML-ben, és a konfigurációs preflight ellenőrzi a legfeljebb öt nagybetűből vagy számból álló formátumot. Az első kézi tesztsegéd nem fájlként küldte az XML-t, ezért az Agent 53-as hibával elutasította; a segéd kijavítása után a teszt sikerült.

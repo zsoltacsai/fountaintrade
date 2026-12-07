@@ -1,0 +1,2 @@
+### 2026-12-07, Claude, S6: a hozzáférési napló megőrzési szabálya (`feat/data-protection-retention`)
+- A #124 beolvadása után felvettem a `core.audit_access_logs` szabályt (730 nap, `core_audit.access_retention_days`, `ft:audit:prune`) a `config/retention.php`-ba; a `docs/data-retention.md` nyitott pontja megszűnt. Kipróbálva: `Retention*`, `PersonalDataAccessLogTest` (46 teszt zöld). Szerződésváltozás: nincs.

@@ -4,6 +4,11 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerüljön legfelülre.
 
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/modules/Customers/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](../../handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --module Customers`.
+
+### 2026-12-07, Claude, Hozzáférési napló a vevőlistán és a `CustomerDirectory`-n (7a. S5)
+- Lásd: [`docs/handoff-log.md`](../../handoff-log.md) (7a. S5), [`docs/audit.md`](../../audit.md). Kipróbálva: a modul tesztjei. Nincs kipróbálva: teljes PHPStan/phpat helyben.
+
 ### 2026-12-05, Claude, Import I1 előfeltétel és vevő-célpont (`feat/import-i1-customers-csv`)
 - Készült: `tax_number_key` bővítő migráció (nullable string(32), index `(tenant_id, tax_number_key)`), `BackfillCustomerTaxNumberKey` + `ft:customers:backfill-tax-number-key` (deploy expand-lépés), lusta `CustomerTaxKeyRepair`; `CustomerWriter` (az űrlap és az import közös írója), `CustomerInputNormalizer`, `CustomerRules`; `CustomerImportTarget` (`customers` célpont, `import.customers` flag, kulcssorrend adószám → e-mail, opcionális név/cím összetett kulcs); `CustomerCreated`/`CustomerUpdated` opcionális `importRunId`.
 - Döntés: az üres string a `tax_number_key`-ben azt jelzi, hogy az adószám kulccsá nem alakítható; az e-mail-egyezés a tábla kisbetű-érzéketlen rendezésére támaszkodik (külön `email_key` oszlop csak mérés után).
