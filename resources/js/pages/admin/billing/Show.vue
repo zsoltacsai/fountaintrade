@@ -435,7 +435,7 @@ const cancelable = computed(
                             :disabled="
                                 reactivateForm.processing ||
                                 subscription === null ||
-                                !subscription.status === 'suspended'
+                                subscription.status !== 'suspended'
                             "
                         >
                             {{ t('billing::billing.admin.reactivate.submit') }}
