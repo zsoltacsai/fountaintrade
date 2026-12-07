@@ -20,7 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
-import { login } from '@/routes';
+import { dpa, login, privacy, terms } from '@/routes';
 import { taxpayerLookup } from '@/routes/core/registration';
 import { store } from '@/routes/register';
 
@@ -1070,6 +1070,27 @@ const submit = (): void => {
                                 })
                             }}</span>
                         </Label>
+                        <p class="ps-7 text-xs text-muted-foreground">
+                            {{ t('core::registration.documents.open_hint') }}
+                            <a
+                                :href="terms().url"
+                                target="_blank"
+                                rel="noopener"
+                                class="underline underline-offset-4"
+                                data-test="register-terms-link"
+                                >{{
+                                    t('core::registration.documents.terms')
+                                }}</a
+                            >,
+                            <a
+                                :href="dpa().url"
+                                target="_blank"
+                                rel="noopener"
+                                class="underline underline-offset-4"
+                                data-test="register-dpa-link"
+                                >{{ t('core::registration.documents.dpa') }}</a
+                            >
+                        </p>
                         <InputError :message="form.errors.terms_accepted" />
                     </div>
 
@@ -1096,6 +1117,18 @@ const submit = (): void => {
                                 )
                             }}</span>
                         </Label>
+                        <p class="ps-7 text-xs text-muted-foreground">
+                            <a
+                                :href="privacy().url"
+                                target="_blank"
+                                rel="noopener"
+                                class="underline underline-offset-4"
+                                data-test="register-privacy-link"
+                                >{{
+                                    t('core::registration.documents.privacy')
+                                }}</a
+                            >
+                        </p>
                         <InputError :message="form.errors.privacy_accepted" />
                     </div>
 

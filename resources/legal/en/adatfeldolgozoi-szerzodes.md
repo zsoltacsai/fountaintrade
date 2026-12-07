@@ -1,6 +1,6 @@
 # Data Processing Agreement
 
-Effective: {{legal.updated_at}} · Version: {{legal.version}}
+{{legal.status_label}}: {{legal.updated_at}} · Version: {{legal.version}}
 
 ## 1. The parties
 

@@ -96,7 +96,8 @@ final readonly class DataProcessingAgreementController
         $tenantId = $this->tenantId();
         $document = $this->document($tenantId);
         $acceptance = $this->acceptances->current($tenantId);
-        $body = $document->markdown."\n";
+        $body = $document->reviewed ? '' : '> '.__('core::dpa.draft_notice')."\n\n";
+        $body .= $document->markdown."\n";
 
         if ($acceptance !== null) {
             $body .= "\n---\n\n".__('core::dpa.download.accepted', [

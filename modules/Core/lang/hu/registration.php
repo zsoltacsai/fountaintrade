@@ -50,6 +50,12 @@ return [
         'privacy_accepted' => 'Megismertem és elfogadom az Adatkezelési tájékoztatót (:version verzió)',
         'newsletter_consent' => 'Hozzájárulok termékhírek és hírlevelek küldéséhez (opcionális)',
     ],
+    'documents' => [
+        'open_hint' => 'A szövegek új lapon nyílnak meg:',
+        'terms' => 'Általános Szerződési Feltételek',
+        'dpa' => 'Adatfeldolgozói szerződés',
+        'privacy' => 'Adatkezelési tájékoztató',
+    ],
     'company_types' => [
         'sole_proprietor' => 'Egyéni vállalkozó',
         'company' => 'Társas vállalkozás (Kft., Bt., Zrt.)',

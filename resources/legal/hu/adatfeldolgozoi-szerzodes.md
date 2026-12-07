@@ -1,6 +1,6 @@
 # Adatfeldolgozói szerződés
 
-Hatályos: {{legal.updated_at}} · Verzió: {{legal.version}}
+{{legal.status_label}}: {{legal.updated_at}} · Verzió: {{legal.version}}
 
 ## 1. A felek
 

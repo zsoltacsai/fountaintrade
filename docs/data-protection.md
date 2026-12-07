@@ -19,8 +19,8 @@
 ## 2. Ami a repóban már megvan (2026-12-07, `main` `1e5aba5`)
 
 **Core**
-- Jogi dokumentumok: `Contracts\Legal\LegalDocuments`, `Legal\MarkdownLegalDocuments`, `config/legal.php`; három magyar szöveg (`resources/legal/hu/`: ÁSZF, adatkezelési tájékoztató, adatfeldolgozói szerződés); `/terms`, `/privacy`, `/dpa` (és `/{locale}/…`); „tervezet” sáv; angol felületen a magyar szöveg „tájékoztató fordítás” jelzéssel (nincs angol szöveg).
-- Regisztráció: az ÁSZF és az adatkezelési tájékoztató elfogadása verzióval és időbélyeggel a `users`-ben (`terms_*`, `privacy_*`), hírlevél-hozzájárulás; a DPA külön elfogadása **nincs**.
+- Jogi dokumentumok: `Contracts\Legal\LegalDocuments`, `Legal\MarkdownLegalDocuments`, `config/legal.php`; három magyar szöveg (`resources/legal/hu/`: ÁSZF, adatkezelési tájékoztató, adatfeldolgozói szerződés; az S9 óta a DPA angol szövege és az EU/UK/US melléklet is megvan); `/terms`, `/privacy`, `/dpa` (és `/{locale}/…`); „tervezet” sáv; angol felületen a magyar szöveg „tájékoztató fordítás” jelzéssel (az ÁSZF-nek és az adatkezelési tájékoztatónak nincs angol szövege; a DPA-nak az S9 óta van).
+- Regisztráció: az ÁSZF és az adatkezelési tájékoztató elfogadása verzióval és időbélyeggel a `users`-ben (`terms_*`, `privacy_*`), hírlevél-hozzájárulás; a DPA elfogadása az S9 óta a regisztrációnál és a beállításokban (`core_dpa_acceptances`) történik.
 - Hozzájárulás-napló: `core_consent_logs`, `Contracts\Privacy\ConsentLog` (csak `record`), `DatabaseConsentLog` (IP HMAC-hash, user agent, házirend-verzió, forrás), `ft:consent:prune` (730 nap).
 - Audit: `core_audit_logs`, `AuditLog`/`AuditLogReader`, `/app/audit` (`core.audit.view`), `ft:audit:prune` (365 nap); **csak írási és hitelesítési események**, a személyes adat olvasásáról nincs bejegyzés.
 - Bérlő: soft delete a modellen; a platform admin csak a státuszt állítja (`Active`, `Trial`, `Suspended`); törlési folyamat, export és késleltetés **nincs**.

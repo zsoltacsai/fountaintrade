@@ -130,6 +130,9 @@ final readonly class MarkdownLegalDocuments implements LegalDocuments
         $variables['session.cookie'] = Str::slug((string) $this->config->get('app.name')).'-session';
         $variables['visitor.cookie'] = $this->string('core_privacy.visitor_cookie');
         $variables['cookies.table'] = $this->cookieTable($locale);
+        $variables['legal.status_label'] = $this->config->get('legal.reviewed', false) === true
+            ? $this->translator->get('core::dpa.header.effective', [], $locale)
+            : $this->translator->get('core::dpa.header.draft', [], $locale);
 
         $replacements = [];
 

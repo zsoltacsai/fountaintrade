@@ -112,6 +112,7 @@ final class DataProcessingAgreementPageTest extends TestCase
         $this->assertStringContainsString('attachment; filename="data-processing-agreement-2026-12-07.md"', (string) $response->headers->get('Content-Disposition'));
         $this->assertStringStartsWith('text/markdown', (string) $response->headers->get('Content-Type'));
         $content = $response->getContent();
+        $this->assertStringStartsWith('> '.__('core::dpa.draft_notice'), (string) $content);
         $this->assertStringContainsString('Acme Kft.', (string) $content);
         $this->assertStringContainsString('SHA-256', (string) $content);
     }

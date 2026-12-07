@@ -74,7 +74,7 @@ final class DataProcessingAgreementTest extends TestCase
         $this->assertSame('us', $this->agreement()->annexKeyForTenant($tenant->id));
     }
 
-    public function test_a_country_without_a_profile_uses_the_eu_annex(): void
+    public function test_a_country_outside_the_eu_uk_and_us_profiles_falls_back_to_the_eu_annex(): void
     {
         $tenant = $this->tenant('BR', 'Sao Paulo Ltda');
 
@@ -92,6 +92,24 @@ final class DataProcessingAgreementTest extends TestCase
         $this->assertStringContainsString('1051, Budapest, Fő utca 1, HU', $document->markdown);
         $this->assertStringContainsString('contact@example.test', $document->markdown);
         $this->assertStringNotContainsString('{{customer.', $document->markdown);
+    }
+
+    public function test_an_unreviewed_copy_is_headed_as_a_draft_and_a_reviewed_one_as_effective(): void
+    {
+        $tenant = $this->tenant('HU', 'Budapest Kft.');
+
+        $draft = $this->agreement()->forTenant($tenant->id, 'hu');
+
+        $this->assertNotNull($draft);
+        $this->assertStringContainsString('Tervezet kelte: ', $draft->markdown);
+        $this->assertStringNotContainsString('Hatályos: ', $draft->markdown);
+
+        config(['legal.reviewed' => true]);
+        $reviewed = $this->agreement()->forTenant($tenant->id, 'hu');
+
+        $this->assertNotNull($reviewed);
+        $this->assertStringContainsString('Hatályos: ', $reviewed->markdown);
+        $this->assertStringNotContainsString('Tervezet kelte', $reviewed->markdown);
     }
 
     public function test_the_public_copy_keeps_the_customer_placeholders(): void

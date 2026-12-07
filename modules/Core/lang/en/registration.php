@@ -50,6 +50,12 @@ return [
         'privacy_accepted' => 'I acknowledge the Privacy Policy (version :version)',
         'newsletter_consent' => 'I agree to receive product updates and newsletters (optional)',
     ],
+    'documents' => [
+        'open_hint' => 'The texts open in a new tab:',
+        'terms' => 'Terms of Service',
+        'dpa' => 'Data Processing Agreement',
+        'privacy' => 'Privacy Policy',
+    ],
     'company_types' => [
         'sole_proprietor' => 'Sole proprietor',
         'company' => 'Company (Ltd., LLC, etc.)',

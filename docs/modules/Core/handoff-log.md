@@ -2,6 +2,8 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/Core/AGENTS.md`](../../../modules/Core/AGENTS.md). A részletek: [`details.md`](details.md).
 
+### 2026-12-07, Claude, S9 QA-javítás (`feat/data-protection-dpa`)
+- Tervezet-fejléc és -megjegyzés a DPA-n, regisztrációs hivatkozások, docs; részletek: [`docs/handoff-log.md`](../../handoff-log.md).
 ### 2026-12-07, Claude, Adatvédelmi alapok S9: adatfeldolgozói szerződés, mellékletek, elfogadás (`feat/data-protection-dpa`)
 - Kiindulás: `main` (a #116 után); a [`docs/data-protection.md`](data-protection.md) S9 szelete (D1). Független az S3/S5/S6-tól.
 - Készült: a magyar szöveg bővítve az 1–3. melléklettel és a megrendelő adataival; angol szöveg; EU, UK és US jogrendszeri melléklet hu+en; `DataProcessingAgreement` (bérlői példány a jogrendszer mellékletével és a cégadatokkal, nyilvános teljes változat); `core_dpa_acceptances` + `DpaAcceptances` (verziónként egyszeri, SHA-256 lenyomat, IP-hash, audit); regisztrációkori elfogadás; `/app/settings/tenant/dpa` oldal (megtekintés, tulajdonosi elfogadás, letöltés), `dpaBanner` sáv a tulajdonosnak; `/dpa` a mellékletekkel.
