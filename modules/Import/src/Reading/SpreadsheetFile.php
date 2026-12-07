@@ -229,10 +229,11 @@ final class SpreadsheetFile implements TabularFile
         $maxColumns = max(1, (int) config('import.max_columns'));
         $window = max(100, intdiv((int) config('import.spreadsheet.window_cells', 100000), max(1, $info['columns'])));
         $deadline = microtime(true) + (float) config('import.spreadsheet.max_seconds', 300);
+        $memoryBaseline = memory_get_usage(true);
         $totalRows = $info['rows'];
 
         for ($start = 1; $start <= $totalRows; $start += $window) {
-            $this->guardResources($deadline);
+            $this->guardResources($deadline, $memoryBaseline);
             $end = min($totalRows, $start + $window - 1);
 
             yield from $this->window($sheet, $start, $end, $maxColumns);
@@ -371,13 +372,13 @@ final class SpreadsheetFile implements TabularFile
         return str_contains($plain, '.') ? rtrim(rtrim($plain, '0'), '.') : $plain;
     }
 
-    private function guardResources(float $deadline): void
+    private function guardResources(float $deadline, int $memoryBaseline): void
     {
         if (microtime(true) > $deadline) {
             throw new ImportRunException('spreadsheet_timeout');
         }
 
-        if (memory_get_usage(true) > (int) config('import.spreadsheet.max_memory_bytes', 192 * 1048576)) {
+        if (memory_get_usage(true) - $memoryBaseline > (int) config('import.spreadsheet.max_memory_bytes', 192 * 1048576)) {
             throw new ImportRunException('spreadsheet_too_large');
         }
     }

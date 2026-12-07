@@ -198,15 +198,37 @@ final class SpreadsheetReadingTest extends TestCase
         $this->assertThrowsImport('too_many_cells', static fn () => $file->select(null)->assertWithinLimits());
     }
 
-    public function test_a_timeout_and_a_memory_ceiling_stop_the_read(): void
+    public function test_a_timeout_stops_the_read(): void
     {
         $bytes = $this->workbookBytes(['S' => $this->axelRows(3)]);
 
         config(['import.spreadsheet.max_seconds' => -1]);
         $this->assertThrowsImport('spreadsheet_timeout', fn () => $this->read($bytes, 'xlsx'));
 
-        config(['import.spreadsheet.max_seconds' => 300, 'import.spreadsheet.max_memory_bytes' => 1]);
-        $this->assertThrowsImport('spreadsheet_too_large', fn () => $this->read($bytes, 'xlsx'));
+    }
+
+    public function test_the_memory_ceiling_measures_growth_during_the_read_and_not_the_process_size(): void
+    {
+        $bytes = $this->workbookBytes(['S' => $this->axelRows(250)]);
+
+        config(['import.spreadsheet.max_memory_bytes' => 20 * 1048576, 'import.spreadsheet.window_cells' => 100]);
+
+        $ballast = str_repeat('x', 48 * 1048576);
+        $this->assertCount(251, $this->read($bytes, 'xlsx'));
+        unset($ballast);
+
+        $file = SpreadsheetFile::ofPath($this->writeTemporary($bytes), 'xlsx');
+
+        try {
+            $rows = $file->guard()->select(null)->read('UTF-8', ';');
+            $rows->current();
+            $growth = str_repeat('y', 48 * 1048576);
+
+            $this->assertThrowsImport('spreadsheet_too_large', static fn () => iterator_to_array($rows));
+            unset($growth);
+        } finally {
+            $file->close();
+        }
     }
 
     private function assertThrowsImport(string $code, callable $callback): void
