@@ -19,8 +19,8 @@
 ## 2. Ami a repóban már megvan (2026-12-07, `main` `1e5aba5`)
 
 **Core**
-- Jogi dokumentumok: `Contracts\Legal\LegalDocuments`, `Legal\MarkdownLegalDocuments`, `config/legal.php`; három magyar szöveg (`resources/legal/hu/`: ÁSZF, adatkezelési tájékoztató, adatfeldolgozói szerződés); `/terms`, `/privacy`, `/dpa` (és `/{locale}/…`); „tervezet” sáv; angol felületen a magyar szöveg „tájékoztató fordítás” jelzéssel (nincs angol szöveg).
-- Regisztráció: az ÁSZF és az adatkezelési tájékoztató elfogadása verzióval és időbélyeggel a `users`-ben (`terms_*`, `privacy_*`), hírlevél-hozzájárulás; a DPA külön elfogadása **nincs**.
+- Jogi dokumentumok: `Contracts\Legal\LegalDocuments`, `Legal\MarkdownLegalDocuments`, `config/legal.php`; három magyar szöveg (`resources/legal/hu/`: ÁSZF, adatkezelési tájékoztató, adatfeldolgozói szerződés; az S9 óta a DPA angol szövege és az EU/UK/US melléklet is megvan); `/terms`, `/privacy`, `/dpa` (és `/{locale}/…`); „tervezet” sáv; angol felületen a magyar szöveg „tájékoztató fordítás” jelzéssel (az ÁSZF-nek és az adatkezelési tájékoztatónak nincs angol szövege; a DPA-nak az S9 óta van).
+- Regisztráció: az ÁSZF és az adatkezelési tájékoztató elfogadása verzióval és időbélyeggel a `users`-ben (`terms_*`, `privacy_*`), hírlevél-hozzájárulás; a DPA elfogadása az S9 óta a regisztrációnál és a beállításokban (`core_dpa_acceptances`) történik.
 - Hozzájárulás-napló: `core_consent_logs`, `Contracts\Privacy\ConsentLog` (csak `record`), `DatabaseConsentLog` (IP HMAC-hash, user agent, házirend-verzió, forrás), `ft:consent:prune` (730 nap).
 - Audit: `core_audit_logs`, `AuditLog`/`AuditLogReader`, `/app/audit` (`core.audit.view`), `ft:audit:prune` (365 nap); **csak írási és hitelesítési események**, a személyes adat olvasásáról nincs bejegyzés.
 - Bérlő: soft delete a modellen; a platform admin csak a státuszt állítja (`Active`, `Trial`, `Suspended`); törlési folyamat, export és késleltetés **nincs**.
@@ -73,12 +73,12 @@ A szövegek forrása a megadott fájl; a „tervezet” jelzés a `config/legal.
 
 | Szöveg | Fájl | Állapot |
 |---|---|---|
-| Adatfeldolgozói szerződés (hu) | `resources/legal/hu/adatfeldolgozoi-szerzodes.md` | megvan, tervezet; S9 bővíti mellékletekkel |
-| Adatfeldolgozói szerződés (en) | `resources/legal/en/…` | S9 |
+| Adatfeldolgozói szerződés (hu) | `resources/legal/hu/adatfeldolgozoi-szerzodes.md` | tervezet; S9: 1–3. melléklettel (feldolgozás részletei, technikai intézkedések, al-adatfeldolgozók), verzió `2026-12-07` |
+| Adatfeldolgozói szerződés (en) | `resources/legal/en/adatfeldolgozoi-szerzodes.md` | tervezet (S9), a magyar szöveg fordítása |
 | Adatkezelési tájékoztató (hu) | `resources/legal/hu/adatkezelesi-tajekoztato.md` | megvan, tervezet; S3 a süti-táblázatot generálja |
 | Adatkezelési tájékoztató (en) | `resources/legal/en/…` | S10 |
 | Süti-tájékoztató (hu, en) | `resources/legal/*/…` | S4 |
-| Jogrendszer-melléklet (EU/UK/US) | S2 (konfiguráció), S9 (melléklet) | S2, S9 |
+| Jogrendszer-melléklet (EU/UK/US, hu és en) | `resources/legal/{hu,en}/adatfeldolgozoi-szerzodes-melleklet-{eu,uk,us}.md` | tervezet (S9); az SCC-, UK Addendum- és CCPA-hivatkozások jogi ellenőrzésre várnak |
 | Bérlői adatvédelmi tájékoztató sablon, adatkezelési nyilvántartás sablon | S10 | S10 |
 | Az érintetti kérelmekre adott válasz-sablonok | S7 | S7 |
 

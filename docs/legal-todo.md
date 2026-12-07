@@ -4,6 +4,9 @@ A jogi oldalak (`/terms`, `/privacy`, `/dpa`) és a forrásuk (`resources/legal/
 
 ## Kötelező a hatálybalépés előtt
 
+0. **Adatfeldolgozói szerződés (S9):** a `variables` szakasz `provider.*`, `email.provider`, `payment.provider`, `invoicing.provider` értékei az 1. és 3. mellékletbe és a 8. pontba kerülnek; a hu és en szöveg, valamint az EU/UK/US melléklet jogi felülvizsgálata után a `legal.reviewed` kapcsolja ki a „tervezet” jelzést. A DPA verzióját (`legal.documents.dpa.version`) a jóváhagyott szöveg után kell emelni, hogy minden bérlő újra elfogadja. Az elfogadási folyamat (regisztrációnál és a beállításokban, verzióval, lenyomattal és időbélyeggel) az S9-ben elkészült, ezért külön teendő nincs.
+   A letöltött példány és a nyilvános szöveg `legal.reviewed = false` esetén tervezetként jelenik meg (a „Hatályos” fejléc helyett „Tervezet kelte”).
+
 1. **Szolgáltató adatai** a `config/legal.php` `variables` szakaszában:
    - `provider.legal_name` – a szolgáltató teljes neve (cég vagy egyéni vállalkozó),
    - `provider.address` – székhely,
@@ -23,5 +26,4 @@ A jogi oldalak (`/terms`, `/privacy`, `/dpa`) és a forrásuk (`resources/legal/
 ## Későbbi, nem blokkoló
 
 - Az ÁSZF és az Adatkezelési tájékoztató hivatkozásainak ellenőrzése a regisztrációs űrlapon (a jogi elfogadás mezői már léteznek).
-- Adatfeldolgozói szerződés aláírási folyamata (elektronikus elfogadás a regisztrációnál, a verzió naplózásával).
 - A NAIH-adatok (`1055 Budapest, Falk Miksa utca 9-11.`, `ugyfelszolgalat@naih.hu`, `+36 1 391 1400`) évenkénti ellenőrzése.

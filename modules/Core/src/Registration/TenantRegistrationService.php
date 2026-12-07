@@ -13,6 +13,7 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Countries\CountryData;
 use FountainTrade\Core\Contracts\Countries\CountryRepository;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
+use FountainTrade\Core\Contracts\Legal\DpaAcceptances;
 use FountainTrade\Core\Contracts\Tenancy\CompanyType;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\PaymentMethod;
@@ -46,6 +47,7 @@ final readonly class TenantRegistrationService implements TenantRegistration
         private Dispatcher $events,
         private ConfigRepository $config,
         private AuditLog $audit,
+        private DpaAcceptances $dpa,
     ) {}
 
     public function register(array $input): User
@@ -153,6 +155,8 @@ final readonly class TenantRegistrationService implements TenantRegistration
                 $this->roles->assign($user, $this->roles->role(SystemRole::Owner->value), $user);
             });
 
+            $this->dpa->accept($tenant->id, $user->id, $userLocale ?? $tenantLocale, DpaAcceptances::SOURCE_REGISTRATION);
+
             return ['user' => $user, 'tenant' => $tenant];
         });
 
@@ -214,6 +218,7 @@ final readonly class TenantRegistrationService implements TenantRegistration
             'legalVersions' => [
                 'terms' => $this->legalVersion('terms_version'),
                 'privacy' => $this->legalVersion('privacy_version'),
+                'dpa' => $this->dpa->currentVersion(),
             ],
         ];
     }
