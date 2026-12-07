@@ -13,6 +13,12 @@ source "$FT_DEPLOY_HOME/lib/state.sh"
 source "$FT_DEPLOY_HOME/lib/release.sh"
 # shellcheck source=lib/contract.sh
 source "$FT_DEPLOY_HOME/lib/contract.sh"
+# shellcheck source=lib/status.sh
+source "$FT_DEPLOY_HOME/lib/status.sh"
+# shellcheck source=lib/check.sh
+source "$FT_DEPLOY_HOME/lib/check.sh"
+# shellcheck source=lib/requests.sh
+source "$FT_DEPLOY_HOME/lib/requests.sh"
 
 RELEASE_ARGUMENT=""
 COMMAND_STARTED=0
@@ -27,6 +33,9 @@ Usage: ft-deploy <command>
   rollback [version|image:tag]  switch back to the release of the inactive color,
                                 or to an older release (never below the rollback floor)
   status                        show the active release and the last result
+  maintenance on|off            serve the maintenance page instead of the application (health checks stay reachable)
+  check                         list the published releases that can be installed (status/available.json)
+  agent [--once]                process signed requests from the app (requests/inbox) and check for releases
 
 Exit codes: 0 success, 1 failed and rolled back, 2 usage, 3 refused,
             4 locked by another run, 5 rollback failed (manual action needed)
@@ -45,7 +54,12 @@ finish() {
 
     local active=${STATE[ACTIVE_COLOR]:-}
 
-    log_event result "$result" "$(($(now_ms) - COMMAND_STARTED))" "active: ${active:-none}${active:+ $(color_version "$active")}${DEPLOY_WARNING:+; warning: $DEPLOY_WARNING}"
+    local message="active: ${active:-none}${active:+ $(color_version "$active")}${DEPLOY_WARNING:+; warning: $DEPLOY_WARNING}"
+
+    log_event result "$result" "$(($(now_ms) - COMMAND_STARTED))" "$message"
+    notice_clear
+    status_export false
+    notify_result "$result" "$message"
     exit "$code"
 }
 
@@ -96,6 +110,8 @@ cmd_install() {
     TARGET_COLOR=blue
 
     acquire_lock
+    requests_prepare
+    status_export true
     log_event install started "" "$RELEASE_ARGUMENT"
 
     if ! step guard install_allowed; then
@@ -135,10 +151,16 @@ run_release() {
     IMAGES[${TARGET_COLOR}_app]=$APP_IMAGE
     IMAGES[${TARGET_COLOR}_web]=$WEB_IMAGE
     SWITCHED=0
+    MIGRATION_STARTED=0
     inflight_begin
 
-    if step start start_color "$TARGET_COLOR" &&
-        { [[ $mode == rollback ]] || step migrate run_migrations "$TARGET_COLOR"; } &&
+    if [[ $mode != deploy ]]; then
+        MAINTENANCE_REQUIRED=0
+    fi
+
+    if { [[ $MAINTENANCE_REQUIRED != 1 ]] || step maintenance_on edge_maintenance on; } &&
+        step start start_color "$TARGET_COLOR" &&
+        { [[ $mode == rollback ]] || { MIGRATION_STARTED=1; step migrate run_migrations "$TARGET_COLOR"; }; } &&
         step worker start_worker "$TARGET_COLOR" &&
         step ready wait_ready "web-$TARGET_COLOR" &&
         step smoke run_smoke "$TARGET_COLOR" &&
@@ -148,6 +170,9 @@ run_release() {
         state_save
         inflight_end
         step stop_old stop_color "$previous"
+        if [[ $MAINTENANCE_REQUIRED == 1 ]] && ! step maintenance_off edge_maintenance off; then
+            finish rollback_failed
+        fi
         if [[ $mode == deploy ]]; then
             contract_phase "$TARGET_COLOR"
         fi
@@ -156,6 +181,13 @@ run_release() {
 
     if step rollback rollback_release "$previous"; then
         inflight_end
+        if [[ $MAINTENANCE_REQUIRED == 1 ]]; then
+            if ((MIGRATION_STARTED == 1)); then
+                DEPLOY_WARNING="maintenance mode stays on: the migration ran on the old schema users; restore the backup or fix forward (docs/deploy.md, maintenance)"
+                finish rollback_failed
+            fi
+            step maintenance_off edge_maintenance off
+        fi
         finish rolled_back
     fi
 
@@ -170,6 +202,7 @@ cmd_deploy() {
     acquire_lock
     require_installed
     recover_interrupted
+    status_export true
 
     previous=${STATE[ACTIVE_COLOR]}
     TARGET_COLOR=$(other_color "$previous")
@@ -179,6 +212,8 @@ cmd_deploy() {
     if ! step preflight preflight deploy; then
         finish refused
     fi
+
+    announce_deploy
     if ! step backup run_backup; then
         finish refused
     fi
@@ -194,6 +229,7 @@ cmd_rollback() {
     acquire_lock
     require_installed
     recover_interrupted
+    status_export true
 
     previous=${STATE[ACTIVE_COLOR]}
     TARGET_COLOR=$(other_color "$previous")
@@ -226,6 +262,88 @@ cmd_rollback() {
     run_release rollback "$previous"
 }
 
+announce_deploy() {
+    local message="Planned update to $TO_VERSION"
+
+    if [[ $MAINTENANCE_REQUIRED == 1 ]]; then
+        message="Planned update to $TO_VERSION with a maintenance window"
+    fi
+
+    notice_set update "$TO_VERSION" "$([[ $MAINTENANCE_REQUIRED == 1 ]] && printf true || printf false)" "$message"
+}
+
+cmd_maintenance() {
+    acquire_lock
+    require_installed
+    log_event maintenance started "" "$1"
+
+    if ! step maintenance edge_maintenance "$1"; then
+        finish failed
+    fi
+
+    status_export false
+    printf 'maintenance: %s
+' "$1"
+}
+
+cmd_check() {
+    mkdir -p "$STATUS_DIR"
+    state_load
+
+    if ! check_releases; then
+        log_event check failed "" "$CHECK_ERROR"
+        printf 'ft-deploy: %s\n' "$CHECK_ERROR" >&2
+        return "$EXIT_FAILED"
+    fi
+
+    log_event check ok "" "$(jq -r '"\(.releases | length) newer release(s), \([.releases[] | select(.installable)] | length) installable"' "$STATUS_DIR/available.json")"
+    jq -r '.releases[] | "\(.version)\t\(if .installable then "installable" else "not installable: \(.reason)" end)\t\(if .requires_maintenance then "maintenance" else "no maintenance" end)"' "$STATUS_DIR/available.json"
+}
+
+AGENT_STOP=0
+
+cmd_agent() {
+    local once=0 last_check=0 now lock_fd
+
+    [[ ${1:-} == --once ]] && once=1
+
+    mkdir -p "$FT_STATE_DIR"
+    requests_prepare
+
+    exec {lock_fd}>>"$FT_STATE_DIR/agent.lock"
+    if ! flock -n "$lock_fd"; then
+        printf 'ft-deploy: another agent is running\n' >&2
+        return "$EXIT_LOCKED"
+    fi
+
+    trap 'AGENT_STOP=1' TERM INT
+    log_event agent started "" "interval ${FT_AGENT_INTERVAL}s"
+
+    while true; do
+        status_heartbeat
+        requests_process_inbox
+
+        if ((FT_CHECK_INTERVAL > 0)) && [[ -n $(check_url) ]]; then
+            now=$(date +%s)
+            if ((now - last_check >= FT_CHECK_INTERVAL)); then
+                last_check=$now
+                check_releases || log_event check failed "" "$CHECK_ERROR"
+            fi
+        fi
+
+        status_export false
+
+        if ((once == 1 || AGENT_STOP == 1)); then
+            break
+        fi
+
+        sleep "$FT_AGENT_INTERVAL" &
+        wait $! 2>/dev/null
+    done
+
+    log_event agent stopped
+}
+
 cmd_status() {
     local active other lock_fd
 
@@ -243,6 +361,7 @@ cmd_status() {
     printf 'updated: %s\n' "${STATE[UPDATED_AT]:-unknown}"
     printf 'rollback floor: %s\n' "${STATE[ROLLBACK_FLOOR]:-none}"
     printf 'contract: %s%s\n' "${STATE[CONTRACT_STATUS]:-none}" "${STATE[CONTRACT_STATUS_AT]:+ (${STATE[CONTRACT_STATUS_AT]})}"
+    printf 'maintenance: %s\n' "$([[ -f $EDGE_MAINTENANCE_FILE ]] && printf on || printf off)"
 
     if [[ -f $INFLIGHT_FILE ]]; then
         printf 'interrupted run: %s\n' "$(paste -sd' ' "$INFLIGHT_FILE")"
@@ -285,6 +404,18 @@ main() {
             ;;
         status)
             cmd_status
+            ;;
+        maintenance)
+            [[ $# -eq 2 && ( $2 == on || $2 == off ) ]] || die_usage "maintenance takes on or off"
+            cmd_maintenance "$2"
+            ;;
+        check)
+            [[ $# -eq 1 ]] || die_usage "check takes no arguments"
+            cmd_check
+            ;;
+        agent)
+            [[ $# -le 2 ]] || die_usage "agent takes at most --once"
+            cmd_agent "${2:-}"
             ;;
         help | -h | --help)
             usage

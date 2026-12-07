@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -u
+
+printf '%s\n' "$*" >>"${STUB_CURL_LOG:-/dev/null}"
+
+if [[ -n ${STUB_CURL_FAIL:-} ]]; then
+    printf 'curl: (22) The requested URL returned error: 500\n' >&2
+    exit 22
+fi
+
+url=${*: -1}
+
+case $url in
+    *"/releases?"*)
+        cat "$STUB_CURL_DIR/releases.json"
+        ;;
+    */assets/*)
+        file=$STUB_CURL_DIR/meta-${url##*/}.json
+        [[ -f $file ]] || exit 22
+        cat "$file"
+        ;;
+    *)
+        exit 22
+        ;;
+esac
