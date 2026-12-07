@@ -1,19 +1,5 @@
-### 2026-12-07, Claude, S6: a hozzáférési napló megőrzési szabálya (`feat/data-protection-retention`)
-- A #124 beolvadása után felvettem a `core.audit_access_logs` szabályt (730 nap, `core_audit.access_retention_days`, `ft:audit:prune`) a `config/retention.php`-ba; a `docs/data-retention.md` nyitott pontja megszűnt. Kipróbálva: `Retention*`, `PersonalDataAccessLogTest` (46 teszt zöld). Szerződésváltozás: nincs.
-### 2026-12-07, Claude, S6 QA-javítás: az olvasatlan értesítések ablaka a policy-ban (`feat/data-protection-retention`)
-- Készült: új `core.notifications_unread` szabály (365 nap, `core_retention.notification_unread_days`, a létrehozástól számítva); a `core.notifications` az olvasottakra szól (90 nap, az olvasástól). A policy (`earliestDeletion`) és az `ft:notifications:prune` ugyanazt a két konfigurációs kulcsot használja; az érték 0 az adott ablakot kikapcsolja (a policy ilyenkor `null`-t ad). Az index-igény a `docs/data-retention.md` „Nyitott pontok” alatt: `(read_at)` és `(read_at, created_at)` a nagy `core_notifications` táblához, online DDL-lel, külön szeletben.
-- Szerződésváltozás: nincs (a szabálylista egy szabállyal bővült, a `RetentionPolicy` felület változatlan).
-- Kipróbálva (Docker): lásd a PR-t (`RetentionPolicyTest`, `RetentionCleanupTest`). Nincs kipróbálva: teljes PHPStan/phpat és teljes tesztkészlet helyben (`CI Gate`).
-- Következő: S4.
-### 2026-12-07, Claude, Adatvédelmi alapok S6: megőrzési nyilvántartás (`feat/data-protection-retention`)
-- Kiindulás: `main` (`3e57015`); a [`docs/data-protection.md`](data-protection.md) S6 szelete (D3, szabályok). Új tábla és migráció nincs.
-- Készült: `Contracts\Privacy\RetentionPolicy`/`RetentionRule`/`RetentionRuleSource` (címke) és enumok; a Core szabályai a `config/retention.php`-ban (21 szabály, 10 modul); `ft:retention:report` (`--country`, `--json`, `--strict`); új takarítások: `ft:notifications:prune`, `ft:invitations:prune`, `queue:prune-failed` ütemezve; [`docs/data-retention.md`](data-retention.md).
-- Döntések: a számviteli adatnak nincs törlő parancsa (teszt kényszeríti); az `account_lifetime` szabályok az S7/S8-ban futnak kérelemre; a lejárt export és a hozzáférési napló szabálya a saját szeletében kerül be; a szabályok szövege angol, mert nincs UI (a jelentés operátori parancs).
-- Szerződésváltozás: additív, Core `Contracts\Privacy\Retention*`; modul nem módosult.
-- Rés: a Billing `billing_trial_claims` táblát nem takarítja semmi (a jelentés `gap`-nek jelzi, a Billing feladata).
-- Kipróbálva (Docker): `RetentionPolicyTest`, `RetentionReportTest`, `RetentionCleanupTest` (25 teszt, zöld); Pint helyben. A teljes PHPStan/phpat és a teljes tesztkészlet a CI-n.
-- Nincs kipróbálva: a takarítások éles adatmennyiségen; a jogalapok és időtartamok jogi jóváhagyása.
-- Következő: S4 (a #120 után), S7.
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/handoff/entries/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh`.
+
 ### 2026-12-07, Claude, S5 QA-javítás: bérlőfüggő deduplikáció, privát API PDF, vágási határ (`feat/data-protection-access-audit`)
 - Készült: (1) az `AuditPersonalDataAccessLog` a `TenantContext` bérlőjét teszi a deduplikációs kulcsba, ha a hívó nem ad bérlőt (a `'current'` literál helyett); két bérlős teszt; (2) a Customers/Invoicing fogyasztók jóváhagyása rögzítve a Core `AGENTS.md` „Szerződés-igények” alatt és a PR-ban; (3) a `PrivateApiController::pdf` sikeres letöltéskor `privacy.access.exported` sort ír (`purpose = private_api`, a principal bérlője, `system` aktor), 404-nél nem; két teszt; (4) az `ft:audit:prune` próbafuttatása és törlése kiírja a hozzáférési bejegyzések határát (vagy a `kept` jelzést).
 - Döntés: a privát API `show` végpontja (JSON a vevő adataival) nincs naplózva, a Core details.md nyitott pontként rögzíti.

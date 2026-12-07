@@ -4,6 +4,8 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerüljön felülre.
 
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/modules/Pos/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](../../handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --module Pos`.
+
 ### 2026-12-07, Claude, POS: készpénz 5/0 Ft kerekítés (K1, `feat/pos-cash-rounding`)
 - Kiindulás: `main` (#111, #114 után); a szeletterv: [`modules/Pos/offline.md`](offline.md). A ReceiptData éles bekapcsolásának kötelező előfeltétele (`details.md`, „POS-szerződés”).
 - Készült: `Pos\Sales\CashRounding` (HUF készpénz: 0, 1, 2 -> 0; 3-7 -> 5; 8, 9 -> 10; kártya és más pénznem nem); `pos_sales.rounding_total` és `pos_returns.rounding_total` (expand, `INSTANT`, alapérték 0); a `Checkout` a fizetendő összegből számol visszajárót (`cash_short` a kerekített összegre), a `ProcessReturn` a visszatérítés módja szerint kerekít; a Cash a kerekített összeget rögzíti (`RecordCashSale`, `recordRefund`); nyugta- és visszárú-JSON, nyugta- és eladásoldal külön kerekítés/fizetendő sor; a napi zárás fizetési mód szerinti bontása `salesRounding`/`returnsRounding`, új oszlopok a két záráslapon; en/hu fordítás.

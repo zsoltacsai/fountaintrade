@@ -2,6 +2,8 @@
 
 A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegyzésekkel. Újabb bejegyzés felülre. A rövid, kötelező rész: [`modules/ReceiptData/AGENTS.md`](../../../modules/ReceiptData/AGENTS.md). 
 
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/modules/ReceiptData/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](../../handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --module ReceiptData`.
+
 ### 2026-12-07, Claude, Éles eNyugta előkészítése, készpénz-kerekítés, határidő-figyelés (`feat/enyugta-production-prep`)
 - A teljes leírás: `docs/handoff-log.md` (központi); részletek: [`details.md`](details.md) („Üzleti keret”, „Készpénz-kerekítés”, „Éles környezet előkészítése”, „Beküldési határidő figyelése”) és [`production-checklist.md`](production-checklist.md).
 - Modulban készült: `CashRounding` + a napi előnézet/jelentés a ténylegesen fizetett bruttóra (készpénz 5 Ft); `NavReceiptEndpoint` éles host kapcsolók mögött (`RECEIPT_DATA_PRODUCTION_ENABLED` + `receipt-data.enyugta-production` flag, alapból ki), `NavEnvironment`, környezet a beküldési soron; külön éles hitelesítő (`ReceiptDataCredentials`, `ft:receipt-data:production-credentials`); `ReceiptDeadlineMonitor` + `ft:receipt-data:check-deadlines`; új tesztek (`CashRoundingTest`, `NavReceiptEndpointTest`, bővített `ReceiptSubmissionTest`).

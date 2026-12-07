@@ -4,6 +4,8 @@ A modul átadási naplója, az `AGENTS.md`-ből kiszervezve, változatlan bejegy
 
 Újabb bejegyzés kerüljön legfelülre.
 
+> **Archívum.** Ez a fájl változatlan archívum, új bejegyzés nem kerül ide (a CI ellenőrzi). Az új bejegyzés külön fájl: `docs/modules/Catalog/handoff/<ÉÉÉÉ-HH-NN>-<téma>.md`; a szabály: [`docs/handoff/README.md`](../../handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --module Catalog`.
+
 ### 2026-12-07, Claude, márkák, ártörténet, keresés, vonalkód-generálás, címke (`feat/catalog-inventory-completion`)
 - Készült: `catalog_brands` + `brand_id`, `catalog_price_history` + `ProductPriceChanged`, kereső/lapozott lista és `ProductCatalog::findMany`/`search`, `catalog_barcode_sequences` + belső EAN-13 generálás, `Labels.vue` (EAN-13/EAN-8/UPC-A SVG), import `brand` mező és `create_missing` opció. Döntések: `details.md` „Márkák, ártörténet, keresés, vonalkód-generálás, címke (C1–C7)”.
 - Szerződésváltozás: additív (`ProductCatalog::findMany`, `search`, `ProductData::$brandId`, `ProductPriceHistory`, `PriceChangeData`, `PriceChangeSource`, `ProductPriceChanged`).
