@@ -12,6 +12,28 @@
 - Kipróbálva (Docker): `modules/Core/tests/Privacy` és `Audit`, `modules/Customers/tests`, `tests/Feature/Admin` zöld; új tesztek: `PersonalDataAccessLogTest`, `PersonalDataAccessPagesTest`, `CustomerAccessAuditTest`, `AdminTenantAccessAuditTest`, `InvoiceListTest` bővítése.
 - Nincs kipróbálva: az Invoicing PDF-megtekintés naplózása (nincs archivált PDF-es teszt), a teljes PHPStan/phpat helyben (`CI Gate`), böngészős audit-oldal a három új műveletcímkével.
 - Következő: S4 (az S3 után), S6.
+### 2026-12-07, Claude, Adatvédelmi alapok S3: QA-javítások a #120-hoz (`feat/data-protection-consent-state`)
+- A #120 QA-ja három észrevételt hozott; mindhárom javítva:
+- (1) KÖZEPES: `Sec-GPC: 1` esetén az elemzés és a marketing is tiltott (`CookieConsentState::decision`, `ConsentController::store`), a napló és a süti is ezt rögzíti; tesztek: `ConsentStateTest`, `tests/Feature/ConsentTest.php`.
+- (2) A süti-nyilvántartás szolgáltatót tart (`CookieDefinition::$provider`, `config/privacy.php` `provider`, `null`/`first_party` = első fél); a generált táblázat „Szolgáltató” oszlopot kapott (hu, en); tesztek: `CookieRegistryTest`.
+- (3) A jogrendszer szerinti alapérték (az `defaults()` csak szigorú opt-in) tudatosan az S4-re halasztva: `docs/data-protection.md` S3/S4 sora és a PR „Eltérés a DoD-tól” pontja rögzíti.
+- Kipróbálva: lásd a PR-t (helyi Pint, `ft:i18n:check`, az érintett tesztek). Nincs kipróbálva: teljes PHPStan/phpat helyben.
+
+### 2026-12-07, Claude, Adatvédelmi alapok: a #116 (S2) QA-észrevételeinek javítása (`feat/data-protection-consent-state`)
+- Az orchestrátor QA-ja öt alacsony súlyú észrevételt hozott a #116-ra; a javítás a #120 ágán (S3) készült, mert a #116 már a `main`-ben van, és ugyanaz az ág a #120 ütközését is feloldotta (`origin/main` beolvasva, mindkét oldal bejegyzése megmaradt).
+- Javítva: a JSON-válasz `reviewed` jelzője; az `other` profil hatósági linkje; a határidők és évek `Intl`-formázása; az USA-állami törvénylista kiegészítése (tervezet-jelöléssel, `stateLawVerified`); a `forTenant(int)` szűk használata a Core `AGENTS.md`-ben.
+- Szerződésváltozás: additív; a `PrivacyRegime` záró, alapértékes `stateLawVerified` mezőt kapott.
+- Kipróbálva: lásd a PR-t (helyi Pint, `ft:i18n:check`, `PrivacyRegime*Test`); a teljes CI a GitHubon.
+- Nincs kipróbálva: az új állami törvény-rövidítések (DE, IA, IN, KY, MD, MN, NE, NH, NJ, RI, TN) jogi ellenőrzése; a böngészős megjelenítés.
+
+### 2026-12-07, Claude, Adatvédelmi alapok S3: hozzájárulás szerveroldali állapota és süti-nyilvántartás (`feat/data-protection-consent-state`)
+- Kiindulás: `main` (`08b0d1b`, a #112 után); a [`docs/data-protection.md`](data-protection.md) S3 szelete (D2 háttér). A #116 (S2) tőle független, a lang- és konfigfájlok külön nevűek.
+- Készült: `ConsentState` + `CookieConsentState` (szerver által olvasható döntés), `ConsentDecision`, `CookieRegistry` + `ConfigCookieRegistry` + `CookieDefinition`, `ConsentRecord`, `ConsentLog::history`, `ConsentChoice::$globalPrivacyControl`; `core_consent_logs.gpc` (bővítő, `INSTANT`); a `ConsentController` beállítja a `vendolum_consent` sütit és GPC esetén tiltja a marketinget; a `consent.decision` Inertia-prop; az adatkezelési tájékoztató süti-táblázata generált (`{{cookies.table}}`).
+- Döntések: az `appearance` és `sidebar_state` sütik „feltétlenül szükséges” besorolást kaptak (a felhasználó kérésére megjegyzett felületi állapot; **a besorolást a jogász ellenőrzi**); GPC esetén a marketing és az elemzés is tiltott (a szeletterv szerint; a QA javította); más házirend-verzió újra-megkérdezést jelent; a tájékoztató táblázata a dokumentum saját nyelvén készül (az angol szöveg hiányában magyarul).
+- Szerződésváltozás: additív (a Core `Contracts\Privacy` névtere); a `ConsentLog` új metódust kapott (egyetlen megvalósítása a `DatabaseConsentLog`), a `ConsentChoice` záró, alapértékes paramétert.
+- Kipróbálva (Docker): `modules/Core/tests/Privacy` (új: `ConsentStateTest`, `CookieRegistryTest`, a `ConsentLogTest` bővítve), `tests/Feature/ConsentTest` (11), a jogi dokumentumok tesztjei.
+- Nincs kipróbálva: a teljes PHPStan és phpat helyben (a `CI Gate` futtatja); a felület (a süti-sáv a szerveres döntésből még nem inicializálódik: S4).
+- Következő: S4 (`feat/data-protection-consent-ui`).
 ### 2026-12-07, Claude, R1: image-kiadási folyamat – `v*` címke, GHCR, cosign, SBOM, kiadási jegyzet (`feat/ops-release-pipeline`)
 - Kiindulás: a 7. szakasz hiányszelet-listája (lásd lent); a szelet a terv 10. pontjának „Kiadás” részét és a 26. pont szigorú visszagörgetési korlátját fedi.
 - Készült: `release.json` (`min_upgrade_from`, `requires_maintenance`, `maintenance_reason`); `ops/release/ft-release` (`check`, `build-args`, `previous`, `meta`, `notes`: a kiadás előtti ellenőrzés – verzió nő, a változott modul `CHANGELOG.md` utolsó bejegyzése nem „fejlesztés alatt”, a `release.json` érvényes –, a modulonkénti változás-észlelés, az expand/contract migrációk listája, a kiadási jegyzet és a `release-meta.json`, schema 1); `Dockerfile` `prod` és `web` fokozat: `FT_REQUIRES_MAINTENANCE`, `FT_REVISION`, `FT_SOURCE` build-argumentum, OCI és `io.fountaintrade.requires-maintenance` címkék, `FT_VERSION`/`FT_REVISION` környezeti változó; `.github/workflows/release.yml` (`v*.*.*` címke → címke a `main`-en, a `CI Gate` zöldjének megvárása, `ft-release check`, buildx build és push az `app` (prod), `web` és `backup-tools` image-ekre a GHCR-be SBOM-mal és proveniencia-attesztációval, kulcs nélküli cosign aláírás és ellenőrzés, SBOM-kinyerés, jegyzet és `release-meta.json` a GitHub Release-hez); `docs/release-process.md`; `docs/deploy.md` 4. pont átírva; `docker/ci/run.sh` shellcheck és bats listája az `ops/release`-szel bővítve.

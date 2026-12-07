@@ -11,6 +11,10 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 
 A rendszer magja: bérlő, felhasználó, szerepkör és jogosultság, belépés (kasszán gyors PIN), Entitlements (csomag szerinti modul- és korlát-engedélyezés), audit, értesítés, Money. Minden más modul erre épül (a terv 4. és 25. C pontja).
 
+## Adatvédelmi profil
+
+- A `PrivacyRegimes::forTenant(int)` tetszőleges bérlőre (törölt bérlőre is) feloldja a profilt, bérlői kontextus nélkül: csak platform-szintű és rendszerfeladatnál használd; kérés közben a `forCurrentTenant()` az irányadó.
+
 ## Szerződés-igények
 
 - **Architekt:** a `FeatureCatalog` és (1.3-tól) a `PermissionCatalog` közvetlenül az `App\Modules\ModuleManager` és az `App\Modules\ModuleFeature`/`ModulePermission` osztályokra függ (a `tests/Architecture/ModuleBoundaries.php` jelenlegi phpat-szabályai csak az `App\Http` névteret tiltják a modulokból, az `App\Modules`-t nem). A modulrendszer következő érintésekor érdemes egy szerződés (`Contracts`) mögé tenni, vagy a phpat-szabályokat kiterjeszteni rá.
