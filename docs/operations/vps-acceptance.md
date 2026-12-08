@@ -80,6 +80,7 @@ Jegyzőkönyv: dátum, gép (szolgáltató, méret, disztribúció), az `ft-depl
 | M6 | A | A napló forgatása | `logrotate -d /etc/logrotate.d/fountaintrade` és hetek múlva a naplók mérete | a szabály érvényes; a naplók nem nőnek korlátlanul |
 | M7 | A | Docker-napló | `docker inspect` a `LogConfig`-ra | `json-file`, `max-size` 20 MB, `max-file` 5 |
 | M8 | K | Szívverés kívülről | `FT_MONITOR_PING_URL_FILE` egy külső szívverés-figyelő ping-címére (`0600`); majd `systemctl stop ft-monitor.timer` 10 percre | a szolgáltatás a ping elmaradása miatt riaszt (a belső figyelő erre képtelen); az időzítő visszakapcsolása után a ping folytatódik, `crit` esetén a beállított végződéssel |
+| M9 | A | Hibafigyelés | `ERROR_REPORTING_DSN` beállítása, `docker compose exec app php artisan error-reporting:test`, majd egy kikényszerített 500-as hiba | a GlitchTip/Sentry megjeleníti az eseményt kiadással és környezettel; az eseményben nincs e-mail, IP, jelszó, token, kérés-törzs, bérlő-azonosító (csak kivonat); DSN nélkül nincs kimenő forgalom |
 
 ## L. Terhelés (500 bérlő)
 
