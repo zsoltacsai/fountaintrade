@@ -1,13 +1,34 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+KNOWN_SCENARIOS="warmup baseline peak stress feeds sync combined fairness"
+
 usage() {
-    echo "Usage: loadtest/verdict.sh <results-dir>" >&2
+    echo "Usage: loadtest/verdict.sh <results-dir> [--require \"scenario ...\"]" >&2
     exit 64
 }
 
 dir="${1:-}"
 [ -d "$dir" ] || usage
+shift
+
+required=" "
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --require)
+            shift
+            [ "$#" -gt 0 ] || usage
+            for name in $1; do
+                case " ${KNOWN_SCENARIOS} " in
+                    *" ${name} "*) required="${required}${name} " ;;
+                    *) echo "unknown scenario: ${name} (known: ${KNOWN_SCENARIOS})" >&2; exit 64 ;;
+                esac
+            done
+            ;;
+        *) usage ;;
+    esac
+    shift
+done
 command -v jq >/dev/null 2>&1 || { echo "jq is required" >&2; exit 69; }
 
 pos_p95="${LIMIT_POS_P95_MS:-500}"
@@ -27,6 +48,13 @@ report() {
     if [ "$1" != SKIP ]; then
         evaluated=$((evaluated + 1))
     fi
+}
+
+no_results() {
+    case "$required" in
+        *" $1 "*) report FAIL "$1" "no results, but this scenario was required" ;;
+        *) report SKIP "$1" "no results" ;;
+    esac
 }
 
 row_check() {
@@ -58,20 +86,20 @@ for scenario in baseline peak; do
             report FAIL peak "dropped iterations: ${dropped} (the target rate was not reached)"
         fi
     else
-        report SKIP "$scenario" "no results"
+        no_results "$scenario"
     fi
 done
 
 if [ -f "$dir/feeds.json" ]; then
     row_check feeds feed "$feed_p95" "$other_failed"
 else
-    report SKIP feeds "no results"
+    no_results feeds
 fi
 
 if [ -f "$dir/sync.json" ]; then
     row_check sync sync "$sync_p95" "$other_failed"
 else
-    report SKIP sync "no results"
+    no_results sync
 fi
 
 if [ -f "$dir/combined.json" ]; then
@@ -79,7 +107,7 @@ if [ -f "$dir/combined.json" ]; then
     row_check combined feed "$feed_p95" "$other_failed"
     row_check combined sync "$sync_p95" "$other_failed"
 else
-    report SKIP combined "no results"
+    no_results combined
 fi
 
 if [ -f "$dir/fairness.json" ]; then
@@ -91,7 +119,7 @@ if [ -f "$dir/fairness.json" ]; then
         report FAIL fairness "victim p95 during/before = ${ratio} (limit exceeded or not measured)"
     fi
 else
-    report SKIP fairness "no results"
+    no_results fairness
 fi
 
 if [ "$evaluated" -eq 0 ]; then
