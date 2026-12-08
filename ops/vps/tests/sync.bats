@@ -139,7 +139,7 @@ publish_release() {
     run bootstrap sync 1.1.0 --apply --project-dir "$HOST"
     kill "$holder" 2>/dev/null || true
 
-    [ "$status" -eq 1 ]
+    [ "$status" -eq 4 ]
     [[ $output == *"a deployment is running"* ]]
     [ "$(git -C "$HOST" rev-parse HEAD)" = "$(git -C "$WORK" rev-parse v1.0.0)" ]
 }
@@ -226,4 +226,18 @@ PROBE
     run grep -n "safe.directory" "$VPS_HOME/ft-bootstrap"
     [ "$status" -eq 0 ]
     [[ $output != *"safe.directory='*'"* ]]
+}
+
+@test "--no-restart applies the sync without touching the update agent" {
+    make_hosts
+    publish_release 1.1.0
+    bootstrap install --no-enable --project-dir "$HOST"
+    : >"$STUB_LOG"
+
+    run bootstrap sync 1.1.0 --apply --no-restart --project-dir "$HOST"
+
+    [ "$status" -eq 0 ]
+    [[ $output == *"not restarted"* ]]
+    [ "$(git -C "$HOST" rev-parse HEAD)" = "$(git -C "$WORK" rev-parse v1.1.0)" ]
+    ! grep -q "try-restart" "$STUB_LOG"
 }
