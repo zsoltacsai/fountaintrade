@@ -5,3 +5,4 @@
 - Kipróbálva: a hivatkozott PR-ok és azonosítók létezése és állapota (GitHub); a bats-darabszámok a megfelelő PR-ok helyi futásaiból.
 - **Nincs kipróbálva:** minden VPS-hez kötött pont (lásd `docs/operations/vps-acceptance.md`); a tábla állítása a VPS-en igazolatlan viselkedésről nem szól.
 - Következő: a VPS megérkezésekor (kb. 2026-12-12/13) az átvételi lista végigjátszása és a tábla „Még hátra” oszlopának frissítése.
+- Frissítés (R13–R15): új sorok az aláírt gazdagép-szinkronhoz (#145), a hibafigyeléshez (#146) és az ügyfél-domainek TLS-éhez (#148); a „nincs” lista csak az ügyfél-domainek alkalmazás-oldalát, a lejárat-riasztást és az objektumzárat tartalmazza. A #145, #146, #148 CI-ja a GitHub számlázási hibája miatt nem indult el; ezt a tábla fejléce is rögzíti.
