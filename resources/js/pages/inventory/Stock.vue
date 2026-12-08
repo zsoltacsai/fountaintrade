@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
 import { help as helpRoute } from '@/routes/inventory';
+import { index as lotsIndex } from '@/routes/inventory/lots';
 import { index as stockIndex } from '@/routes/inventory/stock';
 import { store as storeMovement } from '@/routes/inventory/stock/movements';
 
@@ -40,6 +41,7 @@ type StockMovementItem = {
     reason: string;
     reason_label: string;
     note: string | null;
+    lots: { lot_number: string; expires_on: string | null; quantity: string }[];
     created_at: string | null;
 };
 
@@ -76,9 +78,10 @@ const props = defineProps<{
     filters: StockFilters;
     pagination: StockPagination;
     categories: CategoryOption[];
+    expiring_count: number;
 }>();
 
-const { t, formatNumber, formatDateTime } = useI18n();
+const { t, formatNumber, formatDate, formatDateTime } = useI18n();
 
 const page = usePage();
 const locationError = computed(() => page.props.errors?.location ?? '');
@@ -116,6 +119,8 @@ const movementForm = useForm({
     reason: props.reasons[0]?.value ?? 'receipt',
     quantity: '',
     note: '',
+    lot_number: '',
+    expires_on: '',
 });
 
 const changeLocation = (event: Event): void => {
@@ -140,7 +145,13 @@ const submitMovement = (): void => {
     movementForm.post(storeMovement.url(props.location.id), {
         preserveScroll: true,
         onSuccess: () => {
-            movementForm.reset('product_sku', 'quantity', 'note');
+            movementForm.reset(
+                'product_sku',
+                'quantity',
+                'note',
+                'lot_number',
+                'expires_on',
+            );
         },
     });
 };
@@ -198,6 +209,29 @@ const quantityClass = (quantity: string): string =>
                         </option>
                     </select>
                 </div>
+            </div>
+
+            <div
+                v-if="expiring_count > 0"
+                data-test="expiring-notice"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/50 bg-amber-500/10 p-4 text-sm"
+            >
+                <span>{{
+                    t('inventory::inventory.lots.expiring_notice', {
+                        count: expiring_count,
+                    })
+                }}</span>
+                <Button variant="outline" size="sm" as-child>
+                    <Link
+                        :href="
+                            lotsIndex.url({
+                                query: { location: location?.id },
+                            })
+                        "
+                    >
+                        {{ t('inventory::inventory.lots.expiring_link') }}
+                    </Link>
+                </Button>
             </div>
 
             <form
@@ -283,6 +317,35 @@ const quantityClass = (quantity: string): string =>
                         "
                     />
                     <InputError :message="movementForm.errors.note" />
+                </div>
+
+                <div class="grid gap-2">
+                    <Label for="movement-lot">{{
+                        t('inventory::inventory.stock.form.lot_number')
+                    }}</Label>
+                    <Input
+                        id="movement-lot"
+                        v-model="movementForm.lot_number"
+                        maxlength="64"
+                    />
+                    <p class="text-xs text-muted-foreground">
+                        {{
+                            t('inventory::inventory.stock.form.lot_number_help')
+                        }}
+                    </p>
+                    <InputError :message="movementForm.errors.lot_number" />
+                </div>
+
+                <div class="grid gap-2">
+                    <Label for="movement-expires">{{
+                        t('inventory::inventory.stock.form.expires_on')
+                    }}</Label>
+                    <Input
+                        id="movement-expires"
+                        v-model="movementForm.expires_on"
+                        type="date"
+                    />
+                    <InputError :message="movementForm.errors.expires_on" />
                 </div>
 
                 <div class="flex items-end justify-end sm:col-span-2">
@@ -577,6 +640,17 @@ const quantityClass = (quantity: string): string =>
                                 <td class="p-3">{{ movement.reason_label }}</td>
                                 <td class="p-3 text-muted-foreground">
                                     {{ movement.note ?? '' }}
+                                    <div
+                                        v-for="lot in movement.lots"
+                                        :key="lot.lot_number"
+                                        class="font-mono text-xs"
+                                    >
+                                        {{ lot.lot_number }}
+                                        <template v-if="lot.expires_on">
+                                            ({{ formatDate(lot.expires_on) }})
+                                        </template>
+                                        {{ formatQuantity(lot.quantity) }}
+                                    </div>
                                 </td>
                             </tr>
                             <tr v-if="movements.length === 0">

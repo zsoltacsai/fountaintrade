@@ -10,10 +10,14 @@ use FountainTrade\Catalog\Contracts\ProductCategoryCatalog;
 use FountainTrade\Catalog\Contracts\ProductCategoryData;
 use FountainTrade\Catalog\Contracts\ProductIdLookup;
 use FountainTrade\Inventory\Contracts\InactiveLocation;
+use FountainTrade\Inventory\Contracts\InsufficientLotStock;
 use FountainTrade\Inventory\Contracts\InsufficientStock;
+use FountainTrade\Inventory\Contracts\InvalidStockLot;
 use FountainTrade\Inventory\Contracts\InvalidStockMovement;
 use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
 use FountainTrade\Inventory\Contracts\StockLedger;
+use FountainTrade\Inventory\Contracts\StockLotQuantity;
+use FountainTrade\Inventory\Contracts\StockLots;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
@@ -37,9 +41,12 @@ final readonly class StockController
         private ProductCatalog $products,
         private ProductIdLookup $productIds,
         private ProductCategoryCatalog $categories,
+        private StockLots $lots,
     ) {}
 
     private const int PAGE_SIZE = 50;
+
+    private const int EXPIRY_WARNING_DAYS = 30;
 
     private const array STATUSES = ['all', 'in_stock', 'low', 'zero'];
 
@@ -68,7 +75,7 @@ final readonly class StockController
             $page = $this->levelQuery($location, $filters)->orderBy('product_id')->paginate(self::PAGE_SIZE)->withQueryString();
             $stockLevels = collect($page->items());
             $pagination = ['page' => $page->currentPage(), 'per_page' => $page->perPage(), 'total' => $page->total(), 'last_page' => $page->lastPage()];
-            $recent = StockMovement::query()->where('location_id', $location->id)->orderByDesc('id')->limit(20)->get();
+            $recent = StockMovement::query()->where('location_id', $location->id)->with('allocations.lot')->orderByDesc('id')->limit(20)->get();
             $resolved = $this->products->findMany(array_values(array_unique([...$stockLevels->pluck('product_id')->all(), ...$recent->pluck('product_id')->all()])));
 
             foreach ($stockLevels as $level) {
@@ -95,6 +102,7 @@ final readonly class StockController
                     'reason' => $movement->reason->value,
                     'reason_label' => $movement->reason->label(),
                     'note' => $movement->note,
+                    'lots' => self::lotPayload($movement->toData()->lots),
                     'created_at' => $movement->created_at?->toIso8601String(),
                 ];
             }
@@ -114,6 +122,7 @@ final readonly class StockController
             'movements' => $movements,
             'filters' => $filters,
             'pagination' => $pagination,
+            'expiring_count' => $location instanceof Location ? count($this->lots->expiring(now()->addDays(self::EXPIRY_WARNING_DAYS)->toDateString(), $location->id)) : 0,
             'categories' => array_map(static fn (ProductCategoryData $category): array => ['id' => $category->id, 'name' => $category->name], $this->categories->all()),
         ];
 
@@ -177,7 +186,7 @@ final readonly class StockController
     {
         Gate::authorize('inventory.stock.manage');
 
-        /** @var array{product_sku: string, reason: string, quantity: string, note?: string|null} $validated */
+        /** @var array{product_sku: string, reason: string, quantity: string, note?: string|null, lot_number?: string|null, expires_on?: string|null} $validated */
         $validated = $request->validated();
 
         if (! $location->active) {
@@ -195,15 +204,19 @@ final readonly class StockController
         }
 
         $reason = StockMovementReason::from($validated['reason']);
+        $quantity = self::signedQuantity($reason, $validated['quantity']);
+        $lotNumber = $validated['lot_number'] ?? null;
+        $lots = $lotNumber === null ? [] : [new StockLotQuantity($lotNumber, $validated['expires_on'] ?? null, ltrim($quantity, '+-'))];
 
         try {
             $movement = $this->ledger->record(new StockMovementInput(
                 locationId: $location->id,
                 productId: $product->id,
-                quantity: self::signedQuantity($reason, $validated['quantity']),
+                quantity: $quantity,
                 reason: $reason,
                 note: $validated['note'] ?? null,
                 actorId: self::actorId($request),
+                lots: $lots,
             ));
         } catch (ProductNotInCatalog) {
             throw ValidationException::withMessages([
@@ -216,6 +229,10 @@ final readonly class StockController
         } catch (StockQuantityOverflow) {
             throw ValidationException::withMessages([
                 'quantity' => __('inventory::inventory.stock.errors.out_of_range'),
+            ]);
+        } catch (InvalidStockLot|InsufficientLotStock) {
+            throw ValidationException::withMessages([
+                'lot_number' => __('inventory::inventory.stock.errors.lot_rejected'),
             ]);
         } catch (InvalidStockMovement|InsufficientStock) {
             throw ValidationException::withMessages([
@@ -231,6 +248,7 @@ final readonly class StockController
                 'quantity' => $movement->quantity,
                 'reason' => $movement->reason->value,
                 'note' => $movement->note,
+                'lots' => self::lotPayload($movement->lots),
                 'occurred_at' => $movement->occurredAt->toIso8601String(),
             ]], 201);
         }
@@ -238,6 +256,18 @@ final readonly class StockController
         Inertia::flash('toast', ['type' => 'success', 'message' => __('inventory::inventory.stock.recorded', ['name' => $product->name])]);
 
         return redirect()->route('inventory.stock.index', ['location' => $location->id]);
+    }
+
+    /**
+     * @param  list<StockLotQuantity>  $lots
+     * @return list<array{lot_number: string, expires_on: string|null, quantity: string}>
+     */
+    private static function lotPayload(array $lots): array
+    {
+        return array_map(
+            static fn (StockLotQuantity $lot): array => ['lot_number' => $lot->lotNumber, 'expires_on' => $lot->expiresOn, 'quantity' => $lot->quantity],
+            $lots,
+        );
     }
 
     private static function signedQuantity(StockMovementReason $reason, string $quantity): string

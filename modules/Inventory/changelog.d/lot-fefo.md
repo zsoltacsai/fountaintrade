@@ -1,0 +1,1 @@
+- Tétel (LOT) és szavatossági idő: tételes bevételezés és kiadás, FEFO szerinti fogyás (lejárt tételből nem adunk ki), tételek az átvezetésben, lejárat szerinti tétellista és figyelmeztetés; additív `StockLots` szerződés.
