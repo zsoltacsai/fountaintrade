@@ -1,0 +1,1 @@
+- Adatvédelmi alapok S7 (7a., D4): `Privacy\SupplierPersonalDataSource` és `SupplierPersonalDataEraser` (beszállító export és anonimizálás; a bevételezések maradnak).
