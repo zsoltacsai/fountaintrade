@@ -6,6 +6,7 @@ namespace FountainTrade\Inventory\Providers;
 
 use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
+use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Inventory\Contracts\LowStockMonitor;
 use FountainTrade\Inventory\Contracts\StockLedger;
@@ -26,6 +27,7 @@ use FountainTrade\Inventory\Services\EloquentLowStockMonitor;
 use FountainTrade\Inventory\Services\EloquentStockLedger;
 use FountainTrade\Inventory\Services\EloquentStockTakes;
 use FountainTrade\Inventory\Services\EloquentStockTransfers;
+use FountainTrade\Inventory\Services\InventoryDataPurger;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -40,6 +42,8 @@ final class InventoryServiceProvider extends ServiceProvider
         $this->app->scoped(StockTakes::class, EloquentStockTakes::class);
         $this->app->scoped(StockImportTarget::class);
         $this->app->tag([StockImportTarget::class], ImportTarget::TAG);
+        $this->app->singleton(InventoryDataPurger::class);
+        $this->app->tag([InventoryDataPurger::class], TenantDataPurger::TAG);
         $this->app->tag([StockReferenceGuard::class], ImportRevertGuard::TAG);
     }
 

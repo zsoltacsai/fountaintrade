@@ -14,7 +14,7 @@ A készlet és a telephelyek kezelése: telephelyek, készletszintek, készletmo
 ## Szerződés-igények
 
 - Nincs nyitott igény: a terméknevek feloldása a `ProductCatalog::findMany` szerződéssel megy (lapozott olvasási szerződés a termékkereséshez: `ProductCatalog::search`).
-- **Architekt:** bérlő-purge esetén a készlet- és mozgássorok törlési sorrendje (lásd „Nyitott feladatok”); az átvezetéshez és a leltárhoz a Core-ban nincs más teendő, de a Catalog termék-életciklusára kell egy jelzés (esemény), ha a törölt termék készletét is kezelni kell.
+- Nincs további nyitott igény: a bérlő-purge törlési sorrendjét az `InventoryDataPurger` adja (`TenantDataPurger` címke), az archivált termékről a `ProductData::archived` szerződés mező tájékoztat.
 
 ## Részletek és napló
 

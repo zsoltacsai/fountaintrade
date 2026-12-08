@@ -34,6 +34,7 @@ return [
         'unknown_category' => 'The category does not exist. Create it first or fix the name.',
         'unknown_brand' => 'The brand does not exist. Create it first or fix the name.',
         'limit_exceeded' => 'The product limit of the current plan would be exceeded.',
+        'product_archived' => 'The product is archived. Restore it before importing it again.',
         'invalid_barcode' => 'The barcode must contain digits only (4 to 32 digits).',
         'duplicate_barcode' => 'The barcode already belongs to another product.',
         'duplicate_barcode_in_file' => 'The same barcode appears earlier in the file on a different product.',

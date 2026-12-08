@@ -8,6 +8,7 @@ use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
@@ -17,12 +18,14 @@ use Illuminate\Support\Carbon;
  * @property-read int $products_count
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
  * @property-read HasMany<Product, $this> $products
  */
 #[Fillable(['name'])]
 final class ProductBrand extends Model
 {
     use BelongsToTenant;
+    use SoftDeletes;
 
     protected $table = 'catalog_brands';
 

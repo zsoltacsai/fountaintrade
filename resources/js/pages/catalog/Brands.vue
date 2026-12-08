@@ -13,11 +13,13 @@ type BrandItem = {
     id: number;
     name: string;
     products_count: number;
+    archived: boolean;
 };
 
 const props = defineProps<{
     brands: BrandItem[];
     canManage: boolean;
+    archived: boolean;
 }>();
 
 const { t } = useI18n();
@@ -59,7 +61,7 @@ const submitEdit = (): void => {
 const removeBrand = (brand: BrandItem): void => {
     if (
         !window.confirm(
-            t('catalog::products.brands.delete_confirm', {
+            t('catalog::products.brands.archive_confirm', {
                 name: brand.name,
             }),
         )
@@ -70,6 +72,14 @@ const removeBrand = (brand: BrandItem): void => {
     router.delete(`/app/catalog/brands/${brand.id}`, {
         preserveScroll: true,
     });
+};
+
+const restoreBrand = (item: BrandItem): void => {
+    router.post(
+        `/app/catalog/brands/${item.id}/restore`,
+        {},
+        { preserveScroll: true },
+    );
 };
 </script>
 
@@ -130,6 +140,23 @@ const removeBrand = (brand: BrandItem): void => {
             </div>
         </form>
 
+        <div class="flex justify-end">
+            <Link
+                :href="
+                    archived
+                        ? '/app/catalog/brands'
+                        : '/app/catalog/brands?archived=1'
+                "
+                class="text-sm text-primary underline"
+            >
+                {{
+                    archived
+                        ? t('catalog::products.brands.show_active')
+                        : t('catalog::products.brands.show_archived')
+                }}
+            </Link>
+        </div>
+
         <div class="overflow-x-auto rounded-lg border border-border">
             <table class="w-full border-collapse text-sm">
                 <thead class="bg-muted/40 text-left text-muted-foreground">
@@ -167,27 +194,44 @@ const removeBrand = (brand: BrandItem): void => {
                         <td v-if="canManage" class="p-3 text-right">
                             <div class="flex justify-end gap-2">
                                 <Button
+                                    v-if="brand.archived"
                                     type="button"
                                     variant="outline"
                                     size="sm"
-                                    @click="startEdit(brand)"
-                                >
-                                    {{
-                                        t('catalog::products.brands.form.edit')
-                                    }}
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="destructive"
-                                    size="sm"
-                                    @click="removeBrand(brand)"
+                                    @click="restoreBrand(brand)"
                                 >
                                     {{
                                         t(
-                                            'catalog::products.brands.form.delete',
+                                            'catalog::products.brands.form.restore',
                                         )
                                     }}
                                 </Button>
+                                <template v-else>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="startEdit(brand)"
+                                    >
+                                        {{
+                                            t(
+                                                'catalog::products.brands.form.edit',
+                                            )
+                                        }}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="destructive"
+                                        size="sm"
+                                        @click="removeBrand(brand)"
+                                    >
+                                        {{
+                                            t(
+                                                'catalog::products.brands.form.archive',
+                                            )
+                                        }}
+                                    </Button>
+                                </template>
                             </div>
                         </td>
                     </tr>
