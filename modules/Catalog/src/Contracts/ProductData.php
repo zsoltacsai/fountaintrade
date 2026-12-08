@@ -32,6 +32,7 @@ final readonly class ProductData
         public ?VatTreatment $vatTreatment = null,
         public ?int $brandId = null,
         public bool $archived = false,
+        public bool $hasImage = false,
     ) {}
 
     /**

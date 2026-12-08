@@ -6,6 +6,7 @@ namespace FountainTrade\Pos\Returns;
 
 use Brick\Math\BigRational;
 use FountainTrade\Cash\Contracts\CashBook;
+use FountainTrade\Cash\Contracts\CashOperationRejected;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Money\RoundingRule;
 use FountainTrade\Core\Contracts\Vat\VatCalculator;
@@ -21,6 +22,8 @@ use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Models\SaleLine;
 use FountainTrade\Pos\Models\SaleReturn;
 use FountainTrade\Pos\Models\SaleReturnLine;
+use FountainTrade\Pos\Offline\OfflineFlag;
+use FountainTrade\Pos\Offline\OfflineReturnInput;
 use FountainTrade\Pos\Receipts\ReceiptNumberSequence;
 use FountainTrade\Pos\Sales\CashRounding;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +47,7 @@ final readonly class ProcessReturn
         ?PaymentMethod $refundMethod,
         ?string $reason,
         ?int $actorId,
+        ?OfflineReturnInput $offline = null,
     ): SaleReturnData {
         if ($lines === []) {
             throw InvalidSaleReturn::emptyLines();
@@ -56,6 +60,7 @@ final readonly class ProcessReturn
             refundMethod: $refundMethod,
             reason: $reason,
             actorId: $actorId,
+            offline: $offline,
         );
     }
 
@@ -64,6 +69,7 @@ final readonly class ProcessReturn
         ?PaymentMethod $refundMethod,
         ?string $reason,
         ?int $actorId,
+        ?OfflineReturnInput $offline = null,
     ): SaleReturnData {
         return $this->execute(
             saleId: $saleId,
@@ -72,6 +78,7 @@ final readonly class ProcessReturn
             refundMethod: $refundMethod,
             reason: $reason,
             actorId: $actorId,
+            offline: $offline,
         );
     }
 
@@ -85,6 +92,7 @@ final readonly class ProcessReturn
         ?PaymentMethod $refundMethod,
         ?string $reason,
         ?int $actorId,
+        ?OfflineReturnInput $offline,
     ): SaleReturnData {
         $connection = DB::connection();
 
@@ -96,6 +104,7 @@ final readonly class ProcessReturn
             $refundMethod,
             $reason,
             $actorId,
+            $offline,
         ): SaleReturn {
             $sale = Sale::query()->whereKey($saleId)->lockForUpdate()->first();
 
@@ -187,7 +196,7 @@ final readonly class ProcessReturn
                 'sale_id' => $sale->id,
                 'location_id' => $sale->location_id,
                 'type' => $type,
-                'receipt_number' => $this->receiptNumbers->next(),
+                'receipt_number' => $offline->receiptNumber ?? $this->receiptNumbers->next(),
                 'refund_method' => $resolvedMethod,
                 'currency_code' => $currency,
                 'net_total' => $netTotal->minorAmount(),
@@ -196,7 +205,12 @@ final readonly class ProcessReturn
                 'rounding_total' => $roundingMinor,
                 'reason' => $reason,
                 'actor_id' => $actorId,
-                'returned_at' => now(),
+                'returned_at' => $offline->returnedAt ?? now(),
+                'client_uuid' => $offline?->clientUuid,
+                'device_id' => $offline?->deviceId,
+                'device_sequence' => $offline?->deviceSequence,
+                'device_completed_at' => $offline?->deviceCompletedAt,
+                'offline_flags' => $offline === null ? null : array_map(static fn (OfflineFlag $flag): string => $flag->value, $offline->flags),
             ]);
 
             foreach ($preparedLines as $line) {
@@ -235,12 +249,24 @@ final readonly class ProcessReturn
             $refundPayable = Money::ofMinor($grossTotal->minorAmount() + $roundingMinor, $currency);
 
             if ($resolvedMethod === PaymentMethod::Cash && $refundPayable->isPositive()) {
-                $this->cash->recordRefund(
-                    locationId: $sale->location_id,
-                    amount: $refundPayable->majorAmount(),
-                    reference: 'return:#'.$saleReturn->id,
-                    actorId: $actorId,
-                );
+                $recorded = null;
+
+                try {
+                    $recorded = $this->cash->recordRefund(
+                        locationId: $sale->location_id,
+                        amount: $refundPayable->majorAmount(),
+                        reference: 'return:#'.$saleReturn->id,
+                        actorId: $actorId,
+                    );
+                } catch (CashOperationRejected $rejected) {
+                    if ($offline === null) {
+                        throw $rejected;
+                    }
+                }
+
+                if ($recorded === null && $offline !== null) {
+                    $saleReturn->update(['offline_flags' => [...($saleReturn->offline_flags ?? []), OfflineFlag::CashNotRecorded->value]]);
+                }
             }
 
             $connection->afterCommit(static fn () => event(new SaleReturned(

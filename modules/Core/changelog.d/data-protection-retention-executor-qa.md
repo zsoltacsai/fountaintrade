@@ -1,0 +1,1 @@
+- Adatvédelmi alapok QA: a lejárt rekordok anonimizálása és a végleges eltávolítás csak ellenőrzött számviteli idejű jogrendre fut (`core_retention.allow_unverified_accounting_retention` felülírja); feltételes emlékeztető-jelölés; a végleges eltávolítás export-könyvtár törlésének hibája nem dob.

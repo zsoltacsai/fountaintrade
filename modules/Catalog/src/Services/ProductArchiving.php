@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class ProductArchiving
 {
+    public function __construct(private ProductQuota $quota) {}
+
     public function archive(Product $product, ?int $actorId): void
     {
         $connection = DB::connection();
@@ -38,9 +40,10 @@ final readonly class ProductArchiving
     {
         $connection = DB::connection();
 
-        $connection->transaction(static function () use ($connection, $product, $actorId): void {
+        $connection->transaction(function () use ($connection, $product, $actorId): void {
             $locked = Product::query()->onlyTrashed()->whereKey($product->getKey())->lockForUpdate()->firstOrFail();
 
+            $this->quota->assertRoomForOne('product');
             $locked->restore();
 
             $event = new ProductRestored(

@@ -330,6 +330,7 @@
     "admin.tenant.tax_number": "Tax number",
     "admin.tenant.contact_email": "Contact e-mail",
     "admin.tenant.phone": "Phone",
+    "admin.tenant.deletion_scheduled": "Deletion requested by the owner: the personal data is erased on :date.",
     "admin.plans.title": "Plans and add-ons",
     "admin.plans.description": "The catalogue of plans, limits and add-ons.",
     "admin.plans.slug": "Slug",
@@ -548,5 +549,9 @@
     "settings.privacy.source.banner": "Cookie banner",
     "settings.privacy.source.settings": "Settings",
     "settings.privacy.status.undecided_opt_out": "You have not decided yet: under the rule that applies to your region, analytics and marketing are allowed by default until you switch them off.",
+    "settings.privacy.export.title": "Download your data",
+    "settings.privacy.export.description": "Your account details, workspace memberships and consent decisions in one JSON file. The download is recorded in the data processing log.",
+    "settings.privacy.export.button": "Download my data (JSON)",
+    "settings.privacy.delete_blocked": "You are the only owner of one or more workspaces. Make another member an owner or have the workspace deleted first, then you can delete your account.",
     "welcome.cookies.gpc": "Your browser sends a Global Privacy Control signal, so the analytics and marketing categories are switched off and cannot be changed."
 }

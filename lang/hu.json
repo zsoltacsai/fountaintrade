@@ -330,6 +330,7 @@
     "admin.tenant.tax_number": "Adószám",
     "admin.tenant.contact_email": "Kapcsolattartó e-mail",
     "admin.tenant.phone": "Telefon",
+    "admin.tenant.deletion_scheduled": "A tulajdonos törlést kért: a személyes adatok törlése ekkor történik: :date.",
     "admin.plans.title": "Csomagok és kiegészítők",
     "admin.plans.description": "A katalógusban szereplő csomagok, korlátok és kiegészítők.",
     "admin.plans.slug": "Azonosító",
@@ -548,5 +549,9 @@
     "settings.privacy.source.banner": "Süti-sáv",
     "settings.privacy.source.settings": "Beállítások",
     "settings.privacy.status.undecided_opt_out": "Még nem döntöttél: a területedre vonatkozó szabály szerint az elemzés és a marketing alapból engedett, amíg le nem tiltod őket.",
+    "settings.privacy.export.title": "Saját adataid letöltése",
+    "settings.privacy.export.description": "A fiókod adatai, a munkaterület-tagságaid és a hozzájárulási döntéseid egy JSON fájlban. A letöltés bekerül az adatkezelési nyilvántartásba.",
+    "settings.privacy.export.button": "Adataim letöltése (JSON)",
+    "settings.privacy.delete_blocked": "Egy vagy több munkaterületnek te vagy az egyetlen tulajdonosa. Előbb jelölj ki egy másik tulajdonost, vagy töröltesd a munkaterületet, utána törölheted a fiókodat.",
     "welcome.cookies.gpc": "A böngésződ Global Privacy Control jelzést küld, ezért az elemzési és a marketing kategória ki van kapcsolva, és nem módosítható."
 }

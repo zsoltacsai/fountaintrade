@@ -1,0 +1,1 @@
+- Adatvédelmi alapok S8: `Privacy\InvoicingTenantData` (a munkaterület törlésekor a számlázói és NAV titkos beállítások, az API tokenek, hozzáférések és a hívásnapló törlődnek; a számlák maradnak); a szolgáltató címkézi a Core `TenantDataEraser` szerződéshez.

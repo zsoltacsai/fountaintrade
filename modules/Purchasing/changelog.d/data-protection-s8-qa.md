@@ -1,0 +1,1 @@
+- Adatvédelmi alapok S8 QA: a munkaterület törlésekor a beszállítók anonimizálása csak a módosult sort számolja.

@@ -32,6 +32,9 @@ return [
             'audit' => [
                 'view' => 'A tevékenységnapló megtekintése',
             ],
+            'privacy' => [
+                'manage' => 'Az érintetti kérelmek, valamint a munkaterület adatainak exportja és törlése',
+            ],
             'settings' => [
                 'view' => 'A munkaterület beállításainak megtekintése',
                 'manage' => 'A munkaterület beállításainak módosítása',
@@ -63,6 +66,9 @@ return [
             ],
             'settings' => [
                 'manage' => 'A kassza beállításainak módosítása',
+            ],
+            'devices' => [
+                'manage' => 'Offline eszközök párosítása és szinkron-ütközések kezelése',
             ],
         ],
         'cash' => [

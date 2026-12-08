@@ -1,0 +1,1 @@
+- Adatvédelmi alapok S8 QA: a munkaterület törlésekor a vevők anonimizálása csak a módosult sort számolja.

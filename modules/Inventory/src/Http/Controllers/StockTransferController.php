@@ -7,7 +7,9 @@ namespace FountainTrade\Inventory\Http\Controllers;
 use App\Models\User;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Inventory\Contracts\InactiveLocation;
+use FountainTrade\Inventory\Contracts\InsufficientLotStock;
 use FountainTrade\Inventory\Contracts\InsufficientStock;
+use FountainTrade\Inventory\Contracts\InvalidStockLot;
 use FountainTrade\Inventory\Contracts\InvalidStockMovement;
 use FountainTrade\Inventory\Contracts\InvalidStockTransfer;
 use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
@@ -106,6 +108,8 @@ final readonly class StockTransferController
             throw ValidationException::withMessages(['to_location_id' => __('inventory::inventory.stock.errors.inactive_location')]);
         } catch (StockQuantityOverflow) {
             throw ValidationException::withMessages(['lines' => __('inventory::inventory.stock.errors.out_of_range')]);
+        } catch (InvalidStockLot|InsufficientLotStock) {
+            throw ValidationException::withMessages(['lines' => __('inventory::inventory.transfers.errors.lot')]);
         } catch (InvalidStockMovement|InsufficientStock) {
             throw ValidationException::withMessages(['lines' => __('inventory::inventory.transfers.errors.insufficient')]);
         }
