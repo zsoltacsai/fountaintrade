@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Inventory\Tests\Stock;
 
+use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurge;
 use FountainTrade\Inventory\Contracts\InsufficientLotStock;
@@ -40,11 +41,13 @@ final class StockLotTest extends TestCase
 
     private int $tenantId;
 
+    private User $manager;
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        [$this->tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        [$this->tenantId, $this->manager] = $this->tenantWithMember(SystemRole::Manager);
         $this->locationId = $this->createLocation($this->tenantId)->id;
         [$this->productId] = $this->createProduct($this->tenantId);
         $this->actAsTenant($this->tenantId);
@@ -158,6 +161,59 @@ final class StockLotTest extends TestCase
         $this->assertSame('7.000', $this->ledger->level($destination, $this->productId)?->quantity);
     }
 
+    public function test_a_transfer_rejects_a_destination_lot_with_another_expiry_instead_of_failing_with_a_server_error(): void
+    {
+        $destination = $this->createLocation($this->tenantId, ['code' => 'B', 'name' => 'Second'])->id;
+        $this->receive('5', 'X', $this->day(5));
+        $this->receiveAt($destination, '2', 'X', $this->day(9));
+
+        $this->actingAs($this->manager)->postJson(route('inventory.transfers.store'), [
+            'from_location_id' => $this->locationId,
+            'to_location_id' => $destination,
+            'lines' => [['product_sku' => 'SKU-1', 'quantity' => '3']],
+        ])->assertUnprocessable()->assertJsonValidationErrors('lines');
+
+        $this->assertSame('5.000', $this->ledger->level($this->locationId, $this->productId)?->quantity);
+        $this->assertSame('2.000', $this->ledger->level($destination, $this->productId)?->quantity);
+        $this->assertSame(0, DB::table('inventory_stock_transfers')->count());
+    }
+
+    public function test_a_transfer_merges_a_lot_without_expiry_into_the_destination_lot_and_keeps_its_expiry(): void
+    {
+        $destination = $this->createLocation($this->tenantId, ['code' => 'B', 'name' => 'Second'])->id;
+        $this->receive('4', 'N-1');
+        $this->receiveAt($destination, '1', 'N-1', $this->day(8));
+        $this->receive('3', 'N-2', $this->day(6));
+        $this->receiveAt($destination, '1', 'N-2');
+
+        $this->app->make(StockTransfers::class)->transfer(new StockTransferInput($this->locationId, $destination, [new StockTransferLineInput($this->productId, '7')]));
+
+        $merged = array_column(array_map(static fn ($lot): array => [$lot->lotNumber, $lot->quantity.'|'.$lot->expiresOn], $this->lots->forProduct($destination, $this->productId)), 1, 0);
+        ksort($merged);
+        $this->assertSame(['N-1' => '5.000|'.$this->day(8), 'N-2' => '4.000|'.$this->day(6)], $merged);
+    }
+
+    public function test_explicit_and_fefo_allocations_of_one_lot_are_merged_into_a_single_entry(): void
+    {
+        $this->receive('10', 'L-1', $this->day(5));
+        $this->receive('10', 'L-2', $this->day(9));
+
+        $movement = $this->ledger->record(new StockMovementInput($this->locationId, $this->productId, '-6', StockMovementReason::Issue, lots: [new StockLotQuantity('L-1', null, '2'), new StockLotQuantity('L-1', null, '1')]));
+
+        $this->assertCount(1, $movement->lots);
+        $this->assertSame(['L-1' => '-6.000'], $this->byLot($movement->lots));
+        $this->assertSame(1, DB::table('inventory_stock_movement_lots')->where('movement_id', $movement->id)->count());
+        $this->assertSame(['L-1' => '-6.000'], $this->byLot($this->ledger->history($this->locationId, $this->productId, 1)[0]->lots));
+    }
+
+    public function test_a_malformed_lot_quantity_is_an_invalid_lot_not_a_generic_movement_error(): void
+    {
+        $this->assertRejected(fn () => $this->ledger->record(new StockMovementInput($this->locationId, $this->productId, '1', StockMovementReason::Receipt, lots: [new StockLotQuantity('L-1', null, 'abc')])), InvalidStockLot::class);
+
+        $this->receive('5', 'L-1');
+        $this->assertRejected(fn () => $this->ledger->record(new StockMovementInput($this->locationId, $this->productId, '-2', StockMovementReason::Issue, lots: [new StockLotQuantity('L-1', null, '1,5x')])), InvalidStockLot::class);
+    }
+
     public function test_the_expiring_contract_lists_lots_by_expiry_for_the_tenant_only(): void
     {
         [$otherTenantId] = $this->tenantWithMember(SystemRole::Manager);
@@ -259,6 +315,11 @@ final class StockLotTest extends TestCase
     private function receive(string $quantity, string $lot, ?string $expiresOn = null): StockMovementData
     {
         return $this->ledger->record(new StockMovementInput($this->locationId, $this->productId, $quantity, StockMovementReason::Receipt, lots: [new StockLotQuantity($lot, $expiresOn, $quantity)]));
+    }
+
+    private function receiveAt(int $locationId, string $quantity, string $lot, ?string $expiresOn = null): StockMovementData
+    {
+        return $this->ledger->record(new StockMovementInput($locationId, $this->productId, $quantity, StockMovementReason::Receipt, lots: [new StockLotQuantity($lot, $expiresOn, $quantity)]));
     }
 
     private function issue(string $quantity): StockMovementData
