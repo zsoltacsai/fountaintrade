@@ -12,7 +12,9 @@ final readonly class InventoryDataPurger implements TenantDataPurger
     private const int CHUNK = 1000;
 
     private const array TABLES = [
+        'inventory_stock_movement_lots',
         'inventory_stock_movements',
+        'inventory_stock_lots',
         'inventory_stock_levels',
         'inventory_stock_thresholds',
         'inventory_stock_transfer_lines',

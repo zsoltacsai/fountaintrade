@@ -34,6 +34,7 @@ final readonly class ProductData
         public ?int $brandId = null,
         public bool $archived = false,
         public ?CarbonImmutable $updatedAt = null,
+        public bool $hasImage = false,
     ) {}
 
     /**

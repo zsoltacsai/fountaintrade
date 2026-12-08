@@ -28,6 +28,25 @@ final class ProductLookups
         return $this->resolve(ProductBrand::class, 'brand', 'catalog.brand.created', 'catalog_brand', $name, $create, $actorId, $importRunId);
     }
 
+    public function categoryArchived(string $name): bool
+    {
+        return $this->archived(ProductCategory::class, $name);
+    }
+
+    public function brandArchived(string $name): bool
+    {
+        return $this->archived(ProductBrand::class, $name);
+    }
+
+    /**
+     * @param  class-string<ProductCategory|ProductBrand>  $model
+     */
+    private function archived(string $model, string $name): bool
+    {
+        return $model::query()->onlyTrashed()->where('name', $name)->exists()
+            && ! $model::query()->where('name', $name)->exists();
+    }
+
     /**
      * @param  class-string<ProductCategory|ProductBrand>  $model
      */

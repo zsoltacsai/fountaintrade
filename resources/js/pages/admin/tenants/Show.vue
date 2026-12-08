@@ -13,6 +13,7 @@ type TenantDetail = {
     plan: string | null;
     plan_name: string | null;
     created_at: string | null;
+    deletion_scheduled_for: string | null;
     profile: {
         company_name: string | null;
         tax_number: string | null;
@@ -35,7 +36,7 @@ const props = defineProps<{
     };
 }>();
 
-const { t } = useI18n();
+const { t, formatDate } = useI18n();
 
 const statusLabels: Record<string, string> = {
     active: t('admin.status.active'),
@@ -105,6 +106,17 @@ function resetModules(): void {
                 {{ t('admin.tenants.back') }}
             </Link>
         </div>
+
+        <p
+            v-if="tenant.deletion_scheduled_for"
+            class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
+        >
+            {{
+                t('admin.tenant.deletion_scheduled', {
+                    date: formatDate(tenant.deletion_scheduled_for),
+                })
+            }}
+        </p>
 
         <div class="grid gap-4 lg:grid-cols-2">
             <section class="rounded-xl border p-4">

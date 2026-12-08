@@ -14,6 +14,7 @@ use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessKind;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
+use FountainTrade\Core\Contracts\Privacy\TenantLifecycle;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Tenancy\TenantStatus;
 use FountainTrade\Core\Contracts\Tenancy\TenantSummary;
@@ -31,6 +32,7 @@ final readonly class TenantController
         private Entitlements $entitlements,
         private PlanRepository $plans,
         private PersonalDataAccessLog $accessLog,
+        private TenantLifecycle $lifecycle,
     ) {}
 
     public function index(Request $request): Response
@@ -72,6 +74,7 @@ final readonly class TenantController
         return Inertia::render('admin/tenants/Show', [
             'tenant' => [
                 ...self::summary($detail->summary),
+                'deletion_scheduled_for' => $this->lifecycle->pendingDeletion($detail->summary->id)?->scheduledFor?->toIso8601String(),
                 'settings' => $detail->settings,
                 'profile' => [
                     'company_name' => $detail->companyName,

@@ -5,6 +5,7 @@ import { formatRemaining } from './clock';
 import DocumentsPanel from './DocumentsPanel.vue';
 import { locale, t } from './i18n';
 import PairScreen from './PairScreen.vue';
+import RepairForm from './RepairForm.vue';
 import ReceiptView from './ReceiptView.vue';
 import SaleScreen from './SaleScreen.vue';
 import { useTerminal } from './terminal';
@@ -202,19 +203,35 @@ const networkLabel = computed(() =>
                 >
                     {{ t('pos::terminal.display.tablet_failed') }}
                 </p>
-                <p
-                    v-if="state.failure === 'unauthorized'"
-                    class="no-print bg-red-100 px-4 py-2 text-sm text-red-900 print:hidden"
-                    role="alert"
-                >
-                    {{ t('pos::terminal.failure.unauthorized') }}
-                </p>
+                <template v-if="state.failure === 'unauthorized'">
+                    <p
+                        class="no-print bg-red-100 px-4 py-2 text-sm text-red-900 print:hidden"
+                        role="alert"
+                    >
+                        {{ t('pos::terminal.failure.unauthorized') }}
+                    </p>
+                    <RepairForm />
+                </template>
                 <p
                     v-else-if="state.failure === 'disabled'"
                     class="no-print bg-red-100 px-4 py-2 text-sm text-red-900 print:hidden"
                     role="alert"
                 >
                     {{ t('pos::terminal.failure.disabled') }}
+                </p>
+                <p
+                    v-else-if="state.failure === 'throttled'"
+                    class="no-print bg-amber-100 px-4 py-2 text-sm text-amber-900 print:hidden"
+                    role="status"
+                >
+                    {{ t('pos::terminal.failure.throttled') }}
+                </p>
+                <p
+                    v-else-if="state.failure === 'server'"
+                    class="no-print bg-amber-100 px-4 py-2 text-sm text-amber-900 print:hidden"
+                    role="status"
+                >
+                    {{ t('pos::terminal.failure.server') }}
                 </p>
                 <p
                     v-if="lockMessage"

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use FountainTrade\Inventory\Http\Controllers\HelpController;
 use FountainTrade\Inventory\Http\Controllers\LocationController;
+use FountainTrade\Inventory\Http\Controllers\LotController;
 use FountainTrade\Inventory\Http\Controllers\LowStockController;
 use FountainTrade\Inventory\Http\Controllers\StockController;
 use FountainTrade\Inventory\Http\Controllers\StockTakeController;
@@ -28,6 +29,8 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
             ->name('locations.destroy');
         Route::get('stock', [StockController::class, 'index'])
             ->name('stock.index');
+        Route::get('lots', [LotController::class, 'index'])
+            ->name('lots.index');
         Route::get('stock-takes', [StockTakeController::class, 'index'])
             ->name('stock-takes.index');
         Route::post('stock-takes', [StockTakeController::class, 'store'])

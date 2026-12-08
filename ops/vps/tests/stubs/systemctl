@@ -2,7 +2,10 @@
 printf 'systemctl %s\n' "$*" >>"${STUB_LOG:?}"
 
 case ${1:-} in
-    is-enabled) printf 'enabled\n' ;;
+    is-enabled)
+        printf '%s\n' "${STUB_UNIT_STATE:-enabled}"
+        [[ ${STUB_UNIT_STATE:-enabled} == enabled ]] || exit 1
+        ;;
 esac
 
 if [[ -n ${STUB_SYSTEMCTL_FAIL:-} && " $* " == *" $STUB_SYSTEMCTL_FAIL "* ]]; then

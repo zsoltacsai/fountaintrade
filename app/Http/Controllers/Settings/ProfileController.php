@@ -7,12 +7,16 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Privacy\AccountDeletionGuard;
+use FountainTrade\Core\Contracts\Privacy\PrivacyRequests;
+use FountainTrade\Core\Contracts\Privacy\PrivacyRequestType;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -56,9 +60,16 @@ class ProfileController extends Controller
     /**
      * Delete the user's profile.
      */
-    public function destroy(ProfileDeleteRequest $request): RedirectResponse
+    public function destroy(ProfileDeleteRequest $request, AccountDeletionGuard $guard, PrivacyRequests $requests): RedirectResponse
     {
         $user = $request->user();
+
+        if ($guard->tenantsWhereSoleOwner($user) !== []) {
+            throw ValidationException::withMessages(['account' => __('settings.privacy.delete_blocked')]);
+        }
+
+        $privacyRequest = $requests->open(null, PrivacyRequestType::Erasure, 'user', (int) $user->getKey(), 'web', (int) $user->getKey());
+        $requests->complete($privacyRequest->id, null, (int) $user->getKey(), ['account_deleted' => true]);
 
         Auth::logout();
 
