@@ -85,6 +85,8 @@ load_config() {
     : "${FT_MONITOR_BINLOG_MAX_MINUTES:=15}"
     : "${FT_MONITOR_AGENT_MAX_SECONDS:=120}"
     : "${FT_MONITOR_MAINTENANCE_MAX_MINUTES:=30}"
+    : "${FT_MONITOR_PING_URL_FILE:=}"
+    : "${FT_MONITOR_PING_FAIL_SUFFIX:=}"
     : "${FT_MONITOR_CERT_FILE:=}"
     : "${FT_MONITOR_CERT_WARN_DAYS:=14}"
     : "${FT_MONITOR_CERT_CRIT_DAYS:=5}"
@@ -591,6 +593,34 @@ carry_unknown() {
     done
 }
 
+send_heartbeat() {
+    [[ -n $FT_MONITOR_PING_URL_FILE ]] || return 0
+
+    local overall url
+
+    overall=$(overall_status)
+
+    if [[ ! -r $FT_MONITOR_PING_URL_FILE ]]; then
+        log_alert heartbeat "$overall" "the ping URL file is not readable" failed
+        return 0
+    fi
+
+    url=$(<"$FT_MONITOR_PING_URL_FILE")
+
+    if ! [[ $url =~ ^https?://[^[:space:]\"]+$ ]]; then
+        log_alert heartbeat "$overall" "the ping URL file does not hold one http(s) URL" failed
+        return 0
+    fi
+
+    if [[ $overall == crit ]]; then
+        url+=$FT_MONITOR_PING_FAIL_SUFFIX
+    fi
+
+    if ! curl --silent --show-error --fail --max-time 15 --config <(printf 'url = "%s"\n' "$url") >/dev/null 2>&1; then
+        log_alert heartbeat "$overall" "the heartbeat ping failed" failed
+    fi
+}
+
 command_run() {
     mkdir -p "$STATUS_DIR" "$PUBLIC_DIR"
     load_state
@@ -599,6 +629,7 @@ command_run() {
     carry_unknown
     write_status_files
     save_state
+    send_heartbeat
     print_result
     [[ $(overall_status) == ok ]] || return "$EXIT_PROBLEM"
 }

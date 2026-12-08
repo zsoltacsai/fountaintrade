@@ -76,6 +76,7 @@ Jegyzőkönyv: dátum, gép (szolgáltató, méret, disztribúció), az `ft-depl
 | M5 | K | Lemezküszöb | a küszöb ideiglenes leszorítása (`FT_MONITOR_DISK_WARN_PERCENT`) | a `disk` ellenőrzés jelez |
 | M6 | A | A napló forgatása | `logrotate -d /etc/logrotate.d/fountaintrade` és hetek múlva a naplók mérete | a szabály érvényes; a naplók nem nőnek korlátlanul |
 | M7 | A | Docker-napló | `docker inspect` a `LogConfig`-ra | `json-file`, `max-size` 20 MB, `max-file` 5 |
+| M8 | K | Szívverés kívülről | `FT_MONITOR_PING_URL_FILE` egy külső szívverés-figyelő ping-címére (`0600`); majd `systemctl stop ft-monitor.timer` 10 percre | a szolgáltatás a ping elmaradása miatt riaszt (a belső figyelő erre képtelen); az időzítő visszakapcsolása után a ping folytatódik, `crit` esetén a beállított végződéssel |
 
 ## L. Terhelés (500 bérlő)
 

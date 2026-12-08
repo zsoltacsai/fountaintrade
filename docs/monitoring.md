@@ -66,6 +66,7 @@ A sorok küszöbei a sor-topológiából jönnek (`docs/scaling.md`, a sor-topol
 - Csak **állapotváltozáskor** megy riasztás (`ok → warn/crit`, `warn ↔ crit`, visszaállás `ok`-ra), tartós hibánál `FT_ALERT_REPEAT_MINUTES` (alapból 360) percenként ismétlés. Az `unknown` eredmény (pl. a metrika-végpont nem válaszol) nem riaszt és megőrzi az előző állapotot; a `/health/ready` hibája önmagában `crit`.
 - A riasztást az `FT_ALERT_COMMAND` küldi; környezeti változók: `FT_ALERT_CHECK`, `FT_ALERT_STATUS`, `FT_ALERT_PREVIOUS`, `FT_ALERT_MESSAGE`, `FT_ALERT_HOST`. Ha a parancs hibázik, az állapotváltozás a következő futáskor újra próbálkozik. Üres parancs esetén csak a `monitor.log` kap sort.
 - Mellékelt küldő: `ops/monitor/ft-alert-webhook` (JSON POST a `FT_ALERT_WEBHOOK_URL_FILE` fájlban lévő URL-re; Slack- és Mattermost-kompatibilis `text` mezővel; az URL nem kerül a parancssorba). E-mailhez: `FT_ALERT_COMMAND='mail -s "[FountainTrade] $FT_ALERT_CHECK $FT_ALERT_STATUS" ops@example.test <<<"$FT_ALERT_MESSAGE"'` (a címzett a VPS-konfigurációban).
+- **Szívverés (dead man's switch):** ha az `FT_MONITOR_PING_URL_FILE` egy `0600` fájlra mutat, amely egyetlen http(s) URL-t tartalmaz (pl. egy külső szívverés-figyelő szolgáltatás ping-címe), a `ft-monitor run` minden futás végén `GET` kérést küld oda, a címet nem a parancssorba téve. `crit` összesített állapotnál az `FT_MONITOR_PING_FAIL_SUFFIX` (alapból üres; pl. `/fail`) kerül az URL végére. Ezt a gazdagép **kívülről** figyeli: ha a gép, a Docker, a systemd-időzítő vagy a figyelő áll, a pingek elmaradnak, és a külső szolgáltatás riaszt; ezt a belső figyelő nem tudja jelezni. A sikertelen ping a `monitor.log`-ba kerül (`check: heartbeat`, `delivered: failed`), a kilépési kódot nem változtatja. **Nincs kipróbálva** valódi szolgáltatással.
 - A telepítő saját értesítése (`FT_NOTIFY_COMMAND`, `docs/deploy.md`) külön csatorna: a telepítések eredményét jelzi.
 
 ### Kimenetek
@@ -126,5 +127,6 @@ A figyelő minden futáson átírja az `FT_STATE_DIR/edge/status/` alatti `index
 - A figyelő valódi `docker exec` hívása a futó edge-konténeren és a valódi `/health/metrics` válasza éles stackben.
 - A systemd időzítő és a logrotate a gazdagépen.
 - Az `ft-alert-webhook` egy valódi webhook-végponttal és az e-mailes riasztás.
+- A szívverés-ping (`FT_MONITOR_PING_URL_FILE`) egy valódi külső szolgáltatással és a „elmaradt ping” riasztás.
 - A tanúsítvány-ellenőrzés valódi (Let's Encrypt vagy más) tanúsítványfájllal; a lemezküszöbök valódi lemezen.
 - A küszöbök finomhangolása terhelés alatt (a 500 bérlős terheléses teszt után).

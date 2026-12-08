@@ -1,0 +1,7 @@
+### 2026-12-08, Claude, R11: a figyelő szívverés-pingje kívülre (`feat/ops-monitor-heartbeat`)
+- Kiindulás: a riasztás finomítása; a `ft-monitor` csak a gépen belülről riaszt, ha a gép, a Docker, a systemd-időzítő vagy maga a figyelő leáll, senki nem szól.
+- Készült: `ops/monitor/ft-monitor`: `FT_MONITOR_PING_URL_FILE` és `FT_MONITOR_PING_FAIL_SUFFIX`; a `run` végén `GET` a fájlban lévő URL-re (a cím nem a parancssorban, hanem `curl --config`-on át; csak egy http(s) URL fogadható el), `crit` összesített állapotnál a beállított végződéssel; a sikertelen ping a `monitor.log`-ba kerül (`heartbeat`, `failed`), a kilépési kódot nem változtatja; a `check` nem pingel. `monitor.env.example`, `docs/monitoring.md` (Riasztás küldése, nincs kipróbálva), `docs/operations/vps-acceptance.md` (M8), `docs/operations/coverage.md`.
+- Szerződésváltozás: nincs.
+- Kipróbálva (Docker, helyben, a CI-kép): `ops/monitor/tests` 39 eset (7 új: nincs konfiguráció, nincs ping; az URL a fájlból és nem az argv-ból; `crit`-nél a végződés, `warn`-nál nem; sikertelen ping naplózva és nem változtat a kilépési kódon; hiányzó és hibás URL-fájl; a `check` nem pingel), shellcheck.
+- **Nincs kipróbálva:** valódi külső szolgáltatással (healthchecks-szerű); az „elmaradt ping” riasztás a szolgáltató oldalán; a szolgáltató URL-formátumainak eltérései (a `/fail` végződés szolgáltatónként más lehet).
+- Következő: a szolgáltató kiválasztása a VPS-szel együtt.
