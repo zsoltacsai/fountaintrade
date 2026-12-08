@@ -34,7 +34,7 @@ final class StoreOfflineReturnRequest extends FormRequest
         return [
             'client_uuid' => ['required', 'uuid'],
             'device_sequence' => ['required', 'integer', 'min:1'],
-            'receipt_number' => ['required', 'string', 'regex:/^FT-D\d{2}-\d{6,9}$/'],
+            'receipt_number' => ['required', 'string', 'regex:/^FT-D\d{2,}-\d{6,9}$/'],
             'device_completed_at' => ['required', 'date'],
             'sale_client_uuid' => ['required', 'uuid'],
             'type' => ['required', 'string', 'in:partial,storno'],

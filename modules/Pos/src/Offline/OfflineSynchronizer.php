@@ -9,6 +9,7 @@ use FountainTrade\Cash\Contracts\CashBook;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
+use FountainTrade\Core\Contracts\Vat\VatRateNotFound;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Pos\Closings\DailyClosingService;
@@ -23,6 +24,7 @@ use FountainTrade\Pos\Models\SaleLine;
 use FountainTrade\Pos\Models\SaleReturn;
 use FountainTrade\Pos\Returns\ProcessReturn;
 use FountainTrade\Pos\Sales\Checkout;
+use FountainTrade\Pos\Sales\SaleVatDate;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 final readonly class OfflineSynchronizer
@@ -37,6 +39,7 @@ final readonly class OfflineSynchronizer
         private LocationDirectory $locations,
         private TenantDirectory $tenants,
         private VatRateResolver $vatRates,
+        private SaleVatDate $vatDates,
         private CashBook $cash,
         private AuditLog $audit,
     ) {}
@@ -61,6 +64,7 @@ final readonly class OfflineSynchronizer
         $serial = $this->serial($number);
 
         $problem = $this->saleProblem($device, $payload, $at, $number, $override);
+        $vatAt = $this->implausible($device, $at) ? CarbonImmutable::now() : $at;
 
         if ($problem !== null) {
             $this->advance($device, $serial, $payload);
@@ -84,8 +88,9 @@ final readonly class OfflineSynchronizer
             deviceSequence: (int) $payload['device_sequence'],
             receiptNumber: $number,
             receiptToken: (string) $payload['receipt_token'],
-            deviceCompletedAt: $at,
+            deviceCompletedAt: $this->storable($at),
             completedAt: $this->effectiveTime($device, $at),
+            vatAt: $vatAt,
             flags: $flags,
         );
 
@@ -100,6 +105,10 @@ final readonly class OfflineSynchronizer
                 lines: $payload['lines'],
                 offline: $input,
             );
+        } catch (VatRateNotFound $missing) {
+            $this->advance($device, $serial, $payload);
+
+            return $this->conflict($device, ConflictKind::Sale, $payload, ConflictReason::UnknownVatRate, null, $override);
         } catch (InvalidSale $invalid) {
             $this->advance($device, $serial, $payload);
 
@@ -167,7 +176,7 @@ final readonly class OfflineSynchronizer
             clientUuid: $uuid,
             deviceSequence: (int) $payload['device_sequence'],
             receiptNumber: $number,
-            deviceCompletedAt: $at,
+            deviceCompletedAt: $this->storable($at),
             returnedAt: $this->effectiveTime($device, $at),
             flags: $flags,
         );
@@ -215,6 +224,7 @@ final readonly class OfflineSynchronizer
         }
 
         $conflict->update([
+            'payload' => $this->withoutToken($conflict->payload),
             'status' => ConflictStatus::Accepted,
             'sale_id' => $result->sale?->id,
             'return_id' => $result->saleReturn?->id,
@@ -230,6 +240,7 @@ final readonly class OfflineSynchronizer
     public function reject(OfflineConflict $conflict, ?int $actorId, ?string $note): void
     {
         $conflict->update([
+            'payload' => $this->withoutToken($conflict->payload),
             'status' => ConflictStatus::Rejected,
             'resolved_by' => $actorId,
             'resolved_at' => now(),
@@ -264,7 +275,7 @@ final readonly class OfflineSynchronizer
         $tenant = $this->tenants->find($device->tenant_id);
 
         if ($tenant !== null) {
-            $date = $at->setTimezone('Europe/Budapest');
+            $date = $this->vatDates->at($device->tenant_id, $this->implausible($device, $at) ? CarbonImmutable::now() : $at);
 
             foreach ($payload['lines'] as $line) {
                 if ($this->vatRates->find($tenant->summary->countryCode, (string) $line['vat_rate_code'], $date) === null) {
@@ -293,8 +304,10 @@ final readonly class OfflineSynchronizer
                 return [ConflictReason::ClockInFuture, null];
             }
 
-            if (! $this->withinWindow($device, $at)) {
-                return [ConflictReason::OfflineWindowExceeded, null];
+            $window = $this->windowProblem($device, $at);
+
+            if ($window !== null) {
+                return [$window, null];
             }
 
             if ($this->dayClosed($locationId, $at)) {
@@ -305,20 +318,24 @@ final readonly class OfflineSynchronizer
         return null;
     }
 
-    private function withinWindow(Device $device, CarbonImmutable $at): bool
+    private function windowProblem(Device $device, CarbonImmutable $at): ?ConflictReason
     {
         $started = $device->session_started_at;
         $anchor = $device->session_anchor_at;
 
         if ($started === null || $anchor === null) {
-            return true;
+            return null;
         }
 
         if ($at->greaterThanOrEqualTo($started->toImmutable()->subMinutes(self::TOLERANCE_MINUTES))) {
-            return true;
+            return null;
         }
 
-        return $at->lessThanOrEqualTo($anchor->toImmutable()->addHours(self::WINDOW_HOURS));
+        if ($at->lessThan($anchor->toImmutable()->subHours(self::WINDOW_HOURS))) {
+            return ConflictReason::ClockInPast;
+        }
+
+        return $at->greaterThan($anchor->toImmutable()->addHours(self::WINDOW_HOURS)) ? ConflictReason::OfflineWindowExceeded : null;
     }
 
     private function dayClosed(int $locationId, CarbonImmutable $at): bool
@@ -342,11 +359,24 @@ final readonly class OfflineSynchronizer
         return false;
     }
 
+    private function storable(CarbonImmutable $at): CarbonImmutable
+    {
+        $min = CarbonImmutable::createFromTimestampUTC(1);
+        $max = CarbonImmutable::createFromTimestampUTC(2147483647);
+
+        return $at->lessThan($min) ? $min : ($at->greaterThan($max) ? $max : $at);
+    }
+
+    private function implausible(Device $device, CarbonImmutable $at): bool
+    {
+        return $at->greaterThan(CarbonImmutable::now()) || $this->windowProblem($device, $at) === ConflictReason::ClockInPast;
+    }
+
     private function effectiveTime(Device $device, CarbonImmutable $at): CarbonImmutable
     {
         $now = CarbonImmutable::now();
 
-        if ($at->greaterThan($now) || $this->dayClosed($device->location_id, $at)) {
+        if ($this->implausible($device, $at) || $this->dayClosed($device->location_id, $at)) {
             return $now;
         }
 
@@ -373,6 +403,17 @@ final readonly class OfflineSynchronizer
             'last_receipt_serial' => max($device->last_receipt_serial, $serial),
             'last_device_sequence' => max($device->last_device_sequence, (int) $payload['device_sequence']),
         ])->save();
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function withoutToken(array $payload): array
+    {
+        unset($payload['receipt_token']);
+
+        return $payload;
     }
 
     private function serial(string $receiptNumber): int

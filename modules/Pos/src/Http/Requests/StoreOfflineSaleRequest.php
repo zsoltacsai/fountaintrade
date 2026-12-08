@@ -31,7 +31,7 @@ final class StoreOfflineSaleRequest extends FormRequest
             ...SaleLinePayload::rules(),
             'client_uuid' => ['required', 'uuid'],
             'device_sequence' => ['required', 'integer', 'min:1'],
-            'receipt_number' => ['required', 'string', 'regex:/^FT-D\d{2}-\d{6,9}$/'],
+            'receipt_number' => ['required', 'string', 'regex:/^FT-D\d{2,}-\d{6,9}$/'],
             'receipt_token' => ['required', 'string', 'regex:/^[0-9a-f]{64}$/'],
             'device_completed_at' => ['required', 'date'],
             'customer_id' => ['nullable', 'integer', 'min:1'],

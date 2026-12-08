@@ -19,6 +19,7 @@ final readonly class OfflineSaleInput
         public string $receiptToken,
         public CarbonImmutable $deviceCompletedAt,
         public CarbonImmutable $completedAt,
+        public CarbonImmutable $vatAt,
         public array $flags = [],
     ) {}
 }

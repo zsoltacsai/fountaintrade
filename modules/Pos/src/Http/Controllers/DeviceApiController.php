@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace FountainTrade\Pos\Http\Controllers;
 
+use FountainTrade\Core\Contracts\Features\FeatureContext;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
+use FountainTrade\Pos\Http\Middleware\AuthenticatePosDevice;
 use FountainTrade\Pos\Http\Requests\PairDeviceRequest;
 use FountainTrade\Pos\Http\Requests\StoreOfflineReturnRequest;
 use FountainTrade\Pos\Http\Requests\StoreOfflineSaleRequest;
@@ -24,11 +27,19 @@ final readonly class DeviceApiController
     public function __construct(
         private DeviceRegistry $devices,
         private OfflineSynchronizer $sync,
+        private FeatureFlags $features,
     ) {}
 
     public function pair(PairDeviceRequest $request): JsonResponse
     {
-        $paired = $this->devices->pair((string) $request->validated('code'));
+        $code = (string) $request->validated('code');
+        $candidate = $this->devices->findByCode($code);
+
+        if ($candidate !== null && ! $this->features->active(AuthenticatePosDevice::FLAG, new FeatureContext($candidate->tenant_id))) {
+            abort(404);
+        }
+
+        $paired = $this->devices->pair($code);
 
         if ($paired === null) {
             return response()->json(['code' => 'invalid_code', 'message' => 'The pairing code is invalid or expired.'], 422);

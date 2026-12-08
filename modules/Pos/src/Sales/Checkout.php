@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Sales;
 
 use Brick\Math\BigDecimal;
-use Carbon\CarbonImmutable;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\Core\Contracts\Money\Money;
@@ -43,6 +42,7 @@ final readonly class Checkout
         private VatCalculator $vat,
         private VatRateResolver $vatRates,
         private ReceiptNumberSequence $receiptNumbers,
+        private SaleVatDate $vatDates,
     ) {}
 
     /**
@@ -80,7 +80,7 @@ final readonly class Checkout
             throw InvalidSale::unknownCustomer();
         }
 
-        $prepared = $this->prepareLines($lines, $currency, $tenant->summary->countryCode, $offline);
+        $prepared = $this->prepareLines($lines, $currency, $tenant->summary->countryCode, $tenantId, $offline);
         $netTotal = Money::zero($currency);
         $vatTotal = Money::zero($currency);
         $grossTotal = Money::zero($currency);
@@ -222,7 +222,7 @@ final readonly class Checkout
      * @param  list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_code: string, price_basis?: string|null}>  $lines
      * @return list<array{product_id: int|null, unknown_sku: string|null, is_manual: bool, description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, vat_rate_code: string, vat_treatment: VatTreatment, net: Money, vat: Money, gross: Money}>
      */
-    private function prepareLines(array $lines, string $currency, string $countryCode, ?OfflineSaleInput $offline): array
+    private function prepareLines(array $lines, string $currency, string $countryCode, int $tenantId, ?OfflineSaleInput $offline): array
     {
         if ($lines === []) {
             throw InvalidSale::emptyLines();
@@ -256,7 +256,7 @@ final readonly class Checkout
 
             $priceBasis = ($line['price_basis'] ?? 'net') === 'gross' ? 'gross' : 'net';
             $unitPrice = Money::ofMajor($line['unit_price'], $currency, RoundingRule::HalfUp);
-            $vatRate = $this->vatRates->resolve($countryCode, $line['vat_rate_code'], $this->vatDate($countryCode, $offline?->deviceCompletedAt));
+            $vatRate = $this->vatRates->resolve($countryCode, $line['vat_rate_code'], $this->vatDates->at($tenantId, $offline?->vatAt));
 
             if ($priceBasis === 'gross') {
                 $breakdown = $this->vat->fromGross($unitPrice->multipliedBy($quantity, RoundingRule::HalfUp), $vatRate->rateBasisPoints, $vatRate->code);
@@ -309,16 +309,5 @@ final readonly class Checkout
         $available = BigDecimal::of($this->ledger->level($locationId, $productId)->quantity ?? '0');
 
         return $available->isLessThan(BigDecimal::of($quantity));
-    }
-
-    private function vatDate(string $countryCode, ?CarbonImmutable $at = null): CarbonImmutable
-    {
-        $moment = $at ?? CarbonImmutable::instance(now());
-
-        if ($countryCode !== 'HU') {
-            return $moment;
-        }
-
-        return CarbonImmutable::parse($moment->setTimezone('Europe/Budapest')->toDateString(), (string) config('app.timezone'));
     }
 }

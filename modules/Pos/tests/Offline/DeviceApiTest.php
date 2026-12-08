@@ -172,6 +172,25 @@ final class DeviceApiTest extends TestCase
         $this->getJson(route('pos.api.ping'), ['Authorization' => 'Bearer '.$otherToken])->assertOk();
     }
 
+    public function test_pairing_is_not_found_while_the_flag_is_off_and_keeps_the_code(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->actAsTenant($tenantId);
+        $this->enableFeature('pos.offline');
+
+        $code = (string) $this->actingAs($manager)
+            ->postJson(route('pos.devices.store'), ['name' => 'Front till', 'location_id' => $locationId])
+            ->json('pairing_code');
+
+        $this->disableFeature('pos.offline');
+        $this->postJson(route('pos.api.pair'), ['code' => $code])->assertNotFound();
+        $this->assertNull(DB::table('pos_devices')->value('token_hash'));
+
+        $this->enableFeature('pos.offline');
+        $this->postJson(route('pos.api.pair'), ['code' => $code])->assertCreated();
+    }
+
     public function test_the_pairing_endpoint_is_rate_limited(): void
     {
         for ($attempt = 0; $attempt < 5; $attempt++) {

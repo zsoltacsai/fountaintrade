@@ -8,6 +8,7 @@ enum ConflictReason: string
 {
     case OfflineWindowExceeded = 'offline_window_exceeded';
     case ClockInFuture = 'clock_in_future';
+    case ClockInPast = 'clock_in_past';
     case ClosedDay = 'closed_day';
     case InvalidLocation = 'invalid_location';
     case UnknownVatRate = 'unknown_vat_rate';
@@ -22,6 +23,7 @@ enum ConflictReason: string
         return in_array($this, [
             self::OfflineWindowExceeded,
             self::ClockInFuture,
+            self::ClockInPast,
             self::ClosedDay,
             self::UnknownSale,
         ], true);

@@ -175,6 +175,18 @@ final class OfflineReturnSyncTest extends TestCase
         $this->assertSame(1, DB::table('cash_movements')->where('reference', 'like', 'return:%')->count());
     }
 
+    public function test_a_return_dated_long_before_the_last_contact_is_a_clock_conflict(): void
+    {
+        $sale = $this->offlineSale(1);
+        $this->apiPost('pos.api.sales.store', $this->token, $sale)->assertCreated();
+
+        $this->apiPost('pos.api.returns.store', $this->token, $this->offlineReturn(2, $sale['client_uuid'], ['device_completed_at' => '1970-01-01T00:00:00Z']))
+            ->assertAccepted()
+            ->assertJsonPath('conflict.reason', 'clock_in_past');
+
+        $this->assertSame(0, DB::table('pos_returns')->count());
+    }
+
     public function test_a_return_request_is_validated(): void
     {
         $sale = $this->offlineSale(1);

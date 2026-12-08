@@ -88,6 +88,14 @@ final readonly class DeviceRegistry
         $this->log('pos.device.revoked', $device, $actorId, ['device_number' => $device->device_number]);
     }
 
+    public function findByCode(string $code): ?Device
+    {
+        return Device::withoutTenantScope()
+            ->where('pairing_code_hash', self::hashCode($code))
+            ->where('pairing_expires_at', '>', now())
+            ->first();
+    }
+
     /**
      * @return array{0: Device, 1: string}|null
      */

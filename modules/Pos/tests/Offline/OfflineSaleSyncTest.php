@@ -199,6 +199,94 @@ final class OfflineSaleSyncTest extends TestCase
             ->assertCreated();
     }
 
+    public function test_a_sale_dated_long_before_the_last_contact_is_a_clock_conflict_and_acceptance_uses_the_server_time(): void
+    {
+        $conflictId = (int) $this->apiPost('pos.api.sales.store', $this->token, $this->offlineSale(1, ['device_completed_at' => '1970-01-01T00:00:00Z']))
+            ->assertAccepted()
+            ->assertJsonPath('conflict.reason', 'clock_in_past')
+            ->json('conflict.id');
+
+        $this->apiPost('pos.api.sales.store', $this->token, $this->offlineSale(2, ['device_completed_at' => '2026-12-08 00:30:00']))
+            ->assertCreated();
+
+        $this->actAsTenant($this->tenantId);
+        $this->actingAs($this->manager)->postJson(route('pos.conflicts.accept', ['conflict' => $conflictId]))->assertOk();
+
+        $accepted = DB::table('pos_sales')->where('receipt_number', 'FT-D01-000001')->first();
+        $this->assertNotNull($accepted);
+        $this->assertSame('2026-12-08 12:00:00', $accepted->completed_at);
+        $this->assertSame('1970-01-01 00:00:01', $accepted->device_completed_at);
+    }
+
+    public function test_a_resolved_conflict_no_longer_keeps_the_receipt_token(): void
+    {
+        $rejectedId = (int) $this->apiPost('pos.api.sales.store', $this->token, $this->offlineSale(1, ['device_completed_at' => now()->addHour()->toIso8601String()]))->json('conflict.id');
+        $acceptedId = (int) $this->apiPost('pos.api.sales.store', $this->token, $this->offlineSale(2, ['device_completed_at' => '1970-01-01T00:00:00Z']))->json('conflict.id');
+
+        $this->assertStringContainsString('receipt_token', (string) DB::table('pos_offline_conflicts')->where('id', $rejectedId)->value('payload'));
+
+        $this->actAsTenant($this->tenantId);
+        $this->actingAs($this->manager)->postJson(route('pos.conflicts.reject', ['conflict' => $rejectedId]))->assertOk();
+        $this->actingAs($this->manager)->postJson(route('pos.conflicts.accept', ['conflict' => $acceptedId]))->assertOk();
+
+        $this->assertSame(0, DB::table('pos_offline_conflicts')->where('payload', 'like', '%receipt_token%')->count());
+    }
+
+    public function test_the_vat_date_follows_the_tenant_timezone_for_the_check_and_the_resolution(): void
+    {
+        DB::table('core_tenant_profiles')->insert([
+            'tenant_id' => $this->tenantId,
+            'company_type' => 'kft',
+            'legal_name' => 'Zone Kft.',
+            'vat_status' => 'vat_registered',
+            'headquarters_country' => 'HU',
+            'headquarters_postal_code' => '1051',
+            'headquarters_city' => 'Budapest',
+            'headquarters_street_name' => 'Fő',
+            'contact_name' => 'Owner',
+            'contact_email' => 'owner@example.test',
+            'invoice_notification_email' => 'invoices@example.test',
+            'timezone' => 'America/New_York',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('core_vat_rates')->insert([
+            'country_code' => 'HU',
+            'code' => 'edge',
+            'name_hu' => 'Edge',
+            'name_en' => 'Edge',
+            'rate_basis_points' => 1800,
+            'valid_from' => '2026-12-08',
+            'valid_to' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $line = static fn (): array => [[
+            'product_sku' => null, 'description' => 'Edge item', 'quantity' => '1', 'unit_price' => '1000', 'vat_rate_code' => 'edge',
+        ]];
+
+        $this->apiPost('pos.api.sales.store', $this->token, $this->offlineSale(1, ['device_completed_at' => '2026-12-08T03:00:00Z', 'lines' => $line()]))
+            ->assertAccepted()
+            ->assertJsonPath('conflict.reason', 'unknown_vat_rate');
+
+        $this->apiPost('pos.api.sales.store', $this->token, $this->offlineSale(2, ['device_completed_at' => '2026-12-08T06:00:00Z', 'lines' => $line()]))
+            ->assertCreated();
+
+        $this->assertSame(1800, (int) DB::table('pos_sale_lines')->value('vat_rate_basis_points'));
+    }
+
+    public function test_a_device_number_above_ninety_nine_gets_a_wider_receipt_prefix(): void
+    {
+        DB::table('pos_devices')->where('id', $this->device->id)->update(['device_number' => 100]);
+
+        $this->apiPost('pos.api.sales.store', $this->token, $this->offlineSale(1, ['receipt_number' => 'FT-D100-000001']))
+            ->assertCreated()
+            ->assertJsonPath('sale.receipt_number', 'FT-D100-000001');
+
+        $this->apiPost('pos.api.sales.store', $this->token, $this->offlineSale(2, ['receipt_number' => 'FT-D10-000002']))->assertStatus(422);
+        $this->apiPost('pos.api.sales.store', $this->token, $this->offlineSale(2, ['receipt_number' => 'FT-D01-000002']))->assertStatus(422);
+    }
+
     public function test_a_sale_dated_in_the_future_is_a_clock_conflict(): void
     {
         $this->apiPost('pos.api.sales.store', $this->token, $this->offlineSale(1, ['device_completed_at' => now()->addHour()->toIso8601String()]))
