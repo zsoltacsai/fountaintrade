@@ -39,6 +39,7 @@ case ${1:-} in
         if [[ " $* " == *" certonly "* ]]; then
             make_certificate "$letsencrypt/live/$domain" "$domain"
             [[ -z ${STUB_CERT_MISMATCH:-} ]] || openssl genrsa -out "$letsencrypt/live/$domain/privkey.pem" 2048 >/dev/null 2>&1
+            [[ -z ${STUB_CERT_CORRUPT:-} ]] || printf 'not a key\n' >"$letsencrypt/live/$domain/privkey.pem"
         elif [[ " $* " == *" renew "* && ${STUB_RENEW_CHANGES:-0} == 1 ]]; then
             make_certificate "$letsencrypt/live/$STUB_RENEW_DOMAIN" "renewed"
         fi

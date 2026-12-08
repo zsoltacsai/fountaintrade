@@ -144,12 +144,16 @@ fingerprint() {
 }
 
 public_key_digest() {
-    local kind=$1 file=$2
+    local kind=$1 file=$2 public
 
     case $kind in
-        certificate) openssl x509 -noout -pubkey -in "$file" 2>/dev/null ;;
-        key) openssl pkey -pubout -in "$file" 2>/dev/null ;;
-    esac | openssl dgst -sha256 2>/dev/null
+        certificate) public=$(openssl x509 -noout -pubkey -in "$file" 2>/dev/null) || return 1 ;;
+        key) public=$(openssl pkey -pubout -in "$file" 2>/dev/null) || return 1 ;;
+        *) return 1 ;;
+    esac
+
+    [[ -n $public ]] || return 1
+    printf '%s\n' "$public" | openssl dgst -sha256 2>/dev/null | awk '{print $NF}'
 }
 
 replace_symlink() {
@@ -161,25 +165,27 @@ replace_symlink() {
 
 prune_certificate_versions() {
     local -a versions
-    local version index=0
+    local version index=0 active
 
+    active=$(basename -- "$(readlink "$FT_TLS_DIR/current" 2>/dev/null || true)")
     mapfile -t versions < <(find "$FT_TLS_DIR/versions" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -r)
 
     for version in "${versions[@]}"; do
         index=$((index + 1))
-        if ((index > 3)); then
+        if ((index > 3)) && [[ $version != "$active" ]]; then
             rm -rf -- "${FT_TLS_DIR:?}/versions/$version"
         fi
     done
 }
 
 install_certificate() {
-    local live=$FT_LETSENCRYPT_DIR/live/$FT_TLS_DOMAIN identifier directory name
+    local live=$FT_LETSENCRYPT_DIR/live/$FT_TLS_DOMAIN identifier directory name certificate_digest key_digest
 
     [[ -r $live/fullchain.pem && -r $live/privkey.pem ]] || die "no certificate under $live"
 
-    [[ $(public_key_digest certificate "$live/fullchain.pem") == "$(public_key_digest key "$live/privkey.pem")" ]] \
-        || die "the certificate and the private key under $live do not belong together"
+    certificate_digest=$(public_key_digest certificate "$live/fullchain.pem") || die "the certificate under $live is unreadable or corrupt"
+    key_digest=$(public_key_digest key "$live/privkey.pem") || die "the private key under $live is unreadable or corrupt"
+    [[ $certificate_digest == "$key_digest" ]] || die "the certificate and the private key under $live do not belong together"
 
     if [[ -r $FT_TLS_DIR/fullchain.pem ]] && cmp -s "$live/fullchain.pem" "$FT_TLS_DIR/fullchain.pem" && cmp -s "$live/privkey.pem" "$FT_TLS_DIR/privkey.pem"; then
         return 0
@@ -324,6 +330,8 @@ cmd_status() {
 
 acquire_lock() {
     local lock_file=$FT_STATE_DIR/tls.lock lock_fd
+
+    [[ $FT_TLS_LOCK_WAIT =~ ^[0-9]+$ ]] || die "FT_TLS_LOCK_WAIT must be a whole number of seconds, not '$FT_TLS_LOCK_WAIT'"
 
     mkdir -p "$FT_STATE_DIR"
     exec {lock_fd}>>"$lock_file"

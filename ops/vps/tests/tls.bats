@@ -265,3 +265,41 @@ setup() {
     [[ $output == *"nothing to renew"* ]]
     ! grep -q 'certbot\|renew' "$STUB_LOG"
 }
+
+@test "a corrupt private key is refused with its own message and nothing is installed" {
+    export STUB_CERT_CORRUPT=1
+
+    run tls issue
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"private key"*"unreadable or corrupt"* ]]
+    [ ! -e "$FT_TLS_DIR/fullchain.pem" ]
+}
+
+@test "pruning never removes the version that current points at, even with newer-looking names" {
+    tls issue
+    mkdir "$FT_TLS_DIR/versions/19700101T000000Z-1"
+    cp -a "$FT_TLS_DIR/current/." "$FT_TLS_DIR/versions/19700101T000000Z-1/"
+    ln -sfn versions/19700101T000000Z-1 "$FT_TLS_DIR/current"
+    for day in 1 2 3 4; do
+        mkdir "$FT_TLS_DIR/versions/2099010${day}T000000Z-1"
+    done
+
+    export STUB_RENEW_CHANGES=1 STUB_RENEW_DOMAIN=shop.example.test
+    run tls renew
+
+    [ "$status" -eq 0 ]
+    active=$(readlink "$FT_TLS_DIR/current")
+    [ -d "$FT_TLS_DIR/$active" ]
+    openssl x509 -noout -in "$FT_TLS_DIR/fullchain.pem"
+    openssl pkey -noout -in "$FT_TLS_DIR/privkey.pem"
+}
+
+@test "a lock wait that is not a number is a clear error" {
+    export FT_TLS_LOCK_WAIT=soon
+
+    run tls issue
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"FT_TLS_LOCK_WAIT must be a whole number of seconds"* ]]
+}
