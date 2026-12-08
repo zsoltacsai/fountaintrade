@@ -1,4 +1,0 @@
-
-> types:check
-> vue-tsc --noEmit
-
