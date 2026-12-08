@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Catalog\Contracts;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
 
@@ -32,6 +33,7 @@ final readonly class ProductData
         public ?VatTreatment $vatTreatment = null,
         public ?int $brandId = null,
         public bool $archived = false,
+        public ?CarbonImmutable $updatedAt = null,
     ) {}
 
     /**
