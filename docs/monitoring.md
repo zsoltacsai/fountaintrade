@@ -36,7 +36,7 @@ A `/health/metrics` JSON-ja:
 
 ## 2. A figyelő (`ft-monitor`)
 
-Telepítés (a VPS-en; a `docs/operations/` kézikönyv lépésekre bontva még **tervezett**, az R8 szelet hozza létre, addig ez a leírás az irányadó): `ops/monitor/systemd/ft-monitor.{service,timer}` a `/etc/systemd/system/` alá, `ops/monitor/monitor.env.example` → `/etc/fountaintrade/monitor.env`, `systemctl enable --now ft-monitor.timer`. A logrotate-fájl: `ops/monitor/logrotate/fountaintrade` → `/etc/logrotate.d/fountaintrade`.
+Telepítés (a VPS-en): az `ft-bootstrap install` ([`operations/install.md`](operations/install.md) 4. pont) a `ops/monitor/systemd/ft-monitor.{service,timer}` fájlokat a `/etc/systemd/system/` alá teszi, a `ops/monitor/monitor.env.example` fájlt `/etc/fountaintrade/monitor.env` néven másolja (meglévőt nem ír felül), a logrotate-szabályt a `/etc/logrotate.d/fountaintrade` alá teszi, és engedélyezi a `ft-monitor.timer`-t. Kézzel ugyanez: a fájlok másolása, `systemctl daemon-reload`, `systemctl enable --now ft-monitor.timer`.
 
 Parancsok: `ft-monitor run` (ellenőrzés, állapotfájlok, riasztás), `ft-monitor check` (csak kiírás), `ft-monitor status` (az utolsó eredmény). Kilépési kód: 0 minden rendben, 1 figyelmeztetés vagy kritikus, 2 hibás használat.
 
@@ -103,7 +103,7 @@ A figyelő minden futáson átírja az `FT_STATE_DIR/edge/status/` alatti `index
 | `agent warn` | `systemctl status ft-deploy-agent`, `journalctl -u ft-deploy-agent`. |
 | `deploy crit` | `ft-deploy status`, a `deploy.log` utolsó sorai; az automatikus visszalépés eredménye (`docs/deploy.md` 7. pont). |
 | `maintenance crit` | a karbantartási mód be maradt: `ft-deploy maintenance off`. |
-| `certificate warn/crit` | a tanúsítvány megújítása (a TLS-megoldás a VPS-konfigurációban; a lépések a tervezett `docs/operations/` kézikönyvben lesznek, R8). |
+| `certificate warn/crit` | `ft-tls status`, `ft-tls renew`, `systemctl status ft-tls-renew.timer` ([`operations/tls.md`](operations/tls.md)). |
 
 ## 6. Az admin felület nézetei (R6)
 

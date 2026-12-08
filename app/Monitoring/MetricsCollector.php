@@ -90,16 +90,22 @@ final readonly class MetricsCollector
     private function databaseDepth(DatabaseQueue $connection, string $queue): array
     {
         try {
-            $rows = $connection->getDatabase()
+            $now = time();
+            $row = $connection->getDatabase()
                 ->table((string) config('queue.connections.'.$this->manager->getDefaultDriver().'.table', 'jobs'))
                 ->where('queue', $queue)
-                ->get(['reserved_at', 'available_at']);
-            $now = time();
+                ->selectRaw(
+                    'COALESCE(SUM(CASE WHEN reserved_at IS NULL AND available_at <= ? THEN 1 ELSE 0 END), 0) AS pending_jobs, '
+                    .'COALESCE(SUM(CASE WHEN reserved_at IS NULL AND available_at > ? THEN 1 ELSE 0 END), 0) AS delayed_jobs, '
+                    .'COALESCE(SUM(CASE WHEN reserved_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS reserved_jobs',
+                    [$now, $now],
+                )
+                ->first();
 
             return [
-                'pending' => $rows->filter(fn (object $row): bool => $row->reserved_at === null && (int) $row->available_at <= $now)->count(),
-                'delayed' => $rows->filter(fn (object $row): bool => $row->reserved_at === null && (int) $row->available_at > $now)->count(),
-                'reserved' => $rows->filter(fn (object $row): bool => $row->reserved_at !== null)->count(),
+                'pending' => (int) ($row->pending_jobs ?? 0),
+                'delayed' => (int) ($row->delayed_jobs ?? 0),
+                'reserved' => (int) ($row->reserved_jobs ?? 0),
             ];
         } catch (Throwable) {
             return ['pending' => null, 'delayed' => null, 'reserved' => null];

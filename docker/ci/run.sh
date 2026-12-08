@@ -69,9 +69,10 @@ deploy_scripts() {
     shellcheck -x -P ops/deploy-sim ops/deploy-sim/e2e.sh ops/deploy-sim/backup-e2e.sh
     shellcheck -x -P ops/release ops/release/ft-release ops/release/tests/helpers.bash
     shellcheck -x -P ops/monitor ops/monitor/ft-monitor ops/monitor/ft-alert-webhook ops/monitor/tests/helpers.bash ops/monitor/tests/stubs/*
+    shellcheck -x -P ops/vps ops/vps/ft-bootstrap ops/vps/ft-tls ops/vps/tests/helpers.bash ops/vps/tests/stubs/*
     shellcheck -x -P loadtest loadtest/verdict.sh loadtest/vps-500.sh
-    section 'bats (deployer, backup, release, worker, monitor, load test, scripts)'
-    bats ops/deploy/tests ops/backup/tests ops/release/tests docker/php/tests ops/monitor/tests loadtest/tests scripts/tests
+    section 'bats (deployer, backup, release, worker, monitor, vps, load test, scripts)'
+    bats ops/deploy/tests ops/backup/tests ops/release/tests docker/php/tests ops/monitor/tests ops/vps/tests loadtest/tests scripts/tests
 }
 
 compat() {
