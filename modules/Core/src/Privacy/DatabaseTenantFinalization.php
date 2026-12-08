@@ -118,20 +118,34 @@ final readonly class DatabaseTenantFinalization implements TenantFinalization
                 return $removed;
             });
 
-            $this->files->disk($this->disk())->deleteDirectory('tenant-exports/'.$tenantId);
         } catch (Throwable $error) {
             report($error);
 
             return false;
         }
 
+        $directoryRemoved = $this->removeExports($tenantId);
+
         $this->audit->record(new AuditEntry(
             action: self::ACTION,
             actorType: 'system',
             subjectType: 'tenant',
             subjectId: $tenantId,
-            context: ['purged' => $removed],
+            context: ['purged' => $removed, 'exports_removed' => $directoryRemoved],
         ));
+
+        return true;
+    }
+
+    private function removeExports(int $tenantId): bool
+    {
+        try {
+            $this->files->disk($this->disk())->deleteDirectory('tenant-exports/'.$tenantId);
+        } catch (Throwable $error) {
+            report($error);
+
+            return false;
+        }
 
         return true;
     }

@@ -14,7 +14,9 @@ use FountainTrade\Core\Contracts\Privacy\PrivacyRegimes;
 use FountainTrade\Core\Contracts\Privacy\RetentionPeriodKind;
 use FountainTrade\Core\Contracts\Privacy\RetentionPolicy;
 use FountainTrade\Core\Models\Tenant;
+use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Container\Container;
+use Psr\Log\LoggerInterface;
 use Throwable;
 
 final readonly class TaggedExpiredRecordRetention implements ExpiredRecordRetention
@@ -24,6 +26,8 @@ final readonly class TaggedExpiredRecordRetention implements ExpiredRecordRetent
         private RetentionPolicy $policy,
         private PrivacyRegimes $regimes,
         private AuditLog $audit,
+        private ConfigRepository $config,
+        private LoggerInterface $logger,
     ) {}
 
     public function anonymizeExpired(?CarbonImmutable $now = null, bool $dryRun = false): array
@@ -64,16 +68,33 @@ final readonly class TaggedExpiredRecordRetention implements ExpiredRecordRetent
 
     public function cutoffFor(string $ruleId, string $countryCode, CarbonImmutable $now): ?CarbonImmutable
     {
-        $rule = $this->policy->rule($ruleId);
+        try {
+            $rule = $this->policy->rule($ruleId);
 
-        if ($rule === null || ! $rule->accountingException || $rule->periodKind !== RetentionPeriodKind::Accounting) {
+            if ($rule === null || ! $rule->accountingException || $rule->periodKind !== RetentionPeriodKind::Accounting) {
+                return null;
+            }
+
+            $regime = $this->regimes->forCountry($countryCode);
+
+            if ($regime->accountingRetentionYears <= 0) {
+                return null;
+            }
+
+            if (! $regime->accountingRetentionVerified && ! (bool) $this->config->get('core_retention.allow_unverified_accounting_retention', false)) {
+                $this->logger->warning('retention.unverified_accounting_period_skipped', ['rule' => $ruleId, 'country' => $countryCode]);
+
+                return null;
+            }
+
+            $cutoff = $now->subYears($regime->accountingRetentionYears)->startOfYear();
+
+            return $this->policy->mayDelete($ruleId, $cutoff->subSecond(), $countryCode, $now) ? $cutoff : null;
+        } catch (Throwable $error) {
+            report($error);
+
             return null;
         }
-
-        $years = $this->regimes->forCountry($countryCode)->accountingRetentionYears;
-        $cutoff = $now->subYears($years)->startOfYear();
-
-        return $this->policy->mayDelete($ruleId, $cutoff->subSecond(), $countryCode, $now) ? $cutoff : null;
     }
 
     /**

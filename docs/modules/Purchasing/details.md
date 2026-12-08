@@ -20,7 +20,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - `Privacy\SupplierTenantData` (S8; `TenantPersonalDataSource` és `TenantDataEraser`, `priority()` 100): a munkaterület exportja a bérlő összes beszállítóját tartalmazza; a munkaterület törlésekor minden beszállító anonimizálódik, a bevételezések maradnak (`retained`).
 
-- `Privacy\ExpiredReceiptAnonymizer` (`ExpiredRecordAnonymizer`, szabály `purchasing.receipts`): a számviteli idő lejárta után a bevételezés beszállító-hivatkozása és neve, megjegyzése és a készítő azonosítója ürül (`received_at` szerint); az összegek és a sorok maradnak. Az `ft:retention:anonymize-expired` hívja.
+- `Privacy\ExpiredReceiptAnonymizer` (`ExpiredRecordAnonymizer`, szabály `purchasing.receipts`): a számviteli idő lejárta után a bevételezés beszállító-hivatkozása és neve, megjegyzése és a készítő azonosítója ürül, a sorok leírása `[anonymized]` lesz (`received_at` szerint); az összegek maradnak. Az `ft:retention:anonymize-expired` hívja.
 
 ## Elfogadási feltételek
 

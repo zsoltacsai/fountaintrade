@@ -42,16 +42,21 @@ final readonly class PrivacyDeadlineReminders
                 continue;
             }
 
-            $sent[$event]++;
-
             if ($dryRun) {
+                $sent[$event]++;
+
                 continue;
             }
 
+            $column = $event === 'overdue' ? 'overdue_notified_at' : 'reminded_at';
+            $claimed = $this->table()->where('id', $row->id)->whereNull($column)->update([$column => $now]);
+
+            if ($claimed === 0) {
+                continue;
+            }
+
+            $sent[$event]++;
             $this->notify((int) $row->tenant_id, $event, (string) $row->type, $due);
-            $this->table()->where('id', $row->id)->update([
-                $event === 'overdue' ? 'overdue_notified_at' : 'reminded_at' => $now,
-            ]);
         }
 
         return $sent;

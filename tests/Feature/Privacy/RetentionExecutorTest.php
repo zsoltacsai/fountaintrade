@@ -6,19 +6,29 @@ namespace Tests\Feature\Privacy;
 
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Privacy\ExpiredRecordRetention;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRegimes;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRequests;
+use FountainTrade\Core\Contracts\Privacy\RetentionPolicy;
 use FountainTrade\Core\Contracts\Privacy\TenantFinalization;
 use FountainTrade\Core\Contracts\Privacy\TenantLifecycle;
+use FountainTrade\Core\Contracts\Tenancy\TenantDataPurge;
 use FountainTrade\Core\Models\Tenant;
+use FountainTrade\Core\Privacy\DatabaseTenantFinalization;
 use FountainTrade\Core\Privacy\PrivacyDeadlineReminders;
 use FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles;
+use Illuminate\Contracts\Config\Repository as ConfigRepository;
+use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
+use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Database\DatabaseManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
+use RuntimeException;
 use Tests\TestCase;
 
 final class RetentionExecutorTest extends TestCase
@@ -119,6 +129,16 @@ final class RetentionExecutorTest extends TestCase
         $recentSale = $this->sale($this->tenant, '2030-03-01');
         $oldReceipt = $this->receipt($this->tenant, '2010-05-01');
         $recentReceipt = $this->receipt($this->tenant, '2030-03-01');
+        $oldSaleLine = $this->saleLine($this->tenant, $oldSale, 'Old line');
+        $recentSaleLine = $this->saleLine($this->tenant, $recentSale, 'Recent line');
+        $oldReturn = $this->saleReturn($this->tenant, $oldSale, '2010-05-02');
+        $recentReturn = $this->saleReturn($this->tenant, $recentSale, '2030-03-02');
+        $oldReturnLine = $this->returnLine($this->tenant, $oldReturn, $oldSaleLine, 'Old return line');
+        $recentReturnLine = $this->returnLine($this->tenant, $recentReturn, $recentSaleLine, 'Recent return line');
+        $oldClosing = $this->closing($this->tenant, '2010-05-01');
+        $recentClosing = $this->closing($this->tenant, '2030-03-01');
+        $oldReceiptLine = $this->receiptLine($this->tenant, $oldReceipt, 'Old receipt line');
+        $recentReceiptLine = $this->receiptLine($this->tenant, $recentReceipt, 'Recent receipt line');
         $now = CarbonImmutable::parse('2030-06-01');
         $retention = app(ExpiredRecordRetention::class);
 
@@ -134,8 +154,8 @@ final class RetentionExecutorTest extends TestCase
             $anonymized[$result['tenant_id'].':'.$result['rule']] = $result['outcome']?->anonymized;
         }
         $this->assertSame(1, $anonymized[$this->tenant->id.':invoicing.invoices']);
-        $this->assertSame(1, $anonymized[$this->tenant->id.':pos.sales']);
-        $this->assertSame(1, $anonymized[$this->tenant->id.':purchasing.receipts']);
+        $this->assertSame(5, $anonymized[$this->tenant->id.':pos.sales']);
+        $this->assertSame(2, $anonymized[$this->tenant->id.':purchasing.receipts']);
 
         $invoice = DB::table('invoicing_invoices')->where('id', $oldInvoice)->first();
         $this->assertSame('[anonymized]', $invoice->buyer_name);
@@ -153,6 +173,24 @@ final class RetentionExecutorTest extends TestCase
         $this->assertSame(1270, (int) $sale->gross_total);
         $this->assertSame('Sale note', DB::table('pos_sales')->where('id', $recentSale)->value('note'));
 
+        $this->assertSame('[anonymized]', DB::table('pos_sale_lines')->where('id', $oldSaleLine)->value('description'));
+        $this->assertSame(1270, (int) DB::table('pos_sale_lines')->where('id', $oldSaleLine)->value('gross_total'));
+        $this->assertSame('Recent line', DB::table('pos_sale_lines')->where('id', $recentSaleLine)->value('description'));
+        $return = DB::table('pos_returns')->where('id', $oldReturn)->first();
+        $this->assertNull($return->reason);
+        $this->assertNull($return->actor_id);
+        $this->assertSame(1270, (int) $return->gross_total);
+        $this->assertSame('Return reason', DB::table('pos_returns')->where('id', $recentReturn)->value('reason'));
+        $this->assertSame('[anonymized]', DB::table('pos_return_lines')->where('id', $oldReturnLine)->value('description'));
+        $this->assertSame('Recent return line', DB::table('pos_return_lines')->where('id', $recentReturnLine)->value('description'));
+        $closing = DB::table('pos_daily_closings')->where('id', $oldClosing)->first();
+        $this->assertNull($closing->note);
+        $this->assertNull($closing->actor_id);
+        $this->assertSame(1270, (int) $closing->gross_total);
+        $this->assertSame('Closing note', DB::table('pos_daily_closings')->where('id', $recentClosing)->value('note'));
+        $this->assertSame('[anonymized]', DB::table('purchasing_receipt_lines')->where('id', $oldReceiptLine)->value('description'));
+        $this->assertSame('Recent receipt line', DB::table('purchasing_receipt_lines')->where('id', $recentReceiptLine)->value('description'));
+
         $receipt = DB::table('purchasing_receipts')->where('id', $oldReceipt)->first();
         $this->assertNull($receipt->supplier_name);
         $this->assertNull($receipt->note);
@@ -166,6 +204,62 @@ final class RetentionExecutorTest extends TestCase
             $this->assertSame(0, $result['outcome']?->anonymized);
         }
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'privacy.retention.anonymized')->where('tenant_id', $this->tenant->id)->where('subject_id', 'invoicing.invoices')->count());
+    }
+
+    public function test_a_regime_whose_accounting_period_is_unverified_is_skipped_unless_the_config_allows_it(): void
+    {
+        $retention = app(ExpiredRecordRetention::class);
+        $now = CarbonImmutable::parse('2030-06-01');
+        $germany = Tenant::create(['name' => 'German Store', 'country_code' => 'DE']);
+        $invoice = $this->invoice($germany, '2010-05-01');
+
+        $this->assertNull($retention->cutoffFor('invoicing.invoices', 'DE', $now));
+        $this->assertNotNull($retention->cutoffFor('invoicing.invoices', 'HU', $now));
+
+        $retention->anonymizeExpired($now);
+        $this->assertSame('Zita Zöld', DB::table('invoicing_invoices')->where('id', $invoice)->value('buyer_name'));
+
+        config(['core_retention.allow_unverified_accounting_retention' => true]);
+        $this->assertNotNull($retention->cutoffFor('invoicing.invoices', 'DE', $now));
+
+        $retention->anonymizeExpired($now);
+        $this->assertSame('[anonymized]', DB::table('invoicing_invoices')->where('id', $invoice)->value('buyer_name'));
+    }
+
+    public function test_a_non_positive_accounting_period_never_produces_a_cutoff(): void
+    {
+        config(['core_privacy_regimes.accounting_retention_years.HU' => 0]);
+
+        $this->assertNull(app(ExpiredRecordRetention::class)->cutoffFor('invoicing.invoices', 'HU', CarbonImmutable::parse('2030-06-01')));
+    }
+
+    public function test_a_failing_export_directory_removal_does_not_undo_the_finalization(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $this->enableFeature('core.tenant-lifecycle');
+        $this->actingAs($owner)->postJson(route('core.tenant-lifecycle.deletion.request'), ['password' => 'password'])->assertStatus(202);
+        app(TenantLifecycle::class)->purgeDue(CarbonImmutable::now()->addDays(31));
+
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('deleteDirectory')->andThrow(new RuntimeException('disk unavailable'));
+        $factory = Mockery::mock(FilesystemFactory::class);
+        $factory->shouldReceive('disk')->andReturn($disk);
+
+        $finalization = new DatabaseTenantFinalization(
+            app(DatabaseManager::class),
+            app(ConfigRepository::class),
+            $factory,
+            app(AuditLog::class),
+            app(RetentionPolicy::class),
+            app(ExpiredRecordRetention::class),
+            app(TenantDataPurge::class),
+        );
+
+        $this->assertSame([$this->tenant->id], $finalization->finalizeDue(CarbonImmutable::now()->addYears(10)));
+        $this->assertNull(Tenant::withTrashed()->find($this->tenant->id));
+        $entry = DB::table('core_audit_logs')->where('action', 'tenant.finalized')->first();
+        $this->assertNotNull($entry);
+        $this->assertStringContainsString('"exports_removed":false', (string) $entry->context);
     }
 
     public function test_the_anonymize_command_runs_without_expired_records(): void
@@ -330,6 +424,108 @@ final class RetentionExecutorTest extends TestCase
             'received_at' => $date,
             'created_at' => $date,
             'updated_at' => $date,
+        ]);
+    }
+
+    private function saleLine(Tenant $tenant, int $saleId, string $description): int
+    {
+        return (int) DB::table('pos_sale_lines')->insertGetId([
+            'tenant_id' => $tenant->id,
+            'sale_id' => $saleId,
+            'description' => $description,
+            'quantity' => 1,
+            'unit_price_net' => 1000,
+            'vat_rate_basis_points' => 2700,
+            'net_total' => 1000,
+            'vat_total' => 270,
+            'gross_total' => 1270,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function saleReturn(Tenant $tenant, int $saleId, string $date): int
+    {
+        return (int) DB::table('pos_returns')->insertGetId([
+            'tenant_id' => $tenant->id,
+            'sale_id' => $saleId,
+            'location_id' => 1,
+            'type' => 'return',
+            'refund_method' => 'cash',
+            'currency_code' => 'HUF',
+            'net_total' => 1000,
+            'vat_total' => 270,
+            'gross_total' => 1270,
+            'reason' => 'Return reason',
+            'actor_id' => 1,
+            'returned_at' => $date,
+            'created_at' => $date,
+            'updated_at' => $date,
+        ]);
+    }
+
+    private function returnLine(Tenant $tenant, int $returnId, int $saleLineId, string $description): int
+    {
+        return (int) DB::table('pos_return_lines')->insertGetId([
+            'tenant_id' => $tenant->id,
+            'return_id' => $returnId,
+            'sale_line_id' => $saleLineId,
+            'description' => $description,
+            'quantity' => 1,
+            'unit_price_net' => 1000,
+            'vat_rate_basis_points' => 2700,
+            'net_total' => 1000,
+            'vat_total' => 270,
+            'gross_total' => 1270,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function closing(Tenant $tenant, string $date): int
+    {
+        return (int) DB::table('pos_daily_closings')->insertGetId([
+            'tenant_id' => $tenant->id,
+            'closing_date' => $date,
+            'scope_key' => 'all',
+            'currency_code' => 'HUF',
+            'sales_count' => 1,
+            'returns_count' => 0,
+            'sales_net_total' => 1000,
+            'sales_vat_total' => 270,
+            'sales_gross_total' => 1270,
+            'returns_net_total' => 0,
+            'returns_vat_total' => 0,
+            'returns_gross_total' => 0,
+            'net_total' => 1000,
+            'vat_total' => 270,
+            'gross_total' => 1270,
+            'vat_breakdown' => '[]',
+            'payment_breakdown' => '[]',
+            'cash_summary' => '[]',
+            'note' => 'Closing note',
+            'actor_id' => 1,
+            'closed_at' => $date,
+            'created_at' => $date,
+            'updated_at' => $date,
+        ]);
+    }
+
+    private function receiptLine(Tenant $tenant, int $receiptId, string $description): int
+    {
+        return (int) DB::table('purchasing_receipt_lines')->insertGetId([
+            'tenant_id' => $tenant->id,
+            'receipt_id' => $receiptId,
+            'product_id' => 1,
+            'description' => $description,
+            'quantity' => 1,
+            'unit_cost_net' => 1000,
+            'vat_rate_basis_points' => 2700,
+            'net_total' => 1000,
+            'vat_total' => 270,
+            'gross_total' => 1270,
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
     }
 
