@@ -1,0 +1,2 @@
+### 2026-12-08, Claude, Inventory: a LOT/FEFO QA-javítások (`feat/inventory-lot-fefo`)
+- Az átvezetés `InvalidStockLot`/`InsufficientLotStock` hibája `422` (`lines`), nem `500`; a tételfelosztás egy mozgáson belül tételenként egy sorba olvad; a hibás tételmennyiség `InvalidStockLot`; az `allowNegative` (POS offline) a tétel-kiosztáson is érvényes; a null lejáratú tétel átvezetési összeolvadása dokumentálva és tesztelt (`details.md` T1). Tesztek: `StockLotTest`.

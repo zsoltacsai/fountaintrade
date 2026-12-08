@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use FountainTrade\Inventory\Contracts\InsufficientLotStock;
 use FountainTrade\Inventory\Contracts\InsufficientStock;
 use FountainTrade\Inventory\Contracts\InvalidStockLot;
+use FountainTrade\Inventory\Contracts\InvalidStockMovement;
 use FountainTrade\Inventory\Contracts\StockLotQuantity;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
@@ -22,11 +23,11 @@ final readonly class StockLotAllocator
      * @param  list<StockLotQuantity>  $lots
      * @return list<StockLotQuantity>
      */
-    public function apply(StockMovement $movement, int $levelBefore, int $delta, StockMovementReason $reason, array $lots): array
+    public function apply(StockMovement $movement, int $levelBefore, int $delta, StockMovementReason $reason, array $lots, bool $allowNegative = false): array
     {
         return $delta > 0
             ? $this->receive($movement, $delta, $lots)
-            : $this->issue($movement, $levelBefore, -$delta, $reason, $lots);
+            : $this->issue($movement, $levelBefore, -$delta, $reason, $lots, $allowNegative);
     }
 
     /**
@@ -39,7 +40,7 @@ final readonly class StockLotAllocator
         $allocations = [];
 
         foreach ($lots as $input) {
-            $quantity = Quantity::toMillis($input->quantity);
+            $quantity = self::lotMillis($input->quantity);
 
             if ($quantity <= 0) {
                 throw InvalidStockLot::quantityMismatch();
@@ -90,7 +91,7 @@ final readonly class StockLotAllocator
      * @param  list<StockLotQuantity>  $lots
      * @return list<StockLotQuantity>
      */
-    private function issue(StockMovement $movement, int $levelBefore, int $need, StockMovementReason $reason, array $lots): array
+    private function issue(StockMovement $movement, int $levelBefore, int $need, StockMovementReason $reason, array $lots, bool $allowNegative): array
     {
         $enforceExpiry = in_array($reason, [StockMovementReason::Issue, StockMovementReason::TransferOut], true);
         $today = new DateTimeImmutable('today');
@@ -101,11 +102,11 @@ final readonly class StockLotAllocator
             ->get();
         $lotSum = $this->sum($lotsBefore);
         $blocked = $enforceExpiry ? $this->sum($lotsBefore->filter(static fn (StockLot $lot): bool => self::isExpired($lot, $today))) : 0;
-        $allocations = [];
+        $perLot = [];
         $taken = 0;
 
         foreach ($lots as $input) {
-            $quantity = Quantity::toMillis($input->quantity);
+            $quantity = self::lotMillis($input->quantity);
 
             if ($quantity <= 0) {
                 throw InvalidStockLot::quantityMismatch();
@@ -128,7 +129,7 @@ final readonly class StockLotAllocator
             $taken += $quantity;
             $lot->quantity = Quantity::fromMillis(Quantity::toMillis($lot->quantity) - $quantity);
             $lot->save();
-            $allocations[] = $this->record($movement, $lot, -$quantity);
+            $perLot[$lot->id] = [$lot, ($perLot[$lot->id][1] ?? 0) + $quantity];
         }
 
         if ($taken > $need) {
@@ -151,11 +152,11 @@ final readonly class StockLotAllocator
                 $remaining -= $take;
                 $lot->quantity = Quantity::fromMillis(Quantity::toMillis($lot->quantity) - $take);
                 $lot->save();
-                $allocations[] = $this->record($movement, $lot, -$take);
+                $perLot[$lot->id] = [$lot, ($perLot[$lot->id][1] ?? 0) + $take];
             }
         }
 
-        if ($remaining > $levelBefore - $lotSum) {
+        if (! $allowNegative && $remaining > $levelBefore - $lotSum) {
             throw InsufficientStock::forLevel(
                 $movement->location_id,
                 $movement->product_id,
@@ -164,7 +165,10 @@ final readonly class StockLotAllocator
             );
         }
 
-        return $allocations;
+        return array_values(array_map(
+            fn (array $entry): StockLotQuantity => $this->record($movement, $entry[0], -$entry[1]),
+            $perLot,
+        ));
     }
 
     /**
@@ -215,6 +219,15 @@ final readonly class StockLotAllocator
     private static function isExpired(StockLot $lot, DateTimeImmutable $today): bool
     {
         return $lot->expires_on !== null && $lot->expires_on->format('Y-m-d') < $today->format('Y-m-d');
+    }
+
+    private static function lotMillis(string $quantity): int
+    {
+        try {
+            return Quantity::toMillis($quantity);
+        } catch (InvalidStockMovement) {
+            throw InvalidStockLot::quantityMismatch();
+        }
     }
 
     private static function lotNumber(string $value): string

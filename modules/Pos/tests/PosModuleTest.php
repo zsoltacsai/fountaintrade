@@ -29,7 +29,9 @@ final class PosModuleTest extends TestCase
         $this->assertArrayHasKey('pos.sales.manual-line', $pos->permissions);
         $this->assertArrayHasKey('pos.sales.approve-manual-line', $pos->permissions);
         $this->assertArrayHasKey('pos.settings.manage', $pos->permissions);
+        $this->assertArrayHasKey('pos.devices.manage', $pos->permissions);
         $this->assertArrayHasKey('pos.sale-sound', $pos->features);
+        $this->assertArrayHasKey('pos.offline', $pos->features);
     }
 
     public function test_pos_service_provider_is_registered(): void

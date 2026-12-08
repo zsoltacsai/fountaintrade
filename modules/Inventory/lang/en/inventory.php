@@ -178,6 +178,7 @@ return [
         'errors' => [
             'invalid' => 'The transfer is invalid: use two different locations and each product only once, with a positive quantity.',
             'insufficient' => 'The transfer was rejected: the source location does not have enough stock or the quantity is invalid.',
+            'lot' => 'The transfer was rejected: the destination already holds a lot with the same number and a different expiry date, or a lot is expired.',
         ],
     ],
     'stock_takes' => [

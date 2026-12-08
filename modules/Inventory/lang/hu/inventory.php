@@ -178,6 +178,7 @@ return [
         'errors' => [
             'invalid' => 'Az átvezetés érvénytelen: két különböző telephely kell, minden termék csak egyszer szerepelhet, pozitív mennyiséggel.',
             'insufficient' => 'Az átvezetést elutasítottuk: a forrás telephelyen nincs elég készlet, vagy a mennyiség érvénytelen.',
+            'lot' => 'Az átvezetést elutasítottuk: a célon ugyanilyen számú tétel már más szavatossági idővel szerepel, vagy egy tétel lejárt.',
         ],
     ],
     'stock_takes' => [
