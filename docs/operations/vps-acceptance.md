@@ -52,6 +52,11 @@ Jegyzőkönyv: dátum, gép (szolgáltató, méret, disztribúció), az `ft-depl
 | S9 | K | Lejárat-riasztás | `FT_MONITOR_CERT_WARN_DAYS` ideiglenes megnövelése, `ft-monitor run` | a `certificate` ellenőrzés `warn`, a webhook megkapja |
 | S10 | A | OCSP-cím a tanúsítványon | `openssl x509 -noout -ocsp_uri -in "$FT_TLS_DIR/fullchain.pem"` | üres kimenet: az OCSP-tűzés mellőzése helyes ([`tls.md`](tls.md) 3.2); ha van cím, a döntés újragondolandó |
 | S11 | K | Párhuzamos futás és tanúsítvány nélküli megújítás | `ft-tls renew` a kibocsátás előtt; majd két `ft-tls renew` egyszerre | az első `nothing to renew`; a második vár a zárra, vagy `another ft-tls run holds` üzenettel kilép; a `current` link egyetlen lépésben vált |
+| S12 | K | Ügyfél-domain igazolása | `ft-tenant-tls add <teszt-domain>`, a TXT- és A-rekord létrehozása, `ft-tenant-tls verify <teszt-domain>` | `verified`; a TXT nélküli vagy más címre mutató domain elutasítva |
+| S13 | K | Ügyfél-domain kibocsátása (staging, majd éles) | `FT_TLS_STAGING=1 ft-tenant-tls issue <teszt-domain>`, majd éles | a szerverblokk betöltődik (`nginx -t`, újratöltés); `curl -sI --resolve` a domainre HTTPS 200/302 és `strict-transport-security`; az SNI az ügyfél-tanúsítványt adja, az elsődleges név az elsődlegest |
+| S14 | A | Ügyfél-domain megújítása | `ft-tenant-tls-renew.timer` futása a lejárat előtti ablakban (vagy `certbot renew --force-renewal` egy tesztnévre) | új ujjlenyomat, egyetlen újratöltés; a többi domain és az elsődleges tanúsítvány érintetlen; `ft-tenant-tls check` zöld |
+| S15 | K | Ügyfél-domain eltávolítása | `ft-tenant-tls remove <teszt-domain>` | a szerverblokk és a tanúsítvány eltűnt, az edge fut, az elsődleges domain nem szakadt meg |
+| S16 | A | Hibás ügyfél-blokk védelme | egy tenant `.conf` kézi elrontása és `ft-tenant-tls render` | az `nginx -t` elbukik, az edge nem töltődik újra, az előző blokk marad |
 
 ## B. Mentés és visszaállítás
 

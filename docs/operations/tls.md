@@ -38,6 +38,8 @@ Az edge (nginx, `compose.prod.yaml` `edge` szolgáltatás) alapból csak HTTP-t 
 - **Ellenőrzés a VPS-en (S10):** `openssl x509 -noout -ocsp_uri -in "$FT_TLS_DIR/fullchain.pem"`: üres kimenet esetén a döntés érvényes. **Nincs kipróbálva** valódi tanúsítványon; a CA közleménye a kibocsátás napján újraolvasandó.
 - **Mikor kell újragondolni:** ha másik CA-ra váltunk, amelynek a tanúsítványa OCSP-címet tartalmaz. Akkor: `ssl_stapling on; ssl_stapling_verify on; ssl_trusted_certificate /etc/nginx/tls/fullchain.pem;` és egy `resolver` a konténer DNS-ére, majd `nginx -t` és az `openssl s_client -connect <host>:443 -status` próba.
 
+Az ügyfelek saját domainjeinek tanúsítványa külön eszközzel készül: [`tenant-domains.md`](tenant-domains.md) (`ft-tenant-tls`).
+
 ## 4. Mi van kipróbálva és mi nincs
 
 **Kipróbálva (helyben):**

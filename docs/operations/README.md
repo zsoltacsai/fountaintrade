@@ -9,6 +9,7 @@
 | [`install.md`](install.md) | az első telepítés: gazdagép, projektfájlok, `ft-bootstrap`, titkok, mentés, frissítő kulcsok, `ft-deploy install` |
 | [`tls.md`](tls.md) | DNS, TLS-lezárás az edge-en, tanúsítvány kiadása és megújítása (`ft-tls`), HSTS, visszaállás |
 | [`routine.md`](routine.md) | napi, heti és havi teendők, frissítés és visszalépés, riasztás esetén teendők, kapacitás |
+| [`tenant-domains.md`](tenant-domains.md) | az ügyfél-domainek TLS-e: TXT-igazolás, HTTP-01, tanúsítvány-tár, megújítás, nginx-betöltés (`ft-tenant-tls`) |
 | [`vps-acceptance.md`](vps-acceptance.md) | **VPS-átvételi lista**: mit kell a valódi gépen lefuttatni és milyen eredmény fogadható el |
 | [`coverage.md`](coverage.md) | a terv 7., 10. és 14. szakaszának lefedettségi táblája: terv-pont, PR, állapot, mi van még hátra a VPS-en |
 
@@ -44,7 +45,7 @@
 
 - **A projektfájlok (`compose.prod.yaml`, `ops/`) nem részei a kiadási image-nek.** Az `ft-deploy deploy` csak az image-eket cseréli. A kiadási jegyzet „Gazdagép-fájlok” szakasza és a `release-meta.json` `host_files` mezője jelzi, ha egy kiadás ilyen fájlt módosít; ilyenkor a gazdagépen `ft-bootstrap sync X.Y.Z` (előnézet, a változó fájlok listájával), majd `ft-bootstrap sync X.Y.Z --apply` (a címke kicsekkolása, az idempotens `install`, az ügynök újraindítása; telepítés futása vagy helyi módosítás esetén megtagadja). Az admin felület ezt még nem kéri: a lépés kézi, az automatikus (ügynök általi) szinkron nyitott. A `compose.prod.yaml` változása a következő telepítéssel (`ft-deploy deploy`) lép életbe. **Nincs kipróbálva** valódi gazdagépen (bats-tesztek, helyi git-távoli tárral).
 - **Hibafigyelés (Sentry vagy GlitchTip)** nincs bekötve; a napló a Docker naplózóján át érhető el, a figyelő a kivételek számát figyeli ([`../monitoring.md`](../monitoring.md)).
-- **Egyedi bérlői domainek TLS-e** nincs megoldva: az `ft-tls` egyetlen gazdanévre (`FT_TLS_DOMAIN`) ad ki tanúsítványt.
+- **Egyedi bérlői domainek TLS-e**: az `ft-tls` egyetlen gazdanévre (`FT_TLS_DOMAIN`) ad tanúsítványt; az ügyfél-domainekre az `ft-tenant-tls` (TXT-igazolás, HTTP-01, tanúsítvány-tár, megújítás, nginx-betöltés) adja az alapot: [`tenant-domains.md`](tenant-domains.md). Az alkalmazás oldala (domain–bérlő összerendelés, admin felület) **nincs kész**, és valódi CA-val vagy DNS-sel **nincs kipróbálva**.
 - **Objektumzár vagy verziózás** a külső mentési helyen nincs kipróbálva ([`../backup.md`](../backup.md) 4. pont).
 - A passkey- és kulcsrotációs szabályok: [`../app-key-rotation.md`](../app-key-rotation.md).
 
