@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -u
+
+printf 'curl %s\n' "$*" >>"${STUB_CURL_LOG:-/dev/null}"
+
+while (($#)); do
+    if [[ $1 == --config ]]; then
+        cat "$2" >>"${STUB_CURL_LOG:-/dev/null}"
+    fi
+    shift
+done
+
+[[ -z ${STUB_CURL_FAIL:-} ]]
