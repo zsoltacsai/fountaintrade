@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Requests\Admin\ConfirmUpdateActionRequest;
 use App\Http\Requests\Admin\InstallUpdateRequest;
+use App\Http\Requests\Admin\SyncHostFilesRequest;
 use App\Updates\UpdateManager;
 use App\Updates\UpdateRequestRefused;
 use Illuminate\Http\RedirectResponse;
@@ -24,6 +25,7 @@ final readonly class UpdateController
         'unknown_version' => 'admin.updates.error.unknown_version',
         'not_installable' => 'admin.updates.error.not_installable',
         'nothing_to_roll_back_to' => 'admin.updates.error.nothing_to_roll_back_to',
+        'nothing_to_sync' => 'admin.updates.error.nothing_to_sync',
         'inbox_unavailable' => 'admin.updates.error.inbox_unavailable',
     ];
 
@@ -46,6 +48,16 @@ final readonly class UpdateController
     public function install(InstallUpdateRequest $request): RedirectResponse
     {
         return $this->dispatch($request, fn (): string => $this->updates->install(
+            (string) $request->validated('version'),
+            (int) $request->user()->getAuthIdentifier(),
+            (string) $request->user()->email,
+            $request->ip(),
+        ));
+    }
+
+    public function syncHost(SyncHostFilesRequest $request): RedirectResponse
+    {
+        return $this->dispatch($request, fn (): string => $this->updates->syncHostFiles(
             (string) $request->validated('version'),
             (int) $request->user()->getAuthIdentifier(),
             (string) $request->user()->email,

@@ -160,7 +160,8 @@ check_releases() {
                     installable: $installable,
                     reason: (if $reason == "" then null else $reason end),
                     modules_changed: [$meta.modules[] | select(.changed) | .directory],
-                    migrations: {expand: ($meta.migrations.expand | length), contract: ($meta.migrations.contract | length)}
+                    migrations: {expand: ($meta.migrations.expand | length), contract: ($meta.migrations.contract | length)},
+                    host_files: ($meta.host_files // null)
                 }]' <<<"$entries"); then
                 check_fail "cannot build the release list for $version"
 
