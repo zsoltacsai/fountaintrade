@@ -39,6 +39,8 @@ return [
         'duplicate_barcode' => 'A vonalkód már egy másik termékhez tartozik.',
         'duplicate_barcode_in_file' => 'Ugyanez a vonalkód korábban már szerepel a fájlban egy másik terméknél.',
         'barcode_checksum' => 'A vonalkód ellenőrző számjegye nem egyezik; a vonalkód változtatás nélkül került be.',
+        'category_restored' => 'A kategória archivált; az import alkalmazása visszaállítja.',
+        'brand_restored' => 'A márka archivált; az import alkalmazása visszaállítja.',
         'negative_price' => 'Az ár nem lehet negatív.',
         'invalid_price' => 'Az ár nem érvényes összeg.',
         'unknown_vat_rate' => 'Az ÁFA-kulcs vagy -státusz ismeretlen (27%, 18%, 5%, 0%, AAM vagy TAM használható).',

@@ -31,12 +31,29 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - **Átvezetés (L2):** `inventory_stock_transfers` (+ sorok), `StockTransfers::transfer`: azonnali, egy tranzakció; a sorok termékazonosító szerint rendezve mennek (holtpont ellen), minden sor egy `TransferOut` és egy `TransferIn` mozgás a telephelyeken. Nincs „úton lévő” állapot. Azonos vagy inaktív telephely, ismeretlen termék, elégtelen készlet: az egész átvezetés visszagörgetődik. `TransferOut`/`TransferIn` csak az átvezetéssel keletkezhet: a kézi mozgásűrlap (`StockMovementReason::manual()`) nem fogadja. `StockTransferred` esemény és audit.
 - **Leltár (L3):** `inventory_stock_takes` (+ sorok; `open` → `completed`/`cancelled`), `StockTakes::open/count/complete/cancel`. A számláló a számolás pillanatában rögzíti a várt készletet; a különbség = számolt − a számoláskori várt készlet, tehát a számolás után érkező mozgások megmaradnak (nem „abszolút értékre állítás”). A lezárás a különbségeket `Adjustment` mozgásként írja a főkönyvbe (`StockLedger`), a nem számolt termék változatlan. Telephelyenként egyszerre egy nyitott leltár. `StockTakeStatusChanged` esemény és audit (`inventory.stocktake.open|completed|cancelled`).
 - A termékneveket az új oldalak a `ProductCatalog::findMany` szerződésen oldják fel; a készletlista is ezt használja (nincs N+1).
-- Nem készült: lot/szavatossági idő/sorozatszám (FEFO), előrejelzés a készletnapokon túl, a készletlista keresése és lapozása, „úton lévő” átvezetés, a bérlő-purge törlési sorrendje.
+- **Készletlista (S1):** `GET stock` szűrői: `q` (terméknév vagy cikkszám a `ProductCategoryCatalog`/`ProductIdLookup` szerződésen át), `category_id`, `status` (`low`: a küszöb alatt, `zero`: nulla készlet); lapozás 50 soronként (`pagination`), a kategórialista a Catalog szerződésből. A szűrés az Inventory saját készletszint-lekérdezésén fut, a Catalog táblájához nem nyúl.
+- Nem készült (indokkal, lásd a lefedettségi táblát): sorozatszám, „úton lévő” átvezetés.
 
 ## Archivált termék és bérlő-purge (A1)
 
 - Az archivált (soft delete) termék (`ProductData::archived`) készlete megmarad és olvasható; a `StockLedger::record` rajta **csak csökkentő** mozgást enged (a maradék leírható), növelőt (bevételezés, pozitív korrekció, átvezetés bejövő oldala) `ProductNotInCatalog`-gal utasít el, amely a HTTP rétegben 422.
 - **Bérlő-purge:** `Services\InventoryDataPurger` (`Core\Contracts\Tenancy\TenantDataPurger`, címke `core.tenancy.data-purgers`) a mozgásokat, készletszinteket, küszöbértékeket, átvezetés- és leltársorokat, majd az átvezetéseket, leltárakat és végül a telephelyeket törli (a `RESTRICT` kompozit FK-k miatt ebben a sorrendben); a Core `TenantDataPurge` az Inventoryt a Catalog előtt futtatja. A számviteli megőrzési szabály (`inventory.movements`) a purge **előtt** érvényes: a purge-ot a bérlő-életciklus (Core S8) csak a megőrzési idő letelte után hívhatja.
+
+## Tétel (LOT) és szavatossági idő, FEFO (T1)
+
+- **Modell:** `inventory_stock_lots` (telephely × termék × `lot_number`, `expires_on` nullable, `quantity`; egyedi `(tenant_id, location_id, product_id, lot_number)`, a `lot_number` egyezése az adatbázis kis- és nagybetű-érzéketlen egyenlőségén megy) és `inventory_stock_movement_lots` (mozgásonkénti, előjeles tételfelosztás). A tétel a készletszint **részhalmaza**: a `StockLevel` marad a mérvadó összeg, a tételek összege legfeljebb ennyi; a különbség a „tétel nélküli” készlet. Tétel nélküli mozgás ugyanúgy működik, mint eddig.
+- **Bevételezés (pozitív mozgás):** a `StockMovementInput::$lots` (`StockLotQuantity`: `lotNumber`, `expiresOn` `Y-m-d`, `quantity` pozitív nagyság) tételt hoz létre vagy tölt fel. A tételek összege nem haladhatja meg a mozgás mennyiségét (a maradék tétel nélküli). Létező tétel szavatossági ideje nem változik (`InvalidStockLot::expiryMismatch`); ha addig nem volt, megadható. A tételszám 1–64 nyomtatható karakter, a dátum érvényes `Y-m-d`.
+- **Kiadás (negatív mozgás):** a megadott tételekből pontosan annyi fogy; a hiányzó rész **FEFO** szerint (legkorábbi lejárat, a lejárat nélküli tétel utoljára, azonos lejáratnál a régebbi tétel), majd a tétel nélküli készletből. Elégtelen tételkészlet vagy ismeretlen tétel: `InsufficientLotStock`.
+- **Lejárt tétel:** `Issue` és `TransferOut` **soha nem** vesz lejárt tételből (sem FEFO-val, sem név szerint: `InvalidStockLot::expired`); a lejárt tétel készlete ilyenkor nem elérhető (`InsufficientStock`, az `available` a lejárt tételek nélküli készlet). `Adjustment` (pl. leltár, selejtezés) bármely tételből vehet, a lejárt fogy elsőként. A lejárati nap még érvényes (`expires_on >= ma`).
+- **Átvezetés:** a kimenő oldal FEFO-felosztását a bejövő oldal változatlanul felveszi (azonos tételszám és szavatossági idő a célon); leltár: a különbség `Adjustment`, a negatív rész FEFO-val fogy.
+- **Atomicitás:** az egész felosztás a főkönyvi tranzakcióban fut, a készletszint sorának zárolása alatt; hiba esetén semmi nem íródik. A `StockChanged` esemény nem változott (a tételfelosztás a `StockMovementData::$lots` mezőben és az új táblában él).
+- **Szerződés (additív):** `Contracts\StockLots` (`forProduct(locationId, productId)`: pozitív tételek FEFO-sorrendben, `expiring(onOrBefore, locationId = null, limit = 500)`: a megadott napig lejáró vagy lejárt, pozitív készletű tételek lejárat szerint), `StockLotData`, `StockLotQuantity`, `StockMovementInput::$lots`, `StockMovementData::$lots` (előjeles), hibák: `InvalidStockLot`, `InsufficientLotStock`.
+- **Felület és jelzés:** a mozgásűrlap opcionális tételszám- és szavatossági mezője; `GET lots` (`inventory.lots.index`, `inventory.stock.view`): FEFO-sorrendű tétellista telephelyre, `status` (`expiring`, `expired`, `all`) és `days` (1–365, alapból 30) szűrővel, lapozva, lejárt és közelgő darabszámmal; a készletlista tetején figyelmeztetés, ha 30 napon belül lejáró vagy lejárt tétel van. Értesítési csatorna még nincs (mint az alacsony készletnél): a jelzés a lista és a `StockLots::expiring()`, esemény-alapú értesítés a Customers/értesítő csatorna szelettel jöhet.
+- **Nem készült (indokkal):** sorozatszám (egyedi darabkövetés) – a kiadási mintája (darab-azonosító a POS-soron) a POS/Purchasing szeletre vár, a tábla- és szerződésváltozás nem előfeltétele; tétel a készletimportban (`stock` célpont) – az import-v1 formátum véglegesítése után; a POS és a Purchasing bekötése (tételválasztás a soron) – az ő szeletük, a szerződés (`StockMovementInput::$lots`) kész rá; nincs adatbázis-FK a `lot_id` és a katalógus között (modulhatár), a `movement_lots` FK-ja a mozgásra és a tételre mutat, a purge ebben a sorrendben töröl.
+- **`allowNegative` (POS offline szinkron):** a tétel-kiosztás is tiszteletben tartja: a tételek FEFO szerint így is fogynak, de a tétel nélküli maradék a szintet nullánál mélyebbre is vihetné, ezért ilyenkor nincs `InsufficientStock` (a lejárt tételt a kiadás ekkor sem veszi, a hiányzó rész a tételen kívüli készletből megy negatívba).
+- **Egy mozgás, egy sor tételenként:** a kiadás explicit és FEFO szerinti felosztása azonos tételre egy bejegyzésbe olvad (`StockMovementData::$lots`, `inventory_stock_movement_lots`), így tételszám nem ismétlődik.
+- **Átvezetés és lejárat:** az átvezetés a kiadott tételeket a célon azonos számmal, azonos lejárattal veszi be. Ha a cél már tartalmaz ugyanilyen számú tételt **más** lejárattal, az egész átvezetés visszagörgetődik (`InvalidStockLot`), a vezérlő `422`-t ad a `lines` mezőn. Lejárat nélküli tétel a cél azonos számú tételébe olvad és annak lejáratát megtartja; lejárattal érkező tétel a cél lejárat nélküli, azonos számú tételébe olvadva beállítja annak lejáratát (a tétel lejárata így utólag megadható, módosítani nem lehet).
+- **Hibás tételmennyiség:** a nem szám alakú tételmennyiség `InvalidStockLot`, nem általános mozgáshiba.
 
 ## Import: visszavonás (I5)
 
@@ -47,7 +64,8 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `Contracts\LocationDirectory`: `find(int|string $id): ?LocationData`, `all(): list<LocationData>`; mindig az aktuális bérlőre szűrve, bérlő-kontextus nélkül `MissingTenantContext`.
 - `Contracts\LocationData`: `id`, `tenantId`, `code`, `name`, `addressLine1`, `addressLine2`, `city`, `postalCode`, `active`.
 - `Contracts\StockLedger`: `level(locationId, productId): ?StockLevelData`, `levelsAt(locationId): list<StockLevelData>`, `history(locationId, productId, limit = 20): list<StockMovementData>`, `record(StockMovementInput): StockMovementData`; mindig az aktuális bérlőre szűrve, bérlő-kontextus nélkül `MissingTenantContext`.
-- `Contracts\StockMovementInput`: `locationId`, `productId`, `quantity` (előjeles, legfeljebb 3 tizedes), `reason`, `note`, `actorId`, `importRunId` (opcionális, alapból `null`).
+- `Contracts\StockLots`, `StockLotData`, `StockLotQuantity`, `InvalidStockLot`, `InsufficientLotStock`: a tétel (LOT) és szavatossági idő szerződése, lásd T1.
+- `Contracts\StockMovementInput`: `locationId`, `productId`, `quantity` (előjeles, legfeljebb 3 tizedes), `reason`, `note`, `actorId`, `importRunId` (opcionális, alapból `null`), `allowNegative` (opcionális, alapból `false`; igaz értéknél a kiadás a szintet nullánál mélyebbre is viheti, `InsufficientStock` nélkül; csak a POS offline szinkron használja, mert az eladott áru már elment). Opcionális `lots` (tételek, lásd T1).
 - `Contracts\StockLevelData`: `tenantId`, `locationId`, `productId`, `quantity`, `updatedAt`.
 - `Contracts\StockMovementData`: `id`, `tenantId`, `locationId`, `productId`, `quantity`, `reason`, `note`, `actorId`, `occurredAt`.
 - `Contracts\StockMovementReason`: `Receipt`, `Issue`, `Adjustment`; `label()` a fordítási kulcsot oldja fel.
@@ -73,6 +91,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `inventory_stock_levels` (`id`, `tenant_id` FK → `tenants` cascade, `location_id`, `product_id`, `quantity` `decimal(12,3)` alapból 0, időbélyegek; egyedi: `tenant_id` + `location_id` + `product_id`; index: `tenant_id` + `product_id`). A `(tenant_id, location_id)` kompozit FK a `inventory_locations` `(tenant_id, id)` kulcsára mutat, `RESTRICT` törléssel.
 - `inventory_stock_movements` (`id`, `tenant_id` FK → `tenants` cascade, `location_id`, `product_id`, `quantity` `decimal(12,3)` előjeles, `reason` 32, `note` nullable, `actor_id` nullable, időbélyegek). Indexek a tényleges lekérdezésekhez igazítva: `inventory_stock_movements_level_index` (`tenant_id`, `location_id`, `product_id`, `id`) a termék-történethez és `inventory_stock_movements_location_index` (`tenant_id`, `location_id`, `id`) a telephely utolsó mozgásaihoz; mindkét lekérdezés `ORDER BY id DESC`, így az index és a rendezés egyezik. A `(tenant_id, location_id)` kompozit FK szintén `RESTRICT`.
 - `inventory_stock_thresholds`, `inventory_stock_transfers` (+ `_lines`), `inventory_stock_takes` (+ `_lines`) (2026_12_07, bővítő migrációk, kompozit bérlői FK-k a telephelyre).
+- `inventory_stock_lots` és `inventory_stock_movement_lots` (2026_12_08, új táblák, lásd T1): a tétel kompozit FK-val a telephelyre, a mozgás-tétel FK-val a mozgásra és a tételre (`RESTRICT`); a purge előbb a mozgás-tételeket, a mozgásokat és a tételeket törli.
 - **Nincs adatbázis-szintű idegen kulcs a `catalog_products`-ra**: a modulhatár miatt a termék létezését a `Contracts\ProductCatalog` szerződés ellenőrzi íráskor; a törölt termék mozgásai megmaradnak, a listák a szerződésen oldják fel a terméknevet (hiányzó terméknél az azonosító látszik).
 
 ## Döntések
@@ -90,8 +109,29 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - Induló készlet import, JutaSoft „Raktárkészlet lista” profil (I4, az orchestrátor jelzése 2026-12-06): a fájlban nincs raktár-oszlop, a telephelyet a feltöltéskor kell megadni (futásszintű paraméter), a termék a `Kód` (cikkszám) vagy a `Vonalkód` alapján oldódik fel, a mennyiség a `Készlet` oszlop. A mostani célpont ezt nem zárja ki: a `location` oszlop opcionális (egyetlen aktív telephelynél az automatikus választás), a futásszintű telephely-paraméter a motor opció-szerződésének bővítése (dinamikus értéklista) után adható hozzá, a vonalkód a Catalog vonalkód-szeletével.
 - Induló készlet import: vonalkód szerinti termékfeloldás a Catalog vonalkód-szelete után; beszerzési egységár mező, ha a készletmodell vagy a Catalog tárolni kezdi; a hibás induló import javítása ma csak a `reconcile` opcióval megy (nincs visszavonás, I5).
-- Lot, szavatossági idő és sorozatszám (FEFO), „úton lévő” átvezetés, az előrejelzés a készletnapokon túl (a terv 3. pontja).
-- A készletlista lapozása és szűrése; most a telephely összes készletszintjét és az utolsó 20 mozgást tölti be (a terméknevek egy `findMany` hívással oldódnak fel).
+- Sorozatszám, „úton lévő” átvezetés, az előrejelzés a készletnapokon túl (a terv 3. pontja).
 - Készletmozgás a termék neve/sku szerinti kereséssel a nyers cikkszám helyett; vonalkód-beolvasás a későbbi MobileCount szelettel.
 - Valódi párhuzamossági teszt (két kapcsolat, versenyző mozgás) a készletszint upsert és a telephely törlése közé.
 - **F2 (böngészős végigjátszás): lezárva.** A Playwright E2E (`e2e/playwright.config.ts`, `e2e/specs/inventory.spec.ts`, `npm run e2e`) a `main` beolvasztása után chromiumon és firefoxon zöld a helyi stacken; a parancs, a környezet és a poll-számok a központi naplóban vannak. A korábbi megszakadás a teszt várakozásából eredt (4 s rövidebb volt a terhelt gépen mért válaszidőnél), nem alkalmazáshiba: a POST a szerveren végbement, csak a böngésző kérése szakadt meg. A spec ezért nem küld újra, hanem reloaddal pollozza a szerver állapotát.
+
+## Lefedettségi tábla (a terv 3. és 5. pontja, 2026-12-08)
+
+| Tétel | Állapot | PR |
+|---|---|---|
+| Telephelyek | kész | #43 |
+| Készletszint, változhatatlan mozgásnapló, főkönyv | kész | #43, #45 |
+| Induló készlet import (`stock` célpont) | kész | #96 |
+| Alacsony készlet küszöb, `LowStockReached` esemény, készletnapok | kész | #110 |
+| Átvezetés telephelyek között (azonnali) | kész | #110 |
+| Leltár | kész | #110 |
+| Készletlista: kereső, szűrők, lapozás | kész | #143 |
+| Archivált termék kezelése, bérlő-purge | kész | #138 |
+| LOT és szavatossági idő, FEFO kiadás, lejáró tételek listája | kész | #149 |
+| Előrejelzés (napi átlag és készletnap) | kész | #110; a beszerzési javaslat a Purchasing szelet |
+| Sorozatszám (darabkövetés) | halasztva | – a kiadási mintája a POS-soron lévő darab-azonosító; a tábla- és szerződésváltozás a POS/Purchasing szeletre vár (T1) |
+| „Úton lévő” átvezetés | halasztva | – a szállítási állapotgép és a fogadó oldali átvétel külön termékdöntés; az azonnali átvezetés a terv minimumát teljesíti |
+| Tétel kiválasztása a POS-kiadáson és a Purchasing átvételén | halasztva | – a másik modul szeletével jön; az Inventory oldala kész (`StockMovementInput::$lots`) |
+| Tétel (LOT) az induló készlet importban | halasztva | – az import-profilok (I4) a forrásfájl oszlopait várják; a JutaSoft fájlban nincs tétel oszlop |
+| Lejárati értesítés (e-mail/push) | halasztva | – nincs még értesítési csatorna a Core-ban; addig lista és `StockLots::expiring` szerződés |
+| Beszerzési egységár a készletnél | halasztva | – a készletmodell nem tárol árat; a Purchasing átvételi sora lesz a forrás |
+| Valódi párhuzamossági teszt (két kapcsolat) | halasztva | – a tesztkörnyezet egy kapcsolatot használ; a zárolási sorrend dokumentált és tesztelt egy szálon |

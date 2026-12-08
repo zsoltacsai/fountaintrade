@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
 import { help as helpRoute } from '@/routes/inventory';
+import { index as lotsIndex } from '@/routes/inventory/lots';
 import { index as stockIndex } from '@/routes/inventory/stock';
 import { store as storeMovement } from '@/routes/inventory/stock/movements';
 
@@ -40,7 +41,26 @@ type StockMovementItem = {
     reason: string;
     reason_label: string;
     note: string | null;
+    lots: { lot_number: string; expires_on: string | null; quantity: string }[];
     created_at: string | null;
+};
+
+type StockFilters = {
+    q: string;
+    category_id: number | null;
+    status: string;
+};
+
+type StockPagination = {
+    page: number;
+    per_page: number;
+    total: number;
+    last_page: number;
+};
+
+type CategoryOption = {
+    id: number;
+    name: string;
 };
 
 type ReasonOption = {
@@ -55,9 +75,13 @@ const props = defineProps<{
     movements: StockMovementItem[];
     reasons: ReasonOption[];
     canManage: boolean;
+    filters: StockFilters;
+    pagination: StockPagination;
+    categories: CategoryOption[];
+    expiring_count: number;
 }>();
 
-const { t, formatNumber, formatDateTime } = useI18n();
+const { t, formatNumber, formatDate, formatDateTime } = useI18n();
 
 const page = usePage();
 const locationError = computed(() => page.props.errors?.location ?? '');
@@ -71,11 +95,32 @@ watch(
     },
 );
 
+const searchTerm = ref(props.filters.q);
+const categoryFilter = ref<number | null>(props.filters.category_id);
+const statusFilter = ref<string>(props.filters.status);
+
+const applyFilters = (pageNumber = 1): void => {
+    router.get(
+        stockIndex.url(),
+        {
+            location: props.location?.id ?? undefined,
+            q: searchTerm.value || undefined,
+            category_id: categoryFilter.value ?? undefined,
+            status:
+                statusFilter.value !== 'all' ? statusFilter.value : undefined,
+            page: pageNumber > 1 ? pageNumber : undefined,
+        },
+        { preserveScroll: true, preserveState: true },
+    );
+};
+
 const movementForm = useForm({
     product_sku: '',
     reason: props.reasons[0]?.value ?? 'receipt',
     quantity: '',
     note: '',
+    lot_number: '',
+    expires_on: '',
 });
 
 const changeLocation = (event: Event): void => {
@@ -100,7 +145,13 @@ const submitMovement = (): void => {
     movementForm.post(storeMovement.url(props.location.id), {
         preserveScroll: true,
         onSuccess: () => {
-            movementForm.reset('product_sku', 'quantity', 'note');
+            movementForm.reset(
+                'product_sku',
+                'quantity',
+                'note',
+                'lot_number',
+                'expires_on',
+            );
         },
     });
 };
@@ -158,6 +209,29 @@ const quantityClass = (quantity: string): string =>
                         </option>
                     </select>
                 </div>
+            </div>
+
+            <div
+                v-if="expiring_count > 0"
+                data-test="expiring-notice"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/50 bg-amber-500/10 p-4 text-sm"
+            >
+                <span>{{
+                    t('inventory::inventory.lots.expiring_notice', {
+                        count: expiring_count,
+                    })
+                }}</span>
+                <Button variant="outline" size="sm" as-child>
+                    <Link
+                        :href="
+                            lotsIndex.url({
+                                query: { location: location?.id },
+                            })
+                        "
+                    >
+                        {{ t('inventory::inventory.lots.expiring_link') }}
+                    </Link>
+                </Button>
             </div>
 
             <form
@@ -245,6 +319,35 @@ const quantityClass = (quantity: string): string =>
                     <InputError :message="movementForm.errors.note" />
                 </div>
 
+                <div class="grid gap-2">
+                    <Label for="movement-lot">{{
+                        t('inventory::inventory.stock.form.lot_number')
+                    }}</Label>
+                    <Input
+                        id="movement-lot"
+                        v-model="movementForm.lot_number"
+                        maxlength="64"
+                    />
+                    <p class="text-xs text-muted-foreground">
+                        {{
+                            t('inventory::inventory.stock.form.lot_number_help')
+                        }}
+                    </p>
+                    <InputError :message="movementForm.errors.lot_number" />
+                </div>
+
+                <div class="grid gap-2">
+                    <Label for="movement-expires">{{
+                        t('inventory::inventory.stock.form.expires_on')
+                    }}</Label>
+                    <Input
+                        id="movement-expires"
+                        v-model="movementForm.expires_on"
+                        type="date"
+                    />
+                    <InputError :message="movementForm.errors.expires_on" />
+                </div>
+
                 <div class="flex items-end justify-end sm:col-span-2">
                     <Button
                         type="submit"
@@ -261,6 +364,87 @@ const quantityClass = (quantity: string): string =>
                 <h2 class="text-sm font-medium">
                     {{ t('inventory::inventory.stock.levels.title') }}
                 </h2>
+                <form
+                    class="flex flex-wrap items-end gap-3"
+                    data-test="stock-filters"
+                    @submit.prevent="applyFilters()"
+                >
+                    <div class="grid gap-1">
+                        <Label for="stock-filter-q">{{
+                            t('inventory::inventory.stock.filters.search')
+                        }}</Label>
+                        <Input
+                            id="stock-filter-q"
+                            v-model="searchTerm"
+                            :placeholder="
+                                t(
+                                    'inventory::inventory.stock.filters.search_placeholder',
+                                )
+                            "
+                        />
+                    </div>
+                    <div class="grid gap-1">
+                        <Label for="stock-filter-category">{{
+                            t('inventory::inventory.stock.filters.category')
+                        }}</Label>
+                        <select
+                            id="stock-filter-category"
+                            v-model="categoryFilter"
+                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                            @change="applyFilters()"
+                        >
+                            <option :value="null">
+                                {{
+                                    t('inventory::inventory.stock.filters.all')
+                                }}
+                            </option>
+                            <option
+                                v-for="category in categories"
+                                :key="category.id"
+                                :value="category.id"
+                            >
+                                {{ category.name }}
+                            </option>
+                        </select>
+                    </div>
+                    <div class="grid gap-1">
+                        <Label for="stock-filter-status">{{
+                            t('inventory::inventory.stock.filters.status')
+                        }}</Label>
+                        <select
+                            id="stock-filter-status"
+                            v-model="statusFilter"
+                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                            @change="applyFilters()"
+                        >
+                            <option value="all">
+                                {{
+                                    t('inventory::inventory.stock.filters.all')
+                                }}
+                            </option>
+                            <option value="in_stock">
+                                {{
+                                    t(
+                                        'inventory::inventory.stock.filters.in_stock',
+                                    )
+                                }}
+                            </option>
+                            <option value="low">
+                                {{
+                                    t('inventory::inventory.stock.filters.low')
+                                }}
+                            </option>
+                            <option value="zero">
+                                {{
+                                    t('inventory::inventory.stock.filters.zero')
+                                }}
+                            </option>
+                        </select>
+                    </div>
+                    <Button type="submit" variant="outline">{{
+                        t('inventory::inventory.stock.filters.apply')
+                    }}</Button>
+                </form>
                 <div class="overflow-x-auto rounded-lg border border-border">
                     <table class="w-full border-collapse text-sm">
                         <thead
@@ -332,6 +516,44 @@ const quantityClass = (quantity: string): string =>
                             </tr>
                         </tbody>
                     </table>
+                </div>
+                <div
+                    v-if="pagination.last_page > 1"
+                    class="flex items-center justify-between text-sm text-muted-foreground"
+                >
+                    <span>{{
+                        t('inventory::inventory.stock.pagination.summary', {
+                            page: pagination.page,
+                            pages: pagination.last_page,
+                            total: pagination.total,
+                        })
+                    }}</span>
+                    <div class="flex gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            :disabled="pagination.page <= 1"
+                            @click="applyFilters(pagination.page - 1)"
+                        >
+                            {{
+                                t(
+                                    'inventory::inventory.stock.pagination.previous',
+                                )
+                            }}
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            :disabled="pagination.page >= pagination.last_page"
+                            @click="applyFilters(pagination.page + 1)"
+                        >
+                            {{
+                                t('inventory::inventory.stock.pagination.next')
+                            }}
+                        </Button>
+                    </div>
                 </div>
             </div>
 
@@ -418,6 +640,17 @@ const quantityClass = (quantity: string): string =>
                                 <td class="p-3">{{ movement.reason_label }}</td>
                                 <td class="p-3 text-muted-foreground">
                                     {{ movement.note ?? '' }}
+                                    <div
+                                        v-for="lot in movement.lots"
+                                        :key="lot.lot_number"
+                                        class="font-mono text-xs"
+                                    >
+                                        {{ lot.lot_number }}
+                                        <template v-if="lot.expires_on">
+                                            ({{ formatDate(lot.expires_on) }})
+                                        </template>
+                                        {{ formatQuantity(lot.quantity) }}
+                                    </div>
                                 </td>
                             </tr>
                             <tr v-if="movements.length === 0">

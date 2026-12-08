@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use FountainTrade\Pos\Http\Controllers\ConflictController;
 use FountainTrade\Pos\Http\Controllers\DailyClosingController;
+use FountainTrade\Pos\Http\Controllers\DeviceController;
 use FountainTrade\Pos\Http\Controllers\HelpController;
 use FountainTrade\Pos\Http\Controllers\ReceiptController;
 use FountainTrade\Pos\Http\Controllers\ReturnController;
@@ -41,6 +43,24 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
         Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
         Route::get('help', [HelpController::class, 'show'])
             ->name('help');
+
+        Route::middleware('feature:pos.offline')->group(function (): void {
+            Route::get('devices', [DeviceController::class, 'index'])->name('devices.index');
+            Route::post('devices', [DeviceController::class, 'store'])->name('devices.store');
+            Route::post('devices/{device}/pairing-code', [DeviceController::class, 'pairingCode'])
+                ->whereNumber('device')
+                ->name('devices.pairing-code');
+            Route::delete('devices/{device}', [DeviceController::class, 'revoke'])
+                ->whereNumber('device')
+                ->name('devices.revoke');
+            Route::get('conflicts', [ConflictController::class, 'index'])->name('conflicts.index');
+            Route::post('conflicts/{conflict}/accept', [ConflictController::class, 'accept'])
+                ->whereNumber('conflict')
+                ->name('conflicts.accept');
+            Route::post('conflicts/{conflict}/reject', [ConflictController::class, 'reject'])
+                ->whereNumber('conflict')
+                ->name('conflicts.reject');
+        });
     });
 
 Route::middleware(['web', 'throttle:receipt'])

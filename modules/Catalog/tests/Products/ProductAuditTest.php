@@ -17,7 +17,7 @@ final class ProductAuditTest extends TestCase
     use InteractsWithCatalogTenants;
     use RefreshDatabase;
 
-    public function test_creating_updating_and_deleting_a_product_is_audited(): void
+    public function test_creating_updating_and_archiving_a_product_is_audited(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $this->actAsTenant($tenantId);

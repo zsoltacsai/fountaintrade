@@ -30,7 +30,7 @@ final readonly class EloquentStockLedger implements StockLedger
 {
     private const int TRANSACTION_ATTEMPTS = 3;
 
-    public function __construct(private ProductCatalog $products) {}
+    public function __construct(private ProductCatalog $products, private StockLotAllocator $lots) {}
 
     public function level(int|string $locationId, int|string $productId): ?StockLevelData
     {
@@ -56,6 +56,7 @@ final readonly class EloquentStockLedger implements StockLedger
         return array_values(StockMovement::query()
             ->where('location_id', $locationId)
             ->where('product_id', $productId)
+            ->with('allocations.lot')
             ->orderByDesc('id')
             ->limit($limit)
             ->get()
@@ -111,7 +112,7 @@ final readonly class EloquentStockLedger implements StockLedger
             $before = Quantity::toMillis($level->quantity);
             $after = $before + $delta;
 
-            if ($after < 0) {
+            if ($after < 0 && ! $movement->allowNegative) {
                 throw InsufficientStock::forLevel(
                     locationId: $location->id,
                     productId: $movement->productId,
@@ -141,6 +142,7 @@ final readonly class EloquentStockLedger implements StockLedger
                 'actor_id' => $movement->actorId,
             ]);
 
+            $allocations = $this->lots->apply($entry, $before, $delta, $movement->reason, $movement->lots, $movement->allowNegative);
             $occurredAt = ($entry->created_at ?? $recordedAt)->toImmutable();
             $minimum = StockThreshold::query()
                 ->where('location_id', $location->id)
@@ -165,7 +167,7 @@ final readonly class EloquentStockLedger implements StockLedger
                 lowStockMinimum: $lowStockMinimum,
             );
 
-            return $entry->toData();
+            return $entry->toData($allocations);
         }, self::TRANSACTION_ATTEMPTS);
     }
 
