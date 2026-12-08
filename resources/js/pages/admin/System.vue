@@ -64,9 +64,11 @@ function statusClass(status: string | null): string {
         return 'text-emerald-600';
     }
 
-    return status === 'warn' || status === 'unknown'
-        ? 'text-amber-600'
-        : 'text-red-600';
+    if (status === 'warn' || status === 'unknown') {
+        return 'text-amber-600';
+    }
+
+    return status === 'crit' ? 'text-red-600' : 'text-muted-foreground';
 }
 
 function depth(value: number | null): string {

@@ -276,3 +276,69 @@ PHP
     [ "$status" -eq 1 ]
     [[ $output == *"the previous tag v1.0.0 does not exist"* ]]
 }
+
+@test "the meta lists the host files that changed since the previous tag" {
+    first_release_repo
+    mkdir -p "$FT_REPO_ROOT/ops/deploy"
+    printf 'services: {}\n' >"$FT_REPO_ROOT/compose.prod.yaml"
+    printf '#!/bin/sh\n' >"$FT_REPO_ROOT/ops/deploy/ft-deploy"
+    commit "host files"
+    git -C "$FT_REPO_ROOT" tag -f v2.0.0
+    printf 'services: {a: {}}\n' >"$FT_REPO_ROOT/compose.prod.yaml"
+    printf '#!/bin/sh\n' >"$FT_REPO_ROOT/ops/deploy/ft-new"
+    write_module Catalog 2.1.0
+    write_release_files 2.1.0 2.0.0
+    commit "release 2.1.0"
+
+    run release meta 2.1.0
+    [ "$status" -eq 0 ]
+    [ "$(jq -r '.host_files.requires_update' <<<"$output")" = true ]
+    [ "$(jq -r '.host_files.changed | length' <<<"$output")" = 2 ]
+    [ "$(jq -r '.host_files.changed[] | select(.path == "compose.prod.yaml") | .change' <<<"$output")" = modified ]
+    [ "$(jq -r '.host_files.changed[] | select(.path == "ops/deploy/ft-new") | .change' <<<"$output")" = added ]
+}
+
+@test "a release that leaves the host files alone does not ask for a host update" {
+    first_release_repo
+    write_module Catalog 2.1.0
+    write_release_files 2.1.0 2.0.0
+    commit "release 2.1.0"
+
+    run release meta 2.1.0
+    [ "$status" -eq 0 ]
+    [ "$(jq -r '.host_files.requires_update' <<<"$output")" = false ]
+    [ "$(jq -r '.host_files.changed | length' <<<"$output")" = 0 ]
+}
+
+@test "the first release has no host file list to compare" {
+    first_release_repo
+
+    run release meta 2.0.0
+    [ "$status" -eq 0 ]
+    [ "$(jq -r '.host_files.requires_update' <<<"$output")" = false ]
+}
+
+@test "the notes name the host files and the sync command when they changed" {
+    first_release_repo
+    printf 'services: {}\n' >"$FT_REPO_ROOT/compose.prod.yaml"
+    write_module Catalog 2.1.0
+    write_release_files 2.1.0 2.0.0
+    commit "release 2.1.0"
+
+    run release notes 2.1.0
+    [ "$status" -eq 0 ]
+    [[ $output == *"## Gazdagép-fájlok"* ]]
+    [[ $output == *"ft-bootstrap sync 2.1.0"* ]]
+    [[ $output == *'`compose.prod.yaml` (added)'* ]]
+}
+
+@test "the notes say that the image swap is enough when the host files did not change" {
+    first_release_repo
+    write_module Catalog 2.1.0
+    write_release_files 2.1.0 2.0.0
+    commit "release 2.1.0"
+
+    run release notes 2.1.0
+    [ "$status" -eq 0 ]
+    [[ $output == *"az image-csere elég"* ]]
+}

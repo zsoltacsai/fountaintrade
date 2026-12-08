@@ -99,10 +99,10 @@ final class ProductArchivingTest extends TestCase
         $this->assertNotNull($found);
         $this->assertTrue($found->archived);
         $this->assertFalse($found->active);
-        $this->assertTrue($catalog->find($product->id)?->archived ?? false);
+        $this->assertTrue($catalog->find($product->id)->archived);
         $this->assertArrayHasKey($product->id, $catalog->findMany([$product->id]));
         $this->assertSame([], $catalog->search('Searchable'));
-        $this->assertFalse($this->app->make(ProductVariantCatalog::class)->find($variant->id)?->active ?? true);
+        $this->assertFalse($this->app->make(ProductVariantCatalog::class)->find($variant->id)->active);
     }
 
     public function test_the_tenant_purge_removes_the_catalog_rows_of_the_tenant_only(): void
