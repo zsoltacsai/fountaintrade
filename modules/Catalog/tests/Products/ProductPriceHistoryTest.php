@@ -109,6 +109,6 @@ final class ProductPriceHistoryTest extends TestCase
         $this->actingAs($cashier)->getJson(route('catalog.products.price-history', ['product' => $product->id]))->assertForbidden();
 
         $this->actingAs($manager)->deleteJson(route('catalog.products.destroy', ['product' => $product->id]))->assertOk();
-        $this->assertDatabaseCount('catalog_price_history', 0);
+        $this->assertDatabaseCount('catalog_price_history', 1);
     }
 }

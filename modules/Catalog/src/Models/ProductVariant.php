@@ -50,6 +50,8 @@ final class ProductVariant extends Model
 
     public function toData(): ProductVariantData
     {
+        $this->loadMissing('product');
+
         return new ProductVariantData(
             id: $this->id,
             tenantId: $this->tenant_id,
@@ -58,7 +60,7 @@ final class ProductVariant extends Model
             name: $this->name,
             size: $this->size,
             color: $this->color,
-            active: $this->active,
+            active: $this->active && ! $this->product->trashed(),
         );
     }
 
@@ -67,6 +69,6 @@ final class ProductVariant extends Model
      */
     public function product(): BelongsTo
     {
-        return $this->belongsTo(Product::class, 'product_id');
+        return $this->belongsTo(Product::class, 'product_id')->withTrashed();
     }
 }
