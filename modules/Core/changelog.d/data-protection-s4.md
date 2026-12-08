@@ -1,0 +1,1 @@
+- Adatvédelmi alapok S4 (7a., D2): a `CookieConsentState` bérlő-kontextusban a `PrivacyRegimes` hozzájárulási modellje szerinti alapértéket ad döntés nélkül (opt-out jogrendszer: elemzés és marketing engedett, GPC esetén tiltott; opt-in és bérlő nélkül szigorú); nincs szerződésváltozás.

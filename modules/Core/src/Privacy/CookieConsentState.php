@@ -8,7 +8,10 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Privacy\ConsentCategory;
 use FountainTrade\Core\Contracts\Privacy\ConsentChoice;
 use FountainTrade\Core\Contracts\Privacy\ConsentDecision;
+use FountainTrade\Core\Contracts\Privacy\ConsentModel;
 use FountainTrade\Core\Contracts\Privacy\ConsentState;
+use FountainTrade\Core\Contracts\Privacy\PrivacyRegimes;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Http\Request;
 use JsonException;
@@ -16,7 +19,11 @@ use Throwable;
 
 final readonly class CookieConsentState implements ConsentState
 {
-    public function __construct(private ConfigRepository $config) {}
+    public function __construct(
+        private ConfigRepository $config,
+        private PrivacyRegimes $regimes,
+        private TenantContext $tenants,
+    ) {}
 
     /**
      * @return non-empty-string
@@ -35,7 +42,7 @@ final readonly class CookieConsentState implements ConsentState
 
         if ($stored === null) {
             return new ConsentDecision(
-                categories: $this->defaults(),
+                categories: $this->undecidedCategories($gpc),
                 policyVersion: null,
                 decidedAt: null,
                 globalPrivacyControl: $gpc,
@@ -83,6 +90,37 @@ final readonly class CookieConsentState implements ConsentState
             'categories' => $categories,
             'decided_at' => CarbonImmutable::now()->toIso8601String(),
         ], JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    private function undecidedCategories(bool $globalPrivacyControl): array
+    {
+        $categories = $this->defaults();
+
+        if ($globalPrivacyControl || ! $this->tenantDefaultsToOptOut()) {
+            return $categories;
+        }
+
+        foreach (ConsentCategory::optional() as $category) {
+            $categories[$category->value] = true;
+        }
+
+        return $categories;
+    }
+
+    private function tenantDefaultsToOptOut(): bool
+    {
+        if ($this->tenants->currentTenantId() === null) {
+            return false;
+        }
+
+        try {
+            return $this->regimes->forCurrentTenant()->consentModel === ConsentModel::OptOut;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /**

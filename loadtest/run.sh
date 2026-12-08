@@ -114,6 +114,19 @@ k6_script() {
     esac
 }
 
+validate_scenarios() {
+    local scenario
+    for scenario in "$@"; do
+        case "$scenario" in
+            warmup | baseline | peak | stress | feeds | sync | combined | fairness) ;;
+            *)
+                echo "unknown scenario: ${scenario} (known: warmup baseline peak stress feeds sync combined fairness)" >&2
+                exit 64
+                ;;
+        esac
+    done
+}
+
 k6_extra_env() {
     local name
     for name in "${K6_PASSTHROUGH[@]}"; do
@@ -185,6 +198,8 @@ case "$command" in
         if [ "${#scenarios[@]}" -eq 0 ]; then
             scenarios=(warmup baseline peak stress)
         fi
+        validate_scenarios "${scenarios[@]}"
+        [ -f "tiers/${TIER}.env" ] || { echo "unknown tier: ${TIER}" >&2; exit 64; }
         compose up -d --wait --force-recreate mariadb
         compose up -d --force-recreate app web
         wait_for_http
@@ -199,7 +214,8 @@ case "$command" in
         ;;
     k6)
         TIER="${1:?tier}"
-        run_k6 "${2:?scenario}"
+        validate_scenarios "${2:?scenario}"
+        run_k6 "$2"
         ;;
     down)
         TIER=generate

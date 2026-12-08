@@ -121,12 +121,12 @@ A mérés a **B16G314** gépen futott, nem VPS-en.
 
 ### Szintek és korlátok
 
-A VPS-méretet úgy közelítettem, hogy az `app`, a `web` és a `mariadb` konténer **közös `cpuset`-et** kap, vagyis ugyanazon az N vCPU-n osztoznak, mint egy VPS-en. A memóriát konténerenkénti `mem_limit` osztja szét, swap nélkül (`memswap_limit` = `mem_limit`), és kb. 0,75 GiB marad az operációs rendszernek. A k6 a mért konténerektől elkülönített vCPU-kon fut.
+A VPS-méretet úgy közelítettem, hogy az `app`, a `web` és a `mariadb` konténer **közös `cpuset`-et** kap, vagyis ugyanazon az N vCPU-n osztoznak, mint egy VPS-en. A memóriát konténerenkénti `mem_limit` osztja szét, swap nélkül (`memswap_limit` = `mem_limit`), és kb. 0,75 GiB marad az operációs rendszernek. A korábbi (B16G314) mérésekben a k6 a mért konténerektől elkülönített vCPU-kon futott (a táblázat „k6” oszlopa, ez a `LT_K6_CPUSET` felülírásával ma is reprodukálható); a szintfájlok alapértéke viszont a valódi VPS-hez igazodik: ott nincs szabad mag, ezért a k6 ugyanazokon a vCPU-kon osztozik a mért konténerekkel (`LT_K6_CPUSET` = `LT_CPUSET`).
 
 | Szint | Megfelel | `cpuset` | app (php-fpm) | web | MariaDB (buffer pool) | Összesen | k6 |
 |---|---|---|---|---|---|---|---|
-| `vps-4c-8g` | 4 vCPU / 8 GB (pl. Contabo Cloud VPS 10) | 0–3 | 2,5 GiB, 24 statikus worker | 256 MiB | 4,5 GiB (3 GiB) | 7,25 GiB | vCPU 4–7 |
-| `vps-6c-12g` | 6 vCPU / 12 GB (pl. Contabo Cloud VPS 20) | 0–5 | 3,5 GiB, 36 statikus worker | 256 MiB | 7,5 GiB (5 GiB) | 11,25 GiB | vCPU 6–7 |
+| `vps-4c-8g` | 4 vCPU / 8 GB (pl. Contabo Cloud VPS 10) | 0–3 | 2,5 GiB, 24 statikus worker | 256 MiB | 4,5 GiB (3 GiB) | 7,25 GiB | vCPU 4–7 a B16-os mérésben; a szintfájl: 0–3 |
+| `vps-6c-12g` | 6 vCPU / 12 GB (pl. Contabo Cloud VPS 20) | 0–5 | 3,5 GiB, 36 statikus worker | 256 MiB | 7,5 GiB (5 GiB) | 11,25 GiB | vCPU 6–7 a B16-os mérésben; a szintfájl: 0–5 |
 
 A Contabo-csomagok pontos adatait (vCPU, RAM, lemez, ár) a Contabo oldalán ellenőrizni kell; itt csak a méretet vettem alapul.
 
@@ -343,11 +343,11 @@ bash loadtest/vps-500.sh vps-6c-12g --skip-generate --keep
 bash loadtest/vps-500.sh vps-4c-8g --dry-run  # csak a lépéseket írja ki
 ```
 
-A szkript előbb ellenőrzi a gépet (docker, compose, jq, legalább 70 GiB szabad hely, annyi CPU, amennyit a szint rögzít), a végén a `loadtest/verdict.sh` kiértékeli a `results/<szint>/*.json` fájlokat (baseline és peak: p95 és hibaarány, peak: nincs elmaradt iteráció; feeds, sync, combined: soronként; fairness: arány), és a `verdict.txt`-be írja a PASS/FAIL sorokat; a kilépési kód 1, ha bármelyik küszöb sérült. A teljes futás a B16-os mérés alapján (86 perc generálás + 4 × ~10 perc mérés + az új forgatókönyvek ~20 perce) kb. 2,5–3 óra.
+A szkript előbb ellenőrzi a gépet (docker, compose, jq, legalább 70 GiB szabad hely, a szint `LT_CPUSET` és `LT_K6_CPUSET` listája belefér a gép CPU-számába; ha nem, 75-ös kilépési kóddal és a teendővel áll meg, pl. `LT_K6_CPUSET=0-3 bash loadtest/vps-500.sh vps-4c-8g`; a hiányzó vagy hibás lista is érthető hibaüzenetet ad), a végén a `loadtest/verdict.sh` kiértékeli a `results/<szint>/*.json` fájlokat (baseline és peak: p95 és hibaarány, peak: nincs elmaradt iteráció; feeds, sync, combined: soronként; fairness: arány), és a `verdict.txt`-be írja a PASS/FAIL sorokat; a kilépési kód 1, ha bármelyik küszöb sérült **vagy bármelyik kért forgatókönyvnek nincs eredménye** (a `verdict.sh --require` a SKIP-et FAIL-lá teszi; `--scenarios` nélkül mind a nyolc kell). Az ismeretlen vagy elírt forgatókönyv-nevet a `vps-500.sh`, a `run.sh` és a `verdict.sh` is 64-es kóddal elutasítja, nem fut le semmi. A teljes futás a B16-os mérés alapján (86 perc generálás + 4 × ~10 perc mérés + az új forgatókönyvek ~20 perce) kb. 2,5–3 óra.
 
 ### Kipróbálva és nincs kipróbálva (R7)
 
-- **Kipróbálva:** a két új végpont (`EndpointsTest`: minden formátum, bérlő-elkülönítés, kötegelés, érvénytelen bemenet), a `verdict.sh` (10 bats-teszt: határértékek, elmaradt iteráció, hiányzó sor, fairness-arány, felülírás), a `vps-500.sh` (6 bats-teszt: használati hibák, `--dry-run` lépéssor, kapcsolók), a `mixed.js` betöltése és a forgatókönyvek összeállítása a k6 `inspect` parancsával mind a négy forgatókönyvre, a `shellcheck`. A kis helyi futás eredménye a PR leírásában és az átadási naplóban.
+- **Kipróbálva:** a két új végpont (`EndpointsTest`: minden formátum, bérlő-elkülönítés, kötegelés, érvénytelen bemenet), a `verdict.sh` (15 bats-teszt: határértékek, elmaradt iteráció, hiányzó sor, fairness-arány, felülírás, `--require`), a `run.sh` (3 bats-teszt: ismeretlen forgatókönyv és szint), a `vps-500.sh` (16 bats-teszt: használati hibák, `--dry-run` lépéssor, kapcsolók, a CPU-listák ellenőrzése, forgatókönyv-nevek), a `mixed.js` betöltése és a forgatókönyvek összeállítása a k6 `inspect` parancsával mind a négy forgatókönyvre, a `shellcheck`. A kis helyi futás eredménye a PR leírásában és az átadási naplóban.
 - **Nincs kipróbálva:** a teljes 500 bérlős, 365 napos futás VPS-en (a terv 14. pontjának kötelező pilot előtti mérése); a `feeds`, `sync`, `combined` és `fairness` forgatókönyvek teljes hosszon és terhelésen; a küszöbök (különösen a feed 30 s és a fairness 1,5×) hangolása; a végleges Feeds- és Channels-modulokon (a mérő végpontok csak a terhelés alakját utánozzák).
 - **A fairness-forgatókönyv korlátja:** a zajos szomszéd itt egy HTTP-kérésben futó feed, nem sorfeladat, ezért a `TenantFairness` middleware (R4, `docs/scaling.md`) nincs a mért útvonalon; a forgatókönyv a gép erőforrás-megosztását (CPU, adatbázis-kapcsolatok, buffer pool) méri bérlők között. A sor-szintű méltányosságot az R4 PHPUnit-tesztjei fedik.
 

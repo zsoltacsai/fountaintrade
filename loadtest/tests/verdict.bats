@@ -111,3 +111,48 @@ write_results() {
 
     [ "$status" -eq 0 ]
 }
+
+@test "a required scenario without results fails instead of being skipped" {
+    write_results baseline 0 "$(row all 40 0)"
+
+    run "$VERDICT" "$RESULTS" --require "baseline peak feeds"
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"FAIL  peak"*"was required"* ]]
+    [[ $output == *"FAIL  feeds"*"was required"* ]]
+    [[ $output == *"PASS  baseline"* ]]
+}
+
+@test "without --require a missing scenario is still skipped" {
+    write_results baseline 0 "$(row all 40 0)"
+
+    run "$VERDICT" "$RESULTS"
+
+    [ "$status" -eq 0 ]
+    [[ $output == *"SKIP  peak"* ]]
+}
+
+@test "scenarios that are not required stay skipped" {
+    write_results baseline 0 "$(row all 40 0)"
+
+    run "$VERDICT" "$RESULTS" --require "baseline"
+
+    [ "$status" -eq 0 ]
+    [[ $output == *"SKIP  sync"* ]]
+}
+
+@test "an unknown required scenario is a usage error" {
+    write_results baseline 0 "$(row all 40 0)"
+
+    run "$VERDICT" "$RESULTS" --require "baseline pek"
+
+    [ "$status" -eq 64 ]
+    [[ $output == *"unknown scenario: pek"* ]]
+}
+
+@test "an empty directory with required scenarios fails rather than reporting no results" {
+    run "$VERDICT" "$RESULTS" --require "peak"
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"FAIL  peak"* ]]
+}

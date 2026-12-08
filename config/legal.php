@@ -23,6 +23,15 @@ return [
                 'en' => 'Privacy Notice',
             ],
         ],
+        'cookies' => [
+            'file' => 'suti-tajekoztato.md',
+            'version' => '2026-11',
+            'updated_at' => ['hu' => '2026. november', 'en' => 'November 2026'],
+            'titles' => [
+                'hu' => 'Süti-tájékoztató',
+                'en' => 'Cookie Notice',
+            ],
+        ],
         'dpa' => [
             'file' => 'adatfeldolgozoi-szerzodes.md',
             'version' => '2026-12-07',

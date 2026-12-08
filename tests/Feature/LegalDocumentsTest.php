@@ -21,6 +21,7 @@ final class LegalDocumentsTest extends TestCase
         return [
             'terms' => ['/terms', 'terms'],
             'privacy' => ['/privacy', 'privacy'],
+            'cookies' => ['/cookies', 'cookies'],
             'dpa' => ['/dpa', 'dpa'],
         ];
     }
@@ -46,6 +47,7 @@ final class LegalDocumentsTest extends TestCase
     {
         $this->assertSame(url('/terms'), route('terms'));
         $this->assertSame(url('/privacy'), route('privacy'));
+        $this->assertSame(url('/cookies'), route('cookies'));
         $this->assertSame(url('/dpa'), route('dpa'));
     }
 }
