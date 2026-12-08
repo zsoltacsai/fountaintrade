@@ -299,6 +299,7 @@ heartbeat_setup() {
     : >"$STUB_CURL_LOG"
     export FT_MONITOR_PING_URL_FILE=$BATS_TEST_TMPDIR/ping.url
     printf 'https://ping.example.test/abc-123\n' >"$FT_MONITOR_PING_URL_FILE"
+    chmod 600 "$FT_MONITOR_PING_URL_FILE"
 }
 
 @test "no heartbeat is sent without a configured ping URL file" {
@@ -369,4 +370,57 @@ heartbeat_setup() {
     run monitor check
     [ "$status" -eq 0 ]
     [ ! -s "$STUB_CURL_LOG" ]
+}
+
+@test "the ping settings come from the configuration file" {
+    heartbeat_setup
+    unset FT_MONITOR_PING_URL_FILE
+    printf 'https://ping.example.test/from-config\n' >"$BATS_TEST_TMPDIR/config-ping.url"
+    chmod 600 "$BATS_TEST_TMPDIR/config-ping.url"
+    printf 'FT_MONITOR_PING_URL_FILE=%s\nFT_MONITOR_PING_FAIL_SUFFIX=/fail\n' "$BATS_TEST_TMPDIR/config-ping.url" >"$FT_MONITOR_CONFIG"
+    export STUB_READY_FAIL=1
+
+    run monitor run
+    [ "$status" -eq 1 ]
+    grep -q '^url = "https://ping.example.test/from-config/fail"$' "$STUB_CURL_LOG"
+}
+
+@test "the environment overrides the ping settings of the configuration file" {
+    heartbeat_setup
+    printf 'https://ping.example.test/from-config\n' >"$BATS_TEST_TMPDIR/config-ping.url"
+    chmod 600 "$BATS_TEST_TMPDIR/config-ping.url"
+    printf 'FT_MONITOR_PING_URL_FILE=%s\nFT_MONITOR_PING_FAIL_SUFFIX=/config-fail\n' "$BATS_TEST_TMPDIR/config-ping.url" >"$FT_MONITOR_CONFIG"
+    export FT_MONITOR_PING_FAIL_SUFFIX=/fail
+    export STUB_READY_FAIL=1
+
+    run monitor run
+    [ "$status" -eq 1 ]
+    grep -q '^url = "https://ping.example.test/abc-123/fail"$' "$STUB_CURL_LOG"
+}
+
+@test "a ping URL file readable by group or others is flagged but still used" {
+    heartbeat_setup
+    chmod 644 "$FT_MONITOR_PING_URL_FILE"
+
+    run monitor run
+    [ "$status" -eq 0 ]
+    [[ $output == *"readable by group or others"* ]]
+    grep -q '^url = "https://ping.example.test/abc-123"$' "$STUB_CURL_LOG"
+}
+
+@test "a private ping URL file raises no warning" {
+    heartbeat_setup
+
+    run monitor run
+    [[ $output != *"readable by group or others"* ]]
+}
+
+@test "an invalid failure suffix sends nothing and is logged" {
+    heartbeat_setup
+    export FT_MONITOR_PING_FAIL_SUFFIX='/fail?x=1 --header a'
+
+    run monitor run
+    [ "$status" -eq 0 ]
+    [ ! -s "$STUB_CURL_LOG" ]
+    grep -q 'FT_MONITOR_PING_FAIL_SUFFIX may only contain' "$FT_STATE_DIR/monitor.log"
 }
