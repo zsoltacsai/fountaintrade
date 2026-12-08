@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+readonly EXIT_USAGE=2
+
+FT_STATE_DIR=${FT_STATE_DIR:-/var/lib/fountaintrade}
+FT_BACKUP_LOG=${FT_BACKUP_LOG:-$FT_STATE_DIR/backup.log}
+HOURS=24
+RTO_SECONDS=1800
+RPO_SECONDS=360
+FULL_MAX_HOURS=26
+DRILL_MAX_AGE_DAYS=0
+NOW=${FT_REPORT_NOW:-$(date -u +%s)}
+
+usage_text() {
+    cat <<'USAGE'
+usage: ft-backup-report [--hours N] [--rto-seconds S] [--rpo-seconds S] [--full-max-hours H] [--drill-max-age-days D]
+
+Summarises backup.log (read-only) as a Markdown report and judges it:
+  - the latest successful full backup is at most --full-max-hours old (default 26)
+  - the gaps between successful binlog shipments in the last --hours (default 24) and the age of the latest one stay within --rpo-seconds (default 360: the 5 minute RPO and a minute of tolerance); the last shipment before the window anchors the first gap, and without one the first gap is measured from the window start (or the start of the log, if that is later)
+  - the latest restore drill succeeded and took at most --rto-seconds (default 1800: the 30 minute RTO); a drill result without a duration fails
+  - with --drill-max-age-days the latest drill is at most that many days old (off by default: the age of the drill is not judged)
+  - no full, binlog or drill run failed or was refused in the window
+
+Lines whose timestamp cannot be parsed are skipped. Timestamps may carry fractional seconds and a UTC offset.
+
+Environment: FT_STATE_DIR, FT_BACKUP_LOG (default $FT_STATE_DIR/backup.log).
+Exit code: 0 when every criterion holds, 1 when one does not, 2 on usage errors.
+USAGE
+}
+
+usage() {
+    usage_text >&2
+    exit "$EXIT_USAGE"
+}
+
+positive_integer() {
+    [[ $1 =~ ^[1-9][0-9]*$ ]] || usage
+}
+
+while (($#)); do
+    case $1 in
+        --hours) positive_integer "${2:-}"; HOURS=$2; shift ;;
+        --rto-seconds) positive_integer "${2:-}"; RTO_SECONDS=$2; shift ;;
+        --rpo-seconds) positive_integer "${2:-}"; RPO_SECONDS=$2; shift ;;
+        --full-max-hours) positive_integer "${2:-}"; FULL_MAX_HOURS=$2; shift ;;
+        --drill-max-age-days) positive_integer "${2:-}"; DRILL_MAX_AGE_DAYS=$2; shift ;;
+        -h | --help) usage_text; exit 0 ;;
+        *) usage ;;
+    esac
+    shift
+done
+
+command -v jq >/dev/null 2>&1 || {
+    printf 'ft-backup-report: jq is required\n' >&2
+    exit 1
+}
+
+if [[ ! -r $FT_BACKUP_LOG ]]; then
+    printf 'ft-backup-report: %s does not exist or is not readable\n' "$FT_BACKUP_LOG" >&2
+    exit 1
+fi
+
+summary=$(jq -Rn --argjson now "$NOW" --argjson hours "$HOURS" '
+    def offset_seconds($z): if $z == "Z" then 0 else (($z[0:1] | if . == "-" then -1 else 1 end) * (($z | ltrimstr("+") | ltrimstr("-") | gsub(":"; "") | .[0:2] | tonumber) * 3600 + ($z | ltrimstr("+") | ltrimstr("-") | gsub(":"; "") | .[2:4] | tonumber) * 60)) end;
+    def to_epoch: (try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})([.][0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})$") | ((.d + "Z" | fromdateiso8601) - offset_seconds(.z))) catch null);
+    ($now - $hours * 3600) as $start
+    | [inputs | fromjson? | select(type == "object" and (.ts | type) == "string") | . + {e: (.ts | to_epoch)} | select(.e != null)] as $events
+    | ($events | map(select(.step == "result")) | sort_by(.e)) as $results
+    | ($results | map(select(.command == "full" and .status == "success")) | last) as $full
+    | ($results | map(select(.command == "drill")) | last) as $drill
+    | ($results | map(select(.command == "binlog" and .status == "success"))) as $shipments
+    | ($shipments | map(select(.e < $start)) | last | if . then .e else null end) as $anchor
+    | ($shipments | map(select(.e >= $start) | .e) | sort) as $binlog
+    | ($events | map(.e) | min // $start) as $first_event
+    | ($results | map(select(.status == "failed" or .status == "refused") | select(.command == "full" or .command == "binlog" or .command == "drill") | select(.e >= $start)) | length) as $failures
+    | (if ($binlog | length) == 0 then []
+       else ([(if $anchor != null then $anchor else ([$start, $first_event] | max) end)] + $binlog) as $chain
+       | [range(1; $chain | length) | $chain[.] - $chain[. - 1]] end) as $gaps
+    | {
+        now: $now,
+        full: (if $full then {ts: $full.ts, backup_id: ($full.backup_id // null), duration_s: (($full.duration_ms // 0) / 1000), age_s: ($now - $full.e)} else null end),
+        binlog: (if ($binlog | length) > 0 then {count: ($binlog | length), last_ts: ($binlog | last | todate), last_age_s: ($now - ($binlog | last)), max_gap_s: ($gaps | max // 0), anchored: ($anchor != null)} else null end),
+        drill: (if $drill then {ts: $drill.ts, age_s: ($now - $drill.e), status: $drill.status, duration_s: (if $drill.duration_ms == null then null else ($drill.duration_ms / 1000) end), message: ($drill.message // null), steps: ($events | map(select(.deploy_id == $drill.deploy_id and .command == "drill" and .status == "ok" and .step != "result" and .duration_ms != null)) | map({step, duration_s: (.duration_ms / 1000)}))} else null end),
+        failures: $failures
+    }' "$FT_BACKUP_LOG") || {
+    printf 'ft-backup-report: %s could not be parsed\n' "$FT_BACKUP_LOG" >&2
+    exit 1
+}
+
+problems=0
+
+judge() {
+    if [[ $1 == true ]]; then
+        RESULT=ok
+    else
+        RESULT=FAIL
+        problems=$((problems + 1))
+    fi
+}
+
+field() {
+    jq -r "$1" <<<"$summary"
+}
+
+minutes() {
+    printf '%d' "$(($1 / 60))"
+}
+
+printf '# Mentés és visszaállítás: mért adatok\n\n'
+printf "Időpont (UTC): %s. Ablak: az utolsó %s óra. Forrás: \`%s\`.\n\n" "$(date -u -d "@$NOW" +%Y-%m-%dT%H:%M:%SZ)" "$HOURS" "$FT_BACKUP_LOG"
+printf '| Mérőszám | Érték | Küszöb | Eredmény |\n|---|---|---|---|\n'
+
+if [[ $(field '.full') == null ]]; then
+    judge false
+    printf '| Utolsó sikeres teljes mentés | nincs | legfeljebb %s óra | %s |\n' "$FULL_MAX_HOURS" "$RESULT"
+else
+    age=$(field '.full.age_s | floor')
+    ok=$([[ $age -le $((FULL_MAX_HOURS * 3600)) ]] && echo true || echo false)
+    judge "$ok"
+    printf "| Utolsó sikeres teljes mentés | %s, %s perce, a futás %s s (\`%s\`) | legfeljebb %s óra | %s |\n" \
+        "$(field '.full.ts')" "$(minutes "$age")" "$(field '.full.duration_s | floor')" "$(field '.full.backup_id // "–"')" "$FULL_MAX_HOURS" "$RESULT"
+fi
+
+if [[ $(field '.binlog') == null ]]; then
+    judge false
+    printf '| Binlog-feltöltések az ablakban | nincs | legalább 1 | %s |\n' "$RESULT"
+else
+    last_age=$(field '.binlog.last_age_s | floor')
+    max_gap=$(field '.binlog.max_gap_s | floor')
+    ok=$([[ $last_age -le $RPO_SECONDS ]] && echo true || echo false)
+    judge "$ok"
+    printf '| Az utolsó binlog-feltöltés kora | %s s (%s) | legfeljebb %s s | %s |\n' "$last_age" "$(field '.binlog.last_ts')" "$RPO_SECONDS" "$RESULT"
+    ok=$([[ $max_gap -le $RPO_SECONDS ]] && echo true || echo false)
+    judge "$ok"
+    printf '| A leghosszabb rés két feltöltés között (%s feltöltés) | %s s | legfeljebb %s s | %s |\n' "$(field '.binlog.count')" "$max_gap" "$RPO_SECONDS" "$RESULT"
+fi
+
+if [[ $(field '.drill') == null ]]; then
+    judge false
+    printf '| Visszaállítási próba | nincs | sikeres, legfeljebb %s s | %s |\n' "$RTO_SECONDS" "$RESULT"
+else
+    status=$(field '.drill.status')
+    if [[ $(field '.drill.duration_s') == null ]]; then
+        duration=ismeretlen
+        ok=false
+    else
+        duration="$(field '.drill.duration_s | floor') s"
+        ok=$([[ $status == success && $(field '.drill.duration_s | floor') -le $RTO_SECONDS ]] && echo true || echo false)
+    fi
+    judge "$ok"
+    printf '| Visszaállítási próba (%s) | %s, %s | sikeres, legfeljebb %s s | %s |\n' "$(field '.drill.ts')" "$status" "$duration" "$RTO_SECONDS" "$RESULT"
+
+    if ((DRILL_MAX_AGE_DAYS > 0)); then
+        drill_age=$(field '.drill.age_s | floor')
+        ok=$([[ $drill_age -le $((DRILL_MAX_AGE_DAYS * 86400)) ]] && echo true || echo false)
+        judge "$ok"
+        printf '| A próba kora | %s nap | legfeljebb %s nap | %s |\n' "$((drill_age / 86400))" "$DRILL_MAX_AGE_DAYS" "$RESULT"
+    fi
+fi
+
+failures=$(field '.failures')
+ok=$([[ $failures -eq 0 ]] && echo true || echo false)
+judge "$ok"
+printf '| Sikertelen vagy megtagadott mentés/próba az ablakban | %s | 0 | %s |\n' "$failures" "$RESULT"
+
+if [[ $(field '.drill.steps | length // 0') -gt 0 ]]; then
+    printf '\n## A legutóbbi próba lépései\n\n| Lépés | Idő (s) |\n|---|---|\n'
+    jq -r '.drill.steps[] | "| \(.step) | \(.duration_s) |"' <<<"$summary"
+fi
+
+printf "\nA riport csak a naplót összegzi; a visszafejthetőséget (B6), a hibás mentés riasztását (B8) és az objektumzárat (B9) kézzel kell igazolni (\`docs/operations/vps-acceptance.md\`).\n"
+
+if ((problems > 0)); then
+    printf '\n**Eredmény: FAIL (%s kritérium sérült).**\n' "$problems"
+    exit 1
+fi
+
+printf '\n**Eredmény: PASS.**\n'
