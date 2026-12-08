@@ -34,9 +34,10 @@ A nyilvántartás minden személyes adatot tartalmazó adatkörhöz megmondja, m
 | `core.failed_jobs` | 14 nap | jogos érdek | törlés | `queue:prune-failed` (ütemezve) |
 | `import.files` | 7 nap (a főkönyv 90) | szerződés | törlés | `ft:import:prune` |
 | `customers.customers` | amíg a bérlő fennáll | jogos érdek | anonimizálás | kérelemre (S7); a számlán a pillanatkép marad |
-| `invoicing.invoices` | számviteli idő | jogi kötelezettség | törlés a határidő után | nincs automatikus törlés |
+| `invoicing.invoices` | számviteli idő | jogi kötelezettség | törlés a határidő után | a személyes pillanatkép anonimizálása a határidő után: `ft:retention:anonymize-expired`; a számla maga a munkaterülettel együtt: `ft:tenants:finalize` |
 | `invoicing.api_calls` | 180 nap | jogos érdek | törlés | `ft:private-api:prune-calls` |
-| `pos.sales`, `cash.records`, `purchasing.receipts`, `inventory.movements`, `receipt_data.submissions`, `billing.subscriptions` | számviteli idő | jogi kötelezettség | törlés a határidő után | nincs automatikus törlés |
+| `pos.sales`, `purchasing.receipts` | számviteli idő | jogi kötelezettség | törlés a határidő után | a személyes hivatkozások anonimizálása a határidő után: `ft:retention:anonymize-expired`; a rekord a munkaterülettel együtt: `ft:tenants:finalize` |
+| `cash.records`, `inventory.movements`, `receipt_data.submissions`, `billing.subscriptions` | számviteli idő | jogi kötelezettség | törlés a határidő után | nincs rekord-szintű anonimizálás (nyitott); a munkaterülettel együtt: `ft:tenants:finalize` |
 | `purchasing.suppliers` | amíg a bérlő fennáll | jogos érdek | anonimizálás | kérelemre (S7) |
 | `billing.trial_claims` | 24 hónap | jogos érdek | törlés | **nincs takarítás (rés)** |
 
@@ -44,6 +45,7 @@ A nyilvántartás minden személyes adatot tartalmazó adatkörhöz megmondja, m
 
 - **Billing:** a `billing.claim_retention_months` beállítás létezik, de nincs, ami a lejárt próba-igényléseket (`billing_trial_claims`) törölné. A jelentés ezt `gap`-ként listázza; a takarítás a Billing modul feladata (szerződés-igény a Billing `AGENTS.md`-be nem került, a jelentés és ez a lista jelzi).
 - **Lejárt export:** a bérlői export fájlja `core_retention.tenant_export_days` (7) napig érhető el, a lejártat az `ft:tenant-exports:prune` törli (`core.tenant_exports`, S8). A hozzáférési kérelem exportja (S7) nem tárolódik: a letöltés válaszában készül.
-- **Bérlő törlése:** a törlési kérelem `core_retention.tenant_delete_grace_days` (30) napos haladékidő után fut le (`ft:tenants:purge`, S8); a számviteli sorok a törvényi ideig megmaradnak, a bérlő sora puha törléssel; a fizikai törlés a megőrzési idő után még nincs automatizálva (`docs/data-protection.md` 8. pont).
+- **Bérlő törlése:** a törlési kérelem `core_retention.tenant_delete_grace_days` (30) napos haladékidő után fut le (`ft:tenants:purge`, S8); a számviteli sorok a törvényi ideig megmaradnak, a bérlő sora puha törléssel; a fizikai törlés a megőrzési idő után az `ft:tenants:finalize` (naponta), a rekordok személyes pillanatképének anonimizálása addig is az `ft:retention:anonymize-expired` (naponta) feladata (`docs/data-protection.md` 8. és 9. pont).
+- **Érintetti kérelmek határideje:** az `ft:privacy:remind-deadlines` (naponta) a nyitott kérelmek határideje előtt `core_retention.request_reminder_days` (7) nappal és lejárat után egyszer értesíti a munkaterület tulajdonosait (9. pont).
 - **Értesítések indexe:** az `ft:notifications:prune` két feltétele (`read_at < határ`, illetve `read_at IS NULL AND created_at < határ`) bérlő-szűrő nélkül fut, ezért a meglévő `(tenant_id, read_at)` index nem használható. Nagy `core_notifications` táblánál (több százezer sor) bővítő migrációval, online DDL-lel (`OnlineSchema`) kell egy `(read_at)` és egy `(read_at, created_at)` index; ez a szeletben szándékosan nincs megcsinálva (a takarítás darabolt, így index nélkül is helyes, csak lassabb). A policy (`core.notifications`, `core.notifications_unread`) és a parancs ugyanazt a két konfigurációs kulcsot használja (`notification_read_days`, `notification_unread_days`), az érték 0 az adott ablakot kikapcsolja.
 - **Jogi jóváhagyás:** a jogalapok, az időtartamok (különösen a nem magyar számviteli idők, az olvasatlan értesítés, a hibás sorfeladat és a hozzájárulási napló ideje) jogászi és könyvelői jóváhagyásra várnak.

@@ -19,6 +19,8 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - `Privacy\SaleTenantData` (S8; `TenantDataEraser`, `priority()` 50): a munkaterület törlésekor a bérlő eladásainak szabad szövegű megjegyzése ürül; az eladás és a bizonylat marad (`retained`, jogalap `accounting_records`).
 
+- `Privacy\ExpiredSaleAnonymizer` (`ExpiredRecordAnonymizer`, szabály `pos.sales`): a számviteli idő lejárta után az eladás vevő-hivatkozása, megjegyzése és a pénztáros azonosítója ürül (`completed_at` szerint); az összegek és a bizonylat maradnak. Az `ft:retention:anonymize-expired` hívja.
+
 ## Elfogadási feltételek
 
 | # | Adott | Amikor | Akkor | Ellenőrzi |
