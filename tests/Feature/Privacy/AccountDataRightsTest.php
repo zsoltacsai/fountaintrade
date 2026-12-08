@@ -52,6 +52,49 @@ final class AccountDataRightsTest extends TestCase
         $this->assertSame(0, DB::table('core_privacy_requests')->count());
     }
 
+    public function test_a_sole_owner_with_a_suspended_membership_cannot_delete_the_account(): void
+    {
+        $tenant = Tenant::create(['name' => 'Paused Store', 'country_code' => 'HU']);
+        $owner = $this->memberWithRole($tenant, SystemRole::Owner);
+        DB::table('core_tenant_user')->where('tenant_id', $tenant->id)->where('user_id', $owner->id)->update(['status' => 'suspended']);
+
+        $this->actingAs($owner)
+            ->from(route('profile.edit'))
+            ->delete(route('profile.destroy'), ['password' => 'password'])
+            ->assertSessionHasErrors('account');
+
+        $this->assertNotNull(User::query()->find($owner->id));
+    }
+
+    public function test_a_suspended_owner_can_delete_the_account_when_another_active_owner_remains(): void
+    {
+        $tenant = Tenant::create(['name' => 'Backed Store', 'country_code' => 'HU']);
+        $owner = $this->memberWithRole($tenant, SystemRole::Owner);
+        $this->memberWithRole($tenant, SystemRole::Owner);
+        DB::table('core_tenant_user')->where('tenant_id', $tenant->id)->where('user_id', $owner->id)->update(['status' => 'suspended']);
+
+        $this->actingAs($owner)
+            ->delete(route('profile.destroy'), ['password' => 'password'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull(User::query()->find($owner->id));
+    }
+
+    public function test_a_sole_active_owner_is_blocked_while_the_other_owner_is_suspended(): void
+    {
+        $tenant = Tenant::create(['name' => 'Half Store', 'country_code' => 'HU']);
+        $owner = $this->memberWithRole($tenant, SystemRole::Owner);
+        $other = $this->memberWithRole($tenant, SystemRole::Owner);
+        DB::table('core_tenant_user')->where('tenant_id', $tenant->id)->where('user_id', $other->id)->update(['status' => 'suspended']);
+
+        $this->actingAs($owner)
+            ->from(route('profile.edit'))
+            ->delete(route('profile.destroy'), ['password' => 'password'])
+            ->assertSessionHasErrors('account');
+
+        $this->assertNotNull(User::query()->find($owner->id));
+    }
+
     public function test_an_owner_with_a_co_owner_can_delete_the_account_and_the_request_is_registered(): void
     {
         $tenant = Tenant::create(['name' => 'Shared Store', 'country_code' => 'HU']);

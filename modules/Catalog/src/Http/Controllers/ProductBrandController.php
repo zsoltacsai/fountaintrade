@@ -7,7 +7,6 @@ namespace FountainTrade\Catalog\Http\Controllers;
 use App\Models\User;
 use FountainTrade\Catalog\Http\Requests\StoreProductBrandRequest;
 use FountainTrade\Catalog\Http\Requests\UpdateProductBrandRequest;
-use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Models\ProductBrand;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
@@ -15,7 +14,6 @@ use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -28,7 +26,10 @@ final class ProductBrandController
     {
         Gate::authorize('catalog.products.view');
 
+        $archived = $request->boolean('archived');
+
         $brands = ProductBrand::query()
+            ->when($archived, static fn ($query) => $query->onlyTrashed())
             ->withCount('products')
             ->orderBy('name')
             ->orderBy('id')
@@ -44,6 +45,7 @@ final class ProductBrandController
         return Inertia::render('catalog/Brands', [
             'brands' => $brands,
             'canManage' => Gate::allows('catalog.products.manage'),
+            'archived' => $archived,
         ]);
     }
 
@@ -85,23 +87,36 @@ final class ProductBrandController
     {
         Gate::authorize('catalog.products.manage');
 
-        DB::transaction(function () use ($brand): void {
-            Product::query()->where('brand_id', $brand->id)->update(['brand_id' => null]);
-            $brand->delete();
-        });
-        $this->recordAudit($request, $brand, 'catalog.brand.deleted');
+        $brand->delete();
+        $this->recordAudit($request, $brand, 'catalog.brand.archived');
 
         if ($request->wantsJson() && ! $request->inertia()) {
-            return response()->json(['deleted' => true]);
+            return response()->json(['archived' => true, 'deleted' => true]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog::products.brands.deleted', ['name' => $brand->name])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog::products.brands.archived', ['name' => $brand->name])]);
 
         return redirect()->route('catalog.brands.index');
     }
 
+    public function restore(Request $request, ProductBrand $brand): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('catalog.products.manage');
+
+        $brand->restore();
+        $this->recordAudit($request, $brand, 'catalog.brand.restored');
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json(['restored' => true]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog::products.brands.restored', ['name' => $brand->name])]);
+
+        return redirect()->route('catalog.brands.index', ['archived' => 1]);
+    }
+
     /**
-     * @return array{id: int, name: string, products_count: int}
+     * @return array{id: int, name: string, products_count: int, archived: bool}
      */
     private static function serialize(ProductBrand $brand): array
     {
@@ -109,6 +124,7 @@ final class ProductBrandController
             'id' => $brand->id,
             'name' => $brand->name,
             'products_count' => $brand->products_count,
+            'archived' => $brand->trashed(),
         ];
     }
 

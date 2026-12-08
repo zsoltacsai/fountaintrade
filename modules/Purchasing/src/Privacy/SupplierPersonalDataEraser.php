@@ -32,7 +32,9 @@ final readonly class SupplierPersonalDataEraser implements PersonalDataEraser
             return new ErasureOutcome('purchasing_suppliers');
         }
 
-        $retained = Receipt::query()->where('supplier_id', $supplier->id)->count();
+        $receipts = Receipt::query()->where('supplier_id', $supplier->id);
+        $retained = (clone $receipts)->count();
+        $cleared = (clone $receipts)->whereNotNull('note')->update(['note' => null]);
 
         $supplier->forceFill([
             'name' => '[anonymized #'.$supplier->id.']',
@@ -50,7 +52,7 @@ final readonly class SupplierPersonalDataEraser implements PersonalDataEraser
 
         return new ErasureOutcome(
             'purchasing_suppliers',
-            anonymized: 1,
+            anonymized: 1 + $cleared,
             retained: $retained,
             retentionBasis: $retained > 0 ? self::RETENTION_BASIS : null,
         );

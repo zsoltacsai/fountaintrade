@@ -63,6 +63,12 @@ return [
         'description' => 'Vevők és beszállítók hozzáférési, helyesbítési, törlési és adathordozhatósági kérelmei, határidővel. A nyilvántartás csak azonosítót és állapotot tárol, személyes adatot nem.',
         'empty' => 'Még nincs rögzített kérelem. Új kérelmet a Vevők oldalon lehet felvenni.',
         'opened' => 'A kérelem rögzítve, a határidő elindult.',
+        'already_open' => 'Ehhez a személyhez már van azonos típusú nyitott kérelem, ezért másodikat nem vettünk fel.',
+        'pagination' => [
+            'page' => ':page. oldal / :last',
+            'previous' => 'Előző',
+            'next' => 'Következő',
+        ],
         'erased' => 'A személyes adatok törölve vagy anonimizálva; a számviteli bizonylatok megmaradtak.',
         'completed' => 'A kérelem lezárva.',
         'rejected' => 'A kérelem elutasítva.',

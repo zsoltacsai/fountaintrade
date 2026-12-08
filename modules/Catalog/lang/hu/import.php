@@ -34,6 +34,7 @@ return [
         'unknown_category' => 'A kategória nem létezik. Hozd létre előbb, vagy javítsd a nevet.',
         'unknown_brand' => 'A márka nem létezik. Hozd létre előbb, vagy javítsd a nevet.',
         'limit_exceeded' => 'A jelenlegi csomag termékkorlátját túllépné.',
+        'product_archived' => 'A termék archivált. Állítsd vissza, mielőtt újra importálod.',
         'invalid_barcode' => 'A vonalkód csak számjegyekből állhat (4–32 számjegy).',
         'duplicate_barcode' => 'A vonalkód már egy másik termékhez tartozik.',
         'duplicate_barcode_in_file' => 'Ugyanez a vonalkód korábban már szerepel a fájlban egy másik terméknél.',

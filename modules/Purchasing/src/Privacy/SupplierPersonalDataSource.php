@@ -7,6 +7,7 @@ namespace FountainTrade\Purchasing\Privacy;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataExport;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSubject;
+use FountainTrade\Purchasing\Models\Receipt;
 use FountainTrade\Purchasing\Models\Supplier;
 
 final readonly class SupplierPersonalDataSource implements PersonalDataSource
@@ -31,7 +32,8 @@ final readonly class SupplierPersonalDataSource implements PersonalDataSource
             return new PersonalDataExport('purchasing_suppliers', []);
         }
 
-        return new PersonalDataExport('purchasing_suppliers', [[
+        $records = [[
+            'record' => 'supplier',
             'id' => $supplier->id,
             'name' => $supplier->name,
             'email' => $supplier->email,
@@ -43,6 +45,21 @@ final readonly class SupplierPersonalDataSource implements PersonalDataSource
             'address_line' => $supplier->address_line,
             'notes' => $supplier->notes,
             'active' => $supplier->active,
-        ]]);
+        ]];
+
+        Receipt::query()
+            ->where('supplier_id', $supplier->id)
+            ->whereNotNull('note')
+            ->orderBy('id')
+            ->each(function (Receipt $receipt) use (&$records): void {
+                $records[] = [
+                    'record' => 'receipt_note',
+                    'id' => $receipt->id,
+                    'received_at' => $receipt->received_at->toIso8601String(),
+                    'note' => $receipt->note,
+                ];
+            });
+
+        return new PersonalDataExport('purchasing_suppliers', $records);
     }
 }

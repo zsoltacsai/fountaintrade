@@ -6,13 +6,13 @@ namespace FountainTrade\Core\Tests\Privacy;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRegimes;
+use FountainTrade\Core\Contracts\Privacy\PrivacyRequestClosed;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRequests;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRequestStatus;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRequestType;
 use FountainTrade\Core\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use LogicException;
 use Tests\TestCase;
 
 final class PrivacyRequestRegisterTest extends TestCase
@@ -67,8 +67,26 @@ final class PrivacyRequestRegisterTest extends TestCase
         $this->assertSame(PrivacyRequestStatus::Rejected, $refused->status);
         $this->assertSame('identity_unverified', $refused->rejectionReason);
 
-        $this->expectException(LogicException::class);
+        $this->expectException(PrivacyRequestClosed::class);
         $this->requests()->complete($completed->id, $tenant->id, null);
+    }
+
+    public function test_opening_is_idempotent_per_open_type_and_subject(): void
+    {
+        $tenant = Tenant::create(['name' => 'Budapest Store', 'country_code' => 'HU']);
+
+        $first = $this->requests()->open($tenant->id, PrivacyRequestType::Access, 'customer', 7, 'email');
+        $second = $this->requests()->open($tenant->id, PrivacyRequestType::Access, 'customer', 7, 'phone');
+        $this->requests()->open($tenant->id, PrivacyRequestType::Erasure, 'customer', 7, 'email');
+        $this->requests()->open($tenant->id, PrivacyRequestType::Access, 'customer', 8, 'email');
+
+        $this->assertSame($first->id, $second->id);
+        $this->assertSame(3, DB::table('core_privacy_requests')->count());
+
+        $this->requests()->complete($first->id, $tenant->id, null);
+        $third = $this->requests()->open($tenant->id, PrivacyRequestType::Access, 'customer', 7, 'email');
+
+        $this->assertNotSame($first->id, $third->id);
     }
 
     public function test_an_open_request_past_its_deadline_is_overdue(): void

@@ -155,6 +155,7 @@ final class ProductManagementTest extends TestCase
             ->assertRedirect(route('catalog.products.index'));
 
         $this->assertNull(Product::withoutTenantScope()->find($product->id));
+        $this->assertNotNull(Product::withoutTenantScope()->onlyTrashed()->find($product->id));
     }
 
     public function test_a_cashier_cannot_view_or_manage_products(): void
