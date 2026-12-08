@@ -10,6 +10,7 @@ use FountainTrade\Core\Http\Controllers\PrivacyRegimeController;
 use FountainTrade\Core\Http\Controllers\PrivacyRequestController;
 use FountainTrade\Core\Http\Controllers\TaxpayerLookupController;
 use FountainTrade\Core\Http\Controllers\TenantInvitationController;
+use FountainTrade\Core\Http\Controllers\TenantLifecycleController;
 use FountainTrade\Core\Http\Controllers\TenantMemberController;
 use FountainTrade\Core\Http\Controllers\TenantRoleController;
 use FountainTrade\Core\Http\Controllers\TenantSelectionController;
@@ -145,4 +146,21 @@ Route::middleware(['web', 'feature:core.privacy-requests', 'auth', 'verified', '
         Route::post('{privacyRequest}/extend', [PrivacyRequestController::class, 'extend'])
             ->whereNumber('privacyRequest')
             ->name('extend');
+    });
+
+Route::middleware(['web', 'feature:core.tenant-lifecycle', 'auth', 'verified', 'tenant'])
+    ->prefix('app/privacy/workspace')
+    ->name('core.tenant-lifecycle.')
+    ->group(function (): void {
+        Route::get('/', [TenantLifecycleController::class, 'index'])
+            ->name('index');
+        Route::post('export', [TenantLifecycleController::class, 'requestExport'])
+            ->name('export.request');
+        Route::get('export/{lifecycleRequest}', [TenantLifecycleController::class, 'download'])
+            ->whereNumber('lifecycleRequest')
+            ->name('export.download');
+        Route::post('deletion', [TenantLifecycleController::class, 'requestDeletion'])
+            ->name('deletion.request');
+        Route::delete('deletion', [TenantLifecycleController::class, 'cancelDeletion'])
+            ->name('deletion.cancel');
     });

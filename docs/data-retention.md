@@ -27,8 +27,9 @@ A nyilvántartás minden személyes adatot tartalmazó adatkörhöz megmondja, m
 | `core.consent_logs` | 730 nap | jogi kötelezettség (elszámoltathatóság) | törlés | `ft:consent:prune` |
 | `core.notifications` | olvasott 90 nap (az olvasástól számítva) | jogos érdek | törlés | `ft:notifications:prune` (új) |
 | `core.notifications_unread` | olvasatlan 365 nap (a létrehozástól számítva) | jogos érdek | törlés | `ft:notifications:prune` (ugyanaz a parancs) |
+| `core.tenant_exports` | 7 nap (a letöltési ablak) | jogos érdek | törlés | `ft:tenant-exports:prune` (S8) |
 | `core.invitations` | lejárat vagy elfogadás után 30 nap | jogos érdek | törlés | `ft:invitations:prune` (új) |
-| `core.users`, `core.tenants` | amíg a fiók fennáll | szerződés | törlés / anonimizálás | kérelemre (S7, S8) |
+| `core.users`, `core.tenants` | amíg a fiók fennáll | szerződés | törlés / anonimizálás | kérelemre (S7), a bérlő törlésekor 30 nap haladék után (S8, `ft:tenants:purge`) |
 | `core.sessions`, `core.password_resets` | keretrendszer | szerződés | törlés | `framework` |
 | `core.failed_jobs` | 14 nap | jogos érdek | törlés | `queue:prune-failed` (ütemezve) |
 | `import.files` | 7 nap (a főkönyv 90) | szerződés | törlés | `ft:import:prune` |
@@ -42,6 +43,7 @@ A nyilvántartás minden személyes adatot tartalmazó adatkörhöz megmondja, m
 ## Nyitott pontok
 
 - **Billing:** a `billing.claim_retention_months` beállítás létezik, de nincs, ami a lejárt próba-igényléseket (`billing_trial_claims`) törölné. A jelentés ezt `gap`-ként listázza; a takarítás a Billing modul feladata (szerződés-igény a Billing `AGENTS.md`-be nem került, a jelentés és ez a lista jelzi).
-- **Lejárt export:** a bérlői export (S8) és a hozzáférési kérelem exportja (S7) még nincs; a saját lejárati szabályukat és takarításukat az adott szelet adja hozzá a `RetentionRuleSource` címkén át.
+- **Lejárt export:** a bérlői export fájlja `core_retention.tenant_export_days` (7) napig érhető el, a lejártat az `ft:tenant-exports:prune` törli (`core.tenant_exports`, S8). A hozzáférési kérelem exportja (S7) nem tárolódik: a letöltés válaszában készül.
+- **Bérlő törlése:** a törlési kérelem `core_retention.tenant_delete_grace_days` (30) napos haladékidő után fut le (`ft:tenants:purge`, S8); a számviteli sorok a törvényi ideig megmaradnak, a bérlő sora puha törléssel; a fizikai törlés a megőrzési idő után még nincs automatizálva (`docs/data-protection.md` 8. pont).
 - **Értesítések indexe:** az `ft:notifications:prune` két feltétele (`read_at < határ`, illetve `read_at IS NULL AND created_at < határ`) bérlő-szűrő nélkül fut, ezért a meglévő `(tenant_id, read_at)` index nem használható. Nagy `core_notifications` táblánál (több százezer sor) bővítő migrációval, online DDL-lel (`OnlineSchema`) kell egy `(read_at)` és egy `(read_at, created_at)` index; ez a szeletben szándékosan nincs megcsinálva (a takarítás darabolt, így index nélkül is helyes, csak lassabb). A policy (`core.notifications`, `core.notifications_unread`) és a parancs ugyanazt a két konfigurációs kulcsot használja (`notification_read_days`, `notification_unread_days`), az érték 0 az adott ablakot kikapcsolja.
 - **Jogi jóváhagyás:** a jogalapok, az időtartamok (különösen a nem magyar számviteli idők, az olvasatlan értesítés, a hibás sorfeladat és a hozzájárulási napló ideje) jogászi és könyvelői jóváhagyásra várnak.

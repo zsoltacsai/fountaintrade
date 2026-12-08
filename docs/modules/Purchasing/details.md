@@ -18,6 +18,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - `Privacy\SupplierPersonalDataSource` és `Privacy\SupplierPersonalDataEraser` (`supplier` tárgy, `priority()` 100): az export a beszállító rekordját és a bevételezései megjegyzéseit adja; a törlő anonimizálja (név `[anonymized #id]`, adószám, e-mail, telefon, cím, megjegyzés ürül, inaktív; a bevételezések `note` mezője is ürül), a bevételezések (`supplier_id`, `supplier_name` pillanatkép) számviteli bizonylatként maradnak (`retained`, `accounting_records`). A felvételhez külön gomb a beszállítói oldalon még nincs; a Core `POST /app/privacy/requests` `subject_type=supplier` értékkel működik.
 
+- `Privacy\SupplierTenantData` (S8; `TenantPersonalDataSource` és `TenantDataEraser`, `priority()` 100): a munkaterület exportja a bérlő összes beszállítóját tartalmazza; a munkaterület törlésekor minden beszállító anonimizálódik, a bevételezések maradnak (`retained`).
 
 ## Elfogadási feltételek
 

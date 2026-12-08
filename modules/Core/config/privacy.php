@@ -8,6 +8,7 @@ return [
     'visitor_cookie_lifetime_days' => 365,
     'consent_cookie' => 'vendolum_consent',
     'consent_retention_days' => 730,
+    'export_disk' => null,
     'cookies' => [
         [
             'name_config' => 'session.cookie',

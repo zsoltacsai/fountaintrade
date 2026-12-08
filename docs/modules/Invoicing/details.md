@@ -25,6 +25,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - `Privacy\InvoiceBuyerPersonalDataSource` és `Privacy\InvoiceBuyerPersonalDataEraser` (`customer` tárgy, `priority()` 50). A számla nem hivatkozik a vevő rekordjára, ezért az egyezés a vevő adószámán (`CustomerDirectory::find()->taxNumber`, pontos egyezés a `buyer_tax_number` mezővel) alapul; adószám nélküli vevőhöz nem talál számlát. Az export a számla vevő-pillanatképét adja. A számla a törvényi megőrzési ideig érintetlen: a törlő csak `retained` darabszámot jelent (jogalap `accounting_records`), nem módosít. A modul új függősége: `customers` (`module.json` `requires`).
 
+- `Privacy\InvoicingTenantData` (S8; `TenantDataEraser`, `priority()` 50): a munkaterület törlésekor a számlázó szolgáltatók és a NAV technikai felhasználó titkos beállításai (`invoicing_provider_settings`, `invoicing_nav_technical_user_settings`), az API tokenek, hozzáférések és a hívásnapló (`invoicing_api_*`) törlődnek; a számlák és az API-kérések naplója (idempotencia) a törvényi megőrzési ideig marad (`retained`).
 
 ## Elfogadási feltételek
 

@@ -60,6 +60,10 @@
             "description": "Data subject request register and handling pages for members with the privacy permission.",
             "since": "2.0.0"
         },
+        "core.tenant-lifecycle": {
+            "description": "Workspace data export and workspace deletion request pages for the owner.",
+            "since": "2.0.0"
+        },
         "core.notifications": {
             "description": "Notification center page and unread counter for tenant members.",
             "since": "2.0.0"

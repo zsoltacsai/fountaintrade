@@ -7,6 +7,7 @@ import {
     Boxes,
     CircleHelp,
     CreditCard,
+    Database,
     FileText,
     FileUp,
     FolderGit2,
@@ -47,6 +48,7 @@ import { index as auditIndex } from '@/routes/core/audit';
 import { index as invitationsIndex } from '@/routes/core/invitations';
 import { index as membersIndex } from '@/routes/core/members';
 import { index as privacyRequestsIndex } from '@/routes/core/privacy-requests';
+import { index as tenantLifecycleIndex } from '@/routes/core/tenant-lifecycle';
 import { index as rolesIndex } from '@/routes/core/roles';
 import { show as tenantSettingsShow } from '@/routes/core/tenant-settings';
 import { index as customersIndex } from '@/routes/customers';
@@ -226,6 +228,13 @@ const mainNavItems = computed<NavItem[]>(() => [
         href: privacyRequestsIndex(),
         icon: ShieldCheck,
         feature: 'core.privacy-requests',
+        permission: 'core.privacy.manage',
+    },
+    {
+        title: 'core::privacy.lifecycle.nav',
+        href: tenantLifecycleIndex(),
+        icon: Database,
+        feature: 'core.tenant-lifecycle',
         permission: 'core.privacy.manage',
     },
     {
