@@ -48,7 +48,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `Contracts\LocationDirectory`: `find(int|string $id): ?LocationData`, `all(): list<LocationData>`; mindig az aktuális bérlőre szűrve, bérlő-kontextus nélkül `MissingTenantContext`.
 - `Contracts\LocationData`: `id`, `tenantId`, `code`, `name`, `addressLine1`, `addressLine2`, `city`, `postalCode`, `active`.
 - `Contracts\StockLedger`: `level(locationId, productId): ?StockLevelData`, `levelsAt(locationId): list<StockLevelData>`, `history(locationId, productId, limit = 20): list<StockMovementData>`, `record(StockMovementInput): StockMovementData`; mindig az aktuális bérlőre szűrve, bérlő-kontextus nélkül `MissingTenantContext`.
-- `Contracts\StockMovementInput`: `locationId`, `productId`, `quantity` (előjeles, legfeljebb 3 tizedes), `reason`, `note`, `actorId`, `importRunId` (opcionális, alapból `null`).
+- `Contracts\StockMovementInput`: `locationId`, `productId`, `quantity` (előjeles, legfeljebb 3 tizedes), `reason`, `note`, `actorId`, `importRunId` (opcionális, alapból `null`), `allowNegative` (opcionális, alapból `false`; igaz értéknél a kiadás a szintet nullánál mélyebbre is viheti, `InsufficientStock` nélkül; csak a POS offline szinkron használja, mert az eladott áru már elment).
 - `Contracts\StockLevelData`: `tenantId`, `locationId`, `productId`, `quantity`, `updatedAt`.
 - `Contracts\StockMovementData`: `id`, `tenantId`, `locationId`, `productId`, `quantity`, `reason`, `note`, `actorId`, `occurredAt`.
 - `Contracts\StockMovementReason`: `Receipt`, `Issue`, `Adjustment`; `label()` a fordítási kulcsot oldja fel.

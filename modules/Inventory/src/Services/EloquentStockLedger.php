@@ -111,7 +111,7 @@ final readonly class EloquentStockLedger implements StockLedger
             $before = Quantity::toMillis($level->quantity);
             $after = $before + $delta;
 
-            if ($after < 0) {
+            if ($after < 0 && ! $movement->allowNegative) {
                 throw InsufficientStock::forLevel(
                     locationId: $location->id,
                     productId: $movement->productId,
