@@ -32,7 +32,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - **Leltár (L3):** `inventory_stock_takes` (+ sorok; `open` → `completed`/`cancelled`), `StockTakes::open/count/complete/cancel`. A számláló a számolás pillanatában rögzíti a várt készletet; a különbség = számolt − a számoláskori várt készlet, tehát a számolás után érkező mozgások megmaradnak (nem „abszolút értékre állítás”). A lezárás a különbségeket `Adjustment` mozgásként írja a főkönyvbe (`StockLedger`), a nem számolt termék változatlan. Telephelyenként egyszerre egy nyitott leltár. `StockTakeStatusChanged` esemény és audit (`inventory.stocktake.open|completed|cancelled`).
 - A termékneveket az új oldalak a `ProductCatalog::findMany` szerződésen oldják fel; a készletlista is ezt használja (nincs N+1).
 - **Készletlista (S1):** `GET stock` szűrői: `q` (terméknév vagy cikkszám a `ProductCategoryCatalog`/`ProductIdLookup` szerződésen át), `category_id`, `status` (`low`: a küszöb alatt, `zero`: nulla készlet); lapozás 50 soronként (`pagination`), a kategórialista a Catalog szerződésből. A szűrés az Inventory saját készletszint-lekérdezésén fut, a Catalog táblájához nem nyúl.
-- Nem készült: sorozatszám, előrejelzés a készletnapokon túl, „úton lévő” átvezetés.
+- Nem készült (indokkal, lásd a lefedettségi táblát): sorozatszám, „úton lévő” átvezetés.
 
 ## Archivált termék és bérlő-purge (A1)
 
@@ -109,3 +109,25 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - Készletmozgás a termék neve/sku szerinti kereséssel a nyers cikkszám helyett; vonalkód-beolvasás a későbbi MobileCount szelettel.
 - Valódi párhuzamossági teszt (két kapcsolat, versenyző mozgás) a készletszint upsert és a telephely törlése közé.
 - **F2 (böngészős végigjátszás): lezárva.** A Playwright E2E (`e2e/playwright.config.ts`, `e2e/specs/inventory.spec.ts`, `npm run e2e`) a `main` beolvasztása után chromiumon és firefoxon zöld a helyi stacken; a parancs, a környezet és a poll-számok a központi naplóban vannak. A korábbi megszakadás a teszt várakozásából eredt (4 s rövidebb volt a terhelt gépen mért válaszidőnél), nem alkalmazáshiba: a POST a szerveren végbement, csak a böngésző kérése szakadt meg. A spec ezért nem küld újra, hanem reloaddal pollozza a szerver állapotát.
+
+## Lefedettségi tábla (a terv 3. és 5. pontja, 2026-12-08)
+
+| Tétel | Állapot | PR |
+|---|---|---|
+| Telephelyek | kész | #43 |
+| Készletszint, változhatatlan mozgásnapló, főkönyv | kész | #43, #45 |
+| Induló készlet import (`stock` célpont) | kész | #96 |
+| Alacsony készlet küszöb, `LowStockReached` esemény, készletnapok | kész | #110 |
+| Átvezetés telephelyek között (azonnali) | kész | #110 |
+| Leltár | kész | #110 |
+| Készletlista: kereső, szűrők, lapozás | kész | #143 |
+| Archivált termék kezelése, bérlő-purge | kész | #138 |
+| LOT és szavatossági idő, FEFO kiadás, lejáró tételek listája | kész | #149 |
+| Előrejelzés (napi átlag és készletnap) | kész | #110; a beszerzési javaslat a Purchasing szelet |
+| Sorozatszám (darabkövetés) | halasztva | – a kiadási mintája a POS-soron lévő darab-azonosító; a tábla- és szerződésváltozás a POS/Purchasing szeletre vár (T1) |
+| „Úton lévő” átvezetés | halasztva | – a szállítási állapotgép és a fogadó oldali átvétel külön termékdöntés; az azonnali átvezetés a terv minimumát teljesíti |
+| Tétel kiválasztása a POS-kiadáson és a Purchasing átvételén | halasztva | – a másik modul szeletével jön; az Inventory oldala kész (`StockMovementInput::$lots`) |
+| Tétel (LOT) az induló készlet importban | halasztva | – az import-profilok (I4) a forrásfájl oszlopait várják; a JutaSoft fájlban nincs tétel oszlop |
+| Lejárati értesítés (e-mail/push) | halasztva | – nincs még értesítési csatorna a Core-ban; addig lista és `StockLots::expiring` szerződés |
+| Beszerzési egységár a készletnél | halasztva | – a készletmodell nem tárol árat; a Purchasing átvételi sora lesz a forrás |
+| Valódi párhuzamossági teszt (két kapcsolat) | halasztva | – a tesztkörnyezet egy kapcsolatot használ; a zárolási sorrend dokumentált és tesztelt egy szálon |
