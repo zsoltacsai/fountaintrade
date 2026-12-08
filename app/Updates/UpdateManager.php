@@ -81,6 +81,27 @@ final readonly class UpdateManager
         });
     }
 
+    public function syncHostFiles(string $version, int $actorId, string $actorEmail, ?string $ip): string
+    {
+        return $this->guarded('sync', $actorId, $ip, function () use ($version, $actorId, $actorEmail, $ip): string {
+            $this->ensureReady();
+
+            $release = collect($this->availableReleases())->firstWhere('version', $version);
+
+            if (! is_array($release)) {
+                throw UpdateRequestRefused::because('unknown_version');
+            }
+
+            $hostFiles = $release['host_files'] ?? null;
+
+            if (is_array($hostFiles) && ($hostFiles['changed'] ?? []) === []) {
+                throw UpdateRequestRefused::because('nothing_to_sync');
+            }
+
+            return $this->submit('sync', $version, $actorId, $actorEmail, $ip);
+        });
+    }
+
     public function rollback(int $actorId, string $actorEmail, ?string $ip): string
     {
         return $this->guarded('rollback', $actorId, $ip, function () use ($actorId, $actorEmail, $ip): string {

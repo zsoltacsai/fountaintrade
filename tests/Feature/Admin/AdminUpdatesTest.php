@@ -287,6 +287,91 @@ final class AdminUpdatesTest extends TestCase
         $this->actingAs($this->admin)->post('/admin/updates/check')->assertRedirect('/admin/updates');
     }
 
+    public function test_a_host_file_sync_request_is_signed_audited_and_written_to_the_inbox(): void
+    {
+        $this->publishStatus(installed: true, hostFiles: ['changed' => ['compose.prod.yaml'], 'requires_update' => true]);
+
+        $this->actingAs($this->admin)
+            ->post('/admin/updates/sync', ['version' => '2.1.0', 'password' => 'password'])
+            ->assertRedirect('/admin/updates');
+
+        $requests = glob($this->directory.'/inbox/*.json') ?: [];
+        $this->assertCount(1, $requests);
+
+        $payload = json_decode((string) file_get_contents($requests[0]), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame('sync', $payload['action']);
+        $this->assertSame('2.1.0', $payload['version']);
+        $this->assertSame(['action', 'expires_at', 'id', 'issued_at', 'requested_by', 'v', 'version'], collect($payload)->keys()->sort()->values()->all());
+        $this->assertFileExists(substr($requests[0], 0, -5).'.sig');
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'platform.update.sync_requested')->count());
+    }
+
+    public function test_a_host_file_sync_needs_the_current_password_and_a_listed_version(): void
+    {
+        $this->publishStatus(installed: true, hostFiles: ['changed' => ['ops'], 'requires_update' => false]);
+
+        $this->actingAs($this->admin)
+            ->post('/admin/updates/sync', ['version' => '2.1.0', 'password' => 'wrong'])
+            ->assertSessionHasErrors('password');
+
+        $this->actingAs($this->admin)
+            ->post('/admin/updates/sync', ['version' => '9.9.9', 'password' => 'password'])
+            ->assertSessionHasErrors('update');
+
+        $this->assertSame([], glob($this->directory.'/inbox/*') ?: []);
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'platform.update.sync_rejected')->count());
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'platform.update.sync_refused')->count());
+    }
+
+    public function test_a_release_that_does_not_change_the_host_files_is_not_synced(): void
+    {
+        $this->publishStatus(installed: true, hostFiles: ['changed' => [], 'requires_update' => false]);
+
+        $this->actingAs($this->admin)
+            ->post('/admin/updates/sync', ['version' => '2.1.0', 'password' => 'password'])
+            ->assertSessionHasErrors('update');
+
+        $this->assertSame([], glob($this->directory.'/inbox/*') ?: []);
+    }
+
+    public function test_a_release_without_host_file_information_can_still_be_synced(): void
+    {
+        $this->publishStatus(installed: true);
+
+        $this->actingAs($this->admin)
+            ->post('/admin/updates/sync', ['version' => '2.1.0', 'password' => 'password'])
+            ->assertRedirect('/admin/updates');
+
+        $this->assertCount(1, glob($this->directory.'/inbox/*.json') ?: []);
+    }
+
+    public function test_a_host_file_sync_is_refused_while_the_agent_is_offline_or_busy(): void
+    {
+        $this->actingAs($this->admin)
+            ->post('/admin/updates/sync', ['version' => '2.1.0', 'password' => 'password'])
+            ->assertSessionHasErrors('update');
+
+        $this->publishStatus(installed: true, running: true, hostFiles: ['changed' => ['ops'], 'requires_update' => true]);
+
+        $this->actingAs($this->admin)
+            ->post('/admin/updates/sync', ['version' => '2.1.0', 'password' => 'password'])
+            ->assertSessionHasErrors('update');
+
+        $this->assertSame([], glob($this->directory.'/inbox/*') ?: []);
+    }
+
+    public function test_the_sync_page_data_carries_the_host_file_information(): void
+    {
+        $this->publishStatus(installed: true, hostFiles: ['changed' => ['compose.prod.yaml'], 'requires_update' => true]);
+
+        $this->actingAs($this->admin)
+            ->get('/admin/updates')
+            ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
+                ->where('available.0.host_files.changed', ['compose.prod.yaml'])
+                ->where('available.0.host_files.requires_update', true),
+            );
+    }
+
     private function opensslSupportsRawEd25519(): bool
     {
         exec('openssl pkeyutl -help 2>&1', $output);
@@ -294,7 +379,7 @@ final class AdminUpdatesTest extends TestCase
         return str_contains(implode("\n", $output), '-rawin');
     }
 
-    private function publishStatus(bool $installed, ?string $heartbeat = null, bool $running = false, bool $installable = true): void
+    private function publishStatus(bool $installed, ?string $heartbeat = null, bool $running = false, bool $installable = true, ?array $hostFiles = null): void
     {
         $status = $this->directory.'/status';
 
@@ -325,7 +410,7 @@ final class AdminUpdatesTest extends TestCase
                 'reason' => $installable ? null : 'prerelease',
                 'modules_changed' => ['Core'],
                 'migrations' => ['expand' => 1, 'contract' => 0],
-            ]],
+            ] + ($hostFiles === null ? [] : ['host_files' => $hostFiles])],
         ]));
     }
 }

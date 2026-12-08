@@ -36,6 +36,7 @@ Jegyzőkönyv: dátum, gép (szolgáltató, méret, disztribúció), az `ft-depl
 | T13 | A | Kiadás-ellenőrzés | `ft-deploy check` és az admin oldal a közzétett kiadásokkal | a telepíthető kiadások listája egyezik a GitHub Release-ekkel |
 | T14 | K | Karbantartási mód | `ft-deploy maintenance on`, majd böngészőből a főoldal és a kassza, `maintenance off` | 503 és a karbantartási oldal, `Retry-After`; a `/health/*` elérhető; a kikapcsolás után normál működés |
 | T15 | K | Gazdagép-fájlok szinkronja | egy kiadás, amely a `compose.prod.yaml`-t módosítja: `ft-bootstrap sync X.Y.Z`, majd `--apply`, `ft-bootstrap status`, `ft-deploy deploy X.Y.Z` | az előnézet a változó fájlokat listázza, az `--apply` kicsekkeli a címkét és idempotensen újratelepít, az ügynök újraindul és aktív, a telepítés az új `compose.prod.yaml`-lal sikeres; futó telepítés alatt az `--apply` megtagadva; sikertelen telepítés után ugyanaz a `sync X.Y.Z --apply` megismétli a telepítést (nem „nothing to apply”) |
+| T16 | K | Gazdagép-fájlok szinkronja az admin felületről | `/admin/updates`, egy kiadás, amely a `compose.prod.yaml`-t módosítja: „Gazdagép-fájlok frissítése”, jelszó; közben `journalctl -u ft-deploy-agent -f` | a kérés `sync`, az eredmény `success` (vagy `busy`, ha fut telepítés), az ügynök `agent restarting` napló után újraindul és a szívverése visszatér; a gomb csak a gazdagép-fájlokat módosító kiadásnál látszik; a kérésben nincs titok (`/var/lib/fountaintrade/requests/processed/*.json`) |
 
 ## S. TLS
 
