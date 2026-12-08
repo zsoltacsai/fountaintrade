@@ -64,6 +64,9 @@ return [
             'settings' => [
                 'manage' => 'A kassza beállításainak módosítása',
             ],
+            'devices' => [
+                'manage' => 'Offline eszközök párosítása és szinkron-ütközések kezelése',
+            ],
         ],
         'cash' => [
             'view' => 'Pénztárak és pénzmozgások megtekintése',

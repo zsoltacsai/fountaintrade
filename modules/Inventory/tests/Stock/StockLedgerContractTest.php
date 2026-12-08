@@ -8,6 +8,7 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Inventory\Contracts\InactiveLocation;
+use FountainTrade\Inventory\Contracts\InsufficientStock;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
 use FountainTrade\Inventory\Contracts\StockLedger;
@@ -50,6 +51,28 @@ final class StockLedgerContractTest extends TestCase
         $this->assertCount(1, $ledger->levelsAt($location->id));
         $this->assertCount(1, $ledger->history($location->id, $productId));
         $this->assertSame($tenantId, $recorded->tenantId);
+    }
+
+    public function test_an_issue_may_take_the_level_below_zero_only_when_negative_stock_is_allowed(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $location = $this->createLocation($tenantId);
+        [$productId] = $this->createProduct($tenantId);
+        $this->actAsTenant($tenantId);
+        $ledger = $this->app->make(StockLedger::class);
+
+        $ledger->record(new StockMovementInput($location->id, $productId, '1', StockMovementReason::Receipt));
+
+        try {
+            $ledger->record(new StockMovementInput($location->id, $productId, '-3', StockMovementReason::Issue));
+            $this->fail('The default ledger behaviour must reject a negative level.');
+        } catch (InsufficientStock) {
+            $this->assertSame('1.000', $ledger->level($location->id, $productId)?->quantity);
+        }
+
+        $ledger->record(new StockMovementInput($location->id, $productId, '-3', StockMovementReason::Issue, allowNegative: true));
+
+        $this->assertSame('-2.000', $ledger->level($location->id, $productId)?->quantity);
     }
 
     public function test_the_ledger_keeps_a_single_level_row_for_repeated_movements(): void

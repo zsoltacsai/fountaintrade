@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $vat_total
  * @property int $gross_total
  * @property bool $is_manual
+ * @property string|null $unknown_sku
  */
 #[Fillable([
     'sale_id',
@@ -39,6 +40,7 @@ use Illuminate\Database\Eloquent\Model;
     'vat_total',
     'gross_total',
     'is_manual',
+    'unknown_sku',
 ])]
 final class SaleLine extends Model
 {

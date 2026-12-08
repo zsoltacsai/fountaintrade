@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Pos\Sales;
 
+use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductData;
@@ -25,6 +26,8 @@ use FountainTrade\Pos\Contracts\SaleData;
 use FountainTrade\Pos\Events\SaleCompleted;
 use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Models\SaleLine;
+use FountainTrade\Pos\Offline\OfflineFlag;
+use FountainTrade\Pos\Offline\OfflineSaleInput;
 use FountainTrade\Pos\Receipts\ReceiptNumberSequence;
 use Illuminate\Support\Facades\DB;
 
@@ -53,6 +56,7 @@ final readonly class Checkout
         ?string $note,
         ?int $actorId,
         array $lines,
+        ?OfflineSaleInput $offline = null,
     ): SaleData {
         $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
         $tenant = $tenantId > 0 ? $this->tenants->find($tenantId) : null;
@@ -76,7 +80,7 @@ final readonly class Checkout
             throw InvalidSale::unknownCustomer();
         }
 
-        $prepared = $this->prepareLines($lines, $currency, $tenant->summary->countryCode);
+        $prepared = $this->prepareLines($lines, $currency, $tenant->summary->countryCode, $offline);
         $netTotal = Money::zero($currency);
         $vatTotal = Money::zero($currency);
         $grossTotal = Money::zero($currency);
@@ -116,6 +120,7 @@ final readonly class Checkout
             $paid,
             $change,
             $roundingMinor,
+            $offline,
         ): Sale {
             $sale = Sale::query()->create([
                 'location_id' => $locationId,
@@ -129,11 +134,17 @@ final readonly class Checkout
                 'change_total' => $change->minorAmount(),
                 'rounding_total' => $roundingMinor,
                 'note' => $note,
-                'receipt_number' => $this->receiptNumbers->next(),
-                'receipt_token' => bin2hex(random_bytes(32)),
+                'receipt_number' => $offline->receiptNumber ?? $this->receiptNumbers->next(),
+                'receipt_token' => $offline->receiptToken ?? bin2hex(random_bytes(32)),
                 'actor_id' => $actorId,
-                'completed_at' => now(),
+                'completed_at' => $offline->completedAt ?? now(),
+                'client_uuid' => $offline?->clientUuid,
+                'device_id' => $offline?->deviceId,
+                'device_sequence' => $offline?->deviceSequence,
+                'device_completed_at' => $offline?->deviceCompletedAt,
             ]);
+
+            $flags = array_map(static fn (OfflineFlag $flag): string => $flag->value, $offline->flags ?? []);
 
             foreach ($prepared as $line) {
                 SaleLine::query()->create([
@@ -149,12 +160,21 @@ final readonly class Checkout
                     'vat_total' => $line['vat']->minorAmount(),
                     'gross_total' => $line['gross']->minorAmount(),
                     'is_manual' => $line['is_manual'],
+                    'unknown_sku' => $line['unknown_sku'],
                 ]);
+
+                if ($line['unknown_sku'] !== null) {
+                    $flags[] = OfflineFlag::ProductUnknown->value;
+                }
             }
 
             foreach ($prepared as $line) {
                 if ($line['product_id'] === null) {
                     continue;
+                }
+
+                if ($offline !== null && $this->wouldGoNegative($locationId, $line['product_id'], $line['quantity'])) {
+                    $flags[] = OfflineFlag::NegativeStock->value;
                 }
 
                 $this->ledger->record(new StockMovementInput(
@@ -164,7 +184,12 @@ final readonly class Checkout
                     reason: StockMovementReason::Issue,
                     note: 'POS sale #'.$sale->id,
                     actorId: $actorId,
+                    allowNegative: $offline !== null,
                 ));
+            }
+
+            if ($offline !== null) {
+                $sale->update(['offline_flags' => array_values(array_unique($flags))]);
             }
 
             $manualLines = array_values(array_filter($prepared, static fn (array $line): bool => $line['is_manual']));
@@ -195,9 +220,9 @@ final readonly class Checkout
 
     /**
      * @param  list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_code: string, price_basis?: string|null}>  $lines
-     * @return list<array{product_id: int|null, is_manual: bool, description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, vat_rate_code: string, vat_treatment: VatTreatment, net: Money, vat: Money, gross: Money}>
+     * @return list<array{product_id: int|null, unknown_sku: string|null, is_manual: bool, description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, vat_rate_code: string, vat_treatment: VatTreatment, net: Money, vat: Money, gross: Money}>
      */
-    private function prepareLines(array $lines, string $currency, string $countryCode): array
+    private function prepareLines(array $lines, string $currency, string $countryCode, ?OfflineSaleInput $offline): array
     {
         if ($lines === []) {
             throw InvalidSale::emptyLines();
@@ -212,11 +237,17 @@ final readonly class Checkout
                 throw InvalidSale::invalidLine();
             }
 
-            $product = $this->product($line['product_sku'] ?? null);
+            $sku = trim((string) ($line['product_sku'] ?? ''));
+            $product = $this->product($sku, $offline !== null);
+            $unknownSku = $product === null && $sku !== '' ? mb_substr($sku, 0, 64) : null;
             $description = trim((string) ($line['description'] ?? ''));
 
             if ($description === '' && $product !== null) {
                 $description = $product->name;
+            }
+
+            if ($description === '' && $unknownSku !== null) {
+                $description = $unknownSku;
             }
 
             if ($description === '') {
@@ -225,7 +256,7 @@ final readonly class Checkout
 
             $priceBasis = ($line['price_basis'] ?? 'net') === 'gross' ? 'gross' : 'net';
             $unitPrice = Money::ofMajor($line['unit_price'], $currency, RoundingRule::HalfUp);
-            $vatRate = $this->vatRates->resolve($countryCode, $line['vat_rate_code'], $this->vatDate($countryCode));
+            $vatRate = $this->vatRates->resolve($countryCode, $line['vat_rate_code'], $this->vatDate($countryCode, $offline?->deviceCompletedAt));
 
             if ($priceBasis === 'gross') {
                 $breakdown = $this->vat->fromGross($unitPrice->multipliedBy($quantity, RoundingRule::HalfUp), $vatRate->rateBasisPoints, $vatRate->code);
@@ -237,6 +268,7 @@ final readonly class Checkout
 
             $prepared[] = [
                 'product_id' => $product?->id,
+                'unknown_sku' => $unknownSku,
                 'is_manual' => $product === null,
                 'description' => mb_substr($description, 0, 255),
                 'quantity' => $quantity,
@@ -253,10 +285,8 @@ final readonly class Checkout
         return $prepared;
     }
 
-    private function product(?string $sku): ?ProductData
+    private function product(string $sku, bool $lenient): ?ProductData
     {
-        $sku = trim((string) $sku);
-
         if ($sku === '') {
             return null;
         }
@@ -264,22 +294,31 @@ final readonly class Checkout
         $product = $this->products->findBySku($sku);
 
         if ($product === null) {
-            throw InvalidSale::unknownProduct($sku);
+            return $lenient ? null : throw InvalidSale::unknownProduct($sku);
         }
 
         if (! $product->active) {
-            throw InvalidSale::inactiveProduct($sku);
+            return $lenient ? null : throw InvalidSale::inactiveProduct($sku);
         }
 
         return $product;
     }
 
-    private function vatDate(string $countryCode): CarbonImmutable
+    private function wouldGoNegative(int $locationId, int $productId, string $quantity): bool
     {
+        $available = BigDecimal::of($this->ledger->level($locationId, $productId)->quantity ?? '0');
+
+        return $available->isLessThan(BigDecimal::of($quantity));
+    }
+
+    private function vatDate(string $countryCode, ?CarbonImmutable $at = null): CarbonImmutable
+    {
+        $moment = $at ?? CarbonImmutable::instance(now());
+
         if ($countryCode !== 'HU') {
-            return CarbonImmutable::instance(now());
+            return $moment;
         }
 
-        return CarbonImmutable::parse(now('Europe/Budapest')->toDateString(), (string) config('app.timezone'));
+        return CarbonImmutable::parse($moment->setTimezone('Europe/Budapest')->toDateString(), (string) config('app.timezone'));
     }
 }
