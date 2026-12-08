@@ -17,12 +17,12 @@ final readonly class EloquentProductCatalog implements ProductCatalog
 
     public function find(int|string $id): ?ProductData
     {
-        return $this->data(Product::query()->with('barcodes')->find($id));
+        return $this->data(Product::query()->withTrashed()->with('barcodes')->find($id));
     }
 
     public function findBySku(string $sku): ?ProductData
     {
-        return $this->data(Product::query()->with('barcodes')->where('sku', $sku)->first());
+        return $this->data(Product::query()->withTrashed()->with('barcodes')->where('sku', $sku)->first());
     }
 
     public function findByBarcode(string $barcode): ?ProductData
@@ -49,7 +49,7 @@ final readonly class EloquentProductCatalog implements ProductCatalog
         $found = [];
 
         foreach (array_chunk($unique, 500) as $chunk) {
-            foreach (Product::query()->with('barcodes')->whereIn('id', $chunk)->get() as $product) {
+            foreach (Product::query()->withTrashed()->with('barcodes')->whereIn('id', $chunk)->get() as $product) {
                 $found[$product->id] = $this->data($product);
             }
         }

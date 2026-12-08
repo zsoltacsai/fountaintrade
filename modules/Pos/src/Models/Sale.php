@@ -33,6 +33,11 @@ use Illuminate\Support\Carbon;
  * @property string|null $receipt_token
  * @property int|null $actor_id
  * @property Carbon $completed_at
+ * @property string|null $client_uuid
+ * @property int|null $device_id
+ * @property int|null $device_sequence
+ * @property Carbon|null $device_completed_at
+ * @property list<string>|null $offline_flags
  * @property-read Collection<int, SaleLine> $lines
  * @property-read Collection<int, SaleReturn> $returns
  */
@@ -52,6 +57,11 @@ use Illuminate\Support\Carbon;
     'receipt_token',
     'actor_id',
     'completed_at',
+    'client_uuid',
+    'device_id',
+    'device_sequence',
+    'device_completed_at',
+    'offline_flags',
 ])]
 #[Hidden(['receipt_token'])]
 final class Sale extends Model
@@ -74,6 +84,8 @@ final class Sale extends Model
             'rounding_total' => 'integer',
             'change_total' => 'integer',
             'completed_at' => 'immutable_datetime',
+            'device_completed_at' => 'immutable_datetime',
+            'offline_flags' => 'array',
         ];
     }
 

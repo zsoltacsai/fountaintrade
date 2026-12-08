@@ -13,11 +13,13 @@ type CategoryItem = {
     id: number;
     name: string;
     products_count: number;
+    archived: boolean;
 };
 
 const props = defineProps<{
     categories: CategoryItem[];
     canManage: boolean;
+    archived: boolean;
 }>();
 
 const { t } = useI18n();
@@ -59,7 +61,7 @@ const submitEdit = (): void => {
 const removeCategory = (category: CategoryItem): void => {
     if (
         !window.confirm(
-            t('catalog::products.categories.delete_confirm', {
+            t('catalog::products.categories.archive_confirm', {
                 name: category.name,
             }),
         )
@@ -70,6 +72,14 @@ const removeCategory = (category: CategoryItem): void => {
     router.delete(`/app/catalog/categories/${category.id}`, {
         preserveScroll: true,
     });
+};
+
+const restoreCategory = (item: CategoryItem): void => {
+    router.post(
+        `/app/catalog/categories/${item.id}/restore`,
+        {},
+        { preserveScroll: true },
+    );
 };
 </script>
 
@@ -134,6 +144,23 @@ const removeCategory = (category: CategoryItem): void => {
             </div>
         </form>
 
+        <div class="flex justify-end">
+            <Link
+                :href="
+                    archived
+                        ? '/app/catalog/categories'
+                        : '/app/catalog/categories?archived=1'
+                "
+                class="text-sm text-primary underline"
+            >
+                {{
+                    archived
+                        ? t('catalog::products.categories.show_active')
+                        : t('catalog::products.categories.show_archived')
+                }}
+            </Link>
+        </div>
+
         <div class="overflow-x-auto rounded-lg border border-border">
             <table class="w-full border-collapse text-sm">
                 <thead class="bg-muted/40 text-left text-muted-foreground">
@@ -174,29 +201,44 @@ const removeCategory = (category: CategoryItem): void => {
                         <td v-if="canManage" class="p-3 text-right">
                             <div class="flex justify-end gap-2">
                                 <Button
+                                    v-if="category.archived"
                                     type="button"
                                     variant="outline"
                                     size="sm"
-                                    @click="startEdit(category)"
+                                    @click="restoreCategory(category)"
                                 >
                                     {{
                                         t(
-                                            'catalog::products.categories.form.edit',
+                                            'catalog::products.categories.form.restore',
                                         )
                                     }}
                                 </Button>
-                                <Button
-                                    type="button"
-                                    variant="destructive"
-                                    size="sm"
-                                    @click="removeCategory(category)"
-                                >
-                                    {{
-                                        t(
-                                            'catalog::products.categories.form.delete',
-                                        )
-                                    }}
-                                </Button>
+                                <template v-else>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="startEdit(category)"
+                                    >
+                                        {{
+                                            t(
+                                                'catalog::products.categories.form.edit',
+                                            )
+                                        }}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="destructive"
+                                        size="sm"
+                                        @click="removeCategory(category)"
+                                    >
+                                        {{
+                                            t(
+                                                'catalog::products.categories.form.archive',
+                                            )
+                                        }}
+                                    </Button>
+                                </template>
                             </div>
                         </td>
                     </tr>

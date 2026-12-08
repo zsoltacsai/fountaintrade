@@ -1,0 +1,1 @@
+- Archivált terméken csak csökkentő készletmozgás; `InventoryDataPurger` a bérlő-purge-hoz.

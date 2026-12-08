@@ -9,7 +9,6 @@ use FountainTrade\Catalog\Models\ProductCategory;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 
 final class ProductLookups
@@ -51,7 +50,7 @@ final class ProductLookups
             return $this->found[$cacheKey];
         }
 
-        $existing = $this->existingId($model, $name);
+        $existing = $this->existingId($model, $name, false, true);
 
         if ($existing !== null) {
             return $existing;
@@ -60,7 +59,7 @@ final class ProductLookups
         try {
             $created = $model::query()->create(['name' => $name]);
         } catch (UniqueConstraintViolationException $exception) {
-            $concurrent = $this->existingId($model, $name, true);
+            $concurrent = $this->existingId($model, $name, true, true);
 
             if ($concurrent === null) {
                 throw $exception;
@@ -83,12 +82,21 @@ final class ProductLookups
     }
 
     /**
-     * @param  class-string<Model>  $model
+     * @param  class-string<ProductCategory|ProductBrand>  $model
      */
-    private function existingId(string $model, string $name, bool $latest = false): ?int
+    private function existingId(string $model, string $name, bool $latest = false, bool $withArchived = false): ?int
     {
         $query = $model::query()->where('name', $name);
+
+        if ($withArchived) {
+            $query->withTrashed();
+        }
+
         $id = ($latest ? $query->lockForUpdate() : $query)->value('id');
+
+        if ($id !== null && $withArchived) {
+            $model::query()->withTrashed()->whereKey($id)->restore();
+        }
 
         return $id === null ? null : (int) $id;
     }
