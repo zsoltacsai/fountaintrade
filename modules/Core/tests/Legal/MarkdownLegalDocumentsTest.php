@@ -48,6 +48,19 @@ final class MarkdownLegalDocumentsTest extends TestCase
         $this->assertStringContainsString('vendolum-session', $document->html);
     }
 
+    public function test_the_privacy_notice_has_an_english_text(): void
+    {
+        $document = $this->app->make(LegalDocuments::class)->find('privacy', 'en');
+
+        $this->assertNotNull($document);
+        $this->assertTrue($document->translated);
+        $this->assertSame('Privacy Notice', $document->title);
+        $this->assertStringContainsString('Your rights', $document->html);
+        $this->assertStringNotContainsString('{{', $document->html);
+        $this->assertStringContainsString('vendolum_visitor', $document->html);
+        $this->assertNotEmpty($document->sections);
+    }
+
     public function test_another_locale_falls_back_to_the_hungarian_text(): void
     {
         $document = $this->app->make(LegalDocuments::class)->find('terms', 'en');
@@ -63,6 +76,6 @@ final class MarkdownLegalDocumentsTest extends TestCase
         $documents = $this->app->make(LegalDocuments::class);
 
         $this->assertNull($documents->find('missing', 'hu'));
-        $this->assertSame(['terms', 'privacy', 'cookies', 'dpa'], $documents->keys());
+        $this->assertSame(['terms', 'privacy', 'cookies', 'dpa', 'customer_privacy_notice', 'processing_record', 'request_responses'], $documents->keys());
     }
 }

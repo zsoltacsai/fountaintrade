@@ -46,6 +46,33 @@ return [
                 'en' => 'Data Processing Agreement',
             ],
         ],
+        'customer_privacy_notice' => [
+            'file' => 'templates/ugyfel-adatkezelesi-tajekoztato.md',
+            'version' => '2026-12-12',
+            'updated_at' => ['hu' => '2026. december 12.', 'en' => 'December 12, 2026'],
+            'titles' => [
+                'hu' => 'Adatkezelési tájékoztató a vásárlók felé (sablon)',
+                'en' => 'Privacy notice for your customers (template)',
+            ],
+        ],
+        'processing_record' => [
+            'file' => 'templates/adatkezelesi-nyilvantartas.md',
+            'version' => '2026-12-12',
+            'updated_at' => ['hu' => '2026. december 12.', 'en' => 'December 12, 2026'],
+            'titles' => [
+                'hu' => 'Adatkezelési tevékenységek nyilvántartása, GDPR 30. cikk (sablon)',
+                'en' => 'Record of processing activities, Article 30 GDPR (template)',
+            ],
+        ],
+        'request_responses' => [
+            'file' => 'templates/erintetti-kerelmek-valaszai.md',
+            'version' => '2026-12-12',
+            'updated_at' => ['hu' => '2026. december 12.', 'en' => 'December 12, 2026'],
+            'titles' => [
+                'hu' => 'Válaszlevél-sablonok az érintetti kérelmekre',
+                'en' => 'Response letter templates for data subject requests',
+            ],
+        ],
     ],
 
     'variables' => [
@@ -79,6 +106,16 @@ return [
         'customer.address' => '[A Megrendelő székhelye]',
         'customer.tax_number' => '[A Megrendelő adószáma]',
         'customer.contact_email' => '[A Megrendelő e-mail-címe]',
+        'controller.legal_name' => '[Az adatkezelő (az Ön cége) teljes neve]',
+        'controller.address' => '[Az adatkezelő székhelye]',
+        'controller.tax_number' => '[Az adatkezelő adószáma]',
+        'controller.contact_email' => '[Az adatkezelő e-mail-címe]',
+        'controller.contact_phone' => '[Az adatkezelő telefonszáma]',
+        'request.reference' => '[Ügyszám]',
+        'request.type' => '[A kérelem típusa]',
+        'request.received_at' => '[A kérelem beérkezésének napja]',
+        'request.due_at' => '[Válaszadási határidő]',
+        'request.extended_until' => '[Meghosszabbított határidő]',
     ],
 
     'variables_by_locale' => [
@@ -98,6 +135,16 @@ return [
             'customer.address' => '[Customer registered office]',
             'customer.tax_number' => '[Customer tax number]',
             'customer.contact_email' => '[Customer e-mail address]',
+            'controller.legal_name' => '[Controller (your company) legal name]',
+            'controller.address' => '[Controller registered office]',
+            'controller.tax_number' => '[Controller tax number]',
+            'controller.contact_email' => '[Controller e-mail address]',
+            'controller.contact_phone' => '[Controller telephone number]',
+            'request.reference' => '[Reference]',
+            'request.type' => '[Type of request]',
+            'request.received_at' => '[Date the request was received]',
+            'request.due_at' => '[Response deadline]',
+            'request.extended_until' => '[Extended deadline]',
         ],
     ],
 ];

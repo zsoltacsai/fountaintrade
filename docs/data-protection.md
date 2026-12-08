@@ -1,6 +1,6 @@
 # Adatvédelmi alapok (7a. szakasz): lefedettség és szeletterv
 
-Állapot: 2026-12-07. A terv 7a. sora: „adatfeldolgozói szerződés sablon, sütikezelés, hozzájárulás-nyilvántartás, adatmegőrzési szabályok (EU, UK és USA-beli bérlőknek is)”; kész, ha az éles használat jogszerűen indulhat. A 21. pont szerint az Adatvédelmi alapok a Core és a Website rétegbe kerülnek, az országonkénti eltérések jelzése pedig az országmodulok helyett (amíg azok nincsenek) a Core-ba.
+Állapot: 2026-12-12 (az S10 után; a záró lefedettségi tábla a 11. pontban van). A terv 7a. sora: „adatfeldolgozói szerződés sablon, sütikezelés, hozzájárulás-nyilvántartás, adatmegőrzési szabályok (EU, UK és USA-beli bérlőknek is)”; kész, ha az éles használat jogszerűen indulhat. A 21. pont szerint az Adatvédelmi alapok a Core és a Website rétegbe kerülnek, az országonkénti eltérések jelzése pedig az országmodulok helyett (amíg azok nincsenek) a Core-ba.
 
 **Tervezet-szabály.** Minden jogi szöveg és sablon (adatfeldolgozói szerződés, adatvédelmi tájékoztató, süti-tájékoztató, a bérlőknek szóló sablonok) sablon, jogászi jóváhagyásig „tervezet”: a felületen sáv jelzi (`config/legal.php` → `reviewed: false`), a letöltött fájlban vízjel-sor áll, és ez a doksi is így tartja nyilván (5. pont). Jogi tanácsnak nem tekinthető; a jóváhagyás a tulajdonos (jogász) feladata, a lista a [`legal-todo.md`](legal-todo.md)-ban él.
 
@@ -19,7 +19,7 @@
 ## 2. Ami a repóban már megvan (2026-12-07, `main` `1e5aba5`)
 
 **Core**
-- Jogi dokumentumok: `Contracts\Legal\LegalDocuments`, `Legal\MarkdownLegalDocuments`, `config/legal.php`; három magyar szöveg (`resources/legal/hu/`: ÁSZF, adatkezelési tájékoztató, adatfeldolgozói szerződés; az S9 óta a DPA angol szövege és az EU/UK/US melléklet is megvan); `/terms`, `/privacy`, `/dpa` (és `/{locale}/…`); „tervezet” sáv; angol felületen a magyar szöveg „tájékoztató fordítás” jelzéssel (az ÁSZF-nek és az adatkezelési tájékoztatónak nincs angol szövege; a DPA-nak az S9 óta van).
+- Jogi dokumentumok: `Contracts\Legal\LegalDocuments`, `Legal\MarkdownLegalDocuments`, `config/legal.php`; három magyar szöveg (`resources/legal/hu/`: ÁSZF, adatkezelési tájékoztató, adatfeldolgozói szerződés; az S9 óta a DPA angol szövege és az EU/UK/US melléklet is megvan, az S10 óta az adatkezelési tájékoztatónak is van angol szövege); `/terms`, `/privacy`, `/dpa` (és `/{locale}/…`); „tervezet” sáv; angol felületen az ÁSZF magyar szövege „tájékoztató fordítás” jelzéssel (az ÁSZF-nek nincs angol szövege; az adatkezelési tájékoztatónak az S10, a DPA-nak az S9 óta van).
 - Regisztráció: az ÁSZF és az adatkezelési tájékoztató elfogadása verzióval és időbélyeggel a `users`-ben (`terms_*`, `privacy_*`), hírlevél-hozzájárulás; a DPA elfogadása az S9 óta a regisztrációnál és a beállításokban (`core_dpa_acceptances`) történik.
 - Hozzájárulás-napló: `core_consent_logs`, `Contracts\Privacy\ConsentLog` (csak `record`), `DatabaseConsentLog` (IP HMAC-hash, user agent, házirend-verzió, forrás), `ft:consent:prune` (730 nap).
 - Audit: `core_audit_logs`, `AuditLog`/`AuditLogReader`, `/app/audit` (`core.audit.view`), `ft:audit:prune` (365 nap); **csak írási és hitelesítési események**, a személyes adat olvasásáról nincs bejegyzés.
@@ -75,11 +75,11 @@ A szövegek forrása a megadott fájl; a „tervezet” jelzés a `config/legal.
 | Adatfeldolgozói szerződés (hu) | `resources/legal/hu/adatfeldolgozoi-szerzodes.md` | tervezet; S9: 1–3. melléklettel (feldolgozás részletei, technikai intézkedések, al-adatfeldolgozók), verzió `2026-12-07` |
 | Adatfeldolgozói szerződés (en) | `resources/legal/en/adatfeldolgozoi-szerzodes.md` | tervezet (S9), a magyar szöveg fordítása |
 | Adatkezelési tájékoztató (hu) | `resources/legal/hu/adatkezelesi-tajekoztato.md` | megvan, tervezet; S3 a süti-táblázatot generálja |
-| Adatkezelési tájékoztató (en) | `resources/legal/en/…` | S10 |
+| Adatkezelési tájékoztató (en) | `resources/legal/en/adatkezelesi-tajekoztato.md` | tervezet (S10), a magyar szöveg fordítása; a verziója a `legal.version` (egyezik a magyarral) |
 | Süti-tájékoztató (hu, en) | `resources/legal/{hu,en}/suti-tajekoztato.md` | tervezet (S4); a süti-táblázat a nyilvántartásból generálódik; a verziója egyezik a `core_privacy.policy_version` értékkel |
 | Jogrendszer-melléklet (EU/UK/US, hu és en) | `resources/legal/{hu,en}/adatfeldolgozoi-szerzodes-melleklet-{eu,uk,us}.md` | tervezet (S9); az SCC-, UK Addendum- és CCPA-hivatkozások jogi ellenőrzésre várnak |
-| Bérlői adatvédelmi tájékoztató sablon, adatkezelési nyilvántartás sablon | S10 | S10 |
-| Az érintetti kérelmekre adott válasz-sablonok | S10 (az S7 a nyilvántartást és a műveleteket adja, szöveges sablont nem) | S10 |
+| Bérlői adatvédelmi tájékoztató sablon (vásárlók felé), adatkezelési nyilvántartás sablon (GDPR 30. cikk) | `resources/legal/{hu,en}/templates/ugyfel-adatkezelesi-tajekoztato.md`, `adatkezelesi-nyilvantartas.md` | tervezet (S10), verzió `2026-12-12`; a jogrendszer-függő bekezdések a `core::templates` fordításban vannak |
+| Az érintetti kérelmekre adott válasz-sablonok (visszaigazolás, hozzáférés, helyesbítés, törlés, hordozhatóság, tiltakozás, meghosszabbítás, elutasítás) | `resources/legal/{hu,en}/templates/erintetti-kerelmek-valaszai.md` | tervezet (S10), verzió `2026-12-12` |
 
 ## 6. Nyitott kérdések a tulajdonosnak és a jogásznak
 
@@ -88,7 +88,8 @@ A szövegek forrása a megadott fájl; a „tervezet” jelzés a `config/legal.
 3. A számviteli megőrzési idő és a bizonylat-megőrzés országonként (S2 jelzése alapján könyvelő).
 4. Az USA-beli bérlők állami jogszabályai (Kalifornia mellett más államok): az S2 az állam-jelzőt tárolja, a részletes szabályok jogász jóváhagyásig csak tájékoztató jellegűek.
 5. A 48 órás incidens-bejelentés a DPA-ban (a GDPR 33. cikke az adatfeldolgozótól „indokolatlan késedelem nélkül”-t kér; a 48 óra szerződéses vállalás): jogász hagyja jóvá.
-6. Az angol ÁSZF nem része a 7a. szakasznak; az angol adatvédelmi szövegek az S9–S10-ben készülnek.
+6. Az angol ÁSZF nem része a 7a. szakasznak; az angol adatvédelmi szövegek (DPA: S9, adatkezelési tájékoztató: S10) elkészültek, jogi ellenőrzésre várnak.
+7. A bérlői sablonok (S10) tartalmi helyessége: az adatkörök, a jogalapok és a megőrzési idők a `config/legal.php` és a megőrzési beállítások szerint töltődnek, de azt, hogy a bérlő tényleges adatkezelésére igaz-e, a bérlőnek és a jogásznak kell ellenőriznie; a nyilvántartás-sablon a rendszeren kívüli adatkezelést (bér, kamera, webshop) nem fedi.
 
 ## 7. Az érintetti jogok (S7)
 
@@ -119,7 +120,7 @@ A törlők sorrendje a `priority()` szerint: a vevő rekordját a Customers tör
 - A saját fiók exportja a hozzájárulási előzményből azt adja, amit a `ConsentLog::history` az aktuális munkaterületre és a fiókra visszaad.
 - A beszállítói oldalon (Purchasing) még nincs külön gomb a kérelem felvételére; az API (`POST /app/privacy/requests`, `subject_type=supplier`) és a törlő megvan.
 - Az audit naplóban korábban rögzített vevőnevek (`customers.customer.*`) nem íródnak át; a megőrzésüket az S6 szabályai kezelik.
-- A tervezett válasz-sablonok (értesítő levelek az érintettnek) az S10 feladata; a jogi szövegek jogász jóváhagyásig tervezetek.
+- A válaszlevél-sablonok az S10 óta megvannak (10. pont); a jogi szövegek jogász jóváhagyásig tervezetek.
 
 ## 8. A bérlő életciklusa: export és törlés (S8)
 
@@ -169,3 +170,43 @@ A lépés ismételhető (csak a még nem anonimizált sorokat érinti, 1000-es d
 A Billing ebben a szeletben kapott `TenantDataPurger`-t (előfizetések, események, kupon-beváltások, próba-igénylések és értesítési napló): az `restrictOnDelete` külső kulcsok miatt enélkül a munkaterület fizikai törlése nem lett volna lehetséges. A `billing_trial_claims` lejárt sorait a Billing életciklus-futtatója (`ft:billing:lifecycle:run`, `TrialClaims::prune`) már törli (`billing.claim_retention_months`, 24 hónap); a futtató ütemezése a Billing flagjeitől függ (`docs/data-retention.md`).
 
 **Nyitott pontok.** Cash, Inventory, ReceiptData és Billing számviteli rekordjainak anonimizálója; a számlasorok szabad szövege; a Pos offline ütközések (`pos_offline_conflicts`: `detail`, `resolution_note`, a tárolt `payload` az eladás képét tartalmazhatja), amelyeket az anonimizáló nem érint, csak a munkaterülettel együtt törlődnek; az Import fájljainak törlése a munkaterület eltávolításakor (az `ft:import:prune` a saját lejárata szerint törli); a mentések megőrzése. A határnap a naptári év elejére kerekít (óvatos: legfeljebb egy évvel később anonimizál, mint a törvényi határ); a pontos kezdőnap a könyvelő jóváhagyására vár (5. és 6. pont).
+
+## 10. Sablonok a bérlőknek és az angol tájékoztató (S10)
+
+Az S10 a D5 tétel: a platform angol adatkezelési tájékoztatóját (`resources/legal/en/adatkezelesi-tajekoztato.md`, a magyar fordítása, `/privacy` angol felületen már nem „tájékoztató fordítás”), és három letölthető sablont ad a bérlőnek, aki a saját vásárlói, beszállítói és munkatársai adatainak **adatkezelője**.
+
+| Sablon | Kulcs (`TenantPrivacyTemplates`) | Fájl | Mire való |
+|---|---|---|---|
+| Adatkezelési tájékoztató a vásárlók felé | `customer_privacy_notice` | `templates/ugyfel-adatkezelesi-tajekoztato.md` | amit a bérlő a boltban és a weboldalán kitesz: adatkörök, jogalapok, megőrzés, címzettek, jogok, panasz |
+| Adatkezelési tevékenységek nyilvántartása (GDPR 30. cikk) | `processing_record` | `templates/adatkezelesi-nyilvantartas.md` | a bérlő nyilvántartása: adatkezelő, adatfeldolgozó, tevékenységek, címzettek, harmadik országbeli továbbítás, törlési határidők, intézkedések |
+| Válaszlevelek az érintetti kérelmekre | `request_responses` | `templates/erintetti-kerelmek-valaszai.md` | visszaigazolás, hozzáférés, helyesbítés, törlés (számviteli kivétellel), hordozhatóság, tiltakozás, határidő-hosszabbítás, elutasítás |
+
+- **Kitöltés.** A `Contracts\Legal\TenantPrivacyTemplates::forTenant(bérlő, kulcs, nyelv, ?kérelem)` a `MarkdownLegalDocuments`-szel (a DPA-val azonos motor) tölti ki a sablont: a bérlő cégadatai (`controller.*`: név, székhely, adószám, e-mail, telefon, a `core_tenant_profiles`-ból, `Legal\TenantLegalDetails`), a bérlő jogrendszere (`PrivacyRegimes::forTenant`: jogszabály, felügyeleti hatóság, a kérelmek határideje és meghosszabbítása, az incidens-bejelentés ideje, hozzájárulási modell, adattovábbítási eszköz, számviteli megőrzési év) és a megőrzési beállítások (`core_audit.retention_days`, `core_retention.tenant_delete_grace_days`, `tenant_export_days`). A jogrendszer-függő bekezdések (jogok, jogalapok, továbbítás, hozzájárulás) a `core::templates` fordításból jönnek: EU és UK a GDPR jogai, USA az állami jogok és a „sale/share” leiratkozás, egyéb ország általános szöveg. Ha a számviteli idő nincs könyvelővel megerősítve, a sablonban figyelmeztetés áll.
+- **Hiányzó adat.** Ha a bérlő profiljából egy adat hiányzik, a sablonban `[szögletes zárójeles]` helyőrző marad (`config/legal.php` `controller.*`, `request.*`), nem üres hely vagy `{{…}}`.
+- **Kérelemhez kötött levelek.** A `GET /app/privacy/requests/{id}/response-letters` a levelek csomagját a kérelem ügyszámával (`#id`), típusával, beérkezési, hatályos határidejével és meghosszabbított határidejével tölti ki. Az érintett azonosítóját (`subject_id`) és adatát soha nem tartalmazza (teszt őrzi). A kérelem-nyilvántartás minden során megjelenik a link (nyitott, lezárt és elutasított kérelemnél is).
+- **Felület.** `GET /app/settings/tenant/privacy-templates` (Munkaterület-beállítások, „Adatvédelmi sablonok”): a három sablon előnézete és letöltése Markdown fájlként (`GET …/privacy-templates/{kulcs}`). Jogosultság: `core.privacy.manage` (tulajdonos), kapcsoló: `core.tenant-settings` (a kérelemhez kötött levél: `core.privacy-requests`).
+- **Tervezet.** Amíg a `config/legal.php` `reviewed` értéke `false`, a felületen sáv jelzi, a letöltött fájl első sora „tervezet” megjegyzés (`core::templates.download.draft_line`). A sablonok verziója `legal.documents.<kulcs>.version` (`2026-12-12`).
+- **Nem rész.** A sablonok nem jogi tanácsok; a nyilvántartás-sablon csak a FountainTrade által kezelt adatokat sorolja (vevők, számlák, POS, beszerzés, felhasználók, kérelmek), a bérlő rendszeren kívüli adatkezelését (bér, kamera, webshop) a bérlőnek kell kiegészítenie. A megőrzési nyilvántartás (`docs/data-retention.md`) és a sablonok szövege külön karbantartott; a megőrzési idők a sablonban a konfigurációból, az adatkörök felsorolása kézzel írt.
+
+## 11. Záró lefedettségi tábla (7a. szakasz, S1–S10)
+
+A terv 7a. sora: „adatfeldolgozói szerződés sablon, sütikezelés, hozzájárulás-nyilvántartás, adatmegőrzési szabályok (EU, UK és USA-beli bérlőknek is)”. Az „Állapot” a kód állapota; a jogi szövegek (és a sablonok) minden sorban **jogászi jóváhagyásra várnak**, a jóváhagyásig „tervezet” jelzéssel jelennek meg (5. pont).
+
+| Szelet | PR | Tétel (D) | Állapot | Jóváhagyásra váró szöveg |
+|---|---|---|---|---|
+| S1 | #112 | Szeletterv, a doksi (D1–D7 keret) | kész, beolvadt | – |
+| S2 | #116 | D6: jogrendszer-profilok (EU, UK, US, egyéb), határidők, hozzájárulási modell, adattovábbítási eszköz, számviteli idő „ellenőrzendő” jelzéssel | kész, beolvadt | a jogszabály- és határidő-adatok, a számviteli megőrzési idők (könyvelő/jogász) |
+| S3 | #120 | D2 háttér: süti-nyilvántartás, szerveroldali döntés, GPC, visszavonás naplózása | kész, beolvadt | – |
+| S4 | #129 | D2 felület: süti-sáv, `/cookies`, `/app/settings/privacy`, jogrendszer szerinti alapérték | kész, beolvadt | süti-tájékoztató (hu, en) |
+| S5 | #124 | D7: hozzáférési naplózás (`privacy.access.*`), külön megőrzés, szűrő | kész, beolvadt | – |
+| S6 | #125, #147 | D3: megőrzési nyilvántartás és jelentés, takarítások (#125); határidő-emlékeztető, megőrzés utáni anonimizálás, végleges eltávolítás (#147) | kész, beolvadt | a megőrzési idők és a számviteli kerekítés (könyvelő) |
+| S7 | #140 | D4: kérelem-nyilvántartás, hozzáférés, helyesbítés, törlés/anonimizálás, hordozhatóság (vevő, beszállító, saját fiók) | kész, beolvadt | – |
+| S8 | #144 | D3 bérlő: export- és törlés-kérés, haladékidő, végrehajtás | kész, beolvadt | – (az értesítő szövegek felületi fordítások) |
+| S9 | #126 | D1: adatfeldolgozói szerződés (hu, en), EU/UK/US melléklet, elfogadás-nyilvántartás, újraelfogadás | kész, beolvadt | DPA (hu, en) és a három jogrendszer-melléklet |
+| S10 | ez a PR | D5: angol adatkezelési tájékoztató; bérlői sablonok (vásárlói tájékoztató, 30. cikk nyilvántartás, válaszlevelek) kitöltve és letölthetően | kész, a PR-ban (ellenőrzés: lent) | adatkezelési tájékoztató (en), a három bérlői sablon (hu, en) |
+
+**A 7a. tételei szelet szerint:** D1 → S9; D2 → S3, S4; D3 → S6, S8 (és az #147 végrehajtó); D4 → S7; D5 → S1 (platform hu), S10 (platform en, bérlői sablonok, válaszlevelek); D6 → S2 (és az S4, S9, S10 a jogrendszerből dolgozik); D7 → S5.
+
+**Szándékosan nyitva maradt (nem blokkolja a 7a. tételeit):** Cash, Inventory, ReceiptData és Billing számviteli rekordjainak anonimizálója; a számlasorok szabad szövege; a `pos_offline_conflicts`; az Import fájljainak törlése a munkaterület eltávolításakor; a beszállítói oldal kérelem-gombja; a privát API `show` hozzáférés-naplózása; a mentések megőrzése (`docs/data-protection.md` 9. pont, `docs/data-retention.md`).
+
+**Ami nincs kipróbálva:** valódi S3 (RustFS-sel tesztelt); a letöltött Markdown szövegek jogi tartalma; a külföldi (EU-n kívüli) számviteli megőrzési idők; a teljes helyi `docker compose run --rm ci` és a GitHub `CI Gate` az S10-re (lásd a PR-t).
