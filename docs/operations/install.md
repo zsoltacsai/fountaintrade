@@ -48,6 +48,7 @@ A tár privát, ezért az URL deploy kulcsot vagy tokent igényel (a token nem k
 - `--no-enable`: az egységeket telepíti, de nem indítja. Érdemes az első futásnál használni, és a 6. pont után `systemctl enable --now …` vagy az `install` újrafuttatása (idempotens).
 - Az indított mentési és figyelő egységek a 6–7. pont beállításáig hibával futnak; ez várt. Ha ez zavar, használd a `--no-enable` kapcsolót.
 - Állapot: `ft-bootstrap status`.
+- Frissítés egy kiadáshoz, amely a `compose.prod.yaml`-t vagy az `ops/`-t módosítja: `ft-bootstrap sync X.Y.Z` (előnézet), `ft-bootstrap sync X.Y.Z --apply` ([`routine.md`](routine.md) 4. pont). `--no-fetch` kihagyja a `git fetch --tags`-et, `--verify-tag` aláírt címkét követel (a címke-aláírás nincs bevezetve, ezért alapból ki van kapcsolva).
 
 ## 5. Titkok
 
