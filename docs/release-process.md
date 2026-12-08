@@ -103,7 +103,7 @@ Az aláírás azonossága (a telepítőnek, `ops/deploy/deploy.env.example` `FT_
 
 A jegyzet (`ft-release notes`) szakaszai: telepítési szabályok (`min_upgrade_from`, karbantartás kell-e, a visszalépési szabály), az image-ek digest-hivatkozása, a modulok táblázata (verzió, előző verzió, változott-e), a **megváltozott modulok changelog-szakasza**, a migrációk (bővítő és contract, utóbbinál `UnusedSince`).
 
-A `release-meta.json` (`schema: 1`) a gépi párja: `version`, `tag`, `previous_tag`, `revision`, `released_at`, `min_upgrade_from`, `requires_maintenance`, `maintenance_reason`, `images.{app,web,backup_tools}` (digest-hivatkozás), `modules[]` (`directory`, `version`, `previous_version`, `changed`), `migrations.{expand,contract}[]` (`path`, `change`, `unused_since`). A frissítő ügynök és az admin felület ezt olvassa (R2, R3), így nem kell a jegyzetet értelmezni.
+A `release-meta.json` (`schema: 1`) a gépi párja: `version`, `tag`, `previous_tag`, `revision`, `released_at`, `min_upgrade_from`, `requires_maintenance`, `maintenance_reason`, `images.{app,web,backup_tools}` (digest-hivatkozás), `modules[]` (`directory`, `version`, `previous_version`, `changed`), `migrations.{expand,contract}[]` (`path`, `change`, `unused_since`), `host_files.{changed[],requires_update}` (a `compose.prod.yaml` és az `ops/` változásai az előző címkéhez képest; az első kiadásnál üres; a jegyzet „Gazdagép-fájlok” szakasza és az `ft-bootstrap sync` ezt használja). A frissítő ügynök és az admin felület ezt olvassa (R2, R3), így nem kell a jegyzetet értelmezni.
 
 Kézi ellenőrzés tiszta gépen (a `<owner>` a GitHub-szervezet kisbetűvel):
 

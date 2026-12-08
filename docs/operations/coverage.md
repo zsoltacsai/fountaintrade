@@ -24,10 +24,11 @@ PR-állapotok a tábla keltekor: „beolvadt” = a `main`-ben; „nyitott” = 
 | 7. **TLS-lezárás, DNS** | az edge TLS-konfigurációja (`nginx-tls.conf`), `ft-tls` (issue, enable, renew, disable, status), megújító időzítő, HSTS, visszagörgetés | ez a PR (R8) | nyitott | S1–S9: a CA-val való kibocsátás, megújítás, böngészős és PWA-próba |
 | 7. **Kézikönyv és átvétel** | [`README.md`](README.md), [`install.md`](install.md), [`tls.md`](tls.md), [`routine.md`](routine.md), [`vps-acceptance.md`](vps-acceptance.md), ez a tábla | ez a PR (R8) | nyitott | A teljes átvételi lista végigjátszása és a Tulajdonos aláírása |
 | 7. **Éles indítás előfeltétele: a kulcsrotáció átadása** | `compose.prod.yaml`: `APP_PREVIOUS_KEYS`, `PASSKEYS_USER_HANDLE_SECRET`; az `ft-bootstrap secrets` a passkey-titkot az induló `APP_KEY`-re rögzíti | ez a PR (R8) | nyitott | A rotáció próbája staging-példányon (K6) |
+| 7. **Gazdagép-fájlok frissítése kiadáskor** (a `compose.prod.yaml` és az `ops/` nem része az image-nek) | `release-meta.json` `host_files`, kiadási jegyzet „Gazdagép-fájlok” szakasz, `ft-bootstrap sync X.Y.Z [--apply]` (zár-, tisztaság- és címke-ellenőrzés, idempotens `install`, ügynök-újraindítás) | R9 (a PR-t az orchestrátor tudja) | nyitott | T15 |
 
 ## Ami a tervhez képest nincs (és nem VPS-függő)
 
-- A projektfájlok (`compose.prod.yaml`, `ops/`) gazdagépre juttatása és frissítése kiadásonként ([`README.md`](README.md), „Ismert hiányok”).
+- A projektfájlok gazdagépre juttatása az ügynökön át (az `ft-bootstrap sync` kézi; az admin felületről indított, aláírt szinkron nincs) ([`README.md`](README.md), „Ismert hiányok”).
 - Hibafigyelés (Sentry vagy GlitchTip).
 - Az egyedi bérlői domainek TLS-e.
 
