@@ -72,7 +72,7 @@ final class StockLedgerContractTest extends TestCase
 
         $ledger->record(new StockMovementInput($location->id, $productId, '-3', StockMovementReason::Issue, allowNegative: true));
 
-        $this->assertSame('-2.000', $ledger->level($location->id, $productId)?->quantity);
+        $this->assertSame('-2.000', $ledger->level($location->id, $productId)->quantity);
     }
 
     public function test_the_ledger_keeps_a_single_level_row_for_repeated_movements(): void
