@@ -79,8 +79,12 @@ final readonly class SupplierTenantData implements TenantDataEraser, TenantPerso
                     'address_line' => null,
                     'notes' => null,
                     'active' => false,
-                ])->saveQuietly();
-                $anonymized++;
+                ]);
+
+                if ($supplier->isDirty()) {
+                    $supplier->saveQuietly();
+                    $anonymized++;
+                }
             });
 
         $receipts = Receipt::query()->withoutGlobalScopes()->where('tenant_id', $tenantId);

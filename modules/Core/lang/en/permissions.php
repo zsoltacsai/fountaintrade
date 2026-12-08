@@ -67,6 +67,9 @@ return [
             'settings' => [
                 'manage' => 'Change the point of sale settings',
             ],
+            'devices' => [
+                'manage' => 'Pair offline devices and resolve sync conflicts',
+            ],
         ],
         'cash' => [
             'view' => 'View cash registers and cash movements',

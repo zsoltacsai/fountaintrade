@@ -12,11 +12,13 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class ProductDeletion
 {
+    public function __construct(private ProductImages $images) {}
+
     public function delete(Product $product, ?int $actorId): void
     {
         $connection = DB::connection();
 
-        $connection->transaction(static function () use ($connection, $product, $actorId): void {
+        $connection->transaction(function () use ($connection, $product, $actorId): void {
             $lockedProduct = Product::query()
                 ->withTrashed()
                 ->whereKey($product->getKey())
@@ -56,7 +58,12 @@ final readonly class ProductDeletion
                 occurredAt: $occurredAt,
             );
 
+            $hadImage = $lockedProduct->image_version !== null;
             $lockedProduct->forceDelete();
+
+            if ($hadImage) {
+                $connection->afterCommit(fn () => $this->images->deleteAll($tenantId, $lockedProduct->id));
+            }
 
             $connection->afterCommit(static function () use ($variantEvents, $productEvent): void {
                 foreach ($variantEvents as $variantEvent) {

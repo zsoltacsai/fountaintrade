@@ -24,7 +24,10 @@ use FountainTrade\Pos\Privacy\SalePersonalDataSource;
 use FountainTrade\Pos\Privacy\SaleTenantData;
 use FountainTrade\Pos\Returns\EloquentReturnDirectory;
 use FountainTrade\Pos\Sales\EloquentSaleDirectory;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 final class PosServiceProvider extends ServiceProvider
@@ -44,8 +47,13 @@ final class PosServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
+        $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/api.php');
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
         $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'pos');
+
+        RateLimiter::for('pos-pair', static fn (Request $request): Limit => Limit::perMinute(5)->by('pos-pair:'.$request->ip()));
+        RateLimiter::for('pos-api', static fn (Request $request): Limit => Limit::perMinute(300)
+            ->by('pos-api:'.hash('sha256', (string) ($request->bearerToken() ?? $request->ip()))));
 
         Event::listen([
             SaleCompleted::class,

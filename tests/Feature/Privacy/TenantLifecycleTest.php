@@ -6,6 +6,7 @@ namespace Tests\Feature\Privacy;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use FountainTrade\Core\Contracts\Privacy\ErasureOutcome;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantLifecycle;
@@ -13,8 +14,10 @@ use FountainTrade\Core\Models\Tenant;
 use FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles;
 use FountainTrade\Customers\Contracts\CustomerType;
 use FountainTrade\Customers\Models\Customer;
+use FountainTrade\Customers\Privacy\CustomerTenantData;
 use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Purchasing\Models\Supplier;
+use FountainTrade\Purchasing\Privacy\SupplierTenantData;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -207,6 +210,95 @@ final class TenantLifecycleTest extends TestCase
         $this->assertNotNull(Tenant::query()->find($this->tenant->id));
         $this->assertSame('Zita Zöld', Customer::forTenant($this->tenant->id, fn () => Customer::query()->first())->name);
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'tenant.deletion.failed')->count());
+    }
+
+    public function test_the_purge_runs_once_and_a_second_pass_neither_recounts_rows_nor_repeats_the_audit(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $this->customer($this->tenant, 'Zita Zöld', 'zita@example.test');
+        $this->supplier($this->tenant, 'Gizi Supplier');
+        $this->actingAs($owner)->postJson(route('core.tenant-lifecycle.deletion.request'), ['password' => 'password'])->assertStatus(202);
+        $lifecycle = app(TenantLifecycle::class);
+        $due = CarbonImmutable::now()->addDays(31);
+
+        $this->assertSame([$this->tenant->id], $lifecycle->purgeDue($due));
+        $this->assertSame([], $lifecycle->purgeDue($due));
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'tenant.deletion.executed')->count());
+
+        $this->assertSame(0, app(CustomerTenantData::class)->eraseTenant($this->tenant->id)->anonymized);
+        $this->assertSame(0, app(SupplierTenantData::class)->eraseTenant($this->tenant->id)->anonymized);
+    }
+
+    public function test_a_deletion_request_cancelled_before_the_purge_is_not_executed(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $this->actingAs($owner)->postJson(route('core.tenant-lifecycle.deletion.request'), ['password' => 'password'])->assertStatus(202);
+        $lifecycle = app(TenantLifecycle::class);
+        $lifecycle->cancelDeletion($this->tenant->id, $owner->id);
+
+        $this->assertSame([], $lifecycle->purgeDue(CarbonImmutable::now()->addDays(31)));
+        $this->assertNotNull(Tenant::query()->find($this->tenant->id));
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'tenant.deletion.executed')->count());
+    }
+
+    public function test_a_second_request_while_one_is_active_returns_the_same_request(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $lifecycle = app(TenantLifecycle::class);
+
+        $first = $lifecycle->requestDeletion($this->tenant->id, $owner->id);
+        $second = $lifecycle->requestDeletion($this->tenant->id, $owner->id);
+
+        $this->assertSame($first->id, $second->id);
+        $this->assertSame(1, DB::table('core_tenant_lifecycle_requests')->where('type', 'deletion')->count());
+        $this->assertSame(1, DB::table('core_notifications')->where('tenant_id', $this->tenant->id)->count());
+    }
+
+    public function test_an_export_stuck_in_pending_can_be_requested_again_after_the_stale_window(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $stale = (int) DB::table('core_tenant_lifecycle_requests')->insertGetId([
+            'tenant_id' => $this->tenant->id,
+            'type' => 'export',
+            'status' => 'pending',
+            'requested_by' => $owner->id,
+            'requested_at' => now()->subHours(3),
+            'created_at' => now()->subHours(3),
+            'updated_at' => now()->subHours(3),
+        ]);
+        $fresh = app(TenantLifecycle::class);
+
+        $request = $fresh->requestExport($this->tenant->id, $owner->id);
+
+        $this->assertNotSame($stale, $request->id);
+        $this->assertSame('failed', DB::table('core_tenant_lifecycle_requests')->where('id', $stale)->value('status'));
+        $this->assertSame('ready', DB::table('core_tenant_lifecycle_requests')->where('id', $request->id)->value('status'));
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'tenant.export.failed')->count());
+
+        $recent = (int) DB::table('core_tenant_lifecycle_requests')->insertGetId([
+            'tenant_id' => $this->other->id,
+            'type' => 'export',
+            'status' => 'pending',
+            'requested_by' => null,
+            'requested_at' => now()->subMinutes(10),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->assertSame($recent, $fresh->requestExport($this->other->id, $owner->id)->id);
+    }
+
+    public function test_the_deletion_notice_shows_the_date_in_the_language_of_the_recipient(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner, ['locale' => 'hu']);
+        $this->actingAs($owner)->postJson(route('core.tenant-lifecycle.deletion.request'), ['password' => 'password'])->assertStatus(202);
+
+        $scheduled = CarbonImmutable::parse((string) DB::table('core_tenant_lifecycle_requests')->value('scheduled_for'));
+        $data = json_decode((string) DB::table('core_notifications')->where('tenant_id', $this->tenant->id)->value('data'), true);
+
+        $this->assertStringContainsString(app(IntlFormatter::class)->formatDate($scheduled, 'hu'), $data['body']);
+        $this->assertStringNotContainsString($scheduled->toDateString(), $data['body']);
+        $this->assertSame(__('core::notifications.lifecycle.deletion_scheduled.title', [], 'hu'), $data['title']);
     }
 
     public function test_the_purge_command_supports_a_dry_run(): void

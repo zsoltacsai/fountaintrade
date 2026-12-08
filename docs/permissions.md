@@ -74,6 +74,7 @@ Az `import.run` önmagában nem elég: az adott import célja a saját jogosults
 | `pos.sales.manual-line` | ✓ | ✓ | ✓ | – | kézi tétel (katalógus nélküli sor) felvétele az eladásra |
 | `pos.sales.approve-manual-line` | ✓ | ✓ | – | – | kézi tétel felvétele, ha a bérlő a kézi tételt vezetői jóváhagyáshoz kötötte (`pos.manual_line.requires_approval`) |
 | `pos.settings.manage` | ✓ | ✓ | – | – | a kassza beállításai (kasszacsilingelés, kézi tétel jóváhagyása) |
+| `pos.devices.manage` | ✓ | ✓ | – | – | offline kassza-eszközök párosítása és visszavonása, a szinkron-ütközések elfogadása és elvetése (`pos.offline` flag mögött) |
 
 ## cash
 

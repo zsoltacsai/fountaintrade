@@ -11,6 +11,7 @@ use FountainTrade\Catalog\Models\ProductCategory;
 use FountainTrade\Catalog\Models\ProductVariant;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Support\Facades\DB;
 
@@ -36,6 +37,7 @@ trait InteractsWithCatalogTenants
             : User::factory()->create();
 
         $this->joinCatalogTenant($tenantId, $user, $role);
+        $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, 'start', actor: 'test');
 
         return [$tenantId, $user];
     }

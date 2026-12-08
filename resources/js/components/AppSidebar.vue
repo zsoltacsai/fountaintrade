@@ -105,6 +105,12 @@ const mainNavItems = computed<NavItem[]>(() => [
         permission: 'inventory.stock.view',
     },
     {
+        title: 'inventory::inventory.lots.nav',
+        href: '/app/inventory/lots',
+        icon: Boxes,
+        permission: 'inventory.stock.view',
+    },
+    {
         title: 'inventory::inventory.stock_takes.nav',
         href: '/app/inventory/stock-takes',
         icon: Boxes,

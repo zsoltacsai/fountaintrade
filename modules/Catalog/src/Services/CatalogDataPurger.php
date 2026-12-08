@@ -21,6 +21,8 @@ final readonly class CatalogDataPurger implements TenantDataPurger
         'catalog_categories',
     ];
 
+    public function __construct(private ProductImages $images) {}
+
     public function module(): string
     {
         return 'catalog';
@@ -29,6 +31,8 @@ final readonly class CatalogDataPurger implements TenantDataPurger
     public function purge(int $tenantId): int
     {
         $removed = 0;
+
+        $this->images->deleteTenant($tenantId);
 
         foreach (self::TABLES as $table) {
             do {

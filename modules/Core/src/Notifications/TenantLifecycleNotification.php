@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\Core\Notifications;
 
+use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use Illuminate\Notifications\Notification;
 
 final class TenantLifecycleNotification extends Notification
@@ -14,7 +16,13 @@ final class TenantLifecycleNotification extends Notification
     public function __construct(
         private readonly string $event,
         private readonly array $replace = [],
-    ) {}
+        ?string $locale = null,
+        private readonly ?CarbonImmutable $date = null,
+    ) {
+        if ($locale !== null) {
+            $this->locale($locale);
+        }
+    }
 
     /**
      * @return list<string>
@@ -29,18 +37,24 @@ final class TenantLifecycleNotification extends Notification
      */
     public function toArray(object $notifiable): array
     {
+        $replace = $this->replace;
+
+        if ($this->date !== null) {
+            $replace['date'] = app(IntlFormatter::class)->formatDate($this->date, $this->locale);
+        }
+
         [$title, $body] = match ($this->event) {
             'export_ready' => [
-                __('core::notifications.lifecycle.export_ready.title'),
-                __('core::notifications.lifecycle.export_ready.body', $this->replace),
+                __('core::notifications.lifecycle.export_ready.title', [], $this->locale),
+                __('core::notifications.lifecycle.export_ready.body', $replace, $this->locale),
             ],
             'deletion_scheduled' => [
-                __('core::notifications.lifecycle.deletion_scheduled.title'),
-                __('core::notifications.lifecycle.deletion_scheduled.body', $this->replace),
+                __('core::notifications.lifecycle.deletion_scheduled.title', [], $this->locale),
+                __('core::notifications.lifecycle.deletion_scheduled.body', $replace, $this->locale),
             ],
             default => [
-                __('core::notifications.lifecycle.deletion_cancelled.title'),
-                __('core::notifications.lifecycle.deletion_cancelled.body', $this->replace),
+                __('core::notifications.lifecycle.deletion_cancelled.title', [], $this->locale),
+                __('core::notifications.lifecycle.deletion_cancelled.body', $replace, $this->locale),
             ],
         };
 
