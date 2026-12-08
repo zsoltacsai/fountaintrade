@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { formatRemaining } from './clock';
+import CountScreen from './CountScreen.vue';
 import DocumentsPanel from './DocumentsPanel.vue';
 import { locale, t } from './i18n';
 import PairScreen from './PairScreen.vue';
@@ -14,6 +15,8 @@ import { useDisplayPublisher } from './useDisplay';
 const terminal = useTerminal();
 const { state, lock } = terminal;
 const display = useDisplayPublisher();
+const view = ref<'sale' | 'count'>('sale');
+const countEnabled = computed(() => state.settings?.mobile_count === true);
 
 onMounted(() => {
     void terminal.start();
@@ -129,6 +132,28 @@ const networkLabel = computed(() =>
                         }}
                     </span>
                     <span class="ml-auto flex flex-wrap items-center gap-2">
+                        <template v-if="countEnabled">
+                            <Button
+                                size="sm"
+                                :variant="
+                                    view === 'sale' ? 'default' : 'outline'
+                                "
+                                data-test="view-sale"
+                                @click="view = 'sale'"
+                            >
+                                {{ t('pos::terminal.count.tab_sale') }}
+                            </Button>
+                            <Button
+                                size="sm"
+                                :variant="
+                                    view === 'count' ? 'default' : 'outline'
+                                "
+                                data-test="view-count"
+                                @click="view = 'count'"
+                            >
+                                {{ t('pos::terminal.count.tab_count') }}
+                            </Button>
+                        </template>
                         <template v-if="display.available.value">
                             <Button
                                 size="sm"
@@ -250,7 +275,8 @@ const networkLabel = computed(() =>
                 <main
                     class="grid flex-1 gap-4 p-4 lg:grid-cols-[2fr_1fr] print:hidden"
                 >
-                    <SaleScreen />
+                    <CountScreen v-if="countEnabled && view === 'count'" />
+                    <SaleScreen v-else />
                     <DocumentsPanel />
                 </main>
 

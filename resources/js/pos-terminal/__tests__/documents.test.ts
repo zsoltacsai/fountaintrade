@@ -43,6 +43,7 @@ const settings: CatalogSettings = {
     sale_sound: false,
     customer_display: false,
     receipt_email: false,
+    mobile_count: false,
 };
 
 const coffee: CartLine = {

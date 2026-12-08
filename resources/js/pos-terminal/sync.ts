@@ -142,6 +142,7 @@ export async function syncCatalog({
                 sale_sound: page.settings.sale_sound,
                 customer_display: page.settings.customer_display ?? false,
                 receipt_email: page.settings.receipt_email ?? false,
+                mobile_count: page.settings.mobile_count ?? false,
             });
             await touch(page.server_time);
 

@@ -640,6 +640,10 @@ async function publishDisplay(display: DisplayState): Promise<void> {
     }
 }
 
+function counting() {
+    return { api, storage };
+}
+
 async function changeLocale(code: Locale): Promise<void> {
     await setLocale(code);
     await requireStorage().setMeta('locale', code);
@@ -665,5 +669,6 @@ export function useTerminal() {
         changeLocale,
         displayPairingCode,
         publishDisplay,
+        counting,
     };
 }

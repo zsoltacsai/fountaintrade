@@ -43,6 +43,7 @@ export type CatalogSettings = {
     sale_sound: boolean;
     customer_display: boolean;
     receipt_email: boolean;
+    mobile_count: boolean;
 };
 
 export type CatalogCursor = {
@@ -61,6 +62,7 @@ export type CatalogPage = {
         sale_sound: boolean;
         customer_display?: boolean;
         receipt_email?: boolean;
+        mobile_count?: boolean;
     };
     server_time: string;
 };

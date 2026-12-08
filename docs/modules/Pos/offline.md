@@ -1,6 +1,6 @@
 # Pos modul – Kassza és offline PWA: szeletterv és szabályok
 
-Állapot: 2026-12-08 (K0–K7 és K9 kész, a K8 a sor végén; a K3 és K4 részletei: [`details.md`](details.md) „Offline: eszközök és szinkron-API” és „Kassza terminál (PWA, K4)”). A terv 16. pontjának 4. („eladás online”) és 6. („Kassza offline”) szakasza, valamint a 19. pont „Kassza és bolt” táblája. A terv a `docs/ARCHITEKTURA.md`-re hivatkozik, de **az a fájl a tárban nincs** (a központi napló is jelzi); az offline szabályok innentől **ez a fájl** a mérvadó. A modul rövid szabályai: [`modules/Pos/AGENTS.md`](../../../modules/Pos/AGENTS.md); részletek: [`details.md`](details.md); napló: [`handoff-log.md`](handoff-log.md).
+Állapot: 2026-12-08 (K0–K9 kész; a K3 és K4 részletei: [`details.md`](details.md) „Offline: eszközök és szinkron-API” és „Kassza terminál (PWA, K4)”). A terv 16. pontjának 4. („eladás online”) és 6. („Kassza offline”) szakasza, valamint a 19. pont „Kassza és bolt” táblája. A terv a `docs/ARCHITEKTURA.md`-re hivatkozik, de **az a fájl a tárban nincs** (a központi napló is jelzi); az offline szabályok innentől **ez a fájl** a mérvadó. A modul rövid szabályai: [`modules/Pos/AGENTS.md`](../../../modules/Pos/AGENTS.md); részletek: [`details.md`](details.md); napló: [`handoff-log.md`](handoff-log.md).
 
 ## 1. Kiindulás (a repó 2026-12-07-i állapota, `1e5aba5`)
 
@@ -35,7 +35,7 @@ Nem része a munkának (tulajdonosi döntés vagy a terv szerint más modulé): 
 | K5 (kész) | ütközéskezelő felület (Vezető: elfogad / elvet), eszközkezelő felület | K3 |
 | K6 (kész) | vevőkijelző: második képernyő (`BroadcastChannel`) és tablet (párosított, szerveren át) | K4 |
 | K7 (kész) | e-mailes digitális nyugta | K3 |
-| K8 | mobil leltár kamerával (PWA-oldal, offline, szinkron után leltárba); a sor végén, a pilothoz nem szükséges | K3 |
+| K8 (kész) | mobil leltár kamerával (PWA-oldal, offline, szinkron után leltárba) | K3 |
 | K9 (kész) | ReceiptData átáll a POS `roundingTotal`-jára; lefedettségi tábla | K1, #111 |
 
 A K1 és a K2 egymástól független (párhuzamos ágon mehet), a K3-tól a függőség szerint sorban.
@@ -97,7 +97,7 @@ Az ütközés-sor (`pos_offline_conflicts`) a teljes kérést (token és titok n
 
 ## 4. Flagek (alapból kikapcsolva)
 
-`pos.offline` (K3–K5, K7–K8 belépési pontjai), `pos.customer-display` (K6), `pos.sale-sound` (K2/K4). A flag kikapcsolva: az útvonal 404, a menüpont nincs. A kerekítés (K1) és a kézi tétel szabályai (K2) nem flaggelt, a kerekítés a magyar HUF készpénzes eladásra törvényi követelmény; a ReceiptData éles beküldése külön, fail-closed flag mögött marad.
+`pos.offline` (K3–K5, K7–K8 belépési pontjai), `pos.customer-display` (K6), `pos.receipt-email` (K7), `pos.mobile-count` (K8), `pos.sale-sound` (K2/K4). A flag kikapcsolva: az útvonal 404, a menüpont nincs. A kerekítés (K1) és a kézi tétel szabályai (K2) nem flaggelt, a kerekítés a magyar HUF készpénzes eladásra törvényi követelmény; a ReceiptData éles beküldése külön, fail-closed flag mögött marad.
 
 ## 5. Lefedettségi tábla (K9, 2026-12-08)
 
@@ -112,7 +112,7 @@ Az állapot a helyi kódra és tesztekre vonatkozik; a böngészős, eszközös 
 | Eszközkezelő és ütközéskezelő felület | kész | K5 | böngészős próba |
 | Vevőkijelző (második képernyő és párosított tablet) | kész | K6 | `BroadcastChannel` két ablakban, tablet |
 | E-mailes digitális nyugta (online és offline) | kész | K7 | valódi SMTP-küldés |
-| Mobil leltár kamerával | a K8 PR-ban (a sor végén, a K9 után) | K8 | kamera és `BarcodeDetector` valódi eszközön |
+| Mobil leltár kamerával | kész | K8 | kamera és `BarcodeDetector` valódi eszközön |
 | ReceiptData a POS `roundingTotal`-jára, eszközsorozat sorszáma | kész | K9 | éles NAV-hívás (nem része a munkának) |
 | Több sorszámtartományos napi beküldés (online és eszköz sorozat együtt) | **nyitott** | – | – |
 | PIN-es pénztáros váltás eszközön, offline szabad szövegű kézi tétel és vevőválasztás | **nyitott** | – | – |
