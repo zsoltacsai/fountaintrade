@@ -7,6 +7,8 @@ return [
     'notification_read_days' => 90,
     'notification_unread_days' => 365,
     'failed_jobs_days' => 14,
+    'tenant_delete_grace_days' => 30,
+    'tenant_export_days' => 7,
 
     'rules' => [
         [
@@ -57,6 +59,16 @@ return [
             'action' => 'delete',
             'enforced_by' => 'ft:notifications:prune',
             'note' => 'Counted from the creation of the notification.',
+        ],
+        [
+            'id' => 'core.tenant_exports',
+            'module' => 'Core',
+            'data' => 'Workspace personal data export files',
+            'period' => ['kind' => 'days', 'config' => 'core_retention.tenant_export_days', 'default' => 7],
+            'basis' => 'legitimate_interest',
+            'action' => 'delete',
+            'enforced_by' => 'ft:tenant-exports:prune',
+            'note' => 'A download window; the owner can request a new export.',
         ],
         [
             'id' => 'core.invitations',

@@ -330,6 +330,7 @@
     "admin.tenant.tax_number": "Adószám",
     "admin.tenant.contact_email": "Kapcsolattartó e-mail",
     "admin.tenant.phone": "Telefon",
+    "admin.tenant.deletion_scheduled": "A tulajdonos törlést kért: a személyes adatok törlése ekkor történik: :date.",
     "admin.plans.title": "Csomagok és kiegészítők",
     "admin.plans.description": "A katalógusban szereplő csomagok, korlátok és kiegészítők.",
     "admin.plans.slug": "Azonosító",

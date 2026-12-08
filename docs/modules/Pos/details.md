@@ -17,6 +17,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - `Privacy\SalePersonalDataSource` és `Privacy\SalePersonalDataEraser` (`customer` tárgy, `priority()` 50): az export a vevőhöz kötött eladásokat adja (azonosító, bizonylatszám, idő, fizetési mód, összeg, megjegyzés). Törléskor az eladás számviteli bizonylatként marad, a `customer_id` hivatkozás is, csak a szabad szövegű `note` ürül; az eredmény `retained` darabszám, jogalap `accounting_records`.
 
+- `Privacy\SaleTenantData` (S8; `TenantDataEraser`, `priority()` 50): a munkaterület törlésekor a bérlő eladásainak szabad szövegű megjegyzése ürül; az eladás és a bizonylat marad (`retained`, jogalap `accounting_records`).
 
 ## Elfogadási feltételek
 

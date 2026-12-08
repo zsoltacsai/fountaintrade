@@ -20,6 +20,8 @@ use FountainTrade\Core\Console\Commands\PruneConsentLogs;
 use FountainTrade\Core\Console\Commands\PruneInvitations;
 use FountainTrade\Core\Console\Commands\PruneNotifications;
 use FountainTrade\Core\Console\Commands\PrunePermissions;
+use FountainTrade\Core\Console\Commands\PruneTenantExports;
+use FountainTrade\Core\Console\Commands\PurgeDeletedTenants;
 use FountainTrade\Core\Console\Commands\PurgeFeatureFlags;
 use FountainTrade\Core\Console\Commands\ReportRetention;
 use FountainTrade\Core\Console\Commands\SeedPlans;
@@ -55,6 +57,9 @@ use FountainTrade\Core\Contracts\Privacy\PrivacyRegimes;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRequests;
 use FountainTrade\Core\Contracts\Privacy\RetentionPolicy;
 use FountainTrade\Core\Contracts\Privacy\RetentionRuleSource;
+use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
+use FountainTrade\Core\Contracts\Privacy\TenantLifecycle;
+use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TaxpayerLookup;
 use FountainTrade\Core\Contracts\Tenancy\TenantAccess;
@@ -120,8 +125,10 @@ use FountainTrade\Core\Privacy\ConfigCookieRegistry;
 use FountainTrade\Core\Privacy\ConfigPrivacyRegimes;
 use FountainTrade\Core\Privacy\ConfigRetentionRuleSource;
 use FountainTrade\Core\Privacy\CookieConsentState;
+use FountainTrade\Core\Privacy\CoreTenantData;
 use FountainTrade\Core\Privacy\DatabaseConsentLog;
 use FountainTrade\Core\Privacy\DatabasePrivacyRequests;
+use FountainTrade\Core\Privacy\DatabaseTenantLifecycle;
 use FountainTrade\Core\Privacy\JsonCsvPersonalDataExportRenderer;
 use FountainTrade\Core\Privacy\TaggedPersonalDataSubjectRights;
 use FountainTrade\Core\Privacy\TaggedRetentionPolicy;
@@ -224,6 +231,10 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(PrivacyRequests::class, DatabasePrivacyRequests::class);
         $this->app->singleton(PersonalDataSubjectRights::class, TaggedPersonalDataSubjectRights::class);
         $this->app->singleton(PersonalDataExportRenderer::class, JsonCsvPersonalDataExportRenderer::class);
+        $this->app->singleton(TenantLifecycle::class, DatabaseTenantLifecycle::class);
+        $this->app->singleton(CoreTenantData::class);
+        $this->app->tag([CoreTenantData::class], TenantPersonalDataSource::SOURCE_TAG);
+        $this->app->tag([CoreTenantData::class], TenantDataEraser::ERASER_TAG);
         $this->app->singleton(LegalDocuments::class, MarkdownLegalDocuments::class);
         $this->app->singleton(TenantDirectory::class, EloquentTenantDirectory::class);
         $this->app->scoped(TenantAccess::class, TenantAccessManager::class);
@@ -391,6 +402,8 @@ final class CoreServiceProvider extends ServiceProvider
                 PruneConsentLogs::class,
                 PruneNotifications::class,
                 PruneInvitations::class,
+                PruneTenantExports::class,
+                PurgeDeletedTenants::class,
                 ReportRetention::class,
             ]);
         }

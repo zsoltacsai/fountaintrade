@@ -7,6 +7,7 @@ namespace FountainTrade\Pos\Providers;
 use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
+use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Pos\Closings\EloquentDailyClosingDirectory;
 use FountainTrade\Pos\Contracts\DailyClosingDirectory;
 use FountainTrade\Pos\Contracts\ReturnDirectory;
@@ -18,6 +19,7 @@ use FountainTrade\Pos\Import\SaleReferenceGuard;
 use FountainTrade\Pos\Listeners\RecordPosAudit;
 use FountainTrade\Pos\Privacy\SalePersonalDataEraser;
 use FountainTrade\Pos\Privacy\SalePersonalDataSource;
+use FountainTrade\Pos\Privacy\SaleTenantData;
 use FountainTrade\Pos\Returns\EloquentReturnDirectory;
 use FountainTrade\Pos\Sales\EloquentSaleDirectory;
 use Illuminate\Support\Facades\Event;
@@ -33,6 +35,7 @@ final class PosServiceProvider extends ServiceProvider
         $this->app->tag([SaleReferenceGuard::class], ImportRevertGuard::TAG);
         $this->app->tag([SalePersonalDataSource::class], PersonalDataSource::TAG);
         $this->app->tag([SalePersonalDataEraser::class], PersonalDataEraser::TAG);
+        $this->app->tag([SaleTenantData::class], TenantDataEraser::ERASER_TAG);
     }
 
     public function boot(): void

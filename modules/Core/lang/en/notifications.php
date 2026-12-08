@@ -7,6 +7,20 @@ return [
         'title' => 'Welcome to Vendolum',
         'body' => 'Your workspace :tenant is ready. You are the owner of it.',
     ],
+    'lifecycle' => [
+        'export_ready' => [
+            'title' => 'Workspace export is ready',
+            'body' => 'You can download it for :days days from the Workspace data page.',
+        ],
+        'deletion_scheduled' => [
+            'title' => 'Workspace deletion scheduled',
+            'body' => 'The personal data of the workspace will be erased on :date. The owner can cancel it until then.',
+        ],
+        'deletion_cancelled' => [
+            'title' => 'Workspace deletion cancelled',
+            'body' => 'The scheduled deletion of the workspace was cancelled.',
+        ],
+    ],
     'title' => 'Notifications',
     'description' => 'Your notifications for this workspace. Only you can see them.',
     'bell' => [

@@ -330,6 +330,7 @@
     "admin.tenant.tax_number": "Tax number",
     "admin.tenant.contact_email": "Contact e-mail",
     "admin.tenant.phone": "Phone",
+    "admin.tenant.deletion_scheduled": "Deletion requested by the owner: the personal data is erased on :date.",
     "admin.plans.title": "Plans and add-ons",
     "admin.plans.description": "The catalogue of plans, limits and add-ons.",
     "admin.plans.slug": "Slug",

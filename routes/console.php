@@ -8,6 +8,8 @@ use FountainTrade\Core\Console\Commands\PruneAuditLogs;
 use FountainTrade\Core\Console\Commands\PruneConsentLogs;
 use FountainTrade\Core\Console\Commands\PruneInvitations;
 use FountainTrade\Core\Console\Commands\PruneNotifications;
+use FountainTrade\Core\Console\Commands\PruneTenantExports;
+use FountainTrade\Core\Console\Commands\PurgeDeletedTenants;
 use FountainTrade\Import\Console\PruneImports;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -23,6 +25,8 @@ Schedule::command(PruneImports::NAME)->daily();
 Schedule::command(MonitorHeartbeat::NAME)->everyMinute();
 Schedule::command(PruneNotifications::NAME)->daily();
 Schedule::command(PruneInvitations::NAME)->daily();
+Schedule::command(PruneTenantExports::NAME)->daily();
+Schedule::command(PurgeDeletedTenants::NAME)->daily()->withoutOverlapping();
 Schedule::command('queue:prune-failed', ['--hours' => (int) config('core_retention.failed_jobs_days', 14) * 24])->daily();
 
 Schedule::command(UpdatesSync::NAME)->everyTenMinutes()->withoutOverlapping();

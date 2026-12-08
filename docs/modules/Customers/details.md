@@ -80,6 +80,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - `Privacy\CustomerPersonalDataSource` (`customer` tárgy; hozzáférés/hordozhatóság: a vevő rekordja) és `Privacy\CustomerPersonalDataEraser` (anonimizálás: név `[anonymized #id]`, e-mail, telefon, adószám, cím, megjegyzés ürül, a vevő inaktív, a rekord és az azonosító marad; `priority()` 100, utolsóként fut, hogy az Invoicing még olvashassa az adószámot). A Core `PersonalDataSource::TAG` és `PersonalDataEraser::TAG` címkéjén regisztrálnak. A helyesbítés a meglévő szerkesztő űrlap; a kérelmet a Core `/app/privacy/requests` oldala tartja nyilván, a kérelmet a vevők oldalán sorban lehet felvenni.
 
+- `Privacy\CustomerTenantData` (S8; `TenantPersonalDataSource` és `TenantDataEraser`, `priority()` 100): a munkaterület exportja a bérlő összes vevőjét tartalmazza; a munkaterület törlésekor minden vevő az S7 szabályai szerint anonimizálódik.
 
 ## Nyitott feladatok
 
