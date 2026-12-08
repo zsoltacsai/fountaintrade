@@ -341,6 +341,23 @@ copy_example() {
     }
 }
 
+render_unit() {
+    local source=$1 target=$2
+
+    FT_UNIT_PROJECT_DIR=${PROJECT_DIR//%/%%} awk '
+        BEGIN { from = "/opt/fountaintrade"; to = ENVIRON["FT_UNIT_PROJECT_DIR"] }
+        {
+            output = ""
+            rest = $0
+            while ((position = index(rest, from)) > 0) {
+                output = output substr(rest, 1, position - 1) to
+                rest = substr(rest, position + length(from))
+            }
+            print output rest
+        }
+    ' "$source" >"$target"
+}
+
 install_unit() {
     local relative=$1 target
 
@@ -352,7 +369,7 @@ install_unit() {
     fi
 
     act "install unit $(basename -- "$relative")" || {
-        sed "s#/opt/fountaintrade#$PROJECT_DIR#g" "$PROJECT_DIR/$relative" >"$target"
+        render_unit "$PROJECT_DIR/$relative" "$target"
         chmod 0644 "$target"
     }
 }
@@ -384,6 +401,14 @@ run_systemctl() {
     "$systemctl" "$@"
 }
 
+enable_unit() {
+    local unit_name=$1
+
+    if ! run_systemctl enable --now "$unit_name"; then
+        fail "systemctl enable --now $unit_name failed (see: journalctl -u $unit_name)"
+    fi
+}
+
 install_logrotate() {
     local source=$PROJECT_DIR/ops/monitor/logrotate/fountaintrade target
 
@@ -403,6 +428,11 @@ cmd_install() {
     local config state relative unit_name
 
     check_root
+
+    if ! [[ $PROJECT_DIR =~ ^/[^[:space:][:cntrl:]]+$ ]]; then
+        fail "the project directory must be an absolute path without whitespace or control characters"
+    fi
+
     ((PROBLEMS == 0)) || exit "$EXIT_PROBLEM"
 
     config=$(config_dir)
@@ -437,16 +467,16 @@ cmd_install() {
 
     install_logrotate
 
-    run_systemctl daemon-reload
+    run_systemctl daemon-reload || fail "systemctl daemon-reload failed"
 
     if ((ENABLE_UNITS)); then
         for unit_name in "${ENABLED_UNITS[@]}"; do
-            run_systemctl enable --now "$unit_name"
+            enable_unit "$unit_name"
         done
 
         if ((WITH_TLS)); then
             for unit_name in "${TLS_ENABLED_UNITS[@]}"; do
-                run_systemctl enable --now "$unit_name"
+                enable_unit "$unit_name"
             done
         fi
     else

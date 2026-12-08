@@ -49,6 +49,8 @@ Jegyzőkönyv: dátum, gép (szolgáltató, méret, disztribúció), az `ft-depl
 | S7 | K | Megújítás | `ft-tls renew` (esedékességen kívül) és `certbot renew --dry-run` a `docker run … renew --dry-run` alakban | „not due for renewal”, illetve a próbakörben a megújítás sikeres |
 | S8 | A | Megújítás valóban | a lejárat előtti ablakban (vagy kikényszerítve egy tesztnévre) az `ft-tls-renew.timer` futása | új ujjlenyomat, az edge újratöltve (nem újraindítva), nincs megszakítás |
 | S9 | K | Lejárat-riasztás | `FT_MONITOR_CERT_WARN_DAYS` ideiglenes megnövelése, `ft-monitor run` | a `certificate` ellenőrzés `warn`, a webhook megkapja |
+| S10 | A | OCSP-cím a tanúsítványon | `openssl x509 -noout -ocsp_uri -in "$FT_TLS_DIR/fullchain.pem"` | üres kimenet: az OCSP-tűzés mellőzése helyes ([`tls.md`](tls.md) 3.2); ha van cím, a döntés újragondolandó |
+| S11 | K | Párhuzamos futás és tanúsítvány nélküli megújítás | `ft-tls renew` a kibocsátás előtt; majd két `ft-tls renew` egyszerre | az első `nothing to renew`; a második vár a zárra, vagy `another ft-tls run holds` üzenettel kilép; a `current` link egyetlen lépésben vált |
 
 ## B. Mentés és visszaállítás
 

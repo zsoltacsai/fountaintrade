@@ -250,3 +250,63 @@ load helpers
     run bootstrap install --frobnicate
     [ "$status" -eq 2 ]
 }
+
+project_copy() {
+    local directory=$1
+
+    mkdir -p "$directory"
+    cp "$PROJECT_HOME/compose.prod.yaml" "$directory/"
+    cp -r "$PROJECT_HOME/ops" "$directory/ops"
+}
+
+@test "a unit that cannot be enabled is counted, the others are still enabled, and the exit code is 1" {
+    export STUB_SYSTEMCTL_FAIL=ft-monitor.timer
+
+    run bootstrap install
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"FAIL  systemctl enable --now ft-monitor.timer failed"* ]]
+    grep -q 'systemctl enable --now ft-deploy-agent.service' "$STUB_LOG"
+    grep -q 'systemctl enable --now ft-backup-full.timer' "$STUB_LOG"
+    grep -q 'systemctl enable --now ft-backup-drill.timer' "$STUB_LOG"
+}
+
+@test "a failing daemon-reload is reported" {
+    export STUB_SYSTEMCTL_FAIL=daemon-reload
+
+    run bootstrap install
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"FAIL  systemctl daemon-reload failed"* ]]
+}
+
+@test "the project path is written into the units literally, whatever characters it has" {
+    directory=$BATS_TEST_TMPDIR'/we#ird&dir\x'
+    project_copy "$directory"
+
+    run bootstrap install --no-enable --project-dir "$directory"
+
+    [ "$status" -eq 0 ]
+    grep -qF "ExecStart=$directory/ops/deploy/ft-deploy agent" "$FT_ROOT/etc/systemd/system/ft-deploy-agent.service"
+    ! grep -qF '/opt/fountaintrade' "$FT_ROOT/etc/systemd/system/ft-deploy-agent.service"
+}
+
+@test "a percent sign in the project path is escaped for systemd" {
+    directory=$BATS_TEST_TMPDIR/pct%dir
+    project_copy "$directory"
+
+    run bootstrap install --no-enable --project-dir "$directory"
+
+    [ "$status" -eq 0 ]
+    grep -qF "ExecStart=$BATS_TEST_TMPDIR/pct%%dir/ops/deploy/ft-deploy agent" "$FT_ROOT/etc/systemd/system/ft-deploy-agent.service"
+}
+
+@test "a project path with whitespace is refused" {
+    directory="$BATS_TEST_TMPDIR/with space"
+    project_copy "$directory"
+
+    run bootstrap install --no-enable --project-dir "$directory"
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"without whitespace or control characters"* ]]
+}
