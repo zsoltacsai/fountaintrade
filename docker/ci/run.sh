@@ -61,7 +61,7 @@ tests() {
 }
 
 deploy_scripts() {
-    section 'shellcheck (deployer, backup, release, monitor, hooks, simulation, compatibility probe)'
+    section 'shellcheck (deployer, backup, release, monitor, load test, hooks, simulation, compatibility probe)'
     shellcheck -x -P ops/deploy ops/deploy/ft-deploy ops/deploy/hooks/*.sh ops/deploy/tests/stubs/* docker/php/entrypoint-prod.sh docker/ci/compat.sh scripts/ci-compat.sh scripts/check-agents-size.sh scripts/check-private-api-concealment.sh
     shellcheck -x -P docker/php docker/php/ft-worker docker/php/tests/stubs/*
     shellcheck -x -P scripts scripts/check-handoff-log.sh scripts/handoff-log-build.sh scripts/lib/handoff-log.sh
@@ -70,8 +70,9 @@ deploy_scripts() {
     shellcheck -x -P ops/release ops/release/ft-release ops/release/tests/helpers.bash
     shellcheck -x -P ops/monitor ops/monitor/ft-monitor ops/monitor/ft-alert-webhook ops/monitor/tests/helpers.bash ops/monitor/tests/stubs/*
     shellcheck -x -P ops/vps ops/vps/ft-bootstrap ops/vps/ft-tls ops/vps/tests/helpers.bash ops/vps/tests/stubs/*
-    section 'bats (deployer, backup, release, worker, monitor, vps, scripts)'
-    bats ops/deploy/tests ops/backup/tests ops/release/tests docker/php/tests ops/monitor/tests ops/vps/tests scripts/tests
+    shellcheck -x -P loadtest loadtest/verdict.sh loadtest/vps-500.sh
+    section 'bats (deployer, backup, release, worker, monitor, vps, load test, scripts)'
+    bats ops/deploy/tests ops/backup/tests ops/release/tests docker/php/tests ops/monitor/tests ops/vps/tests loadtest/tests scripts/tests
 }
 
 compat() {
