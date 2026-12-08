@@ -89,7 +89,7 @@ load helpers
     run bootstrap install
     [ "$status" -eq 0 ]
 
-    for tool in ft-deploy ft-backup ft-monitor ft-tls ft-tenant-tls ft-bootstrap; do
+    for tool in ft-deploy ft-backup ft-backup-report ft-monitor ft-tls ft-tenant-tls ft-bootstrap; do
         [ -L "$FT_ROOT/usr/local/bin/$tool" ]
         [ -x "$FT_ROOT/usr/local/bin/$tool" ]
     done
