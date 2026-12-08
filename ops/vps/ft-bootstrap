@@ -702,14 +702,15 @@ cmd_sync() {
 }
 
 unit_state() {
-    local unit_name=$1 systemctl=${FT_SYSTEMCTL:-systemctl}
+    local unit_name=$1 systemctl=${FT_SYSTEMCTL:-systemctl} state
 
     if [[ ! -e $(unit_dir)/$unit_name ]]; then
         printf 'missing'
         return
     fi
 
-    "$systemctl" is-enabled "$unit_name" 2>/dev/null || printf 'disabled'
+    state=$("$systemctl" is-enabled "$unit_name" 2>/dev/null) || true
+    printf '%s' "${state:-disabled}"
 }
 
 cmd_status() {
