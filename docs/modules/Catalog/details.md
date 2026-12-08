@@ -39,7 +39,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - **Import (C4):** `brand` mező, `create_missing` opció (a hiányzó kategória és márka létrejön; a sor későbbi hibája esetén is megmarad, a visszavonás nem törli), `unknown_brand` sorhiba; az `state()` a `brand_id`-t is tartalmazza, ezért a bevezetés előtt készült, még visszavonható futások ujjlenyomata nem egyezik (a visszavonás `previous_value_invalid`/`key_conflict` kimenetet ad).
 - **Vonalkód-generálás (C6):** `catalog_barcode_sequences` bérlőnként számlálót tart; a belső kód `200` + 9 jegyű sorszám + ellenőrző számjegy (EAN-13, a GS1 „belső használat” sávja). A számláló sorzárolt, a már foglalt kódot átugorja, a kimerülés `InternalBarcodeExhausted`. Csak vonalkód nélküli termékre, `POST products/{product}/barcode`.
 - **Címke (C7):** `GET labels?ids[]=&copies=` (`catalog.products.view`): az idegen bérlő termékét kihagyja, a vonalkódot `Services\LinearBarcode` EAN-13/EAN-8/UPC-A SVG-vé alakítja (ellenőrző számjegy nélküli vagy hibás kódhoz nincs szimbólum, csak a szöveg), a böngésző nyomtat. Nincs külön nyomtató-integráció.
-- Nem készült (ebben a szeletben): kép (objektumtár-feltöltés), a `products` csomagkorlát a kézi űrlapon (lásd a lefedettségi táblát a végén).
+- Ami ebből a szeletből kimaradt, később elkészült vagy indokkal halasztott: lásd a lefedettségi táblát a végén.
 
 ## Archiválás (soft delete) (A1–A7)
 
@@ -55,6 +55,17 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 ## Import: visszavonás (I5)
 
 - A `ProductImportTarget::revert()` (I5): a létrehozott terméket a `ProductDeletion`-nel törli, ha nincs változata és nincs rá hivatkozás (Inventory: készletszint vagy mozgás; Purchasing: átvételi sor; Pos: eladási sor); a módosítottnál a teljes korábbi állapotot a `ProductWriter::restore()` írja vissza (törölt kategória vagy vonalkód-ütközés: kihagyás). Részletek: Import `details.md`.
+
+## Termékkép (G1–G4)
+
+- **G1 – tárolás:** a feltöltött JPEG/PNG/WebP kép a szerveren WebP-re újrakódolva, három méretben (`thumb` 160, `medium` 640, `original` 1600 px hosszabb oldal, nagyítás nélkül) kerül a `catalog.images.disk` lemezre (alapból `s3`), a `tenants/{tenantId}/catalog/products/{termék}/{verzió}-{méret}.webp` útvonalra. Az eredeti fájlt nem őrizzük meg, így a metaadatok (EXIF, GPS) nem maradnak a tárban; az EXIF-tájolást alkalmazzuk.
+- **G2 – korlátok:** legfeljebb 5 MiB és 25 megapixel; a tartalmat `getimagesize` és GD-dekódolás igazolja (nem a kliens MIME-ja vagy kiterjesztése), SVG és GIF elutasítva. Hibánál nem marad fájl a tárban.
+- **G3 – verzió:** a `catalog_products.image_version` (nullable, 16 karakter, bővítő migráció) azonosítja az aktuális képet; csere után az előző verzió fájljait a mentés után töröljük, így a böngésző-gyorsítótár nem ad vissza régi képet (az ETag a verzió és a méret). Audit: `catalog.product.image_set`, `catalog.product.image_removed`.
+- **G4 – kiszolgálás és életciklus:** `GET app/catalog/products/{termék}/image/{méret}` a `catalog.products.view` joggal, a bérlőn belül (más bérlő terméke 404), `Cache-Control: private`, ETag/304, `nosniff`; archivált terméknek is kiszolgálja. Feltölteni és törölni a `catalog.products.manage` joggal lehet, archivált terméken nem. A termék végleges törlése és a bérlő purge-ja törli a fájlokat.
+- Szerződés (additív): `ProductData::$hasImage` (alapérték `false`). A kép nem kerül a `catalog.product.*` eseményekbe.
+- **Hibatűrés:** hiányzó vagy olvashatatlan tárolt fájl `404` (nem `500`); az előző verzió fájljainak törlése a mentés után fut, ennek hibája nem buktatja a sikeres mentést, hanem figyelmeztetésként naplózódik (a maradt fájl árva, a bérlő purge-ja törli); a purge a `tenants/{id}/catalog` könyvtárat feltétel nélkül törli.
+- **Ismert korlátok (nem kódolt):** (1) a `products` csomagkorlát ellenőrzése (`ProductQuota`) olvasás utáni írás, zárolás nélkül: két egyidejű létrehozás a korlát utolsó helyére mindkettő átmehet, így a darabszám a korlátot néhány termékkel átlépheti; a korlát lágy, nem számlázási határ, a kemény zárolás az Entitlements szerződés bővítésével jönne. (2) A képfeldolgozás a teljes dekódolt képet a memóriában tartja: 25 megapixel nagyjából 100 MB, a PHP `memory_limit` 256 MB, ezért egyidejű feltöltések folyamatonként korlátosak, de a csúcsmemória nagy; a határ (`catalog.images.max_pixels`) emiatt konzervatív. Ha a terhelés ezt indokolja, a feldolgozás sorfeladatba kerülhet.
+- Halasztva: tömeges képfeltöltés és kép az importban (az Import modul URL-letöltése SSRF-védelmet igényel, külön döntés), több kép egy termékhez/galéria (nincs rá üzleti igény a tervben), CDN és aláírt URL (az éles S3-szolgáltató még nincs kiválasztva).
 
 ## Nyilvános szerződések (`src/Contracts`)
 
@@ -92,11 +103,34 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 ## Nyitott feladatok
 
-- Kép (objektumtár-feltöltés) és bővített ár-validáció (a terv 3. és 5. pontja).
+- Bővített ár-validáció (a terv 3. és 5. pontja); a kép megvan (G1–G4).
 - Címkesablonok (méret, mezők) és közvetlen nyomtató-integráció; a mostani címke böngészőből nyomtatható.
 - Az ár-audit érték nélkül marad a `catalog.product.updated` eseményben; az előtte/utána érték az ártörténetben (`catalog_price_history`) van.
 - Bővíthető, bérlői mértékegység-lista kezelőfelülettel (K2); a `unit` ma szabad szövegű, a beépített alapértékekre normalizálva.
 - Az `ajt`/`kah` ÁFA-státusz jelentése (K4) és a hányados alapú ÁFA-kulcs következtetés (Axel Pro) az I4 profilokra marad.
-- A `products` csomagkorlát a kézi termékűrlapon (létrehozás) is: ma csak az import érvényesíti. Külön döntés, mert a meglévő létrehozás viselkedését változtatja.
-- Termékimport: visszavonás (I5) a soft delete döntése után (a márka mező és a `create_missing` opció megvan). Terv: [`import-module-design.md`](../../import-module-design.md).
 - Döntés a `catalog.products` feature flagről: ebben a szeletben nincs flag, mert a funkció a Tulajdonos/Vezető számára teljes, nem félkész; ha a tulajdonos fokozatos bevezetést kér, a flag és a globális flaglistát ellenőrző Core-teszt frissítése külön, az Architekt ágán megy.
+
+## Lefedettségi tábla (a terv 3. és 5. pontja, 2026-12-08)
+
+| Tétel | Állapot | PR |
+|---|---|---|
+| Termék törzs, típus, leírás, aktív | kész | #42 és korábbi |
+| Kategória (csoport) | kész | korábbi (3.2) |
+| Változatok (méret, szín) | kész | #42 |
+| Vonalkód (több), mértékegység, eladási/beszerzési ár, ÁFA-kulcs | kész | #99 |
+| Márka | kész | #110 |
+| Ártörténet | kész | #110 |
+| Keresés, szűrés, lapozás a terméklistán | kész | #110 |
+| Belső EAN-13 vonalkód-generálás | kész | #110 |
+| Címkenyomtatás (EAN-13/EAN-8/UPC-A SVG) | kész | #110 |
+| Import: kategória, márka, `create_missing`, visszavonás | kész | #99, #110 |
+| Archiválás (soft delete), visszaállítás, bérlő-purge | kész | #138 |
+| `products` csomagkorlát: import, kézi űrlap, visszaállítás | kész | #99 (import), #143 |
+| Termékkép (WebP, három méret, bérlői tárolás) | kész | #150 |
+| Ár-validáció: negatív/hibás összeg, ismeretlen ÁFA-kulcs, nettó–bruttó egyezés, vonalkód-ellenőrzőszám | kész | #99, #110 |
+| Ár-validáció bővítése (árrés-figyelmeztetés, ár a beszerzési ár alatt) | halasztva | – az árrés-szabály üzleti döntés, a Pricing modul árszabályaival együtt dönthető el; a Catalog oldala (nettó/bruttó/beszerzési ár, ártörténet) kész |
+| Beszállító a terméken | halasztva | – a beszállító a Purchasing modul törzsadata; a Catalog oldali igény csak egy additív `ProductData` mező lenne, amit a Purchasing szeletben, az ő szerződésével együtt vezetünk be |
+| Kép az importban, galéria, CDN/aláírt URL | halasztva | – SSRF-védelmet igénylő URL-letöltés és az éles S3-szolgáltató kiválasztása után (G-szakasz) |
+| Címkesablonok (méret, mezők), közvetlen nyomtató-integráció | halasztva | – hardverfüggő, a POS/mobil szelettel együtt |
+| Bővíthető mértékegység-lista | halasztva | – kezelőfelület és adatmodell-döntés (K2); a mostani normalizált szabad szöveg nem akadályoz semmit |
+| `catalog.products` feature flag | nem készül | – a funkció teljes, nem félkész (lásd Nyitott feladatok) |
