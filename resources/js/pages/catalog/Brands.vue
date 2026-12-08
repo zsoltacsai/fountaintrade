@@ -8,6 +8,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import {
+    destroy as destroyRoute,
+    index as indexRoute,
+    restore as restoreRoute,
+    store as storeRoute,
+    update as updateRoute,
+} from '@/routes/catalog/brands';
+import { index as indexProducts } from '@/routes/catalog/products';
 
 type BrandItem = {
     id: number;
@@ -28,7 +36,7 @@ const createForm = useForm({ name: '' });
 const editForm = useForm({ name: '' });
 
 const submitCreate = (): void => {
-    createForm.post('/app/catalog/brands', {
+    createForm.post(storeRoute.url(), {
         preserveScroll: true,
         onSuccess: () => createForm.reset(),
     });
@@ -50,7 +58,7 @@ const submitEdit = (): void => {
         return;
     }
 
-    editForm.put(`/app/catalog/brands/${editingId.value}`, {
+    editForm.put(updateRoute.url(editingId.value), {
         preserveScroll: true,
         onSuccess: () => {
             editingId.value = null;
@@ -69,17 +77,13 @@ const removeBrand = (brand: BrandItem): void => {
         return;
     }
 
-    router.delete(`/app/catalog/brands/${brand.id}`, {
+    router.delete(destroyRoute.url(brand.id), {
         preserveScroll: true,
     });
 };
 
 const restoreBrand = (item: BrandItem): void => {
-    router.post(
-        `/app/catalog/brands/${item.id}/restore`,
-        {},
-        { preserveScroll: true },
-    );
+    router.post(restoreRoute.url(item.id), {}, { preserveScroll: true });
 };
 </script>
 
@@ -144,8 +148,8 @@ const restoreBrand = (item: BrandItem): void => {
             <Link
                 :href="
                     archived
-                        ? '/app/catalog/brands'
-                        : '/app/catalog/brands?archived=1'
+                        ? indexRoute.url()
+                        : indexRoute.url({ query: { archived: 1 } })
                 "
                 class="text-sm text-primary underline"
             >
@@ -248,7 +252,7 @@ const restoreBrand = (item: BrandItem): void => {
         </div>
 
         <Link
-            href="/app/catalog/products"
+            :href="indexProducts.url()"
             class="text-sm text-primary underline"
         >
             {{ t('catalog::products.nav') }}

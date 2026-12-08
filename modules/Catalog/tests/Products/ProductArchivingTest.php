@@ -46,6 +46,17 @@ final class ProductArchivingTest extends TestCase
         $this->assertDatabaseHas('core_audit_logs', ['action' => 'catalog.product.restored', 'subject_id' => $product->id]);
     }
 
+    public function test_the_archived_view_ignores_the_active_filter(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $product = $this->createProduct($tenantId, ['sku' => 'ARC-F', 'active' => false]);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager)->deleteJson(route('catalog.products.destroy', ['product' => $product->id]))->assertOk();
+
+        $this->actingAs($manager)->get(route('catalog.products.index', ['archived' => 1, 'active' => 1]))
+            ->assertInertia(fn (Assert $page): Assert => $page->has('products', 1)->where('products.0.sku', 'ARC-F')->where('filters.active', null));
+    }
+
     public function test_an_archived_product_keeps_its_sku_and_barcode_reserved_and_cannot_be_edited(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);

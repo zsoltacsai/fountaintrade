@@ -157,7 +157,6 @@ final readonly class ProductController
     {
         Gate::authorize('catalog.products.manage');
 
-        $this->quota->assertRoomForOne('product');
         $archiving->restore($product, $this->actorId($request));
 
         if ($request->wantsJson() && ! $request->inertia()) {
@@ -178,7 +177,7 @@ final readonly class ProductController
         $category = $request->integer('category_id');
         $brand = $request->integer('brand_id');
         $type = ProductType::tryFrom((string) $request->query('type'));
-        $active = $request->query('active');
+        $active = $request->boolean('archived') ? null : $request->query('active');
 
         return [
             'q' => is_string($term) ? mb_substr(trim($term), 0, 120) : '',
