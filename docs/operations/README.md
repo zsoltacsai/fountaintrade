@@ -42,7 +42,7 @@
 
 ## Ismert hiányok és megkötések
 
-- **A projektfájlok (`compose.prod.yaml`, `ops/`) nem részei a kiadási image-nek.** A kiadás image-cseréje (`ft-deploy deploy`) csak az image-eket cseréli; ha egy kiadás a `compose.prod.yaml`-t vagy az `ops/` alatti szkripteket is módosítja, azt a gazdagépen kézzel kell frissíteni (`git fetch`, `git checkout <címke>`, majd `ft-bootstrap install`, ami idempotens). Ennek automatizálása nincs megvalósítva; a kiadási jegyzetnek jeleznie kell, ha egy kiadás ilyen változást tartalmaz. Nyitott feladat.
+- **A projektfájlok (`compose.prod.yaml`, `ops/`) nem részei a kiadási image-nek.** Az `ft-deploy deploy` csak az image-eket cseréli. A kiadási jegyzet „Gazdagép-fájlok” szakasza és a `release-meta.json` `host_files` mezője jelzi, ha egy kiadás ilyen fájlt módosít; ilyenkor a gazdagépen `ft-bootstrap sync X.Y.Z` (előnézet, a változó fájlok listájával), majd `ft-bootstrap sync X.Y.Z --apply` (a címke kicsekkolása, az idempotens `install`, az ügynök újraindítása; telepítés futása vagy helyi módosítás esetén megtagadja). Az admin felület ezt még nem kéri: a lépés kézi, az automatikus (ügynök általi) szinkron nyitott. A `compose.prod.yaml` változása a következő telepítéssel (`ft-deploy deploy`) lép életbe. **Nincs kipróbálva** valódi gazdagépen (bats-tesztek, helyi git-távoli tárral).
 - **Hibafigyelés (Sentry vagy GlitchTip)** nincs bekötve; a napló a Docker naplózóján át érhető el, a figyelő a kivételek számát figyeli ([`../monitoring.md`](../monitoring.md)).
 - **Egyedi bérlői domainek TLS-e** nincs megoldva: az `ft-tls` egyetlen gazdanévre (`FT_TLS_DOMAIN`) ad ki tanúsítványt.
 - **Objektumzár vagy verziózás** a külső mentési helyen nincs kipróbálva ([`../backup.md`](../backup.md) 4. pont).

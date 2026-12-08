@@ -13,8 +13,14 @@ DRY_RUN=0
 ENABLE_UNITS=1
 WITH_TLS=0
 ALLOW_NON_ROOT=${FT_ALLOW_NON_ROOT:-0}
+SYNC_VERSION=""
+SYNC_APPLY=0
+SYNC_FETCH=1
+SYNC_VERIFY=0
+SYNC_REMOTE=${FT_SYNC_REMOTE:-origin}
 
 readonly REQUIRED_COMMANDS=(docker jq flock gzip openssl curl sha256sum sed awk)
+readonly HOST_PATHS=(compose.prod.yaml ops)
 readonly REQUIRED_APP_VARIABLES=(
     APP_KEY APP_URL DB_PASSWORD DB_ROOT_PASSWORD REDIS_PASSWORD
     AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION AWS_BUCKET AWS_ENDPOINT
@@ -63,14 +69,18 @@ commands:
   secrets      create /etc/fountaintrade/app.env with generated secrets (never overwrites)
   check-env    list the variables app.env still lacks (names only)
   status       show what is installed and enabled
+  sync VERSION update compose.prod.yaml and ops/ to the release tag vVERSION (preview; --apply to do it)
 
 options:
   --dry-run        print what would change, change nothing
   --no-enable      install the units but do not enable or start them
   --with-tls       also install the certificate renewal timer (ft-tls)
   --project-dir D  the directory holding compose.prod.yaml and ops/ (default: this checkout)
+  --apply          sync: check out the tag, re-run install and restart the update agent
+  --no-fetch       sync: do not run git fetch --tags first
+  --verify-tag     sync: require a valid git tag signature
 
-Environment: FT_ROOT (prefix for /etc, /var and /usr, for tests), FT_ALLOW_NON_ROOT=1.
+Environment: FT_ROOT (prefix for /etc, /var and /usr, for tests), FT_ALLOW_NON_ROOT=1, FT_SYNC_REMOTE (default origin).
 Exit code: 0 when ready, 1 when a check failed, 2 on usage errors.
 USAGE
     exit "$EXIT_USAGE"
@@ -548,6 +558,98 @@ cmd_check_env() {
     say "check-env: complete"
 }
 
+project_git() {
+    git -c safe.directory='*' -C "$PROJECT_DIR" "$@"
+}
+
+cmd_sync() {
+    local version=${SYNC_VERSION#v} tag target current listing local_changes tls_flag=() lock
+
+    [[ -n $version ]] || usage
+    if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+        printf 'ft-bootstrap: %s is not a semantic version\n' "$SYNC_VERSION" >&2
+        exit "$EXIT_USAGE"
+    fi
+    tag=v$version
+
+    if ! project_git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        fail "$PROJECT_DIR is not a git checkout; the host files cannot be synced"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    if ((SYNC_FETCH)); then
+        if ! project_git fetch --tags --quiet "$SYNC_REMOTE"; then
+            fail "git fetch --tags $SYNC_REMOTE failed"
+            exit "$EXIT_PROBLEM"
+        fi
+    fi
+
+    if ! target=$(project_git rev-parse --verify --quiet "refs/tags/$tag^{commit}"); then
+        fail "the tag $tag does not exist in $PROJECT_DIR (is it published, and was the fetch skipped?)"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    if ((SYNC_VERIFY)) && ! project_git verify-tag "$tag" >/dev/null 2>&1; then
+        fail "the signature of the tag $tag could not be verified"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    current=$(project_git rev-parse HEAD)
+    say "host checkout: $(project_git describe --tags --always HEAD 2>/dev/null || printf '%s' "$current")"
+    say "target:        $tag"
+
+    listing=$(project_git diff --name-status --no-renames "$current" "$target" -- "${HOST_PATHS[@]}")
+    if [[ -z $listing ]]; then
+        ok "compose.prod.yaml and ops/ already match $tag"
+    else
+        say "host files that differ:"
+        printf '%s\n' "$listing" | sed 's/^/  /'
+    fi
+
+    local_changes=$(project_git status --porcelain -- "${HOST_PATHS[@]}")
+    if [[ -n $local_changes ]]; then
+        fail "the host files have local changes; commit or discard them first:"
+        printf '%s\n' "$local_changes" | sed 's/^/  /'
+        exit "$EXIT_PROBLEM"
+    fi
+
+    if ((!SYNC_APPLY)); then
+        say "preview only. Apply with: ft-bootstrap sync $version --apply"
+        return 0
+    fi
+
+    if [[ $current == "$target" ]]; then
+        say "the checkout is already at $tag, nothing to apply"
+        return 0
+    fi
+
+    lock=$(state_dir)/deploy.lock
+    if [[ -e $lock ]] && ! flock -n "$lock" true; then
+        fail "a deployment is running (flock on $lock); try again when it has finished"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    if ((DRY_RUN)); then
+        say "would check out $tag, run ft-bootstrap install and restart ft-deploy-agent.service"
+        return 0
+    fi
+
+    project_git checkout --quiet --detach "$target"
+    ok "checked out $tag"
+
+    if [[ -e $(unit_dir)/ft-tls-renew.timer ]]; then
+        tls_flag=(--with-tls)
+    fi
+
+    FT_ROOT=$ROOT FT_PROJECT_DIR=$PROJECT_DIR "$PROJECT_DIR/ops/vps/ft-bootstrap" install "${tls_flag[@]}" --project-dir "$PROJECT_DIR" || {
+        fail "ft-bootstrap install from $tag failed; the checkout stays at $tag"
+        exit "$EXIT_PROBLEM"
+    }
+
+    run_systemctl try-restart ft-deploy-agent.service
+    say "sync: done. compose.prod.yaml changes take effect with the next deployment (ft-deploy deploy $version)."
+}
+
 unit_state() {
     local unit_name=$1 systemctl=${FT_SYSTEMCTL:-systemctl}
 
@@ -587,12 +689,19 @@ main() {
             --dry-run) DRY_RUN=1 ;;
             --no-enable) ENABLE_UNITS=0 ;;
             --with-tls) WITH_TLS=1 ;;
+            --apply) SYNC_APPLY=1 ;;
+            --no-fetch) SYNC_FETCH=0 ;;
+            --verify-tag) SYNC_VERIFY=1 ;;
             --project-dir)
                 (($# >= 2)) || usage
                 PROJECT_DIR=$2
                 shift
                 ;;
-            *) usage ;;
+            -*) usage ;;
+            *)
+                [[ $command == sync && -z $SYNC_VERSION ]] || usage
+                SYNC_VERSION=$1
+                ;;
         esac
         shift
     done
@@ -603,6 +712,7 @@ main() {
         secrets) cmd_secrets ;;
         check-env) cmd_check_env ;;
         status) cmd_status ;;
+        sync) cmd_sync ;;
         *) usage ;;
     esac
 }
