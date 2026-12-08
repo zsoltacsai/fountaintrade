@@ -15,6 +15,7 @@ PREVIOUS_ARGUMENT=""
 APP_REF=""
 WEB_REF=""
 TOOLS_REF=""
+HOST_PATHS=(compose.prod.yaml ops)
 ERRORS=()
 
 usage() {
@@ -280,6 +281,25 @@ migration_entries() {
     done
 }
 
+host_file_entries() {
+    local previous=$1 status path change listing
+
+    [[ -n $previous ]] || return 0
+
+    listing=$(git_ diff --name-status --no-renames "$previous" "$FT_RELEASE_REF" -- "${HOST_PATHS[@]}") || return 1
+
+    while IFS=$'\t' read -r status path; do
+        case $status in
+            A) change=added ;;
+            M) change=modified ;;
+            D) change=removed ;;
+            *) continue ;;
+        esac
+
+        jq -cn --arg path "$path" --arg change "$change" '{path: $path, change: $change}'
+    done <<<"$listing"
+}
+
 module_entries() {
     local previous=$1 directory current before changed directories
 
@@ -305,7 +325,7 @@ module_entries() {
 }
 
 command_meta() {
-    local version=$1 previous json build date revision modules migrations
+    local version=$1 previous json build date revision modules migrations host_files
 
     previous=$(previous_tag "$version")
     json=$(release_json) || return 1
@@ -313,6 +333,7 @@ command_meta() {
     revision=$(git_ rev-parse "$FT_RELEASE_REF^{commit}") || return 1
     modules=$(module_entries "$previous") || return 1
     migrations=$(migration_entries "$previous") || return 1
+    host_files=$(host_file_entries "$previous") || return 1
 
     if [[ -z $modules ]]; then
         printf 'ft-release: no modules found at %s\n' "$FT_RELEASE_REF" >&2
@@ -328,6 +349,7 @@ command_meta() {
         --arg app "$APP_REF" --arg web "$WEB_REF" --arg tools "$TOOLS_REF" \
         --slurpfile modules <(printf '%s\n' "$modules") \
         --slurpfile migrations <(printf '%s\n' "$migrations") \
+        --slurpfile host_files <(printf '%s\n' "$host_files") \
         '{
             schema: 1,
             version: $version,
@@ -347,6 +369,10 @@ command_meta() {
             migrations: {
                 expand: [$migrations[] | select(.kind == "expand")],
                 contract: [$migrations[] | select(.kind == "contract")]
+            },
+            host_files: {
+                changed: $host_files,
+                requires_update: ($host_files | length > 0)
             }
         }') || return 1
 
@@ -394,6 +420,15 @@ command_notes() {
 
         printf '### %s %s\n\n%s\n\n' "$directory" "$module_version" "$section"
     done < <(jq -r '.modules[] | select(.changed) | [.directory, .version] | @tsv' <<<"$meta")
+
+    printf '## Gazdagép-fájlok\n\n'
+    if [[ $(jq -r '.host_files.requires_update' <<<"$meta") == true ]]; then
+        printf "**A gazdagép projektfájljait is frissíteni kell** a telepítés előtt (\`ft-bootstrap sync %s\`, majd \`--apply\`); az image-csere ezeket nem hozza:\n\n" "$version"
+        jq -r '.host_files.changed[] | "- `\(.path)` (\(.change))"' <<<"$meta"
+        printf '\n'
+    else
+        printf "Nincs változás a \`compose.prod.yaml\`-ban és az \`ops/\` alatt; az image-csere elég.\n\n"
+    fi
 
     printf '## Migrációk\n\n### Bővítő (expand)\n\n'
     if [[ $(jq '.migrations.expand | length' <<<"$meta") -eq 0 ]]; then
