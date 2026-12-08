@@ -66,8 +66,12 @@ final readonly class CustomerTenantData implements TenantDataEraser, TenantPerso
                     'address_line' => null,
                     'notes' => null,
                     'active' => false,
-                ])->saveQuietly();
-                $anonymized++;
+                ]);
+
+                if ($customer->isDirty()) {
+                    $customer->saveQuietly();
+                    $anonymized++;
+                }
             });
 
         return new ErasureOutcome('customers', anonymized: $anonymized);

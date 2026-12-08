@@ -54,13 +54,25 @@ final readonly class DatabaseTenantLifecycle implements TenantLifecycle
 
     public function requestExport(int $tenantId, int $userId): TenantLifecycleRequestData
     {
-        $existing = $this->active($tenantId, TenantLifecycleType::Export);
+        [$request, $created] = $this->database->transaction(function () use ($tenantId, $userId): array {
+            $this->lockTenant($tenantId);
+            $existing = $this->active($tenantId, TenantLifecycleType::Export);
 
-        if ($existing !== null) {
-            return $existing;
+            if ($existing !== null && ! $this->isStale($existing)) {
+                return [$existing, false];
+            }
+
+            if ($existing !== null) {
+                $this->failStale($existing);
+            }
+
+            return [$this->insert($tenantId, TenantLifecycleType::Export, TenantLifecycleStatus::Pending, $userId, null), true];
+        });
+
+        if (! $created) {
+            return $request;
         }
 
-        $request = $this->insert($tenantId, TenantLifecycleType::Export, TenantLifecycleStatus::Pending, $userId, null);
         $this->record('export.requested', $request, $userId);
 
         BuildTenantExport::dispatch($tenantId, $request->id)->afterCommit();
@@ -70,33 +82,51 @@ final readonly class DatabaseTenantLifecycle implements TenantLifecycle
 
     public function requestDeletion(int $tenantId, int $userId): TenantLifecycleRequestData
     {
-        $existing = $this->pendingDeletion($tenantId);
+        $scheduledFor = CarbonImmutable::now()->addDays($this->graceDays());
 
-        if ($existing !== null) {
-            return $existing;
+        [$request, $created] = $this->database->transaction(function () use ($tenantId, $userId, $scheduledFor): array {
+            $this->lockTenant($tenantId);
+            $existing = $this->pendingDeletion($tenantId);
+
+            if ($existing !== null) {
+                return [$existing, false];
+            }
+
+            return [$this->insert($tenantId, TenantLifecycleType::Deletion, TenantLifecycleStatus::Pending, $userId, $scheduledFor), true];
+        });
+
+        if (! $created) {
+            return $request;
         }
 
-        $scheduledFor = CarbonImmutable::now()->addDays($this->graceDays());
-        $request = $this->insert($tenantId, TenantLifecycleType::Deletion, TenantLifecycleStatus::Pending, $userId, $scheduledFor);
         $this->record('deletion.requested', $request, $userId, ['scheduled_for' => $scheduledFor->toIso8601String()]);
-        $this->notifyOwners($tenantId, 'deletion_scheduled', ['date' => $scheduledFor->toDateString()]);
+        $this->notifyOwners($tenantId, 'deletion_scheduled', [], $request->scheduledFor);
 
         return $request;
     }
 
     public function cancelDeletion(int $tenantId, int $userId): bool
     {
-        $pending = $this->pendingDeletion($tenantId);
+        $pending = $this->database->transaction(function () use ($tenantId): ?TenantLifecycleRequestData {
+            $this->lockTenant($tenantId);
+            $pending = $this->pendingDeletion($tenantId);
+
+            if ($pending === null) {
+                return null;
+            }
+
+            $this->table()->where('id', $pending->id)->update([
+                'status' => TenantLifecycleStatus::Cancelled->value,
+                'completed_at' => CarbonImmutable::now(),
+                'updated_at' => CarbonImmutable::now(),
+            ]);
+
+            return $pending;
+        });
 
         if ($pending === null) {
             return false;
         }
-
-        $this->table()->where('id', $pending->id)->update([
-            'status' => TenantLifecycleStatus::Cancelled->value,
-            'completed_at' => CarbonImmutable::now(),
-            'updated_at' => CarbonImmutable::now(),
-        ]);
 
         $this->record('deletion.cancelled', $pending, $userId);
         $this->notifyOwners($tenantId, 'deletion_cancelled', []);
@@ -212,7 +242,7 @@ final readonly class DatabaseTenantLifecycle implements TenantLifecycle
         $requester = $request->requestedBy === null ? null : User::query()->find($request->requestedBy);
 
         if ($requester instanceof User) {
-            $this->notifications->send($requester, new TenantLifecycleNotification('export_ready', ['days' => (string) $this->exportDays()]), $tenantId);
+            $this->notifications->send($requester, new TenantLifecycleNotification('export_ready', ['days' => (string) $this->exportDays()], $requester->preferredLocale()), $tenantId);
         }
     }
 
@@ -272,8 +302,15 @@ final readonly class DatabaseTenantLifecycle implements TenantLifecycle
         usort($erasers, static fn (TenantDataEraser $left, TenantDataEraser $right): int => $left->priority() <=> $right->priority());
 
         try {
-            $outcomes = $this->context->runAs($request->tenantId, fn (): array => $this->database->transaction(
-                static function () use ($erasers, $request): array {
+            $executed = $this->database->transaction(function () use ($erasers, $request): bool {
+                $this->lockTenant($request->tenantId);
+                $current = $this->table()->where('id', $request->id)->lockForUpdate()->first();
+
+                if (! $current instanceof stdClass || $current->status !== TenantLifecycleStatus::Pending->value) {
+                    return false;
+                }
+
+                $outcomes = $this->context->runAs($request->tenantId, static function () use ($erasers, $request): array {
                     $outcomes = [];
 
                     foreach ($erasers as $eraser) {
@@ -281,10 +318,8 @@ final readonly class DatabaseTenantLifecycle implements TenantLifecycle
                     }
 
                     return $outcomes;
-                },
-            ));
+                });
 
-            $this->database->transaction(function () use ($request, $outcomes): void {
                 Tenant::query()->whereKey($request->tenantId)->first()?->delete();
                 $now = CarbonImmutable::now();
                 $this->table()->where('id', $request->id)->update([
@@ -293,6 +328,8 @@ final readonly class DatabaseTenantLifecycle implements TenantLifecycle
                     'outcome' => json_encode(['erasure' => array_map(static fn (ErasureOutcome $outcome): array => $outcome->toArray(), $outcomes)], JSON_THROW_ON_ERROR),
                     'updated_at' => $now,
                 ]);
+
+                return true;
             });
         } catch (Throwable $error) {
             report($error);
@@ -301,9 +338,33 @@ final readonly class DatabaseTenantLifecycle implements TenantLifecycle
             return false;
         }
 
+        if (! $executed) {
+            return false;
+        }
+
         $this->record('deletion.executed', $request, null);
 
         return true;
+    }
+
+    private function lockTenant(int $tenantId): void
+    {
+        $this->database->table('tenants')->where('id', $tenantId)->lockForUpdate()->value('id');
+    }
+
+    private function isStale(TenantLifecycleRequestData $request): bool
+    {
+        return $request->requestedAt->addHours($this->staleHours())->isPast();
+    }
+
+    private function failStale(TenantLifecycleRequestData $request): void
+    {
+        $this->table()->where('id', $request->id)->update([
+            'status' => TenantLifecycleStatus::Failed->value,
+            'outcome' => json_encode(['error' => 'stale'], JSON_THROW_ON_ERROR),
+            'updated_at' => CarbonImmutable::now(),
+        ]);
+        $this->record('export.failed', $request, null, ['reason' => 'stale']);
     }
 
     /**
@@ -354,10 +415,10 @@ final readonly class DatabaseTenantLifecycle implements TenantLifecycle
     /**
      * @param  array<string, string>  $replace
      */
-    private function notifyOwners(int $tenantId, string $event, array $replace): void
+    private function notifyOwners(int $tenantId, string $event, array $replace, ?CarbonImmutable $date = null): void
     {
         foreach ($this->owners->of($tenantId) as $owner) {
-            $this->notifications->send($owner, new TenantLifecycleNotification($event, $replace), $tenantId);
+            $this->notifications->send($owner, new TenantLifecycleNotification($event, $replace, $owner->preferredLocale(), $date), $tenantId);
         }
     }
 
@@ -385,6 +446,11 @@ final readonly class DatabaseTenantLifecycle implements TenantLifecycle
     private function exportDays(): int
     {
         return max(1, (int) $this->config->get('core_retention.tenant_export_days', 7));
+    }
+
+    private function staleHours(): int
+    {
+        return max(1, (int) $this->config->get('core_retention.tenant_export_stale_hours', 2));
     }
 
     private function disk(): string

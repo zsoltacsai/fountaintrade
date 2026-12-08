@@ -31,7 +31,8 @@ final readonly class InvoicingTenantData implements TenantDataEraser
             $deleted += $this->database->table($table)->where('tenant_id', $tenantId)->delete();
         }
 
-        $retained = $this->database->table('invoicing_invoices')->where('tenant_id', $tenantId)->count();
+        $retained = $this->database->table('invoicing_invoices')->where('tenant_id', $tenantId)->count()
+            + $this->database->table('invoicing_api_requests')->where('tenant_id', $tenantId)->count();
 
         return new ErasureOutcome(
             'invoicing',
