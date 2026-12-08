@@ -2,7 +2,7 @@
 
 Állapot: 2026-12-12 (az S10 után; a záró lefedettségi tábla a 11. pontban van). A terv 7a. sora: „adatfeldolgozói szerződés sablon, sütikezelés, hozzájárulás-nyilvántartás, adatmegőrzési szabályok (EU, UK és USA-beli bérlőknek is)”; kész, ha az éles használat jogszerűen indulhat. A 21. pont szerint az Adatvédelmi alapok a Core és a Website rétegbe kerülnek, az országonkénti eltérések jelzése pedig az országmodulok helyett (amíg azok nincsenek) a Core-ba.
 
-**Tervezet-szabály.** Minden jogi szöveg és sablon (adatfeldolgozói szerződés, adatvédelmi tájékoztató, süti-tájékoztató, a bérlőknek szóló sablonok) sablon, jogászi jóváhagyásig „tervezet”: a felületen sáv jelzi (`config/legal.php` → `reviewed: false`), a letöltött fájlban vízjel-sor áll, és ez a doksi is így tartja nyilván (5. pont). Jogi tanácsnak nem tekinthető; a jóváhagyás a tulajdonos (jogász) feladata, a lista a [`legal-todo.md`](legal-todo.md)-ban él.
+**Tervezet-szabály.** Minden jogi szöveg és sablon (adatfeldolgozói szerződés, adatvédelmi tájékoztató, süti-tájékoztató, a bérlőknek szóló sablonok) sablon, jogászi jóváhagyásig „tervezet”: a felületen sáv jelzi (`config/legal.php` → `reviewed: false`), a letöltött fájlban vízjel-sor áll, és ez a doksi is így tartja nyilván (5. pont). Jogi tanácsnak nem tekinthető; a jóváhagyás a tulajdonos (jogász) feladata, a lista a [`legal-todo.md`](legal-todo.md)-ban él, az ügyvédnek továbbítható kérdéslista a [`legal-review-questions.md`](legal-review-questions.md)-ben.
 
 ## 1. A 7a. szakasz pontjai
 
