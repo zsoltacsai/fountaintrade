@@ -22,11 +22,11 @@ final readonly class StockLotAllocator
      * @param  list<StockLotQuantity>  $lots
      * @return list<StockLotQuantity>
      */
-    public function apply(StockMovement $movement, int $levelBefore, int $delta, StockMovementReason $reason, array $lots): array
+    public function apply(StockMovement $movement, int $levelBefore, int $delta, StockMovementReason $reason, array $lots, bool $allowNegative = false): array
     {
         return $delta > 0
             ? $this->receive($movement, $delta, $lots)
-            : $this->issue($movement, $levelBefore, -$delta, $reason, $lots);
+            : $this->issue($movement, $levelBefore, -$delta, $reason, $lots, $allowNegative);
     }
 
     /**
@@ -90,7 +90,7 @@ final readonly class StockLotAllocator
      * @param  list<StockLotQuantity>  $lots
      * @return list<StockLotQuantity>
      */
-    private function issue(StockMovement $movement, int $levelBefore, int $need, StockMovementReason $reason, array $lots): array
+    private function issue(StockMovement $movement, int $levelBefore, int $need, StockMovementReason $reason, array $lots, bool $allowNegative): array
     {
         $enforceExpiry = in_array($reason, [StockMovementReason::Issue, StockMovementReason::TransferOut], true);
         $today = new DateTimeImmutable('today');
@@ -155,7 +155,7 @@ final readonly class StockLotAllocator
             }
         }
 
-        if ($remaining > $levelBefore - $lotSum) {
+        if (! $allowNegative && $remaining > $levelBefore - $lotSum) {
             throw InsufficientStock::forLevel(
                 $movement->location_id,
                 $movement->product_id,

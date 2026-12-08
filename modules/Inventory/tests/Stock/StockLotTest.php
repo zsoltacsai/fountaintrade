@@ -245,6 +245,17 @@ final class StockLotTest extends TestCase
         $this->assertSame(0, DB::table('inventory_stock_movement_lots')->where('tenant_id', $this->tenantId)->count());
     }
 
+    public function test_an_offline_sale_may_take_the_level_below_zero_and_still_consumes_the_lots(): void
+    {
+        $this->receive('5', 'L-1', $this->day(20));
+
+        $movement = $this->ledger->record(new StockMovementInput($this->locationId, $this->productId, '-8', StockMovementReason::Issue, allowNegative: true));
+
+        $this->assertSame(['L-1' => '-5.000'], $this->byLot($movement->lots));
+        $this->assertSame('-3.000', $this->ledger->level($this->locationId, $this->productId)?->quantity);
+        $this->assertSame([], $this->lots->forProduct($this->locationId, $this->productId));
+    }
+
     private function receive(string $quantity, string $lot, ?string $expiresOn = null): StockMovementData
     {
         return $this->ledger->record(new StockMovementInput($this->locationId, $this->productId, $quantity, StockMovementReason::Receipt, lots: [new StockLotQuantity($lot, $expiresOn, $quantity)]));

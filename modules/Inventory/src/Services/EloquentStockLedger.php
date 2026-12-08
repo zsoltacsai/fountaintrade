@@ -112,7 +112,7 @@ final readonly class EloquentStockLedger implements StockLedger
             $before = Quantity::toMillis($level->quantity);
             $after = $before + $delta;
 
-            if ($after < 0) {
+            if ($after < 0 && ! $movement->allowNegative) {
                 throw InsufficientStock::forLevel(
                     locationId: $location->id,
                     productId: $movement->productId,
@@ -142,7 +142,7 @@ final readonly class EloquentStockLedger implements StockLedger
                 'actor_id' => $movement->actorId,
             ]);
 
-            $allocations = $this->lots->apply($entry, $before, $delta, $movement->reason, $movement->lots);
+            $allocations = $this->lots->apply($entry, $before, $delta, $movement->reason, $movement->lots, $movement->allowNegative);
             $occurredAt = ($entry->created_at ?? $recordedAt)->toImmutable();
             $minimum = StockThreshold::query()
                 ->where('location_id', $location->id)

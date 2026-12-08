@@ -40,6 +40,7 @@ ft-backup drill [--no-binlog] [--keep]         visszaállítási próba: latest 
 ft-backup discard <név>                        az ft-restore-<név> példány és a visszaállítási bucket törlése
 ft-backup keygen <identity-fájl>               age kulcspár; a nyilvános kulcsot írja ki
 ft-backup signing-keygen <kulcsfájl>           Ed25519 aláírókulcs a manifestekhez és <kulcsfájl>.pub
+ft-backup-report [--hours N] [--rto-seconds S] [--rpo-seconds S] [--full-max-hours H] [--drill-max-age-days D]  a backup.log összegzése Markdownban és ítélete (RTO, RPO, frissesség); csak olvas
 ```
 
 Kilépési kódok: 0 siker, 1 hiba, 2 használati hiba, 3 megtagadva (ellenőrzőösszeg, visszafejtés, biztonsági szabály), 4 zárolva. Két zár van: `backup.lock` (`full`, `binlog`, `prune`) és `restore.lock` (`restore`, `drill`, `discard`), így egy órákig tartó próba alatt is fut a binlog-szállítás.
@@ -106,7 +107,7 @@ Az `--until end` minden feltöltött binlogot lejátszik; az időpont UTC, máso
 0 4 1 * *   root /opt/fountaintrade/ops/backup/ft-backup drill
 ```
 
-A riasztás (nem 0 kilépési kód, `result` sor `failed`/`refused`) a 0.12 értesítésével együtt jön; még nincs bekötve.
+A hibát az `ft-monitor` jelzi (a `backup` és a `binlog` ellenőrzés a `backup.log` utolsó sikeres `result` sorát nézi, [`monitoring.md`](monitoring.md)); a `ft-backup-report` a naplót összegzi és a próba idejét az RTO-hoz, a binlog-feltöltések közti rést az RPO-hoz méri . Kapcsolók: `--hours` (24), `--rto-seconds` (1800), `--rpo-seconds` (360), `--full-max-hours` (a teljes mentés legfeljebb ennyi órás, 26), `--drill-max-age-days` (a próba legfeljebb ennyi napos; **alapból nincs ilyen feltétel**, a próba korát a riport nem ítéli meg). Az ablak előtti utolsó sikeres feltöltés az első rés horgonya; ha nincs ilyen, az első rés az ablak (vagy a napló) elejétől számít, konzervatívan. A nem értelmezhető időbélyegű sort a riport kihagyja; a `duration_ms` nélküli próba eredménye FAIL. A `-h`/`--help` kiírja a használatot (a valódi VPS-en nincs kipróbálva).
 
 ## 3. Beállítás a VPS-en
 
