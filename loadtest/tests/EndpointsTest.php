@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LoadTest\Tests;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use LoadTest\Data\Catalog;
 use PHPUnit\Framework\Attributes\Test;
@@ -116,6 +117,45 @@ final class EndpointsTest extends LoadTestCase
             $this->postJson('/loadtest/feeds/generate', [], $this->tenantHeader(2))->json('checksum'),
         );
         $this->postJson('/loadtest/feeds/generate', ['format' => 'yaml'], $this->tenantHeader(1))->assertUnprocessable();
+    }
+
+    #[Test]
+    public function a_second_concurrent_feed_of_the_same_tenant_is_refused_but_other_tenants_are_served(): void
+    {
+        $held = Cache::lock('heavy-requests:tenant:1:0', 60);
+        $this->assertTrue($held->get());
+
+        $this->postJson('/loadtest/feeds/generate', [], $this->tenantHeader(1))
+            ->assertStatus(429)
+            ->assertHeader('Retry-After');
+        $this->postJson('/loadtest/feeds/generate', [], $this->tenantHeader(2))->assertOk();
+
+        $held->release();
+
+        $this->postJson('/loadtest/feeds/generate', [], $this->tenantHeader(1))->assertOk();
+    }
+
+    #[Test]
+    public function the_monthly_top_products_are_ranked_by_revenue_and_carry_their_names(): void
+    {
+        $expected = DB::table('lt_sale_items')
+            ->join('lt_sales', fn ($join) => $join->on('lt_sales.id', '=', 'lt_sale_items.sale_id'))
+            ->where('lt_sales.tenant_id', 1)
+            ->where('lt_sales.created_at', '>=', '2026-11-01')
+            ->where('lt_sales.created_at', '<', '2026-12-01')
+            ->groupBy('lt_sale_items.product_id')
+            ->orderByRaw('SUM(lt_sale_items.line_total) DESC, lt_sale_items.product_id')
+            ->limit(10)
+            ->selectRaw('lt_sale_items.product_id, SUM(lt_sale_items.line_total) AS revenue')
+            ->get();
+
+        $top = collect($this->getJson('/loadtest/reports/monthly?month=2026-11', $this->tenantHeader(1))->assertOk()->json('top_products'));
+
+        $this->assertSame($expected->pluck('revenue')->map(fn ($value): int => (int) $value)->all(), $top->pluck('revenue')->map(fn ($value): int => (int) $value)->all());
+        $this->assertSame(
+            DB::table('lt_products')->where('tenant_id', 1)->whereIn('id', $top->pluck('product_id'))->orderBy('id')->pluck('name')->all(),
+            $top->sortBy('product_id')->pluck('name')->values()->all(),
+        );
     }
 
     #[Test]

@@ -50,4 +50,4 @@
 
 ## Kapcsolódó dokumentumok
 
-[`../deploy.md`](../deploy.md) (kék-zöld telepítő, ügynök, aláírt kérések), [`../release-process.md`](../release-process.md) (kiadás), [`../backup.md`](../backup.md), [`../monitoring.md`](../monitoring.md), [`../scaling.md`](../scaling.md), [`../load-test.md`](../load-test.md) (a 500 bérlős mérés), [`../pilot-install-checklist.md`](../pilot-install-checklist.md) (pilot: flagek, NAV, biztonság), [`../app-key-rotation.md`](../app-key-rotation.md).
+[`../deploy.md`](../deploy.md) (kék-zöld telepítő, ügynök, aláírt kérések), [`../release-process.md`](../release-process.md) (kiadás), [`../backup.md`](../backup.md), [`../monitoring.md`](../monitoring.md), [`../scaling.md`](../scaling.md), [`../load-test.md`](../load-test.md) (a 500 bérlős mérés; eredmény: [`load-test-result-2026-12-08.md`](load-test-result-2026-12-08.md)), [`../pilot-install-checklist.md`](../pilot-install-checklist.md) (pilot: flagek, NAV, biztonság), [`../app-key-rotation.md`](../app-key-rotation.md).
