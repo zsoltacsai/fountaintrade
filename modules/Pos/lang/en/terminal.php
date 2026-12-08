@@ -29,8 +29,14 @@ return [
         'running' => 'Syncing…',
     ],
     'failure' => [
-        'unauthorized' => 'This device was revoked or its token is no longer valid. Ask a manager for a new pairing code; unsent sales stay on this device.',
+        'unauthorized' => 'This device was revoked or its token is no longer valid. Ask a manager for a new pairing code and enter it below; unsent sales stay on this device and are sent after pairing again.',
         'disabled' => 'Offline selling is not enabled for this business.',
+        'throttled' => 'The server received too many requests; the terminal will retry shortly. You can keep selling meanwhile.',
+        'server' => 'The server could not process the request; the terminal will retry later. You can keep selling meanwhile.',
+    ],
+    'repair' => [
+        'label' => 'New pairing code',
+        'submit' => 'Pair again',
     ],
     'pair' => [
         'title' => 'Pair this terminal',

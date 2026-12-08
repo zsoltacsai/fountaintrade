@@ -8,6 +8,7 @@ import {
     CircleHelp,
     CloudOff,
     CreditCard,
+    Database,
     FileText,
     FileUp,
     FolderGit2,
@@ -48,6 +49,8 @@ import { index as productsIndex } from '@/routes/catalog/products';
 import { index as auditIndex } from '@/routes/core/audit';
 import { index as invitationsIndex } from '@/routes/core/invitations';
 import { index as membersIndex } from '@/routes/core/members';
+import { index as privacyRequestsIndex } from '@/routes/core/privacy-requests';
+import { index as tenantLifecycleIndex } from '@/routes/core/tenant-lifecycle';
 import { index as rolesIndex } from '@/routes/core/roles';
 import { show as tenantSettingsShow } from '@/routes/core/tenant-settings';
 import { index as customersIndex } from '@/routes/customers';
@@ -100,6 +103,12 @@ const mainNavItems = computed<NavItem[]>(() => [
     {
         title: 'inventory::inventory.stock.nav',
         href: stockIndex(),
+        icon: Boxes,
+        permission: 'inventory.stock.view',
+    },
+    {
+        title: 'inventory::inventory.lots.nav',
+        href: '/app/inventory/lots',
         icon: Boxes,
         permission: 'inventory.stock.view',
     },
@@ -229,6 +238,20 @@ const mainNavItems = computed<NavItem[]>(() => [
         icon: ScrollText,
         feature: 'core.audit-log',
         permission: 'core.audit.view',
+    },
+    {
+        title: 'core::privacy.requests.nav',
+        href: privacyRequestsIndex(),
+        icon: ShieldCheck,
+        feature: 'core.privacy-requests',
+        permission: 'core.privacy.manage',
+    },
+    {
+        title: 'core::privacy.lifecycle.nav',
+        href: tenantLifecycleIndex(),
+        icon: Database,
+        feature: 'core.tenant-lifecycle',
+        permission: 'core.privacy.manage',
     },
     {
         title: 'core::tenant-settings.nav',

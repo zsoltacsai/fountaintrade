@@ -229,3 +229,82 @@ agent() {
     [ "$(stat -c %a "$FT_STATE_DIR/requests/inbox")" = 770 ]
     [ "$(stat -c %a "$FT_STATE_DIR/status")" = 755 ]
 }
+
+fake_bootstrap() {
+    mkdir -p "$FT_PROJECT_DIR/ops/vps"
+    cat >"$FT_PROJECT_DIR/ops/vps/ft-bootstrap" <<'SCRIPT'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$BOOTSTRAP_LOG"
+printf 'ft-bootstrap says: %s\n' "${BOOTSTRAP_SAYS:-synced}"
+exit "${BOOTSTRAP_EXIT:-0}"
+SCRIPT
+    chmod +x "$FT_PROJECT_DIR/ops/vps/ft-bootstrap"
+    export BOOTSTRAP_LOG=$BATS_TEST_TMPDIR/bootstrap.log
+    : >"$BOOTSTRAP_LOG"
+}
+
+@test "a signed sync request applies the host files without restarting the agent and then restarts the agent loop" {
+    make_request_keys
+    installed_at 2.0.1
+    fake_bootstrap
+    write_request req-sync-00001 sync 2.0.2
+
+    run agent
+
+    [ "$status" -eq 0 ]
+    [ "$(request_status req-sync-00001 outcome)" = success ]
+    [ "$(request_status req-sync-00001 exit_code)" = 0 ]
+    [ "$(cat "$BOOTSTRAP_LOG")" = "sync 2.0.2 --apply --no-restart --project-dir $FT_PROJECT_DIR" ]
+    grep -q '"step":"agent".*"status":"restarting"' "$FT_STATE_DIR/deploy.log"
+}
+
+@test "a sync that fails is reported with the tail of its output and keeps the agent running" {
+    make_request_keys
+    installed_at 2.0.1
+    fake_bootstrap
+    export BOOTSTRAP_EXIT=1 BOOTSTRAP_SAYS="the host files have local changes"
+    write_request req-sync-00002 sync 2.0.2
+
+    run agent
+
+    [ "$(request_status req-sync-00002 outcome)" = failed ]
+    [ "$(request_status req-sync-00002 exit_code)" = 1 ]
+    [[ $(request_status req-sync-00002 reason) == *"local changes"* ]]
+    ! grep -q '"status":"restarting"' "$FT_STATE_DIR/deploy.log"
+}
+
+@test "a sync while a deployment holds the lock is answered busy" {
+    make_request_keys
+    installed_at 2.0.1
+    fake_bootstrap
+    export BOOTSTRAP_EXIT=4
+    write_request req-sync-00003 sync 2.0.2
+
+    run agent
+
+    [ "$(request_status req-sync-00003 outcome)" = busy ]
+    [ "$(request_status req-sync-00003 exit_code)" = 4 ]
+}
+
+@test "a sync request without ft-bootstrap on the host fails cleanly" {
+    make_request_keys
+    installed_at 2.0.1
+    write_request req-sync-00004 sync 2.0.2
+
+    run agent
+
+    [ "$(request_status req-sync-00004 outcome)" = failed ]
+    [[ $(request_status req-sync-00004 reason) == *"ft-bootstrap is not available"* ]]
+}
+
+@test "a sync request needs a semantic version, even when signed" {
+    make_request_keys
+    installed_at 2.0.1
+    fake_bootstrap
+    write_request req-sync-00005 sync ""
+
+    run agent
+
+    [ "$(request_status req-sync-00005 status)" = rejected ]
+    [ ! -s "$BOOTSTRAP_LOG" ]
+}

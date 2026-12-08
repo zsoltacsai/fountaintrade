@@ -41,6 +41,7 @@ Route::middleware(['auth', 'verified', 'platform', 'platform.2fa'])
         Route::get('updates', [UpdateController::class, 'index'])->name('updates.index');
         Route::post('updates/check', [UpdateController::class, 'check'])->middleware('throttle:6,1')->name('updates.check');
         Route::post('updates/install', [UpdateController::class, 'install'])->middleware('throttle:6,1')->name('updates.install');
+        Route::post('updates/sync', [UpdateController::class, 'syncHost'])->middleware('throttle:6,1')->name('updates.sync');
         Route::post('updates/rollback', [UpdateController::class, 'rollback'])->middleware('throttle:6,1')->name('updates.rollback');
     });
 

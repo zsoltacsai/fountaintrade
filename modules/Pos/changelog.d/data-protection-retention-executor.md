@@ -1,0 +1,1 @@
+- Adatvédelmi alapok: `Privacy\ExpiredSaleAnonymizer` (`ExpiredRecordAnonymizer`): a számviteli idő lejárta után az eladások vevő-hivatkozása, megjegyzése és a pénztáros azonosítója ürül; az összegek maradnak.

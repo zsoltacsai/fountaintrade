@@ -13,6 +13,13 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - Időzóna: a megjelenített időpontok (`completed_at_formatted`, `returned_at_formatted`, `closed_at_formatted`, a nyilvános nyugtán is) a Core `TenantTimezone` szerinti bérlői időzónában készülnek (hiányzó profil vagy érvénytelen érték: `Europe/Budapest`); a nyers `*_at` ISO érték és a tárolás UTC. **A napi zárás napi határa és a „mai nap” is a bérlői időzónában számol** (lásd „Napi zárás időzónája és átállás”); az eladás-/visszárú-lista `between` napi határa a hívó `CarbonImmutable` időzónáját követi (a ReceiptData Budapest), a `SaleController` ÁFA-opciólistájának napja és a `Checkout` ÁFA-kulcsának napja (magyar bérlőnél Budapest) **nem változott**.
 - Súgó: `/app/pos/help` (`pos/Help`), en/hu.
 - Nincs feature flag: a Tulajdonos, a Vezető és a Pénztáros számára teljes szelet; a Könyvelő a napi zárásokat olvashatja (`pos.closings.view`).
+## Adatalanyi jogok (7a. S7)
+
+- `Privacy\SalePersonalDataSource` és `Privacy\SalePersonalDataEraser` (`customer` tárgy, `priority()` 50): az export a vevőhöz kötött eladásokat adja (azonosító, bizonylatszám, idő, fizetési mód, összeg, megjegyzés). Törléskor az eladás számviteli bizonylatként marad, a `customer_id` hivatkozás is, csak a szabad szövegű `note` ürül; az eredmény `retained` darabszám, jogalap `accounting_records`.
+
+- `Privacy\SaleTenantData` (S8; `TenantDataEraser`, `priority()` 50): a munkaterület törlésekor a bérlő eladásainak szabad szövegű megjegyzése ürül; az eladás és a bizonylat marad (`retained`, jogalap `accounting_records`).
+
+- `Privacy\ExpiredSaleAnonymizer` (`ExpiredRecordAnonymizer`, szabály `pos.sales`): a számviteli idő lejárta után az eladás (`completed_at`) vevő-hivatkozása, megjegyzése és a pénztáros azonosítója, a visszáru (`returned_at`) oka és készítője, a napi zárás (`closing_date`) megjegyzése és készítője ürül, az eladás- és visszáru-sorok leírása `[anonymized]` lesz; az összegek és a bizonylatok maradnak. A `pos_offline_conflicts` nincs érintve. Az `ft:retention:anonymize-expired` hívja.
 
 ## Elfogadási feltételek
 
@@ -76,6 +83,8 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - **Csilingelés:** a `playSaleSound` (WebAudio, nincs hangfájl, offline is szól) a beállítás szerint.
 - **Nincs a K4-ben:** szabad szövegű kézi tétel és vevőválasztás offline (a eszköznek nincs felhasználója, a jogosultság-ellenőrzés a K5/PIN-es pénztáros szelet), eszközkezelő és ütközéskezelő felület (K5), vevőkijelző (K6), kamera (K8). Felületi próba böngészőben nem történt (lásd a naplót).
 - **Tesztek:** PHP: `TerminalCatalogApiTest`, `TerminalShellTest`; JS (vitest, `npm run test:js`, CI `frontend` lépés): pénz- és kerekítés-, 12 órás zár-, QR- (a szerver QR-jével azonos mátrix), szinkron- és dokumentum-tesztek.
+
+- **QA-javítások (a K5 PR-ban):** (1) a visszavont vagy lejárt token (401) után a terminál nem veszíti el a sort: a fejléc alatt új párosítókód adható meg (`RepairForm`), ugyanazon eszköz újrapárosítása megtartja a függő eladásokat és a számlálókat, másik eszköz párosítása függő sor mellett továbbra is tiltott (`pairing.ts`); (2) a 12 órás zár a szerver `window_hours` értékét használja (hiányában 12 óra); (3) a `manifest.webmanifest` a service workerben hálózat-első (offline a gyorsítótárból); (4) az `invalid_return` okú ütközött visszárú nem foglalja le a helyi visszavehető mennyiséget (a Vezető elutasítása után a keret ezért nem marad lefoglalva), más okú ütközés a döntésig lefoglalja; (5) a vonalkód-keresés követi a szerver kanonizálását (szóköz, kötőjel, `.0` levágása, UPC-A és EAN-13 ugyanaz a kulcs, `barcode.ts`), a 30 napnál régebbi szinkronizált bizonylatok törlése után a lista frissül, a 429 és az 5xx hibához külön szöveg tartozik.
 
 ## Eszköz- és ütközéskezelő felület (K5, `pos.offline`)
 

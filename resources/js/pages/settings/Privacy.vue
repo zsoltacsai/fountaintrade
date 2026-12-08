@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { useConsent } from '@/composables/useConsent';
 import { useI18n } from '@/composables/useI18n';
 import { cookies } from '@/routes';
+import { exportMethod } from '@/routes/account-data';
 import { edit } from '@/routes/consent';
 
 type HistoryEntry = {
@@ -259,6 +260,19 @@ function allowedLabel(value: boolean | undefined): string {
                     </tbody>
                 </table>
             </div>
+        </section>
+
+        <section class="space-y-3" data-test="account-data-export">
+            <Heading
+                variant="small"
+                :title="t('settings.privacy.export.title')"
+                :description="t('settings.privacy.export.description')"
+            />
+            <Button as-child variant="outline">
+                <a :href="exportMethod.url()" data-test="account-data-download">
+                    {{ t('settings.privacy.export.button') }}
+                </a>
+            </Button>
         </section>
     </div>
 </template>

@@ -256,4 +256,27 @@ describe('returns', () => {
 
         expect(returnableMilli(original, [rejected]).get(2)).toBe(2000n);
     });
+
+    it('gives the quantity back when the server flagged the return as invalid', () => {
+        const flagged = {
+            ...partial(new Map([[2, '2']])),
+            status: 'conflict' as const,
+            result: {
+                status: 'conflict',
+                http: 202,
+                conflict_reason: 'invalid_return',
+            },
+        };
+        const waiting = {
+            ...flagged,
+            result: {
+                ...flagged.result,
+                conflict_reason: 'offline_window_exceeded',
+            },
+        };
+
+        expect(returnableMilli(original, [flagged]).get(2)).toBe(2000n);
+        expect(hasReturnable(original, [flagged])).toBe(true);
+        expect(returnableMilli(original, [waiting]).get(2)).toBe(0n);
+    });
 });

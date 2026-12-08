@@ -6,6 +6,7 @@ use FountainTrade\Catalog\Http\Controllers\ProductBarcodeController;
 use FountainTrade\Catalog\Http\Controllers\ProductBrandController;
 use FountainTrade\Catalog\Http\Controllers\ProductCategoryController;
 use FountainTrade\Catalog\Http\Controllers\ProductController;
+use FountainTrade\Catalog\Http\Controllers\ProductImageController;
 use FountainTrade\Catalog\Http\Controllers\ProductLabelController;
 use FountainTrade\Catalog\Http\Controllers\ProductPriceHistoryController;
 use FountainTrade\Catalog\Http\Controllers\ProductVariantController;
@@ -29,6 +30,17 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
             ->whereNumber('product')
             ->withTrashed()
             ->name('products.restore');
+        Route::post('products/{product}/image', [ProductImageController::class, 'store'])
+            ->whereNumber('product')
+            ->name('products.image.store');
+        Route::delete('products/{product}/image', [ProductImageController::class, 'destroy'])
+            ->whereNumber('product')
+            ->name('products.image.destroy');
+        Route::get('products/{product}/image/{size}', [ProductImageController::class, 'show'])
+            ->whereNumber('product')
+            ->where('size', 'thumb|medium|original')
+            ->withTrashed()
+            ->name('products.image.show');
         Route::get('labels', [ProductLabelController::class, 'index'])
             ->name('labels.index');
         Route::post('products/{product}/barcode', [ProductBarcodeController::class, 'store'])

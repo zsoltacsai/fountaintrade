@@ -29,8 +29,14 @@ return [
         'running' => 'Szinkronizálás…',
     ],
     'failure' => [
-        'unauthorized' => 'Ez az eszköz vissza lett vonva, vagy a tokenje már nem érvényes. Kérj új párosítókódot egy vezetőtől; a még el nem küldött eladások az eszközön maradnak.',
+        'unauthorized' => 'Ez az eszköz vissza lett vonva, vagy a tokenje már nem érvényes. Kérj új párosítókódot egy vezetőtől, és add meg alább; a még el nem küldött eladások az eszközön maradnak, és az új párosítás után elküldődnek.',
         'disabled' => 'Az offline eladás nincs engedélyezve ennél a vállalkozásnál.',
+        'throttled' => 'A szerver most túl sok kérést kapott, a terminál rövid idő múlva újra próbálkozik. Az eladás közben folytatható.',
+        'server' => 'A szerver most nem tudta feldolgozni a kérést, a terminál később újra próbálkozik. Az eladás közben folytatható.',
+    ],
+    'repair' => [
+        'label' => 'Új párosítókód',
+        'submit' => 'Újrapárosítás',
     ],
     'pair' => [
         'title' => 'Terminál párosítása',

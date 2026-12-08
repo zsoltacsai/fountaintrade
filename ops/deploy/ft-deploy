@@ -335,6 +335,11 @@ cmd_agent() {
 
         status_export false
 
+        if ((AGENT_RESTART == 1)); then
+            log_event agent restarting "" "the host files were updated; restarting to load them"
+            break
+        fi
+
         if ((once == 1 || AGENT_STOP == 1)); then
             break
         fi

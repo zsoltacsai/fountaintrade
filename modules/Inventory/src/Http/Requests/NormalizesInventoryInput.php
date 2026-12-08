@@ -20,6 +20,8 @@ trait NormalizesInventoryInput
             'product_sku' => $this->trimmed('product_sku'),
             'quantity' => $this->normalizedQuantity(),
             'note' => $this->trimmedOrNull('note'),
+            'lot_number' => $this->trimmedOrNull('lot_number'),
+            'expires_on' => $this->trimmedOrNull('expires_on'),
         ]);
     }
 
