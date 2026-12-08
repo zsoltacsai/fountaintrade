@@ -137,13 +137,18 @@ final class DataSubjectRightsTest extends TestCase
             'net_total' => 1000,
             'vat_total' => 270,
             'gross_total' => 1270,
+            'note' => 'Call Gizi on 06 30 123 4567',
             'received_at' => now(),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+        $accessId = $this->openRequest($owner, 'access', $supplier->id, 'supplier');
+        $export = $this->actingAs($owner)->get(route('core.privacy-requests.export', $accessId))->assertOk();
+        $this->assertStringContainsString('Call Gizi on 06 30 123 4567', (string) $export->getContent());
         $requestId = $this->openRequest($owner, 'erasure', $supplier->id, 'supplier');
 
         $this->actingAs($owner)->postJson(route('core.privacy-requests.erase', $requestId))->assertOk();
+        $this->assertNull(DB::table('purchasing_receipts')->where('supplier_id', $supplier->id)->value('note'));
 
         $supplier->refresh();
         $this->assertSame('[anonymized #'.$supplier->id.']', $supplier->name);
@@ -216,6 +221,57 @@ final class DataSubjectRightsTest extends TestCase
         $this->assertGreaterThan(0, $response->json('requests.0.days_left'));
         $this->assertSame('completed', $response->json('requests.1.status'));
         $this->assertStringNotContainsString('zita', strtolower((string) $response->getContent()));
+    }
+
+    public function test_opening_a_second_request_of_the_same_type_for_the_same_person_returns_the_open_one(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $customer = $this->customer('Zita Zöld', 'zita@example.test');
+        $payload = ['type' => 'access', 'subject_type' => 'customer', 'subject_id' => $customer->id, 'channel' => 'email'];
+
+        $first = $this->actingAs($owner)->postJson(route('core.privacy-requests.store'), $payload)->assertCreated()->json('request.id');
+        $second = $this->actingAs($owner)->postJson(route('core.privacy-requests.store'), [...$payload, 'channel' => 'phone'])->assertOk()->json('request.id');
+        $otherType = $this->actingAs($owner)->postJson(route('core.privacy-requests.store'), [...$payload, 'type' => 'erasure'])->assertCreated()->json('request.id');
+
+        $this->assertSame($first, $second);
+        $this->assertNotSame($first, $otherType);
+        $this->assertSame(2, DB::table('core_privacy_requests')->count());
+        $this->assertSame(2, DB::table('core_audit_logs')->where('action', 'privacy.request.opened')->count());
+
+        $this->actingAs($owner)->postJson(route('core.privacy-requests.complete', $first))->assertOk();
+        $again = $this->actingAs($owner)->postJson(route('core.privacy-requests.store'), $payload)->assertCreated()->json('request.id');
+
+        $this->assertNotSame($first, $again);
+    }
+
+    public function test_the_request_register_is_paginated(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+
+        foreach (range(1, 30) as $subjectId) {
+            DB::table('core_privacy_requests')->insert([
+                'tenant_id' => $this->tenant->id,
+                'type' => 'access',
+                'status' => 'open',
+                'subject_type' => 'customer',
+                'subject_id' => (string) $subjectId,
+                'regime' => 'eu',
+                'channel' => 'email',
+                'received_at' => now(),
+                'due_at' => now()->addDays(30),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $first = $this->actingAs($owner)->getJson(route('core.privacy-requests.index'))->assertOk();
+        $second = $this->actingAs($owner)->getJson(route('core.privacy-requests.index', ['page' => 2]))->assertOk();
+
+        $this->assertCount(25, $first->json('requests'));
+        $this->assertSame(['page' => 1, 'last_page' => 2, 'total' => 30], $first->json('pagination'));
+        $this->assertCount(5, $second->json('requests'));
+        $this->assertSame(2, $second->json('pagination.page'));
+        $this->assertEmpty(array_intersect(array_column($first->json('requests'), 'id'), array_column($second->json('requests'), 'id')));
     }
 
     private function openRequest(object $owner, string $type, int $subjectId, string $subjectType = 'customer'): int

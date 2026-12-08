@@ -16,7 +16,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - A flag a Purchasing modulban nincs: a `purchasing.view`/`.manage` jogosultság a kapu; az import az `import.suppliers` flag (alapból ki) mögött van, és csak az Üzlet csomagtól elérhető (`Entitlements::hasModule('purchasing')`).
 ## Adatalanyi jogok (7a. S7)
 
-- `Privacy\SupplierPersonalDataSource` és `Privacy\SupplierPersonalDataEraser` (`supplier` tárgy, `priority()` 100): az export a beszállító rekordját adja; a törlő anonimizálja (név `[anonymized #id]`, adószám, e-mail, telefon, cím, megjegyzés ürül, inaktív), a bevételezések (`supplier_id`, `supplier_name` pillanatkép) számviteli bizonylatként maradnak (`retained`, `accounting_records`). A felvételhez külön gomb a beszállítói oldalon még nincs; a Core `POST /app/privacy/requests` `subject_type=supplier` értékkel működik.
+- `Privacy\SupplierPersonalDataSource` és `Privacy\SupplierPersonalDataEraser` (`supplier` tárgy, `priority()` 100): az export a beszállító rekordját és a bevételezései megjegyzéseit adja; a törlő anonimizálja (név `[anonymized #id]`, adószám, e-mail, telefon, cím, megjegyzés ürül, inaktív; a bevételezések `note` mezője is ürül), a bevételezések (`supplier_id`, `supplier_name` pillanatkép) számviteli bizonylatként maradnak (`retained`, `accounting_records`). A felvételhez külön gomb a beszállítói oldalon még nincs; a Core `POST /app/privacy/requests` `subject_type=supplier` értékkel működik.
 
 
 ## Elfogadási feltételek

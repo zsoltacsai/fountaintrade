@@ -63,6 +63,12 @@ return [
         'description' => 'Access, rectification, erasure and portability requests about customers and suppliers, with their deadlines. The register stores identifiers and status only, never personal data.',
         'empty' => 'No request has been recorded yet. Open a new request from the Customers page.',
         'opened' => 'The request is recorded and its deadline has started.',
+        'already_open' => 'An open request of the same type already exists for this person; no second one was recorded.',
+        'pagination' => [
+            'page' => 'Page :page of :last',
+            'previous' => 'Previous',
+            'next' => 'Next',
+        ],
         'erased' => 'The personal data was erased or anonymised; the accounting records were kept.',
         'completed' => 'The request is closed.',
         'rejected' => 'The request was rejected.',

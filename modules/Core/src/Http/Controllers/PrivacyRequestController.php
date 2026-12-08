@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataExportRenderer;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSubject;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSubjectRights;
+use FountainTrade\Core\Contracts\Privacy\PrivacyRequestClosed;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRequestData;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRequests;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRequestType;
@@ -27,6 +28,8 @@ final readonly class PrivacyRequestController
 {
     use ChoosesResponseFormat;
 
+    public const int PER_PAGE = 25;
+
     public const array CHANNELS = ['email', 'phone', 'in_person', 'post', 'web'];
 
     public const array REJECTION_REASONS = ['identity_unverified', 'manifestly_unfounded', 'excessive', 'legal_retention', 'other'];
@@ -43,17 +46,20 @@ final readonly class PrivacyRequestController
         Gate::authorize('core.privacy.manage');
 
         $now = CarbonImmutable::now();
+        $page = $this->requests->paginateForTenant($this->tenantId(), max(1, $request->integer('page', 1)), self::PER_PAGE);
         $requests = array_map(
             fn (PrivacyRequestData $data): array => $this->serialize($data, $now),
-            $this->requests->forTenant($this->tenantId()),
+            $page['items'],
         );
+        $pagination = ['page' => $page['page'], 'last_page' => $page['last_page'], 'total' => $page['total']];
 
         if ($this->wantsJson($request)) {
-            return response()->json(['requests' => $requests]);
+            return response()->json(['requests' => $requests, 'pagination' => $pagination]);
         }
 
         return Inertia::render('core/PrivacyRequests', [
             'requests' => $requests,
+            'pagination' => $pagination,
             'types' => array_map(static fn (PrivacyRequestType $type): string => $type->value, PrivacyRequestType::cases()),
             'channels' => self::CHANNELS,
             'rejectionReasons' => self::REJECTION_REASONS,
@@ -77,20 +83,22 @@ final readonly class PrivacyRequestController
             abort(404);
         }
 
-        $created = $this->requests->open(
+        $type = PrivacyRequestType::from((string) $data['type']);
+        $existing = $this->requests->findOpen($this->tenantId(), $type, $subject->type, $subject->id);
+        $created = $existing ?? $this->requests->open(
             $this->tenantId(),
-            PrivacyRequestType::from((string) $data['type']),
+            $type,
             $subject->type,
             $subject->id,
             (string) $data['channel'],
-            $request->user()?->getAuthIdentifier() === null ? null : (int) $request->user()->getAuthIdentifier(),
+            $this->actorId($request),
         );
 
         if ($this->wantsJson($request)) {
-            return response()->json(['request' => $this->serialize($created, CarbonImmutable::now())], 201);
+            return response()->json(['request' => $this->serialize($created, CarbonImmutable::now())], $existing === null ? 201 : 200);
         }
 
-        $this->toast('success', __('core::privacy.requests.opened'));
+        $this->toast($existing === null ? 'success' : 'info', $existing === null ? __('core::privacy.requests.opened') : __('core::privacy.requests.already_open'));
 
         return to_route('core.privacy-requests.index');
     }
@@ -136,12 +144,12 @@ final readonly class PrivacyRequestController
         }
 
         $outcomes = $this->rights->erase($this->subject($found), $found->id);
-        $completed = $this->requests->complete(
+        $completed = $this->whileOpen(fn (): PrivacyRequestData => $this->requests->complete(
             $found->id,
             $this->tenantId(),
             $this->actorId($request),
             ['erasure' => array_map(static fn ($outcome): array => $outcome->toArray(), $outcomes)],
-        );
+        ));
 
         if ($this->wantsJson($request)) {
             return response()->json(['request' => $this->serialize($completed, CarbonImmutable::now())]);
@@ -162,7 +170,7 @@ final readonly class PrivacyRequestController
             abort(422);
         }
 
-        $completed = $this->requests->complete($found->id, $this->tenantId(), $this->actorId($request));
+        $completed = $this->whileOpen(fn (): PrivacyRequestData => $this->requests->complete($found->id, $this->tenantId(), $this->actorId($request)));
 
         if ($this->wantsJson($request)) {
             return response()->json(['request' => $this->serialize($completed, CarbonImmutable::now())]);
@@ -179,7 +187,7 @@ final readonly class PrivacyRequestController
 
         $data = $request->validate(['reason' => ['required', Rule::in(self::REJECTION_REASONS)]]);
         $found = $this->openRequest($privacyRequest);
-        $rejected = $this->requests->reject($found->id, $this->tenantId(), $this->actorId($request), (string) $data['reason']);
+        $rejected = $this->whileOpen(fn (): PrivacyRequestData => $this->requests->reject($found->id, $this->tenantId(), $this->actorId($request), (string) $data['reason']));
 
         if ($this->wantsJson($request)) {
             return response()->json(['request' => $this->serialize($rejected, CarbonImmutable::now())]);
@@ -195,7 +203,7 @@ final readonly class PrivacyRequestController
         Gate::authorize('core.privacy.manage');
 
         $found = $this->openRequest($privacyRequest);
-        $extended = $this->requests->extend($found->id, $this->tenantId(), $this->actorId($request));
+        $extended = $this->whileOpen(fn (): PrivacyRequestData => $this->requests->extend($found->id, $this->tenantId(), $this->actorId($request)));
 
         if ($this->wantsJson($request)) {
             return response()->json(['request' => $this->serialize($extended, CarbonImmutable::now())]);
@@ -204,6 +212,18 @@ final readonly class PrivacyRequestController
         $this->toast('success', __('core::privacy.requests.extended'));
 
         return to_route('core.privacy-requests.index');
+    }
+
+    /**
+     * @param  callable(): PrivacyRequestData  $action
+     */
+    private function whileOpen(callable $action): PrivacyRequestData
+    {
+        try {
+            return $action();
+        } catch (PrivacyRequestClosed) {
+            abort(409);
+        }
     }
 
     private function openRequest(int $id): PrivacyRequestData

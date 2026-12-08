@@ -17,7 +17,20 @@ interface PrivacyRequests
         ?int $requestedBy = null,
     ): PrivacyRequestData;
 
+    public function findOpen(
+        ?int $tenantId,
+        PrivacyRequestType $type,
+        string $subjectType,
+        int|string $subjectId,
+        bool $lock = false,
+    ): ?PrivacyRequestData;
+
     public function find(int $id, ?int $tenantId): ?PrivacyRequestData;
+
+    /**
+     * @return array{items: list<PrivacyRequestData>, total: int, page: int, last_page: int}
+     */
+    public function paginateForTenant(int $tenantId, int $page, int $perPage = 25): array;
 
     /**
      * @return list<PrivacyRequestData>

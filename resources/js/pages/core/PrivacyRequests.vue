@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { reactive } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +10,7 @@ import {
     erase,
     exportMethod,
     extend,
+    index,
     reject,
 } from '@/routes/core/privacy-requests';
 
@@ -33,6 +34,7 @@ type PrivacyRequest = {
 
 defineProps<{
     requests: PrivacyRequest[];
+    pagination: { page: number; last_page: number; total: number };
     types: string[];
     channels: string[];
     rejectionReasons: string[];
@@ -250,5 +252,48 @@ const eraseRequest = (request: PrivacyRequest): void => {
                 </div>
             </li>
         </ul>
+
+        <nav
+            v-if="pagination.last_page > 1"
+            class="flex items-center justify-between text-sm"
+            data-test="privacy-requests-pagination"
+        >
+            <Button
+                v-if="pagination.page > 1"
+                as-child
+                variant="outline"
+                size="sm"
+            >
+                <Link
+                    :href="index.url({ query: { page: pagination.page - 1 } })"
+                    preserve-scroll
+                >
+                    {{ t('core::privacy.requests.pagination.previous') }}
+                </Link>
+            </Button>
+            <span v-else />
+            <span class="text-muted-foreground">
+                {{
+                    t('core::privacy.requests.pagination.page', {
+                        page: pagination.page,
+                        last: pagination.last_page,
+                    })
+                }}
+            </span>
+            <Button
+                v-if="pagination.page < pagination.last_page"
+                as-child
+                variant="outline"
+                size="sm"
+            >
+                <Link
+                    :href="index.url({ query: { page: pagination.page + 1 } })"
+                    preserve-scroll
+                >
+                    {{ t('core::privacy.requests.pagination.next') }}
+                </Link>
+            </Button>
+            <span v-else />
+        </nav>
     </div>
 </template>

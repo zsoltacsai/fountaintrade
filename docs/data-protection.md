@@ -103,14 +103,16 @@ Az S7 a hozzáférés, a helyesbítés, a törlés és az adathordozhatóság gy
 | `customer` | Customers | a vevő rekordja | anonimizálás: név `[anonymized #id]`, e-mail, telefon, adószám, cím, megjegyzés ürül, a vevő inaktív; a rekord és az azonosító marad |
 | `customer` | Pos | a vevőhöz kötött eladások (azonosító, idő, összeg, megjegyzés) | az eladás marad (számviteli bizonylat), a szabad szövegű megjegyzés ürül; a `customer_id` hivatkozás marad |
 | `customer` | Invoicing | a számlák, amelyek vevő-pillanatképének adószáma egyezik a vevő adószámával | semmi nem törlődik: a számla a törvényi megőrzési ideig érintetlen (`retained`, jogalap: `accounting_records`) |
-| `supplier` | Purchasing | a beszállító rekordja | anonimizálás (mint a vevőnél); a bevételezések maradnak (`retained`) |
+| `supplier` | Purchasing | a beszállító rekordja | anonimizálás (mint a vevőnél), a bevételezések szabad szövegű megjegyzése is ürül (és az exportban szerepel); a bevételezések maradnak (`retained`) |
 | `user` | app | a fiók adatai, a tagságok, a hozzájárulási döntések (JSON) | a fiók törlése tulajdonos-ellenőrzéssel |
 
 A törlők sorrendje a `priority()` szerint: a vevő rekordját a Customers törlő utoljára anonimizálja, hogy az Invoicing a vevő adószámát még olvashassa. A törlés egy tranzakcióban fut; az eredmény (`anonymized`, `deleted`, `retained`, jogalap) a kérelem kimenetébe és egy `privacy.erased` audit bejegyzésbe kerül, érték nélkül.
 
+**Idempotens felvétel, lapozás, hibakezelés.** Ha ugyanarra a személyre (tárgy típusa és azonosítója) azonos típusú **nyitott** kérelem van, a felvétel azt adja vissza (HTTP 200, `PrivacyRequests::findOpen`, a nyilvántartás tranzakcióban, zárolva ellenőrzi), másodikat nem hoz létre; lezárás után új felvehető. A lista lapozott (25/oldal, `PrivacyRequests::paginateForTenant`, `?page=`). Lezárt kérelem lezárása, elutasítása vagy hosszabbítása `PrivacyRequestClosed`-et dob, amit a vezérlő 409-re fordít (nem 500).
+
 **Felület.** A Vevők oldalon soronként kérelmet lehet felvenni (típus és beérkezési csatorna); a `/app/privacy/requests` oldal (`core.privacy-requests` flag, `core.privacy.manage` jogosultság, alapból csak a Tulajdonos) a nyitott kérelmeket határidővel mutatja, a hozzáférési és hordozhatósági kérelemhez JSON vagy CSV letöltést ad, a törlési kérelemhez anonimizálást, és a kérelmet le lehet zárni, elutasítani (okkal) vagy egyszer meghosszabbítani. Az export a hozzáférési naplóba kerül (`privacy.access.exported`, cél: `data_subject_request`). A CSV exportban a képlet-kezdő karakterek (`=`, `+`, `-`, `@`) idézőjellel kezdődnek (táblázatkezelő-injekció ellen).
 
-**Saját fiók** (`/app/settings/privacy`): „Adataim letöltése” (JSON: fiók, tagságok, hozzájárulások; titkos adat nélkül) és a fiók törlése. A törlés **elutasított**, ha a felhasználó valamelyik munkaterület egyetlen tulajdonosa (előbb másik tulajdonos kell, vagy a munkaterület törlése, ami az S8 feladata); egyébként a törlés bejegyződik a nyilvántartásba, és lefut.
+**Saját fiók** (`/app/settings/privacy`): „Adataim letöltése” (JSON: fiók, tagságok, hozzájárulások; titkos adat nélkül) és a fiók törlése. A törlés **elutasított**, ha a felhasználó valamelyik munkaterület egyetlen **aktív** tulajdonosa, a felfüggesztett tagság is számít (előbb másik tulajdonos kell, vagy a munkaterület törlése, ami az S8 feladata); egyébként a törlés bejegyződik a nyilvántartásba, és lefut.
 
 **Korlátok és nyitott pontok.**
 - Az Invoicing-egyezés a vevő adószámán alapul (pontos egyezés); adószám nélküli vevőhöz nem talál számlát, mert a számla nem hivatkozik a vevő rekordjára. A számlák vevő-pillanatképe törvényi okból nem módosítható.

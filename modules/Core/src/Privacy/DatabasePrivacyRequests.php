@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRegimes;
+use FountainTrade\Core\Contracts\Privacy\PrivacyRequestClosed;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRequestData;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRequests;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRequestStatus;
@@ -35,30 +36,57 @@ final readonly class DatabasePrivacyRequests implements PrivacyRequests
         string $channel,
         ?int $requestedBy = null,
     ): PrivacyRequestData {
-        $regime = $tenantId === null
-            ? $this->regimes->forCountry('HU')
-            : $this->regimes->forTenant($tenantId);
-        $now = CarbonImmutable::now();
+        return $this->database->transaction(function () use ($tenantId, $type, $subjectType, $subjectId, $channel, $requestedBy): PrivacyRequestData {
+            $existing = $this->findOpen($tenantId, $type, $subjectType, $subjectId, lock: true);
 
-        $id = $this->table()->insertGetId([
-            'tenant_id' => $tenantId,
-            'type' => $type->value,
-            'status' => PrivacyRequestStatus::Open->value,
-            'subject_type' => $subjectType,
-            'subject_id' => (string) $subjectId,
-            'regime' => $regime->key->value,
-            'channel' => $channel,
-            'requested_by' => $requestedBy,
-            'received_at' => $now,
-            'due_at' => $now->addDays($regime->requestDeadlineDays),
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
+            if ($existing !== null) {
+                return $existing;
+            }
 
-        $request = $this->mustFind($id, $tenantId);
-        $this->record('opened', $request, $requestedBy);
+            $regime = $tenantId === null
+                ? $this->regimes->forCountry('HU')
+                : $this->regimes->forTenant($tenantId);
+            $now = CarbonImmutable::now();
 
-        return $request;
+            $id = $this->table()->insertGetId([
+                'tenant_id' => $tenantId,
+                'type' => $type->value,
+                'status' => PrivacyRequestStatus::Open->value,
+                'subject_type' => $subjectType,
+                'subject_id' => (string) $subjectId,
+                'regime' => $regime->key->value,
+                'channel' => $channel,
+                'requested_by' => $requestedBy,
+                'received_at' => $now,
+                'due_at' => $now->addDays($regime->requestDeadlineDays),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            $request = $this->mustFind($id, $tenantId);
+            $this->record('opened', $request, $requestedBy);
+
+            return $request;
+        });
+    }
+
+    public function findOpen(
+        ?int $tenantId,
+        PrivacyRequestType $type,
+        string $subjectType,
+        int|string $subjectId,
+        bool $lock = false,
+    ): ?PrivacyRequestData {
+        $query = $this->scoped($tenantId)
+            ->where('type', $type->value)
+            ->where('status', PrivacyRequestStatus::Open->value)
+            ->where('subject_type', $subjectType)
+            ->where('subject_id', (string) $subjectId)
+            ->orderBy('id');
+
+        $row = ($lock ? $query->lockForUpdate() : $query)->first();
+
+        return $row instanceof stdClass ? $this->hydrate($row) : null;
     }
 
     public function find(int $id, ?int $tenantId): ?PrivacyRequestData
@@ -79,6 +107,25 @@ final readonly class DatabasePrivacyRequests implements PrivacyRequests
             ->all();
 
         return array_values($requests);
+    }
+
+    public function paginateForTenant(int $tenantId, int $page, int $perPage = 25): array
+    {
+        $perPage = max(1, min(100, $perPage));
+        $total = $this->scoped($tenantId)->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min($page, $lastPage));
+
+        $items = $this->scoped($tenantId)
+            ->orderByRaw('status = ? desc', [PrivacyRequestStatus::Open->value])
+            ->orderBy('due_at')
+            ->orderBy('id')
+            ->forPage($page, $perPage)
+            ->get()
+            ->map(fn (stdClass $row): PrivacyRequestData => $this->hydrate($row))
+            ->all();
+
+        return ['items' => array_values($items), 'total' => $total, 'page' => $page, 'last_page' => $lastPage];
     }
 
     public function complete(int $id, ?int $tenantId, ?int $handledBy, array $outcome = []): PrivacyRequestData
@@ -148,7 +195,7 @@ final readonly class DatabasePrivacyRequests implements PrivacyRequests
         $request = $this->mustFind($id, $tenantId);
 
         if ($request->status->isClosed()) {
-            throw new LogicException('The privacy request is already closed.');
+            throw PrivacyRequestClosed::forRequest($id);
         }
 
         return $request;
