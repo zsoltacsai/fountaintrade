@@ -134,7 +134,7 @@ final class ProductBarcodeAndPricingTest extends TestCase
 
         $this->actingAs($this->manager)->deleteJson(route('catalog.products.destroy', ['product' => $id]))->assertOk();
 
-        $this->assertSame(0, DB::table('catalog_product_barcodes')->count());
+        $this->assertSame(1, DB::table('catalog_product_barcodes')->count());
     }
 
     public function test_the_net_price_derives_the_gross_price_and_the_other_way_round(): void

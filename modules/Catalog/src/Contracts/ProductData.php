@@ -31,6 +31,7 @@ final readonly class ProductData
         public ?int $vatRateBasisPoints = null,
         public ?VatTreatment $vatTreatment = null,
         public ?int $brandId = null,
+        public bool $archived = false,
     ) {}
 
     /**

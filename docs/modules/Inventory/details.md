@@ -33,6 +33,11 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - A termékneveket az új oldalak a `ProductCatalog::findMany` szerződésen oldják fel; a készletlista is ezt használja (nincs N+1).
 - Nem készült: lot/szavatossági idő/sorozatszám (FEFO), előrejelzés a készletnapokon túl, a készletlista keresése és lapozása, „úton lévő” átvezetés, a bérlő-purge törlési sorrendje.
 
+## Archivált termék és bérlő-purge (A1)
+
+- Az archivált (soft delete) termék (`ProductData::archived`) készlete megmarad és olvasható; a `StockLedger::record` rajta **csak csökkentő** mozgást enged (a maradék leírható), növelőt (bevételezés, pozitív korrekció, átvezetés bejövő oldala) `ProductNotInCatalog`-gal utasít el, amely a HTTP rétegben 422.
+- **Bérlő-purge:** `Services\InventoryDataPurger` (`Core\Contracts\Tenancy\TenantDataPurger`, címke `core.tenancy.data-purgers`) a mozgásokat, készletszinteket, küszöbértékeket, átvezetés- és leltársorokat, majd az átvezetéseket, leltárakat és végül a telephelyeket törli (a `RESTRICT` kompozit FK-k miatt ebben a sorrendben); a Core `TenantDataPurge` az Inventoryt a Catalog előtt futtatja. A számviteli megőrzési szabály (`inventory.movements`) a purge **előtt** érvényes: a purge-ot a bérlő-életciklus (Core S8) csak a megőrzési idő letelte után hívhatja.
+
 ## Import: visszavonás (I5)
 
 - A `StockImportTarget::revert()` (I5): a bevételezést **ellenmozgással** (`Adjustment`, jegyzet és `importRunId`) állítja vissza, a készlet nem mehet negatívba (`insufficient_stock`), inaktív telephelyen `location_inactive`. A `StockReferenceGuard` jelzi, hogy a terméknek van készletszintje vagy mozgása (a Catalog termék törlése ilyenkor kimarad). Részletek: Import `details.md`.
@@ -83,7 +88,6 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 ## Nyitott feladatok
 
-- **Bérlő törlése/purge:** a `tenants` törlése kaszkádol a telephelyekre, de az `inventory_stock_levels` / `inventory_stock_movements` `RESTRICT` FK-ja megakadályozza a telephely kaszkád törlését, ha még van készlet vagy mozgás. A Core-ban ma nincs bérlő-purge parancs (a bérlő soft delete), ezért ez még nem él; ha purge készül, annak előbb a készlet- és mozgássorokat kell törölnie (vagy a két FK-t cascade-re kell váltani, tudatos adatvesztéssel). Ezt a Core/Architekt purge szeletében kell rendezni.
 - Induló készlet import, JutaSoft „Raktárkészlet lista” profil (I4, az orchestrátor jelzése 2026-12-06): a fájlban nincs raktár-oszlop, a telephelyet a feltöltéskor kell megadni (futásszintű paraméter), a termék a `Kód` (cikkszám) vagy a `Vonalkód` alapján oldódik fel, a mennyiség a `Készlet` oszlop. A mostani célpont ezt nem zárja ki: a `location` oszlop opcionális (egyetlen aktív telephelynél az automatikus választás), a futásszintű telephely-paraméter a motor opció-szerződésének bővítése (dinamikus értéklista) után adható hozzá, a vonalkód a Catalog vonalkód-szeletével.
 - Induló készlet import: vonalkód szerinti termékfeloldás a Catalog vonalkód-szelete után; beszerzési egységár mező, ha a készletmodell vagy a Catalog tárolni kezdi; a hibás induló import javítása ma csak a `reconcile` opcióval megy (nincs visszavonás, I5).
 - Lot, szavatossági idő és sorozatszám (FEFO), „úton lévő” átvezetés, az előrejelzés a készletnapokon túl (a terv 3. pontja).

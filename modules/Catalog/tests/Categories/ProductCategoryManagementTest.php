@@ -117,7 +117,7 @@ final class ProductCategoryManagementTest extends TestCase
         $this->assertSame(2, ProductCategory::withoutTenantScope()->where('name', 'Coffee')->count());
     }
 
-    public function test_a_category_can_be_deleted_and_its_products_become_uncategorized(): void
+    public function test_a_category_can_be_archived_and_its_products_keep_the_reference(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $category = $this->createCategory($tenantId);
@@ -129,10 +129,11 @@ final class ProductCategoryManagementTest extends TestCase
             ->assertRedirect(route('catalog.categories.index'));
 
         $this->assertNull(ProductCategory::query()->find($category->id));
-        $this->assertNull($product->refresh()->category_id);
+        $this->assertNotNull(ProductCategory::query()->onlyTrashed()->find($category->id));
+        $this->assertSame($category->id, $product->refresh()->category_id);
 
         $this->assertDatabaseHas('core_audit_logs', [
-            'action' => 'catalog.category.deleted',
+            'action' => 'catalog.category.archived',
             'subject_id' => $category->id,
         ]);
     }
@@ -149,5 +150,26 @@ final class ProductCategoryManagementTest extends TestCase
         $this->actingAs($cashier)
             ->postJson(route('catalog.categories.store'), ['name' => 'Coffee'])
             ->assertForbidden();
+    }
+
+    public function test_an_archived_category_is_not_assignable_but_stays_on_the_products_that_use_it(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $category = $this->createCategory($tenantId);
+        $product = $this->createProduct($tenantId, ['sku' => 'CAT-1', 'category_id' => $category->id]);
+        $fresh = $this->createProduct($tenantId, ['sku' => 'CAT-2']);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager)->deleteJson(route('catalog.categories.destroy', ['category' => $category->id]))->assertOk();
+
+        $this->actingAs($manager)->putJson(route('catalog.products.update', ['product' => $fresh->id]), ['sku' => 'CAT-2', 'name' => 'Other', 'type' => ProductType::FinishedGood->value, 'category_id' => $category->id])
+            ->assertUnprocessable()->assertJsonValidationErrors('category_id');
+        $this->actingAs($manager)->putJson(route('catalog.products.update', ['product' => $product->id]), ['sku' => 'CAT-1', 'name' => 'Renamed', 'type' => ProductType::FinishedGood->value, 'category_id' => $category->id])
+            ->assertOk()->assertJsonPath('product.category_archived', true);
+        $this->actingAs($manager)->getJson(route('catalog.categories.index'))->assertJsonCount(0, 'categories');
+        $this->actingAs($manager)->getJson(route('catalog.categories.index', ['archived' => 1]))->assertJsonCount(1, 'categories');
+
+        $this->actingAs($manager)->postJson(route('catalog.categories.restore', ['category' => $category->id]))->assertOk();
+        $this->actingAs($manager)->getJson(route('catalog.categories.index'))->assertJsonCount(1, 'categories');
+        $this->assertDatabaseHas('core_audit_logs', ['action' => 'catalog.category.restored', 'subject_id' => $category->id]);
     }
 }

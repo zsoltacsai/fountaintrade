@@ -61,9 +61,7 @@ final class ProductDeletionEventTest extends TestCase
             $emissionOrder[] = 'variant:'.$event->variantId;
         });
 
-        $this->actingAs($manager)
-            ->delete(route('catalog.products.destroy', ['product' => $product->id]))
-            ->assertRedirect(route('catalog.products.index'));
+        app(ProductDeletion::class)->delete($product, $manager->id);
 
         $this->assertSame([$product->id], $deletedProductIds);
         $this->assertSame([$first->id, $second->id], $deletedVariantIds);
