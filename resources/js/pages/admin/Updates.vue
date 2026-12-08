@@ -16,6 +16,7 @@ type Release = {
     reason: string | null;
     modules_changed: string[];
     migrations: { expand: number; contract: number };
+    host_files?: { changed: string[]; requires_update: boolean } | null;
 };
 
 type HistoryEntry = {
@@ -42,7 +43,11 @@ type Pending = {
     action: string;
     version: string | null;
     requested_at: string;
-    result: { status: string; reason: string | null } | null;
+    result: {
+        status: string;
+        outcome?: string | null;
+        reason: string | null;
+    } | null;
 } | null;
 
 const props = defineProps<{
@@ -70,6 +75,7 @@ const updateError = computed(() => {
 });
 const selected = ref<string | null>(null);
 const rollingBack = ref(false);
+const syncing = ref(false);
 
 const canAct = computed(
     () => props.configured && props.agent.online && !props.busy,
@@ -86,6 +92,7 @@ const statusKeys: Record<string, string> = {
     executed: 'admin.updates.status.executed',
     rejected: 'admin.updates.status.rejected',
     expired: 'admin.updates.status.expired',
+    busy: 'admin.updates.status.busy',
 };
 
 function statusLabel(status: string): string {
@@ -98,6 +105,15 @@ function openInstall(version: string): void {
     form.reset();
     form.clearErrors();
     rollingBack.value = false;
+    syncing.value = false;
+    selected.value = version;
+}
+
+function openSync(version: string): void {
+    form.reset();
+    form.clearErrors();
+    rollingBack.value = false;
+    syncing.value = true;
     selected.value = version;
 }
 
@@ -105,12 +121,14 @@ function openRollback(): void {
     form.reset();
     form.clearErrors();
     selected.value = null;
+    syncing.value = false;
     rollingBack.value = true;
 }
 
 function close(): void {
     selected.value = null;
     rollingBack.value = false;
+    syncing.value = false;
     form.reset();
 }
 
@@ -135,7 +153,10 @@ function submit(): void {
     }
 
     form.version = selected.value ?? '';
-    form.transform((data) => data).post('/admin/updates/install', options);
+    form.transform((data) => data).post(
+        syncing.value ? '/admin/updates/sync' : '/admin/updates/install',
+        options,
+    );
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -220,7 +241,9 @@ onBeforeUnmount(stopPolling);
                 {{
                     t('admin.updates.pending_done', {
                         id: pending.id,
-                        status: statusLabel(pending.result.status),
+                        status: statusLabel(
+                            pending.result.outcome ?? pending.result.status,
+                        ),
                     })
                 }}
                 <span
@@ -393,6 +416,24 @@ onBeforeUnmount(stopPolling);
                             {{ release.modules_changed.join(', ') }}
                         </p>
                         <p
+                            v-if="release.host_files?.changed?.length"
+                            class="text-xs text-muted-foreground"
+                        >
+                            {{
+                                t('admin.updates.host_files_changed', {
+                                    files: release.host_files.changed.join(
+                                        ', ',
+                                    ),
+                                })
+                            }}
+                            <span
+                                v-if="release.host_files.requires_update"
+                                class="text-amber-700"
+                            >
+                                {{ t('admin.updates.host_files_required') }}
+                            </span>
+                        </p>
+                        <p
                             v-if="release.maintenance_reason"
                             class="text-xs text-muted-foreground"
                         >
@@ -414,14 +455,25 @@ onBeforeUnmount(stopPolling);
                             {{ t('admin.updates.notes') }}
                         </a>
                     </div>
-                    <button
-                        type="button"
-                        class="h-9 rounded-lg border px-3 text-sm hover:bg-muted disabled:opacity-50"
-                        :disabled="!canAct || !release.installable"
-                        @click="openInstall(release.version)"
-                    >
-                        {{ t('admin.updates.install') }}
-                    </button>
+                    <div class="flex flex-wrap gap-2">
+                        <button
+                            v-if="release.host_files?.changed?.length"
+                            type="button"
+                            class="h-9 rounded-lg border px-3 text-sm hover:bg-muted disabled:opacity-50"
+                            :disabled="!canAct"
+                            @click="openSync(release.version)"
+                        >
+                            {{ t('admin.updates.sync_host_files') }}
+                        </button>
+                        <button
+                            type="button"
+                            class="h-9 rounded-lg border px-3 text-sm hover:bg-muted disabled:opacity-50"
+                            :disabled="!canAct || !release.installable"
+                            @click="openInstall(release.version)"
+                        >
+                            {{ t('admin.updates.install') }}
+                        </button>
+                    </div>
                 </li>
             </ul>
         </section>
@@ -436,9 +488,12 @@ onBeforeUnmount(stopPolling);
                 {{
                     rollingBack
                         ? t('admin.updates.confirm_rollback')
-                        : t('admin.updates.confirm_install', {
-                              version: selected ?? '',
-                          })
+                        : t(
+                              syncing
+                                  ? 'admin.updates.confirm_sync'
+                                  : 'admin.updates.confirm_install',
+                              { version: selected ?? '' },
+                          )
                 }}
             </h2>
             <form class="mt-3 grid max-w-sm gap-3" @submit.prevent="submit">
@@ -466,7 +521,9 @@ onBeforeUnmount(stopPolling);
                         {{
                             rollingBack
                                 ? t('admin.updates.rollback')
-                                : t('admin.updates.install')
+                                : syncing
+                                  ? t('admin.updates.sync_host_files')
+                                  : t('admin.updates.install')
                         }}
                     </button>
                     <button

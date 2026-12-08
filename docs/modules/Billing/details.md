@@ -55,6 +55,7 @@ A **B1–B5** szelet (a terv 14. pontja) megvan: kézi (comped) előfizetés, á
 - `SubscriptionData` (új: `trialEndsAt`, `graceEndsAt`, `readOnlySince`), `SubscriptionStatus` (`trialing`, `active`, `past_due`, `suspended`, `canceled`), `BillingMode` (`comped`, `trial`, `paid`).
 - `PublicPriceCatalog` (`currencyFor`, `plans`, `addons`, `quote`), `BillingCycle`, `CatalogPlan`, `CatalogAddon`, `PriceQuote`, `PriceLine`, `PriceNotAvailable` (B2).
 - `CouponRedemption` (`check`, `redeem`) és `CouponRejected` (egységes kivétel, B3).
+- `Lifecycle\BillingDataPurger` (`TenantDataPurger`, modul `billing`, adatvédelmi szelet): a munkaterület végleges eltávolításakor (`ft:tenants:finalize`) törli a bérlő értesítési naplóját, előfizetés-eseményeit, kupon-beváltásait, próba-igénylés ujjlenyomatait és előfizetéseit; ezek `restrictOnDelete` külső kulcsok, enélkül a `tenants` sor nem lenne törölhető. Csak a számviteli megőrzési idő után hívható (`docs/data-protection.md` 9. pont).
 
 ## Kiadott események
 

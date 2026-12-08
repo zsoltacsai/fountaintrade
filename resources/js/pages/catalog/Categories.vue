@@ -8,6 +8,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import {
+    destroy as destroyRoute,
+    index as indexRoute,
+    restore as restoreRoute,
+    store as storeRoute,
+    update as updateRoute,
+} from '@/routes/catalog/categories';
+import { index as indexProducts } from '@/routes/catalog/products';
 
 type CategoryItem = {
     id: number;
@@ -28,7 +36,7 @@ const createForm = useForm({ name: '' });
 const editForm = useForm({ name: '' });
 
 const submitCreate = (): void => {
-    createForm.post('/app/catalog/categories', {
+    createForm.post(storeRoute.url(), {
         preserveScroll: true,
         onSuccess: () => createForm.reset(),
     });
@@ -50,7 +58,7 @@ const submitEdit = (): void => {
         return;
     }
 
-    editForm.put(`/app/catalog/categories/${editingId.value}`, {
+    editForm.put(updateRoute.url(editingId.value), {
         preserveScroll: true,
         onSuccess: () => {
             editingId.value = null;
@@ -69,17 +77,13 @@ const removeCategory = (category: CategoryItem): void => {
         return;
     }
 
-    router.delete(`/app/catalog/categories/${category.id}`, {
+    router.delete(destroyRoute.url(category.id), {
         preserveScroll: true,
     });
 };
 
 const restoreCategory = (item: CategoryItem): void => {
-    router.post(
-        `/app/catalog/categories/${item.id}/restore`,
-        {},
-        { preserveScroll: true },
-    );
+    router.post(restoreRoute.url(item.id), {}, { preserveScroll: true });
 };
 </script>
 
@@ -148,8 +152,8 @@ const restoreCategory = (item: CategoryItem): void => {
             <Link
                 :href="
                     archived
-                        ? '/app/catalog/categories'
-                        : '/app/catalog/categories?archived=1'
+                        ? indexRoute.url()
+                        : indexRoute.url({ query: { archived: 1 } })
                 "
                 class="text-sm text-primary underline"
             >
@@ -255,7 +259,7 @@ const restoreCategory = (item: CategoryItem): void => {
         </div>
 
         <Link
-            href="/app/catalog/products"
+            :href="indexProducts.url()"
             class="text-sm text-primary underline"
         >
             {{ t('catalog::products.nav') }}

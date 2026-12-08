@@ -144,7 +144,7 @@ final class ProductManagementTest extends TestCase
         $this->assertSame('Renamed product', $product->refresh()->name);
     }
 
-    public function test_a_manager_deletes_a_product(): void
+    public function test_a_manager_archives_a_product(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $product = $this->createProduct($tenantId);

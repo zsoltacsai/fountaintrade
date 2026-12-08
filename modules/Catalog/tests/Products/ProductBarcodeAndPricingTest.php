@@ -128,7 +128,7 @@ final class ProductBarcodeAndPricingTest extends TestCase
             ->assertJsonPath('product.secondary_barcodes', []);
     }
 
-    public function test_deleting_a_product_removes_its_barcodes(): void
+    public function test_archiving_a_product_keeps_its_barcodes(): void
     {
         $id = $this->store(['barcode' => '5998000000012'])->assertCreated()->json('product.id');
 

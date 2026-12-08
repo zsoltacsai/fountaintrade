@@ -27,21 +27,26 @@ A nyilvántartás minden személyes adatot tartalmazó adatkörhöz megmondja, m
 | `core.consent_logs` | 730 nap | jogi kötelezettség (elszámoltathatóság) | törlés | `ft:consent:prune` |
 | `core.notifications` | olvasott 90 nap (az olvasástól számítva) | jogos érdek | törlés | `ft:notifications:prune` (új) |
 | `core.notifications_unread` | olvasatlan 365 nap (a létrehozástól számítva) | jogos érdek | törlés | `ft:notifications:prune` (ugyanaz a parancs) |
+| `core.tenant_exports` | 7 nap (a letöltési ablak) | jogos érdek | törlés | `ft:tenant-exports:prune` (S8) |
 | `core.invitations` | lejárat vagy elfogadás után 30 nap | jogos érdek | törlés | `ft:invitations:prune` (új) |
-| `core.users`, `core.tenants` | amíg a fiók fennáll | szerződés | törlés / anonimizálás | kérelemre (S7, S8) |
+| `core.users`, `core.tenants` | amíg a fiók fennáll | szerződés | törlés / anonimizálás | kérelemre (S7), a bérlő törlésekor 30 nap haladék után (S8, `ft:tenants:purge`) |
 | `core.sessions`, `core.password_resets` | keretrendszer | szerződés | törlés | `framework` |
 | `core.failed_jobs` | 14 nap | jogos érdek | törlés | `queue:prune-failed` (ütemezve) |
 | `import.files` | 7 nap (a főkönyv 90) | szerződés | törlés | `ft:import:prune` |
 | `customers.customers` | amíg a bérlő fennáll | jogos érdek | anonimizálás | kérelemre (S7); a számlán a pillanatkép marad |
-| `invoicing.invoices` | számviteli idő | jogi kötelezettség | törlés a határidő után | nincs automatikus törlés |
+| `invoicing.invoices` | számviteli idő | jogi kötelezettség | törlés a határidő után | a személyes pillanatkép anonimizálása a határidő után: `ft:retention:anonymize-expired`; a számla maga a munkaterülettel együtt: `ft:tenants:finalize` |
 | `invoicing.api_calls` | 180 nap | jogos érdek | törlés | `ft:private-api:prune-calls` |
-| `pos.sales`, `cash.records`, `purchasing.receipts`, `inventory.movements`, `receipt_data.submissions`, `billing.subscriptions` | számviteli idő | jogi kötelezettség | törlés a határidő után | nincs automatikus törlés |
+| `pos.sales`, `purchasing.receipts` | számviteli idő | jogi kötelezettség | törlés a határidő után | a személyes hivatkozások és a sorok leírásának anonimizálása a határidő után: `ft:retention:anonymize-expired`; a rekord a munkaterülettel együtt: `ft:tenants:finalize` |
+| `cash.records`, `inventory.movements`, `receipt_data.submissions`, `billing.subscriptions` | számviteli idő | jogi kötelezettség | törlés a határidő után | nincs rekord-szintű anonimizálás (nyitott); a munkaterülettel együtt: `ft:tenants:finalize` |
 | `purchasing.suppliers` | amíg a bérlő fennáll | jogos érdek | anonimizálás | kérelemre (S7) |
-| `billing.trial_claims` | 24 hónap | jogos érdek | törlés | **nincs takarítás (rés)** |
+| `billing.trial_claims` | 24 hónap | jogos érdek | törlés | `ft:billing:lifecycle:run` (`TrialClaims::prune`) |
 
 ## Nyitott pontok
 
-- **Billing:** a `billing.claim_retention_months` beállítás létezik, de nincs, ami a lejárt próba-igényléseket (`billing_trial_claims`) törölné. A jelentés ezt `gap`-ként listázza; a takarítás a Billing modul feladata (szerződés-igény a Billing `AGENTS.md`-be nem került, a jelentés és ez a lista jelzi).
-- **Lejárt export:** a bérlői export (S8) és a hozzáférési kérelem exportja (S7) még nincs; a saját lejárati szabályukat és takarításukat az adott szelet adja hozzá a `RetentionRuleSource` címkén át.
+- **Billing:** a lejárt próba-igényléseket (`billing_trial_claims`, `billing.claim_retention_months`, 24 hónap) a `ft:billing:lifecycle:run` törli (`TrialClaims::prune`); a futtató csak akkor ütemezett, ha a Billing életciklus-flagjei közül legalább egy aktív (`BillingServiceProvider`), ezért flag nélkül a takarítás sem fut. A jelentés a szabályt `enforced`-ként listázza.
+- **Nem ellenőrzött számviteli idő:** az `ft:retention:anonymize-expired` és az `ft:tenants:finalize` csak ellenőrzött jogrendű (jelenleg HU) munkaterületre fut; a többit kihagyja és naplózza (`core_retention.allow_unverified_accounting_retention` felülírja, `docs/data-protection.md` 9. pont). A Pos eladás-, visszáru- és zárás-sorai, valamint a bevételezés sorai a leírásuk és a személyes hivatkozásaik tekintetében anonimizálódnak; nincs anonimizálás: Cash, Inventory, ReceiptData, Billing rekordjai, a számlasorok szabad szövege és a `pos_offline_conflicts`.
+- **Lejárt export:** a bérlői export fájlja `core_retention.tenant_export_days` (7) napig érhető el, a lejártat az `ft:tenant-exports:prune` törli (`core.tenant_exports`, S8). A hozzáférési kérelem exportja (S7) nem tárolódik: a letöltés válaszában készül.
+- **Bérlő törlése:** a törlési kérelem `core_retention.tenant_delete_grace_days` (30) napos haladékidő után fut le (`ft:tenants:purge`, S8); a számviteli sorok a törvényi ideig megmaradnak, a bérlő sora puha törléssel; a fizikai törlés a megőrzési idő után az `ft:tenants:finalize` (naponta), a rekordok személyes pillanatképének anonimizálása addig is az `ft:retention:anonymize-expired` (naponta) feladata (`docs/data-protection.md` 8. és 9. pont).
+- **Érintetti kérelmek határideje:** az `ft:privacy:remind-deadlines` (naponta) a nyitott kérelmek határideje előtt `core_retention.request_reminder_days` (7) nappal és lejárat után egyszer értesíti a munkaterület tulajdonosait (9. pont).
 - **Értesítések indexe:** az `ft:notifications:prune` két feltétele (`read_at < határ`, illetve `read_at IS NULL AND created_at < határ`) bérlő-szűrő nélkül fut, ezért a meglévő `(tenant_id, read_at)` index nem használható. Nagy `core_notifications` táblánál (több százezer sor) bővítő migrációval, online DDL-lel (`OnlineSchema`) kell egy `(read_at)` és egy `(read_at, created_at)` index; ez a szeletben szándékosan nincs megcsinálva (a takarítás darabolt, így index nélkül is helyes, csak lassabb). A policy (`core.notifications`, `core.notifications_unread`) és a parancs ugyanazt a két konfigurációs kulcsot használja (`notification_read_days`, `notification_unread_days`), az érték 0 az adott ablakot kikapcsolja.
 - **Jogi jóváhagyás:** a jogalapok, az időtartamok (különösen a nem magyar számviteli idők, az olvasatlan értesítés, a hibás sorfeladat és a hozzájárulási napló ideje) jogászi és könyvelői jóváhagyásra várnak.

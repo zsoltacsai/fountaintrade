@@ -41,6 +41,22 @@ return [
         'title' => 'Stock',
         'description' => 'Stock levels and movements at the selected location.',
         'location' => 'Location',
+        'filters' => [
+            'search' => 'Search',
+            'search_placeholder' => 'Name, SKU or barcode',
+            'category' => 'Category',
+            'status' => 'Stock',
+            'all' => 'All',
+            'in_stock' => 'In stock',
+            'low' => 'Low stock',
+            'zero' => 'Out of stock',
+            'apply' => 'Filter',
+        ],
+        'pagination' => [
+            'summary' => 'Page :page of :pages (:total products)',
+            'previous' => 'Previous',
+            'next' => 'Next',
+        ],
         'levels' => [
             'title' => 'Stock levels',
         ],
@@ -71,6 +87,9 @@ return [
             'quantity_help' => 'Receipts and issues take a positive quantity; corrections take a signed value. A comma or a dot works as the decimal separator.',
             'note' => 'Note',
             'note_placeholder' => 'Optional reference or explanation',
+            'lot_number' => 'Lot number',
+            'lot_number_help' => 'Optional. A receipt adds to the lot; an issue takes from it. Without a lot number, issues take the earliest-expiring lots first (FEFO).',
+            'expires_on' => 'Expiry date',
             'submit' => 'Record movement',
         ],
         'errors' => [
@@ -78,7 +97,37 @@ return [
             'inactive_location' => 'Stock cannot be recorded at an inactive location.',
             'rejected' => 'The movement was rejected: the quantity is invalid or the stock would become negative.',
             'out_of_range' => 'The movement was rejected: the stock would exceed the supported range.',
+            'lot_rejected' => 'The lot was rejected: the lot number or expiry date is invalid, the lot does not hold enough stock, or it is expired.',
         ],
+    ],
+    'lots' => [
+        'nav' => 'Lots and expiry',
+        'title' => 'Lots and expiry',
+        'description' => 'Lots with a stock quantity at the selected location, earliest expiry first. Issues take stock in this order (FEFO); expired lots are never issued.',
+        'empty' => 'There are no lots matching the filter.',
+        'expiring_notice' => ':count lot(s) expire within 30 days or have expired.',
+        'expiring_link' => 'Review the lots',
+        'summary' => [
+            'expired' => 'Expired lots',
+            'expiring' => 'Expiring within :days days',
+        ],
+        'filters' => [
+            'status' => 'Show',
+            'expiring' => 'Expiring or expired',
+            'expired' => 'Expired only',
+            'all' => 'All lots',
+            'days' => 'Days ahead',
+            'apply' => 'Filter',
+        ],
+        'table' => [
+            'product' => 'Product',
+            'lot_number' => 'Lot',
+            'expires_on' => 'Expires on',
+            'days_left' => 'Days left',
+            'quantity' => 'Quantity',
+        ],
+        'expired' => 'Expired',
+        'no_expiry' => 'No expiry date',
     ],
     'low_stock' => [
         'nav' => 'Low stock',
@@ -129,6 +178,7 @@ return [
         'errors' => [
             'invalid' => 'The transfer is invalid: use two different locations and each product only once, with a positive quantity.',
             'insufficient' => 'The transfer was rejected: the source location does not have enough stock or the quantity is invalid.',
+            'lot' => 'The transfer was rejected: the destination already holds a lot with the same number and a different expiry date, or a lot is expired.',
         ],
     ],
     'stock_takes' => [

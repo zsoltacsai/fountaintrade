@@ -1,0 +1,1 @@
+- Adatvédelmi alapok S8: `Privacy\SupplierTenantData` (bérlői export és a munkaterület törlésekor az összes beszállító anonimizálása, a bevételezések maradnak); a szolgáltató címkézi a Core szerződésekhez.

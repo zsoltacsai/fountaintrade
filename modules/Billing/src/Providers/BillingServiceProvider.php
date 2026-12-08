@@ -14,6 +14,7 @@ use FountainTrade\Billing\Coupons\CouponRedeemer;
 use FountainTrade\Billing\Events\BillingAuditEvent;
 use FountainTrade\Billing\Events\SubscriptionLifecycleEvent;
 use FountainTrade\Billing\Lifecycle\BannerData;
+use FountainTrade\Billing\Lifecycle\BillingDataPurger;
 use FountainTrade\Billing\Listeners\RecordBillingAudit;
 use FountainTrade\Billing\Listeners\SendLifecycleNotice;
 use FountainTrade\Billing\Listeners\StartTrialOnTenantCreated;
@@ -22,6 +23,7 @@ use FountainTrade\Billing\Subscriptions\EloquentSubscriptionSummary;
 use FountainTrade\Billing\Subscriptions\SubscriptionManager;
 use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
+use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use FountainTrade\Core\Events\TenantCreated;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
@@ -43,6 +45,8 @@ final class BillingServiceProvider extends ServiceProvider
         $this->app->scoped(SubscriptionSummary::class, EloquentSubscriptionSummary::class);
         $this->app->scoped(PublicPriceCatalog::class, EloquentPublicPriceCatalog::class);
         $this->app->scoped(CouponRedemption::class, CouponRedeemer::class);
+        $this->app->singleton(BillingDataPurger::class);
+        $this->app->tag([BillingDataPurger::class], TenantDataPurger::TAG);
 
         $this->registerDeployStep($this->app->make(ConfigRepository::class), SeedPriceList::NAME);
     }

@@ -13,6 +13,13 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - Időzóna: a megjelenített időpontok (`completed_at_formatted`, `returned_at_formatted`, `closed_at_formatted`, a nyilvános nyugtán is) a Core `TenantTimezone` szerinti bérlői időzónában készülnek (hiányzó profil vagy érvénytelen érték: `Europe/Budapest`); a nyers `*_at` ISO érték és a tárolás UTC. **A napi zárás napi határa és a „mai nap” is a bérlői időzónában számol** (lásd „Napi zárás időzónája és átállás”); az eladás-/visszárú-lista `between` napi határa a hívó `CarbonImmutable` időzónáját követi (a ReceiptData Budapest), a `SaleController` ÁFA-opciólistájának napja és a `Checkout` ÁFA-kulcsának napja (magyar bérlőnél Budapest) **nem változott**.
 - Súgó: `/app/pos/help` (`pos/Help`), en/hu.
 - Nincs feature flag: a Tulajdonos, a Vezető és a Pénztáros számára teljes szelet; a Könyvelő a napi zárásokat olvashatja (`pos.closings.view`).
+## Adatalanyi jogok (7a. S7)
+
+- `Privacy\SalePersonalDataSource` és `Privacy\SalePersonalDataEraser` (`customer` tárgy, `priority()` 50): az export a vevőhöz kötött eladásokat adja (azonosító, bizonylatszám, idő, fizetési mód, összeg, megjegyzés). Törléskor az eladás számviteli bizonylatként marad, a `customer_id` hivatkozás is, csak a szabad szövegű `note` ürül; az eredmény `retained` darabszám, jogalap `accounting_records`.
+
+- `Privacy\SaleTenantData` (S8; `TenantDataEraser`, `priority()` 50): a munkaterület törlésekor a bérlő eladásainak szabad szövegű megjegyzése ürül; az eladás és a bizonylat marad (`retained`, jogalap `accounting_records`).
+
+- `Privacy\ExpiredSaleAnonymizer` (`ExpiredRecordAnonymizer`, szabály `pos.sales`): a számviteli idő lejárta után az eladás (`completed_at`) vevő-hivatkozása, megjegyzése és a pénztáros azonosítója, a visszáru (`returned_at`) oka és készítője, a napi zárás (`closing_date`) megjegyzése és készítője ürül, az eladás- és visszáru-sorok leírása `[anonymized]` lesz; az összegek és a bizonylatok maradnak. A `pos_offline_conflicts` nincs érintve. Az `ft:retention:anonymize-expired` hívja.
 
 ## Elfogadási feltételek
 

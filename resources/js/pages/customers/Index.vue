@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useFeatures } from '@/composables/useFeatures';
 import { useI18n } from '@/composables/useI18n';
+import { usePermissions } from '@/composables/usePermissions';
+import { store as storePrivacyRequest } from '@/routes/core/privacy-requests';
 import {
     destroy as destroyCustomer,
     index as customersIndex,
@@ -52,6 +55,44 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const { can } = usePermissions();
+const { isActive } = useFeatures();
+
+const canHandlePrivacy = computed(
+    () => isActive('core.privacy-requests') && can('core.privacy.manage'),
+);
+
+const privacyRequestTypes = [
+    'access',
+    'rectification',
+    'erasure',
+    'portability',
+    'objection',
+] as const;
+
+const privacyRequestChannels = [
+    'email',
+    'phone',
+    'in_person',
+    'post',
+    'web',
+] as const;
+
+const privacyRequestType = reactive<Record<number, string>>({});
+const privacyRequestChannel = reactive<Record<number, string>>({});
+
+const openPrivacyRequest = (customer: CustomerItem): void => {
+    router.post(
+        storePrivacyRequest.url(),
+        {
+            type: privacyRequestType[customer.id] ?? 'access',
+            subject_type: 'customer',
+            subject_id: customer.id,
+            channel: privacyRequestChannel[customer.id] ?? 'email',
+        },
+        { preserveScroll: true },
+    );
+};
 
 const searchTerm = ref(props.search);
 const editingId = ref<number | null>(null);
@@ -661,6 +702,61 @@ const removeCustomer = (customer: CustomerItem): void => {
                                     @click="removeCustomer(customer)"
                                 >
                                     {{ t('customers::customers.form.delete') }}
+                                </Button>
+                            </div>
+                            <div
+                                v-if="canHandlePrivacy"
+                                class="mt-2 flex flex-wrap justify-end gap-2"
+                                :data-test="`privacy-request-${customer.id}`"
+                            >
+                                <select
+                                    v-model="privacyRequestType[customer.id]"
+                                    class="h-8 rounded-md border border-input bg-background px-2 text-sm"
+                                    :aria-label="
+                                        t('core::privacy.requests.open.label')
+                                    "
+                                >
+                                    <option
+                                        v-for="type in privacyRequestTypes"
+                                        :key="type"
+                                        :value="type"
+                                    >
+                                        {{
+                                            t(
+                                                `core::privacy.requests.types.${type}`,
+                                            )
+                                        }}
+                                    </option>
+                                </select>
+                                <select
+                                    v-model="privacyRequestChannel[customer.id]"
+                                    class="h-8 rounded-md border border-input bg-background px-2 text-sm"
+                                    :aria-label="
+                                        t('core::privacy.requests.open.channel')
+                                    "
+                                >
+                                    <option
+                                        v-for="channel in privacyRequestChannels"
+                                        :key="channel"
+                                        :value="channel"
+                                    >
+                                        {{
+                                            t(
+                                                `core::privacy.requests.channels.${channel}`,
+                                            )
+                                        }}
+                                    </option>
+                                </select>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    data-test="open-privacy-request"
+                                    @click="openPrivacyRequest(customer)"
+                                >
+                                    {{
+                                        t('core::privacy.requests.open.submit')
+                                    }}
                                 </Button>
                             </div>
                         </td>
