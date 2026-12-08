@@ -79,7 +79,7 @@ modules/<Modul>/      egy modul = egy Composer path-csomag (fountaintrade/module
 .ai/guidelines/       saját Boost-irányelvek (a generált Boost-blokkba kerülnek)
 docs/                 a terv, az átadási napló (handoff/, archív handoff-log.md), üzemeltetési leírások
 loadtest/             terheléses teszt (0.9): eldobható séma, generátor, mérő végpontok, k6 (docs/load-test.md)
-ops/                  ci-runner; deploy: ft-deploy kék-zöld telepítő (docs/deploy.md); release: ft-release és release.yml (docs/release-process.md); backup: ft-backup (docs/backup.md); monitor: ft-monitor (docs/monitoring.md); deploy-sim: e2e
+ops/                  ci-runner; deploy: ft-deploy kék-zöld telepítő (docs/deploy.md); release: ft-release és release.yml (docs/release-process.md); backup: ft-backup (docs/backup.md); monitor: ft-monitor (docs/monitoring.md); vps: ft-bootstrap, ft-tls (docs/operations/); deploy-sim: e2e
 scripts/              worktree-setup.sh, worktree-wait.sh, worktree-teardown.sh (és .ps1 hívók)
 docker/               php és nginx konfiguráció
 Dockerfile            többlépcsős: base, dev, vendor, assets, prod, web
