@@ -92,3 +92,22 @@ meminfo() {
     run "$SCRIPT" --frobnicate
     [ "$status" -eq 64 ]
 }
+
+@test "the written tier passes the vps-500.sh cpu check on a machine of that size and not on a smaller one" {
+    meminfo 8061952
+    export LT_NPROC=4
+    work=$BATS_TEST_TMPDIR/work
+    mkdir -p "$work"
+    cp "$BATS_TEST_DIRNAME/../vps-500.sh" "$work/"
+
+    run "$SCRIPT"
+    [ "$status" -eq 0 ]
+    mkdir -p "$work/tiers"
+    cp "$LT_TIERS_DIR/vps-local.env" "$work/tiers/"
+
+    run "$work/vps-500.sh" vps-local --dry-run
+    [ "$status" -eq 0 ]
+
+    LT_NPROC=2 run "$work/vps-500.sh" vps-local --dry-run
+    [ "$status" -eq 75 ]
+}
