@@ -17,7 +17,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 ## Modulterv (ez a szelet)
 
 - **Benne van:** vevőtörzs CRUD, keresés, vevőtípus, számlázási alapadatok (adószám, ország, irsz., város, cím), elérhetőségek, megjegyzés, aktív jelző; olvasási szerződés; események; audit; en/hu felület; jogosultsági mátrix; bérlő-elkülönítés.
-- **Nincs benne (későbbi szelet):** NAV adószám-lekérdezés és előtöltés, GDPR export és törlés, POS/Loyalty integráció és pontok, vevői értesítések, vevőimport (Import modul), cím országonkénti strukturált bontása (utcatípus/házszám), címjegyzék-duplikáció összevonása, soft delete és a hivatkozó modulok (eladás, számla) viselkedése.
+- **Nincs benne (későbbi szelet):** NAV adószám-lekérdezés és előtöltés, POS/Loyalty integráció és pontok, vevői értesítések, vevőimport (Import modul), cím országonkénti strukturált bontása (utcatípus/házszám), címjegyzék-duplikáció összevonása, soft delete és a hivatkozó modulok (eladás, számla) viselkedése.
 - **Feature flag:** nincs, mert a funkció a Tulajdonos/Vezető számára teljes, nem félkész (a Catalog 3.1 döntésével egyezően). Ha a tulajdonos fokozatos bevezetést kér, a `customers.master-data` flag és a Core globális flaglistáját ellenőrző teszt frissítése az Architekt ágán megy.
 
 ## Elfogadási feltételek
@@ -76,11 +76,16 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 |---|---|---|---|---|
 | vevők listázása (`customers.view`) | szabad | szabad | tilos | tilos |
 | vevő létrehozása/módosítása/törlése (`customers.manage`) | szabad | szabad | tilos | tilos |
+## Adatalanyi jogok (7a. S7)
+
+- `Privacy\CustomerPersonalDataSource` (`customer` tárgy; hozzáférés/hordozhatóság: a vevő rekordja) és `Privacy\CustomerPersonalDataEraser` (anonimizálás: név `[anonymized #id]`, e-mail, telefon, adószám, cím, megjegyzés ürül, a vevő inaktív, a rekord és az azonosító marad; `priority()` 100, utolsóként fut, hogy az Invoicing még olvashassa az adószámot). A Core `PersonalDataSource::TAG` és `PersonalDataEraser::TAG` címkéjén regisztrálnak. A helyesbítés a meglévő szerkesztő űrlap; a kérelmet a Core `/app/privacy/requests` oldala tartja nyilván, a kérelmet a vevők oldalán sorban lehet felvenni.
+
+- `Privacy\CustomerTenantData` (S8; `TenantPersonalDataSource` és `TenantDataEraser`, `priority()` 100): a munkaterület exportja a bérlő összes vevőjét tartalmazza; a munkaterület törlésekor minden vevő az S7 szabályai szerint anonimizálódik.
 
 ## Nyitott feladatok
 
 - NAV adószám-lekérdezés és vevő-előtöltés; a `tax_number` formátumának országonkénti validációja (`core_countries.tax_id_format`). A céges vevő adószáma ebben a szeletben nem kötelező; a kötelezővé tétel és a formátum a számlázási szelet döntése.
-- GDPR export és törlés, valamint annak eldöntése, hogy az audit napló vevőnevet tartalmazó sorai hogyan viszonyulnak a törlési kéréshez.
+- Az audit napló vevőnevet tartalmazó sorainak (`customers.customer.*`) viszonya a törlési kéréshez: az S7 nem írja át őket, a megőrzésüket az S6 szabályai kezelik.
 - POS/Loyalty integráció (vevő kiválasztása a kasszán, pontok, vásárlási előzmény), ehhez írási szerződés vagy esemény-alapú szinkron.
 - Vevői értesítések (e-mail/SMS sablonok, születésnap, visszahívás) a 8a. szakaszban.
 - Vevőimport: a CSV (I1) kész ([`Import`](../Import/details.md)); az XLS/XLSX az I2 szelet. A normalizált kulcs a `tax_number_key` (lásd Táblák); az e-mail-egyezés a kisbetűsített, vágott érték egyenlőségi keresése az `(tenant_id, email)` indexen (a tábla kisbetű-érzéketlen rendezése miatt a tárolt, vegyes kisbetűs értéket is megtalálja); ezt a viselkedést MariaDB-n a teszt még nem igazolja külön, külön `email_key` oszlop csak mérés után indokolt.

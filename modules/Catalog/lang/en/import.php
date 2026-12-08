@@ -39,6 +39,8 @@ return [
         'duplicate_barcode' => 'The barcode already belongs to another product.',
         'duplicate_barcode_in_file' => 'The same barcode appears earlier in the file on a different product.',
         'barcode_checksum' => 'The barcode check digit does not match; the barcode was imported as is.',
+        'category_restored' => 'The category is archived; applying the import restores it.',
+        'brand_restored' => 'The brand is archived; applying the import restores it.',
         'negative_price' => 'The price cannot be negative.',
         'invalid_price' => 'The price is not a valid amount.',
         'unknown_vat_rate' => 'The VAT rate or status is not known (use 27%, 18%, 5%, 0%, AAM or TAM).',

@@ -7,6 +7,11 @@ return [
     'notification_read_days' => 90,
     'notification_unread_days' => 365,
     'failed_jobs_days' => 14,
+    'tenant_delete_grace_days' => 30,
+    'tenant_export_days' => 7,
+    'tenant_export_stale_hours' => 2,
+    'request_reminder_days' => 7,
+    'allow_unverified_accounting_retention' => false,
 
     'rules' => [
         [
@@ -57,6 +62,16 @@ return [
             'action' => 'delete',
             'enforced_by' => 'ft:notifications:prune',
             'note' => 'Counted from the creation of the notification.',
+        ],
+        [
+            'id' => 'core.tenant_exports',
+            'module' => 'Core',
+            'data' => 'Workspace personal data export files',
+            'period' => ['kind' => 'days', 'config' => 'core_retention.tenant_export_days', 'default' => 7],
+            'basis' => 'legitimate_interest',
+            'action' => 'delete',
+            'enforced_by' => 'ft:tenant-exports:prune',
+            'note' => 'A download window; the owner can request a new export.',
         ],
         [
             'id' => 'core.invitations',
@@ -223,7 +238,8 @@ return [
             'period' => ['kind' => 'days', 'config' => 'billing.claim_retention_months', 'default' => 24, 'days_per_unit' => 30],
             'basis' => 'legitimate_interest',
             'action' => 'delete',
-            'note' => 'Abuse prevention; no cleanup command yet (Billing).',
+            'enforced_by' => 'ft:billing:lifecycle:run',
+            'note' => 'Abuse prevention; the Billing lifecycle run prunes the expired claims.',
         ],
     ],
 ];

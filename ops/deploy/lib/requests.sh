@@ -2,9 +2,10 @@
 
 readonly REQUEST_ID_PATTERN='^[A-Za-z0-9][A-Za-z0-9-]{7,63}$'
 readonly REQUEST_MAX_BYTES=4096
-readonly REQUEST_ACTIONS=(check deploy rollback)
+readonly REQUEST_ACTIONS=(check deploy rollback sync)
 
 REQUEST_REASON=""
+AGENT_RESTART=0
 
 requests_prepare() {
     mkdir -p "$REQUEST_INBOX" "$REQUEST_SEEN" "$REQUEST_PROCESSED" "$STATUS_DIR/requests"
@@ -82,6 +83,9 @@ request_fields_valid() {
         deploy)
             semver_valid "$version" || { REQUEST_REASON="deploy needs a semantic version"; return 1; }
             ;;
+        sync)
+            semver_valid "$version" || { REQUEST_REASON="sync needs a semantic version"; return 1; }
+            ;;
         rollback)
             [[ -z $version ]] || semver_valid "$version" || { REQUEST_REASON="rollback takes no version or a semantic version"; return 1; }
             ;;
@@ -142,6 +146,33 @@ request_last_result() {
     grep '"step":"result"' "$LOG_FILE" 2>/dev/null | tail -n 1
 }
 
+request_execute_sync() {
+    local version=$1 bootstrap=$FT_PROJECT_DIR/ops/vps/ft-bootstrap output exit_code=0 outcome=failed message
+
+    if [[ ! -x $bootstrap ]]; then
+        request_result "$REQUEST_ID" done failed 1 "ft-bootstrap is not available under $FT_PROJECT_DIR/ops/vps"
+        return
+    fi
+
+    output=$("$bootstrap" sync "$version" --apply --no-restart --project-dir "$FT_PROJECT_DIR" 2>&1) || exit_code=$?
+    printf '%s\n' "$output" >&2
+    message=$(printf '%s\n' "$output" | tail -n 3 | tr -d '\000-\010\013-\037' | tr '\n' ' ')
+
+    case $exit_code in
+        0)
+            outcome=success
+            AGENT_RESTART=1
+            message=""
+            ;;
+        4)
+            outcome=busy
+            message="another deploy, rollback or install is running"
+            ;;
+    esac
+
+    request_result "$REQUEST_ID" done "$outcome" "$exit_code" "$message"
+}
+
 request_execute() {
     local action=$1 version=$2 before after exit_code=0 outcome deploy_id message
 
@@ -152,6 +183,10 @@ request_execute() {
             else
                 request_result "$REQUEST_ID" done failed 1 "$CHECK_ERROR"
             fi
+            return
+            ;;
+        sync)
+            request_execute_sync "$version"
             return
             ;;
         deploy)
