@@ -21,6 +21,10 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `/app/invoicing` oldal (kiállítás, módosító- és sztornópiszkozat) és `/app/invoicing/help` súgó, en/hu; JSON-válasz is. A számlalista szerveroldalon lapozott (20/oldal) és kereshető: `page` (legfeljebb 1000, nagyobb érték erre vágódik, nem hibázik), `search` (vevőnév, adószám, számlaszám; a `%`, `_` és `\` szó szerint értendő, legfeljebb 80 karakter) és `status` (`draft`, `issued`, `uncertain`; ismeretlen érték figyelmen kívül marad) lekérdezési paraméter, a válaszban `pagination` és `filters`; a Billingo által használt `InvoiceDirectory::recent()` változatlan.
 - `Invoicing\Events\InvoiceDrafted` / `InvoiceUpdated` / `InvoiceDeleted` / `InvoiceIssued` és `RecordInvoiceAudit`.
 - A Könyvelőnek `invoicing.invoices.view` olvasási jogosultsága van; kezelési és kiállítási joga nincs. Nincs feature flag.
+## Adatalanyi jogok (7a. S7)
+
+- `Privacy\InvoiceBuyerPersonalDataSource` és `Privacy\InvoiceBuyerPersonalDataEraser` (`customer` tárgy, `priority()` 50). A számla nem hivatkozik a vevő rekordjára, ezért az egyezés a vevő adószámán (`CustomerDirectory::find()->taxNumber`, pontos egyezés a `buyer_tax_number` mezővel) alapul; adószám nélküli vevőhöz nem talál számlát. Az export a számla vevő-pillanatképét adja. A számla a törvényi megőrzési ideig érintetlen: a törlő csak `retained` darabszámot jelent (jogalap `accounting_records`), nem módosít. A modul új függősége: `customers` (`module.json` `requires`).
+
 
 ## Elfogadási feltételek
 

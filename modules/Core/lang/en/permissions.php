@@ -32,6 +32,9 @@ return [
             'audit' => [
                 'view' => 'View the activity log',
             ],
+            'privacy' => [
+                'manage' => 'Handle data subject requests and the workspace data export and deletion',
+            ],
             'settings' => [
                 'view' => 'View workspace settings',
                 'manage' => 'Change workspace settings',

@@ -31,7 +31,7 @@
 - A süti-nyilvántartás (S3) és a süti-tájékoztató oldal (`/cookies`, S4) megvan; a süti-táblázat a nyilvántartásból generálódik. A Global Privacy Control jelzést (`Sec-GPC: 1`) a szerver az S3 óta kezeli.
 
 **Customers**
-- Vevőtörzs (név, e-mail, telefon, cím, adószám, megjegyzés); törlés végleges; **nincs** GDPR export, anonimizálás, helyesbítési kérelem-kezelés; a POS (`customer_id`) és az Invoicing (vevő-pillanatkép a számlán) a vevőre hivatkozik, a törlés viselkedése nincs rögzítve (a `details.md` nyitott feladata).
+- Vevőtörzs (név, e-mail, telefon, cím, adószám, megjegyzés); a vevő törlése végleges, de az S7 óta az érintetti kérelem (export, anonimizálás) a 7. szakasz szerint kezelhető; a POS (`customer_id`) és az Invoicing (vevő-pillanatkép a számlán) a vevőre hivatkozik, a törlés viselkedése nincs rögzítve (a `details.md` nyitott feladata).
 
 **Egyéb**
 - Mentés: `ops/backup` üzemeltetési mentés; a bérlői (üzleti) export a Backup modul feladata (8. szakasz), az még nincs meg.
@@ -79,7 +79,7 @@ A szövegek forrása a megadott fájl; a „tervezet” jelzés a `config/legal.
 | Süti-tájékoztató (hu, en) | `resources/legal/{hu,en}/suti-tajekoztato.md` | tervezet (S4); a süti-táblázat a nyilvántartásból generálódik; a verziója egyezik a `core_privacy.policy_version` értékkel |
 | Jogrendszer-melléklet (EU/UK/US, hu és en) | `resources/legal/{hu,en}/adatfeldolgozoi-szerzodes-melleklet-{eu,uk,us}.md` | tervezet (S9); az SCC-, UK Addendum- és CCPA-hivatkozások jogi ellenőrzésre várnak |
 | Bérlői adatvédelmi tájékoztató sablon, adatkezelési nyilvántartás sablon | S10 | S10 |
-| Az érintetti kérelmekre adott válasz-sablonok | S7 | S7 |
+| Az érintetti kérelmekre adott válasz-sablonok | S10 (az S7 a nyilvántartást és a műveleteket adja, szöveges sablont nem) | S10 |
 
 ## 6. Nyitott kérdések a tulajdonosnak és a jogásznak
 
@@ -89,3 +89,34 @@ A szövegek forrása a megadott fájl; a „tervezet” jelzés a `config/legal.
 4. Az USA-beli bérlők állami jogszabályai (Kalifornia mellett más államok): az S2 az állam-jelzőt tárolja, a részletes szabályok jogász jóváhagyásig csak tájékoztató jellegűek.
 5. A 48 órás incidens-bejelentés a DPA-ban (a GDPR 33. cikke az adatfeldolgozótól „indokolatlan késedelem nélkül”-t kér; a 48 óra szerződéses vállalás): jogász hagyja jóvá.
 6. Az angol ÁSZF nem része a 7a. szakasznak; az angol adatvédelmi szövegek az S9–S10-ben készülnek.
+
+## 7. Az érintetti jogok (S7)
+
+Az S7 a hozzáférés, a helyesbítés, a törlés és az adathordozhatóság gyakorlati oldalát adja a bérlő adatkezelői szerepében (vevők, beszállítók), és a saját fiókra.
+
+**Kérelem-nyilvántartás** (`core_privacy_requests`, `Contracts\Privacy\PrivacyRequests`). Egy sor = egy kérelem: típus (`access`, `rectification`, `erasure`, `portability`, `objection`), állapot (`open`, `completed`, `rejected`), tárgy típusa és azonosítója (`customer`, `supplier`, `user`), a bérlő jogrendszere, a beérkezés csatornája, a beérkezés, a határidő és az esetleges hosszabbítás, a kezelő. A határidőt a bérlő jogrendszere adja (`PrivacyRegime::requestDeadlineDays`, egyszeri hosszabbítás: `requestExtensionDays`); a nyilvántartás **személyes adat értéket nem tárol**, csak azonosítót és darabszámot. A műveletek (felvétel, lezárás, elutasítás, hosszabbítás) audit bejegyzést írnak (`privacy.request.*`).
+
+**Adatforrások és törlők** (`PersonalDataSource`, `PersonalDataEraser`, címkézve, a modulok regisztrálják; a `TaggedPersonalDataSubjectRights` fogja össze). A tárgy típusa szerint:
+
+| Tárgy | Modul | Hozzáférés/hordozhatóság | Törlés |
+|---|---|---|---|
+| `customer` | Customers | a vevő rekordja | anonimizálás: név `[anonymized #id]`, e-mail, telefon, adószám, cím, megjegyzés ürül, a vevő inaktív; a rekord és az azonosító marad |
+| `customer` | Pos | a vevőhöz kötött eladások (azonosító, idő, összeg, megjegyzés) | az eladás marad (számviteli bizonylat), a szabad szövegű megjegyzés ürül; a `customer_id` hivatkozás marad |
+| `customer` | Invoicing | a számlák, amelyek vevő-pillanatképének adószáma egyezik a vevő adószámával | semmi nem törlődik: a számla a törvényi megőrzési ideig érintetlen (`retained`, jogalap: `accounting_records`) |
+| `supplier` | Purchasing | a beszállító rekordja | anonimizálás (mint a vevőnél), a bevételezések szabad szövegű megjegyzése is ürül (és az exportban szerepel); a bevételezések maradnak (`retained`) |
+| `user` | app | a fiók adatai, a tagságok, a hozzájárulási döntések (JSON) | a fiók törlése tulajdonos-ellenőrzéssel |
+
+A törlők sorrendje a `priority()` szerint: a vevő rekordját a Customers törlő utoljára anonimizálja, hogy az Invoicing a vevő adószámát még olvashassa. A törlés egy tranzakcióban fut; az eredmény (`anonymized`, `deleted`, `retained`, jogalap) a kérelem kimenetébe és egy `privacy.erased` audit bejegyzésbe kerül, érték nélkül.
+
+**Idempotens felvétel, lapozás, hibakezelés.** Ha ugyanarra a személyre (tárgy típusa és azonosítója) azonos típusú **nyitott** kérelem van, a felvétel azt adja vissza (HTTP 200, `PrivacyRequests::findOpen`, a nyilvántartás tranzakcióban, zárolva ellenőrzi), másodikat nem hoz létre; lezárás után új felvehető. A lista lapozott (25/oldal, `PrivacyRequests::paginateForTenant`, `?page=`). Lezárt kérelem lezárása, elutasítása vagy hosszabbítása `PrivacyRequestClosed`-et dob, amit a vezérlő 409-re fordít (nem 500).
+
+**Felület.** A Vevők oldalon soronként kérelmet lehet felvenni (típus és beérkezési csatorna); a `/app/privacy/requests` oldal (`core.privacy-requests` flag, `core.privacy.manage` jogosultság, alapból csak a Tulajdonos) a nyitott kérelmeket határidővel mutatja, a hozzáférési és hordozhatósági kérelemhez JSON vagy CSV letöltést ad, a törlési kérelemhez anonimizálást, és a kérelmet le lehet zárni, elutasítani (okkal) vagy egyszer meghosszabbítani. Az export a hozzáférési naplóba kerül (`privacy.access.exported`, cél: `data_subject_request`). A CSV exportban a képlet-kezdő karakterek (`=`, `+`, `-`, `@`) idézőjellel kezdődnek (táblázatkezelő-injekció ellen).
+
+**Saját fiók** (`/app/settings/privacy`): „Adataim letöltése” (JSON: fiók, tagságok, hozzájárulások; titkos adat nélkül) és a fiók törlése. A törlés **elutasított**, ha a felhasználó valamelyik munkaterület egyetlen **aktív** tulajdonosa, a felfüggesztett tagság is számít (előbb másik tulajdonos kell, vagy a munkaterület törlése, ami az S8 feladata); egyébként a törlés bejegyződik a nyilvántartásba, és lefut.
+
+**Korlátok és nyitott pontok.**
+- Az Invoicing-egyezés a vevő adószámán alapul (pontos egyezés); adószám nélküli vevőhöz nem talál számlát, mert a számla nem hivatkozik a vevő rekordjára. A számlák vevő-pillanatképe törvényi okból nem módosítható.
+- A saját fiók exportja a hozzájárulási előzményből azt adja, amit a `ConsentLog::history` az aktuális munkaterületre és a fiókra visszaad.
+- A beszállítói oldalon (Purchasing) még nincs külön gomb a kérelem felvételére; az API (`POST /app/privacy/requests`, `subject_type=supplier`) és a törlő megvan.
+- Az audit naplóban korábban rögzített vevőnevek (`customers.customer.*`) nem íródnak át; a megőrzésüket az S6 szabályai kezelik.
+- A tervezett válasz-sablonok (értesítő levelek az érintettnek) az S10 feladata; a jogi szövegek jogász jóváhagyásig tervezetek.

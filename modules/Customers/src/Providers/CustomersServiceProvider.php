@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\Customers\Providers;
 
 use FountainTrade\Core\Contracts\Import\ImportTarget;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
 use FountainTrade\Customers\Console\BackfillCustomerTaxNumberKeys;
 use FountainTrade\Customers\Contracts\CustomerDirectory;
 use FountainTrade\Customers\Customers\EloquentCustomerDirectory;
@@ -13,6 +15,8 @@ use FountainTrade\Customers\Events\CustomerDeleted;
 use FountainTrade\Customers\Events\CustomerUpdated;
 use FountainTrade\Customers\Import\CustomerImportTarget;
 use FountainTrade\Customers\Listeners\RecordCustomerAudit;
+use FountainTrade\Customers\Privacy\CustomerPersonalDataEraser;
+use FountainTrade\Customers\Privacy\CustomerPersonalDataSource;
 use FountainTrade\Customers\Services\CustomerTaxKeyRepair;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Support\Facades\Event;
@@ -26,6 +30,8 @@ final class CustomersServiceProvider extends ServiceProvider
         $this->app->scoped(CustomerTaxKeyRepair::class);
         $this->app->scoped(CustomerImportTarget::class);
         $this->app->tag([CustomerImportTarget::class], ImportTarget::TAG);
+        $this->app->tag([CustomerPersonalDataSource::class], PersonalDataSource::TAG);
+        $this->app->tag([CustomerPersonalDataEraser::class], PersonalDataEraser::TAG);
 
         $config = $this->app->make(ConfigRepository::class);
         $commands = $config->get('deploy.expand_commands', []);

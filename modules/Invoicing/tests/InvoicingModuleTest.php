@@ -19,7 +19,7 @@ final class InvoicingModuleTest extends TestCase
         $invoicing = $modules->get('invoicing');
 
         $this->assertSame('2.0.0', $invoicing->version);
-        $this->assertSame(['core' => '^2.0'], $invoicing->requires);
+        $this->assertSame(['core' => '^2.0', 'customers' => '^2.0'], $invoicing->requires);
         $this->assertSame([InvoicingServiceProvider::class], $invoicing->providers);
         $this->assertArrayHasKey('invoicing.invoices.view', $invoicing->permissions);
         $this->assertArrayHasKey('invoicing.invoices.manage', $invoicing->permissions);

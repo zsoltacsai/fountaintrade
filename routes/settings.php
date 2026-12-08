@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Settings\AccountDataController;
 use App\Http\Controllers\Settings\ConsentSettingsController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -19,6 +20,7 @@ Route::middleware(['auth'])
         Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
         Route::get('settings/privacy', [ConsentSettingsController::class, 'edit'])->name('consent.edit');
+        Route::get('settings/privacy/export', [AccountDataController::class, 'export'])->name('account-data.export');
     });
 
 Route::middleware(['auth', 'verified'])
