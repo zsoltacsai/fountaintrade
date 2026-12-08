@@ -14,5 +14,6 @@ final readonly class StockMovementInput
         public ?string $note = null,
         public ?int $actorId = null,
         public ?int $importRunId = null,
+        public bool $allowNegative = false,
     ) {}
 }
