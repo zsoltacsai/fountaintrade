@@ -41,6 +41,7 @@ export type CatalogSettings = {
     vat_rates: VatRate[];
     location: { id: number; code: string; name: string } | null;
     sale_sound: boolean;
+    customer_display: boolean;
 };
 
 export type CatalogCursor = {
@@ -55,7 +56,7 @@ export type CatalogPage = {
     currency: { code: string; fraction_digits: number };
     vat_rates: VatRate[];
     location: { id: number; code: string; name: string } | null;
-    settings: { sale_sound: boolean };
+    settings: { sale_sound: boolean; customer_display?: boolean };
     server_time: string;
 };
 

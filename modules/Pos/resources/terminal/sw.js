@@ -81,7 +81,7 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    if (request.mode === 'navigate' && (url.pathname === SHELL || url.pathname === SHELL + '/')) {
+    if (request.mode === 'navigate' && (url.pathname === SHELL || url.pathname === SHELL + '/' || url.pathname === SHELL + '/display' || url.pathname === SHELL + '/display/')) {
         event.respondWith(shellResponse(request));
 
         return;

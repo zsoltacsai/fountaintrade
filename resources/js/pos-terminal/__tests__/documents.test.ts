@@ -41,6 +41,7 @@ const settings: CatalogSettings = {
     ],
     location: { id: 1, code: 'MAIN', name: 'Main' },
     sale_sound: false,
+    customer_display: false,
 };
 
 const coffee: CartLine = {

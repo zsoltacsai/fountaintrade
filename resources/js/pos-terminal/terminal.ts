@@ -33,6 +33,7 @@ import type {
     TerminalDocument,
 } from './types';
 import { playSaleSound } from '@/lib/saleSound';
+import type { DisplayState } from './display';
 import { detectLocale, setLocale } from './i18n';
 import type { Locale } from './i18n';
 
@@ -593,6 +594,27 @@ async function createReturn(
     return 'ok';
 }
 
+async function displayPairingCode(): Promise<{
+    code: string;
+    expires_in_minutes: number;
+} | null> {
+    if (api === null) {
+        return null;
+    }
+
+    try {
+        return await api.displayPairingCode();
+    } catch {
+        return null;
+    }
+}
+
+async function publishDisplay(display: DisplayState): Promise<void> {
+    if (api !== null && state.network !== 'offline') {
+        await api.publishDisplay(display);
+    }
+}
+
 async function changeLocale(code: Locale): Promise<void> {
     await setLocale(code);
     await requireStorage().setMeta('locale', code);
@@ -616,5 +638,7 @@ export function useTerminal() {
         canReturn,
         remainingFor,
         changeLocale,
+        displayPairingCode,
+        publishDisplay,
     };
 }
