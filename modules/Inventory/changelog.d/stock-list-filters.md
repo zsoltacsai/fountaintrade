@@ -1,0 +1,1 @@
+- A készletlista keresése, kategória- és állapotszűrője (`low`, `zero`) és 50 soros lapozása.

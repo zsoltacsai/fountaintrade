@@ -41,6 +41,22 @@ return [
         'title' => 'Stock',
         'description' => 'Stock levels and movements at the selected location.',
         'location' => 'Location',
+        'filters' => [
+            'search' => 'Search',
+            'search_placeholder' => 'Name, SKU or barcode',
+            'category' => 'Category',
+            'status' => 'Stock',
+            'all' => 'All',
+            'in_stock' => 'In stock',
+            'low' => 'Low stock',
+            'zero' => 'Out of stock',
+            'apply' => 'Filter',
+        ],
+        'pagination' => [
+            'summary' => 'Page :page of :pages (:total products)',
+            'previous' => 'Previous',
+            'next' => 'Next',
+        ],
         'levels' => [
             'title' => 'Stock levels',
         ],

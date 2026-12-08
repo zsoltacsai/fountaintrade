@@ -6,6 +6,9 @@ namespace FountainTrade\Inventory\Http\Controllers;
 
 use App\Models\User;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
+use FountainTrade\Catalog\Contracts\ProductCategoryCatalog;
+use FountainTrade\Catalog\Contracts\ProductCategoryData;
+use FountainTrade\Catalog\Contracts\ProductIdLookup;
 use FountainTrade\Inventory\Contracts\InactiveLocation;
 use FountainTrade\Inventory\Contracts\InsufficientStock;
 use FountainTrade\Inventory\Contracts\InvalidStockMovement;
@@ -18,6 +21,7 @@ use FountainTrade\Inventory\Http\Requests\RecordStockMovementRequest;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Models\StockLevel;
 use FountainTrade\Inventory\Models\StockMovement;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +35,13 @@ final readonly class StockController
     public function __construct(
         private StockLedger $ledger,
         private ProductCatalog $products,
+        private ProductIdLookup $productIds,
+        private ProductCategoryCatalog $categories,
     ) {}
+
+    private const int PAGE_SIZE = 50;
+
+    private const array STATUSES = ['all', 'in_stock', 'low', 'zero'];
 
     public function index(Request $request): InertiaResponse|JsonResponse
     {
@@ -51,9 +61,13 @@ final readonly class StockController
 
         $levels = [];
         $movements = [];
+        $filters = self::filters($request);
+        $pagination = ['page' => 1, 'per_page' => self::PAGE_SIZE, 'total' => 0, 'last_page' => 1];
 
         if ($location instanceof Location) {
-            $stockLevels = StockLevel::query()->where('location_id', $location->id)->orderBy('product_id')->get();
+            $page = $this->levelQuery($location, $filters)->orderBy('product_id')->paginate(self::PAGE_SIZE)->withQueryString();
+            $stockLevels = collect($page->items());
+            $pagination = ['page' => $page->currentPage(), 'per_page' => $page->perPage(), 'total' => $page->total(), 'last_page' => $page->lastPage()];
             $recent = StockMovement::query()->where('location_id', $location->id)->orderByDesc('id')->limit(20)->get();
             $resolved = $this->products->findMany(array_values(array_unique([...$stockLevels->pluck('product_id')->all(), ...$recent->pluck('product_id')->all()])));
 
@@ -98,6 +112,9 @@ final readonly class StockController
             ] : null,
             'levels' => $levels,
             'movements' => $movements,
+            'filters' => $filters,
+            'pagination' => $pagination,
+            'categories' => array_map(static fn (ProductCategoryData $category): array => ['id' => $category->id, 'name' => $category->name], $this->categories->all()),
         ];
 
         if ($request->wantsJson() && ! $request->inertia()) {
@@ -109,6 +126,51 @@ final readonly class StockController
             'reasons' => self::reasonOptions(),
             'canManage' => Gate::allows('inventory.stock.manage'),
         ]);
+    }
+
+    /**
+     * @return array{q: string, category_id: int|null, status: string}
+     */
+    private static function filters(Request $request): array
+    {
+        $term = $request->query('q');
+        $category = $request->integer('category_id');
+        $status = $request->query('status');
+
+        return [
+            'q' => is_string($term) ? mb_substr(trim($term), 0, 120) : '',
+            'category_id' => $category > 0 ? $category : null,
+            'status' => is_string($status) && in_array($status, self::STATUSES, true) ? $status : 'all',
+        ];
+    }
+
+    /**
+     * @param  array{q: string, category_id: int|null, status: string}  $filters
+     * @return Builder<StockLevel>
+     */
+    private function levelQuery(Location $location, array $filters): Builder
+    {
+        $query = StockLevel::query()->where('location_id', $location->id);
+
+        if ($filters['q'] !== '' || $filters['category_id'] !== null) {
+            $query->whereIn('product_id', $this->productIds->idsMatching($filters['q'], $filters['category_id']));
+        }
+
+        match ($filters['status']) {
+            'in_stock' => $query->where('quantity', '>', 0),
+            'zero' => $query->where('quantity', '<=', 0),
+            'low' => $query->whereExists(static function (\Illuminate\Database\Query\Builder $threshold): void {
+                $threshold->selectRaw('1')
+                    ->from('inventory_stock_thresholds as thresholds')
+                    ->whereColumn('thresholds.tenant_id', 'inventory_stock_levels.tenant_id')
+                    ->whereColumn('thresholds.location_id', 'inventory_stock_levels.location_id')
+                    ->whereColumn('thresholds.product_id', 'inventory_stock_levels.product_id')
+                    ->whereColumn('inventory_stock_levels.quantity', '<=', 'thresholds.min_quantity');
+            }),
+            default => null,
+        };
+
+        return $query;
     }
 
     public function store(RecordStockMovementRequest $request, Location $location): RedirectResponse|JsonResponse

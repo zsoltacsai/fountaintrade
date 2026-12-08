@@ -116,7 +116,9 @@ const applyFilters = (page = 1): void => {
             category_id: categoryFilter.value ?? undefined,
             brand_id: brandFilter.value ?? undefined,
             type: typeFilter.value || undefined,
-            active: activeFilter.value || undefined,
+            active: archivedFilter.value
+                ? undefined
+                : activeFilter.value || undefined,
             archived: archivedFilter.value ? 1 : undefined,
             page: page > 1 ? page : undefined,
         },
@@ -828,6 +830,7 @@ const removeProduct = (product: ProductItem): void => {
                 <select
                     id="product-filter-active"
                     v-model="activeFilter"
+                    :disabled="archivedFilter"
                     class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     @change="applyFilters()"
                 >
@@ -946,7 +949,12 @@ const removeProduct = (product: ProductItem): void => {
                         </td>
                         <td class="p-3 text-right">
                             <div class="flex justify-end gap-2">
-                                <Button variant="outline" size="sm" as-child>
+                                <Button
+                                    v-if="!product.archived"
+                                    variant="outline"
+                                    size="sm"
+                                    as-child
+                                >
                                     <Link :href="variantsIndex.url(product.id)">
                                         {{
                                             t('catalog::products.variants.open')
@@ -954,7 +962,12 @@ const removeProduct = (product: ProductItem): void => {
                                         ({{ product.variants_count }})
                                     </Link>
                                 </Button>
-                                <Button variant="outline" size="sm" as-child>
+                                <Button
+                                    v-if="!product.archived"
+                                    variant="outline"
+                                    size="sm"
+                                    as-child
+                                >
                                     <Link
                                         :href="
                                             labelsIndex.url({

@@ -12,6 +12,7 @@ return [
     'restored' => 'A(z) :name termék visszaállítva.',
     'archived_badge' => 'Archivált',
     'show_archived' => 'Archiváltak mutatása',
+    'limit_exceeded' => 'A jelenlegi csomag termékkorlátját elérted. Archiválj egy terméket, vagy válts csomagot.',
     'archive' => 'Archiválás',
     'restore' => 'Visszaállítás',
     'empty' => 'Még nincs termék. Add hozzá az elsőt fent.',

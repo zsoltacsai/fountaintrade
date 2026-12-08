@@ -20,4 +20,4 @@ A termékek és a hozzájuk tartozó törzsadatok kezelése: terméktípus (alap
 A Codex az `AGENTS.md`-láncot csak 32 KiB-ig olvassa, ezért a modul hosszú részei a `docs/modules/Catalog/` alatt vannak (leírás: [`docs/module-docs.md`](../../docs/module-docs.md)). **Munka előtt olvasd el:**
 
 - [`details.md`](../../docs/modules/Catalog/details.md): Jelenlegi állapot, Nyilvános szerződések, Kiadott események, Figyelt események, Beállításkulcsok, Táblák, Nyitott feladatok.
-- [`handoff-log.md`](../../docs/modules/Catalog/handoff-log.md): az átadási napló (újabb bejegyzés felülre); az utolsó bejegyzéseket olvasd el, és a munka végén ide írj újat.
+- [`handoff/`](../../docs/modules/Catalog/handoff/): az átadási napló PR-onként külön fájlban (a régi `handoff-log.md` archívum); az utolsó bejegyzéseket olvasd el, a munka végén új fájlt írj (szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md)).

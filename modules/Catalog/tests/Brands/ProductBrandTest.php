@@ -203,6 +203,25 @@ final class ProductBrandTest extends TestCase
         $this->assertNull(ProductBrand::query()->onlyTrashed()->find($brand->id));
     }
 
+    public function test_the_import_plan_warns_that_applying_restores_an_archived_brand_or_category(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $brand = $this->brand($tenantId, 'Old Brand');
+        $category = $this->createCategory($tenantId, 'Old Category');
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager)->deleteJson(route('catalog.brands.destroy', ['brand' => $brand->id]))->assertOk();
+        $this->actingAs($manager)->deleteJson(route('catalog.categories.destroy', ['category' => $category->id]))->assertOk();
+        $target = $this->app->make(ProductImportTarget::class);
+        $record = new ImportRecord(2, ['sku' => 'WR-1', 'name' => 'Warned', 'brand' => 'Old Brand', 'category' => 'Old Category']);
+
+        $plan = $target->plan($record, new ImportContext(9, null, ImportMode::Plan, ['create_missing' => 'on']));
+
+        $this->assertSame(ImportAction::Create, $plan->action);
+        $this->assertEqualsCanonicalizing(['brand_restored', 'category_restored'], array_map(static fn ($issue): string => $issue->code, $plan->issues));
+        $this->assertNotNull(ProductBrand::query()->onlyTrashed()->find($brand->id));
+        $this->assertNotNull(ProductCategory::query()->onlyTrashed()->find($category->id));
+    }
+
     public function test_a_concurrent_creation_of_the_same_lookup_resolves_to_the_existing_row(): void
     {
         [$tenantId] = $this->tenantWithMember(SystemRole::Manager);

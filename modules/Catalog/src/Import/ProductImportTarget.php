@@ -58,6 +58,8 @@ final class ProductImportTarget implements ImportTarget
         'duplicate_barcode' => 'catalog::import.issues.duplicate_barcode',
         'duplicate_barcode_in_file' => 'catalog::import.issues.duplicate_barcode_in_file',
         'barcode_checksum' => 'catalog::import.issues.barcode_checksum',
+        'category_restored' => 'catalog::import.issues.category_restored',
+        'brand_restored' => 'catalog::import.issues.brand_restored',
         'negative_price' => 'catalog::import.issues.negative_price',
         'invalid_price' => 'catalog::import.issues.invalid_price',
         'unknown_vat_rate' => 'catalog::import.issues.unknown_vat_rate',
@@ -315,6 +317,10 @@ final class ProductImportTarget implements ImportTarget
             $categoryName = $provided['category'];
 
             if (is_string($categoryName)) {
+                if ($creating && $this->lookups->categoryArchived($categoryName)) {
+                    $issues[] = new ImportIssue('category_restored', 'category', ImportSeverity::Warning);
+                }
+
                 $categoryId = $this->lookups->categoryId($categoryName, $persist, $context->actorId, $context->runId);
 
                 if ($categoryId === null && ! $creating) {
@@ -331,6 +337,10 @@ final class ProductImportTarget implements ImportTarget
             $brandName = $provided['brand'];
 
             if (is_string($brandName)) {
+                if ($creating && $this->lookups->brandArchived($brandName)) {
+                    $issues[] = new ImportIssue('brand_restored', 'brand', ImportSeverity::Warning);
+                }
+
                 $brandId = $this->lookups->brandId($brandName, $persist, $context->actorId, $context->runId);
 
                 if ($brandId === null && ! $creating) {
