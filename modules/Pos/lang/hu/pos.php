@@ -122,6 +122,12 @@ return [
         'save' => 'Mentés',
         'saved' => 'A kassza beállításai mentve.',
     ],
+    'receipt_email' => [
+        'label' => 'Vevő e-mail-címe',
+        'placeholder' => 'vevo@example.com',
+        'submit' => 'Nyugta küldése',
+        'sent' => 'A nyugta e-mailben elküldve.',
+    ],
     'devices' => [
         'nav' => 'Kasszaeszközök',
         'title' => 'Kasszaeszközök',

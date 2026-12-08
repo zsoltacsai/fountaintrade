@@ -79,6 +79,7 @@ export type SaleInput = {
     method: PaymentMethod;
     cashReceivedMinor: number | null;
     note: string | null;
+    receiptEmail?: string | null;
 };
 
 export function receiptNumber(device: DeviceInfo, serial: number): string {
@@ -147,6 +148,9 @@ export function buildSale(input: SaleInput): SaleDocument {
             cash_received:
                 method === 'cash' ? toMajorString(paid, digits) : null,
             note: input.note,
+            ...(input.receiptEmail
+                ? { receipt_email: input.receiptEmail }
+                : {}),
             lines: lines.map((line) => ({
                 product_sku: line.sku,
                 description: line.name,

@@ -44,6 +44,7 @@ final class StoreOfflineSaleRequest extends FormRequest
                 'regex:/^\d{1,9}([.,]\d{1,2})?$/',
             ],
             'note' => ['nullable', 'string', 'max:500'],
+            'receipt_email' => ['nullable', 'string', 'email:rfc', 'max:190'],
         ];
     }
 

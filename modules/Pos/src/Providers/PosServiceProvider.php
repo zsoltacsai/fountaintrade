@@ -41,6 +41,7 @@ final class PosServiceProvider extends ServiceProvider
         $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'pos');
 
         RateLimiter::for('pos-pair', static fn (Request $request): Limit => Limit::perMinute(5)->by('pos-pair:'.$request->ip()));
+        RateLimiter::for('pos-receipt-email', static fn (Request $request): Limit => Limit::perMinute(20)->by('pos-receipt-email:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('pos-api', static fn (Request $request): Limit => Limit::perMinute(300)
             ->by('pos-api:'.hash('sha256', (string) ($request->bearerToken() ?? $request->ip()))));
 

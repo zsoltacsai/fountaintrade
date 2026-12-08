@@ -42,6 +42,7 @@ const settings: CatalogSettings = {
     location: { id: 1, code: 'MAIN', name: 'Main' },
     sale_sound: false,
     customer_display: false,
+    receipt_email: false,
 };
 
 const coffee: CartLine = {
@@ -83,6 +84,27 @@ function sale(method: 'cash' | 'card' = 'cash', cash: number | null = 3000) {
 }
 
 describe('sale document', () => {
+    it('carries the optional receipt e-mail only when one was given', () => {
+        const input = {
+            uuid: '11111111-1111-4111-8111-111111111111',
+            token: 'b'.repeat(64),
+            at: new Date('2026-12-08T10:15:00.000Z'),
+            counters: { serial: 17, sequence: 9 },
+            device,
+            settings,
+            cart: [coffee],
+            method: 'card' as const,
+            cashReceivedMinor: null,
+            note: null,
+        };
+
+        expect(buildSale(input).payload).not.toHaveProperty('receipt_email');
+        expect(
+            buildSale({ ...input, receiptEmail: 'buyer@example.com' }).payload
+                .receipt_email,
+        ).toBe('buyer@example.com');
+    });
+
     it('numbers the receipt from the device prefix and the serial', () => {
         expect(receiptNumber(device, 17)).toBe('FT-D01-000017');
         expect(sale().receipt_number).toBe('FT-D01-000017');

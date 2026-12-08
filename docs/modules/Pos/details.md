@@ -92,6 +92,14 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - **Tartalom:** csak előformázott szöveg (tételnév, mennyiség, sorösszeg, fizetendő, kerekítés, kapott, visszajáró, a nyelv); a szerver validálja (legfeljebb 50 sor, hosszkorlátok, `receipt_url` csak http/https) és nem számol. Eladás után a kijelző megköszöni a vásárlást és a nyilvános nyugta QR-ját mutatja (a link a szinkron után él).
 - **Tesztek:** PHP `DisplayApiTest` (flag, párosítás, egyszeri kód, verziózott lekérdezés, visszavonás, bérlő- és eszköz-elkülönítés, validáció, a katalógus mezője, a héj kiszolgálása); vitest `display.test.ts` (állapotépítés, csatorna, debounce).
 
+## E-mailes digitális nyugta (K7, `pos.receipt-email`)
+
+- **Flag:** `pos.receipt-email` (alapból kikapcsolva); kikapcsolva az útvonal 404, az offline szerver figyelmen kívül hagyja a címet, a katalógus `settings.receipt_email` hamis, és a felület nem mutat mezőt.
+- **Online:** `POST /app/pos/sales/{sale}/receipt-email` (`email`; `pos.sales.view` jog; `pos-receipt-email` throttle, 20/perc felhasználónként) → `ReceiptEmailer::sendForSale` sorba állítja a `ReceiptMail`-t (`pos::mail.receipt.*`, hu+en; tételek, nettó, ÁFA, kerekítés, fizetett összeg, a nyilvános nyugta hivatkozása). JSON-ra 202, oldalról átirányítás toasttal. Az eladás oldalán (`pos/Show.vue`) egy címmező.
+- **Offline:** a terminál eladásához opcionális `receipt_email` (a mező csak a flag mellett látszik, kliens-oldali formai ellenőrzés; a szerver `email:rfc`, legfeljebb 190 karakter). Az `OfflineSynchronizer` az eladás **első rögzítésekor** (201, illetve az ütközés elfogadásakor) állítja sorba a levelet, az újraküldésre (200) nem; a küldési hiba nem buktatja a szinkront (`report()`).
+- **Adatvédelem:** a cím nem kerül adatbázis-oszlopba. A kliens IndexedDB-jéből a szinkron után, az ütközés `payload`-jából az elfogadáskor és az elutasításkor törlődik (a `receipt_token`-nel együtt); az audit (`pos.receipt.emailed`) csak maszkolt címet (`b***@example.com`) és a forrást (`online`/`offline`) rögzíti.
+- **Tesztek:** `ReceiptEmailTest`; vitest: a payload és a törlés szinkron után.
+
 ## Napi zárás időzónája és átállás
 
 **Szabály.** A zárás napja a bérlő Core `TenantTimezone` szerinti naptári napja; az ablak `[nap 00:00, következő nap 00:00)` helyi időben, UTC-re váltva és félig nyitva (`>=` kezdet, `<` vég) kérdezve, így a DST-átállási nap 23 (tavasz) vagy 25 (ősz) órás (magyar és román bérlő: 2026-10-25 25 óra, 2027-03-28 23 óra). A `closing_date` a helyi naptári nap. A „mai nap” (a záráslista alapértéke, a zárás dátum-alapértéke) szintén a bérlői időzóna szerinti. A bérlőt a `TenantContext` adja (`TenantTimezone::forTenant`), így sorfeladatban és kérésen kívül is ugyanaz; érvénytelen vagy hiányzó profilnál `Europe/Budapest`.
