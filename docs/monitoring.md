@@ -36,7 +36,7 @@ A `/health/metrics` JSON-ja:
 
 ## 2. A figyelő (`ft-monitor`)
 
-Telepítés (a VPS-en; a `docs/operations/` kézikönyv lépésekre bontva még **tervezett**, az R8 szelet hozza létre, addig ez a leírás az irányadó): `ops/monitor/systemd/ft-monitor.{service,timer}` a `/etc/systemd/system/` alá, `ops/monitor/monitor.env.example` → `/etc/fountaintrade/monitor.env`, `systemctl enable --now ft-monitor.timer`. A logrotate-fájl: `ops/monitor/logrotate/fountaintrade` → `/etc/logrotate.d/fountaintrade`.
+Telepítés (a VPS-en): az `ft-bootstrap install` ([`operations/install.md`](operations/install.md) 4. pont) a `ops/monitor/systemd/ft-monitor.{service,timer}` fájlokat a `/etc/systemd/system/` alá teszi, a `ops/monitor/monitor.env.example` fájlt `/etc/fountaintrade/monitor.env` néven másolja (meglévőt nem ír felül), a logrotate-szabályt a `/etc/logrotate.d/fountaintrade` alá teszi, és engedélyezi a `ft-monitor.timer`-t. Kézzel ugyanez: a fájlok másolása, `systemctl daemon-reload`, `systemctl enable --now ft-monitor.timer`.
 
 Parancsok: `ft-monitor run` (ellenőrzés, állapotfájlok, riasztás), `ft-monitor check` (csak kiírás), `ft-monitor status` (az utolsó eredmény). Kilépési kód: 0 minden rendben, 1 figyelmeztetés vagy kritikus, 2 hibás használat.
 
@@ -66,6 +66,7 @@ A sorok küszöbei a sor-topológiából jönnek (`docs/scaling.md`, a sor-topol
 - Csak **állapotváltozáskor** megy riasztás (`ok → warn/crit`, `warn ↔ crit`, visszaállás `ok`-ra), tartós hibánál `FT_ALERT_REPEAT_MINUTES` (alapból 360) percenként ismétlés. Az `unknown` eredmény (pl. a metrika-végpont nem válaszol) nem riaszt és megőrzi az előző állapotot; a `/health/ready` hibája önmagában `crit`.
 - A riasztást az `FT_ALERT_COMMAND` küldi; környezeti változók: `FT_ALERT_CHECK`, `FT_ALERT_STATUS`, `FT_ALERT_PREVIOUS`, `FT_ALERT_MESSAGE`, `FT_ALERT_HOST`. Ha a parancs hibázik, az állapotváltozás a következő futáskor újra próbálkozik. Üres parancs esetén csak a `monitor.log` kap sort.
 - Mellékelt küldő: `ops/monitor/ft-alert-webhook` (JSON POST a `FT_ALERT_WEBHOOK_URL_FILE` fájlban lévő URL-re; Slack- és Mattermost-kompatibilis `text` mezővel; az URL nem kerül a parancssorba). E-mailhez: `FT_ALERT_COMMAND='mail -s "[FountainTrade] $FT_ALERT_CHECK $FT_ALERT_STATUS" ops@example.test <<<"$FT_ALERT_MESSAGE"'` (a címzett a VPS-konfigurációban).
+- **Szívverés (dead man's switch):** ha az `FT_MONITOR_PING_URL_FILE` egy `0600` fájlra mutat, amely egyetlen http(s) URL-t tartalmaz (pl. egy külső szívverés-figyelő szolgáltatás ping-címe), a `ft-monitor run` minden futás végén `GET` kérést küld oda, a címet nem a parancssorba téve. `crit` összesített állapotnál az `FT_MONITOR_PING_FAIL_SUFFIX` (alapból üres; pl. `/fail`; csak betű, szám, `/`, `_` és `-` lehet, különben a ping elmarad és a `monitor.log`-ba kerül) kerül az URL végére. Ha a fájl csoport- vagy másoknak olvasható, a figyelő a hibakimenetre (journal) figyelmeztet, de pingel. Mindkét változó a `monitor.env`-ből és a környezetből is jöhet (a környezet erősebb). Ezt a gazdagép **kívülről** figyeli: ha a gép, a Docker, a systemd-időzítő vagy a figyelő áll, a pingek elmaradnak, és a külső szolgáltatás riaszt; ezt a belső figyelő nem tudja jelezni. A sikertelen ping a `monitor.log`-ba kerül (`check: heartbeat`, `delivered: failed`), a kilépési kódot nem változtatja. **Nincs kipróbálva** valódi szolgáltatással.
 - A telepítő saját értesítése (`FT_NOTIFY_COMMAND`, `docs/deploy.md`) külön csatorna: a telepítések eredményét jelzi.
 
 ### Kimenetek
@@ -103,7 +104,7 @@ A figyelő minden futáson átírja az `FT_STATE_DIR/edge/status/` alatti `index
 | `agent warn` | `systemctl status ft-deploy-agent`, `journalctl -u ft-deploy-agent`. |
 | `deploy crit` | `ft-deploy status`, a `deploy.log` utolsó sorai; az automatikus visszalépés eredménye (`docs/deploy.md` 7. pont). |
 | `maintenance crit` | a karbantartási mód be maradt: `ft-deploy maintenance off`. |
-| `certificate warn/crit` | a tanúsítvány megújítása (a TLS-megoldás a VPS-konfigurációban; a lépések a tervezett `docs/operations/` kézikönyvben lesznek, R8). |
+| `certificate warn/crit` | `ft-tls status`, `ft-tls renew`, `systemctl status ft-tls-renew.timer` ([`operations/tls.md`](operations/tls.md)). |
 
 ## 6. Az admin felület nézetei (R6)
 
@@ -126,5 +127,6 @@ A figyelő minden futáson átírja az `FT_STATE_DIR/edge/status/` alatti `index
 - A figyelő valódi `docker exec` hívása a futó edge-konténeren és a valódi `/health/metrics` válasza éles stackben.
 - A systemd időzítő és a logrotate a gazdagépen.
 - Az `ft-alert-webhook` egy valódi webhook-végponttal és az e-mailes riasztás.
+- A szívverés-ping (`FT_MONITOR_PING_URL_FILE`) egy valódi külső szolgáltatással és a „elmaradt ping” riasztás.
 - A tanúsítvány-ellenőrzés valódi (Let's Encrypt vagy más) tanúsítványfájllal; a lemezküszöbök valódi lemezen.
 - A küszöbök finomhangolása terhelés alatt (a 500 bérlős terheléses teszt után).

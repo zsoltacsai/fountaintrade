@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+printf 'systemctl %s\n' "$*" >>"${STUB_LOG:?}"
+
+case ${1:-} in
+    is-enabled) printf 'enabled\n' ;;
+esac
+
+if [[ -n ${STUB_SYSTEMCTL_FAIL:-} && " $* " == *" $STUB_SYSTEMCTL_FAIL "* ]]; then
+    exit 1
+fi

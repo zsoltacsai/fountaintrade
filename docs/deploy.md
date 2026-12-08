@@ -189,7 +189,7 @@ Két teljes futás volt. A táblázat a második (`e2e.sh prepare`, `scenarios`;
 ## 6. Mi nincs kipróbálva
 
 - Valódi VPS (Contabo), a gazdagép systemd-egysége, a `docker` csoport jogai, a lemezméret-ellenőrzés valódi lemezen.
-- TLS és a tanúsítvány megújítása (az edge most csak HTTP-t szolgál; HSTS és `X-Forwarded-Proto: https` a TLS-sel jön), DNS.
+- TLS és a tanúsítvány megújítása valódi CA-val és DNS-sel: az edge TLS-konfigurációja (`ops/deploy/edge/nginx-tls.conf`, HSTS, `X-Forwarded-Proto: https`) és az `ops/vps/ft-tls` elkészült és helyben tesztelt, de valódi gépen **nincs kipróbálva** ([`operations/tls.md`](operations/tls.md)); az edge alapból továbbra is csak HTTP-t szolgál, amíg az `ft-tls enable` nem fut.
 - GHCR-ből húzás privát tokennel, cosign-ellenőrzés valódi aláírással (csak a bats-teszt ellenőrzi, hogy a hívás megtörténik és a hibája megtagad).
 - A mentés és a visszaállítás a 0.13-ban elkészült (`docs/backup.md`): az alapértelmezett horog most `ops/backup/ft-backup full` (adatbázis és objektumtár, titkosítva, külső helyre); a 0.12 e2e-je továbbra is a régi `hooks/backup-mariadb.sh`-t használja.
 - Hosszú kérések és WebSocket a reload alatt; a worker és az ütemező viselkedése valódi sorfeladatokkal az átváltás körül.
