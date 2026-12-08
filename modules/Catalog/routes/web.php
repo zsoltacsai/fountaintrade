@@ -6,6 +6,7 @@ use FountainTrade\Catalog\Http\Controllers\ProductBarcodeController;
 use FountainTrade\Catalog\Http\Controllers\ProductBrandController;
 use FountainTrade\Catalog\Http\Controllers\ProductCategoryController;
 use FountainTrade\Catalog\Http\Controllers\ProductController;
+use FountainTrade\Catalog\Http\Controllers\ProductImageController;
 use FountainTrade\Catalog\Http\Controllers\ProductLabelController;
 use FountainTrade\Catalog\Http\Controllers\ProductPriceHistoryController;
 use FountainTrade\Catalog\Http\Controllers\ProductVariantController;
@@ -25,6 +26,21 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
         Route::delete('products/{product}', [ProductController::class, 'destroy'])
             ->whereNumber('product')
             ->name('products.destroy');
+        Route::post('products/{product}/restore', [ProductController::class, 'restore'])
+            ->whereNumber('product')
+            ->withTrashed()
+            ->name('products.restore');
+        Route::post('products/{product}/image', [ProductImageController::class, 'store'])
+            ->whereNumber('product')
+            ->name('products.image.store');
+        Route::delete('products/{product}/image', [ProductImageController::class, 'destroy'])
+            ->whereNumber('product')
+            ->name('products.image.destroy');
+        Route::get('products/{product}/image/{size}', [ProductImageController::class, 'show'])
+            ->whereNumber('product')
+            ->where('size', 'thumb|medium|original')
+            ->withTrashed()
+            ->name('products.image.show');
         Route::get('labels', [ProductLabelController::class, 'index'])
             ->name('labels.index');
         Route::post('products/{product}/barcode', [ProductBarcodeController::class, 'store'])
@@ -32,6 +48,7 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
             ->name('products.barcode.generate');
         Route::get('products/{product}/price-history', [ProductPriceHistoryController::class, 'show'])
             ->whereNumber('product')
+            ->withTrashed()
             ->name('products.price-history');
         Route::get('products/{product}/variants', [ProductVariantController::class, 'index'])
             ->whereNumber('product')
@@ -57,6 +74,10 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
         Route::delete('brands/{brand}', [ProductBrandController::class, 'destroy'])
             ->whereNumber('brand')
             ->name('brands.destroy');
+        Route::post('brands/{brand}/restore', [ProductBrandController::class, 'restore'])
+            ->whereNumber('brand')
+            ->withTrashed()
+            ->name('brands.restore');
         Route::get('categories', [ProductCategoryController::class, 'index'])
             ->name('categories.index');
         Route::post('categories', [ProductCategoryController::class, 'store'])
@@ -67,4 +88,8 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
         Route::delete('categories/{category}', [ProductCategoryController::class, 'destroy'])
             ->whereNumber('category')
             ->name('categories.destroy');
+        Route::post('categories/{category}/restore', [ProductCategoryController::class, 'restore'])
+            ->whereNumber('category')
+            ->withTrashed()
+            ->name('categories.restore');
     });

@@ -8,16 +8,26 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import {
+    destroy as destroyRoute,
+    index as indexRoute,
+    restore as restoreRoute,
+    store as storeRoute,
+    update as updateRoute,
+} from '@/routes/catalog/brands';
+import { index as indexProducts } from '@/routes/catalog/products';
 
 type BrandItem = {
     id: number;
     name: string;
     products_count: number;
+    archived: boolean;
 };
 
 const props = defineProps<{
     brands: BrandItem[];
     canManage: boolean;
+    archived: boolean;
 }>();
 
 const { t } = useI18n();
@@ -26,7 +36,7 @@ const createForm = useForm({ name: '' });
 const editForm = useForm({ name: '' });
 
 const submitCreate = (): void => {
-    createForm.post('/app/catalog/brands', {
+    createForm.post(storeRoute.url(), {
         preserveScroll: true,
         onSuccess: () => createForm.reset(),
     });
@@ -48,7 +58,7 @@ const submitEdit = (): void => {
         return;
     }
 
-    editForm.put(`/app/catalog/brands/${editingId.value}`, {
+    editForm.put(updateRoute.url(editingId.value), {
         preserveScroll: true,
         onSuccess: () => {
             editingId.value = null;
@@ -59,7 +69,7 @@ const submitEdit = (): void => {
 const removeBrand = (brand: BrandItem): void => {
     if (
         !window.confirm(
-            t('catalog::products.brands.delete_confirm', {
+            t('catalog::products.brands.archive_confirm', {
                 name: brand.name,
             }),
         )
@@ -67,9 +77,13 @@ const removeBrand = (brand: BrandItem): void => {
         return;
     }
 
-    router.delete(`/app/catalog/brands/${brand.id}`, {
+    router.delete(destroyRoute.url(brand.id), {
         preserveScroll: true,
     });
+};
+
+const restoreBrand = (item: BrandItem): void => {
+    router.post(restoreRoute.url(item.id), {}, { preserveScroll: true });
 };
 </script>
 
@@ -130,6 +144,23 @@ const removeBrand = (brand: BrandItem): void => {
             </div>
         </form>
 
+        <div class="flex justify-end">
+            <Link
+                :href="
+                    archived
+                        ? indexRoute.url()
+                        : indexRoute.url({ query: { archived: 1 } })
+                "
+                class="text-sm text-primary underline"
+            >
+                {{
+                    archived
+                        ? t('catalog::products.brands.show_active')
+                        : t('catalog::products.brands.show_archived')
+                }}
+            </Link>
+        </div>
+
         <div class="overflow-x-auto rounded-lg border border-border">
             <table class="w-full border-collapse text-sm">
                 <thead class="bg-muted/40 text-left text-muted-foreground">
@@ -167,27 +198,44 @@ const removeBrand = (brand: BrandItem): void => {
                         <td v-if="canManage" class="p-3 text-right">
                             <div class="flex justify-end gap-2">
                                 <Button
+                                    v-if="brand.archived"
                                     type="button"
                                     variant="outline"
                                     size="sm"
-                                    @click="startEdit(brand)"
-                                >
-                                    {{
-                                        t('catalog::products.brands.form.edit')
-                                    }}
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="destructive"
-                                    size="sm"
-                                    @click="removeBrand(brand)"
+                                    @click="restoreBrand(brand)"
                                 >
                                     {{
                                         t(
-                                            'catalog::products.brands.form.delete',
+                                            'catalog::products.brands.form.restore',
                                         )
                                     }}
                                 </Button>
+                                <template v-else>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="startEdit(brand)"
+                                    >
+                                        {{
+                                            t(
+                                                'catalog::products.brands.form.edit',
+                                            )
+                                        }}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="destructive"
+                                        size="sm"
+                                        @click="removeBrand(brand)"
+                                    >
+                                        {{
+                                            t(
+                                                'catalog::products.brands.form.archive',
+                                            )
+                                        }}
+                                    </Button>
+                                </template>
                             </div>
                         </td>
                     </tr>
@@ -204,7 +252,7 @@ const removeBrand = (brand: BrandItem): void => {
         </div>
 
         <Link
-            href="/app/catalog/products"
+            :href="indexProducts.url()"
             class="text-sm text-primary underline"
         >
             {{ t('catalog::products.nav') }}

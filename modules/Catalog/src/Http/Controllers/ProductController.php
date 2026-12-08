@@ -12,10 +12,11 @@ use FountainTrade\Catalog\Http\Requests\UpdateProductRequest;
 use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Models\ProductBrand;
 use FountainTrade\Catalog\Models\ProductCategory;
+use FountainTrade\Catalog\Services\ProductArchiving;
 use FountainTrade\Catalog\Services\ProductAttributeChecks;
 use FountainTrade\Catalog\Services\ProductBarcodeConflict;
-use FountainTrade\Catalog\Services\ProductDeletion;
 use FountainTrade\Catalog\Services\ProductPricing;
+use FountainTrade\Catalog\Services\ProductQuota;
 use FountainTrade\Catalog\Services\ProductWriter;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use Illuminate\Http\JsonResponse;
@@ -30,7 +31,7 @@ final readonly class ProductController
 {
     private const int PAGE_SIZE = 50;
 
-    public function __construct(private ProductPricing $pricing, private ProductAttributeChecks $checks) {}
+    public function __construct(private ProductPricing $pricing, private ProductAttributeChecks $checks, private ProductQuota $quota) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
     {
@@ -58,6 +59,10 @@ final readonly class ProductController
 
         if ($filters['active'] !== null) {
             $query->where('active', $filters['active']);
+        }
+
+        if ($filters['archived']) {
+            $query->onlyTrashed();
         }
 
         $page = $query->orderBy('name')->orderBy('id')->paginate(self::PAGE_SIZE)->withQueryString();
@@ -96,6 +101,7 @@ final readonly class ProductController
 
         $attributes = $this->attributes($request);
         $warnings = $this->warnings($attributes, null);
+        $this->quota->assertRoomForOne();
         $product = $this->write(fn (): Product => $writer->create($attributes, $this->actorId($request)));
 
         $product->load(['category', 'brand', 'barcodes']);
@@ -130,25 +136,40 @@ final readonly class ProductController
         return redirect()->route('catalog.products.index');
     }
 
-    public function destroy(Request $request, Product $product, ProductDeletion $deletion): RedirectResponse|JsonResponse
+    public function destroy(Request $request, Product $product, ProductArchiving $archiving): RedirectResponse|JsonResponse
     {
         Gate::authorize('catalog.products.manage');
 
         $name = $product->name;
 
-        $deletion->delete($product, $this->actorId($request));
+        $archiving->archive($product, $this->actorId($request));
 
         if ($request->wantsJson() && ! $request->inertia()) {
-            return response()->json(['deleted' => true]);
+            return response()->json(['archived' => true, 'deleted' => true]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog::products.deleted', ['name' => $name])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog::products.archived', ['name' => $name])]);
 
         return redirect()->route('catalog.products.index');
     }
 
+    public function restore(Request $request, Product $product, ProductArchiving $archiving): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('catalog.products.manage');
+
+        $archiving->restore($product, $this->actorId($request));
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json(['restored' => true]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog::products.restored', ['name' => $product->name])]);
+
+        return redirect()->route('catalog.products.index', ['archived' => 1]);
+    }
+
     /**
-     * @return array{q: string, category_id: int|null, brand_id: int|null, type: string|null, active: bool|null}
+     * @return array{q: string, category_id: int|null, brand_id: int|null, type: string|null, active: bool|null, archived: bool}
      */
     private function filters(Request $request): array
     {
@@ -156,7 +177,7 @@ final readonly class ProductController
         $category = $request->integer('category_id');
         $brand = $request->integer('brand_id');
         $type = ProductType::tryFrom((string) $request->query('type'));
-        $active = $request->query('active');
+        $active = $request->boolean('archived') ? null : $request->query('active');
 
         return [
             'q' => is_string($term) ? mb_substr(trim($term), 0, 120) : '',
@@ -168,6 +189,7 @@ final readonly class ProductController
                 '0', 'false' => false,
                 default => null,
             },
+            'archived' => $request->boolean('archived'),
         ];
     }
 
@@ -190,6 +212,10 @@ final readonly class ProductController
             'brand_name' => $product->brand?->name,
             'description' => $product->description,
             'active' => $product->active,
+            'archived' => $product->trashed(),
+            'image_version' => $product->image_version,
+            'category_archived' => $product->category?->trashed() ?? false,
+            'brand_archived' => $product->brand?->trashed() ?? false,
             'variants_count' => $product->variants_count,
             'unit' => $product->unit,
             'barcode' => $product->primaryBarcode(),

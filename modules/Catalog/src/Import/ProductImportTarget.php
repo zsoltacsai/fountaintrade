@@ -53,10 +53,13 @@ final class ProductImportTarget implements ImportTarget
         'unknown_category' => 'catalog::import.issues.unknown_category',
         'unknown_brand' => 'catalog::import.issues.unknown_brand',
         'limit_exceeded' => 'catalog::import.issues.limit_exceeded',
+        'product_archived' => 'catalog::import.issues.product_archived',
         'invalid_barcode' => 'catalog::import.issues.invalid_barcode',
         'duplicate_barcode' => 'catalog::import.issues.duplicate_barcode',
         'duplicate_barcode_in_file' => 'catalog::import.issues.duplicate_barcode_in_file',
         'barcode_checksum' => 'catalog::import.issues.barcode_checksum',
+        'category_restored' => 'catalog::import.issues.category_restored',
+        'brand_restored' => 'catalog::import.issues.brand_restored',
         'negative_price' => 'catalog::import.issues.negative_price',
         'invalid_price' => 'catalog::import.issues.invalid_price',
         'unknown_vat_rate' => 'catalog::import.issues.unknown_vat_rate',
@@ -301,6 +304,10 @@ final class ProductImportTarget implements ImportTarget
             $existing = $this->lookup($sku, $lock);
         }
 
+        if ($existing !== null && $existing->trashed()) {
+            return ProductResolution::invalid([new ImportIssue('product_archived', 'sku')], $existing, $key);
+        }
+
         $issues = [];
 
         $creating = $context->option('create_missing', 'off') === 'on';
@@ -310,6 +317,10 @@ final class ProductImportTarget implements ImportTarget
             $categoryName = $provided['category'];
 
             if (is_string($categoryName)) {
+                if ($creating && $this->lookups->categoryArchived($categoryName)) {
+                    $issues[] = new ImportIssue('category_restored', 'category', ImportSeverity::Warning);
+                }
+
                 $categoryId = $this->lookups->categoryId($categoryName, $persist, $context->actorId, $context->runId);
 
                 if ($categoryId === null && ! $creating) {
@@ -326,6 +337,10 @@ final class ProductImportTarget implements ImportTarget
             $brandName = $provided['brand'];
 
             if (is_string($brandName)) {
+                if ($creating && $this->lookups->brandArchived($brandName)) {
+                    $issues[] = new ImportIssue('brand_restored', 'brand', ImportSeverity::Warning);
+                }
+
                 $brandId = $this->lookups->brandId($brandName, $persist, $context->actorId, $context->runId);
 
                 if ($brandId === null && ! $creating) {
@@ -682,7 +697,7 @@ final class ProductImportTarget implements ImportTarget
             return null;
         }
 
-        $query = Product::query()->with('barcodes')->whereKey($productId);
+        $query = Product::query()->withTrashed()->with('barcodes')->whereKey($productId);
 
         if ($lock) {
             $query->lockForUpdate();
@@ -693,7 +708,7 @@ final class ProductImportTarget implements ImportTarget
 
     private function lookup(string $sku, bool $lock): ?Product
     {
-        $query = Product::query()->with('barcodes')->where('sku', $sku)->orderBy('id');
+        $query = Product::query()->withTrashed()->with('barcodes')->where('sku', $sku)->orderBy('id');
 
         if ($lock) {
             $query->lockForUpdate();

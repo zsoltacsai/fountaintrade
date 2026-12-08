@@ -1,0 +1,1 @@
+- Adatvédelmi alapok S8: `Privacy\SaleTenantData` (a munkaterület törlésekor az eladások megjegyzése ürül, az eladások maradnak); a szolgáltató címkézi a Core `TenantDataEraser` szerződéshez.

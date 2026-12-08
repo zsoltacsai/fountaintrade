@@ -144,7 +144,7 @@ final class ProductManagementTest extends TestCase
         $this->assertSame('Renamed product', $product->refresh()->name);
     }
 
-    public function test_a_manager_deletes_a_product(): void
+    public function test_a_manager_archives_a_product(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $product = $this->createProduct($tenantId);
@@ -155,6 +155,7 @@ final class ProductManagementTest extends TestCase
             ->assertRedirect(route('catalog.products.index'));
 
         $this->assertNull(Product::withoutTenantScope()->find($product->id));
+        $this->assertNotNull(Product::withoutTenantScope()->onlyTrashed()->find($product->id));
     }
 
     public function test_a_cashier_cannot_view_or_manage_products(): void

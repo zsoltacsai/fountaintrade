@@ -7,6 +7,7 @@ namespace FountainTrade\Inventory\Services;
 use FountainTrade\Inventory\Contracts\InactiveLocation;
 use FountainTrade\Inventory\Contracts\InvalidStockTransfer;
 use FountainTrade\Inventory\Contracts\StockLedger;
+use FountainTrade\Inventory\Contracts\StockLotQuantity;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Inventory\Contracts\StockTransferData;
@@ -97,6 +98,10 @@ final readonly class EloquentStockTransfers implements StockTransfers
                     reason: StockMovementReason::TransferIn,
                     note: $note,
                     actorId: $input->actorId,
+                    lots: array_map(
+                        static fn (StockLotQuantity $lot): StockLotQuantity => new StockLotQuantity($lot->lotNumber, $lot->expiresOn, ltrim($lot->quantity, '-')),
+                        $out->lots,
+                    ),
                 ));
 
                 $stored[] = StockTransferLine::query()->create([

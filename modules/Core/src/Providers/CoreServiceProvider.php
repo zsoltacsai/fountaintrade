@@ -11,16 +11,21 @@ use FountainTrade\Core\Authorization\NoPlatformAdministration;
 use FountainTrade\Core\Authorization\PermissionCatalog;
 use FountainTrade\Core\Authorization\TenantPermissionResolver;
 use FountainTrade\Core\Calendar\HungarianNameDays;
+use FountainTrade\Core\Console\Commands\AnonymizeExpiredRecords;
 use FountainTrade\Core\Console\Commands\CheckTranslations;
 use FountainTrade\Core\Console\Commands\DisableFeatureFlag;
 use FountainTrade\Core\Console\Commands\EnableFeatureFlag;
+use FountainTrade\Core\Console\Commands\FinalizeDeletedTenants;
 use FountainTrade\Core\Console\Commands\ListFeatureFlags;
 use FountainTrade\Core\Console\Commands\PruneAuditLogs;
 use FountainTrade\Core\Console\Commands\PruneConsentLogs;
 use FountainTrade\Core\Console\Commands\PruneInvitations;
 use FountainTrade\Core\Console\Commands\PruneNotifications;
 use FountainTrade\Core\Console\Commands\PrunePermissions;
+use FountainTrade\Core\Console\Commands\PruneTenantExports;
+use FountainTrade\Core\Console\Commands\PurgeDeletedTenants;
 use FountainTrade\Core\Console\Commands\PurgeFeatureFlags;
+use FountainTrade\Core\Console\Commands\RemindPrivacyDeadlines;
 use FountainTrade\Core\Console\Commands\ReportRetention;
 use FountainTrade\Core\Console\Commands\SeedPlans;
 use FountainTrade\Core\Console\Commands\SeedReferenceData;
@@ -48,14 +53,23 @@ use FountainTrade\Core\Contracts\Notifications\NotificationInbox;
 use FountainTrade\Core\Contracts\Privacy\ConsentLog;
 use FountainTrade\Core\Contracts\Privacy\ConsentState;
 use FountainTrade\Core\Contracts\Privacy\CookieRegistry;
+use FountainTrade\Core\Contracts\Privacy\ExpiredRecordRetention;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataExportRenderer;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataSubjectRights;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRegimes;
+use FountainTrade\Core\Contracts\Privacy\PrivacyRequests;
 use FountainTrade\Core\Contracts\Privacy\RetentionPolicy;
 use FountainTrade\Core\Contracts\Privacy\RetentionRuleSource;
+use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
+use FountainTrade\Core\Contracts\Privacy\TenantFinalization;
+use FountainTrade\Core\Contracts\Privacy\TenantLifecycle;
+use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TaxpayerLookup;
 use FountainTrade\Core\Contracts\Tenancy\TenantAccess;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantDataPurge;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
 use FountainTrade\Core\Contracts\Tenancy\TenantOwners;
@@ -117,7 +131,15 @@ use FountainTrade\Core\Privacy\ConfigCookieRegistry;
 use FountainTrade\Core\Privacy\ConfigPrivacyRegimes;
 use FountainTrade\Core\Privacy\ConfigRetentionRuleSource;
 use FountainTrade\Core\Privacy\CookieConsentState;
+use FountainTrade\Core\Privacy\CoreTenantData;
 use FountainTrade\Core\Privacy\DatabaseConsentLog;
+use FountainTrade\Core\Privacy\DatabasePrivacyRequests;
+use FountainTrade\Core\Privacy\DatabaseTenantFinalization;
+use FountainTrade\Core\Privacy\DatabaseTenantLifecycle;
+use FountainTrade\Core\Privacy\JsonCsvPersonalDataExportRenderer;
+use FountainTrade\Core\Privacy\PrivacyDeadlineReminders;
+use FountainTrade\Core\Privacy\TaggedExpiredRecordRetention;
+use FountainTrade\Core\Privacy\TaggedPersonalDataSubjectRights;
 use FountainTrade\Core\Privacy\TaggedRetentionPolicy;
 use FountainTrade\Core\Registration\NavTaxpayerLookup;
 use FountainTrade\Core\Registration\TenantRegistrationService;
@@ -126,6 +148,7 @@ use FountainTrade\Core\Tenancy\EloquentTenantDirectory;
 use FountainTrade\Core\Tenancy\EloquentTenantInvoiceProfileDirectory;
 use FountainTrade\Core\Tenancy\ProfileTenantTimezone;
 use FountainTrade\Core\Tenancy\RoleBasedTenantOwners;
+use FountainTrade\Core\Tenancy\TaggedTenantDataPurge;
 use FountainTrade\Core\Tenancy\TenantAccessManager;
 use FountainTrade\Core\Tenancy\TenantQueuePayloadHook;
 use FountainTrade\Core\Tenancy\TenantQueuePropagator;
@@ -215,8 +238,19 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(ChunkedDeleter::class);
         $this->app->tag([ConfigRetentionRuleSource::class], RetentionRuleSource::TAG);
         $this->app->singleton(RetentionPolicy::class, TaggedRetentionPolicy::class);
+        $this->app->singleton(PrivacyRequests::class, DatabasePrivacyRequests::class);
+        $this->app->singleton(PersonalDataSubjectRights::class, TaggedPersonalDataSubjectRights::class);
+        $this->app->singleton(PersonalDataExportRenderer::class, JsonCsvPersonalDataExportRenderer::class);
+        $this->app->singleton(TenantLifecycle::class, DatabaseTenantLifecycle::class);
+        $this->app->singleton(ExpiredRecordRetention::class, TaggedExpiredRecordRetention::class);
+        $this->app->singleton(TenantFinalization::class, DatabaseTenantFinalization::class);
+        $this->app->singleton(PrivacyDeadlineReminders::class);
+        $this->app->singleton(CoreTenantData::class);
+        $this->app->tag([CoreTenantData::class], TenantPersonalDataSource::SOURCE_TAG);
+        $this->app->tag([CoreTenantData::class], TenantDataEraser::ERASER_TAG);
         $this->app->singleton(LegalDocuments::class, MarkdownLegalDocuments::class);
         $this->app->singleton(TenantDirectory::class, EloquentTenantDirectory::class);
+        $this->app->singleton(TenantDataPurge::class, TaggedTenantDataPurge::class);
         $this->app->scoped(TenantAccess::class, TenantAccessManager::class);
         $this->app->scoped(TenantOwners::class, RoleBasedTenantOwners::class);
         $this->app->scoped(TenantInvoiceProfileDirectory::class, EloquentTenantInvoiceProfileDirectory::class);
@@ -382,6 +416,11 @@ final class CoreServiceProvider extends ServiceProvider
                 PruneConsentLogs::class,
                 PruneNotifications::class,
                 PruneInvitations::class,
+                PruneTenantExports::class,
+                PurgeDeletedTenants::class,
+                FinalizeDeletedTenants::class,
+                AnonymizeExpiredRecords::class,
+                RemindPrivacyDeadlines::class,
                 ReportRetention::class,
             ]);
         }

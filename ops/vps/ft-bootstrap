@@ -45,6 +45,7 @@ readonly TLS_UNITS=(
 readonly TOOLS=(
     ops/deploy/ft-deploy
     ops/backup/ft-backup
+    ops/backup/ft-backup-report
     ops/monitor/ft-monitor
     ops/vps/ft-tls
     ops/vps/ft-bootstrap

@@ -8,16 +8,26 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import {
+    destroy as destroyRoute,
+    index as indexRoute,
+    restore as restoreRoute,
+    store as storeRoute,
+    update as updateRoute,
+} from '@/routes/catalog/categories';
+import { index as indexProducts } from '@/routes/catalog/products';
 
 type CategoryItem = {
     id: number;
     name: string;
     products_count: number;
+    archived: boolean;
 };
 
 const props = defineProps<{
     categories: CategoryItem[];
     canManage: boolean;
+    archived: boolean;
 }>();
 
 const { t } = useI18n();
@@ -26,7 +36,7 @@ const createForm = useForm({ name: '' });
 const editForm = useForm({ name: '' });
 
 const submitCreate = (): void => {
-    createForm.post('/app/catalog/categories', {
+    createForm.post(storeRoute.url(), {
         preserveScroll: true,
         onSuccess: () => createForm.reset(),
     });
@@ -48,7 +58,7 @@ const submitEdit = (): void => {
         return;
     }
 
-    editForm.put(`/app/catalog/categories/${editingId.value}`, {
+    editForm.put(updateRoute.url(editingId.value), {
         preserveScroll: true,
         onSuccess: () => {
             editingId.value = null;
@@ -59,7 +69,7 @@ const submitEdit = (): void => {
 const removeCategory = (category: CategoryItem): void => {
     if (
         !window.confirm(
-            t('catalog::products.categories.delete_confirm', {
+            t('catalog::products.categories.archive_confirm', {
                 name: category.name,
             }),
         )
@@ -67,9 +77,13 @@ const removeCategory = (category: CategoryItem): void => {
         return;
     }
 
-    router.delete(`/app/catalog/categories/${category.id}`, {
+    router.delete(destroyRoute.url(category.id), {
         preserveScroll: true,
     });
+};
+
+const restoreCategory = (item: CategoryItem): void => {
+    router.post(restoreRoute.url(item.id), {}, { preserveScroll: true });
 };
 </script>
 
@@ -134,6 +148,23 @@ const removeCategory = (category: CategoryItem): void => {
             </div>
         </form>
 
+        <div class="flex justify-end">
+            <Link
+                :href="
+                    archived
+                        ? indexRoute.url()
+                        : indexRoute.url({ query: { archived: 1 } })
+                "
+                class="text-sm text-primary underline"
+            >
+                {{
+                    archived
+                        ? t('catalog::products.categories.show_active')
+                        : t('catalog::products.categories.show_archived')
+                }}
+            </Link>
+        </div>
+
         <div class="overflow-x-auto rounded-lg border border-border">
             <table class="w-full border-collapse text-sm">
                 <thead class="bg-muted/40 text-left text-muted-foreground">
@@ -174,29 +205,44 @@ const removeCategory = (category: CategoryItem): void => {
                         <td v-if="canManage" class="p-3 text-right">
                             <div class="flex justify-end gap-2">
                                 <Button
+                                    v-if="category.archived"
                                     type="button"
                                     variant="outline"
                                     size="sm"
-                                    @click="startEdit(category)"
+                                    @click="restoreCategory(category)"
                                 >
                                     {{
                                         t(
-                                            'catalog::products.categories.form.edit',
+                                            'catalog::products.categories.form.restore',
                                         )
                                     }}
                                 </Button>
-                                <Button
-                                    type="button"
-                                    variant="destructive"
-                                    size="sm"
-                                    @click="removeCategory(category)"
-                                >
-                                    {{
-                                        t(
-                                            'catalog::products.categories.form.delete',
-                                        )
-                                    }}
-                                </Button>
+                                <template v-else>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="startEdit(category)"
+                                    >
+                                        {{
+                                            t(
+                                                'catalog::products.categories.form.edit',
+                                            )
+                                        }}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="destructive"
+                                        size="sm"
+                                        @click="removeCategory(category)"
+                                    >
+                                        {{
+                                            t(
+                                                'catalog::products.categories.form.archive',
+                                            )
+                                        }}
+                                    </Button>
+                                </template>
                             </div>
                         </td>
                     </tr>
@@ -213,7 +259,7 @@ const removeCategory = (category: CategoryItem): void => {
         </div>
 
         <Link
-            href="/app/catalog/products"
+            :href="indexProducts.url()"
             class="text-sm text-primary underline"
         >
             {{ t('catalog::products.nav') }}

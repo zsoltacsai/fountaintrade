@@ -29,6 +29,10 @@
             "description": "View the audit log of the tenant: who did what and when, without addresses or device details.",
             "roles": []
         },
+        "core.privacy.manage": {
+            "description": "Record and handle data subject requests: export, rectify and erase personal data of customers and suppliers.",
+            "roles": []
+        },
         "core.settings.view": {
             "description": "View the tenant settings (name, locale, country, currency).",
             "roles": ["manager", "accountant"]
@@ -50,6 +54,14 @@
         },
         "core.audit-log": {
             "description": "Tenant audit log viewer page for members with the audit permission.",
+            "since": "2.0.0"
+        },
+        "core.privacy-requests": {
+            "description": "Data subject request register and handling pages for members with the privacy permission.",
+            "since": "2.0.0"
+        },
+        "core.tenant-lifecycle": {
+            "description": "Workspace data export and workspace deletion request pages for the owner.",
             "since": "2.0.0"
         },
         "core.notifications": {

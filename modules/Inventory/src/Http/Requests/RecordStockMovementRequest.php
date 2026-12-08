@@ -23,6 +23,8 @@ final class RecordStockMovementRequest extends FormRequest
             'reason' => ['required', Rule::in(array_map(static fn (StockMovementReason $reason): string => $reason->value, StockMovementReason::manual()))],
             'quantity' => ['required', 'string', 'regex:/^-?\d{1,9}(?:\.\d{1,3})?$/'],
             'note' => ['nullable', 'string', 'max:500'],
+            'lot_number' => ['nullable', 'string', 'max:64'],
+            'expires_on' => ['nullable', 'date_format:Y-m-d'],
         ];
     }
 }

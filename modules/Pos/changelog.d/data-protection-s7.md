@@ -1,0 +1,1 @@
+- Adatvédelmi alapok S7 (7a., D4): `Privacy\SalePersonalDataSource` és `SalePersonalDataEraser` (a vevőhöz kötött eladások exportja; törléskor az eladás marad, a megjegyzés ürül).

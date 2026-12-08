@@ -62,7 +62,8 @@ final class ProductBrandTest extends TestCase
             ->delete(route('catalog.brands.destroy', ['brand' => $brand->id]))
             ->assertRedirect(route('catalog.brands.index'));
         $this->assertNull(ProductBrand::query()->find($brand->id));
-        $this->assertDatabaseHas('core_audit_logs', ['action' => 'catalog.brand.deleted', 'subject_id' => $brand->id]);
+        $this->assertNotNull(ProductBrand::query()->onlyTrashed()->find($brand->id));
+        $this->assertDatabaseHas('core_audit_logs', ['action' => 'catalog.brand.archived', 'subject_id' => $brand->id]);
     }
 
     public function test_the_list_is_tenant_scoped_and_shows_product_counts(): void
@@ -119,7 +120,7 @@ final class ProductBrandTest extends TestCase
         $this->assertNull($product->refresh()->brand_id);
     }
 
-    public function test_deleting_a_brand_leaves_its_products_without_a_brand(): void
+    public function test_archiving_a_brand_keeps_the_reference_of_its_products(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $brand = $this->brand($tenantId);
@@ -128,7 +129,7 @@ final class ProductBrandTest extends TestCase
 
         $this->actingAs($manager)->delete(route('catalog.brands.destroy', ['brand' => $brand->id]))->assertRedirect();
 
-        $this->assertNull($product->refresh()->brand_id);
+        $this->assertSame($brand->id, $product->refresh()->brand_id);
     }
 
     public function test_the_import_resolves_the_brand_and_rejects_an_unknown_one(): void
@@ -178,6 +179,47 @@ final class ProductBrandTest extends TestCase
         $again = $target->apply(new ImportRecord(3, ['sku' => 'CM-2', 'name' => 'Second', 'brand' => 'fresh brand']), new ImportContext(5, null, ImportMode::Apply, ['create_missing' => 'on']));
         $this->assertSame(ImportOutcome::Created, $again->outcome);
         $this->assertSame(1, ProductBrand::query()->count());
+    }
+
+    public function test_the_import_refuses_an_archived_product_and_reuses_an_archived_lookup_when_creating_missing(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, 'start', actor: 'test');
+        $brand = $this->brand($tenantId, 'Old Brand');
+        $product = $this->createProduct($tenantId, ['sku' => 'AR-1']);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager)->deleteJson(route('catalog.brands.destroy', ['brand' => $brand->id]))->assertOk();
+        $this->actingAs($manager)->deleteJson(route('catalog.products.destroy', ['product' => $product->id]))->assertOk();
+        $target = $this->app->make(ProductImportTarget::class);
+        $context = new ImportContext(8, null, ImportMode::Apply, ['create_missing' => 'on']);
+
+        $archived = $target->apply(new ImportRecord(2, ['sku' => 'ar-1', 'name' => 'Again']), $context);
+        $reused = $target->apply(new ImportRecord(3, ['sku' => 'AR-2', 'name' => 'New', 'brand' => 'Old Brand']), $context);
+
+        $this->assertSame(ImportOutcome::Failed, $archived->outcome);
+        $this->assertSame('product_archived', $archived->issues[0]->code);
+        $this->assertSame(ImportOutcome::Created, $reused->outcome);
+        $this->assertSame($brand->id, Product::query()->where('sku', 'AR-2')->value('brand_id'));
+        $this->assertNull(ProductBrand::query()->onlyTrashed()->find($brand->id));
+    }
+
+    public function test_the_import_plan_warns_that_applying_restores_an_archived_brand_or_category(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $brand = $this->brand($tenantId, 'Old Brand');
+        $category = $this->createCategory($tenantId, 'Old Category');
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager)->deleteJson(route('catalog.brands.destroy', ['brand' => $brand->id]))->assertOk();
+        $this->actingAs($manager)->deleteJson(route('catalog.categories.destroy', ['category' => $category->id]))->assertOk();
+        $target = $this->app->make(ProductImportTarget::class);
+        $record = new ImportRecord(2, ['sku' => 'WR-1', 'name' => 'Warned', 'brand' => 'Old Brand', 'category' => 'Old Category']);
+
+        $plan = $target->plan($record, new ImportContext(9, null, ImportMode::Plan, ['create_missing' => 'on']));
+
+        $this->assertSame(ImportAction::Create, $plan->action);
+        $this->assertEqualsCanonicalizing(['brand_restored', 'category_restored'], array_map(static fn ($issue): string => $issue->code, $plan->issues));
+        $this->assertNotNull(ProductBrand::query()->onlyTrashed()->find($brand->id));
+        $this->assertNotNull(ProductCategory::query()->onlyTrashed()->find($category->id));
     }
 
     public function test_a_concurrent_creation_of_the_same_lookup_resolves_to_the_existing_row(): void
