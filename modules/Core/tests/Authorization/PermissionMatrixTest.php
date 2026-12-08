@@ -29,6 +29,7 @@ final class PermissionMatrixTest extends TestCase
         $this->enableFeature('core.members');
         $this->enableFeature('core.tenant-settings');
         $this->enableFeature('core.audit-log');
+        $this->enableFeature('core.privacy-requests');
     }
 
     public function test_the_matrix_lists_every_declared_permission_and_every_system_role(): void
@@ -124,6 +125,7 @@ final class PermissionMatrixTest extends TestCase
             'core.roles.view' => $this->getJson(route('core.roles.index')),
             'core.roles.manage' => $this->postJson(route('core.roles.store'), ['name' => 'Stock keeper', 'permissions' => []]),
             'core.audit.view' => $this->getJson(route('core.audit.index')),
+            'core.privacy.manage' => $this->getJson(route('core.privacy-requests.index')),
             'core.settings.view' => $this->getJson(route('core.tenant-settings.show')),
             'core.settings.manage' => $this->patchJson(route('core.tenant-settings.update'), ['name' => 'Renamed Store', 'locale' => 'hu']),
             default => $this->fail("No HTTP probe for [{$permission}]; add one to PermissionMatrixTest."),
