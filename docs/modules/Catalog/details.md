@@ -56,6 +56,15 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - A `ProductImportTarget::revert()` (I5): a létrehozott terméket a `ProductDeletion`-nel törli, ha nincs változata és nincs rá hivatkozás (Inventory: készletszint vagy mozgás; Purchasing: átvételi sor; Pos: eladási sor); a módosítottnál a teljes korábbi állapotot a `ProductWriter::restore()` írja vissza (törölt kategória vagy vonalkód-ütközés: kihagyás). Részletek: Import `details.md`.
 
+## Termékkép (G1–G4)
+
+- **G1 – tárolás:** a feltöltött JPEG/PNG/WebP kép a szerveren WebP-re újrakódolva, három méretben (`thumb` 160, `medium` 640, `original` 1600 px hosszabb oldal, nagyítás nélkül) kerül a `catalog.images.disk` lemezre (alapból `s3`), a `tenants/{tenantId}/catalog/products/{termék}/{verzió}-{méret}.webp` útvonalra. Az eredeti fájlt nem őrizzük meg, így a metaadatok (EXIF, GPS) nem maradnak a tárban; az EXIF-tájolást alkalmazzuk.
+- **G2 – korlátok:** legfeljebb 5 MiB és 25 megapixel; a tartalmat `getimagesize` és GD-dekódolás igazolja (nem a kliens MIME-ja vagy kiterjesztése), SVG és GIF elutasítva. Hibánál nem marad fájl a tárban.
+- **G3 – verzió:** a `catalog_products.image_version` (nullable, 16 karakter, bővítő migráció) azonosítja az aktuális képet; csere után az előző verzió fájljait a mentés után töröljük, így a böngésző-gyorsítótár nem ad vissza régi képet (az ETag a verzió és a méret). Audit: `catalog.product.image_set`, `catalog.product.image_removed`.
+- **G4 – kiszolgálás és életciklus:** `GET app/catalog/products/{termék}/image/{méret}` a `catalog.products.view` joggal, a bérlőn belül (más bérlő terméke 404), `Cache-Control: private`, ETag/304, `nosniff`; archivált terméknek is kiszolgálja. Feltölteni és törölni a `catalog.products.manage` joggal lehet, archivált terméken nem. A termék végleges törlése és a bérlő purge-ja törli a fájlokat.
+- Szerződés (additív): `ProductData::$hasImage` (alapérték `false`). A kép nem kerül a `catalog.product.*` eseményekbe.
+- Halasztva: tömeges képfeltöltés és kép az importban (az Import modul URL-letöltése SSRF-védelmet igényel, külön döntés), több kép egy termékhez/galéria (nincs rá üzleti igény a tervben), CDN és aláírt URL (az éles S3-szolgáltató még nincs kiválasztva).
+
 ## Nyilvános szerződések (`src/Contracts`)
 
 - `Contracts\ProductCatalog`: `find(int|string $id): ?ProductData`, `findBySku(string $sku): ?ProductData`, **`findByBarcode(string $barcode): ?ProductData`** (új, a kanonikus és a GTIN-kitöltött kulcson keres, tehát az UPC-A és az EAN-13 forma ugyanazt a terméket adja; érvénytelen vagy ismeretlen kódra `null`); mindig az aktuális bérlőre szűrve, bérlő-kontextus nélkül `MissingTenantContext`.
@@ -92,7 +101,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 ## Nyitott feladatok
 
-- Kép (objektumtár-feltöltés) és bővített ár-validáció (a terv 3. és 5. pontja).
+- Bővített ár-validáció (a terv 3. és 5. pontja); a kép megvan (G1–G4).
 - Címkesablonok (méret, mezők) és közvetlen nyomtató-integráció; a mostani címke böngészőből nyomtatható.
 - Az ár-audit érték nélkül marad a `catalog.product.updated` eseményben; az előtte/utána érték az ártörténetben (`catalog_price_history`) van.
 - Bővíthető, bérlői mértékegység-lista kezelőfelülettel (K2); a `unit` ma szabad szövegű, a beépített alapértékekre normalizálva.

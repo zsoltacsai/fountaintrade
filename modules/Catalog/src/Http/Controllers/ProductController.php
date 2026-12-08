@@ -213,6 +213,7 @@ final readonly class ProductController
             'description' => $product->description,
             'active' => $product->active,
             'archived' => $product->trashed(),
+            'image_version' => $product->image_version,
             'category_archived' => $product->category?->trashed() ?? false,
             'brand_archived' => $product->brand?->trashed() ?? false,
             'variants_count' => $product->variants_count,

@@ -36,6 +36,7 @@ final class CatalogServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/catalog.php', 'catalog');
         $this->app->scoped(ProductPricing::class);
         $this->app->scoped(ProductLookups::class);
         $this->app->scoped(ProductCatalog::class, EloquentProductCatalog::class);
