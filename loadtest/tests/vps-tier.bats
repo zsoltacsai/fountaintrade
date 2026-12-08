@@ -111,3 +111,24 @@ meminfo() {
     LT_NPROC=2 run "$work/vps-500.sh" vps-local --dry-run
     [ "$status" -eq 75 ]
 }
+
+@test "a meminfo without a MemTotal line is a clear 75 error and writes nothing" {
+    printf 'MemFree:         100000 kB\n' >"$LT_MEMINFO"
+    export LT_NPROC=4
+
+    run "$SCRIPT"
+
+    [ "$status" -eq 75 ]
+    [[ $output == *"MemTotal"* ]]
+    [ ! -e "$LT_TIERS_DIR/vps-local.env" ]
+}
+
+@test "a missing meminfo file is the same clear 75 error" {
+    export LT_NPROC=4
+    rm -f "$LT_MEMINFO"
+
+    run "$SCRIPT"
+
+    [ "$status" -eq 75 ]
+    [[ $output == *"MemTotal"* ]]
+}

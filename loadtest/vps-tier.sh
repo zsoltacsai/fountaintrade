@@ -44,7 +44,11 @@ if ! [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
 fi
 
 cpus="${LT_NPROC:-$(nproc)}"
-total_kib=$(awk '/^MemTotal:/ {print $2}' "$MEMINFO")
+total_kib=$(awk '/^MemTotal:/ {print $2}' "$MEMINFO" 2>/dev/null || true)
+if ! [[ "$total_kib" =~ ^[0-9]+$ ]]; then
+    echo "cannot read the total memory (no MemTotal line in ${MEMINFO}); cannot size the tier" >&2
+    exit 75
+fi
 total_mib=$((total_kib / 1024))
 available_mib=$((total_mib - OS_RESERVE_MIB))
 
