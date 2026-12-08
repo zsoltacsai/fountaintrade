@@ -9,6 +9,7 @@ return [
     'failed_jobs_days' => 14,
     'tenant_delete_grace_days' => 30,
     'tenant_export_days' => 7,
+    'request_reminder_days' => 7,
 
     'rules' => [
         [

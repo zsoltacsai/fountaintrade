@@ -123,7 +123,7 @@ final class PrivacyRequestRegisterTest extends TestCase
         $this->assertSame(['privacy.request.completed', 'privacy.request.opened'], $audit);
         $this->assertSame([], array_diff(array_keys($row), [
             'id', 'tenant_id', 'type', 'status', 'subject_type', 'subject_id', 'regime', 'channel', 'requested_by', 'handled_by',
-            'received_at', 'due_at', 'extended_until', 'completed_at', 'rejection_reason', 'outcome', 'created_at', 'updated_at',
+            'received_at', 'due_at', 'extended_until', 'reminded_at', 'overdue_notified_at', 'completed_at', 'rejection_reason', 'outcome', 'created_at', 'updated_at',
         ]));
     }
 
