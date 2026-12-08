@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+printf 'curl %s\n' "$*" >>"${STUB_LOG:?}"
+
+if [[ ${STUB_CURL_FAIL:-0} == 1 ]]; then
+    exit 7
+fi
+
+printf 'HTTP/2 502\r\n'
+
+if [[ ${STUB_NO_HSTS:-0} != 1 ]]; then
+    printf 'strict-transport-security: max-age=31536000\r\n'
+fi
+
+printf '\r\n'

@@ -1,0 +1,53 @@
+# Üzemeltetési kézikönyv (VPS)
+
+Állapot: 2026-12-07 (R8). A kézikönyv a terv 7. szakaszának „Frissítő és üzemeltetés” sorát zárja a VPS-független oldalon: lépésről lépésre leírja, hogyan lesz egy üres VPS-ből a FountainTrade (Vendolum) éles környezete, és hogyan üzemeltethető. **Valódi VPS-en egyetlen lépése sincs végigjátszva**: a szkriptek bats-tesztje, a shellcheck, az edge nginx konfigurációjának `nginx -t` és valódi kérései, valamint a VPS-t szimuláló környezet (`ops/deploy-sim`) fut helyben; ami VPS-t, DNS-t, GitHubot, GHCR-t, S3-at vagy tanúsítványkiadót igényel, **nincs kipróbálva**, és az átvételi listában ([`vps-acceptance.md`](vps-acceptance.md)) kipróbálandóként szerepel.
+
+## Fejezetek
+
+| Fájl | Tartalom |
+|---|---|
+| [`install.md`](install.md) | az első telepítés: gazdagép, projektfájlok, `ft-bootstrap`, titkok, mentés, frissítő kulcsok, `ft-deploy install` |
+| [`tls.md`](tls.md) | DNS, TLS-lezárás az edge-en, tanúsítvány kiadása és megújítása (`ft-tls`), HSTS, visszaállás |
+| [`routine.md`](routine.md) | napi, heti és havi teendők, frissítés és visszalépés, riasztás esetén teendők, kapacitás |
+| [`vps-acceptance.md`](vps-acceptance.md) | **VPS-átvételi lista**: mit kell a valódi gépen lefuttatni és milyen eredmény fogadható el |
+| [`coverage.md`](coverage.md) | a terv 7., 10. és 14. szakaszának lefedettségi táblája: terv-pont, PR, állapot, mi van még hátra a VPS-en |
+
+## Sorrend dióhéjban
+
+| # | Lépés | Eszköz | Részletek |
+|---|---|---|---|
+| 1 | döntések, fiókok, DNS | – | `install.md` 1. pont |
+| 2 | gazdagép előkészítése (Docker, csomagok, tűzfal, idő) | kézi | `install.md` 2. pont |
+| 3 | projektfájlok a `/opt/fountaintrade` alá | `git clone` a címkére | `install.md` 3. pont |
+| 4 | előellenőrzés és telepítés: könyvtárak, egységek, időzítők | `ft-bootstrap preflight`, `ft-bootstrap install` | `install.md` 4. pont |
+| 5 | titkok és beállítások | `ft-bootstrap secrets`, `ft-bootstrap check-env` | `install.md` 5–6. pont |
+| 6 | mentési kulcsok, külső hely | `ft-backup keygen`, `ft-backup signing-keygen` | `install.md` 7. pont, [`../backup.md`](../backup.md) |
+| 7 | frissítő kulcspár | `php artisan ft:updates:keygen` | `install.md` 8. pont |
+| 8 | első telepítés | `ft-deploy install <verzió>` | `install.md` 9. pont, [`../deploy.md`](../deploy.md) |
+| 9 | TLS | `ft-tls issue`, `ft-tls enable` | `tls.md` |
+| 10 | figyelés és riasztás | `ft-monitor`, `ft-alert-webhook` | `install.md` 10. pont, [`../monitoring.md`](../monitoring.md) |
+| 11 | átvétel | – | `vps-acceptance.md` |
+
+## Döntések és előfeltételek (a Tulajdonosnál)
+
+| Téma | Állapot |
+|---|---|
+| VPS-szolgáltató és méret | a terv eredetileg Contabót, 4 vCPU / 8 GB méretet jelölt (terv 17. pont, 9. döntés); a pilot VPS-e a Hostingertől érkezik, az átadás kb. 2026-12-12/13; a csomag pontos adatait (vCPU, RAM, lemez, kernel, cgroup) az átvételi jegyzőkönyvben és a terheléses teszt jegyzőkönyvében rögzíteni kell |
+| Szolgáltatott S3 (alkalmazás-fájlok) | **nincs kiválasztva** (terv 11. pont); a mérés a 0.9 szeleten volt, a végleges döntés nyitott |
+| Külső mentési hely | **más szolgáltató vagy más fiók**, mint az alkalmazás S3-ja ([`../backup.md`](../backup.md) 3. pont); nincs kiválasztva |
+| Domain és DNS | a nyilvános név a Vendolum (`vendolum.com`); a pilot gazdanevét és a DNS-szolgáltatót a Tulajdonos adja meg |
+| E-mail (SMTP) | a meghívó-levél szinkron megy ki, SMTP nélkül a meghívó nem küldhető; nincs kiválasztva |
+| Riasztási csatorna | webhook (Slack, Mattermost vagy hasonló), az URL az `alert-webhook.url` fájlban; nincs kiválasztva |
+| GitHub-hozzáférés a VPS-hez | a tár privát: olvasási jogú deploy kulcs vagy token kell a projektfájlokhoz, és olvasási jogú token a GHCR-hez |
+
+## Ismert hiányok és megkötések
+
+- **A projektfájlok (`compose.prod.yaml`, `ops/`) nem részei a kiadási image-nek.** A kiadás image-cseréje (`ft-deploy deploy`) csak az image-eket cseréli; ha egy kiadás a `compose.prod.yaml`-t vagy az `ops/` alatti szkripteket is módosítja, azt a gazdagépen kézzel kell frissíteni (`git fetch`, `git checkout <címke>`, majd `ft-bootstrap install`, ami idempotens). Ennek automatizálása nincs megvalósítva; a kiadási jegyzetnek jeleznie kell, ha egy kiadás ilyen változást tartalmaz. Nyitott feladat.
+- **Hibafigyelés (Sentry vagy GlitchTip)** nincs bekötve; a napló a Docker naplózóján át érhető el, a figyelő a kivételek számát figyeli ([`../monitoring.md`](../monitoring.md)).
+- **Egyedi bérlői domainek TLS-e** nincs megoldva: az `ft-tls` egyetlen gazdanévre (`FT_TLS_DOMAIN`) ad ki tanúsítványt.
+- **Objektumzár vagy verziózás** a külső mentési helyen nincs kipróbálva ([`../backup.md`](../backup.md) 4. pont).
+- A passkey- és kulcsrotációs szabályok: [`../app-key-rotation.md`](../app-key-rotation.md).
+
+## Kapcsolódó dokumentumok
+
+[`../deploy.md`](../deploy.md) (kék-zöld telepítő, ügynök, aláírt kérések), [`../release-process.md`](../release-process.md) (kiadás), [`../backup.md`](../backup.md), [`../monitoring.md`](../monitoring.md), [`../scaling.md`](../scaling.md), [`../load-test.md`](../load-test.md) (a 500 bérlős mérés), [`../pilot-install-checklist.md`](../pilot-install-checklist.md) (pilot: flagek, NAV, biztonság), [`../app-key-rotation.md`](../app-key-rotation.md).

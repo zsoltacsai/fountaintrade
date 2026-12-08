@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+printf 'docker %s\n' "$*" >>"${STUB_LOG:?}"
+
+make_certificate() {
+    local directory=$1 cn=$2
+
+    mkdir -p "$directory"
+    openssl req -x509 -newkey rsa:2048 -nodes -keyout "$directory/privkey.pem" -out "$directory/fullchain.pem" -days 90 -subj "/CN=$cn" >/dev/null 2>&1
+}
+
+env_file() {
+    local previous=""
+    local argument
+
+    for argument in "$@"; do
+        if [[ $previous == --env-file ]]; then
+            printf '%s' "$argument"
+            return
+        fi
+        previous=$argument
+    done
+}
+
+case ${1:-} in
+    info)
+        [[ ${STUB_NO_DAEMON:-0} != 1 ]]
+        exit
+        ;;
+    run)
+        letsencrypt=""
+        domain=""
+        previous=""
+        for argument in "$@"; do
+            [[ $previous == --volume && $argument == *:/etc/letsencrypt ]] && letsencrypt=${argument%%:*}
+            [[ $previous == --domain ]] && domain=$argument
+            previous=$argument
+        done
+
+        if [[ " $* " == *" certonly "* ]]; then
+            make_certificate "$letsencrypt/live/$domain" "$domain"
+        elif [[ " $* " == *" renew "* && ${STUB_RENEW_CHANGES:-0} == 1 ]]; then
+            make_certificate "$letsencrypt/live/$STUB_RENEW_DOMAIN" "renewed"
+        fi
+        exit 0
+        ;;
+    compose)
+        if [[ ${2:-} == version ]]; then
+            [[ ${STUB_NO_COMPOSE:-0} != 1 ]]
+            exit
+        fi
+
+        file=$(env_file "$@")
+
+        if [[ " $* " == *" up "* && ${STUB_EDGE_TLS_FAIL:-0} == 1 && -n $file ]] && grep -q 'nginx-tls.conf' "$file"; then
+            exit 1
+        fi
+        exit 0
+        ;;
+esac
+
+exit 0

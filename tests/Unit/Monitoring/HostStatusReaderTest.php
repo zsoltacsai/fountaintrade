@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\Monitoring;
+namespace Tests\Unit\Monitoring;
 
 use App\Monitoring\HostStatusReader;
 use PHPUnit\Framework\TestCase;
@@ -59,6 +59,48 @@ final class HostStatusReaderTest extends TestCase
         $this->publish(gmdate('Y-m-d\TH:i:s\Z', time() - 3600), []);
 
         $this->assertTrue((new HostStatusReader($this->directory))->read()['stale']);
+    }
+
+    public function test_a_symlinked_status_file_is_not_followed(): void
+    {
+        $target = sys_get_temp_dir().'/ft-host-target-'.bin2hex(random_bytes(6)).'.json';
+        file_put_contents($target, json_encode(['schema' => 1, 'updated_at' => gmdate('Y-m-d\TH:i:s\Z'), 'checks' => []]));
+
+        try {
+            if (! @symlink($target, $this->directory.'/monitor.json')) {
+                $this->markTestSkipped('symlinks are not available');
+            }
+
+            $this->assertFalse((new HostStatusReader($this->directory))->read()['available']);
+        } finally {
+            unlink($target);
+        }
+    }
+
+    public function test_an_oversized_status_file_is_ignored(): void
+    {
+        file_put_contents($this->directory.'/monitor.json', json_encode([
+            'schema' => 1,
+            'updated_at' => gmdate('Y-m-d\TH:i:s\Z'),
+            'checks' => ['padding' => ['status' => 'ok', 'message' => str_repeat('x', 70000)]],
+        ]));
+
+        $this->assertFalse((new HostStatusReader($this->directory))->read()['available']);
+    }
+
+    public function test_a_status_file_just_under_the_limit_is_read(): void
+    {
+        $payload = json_encode([
+            'schema' => 1,
+            'updated_at' => gmdate('Y-m-d\TH:i:s\Z'),
+            'checks' => [],
+            'padding' => '',
+        ]);
+        $padding = str_repeat('x', 65536 - strlen((string) $payload));
+        file_put_contents($this->directory.'/monitor.json', str_replace('"padding":""', '"padding":"'.$padding.'"', (string) $payload));
+
+        $this->assertLessThanOrEqual(65536, filesize($this->directory.'/monitor.json'));
+        $this->assertTrue((new HostStatusReader($this->directory))->read()['available']);
     }
 
     public function test_unknown_statuses_and_malformed_files_are_ignored(): void

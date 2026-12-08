@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+printf 'systemctl %s\n' "$*" >>"${STUB_LOG:?}"
+
+case ${1:-} in
+    is-enabled) printf 'enabled\n' ;;
+esac
