@@ -164,3 +164,66 @@ publish_release() {
     [ "$status" -eq 1 ]
     [[ $output == *"does not exist"* ]]
 }
+
+publish_probe_release() {
+    local version=$1
+    cat >"$WORK/ops/vps/ft-bootstrap" <<PROBE
+#!/usr/bin/env bash
+if flock -n "$FT_ROOT/var/lib/fountaintrade/deploy.lock" true; then
+    printf 'free\n' >"$BATS_TEST_TMPDIR/lock-state"
+else
+    printf 'held\n' >"$BATS_TEST_TMPDIR/lock-state"
+fi
+[ ! -e "$BATS_TEST_TMPDIR/fail-install" ] || exit 1
+exec "$PROJECT_HOME/ops/vps/ft-bootstrap" "\$@"
+PROBE
+    chmod +x "$WORK/ops/vps/ft-bootstrap"
+    git -C "$WORK" add -A
+    git -C "$WORK" commit -q -m "release $version"
+    git -C "$WORK" tag "v$version"
+    git -C "$WORK" push -q "$REMOTE" main "v$version"
+}
+
+@test "the deployment lock is held while the install runs" {
+    make_hosts
+    publish_probe_release 1.1.0
+    bootstrap install --no-enable --project-dir "$HOST"
+
+    run bootstrap sync 1.1.0 --apply --project-dir "$HOST"
+
+    [ "$status" -eq 0 ]
+    [ "$(cat "$BATS_TEST_TMPDIR/lock-state")" = held ]
+}
+
+@test "a failed install is repeated by the next apply instead of reporting nothing to apply" {
+    make_hosts
+    publish_probe_release 1.1.0
+    bootstrap install --no-enable --project-dir "$HOST"
+    : >"$BATS_TEST_TMPDIR/fail-install"
+
+    run bootstrap sync 1.1.0 --apply --project-dir "$HOST"
+    [ "$status" -eq 1 ]
+    [[ $output == *"run ft-bootstrap sync 1.1.0 --apply again"* ]]
+    [ "$(git -C "$HOST" rev-parse HEAD)" = "$(git -C "$WORK" rev-parse v1.1.0)" ]
+
+    run bootstrap sync 1.1.0 --apply --project-dir "$HOST"
+    [ "$status" -eq 1 ]
+    [[ $output == *"repeating the install"* ]]
+    [[ $output != *"nothing to apply"* ]]
+
+    rm "$BATS_TEST_TMPDIR/fail-install"
+
+    run bootstrap sync 1.1.0 --apply --project-dir "$HOST"
+    [ "$status" -eq 0 ]
+    [[ $output == *"sync: done"* ]]
+
+    run bootstrap sync 1.1.0 --apply --project-dir "$HOST"
+    [ "$status" -eq 0 ]
+    [[ $output == *"nothing to apply"* ]]
+}
+
+@test "the git checkout of the project is trusted by path, not by a wildcard" {
+    run grep -n "safe.directory" "$VPS_HOME/ft-bootstrap"
+    [ "$status" -eq 0 ]
+    [[ $output != *"safe.directory='*'"* ]]
+}

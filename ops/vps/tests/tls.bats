@@ -16,8 +16,8 @@ setup() {
     [ "$status" -eq 0 ]
     grep -q 'certonly --webroot --webroot-path /var/www/acme --domain shop.example.test --email ops@example.test' "$STUB_LOG"
     grep -q -- '--volume .*/acme:/var/www/acme' "$STUB_LOG"
-    [ "$(stat -c %a "$FT_TLS_DIR/privkey.pem")" = 600 ]
-    [ "$(stat -c %a "$FT_TLS_DIR/fullchain.pem")" = 644 ]
+    [ "$(stat -L -c %a "$FT_TLS_DIR/privkey.pem")" = 600 ]
+    [ "$(stat -L -c %a "$FT_TLS_DIR/fullchain.pem")" = 644 ]
     openssl x509 -noout -in "$FT_TLS_DIR/fullchain.pem"
 }
 
@@ -164,4 +164,142 @@ setup() {
 @test "an unknown command is a usage error" {
     run tls frobnicate
     [ "$status" -eq 2 ]
+}
+
+@test "the certificate and the key are switched together through one symlink" {
+    run tls issue
+    [ "$status" -eq 0 ]
+    [ -L "$FT_TLS_DIR/current" ]
+    [ -L "$FT_TLS_DIR/fullchain.pem" ]
+    [ -L "$FT_TLS_DIR/privkey.pem" ]
+    [ "$(readlink "$FT_TLS_DIR/fullchain.pem")" = current/fullchain.pem ]
+    first=$(readlink "$FT_TLS_DIR/current")
+
+    tls renew
+    export STUB_RENEW_CHANGES=1 STUB_RENEW_DOMAIN=shop.example.test
+    run tls renew
+    [ "$status" -eq 0 ]
+    second=$(readlink "$FT_TLS_DIR/current")
+    [ "$first" != "$second" ]
+    openssl x509 -noout -subject -in "$FT_TLS_DIR/fullchain.pem" | grep -q renewed
+    [ "$(stat -L -c %a "$FT_TLS_DIR/privkey.pem")" = 600 ]
+    [ -d "$FT_TLS_DIR/$first" ]
+}
+
+@test "an unchanged certificate creates no new version" {
+    tls issue
+    first=$(readlink "$FT_TLS_DIR/current")
+
+    run tls renew
+
+    [ "$status" -eq 0 ]
+    [ "$(readlink "$FT_TLS_DIR/current")" = "$first" ]
+    [ "$(ls "$FT_TLS_DIR/versions" | wc -l)" -eq 1 ]
+}
+
+@test "only the three newest certificate versions are kept" {
+    tls issue
+    export STUB_RENEW_CHANGES=1 STUB_RENEW_DOMAIN=shop.example.test
+    for _ in 1 2 3 4 5; do
+        tls renew
+    done
+
+    [ "$(ls "$FT_TLS_DIR/versions" | wc -l)" -eq 3 ]
+    openssl x509 -noout -in "$FT_TLS_DIR/fullchain.pem"
+}
+
+@test "a flat layout from an earlier install is converted to the symlinks" {
+    mkdir -p "$FT_TLS_DIR"
+    openssl req -x509 -newkey rsa:2048 -nodes -keyout "$FT_TLS_DIR/privkey.pem" -out "$FT_TLS_DIR/fullchain.pem" -days 90 -subj /CN=flat >/dev/null 2>&1
+
+    run tls issue
+
+    [ "$status" -eq 0 ]
+    [ -L "$FT_TLS_DIR/fullchain.pem" ]
+    openssl x509 -noout -subject -in "$FT_TLS_DIR/fullchain.pem" | grep -q shop.example.test
+}
+
+@test "a certificate that does not match its key is not installed" {
+    export STUB_CERT_MISMATCH=1
+
+    run tls issue
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"do not belong together"* ]]
+    [ ! -e "$FT_TLS_DIR/fullchain.pem" ]
+}
+
+@test "a second run waits for the lock and gives up with a message" {
+    mkdir -p "$FT_STATE_DIR"
+    (flock -x 9 && : >"$BATS_TEST_TMPDIR/locked" && sleep 5) 9>"$FT_STATE_DIR/tls.lock" &
+    holder=$!
+    until [ -e "$BATS_TEST_TMPDIR/locked" ]; do sleep 0.1; done
+
+    export FT_TLS_LOCK_WAIT=1
+    run tls issue
+    kill "$holder" 2>/dev/null || true
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"another ft-tls run holds"* ]]
+    [ ! -e "$FT_TLS_DIR/fullchain.pem" ]
+}
+
+@test "status does not need the lock" {
+    mkdir -p "$FT_STATE_DIR"
+    (flock -x 9 && : >"$BATS_TEST_TMPDIR/locked" && sleep 3) 9>"$FT_STATE_DIR/tls.lock" &
+    holder=$!
+    until [ -e "$BATS_TEST_TMPDIR/locked" ]; do sleep 0.1; done
+
+    run tls status
+    kill "$holder" 2>/dev/null || true
+
+    [ "$status" -eq 0 ]
+}
+
+@test "renew without an installed certificate is a no-op, even with no settings" {
+    export FT_TLS_DOMAIN= FT_TLS_EMAIL= FT_CERTBOT_IMAGE=
+
+    run tls renew
+
+    [ "$status" -eq 0 ]
+    [[ $output == *"nothing to renew"* ]]
+    ! grep -q 'certbot\|renew' "$STUB_LOG"
+}
+
+@test "a corrupt private key is refused with its own message and nothing is installed" {
+    export STUB_CERT_CORRUPT=1
+
+    run tls issue
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"private key"*"unreadable or corrupt"* ]]
+    [ ! -e "$FT_TLS_DIR/fullchain.pem" ]
+}
+
+@test "pruning never removes the version that current points at, even with newer-looking names" {
+    tls issue
+    mkdir "$FT_TLS_DIR/versions/19700101T000000Z-1"
+    cp -a "$FT_TLS_DIR/current/." "$FT_TLS_DIR/versions/19700101T000000Z-1/"
+    ln -sfn versions/19700101T000000Z-1 "$FT_TLS_DIR/current"
+    for day in 1 2 3 4; do
+        mkdir "$FT_TLS_DIR/versions/2099010${day}T000000Z-1"
+    done
+
+    export STUB_RENEW_CHANGES=1 STUB_RENEW_DOMAIN=shop.example.test
+    run tls renew
+
+    [ "$status" -eq 0 ]
+    active=$(readlink "$FT_TLS_DIR/current")
+    [ -d "$FT_TLS_DIR/$active" ]
+    openssl x509 -noout -in "$FT_TLS_DIR/fullchain.pem"
+    openssl pkey -noout -in "$FT_TLS_DIR/privkey.pem"
+}
+
+@test "a lock wait that is not a number is a clear error" {
+    export FT_TLS_LOCK_WAIT=soon
+
+    run tls issue
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"FT_TLS_LOCK_WAIT must be a whole number of seconds"* ]]
 }
