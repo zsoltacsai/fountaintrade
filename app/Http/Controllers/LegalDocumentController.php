@@ -27,6 +27,11 @@ final readonly class LegalDocumentController
         return $this->render('privacy');
     }
 
+    public function cookies(): Response
+    {
+        return $this->render('cookies');
+    }
+
     public function dpa(): Response
     {
         return $this->present($this->agreement->forPublic(app()->getLocale()));

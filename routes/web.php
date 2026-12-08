@@ -22,6 +22,8 @@ Route::get('terms', [LegalDocumentController::class, 'terms'])->name('terms');
 
 Route::get('privacy', [LegalDocumentController::class, 'privacy'])->name('privacy');
 
+Route::get('cookies', [LegalDocumentController::class, 'cookies'])->name('cookies');
+
 Route::get('dpa', [LegalDocumentController::class, 'dpa'])->name('dpa');
 
 Route::prefix('{locale}')
@@ -34,6 +36,8 @@ Route::prefix('{locale}')
         Route::get('terms', [LegalDocumentController::class, 'terms'])->name('terms');
 
         Route::get('privacy', [LegalDocumentController::class, 'privacy'])->name('privacy');
+
+        Route::get('cookies', [LegalDocumentController::class, 'cookies'])->name('cookies');
 
         Route::get('dpa', [LegalDocumentController::class, 'dpa'])->name('dpa');
     });

@@ -7,6 +7,7 @@ import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { useI18n } from '@/composables/useI18n';
 import { toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
+import { edit as editConsent } from '@/routes/consent';
 import { edit as editProfile } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import type { NavItem } from '@/types';
@@ -23,6 +24,10 @@ const sidebarNavItems: NavItem[] = [
     {
         title: 'settings.nav.appearance',
         href: editAppearance(),
+    },
+    {
+        title: 'settings.nav.privacy',
+        href: editConsent(),
     },
 ];
 

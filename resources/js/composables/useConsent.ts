@@ -19,6 +19,12 @@ const state = reactive({
     visible: false,
     saving: false,
     stored: null as StoredConsent | null,
+    defaults: {
+        necessary: true,
+        analytics: false,
+        marketing: false,
+    } as ConsentCategories,
+    globalPrivacyControl: false,
 });
 
 function readStored(): StoredConsent | null {
@@ -108,10 +114,52 @@ function open(): void {
     state.visible = true;
 }
 
-function init(version: string): void {
+type ServerDecision = {
+    decided: boolean;
+    categories: Partial<ConsentCategories>;
+    decidedAt: string | null;
+    globalPrivacyControl?: boolean;
+};
+
+function init(version: string, decision?: ServerDecision): void {
     state.version = version;
     state.stored = readStored();
+    state.globalPrivacyControl = decision?.globalPrivacyControl === true;
+    state.defaults = {
+        necessary: true,
+        analytics: decision?.categories.analytics === true,
+        marketing: decision?.categories.marketing === true,
+    };
+
+    if (
+        (state.stored === null || state.stored.version !== version) &&
+        decision?.decided === true &&
+        decision.decidedAt !== null
+    ) {
+        state.stored = {
+            version,
+            decidedAt: decision.decidedAt,
+            categories: {
+                necessary: true,
+                analytics: decision.categories.analytics === true,
+                marketing: decision.categories.marketing === true,
+            },
+        };
+    }
+
     state.visible = state.stored === null || state.stored.version !== version;
+}
+
+function effective(): ConsentCategories {
+    if (state.globalPrivacyControl) {
+        return { necessary: true, analytics: false, marketing: false };
+    }
+
+    if (state.stored !== null && state.stored.version === state.version) {
+        return state.stored.categories;
+    }
+
+    return state.defaults;
 }
 
 function allows(category: ConsentCategory): boolean {
@@ -119,10 +167,7 @@ function allows(category: ConsentCategory): boolean {
         return true;
     }
 
-    return (
-        state.stored?.categories[category] === true &&
-        state.stored.version === state.version
-    );
+    return effective()[category] === true;
 }
 
 export function useConsent() {
@@ -138,10 +183,10 @@ export function useConsent() {
         rejectOptional,
         open,
         allows,
+        gpc: computed(() => state.globalPrivacyControl),
         categories: computed((): ConsentCategories => ({
+            ...effective(),
             necessary: true,
-            analytics: state.stored?.categories.analytics ?? false,
-            marketing: state.stored?.categories.marketing ?? false,
         })),
     };
 }

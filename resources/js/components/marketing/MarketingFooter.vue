@@ -4,7 +4,7 @@ import MarketingLogo from '@/components/marketing/MarketingLogo.vue';
 import { siteDomain } from '@/components/marketing/marketing';
 import { useConsent } from '@/composables/useConsent';
 import { useI18n } from '@/composables/useI18n';
-import { dpa, privacy, terms } from '@/routes';
+import { cookies, dpa, privacy, terms } from '@/routes';
 
 const { t } = useI18n();
 const { open } = useConsent();
@@ -50,6 +50,14 @@ const year = new Date().getFullYear();
                         class="underline-offset-4 hover:text-brand-ink hover:underline"
                     >
                         {{ t('welcome.footer.privacy') }}
+                    </Link>
+                </li>
+                <li>
+                    <Link
+                        :href="cookies()"
+                        class="underline-offset-4 hover:text-brand-ink hover:underline"
+                    >
+                        {{ t('welcome.footer.cookies') }}
                     </Link>
                 </li>
                 <li>
