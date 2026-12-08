@@ -36,6 +36,7 @@ Jegyzőkönyv: dátum, gép (szolgáltató, méret, disztribúció), az `ft-depl
 | T13 | A | Kiadás-ellenőrzés | `ft-deploy check` és az admin oldal a közzétett kiadásokkal | a telepíthető kiadások listája egyezik a GitHub Release-ekkel |
 | T14 | K | Karbantartási mód | `ft-deploy maintenance on`, majd böngészőből a főoldal és a kassza, `maintenance off` | 503 és a karbantartási oldal, `Retry-After`; a `/health/*` elérhető; a kikapcsolás után normál működés |
 | T15 | K | Gazdagép-fájlok szinkronja | egy kiadás, amely a `compose.prod.yaml`-t módosítja: `ft-bootstrap sync X.Y.Z`, majd `--apply`, `ft-bootstrap status`, `ft-deploy deploy X.Y.Z` | az előnézet a változó fájlokat listázza, az `--apply` kicsekkeli a címkét és idempotensen újratelepít, az ügynök újraindul és aktív, a telepítés az új `compose.prod.yaml`-lal sikeres; futó telepítés alatt az `--apply` megtagadva; sikertelen telepítés után ugyanaz a `sync X.Y.Z --apply` megismétli a telepítést (nem „nothing to apply”) |
+| T16 | K | Gazdagép-fájlok szinkronja az admin felületről | `/admin/updates`, egy kiadás, amely a `compose.prod.yaml`-t módosítja: „Gazdagép-fájlok frissítése”, jelszó; közben `journalctl -u ft-deploy-agent -f` | a kérés `sync`, az eredmény `success` (vagy `busy`, ha fut telepítés), az ügynök `agent restarting` napló után újraindul és a szívverése visszatér; a gomb csak a gazdagép-fájlokat módosító kiadásnál látszik; a kérésben nincs titok (`/var/lib/fountaintrade/requests/processed/*.json`) |
 
 ## S. TLS
 
@@ -85,6 +86,7 @@ Jegyzőkönyv: dátum, gép (szolgáltató, méret, disztribúció), az `ft-depl
 | M6 | A | A napló forgatása | `logrotate -d /etc/logrotate.d/fountaintrade` és hetek múlva a naplók mérete | a szabály érvényes; a naplók nem nőnek korlátlanul |
 | M7 | A | Docker-napló | `docker inspect` a `LogConfig`-ra | `json-file`, `max-size` 20 MB, `max-file` 5 |
 | M8 | K | Szívverés kívülről | `FT_MONITOR_PING_URL_FILE` egy külső szívverés-figyelő ping-címére (`0600`); majd `systemctl stop ft-monitor.timer` 10 percre | a szolgáltatás a ping elmaradása miatt riaszt (a belső figyelő erre képtelen); az időzítő visszakapcsolása után a ping folytatódik, `crit` esetén a beállított végződéssel |
+| M9 | A | Hibafigyelés | `ERROR_REPORTING_DSN` beállítása, `docker compose exec app php artisan error-reporting:test`, majd egy kikényszerített 500-as hiba | a GlitchTip/Sentry megjeleníti az eseményt kiadással és környezettel; az eseményben nincs e-mail, IP, jelszó, token, kérés-törzs, bérlő-azonosító (csak kivonat); DSN nélkül nincs kimenő forgalom |
 
 ## L. Terhelés (500 bérlő)
 
