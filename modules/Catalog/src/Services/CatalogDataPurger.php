@@ -32,9 +32,7 @@ final readonly class CatalogDataPurger implements TenantDataPurger
     {
         $removed = 0;
 
-        if (DB::table('catalog_products')->where('tenant_id', $tenantId)->whereNotNull('image_version')->exists()) {
-            $this->images->deleteTenant($tenantId);
-        }
+        $this->images->deleteTenant($tenantId);
 
         foreach (self::TABLES as $table) {
             do {

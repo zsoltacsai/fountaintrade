@@ -12,6 +12,7 @@ use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 final readonly class ProductImages
@@ -99,7 +100,13 @@ final readonly class ProductImages
 
         $path = self::path($product->tenant_id, $product->id, $product->image_version, $size);
 
-        return $this->disk()->readStream($path);
+        try {
+            $stream = $this->disk()->readStream($path);
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_resource($stream) ? $stream : null;
     }
 
     /**
@@ -125,10 +132,19 @@ final readonly class ProductImages
 
     private function deleteVersion(int $tenantId, int $productId, string $version): void
     {
-        $this->disk()->delete(array_map(
-            static fn (string $size): string => self::path($tenantId, $productId, $version, $size),
-            array_keys(self::sizes()),
-        ));
+        try {
+            $this->disk()->delete(array_map(
+                static fn (string $size): string => self::path($tenantId, $productId, $version, $size),
+                array_keys(self::sizes()),
+            ));
+        } catch (Throwable $exception) {
+            Log::warning('The previous product image files could not be deleted.', [
+                'tenant_id' => $tenantId,
+                'product_id' => $productId,
+                'image_version' => $version,
+                'exception' => $exception::class,
+            ]);
+        }
     }
 
     private function disk(): Filesystem

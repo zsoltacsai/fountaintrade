@@ -14,7 +14,10 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurge;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
+use RuntimeException;
 use Tests\TestCase;
 
 final class ProductImageTest extends TestCase
@@ -146,6 +149,47 @@ final class ProductImageTest extends TestCase
         $this->actingAs($manager)->get(route('catalog.products.image.show', ['product' => $product->id, 'size' => 'thumb']))->assertOk();
         $this->actingAs($manager)->postJson(route('catalog.products.image.store', ['product' => $product->id]), ['image' => UploadedFile::fake()->image('b.jpg', 100, 100)])->assertNotFound();
         $this->assertNotNull(Product::withoutTenantScope()->onlyTrashed()->find($product->id)?->image_version);
+    }
+
+    public function test_a_missing_stored_file_is_a_404_not_a_server_error(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $product = $this->createProduct($tenantId);
+        $this->actAsTenant($tenantId);
+        $version = (string) $this->actingAs($manager)->postJson(route('catalog.products.image.store', ['product' => $product->id]), ['image' => UploadedFile::fake()->image('a.jpg', 100, 100)])->json('image_version');
+        Storage::disk('s3')->delete(ProductImages::path($tenantId, $product->id, $version, 'medium'));
+
+        $this->actingAs($manager)->get(route('catalog.products.image.show', ['product' => $product->id, 'size' => 'medium']))->assertNotFound();
+        $this->actingAs($manager)->get(route('catalog.products.image.show', ['product' => $product->id, 'size' => 'thumb']))->assertOk();
+    }
+
+    public function test_a_failing_cleanup_of_the_previous_version_is_logged_and_does_not_fail_the_replacement(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $product = $this->createProduct($tenantId);
+        $this->actAsTenant($tenantId);
+        $url = route('catalog.products.image.store', ['product' => $product->id]);
+        $this->actingAs($manager)->postJson($url, ['image' => UploadedFile::fake()->image('a.jpg', 100, 100)])->assertCreated();
+
+        $disk = Mockery::mock(Storage::disk('s3'))->makePartial();
+        $disk->shouldReceive('delete')->andThrow(new RuntimeException('storage offline'));
+        Storage::set('s3', $disk);
+        Log::spy();
+
+        $second = (string) $this->actingAs($manager)->postJson($url, ['image' => UploadedFile::fake()->image('b.jpg', 100, 100)])->assertCreated()->json('image_version');
+
+        $this->assertSame($second, $product->refresh()->image_version);
+        Log::getFacadeRoot()->shouldHaveReceived('warning')->once();
+    }
+
+    public function test_the_tenant_purge_removes_the_catalog_directory_even_without_a_recorded_image(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        Storage::disk('s3')->put('tenants/'.$tenantId.'/catalog/products/9/orphan-thumb.webp', 'x');
+
+        $this->app->make(TenantDataPurge::class)->purge($tenantId);
+
+        $this->assertSame([], Storage::disk('s3')->allFiles('tenants/'.$tenantId));
     }
 
     public function test_a_hard_delete_and_the_tenant_purge_remove_the_stored_files(): void
