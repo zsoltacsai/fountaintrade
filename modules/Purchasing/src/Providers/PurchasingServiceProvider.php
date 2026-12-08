@@ -6,6 +6,7 @@ namespace FountainTrade\Purchasing\Providers;
 
 use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
 use FountainTrade\Core\Contracts\Import\ImportTarget;
+use FountainTrade\Core\Contracts\Privacy\ExpiredRecordAnonymizer;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
@@ -20,6 +21,7 @@ use FountainTrade\Purchasing\Events\SupplierUpdated;
 use FountainTrade\Purchasing\Import\PurchaseReferenceGuard;
 use FountainTrade\Purchasing\Import\SupplierImportTarget;
 use FountainTrade\Purchasing\Listeners\RecordPurchaseAudit;
+use FountainTrade\Purchasing\Privacy\ExpiredReceiptAnonymizer;
 use FountainTrade\Purchasing\Privacy\SupplierPersonalDataEraser;
 use FountainTrade\Purchasing\Privacy\SupplierPersonalDataSource;
 use FountainTrade\Purchasing\Privacy\SupplierTenantData;
@@ -44,6 +46,7 @@ final class PurchasingServiceProvider extends ServiceProvider
         $this->app->tag([SupplierPersonalDataEraser::class], PersonalDataEraser::TAG);
         $this->app->tag([SupplierTenantData::class], TenantPersonalDataSource::SOURCE_TAG);
         $this->app->tag([SupplierTenantData::class], TenantDataEraser::ERASER_TAG);
+        $this->app->tag([ExpiredReceiptAnonymizer::class], ExpiredRecordAnonymizer::TAG);
 
         $config = $this->app->make(ConfigRepository::class);
         $commands = $config->get('deploy.expand_commands', []);

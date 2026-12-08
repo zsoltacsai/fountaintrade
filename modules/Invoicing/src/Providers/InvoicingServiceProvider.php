@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Providers;
 
+use FountainTrade\Core\Contracts\Privacy\ExpiredRecordAnonymizer;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
@@ -25,6 +26,7 @@ use FountainTrade\Invoicing\Invoices\EloquentNavTechnicalUserSettingsDirectory;
 use FountainTrade\Invoicing\Listeners\RecordInvoiceAudit;
 use FountainTrade\Invoicing\Listeners\RecordNavCredentialsAudit;
 use FountainTrade\Invoicing\Listeners\RecordProviderSelectionAudit;
+use FountainTrade\Invoicing\Privacy\ExpiredInvoiceAnonymizer;
 use FountainTrade\Invoicing\Privacy\InvoiceBuyerPersonalDataEraser;
 use FountainTrade\Invoicing\Privacy\InvoiceBuyerPersonalDataSource;
 use FountainTrade\Invoicing\Privacy\InvoicingTenantData;
@@ -49,6 +51,7 @@ final class InvoicingServiceProvider extends ServiceProvider
         $this->app->tag([InvoiceBuyerPersonalDataSource::class], PersonalDataSource::TAG);
         $this->app->tag([InvoiceBuyerPersonalDataEraser::class], PersonalDataEraser::TAG);
         $this->app->tag([InvoicingTenantData::class], TenantDataEraser::ERASER_TAG);
+        $this->app->tag([ExpiredInvoiceAnonymizer::class], ExpiredRecordAnonymizer::TAG);
     }
 
     public function boot(): void

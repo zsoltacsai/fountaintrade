@@ -10,6 +10,8 @@ return [
     'tenant_delete_grace_days' => 30,
     'tenant_export_days' => 7,
     'tenant_export_stale_hours' => 2,
+    'request_reminder_days' => 7,
+    'allow_unverified_accounting_retention' => false,
 
     'rules' => [
         [
@@ -236,7 +238,8 @@ return [
             'period' => ['kind' => 'days', 'config' => 'billing.claim_retention_months', 'default' => 24, 'days_per_unit' => 30],
             'basis' => 'legitimate_interest',
             'action' => 'delete',
-            'note' => 'Abuse prevention; no cleanup command yet (Billing).',
+            'enforced_by' => 'ft:billing:lifecycle:run',
+            'note' => 'Abuse prevention; the Billing lifecycle run prunes the expired claims.',
         ],
     ],
 ];

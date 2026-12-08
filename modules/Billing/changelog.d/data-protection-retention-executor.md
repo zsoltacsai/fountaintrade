@@ -1,0 +1,1 @@
+- Adatvédelmi alapok: `Lifecycle\BillingDataPurger` (`TenantDataPurger`): a munkaterület végleges eltávolításakor törli a bérlő előfizetéseit, eseményeit, kupon-beváltásait, próba-igénylés ujjlenyomatait és értesítési naplóját.

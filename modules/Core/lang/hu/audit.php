@@ -145,6 +145,8 @@ return [
         'tenant_deletion_cancelled' => 'Munkaterület törlésének visszavonása',
         'tenant_deletion_executed' => 'Munkaterület személyes adatainak törlése',
         'tenant_deletion_failed' => 'Munkaterület törlése sikertelen',
+        'tenant_finalized' => 'Munkaterület végleges eltávolítása a megőrzés után',
+        'privacy_retention_anonymized' => 'Lejárt számviteli bizonylatok anonimizálása',
         'privacy_erased' => 'Személyes adatok törölve vagy anonimizálva',
         'customers_customer_created' => 'Vevő létrehozva',
         'customers_customer_updated' => 'Vevő módosítva',
