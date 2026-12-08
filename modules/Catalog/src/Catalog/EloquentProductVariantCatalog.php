@@ -12,18 +12,19 @@ final readonly class EloquentProductVariantCatalog implements ProductVariantCata
 {
     public function find(int|string $id): ?ProductVariantData
     {
-        return ProductVariant::query()->find($id)?->toData();
+        return ProductVariant::query()->with('product')->find($id)?->toData();
     }
 
     public function findBySku(string $sku): ?ProductVariantData
     {
-        return ProductVariant::query()->where('sku', $sku)->first()?->toData();
+        return ProductVariant::query()->with('product')->where('sku', $sku)->first()?->toData();
     }
 
     public function forProduct(int|string $productId): array
     {
         /** @var list<ProductVariantData> $variants */
         $variants = ProductVariant::query()
+            ->with('product')
             ->where('product_id', $productId)
             ->orderBy('id')
             ->get()

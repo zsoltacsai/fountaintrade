@@ -51,7 +51,7 @@ final class ProductAuditTest extends TestCase
             ->delete(route('catalog.products.destroy', ['product' => $product->id]))
             ->assertRedirect(route('catalog.products.index'));
 
-        $deleted = $this->auditRow('catalog.product.deleted');
+        $deleted = $this->auditRow('catalog.product.archived');
 
         $this->assertSame($tenantId, $deleted['tenant_id']);
         $this->assertSame($manager->id, $deleted['actor_id']);

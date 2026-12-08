@@ -68,7 +68,9 @@ final readonly class EloquentStockLedger implements StockLedger
         $delta = Quantity::toMillis($movement->quantity);
         $this->assertReasonMatchesQuantity($movement->reason, $delta, $movement->quantity);
 
-        if ($this->products->find($movement->productId) === null) {
+        $product = $this->products->find($movement->productId);
+
+        if ($product === null || ($product->archived && $delta > 0)) {
             throw ProductNotInCatalog::forProduct($movement->productId);
         }
 
