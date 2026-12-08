@@ -146,6 +146,8 @@ return [
         'tenant_deletion_cancelled' => 'Workspace deletion cancelled',
         'tenant_deletion_executed' => 'Workspace personal data erased',
         'tenant_deletion_failed' => 'Workspace deletion failed',
+        'tenant_finalized' => 'Workspace permanently removed after retention',
+        'privacy_retention_anonymized' => 'Expired accounting records anonymised',
         'customers_customer_created' => 'Customer created',
         'customers_customer_updated' => 'Customer changed',
         'customers_customer_deleted' => 'Customer deleted',

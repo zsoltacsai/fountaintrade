@@ -21,6 +21,16 @@ return [
             'body' => 'A munkaterület ütemezett törlése vissza lett vonva.',
         ],
     ],
+    'privacy_deadline' => [
+        'due_soon' => [
+            'title' => 'Hamarosan lejár egy érintetti kérelem határideje',
+            'body' => 'A(z) :type kérelmet ekkorra kell megválaszolni: :date. Az Adatvédelmi kérelmek oldalon kezelheted.',
+        ],
+        'overdue' => [
+            'title' => 'Lejárt egy érintetti kérelem határideje',
+            'body' => 'A(z) :type kérelem határideje lejárt: :date. Kezeld minél előbb.',
+        ],
+    ],
     'title' => 'Értesítések',
     'description' => 'A munkaterülethez tartozó értesítéseid. Csak te látod őket.',
     'bell' => [

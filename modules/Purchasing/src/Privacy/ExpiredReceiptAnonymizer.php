@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Purchasing\Privacy;
+
+use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Privacy\ErasureOutcome;
+use FountainTrade\Core\Contracts\Privacy\ExpiredRecordAnonymizer;
+use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
+
+final readonly class ExpiredReceiptAnonymizer implements ExpiredRecordAnonymizer
+{
+    public const string RULE_ID = 'purchasing.receipts';
+
+    public const string MARKER = '[anonymized]';
+
+    private const int CHUNK = 1000;
+
+    public function __construct(private DatabaseManager $database) {}
+
+    public function ruleId(): string
+    {
+        return self::RULE_ID;
+    }
+
+    public function anonymizeBefore(int $tenantId, CarbonImmutable $recordedBefore): ErasureOutcome
+    {
+        $anonymized = $this->clear(
+            'purchasing_receipts',
+            $this->database->table('purchasing_receipts')
+                ->where('tenant_id', $tenantId)
+                ->where('received_at', '<', $recordedBefore)
+                ->where(static function (Builder $query): void {
+                    $query->whereNotNull('supplier_id')
+                        ->orWhereNotNull('supplier_name')
+                        ->orWhereNotNull('note')
+                        ->orWhereNotNull('actor_id');
+                }),
+            ['supplier_id' => null, 'supplier_name' => null, 'note' => null, 'actor_id' => null],
+            'purchasing_receipts.id',
+        ) + $this->clear(
+            'purchasing_receipt_lines',
+            $this->database->table('purchasing_receipt_lines')
+                ->join('purchasing_receipts', static function (JoinClause $join): void {
+                    $join->on('purchasing_receipts.tenant_id', '=', 'purchasing_receipt_lines.tenant_id')
+                        ->on('purchasing_receipts.id', '=', 'purchasing_receipt_lines.receipt_id');
+                })
+                ->where('purchasing_receipt_lines.tenant_id', $tenantId)
+                ->where('purchasing_receipts.received_at', '<', $recordedBefore)
+                ->where('purchasing_receipt_lines.description', '<>', self::MARKER),
+            ['description' => self::MARKER],
+            'purchasing_receipt_lines.id',
+        );
+
+        return new ErasureOutcome('purchasing_receipts', anonymized: $anonymized);
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     */
+    private function clear(string $table, Builder $query, array $values, string $idColumn): int
+    {
+        $cleared = 0;
+
+        do {
+            $ids = (clone $query)->orderBy($idColumn)->limit(self::CHUNK)->pluck($idColumn)->all();
+
+            if ($ids === []) {
+                break;
+            }
+
+            $cleared += $this->database->table($table)->whereIn('id', $ids)->update($values);
+        } while (count($ids) === self::CHUNK);
+
+        return $cleared;
+    }
+}

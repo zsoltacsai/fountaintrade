@@ -27,6 +27,8 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - `Privacy\InvoicingTenantData` (S8; `TenantDataEraser`, `priority()` 50): a munkaterület törlésekor a számlázó szolgáltatók és a NAV technikai felhasználó titkos beállításai (`invoicing_provider_settings`, `invoicing_nav_technical_user_settings`), az API tokenek, hozzáférések és a hívásnapló (`invoicing_api_*`) törlődnek; a számlák és az API-kérések naplója (idempotencia) a törvényi megőrzési ideig marad (`retained`).
 
+- `Privacy\ExpiredInvoiceAnonymizer` (`ExpiredRecordAnonymizer`, szabály `invoicing.invoices`): a számlázási idő (a számla dátuma, `invoice_date`, vagy a létrehozás napja) lejárta után a vevő pillanatképe (név `[anonymized]`, adószám, cím, megjegyzés, készítő azonosítója) ürül; az ország, az összegek és a sorok maradnak. Az `ft:retention:anonymize-expired` hívja (`docs/data-protection.md` 9. pont).
+
 ## Elfogadási feltételek
 
 | # | Adott | Amikor | Akkor | Ellenőrzi |
