@@ -1,0 +1,5 @@
+### 2026-12-08, Claude, POS: a K4 QA-megállapításainak javítása (a K5 ágon, `feat/pos-offline-admin-ui`)
+- Készült (külön commit a K5 PR-ban, a #151 QA-ja alapján): újrapárosítás 401 után a helyi sor megtartásával (`RepairForm.vue`, `pairing.ts`); a kliens a szerver `window_hours` értékét használja; a manifest hálózat-első a service workerben; az `invalid_return` okú ütközött visszárú nem foglalja le a visszavehető mennyiséget; a vonalkód-keresés követi a szerver UPC-A/EAN-13 kanonizálását (`barcode.ts`); a szinkron utáni törlés frissíti a listát; a 429 és az 5xx hibához felületi szöveg.
+- Szerződésváltozás: nincs (kliens-oldali változás, két új fordítási kulcscsoport: `failure.throttled|server`, `repair.*`).
+- Kipróbálva (Docker): vitest 54 teszt (új: `pairing.test.ts`, `barcode.test.ts`, a `window_hours` és az `invalid_return` esetei); `vp check`, `vue-tsc`; PHP `modules/Pos/tests/Offline` 63 teszt zöld; Pint, `ft:i18n:check`.
+- Nincs kipróbálva: a service worker és az újrapárosítás böngészőben; az `invalid_return` ütközés elutasítása után a kliens nem kap értesítést (a keret azért nem foglalt le, mert az ilyen visszárú eleve nem számít bele).
