@@ -42,6 +42,19 @@ final readonly class SupplierTenantData implements TenantDataEraser, TenantPerso
                 ];
             });
 
+        Receipt::query()
+            ->withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->whereNotNull('note')
+            ->orderBy('id')
+            ->each(function (Receipt $receipt) use (&$records): void {
+                $records[] = [
+                    'id' => $receipt->id,
+                    'received_at' => $receipt->received_at->toIso8601String(),
+                    'note' => $receipt->note,
+                ];
+            });
+
         return new PersonalDataExport('purchasing_suppliers', $records);
     }
 
@@ -70,11 +83,13 @@ final readonly class SupplierTenantData implements TenantDataEraser, TenantPerso
                 $anonymized++;
             });
 
-        $retained = Receipt::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->count();
+        $receipts = Receipt::query()->withoutGlobalScopes()->where('tenant_id', $tenantId);
+        $retained = (clone $receipts)->count();
+        $cleared = (clone $receipts)->whereNotNull('note')->update(['note' => null]);
 
         return new ErasureOutcome(
             'purchasing_suppliers',
-            anonymized: $anonymized,
+            anonymized: $anonymized + $cleared,
             retained: $retained,
             retentionBasis: $retained > 0 ? SupplierPersonalDataEraser::RETENTION_BASIS : null,
         );

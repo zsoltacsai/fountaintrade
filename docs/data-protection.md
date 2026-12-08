@@ -132,12 +132,12 @@ A munkaterület tulajdonosa a `/app/privacy/workspace` oldalon (`core.tenant-lif
 | Modul | Törlő | Mit tesz |
 |---|---|---|
 | Customers | `CustomerTenantData` | minden vevő anonimizálása (mint az S7-ben) |
-| Purchasing | `SupplierTenantData` | minden beszállító anonimizálása; a bevételezések maradnak (`retained`) |
+| Purchasing | `SupplierTenantData` | minden beszállító anonimizálása, a bevételezések megjegyzése ürül; a bevételezések maradnak (`retained`) |
 | Pos | `SaleTenantData` | az eladások szabad szövegű megjegyzése ürül; az eladás marad (`retained`) |
 | Invoicing | `InvoicingTenantData` | a számlázó szolgáltatók és a NAV technikai felhasználó titkos adatai, az API tokenek, hozzáférések és a hívásnapló törlődik; a számlák és az API-kérések naplója marad (`retained`) |
 | Core | `CoreTenantData` | értesítések, meghívók, szerepkör-hozzárendelések és tagságok törlése; a cégadat kapcsolattartója anonimizálva (`[deleted]`), a bérlő titkai (`tenants.secrets`) törölve |
 
-**A bérlő sora puha törléssel (`SoftDeletes`) marad.** A számviteli rekordok (számlák, eladások, bevételezések, pénztár, készletmozgás) a törvényi megőrzési ideig (Sztv. 169. §, 8 év) megmaradnak, ezért a `tenants` sor fizikai törlése nem lehetséges: a külső kulcsok miatt a gyerek-sorok is törlődnének. Emiatt **nincs Katalógus/Készlet törlési sorrend-probléma**: az S8 egyetlen modulból sem töröl terméket, készletszintet vagy mozgást, a Katalógus (`ProductDeletion`) hivatkozás-ellenőrzése érintetlen. A puha törölt bérlő sora és a hozzá tartozó számviteli adat a megőrzési idő lejárta után, külön, kézi döntéssel törölhető (nyitott pont lent).
+**A bérlő sora puha törléssel (`SoftDeletes`) marad.** A számviteli rekordok (számlák, eladások, bevételezések, pénztár, készletmozgás) a törvényi megőrzési ideig (Sztv. 169. §, 8 év) megmaradnak, ezért a `tenants` sor fizikai törlése nem lehetséges: a külső kulcsok miatt a gyerek-sorok is törlődnének. Emiatt az S8 egyetlen modulból sem töröl terméket, készletszintet vagy mozgást. A Katalógus és a Készlet fizikai törlését a Core `TenantDataPurge` (#138, `TenantDataPurger` címke: Készlet a Katalógus előtt, FK-biztos sorrendben) adja; ezt **csak a megőrzési idő letelte után** szabad hívni, ezért nem az S8 haladékidős törlése, hanem a megőrzés utáni végrehajtó hívja (külön szelet, a következő PR).
 
 **Korlátok és nyitott pontok.**
 - A felhasználói fiókok (`users`) nem törlődnek a munkaterület törlésekor: a fiók más munkaterületen is tag lehet; a saját fiók törlése külön jog (7. pont).
