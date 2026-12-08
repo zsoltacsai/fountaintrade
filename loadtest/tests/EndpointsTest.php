@@ -98,6 +98,45 @@ final class EndpointsTest extends LoadTestCase
         $this->assertNotEmpty($monthly->json('top_products'));
     }
 
+    #[Test]
+    public function a_feed_contains_exactly_the_tenants_products_in_every_format(): void
+    {
+        $expected = DB::table('lt_products')->where('tenant_id', 1)->count();
+
+        foreach (['csv', 'json', 'xml'] as $format) {
+            $this->postJson('/loadtest/feeds/generate', ['format' => $format], $this->tenantHeader(1))
+                ->assertOk()
+                ->assertJsonPath('format', $format)
+                ->assertJsonPath('products', $expected)
+                ->assertJsonPath('compressed_bytes', fn (int $bytes): bool => $bytes > 0);
+        }
+
+        $this->assertNotSame(
+            $this->postJson('/loadtest/feeds/generate', [], $this->tenantHeader(1))->json('checksum'),
+            $this->postJson('/loadtest/feeds/generate', [], $this->tenantHeader(2))->json('checksum'),
+        );
+        $this->postJson('/loadtest/feeds/generate', ['format' => 'yaml'], $this->tenantHeader(1))->assertUnprocessable();
+    }
+
+    #[Test]
+    public function a_marketplace_sync_walks_the_tenants_products_in_batches_and_never_touches_another_tenant(): void
+    {
+        $total = DB::table('lt_products')->where('tenant_id', 1)->count();
+        $foreignBefore = DB::table('lt_products')->where('tenant_id', 2)->max('updated_at');
+        $synced = 0;
+        $cursor = 0;
+
+        do {
+            $response = $this->postJson('/loadtest/marketplace/sync', ['batch' => 30, 'after' => $cursor, 'latency_ms' => 0], $this->tenantHeader(1))->assertOk();
+            $synced += (int) $response->json('synced');
+            $cursor = $response->json('next_cursor');
+        } while ($cursor !== null);
+
+        $this->assertSame($total, $synced);
+        $this->assertSame($foreignBefore, DB::table('lt_products')->where('tenant_id', 2)->max('updated_at'));
+        $this->postJson('/loadtest/marketplace/sync', ['batch' => 5000], $this->tenantHeader(1))->assertUnprocessable();
+    }
+
     private function productOf(int $tenantId, int $sequence): int
     {
         return (int) DB::table('lt_tenants')->where('id', $tenantId)->value('first_product_id') + $sequence - 1;

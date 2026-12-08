@@ -1,0 +1,720 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+readonly EXIT_PROBLEM=1
+readonly EXIT_USAGE=2
+
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+readonly SCRIPT_DIR
+
+ROOT=${FT_ROOT:-}
+PROJECT_DIR=${FT_PROJECT_DIR:-$(cd -- "$SCRIPT_DIR/../.." && pwd)}
+DRY_RUN=0
+ENABLE_UNITS=1
+WITH_TLS=0
+ALLOW_NON_ROOT=${FT_ALLOW_NON_ROOT:-0}
+SYNC_VERSION=""
+SYNC_APPLY=0
+SYNC_FETCH=1
+SYNC_VERIFY=0
+SYNC_REMOTE=${FT_SYNC_REMOTE:-origin}
+
+readonly REQUIRED_COMMANDS=(docker jq flock gzip openssl curl sha256sum sed awk)
+readonly HOST_PATHS=(compose.prod.yaml ops)
+readonly REQUIRED_APP_VARIABLES=(
+    APP_KEY APP_URL DB_PASSWORD DB_ROOT_PASSWORD REDIS_PASSWORD
+    AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION AWS_BUCKET AWS_ENDPOINT
+)
+readonly CORE_UNITS=(
+    ops/deploy/systemd/ft-deploy-agent.service
+    ops/monitor/systemd/ft-monitor.service
+    ops/monitor/systemd/ft-monitor.timer
+    ops/backup/systemd/ft-backup-full.service
+    ops/backup/systemd/ft-backup-full.timer
+    ops/backup/systemd/ft-backup-binlog.service
+    ops/backup/systemd/ft-backup-binlog.timer
+    ops/backup/systemd/ft-backup-drill.service
+    ops/backup/systemd/ft-backup-drill.timer
+)
+readonly TLS_UNITS=(
+    ops/vps/systemd/ft-tls-renew.service
+    ops/vps/systemd/ft-tls-renew.timer
+)
+readonly TOOLS=(
+    ops/deploy/ft-deploy
+    ops/backup/ft-backup
+    ops/monitor/ft-monitor
+    ops/vps/ft-tls
+    ops/vps/ft-bootstrap
+)
+readonly ENABLED_UNITS=(
+    ft-deploy-agent.service
+    ft-monitor.timer
+    ft-backup-full.timer
+    ft-backup-binlog.timer
+    ft-backup-drill.timer
+)
+readonly TLS_ENABLED_UNITS=(ft-tls-renew.timer)
+
+declare -i PROBLEMS=0
+declare -i WARNINGS=0
+
+usage() {
+    cat >&2 <<'USAGE'
+usage: ft-bootstrap <command> [options]
+
+commands:
+  preflight    check the host (read-only): OS, systemd, Docker, tools, memory, disk, ports, clock
+  install      create the directories, copy the example configuration, install and enable the systemd units
+  secrets      create /etc/fountaintrade/app.env with generated secrets (never overwrites)
+  check-env    list the variables app.env still lacks (names only)
+  status       show what is installed and enabled
+  sync VERSION update compose.prod.yaml and ops/ to the release tag vVERSION (preview; --apply to do it)
+
+options:
+  --dry-run        print what would change, change nothing
+  --no-enable      install the units but do not enable or start them
+  --with-tls       also install the certificate renewal timer (ft-tls)
+  --project-dir D  the directory holding compose.prod.yaml and ops/ (default: this checkout)
+  --apply          sync: check out the tag, re-run install and restart the update agent
+  --no-fetch       sync: do not run git fetch --tags first
+  --verify-tag     sync: require a valid git tag signature
+
+Environment: FT_ROOT (prefix for /etc, /var and /usr, for tests), FT_ALLOW_NON_ROOT=1, FT_SYNC_REMOTE (default origin).
+Exit code: 0 when ready, 1 when a check failed, 2 on usage errors.
+USAGE
+    exit "$EXIT_USAGE"
+}
+
+say() {
+    printf '%s\n' "$*"
+}
+
+ok() {
+    printf 'ok    %s\n' "$*"
+}
+
+warn() {
+    WARNINGS+=1
+    printf 'warn  %s\n' "$*"
+}
+
+fail() {
+    PROBLEMS+=1
+    printf 'FAIL  %s\n' "$*"
+}
+
+act() {
+    if ((DRY_RUN)); then
+        printf 'would %s\n' "$*"
+        return 0
+    fi
+    printf 'do    %s\n' "$*"
+    return 1
+}
+
+path_of() {
+    printf '%s%s' "$ROOT" "$1"
+}
+
+config_dir() {
+    path_of /etc/fountaintrade
+}
+
+state_dir() {
+    path_of /var/lib/fountaintrade
+}
+
+unit_dir() {
+    path_of /etc/systemd/system
+}
+
+check_root() {
+    if [[ $ALLOW_NON_ROOT == 1 || $EUID -eq 0 ]]; then
+        ok "running as root"
+    else
+        fail "run as root (the units, /etc/fountaintrade and /var/lib/fountaintrade are root-owned)"
+    fi
+}
+
+check_os() {
+    local os_release id version_id
+    os_release=$(path_of /etc/os-release)
+
+    if [[ $(uname -s) != Linux ]]; then
+        fail "Linux is required"
+        return
+    fi
+
+    if [[ ! -r $os_release ]]; then
+        warn "/etc/os-release is not readable, the distribution is unknown"
+        return
+    fi
+
+    id=$(sed -n 's/^ID=//p' "$os_release" | tr -d '"' | head -n 1)
+    version_id=$(sed -n 's/^VERSION_ID=//p' "$os_release" | tr -d '"' | head -n 1)
+
+    case $id in
+        debian | ubuntu) ok "distribution $id $version_id" ;;
+        *) warn "distribution $id $version_id was not exercised; the manual assumes Debian or Ubuntu" ;;
+    esac
+}
+
+check_systemd() {
+    if [[ -d $(path_of /run/systemd/system) ]]; then
+        ok "systemd is the init system"
+    else
+        fail "systemd is not running (the agent, the monitor and the backup run as systemd units)"
+    fi
+}
+
+check_bash() {
+    if ((BASH_VERSINFO[0] >= 5)); then
+        ok "bash ${BASH_VERSION%%(*}"
+    else
+        fail "bash 5 or newer is required"
+    fi
+}
+
+check_commands() {
+    local command_name
+
+    for command_name in "${REQUIRED_COMMANDS[@]}"; do
+        if command -v "$command_name" >/dev/null 2>&1; then
+            ok "command $command_name"
+        else
+            fail "command $command_name is missing"
+        fi
+    done
+}
+
+check_openssl() {
+    local version
+
+    command -v openssl >/dev/null 2>&1 || return 0
+    version=$(openssl version 2>/dev/null | awk '{print $2}')
+
+    if [[ ${version%%.*} =~ ^[0-9]+$ ]] && ((${version%%.*} >= 3)); then
+        ok "openssl $version (Ed25519 request signatures)"
+    else
+        fail "openssl 3.0 or newer is required for the signed update requests (found: ${version:-unknown})"
+    fi
+}
+
+check_docker() {
+    command -v docker >/dev/null 2>&1 || return 0
+
+    if docker compose version >/dev/null 2>&1; then
+        ok "docker compose plugin"
+    else
+        fail "the docker compose plugin is missing"
+    fi
+
+    if docker info >/dev/null 2>&1; then
+        ok "docker daemon reachable"
+    else
+        fail "the docker daemon is not reachable"
+    fi
+}
+
+check_cosign() {
+    local deploy_file
+    deploy_file=$(config_dir)/deploy.env
+
+    if [[ -f $deploy_file ]] && grep -q '^FT_COSIGN_VERIFY=1' "$deploy_file"; then
+        if command -v cosign >/dev/null 2>&1; then
+            ok "cosign (FT_COSIGN_VERIFY=1)"
+        else
+            fail "cosign is missing but FT_COSIGN_VERIFY=1"
+        fi
+    fi
+}
+
+check_memory() {
+    local meminfo total_kb total_mb
+
+    meminfo=$(path_of /proc/meminfo)
+    [[ -r $meminfo ]] || return 0
+    total_kb=$(awk '/^MemTotal:/ {print $2}' "$meminfo")
+    total_mb=$((total_kb / 1024))
+
+    if ((total_mb >= 7000)); then
+        ok "memory ${total_mb} MB"
+    else
+        warn "memory ${total_mb} MB is below the 8 GB the pilot sizing assumes (DB_INNODB_BUFFER_POOL_SIZE must be lowered)"
+    fi
+}
+
+check_disk() {
+    local target free_mb minimum=${FT_BOOTSTRAP_MIN_FREE_MB:-20480}
+
+    target=$(path_of /var/lib)
+    [[ -d $target ]] || target=$(path_of /)
+    free_mb=$(df -Pm "$target" | awk 'NR == 2 {print $4}')
+
+    if [[ $free_mb =~ ^[0-9]+$ ]] && ((free_mb >= minimum)); then
+        ok "free disk ${free_mb} MB under /var/lib"
+    else
+        fail "free disk ${free_mb:-unknown} MB under /var/lib is below ${minimum} MB"
+    fi
+}
+
+check_ports() {
+    local port listeners
+
+    command -v ss >/dev/null 2>&1 || {
+        warn "ss is missing, ports 80 and 443 were not checked"
+        return 0
+    }
+
+    listeners=$(ss -H -ltn 2>/dev/null || true)
+
+    for port in 80 443; do
+        if grep -Eq "[:.]${port}[[:space:]]" <<<"$listeners"; then
+            warn "something already listens on port $port (fine only if it is this stack's edge)"
+        else
+            ok "port $port is free"
+        fi
+    done
+}
+
+check_clock() {
+    command -v timedatectl >/dev/null 2>&1 || return 0
+
+    if [[ $(timedatectl show -p NTPSynchronized --value 2>/dev/null || true) == yes ]]; then
+        ok "clock is synchronised (signed update requests are age-limited)"
+    else
+        warn "the clock is not reported as synchronised; signed update requests and TLS depend on it"
+    fi
+}
+
+check_project() {
+    local file
+
+    for file in compose.prod.yaml ops/deploy/ft-deploy ops/backup/ft-backup ops/monitor/ft-monitor ops/deploy/edge/nginx.conf; do
+        if [[ -e $PROJECT_DIR/$file ]]; then
+            ok "project file $file"
+        else
+            fail "project file $file is missing under $PROJECT_DIR"
+        fi
+    done
+}
+
+cmd_preflight() {
+    check_root
+    check_os
+    check_systemd
+    check_bash
+    check_commands
+    check_openssl
+    check_docker
+    check_cosign
+    check_memory
+    check_disk
+    check_ports
+    check_clock
+    check_project
+
+    say "preflight: $PROBLEMS failed, $WARNINGS warnings"
+    ((PROBLEMS == 0)) || exit "$EXIT_PROBLEM"
+}
+
+make_directory() {
+    local directory=$1 mode=$2
+
+    if [[ -d $directory ]]; then
+        ok "directory $directory"
+        return
+    fi
+
+    act "create $directory (mode $mode)" || {
+        mkdir -p "$directory"
+        chmod "$mode" "$directory"
+    }
+}
+
+copy_example() {
+    local source=$1 target=$2 mode=$3
+
+    if [[ -e $target ]]; then
+        ok "kept existing $target"
+        return
+    fi
+
+    [[ -r $source ]] || {
+        fail "example $source is missing"
+        return
+    }
+
+    act "copy $source to $target (mode $mode)" || {
+        install -m "$mode" "$source" "$target"
+    }
+}
+
+install_unit() {
+    local relative=$1 target
+
+    target=$(unit_dir)/$(basename -- "$relative")
+
+    if [[ ! -r $PROJECT_DIR/$relative ]]; then
+        fail "unit $relative is missing under $PROJECT_DIR"
+        return
+    fi
+
+    act "install unit $(basename -- "$relative")" || {
+        sed "s#/opt/fountaintrade#$PROJECT_DIR#g" "$PROJECT_DIR/$relative" >"$target"
+        chmod 0644 "$target"
+    }
+}
+
+link_tool() {
+    local relative=$1 target
+
+    target=$(path_of /usr/local/bin)/$(basename -- "$relative")
+
+    if [[ ! -x $PROJECT_DIR/$relative ]]; then
+        fail "tool $relative is missing or not executable under $PROJECT_DIR"
+        return
+    fi
+
+    act "link $target" || {
+        mkdir -p "$(dirname -- "$target")"
+        ln -sfn "$PROJECT_DIR/$relative" "$target"
+    }
+}
+
+run_systemctl() {
+    local systemctl=${FT_SYSTEMCTL:-systemctl}
+
+    if ((DRY_RUN)); then
+        printf 'would systemctl %s\n' "$*"
+        return 0
+    fi
+
+    "$systemctl" "$@"
+}
+
+install_logrotate() {
+    local source=$PROJECT_DIR/ops/monitor/logrotate/fountaintrade target
+
+    target=$(path_of /etc/logrotate.d)/fountaintrade
+    [[ -r $source ]] || {
+        fail "logrotate file ops/monitor/logrotate/fountaintrade is missing"
+        return
+    }
+
+    act "install logrotate rules" || {
+        mkdir -p "$(dirname -- "$target")"
+        install -m 0644 "$source" "$target"
+    }
+}
+
+cmd_install() {
+    local config state relative unit_name
+
+    check_root
+    ((PROBLEMS == 0)) || exit "$EXIT_PROBLEM"
+
+    config=$(config_dir)
+    state=$(state_dir)
+
+    make_directory "$config" 0750
+    make_directory "$state" 0700
+    make_directory "$state/backups" 0700
+    make_directory "$(unit_dir)" 0755
+
+    copy_example "$PROJECT_DIR/ops/deploy/deploy.env.example" "$config/deploy.env" 0640
+    copy_example "$PROJECT_DIR/ops/backup/backup.env.example" "$config/backup.env" 0600
+    copy_example "$PROJECT_DIR/ops/monitor/monitor.env.example" "$config/monitor.env" 0640
+
+    if ((WITH_TLS)); then
+        copy_example "$PROJECT_DIR/ops/vps/tls.env.example" "$config/tls.env" 0640
+    fi
+
+    for relative in "${CORE_UNITS[@]}"; do
+        install_unit "$relative"
+    done
+
+    if ((WITH_TLS)); then
+        for relative in "${TLS_UNITS[@]}"; do
+            install_unit "$relative"
+        done
+    fi
+
+    for relative in "${TOOLS[@]}"; do
+        link_tool "$relative"
+    done
+
+    install_logrotate
+
+    run_systemctl daemon-reload
+
+    if ((ENABLE_UNITS)); then
+        for unit_name in "${ENABLED_UNITS[@]}"; do
+            run_systemctl enable --now "$unit_name"
+        done
+
+        if ((WITH_TLS)); then
+            for unit_name in "${TLS_ENABLED_UNITS[@]}"; do
+                run_systemctl enable --now "$unit_name"
+            done
+        fi
+    else
+        say "units installed, not enabled (--no-enable)"
+    fi
+
+    ((PROBLEMS == 0)) || exit "$EXIT_PROBLEM"
+
+    say "install: done. Next: ft-bootstrap secrets, fill the remaining variables, ft-bootstrap check-env."
+}
+
+random_token() {
+    openssl rand -hex "$1"
+}
+
+write_secret_line() {
+    printf '%s=%s\n' "$1" "$2"
+}
+
+cmd_secrets() {
+    local target config app_key
+
+    config=$(config_dir)
+    target=$config/app.env
+
+    if [[ -e $target ]]; then
+        say "kept existing $target (this command never overwrites it)"
+        return 0
+    fi
+
+    if ((DRY_RUN)); then
+        say "would create $target with generated APP_KEY, PASSKEYS_USER_HANDLE_SECRET, DB_PASSWORD, DB_ROOT_PASSWORD, REDIS_PASSWORD, HEALTH_TOKEN, BILLING_IDENTITY_KEY (mode 0600)"
+        return 0
+    fi
+
+    mkdir -p "$config"
+    app_key="base64:$(openssl rand -base64 32)"
+
+    (
+        umask 077
+        {
+            write_secret_line APP_KEY "$app_key"
+            write_secret_line PASSKEYS_USER_HANDLE_SECRET "$app_key"
+            write_secret_line APP_URL ""
+            write_secret_line DB_PASSWORD "$(random_token 24)"
+            write_secret_line DB_ROOT_PASSWORD "$(random_token 24)"
+            write_secret_line REDIS_PASSWORD "$(random_token 24)"
+            write_secret_line HEALTH_TOKEN "$(random_token 24)"
+            write_secret_line BILLING_IDENTITY_KEY "$(random_token 32)"
+            write_secret_line AWS_ACCESS_KEY_ID ""
+            write_secret_line AWS_SECRET_ACCESS_KEY ""
+            write_secret_line AWS_DEFAULT_REGION ""
+            write_secret_line AWS_BUCKET ""
+            write_secret_line AWS_ENDPOINT ""
+            write_secret_line PLATFORM_ADMINS ""
+            write_secret_line UPDATE_REQUEST_SIGNING_KEY ""
+        } >"$target"
+    )
+    chmod 0600 "$target"
+
+    say "created $target (mode 0600). The generated values are not printed."
+    say "Store APP_KEY in the password manager now: without it the encrypted data cannot be read (docs/app-key-rotation.md)."
+}
+
+cmd_check_env() {
+    local target variable missing=0
+
+    target=$(config_dir)/app.env
+
+    if [[ ! -r $target ]]; then
+        fail "$target does not exist or is not readable (run: ft-bootstrap secrets)"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    for variable in "${REQUIRED_APP_VARIABLES[@]}"; do
+        if grep -Eq "^${variable}=.+" "$target"; then
+            ok "$variable is set"
+        else
+            fail "$variable is empty or missing"
+            missing=1
+        fi
+    done
+
+    if ! grep -Eq '^UPDATE_REQUEST_SIGNING_KEY=.+' "$target"; then
+        warn "UPDATE_REQUEST_SIGNING_KEY is empty: the one-click update stays disabled (docs/deploy.md, update keys)"
+    fi
+
+    if grep -Eq '^[A-Z_]+=.*OWNER' "$(config_dir)/deploy.env" 2>/dev/null; then
+        fail "deploy.env still contains the OWNER placeholder (FT_APP_REPOSITORY, FT_WEB_REPOSITORY, FT_GITHUB_REPOSITORY, FT_COSIGN_ARGS)"
+        missing=1
+    fi
+
+    if [[ $(stat -c '%a' "$target") != 600 ]]; then
+        fail "$target must be mode 600"
+        missing=1
+    fi
+
+    ((missing == 0)) || exit "$EXIT_PROBLEM"
+    say "check-env: complete"
+}
+
+project_git() {
+    git -c safe.directory='*' -C "$PROJECT_DIR" "$@"
+}
+
+cmd_sync() {
+    local version=${SYNC_VERSION#v} tag target current listing local_changes tls_flag=() lock
+
+    [[ -n $version ]] || usage
+    if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+        printf 'ft-bootstrap: %s is not a semantic version\n' "$SYNC_VERSION" >&2
+        exit "$EXIT_USAGE"
+    fi
+    tag=v$version
+
+    if ! project_git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        fail "$PROJECT_DIR is not a git checkout; the host files cannot be synced"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    if ((SYNC_FETCH)); then
+        if ! project_git fetch --tags --quiet "$SYNC_REMOTE"; then
+            fail "git fetch --tags $SYNC_REMOTE failed"
+            exit "$EXIT_PROBLEM"
+        fi
+    fi
+
+    if ! target=$(project_git rev-parse --verify --quiet "refs/tags/$tag^{commit}"); then
+        fail "the tag $tag does not exist in $PROJECT_DIR (is it published, and was the fetch skipped?)"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    if ((SYNC_VERIFY)) && ! project_git verify-tag "$tag" >/dev/null 2>&1; then
+        fail "the signature of the tag $tag could not be verified"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    current=$(project_git rev-parse HEAD)
+    say "host checkout: $(project_git describe --tags --always HEAD 2>/dev/null || printf '%s' "$current")"
+    say "target:        $tag"
+
+    listing=$(project_git diff --name-status --no-renames "$current" "$target" -- "${HOST_PATHS[@]}")
+    if [[ -z $listing ]]; then
+        ok "compose.prod.yaml and ops/ already match $tag"
+    else
+        say "host files that differ:"
+        printf '%s\n' "$listing" | sed 's/^/  /'
+    fi
+
+    local_changes=$(project_git status --porcelain -- "${HOST_PATHS[@]}")
+    if [[ -n $local_changes ]]; then
+        fail "the host files have local changes; commit or discard them first:"
+        printf '%s\n' "$local_changes" | sed 's/^/  /'
+        exit "$EXIT_PROBLEM"
+    fi
+
+    if ((!SYNC_APPLY)); then
+        say "preview only. Apply with: ft-bootstrap sync $version --apply"
+        return 0
+    fi
+
+    if [[ $current == "$target" ]]; then
+        say "the checkout is already at $tag, nothing to apply"
+        return 0
+    fi
+
+    lock=$(state_dir)/deploy.lock
+    if [[ -e $lock ]] && ! flock -n "$lock" true; then
+        fail "a deployment is running (flock on $lock); try again when it has finished"
+        exit "$EXIT_PROBLEM"
+    fi
+
+    if ((DRY_RUN)); then
+        say "would check out $tag, run ft-bootstrap install and restart ft-deploy-agent.service"
+        return 0
+    fi
+
+    project_git checkout --quiet --detach "$target"
+    ok "checked out $tag"
+
+    if [[ -e $(unit_dir)/ft-tls-renew.timer ]]; then
+        tls_flag=(--with-tls)
+    fi
+
+    FT_ROOT=$ROOT FT_PROJECT_DIR=$PROJECT_DIR "$PROJECT_DIR/ops/vps/ft-bootstrap" install "${tls_flag[@]}" --project-dir "$PROJECT_DIR" || {
+        fail "ft-bootstrap install from $tag failed; the checkout stays at $tag"
+        exit "$EXIT_PROBLEM"
+    }
+
+    run_systemctl try-restart ft-deploy-agent.service
+    say "sync: done. compose.prod.yaml changes take effect with the next deployment (ft-deploy deploy $version)."
+}
+
+unit_state() {
+    local unit_name=$1 systemctl=${FT_SYSTEMCTL:-systemctl}
+
+    if [[ ! -e $(unit_dir)/$unit_name ]]; then
+        printf 'missing'
+        return
+    fi
+
+    "$systemctl" is-enabled "$unit_name" 2>/dev/null || printf 'disabled'
+}
+
+cmd_status() {
+    local unit_name relative
+
+    for relative in "${CORE_UNITS[@]}" "${TLS_UNITS[@]}"; do
+        unit_name=$(basename -- "$relative")
+        printf '%-28s %s\n' "$unit_name" "$(unit_state "$unit_name")"
+    done
+
+    for relative in deploy.env backup.env monitor.env app.env; do
+        if [[ -e $(config_dir)/$relative ]]; then
+            printf '%-28s present\n' "$relative"
+        else
+            printf '%-28s missing\n' "$relative"
+        fi
+    done
+}
+
+main() {
+    local command=${1:-}
+
+    [[ -n $command ]] || usage
+    shift
+
+    while (($#)); do
+        case $1 in
+            --dry-run) DRY_RUN=1 ;;
+            --no-enable) ENABLE_UNITS=0 ;;
+            --with-tls) WITH_TLS=1 ;;
+            --apply) SYNC_APPLY=1 ;;
+            --no-fetch) SYNC_FETCH=0 ;;
+            --verify-tag) SYNC_VERIFY=1 ;;
+            --project-dir)
+                (($# >= 2)) || usage
+                PROJECT_DIR=$2
+                shift
+                ;;
+            -*) usage ;;
+            *)
+                [[ $command == sync && -z $SYNC_VERSION ]] || usage
+                SYNC_VERSION=$1
+                ;;
+        esac
+        shift
+    done
+
+    case $command in
+        preflight) cmd_preflight ;;
+        install) cmd_install ;;
+        secrets) cmd_secrets ;;
+        check-env) cmd_check_env ;;
+        status) cmd_status ;;
+        sync) cmd_sync ;;
+        *) usage ;;
+    esac
+}
+
+main "$@"

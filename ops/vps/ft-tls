@@ -1,0 +1,287 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+readonly EXIT_PROBLEM=1
+readonly EXIT_USAGE=2
+
+readonly TLS_KEYS=(
+    FT_PROJECT_DIR FT_COMPOSE_PROJECT FT_COMPOSE_FILES FT_ENV_FILE FT_STATE_DIR
+    FT_TLS_DOMAIN FT_TLS_EMAIL FT_TLS_STAGING FT_TLS_FORCE FT_CERTBOT_IMAGE
+    FT_TLS_DIR FT_ACME_DIR FT_LETSENCRYPT_DIR FT_MONITOR_ENV_FILE FT_TLS_VERIFY_HOST
+)
+
+usage() {
+    cat >&2 <<'USAGE'
+usage: ft-tls <command>
+
+commands:
+  issue      request the certificate (HTTP-01, webroot served by the running edge) and install it
+  enable     switch the edge to the TLS configuration (HTTP to HTTPS redirect, HSTS), roll back on failure
+  renew      renew when due, install the new certificate and reload the edge
+  disable    switch the edge back to plain HTTP
+  status     print the certificate and the edge mode
+
+Exit code: 0 on success, 1 on a failed step, 2 on usage errors.
+USAGE
+    exit "$EXIT_USAGE"
+}
+
+load_config() {
+    local config_file=${FT_TLS_CONFIG:-/etc/fountaintrade/tls.env}
+    local deploy_file=${FT_CONFIG:-/etc/fountaintrade/deploy.env}
+    local name
+    local -A overrides=()
+
+    for name in "${TLS_KEYS[@]}"; do
+        if [[ -v $name ]]; then
+            overrides[$name]=${!name}
+        fi
+    done
+
+    if [[ -f $deploy_file ]]; then
+        # shellcheck source=/dev/null
+        source "$deploy_file"
+    fi
+
+    if [[ -f $config_file ]]; then
+        # shellcheck source=/dev/null
+        source "$config_file"
+    fi
+
+    for name in "${!overrides[@]}"; do
+        printf -v "$name" '%s' "${overrides[$name]}"
+    done
+
+    : "${FT_PROJECT_DIR:=/opt/fountaintrade}"
+    : "${FT_COMPOSE_PROJECT:=fountaintrade}"
+    : "${FT_COMPOSE_FILES:=compose.prod.yaml}"
+    : "${FT_ENV_FILE:=/etc/fountaintrade/app.env}"
+    : "${FT_STATE_DIR:=/var/lib/fountaintrade}"
+    : "${FT_TLS_DOMAIN:=}"
+    : "${FT_TLS_EMAIL:=}"
+    : "${FT_TLS_STAGING:=0}"
+    : "${FT_TLS_FORCE:=0}"
+    : "${FT_CERTBOT_IMAGE:=}"
+    : "${FT_TLS_DIR:=$FT_STATE_DIR/tls}"
+    : "${FT_ACME_DIR:=$FT_STATE_DIR/acme}"
+    : "${FT_LETSENCRYPT_DIR:=$FT_STATE_DIR/letsencrypt}"
+    : "${FT_MONITOR_ENV_FILE:=/etc/fountaintrade/monitor.env}"
+    : "${FT_TLS_VERIFY_HOST:=127.0.0.1}"
+}
+
+die() {
+    printf 'ft-tls: %s\n' "$*" >&2
+    exit "$EXIT_PROBLEM"
+}
+
+require_settings() {
+    [[ $FT_TLS_DOMAIN =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ && $FT_TLS_DOMAIN == *.* ]] || die "FT_TLS_DOMAIN must be a host name"
+    [[ $FT_TLS_EMAIL =~ ^[^@[:space:]]+@[^@[:space:]]+$ ]] || die "FT_TLS_EMAIL must be a contact address for the certificate authority"
+    [[ $FT_CERTBOT_IMAGE =~ ^[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || die "FT_CERTBOT_IMAGE must be a pinned image reference (name:tag)"
+}
+
+compose() {
+    local -a file_names file_args=()
+    local file_name
+
+    read -ra file_names <<<"$FT_COMPOSE_FILES"
+    for file_name in "${file_names[@]}"; do
+        file_args+=(-f "$FT_PROJECT_DIR/$file_name")
+    done
+
+    FT_EDGE_DIR=$FT_STATE_DIR/edge \
+        FT_TLS_DIR=$FT_TLS_DIR \
+        FT_ACME_DIR=$FT_ACME_DIR \
+        docker compose \
+        --project-name "$FT_COMPOSE_PROJECT" \
+        --project-directory "$FT_PROJECT_DIR" \
+        "${file_args[@]}" \
+        --env-file "$FT_ENV_FILE" \
+        --profile blue --profile green \
+        "$@"
+}
+
+certbot() {
+    docker run --rm \
+        --volume "$FT_LETSENCRYPT_DIR:/etc/letsencrypt" \
+        --volume "$FT_ACME_DIR:/var/www/acme" \
+        "$FT_CERTBOT_IMAGE" "$@"
+}
+
+set_env_value() {
+    local file=$1 key=$2 value=$3 temporary
+
+    [[ -f $file ]] || die "$file does not exist"
+    temporary=$(mktemp "$file.XXXXXX")
+    chmod --reference="$file" "$temporary"
+
+    awk -v key="$key" -v value="$value" '
+        BEGIN { done = 0 }
+        $0 ~ "^" key "=" { if (!done) { print key "=" value; done = 1 } ; next }
+        { print }
+        END { if (!done) print key "=" value }
+    ' "$file" >"$temporary"
+    mv "$temporary" "$file"
+}
+
+remove_env_value() {
+    local file=$1 key=$2 temporary
+
+    [[ -f $file ]] || return 0
+    temporary=$(mktemp "$file.XXXXXX")
+    chmod --reference="$file" "$temporary"
+    grep -v "^${key}=" "$file" >"$temporary" || true
+    mv "$temporary" "$file"
+}
+
+current_edge_config() {
+    sed -n 's/^FT_EDGE_CONFIG=//p' "$FT_ENV_FILE" | tail -n 1
+}
+
+fingerprint() {
+    openssl x509 -noout -fingerprint -sha256 -in "$1" 2>/dev/null || true
+}
+
+install_certificate() {
+    local live=$FT_LETSENCRYPT_DIR/live/$FT_TLS_DOMAIN
+
+    [[ -r $live/fullchain.pem && -r $live/privkey.pem ]] || die "no certificate under $live"
+
+    mkdir -p "$FT_TLS_DIR"
+    chmod 0750 "$FT_TLS_DIR"
+    install -m 0644 "$live/fullchain.pem" "$FT_TLS_DIR/fullchain.pem.new"
+    install -m 0600 "$live/privkey.pem" "$FT_TLS_DIR/privkey.pem.new"
+    mv "$FT_TLS_DIR/privkey.pem.new" "$FT_TLS_DIR/privkey.pem"
+    mv "$FT_TLS_DIR/fullchain.pem.new" "$FT_TLS_DIR/fullchain.pem"
+}
+
+reload_edge() {
+    compose exec -T edge nginx -s reload >/dev/null
+}
+
+verify_https() {
+    local headers
+
+    headers=$(curl --silent --show-error --output /dev/null --dump-header - --max-time 20 \
+        --resolve "$FT_TLS_DOMAIN:443:$FT_TLS_VERIFY_HOST" "https://$FT_TLS_DOMAIN/login" 2>/dev/null) || return 1
+    grep -qi '^strict-transport-security:' <<<"$headers"
+}
+
+recreate_edge() {
+    compose up --detach --no-deps --force-recreate --wait --wait-timeout 60 edge >/dev/null
+}
+
+cmd_issue() {
+    local -a extra=()
+
+    require_settings
+    mkdir -p "$FT_ACME_DIR" "$FT_LETSENCRYPT_DIR"
+    chmod 0755 "$FT_ACME_DIR"
+
+    if [[ $FT_TLS_STAGING == 1 ]]; then
+        extra+=(--staging)
+    fi
+
+    if [[ $FT_TLS_FORCE == 1 ]]; then
+        extra+=(--force-renewal)
+    fi
+
+    certbot certonly --webroot --webroot-path /var/www/acme \
+        --domain "$FT_TLS_DOMAIN" --email "$FT_TLS_EMAIL" \
+        --agree-tos --no-eff-email --non-interactive --keep-until-expiring \
+        "${extra[@]}" || die "certbot failed (DNS must point at this host and port 80 must reach the edge)"
+
+    install_certificate
+    printf 'issued and installed the certificate for %s\n' "$FT_TLS_DOMAIN"
+
+    if [[ $FT_TLS_STAGING == 1 ]]; then
+        printf 'note: a staging certificate is not trusted by browsers; set FT_TLS_STAGING=0 and run issue again before enable\n'
+    fi
+}
+
+cmd_enable() {
+    local previous config=$FT_PROJECT_DIR/ops/deploy/edge/nginx-tls.conf
+
+    require_settings
+    [[ -r $FT_TLS_DIR/fullchain.pem && -r $FT_TLS_DIR/privkey.pem ]] || die "no certificate in $FT_TLS_DIR (run: ft-tls issue)"
+    openssl x509 -checkend 86400 -noout -in "$FT_TLS_DIR/fullchain.pem" >/dev/null 2>&1 || die "the installed certificate expires within a day or is unreadable"
+    [[ -r $config ]] || die "$config is missing"
+
+    previous=$(current_edge_config)
+
+    set_env_value "$FT_ENV_FILE" FT_EDGE_CONFIG "./ops/deploy/edge/nginx-tls.conf"
+
+    if ! recreate_edge || ! verify_https; then
+        if [[ -n $previous ]]; then
+            set_env_value "$FT_ENV_FILE" FT_EDGE_CONFIG "$previous"
+        else
+            remove_env_value "$FT_ENV_FILE" FT_EDGE_CONFIG
+        fi
+        recreate_edge || true
+        die "the TLS edge did not come up or does not send HSTS; reverted to the previous edge configuration"
+    fi
+
+    if [[ -f $FT_MONITOR_ENV_FILE ]]; then
+        set_env_value "$FT_MONITOR_ENV_FILE" FT_MONITOR_CERT_FILE "$FT_TLS_DIR/fullchain.pem"
+    fi
+
+    printf 'TLS is enabled for %s\n' "$FT_TLS_DOMAIN"
+}
+
+cmd_renew() {
+    local before after
+
+    require_settings
+    before=$(fingerprint "$FT_TLS_DIR/fullchain.pem")
+
+    certbot renew --webroot --webroot-path /var/www/acme --non-interactive || die "certbot renew failed"
+    install_certificate
+
+    after=$(fingerprint "$FT_TLS_DIR/fullchain.pem")
+
+    if [[ $before != "$after" ]]; then
+        reload_edge || die "the certificate was renewed but the edge reload failed"
+        printf 'renewed the certificate and reloaded the edge\n'
+    else
+        printf 'the certificate is not due for renewal\n'
+    fi
+}
+
+cmd_disable() {
+    remove_env_value "$FT_ENV_FILE" FT_EDGE_CONFIG
+    recreate_edge || die "the edge did not come back on plain HTTP"
+    printf 'TLS is disabled, the edge serves plain HTTP again\n'
+}
+
+cmd_status() {
+    local mode=http expires=none
+
+    if [[ $(current_edge_config) == *nginx-tls.conf ]]; then
+        mode=https
+    fi
+
+    if [[ -r $FT_TLS_DIR/fullchain.pem ]]; then
+        expires=$(openssl x509 -noout -enddate -in "$FT_TLS_DIR/fullchain.pem" | sed 's/^notAfter=//')
+    fi
+
+    printf 'edge mode: %s\ncertificate expires: %s\n' "$mode" "$expires"
+}
+
+main() {
+    local command=${1:-}
+
+    [[ -n $command ]] || usage
+    (($# == 1)) || usage
+    load_config
+
+    case $command in
+        issue) cmd_issue ;;
+        enable) cmd_enable ;;
+        renew) cmd_renew ;;
+        disable) cmd_disable ;;
+        status) cmd_status ;;
+        *) usage ;;
+    esac
+}
+
+main "$@"

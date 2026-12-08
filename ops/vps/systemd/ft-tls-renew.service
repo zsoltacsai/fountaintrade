@@ -1,0 +1,12 @@
+[Unit]
+Description=FountainTrade TLS certificate renewal (HTTP-01 through the edge)
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/fountaintrade/ops/vps/ft-tls renew
+Nice=10
+TimeoutStartSec=15min
+NoNewPrivileges=true
+ProtectHome=true
