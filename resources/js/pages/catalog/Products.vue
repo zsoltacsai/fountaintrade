@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,11 @@ import {
 } from '@/routes/catalog/products';
 import { index as labelsIndex } from '@/routes/catalog/labels';
 import { generate as generateBarcode } from '@/routes/catalog/products/barcode';
+import {
+    destroy as destroyImage,
+    show as showImage,
+    store as storeImage,
+} from '@/routes/catalog/products/image';
 import { index as variantsIndex } from '@/routes/catalog/products/variants';
 
 type ProductTypeOption = {
@@ -37,6 +42,7 @@ type ProductItem = {
     description: string | null;
     active: boolean;
     archived: boolean;
+    image_version: string | null;
     category_archived: boolean;
     brand_archived: boolean;
     variants_count: number;
@@ -116,7 +122,9 @@ const applyFilters = (page = 1): void => {
             category_id: categoryFilter.value ?? undefined,
             brand_id: brandFilter.value ?? undefined,
             type: typeFilter.value || undefined,
-            active: activeFilter.value || undefined,
+            active: archivedFilter.value
+                ? undefined
+                : activeFilter.value || undefined,
             archived: archivedFilter.value ? 1 : undefined,
             page: page > 1 ? page : undefined,
         },
@@ -180,7 +188,63 @@ const submitCreate = (): void => {
     });
 };
 
+const imageError = ref<string>('');
+
+const editingProduct = computed<ProductItem | null>(
+    () => props.products.find((item) => item.id === editingId.value) ?? null,
+);
+
+const imageSrc = (product: ProductItem, size: string): string =>
+    showImage.url(
+        { product: product.id, size },
+        { query: { v: product.image_version ?? '' } },
+    );
+
+const uploadImage = (event: Event): void => {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+
+    if (!file || editingId.value === null) {
+        return;
+    }
+
+    router.post(
+        storeImage.url(editingId.value),
+        { image: file },
+        {
+            forceFormData: true,
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => {
+                imageError.value = '';
+            },
+            onError: (errors) => {
+                imageError.value = errors.image ?? '';
+            },
+            onFinish: () => {
+                input.value = '';
+            },
+        },
+    );
+};
+
+const removeImage = (product: ProductItem): void => {
+    if (
+        !window.confirm(
+            t('catalog::products.image.remove_confirm', { name: product.name }),
+        )
+    ) {
+        return;
+    }
+
+    router.delete(destroyImage.url(product.id), {
+        preserveScroll: true,
+        preserveState: true,
+    });
+};
+
 const startEdit = (product: ProductItem): void => {
+    imageError.value = '';
     editingId.value = product.id;
     editForm.clearErrors();
     editForm.sku = product.sku;
@@ -722,6 +786,54 @@ const removeProduct = (product: ProductItem): void => {
                 {{ t('catalog::products.form.active') }}
             </label>
 
+            <div v-if="editingProduct" class="grid gap-2 sm:col-span-2">
+                <Label for="edit-product-image">{{
+                    t('catalog::products.image.label')
+                }}</Label>
+                <div class="flex flex-wrap items-center gap-4">
+                    <img
+                        v-if="editingProduct.image_version"
+                        :src="imageSrc(editingProduct, 'medium')"
+                        :alt="
+                            t('catalog::products.image.alt', {
+                                name: editingProduct.name,
+                            })
+                        "
+                        class="size-24 rounded-md border border-border object-cover"
+                    />
+                    <div
+                        v-else
+                        class="flex size-24 items-center justify-center rounded-md border border-dashed border-border text-xs text-muted-foreground"
+                    >
+                        {{ t('catalog::products.image.none') }}
+                    </div>
+                    <div class="grid gap-2">
+                        <input
+                            id="edit-product-image"
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            class="text-sm"
+                            data-test="product-image-input"
+                            @change="uploadImage"
+                        />
+                        <p class="text-xs text-muted-foreground">
+                            {{ t('catalog::products.image.help') }}
+                        </p>
+                        <Button
+                            v-if="editingProduct.image_version"
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="w-fit"
+                            @click="removeImage(editingProduct)"
+                        >
+                            {{ t('catalog::products.image.remove') }}
+                        </Button>
+                    </div>
+                </div>
+                <InputError :message="imageError" />
+            </div>
+
             <div class="flex items-end justify-end gap-2">
                 <Button
                     type="button"
@@ -828,6 +940,7 @@ const removeProduct = (product: ProductItem): void => {
                 <select
                     id="product-filter-active"
                     v-model="activeFilter"
+                    :disabled="archivedFilter"
                     class="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     @change="applyFilters()"
                 >
@@ -893,12 +1006,29 @@ const removeProduct = (product: ProductItem): void => {
                             </div>
                         </td>
                         <td class="p-3">
-                            <div class="font-medium">{{ product.name }}</div>
-                            <div
-                                v-if="product.description"
-                                class="text-xs text-muted-foreground"
-                            >
-                                {{ product.description }}
+                            <div class="flex items-center gap-3">
+                                <img
+                                    v-if="product.image_version"
+                                    :src="imageSrc(product, 'thumb')"
+                                    :alt="
+                                        t('catalog::products.image.alt', {
+                                            name: product.name,
+                                        })
+                                    "
+                                    loading="lazy"
+                                    class="size-10 shrink-0 rounded object-cover"
+                                />
+                                <div>
+                                    <div class="font-medium">
+                                        {{ product.name }}
+                                    </div>
+                                    <div
+                                        v-if="product.description"
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        {{ product.description }}
+                                    </div>
+                                </div>
                             </div>
                         </td>
                         <td class="p-3">
@@ -946,7 +1076,12 @@ const removeProduct = (product: ProductItem): void => {
                         </td>
                         <td class="p-3 text-right">
                             <div class="flex justify-end gap-2">
-                                <Button variant="outline" size="sm" as-child>
+                                <Button
+                                    v-if="!product.archived"
+                                    variant="outline"
+                                    size="sm"
+                                    as-child
+                                >
                                     <Link :href="variantsIndex.url(product.id)">
                                         {{
                                             t('catalog::products.variants.open')
@@ -954,7 +1089,12 @@ const removeProduct = (product: ProductItem): void => {
                                         ({{ product.variants_count }})
                                     </Link>
                                 </Button>
-                                <Button variant="outline" size="sm" as-child>
+                                <Button
+                                    v-if="!product.archived"
+                                    variant="outline"
+                                    size="sm"
+                                    as-child
+                                >
                                     <Link
                                         :href="
                                             labelsIndex.url({

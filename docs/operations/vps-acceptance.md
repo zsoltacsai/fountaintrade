@@ -67,6 +67,7 @@ Jegyzőkönyv: dátum, gép (szolgáltató, méret, disztribúció), az `ft-depl
 | B8 | K | Hibás mentés riasztása | a külső hely kulcsának ideiglenes elrontása, `ft-backup full` | kilépési kód ≠ 0, a figyelő `backup` ellenőrzése `crit`, a webhook jelez; a kulcs visszaállítása után helyreáll |
 | B9 | A | Objektumzár vagy verziózás | a szolgáltató beállítása és egy törlési kísérlet | a mentés nem törölhető a kiírt ideig |
 | B10 | A | A mentés hatása a terhelésre | `ft-backup full` alatt a `loadtest` kérés-hurok vagy egy egyszerű `curl`-ciklus | a késleltetés növekedése rögzítve ([`../backup.md`](../backup.md) 8. pont: a szimulációban 31–55%) |
+| B11 | K | Mérési jegyzőkönyv | a B1–B8 után, legalább egy napnyi binlog-feltöltés mellett: `ft-backup-report --hours 24` | `**Eredmény: PASS.**` (a legutóbbi teljes mentés ≤ 26 óra, a binlog-feltöltések közti rés és az utolsó feltöltés kora ≤ 360 s, a próba sikeres és ≤ 1800 s, nincs hibás futás; a próba korát a riport alapból nem ítéli meg, ehhez `--drill-max-age-days 35`); a kimenet a jegyzőkönyvbe |
 
 ## M. Monitorozás és riasztás
 

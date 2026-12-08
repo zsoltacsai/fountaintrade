@@ -32,6 +32,11 @@ use Illuminate\Support\Carbon;
  * @property string|null $reason
  * @property int|null $actor_id
  * @property Carbon $returned_at
+ * @property string|null $client_uuid
+ * @property int|null $device_id
+ * @property int|null $device_sequence
+ * @property Carbon|null $device_completed_at
+ * @property list<string>|null $offline_flags
  * @property-read Sale $sale
  * @property-read Collection<int, SaleReturnLine> $lines
  */
@@ -49,6 +54,11 @@ use Illuminate\Support\Carbon;
     'reason',
     'actor_id',
     'returned_at',
+    'client_uuid',
+    'device_id',
+    'device_sequence',
+    'device_completed_at',
+    'offline_flags',
 ])]
 final class SaleReturn extends Model
 {
@@ -69,6 +79,8 @@ final class SaleReturn extends Model
             'gross_total' => 'integer',
             'rounding_total' => 'integer',
             'returned_at' => 'immutable_datetime',
+            'device_completed_at' => 'immutable_datetime',
+            'offline_flags' => 'array',
         ];
     }
 

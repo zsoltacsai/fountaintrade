@@ -1,6 +1,6 @@
 # Pos modul – Kassza és offline PWA: szeletterv és szabályok
 
-Állapot: 2026-12-07. A terv 16. pontjának 4. („eladás online”) és 6. („Kassza offline”) szakasza, valamint a 19. pont „Kassza és bolt” táblája. A terv a `docs/ARCHITEKTURA.md`-re hivatkozik, de **az a fájl a tárban nincs** (a központi napló is jelzi); az offline szabályok innentől **ez a fájl** a mérvadó. A modul rövid szabályai: [`modules/Pos/AGENTS.md`](../../../modules/Pos/AGENTS.md); részletek: [`details.md`](details.md); napló: [`handoff-log.md`](handoff-log.md).
+Állapot: 2026-12-08 (K0–K3 kész; a K3 részletei: [`details.md`](details.md) „Offline: eszközök és szinkron-API”). A terv 16. pontjának 4. („eladás online”) és 6. („Kassza offline”) szakasza, valamint a 19. pont „Kassza és bolt” táblája. A terv a `docs/ARCHITEKTURA.md`-re hivatkozik, de **az a fájl a tárban nincs** (a központi napló is jelzi); az offline szabályok innentől **ez a fájl** a mérvadó. A modul rövid szabályai: [`modules/Pos/AGENTS.md`](../../../modules/Pos/AGENTS.md); részletek: [`details.md`](details.md); napló: [`handoff-log.md`](handoff-log.md).
 
 ## 1. Kiindulás (a repó 2026-12-07-i állapota, `1e5aba5`)
 
@@ -30,7 +30,7 @@ Nem része a munkának (tulajdonosi döntés vagy a terv szerint más modulé): 
 | K0 | szeletterv, offline szabályok (ez a fájl), `ft-pos-offline` skill | – |
 | K1 | készpénz-kerekítés: `CashRounding`, `rounding_total` (eladás, visszárú), `SaleData`/`SaleReturnData::roundingTotal`, kerekített készpénz a kasszában és a zárásban, nyugtasor, felület | – |
 | K2 | kassza beállítások (`pos_settings`), kézi tétel: `pos.sales.manual-line` jog, vezetői jóváhagyás beállítás, `is_manual` jelölés, külön csoport a zárásban, audit | – |
-| K3 | eszközök és szinkron-API: `pos_devices`, párosítás, eszköz-token, `/api/v1/pos`, UUID-idempotencia, eszközönkénti nyugtaszám, 12 órás korlát, ütközésszabályok, `pos_offline_conflicts`, Inventory `allowNegative` (additív), flag `pos.offline` | K1 |
+| K3 (kész) | eszközök és szinkron-API: `pos_devices`, párosítás, eszköz-token, `/api/v1/pos`, UUID-idempotencia, eszközönkénti nyugtaszám, 12 órás korlát, ütközésszabályok, `pos_offline_conflicts`, Inventory `allowNegative` (additív), flag `pos.offline` | K1 |
 | K4 | PWA: külön Vue 3 belépő (`/pos-terminal`), manifest, service worker, IndexedDB sor, offline eladás és visszárú, szinkron-állapot, 12 órás zár a kliensen, csilingelés | K3 |
 | K5 | ütközéskezelő felület (Vezető: elfogad / elvet), eszközkezelő felület | K3 |
 | K6 | vevőkijelző: második képernyő (`BroadcastChannel`) és tablet (párosított, szerveren át) | K4 |
@@ -57,7 +57,7 @@ A K1 és a K2 egymástól független (párhuzamos ágon mehet), a K3-tól a füg
 ### 3.3 Eszközönkénti nyugtaszám
 
 - Online (`/app/pos`) eladás: marad a bérlői `FT-000001` sorozat.
-- A PWA minden eladása és módosító bizonylata eszközönkénti sorozatból kap számot: `FT-D<eszköz sorszáma 2 jegyen>-<folyamatos szám 6 jegyen>` (pl. `FT-D01-000017`). Az eszköz sorszáma bérlőnként 1-től folyamatos (`pos_devices.device_number`, egyedi). A számláló a kliensen él (IndexedDB), az eladással **egy tranzakcióban** lép; offline is lyukmentes.
+- A PWA minden eladása és módosító bizonylata eszközönkénti sorozatból kap számot: `FT-D<eszköz sorszáma legalább 2 jegyen>-<folyamatos szám 6 jegyen>` (pl. `FT-D01-000017`). Az eszköz sorszáma bérlőnként 1-től folyamatos (`pos_devices.device_number`, egyedi). A számláló a kliensen él (IndexedDB), az eladással **egy tranzakcióban** lép; offline is lyukmentes.
 - A szerver ellenőrzi: `(tenant_id, receipt_number)` egyedi; ugyanaz a szám más `client_uuid`-dal ütközés (`receipt_number_conflict`). Ha a beérkező szám nem az eszköz legutóbbi száma + 1, az eladás **elfogadott**, de `sequence_gap` jelölést kap (a nyugta a vevőnél már ott van), és a Vezető felületén látszik.
 - A ReceiptData nyugtatömbként (sorszámtartományként) kezeli a `FT-D01-…` sorozatot; a K9 ellenőrzi, hogy a `receipt_serial_mapping` ezt befogadja.
 
@@ -65,7 +65,7 @@ A K1 és a K2 egymástól független (párhuzamos ágon mehet), a K3-tól a füg
 
 - A korlát **a szerverrel való utolsó sikeres érintkezés óta eltelt idő**, nem a sor kora. Az érintkezés: bármely sikeres `/api/v1/pos` válasz (szinkron, `ping`, katalógus).
 - Kliens: az utolsó érintkezés ideje a szerver órájával együtt tárolt (`serverTime`, `deviceTime`); ha `eszközidő − (utolsó érintkezés eszközideje) > 12 óra`, vagy az óra visszaugrott az utolsó érintkezés elé, a **pénztár zárolódik** (új eladás nem indítható), a sor szinkronja viszont tovább megy. Újracsatlakozás és sikeres `ping` után a zár feloldódik.
-- Szerver: egy beérkező eladás akkor elfogadott, ha `device_completed_at ≤ eszköz.last_contact_at (a kérés előtti érték) + 12 óra` és `device_completed_at ≤ szerveridő + 5 perc`. Egyébként ütközés-sor: `offline_window_exceeded` illetve `clock_in_future`. A tartalom **sosem vész el**: a Vezető elfogadhatja (a korlát felülbírálásával, naplózva) vagy elvetheti.
+- Szerver (K3, pontosítva): az eszköz kérései **munkamenetet** alkotnak; 5 percnél nagyobb szünet után a következő kérés új munkamenetet nyit (`session_anchor_at` = az előző utolsó érintkezés, `session_started_at` = most), így a sor szinkronja közben a kérések nem tolják el a horgonyt. Egy beérkező eladás akkor elfogadott, ha `device_completed_at ≥ session_started_at − 5 perc` (kapcsolat alatt készült) vagy `device_completed_at ≤ session_anchor_at + 12 óra`, és `device_completed_at ≤ szerveridő + 5 perc`. Egy `session_anchor_at − 12 óránál` korábbi eszközidő `clock_in_past`. Egyébként ütközés-sor: `offline_window_exceeded`, `clock_in_future` illetve `clock_in_past` (a visszárúra is). A tartalom **sosem vész el**: a Vezető elfogadhatja (a korlát felülbírálásával, naplózva) vagy elvetheti.
 - A 12 óra konstans (`config/`-ból nem állítható bérlőnként); a tesztek `Carbon::setTestNow`-val vizsgálják.
 
 ### 3.5 Ütközés-szabályok (szinkronkor)
@@ -90,7 +90,7 @@ Az ütközés-sor (`pos_offline_conflicts`) a teljes kérést (token és titok n
 ### 3.6 Offline kapcsolódó szabályok
 
 - **Offline visszárú:** csak az adott eszközön, a helyi sorban lévő (még nem szinkronizált), vagy az eszköz által a legutóbbi szinkron óta ismert eladásra. Idegen eszköz eladására offline visszárú nincs (a Vezető online végzi).
-- **Katalógus:** a PWA a termékeket, ÁFA-kulcsokat és a telephely adatait induláskor és minden érintkezéskor frissíti (`/api/v1/pos/catalog`, verziózott `updated_after`); a service worker a shellt és az eszközöket gyorsítótárazza.
+- **Katalógus:** a PWA a termékeket, ÁFA-kulcsokat és a telephely adatait induláskor és minden érintkezéskor frissíti (`/api/v1/pos/catalog`, verziózott `updated_after`; a végpont és a hozzá szükséges Catalog-szerződésbővítés a K4 szelet); a service worker a shellt és az eszközöket gyorsítótárazza.
 - **Kártyás fizetés:** terminál nincs; a kártyás eladás kézi rögzítés (a terv szerint).
 - **Csilingelés:** a hang a PWA-ban tárolt fájl, offline is szól; a bérlői beállítás (`pos.sale_sound.enabled`) és a `pos.sale-sound` flag együtt dönt.
 - **Vevőkijelző:** ugyanazon az eszközön `BroadcastChannel`, külön tableten a szerveren át (párosítókóddal), a tabletes mód csak online működik.
