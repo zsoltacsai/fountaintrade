@@ -87,6 +87,9 @@ return [
             'quantity_help' => 'A bevételezés és a kiadás pozitív mennyiséget vár; a korrekció előjeles értéket. Tizedesjelként vessző és pont is használható.',
             'note' => 'Megjegyzés',
             'note_placeholder' => 'Opcionális hivatkozás vagy magyarázat',
+            'lot_number' => 'Tételszám',
+            'lot_number_help' => 'Nem kötelező. A bevételezés a tételhez ad, a kiadás abból vesz. Tételszám nélkül a kiadás a legkorábban lejáró tételekből fogy (FEFO).',
+            'expires_on' => 'Szavatossági idő',
             'submit' => 'Mozgás rögzítése',
         ],
         'errors' => [
@@ -94,7 +97,37 @@ return [
             'inactive_location' => 'Inaktív telephelyen nem rögzíthető készlet.',
             'rejected' => 'A mozgás nem rögzíthető: a mennyiség érvénytelen, vagy a készlet negatívba menne.',
             'out_of_range' => 'A mozgás nem rögzíthető: a készlet meghaladná a támogatott tartományt.',
+            'lot_rejected' => 'A tétel elutasítva: a tételszám vagy a szavatossági idő érvénytelen, a tételen nincs elég készlet, vagy lejárt.',
         ],
+    ],
+    'lots' => [
+        'nav' => 'Tételek és lejárat',
+        'title' => 'Tételek és lejárat',
+        'description' => 'A kiválasztott telephelyen készlettel rendelkező tételek, a legkorábban lejáró elöl. A kiadás ebben a sorrendben fogy (FEFO); lejárt tételből nem adunk ki.',
+        'empty' => 'Nincs a szűrőnek megfelelő tétel.',
+        'expiring_notice' => ':count tétel 30 napon belül lejár vagy már lejárt.',
+        'expiring_link' => 'Tételek megtekintése',
+        'summary' => [
+            'expired' => 'Lejárt tételek',
+            'expiring' => 'Lejár :days napon belül',
+        ],
+        'filters' => [
+            'status' => 'Mutatás',
+            'expiring' => 'Lejáró vagy lejárt',
+            'expired' => 'Csak lejárt',
+            'all' => 'Minden tétel',
+            'days' => 'Napok előre',
+            'apply' => 'Szűrés',
+        ],
+        'table' => [
+            'product' => 'Termék',
+            'lot_number' => 'Tétel',
+            'expires_on' => 'Lejár',
+            'days_left' => 'Hátralévő napok',
+            'quantity' => 'Mennyiség',
+        ],
+        'expired' => 'Lejárt',
+        'no_expiry' => 'Nincs szavatossági idő',
     ],
     'low_stock' => [
         'nav' => 'Alacsony készlet',
@@ -145,6 +178,7 @@ return [
         'errors' => [
             'invalid' => 'Az átvezetés érvénytelen: két különböző telephely kell, minden termék csak egyszer szerepelhet, pozitív mennyiséggel.',
             'insufficient' => 'Az átvezetést elutasítottuk: a forrás telephelyen nincs elég készlet, vagy a mennyiség érvénytelen.',
+            'lot' => 'Az átvezetést elutasítottuk: a célon ugyanilyen számú tétel már más szavatossági idővel szerepel, vagy egy tétel lejárt.',
         ],
     ],
     'stock_takes' => [
