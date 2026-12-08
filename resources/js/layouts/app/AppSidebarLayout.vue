@@ -4,6 +4,7 @@ import AppShell from '@/components/AppShell.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
 import BillingBanner from '@/components/BillingBanner.vue';
+import CookieConsent from '@/components/marketing/CookieConsent.vue';
 import DpaBanner from '@/components/DpaBanner.vue';
 import { Toaster } from '@/components/ui/sonner';
 import type { BreadcrumbItem } from '@/types';
@@ -27,5 +28,6 @@ withDefaults(defineProps<Props>(), {
             <slot />
         </AppContent>
         <Toaster />
+        <CookieConsent />
     </AppShell>
 </template>

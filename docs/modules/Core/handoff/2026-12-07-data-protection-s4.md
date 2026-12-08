@@ -1,0 +1,2 @@
+### 2026-12-07, Claude, Adatvédelmi alapok S4: süti-felület és jogrendszer szerinti alapérték (`feat/data-protection-consent-ui`)
+- A `CookieConsentState` bérlő-kontextusban a jogrendszer hozzájárulási modellje szerinti alapértéket ad (USA: opt-out, GPC esetén tiltás); új `cookies` jogi dokumentum; részletek: [`docs/handoff/entries/2026-12-07-data-protection-s4.md`](../../../handoff/entries/2026-12-07-data-protection-s4.md).

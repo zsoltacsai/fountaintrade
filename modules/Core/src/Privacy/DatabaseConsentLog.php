@@ -12,7 +12,6 @@ use FountainTrade\Core\Contracts\Privacy\ConsentRecord;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Database\DatabaseManager;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use JsonException;
 
@@ -52,16 +51,20 @@ final readonly class DatabaseConsentLog implements ConsentLog
             return [];
         }
 
-        $rows = $this->database->connection()->table('core_consent_logs')
-            ->where(static function (Builder $query) use ($visitorId, $userId): void {
-                if ($visitorId !== null) {
-                    $query->orWhere('visitor_id', $visitorId);
-                }
+        $query = $this->database->connection()->table('core_consent_logs');
 
-                if ($userId !== null) {
-                    $query->orWhere('user_id', $userId);
-                }
-            })
+        if ($userId !== null) {
+            $query->where('user_id', $userId);
+            $tenantId = $this->tenantId();
+
+            if ($tenantId !== null) {
+                $query->where('tenant_id', $tenantId);
+            }
+        } else {
+            $query->where('visitor_id', $visitorId)->whereNull('user_id');
+        }
+
+        $rows = $query
             ->orderByDesc('id')
             ->limit(max(1, min($limit, 200)))
             ->get();
