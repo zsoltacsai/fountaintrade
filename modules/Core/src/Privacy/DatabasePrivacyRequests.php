@@ -180,11 +180,10 @@ final readonly class DatabasePrivacyRequests implements PrivacyRequests
 
         $this->scoped($tenantId)->where('id', $id)->update([
             'extended_until' => $request->dueAt->addDays($regime->requestExtensionDays),
-            'reminded_at' => null,
-            'overdue_notified_at' => null,
             'handled_by' => $handledBy,
             'updated_at' => CarbonImmutable::now(),
         ]);
+        $this->database->table('core_privacy_request_reminders')->where('request_id', $id)->delete();
 
         $updated = $this->mustFind($id, $tenantId);
         $this->record('extended', $updated, $handledBy);

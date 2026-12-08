@@ -63,8 +63,8 @@ final class RetentionExecutorTest extends TestCase
 
         $this->assertSame(['due_soon' => 1, 'overdue' => 0], $reminders->send());
         $this->assertSame(['due_soon' => 0, 'overdue' => 0], $reminders->send());
-        $this->assertNotNull(DB::table('core_privacy_requests')->where('id', $soon)->value('reminded_at'));
-        $this->assertNull(DB::table('core_privacy_requests')->where('id', $later)->value('reminded_at'));
+        $this->assertSame(1, DB::table('core_privacy_request_reminders')->where('request_id', $soon)->where('kind', 'due_soon')->count());
+        $this->assertSame(0, DB::table('core_privacy_request_reminders')->where('request_id', $later)->count());
         $this->assertSame(1, DB::table('core_notifications')->where('tenant_id', $this->tenant->id)->count());
 
         $this->assertSame(['due_soon' => 0, 'overdue' => 1], $reminders->send(CarbonImmutable::now()->addDays(5)));
@@ -98,12 +98,12 @@ final class RetentionExecutorTest extends TestCase
         $reminders = app(PrivacyDeadlineReminders::class);
         $reminders->send();
 
+        $this->assertSame(1, DB::table('core_privacy_request_reminders')->where('request_id', $id)->count());
+
         app(PrivacyRequests::class)->extend($id, $this->tenant->id, null);
 
-        $row = DB::table('core_privacy_requests')->where('id', $id)->first();
-        $this->assertNull($row->reminded_at);
-        $this->assertNull($row->overdue_notified_at);
-        $this->assertNotNull($row->extended_until);
+        $this->assertSame(0, DB::table('core_privacy_request_reminders')->where('request_id', $id)->count());
+        $this->assertNotNull(DB::table('core_privacy_requests')->where('id', $id)->value('extended_until'));
     }
 
     public function test_the_cutoff_follows_the_accounting_period_of_the_regime_and_only_applies_to_accounting_rules(): void

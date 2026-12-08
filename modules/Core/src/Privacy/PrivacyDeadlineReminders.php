@@ -18,6 +18,8 @@ final readonly class PrivacyDeadlineReminders
 {
     private const string TABLE = 'core_privacy_requests';
 
+    private const string REMINDERS_TABLE = 'core_privacy_request_reminders';
+
     public function __construct(
         private DatabaseManager $database,
         private ConfigRepository $config,
@@ -31,7 +33,8 @@ final readonly class PrivacyDeadlineReminders
     public function send(?CarbonImmutable $now = null, bool $dryRun = false): array
     {
         $now ??= CarbonImmutable::now();
-        $sent = ['due_soon' => 0, 'overdue' => 0];
+        $dueSoon = 0;
+        $overdue = 0;
         $horizon = $now->addDays($this->reminderDays());
 
         foreach ($this->openRequests() as $row) {
@@ -43,23 +46,35 @@ final readonly class PrivacyDeadlineReminders
             }
 
             if ($dryRun) {
-                $sent[$event]++;
+                if ($event === 'overdue') {
+                    $overdue++;
+                } else {
+                    $dueSoon++;
+                }
 
                 continue;
             }
 
-            $column = $event === 'overdue' ? 'overdue_notified_at' : 'reminded_at';
-            $claimed = $this->table()->where('id', $row->id)->whereNull($column)->update([$column => $now]);
+            $claimed = $this->database->table(self::REMINDERS_TABLE)->insertOrIgnore([
+                'request_id' => $row->id,
+                'kind' => $event,
+                'sent_at' => $now,
+            ]);
 
             if ($claimed === 0) {
                 continue;
             }
 
-            $sent[$event]++;
+            if ($event === 'overdue') {
+                $overdue++;
+            } else {
+                $dueSoon++;
+            }
+
             $this->notify((int) $row->tenant_id, $event, (string) $row->type, $due);
         }
 
-        return $sent;
+        return ['due_soon' => $dueSoon, 'overdue' => $overdue];
     }
 
     /**
@@ -67,15 +82,22 @@ final readonly class PrivacyDeadlineReminders
      */
     private function eventFor(stdClass $row, CarbonImmutable $due, CarbonImmutable $now, CarbonImmutable $horizon): ?string
     {
-        if ($due->lessThan($now)) {
-            return $row->overdue_notified_at === null ? 'overdue' : null;
+        $event = match (true) {
+            $due->lessThan($now) => 'overdue',
+            $due->lessThanOrEqualTo($horizon) => 'due_soon',
+            default => null,
+        };
+
+        if ($event === null) {
+            return null;
         }
 
-        if ($due->lessThanOrEqualTo($horizon)) {
-            return $row->reminded_at === null ? 'due_soon' : null;
-        }
+        $alreadySent = $this->database->table(self::REMINDERS_TABLE)
+            ->where('request_id', $row->id)
+            ->where('kind', $event)
+            ->exists();
 
-        return null;
+        return $alreadySent ? null : $event;
     }
 
     /**
