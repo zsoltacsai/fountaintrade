@@ -35,7 +35,7 @@ Jegyzőkönyv: dátum, gép (szolgáltató, méret, disztribúció), az `ft-depl
 | T12 | A | Elutasított kérések | egy lejárt vagy hibásan aláírt kérés kézzel a postaládába | az ügynök elutasítja, a `status/requests/<id>.json`-ban az ok, az alkalmazás nem indít telepítést |
 | T13 | A | Kiadás-ellenőrzés | `ft-deploy check` és az admin oldal a közzétett kiadásokkal | a telepíthető kiadások listája egyezik a GitHub Release-ekkel |
 | T14 | K | Karbantartási mód | `ft-deploy maintenance on`, majd böngészőből a főoldal és a kassza, `maintenance off` | 503 és a karbantartási oldal, `Retry-After`; a `/health/*` elérhető; a kikapcsolás után normál működés |
-| T15 | K | Gazdagép-fájlok szinkronja | egy kiadás, amely a `compose.prod.yaml`-t módosítja: `ft-bootstrap sync X.Y.Z`, majd `--apply`, `ft-bootstrap status`, `ft-deploy deploy X.Y.Z` | az előnézet a változó fájlokat listázza, az `--apply` kicsekkeli a címkét és idempotensen újratelepít, az ügynök újraindul és aktív, a telepítés az új `compose.prod.yaml`-lal sikeres; futó telepítés alatt az `--apply` megtagadva |
+| T15 | K | Gazdagép-fájlok szinkronja | egy kiadás, amely a `compose.prod.yaml`-t módosítja: `ft-bootstrap sync X.Y.Z`, majd `--apply`, `ft-bootstrap status`, `ft-deploy deploy X.Y.Z` | az előnézet a változó fájlokat listázza, az `--apply` kicsekkeli a címkét és idempotensen újratelepít, az ügynök újraindul és aktív, a telepítés az új `compose.prod.yaml`-lal sikeres; futó telepítés alatt az `--apply` megtagadva; sikertelen telepítés után ugyanaz a `sync X.Y.Z --apply` megismétli a telepítést (nem „nothing to apply”) |
 
 ## S. TLS
 
@@ -50,6 +50,8 @@ Jegyzőkönyv: dátum, gép (szolgáltató, méret, disztribúció), az `ft-depl
 | S7 | K | Megújítás | `ft-tls renew` (esedékességen kívül) és `certbot renew --dry-run` a `docker run … renew --dry-run` alakban | „not due for renewal”, illetve a próbakörben a megújítás sikeres |
 | S8 | A | Megújítás valóban | a lejárat előtti ablakban (vagy kikényszerítve egy tesztnévre) az `ft-tls-renew.timer` futása | új ujjlenyomat, az edge újratöltve (nem újraindítva), nincs megszakítás |
 | S9 | K | Lejárat-riasztás | `FT_MONITOR_CERT_WARN_DAYS` ideiglenes megnövelése, `ft-monitor run` | a `certificate` ellenőrzés `warn`, a webhook megkapja |
+| S10 | A | OCSP-cím a tanúsítványon | `openssl x509 -noout -ocsp_uri -in "$FT_TLS_DIR/fullchain.pem"` | üres kimenet: az OCSP-tűzés mellőzése helyes ([`tls.md`](tls.md) 3.2); ha van cím, a döntés újragondolandó |
+| S11 | K | Párhuzamos futás és tanúsítvány nélküli megújítás | `ft-tls renew` a kibocsátás előtt; majd két `ft-tls renew` egyszerre | az első `nothing to renew`; a második vár a zárra, vagy `another ft-tls run holds` üzenettel kilép; a `current` link egyetlen lépésben vált |
 
 ## B. Mentés és visszaállítás
 
