@@ -41,6 +41,22 @@ return [
         'title' => 'Készlet',
         'description' => 'Készletszintek és készletmozgások a kiválasztott telephelyen.',
         'location' => 'Telephely',
+        'filters' => [
+            'search' => 'Keresés',
+            'search_placeholder' => 'Név, cikkszám vagy vonalkód',
+            'category' => 'Kategória',
+            'status' => 'Készlet',
+            'all' => 'Mind',
+            'in_stock' => 'Van készlet',
+            'low' => 'Alacsony készlet',
+            'zero' => 'Nincs készleten',
+            'apply' => 'Szűrés',
+        ],
+        'pagination' => [
+            'summary' => ':page. oldal / :pages (:total termék)',
+            'previous' => 'Előző',
+            'next' => 'Következő',
+        ],
         'levels' => [
             'title' => 'Készletszintek',
         ],

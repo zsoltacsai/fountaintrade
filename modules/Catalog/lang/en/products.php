@@ -12,6 +12,7 @@ return [
     'restored' => 'Product :name restored.',
     'archived_badge' => 'Archived',
     'show_archived' => 'Show archived',
+    'limit_exceeded' => 'The product limit of the current plan has been reached. Archive a product or upgrade the plan.',
     'archive' => 'Archive',
     'restore' => 'Restore',
     'empty' => 'There are no products yet. Add the first one above.',

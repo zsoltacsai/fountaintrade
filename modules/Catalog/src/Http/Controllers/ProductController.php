@@ -16,6 +16,7 @@ use FountainTrade\Catalog\Services\ProductArchiving;
 use FountainTrade\Catalog\Services\ProductAttributeChecks;
 use FountainTrade\Catalog\Services\ProductBarcodeConflict;
 use FountainTrade\Catalog\Services\ProductPricing;
+use FountainTrade\Catalog\Services\ProductQuota;
 use FountainTrade\Catalog\Services\ProductWriter;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use Illuminate\Http\JsonResponse;
@@ -30,7 +31,7 @@ final readonly class ProductController
 {
     private const int PAGE_SIZE = 50;
 
-    public function __construct(private ProductPricing $pricing, private ProductAttributeChecks $checks) {}
+    public function __construct(private ProductPricing $pricing, private ProductAttributeChecks $checks, private ProductQuota $quota) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
     {
@@ -100,6 +101,7 @@ final readonly class ProductController
 
         $attributes = $this->attributes($request);
         $warnings = $this->warnings($attributes, null);
+        $this->quota->assertRoomForOne();
         $product = $this->write(fn (): Product => $writer->create($attributes, $this->actorId($request)));
 
         $product->load(['category', 'brand', 'barcodes']);
@@ -155,6 +157,7 @@ final readonly class ProductController
     {
         Gate::authorize('catalog.products.manage');
 
+        $this->quota->assertRoomForOne('product');
         $archiving->restore($product, $this->actorId($request));
 
         if ($request->wantsJson() && ! $request->inertia()) {

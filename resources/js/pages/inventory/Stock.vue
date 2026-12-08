@@ -43,6 +43,24 @@ type StockMovementItem = {
     created_at: string | null;
 };
 
+type StockFilters = {
+    q: string;
+    category_id: number | null;
+    status: string;
+};
+
+type StockPagination = {
+    page: number;
+    per_page: number;
+    total: number;
+    last_page: number;
+};
+
+type CategoryOption = {
+    id: number;
+    name: string;
+};
+
 type ReasonOption = {
     value: string;
     label: string;
@@ -55,6 +73,9 @@ const props = defineProps<{
     movements: StockMovementItem[];
     reasons: ReasonOption[];
     canManage: boolean;
+    filters: StockFilters;
+    pagination: StockPagination;
+    categories: CategoryOption[];
 }>();
 
 const { t, formatNumber, formatDateTime } = useI18n();
@@ -70,6 +91,25 @@ watch(
         selectedLocation.value = value?.id ?? null;
     },
 );
+
+const searchTerm = ref(props.filters.q);
+const categoryFilter = ref<number | null>(props.filters.category_id);
+const statusFilter = ref<string>(props.filters.status);
+
+const applyFilters = (pageNumber = 1): void => {
+    router.get(
+        stockIndex.url(),
+        {
+            location: props.location?.id ?? undefined,
+            q: searchTerm.value || undefined,
+            category_id: categoryFilter.value ?? undefined,
+            status:
+                statusFilter.value !== 'all' ? statusFilter.value : undefined,
+            page: pageNumber > 1 ? pageNumber : undefined,
+        },
+        { preserveScroll: true, preserveState: true },
+    );
+};
 
 const movementForm = useForm({
     product_sku: '',
@@ -261,6 +301,87 @@ const quantityClass = (quantity: string): string =>
                 <h2 class="text-sm font-medium">
                     {{ t('inventory::inventory.stock.levels.title') }}
                 </h2>
+                <form
+                    class="flex flex-wrap items-end gap-3"
+                    data-test="stock-filters"
+                    @submit.prevent="applyFilters()"
+                >
+                    <div class="grid gap-1">
+                        <Label for="stock-filter-q">{{
+                            t('inventory::inventory.stock.filters.search')
+                        }}</Label>
+                        <Input
+                            id="stock-filter-q"
+                            v-model="searchTerm"
+                            :placeholder="
+                                t(
+                                    'inventory::inventory.stock.filters.search_placeholder',
+                                )
+                            "
+                        />
+                    </div>
+                    <div class="grid gap-1">
+                        <Label for="stock-filter-category">{{
+                            t('inventory::inventory.stock.filters.category')
+                        }}</Label>
+                        <select
+                            id="stock-filter-category"
+                            v-model="categoryFilter"
+                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                            @change="applyFilters()"
+                        >
+                            <option :value="null">
+                                {{
+                                    t('inventory::inventory.stock.filters.all')
+                                }}
+                            </option>
+                            <option
+                                v-for="category in categories"
+                                :key="category.id"
+                                :value="category.id"
+                            >
+                                {{ category.name }}
+                            </option>
+                        </select>
+                    </div>
+                    <div class="grid gap-1">
+                        <Label for="stock-filter-status">{{
+                            t('inventory::inventory.stock.filters.status')
+                        }}</Label>
+                        <select
+                            id="stock-filter-status"
+                            v-model="statusFilter"
+                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                            @change="applyFilters()"
+                        >
+                            <option value="all">
+                                {{
+                                    t('inventory::inventory.stock.filters.all')
+                                }}
+                            </option>
+                            <option value="in_stock">
+                                {{
+                                    t(
+                                        'inventory::inventory.stock.filters.in_stock',
+                                    )
+                                }}
+                            </option>
+                            <option value="low">
+                                {{
+                                    t('inventory::inventory.stock.filters.low')
+                                }}
+                            </option>
+                            <option value="zero">
+                                {{
+                                    t('inventory::inventory.stock.filters.zero')
+                                }}
+                            </option>
+                        </select>
+                    </div>
+                    <Button type="submit" variant="outline">{{
+                        t('inventory::inventory.stock.filters.apply')
+                    }}</Button>
+                </form>
                 <div class="overflow-x-auto rounded-lg border border-border">
                     <table class="w-full border-collapse text-sm">
                         <thead
@@ -332,6 +453,44 @@ const quantityClass = (quantity: string): string =>
                             </tr>
                         </tbody>
                     </table>
+                </div>
+                <div
+                    v-if="pagination.last_page > 1"
+                    class="flex items-center justify-between text-sm text-muted-foreground"
+                >
+                    <span>{{
+                        t('inventory::inventory.stock.pagination.summary', {
+                            page: pagination.page,
+                            pages: pagination.last_page,
+                            total: pagination.total,
+                        })
+                    }}</span>
+                    <div class="flex gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            :disabled="pagination.page <= 1"
+                            @click="applyFilters(pagination.page - 1)"
+                        >
+                            {{
+                                t(
+                                    'inventory::inventory.stock.pagination.previous',
+                                )
+                            }}
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            :disabled="pagination.page >= pagination.last_page"
+                            @click="applyFilters(pagination.page + 1)"
+                        >
+                            {{
+                                t('inventory::inventory.stock.pagination.next')
+                            }}
+                        </Button>
+                    </div>
                 </div>
             </div>
 
