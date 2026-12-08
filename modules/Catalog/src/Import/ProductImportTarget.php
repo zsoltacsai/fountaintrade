@@ -53,6 +53,7 @@ final class ProductImportTarget implements ImportTarget
         'unknown_category' => 'catalog::import.issues.unknown_category',
         'unknown_brand' => 'catalog::import.issues.unknown_brand',
         'limit_exceeded' => 'catalog::import.issues.limit_exceeded',
+        'product_archived' => 'catalog::import.issues.product_archived',
         'invalid_barcode' => 'catalog::import.issues.invalid_barcode',
         'duplicate_barcode' => 'catalog::import.issues.duplicate_barcode',
         'duplicate_barcode_in_file' => 'catalog::import.issues.duplicate_barcode_in_file',
@@ -299,6 +300,10 @@ final class ProductImportTarget implements ImportTarget
         } else {
             $key = 'sku:'.ProductInputNormalizer::skuKey($sku);
             $existing = $this->lookup($sku, $lock);
+        }
+
+        if ($existing !== null && $existing->trashed()) {
+            return ProductResolution::invalid([new ImportIssue('product_archived', 'sku')], $existing, $key);
         }
 
         $issues = [];
@@ -682,7 +687,7 @@ final class ProductImportTarget implements ImportTarget
             return null;
         }
 
-        $query = Product::query()->with('barcodes')->whereKey($productId);
+        $query = Product::query()->withTrashed()->with('barcodes')->whereKey($productId);
 
         if ($lock) {
             $query->lockForUpdate();
@@ -693,7 +698,7 @@ final class ProductImportTarget implements ImportTarget
 
     private function lookup(string $sku, bool $lock): ?Product
     {
-        $query = Product::query()->with('barcodes')->where('sku', $sku)->orderBy('id');
+        $query = Product::query()->withTrashed()->with('barcodes')->where('sku', $sku)->orderBy('id');
 
         if ($lock) {
             $query->lockForUpdate();

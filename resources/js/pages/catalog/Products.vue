@@ -11,6 +11,7 @@ import { useI18n } from '@/composables/useI18n';
 import {
     destroy as destroyProduct,
     index as indexProducts,
+    restore as restoreProduct,
     store as storeProduct,
     update as updateProduct,
 } from '@/routes/catalog/products';
@@ -35,6 +36,9 @@ type ProductItem = {
     brand_name: string | null;
     description: string | null;
     active: boolean;
+    archived: boolean;
+    category_archived: boolean;
+    brand_archived: boolean;
     variants_count: number;
     unit: string | null;
     barcode: string | null;
@@ -75,6 +79,7 @@ type ProductFilters = {
     brand_id: number | null;
     type: string | null;
     active: boolean | null;
+    archived: boolean;
 };
 
 const props = defineProps<{
@@ -101,6 +106,7 @@ const typeFilter = ref<string>(props.filters.type ?? '');
 const activeFilter = ref<string>(
     props.filters.active === null ? '' : props.filters.active ? '1' : '0',
 );
+const archivedFilter = ref<boolean>(props.filters.archived);
 
 const applyFilters = (page = 1): void => {
     router.get(
@@ -111,6 +117,7 @@ const applyFilters = (page = 1): void => {
             brand_id: brandFilter.value ?? undefined,
             type: typeFilter.value || undefined,
             active: activeFilter.value || undefined,
+            archived: archivedFilter.value ? 1 : undefined,
             page: page > 1 ? page : undefined,
         },
         { preserveScroll: true, preserveState: true },
@@ -214,10 +221,14 @@ const generateProductBarcode = (product: ProductItem): void => {
     router.post(generateBarcode.url(product.id), {}, { preserveScroll: true });
 };
 
+const restoreArchivedProduct = (product: ProductItem): void => {
+    router.post(restoreProduct.url(product.id), {}, { preserveScroll: true });
+};
+
 const removeProduct = (product: ProductItem): void => {
     if (
         !window.confirm(
-            t('catalog::products.delete_confirm', { name: product.name }),
+            t('catalog::products.archive_confirm', { name: product.name }),
         )
     ) {
         return;
@@ -831,6 +842,14 @@ const removeProduct = (product: ProductItem): void => {
                     </option>
                 </select>
             </div>
+            <label class="flex items-center gap-2 pb-2 text-sm">
+                <input
+                    v-model="archivedFilter"
+                    type="checkbox"
+                    @change="applyFilters()"
+                />
+                {{ t('catalog::products.show_archived') }}
+            </label>
             <Button type="submit" variant="outline">{{
                 t('catalog::products.filters.apply')
             }}</Button>
@@ -889,7 +908,13 @@ const removeProduct = (product: ProductItem): void => {
                                 {{ product.type_label }}
                             </span>
                             <span
-                                v-if="!product.active"
+                                v-if="product.archived"
+                                class="ml-2 rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-900"
+                            >
+                                {{ t('catalog::products.archived_badge') }}
+                            </span>
+                            <span
+                                v-else-if="!product.active"
                                 class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900"
                             >
                                 {{ t('catalog::products.inactive') }}
@@ -900,6 +925,12 @@ const removeProduct = (product: ProductItem): void => {
                                 product.category_name ??
                                 t('catalog::products.categories.uncategorized')
                             }}
+                            <span
+                                v-if="product.category_archived"
+                                class="text-xs"
+                            >
+                                ({{ t('catalog::products.archived_badge') }})
+                            </span>
                         </td>
                         <td class="p-3 text-right tabular-nums">
                             <template v-if="product.sale_price_gross !== null">
@@ -934,7 +965,16 @@ const removeProduct = (product: ProductItem): void => {
                                         {{ t('catalog::products.labels.open') }}
                                     </Link>
                                 </Button>
-                                <template v-if="canManage">
+                                <Button
+                                    v-if="canManage && product.archived"
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    @click="restoreArchivedProduct(product)"
+                                >
+                                    {{ t('catalog::products.restore') }}
+                                </Button>
+                                <template v-else-if="canManage">
                                     <Button
                                         v-if="!product.barcode"
                                         type="button"
@@ -962,7 +1002,7 @@ const removeProduct = (product: ProductItem): void => {
                                         size="sm"
                                         @click="removeProduct(product)"
                                     >
-                                        {{ t('catalog::products.form.delete') }}
+                                        {{ t('catalog::products.archive') }}
                                     </Button>
                                 </template>
                             </div>

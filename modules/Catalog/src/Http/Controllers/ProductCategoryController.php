@@ -7,7 +7,6 @@ namespace FountainTrade\Catalog\Http\Controllers;
 use App\Models\User;
 use FountainTrade\Catalog\Http\Requests\StoreProductCategoryRequest;
 use FountainTrade\Catalog\Http\Requests\UpdateProductCategoryRequest;
-use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Models\ProductCategory;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
@@ -15,7 +14,6 @@ use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -28,7 +26,10 @@ final class ProductCategoryController
     {
         Gate::authorize('catalog.products.view');
 
+        $archived = $request->boolean('archived');
+
         $categories = ProductCategory::query()
+            ->when($archived, static fn ($query) => $query->onlyTrashed())
             ->withCount('products')
             ->orderBy('name')
             ->orderBy('id')
@@ -44,6 +45,7 @@ final class ProductCategoryController
         return Inertia::render('catalog/Categories', [
             'categories' => $categories,
             'canManage' => Gate::allows('catalog.products.manage'),
+            'archived' => $archived,
         ]);
     }
 
@@ -85,23 +87,36 @@ final class ProductCategoryController
     {
         Gate::authorize('catalog.products.manage');
 
-        DB::transaction(function () use ($category): void {
-            Product::query()->where('category_id', $category->id)->update(['category_id' => null]);
-            $category->delete();
-        });
-        $this->recordAudit($request, $category, 'catalog.category.deleted');
+        $category->delete();
+        $this->recordAudit($request, $category, 'catalog.category.archived');
 
         if ($request->wantsJson() && ! $request->inertia()) {
-            return response()->json(['deleted' => true]);
+            return response()->json(['archived' => true, 'deleted' => true]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog::products.categories.deleted', ['name' => $category->name])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog::products.categories.archived', ['name' => $category->name])]);
 
         return redirect()->route('catalog.categories.index');
     }
 
+    public function restore(Request $request, ProductCategory $category): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('catalog.products.manage');
+
+        $category->restore();
+        $this->recordAudit($request, $category, 'catalog.category.restored');
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json(['restored' => true]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('catalog::products.categories.restored', ['name' => $category->name])]);
+
+        return redirect()->route('catalog.categories.index', ['archived' => 1]);
+    }
+
     /**
-     * @return array{id: int, name: string, products_count: int}
+     * @return array{id: int, name: string, products_count: int, archived: bool}
      */
     private static function serialize(ProductCategory $category): array
     {
@@ -109,6 +124,7 @@ final class ProductCategoryController
             'id' => $category->id,
             'name' => $category->name,
             'products_count' => $category->products_count,
+            'archived' => $category->trashed(),
         ];
     }
 

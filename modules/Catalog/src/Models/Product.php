@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
@@ -36,6 +37,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $vat_rate_code
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
  * @property-read int $variants_count
  * @property-read ProductCategory|null $category
  * @property-read ProductBrand|null $brand
@@ -46,6 +48,7 @@ use Illuminate\Support\Carbon;
 final class Product extends Model
 {
     use BelongsToTenant;
+    use SoftDeletes;
 
     protected $table = 'catalog_products';
 
@@ -54,13 +57,13 @@ final class Product extends Model
         self::saving(static function (self $product): void {
             $categoryId = $product->category_id;
 
-            if ($categoryId !== null) {
+            if ($categoryId !== null && ($product->isDirty('category_id') || ! $product->exists)) {
                 ProductCategory::query()->findOrFail($categoryId);
             }
 
             $brandId = $product->brand_id;
 
-            if ($brandId !== null) {
+            if ($brandId !== null && ($product->isDirty('brand_id') || ! $product->exists)) {
                 ProductBrand::query()->findOrFail($brandId);
             }
         });
@@ -89,7 +92,7 @@ final class Product extends Model
             name: $this->name,
             type: $this->type,
             description: $this->description,
-            active: $this->active,
+            active: $this->active && ! $this->trashed(),
             categoryId: $this->category_id,
             brandId: $this->brand_id,
             unit: $this->unit,
@@ -101,6 +104,7 @@ final class Product extends Model
             vatRateCode: $this->vat_rate_code,
             vatRateBasisPoints: $rate?->rateBasisPoints,
             vatTreatment: $rate?->treatment,
+            archived: $this->trashed(),
         );
     }
 
@@ -160,7 +164,7 @@ final class Product extends Model
      */
     public function category(): BelongsTo
     {
-        return $this->belongsTo(ProductCategory::class, 'category_id');
+        return $this->belongsTo(ProductCategory::class, 'category_id')->withTrashed();
     }
 
     /**
@@ -168,7 +172,7 @@ final class Product extends Model
      */
     public function brand(): BelongsTo
     {
-        return $this->belongsTo(ProductBrand::class, 'brand_id');
+        return $this->belongsTo(ProductBrand::class, 'brand_id')->withTrashed();
     }
 
     /**

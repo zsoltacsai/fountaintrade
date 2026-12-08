@@ -18,6 +18,7 @@ final readonly class ProductDeletion
 
         $connection->transaction(static function () use ($connection, $product, $actorId): void {
             $lockedProduct = Product::query()
+                ->withTrashed()
                 ->whereKey($product->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -55,7 +56,7 @@ final readonly class ProductDeletion
                 occurredAt: $occurredAt,
             );
 
-            $lockedProduct->delete();
+            $lockedProduct->forceDelete();
 
             $connection->afterCommit(static function () use ($variantEvents, $productEvent): void {
                 foreach ($variantEvents as $variantEvent) {
