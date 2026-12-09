@@ -1,0 +1,272 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Billing\Payments;
+
+use Carbon\CarbonImmutable;
+use FountainTrade\Billing\Contracts\BillingCycle;
+use Illuminate\Contracts\Config\Repository as ConfigRepository;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use JsonException;
+
+final class StripePaymentProvider implements PaymentProvider
+{
+    public const string NAME = 'stripe';
+
+    public const string SIGNATURE_HEADER = 'stripe-signature';
+
+    private const string API_BASE = 'https://api.stripe.com';
+
+    public function __construct(
+        private readonly ConfigRepository $config,
+        private readonly HttpFactory $http,
+        private readonly WebhookSignature $signature,
+    ) {}
+
+    public function name(): string
+    {
+        return self::NAME;
+    }
+
+    public function mode(): ProviderMode
+    {
+        return $this->keyMode() ?? ProviderMode::Test;
+    }
+
+    public function credentialsMatchMode(): bool
+    {
+        $keyMode = $this->keyMode();
+        $configured = $this->config->get('billing.mode', 'test') === 'live' ? ProviderMode::Live : ProviderMode::Test;
+
+        return $keyMode === $configured && $this->webhookSecrets() !== [];
+    }
+
+    public function createCheckout(CheckoutIntent $intent): CheckoutRedirect
+    {
+        $currency = strtolower($intent->currency);
+
+        $payload = [
+            'mode' => 'subscription',
+            'client_reference_id' => $intent->clientReference,
+            'success_url' => $intent->successUrl,
+            'cancel_url' => $intent->cancelUrl,
+            'line_items' => [[
+                'quantity' => 1,
+                'price_data' => [
+                    'currency' => $currency,
+                    'unit_amount' => ProviderMoney::stripeAmount($intent->amountMinor, $intent->currency),
+                    'recurring' => ['interval' => $intent->cycle === BillingCycle::Yearly ? 'year' : 'month'],
+                    'product_data' => ['name' => 'Vendolum '.$intent->planSlug],
+                ],
+            ]],
+            'metadata' => ['client_reference' => $intent->clientReference, 'plan' => $intent->planSlug],
+            'subscription_data' => ['metadata' => ['client_reference' => $intent->clientReference, 'plan' => $intent->planSlug]],
+        ];
+
+        $body = $this->send('post', '/v1/checkout/sessions', $payload, $intent->operationKey);
+        $id = $body['id'] ?? null;
+        $url = $body['url'] ?? null;
+
+        if (! is_string($id) || $id === '' || ! is_string($url) || ! str_starts_with($url, 'https://')) {
+            throw ProviderRequestFailed::malformed();
+        }
+
+        return new CheckoutRedirect($id, $url);
+    }
+
+    public function verifyWebhook(string $rawBody, array $headers): ProviderEvent
+    {
+        if (! $this->signature->verify($rawBody, $headers[self::SIGNATURE_HEADER] ?? null, $this->webhookSecrets(), CarbonImmutable::now()->getTimestamp())) {
+            throw InvalidWebhook::rejected();
+        }
+
+        try {
+            $payload = json_decode($rawBody, true, 32, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw InvalidWebhook::rejected();
+        }
+
+        if (! is_array($payload) || ! is_string($payload['id'] ?? null) || $payload['id'] === '' || ! is_string($payload['type'] ?? null)) {
+            throw InvalidWebhook::rejected();
+        }
+
+        $object = is_array($payload['data']['object'] ?? null) ? $payload['data']['object'] : [];
+        $type = $this->eventType($payload['type']);
+        $created = $payload['created'] ?? null;
+
+        return new ProviderEvent(
+            provider: self::NAME,
+            eventId: $payload['id'],
+            type: $type,
+            livemode: ($payload['livemode'] ?? false) === true,
+            subscriptionRef: $this->subscriptionRef($payload['type'], $object),
+            invoiceRef: str_starts_with($payload['type'], 'invoice.') ? $this->stringOrNull($object['id'] ?? null) : null,
+            occurredAt: is_int($created) ? CarbonImmutable::createFromTimestamp($created) : CarbonImmutable::now(),
+        );
+    }
+
+    public function retrieveSubscription(string $ref): ?ProviderSubscriptionState
+    {
+        if (preg_match('/^sub_[A-Za-z0-9]{1,64}$/', $ref) !== 1) {
+            return null;
+        }
+
+        try {
+            $body = $this->send('get', '/v1/subscriptions/'.$ref);
+        } catch (ProviderRequestFailed $exception) {
+            if ($exception->status === 404) {
+                return null;
+            }
+
+            throw $exception;
+        }
+
+        $metadata = is_array($body['metadata'] ?? null) ? $body['metadata'] : [];
+        $clientReference = $metadata['client_reference'] ?? null;
+        $plan = $metadata['plan'] ?? null;
+        $status = $body['status'] ?? null;
+
+        if (! is_string($clientReference) || $clientReference === '' || ! is_string($plan) || $plan === '' || ! is_string($status)) {
+            throw ProviderRequestFailed::malformed();
+        }
+
+        $periodEnd = $body['current_period_end'] ?? $body['items']['data'][0]['current_period_end'] ?? null;
+
+        return new ProviderSubscriptionState(
+            $this->stringOrNull($body['id'] ?? null) ?? $ref,
+            $this->subscriptionStatus($status),
+            $clientReference,
+            $plan,
+            ($body['livemode'] ?? false) === true,
+            is_int($periodEnd) ? CarbonImmutable::createFromTimestamp($periodEnd) : null,
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function send(string $method, string $path, array $payload = [], ?string $idempotencyKey = null): array
+    {
+        $key = $this->secretKey();
+
+        if ($key === null) {
+            throw new ProviderRequestFailed('missing_credentials');
+        }
+
+        $request = $this->http->baseUrl(self::API_BASE)
+            ->withToken($key)
+            ->withHeaders(array_filter([
+                'Stripe-Version' => $this->apiVersion(),
+                'Idempotency-Key' => $idempotencyKey,
+            ]))
+            ->connectTimeout(5)
+            ->timeout(20);
+
+        try {
+            $response = $method === 'post'
+                ? $this->postForm($request, $path, $payload)
+                : $request->get($path);
+        } catch (ConnectionException) {
+            throw ProviderRequestFailed::unreachable();
+        }
+
+        if (! $response->successful()) {
+            $code = $response->json('error.code') ?? $response->json('error.type');
+
+            throw ProviderRequestFailed::status($response->status(), is_string($code) ? $code : null);
+        }
+
+        $body = $response->json();
+
+        return is_array($body) ? $body : throw ProviderRequestFailed::malformed();
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function postForm(PendingRequest $request, string $path, array $payload): Response
+    {
+        return $request->asForm()->retry(2, 250, static fn (\Throwable $exception): bool => $exception instanceof ConnectionException, throw: false)->post($path, $payload);
+    }
+
+    private function eventType(string $type): ProviderEventType
+    {
+        return match ($type) {
+            'checkout.session.completed' => ProviderEventType::CheckoutCompleted,
+            'customer.subscription.updated', 'customer.subscription.created' => ProviderEventType::SubscriptionUpdated,
+            'customer.subscription.deleted' => ProviderEventType::SubscriptionCanceled,
+            'invoice.paid', 'invoice.payment_succeeded' => ProviderEventType::InvoicePaid,
+            'invoice.payment_failed' => ProviderEventType::InvoicePaymentFailed,
+            'charge.refunded' => ProviderEventType::RefundCreated,
+            default => ProviderEventType::Unknown,
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $object
+     */
+    private function subscriptionRef(string $type, array $object): ?string
+    {
+        if (str_starts_with($type, 'customer.subscription.')) {
+            return $this->stringOrNull($object['id'] ?? null);
+        }
+
+        return $this->stringOrNull($object['subscription'] ?? null)
+            ?? $this->stringOrNull($object['parent']['subscription_details']['subscription'] ?? null);
+    }
+
+    private function subscriptionStatus(string $status): ProviderSubscriptionStatus
+    {
+        return match ($status) {
+            'active', 'trialing' => ProviderSubscriptionStatus::Active,
+            'canceled', 'incomplete_expired' => ProviderSubscriptionStatus::Canceled,
+            default => ProviderSubscriptionStatus::PastDue,
+        };
+    }
+
+    private function stringOrNull(mixed $value): ?string
+    {
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    private function secretKey(): ?string
+    {
+        $key = $this->config->get('billing.stripe.secret_key');
+
+        return is_string($key) && $key !== '' ? $key : null;
+    }
+
+    private function keyMode(): ?ProviderMode
+    {
+        $key = $this->secretKey();
+
+        return match (true) {
+            $key === null => null,
+            preg_match('/^(sk|rk)_test_/', $key) === 1 => ProviderMode::Test,
+            preg_match('/^(sk|rk)_live_/', $key) === 1 => ProviderMode::Live,
+            default => null,
+        };
+    }
+
+    private function apiVersion(): ?string
+    {
+        $version = $this->config->get('billing.stripe.api_version');
+
+        return is_string($version) && $version !== '' ? $version : null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function webhookSecrets(): array
+    {
+        $secrets = $this->config->get('billing.webhook_secrets', []);
+
+        return is_array($secrets) ? array_values(array_filter($secrets, static fn (mixed $secret): bool => is_string($secret) && $secret !== '')) : [];
+    }
+}

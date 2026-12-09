@@ -1,0 +1,1 @@
+- B7: Stripe adapter (`StripePaymentProvider`): Checkout Session szerveroldali összeggel és idempotencia-kulccsal, `Stripe-Signature` webhook-ellenőrzés, előfizetés-visszaolvasás, mód-kapu a kulcs-előtagból, HUF ×100 (`ProviderMoney`), titokmentes hibakezelés. Új függőség nincs (HTTP kliens); csak mockolt HTTP-vel kipróbálva.
