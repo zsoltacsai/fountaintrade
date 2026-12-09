@@ -33,7 +33,7 @@ final class GenerateDaysCommand extends Command
             return self::FAILURE;
         }
 
-        $tenantIds = array_values(array_filter(array_map('intval', explode(',', (string) $this->option('tenant-ids')))));
+        $tenantIds = array_values(array_filter(array_map('intval', explode(',', $this->stringOption('tenant-ids')))));
 
         if ($tenantIds === []) {
             $this->error('--tenant-ids is required.');
@@ -44,7 +44,7 @@ final class GenerateDaysCommand extends Command
         $options = new GenerationOptions(
             tenants: (int) $this->option('tenants'),
             days: (int) $this->option('days'),
-            lastDay: CarbonImmutable::parse((string) $this->option('last-day'))->startOfDay(),
+            lastDay: CarbonImmutable::parse($this->stringOption('last-day'))->startOfDay(),
             salesFactor: (float) $this->option('sales-factor'),
             productsFactor: (float) $this->option('products-factor'),
         );
@@ -56,5 +56,12 @@ final class GenerateDaysCommand extends Command
         });
 
         return self::SUCCESS;
+    }
+
+    private function stringOption(string $name): string
+    {
+        $value = $this->option($name);
+
+        return is_string($value) ? $value : '';
     }
 }
