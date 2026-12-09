@@ -6,6 +6,7 @@ namespace FountainTrade\Purchasing\Listeners;
 
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
+use FountainTrade\Purchasing\Events\PurchaseOrderChanged;
 use FountainTrade\Purchasing\Events\PurchaseReceived;
 use FountainTrade\Purchasing\Events\SupplierCreated;
 use FountainTrade\Purchasing\Events\SupplierDeleted;
@@ -20,7 +21,7 @@ final readonly class RecordPurchaseAudit
         private LoggerInterface $logger,
     ) {}
 
-    public function handle(SupplierCreated|SupplierUpdated|SupplierDeleted|PurchaseReceived $event): void
+    public function handle(SupplierCreated|SupplierUpdated|SupplierDeleted|PurchaseReceived|PurchaseOrderChanged $event): void
     {
         try {
             $this->audit->record(new AuditEntry(
@@ -29,10 +30,12 @@ final readonly class RecordPurchaseAudit
                 actorId: $event->actorId,
                 subjectType: match (true) {
                     $event instanceof PurchaseReceived => 'purchasing_receipt',
+                    $event instanceof PurchaseOrderChanged => 'purchasing_order',
                     default => 'purchasing_supplier',
                 },
                 subjectId: match (true) {
                     $event instanceof PurchaseReceived => $event->receiptId,
+                    $event instanceof PurchaseOrderChanged => $event->orderId,
                     default => $event->supplierId,
                 },
                 context: $event->toAuditContext(),
@@ -46,13 +49,14 @@ final readonly class RecordPurchaseAudit
         }
     }
 
-    private function action(SupplierCreated|SupplierUpdated|SupplierDeleted|PurchaseReceived $event): string
+    private function action(SupplierCreated|SupplierUpdated|SupplierDeleted|PurchaseReceived|PurchaseOrderChanged $event): string
     {
         return match (true) {
             $event instanceof SupplierCreated => 'purchasing.supplier.created',
             $event instanceof SupplierUpdated => 'purchasing.supplier.updated',
             $event instanceof SupplierDeleted => 'purchasing.supplier.deleted',
             $event instanceof PurchaseReceived => 'purchasing.receipt.received',
+            $event instanceof PurchaseOrderChanged => 'purchasing.order.'.$event->action,
         };
     }
 }

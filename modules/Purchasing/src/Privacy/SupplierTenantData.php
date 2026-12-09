@@ -8,6 +8,7 @@ use FountainTrade\Core\Contracts\Privacy\ErasureOutcome;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataExport;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
+use FountainTrade\Purchasing\Models\Order;
 use FountainTrade\Purchasing\Models\Receipt;
 use FountainTrade\Purchasing\Models\Supplier;
 
@@ -55,6 +56,20 @@ final readonly class SupplierTenantData implements TenantDataEraser, TenantPerso
                 ];
             });
 
+        Order::query()
+            ->withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->whereNotNull('note')
+            ->orderBy('id')
+            ->each(function (Order $order) use (&$records): void {
+                $records[] = [
+                    'id' => $order->id,
+                    'number' => $order->number,
+                    'created_at' => $order->created_at->toIso8601String(),
+                    'note' => $order->note,
+                ];
+            });
+
         return new PersonalDataExport('purchasing_suppliers', $records);
     }
 
@@ -89,7 +104,8 @@ final readonly class SupplierTenantData implements TenantDataEraser, TenantPerso
 
         $receipts = Receipt::query()->withoutGlobalScopes()->where('tenant_id', $tenantId);
         $retained = (clone $receipts)->count();
-        $cleared = (clone $receipts)->whereNotNull('note')->update(['note' => null]);
+        $cleared = (clone $receipts)->whereNotNull('note')->update(['note' => null])
+            + Order::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->update(['note' => null, 'supplier_name' => null]);
 
         return new ErasureOutcome(
             'purchasing_suppliers',

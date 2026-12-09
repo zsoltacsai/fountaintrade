@@ -1,0 +1,263 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Purchasing\Http\Controllers;
+
+use App\Models\User;
+use FountainTrade\Core\Contracts\Money\Money;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
+use FountainTrade\Inventory\Contracts\LocationData;
+use FountainTrade\Inventory\Contracts\LocationDirectory;
+use FountainTrade\Purchasing\Contracts\InvalidPurchase;
+use FountainTrade\Purchasing\Contracts\SupplierData;
+use FountainTrade\Purchasing\Contracts\SupplierDirectory;
+use FountainTrade\Purchasing\Http\PurchaseErrors;
+use FountainTrade\Purchasing\Http\Requests\SaveOrderRequest;
+use FountainTrade\Purchasing\Models\Order;
+use FountainTrade\Purchasing\Models\OrderLine;
+use FountainTrade\Purchasing\Purchasing\OrderStatus;
+use FountainTrade\Purchasing\Purchasing\PurchaseLinePreparer;
+use FountainTrade\Purchasing\Purchasing\PurchaseOrders;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
+
+final readonly class OrderController
+{
+    private const int PER_PAGE = 25;
+
+    public function __construct(
+        private SupplierDirectory $suppliers,
+        private LocationDirectory $locations,
+        private TenantContext $tenantContext,
+        private TenantDirectory $tenants,
+        private PurchaseOrders $orders,
+        private PurchaseLinePreparer $preparer,
+    ) {}
+
+    public function index(Request $request): InertiaResponse|JsonResponse
+    {
+        Gate::authorize('purchasing.view');
+
+        $filters = Validator::make($request->query(), [
+            'status' => ['nullable', 'string', Rule::enum(OrderStatus::class)],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ])->validate();
+
+        $page = Order::query()
+            ->with('lines')
+            ->when(
+                isset($filters['status']),
+                static fn ($query) => $query->where('status', $filters['status']),
+            )
+            ->orderByDesc('id')
+            ->paginate(self::PER_PAGE)
+            ->withQueryString();
+
+        $locale = app()->getLocale();
+        $payload = [
+            'currency' => $this->currencyCode(),
+            'status' => $filters['status'] ?? null,
+            'orders' => $this->serializeMany(array_values($page->getCollection()->all()), $locale),
+            'pagination' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'total' => $page->total(),
+            ],
+            'suppliers' => array_values(array_map(static fn (SupplierData $supplier): array => [
+                'id' => $supplier->id,
+                'name' => $supplier->name,
+            ], array_filter($this->suppliers->all(), static fn (SupplierData $supplier): bool => $supplier->active))),
+            'locations' => array_values(array_map(static fn (LocationData $location): array => [
+                'id' => $location->id,
+                'name' => $location->name,
+                'code' => $location->code,
+            ], array_filter($this->locations->all(), static fn (LocationData $location): bool => $location->active))),
+        ];
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json($payload);
+        }
+
+        return Inertia::render('purchasing/Orders', [
+            ...$payload,
+            'canManage' => Gate::allows('purchasing.manage'),
+        ]);
+    }
+
+    public function store(SaveOrderRequest $request): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('purchasing.manage');
+
+        $order = $this->guard(fn (): Order => $this->orders->create(
+            ...$this->arguments($request),
+            actorId: $this->actorId($request),
+        ));
+
+        return $this->respond($request, $order, 'purchasing::purchasing.orders.order_created', 201);
+    }
+
+    public function update(SaveOrderRequest $request, Order $order): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('purchasing.manage');
+
+        $order = $this->guard(fn (): Order => $this->orders->update(
+            $order,
+            ...$this->arguments($request),
+            actorId: $this->actorId($request),
+        ));
+
+        return $this->respond($request, $order, 'purchasing::purchasing.orders.order_updated');
+    }
+
+    public function place(Request $request, Order $order): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('purchasing.manage');
+
+        $order = $this->guard(fn (): Order => $this->orders->place($order, $this->actorId($request)));
+
+        return $this->respond($request, $order, 'purchasing::purchasing.orders.order_placed');
+    }
+
+    public function cancel(Request $request, Order $order): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('purchasing.manage');
+
+        $order = $this->guard(fn (): Order => $this->orders->cancel($order, $this->actorId($request)));
+
+        return $this->respond($request, $order, 'purchasing::purchasing.orders.order_cancelled');
+    }
+
+    /**
+     * @param  callable(): Order  $action
+     *
+     * @throws ValidationException
+     */
+    private function guard(callable $action): Order
+    {
+        try {
+            return $action();
+        } catch (InvalidPurchase $exception) {
+            throw PurchaseErrors::toValidation($exception);
+        }
+    }
+
+    /**
+     * @return array{supplierId: int, locationId: int, expectedOn: string|null, note: string|null, lines: list<array{product_sku: string, quantity: string, unit_cost: string, vat_rate_bp: int}>}
+     */
+    private function arguments(SaveOrderRequest $request): array
+    {
+        /** @var array{supplier_id: int, location_id: int, expected_on?: string|null, note?: string|null, lines: list<array{product_sku: string, quantity: string, unit_cost: string, vat_rate_bp: int}>} $validated */
+        $validated = $request->validated();
+
+        return [
+            'supplierId' => (int) $validated['supplier_id'],
+            'locationId' => (int) $validated['location_id'],
+            'expectedOn' => $validated['expected_on'] ?? null,
+            'note' => $validated['note'] ?? null,
+            'lines' => $validated['lines'],
+        ];
+    }
+
+    private function respond(Request $request, Order $order, string $message, int $status = 200): RedirectResponse|JsonResponse
+    {
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json(['order' => $this->serializeMany([$order], app()->getLocale())[0]], $status);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __($message, ['number' => $order->number])]);
+
+        return redirect()->route('purchasing.orders.index');
+    }
+
+    /**
+     * @param  list<Order>  $orders
+     * @return list<array<string, mixed>>
+     */
+    private function serializeMany(array $orders, string $locale): array
+    {
+        $productIds = [];
+
+        foreach ($orders as $order) {
+            foreach ($order->lines as $line) {
+                $productIds[$line->product_id] = $line->product_id;
+            }
+        }
+
+        $skus = array_map(
+            static fn ($product): string => $product->sku,
+            $productIds === [] ? [] : $this->preparer->products(array_values($productIds)),
+        );
+
+        return array_map(fn (Order $order): array => $this->serialize($order, $locale, $skus), $orders);
+    }
+
+    /**
+     * @param  array<int, string>  $skus
+     * @return array<string, mixed>
+     */
+    private function serialize(Order $order, string $locale, array $skus): array
+    {
+        $money = static fn (int $amount): string => Money::ofMinor($amount, $order->currency_code)->format($locale);
+
+        return [
+            'id' => $order->id,
+            'number' => $order->number,
+            'status' => $order->status->value,
+            'supplier_id' => $order->supplier_id,
+            'supplier_name' => $order->supplier_name,
+            'location_id' => $order->location_id,
+            'currency' => $order->currency_code,
+            'net_total' => $order->net_total,
+            'vat_total' => $order->vat_total,
+            'gross_total' => $order->gross_total,
+            'net_total_formatted' => $money($order->net_total),
+            'vat_total_formatted' => $money($order->vat_total),
+            'gross_total_formatted' => $money($order->gross_total),
+            'expected_on' => $order->expected_on?->toDateString(),
+            'note' => $order->note,
+            'placed_at' => $order->placed_at?->toIso8601String(),
+            'cancelled_at' => $order->cancelled_at?->toIso8601String(),
+            'created_at' => $order->created_at->toIso8601String(),
+            'editable' => $order->status->isEditable(),
+            'can_place' => $order->status->canTransitionTo(OrderStatus::Ordered),
+            'can_cancel' => $order->status->canTransitionTo(OrderStatus::Cancelled),
+            'lines' => $order->lines->map(static fn (OrderLine $line): array => [
+                'id' => $line->id,
+                'product_id' => $line->product_id,
+                'product_sku' => $skus[$line->product_id] ?? null,
+                'description' => $line->description,
+                'quantity' => $line->quantity,
+                'unit_cost' => Money::ofMinor($line->unit_cost_net, $order->currency_code)->majorAmount(),
+                'unit_cost_net_formatted' => Money::ofMinor($line->unit_cost_net, $order->currency_code)->format($locale),
+                'vat_rate_bp' => $line->vat_rate_basis_points,
+                'net_total_formatted' => Money::ofMinor($line->net_total, $order->currency_code)->format($locale),
+                'vat_total_formatted' => Money::ofMinor($line->vat_total, $order->currency_code)->format($locale),
+                'gross_total_formatted' => Money::ofMinor($line->gross_total, $order->currency_code)->format($locale),
+            ])->values()->all(),
+        ];
+    }
+
+    private function currencyCode(): string
+    {
+        $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
+        $tenant = $tenantId > 0 ? $this->tenants->find($tenantId) : null;
+
+        return $tenant?->summary->currencyCode ?? 'HUF';
+    }
+
+    private function actorId(Request $request): ?int
+    {
+        $actor = $request->user();
+
+        return $actor instanceof User ? $actor->id : null;
+    }
+}

@@ -94,8 +94,8 @@ Az `import.run` önmagában nem elég: az adott import célja a saját jogosults
 
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
 |---|---|---|---|---|---|
-| `purchasing.view` | ✓ | ✓ | – | – | a beszállítók és az áruátvételek listájának megtekintése |
-| `purchasing.manage` | ✓ | ✓ | – | – | beszállító létrehozása, módosítása, törlése és áruátvétel rögzítése |
+| `purchasing.view` | ✓ | ✓ | – | – | a beszállítók, az áruátvételek és (a `purchasing.orders` flag mögött) a beszerzési rendelések listájának megtekintése |
+| `purchasing.manage` | ✓ | ✓ | – | – | beszállító létrehozása, módosítása, törlése, áruátvétel rögzítése és (a `purchasing.orders` flag mögött) beszerzési rendelés létrehozása, módosítása, megrendelése és lemondása |
 
 ## reports
 

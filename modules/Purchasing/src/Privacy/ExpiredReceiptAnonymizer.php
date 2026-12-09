@@ -55,6 +55,33 @@ final readonly class ExpiredReceiptAnonymizer implements ExpiredRecordAnonymizer
             'purchasing_receipt_lines.id',
         );
 
+        $anonymized += $this->clear(
+            'purchasing_orders',
+            $this->database->table('purchasing_orders')
+                ->where('tenant_id', $tenantId)
+                ->where('created_at', '<', $recordedBefore)
+                ->where(static function (Builder $query): void {
+                    $query->whereNotNull('supplier_id')
+                        ->orWhereNotNull('supplier_name')
+                        ->orWhereNotNull('note')
+                        ->orWhereNotNull('actor_id');
+                }),
+            ['supplier_id' => null, 'supplier_name' => null, 'note' => null, 'actor_id' => null],
+            'purchasing_orders.id',
+        ) + $this->clear(
+            'purchasing_order_lines',
+            $this->database->table('purchasing_order_lines')
+                ->join('purchasing_orders', static function (JoinClause $join): void {
+                    $join->on('purchasing_orders.tenant_id', '=', 'purchasing_order_lines.tenant_id')
+                        ->on('purchasing_orders.id', '=', 'purchasing_order_lines.order_id');
+                })
+                ->where('purchasing_order_lines.tenant_id', $tenantId)
+                ->where('purchasing_orders.created_at', '<', $recordedBefore)
+                ->where('purchasing_order_lines.description', '<>', self::MARKER),
+            ['description' => self::MARKER],
+            'purchasing_order_lines.id',
+        );
+
         return new ErasureOutcome('purchasing_receipts', anonymized: $anonymized);
     }
 

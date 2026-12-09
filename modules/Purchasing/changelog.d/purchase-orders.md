@@ -1,0 +1,5 @@
+- Beszerzési rendelés a `purchasing.orders` feature flag mögött (alapból kikapcsolva): piszkozat, szerkesztés, megrendelés és lemondás, bérlőnkénti sorszámmal, tételenkénti ÁFA-számítással, állapotgéppel (`draft`, `ordered`, `partially_received`, `received`, `cancelled`), idempotens megrendeléssel és lemondással, `PurchaseOrderChanged` eseménnyel és audittal.
+- Új táblák (bővítő migráció): `purchasing_orders`, `purchasing_order_lines`, `purchasing_order_sequences`.
+- Új végpontok: `GET|POST /app/purchasing/orders`, `PUT /app/purchasing/orders/{order}`, `POST /app/purchasing/orders/{order}/place` és `/cancel`; új Vue oldal (`purchasing/Orders`), en/hu fordítások és súgószöveg.
+- Additív: az `InvalidPurchase` három új oka (`inactive_supplier`, `order_not_editable`, `invalid_order_transition`); az import-visszavonás védője és az adatalanyi jogok, a munkaterület-export/törlés és a számviteli idő utáni anonimizálás a rendelést is kezeli.
+- Belső: az áruátvétel és a rendelés közös tételfeldolgozója (`PurchaseLinePreparer`) és közös kérés-normalizálója (`NormalizesPurchaseLines`); az áruátvétel viselkedése változatlan.
