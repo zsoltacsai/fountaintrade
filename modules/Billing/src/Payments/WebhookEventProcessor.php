@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace FountainTrade\Billing\Payments;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Billing\Contracts\BillingMode;
 use FountainTrade\Billing\Contracts\InvalidSubscriptionTransition;
 use FountainTrade\Billing\Contracts\SubscriptionStatus;
+use FountainTrade\Billing\Events\SubscriptionLifecycleEvent;
 use FountainTrade\Billing\Models\CheckoutSession;
 use FountainTrade\Billing\Models\ProviderSubscription;
 use FountainTrade\Billing\Models\Subscription;
@@ -14,6 +16,7 @@ use FountainTrade\Billing\Models\WebhookEvent;
 use FountainTrade\Billing\Subscriptions\SubscriptionManager;
 use FountainTrade\Core\Contracts\Entitlements\PlanNotFound;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Carbon;
 
 final readonly class WebhookEventProcessor
@@ -22,6 +25,7 @@ final readonly class WebhookEventProcessor
         private PaymentProviderRegistry $providers,
         private SubscriptionManager $manager,
         private ManagesTenantContext $tenants,
+        private Dispatcher $events,
     ) {}
 
     public function process(int $webhookEventId): void
@@ -60,7 +64,13 @@ final readonly class WebhookEventProcessor
             $result = 'transition_skipped';
         }
 
-        $this->finish($event, in_array($result, ['not_linked', 'session_mismatch'], true) ? WebhookEvent::IGNORED : WebhookEvent::PROCESSED, $result === 'applied' ? null : $result);
+        $status = match (true) {
+            in_array($result, ['not_linked', 'session_mismatch'], true) => WebhookEvent::IGNORED,
+            in_array($result, ['plan_mismatch', 'amount_mismatch'], true) => WebhookEvent::FAILED,
+            default => WebhookEvent::PROCESSED,
+        };
+
+        $this->finish($event, $status, $result === 'applied' ? null : $result);
     }
 
     private function apply(WebhookEvent $event, ProviderEventType $type, ProviderSubscriptionState $state): string
@@ -100,6 +110,16 @@ final readonly class WebhookEventProcessor
             return 'not_linked';
         }
 
+        if ($session instanceof CheckoutSession) {
+            $mismatch = $this->mismatch($session, $state);
+
+            if ($mismatch !== null) {
+                $this->flagMismatch($session, $state, $event, $mismatch);
+
+                return $mismatch;
+            }
+        }
+
         $isPaidActive = $subscription instanceof Subscription
             && $subscription->status === SubscriptionStatus::Active
             && $subscription->billing_mode === BillingMode::Paid;
@@ -114,6 +134,48 @@ final readonly class WebhookEventProcessor
         $this->completeSession($session);
 
         return 'applied';
+    }
+
+    private function mismatch(CheckoutSession $session, ProviderSubscriptionState $state): ?string
+    {
+        if ($state->planSlug !== $session->plan_slug) {
+            return 'plan_mismatch';
+        }
+
+        if ($state->amountMinor !== $session->amount_minor
+            || $state->currency === null
+            || strtoupper($state->currency) !== strtoupper($session->currency)) {
+            return 'amount_mismatch';
+        }
+
+        return null;
+    }
+
+    private function flagMismatch(CheckoutSession $session, ProviderSubscriptionState $state, WebhookEvent $event, string $code): void
+    {
+        $this->events->dispatch(new SubscriptionLifecycleEvent(
+            action: 'billing.payment.mismatch',
+            tenantId: $session->tenant_id,
+            subscriptionId: null,
+            previousStatus: null,
+            status: null,
+            source: 'provider:'.$event->provider,
+            actorId: null,
+            reason: $code,
+            occurredAt: CarbonImmutable::now(),
+            details: [
+                'checkout_id' => $session->public_id,
+                'event_id' => $event->provider_event_id,
+                'expected_plan' => $session->plan_slug,
+                'provider_plan' => $state->planSlug,
+                'expected_amount_minor' => $session->amount_minor,
+                'provider_amount_minor' => $state->amountMinor,
+                'expected_currency' => $session->currency,
+                'provider_currency' => $state->currency,
+            ],
+            subjectType: 'billing_checkout',
+            subjectId: $session->public_id,
+        ));
     }
 
     private function activate(int $tenantId, ?Subscription $subscription, string $planSlug, string $source): void
@@ -153,6 +215,7 @@ final readonly class WebhookEventProcessor
             ProviderSubscriptionStatus::Canceled => $subscription->status !== SubscriptionStatus::Canceled
                 ? $this->manager->cancelFromProvider($subscription->tenant_id, $source)
                 : null,
+            ProviderSubscriptionStatus::Paused => null,
         };
 
         return 'applied';

@@ -15,5 +15,7 @@ final readonly class ProviderSubscriptionState
         public string $planSlug,
         public bool $livemode,
         public ?CarbonImmutable $currentPeriodEnd,
+        public ?int $amountMinor = null,
+        public ?string $currency = null,
     ) {}
 }

@@ -9,4 +9,5 @@ enum ProviderSubscriptionStatus: string
     case Active = 'active';
     case PastDue = 'past_due';
     case Canceled = 'canceled';
+    case Paused = 'paused';
 }
