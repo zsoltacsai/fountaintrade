@@ -19,6 +19,13 @@ final class FakePaymentProvider implements PaymentProvider
 
     private int $sequence = 0;
 
+    private int $checkoutSequence = 0;
+
+    /**
+     * @var array<string, CheckoutIntent>
+     */
+    private array $checkouts = [];
+
     public function __construct(
         private readonly ConfigRepository $config,
         private readonly WebhookSignature $signature,
@@ -32,6 +39,31 @@ final class FakePaymentProvider implements PaymentProvider
     public function mode(): ProviderMode
     {
         return ProviderMode::Test;
+    }
+
+    public function credentialsMatchMode(): bool
+    {
+        return true;
+    }
+
+    public function createCheckout(CheckoutIntent $intent): CheckoutRedirect
+    {
+        $ref = 'cs_fake_'.str_pad((string) ++$this->checkoutSequence, 6, '0', STR_PAD_LEFT);
+        $this->checkouts[$ref] = $intent;
+
+        return new CheckoutRedirect($ref, $intent->successUrl);
+    }
+
+    public function checkoutIntent(string $sessionRef): ?CheckoutIntent
+    {
+        return $this->checkouts[$sessionRef] ?? null;
+    }
+
+    public function completeCheckout(string $sessionRef): ProviderSubscriptionState
+    {
+        $intent = $this->checkouts[$sessionRef];
+
+        return $this->createSubscription($intent->clientReference, $intent->planSlug);
     }
 
     public function verifyWebhook(string $rawBody, array $headers): ProviderEvent

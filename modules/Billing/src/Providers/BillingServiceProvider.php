@@ -100,6 +100,11 @@ final class BillingServiceProvider extends ServiceProvider
 
         RateLimiter::for('billing-webhooks', static fn (Request $request): Limit => Limit::perMinute(600)->by('ip:'.$request->ip()));
 
+        RateLimiter::for('billing-checkout', static fn (Request $request): array => [
+            Limit::perMinute(10)->by('user:'.($request->user()?->getAuthIdentifier() ?? 'guest').'|'.$request->ip()),
+            Limit::perMinute(60)->by('ip:'.$request->ip()),
+        ]);
+
         RateLimiter::for('billing-coupons', static fn (Request $request): array => [
             Limit::perMinute(5)->by('user:'.($request->user()?->getAuthIdentifier() ?? 'guest').'|'.$request->ip()),
             Limit::perMinute(20)->by('ip:'.$request->ip()),

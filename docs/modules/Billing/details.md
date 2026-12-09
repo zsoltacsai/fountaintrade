@@ -46,7 +46,7 @@ A **B1–B5** szelet (a terv 14. pontja) megvan: kézi (comped) előfizetés, á
 
 **Ütemező kapu:** a `ft:billing:lifecycle:run` akkor fut, ha a `billing.subscriptions`, a `billing.trial` vagy a `billing.enforcement` flag bármelyike platform szinten be van kapcsolva, így a csak a próbával indított bérlők próbája is lejár.
 
-**Nem része (B7+):** valódi fizetési szolgáltató, Checkout, platform számla, csomag-/ciklusváltás, százalékos és fix kupon, ajánlói program, árgarancia.
+**Nem része (B7 valódi adapter+):** valódi fizetési szolgáltató, platform számla, csomag-/ciklusváltás, százalékos és fix kupon, ajánlói program, árgarancia.
 
 ## B6 (2026-12-09): fizetési absztrakció, Fake adapter, webhook-napló
 
@@ -66,6 +66,16 @@ A **B1–B5** szelet (a terv 14. pontja) megvan: kézi (comped) előfizetés, á
 - Az előfizetés azonosítója a szolgáltató felé (`client_reference`) a `billing_subscriptions.public_id`; a `none` állapotú bérlőnek a B7 hozza létre a Checkout előtt a sort.
 
 **Admin** (`/admin/billing/payments`, `billing.subscriptions` + `billing.checkout`, `platform` + `platform.2fa`): szolgáltató, mód („Teszt mód” sáv), titok-beállítottság, webhook-napló (szűrés állapotra, lapozás; nyers törzs és titok nem jelenik meg), **újrafeldolgozás** a `failed`/`received` eseményre (indoklás kötelező, audit `billing.webhook.reprocessed`), és az egyeztetés eltérés-listája. **Egyeztetés és megőrzés:** `ft:billing:payments:run` (naponta 03:20, `billing.checkout` platform flag mögött, `withoutOverlapping`): a `ProviderReconciler` a kapcsolt előfizetésekre összeveti a szolgáltatói és a helyi állapotot (`drift`: `provider_<állapot>_local_<állapot>`, `provider_subscription_missing`, `local_subscription_missing`; **nem javít**), és 30 nap után a webhook-törzset `NULL`-ra törli (a metaadat marad).
+
+## B7 (2026-12-10): Checkout, szerveroldali ár, mód-kapu (szolgáltató-független)
+
+**Szolgáltatóválasztás nélkül, a Fake adapterrel.** A tulajdonos még nem döntött a szolgáltatóról (Stripe/SimplePay/Barion) és a függőségről (pl. `stripe/stripe-php`), ezért a B7 **valódi adaptert, ügyfél- és ársynket, portált, `ProviderMoney`-t és a szolgáltatói kupon-specifikációt nem tartalmaz**; ezek a döntés után additívan jönnek a `PaymentProvider` mögé. Ami kész és szolgáltatótól független:
+- **Checkout-munkamenet:** `POST /app/billing/checkout` (`billing.checkout` flag, `billing.subscription.manage` = Tulajdonos, limiter `billing-checkout` 10/perc felhasználó+IP, 60/perc IP). A kérésből csak a csomag, a kiegészítők és a ciklus számít: az összeg, a deviza és az árverzió **szerveroldalon** készül a `PublicPriceCatalog::quote`-ból (a kliens `amount`/`currency` mezői figyelmen kívül maradnak). A `CheckoutStarter` a `billing_checkout_sessions` sort (bérlői; `public_id` ULID = a szolgáltató felé a `client_reference`; összeg, árverzió, `livemode`, lejárat 24 óra) létrehozza, a bérlő korábbi `pending` munkamenetét `expired`-re állítja, hívja a `PaymentProvider::createCheckout`-ot (művelet-azonosító: `billing:checkout:<public_id>`), és az átirányítási URL-t adja vissza (`Inertia::location`). Szolgáltatói hiba: a munkamenet `expired`, a bérlő általános üzenetet lát, a hiba csak az osztálynévvel naplózódik. Audit: `billing.checkout.started` (csomag, ciklus, deviza, összeg, árverzió, szolgáltató; e-mail, név, kártya nincs).
+- **Kapuk (terv 6.4/3):** a `CheckoutGate` csak akkor enged, ha a szolgáltató elérhető, a szolgáltató módja egyezik a `BILLING_MODE` (`test`/`live`, alapból `test`) értékkel, és a szolgáltató `credentialsMatchMode()` igaz (a kulcs-előtag ellenőrzés az adapter dolga); az éles fizetéshez ezen felül a `billing.checkout` flag kell. A Fake csak `test` módú és élesben nem érhető el, így ma **valódi fizetés nem indítható**.
+- **Fizethető ország (D4):** `billing.paid_countries` (alapból `['HU']`, a modul-configban; a platform-beállítás a B9-cel jön): más ország bérlője nem indíthat fizetést (a felület jelzi, a szerver kikényszeríti). Fizetős (`paid`) aktív vagy `past_due` előfizetéssel nem indítható új Checkout (csomagváltás: B8); próbán, lemondottan, felfüggesztetten és comped előfizetéssel igen.
+- **A visszatérő oldal nem ad jogosultságot:** a sikeres visszatérés (`/app/billing?checkout=return`) csak a „feldolgozás alatt” üzenetet mutatja; az előfizetést kizárólag az aláírt, feldolgozott webhook állítja (B6). A webhook a `client_reference` alapján először a Checkout-munkamenetet keresi (így az előfizetés-sor nélküli bérlő is aktiválható: a `none` → `active`/`paid` átmenet létrehozza a sort), majd a B6-os előfizetés-azonosítót; sikeres aktiváláskor a munkamenet `completed`.
+- **Fake:** `createCheckout` rögzíti a kérést (`checkoutIntent`), `completeCheckout` a teszthez szolgáltatói előfizetést hoz létre a munkamenet hivatkozásával.
+- **Nyitott (a szolgáltatóval):** valódi adapter, `ProviderMoney` (a forint szolgáltatói ×100 ábrázolása), ár- és ügyfélszinkron, portál, a szolgáltatói kupon-specifikáció, az `amount_mismatch` ellenőrzés (a `ProviderEvent` ma nem hordoz összeget), a kulcs-előtag kapu, indulási ellenőrzés a hibás módról.
 
 ## Nyilvános szerződések (`src/Contracts`)
 
@@ -112,6 +122,8 @@ A mátrix: [`docs/permissions.md`](../../permissions.md) `## billing`; a HTTP-te
 |---|---|---|
 | `billing_subscriptions` | igen | `tenant_id` (egyedi, `restrictOnDelete`), `public_id` (egyedi ULID), `status`, `billing_mode`, `plan_slug`, `comped_until`, `canceled_at`; index `(status, comped_until)` |
 | `billing_subscription_events` | igen | hozzáfűzős: `subscription_id`, `tenant_id` (mindkettő `restrictOnDelete`), `event`, `from_status`, `to_status`, `billing_mode`, `plan_slug`, `source`, `note`, `occurred_at`; index `(subscription_id, occurred_at)`, `(tenant_id, occurred_at)` |
+
+B7 tábla: `billing_checkout_sessions` (bérlői, `restrictOnDelete`, a `BillingDataPurger` törli; új tábla, a meglévők változatlanok).
 
 B6 táblák: `billing_provider_subscriptions` (bérlői: `tenant_id`, `subscription_id` egyedi, szolgáltató és szolgáltatói azonosító egyedi, `livemode`, `provider_status`, `current_period_end`, `drift`, `last_reconciled_at`; `restrictOnDelete`, a `BillingDataPurger` törli) és `billing_webhook_events` (platformszintű napló: egyedi `(provider, provider_event_id)`, típus, `livemode`, állapot `received`/`processed`/`ignored`/`failed`, próbálkozás, hibakód, törzs 30 napig). A szolgáltatói adat **új táblában** van, a `billing_subscriptions` változatlan (nincs új oszlop).
 

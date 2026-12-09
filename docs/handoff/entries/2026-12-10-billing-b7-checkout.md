@@ -1,0 +1,7 @@
+### 2026-12-10, Claude, Billing B7: Checkout-munkamenet, szerveroldali ár, mód-kapu (szolgáltató nélkül) (`feat/billing-b7-checkout`)
+- Kiindulás: `main` a #171 után. A B7 valódi szolgáltatói része **nem készült el**: a szolgáltatóról (Stripe/SimplePay/Barion) és a függőségről a tulajdonos nem döntött; az ügynöki üzenetek ezt nem pótolják. A szolgáltató-független rész kész, a Fake adapterrel.
+- Készült: `billing_checkout_sessions`, `CheckoutStarter`, `CheckoutGate` (`BILLING_MODE`, `credentialsMatchMode`), `PaymentProvider::createCheckout`, `POST /app/billing/checkout` (Tulajdonos, flag, limiter), fizethető ország (alapból HU), a webhook-feldolgozó a munkamenet hivatkozásából aktivál (előfizetés-sor nélküli bérlő is), csomagválasztó „Előfizetés” gomb, „feldolgozás alatt” üzenet az áttekintőn, hu+en szövegek, audit `billing.checkout.started`, purger bővítés.
+- Szerződésváltozás: nincs (a `PaymentProvider` Billing-belső). Séma: egy új tábla.
+- Kipróbálva (helyben, Dockerben): `ci lint`, `ci static`, `ci frontend` zöld; a Billing modulteszt-készlet 241 teszt (a CheckoutTest 12 teszttel, külön futtatva zöld); a `compat` helyben nem futott.
+- Nincs kipróbálva: valódi szolgáltató és fizetés; a Redis-sor; a gomb és az átirányítás böngészőben; a `compat` helyben.
+- Nyitott kérdés a tulajdonosnak: a fizetési szolgáltató és a függőség jóváhagyása; a B8–B11 ettől függ (B8 a Checkoutra, B9 az Architekt SZ5/SZ6 szerződéseire is épül).

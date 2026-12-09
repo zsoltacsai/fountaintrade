@@ -10,6 +10,10 @@ interface PaymentProvider
 
     public function mode(): ProviderMode;
 
+    public function credentialsMatchMode(): bool;
+
+    public function createCheckout(CheckoutIntent $intent): CheckoutRedirect;
+
     /**
      * @param  array<string, string>  $headers
      *

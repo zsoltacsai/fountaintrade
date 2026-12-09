@@ -21,6 +21,7 @@ type SubscriptionView = {
 const props = defineProps<{
     subscription: SubscriptionView | null;
     can_redeem: boolean;
+    checkout_return: boolean;
 }>();
 
 const redeemForm = useForm({ code: '' });
@@ -121,6 +122,20 @@ const planName = computed(() =>
                     <dd>{{ formatDate(subscription.canceled_at) }}</dd>
                 </div>
             </dl>
+        </section>
+
+        <section
+            v-if="checkout_return"
+            class="rounded-xl border p-4 text-sm"
+            role="status"
+            aria-live="polite"
+        >
+            <p class="font-medium">
+                {{ t('billing::checkout.return_title') }}
+            </p>
+            <p class="mt-1 text-muted-foreground">
+                {{ t('billing::checkout.return_description') }}
+            </p>
         </section>
 
         <form
