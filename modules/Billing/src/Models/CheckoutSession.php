@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property string $provider
  * @property string|null $provider_session_ref
  * @property bool $livemode
+ * @property int|null $pending_tenant_id
  * @property int $created_by
  * @property Carbon $expires_at
  * @property Carbon|null $completed_at
@@ -54,6 +55,15 @@ final class CheckoutSession extends Model
     public const string EXPIRED = 'expired';
 
     protected $table = 'billing_checkout_sessions';
+
+    public function close(string $status): void
+    {
+        $this->forceFill([
+            'status' => $status,
+            'pending_tenant_id' => null,
+            'completed_at' => $status === self::COMPLETED ? now() : $this->completed_at,
+        ])->save();
+    }
 
     /**
      * @return array<string, string>

@@ -42,6 +42,7 @@ final readonly class CheckoutController
             throw ValidationException::withMessages(['checkout' => match ($exception->reason) {
                 'country_not_supported' => __('billing::checkout.errors.country_not_supported'),
                 'already_subscribed' => __('billing::checkout.errors.already_subscribed'),
+                'in_progress' => __('billing::checkout.errors.in_progress'),
                 'provider_error' => __('billing::checkout.errors.provider_error'),
                 default => __('billing::checkout.errors.unavailable'),
             }]);

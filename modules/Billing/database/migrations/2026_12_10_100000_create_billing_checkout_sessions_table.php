@@ -24,6 +24,7 @@ return new class extends Migration
             $table->string('provider', 32);
             $table->string('provider_session_ref', 191)->nullable();
             $table->boolean('livemode')->default(false);
+            $table->unsignedBigInteger('pending_tenant_id')->nullable()->unique();
             $table->unsignedBigInteger('created_by');
             $table->timestamp('expires_at');
             $table->timestamp('completed_at')->nullable();

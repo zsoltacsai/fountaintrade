@@ -60,7 +60,7 @@ final readonly class WebhookEventProcessor
             $result = 'transition_skipped';
         }
 
-        $this->finish($event, $result === 'not_linked' ? WebhookEvent::IGNORED : WebhookEvent::PROCESSED, $result === 'applied' ? null : $result);
+        $this->finish($event, in_array($result, ['not_linked', 'session_mismatch'], true) ? WebhookEvent::IGNORED : WebhookEvent::PROCESSED, $result === 'applied' ? null : $result);
     }
 
     private function apply(WebhookEvent $event, ProviderEventType $type, ProviderSubscriptionState $state): string
@@ -85,6 +85,10 @@ final readonly class WebhookEventProcessor
             : Subscription::withoutTenantScope()->where('public_id', $state->clientReference)->first();
         $tenantId = $session instanceof CheckoutSession ? $session->tenant_id : $subscription?->tenant_id;
 
+        if ($session instanceof CheckoutSession && ($session->provider !== $event->provider || $session->livemode !== $state->livemode)) {
+            return 'session_mismatch';
+        }
+
         if ($tenantId === null) {
             throw WebhookProcessingFailed::because('subscription_not_found');
         }
@@ -101,7 +105,7 @@ final readonly class WebhookEventProcessor
             && $subscription->billing_mode === BillingMode::Paid;
 
         if (! $isPaidActive) {
-            $this->manager->activatePaid($tenantId, $state->planSlug, $source);
+            $this->activate($tenantId, $subscription, $state->planSlug, $source);
         }
 
         $subscription = Subscription::withoutTenantScope()->where('tenant_id', $tenantId)->firstOrFail();
@@ -110,6 +114,27 @@ final readonly class WebhookEventProcessor
         $this->completeSession($session);
 
         return 'applied';
+    }
+
+    private function activate(int $tenantId, ?Subscription $subscription, string $planSlug, string $source): void
+    {
+        if ($subscription instanceof Subscription
+            && $subscription->billing_mode === BillingMode::Paid
+            && $subscription->status === SubscriptionStatus::PastDue) {
+            $this->manager->recoverPayment($tenantId, $source);
+
+            return;
+        }
+
+        try {
+            $this->manager->activatePaid($tenantId, $planSlug, $source);
+        } catch (InvalidSubscriptionTransition $exception) {
+            $current = Subscription::withoutTenantScope()->where('tenant_id', $tenantId)->first();
+
+            if (! ($current instanceof Subscription && $current->status === SubscriptionStatus::Active && $current->billing_mode === BillingMode::Paid)) {
+                throw $exception;
+            }
+        }
     }
 
     private function applyLinked(Subscription $subscription, ProviderSubscription $link, WebhookEvent $event, ProviderSubscriptionState $state, string $source): string
@@ -140,7 +165,7 @@ final readonly class WebhookEventProcessor
         }
 
         $this->tenants->runAs($session->tenant_id, static function () use ($session): void {
-            $session->forceFill(['status' => CheckoutSession::COMPLETED, 'completed_at' => now()])->save();
+            $session->close(CheckoutSession::COMPLETED);
         });
     }
 

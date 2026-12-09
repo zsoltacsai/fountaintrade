@@ -16,6 +16,8 @@ use FountainTrade\Billing\Subscriptions\PlatformBillingQueries;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Psr\Log\LoggerInterface;
@@ -29,6 +31,7 @@ final readonly class CheckoutStarter
         private TenantDirectory $directory,
         private PlatformBillingQueries $queries,
         private ConfigRepository $config,
+        private DatabaseManager $database,
         private Dispatcher $events,
         private LoggerInterface $logger,
     ) {}
@@ -65,22 +68,34 @@ final readonly class CheckoutStarter
 
         $quote = $this->catalog->quote($planSlug, $addons, $this->catalog->currencyFor($detail->summary->currencyCode), $cycle);
 
-        CheckoutSession::query()->where('status', CheckoutSession::PENDING)->update(['status' => CheckoutSession::EXPIRED]);
+        try {
+            $session = $this->database->transaction(function () use ($tenantId, $userId, $planSlug, $cycle, $addons, $quote, $provider): CheckoutSession {
+                CheckoutSession::query()->where('status', CheckoutSession::PENDING)->update([
+                    'status' => CheckoutSession::EXPIRED,
+                    'pending_tenant_id' => null,
+                ]);
 
-        $session = CheckoutSession::query()->create([
-            'public_id' => strtolower((string) Str::ulid()),
-            'plan_slug' => $planSlug,
-            'cycle' => $cycle->value,
-            'currency' => $quote->currency,
-            'addons' => $addons,
-            'amount_minor' => $quote->total->amount,
-            'price_version' => $quote->priceVersion,
-            'status' => CheckoutSession::PENDING,
-            'provider' => $provider->name(),
-            'livemode' => $provider->mode()->isLive(),
-            'created_by' => $userId,
-            'expires_at' => Carbon::instance(CarbonImmutable::now()->addHours($this->ttlHours())),
-        ]);
+                $session = new CheckoutSession([
+                    'public_id' => strtolower((string) Str::ulid()),
+                    'plan_slug' => $planSlug,
+                    'cycle' => $cycle->value,
+                    'currency' => $quote->currency,
+                    'addons' => $addons,
+                    'amount_minor' => $quote->total->amount,
+                    'price_version' => $quote->priceVersion,
+                    'status' => CheckoutSession::PENDING,
+                    'provider' => $provider->name(),
+                    'livemode' => $provider->mode()->isLive(),
+                    'created_by' => $userId,
+                    'expires_at' => Carbon::instance(CarbonImmutable::now()->addHours($this->ttlHours())),
+                ]);
+                $session->forceFill(['pending_tenant_id' => $tenantId])->save();
+
+                return $session;
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw CheckoutNotAllowed::because('in_progress');
+        }
 
         try {
             $redirect = $provider->createCheckout(new CheckoutIntent(
@@ -95,7 +110,7 @@ final readonly class CheckoutStarter
                 operationKey: 'billing:checkout:'.$session->public_id,
             ));
         } catch (Throwable $exception) {
-            $session->forceFill(['status' => CheckoutSession::EXPIRED])->save();
+            $session->close(CheckoutSession::EXPIRED);
             $this->logger->error('billing.checkout.provider_failed', ['tenant' => $tenantId, 'error' => $exception::class]);
 
             throw CheckoutNotAllowed::because('provider_error');
@@ -122,6 +137,8 @@ final readonly class CheckoutStarter
                 'price_version' => $quote->priceVersion,
                 'provider' => $provider->name(),
             ],
+            subjectType: 'billing_checkout',
+            subjectId: $session->public_id,
         ));
 
         return $redirect->url;

@@ -7,6 +7,7 @@ namespace FountainTrade\Billing\Payments;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use JsonException;
+use RuntimeException;
 
 final class FakePaymentProvider implements PaymentProvider
 {
@@ -20,6 +21,10 @@ final class FakePaymentProvider implements PaymentProvider
     private int $sequence = 0;
 
     private int $checkoutSequence = 0;
+
+    private bool $checkoutFails = false;
+
+    private bool $credentialsMatch = true;
 
     /**
      * @var array<string, CheckoutIntent>
@@ -43,11 +48,25 @@ final class FakePaymentProvider implements PaymentProvider
 
     public function credentialsMatchMode(): bool
     {
-        return true;
+        return $this->credentialsMatch;
+    }
+
+    public function failCheckouts(bool $fail = true): void
+    {
+        $this->checkoutFails = $fail;
+    }
+
+    public function matchCredentials(bool $match): void
+    {
+        $this->credentialsMatch = $match;
     }
 
     public function createCheckout(CheckoutIntent $intent): CheckoutRedirect
     {
+        if ($this->checkoutFails) {
+            throw new RuntimeException('The fake provider refused the checkout.');
+        }
+
         $ref = 'cs_fake_'.str_pad((string) ++$this->checkoutSequence, 6, '0', STR_PAD_LEFT);
         $this->checkouts[$ref] = $intent;
 
