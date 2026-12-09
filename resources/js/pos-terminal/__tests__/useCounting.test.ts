@@ -1,10 +1,19 @@
-import { describe, expect, it, vi } from 'vite-plus/test';
-import type { ApiError as ApiErrorClass } from '../api';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { ApiError } from '../api';
 import type { CountsResponse, StockTakeResponse } from '../api';
 import type { CountState } from '../count';
+import { useCounting } from '../useCounting';
+
+const terminal = vi.hoisted(() => ({
+    current: null as unknown,
+}));
+
+vi.mock('../terminal', () => ({
+    useTerminal: () => terminal.current,
+}));
 
 type StockTake = NonNullable<StockTakeResponse['stock_take']>;
-type ErrorClass = typeof ApiErrorClass;
+type ErrorClass = typeof ApiError;
 
 const products = [
     { id: 1, sku: 'A-1', name: 'Apple', barcodes: ['111'], active: true },
@@ -21,10 +30,7 @@ type Options = {
     submit?: (error: ErrorClass) => Promise<CountsResponse>;
 };
 
-async function harness(options: Options) {
-    vi.resetModules();
-
-    const { ApiError } = await import('../api');
+function harness(options: Options) {
     const setMeta = vi.fn().mockResolvedValue(undefined);
     const api = {
         stockTake: () =>
@@ -41,21 +47,30 @@ async function harness(options: Options) {
         setMeta,
     };
 
-    vi.doMock('../terminal', () => ({
-        useTerminal: () => ({
-            state: { products },
-            counting: () => ({ api, storage }),
-        }),
-    }));
-
-    const { useCounting } = await import('../useCounting');
+    terminal.current = {
+        state: { products },
+        counting: () => ({ api, storage }),
+    };
 
     return { counting: useCounting(), api, setMeta };
 }
 
 describe('useCounting', () => {
+    beforeEach(() => {
+        Object.assign(useCounting().view, {
+            stockTakeId: null,
+            note: null,
+            items: {},
+            sentAt: null,
+            status: 'idle',
+            unknownCode: null,
+            failedItems: 0,
+            staleItems: 0,
+        });
+    });
+
     it('loads the open stock take with the lines already counted', async () => {
-        const { counting } = await harness({
+        const { counting } = harness({
             stockTake: () =>
                 Promise.resolve({
                     stock_take: stockTake(7, [
@@ -72,7 +87,7 @@ describe('useCounting', () => {
     });
 
     it('keeps the stored count when the stock take is the same', async () => {
-        const { counting } = await harness({
+        const { counting } = harness({
             stored: { stockTakeId: 7, items: { '2': '3' }, sentAt: null },
         });
 
@@ -83,7 +98,7 @@ describe('useCounting', () => {
     });
 
     it('falls back to the stored count when offline', async () => {
-        const { counting } = await harness({
+        const { counting } = harness({
             stored: { stockTakeId: 7, items: { '2': '3' }, sentAt: null },
             stockTake: (ApiError) => Promise.reject(new ApiError('network')),
         });
@@ -96,7 +111,7 @@ describe('useCounting', () => {
     });
 
     it('reports a failed load differently from being offline', async () => {
-        const { counting } = await harness({
+        const { counting } = harness({
             stockTake: (ApiError) =>
                 Promise.reject(new ApiError('server', 500)),
         });
@@ -107,7 +122,7 @@ describe('useCounting', () => {
     });
 
     it('keeps the local count when no stock take is open', async () => {
-        const { counting } = await harness({
+        const { counting } = harness({
             stored: { stockTakeId: 7, items: { '2': '3' }, sentAt: null },
             stockTake: () => Promise.resolve({ stock_take: null }),
         });
@@ -119,7 +134,7 @@ describe('useCounting', () => {
     });
 
     it('does not overwrite an unsent count of another stock take without a warning', async () => {
-        const { counting, api, setMeta } = await harness({
+        const { counting, api, setMeta } = harness({
             stored: { stockTakeId: 6, items: { '2': '3' }, sentAt: null },
             stockTake: () =>
                 Promise.resolve({
@@ -150,7 +165,7 @@ describe('useCounting', () => {
     });
 
     it('replaces a stored count that was already sent', async () => {
-        const { counting } = await harness({
+        const { counting } = harness({
             stored: {
                 stockTakeId: 6,
                 items: { '2': '3' },
@@ -166,7 +181,7 @@ describe('useCounting', () => {
     });
 
     it('adds scans of known codes and flags an unknown one', async () => {
-        const { counting } = await harness({});
+        const { counting } = harness({});
 
         await counting.load();
 
@@ -223,7 +238,7 @@ describe('useCounting', () => {
         ];
 
         for (const [submit, status, failed] of answers) {
-            const { counting } = await harness({ submit });
+            const { counting } = harness({ submit });
 
             await counting.load();
             counting.scan('111');
