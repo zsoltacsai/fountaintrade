@@ -106,6 +106,7 @@ final class Product extends Model
             vatRateBasisPoints: $rate?->rateBasisPoints,
             vatTreatment: $rate?->treatment,
             archived: $this->trashed(),
+            updatedAt: $this->updated_at?->toImmutable(),
             hasImage: $this->image_version !== null,
         );
     }

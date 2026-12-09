@@ -1,6 +1,6 @@
 # Pos modul – Kassza és offline PWA: szeletterv és szabályok
 
-Állapot: 2026-12-08 (K0–K3 kész; a K3 részletei: [`details.md`](details.md) „Offline: eszközök és szinkron-API”). A terv 16. pontjának 4. („eladás online”) és 6. („Kassza offline”) szakasza, valamint a 19. pont „Kassza és bolt” táblája. A terv a `docs/ARCHITEKTURA.md`-re hivatkozik, de **az a fájl a tárban nincs** (a központi napló is jelzi); az offline szabályok innentől **ez a fájl** a mérvadó. A modul rövid szabályai: [`modules/Pos/AGENTS.md`](../../../modules/Pos/AGENTS.md); részletek: [`details.md`](details.md); napló: [`handoff-log.md`](handoff-log.md).
+Állapot: 2026-12-08 (K0–K5 kész; a K3 és K4 részletei: [`details.md`](details.md) „Offline: eszközök és szinkron-API” és „Kassza terminál (PWA, K4)”). A terv 16. pontjának 4. („eladás online”) és 6. („Kassza offline”) szakasza, valamint a 19. pont „Kassza és bolt” táblája. A terv a `docs/ARCHITEKTURA.md`-re hivatkozik, de **az a fájl a tárban nincs** (a központi napló is jelzi); az offline szabályok innentől **ez a fájl** a mérvadó. A modul rövid szabályai: [`modules/Pos/AGENTS.md`](../../../modules/Pos/AGENTS.md); részletek: [`details.md`](details.md); napló: [`handoff-log.md`](handoff-log.md).
 
 ## 1. Kiindulás (a repó 2026-12-07-i állapota, `1e5aba5`)
 
@@ -31,8 +31,8 @@ Nem része a munkának (tulajdonosi döntés vagy a terv szerint más modulé): 
 | K1 | készpénz-kerekítés: `CashRounding`, `rounding_total` (eladás, visszárú), `SaleData`/`SaleReturnData::roundingTotal`, kerekített készpénz a kasszában és a zárásban, nyugtasor, felület | – |
 | K2 | kassza beállítások (`pos_settings`), kézi tétel: `pos.sales.manual-line` jog, vezetői jóváhagyás beállítás, `is_manual` jelölés, külön csoport a zárásban, audit | – |
 | K3 (kész) | eszközök és szinkron-API: `pos_devices`, párosítás, eszköz-token, `/api/v1/pos`, UUID-idempotencia, eszközönkénti nyugtaszám, 12 órás korlát, ütközésszabályok, `pos_offline_conflicts`, Inventory `allowNegative` (additív), flag `pos.offline` | K1 |
-| K4 | PWA: külön Vue 3 belépő (`/pos-terminal`), manifest, service worker, IndexedDB sor, offline eladás és visszárú, szinkron-állapot, 12 órás zár a kliensen, csilingelés | K3 |
-| K5 | ütközéskezelő felület (Vezető: elfogad / elvet), eszközkezelő felület | K3 |
+| K4 (kész) | PWA: külön Vue 3 belépő (`/pos-terminal`), manifest, service worker, IndexedDB sor, offline eladás és visszárú, szinkron-állapot, 12 órás zár a kliensen, csilingelés | K3 |
+| K5 (kész) | ütközéskezelő felület (Vezető: elfogad / elvet), eszközkezelő felület | K3 |
 | K6 | vevőkijelző: második képernyő (`BroadcastChannel`) és tablet (párosított, szerveren át) | K4 |
 | K7 | e-mailes digitális nyugta | K3 |
 | K8 | mobil leltár kamerával (PWA-oldal, offline, szinkron után leltárba) | K3 |
@@ -90,7 +90,7 @@ Az ütközés-sor (`pos_offline_conflicts`) a teljes kérést (token és titok n
 ### 3.6 Offline kapcsolódó szabályok
 
 - **Offline visszárú:** csak az adott eszközön, a helyi sorban lévő (még nem szinkronizált), vagy az eszköz által a legutóbbi szinkron óta ismert eladásra. Idegen eszköz eladására offline visszárú nincs (a Vezető online végzi).
-- **Katalógus:** a PWA a termékeket, ÁFA-kulcsokat és a telephely adatait induláskor és minden érintkezéskor frissíti (`/api/v1/pos/catalog`, verziózott `updated_after`; a végpont és a hozzá szükséges Catalog-szerződésbővítés a K4 szelet); a service worker a shellt és az eszközöket gyorsítótárazza.
+- **Katalógus:** a PWA a termékeket, ÁFA-kulcsokat és a telephely adatait induláskor és minden érintkezéskor frissíti (`/api/v1/pos/catalog`, verziózott `updated_after`; a végpont és a hozzá szükséges Catalog-szerződésbővítés `ProductCatalog::changedSince` a K4-ben kész); a service worker a shellt és az eszközöket gyorsítótárazza.
 - **Kártyás fizetés:** terminál nincs; a kártyás eladás kézi rögzítés (a terv szerint).
 - **Csilingelés:** a hang a PWA-ban tárolt fájl, offline is szól; a bérlői beállítás (`pos.sale_sound.enabled`) és a `pos.sale-sound` flag együtt dönt.
 - **Vevőkijelző:** ugyanazon az eszközön `BroadcastChannel`, külön tableten a szerveren át (párosítókóddal), a tabletes mód csak online működik.
