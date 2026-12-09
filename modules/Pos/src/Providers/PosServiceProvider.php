@@ -14,6 +14,7 @@ use FountainTrade\Pos\Console\ScrubConflictReceiptEmails;
 use FountainTrade\Pos\Contracts\DailyClosingDirectory;
 use FountainTrade\Pos\Contracts\ReturnDirectory;
 use FountainTrade\Pos\Contracts\SaleDirectory;
+use FountainTrade\Pos\Contracts\SaleReportSource;
 use FountainTrade\Pos\Events\DailyClosingCreated;
 use FountainTrade\Pos\Events\SaleCompleted;
 use FountainTrade\Pos\Events\SaleReturned;
@@ -25,6 +26,7 @@ use FountainTrade\Pos\Privacy\SalePersonalDataSource;
 use FountainTrade\Pos\Privacy\SaleTenantData;
 use FountainTrade\Pos\Returns\EloquentReturnDirectory;
 use FountainTrade\Pos\Sales\EloquentSaleDirectory;
+use FountainTrade\Pos\Sales\EloquentSaleReportSource;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
@@ -38,6 +40,7 @@ final class PosServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/pos.php', 'pos');
         $this->app->singleton(SaleDirectory::class, EloquentSaleDirectory::class);
+        $this->app->singleton(SaleReportSource::class, EloquentSaleReportSource::class);
         $this->app->singleton(ReturnDirectory::class, EloquentReturnDirectory::class);
         $this->app->singleton(DailyClosingDirectory::class, EloquentDailyClosingDirectory::class);
         $this->app->tag([SaleReferenceGuard::class], ImportRevertGuard::TAG);

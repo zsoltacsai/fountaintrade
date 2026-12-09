@@ -5,7 +5,7 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 ## Felelős
 
 - Ügynök: **Reports** (a terv 8. pontja: riportok és CSV-export). Ág: `feature/reports-foundation`, saját worktree-ben.
-- A `Contracts`, a közös események és a Core változtatása az **Architekt** feladata. Ez a szelet három modul szerződését bővíti (`SaleDirectory::between`, `InvoiceDirectory::between`, `PurchaseReceiptDirectory::between`); a P15 szerinti szerződésváltozás a PR-ban felsorolva.
+- A `Contracts`, a közös események és a Core változtatása az **Architekt** feladata. Az alapszelet három modul szerződését bővítette (`SaleDirectory::between`, `InvoiceDirectory::between`, `PurchaseReceiptDirectory::between`), az adatbázis-szintű összesítés további három additív szerződést (`SaleReportSource`, `InvoiceReportSource`, `PurchaseReportSource`); a P15 szerinti szerződésváltozás a PR-ban felsorolva.
 
 ## Cél
 
@@ -13,7 +13,7 @@ Csak olvasható riportok a bérlő adatain: időszakos eladási, beszerzési és
 
 ## Szerződés-igények
 
-- **Architekt:** hosszú távon aggregált, lapozott riport-szerződések (pl. `SaleReportSource`) a teljes lista helyett; a mostani `between` módszerek ezt helyettesítik.
+- **Architekt:** az aggregált `SaleReportSource`, `PurchaseReportSource` és `InvoiceReportSource` szerződés (additív, 2026-12-11) elkészült; nyitott a lapozott áruátvétel- és készletlista (a mostani `between` és `levelsAt` listák teljes tartalmat adnak).
 
 ## Részletek és napló
 

@@ -1,0 +1,2 @@
+### 2026-12-11, Claude, Purchasing: additív riport-összesítő szerződés (`perf/reports-db-aggregation`)
+- Új `Contracts\PurchaseReportSource` (`receiptsBetween`) és megvalósítása a Reports adatbázis-szintű összesítéséhez; a meglévő `PurchaseReceiptDirectory` változatlan. Részletek: [`docs/handoff/entries/2026-12-11-reports-db-aggregation.md`](../../../handoff/entries/2026-12-11-reports-db-aggregation.md).

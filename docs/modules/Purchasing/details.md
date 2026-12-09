@@ -45,6 +45,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 ## Nyilvános szerződések
 
 - `Contracts\SupplierDirectory`: `all(): list<SupplierData>`, `find(id): ?SupplierData`; bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
+- `Contracts\PurchaseReportSource` (2026-12-11, additív, a Reports riportjaihoz): `receiptsBetween(CarbonImmutable $from, CarbonImmutable $to): list<PurchaseReceiptSummary>` (`id`, `supplierName`, `receivedAt`, nettó/ÁFA/bruttó; `received_at` szerint rendezve, a `PurchaseReceiptDirectory::between` határaival), a tételsorok betöltése nélkül; bérlőre szűrve, kontextus nélkül `MissingTenantContext`. Teszt: `PurchaseReportSourceContractTest`.
 - `Contracts\PurchaseReceiptDirectory`: `find(id): ?PurchaseReceiptData`, `recent(limit = 20): list<PurchaseReceiptData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<PurchaseReceiptData>` (zárt időszak, `received_at` szerint); bérlőre szűrve.
 - `Contracts\SupplierData`, `PurchaseReceiptData`, `PurchaseReceiptLineData`.
 - `Contracts\InvalidPurchase` (`reason`): `unknown_tenant`, `unknown_supplier`, `unknown_location`, `inactive_location`, `unknown_product`, `inactive_product`, `empty_lines`, `invalid_line`.

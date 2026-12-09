@@ -11,6 +11,7 @@ use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Invoicing\Contracts\InvoiceDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
+use FountainTrade\Invoicing\Contracts\InvoiceReportSource;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\PrivateApi\PrivateApiAccess;
 use FountainTrade\Invoicing\Events\InvoiceDeleted;
@@ -22,6 +23,7 @@ use FountainTrade\Invoicing\Events\NavTechnicalUserCredentialsChanged;
 use FountainTrade\Invoicing\Invoices\ConfiguredInvoiceProviderRegistry;
 use FountainTrade\Invoicing\Invoices\EloquentInvoiceDirectory;
 use FountainTrade\Invoicing\Invoices\EloquentInvoiceProviderSettingsDirectory;
+use FountainTrade\Invoicing\Invoices\EloquentInvoiceReportSource;
 use FountainTrade\Invoicing\Invoices\EloquentNavTechnicalUserSettingsDirectory;
 use FountainTrade\Invoicing\Listeners\RecordInvoiceAudit;
 use FountainTrade\Invoicing\Listeners\RecordNavCredentialsAudit;
@@ -44,6 +46,7 @@ final class InvoicingServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/invoicing.php', 'invoicing');
         $this->app->singleton(InvoiceDirectory::class, EloquentInvoiceDirectory::class);
+        $this->app->singleton(InvoiceReportSource::class, EloquentInvoiceReportSource::class);
         $this->app->singleton(InvoiceProviderRegistry::class, ConfiguredInvoiceProviderRegistry::class);
         $this->app->scoped(InvoiceProviderSettingsDirectory::class, EloquentInvoiceProviderSettingsDirectory::class);
         $this->app->scoped(NavTechnicalUserSettingsDirectory::class, EloquentNavTechnicalUserSettingsDirectory::class);

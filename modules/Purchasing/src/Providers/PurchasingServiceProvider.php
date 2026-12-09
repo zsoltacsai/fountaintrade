@@ -13,6 +13,7 @@ use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
 use FountainTrade\Purchasing\Console\BackfillSupplierTaxNumberKeys;
 use FountainTrade\Purchasing\Contracts\PurchaseReceiptDirectory;
+use FountainTrade\Purchasing\Contracts\PurchaseReportSource;
 use FountainTrade\Purchasing\Contracts\SupplierDirectory;
 use FountainTrade\Purchasing\Events\PurchaseReceived;
 use FountainTrade\Purchasing\Events\SupplierCreated;
@@ -25,6 +26,7 @@ use FountainTrade\Purchasing\Privacy\ExpiredReceiptAnonymizer;
 use FountainTrade\Purchasing\Privacy\SupplierPersonalDataEraser;
 use FountainTrade\Purchasing\Privacy\SupplierPersonalDataSource;
 use FountainTrade\Purchasing\Privacy\SupplierTenantData;
+use FountainTrade\Purchasing\Purchasing\EloquentPurchaseReportSource;
 use FountainTrade\Purchasing\Purchasing\EloquentReceiptDirectory;
 use FountainTrade\Purchasing\Purchasing\EloquentSupplierDirectory;
 use FountainTrade\Purchasing\Services\SupplierTaxKeyRepair;
@@ -38,6 +40,7 @@ final class PurchasingServiceProvider extends ServiceProvider
     {
         $this->app->singleton(SupplierDirectory::class, EloquentSupplierDirectory::class);
         $this->app->singleton(PurchaseReceiptDirectory::class, EloquentReceiptDirectory::class);
+        $this->app->singleton(PurchaseReportSource::class, EloquentPurchaseReportSource::class);
         $this->app->scoped(SupplierTaxKeyRepair::class);
         $this->app->scoped(SupplierImportTarget::class);
         $this->app->tag([SupplierImportTarget::class], ImportTarget::TAG);

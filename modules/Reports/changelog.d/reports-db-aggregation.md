@@ -1,0 +1,2 @@
+- Adatbázis-szintű összesítés: az eladási és a számla-összesítő SQL-aggregációval készül (a `SaleReportSource` és az `InvoiceReportSource` szerződésen át), az áruátvétel-lista tételsorok nélkül, a készlettábla termékkeresése egy kötegelt `ProductCatalog::findMany` hívás. A riport eredménye bájtra azonos a korábbival; 50 000 eladásnál a memóriahasználat 865 MB-ról 0,5 MB-ra, a futásidő 49 s-ról 2,6 s-ra csökkent.
+- A `reports.index` és a `reports.export` útvonal a `heavy` middleware mögé került (bérlőnként 1 egyidejű nehéz kérés, felette `429` `Retry-After`-rel).
