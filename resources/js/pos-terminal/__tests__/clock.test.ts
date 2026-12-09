@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { canSell, formatRemaining, lockState, WINDOW_MS } from '../clock';
+import {
+    canSell,
+    formatRemaining,
+    lockState,
+    WINDOW_MS,
+    windowMs,
+} from '../clock';
 
 const contact = { serverMs: 1_000_000, deviceMs: 1_000_000 };
 
@@ -56,5 +62,23 @@ describe('twelve hour lock', () => {
         expect(formatRemaining(WINDOW_MS)).toBe('12:00');
         expect(formatRemaining(61 * 60_000)).toBe('1:01');
         expect(formatRemaining(-5)).toBe('0:00');
+    });
+
+    it('uses the window the server reports for the device', () => {
+        const sixHours = windowMs(6);
+
+        expect(sixHours).toBe(6 * 3600_000);
+        expect(
+            lockState(contact, contact.deviceMs + 5 * 3600_000, sixHours),
+        ).toMatchObject({ kind: 'open', remainingMs: 3600_000 });
+        expect(
+            lockState(contact, contact.deviceMs + 6 * 3600_000, sixHours),
+        ).toEqual({ kind: 'expired' });
+    });
+
+    it('falls back to twelve hours without a usable server value', () => {
+        expect(windowMs(undefined)).toBe(WINDOW_MS);
+        expect(windowMs(0)).toBe(WINDOW_MS);
+        expect(windowMs(Number.NaN)).toBe(WINDOW_MS);
     });
 });

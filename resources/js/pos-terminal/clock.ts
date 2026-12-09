@@ -1,4 +1,10 @@
 export const WINDOW_MS = 12 * 60 * 60 * 1000;
+export function windowMs(hours: number | null | undefined): number {
+    return typeof hours === 'number' && Number.isFinite(hours) && hours > 0
+        ? hours * 60 * 60 * 1000
+        : WINDOW_MS;
+}
+
 export const CLOCK_BACK_TOLERANCE_MS = 60 * 1000;
 export const WARNING_MS = 60 * 60 * 1000;
 
@@ -13,7 +19,11 @@ export type LockState =
     | { kind: 'expired' }
     | { kind: 'clock_back' };
 
-export function lockState(contact: Contact | null, nowMs: number): LockState {
+export function lockState(
+    contact: Contact | null,
+    nowMs: number,
+    windowLengthMs: number = WINDOW_MS,
+): LockState {
     if (contact === null) {
         return { kind: 'never' };
     }
@@ -22,7 +32,7 @@ export function lockState(contact: Contact | null, nowMs: number): LockState {
         return { kind: 'clock_back' };
     }
 
-    const remainingMs = WINDOW_MS - (nowMs - contact.deviceMs);
+    const remainingMs = windowLengthMs - (nowMs - contact.deviceMs);
 
     if (remainingMs <= 0) {
         return { kind: 'expired' };
