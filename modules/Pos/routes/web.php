@@ -10,6 +10,7 @@ use FountainTrade\Pos\Http\Controllers\ReceiptController;
 use FountainTrade\Pos\Http\Controllers\ReturnController;
 use FountainTrade\Pos\Http\Controllers\SaleController;
 use FountainTrade\Pos\Http\Controllers\SettingsController;
+use FountainTrade\Pos\Http\Controllers\TerminalController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'verified', 'tenant'])
@@ -66,3 +67,12 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
 Route::middleware(['web', 'throttle:receipt'])
     ->get('receipt/{token}', [ReceiptController::class, 'show'])
     ->name('pos.receipt.public');
+
+Route::middleware('web')
+    ->prefix('pos-terminal')
+    ->name('pos.terminal.')
+    ->group(function (): void {
+        Route::get('/', [TerminalController::class, 'shell'])->name('shell');
+        Route::get('manifest.webmanifest', [TerminalController::class, 'manifest'])->name('manifest');
+        Route::get('sw.js', [TerminalController::class, 'serviceWorker'])->name('sw');
+    });

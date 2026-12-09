@@ -90,6 +90,8 @@ frontend() {
     npm run check
     section 'vue-tsc'
     npm run types:check
+    section 'vitest (POS terminal)'
+    npm run test:js
     section 'private API concealment (built frontend)'
     sh scripts/check-private-api-concealment.sh
 }
