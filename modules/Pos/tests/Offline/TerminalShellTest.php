@@ -57,6 +57,7 @@ final class TerminalShellTest extends TestCase
         $this->assertStringContainsString('"/pos-terminal"', $body);
         $this->assertStringContainsString('"/pos-terminal/manifest.webmanifest"', $body);
         $this->assertStringNotContainsString('/api/', $body);
+        $this->assertStringContainsString('manifestResponse', $body);
     }
 
     public function test_the_precache_list_contains_the_built_entry_with_its_imports_css_and_locale_chunks(): void

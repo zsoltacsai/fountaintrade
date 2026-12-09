@@ -182,7 +182,11 @@ export function returnedMilli(
         .filter(
             (item) =>
                 item.sale_client_uuid === sale.client_uuid &&
-                item.status !== 'invalid',
+                item.status !== 'invalid' &&
+                !(
+                    item.status === 'conflict' &&
+                    item.result?.conflict_reason === 'invalid_return'
+                ),
         )
         .forEach((item) => {
             if (item.type === 'storno') {
