@@ -5,10 +5,12 @@ import { Input } from '@/components/ui/input';
 import { t } from './i18n';
 import {
     createDetector,
+    createScanSession,
     scannerSupported,
     startCamera,
     startScanLoop,
 } from './scanner';
+import type { CameraFailure, DetectorLike } from './scanner';
 import { useCounting } from './useCounting';
 
 const counting = useCounting();
@@ -17,9 +19,19 @@ const { view } = counting;
 const video = ref<HTMLVideoElement | null>(null);
 const code = ref('');
 const scanning = ref(false);
-const cameraProblem = ref<'denied' | 'unavailable' | null>(null);
-let stopCamera: (() => void) | null = null;
-let stopLoop: (() => void) | null = null;
+const starting = ref(false);
+const cameraProblem = ref<CameraFailure | null>(null);
+const session = createScanSession(
+    () => startCamera(video.value as HTMLVideoElement),
+    () =>
+        startScanLoop({
+            video: video.value as HTMLVideoElement,
+            detector: createDetector() as DetectorLike,
+            onCode: (value) => {
+                counting.scan(value);
+            },
+        }),
+);
 
 const supported = scannerSupported();
 const rows = computed(() =>
@@ -35,7 +47,8 @@ const canSend = computed(
     () =>
         view.stockTakeId !== null &&
         rows.value.length > 0 &&
-        view.status !== 'sending',
+        view.status !== 'sending' &&
+        view.status !== 'stale',
 );
 
 onMounted(() => {
@@ -62,32 +75,29 @@ async function start(): Promise<void> {
     }
 
     cameraProblem.value = null;
+    starting.value = true;
 
-    const camera = await startCamera(element);
+    const result = await session.start();
 
-    if (typeof camera === 'string') {
-        cameraProblem.value = camera;
+    sync();
 
-        return;
+    if (
+        result === 'denied' ||
+        result === 'unavailable' ||
+        result === 'playback_failed'
+    ) {
+        cameraProblem.value = result;
     }
-
-    stopCamera = camera.stop;
-    stopLoop = startScanLoop({
-        video: element,
-        detector,
-        onCode: (value) => {
-            counting.scan(value);
-        },
-    });
-    scanning.value = true;
 }
 
 function stop(): void {
-    stopLoop?.();
-    stopCamera?.();
-    stopLoop = null;
-    stopCamera = null;
-    scanning.value = false;
+    session.stop();
+    sync();
+}
+
+function sync(): void {
+    starting.value = session.starting;
+    scanning.value = session.active;
 }
 </script>
 
@@ -134,6 +144,31 @@ function stop(): void {
             {{ t('pos::terminal.count.closed') }}
         </p>
         <p
+            v-else-if="view.status === 'invalid'"
+            class="text-sm text-destructive"
+            role="alert"
+        >
+            {{ t('pos::terminal.count.invalid') }}
+        </p>
+        <div
+            v-else-if="view.status === 'stale'"
+            class="flex flex-col gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+            role="alert"
+            data-test="count-stale"
+        >
+            <p>
+                {{ t('pos::terminal.count.stale', { count: view.staleItems }) }}
+            </p>
+            <Button
+                type="button"
+                variant="outline"
+                data-test="count-discard"
+                @click="counting.discardStale()"
+            >
+                {{ t('pos::terminal.count.discard') }}
+            </Button>
+        </div>
+        <p
             v-else-if="view.status === 'sent'"
             class="text-sm text-emerald-700"
             role="status"
@@ -157,6 +192,7 @@ function stop(): void {
                     v-if="supported && !scanning"
                     type="button"
                     variant="outline"
+                    :disabled="starting"
                     data-test="count-scan-start"
                     @click="start"
                 >
@@ -181,6 +217,13 @@ function stop(): void {
                 role="alert"
             >
                 {{ t('pos::terminal.count.camera_denied') }}
+            </p>
+            <p
+                v-else-if="cameraProblem === 'playback_failed'"
+                class="text-sm text-destructive"
+                role="alert"
+            >
+                {{ t('pos::terminal.count.camera_playback_failed') }}
             </p>
             <p
                 v-else-if="cameraProblem === 'unavailable'"

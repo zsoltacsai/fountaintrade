@@ -4,11 +4,28 @@ declare(strict_types=1);
 
 namespace FountainTrade\Pos\Http\Requests;
 
+use FountainTrade\Core\Contracts\Features\FeatureContext;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
+use FountainTrade\Pos\Counting\MobileCount;
+use FountainTrade\Pos\Models\Device;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class SubmitCountsRequest extends FormRequest
 {
+    public function authorize(FeatureFlags $features): bool
+    {
+        $device = $this->attributes->get('pos.device');
+
+        return $device instanceof Device && $features->active(MobileCount::FLAG, new FeatureContext($device->tenant_id));
+    }
+
+    protected function failedAuthorization(): never
+    {
+        throw new NotFoundHttpException;
+    }
+
     protected function prepareForValidation(): void
     {
         $counts = $this->input('counts');

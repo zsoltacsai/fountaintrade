@@ -234,6 +234,10 @@ export function createApi(
 
             guard(response);
 
+            if (response.status === 422) {
+                return { status: 'invalid', results: [] };
+            }
+
             return (await json(response)) as unknown as CountsResponse;
         },
         async publishDisplay(state) {

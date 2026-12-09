@@ -1,5 +1,6 @@
 import { reactive } from 'vue';
 import { ApiError } from './api';
+import type { StockTakeResponse } from './api';
 import {
     addScan,
     matchProduct,
@@ -20,6 +21,8 @@ export type CountStatus =
     | 'sent'
     | 'partial'
     | 'closed'
+    | 'invalid'
+    | 'stale'
     | 'failed';
 
 type View = {
@@ -30,7 +33,10 @@ type View = {
     status: CountStatus;
     unknownCode: string | null;
     failedItems: number;
+    staleItems: number;
 };
+
+let incoming: NonNullable<StockTakeResponse['stock_take']> | null = null;
 
 const view = reactive<View>({
     stockTakeId: null,
@@ -40,6 +46,7 @@ const view = reactive<View>({
     status: 'idle',
     unknownCode: null,
     failedItems: 0,
+    staleItems: 0,
 });
 
 export function useCounting() {
@@ -81,19 +88,24 @@ export function useCounting() {
             }
 
             view.note = stockTake.note;
-            view.stockTakeId = stockTake.id;
 
             if (stored?.stockTakeId === stockTake.id) {
+                view.stockTakeId = stockTake.id;
                 view.items = stored.items;
                 view.sentAt = stored.sentAt;
-            } else {
-                view.items = Object.fromEntries(
-                    stockTake.counted.map((line) => [
-                        String(line.product_id),
-                        line.quantity,
-                    ]),
-                );
+                incoming = null;
+            } else if (hasUnsentCount(stored)) {
+                incoming = stockTake;
+                view.stockTakeId = stored?.stockTakeId ?? null;
+                view.items = stored?.items ?? {};
                 view.sentAt = null;
+                view.staleItems = Object.keys(view.items).length;
+                view.status = 'stale';
+
+                return;
+            } else {
+                incoming = null;
+                applyStockTake(stockTake);
             }
 
             view.status = 'ready';
@@ -107,6 +119,31 @@ export function useCounting() {
                     ? 'offline'
                     : 'failed';
         }
+    }
+
+    function applyStockTake(
+        stockTake: NonNullable<StockTakeResponse['stock_take']>,
+    ): void {
+        view.stockTakeId = stockTake.id;
+        view.items = Object.fromEntries(
+            stockTake.counted.map((line) => [
+                String(line.product_id),
+                line.quantity,
+            ]),
+        );
+        view.sentAt = null;
+    }
+
+    async function discardStale(): Promise<void> {
+        if (incoming === null) {
+            return;
+        }
+
+        applyStockTake(incoming);
+        incoming = null;
+        view.staleItems = 0;
+        view.status = 'ready';
+        await persist();
     }
 
     function scan(code: string): boolean {
@@ -141,7 +178,11 @@ export function useCounting() {
     async function send(): Promise<void> {
         const { api } = terminal.counting();
 
-        if (api === null || view.stockTakeId === null) {
+        if (
+            api === null ||
+            view.stockTakeId === null ||
+            view.status === 'stale'
+        ) {
             return;
         }
 
@@ -153,6 +194,12 @@ export function useCounting() {
                 view.stockTakeId,
                 toSubmission(view.items),
             );
+
+            if (outcome.status === 'invalid') {
+                view.status = 'invalid';
+
+                return;
+            }
 
             if (outcome.status !== 'ok') {
                 view.status = 'closed';
@@ -181,5 +228,25 @@ export function useCounting() {
         );
     }
 
-    return { view, load, scan, changeQuantity, remove, send, productName };
+    return {
+        view,
+        load,
+        scan,
+        changeQuantity,
+        remove,
+        send,
+        discardStale,
+        productName,
+    };
+}
+
+function hasUnsentCount(
+    stored: { items: CountItems; sentAt: string | null } | null | undefined,
+): boolean {
+    return (
+        stored !== null &&
+        stored !== undefined &&
+        stored.sentAt === null &&
+        Object.keys(stored.items).length > 0
+    );
 }

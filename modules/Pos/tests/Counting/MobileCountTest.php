@@ -39,6 +39,14 @@ final class MobileCountTest extends TestCase
         $this->putJson(route('pos.api.stock-take.counts'), ['stock_take_id' => 1, 'counts' => [['product_id' => 1, 'quantity' => '1']]], $this->bearer())->assertNotFound();
     }
 
+    public function test_a_malformed_count_is_not_found_rather_than_invalid_while_the_flag_is_off(): void
+    {
+        $this->putJson(route('pos.api.stock-take.counts'), ['counts' => 'nonsense'], $this->bearer())->assertNotFound();
+
+        $this->enableFeature('pos.mobile-count');
+        $this->putJson(route('pos.api.stock-take.counts'), ['counts' => 'nonsense'], $this->bearer())->assertStatus(422);
+    }
+
     public function test_the_device_sees_the_open_stock_take_of_its_location_only(): void
     {
         $this->enableFeature('pos.mobile-count');

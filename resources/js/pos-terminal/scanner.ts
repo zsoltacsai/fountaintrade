@@ -53,7 +53,7 @@ export type ScanLoop = {
     schedule?: (callback: () => void, delay: number) => unknown;
     cancel?: (handle: unknown) => void;
     intervalMs?: number;
-    cooldownMs?: number;
+    releaseMs?: number;
 };
 
 export function startScanLoop(options: ScanLoop): () => void {
@@ -64,7 +64,7 @@ export function startScanLoop(options: ScanLoop): () => void {
         options.cancel ??
         ((handle) => clearTimeout(handle as ReturnType<typeof setTimeout>));
     const interval = options.intervalMs ?? 250;
-    const cooldown = options.cooldownMs ?? 1500;
+    const release = options.releaseMs ?? 600;
     const lastSeen = new Map<string, number>();
     let stopped = false;
     let handle: unknown = null;
@@ -73,16 +73,32 @@ export function startScanLoop(options: ScanLoop): () => void {
         try {
             const found = await options.detector.detect(options.video);
 
+            if (stopped) {
+                return;
+            }
+
+            const at = now();
+            const visible = new Set<string>();
+
             for (const code of found) {
                 const value = code.rawValue.trim();
-                const previous = lastSeen.get(value);
 
-                if (
-                    value !== '' &&
-                    (previous === undefined || now() - previous >= cooldown)
-                ) {
-                    lastSeen.set(value, now());
+                if (value === '') {
+                    continue;
+                }
+
+                visible.add(value);
+
+                if (!lastSeen.has(value)) {
                     options.onCode(value);
+                }
+
+                lastSeen.set(value, at);
+            }
+
+            for (const [value, seenAt] of lastSeen) {
+                if (!visible.has(value) && at - seenAt >= release) {
+                    lastSeen.delete(value);
                 }
             }
         } catch {
@@ -105,31 +121,106 @@ export function startScanLoop(options: ScanLoop): () => void {
     };
 }
 
-export type CameraFailure = 'denied' | 'unavailable';
+export type CameraFailure = 'denied' | 'unavailable' | 'playback_failed';
 
 export async function startCamera(
     video: HTMLVideoElement,
     media: Pick<MediaDevices, 'getUserMedia'> = navigator.mediaDevices,
 ): Promise<{ stop: () => void } | CameraFailure> {
+    let stream: MediaStream;
+
     try {
-        const stream = await media.getUserMedia({
+        stream = await media.getUserMedia({
             video: { facingMode: 'environment' },
             audio: false,
         });
-
-        video.srcObject = stream;
-        await video.play();
-
-        return {
-            stop: () => {
-                stream.getTracks().forEach((track) => track.stop());
-                video.srcObject = null;
-            },
-        };
     } catch (error) {
         return error instanceof DOMException &&
             (error.name === 'NotAllowedError' || error.name === 'SecurityError')
             ? 'denied'
             : 'unavailable';
     }
+
+    const release = (): void => {
+        stream.getTracks().forEach((track) => track.stop());
+
+        if (video.srcObject === stream) {
+            video.srcObject = null;
+        }
+    };
+
+    try {
+        video.srcObject = stream;
+        await video.play();
+    } catch {
+        release();
+
+        return 'playback_failed';
+    }
+
+    return { stop: release };
+}
+
+export type ScanStart = 'started' | 'ignored' | 'cancelled' | CameraFailure;
+
+export type ScanSession = {
+    readonly starting: boolean;
+    readonly active: boolean;
+    start(): Promise<ScanStart>;
+    stop(): void;
+};
+
+export function createScanSession(
+    open: () => Promise<{ stop: () => void } | CameraFailure>,
+    begin: () => () => void,
+): ScanSession {
+    let token = 0;
+    let starting = false;
+    let camera: { stop: () => void } | null = null;
+    let loop: (() => void) | null = null;
+
+    return {
+        get starting() {
+            return starting;
+        },
+        get active() {
+            return camera !== null;
+        },
+        async start() {
+            if (starting || camera !== null) {
+                return 'ignored';
+            }
+
+            starting = true;
+            const mine = ++token;
+            const opened = await open();
+
+            if (mine !== token) {
+                if (typeof opened !== 'string') {
+                    opened.stop();
+                }
+
+                return 'cancelled';
+            }
+
+            starting = false;
+
+            if (typeof opened === 'string') {
+                return opened;
+            }
+
+            camera = opened;
+            loop = begin();
+
+            return 'started';
+        },
+        stop() {
+            token++;
+            starting = false;
+            loop?.();
+            camera?.stop();
+            loop = null;
+            camera = null;
+        },
+    };
 }

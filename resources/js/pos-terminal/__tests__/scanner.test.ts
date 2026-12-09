@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import {
     createDetector,
+    createScanSession,
     scannerSupported,
     startCamera,
     startScanLoop,
@@ -57,7 +58,7 @@ describe('startScanLoop', () => {
                 return timers.length;
             },
             cancel: () => undefined,
-            cooldownMs: 1000,
+            releaseMs: 600,
         });
 
         async function step(advance = 300): Promise<void> {
@@ -70,15 +71,41 @@ describe('startScanLoop', () => {
         return { codes, stop, step, timers };
     }
 
-    it('reports a code once during the cooldown and again after it', async () => {
-        const { codes, step } = harness([['A'], ['A'], ['A', 'B'], ['A']]);
+    it('counts a code held in the frame once however long it stays', async () => {
+        const { codes, step } = harness([
+            ['A'],
+            ['A'],
+            ['A', 'B'],
+            ['A'],
+            ['A'],
+        ]);
+
+        for (let index = 0; index < 5; index++) {
+            await step(500);
+        }
+
+        expect(codes).toEqual(['A', 'B']);
+    });
+
+    it('counts the same code again once it has left the frame', async () => {
+        const { codes, step } = harness([['A'], [], [], ['A']]);
 
         await step(0);
-        await step(300);
-        await step(300);
-        await step(1000);
+        await step(400);
+        await step(400);
+        await step(400);
 
-        expect(codes).toEqual(['A', 'B', 'A']);
+        expect(codes).toEqual(['A', 'A']);
+    });
+
+    it('ignores a single missed detection while the code stays in view', async () => {
+        const { codes, step } = harness([['A'], [], ['A']]);
+
+        await step(0);
+        await step(250);
+        await step(250);
+
+        expect(codes).toEqual(['A']);
     });
 
     it('stops scheduling after stop and survives detector errors', async () => {
@@ -138,6 +165,49 @@ describe('startCamera', () => {
         expect(video.srcObject).toBeNull();
     });
 
+    it('releases the stream when playback fails', async () => {
+        const track = { stop: vi.fn() };
+        const stream = { getTracks: () => [track] } as unknown as MediaStream;
+        const video = {
+            srcObject: null,
+            play: vi.fn().mockRejectedValue(new Error('blocked')),
+        } as unknown as HTMLVideoElement;
+
+        const result = await startCamera(video, {
+            getUserMedia: () => Promise.resolve(stream),
+        });
+
+        expect(result).toBe('playback_failed');
+        expect(track.stop).toHaveBeenCalled();
+        expect(video.srcObject).toBeNull();
+    });
+
+    it('does not clear a newer stream when an older camera is stopped late', async () => {
+        const first = {
+            getTracks: () => [{ stop: vi.fn() }],
+        } as unknown as MediaStream;
+        const second = {
+            getTracks: () => [{ stop: vi.fn() }],
+        } as unknown as MediaStream;
+        const video = {
+            srcObject: null,
+            play: vi.fn().mockResolvedValue(undefined),
+        } as unknown as HTMLVideoElement;
+
+        const older = await startCamera(video, {
+            getUserMedia: () => Promise.resolve(first),
+        });
+        await startCamera(video, {
+            getUserMedia: () => Promise.resolve(second),
+        });
+
+        if (typeof older !== 'string') {
+            older.stop();
+        }
+
+        expect(video.srcObject).toBe(second);
+    });
+
     it('tells a denied permission from an unavailable camera', async () => {
         const video = {} as HTMLVideoElement;
 
@@ -152,5 +222,103 @@ describe('startCamera', () => {
                 getUserMedia: () => Promise.reject(new Error('none')),
             }),
         ).toBe('unavailable');
+    });
+});
+
+describe('createScanSession', () => {
+    function deferred() {
+        let resolve!: (value: { stop: () => void }) => void;
+        const promise = new Promise<{ stop: () => void }>((done) => {
+            resolve = done;
+        });
+
+        return { promise, resolve };
+    }
+
+    it('ignores a second start while the camera is opening or running', async () => {
+        const gate = deferred();
+        const open = vi.fn(() => gate.promise);
+        const stopLoop = vi.fn();
+        const session = createScanSession(open, () => stopLoop);
+
+        const first = session.start();
+
+        expect(await session.start()).toBe('ignored');
+        expect(session.starting).toBe(true);
+
+        gate.resolve({ stop: vi.fn() });
+
+        expect(await first).toBe('started');
+        expect(session.active).toBe(true);
+        expect(await session.start()).toBe('ignored');
+        expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('releases a camera that opens after the session was stopped', async () => {
+        const gate = deferred();
+        const begin = vi.fn(() => () => undefined);
+        const session = createScanSession(() => gate.promise, begin);
+        const stopCamera = vi.fn();
+
+        const pending = session.start();
+        session.stop();
+        gate.resolve({ stop: stopCamera });
+
+        expect(await pending).toBe('cancelled');
+        expect(stopCamera).toHaveBeenCalledTimes(1);
+        expect(begin).not.toHaveBeenCalled();
+        expect(session.active).toBe(false);
+        expect(session.starting).toBe(false);
+    });
+
+    it('does not let a cancelled start swallow a newer one', async () => {
+        const first = deferred();
+        const second = deferred();
+        const queue = [first, second];
+        const session = createScanSession(
+            () => (queue.shift() as ReturnType<typeof deferred>).promise,
+            () => () => undefined,
+        );
+
+        const older = session.start();
+        session.stop();
+        const newer = session.start();
+        const olderStop = vi.fn();
+        const newerStop = vi.fn();
+        first.resolve({ stop: olderStop });
+        second.resolve({ stop: newerStop });
+
+        expect(await older).toBe('cancelled');
+        expect(await newer).toBe('started');
+        expect(olderStop).toHaveBeenCalledTimes(1);
+        expect(newerStop).not.toHaveBeenCalled();
+        expect(session.active).toBe(true);
+
+        session.stop();
+
+        expect(newerStop).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops the loop and the camera together and reports a camera failure', async () => {
+        const stopCamera = vi.fn();
+        const stopLoop = vi.fn();
+        const session = createScanSession(
+            () => Promise.resolve({ stop: stopCamera }),
+            () => stopLoop,
+        );
+
+        await session.start();
+        session.stop();
+
+        expect(stopLoop).toHaveBeenCalledTimes(1);
+        expect(stopCamera).toHaveBeenCalledTimes(1);
+
+        const failing = createScanSession(
+            () => Promise.resolve('denied' as const),
+            () => stopLoop,
+        );
+
+        expect(await failing.start()).toBe('denied');
+        expect(failing.active).toBe(false);
     });
 });
