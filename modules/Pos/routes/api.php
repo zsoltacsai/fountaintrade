@@ -15,6 +15,7 @@ Route::prefix('api/v1/pos')
 
         Route::middleware(['throttle:pos-api', AuthenticatePosDevice::class])->group(function (): void {
             Route::get('ping', [DeviceApiController::class, 'ping'])->name('ping');
+            Route::get('catalog', [DeviceApiController::class, 'catalog'])->name('catalog');
             Route::post('sales', [DeviceApiController::class, 'storeSale'])->name('sales.store');
             Route::post('returns', [DeviceApiController::class, 'storeReturn'])->name('returns.store');
         });

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace FountainTrade\Catalog\Catalog;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\Catalog\Models\Product;
 use FountainTrade\Catalog\Models\ProductBarcode;
 use FountainTrade\Catalog\Services\BarcodeNormalizer;
 use FountainTrade\Catalog\Services\ProductPricing;
+use Illuminate\Database\Eloquent\Builder;
 
 final readonly class EloquentProductCatalog implements ProductCatalog
 {
@@ -66,6 +68,32 @@ final readonly class EloquentProductCatalog implements ProductCatalog
         }
 
         $products = Product::query()->with('barcodes')->matching($trimmed)->orderBy('name')->orderBy('id')->limit(max(1, min($limit, 200)))->get();
+
+        return array_values(array_filter(
+            $products->map(fn (Product $product): ?ProductData => $this->data($product))->all(),
+            static fn (?ProductData $data): bool => $data !== null,
+        ));
+    }
+
+    public function changedSince(?CarbonImmutable $since, ?int $afterId = null, int $limit = 500): array
+    {
+        $query = Product::query()->with('barcodes');
+
+        if ($since !== null) {
+            $boundary = $since->setTimezone((string) config('app.timezone'));
+
+            $query->withTrashed()->where(static function (Builder $builder) use ($boundary, $afterId): void {
+                $builder->where('updated_at', '>', $boundary);
+
+                if ($afterId !== null) {
+                    $builder->orWhere(static function (Builder $same) use ($boundary, $afterId): void {
+                        $same->where('updated_at', '=', $boundary)->where('id', '>', $afterId);
+                    });
+                }
+            });
+        }
+
+        $products = $query->orderBy('updated_at')->orderBy('id')->limit(max(1, min($limit, 1000)))->get();
 
         return array_values(array_filter(
             $products->map(fn (Product $product): ?ProductData => $this->data($product))->all(),
