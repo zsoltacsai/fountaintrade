@@ -248,6 +248,16 @@ load helpers
     [[ $output == *"app.env"*"missing"* ]]
 }
 
+@test "status prints a disabled unit once even when systemctl exits non-zero (real systemctl does)" {
+    run bootstrap install --no-enable
+    export STUB_UNIT_STATE=disabled
+    run bootstrap status
+    [ "$status" -eq 0 ]
+    [ "$(grep -c '^ft-monitor.timer ' <<<"$output")" -eq 1 ]
+    [[ $output == *"ft-monitor.timer"*"disabled"* ]]
+    [ "$(grep -c '^disabled$' <<<"$output")" -eq 0 ]
+}
+
 @test "an unknown command and an unknown option are usage errors" {
     run bootstrap frobnicate
     [ "$status" -eq 2 ]

@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace FountainTrade\Inventory\Models;
 
 use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+use FountainTrade\Inventory\Contracts\StockLotQuantity;
 use FountainTrade\Inventory\Contracts\StockMovementData;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -41,7 +43,18 @@ final class StockMovement extends Model
         ];
     }
 
-    public function toData(): StockMovementData
+    /**
+     * @return HasMany<StockMovementLot, $this>
+     */
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(StockMovementLot::class, 'movement_id');
+    }
+
+    /**
+     * @param  list<StockLotQuantity>|null  $lots
+     */
+    public function toData(?array $lots = null): StockMovementData
     {
         return new StockMovementData(
             id: $this->id,
@@ -53,6 +66,9 @@ final class StockMovement extends Model
             note: $this->note,
             actorId: $this->actor_id,
             occurredAt: ($this->created_at ?? now())->toImmutable(),
+            lots: $lots ?? ($this->relationLoaded('allocations')
+                ? array_values($this->allocations->map(static fn (StockMovementLot $allocation): StockLotQuantity => $allocation->toQuantity())->all())
+                : []),
         );
     }
 }

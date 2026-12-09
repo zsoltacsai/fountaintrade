@@ -7,10 +7,12 @@
 | Fájl | Tartalom |
 |---|---|
 | [`install.md`](install.md) | az első telepítés: gazdagép, projektfájlok, `ft-bootstrap`, titkok, mentés, frissítő kulcsok, `ft-deploy install` |
+| [`go-live-checklist.md`](go-live-checklist.md) | az első éles indulás ütemezett ellenőrzőlistája: titkok, mentés, a második CI-futtató eltávolítása, tanúsítvány-átállás |
 | [`tls.md`](tls.md) | DNS, TLS-lezárás az edge-en, tanúsítvány kiadása és megújítása (`ft-tls`), HSTS, visszaállás |
 | [`routine.md`](routine.md) | napi, heti és havi teendők, frissítés és visszalépés, riasztás esetén teendők, kapacitás |
 | [`error-reporting.md`](error-reporting.md) | az opcionális hibafigyelés (Sentry-protokoll, GlitchTip): bekapcsolás, adatvédelem, hibakeresés |
 | [`tenant-domains.md`](tenant-domains.md) | az ügyfél-domainek TLS-e: TXT-igazolás, HTTP-01, tanúsítvány-tár, megújítás, nginx-betöltés (`ft-tenant-tls`) |
+| [`vps-bootstrap-2026-12-08.md`](vps-bootstrap-2026-12-08.md) | az első valódi gépen (Ubuntu 26.04) lefuttatott előkészítés jegyzőkönyve, eltérések |
 | [`vps-acceptance.md`](vps-acceptance.md) | **VPS-átvételi lista**: mit kell a valódi gépen lefuttatni és milyen eredmény fogadható el |
 | [`coverage.md`](coverage.md) | a terv 7., 10. és 14. szakaszának lefedettségi táblája: terv-pont, PR, állapot, mi van még hátra a VPS-en |
 
@@ -52,4 +54,4 @@
 
 ## Kapcsolódó dokumentumok
 
-[`../deploy.md`](../deploy.md) (kék-zöld telepítő, ügynök, aláírt kérések), [`../release-process.md`](../release-process.md) (kiadás), [`../backup.md`](../backup.md), [`../monitoring.md`](../monitoring.md), [`../scaling.md`](../scaling.md), [`../load-test.md`](../load-test.md) (a 500 bérlős mérés), [`../pilot-install-checklist.md`](../pilot-install-checklist.md) (pilot: flagek, NAV, biztonság), [`../app-key-rotation.md`](../app-key-rotation.md).
+[`../deploy.md`](../deploy.md) (kék-zöld telepítő, ügynök, aláírt kérések), [`../release-process.md`](../release-process.md) (kiadás), [`../backup.md`](../backup.md), [`../monitoring.md`](../monitoring.md), [`../scaling.md`](../scaling.md), [`../load-test.md`](../load-test.md) (a 500 bérlős mérés; eredmény: [`load-test-result-2026-12-08.md`](load-test-result-2026-12-08.md)), [`../pilot-install-checklist.md`](../pilot-install-checklist.md) (pilot: flagek, NAV, biztonság), [`../app-key-rotation.md`](../app-key-rotation.md).

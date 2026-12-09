@@ -41,12 +41,24 @@
         "pos.settings.manage": {
             "description": "Change the POS settings of the workspace.",
             "roles": ["manager"]
+        },
+        "pos.devices.manage": {
+            "description": "Pair and revoke offline devices and resolve offline sync conflicts.",
+            "roles": ["manager"]
         }
     },
     "plans": [],
     "features": {
         "pos.sale-sound": {
             "description": "Sale sound setting and playback on the till after a successful sale.",
+            "since": "2.0.0"
+        },
+        "pos.offline": {
+            "description": "Offline point of sale: device pairing, the device API and the conflict queue.",
+            "since": "2.0.0"
+        },
+        "pos.customer-display": {
+            "description": "Customer display: a second screen on the till and a paired tablet showing the sale in progress.",
             "since": "2.0.0"
         }
     },

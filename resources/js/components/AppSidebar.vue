@@ -6,7 +6,9 @@ import {
     BookOpen,
     Boxes,
     CircleHelp,
+    CloudOff,
     CreditCard,
+    Database,
     FileText,
     FileUp,
     FolderGit2,
@@ -19,6 +21,7 @@ import {
     ScrollText,
     Settings2,
     ShoppingCart,
+    Smartphone,
     Tags,
     ShieldCheck,
     Truck,
@@ -46,6 +49,8 @@ import { index as productsIndex } from '@/routes/catalog/products';
 import { index as auditIndex } from '@/routes/core/audit';
 import { index as invitationsIndex } from '@/routes/core/invitations';
 import { index as membersIndex } from '@/routes/core/members';
+import { index as privacyRequestsIndex } from '@/routes/core/privacy-requests';
+import { index as tenantLifecycleIndex } from '@/routes/core/tenant-lifecycle';
 import { index as rolesIndex } from '@/routes/core/roles';
 import { show as tenantSettingsShow } from '@/routes/core/tenant-settings';
 import { index as customersIndex } from '@/routes/customers';
@@ -102,6 +107,12 @@ const mainNavItems = computed<NavItem[]>(() => [
         permission: 'inventory.stock.view',
     },
     {
+        title: 'inventory::inventory.lots.nav',
+        href: '/app/inventory/lots',
+        icon: Boxes,
+        permission: 'inventory.stock.view',
+    },
+    {
         title: 'inventory::inventory.stock_takes.nav',
         href: '/app/inventory/stock-takes',
         icon: Boxes,
@@ -142,6 +153,20 @@ const mainNavItems = computed<NavItem[]>(() => [
         href: '/app/pos/closings',
         icon: Receipt,
         permission: 'pos.closings.view',
+    },
+    {
+        title: 'pos::pos.devices.nav',
+        href: '/app/pos/devices',
+        icon: Smartphone,
+        permission: 'pos.devices.manage',
+        feature: 'pos.offline',
+    },
+    {
+        title: 'pos::pos.conflicts.nav',
+        href: '/app/pos/conflicts',
+        icon: CloudOff,
+        permission: 'pos.devices.manage',
+        feature: 'pos.offline',
     },
     {
         title: 'cash::cash.nav',
@@ -213,6 +238,20 @@ const mainNavItems = computed<NavItem[]>(() => [
         icon: ScrollText,
         feature: 'core.audit-log',
         permission: 'core.audit.view',
+    },
+    {
+        title: 'core::privacy.requests.nav',
+        href: privacyRequestsIndex(),
+        icon: ShieldCheck,
+        feature: 'core.privacy-requests',
+        permission: 'core.privacy.manage',
+    },
+    {
+        title: 'core::privacy.lifecycle.nav',
+        href: tenantLifecycleIndex(),
+        icon: Database,
+        feature: 'core.tenant-lifecycle',
+        permission: 'core.privacy.manage',
     },
     {
         title: 'core::tenant-settings.nav',

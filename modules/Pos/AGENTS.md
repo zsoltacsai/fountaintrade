@@ -9,7 +9,7 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 
 ## Cél
 
-A kassza online eladása, nyomtatható nyugta QR-kóddal és titkos tokennel, részleges visszárú és teljes sztornó (készlet- és kassza-visszavezetéssel), valamint napi zárási riport ÁFA- és fizetési mód szerinti bontással. A bonyolultabb kedvezmény/utalvány számítás, az offline PWA és a fiskalizáció későbbi szeletek.
+A kassza online eladása, nyomtatható nyugta QR-kóddal és titkos tokennel, részleges visszárú és teljes sztornó (készlet- és kassza-visszavezetéssel), valamint napi zárási riport ÁFA- és fizetési mód szerinti bontással. Offline: eszközök, szinkron-API (K3) és a kassza terminál PWA (`/pos-terminal`, K4) kész, `pos.offline` flag mögött; a kezelőfelület, a bonyolultabb kedvezmény és a fiskalizáció későbbi szeletek.
 
 ## Szerződés-igények
 

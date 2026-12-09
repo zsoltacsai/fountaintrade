@@ -78,6 +78,10 @@ const { t } = useI18n();
                                 :placeholder="t('common.password')"
                             />
                             <InputError :message="errors.password" />
+                            <InputError
+                                :message="errors.account"
+                                data-test="delete-account-blocked"
+                            />
                         </div>
 
                         <DialogFooter class="gap-2">

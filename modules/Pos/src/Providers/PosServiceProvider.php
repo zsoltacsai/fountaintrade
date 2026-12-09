@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Providers;
 
 use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
+use FountainTrade\Core\Contracts\Privacy\ExpiredRecordAnonymizer;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
+use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Pos\Closings\EloquentDailyClosingDirectory;
 use FountainTrade\Pos\Contracts\DailyClosingDirectory;
 use FountainTrade\Pos\Contracts\ReturnDirectory;
@@ -14,9 +18,16 @@ use FountainTrade\Pos\Events\SaleCompleted;
 use FountainTrade\Pos\Events\SaleReturned;
 use FountainTrade\Pos\Import\SaleReferenceGuard;
 use FountainTrade\Pos\Listeners\RecordPosAudit;
+use FountainTrade\Pos\Privacy\ExpiredSaleAnonymizer;
+use FountainTrade\Pos\Privacy\SalePersonalDataEraser;
+use FountainTrade\Pos\Privacy\SalePersonalDataSource;
+use FountainTrade\Pos\Privacy\SaleTenantData;
 use FountainTrade\Pos\Returns\EloquentReturnDirectory;
 use FountainTrade\Pos\Sales\EloquentSaleDirectory;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 final class PosServiceProvider extends ServiceProvider
@@ -27,13 +38,23 @@ final class PosServiceProvider extends ServiceProvider
         $this->app->singleton(ReturnDirectory::class, EloquentReturnDirectory::class);
         $this->app->singleton(DailyClosingDirectory::class, EloquentDailyClosingDirectory::class);
         $this->app->tag([SaleReferenceGuard::class], ImportRevertGuard::TAG);
+        $this->app->tag([SalePersonalDataSource::class], PersonalDataSource::TAG);
+        $this->app->tag([SalePersonalDataEraser::class], PersonalDataEraser::TAG);
+        $this->app->tag([SaleTenantData::class], TenantDataEraser::ERASER_TAG);
+        $this->app->tag([ExpiredSaleAnonymizer::class], ExpiredRecordAnonymizer::TAG);
     }
 
     public function boot(): void
     {
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
+        $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/api.php');
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
+        $this->loadViewsFrom(dirname(__DIR__, 2).'/resources/views', 'pos');
         $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'pos');
+
+        RateLimiter::for('pos-pair', static fn (Request $request): Limit => Limit::perMinute(5)->by('pos-pair:'.$request->ip()));
+        RateLimiter::for('pos-api', static fn (Request $request): Limit => Limit::perMinute(300)
+            ->by('pos-api:'.hash('sha256', (string) ($request->bearerToken() ?? $request->ip()))));
 
         Event::listen([
             SaleCompleted::class,

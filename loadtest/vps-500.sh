@@ -7,6 +7,7 @@ cd "$(dirname "$0")"
 
 DEFAULT_SCENARIOS=(warmup baseline peak stress feeds sync combined fairness)
 MIN_FREE_GIB="${LT_MIN_FREE_GIB:-70}"
+GEN_WORKERS="${LT_GEN_WORKERS:-8}"
 
 usage() {
     cat >&2 <<'USAGE'
@@ -18,7 +19,8 @@ Usage: loadtest/vps-500.sh <tier> [--skip-generate] [--keep] [--dry-run] [--scen
   --dry-run          print the steps without running anything
   --scenarios "..."  default: warmup baseline peak stress feeds sync combined fairness
 
-Generates the 500-tenant data set (365 days), runs every scenario against the tier's limits,
+Generates the 500-tenant data set (365 days) with LT_GEN_WORKERS parallel workers (default 8) and stops
+when the cost of a day grows more than 1.5x (gen-gate.sh), runs every scenario against the tier's limits,
 writes loadtest/results/<tier>/verdict.txt and exits non-zero when a threshold is exceeded.
 USAGE
     exit 64
@@ -69,6 +71,16 @@ run() {
     echo "+ $*"
     if [ "$dry_run" -eq 0 ]; then
         "$@"
+    fi
+}
+
+run_logged() {
+    local log="$1"
+    shift
+    echo "+ $* | tee ${log}"
+    if [ "$dry_run" -eq 0 ]; then
+        mkdir -p "$(dirname "$log")"
+        "$@" 2>&1 | tee "$log"
     fi
 }
 
@@ -141,7 +153,8 @@ started=$(date +%s)
 run bash run.sh build
 
 if [ "$skip_generate" -eq 0 ]; then
-    run bash run.sh generate --days=365
+    run_logged "results/${tier}/generate.log" bash run.sh generate --days=365 --workers="$GEN_WORKERS"
+    run bash gen-gate.sh "results/${tier}/generate.log"
 fi
 
 run bash run.sh measure "$tier" "${scenarios[@]}"

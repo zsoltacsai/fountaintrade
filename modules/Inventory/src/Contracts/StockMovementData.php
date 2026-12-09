@@ -8,6 +8,9 @@ use Carbon\CarbonImmutable;
 
 final readonly class StockMovementData
 {
+    /**
+     * @param  list<StockLotQuantity>  $lots  signed per-lot quantities of the movement
+     */
     public function __construct(
         public int $id,
         public int $tenantId,
@@ -18,5 +21,6 @@ final readonly class StockMovementData
         public ?string $note,
         public ?int $actorId,
         public CarbonImmutable $occurredAt,
+        public array $lots = [],
     ) {}
 }

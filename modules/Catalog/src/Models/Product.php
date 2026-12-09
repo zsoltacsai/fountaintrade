@@ -35,6 +35,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $sale_price_gross
  * @property int|null $purchase_price_net
  * @property string|null $vat_rate_code
+ * @property string|null $image_version
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
@@ -105,6 +106,8 @@ final class Product extends Model
             vatRateBasisPoints: $rate?->rateBasisPoints,
             vatTreatment: $rate?->treatment,
             archived: $this->trashed(),
+            updatedAt: $this->updated_at?->toImmutable(),
+            hasImage: $this->image_version !== null,
         );
     }
 
