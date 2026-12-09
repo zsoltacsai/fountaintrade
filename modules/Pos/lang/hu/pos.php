@@ -195,7 +195,7 @@ return [
             'note' => 'Megjegyzés',
         ],
         'reasons' => [
-            'offline_window_exceeded' => 'Az offline ablak (12 óra) lejárt',
+            'offline_window_exceeded' => 'Az offline ablak (:hours óra) lejárt',
             'clock_in_future' => 'Az eszköz órája előre jár',
             'clock_in_past' => 'Az eszköz órája túl régi időt mutat',
             'closed_day' => 'A nap már le van zárva',

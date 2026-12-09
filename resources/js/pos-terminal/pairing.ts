@@ -39,3 +39,10 @@ export async function applyPairing(
 
     return { kind: 'paired', credentials, reset };
 }
+
+export function normalizePairingCode(raw: string): string {
+    return raw
+        .replace(/[^A-Za-z0-9]/g, '')
+        .toUpperCase()
+        .slice(0, 8);
+}
