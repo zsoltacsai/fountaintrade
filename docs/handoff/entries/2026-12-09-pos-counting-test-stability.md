@@ -1,0 +1,4 @@
+### 2026-12-09, Claude, POS: a `useCounting` vitest stabilizálása
+- Ok: a #166 CI-jén a `useCounting.test.ts` egyik tesztje ~6,9 másodpercig futott és bukott (újrafuttatva zöld). A teszt minden esetnél `vi.resetModules()` + dinamikus `import` útján töltötte újra a `api`, `useCounting` és függő modulokat; a „kimenet szerinti állapot” teszt ezt hatszor ismételte, így lassú runneren az átlépte az alapértelmezett időkorlátot (nem a logika volt hibás).
+- Javítás: a modulok egyszer, statikusan töltődnek be; a `terminal` mockja egy `vi.hoisted` objektumot olvas, a teszt állapota a `beforeEach`-ben áll vissza (a modul szintű `view`). Nincs valós időzítő és nincs ismételt modulbetöltés.
+- Kipróbálva: a fájl 3× egymás után 9/9 zöld (a tesztek az idő 2–8%-át teszik ki, korábban a dinamikus importoké volt a többség); teljes vitest, `vp check`, `vue-tsc`. Nincs kipróbálva: a lassú CI-runner viselkedése (a hiba ott jelentkezett).
