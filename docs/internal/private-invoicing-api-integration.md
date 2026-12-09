@@ -2,7 +2,7 @@
 
 Belső, nem publikus dokumentum. Nem kerül a `public/` mappába, a fordításokba, a marketing oldalra vagy nyilvános tárba. Az API létezését a rendes felhasználó nem láthatja. A terv: [`docs/private-invoicing-api-design.md`](../private-invoicing-api-design.md); a modul leírása: [`docs/modules/Invoicing/details.md`](../modules/Invoicing/details.md).
 
-- Útmutató-verzió: **1.1.0** (API: `v1`). Változásnapló: a 15. pontban.
+- Útmutató-verzió: **1.2.0** (API: `v1`). Változásnapló: a 15. pontban.
 - Az útmutató önálló: más tár ügynöke is egyedül ebből tud csatlakozni. A projekt-skill ([`ft-private-invoicing-api`](../../.ai/skills/ft-private-invoicing-api/SKILL.md)) csak a kemény szabályokat ismétli, a referencia itt van.
 
 ## 1. Mi ez és mire való
@@ -17,7 +17,7 @@ Két üzemmód van (a hozzáférésen, nem a tokenen):
 
 | Mód | Mit tud |
 |---|---|
-| `sandbox` (alapértelmezett) | tervezetet készít és olvas; a kiállítás mindig `409 sandbox_mode`, a szolgáltató felé nem megy hívás. Teszthez ez az egyetlen megengedett mód. |
+| `sandbox` (alapértelmezett) | tervezetet készít és olvas; a kiállítás (`invoices:issue` jogosultsággal) mindig `409 sandbox_mode`, a szolgáltató felé nem megy hívás; a PDF-végpont tervezetre `404 pdf_not_available`. Teszthez ez az egyetlen megengedett mód. |
 | `live` | a kiállítást is elvégzi, ha a hozzáférés plafonja és a token `invoices:issue` jogosultságot ad. Csak a platform admin kapcsolhatja külön megerősítéssel. |
 
 A mód a hozzáférés létrehozásakor dől el és nem módosítható; váltáshoz az admin visszavonja a hozzáférést és újat ad.
@@ -55,7 +55,7 @@ Az API-t a `invoicing.private-api` platform flag kapcsolja; kikapcsolva minden h
 
 ## 5. Hitelesítés és jogosultságok
 
-- Minden kérés: `Authorization: Bearer <token>` és `Accept: application/json`. Sütit, munkamenetet, CSRF-et és CORS-t az API nem használ; böngészőből nem hívható.
+- Minden kérés: `Authorization: Bearer <token>` és `Accept: application/json`; `POST`-nál `Content-Type: application/json` is ajánlott (a szerver a törzset a fejléctől függetlenül JSON-ként értelmezi, tehát hiánya nem hiba). Sütit, munkamenetet, CSRF-et és CORS-t az API nem használ; böngészőből nem hívható.
 - A tényleges jogosultság a token jogosultsága, a hozzáférés plafonja és a szolgáltatásfiók **aktuális** bérlői jogosultsága metszete, minden híváskor újraszámolva. Ha a fiók szerepét csökkentik, kiveszik a bérlőből, vagy a bérlő felfüggesztett lesz, a token azonnal 404-et kap.
 
 | Jogosultság | Mit enged | Szükséges bérlői jogosultság |
@@ -66,15 +66,17 @@ Az API-t a `invoicing.private-api` platform flag kapcsolja; kikapcsolva minden h
 
 Új token alapból csak `invoices:create` és `invoices:read` jogosultságot kap.
 
-**Induló ellenőrzés:** a futás elején `GET /self`. A válasz: `key_id`, `client_key`, `scopes`, `expires_at`, `currency`, `mode` (`sandbox` vagy `live`), `can_issue`. Tesztet csak akkor szabad futtatni, ha `mode = sandbox`.
+**Az ellenőrzések sorrendje** (az első sikertelen dönt): hitelesítés (hiba: egységes 404) → forgalomkorlát (`429`) → az útvonal jogosultsága (`403 insufficient_scope`) → az `Idempotency-Key` és a törzs formája (`400`, `413`) → az `issue: true` mező jogosultsága (`403 insufficient_scope`) → mezőellenőrzés (`422`) → üzemmód (`409 sandbox_mode`) → kiállítási kapuk (`409 issuing_unavailable`, kiállítási korlát `429`). Következmény: `invoices:issue` nélküli tokennel a kiállítási kísérlet (az `issue` végpont vagy az `issue: true` mező) **sandboxban is `403 insufficient_scope`**, nem `409 sandbox_mode`; a `409 sandbox_mode` csak `invoices:issue` jogosultságú sandbox tokennel látható.
+
+**Induló ellenőrzés:** a futás elején `GET /self`. A válasz: `key_id` (12 kisbetűs hexadecimális karakter, a token `vdl_` utáni első szakasza), `client_key`, `scopes`, `expires_at`, `currency`, `mode` (`sandbox` vagy `live`), `can_issue`. A `can_issue` akkor `true`, ha a token jogosultságai között ott van az `invoices:issue`, **és** a mód `live`, **és** a bérlőnek be van állítva számlakibocsátó szolgáltatója; egyébként `false`. Sandboxban ezért mindig `false`, akkor is, ha a `scopes` tartalmazza az `invoices:issue`-t. Tesztet csak akkor szabad futtatni, ha `mode = sandbox`.
 
 ## 6. Végpont-referencia
 
-Alap: `/api/private/v1`. Minden sikeres válasz `{"data": …}`. Minden hitelesített válasz tartalmaz `X-Request-Id` (ULID) és `Cache-Control: no-store` fejlécet. A számla-erőforrás: `id`, `status` (`draft`, `issued`, `uncertain`), `invoice_number`, `invoice_type`, `external_reference`, `currency`, `net_total`, `vat_total`, `gross_total` (egész másodlagos pénzegység), `issued_at`, `has_pdf`. Eladói pillanatkép, szolgáltató-azonosító és hitelesítő adat sosem része.
+Alap: `/api/private/v1`. Minden sikeres válasz `{"data": …}`. Minden hitelesített válasz tartalmaz `X-Request-Id` (ULID) és `Cache-Control` fejlécet (`no-store`, a keretrendszer `private` jelzőt is hozzátehet). A számla-erőforrás: `id`, `status` (`draft`, `issued`, `uncertain`), `invoice_number`, `invoice_type`, `external_reference`, `currency`, `net_total`, `vat_total`, `gross_total`, `issued_at`, `has_pdf`. Típusok: `id` egész szám; `status`: `draft`, `issued`, `uncertain`; `invoice_type`: `normal`, `modification`, `storno` (az API-n át létrehozott számla `normal`); `invoice_number`, `issued_at`, `external_reference`: szöveg vagy `null`; `has_pdf`: logikai. **Pénzegység:** az összegek egész számok a pénznem **legkisebb egységében**, az ISO 4217 tizedesjegyei szerint: HUF-nál (0 tizedes) forint, EUR-nál cent. A `unit_price` ezzel szemben a pénznem főegységében, tizedessel megadott szöveg. Eladói pillanatkép, szolgáltató-azonosító és hitelesítő adat sosem része.
 
 ### `GET /self`
 
-Lásd az 5. pontot. Példa: `{"data": {"key_id": "EXAMPLEKEY00", "client_key": "shop-1", "scopes": ["invoices:create", "invoices:read"], "expires_at": "2027-01-01T00:00:00+00:00", "currency": "HUF", "mode": "sandbox", "can_issue": false}}`.
+Lásd az 5. pontot. Példa: `{"data": {"key_id": "examplekey00", "client_key": "shop-1", "scopes": ["invoices:create", "invoices:read"], "expires_at": "2027-01-01T00:00:00+00:00", "currency": "HUF", "mode": "sandbox", "can_issue": false}}`.
 
 ### `POST /invoices` (`invoices:create`; `issue: true` esetén `invoices:issue` is)
 
@@ -84,19 +86,25 @@ Kötelező fejléc: `Idempotency-Key` (`^[A-Za-z0-9._:-]{16,128}$`). Törzs (JSO
 |---|---|---|
 | `external_reference` | igen | 1–80 karakter, `^[A-Za-z0-9._:-]+$`; a `client_key` névterében egyedi |
 | `currency` | igen | egyeznie kell a bérlő pénznemével (`GET /self`) |
-| `expected_totals` | javasolt | `{"net": 2000, "vat": 540, "gross": 2540}` egész másodlagos egységben; eltérésnél `422 totals_mismatch`, nem készül számla |
+| `expected_totals` | ajánlott (mindig küldd) | `{"net": 2000, "vat": 540, "gross": 2540}` egész számként, a pénznem legkisebb egységében (HUF: forint, EUR: cent; lásd a pénzegységet fent); eltérésnél `422 totals_mismatch`, nem készül számla |
 | `buyer_name`, `buyer_country_code` | igen | a kód kétbetűs (ISO 3166-1 alpha-2) |
-| `buyer_tax_number`, `buyer_postal_code`, `buyer_city`, `buyer_address_line`, `buyer_street`, `buyer_house_number` | nem | |
+| `buyer_tax_number`, `buyer_postal_code`, `buyer_city`, `buyer_address_line`, `buyer_street`, `buyer_house_number` | nem | mindegyik nem kötelező és egymástól független; a `buyer_address_line` a cím egy soros szövege, a `buyer_street` és a `buyer_house_number` a bontott változat (nincs kötelező párosítás) |
 | `fulfillment_date`, `due_date` | nem | `YYYY-MM-DD` |
 | `payment_method` | nem | `transfer`, `cash`, `card` |
 | `language_code` | nem | `hu`, `en` |
 | `note` | nem | legfeljebb 500 karakter |
-| `lines[]` | igen, 1–50 | `description`, `quantity` (legfeljebb 3 tizedes), `unit_price` (nettó, legfeljebb 2 tizedes), `vat_rate_bp` (0–10000), `unit`, `vat_rate_code` |
+| `lines[]` | igen, 1–50 | `description` (szöveg, legfeljebb 255), `quantity` (**szöveg**, legfeljebb 3 tizedes, pl. `"2"` vagy `"1.5"`; egész szám is elfogadott), `unit_price` (**szöveg**, nettó, a főegységben, legfeljebb 2 tizedes), `vat_rate_bp` (egész, 0–10000, a 2700 = 27%), `unit` (szabad szöveg, legfeljebb 32), `vat_rate_code` (kisbetűs azonosító, legfeljebb 32) |
 | `issue` | nem | `true`: a tervezet után azonnal kiállítás |
+
+**Kerekítés:** soronként történik, fél felfelé. Az `unit_price` a pénznem tizedesjegyeire kerekül (HUF-nál egész forintra: `"10.5"` → 11, `"1234.50"` → 1235), a sor nettója az így kerekített egységár × mennyiség, szintén a legkisebb egységre kerekítve; az ÁFA soronként számolódik a sor nettójából; a számla összegei a sorok összegei. Az `expected_totals` ezzel az eredménnyel vetődik össze. Számítási példa (HUF, 27%): sor 1: `quantity "3"`, `unit_price "1234.50"` → egységár 1235, nettó 3705, ÁFA 1000 (1000,35 kerekítve); sor 2: `quantity "1.5"`, `unit_price "999"` → nettó 1499 (1498,5 kerekítve), ÁFA 405 (404,73 kerekítve); összesen `{"net": 5204, "vat": 1405, "gross": 6609}`.
 
 Nincs a bemenetben (és 422-t ad): `invoice_date` (a számla dátumát a szerver adja, a bérlő időzónájában), `tenant_id`, felhasználó- és szolgáltatóazonosító, eladói adat. A 0%-os, mentes vagy fordított adózású soron a `vat_rate_code` kötelező (`422 vat_code_required`).
 
 Példa kérés: `{"external_reference": "order-1001", "currency": "HUF", "buyer_name": "Example Customer Kft.", "buyer_country_code": "HU", "buyer_postal_code": "1051", "buyer_city": "Budapest", "buyer_address_line": "Example utca 1.", "lines": [{"description": "Consulting", "quantity": "2", "unit_price": "1000", "vat_rate_bp": 2700}]}`.
+
+Példa válasz (`201`, új tervezet; az `expected_totals` `{"net": 2000, "vat": 540, "gross": 2540}` volt): `{"data": {"id": 1, "status": "draft", "invoice_number": null, "invoice_type": "normal", "external_reference": "order-1001", "currency": "HUF", "net_total": 2000, "vat_total": 540, "gross_total": 2540, "issued_at": null, "has_pdf": false}}`. Az azonos kulccsal és törzzsel küldött ismétlés `200`, azonos tartalommal, `Idempotent-Replayed: true` fejléccel.
+
+`issue: true` esetén a jogosultságot a szerver a törzs ellenőrzése előtt nézi (`invoices:issue` nélkül `403`). Sandbox módban ilyenkor a tervezet létrejön, a válasz `409 sandbox_mode`, a `details.invoice_id` a tervezetet adja.
 
 Státuszok: `201` új tervezet; `200` ismétlés vagy sikeres kiállítás; `202` a kiállítás bizonytalan (`uncertain`, lásd a 8. pontot); `400`, `403`, `409`, `413`, `422`, `429` a 7. pont szerint.
 
@@ -104,17 +112,19 @@ Státuszok: `201` új tervezet; `200` ismétlés vagy sikeres kiállítás; `202
 
 Csak a **ugyanazzal a `client_key`-jel létrehozott** számla látható; minden más `404 invoice_not_found`. A lekérdezés a bizonytalan állapot egyeztetésére és az ismétlések ellenőrzésére való.
 
+A `GET /invoices?external_reference=…` **egyetlen számla-objektumot** ad (`{"data": {…}}`, nem listát): találat esetén `200`, ha nincs ilyen hivatkozású (a saját `client_key` névterében létrehozott) számla, `404 invoice_not_found`; hiányzó vagy érvénytelen (`^[A-Za-z0-9._:-]{1,80}$` szerinti) `external_reference` esetén `422 validation_failed`. A lista-lekérdezés nincs.
+
 ### `GET /invoices/{id}/pdf` (`invoices:read`)
 
-A kiállított számla archivált PDF-je (`application/pdf`, `Content-Disposition: attachment`). Ha a számla tervezet vagy a PDF még nincs archiválva: `404 pdf_not_available`; később újra lehet próbálni. A PDF nem publikus URL, csak ezen a végponton át érhető el.
+A kiállított számla archivált PDF-je (`application/pdf`, `Content-Disposition: attachment`). Ha a számla tervezet vagy a PDF még nincs archiválva: `404 pdf_not_available`; később újra lehet próbálni. **Sandbox módban minden számla tervezet, ezért a PDF-végpont ott mindig `404 pdf_not_available`: ez a helyes, várt eredmény**, és bizonyítja, hogy a végpont elérhető és a jogosultság rendben van; a `200 application/pdf` válaszhoz kiállított (`live` módú) számla kell, amit teszt nem készíthet. A PDF nem publikus URL, csak ezen a végponton át érhető el.
 
 ### `POST /invoices/{id}/issue` (`invoices:issue`)
 
-Meglévő tervezet kiállítása; kötelező `Idempotency-Key`; törzs nem kell. `sandbox` módban `409 sandbox_mode`. A kapuk (szolgáltató, eladói profil, dátumkapu, napi korlát) zárása esetén `409 issuing_unavailable`, a tervezet megmarad.
+Meglévő tervezet kiállítása; kötelező `Idempotency-Key` (külön kulcs a kiállításhoz, nem a létrehozás kulcsa; ajánlott forma: `issue-` + az `external_reference`, a 16–128 karakteres mintán belül); törzs nem kell. `invoices:issue` nélkül `403 insufficient_scope`; `sandbox` módban (a jogosultsággal) `409 sandbox_mode`. A kapuk (szolgáltató, eladói profil, dátumkapu, napi korlát) zárása esetén `409 issuing_unavailable`, a tervezet megmarad.
 
 ## 7. Hibamodell és kódok
 
-Forma: `{"error": {"code": "snake_case", "message": "English text", "details": {…}, "request_id": "…"}}`. Az üzenet rövid és angol; a `details` csak mezőhibánál (mező → ok) és konfliktusnál (`invoice_id`) van. A jogosulatlan esetek keretrendszer-szintű 404-ét nem JSON hibatörzs követi.
+Forma: `{"error": {"code": "snake_case", "message": "English text", "details": {…}, "request_id": "…"}}`. Az üzenet rövid és angol; a `details` csak mezőhibánál (mező → ok) és a számlához kötött konfliktusnál van (`invoice_id`: pl. `external_reference_conflict`, `sandbox_mode`, `idempotency_conflict` ha a kulcs már számlához tartozott); a számla azonosítóját nem minden 409 hozza, ezért a `details` meglétére ne építs kötelezően. A jogosulatlan esetek keretrendszer-szintű 404-ét nem JSON hibatörzs követi.
 
 | Státusz | `code` | Mit jelent | Teendő |
 |---|---|---|---|
@@ -140,14 +150,16 @@ Forma: `{"error": {"code": "snake_case", "message": "English text", "details": {
 ## 8. Idempotencia használata
 
 - Minden `POST` kér `Idempotency-Key` fejlécet. Azonos kulcs + azonos törzs → az eredeti válasz, `Idempotent-Replayed: true` fejléccel, új számla nélkül. Azonos kulcs + eltérő törzs → `409 idempotency_conflict`.
-- Az `external_reference` üzleti kulcs is: ugyanaz a rendelés új kulccsal sem készít második számlát (azonos tartalommal `200` a meglévővel, eltérővel `409 external_reference_conflict`).
+- **Ütközések sorrendje:** a `POST /invoices` előbb az `Idempotency-Key`-t nézi (azonos kulcs, eltérő törzs → `idempotency_conflict`, akkor is, ha az `external_reference` ugyanaz), csak új kulcsnál az `external_reference`-t (`external_reference_conflict`). Az `issue` végpont ismétlése ugyanazzal a kulccsal ugyanazt az eredményt adja `Idempotent-Replayed: true` fejléccel (sandboxban is: `409 sandbox_mode`).
+- Az `external_reference` üzleti kulcs is: ugyanaz a rendelés új kulccsal sem készít második számlát (azonos tartalommal `200` a meglévő számlával és `Idempotent-Replayed: true` fejléccel, eltérővel `409 external_reference_conflict`).
 - Képzés: WooCommerce: `external_reference` = a bolt azonosítója + rendelés azonosítója (pl. `woo-shop1:1001`). Stripe: a **számla** azonosítója (`in_…`, nem az esemény `evt_…`) + a cél (`wpcg:stripe-invoice:in_…:subscription_invoice`). A kulcs ugyanebből képezhető.
 - **Bizonytalan állapot (`202`, `status: uncertain`): tilos új kulccsal vagy újra elküldeni.** A szolgáltatónál lehet már számla. Teendő: `GET /invoices?external_reference=…` időnként, amíg a státusz `issued` nem lesz, vagy emberi egyeztetés.
 - Az idempotencia-sorok a számla élettartamáig élnek.
+- Kulcsképzés: a létrehozás kulcsa lehet az `external_reference` származéka (pl. `create-` + hivatkozás), a kiállításé külön (`issue-` + hivatkozás); mindkettő feleljen meg a `^[A-Za-z0-9._:-]{16,128}$` mintának.
 
 ## 9. Újrapróbálás és időkorlátok
 
-- Ajánlott `timeout` 10–20 mp, `connectTimeout` legfeljebb 5 mp, átirányítás **nem követve**.
+- Ajánlott `timeout` 10–20 mp, `connectTimeout` legfeljebb 5 mp, átirányítás **nem követve**. Helyi fejlesztői környezetben a hidegindítás utáni első hívás több másodpercig is tarthat: tesztnél az első hívás időkorlátja legyen nagyobb (pl. 60 mp). A `GET` hívások (köztük a `GET /self`) hálózati hiba vagy időtúllépés után biztonságosan újrapróbálhatók.
 - Újrapróbálás csak hálózati hibára, `429`-re és `5xx`-re, **ugyanazzal a kulccsal és törzzsel**, exponenciális visszalépéssel (pl. 30 mp, 2 perc, 10 perc), a `Retry-After` tiszteletben tartásával. 4xx-re soha.
 - Laravel kliensnél a hívás sorfeladatból fusson (`$tries`, `backoff`), ne a fizetési webhook tranzakciójában.
 
@@ -158,6 +170,7 @@ Tokenenként percenként 60 hívás, `POST`-ra 20; kiállításra percenként 20
 ## 11. Tesztelés
 
 - **Éles számla kiállítása tesztből tilos.** Teszt csak `sandbox` módú hozzáféréssel fut; az indulásnál a `GET /self` `mode` mezőjét ellenőrizni kell, és ha nem `sandbox`, a teszt leáll.
+- **Elvárt sandbox-eredmények:** létrehozás `201`, ismétlés `200` + `Idempotent-Replayed: true`, állapot-lekérdezés `200` (`status: draft`), PDF `404 pdf_not_available`; kiállítási kísérlet `invoices:issue` jogosultságú tokennel `409 sandbox_mode`, anélkül `403 insufficient_scope` (lásd az 5. pont sorrendjét). Mindkét kiállítási eredmény elfogadott sandbox-eredmény.
 - A saját tesztek külső hívása `Http::fake()` mögött fut (`Http::preventStrayRequests()`), a tesztadatok kitalált (példa vevő, `example.test` cím, kitalált azonosítók).
 - A próbabérlő és a hozzá tartozó `sandbox` hozzáférés kérése a tulajdonostól. A próbabérlőn létrejött tervezeteket nem az ügynök törli: jelezni kell a tulajdonosnak.
 - Az API saját tesztjei (`modules/Invoicing/tests/PrivateApi`) a kapuk viselkedését bizonyítják; a szolgáltatói kiállítás tesztfiókos igazolása külön, naplózott lépés.
@@ -182,7 +195,7 @@ Tokenenként percenként 60 hívás, `POST`-ra 20; kiállításra percenként 20
 
 - `403 insufficient_scope`: új token a megfelelő jogosultsággal.
 - `409`: a 7. pont táblája szerint; `issuing_unavailable` esetén a tervezet megvan, a kiállítás emberi beavatkozás után az `issue` végponton ismételhető.
-- `422`: a `details` mezőnként mondja meg az okot.
+- `422`: a `details` mezőnként mondja meg az okot, pl. `{"error": {"code": "validation_failed", "message": "The request body is not valid.", "details": {"buyer_name": "required"}, "request_id": "…"}}`.
 - `202` / `uncertain`: a 8. pont szerint egyeztetni, nem újraküldeni.
 - `429`: a `Retry-After` után.
 
@@ -192,6 +205,7 @@ Az API verziója az útvonalban van (`v1`). Szabály: mezőt hozzáadni szabad, 
 
 | Dátum | Útmutató | Változás | Kit érint |
 |---|---|---|---|
+| 2026-12-09 | 1.2.0 | pontosítások az átvételi teszt (terv 18.5) két köre alapján: az ellenőrzések sorrendje (sandboxban `invoices:issue` nélkül `403`), a pénzegység (legkisebb egység, ISO 4217) és a kerekítés, a keresés válasza, mezőtípusok, teljes példa-válasz, a `can_issue` jelentése, az ütközések sorrendje, `Content-Type`, időkorlát, sandbox-elvárások a PDF-re és a kiállításra; **nincs viselkedésváltozás** | minden integráló |
 | 2026-12-07 | 1.1.0 | `GET /invoices/{id}/pdf`; `sandbox` és `live` mód (`mode` a `GET /self` válaszában, `409 sandbox_mode`); `ft:private-api:list` és `ft:private-api:revoke`; a teljes útmutató és a gépi blokk | minden integráló |
 | 2026-12-05 | 1.0.0 | első szelet: `GET /self`, `POST/GET /invoices`, `GET /invoices/{id}`, `POST /invoices/{id}/issue` | minden integráló |
 
