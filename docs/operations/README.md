@@ -11,6 +11,7 @@
 | [`tls.md`](tls.md) | DNS, TLS-lezárás az edge-en, tanúsítvány kiadása és megújítása (`ft-tls`), HSTS, visszaállás |
 | [`routine.md`](routine.md) | napi, heti és havi teendők, frissítés és visszalépés, riasztás esetén teendők, kapacitás |
 | [`error-reporting.md`](error-reporting.md) | az opcionális hibafigyelés (Sentry-protokoll, GlitchTip): bekapcsolás, adatvédelem, hibakeresés |
+| [`tenant-domains.md`](tenant-domains.md) | az ügyfél-domainek TLS-e: TXT-igazolás, HTTP-01, tanúsítvány-tár, megújítás, nginx-betöltés (`ft-tenant-tls`) |
 | [`vps-bootstrap-2026-12-08.md`](vps-bootstrap-2026-12-08.md) | az első valódi gépen (Ubuntu 26.04) lefuttatott előkészítés jegyzőkönyve, eltérések |
 | [`vps-acceptance.md`](vps-acceptance.md) | **VPS-átvételi lista**: mit kell a valódi gépen lefuttatni és milyen eredmény fogadható el |
 | [`coverage.md`](coverage.md) | a terv 7., 10. és 14. szakaszának lefedettségi táblája: terv-pont, PR, állapot, mi van még hátra a VPS-en |
@@ -47,7 +48,7 @@
 
 - **A projektfájlok (`compose.prod.yaml`, `ops/`) nem részei a kiadási image-nek.** Az `ft-deploy deploy` csak az image-eket cseréli. A kiadási jegyzet „Gazdagép-fájlok” szakasza és a `release-meta.json` `host_files` mezője jelzi, ha egy kiadás ilyen fájlt módosít; ilyenkor a gazdagépen `ft-bootstrap sync X.Y.Z` (előnézet, a változó fájlok listájával), majd `ft-bootstrap sync X.Y.Z --apply` (a címke kicsekkolása, az idempotens `install`, az ügynök újraindítása; telepítés futása vagy helyi módosítás esetén megtagadja). Az admin felületen (`/admin/updates`) a „Gazdagép-fájlok frissítése” gomb ugyanezt aláírt, jelszóval megerősített kérésként küldi az ügynöknek (`sync` művelet): az ügynök `ft-bootstrap sync X.Y.Z --apply --no-restart` parancsot futtat (a telepítés zárját, a tisztaság- és címke-ellenőrzést az `ft-bootstrap` adja; fut telepítés: `busy`, 4-es kód), az eredményt kiírja, majd **maga újraindul** (a systemd `Restart=always` indítja újra az új fájlokkal). A kérésben nincs titok: csak a művelet, a verzió és a kérő. A kézi parancs ugyanúgy működik. A `compose.prod.yaml` változása a következő telepítéssel (`ft-deploy deploy`) lép életbe. **Nincs kipróbálva** valódi gazdagépen (bats-tesztek, helyi git-távoli tárral).
 - **Hibafigyelés (Sentry-protokoll, GlitchTip)** opcionálisan bekapcsolható (`ERROR_REPORTING_DSN`, alapból KI), PII-szűréssel és mintavétellel: [`error-reporting.md`](error-reporting.md). Valódi szolgáltatóval **nincs kipróbálva**. A napló a Docker naplózóján át érhető el, a figyelő a kivételek számát figyeli ([`../monitoring.md`](../monitoring.md)).
-- **Egyedi bérlői domainek TLS-e** nincs megoldva: az `ft-tls` egyetlen gazdanévre (`FT_TLS_DOMAIN`) ad ki tanúsítványt.
+- **Egyedi bérlői domainek TLS-e**: az `ft-tls` egyetlen gazdanévre (`FT_TLS_DOMAIN`) ad tanúsítványt; az ügyfél-domainekre az `ft-tenant-tls` (TXT-igazolás, HTTP-01, tanúsítvány-tár, megújítás, nginx-betöltés) adja az alapot: [`tenant-domains.md`](tenant-domains.md). Az alkalmazás oldala (domain–bérlő összerendelés, admin felület) **nincs kész**, és valódi CA-val vagy DNS-sel **nincs kipróbálva**.
 - **Objektumzár vagy verziózás** a külső mentési helyen nincs kipróbálva ([`../backup.md`](../backup.md) 4. pont).
 - A passkey- és kulcsrotációs szabályok: [`../app-key-rotation.md`](../app-key-rotation.md).
 
