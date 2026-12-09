@@ -1,0 +1,1 @@
+- B6 QA-javítások: a webhook-job `failed()` csak `received` eseményt ír felül, atomi próbálkozás-számláló, `uniqueFor` a feladaton, a `received` állapotban ragadt események sweep-je (`ft:billing:payments:sweep`, 10 percenként), a szolgáltatói kapcsolat bérlő-elkülönítési tesztjei, a kapcsolat nélküli lemondott előfizetés újraaktiválásának dokumentált döntése.
