@@ -6,7 +6,7 @@ readonly EXIT_USAGE=2
 
 readonly TLS_KEYS=(
     FT_PROJECT_DIR FT_COMPOSE_PROJECT FT_COMPOSE_FILES FT_ENV_FILE FT_STATE_DIR
-    FT_TLS_DOMAIN FT_TLS_EMAIL FT_TLS_STAGING FT_TLS_FORCE FT_CERTBOT_IMAGE
+    FT_TLS_DOMAIN FT_TLS_EMAIL FT_TLS_MODE FT_TLS_STAGING FT_TLS_FORCE FT_CERTBOT_IMAGE
     FT_TLS_DIR FT_ACME_DIR FT_LETSENCRYPT_DIR FT_MONITOR_ENV_FILE FT_TLS_VERIFY_HOST FT_TLS_LOCK_WAIT
 )
 
@@ -15,7 +15,7 @@ usage() {
 usage: ft-tls <command>
 
 commands:
-  issue      request the certificate (HTTP-01, webroot served by the running edge) and install it
+  issue      request the certificate (HTTP-01: webroot served by the running edge, or standalone on port 80 with FT_TLS_MODE=standalone) and install it
   enable     switch the edge to the TLS configuration (HTTP to HTTPS redirect, HSTS), roll back on failure
   renew      renew when due, install the new certificate and reload the edge
   disable    switch the edge back to plain HTTP
@@ -59,6 +59,7 @@ load_config() {
     : "${FT_STATE_DIR:=/var/lib/fountaintrade}"
     : "${FT_TLS_DOMAIN:=}"
     : "${FT_TLS_EMAIL:=}"
+    : "${FT_TLS_MODE:=webroot}"
     : "${FT_TLS_STAGING:=0}"
     : "${FT_TLS_FORCE:=0}"
     : "${FT_CERTBOT_IMAGE:=}"
@@ -77,7 +78,8 @@ die() {
 
 require_settings() {
     [[ $FT_TLS_DOMAIN =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ && $FT_TLS_DOMAIN == *.* ]] || die "FT_TLS_DOMAIN must be a host name"
-    [[ $FT_TLS_EMAIL =~ ^[^@[:space:]]+@[^@[:space:]]+$ ]] || die "FT_TLS_EMAIL must be a contact address for the certificate authority"
+    [[ -z $FT_TLS_EMAIL || $FT_TLS_EMAIL =~ ^[^@[:space:]]+@[^@[:space:]]+$ ]] || die "FT_TLS_EMAIL must be empty or a contact address for the certificate authority"
+    [[ $FT_TLS_MODE == webroot || $FT_TLS_MODE == standalone ]] || die "FT_TLS_MODE must be webroot or standalone"
     [[ $FT_CERTBOT_IMAGE =~ ^[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || die "FT_CERTBOT_IMAGE must be a pinned image reference (name:tag)"
 }
 
@@ -107,6 +109,21 @@ certbot() {
         --volume "$FT_LETSENCRYPT_DIR:/etc/letsencrypt" \
         --volume "$FT_ACME_DIR:/var/www/acme" \
         "$FT_CERTBOT_IMAGE" "$@"
+}
+
+certbot_standalone() {
+    docker run --rm \
+        --publish 80:80 \
+        --volume "$FT_LETSENCRYPT_DIR:/etc/letsencrypt" \
+        "$FT_CERTBOT_IMAGE" "$@"
+}
+
+port_80_is_free() {
+    ! (exec 3<>/dev/tcp/127.0.0.1/80) 2>/dev/null
+}
+
+edge_is_running() {
+    [[ -n $(compose ps --quiet --status running edge 2>/dev/null) ]]
 }
 
 set_env_value() {
@@ -228,7 +245,7 @@ recreate_edge() {
 }
 
 cmd_issue() {
-    local -a extra=()
+    local -a extra=() contact=(--email "$FT_TLS_EMAIL")
 
     require_settings
     mkdir -p "$FT_ACME_DIR" "$FT_LETSENCRYPT_DIR"
@@ -242,10 +259,23 @@ cmd_issue() {
         extra+=(--force-renewal)
     fi
 
-    certbot certonly --webroot --webroot-path /var/www/acme \
-        --domain "$FT_TLS_DOMAIN" --email "$FT_TLS_EMAIL" \
-        --agree-tos --no-eff-email --non-interactive --keep-until-expiring \
-        "${extra[@]}" || die "certbot failed (DNS must point at this host and port 80 must reach the edge)"
+    if [[ -z $FT_TLS_EMAIL ]]; then
+        contact=(--register-unsafely-without-email)
+        printf 'note: no contact address, the certificate authority cannot send expiry notices\n'
+    fi
+
+    if [[ $FT_TLS_MODE == standalone ]]; then
+        port_80_is_free || die "port 80 is in use; stop the service on it or use FT_TLS_MODE=webroot with the running edge"
+        certbot_standalone certonly --standalone --preferred-challenges http \
+            --domain "$FT_TLS_DOMAIN" "${contact[@]}" \
+            --agree-tos --no-eff-email --non-interactive --keep-until-expiring \
+            "${extra[@]}" || die "certbot failed (DNS must point at this host and port 80 must be reachable)"
+    else
+        certbot certonly --webroot --webroot-path /var/www/acme \
+            --domain "$FT_TLS_DOMAIN" "${contact[@]}" \
+            --agree-tos --no-eff-email --non-interactive --keep-until-expiring \
+            "${extra[@]}" || die "certbot failed (DNS must point at this host and port 80 must reach the edge)"
+    fi
 
     install_certificate
     printf 'issued and installed the certificate for %s\n' "$FT_TLS_DOMAIN"
@@ -295,12 +325,19 @@ cmd_renew() {
     require_settings
     before=$(fingerprint "$FT_TLS_DIR/fullchain.pem")
 
-    certbot renew --webroot --webroot-path /var/www/acme --non-interactive || die "certbot renew failed"
+    if [[ $FT_TLS_MODE == standalone ]]; then
+        port_80_is_free || die "port 80 is in use; renewal in standalone mode needs it free (switch to FT_TLS_MODE=webroot once the edge runs)"
+        certbot_standalone renew --standalone --preferred-challenges http --non-interactive || die "certbot renew failed"
+    else
+        certbot renew --webroot --webroot-path /var/www/acme --non-interactive || die "certbot renew failed"
+    fi
     install_certificate
 
     after=$(fingerprint "$FT_TLS_DIR/fullchain.pem")
 
-    if [[ $before != "$after" ]]; then
+    if [[ $before != "$after" && $FT_TLS_MODE == standalone ]] && ! edge_is_running; then
+        printf 'renewed the certificate; the edge is not running, nothing to reload\n'
+    elif [[ $before != "$after" ]]; then
         reload_edge || die "the certificate was renewed but the edge reload failed"
         printf 'renewed the certificate and reloaded the edge\n'
     else
