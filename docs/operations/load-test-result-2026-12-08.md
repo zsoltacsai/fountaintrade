@@ -12,7 +12,7 @@ A sablon: [`../load-test-result-template.md`](../load-test-result-template.md); 
 | Futtatta | Claude (ügynök) a `vps-500.sh vps-local --keep` generálással, majd kézzel indított `run.sh measure` futásokkal |
 | Kód | az első mérés (1–2. futás): `fix/loadtest-generator-register-update` ág (`6c7645c6`); a harmadik futás: `perf/heavy-request-limit` ág (a PR-ban); a kódot a VPS-re másolatként vittük, a futó image a másolatból épült |
 | Szint | `loadtest/tiers/vps-local.env`: `cpuset` 0–7 minden konténernek (a k6 is ugyanazokon a magokon, mint a mért konténerek), app 4 488 MiB és 48 statikus php-fpm worker, web 256 MiB, MariaDB 10 218 MiB és 6 743 MiB buffer pool, `innodb_flush_log_at_trx_commit=1` |
-| Futások | **1. futás** (a k6 nem tudta menteni az eredményt, elvetve); **2. futás** (`measure2`): warmup, baseline, peak, stress, feeds, sync, combined, fairness a javítás előtti kóddal; **3. futás** (`measure3`): fairness, feeds, combined, peak az új kóddal |
+| Futások | **1. futás** (a k6 nem tudta menteni az eredményt, elvetve); **2. futás** (`measure2`): warmup, baseline, peak, stress, feeds, sync, combined, fairness a javítás előtti kóddal; **3. futás** (`measure3`): fairness, feeds, combined, peak az új kóddal; **4. futás** (`measure4`, 2026-12-09, a `main` `4d7f502` kódjával, a CI-futtató leállítva): warmup, stress, fairness |
 | Generálás | 1 503 s (25 perc), 8 worker |
 
 ## 2. A gép
@@ -38,7 +38,7 @@ A korlátok érvényesültek (`limits.txt`): `cpuset` 0–7 és a memória-korl�
 | Táblasorok és méret | `lt_sales` 29,13 M, `lt_products` 2,05 M, `lt_stock` 2,05 M sor; összesen 28,8 GiB (adat 17,5 GiB, index 10,7 GiB); `du -sh /var/lib/mysql`: 30 GB |
 | Gate | a napi költség 100 nap után legfeljebb 1,5× az első tízé: PASS (a CPU a generálás alatt ~88%) |
 
-## 4. Ítélet (`verdict.txt`, a 2. és 3. futás eredményeiből összeállítva)
+## 4. Ítélet (`verdict.txt`, a 2., 3. és 4. futás eredményeiből összeállítva)
 
 ```
 PASS  baseline     all: p95 20.3 ms (limit 500), failed 0 (limit 0.01), 3062 requests
@@ -48,12 +48,12 @@ PASS  sync         sync: p95 63.4 ms (limit 5000), failed 0 (limit 0.01), 6001 r
 PASS  combined     pos: p95 19.1 ms (limit 500), failed 0 (limit 0.01), 42001 requests
 PASS  combined     feed: p95 496.5 ms (limit 30000), failed 0 (limit 0.01), 150 requests
 PASS  combined     sync: p95 61.6 ms (limit 5000), failed 0 (limit 0.01), 6001 requests
-PASS  fairness     pos during noisy neighbour: p95 19.5 ms (limit 500), failed 0 (limit 0.01), 10801 requests
-PASS  fairness     victim p95 during/before = 1.0065 (limit 1.5)
+PASS  fairness     pos during noisy neighbour: p95 18.4 ms (limit 500), failed 0 (limit 0.01), 10801 requests
+PASS  fairness     victim p95 during/before = 0.9345 (limit 1.5)
 verdict: PASS
 ```
 
-A `warmup`, `baseline`, `stress` és `sync` eredménye a 2. futásból (a javítás előtti kód), a `peak`, `feeds`, `combined`, `fairness` a 3. futásból (az új kód) való; a két futás ugyanazon az adaton és ugyanazon a gépen ment.
+A `baseline` és a `sync` eredménye a 2. futásból (a javítás előtti kód), a `peak`, `feeds`, `combined` a 3. futásból, a `warmup`, `stress` és `fairness` a 4. futásból (a beolvadt kód) való; a futások ugyanazon az adaton és ugyanazon a gépen mentek. A fenti `verdict.txt` a 4. futás után is `PASS`.
 
 | Forgatókönyv | Mérőszám | Mért érték | Küszöb | Ítélet |
 |---|---|---|---|---|
@@ -62,10 +62,10 @@ A `warmup`, `baseline`, `stress` és `sync` eredménye a 2. futásból (a javít
 | feeds (30/perc) | feed p95 / hiba | 585,9 ms / 0% | 30 s / 1% | megfelel |
 | sync (20/s) | szinkron p95 / hiba | 63,4 ms / 0% | 5 s / 1% | megfelel |
 | combined | POS / feed / szinkron p95 | 19,1 / 496,5 / 61,6 ms | a fentiek | megfelel |
-| fairness | kis bérlők p95 zaj alatt / előtte | 19,5 / 19,4 ms = **1,01×** (korlát nélkül: 2,64× és 2,97×) | ≤ 1,5 | megfelel |
-| stress | törési pont | **280/s-ig** p95 ≤ 25 ms; **350/s-nál** p95 881 ms, innen a p95 800–880 ms (a bejövő kérések 280-as egyidejűség-korlátján várakoznak); átbocsátás 301,5/s; 47 202 elmaradt iteráció; hiba ≤ 0,06% lépcsőnként (a `monthly` kérések 1,49%-a hibás a stresszben) | tájékoztató | a töréspont a csúcs (280/s) 1,25-szöröse |
+| fairness | kis bérlők p95 zaj alatt / előtte | 3. futás: 19,5 / 19,4 ms = 1,01×; **4. futás: 18,4 / 19,6 ms = 0,93×** (korlát nélkül: 2,64× és 2,97×) | ≤ 1,5 | megfelel |
+| stress | törési pont | **4. futás (új kód):** a p95 a **420/s-es lépcsőig 59 ms alatt marad** (70/s: 18; 140/s: 19; 210/s: 21; 280/s: 25; 350/s: 38; 420/s: 59 ms), **560/s-nél** 666 ms (telítés, innen 666–700 ms); átbocsátás 327,9/s; 33 126 elmaradt iteráció; hiba 0,00% minden lépcsőn; a `monthly` p95 989 ms. **2. futás (régi kód):** a telítés már 350/s-nál (p95 881 ms), átbocsátás 301,5/s, 47 202 elmaradt iteráció, a `monthly` kérések 1,49%-a hibás, p95 3 090 ms | tájékoztató | a töréspont a csúcs (280/s) 1,5–2-szerese (420–560/s között), korábban 1,25-szöröse (350/s) |
 
-A feltevések szerinti csúcsot (280 kérés/s) a gép a POS-műveleteken a küszöb alatt tartja (p95 26 ms az 500 ms ellen), de a 350/s-os lépcsőtől telítődik: a tartalék a csúcshoz képest legfeljebb ~25%.
+A feltevések szerinti csúcsot (280 kérés/s) a gép a POS-műveleteken a küszöb alatt tartja (p95 26 ms az 500 ms ellen); az átírt `monthly` lekérdezéssel a telítés 420 és 560 kérés/s között jön (előtte 350/s-nál), a tartalék a csúcshoz képest kb. 50–100%.
 
 ## 5. Kiegészítő feltételek
 
@@ -79,11 +79,11 @@ A feltevések szerinti csúcsot (280 kérés/s) a gép a POS-műveleteken a küs
 | `Max_used_connections` | 14 a csúcson, 7 a fairness alatt | igen |
 | CPU átlag / max (csúcs, új kód) | app 344% / 510%, MariaDB 88% / 222%, web 15% / 18%, k6 32% / 56%; összesen 447% / 660% a 800%-ból | |
 | CPU átlag / max (csúcs, régi kód) | app 335% / 542%, MariaDB 152% / 386%; összesen 502% / 741% | |
-| Memória maximum | app 190 MiB, MariaDB 3 670 MiB (csúcs, új kód); stresszben MariaDB 4 408 MiB, app 169 MiB | igen |
+| Memória maximum | app 190 MiB, MariaDB 3 670 MiB (csúcs, új kód); stresszben (4. futás) MariaDB 2 890 MiB, app 178 MiB; a 4. futás stressz-CPU-ja: app 371% átlag / 606% max, MariaDB 102% / 267%, web 15%, k6 29% | igen |
 
 ## 6. Megfigyelések
 
-**Szűk keresztmetszet.** A kérések nagy része php-fpm CPU (app 335–360% átlag csúcson és stresszben); a MariaDB 90–160%. A gép a 350/s felett telítődik: az 5. stressz-lépcsőtől a p95 ~800–880 ms, a p50 540 ms, és a k6 az elmaradt iterációkat eldobja. A k6 ugyanazokon a magokon fut, mint a mért konténerek (a VPS-en nincs külön mag), átlag ~30%, csúcson ~60% CPU-t visz el; egy külön gépről mért érték valamivel jobb lehet.
+**Szűk keresztmetszet.** A kérések nagy része php-fpm CPU (app 335–360% átlag csúcson és stresszben); a MariaDB 90–160%. A gép (az átírt `monthly` lekérdezéssel) a 420/s felett telítődik: a 7. stressz-lépcsőtől (560/s) a p95 ~670–700 ms, a p50 ~510–560 ms, és a k6 az elmaradt iterációkat eldobja (a régi kóddal már a 350/s-os lépcsőtől, p95 ~800–880 ms). A k6 ugyanazokon a magokon fut, mint a mért konténerek (a VPS-en nincs külön mag), átlag ~30%, csúcson ~60% CPU-t visz el; egy külön gépről mért érték valamivel jobb lehet.
 
 **`monthly` havi riport (a leglassabb művelet).** A top-termékek lekérdezés (eladás × tétel × termék join) a nagy bérlőnél (58 380 eladás és ~175 000 tétel a hónapban) 1,35 s volt terheletlenül, a közepesnél 75 ms. A terv indexalapú volt (`lt_sales_tenant_id_created_at_index`, `lt_sale_items_tenant_id_sale_id_index`, a termék elsődleges kulcsra), a költség tehát a tételek számával arányos: minden tételre külön termék-keresés ment. Átírtuk: előbb termékazonosító szerint összesít (a termékhez nem kötve), a 10 legjobbra köti csak a terméknevet: a nagy bérlőnél 1,35 s → ~0,5 s, a közepesnél 75 → 47 ms (azonos eredmény, teszt őrzi). A csúcson a `monthly` p95 2 400 ms → **762 ms**, p99 7 821 → 977 ms, max 9 403 → 1 426 ms. A maradék ~0,5 s a nagy bérlők 175 000 tételének beolvasása: ezen csak előaggregálás segít (napi összesítő tábla bérlő × nap × termék), ami a valódi Reports modul tervezési kérdése.
 
@@ -102,12 +102,13 @@ A feltevések szerinti csúcsot (280 kérés/s) a gép a POS-műveleteken a küs
 | A küszöbök megerősítve vagy módosítva | megerősítve (POS p95 500 ms, hiba 1%, feed 30 s, szinkron 5 s, fairness ≤ 1,5×); a fairness-küszöböt a `heavy` limit nélkül nem teljesítette, vele igen |
 | Worker-szám és sor-beállítások | `FPM_CHILDREN` 48 (statikus) 8 vCPU-n; a sorfeladatok (`QUEUE_WORKERS`) nem mértek; a `heavy` limit alapja 1/bérlő, 6/gép, csak a feed-útvonalon van bekötve |
 | A hosting-csomag elegendő az első 500 bérlőre | a közelítő sémán a feltevés szerinti csúcsot (280/s) 25% tartalékkal bírja egy 8 vCPU / 16 GiB-os VPS; **a valódi modulokkal (jogosultság, munkamenet, audit napló, Eloquent, valódi Reports) ez nem igazolt**: a pilot előtt a terhelést a végleges moduloktól újra kell mérni |
-| Szükséges hangolás vagy új mérés | (1) a valódi `Reports` modul havi riportja adatbázis-szintű összesítéssel, nagy bérlőn mérve; (2) a nehéz útvonalak (feed, export, riport) a `heavy` middleware mögé, ahogy elkészülnek; (3) a `stress` és a `warmup`/`baseline`/`sync` újrafuttatása az új kóddal (most nem futott újra); (4) nem figyelmeztetett kliens (a `Retry-After`-t figyelmen kívül hagyó, folyamatosan próbálkozó kliens) a `429`-es útvonal költségével: nem mértük, élesben él-szintű `limit_req` kell |
+| Szükséges hangolás vagy új mérés | (1) a valódi `Reports` modul havi riportja adatbázis-szintű összesítéssel, nagy bérlőn mérve; (2) a nehéz útvonalak (feed, export, riport) a `heavy` middleware mögé, ahogy elkészülnek; (3) a `baseline` és a `sync` újrafuttatása az új kóddal (a `warmup`, `stress`, `fairness` újrafutott); (4) nem figyelmeztetett kliens (a `Retry-After`-t figyelmen kívül hagyó, folyamatosan próbálkozó kliens) a `429`-es útvonal költségével: nem mértük, élesben él-szintű `limit_req` kell |
 | Átvétel | Tulajdonos, dátum: _nyitott_ |
 
 ## 8. Ami nincs kipróbálva
 
-- A `warmup`, a `baseline`, a `stress` és a `sync` az új kóddal nem futott újra; a `stress` töréspontja a lassú `monthly` lekérdezéssel készült, az átírás után kissé magasabb lehet.
+- A `baseline` és a `sync` az új kóddal nem futott újra (a 2. futásból valók); a `stress` 560/s feletti viselkedése (dropped iterations) a k6 280 egyidejű kérésre korlátozott beállítása szerinti telítést mutatja, nem a gép valódi felső határát.
+- A mérési stack a 4. futás után törölve (`run.sh down`), a nyers eredmények a VPS-en: `/opt/fountaintrade-loadtest/results-vps-local-run4-2026-12-09.tgz`.
 - Minden forgatókönyv egyszer futott (a `peak` kétszer a két kóddal); szórás nem mérhető.
 - A `heavy` limit a `file` gyorsítótár-tárolón ment egyetlen app konténeren; a Redis-es (élesben használt) és a több szerveres működés nincs kipróbálva. A middleware tesztje az `array` tárolón fut.
 - A Retry-After-t figyelmen kívül hagyó kliens (lásd fent) és a hálózati késleltetés (a k6 ugyanazon a gépen fut) nincs mérve.
