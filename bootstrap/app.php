@@ -1,5 +1,6 @@
 <?php
 
+use App\ErrorReporting\ErrorReporter;
 use App\Exceptions\ConcealInternalErrors;
 use App\Exceptions\ExceptionReportContext;
 use App\Exceptions\RenderClientErrors;
@@ -72,6 +73,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->report(function (Throwable $exception): void {
             app(ExceptionCounter::class)->record($exception);
+            app(ErrorReporter::class)->capture($exception);
         });
 
         $exceptions->context(fn (Throwable $exception): array => app(ExceptionReportContext::class)($exception));

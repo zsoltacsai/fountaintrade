@@ -14,6 +14,7 @@ use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Testing\PendingCommand;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -125,7 +126,7 @@ final class ReceiptEmailTest extends TestCase
         Mail::assertQueued(ReceiptMail::class, fn (ReceiptMail $mail): bool => $mail->hasTo('buyer@example.com'));
     }
 
-    public function test_an_offline_sale_does_not_mail_while_the_flag_is_off_or_the_address_is_invalid(): void
+    public function test_an_offline_sale_does_not_mail_while_the_flag_is_off(): void
     {
         $this->enableFeature('pos.offline');
         [, $token] = $this->pairedDevice($this->tenantId, $this->locationId);
@@ -134,9 +135,56 @@ final class ReceiptEmailTest extends TestCase
         Mail::assertNothingQueued();
 
         $this->enableFeature('pos.receipt-email');
-        $this->apiPost('pos.api.sales.store', $token, $this->offlineSale(2, ['receipt_email' => 'not-an-address']))->assertStatus(422);
         $this->apiPost('pos.api.sales.store', $token, $this->offlineSale(2))->assertCreated();
         Mail::assertNothingQueued();
+    }
+
+    public function test_an_unusable_offline_address_is_ignored_and_the_sale_is_still_recorded(): void
+    {
+        $this->enableFeature('pos.offline');
+        $this->enableFeature('pos.receipt-email');
+        [, $token] = $this->pairedDevice($this->tenantId, $this->locationId);
+
+        $unusable = ['not-an-address', 'a@b', 'buyer@example.com'."\r\n".'Bcc: x@example.com', str_repeat('a', 200).'@example.com', ['buyer@example.com'], 12];
+
+        foreach ($unusable as $index => $address) {
+            $payload = $this->offlineSale($index + 1, ['receipt_email' => $address]);
+
+            $this->apiPost('pos.api.sales.store', $token, $payload)->assertCreated();
+            $this->assertDatabaseHas('pos_sales', ['client_uuid' => $payload['client_uuid']]);
+        }
+
+        Mail::assertNothingQueued();
+    }
+
+    public function test_an_offline_receipt_uses_the_tenant_language_and_is_queued_after_commit(): void
+    {
+        $this->enableFeature('pos.offline');
+        $this->enableFeature('pos.receipt-email');
+        DB::table('tenants')->where('id', $this->tenantId)->update(['settings' => json_encode(['locale' => 'hu'])]);
+        [, $token] = $this->pairedDevice($this->tenantId, $this->locationId);
+
+        $this->apiPost('pos.api.sales.store', $token, $this->offlineSale(1, ['receipt_email' => 'buyer@example.com']))->assertCreated();
+
+        Mail::assertQueued(ReceiptMail::class, fn (ReceiptMail $mail): bool => $mail->locale === 'hu' && $mail->afterCommit === true);
+    }
+
+    public function test_the_subject_is_one_line_whatever_the_merchant_name_contains(): void
+    {
+        $mail = new ReceiptMail(
+            merchantName: 'Shop'."\r\n".'Bcc: attacker@example.com',
+            receiptNumber: 'FT-D01-000001',
+            completedAt: '2026-12-09 10:00',
+            lines: [],
+            totals: ['net' => '0', 'vat' => '0', 'payable' => '0', 'rounding' => null],
+            receiptUrl: 'https://example.test/receipt/x',
+        );
+
+        $subject = $mail->envelope()->subject;
+
+        $this->assertNotNull($subject);
+        $this->assertDoesNotMatchRegularExpression('/[\r\n]/', $subject);
+        $this->assertStringContainsString('Shop Bcc: attacker@example.com', $subject);
     }
 
     public function test_a_conflicting_offline_sale_mails_only_after_acceptance_and_the_address_is_scrubbed(): void
@@ -154,9 +202,17 @@ final class ReceiptEmailTest extends TestCase
         Mail::assertNothingQueued();
         $this->assertStringContainsString('buyer@example.com', (string) DB::table('pos_offline_conflicts')->where('id', $conflictId)->value('payload'));
 
+        $this->actingAs($manager)->get(route('pos.conflicts.index'))
+            ->assertOk()
+            ->assertDontSee('buyer@example.com', false)
+            ->assertDontSee('receipt_email', false);
+
         $this->actingAs($manager)->postJson(route('pos.conflicts.accept', ['conflict' => $conflictId]))->assertOk();
 
         Mail::assertQueued(ReceiptMail::class, 1);
+        $audit = DB::table('core_audit_logs')->where('action', 'pos.receipt.emailed')->first();
+        $this->assertNotNull($audit);
+        $this->assertSame($manager->id, (int) $audit->actor_id);
         $this->assertStringNotContainsString('buyer@example.com', (string) DB::table('pos_offline_conflicts')->where('id', $conflictId)->value('payload'));
         $this->assertSame('accepted', OfflineConflict::query()->findOrFail($conflictId)->status->value);
     }
@@ -179,6 +235,55 @@ final class ReceiptEmailTest extends TestCase
         $this->assertStringNotContainsString('buyer@example.com', (string) DB::table('pos_offline_conflicts')->where('id', $conflictId)->value('payload'));
     }
 
+    public function test_revoking_a_device_scrubs_the_address_from_its_pending_conflicts(): void
+    {
+        $this->enableFeature('pos.offline');
+        $this->enableFeature('pos.receipt-email');
+        [$device, $token] = $this->pairedDevice($this->tenantId, $this->locationId);
+        [, $otherToken] = $this->pairedDevice($this->tenantId, $this->locationId, 'Other');
+        $manager = $this->addTenantMember($this->tenantId, SystemRole::Manager);
+
+        $mine = (int) $this->apiPost('pos.api.sales.store', $token, $this->offlineSale(1, [
+            'receipt_email' => 'buyer@example.com',
+            'device_completed_at' => now()->addHour()->toIso8601String(),
+        ]))->assertAccepted()->json('conflict.id');
+        $theirs = (int) $this->apiPost('pos.api.sales.store', $otherToken, $this->offlineSale(1, [
+            'receipt_email' => 'other@example.com',
+            'device_completed_at' => now()->addHour()->toIso8601String(),
+        ], 2))->assertAccepted()->json('conflict.id');
+
+        $this->actingAs($manager)->delete(route('pos.devices.revoke', ['device' => $device->id]))->assertRedirect();
+
+        $this->assertStringNotContainsString('buyer@example.com', (string) DB::table('pos_offline_conflicts')->where('id', $mine)->value('payload'));
+        $this->assertStringContainsString('other@example.com', (string) DB::table('pos_offline_conflicts')->where('id', $theirs)->value('payload'));
+    }
+
+    public function test_the_scheduled_scrub_removes_the_address_from_old_conflicts_only(): void
+    {
+        $this->enableFeature('pos.offline');
+        $this->enableFeature('pos.receipt-email');
+        [, $token] = $this->pairedDevice($this->tenantId, $this->locationId);
+
+        $old = (int) $this->apiPost('pos.api.sales.store', $token, $this->offlineSale(1, [
+            'receipt_email' => 'old@example.com',
+            'device_completed_at' => now()->addHour()->toIso8601String(),
+        ]))->assertAccepted()->json('conflict.id');
+        $fresh = (int) $this->apiPost('pos.api.sales.store', $token, $this->offlineSale(2, [
+            'receipt_email' => 'fresh@example.com',
+            'device_completed_at' => now()->addHour()->toIso8601String(),
+        ]))->assertAccepted()->json('conflict.id');
+        DB::table('pos_offline_conflicts')->where('id', $old)->update(['created_at' => now()->subDays(15)]);
+
+        $this->command('ft:pos:scrub-conflict-emails', ['--dry-run' => true])->expectsOutputToContain('Would scrub 1')->assertSuccessful();
+        $this->assertStringContainsString('old@example.com', (string) DB::table('pos_offline_conflicts')->where('id', $old)->value('payload'));
+
+        $this->command('ft:pos:scrub-conflict-emails')->expectsOutputToContain('Scrubbed 1')->assertSuccessful();
+
+        $this->assertStringNotContainsString('old@example.com', (string) DB::table('pos_offline_conflicts')->where('id', $old)->value('payload'));
+        $this->assertStringContainsString('fresh@example.com', (string) DB::table('pos_offline_conflicts')->where('id', $fresh)->value('payload'));
+        $this->assertSame('pending', OfflineConflict::query()->findOrFail($old)->status->value);
+    }
+
     public function test_the_catalog_tells_the_terminal_whether_the_receipt_email_is_enabled(): void
     {
         $this->enableFeature('pos.offline');
@@ -194,6 +299,17 @@ final class ReceiptEmailTest extends TestCase
     {
         $this->assertSame('b***@example.com', ReceiptEmailer::mask('buyer@example.com'));
         $this->assertSame('***', ReceiptEmailer::mask('nonsense'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $parameters
+     */
+    private function command(string $command, array $parameters = []): PendingCommand
+    {
+        $pending = $this->artisan($command, $parameters);
+        $this->assertInstanceOf(PendingCommand::class, $pending);
+
+        return $pending;
     }
 
     private function createSale(): int

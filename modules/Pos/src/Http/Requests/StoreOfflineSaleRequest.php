@@ -19,7 +19,23 @@ final class StoreOfflineSaleRequest extends FormRequest
             'lines' => SaleLinePayload::normalize($this->input('lines')),
             'cash_received' => is_string($this->input('cash_received')) ? trim((string) $this->input('cash_received')) : $this->input('cash_received'),
             'note' => is_string($this->input('note')) && trim((string) $this->input('note')) !== '' ? trim((string) $this->input('note')) : null,
+            'receipt_email' => $this->usableReceiptEmail($this->input('receipt_email')),
         ]);
+    }
+
+    private function usableReceiptEmail(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $address = trim($value);
+
+        if ($address === '' || mb_strlen($address) > 190 || filter_var($address, FILTER_VALIDATE_EMAIL) === false) {
+            return null;
+        }
+
+        return $address;
     }
 
     /**

@@ -140,7 +140,7 @@ final readonly class ConflictController
     private function serialize(OfflineConflict $conflict): array
     {
         $payload = $conflict->payload;
-        unset($payload['receipt_token']);
+        unset($payload['receipt_token'], $payload['receipt_email']);
 
         return [
             'id' => $conflict->id,
