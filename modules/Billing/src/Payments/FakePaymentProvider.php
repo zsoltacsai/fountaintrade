@@ -82,7 +82,7 @@ final class FakePaymentProvider implements PaymentProvider
     {
         $intent = $this->checkouts[$sessionRef];
 
-        return $this->createSubscription($intent->clientReference, $intent->planSlug);
+        return $this->createSubscription($intent->clientReference, $intent->planSlug, null, false, $intent->amountMinor, $intent->currency);
     }
 
     public function verifyWebhook(string $rawBody, array $headers): ProviderEvent
@@ -123,7 +123,7 @@ final class FakePaymentProvider implements PaymentProvider
         return $this->subscriptions[$ref] ?? null;
     }
 
-    public function createSubscription(string $clientReference, string $planSlug, ?CarbonImmutable $currentPeriodEnd = null, bool $livemode = false): ProviderSubscriptionState
+    public function createSubscription(string $clientReference, string $planSlug, ?CarbonImmutable $currentPeriodEnd = null, bool $livemode = false, ?int $amountMinor = null, ?string $currency = null): ProviderSubscriptionState
     {
         $ref = 'sub_fake_'.str_pad((string) ++$this->sequence, 6, '0', STR_PAD_LEFT);
 
@@ -134,6 +134,8 @@ final class FakePaymentProvider implements PaymentProvider
             $planSlug,
             $livemode,
             $currentPeriodEnd ?? CarbonImmutable::now()->addMonth(),
+            $amountMinor,
+            $currency,
         );
     }
 
@@ -148,6 +150,8 @@ final class FakePaymentProvider implements PaymentProvider
             $current->planSlug,
             $current->livemode,
             $current->currentPeriodEnd,
+            $current->amountMinor,
+            $current->currency,
         );
     }
 

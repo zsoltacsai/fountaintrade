@@ -78,6 +78,7 @@ final readonly class ProviderReconciler
             ProviderSubscriptionStatus::Active => $local === SubscriptionStatus::Active,
             ProviderSubscriptionStatus::PastDue => in_array($local, [SubscriptionStatus::PastDue, SubscriptionStatus::Suspended], true),
             ProviderSubscriptionStatus::Canceled => $local === SubscriptionStatus::Canceled,
+            ProviderSubscriptionStatus::Paused => true,
         };
 
         return $consistent ? null : 'provider_'.$state->status->value.'_local_'.$local->value;

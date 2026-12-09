@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Billing\Providers;
 
+use FountainTrade\Billing\Console\CheckBillingConfiguration;
 use FountainTrade\Billing\Console\RunLifecycle;
 use FountainTrade\Billing\Console\RunPayments;
 use FountainTrade\Billing\Console\SeedPriceList;
@@ -111,7 +112,7 @@ final class BillingServiceProvider extends ServiceProvider
         ]);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SeedPriceList::class, RunLifecycle::class, RunPayments::class, SweepWebhooks::class]);
+            $this->commands([SeedPriceList::class, RunLifecycle::class, RunPayments::class, SweepWebhooks::class, CheckBillingConfiguration::class]);
         }
     }
 
