@@ -20,6 +20,7 @@ Az Ön személyes adatait kezeli: **{{controller.legal_name}}** (a továbbiakban
 | Név, számlázási cím, adószám (ha megadja) | Számla kiállítása, a vásárlás igazolása | Jogi kötelezettség (számviteli és adószabályok) | {{retention.years}} év a számviteli szabályok szerint {{retention.verification}} |
 | E-mail-cím, telefonszám | A vásárlással kapcsolatos kapcsolattartás, garanciális ügyintézés | Szerződés teljesítése | A kapcsolat végéig, de legfeljebb a jogigények elévüléséig |
 | Vásárlási előzmények | Visszaváltás, reklamáció, garancia | Szerződés teljesítése, jogos érdek | A számlával együtt, a számviteli megőrzési ideig |
+| E-mail-cím (elektronikus nyugta, ha kéri) | A nyugta elküldése e-mailben | Hozzájárulás | Az eladáshoz nem tároljuk; a küldés előtt legfeljebb {{retention.receipt_email_days}} napig őrizhetjük, ha a pénztár offline volt |
 | E-mail-cím, név (hírlevél) | Hírlevél és ajánlatok küldése | Hozzájárulás | A hozzájárulás visszavonásáig |
 
 Az adatok megadása a számla kiállításához szükséges mértékben kötelező; ezen túl önkéntes. Ha nem adja meg, a vásárlás megtörténhet, de számlát nem tudunk kiállítani az Ön nevére.

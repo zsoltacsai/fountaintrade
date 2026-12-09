@@ -20,6 +20,7 @@ Your personal data is processed by **{{controller.legal_name}}** (the "**Control
 | Name, billing address, tax number (if you give it) | Issuing the invoice, proving the purchase | Legal obligation (accounting and tax rules) | {{retention.years}} years under the accounting rules {{retention.verification}} |
 | E-mail address, telephone number | Contact about your purchase, warranty handling | Performance of a contract | Until the relationship ends, and no longer than the limitation period for legal claims |
 | Purchase history | Returns, complaints, warranty | Performance of a contract, legitimate interest | Together with the invoice, for the accounting retention period |
+| E-mail address (e-mailed receipt, if you ask for it) | Sending the receipt by e-mail | Consent | Not stored with the sale; we may keep it for at most {{retention.receipt_email_days}} days before sending if the till was offline |
 | E-mail address, name (newsletter) | Sending newsletters and offers | Consent | Until you withdraw your consent |
 
 Providing data is mandatory only to the extent needed to issue an invoice; beyond that it is voluntary. If you do not provide it, the purchase can still go ahead, but we cannot issue an invoice in your name.

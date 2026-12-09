@@ -31,7 +31,7 @@
 **Érintetti jogok és sütik**
 11. Határidők: EU / UK 30 + 60 nap, USA 45 + 45 nap (a rendszer ezekkel számol és emlékeztet). Helyesek-e, és mi legyen az azonosítás és az elutasítás (nyilvánvalóan megalapozatlan, túlzó, jogi megőrzés) szabálya?
 12. Sütik: minden jogrendszerben szigorú opt-in a nyilvános oldalon, USA-bérlőnél opt-out és a Global Privacy Control tiszteletben tartása. Helyes-e, és „feltétlenül szükséges” az, amit annak sorolunk?
-13. A regisztrációkor a NAV-ból lekérdezett cégadatról és a platform saját adatkezeléséről (munkatársak, kapcsolattartók) elég-e az adatkezelési tájékoztató?
+13. A regisztrációkor a NAV-ból lekérdezett cégadatról és a platform saját adatkezeléséről (munkatársak, kapcsolattartók) elég-e az adatkezelési tájékoztató? Az e-mailes nyugta (POS) vevő-e-mail-címe hozzájárulással megy, az eladáshoz nem tárolódik, a függő offline ütközésben legfeljebb 14 napig marad: megfelelő-e a jogalap és a tájékoztatás?
 
 **Bérlői sablonok és üzemeltetés**
 14. A platform adhat-e ilyen sablont felelősségkizárással (tervezet-sáv, „nem jogi tanács”)? Kell-e szerződéses kikötés az ÁSZF-ben?

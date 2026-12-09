@@ -87,6 +87,7 @@ final readonly class TenantPrivacyTemplateDocuments implements TenantPrivacyTemp
             'retention.verification' => $regime->accountingRetentionVerified ? '' : $this->text('core::templates.retention.unverified', $locale),
             'retention.audit_days' => $this->number('core_audit.retention_days', 365),
             'retention.export_days' => $this->number('core_retention.tenant_export_days', 7),
+            'retention.receipt_email_days' => $this->number('pos.offline.conflict_email_days', 14),
             'retention.deletion_grace_days' => $this->number('core_retention.tenant_delete_grace_days', 30),
         ];
     }
