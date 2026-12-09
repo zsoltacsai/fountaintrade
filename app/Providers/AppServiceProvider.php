@@ -7,6 +7,9 @@ namespace App\Providers;
 use App\Authorization\ConfiguredPlatformAdministration;
 use App\Deploy\ContractMigrationGate;
 use App\Deploy\ContractPhase;
+use App\ErrorReporting\ErrorEventBuilder;
+use App\ErrorReporting\ErrorReporter;
+use App\ErrorReporting\ErrorReportingDsn;
 use App\Exceptions\ErrorReference;
 use App\Health\Checks\DatabaseCheck;
 use App\Health\Checks\MigrationsCheck;
@@ -14,6 +17,7 @@ use App\Health\Checks\QueueCheck;
 use App\Health\Checks\RedisCheck;
 use App\Health\Checks\StorageCheck;
 use App\Health\ReadinessProbe;
+use App\Logging\RedactSensitiveData;
 use App\Monitoring\ExceptionCounter;
 use App\Monitoring\HostStatusReader;
 use App\Monitoring\MetricsCollector;
@@ -25,9 +29,11 @@ use App\Updates\UpdateStatusReader;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Events\MigrationStarted;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Queue\QueueManager;
 use Illuminate\Support\Facades\Date;
@@ -59,6 +65,26 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(HostStatusReader::class, fn (): HostStatusReader => new HostStatusReader((string) config('monitoring.status_dir')));
         $this->app->bind(ExceptionCounter::class, fn (Application $app): ExceptionCounter => new ExceptionCounter($app->make(CacheRepository::class)));
         $this->app->bind(SchedulerHeartbeat::class, fn (Application $app): SchedulerHeartbeat => new SchedulerHeartbeat($app->make(CacheRepository::class)));
+
+        $this->app->singleton(ErrorReporter::class, fn (Application $app): ErrorReporter => new ErrorReporter(
+            ErrorReportingDsn::parse(config('error-reporting.dsn') === null ? null : (string) config('error-reporting.dsn')),
+            new ErrorEventBuilder(
+                RedactSensitiveData::redactor(),
+                $app->make(ErrorReference::class),
+                $app->make(TenantContext::class),
+                (string) config('error-reporting.environment'),
+                (string) config('error-reporting.release'),
+                (string) config('app.key'),
+                (int) config('error-reporting.max_message_length'),
+                (int) config('error-reporting.max_frames'),
+                base_path(),
+            ),
+            $app->make(HttpFactory::class),
+            $app->make(CacheRepository::class),
+            (float) config('error-reporting.sample_rate'),
+            (int) config('error-reporting.dedupe_seconds'),
+            (int) config('error-reporting.timeout'),
+        ));
 
         $this->app->singleton(UpdateStatusReader::class, fn (): UpdateStatusReader => new UpdateStatusReader(
             (string) config('updates.status_dir'),

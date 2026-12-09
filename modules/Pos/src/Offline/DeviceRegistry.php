@@ -26,6 +26,7 @@ final readonly class DeviceRegistry
 
     public function __construct(
         private AuditLog $audit,
+        private ConflictEmailScrubber $emails,
     ) {}
 
     /**
@@ -84,6 +85,8 @@ final readonly class DeviceRegistry
             'pairing_expires_at' => null,
             'revoked_at' => now(),
         ]);
+
+        $this->emails->forDevice($device->id);
 
         $this->log('pos.device.revoked', $device, $actorId, ['device_number' => $device->device_number]);
     }

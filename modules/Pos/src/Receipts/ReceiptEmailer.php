@@ -30,7 +30,7 @@ final readonly class ReceiptEmailer
         return $this->features->active(self::FLAG);
     }
 
-    public function sendForSale(int $saleId, string $address, ?int $actorId, string $source): bool
+    public function sendForSale(int $saleId, string $address, ?int $actorId, string $source, ?string $locale = null): bool
     {
         $receipt = $this->receipts->forSale($saleId);
 
@@ -38,24 +38,24 @@ final readonly class ReceiptEmailer
             return false;
         }
 
-        $this->send($receipt, $address, $actorId, $source);
+        $this->send($receipt, $address, $actorId, $source, $locale);
 
         return true;
     }
 
-    public function sendIfRequested(int $saleId, mixed $address, ?int $actorId, string $source): void
+    public function sendIfRequested(int $saleId, mixed $address, ?int $actorId, string $source, ?string $locale = null): void
     {
         if (! is_string($address) || $address === '' || ! $this->enabled()) {
             return;
         }
 
-        $this->sendForSale($saleId, $address, $actorId, $source);
+        $this->sendForSale($saleId, $address, $actorId, $source, $locale);
     }
 
-    private function send(ReceiptData $receipt, string $address, ?int $actorId, string $source): void
+    private function send(ReceiptData $receipt, string $address, ?int $actorId, string $source, ?string $locale): void
     {
         $sale = $receipt->sale;
-        $locale = app()->getLocale();
+        $locale ??= app()->getLocale();
         $money = static fn (int $amount): string => Money::ofMinor($amount, $sale->currencyCode)->format($locale);
 
         Mail::to($address)->locale($locale)->queue(new ReceiptMail(
@@ -74,7 +74,7 @@ final readonly class ReceiptEmailer
                 'rounding' => $sale->roundingTotal === 0 ? null : $money($sale->roundingTotal),
             ],
             receiptUrl: $receipt->receiptUrl,
-        ));
+        )->afterCommit());
 
         $this->audit->record(new AuditEntry(
             action: 'pos.receipt.emailed',

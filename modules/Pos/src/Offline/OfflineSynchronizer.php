@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Cash\Contracts\CashBook;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
+use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Vat\VatRateNotFound;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
@@ -46,12 +47,13 @@ final readonly class OfflineSynchronizer
         private CashBook $cash,
         private AuditLog $audit,
         private ReceiptEmailer $receiptEmails,
+        private LocaleResolver $locales,
     ) {}
 
     /**
      * @param  array<string, mixed>  $payload
      */
-    public function sale(Device $device, array $payload, bool $override = false): SyncResult
+    public function sale(Device $device, array $payload, bool $override = false, ?int $resolvedBy = null): SyncResult
     {
         $uuid = (string) $payload['client_uuid'];
 
@@ -134,7 +136,7 @@ final readonly class OfflineSynchronizer
         $sale = $this->knownSale($uuid);
 
         if ($sale instanceof Sale) {
-            $this->emailReceipt($sale, $payload['receipt_email'] ?? null, $device->paired_by);
+            $this->emailReceipt($sale, $device, $payload['receipt_email'] ?? null, $resolvedBy ?? $device->paired_by);
         }
 
         return new SyncResult(SyncOutcome::Created, sale: $sale);
@@ -231,7 +233,7 @@ final readonly class OfflineSynchronizer
             $payload = $locked->payload;
 
             $result = $locked->kind === ConflictKind::Sale
-                ? $this->sale($device, $payload, true)
+                ? $this->sale($device, $payload, true, $actorId)
                 : $this->saleReturn($device, $payload, true);
 
             if ($result->outcome === SyncOutcome::Conflict) {
@@ -454,10 +456,10 @@ final readonly class OfflineSynchronizer
         return $payload;
     }
 
-    private function emailReceipt(Sale $sale, mixed $address, ?int $actorId): void
+    private function emailReceipt(Sale $sale, Device $device, mixed $address, ?int $actorId): void
     {
         try {
-            $this->receiptEmails->sendIfRequested($sale->id, $address, $actorId, 'offline');
+            $this->receiptEmails->sendIfRequested($sale->id, $address, $actorId, 'offline', $this->locales->forTenant((string) $device->tenant_id));
         } catch (Throwable $exception) {
             report($exception);
         }

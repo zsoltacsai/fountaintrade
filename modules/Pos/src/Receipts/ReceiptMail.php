@@ -33,8 +33,13 @@ final class ReceiptMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: __('pos::mail.receipt.subject', ['merchant' => $this->merchantName, 'number' => $this->receiptNumber]),
+            subject: __('pos::mail.receipt.subject', ['merchant' => self::singleLine($this->merchantName), 'number' => self::singleLine($this->receiptNumber)]),
         );
+    }
+
+    private static function singleLine(string $value): string
+    {
+        return trim((string) preg_replace('/[\x00-\x1f\x7f]+/', ' ', $value));
     }
 
     public function content(): Content
