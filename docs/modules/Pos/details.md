@@ -50,7 +50,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - Nyugta (`pos/Receipt`): a bruttó alatt külön `Kerekítés` és `Fizetendő` sor, ha a kerekítés nem 0. Az eladás- és visszárú-JSON `rounding_total`, `payable_total` (eladás) és `*_formatted` mezőket ad.
 - Napi zárás: a fizetési mód szerinti bontás soronként `salesRounding` és `returnsRounding` (a zárás JSON-jában `sales_rounding`, `returns_rounding`); a felületen `Kerekítés` és `Fizetett` oszlop. A kasszaösszesítő a Cash tényleges mozgásaiból jön, ezért eleve a kerekített összegekkel számol.
 
-**ReceiptData.** A `RECEIPT_DATA_POS_CASH_ROUNDING_READY` előfeltétele ezzel teljesült a POS oldalán. A ReceiptData jelenleg a fizetési módból származtatja a kerekítést; a POS `roundingTotal` mezőjére való átállás a K9 szelet (`offline.md`). Élesben igazolni kell, mielőtt a flag `true` lesz.
+**ReceiptData.** A `RECEIPT_DATA_POS_CASH_ROUNDING_READY` előfeltétele ezzel teljesült a POS oldalán. A ReceiptData a K9 óta a POS `SaleData::roundingTotal` és `SaleReturnData::roundingTotal` mezőjét használja (a fizetési módból és a bruttóból származtatott kerekítés megszűnt), és az offline eszközsorozat (`FT-D01-000017`) sorszámát egy sorozatként befogadja. Élesben igazolni kell, mielőtt a `RECEIPT_DATA_POS_CASH_ROUNDING_READY` `true` lesz (tulajdonosi lépés).
 
 ## Kassza beállítások és kézi tétel (K2)
 

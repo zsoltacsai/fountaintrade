@@ -1,0 +1,1 @@
+- A kerekítés forrása a POS `roundingTotal` mezője (a fizetési módból származtatott `CashRounding` megszűnt); az offline eszközsorozat (`FT-D01-000017`) sorszáma egy sorozatként befogadott.
