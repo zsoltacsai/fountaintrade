@@ -108,18 +108,10 @@ final class CookieRegistryTest extends TestCase
 
     public function test_a_translated_text_gets_a_table_in_its_own_language(): void
     {
-        $this->app->make('files')->ensureDirectoryExists(resource_path('legal/en'));
-        $path = resource_path('legal/en/adatkezelesi-tajekoztato.md');
-        file_put_contents($path, "# Privacy notice\n\n## 5. Cookies\n\n{{cookies.table}}\n");
-
-        try {
-            $document = $this->app->make(LegalDocuments::class)->find('privacy', 'en');
-        } finally {
-            unlink($path);
-            @rmdir(dirname($path));
-        }
+        $document = $this->app->make(LegalDocuments::class)->find('privacy', 'en');
 
         $this->assertNotNull($document);
+        $this->assertTrue($document->translated);
         $this->assertStringContainsString('Strictly necessary', $document->html);
         $this->assertStringContainsString('Purpose', $document->html);
     }

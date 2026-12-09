@@ -8,8 +8,6 @@ use FountainTrade\Core\Contracts\Legal\DataProcessingAgreement;
 use FountainTrade\Core\Contracts\Legal\LegalDocument;
 use FountainTrade\Core\Contracts\Legal\LegalDocuments;
 use FountainTrade\Core\Contracts\Privacy\PrivacyRegimes;
-use FountainTrade\Core\Models\Tenant;
-use FountainTrade\Core\Models\TenantProfile;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 
 final readonly class TenantDataProcessingAgreement implements DataProcessingAgreement
@@ -20,6 +18,7 @@ final readonly class TenantDataProcessingAgreement implements DataProcessingAgre
         private LegalDocuments $documents,
         private PrivacyRegimes $regimes,
         private ConfigRepository $config,
+        private TenantLegalDetails $details,
     ) {}
 
     public function forTenant(int $tenantId, string $locale): ?LegalDocument
@@ -91,32 +90,16 @@ final readonly class TenantDataProcessingAgreement implements DataProcessingAgre
      */
     private function variables(int $tenantId): array
     {
-        $tenant = Tenant::query()->withTrashed()->find($tenantId);
-        $profile = TenantProfile::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->first();
+        $details = $this->details->forTenant($tenantId);
+        $variables = [];
 
-        if ($tenant === null || $profile === null) {
-            return [];
+        foreach (['legal_name', 'address', 'tax_number', 'contact_email'] as $name) {
+            if (isset($details[$name])) {
+                $variables['customer.'.$name] = $details[$name];
+            }
         }
 
-        $street = implode(' ', array_filter([
-            $profile->headquarters_street_name,
-            $profile->headquarters_street_type,
-            $profile->headquarters_house_number,
-        ]));
-
-        $address = implode(', ', array_filter([
-            $profile->headquarters_postal_code,
-            $profile->headquarters_city,
-            $street,
-            $profile->headquarters_country,
-        ]));
-
-        return array_filter([
-            'customer.legal_name' => (string) $profile->legal_name,
-            'customer.address' => $address,
-            'customer.tax_number' => (string) $profile->tax_number,
-            'customer.contact_email' => (string) $profile->contact_email,
-        ], static fn (string $value): bool => $value !== '');
+        return $variables;
     }
 
     /**

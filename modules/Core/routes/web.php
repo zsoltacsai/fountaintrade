@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use FountainTrade\Core\Contracts\Legal\TenantPrivacyTemplates;
 use FountainTrade\Core\Http\Controllers\AcceptTenantInvitationController;
 use FountainTrade\Core\Http\Controllers\AuditLogController;
 use FountainTrade\Core\Http\Controllers\DataProcessingAgreementController;
 use FountainTrade\Core\Http\Controllers\NotificationController;
 use FountainTrade\Core\Http\Controllers\PrivacyRegimeController;
 use FountainTrade\Core\Http\Controllers\PrivacyRequestController;
+use FountainTrade\Core\Http\Controllers\PrivacyTemplateController;
 use FountainTrade\Core\Http\Controllers\TaxpayerLookupController;
 use FountainTrade\Core\Http\Controllers\TenantInvitationController;
 use FountainTrade\Core\Http\Controllers\TenantLifecycleController;
@@ -109,6 +111,11 @@ Route::middleware(['web', 'feature:core.tenant-settings', 'auth', 'verified', 't
             ->name('tenant-settings.dpa.accept');
         Route::get('settings/tenant/dpa/download', [DataProcessingAgreementController::class, 'download'])
             ->name('tenant-settings.dpa.download');
+        Route::get('settings/tenant/privacy-templates', [PrivacyTemplateController::class, 'index'])
+            ->name('tenant-settings.privacy-templates.index');
+        Route::get('settings/tenant/privacy-templates/{template}', [PrivacyTemplateController::class, 'download'])
+            ->whereIn('template', TenantPrivacyTemplates::KEYS)
+            ->name('tenant-settings.privacy-templates.download');
     });
 
 Route::middleware(['web'])
@@ -146,6 +153,9 @@ Route::middleware(['web', 'feature:core.privacy-requests', 'auth', 'verified', '
         Route::post('{privacyRequest}/extend', [PrivacyRequestController::class, 'extend'])
             ->whereNumber('privacyRequest')
             ->name('extend');
+        Route::get('{privacyRequest}/response-letters', [PrivacyTemplateController::class, 'requestResponses'])
+            ->whereNumber('privacyRequest')
+            ->name('response-letters');
     });
 
 Route::middleware(['web', 'feature:core.tenant-lifecycle', 'auth', 'verified', 'tenant'])

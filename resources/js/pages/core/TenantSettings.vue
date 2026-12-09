@@ -8,11 +8,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import { usePermissions } from '@/composables/usePermissions';
 import {
     privacy as privacySettings,
     update as updateSettings,
 } from '@/routes/core/tenant-settings';
 import { show as dpaSettings } from '@/routes/core/tenant-settings/dpa';
+import { index as privacyTemplates } from '@/routes/core/tenant-settings/privacy-templates';
 import { update as updateProfile } from '@/routes/core/tenant-settings/profile';
 
 type TenantItem = {
@@ -51,6 +53,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const { can } = usePermissions();
 
 const settingsForm = useForm({
     name: props.tenant.name,
@@ -424,6 +427,15 @@ const selectClass =
             data-test="dpa-link"
         >
             {{ t('core::dpa.title') }}
+        </Link>
+
+        <Link
+            v-if="can('core.privacy.manage')"
+            :href="privacyTemplates.url()"
+            class="text-sm underline"
+            data-test="privacy-templates-link"
+        >
+            {{ t('core::templates.title') }}
         </Link>
     </div>
 </template>

@@ -12,6 +12,7 @@ import {
     extend,
     index,
     reject,
+    responseLetters,
 } from '@/routes/core/privacy-requests';
 
 type PrivacyRequest = {
@@ -166,6 +167,17 @@ const eraseRequest = (request: PrivacyRequest): void => {
                         {{ reasonLabel(request.rejection_reason) }}
                     </div>
                 </dl>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <Button as-child variant="outline" size="sm">
+                        <a
+                            :href="responseLetters.url(request.id)"
+                            data-test="response-letters"
+                        >
+                            {{ t('core::templates.actions.response') }}
+                        </a>
+                    </Button>
+                </div>
 
                 <div
                     v-if="request.status === 'open'"
