@@ -27,6 +27,9 @@ services:
             DB_USERNAME: loadtest
             DB_PASSWORD: loadtest
             CACHE_STORE: array
+            HEAVY_REQUESTS_STORE: file
+            HEAVY_REQUESTS_PER_TENANT: "${LT_HEAVY_PER_TENANT:-1}"
+            HEAVY_REQUESTS_GLOBAL: "${LT_HEAVY_GLOBAL:-6}"
             SESSION_DRIVER: array
             QUEUE_CONNECTION: sync
             FILESYSTEM_DISK: local

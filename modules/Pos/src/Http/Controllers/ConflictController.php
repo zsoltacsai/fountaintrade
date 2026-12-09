@@ -44,6 +44,7 @@ final readonly class ConflictController
             'conflicts' => $conflicts,
             'status' => $status->value,
             'statuses' => array_map(static fn (ConflictStatus $case): string => $case->value, ConflictStatus::cases()),
+            'window_hours' => OfflineSynchronizer::WINDOW_HOURS,
             'pending_count' => OfflineConflict::query()->where('status', ConflictStatus::Pending->value)->count(),
         ]);
     }
@@ -64,11 +65,15 @@ final readonly class ConflictController
 
         $result = $this->sync->accept($model, $this->actorId($request));
 
+        if ($result === null) {
+            return $this->failure($request, 'already_resolved', 'The conflict is already resolved.', 409, 'pos::pos.conflicts.already_resolved');
+        }
+
         if ($result->outcome === SyncOutcome::Conflict) {
             if (! $this->wantsJson($request)) {
                 Inertia::flash('toast', ['type' => 'error', 'message' => __('pos::pos.conflicts.still_in_conflict')]);
 
-                return redirect()->route('pos.conflicts.index');
+                return redirect()->back(fallback: route('pos.conflicts.index'));
             }
 
             return response()->json(['code' => 'still_in_conflict', 'conflict' => $this->serialize($model->refresh())], 422);
@@ -77,7 +82,7 @@ final readonly class ConflictController
         if (! $this->wantsJson($request)) {
             Inertia::flash('toast', ['type' => 'success', 'message' => __('pos::pos.conflicts.accepted')]);
 
-            return redirect()->route('pos.conflicts.index');
+            return redirect()->back(fallback: route('pos.conflicts.index'));
         }
 
         return response()->json(['conflict' => $this->serialize($model->refresh())]);
@@ -93,12 +98,14 @@ final readonly class ConflictController
             return $this->failure($request, 'already_resolved', 'The conflict is already resolved.', 409, 'pos::pos.conflicts.already_resolved');
         }
 
-        $this->sync->reject($model, $this->actorId($request), $request->validated('note'));
+        if (! $this->sync->reject($model, $this->actorId($request), $request->validated('note'))) {
+            return $this->failure($request, 'already_resolved', 'The conflict is already resolved.', 409, 'pos::pos.conflicts.already_resolved');
+        }
 
         if (! $this->wantsJson($request)) {
             Inertia::flash('toast', ['type' => 'success', 'message' => __('pos::pos.conflicts.rejected')]);
 
-            return redirect()->route('pos.conflicts.index');
+            return redirect()->back(fallback: route('pos.conflicts.index'));
         }
 
         return response()->json(['conflict' => $this->serialize($model->refresh())]);
@@ -117,7 +124,7 @@ final readonly class ConflictController
 
         Inertia::flash('toast', ['type' => 'error', 'message' => __($translationKey)]);
 
-        return redirect()->route('pos.conflicts.index');
+        return redirect()->back(fallback: route('pos.conflicts.index'));
     }
 
     private function actorId(Request $request): ?int
