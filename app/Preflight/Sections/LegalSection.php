@@ -50,7 +50,22 @@ final readonly class LegalSection implements PreflightSection
      */
     private function placeholders(): array
     {
-        $variables = $this->config->get('legal.variables');
+        $found = $this->unfilled($this->config->get('legal.variables'), '');
+
+        $byLocale = $this->config->get('legal.variables_by_locale');
+
+        foreach (is_array($byLocale) ? $byLocale : [] as $locale => $variables) {
+            array_push($found, ...$this->unfilled($variables, is_string($locale) ? $locale.':' : ''));
+        }
+
+        return $found;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function unfilled(mixed $variables, string $label): array
+    {
         $found = [];
 
         foreach (is_array($variables) ? $variables : [] as $key => $value) {
@@ -60,7 +75,7 @@ final readonly class LegalSection implements PreflightSection
 
             foreach (self::PROVIDER_PREFIXES as $prefix) {
                 if (str_starts_with($key, $prefix)) {
-                    $found[] = $key;
+                    $found[] = $label.$key;
 
                     break;
                 }

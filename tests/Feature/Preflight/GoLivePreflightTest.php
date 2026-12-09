@@ -95,6 +95,9 @@ final class GoLivePreflightTest extends TestCase
             'reserved domain url' => [['app.url' => 'https://app.fountaintrade.test'], 'app-url'],
             'missing key' => [['app.key' => ''], 'app-key'],
             'short key' => [['app.key' => 'base64:'.base64_encode('short')], 'app-key'],
+            'key longer than the cipher accepts' => [['app.key' => 'base64:'.base64_encode(str_repeat('a', 33))], 'app-key'],
+            'upper case http scheme' => [['app.url' => 'HTTP://vendolum.com'], 'app-url'],
+            'smtp port beyond the range' => [['mail.mailers.smtp.port' => 65536], 'mail-smtp-port'],
             'no platform admins' => [['platform.admins' => []], 'platform-admins'],
             'log mailer' => [['mail.default' => 'log'], 'mail-mailer'],
             'local smtp host' => [['mail.mailers.smtp.host' => 'mailpit'], 'mail-smtp-host'],
@@ -118,11 +121,13 @@ final class GoLivePreflightTest extends TestCase
         config($config);
 
         [$exit, $report] = $this->preflight();
-        [$strictExit] = $this->preflight(['--strict' => true]);
+        [$strictExit, $strictReport] = $this->preflight(['--strict' => true]);
 
         $this->assertSame(0, $exit);
+        $this->assertTrue($report['passed']);
         $this->assertSame('warn', $this->statusOf($report, $check));
         $this->assertSame(1, $strictExit);
+        $this->assertFalse($strictReport['passed']);
     }
 
     /**
@@ -139,11 +144,85 @@ final class GoLivePreflightTest extends TestCase
             'error reporting off' => [['error-reporting.dsn' => null], 'error-reporting'],
             'no smtp credentials' => [['mail.mailers.smtp.username' => null], 'mail-smtp-credentials'],
             'invalid platform admin entry' => [['platform.admins' => ['owner@example.org', 'not-an-address']], 'platform-admins'],
-            'live billing mode' => [['billing.mode' => 'live', 'billing.payment_provider' => 'stripe', 'billing.webhook_secrets' => ['whsec-sentinel']], 'billing-mode'],
+            'live billing mode' => [['billing.mode' => 'live', 'billing.payment_provider' => 'stripe', 'billing.stripe.secret_key' => 'sk_live_abc', 'billing.webhook_secrets' => ['whsec-sentinel']], 'billing-mode'],
             'short identity key' => [['billing.identity_key' => 'short'], 'billing-identity-key'],
             'production nav endpoint' => [['services.nav.base_url' => 'https://api.onlineszamla.nav.gov.hu/invoiceService/v3'], 'nav-invoice-endpoint'],
             'nav receipt production switch' => [['receipt-data.production_enabled' => true], 'nav-receipt-production'],
         ];
+    }
+
+    public function test_an_upper_case_https_scheme_is_accepted(): void
+    {
+        config(['app.url' => 'HTTPS://vendolum.com']);
+
+        $this->assertSame('ok', $this->statusOf($this->preflight()[1], 'app-url'));
+    }
+
+    public function test_an_unfilled_english_placeholder_is_reported_with_its_locale(): void
+    {
+        config(['legal.variables_by_locale' => ['en' => ['provider.legal_name' => '[Provider legal name]', 'customer.legal_name' => '[Customer legal name]']]]);
+
+        [, $report] = $this->preflight();
+
+        $this->assertSame('warn', $this->statusOf($report, 'legal-placeholders'));
+        $this->assertStringContainsString('en:provider.legal_name', $this->messageOf($report, 'legal-placeholders'));
+        $this->assertStringNotContainsString('customer.legal_name', $this->messageOf($report, 'legal-placeholders'));
+    }
+
+    public function test_more_placeholders_than_the_listing_limit_are_counted_and_truncated(): void
+    {
+        $variables = [];
+
+        foreach (range(1, 9) as $number) {
+            $variables["provider.field_{$number}"] = '[placeholder]';
+        }
+
+        config(['legal.variables' => $variables]);
+
+        [, $report] = $this->preflight();
+        $message = $this->messageOf($report, 'legal-placeholders');
+
+        $this->assertStringContainsString('9 provider placeholder', $message);
+        $this->assertStringContainsString('provider.field_8', $message);
+        $this->assertStringNotContainsString('provider.field_9', $message);
+        $this->assertStringContainsString(', ...', $message);
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    #[DataProvider('stripeConfigurations')]
+    public function test_the_stripe_provider_needs_a_key_that_matches_the_billing_mode(array $config, string $expected): void
+    {
+        config(['billing.payment_provider' => 'stripe', 'billing.webhook_secrets' => ['whsec-sentinel'], ...$config]);
+
+        [$exit, $report] = $this->preflight();
+
+        $this->assertSame($expected, $this->statusOf($report, 'billing-stripe-key'));
+        $this->assertSame($expected === 'fail' ? 1 : 0, $exit);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function stripeConfigurations(): array
+    {
+        return [
+            'no key' => [['billing.stripe.secret_key' => null], 'fail'],
+            'not a stripe key' => [['billing.stripe.secret_key' => 'not-a-key'], 'fail'],
+            'test key in live mode' => [['billing.mode' => 'live', 'billing.stripe.secret_key' => 'sk_test_abc'], 'fail'],
+            'live key in test mode' => [['billing.mode' => 'test', 'billing.stripe.secret_key' => 'sk_live_abc'], 'fail'],
+            'matching test key' => [['billing.mode' => 'test', 'billing.stripe.secret_key' => 'rk_test_abc'], 'ok'],
+        ];
+    }
+
+    public function test_the_stripe_key_is_not_checked_for_other_providers(): void
+    {
+        config(['billing.stripe.secret_key' => null]);
+
+        $ids = array_column($this->preflight()[1]['checks'], 'id');
+
+        $this->assertNotContains('billing-stripe-key', $ids);
     }
 
     public function test_only_the_provider_side_placeholders_are_reported(): void
@@ -253,6 +332,16 @@ final class GoLivePreflightTest extends TestCase
         $this->assertStringContainsString('no successful full backup recorded', $this->messageOf($report, 'host-backup'));
     }
 
+    public function test_a_missing_home_vat_rate_fails_the_preflight(): void
+    {
+        $this->app->make('db')->table('core_vat_rates')->delete();
+
+        [$exit, $report] = $this->preflight();
+
+        $this->assertSame(1, $exit);
+        $this->assertSame('fail', $this->statusOf($report, 'reference-data'));
+    }
+
     public function test_missing_reference_data_fails_the_preflight(): void
     {
         $this->app->make('db')->table('core_countries')->delete();
@@ -270,6 +359,8 @@ final class GoLivePreflightTest extends TestCase
             'app.key' => 'base64:'.base64_encode(str_repeat('K', 32)),
             'mail.mailers.smtp.username' => 'smtp-user-sentinel',
             'mail.mailers.smtp.password' => 'smtp-password-sentinel',
+            'billing.payment_provider' => 'stripe',
+            'billing.stripe.secret_key' => 'sk_test_stripe-key-sentinel',
             'billing.webhook_secrets' => ['webhook-secret-sentinel'],
             'billing.identity_key' => 'identity-key-sentinel-0123456789abcdef',
             'error-reporting.dsn' => 'https://dsn-public-key-sentinel@errors.example.org/1',
@@ -383,6 +474,7 @@ final class GoLivePreflightTest extends TestCase
             'mail.from.address' => 'noreply@vendolum.com',
             'legal.reviewed' => true,
             'legal.variables' => ['provider.legal_name' => 'Fountainbridge', 'customer.legal_name' => '[A Megrendelő teljes neve]'],
+            'legal.variables_by_locale' => ['en' => ['provider.legal_name' => 'Fountainbridge', 'customer.legal_name' => '[Customer legal name]']],
             'billing.mode' => 'test',
             'billing.payment_provider' => 'fake',
             'billing.webhook_secrets' => [],

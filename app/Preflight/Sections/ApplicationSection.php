@@ -8,6 +8,7 @@ use App\Preflight\CheckResult;
 use App\Preflight\CheckStatus;
 use App\Preflight\PreflightSection;
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Encryption\Encrypter;
 
 final readonly class ApplicationSection implements PreflightSection
 {
@@ -71,7 +72,7 @@ final readonly class ApplicationSection implements PreflightSection
         $url = $this->config->get('app.url');
         $parts = is_string($url) ? parse_url($url) : false;
         $host = is_array($parts) ? strtolower((string) ($parts['host'] ?? '')) : '';
-        $https = is_array($parts) && ($parts['scheme'] ?? null) === 'https';
+        $https = is_array($parts) && strtolower((string) ($parts['scheme'] ?? '')) === 'https';
 
         if (! $https || $host === '') {
             return CheckResult::fail('app-url', 'APP_URL must be an https URL.');
@@ -106,10 +107,10 @@ final readonly class ApplicationSection implements PreflightSection
         $raw = str_starts_with($key, 'base64:') ? base64_decode(substr($key, 7), true) : $key;
 
         return CheckResult::when(
-            is_string($raw) && strlen($raw) >= 32,
+            is_string($raw) && Encrypter::supported($raw, (string) $this->config->get('app.cipher')),
             'app-key',
-            'APP_KEY is set and long enough.',
-            'APP_KEY is not a valid key (generate one with key:generate and keep its offline copy).',
+            'APP_KEY is a valid key for the configured cipher.',
+            'APP_KEY is not a valid key for the configured cipher (generate one with key:generate and keep its offline copy).',
         );
     }
 

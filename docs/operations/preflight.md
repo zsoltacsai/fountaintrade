@@ -1,6 +1,6 @@
 # `ft:preflight`: az éles-indulási ellenőrzés
 
-Állapot: 2026-12-09. Az `ft:preflight` **csak olvasó** artisan parancs: a **futó alkalmazás tényleges konfigurációját** nézi, és ellenőrzésenként `OK`, `WARN` vagy `FAIL` eredményt ad. Ami nincs benne: a gazdagép-szintű ellenőrzés (az `ft-bootstrap check-env` a környezeti fájl változóinak meglétét és fájlmódját nézi, [`install.md`](install.md) 5. pont), és semmilyen írás vagy külső hívás (a readiness-ellenőrzések kivételével, amelyek az S3-ra egy kis próbafájlt írnak és olvasnak vissza, mint a `/health/ready`).
+Állapot: 2026-12-09. Az `ft:preflight` artisan parancs a **futó alkalmazás tényleges konfigurációját** nézi, és ellenőrzésenként `OK`, `WARN` vagy `FAIL` eredményt ad. **Üzleti adatot nem módosít**, de nem is szigorúan csak olvasó: a readiness-ellenőrzések ugyanazok, mint a `/health/ready`-é, ezért az objektumtárra (S3) egy kis próbafájlt írnak, visszaolvasnak és törölnek, az adatbázisba és a Redisbe pedig kapcsolódnak. Külső szolgáltatót (levelezés, Stripe, NAV) nem hív. Ami nincs benne: a gazdagép-szintű ellenőrzés (az `ft-bootstrap check-env` a környezeti fájl változóinak meglétét és fájlmódját nézi, [`install.md`](install.md) 5. pont).
 
 **Titkot soha nem ír ki**: sem a kulcsok, jelszavak, tokenek, sem a DSN értékét; csak azt, hogy be van-e állítva. A teszt ezt minden titokra ellenőrzi mind a szöveges, mind a JSON kimenetben.
 
@@ -25,8 +25,8 @@ docker compose ... exec -T app-<szín> php artisan ft:preflight --json
 | Azonosító | Mit néz | Eredmény |
 |---|---|---|
 | `app-env`, `app-debug` | `APP_ENV=production`, `APP_DEBUG=false` | `FAIL`, ha nem |
-| `app-url` | `https` séma, nyilvános gazdanév (nem `localhost`, nem IP-cím, nem fenntartott teszt-domain) | `FAIL` |
-| `app-key` | az `APP_KEY` megvan és elég hosszú (az értéket nem írja ki) | `FAIL` |
+| `app-url` | `https` séma (a nagybetűs `HTTPS://` is érvényes), nyilvános gazdanév (nem `localhost`, nem IP-cím, nem fenntartott teszt-domain) | `FAIL` |
+| `app-key` | az `APP_KEY` megvan, és **pontosan** a beállított titkosító (`app.cipher`, alapból AES-256-CBC: 32 bájt) kulcsa: sem a rövidebb, sem a hosszabb nem megfelelő (az értéket nem írja ki) | `FAIL` |
 | `platform-admins` | a `PLATFORM_ADMINS` nem üres | üres: `FAIL`; érvénytelen cím: `WARN` |
 | `health-token` | a `HEALTH_TOKEN` beállítva | `WARN` (token nélkül csak a belső hálózati korlát véd) |
 | `release-version` | az `FT_VERSION` nem üres és nem `dev` | `WARN` |
@@ -42,15 +42,16 @@ docker compose ... exec -T app-<szín> php artisan ft:preflight --json
 | `mail-smtp-host`, `mail-smtp-port`, `mail-smtp-credentials` | SMTP esetén: távoli gazda (nem `mailpit`, `localhost`), érvényes port, felhasználó és jelszó | gazda, port: `FAIL`; hitelesítés hiánya: `WARN` |
 | `mail-from` | a `MAIL_FROM_ADDRESS` érvényes cím és nem fenntartott teszt-domain | `FAIL` |
 | `legal-reviewed` | a `config/legal.php` `reviewed` értéke `true` | `WARN`: a nyilvános jogi szövegek tervezet-sávval jelennek meg ([`owner-decisions.md`](owner-decisions.md) D5) |
-| `legal-placeholders` | a szolgáltatói oldali változók (`provider.*`, `email.*`, `payment.*`, `invoicing.*`, `hosting.*`) nem `[...]` helyőrzők | `WARN`, a kulcsok felsorolásával (a bérlői, `customer.*` és `controller.*` helyőrzők szándékosak, ezeket nem jelzi) |
+| `legal-placeholders` | a szolgáltatói oldali változók (`provider.*`, `email.*`, `payment.*`, `invoicing.*`, `hosting.*`) nem `[...]` helyőrzők, **a nyelvenkénti (pl. angol) felülírásokat is beleértve** | `WARN`, a kulcsok felsorolásával (az angol kulcs `en:` előtaggal; nyolcnál több esetén csonkolva, a darabszám pontos); a bérlői, `customer.*` és `controller.*` helyőrzők szándékosak, ezeket nem jelzi |
 | `billing-mode` | a `BILLING_MODE` pontosan `test` vagy `live` | más érték: `FAIL` (csendben `test`-ként viselkedik); `live` a Fake szolgáltatóval: `FAIL`; `live`: `WARN` (tulajdonosi döntés) |
 | `billing-webhook-secrets` | valódi fizetési szolgáltatónál a `BILLING_WEBHOOK_SECRETS` nem üres | `FAIL` |
+| `billing-stripe-key` | `BILLING_PAYMENT_PROVIDER=stripe` esetén a `STRIPE_SECRET_KEY` megvan, Stripe titkos vagy korlátozott kulcs (`sk_`/`rk_`), és a módja (`test` / `live`) egyezik a `BILLING_MODE`-dal (az értéket nem írja ki; más szolgáltatónál az ellenőrzés nem fut) | `FAIL` |
 | `billing-identity-key` | a `BILLING_IDENTITY_KEY` megvan és legalább 32 karakter | hiányzik és a `billing.trial` platform-flag be van kapcsolva: `FAIL`; egyébként hiányzik: `WARN` |
 | `billing-checkout-flag` | a `billing.checkout` flag platformszinten KI | `WARN`, ha BE |
 | `platform-flags` | a platformszinten bekapcsolt flagek listája | tájékoztató (`OK`) |
 | `nav-invoice-endpoint` | a platformszintű `NAV_BASE_URL` a NAV teszt rendszerre mutat | `WARN`, ha nem |
 | `nav-receipt-production` | az `RECEIPT_DATA_PRODUCTION_ENABLED` KI és a `receipt-data.enyugta-production` platform-flag KI | `WARN`, ha bármelyik BE |
-| `reference-data` | az országok és ÁFA-kulcsok betöltve (`ft:reference:seed`) | `FAIL` |
+| `reference-data` | a `HU` ország és a magyar általános ÁFA-kulcs (`standard`) betöltve (`ft:reference:seed`) | `FAIL` |
 
 Egy szekció összeomlása nem állítja meg a többit: az eredmény `FAIL` a szekció nevével és a kivétel osztályával (az üzenet nélkül).
 
@@ -61,6 +62,7 @@ Egy szekció összeomlása nem állítja meg a többit: az eredmény `FAIL` a sz
 - **A mentés tényleges visszaállíthatósága**: a `host-backup` csak azt mutatja, hogy a mentés friss; a visszaállítási próba (`ft-backup drill`, B1–B11) és a visszafejthetőség kézi ellenőrzése (B6) külön lépés.
 - **A levél tényleges kézbesítése**: a `mail-*` ellenőrzések a beállítást nézik, nem küldenek levelet; a végponttól végpontig próba a meghívó végigkattintása ([`../pilot-install-checklist.md`](../pilot-install-checklist.md) 4.1).
 - **A DNS, a TLS és a külső szolgáltatók**: [`tls.md`](tls.md), [`vps-acceptance.md`](vps-acceptance.md).
+- **Az eredmény nem íródik el sehova**: a futás kimenete csak a konzolon van. A kiadás-napi jegyzőkönyvbe a (titokmentes) `--json` kimenet kézzel kerül, a figyelmeztetésekről hozott döntés a [`go-live-checklist.md`](go-live-checklist.md) 6. pontjában. Az automatikus rögzítés (audit-bejegyzés vagy állapotfájl) **nyitott pont**: tervezése a döntés-felülírás módjának eldöntésével együtt érdemes.
 
 ## Kiadás-napi használat
 
@@ -72,6 +74,6 @@ A parancs **nincs bekötve a telepítőbe** (`ft-deploy`): a telepítő a DevOps
 
 ## Kipróbálva és nincs kipróbálva
 
-**Kipróbálva (helyben, Docker, PHPUnit):** minden ellenőrzés zöld alapállapotban és a hibaesetekben (46 teszt: `tests/Feature/Preflight/GoLivePreflightTest.php`, `tests/Unit/Preflight/PreflightRunnerTest.php`); a `--strict` és a `--json`; hogy egyetlen titokérték sem kerül a kimenetbe; az összeomló szekció kezelése.
+**Kipróbálva (helyben, Docker, PHPUnit):** minden ellenőrzés zöld alapállapotban és a hibaesetekben (59 teszt: `tests/Feature/Preflight/GoLivePreflightTest.php`, `tests/Unit/Preflight/PreflightRunnerTest.php`); a `--strict` és a `--json`; hogy egyetlen titokérték sem kerül a kimenetbe; az összeomló szekció kezelése.
 
 **Nincs kipróbálva:** valódi, éles stackben (valódi `app.env`, Redis, S3, `ft-monitor` állapotfájl, valódi SMTP-konfiguráció): a teszt a konfigurációt `config()`-gal állítja, a readiness-ellenőrzéseket és az `ft-monitor` állapotfájlját helyettesíti.

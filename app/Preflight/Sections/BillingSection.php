@@ -15,6 +15,8 @@ final readonly class BillingSection implements PreflightSection
 {
     private const string FAKE_PROVIDER = 'fake';
 
+    private const string STRIPE_PROVIDER = 'stripe';
+
     private const int MIN_IDENTITY_KEY_LENGTH = 32;
 
     public function __construct(private Repository $config, private FeatureFlags $flags) {}
@@ -32,6 +34,7 @@ final readonly class BillingSection implements PreflightSection
         return [
             $this->mode($mode, $provider),
             $this->webhookSecrets($provider),
+            ...$this->stripeKey($provider, $mode),
             $this->identityKey(),
             CheckResult::when(
                 ! $this->active('billing.checkout'),
@@ -68,6 +71,40 @@ final readonly class BillingSection implements PreflightSection
         }
 
         return CheckResult::when($configured, 'billing-webhook-secrets', 'BILLING_WEBHOOK_SECRETS is set.', 'BILLING_WEBHOOK_SECRETS is empty for a real payment provider.');
+    }
+
+    /**
+     * @return list<CheckResult>
+     */
+    private function stripeKey(string $provider, mixed $mode): array
+    {
+        if ($provider !== self::STRIPE_PROVIDER) {
+            return [];
+        }
+
+        $key = $this->config->get('billing.stripe.secret_key');
+        $key = is_string($key) ? trim($key) : '';
+
+        if ($key === '') {
+            return [CheckResult::fail('billing-stripe-key', 'STRIPE_SECRET_KEY is empty while the Stripe provider is configured.')];
+        }
+
+        $keyMode = match (true) {
+            preg_match('/^(sk|rk)_test_/', $key) === 1 => 'test',
+            preg_match('/^(sk|rk)_live_/', $key) === 1 => 'live',
+            default => null,
+        };
+
+        if ($keyMode === null) {
+            return [CheckResult::fail('billing-stripe-key', 'STRIPE_SECRET_KEY is not a Stripe secret or restricted key.')];
+        }
+
+        return [CheckResult::when(
+            $keyMode === $mode,
+            'billing-stripe-key',
+            "The Stripe key is a {$keyMode} key and matches BILLING_MODE.",
+            'The Stripe key mode does not match BILLING_MODE: a test key needs BILLING_MODE=test and a live key BILLING_MODE=live.',
+        )];
     }
 
     private function identityKey(): CheckResult

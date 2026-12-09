@@ -13,7 +13,7 @@ final class GoLivePreflight extends Command
 {
     protected $signature = 'ft:preflight {--json : Print the result as JSON} {--strict : Treat warnings as failures}';
 
-    protected $description = 'Read-only go-live check of the running configuration (no secret values are printed)';
+    protected $description = 'Check the running configuration against the go-live conditions (no secret value is printed, no business data is changed)';
 
     public function handle(PreflightRunner $runner): int
     {
