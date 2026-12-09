@@ -1,0 +1,2 @@
+### 2026-12-09, Claude, Invoicing: a privát API útmutatójának átvételi tesztje (18.5)
+- Az útmutató 1.2.0 lett három független ügynök-kör után (a 3. hibátlan); nincs viselkedésváltozás, csak dokumentáció. Részletek és a tapasztalatok: [`docs/handoff/entries/2026-12-09-private-api-acceptance.md`](../../../handoff/entries/2026-12-09-private-api-acceptance.md) és a `details.md` „Átvételi teszt” pontja.
