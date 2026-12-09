@@ -1,5 +1,6 @@
 {
     "errors.server": "Hiba történt a mi oldalunkon. Próbáld újra később. Ha a hiba megmarad, írj az ügyfélszolgálatnak, és add meg az alábbi hivatkozási azonosítót.",
+    "errors.heavy_busy": "Túl sok nehéz kérés fut egyszerre. Próbáld újra néhány másodperc múlva.",
     "errors.reference": "Hivatkozási azonosító:",
     "errors.page.401.title": "Bejelentkezés szükséges",
     "errors.page.401.message": "A folytatáshoz jelentkezz be.",

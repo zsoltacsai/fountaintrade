@@ -13,7 +13,11 @@ use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Throwable;
 
 final readonly class LimitHeavyRequests
 {
@@ -35,25 +39,52 @@ final readonly class LimitHeavyRequests
         $store = config('heavy-requests.store');
         $repository = $this->cache->store(is_string($store) && $store !== '' ? $store : null);
 
-        $tenantLock = $this->acquire($repository, 'tenant:'.$this->tenantKey($request), $perTenantSlots, $seconds);
+        $tenantLock = null;
+        $globalLock = null;
 
-        if ($tenantLock === null) {
-            return $this->busy('tenant');
-        }
+        try {
+            $tenantLock = $this->acquire($repository, 'tenant:'.$this->tenantKey($request), $perTenantSlots, $seconds);
 
-        $globalLock = $this->acquire($repository, 'global', $globalSlots, $seconds);
+            if ($tenantLock === null) {
+                return $this->busy($request, 'tenant');
+            }
 
-        if ($globalLock === null) {
-            $tenantLock->release();
+            $globalLock = $this->acquire($repository, 'global', $globalSlots, $seconds);
 
-            return $this->busy('global');
+            if ($globalLock === null) {
+                $this->release($tenantLock);
+
+                return $this->busy($request, 'global');
+            }
+        } catch (HttpExceptionInterface $exception) {
+            throw $exception;
+        } catch (Throwable $exception) {
+            $this->release($tenantLock);
+            $this->release($globalLock);
+
+            Log::warning('The heavy request limiter is unavailable, the request is let through.', ['exception' => $exception::class]);
+
+            return $next($request);
         }
 
         try {
             return $next($request);
         } finally {
-            $globalLock->release();
-            $tenantLock->release();
+            $this->release($globalLock);
+            $this->release($tenantLock);
+        }
+    }
+
+    private function release(?Lock $lock): void
+    {
+        if ($lock === null) {
+            return;
+        }
+
+        try {
+            $lock->release();
+        } catch (Throwable $exception) {
+            Log::warning('A heavy request slot could not be released, it expires on its own.', ['exception' => $exception::class]);
         }
     }
 
@@ -95,14 +126,19 @@ final readonly class LimitHeavyRequests
         return 'ip:'.$request->ip();
     }
 
-    private function busy(string $scope): JsonResponse
+    private function busy(Request $request, string $scope): Response
     {
         $retryAfter = max(1, (int) config('heavy-requests.retry_after_seconds'));
+        $message = __('errors.heavy_busy');
 
-        return new JsonResponse(
-            ['message' => 'Too many heavy requests in progress.', 'scope' => $scope],
-            Response::HTTP_TOO_MANY_REQUESTS,
-            ['Retry-After' => (string) $retryAfter],
-        );
+        if ($request->expectsJson()) {
+            return new JsonResponse(
+                ['message' => $message, 'scope' => $scope],
+                Response::HTTP_TOO_MANY_REQUESTS,
+                ['Retry-After' => (string) $retryAfter],
+            );
+        }
+
+        throw new HttpException(Response::HTTP_TOO_MANY_REQUESTS, $message, null, ['Retry-After' => (string) $retryAfter]);
     }
 }

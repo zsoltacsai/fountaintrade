@@ -1,0 +1,1 @@
+- Új, additív `Contracts\PurchaseReportSource` (`receiptsBetween`) és `PurchaseReceiptSummary`: áruátvétel-sorok tételsorok nélkül a Reports modul riportjához (`Purchasing\EloquentPurchaseReportSource`); a `PurchaseReceiptDirectory` változatlan.
