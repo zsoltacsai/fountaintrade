@@ -9,6 +9,7 @@ use App\Http\Middleware\EnsurePlatformAdministrator;
 use App\Http\Middleware\EnsurePlatformTwoFactor;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\LimitHeavyRequests;
 use App\Http\Middleware\RestrictToInternalNetwork;
 use App\Http\Middleware\SetLocale;
 use App\Monitoring\ExceptionCounter;
@@ -42,6 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->alias([
+            'heavy' => LimitHeavyRequests::class,
             'platform' => EnsurePlatformAdministrator::class,
             'platform.concealed' => EnsureConcealedPlatformAdministrator::class,
             'platform.2fa' => EnsurePlatformTwoFactor::class,

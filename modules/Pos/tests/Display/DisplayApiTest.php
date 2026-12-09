@@ -128,6 +128,52 @@ final class DisplayApiTest extends TestCase
             ->assertJsonPath('state.lines.0.name', 'Coffee');
     }
 
+    public function test_versions_published_in_the_same_millisecond_still_increase(): void
+    {
+        $this->enableFeature('pos.customer-display');
+        $this->freezeTime();
+
+        $versions = [];
+
+        for ($index = 0; $index < 4; $index++) {
+            $versions[] = (int) $this->putJson(route('pos.api.display.publish'), $this->state(), $this->bearer($this->token))
+                ->assertOk()
+                ->json('version');
+        }
+
+        $this->assertSame($versions, array_values(array_unique($versions)));
+        $sorted = $versions;
+        sort($sorted);
+        $this->assertSame($sorted, $versions);
+    }
+
+    public function test_a_display_code_is_not_consumed_while_the_flag_is_off(): void
+    {
+        $this->enableFeature('pos.customer-display');
+        $code = (string) $this->apiPost('pos.api.display.pairing-code', $this->token, [])->assertOk()->json('code');
+        $this->disableFeature('pos.customer-display');
+
+        $this->postJson(route('pos.api.display.pair'), ['code' => $code])->assertNotFound();
+        $this->postJson(route('pos.api.display.pair'), ['code' => $code])->assertNotFound();
+
+        $this->enableFeature('pos.customer-display');
+        $this->postJson(route('pos.api.display.pair'), ['code' => $code])->assertCreated();
+    }
+
+    public function test_the_published_locale_defaults_to_hungarian(): void
+    {
+        $this->enableFeature('pos.customer-display');
+        $displayCode = (string) $this->apiPost('pos.api.display.pairing-code', $this->token, [])->json('code');
+        $displayToken = (string) $this->postJson(route('pos.api.display.pair'), ['code' => $displayCode])->json('token');
+
+        $payload = $this->state();
+        unset($payload['locale']);
+        $this->putJson(route('pos.api.display.publish'), $payload, $this->bearer($this->token))->assertOk();
+
+        $this->getJson(route('pos.api.display.state'), $this->bearer($displayToken))->assertJsonPath('state.locale', 'hu');
+        $this->putJson(route('pos.api.display.publish'), $this->state(['locale' => 'de']), $this->bearer($this->token))->assertStatus(422);
+    }
+
     public function test_the_published_state_is_validated(): void
     {
         $this->enableFeature('pos.customer-display');

@@ -197,6 +197,20 @@ final class OfflineAdminPagesTest extends TestCase
         $this->assertSame('accepted', OfflineConflict::query()->findOrFail($conflictId)->status->value);
     }
 
+    public function test_an_accept_that_lost_the_race_to_a_reject_creates_no_sale(): void
+    {
+        $conflictId = $this->conflict(1);
+        $sync = $this->app->make(OfflineSynchronizer::class);
+        $stale = OfflineConflict::query()->findOrFail($conflictId);
+
+        $this->assertTrue($sync->reject(OfflineConflict::query()->findOrFail($conflictId), $this->manager->id, 'no'));
+        $this->assertNull($sync->accept($stale, $this->manager->id));
+
+        $this->assertSame(0, DB::table('pos_sales')->count());
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'pos.offline.conflict_accepted')->count());
+        $this->assertSame('rejected', OfflineConflict::query()->findOrFail($conflictId)->status->value);
+    }
+
     public function test_the_redirect_keeps_the_status_filter_of_the_page(): void
     {
         $conflictId = $this->conflict(1);

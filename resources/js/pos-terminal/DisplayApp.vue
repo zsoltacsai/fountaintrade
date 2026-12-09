@@ -6,6 +6,7 @@ import { IDLE_STATE, openDisplayChannel } from './display';
 import type { DisplayState } from './display';
 import { createDisplayApi } from './displayApi';
 import { detectLocale, setLocale, t } from './i18n';
+import { normalizePairingCode } from './pairing';
 import { encodeQr, qrPath } from './qr';
 
 const TOKEN_KEY = 'pos-display-token';
@@ -253,10 +254,12 @@ const qr = computed(() => {
                 {{ t('pos::terminal.display.pair.hint') }}
             </p>
             <Input
-                v-model="code"
+                :model-value="code"
                 autocomplete="off"
                 autocapitalize="characters"
-                maxlength="8"
+                @update:model-value="
+                    code = normalizePairingCode(String($event))
+                "
                 class="text-center font-mono text-xl tracking-widest uppercase"
                 :aria-label="t('pos::terminal.display.pair.code')"
             />

@@ -220,57 +220,72 @@ final readonly class OfflineSynchronizer
 
     public function accept(OfflineConflict $conflict, ?int $actorId): ?SyncResult
     {
-        $device = Device::query()->whereKey($conflict->device_id)->firstOrFail();
-        $payload = $conflict->payload;
+        return DB::transaction(function () use ($conflict, $actorId): ?SyncResult {
+            $locked = $this->lockPending($conflict);
 
-        $result = $conflict->kind === ConflictKind::Sale
-            ? $this->sale($device, $payload, true)
-            : $this->saleReturn($device, $payload, true);
+            if ($locked === null) {
+                return null;
+            }
 
-        if ($result->outcome === SyncOutcome::Conflict) {
+            $device = Device::query()->whereKey($locked->device_id)->firstOrFail();
+            $payload = $locked->payload;
+
+            $result = $locked->kind === ConflictKind::Sale
+                ? $this->sale($device, $payload, true)
+                : $this->saleReturn($device, $payload, true);
+
+            if ($result->outcome === SyncOutcome::Conflict) {
+                return $result;
+            }
+
+            $this->close($locked, $actorId, 'pos.offline.conflict_accepted', [
+                'status' => ConflictStatus::Accepted,
+                'sale_id' => $result->sale?->id,
+                'return_id' => $result->saleReturn?->id,
+            ]);
+
             return $result;
-        }
-
-        $resolved = $this->resolve($conflict, $actorId, 'pos.offline.conflict_accepted', [
-            'status' => ConflictStatus::Accepted,
-            'sale_id' => $result->sale?->id,
-            'return_id' => $result->saleReturn?->id,
-        ]);
-
-        return $resolved ? $result : null;
+        });
     }
 
     public function reject(OfflineConflict $conflict, ?int $actorId, ?string $note): bool
     {
-        return $this->resolve($conflict, $actorId, 'pos.offline.conflict_rejected', [
-            'status' => ConflictStatus::Rejected,
-            'resolution_note' => $note === null ? null : mb_substr($note, 0, 255),
-        ]);
+        return DB::transaction(function () use ($conflict, $actorId, $note): bool {
+            $locked = $this->lockPending($conflict);
+
+            if ($locked === null) {
+                return false;
+            }
+
+            $this->close($locked, $actorId, 'pos.offline.conflict_rejected', [
+                'status' => ConflictStatus::Rejected,
+                'resolution_note' => $note === null ? null : mb_substr($note, 0, 255),
+            ]);
+
+            return true;
+        });
+    }
+
+    private function lockPending(OfflineConflict $conflict): ?OfflineConflict
+    {
+        $locked = OfflineConflict::query()->lockForUpdate()->find($conflict->id);
+
+        return $locked instanceof OfflineConflict && $locked->status === ConflictStatus::Pending ? $locked : null;
     }
 
     /**
      * @param  array<string, mixed>  $attributes
      */
-    private function resolve(OfflineConflict $conflict, ?int $actorId, string $action, array $attributes): bool
+    private function close(OfflineConflict $locked, ?int $actorId, string $action, array $attributes): void
     {
-        return DB::transaction(function () use ($conflict, $actorId, $action, $attributes): bool {
-            $locked = OfflineConflict::query()->lockForUpdate()->find($conflict->id);
+        $locked->update([
+            ...$attributes,
+            'payload' => $this->withoutToken($locked->payload),
+            'resolved_by' => $actorId,
+            'resolved_at' => now(),
+        ]);
 
-            if (! $locked instanceof OfflineConflict || $locked->status !== ConflictStatus::Pending) {
-                return false;
-            }
-
-            $locked->update([
-                ...$attributes,
-                'payload' => $this->withoutToken($locked->payload),
-                'resolved_by' => $actorId,
-                'resolved_at' => now(),
-            ]);
-
-            $this->record($action, $locked, $actorId);
-
-            return true;
-        });
+        $this->record($action, $locked, $actorId);
     }
 
     /**

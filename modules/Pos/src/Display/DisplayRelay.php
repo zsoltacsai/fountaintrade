@@ -70,13 +70,29 @@ final readonly class DisplayRelay
      */
     public function publish(Device $device, array $state): int
     {
-        $key = $this->stateKey($device->tenant_id, $device->id);
-        $previous = $this->cache->get($key);
-        $version = max(is_array($previous) ? (int) $previous['version'] + 1 : 1, (int) now()->getTimestampMs());
+        $counter = $this->versionKey($device->tenant_id, $device->id);
 
-        $this->cache->put($key, ['version' => $version, 'state' => $state], now()->addMinutes(self::STATE_MINUTES));
+        $this->cache->add($counter, (int) now()->getTimestampMs(), now()->addHours(self::TOKEN_HOURS));
+
+        $version = (int) $this->cache->increment($counter);
+
+        $this->cache->put(
+            $this->stateKey($device->tenant_id, $device->id),
+            ['version' => $version, 'state' => $state],
+            now()->addMinutes(self::STATE_MINUTES),
+        );
 
         return $version;
+    }
+
+    /**
+     * @return array{tenant: int, device: int}|null
+     */
+    public function peek(string $code): ?array
+    {
+        $session = $this->cache->get($this->codeKey($code));
+
+        return is_array($session) ? ['tenant' => (int) $session['tenant'], 'device' => (int) $session['device']] : null;
     }
 
     /**
@@ -104,6 +120,11 @@ final readonly class DisplayRelay
     private function tokenKey(string $token): string
     {
         return 'pos:display:token:'.hash('sha256', $token);
+    }
+
+    private function versionKey(int $tenantId, int $deviceId): string
+    {
+        return 'pos:display:version:'.$tenantId.':'.$deviceId;
     }
 
     private function stateKey(int $tenantId, int $deviceId): string
