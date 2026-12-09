@@ -178,6 +178,16 @@ return [
             'accounting' => true,
         ],
         [
+            'id' => 'pos.offline_conflict_email',
+            'module' => 'Pos',
+            'data' => 'Buyer e-mail address kept in the payload of a pending offline conflict until the e-mailed receipt is decided',
+            'period' => ['kind' => 'days', 'config' => 'pos.offline.conflict_email_days', 'default' => 14],
+            'basis' => 'consent',
+            'action' => 'anonymize',
+            'enforced_by' => 'ft:pos:scrub-conflict-emails',
+            'note' => 'Removed on accept, reject and device revoke; the scheduled command removes it from conflicts left pending longer than the window. The address is never stored on a sale.',
+        ],
+        [
             'id' => 'cash.records',
             'module' => 'Cash',
             'data' => 'Cash registers, sessions and movements (operator reference)',

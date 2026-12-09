@@ -13,7 +13,10 @@ import {
     store as storeReturn,
     storno as storeStorno,
 } from '@/routes/pos/returns';
-import { receipt as saleReceipt } from '@/routes/pos/sales';
+import {
+    receipt as saleReceipt,
+    receiptEmail as sendReceiptEmail,
+} from '@/routes/pos/sales';
 
 type SaleLine = {
     id: number;
@@ -70,6 +73,7 @@ const props = defineProps<{
     returns: SaleReturn[];
     payment_methods: PaymentMethodOption[];
     canManageReturns: boolean;
+    receiptEmailEnabled: boolean;
 }>();
 
 const { t } = useI18n();
@@ -87,6 +91,15 @@ const stornoForm = useForm({
     refund_method: props.sale.payment_method,
     reason: '',
 });
+
+const emailForm = useForm({ email: '' });
+
+const submitReceiptEmail = (): void => {
+    emailForm.post(sendReceiptEmail.url(props.sale.id), {
+        preserveScroll: true,
+        onSuccess: () => emailForm.reset('email'),
+    });
+};
 
 const fieldError = (key: string): string | undefined =>
     (returnForm.errors as unknown as Record<string, string | undefined>)[key];
@@ -202,6 +215,33 @@ const submitStorno = (): void => {
                 </div>
             </div>
         </div>
+
+        <form
+            v-if="receiptEmailEnabled"
+            class="flex flex-col gap-3 rounded-lg border border-border p-4 sm:flex-row sm:items-end"
+            data-test="pos-receipt-email"
+            @submit.prevent="submitReceiptEmail"
+        >
+            <div class="grid flex-1 gap-2">
+                <Label for="receipt-email">{{
+                    t('pos::pos.receipt_email.label')
+                }}</Label>
+                <Input
+                    id="receipt-email"
+                    v-model="emailForm.email"
+                    type="email"
+                    autocomplete="off"
+                    maxlength="190"
+                    required
+                    :placeholder="t('pos::pos.receipt_email.placeholder')"
+                />
+                <InputError :message="emailForm.errors.email" />
+            </div>
+            <Button type="submit" :disabled="emailForm.processing">
+                <Spinner v-if="emailForm.processing" />
+                {{ t('pos::pos.receipt_email.submit') }}
+            </Button>
+        </form>
 
         <p
             v-if="sale.is_fully_returned"

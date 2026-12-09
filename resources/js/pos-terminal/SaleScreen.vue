@@ -214,6 +214,23 @@ function submitSearch(): void {
                 </label>
             </fieldset>
 
+            <div v-if="settings?.receipt_email" class="flex flex-col gap-1">
+                <label class="text-sm font-medium" for="receipt-email">{{
+                    t('pos::terminal.sale.receipt_email')
+                }}</label>
+                <Input
+                    id="receipt-email"
+                    v-model="state.receiptEmail"
+                    type="email"
+                    inputmode="email"
+                    autocomplete="off"
+                    maxlength="190"
+                    :placeholder="
+                        t('pos::terminal.sale.receipt_email_placeholder')
+                    "
+                />
+            </div>
+
             <div v-if="state.method === 'cash'" class="flex flex-col gap-1">
                 <label class="text-sm font-medium" for="cash-received">{{
                     t('pos::terminal.sale.cash_received')

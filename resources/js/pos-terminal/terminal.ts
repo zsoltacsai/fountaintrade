@@ -13,6 +13,7 @@ import {
     returnProblem,
 } from './documents';
 import type { CartLine } from './documents';
+import { looksLikeEmail } from './email';
 import { openStorage } from './idb';
 import { applyPairing } from './pairing';
 import {
@@ -50,6 +51,7 @@ export type SaleProblem =
     | 'empty'
     | 'cash_short'
     | 'cash_invalid'
+    | 'email_invalid'
     | 'quantity';
 
 type State = {
@@ -66,6 +68,7 @@ type State = {
     cart: CartLine[];
     method: PaymentMethod;
     cashInput: string;
+    receiptEmail: string;
     saleProblem: SaleProblem | null;
     receipt: SaleDocument | null;
     storageError: boolean;
@@ -85,6 +88,7 @@ const state = reactive<State>({
     cart: [],
     method: 'cash',
     cashInput: '',
+    receiptEmail: '',
     saleProblem: null,
     receipt: null,
     storageError: false,
@@ -483,6 +487,14 @@ async function completeSale(): Promise<SaleDocument | null> {
         }
     }
 
+    const receiptEmail = state.receiptEmail.trim();
+
+    if (receiptEmail !== '' && !looksLikeEmail(receiptEmail)) {
+        state.saleProblem = 'email_invalid';
+
+        return null;
+    }
+
     const uuid = randomUuid();
     const token = randomToken();
     const at = new Date();
@@ -500,11 +512,13 @@ async function completeSale(): Promise<SaleDocument | null> {
             method,
             cashReceivedMinor,
             note: null,
+            receiptEmail: receiptEmail === '' ? null : receiptEmail,
         }),
     )) as SaleDocument;
 
     state.cart = [];
     state.cashInput = '';
+    state.receiptEmail = '';
     state.saleProblem = null;
     state.receipt = document;
     await reloadDocuments();

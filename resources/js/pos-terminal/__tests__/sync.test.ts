@@ -71,6 +71,33 @@ function apiWith(
 }
 
 describe('queue flush', () => {
+    it('forgets the customer e-mail once the sale left the device', async () => {
+        const storage = memoryStorage();
+        const withEmail = sale(1);
+
+        if (withEmail.kind === 'sale') {
+            withEmail.payload.receipt_email = 'buyer@example.com';
+        }
+
+        await storage.putDocument(withEmail);
+
+        await flushQueue({
+            storage,
+            api: apiWith(() => ({
+                status: 201,
+                body: { status: 'created', server_time: 'T1', sale: { id: 5 } },
+            })),
+            touch: () => Promise.resolve(),
+        });
+
+        const [stored] = await storage.allDocuments();
+
+        expect(stored.status).toBe('synced');
+        expect(
+            stored.kind === 'sale' && stored.payload.receipt_email,
+        ).toBeNull();
+    });
+
     it('sends pending documents in device sequence order and records the results', async () => {
         const storage = memoryStorage();
         const touched: string[] = [];

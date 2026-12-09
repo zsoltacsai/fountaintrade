@@ -46,6 +46,17 @@ export function pendingInOrder(
         .sort((a, b) => a.device_sequence - b.device_sequence);
 }
 
+function scrubbed(document: TerminalDocument): TerminalDocument {
+    if (document.kind !== 'sale' || !document.payload.receipt_email) {
+        return document;
+    }
+
+    return {
+        ...document,
+        payload: { ...document.payload, receipt_email: null },
+    };
+}
+
 export async function flushQueue({
     storage,
     api,
@@ -69,21 +80,21 @@ export async function flushQueue({
 
             if (response.status === 201 || response.status === 200) {
                 await storage.putDocument({
-                    ...document,
+                    ...scrubbed(document),
                     status: 'synced',
                     result,
                 });
                 outcome.sent++;
             } else if (response.status === 202) {
                 await storage.putDocument({
-                    ...document,
+                    ...scrubbed(document),
                     status: 'conflict',
                     result,
                 });
                 outcome.conflicts++;
             } else {
                 await storage.putDocument({
-                    ...document,
+                    ...scrubbed(document),
                     status: 'invalid',
                     result,
                 });
@@ -130,6 +141,7 @@ export async function syncCatalog({
                 location: page.location,
                 sale_sound: page.settings.sale_sound,
                 customer_display: page.settings.customer_display ?? false,
+                receipt_email: page.settings.receipt_email ?? false,
             });
             await touch(page.server_time);
 
