@@ -8,9 +8,11 @@ use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Pos\Models\Device;
 use FountainTrade\Pos\Models\OfflineConflict;
+use FountainTrade\Pos\Offline\OfflineSynchronizer;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithOfflineDevices;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -165,6 +167,67 @@ final class OfflineAdminPagesTest extends TestCase
             ->assertRedirect(route('pos.conflicts.index'));
 
         $this->assertSame('rejected', OfflineConflict::query()->findOrFail($conflictId)->status->value);
+    }
+
+    public function test_a_double_accept_writes_one_audit_row_and_one_sale(): void
+    {
+        $conflictId = $this->conflict(1);
+        $sync = $this->app->make(OfflineSynchronizer::class);
+        $first = OfflineConflict::query()->findOrFail($conflictId);
+        $second = OfflineConflict::query()->findOrFail($conflictId);
+
+        $this->assertNotNull($sync->accept($first, $this->manager->id));
+        $this->assertNull($sync->accept($second, $this->manager->id));
+
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'pos.offline.conflict_accepted')->count());
+        $this->assertSame(1, DB::table('pos_sales')->count());
+        $this->assertSame('accepted', OfflineConflict::query()->findOrFail($conflictId)->status->value);
+    }
+
+    public function test_a_stale_reject_after_an_accept_changes_nothing(): void
+    {
+        $conflictId = $this->conflict(1);
+        $sync = $this->app->make(OfflineSynchronizer::class);
+        $stale = OfflineConflict::query()->findOrFail($conflictId);
+
+        $this->assertNotNull($sync->accept(OfflineConflict::query()->findOrFail($conflictId), $this->manager->id));
+        $this->assertFalse($sync->reject($stale, $this->manager->id, 'late'));
+
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'pos.offline.conflict_rejected')->count());
+        $this->assertSame('accepted', OfflineConflict::query()->findOrFail($conflictId)->status->value);
+    }
+
+    public function test_an_accept_that_lost_the_race_to_a_reject_creates_no_sale(): void
+    {
+        $conflictId = $this->conflict(1);
+        $sync = $this->app->make(OfflineSynchronizer::class);
+        $stale = OfflineConflict::query()->findOrFail($conflictId);
+
+        $this->assertTrue($sync->reject(OfflineConflict::query()->findOrFail($conflictId), $this->manager->id, 'no'));
+        $this->assertNull($sync->accept($stale, $this->manager->id));
+
+        $this->assertSame(0, DB::table('pos_sales')->count());
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'pos.offline.conflict_accepted')->count());
+        $this->assertSame('rejected', OfflineConflict::query()->findOrFail($conflictId)->status->value);
+    }
+
+    public function test_the_redirect_keeps_the_status_filter_of_the_page(): void
+    {
+        $conflictId = $this->conflict(1);
+        $filtered = route('pos.conflicts.index', ['status' => 'rejected']);
+
+        $this->actingAs($this->manager)->from($filtered)
+            ->post(route('pos.conflicts.reject', ['conflict' => $conflictId]))
+            ->assertRedirect($filtered);
+        $this->actingAs($this->manager)->from($filtered)
+            ->post(route('pos.conflicts.accept', ['conflict' => $conflictId]))
+            ->assertRedirect($filtered);
+    }
+
+    public function test_the_conflicts_page_carries_the_offline_window_hours(): void
+    {
+        $this->actingAs($this->manager)->get(route('pos.conflicts.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('window_hours', OfflineSynchronizer::WINDOW_HOURS));
     }
 
     public function test_the_json_api_keeps_its_shape_for_the_new_serialisation(): void
