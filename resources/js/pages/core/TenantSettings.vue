@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
+import { usePermissions } from '@/composables/usePermissions';
 import {
     privacy as privacySettings,
     update as updateSettings,
@@ -52,6 +53,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const { can } = usePermissions();
 
 const settingsForm = useForm({
     name: props.tenant.name,
@@ -428,6 +430,7 @@ const selectClass =
         </Link>
 
         <Link
+            v-if="can('core.privacy.manage')"
             :href="privacyTemplates.url()"
             class="text-sm underline"
             data-test="privacy-templates-link"

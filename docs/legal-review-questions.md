@@ -1,6 +1,6 @@
 # Jogi átnézés: kérdéslista az adatvédelmi alapokhoz (7a. szakasz)
 
-Állapot: 2026-12-12. Ügyvédnek továbbítható; a részletek: [`data-protection.md`](data-protection.md) (5., 6., 11. pont), [`legal-todo.md`](legal-todo.md), [`data-retention.md`](data-retention.md). A szövegek forrása `resources/legal/{hu,en}/`, a jogrendszeri adatok `modules/Core/config/privacy-regimes.php`. Minden szöveg „tervezet”, amíg a `config/legal.php` `reviewed` értéke `false`; nem jogi tanács.
+Állapot: 2026-12-09. Ügyvédnek továbbítható; a részletek: [`data-protection.md`](data-protection.md) (5., 6., 11. pont), [`legal-todo.md`](legal-todo.md), [`data-retention.md`](data-retention.md). A szövegek forrása `resources/legal/{hu,en}/`, a jogrendszeri adatok `modules/Core/config/privacy-regimes.php`. Minden szöveg „tervezet”, amíg a `config/legal.php` `reviewed` értéke `false`; nem jogi tanács.
 
 ## A. Jóváhagyásra váró szövegek
 

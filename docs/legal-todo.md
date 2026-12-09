@@ -1,10 +1,8 @@
 # Jogi dokumentumok – nyitott feladatok
 
-A jogi oldalak (`/terms`, `/privacy`, `/dpa`) és a forrásuk (`resources/legal/hu/*.md`, `config/legal.php`) elkészültek. A 7a. szakasz (adatvédelmi alapok) szeletterve és a jóváhagyásra váró szövegek listája: [`data-protection.md`](data-protection.md). Az alábbi pontok a tulajdonos feladatai, amíg nincsenek kész, a dokumentumok „tervezet” állapotban jelennek meg (`config/legal.php` → `reviewed: false`).
+A jogi oldalak (`/terms`, `/privacy`, `/dpa`) és a forrásuk (`resources/legal/hu/*.md`, `config/legal.php`) elkészültek. A 7a. szakasz (adatvédelmi alapok) szeletterve és a jóváhagyásra váró szövegek listája: [`data-protection.md`](data-protection.md). Az alábbi pontok a tulajdonos feladatai, amíg nincsenek kész, a dokumentumok „tervezet” állapotban jelennek meg (`config/legal.php` → `reviewed: false`). Az ügyvédnek továbbítható, egy oldalas kérdéslista: [`legal-review-questions.md`](legal-review-questions.md).
 
-Az ügyvédnek továbbítható, egy oldalas kérdéslista: [`legal-review-questions.md`](legal-review-questions.md).
-
-
+## Kötelező a hatálybalépés előtt
 
 0. **Adatfeldolgozói szerződés (S9):** a `variables` szakasz `provider.*`, `email.provider`, `payment.provider`, `invoicing.provider` értékei az 1. és 3. mellékletbe és a 8. pontba kerülnek; a hu és en szöveg, valamint az EU/UK/US melléklet jogi felülvizsgálata után a `legal.reviewed` kapcsolja ki a „tervezet” jelzést. A DPA verzióját (`legal.documents.dpa.version`) a jóváhagyott szöveg után kell emelni, hogy minden bérlő újra elfogadja. Az elfogadási folyamat (regisztrációnál és a beállításokban, verzióval, lenyomattal és időbélyeggel) az S9-ben elkészült, ezért külön teendő nincs.
    A letöltött példány és a nyilvános szöveg `legal.reviewed = false` esetén tervezetként jelenik meg (a „Hatályos” fejléc helyett „Tervezet kelte”).

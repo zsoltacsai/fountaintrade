@@ -48,8 +48,8 @@ return [
         ],
         'customer_privacy_notice' => [
             'file' => 'templates/ugyfel-adatkezelesi-tajekoztato.md',
-            'version' => '2026-12-12',
-            'updated_at' => ['hu' => '2026. december 12.', 'en' => 'December 12, 2026'],
+            'version' => '2026-12-09',
+            'updated_at' => ['hu' => '2026. december 9.', 'en' => 'December 9, 2026'],
             'titles' => [
                 'hu' => 'Adatkezelési tájékoztató a vásárlók felé (sablon)',
                 'en' => 'Privacy notice for your customers (template)',
@@ -57,8 +57,8 @@ return [
         ],
         'processing_record' => [
             'file' => 'templates/adatkezelesi-nyilvantartas.md',
-            'version' => '2026-12-12',
-            'updated_at' => ['hu' => '2026. december 12.', 'en' => 'December 12, 2026'],
+            'version' => '2026-12-09',
+            'updated_at' => ['hu' => '2026. december 9.', 'en' => 'December 9, 2026'],
             'titles' => [
                 'hu' => 'Adatkezelési tevékenységek nyilvántartása, GDPR 30. cikk (sablon)',
                 'en' => 'Record of processing activities, Article 30 GDPR (template)',
@@ -66,8 +66,8 @@ return [
         ],
         'request_responses' => [
             'file' => 'templates/erintetti-kerelmek-valaszai.md',
-            'version' => '2026-12-12',
-            'updated_at' => ['hu' => '2026. december 12.', 'en' => 'December 12, 2026'],
+            'version' => '2026-12-09',
+            'updated_at' => ['hu' => '2026. december 9.', 'en' => 'December 9, 2026'],
             'titles' => [
                 'hu' => 'Válaszlevél-sablonok az érintetti kérelmekre',
                 'en' => 'Response letter templates for data subject requests',

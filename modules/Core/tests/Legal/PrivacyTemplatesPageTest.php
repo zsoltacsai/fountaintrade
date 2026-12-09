@@ -45,7 +45,7 @@ final class PrivacyTemplatesPageTest extends TestCase
                 ->where('templates.1.key', 'processing_record')
                 ->where('templates.2.key', 'request_responses')
                 ->where('templates.0.reviewed', false)
-                ->where('templates.0.version', '2026-12-12'));
+                ->where('templates.0.version', '2026-12-09'));
 
         $this->actingAs($owner)
             ->getJson(route('core.tenant-settings.privacy-templates.index'))
@@ -60,7 +60,7 @@ final class PrivacyTemplatesPageTest extends TestCase
         $response = $this->actingAs($owner)->get(route('core.tenant-settings.privacy-templates.download', 'customer_privacy_notice'));
 
         $response->assertOk();
-        $this->assertStringContainsString('attachment; filename="customer_privacy_notice-2026-12-12.md"', (string) $response->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('attachment; filename="customer_privacy_notice-2026-12-09.md"', (string) $response->headers->get('Content-Disposition'));
         $this->assertStringStartsWith('text/markdown', (string) $response->headers->get('Content-Type'));
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
         $content = (string) $response->getContent();

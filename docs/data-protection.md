@@ -1,6 +1,6 @@
 # Adatvédelmi alapok (7a. szakasz): lefedettség és szeletterv
 
-Állapot: 2026-12-12 (az S10 után; a záró lefedettségi tábla a 11. pontban van). A terv 7a. sora: „adatfeldolgozói szerződés sablon, sütikezelés, hozzájárulás-nyilvántartás, adatmegőrzési szabályok (EU, UK és USA-beli bérlőknek is)”; kész, ha az éles használat jogszerűen indulhat. A 21. pont szerint az Adatvédelmi alapok a Core és a Website rétegbe kerülnek, az országonkénti eltérések jelzése pedig az országmodulok helyett (amíg azok nincsenek) a Core-ba.
+Állapot: 2026-12-09 (az S10 után; a záró lefedettségi tábla a 11. pontban van). A terv 7a. sora: „adatfeldolgozói szerződés sablon, sütikezelés, hozzájárulás-nyilvántartás, adatmegőrzési szabályok (EU, UK és USA-beli bérlőknek is)”; kész, ha az éles használat jogszerűen indulhat. A 21. pont szerint az Adatvédelmi alapok a Core és a Website rétegbe kerülnek, az országonkénti eltérések jelzése pedig az országmodulok helyett (amíg azok nincsenek) a Core-ba.
 
 **Tervezet-szabály.** Minden jogi szöveg és sablon (adatfeldolgozói szerződés, adatvédelmi tájékoztató, süti-tájékoztató, a bérlőknek szóló sablonok) sablon, jogászi jóváhagyásig „tervezet”: a felületen sáv jelzi (`config/legal.php` → `reviewed: false`), a letöltött fájlban vízjel-sor áll, és ez a doksi is így tartja nyilván (5. pont). Jogi tanácsnak nem tekinthető; a jóváhagyás a tulajdonos (jogász) feladata, a lista a [`legal-todo.md`](legal-todo.md)-ban él, az ügyvédnek továbbítható kérdéslista a [`legal-review-questions.md`](legal-review-questions.md)-ben.
 
@@ -78,8 +78,8 @@ A szövegek forrása a megadott fájl; a „tervezet” jelzés a `config/legal.
 | Adatkezelési tájékoztató (en) | `resources/legal/en/adatkezelesi-tajekoztato.md` | tervezet (S10), a magyar szöveg fordítása; a verziója a `legal.version` (egyezik a magyarral) |
 | Süti-tájékoztató (hu, en) | `resources/legal/{hu,en}/suti-tajekoztato.md` | tervezet (S4); a süti-táblázat a nyilvántartásból generálódik; a verziója egyezik a `core_privacy.policy_version` értékkel |
 | Jogrendszer-melléklet (EU/UK/US, hu és en) | `resources/legal/{hu,en}/adatfeldolgozoi-szerzodes-melleklet-{eu,uk,us}.md` | tervezet (S9); az SCC-, UK Addendum- és CCPA-hivatkozások jogi ellenőrzésre várnak |
-| Bérlői adatvédelmi tájékoztató sablon (vásárlók felé), adatkezelési nyilvántartás sablon (GDPR 30. cikk) | `resources/legal/{hu,en}/templates/ugyfel-adatkezelesi-tajekoztato.md`, `adatkezelesi-nyilvantartas.md` | tervezet (S10), verzió `2026-12-12`; a jogrendszer-függő bekezdések a `core::templates` fordításban vannak |
-| Az érintetti kérelmekre adott válasz-sablonok (visszaigazolás, hozzáférés, helyesbítés, törlés, hordozhatóság, tiltakozás, meghosszabbítás, elutasítás) | `resources/legal/{hu,en}/templates/erintetti-kerelmek-valaszai.md` | tervezet (S10), verzió `2026-12-12` |
+| Bérlői adatvédelmi tájékoztató sablon (vásárlók felé), adatkezelési nyilvántartás sablon (GDPR 30. cikk) | `resources/legal/{hu,en}/templates/ugyfel-adatkezelesi-tajekoztato.md`, `adatkezelesi-nyilvantartas.md` | tervezet (S10), verzió `2026-12-09`; a jogrendszer-függő bekezdések a `core::templates` fordításban vannak |
+| Az érintetti kérelmekre adott válasz-sablonok (visszaigazolás, hozzáférés, helyesbítés, törlés, hordozhatóság, tiltakozás, meghosszabbítás, elutasítás) | `resources/legal/{hu,en}/templates/erintetti-kerelmek-valaszai.md` | tervezet (S10), verzió `2026-12-09` |
 
 ## 6. Nyitott kérdések a tulajdonosnak és a jogásznak
 
@@ -185,7 +185,7 @@ Az S10 a D5 tétel: a platform angol adatkezelési tájékoztatóját (`resource
 - **Hiányzó adat.** Ha a bérlő profiljából egy adat hiányzik, a sablonban `[szögletes zárójeles]` helyőrző marad (`config/legal.php` `controller.*`, `request.*`), nem üres hely vagy `{{…}}`.
 - **Kérelemhez kötött levelek.** A `GET /app/privacy/requests/{id}/response-letters` a levelek csomagját a kérelem ügyszámával (`#id`), típusával, beérkezési, hatályos határidejével és meghosszabbított határidejével tölti ki. Az érintett azonosítóját (`subject_id`) és adatát soha nem tartalmazza (teszt őrzi). A kérelem-nyilvántartás minden során megjelenik a link (nyitott, lezárt és elutasított kérelemnél is).
 - **Felület.** `GET /app/settings/tenant/privacy-templates` (Munkaterület-beállítások, „Adatvédelmi sablonok”): a három sablon előnézete és letöltése Markdown fájlként (`GET …/privacy-templates/{kulcs}`). Jogosultság: `core.privacy.manage` (tulajdonos), kapcsoló: `core.tenant-settings` (a kérelemhez kötött levél: `core.privacy-requests`).
-- **Tervezet.** Amíg a `config/legal.php` `reviewed` értéke `false`, a felületen sáv jelzi, a letöltött fájl első sora „tervezet” megjegyzés (`core::templates.download.draft_line`). A sablonok verziója `legal.documents.<kulcs>.version` (`2026-12-12`).
+- **Tervezet.** Amíg a `config/legal.php` `reviewed` értéke `false`, a felületen sáv jelzi, a letöltött fájl első sora „tervezet” megjegyzés (`core::templates.download.draft_line`). A sablonok verziója `legal.documents.<kulcs>.version` (`2026-12-09`).
 - **Nem rész.** A sablonok nem jogi tanácsok; a nyilvántartás-sablon csak a FountainTrade által kezelt adatokat sorolja (vevők, számlák, POS, beszerzés, felhasználók, kérelmek), a bérlő rendszeren kívüli adatkezelését (bér, kamera, webshop) a bérlőnek kell kiegészítenie. A megőrzési nyilvántartás (`docs/data-retention.md`) és a sablonok szövege külön karbantartott; a megőrzési idők a sablonban a konfigurációból, az adatkörök felsorolása kézzel írt.
 
 ## 11. Záró lefedettségi tábla (7a. szakasz, S1–S10)
