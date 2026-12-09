@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature\Http;
 
 use App\Http\Middleware\LimitHeavyRequests;
+use Illuminate\Cache\ArrayLock;
+use Illuminate\Cache\ArrayStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Cache\ArrayStore;
-use Illuminate\Cache\ArrayLock;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
