@@ -117,7 +117,7 @@ jobs:
     deploy:
         name: deploy
         runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
-        timeout-minutes: 20
+        timeout-minutes: 30
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-deploy
             APP_IMAGE: fountaintrade-app:ci-${{ github.run_id }}-${{ github.run_attempt }}-deploy

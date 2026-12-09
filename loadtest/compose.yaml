@@ -56,6 +56,8 @@ services:
             - "--innodb-buffer-pool-size=${LT_DB_BUFFER_POOL:?}"
             - "--innodb-log-file-size=1G"
             - "--innodb-flush-log-at-trx-commit=${LT_DB_FLUSH:-1}"
+            - "--innodb-autoinc-lock-mode=${LT_DB_AUTOINC:-1}"
+            - "--innodb-snapshot-isolation=${LT_DB_SNAPSHOT_ISOLATION:-1}"
             - "--max-connections=500"
             - "--character-set-server=utf8mb4"
             - "--collation-server=utf8mb4_unicode_ci"
