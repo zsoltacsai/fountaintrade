@@ -142,7 +142,7 @@ final class DataGenerator
     }
 
     /**
-     * @param  list<int>|null  $tenantIds
+     * @param  array<int, int>  $tenantIds
      */
     private function tenantScope(array $tenantIds): string
     {
@@ -154,7 +154,7 @@ final class DataGenerator
      */
     private function allTenantIds(): array
     {
-        return $this->db->table('lt_tenants')->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        return array_values($this->db->table('lt_tenants')->orderBy('id')->pluck('id')->map(fn ($id): int => (int) $id)->all());
     }
 
     private function reset(): void
