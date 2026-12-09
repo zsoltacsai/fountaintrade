@@ -7,6 +7,7 @@
 | Fájl | Tartalom |
 |---|---|
 | [`install.md`](install.md) | az első telepítés: gazdagép, projektfájlok, `ft-bootstrap`, titkok, mentés, frissítő kulcsok, `ft-deploy install` |
+| [`go-live-checklist.md`](go-live-checklist.md) | az első éles indulás ütemezett ellenőrzőlistája: titkok, mentés, a második CI-futtató eltávolítása, tanúsítvány-átállás |
 | [`tls.md`](tls.md) | DNS, TLS-lezárás az edge-en, tanúsítvány kiadása és megújítása (`ft-tls`), HSTS, visszaállás |
 | [`routine.md`](routine.md) | napi, heti és havi teendők, frissítés és visszalépés, riasztás esetén teendők, kapacitás |
 | [`error-reporting.md`](error-reporting.md) | az opcionális hibafigyelés (Sentry-protokoll, GlitchTip): bekapcsolás, adatvédelem, hibakeresés |

@@ -58,10 +58,49 @@ setup() {
     [[ $output == *"FT_TLS_DOMAIN"* ]]
 
     export FT_TLS_DOMAIN=shop.example.test
-    export FT_TLS_EMAIL=
+    export FT_TLS_EMAIL=not-an-address
     run tls issue
     [ "$status" -eq 1 ]
     [[ $output == *"FT_TLS_EMAIL"* ]]
+}
+
+@test "issue without a contact address registers without e-mail and says so" {
+    export FT_TLS_EMAIL=
+    run tls issue
+    [ "$status" -eq 0 ]
+    grep -q -- '--register-unsafely-without-email' "$STUB_LOG"
+    ! grep -q -- '--email' "$STUB_LOG"
+    [[ $output == *"no contact address"* ]]
+}
+
+@test "issue in standalone mode publishes port 80, needs no edge and does not mount the webroot" {
+    export FT_TLS_MODE=standalone
+    run tls issue
+    [ "$status" -eq 0 ]
+    grep -q -- '--publish 80:80' "$STUB_LOG"
+    grep -q 'certonly --standalone --preferred-challenges http --domain shop.example.test --email ops@example.test' "$STUB_LOG"
+    ! grep -q -- 'webroot' "$STUB_LOG"
+    [ -r "$FT_TLS_DIR/fullchain.pem" ]
+}
+
+@test "an unknown challenge mode is refused" {
+    export FT_TLS_MODE=dns
+    run tls issue
+    [ "$status" -eq 1 ]
+    [[ $output == *"FT_TLS_MODE"* ]]
+}
+
+@test "standalone renew installs a changed certificate without an edge to reload" {
+    export FT_TLS_MODE=standalone
+    tls issue
+    : >"$STUB_LOG"
+    export STUB_RENEW_CHANGES=1 STUB_RENEW_DOMAIN=shop.example.test
+    run tls renew
+    [ "$status" -eq 0 ]
+    grep -q -- 'renew --standalone --preferred-challenges http' "$STUB_LOG"
+    grep -q -- '--publish 80:80' "$STUB_LOG"
+    [[ $output == *"edge is not running"* ]]
+    ! grep -q 'nginx -s reload' "$STUB_LOG"
 }
 
 @test "issue fails when certbot fails and installs nothing" {
