@@ -31,6 +31,10 @@ final readonly class PaymentProviderRegistry
             return $this->app->environment('production') ? null : $this->app->make(FakePaymentProvider::class);
         }
 
+        if ($name === StripePaymentProvider::NAME) {
+            return $this->app->make(StripePaymentProvider::class);
+        }
+
         return null;
     }
 

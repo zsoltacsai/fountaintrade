@@ -14,7 +14,15 @@ A feltétel (`backup.md` 3. pont): más szolgáltató vagy legalább más fiók,
 | SFTP/tárdoboz (pl. szolgáltatói storage box) | olcsó, külön gép | az `ft-backup` most csak S3-at és (a 2. PR után) helyi lemezt ismer; az rclone SFTP-t tudja, de ez új munka és nincs kipróbálva |
 | Helyi lemez a VPS-en (2. PR) | azonnal használható, a szolgáltató kiválasztása nélkül | **nem katasztrófa-másolat**: a VPS elvesztésével a mentés is elvész. Csak átmeneti, a pilot indításáig |
 
-**Javaslat:** B2 vagy R2 az EU-régióban, külön fiókban és külön, csak a mentési bucketre szóló kulccsal, objektumzárral (D4). A helyi lemez csak átmenetként, a go-live előtt kicserélendő. Kell: szolgáltató és fiók, régió, bucketnév, a DPA/adatkezelői szerződés megléte.
+**Javaslat (a döntés előtt):** B2 vagy R2 az EU-régióban, külön fiókban és külön, csak a mentési bucketre szóló kulccsal, objektumzárral (D4). A helyi lemez csak átmenetként, a go-live előtt kicserélendő.
+
+**Döntés (2026-12-10, az Owner döntéseként a koordináló szál közvetítésében; az Owner közvetlen megerősítése a kulcsok átadásakor várható):**
+
+- **A mentés külső helye: Hetzner Object Storage.** Független a VPS szolgáltatójától (Hostman), ezért teljesül a „más szolgáltató” feltétel; az S3-kompatibilis API miatt az `ft-backup` csak konfigurációt kap (`FT_BACKUP_S3_ENDPOINT`, `FT_BACKUP_S3_REGION`, `FT_BACKUP_S3_BUCKET`, `FT_BACKUP_S3_PREFIX`, `FT_BACKUP_S3_PATH_STYLE`, a kulcspár a `backup.env`-ben), kódváltozás nincs.
+- **Az alkalmazás fájljai: Hostman S3** (az `AWS_*` változók). A kettő különböző szolgáltató és fiók.
+- A hozzáférési kulcsokat az Owner adja át; a tárba, a naplóba és a chatbe nem kerülnek (`backup.env`, `0600`).
+- **Még nyitott, a Hetzner Objektumtárra vonatkozóan, kipróbálásig ellenőrizendő:** a régió és a végpont címe (EU-régió legyen), a path-style végpont működése az `rclone` S3 `Other` szolgáltatójával, az objektumzár/verziózás támogatottsága és a `prune` törlésével való összhangja (D4), a díjak, a throttling és az 5xx-hibák kezelése, az adatfeldolgozók listájába vétel (DPA). A teljes mentési próba (B1–B11, [`vps-acceptance.md`](vps-acceptance.md)) a kiválasztott tárhelyen lefuttatandó; **eddig valódi S3-szolgáltatón semmi nincs kipróbálva** ([`../backup.md`](../backup.md) 8. pont).
+- A [`owner-decisions.md`](owner-decisions.md) (pilot) D1 pontja a mentés helyére még a korábbi ajánlást (B2) mutatja; a mentés kérdésében ez a fájl a mérvadó.
 
 ## D2. Az `APP_KEY` és az `app.env` további titkainak őrzése
 

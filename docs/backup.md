@@ -112,7 +112,7 @@ A hibát az `ft-monitor` jelzi (a `backup` és a `binlog` ellenőrzés a `backup
 ## 3. Beállítás a VPS-en
 
 1. Eszköz-image: `docker build -t fountaintrade-backup-tools:1 /opt/fountaintrade/ops/backup/tools` (vagy a kiadási workflow-ból, ha az elkészül).
-2. `/etc/fountaintrade/backup.env` (`chmod 600`) az `ops/backup/backup.env.example` alapján: a **külső hely** S3-végpontja, bucketje, előtagja és egy csak erre a bucketre szóló kulcspár. Ez más szolgáltató vagy legalább más fiók legyen, mint az alkalmazás S3-ja. Az értékek idézőjel nélkül (`docker run --env-file`).
+2. `/etc/fountaintrade/backup.env` (`chmod 600`) az `ops/backup/backup.env.example` alapján: a **külső hely** S3-végpontja, bucketje, előtagja és egy csak erre a bucketre szóló kulcspár. Ez más szolgáltató vagy legalább más fiók legyen, mint az alkalmazás S3-ja. Döntés (2026-12-10): a mentés **Hetzner Object Storage**-ra megy, az alkalmazás fájljai a Hostman S3-ra; a Hetzner-végpont és a kulcsok az Owner átadása után kerülnek a `backup.env`-be, valódi tárhelyen **nincs kipróbálva** ([`operations/backup-owner-decisions.md`](operations/backup-owner-decisions.md) D1). Az értékek idézőjel nélkül (`docker run --env-file`).
 3. Kulcsok (lásd 4. pont): `ft-backup keygen /etc/fountaintrade/backup-identity.txt` és egy offline kulcs; a két nyilvános kulcs soronként a `/etc/fountaintrade/backup-recipients.txt`-be. Aláírókulcs: `ft-backup signing-keygen /etc/fountaintrade/backup-signing.key` (a `.pub` másolata az offline kulcs mellé).
 4. A `deploy.env`-ben az `FT_BACKUP_*` kulcsok (`ops/deploy/deploy.env.example`).
 5. Első mentés kézzel: `ft-backup full`, `ft-backup binlog`, `ft-backup drill`; mindhárom 0. Utána a timerek.
