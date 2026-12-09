@@ -14,13 +14,12 @@ Ez a lista az első éles kiadás napjára készül. A `docs/pilot-install-check
 
 ## 2. A második CI-futtató eltávolítása (**kötelező, az élesítés előtt**)
 
-A VPS-re a terheléses mérés után egy második GitHub Actions futtató kerülhet (`ops/ci-runner`, saját Docker-in-Docker démonnal). A futtató a tár kódját, a privilegizált `docker:dind` konténert és a CI-jobokat futtatja, ezért éles szolgáltatás mellett a gépen **nem maradhat**.
+A VPS-en egy második GitHub Actions futtató fut (`vendolum-docker-1`, nem root `ftci` felhasználóval, `/home/ftci/ci/ops/ci-runner`, saját Docker-in-Docker démonnal; [`../ci-runner.md`](../ci-runner.md) „Második példány a VPS-en”). A futtató a tár kódját, a privilegizált `docker:dind` konténert és a CI-jobokat futtatja, ezért éles szolgáltatás mellett a gépen **nem maradhat**.
 
-- [ ] `RUNNER_TOKEN=$(gh api -X POST repos/zsoltacsai/fountaintrade/actions/runners/remove-token --jq .token) docker compose run --rm -e RUNNER_TOKEN runner unregister` (az `ops/ci-runner` mappából; a token nem kerül naplóba).
-- [ ] `docker compose down --volumes --remove-orphans`, majd `docker image prune -af` és `docker builder prune -af` (csak a futtató projekt után; az éles stack képeit ne érintse: a `compose.prod.yaml` szolgáltatásai még ne fussanak, vagy a prune csak a nem használt képeket törölje).
-- [ ] A GitHubon (`Settings → Actions → Runners`) a futtató eltűnt; `gh api repos/zsoltacsai/fountaintrade/actions/runners --jq '.runners[].name'` nem mutatja.
-- [ ] A futtató rendszerfelhasználója és könyvtára törölve; `docker ps -a` és `docker volume ls` nem mutat CI-maradékot.
-
+- [ ] Leállítás és kijegyzés (a hívó gépről, bejelentkezett `gh`-val; a token nem kerül naplóba): `gh api -X POST repos/zsoltacsai/fountaintrade/actions/runners/remove-token --jq .token | ssh root@<vps> 'read -r RUNNER_TOKEN; export RUNNER_TOKEN; cd /home/ftci/ci/ops/ci-runner && sudo -u ftci docker compose -f compose.yaml -f compose.vps.yaml stop runner && sudo --preserve-env=RUNNER_TOKEN -u ftci docker compose -f compose.yaml -f compose.vps.yaml run --rm --no-deps -e RUNNER_TOKEN runner unregister'`.
+- [ ] `sudo -u ftci docker compose -f compose.yaml -f compose.vps.yaml down --volumes --remove-orphans`, majd `docker image rm fountaintrade-ci-runner:2.338.2`; a dind adatai a `down --volumes`-szal törlődnek, a gazdagép Docker-démonján a CI-maradék (`docker ps -a`, `docker volume ls`, `docker image ls`) kézzel ellenőrizendő.
+- [ ] A GitHubon (`Settings → Actions → Runners`) a futtató eltűnt; `gh api repos/zsoltacsai/fountaintrade/actions/runners --jq '.runners[].name'` nem mutatja a `vendolum-docker-1`-et.
+- [ ] A `ftci` felhasználó és a `/home/ftci` törölve (`userdel -r ftci`); a `docker` csoportban nem marad ismeretlen tag (`getent group docker`).
 ## 3. A tanúsítvány megújítása (standalone → edge)
 
 - [ ] Amíg az edge nincs, a megújítás **standalone** (`FT_TLS_MODE=standalone`): a 80-as portnak szabadnak kell lennie, a `ufw` engedi. Az `ft-tls-renew.timer` engedélyezve (`systemctl list-timers ft-tls-renew.timer`).
