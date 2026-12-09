@@ -41,6 +41,8 @@ readonly CORE_UNITS=(
 readonly TLS_UNITS=(
     ops/vps/systemd/ft-tls-renew.service
     ops/vps/systemd/ft-tls-renew.timer
+    ops/vps/systemd/ft-tenant-tls-renew.service
+    ops/vps/systemd/ft-tenant-tls-renew.timer
 )
 readonly TOOLS=(
     ops/deploy/ft-deploy
@@ -48,6 +50,7 @@ readonly TOOLS=(
     ops/backup/ft-backup-report
     ops/monitor/ft-monitor
     ops/vps/ft-tls
+    ops/vps/ft-tenant-tls
     ops/vps/ft-bootstrap
 )
 readonly ENABLED_UNITS=(
@@ -57,7 +60,7 @@ readonly ENABLED_UNITS=(
     ft-backup-binlog.timer
     ft-backup-drill.timer
 )
-readonly TLS_ENABLED_UNITS=(ft-tls-renew.timer)
+readonly TLS_ENABLED_UNITS=(ft-tls-renew.timer ft-tenant-tls-renew.timer)
 
 declare -i PROBLEMS=0
 declare -i WARNINGS=0
@@ -192,6 +195,14 @@ check_commands() {
     done
 }
 
+check_dig() {
+    if command -v dig >/dev/null 2>&1; then
+        ok "command dig (customer domain DNS check)"
+    else
+        warn "dig is missing; ft-tenant-tls cannot verify customer domains (apt install bind9-dnsutils)"
+    fi
+}
+
 check_openssl() {
     local version
 
@@ -310,6 +321,7 @@ cmd_preflight() {
     check_systemd
     check_bash
     check_commands
+    check_dig
     check_openssl
     check_docker
     check_cosign
