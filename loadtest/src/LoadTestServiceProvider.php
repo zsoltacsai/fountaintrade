@@ -7,6 +7,7 @@ namespace LoadTest;
 use Illuminate\Support\ServiceProvider;
 use LoadTest\Console\DatabaseSizeCommand;
 use LoadTest\Console\GenerateCommand;
+use LoadTest\Console\GenerateDaysCommand;
 
 final class LoadTestServiceProvider extends ServiceProvider
 {
@@ -19,7 +20,7 @@ final class LoadTestServiceProvider extends ServiceProvider
         $this->loadRoutesFrom($root.'/routes.php');
 
         if ($this->app->runningInConsole()) {
-            $this->commands([GenerateCommand::class, DatabaseSizeCommand::class]);
+            $this->commands([GenerateCommand::class, GenerateDaysCommand::class, DatabaseSizeCommand::class]);
         }
     }
 }
