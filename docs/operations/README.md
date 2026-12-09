@@ -13,6 +13,7 @@
 | [`tls.md`](tls.md) | DNS, TLS-lezárás az edge-en, tanúsítvány kiadása és megújítása (`ft-tls`), HSTS, visszaállás |
 | [`routine.md`](routine.md) | napi, heti és havi teendők, frissítés és visszalépés, riasztás esetén teendők, kapacitás |
 | [`error-reporting.md`](error-reporting.md) | az opcionális hibafigyelés (Sentry-protokoll, GlitchTip): bekapcsolás, adatvédelem, hibakeresés |
+| [`preflight.md`](preflight.md) | az `ft:preflight` artisan parancs: csak olvasó éles-indulási ellenőrzés (konfiguráció, levelezés, jogi állapot, számlázási mód, mentés frissessége, törzsadat), titok nélküli kimenettel |
 | [`tenant-domains.md`](tenant-domains.md) | az ügyfél-domainek TLS-e: TXT-igazolás, HTTP-01, tanúsítvány-tár, megújítás, nginx-betöltés (`ft-tenant-tls`) |
 | [`vps-bootstrap-2026-12-08.md`](vps-bootstrap-2026-12-08.md) | az első valódi gépen (Ubuntu 26.04) lefuttatott előkészítés jegyzőkönyve, eltérések |
 | [`vps-acceptance.md`](vps-acceptance.md) | **VPS-átvételi lista**: mit kell a valódi gépen lefuttatni és milyen eredmény fogadható el |

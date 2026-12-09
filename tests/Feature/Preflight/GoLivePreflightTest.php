@@ -1,0 +1,416 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Preflight;
+
+use App\Health\HealthCheck;
+use App\Health\ReadinessProbe;
+use App\Monitoring\SchedulerHeartbeat;
+use FountainTrade\Core\Contracts\Features\FeatureScope;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\SeedsCoreVatReferenceData;
+use Tests\TestCase;
+
+final class GoLivePreflightTest extends TestCase
+{
+    use RefreshDatabase;
+    use SeedsCoreVatReferenceData;
+
+    private string $statusDirectory;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->statusDirectory = sys_get_temp_dir().'/ft-preflight-'.bin2hex(random_bytes(6));
+        mkdir($this->statusDirectory, 0777, true);
+
+        $this->seedCoreVatReferenceData();
+        $this->configureHealthyProduction();
+        $this->writeHostStatus();
+        $this->app->make(SchedulerHeartbeat::class)->beat();
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (glob($this->statusDirectory.'/*') ?: [] as $file) {
+            unlink($file);
+        }
+
+        rmdir($this->statusDirectory);
+
+        parent::tearDown();
+    }
+
+    public function test_a_healthy_production_configuration_passes_without_warnings(): void
+    {
+        [$exit, $report] = $this->preflight(['--strict' => true]);
+
+        $this->assertSame(0, $exit);
+        $this->assertTrue($report['passed']);
+        $this->assertSame(0, $report['counts']['warn']);
+        $this->assertSame(0, $report['counts']['fail']);
+        $this->assertSame('ok', $this->statusOf($report, 'app-url'));
+        $this->assertSame('ok', $this->statusOf($report, 'host-backup'));
+        $this->assertSame('ok', $this->statusOf($report, 'reference-data'));
+    }
+
+    public function test_the_text_output_lists_every_check_and_a_summary(): void
+    {
+        $this->artisan('ft:preflight')
+            ->expectsOutputToContain('OK   app-env: APP_ENV is production.')
+            ->expectsOutputToContain('preflight: ')
+            ->assertSuccessful();
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    #[DataProvider('blockingConfigurations')]
+    public function test_a_blocking_misconfiguration_fails_the_preflight(array $config, string $check): void
+    {
+        config($config);
+
+        [$exit, $report] = $this->preflight();
+
+        $this->assertSame(1, $exit);
+        $this->assertFalse($report['passed']);
+        $this->assertSame('fail', $this->statusOf($report, $check));
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function blockingConfigurations(): array
+    {
+        return [
+            'not production' => [['app.env' => 'local'], 'app-env'],
+            'debug on' => [['app.debug' => true], 'app-debug'],
+            'http url' => [['app.url' => 'http://vendolum.com'], 'app-url'],
+            'localhost url' => [['app.url' => 'https://localhost'], 'app-url'],
+            'ip url' => [['app.url' => 'https://203.0.113.10'], 'app-url'],
+            'reserved domain url' => [['app.url' => 'https://app.fountaintrade.test'], 'app-url'],
+            'missing key' => [['app.key' => ''], 'app-key'],
+            'short key' => [['app.key' => 'base64:'.base64_encode('short')], 'app-key'],
+            'no platform admins' => [['platform.admins' => []], 'platform-admins'],
+            'log mailer' => [['mail.default' => 'log'], 'mail-mailer'],
+            'local smtp host' => [['mail.mailers.smtp.host' => 'mailpit'], 'mail-smtp-host'],
+            'bad smtp port' => [['mail.mailers.smtp.port' => 0], 'mail-smtp-port'],
+            'reserved from address' => [['mail.from.address' => 'noreply@fountaintrade.test'], 'mail-from'],
+            'empty from address' => [['mail.from.address' => ''], 'mail-from'],
+            'misspelled billing mode' => [['billing.mode' => 'Live'], 'billing-mode'],
+            'live mode with the fake provider' => [['billing.mode' => 'live', 'billing.payment_provider' => 'fake'], 'billing-mode'],
+            'real provider without webhook secrets' => [['billing.payment_provider' => 'stripe', 'billing.webhook_secrets' => []], 'billing-webhook-secrets'],
+            'local filesystem' => [['filesystems.default' => 'local'], 'filesystem-default'],
+            'synchronous queue' => [['queue.default' => 'sync'], 'queue-connection'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    #[DataProvider('warningConfigurations')]
+    public function test_a_decision_item_warns_and_only_strict_mode_fails_on_it(array $config, string $check): void
+    {
+        config($config);
+
+        [$exit, $report] = $this->preflight();
+        [$strictExit] = $this->preflight(['--strict' => true]);
+
+        $this->assertSame(0, $exit);
+        $this->assertSame('warn', $this->statusOf($report, $check));
+        $this->assertSame(1, $strictExit);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function warningConfigurations(): array
+    {
+        return [
+            'legal documents not reviewed' => [['legal.reviewed' => false], 'legal-reviewed'],
+            'unfilled provider placeholder' => [['legal.variables' => ['provider.legal_name' => '[A szolgáltató teljes neve]']], 'legal-placeholders'],
+            'no health token' => [['health.token' => null], 'health-token'],
+            'development version' => [['monitoring.version' => 'dev'], 'release-version'],
+            'no update signing key' => [['updates.signing_key' => null], 'update-signing-key'],
+            'error reporting off' => [['error-reporting.dsn' => null], 'error-reporting'],
+            'no smtp credentials' => [['mail.mailers.smtp.username' => null], 'mail-smtp-credentials'],
+            'invalid platform admin entry' => [['platform.admins' => ['owner@example.org', 'not-an-address']], 'platform-admins'],
+            'live billing mode' => [['billing.mode' => 'live', 'billing.payment_provider' => 'stripe', 'billing.webhook_secrets' => ['whsec-sentinel']], 'billing-mode'],
+            'short identity key' => [['billing.identity_key' => 'short'], 'billing-identity-key'],
+            'production nav endpoint' => [['services.nav.base_url' => 'https://api.onlineszamla.nav.gov.hu/invoiceService/v3'], 'nav-invoice-endpoint'],
+            'nav receipt production switch' => [['receipt-data.production_enabled' => true], 'nav-receipt-production'],
+        ];
+    }
+
+    public function test_only_the_provider_side_placeholders_are_reported(): void
+    {
+        config(['legal.variables' => [
+            'provider.legal_name' => '[A szolgáltató teljes neve]',
+            'customer.legal_name' => '[A Megrendelő teljes neve]',
+            'request.reference' => '[Ügyszám]',
+        ]]);
+
+        [, $report] = $this->preflight();
+        $message = $this->messageOf($report, 'legal-placeholders');
+
+        $this->assertStringContainsString('1 provider placeholder', $message);
+        $this->assertStringContainsString('provider.legal_name', $message);
+        $this->assertStringNotContainsString('customer.legal_name', $message);
+    }
+
+    public function test_the_trial_flag_without_an_identity_key_fails_and_without_the_flag_warns(): void
+    {
+        config(['billing.identity_key' => null]);
+
+        [, $withoutFlag] = $this->preflight();
+        $this->assertSame('warn', $this->statusOf($withoutFlag, 'billing-identity-key'));
+
+        $this->enableFeature('billing.trial');
+
+        [$exit, $withFlag] = $this->preflight();
+        $this->assertSame('fail', $this->statusOf($withFlag, 'billing-identity-key'));
+        $this->assertSame(1, $exit);
+    }
+
+    public function test_an_open_checkout_or_nav_production_flag_warns(): void
+    {
+        $this->enableFeature('billing.checkout');
+        $this->enableFeature('receipt-data.enyugta-production');
+
+        [$exit, $report] = $this->preflight();
+
+        $this->assertSame(0, $exit);
+        $this->assertSame('warn', $this->statusOf($report, 'billing-checkout-flag'));
+        $this->assertSame('warn', $this->statusOf($report, 'nav-receipt-production'));
+        $this->assertStringContainsString('billing.checkout', $this->messageOf($report, 'platform-flags'));
+    }
+
+    public function test_a_flag_on_one_tenant_only_does_not_count_as_a_platform_flag(): void
+    {
+        $this->enableFeature('billing.checkout', FeatureScope::tenant('42'));
+
+        [, $report] = $this->preflight();
+
+        $this->assertSame('ok', $this->statusOf($report, 'billing-checkout-flag'));
+    }
+
+    public function test_a_failing_readiness_check_fails_the_preflight(): void
+    {
+        $this->app->instance(ReadinessProbe::class, new ReadinessProbe([$this->check('database', false), $this->check('redis', true)]));
+
+        [$exit, $report] = $this->preflight();
+
+        $this->assertSame(1, $exit);
+        $this->assertSame('fail', $this->statusOf($report, 'readiness-database'));
+        $this->assertSame('ok', $this->statusOf($report, 'readiness-redis'));
+    }
+
+    public function test_a_missing_or_old_scheduler_heartbeat_is_reported(): void
+    {
+        $this->app->make('cache.store')->forget(SchedulerHeartbeat::KEY);
+
+        [$exit, $report] = $this->preflight();
+        $this->assertSame(1, $exit);
+        $this->assertSame('fail', $this->statusOf($report, 'scheduler'));
+
+        $this->app->make(SchedulerHeartbeat::class)->beat();
+        $this->travel(200)->seconds();
+        $this->assertSame('warn', $this->statusOf($this->preflight()[1], 'scheduler'));
+
+        $this->travel(500)->seconds();
+        $this->assertSame('fail', $this->statusOf($this->preflight()[1], 'scheduler'));
+    }
+
+    public function test_an_unpublished_host_status_warns_and_a_stale_one_fails(): void
+    {
+        unlink($this->statusDirectory.'/monitor.json');
+
+        [$exit, $report] = $this->preflight();
+        $this->assertSame(0, $exit);
+        $this->assertSame('warn', $this->statusOf($report, 'host-monitor'));
+
+        $this->writeHostStatus(updatedAt: gmdate('Y-m-d\TH:i:s\Z', time() - 3600));
+
+        [$staleExit, $stale] = $this->preflight();
+        $this->assertSame(1, $staleExit);
+        $this->assertSame('fail', $this->statusOf($stale, 'host-monitor'));
+    }
+
+    public function test_a_critical_backup_or_a_missing_host_check_is_reported(): void
+    {
+        $this->writeHostStatus(['backup' => ['status' => 'crit', 'message' => 'no successful full backup recorded'], 'binlog' => ['status' => 'warn', 'message' => '']]);
+
+        [$exit, $report] = $this->preflight();
+
+        $this->assertSame(1, $exit);
+        $this->assertSame('fail', $this->statusOf($report, 'host-backup'));
+        $this->assertSame('warn', $this->statusOf($report, 'host-binlog'));
+        $this->assertSame('warn', $this->statusOf($report, 'host-certificate'));
+        $this->assertStringContainsString('no successful full backup recorded', $this->messageOf($report, 'host-backup'));
+    }
+
+    public function test_missing_reference_data_fails_the_preflight(): void
+    {
+        $this->app->make('db')->table('core_countries')->delete();
+
+        [$exit, $report] = $this->preflight();
+
+        $this->assertSame(1, $exit);
+        $this->assertSame('fail', $this->statusOf($report, 'reference-data'));
+        $this->assertStringContainsString('ft:reference:seed', $this->messageOf($report, 'reference-data'));
+    }
+
+    public function test_no_secret_value_reaches_the_output(): void
+    {
+        $secrets = [
+            'app.key' => 'base64:'.base64_encode(str_repeat('K', 32)),
+            'mail.mailers.smtp.username' => 'smtp-user-sentinel',
+            'mail.mailers.smtp.password' => 'smtp-password-sentinel',
+            'billing.webhook_secrets' => ['webhook-secret-sentinel'],
+            'billing.identity_key' => 'identity-key-sentinel-0123456789abcdef',
+            'error-reporting.dsn' => 'https://dsn-public-key-sentinel@errors.example.org/1',
+            'updates.signing_key' => 'signing-key-sentinel',
+            'health.token' => 'health-token-sentinel',
+            'services.nav.password' => 'nav-password-sentinel',
+            'services.nav.signing_key' => 'nav-signing-sentinel',
+        ];
+        config($secrets);
+
+        Artisan::call('ft:preflight');
+        $text = Artisan::output();
+        Artisan::call('ft:preflight', ['--json' => true]);
+        $json = Artisan::output();
+
+        foreach (['sentinel', str_repeat('K', 32), base64_encode(str_repeat('K', 32))] as $needle) {
+            $this->assertStringNotContainsString($needle, $text.$json);
+        }
+    }
+
+    public function test_the_json_report_has_a_stable_shape(): void
+    {
+        [, $report] = $this->preflight();
+
+        $this->assertSame(['passed', 'counts', 'checks'], array_keys($report));
+        $this->assertSame(['ok', 'warn', 'fail'], array_keys($report['counts']));
+        $this->assertSame(['id', 'status', 'message'], array_keys($report['checks'][0]));
+        $this->assertSame(array_sum($report['counts']), count($report['checks']));
+    }
+
+    /**
+     * @param  array<string, bool|string>  $options
+     * @return array{int, array{passed: bool, counts: array<string, int>, checks: list<array{id: string, status: string, message: string}>}}
+     */
+    private function preflight(array $options = []): array
+    {
+        $exit = Artisan::call('ft:preflight', ['--json' => true, ...$options]);
+
+        return [$exit, json_decode(Artisan::output(), true, 8, JSON_THROW_ON_ERROR)];
+    }
+
+    /**
+     * @param  array{checks: list<array{id: string, status: string, message: string}>}  $report
+     */
+    private function statusOf(array $report, string $id): string
+    {
+        return $this->entry($report, $id)['status'];
+    }
+
+    /**
+     * @param  array{checks: list<array{id: string, status: string, message: string}>}  $report
+     */
+    private function messageOf(array $report, string $id): string
+    {
+        return $this->entry($report, $id)['message'];
+    }
+
+    /**
+     * @param  array{checks: list<array{id: string, status: string, message: string}>}  $report
+     * @return array{id: string, status: string, message: string}
+     */
+    private function entry(array $report, string $id): array
+    {
+        foreach ($report['checks'] as $check) {
+            if ($check['id'] === $id) {
+                return $check;
+            }
+        }
+
+        $this->fail("The preflight report has no check [{$id}].");
+    }
+
+    private function check(string $name, bool $passes): HealthCheck
+    {
+        return new readonly class($name, $passes) implements HealthCheck
+        {
+            public function __construct(private string $name, private bool $passes) {}
+
+            public function name(): string
+            {
+                return $this->name;
+            }
+
+            public function check(): bool
+            {
+                return $this->passes;
+            }
+        };
+    }
+
+    private function configureHealthyProduction(): void
+    {
+        config([
+            'app.env' => 'production',
+            'app.debug' => false,
+            'app.url' => 'https://vendolum.com',
+            'app.key' => 'base64:'.base64_encode(str_repeat('a', 32)),
+            'platform.admins' => ['owner@example.org'],
+            'health.token' => 'health-token',
+            'monitoring.version' => '2.0.0-alpha.1',
+            'monitoring.status_dir' => $this->statusDirectory,
+            'updates.signing_key' => 'signing-key',
+            'error-reporting.dsn' => 'https://public@errors.example.org/1',
+            'filesystems.default' => 's3',
+            'queue.default' => 'redis',
+            'mail.default' => 'smtp',
+            'mail.mailers.smtp.host' => 'smtp.mail-provider.example.org',
+            'mail.mailers.smtp.port' => 587,
+            'mail.mailers.smtp.username' => 'smtp-user',
+            'mail.mailers.smtp.password' => 'smtp-password',
+            'mail.from.address' => 'noreply@vendolum.com',
+            'legal.reviewed' => true,
+            'legal.variables' => ['provider.legal_name' => 'Fountainbridge', 'customer.legal_name' => '[A Megrendelő teljes neve]'],
+            'billing.mode' => 'test',
+            'billing.payment_provider' => 'fake',
+            'billing.webhook_secrets' => [],
+            'billing.identity_key' => str_repeat('i', 40),
+            'services.nav.base_url' => 'https://api-test.onlineszamla.nav.gov.hu/invoiceService/v3',
+            'receipt-data.production_enabled' => false,
+        ]);
+
+        $this->app->instance(ReadinessProbe::class, new ReadinessProbe([
+            $this->check('database', true),
+            $this->check('redis', true),
+            $this->check('storage', true),
+        ]));
+    }
+
+    /**
+     * @param  array<string, array{status: string, message: string}>|null  $checks
+     */
+    private function writeHostStatus(?array $checks = null, ?string $updatedAt = null): void
+    {
+        $healthy = array_fill_keys(['backup', 'binlog', 'certificate', 'agent', 'deploy'], ['status' => 'ok', 'message' => '']);
+
+        file_put_contents($this->statusDirectory.'/monitor.json', json_encode([
+            'schema' => 1,
+            'updated_at' => $updatedAt ?? gmdate('Y-m-d\TH:i:s\Z'),
+            'interval_seconds' => 60,
+            'overall' => 'ok',
+            'checks' => $checks ?? $healthy,
+        ], JSON_THROW_ON_ERROR));
+    }
+}
