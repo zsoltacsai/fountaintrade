@@ -8,6 +8,8 @@
 |---|---|
 | [`install.md`](install.md) | az első telepítés: gazdagép, projektfájlok, `ft-bootstrap`, titkok, mentés, frissítő kulcsok, `ft-deploy install` |
 | [`go-live-checklist.md`](go-live-checklist.md) | az első éles indulás ütemezett ellenőrzőlistája: titkok, mentés, a második CI-futtató eltávolítása, tanúsítvány-átállás |
+| [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) | hézagelemzés: mi hiányzik ahhoz, hogy az első pilot bérlő élesben használja a rendszert (üzemeltetés, bevezetés, éles-indulási őrök, visszajelzési csatorna), és a javasolt PR-ek |
+| [`owner-decisions.md`](owner-decisions.md) | a Tulajdonos döntései a pilothoz (S3, kulcsőrzés, SMTP, szívverés, jogi átnézés, könyvelő, támogatás, pilot bérlő stb.) lehetőségekkel és ajánlással |
 | [`tls.md`](tls.md) | DNS, TLS-lezárás az edge-en, tanúsítvány kiadása és megújítása (`ft-tls`), HSTS, visszaállás |
 | [`routine.md`](routine.md) | napi, heti és havi teendők, frissítés és visszalépés, riasztás esetén teendők, kapacitás |
 | [`error-reporting.md`](error-reporting.md) | az opcionális hibafigyelés (Sentry-protokoll, GlitchTip): bekapcsolás, adatvédelem, hibakeresés |
