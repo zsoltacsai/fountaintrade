@@ -1,0 +1,1 @@
+- E-mailes nyugta, QA-javítások: a használhatatlan offline cím nem invalidálja az eladást, a cím nem szerepel az ütközés-listában, a függőben maradt ütközés címe 14 nap után (és visszavonáskor) törlődik (`ft:pos:scrub-conflict-emails`), a levél véglegesítés után kerül a sorba, az audit szereplője az elfogadó, a tárgy egy soros, az offline levél a bérlő alapnyelvén megy.

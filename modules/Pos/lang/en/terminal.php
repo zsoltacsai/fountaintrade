@@ -61,6 +61,8 @@ return [
         'search' => 'Find a product',
         'search_placeholder' => 'Name, SKU or barcode',
         'cannot_add' => 'This product cannot be added: it has no price or its VAT rate is unknown on this device.',
+        'receipt_email' => 'Receipt by e-mail (optional)',
+        'receipt_email_placeholder' => 'customer@example.com',
         'no_catalog' => 'No products yet. The catalog is downloaded when the terminal is online.',
         'price_placeholder' => 'Price',
         'add' => 'Add',
@@ -81,6 +83,7 @@ return [
         'empty' => 'Add at least one product.',
         'cash_short' => 'The cash received is less than the amount to pay.',
         'cash_invalid' => 'Enter the cash received as a number.',
+        'email_invalid' => 'The e-mail address is not valid.',
         'quantity' => 'A line has an invalid quantity.',
     ],
     'receipt' => [

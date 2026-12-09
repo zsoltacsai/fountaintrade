@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Cash\Contracts\CashBook;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
+use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Vat\VatRateNotFound;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
@@ -22,11 +23,13 @@ use FountainTrade\Pos\Models\OfflineConflict;
 use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Models\SaleLine;
 use FountainTrade\Pos\Models\SaleReturn;
+use FountainTrade\Pos\Receipts\ReceiptEmailer;
 use FountainTrade\Pos\Returns\ProcessReturn;
 use FountainTrade\Pos\Sales\Checkout;
 use FountainTrade\Pos\Sales\SaleVatDate;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 final readonly class OfflineSynchronizer
 {
@@ -43,12 +46,14 @@ final readonly class OfflineSynchronizer
         private SaleVatDate $vatDates,
         private CashBook $cash,
         private AuditLog $audit,
+        private ReceiptEmailer $receiptEmails,
+        private LocaleResolver $locales,
     ) {}
 
     /**
      * @param  array<string, mixed>  $payload
      */
-    public function sale(Device $device, array $payload, bool $override = false): SyncResult
+    public function sale(Device $device, array $payload, bool $override = false, ?int $resolvedBy = null): SyncResult
     {
         $uuid = (string) $payload['client_uuid'];
 
@@ -129,6 +134,10 @@ final readonly class OfflineSynchronizer
         $this->advance($device, $serial, $payload);
 
         $sale = $this->knownSale($uuid);
+
+        if ($sale instanceof Sale) {
+            $this->emailReceipt($sale, $device, $payload['receipt_email'] ?? null, $resolvedBy ?? $device->paired_by);
+        }
 
         return new SyncResult(SyncOutcome::Created, sale: $sale);
     }
@@ -224,7 +233,7 @@ final readonly class OfflineSynchronizer
             $payload = $locked->payload;
 
             $result = $locked->kind === ConflictKind::Sale
-                ? $this->sale($device, $payload, true)
+                ? $this->sale($device, $payload, true, $actorId)
                 : $this->saleReturn($device, $payload, true);
 
             if ($result->outcome === SyncOutcome::Conflict) {
@@ -442,9 +451,18 @@ final readonly class OfflineSynchronizer
      */
     private function withoutToken(array $payload): array
     {
-        unset($payload['receipt_token']);
+        unset($payload['receipt_token'], $payload['receipt_email']);
 
         return $payload;
+    }
+
+    private function emailReceipt(Sale $sale, Device $device, mixed $address, ?int $actorId): void
+    {
+        try {
+            $this->receiptEmails->sendIfRequested($sale->id, $address, $actorId, 'offline', $this->locales->forTenant((string) $device->tenant_id));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     private function serial(string $receiptNumber): int

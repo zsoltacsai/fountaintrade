@@ -42,6 +42,7 @@ export type CatalogSettings = {
     location: { id: number; code: string; name: string } | null;
     sale_sound: boolean;
     customer_display: boolean;
+    receipt_email: boolean;
 };
 
 export type CatalogCursor = {
@@ -56,7 +57,11 @@ export type CatalogPage = {
     currency: { code: string; fraction_digits: number };
     vat_rates: VatRate[];
     location: { id: number; code: string; name: string } | null;
-    settings: { sale_sound: boolean; customer_display?: boolean };
+    settings: {
+        sale_sound: boolean;
+        customer_display?: boolean;
+        receipt_email?: boolean;
+    };
     server_time: string;
 };
 
@@ -104,6 +109,7 @@ export type SalePayload = {
     payment_method: PaymentMethod;
     cash_received: string | null;
     note: string | null;
+    receipt_email?: string | null;
     lines: {
         product_sku: string;
         description: string;

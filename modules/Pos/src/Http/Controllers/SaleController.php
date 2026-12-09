@@ -31,6 +31,7 @@ use FountainTrade\Pos\Contracts\SaleDirectory;
 use FountainTrade\Pos\Contracts\SaleLineData;
 use FountainTrade\Pos\Contracts\SaleReturnData;
 use FountainTrade\Pos\Http\Requests\StoreSaleRequest;
+use FountainTrade\Pos\Receipts\ReceiptEmailer;
 use FountainTrade\Pos\Receipts\ReceiptService;
 use FountainTrade\Pos\Returns\QuantityMillis;
 use FountainTrade\Pos\Sales\Checkout;
@@ -159,6 +160,7 @@ final readonly class SaleController
         return Inertia::render('pos/Show', [
             ...$payload,
             'canManageReturns' => Gate::allows('pos.returns.manage'),
+            'receiptEmailEnabled' => $this->features->active(ReceiptEmailer::FLAG),
         ]);
     }
 
