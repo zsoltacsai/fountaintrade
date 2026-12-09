@@ -1,3 +1,4 @@
+import type { CountSubmission } from './count';
 import type { DisplayState } from './display';
 import type {
     CatalogCursor,
@@ -38,6 +39,20 @@ export type PairResponse = {
     };
 };
 
+export type StockTakeResponse = {
+    stock_take: {
+        id: number;
+        note: string | null;
+        opened_at: string;
+        counted: { product_id: number; quantity: string }[];
+    } | null;
+};
+
+export type CountsResponse = {
+    status: string;
+    results: { product_id: number; status: string }[];
+};
+
 export interface TerminalApi {
     pair(code: string): Promise<PairResponse>;
     ping(): Promise<{ server_time: string; device: DeviceInfo }>;
@@ -46,6 +61,11 @@ export interface TerminalApi {
     postReturn(payload: ReturnPayload): Promise<SyncResponse>;
     displayPairingCode(): Promise<{ code: string; expires_in_minutes: number }>;
     publishDisplay(state: DisplayState): Promise<void>;
+    stockTake(): Promise<StockTakeResponse>;
+    submitCounts(
+        stockTakeId: number,
+        counts: CountSubmission[],
+    ): Promise<CountsResponse>;
 }
 
 type Fetcher = typeof fetch;
@@ -195,6 +215,30 @@ export function createApi(
                 code: string;
                 expires_in_minutes: number;
             };
+        },
+        async stockTake() {
+            const response = await request('stock-take');
+
+            guard(response);
+
+            return (await json(response)) as unknown as StockTakeResponse;
+        },
+        async submitCounts(stockTakeId, counts) {
+            const response = await request('stock-take/counts', {
+                method: 'PUT',
+                body: JSON.stringify({
+                    stock_take_id: stockTakeId,
+                    counts,
+                }),
+            });
+
+            guard(response);
+
+            if (response.status === 422) {
+                return { status: 'invalid', results: [] };
+            }
+
+            return (await json(response)) as unknown as CountsResponse;
         },
         async publishDisplay(state) {
             const response = await request('display', {

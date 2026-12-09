@@ -67,6 +67,8 @@ function apiWith(
         postReturn: (payload) => respond(payload.device_sequence),
         displayPairingCode: () => Promise.reject(new Error('unused')),
         publishDisplay: () => Promise.resolve(),
+        stockTake: () => Promise.reject(new Error('unused')),
+        submitCounts: () => Promise.reject(new Error('unused')),
     };
 }
 
@@ -316,6 +318,8 @@ describe('catalog sync', () => {
             postReturn: () => Promise.reject(new Error('unused')),
             displayPairingCode: () => Promise.reject(new Error('unused')),
             publishDisplay: () => Promise.resolve(),
+            stockTake: () => Promise.reject(new Error('unused')),
+            submitCounts: () => Promise.reject(new Error('unused')),
             catalog: (cursor) => {
                 requested.push(cursor?.updated_after ?? null);
 
@@ -353,6 +357,8 @@ describe('catalog sync', () => {
             postReturn: () => Promise.reject(new Error('unused')),
             displayPairingCode: () => Promise.reject(new Error('unused')),
             publishDisplay: () => Promise.resolve(),
+            stockTake: () => Promise.reject(new Error('unused')),
+            submitCounts: () => Promise.reject(new Error('unused')),
             catalog: () => {
                 call++;
 

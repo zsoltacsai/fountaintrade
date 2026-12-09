@@ -70,4 +70,4 @@ A nyitott pontokról a döntésig a kód a lent jelölt (ideiglenes) választ ha
 6. **Sorszámfolytonosság.** A NAV csak a kezdő sorszámot kéri; hézag figyelmeztetés nincs. Elvárás-e a folytonosság, és ha igen, hogyan jelezzük?
 7. **Beküldött nap javítása.** Mikor és hogyan szabad egy elfogadott napot módosítani/érvényteleníteni (`/receipt/modify`, `/receipt/invalidate`)? Ez nincs megvalósítva; élesben a hibás nap javítása kézi.
 
-A válaszokat a `docs/modules/ReceiptData/handoff-log.md` naplóban és itt kell rögzíteni, a kódot (`BuildReceiptDataPreview`, `CashRounding`) pedig csak a válasz alapján módosítani.
+A válaszokat a `docs/modules/ReceiptData/handoff-log.md` naplóban és itt kell rögzíteni, a kódot (`BuildReceiptDataPreview`, `ReceiptSerialRange`) pedig csak a válasz alapján módosítani; a készpénz-kerekítést a ReceiptData nem számolja, a POS rögzített `roundingTotal` értékét veszi át.

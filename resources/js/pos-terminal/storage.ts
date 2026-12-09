@@ -7,6 +7,7 @@ import type {
     TerminalDocument,
 } from './types';
 import type { Contact } from './clock';
+import type { CountState } from './count';
 
 export type MetaValues = {
     credentials: Credentials;
@@ -15,6 +16,7 @@ export type MetaValues = {
     contact: Contact;
     counters: Counters;
     locale: string;
+    count: CountState;
 };
 
 export interface TerminalStorage {
