@@ -1,0 +1,1 @@
+- Kassza terminál PWA (`/pos-terminal`, `pos.offline` flag): `GET /api/v1/pos/catalog` (lapozott különbség), manifest, service worker, IndexedDB-sor, offline eladás és visszárú, nyugta QR-ral, 12 órás kliens-zár, csilingelés.

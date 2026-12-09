@@ -1,0 +1,1 @@
+- `ProductCatalog::changedSince` és `ProductData::$updatedAt` (additív): kulcslapozott különbség a POS offline terminál katalógus-szinkronjához.

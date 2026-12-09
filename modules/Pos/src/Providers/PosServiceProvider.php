@@ -52,6 +52,7 @@ final class PosServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/api.php');
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
+        $this->loadViewsFrom(dirname(__DIR__, 2).'/resources/views', 'pos');
         $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'pos');
 
         RateLimiter::for('pos-pair', static fn (Request $request): Limit => Limit::perMinute(5)->by('pos-pair:'.$request->ip()));
