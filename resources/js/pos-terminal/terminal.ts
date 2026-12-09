@@ -13,6 +13,7 @@ import {
     returnProblem,
 } from './documents';
 import type { CartLine } from './documents';
+import { looksLikeEmail } from './email';
 import { openStorage } from './idb';
 import { applyPairing } from './pairing';
 import {
@@ -436,18 +437,6 @@ const changeDue = computed(() => {
 
     return received === null ? null : received - totals.value.payable;
 });
-
-function looksLikeEmail(value: string): boolean {
-    const parts = value.split('@');
-
-    return (
-        value.length <= 190 &&
-        parts.length === 2 &&
-        parts[0].length > 0 &&
-        parts[1].includes('.') &&
-        !value.includes(' ')
-    );
-}
 
 async function completeSale(): Promise<SaleDocument | null> {
     const settings = state.settings;
