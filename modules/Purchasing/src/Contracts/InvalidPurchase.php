@@ -67,4 +67,9 @@ final class InvalidPurchase extends RuntimeException
     {
         return new self('invalid_order_transition');
     }
+
+    public static function amountTooLarge(): self
+    {
+        return new self('amount_too_large');
+    }
 }

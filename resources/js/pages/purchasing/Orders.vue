@@ -79,8 +79,8 @@ const editingId = ref<number | null>(null);
 const editingNumber = ref<number | null>(null);
 
 const orderForm = useForm({
-    supplier_id: props.suppliers[0]?.id ?? (null as number | null),
-    location_id: props.locations[0]?.id ?? (null as number | null),
+    supplier_id: (props.suppliers[0]?.id ?? null) as number | null,
+    location_id: (props.locations[0]?.id ?? null) as number | null,
     expected_on: '',
     note: '',
     lines: [blankLine()],

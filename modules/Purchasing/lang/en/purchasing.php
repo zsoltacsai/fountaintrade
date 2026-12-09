@@ -70,6 +70,7 @@ return [
         'inactive_product' => 'A line refers to an inactive product.',
         'empty_lines' => 'Add at least one receipt line.',
         'invalid_line' => 'A line is invalid: check the SKU, the quantity and the unit cost.',
+        'amount_too_large' => 'The amount is too large: reduce the quantity or the unit cost.',
         'inactive_supplier' => 'The chosen supplier is inactive.',
         'order_not_editable' => 'Only a draft order can be edited.',
         'invalid_order_transition' => 'This change is not allowed in the current state of the order.',

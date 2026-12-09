@@ -30,13 +30,14 @@ final readonly class PurchaseOrders
     public function create(int $supplierId, int $locationId, ?string $expectedOn, ?string $note, ?int $actorId, array $lines): Order
     {
         $currency = $this->preparer->currencyCode();
-        $supplier = $this->activeSupplier($supplierId);
-        $this->activeLocation($locationId);
         $prepared = $this->preparer->prepare($lines, $currency);
         $totals = $this->preparer->totals($prepared, $currency);
         $connection = DB::connection();
 
-        $order = $connection->transaction(function () use ($connection, $supplier, $locationId, $expectedOn, $note, $actorId, $prepared, $totals, $currency): Order {
+        $order = $connection->transaction(function () use ($connection, $supplierId, $locationId, $expectedOn, $note, $actorId, $prepared, $totals, $currency): Order {
+            $supplier = $this->activeSupplier($supplierId);
+            $this->activeLocation($locationId);
+
             $order = Order::query()->create([
                 'number' => $this->numbers->next(),
                 'status' => OrderStatus::Draft,
@@ -69,15 +70,15 @@ final readonly class PurchaseOrders
         $this->assertEditable($order->status);
 
         $currency = $this->preparer->currencyCode();
-        $supplier = $this->activeSupplier($supplierId);
-        $this->activeLocation($locationId);
         $prepared = $this->preparer->prepare($lines, $currency);
         $totals = $this->preparer->totals($prepared, $currency);
         $connection = DB::connection();
 
-        $updated = $connection->transaction(function () use ($connection, $order, $supplier, $locationId, $expectedOn, $note, $actorId, $prepared, $totals): Order {
+        $updated = $connection->transaction(function () use ($connection, $order, $supplierId, $locationId, $expectedOn, $note, $actorId, $prepared, $totals): Order {
             $locked = $this->lock($order);
             $this->assertEditable($locked->status);
+            $supplier = $this->activeSupplier($supplierId);
+            $this->activeLocation($locationId);
 
             $locked->update([
                 'supplier_id' => $supplier->id,

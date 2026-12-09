@@ -10,6 +10,7 @@ use FountainTrade\Purchasing\Events\PurchaseOrderChanged;
 use FountainTrade\Purchasing\Models\Order;
 use FountainTrade\Purchasing\Models\OrderLine;
 use FountainTrade\Purchasing\Purchasing\OrderStatus;
+use FountainTrade\Purchasing\Purchasing\PurchaseOrders;
 use FountainTrade\Purchasing\Tests\Concerns\InteractsWithPurchasingTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -400,6 +401,44 @@ final class PurchaseOrderTest extends TestCase
             $list->assertForbidden();
             $store->assertForbidden();
             $this->assertSame(0, Order::withoutTenantScope()->count());
+        }
+    }
+
+    #[DataProvider('roles')]
+    public function test_the_order_change_endpoints_follow_the_purchasing_manage_permission(SystemRole $role, bool $allowed): void
+    {
+        [$tenantId, $user] = $this->tenantWithMember($role);
+        $location = $this->createLocation($tenantId);
+        $supplier = $this->createSupplier($tenantId);
+        $this->createProduct($tenantId);
+        $this->actAsTenant($tenantId);
+        $order = fn (): int => $this->app->make(PurchaseOrders::class)->create(
+            $supplier->id,
+            $location,
+            null,
+            null,
+            null,
+            $this->orderPayload($supplier->id, $location)['lines'],
+        )->id;
+        $ids = ['update' => $order(), 'place' => $order(), 'cancel' => $order()];
+
+        $responses = [
+            $this->actingAs($user)->putJson(route('purchasing.orders.update', ['order' => $ids['update']]), $this->orderPayload($supplier->id, $location, ['note' => 'Changed'])),
+            $this->actingAs($user)->postJson(route('purchasing.orders.place', ['order' => $ids['place']])),
+            $this->actingAs($user)->postJson(route('purchasing.orders.cancel', ['order' => $ids['cancel']])),
+        ];
+
+        foreach ($responses as $response) {
+            $allowed ? $response->assertOk() : $response->assertForbidden();
+        }
+
+        if (! $allowed) {
+            foreach ($ids as $id) {
+                $this->assertSame(OrderStatus::Draft, Order::withoutTenantScope()->findOrFail($id)->status);
+            }
+
+            $this->assertNull(Order::withoutTenantScope()->findOrFail($ids['update'])->note);
+            $this->assertSame(0, DB::table('core_audit_logs')->whereIn('action', ['purchasing.order.updated', 'purchasing.order.placed', 'purchasing.order.cancelled'])->count());
         }
     }
 

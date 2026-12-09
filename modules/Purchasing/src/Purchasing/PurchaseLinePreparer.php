@@ -15,6 +15,8 @@ use FountainTrade\Purchasing\Contracts\InvalidPurchase;
 
 final readonly class PurchaseLinePreparer
 {
+    public const int MAX_MINOR_AMOUNT = 2147483647;
+
     public function __construct(
         private TenantContext $tenantContext,
         private TenantDirectory $tenants,
@@ -64,9 +66,19 @@ final readonly class PurchaseLinePreparer
                 throw InvalidPurchase::inactiveProduct($sku);
             }
 
-            $unitNet = Money::ofMajor($line['unit_cost'], $currency, RoundingRule::HalfUp);
+            $unitCost = str_replace(',', '.', trim($line['unit_cost']));
+
+            if (preg_match('/^\d{1,9}(?:\.\d{1,2})?$/', $unitCost) !== 1) {
+                throw InvalidPurchase::invalidLine();
+            }
+
+            $unitNet = Money::ofMajor($unitCost, $currency, RoundingRule::HalfUp);
+            $this->assertFits($unitNet);
             $net = $unitNet->multipliedBy($quantity, RoundingRule::HalfUp);
+            $this->assertFits($net);
             $breakdown = $this->vat->fromNet($net, $line['vat_rate_bp']);
+            $this->assertFits($breakdown->vat);
+            $this->assertFits($breakdown->gross);
 
             $prepared[] = [
                 'product_id' => $product->id,
@@ -99,6 +111,10 @@ final readonly class PurchaseLinePreparer
             $gross = $gross->plus($line['gross']);
         }
 
+        $this->assertFits($net);
+        $this->assertFits($vat);
+        $this->assertFits($gross);
+
         return ['net' => $net, 'vat' => $vat, 'gross' => $gross];
     }
 
@@ -109,5 +125,12 @@ final readonly class PurchaseLinePreparer
     public function products(array $productIds): array
     {
         return $this->products->findMany($productIds);
+    }
+
+    private function assertFits(Money $amount): void
+    {
+        if ($amount->minorAmount() > self::MAX_MINOR_AMOUNT) {
+            throw InvalidPurchase::amountTooLarge();
+        }
     }
 }

@@ -70,6 +70,7 @@ return [
         'inactive_product' => 'Egy tétel inaktív termékre hivatkozik.',
         'empty_lines' => 'Adj hozzá legalább egy áruátvételi tételt.',
         'invalid_line' => 'Egy tétel érvénytelen: ellenőrizd a cikkszámot, a mennyiséget és az egységköltséget.',
+        'amount_too_large' => 'Az összeg túl nagy: csökkentsd a mennyiséget vagy az egységköltséget.',
         'inactive_supplier' => 'A kiválasztott beszállító inaktív.',
         'order_not_editable' => 'Csak a piszkozat állapotú rendelés szerkeszthető.',
         'invalid_order_transition' => 'Ez a módosítás a rendelés jelenlegi állapotában nem engedélyezett.',

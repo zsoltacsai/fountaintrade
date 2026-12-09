@@ -6,8 +6,6 @@ namespace FountainTrade\Purchasing\Http\Controllers;
 
 use App\Models\User;
 use FountainTrade\Core\Contracts\Money\Money;
-use FountainTrade\Core\Contracts\Tenancy\TenantContext;
-use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Inventory\Contracts\LocationData;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Purchasing\Contracts\InvalidPurchase;
@@ -37,8 +35,6 @@ final readonly class OrderController
     public function __construct(
         private SupplierDirectory $suppliers,
         private LocationDirectory $locations,
-        private TenantContext $tenantContext,
-        private TenantDirectory $tenants,
         private PurchaseOrders $orders,
         private PurchaseLinePreparer $preparer,
     ) {}
@@ -64,7 +60,7 @@ final readonly class OrderController
 
         $locale = app()->getLocale();
         $payload = [
-            'currency' => $this->currencyCode(),
+            'currency' => $this->currency(),
             'status' => $filters['status'] ?? null,
             'orders' => $this->serializeMany(array_values($page->getCollection()->all()), $locale),
             'pagination' => [
@@ -246,12 +242,13 @@ final readonly class OrderController
         ];
     }
 
-    private function currencyCode(): string
+    private function currency(): string
     {
-        $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
-        $tenant = $tenantId > 0 ? $this->tenants->find($tenantId) : null;
-
-        return $tenant?->summary->currencyCode ?? 'HUF';
+        try {
+            return $this->preparer->currencyCode();
+        } catch (InvalidPurchase $exception) {
+            throw PurchaseErrors::toValidation($exception);
+        }
     }
 
     private function actorId(Request $request): ?int
