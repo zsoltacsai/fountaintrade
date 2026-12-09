@@ -1,6 +1,8 @@
 x-app-environment: &app-environment
     APP_NAME: Vendolum
     PLATFORM_ADMINS: "${PLATFORM_ADMINS:-}"
+    ERROR_REPORTING_DSN: "${ERROR_REPORTING_DSN:-}"
+    ERROR_REPORTING_SAMPLE_RATE: "${ERROR_REPORTING_SAMPLE_RATE:-1.0}"
     UPDATES_STATUS_DIR: /var/lib/fountaintrade/status
     UPDATES_INBOX_DIR: /var/lib/fountaintrade/requests/inbox
     UPDATE_REQUEST_SIGNING_KEY: "${UPDATE_REQUEST_SIGNING_KEY:-}"

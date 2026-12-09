@@ -230,6 +230,12 @@ agent() {
     [ "$(stat -c %a "$FT_STATE_DIR/status")" = 755 ]
 }
 
+list_release() {
+    mkdir -p "$FT_STATE_DIR/status"
+    printf '{"schema":1,"releases":[{"version":"%s"}]}
+' "$1" >"$FT_STATE_DIR/status/available.json"
+}
+
 fake_bootstrap() {
     mkdir -p "$FT_PROJECT_DIR/ops/vps"
     cat >"$FT_PROJECT_DIR/ops/vps/ft-bootstrap" <<'SCRIPT'
@@ -247,6 +253,7 @@ SCRIPT
     make_request_keys
     installed_at 2.0.1
     fake_bootstrap
+    list_release 2.0.2
     write_request req-sync-00001 sync 2.0.2
 
     run agent
@@ -263,6 +270,7 @@ SCRIPT
     installed_at 2.0.1
     fake_bootstrap
     export BOOTSTRAP_EXIT=1 BOOTSTRAP_SAYS="the host files have local changes"
+    list_release 2.0.2
     write_request req-sync-00002 sync 2.0.2
 
     run agent
@@ -278,6 +286,7 @@ SCRIPT
     installed_at 2.0.1
     fake_bootstrap
     export BOOTSTRAP_EXIT=4
+    list_release 2.0.2
     write_request req-sync-00003 sync 2.0.2
 
     run agent
@@ -289,6 +298,7 @@ SCRIPT
 @test "a sync request without ft-bootstrap on the host fails cleanly" {
     make_request_keys
     installed_at 2.0.1
+    list_release 2.0.2
     write_request req-sync-00004 sync 2.0.2
 
     run agent
@@ -306,5 +316,70 @@ SCRIPT
     run agent
 
     [ "$(request_status req-sync-00005 status)" = rejected ]
+    [ ! -s "$BOOTSTRAP_LOG" ]
+}
+
+@test "a sync to a version that is not in the release list is refused and ft-bootstrap is not run" {
+    make_request_keys
+    installed_at 2.0.1
+    fake_bootstrap
+    list_release 2.0.3
+    write_request req-sync-00006 sync 2.0.2
+
+    run agent
+
+    [ "$(request_status req-sync-00006 outcome)" = refused ]
+    [[ $(request_status req-sync-00006 reason) == *"not in the release list"* ]]
+    [ ! -s "$BOOTSTRAP_LOG" ]
+}
+
+@test "a sync with no release list at all is refused" {
+    make_request_keys
+    installed_at 2.0.1
+    fake_bootstrap
+    write_request req-sync-00007 sync 2.0.2
+
+    run agent
+
+    [ "$(request_status req-sync-00007 outcome)" = refused ]
+    [ ! -s "$BOOTSTRAP_LOG" ]
+}
+
+@test "a sync to a version older than the active release is refused even when it is listed" {
+    make_request_keys
+    installed_at 2.0.1
+    fake_bootstrap
+    list_release 2.0.0
+    write_request req-sync-00008 sync 2.0.0
+
+    run agent
+
+    [ "$(request_status req-sync-00008 outcome)" = refused ]
+    [[ $(request_status req-sync-00008 reason) == *"older than the active 2.0.1"* ]]
+    [ ! -s "$BOOTSTRAP_LOG" ]
+}
+
+@test "a sync to the active version needs no release list" {
+    make_request_keys
+    installed_at 2.0.1
+    fake_bootstrap
+    write_request req-sync-00009 sync 2.0.1
+
+    run agent
+
+    [ "$(request_status req-sync-00009 outcome)" = success ]
+    [ "$(cat "$BOOTSTRAP_LOG")" = "sync 2.0.1 --apply --no-restart --project-dir $FT_PROJECT_DIR" ]
+}
+
+@test "a sync before the first installation is refused" {
+    make_request_keys
+    fake_bootstrap
+    list_release 2.0.2
+    write_request req-sync-00010 sync 2.0.2
+
+    run agent
+
+    [ "$(request_status req-sync-00010 outcome)" = refused ]
+    [[ $(request_status req-sync-00010 reason) == *"no release is installed"* ]]
     [ ! -s "$BOOTSTRAP_LOG" ]
 }
