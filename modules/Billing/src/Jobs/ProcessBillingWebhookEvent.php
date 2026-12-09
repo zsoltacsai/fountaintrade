@@ -22,6 +22,8 @@ final class ProcessBillingWebhookEvent implements ShouldBeUnique, ShouldQueue
 
     public int $tries = 5;
 
+    public int $uniqueFor = 3600;
+
     public function __construct(public readonly int $webhookEventId) {}
 
     /**
@@ -44,7 +46,7 @@ final class ProcessBillingWebhookEvent implements ShouldBeUnique, ShouldQueue
 
     public function failed(Throwable $exception): void
     {
-        WebhookEvent::query()->whereKey($this->webhookEventId)->update([
+        WebhookEvent::query()->whereKey($this->webhookEventId)->where('status', WebhookEvent::RECEIVED)->update([
             'status' => WebhookEvent::FAILED,
             'error_code' => $exception instanceof WebhookProcessingFailed ? $exception->reason : class_basename($exception),
         ]);

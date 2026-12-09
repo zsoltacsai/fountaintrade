@@ -4,19 +4,25 @@ declare(strict_types=1);
 
 namespace FountainTrade\Billing\Tests\Payments;
 
+use Carbon\CarbonImmutable;
+use FountainTrade\Billing\Console\SweepWebhooks;
 use FountainTrade\Billing\Contracts\BillingMode;
 use FountainTrade\Billing\Contracts\SubscriptionStatus;
+use FountainTrade\Billing\Jobs\ProcessBillingWebhookEvent;
 use FountainTrade\Billing\Models\ProviderSubscription;
 use FountainTrade\Billing\Models\WebhookEvent;
 use FountainTrade\Billing\Payments\ProviderSubscriptionState;
 use FountainTrade\Billing\Payments\ProviderSubscriptionStatus;
+use FountainTrade\Billing\Payments\StuckWebhookSweeper;
 use FountainTrade\Billing\Subscriptions\SubscriptionManager;
 use FountainTrade\Billing\Tests\Concerns\InteractsWithBilling;
 use FountainTrade\Billing\Tests\Concerns\InteractsWithPayments;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\TestCase;
 
 final class PaymentWebhookTest extends TestCase
@@ -335,5 +341,66 @@ final class PaymentWebhookTest extends TestCase
 
         $this->assertStringNotContainsString(self::SECRET, $audit);
         $this->assertStringNotContainsString('@', $audit);
+    }
+
+    public function test_a_canceled_subscription_without_a_provider_link_is_reactivated_by_a_signed_checkout(): void
+    {
+        $tenantId = $this->createTenant();
+        $subscription = $this->createSubscription($tenantId, SubscriptionStatus::Canceled, BillingMode::Comped, 'friend');
+        $state = $this->fake()->createSubscription($subscription->public_id, 'start');
+
+        $this->postWebhook($this->webhookEvent('evt_resub', 'checkout_completed', $state->ref))->assertOk();
+
+        $stored = $this->subscriptionOf($tenantId);
+        $this->assertSame(SubscriptionStatus::Active, $stored->status);
+        $this->assertSame(BillingMode::Paid, $stored->billing_mode);
+        $this->assertNull($stored->canceled_at);
+    }
+
+    public function test_a_late_failure_never_overwrites_an_event_that_was_processed_meanwhile(): void
+    {
+        $processed = $this->storedEvent('evt_done', WebhookEvent::PROCESSED, now());
+        $received = $this->storedEvent('evt_open', WebhookEvent::RECEIVED, now());
+
+        (new ProcessBillingWebhookEvent($processed->id))->failed(new RuntimeException('late'));
+        (new ProcessBillingWebhookEvent($received->id))->failed(new RuntimeException('final'));
+
+        $this->assertSame(WebhookEvent::PROCESSED, $processed->fresh()->status);
+        $this->assertNull($processed->fresh()->error_code);
+        $this->assertSame(WebhookEvent::FAILED, $received->fresh()->status);
+        $this->assertSame('RuntimeException', $received->fresh()->error_code);
+    }
+
+    public function test_the_sweeper_dispatches_events_stuck_in_received_but_not_fresh_ones(): void
+    {
+        [$tenantId, $state] = $this->trialingWithProviderSubscription();
+        $stuck = $this->storedEvent('evt_stuck', WebhookEvent::RECEIVED, now()->subMinutes(StuckWebhookSweeper::STUCK_AFTER_MINUTES + 5), 'checkout_completed', $state->ref);
+        $fresh = $this->storedEvent('evt_fresh', WebhookEvent::RECEIVED, now()->subMinutes(2), 'customer.unknown');
+
+        $this->assertSame(1, $this->app->make(StuckWebhookSweeper::class)->sweep(CarbonImmutable::now()));
+
+        $this->assertSame(WebhookEvent::PROCESSED, $stuck->fresh()->status);
+        $this->assertSame(SubscriptionStatus::Active, $this->statusOf($tenantId));
+        $this->assertSame(WebhookEvent::RECEIVED, $fresh->fresh()->status);
+        $this->assertSame(0, $this->app->make(StuckWebhookSweeper::class)->sweep(CarbonImmutable::now()));
+    }
+
+    public function test_the_sweep_command_runs_and_reports(): void
+    {
+        $this->assertSame(0, Artisan::call(SweepWebhooks::NAME));
+        $this->assertStringContainsString('dispatched again: 0', Artisan::output());
+    }
+
+    private function storedEvent(string $id, string $status, \DateTimeInterface $receivedAt, string $type = 'customer.unknown', ?string $ref = null): WebhookEvent
+    {
+        return WebhookEvent::query()->create([
+            'provider' => 'fake',
+            'provider_event_id' => $id,
+            'event_type' => $type,
+            'status' => $status,
+            'payload' => '{}',
+            'subscription_ref' => $ref,
+            'received_at' => $receivedAt,
+        ]);
     }
 }

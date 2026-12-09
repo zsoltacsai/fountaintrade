@@ -31,7 +31,8 @@ final readonly class WebhookEventProcessor
             return;
         }
 
-        $event->forceFill(['attempts' => $event->attempts + 1])->save();
+        WebhookEvent::query()->whereKey($event->id)->increment('attempts');
+        $event->refresh();
 
         $type = ProviderEventType::fromProvider($event->event_type);
 

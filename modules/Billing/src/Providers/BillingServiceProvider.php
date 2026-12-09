@@ -7,6 +7,7 @@ namespace FountainTrade\Billing\Providers;
 use FountainTrade\Billing\Console\RunLifecycle;
 use FountainTrade\Billing\Console\RunPayments;
 use FountainTrade\Billing\Console\SeedPriceList;
+use FountainTrade\Billing\Console\SweepWebhooks;
 use FountainTrade\Billing\Contracts\CouponRedemption;
 use FountainTrade\Billing\Contracts\PublicPriceCatalog;
 use FountainTrade\Billing\Contracts\SubscriptionAdministration;
@@ -90,6 +91,13 @@ final class BillingServiceProvider extends ServiceProvider
                 ->when(static fn (): bool => app(FeatureFlags::class)->active(RunPayments::FLAG, FeatureContext::platform()));
         });
 
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            $schedule->command(SweepWebhooks::NAME)
+                ->everyTenMinutes()
+                ->withoutOverlapping()
+                ->when(static fn (): bool => app(FeatureFlags::class)->active(RunPayments::FLAG, FeatureContext::platform()));
+        });
+
         RateLimiter::for('billing-webhooks', static fn (Request $request): Limit => Limit::perMinute(600)->by('ip:'.$request->ip()));
 
         RateLimiter::for('billing-coupons', static fn (Request $request): array => [
@@ -98,7 +106,7 @@ final class BillingServiceProvider extends ServiceProvider
         ]);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SeedPriceList::class, RunLifecycle::class, RunPayments::class]);
+            $this->commands([SeedPriceList::class, RunLifecycle::class, RunPayments::class, SweepWebhooks::class]);
         }
     }
 
