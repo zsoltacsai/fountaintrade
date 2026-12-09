@@ -1,3 +1,4 @@
+import type { DisplayState } from './display';
 import type {
     CatalogCursor,
     CatalogPage,
@@ -43,6 +44,8 @@ export interface TerminalApi {
     catalog(cursor: CatalogCursor | null): Promise<CatalogPage>;
     postSale(payload: SalePayload): Promise<SyncResponse>;
     postReturn(payload: ReturnPayload): Promise<SyncResponse>;
+    displayPairingCode(): Promise<{ code: string; expires_in_minutes: number }>;
+    publishDisplay(state: DisplayState): Promise<void>;
 }
 
 type Fetcher = typeof fetch;
@@ -176,5 +179,30 @@ export function createApi(
         },
         postSale: (payload) => send('sales', payload),
         postReturn: (payload) => send('returns', payload),
+        async displayPairingCode() {
+            const response = await request('display/pairing-code', {
+                method: 'POST',
+                body: '{}',
+            });
+
+            guard(response);
+
+            if (!response.ok) {
+                throw new ApiError('server', response.status);
+            }
+
+            return (await json(response)) as unknown as {
+                code: string;
+                expires_in_minutes: number;
+            };
+        },
+        async publishDisplay(state) {
+            const response = await request('display', {
+                method: 'PUT',
+                body: JSON.stringify(state),
+            });
+
+            guard(response);
+        },
     };
 }

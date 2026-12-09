@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace LoadTest\Http;
 
+use App\Http\Middleware\LimitHeavyRequests;
 use Closure;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Http\JsonResponse;
@@ -31,6 +32,7 @@ final readonly class ResolveTenant
         }
 
         $request->attributes->set(self::ATTRIBUTE, $tenantId);
+        $request->attributes->set(LimitHeavyRequests::TENANT_ATTRIBUTE, $tenantId);
 
         return $next($request);
     }

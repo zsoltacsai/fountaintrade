@@ -73,6 +73,7 @@ Route::middleware('web')
     ->name('pos.terminal.')
     ->group(function (): void {
         Route::get('/', [TerminalController::class, 'shell'])->name('shell');
+        Route::get('display', [TerminalController::class, 'shell'])->name('display');
         Route::get('manifest.webmanifest', [TerminalController::class, 'manifest'])->name('manifest');
         Route::get('sw.js', [TerminalController::class, 'serviceWorker'])->name('sw');
     });

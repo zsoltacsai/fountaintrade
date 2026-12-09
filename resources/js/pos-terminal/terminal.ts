@@ -1,7 +1,8 @@
 import { computed, reactive } from 'vue';
 import { ApiError, createApi } from './api';
 import type { ApiFailure, TerminalApi } from './api';
-import { canSell, lockState } from './clock';
+import { canonicalBarcode, sameBarcode } from './barcode';
+import { canSell, lockState, windowMs } from './clock';
 import type { Contact } from './clock';
 import {
     buildReturn,
@@ -13,6 +14,7 @@ import {
 } from './documents';
 import type { CartLine } from './documents';
 import { openStorage } from './idb';
+import { applyPairing } from './pairing';
 import {
     cartTotals,
     normalizeQuantity,
@@ -33,6 +35,7 @@ import type {
     TerminalDocument,
 } from './types';
 import { playSaleSound } from '@/lib/saleSound';
+import type { DisplayState } from './display';
 import { detectLocale, setLocale } from './i18n';
 import type { Locale } from './i18n';
 
@@ -156,11 +159,15 @@ async function sync(): Promise<void> {
             state.products = await requireStorage().allProducts();
             state.settings =
                 (await requireStorage().getMeta('settings')) ?? state.settings;
-            await requireStorage().pruneDocuments(
+            const pruned = await requireStorage().pruneDocuments(
                 new Date(
                     Date.now() - KEEP_SYNCED_DAYS * 86_400_000,
                 ).toISOString(),
             );
+
+            if (pruned > 0) {
+                await reloadDocuments();
+            }
         }
     } finally {
         running = false;
@@ -246,40 +253,23 @@ async function pair(code: string): Promise<PairError | null> {
             return 'invalid_code';
         }
 
-        const stored = requireStorage();
-        const previous = await stored.getMeta('credentials');
-        const hasPending = state.documents.some(
-            (document) => document.status === 'pending',
+        const outcome = await applyPairing(
+            requireStorage(),
+            response.body.token,
+            response.body.device,
         );
 
-        if (
-            previous !== undefined &&
-            previous.device.id !== response.body.device.id
-        ) {
-            if (hasPending) {
-                return 'other_device_pending';
-            }
+        if (outcome.kind === 'other_device_pending') {
+            return 'other_device_pending';
+        }
 
-            await stored.clearAll();
+        if (outcome.reset) {
             state.documents = [];
             state.products = [];
             state.settings = null;
         }
 
-        const counters = await stored.getMeta('counters');
-
-        await stored.setMeta('counters', {
-            serial: Math.max(
-                counters?.serial ?? 0,
-                response.body.device.last_receipt_serial,
-            ),
-            sequence: counters?.sequence ?? 0,
-        });
-        state.credentials = {
-            token: response.body.token,
-            device: response.body.device,
-        };
-        await stored.setMeta('credentials', state.credentials);
+        state.credentials = outcome.credentials;
 
         if (response.body.server_time) {
             await touch(response.body.server_time);
@@ -312,10 +302,15 @@ function search(term: string, limit = 24): CatalogProduct[] {
         return state.products.slice(0, limit);
     }
 
+    const scanned = canonicalBarcode(needle) !== null;
     const exact = state.products.find(
         (product) =>
             product.sku.toLowerCase() === needle ||
-            product.barcodes.some((code) => code.toLowerCase() === needle),
+            product.barcodes.some(
+                (code) =>
+                    code.toLowerCase() === needle ||
+                    (scanned && sameBarcode(code, needle)),
+            ),
     );
 
     if (exact) {
@@ -412,7 +407,17 @@ const totals = computed(() => {
     );
 });
 
-const lock = computed(() => lockState(state.contact, state.now));
+const lock = computed(() =>
+    lockState(
+        state.contact,
+        state.now,
+        windowMs(state.credentials?.device.window_hours),
+    ),
+);
+
+const windowHours = computed(
+    () => state.credentials?.device.window_hours ?? 12,
+);
 
 const changeDue = computed(() => {
     const settings = state.settings;
@@ -593,6 +598,27 @@ async function createReturn(
     return 'ok';
 }
 
+async function displayPairingCode(): Promise<{
+    code: string;
+    expires_in_minutes: number;
+} | null> {
+    if (api === null) {
+        return null;
+    }
+
+    try {
+        return await api.displayPairingCode();
+    } catch {
+        return null;
+    }
+}
+
+async function publishDisplay(display: DisplayState): Promise<void> {
+    if (api !== null && state.network !== 'offline') {
+        await api.publishDisplay(display);
+    }
+}
+
 async function changeLocale(code: Locale): Promise<void> {
     await setLocale(code);
     await requireStorage().setMeta('locale', code);
@@ -603,6 +629,7 @@ export function useTerminal() {
         state,
         totals,
         lock,
+        windowHours,
         changeDue,
         start,
         pair,
@@ -616,5 +643,7 @@ export function useTerminal() {
         canReturn,
         remainingFor,
         changeLocale,
+        displayPairingCode,
+        publishDisplay,
     };
 }

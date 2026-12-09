@@ -14,7 +14,7 @@ return [
     ],
     'lock' => [
         'never' => 'A terminál még nem érintkezett a szerverrel. Az első szinkronig az eladás tiltott.',
-        'expired' => 'Az utolsó szerverkapcsolat óta több mint 12 óra telt el. Az eladás tiltott; csatlakozz a szinkronhoz, hogy a terminál feloldódjon.',
+        'expired' => 'Az utolsó szerverkapcsolat óta több mint :hours óra telt el. Az eladás tiltott; csatlakozz a szinkronhoz, hogy a terminál feloldódjon.',
         'clock_back' => 'Az eszköz órája az utolsó szerverkapcsolat elé ugrott vissza. Az eladás tiltott; csatlakozz a szinkronhoz, hogy a terminál feloldódjon.',
         'remaining' => 'Offline eladás még :time óráig',
         'warning' => 'Kevesebb mint egy óra maradt az offline eladásból. Csatlakozz hamarosan a szerverhez.',
@@ -29,8 +29,14 @@ return [
         'running' => 'Szinkronizálás…',
     ],
     'failure' => [
-        'unauthorized' => 'Ez az eszköz vissza lett vonva, vagy a tokenje már nem érvényes. Kérj új párosítókódot egy vezetőtől; a még el nem küldött eladások az eszközön maradnak.',
+        'unauthorized' => 'Ez az eszköz vissza lett vonva, vagy a tokenje már nem érvényes. Kérj új párosítókódot egy vezetőtől, és add meg alább; a még el nem küldött eladások az eszközön maradnak, és az új párosítás után elküldődnek.',
         'disabled' => 'Az offline eladás nincs engedélyezve ennél a vállalkozásnál.',
+        'throttled' => 'A szerver most túl sok kérést kapott, a terminál rövid idő múlva újra próbálkozik. Az eladás közben folytatható.',
+        'server' => 'A szerver most nem tudta feldolgozni a kérést, a terminál később újra próbálkozik. Az eladás közben folytatható.',
+    ],
+    'repair' => [
+        'label' => 'Új párosítókód',
+        'submit' => 'Újrapárosítás',
     ],
     'pair' => [
         'title' => 'Terminál párosítása',
@@ -104,7 +110,7 @@ return [
         'invalid' => 'Elutasítva',
     ],
     'conflict' => [
-        'offline_window_exceeded' => 'Vezetőre vár: az eladás régebbi, mint a 12 órás offline korlát.',
+        'offline_window_exceeded' => 'Vezetőre vár: az eladás régebbi, mint a(z) :hours órás offline korlát.',
         'clock_in_future' => 'Vezetőre vár: az eszköz órája előre járt a szerverhez képest.',
         'clock_in_past' => 'Vezetőre vár: az eszköz órája jócskán lemaradt a szerverhez képest.',
         'closed_day' => 'Vezetőre vár: a nap már le volt zárva.',
@@ -136,6 +142,34 @@ return [
             'empty' => 'Adj meg mennyiséget legalább egy sorhoz, vagy vedd vissza az egészet.',
             'invalid' => 'Egy mennyiség érvénytelen.',
             'too_much' => 'Egy mennyiség több, mint ami még visszavehető.',
+        ],
+    ],
+    'display' => [
+        'open' => 'Vevőkijelző',
+        'pair_tablet' => 'Tablet párosítása',
+        'stop_tablet' => 'Tablet leállítása',
+        'tablet_code' => 'Tabletkód: :code (:minutes percig érvényes). Nyisd meg a tableten a /pos-terminal/display oldalt, és írd be.',
+        'tablet_failed' => 'A tabletkódot nem sikerült kérni; ellenőrizd a kapcsolatot.',
+        'welcome' => 'Üdv nálunk!',
+        'idle' => 'A tételek itt jelennek meg.',
+        'total' => 'Fizetendő',
+        'rounding' => 'Kerekítés',
+        'received' => 'Kapott',
+        'change' => 'Visszajáró',
+        'thanks' => 'Köszönjük a vásárlást!',
+        'receipt_qr' => 'Digitális nyugta',
+        'reconnecting' => 'Kapcsolódás a kasszához…',
+        'pair' => [
+            'title' => 'Párosítás a kasszával',
+            'hint' => 'Írd be a kasszán megjelenő kódot. A tabletes mód csak online működik.',
+            'code' => 'Kód',
+            'submit' => 'Párosítás',
+            'error' => [
+                'invalid' => 'A kód érvénytelen vagy lejárt.',
+                'throttled' => 'Túl sok próbálkozás; várj egy percet.',
+                'disabled' => 'A vevőkijelző nincs bekapcsolva.',
+                'failed' => 'A párosítás nem sikerült; ellenőrizd a kapcsolatot.',
+            ],
         ],
     ],
 ];

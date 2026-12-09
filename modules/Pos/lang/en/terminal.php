@@ -14,7 +14,7 @@ return [
     ],
     'lock' => [
         'never' => 'The terminal has not been in contact with the server yet. Sales are blocked until the first sync.',
-        'expired' => 'More than 12 hours have passed since the last contact with the server. Sales are blocked; connect to sync and unlock the terminal.',
+        'expired' => 'More than :hours hours have passed since the last contact with the server. Sales are blocked; connect to sync and unlock the terminal.',
         'clock_back' => 'The device clock moved back before the last contact. Sales are blocked; connect to sync and unlock the terminal.',
         'remaining' => 'Offline selling possible for :time h',
         'warning' => 'Less than an hour of offline selling is left. Connect to the server soon.',
@@ -29,8 +29,14 @@ return [
         'running' => 'Syncing…',
     ],
     'failure' => [
-        'unauthorized' => 'This device was revoked or its token is no longer valid. Ask a manager for a new pairing code; unsent sales stay on this device.',
+        'unauthorized' => 'This device was revoked or its token is no longer valid. Ask a manager for a new pairing code and enter it below; unsent sales stay on this device and are sent after pairing again.',
         'disabled' => 'Offline selling is not enabled for this business.',
+        'throttled' => 'The server received too many requests; the terminal will retry shortly. You can keep selling meanwhile.',
+        'server' => 'The server could not process the request; the terminal will retry later. You can keep selling meanwhile.',
+    ],
+    'repair' => [
+        'label' => 'New pairing code',
+        'submit' => 'Pair again',
     ],
     'pair' => [
         'title' => 'Pair this terminal',
@@ -104,7 +110,7 @@ return [
         'invalid' => 'Rejected',
     ],
     'conflict' => [
-        'offline_window_exceeded' => 'Held for a manager: the sale is older than the 12 hour offline limit.',
+        'offline_window_exceeded' => 'Held for a manager: the sale is older than the :hours hour offline limit.',
         'clock_in_future' => 'Held for a manager: the device clock was ahead of the server.',
         'clock_in_past' => 'Held for a manager: the device clock was far behind the server.',
         'closed_day' => 'Held for a manager: the day was already closed.',
@@ -136,6 +142,34 @@ return [
             'empty' => 'Enter a quantity for at least one line, or return everything.',
             'invalid' => 'A quantity is invalid.',
             'too_much' => 'A quantity is more than what is left to return.',
+        ],
+    ],
+    'display' => [
+        'open' => 'Customer display',
+        'pair_tablet' => 'Pair a tablet',
+        'stop_tablet' => 'Stop tablet',
+        'tablet_code' => 'Tablet code: :code (valid for :minutes minutes). Open /pos-terminal/display on the tablet and enter it.',
+        'tablet_failed' => 'The tablet code could not be requested; check the connection.',
+        'welcome' => 'Welcome!',
+        'idle' => 'Your items will appear here.',
+        'total' => 'To pay',
+        'rounding' => 'Rounding',
+        'received' => 'Received',
+        'change' => 'Change',
+        'thanks' => 'Thank you for your purchase!',
+        'receipt_qr' => 'Digital receipt',
+        'reconnecting' => 'Connecting to the till…',
+        'pair' => [
+            'title' => 'Pair with the till',
+            'hint' => 'Enter the code shown on the till. Tablet mode works online only.',
+            'code' => 'Code',
+            'submit' => 'Pair',
+            'error' => [
+                'invalid' => 'The code is invalid or expired.',
+                'throttled' => 'Too many attempts; wait a minute.',
+                'disabled' => 'The customer display is not enabled.',
+                'failed' => 'Pairing failed; check the connection.',
+            ],
         ],
     ],
 ];

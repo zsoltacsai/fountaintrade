@@ -111,6 +111,31 @@ docker image rm fountaintrade-ci-runner:2.338.2
 
 Az `unregister` a GitHubról is törli a runnert. Ha a konténer már nem indítható, a GitHubról így törölhető: `gh api repos/zsoltacsai/fountaintrade/actions/runners --jq '.runners[] | "\(.id) \(.name)"'`, majd `gh api -X DELETE repos/zsoltacsai/fountaintrade/actions/runners/<id>`.
 
+## Második példány a VPS-en (`vendolum-docker-1`)
+
+A CI gyorsítására a VPS-en (`213.182.213.208`) is fut egy runner ugyanazzal a `fountaintrade` címkével; a GitHub a szabad példányok között osztja szét a jobokat. **Átmeneti**: a go-live előtt el kell távolítani (`docs/operations/go-live-checklist.md` 2. pont, a TLS-ág PR-ban), mert a dind privilegizált konténer, és az éles gépen nem futhat idegen kód.
+
+| Elem | Érték |
+|---|---|
+| Gazdagép felhasználó | `ftci` (nem root, a `docker` csoport tagja; a `docker` csoport a gazdagépen root-egyenértékű, ezért ez nem erős izoláció, csak a rendszerfelhasználótól elválasztás) |
+| Könyvtár | `/home/ftci/ci/ops/ci-runner` (a tár `ops/ci-runner` mappájának másolata) |
+| Compose | `docker compose -f compose.yaml -f compose.vps.yaml …`; a `compose.vps.yaml` korlátozza az erőforrást |
+| Korlát | `cpuset` `2-7` (a 0. és 1. mag a gazdagépé, így az SSH és a szolgáltatások elérhetők maradnak), a dind `mem_limit` és `memswap_limit` 12 GiB, a runner konténer 1 GiB; felülírható: `CI_RUNNER_CPUSET`, `CI_RUNNER_MEMORY`, `CI_RUNNER_RUNNER_MEMORY` |
+| Név | `vendolum-docker-1` (`RUNNER_NAME`) |
+| Titok a gépen | nincs; a regisztrációs token egyszeri, a hívó gépről `stdin`-en jut a `RUNNER_TOKEN` környezeti változóba, fájlba, parancssorba és naplóba nem kerül |
+
+Regisztráció (a hívó gépről, bejelentkezett `gh`-val):
+
+```sh
+gh api -X POST repos/zsoltacsai/fountaintrade/actions/runners/registration-token --jq .token \
+  | ssh root@<vps> 'read -r RUNNER_TOKEN; export RUNNER_TOKEN; cd /home/ftci/ci/ops/ci-runner \
+      && sudo --preserve-env=RUNNER_TOKEN -u ftci docker compose -f compose.yaml -f compose.vps.yaml run --rm --no-deps -e RUNNER_TOKEN runner register'
+```
+
+Indítás és leállítás ugyanott: `sudo -u ftci docker compose -f compose.yaml -f compose.vps.yaml up -d` / `stop runner`.
+
+**Terheléses mérés alatt a runner áll** (`stop runner`), hogy a CI ne zavarja a mérést; a mérés után indítható. Eltávolítás (go-live előtt): a „A runner eltávolítása” szakasz `unregister` lépése a `-f compose.vps.yaml` kapcsolókkal, majd `docker compose … down --volumes`, `docker image rm fountaintrade-ci-runner:2.338.2`, `docker image prune -af`, és a `ftci` felhasználó törlése (`userdel -r ftci`).
+
 ## Párhuzamos futások és takarítás
 
 - Egy runner van, ezért a jobok egymás után futnak. A dind build cache-e a jobok között megmarad, így csak az első job építi fel az image-et teljesen.

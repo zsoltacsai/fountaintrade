@@ -3,6 +3,7 @@ const CACHE = 'pos-terminal-' + VERSION;
 const SHELL = '/pos-terminal';
 const PRECACHE = __PRECACHE__;
 const PRECACHED = new Set(PRECACHE);
+const MANIFEST = SHELL + '/manifest.webmanifest';
 const FONT = /^\/build\/assets\/.+\.woff2$/;
 
 self.addEventListener('install', (event) => {
@@ -51,6 +52,28 @@ async function shellResponse(request) {
     }
 }
 
+async function manifestResponse(request) {
+    const cache = await caches.open(CACHE);
+
+    try {
+        const response = await fetch(request);
+
+        if (response.ok) {
+            await cache.put(request, response.clone());
+        }
+
+        return response;
+    } catch {
+        const cached = await cache.match(request);
+
+        if (cached) {
+            return cached;
+        }
+
+        throw new Error('offline');
+    }
+}
+
 async function assetResponse(request) {
     const cache = await caches.open(CACHE);
     const cached = await cache.match(request);
@@ -81,8 +104,14 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    if (request.mode === 'navigate' && (url.pathname === SHELL || url.pathname === SHELL + '/')) {
+    if (request.mode === 'navigate' && (url.pathname === SHELL || url.pathname === SHELL + '/' || url.pathname === SHELL + '/display' || url.pathname === SHELL + '/display/')) {
         event.respondWith(shellResponse(request));
+
+        return;
+    }
+
+    if (url.pathname === MANIFEST) {
+        event.respondWith(manifestResponse(request));
 
         return;
     }

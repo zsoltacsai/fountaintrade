@@ -5,12 +5,15 @@ import { formatRemaining } from './clock';
 import DocumentsPanel from './DocumentsPanel.vue';
 import { locale, t } from './i18n';
 import PairScreen from './PairScreen.vue';
+import RepairForm from './RepairForm.vue';
 import ReceiptView from './ReceiptView.vue';
 import SaleScreen from './SaleScreen.vue';
 import { useTerminal } from './terminal';
+import { useDisplayPublisher } from './useDisplay';
 
 const terminal = useTerminal();
 const { state, lock } = terminal;
+const display = useDisplayPublisher();
 
 onMounted(() => {
     void terminal.start();
@@ -37,7 +40,9 @@ const lockMessage = computed(() => {
         case 'never':
             return t('pos::terminal.lock.never');
         case 'expired':
-            return t('pos::terminal.lock.expired');
+            return t('pos::terminal.lock.expired', {
+                hours: terminal.windowHours.value,
+            });
         case 'clock_back':
             return t('pos::terminal.lock.clock_back');
         default:
@@ -125,7 +130,36 @@ const networkLabel = computed(() =>
                             t('pos::terminal.queue.invalid', { count: invalid })
                         }}
                     </span>
-                    <span class="ml-auto flex items-center gap-2">
+                    <span class="ml-auto flex flex-wrap items-center gap-2">
+                        <template v-if="display.available.value">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                data-test="display-open"
+                                @click="display.openSecondScreen()"
+                            >
+                                {{ t('pos::terminal.display.open') }}
+                            </Button>
+                            <Button
+                                v-if="!display.relayActive.value"
+                                size="sm"
+                                variant="outline"
+                                data-test="display-pair"
+                                :disabled="state.network === 'offline'"
+                                @click="display.pairTablet()"
+                            >
+                                {{ t('pos::terminal.display.pair_tablet') }}
+                            </Button>
+                            <Button
+                                v-else
+                                size="sm"
+                                variant="outline"
+                                data-test="display-stop"
+                                @click="display.stopTablet()"
+                            >
+                                {{ t('pos::terminal.display.stop_tablet') }}
+                            </Button>
+                        </template>
                         <Button
                             size="sm"
                             variant="outline"
@@ -153,18 +187,53 @@ const networkLabel = computed(() =>
                 </header>
 
                 <p
-                    v-if="state.failure === 'unauthorized'"
+                    v-if="display.tabletCode.value"
+                    class="no-print bg-sky-50 px-4 py-2 text-sm text-sky-900 print:hidden"
+                    data-test="display-code"
+                >
+                    {{
+                        t('pos::terminal.display.tablet_code', {
+                            code: display.tabletCode.value.code,
+                            minutes: display.tabletCode.value.minutes,
+                        })
+                    }}
+                </p>
+                <p
+                    v-else-if="display.tabletFailed.value"
                     class="no-print bg-red-100 px-4 py-2 text-sm text-red-900 print:hidden"
                     role="alert"
                 >
-                    {{ t('pos::terminal.failure.unauthorized') }}
+                    {{ t('pos::terminal.display.tablet_failed') }}
                 </p>
+                <template v-if="state.failure === 'unauthorized'">
+                    <p
+                        class="no-print bg-red-100 px-4 py-2 text-sm text-red-900 print:hidden"
+                        role="alert"
+                    >
+                        {{ t('pos::terminal.failure.unauthorized') }}
+                    </p>
+                    <RepairForm />
+                </template>
                 <p
                     v-else-if="state.failure === 'disabled'"
                     class="no-print bg-red-100 px-4 py-2 text-sm text-red-900 print:hidden"
                     role="alert"
                 >
                     {{ t('pos::terminal.failure.disabled') }}
+                </p>
+                <p
+                    v-else-if="state.failure === 'throttled'"
+                    class="no-print bg-amber-100 px-4 py-2 text-sm text-amber-900 print:hidden"
+                    role="status"
+                >
+                    {{ t('pos::terminal.failure.throttled') }}
+                </p>
+                <p
+                    v-else-if="state.failure === 'server'"
+                    class="no-print bg-amber-100 px-4 py-2 text-sm text-amber-900 print:hidden"
+                    role="status"
+                >
+                    {{ t('pos::terminal.failure.server') }}
                 </p>
                 <p
                     v-if="lockMessage"
