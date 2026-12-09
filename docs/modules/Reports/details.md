@@ -30,6 +30,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | 12 | véletlenszerű áruátvételek és számlák, több bérlővel | az új és a régi számítás fut | a `PurchaseReport` és az `InvoiceReport` bájtra azonos | Teszt (`ReportAggregationParityTest`) |
 | 13 | több helyszín, több termék készletsora | az új (kötegelt) és a régi (termékenkénti keresés) készletriport fut | a sorok és a sorrend azonos | Teszt (`ReportAggregationParityTest`) |
 | 14 | 50 000 eladás, 150 000 tétel egy bérlőnél, egy hónapon | az eladási riport fut | a memórianövekedés 24 MB alatt marad, az összegek és a legjobb termék egyezik a közvetlen SQL-összeggel | Teszt (`ReportMemoryTest`) |
+| 15 | egy bérlő már fut egy riportot (a zár foglalt) | második riport- vagy exportkérés ugyanattól a bérlőtől | `429` `Retry-After`-rel; másik bérlő és a súgó nem érintett; a zár a kérés után szabad | Teszt (`ReportHeavyLimitTest`) |
 
 ## Nyilvános szerződések
 
@@ -57,7 +58,7 @@ A mátrix a `docs/permissions.md` `## reports` szakaszában. A Könyvelő csak o
 - Devizánkénti bontás és árfolyam (most minden összeg a bérlő alapdevizájában).
 - Készletérték-riport (a `StockLedger` egységköltség-bővítése után), kassza- és zárási riport, ÁFA-bontás.
 - Lapozás: az áruátvétel-lista (időszakonként egy sor/átvétel) és a készlettábla (egy sor/telephely és termék) nem lapozott, a JSON, az oldal és a CSV a teljes listát adja; az eladási és számla-összesítő már nem függ a tételszámtól.
-- A `heavy` middleware (`App\Http\Middleware\LimitHeavyRequests`, az Üzemeltetés `perf/heavy-request-limit` ága) ráköthető a `reports.index` és `reports.export` útvonalra, ha a `main`-ben van; addig nincs rákötve (hiányzó alias az útvonalat törné).
+- A `reports.index` és a `reports.export` útvonal a `heavy` middleware mögött van (bérlőnként 1, gépenként 6 egyidejű kérés, felette `429` és `Retry-After`); a súgó nem. Két gyors egymás utáni lapfrissítés ezért néhány másodpercre `429`-et kaphat; a kliensnek a `Retry-After` szerint kell újrapróbálnia.
 - Visszáru: a riport jelenleg nem vonja le a visszárut (a régi számítás sem tette); a visszáru-szerződés (`ReturnDirectory`) alapján külön döntés kell, hogy a nettó forgalmat mutassa-e.
 - Ütemezett riport és e-mail; PDF-export.
 - Előrejelzés, beszerzési javaslat (a terv 8. pontjának későbbi tétele).
@@ -71,9 +72,10 @@ A mátrix a `docs/permissions.md` `## reports` szakaszában. A Könyvelő csak o
 | Áruátvétel-lista és -összesítő (`purchases`, CSV `purchases`) | `PurchaseReportSource::receiptsBetween` | átvételenként egy sor, tételsorok nélkül (nincs `with('lines')`) | `ReportAggregationParityTest` | a sorok száma az átvételek száma (nem lapozott; nyitott) |
 | Piszkozat-számla összesítő (`invoices`) | `InvoiceReportSource::totalsBetween` | `COUNT`/`SUM`, nincs betöltött számla | `ReportAggregationParityTest` | konstans memória |
 | Készlettábla (`stock`, CSV `stock`) | `StockLedger::levelsAt`, `ProductCatalog::findMany` | a termékenkénti `find` (N+1) egy kötegelt keresésre cserélve | `ReportAggregationParityTest` | a sorok száma a készletsorok száma (nem lapozott; nyitott) |
+| Végpontok (`reports.index`, `reports.export`) | `heavy` middleware | az útvonalakra kötve (`modules/Reports/routes/web.php`) | nem értelmezhető | `ReportHeavyLimitTest` |
 | ÁFA-bontás, visszáru, kerekítési különbözet | nincs a riportban | nem része a jelenlegi riportoknak; az új szerződés sem számol ilyet, az összegek az eladás mentett értékei | nem értelmezhető | nincs |
 
 Mért (Docker, Windows, MariaDB 12.3, 50 000 eladás, 150 000 tétel, 1500 termékleírás, egy hónap; `ReportService::sales`): a régi, teljes betöltéses számítás 49,2 s és 865 MB csúcsmemória-növekedés (a 512 MB-os PHPUnit-plafonon el is szállt), az új 2,6 s és 0,5 MB. Az egyező eredmény bájtra azonos JSON-nal ellenőrzött.
 
-Nem kipróbált: a `heavy` middleware rákötése (nincs a `main`-ben), a böngészős riportoldal új adatokkal, valódi (a tesztadatnál nagyobb, 58 000 eladásos) VPS-es bérlő, SQLite-on a `BINARY` nélküli ág (csak MariaDB-n futott).
+Nem kipróbált: a `heavy` korlát Redis-en (a tesztek `array` tárolón futnak), a böngészős riportoldal új adatokkal, valódi (a tesztadatnál nagyobb, 58 000 eladásos) VPS-es bérlő, SQLite-on a `BINARY` nélküli ág (csak MariaDB-n futott).
 
