@@ -6,3 +6,4 @@
 - Kipróbálva (Docker): PHP `MobileCountTest` 9 teszt; `tests/Feature/Security` és `TerminalShellTest` együtt 88 teszt zöld; vitest 69 teszt (új: `count.test.ts`, `scanner.test.ts`); Pint, PHPStan (`modules/Pos`, `app/Http/Middleware`), `ft:i18n:check`, `vp check`, `vue-tsc`.
 - Nincs kipróbálva: a kamera és a `BarcodeDetector` valódi eszközön, az engedélykérés felugró ablaka, böngészős próba; a teljes helyi CI (`docker compose run --rm ci`) és a CI Gate.
 - Következő: a K8 PR beolvadása után nincs további offline szelet.
+- Dokumentációs javítás a #163 QA-ból: az `offline.md` lefedettségi táblájának PR-oszlopa és bevezető mondata a valós PR-számokkal (K1 #115, K2 #121, K5 #155, K6 #157, K7 #161, K9 #163), a ReceiptData `production-checklist.md` a megszűnt `CashRounding` helyett a `ReceiptSerialRange`-re és a POS `roundingTotal`-ra hivatkozik.

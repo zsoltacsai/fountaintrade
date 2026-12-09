@@ -101,19 +101,19 @@ Az ütközés-sor (`pos_offline_conflicts`) a teljes kérést (token és titok n
 
 ## 5. Lefedettségi tábla (K9, 2026-12-08)
 
-Az állapot a helyi kódra és tesztekre vonatkozik; a böngészős, eszközös és élő levélküldéses próba sehol nem történt meg (lásd a „Nincs kipróbálva” oszlopot). PR: a K3 beolvadt (#139), a K4 nyitott (#151), a K5–K9 a megnyitás sorrendjében kap számot.
+Az állapot a helyi kódra és tesztekre vonatkozik; a böngészős, eszközös és élő levélküldéses próba sehol nem történt meg (lásd a „Nincs kipróbálva” oszlopot). PR-számok: K1 #115, K2 #121, K3 #139, K4 #151, K5 #155, K6 #157, K7 #161, K9 #163; a K8 ez a PR.
 
 | Tétel | Állapot | PR | Nincs kipróbálva |
 |---|---|---|---|
-| Készpénz 5/0 Ft kerekítés (`roundingTotal`, eladás, visszárú, zárás) | kész | K1 | éles bizonylaton |
-| Kassza beállítások, kézi tétel, jóváhagyás, külön riportcsoport | kész | K2 | – |
+| Készpénz 5/0 Ft kerekítés (`roundingTotal`, eladás, visszárú, zárás) | kész | K1 (#115) | éles bizonylaton |
+| Kassza beállítások, kézi tétel, jóváhagyás, külön riportcsoport | kész | K2 (#121) | – |
 | Eszköz-párosítás, eszköz-token, `/api/v1/pos`, UUID-idempotencia, eszközönkénti nyugtaszám, 12 órás korlát, ütközés-sor | kész | K3 (#139) | valódi hálózatkimaradás |
 | Offline PWA: manifest, service worker, IndexedDB sor, offline eladás és visszárú, szinkron, csilingelés | kész | K4 (#151) | telepítés, SW életciklus, IndexedDB, nyomtatás, hang böngészőben |
-| Eszközkezelő és ütközéskezelő felület | kész | K5 | böngészős próba |
-| Vevőkijelző (második képernyő és párosított tablet) | kész | K6 | `BroadcastChannel` két ablakban, tablet |
-| E-mailes digitális nyugta (online és offline) | kész | K7 | valódi SMTP-küldés |
+| Eszközkezelő és ütközéskezelő felület | kész | K5 (#155) | böngészős próba |
+| Vevőkijelző (második képernyő és párosított tablet) | kész | K6 (#157) | `BroadcastChannel` két ablakban, tablet |
+| E-mailes digitális nyugta (online és offline) | kész | K7 (#161) | valódi SMTP-küldés |
 | Mobil leltár kamerával | kész | K8 | kamera és `BarcodeDetector` valódi eszközön |
-| ReceiptData a POS `roundingTotal`-jára, eszközsorozat sorszáma | kész | K9 | éles NAV-hívás (nem része a munkának) |
+| ReceiptData a POS `roundingTotal`-jára, eszközsorozat sorszáma | kész | K9 (#163) | éles NAV-hívás (nem része a munkának) |
 | Több sorszámtartományos napi beküldés (online és eszköz sorozat együtt) | **nyitott** | – | – |
 | PIN-es pénztáros váltás eszközön, offline szabad szövegű kézi tétel és vevőválasztás | **nyitott** | – | – |
 | `RECEIPT_DATA_POS_CASH_ROUNDING_READY` élesre állítása | tulajdonosi lépés | – | – |
