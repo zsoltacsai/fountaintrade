@@ -53,11 +53,12 @@ type ConflictRow = {
     created_at: string;
 };
 
-defineProps<{
+const props = defineProps<{
     conflicts: ConflictRow[];
     status: 'pending' | 'accepted' | 'rejected';
     statuses: string[];
     pending_count: number;
+    window_hours: number;
 }>();
 
 const { t, formatDateTime } = useI18n();
@@ -85,7 +86,9 @@ const reject = (conflict: ConflictRow): void => {
 const reasonLabel = (reason: string): string => {
     switch (reason) {
         case 'offline_window_exceeded':
-            return t('pos::pos.conflicts.reasons.offline_window_exceeded');
+            return t('pos::pos.conflicts.reasons.offline_window_exceeded', {
+                hours: props.window_hours,
+            });
         case 'clock_in_future':
             return t('pos::pos.conflicts.reasons.clock_in_future');
         case 'clock_in_past':

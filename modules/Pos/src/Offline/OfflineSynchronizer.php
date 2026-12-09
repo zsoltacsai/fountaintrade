@@ -26,6 +26,7 @@ use FountainTrade\Pos\Returns\ProcessReturn;
 use FountainTrade\Pos\Sales\Checkout;
 use FountainTrade\Pos\Sales\SaleVatDate;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 
 final readonly class OfflineSynchronizer
 {
@@ -210,7 +211,7 @@ final readonly class OfflineSynchronizer
         return new SyncResult(SyncOutcome::Created, saleReturn: $this->knownReturn($uuid));
     }
 
-    public function accept(OfflineConflict $conflict, ?int $actorId): SyncResult
+    public function accept(OfflineConflict $conflict, ?int $actorId): ?SyncResult
     {
         $device = Device::query()->whereKey($conflict->device_id)->firstOrFail();
         $payload = $conflict->payload;
@@ -223,31 +224,46 @@ final readonly class OfflineSynchronizer
             return $result;
         }
 
-        $conflict->update([
-            'payload' => $this->withoutToken($conflict->payload),
+        $resolved = $this->resolve($conflict, $actorId, 'pos.offline.conflict_accepted', [
             'status' => ConflictStatus::Accepted,
             'sale_id' => $result->sale?->id,
             'return_id' => $result->saleReturn?->id,
-            'resolved_by' => $actorId,
-            'resolved_at' => now(),
         ]);
 
-        $this->record('pos.offline.conflict_accepted', $conflict, $actorId);
-
-        return $result;
+        return $resolved ? $result : null;
     }
 
-    public function reject(OfflineConflict $conflict, ?int $actorId, ?string $note): void
+    public function reject(OfflineConflict $conflict, ?int $actorId, ?string $note): bool
     {
-        $conflict->update([
-            'payload' => $this->withoutToken($conflict->payload),
+        return $this->resolve($conflict, $actorId, 'pos.offline.conflict_rejected', [
             'status' => ConflictStatus::Rejected,
-            'resolved_by' => $actorId,
-            'resolved_at' => now(),
             'resolution_note' => $note === null ? null : mb_substr($note, 0, 255),
         ]);
+    }
 
-        $this->record('pos.offline.conflict_rejected', $conflict, $actorId);
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function resolve(OfflineConflict $conflict, ?int $actorId, string $action, array $attributes): bool
+    {
+        return DB::transaction(function () use ($conflict, $actorId, $action, $attributes): bool {
+            $locked = OfflineConflict::query()->lockForUpdate()->find($conflict->id);
+
+            if (! $locked instanceof OfflineConflict || $locked->status !== ConflictStatus::Pending) {
+                return false;
+            }
+
+            $locked->update([
+                ...$attributes,
+                'payload' => $this->withoutToken($locked->payload),
+                'resolved_by' => $actorId,
+                'resolved_at' => now(),
+            ]);
+
+            $this->record($action, $locked, $actorId);
+
+            return true;
+        });
     }
 
     /**

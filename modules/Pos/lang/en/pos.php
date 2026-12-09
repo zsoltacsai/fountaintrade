@@ -189,7 +189,7 @@ return [
             'note' => 'Note',
         ],
         'reasons' => [
-            'offline_window_exceeded' => 'The offline window (12 hours) has expired',
+            'offline_window_exceeded' => 'The offline window (:hours hours) has expired',
             'clock_in_future' => 'The device clock is ahead',
             'clock_in_past' => 'The device clock shows a time that is too old',
             'closed_day' => 'The day is already closed',

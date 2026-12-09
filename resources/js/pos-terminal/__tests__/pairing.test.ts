@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { applyPairing } from '../pairing';
+import { applyPairing, normalizePairingCode } from '../pairing';
 import type { DeviceInfo, SaleDocument } from '../types';
 import { memoryStorage } from './memoryStorage';
 
@@ -111,5 +111,13 @@ describe('pairing', () => {
             serial: 0,
             sequence: 0,
         });
+    });
+});
+
+describe('pairing code input', () => {
+    it('cleans a pasted code before the length limit cuts it', () => {
+        expect(normalizePairingCode(' abcd-2345 ')).toBe('ABCD2345');
+        expect(normalizePairingCode('ab cd 23 45 67')).toBe('ABCD2345');
+        expect(normalizePairingCode('')).toBe('');
     });
 });
