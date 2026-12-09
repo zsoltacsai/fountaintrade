@@ -54,7 +54,7 @@ final readonly class EloquentSaleReportSource implements SaleReportSource
             ->selectRaw('SUM(pos_sale_lines.quantity) AS quantity')
             ->selectRaw('SUM(pos_sale_lines.net_total) AS net_total')
             ->selectRaw('SUM(pos_sale_lines.gross_total) AS gross_total')
-            ->groupByRaw($this->exactDescription());
+            ->groupByRaw($this->usesBinaryCollation() ? 'BINARY pos_sale_lines.description' : 'pos_sale_lines.description');
 
         foreach ($query->cursor() as $row) {
             yield new SaleProductTotals(
@@ -75,11 +75,9 @@ final readonly class EloquentSaleReportSource implements SaleReportSource
         return $query->whereBetween('pos_sales.completed_at', [$this->storedBound($from->startOfDay()), $this->storedBound($to->endOfDay())]);
     }
 
-    private function exactDescription(): string
+    private function usesBinaryCollation(): bool
     {
-        return (new Sale)->getConnection()->getDriverName() === 'sqlite'
-            ? 'pos_sale_lines.description'
-            : 'BINARY pos_sale_lines.description';
+        return (new Sale)->getConnection()->getDriverName() !== 'sqlite';
     }
 
     private function storedBound(CarbonImmutable $bound): CarbonImmutable
