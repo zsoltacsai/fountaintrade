@@ -13,6 +13,8 @@ final class AddSecurityHeaders
 {
     public const string PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()';
 
+    public const string TERMINAL_PERMISSIONS_POLICY = 'camera=(self), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()';
+
     public const string HSTS = 'max-age=31536000; includeSubDomains';
 
     public function handle(Request $request, Closure $next): Response
@@ -26,7 +28,7 @@ final class AddSecurityHeaders
         $headers->set('X-Content-Type-Options', 'nosniff');
         $headers->set('X-Frame-Options', 'DENY');
         $headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
-        $headers->set('Permissions-Policy', self::PERMISSIONS_POLICY);
+        $headers->set('Permissions-Policy', $request->is('pos-terminal', 'pos-terminal/*') ? self::TERMINAL_PERMISSIONS_POLICY : self::PERMISSIONS_POLICY);
         $headers->set('Cross-Origin-Opener-Policy', 'same-origin');
 
         if ($request->isSecure()) {

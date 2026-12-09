@@ -61,6 +61,10 @@
             "description": "E-mail the digital receipt to the customer from the sale page and from the offline terminal.",
             "since": "2.0.0"
         },
+        "pos.mobile-count": {
+            "description": "Mobile stock count with the camera on the offline terminal; the counts are synced into the open stock take.",
+            "since": "2.0.0"
+        },
         "pos.customer-display": {
             "description": "Customer display: a second screen on the till and a paired tablet showing the sale in progress.",
             "since": "2.0.0"
