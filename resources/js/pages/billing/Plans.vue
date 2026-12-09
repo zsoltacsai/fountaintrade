@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Head, Link, useHttp } from '@inertiajs/vue3';
+import { Head, Link, useForm, useHttp } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
 import type { MoneyValue } from '@/types';
 import { overview, quote as quoteRoute } from '@/routes/billing';
+import { store as checkoutStore } from '@/routes/billing/checkout';
 
 type Cycle = 'monthly' | 'yearly';
 
@@ -32,6 +33,7 @@ type Quote = {
 
 const props = defineProps<{
     available: boolean;
+    can_checkout: boolean;
     currency: string | null;
     plans: CatalogItem[];
     addons: CatalogItem[];
@@ -50,6 +52,26 @@ const http = useHttp<{ plan: string; addons: string[]; cycle: Cycle }, Quote>({
     addons: [],
     cycle: 'monthly',
 });
+
+const checkoutForm = useForm<{
+    plan: string;
+    addons: string[];
+    cycle: Cycle;
+}>({ plan: '', addons: [], cycle: 'monthly' });
+
+const checkoutError = computed(
+    () => (checkoutForm.errors as Record<string, string | undefined>).checkout,
+);
+
+function subscribe(): void {
+    checkoutForm
+        .transform(() => ({
+            plan: plan.value,
+            addons: selectedAddons.value,
+            cycle: cycle.value,
+        }))
+        .post(checkoutStore.url());
+}
 
 const requestId = ref(0);
 
@@ -217,7 +239,33 @@ watch([plan, cycle, selectedAddons], refresh, { immediate: true, deep: true });
                 </p>
             </section>
 
-            <p class="text-sm text-muted-foreground">
+            <div v-if="can_checkout" class="flex flex-col gap-2">
+                <p class="text-sm text-muted-foreground">
+                    {{ t('billing::checkout.notice') }}
+                </p>
+                <p
+                    v-if="checkoutError"
+                    class="text-sm text-destructive"
+                    role="alert"
+                >
+                    {{ checkoutError }}
+                </p>
+                <div>
+                    <button
+                        type="button"
+                        class="h-10 rounded-lg bg-foreground px-4 text-sm font-medium text-background disabled:opacity-50"
+                        :disabled="checkoutForm.processing || quote === null"
+                        @click="subscribe"
+                    >
+                        {{
+                            checkoutForm.processing
+                                ? t('billing::checkout.starting')
+                                : t('billing::checkout.subscribe')
+                        }}
+                    </button>
+                </div>
+            </div>
+            <p v-else class="text-sm text-muted-foreground">
                 {{ t('billing::prices.plans.no_checkout') }}
             </p>
         </template>

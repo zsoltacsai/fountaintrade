@@ -6,6 +6,7 @@ use FountainTrade\Billing\Http\Controllers\Admin\CouponController;
 use FountainTrade\Billing\Http\Controllers\Admin\PaymentController;
 use FountainTrade\Billing\Http\Controllers\Admin\PriceController;
 use FountainTrade\Billing\Http\Controllers\Admin\SubscriptionController;
+use FountainTrade\Billing\Http\Controllers\CheckoutController;
 use FountainTrade\Billing\Http\Controllers\PlanSelectorController;
 use FountainTrade\Billing\Http\Controllers\RedeemCouponController;
 use FountainTrade\Billing\Http\Controllers\SubscriptionOverviewController;
@@ -26,6 +27,9 @@ Route::middleware(['web', 'feature:billing.subscriptions', 'auth', 'verified', '
         Route::post('quote', [PlanSelectorController::class, 'quote'])
             ->middleware('throttle:api')
             ->name('quote');
+        Route::post('checkout', [CheckoutController::class, 'store'])
+            ->middleware(['feature:billing.checkout', 'throttle:billing-checkout'])
+            ->name('checkout.store');
         Route::post('redeem', RedeemCouponController::class)
             ->middleware(['feature:billing.coupons', 'throttle:billing-coupons'])
             ->name('redeem');

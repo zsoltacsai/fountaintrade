@@ -22,6 +22,8 @@ final readonly class SubscriptionLifecycleEvent implements BillingAuditEvent
         public ?string $reason,
         public CarbonImmutable $occurredAt,
         public array $details = [],
+        public ?string $subjectType = null,
+        public ?string $subjectId = null,
     ) {}
 
     public function auditAction(): string
@@ -41,12 +43,12 @@ final readonly class SubscriptionLifecycleEvent implements BillingAuditEvent
 
     public function auditSubjectType(): string
     {
-        return 'billing_subscription';
+        return $this->subjectType ?? 'billing_subscription';
     }
 
     public function auditSubjectId(): ?string
     {
-        return $this->subscriptionId;
+        return $this->subjectId ?? $this->subscriptionId;
     }
 
     public function occurredAt(): CarbonImmutable

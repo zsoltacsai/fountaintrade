@@ -27,6 +27,7 @@ use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 final readonly class SubscriptionManager implements SubscriptionAdministration
@@ -420,6 +421,13 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
         return $applied->data;
     }
 
+    private function lockWaitSeconds(): int
+    {
+        $seconds = $this->config->get('billing.lock_wait_seconds', 5);
+
+        return is_int($seconds) && $seconds > 0 ? $seconds : 5;
+    }
+
     private function graceDays(): int
     {
         $days = $this->config->get('billing.grace_days', 7);
@@ -442,7 +450,7 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
         ?Closure $guard = null,
     ): AppliedTransition {
         try {
-            return $this->tenants->runAs($tenantId, fn (): AppliedTransition => $this->database->transaction(
+            return Cache::lock('billing:subscription:'.$tenantId, 30)->block($this->lockWaitSeconds(), fn (): AppliedTransition => $this->tenants->runAs($tenantId, fn (): AppliedTransition => $this->database->transaction(
                 function () use ($transition, $reason, $now, $source, $mutate, $guard): AppliedTransition {
                     $existing = Subscription::query()->lockForUpdate()->first();
                     $from = $existing?->status;
@@ -475,7 +483,7 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
 
                     return new AppliedTransition($subscription->toData(), $subscription->id, $from, $previousPlan);
                 },
-            ));
+            )));
         } catch (InvalidSubscriptionTransition $exception) {
             $this->recordRejection($tenantId, $actorId, $exception);
 

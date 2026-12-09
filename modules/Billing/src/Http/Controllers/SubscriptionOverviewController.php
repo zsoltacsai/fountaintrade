@@ -9,6 +9,7 @@ use FountainTrade\Billing\Contracts\SubscriptionSummary;
 use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -22,7 +23,7 @@ final readonly class SubscriptionOverviewController
         private FeatureFlags $features,
     ) {}
 
-    public function __invoke(): Response
+    public function __invoke(Request $request): Response
     {
         Gate::authorize('billing.subscription.view');
 
@@ -30,6 +31,7 @@ final readonly class SubscriptionOverviewController
         $plan = $subscription instanceof SubscriptionData ? $this->plans->find($subscription->planSlug) : null;
 
         return Inertia::render('billing/Overview', [
+            'checkout_return' => $request->query('checkout') === 'return',
             'can_redeem' => $this->features->active('billing.coupons') && Gate::allows('billing.subscription.manage'),
             'subscription' => $subscription instanceof SubscriptionData ? [
                 'status' => $subscription->status->value,
