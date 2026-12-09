@@ -14,7 +14,7 @@ return [
     ],
     'lock' => [
         'never' => 'A terminál még nem érintkezett a szerverrel. Az első szinkronig az eladás tiltott.',
-        'expired' => 'Az utolsó szerverkapcsolat óta több mint 12 óra telt el. Az eladás tiltott; csatlakozz a szinkronhoz, hogy a terminál feloldódjon.',
+        'expired' => 'Az utolsó szerverkapcsolat óta több mint :hours óra telt el. Az eladás tiltott; csatlakozz a szinkronhoz, hogy a terminál feloldódjon.',
         'clock_back' => 'Az eszköz órája az utolsó szerverkapcsolat elé ugrott vissza. Az eladás tiltott; csatlakozz a szinkronhoz, hogy a terminál feloldódjon.',
         'remaining' => 'Offline eladás még :time óráig',
         'warning' => 'Kevesebb mint egy óra maradt az offline eladásból. Csatlakozz hamarosan a szerverhez.',
@@ -113,7 +113,7 @@ return [
         'invalid' => 'Elutasítva',
     ],
     'conflict' => [
-        'offline_window_exceeded' => 'Vezetőre vár: az eladás régebbi, mint a 12 órás offline korlát.',
+        'offline_window_exceeded' => 'Vezetőre vár: az eladás régebbi, mint a(z) :hours órás offline korlát.',
         'clock_in_future' => 'Vezetőre vár: az eszköz órája előre járt a szerverhez képest.',
         'clock_in_past' => 'Vezetőre vár: az eszköz órája jócskán lemaradt a szerverhez képest.',
         'closed_day' => 'Vezetőre vár: a nap már le volt zárva.',

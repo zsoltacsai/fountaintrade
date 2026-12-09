@@ -40,7 +40,9 @@ const lockMessage = computed(() => {
         case 'never':
             return t('pos::terminal.lock.never');
         case 'expired':
-            return t('pos::terminal.lock.expired');
+            return t('pos::terminal.lock.expired', {
+                hours: terminal.windowHours.value,
+            });
         case 'clock_back':
             return t('pos::terminal.lock.clock_back');
         default:
