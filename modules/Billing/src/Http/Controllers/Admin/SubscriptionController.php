@@ -68,6 +68,7 @@ final readonly class SubscriptionController
             ],
             'filters' => ['search' => $search],
             'coupons_enabled' => $this->features->active('billing.coupons'),
+            'payments_enabled' => $this->features->active('billing.checkout'),
         ]);
     }
 

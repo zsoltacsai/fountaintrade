@@ -1,0 +1,129 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Billing\Payments;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Config\Repository as ConfigRepository;
+use JsonException;
+
+final class FakePaymentProvider implements PaymentProvider
+{
+    public const string NAME = 'fake';
+
+    /**
+     * @var array<string, ProviderSubscriptionState>
+     */
+    private array $subscriptions = [];
+
+    private int $sequence = 0;
+
+    public function __construct(
+        private readonly ConfigRepository $config,
+        private readonly WebhookSignature $signature,
+    ) {}
+
+    public function name(): string
+    {
+        return self::NAME;
+    }
+
+    public function mode(): ProviderMode
+    {
+        return ProviderMode::Test;
+    }
+
+    public function verifyWebhook(string $rawBody, array $headers): ProviderEvent
+    {
+        $secrets = $this->secrets();
+
+        if (! $this->signature->verify($rawBody, $headers[WebhookSignature::HEADER] ?? null, $secrets, CarbonImmutable::now()->getTimestamp())) {
+            throw InvalidWebhook::rejected();
+        }
+
+        try {
+            $payload = json_decode($rawBody, true, 8, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw InvalidWebhook::rejected();
+        }
+
+        if (! is_array($payload) || ! is_string($payload['id'] ?? null) || $payload['id'] === '' || ! is_string($payload['type'] ?? null)) {
+            throw InvalidWebhook::rejected();
+        }
+
+        $subscription = $payload['subscription'] ?? null;
+        $invoice = $payload['invoice'] ?? null;
+        $created = $payload['created'] ?? null;
+
+        return new ProviderEvent(
+            provider: self::NAME,
+            eventId: $payload['id'],
+            type: ProviderEventType::fromProvider($payload['type']),
+            livemode: ($payload['livemode'] ?? false) === true,
+            subscriptionRef: is_string($subscription) && $subscription !== '' ? $subscription : null,
+            invoiceRef: is_string($invoice) && $invoice !== '' ? $invoice : null,
+            occurredAt: is_int($created) ? CarbonImmutable::createFromTimestamp($created) : CarbonImmutable::now(),
+        );
+    }
+
+    public function retrieveSubscription(string $ref): ?ProviderSubscriptionState
+    {
+        return $this->subscriptions[$ref] ?? null;
+    }
+
+    public function createSubscription(string $clientReference, string $planSlug, ?CarbonImmutable $currentPeriodEnd = null, bool $livemode = false): ProviderSubscriptionState
+    {
+        $ref = 'sub_fake_'.str_pad((string) ++$this->sequence, 6, '0', STR_PAD_LEFT);
+
+        return $this->subscriptions[$ref] = new ProviderSubscriptionState(
+            $ref,
+            ProviderSubscriptionStatus::Active,
+            $clientReference,
+            $planSlug,
+            $livemode,
+            $currentPeriodEnd ?? CarbonImmutable::now()->addMonth(),
+        );
+    }
+
+    public function setStatus(string $ref, ProviderSubscriptionStatus $status): void
+    {
+        $current = $this->subscriptions[$ref];
+
+        $this->subscriptions[$ref] = new ProviderSubscriptionState(
+            $current->ref,
+            $status,
+            $current->clientReference,
+            $current->planSlug,
+            $current->livemode,
+            $current->currentPeriodEnd,
+        );
+    }
+
+    public function forget(string $ref): void
+    {
+        unset($this->subscriptions[$ref]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $event
+     * @return array{body: string, headers: array<string, string>}
+     */
+    public function signedWebhook(array $event, ?int $timestamp = null, ?string $secret = null): array
+    {
+        $body = json_encode($event, JSON_THROW_ON_ERROR);
+        $signature = $this->signature->sign($body, $secret ?? $this->secrets()[0] ?? '', $timestamp ?? CarbonImmutable::now()->getTimestamp());
+
+        return ['body' => $body, 'headers' => [WebhookSignature::HEADER => $signature]];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function secrets(): array
+    {
+        $secrets = $this->config->get('billing.webhook_secrets', []);
+
+        return is_array($secrets) ? array_values(array_filter($secrets, static fn (mixed $secret): bool => is_string($secret) && $secret !== '')) : [];
+    }
+}

@@ -33,6 +33,10 @@
         "billing.enforcement": {
             "description": "Read-only access mode for suspended and canceled workspaces and the platform admin suspend and reactivate actions.",
             "since": "2.0.0"
+        },
+        "billing.checkout": {
+            "description": "Payment provider integration: the webhook endpoint, the payment status and webhook log pages in the platform admin.",
+            "since": "2.0.0"
         }
     },
     "providers": [

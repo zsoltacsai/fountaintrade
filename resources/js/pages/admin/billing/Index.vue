@@ -8,6 +8,7 @@ import {
     show as tenantShow,
 } from '@/routes/admin/billing';
 import { index as couponsIndex } from '@/routes/admin/billing/coupons';
+import { index as paymentsIndex } from '@/routes/admin/billing/payments';
 import { index as pricesIndex } from '@/routes/admin/billing/prices';
 
 type SubscriptionRow = {
@@ -42,6 +43,7 @@ const props = defineProps<{
     tenants: Paginator;
     filters: { search: string };
     coupons_enabled: boolean;
+    payments_enabled: boolean;
 }>();
 
 const { t, formatDate } = useI18n();
@@ -84,6 +86,13 @@ function apply(): void {
                     class="underline underline-offset-4"
                 >
                     {{ t('billing::coupons.admin.nav') }}
+                </Link>
+                <Link
+                    v-if="payments_enabled"
+                    :href="paymentsIndex.url()"
+                    class="underline underline-offset-4"
+                >
+                    {{ t('billing::payments.admin.nav') }}
                 </Link>
                 <Link href="/admin" class="underline underline-offset-4">
                     {{ t('admin.nav.dashboard') }}

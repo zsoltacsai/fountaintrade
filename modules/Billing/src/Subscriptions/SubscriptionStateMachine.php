@@ -16,12 +16,14 @@ final class SubscriptionStateMachine
         'none' => [
             'granted' => SubscriptionStatus::Active,
             'trial_started' => SubscriptionStatus::Trialing,
+            'activated' => SubscriptionStatus::Active,
         ],
         'trialing' => [
             'granted' => SubscriptionStatus::Active,
             'canceled' => SubscriptionStatus::Canceled,
             'trial_expired' => SubscriptionStatus::Suspended,
             'suspended' => SubscriptionStatus::Suspended,
+            'activated' => SubscriptionStatus::Active,
         ],
         'active' => [
             'granted' => SubscriptionStatus::Active,
@@ -29,6 +31,7 @@ final class SubscriptionStateMachine
             'payment_failed' => SubscriptionStatus::PastDue,
             'comped_expired' => SubscriptionStatus::Suspended,
             'suspended' => SubscriptionStatus::Suspended,
+            'activated' => SubscriptionStatus::Active,
         ],
         'past_due' => [
             'granted' => SubscriptionStatus::Active,
@@ -42,9 +45,11 @@ final class SubscriptionStateMachine
             'canceled' => SubscriptionStatus::Canceled,
             'payment_succeeded' => SubscriptionStatus::Active,
             'reactivated' => SubscriptionStatus::Active,
+            'activated' => SubscriptionStatus::Active,
         ],
         'canceled' => [
             'granted' => SubscriptionStatus::Active,
+            'activated' => SubscriptionStatus::Active,
         ],
     ];
 

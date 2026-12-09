@@ -245,6 +245,59 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
         return $this->recover($tenantId, SubscriptionTransition::RecoverPayment, 'billing.payment.recovered', null, 'payment_succeeded', $source, BillingMode::Paid);
     }
 
+    public function activatePaid(int $tenantId, string $planSlug, string $source): SubscriptionData
+    {
+        $this->assertTenantExists($tenantId);
+
+        $plan = $this->plans->find($planSlug) ?? throw PlanNotFound::slug($planSlug);
+
+        return $this->lifecycle(
+            $tenantId,
+            SubscriptionTransition::Activate,
+            'billing.subscription.activated',
+            null,
+            'payment_confirmed',
+            $source,
+            static function (Subscription $subscription) use ($plan): void {
+                $subscription->fill([
+                    'billing_mode' => BillingMode::Paid,
+                    'plan_slug' => $plan->slug,
+                    'comped_until' => null,
+                    'canceled_at' => null,
+                    'trial_ends_at' => null,
+                    'grace_ends_at' => null,
+                    'read_only_since' => null,
+                ]);
+            },
+            static function (Subscription $subscription): void {
+                if ($subscription->status === SubscriptionStatus::Active && $subscription->billing_mode === BillingMode::Paid) {
+                    throw InvalidSubscriptionTransition::wrongMode($subscription->status, SubscriptionTransition::Activate->value, $subscription->billing_mode);
+                }
+            },
+        );
+    }
+
+    public function cancelFromProvider(int $tenantId, string $source): SubscriptionData
+    {
+        $this->assertTenantExists($tenantId);
+
+        $now = CarbonImmutable::now();
+
+        return $this->lifecycle(
+            $tenantId,
+            SubscriptionTransition::Cancel,
+            'billing.payment.provider_canceled',
+            null,
+            'provider_canceled',
+            $source,
+            static function (Subscription $subscription) use ($now): void {
+                $subscription->canceled_at = Carbon::instance($now);
+                $subscription->grace_ends_at = null;
+                $subscription->read_only_since = Carbon::instance($now);
+            },
+        );
+    }
+
     private function suspendWith(
         int $tenantId,
         SubscriptionTransition $transition,
