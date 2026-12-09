@@ -9,6 +9,13 @@ use Illuminate\Foundation\Http\FormRequest;
 
 final class PublishDisplayRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if ($this->input('locale') === null) {
+            $this->merge(['locale' => 'hu']);
+        }
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -16,7 +23,7 @@ final class PublishDisplayRequest extends FormRequest
     {
         return [
             'status' => ['required', 'string', 'in:idle,cart,paid'],
-            'locale' => ['nullable', 'string', 'in:hu,en'],
+            'locale' => ['required', 'string', 'in:hu,en'],
             'lines' => ['present', 'array', 'max:50'],
             'lines.*.name' => ['required', 'string', 'max:120'],
             'lines.*.quantity' => ['required', 'string', 'max:16'],
