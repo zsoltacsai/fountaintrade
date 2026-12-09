@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use FountainTrade\Import\Http\Controllers\ImportController;
 use FountainTrade\Import\Http\Controllers\ImportTemplateController;
+use FountainTrade\Import\Http\Controllers\MigrationController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'import.available', 'auth', 'verified', 'tenant'])
@@ -61,6 +62,10 @@ Route::middleware(['web', 'import.available', 'auth', 'verified', 'tenant'])
         Route::delete('templates/{template}', [ImportTemplateController::class, 'destroy'])
             ->whereNumber('template')
             ->name('templates.destroy');
+        Route::get('migration', [MigrationController::class, 'index'])->name('migration.index');
+        Route::get('migration/report.csv', [MigrationController::class, 'report'])
+            ->middleware('throttle:import-download')
+            ->name('migration.report');
         Route::get('{target}/sample.csv', [ImportController::class, 'sample'])
             ->where('target', '[a-z_]+')
             ->middleware('throttle:import-download')
