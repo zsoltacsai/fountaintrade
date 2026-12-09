@@ -145,6 +145,7 @@ run_k6() {
         extra+=("$line")
     done < <(k6_extra_env)
     mkdir -p "$dir"
+    chmod 0777 "$dir"
     local flag="${dir}/.sampling"
     db_status > "${dir}/${scenario}.db-before.txt"
     touch "$flag"
@@ -204,6 +205,7 @@ case "$command" in
         compose up -d --force-recreate app web
         wait_for_http
         mkdir -p "results/${TIER}"
+        chmod 0777 "results/${TIER}"
         check_limits "results/${TIER}/limits.txt"
         for scenario in "${scenarios[@]}"; do
             run_k6 "$scenario"

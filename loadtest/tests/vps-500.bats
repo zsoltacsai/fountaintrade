@@ -29,7 +29,8 @@ setup() {
 
     [ "$status" -eq 0 ]
     [[ $output == *"+ bash run.sh build"* ]]
-    [[ $output == *"+ bash run.sh generate --days=365"* ]]
+    [[ $output == *"+ bash run.sh generate --days=365 --workers=8"* ]]
+    [[ $output == *"+ bash gen-gate.sh results/vps-4c-8g/generate.log"* ]]
     [[ $output == *"+ bash run.sh measure vps-4c-8g warmup baseline peak stress feeds sync combined fairness"* ]]
     [[ $output == *"bash verdict.sh results/vps-4c-8g"* ]]
     [[ $output == *"+ bash run.sh down"* ]]
@@ -138,4 +139,18 @@ make_tier() {
 
     [ "$status" -eq 0 ]
     [[ $output == *'bash verdict.sh results/vps-4c-8g --require "combined fairness"'* ]]
+}
+
+@test "the number of generator workers can be chosen" {
+    LT_GEN_WORKERS=6 run "$SCRIPT" vps-4c-8g --dry-run
+
+    [ "$status" -eq 0 ]
+    [[ $output == *"run.sh generate --days=365 --workers=6"* ]]
+}
+
+@test "skipping the generation skips its gate too" {
+    run "$SCRIPT" vps-4c-8g --dry-run --skip-generate
+
+    [ "$status" -eq 0 ]
+    [[ $output != *"gen-gate.sh"* ]]
 }

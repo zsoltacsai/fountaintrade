@@ -19,7 +19,7 @@ Route::prefix('loadtest')->name('loadtest.')->group(function (): void {
         Route::get('sales', [SaleController::class, 'index'])->name('sales.index');
         Route::post('sales', [SaleController::class, 'store'])->name('sales.store');
         Route::get('reports/daily', [ReportController::class, 'daily'])->name('reports.daily');
-        Route::post('feeds/generate', FeedController::class)->name('feeds.generate');
+        Route::post('feeds/generate', FeedController::class)->middleware('heavy')->name('feeds.generate');
         Route::post('marketplace/sync', MarketplaceSyncController::class)->name('marketplace.sync');
         Route::get('reports/monthly', [ReportController::class, 'monthly'])->name('reports.monthly');
     });
