@@ -1,5 +1,5 @@
 import http from 'k6/http';
-import { check } from 'k6';
+import { check, sleep } from 'k6';
 
 const BASE_URL = __ENV.BASE_URL || 'http://web';
 const SCENARIO = __ENV.SCENARIO || 'combined';
@@ -267,6 +267,8 @@ function feedRequest(tenant, tags) {
     check(response, {
         'feed status is 2xx': (r) => r.status >= 200 && r.status < 300,
     });
+
+    return response;
 }
 
 export function feed() {
@@ -275,7 +277,10 @@ export function feed() {
 }
 
 export function noisy() {
-    feedRequest(NOISY_TENANT, { kind: 'noisy' });
+    const response = feedRequest(NOISY_TENANT, { kind: 'noisy' });
+    if (response.status === 429) {
+        sleep(Math.max(1, Number(response.headers['Retry-After'] || 1)));
+    }
 }
 
 export function sync(data) {

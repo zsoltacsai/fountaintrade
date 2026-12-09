@@ -60,21 +60,26 @@ final readonly class ReportController
             ->selectRaw('DATE(created_at) AS day, COUNT(*) AS sales, SUM(total) AS total, SUM(vat_total) AS vat_total')
             ->get();
 
-        $topProducts = $this->db->table('lt_sales')
+        $ranked = $this->db->table('lt_sales')
             ->join('lt_sale_items', function ($join): void {
                 $join->on('lt_sale_items.sale_id', '=', 'lt_sales.id')
                     ->on('lt_sale_items.tenant_id', '=', 'lt_sales.tenant_id');
             })
-            ->join('lt_products', 'lt_products.id', '=', 'lt_sale_items.product_id')
             ->where('lt_sales.tenant_id', $tenantId)
-            ->where('lt_products.tenant_id', $tenantId)
             ->where('lt_sales.created_at', '>=', $range[0])
             ->where('lt_sales.created_at', '<', $range[1])
-            ->groupBy('lt_sale_items.product_id', 'lt_products.name')
+            ->groupBy('lt_sale_items.product_id')
             ->orderByDesc('revenue')
             ->limit(10)
-            ->selectRaw('lt_sale_items.product_id, lt_products.name, SUM(lt_sale_items.quantity) AS quantity, SUM(lt_sale_items.line_total) AS revenue')
-            ->get();
+            ->selectRaw('lt_sale_items.product_id, SUM(lt_sale_items.quantity) AS quantity, SUM(lt_sale_items.line_total) AS revenue');
+
+        $topProducts = $this->db->table($ranked, 'ranked')
+            ->join('lt_products', function ($join) use ($tenantId): void {
+                $join->on('lt_products.id', '=', 'ranked.product_id')
+                    ->where('lt_products.tenant_id', '=', $tenantId);
+            })
+            ->orderByDesc('ranked.revenue')
+            ->get(['ranked.product_id', 'lt_products.name', 'ranked.quantity', 'ranked.revenue']);
 
         return new JsonResponse(['month' => $from->format('Y-m'), 'days' => $days, 'top_products' => $topProducts]);
     }
