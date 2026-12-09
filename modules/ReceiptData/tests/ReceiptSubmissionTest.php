@@ -126,14 +126,9 @@ final class ReceiptSubmissionTest extends TestCase
         );
     }
 
-    public function test_a_cash_refund_of_a_cash_sale_nets_to_zero_and_a_card_refund_keeps_the_rounding_difference(): void
+    public function test_a_cash_refund_of_a_cash_sale_nets_to_zero(): void
     {
-        $sale = $this->sellOn(self::DAY, [['101', 'standard']], 'cash', '200')->assertJsonPath('sale.gross_total', 128);
-        $this->postJsonOn(self::DAY, route('pos.returns.store', ['sale' => (int) $sale->json('sale.id')]), [
-            'refund_method' => 'cash',
-            'lines' => [['sale_line_id' => (int) $sale->json('sale.lines.0.id'), 'quantity' => '1']],
-        ])->assertCreated();
-        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $this->refundCashSaleWith('cash');
 
         $report = $this->reports()->forDate($this->day());
 
@@ -141,13 +136,27 @@ final class ReceiptSubmissionTest extends TestCase
         $this->assertSame(-130, $report->categories[0]['modifying_minor']);
         $this->assertSame(0, $report->totalMinor);
         $this->assertSame(1, $report->modifyingDocumentCount);
+    }
 
-        DB::table('pos_returns')->update(['refund_method' => 'card']);
-        $cardRefund = $this->reports()->forDate($this->day());
+    public function test_a_card_refund_of_a_cash_sale_keeps_the_rounding_difference_recorded_by_the_pos(): void
+    {
+        $this->refundCashSaleWith('card');
 
-        $this->assertSame(130, $cardRefund->categories[0]['sale_minor']);
-        $this->assertSame(-128, $cardRefund->categories[0]['modifying_minor']);
-        $this->assertSame(2, $cardRefund->totalMinor);
+        $report = $this->reports()->forDate($this->day());
+
+        $this->assertSame(0, (int) DB::table('pos_returns')->value('rounding_total'));
+        $this->assertSame(130, $report->categories[0]['sale_minor']);
+        $this->assertSame(-128, $report->categories[0]['modifying_minor']);
+        $this->assertSame(2, $report->totalMinor);
+    }
+
+    public function test_the_report_follows_the_rounding_the_pos_recorded_not_a_derived_one(): void
+    {
+        $this->sellOn(self::DAY, [['101', 'standard']], 'cash', '200')->assertJsonPath('sale.rounding_total', 2);
+        DB::table('pos_sales')->update(['rounding_total' => 0]);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+
+        $this->assertSame(128, $this->reports()->forDate($this->day())->totalMinor);
     }
 
     public function test_a_production_report_fails_closed_until_the_pos_cash_rounding_is_confirmed(): void
@@ -531,6 +540,23 @@ final class ReceiptSubmissionTest extends TestCase
         $this->sellOn(self::DAY, [['100', 'standard']]);
         DB::table('pos_sales')->where('receipt_number', 'FT-000002')->update(['receipt_number' => 'AB-000002']);
         $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+        $this->assertBlocked(['receipt_serial_mapping'], fn () => $this->reports()->forDate($this->day()));
+    }
+
+    public function test_a_per_device_offline_series_is_accepted_as_one_range_and_mixed_series_still_block(): void
+    {
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        $this->sellOn(self::DAY, [['100', 'standard']]);
+        DB::table('pos_sales')->where('receipt_number', 'FT-000001')->update(['receipt_number' => 'FT-D01-000017']);
+        DB::table('pos_sales')->where('receipt_number', 'FT-000002')->update(['receipt_number' => 'FT-D01-000018']);
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
+
+        $this->assertSame('FT-D01-000017', $this->reports()->forDate($this->day())->serialNumber);
+
+        DB::table('pos_sales')->where('receipt_number', 'FT-D01-000018')->update(['receipt_number' => 'FT-D02-000003']);
+        $this->assertBlocked(['receipt_serial_mapping'], fn () => $this->reports()->forDate($this->day()));
+
+        DB::table('pos_sales')->where('receipt_number', 'FT-D02-000003')->update(['receipt_number' => 'FT-000002']);
         $this->assertBlocked(['receipt_serial_mapping'], fn () => $this->reports()->forDate($this->day()));
     }
 
@@ -1196,5 +1222,15 @@ final class ReceiptSubmissionTest extends TestCase
         $this->travelTo(CarbonImmutable::parse($day.' 10:00:00', 'Europe/Budapest'));
 
         return $this->actingAs($this->owner)->postJson($url, $payload);
+    }
+
+    private function refundCashSaleWith(string $refundMethod): void
+    {
+        $sale = $this->sellOn(self::DAY, [['101', 'standard']], 'cash', '200')->assertJsonPath('sale.gross_total', 128);
+        $this->postJsonOn(self::DAY, route('pos.returns.store', ['sale' => (int) $sale->json('sale.id')]), [
+            'refund_method' => $refundMethod,
+            'lines' => [['sale_line_id' => (int) $sale->json('sale.lines.0.id'), 'quantity' => '1']],
+        ])->assertCreated();
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'Europe/Budapest'));
     }
 }

@@ -89,7 +89,7 @@ load helpers
     run bootstrap install
     [ "$status" -eq 0 ]
 
-    for tool in ft-deploy ft-backup ft-backup-report ft-monitor ft-tls ft-bootstrap; do
+    for tool in ft-deploy ft-backup ft-backup-report ft-monitor ft-tls ft-tenant-tls ft-bootstrap; do
         [ -L "$FT_ROOT/usr/local/bin/$tool" ]
         [ -x "$FT_ROOT/usr/local/bin/$tool" ]
     done
@@ -128,13 +128,17 @@ load helpers
     [ -f "$FT_ROOT/etc/systemd/system/ft-tls-renew.timer" ]
     [ -f "$FT_ROOT/etc/systemd/system/ft-tls-renew.service" ]
     [ -f "$FT_ROOT/etc/fountaintrade/tls.env" ]
+    [ -f "$FT_ROOT/etc/systemd/system/ft-tenant-tls-renew.timer" ]
+    [ -f "$FT_ROOT/etc/systemd/system/ft-tenant-tls-renew.service" ]
     grep -q '^systemctl enable --now ft-tls-renew.timer' "$STUB_LOG"
+    grep -q '^systemctl enable --now ft-tenant-tls-renew.timer' "$STUB_LOG"
 }
 
 @test "install without --with-tls leaves the renewal timer out" {
     run bootstrap install
     [ "$status" -eq 0 ]
     [ ! -e "$FT_ROOT/etc/systemd/system/ft-tls-renew.timer" ]
+    [ ! -e "$FT_ROOT/etc/systemd/system/ft-tenant-tls-renew.timer" ]
 }
 
 @test "install --dry-run changes nothing" {
@@ -242,6 +246,16 @@ load helpers
     [[ $output == *"ft-tls-renew.timer"*"missing"* ]]
     [[ $output == *"deploy.env"*"present"* ]]
     [[ $output == *"app.env"*"missing"* ]]
+}
+
+@test "status prints a disabled unit once even when systemctl exits non-zero (real systemctl does)" {
+    run bootstrap install --no-enable
+    export STUB_UNIT_STATE=disabled
+    run bootstrap status
+    [ "$status" -eq 0 ]
+    [ "$(grep -c '^ft-monitor.timer ' <<<"$output")" -eq 1 ]
+    [[ $output == *"ft-monitor.timer"*"disabled"* ]]
+    [ "$(grep -c '^disabled$' <<<"$output")" -eq 0 ]
 }
 
 @test "an unknown command and an unknown option are usage errors" {

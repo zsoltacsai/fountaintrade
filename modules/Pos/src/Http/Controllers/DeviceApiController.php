@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace FountainTrade\Pos\Http\Controllers;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Pos\Http\Middleware\AuthenticatePosDevice;
 use FountainTrade\Pos\Http\Requests\PairDeviceRequest;
 use FountainTrade\Pos\Http\Requests\StoreOfflineReturnRequest;
 use FountainTrade\Pos\Http\Requests\StoreOfflineSaleRequest;
+use FountainTrade\Pos\Http\Requests\TerminalCatalogRequest;
 use FountainTrade\Pos\Models\Device;
 use FountainTrade\Pos\Models\OfflineConflict;
 use FountainTrade\Pos\Models\Sale;
@@ -18,6 +20,7 @@ use FountainTrade\Pos\Offline\DeviceRegistry;
 use FountainTrade\Pos\Offline\OfflineSynchronizer;
 use FountainTrade\Pos\Offline\SyncOutcome;
 use FountainTrade\Pos\Offline\SyncResult;
+use FountainTrade\Pos\Offline\TerminalCatalog;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,6 +31,7 @@ final readonly class DeviceApiController
         private DeviceRegistry $devices,
         private OfflineSynchronizer $sync,
         private FeatureFlags $features,
+        private TerminalCatalog $catalog,
     ) {}
 
     public function pair(PairDeviceRequest $request): JsonResponse
@@ -62,6 +66,20 @@ final readonly class DeviceApiController
             'device' => $this->device($device),
             'server_time' => now()->toIso8601String(),
         ]);
+    }
+
+    public function catalog(TerminalCatalogRequest $request): JsonResponse
+    {
+        $updatedAfter = $request->validated('updated_after');
+        $afterId = $request->validated('after_id');
+        $limit = $request->validated('limit');
+
+        return response()->json($this->catalog->page(
+            $this->currentDevice($request),
+            is_string($updatedAfter) ? CarbonImmutable::parse($updatedAfter) : null,
+            is_numeric($afterId) ? (int) $afterId : null,
+            is_numeric($limit) ? (int) $limit : TerminalCatalog::PAGE_SIZE,
+        ));
     }
 
     public function storeSale(StoreOfflineSaleRequest $request): JsonResponse

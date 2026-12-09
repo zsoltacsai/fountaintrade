@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\Catalog\Contracts;
 
+use Carbon\CarbonImmutable;
+
 interface ProductCatalog
 {
     public function find(int|string $id): ?ProductData;
@@ -22,4 +24,9 @@ interface ProductCatalog
      * @return list<ProductData>
      */
     public function search(string $term, int $limit = 20): array;
+
+    /**
+     * @return list<ProductData>
+     */
+    public function changedSince(?CarbonImmutable $since, ?int $afterId = null, int $limit = 500): array;
 }

@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Cash\Contracts\CashBook;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
+use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use FountainTrade\Core\Contracts\Vat\VatRateNotFound;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
@@ -22,10 +23,13 @@ use FountainTrade\Pos\Models\OfflineConflict;
 use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Pos\Models\SaleLine;
 use FountainTrade\Pos\Models\SaleReturn;
+use FountainTrade\Pos\Receipts\ReceiptEmailer;
 use FountainTrade\Pos\Returns\ProcessReturn;
 use FountainTrade\Pos\Sales\Checkout;
 use FountainTrade\Pos\Sales\SaleVatDate;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
 final readonly class OfflineSynchronizer
 {
@@ -42,12 +46,14 @@ final readonly class OfflineSynchronizer
         private SaleVatDate $vatDates,
         private CashBook $cash,
         private AuditLog $audit,
+        private ReceiptEmailer $receiptEmails,
+        private LocaleResolver $locales,
     ) {}
 
     /**
      * @param  array<string, mixed>  $payload
      */
-    public function sale(Device $device, array $payload, bool $override = false): SyncResult
+    public function sale(Device $device, array $payload, bool $override = false, ?int $resolvedBy = null): SyncResult
     {
         $uuid = (string) $payload['client_uuid'];
 
@@ -128,6 +134,10 @@ final readonly class OfflineSynchronizer
         $this->advance($device, $serial, $payload);
 
         $sale = $this->knownSale($uuid);
+
+        if ($sale instanceof Sale) {
+            $this->emailReceipt($sale, $device, $payload['receipt_email'] ?? null, $resolvedBy ?? $device->paired_by);
+        }
 
         return new SyncResult(SyncOutcome::Created, sale: $sale);
     }
@@ -210,44 +220,74 @@ final readonly class OfflineSynchronizer
         return new SyncResult(SyncOutcome::Created, saleReturn: $this->knownReturn($uuid));
     }
 
-    public function accept(OfflineConflict $conflict, ?int $actorId): SyncResult
+    public function accept(OfflineConflict $conflict, ?int $actorId): ?SyncResult
     {
-        $device = Device::query()->whereKey($conflict->device_id)->firstOrFail();
-        $payload = $conflict->payload;
+        return DB::transaction(function () use ($conflict, $actorId): ?SyncResult {
+            $locked = $this->lockPending($conflict);
 
-        $result = $conflict->kind === ConflictKind::Sale
-            ? $this->sale($device, $payload, true)
-            : $this->saleReturn($device, $payload, true);
+            if ($locked === null) {
+                return null;
+            }
 
-        if ($result->outcome === SyncOutcome::Conflict) {
+            $device = Device::query()->whereKey($locked->device_id)->firstOrFail();
+            $payload = $locked->payload;
+
+            $result = $locked->kind === ConflictKind::Sale
+                ? $this->sale($device, $payload, true, $actorId)
+                : $this->saleReturn($device, $payload, true);
+
+            if ($result->outcome === SyncOutcome::Conflict) {
+                return $result;
+            }
+
+            $this->close($locked, $actorId, 'pos.offline.conflict_accepted', [
+                'status' => ConflictStatus::Accepted,
+                'sale_id' => $result->sale?->id,
+                'return_id' => $result->saleReturn?->id,
+            ]);
+
             return $result;
-        }
-
-        $conflict->update([
-            'payload' => $this->withoutToken($conflict->payload),
-            'status' => ConflictStatus::Accepted,
-            'sale_id' => $result->sale?->id,
-            'return_id' => $result->saleReturn?->id,
-            'resolved_by' => $actorId,
-            'resolved_at' => now(),
-        ]);
-
-        $this->record('pos.offline.conflict_accepted', $conflict, $actorId);
-
-        return $result;
+        });
     }
 
-    public function reject(OfflineConflict $conflict, ?int $actorId, ?string $note): void
+    public function reject(OfflineConflict $conflict, ?int $actorId, ?string $note): bool
     {
-        $conflict->update([
-            'payload' => $this->withoutToken($conflict->payload),
-            'status' => ConflictStatus::Rejected,
+        return DB::transaction(function () use ($conflict, $actorId, $note): bool {
+            $locked = $this->lockPending($conflict);
+
+            if ($locked === null) {
+                return false;
+            }
+
+            $this->close($locked, $actorId, 'pos.offline.conflict_rejected', [
+                'status' => ConflictStatus::Rejected,
+                'resolution_note' => $note === null ? null : mb_substr($note, 0, 255),
+            ]);
+
+            return true;
+        });
+    }
+
+    private function lockPending(OfflineConflict $conflict): ?OfflineConflict
+    {
+        $locked = OfflineConflict::query()->lockForUpdate()->find($conflict->id);
+
+        return $locked instanceof OfflineConflict && $locked->status === ConflictStatus::Pending ? $locked : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function close(OfflineConflict $locked, ?int $actorId, string $action, array $attributes): void
+    {
+        $locked->update([
+            ...$attributes,
+            'payload' => $this->withoutToken($locked->payload),
             'resolved_by' => $actorId,
             'resolved_at' => now(),
-            'resolution_note' => $note === null ? null : mb_substr($note, 0, 255),
         ]);
 
-        $this->record('pos.offline.conflict_rejected', $conflict, $actorId);
+        $this->record($action, $locked, $actorId);
     }
 
     /**
@@ -411,9 +451,18 @@ final readonly class OfflineSynchronizer
      */
     private function withoutToken(array $payload): array
     {
-        unset($payload['receipt_token']);
+        unset($payload['receipt_token'], $payload['receipt_email']);
 
         return $payload;
+    }
+
+    private function emailReceipt(Sale $sale, Device $device, mixed $address, ?int $actorId): void
+    {
+        try {
+            $this->receiptEmails->sendIfRequested($sale->id, $address, $actorId, 'offline', $this->locales->forTenant((string) $device->tenant_id));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     private function serial(string $receiptNumber): int

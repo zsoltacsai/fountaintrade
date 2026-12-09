@@ -64,7 +64,7 @@ final readonly class BuildReceiptDataPreview
                 $documentKeys[$key] = ($documentKeys[$key] ?? 0) + $amounts->gross;
             }
 
-            $categories = $this->allocateRounding($categories, $documentKeys, false, CashRounding::difference($sale->grossTotal, $sale->paymentMethod));
+            $categories = $this->allocateRounding($categories, $documentKeys, false, $sale->roundingTotal);
 
             $this->assertDocumentTotals($documentAmounts, new VatAmounts($sale->netTotal, $sale->vatTotal, $sale->grossTotal), $findings);
         }
@@ -86,7 +86,7 @@ final readonly class BuildReceiptDataPreview
                 $documentKeys[$key] = ($documentKeys[$key] ?? 0) + $amounts->gross;
             }
 
-            $categories = $this->allocateRounding($categories, $documentKeys, true, -CashRounding::difference($return->grossTotal, $return->refundMethod));
+            $categories = $this->allocateRounding($categories, $documentKeys, true, -$return->roundingTotal);
 
             $this->assertDocumentTotals($documentAmounts, new VatAmounts($return->netTotal, $return->vatTotal, $return->grossTotal), $findings);
         }

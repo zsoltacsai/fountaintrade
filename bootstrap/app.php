@@ -1,5 +1,6 @@
 <?php
 
+use App\ErrorReporting\ErrorReporter;
 use App\Exceptions\ConcealInternalErrors;
 use App\Exceptions\ExceptionReportContext;
 use App\Exceptions\RenderClientErrors;
@@ -9,6 +10,7 @@ use App\Http\Middleware\EnsurePlatformAdministrator;
 use App\Http\Middleware\EnsurePlatformTwoFactor;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\LimitHeavyRequests;
 use App\Http\Middleware\RestrictToInternalNetwork;
 use App\Http\Middleware\SetLocale;
 use App\Monitoring\ExceptionCounter;
@@ -42,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->alias([
+            'heavy' => LimitHeavyRequests::class,
             'platform' => EnsurePlatformAdministrator::class,
             'platform.concealed' => EnsureConcealedPlatformAdministrator::class,
             'platform.2fa' => EnsurePlatformTwoFactor::class,
@@ -70,6 +73,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->report(function (Throwable $exception): void {
             app(ExceptionCounter::class)->record($exception);
+            app(ErrorReporter::class)->capture($exception);
         });
 
         $exceptions->context(fn (Throwable $exception): array => app(ExceptionReportContext::class)($exception));

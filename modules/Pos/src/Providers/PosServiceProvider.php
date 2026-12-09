@@ -10,9 +10,11 @@ use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Pos\Closings\EloquentDailyClosingDirectory;
+use FountainTrade\Pos\Console\ScrubConflictReceiptEmails;
 use FountainTrade\Pos\Contracts\DailyClosingDirectory;
 use FountainTrade\Pos\Contracts\ReturnDirectory;
 use FountainTrade\Pos\Contracts\SaleDirectory;
+use FountainTrade\Pos\Contracts\SaleReportSource;
 use FountainTrade\Pos\Events\DailyClosingCreated;
 use FountainTrade\Pos\Events\SaleCompleted;
 use FountainTrade\Pos\Events\SaleReturned;
@@ -24,7 +26,9 @@ use FountainTrade\Pos\Privacy\SalePersonalDataSource;
 use FountainTrade\Pos\Privacy\SaleTenantData;
 use FountainTrade\Pos\Returns\EloquentReturnDirectory;
 use FountainTrade\Pos\Sales\EloquentSaleDirectory;
+use FountainTrade\Pos\Sales\EloquentSaleReportSource;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -34,7 +38,9 @@ final class PosServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/pos.php', 'pos');
         $this->app->singleton(SaleDirectory::class, EloquentSaleDirectory::class);
+        $this->app->singleton(SaleReportSource::class, EloquentSaleReportSource::class);
         $this->app->singleton(ReturnDirectory::class, EloquentReturnDirectory::class);
         $this->app->singleton(DailyClosingDirectory::class, EloquentDailyClosingDirectory::class);
         $this->app->tag([SaleReferenceGuard::class], ImportRevertGuard::TAG);
@@ -49,9 +55,15 @@ final class PosServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/api.php');
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
+        $this->loadViewsFrom(dirname(__DIR__, 2).'/resources/views', 'pos');
         $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'pos');
+        $this->commands([ScrubConflictReceiptEmails::class]);
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            $schedule->command(ScrubConflictReceiptEmails::NAME)->daily();
+        });
 
         RateLimiter::for('pos-pair', static fn (Request $request): Limit => Limit::perMinute(5)->by('pos-pair:'.$request->ip()));
+        RateLimiter::for('pos-receipt-email', static fn (Request $request): Limit => Limit::perMinute(20)->by('pos-receipt-email:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('pos-api', static fn (Request $request): Limit => Limit::perMinute(300)
             ->by('pos-api:'.hash('sha256', (string) ($request->bearerToken() ?? $request->ip()))));
 

@@ -3,6 +3,7 @@ set -Eeuo pipefail
 
 readonly EXIT_PROBLEM=1
 readonly EXIT_USAGE=2
+readonly EXIT_BUSY=4
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 readonly SCRIPT_DIR
@@ -17,6 +18,7 @@ SYNC_VERSION=""
 SYNC_APPLY=0
 SYNC_FETCH=1
 SYNC_VERIFY=0
+SYNC_RESTART=1
 SYNC_REMOTE=${FT_SYNC_REMOTE:-origin}
 
 readonly REQUIRED_COMMANDS=(docker jq flock gzip openssl curl sha256sum sed awk)
@@ -39,6 +41,8 @@ readonly CORE_UNITS=(
 readonly TLS_UNITS=(
     ops/vps/systemd/ft-tls-renew.service
     ops/vps/systemd/ft-tls-renew.timer
+    ops/vps/systemd/ft-tenant-tls-renew.service
+    ops/vps/systemd/ft-tenant-tls-renew.timer
 )
 readonly TOOLS=(
     ops/deploy/ft-deploy
@@ -46,6 +50,7 @@ readonly TOOLS=(
     ops/backup/ft-backup-report
     ops/monitor/ft-monitor
     ops/vps/ft-tls
+    ops/vps/ft-tenant-tls
     ops/vps/ft-bootstrap
 )
 readonly ENABLED_UNITS=(
@@ -55,7 +60,7 @@ readonly ENABLED_UNITS=(
     ft-backup-binlog.timer
     ft-backup-drill.timer
 )
-readonly TLS_ENABLED_UNITS=(ft-tls-renew.timer)
+readonly TLS_ENABLED_UNITS=(ft-tls-renew.timer ft-tenant-tls-renew.timer)
 
 declare -i PROBLEMS=0
 declare -i WARNINGS=0
@@ -80,9 +85,10 @@ options:
   --apply          sync: check out the tag, re-run install and restart the update agent
   --no-fetch       sync: do not run git fetch --tags first
   --verify-tag     sync: require a valid git tag signature
+  --no-restart     sync: do not restart the update agent (the agent restarts itself afterwards)
 
 Environment: FT_ROOT (prefix for /etc, /var and /usr, for tests), FT_ALLOW_NON_ROOT=1, FT_SYNC_REMOTE (default origin).
-Exit code: 0 when ready, 1 when a check failed, 2 on usage errors.
+Exit code: 0 when ready, 1 when a check failed, 2 on usage errors, 4 when a deployment holds the lock (sync).
 USAGE
     exit "$EXIT_USAGE"
 }
@@ -187,6 +193,14 @@ check_commands() {
             fail "command $command_name is missing"
         fi
     done
+}
+
+check_dig() {
+    if command -v dig >/dev/null 2>&1; then
+        ok "command dig (customer domain DNS check)"
+    else
+        warn "dig is missing; ft-tenant-tls cannot verify customer domains (apt install bind9-dnsutils)"
+    fi
 }
 
 check_openssl() {
@@ -307,6 +321,7 @@ cmd_preflight() {
     check_systemd
     check_bash
     check_commands
+    check_dig
     check_openssl
     check_docker
     check_cosign
@@ -664,7 +679,7 @@ cmd_sync() {
     if ((DRY_RUN)); then
         if [[ -e $lock ]] && ! flock -n "$lock" true; then
             fail "a deployment is running (flock on $lock); try again when it has finished"
-            exit "$EXIT_PROBLEM"
+            exit "$EXIT_BUSY"
         fi
         say "would check out $tag, run ft-bootstrap install and restart ft-deploy-agent.service"
         return 0
@@ -674,7 +689,7 @@ cmd_sync() {
     exec {lock_fd}>>"$lock"
     if ! flock -n "$lock_fd"; then
         fail "a deployment is running (flock on $lock); try again when it has finished"
-        exit "$EXIT_PROBLEM"
+        exit "$EXIT_BUSY"
     fi
 
     printf '%s\n' "$tag" >"$pending"
@@ -696,20 +711,25 @@ cmd_sync() {
     }
 
     rm -f "$pending"
-    run_systemctl try-restart ft-deploy-agent.service
+    if ((SYNC_RESTART)); then
+        run_systemctl try-restart ft-deploy-agent.service
+    else
+        say "the update agent was not restarted (--no-restart)"
+    fi
     exec {lock_fd}>&-
     say "sync: done. compose.prod.yaml changes take effect with the next deployment (ft-deploy deploy $version)."
 }
 
 unit_state() {
-    local unit_name=$1 systemctl=${FT_SYSTEMCTL:-systemctl}
+    local unit_name=$1 systemctl=${FT_SYSTEMCTL:-systemctl} state
 
     if [[ ! -e $(unit_dir)/$unit_name ]]; then
         printf 'missing'
         return
     fi
 
-    "$systemctl" is-enabled "$unit_name" 2>/dev/null || printf 'disabled'
+    state=$("$systemctl" is-enabled "$unit_name" 2>/dev/null) || true
+    printf '%s' "${state:-disabled}"
 }
 
 cmd_status() {
@@ -743,6 +763,7 @@ main() {
             --apply) SYNC_APPLY=1 ;;
             --no-fetch) SYNC_FETCH=0 ;;
             --verify-tag) SYNC_VERIFY=1 ;;
+            --no-restart) SYNC_RESTART=0 ;;
             --project-dir)
                 (($# >= 2)) || usage
                 PROJECT_DIR=$2
