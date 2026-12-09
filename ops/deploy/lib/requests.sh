@@ -146,8 +146,43 @@ request_last_result() {
     grep '"step":"result"' "$LOG_FILE" 2>/dev/null | tail -n 1
 }
 
+request_sync_allowed() {
+    local version=$1 active
+
+    if ! state_load || [[ ! -f $INSTALLED_FILE || -z ${STATE[ACTIVE_COLOR]:-} ]]; then
+        REQUEST_REASON="no release is installed yet"
+        return 1
+    fi
+
+    active=$(color_version "${STATE[ACTIVE_COLOR]}")
+    if [[ -z $active ]]; then
+        REQUEST_REASON="the active release has no recorded version"
+        return 1
+    fi
+
+    case $(semver_compare "$version" "$active") in
+        -1)
+            REQUEST_REASON="$version is older than the active $active"
+            return 1
+            ;;
+        0)
+            return 0
+            ;;
+    esac
+
+    if ! status_available || ! jq -e --arg version "$version" '[.releases[]? | select(.version == $version)] | length > 0' "$STATUS_DIR/available.json" >/dev/null 2>&1; then
+        REQUEST_REASON="$version is not in the release list; run a check first"
+        return 1
+    fi
+}
+
 request_execute_sync() {
     local version=$1 bootstrap=$FT_PROJECT_DIR/ops/vps/ft-bootstrap output exit_code=0 outcome=failed message
+
+    if ! request_sync_allowed "$version"; then
+        request_result "$REQUEST_ID" done refused 1 "$REQUEST_REASON"
+        return
+    fi
 
     if [[ ! -x $bootstrap ]]; then
         request_result "$REQUEST_ID" done failed 1 "ft-bootstrap is not available under $FT_PROJECT_DIR/ops/vps"
