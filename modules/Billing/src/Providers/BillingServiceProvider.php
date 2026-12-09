@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Billing\Providers;
 
 use FountainTrade\Billing\Console\RunLifecycle;
+use FountainTrade\Billing\Console\RunPayments;
 use FountainTrade\Billing\Console\SeedPriceList;
 use FountainTrade\Billing\Contracts\CouponRedemption;
 use FountainTrade\Billing\Contracts\PublicPriceCatalog;
@@ -18,6 +19,7 @@ use FountainTrade\Billing\Lifecycle\BillingDataPurger;
 use FountainTrade\Billing\Listeners\RecordBillingAudit;
 use FountainTrade\Billing\Listeners\SendLifecycleNotice;
 use FountainTrade\Billing\Listeners\StartTrialOnTenantCreated;
+use FountainTrade\Billing\Payments\FakePaymentProvider;
 use FountainTrade\Billing\Prices\EloquentPublicPriceCatalog;
 use FountainTrade\Billing\Subscriptions\EloquentSubscriptionSummary;
 use FountainTrade\Billing\Subscriptions\SubscriptionManager;
@@ -45,6 +47,7 @@ final class BillingServiceProvider extends ServiceProvider
         $this->app->scoped(SubscriptionSummary::class, EloquentSubscriptionSummary::class);
         $this->app->scoped(PublicPriceCatalog::class, EloquentPublicPriceCatalog::class);
         $this->app->scoped(CouponRedemption::class, CouponRedeemer::class);
+        $this->app->singleton(FakePaymentProvider::class);
         $this->app->singleton(BillingDataPurger::class);
         $this->app->tag([BillingDataPurger::class], TenantDataPurger::TAG);
 
@@ -80,13 +83,22 @@ final class BillingServiceProvider extends ServiceProvider
                 });
         });
 
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            $schedule->command(RunPayments::NAME)
+                ->dailyAt('03:20')
+                ->withoutOverlapping()
+                ->when(static fn (): bool => app(FeatureFlags::class)->active(RunPayments::FLAG, FeatureContext::platform()));
+        });
+
+        RateLimiter::for('billing-webhooks', static fn (Request $request): Limit => Limit::perMinute(600)->by('ip:'.$request->ip()));
+
         RateLimiter::for('billing-coupons', static fn (Request $request): array => [
             Limit::perMinute(5)->by('user:'.($request->user()?->getAuthIdentifier() ?? 'guest').'|'.$request->ip()),
             Limit::perMinute(20)->by('ip:'.$request->ip()),
         ]);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SeedPriceList::class, RunLifecycle::class]);
+            $this->commands([SeedPriceList::class, RunLifecycle::class, RunPayments::class]);
         }
     }
 

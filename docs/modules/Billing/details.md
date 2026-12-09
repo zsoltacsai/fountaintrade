@@ -4,7 +4,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok. A rövid, kötelező rész: 
 
 ## Jelenlegi állapot (2.0.0, fejlesztés alatt)
 
-A **B1–B5** szelet (a terv 14. pontja) megvan: kézi (comped) előfizetés, árjegyzék és árszámoló, kuponok és Barát kódok, 14 napos próba, türelmi idő és csak olvasható mód. A modul alapból ki van kapcsolva (a flagek lent), a fizetési szolgáltató, a webhook és a platform számla (B6+) **nincs**: a fizetési események (`failPayment`, `recoverPayment`) belső életciklus-hívások a későbbi webhook-feldolgozónak, élesben senki nem hívja őket.
+A **B1–B5** szelet (a terv 14. pontja) megvan: kézi (comped) előfizetés, árjegyzék és árszámoló, kuponok és Barát kódok, 14 napos próba, türelmi idő és csak olvasható mód. A modul alapból ki van kapcsolva (a flagek lent). A **B6** (2026-12-09) a fizetési absztrakciót, a Fake adaptert és a webhook-fogadót hozza (lásd lent): a `failPayment`/`recoverPayment` ma már a webhook-feldolgozóból hívódik, de csak a `billing.checkout` flag és a Fake szolgáltató mellett; valódi szolgáltató, Checkout és platform számla (B7+) **nincs**.
 
 - **Előfizetés**: bérlőnként egy `billing_subscriptions` sor (`status`: `active` / `canceled`; `billing_mode`: `comped`; `plan_slug`; `comped_until`; `canceled_at`; `public_id` ULID). A hozzárendelés (`grantComped`) létrehozza vagy újraaktiválja ugyanazt a sort (lemondott előfizetés is újraindítható), a lemondás (`cancel`, csak `active`-ból) lezárja. A comped lejárat (`comped_until`) **csak adat**: a lejáratkezelés (`expired` → `suspended`) a B5-ben jön, addig nincs ütemező.
 - **Előzmény**: `billing_subscription_events` hozzáfűzős (a modell frissítést és törlést tilt): esemény, előző és új állapot, csomag, `source` (`admin:<user_id>`), az admin indoklása.
@@ -46,7 +46,24 @@ A **B1–B5** szelet (a terv 14. pontja) megvan: kézi (comped) előfizetés, á
 
 **Ütemező kapu:** a `ft:billing:lifecycle:run` akkor fut, ha a `billing.subscriptions`, a `billing.trial` vagy a `billing.enforcement` flag bármelyike platform szinten be van kapcsolva, így a csak a próbával indított bérlők próbája is lejár.
 
-**Nem része (B6+):** fizetési szolgáltató, webhook, Checkout, platform számla, csomag-/ciklusváltás, százalékos és fix kupon, ajánlói program, árgarancia.
+**Nem része (B7+):** valódi fizetési szolgáltató, Checkout, platform számla, csomag-/ciklusváltás, százalékos és fix kupon, ajánlói program, árgarancia.
+
+## B6 (2026-12-09): fizetési absztrakció, Fake adapter, webhook-napló
+
+**Szolgáltató-független.** A szolgáltató kiválasztása (Stripe, SimplePay, Barion) tulajdonosi döntés, ezért a B6 csak a belső felületet és a Fake adaptert adja; a `PaymentProvider` nem `Contracts` (más modul nem hívja), így **szerződésváltozás nincs**. A felület ma három művelet: `name()`, `mode()` (`test`/`live`), `verifyWebhook(rawBody, headers)` (normalizált `ProviderEvent` vagy `InvalidWebhook`) és `retrieveSubscription(ref)` (a szolgáltatói állapot, a hiteles forrás); a Checkout, ügyfél- és ársynk, portál stb. a B7-tel jön (additív).
+
+**Fake adapter** (`Payments\FakePaymentProvider`, memóriabeli singleton, mindig `test` mód): `createSubscription(clientReference, plan)`, `setStatus`, `forget`, `signedWebhook(event)` a tesztekhez; a webhook aláírása `t=<unix>,v1=HMAC-SHA256(t.törzs, titok)` (`X-Billing-Signature`, `WebhookSignature`: 5 perc tolerancia, állandó idejű összehasonlítás, több titok egyszerre a rotációhoz, titok nélkül minden elutasítva). **Élesben (`APP_ENV=production`) a Fake nem érhető el** (a végpont 404): valódi szolgáltatóig fizetés nem indítható. Környezeti változók: `BILLING_PAYMENT_PROVIDER` (alapból `fake`), `BILLING_WEBHOOK_SECRETS` (vesszővel elválasztva); a gyökér `config/billing.php`-ban vannak (a modul-config gyorsítótárazott configgal nem töltődik).
+
+**Végpont:** `POST /billing/webhooks/{provider}`, állapotmentes (nincs `web` middleware, nincs süti/CSRF), `feature:billing.checkout` (ki: 404), limiter `billing-webhooks` (600/perc IP), 1 MB törzs-korlát (413), aláírás a nyers törzsön, hibára általános 400 (nincs részlet), ismeretlen szolgáltató 404. Az ellenőrzött esemény azonnal a `billing_webhook_events` táblába kerül (`UNIQUE(provider, provider_event_id)`: az ismételt kézbesítés nem hoz létre sort és nem dolgozódik fel újra), a válasz 200 akkor is, ha a feldolgozás elbukik. Az esemény `livemode` értéke eltérhet a szolgáltató módjától: eltárolva `ignored` (`livemode_mismatch`), naplózott figyelmeztetéssel.
+
+**Feldolgozás** (`ProcessBillingWebhookEvent`: `ShouldBeUnique` az esemény azonosítóján, `tries = 5`, `backoff = [30, 120, 600, 1800, 7200]`, `failed()` → `failed` állapot és hibakód, a hiba szövege sehova nem kerül): **állapotalapú**, nem a payloadra épít. A `WebhookEventProcessor` a szolgáltatói állapotot újraolvassa, és ahhoz igazítja a helyi előfizetést, így a duplikált és a fordított sorrendű események biztonságosak:
+- szolgáltatói `active`, még nincs `billing_provider_subscriptions` kapcsolat, az esemény `checkout_completed` vagy `invoice_paid`: `SubscriptionManager::activatePaid` (új `activated` átmenet: `none`/`trialing`/`active` (comped)/`suspended`/`canceled` → `active`, mód `paid`, a csomag a szolgáltatói állapotból, a próba/comped/türelmi mezők törlődnek), majd a kapcsolat létrejön; a már fizetett aktív előfizetés újabb eseménye no-op;
+- kapcsolt előfizetés: `active` + helyi `past_due`/`suspended` (paid) → `recoverPayment`; `past_due` + helyi `active` (paid) → `failPayment`; `canceled` + nem lemondott helyi → `cancelFromProvider` (`billing.payment.provider_canceled`); a helyileg lemondott előfizetést egy kósza esemény **nem éleszti újra** (az eltérést az egyeztetés jelzi);
+- kapcsolat nélküli, nem aktiváló esemény: `ignored` (`not_linked`); ismeretlen/visszatérítés típus vagy hiányzó előfizetés-azonosító: `ignored` (`not_applicable`); hiányzó helyi előfizetés: `failed` (`subscription_not_found`); ismeretlen csomag: `failed` (`plan_not_found`, a kapcsolat nem jön létre); versenyhelyzeti érvénytelen átmenet: `processed` (`transition_skipped`).
+- **Eltérés a terv 6.2/5. pontjától:** az esemény `processed` jelölése nem ugyanabban a tranzakcióban van a hatással, mert a `SubscriptionManager` az eseményt és az entitlement-írást szándékosan a commit után adja ki; az állapotalapú, idempotens hatás miatt egy közben megszakadt feldolgozás újrafuttatása nem változtat többet.
+- Az előfizetés azonosítója a szolgáltató felé (`client_reference`) a `billing_subscriptions.public_id`; a `none` állapotú bérlőnek a B7 hozza létre a Checkout előtt a sort.
+
+**Admin** (`/admin/billing/payments`, `billing.subscriptions` + `billing.checkout`, `platform` + `platform.2fa`): szolgáltató, mód („Teszt mód” sáv), titok-beállítottság, webhook-napló (szűrés állapotra, lapozás; nyers törzs és titok nem jelenik meg), **újrafeldolgozás** a `failed`/`received` eseményre (indoklás kötelező, audit `billing.webhook.reprocessed`), és az egyeztetés eltérés-listája. **Egyeztetés és megőrzés:** `ft:billing:payments:run` (naponta 03:20, `billing.checkout` platform flag mögött, `withoutOverlapping`): a `ProviderReconciler` a kapcsolt előfizetésekre összeveti a szolgáltatói és a helyi állapotot (`drift`: `provider_<állapot>_local_<állapot>`, `provider_subscription_missing`, `local_subscription_missing`; **nem javít**), és 30 nap után a webhook-törzset `NULL`-ra törli (a metaadat marad).
 
 ## Nyilvános szerződések (`src/Contracts`)
 
@@ -59,7 +76,7 @@ A **B1–B5** szelet (a terv 14. pontja) megvan: kézi (comped) előfizetés, á
 
 ## Kiadott események
 
-`SubscriptionGranted`, `SubscriptionCanceled`, `PriceVersionCreated`, `CouponCreated`, `CouponRevoked`, `CouponRedeemed`, `CouponRedemptionRejected`, `PlatformSettingChanged` és az általános `SubscriptionLifecycleEvent` (próba, fizetés, türelmi idő, felfüggesztés; `action` = `billing.trial.started` stb.) mind `BillingAuditEvent`, a `RecordBillingAudit` egy általános figyelővel naplózza. Az eredeti kettő (`Events` névtér, `final readonly`, `toAuditContext()`): a commit után mennek ki, a `RecordBillingAudit` az audit naplóba írja (`billing.subscription.granted` / `.canceled`, tárgy: `billing_subscription`, a `public_id`). Az elutasított átmenet a `billing.subscription.transition_rejected` auditot adja (esemény nélkül). A Core `plan.changed` audit-sora az entitlement-írásnál külön keletkezik.
+`SubscriptionGranted`, `SubscriptionCanceled`, `PriceVersionCreated`, `CouponCreated`, `CouponRevoked`, `CouponRedeemed`, `CouponRedemptionRejected`, `PlatformSettingChanged`, `WebhookReprocessed` és az általános `SubscriptionLifecycleEvent` (próba, fizetés, türelmi idő, felfüggesztés; `action` = `billing.trial.started` stb.) mind `BillingAuditEvent`, a `RecordBillingAudit` egy általános figyelővel naplózza. Az eredeti kettő (`Events` névtér, `final readonly`, `toAuditContext()`): a commit után mennek ki, a `RecordBillingAudit` az audit naplóba írja (`billing.subscription.granted` / `.canceled`, tárgy: `billing_subscription`, a `public_id`). Az elutasított átmenet a `billing.subscription.transition_rejected` auditot adja (esemény nélkül). A Core `plan.changed` audit-sora az entitlement-írásnál külön keletkezik.
 
 ## Figyelt események
 
@@ -84,7 +101,8 @@ A mátrix: [`docs/permissions.md`](../../permissions.md) `## billing`; a HTTP-te
 - `billing.coupons`: kuponok és Barát kódok (admin és beváltás), alapból ki.
 - `billing.trial`: a 14 napos próba az új bérlőknek, alapból ki.
 - `billing.enforcement`: a csak olvasható mód érvényesítése (Core `tenant` middleware) és a felfüggesztés/visszaaktiválás admin; alapból ki.
-- Későbbi flagek (a terv 10.3): `billing.checkout`, `billing.platform-invoicing`; a használó szelettel kerülnek a `module.json`-ba.
+- `billing.checkout`: a webhook végpont és a platform admin Fizetések oldala (B6, még csak a Fake szolgáltatóval); alapból ki. Éles fizetéshez a terv 6.4 három kapuja (flag, `BILLING_MODE=live`, kulcs-előtag) a B7-ben jön.
+- Későbbi flag (a terv 10.3): `billing.platform-invoicing`; a használó szelettel kerül a `module.json`-ba.
 
 ## Táblák (előtag: `billing_`)
 
@@ -92,6 +110,8 @@ A mátrix: [`docs/permissions.md`](../../permissions.md) `## billing`; a HTTP-te
 |---|---|---|
 | `billing_subscriptions` | igen | `tenant_id` (egyedi, `restrictOnDelete`), `public_id` (egyedi ULID), `status`, `billing_mode`, `plan_slug`, `comped_until`, `canceled_at`; index `(status, comped_until)` |
 | `billing_subscription_events` | igen | hozzáfűzős: `subscription_id`, `tenant_id` (mindkettő `restrictOnDelete`), `event`, `from_status`, `to_status`, `billing_mode`, `plan_slug`, `source`, `note`, `occurred_at`; index `(subscription_id, occurred_at)`, `(tenant_id, occurred_at)` |
+
+B6 táblák: `billing_provider_subscriptions` (bérlői: `tenant_id`, `subscription_id` egyedi, szolgáltató és szolgáltatói azonosító egyedi, `livemode`, `provider_status`, `current_period_end`, `drift`, `last_reconciled_at`; `restrictOnDelete`, a `BillingDataPurger` törli) és `billing_webhook_events` (platformszintű napló: egyedi `(provider, provider_event_id)`, típus, `livemode`, állapot `received`/`processed`/`ignored`/`failed`, próbálkozás, hibakód, törzs 30 napig). A szolgáltatói adat **új táblában** van, a `billing_subscriptions` változatlan (nincs új oszlop).
 
 B2–B5 táblák: `billing_prices` (B2), `billing_coupons`, `billing_coupon_codes` (kód-hash), `billing_coupon_redemptions` (egyedi `(coupon, bérlő)` és `code`), `billing_platform_settings` (B3), `billing_trial_claims`, `billing_notice_logs` és három új nullable oszlop a `billing_subscriptions`-on (`trial_ends_at`, `grace_ends_at`, `read_only_since`; B4/B5), a Core-ban `core_tenant_access_modes` (SZ1). Mind bővítő (expand) migráció.
 
@@ -121,7 +141,7 @@ Mindkét migráció új tábla (expand), nincs contract-lépés; a számviteli m
 
 ## Nyitott feladatok
 
-- B6+: fizetési szolgáltató, webhook, Checkout (a `failPayment`/`recoverPayment` a webhook-feldolgozót várja), platform számla, csomag-/ciklusváltás, százalékos/fix kupon, ajánlói program.
+- B7+: valódi fizetési szolgáltató (a választás tulajdonosi döntés: Stripe/SimplePay/Barion), Checkout (a `PaymentProvider` bővítése: ügyfél, ár, Checkout, portál; a `none` bérlő előfizetés-sora), platform számla, csomag-/ciklusváltás, százalékos/fix kupon, ajánlói program. A lemondás (admin) ma nem mondja le a szolgáltatói előfizetést (B8).
 - A POS offline szinkron 72 órás kivétele csak olvasható módban (SZ1 része): a POS offline szinkron végpontjával együtt.
 - Az értesítések a Tulajdonos saját nyelvén (ma a küldéskor érvényes nyelven készülnek); az automatikus drift-javítás (`ReconcileEntitlements`, a `billing.enforcement` mögött).
 - A Vue-oldalak és a billing-hivatkozások (oldalsáv, sáv, admin irányítópult) a Wayfinder által generált útvonal-függvényeket használják (`@/routes/billing`, `@/routes/admin/billing[/coupons|/prices|/settings]`); keménykódolt `/app/billing…` vagy `/admin/billing…` URL nincs. A névvel ellátott útvonal átnevezése így a `vue-tsc`-n elbukik.

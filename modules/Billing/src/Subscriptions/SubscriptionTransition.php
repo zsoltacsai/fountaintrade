@@ -16,4 +16,5 @@ enum SubscriptionTransition: string
     case ExpireComp = 'comped_expired';
     case Suspend = 'suspended';
     case Reactivate = 'reactivated';
+    case Activate = 'activated';
 }

@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Billing\Payments;
+
+use Carbon\CarbonImmutable;
+
+final readonly class ProviderSubscriptionState
+{
+    public function __construct(
+        public string $ref,
+        public ProviderSubscriptionStatus $status,
+        public string $clientReference,
+        public string $planSlug,
+        public bool $livemode,
+        public ?CarbonImmutable $currentPeriodEnd,
+    ) {}
+}
