@@ -1,0 +1,12 @@
+services:
+    runner:
+        cpuset: "${CI_RUNNER_CPUSET:-2-7}"
+        mem_limit: "${CI_RUNNER_RUNNER_MEMORY:-1g}"
+        memswap_limit: "${CI_RUNNER_RUNNER_MEMORY:-1g}"
+        environment:
+            RUNNER_NAME: "${RUNNER_NAME:-vendolum-docker-1}"
+
+    docker:
+        cpuset: "${CI_RUNNER_CPUSET:-2-7}"
+        mem_limit: "${CI_RUNNER_MEMORY:-12g}"
+        memswap_limit: "${CI_RUNNER_MEMORY:-12g}"

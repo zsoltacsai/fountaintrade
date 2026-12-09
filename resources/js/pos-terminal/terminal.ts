@@ -418,6 +418,10 @@ const lock = computed(() =>
     ),
 );
 
+const windowHours = computed(
+    () => state.credentials?.device.window_hours ?? 12,
+);
+
 const changeDue = computed(() => {
     const settings = state.settings;
 
@@ -654,6 +658,7 @@ export function useTerminal() {
         state,
         totals,
         lock,
+        windowHours,
         changeDue,
         start,
         pair,

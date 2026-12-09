@@ -14,7 +14,7 @@ return [
     ],
     'lock' => [
         'never' => 'The terminal has not been in contact with the server yet. Sales are blocked until the first sync.',
-        'expired' => 'More than 12 hours have passed since the last contact with the server. Sales are blocked; connect to sync and unlock the terminal.',
+        'expired' => 'More than :hours hours have passed since the last contact with the server. Sales are blocked; connect to sync and unlock the terminal.',
         'clock_back' => 'The device clock moved back before the last contact. Sales are blocked; connect to sync and unlock the terminal.',
         'remaining' => 'Offline selling possible for :time h',
         'warning' => 'Less than an hour of offline selling is left. Connect to the server soon.',
@@ -113,7 +113,7 @@ return [
         'invalid' => 'Rejected',
     ],
     'conflict' => [
-        'offline_window_exceeded' => 'Held for a manager: the sale is older than the 12 hour offline limit.',
+        'offline_window_exceeded' => 'Held for a manager: the sale is older than the :hours hour offline limit.',
         'clock_in_future' => 'Held for a manager: the device clock was ahead of the server.',
         'clock_in_past' => 'Held for a manager: the device clock was far behind the server.',
         'closed_day' => 'Held for a manager: the day was already closed.',
