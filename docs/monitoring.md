@@ -52,12 +52,13 @@ Parancsok: `ft-monitor run` (ellenőrzés, állapotfájlok, riasztás), `ft-moni
 | `disk` | ≥ 80 % foglalt | ≥ 90 % foglalt vagy < 2048 MB szabad | `FT_MONITOR_DISK_*` |
 | `backup` | – | a legutóbbi sikeres teljes mentés > 26 órás vagy nincs | `FT_MONITOR_BACKUP_MAX_HOURS` |
 | `binlog` | – | a legutóbbi sikeres binlog-feltöltés > 15 perces vagy nincs (az RPO ≤ 5 perc célhoz) | `FT_MONITOR_BINLOG_MAX_MINUTES` |
+| `drill` | nincs rögzített visszaállítási próba, vagy a legutóbbi sikeres > 35 napos, vagy nincs olvasható időbélyege | a legutóbbi próba `failed` vagy `refused` (a korábbi sikeres próba ezt nem fedi) | `FT_MONITOR_DRILL_MAX_DAYS` |
 | `agent` | a frissítő ügynök szívverése > 120 s régi vagy nincs | – | `FT_MONITOR_AGENT_MAX_SECONDS` |
 | `deploy` | az utolsó telepítés `refused` | az utolsó telepítés nem `success` | – |
 | `maintenance` | – | a karbantartási mód > 30 perce be van kapcsolva | `FT_MONITOR_MAINTENANCE_MAX_MINUTES` |
 | `certificate` | a tanúsítvány 14 napon belül lejár, vagy a fájl nem olvasható | 5 napon belül lejár vagy lejárt | `FT_MONITOR_CERT_FILE`, `FT_MONITOR_CERT_WARN_DAYS/CRIT_DAYS` |
 
-A mentés-ellenőrzés a `backup.log` (`FT_BACKUP_LOG`) `"step":"result","status":"success"` sorait olvassa a `full` és `binlog` parancsra, ezért a `ft-backup` naplóformátumához kötött.
+A mentés-ellenőrzés a `backup.log` (`FT_BACKUP_LOG`) `"step":"result","status":"success"` sorait olvassa a `full` és `binlog` parancsra, ezért a `ft-backup` naplóformátumához kötött. A `drill` ellenőrzés a `drill` parancs **legutóbbi** `result` sorát nézi (bármilyen állapotút): a sikertelen próba kritikus, amíg egy újabb sikeres nem követi; a próba hiánya az első éles próba előtt figyelmeztetés (a `FT_MONITOR_BACKUP_CHECK=0` ezt is kikapcsolja). A `drill` nem része a nyilvános állapotoldalnak.
 
 A sorok küszöbei a sor-topológiából jönnek (`docs/scaling.md`, a sor-topológia és a worker-felosztás PR-jával, #122, érkezik); a küszöbök a terheléses teszt (`docs/load-test.md`) valódi gépen mért értékei után finomítandók.
 
@@ -101,6 +102,7 @@ A figyelő minden futáson átírja az `FT_STATE_DIR/edge/status/` alatti `index
 | `exceptions warn` | `docker logs <app-szín>`, a kivétel-kontextus a naplóban; frissítés után: visszalépés mérlegelése. |
 | `disk warn/crit` | `docker system df`; a régi image-ek törlése (`docker image prune`), a mentések lejárata (`FT_BACKUP_KEEP_*`), a naplók mérete; a binlog-megőrzés (`DB_BINLOG_EXPIRE_SECONDS`). |
 | `backup/binlog crit` | `ft-backup full` / `binlog` kézzel; a `backup.log` utolsó sorai; külső tároló elérhetősége (`docs/backup.md`). Binlog-kimaradás az RPO-t sérti: ne telepíts, amíg nincs friss feltöltés. |
+| `drill warn/crit` | `warn`: a havi próba elmaradt vagy még nem futott: `systemctl status ft-backup-drill.timer`, `ft-backup drill` kézzel; `crit`: az utolsó próba elbukott: a `backup.log` utolsó sorai és a `FT_BACKUP_DRILL_DIR` jelentése; a mentés visszaállíthatósága addig nem igazolt, a [`operations/backup-restore-runbook.md`](operations/backup-restore-runbook.md) D. pontja szerint. Ne telepíts, amíg nincs sikeres próba. |
 | `agent warn` | `systemctl status ft-deploy-agent`, `journalctl -u ft-deploy-agent`. |
 | `deploy crit` | `ft-deploy status`, a `deploy.log` utolsó sorai; az automatikus visszalépés eredménye (`docs/deploy.md` 7. pont). |
 | `maintenance crit` | a karbantartási mód be maradt: `ft-deploy maintenance off`. |
@@ -108,7 +110,7 @@ A figyelő minden futáson átírja az `FT_STATE_DIR/edge/status/` alatti `index
 
 ## 6. Az admin felület nézetei (R6)
 
-- **Rendszerállapot** (`/admin/system`): a `/health/metrics` mérőszámai (soronkénti várakozó, késleltetett és futó feladat, sikertelen feladatok, ütemező-szívverés kora, kivételszám az ablakban, verzió) és a gazdagép-figyelő állapota (`monitor.json`: összesített eredmény, minden ellenőrzés, elavulás-jelzés, ha a frissítés `3 × interval_seconds`-nál régebbi); külön „Mentések” kártya a `backup` és `binlog` ellenőrzésből.
+- **Rendszerállapot** (`/admin/system`): a `/health/metrics` mérőszámai (soronkénti várakozó, késleltetett és futó feladat, sikertelen feladatok, ütemező-szívverés kora, kivételszám az ablakban, verzió) és a gazdagép-figyelő állapota (`monitor.json`: összesített eredmény, minden ellenőrzés, elavulás-jelzés, ha a frissítés `3 × interval_seconds`-nál régebbi); külön „Mentések” kártya a `backup`, `binlog` és `drill` ellenőrzésből.
 - **Modulok** (`/admin/modules`): a `ModuleManager` leírói (név, verzió, függőségek, csomagok, funkciójelzők, jogosultságok száma). Csak olvasható.
 - A `monitor.json`-t az alkalmazás csak olvassa, ugyanabból a (csak olvasható) állapotmappából, amelyet a frissítések oldal is használ (`MONITORING_STATUS_DIR`, ennek hiányában `UPDATES_STATUS_DIR`); ha a fájl nincs vagy hibás, az oldal „a figyelő még nem tett közzé állapotot” üzenetet mutat, hiba nélkül. Titok és belső útvonal nem kerül a nézetbe (a figyelő üzenetei eleve titokmentesek).
 
@@ -117,7 +119,7 @@ A figyelő minden futáson átírja az `FT_STATE_DIR/edge/status/` alatti `index
 **Kipróbálva (helyben):**
 
 - A `/health/metrics` végpont és a Prometheus-forma, a szívverés, a kivételszámláló, a hozzáférési korlát: PHPUnit (`tests/Feature/Monitoring`).
-- A figyelő minden ellenőrzése, a küszöbök, a riasztási és helyreállási logika, az ismétlés, a hibás riasztóparancs, a nyilvános oldal tartalma és a belső részletek hiánya: bats (`ops/monitor/tests`, 32 teszt; `docker`, `df` csonkokkal), shellcheck.
+- A figyelő minden ellenőrzése, a küszöbök, a riasztási és helyreállási logika, az ismétlés, a hibás riasztóparancs, a nyilvános oldal tartalma és a belső részletek hiánya: bats (`ops/monitor/tests`, 53 teszt; `docker`, `df` csonkokkal), shellcheck.
 - A tokenes lekérdezés `printf | nc` kérése a valódi busybox `nc`-vel és nginx-szel (`nginx:1.30.8-alpine`, `/_edge/health` ellen: 200).
 - Az edge nginx konfigurációja a `/status` és `/status.json` útvonalakkal: `nginx -t` és valódi kérés a rögzített `nginx:1.30.8-alpine` image-en.
 - A `compose.prod.yaml` naplókorlátja minden szolgáltatáson (`docker compose config`).
