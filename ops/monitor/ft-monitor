@@ -10,7 +10,7 @@ readonly MONITOR_KEYS=(
     FT_MONITOR_HEARTBEAT_WARN FT_MONITOR_HEARTBEAT_CRIT FT_MONITOR_FAILED_JOBS_WARN
     FT_MONITOR_QUEUE_PENDING_WARN FT_MONITOR_CRITICAL_QUEUES FT_MONITOR_CRITICAL_PENDING_WARN
     FT_MONITOR_EXCEPTIONS_WARN FT_MONITOR_DISK_PATH FT_MONITOR_DISK_WARN_PERCENT FT_MONITOR_DISK_CRIT_PERCENT
-    FT_MONITOR_DISK_MIN_FREE_MB FT_MONITOR_BACKUP_MAX_HOURS FT_MONITOR_BINLOG_MAX_MINUTES
+    FT_MONITOR_DISK_MIN_FREE_MB FT_MONITOR_BACKUP_MAX_HOURS FT_MONITOR_BINLOG_MAX_MINUTES FT_MONITOR_DRILL_MAX_DAYS
     FT_MONITOR_AGENT_MAX_SECONDS FT_MONITOR_MAINTENANCE_MAX_MINUTES FT_MONITOR_CERT_FILE
     FT_MONITOR_CERT_WARN_DAYS FT_MONITOR_CERT_CRIT_DAYS FT_MONITOR_BACKUP_CHECK FT_MONITOR_AGENT_CHECK
     FT_MONITOR_PING_URL_FILE FT_MONITOR_PING_FAIL_SUFFIX
@@ -84,6 +84,7 @@ load_config() {
     : "${FT_MONITOR_DISK_MIN_FREE_MB:=2048}"
     : "${FT_MONITOR_BACKUP_MAX_HOURS:=26}"
     : "${FT_MONITOR_BINLOG_MAX_MINUTES:=15}"
+    : "${FT_MONITOR_DRILL_MAX_DAYS:=35}"
     : "${FT_MONITOR_AGENT_MAX_SECONDS:=120}"
     : "${FT_MONITOR_MAINTENANCE_MAX_MINUTES:=30}"
     : "${FT_MONITOR_PING_URL_FILE:=}"
@@ -269,6 +270,43 @@ last_backup_success() {
     jq -r '.ts' <<<"$line"
 }
 
+last_backup_result() {
+    local command=$1 line
+
+    [[ -f $FT_BACKUP_LOG ]] || return 1
+
+    line=$(grep -F "\"command\":\"$command\"" "$FT_BACKUP_LOG" | grep -F '"step":"result"' | tail -n 1) || return 1
+    [[ -n $line ]] || return 1
+
+    jq -r '[.ts, .status] | @tsv' <<<"$line"
+}
+
+check_drill() {
+    local line stamp outcome epoch age
+
+    if ! line=$(last_backup_result drill); then
+        record drill warn "no restore drill recorded"
+        return 0
+    fi
+
+    IFS=$'\t' read -r stamp outcome <<<"$line"
+
+    if ! epoch=$(iso_to_epoch "$stamp"); then
+        record drill warn "the last restore drill has no readable timestamp"
+        return 0
+    fi
+
+    age=$((($(now_epoch) - epoch) / 86400))
+
+    if [[ $outcome != success ]]; then
+        record drill crit "last restore drill ${outcome} ${age} days ago"
+    elif ((age > FT_MONITOR_DRILL_MAX_DAYS)); then
+        record drill warn "last successful restore drill ${age} days ago"
+    else
+        record drill ok "last successful restore drill ${age} days ago"
+    fi
+}
+
 check_backups() {
     [[ $FT_MONITOR_BACKUP_CHECK == 1 ]] || return 0
 
@@ -297,6 +335,8 @@ check_backups() {
     else
         record binlog crit "no successful binlog shipment recorded"
     fi
+
+    check_drill
 }
 
 check_agent() {

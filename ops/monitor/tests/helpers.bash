@@ -49,6 +49,7 @@ fresh_backups() {
     rm -f "$FT_STATE_DIR/backup.log"
     write_backup_result full 3600
     write_backup_result binlog 120
+    write_backup_result drill $((3 * 86400))
 }
 
 fresh_agent() {

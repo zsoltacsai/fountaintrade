@@ -113,6 +113,80 @@ load helpers
     [ "$(result_of binlog)" = crit ]
 }
 
+@test "a recent successful restore drill is ok" {
+    run monitor check
+    [ "$(result_of drill)" = ok ]
+}
+
+@test "a missing restore drill warns and does not fail the backup checks" {
+    rm "$FT_STATE_DIR/backup.log"
+    write_backup_result full 60
+    write_backup_result binlog 60
+    run monitor check
+    [ "$(result_of drill)" = warn ]
+    [ "$(result_of backup)" = ok ]
+    [[ $output == *"no restore drill recorded"* ]]
+}
+
+@test "a restore drill older than the monthly window warns" {
+    rm "$FT_STATE_DIR/backup.log"
+    write_backup_result full 60
+    write_backup_result binlog 60
+    write_backup_result drill $((40 * 86400))
+    run monitor check
+    [ "$(result_of drill)" = warn ]
+    [[ $output == *"40 days ago"* ]]
+}
+
+@test "the drill window is configurable" {
+    rm "$FT_STATE_DIR/backup.log"
+    write_backup_result full 60
+    write_backup_result binlog 60
+    write_backup_result drill $((40 * 86400))
+    FT_MONITOR_DRILL_MAX_DAYS=45 run monitor check
+    [ "$(result_of drill)" = ok ]
+}
+
+@test "a failed or refused latest restore drill is critical even when an older one succeeded" {
+    write_backup_result drill 60 failed
+    run monitor check
+    [ "$(result_of drill)" = crit ]
+    [[ $output == *"failed"* ]]
+
+    write_backup_result drill 30 refused
+    run monitor check
+    [ "$(result_of drill)" = crit ]
+    [[ $output == *"refused"* ]]
+}
+
+@test "a successful drill after a failed one clears the critical state" {
+    write_backup_result drill 120 failed
+    write_backup_result drill 60
+    run monitor check
+    [ "$(result_of drill)" = ok ]
+}
+
+@test "a drill result with an unreadable timestamp warns instead of failing the run" {
+    printf '{"ts":"not-a-date","deploy_id":"x","command":"drill","step":"result","status":"success"}\n' >>"$FT_STATE_DIR/backup.log"
+    run monitor check
+    [ "$(result_of drill)" = warn ]
+}
+
+@test "the restore drill check never reaches the public status page" {
+    write_backup_result drill 60 failed
+    run monitor run
+    ! grep -qi drill "$FT_STATE_DIR/edge/status/status.json" "$FT_STATE_DIR/edge/status/index.html"
+}
+
+@test "a drill alert fires once on the state change, not on every run" {
+    run monitor run
+    write_backup_result drill 60 failed
+    run monitor run
+    [ "$(grep -c '^drill crit ok$' "$ALERT_LOG")" -eq 1 ]
+    run monitor run
+    [ "$(grep -c '^drill crit' "$ALERT_LOG")" -eq 1 ]
+}
+
 @test "backup checks can be switched off" {
     rm "$FT_STATE_DIR/backup.log"
     FT_MONITOR_BACKUP_CHECK=0 run monitor check
