@@ -53,15 +53,17 @@ abstract class LoadTestCase extends TestCase
         $migration->down();
         $migration->up();
 
-        (new DataGenerator(DB::connection()))->generate(
-            new GenerationOptions(
-                tenants: 20,
-                days: 2,
-                lastDay: CarbonImmutable::parse(self::LAST_DAY),
-                salesFactor: 0.05,
-                productsFactor: 0.01,
-            ),
-            function (string $phase, float $seconds): void {},
+        (new DataGenerator(DB::connection()))->generate(self::generationOptions(), function (string $phase, float $seconds): void {});
+    }
+
+    protected static function generationOptions(): GenerationOptions
+    {
+        return new GenerationOptions(
+            tenants: 20,
+            days: 2,
+            lastDay: CarbonImmutable::parse(self::LAST_DAY),
+            salesFactor: 0.05,
+            productsFactor: 0.01,
         );
     }
 
