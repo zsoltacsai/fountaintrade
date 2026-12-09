@@ -43,14 +43,19 @@ final readonly class DisplayApiController
 
     public function pair(PairDisplayRequest $request): JsonResponse
     {
-        $paired = $this->relay->pair((string) $request->validated('code'));
+        $code = (string) $request->validated('code');
+        $pending = $this->relay->peek($code);
+
+        if ($pending !== null) {
+            $this->abortUnlessEnabled($pending['tenant']);
+        }
+
+        $paired = $this->relay->pair($code);
 
         if ($paired === null) {
             return response()->json(['code' => 'invalid_code', 'message' => 'The display code is invalid or expired.'], 422)
                 ->header('Cache-Control', 'no-store');
         }
-
-        $this->abortUnlessEnabled($paired['tenant']);
 
         return response()->json(['token' => $paired['token']], 201)->header('Cache-Control', 'no-store');
     }
