@@ -3,12 +3,19 @@
 declare(strict_types=1);
 
 use FountainTrade\Billing\Http\Controllers\Admin\CouponController;
+use FountainTrade\Billing\Http\Controllers\Admin\PaymentController;
 use FountainTrade\Billing\Http\Controllers\Admin\PriceController;
 use FountainTrade\Billing\Http\Controllers\Admin\SubscriptionController;
 use FountainTrade\Billing\Http\Controllers\PlanSelectorController;
 use FountainTrade\Billing\Http\Controllers\RedeemCouponController;
 use FountainTrade\Billing\Http\Controllers\SubscriptionOverviewController;
+use FountainTrade\Billing\Http\Controllers\WebhookController;
 use Illuminate\Support\Facades\Route;
+
+Route::post('billing/webhooks/{provider}', WebhookController::class)
+    ->middleware(['feature:billing.checkout', 'throttle:billing-webhooks'])
+    ->where('provider', '[a-z0-9_-]{1,32}')
+    ->name('billing.webhooks.receive');
 
 Route::middleware(['web', 'feature:billing.subscriptions', 'auth', 'verified', 'tenant'])
     ->prefix('app/billing')
@@ -52,6 +59,13 @@ Route::middleware(['web', 'feature:billing.subscriptions', 'auth', 'verified', '
             ->whereNumber('tenant')
             ->middleware('throttle:api')
             ->name('cancel');
+        Route::middleware('feature:billing.checkout')->group(function (): void {
+            Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
+            Route::post('payments/events/{event}/reprocess', [PaymentController::class, 'reprocess'])
+                ->whereNumber('event')
+                ->middleware('throttle:api')
+                ->name('payments.reprocess');
+        });
         Route::middleware('feature:billing.enforcement')->group(function (): void {
             Route::post('tenants/{tenant}/suspend', [SubscriptionController::class, 'suspend'])
                 ->whereNumber('tenant')
