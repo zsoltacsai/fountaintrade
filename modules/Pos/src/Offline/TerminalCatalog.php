@@ -64,6 +64,7 @@ final readonly class TerminalCatalog
             'settings' => [
                 'sale_sound' => $this->features->active('pos.sale-sound', new FeatureContext($device->tenant_id))
                     && $this->settings->enabled(PosSettings::SALE_SOUND),
+                'receipt_email' => $this->features->active('pos.receipt-email', new FeatureContext($device->tenant_id)),
                 'customer_display' => $this->features->active('pos.customer-display', new FeatureContext($device->tenant_id)),
             ],
             'server_time' => now()->toIso8601String(),

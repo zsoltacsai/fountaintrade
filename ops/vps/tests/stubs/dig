@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+printf 'dig %s\n' "$*" >>"${STUB_LOG:?}"
+
+arguments=("$@")
+count=${#arguments[@]}
+type=${arguments[count - 2]}
+name=${arguments[count - 1]}
+file=${STUB_DNS_DIR:?}/$type.$name
+
+[[ ${STUB_DNS_FAIL:-0} != 1 ]] || exit 9
+
+if [[ -r $file ]]; then
+    cat "$file"
+fi

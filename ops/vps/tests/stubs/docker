@@ -2,10 +2,10 @@
 printf 'docker %s\n' "$*" >>"${STUB_LOG:?}"
 
 make_certificate() {
-    local directory=$1 cn=$2
+    local directory=$1 cn=$2 alternative=${3:-$2} days=${STUB_CERT_DAYS:-90}
 
     mkdir -p "$directory"
-    openssl req -x509 -newkey rsa:2048 -nodes -keyout "$directory/privkey.pem" -out "$directory/fullchain.pem" -days 90 -subj "/CN=$cn" >/dev/null 2>&1
+    openssl req -x509 -newkey rsa:2048 -nodes -keyout "$directory/privkey.pem" -out "$directory/fullchain.pem" -days "$days" -subj "/CN=$cn" -addext "subjectAltName=DNS:$alternative" >/dev/null 2>&1
 }
 
 env_file() {
@@ -36,12 +36,22 @@ case ${1:-} in
             previous=$argument
         done
 
-        if [[ " $* " == *" certonly "* ]]; then
-            make_certificate "$letsencrypt/live/$domain" "$domain"
+        if [[ -n ${STUB_CERTBOT_FAIL_DOMAIN:-} && " $* " == *" $STUB_CERTBOT_FAIL_DOMAIN "* ]]; then
+            exit 1
+        fi
+
+        if [[ " $* " == *" delete "* ]]; then
+            previous=""
+            for argument in "$@"; do
+                [[ $previous == --cert-name ]] && rm -rf "${letsencrypt:?}/live/${argument:?}"
+                previous=$argument
+            done
+        elif [[ " $* " == *" certonly "* ]]; then
+            make_certificate "$letsencrypt/live/$domain" "$domain" "${STUB_CERT_NAME:-$domain}"
             [[ -z ${STUB_CERT_MISMATCH:-} ]] || openssl genrsa -out "$letsencrypt/live/$domain/privkey.pem" 2048 >/dev/null 2>&1
             [[ -z ${STUB_CERT_CORRUPT:-} ]] || printf 'not a key\n' >"$letsencrypt/live/$domain/privkey.pem"
-        elif [[ " $* " == *" renew "* && ${STUB_RENEW_CHANGES:-0} == 1 ]]; then
-            make_certificate "$letsencrypt/live/$STUB_RENEW_DOMAIN" "renewed"
+        elif [[ " $* " == *" renew "* && ${STUB_RENEW_CHANGES:-0} == 1 && ( " $* " != *" --cert-name "* || " $* " == *" --cert-name $STUB_RENEW_DOMAIN "* ) ]]; then
+            make_certificate "$letsencrypt/live/$STUB_RENEW_DOMAIN" "renewed" "$STUB_RENEW_DOMAIN"
         fi
         exit 0
         ;;
@@ -52,6 +62,10 @@ case ${1:-} in
         fi
 
         file=$(env_file "$@")
+
+        if [[ " $* " == *" nginx -t "* && ${STUB_NGINX_TEST_FAIL:-0} == 1 ]]; then
+            exit 1
+        fi
 
         if [[ " $* " == *" up "* && ${STUB_EDGE_TLS_FAIL:-0} == 1 && -n $file ]] && grep -q 'nginx-tls.conf' "$file"; then
             exit 1

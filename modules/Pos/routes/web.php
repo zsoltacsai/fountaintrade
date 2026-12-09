@@ -7,6 +7,7 @@ use FountainTrade\Pos\Http\Controllers\DailyClosingController;
 use FountainTrade\Pos\Http\Controllers\DeviceController;
 use FountainTrade\Pos\Http\Controllers\HelpController;
 use FountainTrade\Pos\Http\Controllers\ReceiptController;
+use FountainTrade\Pos\Http\Controllers\ReceiptEmailController;
 use FountainTrade\Pos\Http\Controllers\ReturnController;
 use FountainTrade\Pos\Http\Controllers\SaleController;
 use FountainTrade\Pos\Http\Controllers\SettingsController;
@@ -33,6 +34,10 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
         Route::post('sales/{sale}/storno', [ReturnController::class, 'storno'])
             ->whereNumber('sale')
             ->name('returns.storno');
+        Route::post('sales/{sale}/receipt-email', [ReceiptEmailController::class, 'store'])
+            ->middleware(['feature:pos.receipt-email', 'throttle:pos-receipt-email'])
+            ->whereNumber('sale')
+            ->name('sales.receipt-email');
         Route::get('closings', [DailyClosingController::class, 'index'])
             ->name('closings.index');
         Route::post('closings', [DailyClosingController::class, 'store'])

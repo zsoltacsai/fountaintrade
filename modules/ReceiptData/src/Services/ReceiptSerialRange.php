@@ -6,7 +6,7 @@ namespace FountainTrade\ReceiptData\Services;
 
 final class ReceiptSerialRange
 {
-    private const string PATTERN = '/\A(?<prefix>[A-Za-z]+-)(?<number>\d{1,18})\z/';
+    private const string PATTERN = '/\A(?<prefix>[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*-)(?<number>\d{1,18})\z/';
 
     /** @var list<string> */
     private array $serials = [];

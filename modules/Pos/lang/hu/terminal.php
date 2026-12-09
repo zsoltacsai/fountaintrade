@@ -61,6 +61,8 @@ return [
         'search' => 'Termék keresése',
         'search_placeholder' => 'Név, cikkszám vagy vonalkód',
         'cannot_add' => 'Ez a termék nem adható hozzá: nincs ára, vagy az ÁFA-kulcsát nem ismeri az eszköz.',
+        'receipt_email' => 'Nyugta e-mailben (nem kötelező)',
+        'receipt_email_placeholder' => 'vevo@example.com',
         'no_catalog' => 'Még nincs termék. A katalógus akkor töltődik le, amikor a terminál online van.',
         'price_placeholder' => 'Ár',
         'add' => 'Hozzáad',
@@ -81,6 +83,7 @@ return [
         'empty' => 'Adj hozzá legalább egy terméket.',
         'cash_short' => 'Az átvett készpénz kevesebb a fizetendőnél.',
         'cash_invalid' => 'Az átvett készpénzt számként add meg.',
+        'email_invalid' => 'Az e-mail-cím formátuma érvénytelen.',
         'quantity' => 'Egy sor mennyisége érvénytelen.',
     ],
     'receipt' => [

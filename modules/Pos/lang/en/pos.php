@@ -122,6 +122,12 @@ return [
         'save' => 'Save',
         'saved' => 'POS settings saved.',
     ],
+    'receipt_email' => [
+        'label' => 'Customer e-mail address',
+        'placeholder' => 'customer@example.com',
+        'submit' => 'Send receipt',
+        'sent' => 'The receipt was sent by e-mail.',
+    ],
     'devices' => [
         'nav' => 'POS devices',
         'title' => 'POS devices',

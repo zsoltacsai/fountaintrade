@@ -1,6 +1,6 @@
 # Pos modul – Kassza és offline PWA: szeletterv és szabályok
 
-Állapot: 2026-12-08 (K0–K6 kész; a K3 és K4 részletei: [`details.md`](details.md) „Offline: eszközök és szinkron-API” és „Kassza terminál (PWA, K4)”). A terv 16. pontjának 4. („eladás online”) és 6. („Kassza offline”) szakasza, valamint a 19. pont „Kassza és bolt” táblája. A terv a `docs/ARCHITEKTURA.md`-re hivatkozik, de **az a fájl a tárban nincs** (a központi napló is jelzi); az offline szabályok innentől **ez a fájl** a mérvadó. A modul rövid szabályai: [`modules/Pos/AGENTS.md`](../../../modules/Pos/AGENTS.md); részletek: [`details.md`](details.md); napló: [`handoff-log.md`](handoff-log.md).
+Állapot: 2026-12-08 (K0–K7 és K9 kész, a K8 a sor végén; a K3 és K4 részletei: [`details.md`](details.md) „Offline: eszközök és szinkron-API” és „Kassza terminál (PWA, K4)”). A terv 16. pontjának 4. („eladás online”) és 6. („Kassza offline”) szakasza, valamint a 19. pont „Kassza és bolt” táblája. A terv a `docs/ARCHITEKTURA.md`-re hivatkozik, de **az a fájl a tárban nincs** (a központi napló is jelzi); az offline szabályok innentől **ez a fájl** a mérvadó. A modul rövid szabályai: [`modules/Pos/AGENTS.md`](../../../modules/Pos/AGENTS.md); részletek: [`details.md`](details.md); napló: [`handoff-log.md`](handoff-log.md).
 
 ## 1. Kiindulás (a repó 2026-12-07-i állapota, `1e5aba5`)
 
@@ -34,9 +34,9 @@ Nem része a munkának (tulajdonosi döntés vagy a terv szerint más modulé): 
 | K4 (kész) | PWA: külön Vue 3 belépő (`/pos-terminal`), manifest, service worker, IndexedDB sor, offline eladás és visszárú, szinkron-állapot, 12 órás zár a kliensen, csilingelés | K3 |
 | K5 (kész) | ütközéskezelő felület (Vezető: elfogad / elvet), eszközkezelő felület | K3 |
 | K6 (kész) | vevőkijelző: második képernyő (`BroadcastChannel`) és tablet (párosított, szerveren át) | K4 |
-| K7 | e-mailes digitális nyugta | K3 |
-| K8 | mobil leltár kamerával (PWA-oldal, offline, szinkron után leltárba) | K3 |
-| K9 | ReceiptData átáll a POS `roundingTotal`-jára; lefedettségi tábla | K1, #111 |
+| K7 (kész) | e-mailes digitális nyugta | K3 |
+| K8 | mobil leltár kamerával (PWA-oldal, offline, szinkron után leltárba); a sor végén, a pilothoz nem szükséges | K3 |
+| K9 (kész) | ReceiptData átáll a POS `roundingTotal`-jára; lefedettségi tábla | K1, #111 |
 
 A K1 és a K2 egymástól független (párhuzamos ágon mehet), a K3-tól a függőség szerint sorban.
 
@@ -59,7 +59,7 @@ A K1 és a K2 egymástól független (párhuzamos ágon mehet), a K3-tól a füg
 - Online (`/app/pos`) eladás: marad a bérlői `FT-000001` sorozat.
 - A PWA minden eladása és módosító bizonylata eszközönkénti sorozatból kap számot: `FT-D<eszköz sorszáma legalább 2 jegyen>-<folyamatos szám 6 jegyen>` (pl. `FT-D01-000017`). Az eszköz sorszáma bérlőnként 1-től folyamatos (`pos_devices.device_number`, egyedi). A számláló a kliensen él (IndexedDB), az eladással **egy tranzakcióban** lép; offline is lyukmentes.
 - A szerver ellenőrzi: `(tenant_id, receipt_number)` egyedi; ugyanaz a szám más `client_uuid`-dal ütközés (`receipt_number_conflict`). Ha a beérkező szám nem az eszköz legutóbbi száma + 1, az eladás **elfogadott**, de `sequence_gap` jelölést kap (a nyugta a vevőnél már ott van), és a Vezető felületén látszik.
-- A ReceiptData nyugtatömbként (sorszámtartományként) kezeli a `FT-D01-…` sorozatot; a K9 ellenőrzi, hogy a `receipt_serial_mapping` ezt befogadja.
+- A ReceiptData (K9) az `FT-D01-…` sorozatot egy sorozatként befogadja; a napon belül több sorozat (online és eszköz, vagy két eszköz) még `receipt_serial_mapping` blokkolót ad (nyitott feladat: több sorszámtartományos napi beküldés).
 
 ### 3.4 12 órás korlát
 
@@ -99,6 +99,22 @@ Az ütközés-sor (`pos_offline_conflicts`) a teljes kérést (token és titok n
 
 `pos.offline` (K3–K5, K7–K8 belépési pontjai), `pos.customer-display` (K6), `pos.sale-sound` (K2/K4). A flag kikapcsolva: az útvonal 404, a menüpont nincs. A kerekítés (K1) és a kézi tétel szabályai (K2) nem flaggelt, a kerekítés a magyar HUF készpénzes eladásra törvényi követelmény; a ReceiptData éles beküldése külön, fail-closed flag mögött marad.
 
-## 5. Lefedettségi tábla
+## 5. Lefedettségi tábla (K9, 2026-12-08)
 
-A tábla a K9 PR-ben lesz végleges; addig a szeletenként frissül (`terv-pont → PR / állapot`). Az aktuális állapot: a [`handoff-log.md`](handoff-log.md) legfelső bejegyzése.
+Az állapot a helyi kódra és tesztekre vonatkozik; a böngészős, eszközös és élő levélküldéses próba sehol nem történt meg (lásd a „Nincs kipróbálva” oszlopot). PR: a K3 beolvadt (#139), a K4 nyitott (#151), a K5–K9 a megnyitás sorrendjében kap számot.
+
+| Tétel | Állapot | PR | Nincs kipróbálva |
+|---|---|---|---|
+| Készpénz 5/0 Ft kerekítés (`roundingTotal`, eladás, visszárú, zárás) | kész | K1 | éles bizonylaton |
+| Kassza beállítások, kézi tétel, jóváhagyás, külön riportcsoport | kész | K2 | – |
+| Eszköz-párosítás, eszköz-token, `/api/v1/pos`, UUID-idempotencia, eszközönkénti nyugtaszám, 12 órás korlát, ütközés-sor | kész | K3 (#139) | valódi hálózatkimaradás |
+| Offline PWA: manifest, service worker, IndexedDB sor, offline eladás és visszárú, szinkron, csilingelés | kész | K4 (#151) | telepítés, SW életciklus, IndexedDB, nyomtatás, hang böngészőben |
+| Eszközkezelő és ütközéskezelő felület | kész | K5 | böngészős próba |
+| Vevőkijelző (második képernyő és párosított tablet) | kész | K6 | `BroadcastChannel` két ablakban, tablet |
+| E-mailes digitális nyugta (online és offline) | kész | K7 | valódi SMTP-küldés |
+| Mobil leltár kamerával | a K8 PR-ban (a sor végén, a K9 után) | K8 | kamera és `BarcodeDetector` valódi eszközön |
+| ReceiptData a POS `roundingTotal`-jára, eszközsorozat sorszáma | kész | K9 | éles NAV-hívás (nem része a munkának) |
+| Több sorszámtartományos napi beküldés (online és eszköz sorozat együtt) | **nyitott** | – | – |
+| PIN-es pénztáros váltás eszközön, offline szabad szövegű kézi tétel és vevőválasztás | **nyitott** | – | – |
+| `RECEIPT_DATA_POS_CASH_ROUNDING_READY` élesre állítása | tulajdonosi lépés | – | – |
+| Bankkártya-terminál, e-pénztárgép, Loyalty, Discounts, ExchangeRates, NTAK | nem része a munkának | – | – |
