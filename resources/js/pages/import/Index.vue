@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/composables/useI18n';
 import { sample } from '@/routes/import';
+import { index as migrationIndex } from '@/routes/import/migration';
 import { show as showRun, store as storeRun } from '@/routes/import/runs';
 
 type TargetItem = {
@@ -43,12 +44,13 @@ const props = defineProps<{
     targets: TargetItem[];
     limits: { max_file_mb: number; max_rows: number };
     canRun: boolean;
+    initialTarget: string | null;
 }>();
 
 const { t, formatDateTime, formatNumber } = useI18n();
 
 const form = useForm<{ target: string; file: File | null; profile: string }>({
-    target: props.targets[0]?.key ?? '',
+    target: props.initialTarget ?? props.targets[0]?.key ?? '',
     file: null,
     profile: '',
 });
@@ -100,6 +102,12 @@ const submit = (): void => {
             :title="t('import::import.title')"
             :description="t('import::import.description')"
         />
+
+        <p v-if="targets.length > 0" class="text-sm">
+            <Link :href="migrationIndex.url()" class="underline">
+                {{ t('import::import.migration.link') }}
+            </Link>
+        </p>
 
         <p
             v-if="targets.length === 0"

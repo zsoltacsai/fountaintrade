@@ -85,7 +85,13 @@ final readonly class ImportController
             return response()->json($data);
         }
 
-        return Inertia::render('import/Index', [...$data, 'canRun' => Gate::allows('import.run')]);
+        $requested = $request->query('target');
+
+        return Inertia::render('import/Index', [
+            ...$data,
+            'canRun' => Gate::allows('import.run'),
+            'initialTarget' => is_string($requested) && in_array($requested, array_column($targets, 'key'), true) ? $requested : null,
+        ]);
     }
 
     public function store(StoreImportRunRequest $request): RedirectResponse|JsonResponse

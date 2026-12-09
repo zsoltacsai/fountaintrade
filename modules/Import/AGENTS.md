@@ -29,4 +29,4 @@ A terv: [`docs/import-module-design.md`](../../docs/import-module-design.md).
 A hosszú részek a Codex 32 KiB-os korlátja miatt a `docs/modules/Import/` alatt vannak ([`docs/module-docs.md`](../../docs/module-docs.md)). **Munka előtt olvasd el:**
 
 - [`details.md`](../../docs/modules/Import/details.md): a modul teljes leírása (cél, szabályok kifejtve, állapot, döntések, szerződések, táblák, jogosultságok, nyitott feladatok).
-- [`handoff-log.md`](../../docs/modules/Import/handoff-log.md): az átadási napló (újabb bejegyzés felülre); az utolsókat olvasd el, a munka végén írj újat.
+- [`handoff/`](../../docs/modules/Import/handoff/): az átadási napló PR-onként külön fájlban (a régi `handoff-log.md` archívum); az utolsókat olvasd el, a munka végén újat írj ([szabály](../../docs/handoff/README.md)).
