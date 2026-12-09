@@ -135,6 +135,7 @@ final class StripePaymentProvider implements PaymentProvider
         }
 
         $periodEnd = $body['current_period_end'] ?? $body['items']['data'][0]['current_period_end'] ?? null;
+        [$amountMinor, $currency] = $this->priceOf($body);
 
         return new ProviderSubscriptionState(
             $this->stringOrNull($body['id'] ?? null) ?? $ref,
@@ -143,6 +144,8 @@ final class StripePaymentProvider implements PaymentProvider
             $plan,
             ($body['livemode'] ?? false) === true,
             is_int($periodEnd) ? CarbonImmutable::createFromTimestamp($periodEnd) : null,
+            $amountMinor,
+            $currency,
         );
     }
 
@@ -225,8 +228,33 @@ final class StripePaymentProvider implements PaymentProvider
         return match ($status) {
             'active', 'trialing' => ProviderSubscriptionStatus::Active,
             'canceled', 'incomplete_expired' => ProviderSubscriptionStatus::Canceled,
+            'paused' => ProviderSubscriptionStatus::Paused,
             default => ProviderSubscriptionStatus::PastDue,
         };
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array{0: int|null, 1: string|null}
+     */
+    private function priceOf(array $body): array
+    {
+        $item = is_array($body['items']['data'][0] ?? null) ? $body['items']['data'][0] : [];
+        $price = $item['price'] ?? $item['plan'] ?? $body['plan'] ?? null;
+
+        if (! is_array($price)) {
+            return [null, null];
+        }
+
+        $unit = $price['unit_amount'] ?? $price['amount'] ?? null;
+        $currency = is_string($price['currency'] ?? null) ? strtoupper($price['currency']) : null;
+        $quantity = $item['quantity'] ?? 1;
+
+        if (! is_int($unit) || $currency === null || $quantity !== 1) {
+            return [null, $currency];
+        }
+
+        return [ProviderMoney::fromStripe($unit, $currency), $currency];
     }
 
     private function stringOrNull(mixed $value): ?string

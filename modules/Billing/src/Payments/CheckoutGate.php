@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace FountainTrade\Billing\Payments;
 
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
+use Illuminate\Contracts\Foundation\Application;
 
 final readonly class CheckoutGate
 {
     public function __construct(
         private PaymentProviderRegistry $providers,
         private ConfigRepository $config,
+        private Application $app,
     ) {}
 
     public function provider(): ?PaymentProvider
@@ -27,6 +29,10 @@ final readonly class CheckoutGate
         }
 
         $configured = $this->config->get('billing.mode', 'test') === 'live' ? ProviderMode::Live : ProviderMode::Test;
+
+        if ($configured === ProviderMode::Test && $this->app->environment('production')) {
+            return 'production_test_mode';
+        }
 
         if ($provider->mode() !== $configured) {
             return 'mode_mismatch';

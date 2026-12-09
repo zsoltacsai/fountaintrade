@@ -12,4 +12,13 @@ final class ProviderMoney
     {
         return in_array(strtoupper($currency), self::HUNDRED_FOLD, true) ? $amountMinor * 100 : $amountMinor;
     }
+
+    public static function fromStripe(int $amount, string $currency): ?int
+    {
+        if (! in_array(strtoupper($currency), self::HUNDRED_FOLD, true)) {
+            return $amount;
+        }
+
+        return $amount % 100 === 0 ? intdiv($amount, 100) : null;
+    }
 }

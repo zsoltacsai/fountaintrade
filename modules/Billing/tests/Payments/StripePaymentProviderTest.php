@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace FountainTrade\Billing\Tests\Payments;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Billing\Console\CheckBillingConfiguration;
 use FountainTrade\Billing\Contracts\BillingCycle;
 use FountainTrade\Billing\Contracts\BillingMode;
 use FountainTrade\Billing\Contracts\SubscriptionStatus;
 use FountainTrade\Billing\Models\CheckoutSession;
+use FountainTrade\Billing\Models\ProviderSubscription;
 use FountainTrade\Billing\Models\WebhookEvent;
 use FountainTrade\Billing\Payments\CheckoutGate;
 use FountainTrade\Billing\Payments\CheckoutIntent;
@@ -25,8 +27,10 @@ use FountainTrade\Billing\Tests\Concerns\InteractsWithPayments;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class StripePaymentProviderTest extends TestCase
@@ -36,6 +40,11 @@ final class StripePaymentProviderTest extends TestCase
     use RefreshDatabase;
 
     private const string KEY = 'sk_test_dummykey0123456789';
+
+    /**
+     * @var array<string, mixed>
+     */
+    private array $subscriptionBody = [];
 
     protected function setUp(): void
     {
@@ -152,31 +161,86 @@ final class StripePaymentProviderTest extends TestCase
             $this->assertSame('unreachable', $exception->reason);
         }
 
+        Http::assertSentCount(2);
+
         Http::fake(['api.stripe.com/*' => Http::response(['id' => 'cs_x', 'url' => 'http://insecure.test/pay'])]);
 
         $this->expectException(ProviderRequestFailed::class);
         $this->stripe()->createCheckout($this->intent());
     }
 
-    public function test_the_gate_requires_a_key_matching_the_configured_mode_and_a_webhook_secret(): void
+    /**
+     * @return array<string, array{0: array<string, mixed>, 1: bool, 2: string|null}>
+     */
+    public static function gateScenarios(): array
+    {
+        return [
+            'test mode with a test key' => [[], false, null],
+            'live mode with a test key' => [['billing.mode' => 'live'], false, 'mode_mismatch'],
+            'test mode with a live key' => [['billing.stripe.secret_key' => 'sk_live_dummykey0123456789'], false, 'mode_mismatch'],
+            'live mode with a live key' => [['billing.mode' => 'live', 'billing.stripe.secret_key' => 'sk_live_dummykey0123456789'], false, null],
+            'a publishable key' => [['billing.stripe.secret_key' => 'pk_test_not_a_secret_key'], false, 'credentials_mismatch'],
+            'no key' => [['billing.stripe.secret_key' => null], false, 'credentials_mismatch'],
+            'no webhook secret' => [['billing.webhook_secrets' => []], false, 'credentials_mismatch'],
+            'test mode in production' => [[], true, 'production_test_mode'],
+            'live mode in production' => [['billing.mode' => 'live', 'billing.stripe.secret_key' => 'sk_live_dummykey0123456789'], true, null],
+        ];
+    }
+
+    public function test_a_rate_limited_response_is_not_retried_and_reports_the_stripe_code(): void
+    {
+        Http::fake(['api.stripe.com/*' => Http::response(['error' => ['code' => 'rate_limit', 'message' => 'Too many requests']], 429)]);
+
+        try {
+            $this->stripe()->createCheckout($this->intent());
+            $this->fail('A 429 must raise ProviderRequestFailed.');
+        } catch (ProviderRequestFailed $exception) {
+            $this->assertSame('rate_limit', $exception->reason);
+            $this->assertSame(429, $exception->status);
+        }
+
+        Http::assertSentCount(1);
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    #[DataProvider('gateScenarios')]
+    public function test_the_gate_requires_a_key_matching_the_configured_mode_and_a_webhook_secret(array $config, bool $production, ?string $expected): void
+    {
+        config($config);
+
+        if ($production) {
+            $this->app->detectEnvironment(static fn (): string => 'production');
+        }
+
+        $this->assertSame($expected, $this->gateReason());
+    }
+
+    public function test_the_adapter_mode_follows_the_key_prefix(): void
     {
         $this->assertSame(ProviderMode::Test, $this->stripe()->mode());
 
-        $scenarios = [
-            [['billing.mode' => 'test'], null],
-            [['billing.mode' => 'live'], 'mode_mismatch'],
-            [['billing.mode' => 'test', 'billing.stripe.secret_key' => 'sk_live_dummykey0123456789'], 'mode_mismatch'],
-            [['billing.mode' => 'live'], null],
-            [['billing.mode' => 'test', 'billing.stripe.secret_key' => 'pk_test_not_a_secret_key'], 'credentials_mismatch'],
-            [['billing.stripe.secret_key' => null], 'credentials_mismatch'],
-            [['billing.mode' => 'test', 'billing.stripe.secret_key' => self::KEY, 'billing.webhook_secrets' => []], 'credentials_mismatch'],
-        ];
+        config(['billing.stripe.secret_key' => 'rk_live_dummykey0123456789']);
+        $this->assertSame(ProviderMode::Live, $this->stripe()->mode());
+    }
 
-        foreach ($scenarios as $index => [$config, $expected]) {
-            config($config);
+    public function test_the_configuration_check_fails_for_a_closed_real_provider_and_passes_otherwise(): void
+    {
+        $codes = [Artisan::call(CheckBillingConfiguration::NAME)];
 
-            $this->assertSame($expected, $this->gateReason(), 'scenario '.$index);
-        }
+        $this->app->detectEnvironment(static fn (): string => 'production');
+        $codes[] = Artisan::call(CheckBillingConfiguration::NAME);
+        $closedOutput = Artisan::output();
+
+        config(['billing.mode' => 'live', 'billing.stripe.secret_key' => 'sk_live_dummykey0123456789']);
+        $codes[] = Artisan::call(CheckBillingConfiguration::NAME);
+
+        config(['billing.payment_provider' => 'fake', 'billing.mode' => 'test']);
+        $codes[] = Artisan::call(CheckBillingConfiguration::NAME);
+
+        $this->assertSame([0, 1, 0, 0], $codes);
+        $this->assertStringContainsString('production_test_mode', $closedOutput);
     }
 
     public function test_the_stripe_signature_header_is_verified_and_the_event_is_mapped(): void
@@ -271,7 +335,7 @@ final class StripePaymentProviderTest extends TestCase
 
     public function test_stripe_statuses_map_to_the_provider_statuses(): void
     {
-        $map = ['active' => ProviderSubscriptionStatus::Active, 'past_due' => ProviderSubscriptionStatus::PastDue, 'unpaid' => ProviderSubscriptionStatus::PastDue, 'incomplete' => ProviderSubscriptionStatus::PastDue, 'canceled' => ProviderSubscriptionStatus::Canceled, 'incomplete_expired' => ProviderSubscriptionStatus::Canceled];
+        $map = ['active' => ProviderSubscriptionStatus::Active, 'past_due' => ProviderSubscriptionStatus::PastDue, 'unpaid' => ProviderSubscriptionStatus::PastDue, 'incomplete' => ProviderSubscriptionStatus::PastDue, 'canceled' => ProviderSubscriptionStatus::Canceled, 'incomplete_expired' => ProviderSubscriptionStatus::Canceled, 'paused' => ProviderSubscriptionStatus::Paused];
 
         $sequence = Http::sequence();
 
@@ -286,7 +350,10 @@ final class StripePaymentProviderTest extends TestCase
         }
     }
 
-    public function test_a_stripe_checkout_end_to_end_activates_the_paid_subscription_through_the_webhook(): void
+    /**
+     * @return array{0: int, 1: CheckoutSession}
+     */
+    private function startedStripeCheckout(): array
     {
         Http::fake(['api.stripe.com/v1/checkout/sessions' => Http::response(['id' => 'cs_test_e2e', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_e2e'])]);
         [$tenantId, $owner] = $this->tenantWithMember(SystemRole::Owner);
@@ -294,24 +361,37 @@ final class StripePaymentProviderTest extends TestCase
 
         $this->actingAs($owner)->post('/app/billing/checkout', ['plan' => 'start', 'cycle' => 'monthly', 'addons' => []])->assertRedirect();
 
-        $session = CheckoutSession::withoutTenantScope()->sole();
+        return [$tenantId, CheckoutSession::withoutTenantScope()->sole()];
+    }
+
+    private function confirmStripeSubscription(CheckoutSession $session, string $plan = 'start', ?int $unitAmount = 399000, string $currency = 'huf'): void
+    {
+        $body = [
+            'id' => 'sub_e2e',
+            'status' => 'active',
+            'livemode' => false,
+            'metadata' => ['client_reference' => $session->public_id, 'plan' => $plan],
+            'items' => ['data' => [['quantity' => 1, 'current_period_end' => CarbonImmutable::now()->addMonth()->getTimestamp(), 'price' => array_filter(['unit_amount' => $unitAmount, 'currency' => $currency], static fn (mixed $value): bool => $value !== null)]]],
+        ];
+        $this->subscriptionBody = $body;
+        Http::fake(['api.stripe.com/v1/subscriptions/sub_e2e' => fn () => Http::response($this->subscriptionBody)]);
+
+        $payload = json_encode($this->stripeEvent('evt_e2e', 'checkout.session.completed', ['id' => 'cs_test_e2e', 'subscription' => 'sub_e2e']), JSON_THROW_ON_ERROR);
+
+        $this->call('POST', '/billing/webhooks/stripe', [], [], [], ['HTTP_STRIPE_SIGNATURE' => $this->stripeHeaders($payload)[StripePaymentProvider::SIGNATURE_HEADER], 'CONTENT_TYPE' => 'application/json'], $payload)
+            ->assertOk()
+            ->assertExactJson(['received' => true]);
+    }
+
+    public function test_a_stripe_checkout_end_to_end_activates_the_paid_subscription_through_the_webhook(): void
+    {
+        [$tenantId, $session] = $this->startedStripeCheckout();
+
         $this->assertSame('stripe', $session->provider);
         $this->assertSame('cs_test_e2e', $session->provider_session_ref);
         $this->assertFalse($session->livemode);
 
-        Http::fake(['api.stripe.com/v1/subscriptions/sub_e2e' => Http::response([
-            'id' => 'sub_e2e',
-            'status' => 'active',
-            'livemode' => false,
-            'metadata' => ['client_reference' => $session->public_id, 'plan' => 'start'],
-            'current_period_end' => CarbonImmutable::now()->addMonth()->getTimestamp(),
-        ])]);
-
-        $body = json_encode($this->stripeEvent('evt_e2e', 'checkout.session.completed', ['id' => 'cs_test_e2e', 'subscription' => 'sub_e2e']), JSON_THROW_ON_ERROR);
-
-        $this->call('POST', '/billing/webhooks/stripe', [], [], [], ['HTTP_STRIPE_SIGNATURE' => $this->stripeHeaders($body)[StripePaymentProvider::SIGNATURE_HEADER], 'CONTENT_TYPE' => 'application/json'], $body)
-            ->assertOk()
-            ->assertExactJson(['received' => true]);
+        $this->confirmStripeSubscription($session);
 
         $subscription = $this->subscriptionOf($tenantId);
         $this->assertSame(SubscriptionStatus::Active, $subscription->status);
@@ -319,6 +399,68 @@ final class StripePaymentProviderTest extends TestCase
         $this->assertSame(CheckoutSession::COMPLETED, CheckoutSession::withoutTenantScope()->sole()->status);
         $this->assertSame(WebhookEvent::PROCESSED, WebhookEvent::query()->sole()->status);
         $this->assertStringNotContainsString(self::KEY, (string) DB::table('billing_webhook_events')->value('payload'));
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: int|null, 2: string, 3: string}>
+     */
+    public static function mismatchingSubscriptions(): array
+    {
+        return [
+            'a different amount' => ['start', 100000, 'huf', 'amount_mismatch'],
+            'a different currency' => ['start', 399000, 'eur', 'amount_mismatch'],
+            'a different plan' => ['business', 399000, 'huf', 'plan_mismatch'],
+            'no price at all' => ['start', null, 'huf', 'amount_mismatch'],
+            'an amount not divisible by one hundred' => ['start', 399050, 'huf', 'amount_mismatch'],
+        ];
+    }
+
+    #[DataProvider('mismatchingSubscriptions')]
+    public function test_a_payment_that_does_not_match_the_session_is_not_activated_and_is_flagged(string $plan, ?int $unitAmount, string $currency, string $code): void
+    {
+        [$tenantId, $session] = $this->startedStripeCheckout();
+
+        $this->confirmStripeSubscription($session, $plan, $unitAmount, $currency);
+
+        $event = WebhookEvent::query()->sole();
+        $this->assertSame(WebhookEvent::FAILED, $event->status);
+        $this->assertSame($code, $event->error_code);
+        $this->assertSame(0, DB::table('billing_subscriptions')->where('tenant_id', $tenantId)->count());
+        $this->assertSame(CheckoutSession::PENDING, $session->fresh()->status);
+
+        $audit = DB::table('core_audit_logs')->where('action', 'billing.payment.mismatch')->sole();
+        $this->assertSame('billing_checkout', $audit->subject_type);
+        $this->assertSame($session->public_id, $audit->subject_id);
+        $this->assertStringContainsString('"expected_amount_minor":3990', (string) $audit->context);
+        $this->assertStringNotContainsString(self::KEY, (string) $audit->context);
+    }
+
+    public function test_the_amount_and_currency_are_read_back_in_the_internal_unit(): void
+    {
+        Http::fake(['api.stripe.com/*' => Http::response(['id' => 'sub_p', 'status' => 'active', 'metadata' => ['client_reference' => 'r', 'plan' => 'start'], 'items' => ['data' => [['quantity' => 1, 'price' => ['unit_amount' => 399000, 'currency' => 'huf']]]]])]);
+
+        $state = $this->stripe()->retrieveSubscription('sub_p');
+
+        $this->assertSame(3990, $state?->amountMinor);
+        $this->assertSame('HUF', $state->currency);
+        $this->assertSame(1990, ProviderMoney::fromStripe(1990, 'eur'));
+        $this->assertNull(ProviderMoney::fromStripe(399050, 'huf'));
+    }
+
+    public function test_a_paused_stripe_subscription_changes_nothing_locally(): void
+    {
+        [$tenantId, $session] = $this->startedStripeCheckout();
+        $this->confirmStripeSubscription($session);
+        $this->assertSame(SubscriptionStatus::Active, $this->subscriptionOf($tenantId)->status);
+
+        $this->subscriptionBody = ['id' => 'sub_e2e', 'status' => 'paused', 'livemode' => false, 'metadata' => ['client_reference' => $session->public_id, 'plan' => 'start']];
+        $payload = json_encode($this->stripeEvent('evt_paused', 'customer.subscription.updated', ['id' => 'sub_e2e']), JSON_THROW_ON_ERROR);
+
+        $this->call('POST', '/billing/webhooks/stripe', [], [], [], ['HTTP_STRIPE_SIGNATURE' => $this->stripeHeaders($payload)[StripePaymentProvider::SIGNATURE_HEADER], 'CONTENT_TYPE' => 'application/json'], $payload)->assertOk();
+
+        $this->assertSame(SubscriptionStatus::Active, $this->subscriptionOf($tenantId)->status);
+        $this->assertSame('paused', ProviderSubscription::withoutTenantScope()->sole()->provider_status);
+        $this->assertSame(WebhookEvent::PROCESSED, WebhookEvent::query()->where('provider_event_id', 'evt_paused')->sole()->status);
     }
 
     public function test_a_live_event_is_ignored_while_the_adapter_runs_in_test_mode(): void
