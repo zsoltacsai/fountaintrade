@@ -1,0 +1,674 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+readonly EXIT_PROBLEM=1
+readonly EXIT_USAGE=2
+
+readonly TENANT_TLS_KEYS=(
+    FT_PROJECT_DIR FT_COMPOSE_PROJECT FT_COMPOSE_FILES FT_ENV_FILE FT_STATE_DIR
+    FT_TLS_DOMAIN FT_TLS_EMAIL FT_TLS_STAGING FT_CERTBOT_IMAGE
+    FT_TLS_DIR FT_ACME_DIR FT_LETSENCRYPT_DIR FT_TLS_LOCK_WAIT
+    FT_TENANT_TLS_DIR FT_TENANT_TLS_HOST_IPS FT_TENANT_TLS_MAX_DOMAINS FT_TENANT_TLS_LABEL
+    FT_TENANT_TLS_RESOLVER FT_TENANT_TLS_WARN_DAYS
+)
+
+usage() {
+    cat >&2 <<'USAGE'
+usage: ft-tenant-tls <command> [domain]
+
+commands:
+  add <domain>      register a customer domain and print the DNS TXT record that proves ownership
+  verify <domain>   check the TXT record (and, when configured, that the domain points at this host)
+  issue <domain>    request the certificate (HTTP-01 through the edge), install it, serve the domain
+  renew             renew every issued certificate that is due and reload the edge once
+  remove <domain>   stop serving the domain, delete its certificate and its registration
+  render            rewrite the edge server blocks from the issued domains and reload the edge
+  list              print every registered domain with its state and certificate expiry
+  status <domain>   print one domain in detail
+  check             exit 1 when an issued certificate expires within FT_TENANT_TLS_WARN_DAYS
+
+Exit code: 0 on success, 1 on a failed step, 2 on usage errors.
+USAGE
+    exit "$EXIT_USAGE"
+}
+
+load_config() {
+    local config_file=${FT_TLS_CONFIG:-/etc/fountaintrade/tls.env}
+    local deploy_file=${FT_CONFIG:-/etc/fountaintrade/deploy.env}
+    local name
+    local -A overrides=()
+
+    for name in "${TENANT_TLS_KEYS[@]}"; do
+        if [[ -v $name ]]; then
+            overrides[$name]=${!name}
+        fi
+    done
+
+    if [[ -f $deploy_file ]]; then
+        # shellcheck source=/dev/null
+        source "$deploy_file"
+    fi
+
+    if [[ -f $config_file ]]; then
+        # shellcheck source=/dev/null
+        source "$config_file"
+    fi
+
+    for name in "${!overrides[@]}"; do
+        printf -v "$name" '%s' "${overrides[$name]}"
+    done
+
+    : "${FT_PROJECT_DIR:=/opt/fountaintrade}"
+    : "${FT_COMPOSE_PROJECT:=fountaintrade}"
+    : "${FT_COMPOSE_FILES:=compose.prod.yaml}"
+    : "${FT_ENV_FILE:=/etc/fountaintrade/app.env}"
+    : "${FT_STATE_DIR:=/var/lib/fountaintrade}"
+    : "${FT_TLS_DOMAIN:=}"
+    : "${FT_TLS_EMAIL:=}"
+    : "${FT_TLS_STAGING:=0}"
+    : "${FT_CERTBOT_IMAGE:=}"
+    : "${FT_TLS_DIR:=$FT_STATE_DIR/tls}"
+    : "${FT_ACME_DIR:=$FT_STATE_DIR/acme}"
+    : "${FT_LETSENCRYPT_DIR:=$FT_STATE_DIR/letsencrypt}"
+    : "${FT_TLS_LOCK_WAIT:=300}"
+    : "${FT_TENANT_TLS_DIR:=$FT_STATE_DIR/tenant-domains}"
+    : "${FT_TENANT_TLS_HOST_IPS:=}"
+    : "${FT_TENANT_TLS_MAX_DOMAINS:=200}"
+    : "${FT_TENANT_TLS_LABEL:=_vendolum-challenge}"
+    : "${FT_TENANT_TLS_RESOLVER:=}"
+    : "${FT_TENANT_TLS_WARN_DAYS:=14}"
+
+    EDGE_TENANT_DIR=$FT_STATE_DIR/edge/tenants
+    TENANT_CERT_DIR=$FT_TLS_DIR/tenants
+    TEMPLATE=$FT_PROJECT_DIR/ops/deploy/edge/tenant-server.conf.tmpl
+}
+
+die() {
+    printf 'ft-tenant-tls: %s\n' "$*" >&2
+    exit "$EXIT_PROBLEM"
+}
+
+require_settings() {
+    [[ $FT_TLS_EMAIL =~ ^[^@[:space:]]+@[^@[:space:]]+$ ]] || die "FT_TLS_EMAIL must be a contact address for the certificate authority"
+    [[ $FT_CERTBOT_IMAGE =~ ^[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || die "FT_CERTBOT_IMAGE must be a pinned image reference (name:tag)"
+    [[ $FT_TENANT_TLS_MAX_DOMAINS =~ ^[0-9]+$ ]] || die "FT_TENANT_TLS_MAX_DOMAINS must be a whole number"
+    [[ $FT_TENANT_TLS_WARN_DAYS =~ ^[0-9]+$ ]] || die "FT_TENANT_TLS_WARN_DAYS must be a whole number of days"
+    [[ $FT_TENANT_TLS_LABEL =~ ^_[a-z0-9-]+$ ]] || die "FT_TENANT_TLS_LABEL must look like _name"
+    [[ -z $FT_TENANT_TLS_RESOLVER || $FT_TENANT_TLS_RESOLVER =~ ^[A-Za-z0-9.:-]+$ ]] || die "FT_TENANT_TLS_RESOLVER must be a host name or an address"
+    [[ -z $FT_TENANT_TLS_HOST_IPS || $FT_TENANT_TLS_HOST_IPS =~ ^[0-9A-Fa-f.:\ ]+$ ]] || die "FT_TENANT_TLS_HOST_IPS must be a space separated list of addresses"
+}
+
+normalize_domain() {
+    local domain=${1,,} top
+
+    domain=${domain%.}
+
+    [[ ${#domain} -le 253 ]] || die "'$1' is too long for a host name"
+    [[ $domain == *.* ]] || die "'$1' is not a fully qualified host name"
+    [[ $domain =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$ ]] || die "'$1' is not a valid host name (wildcards, underscores and IP addresses are not accepted)"
+
+    top=${domain##*.}
+
+    [[ ! $top =~ ^[0-9]+$ ]] || die "'$1' looks like an IP address"
+
+    case $top in
+        local | localhost | internal | lan | home | corp | intranet | invalid | example) die "'$1' is not a public domain" ;;
+    esac
+
+    [[ $domain != "${FT_TLS_DOMAIN,,}" ]] || die "'$domain' is the primary domain of this installation; use ft-tls for it"
+
+    printf '%s' "$domain"
+}
+
+domain_dir() {
+    printf '%s/%s' "$FT_TENANT_TLS_DIR" "$1"
+}
+
+state_file() {
+    printf '%s/state.env' "$(domain_dir "$1")"
+}
+
+state_value() {
+    local file=$1 key=$2
+
+    [[ -r $file ]] || return 0
+    sed -n "s/^${key}=//p" "$file" | tail -n 1
+}
+
+write_state() {
+    local domain=$1 state=$2 token=$3 created=$4 verified=$5 issued=$6 directory file temporary
+
+    directory=$(domain_dir "$domain")
+    file=$(state_file "$domain")
+    mkdir -p "$directory"
+    chmod 0700 "$FT_TENANT_TLS_DIR" "$directory"
+    temporary=$(mktemp "$file.XXXXXX")
+    printf 'STATE=%s\nTOKEN=%s\nCREATED=%s\nVERIFIED_AT=%s\nISSUED_AT=%s\n' "$state" "$token" "$created" "$verified" "$issued" >"$temporary"
+    chmod 0600 "$temporary"
+    mv "$temporary" "$file"
+}
+
+timestamp() {
+    date -u +%Y-%m-%dT%H:%M:%SZ
+}
+
+registered_domains() {
+    [[ -d $FT_TENANT_TLS_DIR ]] || return 0
+    find "$FT_TENANT_TLS_DIR" -mindepth 2 -maxdepth 2 -name state.env -printf '%h\n' | xargs -r -n1 basename | sort
+}
+
+require_registered() {
+    [[ -r $(state_file "$1") ]] || die "$1 is not registered (run: ft-tenant-tls add $1)"
+}
+
+dig_query() {
+    local type=$1 name=$2
+    local -a resolver=()
+
+    if [[ -n $FT_TENANT_TLS_RESOLVER ]]; then
+        resolver=("@$FT_TENANT_TLS_RESOLVER")
+    fi
+
+    dig +short +time=3 +tries=2 "${resolver[@]}" "$type" "$name" 2>/dev/null || return 1
+}
+
+txt_matches() {
+    local domain=$1 token=$2 answer records expected
+    expected="vendolum-verify=$token"
+
+    records=$(dig_query TXT "$FT_TENANT_TLS_LABEL.$domain") || return 1
+
+    while IFS= read -r answer; do
+        answer=${answer//\"/}
+        answer=${answer// /}
+        if [[ $answer == "$expected" ]]; then
+            return 0
+        fi
+    done <<<"$records"
+
+    return 1
+}
+
+points_at_this_host() {
+    local domain=$1 type address records candidate found=0 allowed
+
+    [[ -n $FT_TENANT_TLS_HOST_IPS ]] || return 0
+
+    for type in A AAAA; do
+        records=$(dig_query "$type" "$domain") || return 1
+
+        while IFS= read -r address; do
+            [[ $address =~ ^[0-9A-Fa-f.:]+$ ]] || continue
+            found=1
+            allowed=0
+            for candidate in $FT_TENANT_TLS_HOST_IPS; do
+                if [[ ${address,,} == "${candidate,,}" ]]; then
+                    allowed=1
+                fi
+            done
+            ((allowed == 1)) || return 1
+        done <<<"$records"
+    done
+
+    ((found == 1))
+}
+
+compose() {
+    local -a file_names file_args=()
+    local file_name
+
+    read -ra file_names <<<"$FT_COMPOSE_FILES"
+    for file_name in "${file_names[@]}"; do
+        file_args+=(-f "$FT_PROJECT_DIR/$file_name")
+    done
+
+    FT_EDGE_DIR=$FT_STATE_DIR/edge \
+        FT_TLS_DIR=$FT_TLS_DIR \
+        FT_ACME_DIR=$FT_ACME_DIR \
+        docker compose \
+        --project-name "$FT_COMPOSE_PROJECT" \
+        --project-directory "$FT_PROJECT_DIR" \
+        "${file_args[@]}" \
+        --env-file "$FT_ENV_FILE" \
+        --profile blue --profile green \
+        "$@"
+}
+
+certbot() {
+    docker run --rm \
+        --volume "$FT_LETSENCRYPT_DIR:/etc/letsencrypt" \
+        --volume "$FT_ACME_DIR:/var/www/acme" \
+        "$FT_CERTBOT_IMAGE" "$@"
+}
+
+fingerprint() {
+    openssl x509 -noout -fingerprint -sha256 -in "$1" 2>/dev/null || true
+}
+
+public_key_digest() {
+    local kind=$1 file=$2 public
+
+    case $kind in
+        certificate) public=$(openssl x509 -noout -pubkey -in "$file" 2>/dev/null) || return 1 ;;
+        key) public=$(openssl pkey -pubout -in "$file" 2>/dev/null) || return 1 ;;
+        *) return 1 ;;
+    esac
+
+    [[ -n $public ]] || return 1
+    printf '%s\n' "$public" | openssl dgst -sha256 2>/dev/null | awk '{print $NF}'
+}
+
+replace_symlink() {
+    local target=$1 link=$2
+
+    ln -sfn "$target" "$link.new"
+    mv -T "$link.new" "$link"
+}
+
+certificate_covers() {
+    local file=$1 domain=$2
+
+    openssl x509 -noout -ext subjectAltName -in "$file" 2>/dev/null | tr ',' '\n' | sed 's/^[[:space:]]*//' | grep -qxF "DNS:$domain"
+}
+
+prune_versions() {
+    local store=$1 version index=0 active
+    local -a versions
+
+    active=$(basename -- "$(readlink "$store/current" 2>/dev/null || true)")
+    mapfile -t versions < <(find "$store/versions" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -r)
+
+    for version in "${versions[@]}"; do
+        index=$((index + 1))
+        if ((index > 3)) && [[ $version != "$active" ]]; then
+            rm -rf -- "${store:?}/versions/${version:?}"
+        fi
+    done
+}
+
+install_certificate() {
+    local domain=$1 live=$FT_LETSENCRYPT_DIR/live/$1 store=$TENANT_CERT_DIR/$1 identifier directory certificate_digest key_digest
+
+    [[ -r $live/fullchain.pem && -r $live/privkey.pem ]] || die "no certificate under $live"
+
+    certificate_digest=$(public_key_digest certificate "$live/fullchain.pem") || die "the certificate under $live is unreadable or corrupt"
+    key_digest=$(public_key_digest key "$live/privkey.pem") || die "the private key under $live is unreadable or corrupt"
+    [[ $certificate_digest == "$key_digest" ]] || die "the certificate and the private key under $live do not belong together"
+    certificate_covers "$live/fullchain.pem" "$domain" || die "the certificate under $live does not cover $domain"
+
+    if [[ -r $store/current/fullchain.pem ]] && cmp -s "$live/fullchain.pem" "$store/current/fullchain.pem" && cmp -s "$live/privkey.pem" "$store/current/privkey.pem"; then
+        return 0
+    fi
+
+    mkdir -p "$store/versions"
+    chmod 0750 "$FT_TLS_DIR" "$TENANT_CERT_DIR" "$store" "$store/versions"
+
+    identifier=$(date -u +%Y%m%dT%H%M%SZ)-$$
+    directory=$store/versions/$identifier
+    mkdir -m 0750 "$directory"
+    install -m 0644 "$live/fullchain.pem" "$directory/fullchain.pem"
+    install -m 0600 "$live/privkey.pem" "$directory/privkey.pem"
+
+    replace_symlink "versions/$identifier" "$store/current"
+    prune_versions "$store"
+}
+
+edge_serves_tls() {
+    [[ -r $FT_ENV_FILE ]] && sed -n 's/^FT_EDGE_CONFIG=//p' "$FT_ENV_FILE" | tail -n 1 | grep -q 'nginx-tls.conf$'
+}
+
+write_server() {
+    local domain=$1 target temporary
+
+    [[ -r $TEMPLATE ]] || die "$TEMPLATE is missing"
+    target=${EDGE_TENANT_DIR:?}/${domain:?}.conf
+    mkdir -p "$EDGE_TENANT_DIR"
+    temporary=$(mktemp "$EDGE_TENANT_DIR/.$domain.XXXXXX")
+    sed "s/@DOMAIN@/$domain/g" "$TEMPLATE" >"$temporary"
+    chmod 0644 "$temporary"
+    mv "$temporary" "$target"
+}
+
+apply_edge() {
+    if ! edge_serves_tls; then
+        printf 'note: the edge is not in TLS mode (run: ft-tls enable); the customer domains go live with it\n'
+        return 0
+    fi
+
+    compose exec -T edge nginx -t >/dev/null 2>&1 || return 1
+    compose exec -T edge nginx -s reload >/dev/null 2>&1
+}
+
+serve_domains() {
+    local domain
+
+    mkdir -p "$EDGE_TENANT_DIR"
+
+    for domain in "$@"; do
+        if [[ -f $EDGE_TENANT_DIR/$domain.conf ]]; then
+            cp -p "$EDGE_TENANT_DIR/$domain.conf" "$EDGE_TENANT_DIR/.$domain.previous"
+        fi
+        write_server "$domain"
+    done
+
+    if apply_edge; then
+        for domain in "$@"; do
+            rm -f -- "${EDGE_TENANT_DIR:?}/.${domain:?}.previous"
+        done
+        return 0
+    fi
+
+    for domain in "$@"; do
+        if [[ -f $EDGE_TENANT_DIR/.$domain.previous ]]; then
+            mv -f "$EDGE_TENANT_DIR/.$domain.previous" "$EDGE_TENANT_DIR/$domain.conf"
+        else
+            rm -f -- "${EDGE_TENANT_DIR:?}/${domain:?}.conf"
+        fi
+    done
+
+    die "the edge rejected the server block for $*; reverted to the previous edge configuration (nothing else changed)"
+}
+
+issued_domains() {
+    local domain
+
+    while IFS= read -r domain; do
+        if [[ -n $domain && $(state_value "$(state_file "$domain")" STATE) == issued ]]; then
+            printf '%s\n' "$domain"
+        fi
+    done < <(registered_domains)
+}
+
+cmd_add() {
+    local domain token created state
+
+    (($# == 1)) || usage
+    require_settings
+    domain=$(normalize_domain "$1")
+
+    if [[ -r $(state_file "$domain") ]]; then
+        token=$(state_value "$(state_file "$domain")" TOKEN)
+        state=$(state_value "$(state_file "$domain")" STATE)
+        printf '%s is already registered (state: %s)\n' "$domain" "$state"
+    else
+        if (($(registered_domains | wc -l) >= FT_TENANT_TLS_MAX_DOMAINS)); then
+            die "the limit of $FT_TENANT_TLS_MAX_DOMAINS customer domains is reached (FT_TENANT_TLS_MAX_DOMAINS)"
+        fi
+
+        mkdir -p "$FT_TENANT_TLS_DIR"
+        token=$(openssl rand -hex 16)
+        created=$(timestamp)
+        write_state "$domain" pending "$token" "$created" "" ""
+        printf 'registered %s\n' "$domain"
+    fi
+
+    printf 'create this DNS TXT record, then run: ft-tenant-tls verify %s\n  name:  %s.%s\n  value: vendolum-verify=%s\n' "$domain" "$FT_TENANT_TLS_LABEL" "$domain" "$token"
+
+    if [[ -n $FT_TENANT_TLS_HOST_IPS ]]; then
+        printf 'and point the domain (A/AAAA) at: %s\n' "$FT_TENANT_TLS_HOST_IPS"
+    fi
+}
+
+verify_domain() {
+    local domain=$1 file token
+
+    file=$(state_file "$domain")
+    token=$(state_value "$file" TOKEN)
+    [[ $token =~ ^[0-9a-f]{32}$ ]] || die "the registration of $domain is damaged; remove it and add it again"
+
+    command -v dig >/dev/null 2>&1 || die "dig is required for the DNS check (apt install bind9-dnsutils)"
+
+    txt_matches "$domain" "$token" || die "the TXT record $FT_TENANT_TLS_LABEL.$domain with the value vendolum-verify=$token was not found"
+    points_at_this_host "$domain" || die "$domain does not resolve only to this host (FT_TENANT_TLS_HOST_IPS: $FT_TENANT_TLS_HOST_IPS)"
+}
+
+cmd_verify() {
+    local domain file state
+
+    (($# == 1)) || usage
+    require_settings
+    domain=$(normalize_domain "$1")
+    require_registered "$domain"
+    file=$(state_file "$domain")
+    state=$(state_value "$file" STATE)
+
+    verify_domain "$domain"
+
+    if [[ $state == pending ]]; then
+        write_state "$domain" verified "$(state_value "$file" TOKEN)" "$(state_value "$file" CREATED)" "$(timestamp)" ""
+    fi
+
+    printf 'verified %s\n' "$domain"
+}
+
+cmd_issue() {
+    local domain file state token created verified
+    local -a extra=()
+
+    (($# == 1)) || usage
+    require_settings
+    domain=$(normalize_domain "$1")
+    require_registered "$domain"
+    file=$(state_file "$domain")
+    state=$(state_value "$file" STATE)
+
+    [[ $state == verified || $state == issued ]] || die "$domain is not verified yet (run: ft-tenant-tls verify $domain)"
+    verify_domain "$domain"
+
+    mkdir -p "$FT_ACME_DIR" "$FT_LETSENCRYPT_DIR"
+    chmod 0755 "$FT_ACME_DIR"
+
+    if [[ $FT_TLS_STAGING == 1 ]]; then
+        extra+=(--staging)
+    fi
+
+    certbot certonly --webroot --webroot-path /var/www/acme \
+        --cert-name "$domain" --domain "$domain" --email "$FT_TLS_EMAIL" \
+        --agree-tos --no-eff-email --non-interactive --keep-until-expiring \
+        "${extra[@]}" || die "certbot failed for $domain (the domain must point at this host and port 80 must reach the edge)"
+
+    install_certificate "$domain"
+    serve_domains "$domain"
+
+    token=$(state_value "$file" TOKEN)
+    created=$(state_value "$file" CREATED)
+    verified=$(state_value "$file" VERIFIED_AT)
+    [[ -n $verified ]] || verified=$(timestamp)
+    write_state "$domain" issued "$token" "$created" "$verified" "$(timestamp)"
+
+    printf 'issued and installed the certificate for %s\n' "$domain"
+
+    if [[ $FT_TLS_STAGING == 1 ]]; then
+        printf 'note: a staging certificate is not trusted by browsers; set FT_TLS_STAGING=0 and run issue again\n'
+    fi
+}
+
+cmd_renew() {
+    local domain before after failures=0
+    local -a changed=()
+
+    (($# == 0)) || usage
+    require_settings
+
+    while IFS= read -r domain; do
+        [[ -n $domain ]] || continue
+
+        if ! points_at_this_host "$domain"; then
+            printf 'skipped %s: it no longer resolves only to this host\n' "$domain" >&2
+            continue
+        fi
+
+        before=$(fingerprint "$TENANT_CERT_DIR/$domain/current/fullchain.pem")
+
+        if ! certbot renew --cert-name "$domain" --webroot --webroot-path /var/www/acme --non-interactive; then
+            printf 'failed to renew %s\n' "$domain" >&2
+            failures=$((failures + 1))
+            continue
+        fi
+
+        if ! (install_certificate "$domain"); then
+            failures=$((failures + 1))
+            continue
+        fi
+
+        after=$(fingerprint "$TENANT_CERT_DIR/$domain/current/fullchain.pem")
+
+        if [[ $before != "$after" ]]; then
+            changed+=("$domain")
+        fi
+    done < <(issued_domains)
+
+    if ((${#changed[@]} > 0)); then
+        apply_edge || die "renewed ${changed[*]} but the edge rejected the reload"
+        printf 'renewed %s and reloaded the edge\n' "${changed[*]}"
+    else
+        printf 'no customer certificate is due for renewal\n'
+    fi
+
+    ((failures == 0)) || die "$failures customer domain(s) failed to renew"
+}
+
+cmd_remove() {
+    local domain
+
+    (($# == 1)) || usage
+    require_settings
+    domain=$(normalize_domain "$1")
+    require_registered "$domain"
+
+    if [[ -f $EDGE_TENANT_DIR/$domain.conf ]]; then
+        mv "$EDGE_TENANT_DIR/$domain.conf" "$EDGE_TENANT_DIR/.$domain.removed"
+
+        if ! apply_edge; then
+            mv "$EDGE_TENANT_DIR/.$domain.removed" "$EDGE_TENANT_DIR/$domain.conf"
+            die "the edge rejected the reload; $domain is unchanged"
+        fi
+
+        rm -f -- "${EDGE_TENANT_DIR:?}/.${domain:?}.removed"
+    fi
+
+    if [[ -d $FT_LETSENCRYPT_DIR/live/$domain ]]; then
+        certbot delete --cert-name "$domain" --non-interactive >/dev/null 2>&1 || printf 'warning: certbot could not delete the lineage of %s\n' "$domain" >&2
+    fi
+
+    rm -rf -- "${TENANT_CERT_DIR:?}/${domain:?}" "${FT_TENANT_TLS_DIR:?}/${domain:?}"
+    printf 'removed %s\n' "$domain"
+}
+
+cmd_render() {
+    local file domain
+    local -a domains
+
+    (($# == 0)) || usage
+    require_settings
+    mapfile -t domains < <(issued_domains)
+
+    if [[ -d $EDGE_TENANT_DIR ]]; then
+        while IFS= read -r file; do
+            domain=${file%.conf}
+            if ! printf '%s\n' "${domains[@]}" | grep -qxF "$domain"; then
+                rm -f -- "${EDGE_TENANT_DIR:?}/${file:?}"
+            fi
+        done < <(find "$EDGE_TENANT_DIR" -maxdepth 1 -name '*.conf' -printf '%f\n')
+    fi
+
+    if ((${#domains[@]} == 0)); then
+        apply_edge || die "the edge rejected the reload"
+        printf 'no issued customer domain; the tenant server blocks are empty\n'
+        return 0
+    fi
+
+    serve_domains "${domains[@]}"
+    printf 'serving %s\n' "${domains[*]}"
+}
+
+expiry_of() {
+    local file=$TENANT_CERT_DIR/$1/current/fullchain.pem
+
+    if [[ -r $file ]]; then
+        openssl x509 -noout -enddate -in "$file" | sed 's/^notAfter=//'
+    else
+        printf 'none'
+    fi
+}
+
+cmd_list() {
+    local domain
+
+    (($# == 0)) || usage
+    printf '%-40s %-9s %s\n' DOMAIN STATE EXPIRES
+
+    while IFS= read -r domain; do
+        [[ -n $domain ]] || continue
+        printf '%-40s %-9s %s\n' "$domain" "$(state_value "$(state_file "$domain")" STATE)" "$(expiry_of "$domain")"
+    done < <(registered_domains)
+}
+
+cmd_status() {
+    local domain file served=no
+
+    (($# == 1)) || usage
+    domain=$(normalize_domain "$1")
+    require_registered "$domain"
+    file=$(state_file "$domain")
+
+    if [[ -f $EDGE_TENANT_DIR/$domain.conf ]]; then
+        served=yes
+    fi
+
+    printf 'domain: %s\nstate: %s\ncreated: %s\nverified: %s\nissued: %s\ncertificate expires: %s\nserved by the edge: %s\n' \
+        "$domain" "$(state_value "$file" STATE)" "$(state_value "$file" CREATED)" "$(state_value "$file" VERIFIED_AT)" \
+        "$(state_value "$file" ISSUED_AT)" "$(expiry_of "$domain")" "$served"
+}
+
+cmd_check() {
+    local domain problems=0
+
+    (($# == 0)) || usage
+    require_settings
+
+    while IFS= read -r domain; do
+        [[ -n $domain ]] || continue
+
+        if ! openssl x509 -checkend "$((FT_TENANT_TLS_WARN_DAYS * 86400))" -noout -in "$TENANT_CERT_DIR/$domain/current/fullchain.pem" >/dev/null 2>&1; then
+            printf 'the certificate of %s expires within %s days or is unreadable\n' "$domain" "$FT_TENANT_TLS_WARN_DAYS" >&2
+            problems=$((problems + 1))
+        fi
+    done < <(issued_domains)
+
+    ((problems == 0)) || exit "$EXIT_PROBLEM"
+    printf 'every customer certificate is valid for at least %s more days\n' "$FT_TENANT_TLS_WARN_DAYS"
+}
+
+acquire_lock() {
+    local lock_file=$FT_STATE_DIR/tls.lock lock_fd
+
+    [[ $FT_TLS_LOCK_WAIT =~ ^[0-9]+$ ]] || die "FT_TLS_LOCK_WAIT must be a whole number of seconds, not '$FT_TLS_LOCK_WAIT'"
+
+    mkdir -p "$FT_STATE_DIR"
+    exec {lock_fd}>>"$lock_file"
+    flock -w "$FT_TLS_LOCK_WAIT" "$lock_fd" || die "another ft-tls run holds $lock_file"
+}
+
+main() {
+    local command=${1:-}
+
+    [[ -n $command ]] || usage
+    shift
+    load_config
+
+    case $command in
+        add) acquire_lock; cmd_add "$@" ;;
+        verify) cmd_verify "$@" ;;
+        issue) acquire_lock; cmd_issue "$@" ;;
+        renew) acquire_lock; cmd_renew "$@" ;;
+        remove) acquire_lock; cmd_remove "$@" ;;
+        render) acquire_lock; cmd_render "$@" ;;
+        list) cmd_list "$@" ;;
+        status) cmd_status "$@" ;;
+        check) cmd_check "$@" ;;
+        *) usage ;;
+    esac
+}
+
+main "$@"
