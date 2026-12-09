@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { t } from './i18n';
+import { normalizePairingCode } from './pairing';
 import { useTerminal } from './terminal';
 import type { PairError } from './terminal';
 
@@ -32,10 +33,10 @@ async function submit(): Promise<void> {
         }}</label>
         <Input
             id="repair-code"
-            v-model="code"
+            :model-value="code"
+            @update:model-value="code = normalizePairingCode(String($event))"
             autocomplete="off"
             autocapitalize="characters"
-            maxlength="8"
             class="w-44 text-center font-mono tracking-widest uppercase"
         />
         <Button

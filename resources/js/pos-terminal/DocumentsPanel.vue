@@ -49,7 +49,9 @@ function detail(document: TerminalDocument): string | null {
     }
 
     if (result.conflict_reason) {
-        return t(`pos::terminal.conflict.${result.conflict_reason}`);
+        return t(`pos::terminal.conflict.${result.conflict_reason}`, {
+            hours: terminal.windowHours.value,
+        });
     }
 
     if (result.errors) {

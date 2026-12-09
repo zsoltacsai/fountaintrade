@@ -129,6 +129,7 @@ export async function syncCatalog({
                 vat_rates: page.vat_rates,
                 location: page.location,
                 sale_sound: page.settings.sale_sound,
+                customer_display: page.settings.customer_display ?? false,
             });
             await touch(page.server_time);
 

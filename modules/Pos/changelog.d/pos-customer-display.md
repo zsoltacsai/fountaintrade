@@ -1,0 +1,1 @@
+- Vevőkijelző (`pos.customer-display` flag): a kassza-terminál második képernyője (`/pos-terminal/display`, `BroadcastChannel`) és párosítható tablet a szerveren át (`POST pos/display/pairing-code`, `PUT pos/display`, `POST pos/display/pair`, `GET pos/display/state`); a katalógus `settings.customer_display` mezője.
