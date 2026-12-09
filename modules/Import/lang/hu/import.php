@@ -191,7 +191,7 @@ return [
         'no_steps' => 'Jelenleg nincs semmi, amit importálhatnál.',
         'step' => ':number. lépés',
         'next' => 'Következő lépés',
-        'complete' => 'Minden lépés kész. Töltsd le a jelentést, hogy megmaradjon, mi lett átvéve.',
+        'complete' => 'A számodra látható lépések mind készek. Töltsd le a jelentést, hogy megmaradjon, mi lett átvéve.',
         'waiting' => 'Ezt előbb importáld: :targets. A fájl sorai erre hivatkoznak.',
         'no_run' => 'Még nincs importálva semmi.',
         'last_run' => 'Utolsó import: :file',

@@ -1,6 +1,6 @@
 # Import modul – részletek
 
-A modul `AGENTS.md`-jéből kiszervezett szakaszok (az `AGENTS.md` szabályainak teljes szövege a „Szabályok (kifejtve)” alatt). A rövid, kötelező rész: [`modules/Import/AGENTS.md`](../../../modules/Import/AGENTS.md). A napló: [`handoff-log.md`](handoff-log.md). A teljes terv: [`import-module-design.md`](../../import-module-design.md).
+A modul `AGENTS.md`-jéből kiszervezett szakaszok (az `AGENTS.md` szabályainak teljes szövege a „Szabályok (kifejtve)” alatt). A rövid, kötelező rész: [`modules/Import/AGENTS.md`](../../../modules/Import/AGENTS.md). A napló: PR-onként külön fájlban a [`handoff/`](handoff/) alatt (a régi [`handoff-log.md`](handoff-log.md) archívum; szabály: [`docs/handoff/README.md`](../../handoff/README.md)). A teljes terv: [`import-module-design.md`](../../import-module-design.md).
 
 ## Cél (az `AGENTS.md`-ből kiszervezve)
 

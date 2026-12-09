@@ -250,6 +250,33 @@ final class ImportMigrationOverviewTest extends TestCase
         }
     }
 
+    public function test_a_viewer_without_any_visible_target_gets_an_empty_json_overview_with_run_disabled(): void
+    {
+        $viewer = $this->memberOf($this->tenantId, $this->customRoleId($this->tenantId, 'Bare viewer', ['import.view']));
+
+        $overview = $this->overview($viewer);
+
+        $this->assertSame([], $overview['steps']);
+        $this->assertFalse($overview['complete']);
+        $this->assertFalse($overview['canRun']);
+    }
+
+    public function test_the_report_of_a_viewer_without_any_visible_target_is_the_header_row_only(): void
+    {
+        $viewer = $this->memberOf($this->tenantId, $this->customRoleId($this->tenantId, 'Bare viewer', ['import.view']));
+
+        $response = $this->actingAs($viewer)->get(route('import.migration.report'));
+        $response->assertOk();
+        $content = $response->streamedContent();
+
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $content);
+
+        $lines = array_values(array_filter(explode("\n", trim(substr($content, 3)))));
+        $this->assertCount(1, $lines);
+        $this->assertCount(19, str_getcsv($lines[0], ';', '"', ''));
+        $this->assertSame((string) __('import::import.migration.report.step'), str_getcsv($lines[0], ';', '"', '')[0]);
+    }
+
     public function test_the_pages_are_hidden_while_no_target_flag_is_active(): void
     {
         foreach (['import.customers', 'import.products', 'import.suppliers', 'import.stock'] as $flag) {

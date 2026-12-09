@@ -191,7 +191,7 @@ return [
         'no_steps' => 'There is nothing you can import right now.',
         'step' => 'Step :number',
         'next' => 'Next step',
-        'complete' => 'Every step is done. Download the report to keep a record of what was imported.',
+        'complete' => 'Every step you can see is done. Download the report to keep a record of what was imported.',
         'waiting' => 'Import this first: :targets. The rows of this file refer to it.',
         'no_run' => 'Nothing imported yet.',
         'last_run' => 'Last import: :file',
