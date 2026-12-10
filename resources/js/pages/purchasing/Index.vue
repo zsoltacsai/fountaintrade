@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useFeatures } from '@/composables/useFeatures';
 import { useI18n } from '@/composables/useI18n';
 
 type Supplier = {
@@ -64,6 +65,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const { isActive } = useFeatures();
 
 const editingSupplierId = ref<number | null>(null);
 
@@ -209,12 +211,21 @@ const submitReceipt = (): void => {
             :description="t('purchasing::purchasing.description')"
         />
 
-        <a
-            href="/app/purchasing/help"
-            class="w-fit text-sm text-primary underline-offset-4 hover:underline"
-        >
-            {{ t('purchasing::purchasing.help.nav') }}
-        </a>
+        <div class="flex flex-wrap gap-4">
+            <a
+                v-if="isActive('purchasing.orders')"
+                href="/app/purchasing/orders"
+                class="w-fit text-sm text-primary underline-offset-4 hover:underline"
+            >
+                {{ t('purchasing::purchasing.orders.nav') }}
+            </a>
+            <a
+                href="/app/purchasing/help"
+                class="w-fit text-sm text-primary underline-offset-4 hover:underline"
+            >
+                {{ t('purchasing::purchasing.help.nav') }}
+            </a>
+        </div>
 
         <form
             v-if="canManage && editingSupplierId === null"

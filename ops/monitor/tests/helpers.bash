@@ -49,6 +49,7 @@ fresh_backups() {
     rm -f "$FT_STATE_DIR/backup.log"
     write_backup_result full 3600
     write_backup_result binlog 120
+    write_backup_result drill $((3 * 86400))
 }
 
 fresh_agent() {
@@ -58,4 +59,11 @@ fresh_agent() {
 result_of() {
     # shellcheck disable=SC2154
     printf '%s\n' "$output" | awk -v name="$1" '$1 == name {print $2}'
+}
+
+write_backup_lock_refused() {
+    local command=$1 age_seconds=$2
+
+    printf '{"ts":"%s","deploy_id":"x","command":"%s","step":"lock","status":"refused","message":"another restore run holds restore.lock"}\n' \
+        "$(epoch_to_iso "$(($(date +%s) - age_seconds))")" "$command" >>"$FT_STATE_DIR/backup.log"
 }

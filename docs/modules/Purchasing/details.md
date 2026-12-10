@@ -13,7 +13,19 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `Purchasing\Events\SupplierCreated` / `SupplierUpdated` / `SupplierDeleted` / `PurchaseReceived` és `RecordPurchaseAudit`.
 - A beszállítót az űrlap és az import is a `Services\SupplierWriter`-en át írja (`SupplierInputNormalizer`: trim, e-mail kisbetűs, országkód nagybetűs, a név ismétlődő szóközei összevonva; `SupplierRules`: a validációs szabályok, az űrlap és az import közös forrása). A `tax_number_key` (az adószám szóköz, nbsp és kötőjelek nélkül, nagybetűs alakja) minden íráskor töltődik; a megjelenített `tax_number` marad, ahogy a felhasználó megadta.
 - **Import (I3):** `Import\SupplierImportTarget` (`suppliers`, modul `purchasing`, jog `purchasing.manage`, flag `import.suppliers`, a Core `ImportTarget` szerződés, `core.import.targets` tag). Kulcsok prioritási sorrendben: normalizált adószám (`tax_number_key`, egyenlőség az indexen), ennek híján a normalizált név (kis- és nagybetű, ismétlődő szóköz nem számít; ékezet-érzékeny). A név keresése az `(tenant_id, name)` indexen a `utf8mb4_unicode_ci` szerinti jelölteket hozza (az `Kovács` és `Kovacs` egyformának számít), a végső egyezést a célpont a normalizált, ékezet-érzékeny összehasonlítással dönti el; a jelölteket lapozva olvassa, csendes vágás nincs. Több találat `ambiguous_match` (a sor kimarad); kulcs nélküli sor nincs, mert a név kötelező (üres név `required_missing`). `on_existing=skip` kihagyja a meglévőt, a változatlan sor nem ír (nincs `updated_at`, esemény, audit). Az adószám-kulcsú egyezésnél a név frissülhet; a név-kulcsú egyezésnél a név nem íródik át (csak a kis-/nagybetűs eltérés miatt). Futásszintű opció nincs.
-- A flag a Purchasing modulban nincs: a `purchasing.view`/`.manage` jogosultság a kapu; az import az `import.suppliers` flag (alapból ki) mögött van, és csak az Üzlet csomagtól elérhető (`Entitlements::hasModule('purchasing')`).
+- A `purchasing.view`/`.manage` jogosultság a kapu; az import az `import.suppliers` flag (alapból ki) mögött van, és csak az Üzlet csomagtól elérhető (`Entitlements::hasModule('purchasing')`). A beszerzési rendelés a `purchasing.orders` flag mögött van (lásd „Feature flagek”).
+
+## Beszerzési rendelés (PR1, `purchasing.orders` flag mögött)
+
+- `Models\Order` / `Models\OrderLine` (`BelongsToTenant`), tábla: `purchasing_orders`, `purchasing_order_lines`, `purchasing_order_sequences`. A rendelés beszállítót (pillanatkép-névvel), szállítási telephelyet, várható érkezést (`expected_on`, dátum), megjegyzést és egy vagy több katalógus-tételt (cikkszám, mennyiség, nettó egységköltség, ÁFA-kulcs) tartalmaz; az összegek a bérlő pénznemében, a közös `Purchasing\PurchaseLinePreparer`-rel (ugyanaz a számítás, mint az áruátvételnél: tételenkénti `VatCalculator`) készülnek.
+- **Állapotgép** (`Purchasing\OrderStatus`): `draft` → `ordered` | `cancelled`; `ordered` → `partially_received` | `received` | `cancelled`; `partially_received` → `received`; `received` és `cancelled` végállapot. Csak a piszkozat szerkeszthető. A `partially_received` és `received` átmenetet a bevételezés (PR2) fogja kiváltani; a rendelés lemondása részben vagy teljesen beérkezett rendelésre nem lehetséges (`invalid_order_transition`). A részben teljesült rendelés lezárása (a hiányzó rész lemondása) **nyitott döntés**, a PR2-ben tisztázandó.
+- **Szolgáltatás:** `Purchasing\PurchaseOrders` (`create`, `update`, `place`, `cancel`); minden írás egy tranzakcióban fut, az állapotváltás a sor zárolásával (`lockForUpdate`). A megrendelés és a lemondás **idempotens**: az ismételt hívás a már elért állapotot adja vissza, új esemény, audit és időbélyeg nélkül. A létrehozás, a módosítás és a megrendelés a tranzakción belül ellenőrzi a beszállítót (létezik és aktív) és a telephelyet (aktív); a megrendelés ezen felül a tételek termékeit (egy `findMany` hívással, aktívak). A beszállító olvasása a `SupplierDirectory`-n át nem zárol, ezért a deaktiválással futó pontos verseny a megrendeléskor újra kiderül. Az esemény a commit után megy ki.
+- **Sorszám:** bérlőnként 1-től növekvő `number` (`purchasing_order_sequences`, zárolt sorból, a rendelés tranzakciójában; egyedi `(tenant_id, number)`); két bérlő sorszáma független.
+- **Végpontok** (`feature:purchasing.orders`, kikapcsolva 404; JSON és Inertia is): `GET /app/purchasing/orders` (`purchasing.view`; állapot-szűrő, 25-ös lapozás, a lap tételei egy eager-lekéréssel, a cikkszámok egy `findMany`-vel, így a lekérdezésszám a rendelések számától független), `POST /app/purchasing/orders`, `PUT /app/purchasing/orders/{order}`, `POST .../{order}/place`, `POST .../{order}/cancel` (`purchasing.manage`). Hibák 422-ként a `supplier_id`, `location_id`, `lines`, `expected_on` vagy `order` kulcson. Idegen bérlő rendelése 404.
+- **Esemény és audit:** `Events\PurchaseOrderChanged` (`action`: `created`, `updated`, `placed`, `cancelled`; előző és új állapot, összegek); audit `purchasing.order.<action>`, subject `purchasing_order`.
+- **Adatvédelem:** a rendelés szabad szöveges `note` és `supplier_name` mezője a beszállítói adatalanyi jog (export, törlés), a munkaterület exportja és törlése, valamint a számviteli idő lejártát követő anonimizálás (`created_at` szerint, a sorok leírása `[anonymized]`) hatókörébe tartozik. A rendelés nem számviteli bizonylat, ezért törléskor nem „retained”. Az import-visszavonás védője (`PurchaseReferenceGuard`) a rendelést is hivatkozásnak számítja.
+- **UI:** `purchasing/Orders.vue` (lista, szűrő, lapozás, piszkozat-szerkesztés, megrendelés, lemondás), a Beszerzés oldalról és a súgóból a flag bekapcsolt állapotában érhető el.
+
 ## Adatalanyi jogok (7a. S7)
 
 - `Privacy\SupplierPersonalDataSource` és `Privacy\SupplierPersonalDataEraser` (`supplier` tárgy, `priority()` 100): az export a beszállító rekordját és a bevételezései megjegyzéseit adja; a törlő anonimizálja (név `[anonymized #id]`, adószám, e-mail, telefon, cím, megjegyzés ürül, inaktív; a bevételezések `note` mezője is ürül), a bevételezések (`supplier_id`, `supplier_name` pillanatkép) számviteli bizonylatként maradnak (`retained`, `accounting_records`). A felvételhez külön gomb a beszállítói oldalon még nincs; a Core `POST /app/privacy/requests` `subject_type=supplier` értékkel működik.
@@ -37,6 +49,19 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | 9 | Beszállító törlése egy áruátvétel után | a beszállítót törli | a bizonylat megmarad a beszállító nevének pillanatképével | Teszt |
 | 10 | Pénztáros vagy Könyvelő | listázna vagy kezelne | 403 | Teszt (mátrix) |
 | 11 | nincs bérlő-kontextus | a szerződést hívja | `MissingTenantContext` | Teszt |
+| 12 | `purchasing.orders` flag kikapcsolva | a rendelés végpontjait hívja | 404 | Teszt |
+| 13 | Vezető | érvényes rendelést ment | piszkozat jön létre bérlőnkénti sorszámmal, összegekkel és beszállító-névvel, készletmozgás nincs, audit készül | Teszt |
+| 14 | Vezető | rendelést ment idegen beszállítóval vagy telephellyel, inaktív beszállítóval, telephellyel vagy termékkel, ismeretlen cikkszámmal, üres tétellistával, hibás dátummal | 422 a megfelelő mezőn, nem keletkezik rendelés | Teszt |
+| 15 | piszkozat és megrendelt rendelés | a piszkozatot módosítja / a megrendeltet módosítja | az első kicseréli a tételeket és az összegeket, a második 422 (`order`), a tételek változatlanok | Teszt |
+| 16 | piszkozat | kétszer megrendeli | az állapot `ordered`, az időbélyeg és az esemény egyszeri, az audit egy sor | Teszt |
+| 17 | a beszállító vagy a termék inaktívvá vált a piszkozat óta | megrendeli | 422, a rendelés piszkozat marad, nincs audit | Teszt |
+| 18 | rendelés | lemondja | piszkozatból és megrendeltből lehet, kétszer is (idempotens); részben vagy teljesen beérkezettnél 422 | Teszt |
+| 19 | A és B bérlő | A hívja B rendelését módosításra, megrendelésre, lemondásra | 404, B rendelése változatlan; a listában csak a saját rendelések, a sorszámok bérlőnként függetlenek | Teszt |
+| 20 | 3, illetve 27 rendelés | a lista betöltődik | a lekérdezésszám azonos, 25-ös lapok, érvénytelen állapot-szűrő 422 | Teszt |
+| 21 | Pénztáros vagy Könyvelő | a rendelés lista-, létrehozás-, módosítás-, megrendelés- vagy lemondás-végpontját hívja | 403, az állapot és az audit változatlan; Tulajdonos és Vezető 200/201 | Teszt |
+| 22 | Vezető | rendelést vagy áruátvételt tizedesvesszős egységköltséggel (`1000,50`) rögzít | elfogadja, a tétel `unit_cost_net` a kerekített érték | Teszt |
+| 23 | Vezető | olyan rendelést, módosítást vagy áruátvételt rögzít, amelynek tétele, bruttója vagy összege a 32 bites határt meghaladja | 422 a `lines` mezőn, nem keletkezik bizonylat, tétel, készletmozgás, a piszkozat változatlan | Teszt |
+| 24 | nincs bérlő-kontextus | a pénznemet kérik | `InvalidPurchase` `unknown_tenant`, nincs `HUF` tartalék | Teszt |
 
 ## Import: visszavonás (I5)
 
@@ -48,22 +73,29 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `Contracts\PurchaseReportSource` (2026-12-11, additív, a Reports riportjaihoz): `receiptsBetween(CarbonImmutable $from, CarbonImmutable $to): list<PurchaseReceiptSummary>` (`id`, `supplierName`, `receivedAt`, nettó/ÁFA/bruttó; `received_at` szerint rendezve, a `PurchaseReceiptDirectory::between` határaival), a tételsorok betöltése nélkül; bérlőre szűrve, kontextus nélkül `MissingTenantContext`. Teszt: `PurchaseReportSourceContractTest`.
 - `Contracts\PurchaseReceiptDirectory`: `find(id): ?PurchaseReceiptData`, `recent(limit = 20): list<PurchaseReceiptData>`, `between(CarbonImmutable $from, CarbonImmutable $to): list<PurchaseReceiptData>` (zárt időszak, `received_at` szerint); bérlőre szűrve.
 - `Contracts\SupplierData`, `PurchaseReceiptData`, `PurchaseReceiptLineData`.
-- `Contracts\InvalidPurchase` (`reason`): `unknown_tenant`, `unknown_supplier`, `unknown_location`, `inactive_location`, `unknown_product`, `inactive_product`, `empty_lines`, `invalid_line`.
+- `Contracts\InvalidPurchase` (`reason`): `unknown_tenant`, `unknown_supplier`, `unknown_location`, `inactive_location`, `unknown_product`, `inactive_product`, `empty_lines`, `invalid_line`; a rendeléssel (additív) `inactive_supplier`, `order_not_editable`, `invalid_order_transition`; a QA-javítással `amount_too_large`.
+- **Összeghatár (rendelés és áruátvétel):** a tétel egységköltsége, nettója, ÁFÁ-ja és bruttója, valamint a bizonylat nettó/ÁFA/bruttó összege legfeljebb 2 147 483 647 legkisebb egység (a 32 bites `INT` oszlopok határa; HUF-nál ~2,1 milliárd Ft, 2 tizedesjegyes devizánál ~21,4 millió); a túllépés 422 a `lines` mezőn (`amount_too_large`), a `PurchaseLinePreparer` ellenőrzi a szorzás előtt és után, így nincs adatbázis-hiba. Az egységköltség tizedesvesszővel is megadható (`1000,50`), a `PurchaseLinePreparer` ponttá alakítja; érvénytelen alak 422 (`invalid_line`).
+- **Pénznem:** a bérlő pénznemét a `PurchaseLinePreparer::currencyCode()` adja; bérlő-kontextus nélkül `unknown_tenant` hiba (nincs csendes `HUF` tartalék a rendelés végpontjain).
 
 ## Kiadott események
 
 - `SupplierCreated`, `SupplierUpdated`, `SupplierDeleted` (`tenantId`, `supplierId`, név, `actorId`, `occurredAt`, `toAuditContext()`). A `SupplierCreated` és a `SupplierUpdated` opcionális záró `?int $importRunId = null` paramétert kap; az audit kontextus csak nem null értéknél viszi az `import_run_id` kulcsot.
 - `PurchaseReceived` (`tenantId`, `receiptId`, `supplierId`, `locationId`, `currencyCode`, net/vat/gross, `actorId`, `occurredAt`, `toAuditContext()`), a legfelső tranzakció commitja után.
 
+- `PurchaseOrderChanged` (`action` = `created` / `updated` / `placed` / `cancelled`, `tenantId`, `orderId`, `number`, `status`, `previousStatus`, `supplierId`, `locationId`, `currencyCode`, net/vat/gross, `actorId`, `occurredAt`, `toAuditContext()`), a legfelső tranzakció commitja után. A bevételezés (PR2) a `partially_received` és `received` állapotváltást ugyanezen az eseményen át jelzi majd.
+
 ## Figyelt események
 
-- A saját négy eseményét a `RecordPurchaseAudit` naplózza (`purchasing.supplier.created` / `.updated` / `.deleted`, `purchasing.receipt.received`; subject `purchasing_supplier` / `purchasing_receipt`).
+- A saját eseményeit a `RecordPurchaseAudit` naplózza (`purchasing.supplier.created` / `.updated` / `.deleted`, `purchasing.receipt.received`, `purchasing.order.created` / `.updated` / `.placed` / `.cancelled`; subject `purchasing_supplier` / `purchasing_receipt` / `purchasing_order`).
 
 ## Táblák
 
 - `purchasing_suppliers` (`tenant_id`, `name`, `tax_number`, `tax_number_key` nullable string(32), `email`, `phone`, `country_code`, `postal_code`, `city`, `address_line`, `notes`, `active`, időbélyegek; index `(tenant_id, name)` és `(tenant_id, tax_number_key)`). A `tax_number_key` bővítő migrációval jött (`2026_12_06_120000`); a meglévő sorokat a `ft:purchasing:backfill-supplier-tax-number-key` (`Backfill` sorfeladat, a `deploy.expand_commands` része, a telepítés expand-lépése) tölti fel, a régi kiadás által kulcs nélkül írt sorokat a `SupplierTaxKeyRepair` az import első sora előtt bérlőnként pótolja. Az adószám csak szóközt/kötőjelet tartalmazó sora `''` kulcsot kap (a keresés ezt nem használja).
 - `purchasing_receipts` (`tenant_id`, `supplier_id` nullable, `supplier_name` pillanatkép, `location_id`, `currency_code`, net/vat/gross, `note`, `actor_id`, `received_at`, időbélyegek; egyedi `(tenant_id, id)`, index `(tenant_id, received_at, id)`).
 - `purchasing_receipt_lines` (`tenant_id`, `receipt_id`, `product_id`, `description`, `quantity` `decimal(12,3)`, `unit_cost_net`, `vat_rate_basis_points`, net/vat/gross; kompozit FK a bizonylatra, cascade).
+- `purchasing_orders` (`tenant_id`, `number`, `status` string(20), `supplier_id` nullable FK `nullOnDelete`, `supplier_name` pillanatkép, `location_id`, `currency_code`, net/vat/gross, `expected_on` date nullable, `note`, `actor_id`, `placed_at`, `cancelled_at`, időbélyegek; egyedi `(tenant_id, id)` és `(tenant_id, number)`, index `(tenant_id, status, id)` és `(tenant_id, supplier_id)`). Bővítő (új tábla) migráció: `2026_12_09_100000`.
+- `purchasing_order_lines` (a receipt-sor mezői `order_id`-val, kompozit FK a rendelésre, cascade; index `(tenant_id, order_id, id)` és `(tenant_id, product_id)`).
+- `purchasing_order_sequences` (`tenant_id` elsődleges kulcs, `next_number`): a bérlőnkénti sorszám számlálója, a rendelés tranzakciójában zárolva.
 
 ## Jogosultságok
 
@@ -72,11 +104,17 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | `purchasing.view` (lista, súgó) | szabad | szabad | tilos | tilos |
 | `purchasing.manage` (beszállító, áruátvétel) | szabad | szabad | tilos | tilos |
 
-A mátrix a `docs/permissions.md` `## purchasing` szakaszában; a Könyvelő olvasási joga a beszerzési riportok szeletével jön.
+A mátrix a `docs/permissions.md` `## purchasing` szakaszában; a Könyvelő olvasási joga a beszerzési riportok szeletével jön. A beszerzési rendelés ugyanezt a két jogosultságot használja (olvasás: `purchasing.view`, írás, megrendelés és lemondás: `purchasing.manage`), új jogosultság nincs.
+
+## Feature flagek
+
+| Flag | Cél | Bekapcsolás feltétele |
+|---|---|---|
+| `purchasing.orders` | beszerzési rendelés (piszkozat, megrendelés, lemondás, lista) | a bevételezés rendeléshez kötése (PR2) előtt csak a pilot bérlőn, `ft:flag:enable purchasing.orders --tenant=<id> --reason="pilot"`; a bevételezéssel együtt élesíthető |
 
 ## Nyitott feladatok
 
-- Beszerzési rendelés (rendelés → visszaigazolás → áruátvétel), szállítólevél-egyeztetés és részszállítás.
+- Beszerzési rendelés: **kész** a piszkozat–megrendelés–lemondás rész (PR1). Hátra van: a bevételezés rendeléshez kötése, részszállítás, a rendelés lezárása a hiányzó rész lemondásával (**nyitott döntés**), szállítólevél-egyeztetés.
 - Beszállítói elszámolás, tartozás és fizetési ütemezés; a Cash/Invoicing szeletekkel való összekötés.
 - Devizás beszerzés és árfolyam; most a bérlő pénzneme.
 - Készletértékelés (súlyozott átlag, FIFO) és annak követése az áruátvételkor; most csak mennyiség.

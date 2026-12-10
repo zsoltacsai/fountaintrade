@@ -52,4 +52,24 @@ final class InvalidPurchase extends RuntimeException
     {
         return new self('invalid_line');
     }
+
+    public static function inactiveSupplier(): self
+    {
+        return new self('inactive_supplier');
+    }
+
+    public static function orderNotEditable(): self
+    {
+        return new self('order_not_editable');
+    }
+
+    public static function invalidOrderTransition(): self
+    {
+        return new self('invalid_order_transition');
+    }
+
+    public static function amountTooLarge(): self
+    {
+        return new self('amount_too_large');
+    }
 }

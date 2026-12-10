@@ -8,6 +8,9 @@
 |---|---|
 | [`install.md`](install.md) | az első telepítés: gazdagép, projektfájlok, `ft-bootstrap`, titkok, mentés, frissítő kulcsok, `ft-deploy install` |
 | [`go-live-checklist.md`](go-live-checklist.md) | az első éles indulás ütemezett ellenőrzőlistája: titkok, mentés, a második CI-futtató eltávolítása, tanúsítvány-átállás |
+| [`backup-restore-runbook.md`](backup-restore-runbook.md) | a visszaállítás forgatókönyvei (véletlen törlés, sérült adatbázis, elveszett VPS, megtagadott visszaállítás), mi kell hozzá (kulcsok, `app.env`) |
+| [`backup-gap-analysis.md`](backup-gap-analysis.md) | mentés és visszaállítás: hézagelemzés és PR-sorrend |
+| [`backup-owner-decisions.md`](backup-owner-decisions.md) | a Tulajdonos döntései (külső tárhely, `APP_KEY` őrzése, offline kulcs, objektumzár, megőrzés, bérlői visszaállítás) lehetőségekkel és javaslattal |
 | [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) | hézagelemzés: mi hiányzik ahhoz, hogy az első pilot bérlő élesben használja a rendszert (üzemeltetés, bevezetés, éles-indulási őrök, visszajelzési csatorna), és a javasolt PR-ek |
 | [`owner-decisions.md`](owner-decisions.md) | a Tulajdonos döntései a pilothoz (S3, kulcsőrzés, SMTP, szívverés, jogi átnézés, könyvelő, támogatás, pilot bérlő stb.) lehetőségekkel és ajánlással |
 | [`tls.md`](tls.md) | DNS, TLS-lezárás az edge-en, tanúsítvány kiadása és megújítása (`ft-tls`), HSTS, visszaállás |
@@ -39,9 +42,9 @@
 
 | Téma | Állapot |
 |---|---|
-| VPS-szolgáltató és méret | a terv eredetileg Contabót, 4 vCPU / 8 GB méretet jelölt (terv 17. pont, 9. döntés); a pilot VPS-e a Hostingertől érkezik, az átadás kb. 2026-12-12/13; a csomag pontos adatait (vCPU, RAM, lemez, kernel, cgroup) az átvételi jegyzőkönyvben és a terheléses teszt jegyzőkönyvében rögzíteni kell |
-| Szolgáltatott S3 (alkalmazás-fájlok) | **nincs kiválasztva** (terv 11. pont); a mérés a 0.9 szeleten volt, a végleges döntés nyitott |
-| Külső mentési hely | **más szolgáltató vagy más fiók**, mint az alkalmazás S3-ja ([`../backup.md`](../backup.md) 3. pont); nincs kiválasztva |
+| VPS-szolgáltató és méret | döntve: a pilot és az éles VPS szolgáltatója a **Hostman** (a terv eredetileg Contabót, 4 vCPU / 8 GB méretet jelölt, terv 17. pont, 9. döntés: ez elavult); a csomag pontos adatait (vCPU, RAM, lemez, kernel, cgroup) az átvételi jegyzőkönyvben és a terheléses teszt jegyzőkönyvében rögzíteni kell |
+| Szolgáltatott S3 (alkalmazás-fájlok) | döntve: **Hostman S3** (az `AWS_*` változók); a mérés a 0.9 szeleten volt |
+| Külső mentési hely | **más szolgáltató vagy más fiók**, mint az alkalmazás S3-ja ([`../backup.md`](../backup.md) 3. pont); döntve (2026-12-10): **Hetzner Object Storage** (a VPS szolgáltatójától, a Hostmantól független), az alkalmazás fájljai a Hostman S3-on; a kulcsokat az Owner adja át, valódi tárhelyen **nincs kipróbálva** ([`backup-owner-decisions.md`](backup-owner-decisions.md) D1) |
 | Domain és DNS | a nyilvános név a Vendolum (`vendolum.com`); a pilot gazdanevét és a DNS-szolgáltatót a Tulajdonos adja meg |
 | E-mail (SMTP) | a meghívó-levél szinkron megy ki, SMTP nélkül a meghívó nem küldhető; nincs kiválasztva |
 | Riasztási csatorna | webhook (Slack, Mattermost vagy hasonló), az URL az `alert-webhook.url` fájlban; nincs kiválasztva |

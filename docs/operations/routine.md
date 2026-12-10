@@ -23,7 +23,7 @@ A figyelő csak állapotváltozáskor riaszt (webhook), de a kézi napi ellenőr
 
 ## 3. Havonta
 
-- A visszaállítási próba (`ft-backup drill`) eredménye: `ft-backup-report --hours 24` (a próba ideje az RTO-hoz, a binlog-rés az RPO-hoz mérve) és a jelentés a `FT_BACKUP_DRILL_DIR` alatt; az eltelt idő összevetése az RTO-céllal (≤ 30 perc). A timer minden hónap 1-jén 04:00 UTC-kor fut.
+- A visszaállítási próba (`ft-backup drill`) eredménye: `ft-backup-report --hours 24` (a próba ideje az RTO-hoz, a binlog-rés az RPO-hoz mérve) és a jelentés a `FT_BACKUP_DRILL_DIR` alatt; az eltelt idő összevetése az RTO-céllal (≤ 30 perc). A timer minden hónap 1-jén 04:00 UTC-kor fut; az elmaradt vagy elbukott próbát a `ft-monitor` `drill` ellenőrzése jelzi ([`../monitoring.md`](../monitoring.md)).
 - Az offline helyreállító kulcs próbája: `FT_BACKUP_IDENTITY_FILE=<offline fájl> ft-backup restore latest --target offline`, majd `ft-backup discard offline` ([`../backup.md`](../backup.md) 4. pont).
 - A tanúsítvány lejárata: `ft-tls status` (a figyelő is jelzi).
 - Az `APP_KEY` és a mentési kulcsok offline példányának megléte (a kulcs-történet naprakész: [`../app-key-rotation.md`](../app-key-rotation.md)).
