@@ -16,6 +16,7 @@ use FountainTrade\Billing\Events\SubscriptionCanceled;
 use FountainTrade\Billing\Events\SubscriptionGranted;
 use FountainTrade\Billing\Events\SubscriptionLifecycleEvent;
 use FountainTrade\Billing\Models\Subscription;
+use FountainTrade\Billing\Models\SubscriptionChange;
 use FountainTrade\Billing\Models\SubscriptionEvent;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
@@ -280,6 +281,41 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
 
     public function cancelFromProvider(int $tenantId, string $source): SubscriptionData
     {
+        return $this->cancelBySystem($tenantId, 'billing.payment.provider_canceled', 'provider_canceled', $source);
+    }
+
+    public function cancelAtPeriodEnd(int $tenantId, string $source = 'system:scheduler'): SubscriptionData
+    {
+        return $this->cancelBySystem($tenantId, 'billing.cancellation.applied', 'cancel_at_period_end', $source);
+    }
+
+    public function changePlan(int $tenantId, string $planSlug, string $source, ?int $actorId = null): SubscriptionData
+    {
+        $this->assertTenantExists($tenantId);
+
+        $plan = $this->plans->find($planSlug) ?? throw PlanNotFound::slug($planSlug);
+
+        return $this->lifecycle(
+            $tenantId,
+            SubscriptionTransition::ChangePlan,
+            'billing.subscription.plan_changed',
+            $actorId,
+            'plan_changed',
+            $source,
+            static function (Subscription $subscription) use ($plan): void {
+                $subscription->plan_slug = $plan->slug;
+            },
+            static function (Subscription $subscription): void {
+                if ($subscription->billing_mode !== BillingMode::Paid) {
+                    throw InvalidSubscriptionTransition::wrongMode($subscription->status, SubscriptionTransition::ChangePlan->value, $subscription->billing_mode);
+                }
+            },
+            ['plan' => $plan->slug],
+        );
+    }
+
+    private function cancelBySystem(int $tenantId, string $action, string $reason, string $source): SubscriptionData
+    {
         $this->assertTenantExists($tenantId);
 
         $now = CarbonImmutable::now();
@@ -287,9 +323,9 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
         return $this->lifecycle(
             $tenantId,
             SubscriptionTransition::Cancel,
-            'billing.payment.provider_canceled',
+            $action,
             null,
-            'provider_canceled',
+            $reason,
             $source,
             static function (Subscription $subscription) use ($now): void {
                 $subscription->canceled_at = Carbon::instance($now);
@@ -468,6 +504,20 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
                     $subscription->status = $to;
                     $mutate($subscription);
                     $subscription->save();
+
+                    if ($transition === SubscriptionTransition::Cancel) {
+                        SubscriptionChange::query()->where('status', SubscriptionChange::SCHEDULED)->update([
+                            'status' => SubscriptionChange::APPLIED,
+                            'scheduled_tenant_id' => null,
+                        ]);
+                    }
+
+                    if ($transition === SubscriptionTransition::Activate) {
+                        SubscriptionChange::query()->where('status', SubscriptionChange::SCHEDULED)->update([
+                            'status' => SubscriptionChange::WITHDRAWN,
+                            'scheduled_tenant_id' => null,
+                        ]);
+                    }
 
                     SubscriptionEvent::query()->create([
                         'subscription_id' => $subscription->id,

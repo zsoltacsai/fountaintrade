@@ -13,6 +13,7 @@ use FountainTrade\Billing\Models\CheckoutSession;
 use FountainTrade\Billing\Models\ProviderSubscription;
 use FountainTrade\Billing\Models\Subscription;
 use FountainTrade\Billing\Models\WebhookEvent;
+use FountainTrade\Billing\Subscriptions\SubscriptionChanges;
 use FountainTrade\Billing\Subscriptions\SubscriptionManager;
 use FountainTrade\Core\Contracts\Entitlements\PlanNotFound;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
@@ -24,6 +25,7 @@ final readonly class WebhookEventProcessor
     public function __construct(
         private PaymentProviderRegistry $providers,
         private SubscriptionManager $manager,
+        private SubscriptionChanges $changes,
         private ManagesTenantContext $tenants,
         private Dispatcher $events,
     ) {}
@@ -217,6 +219,16 @@ final readonly class WebhookEventProcessor
                 : null,
             ProviderSubscriptionStatus::Paused => null,
         };
+
+        $subscription = Subscription::withoutTenantScope()->whereKey($subscription->id)->firstOrFail();
+
+        if ($paid && $subscription->status === SubscriptionStatus::Active && $state->status === ProviderSubscriptionStatus::Active) {
+            if ($state->planSlug !== $subscription->plan_slug) {
+                $this->manager->changePlan($subscription->tenant_id, $state->planSlug, $source);
+            }
+
+            $this->changes->syncFromProvider($subscription, $state);
+        }
 
         return 'applied';
     }

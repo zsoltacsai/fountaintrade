@@ -9,6 +9,7 @@ use FountainTrade\Billing\Http\Controllers\Admin\SubscriptionController;
 use FountainTrade\Billing\Http\Controllers\CheckoutController;
 use FountainTrade\Billing\Http\Controllers\PlanSelectorController;
 use FountainTrade\Billing\Http\Controllers\RedeemCouponController;
+use FountainTrade\Billing\Http\Controllers\SubscriptionChangeController;
 use FountainTrade\Billing\Http\Controllers\SubscriptionOverviewController;
 use FountainTrade\Billing\Http\Controllers\WebhookController;
 use Illuminate\Support\Facades\Route;
@@ -30,6 +31,16 @@ Route::middleware(['web', 'feature:billing.subscriptions', 'auth', 'verified', '
         Route::post('checkout', [CheckoutController::class, 'store'])
             ->middleware(['feature:billing.checkout', 'throttle:billing-checkout'])
             ->name('checkout.store');
+        Route::post('cancellation', [SubscriptionChangeController::class, 'cancel'])
+            ->middleware('throttle:billing-checkout')
+            ->name('cancellation.store');
+        Route::delete('cancellation', [SubscriptionChangeController::class, 'withdraw'])
+            ->middleware('throttle:billing-checkout')
+            ->name('cancellation.destroy');
+        Route::middleware(['feature:billing.checkout', 'throttle:billing-checkout'])->group(function (): void {
+            Route::post('change', [SubscriptionChangeController::class, 'upgrade'])->name('change.store');
+            Route::post('portal', [SubscriptionChangeController::class, 'portal'])->name('portal.store');
+        });
         Route::post('redeem', RedeemCouponController::class)
             ->middleware(['feature:billing.coupons', 'throttle:billing-coupons'])
             ->name('redeem');

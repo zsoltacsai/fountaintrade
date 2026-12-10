@@ -9,6 +9,7 @@ use FountainTrade\Billing\Contracts\BillingMode;
 use FountainTrade\Billing\Contracts\InvalidSubscriptionTransition;
 use FountainTrade\Billing\Contracts\SubscriptionStatus;
 use FountainTrade\Billing\Models\Subscription;
+use FountainTrade\Billing\Models\SubscriptionChange;
 use FountainTrade\Billing\Notifications\NoticeSender;
 use FountainTrade\Billing\Subscriptions\SubscriptionManager;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
@@ -35,7 +36,9 @@ final readonly class LifecycleRunner
         $result = ['trials_expired' => 0, 'comps_expired' => 0, 'grace_expired' => 0, 'reminders' => 0];
 
         foreach ($this->due(SubscriptionStatus::Trialing, 'trial_ends_at', $now) as $subscription) {
-            $result['trials_expired'] += $this->attempt(fn () => $this->subscriptions->expireTrial($subscription->tenant_id));
+            $result['trials_expired'] += $this->attempt(fn () => $this->hasScheduledCancellation($subscription->tenant_id)
+                ? $this->subscriptions->cancelAtPeriodEnd($subscription->tenant_id)
+                : $this->subscriptions->expireTrial($subscription->tenant_id));
         }
 
         foreach (Subscription::withoutTenantScope()
@@ -66,6 +69,15 @@ final readonly class LifecycleRunner
             ->whereNotNull($column)
             ->where($column, '<=', $now)
             ->get();
+    }
+
+    private function hasScheduledCancellation(int $tenantId): bool
+    {
+        return SubscriptionChange::withoutTenantScope()
+            ->where('tenant_id', $tenantId)
+            ->where('kind', SubscriptionChange::CANCEL)
+            ->where('status', SubscriptionChange::SCHEDULED)
+            ->exists();
     }
 
     private function attempt(callable $transition): int

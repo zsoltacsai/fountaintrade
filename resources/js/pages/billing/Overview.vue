@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { useBillingLabels } from '@/composables/useBillingLabels';
 import { useI18n } from '@/composables/useI18n';
 import { plans as plansRoute, redeem as redeemRoute } from '@/routes/billing';
+import {
+    destroy as cancellationDestroy,
+    store as cancellationStore,
+} from '@/routes/billing/cancellation';
+import { store as portalStore } from '@/routes/billing/portal';
 
 type SubscriptionView = {
     status: string;
@@ -21,10 +26,47 @@ type SubscriptionView = {
 const props = defineProps<{
     subscription: SubscriptionView | null;
     can_redeem: boolean;
+    can_change_plan: boolean;
+    can_portal: boolean;
     checkout_return: boolean;
+    cancellation: {
+        scheduled: boolean;
+        effective_at: string | null;
+        can_cancel: boolean;
+        can_withdraw: boolean;
+    };
 }>();
 
 const redeemForm = useForm({ code: '' });
+const cancellationForm = useForm({});
+const portalForm = useForm({});
+const confirmingCancel = ref(false);
+
+const cancellationError = computed(
+    () =>
+        (cancellationForm.errors as Record<string, string | undefined>)
+            .cancellation,
+);
+const portalError = computed(
+    () => (portalForm.errors as Record<string, string | undefined>).portal,
+);
+
+function cancelAtPeriodEnd(): void {
+    cancellationForm.post(cancellationStore.url(), {
+        preserveScroll: true,
+        onSuccess: () => (confirmingCancel.value = false),
+    });
+}
+
+function withdrawCancellation(): void {
+    cancellationForm.delete(cancellationDestroy.url(), {
+        preserveScroll: true,
+    });
+}
+
+function openPortal(): void {
+    portalForm.post(portalStore.url());
+}
 
 function redeem(): void {
     redeemForm.post(redeemRoute.url(), {
@@ -136,6 +178,115 @@ const planName = computed(() =>
             <p class="mt-1 text-muted-foreground">
                 {{ t('billing::checkout.return_description') }}
             </p>
+        </section>
+
+        <section
+            v-if="cancellation.scheduled"
+            class="flex flex-col gap-2 rounded-xl border p-4 text-sm"
+            role="status"
+        >
+            <p class="font-medium">
+                {{ t('billing::changes.cancellation.scheduled_title') }}
+            </p>
+            <p class="text-muted-foreground">
+                {{
+                    cancellation.effective_at
+                        ? t(
+                              'billing::changes.cancellation.scheduled_description',
+                              {
+                                  date: formatDate(cancellation.effective_at),
+                              },
+                          )
+                        : t('billing::changes.cancellation.scheduled_no_date')
+                }}
+            </p>
+            <p v-if="cancellationError" class="text-destructive" role="alert">
+                {{ cancellationError }}
+            </p>
+            <div v-if="cancellation.can_withdraw">
+                <button
+                    type="button"
+                    class="h-10 rounded-lg border px-4 text-sm font-medium disabled:opacity-50"
+                    :disabled="cancellationForm.processing"
+                    @click="withdrawCancellation"
+                >
+                    {{ t('billing::changes.cancellation.withdraw') }}
+                </button>
+            </div>
+        </section>
+
+        <section
+            v-if="can_change_plan || can_portal || cancellation.can_cancel"
+            class="flex flex-col gap-3 rounded-xl border p-4 text-sm"
+        >
+            <h2 class="font-medium">
+                {{ t('billing::changes.manage.title') }}
+            </h2>
+            <p v-if="portalError" class="text-destructive" role="alert">
+                {{ portalError }}
+            </p>
+            <div class="flex flex-wrap gap-2">
+                <Link
+                    v-if="can_change_plan"
+                    :href="plansRoute.url()"
+                    class="inline-flex h-10 items-center rounded-lg border px-4 font-medium"
+                >
+                    {{ t('billing::changes.manage.change_plan') }}
+                </Link>
+                <button
+                    v-if="can_portal"
+                    type="button"
+                    class="h-10 rounded-lg border px-4 font-medium disabled:opacity-50"
+                    :disabled="portalForm.processing"
+                    @click="openPortal"
+                >
+                    {{ t('billing::changes.manage.portal') }}
+                </button>
+            </div>
+            <div v-if="cancellation.can_cancel" class="flex flex-col gap-2">
+                <p
+                    v-if="cancellationError"
+                    class="text-destructive"
+                    role="alert"
+                >
+                    {{ cancellationError }}
+                </p>
+                <template v-if="confirmingCancel">
+                    <p class="text-muted-foreground">
+                        {{ t('billing::changes.cancellation.confirm') }}
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                        <button
+                            type="button"
+                            class="h-10 rounded-lg bg-destructive px-4 font-medium text-white disabled:opacity-50"
+                            :disabled="cancellationForm.processing"
+                            @click="cancelAtPeriodEnd"
+                        >
+                            {{
+                                t(
+                                    'billing::changes.cancellation.confirm_submit',
+                                )
+                            }}
+                        </button>
+                        <button
+                            type="button"
+                            class="h-10 rounded-lg border px-4 font-medium"
+                            @click="confirmingCancel = false"
+                        >
+                            {{ t('billing::changes.cancellation.keep') }}
+                        </button>
+                    </div>
+                </template>
+                <div v-else>
+                    <button
+                        type="button"
+                        class="h-10 rounded-lg border px-4 font-medium"
+                        @click="confirmingCancel = true"
+                    >
+                        {{ t('billing::changes.cancellation.start') }}
+                    </button>
+                </div>
+            </div>
         </section>
 
         <form

@@ -11,6 +11,7 @@ use FountainTrade\Billing\Contracts\PublicPriceCatalog;
 use FountainTrade\Billing\Http\Requests\QuoteRequest;
 use FountainTrade\Billing\Payments\CheckoutGate;
 use FountainTrade\Billing\Prices\QuotePresenter;
+use FountainTrade\Billing\Subscriptions\SubscriptionChanges;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
@@ -28,6 +29,7 @@ final readonly class PlanSelectorController
         private QuotePresenter $presenter,
         private CheckoutGate $checkout,
         private FeatureFlags $features,
+        private SubscriptionChanges $changes,
     ) {}
 
     public function show(): Response
@@ -39,12 +41,13 @@ final readonly class PlanSelectorController
             $plans = $this->catalog->plans($currency);
             $addons = $this->catalog->addons($currency);
         } catch (PriceNotAvailable) {
-            return Inertia::render('billing/Plans', ['available' => false, 'can_checkout' => false, 'currency' => null, 'plans' => [], 'addons' => []]);
+            return Inertia::render('billing/Plans', ['available' => false, 'can_checkout' => false, 'can_change' => false, 'currency' => null, 'plans' => [], 'addons' => []]);
         }
 
         return Inertia::render('billing/Plans', [
             'available' => true,
             'can_checkout' => $this->features->active('billing.checkout') && Gate::allows('billing.subscription.manage') && $this->checkout->reason() === null,
+            'can_change' => $this->features->active('billing.checkout') && Gate::allows('billing.subscription.manage') && $this->changes->overview((int) $this->tenant->currentTenantId())['can_change'],
             'currency' => $currency,
             'plans' => array_map(static fn (CatalogPlan $plan): array => [
                 'slug' => $plan->slug,

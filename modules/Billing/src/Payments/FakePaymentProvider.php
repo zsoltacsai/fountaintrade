@@ -24,6 +24,18 @@ final class FakePaymentProvider implements PaymentProvider
 
     private bool $checkoutFails = false;
 
+    private bool $changesFail = false;
+
+    /**
+     * @var list<SubscriptionChangeIntent>
+     */
+    private array $changes = [];
+
+    /**
+     * @var list<array{ref: string, cancel: bool, key: string}>
+     */
+    private array $cancelCalls = [];
+
     private bool $credentialsMatch = true;
 
     /**
@@ -49,6 +61,53 @@ final class FakePaymentProvider implements PaymentProvider
     public function credentialsMatchMode(): bool
     {
         return $this->credentialsMatch;
+    }
+
+    public function failChanges(bool $fail = true): void
+    {
+        $this->changesFail = $fail;
+    }
+
+    /**
+     * @return list<SubscriptionChangeIntent>
+     */
+    public function changeCalls(): array
+    {
+        return $this->changes;
+    }
+
+    /**
+     * @return list<array{ref: string, cancel: bool, key: string}>
+     */
+    public function cancelCalls(): array
+    {
+        return $this->cancelCalls;
+    }
+
+    public function setCancelAtPeriodEnd(string $subscriptionRef, bool $cancel, string $operationKey): void
+    {
+        $this->guardChange();
+        $this->cancelCalls[] = ['ref' => $subscriptionRef, 'cancel' => $cancel, 'key' => $operationKey];
+        $this->rebuild($subscriptionRef, ['cancelAtPeriodEnd' => $cancel]);
+    }
+
+    public function changeSubscription(string $subscriptionRef, SubscriptionChangeIntent $change): void
+    {
+        $this->guardChange();
+        $this->changes[] = $change;
+        $this->rebuild($subscriptionRef, [
+            'planSlug' => $change->planSlug,
+            'amountMinor' => $change->amountMinor,
+            'currency' => $change->currency,
+            'cycle' => $change->cycle->value,
+        ]);
+    }
+
+    public function portalUrl(string $subscriptionRef, string $returnUrl): string
+    {
+        $this->guardChange();
+
+        return 'https://portal.fake.test/'.$subscriptionRef.'?return='.rawurlencode($returnUrl);
     }
 
     public function failCheckouts(bool $fail = true): void
@@ -82,7 +141,7 @@ final class FakePaymentProvider implements PaymentProvider
     {
         $intent = $this->checkouts[$sessionRef];
 
-        return $this->createSubscription($intent->clientReference, $intent->planSlug, null, false, $intent->amountMinor, $intent->currency);
+        return $this->createSubscription($intent->clientReference, $intent->planSlug, null, false, $intent->amountMinor, $intent->currency, $intent->cycle->value);
     }
 
     public function verifyWebhook(string $rawBody, array $headers): ProviderEvent
@@ -123,7 +182,7 @@ final class FakePaymentProvider implements PaymentProvider
         return $this->subscriptions[$ref] ?? null;
     }
 
-    public function createSubscription(string $clientReference, string $planSlug, ?CarbonImmutable $currentPeriodEnd = null, bool $livemode = false, ?int $amountMinor = null, ?string $currency = null): ProviderSubscriptionState
+    public function createSubscription(string $clientReference, string $planSlug, ?CarbonImmutable $currentPeriodEnd = null, bool $livemode = false, ?int $amountMinor = null, ?string $currency = null, ?string $cycle = null): ProviderSubscriptionState
     {
         $ref = 'sub_fake_'.str_pad((string) ++$this->sequence, 6, '0', STR_PAD_LEFT);
 
@@ -136,28 +195,47 @@ final class FakePaymentProvider implements PaymentProvider
             $currentPeriodEnd ?? CarbonImmutable::now()->addMonth(),
             $amountMinor,
             $currency,
+            false,
+            $cycle,
+            'cus_fake_'.substr($clientReference, -6),
         );
     }
 
     public function setStatus(string $ref, ProviderSubscriptionStatus $status): void
     {
-        $current = $this->subscriptions[$ref];
+        $this->rebuild($ref, ['status' => $status]);
+    }
 
-        $this->subscriptions[$ref] = new ProviderSubscriptionState(
-            $current->ref,
-            $status,
-            $current->clientReference,
-            $current->planSlug,
-            $current->livemode,
-            $current->currentPeriodEnd,
-            $current->amountMinor,
-            $current->currency,
-        );
+    public function setCancelFlag(string $ref, bool $cancel): void
+    {
+        $this->rebuild($ref, ['cancelAtPeriodEnd' => $cancel]);
+    }
+
+    public function setPlan(string $ref, string $planSlug): void
+    {
+        $this->rebuild($ref, ['planSlug' => $planSlug]);
     }
 
     public function forget(string $ref): void
     {
         unset($this->subscriptions[$ref]);
+    }
+
+    private function guardChange(): void
+    {
+        if ($this->changesFail) {
+            throw new RuntimeException('The fake provider refused the change.');
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function rebuild(string $ref, array $overrides): void
+    {
+        $current = $this->subscriptions[$ref];
+
+        $this->subscriptions[$ref] = new ProviderSubscriptionState(...[...get_object_vars($current), ...$overrides]);
     }
 
     /**

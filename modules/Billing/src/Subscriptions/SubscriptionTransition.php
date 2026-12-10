@@ -17,4 +17,5 @@ enum SubscriptionTransition: string
     case Suspend = 'suspended';
     case Reactivate = 'reactivated';
     case Activate = 'activated';
+    case ChangePlan = 'plan_changed';
 }

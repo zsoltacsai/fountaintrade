@@ -100,6 +100,17 @@ A `StripePaymentProvider` (`billing.payment_provider=stripe`) a `PaymentProvider
 - **Kipróbálva:** csak mockolt HTTP-vel (`StripePaymentProviderTest`: Checkout-kérés alakja, idempotencia-kulcs, HUF ×100, hibák titokmentessége, aláírás-ellenőrzés és elutasítások, eseménytérkép, állapot-visszaolvasás, mód-kapu, végpontok közti aktiválás a webhookon át). **Valódi Stripe-fiókkal és kulccsal nem futott**; az első éles-szerű próba a test módú kulcs és a Stripe CLI (`stripe listen --forward-to …/billing/webhooks/stripe`) lesz.
 - **Nyitott:** ügyfél- és ársynk, portál (B8), számlázás/ÁFA (B9), a Stripe-hiba utáni újrapróbálás a feldolgozó-sorban a B6 szabályai szerint.
 
+## B8 (2026-12-10): csomagváltás, lemondás, ügyfélportál
+
+- **Mi van benne:** lemondás az időszak végére (`SubscriptionChanges::scheduleCancel`): fizetősnél a szolgáltatónál `cancel_at_period_end` (idempotencia-kulcs: `billing:cancel:<változás-azonosító>`), próbaidőszaknál csak helyi ütemezés, a próba végén a `LifecycleRunner` `Canceled`-re zár (nem `Suspended`-re). A lemondás visszavonható a ciklus végéig; a próbából fizetőssé váltás (`Activate`) az ütemezett lemondást visszavontnak zárja. A szolgáltatói `customer.subscription.deleted` az ütemezett sort `applied`-ra zárja. Felminősítés (`upgrade`): magasabb havi egyenértékű árú csomag vagy azonos csomagon havi→éves; a szolgáltatónál a tétel ára cserélődik arányosítással (`create_prorations`, `error_if_incomplete`), utána helyben `plan_changed` átmenet és entitlement-szinkron. Ügyfélportál: `portalUrl` → Stripe Billing Portal munkamenet, az `Inertia::location` átirányít.
+- **Jogosultság és flag:** minden művelet a Tulajdonosé (`billing.subscription.manage`); a csomagváltás és a portál a `billing.checkout` flag mögött van, a lemondás nem.
+- **Tiltott esetek:** `past_due` (`payment_due`), ütemezett lemondás alatt, helyben vagy a szolgáltatónál (`unavailable`, illetve `cancellation_pending`), visszaminősítés és éves→havi (`downgrade_unavailable`), azonos csomag és ciklus (`no_change`), comped/felfüggesztett/lemondott előfizetés lemondása (`not_cancelable`), a szolgáltatói hiba (`provider_error`, helyi változás nélkül).
+- **Szolgáltatói oldali változás:** a webhook-feldolgozó a szolgáltató állapotából (újraolvasva) követi a lemondás-jelzőt (ütemezett sor létrehozása `source = provider`, illetve visszavonása) és a csomagváltást.
+- **Nincs benne:** visszaminősítés és ütemezett váltás (az előnézethez használatmérő kell: SZ2, SZ3 az Architekt feladata), kiegészítő-jelölőnégyzetek. Az arányosítást a Stripe számolja, automatikus visszatérítés nincs (D8).
+- **Stripe Dashboard:** a Customer portal beállítása (Settings → Billing → Customer portal) szükséges; a csomagváltás a portálon nem támogatott, mert az árak inline `price_data`-val készülnek, nincs termékkatalógus.
+- **Tábla:** `billing_subscription_changes` (bérlői, `subscription_id` `restrictOnDelete`, `kind` = `cancel`, `status` = `scheduled`/`applied`/`withdrawn`, egyedi `scheduled_tenant_id` az egy ütemezett sorért bérlőnként, `effective_at`, `source`, `requested_by`); új tábla (expand), a `BillingDataPurger` törli.
+- **Kipróbálva:** Fake adapterrel és mockolt HTTP-vel (`SubscriptionChangesTest`, `StripePaymentProviderTest`). Valódi Stripe-fiókkal nem.
+
 ## Nyilvános szerződések (`src/Contracts`)
 
 - `SubscriptionSummary` (olvasó): `forTenant(int): ?SubscriptionData`, `forTenants(list<int>): array<int, SubscriptionData>`. Nem tartalmaz személyes adatot vagy szolgáltatói azonosítót.
@@ -145,6 +156,8 @@ A mátrix: [`docs/permissions.md`](../../permissions.md) `## billing`; a HTTP-te
 |---|---|---|
 | `billing_subscriptions` | igen | `tenant_id` (egyedi, `restrictOnDelete`), `public_id` (egyedi ULID), `status`, `billing_mode`, `plan_slug`, `comped_until`, `canceled_at`; index `(status, comped_until)` |
 | `billing_subscription_events` | igen | hozzáfűzős: `subscription_id`, `tenant_id` (mindkettő `restrictOnDelete`), `event`, `from_status`, `to_status`, `billing_mode`, `plan_slug`, `source`, `note`, `occurred_at`; index `(subscription_id, occurred_at)`, `(tenant_id, occurred_at)` |
+
+B8 tábla: `billing_subscription_changes` (lásd a B8 szakaszt).
 
 B7 tábla: `billing_checkout_sessions` (bérlői, `restrictOnDelete`, a `BillingDataPurger` törli; `pending_tenant_id` egyedi; új tábla, a meglévők változatlanok).
 

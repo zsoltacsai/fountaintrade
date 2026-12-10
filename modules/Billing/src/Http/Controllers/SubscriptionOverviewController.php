@@ -6,6 +6,7 @@ namespace FountainTrade\Billing\Http\Controllers;
 
 use FountainTrade\Billing\Contracts\SubscriptionData;
 use FountainTrade\Billing\Contracts\SubscriptionSummary;
+use FountainTrade\Billing\Subscriptions\SubscriptionChanges;
 use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
@@ -21,18 +22,30 @@ final readonly class SubscriptionOverviewController
         private SubscriptionSummary $summaries,
         private PlanRepository $plans,
         private FeatureFlags $features,
+        private SubscriptionChanges $changes,
     ) {}
 
     public function __invoke(Request $request): Response
     {
         Gate::authorize('billing.subscription.view');
 
-        $subscription = $this->summaries->forTenant((int) $this->tenant->currentTenantId());
+        $tenantId = (int) $this->tenant->currentTenantId();
+        $subscription = $this->summaries->forTenant($tenantId);
+        $changes = $this->changes->overview($tenantId);
+        $manages = Gate::allows('billing.subscription.manage');
         $plan = $subscription instanceof SubscriptionData ? $this->plans->find($subscription->planSlug) : null;
 
         return Inertia::render('billing/Overview', [
             'checkout_return' => $request->query('checkout') === 'return',
-            'can_redeem' => $this->features->active('billing.coupons') && Gate::allows('billing.subscription.manage'),
+            'cancellation' => [
+                'scheduled' => $changes['cancellation_scheduled'],
+                'effective_at' => $changes['cancellation_effective_at'],
+                'can_cancel' => $manages && $changes['can_cancel'],
+                'can_withdraw' => $manages && $changes['can_withdraw'],
+            ],
+            'can_change_plan' => $manages && $changes['can_change'] && $this->features->active('billing.checkout'),
+            'can_portal' => $manages && $changes['can_portal'] && $this->features->active('billing.checkout'),
+            'can_redeem' => $this->features->active('billing.coupons') && $manages,
             'subscription' => $subscription instanceof SubscriptionData ? [
                 'status' => $subscription->status->value,
                 'billing_mode' => $subscription->billingMode->value,

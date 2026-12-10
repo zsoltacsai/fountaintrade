@@ -21,6 +21,7 @@ use FountainTrade\Billing\Payments\ProviderMoney;
 use FountainTrade\Billing\Payments\ProviderRequestFailed;
 use FountainTrade\Billing\Payments\ProviderSubscriptionStatus;
 use FountainTrade\Billing\Payments\StripePaymentProvider;
+use FountainTrade\Billing\Payments\SubscriptionChangeIntent;
 use FountainTrade\Billing\Payments\WebhookSignature;
 use FountainTrade\Billing\Tests\Concerns\InteractsWithBilling;
 use FountainTrade\Billing\Tests\Concerns\InteractsWithPayments;
@@ -470,5 +471,119 @@ final class StripePaymentProviderTest extends TestCase
         $this->call('POST', '/billing/webhooks/stripe', [], [], [], ['HTTP_STRIPE_SIGNATURE' => $this->stripeHeaders($body)[StripePaymentProvider::SIGNATURE_HEADER], 'CONTENT_TYPE' => 'application/json'], $body)->assertOk();
 
         $this->assertSame(WebhookEvent::IGNORED, WebhookEvent::query()->sole()->status);
+    }
+
+    public function test_the_cancel_flag_is_set_at_stripe_with_an_idempotency_key_and_a_bad_reference_never_reaches_the_api(): void
+    {
+        Http::fake(['api.stripe.com/v1/subscriptions/sub_c1' => Http::response(['id' => 'sub_c1'])]);
+
+        $this->stripe()->setCancelAtPeriodEnd('sub_c1', true, 'billing:cancel:7');
+        $this->stripe()->setCancelAtPeriodEnd('sub_c1', false, 'billing:cancel:8');
+
+        $flags = [];
+        $keys = [];
+        Http::assertSent(function (Request $request) use (&$flags, &$keys): bool {
+            $flags[] = $request->data()['cancel_at_period_end'] ?? null;
+            $keys[] = $request->header('Idempotency-Key')[0] ?? null;
+
+            return $request->method() === 'POST' && $request->hasHeader('Authorization', 'Bearer '.self::KEY);
+        });
+        $this->assertSame(['true', 'false'], $flags);
+        $this->assertSame(['billing:cancel:7', 'billing:cancel:8'], $keys);
+
+        try {
+            $this->stripe()->setCancelAtPeriodEnd('../customers/cus_1', true, 'k');
+            $this->fail('A malformed reference must be refused.');
+        } catch (ProviderRequestFailed) {
+            Http::assertSentCount(2);
+        }
+    }
+
+    public function test_a_plan_change_reuses_the_subscription_item_and_prorates_with_the_server_side_price(): void
+    {
+        Http::fake(['api.stripe.com/v1/subscriptions/sub_p1' => Http::response(['id' => 'sub_p1', 'items' => ['data' => [['id' => 'si_77']]]])]);
+
+        $this->stripe()->changeSubscription('sub_p1', new SubscriptionChangeIntent('business', BillingCycle::Yearly, 'HUF', 19900, 'billing:change:1:business:yearly:start'));
+
+        $posted = [];
+        Http::assertSent(function (Request $request) use (&$posted): bool {
+            if ($request->method() === 'POST') {
+                $posted[] = $request;
+            }
+
+            return true;
+        });
+        $this->assertCount(1, $posted);
+        $data = $posted[0]->data();
+        $this->assertSame('si_77', $data['items'][0]['id']);
+        $this->assertSame(1990000, $data['items'][0]['price_data']['unit_amount']);
+        $this->assertSame('huf', $data['items'][0]['price_data']['currency']);
+        $this->assertSame('year', $data['items'][0]['price_data']['recurring']['interval']);
+        $this->assertSame('create_prorations', $data['proration_behavior']);
+        $this->assertSame('error_if_incomplete', $data['payment_behavior']);
+        $this->assertSame('business', $data['metadata']['plan']);
+        $this->assertTrue($posted[0]->hasHeader('Idempotency-Key', 'billing:change:1:business:yearly:start'));
+    }
+
+    public function test_a_plan_change_without_a_subscription_item_or_after_a_declined_payment_fails_safely(): void
+    {
+        Http::fake(['api.stripe.com/v1/subscriptions/sub_none' => Http::response(['id' => 'sub_none', 'items' => ['data' => []]])]);
+        $change = new SubscriptionChangeIntent('business', BillingCycle::Monthly, 'HUF', 7990, 'k');
+
+        try {
+            $this->stripe()->changeSubscription('sub_none', $change);
+            $this->fail('A subscription without an item must raise.');
+        } catch (ProviderRequestFailed) {
+            Http::assertSentCount(1);
+        }
+
+        Http::fake(fn (Request $request) => $request->method() === 'GET'
+            ? Http::response(['id' => 'sub_dec', 'items' => ['data' => [['id' => 'si_1']]]])
+            : Http::response(['error' => ['code' => 'card_declined', 'message' => 'Your card was declined.']], 402));
+
+        try {
+            $this->stripe()->changeSubscription('sub_dec', $change);
+            $this->fail('A declined payment must raise.');
+        } catch (ProviderRequestFailed $exception) {
+            $this->assertSame(402, $exception->status);
+        }
+    }
+
+    public function test_the_portal_session_is_created_for_the_subscription_customer_and_only_https_urls_are_returned(): void
+    {
+        Http::fake([
+            'api.stripe.com/v1/subscriptions/sub_pt' => Http::response(['id' => 'sub_pt', 'customer' => 'cus_9']),
+            'api.stripe.com/v1/billing_portal/sessions' => Http::sequence()
+                ->push(['url' => 'https://billing.stripe.com/p/session/test_1'])
+                ->push(['url' => 'http://insecure.test/p']),
+        ]);
+
+        $this->assertSame('https://billing.stripe.com/p/session/test_1', $this->stripe()->portalUrl('sub_pt', 'https://app.test/app/billing'));
+
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+            && str_ends_with($request->url(), '/v1/billing_portal/sessions')
+            && $request->data() === ['customer' => 'cus_9', 'return_url' => 'https://app.test/app/billing']);
+
+        $this->expectException(ProviderRequestFailed::class);
+        $this->stripe()->portalUrl('sub_pt', 'https://app.test/app/billing');
+    }
+
+    public function test_the_cancel_flag_cycle_and_customer_are_read_back_from_stripe(): void
+    {
+        Http::fake(['api.stripe.com/v1/subscriptions/sub_rb' => Http::response([
+            'id' => 'sub_rb',
+            'status' => 'active',
+            'customer' => 'cus_5',
+            'cancel_at_period_end' => true,
+            'metadata' => ['client_reference' => 'r', 'plan' => 'start'],
+            'items' => ['data' => [['price' => ['unit_amount' => 399000, 'currency' => 'huf', 'recurring' => ['interval' => 'year']], 'current_period_end' => 1900000000]]],
+        ])]);
+
+        $state = $this->stripe()->retrieveSubscription('sub_rb');
+
+        $this->assertNotNull($state);
+        $this->assertTrue($state->cancelAtPeriodEnd);
+        $this->assertSame('yearly', $state->cycle);
+        $this->assertSame('cus_5', $state->customerRef);
     }
 }

@@ -17,5 +17,8 @@ final readonly class ProviderSubscriptionState
         public ?CarbonImmutable $currentPeriodEnd,
         public ?int $amountMinor = null,
         public ?string $currency = null,
+        public bool $cancelAtPeriodEnd = false,
+        public ?string $cycle = null,
+        public ?string $customerRef = null,
     ) {}
 }
