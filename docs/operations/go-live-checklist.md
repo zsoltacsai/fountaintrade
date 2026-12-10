@@ -39,3 +39,12 @@ A VPS-en egy második GitHub Actions futtató fut (`vendolum-docker-1`, nem root
 - [ ] A mentés lefutott a kiadás előtt, a visszaállítás igazolt.
 - [ ] A feature flagek alapból kikapcsolva; a külső rendszerek (NAV, Számlázz.hu, WooCommerce) tesztmódban.
 - [ ] A frissítő ügynök fut (`ft-deploy-agent.service`), a `ft-monitor.timer` és a mentési időzítők engedélyezve.
+
+## 6. Éles-indulási kapu (`ft:preflight`)
+
+A kapu a bérlő első fiókja előtt fut, az első telepítés és a `ft:smoke` után ([`preflight.md`](preflight.md)). Kipipálni csak az szabad, ami lefutott; mellé: dátum, ki, a (titokmentes) kimenet helye.
+
+- [ ] `ft:preflight` lefutott, **nincs `FAIL`**.
+- [ ] `ft:preflight --strict` lefutott; minden megmaradt `WARN` mögött tudatos döntés áll, dokumentálva (dátum, ki), különösen: `legal-reviewed` és `legal-placeholders` ([`owner-decisions.md`](owner-decisions.md) D5), `error-reporting` (D8), `billing-mode` (D9), `host-monitor` és a `host-*` ellenőrzések (D4), `update-signing-key`.
+- [ ] A bérlőnkénti flagek külön átnézve (`ft:flag:list`): az `ft:preflight` csak a platformszintű értéket látja.
+- [ ] Az `ft:preflight` és a [`vps-acceptance.md`](vps-acceptance.md) K2 (`ft-bootstrap check-env`) együtt zöld: az egyik a környezeti fájlt, a másik a futó alkalmazás tényleges konfigurációját nézi.
