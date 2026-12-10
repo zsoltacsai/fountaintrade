@@ -12,7 +12,6 @@ return [
         'yearly' => 'Éves',
         'per_month' => '/ hó',
         'per_year' => '/ év',
-        'addons' => 'Kiegészítők',
         'total' => 'Végösszeg (nettó)',
         'loading' => 'A végösszeg számítása…',
         'unavailable_title' => 'Az árlista még nem érhető el',
