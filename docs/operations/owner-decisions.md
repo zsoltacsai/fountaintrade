@@ -1,8 +1,28 @@
 # Owner-döntések a pilot indulásához
 
-Állapot: 2026-12-09. Ezek a döntések a Tulajdonosé (Zsolté); **ügynök nem hozza meg őket**, és nem hoz létre hozzájuk fiókot, kulcsot vagy URL-t. A lista a [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) hivatkozásainak (D1–D15) forrása. Minden tétel: mit blokkol, a lehetőségek, és egy **ajánlás**. A szolgáltatókra vonatkozó megjegyzések általános ismereten alapulnak, a repóban nem ellenőrizhetők: **a döntés előtt a szolgáltató oldalán ellenőrizendők** (ár, régió, funkciók, feltételek változhatnak).
+Állapot: 2026-12-10 (a döntések rögzítése; a lap 2026-12-09-én készült). Ezek a döntések a Tulajdonosé (Zsolté); **ügynök nem hozza meg őket**, és nem hoz létre hozzájuk fiókot, kulcsot vagy URL-t. A „Döntés” mezők a Tulajdonos 2026-12-09-i szóbeli döntéseit rögzítik, amelyeket a koordináló (orchestrator) szál adott át; a tárba írt kulcsot, fiókot vagy URL-t egyik sem tartalmaz. Ahol a Tulajdonos a részletet a koordináló szálra bízta, a bejegyzés ezt jelzi. A lista a [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) hivatkozásainak (D1–D15) forrása. Minden tétel: mit blokkol, a lehetőségek, és egy **ajánlás**. A szolgáltatókra vonatkozó megjegyzések általános ismereten alapulnak, a repóban nem ellenőrizhetők: **a döntés előtt a szolgáltató oldalán ellenőrizendők** (ár, régió, funkciók, feltételek változhatnak).
 
-A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../pilot-install-checklist.md`](../pilot-install-checklist.md) 10. pontja szerint); ennek a lapnak a „Döntés” oszlopát a Tulajdonos tölti ki.
+A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../pilot-install-checklist.md`](../pilot-install-checklist.md) 10. pontja szerint) és ennek a lapnak a „Döntés” soraiban. **Ami a „Döntés” sorban nem szerepel, az nincs eldöntve**; a nyitott kérdések a lap végén, a „Nyitott pontok” szakaszban vannak.
+
+## A döntések állapota (2026-12-10)
+
+| Döntés | Állapot |
+|---|---|
+| D1 külső S3 | döntve: mentés Hetzner Object Storage, alkalmazás-fájlok Hostman S3 (a kiosztás javaslat: a Tulajdonos javítást kér, ha eltér) |
+| D2 kulcsőrzés | részben: jelszókezelő 2FA-val; a második kulcsőrző és a nyomtatott másolat nyitott |
+| D3 e-mail | döntve: SMTP vagy Resend API, a kulcsot a Tulajdonos adja; a kulcs és a feladó-domain nyitott |
+| D4 szívverés | döntve: a külső szívverés beállítva (nincs kipróbálva) |
+| D5 jogi átnézés | **nyitott** |
+| D6 könyvelő | döntve: a Tulajdonos intézi; a válaszok nyitottak |
+| D7 támogatás | döntve: e-mail, később ticket-rendszer; cím és válaszidő nyitott |
+| D8 hibafigyelés | döntve: alapból KI (a koordináló szál döntése a Tulajdonos megbízásából) |
+| D9 fizetés | döntve: Stripe; a kulcsok nyitottak |
+| D10 pilot bérlő | döntve: barátok, az adat megmarad (éles tesztidőszak) |
+| D11 VPS | döntve: Hostman az éles; Contabo és Hostinger nincs használatban; a telephely nyitott |
+| D12 domain | döntve: `vendolum.com`, Cloudflare, DNS only; a hozzáférés nyitott |
+| D13 kiadás | döntve: `2.0.0-alpha.1`, címke csak a Tulajdonos jelére |
+| D14 GitHub-hozzáférés | döntve: csak olvasási deploy kulcs + lejáró GHCR-token (a koordináló szál döntése) |
+| D15 hatókör | döntve: minden modul éles módban, a számlázást és a készletezést is beleértve (eltér az ajánlástól) |
 
 ## Mi blokkol mit
 
@@ -35,7 +55,8 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | A VPS szolgáltatójának saját tára | az alkalmazás-fájloknál elfogadható; a **mentésnél nem** (azonos szolgáltató, nem független) |
 
 - **Ajánlás:** az alkalmazás-fájloknak és a mentésnek két különböző szolgáltatót választani. Mentés: Backblaze B2 EU-régióban, objektumzárral (ha a próbán működik); alkalmazás-fájlok: Hetzner Object Storage vagy Cloudflare R2. Mindkettőhöz külön, csak a saját vödörre szóló kulcspár. A kiválasztás után a mentés teljes próbája (B1–B11 a [`vps-acceptance.md`](vps-acceptance.md)-ben) lefuttatandó.
-- **Döntés:** _(Tulajdonos tölti ki)_
+- **Döntés (2026-12-09, a Tulajdonos szóban, a koordináló szálnak):** a Tulajdonos „a Hetzner és a Hostman" szolgáltatót nevezte meg. A kiosztás a koordináló szál javaslata, **a Tulajdonos javítást kér, ha eltér**: a **mentés külső helye a Hetzner Object Storage**, az **alkalmazás fájljai (`s3` lemez, `AWS_*`) a Hostman S3-on**; a két szolgáltató és fiók különbözik, ezért a „más szolgáltató" feltétel teljesül. A mentési oldal részletei (konfigurációs változók, kipróbálásig ellenőrizendő pontok): [`backup-owner-decisions.md`](backup-owner-decisions.md) D1. A korábbi ajánlás (Backblaze B2 a mentésre) ezzel okafogyott.
+- **Nincs kipróbálva:** valódi Hetzner vagy Hostman S3-on semmi (objektumzár, verziózás, path-style végpont, B1–B11). A kulcsokat a Tulajdonos adja át (lásd „Nyitott pontok").
 
 ## D2. `APP_KEY` és a mentési kulcsok őrzése
 
@@ -50,7 +71,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | C) Hardveres kulcs (pl. biztonsági kulcs) a jelszókezelő védelmére + A) | erősebb védelem | több lépés, beszerzés |
 
 - **Ajánlás:** A) – a mentés offline helyreállító kulcsa **ne** ugyanabban a tárban legyen, mint az `APP_KEY` (különben egy fiók kompromittálása a mentést és a kulcsot is viszi). Jelölj ki egy második kulcsőrzőt vészhelyzetre. A kulcs-történet naprakészen tartása kulcsrotációkor kötelező. A titok-leltár (melyik titok hol, ki fér hozzá) a PR4-ben készül el.
-- **Döntés:** _(Tulajdonos tölti ki)_
+- **Döntés (2026-12-09):** jelszókezelő, **2FA-val**. A Tulajdonos szerint a felhasználó létrehozásakor a rendszer QR-kódot (TOTP) jelenít meg, ezzel kapcsolható a 2FA. Az ajánlás többi része (kinyomtatott vagy hordozható másolat másik helyen, **második kulcsőrző**, a mentés offline kulcsa ne ugyanabban a tárban legyen, mint az `APP_KEY`) **nincs eldöntve**, nyitott pont.
 
 ## D3. SMTP-szolgáltató és küldő cím
 
@@ -64,7 +85,8 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | Saját levelezőszerver | karbantartási teher, kézbesíthetőségi kockázat; **nem ajánlott** |
 
 - **Ajánlás:** tranzakciós szolgáltató EU-s adattárolással; küldő cím `noreply@vendolum.com` (a `MAIL_FROM_ADDRESS`), a `contact@zsoltacsai.com` marad a kapcsolattartó. A szolgáltató **adatfeldolgozó**: neve a `config/legal.php` `email.provider` értékébe és a DPA al-adatfeldolgozói listájába kerül (D5). A DNS-rekordok (SPF, DKIM, DMARC), a próbalevél és a meghívó végpontok közti próbája a PR4 e-mail útmutatójában lesz.
-- **Döntés:** _(Tulajdonos tölti ki)_
+- **Döntés (2026-12-09):** SMTP vagy a **Resend** API; a kulcsot a Tulajdonos adja át a telepítéskor, és **soha nem kerül a tárba**, a naplóba, a jelentésbe vagy a chatbe (`app.env`, `0600`). A küldő cím és a feladó-domain nincs rögzítve (ajánlás: `noreply@vendolum.com`, SPF, DKIM, DMARC a D12 szerinti DNS-ben).
+- **Megjegyzés a kódhoz (ellenőrizve a tárban):** a `config/mail.php` ismeri a `resend` szállítót, de a `resend/resend-php` csomag **nincs** a `composer.json`-ban (a `composer.lock` csak javaslatként említi). A Resend API-s használata ezért függőség-felvételt igényel (Architekt, külön PR); amíg ez nincs meg, a Resend SMTP-végpontján át is használható (`MAIL_MAILER=smtp`). Egyik út sincs kipróbálva.
 
 ## D4. Szívverés (dead man's switch) és riasztási csatorna
 
@@ -72,7 +94,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 - **Lehetőségek (szívverés):** hosted szívverés-szolgáltatás (pl. Healthchecks.io, Better Stack, Cronitor); saját üzemeltetésű figyelő (pl. Uptime Kuma) **csak a VPS-től független gépen** (ugyanazon a gépen értelmetlen).
 - **Lehetőségek (riasztás):** webhook Slack- vagy Mattermost-kompatibilis csatornába (az `ft-alert-webhook` ilyet küld), e-mail, telefonos push; több csatorna együtt.
 - **Ajánlás:** hosted szívverés-szolgáltatás a VPS-től független infrastruktúrán, a riasztás egy telefonra push-t küldő webhook-csatornába, e-mail tartalékkal. A ping-cím és a webhook-cím **titok** (`0600` fájl, nem kerül a tárba, a naplóba, a jelentésbe). A próbák: M2, M8 a [`vps-acceptance.md`](vps-acceptance.md)-ben.
-- **Döntés:** _(Tulajdonos tölti ki)_
+- **Döntés (2026-12-09):** a külső szívverés **be van állítva** (a Tulajdonos közlése). A szolgáltató neve és a riasztási csatorna nincs megadva, a ping-cím titok marad. A beállítás működését az M2 és M8 átvételi próba igazolja ([`vps-acceptance.md`](vps-acceptance.md)); **ügynök nem ellenőrizte, nincs kipróbálva**.
 
 ## D5. Jogi átnézés
 
@@ -86,69 +108,96 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | C) Szakaszolt: előbb az ÁSZF, a tájékoztató és a DPA, a sablonok később | az első külső ügyfél a három szöveggel indulhat |
 
 - **Ajánlás:** B a belső pilotra, C az első külső ügyfél előtt. Teendők a Tulajdonosnál ettől függetlenül: a `config/legal.php` helyőrzői (`provider.legal_name`, `.address`, `.tax_number`, `.registration`, `.phone`, `email.provider`, `payment.provider`, `invoicing.provider`) kitöltése, és a `hosting.provider` ellenőrzése (jelenleg `Contabo GmbH`, miközben a dokumentáció a pilot VPS-t a Hostingertől írja, lásd D11). **A `reviewed` kapcsoló fájlérték, nem környezeti változó**: átbillentése kiadás, és az elfogadási verziók léptetésével jár ([`../legal-review-questions.md`](../legal-review-questions.md) C. pont). A `ft:preflight` (PR2) a helyőrzőket és a kapcsolót jelzi.
-- **Döntés:** _(Tulajdonos tölti ki)_
+- **Döntés:** **nincs meghozva**, a Tulajdonos a pontot nyitva hagyta (lásd „Nyitott pontok"). A kapcsolódó kényszer a D10 szerint: a pilot bérlők külső felek, ezért az **első meghívó előtt** kell a jogi átvilágítás és a `legal.reviewed` átbillentése (lásd „Kockázatok").
 
 ## D6. Könyvelői válaszok
 
 - **Kérdés:** a könyvelő (a terv 25. F pontja: kijelölendő) válaszai három helyen várnak: (1) az éles eNyugta előtt a [`../modules/ReceiptData/production-checklist.md`](../modules/ReceiptData/production-checklist.md) „Nyitott könyvelői / NAV kérdések” (kerekítés, módosító bizonylat, napi összesítés, határidő; a 8/2025. (III. 31.) NGM rendelet hatályos szabálya); (2) a számviteli megőrzés ([`../legal-review-questions.md`](../legal-review-questions.md) 6–8. kérdés); (3) az Import: az Axel `Csoport` → kategória és az `AJT`/`KAH` megfeleltetés, valamint a nyitó számlák és ügyfélegyenlegek modellje (nincs célmodell, [`../modules/Import/details.md`](../modules/Import/details.md)).
 - **Lehetőségek:** a könyvelő kijelölése és egy összevont kérdéslista kiküldése a pilot indulása előtt; vagy a pilot sandboxban, NAV-beküldés nélkül indul, a válaszok az éles NAV előtt jönnek.
 - **Ajánlás:** a pilot **sandboxban** indul (ez a terv 26. pontja szerint is kötelező), a könyvelő kijelölése és a három kérdéslista kiküldése a pilot első hetében; az éles NAV-beküldés és a nyitó egyenlegek modellje a válaszokig nem készül.
-- **Döntés:** _(Tulajdonos tölti ki)_
+- **Döntés (2026-12-09):** a könyvelővel a kapcsolatot **a Tulajdonos intézi**. A válaszok még nincsenek meg (módosító okirat napja, ÁFA-kerekítés, kerekítési különbözet, AJT/KAH jelölés: lásd „Nyitott pontok"), ezért az éles NAV-beküldés ezek előtt kockázat.
 
 ## D7. Támogatási csatorna és vállalt válaszidő
 
 - **Kérdés:** hová írhat a pilot bérlő hibával vagy kéréssel, ki válaszol, és mit vállalunk.
 - **Lehetőségek:** (A) közös postafiók (pl. `support@vendolum.com`; a domain levelezése kell); (B) privát GitHub-hibajegy a belső követéshez, a bérlő e-mailben ír; (C) telefon vagy üzenetküldő (nem követhető, nem ajánlott egyedüli csatornának).
 - **Ajánlás:** A + B: a bérlő a postafiókba ír, a Tulajdonos a kategóriával és a hibahivatkozással privát hibajegyet nyit. A terv négy kategóriájához (adatvesztés, számlázási hiba, eladási hiba, kozmetikai) súlyosság és válaszidő-keret kell; javaslat: az első három „azonnal, a pilot idején munkaidőben a lehető leghamarabb”, a kozmetikai „a következő kiadási ciklusban”. A pontos vállalás a Tulajdonosé; a PR5 ezt dokumentálja és a hibaoldalon a címet (konfigurációból) megjeleníti.
-- **Döntés:** _(Tulajdonos tölti ki)_
+- **Döntés (2026-12-09):** a támogatás **e-mailen** történik, később ticket-rendszer-integrációval. A postafiók címe és a vállalt válaszidő nincs rögzítve (ajánlás: `support@vendolum.com`; a domain levelezése a D3/D12 függvénye); a ticket-rendszer kiválasztása későbbi döntés.
 
 ## D8. Hibafigyelés a pilot alatt
 
 - **Kérdés:** kapcsoljuk-e be az opcionális hibafigyelést ([`error-reporting.md`](error-reporting.md)), és hol fusson a fogadó.
 - **Lehetőségek:** (A) nincs; napló és hibahivatkozás; (B) saját üzemeltetésű GlitchTip a VPS-től független gépen; (C) Sentry-protokollú SaaS EU-régióban (új adatfeldolgozó: D5, D1 szempontok).
 - **Ajánlás:** a pilot első szakaszában A (egy bérlőnél a napló és a hibahivatkozás elég), az első külső ügyfél előtt B vagy C. A kimenő adat PII-szűrt, de a szűrés **mintaalapú, nem garancia**; a bekapcsolás előtt `ERROR_REPORTING_SAMPLE_RATE` és a jogi lista egyeztetendő.
-- **Döntés:** _(Tulajdonos tölti ki)_
+- **Döntés (2026-12-09):** a Tulajdonos az orchestratorra bízta; a döntés: **A, a hibafigyelés alapból KI** (`ERROR_REPORTING_DSN` üres), a pilot alatt napló és hibahivatkozás. Az első külső ügyfél előtt újra kell nézni (B vagy C).
 
 ## D9. Fizetési szolgáltató és a `BILLING_MODE`
 
 - **Kérdés:** melyik szolgáltató és melyik függőség. A terv 5. pontja a Stripe-ot és a PayPalt „döntve”-ként írja, a Billing B7 átadási bejegyzése viszont Stripe, SimplePay és Barion közötti, a Tulajdonos által még nem hozott döntésről szól: az ellentmondást a Tulajdonos oldja fel. A szolgáltató-függő B7–B11 szeletek erre várnak.
 - **Ajánlás:** a pilot bérlők a terv 16. pontja szerint **Barát kóddal vagy comped csomaggal, fizetés nélkül** indulnak, ezért a döntés **nem blokkolja a pilotot**. A pilot alatt: `BILLING_MODE=test`, a `billing.checkout` flag KI; a `ft:preflight` (PR2) jelzi, ha a mód, a szolgáltató és a kulcsok nem egyeznek.
-- **Döntés:** _(Tulajdonos tölti ki)_
+- **Döntés (2026-12-09):** a fizetési szolgáltató a **Stripe**. A Stripe-kulcsokat a Tulajdonos **még nem adta meg**. Ez feloldja a terv 5. pontja és a Billing B7 bejegyzése közti ellentmondást a szolgáltató tekintetében (a Stripe-ra szól); a PayPalról, a SimplePay-ről és a Barionról a döntés nem szólt. Éles fizetés a kulcsokig nem lehetséges: addig `BILLING_MODE=test`, a `billing.checkout` flag KI.
 
 ## D10. A pilot bérlő, az átállás és a mintafájlok
 
 - **Kérdés:** ki a pilot bérlő, mikor megy át az 1.x-es boltja, és ki adja a mintafájlokat. A terv 26. pontja: egyetlen belső bérlő; az 1.x-en marad a bolt, amíg a 2.0 nem éri el a paritást; a két rendszer nem fut ugyanazon az adaton.
 - **Teendők a Tulajdonosnál:** a bérlő és a felelős kijelölése; az átállás időpontja és a visszalépési feltétel (mikor marad vissza az 1.x-en); az 1.x-ből **anonimizált** exportfájlok (JutaSoft „Raktárkészlet lista”, Axel Pro termék export), amelyekre az Import profiljai épülnek; az Axel `Csoport` → kategória leképezés; döntés a nyitó egyenlegekről (nincs célmodell, ezért a pilot ügyfélnek előre jelezni kell, hogy ezek nem kerülnek át).
 - **Ajánlás:** a pilot bérlő legyen az, akinek a készlet- és vevőadata a támogatott importtal átvihető; az átállás hétvégi vagy csendes napra essen, az 1.x-es rendszer leállítása előtt teljes Import-szárazfutással.
-- **Döntés:** _(Tulajdonos tölti ki)_
+- **Döntés (2026-12-09):** a pilot bérlők **a Tulajdonos barátai**, és az adataik a pilot után **is megmaradnak**: a pilot gyakorlatilag **éles tesztidőszak**, nem eldobható adatokkal. Következmények: a bérlői adat éles adatként kezelendő (mentés, adatvédelem, nincs „pilot utáni törlés"), a bérlők külső felek (lásd „Kockázatok"), az 1.x-ről az átállásnál az Import-szárazfutás és a visszalépési feltétel a valódi adatra vonatkozik. A bérlők neve, a mintafájlok és az átállás időpontja nincs rögzítve.
 
 ## D11. VPS, a második CI-futtató és a hosting-szolgáltató neve
 
 - **Kérdés:** a pilot VPS szolgáltatója és mérete végleges-e (a dokumentáció nem egységes: a terv, a pilot-ellenőrzőlista és a `config/legal.php` Contabót, a [`README.md`](README.md) és a [`../load-test.md`](../load-test.md) a Hostingert írja); mikor kerül sor a VPS-en futó második CI-futtató (`vendolum-docker-1`) eltávolítására.
 - **Ajánlás:** a végleges szolgáltató nevét a jogi szövegek (`hosting.provider`, `hosting.location`) és a [`README.md`](README.md) is egységesen kövesse. A CI-futtató eltávolítása a [`go-live-checklist.md`](go-live-checklist.md) 2. pontja szerint **kötelező az élesítés előtt, de kiadás-napi lépés a Tulajdonos jelzésére**; ez a munka nem érint futtatót, nem töröl Docker-adatot.
-- **Döntés:** _(Tulajdonos tölti ki)_
+- **Döntés (2026-12-09):** a **Contabo és a Hostinger nincs használatban**; az éles VPS-szolgáltató a **Hostman**. A VPS-en futó második CI-futtatót (`vendolum-docker-1`) **csak az élesítés napján** távolítjuk el, a [`go-live-checklist.md`](go-live-checklist.md) 2. pontja szerint, a Tulajdonos jelzésére. A Hostman telephelye nincs megadva (lásd „Nyitott pontok"). **Még a régi értéket mutatják:** a `config/legal.php` `hosting.provider` (`Contabo GmbH`), a terv, a `pilot-install-checklist.md`, a `legal-todo.md` és a `legal-review-questions.md`; ezek javítása külön, a telephely ismeretében készülő lépés (a `config/legal.php` kód, nem ennek a PR-nak a hatóköre).
 
 ## D12. Domain, DNS és gazdanév
 
 - **Kérdés:** a `vendolum.com` regisztrálva és kezelhető-e, ki a DNS-szolgáltató, és milyen gazdanéven fut a pilot (a [`go-live-checklist.md`](go-live-checklist.md) a `vendolum.com`-ot írja).
 - **Ajánlás:** a DNS-szolgáltatónál A-rekord a VPS-re (DNS only, nincs proxy), CAA `letsencrypt.org`, SPF, DKIM, DMARC (D3 szerint), nincs AAAA ([`go-live-checklist.md`](go-live-checklist.md) 1. pont, [`tls.md`](tls.md)).
-- **Döntés:** _(Tulajdonos tölti ki)_
+- **Döntés (2026-12-09):** a domain a **`vendolum.com`**, a DNS a **Cloudflare**-nél: **DNS only, A-rekord a VPS-re, proxy nélkül** (nincs AAAA; a CAA, SPF, DKIM, DMARC a [`go-live-checklist.md`](go-live-checklist.md) és a [`tls.md`](tls.md) szerint). A pilot pontos gazdaneve nincs megadva; a domain- és DNS-hozzáférés még nincs átadva (lásd „Nyitott pontok"). Valódi DNS-sel és CA-val **nincs kipróbálva**.
 
 ## D13. Kiadás ütemezése és verzió
 
 - **Kérdés:** mikor és milyen címkével készül az első kiadás. A dokumentáció ellentmondó: a terv és a [`../pilot-install-checklist.md`](../pilot-install-checklist.md) R1 pontja a belső pilotnak `2.0.0-alpha.N` címkét ír, ugyanott a 1. pont záró sora az első kiadást `v2.0.0`-nak nevezi.
 - **Ajánlás:** a belső pilot `2.0.0-alpha.1`-gyel indul (a terv 25. G pontja); a `v2.0.0` a 3–8. szakasz után. **Kiadás, címke és élesítés csak a Tulajdonos jelzésére készül.**
-- **Döntés:** _(Tulajdonos tölti ki)_
+- **Döntés (2026-12-09):** a belső pilot **`2.0.0-alpha.1`**. **Kiadás, címke (tag) és élesítés csak a Tulajdonos jelére készül**; a részletek (a címke időzítése, a `v2.0.0` jelentése) a Tulajdonos megbízásából az orchestratorra vannak bízva. Az első éles kiadás időzítése nyitott pont.
 
 ## D14. GitHub-hozzáférés a VPS-hez
 
 - **Kérdés:** a tár privát; a gazdagépnek olvasási jog kell a projektfájlokhoz és a GHCR-hez ([`install.md`](install.md) 1. pont).
 - **Lehetőségek:** csak olvasási jogú deploy kulcs a tárhoz + külön csak olvasási (`read:packages`) token a GHCR-hez; vagy egyetlen finomhangolt token.
 - **Ajánlás:** csak olvasási deploy kulcs és külön, lejárati idővel ellátott GHCR-token, a lejárat naptári emlékeztetővel; a tokenek nem kerülnek a tárba, a naplóba vagy a jelentésbe.
-- **Döntés:** _(Tulajdonos tölti ki)_
+- **Döntés (2026-12-09):** a Tulajdonos az orchestratorra bízta; a döntés az ajánlás: **csak olvasási jogú deploy kulcs** a tárhoz és **külön, lejárattal ellátott, csak olvasási GHCR-token** (a lejárat naptári emlékeztetővel). A kulcsot és a tokent ügynök nem hozza létre; a Tulajdonos hozza létre és adja át a telepítéskor, a tárba, a naplóba és a jelentésbe nem kerülnek.
 
 ## D15. A pilot hatóköre: modulok és flagek
 
 - **Kérdés:** a pilot bérlő mely modulokat használja, és mely flagek kapcsolódnak be platformszinten. A flag alapból KI, a bekapcsolás külön tulajdonosi lépés ([`../pilot-install-checklist.md`](../pilot-install-checklist.md) 4. pont); a `core.invitations` platformszintű bekapcsolása az éles, valódi SMTP-s végigkattintás után.
 - **Ajánlás (javaslat, nem döntés):** Core (meghívók, tagok, beállítások), Catalog, Inventory, Import, POS; a számlázás és az eNyugta kizárólag sandboxban/tesztmódban; a Billing a Barát kóddal vagy comped csomaggal, fizetés nélkül; az éles NAV-beküldés, a Billingo és a `billing.checkout` KI.
-- **Döntés:** _(Tulajdonos tölti ki)_
+- **Döntés (2026-12-09):** a pilot **hatóköre minden modul, éles módban, a számlázást és a készletezést is beleértve**. Ez **eltér az ajánlástól** (számlázás és eNyugta sandboxban, éles NAV-beküldés KI). A döntés nem írja felül az `AGENTS.md` production-first szabályát: a flagek továbbra is alapból KI vannak, a bekapcsolás külön tulajdonosi lépés ([`../pilot-install-checklist.md`](../pilot-install-checklist.md) 4. pont), és a külső rendszerek (NAV, Számlázz.hu, Billingo) csak a tesztek igazolása után mennek élesbe. Az éles NAV-beküldésnek a D6 válaszai a feltételei (lásd „Kockázatok").
+
+## Nyitott pontok (a Tulajdonosnál)
+
+A kérdéseket az ügynök nem találja ki; a válasz a Tulajdonosé.
+
+| Pont | Mi kell | Mit blokkol |
+|---|---|---|
+| D5 jogi átvilágítás | döntés a terjedelemről és az időpontról (A/B/C), a `config/legal.php` helyőrzőinek kitöltése | az első külső bérlő meghívását (a D10 szerint a pilot bérlők külső felek) |
+| Hostman telephely | a VPS és a Hostman S3 **telephelye (ország, régió)**: kérdés a Tulajdonosnak, nem kitalálható | a `config/legal.php` `hosting.location`, az adatfeldolgozók listája (D5), az EU-régió feltétel igazolása (D1) |
+| Második kulcsőrző | ki a vészhelyzeti második kulcsőrző, és hol van a nyomtatott vagy hordozható másolat (D2) | az `APP_KEY` és a mentési kulcsok védelmét, az első telepítést |
+| S3 kulcsok | a Hostman S3 (alkalmazás) és a Hetzner Object Storage (mentés) hozzáférési kulcsai, külön kulcspár, csak a saját vödörre | az első telepítést és a mentés próbáját |
+| Domain/DNS hozzáférés | a `vendolum.com` és a Cloudflare DNS kezelésének átadása vagy a rekordok beállítása a Tulajdonos által; a pilot gazdaneve | a TLS-t, az e-mail hitelesítést (SPF, DKIM, DMARC), az első telepítést |
+| Resend kulcs és feladó-domain | a Resend API-kulcs (a Tulajdonos adja telepítéskor, nem kerül a tárba), a feladó-domain ellenőrzése | a regisztrációt, a belépést, a meghívót, a jelszó-visszaállítást |
+| Könyvelői válaszok | (1) a módosító okirat napja, (2) az ÁFA-kerekítés, (3) a kerekítési különbözet ([`../modules/ReceiptData/production-checklist.md`](../modules/ReceiptData/production-checklist.md)) | az éles NAV-beküldést |
+| AJT/KAH jelölés | az Axel `AJT`/`KAH` megfeleltetése (D6, D10) | az Import profilját |
+| `main` védelem: `strict: true` | a „branch up to date" követelmény (`strict: true`) lazítása, vagy merge queue bevezetése | a PR-ok beolvadásának menetét (jelenleg minden beolvadás előtt frissíteni kell az ágat) |
+| Az első éles kiadás időzítése | mikor készül az `rc`, illetve a `v2.0.0`: **csak a Tulajdonos jelére**; a go-live ellenőrzőlista a `main`-ben van, benne a VPS-es CI-futtató `vendolum-docker-1` eltávolításával (kiadás-napi lépés) | az élesítést |
+| D7 támogatási cím és válaszidő | a postafiók címe és a vállalt válaszidő | a pilot visszajelzési csatornáját |
+| D9 Stripe-kulcsok | a Stripe API-kulcsok (teszt és éles) | az éles fizetést |
+
+## Kockázatok
+
+- **Éles NAV-beküldés a könyvelői válaszok előtt.** A D15 szerint a számlázás is éles módú lehet, de a módosító okirat napja, az ÁFA-kerekítés és a kerekítési különbözet (D6) kérdései nincsenek megválaszolva. Amíg ezek nincsenek meg, az éles NAV-beküldés téves bizonylatokat és adóhatósági következményeket kockáztat; a beküldés bekapcsolása külön tulajdonosi lépés, és a flag alapból KI marad.
+- **A pilot bérlők külső felek.** A D10 szerint barátok, de jogilag külső személyek, akiknek az adata a pilot után is megmarad. Az **első meghívó előtt** kell a jogi átvilágítás (D5) és a `legal.reviewed` átbillentése (ez fájlérték, kiadással jár, és az elfogadási verziók léptetésével): addig a nyilvános szövegek „tervezet" sávval jelennek meg. A belső pilot tudomásul vétellel indulhat (D5 B lehetőség), de ez a Tulajdonos külön döntése.
+- **Éles Stripe a Tulajdonos kulcsai nélkül nem lehetséges.** A D9 szerint a szolgáltató a Stripe, de a kulcsokat a Tulajdonos még nem adta meg: addig `BILLING_MODE=test`, a `billing.checkout` KI.
+- **Az adat a pilot után is megmarad (D10).** Ezért a mentés és a visszaállítási próba (B1–B11) az első bérlő adata előtt kötelező; a Hetzner és a Hostman S3-on ez **nincs kipróbálva**.
+- **A jogi szövegek hosting-adata elavult.** A `config/legal.php` `hosting.provider` még `Contabo GmbH` (D11), és a telephely ismeretlen: a nyilvános szöveg és az adatfeldolgozók listája addig pontatlan.
