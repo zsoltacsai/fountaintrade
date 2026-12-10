@@ -25,6 +25,8 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | D15 hatókör | döntve: minden modul éles módban, a számlázást és a készletezést is beleértve (eltér az ajánlástól); a D16 szűkíti: a pilot számlakiállítás nélkül indul |
 | D16 pilot számlakiállítás nélkül | döntve (2026-12-10): a számlák a szolgáltató saját felületén készülnek, Stripe `BILLING_MODE=test`, Barát kód; a Billingo-élesítés a pilot első hetei elé kerül |
 | D17 valódi visszaállítási próba (K-5) | döntve (2026-12-10): a pilot után, vállalt kockázat; az első pilot-hetek végéig kötelező |
+| D18 részben teljesült rendelés lezárása | **nyitott** (javaslat: B) |
+| D19 szállítólevélszám egyedisége | **nyitott** (javaslat: B) |
 
 ## Mi blokkol mit
 
@@ -35,6 +37,8 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | D3 SMTP | a **regisztrációt és belépést** (az `/app` `verified` mögött van, az e-mail-megerősítés levelet küld), a meghívót, a jelszó-visszaállítást | az első bérlő fiókja előtt |
 | D11 VPS, D12 domain, D13 kiadás, D14 GitHub-hozzáférés | az első telepítést és a TLS-t | az első telepítés előtt |
 | D15 pilot hatóköre | a flagek bekapcsolását, az onboardingot | az első bérlő előtt |
+| D18 részben teljesült rendelés lezárása | a `purchasing.orders` flag platformszintű bekapcsolását (a hiányzó rész kezelése addig kézi kerülőút); a pilot munkafolyamatát nem | a `purchasing.orders` bekapcsolása előtt |
+| D19 szállítólevélszám egyedisége | nem blokkol: a szállítólevélszám most szabad szöveg, nincs egyediségi szabály; a szabály bevezetése a beszállítói számla egyeztetése (PR4) előtt kell | a beszállítói számla egyeztetése előtt |
 | D4 szívverés, D8 hibafigyelés | nem blokkol, de nélküle a pilot alatt kézi, napi ellenőrzés kell | a pilot első hete |
 | D5 jogi átnézés | az **első külső** bérlőt (belső pilotnál tervezetként, tudomásul vétellel mehet) | az első külső ügyfél előtt |
 | D6 könyvelő | az éles NAV-beküldést és a nyitó adatok modelljét; a sandbox-pilotot nem | az éles NAV előtt |
@@ -189,6 +193,34 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 - **Döntés (2026-12-10, a Tulajdonos a koordináló szálon át):** a K-5 **csak a pilot után** készül. **Vállalt kockázat:** a pilot adatai mentve vannak (Hetzner Object Storage), de a valódi restore-próba még nem futott; **az első pilot-hetek végéig kötelező**. A [`go-live-checklist.md`](go-live-checklist.md) 7. pontja ezt nem feltételként, hanem „pilot után, vállalt kockázat” tételként tartalmazza; a kockázat a „Kockázatok” szakaszban is szerepel.
 - **Ami ettől még teljesül:** a mentés fut (időzítők, külső tár), az `ft-backup-report` ítélete figyelhető. **Nincs kipróbálva** éles gépen és valódi külső tárolón; a D1 próbái (B1–B11) ugyanígy a pilot utánra tolódnak.
 
+## D18. Részben teljesült beszerzési rendelés: a hiányzó rész lezárása
+
+- **Kérdés:** mi legyen a `partially_received` rendeléssel, ha a beszállító a hátralévő mennyiséget már nem szállítja. Most a rendelés csak `received` felé léphet (a teljes mennyiség beérkezése után), a lemondás tiltott (`invalid_order_transition`); a rendelés így örökre nyitva maradhat. **Ügynök ezt nem döntötte el, a viselkedés a döntésig változatlan.**
+- **Hatás:** a készletre nincs (a már átvett rész a bevételezési bizonylatokon és a készletben marad); a beszállítói számla egyeztetésére (PR4) igen: a számla az átvett mennyiségre szól, a lezárás módja dönti el, mihez képest van „hiány”.
+
+| Lehetőség | Hatás |
+|---|---|
+| A) Nincs lezárás: a rendelés `partially_received` marad, amíg a hiány meg nem érkezik (a mai viselkedés) | egyszerű, de a lista „nyitott” rendelésekkel telik, a hiányt kézzel kell követni |
+| B) Külön művelet: „lezárás hiánnyal” (a `partially_received` → új végállapot, kötelező indokkal, auditálva; a tételek `received_quantity` értéke marad, a hiány a rendelés és a tétel különbsége) | a rendelés lezárul, és látszik, hogy részben teljesült; új állapotot és eseményt igényel (additív) |
+| C) A `partially_received` rendelés lemondható (`cancelled`); a már átvett rész a bizonylatokon marad | kevés kód, de a „lemondott” állapot elfedi, hogy volt átvétel; a riportokban és az egyeztetésben félrevezető lehet |
+
+- **Ajánlás (javaslat, nem döntés):** B. A lemondás és a hiányos teljesítés lezárása különbözik, a riport és a számla-egyeztetés mindkettőt külön kezelné.
+- **Döntés:** _(Tulajdonos tölti ki)_
+
+## D19. A szállítólevélszám egyedisége
+
+- **Kérdés:** kell-e egyediségi szabály a bevételezés `delivery_note_number` mezőjére (ugyanaz a szám kétszer ne szerepeljen). Most a mező szabad szöveg (legfeljebb 64 karakter), **nincs egyediségi szabály**; a kettős rögzítést az idempotencia-kulcs védi, a szállítólevélszám szerinti ellenőrzést **nem**. **Ügynök ezt nem döntötte el, szabályt nem vezettem be.**
+- **Hatás:** ugyanazt a szállítólevelet két külön kulccsal kétszer is be lehet vételezni (dupla készlet); a beszállítói számla egyeztetése (PR4) a szállítólevélszámra támaszkodhat.
+
+| Lehetőség | Hatás |
+|---|---|
+| A) Nincs szabály (a mai viselkedés) | egyszerű; a duplikátumot csak a kezelő veszi észre |
+| B) Szállítónként egyedi (`supplier_id` + normalizált szám, bérlőn belül): ismétlődésnél 422 vagy figyelmeztetés | a leggyakoribb valós hiba (dupla bevételezés) kiszűrhető; a számok szállítónként ismétlődhetnek, a szám nélküli átvétel (nincs `supplier_id` vagy szám) kivétel; az adatbázis-szintű egyediség az anonimizálás utáni `null`-ok miatt részleges indexet igényel |
+| C) Bérlőn belül globálisan egyedi | egyszerűbb, de két szállító azonos számot adhat, ami hamis elutasítás |
+
+- **Ajánlás (javaslat, nem döntés):** B, kezdetben figyelmeztetéssel (a kezelő megerősítheti), az egyeztetés (PR4) előtt.
+- **Döntés:** _(Tulajdonos tölti ki)_
+
 ## Nyitott pontok (a Tulajdonosnál)
 
 A kérdéseket az ügynök nem találja ki; a válasz a Tulajdonosé.
@@ -210,6 +242,8 @@ A kérdéseket az ügynök nem találja ki; a válasz a Tulajdonosé.
 | Az első éles kiadás időzítése | mikor készül az `rc`, illetve a `v2.0.0`: **csak a Tulajdonos jelére**; a go-live ellenőrzőlista a `main`-ben van, benne a VPS-es CI-futtató `vendolum-docker-1` eltávolításával (kiadás-napi lépés) | az élesítést |
 | D7 támogatási cím és válaszidő | a postafiók címe és a vállalt válaszidő | a pilot visszajelzési csatornáját |
 | D9 Stripe-kulcsok | a Stripe API-kulcsok (teszt és éles) | az éles fizetést |
+| D18 részben teljesült rendelés lezárása | döntés az A/B/C lehetőségről (ajánlás: B) | a `purchasing.orders` flag platformszintű bekapcsolását |
+| D19 szállítólevélszám egyedisége | döntés az A/B/C lehetőségről (ajánlás: B, figyelmeztetéssel) | a beszállítói számla egyeztetését (PR4) |
 
 ## Kockázatok
 

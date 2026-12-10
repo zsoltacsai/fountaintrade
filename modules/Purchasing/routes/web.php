@@ -44,4 +44,7 @@ Route::middleware(['web', 'feature:purchasing.orders', 'auth', 'verified', 'tena
         Route::post('{order}/cancel', [OrderController::class, 'cancel'])
             ->whereNumber('order')
             ->name('cancel');
+        Route::post('{order}/receipts', [OrderController::class, 'receive'])
+            ->whereNumber('order')
+            ->name('receive');
     });

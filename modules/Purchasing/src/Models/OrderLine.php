@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $product_id
  * @property string $description
  * @property string $quantity
+ * @property string $received_quantity
  * @property int $unit_cost_net
  * @property int $vat_rate_basis_points
  * @property int $net_total
@@ -26,6 +27,7 @@ use Illuminate\Database\Eloquent\Model;
     'product_id',
     'description',
     'quantity',
+    'received_quantity',
     'unit_cost_net',
     'vat_rate_basis_points',
     'net_total',

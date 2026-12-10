@@ -19,14 +19,15 @@ final readonly class PurchaseReceived
         public int $grossTotal,
         public ?int $actorId,
         public CarbonImmutable $occurredAt,
+        public ?int $orderId = null,
     ) {}
 
     /**
-     * @return array{tenant_id: int, receipt_id: int, supplier_id: int|null, location_id: int, currency: string, net_total: int, vat_total: int, gross_total: int, actor_id: int|null, occurred_at: string}
+     * @return array{tenant_id: int, receipt_id: int, supplier_id: int|null, location_id: int, currency: string, net_total: int, vat_total: int, gross_total: int, actor_id: int|null, occurred_at: string, order_id?: int}
      */
     public function toAuditContext(): array
     {
-        return [
+        $context = [
             'tenant_id' => $this->tenantId,
             'receipt_id' => $this->receiptId,
             'supplier_id' => $this->supplierId,
@@ -38,5 +39,11 @@ final readonly class PurchaseReceived
             'actor_id' => $this->actorId,
             'occurred_at' => $this->occurredAt->toIso8601String(),
         ];
+
+        if ($this->orderId !== null) {
+            $context['order_id'] = $this->orderId;
+        }
+
+        return $context;
     }
 }

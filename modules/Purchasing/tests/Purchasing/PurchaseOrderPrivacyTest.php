@@ -122,6 +122,34 @@ final class PurchaseOrderPrivacyTest extends TestCase
         $this->assertNotSame(ExpiredReceiptAnonymizer::MARKER, OrderLine::withoutTenantScope()->where('order_id', $foreignId)->value('description'));
     }
 
+    public function test_the_retention_anonymizer_clears_the_delivery_note_of_old_receipts_only(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        [$otherTenant, $otherManager] = $this->tenantWithMember(SystemRole::Manager);
+        $location = $this->createLocation($tenantId);
+        $otherLocation = $this->createLocation($otherTenant);
+        $this->createProduct($tenantId);
+        $this->createProduct($otherTenant);
+
+        $this->actAsTenant($tenantId);
+        $oldId = (int) $this->actingAs($manager)->postJson(route('purchasing.receipts.store'), $this->receiptPayload(['location_id' => $location, 'idempotency_key' => 'privacy-key-0001', 'delivery_note_number' => 'DN-OLD']))->json('receipt.id');
+        $newId = (int) $this->actingAs($manager)->postJson(route('purchasing.receipts.store'), $this->receiptPayload(['location_id' => $location, 'idempotency_key' => 'privacy-key-0002', 'delivery_note_number' => 'DN-NEW']))->json('receipt.id');
+        $this->actAsTenant($otherTenant);
+        $foreignId = (int) $this->actingAs($otherManager)->postJson(route('purchasing.receipts.store'), $this->receiptPayload(['location_id' => $otherLocation, 'idempotency_key' => 'privacy-key-0003', 'delivery_note_number' => 'DN-FOREIGN']))->json('receipt.id');
+
+        DB::table('purchasing_receipts')->whereIn('id', [$oldId, $foreignId])->update(['received_at' => '2020-01-01 00:00:00']);
+        DB::table('purchasing_receipts')->whereIn('id', [$oldId, $newId, $foreignId])->update(['note' => null, 'actor_id' => null]);
+
+        $outcome = $this->app->make(ExpiredReceiptAnonymizer::class)->anonymizeBefore($tenantId, CarbonImmutable::parse('2021-01-01'));
+
+        $this->assertGreaterThanOrEqual(1, $outcome->anonymized);
+        $old = DB::table('purchasing_receipts')->where('id', $oldId)->first();
+        $this->assertNull($old->delivery_note_number);
+        $this->assertSame('privacy-key-0001', $old->idempotency_key);
+        $this->assertSame('DN-NEW', DB::table('purchasing_receipts')->where('id', $newId)->value('delivery_note_number'));
+        $this->assertSame('DN-FOREIGN', DB::table('purchasing_receipts')->where('id', $foreignId)->value('delivery_note_number'));
+    }
+
     public function test_the_import_revert_guard_treats_orders_as_references(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);

@@ -30,6 +30,11 @@ enum OrderStatus: string
         return in_array($target, $this->next(), true);
     }
 
+    public function canReceive(): bool
+    {
+        return $this === self::Ordered || $this === self::PartiallyReceived;
+    }
+
     public function isEditable(): bool
     {
         return $this === self::Draft;

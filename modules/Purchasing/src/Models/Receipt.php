@@ -18,12 +18,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $tenant_id
  * @property int|null $supplier_id
  * @property string|null $supplier_name
+ * @property int|null $order_id
  * @property int $location_id
  * @property string $currency_code
  * @property int $net_total
  * @property int $vat_total
  * @property int $gross_total
  * @property string|null $note
+ * @property string|null $delivery_note_number
+ * @property string|null $idempotency_key
+ * @property string|null $idempotency_hash
  * @property int|null $actor_id
  * @property CarbonImmutable $received_at
  * @property-read Collection<int, ReceiptLine> $lines
@@ -31,12 +35,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'supplier_id',
     'supplier_name',
+    'order_id',
     'location_id',
     'currency_code',
     'net_total',
     'vat_total',
     'gross_total',
     'note',
+    'delivery_note_number',
+    'idempotency_key',
+    'idempotency_hash',
     'actor_id',
     'received_at',
 ])]
@@ -85,6 +93,8 @@ final class Receipt extends Model
             lines: array_values($this->lines
                 ->map(static fn (ReceiptLine $line): PurchaseReceiptLineData => $line->toData())
                 ->all()),
+            orderId: $this->order_id,
+            deliveryNoteNumber: $this->delivery_note_number,
         );
     }
 }

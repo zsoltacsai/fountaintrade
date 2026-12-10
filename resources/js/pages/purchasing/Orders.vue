@@ -14,6 +14,8 @@ type OrderLine = {
     product_id: number;
     description: string;
     quantity: string;
+    received_quantity: string;
+    remaining_quantity: string;
     product_sku: string | null;
     unit_cost: string;
     unit_cost_net_formatted: string;
@@ -35,6 +37,7 @@ type Order = {
     editable: boolean;
     can_place: boolean;
     can_cancel: boolean;
+    can_receive: boolean;
     lines: OrderLine[];
 };
 
@@ -46,6 +49,15 @@ type FormLine = {
     quantity: string;
     unit_cost: string;
     vat_rate_bp: number;
+};
+
+type ReceiveLine = {
+    order_line_id: number;
+    label: string;
+    ordered: string;
+    received: string;
+    remaining: string;
+    quantity: string;
 };
 
 const props = defineProps<{
@@ -132,6 +144,80 @@ const removeLine = (index: number): void => {
     if (orderForm.lines.length > 1) {
         orderForm.lines.splice(index, 1);
     }
+};
+
+const receivingOrder = ref<Order | null>(null);
+
+const receiveForm = useForm({
+    idempotency_key: '',
+    delivery_note_number: '',
+    note: '',
+    lines: [] as { order_line_id: number; quantity: string }[],
+});
+
+const receiveRows = ref<ReceiveLine[]>([]);
+
+const newKey = (): string =>
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+
+const closeReceive = (): void => {
+    receivingOrder.value = null;
+    receiveRows.value = [];
+    receiveForm.reset();
+    receiveForm.clearErrors();
+};
+
+const startReceive = (order: Order): void => {
+    receiveForm.clearErrors();
+    receiveForm.idempotency_key = newKey();
+    receiveForm.delivery_note_number = '';
+    receiveForm.note = '';
+    receivingOrder.value = order;
+    receiveRows.value = order.lines.map((line) => ({
+        order_line_id: line.id,
+        label: (line.product_sku ?? '') + ' ' + line.description,
+        ordered: line.quantity,
+        received: line.received_quantity,
+        remaining: line.remaining_quantity,
+        quantity: line.remaining_quantity,
+    }));
+};
+
+const hasIncoming = (): boolean =>
+    receiveRows.value.some((row) => Number(row.quantity.replace(',', '.')) > 0);
+
+const submitReceive = (): void => {
+    const order = receivingOrder.value;
+
+    if (order === null) {
+        return;
+    }
+
+    if (!hasIncoming()) {
+        receiveForm.setError(
+            'lines',
+            t('purchasing::purchasing.orders.receive.nothing'),
+        );
+
+        return;
+    }
+
+    receiveForm
+        .transform((data) => ({
+            ...data,
+            lines: receiveRows.value
+                .filter((row) => Number(row.quantity.replace(',', '.')) > 0)
+                .map((row) => ({
+                    order_line_id: row.order_line_id,
+                    quantity: row.quantity,
+                })),
+        }))
+        .post('/app/purchasing/orders/' + order.id + '/receipts', {
+            preserveScroll: true,
+            onSuccess: () => closeReceive(),
+        });
 };
 
 const submit = (): void => {
@@ -428,6 +514,119 @@ const goToPage = (page: number): void => {
             </div>
         </form>
 
+        <form
+            v-if="canManage && receivingOrder !== null"
+            class="flex flex-col gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4"
+            @submit.prevent="submitReceive"
+        >
+            <h2 class="text-lg font-semibold">
+                {{
+                    t('purchasing::purchasing.orders.receive.title', {
+                        number: receivingOrder.number,
+                    })
+                }}
+            </h2>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <div class="grid gap-2">
+                    <Label for="receive-delivery-note">{{
+                        t(
+                            'purchasing::purchasing.orders.receive.delivery_note_number',
+                        )
+                    }}</Label>
+                    <Input
+                        id="receive-delivery-note"
+                        v-model="receiveForm.delivery_note_number"
+                    />
+                    <InputError
+                        :message="receiveForm.errors.delivery_note_number"
+                    />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="receive-note">{{
+                        t('purchasing::purchasing.orders.receive.note')
+                    }}</Label>
+                    <Input id="receive-note" v-model="receiveForm.note" />
+                    <InputError :message="receiveForm.errors.note" />
+                </div>
+            </div>
+
+            <div class="overflow-x-auto rounded-lg border border-border">
+                <table class="w-full border-collapse text-sm">
+                    <thead class="bg-muted/40 text-left text-muted-foreground">
+                        <tr>
+                            <th class="p-3 font-medium"></th>
+                            <th class="p-3 font-medium">
+                                {{
+                                    t(
+                                        'purchasing::purchasing.orders.receive.ordered',
+                                    )
+                                }}
+                            </th>
+                            <th class="p-3 font-medium">
+                                {{
+                                    t(
+                                        'purchasing::purchasing.orders.receive.received',
+                                    )
+                                }}
+                            </th>
+                            <th class="p-3 font-medium">
+                                {{
+                                    t(
+                                        'purchasing::purchasing.orders.receive.remaining',
+                                    )
+                                }}
+                            </th>
+                            <th class="p-3 font-medium">
+                                {{
+                                    t(
+                                        'purchasing::purchasing.orders.receive.incoming',
+                                    )
+                                }}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="row in receiveRows"
+                            :key="row.order_line_id"
+                            class="border-t border-border"
+                        >
+                            <td class="p-3">{{ row.label }}</td>
+                            <td class="p-3">{{ row.ordered }}</td>
+                            <td class="p-3">{{ row.received }}</td>
+                            <td class="p-3">{{ row.remaining }}</td>
+                            <td class="p-3">
+                                <Input
+                                    v-model="row.quantity"
+                                    inputmode="decimal"
+                                    class="w-28"
+                                />
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <InputError :message="receiveForm.errors.lines" />
+            <InputError :message="receiveForm.errors.idempotency_key" />
+            <InputError
+                :message="
+                    (receiveForm.errors as Record<string, string | undefined>)[
+                        'order'
+                    ]
+                "
+            />
+
+            <div class="flex items-center justify-end gap-2">
+                <Button type="button" variant="ghost" @click="closeReceive">
+                    {{ t('purchasing::purchasing.orders.receive.cancel') }}
+                </Button>
+                <Button type="submit" :disabled="receiveForm.processing">
+                    <Spinner v-if="receiveForm.processing" />
+                    {{ t('purchasing::purchasing.orders.receive.submit') }}
+                </Button>
+            </div>
+        </form>
+
         <div class="flex flex-col gap-3">
             <div class="flex items-center justify-between gap-3">
                 <select
@@ -509,6 +708,7 @@ const goToPage = (page: number): void => {
                                     :key="line.id"
                                     class="text-xs text-muted-foreground"
                                 >
+                                    {{ line.received_quantity }} /
                                     {{ line.quantity }} ×
                                     {{ line.description }} —
                                     {{ line.gross_total_formatted }}
@@ -554,6 +754,18 @@ const goToPage = (page: number): void => {
                                         {{
                                             t(
                                                 'purchasing::purchasing.orders.actions.place',
+                                            )
+                                        }}
+                                    </Button>
+                                    <Button
+                                        v-if="order.can_receive"
+                                        type="button"
+                                        size="sm"
+                                        @click="startReceive(order)"
+                                    >
+                                        {{
+                                            t(
+                                                'purchasing::purchasing.orders.receive.open',
                                             )
                                         }}
                                     </Button>

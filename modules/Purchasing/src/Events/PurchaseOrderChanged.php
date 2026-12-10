@@ -16,6 +16,10 @@ final readonly class PurchaseOrderChanged
 
     public const string CANCELLED = 'cancelled';
 
+    public const string PARTIALLY_RECEIVED = 'partially_received';
+
+    public const string RECEIVED = 'received';
+
     public function __construct(
         public string $action,
         public int $tenantId,

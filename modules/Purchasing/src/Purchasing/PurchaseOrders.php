@@ -12,7 +12,6 @@ use FountainTrade\Purchasing\Contracts\SupplierDirectory;
 use FountainTrade\Purchasing\Events\PurchaseOrderChanged;
 use FountainTrade\Purchasing\Models\Order;
 use FountainTrade\Purchasing\Models\OrderLine;
-use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 
 final readonly class PurchaseOrders
@@ -22,6 +21,7 @@ final readonly class PurchaseOrders
         private SupplierDirectory $suppliers,
         private LocationDirectory $locations,
         private OrderNumbers $numbers,
+        private OrderAnnouncer $announcer,
     ) {}
 
     /**
@@ -54,7 +54,7 @@ final readonly class PurchaseOrders
             ]);
 
             $this->writeLines($order, $prepared);
-            $this->announce($connection, $order, PurchaseOrderChanged::CREATED, null, $actorId);
+            $this->announcer->announce($connection, $order, PurchaseOrderChanged::CREATED, null, $actorId);
 
             return $order;
         });
@@ -93,7 +93,7 @@ final readonly class PurchaseOrders
 
             OrderLine::query()->where('order_id', $locked->id)->delete();
             $this->writeLines($locked, $prepared);
-            $this->announce($connection, $locked, PurchaseOrderChanged::UPDATED, OrderStatus::Draft, $actorId);
+            $this->announcer->announce($connection, $locked, PurchaseOrderChanged::UPDATED, OrderStatus::Draft, $actorId);
 
             return $locked;
         });
@@ -123,7 +123,7 @@ final readonly class PurchaseOrders
                 'placed_at' => now(),
             ]);
 
-            $this->announce($connection, $locked, PurchaseOrderChanged::PLACED, OrderStatus::Draft, $actorId);
+            $this->announcer->announce($connection, $locked, PurchaseOrderChanged::PLACED, OrderStatus::Draft, $actorId);
 
             return $locked;
         });
@@ -150,7 +150,7 @@ final readonly class PurchaseOrders
                 'cancelled_at' => now(),
             ]);
 
-            $this->announce($connection, $locked, PurchaseOrderChanged::CANCELLED, $previous, $actorId);
+            $this->announcer->announce($connection, $locked, PurchaseOrderChanged::CANCELLED, $previous, $actorId);
 
             return $locked;
         });
@@ -244,27 +244,5 @@ final readonly class PurchaseOrders
             'created_at' => $now,
             'updated_at' => $now,
         ], $prepared));
-    }
-
-    private function announce(Connection $connection, Order $order, string $action, ?OrderStatus $previous, ?int $actorId): void
-    {
-        $event = new PurchaseOrderChanged(
-            action: $action,
-            tenantId: $order->tenant_id,
-            orderId: $order->id,
-            number: $order->number,
-            status: $order->status->value,
-            previousStatus: $previous?->value,
-            supplierId: $order->supplier_id,
-            locationId: $order->location_id,
-            currencyCode: $order->currency_code,
-            netTotal: $order->net_total,
-            vatTotal: $order->vat_total,
-            grossTotal: $order->gross_total,
-            actorId: $actorId,
-            occurredAt: now()->toImmutable(),
-        );
-
-        $connection->afterCommit(static fn () => event($event));
     }
 }
