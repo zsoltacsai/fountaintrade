@@ -9,7 +9,7 @@ return [
         'portal' => 'Fizetési mód és számlák',
     ],
     'upgrade' => [
-        'notice' => 'A magasabb csomagra váltás azonnal életbe lép; a folyó időszak hátralévő részének különbözetét a fizetési szolgáltató a következő számlán terheli. Az alacsonyabb csomagra váltás még nem érhető el.',
+        'notice' => 'A magasabb csomagra váltás azonnal életbe lép; a folyó időszak hátralévő részének különbözetét a fizetési szolgáltató azonnal terheli. Az alacsonyabb csomagra váltás még nem érhető el.',
         'submit' => 'Váltás erre a csomagra',
     ],
     'cancellation' => [
@@ -31,5 +31,6 @@ return [
         'not_cancelable' => 'Ez az előfizetés itt nem mondható le.',
         'nothing_scheduled' => 'Nincs ütemezett lemondás.',
         'provider_error' => 'A fizetési szolgáltató nem tudta feldolgozni a kérést. Próbáld meg később újra.',
+        'cancellation_pending' => 'Az időszak végére lemondás van ütemezve. A csomagváltás előtt vond vissza a lemondást.',
     ],
 ];

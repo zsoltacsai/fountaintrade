@@ -16,6 +16,7 @@ use FountainTrade\Billing\Models\Subscription;
 use FountainTrade\Billing\Models\SubscriptionChange;
 use FountainTrade\Billing\Payments\ProviderSubscriptionState;
 use FountainTrade\Billing\Payments\ProviderSubscriptionStatus;
+use FountainTrade\Billing\Subscriptions\SubscriptionManager;
 use FountainTrade\Billing\Tests\Concerns\InteractsWithBilling;
 use FountainTrade\Billing\Tests\Concerns\InteractsWithPayments;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
@@ -335,5 +336,74 @@ final class SubscriptionChangesTest extends TestCase
         $this->app->make(BillingDataPurger::class)->purge($tenantA);
 
         $this->assertSame(0, SubscriptionChange::withoutTenantScope()->count());
+    }
+
+    public function test_a_payment_recovery_webhook_also_syncs_the_plan_and_the_cancel_flag(): void
+    {
+        [$tenantId, , $state] = $this->paidTenant('start', BillingCycle::Monthly, SubscriptionStatus::PastDue);
+
+        $this->fake()->setPlan($state->ref, 'business');
+        $this->fake()->setCancelFlag($state->ref, true);
+        $this->postWebhook($this->webhookEvent('evt_recover', 'subscription_updated', $state->ref))->assertOk();
+
+        $subscription = $this->subscriptionOf($tenantId);
+        $this->assertSame(SubscriptionStatus::Active, $subscription->status);
+        $this->assertSame('business', $subscription->plan_slug);
+        $this->assertNotNull($this->scheduledChange($tenantId));
+    }
+
+    public function test_an_upgrade_is_refused_while_the_provider_has_a_cancellation_pending(): void
+    {
+        [$tenantId, $owner, $state] = $this->paidTenant('start');
+        $this->fake()->setCancelFlag($state->ref, true);
+
+        $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])
+            ->assertSessionHasErrors(['change' => __('billing::changes.errors.cancellation_pending')]);
+
+        $this->assertSame([], $this->fake()->changeCalls());
+        $this->assertSame('start', $this->subscriptionOf($tenantId)->plan_slug);
+    }
+
+    public function test_activating_a_paid_subscription_closes_a_scheduled_trial_cancellation(): void
+    {
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+        $subscription = $this->createSubscription($tenantId, SubscriptionStatus::Trialing, BillingMode::Trial, 'business');
+        $subscription->forceFill(['trial_ends_at' => CarbonImmutable::now()->addDays(5)])->save();
+        $this->actingAs($owner)->post('/app/billing/cancellation')->assertRedirect();
+        $this->assertNotNull($this->scheduledChange($tenantId));
+
+        $this->app->make(SubscriptionManager::class)->activatePaid($tenantId, 'business', 'provider:fake');
+
+        $this->assertNull($this->scheduledChange($tenantId));
+        $this->assertSame(SubscriptionChange::WITHDRAWN, SubscriptionChange::withoutTenantScope()->sole()->status);
+        $this->actingAs($owner)->get('/app/billing')->assertInertia(fn (Assert $page): Assert => $page
+            ->where('cancellation.scheduled', false));
+    }
+
+    public function test_a_provider_failure_while_withdrawing_keeps_the_cancellation_scheduled(): void
+    {
+        [$tenantId, $owner] = $this->paidTenant();
+        $this->actingAs($owner)->post('/app/billing/cancellation')->assertRedirect();
+        $this->fake()->failChanges();
+
+        $this->actingAs($owner)->delete('/app/billing/cancellation')
+            ->assertSessionHasErrors(['cancellation' => __('billing::changes.errors.provider_error')]);
+
+        $this->assertNotNull($this->scheduledChange($tenantId));
+        $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'billing.cancellation.withdrawn')->count());
+    }
+
+    public function test_the_change_and_portal_routes_are_closed_without_the_checkout_flag_while_cancellation_stays_available(): void
+    {
+        [$tenantId, $owner] = $this->paidTenant();
+        $this->disableFeature('billing.checkout');
+
+        $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])->assertNotFound();
+        $this->actingAs($owner)->post('/app/billing/portal')->assertNotFound();
+        $this->assertSame([], $this->fake()->changeCalls());
+
+        $this->actingAs($owner)->post('/app/billing/cancellation')->assertRedirect();
+        $this->assertNotNull($this->scheduledChange($tenantId));
     }
 }

@@ -9,7 +9,7 @@ return [
         'portal' => 'Payment method and invoices',
     ],
     'upgrade' => [
-        'notice' => 'Upgrades take effect immediately. The payment provider charges the difference for the rest of the current period on your next invoice. Switching to a lower plan is not available yet.',
+        'notice' => 'Upgrades take effect immediately, and the payment provider charges the prorated difference for the rest of the current period right away. Switching to a lower plan is not available yet.',
         'submit' => 'Switch to this plan',
     ],
     'cancellation' => [
@@ -31,5 +31,6 @@ return [
         'not_cancelable' => 'This subscription cannot be cancelled here.',
         'nothing_scheduled' => 'There is no scheduled cancellation.',
         'provider_error' => 'The payment provider could not process the request. Please try again later.',
+        'cancellation_pending' => 'A cancellation is scheduled for the end of the period. Withdraw it before changing your plan.',
     ],
 ];

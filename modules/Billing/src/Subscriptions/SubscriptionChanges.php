@@ -48,12 +48,21 @@ final readonly class SubscriptionChanges
     {
         $subscription = $this->queries->subscription($tenantId);
         $scheduled = $this->scheduled($tenantId);
-        $link = $subscription instanceof Subscription ? $this->link($subscription) : null;
+        if (! $subscription instanceof Subscription) {
+            return [
+                'cancellation_scheduled' => false,
+                'cancellation_effective_at' => null,
+                'can_cancel' => false,
+                'can_withdraw' => false,
+                'can_change' => false,
+                'can_portal' => false,
+            ];
+        }
+
+        $link = $this->link($subscription);
         $provider = $link instanceof ProviderSubscription ? $this->providers->get($link->provider) : null;
-        $paidActive = $subscription instanceof Subscription && $this->isPaidActive($subscription);
-        $trialing = $subscription instanceof Subscription
-            && $subscription->billing_mode === BillingMode::Trial
-            && $subscription->status === SubscriptionStatus::Trialing;
+        $paidActive = $this->isPaidActive($subscription);
+        $trialing = $subscription->billing_mode === BillingMode::Trial && $subscription->status === SubscriptionStatus::Trialing;
 
         return [
             'cancellation_scheduled' => $scheduled instanceof SubscriptionChange,
@@ -172,13 +181,15 @@ final readonly class SubscriptionChanges
             throw ChangeNotAllowed::because('provider_error');
         }
 
-        $currentCycle = $state instanceof ProviderSubscriptionState && $state->status === ProviderSubscriptionStatus::Active && $state->cycle !== null
-            ? BillingCycle::tryFrom($state->cycle)
-            : null;
-
-        if (! $currentCycle instanceof BillingCycle) {
+        if (! $state instanceof ProviderSubscriptionState || $state->status !== ProviderSubscriptionStatus::Active || $state->cycle === null) {
             throw ChangeNotAllowed::because('provider_error');
         }
+
+        if ($state->cancelAtPeriodEnd) {
+            throw ChangeNotAllowed::because('cancellation_pending');
+        }
+
+        $currentCycle = BillingCycle::tryFrom($state->cycle) ?? throw ChangeNotAllowed::because('provider_error');
 
         if ($planSlug === $subscription->plan_slug && $cycle === $currentCycle) {
             throw ChangeNotAllowed::because('no_change');

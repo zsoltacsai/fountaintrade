@@ -512,6 +512,13 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
                         ]);
                     }
 
+                    if ($transition === SubscriptionTransition::Activate) {
+                        SubscriptionChange::query()->where('status', SubscriptionChange::SCHEDULED)->update([
+                            'status' => SubscriptionChange::WITHDRAWN,
+                            'scheduled_tenant_id' => null,
+                        ]);
+                    }
+
                     SubscriptionEvent::query()->create([
                         'subscription_id' => $subscription->id,
                         'event' => 'subscription_'.$transition->value,

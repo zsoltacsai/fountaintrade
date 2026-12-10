@@ -220,6 +220,8 @@ final readonly class WebhookEventProcessor
             ProviderSubscriptionStatus::Paused => null,
         };
 
+        $subscription = Subscription::withoutTenantScope()->whereKey($subscription->id)->firstOrFail();
+
         if ($paid && $subscription->status === SubscriptionStatus::Active && $state->status === ProviderSubscriptionStatus::Active) {
             if ($state->planSlug !== $subscription->plan_slug) {
                 $this->manager->changePlan($subscription->tenant_id, $state->planSlug, $source);
