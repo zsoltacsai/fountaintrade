@@ -22,6 +22,14 @@ use App\Monitoring\ExceptionCounter;
 use App\Monitoring\HostStatusReader;
 use App\Monitoring\MetricsCollector;
 use App\Monitoring\SchedulerHeartbeat;
+use App\Preflight\PreflightRunner;
+use App\Preflight\Sections\ApplicationSection;
+use App\Preflight\Sections\BillingSection;
+use App\Preflight\Sections\InfrastructureSection;
+use App\Preflight\Sections\IntegrationSection;
+use App\Preflight\Sections\LegalSection;
+use App\Preflight\Sections\MailSection;
+use App\Preflight\Sections\ReferenceDataSection;
 use App\Security\ProductionConfigurationGuard;
 use App\Updates\UpdateManager;
 use App\Updates\UpdateRequestWriter;
@@ -111,6 +119,16 @@ class AppServiceProvider extends ServiceProvider
             $app->make(StorageCheck::class),
             $app->make(MigrationsCheck::class),
             $app->make(QueueCheck::class),
+        ]));
+
+        $this->app->bind(PreflightRunner::class, fn (Application $app): PreflightRunner => new PreflightRunner([
+            $app->make(ApplicationSection::class),
+            $app->make(InfrastructureSection::class),
+            $app->make(MailSection::class),
+            $app->make(LegalSection::class),
+            $app->make(BillingSection::class),
+            $app->make(IntegrationSection::class),
+            $app->make(ReferenceDataSection::class),
         ]));
 
         if ($this->app->environment('loadtest') && class_exists(LoadTestServiceProvider::class)) {
