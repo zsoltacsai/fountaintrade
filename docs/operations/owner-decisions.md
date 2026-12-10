@@ -78,6 +78,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 
 - **Ajánlás:** A) – a mentés offline helyreállító kulcsa **ne** ugyanabban a tárban legyen, mint az `APP_KEY` (különben egy fiók kompromittálása a mentést és a kulcsot is viszi). Jelölj ki egy második kulcsőrzőt vészhelyzetre. A kulcs-történet naprakészen tartása kulcsrotációkor kötelező. A titok-leltár (melyik titok hol, ki fér hozzá) a PR4-ben készül el.
 - **Döntés (2026-12-09):** jelszókezelő, **2FA-val**. A Tulajdonos szerint a felhasználó létrehozásakor a rendszer QR-kódot (TOTP) jelenít meg, ezzel kapcsolható a 2FA. Az ajánlás többi része (kinyomtatott vagy hordozható másolat másik helyen, **második kulcsőrző**, a mentés offline kulcsa ne ugyanabban a tárban legyen, mint az `APP_KEY`) **nincs eldöntve**, nyitott pont.
+- **Megvalósítás (2026-12-10):** a TOTP 2FA a fiók biztonsági oldalán állítható be, QR-kóddal és kézi kulccsal; az új Tulajdonos regisztráció után közvetlenül a beállításra kerül, a meghívott tag sávot kap ([`../security/two-factor.md`](../security/two-factor.md)). Nincs kipróbálva valódi jelszókezelővel.
 
 ## D3. SMTP-szolgáltató és küldő cím
 

@@ -9,6 +9,16 @@ return [
     'role_updated' => 'Role updated.',
     'removed' => 'Member removed.',
     'ownership_transferred' => 'Ownership transferred.',
+    'two_factor_reset' => 'Two-factor authentication reset. The member sets it up again at the next sign-in.',
+    'two_factor' => [
+        'enabled' => 'Two-factor on',
+        'disabled' => 'Two-factor off',
+        'reset' => 'Reset two-factor',
+        'reset_title' => 'Reset two-factor authentication for :name',
+        'reset_description' => 'Use this when :name lost the authenticator and the recovery codes. Their secret and recovery codes are deleted; the next sign-in needs a new setup. Confirm with your password.',
+        'reset_submit' => 'Reset two-factor',
+        'failed' => 'The two-factor authentication could not be reset. Try again.',
+    ],
     'you' => 'You',
     'joined' => 'Joined on :date',
     'status' => [

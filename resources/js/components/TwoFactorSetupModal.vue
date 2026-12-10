@@ -21,6 +21,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { useAppearance } from '@/composables/useAppearance';
 import { useTwoFactorAuth } from '@/composables/useTwoFactorAuth';
+import { svgToDataUri } from '@/lib/svgDataUri';
 import { confirm } from '@/routes/two-factor';
 import type { TwoFactorConfigContent } from '@/types';
 import { useI18n } from '@/composables/useI18n';
@@ -37,8 +38,16 @@ const props = defineProps<Props>();
 const isOpen = defineModel<boolean>('isOpen');
 
 const { copy, copied } = useClipboard();
+
+const groupedSetupKey = computed(() =>
+    (manualSetupKey.value ?? '').replace(/(.{4})(?=.)/g, '$1 '),
+);
 const { qrCodeSvg, manualSetupKey, clearSetupData, fetchSetupData, errors } =
     useTwoFactorAuth();
+
+const qrCodeDataUri = computed(() =>
+    qrCodeSvg.value ? svgToDataUri(qrCodeSvg.value) : '',
+);
 
 const showVerificationStep = ref(false);
 const code = ref<string>('');
@@ -159,6 +168,8 @@ watch(
                         >
                             <div
                                 class="relative mx-auto aspect-square w-64 overflow-hidden rounded-lg border border-border"
+                                role="img"
+                                :aria-label="t('two_factor.setup.qr_label')"
                             >
                                 <div
                                     v-if="!qrCodeSvg"
@@ -170,9 +181,10 @@ watch(
                                     v-else
                                     class="relative z-10 overflow-hidden border p-5"
                                 >
-                                    <div
-                                        v-html="qrCodeSvg"
-                                        class="flex aspect-square size-full items-center justify-center"
+                                    <img
+                                        :src="qrCodeDataUri"
+                                        alt=""
+                                        class="aspect-square size-full"
                                         :style="{
                                             filter:
                                                 resolvedAppearance === 'dark'
@@ -214,13 +226,29 @@ watch(
                                     <Spinner />
                                 </div>
                                 <template v-else>
+                                    <label
+                                        for="two-factor-setup-key"
+                                        class="sr-only"
+                                        >{{
+                                            t('two_factor.setup.manual_label')
+                                        }}</label
+                                    >
                                     <input
+                                        id="two-factor-setup-key"
                                         type="text"
                                         readonly
-                                        :value="manualSetupKey"
-                                        class="h-full w-full bg-background p-3 text-foreground"
+                                        autocomplete="off"
+                                        spellcheck="false"
+                                        aria-describedby="two-factor-setup-key-help"
+                                        :value="groupedSetupKey"
+                                        class="h-full w-full bg-background p-3 font-mono text-foreground"
+                                        data-test="two-factor-setup-key"
                                     />
                                     <button
+                                        type="button"
+                                        :aria-label="
+                                            t('two_factor.setup.copy_key')
+                                        "
                                         @click="copy(manualSetupKey || '')"
                                         class="relative block h-auto border-l border-border px-3 hover:bg-muted"
                                     >
@@ -233,6 +261,13 @@ watch(
                                 </template>
                             </div>
                         </div>
+
+                        <p
+                            id="two-factor-setup-key-help"
+                            class="text-center text-xs text-muted-foreground"
+                        >
+                            {{ t('two_factor.setup.manual_help') }}
+                        </p>
                     </template>
                 </template>
 
@@ -253,6 +288,9 @@ watch(
                             <div
                                 class="flex w-full flex-col items-center justify-center space-y-3 py-2"
                             >
+                                <label for="otp" class="sr-only">{{
+                                    t('two_factor.setup.verify_label')
+                                }}</label>
                                 <InputOTP
                                     id="otp"
                                     v-model="code"

@@ -1,0 +1,3 @@
+- `TwoFactorRequirement` szerződés és `TwoFactorRequirementResolver`: a kötelező 2FA a Tulajdonosra mindig, további szerepkörökre az env `TWO_FACTOR_REQUIRED_ROLES` szerint; a `RequireOwnerTwoFactor` `RequireTwoFactor` néven.
+- Tag kétlépcsős azonosításának visszaállítása (`POST app/members/{member}/two-factor/reset`, `core.members.manage`, jelszó-megerősítéssel), `MemberTwoFactorReset`; a tagok listája mutatja a 2FA-állapotot.
+- Új események (`TwoFactorRecoveryCodeUsed`, `TwoFactorLockedOut`, `TwoFactorReset`) és audit-műveletek: `auth.two_factor.enrollment_started`, `.enabled`, `.disabled`, `.recovery_codes_regenerated`, `.recovery_code_used`, `.locked_out`, `.reset` (titok nélkül).

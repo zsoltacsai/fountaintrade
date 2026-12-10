@@ -21,6 +21,7 @@ import { index as invitationsIndex } from '@/routes/core/invitations';
 import { destroy as destroyMember } from '@/routes/core/members';
 import { store as transferOwnership } from '@/routes/core/members/ownership';
 import { update as updateRole } from '@/routes/core/members/role';
+import { reset as resetTwoFactor } from '@/routes/core/members/two-factor';
 import { store as confirmPassword } from '@/routes/password/confirm';
 
 type RoleOption = {
@@ -41,6 +42,8 @@ type MemberItem = {
     can_change_role: boolean;
     can_remove: boolean;
     can_transfer_ownership: boolean;
+    two_factor_enabled: boolean;
+    can_reset_two_factor: boolean;
 };
 
 const props = defineProps<{
@@ -69,6 +72,19 @@ const transferForm = useForm({ actor_role: '' });
 const confirmHttp = useHttp<{ password: string }>({ password: '' });
 const transferError = ref<string | null>(null);
 const transferring = ref(false);
+
+const resetTarget = ref<MemberItem | null>(null);
+const resetOpen = computed({
+    get: () => resetTarget.value !== null,
+    set: (open: boolean) => {
+        if (!open) {
+            closeReset();
+        }
+    },
+});
+const resetError = ref<string | null>(null);
+const resetting = ref(false);
+const resetForm = useForm({});
 
 const nonOwnerRoles = computed(() => props.roles);
 
@@ -157,6 +173,57 @@ const submitTransfer = async (): Promise<void> => {
     });
 };
 
+const openReset = (member: MemberItem): void => {
+    resetTarget.value = member;
+    resetError.value = null;
+    confirmHttp.reset();
+    confirmHttp.clearErrors();
+};
+
+const closeReset = (): void => {
+    resetTarget.value = null;
+    confirmHttp.reset();
+};
+
+const submitReset = async (): Promise<void> => {
+    const target = resetTarget.value;
+
+    if (target === null) {
+        return;
+    }
+
+    resetError.value = null;
+    confirmHttp.clearErrors();
+    resetting.value = true;
+
+    try {
+        await confirmHttp.submit(confirmPassword());
+    } catch {
+        resetting.value = false;
+        resetError.value = t('core::members.two_factor.failed');
+
+        return;
+    }
+
+    if (confirmHttp.hasErrors) {
+        resetting.value = false;
+        resetError.value = t('core::members.transfer.password_invalid');
+
+        return;
+    }
+
+    resetForm.post(resetTwoFactor.url(target.id), {
+        preserveScroll: true,
+        onSuccess: () => closeReset(),
+        onError: () => {
+            resetError.value = t('core::members.two_factor.failed');
+        },
+        onFinish: () => {
+            resetting.value = false;
+        },
+    });
+};
+
 const joinedLabel = (member: MemberItem): string | null =>
     member.joined_at
         ? t('core::members.joined', { date: formatDate(member.joined_at) })
@@ -227,6 +294,20 @@ const joinedLabel = (member: MemberItem): string | null =>
                             {{ label }}
                         </Badge>
                         <Badge
+                            :variant="
+                                member.two_factor_enabled
+                                    ? 'secondary'
+                                    : 'outline'
+                            "
+                            :data-test="`member-two-factor-${member.id}`"
+                        >
+                            {{
+                                member.two_factor_enabled
+                                    ? t('core::members.two_factor.enabled')
+                                    : t('core::members.two_factor.disabled')
+                            }}
+                        </Badge>
+                        <Badge
                             v-if="member.status !== 'active'"
                             variant="outline"
                         >
@@ -281,7 +362,8 @@ const joinedLabel = (member: MemberItem): string | null =>
                     v-else-if="
                         member.can_change_role ||
                         member.can_remove ||
-                        member.can_transfer_ownership
+                        member.can_transfer_ownership ||
+                        member.can_reset_two_factor
                     "
                     class="flex flex-wrap gap-2"
                 >
@@ -304,6 +386,16 @@ const joinedLabel = (member: MemberItem): string | null =>
                         @click="openTransfer(member)"
                     >
                         {{ t('core::members.actions.transfer') }}
+                    </Button>
+                    <Button
+                        v-if="member.can_reset_two_factor"
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        :data-test="`member-reset-two-factor-${member.id}`"
+                        @click="openReset(member)"
+                    >
+                        {{ t('core::members.two_factor.reset') }}
                     </Button>
                     <Button
                         v-if="member.can_remove"
@@ -407,6 +499,62 @@ const joinedLabel = (member: MemberItem): string | null =>
                         >
                             <Spinner v-if="transferring" />
                             {{ t('core::members.transfer.submit') }}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog v-model:open="resetOpen">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>
+                        {{
+                            t('core::members.two_factor.reset_title', {
+                                name: resetTarget?.name ?? '',
+                            })
+                        }}
+                    </DialogTitle>
+                    <DialogDescription>
+                        {{ t('core::members.two_factor.reset_description') }}
+                    </DialogDescription>
+                </DialogHeader>
+
+                <form
+                    class="grid gap-4"
+                    data-test="two-factor-reset-form"
+                    @submit.prevent="submitReset"
+                >
+                    <div class="grid gap-2">
+                        <Label for="reset-password">{{
+                            t('core::members.transfer.password')
+                        }}</Label>
+                        <PasswordInput
+                            id="reset-password"
+                            v-model="confirmHttp.password"
+                            autocomplete="current-password"
+                            required
+                        />
+                    </div>
+
+                    <InputError :message="resetError ?? undefined" />
+
+                    <DialogFooter class="gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="closeReset"
+                        >
+                            {{ t('core::members.actions.cancel') }}
+                        </Button>
+                        <Button
+                            type="submit"
+                            variant="destructive"
+                            :disabled="resetting || confirmHttp.password === ''"
+                            data-test="two-factor-reset-submit"
+                        >
+                            <Spinner v-if="resetting" />
+                            {{ t('core::members.two_factor.reset_submit') }}
                         </Button>
                     </DialogFooter>
                 </form>

@@ -7,7 +7,7 @@ A rendszer szerepkörei és a modulok jogosultságai (a terv 4. pontja, 1.3). **
 | Szerepkör | Kulcs | Szint | Megjegyzés |
 |---|---|---|---|
 | Rendszergazda | – | platform | külön guard (`platform`), nem bérlői szerep, a bérlői jogosultságok rá nem vonatkoznak; a felülete a 2.3-ban jön (`Contracts\Authorization\PlatformAdministration`) |
-| Tulajdonos | `owner` | bérlő | minden deklarált jogosultság; kötelező kétlépcsős azonosítás; csak tulajdonosátadással adható |
+| Tulajdonos | `owner` | bérlő | minden deklarált jogosultság; kötelező kétlépcsős azonosítás (mindig; más szerepkörökre az env `TWO_FACTOR_REQUIRED_ROLES` terjeszti ki, pl. `owner,manager`); csak tulajdonosátadással adható |
 | Vezető | `manager` | bérlő | a modulok `module.json`-ja szerinti alapkiosztás |
 | Pénztáros | `cashier` | bérlő | a modulok `module.json`-ja szerinti alapkiosztás (a Core-ban nincs jogosultsága) |
 | Könyvelő | `accountant` | bérlő | csak `*.view` és `*.export` jogosultság kaphat; több bérlőben is lehet tag |
@@ -18,6 +18,7 @@ Szerep-szabályok (nem jogosultságok, a `TenantRoleManager` és a `RoleAssignme
 - Szerepet (meghívóval vagy tagkezeléssel) csak az adhat, akinek a szerep minden jogosultsága megvan; a `owner` szerep meghívóval és tagkezeléssel nem adható.
 - Tagot csak az kezelhet, akinek a tag minden jogosultsága megvan; tulajdonost csak tulajdonos.
 - Tulajdonost csak tulajdonos nevezhet ki, tulajdonosátadással (`POST /app/members/{id}/ownership`, jelszó-megerősítéssel).
+- Tag kétlépcsős azonosítását (elveszett eszköz) az állíthatja vissza, aki a tagot kezelheti (`core.members.manage`, a fenti szabály szerint; jelszó-megerősítéssel, `POST /app/members/{id}/two-factor/reset`); saját magára senki. Mindenki csak a saját 2FA-ját állíthatja be, kapcsolhatja ki és generálhat helyreállító kódot ([`security/two-factor.md`](security/two-factor.md)).
 - Az utolsó aktív tulajdonos nem távolítható el és nem fokozható le; saját szerepét senki nem módosíthatja.
 
 ## core

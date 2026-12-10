@@ -21,6 +21,7 @@ use FountainTrade\Core\Events\TenantInvitationRevoked;
 use FountainTrade\Core\Events\TenantModuleEntitlementChanged;
 use FountainTrade\Core\Events\TenantProfileUpdated;
 use FountainTrade\Core\Events\TenantSwitched;
+use FountainTrade\Core\Events\TwoFactorReset;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -106,6 +107,15 @@ final readonly class RecordAuditEvent
             ),
             $event instanceof RoleRevoked => new AuditEntry(
                 action: 'role.revoked',
+                tenantId: $event->tenantId,
+                actorId: $event->actorId,
+                subjectType: 'user',
+                subjectId: $event->userId,
+                context: $event->toAuditContext(),
+                occurredAt: $event->occurredAt,
+            ),
+            $event instanceof TwoFactorReset => new AuditEntry(
+                action: 'auth.two_factor.reset',
                 tenantId: $event->tenantId,
                 actorId: $event->actorId,
                 subjectType: 'user',

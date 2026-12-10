@@ -9,6 +9,7 @@ use App\Modules\ModuleManager;
 use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Authorization\TwoFactorRequirement;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\I18n\LocaleData;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
@@ -20,6 +21,7 @@ use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Laravel\Fortify\Features;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -62,6 +64,19 @@ class HandleInertiaRequests extends Middleware
                     return $user instanceof Authenticatable ? app(TenantPermissions::class)->permissionsFor($user) : [];
                 },
             ],
+            'twoFactor' => static function () use ($request): ?array {
+                $user = $request->user();
+
+                if (! $user instanceof User || ! Features::canManageTwoFactorAuthentication()) {
+                    return null;
+                }
+
+                return [
+                    'enabled' => $user->hasEnabledTwoFactorAuthentication(),
+                    'required' => app(TwoFactorRequirement::class)->isRequiredFor($user),
+                    'setupUrl' => route('security.edit', ['setup' => 1], absolute: false),
+                ];
+            },
             'platformAdmin' => static function () use ($request): bool {
                 $user = $request->user();
 

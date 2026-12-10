@@ -11,7 +11,7 @@ A kulcs a `/etc/fountaintrade/app.env`-ben van (`deploy.md` 3. pont), a `compose
 | Bérlői titkok | `tenants.secrets` (`Tenant`, `encrypted:array`) | olvasható | `DecryptException`, az érték elveszett |
 | Számlázó-szolgáltatók kulcsai (Számlázz.hu, Billingo) | `invoicing_provider_settings.credentials_by_provider` (`InvoiceProviderSetting`, `encrypted:array`) | olvasható | a bérlőnek újra meg kell adnia |
 | NAV technikai felhasználó (Online Számla, eNyugta) | `invoicing_nav_technical_user_settings.credentials` (`NavTechnicalUserSetting`, `encrypted:array`) | olvasható | a bérlőnek újra meg kell adnia |
-| 2FA titok és helyreállító kódok | `users.two_factor_secret`, `users.two_factor_recovery_codes` (Fortify, `Crypt`) | olvasható | a 2FA-s belépés elbukik; a Tulajdonos 2FA kötelező (`RequireOwnerTwoFactor`), tehát kizárhatja a Tulajdonosokat |
+| 2FA titok és helyreállító kódok | `users.two_factor_secret` (Fortify, `Crypt`), `users.two_factor_recovery_codes` (`Crypt` burokban a kódok SHA-256 hash-ei; a nyers kód nem tárolt) | olvasható | a 2FA-s belépés elbukik; a Tulajdonos 2FA kötelező (`RequireTwoFactor`), tehát kizárhatja a Tulajdonosokat |
 | Sütik: munkamenet, „emlékezz rám”, XSRF | `bootstrap/app.php` (`encryptCookies`, kivétel: `appearance`, `sidebar_state`); a munkamenet-adat Redisben van, titkosítása `SESSION_ENCRYPT` (alapból ki) | a munkamenetek megmaradnak | mindenki kilép, a nyitott űrlapok 419-et adnak |
 | Aláírt URL-ek (pl. e-mail megerősítés) | a Laravel `UrlGenerator` HMAC-je; az ellenőrzés az `app.key` és az `app.previous_keys` kulcsait is próbálja (`RoutingServiceProvider`) | a régi linkek érvényesek maradnak | a már kiküldött linkek érvénytelenek |
 

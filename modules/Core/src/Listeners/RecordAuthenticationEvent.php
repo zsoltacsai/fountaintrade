@@ -6,11 +6,17 @@ namespace FountainTrade\Core\Listeners;
 
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
+use FountainTrade\Core\Events\TwoFactorLockedOut;
+use FountainTrade\Core\Events\TwoFactorRecoveryCodeUsed;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Str;
+use Laravel\Fortify\Events\RecoveryCodesGenerated;
+use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
+use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
+use Laravel\Fortify\Events\TwoFactorAuthenticationEnabled;
 use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -62,14 +68,39 @@ final readonly class RecordAuthenticationEvent
                 subjectId: $this->userId($event->user),
                 context: $this->failedContext($event),
             ),
-            $event instanceof TwoFactorAuthenticationFailed => new AuditEntry(
-                action: 'auth.two_factor.failed',
-                actorId: $this->userId($event->user),
+            $event instanceof TwoFactorAuthenticationFailed => $this->twoFactorEntry('auth.two_factor.failed', $event->user),
+            $event instanceof TwoFactorAuthenticationEnabled => $this->twoFactorEntry('auth.two_factor.enrollment_started', $event->user),
+            $event instanceof TwoFactorAuthenticationConfirmed => $this->twoFactorEntry('auth.two_factor.enabled', $event->user),
+            $event instanceof TwoFactorAuthenticationDisabled => $this->twoFactorEntry('auth.two_factor.disabled', $event->user),
+            $event instanceof RecoveryCodesGenerated => $this->twoFactorEntry('auth.two_factor.recovery_codes_regenerated', $event->user),
+            $event instanceof TwoFactorRecoveryCodeUsed => new AuditEntry(
+                action: 'auth.two_factor.recovery_code_used',
+                actorId: $event->userId,
                 subjectType: 'user',
-                subjectId: $this->userId($event->user),
+                subjectId: $event->userId,
+                context: $event->toAuditContext(),
+                occurredAt: $event->occurredAt,
+            ),
+            $event instanceof TwoFactorLockedOut => new AuditEntry(
+                action: 'auth.two_factor.locked_out',
+                actorId: $event->userId,
+                subjectType: 'user',
+                subjectId: $event->userId,
+                context: $event->toAuditContext(),
+                occurredAt: $event->occurredAt,
             ),
             default => null,
         };
+    }
+
+    private function twoFactorEntry(string $action, mixed $user): AuditEntry
+    {
+        return new AuditEntry(
+            action: $action,
+            actorId: $this->userId($user),
+            subjectType: 'user',
+            subjectId: $this->userId($user),
+        );
     }
 
     /**

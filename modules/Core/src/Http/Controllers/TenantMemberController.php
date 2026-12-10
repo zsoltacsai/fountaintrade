@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Http\Controllers;
 
 use App\Models\User;
+use FountainTrade\Core\Authorization\MemberTwoFactorReset;
 use FountainTrade\Core\Authorization\RoleAssignmentException;
 use FountainTrade\Core\Authorization\RoleLabel;
 use FountainTrade\Core\Authorization\TenantRoleManager;
@@ -34,6 +35,7 @@ final readonly class TenantMemberController
         private TenantPermissions $permissions,
         private FeatureFlags $features,
         private PersonalDataAccessLog $accessLog,
+        private MemberTwoFactorReset $twoFactorReset,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -110,6 +112,21 @@ final readonly class TenantMemberController
         return back();
     }
 
+    public function resetTwoFactor(Request $request, int $member): JsonResponse|RedirectResponse
+    {
+        Gate::authorize('core.members.manage');
+
+        $this->attempt($request, fn () => $this->twoFactorReset->reset($this->actor($request), $this->member($member)));
+
+        if ($this->wantsJson($request)) {
+            return response()->json(['reset' => true]);
+        }
+
+        $this->toast('success', __('core::members.two_factor_reset'));
+
+        return back();
+    }
+
     public function transferOwnership(TransferOwnershipRequest $request, int $member): JsonResponse|RedirectResponse
     {
         Gate::authorize('core.members.manage');
@@ -134,7 +151,7 @@ final readonly class TenantMemberController
 
     /**
      * @param  array{id: int, name: string, email: string, status: string, joined_at: string|null, roles: list<string>}  $member
-     * @return array{id: int, name: string, email: string, status: string, joined_at: string|null, roles: list<string>, role_labels: list<string>, is_self: bool, is_owner: bool, can_change_role: bool, can_remove: bool, can_transfer_ownership: bool}
+     * @return array{id: int, name: string, email: string, status: string, joined_at: string|null, roles: list<string>, role_labels: list<string>, is_self: bool, is_owner: bool, can_change_role: bool, can_remove: bool, can_transfer_ownership: bool, two_factor_enabled: bool, can_reset_two_factor: bool}
      */
     private function presentMember(array $member, User $actor, ?User $user, bool $canManage, bool $actorIsOwner): array
     {
@@ -150,6 +167,8 @@ final readonly class TenantMemberController
             'can_change_role' => $manageable,
             'can_remove' => $manageable,
             'can_transfer_ownership' => $canManage && $actorIsOwner && ! $isSelf && ! $isOwner,
+            'two_factor_enabled' => $user instanceof User && $user->hasEnabledTwoFactorAuthentication(),
+            'can_reset_two_factor' => $canManage && $user instanceof User && $this->twoFactorReset->canReset($actor, $user),
         ];
     }
 
