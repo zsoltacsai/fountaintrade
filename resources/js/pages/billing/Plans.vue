@@ -5,6 +5,7 @@ import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
 import type { MoneyValue } from '@/types';
 import { overview, quote as quoteRoute } from '@/routes/billing';
+import { store as changeStore } from '@/routes/billing/change';
 import { store as checkoutStore } from '@/routes/billing/checkout';
 
 type Cycle = 'monthly' | 'yearly';
@@ -34,6 +35,7 @@ type Quote = {
 const props = defineProps<{
     available: boolean;
     can_checkout: boolean;
+    can_change: boolean;
     currency: string | null;
     plans: CatalogItem[];
     addons: CatalogItem[];
@@ -62,6 +64,26 @@ const checkoutForm = useForm<{
 const checkoutError = computed(
     () => (checkoutForm.errors as Record<string, string | undefined>).checkout,
 );
+
+const changeForm = useForm<{
+    plan: string;
+    addons: string[];
+    cycle: Cycle;
+}>({ plan: '', addons: [], cycle: 'monthly' });
+
+const changeError = computed(
+    () => (changeForm.errors as Record<string, string | undefined>).change,
+);
+
+function changePlan(): void {
+    changeForm
+        .transform(() => ({
+            plan: plan.value,
+            addons: [],
+            cycle: cycle.value,
+        }))
+        .post(changeStore.url());
+}
 
 function subscribe(): void {
     checkoutForm
@@ -239,7 +261,29 @@ watch([plan, cycle, selectedAddons], refresh, { immediate: true, deep: true });
                 </p>
             </section>
 
-            <div v-if="can_checkout" class="flex flex-col gap-2">
+            <div v-if="can_change" class="flex flex-col gap-2">
+                <p class="text-sm text-muted-foreground">
+                    {{ t('billing::changes.upgrade.notice') }}
+                </p>
+                <p
+                    v-if="changeError"
+                    class="text-sm text-destructive"
+                    role="alert"
+                >
+                    {{ changeError }}
+                </p>
+                <div>
+                    <button
+                        type="button"
+                        class="h-10 rounded-lg bg-foreground px-4 text-sm font-medium text-background disabled:opacity-50"
+                        :disabled="changeForm.processing || quote === null"
+                        @click="changePlan"
+                    >
+                        {{ t('billing::changes.upgrade.submit') }}
+                    </button>
+                </div>
+            </div>
+            <div v-else-if="can_checkout" class="flex flex-col gap-2">
                 <p class="text-sm text-muted-foreground">
                     {{ t('billing::checkout.notice') }}
                 </p>

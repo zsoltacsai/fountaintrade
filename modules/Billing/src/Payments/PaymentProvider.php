@@ -21,5 +21,11 @@ interface PaymentProvider
      */
     public function verifyWebhook(string $rawBody, array $headers): ProviderEvent;
 
+    public function setCancelAtPeriodEnd(string $subscriptionRef, bool $cancel, string $operationKey): void;
+
+    public function changeSubscription(string $subscriptionRef, SubscriptionChangeIntent $change): void;
+
+    public function portalUrl(string $subscriptionRef, string $returnUrl): string;
+
     public function retrieveSubscription(string $ref): ?ProviderSubscriptionState;
 }

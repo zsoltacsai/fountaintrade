@@ -29,6 +29,7 @@ final class SubscriptionStateMachine
             'granted' => SubscriptionStatus::Active,
             'canceled' => SubscriptionStatus::Canceled,
             'payment_failed' => SubscriptionStatus::PastDue,
+            'plan_changed' => SubscriptionStatus::Active,
             'comped_expired' => SubscriptionStatus::Suspended,
             'suspended' => SubscriptionStatus::Suspended,
             'activated' => SubscriptionStatus::Active,

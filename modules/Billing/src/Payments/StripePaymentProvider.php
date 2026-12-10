@@ -78,6 +78,50 @@ final class StripePaymentProvider implements PaymentProvider
         return new CheckoutRedirect($id, $url);
     }
 
+    public function setCancelAtPeriodEnd(string $subscriptionRef, bool $cancel, string $operationKey): void
+    {
+        $this->send('post', '/v1/subscriptions/'.$this->subscriptionPath($subscriptionRef), ['cancel_at_period_end' => $cancel ? 'true' : 'false'], $operationKey);
+    }
+
+    public function changeSubscription(string $subscriptionRef, SubscriptionChangeIntent $change): void
+    {
+        $path = '/v1/subscriptions/'.$this->subscriptionPath($subscriptionRef);
+        $current = $this->send('get', $path);
+        $itemId = $current['items']['data'][0]['id'] ?? null;
+
+        if (! is_string($itemId) || $itemId === '') {
+            throw ProviderRequestFailed::malformed();
+        }
+
+        $this->send('post', $path, [
+            'items' => [[
+                'id' => $itemId,
+                'price_data' => [
+                    'currency' => strtolower($change->currency),
+                    'unit_amount' => ProviderMoney::stripeAmount($change->amountMinor, $change->currency),
+                    'recurring' => ['interval' => $change->cycle === BillingCycle::Yearly ? 'year' : 'month'],
+                    'product_data' => ['name' => 'Vendolum '.$change->planSlug],
+                ],
+            ]],
+            'proration_behavior' => 'create_prorations',
+            'payment_behavior' => 'error_if_incomplete',
+            'metadata' => ['plan' => $change->planSlug],
+        ], $change->operationKey);
+    }
+
+    public function portalUrl(string $subscriptionRef, string $returnUrl): string
+    {
+        $customer = $this->send('get', '/v1/subscriptions/'.$this->subscriptionPath($subscriptionRef))['customer'] ?? null;
+
+        if (! is_string($customer) || $customer === '') {
+            throw ProviderRequestFailed::malformed();
+        }
+
+        $url = $this->send('post', '/v1/billing_portal/sessions', ['customer' => $customer, 'return_url' => $returnUrl])['url'] ?? null;
+
+        return is_string($url) && str_starts_with($url, 'https://') ? $url : throw ProviderRequestFailed::malformed();
+    }
+
     public function verifyWebhook(string $rawBody, array $headers): ProviderEvent
     {
         if (! $this->signature->verify($rawBody, $headers[self::SIGNATURE_HEADER] ?? null, $this->webhookSecrets(), CarbonImmutable::now()->getTimestamp())) {
@@ -134,6 +178,9 @@ final class StripePaymentProvider implements PaymentProvider
             throw ProviderRequestFailed::malformed();
         }
 
+        $item = is_array($body['items']['data'][0] ?? null) ? $body['items']['data'][0] : [];
+        $interval = $item['price']['recurring']['interval'] ?? $item['plan']['interval'] ?? null;
+        $customer = $body['customer'] ?? null;
         $periodEnd = $body['current_period_end'] ?? $body['items']['data'][0]['current_period_end'] ?? null;
         [$amountMinor, $currency] = $this->priceOf($body);
 
@@ -146,6 +193,13 @@ final class StripePaymentProvider implements PaymentProvider
             is_int($periodEnd) ? CarbonImmutable::createFromTimestamp($periodEnd) : null,
             $amountMinor,
             $currency,
+            ($body['cancel_at_period_end'] ?? false) === true,
+            match ($interval) {
+                'month' => 'monthly',
+                'year' => 'yearly',
+                default => null,
+            },
+            is_string($customer) && $customer !== '' ? $customer : null,
         );
     }
 
@@ -195,6 +249,11 @@ final class StripePaymentProvider implements PaymentProvider
     private function postForm(PendingRequest $request, string $path, array $payload): Response
     {
         return $request->asForm()->retry(2, 250, static fn (\Throwable $exception): bool => $exception instanceof ConnectionException, throw: false)->post($path, $payload);
+    }
+
+    private function subscriptionPath(string $ref): string
+    {
+        return preg_match('/^sub_[A-Za-z0-9]{1,64}$/', $ref) === 1 ? $ref : throw ProviderRequestFailed::malformed();
     }
 
     private function eventType(string $type): ProviderEventType
