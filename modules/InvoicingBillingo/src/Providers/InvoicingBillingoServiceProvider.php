@@ -28,6 +28,10 @@ final class InvoicingBillingoServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (config('invoicing-billingo.issuance_enabled') === true) {
+            config(['invoicing.providers.billingo' => BillingoInvoiceProvider::class]);
+        }
+
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
         $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'invoicing-billingo');
