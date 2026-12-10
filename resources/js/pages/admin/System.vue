@@ -51,7 +51,7 @@ const { t, formatDateTime } = useI18n();
 
 const backupChecks = computed(() =>
     Object.entries(props.host.checks).filter(([name]) =>
-        ['backup', 'binlog'].includes(name),
+        ['backup', 'binlog', 'drill'].includes(name),
     ),
 );
 
