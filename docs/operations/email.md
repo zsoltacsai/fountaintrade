@@ -32,13 +32,18 @@
    MAIL_FROM_ADDRESS=noreply@vendolum.com
    MAIL_FROM_NAME=Vendolum
    ```
-4. **Ellenőrzés a telepítés előtt**: `ft-bootstrap check-env`, majd az új kiadás indítása után az aktív színen `php artisan ft:preflight` ([`preflight.md`](preflight.md)): a `mail-mailer`, `mail-resend-key`, `mail-resend-key-format`, `mail-resend-endpoint`, `mail-resend-from-domain` és `mail-from` ellenőrzésnek `OK`-nak kell lennie. A parancs a kulcsot nem írja ki, külső szolgáltatót nem hív.
-5. **Próbalevél** (a `<szín>` és a compose-hívás alakja a [`routine.md`](routine.md) 5. pontjában; **nincs kipróbálva**):
+4. **Ellenőrzés a telepítés előtt**: `ft-bootstrap check-env`, majd az új kiadás indítása után az aktív színen `php artisan ft:preflight` ([`preflight.md`](preflight.md)): a `mail-mailer`, `mail-resend-key`, `mail-resend-key-format`, `mail-resend-endpoint`, `mail-resend-from-domain` és `mail-from` ellenőrzésnek `OK`-nak kell lennie (a `mail-resend-key-format` csak `WARN`-t ad, ezért azt a sima futás nem jelzi hibának: a figyelmeztetésekhez a `php artisan ft:preflight --strict` kell; üres kulcsnál a formátum-ellenőrzés nem fut, a `mail-resend-key` már `FAIL`). A `mail-from` `FAIL`, ha a feladó a keretrendszer alapértéke (`hello@example.com`) vagy bármely `example.*` domain. A parancs a kulcsot nem írja ki, külső szolgáltatót nem hív.
+5. **A feladó-név formája (első éles kulcs-átadáskor, a próbalevél előtt):** a szállító a feladó-nevet idézőjel nélkül küldi (`Vendolum <noreply@vendolum.com>`), ha csak betűt, számot és szóközt tartalmaz, különben idézőjelezve (`"Vendolum, Inc." <...>`). Ez a forma **élesben nem kipróbált**: a kulcs átadása után, az első próbalevél előtt egyetlen `curl`-lel ellenőrizendő (a kulcs a környezetből jön, nem kerül a parancssorba vagy a naplóba):
+   ```
+   curl -sS -X POST https://api.resend.com/emails -H "Authorization: Bearer $RESEND_API_KEY" -H 'Content-Type: application/json' -d '{"from":"Vendolum <noreply@vendolum.com>","to":["<a Tulajdonos címe>"],"subject":"Resend probe","text":"probe"}'
+   ```
+   A válasz `{"id":"..."}` legyen; hiba esetén a `name` és a `message` mező megmondja az okot.
+6. **Próbalevél** (a `<szín>` és a compose-hívás alakja a [`routine.md`](routine.md) 5. pontjában; **nincs kipróbálva**):
    ```
    docker compose -p fountaintrade -f compose.prod.yaml --env-file /etc/fountaintrade/app.env exec -T app-<szín> php artisan tinker --execute 'Mail::raw("Vendolum proba", fn ($m) => $m->to("<a Tulajdonos címe>")->subject("Vendolum próbalevél"));'
    ```
    Ezután a `mail` sor workere dolgozza fel, ha a küldés hibás volt; sikeres küldésnél a levél azonnal megy. Ellenőrizd: megérkezett-e (nem a levélszemétbe), a fejléc `Authentication-Results` mutat-e `spf=pass`, `dkim=pass`, `dmarc=pass` értéket.
-6. **Végpontok közti próba** az első bérlő előtt: új fiók regisztrálása (megerősítő levél), jelszó-visszaállítás, egy bérlői meghívó. Sikeres, ha mindhárom levél megérkezik, és a hivatkozásuk működik.
+7. **Végpontok közti próba** az első bérlő előtt: új fiók regisztrálása (megerősítő levél), jelszó-visszaállítás, egy bérlői meghívó. Sikeres, ha mindhárom levél megérkezik, és a hivatkozásuk működik.
 
 ## Runbook: ha a levélküldés hibás
 
@@ -57,6 +62,7 @@ docker compose ... exec -T app-<szín> php artisan queue:failed
 | `401` (érvénytelen vagy hiányzó kulcs) | a kulcs érvénytelen, visszavont vagy a joga nem elég | új kulcs a Resendben, csere az `app.env`-ben, újraindítás; a régi kulcsot vond vissza |
 | `403` | a `MAIL_FROM_ADDRESS` domainje a Resendben nem `Verified`, vagy a kulcs joga korlátozott | a DNS-rekordok ellenőrzése (Cloudflare: DNS only), a domain újraellenőrzése a Resendben; `resend.dev` feladóval csak a fiók tulajdonosának lehet küldeni |
 | `422` | érvénytelen feladó vagy címzett | a `MAIL_FROM_ADDRESS` formája; egy címzett hibás címe csak az adott levelet érinti: töröld a `failed_jobs` rekordot |
+| `409` | átmeneti ütközés (azonos `Idempotency-Key` egyidejű kérése), újrapróbálható. **A Resend 409 jelentése élesben ellenőrizendő**: ha tartósan jön, nézd meg a válasz `name` és `message` mezőjét a naplóban | a sor visszalép és újrapróbál; tartós 409-nél a Resend dokumentációja szerint vizsgáld az okot |
 | `429` | a Resend díjkorlátja | magától helyreáll (a sor visszalép); ha tartós, csökkentsd a `QUEUE_FAIRNESS_MAIL_PER_MINUTE` értékét |
 | `5xx`, időtúllépés, `could not be reached` | a Resend kimaradása vagy hálózati hiba | a Resend állapotoldalának nézése; a levelek 1 óra 42 percig magukat újrapróbálják; hosszabb kimaradás után: `php artisan queue:retry all` |
 
@@ -75,3 +81,8 @@ docker compose ... exec -T app-<szín> php artisan queue:failed
 - A Resend **kézbesítési eseményei** (visszapattanás, panasz, kézbesítve) nincsenek feldolgozva: a rendszer nem tudja, hogy a levelet a címzett szervere elfogadta-e. A Resend felületén (Emails, Logs) látszik.
 - Per-bérlő feladó (saját domain) nincs: minden levél a platform feladó-címéről megy.
 - A küldési korlátot (kvótát) a Resend csomagja adja; a rendszer nem figyeli.
+- **Lassú Resend a szinkron küldésnél:** a meghívó (és minden közvetlenül küldött levél) a kérésben megy ki, ezért egy lassú vagy akadozó Resend a kérést legfeljebb a `RESEND_CONNECT_TIMEOUT` + `RESEND_TIMEOUT` ideig (alapból 5 + 10 mp) tartja fel, mielőtt a levél a sorba kerül. Ha ez zavaró, csökkentsd a `RESEND_TIMEOUT`-ot (pl. 5); a sor feladata hosszabb, 60 mp-es időkorlátot kap.
+- **A `failed_jobs` felügyelete:** a megbukott levél teljes tartalma (címzett, hivatkozások) ott marad, amíg valaki törli. Hetente nézd át (`php artisan queue:failed`), a feldolgozott vagy elavult rekordokat töröld (`queue:forget <azonosító>`, vagy `queue:flush`); a go-live ellenőrzőlista levelezés-pontja is ezt kéri.
+- **Az újrapróbáló feladat `afterCommit`:** ha egy adatbázis-tranzakción belül dobja be a szállító, csak a tranzakció sikeres lezárása után kerül a sorba (visszagörgetéskor nem küld levelet). A szinkron első kísérlet a tranzakciótól független.
+- **A `RESEND_API_KEY` a `compose.prod.yaml`-ban opcionális** (alapértéke üres, hogy az SMTP-s telepítés ne igényelje); hiányát az `ft:preflight` `mail-resend-key` ellenőrzése jelzi `MAIL_MAILER=resend` mellett, a telepítő nem.
+- **Több `From` cím nem támogatott:** ha egy levélnek több feladó-címe van, csak az első kerül a kérésbe.

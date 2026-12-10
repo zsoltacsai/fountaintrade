@@ -32,6 +32,7 @@ final class SendResendMessage implements ShouldQueue
         #[SensitiveParameter] public readonly string $idempotencyKey,
     ) {
         $this->onQueue(QueueName::Mail->value);
+        $this->afterCommit();
     }
 
     public function handle(ResendClient $client, LoggerInterface $logger): void

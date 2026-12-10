@@ -58,23 +58,32 @@ final readonly class MailSection implements PreflightSection
         $baseUrl = strtolower(trim((string) $this->config->get('services.resend.base_url')));
         $domain = $this->fromDomain();
 
-        return [
-            CheckResult::when($key !== '', 'mail-resend-key', 'RESEND_API_KEY is set.', 'RESEND_API_KEY is empty: no message can be sent through Resend.'),
-            CheckResult::when(
-                $key === '' || str_starts_with($key, self::RESEND_KEY_PREFIX),
+        $results = [CheckResult::when($key !== '', 'mail-resend-key', 'RESEND_API_KEY is set.', 'RESEND_API_KEY is empty: no message can be sent through Resend.')];
+
+        if ($key !== '') {
+            $results[] = CheckResult::when(
+                str_starts_with($key, self::RESEND_KEY_PREFIX),
                 'mail-resend-key-format',
-                'RESEND_API_KEY has the Resend key format.',
+                'RESEND_API_KEY starts with "'.self::RESEND_KEY_PREFIX.'", as Resend API keys do.',
                 'RESEND_API_KEY does not start with "'.self::RESEND_KEY_PREFIX.'": check that it is a Resend API key.',
                 CheckStatus::Warn,
-            ),
-            CheckResult::when(str_starts_with($baseUrl, 'https://'), 'mail-resend-endpoint', 'RESEND_BASE_URL is an https URL.', 'RESEND_BASE_URL must be an https URL.'),
-            CheckResult::when(
-                $domain !== '' && ! $this->isSharedResendDomain($domain),
-                'mail-resend-from-domain',
-                'MAIL_FROM_ADDRESS uses an own sender domain.',
-                'MAIL_FROM_ADDRESS has no sender domain or uses the shared resend.dev test domain, which delivers only to the Resend account owner: verify your own domain in Resend.',
-            ),
-        ];
+            );
+        }
+
+        $results[] = CheckResult::when(str_starts_with($baseUrl, 'https://'), 'mail-resend-endpoint', 'RESEND_BASE_URL is an https URL.', 'RESEND_BASE_URL must be an https URL.');
+        $results[] = CheckResult::when(
+            $domain !== '' && ! $this->isSharedResendDomain($domain),
+            'mail-resend-from-domain',
+            'MAIL_FROM_ADDRESS uses an own sender domain.',
+            'MAIL_FROM_ADDRESS has no sender domain or uses the shared resend.dev test domain, which delivers only to the Resend account owner: verify your own domain in Resend.',
+        );
+
+        return $results;
+    }
+
+    private function isPlaceholderDomain(string $domain): bool
+    {
+        return preg_match('/(^|\.)example\.[a-z]+(\.[a-z]+)*$/', $domain) === 1;
     }
 
     private function isSharedResendDomain(string $domain): bool
@@ -122,6 +131,10 @@ final readonly class MailSection implements PreflightSection
         $address = strtolower(trim((string) $this->config->get('mail.from.address')));
         $valid = filter_var($address, FILTER_VALIDATE_EMAIL) !== false;
         $domain = $valid ? substr($address, (int) strrpos($address, '@') + 1) : '';
+
+        if ($this->isPlaceholderDomain($domain)) {
+            return CheckResult::fail('mail-from', 'MAIL_FROM_ADDRESS uses a placeholder domain (example.*), such as the framework default hello@example.com.');
+        }
 
         foreach (self::RESERVED_DOMAIN_SUFFIXES as $suffix) {
             if (str_ends_with('.'.$domain, $suffix)) {

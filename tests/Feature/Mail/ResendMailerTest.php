@@ -19,12 +19,15 @@ use Illuminate\Mail\MailManager;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use InvalidArgumentException;
 use Mockery;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
+use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
 final class ResendMailerTest extends TestCase
@@ -64,7 +67,7 @@ final class ResendMailerTest extends TestCase
                 && $request->method() === 'POST'
                 && $request->hasHeader('Authorization', 'Bearer '.self::KEY)
                 && $request->hasHeader('Idempotency-Key')
-                && $request['from'] === '"Vendolum" <noreply@vendolum.com>'
+                && $request['from'] === 'Vendolum <noreply@vendolum.com>'
                 && $request['to'] === ['guest@example.org']
                 && $request['subject'] === 'Welcome'
                 && str_contains($request['html'], '<p>Hello</p>');
@@ -247,6 +250,72 @@ final class ResendMailerTest extends TestCase
         $this->assertSame(6, $job->tries);
         $this->assertSame([30, 120, 600, 1800, 3600], $job->backoff);
         $this->assertSame(60, $job->timeout);
+        $this->assertTrue($job->afterCommit);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function displayNames(): array
+    {
+        return [
+            'plain words' => ['Vendolum', 'Vendolum <noreply@vendolum.com>'],
+            'words with a space' => ['Vendolum Support', 'Vendolum Support <noreply@vendolum.com>'],
+            'accented letters' => ['Árvíztűrő Kft', 'Árvíztűrő Kft <noreply@vendolum.com>'],
+            'digits' => ['Shop 24', 'Shop 24 <noreply@vendolum.com>'],
+            'comma' => ['Vendolum, Inc.', '"Vendolum, Inc." <noreply@vendolum.com>'],
+            'angle brackets' => ['Vendolum <Support>', '"Vendolum <Support>" <noreply@vendolum.com>'],
+            'quote and backslash' => ['A "B" \\ C', '"A \\"B\\" \\\\ C" <noreply@vendolum.com>'],
+            'no name' => ['', 'noreply@vendolum.com'],
+        ];
+    }
+
+    #[DataProvider('displayNames')]
+    public function test_the_sender_name_is_quoted_only_when_it_is_not_plain_words(string $name, string $expected): void
+    {
+        $email = (new Email)->from(new Address('noreply@vendolum.com', $name))->to('guest@example.org')->subject('Hello')->text('Hi');
+
+        $this->assertSame($expected, $this->app->make(ResendClient::class)->payload($email)['from']);
+    }
+
+    public function test_line_breaks_cannot_inject_headers_through_the_subject_the_names_or_the_headers(): void
+    {
+        $email = (new Email)
+            ->from(new Address('noreply@vendolum.com', "Vendolum\r\nBcc: evil@example.org"))
+            ->to(new Address('guest@example.org', "Guest\nBcc: evil@example.org"))
+            ->subject("Welcome\r\nBcc: evil@example.org")
+            ->text('Hi');
+        $email->getHeaders()->addTextHeader('X-Custom', "one\r\nBcc: evil@example.org");
+
+        $payload = $this->app->make(ResendClient::class)->payload($email);
+
+        $this->assertSame('Welcome Bcc: evil@example.org', $payload['subject']);
+        $this->assertArrayNotHasKey('bcc', $payload);
+        $this->assertSame('one Bcc: evil@example.org', $payload['headers']['X-Custom']);
+        $this->assertSame(0, preg_match('/[\r\n]/', $payload['from'].$payload['to'][0].$payload['subject'].$payload['headers']['X-Custom']));
+    }
+
+    public function test_an_address_with_a_line_break_is_refused_before_anything_is_sent(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new Address("guest@example.org\r\nBcc: evil@example.org");
+    }
+
+    public function test_the_queued_message_survives_serialization_with_its_attachment(): void
+    {
+        Http::fake(['api.resend.com/*' => Http::response([], 503)]);
+        Mail::to('guest@example.org')->send($this->mailable()->attachData('PDF-BYTES', 'receipt.pdf', ['mime' => 'application/pdf']));
+        $job = $this->queuedJob();
+        $client = $this->app->make(ResendClient::class);
+
+        $copy = unserialize(serialize($job));
+
+        $this->assertInstanceOf(SendResendMessage::class, $copy);
+        $this->assertSame($job->idempotencyKey, $copy->idempotencyKey);
+        $this->assertSame('mail', $copy->queue);
+        $this->assertSame($client->payload($job->email), $client->payload($copy->email));
+        $this->assertSame(base64_encode('PDF-BYTES'), $client->payload($copy->email)['attachments'][0]['content']);
     }
 
     private function send(): void

@@ -104,6 +104,10 @@ final class GoLivePreflightTest extends TestCase
             'bad smtp port' => [['mail.mailers.smtp.port' => 0], 'mail-smtp-port'],
             'reserved from address' => [['mail.from.address' => 'noreply@fountaintrade.test'], 'mail-from'],
             'empty from address' => [['mail.from.address' => ''], 'mail-from'],
+            'framework default from address' => [['mail.from.address' => 'hello@example.com'], 'mail-from'],
+            'example org from address' => [['mail.from.address' => 'noreply@example.org'], 'mail-from'],
+            'example subdomain from address' => [['mail.from.address' => 'noreply@mail.example.com'], 'mail-from'],
+            'example country domain from address' => [['mail.from.address' => 'noreply@example.co.uk'], 'mail-from'],
             'misspelled billing mode' => [['billing.mode' => 'Live'], 'billing-mode'],
             'live mode with the fake provider' => [['billing.mode' => 'live', 'billing.payment_provider' => 'fake'], 'billing-mode'],
             'real provider without webhook secrets' => [['billing.payment_provider' => 'stripe', 'billing.webhook_secrets' => []], 'billing-webhook-secrets'],
@@ -180,6 +184,23 @@ final class GoLivePreflightTest extends TestCase
         }
 
         $this->assertNull($this->findCheck($report, 'mail-smtp-host'));
+    }
+
+    public function test_a_sender_domain_that_only_contains_the_word_example_is_accepted(): void
+    {
+        config(['mail.from.address' => 'noreply@counterexample.com']);
+
+        $this->assertSame('ok', $this->statusOf($this->preflight()[1], 'mail-from'));
+    }
+
+    public function test_an_empty_resend_key_gets_no_format_verdict(): void
+    {
+        config(self::resend(['services.resend.key' => '']));
+
+        $report = $this->preflight()[1];
+
+        $this->assertSame('fail', $this->statusOf($report, 'mail-resend-key'));
+        $this->assertNull($this->findCheck($report, 'mail-resend-key-format'));
     }
 
     public function test_the_resend_checks_do_not_run_for_another_mailer(): void

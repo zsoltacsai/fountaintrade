@@ -10,6 +10,7 @@ use Illuminate\Http\Client\Response;
 use SensitiveParameter;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Header\UnstructuredHeader;
 use Symfony\Component\Mime\Part\DataPart;
 
 final readonly class ResendClient
@@ -63,7 +64,7 @@ final readonly class ResendClient
         $payload = [
             'from' => $this->addresses($email->getFrom())[0] ?? '',
             'to' => $this->addresses($email->getTo()),
-            'subject' => (string) $email->getSubject(),
+            'subject' => $this->singleLine((string) $email->getSubject()),
         ];
 
         foreach (['cc' => $email->getCc(), 'bcc' => $email->getBcc(), 'reply_to' => $email->getReplyTo()] as $field => $addresses) {
@@ -101,7 +102,27 @@ final readonly class ResendClient
      */
     private function addresses(array $addresses): array
     {
-        return array_values(array_map(static fn (Address $address): string => $address->toString(), $addresses));
+        return array_values(array_map($this->address(...), $addresses));
+    }
+
+    private function address(Address $address): string
+    {
+        $name = $this->singleLine($address->getName());
+
+        if ($name === '') {
+            return $address->getEncodedAddress();
+        }
+
+        if (preg_match('/^[\p{L}\p{N} ]+$/u', $name) === 1) {
+            return $name.' <'.$address->getEncodedAddress().'>';
+        }
+
+        return '"'.preg_replace('/["\\\\]/', '\\\\$0', $name).'" <'.$address->getEncodedAddress().'>';
+    }
+
+    private function singleLine(string $value): string
+    {
+        return trim((string) preg_replace('/\s*[\r\n]+\s*/', ' ', $value));
     }
 
     /**
@@ -113,7 +134,7 @@ final readonly class ResendClient
 
         foreach ($email->getHeaders()->all() as $header) {
             if (! in_array(strtolower($header->getName()), self::MANAGED_HEADERS, true)) {
-                $headers[$header->getName()] = $header->getBodyAsString();
+                $headers[$header->getName()] = $this->singleLine($header instanceof UnstructuredHeader ? $header->getValue() : $header->getBodyAsString());
             }
         }
 
