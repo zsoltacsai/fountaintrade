@@ -10,6 +10,7 @@ use FountainTrade\Billing\Contracts\InvalidSubscriptionTransition;
 use FountainTrade\Billing\Contracts\ProviderCancellationFailed;
 use FountainTrade\Billing\Contracts\SubscriptionStatus;
 use FountainTrade\Billing\Events\SubscriptionLifecycleEvent;
+use FountainTrade\Billing\Invoices\PlatformInvoiceRecorder;
 use FountainTrade\Billing\Models\CheckoutSession;
 use FountainTrade\Billing\Models\ProviderSubscription;
 use FountainTrade\Billing\Models\Subscription;
@@ -28,6 +29,7 @@ final readonly class WebhookEventProcessor
         private PaymentProviderRegistry $providers,
         private SubscriptionManager $manager,
         private SubscriptionChanges $changes,
+        private PlatformInvoiceRecorder $invoices,
         private ManagesTenantContext $tenants,
         private Dispatcher $events,
         private ProviderSubscriptionTerminator $terminator,
@@ -70,6 +72,10 @@ final readonly class WebhookEventProcessor
             $result = 'transition_skipped';
         }
 
+        if ($type === ProviderEventType::InvoicePaid && $result === 'applied') {
+            $this->recordInvoices($provider, $state);
+        }
+
         $status = match (true) {
             in_array($result, ['not_linked', 'session_mismatch'], true) => WebhookEvent::IGNORED,
             in_array($result, ['plan_mismatch', 'amount_mismatch', DuplicateSubscriptionAlerts::CODE], true) => WebhookEvent::FAILED,
@@ -77,6 +83,19 @@ final readonly class WebhookEventProcessor
         };
 
         $this->finish($event, $status, $result === 'applied' ? null : $result);
+    }
+
+    private function recordInvoices(PaymentProvider $provider, ProviderSubscriptionState $state): void
+    {
+        $link = ProviderSubscription::withoutTenantScope()
+            ->where('provider', $provider->name())
+            ->where('provider_subscription_ref', $state->ref)
+            ->first();
+        $subscription = $link instanceof ProviderSubscription ? Subscription::withoutTenantScope()->find($link->subscription_id) : null;
+
+        if ($subscription instanceof Subscription) {
+            $this->invoices->recordPaid($subscription, $provider, $state);
+        }
     }
 
     private function apply(WebhookEvent $event, ProviderEventType $type, ProviderSubscriptionState $state): string

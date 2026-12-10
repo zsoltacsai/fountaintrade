@@ -32,4 +32,9 @@ interface PaymentProvider
     public function portalUrl(string $subscriptionRef, string $returnUrl): string;
 
     public function retrieveSubscription(string $ref): ?ProviderSubscriptionState;
+
+    /**
+     * @return list<ProviderInvoiceState>
+     */
+    public function paidInvoices(string $subscriptionRef): array;
 }

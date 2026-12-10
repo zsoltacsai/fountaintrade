@@ -12,6 +12,7 @@ use FountainTrade\Billing\Contracts\PublicPriceCatalog;
 use FountainTrade\Billing\Contracts\SubscriptionStatus;
 use FountainTrade\Billing\Events\SubscriptionLifecycleEvent;
 use FountainTrade\Billing\Models\CheckoutSession;
+use FountainTrade\Billing\Models\PlatformSetting;
 use FountainTrade\Billing\Subscriptions\PlatformBillingQueries;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
@@ -177,7 +178,8 @@ final readonly class CheckoutStarter
      */
     private function paidCountries(): array
     {
-        $countries = $this->config->get('billing.paid_countries', ['HU']);
+        $setting = PlatformSetting::query()->where('key', 'paid_countries')->first()?->value;
+        $countries = is_array($setting) ? $setting : $this->config->get('billing.paid_countries', ['HU']);
 
         return is_array($countries) ? array_values(array_filter($countries, is_string(...))) : ['HU'];
     }

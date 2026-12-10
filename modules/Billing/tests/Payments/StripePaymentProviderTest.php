@@ -676,6 +676,40 @@ final class StripePaymentProviderTest extends TestCase
         $this->stripe()->portalUrl('sub_pt', 'https://app.test/app/billing');
     }
 
+    public function test_paid_invoices_are_listed_for_the_subscription_and_converted_to_the_internal_unit(): void
+    {
+        Http::fake(['api.stripe.com/v1/invoices*' => Http::response(['data' => [
+            [
+                'id' => 'in_1',
+                'currency' => 'huf',
+                'total' => 399000,
+                'total_taxes' => [['amount' => 0]],
+                'livemode' => false,
+                'billing_reason' => 'subscription_cycle',
+                'status_transitions' => ['paid_at' => 1900000100],
+                'lines' => ['data' => [['period' => ['start' => 1900000000, 'end' => 1902592000]]]],
+            ],
+            ['id' => 'in_2', 'currency' => 'eur', 'total' => 1990, 'tax' => 380, 'livemode' => true],
+            ['id' => 'in_bad', 'currency' => 'huf', 'total' => 399050],
+            ['currency' => 'eur', 'total' => 100],
+        ]])]);
+
+        $invoices = $this->stripe()->paidInvoices('sub_inv');
+
+        $this->assertCount(2, $invoices);
+        $this->assertSame(['in_1', 'HUF', 3990, 0, 'subscription_cycle', false], [$invoices[0]->ref, $invoices[0]->currency, $invoices[0]->grossMinor, $invoices[0]->taxMinor, $invoices[0]->reason, $invoices[0]->livemode]);
+        $this->assertSame(1900000100, $invoices[0]->paidAt?->getTimestamp());
+        $this->assertSame(1902592000, $invoices[0]->periodEnd?->getTimestamp());
+        $this->assertSame(['in_2', 'EUR', 1990, 380, true], [$invoices[1]->ref, $invoices[1]->currency, $invoices[1]->grossMinor, $invoices[1]->taxMinor, $invoices[1]->livemode]);
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'GET'
+            && str_contains($request->url(), '/v1/invoices?')
+            && str_contains($request->url(), 'subscription=sub_inv')
+            && str_contains($request->url(), 'status=paid'));
+
+        $this->expectException(ProviderRequestFailed::class);
+        $this->stripe()->paidInvoices('../customers');
+    }
+
     public function test_the_cancel_flag_cycle_and_customer_are_read_back_from_stripe(): void
     {
         Http::fake(['api.stripe.com/v1/subscriptions/sub_rb' => Http::response([

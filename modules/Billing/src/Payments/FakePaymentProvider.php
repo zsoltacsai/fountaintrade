@@ -59,6 +59,11 @@ final class FakePaymentProvider implements PaymentProvider
     private bool $credentialsMatch = true;
 
     /**
+     * @var array<string, list<ProviderInvoiceState>>
+     */
+    private array $invoices = [];
+
+    /**
      * @var array<string, CheckoutIntent>
      */
     private array $checkouts = [];
@@ -287,6 +292,26 @@ final class FakePaymentProvider implements PaymentProvider
     public function setPlan(string $ref, string $planSlug): void
     {
         $this->rebuild($ref, ['planSlug' => $planSlug]);
+    }
+
+    public function addPaidInvoice(string $subscriptionRef, string $invoiceRef, int $grossMinor, string $currency = 'HUF', bool $livemode = false, string $reason = 'subscription_cycle', int $taxMinor = 0): void
+    {
+        $this->invoices[$subscriptionRef][] = new ProviderInvoiceState(
+            $invoiceRef,
+            $livemode,
+            $currency,
+            $grossMinor,
+            $taxMinor,
+            CarbonImmutable::now()->subMonth(),
+            CarbonImmutable::now(),
+            CarbonImmutable::now(),
+            $reason,
+        );
+    }
+
+    public function paidInvoices(string $subscriptionRef): array
+    {
+        return $this->invoices[$subscriptionRef] ?? [];
     }
 
     public function forget(string $ref): void

@@ -123,6 +123,20 @@ A `StripePaymentProvider` (`billing.payment_provider=stripe`) a `PaymentProvider
 - **Kipróbálva:** Fake adapterrel és mockolt HTTP-vel. **Valódi Stripe-on még nem ellenőrzött** (a `price_data[product]`, az `always_invoice` és a `DELETE` viselkedése).
 - **Architekt:** additív szerződés-elem, `Contracts\ProviderCancellationFailed`.
 
+## B9 (2026-12-12): platform számlázás (az Invoicing-kiállítás nélkül)
+
+- **Mi van benne:** `billing_invoices` (a periódusos terhelés főkönyvi rekordja, bérlői, `restrictOnDelete`, egyedi `(provider, livemode, provider_invoice_id)` és `invoice_request_key` = `billing:<szolgáltató>:<szolgáltatói számla>:subscription_invoice`); a webhook-feldolgozó az `invoice_paid` után a szolgáltatótól visszaolvassa a kifizetett számlákat (`PaymentProvider::paidInvoices`, Stripe: `GET /v1/invoices?status=paid&subscription=…`) és mindegyikhez pontosan egy rekordot ír (az ismétlés nem duplikál); `TaxTreatmentResolver` (adókezelés-pillanatkép a soron: `domestic`/`aam`/`reverse_charge`/`oss`/`out_of_scope`); a fizethető országok kapuja (D4) platform-beállításként (`paid_countries` a `billing_platform_settings`-ben, a `billing.paid_countries` config az alapérték, `['HU']`); `PlatformInvoiceIssuer` (a Billing saját belső portja a kiállítás felé) és az alapértelmezett `ManualInvoiceIssuer`; sorfeladat `RequestPlatformInvoice` (egyedi, nem a webhook-tranzakció része); havi export a kézi kiállításhoz (`ft:billing:invoices:export YYYY-MM [--test]` és a platform admin `GET /admin/billing/invoices/export?month=`); bérlői számlalista (`/app/billing/invoices`, `billing.subscription.view`) és PDF-letöltés.
+- **Flag:** `billing.platform-invoicing` (alapból ki). Kikapcsolva nincs rekord, a bérlői és admin útvonalak 404-et adnak.
+- **Állapotok (`billing_invoices.status`):** `test` (teszt módú fizetés: rekord van, az issuer sosem hívódik, élő számla nem készül), `recorded` (élő fizetés, a kérés sorban), `manual` (a `ManualInvoiceIssuer` eredménye: a tulajdonos a havi exportból állítja ki; a PDF nincs), `drafted` / `issued` (az Invoicing válasza), `uncertain` (az issuer hibázott: **nem kérünk újat**, az Invoicing egyeztetését várjuk), `failed`.
+- **Adókezelés:** alapból `aam` (0%), a platform ÁFA-státusza a `billing.platform_vat_status` (`BILLING_PLATFORM_VAT_STATUS`: `aam` / `vat_registered`) és a `billing.tax.default_rate_basis_points` konfigurációból jön; uniós adóalany csak tárolt VIES-hivatkozással `reverse_charge` (a VIES-ellenőrzés még nincs bekötve, ezért ma `oss` lesz); EU-n kívül `out_of_scope`. **Minden jogi állítás könyvelői egyeztetésre vár** (a tervben D4/D5), a külföldi bérlők számlájához úgyis az Invoicing devizás árfolyam- és NAV-adatai kellenek. Az ÁFA-kulcsot nem a Core `VatRate` törzséből olvassuk (a konfigurációból), ez a B12 előtti nyitott pont.
+- **Nyitott könyvelői kérdések (D6), javaslattal:** (1) *ÁFA-kulcs:* a `billing.tax.default_rate_basis_points` ma 2700 (27%), csak `vat_registered` állapotnál él; javaslat: az AAM státuszból az ÁFA-körbe lépés napján a könyvelő jóváhagyásával kapcsolják át, az átállás előtti számlákat nem érinti. (2) *Kerekítés:* a bruttóból számolunk visszafelé (`net = round(gross / (1 + kulcs))`, fél felfelé, minor egységben, `tax = gross − net`), tehát a Stripe-ban fizetett bruttó a mérvadó és a számla végösszege soha nem tér el tőle; javaslat: számlánként egyszer kerekítünk (nem tételenként), a forint miatt a végösszeg kerekítése a Stripe-ra marad. (3) *Deviza:* nem HUF számlánál a NAV-hoz szükséges HUF-átszámítás az Invoicing árfolyamát igényli (SZ5); javaslat: az MNB napi árfolyama a teljesítés napján. (4) *Uniós B2B:* a fordított adózás VIES-hivatkozás nélkül nem él, addig OSS-kulcs; javaslat: a VIES-ellenőrzés beállítása után a könyvelő hagyja jóvá az OSS-jelentés rendjét. Egyik pont sem kerül élesbe a könyvelői egyeztetés előtt.
+- **Összeg-ellenőrzés:** az `amount_mismatch` jelzi, ha egy `subscription_create`/`subscription_cycle` számla végösszege eltér az előfizetés szolgáltatói áráról, vagy a szolgáltató adója eltér a feloldó által számolttól (arányosított csomagváltási számla nem jelzi).
+- **Adatmegőrzés (SZ6 Billing-oldali fele):** ha a bérlőnek van `billing_invoices` sora, a `BillingDataPurger` az előfizetést és az eseményeit nem törli (csak a nem számviteli sorokat: Checkout, váltás, szolgáltatói kapcsolat, értesítésnapló, kuponbeváltás, próba-zárolás). A Core `tenants` fizikai törlése továbbra is blokkolt (`restrictOnDelete`); a Core törlési folyamatának `RetentionGuard`-hívása az Architekt (SZ6) feladata.
+- **Szerződés-igények az Architektnek (a Billing nem módosít Core-t vagy Invoicinget):**
+  - **SZ5 (Invoicing):** `Contracts\PlatformInvoiceRequests` (név a modul döntése): számla-piszkozat kérése idempotens kulccsal (`operation_key` = `invoice_request_key`) a platform bérlő nevében (`runAs`), kiállítás kérése, állapot lekérdezése (`drafted`/`issued`/`uncertain`/`failed`), PDF átadása. A Billing oldalán a `PlatformInvoiceIssuer` (`request(InvoiceRequest): InvoiceIssuance`, `pdf(string): ?string`) a kész hely: az SZ5 megjelenése után egy adapter (`InvoicingPlatformInvoiceIssuer`) kötendő a `ManualInvoiceIssuer` helyére, a kapuk (provider preflight, számladátum) megkerülése nélkül.
+  - **SZ6 (Core / 7a):** a tenant végleges törlése előtt a Billing `RetentionGuard` hívása; a nem kötelező mezők anonimizálása a GDPR-folyamatban.
+- **Nincs benne / nincs kipróbálva:** az éles kiállítás (SZ5 hiányzik, ezért a `manual` ág az éles), a VIES-ellenőrzés, a sztornó/jóváírás (B12), a számla e-mailes kézbesítése (a Billing értesítése, javaslat), valódi Stripe-fiók. Kipróbálva: Fake adapterrel és mockolt HTTP-vel (`PlatformInvoicingTest`, `TaxTreatmentResolverTest`, `StripePaymentProviderTest`).
+
 ## Nyilvános szerződések (`src/Contracts`)
 
 - `SubscriptionSummary` (olvasó): `forTenant(int): ?SubscriptionData`, `forTenants(list<int>): array<int, SubscriptionData>`. Nem tartalmaz személyes adatot vagy szolgáltatói azonosítót.
@@ -143,7 +157,7 @@ A `StripePaymentProvider` (`billing.payment_provider=stripe`) a `PaymentProvider
 
 ## Beállításkulcsok
 
-`friend_registration_enabled` (`billing_platform_settings`, alapból ki), a `FriendRegistrationSwitch` kezeli. Környezeti változó: `BILLING_IDENTITY_KEY` (a `config/billing.php`-ban).
+`friend_registration_enabled` (`billing_platform_settings`, alapból ki), a `FriendRegistrationSwitch` kezeli. `paid_countries` (`billing_platform_settings`, JSON lista; ha nincs, a `billing.paid_countries` config, `["HU"]`): a fizethető országok (B9). Környezeti változó: `BILLING_IDENTITY_KEY` (a `config/billing.php`-ban).
 
 ## Jogosultságok
 
@@ -161,7 +175,7 @@ A mátrix: [`docs/permissions.md`](../../permissions.md) `## billing`; a HTTP-te
 - `billing.trial`: a 14 napos próba az új bérlőknek, alapból ki.
 - `billing.enforcement`: a csak olvasható mód érvényesítése (Core `tenant` middleware) és a felfüggesztés/visszaaktiválás admin; alapból ki.
 - `billing.checkout`: a webhook végpont és a platform admin Fizetések oldala (B6, még csak a Fake szolgáltatóval); alapból ki. Éles fizetéshez a terv 6.4 három kapuja (flag, `BILLING_MODE=live`, kulcs-előtag) a B7-ben jön.
-- Későbbi flag (a terv 10.3): `billing.platform-invoicing`; a használó szelettel kerül a `module.json`-ba.
+- `billing.platform-invoicing`: a fizetett periódusok rekordja (`billing_invoices`), a havi export és a bérlői számlalista (B9); alapból ki.
 
 ## Táblák (előtag: `billing_`)
 
@@ -169,6 +183,8 @@ A mátrix: [`docs/permissions.md`](../../permissions.md) `## billing`; a HTTP-te
 |---|---|---|
 | `billing_subscriptions` | igen | `tenant_id` (egyedi, `restrictOnDelete`), `public_id` (egyedi ULID), `status`, `billing_mode`, `plan_slug`, `comped_until`, `canceled_at`; index `(status, comped_until)` |
 | `billing_subscription_events` | igen | hozzáfűzős: `subscription_id`, `tenant_id` (mindkettő `restrictOnDelete`), `event`, `from_status`, `to_status`, `billing_mode`, `plan_slug`, `source`, `note`, `occurred_at`; index `(subscription_id, occurred_at)`, `(tenant_id, occurred_at)` |
+
+B9 tábla: `billing_invoices` (lásd a B9 szakaszt).
 
 B8 tábla: `billing_subscription_changes` (lásd a B8 szakaszt).
 

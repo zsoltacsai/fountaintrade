@@ -184,6 +184,57 @@ final class StripePaymentProvider implements PaymentProvider
         return is_string($url) && str_starts_with($url, 'https://') ? $url : throw ProviderRequestFailed::malformed();
     }
 
+    public function paidInvoices(string $subscriptionRef): array
+    {
+        $body = $this->send('get', '/v1/invoices?status=paid&limit=20&subscription='.$this->subscriptionPath($subscriptionRef));
+        $data = is_array($body['data'] ?? null) ? $body['data'] : [];
+        $invoices = [];
+
+        foreach ($data as $invoice) {
+            if (! is_array($invoice) || ! is_string($invoice['id'] ?? null) || ! is_string($invoice['currency'] ?? null) || ! is_int($invoice['total'] ?? null)) {
+                continue;
+            }
+
+            $gross = ProviderMoney::fromStripe($invoice['total'], $invoice['currency']);
+            $tax = ProviderMoney::fromStripe($this->invoiceTax($invoice), $invoice['currency']);
+
+            if ($gross === null || $tax === null) {
+                continue;
+            }
+
+            $period = is_array($invoice['lines']['data'][0]['period'] ?? null) ? $invoice['lines']['data'][0]['period'] : [];
+            $paidAt = $invoice['status_transitions']['paid_at'] ?? null;
+
+            $invoices[] = new ProviderInvoiceState(
+                $invoice['id'],
+                ($invoice['livemode'] ?? false) === true,
+                strtoupper($invoice['currency']),
+                $gross,
+                $tax,
+                is_int($period['start'] ?? null) ? CarbonImmutable::createFromTimestamp($period['start']) : null,
+                is_int($period['end'] ?? null) ? CarbonImmutable::createFromTimestamp($period['end']) : null,
+                is_int($paidAt) ? CarbonImmutable::createFromTimestamp($paidAt) : null,
+                $this->stringOrNull($invoice['billing_reason'] ?? null),
+            );
+        }
+
+        return $invoices;
+    }
+
+    /**
+     * @param  array<mixed>  $invoice
+     */
+    private function invoiceTax(array $invoice): int
+    {
+        if (is_int($invoice['tax'] ?? null)) {
+            return $invoice['tax'];
+        }
+
+        $taxes = is_array($invoice['total_taxes'] ?? null) ? $invoice['total_taxes'] : [];
+
+        return array_sum(array_map(static fn (mixed $tax): int => is_array($tax) && is_int($tax['amount'] ?? null) ? $tax['amount'] : 0, $taxes));
+    }
+
     public function verifyWebhook(string $rawBody, array $headers): ProviderEvent
     {
         if (! $this->signature->verify($rawBody, $headers[self::SIGNATURE_HEADER] ?? null, $this->webhookSecrets(), CarbonImmutable::now()->getTimestamp())) {

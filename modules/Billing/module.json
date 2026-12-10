@@ -37,6 +37,10 @@
         "billing.checkout": {
             "description": "Payment provider integration: the webhook endpoint, the payment status and webhook log pages in the platform admin.",
             "since": "2.0.0"
+        },
+        "billing.platform-invoicing": {
+            "description": "Record paid subscription periods as platform invoices, the monthly export for manual issuing and the workspace invoice list.",
+            "since": "2.0.0"
         }
     },
     "providers": [
