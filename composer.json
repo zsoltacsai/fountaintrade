@@ -146,7 +146,13 @@
                                      },
                    "platform":  {
                                     "php":  "8.5.0"
-                                }
+                                },
+                   "audit":  {
+                                 "ignore":  {
+                                                "PKSA-4hy6-m98j-dz9f":  "False positive (GHSA-5wcm-3v2w-8362, CVE-2026-114508): the Packagist range >=12.45.0|<13.27.0 is malformed (| is OR), upstream 13.x is fixed in 13.27.0. Remove when Packagist corrects the range.",
+                                                "PKSA-8qx3-n5y5-vvnd":  "False positive (GHSA-78fx-h6xr-vch4, CVE-2025-27515): the Packagist range <11.44.1|>=12|<12.1.1 is malformed (| is OR), upstream fixed in 12.1.1 and 11.44.1. Remove when Packagist corrects the range."
+                                            }
+                             }
                },
     "minimum-stability":  "stable",
     "prefer-stable":  true,
