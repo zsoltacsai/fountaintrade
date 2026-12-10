@@ -119,6 +119,9 @@ defineOptions({
         :canManageTwoFactor="canManageTwoFactor"
         :requiresConfirmation="requiresConfirmation"
         :twoFactorEnabled="twoFactorEnabled"
+        :twoFactorRequired="twoFactorRequired"
+        :autoStartSetup="autoStartSetup"
+        :recoveryCodesRemaining="recoveryCodesRemaining"
     />
 
     <ManagePasskeys

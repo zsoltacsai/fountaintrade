@@ -6,6 +6,7 @@ import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
 import BillingBanner from '@/components/BillingBanner.vue';
 import CookieConsent from '@/components/marketing/CookieConsent.vue';
 import DpaBanner from '@/components/DpaBanner.vue';
+import TwoFactorBanner from '@/components/TwoFactorBanner.vue';
 import { Toaster } from '@/components/ui/sonner';
 import type { BreadcrumbItem } from '@/types';
 
@@ -25,6 +26,7 @@ withDefaults(defineProps<Props>(), {
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />
             <BillingBanner />
             <DpaBanner />
+            <TwoFactorBanner />
             <slot />
         </AppContent>
         <Toaster />
