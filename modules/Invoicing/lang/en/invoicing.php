@@ -11,6 +11,7 @@ return [
     'deleted' => 'Invoice #:id deleted.',
     'issued' => 'Invoice :number issued.',
     'issue_pending' => 'The provider has not confirmed the result. Do not issue again; check the provider status.',
+    'reconcile_reverted' => 'The provider has no record of the issuance, so the invoice was returned to draft. Check the data and issue it again. Error reference: :reference',
     'reconciled' => 'The provider status has been checked.',
     'issue_confirm' => 'Issue invoice :number? An issued invoice cannot be edited.',
     'storno_confirm' => 'Create a storno draft for invoice :number?',
@@ -107,5 +108,6 @@ return [
         'missing_seller_profile' => 'A complete seller billing profile is required to issue an invoice.',
         'provider_unavailable' => 'No invoice provider is configured for this workspace.',
         'not_uncertain' => 'Only invoices with an uncertain status can be reconciled.',
+        'provider_rejected' => 'The provider definitively rejected the invoice, so it remains a draft. Fix the cause and issue it again. Error reference: :reference',
     ],
 ];

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -76,6 +76,9 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+
+const page = usePage();
+const invoiceError = computed(() => page.props.errors?.invoice ?? '');
 
 const searchTerm = ref(props.filters.search);
 const statusFilter = ref(props.filters.status);
@@ -403,6 +406,15 @@ const reconcileInvoice = (invoice: Invoice): void => {
             :title="t('invoicing::invoicing.title')"
             :description="t('invoicing::invoicing.description')"
         />
+
+        <div
+            v-if="invoiceError"
+            role="alert"
+            class="rounded-md border border-red-300 bg-red-50 p-4 dark:border-red-900 dark:bg-red-950"
+            data-test="invoice-error"
+        >
+            <InputError :message="invoiceError" />
+        </div>
 
         <a
             href="/app/invoicing/help"

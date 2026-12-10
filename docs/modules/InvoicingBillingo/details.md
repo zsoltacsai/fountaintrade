@@ -5,7 +5,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 ## Friss állapot (2026-12-03)
 
 - A Billingo v3 `organization-settings/profile` válaszát a beállítási felületről indított, jogosultságvédett ellenőrzés egyezteti a tenant seller profillal (név, adószám, ország, irányítószám, város, cím, megadott csoport- és EU-adószám). A kiválasztott számlatömbnek és bankszámlának szerepelnie kell a v3 katalógusban, a bankszámlaszámnak egyeznie kell a tenant bankAccount/IBAN mezővel. Csak app-key HMAC és időbélyeg marad az adatbázisban; beállításváltozáskor a proof törlődik.
-- A v3 POST-útvonal és reconcile közös, tenant-szintű, 32 hex karakteres hash `vendor_id`-t használ; az operation key nincs kiküldve. A számlakiállítás csak a `Europe/Budapest` szerinti aktuális számladátummal fogadható el, a Billingo visszaadott dátumának pontosan egyeznie kell.
+- A v3 POST-útvonal és reconcile közös, a bérlőből és a számla azonosítójából képzett, 32 hex karakteres hash `vendor_id`-t használ (számlánként stabil, ezért a végleges elutasítás után visszaállított piszkozat újrakiállításakor is ugyanaz); az operation key nincs kiküldve. A POST előtt az adapter lekérdezi a `GET /documents/vendor/{vendor_id}` végpontot: ha a bizonylat már létezik (a „végleges” elutasítás ellenére létrejött), átveszi, nem küld újabb POST-ot. A számlakiállítás csak a `Europe/Budapest` szerinti aktuális számladátummal fogadható el, a Billingo visszaadott dátumának pontosan egyeznie kell.
 - `invoicing-billingo.issuance_enabled` alapértéke `false`; módosítás/sztornó nem támogatott, a modul provider registryjébe nincs felvéve. API POST nem történt, jogi mező-ellenőrzés és teszt/CI még hátravan.
 
 - Billingo saját tenant-beállítás, partner- és explicit ÁFA-mapping táblák/modellek, tenant-scoped repository és buyer-snapshot HMAC fingerprint került a külön mapping PR-be.
@@ -21,6 +21,8 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 - API-kulcs kizárólag tenantonkénti `InvoiceProviderCredentials` objektumból olvasható.
 - Kapcsolatpróba a `GET /documents?per_page=1` végponttal működik.
 - Bizonytalan művelet egyeztetése a `GET /documents/vendor/{vendor_id}` végponttal történik; egyezés hiánya nem indít ismételt kiállítást.
+- Végleges elutasítás (`InvoiceProviderRejected`): a `POST /documents` 4xx válasza a 408, 409, 425 és 429 kivételével; az adatok nem leképezhetők vagy a kibocsátó-profil már nem egyezik (`UnsupportedInvoiceData`, a kiállítás ki van kapcsolva); az egyeztetés 404-e (`document_not_found`). Időtúllépés, kapcsolati hiba, 5xx és a fenti kivételes 4xx-ek bizonytalanok maradnak. A Billingo válasz-törzse nem kerül naplóba vagy kivételbe.
+
 - Az egyeztetés csak az eredeti számla normál/módosító/sztornó típusának megfelelő provider dokumentumot fogadja el.
 - PDF a `GET /documents/{id}/download`, NAV-státusz a `GET /documents/{id}/online-szamla` végponton kérhető le.
 - A NAV-státusz olvasó csak a formai ellenőrzésen átment `status` kódot adja vissza; teljes provider payloadot nem továbbít.

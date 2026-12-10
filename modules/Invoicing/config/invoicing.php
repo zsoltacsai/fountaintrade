@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 return [
     'providers' => [],
+    'rejection_grace_seconds' => 900,
     'development_issuer' => [
         'enabled' => false,
     ],

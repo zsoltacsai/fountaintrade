@@ -13,10 +13,18 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class RecordInvoiceProviderResult
 {
+    public function __construct(private ProviderFailureLog $failures) {}
+
     public function record(int $invoiceId, string $operationKey, InvoiceProviderResult $result): Invoice
     {
         [$updated, $becameIssued] = DB::transaction(function () use ($invoiceId, $operationKey, $result): array {
             $invoice = Invoice::query()->with('lines')->lockForUpdate()->findOrFail($invoiceId);
+
+            if ($invoice->status === InvoiceStatus::Draft && $this->confirmsExistingDocument($result)) {
+                $this->failures->recordLateConfirmation($invoice, $result);
+
+                return [$invoice, false];
+            }
 
             if ($invoice->status !== InvoiceStatus::Uncertain || ! hash_equals((string) $invoice->operation_key, $operationKey)) {
                 return [$invoice, false];
@@ -62,5 +70,12 @@ final readonly class RecordInvoiceProviderResult
         }
 
         return $updated;
+    }
+
+    private function confirmsExistingDocument(InvoiceProviderResult $result): bool
+    {
+        return $result->status === InvoiceStatus::Issued
+            && $result->invoiceNumber !== null
+            && $result->providerInvoiceId !== null;
     }
 }

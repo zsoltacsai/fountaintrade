@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderRejected;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
@@ -48,6 +49,7 @@ final class PrivateApiInvoiceTest extends TestCase
         $this->app->instance(VatRateResolver::class, $rates);
         FakeInvoiceProvider::$ready = true;
         FakeInvoiceProvider::$issueResult = null;
+        FakeInvoiceProvider::$issueFailure = null;
         FakeInvoiceProvider::$issueCalls = 0;
         config(['invoicing.providers.fake' => FakeInvoiceProvider::class]);
     }
@@ -396,6 +398,32 @@ final class PrivateApiInvoiceTest extends TestCase
             ->assertJsonMissingPath('error.details.reason');
 
         $this->assertSame(0, FakeInvoiceProvider::$issueCalls);
+    }
+
+    public function test_a_definitive_provider_rejection_answers_409_with_an_error_reference_and_allows_a_retry(): void
+    {
+        $access = $this->serviceAccess(scopes: PrivateApiScope::values());
+        $this->actAsTenant($access['tenantId']);
+        $this->app->make(InvoiceProviderSettingsDirectory::class)->select('fake', ['api_key' => 'fake-api-secret-1234']);
+        FakeInvoiceProvider::$issueFailure = InvoiceProviderRejected::because('provider_http_error', 422);
+        $payload = $this->apiPayload(['issue' => true, 'lines' => [['description' => 'Consulting', 'quantity' => '1', 'unit_price' => '1000', 'vat_rate_bp' => 2700, 'vat_rate_code' => 'standard']]]);
+
+        $response = $this->postJson(self::API.'/invoices', $payload, $this->bearer($access['raw'], $this->idempotencyKey()))
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'issuing_unavailable')
+            ->assertJsonMissingPath('error.details.reason');
+
+        $this->assertMatchesRegularExpression('/^[0-9a-z]{26}$/', (string) $response->json('error.details.error_reference'));
+        $invoice = Invoice::withoutTenantScope()->firstOrFail();
+        $this->assertSame(InvoiceStatus::Draft, $invoice->status);
+        $this->assertNull($invoice->operation_key);
+
+        FakeInvoiceProvider::$issueFailure = null;
+        FakeInvoiceProvider::$issueResult = new InvoiceProviderResult(InvoiceStatus::Issued, 'provider-1', 'FAKE-2026-1', issuedAt: CarbonImmutable::now(), invoiceDate: CarbonImmutable::now());
+
+        $this->postJson(self::API.'/invoices/'.$invoice->id.'/issue', [], $this->bearer($access['raw'], $this->idempotencyKey()))
+            ->assertOk()
+            ->assertJsonPath('data.status', 'issued');
     }
 
     public function test_the_issue_endpoint_requires_a_matching_idempotency_key(): void

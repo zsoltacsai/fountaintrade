@@ -8,7 +8,7 @@ use RuntimeException;
 
 final class InvalidInvoice extends RuntimeException
 {
-    private function __construct(public readonly string $reason)
+    private function __construct(public readonly string $reason, public readonly ?string $reference = null)
     {
         parent::__construct($reason);
     }
@@ -71,5 +71,10 @@ final class InvalidInvoice extends RuntimeException
     public static function notUncertain(): self
     {
         return new self('not_uncertain');
+    }
+
+    public static function providerRejected(string $reference): self
+    {
+        return new self('provider_rejected', $reference);
     }
 }

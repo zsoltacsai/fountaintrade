@@ -379,7 +379,7 @@ final readonly class InvoiceController
             $data = $this->issuer->issue($invoice, $validated['operation_key'], $this->actorId($request));
         } catch (InvalidInvoice $exception) {
             throw ValidationException::withMessages([
-                'invoice' => $this->errorMessage($exception->reason),
+                'invoice' => $this->errorMessage($exception->reason, $exception->reference),
             ]);
         }
 
@@ -401,7 +401,8 @@ final readonly class InvoiceController
         Gate::authorize('invoicing.invoices.manage');
 
         try {
-            $data = $this->reconciler->reconcile($invoice)->load('lines')->toData();
+            [$reconciled, $reference] = $this->reconciler->reconcileWithReference($invoice);
+            $data = $reconciled->load('lines')->toData();
         } catch (InvalidInvoice $exception) {
             throw ValidationException::withMessages([
                 'invoice' => $this->errorMessage($exception->reason),
@@ -412,7 +413,14 @@ final readonly class InvoiceController
             return response()->json(['invoice' => $this->serialize($data, app()->getLocale())]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing::invoicing.reconciled')]);
+        $reverted = $data->status === InvoiceStatus::Draft;
+
+        Inertia::flash('toast', [
+            'type' => $reverted ? 'warning' : 'success',
+            'message' => $reverted
+                ? __('invoicing::invoicing.reconcile_reverted', ['reference' => $reference ?? '-'])
+                : __('invoicing::invoicing.reconciled'),
+        ]);
 
         return redirect()->route('invoicing.index');
     }
@@ -560,7 +568,7 @@ final readonly class InvoiceController
         };
     }
 
-    private function errorMessage(string $reason): string
+    private function errorMessage(string $reason, ?string $reference = null): string
     {
         return match ($reason) {
             'empty_lines' => __('invoicing::invoicing.errors.empty_lines'),
@@ -572,6 +580,7 @@ final readonly class InvoiceController
             'missing_seller_profile' => __('invoicing::invoicing.errors.missing_seller_profile'),
             'provider_unavailable' => __('invoicing::invoicing.errors.provider_unavailable'),
             'not_uncertain' => __('invoicing::invoicing.errors.not_uncertain'),
+            'provider_rejected' => __('invoicing::invoicing.errors.provider_rejected', ['reference' => $reference ?? '-']),
             'invalid_pdf' => __('invoicing::invoicing.errors.invalid_pdf'),
             'pdf_already_stored' => __('invoicing::invoicing.errors.pdf_already_stored'),
             default => __('invoicing::invoicing.errors.unknown_tenant'),

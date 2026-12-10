@@ -26,6 +26,12 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderPrefl
 
     public static int $issueCalls = 0;
 
+    public static ?\Throwable $issueFailure = null;
+
+    public static ?\Throwable $reconcileFailure = null;
+
+    public static ?\Throwable $stornoFailure = null;
+
     public function code(): string
     {
         return 'fake';
@@ -49,6 +55,10 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderPrefl
         string $operationKey,
     ): InvoiceProviderResult {
         self::$issueCalls++;
+
+        if (self::$issueFailure !== null) {
+            throw self::$issueFailure;
+        }
 
         return self::$issueResult ?? new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null);
     }
@@ -87,6 +97,10 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderPrefl
         InvoiceProviderCredentials $credentials,
         string $operationKey,
     ): InvoiceProviderResult {
+        if (self::$stornoFailure !== null) {
+            throw self::$stornoFailure;
+        }
+
         return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null);
     }
 
@@ -95,6 +109,10 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderPrefl
         InvoiceProviderCredentials $credentials,
         string $operationKey,
     ): InvoiceProviderResult {
+        if (self::$reconcileFailure !== null) {
+            throw self::$reconcileFailure;
+        }
+
         return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null);
     }
 
