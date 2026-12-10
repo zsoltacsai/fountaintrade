@@ -72,15 +72,13 @@ final readonly class CheckoutStarter
 
         $quote = $this->catalog->quote($planSlug, $addons, $this->catalog->currencyFor($detail->summary->currencyCode), $cycle);
 
-        $supersededRefs = CheckoutSession::query()
+        $supersededRefs = array_values(array_filter(CheckoutSession::query()
             ->where('status', CheckoutSession::PENDING)
             ->where('provider', $provider->name())
             ->where('livemode', $provider->mode()->isLive())
             ->whereNotNull('provider_session_ref')
             ->pluck('provider_session_ref')
-            ->filter(static fn (mixed $ref): bool => is_string($ref))
-            ->values()
-            ->all();
+            ->all(), is_string(...)));
 
         try {
             $session = $this->database->transaction(function () use ($tenantId, $userId, $planSlug, $cycle, $addons, $quote, $provider): CheckoutSession {
