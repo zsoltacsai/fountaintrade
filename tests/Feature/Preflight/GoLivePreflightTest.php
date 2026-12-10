@@ -104,12 +104,31 @@ final class GoLivePreflightTest extends TestCase
             'bad smtp port' => [['mail.mailers.smtp.port' => 0], 'mail-smtp-port'],
             'reserved from address' => [['mail.from.address' => 'noreply@fountaintrade.test'], 'mail-from'],
             'empty from address' => [['mail.from.address' => ''], 'mail-from'],
+            'framework default from address' => [['mail.from.address' => 'hello@example.com'], 'mail-from'],
+            'example org from address' => [['mail.from.address' => 'noreply@example.org'], 'mail-from'],
+            'example subdomain from address' => [['mail.from.address' => 'noreply@mail.example.com'], 'mail-from'],
+            'example country domain from address' => [['mail.from.address' => 'noreply@example.co.uk'], 'mail-from'],
             'misspelled billing mode' => [['billing.mode' => 'Live'], 'billing-mode'],
             'live mode with the fake provider' => [['billing.mode' => 'live', 'billing.payment_provider' => 'fake'], 'billing-mode'],
             'real provider without webhook secrets' => [['billing.payment_provider' => 'stripe', 'billing.webhook_secrets' => []], 'billing-webhook-secrets'],
             'local filesystem' => [['filesystems.default' => 'local'], 'filesystem-default'],
             'synchronous queue' => [['queue.default' => 'sync'], 'queue-connection'],
+            'resend without a key' => [self::resend(['services.resend.key' => '']), 'mail-resend-key'],
+            'resend with a blank key' => [self::resend(['services.resend.key' => '   ']), 'mail-resend-key'],
+            'resend over plain http' => [self::resend(['services.resend.base_url' => 'http://api.resend.com']), 'mail-resend-endpoint'],
+            'resend without a from address' => [self::resend(['mail.from.address' => '']), 'mail-resend-from-domain'],
+            'resend from the shared test domain' => [self::resend(['mail.from.address' => 'onboarding@resend.dev']), 'mail-resend-from-domain'],
+            'resend from a reserved domain' => [self::resend(['mail.from.address' => 'noreply@fountaintrade.test']), 'mail-from'],
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private static function resend(array $overrides = []): array
+    {
+        return [...['mail.default' => 'resend', 'services.resend.key' => 're_preflight_key', 'services.resend.base_url' => 'https://api.resend.com'], ...$overrides];
     }
 
     /**
@@ -143,12 +162,52 @@ final class GoLivePreflightTest extends TestCase
             'no update signing key' => [['updates.signing_key' => null], 'update-signing-key'],
             'error reporting off' => [['error-reporting.dsn' => null], 'error-reporting'],
             'no smtp credentials' => [['mail.mailers.smtp.username' => null], 'mail-smtp-credentials'],
+            'resend key in an unknown format' => [self::resend(['services.resend.key' => 'not-a-resend-key']), 'mail-resend-key-format'],
             'invalid platform admin entry' => [['platform.admins' => ['owner@example.org', 'not-an-address']], 'platform-admins'],
             'live billing mode' => [['billing.mode' => 'live', 'billing.payment_provider' => 'stripe', 'billing.stripe.secret_key' => 'sk_live_abc', 'billing.stripe.product_id' => 'prod_sentinel', 'billing.webhook_secrets' => ['whsec-sentinel']], 'billing-mode'],
             'short identity key' => [['billing.identity_key' => 'short'], 'billing-identity-key'],
             'production nav endpoint' => [['services.nav.base_url' => 'https://api.onlineszamla.nav.gov.hu/invoiceService/v3'], 'nav-invoice-endpoint'],
             'nav receipt production switch' => [['receipt-data.production_enabled' => true], 'nav-receipt-production'],
         ];
+    }
+
+    public function test_a_complete_resend_configuration_passes_without_smtp_checks(): void
+    {
+        config(self::resend());
+
+        [$exit, $report] = $this->preflight(['--strict' => true]);
+
+        $this->assertSame(0, $exit);
+
+        foreach (['mail-mailer', 'mail-resend-key', 'mail-resend-key-format', 'mail-resend-endpoint', 'mail-resend-from-domain', 'mail-from'] as $check) {
+            $this->assertSame('ok', $this->statusOf($report, $check));
+        }
+
+        $this->assertNull($this->findCheck($report, 'mail-smtp-host'));
+    }
+
+    public function test_a_sender_domain_that_only_contains_the_word_example_is_accepted(): void
+    {
+        config(['mail.from.address' => 'noreply@counterexample.com']);
+
+        $this->assertSame('ok', $this->statusOf($this->preflight()[1], 'mail-from'));
+    }
+
+    public function test_an_empty_resend_key_gets_no_format_verdict(): void
+    {
+        config(self::resend(['services.resend.key' => '']));
+
+        $report = $this->preflight()[1];
+
+        $this->assertSame('fail', $this->statusOf($report, 'mail-resend-key'));
+        $this->assertNull($this->findCheck($report, 'mail-resend-key-format'));
+    }
+
+    public function test_the_resend_checks_do_not_run_for_another_mailer(): void
+    {
+        config(['services.resend.key' => '']);
+
+        $this->assertNull($this->findCheck($this->preflight()[1], 'mail-resend-key'));
     }
 
     public function test_an_upper_case_https_scheme_is_accepted(): void
@@ -383,6 +442,8 @@ final class GoLivePreflightTest extends TestCase
             'app.key' => 'base64:'.base64_encode(str_repeat('K', 32)),
             'mail.mailers.smtp.username' => 'smtp-user-sentinel',
             'mail.mailers.smtp.password' => 'smtp-password-sentinel',
+            'mail.default' => 'resend',
+            'services.resend.key' => 're_resend-key-sentinel',
             'billing.payment_provider' => 'stripe',
             'billing.stripe.secret_key' => 'sk_test_stripe-key-sentinel',
             'billing.webhook_secrets' => ['webhook-secret-sentinel'],
@@ -455,6 +516,21 @@ final class GoLivePreflightTest extends TestCase
         }
 
         $this->fail("The preflight report has no check [{$id}].");
+    }
+
+    /**
+     * @param  array{checks: list<array{id: string, status: string, message: string}>}  $report
+     * @return array{id: string, status: string, message: string}|null
+     */
+    private function findCheck(array $report, string $id): ?array
+    {
+        foreach ($report['checks'] as $check) {
+            if ($check['id'] === $id) {
+                return $check;
+            }
+        }
+
+        return null;
     }
 
     private function check(string $name, bool $passes): HealthCheck

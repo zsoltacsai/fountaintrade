@@ -9,7 +9,7 @@ Ez a lista az első éles kiadás napjára készül. A `docs/pilot-install-check
 - [ ] **Titkok (`app.env`):** `ft-bootstrap secrets`, majd a kézi értékek: `APP_URL=https://vendolum.com`, `AWS_*` (S3), `PLATFORM_ADMINS`, levélküldő beállítások. A titok nem kerül a tárba, a naplóba vagy a jegyzőkönyvbe.
 - [ ] **`APP_KEY` őrzése:** a Tulajdonos jelszókezelőjében van, a gépen kívüli másolat megvan; elvesztése az adatok olvashatatlanságát jelenti ([`../app-key-rotation.md`](../app-key-rotation.md)).
 - [ ] **Külső S3 a mentéshez:** a szolgáltató kiválasztva (döntve: Hetzner Object Storage, [`owner-decisions.md`](owner-decisions.md) D1; az alkalmazás fájljai a Hostman S3-on), a hozzáférési kulcs csak a szükséges vödörre szól, a `backup.env` és az `ft-backup` titkosítási kulcsa (`age`) a gépen kívül is megvan; a visszaállítási próba lefutott ([`../backup.md`](../backup.md); a pilot ezt a 7. pont szerint a pilot utánra halasztja).
-- [ ] **Levelezés:** SMTP-szolgáltató kiválasztva, SPF és DKIM beállítva, a DMARC `p=none` szigorítása a próbalevelek után.
+- [ ] **Levelezés:** SMTP-szolgáltató vagy Resend kiválasztva; Resend esetén a feladó-domain `Verified`, a kulcs az `app.env`-ben, a `ft:preflight` `mail-*` ellenőrzései `OK` ([`email.md`](email.md)): a feladó-név formáját az első kulcs-átadáskor egy `curl`-lel ellenőrizni kell, a `failed_jobs` tábla heti átnézése (a megbukott levél tartalmát hordozza) a rutin része; SPF és DKIM beállítva, a DMARC `p=none` szigorítása a próbalevelek után.
 - [ ] **Szívverés (`FT_MONITOR_PING_URL_FILE`) és riasztás:** a szolgáltató kiválasztva, a próbariasztás megérkezett.
 
 ## 2. A második CI-futtató eltávolítása (**kötelező, az élesítés előtt**)
