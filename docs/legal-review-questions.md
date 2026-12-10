@@ -40,6 +40,6 @@
 
 ## C. A tulajdonos teendői (nem jogi kérdés)
 
-- A `config/legal.php` helyőrzői: `provider.legal_name`, `.address`, `.tax_number`, `.registration`, `.phone`, `email.provider`, `payment.provider`, `invoicing.provider` (és a tárhely: most Contabo GmbH, Németország).
+- A `config/legal.php` helyőrzői: `provider.legal_name`, `.address`, `.tax_number`, `.registration`, `.phone`, `email.provider` és `invoicing.provider`; a `hosting.provider` Hostman LTD (Ciprus), a `hosting.location` `Németország`, a `payment.provider` `Stripe`. A Hostman bérlői adatokra vonatkozó DPA-ja még nincs meg (kérdés az ügyvédnek és a Tulajdonosnak).
 - A NAIH-adatok évenkénti ellenőrzése; az `@vendolum.com` e-mail-cím, ha lesz.
 - Jóváhagyás után: `legal.reviewed = true`, a dokumentumverziók emelése (a DPA-é az újraelfogadást is kiváltja), az ÁSZF és a tájékoztató elfogadási verziójának (`core_tenancy.legal.*_version`) együtt léptetése.

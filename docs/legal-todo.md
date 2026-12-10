@@ -18,7 +18,7 @@ A jogi oldalak (`/terms`, `/privacy`, `/dpa`) és a forrásuk (`resources/legal/
    - `email.provider` – e-mail-kézbesítő,
    - `payment.provider` – fizetési szolgáltató,
    - `invoicing.provider` – számlázási szolgáltató,
-   - `hosting.provider` / `hosting.location` – ellenőrizni, hogy a valós tárhely szerepel-e (jelenleg Contabo GmbH, Németország).
+   - `hosting.provider` / `hosting.location` – a `hosting.provider` Hostman LTD (Ciprus, HE446237; D11), a `hosting.location` `Németország`; a `payment.provider` `Stripe` (D9). A Hostman DPA-ja beszerzendő.
 3. **Ügyvédi ellenőrzés** az ÁSZF, az Adatkezelési tájékoztató és az Adatfeldolgozói szerződés szövegén; utána `config/legal.php` → `'reviewed' => true`, és a „tervezet” sáv eltűnik.
 4. ~~A jogi elfogadás verziója~~ – **kész**: a `core_tenancy.legal.terms_version` és `privacy_version` értéke a dokumentumok verziójával egyezik (`2026-11-29`), és egy teszt (`LegalVersionConsistencyTest`) őrzi az egyezést a `config/legal.php` `version` mezőjével. A dokumentum módosításakor mindkettőt együtt kell léptetni.
 5. **Angol szöveg**: az adatkezelési tájékoztatónak (S10) és a DPA-nak (S9) van angol szövege, ezek jogi felülvizsgálata a 3. pont része; az ÁSZF angol felületen még a magyar szöveget mutatja, „tájékoztató fordítás” jelzéssel (fordítás vagy annak eldöntése, hogy marad így).
