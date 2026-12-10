@@ -25,6 +25,10 @@ interface PaymentProvider
 
     public function changeSubscription(string $subscriptionRef, SubscriptionChangeIntent $change): void;
 
+    public function cancelNow(string $subscriptionRef, string $operationKey): void;
+
+    public function expireCheckout(string $sessionRef): void;
+
     public function portalUrl(string $subscriptionRef, string $returnUrl): string;
 
     public function retrieveSubscription(string $ref): ?ProviderSubscriptionState;

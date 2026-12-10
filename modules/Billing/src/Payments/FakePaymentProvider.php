@@ -36,6 +36,21 @@ final class FakePaymentProvider implements PaymentProvider
      */
     private array $cancelCalls = [];
 
+    /**
+     * @var list<array{ref: string, key: string}>
+     */
+    private array $cancelNowCalls = [];
+
+    /**
+     * @var list<string>
+     */
+    private array $expiredCheckouts = [];
+
+    /**
+     * @var list<string>
+     */
+    private array $changeAttemptKeys = [];
+
     private bool $credentialsMatch = true;
 
     /**
@@ -91,8 +106,17 @@ final class FakePaymentProvider implements PaymentProvider
         $this->rebuild($subscriptionRef, ['cancelAtPeriodEnd' => $cancel]);
     }
 
+    /**
+     * @return list<string>
+     */
+    public function changeAttemptKeys(): array
+    {
+        return $this->changeAttemptKeys;
+    }
+
     public function changeSubscription(string $subscriptionRef, SubscriptionChangeIntent $change): void
     {
+        $this->changeAttemptKeys[] = $change->operationKey;
         $this->guardChange();
         $this->changes[] = $change;
         $this->rebuild($subscriptionRef, [
@@ -101,6 +125,38 @@ final class FakePaymentProvider implements PaymentProvider
             'currency' => $change->currency,
             'cycle' => $change->cycle->value,
         ]);
+    }
+
+    public function cancelNow(string $subscriptionRef, string $operationKey): void
+    {
+        $this->guardChange();
+        $this->cancelNowCalls[] = ['ref' => $subscriptionRef, 'key' => $operationKey];
+
+        if (isset($this->subscriptions[$subscriptionRef])) {
+            $this->rebuild($subscriptionRef, ['status' => ProviderSubscriptionStatus::Canceled]);
+        }
+    }
+
+    public function expireCheckout(string $sessionRef): void
+    {
+        $this->guardChange();
+        $this->expiredCheckouts[] = $sessionRef;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function expiredCheckouts(): array
+    {
+        return $this->expiredCheckouts;
+    }
+
+    /**
+     * @return list<array{ref: string, key: string}>
+     */
+    public function cancelNowCalls(): array
+    {
+        return $this->cancelNowCalls;
     }
 
     public function portalUrl(string $subscriptionRef, string $returnUrl): string

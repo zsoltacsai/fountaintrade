@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace FountainTrade\Billing\Http\Controllers;
 
-use FountainTrade\Billing\Contracts\CatalogAddon;
 use FountainTrade\Billing\Contracts\CatalogPlan;
 use FountainTrade\Billing\Contracts\PriceNotAvailable;
 use FountainTrade\Billing\Contracts\PublicPriceCatalog;
@@ -39,9 +38,8 @@ final readonly class PlanSelectorController
         try {
             $currency = $this->currency();
             $plans = $this->catalog->plans($currency);
-            $addons = $this->catalog->addons($currency);
         } catch (PriceNotAvailable) {
-            return Inertia::render('billing/Plans', ['available' => false, 'can_checkout' => false, 'can_change' => false, 'currency' => null, 'plans' => [], 'addons' => []]);
+            return Inertia::render('billing/Plans', ['available' => false, 'can_checkout' => false, 'can_change' => false, 'currency' => null, 'plans' => []]);
         }
 
         return Inertia::render('billing/Plans', [
@@ -58,15 +56,6 @@ final readonly class PlanSelectorController
                 'monthly' => $plan->monthly->jsonSerialize(),
                 'yearly' => $plan->yearly->jsonSerialize(),
             ], $plans),
-            'addons' => array_map(static fn (CatalogAddon $addon): array => [
-                'slug' => $addon->slug,
-                'name_hu' => $addon->nameHu,
-                'name_en' => $addon->nameEn,
-                'description_hu' => $addon->descriptionHu,
-                'description_en' => $addon->descriptionEn,
-                'monthly' => $addon->monthly->jsonSerialize(),
-                'yearly' => $addon->yearly->jsonSerialize(),
-            ], $addons),
         ]);
     }
 

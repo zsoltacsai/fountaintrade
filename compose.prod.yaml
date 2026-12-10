@@ -12,6 +12,7 @@ x-app-environment: &app-environment
     BILLING_WEBHOOK_SECRETS: "${BILLING_WEBHOOK_SECRETS:-}"
     STRIPE_SECRET_KEY: "${STRIPE_SECRET_KEY:-}"
     STRIPE_API_VERSION: "${STRIPE_API_VERSION:-}"
+    STRIPE_PRODUCT_ID: "${STRIPE_PRODUCT_ID:-}"
     APP_ENV: production
     APP_DEBUG: "false"
     APP_KEY: "${APP_KEY:?APP_KEY is required}"

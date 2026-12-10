@@ -208,6 +208,22 @@ final class SubscriptionChangesTest extends TestCase
             ->where('can_portal', false));
     }
 
+    public function test_every_upgrade_attempt_gets_its_own_idempotency_key_so_a_declined_card_is_not_replayed(): void
+    {
+        [$tenantId, $owner] = $this->paidTenant('start');
+        $this->fake()->failChanges();
+
+        $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])->assertSessionHasErrors('change');
+        $this->fake()->failChanges(false);
+        $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])->assertRedirect(route('billing.overview'));
+
+        $keys = $this->fake()->changeAttemptKeys();
+        $this->assertCount(2, $keys);
+        $this->assertNotSame($keys[0], $keys[1]);
+        $this->assertStringStartsWith('billing:change:', $keys[0]);
+        $this->assertSame('business', $this->subscriptionOf($tenantId)->plan_slug);
+    }
+
     public function test_an_upgrade_switches_the_plan_at_the_provider_and_the_entitlements_follow(): void
     {
         [$tenantId, $owner, $state] = $this->paidTenant('start');

@@ -58,6 +58,7 @@ final class StripePaymentProviderTest extends TestCase
             'billing.mode' => 'test',
             'billing.stripe.secret_key' => self::KEY,
             'billing.stripe.api_version' => null,
+            'billing.stripe.product_id' => 'prod_test123',
         ]);
     }
 
@@ -519,10 +520,92 @@ final class StripePaymentProviderTest extends TestCase
         $this->assertSame(1990000, $data['items'][0]['price_data']['unit_amount']);
         $this->assertSame('huf', $data['items'][0]['price_data']['currency']);
         $this->assertSame('year', $data['items'][0]['price_data']['recurring']['interval']);
-        $this->assertSame('create_prorations', $data['proration_behavior']);
+        $this->assertSame('always_invoice', $data['proration_behavior']);
+        $this->assertSame('prod_test123', $data['items'][0]['price_data']['product']);
+        $this->assertArrayNotHasKey('product_data', $data['items'][0]['price_data']);
         $this->assertSame('error_if_incomplete', $data['payment_behavior']);
         $this->assertSame('business', $data['metadata']['plan']);
         $this->assertTrue($posted[0]->hasHeader('Idempotency-Key', 'billing:change:1:business:yearly:start'));
+    }
+
+    public function test_a_plan_change_without_a_configured_product_is_refused_before_any_request(): void
+    {
+        Http::fake();
+        config(['billing.stripe.product_id' => null]);
+
+        try {
+            $this->stripe()->changeSubscription('sub_p1', new SubscriptionChangeIntent('business', BillingCycle::Monthly, 'HUF', 7990, 'k'));
+            $this->fail('A missing product must be refused.');
+        } catch (ProviderRequestFailed $exception) {
+            $this->assertSame('missing_product', $exception->reason);
+        }
+
+        Http::assertNothingSent();
+    }
+
+    public function test_a_replaced_checkout_session_is_expired_at_stripe_and_a_malformed_reference_is_refused(): void
+    {
+        Http::fake(['api.stripe.com/v1/checkout/sessions/cs_test_old/expire' => Http::response(['id' => 'cs_test_old', 'status' => 'expired'])]);
+
+        $this->stripe()->expireCheckout('cs_test_old');
+
+        Http::assertSent(static fn (Request $request): bool => $request->method() === 'POST'
+            && $request->url() === 'https://api.stripe.com/v1/checkout/sessions/cs_test_old/expire');
+
+        $this->expectException(ProviderRequestFailed::class);
+        $this->stripe()->expireCheckout('../customers/cus_1');
+    }
+
+    public function test_cancel_now_deletes_the_subscription_with_an_idempotency_key(): void
+    {
+        Http::fake([
+            'api.stripe.com/v1/subscriptions/sub_c1' => Http::sequence()
+                ->push(['id' => 'sub_c1', 'status' => 'active'])
+                ->push(['id' => 'sub_c1', 'status' => 'canceled']),
+        ]);
+
+        $this->stripe()->cancelNow('sub_c1', 'billing:cancel_now:sub_c1');
+
+        $deleted = [];
+        Http::assertSent(function (Request $request) use (&$deleted): bool {
+            if ($request->method() === 'DELETE') {
+                $deleted[] = $request;
+            }
+
+            return true;
+        });
+        $this->assertCount(1, $deleted);
+        $this->assertSame('https://api.stripe.com/v1/subscriptions/sub_c1', $deleted[0]->url());
+        $this->assertTrue($deleted[0]->hasHeader('Idempotency-Key', 'billing:cancel_now:sub_c1'));
+    }
+
+    public function test_cancel_now_sends_nothing_for_an_already_canceled_or_missing_subscription(): void
+    {
+        Http::fake([
+            'api.stripe.com/v1/subscriptions/sub_done' => Http::response(['id' => 'sub_done', 'status' => 'canceled']),
+            'api.stripe.com/v1/subscriptions/sub_gone' => Http::response(['error' => ['code' => 'resource_missing']], 404),
+        ]);
+
+        $this->stripe()->cancelNow('sub_done', 'k1');
+        $this->stripe()->cancelNow('sub_gone', 'k2');
+
+        Http::assertSentCount(2);
+        Http::assertNotSent(static fn (Request $request): bool => $request->method() === 'DELETE');
+    }
+
+    public function test_cancel_now_surfaces_provider_errors_and_malformed_references(): void
+    {
+        Http::fake(['api.stripe.com/v1/subscriptions/sub_err' => Http::response(['error' => ['code' => 'api_error']], 500)]);
+
+        try {
+            $this->stripe()->cancelNow('sub_err', 'k');
+            $this->fail('A provider error must surface.');
+        } catch (ProviderRequestFailed $exception) {
+            $this->assertSame(500, $exception->status);
+        }
+
+        $this->expectException(ProviderRequestFailed::class);
+        $this->stripe()->cancelNow('../customers/cus_1', 'k');
     }
 
     public function test_a_plan_change_without_a_subscription_item_or_after_a_declined_payment_fails_safely(): void

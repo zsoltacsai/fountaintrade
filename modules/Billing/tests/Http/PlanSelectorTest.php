@@ -59,7 +59,7 @@ final class PlanSelectorTest extends TestCase
                 ->where('plans.0.slug', 'start')
                 ->where('plans.0.monthly.amount', 3990)
                 ->where('plans.0.yearly.amount', 39900)
-                ->has('addons', 2));
+                ->missing('addons'));
     }
 
     public function test_a_workspace_with_an_unpriced_currency_gets_euro_prices(): void

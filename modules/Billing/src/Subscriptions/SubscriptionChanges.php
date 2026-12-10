@@ -25,6 +25,7 @@ use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -213,7 +214,7 @@ final readonly class SubscriptionChanges
                 $cycle,
                 $target->currency,
                 $target->total->amount,
-                'billing:change:'.$subscription->public_id.':'.$planSlug.':'.$cycle->value.':'.$state->planSlug,
+                'billing:change:'.$subscription->public_id.':'.$planSlug.':'.$cycle->value.':'.$state->planSlug.':'.strtolower((string) Str::ulid()),
             ));
         } catch (Throwable $exception) {
             $this->logger->error('billing.change.provider_failed', ['tenant' => $tenantId, 'error' => $exception::class]);

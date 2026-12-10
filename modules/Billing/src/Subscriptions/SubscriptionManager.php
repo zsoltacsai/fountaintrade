@@ -18,6 +18,7 @@ use FountainTrade\Billing\Events\SubscriptionLifecycleEvent;
 use FountainTrade\Billing\Models\Subscription;
 use FountainTrade\Billing\Models\SubscriptionChange;
 use FountainTrade\Billing\Models\SubscriptionEvent;
+use FountainTrade\Billing\Payments\ProviderSubscriptionTerminator;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Entitlements\PlanNotFound;
@@ -44,6 +45,7 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
         private AuditLog $audit,
         private AccessModeSync $access,
         private ConfigRepository $config,
+        private ProviderSubscriptionTerminator $terminator,
     ) {}
 
     public function grantComped(
@@ -88,6 +90,8 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
             throw $exception;
         }
 
+        $this->terminateProviderBilling($tenantId, SubscriptionTransition::Grant);
+
         $applied = $this->apply(
             $tenantId,
             SubscriptionTransition::Grant,
@@ -131,6 +135,8 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
         $this->assertTenantExists($tenantId);
 
         $now = CarbonImmutable::now();
+
+        $this->terminateProviderBilling($tenantId, SubscriptionTransition::Cancel);
 
         $applied = $this->apply(
             $tenantId,
@@ -555,6 +561,13 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
                 'actor_id' => $actorId,
             ],
         ));
+    }
+
+    private function terminateProviderBilling(int $tenantId, SubscriptionTransition $transition): void
+    {
+        if ($this->machine->allows($this->currentStatus($tenantId), $transition)) {
+            $this->terminator->terminate($tenantId);
+        }
     }
 
     private function currentStatus(int $tenantId): ?SubscriptionStatus

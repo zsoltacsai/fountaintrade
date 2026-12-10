@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Billing\Http\Controllers\Admin;
 
 use FountainTrade\Billing\Contracts\InvalidSubscriptionTransition;
+use FountainTrade\Billing\Contracts\ProviderCancellationFailed;
 use FountainTrade\Billing\Contracts\SubscriptionAdministration;
 use FountainTrade\Billing\Contracts\SubscriptionData;
 use FountainTrade\Billing\Contracts\SubscriptionSummary;
@@ -131,6 +132,8 @@ final readonly class SubscriptionController
             return back()->withErrors(['plan' => __('billing::billing.admin.errors.unknown_plan')]);
         } catch (InvalidSubscriptionTransition) {
             return back()->withErrors(['subscription' => __('billing::billing.admin.errors.invalid_transition')]);
+        } catch (ProviderCancellationFailed) {
+            return back()->withErrors(['subscription' => __('billing::billing.admin.errors.provider_cancellation_failed')]);
         }
 
         return back()->with('status', 'billing-subscription-granted');
@@ -148,6 +151,8 @@ final readonly class SubscriptionController
             throw new NotFoundHttpException;
         } catch (InvalidSubscriptionTransition) {
             return back()->withErrors(['subscription' => __('billing::billing.admin.errors.invalid_transition')]);
+        } catch (ProviderCancellationFailed) {
+            return back()->withErrors(['subscription' => __('billing::billing.admin.errors.provider_cancellation_failed')]);
         }
 
         return back()->with('status', 'billing-subscription-canceled');

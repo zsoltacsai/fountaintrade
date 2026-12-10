@@ -12,6 +12,7 @@ return [
         'unavailable' => 'A fizetés jelenleg nem érhető el. Próbáld meg később újra.',
         'country_not_supported' => 'Az online fizetés a te országodban még nem érhető el.',
         'already_subscribed' => 'A munkaterületnek már van fizetős előfizetése. A csomagváltás még nem érhető el.',
+        'addons_unavailable' => 'A kiegészítők online még nem vásárolhatók meg.',
         'price_unavailable' => 'Erre a választásra nem számítható végösszeg.',
         'in_progress' => 'A munkaterülethez már indul egy fizetés. Próbáld meg újra egy pillanat múlva.',
         'provider_error' => 'A fizetési oldalt nem sikerült megnyitni. Próbáld meg később újra.',

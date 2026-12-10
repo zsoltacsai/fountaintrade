@@ -96,6 +96,7 @@ return [
         'errors' => [
             'invalid_transition' => 'Ez a módosítás az előfizetés jelenlegi állapotában nem lehetséges.',
             'unknown_plan' => 'Ez a csomag nem található.',
+            'provider_cancellation_failed' => 'A fizetési szolgáltatónál lévő előfizetést nem sikerült leállítani, ezért semmi sem változott. Próbáld újra kicsit később.',
         ],
     ],
 ];
