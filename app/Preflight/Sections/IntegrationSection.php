@@ -17,6 +17,8 @@ final readonly class IntegrationSection implements PreflightSection
 
     private const string NAV_PRODUCTION_FLAG = 'receipt-data.enyugta-production';
 
+    private const string BILLINGO_HOST = 'api.billingo.hu';
+
     public function __construct(private Repository $config, private FeatureFlags $flags) {}
 
     public function name(): string
@@ -38,11 +40,45 @@ final readonly class IntegrationSection implements PreflightSection
                 'NAV_BASE_URL does not point to the NAV test system: the pilot runs sandbox only.',
                 CheckStatus::Warn,
             ),
+            ...$this->invoicingResults(),
             CheckResult::when(
                 $this->config->get('receipt-data.production_enabled') !== true && ! $navProduction,
                 'nav-receipt-production',
                 'The NAV eNyugta production submission is closed.',
                 'The NAV eNyugta production switch or platform flag is on: the pilot runs sandbox only; this needs the owner decision.',
+                CheckStatus::Warn,
+            ),
+        ];
+    }
+
+    /**
+     * @return list<CheckResult>
+     */
+    private function invoicingResults(): array
+    {
+        $issuing = $this->config->get('invoicing-billingo.issuance_enabled') === true;
+        $baseUrl = (string) $this->config->get('invoicing-billingo.base_url');
+        $endpointIsSecure = strtolower((string) parse_url($baseUrl, PHP_URL_SCHEME)) === 'https' && parse_url($baseUrl, PHP_URL_HOST) === self::BILLINGO_HOST;
+
+        return [
+            CheckResult::when(
+                ! $issuing,
+                'invoicing-billingo-issuance',
+                'Billingo invoice issuance is closed: no provider is selectable and no live invoice is issued.',
+                'Billingo invoice issuance is ON: the provider is selectable and verified tenants issue live invoices; the pilot starts without invoicing, so this needs the owner decision (go-live checklist).',
+                CheckStatus::Warn,
+            ),
+            CheckResult::when(
+                ! $issuing || $endpointIsSecure,
+                'invoicing-billingo-endpoint',
+                $issuing ? 'The Billingo API endpoint is the https production host.' : 'The Billingo endpoint is not used while issuance is closed.',
+                'Billingo issuance is on but the Billingo API base URL is not https://'.self::BILLINGO_HOST.': live invoices would go to an unexpected host.',
+            ),
+            CheckResult::when(
+                $this->config->get('invoicing.development_issuer.enabled') !== true || in_array($this->config->get('app.env'), ['local', 'testing'], true),
+                'invoicing-development-issuer',
+                'The development invoice numbering is closed outside local and testing.',
+                'The development invoice issuer is enabled outside local and testing: it numbers invoices that are not legal documents (it stays inert there, the setting must be removed).',
                 CheckStatus::Warn,
             ),
         ];

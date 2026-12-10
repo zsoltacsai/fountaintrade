@@ -1,0 +1,1 @@
+- Az `issuance_enabled` az `INVOICING_BILLINGO_ISSUANCE_ENABLED` környezeti változóból jön (alapból KI); BE állapotban a provider felkerül az `invoicing.providers` listába.

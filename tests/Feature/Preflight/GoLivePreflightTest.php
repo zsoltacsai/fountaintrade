@@ -119,6 +119,8 @@ final class GoLivePreflightTest extends TestCase
             'resend without a from address' => [self::resend(['mail.from.address' => '']), 'mail-resend-from-domain'],
             'resend from the shared test domain' => [self::resend(['mail.from.address' => 'onboarding@resend.dev']), 'mail-resend-from-domain'],
             'resend from a reserved domain' => [self::resend(['mail.from.address' => 'noreply@fountaintrade.test']), 'mail-from'],
+            'billingo issuance towards a foreign host' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing-billingo.base_url' => 'https://billingo.example.org/v3'], 'invoicing-billingo-endpoint'],
+            'billingo issuance over plain http' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing-billingo.base_url' => 'http://api.billingo.hu/v3'], 'invoicing-billingo-endpoint'],
         ];
     }
 
@@ -156,6 +158,8 @@ final class GoLivePreflightTest extends TestCase
     {
         return [
             'legal documents not reviewed' => [['legal.reviewed' => false], 'legal-reviewed'],
+            'billingo issuance on' => [['invoicing-billingo.issuance_enabled' => true], 'invoicing-billingo-issuance'],
+            'development invoice issuer on' => [['invoicing.development_issuer.enabled' => true], 'invoicing-development-issuer'],
             'unfilled provider placeholder' => [['legal.variables' => ['provider.legal_name' => '[A szolgáltató teljes neve]']], 'legal-placeholders'],
             'no health token' => [['health.token' => null], 'health-token'],
             'development version' => [['monitoring.version' => 'dev'], 'release-version'],
@@ -208,6 +212,18 @@ final class GoLivePreflightTest extends TestCase
         config(['services.resend.key' => '']);
 
         $this->assertNull($this->findCheck($this->preflight()[1], 'mail-resend-key'));
+    }
+
+    public function test_billingo_issuance_is_closed_by_default_and_the_report_carries_no_credentials(): void
+    {
+        config(['invoicing-billingo.issuance_enabled' => false]);
+
+        [, $report] = $this->preflight();
+
+        $this->assertSame('ok', $this->statusOf($report, 'invoicing-billingo-issuance'));
+        $this->assertSame('ok', $this->statusOf($report, 'invoicing-billingo-endpoint'));
+        $this->assertSame('ok', $this->statusOf($report, 'invoicing-development-issuer'));
+        $this->assertStringNotContainsString('api_key', json_encode($report, JSON_THROW_ON_ERROR));
     }
 
     public function test_an_upper_case_https_scheme_is_accepted(): void

@@ -63,6 +63,30 @@ final class BillingoInvoiceProviderTest extends TestCase
         $this->assertArrayNotHasKey('billingo', config('invoicing.providers', []));
     }
 
+    public function test_the_provider_is_registered_only_when_the_issuance_switch_is_on(): void
+    {
+        $serviceProvider = $this->app->getProvider(InvoicingBillingoServiceProvider::class);
+        assert($serviceProvider instanceof InvoicingBillingoServiceProvider);
+
+        config(['invoicing-billingo.issuance_enabled' => false, 'invoicing.providers' => []]);
+        $serviceProvider->boot();
+        $this->assertArrayNotHasKey('billingo', config('invoicing.providers'));
+
+        config(['invoicing-billingo.issuance_enabled' => true]);
+        $serviceProvider->boot();
+        $this->assertSame(BillingoInvoiceProvider::class, config('invoicing.providers.billingo'));
+        $this->assertTrue($this->app->make(BillingoInvoiceProvider::class)->supportsOperation(InvoiceOperation::Issue));
+    }
+
+    public function test_issuance_stays_closed_unless_the_environment_switch_enables_it(): void
+    {
+        $this->assertFalse(config('invoicing-billingo.issuance_enabled'));
+        $this->assertFalse($this->app->make(BillingoInvoiceProvider::class)->supportsOperation(InvoiceOperation::Issue));
+
+        $moduleDefaults = require dirname(__DIR__).'/config/invoicing-billingo.php';
+        $this->assertFalse($moduleDefaults['issuance_enabled']);
+    }
+
     public function test_preflight_fails_closed_until_the_seller_profile_is_verified(): void
     {
         [$tenantId] = $this->tenantWithMember();
