@@ -1,0 +1,2 @@
+### 2026-12-09, Claude, Purchasing: beszerzési rendelés és állapotgép (PR1)
+- Beszerzési rendelés (piszkozat, megrendelés, lemondás) a `purchasing.orders` flag mögött; részletek, döntések és a kipróbált/nem kipróbált lista: [`docs/handoff/entries/2026-12-09-purchasing-orders.md`](../../../handoff/entries/2026-12-09-purchasing-orders.md). A modul leírása: [`details.md`](../details.md) „Beszerzési rendelés” szakasz.

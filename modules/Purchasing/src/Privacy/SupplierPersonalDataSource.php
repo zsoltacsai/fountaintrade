@@ -7,6 +7,7 @@ namespace FountainTrade\Purchasing\Privacy;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataExport;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSubject;
+use FountainTrade\Purchasing\Models\Order;
 use FountainTrade\Purchasing\Models\Receipt;
 use FountainTrade\Purchasing\Models\Supplier;
 
@@ -57,6 +58,19 @@ final readonly class SupplierPersonalDataSource implements PersonalDataSource
                     'id' => $receipt->id,
                     'received_at' => $receipt->received_at->toIso8601String(),
                     'note' => $receipt->note,
+                ];
+            });
+
+        Order::query()
+            ->where('supplier_id', $supplier->id)
+            ->whereNotNull('note')
+            ->orderBy('id')
+            ->each(function (Order $order) use (&$records): void {
+                $records[] = [
+                    'record' => 'order_note',
+                    'id' => $order->id,
+                    'created_at' => $order->created_at->toIso8601String(),
+                    'note' => $order->note,
                 ];
             });
 
