@@ -26,7 +26,7 @@ Forrás: a terv 26. pontja (production-first, kompenzáló intézkedések), a De
 
 ## 2. Gazdagép és környezet
 
-- [ ] VPS: Contabo, belső pilotra és stagingre 4 vCPU / 8 GB (terv 17. pont, 9. döntés); Docker Engine és compose plugin, bash 5, `jq`, `flock`, `gzip` (`deploy.md` 3. pont).
+- [ ] VPS: Hostman (döntve, [`operations/owner-decisions.md`](operations/owner-decisions.md) D11; a terv Contabót írt), a csomag méretét az átvételi jegyzőkönyv rögzíti (a terv javaslata a belső pilotra és stagingre 4 vCPU / 8 GB, 17. pont, 9. döntés); Docker Engine és compose plugin, bash 5, `jq`, `flock`, `gzip` (`deploy.md` 3. pont).
 - [ ] A tár `compose.prod.yaml`-ja és `ops/deploy` mappája a `FT_PROJECT_DIR`-ben (alapból `/opt/fountaintrade`).
 - [ ] `/etc/fountaintrade/deploy.env` az `ops/deploy/deploy.env.example` alapján (repository, cosign, időzítések, `FT_BACKUP_*`).
 - [ ] `/etc/fountaintrade/app.env`, `chmod 600`, root tulajdon. **Csak a változó neve szerepel itt, érték soha a tárban, a naplóban vagy a jelentésben.**
