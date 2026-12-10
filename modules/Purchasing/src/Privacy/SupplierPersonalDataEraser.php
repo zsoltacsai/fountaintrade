@@ -7,6 +7,7 @@ namespace FountainTrade\Purchasing\Privacy;
 use FountainTrade\Core\Contracts\Privacy\ErasureOutcome;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSubject;
+use FountainTrade\Purchasing\Models\Order;
 use FountainTrade\Purchasing\Models\Receipt;
 use FountainTrade\Purchasing\Models\Supplier;
 
@@ -34,7 +35,8 @@ final readonly class SupplierPersonalDataEraser implements PersonalDataEraser
 
         $receipts = Receipt::query()->where('supplier_id', $supplier->id);
         $retained = (clone $receipts)->count();
-        $cleared = (clone $receipts)->whereNotNull('note')->update(['note' => null]);
+        $cleared = (clone $receipts)->whereNotNull('note')->update(['note' => null])
+            + Order::query()->where('supplier_id', $supplier->id)->update(['note' => null, 'supplier_name' => null]);
 
         $supplier->forceFill([
             'name' => '[anonymized #'.$supplier->id.']',

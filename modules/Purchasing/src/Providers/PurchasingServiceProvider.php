@@ -15,6 +15,7 @@ use FountainTrade\Purchasing\Console\BackfillSupplierTaxNumberKeys;
 use FountainTrade\Purchasing\Contracts\PurchaseReceiptDirectory;
 use FountainTrade\Purchasing\Contracts\PurchaseReportSource;
 use FountainTrade\Purchasing\Contracts\SupplierDirectory;
+use FountainTrade\Purchasing\Events\PurchaseOrderChanged;
 use FountainTrade\Purchasing\Events\PurchaseReceived;
 use FountainTrade\Purchasing\Events\SupplierCreated;
 use FountainTrade\Purchasing\Events\SupplierDeleted;
@@ -71,6 +72,7 @@ final class PurchasingServiceProvider extends ServiceProvider
             SupplierUpdated::class,
             SupplierDeleted::class,
             PurchaseReceived::class,
+            PurchaseOrderChanged::class,
         ], RecordPurchaseAudit::class);
 
         if ($this->app->runningInConsole()) {

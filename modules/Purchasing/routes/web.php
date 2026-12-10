@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use FountainTrade\Purchasing\Http\Controllers\HelpController;
+use FountainTrade\Purchasing\Http\Controllers\OrderController;
 use FountainTrade\Purchasing\Http\Controllers\PurchasingController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,4 +25,23 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
             ->name('receipts.store');
         Route::get('help', [HelpController::class, 'show'])
             ->name('help');
+    });
+
+Route::middleware(['web', 'feature:purchasing.orders', 'auth', 'verified', 'tenant'])
+    ->prefix('app/purchasing/orders')
+    ->name('purchasing.orders.')
+    ->group(function (): void {
+        Route::get('/', [OrderController::class, 'index'])
+            ->name('index');
+        Route::post('/', [OrderController::class, 'store'])
+            ->name('store');
+        Route::put('{order}', [OrderController::class, 'update'])
+            ->whereNumber('order')
+            ->name('update');
+        Route::post('{order}/place', [OrderController::class, 'place'])
+            ->whereNumber('order')
+            ->name('place');
+        Route::post('{order}/cancel', [OrderController::class, 'cancel'])
+            ->whereNumber('order')
+            ->name('cancel');
     });

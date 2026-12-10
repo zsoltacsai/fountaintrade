@@ -9,7 +9,7 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 
 ## Cél
 
-A beszerzés magja: beszállítói törzs és áruátvételek, amelyek a választott telephely készletét növelik. A beszerzési rendelés, a szállítólevél-egyeztetés, a devizás beszerzés, a beszállítói elszámolás és a készletértékelés későbbi szeletek.
+A beszerzés magja: beszállítói törzs és áruátvételek, amelyek a választott telephely készletét növelik; a beszerzési rendelés (piszkozat, megrendelés, lemondás, a `purchasing.orders` flag mögött) kész. A bevételezés rendeléshez kötése és részszállítás, a szállítólevél-egyeztetés, a devizás beszerzés, a beszállítói elszámolás és a készletértékelés későbbi szeletek.
 
 ## Szerződés-igények
 
