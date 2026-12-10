@@ -21,7 +21,7 @@ Szabványos hitelesítés (Fortify, 2FA, WebAuthn/passkey, jövőbeli OAuth/OIDC
 ### 3. Bérlő-elkülönítés és jogosultságok (`ft-tenancy`, `ft-permissions`)
 - [ ] A kliens soha nem autoritatív: a `tenant_id` a munkamenetből (`TenantContext`) jön, soha nem kérésből, fejlécből vagy űrlapból; minden művelet szerveroldali Policy/Gate alatt fut.
 - [ ] Szerepkör-kiosztás csak a `TenantRoleManager`-en át történik (nem közvetlen `assignRole`/`syncRoles`), így a szint-tartalmazás, az utolsó tulajdonos zárolása, az audit-esemény (`RoleAssigned`/`RoleRevoked`) és a cache-ürítés mindig lefut.
-- [ ] `owner` szerepkörhöz kötelező a megerősített 2FA (`RequireOwnerTwoFactor`). A `platform` guard (`PlatformAdministration`) teljesen elkülönül a bérlői jogosultságoktól.
+- [ ] `owner` szerepkörhöz kötelező a megerősített 2FA (`RequireTwoFactor`). A `platform` guard (`PlatformAdministration`) teljesen elkülönül a bérlői jogosultságoktól.
 - [ ] A `docs/permissions.md` mátrixa és a modul `tests/Authorization/PermissionMatrixTest.php` tesztje minden jogosultságra teljes.
 
 ### 4. Naplózás, korlátozás és hibaágak

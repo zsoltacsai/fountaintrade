@@ -39,7 +39,14 @@ Laravel database notification séma, bérlői kötéssel: `id` (uuid), `tenant_i
 | `auth.login` | `Illuminate\Auth\Events\Login` | – (belépéskor még nincs bérlőválasztás) | user | user |
 | `auth.logout` | `Illuminate\Auth\Events\Logout` | a kiválasztott bérlő | user | user |
 | `auth.failed` | `Illuminate\Auth\Events\Failed` | – | a megtalált felhasználó, ha van | user, ha van |
-| `auth.two_factor.failed` | `Laravel\Fortify\Events\TwoFactorAuthenticationFailed` | – | user | user |
+| `auth.two_factor.failed` | `Laravel\Fortify\Events\TwoFactorAuthenticationFailed` | a kiválasztott bérlő, ha van | user | user |
+| `auth.two_factor.enrollment_started` | `Laravel\Fortify\Events\TwoFactorAuthenticationEnabled` (a titok létrejött, még nem éles) | a kiválasztott bérlő, ha van | user | user |
+| `auth.two_factor.enabled` | `Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed` | a kiválasztott bérlő, ha van | user | user |
+| `auth.two_factor.disabled` | `Laravel\Fortify\Events\TwoFactorAuthenticationDisabled` | a kiválasztott bérlő, ha van | user | user |
+| `auth.two_factor.recovery_codes_regenerated` | `Laravel\Fortify\Events\RecoveryCodesGenerated` (csak újragenerálásnál; a megerősítéskor létrejövő első sorozatot az `enabled` fedi) | a kiválasztott bérlő, ha van | user | user |
+| `auth.two_factor.recovery_code_used` | `Events\TwoFactorRecoveryCodeUsed` | – (belépéskor még nincs bérlőválasztás) | user | user; `context.remaining` a megmaradt kódok száma, a kód maga soha |
+| `auth.two_factor.locked_out` | `Events\TwoFactorLockedOut` (a küszöb elérésekor egyszer) | a kiválasztott bérlő, ha van | user | user; `context.stage` (`challenge`, `confirmation`), `context.retry_after_seconds` |
+| `auth.two_factor.reset` | `Events\TwoFactorReset` (Tulajdonos/Vezető állítja vissza a tag 2FA-ját) | bérlő | a visszaállító | user (a visszaállított tag) |
 | `tenant.created` | `Events\TenantCreated` | az új bérlő | a regisztráló | tenant |
 | `tenant.switched` | `Events\TenantSwitched` | az új bérlő | user | tenant |
 | `tenant.invitation.created` | `Events\TenantInvitationCreated` | bérlő | a meghívó | tenant_invitation |
