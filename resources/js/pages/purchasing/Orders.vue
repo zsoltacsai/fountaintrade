@@ -1,0 +1,621 @@
+<script setup lang="ts">
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import { useI18n } from '@/composables/useI18n';
+
+type OrderLine = {
+    id: number;
+    product_id: number;
+    description: string;
+    quantity: string;
+    product_sku: string | null;
+    unit_cost: string;
+    unit_cost_net_formatted: string;
+    vat_rate_bp: number;
+    gross_total_formatted: string;
+};
+
+type Order = {
+    id: number;
+    number: number;
+    status: string;
+    supplier_id: number | null;
+    supplier_name: string | null;
+    location_id: number;
+    net_total_formatted: string;
+    gross_total_formatted: string;
+    expected_on: string | null;
+    note: string | null;
+    editable: boolean;
+    can_place: boolean;
+    can_cancel: boolean;
+    lines: OrderLine[];
+};
+
+type SupplierOption = { id: number; name: string };
+type LocationOption = { id: number; name: string; code: string };
+
+type FormLine = {
+    product_sku: string;
+    quantity: string;
+    unit_cost: string;
+    vat_rate_bp: number;
+};
+
+const props = defineProps<{
+    currency: string;
+    status: string | null;
+    orders: Order[];
+    pagination: { current_page: number; last_page: number; total: number };
+    suppliers: SupplierOption[];
+    locations: LocationOption[];
+    canManage: boolean;
+}>();
+
+const { t } = useI18n();
+
+const statuses = [
+    'draft',
+    'ordered',
+    'partially_received',
+    'received',
+    'cancelled',
+];
+
+const blankLine = (): FormLine => ({
+    product_sku: '',
+    quantity: '1',
+    unit_cost: '0.00',
+    vat_rate_bp: 2700,
+});
+
+const editingId = ref<number | null>(null);
+const editingNumber = ref<number | null>(null);
+
+const orderForm = useForm({
+    supplier_id: (props.suppliers[0]?.id ?? null) as number | null,
+    location_id: (props.locations[0]?.id ?? null) as number | null,
+    expected_on: '',
+    note: '',
+    lines: [blankLine()],
+});
+
+const fieldError = (key: string): string | undefined =>
+    (orderForm.errors as unknown as Record<string, string | undefined>)[key];
+
+const statusLabel = (status: string): string =>
+    ({
+        draft: t('purchasing::purchasing.orders.status.draft'),
+        ordered: t('purchasing::purchasing.orders.status.ordered'),
+        partially_received: t(
+            'purchasing::purchasing.orders.status.partially_received',
+        ),
+        received: t('purchasing::purchasing.orders.status.received'),
+        cancelled: t('purchasing::purchasing.orders.status.cancelled'),
+    })[status] ?? status;
+
+const resetForm = (): void => {
+    editingId.value = null;
+    editingNumber.value = null;
+    orderForm.reset();
+    orderForm.clearErrors();
+    orderForm.lines = [blankLine()];
+};
+
+const startEdit = (order: Order): void => {
+    editingId.value = order.id;
+    editingNumber.value = order.number;
+    orderForm.clearErrors();
+    orderForm.supplier_id = order.supplier_id;
+    orderForm.location_id = order.location_id;
+    orderForm.expected_on = order.expected_on ?? '';
+    orderForm.note = order.note ?? '';
+    orderForm.lines = order.lines.map((line) => ({
+        product_sku: line.product_sku ?? '',
+        quantity: line.quantity,
+        unit_cost: line.unit_cost,
+        vat_rate_bp: line.vat_rate_bp,
+    }));
+};
+
+const addLine = (): void => {
+    orderForm.lines.push(blankLine());
+};
+
+const removeLine = (index: number): void => {
+    if (orderForm.lines.length > 1) {
+        orderForm.lines.splice(index, 1);
+    }
+};
+
+const submit = (): void => {
+    const options = {
+        preserveScroll: true,
+        onSuccess: () => resetForm(),
+    };
+
+    if (editingId.value === null) {
+        orderForm.post('/app/purchasing/orders', options);
+
+        return;
+    }
+
+    orderForm.put('/app/purchasing/orders/' + editingId.value, options);
+};
+
+const place = (order: Order): void => {
+    if (
+        window.confirm(
+            t('purchasing::purchasing.orders.actions.place_confirm', {
+                number: order.number,
+            }),
+        )
+    ) {
+        router.post(
+            '/app/purchasing/orders/' + order.id + '/place',
+            {},
+            { preserveScroll: true },
+        );
+    }
+};
+
+const cancel = (order: Order): void => {
+    if (
+        window.confirm(
+            t('purchasing::purchasing.orders.actions.cancel_confirm', {
+                number: order.number,
+            }),
+        )
+    ) {
+        router.post(
+            '/app/purchasing/orders/' + order.id + '/cancel',
+            {},
+            { preserveScroll: true },
+        );
+    }
+};
+
+const visit = (query: Record<string, string | number>): void => {
+    router.get('/app/purchasing/orders', query, {
+        preserveScroll: true,
+        preserveState: true,
+    });
+};
+
+const filterStatus = (event: Event): void => {
+    const value = (event.target as HTMLSelectElement).value;
+
+    visit(value === '' ? {} : { status: value });
+};
+
+const goToPage = (page: number): void => {
+    visit({ ...(props.status ? { status: props.status } : {}), page });
+};
+</script>
+
+<template>
+    <Head :title="t('purchasing::purchasing.orders.title')" />
+
+    <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
+        <Heading
+            :title="t('purchasing::purchasing.orders.title')"
+            :description="t('purchasing::purchasing.orders.description')"
+        />
+
+        <a
+            href="/app/purchasing"
+            class="w-fit text-sm text-primary underline-offset-4 hover:underline"
+        >
+            {{ t('purchasing::purchasing.orders.back') }}
+        </a>
+
+        <p
+            v-if="
+                canManage && (suppliers.length === 0 || locations.length === 0)
+            "
+            class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+        >
+            {{
+                suppliers.length === 0
+                    ? t('purchasing::purchasing.orders.no_suppliers')
+                    : t('purchasing::purchasing.no_locations')
+            }}
+        </p>
+
+        <form
+            v-if="canManage && suppliers.length > 0 && locations.length > 0"
+            class="flex flex-col gap-4 rounded-lg border p-4"
+            :class="
+                editingId === null
+                    ? 'border-border'
+                    : 'border-primary/40 bg-muted/30'
+            "
+            @submit.prevent="submit"
+        >
+            <h2 class="text-lg font-semibold">
+                {{
+                    editingId === null
+                        ? t('purchasing::purchasing.orders.form.new')
+                        : t('purchasing::purchasing.orders.form.editing', {
+                              number: editingNumber ?? 0,
+                          })
+                }}
+            </h2>
+            <div class="grid gap-4 sm:grid-cols-4">
+                <div class="grid gap-2">
+                    <Label for="order-supplier">{{
+                        t('purchasing::purchasing.orders.form.supplier')
+                    }}</Label>
+                    <select
+                        id="order-supplier"
+                        v-model="orderForm.supplier_id"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                        <option
+                            v-for="supplier in suppliers"
+                            :key="supplier.id"
+                            :value="supplier.id"
+                        >
+                            {{ supplier.name }}
+                        </option>
+                    </select>
+                    <InputError :message="orderForm.errors.supplier_id" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="order-location">{{
+                        t('purchasing::purchasing.orders.form.location')
+                    }}</Label>
+                    <select
+                        id="order-location"
+                        v-model="orderForm.location_id"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                        <option
+                            v-for="location in locations"
+                            :key="location.id"
+                            :value="location.id"
+                        >
+                            {{ location.name }} ({{ location.code }})
+                        </option>
+                    </select>
+                    <InputError :message="orderForm.errors.location_id" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="order-expected">{{
+                        t('purchasing::purchasing.orders.form.expected_on')
+                    }}</Label>
+                    <Input
+                        id="order-expected"
+                        v-model="orderForm.expected_on"
+                        type="date"
+                    />
+                    <InputError :message="orderForm.errors.expected_on" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="order-note">{{
+                        t('purchasing::purchasing.orders.form.note')
+                    }}</Label>
+                    <Input id="order-note" v-model="orderForm.note" />
+                    <InputError :message="orderForm.errors.note" />
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-medium">
+                        {{ t('purchasing::purchasing.orders.form.lines') }}
+                    </h3>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        @click="addLine"
+                    >
+                        {{ t('purchasing::purchasing.orders.form.add_line') }}
+                    </Button>
+                </div>
+
+                <div
+                    v-for="(line, index) in orderForm.lines"
+                    :key="index"
+                    class="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-12"
+                >
+                    <div class="grid gap-1 sm:col-span-4">
+                        <Label :for="'order-line-sku-' + index">{{
+                            t('purchasing::purchasing.orders.form.product_sku')
+                        }}</Label>
+                        <Input
+                            :id="'order-line-sku-' + index"
+                            v-model="line.product_sku"
+                        />
+                        <InputError
+                            :message="
+                                fieldError('lines.' + index + '.product_sku')
+                            "
+                        />
+                    </div>
+                    <div class="grid gap-1 sm:col-span-2">
+                        <Label :for="'order-line-qty-' + index">{{
+                            t('purchasing::purchasing.orders.form.quantity')
+                        }}</Label>
+                        <Input
+                            :id="'order-line-qty-' + index"
+                            v-model="line.quantity"
+                            inputmode="decimal"
+                        />
+                        <InputError
+                            :message="
+                                fieldError('lines.' + index + '.quantity')
+                            "
+                        />
+                    </div>
+                    <div class="grid gap-1 sm:col-span-2">
+                        <Label :for="'order-line-cost-' + index">{{
+                            t('purchasing::purchasing.orders.form.unit_cost')
+                        }}</Label>
+                        <Input
+                            :id="'order-line-cost-' + index"
+                            v-model="line.unit_cost"
+                            inputmode="decimal"
+                        />
+                        <InputError
+                            :message="
+                                fieldError('lines.' + index + '.unit_cost')
+                            "
+                        />
+                    </div>
+                    <div class="grid gap-1 sm:col-span-2">
+                        <Label :for="'order-line-vat-' + index">{{
+                            t('purchasing::purchasing.orders.form.vat_rate')
+                        }}</Label>
+                        <select
+                            :id="'order-line-vat-' + index"
+                            v-model.number="line.vat_rate_bp"
+                            class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                        >
+                            <option :value="2700">27%</option>
+                            <option :value="1800">18%</option>
+                            <option :value="500">5%</option>
+                            <option :value="0">0%</option>
+                        </select>
+                        <InputError
+                            :message="
+                                fieldError('lines.' + index + '.vat_rate_bp')
+                            "
+                        />
+                    </div>
+                    <div class="flex items-end justify-end sm:col-span-2">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            :disabled="orderForm.lines.length === 1"
+                            @click="removeLine(index)"
+                        >
+                            ×
+                        </Button>
+                    </div>
+                </div>
+                <InputError :message="orderForm.errors.lines" />
+                <InputError :message="fieldError('order')" />
+            </div>
+
+            <div class="flex items-center justify-end gap-2">
+                <Button
+                    v-if="editingId !== null"
+                    type="button"
+                    variant="ghost"
+                    @click="resetForm"
+                >
+                    {{ t('purchasing::purchasing.orders.form.cancel_edit') }}
+                </Button>
+                <Button type="submit" :disabled="orderForm.processing">
+                    <Spinner v-if="orderForm.processing" />
+                    {{
+                        editingId === null
+                            ? t('purchasing::purchasing.orders.form.save_draft')
+                            : t(
+                                  'purchasing::purchasing.orders.form.save_changes',
+                              )
+                    }}
+                </Button>
+            </div>
+        </form>
+
+        <div class="flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-3">
+                <select
+                    :value="status ?? ''"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    @change="filterStatus"
+                >
+                    <option value="">
+                        {{ t('purchasing::purchasing.orders.all_statuses') }}
+                    </option>
+                    <option
+                        v-for="option in statuses"
+                        :key="option"
+                        :value="option"
+                    >
+                        {{ statusLabel(option) }}
+                    </option>
+                </select>
+            </div>
+
+            <div class="overflow-x-auto rounded-lg border border-border">
+                <table class="w-full border-collapse text-sm">
+                    <thead class="bg-muted/40 text-left text-muted-foreground">
+                        <tr>
+                            <th class="p-3 font-medium">
+                                {{
+                                    t(
+                                        'purchasing::purchasing.orders.columns.number',
+                                    )
+                                }}
+                            </th>
+                            <th class="p-3 font-medium">
+                                {{
+                                    t(
+                                        'purchasing::purchasing.orders.columns.supplier',
+                                    )
+                                }}
+                            </th>
+                            <th class="p-3 font-medium">
+                                {{
+                                    t(
+                                        'purchasing::purchasing.orders.columns.status',
+                                    )
+                                }}
+                            </th>
+                            <th class="p-3 font-medium">
+                                {{
+                                    t(
+                                        'purchasing::purchasing.orders.columns.gross',
+                                    )
+                                }}
+                            </th>
+                            <th class="p-3 font-medium"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="order in orders"
+                            :key="order.id"
+                            class="border-t border-border align-top"
+                        >
+                            <td class="p-3 font-mono text-xs">
+                                {{ order.number }}
+                            </td>
+                            <td class="p-3">
+                                {{ order.supplier_name ?? '–' }}
+                                <div
+                                    v-if="order.expected_on"
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    {{
+                                        t(
+                                            'purchasing::purchasing.orders.columns.expected_on',
+                                        )
+                                    }}: {{ order.expected_on }}
+                                </div>
+                                <div
+                                    v-for="line in order.lines"
+                                    :key="line.id"
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    {{ line.quantity }} ×
+                                    {{ line.description }} —
+                                    {{ line.gross_total_formatted }}
+                                </div>
+                            </td>
+                            <td class="p-3">
+                                {{ statusLabel(order.status) }}
+                            </td>
+                            <td class="p-3">
+                                <div class="font-medium">
+                                    {{ order.gross_total_formatted }}
+                                </div>
+                                <div class="text-xs text-muted-foreground">
+                                    {{
+                                        t('purchasing::purchasing.totals.net')
+                                    }}: {{ order.net_total_formatted }}
+                                </div>
+                            </td>
+                            <td class="p-3">
+                                <div
+                                    v-if="canManage"
+                                    class="flex flex-wrap justify-end gap-2"
+                                >
+                                    <Button
+                                        v-if="order.editable"
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="startEdit(order)"
+                                    >
+                                        {{
+                                            t(
+                                                'purchasing::purchasing.orders.actions.edit',
+                                            )
+                                        }}
+                                    </Button>
+                                    <Button
+                                        v-if="order.can_place"
+                                        type="button"
+                                        size="sm"
+                                        @click="place(order)"
+                                    >
+                                        {{
+                                            t(
+                                                'purchasing::purchasing.orders.actions.place',
+                                            )
+                                        }}
+                                    </Button>
+                                    <Button
+                                        v-if="order.can_cancel"
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        @click="cancel(order)"
+                                    >
+                                        {{
+                                            t(
+                                                'purchasing::purchasing.orders.actions.cancel',
+                                            )
+                                        }}
+                                    </Button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr v-if="orders.length === 0">
+                            <td
+                                colspan="5"
+                                class="p-6 text-center text-muted-foreground"
+                            >
+                                {{ t('purchasing::purchasing.orders.empty') }}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div
+                v-if="pagination.last_page > 1"
+                class="flex items-center justify-end gap-3 text-sm"
+            >
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    :disabled="pagination.current_page <= 1"
+                    @click="goToPage(pagination.current_page - 1)"
+                >
+                    ‹
+                </Button>
+                <span>
+                    {{
+                        t('purchasing::purchasing.orders.page', {
+                            current: pagination.current_page,
+                            last: pagination.last_page,
+                        })
+                    }}
+                </span>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    :disabled="pagination.current_page >= pagination.last_page"
+                    @click="goToPage(pagination.current_page + 1)"
+                >
+                    ›
+                </Button>
+            </div>
+        </div>
+    </div>
+</template>

@@ -20,6 +20,7 @@ use FountainTrade\Purchasing\Contracts\PurchaseReceiptDirectory;
 use FountainTrade\Purchasing\Contracts\PurchaseReceiptLineData;
 use FountainTrade\Purchasing\Contracts\SupplierData;
 use FountainTrade\Purchasing\Contracts\SupplierDirectory;
+use FountainTrade\Purchasing\Http\PurchaseErrors;
 use FountainTrade\Purchasing\Http\Requests\StoreReceiptRequest;
 use FountainTrade\Purchasing\Http\Requests\StoreSupplierRequest;
 use FountainTrade\Purchasing\Http\Requests\UpdateSupplierRequest;
@@ -156,9 +157,7 @@ final readonly class PurchasingController
                 lines: $validated['lines'],
             );
         } catch (InvalidPurchase $exception) {
-            throw ValidationException::withMessages([
-                $this->errorField($exception->reason) => $this->errorMessage($exception->reason),
-            ]);
+            throw PurchaseErrors::toValidation($exception);
         } catch (InactiveLocation) {
             throw ValidationException::withMessages([
                 'location_id' => __('purchasing::purchasing.errors.inactive_location'),
@@ -240,30 +239,6 @@ final readonly class PurchasingController
         $tenant = $tenantId > 0 ? $this->tenants->find($tenantId) : null;
 
         return $tenant?->summary->currencyCode ?? 'HUF';
-    }
-
-    private function errorField(string $reason): string
-    {
-        return match ($reason) {
-            'unknown_supplier' => 'supplier_id',
-            'unknown_location', 'inactive_location' => 'location_id',
-            'unknown_product', 'inactive_product', 'empty_lines', 'invalid_line' => 'lines',
-            default => 'purchase',
-        };
-    }
-
-    private function errorMessage(string $reason): string
-    {
-        return match ($reason) {
-            'unknown_supplier' => __('purchasing::purchasing.errors.unknown_supplier'),
-            'unknown_location' => __('purchasing::purchasing.errors.unknown_location'),
-            'inactive_location' => __('purchasing::purchasing.errors.inactive_location'),
-            'unknown_product' => __('purchasing::purchasing.errors.unknown_product'),
-            'inactive_product' => __('purchasing::purchasing.errors.inactive_product'),
-            'empty_lines' => __('purchasing::purchasing.errors.empty_lines'),
-            'invalid_line' => __('purchasing::purchasing.errors.invalid_line'),
-            default => __('purchasing::purchasing.errors.unknown_tenant'),
-        };
     }
 
     private function actorId(Request $request): ?int

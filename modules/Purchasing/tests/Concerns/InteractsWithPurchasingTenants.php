@@ -159,4 +159,24 @@ trait InteractsWithPurchasingTenants
             ]],
         ], $overrides);
     }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    protected function orderPayload(int $supplierId, int $locationId, array $overrides = []): array
+    {
+        return array_replace([
+            'supplier_id' => $supplierId,
+            'location_id' => $locationId,
+            'expected_on' => '2026-12-20',
+            'note' => 'Weekly order',
+            'lines' => [[
+                'product_sku' => 'COF-500',
+                'quantity' => '4',
+                'unit_cost' => '1000',
+                'vat_rate_bp' => 2700,
+            ]],
+        ], $overrides);
+    }
 }
