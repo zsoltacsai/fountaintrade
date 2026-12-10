@@ -82,6 +82,8 @@ Ez pontosan azokat a lépéseket futtatja, mint a GitHub Actions workflow (`.git
 | `deploy` | `docker compose run --rm --no-deps ci deploy` | shellcheck és bats a telepítőre (`ops/deploy`), a szimulációra és a kompatibilitási próbára |
 | `compat` | `docker compose run --rm ci compat` | az előző kiadás (`v*` címke vagy a `main`) füsttesztje és tesztkészlete a PR sémáján, csak migrációs változásnál (`docs/deploy.md` 7. pont); worktree-ben `bash scripts/ci-compat.sh` |
 
+A `composer audit` kivételei a `composer.json` `config.audit.ignore` listájában vannak, advisory-nként indoklással. Jelenleg két `laravel/framework` találat szerepel itt (`PKSA-4hy6-m98j-dz9f`, `PKSA-8qx3-n5y5-vvnd`): a Packagist tartománya hibás (a `|` VAGY, ezért minden 12-es és újabb verzióra illik), az upstream GitHub advisory szerint a 13.x javítása a 13.27.0, illetve a 12.1.1 / 11.44.1, a használt 13.46.0 nem érintett. A kivételt felül kell vizsgálni és törölni, amint a Packagist javítja a tartományt (ellenőrzés: `composer audit` a kivételek nélkül).
+
 Paraméter nélkül (`all`) mind a hat lefut, ebben a sorrendben. Több lépés is megadható: `docker compose run --rm ci lint static`.
 
 A modulhatár-szabályok (a Larastannal együtt futnak):
