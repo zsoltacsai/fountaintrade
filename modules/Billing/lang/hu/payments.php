@@ -14,6 +14,7 @@ return [
         'mode_live' => 'Éles mód',
         'unavailable' => 'A beállított fizetési szolgáltató ebben a környezetben nem érhető el.',
         'secret_missing' => 'Nincs webhook-titok beállítva: minden beérkező webhookot elutasítunk.',
+        'duplicate_subscriptions' => ':count sikertelen webhook-esemény második szolgáltatói előfizetést jelez egy már fizető munkaterületre. A második előfizetés addig tovább számláz, amíg valaki nem mondja le a szolgáltatónál és nem dönt a visszatérítésről; lásd a fizetési üzemeltetési leírást.',
         'checkout_off' => 'A billing.checkout kapcsoló ki van kapcsolva: a webhook végpont 404-et ad.',
         'counts' => 'Webhook-események',
         'status' => [

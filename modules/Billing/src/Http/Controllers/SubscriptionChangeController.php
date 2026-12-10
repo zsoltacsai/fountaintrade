@@ -91,6 +91,7 @@ final readonly class SubscriptionChangeController
             'not_cancelable' => __('billing::changes.errors.not_cancelable'),
             'nothing_scheduled' => __('billing::changes.errors.nothing_scheduled'),
             'provider_error' => __('billing::changes.errors.provider_error'),
+            'payment_action_required' => __('billing::changes.errors.payment_action_required'),
             'cancellation_pending' => __('billing::changes.errors.cancellation_pending'),
             default => __('billing::changes.errors.unavailable'),
         };

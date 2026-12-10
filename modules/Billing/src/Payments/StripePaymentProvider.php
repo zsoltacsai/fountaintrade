@@ -83,14 +83,60 @@ final class StripePaymentProvider implements PaymentProvider
         $this->send('post', '/v1/subscriptions/'.$this->subscriptionPath($subscriptionRef), ['cancel_at_period_end' => $cancel ? 'true' : 'false'], $operationKey);
     }
 
+    public function cancelNow(string $subscriptionRef, string $operationKey): void
+    {
+        $path = '/v1/subscriptions/'.$this->subscriptionPath($subscriptionRef);
+
+        try {
+            $current = $this->send('get', $path);
+        } catch (ProviderRequestFailed $exception) {
+            if ($exception->status === 404) {
+                return;
+            }
+
+            throw $exception;
+        }
+
+        if (($current['status'] ?? null) === 'canceled') {
+            return;
+        }
+
+        try {
+            $this->send('delete', $path, [], $operationKey);
+        } catch (ProviderRequestFailed $exception) {
+            if ($exception->status !== 404) {
+                throw $exception;
+            }
+        }
+    }
+
+    public function expireCheckout(string $sessionRef): void
+    {
+        if (preg_match('/^cs_[A-Za-z0-9_]{1,200}$/', $sessionRef) !== 1) {
+            throw ProviderRequestFailed::malformed();
+        }
+
+        $this->send('post', '/v1/checkout/sessions/'.$sessionRef.'/expire');
+    }
+
     public function changeSubscription(string $subscriptionRef, SubscriptionChangeIntent $change): void
     {
+        $productId = $this->productId();
+
+        if ($productId === null) {
+            throw new ProviderRequestFailed('missing_product');
+        }
+
         $path = '/v1/subscriptions/'.$this->subscriptionPath($subscriptionRef);
         $current = $this->send('get', $path);
         $itemId = $current['items']['data'][0]['id'] ?? null;
 
         if (! is_string($itemId) || $itemId === '') {
             throw ProviderRequestFailed::malformed();
+        }
+
+        if ($this->alreadyApplied($current, $change)) {
+            return;
         }
 
         $this->send('post', $path, [
@@ -100,13 +146,29 @@ final class StripePaymentProvider implements PaymentProvider
                     'currency' => strtolower($change->currency),
                     'unit_amount' => ProviderMoney::stripeAmount($change->amountMinor, $change->currency),
                     'recurring' => ['interval' => $change->cycle === BillingCycle::Yearly ? 'year' : 'month'],
-                    'product_data' => ['name' => 'Vendolum '.$change->planSlug],
+                    'product' => $productId,
                 ],
             ]],
-            'proration_behavior' => 'create_prorations',
+            'proration_behavior' => 'always_invoice',
             'payment_behavior' => 'error_if_incomplete',
             'metadata' => ['plan' => $change->planSlug],
         ], $change->operationKey);
+    }
+
+    /**
+     * @param  array<string, mixed>  $current
+     */
+    private function alreadyApplied(array $current, SubscriptionChangeIntent $change): bool
+    {
+        [$amountMinor, $currency] = $this->priceOf($current);
+        $item = is_array($current['items']['data'][0] ?? null) ? $current['items']['data'][0] : [];
+        $interval = $item['price']['recurring']['interval'] ?? $item['plan']['interval'] ?? null;
+        $metadata = is_array($current['metadata'] ?? null) ? $current['metadata'] : [];
+
+        return $amountMinor === $change->amountMinor
+            && $currency === strtoupper($change->currency)
+            && $interval === ($change->cycle === BillingCycle::Yearly ? 'year' : 'month')
+            && ($metadata['plan'] ?? null) === $change->planSlug;
     }
 
     public function portalUrl(string $subscriptionRef, string $returnUrl): string
@@ -225,9 +287,11 @@ final class StripePaymentProvider implements PaymentProvider
             ->timeout(20);
 
         try {
-            $response = $method === 'post'
-                ? $this->postForm($request, $path, $payload)
-                : $request->get($path);
+            $response = match ($method) {
+                'post' => $this->postForm($request, $path, $payload),
+                'delete' => $request->delete($path),
+                default => $request->get($path),
+            };
         } catch (ConnectionException) {
             throw ProviderRequestFailed::unreachable();
         }
@@ -338,6 +402,13 @@ final class StripePaymentProvider implements PaymentProvider
             preg_match('/^(sk|rk)_live_/', $key) === 1 => ProviderMode::Live,
             default => null,
         };
+    }
+
+    private function productId(): ?string
+    {
+        $id = $this->config->get('billing.stripe.product_id');
+
+        return is_string($id) && preg_match('/^prod_[A-Za-z0-9]{1,64}$/', $id) === 1 ? $id : null;
     }
 
     private function apiVersion(): ?string

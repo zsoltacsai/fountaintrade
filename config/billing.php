@@ -9,6 +9,7 @@ return [
     'stripe' => [
         'secret_key' => env('STRIPE_SECRET_KEY'),
         'api_version' => env('STRIPE_API_VERSION'),
+        'product_id' => env('STRIPE_PRODUCT_ID'),
     ],
     'webhook_secrets' => array_values(array_filter(array_map('trim', explode(',', (string) env('BILLING_WEBHOOK_SECRETS', ''))))),
 ];

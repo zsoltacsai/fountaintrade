@@ -35,6 +35,7 @@ final readonly class BillingSection implements PreflightSection
             $this->mode($mode, $provider),
             $this->webhookSecrets($provider),
             ...$this->stripeKey($provider, $mode),
+            ...$this->stripeProduct($provider),
             $this->identityKey(),
             CheckResult::when(
                 ! $this->active('billing.checkout'),
@@ -104,6 +105,25 @@ final readonly class BillingSection implements PreflightSection
             'billing-stripe-key',
             "The Stripe key is a {$keyMode} key and matches BILLING_MODE.",
             'The Stripe key mode does not match BILLING_MODE: a test key needs BILLING_MODE=test and a live key BILLING_MODE=live.',
+        )];
+    }
+
+    /**
+     * @return list<CheckResult>
+     */
+    private function stripeProduct(string $provider): array
+    {
+        if ($provider !== self::STRIPE_PROVIDER) {
+            return [];
+        }
+
+        $product = $this->config->get('billing.stripe.product_id');
+
+        return [CheckResult::when(
+            is_string($product) && preg_match('/^prod_[A-Za-z0-9]{1,64}$/', trim($product)) === 1,
+            'billing-stripe-product',
+            'STRIPE_PRODUCT_ID is set.',
+            'STRIPE_PRODUCT_ID is missing or not a Stripe product id (prod_...): plan changes cannot be made.',
         )];
     }
 

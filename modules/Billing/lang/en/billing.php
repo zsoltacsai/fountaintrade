@@ -96,6 +96,7 @@ return [
         'errors' => [
             'invalid_transition' => 'This change is not possible in the current subscription state.',
             'unknown_plan' => 'This plan could not be found.',
+            'provider_cancellation_failed' => 'The payment provider subscription could not be confirmed as stopped, so the local state was not changed. It may already be stopped at the provider; trying again is safe and picks up where it left off.',
         ],
     ],
 ];

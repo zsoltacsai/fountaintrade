@@ -46,6 +46,7 @@ docker compose ... exec -T app-<szín> php artisan ft:preflight --json
 | `billing-mode` | a `BILLING_MODE` pontosan `test` vagy `live` | más érték: `FAIL` (csendben `test`-ként viselkedik); `live` a Fake szolgáltatóval: `FAIL`; `live`: `WARN` (tulajdonosi döntés) |
 | `billing-webhook-secrets` | valódi fizetési szolgáltatónál a `BILLING_WEBHOOK_SECRETS` nem üres | `FAIL` |
 | `billing-stripe-key` | `BILLING_PAYMENT_PROVIDER=stripe` esetén a `STRIPE_SECRET_KEY` megvan, Stripe titkos vagy korlátozott kulcs (`sk_`/`rk_`), és a módja (`test` / `live`) egyezik a `BILLING_MODE`-dal (az értéket nem írja ki; más szolgáltatónál az ellenőrzés nem fut) | `FAIL` |
+| `billing-stripe-product` | `BILLING_PAYMENT_PROVIDER=stripe` esetén a `STRIPE_PRODUCT_ID` megvan és `prod_…` alakú (a csomagváltás a Stripe-on ehhez a Product-hoz köti az árat; az értéket nem írja ki; más szolgáltatónál nem fut) | `FAIL` |
 | `billing-identity-key` | a `BILLING_IDENTITY_KEY` megvan és legalább 32 karakter | hiányzik és a `billing.trial` platform-flag be van kapcsolva: `FAIL`; egyébként hiányzik: `WARN` |
 | `billing-checkout-flag` | a `billing.checkout` flag platformszinten KI | `WARN`, ha BE |
 | `platform-flags` | a platformszinten bekapcsolt flagek listája | tájékoztató (`OK`) |

@@ -23,10 +23,12 @@ use FountainTrade\Billing\Listeners\SendLifecycleNotice;
 use FountainTrade\Billing\Listeners\StartTrialOnTenantCreated;
 use FountainTrade\Billing\Payments\FakePaymentProvider;
 use FountainTrade\Billing\Prices\EloquentPublicPriceCatalog;
+use FountainTrade\Billing\Privacy\BillingTenantData;
 use FountainTrade\Billing\Subscriptions\EloquentSubscriptionSummary;
 use FountainTrade\Billing\Subscriptions\SubscriptionManager;
 use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
+use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use FountainTrade\Core\Events\TenantCreated;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -52,6 +54,8 @@ final class BillingServiceProvider extends ServiceProvider
         $this->app->singleton(FakePaymentProvider::class);
         $this->app->singleton(BillingDataPurger::class);
         $this->app->tag([BillingDataPurger::class], TenantDataPurger::TAG);
+        $this->app->singleton(BillingTenantData::class);
+        $this->app->tag([BillingTenantData::class], TenantDataEraser::ERASER_TAG);
 
         $this->registerDeployStep($this->app->make(ConfigRepository::class), SeedPriceList::NAME);
     }

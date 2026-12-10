@@ -17,6 +17,7 @@ use FountainTrade\Billing\Models\Subscription;
 use FountainTrade\Billing\Models\SubscriptionChange;
 use FountainTrade\Billing\Payments\PaymentProvider;
 use FountainTrade\Billing\Payments\PaymentProviderRegistry;
+use FountainTrade\Billing\Payments\ProviderRequestFailed;
 use FountainTrade\Billing\Payments\ProviderSubscriptionState;
 use FountainTrade\Billing\Payments\ProviderSubscriptionStatus;
 use FountainTrade\Billing\Payments\SubscriptionChangeIntent;
@@ -25,6 +26,7 @@ use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -213,15 +215,21 @@ final readonly class SubscriptionChanges
                 $cycle,
                 $target->currency,
                 $target->total->amount,
-                'billing:change:'.$subscription->public_id.':'.$planSlug.':'.$cycle->value.':'.$state->planSlug,
+                'billing:change:'.$subscription->public_id.':'.$planSlug.':'.$cycle->value.':'.$state->planSlug.':'.strtolower((string) Str::ulid()),
             ));
         } catch (Throwable $exception) {
             $this->logger->error('billing.change.provider_failed', ['tenant' => $tenantId, 'error' => $exception::class]);
 
-            throw ChangeNotAllowed::because('provider_error');
+            throw ChangeNotAllowed::because($this->requiresPaymentAction($exception) ? 'payment_action_required' : 'provider_error');
         }
 
         $this->manager->changePlan($tenantId, $planSlug, 'user:'.$actorId, $actorId);
+    }
+
+    private function requiresPaymentAction(Throwable $exception): bool
+    {
+        return $exception instanceof ProviderRequestFailed
+            && ($exception->status === 402 || str_starts_with($exception->reason, 'subscription_payment_intent') || in_array($exception->reason, ['authentication_required', 'card_declined', 'payment_intent_authentication_failure'], true));
     }
 
     /**

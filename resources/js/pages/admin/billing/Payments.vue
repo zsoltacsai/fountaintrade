@@ -37,6 +37,7 @@ const props = defineProps<{
         secret_configured: boolean;
     };
     checkout_enabled: boolean;
+    duplicate_subscriptions: number;
     counts: Record<Status, number>;
     filters: { status: string };
     events: {
@@ -109,6 +110,18 @@ function reprocessable(event: EventRow): boolean {
             >
                 {{ t('billing::payments.admin.back') }}
             </Link>
+        </div>
+
+        <div
+            v-if="duplicate_subscriptions > 0"
+            class="rounded-xl border border-red-500/60 bg-red-500/10 px-4 py-3 text-sm font-medium"
+            role="alert"
+        >
+            {{
+                t('billing::payments.admin.duplicate_subscriptions', {
+                    count: duplicate_subscriptions,
+                })
+            }}
         </div>
 
         <div

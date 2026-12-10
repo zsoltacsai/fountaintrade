@@ -51,6 +51,10 @@ final readonly class CheckoutStarter
         string $successUrl,
         string $cancelUrl,
     ): string {
+        if ($addons !== []) {
+            throw CheckoutNotAllowed::because('addons_unavailable');
+        }
+
         $provider = $this->gate->provider() ?? throw CheckoutNotAllowed::because($this->gate->reason() ?? 'provider_unavailable');
         $detail = $this->directory->find($tenantId) ?? throw CheckoutNotAllowed::because('tenant_not_found');
 
@@ -67,6 +71,14 @@ final readonly class CheckoutStarter
         }
 
         $quote = $this->catalog->quote($planSlug, $addons, $this->catalog->currencyFor($detail->summary->currencyCode), $cycle);
+
+        $supersededRefs = array_values(array_filter(CheckoutSession::query()
+            ->where('status', CheckoutSession::PENDING)
+            ->where('provider', $provider->name())
+            ->where('livemode', $provider->mode()->isLive())
+            ->whereNotNull('provider_session_ref')
+            ->pluck('provider_session_ref')
+            ->all(), is_string(...)));
 
         try {
             $session = $this->database->transaction(function () use ($tenantId, $userId, $planSlug, $cycle, $addons, $quote, $provider): CheckoutSession {
@@ -96,6 +108,8 @@ final readonly class CheckoutStarter
         } catch (UniqueConstraintViolationException) {
             throw CheckoutNotAllowed::because('in_progress');
         }
+
+        $this->expireAtProvider($provider, $supersededRefs, $tenantId);
 
         try {
             $redirect = $provider->createCheckout(new CheckoutIntent(
@@ -142,6 +156,20 @@ final readonly class CheckoutStarter
         ));
 
         return $redirect->url;
+    }
+
+    /**
+     * @param  list<string>  $sessionRefs
+     */
+    private function expireAtProvider(PaymentProvider $provider, array $sessionRefs, int $tenantId): void
+    {
+        foreach ($sessionRefs as $ref) {
+            try {
+                $provider->expireCheckout($ref);
+            } catch (Throwable $exception) {
+                $this->logger->warning('billing.checkout.expire_failed', ['tenant' => $tenantId, 'error' => $exception::class]);
+            }
+        }
     }
 
     /**

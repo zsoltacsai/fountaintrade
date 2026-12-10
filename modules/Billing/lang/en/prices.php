@@ -12,7 +12,6 @@ return [
         'yearly' => 'Yearly',
         'per_month' => '/ month',
         'per_year' => '/ year',
-        'addons' => 'Add-ons',
         'total' => 'Total (net)',
         'loading' => 'Calculating the total…',
         'unavailable_title' => 'The price list is not available yet',

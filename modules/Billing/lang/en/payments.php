@@ -14,6 +14,7 @@ return [
         'mode_live' => 'Live mode',
         'unavailable' => 'The configured payment provider is not available in this environment.',
         'secret_missing' => 'No webhook secret is configured: every incoming webhook is rejected.',
+        'duplicate_subscriptions' => ':count failed webhook event(s) report a second provider subscription for a workspace that already pays. The second subscription keeps billing until someone cancels it at the provider and decides about the refund; see the billing runbook.',
         'checkout_off' => 'The billing.checkout flag is off: the webhook endpoint answers 404.',
         'counts' => 'Webhook events',
         'status' => [

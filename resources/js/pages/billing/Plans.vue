@@ -38,14 +38,12 @@ const props = defineProps<{
     can_change: boolean;
     currency: string | null;
     plans: CatalogItem[];
-    addons: CatalogItem[];
 }>();
 
 const { t, locale, formatCurrency } = useI18n();
 
 const cycle = ref<Cycle>('monthly');
 const plan = ref<string>(props.plans[0]?.slug ?? '');
-const selectedAddons = ref<string[]>([]);
 const quote = ref<Quote | null>(null);
 const failed = ref(false);
 
@@ -89,7 +87,7 @@ function subscribe(): void {
     checkoutForm
         .transform(() => ({
             plan: plan.value,
-            addons: selectedAddons.value,
+            addons: [],
             cycle: cycle.value,
         }))
         .post(checkoutStore.url());
@@ -124,7 +122,7 @@ async function refresh(): Promise<void> {
 
     const current = ++requestId.value;
     http.plan = plan.value;
-    http.addons = selectedAddons.value;
+    http.addons = [];
     http.cycle = cycle.value;
 
     try {
@@ -142,7 +140,7 @@ async function refresh(): Promise<void> {
     }
 }
 
-watch([plan, cycle, selectedAddons], refresh, { immediate: true, deep: true });
+watch([plan, cycle], refresh, { immediate: true });
 </script>
 
 <template>
@@ -217,27 +215,6 @@ watch([plan, cycle, selectedAddons], refresh, { immediate: true, deep: true });
                     </span>
                     <span v-if="plan === item.slug" class="text-xs">
                         {{ t('billing::prices.plans.selected') }}
-                    </span>
-                </label>
-            </fieldset>
-
-            <fieldset class="flex flex-col gap-2 text-sm">
-                <legend class="mb-1 font-medium">
-                    {{ t('billing::prices.plans.addons') }}
-                </legend>
-                <label
-                    v-for="item in addons"
-                    :key="item.slug"
-                    class="flex items-center gap-2"
-                >
-                    <input
-                        v-model="selectedAddons"
-                        type="checkbox"
-                        :value="item.slug"
-                    />
-                    <span>{{ name(item) }}</span>
-                    <span class="text-muted-foreground">
-                        + {{ price(item) }} {{ suffix }}
                     </span>
                 </label>
             </fieldset>

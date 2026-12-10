@@ -12,6 +12,7 @@ return [
         'unavailable' => 'Payment is not available at the moment. Please try again later.',
         'country_not_supported' => 'Online payment is not available for your country yet.',
         'already_subscribed' => 'Your workspace already has a paid subscription. Plan changes are not available yet.',
+        'addons_unavailable' => 'Add-ons cannot be purchased online yet.',
         'price_unavailable' => 'No price can be calculated for this selection.',
         'in_progress' => 'A payment is already being started for this workspace. Please try again in a moment.',
         'provider_error' => 'The payment page could not be opened. Please try again later.',

@@ -82,6 +82,20 @@ final class CheckoutTest extends TestCase
         $this->assertSame(0, DB::table('billing_subscriptions')->count());
     }
 
+    public function test_addons_cannot_be_bought_online_and_no_session_or_provider_call_is_made(): void
+    {
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($owner)
+            ->from('/app/billing/plans')
+            ->post('/app/billing/checkout', $this->payload(['addons' => ['marketplace']]))
+            ->assertSessionHasErrors(['checkout' => __('billing::checkout.errors.addons_unavailable')]);
+
+        $this->assertSame(0, DB::table('billing_checkout_sessions')->count());
+        $this->assertNull($this->fake()->checkoutIntent('cs_fake_000001'));
+    }
+
     public function test_a_confirmed_payment_for_the_session_creates_the_paid_subscription_and_completes_it(): void
     {
         [$tenantId, $owner] = $this->tenantWithMember();
@@ -225,6 +239,27 @@ final class CheckoutTest extends TestCase
 
         $this->assertSame(CheckoutSession::EXPIRED, $firstA->fresh()->status);
         $this->assertSame(39900, $this->checkoutSession($tenantA)->amount_minor);
+    }
+
+    public function test_a_new_checkout_expires_the_replaced_session_at_the_provider_and_survives_an_expiry_failure(): void
+    {
+        [$tenantA, $ownerA] = $this->tenantWithMember(SystemRole::Owner, 'Store A');
+        [$tenantB, $ownerB] = $this->tenantWithMember(SystemRole::Owner, 'Store B');
+        $this->actAsTenant($tenantB);
+        $this->actingAs($ownerB)->post('/app/billing/checkout', $this->payload())->assertRedirect();
+        $this->actAsTenant($tenantA);
+        $this->actingAs($ownerA)->post('/app/billing/checkout', $this->payload())->assertRedirect();
+        $first = (string) $this->checkoutSession($tenantA)->provider_session_ref;
+
+        $this->assertSame([], $this->fake()->expiredCheckouts());
+
+        $this->actingAs($ownerA)->post('/app/billing/checkout', $this->payload(['cycle' => 'yearly']))->assertRedirect();
+
+        $this->assertSame([$first], $this->fake()->expiredCheckouts());
+
+        $this->fake()->failChanges();
+        $this->actingAs($ownerA)->post('/app/billing/checkout', $this->payload())->assertRedirect();
+        $this->assertSame(CheckoutSession::PENDING, $this->checkoutSession($tenantA)->status);
     }
 
     public function test_a_tenant_only_sees_its_own_checkout_sessions(): void

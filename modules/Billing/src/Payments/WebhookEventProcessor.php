@@ -7,6 +7,7 @@ namespace FountainTrade\Billing\Payments;
 use Carbon\CarbonImmutable;
 use FountainTrade\Billing\Contracts\BillingMode;
 use FountainTrade\Billing\Contracts\InvalidSubscriptionTransition;
+use FountainTrade\Billing\Contracts\ProviderCancellationFailed;
 use FountainTrade\Billing\Contracts\SubscriptionStatus;
 use FountainTrade\Billing\Events\SubscriptionLifecycleEvent;
 use FountainTrade\Billing\Models\CheckoutSession;
@@ -19,6 +20,7 @@ use FountainTrade\Core\Contracts\Entitlements\PlanNotFound;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Carbon;
+use Psr\Log\LoggerInterface;
 
 final readonly class WebhookEventProcessor
 {
@@ -28,6 +30,8 @@ final readonly class WebhookEventProcessor
         private SubscriptionChanges $changes,
         private ManagesTenantContext $tenants,
         private Dispatcher $events,
+        private ProviderSubscriptionTerminator $terminator,
+        private LoggerInterface $logger,
     ) {}
 
     public function process(int $webhookEventId): void
@@ -68,7 +72,7 @@ final readonly class WebhookEventProcessor
 
         $status = match (true) {
             in_array($result, ['not_linked', 'session_mismatch'], true) => WebhookEvent::IGNORED,
-            in_array($result, ['plan_mismatch', 'amount_mismatch'], true) => WebhookEvent::FAILED,
+            in_array($result, ['plan_mismatch', 'amount_mismatch', DuplicateSubscriptionAlerts::CODE], true) => WebhookEvent::FAILED,
             default => WebhookEvent::PROCESSED,
         };
 
@@ -125,6 +129,18 @@ final readonly class WebhookEventProcessor
         $isPaidActive = $subscription instanceof Subscription
             && $subscription->status === SubscriptionStatus::Active
             && $subscription->billing_mode === BillingMode::Paid;
+
+        $competing = $subscription instanceof Subscription ? $this->competingLink($subscription, $event->provider, $state) : null;
+
+        if ($competing instanceof ProviderSubscription) {
+            if ($isPaidActive) {
+                $this->flagDuplicate($tenantId, $subscription, $competing, $event, $state);
+
+                return DuplicateSubscriptionAlerts::CODE;
+            }
+
+            $this->retire($competing, $tenantId);
+        }
 
         if (! $isPaidActive) {
             $this->activate($tenantId, $subscription, $state->planSlug, $source);
@@ -207,6 +223,12 @@ final readonly class WebhookEventProcessor
 
         $paid = $subscription->billing_mode === BillingMode::Paid;
 
+        if ($this->isOrphaned($subscription, $state)) {
+            $this->cancelOrphan($subscription, $event, $state);
+
+            return 'orphan_canceled';
+        }
+
         match ($state->status) {
             ProviderSubscriptionStatus::Active => $paid && in_array($subscription->status, [SubscriptionStatus::PastDue, SubscriptionStatus::Suspended], true)
                 ? $this->manager->recoverPayment($subscription->tenant_id, $source)
@@ -214,7 +236,7 @@ final readonly class WebhookEventProcessor
             ProviderSubscriptionStatus::PastDue => $paid && $subscription->status === SubscriptionStatus::Active
                 ? $this->manager->failPayment($subscription->tenant_id, $source)
                 : null,
-            ProviderSubscriptionStatus::Canceled => $subscription->status !== SubscriptionStatus::Canceled
+            ProviderSubscriptionStatus::Canceled => $paid && $subscription->status !== SubscriptionStatus::Canceled
                 ? $this->manager->cancelFromProvider($subscription->tenant_id, $source)
                 : null,
             ProviderSubscriptionStatus::Paused => null,
@@ -231,6 +253,80 @@ final readonly class WebhookEventProcessor
         }
 
         return 'applied';
+    }
+
+    private function competingLink(Subscription $subscription, string $provider, ProviderSubscriptionState $state): ?ProviderSubscription
+    {
+        return ProviderSubscription::withoutTenantScope()
+            ->where('subscription_id', $subscription->id)
+            ->where('provider', $provider)
+            ->where('provider_subscription_ref', '!=', $state->ref)
+            ->where('provider_status', '!=', ProviderSubscriptionStatus::Canceled->value)
+            ->first();
+    }
+
+    private function retire(ProviderSubscription $link, int $tenantId): void
+    {
+        try {
+            $this->terminator->terminate($tenantId);
+        } catch (ProviderCancellationFailed) {
+            throw WebhookProcessingFailed::because('previous_subscription_cancel_failed');
+        }
+
+        $link->refresh();
+    }
+
+    private function flagDuplicate(int $tenantId, ?Subscription $subscription, ProviderSubscription $existing, WebhookEvent $event, ProviderSubscriptionState $state): void
+    {
+        $this->logger->error('billing.payment.duplicate_subscription', ['tenant' => $tenantId, 'event' => $event->provider_event_id]);
+
+        $this->events->dispatch(new SubscriptionLifecycleEvent(
+            action: 'billing.payment.duplicate_subscription',
+            tenantId: $tenantId,
+            subscriptionId: $subscription?->public_id,
+            previousStatus: $subscription?->status->value,
+            status: $subscription?->status->value,
+            source: 'provider:'.$event->provider,
+            actorId: null,
+            reason: 'second_provider_subscription_for_a_paid_tenant',
+            occurredAt: CarbonImmutable::now(),
+            details: [
+                'event_id' => $event->provider_event_id,
+                'linked_ref' => $existing->provider_subscription_ref,
+                'duplicate_ref' => $state->ref,
+            ],
+        ));
+    }
+
+    private function isOrphaned(Subscription $subscription, ProviderSubscriptionState $state): bool
+    {
+        if (! in_array($state->status, [ProviderSubscriptionStatus::Active, ProviderSubscriptionStatus::PastDue], true)) {
+            return false;
+        }
+
+        return $subscription->billing_mode !== BillingMode::Paid || $subscription->status === SubscriptionStatus::Canceled;
+    }
+
+    private function cancelOrphan(Subscription $subscription, WebhookEvent $event, ProviderSubscriptionState $state): void
+    {
+        try {
+            $this->terminator->terminate($subscription->tenant_id);
+        } catch (ProviderCancellationFailed) {
+            throw WebhookProcessingFailed::because('orphan_cancel_failed');
+        }
+
+        $this->events->dispatch(new SubscriptionLifecycleEvent(
+            action: 'billing.payment.orphan_canceled',
+            tenantId: $subscription->tenant_id,
+            subscriptionId: $subscription->public_id,
+            previousStatus: $subscription->status->value,
+            status: $subscription->status->value,
+            source: 'provider:'.$event->provider,
+            actorId: null,
+            reason: 'provider_billing_without_local_paid_subscription',
+            occurredAt: CarbonImmutable::now(),
+            details: ['event_id' => $event->provider_event_id, 'provider_ref' => $state->ref],
+        ));
     }
 
     private function completeSession(?CheckoutSession $session): void
