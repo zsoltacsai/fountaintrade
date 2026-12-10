@@ -45,7 +45,7 @@ Az offline helyreállító kulcs nélkül, a próbakulcs elvesztésekor a menté
 | Jelszókezelő + nyomtatott példány, egy személy (Tulajdonos) | egy hibapont |
 | Ugyanez + egy megbízott személynél lezárt példány | két hibapont-tűrés; a megbízott személy a Tulajdonos döntése |
 
-**Javaslat:** a második. Évente (és kulcscserekor) a `FT_BACKUP_IDENTITY_FILE=<offline fájl> ft-backup restore latest --target offline` próbája (`backup.md` 4. pont).
+**Javaslat:** a második, és **az offline helyreállító kulcs és az `APP_KEY` (az `app.env` titkai) ne ugyanabban a jelszókezelő-tárban (fiókban) legyen**: különben egy fiók elvesztése vagy kompromittálása a mentést és a visszafejtéséhez szükséges kulcsot együtt viszi. Két külön tár, lehetőleg két külön kulcsőrző személy vagy hely. Ez egyezik a pilot [`owner-decisions.md`](owner-decisions.md) D2 pontjának ajánlásával (ott a döntés még nyitott). Évente (és kulcscserekor) a `FT_BACKUP_IDENTITY_FILE=<offline fájl> ft-backup restore latest --target offline` próbája (`backup.md` 4. pont).
 
 ## D4. Objektumzár és verziózás a mentési bucketen
 

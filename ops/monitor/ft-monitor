@@ -278,32 +278,70 @@ last_backup_result() {
     line=$(grep -F "\"command\":\"$command\"" "$FT_BACKUP_LOG" | grep -F '"step":"result"' | tail -n 1) || return 1
     [[ -n $line ]] || return 1
 
-    jq -r '[.ts, .status] | @tsv' <<<"$line"
+    jq -r '[(.status // "-" | tostring), (.ts // "-" | tostring)] | join(" ")' <<<"$line" 2>/dev/null || return 2
+}
+
+drill_attempt_blocked() {
+    [[ -f $FT_BACKUP_LOG ]] || return 1
+
+    local line
+    line=$(grep -F '"command":"drill"' "$FT_BACKUP_LOG" | grep -E '"step":"(result|lock)"' | tail -n 1) || return 1
+
+    [[ $line == *'"step":"lock"'* ]]
 }
 
 check_drill() {
-    local line stamp outcome epoch age
+    local line outcome stamp epoch age note="" code=0
 
-    if ! line=$(last_backup_result drill); then
-        record drill warn "no restore drill recorded"
+    line=$(last_backup_result drill) || code=$?
+
+    case $code in
+        0) ;;
+        2)
+            record drill warn "the last restore drill entry in backup.log is not valid JSON"
+            return 0
+            ;;
+        *)
+            record drill warn "no restore drill recorded"
+            return 0
+            ;;
+    esac
+
+    read -r outcome stamp <<<"$line"
+    outcome=${outcome//[^a-z-]/}
+
+    if drill_attempt_blocked; then
+        note=" (a later drill attempt was blocked by a running restore)"
+    fi
+
+    if [[ $outcome != success ]]; then
+        if [[ $outcome == - || -z $outcome ]]; then
+            outcome="not successful"
+        fi
+        if epoch=$(iso_to_epoch "$stamp") && ((epoch <= $(now_epoch))); then
+            record drill crit "last restore drill ${outcome} $((($(now_epoch) - epoch) / 86400)) days ago${note}"
+        else
+            record drill crit "last restore drill ${outcome}, its timestamp is unreadable or in the future${note}"
+        fi
         return 0
     fi
 
-    IFS=$'\t' read -r stamp outcome <<<"$line"
-
     if ! epoch=$(iso_to_epoch "$stamp"); then
-        record drill warn "the last restore drill has no readable timestamp"
+        record drill warn "the last successful restore drill has no readable timestamp"
+        return 0
+    fi
+
+    if ((epoch > $(now_epoch))); then
+        record drill warn "the last successful restore drill is dated in the future"
         return 0
     fi
 
     age=$((($(now_epoch) - epoch) / 86400))
 
-    if [[ $outcome != success ]]; then
-        record drill crit "last restore drill ${outcome} ${age} days ago"
-    elif ((age > FT_MONITOR_DRILL_MAX_DAYS)); then
-        record drill warn "last successful restore drill ${age} days ago"
+    if ((age > FT_MONITOR_DRILL_MAX_DAYS)); then
+        record drill warn "last successful restore drill ${age} days ago${note}"
     else
-        record drill ok "last successful restore drill ${age} days ago"
+        record drill ok "last successful restore drill ${age} days ago${note}"
     fi
 }
 

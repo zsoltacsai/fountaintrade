@@ -52,13 +52,13 @@ Parancsok: `ft-monitor run` (ellenőrzés, állapotfájlok, riasztás), `ft-moni
 | `disk` | ≥ 80 % foglalt | ≥ 90 % foglalt vagy < 2048 MB szabad | `FT_MONITOR_DISK_*` |
 | `backup` | – | a legutóbbi sikeres teljes mentés > 26 órás vagy nincs | `FT_MONITOR_BACKUP_MAX_HOURS` |
 | `binlog` | – | a legutóbbi sikeres binlog-feltöltés > 15 perces vagy nincs (az RPO ≤ 5 perc célhoz) | `FT_MONITOR_BINLOG_MAX_MINUTES` |
-| `drill` | nincs rögzített visszaállítási próba, vagy a legutóbbi sikeres > 35 napos, vagy nincs olvasható időbélyege | a legutóbbi próba `failed` vagy `refused` (a korábbi sikeres próba ezt nem fedi) | `FT_MONITOR_DRILL_MAX_DAYS` |
+| `drill` | nincs rögzített próba; a legutóbbi sikeres próba az `FT_MONITOR_DRILL_MAX_DAYS` egész napnál régebbi; a sikeres próba időbélyege nem olvasható vagy jövőbeli; a `backup.log` utolsó próbasora nem érvényes JSON | a legutóbbi próba állapota **bármi, ami nem `success`** (`failed`, `refused`, hiányzó állapot), az időbélyegtől függetlenül; a korábbi sikeres próba ezt nem fedi | `FT_MONITOR_DRILL_MAX_DAYS` (alapból 35) |
 | `agent` | a frissítő ügynök szívverése > 120 s régi vagy nincs | – | `FT_MONITOR_AGENT_MAX_SECONDS` |
 | `deploy` | az utolsó telepítés `refused` | az utolsó telepítés nem `success` | – |
 | `maintenance` | – | a karbantartási mód > 30 perce be van kapcsolva | `FT_MONITOR_MAINTENANCE_MAX_MINUTES` |
 | `certificate` | a tanúsítvány 14 napon belül lejár, vagy a fájl nem olvasható | 5 napon belül lejár vagy lejárt | `FT_MONITOR_CERT_FILE`, `FT_MONITOR_CERT_WARN_DAYS/CRIT_DAYS` |
 
-A mentés-ellenőrzés a `backup.log` (`FT_BACKUP_LOG`) `"step":"result","status":"success"` sorait olvassa a `full` és `binlog` parancsra, ezért a `ft-backup` naplóformátumához kötött. A `drill` ellenőrzés a `drill` parancs **legutóbbi** `result` sorát nézi (bármilyen állapotút): a sikertelen próba kritikus, amíg egy újabb sikeres nem követi; a próba hiánya az első éles próba előtt figyelmeztetés (a `FT_MONITOR_BACKUP_CHECK=0` ezt is kikapcsolja). A `drill` nem része a nyilvános állapotoldalnak.
+A mentés-ellenőrzés a `backup.log` (`FT_BACKUP_LOG`) `"step":"result","status":"success"` sorait olvassa a `full` és `binlog` parancsra, ezért a `ft-backup` naplóformátumához kötött. A `drill` ellenőrzés a `drill` parancs **legutóbbi** `result` sorát nézi (bármilyen állapotút), és **előbb az állapotot, utána a kort** vizsgálja: ami nem `success`, az kritikus, olvashatatlan vagy jövőbeli időbélyeggel is (az üzenet jelzi), amíg egy újabb sikeres próba nem követi. Sikeres próbánál a kor egész napokra lefelé kerekítve számít: a figyelmeztetés akkor jön, ha az érték nagyobb a küszöbnél (a 35 alapérték mellett a 36. teljes naptól); olvashatatlan vagy jövőbeli időbélyeg figyelmeztetés. A `backup.log` utolsó `drill` `result` sora, ha nem érvényes JSON, külön üzenettel figyelmeztet (nem „nincs próba”). Ha a próbát a `restore.lock` zárolása miatt nem lehetett elindítani (4-es kilépési kód: a `backup.log`-ban `step: lock`, `status: refused`, `result` sor nélkül), az **nem próba**: az ellenőrzés az előző `result` sor alapján ítél, és az üzenet jelzi a blokkolt kísérletet; egy hibás próbát a blokkolt kísérlet nem fed el, egy jót nem ront el. A próba hiánya az első éles próba előtt figyelmeztetés (a `FT_MONITOR_BACKUP_CHECK=0` ezt is kikapcsolja). A `drill` nem része a nyilvános állapotoldalnak.
 
 A sorok küszöbei a sor-topológiából jönnek (`docs/scaling.md`, a sor-topológia és a worker-felosztás PR-jával, #122, érkezik); a küszöbök a terheléses teszt (`docs/load-test.md`) valódi gépen mért értékei után finomítandók.
 
@@ -119,7 +119,7 @@ A figyelő minden futáson átírja az `FT_STATE_DIR/edge/status/` alatti `index
 **Kipróbálva (helyben):**
 
 - A `/health/metrics` végpont és a Prometheus-forma, a szívverés, a kivételszámláló, a hozzáférési korlát: PHPUnit (`tests/Feature/Monitoring`).
-- A figyelő minden ellenőrzése, a küszöbök, a riasztási és helyreállási logika, az ismétlés, a hibás riasztóparancs, a nyilvános oldal tartalma és a belső részletek hiánya: bats (`ops/monitor/tests`, 53 teszt; `docker`, `df` csonkokkal), shellcheck.
+- A figyelő minden ellenőrzése, a küszöbök, a riasztási és helyreállási logika, az ismétlés, a hibás riasztóparancs, a nyilvános oldal tartalma és a belső részletek hiánya: bats (`ops/monitor/tests`, 61 teszt; `docker`, `df` csonkokkal), shellcheck.
 - A tokenes lekérdezés `printf | nc` kérése a valódi busybox `nc`-vel és nginx-szel (`nginx:1.30.8-alpine`, `/_edge/health` ellen: 200).
 - Az edge nginx konfigurációja a `/status` és `/status.json` útvonalakkal: `nginx -t` és valódi kérés a rögzített `nginx:1.30.8-alpine` image-en.
 - A `compose.prod.yaml` naplókorlátja minden szolgáltatáson (`docker compose config`).

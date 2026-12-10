@@ -41,8 +41,8 @@
 
 | Téma | Állapot |
 |---|---|
-| VPS-szolgáltató és méret | a terv eredetileg Contabót, 4 vCPU / 8 GB méretet jelölt (terv 17. pont, 9. döntés); a pilot VPS-e a Hostingertől érkezik, az átadás kb. 2026-12-12/13; a csomag pontos adatait (vCPU, RAM, lemez, kernel, cgroup) az átvételi jegyzőkönyvben és a terheléses teszt jegyzőkönyvében rögzíteni kell |
-| Szolgáltatott S3 (alkalmazás-fájlok) | **nincs kiválasztva** (terv 11. pont); a mérés a 0.9 szeleten volt, a végleges döntés nyitott |
+| VPS-szolgáltató és méret | döntve: a pilot és az éles VPS szolgáltatója a **Hostman** (a terv eredetileg Contabót, 4 vCPU / 8 GB méretet jelölt, terv 17. pont, 9. döntés: ez elavult); a csomag pontos adatait (vCPU, RAM, lemez, kernel, cgroup) az átvételi jegyzőkönyvben és a terheléses teszt jegyzőkönyvében rögzíteni kell |
+| Szolgáltatott S3 (alkalmazás-fájlok) | döntve: **Hostman S3** (az `AWS_*` változók); a mérés a 0.9 szeleten volt |
 | Külső mentési hely | **más szolgáltató vagy más fiók**, mint az alkalmazás S3-ja ([`../backup.md`](../backup.md) 3. pont); döntve (2026-12-10): **Hetzner Object Storage** (a VPS szolgáltatójától, a Hostmantól független), az alkalmazás fájljai a Hostman S3-on; a kulcsokat az Owner adja át, valódi tárhelyen **nincs kipróbálva** ([`backup-owner-decisions.md`](backup-owner-decisions.md) D1) |
 | Domain és DNS | a nyilvános név a Vendolum (`vendolum.com`); a pilot gazdanevét és a DNS-szolgáltatót a Tulajdonos adja meg |
 | E-mail (SMTP) | a meghívó-levél szinkron megy ki, SMTP nélkül a meghívó nem küldhető; nincs kiválasztva |

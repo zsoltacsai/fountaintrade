@@ -187,6 +187,78 @@ load helpers
     [ "$(grep -c '^drill crit' "$ALERT_LOG")" -eq 1 ]
 }
 
+@test "a failed drill is critical even when its timestamp is unreadable" {
+    printf '{"ts":"not-a-date","deploy_id":"x","command":"drill","step":"result","status":"failed"}\n' >>"$FT_STATE_DIR/backup.log"
+    run monitor check
+    [ "$(result_of drill)" = crit ]
+    [[ $output == *"failed"* ]]
+    [[ $output == *"unreadable"* ]]
+}
+
+@test "a failed drill dated in the future is still critical" {
+    printf '{"ts":"%s","deploy_id":"x","command":"drill","step":"result","status":"refused"}\n' "$(epoch_to_iso $(($(date +%s) + 86400)))" >>"$FT_STATE_DIR/backup.log"
+    run monitor check
+    [ "$(result_of drill)" = crit ]
+    [[ $output == *"refused"* ]]
+}
+
+@test "a drill result line that is not valid JSON gets an exact warning" {
+    printf '{"ts":"broken","command":"drill","step":"result","status":\n' >>"$FT_STATE_DIR/backup.log"
+    run monitor check
+    [ "$(result_of drill)" = warn ]
+    [[ $output == *"the last restore drill entry in backup.log is not valid JSON"* ]]
+    [[ $output != *"no restore drill recorded"* ]]
+}
+
+@test "a drill result without a status is critical" {
+    printf '{"ts":"%s","deploy_id":"x","command":"drill","step":"result"}\n' "$(epoch_to_iso $(($(date +%s) - 60)))" >>"$FT_STATE_DIR/backup.log"
+    run monitor check
+    [ "$(result_of drill)" = crit ]
+    [[ $output == *"not successful"* ]]
+}
+
+@test "a successful drill dated in the future warns" {
+    write_backup_result drill -86400
+    run monitor check
+    [ "$(result_of drill)" = warn ]
+    [[ $output == *"dated in the future"* ]]
+}
+
+@test "the drill age is counted in whole days" {
+    rm "$FT_STATE_DIR/backup.log"
+    write_backup_result full 60
+    write_backup_result binlog 60
+    write_backup_result drill $((35 * 86400 + 80000))
+    run monitor check
+    [ "$(result_of drill)" = ok ]
+    write_backup_result drill $((36 * 86400))
+    run monitor check
+    [ "$(result_of drill)" = warn ]
+}
+
+@test "a drill attempt blocked by the restore lock is noted but does not hide a good or a failed result" {
+    write_backup_lock_refused drill 30
+    run monitor check
+    [ "$(result_of drill)" = ok ]
+    [[ $output == *"blocked by a running restore"* ]]
+
+    write_backup_result drill 20 failed
+    write_backup_lock_refused drill 10
+    run monitor check
+    [ "$(result_of drill)" = crit ]
+    [[ $output == *"blocked by a running restore"* ]]
+}
+
+@test "a drill that is blocked and has no earlier result is a missing drill" {
+    rm "$FT_STATE_DIR/backup.log"
+    write_backup_result full 60
+    write_backup_result binlog 60
+    write_backup_lock_refused drill 30
+    run monitor check
+    [ "$(result_of drill)" = warn ]
+    [[ $output == *"no restore drill recorded"* ]]
+}
+
 @test "backup checks can be switched off" {
     rm "$FT_STATE_DIR/backup.log"
     FT_MONITOR_BACKUP_CHECK=0 run monitor check
