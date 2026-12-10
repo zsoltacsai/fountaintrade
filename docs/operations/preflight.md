@@ -40,6 +40,10 @@ docker compose ... exec -T app-<szín> php artisan ft:preflight --json
 | `host-backup`, `host-binlog`, `host-certificate`, `host-agent`, `host-deploy` | az `ft-monitor` ugyanilyen nevű ellenőrzésének eredménye (a mentés frissessége, a binlog, a tanúsítvány, az ügynök, az utolsó telepítés) | `crit`: `FAIL`; `warn`, `unknown` vagy hiányzik: `WARN` |
 | `mail-mailer` | a `MAIL_MAILER` nem `log`, `array`, `null` | `FAIL`: a regisztráció, a meghívó és a jelszó-visszaállítás nem küld levelet |
 | `mail-smtp-host`, `mail-smtp-port`, `mail-smtp-credentials` | SMTP esetén: távoli gazda (nem `mailpit`, `localhost`), érvényes port, felhasználó és jelszó | gazda, port: `FAIL`; hitelesítés hiánya: `WARN` |
+| `mail-resend-key` | `MAIL_MAILER=resend` esetén a `RESEND_API_KEY` megvan (az értéket nem írja ki; más levelezőnél az ellenőrzés nem fut) | `FAIL` |
+| `mail-resend-key-format` | a `RESEND_API_KEY` `re_` előtagú | `WARN` |
+| `mail-resend-endpoint` | a `RESEND_BASE_URL` `https` címre mutat | `FAIL` |
+| `mail-resend-from-domain` | a `MAIL_FROM_ADDRESS`-nek van feladó-domainje és nem a közös `resend.dev` teszt-domain (arra csak a Resend-fiók tulajdonosának lehet küldeni) | `FAIL` |
 | `mail-from` | a `MAIL_FROM_ADDRESS` érvényes cím és nem fenntartott teszt-domain | `FAIL` |
 | `legal-reviewed` | a `config/legal.php` `reviewed` értéke `true` | `WARN`: a nyilvános jogi szövegek tervezet-sávval jelennek meg ([`owner-decisions.md`](owner-decisions.md) D5) |
 | `legal-placeholders` | a szolgáltatói oldali változók (`provider.*`, `email.*`, `payment.*`, `invoicing.*`, `hosting.*`) nem `[...]` helyőrzők, **a nyelvenkénti (pl. angol) felülírásokat is beleértve** | `WARN`, a kulcsok felsorolásával (az angol kulcs `en:` előtaggal; nyolcnál több esetén csonkolva, a darabszám pontos); a bérlői, `customer.*` és `controller.*` helyőrzők szándékosak, ezeket nem jelzi |
