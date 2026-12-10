@@ -13,6 +13,7 @@ use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
+use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
 
 final class ConfirmTwoFactor extends ConfirmTwoFactorAuthentication
 {
@@ -39,6 +40,8 @@ final class ConfirmTwoFactor extends ConfirmTwoFactorAuthentication
 
         if (! $pending || ! is_string($code) || ! $this->verifier->verify($user, $code)) {
             $this->limiter->hit($user, TwoFactorLockedOut::STAGE_CONFIRMATION);
+
+            TwoFactorAuthenticationFailed::dispatch($user);
 
             throw ValidationException::withMessages([
                 'code' => [__('The provided two factor authentication code was invalid.')],

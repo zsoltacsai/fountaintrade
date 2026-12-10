@@ -39,7 +39,7 @@ Laravel database notification séma, bérlői kötéssel: `id` (uuid), `tenant_i
 | `auth.login` | `Illuminate\Auth\Events\Login` | – (belépéskor még nincs bérlőválasztás) | user | user |
 | `auth.logout` | `Illuminate\Auth\Events\Logout` | a kiválasztott bérlő | user | user |
 | `auth.failed` | `Illuminate\Auth\Events\Failed` | – | a megtalált felhasználó, ha van | user, ha van |
-| `auth.two_factor.failed` | `Laravel\Fortify\Events\TwoFactorAuthenticationFailed` | a kiválasztott bérlő, ha van | user | user |
+| `auth.two_factor.failed` | `Laravel\Fortify\Events\TwoFactorAuthenticationFailed` (hibás kód a belépési kihívásnál és a beállítás megerősítésénél is; a kód nem kerül a naplóba) | a kiválasztott bérlő, ha van | user | user |
 | `auth.two_factor.enrollment_started` | `Laravel\Fortify\Events\TwoFactorAuthenticationEnabled` (a titok létrejött, még nem éles) | a kiválasztott bérlő, ha van | user | user |
 | `auth.two_factor.enabled` | `Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed` | a kiválasztott bérlő, ha van | user | user |
 | `auth.two_factor.disabled` | `Laravel\Fortify\Events\TwoFactorAuthenticationDisabled` | a kiválasztott bérlő, ha van | user | user |

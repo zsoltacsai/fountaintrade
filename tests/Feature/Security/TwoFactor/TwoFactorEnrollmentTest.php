@@ -138,6 +138,9 @@ final class TwoFactorEnrollmentTest extends TestCase
         $this->assertNull($user->two_factor_confirmed_at);
         $this->assertNull($user->two_factor_recovery_codes);
         $this->assertFalse($user->hasEnabledTwoFactorAuthentication());
+
+        $this->assertSame(1, $this->auditCount('auth.two_factor.failed'));
+        $this->assertAuditHoldsNoSecrets($wrong, $secret);
     }
 
     public function test_confirming_with_a_valid_code_turns_it_on_and_shows_the_recovery_codes_once(): void

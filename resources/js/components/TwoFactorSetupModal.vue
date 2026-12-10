@@ -21,6 +21,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { useAppearance } from '@/composables/useAppearance';
 import { useTwoFactorAuth } from '@/composables/useTwoFactorAuth';
+import { svgToDataUri } from '@/lib/svgDataUri';
 import { confirm } from '@/routes/two-factor';
 import type { TwoFactorConfigContent } from '@/types';
 import { useI18n } from '@/composables/useI18n';
@@ -43,6 +44,10 @@ const groupedSetupKey = computed(() =>
 );
 const { qrCodeSvg, manualSetupKey, clearSetupData, fetchSetupData, errors } =
     useTwoFactorAuth();
+
+const qrCodeDataUri = computed(() =>
+    qrCodeSvg.value ? svgToDataUri(qrCodeSvg.value) : '',
+);
 
 const showVerificationStep = ref(false);
 const code = ref<string>('');
@@ -176,9 +181,10 @@ watch(
                                     v-else
                                     class="relative z-10 overflow-hidden border p-5"
                                 >
-                                    <div
-                                        v-html="qrCodeSvg"
-                                        class="flex aspect-square size-full items-center justify-center"
+                                    <img
+                                        :src="qrCodeDataUri"
+                                        alt=""
+                                        class="aspect-square size-full"
                                         :style="{
                                             filter:
                                                 resolvedAppearance === 'dark'
