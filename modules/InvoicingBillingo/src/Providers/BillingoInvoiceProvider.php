@@ -12,6 +12,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderPreflight;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderRejected;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
@@ -49,6 +50,21 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
 
     public function issue(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
+        try {
+            return $this->createDocument($invoice, $credentials, $operationKey);
+        } catch (UnsupportedInvoiceData $exception) {
+            throw InvoiceProviderRejected::because('unsupported_invoice_data', null, $exception->missingFields);
+        } catch (BillingoApiException $exception) {
+            if ($this->isDefinitiveRejection($exception)) {
+                throw InvoiceProviderRejected::because('provider_http_error', $exception->httpStatus);
+            }
+
+            throw $exception;
+        }
+    }
+
+    private function createDocument(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
+    {
         if (! config('invoicing-billingo.issuance_enabled', false)) {
             throw new UnsupportedInvoiceData(['issuance_disabled']);
         }
@@ -76,12 +92,18 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
             throw new UnsupportedInvoiceData(['seller_profile_not_verified']);
         }
 
-        $verification = $this->sellerVerifier->verify(
-            $invoice->seller,
-            $credentials,
-            (string) $settings->invoice_block_id,
-            (string) $settings->seller_bank_account_id,
-        );
+        try {
+            $verification = $this->sellerVerifier->verify(
+                $invoice->seller,
+                $credentials,
+                (string) $settings->invoice_block_id,
+                (string) $settings->seller_bank_account_id,
+            );
+        } catch (BillingoApiException $exception) {
+            throw $exception;
+        } catch (\RuntimeException) {
+            throw new UnsupportedInvoiceData(['seller_profile_not_verified']);
+        }
 
         if (! hash_equals((string) $settings->seller_verification_fingerprint, $verification)) {
             throw new UnsupportedInvoiceData(['seller_profile_changed']);
@@ -228,7 +250,7 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
             $response = $this->client->get($apiKey, 'documents/vendor/'.rawurlencode($this->mappings->vendorIdFor($invoice->tenantId, $operationKey)));
         } catch (BillingoApiException $exception) {
             if ($exception->httpStatus === 404) {
-                return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'document_not_found');
+                throw InvoiceProviderRejected::because('document_not_found', 404);
             }
 
             throw $exception;
@@ -324,6 +346,14 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
         return is_string($status) && preg_match('/^[A-Za-z0-9._-]{1,64}$/', $status) === 1
             ? ['status' => $status]
             : null;
+    }
+
+    private function isDefinitiveRejection(BillingoApiException $exception): bool
+    {
+        return $exception->httpStatus !== null
+            && $exception->httpStatus >= 400
+            && $exception->httpStatus < 500
+            && ! in_array($exception->httpStatus, [408, 409, 425, 429], true);
     }
 
     private function assertCredentials(InvoiceProviderCredentials $credentials): void

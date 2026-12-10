@@ -13,6 +13,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderRejected;
 use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
@@ -214,7 +215,7 @@ final class BillingoInvoiceProviderTest extends TestCase
         $this->assertNull($invalid->invoiceNumber);
     }
 
-    public function test_reconciliation_remains_uncertain_when_the_document_is_missing_or_not_issued(): void
+    public function test_reconciliation_reports_a_missing_document_as_rejected_and_keeps_an_unissued_document_uncertain(): void
     {
         $invoice = $this->invoice();
         $missingVendorId = $this->vendorId($invoice->tenantId, 'missing-operation-123456');
@@ -231,12 +232,17 @@ final class BillingoInvoiceProviderTest extends TestCase
 
         $provider = $this->app->make(BillingoInvoiceProvider::class);
 
-        $missing = $provider->reconcile($invoice, $this->credentials(), 'missing-operation-123456');
         $draft = $provider->reconcile($invoice, $this->credentials(), 'draft-operation-123456');
 
-        $this->assertSame(InvoiceStatus::Uncertain, $missing->status);
+        try {
+            $provider->reconcile($invoice, $this->credentials(), 'missing-operation-123456');
+            $this->fail('Expected the missing document to be reported as a definitive rejection.');
+        } catch (InvoiceProviderRejected $rejection) {
+            $this->assertSame('document_not_found', $rejection->reason);
+            $this->assertSame(404, $rejection->httpStatus);
+        }
+
         $this->assertSame(InvoiceStatus::Uncertain, $draft->status);
-        $this->assertSame('document_not_found', $missing->messageCode);
         $this->assertSame('document_not_issued', $draft->messageCode);
     }
 
@@ -273,8 +279,9 @@ final class BillingoInvoiceProviderTest extends TestCase
         try {
             $provider->issue($this->invoice(), $this->credentials(), 'operation-key-12345678');
             $this->fail('Expected disabled provider issue.');
-        } catch (UnsupportedInvoiceData $exception) {
-            $this->assertSame(['issuance_disabled'], $exception->missingFields);
+        } catch (InvoiceProviderRejected $rejection) {
+            $this->assertSame('unsupported_invoice_data', $rejection->reason);
+            $this->assertSame(['issuance_disabled'], $rejection->details);
         }
 
         $this->assertFalse($provider->supportsOperation(InvoiceOperation::Issue));

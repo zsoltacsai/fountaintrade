@@ -21,6 +21,8 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 - API-kulcs kizárólag tenantonkénti `InvoiceProviderCredentials` objektumból olvasható.
 - Kapcsolatpróba a `GET /documents?per_page=1` végponttal működik.
 - Bizonytalan művelet egyeztetése a `GET /documents/vendor/{vendor_id}` végponttal történik; egyezés hiánya nem indít ismételt kiállítást.
+- Végleges elutasítás (`InvoiceProviderRejected`): a `POST /documents` 4xx válasza a 408, 409, 425 és 429 kivételével; az adatok nem leképezhetők vagy a kibocsátó-profil már nem egyezik (`UnsupportedInvoiceData`, a kiállítás ki van kapcsolva); az egyeztetés 404-e (`document_not_found`). Időtúllépés, kapcsolati hiba, 5xx és a fenti kivételes 4xx-ek bizonytalanok maradnak. A Billingo válasz-törzse nem kerül naplóba vagy kivételbe.
+
 - Az egyeztetés csak az eredeti számla normál/módosító/sztornó típusának megfelelő provider dokumentumot fogadja el.
 - PDF a `GET /documents/{id}/download`, NAV-státusz a `GET /documents/{id}/online-szamla` végponton kérhető le.
 - A NAV-státusz olvasó csak a formai ellenőrzésen átment `status` kódot adja vissza; teljes provider payloadot nem továbbít.

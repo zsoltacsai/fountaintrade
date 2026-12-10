@@ -1,0 +1,1 @@
+- Új `Contracts\InvoiceProviderRejected` és `InvalidInvoice::providerRejected()`: végleges szolgáltatói elutasításnál az `uncertain` számla piszkozatba áll vissza (újra kiállítható), a hiba hibahivatkozással naplózódik; az egyeztetés a `invoicing.rejection_grace_seconds` után ugyanígy visszaállít, ha a szolgáltatónál nincs bizonylat.

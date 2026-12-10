@@ -1,0 +1,1 @@
+- A `POST /documents` 4xx válasza (408, 409, 425, 429 nélkül), az `UnsupportedInvoiceData` és az egyeztetés 404-e `InvoiceProviderRejected`-ként jelenik meg; a többi hiba bizonytalan marad.

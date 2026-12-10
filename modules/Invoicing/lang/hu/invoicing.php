@@ -11,6 +11,7 @@ return [
     'deleted' => 'A(z) #:id számla törölve.',
     'issued' => 'A(z) :number számla kiállítva.',
     'issue_pending' => 'A számlázó szolgáltató válasza még nem ismert. Ne indítsd újra a kiállítást; egyeztesd a státuszt.',
+    'reconcile_reverted' => 'A szolgáltatónál nincs nyoma a kiállításnak, ezért a számla visszakerült piszkozatba. Ellenőrizd az adatokat, és állítsd ki újra.',
     'reconciled' => 'A szolgáltatói státusz lekérdezése megtörtént.',
     'issue_confirm' => 'Kiállítod a(z) :number számú számlát? A kiállított számla nem szerkeszthető.',
     'storno_confirm' => 'Készítesz sztornó piszkozatot a(z) :number számú számlához?',
@@ -107,5 +108,6 @@ return [
         'missing_seller_profile' => 'A számla kiállításához teljes eladói számlázási profil szükséges.',
         'provider_unavailable' => 'Ehhez a munkaterülethez nincs számlázó szolgáltató beállítva.',
         'not_uncertain' => 'Csak bizonytalan státuszú számla egyeztethető.',
+        'provider_rejected' => 'A szolgáltató végleg elutasította a számlát, ezért piszkozat maradt. Javítsd a hibát, és állítsd ki újra. Hibahivatkozás: :reference',
     ],
 ];

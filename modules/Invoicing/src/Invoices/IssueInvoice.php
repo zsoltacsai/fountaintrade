@@ -12,6 +12,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderPreflight;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderRejected;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
@@ -30,6 +31,8 @@ final readonly class IssueInvoice
         private InvoiceProviderRegistry $providers,
         private InvoiceProviderSettingsDirectory $providerSettings,
         private VatRateResolver $vatRates,
+        private RevertRejectedInvoice $revertRejected,
+        private ProviderFailureLog $failures,
     ) {}
 
     public function issue(Invoice $invoice, string $operationKey, ?int $actorId): InvoiceData
@@ -247,7 +250,18 @@ final readonly class IssueInvoice
                     InvoiceOperation::Storno => $provider->requestStorno($reserved->toData(), $original->toData(), $credentials, $operationKey),
                 };
             }
-        } catch (\Throwable) {
+        } catch (InvoiceProviderRejected $rejection) {
+            $reverted = $this->revertRejected->revert($reserved->id, $operationKey);
+            $reference = $this->failures->record($reserved, $operation, $rejection, $reverted !== null);
+
+            if ($reverted === null) {
+                return Invoice::query()->with('lines')->findOrFail($reserved->id)->toData();
+            }
+
+            throw InvalidInvoice::providerRejected($reference);
+        } catch (\Throwable $failure) {
+            $this->failures->record($reserved, $operation, $failure, false);
+
             return $reserved->toData();
         }
 
