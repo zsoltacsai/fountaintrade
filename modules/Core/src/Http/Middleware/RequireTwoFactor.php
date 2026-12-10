@@ -6,14 +6,12 @@ namespace FountainTrade\Core\Http\Middleware;
 
 use App\Models\User;
 use Closure;
-use FountainTrade\Core\Authorization\TenantPermissionResolver;
-use FountainTrade\Core\Contracts\Authorization\SystemRole;
-use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Core\Contracts\Authorization\TwoFactorRequirement;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
-final readonly class RequireOwnerTwoFactor
+final readonly class RequireTwoFactor
 {
     public const array ALLOWED_ROUTES = [
         'security.edit',
@@ -37,10 +35,7 @@ final readonly class RequireOwnerTwoFactor
         'core.tenants.switch',
     ];
 
-    public function __construct(
-        private TenantContext $tenantContext,
-        private TenantPermissionResolver $permissions,
-    ) {}
+    public function __construct(private TwoFactorRequirement $requirement) {}
 
     /**
      * @param  Closure(Request): Response  $next
@@ -49,7 +44,7 @@ final readonly class RequireOwnerTwoFactor
     {
         $user = $request->user();
 
-        if (! $user instanceof User || ! $user->hasVerifiedEmail() || $user->hasEnabledTwoFactorAuthentication() || ! $this->requiresTwoFactor($user)) {
+        if (! $user instanceof User || ! $user->hasVerifiedEmail() || $user->hasEnabledTwoFactorAuthentication() || ! $this->requirement->isRequiredFor($user)) {
             return $next($request);
         }
 
@@ -66,11 +61,5 @@ final readonly class RequireOwnerTwoFactor
         Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
 
         return redirect()->route('security.edit');
-    }
-
-    private function requiresTwoFactor(User $user): bool
-    {
-        return $this->tenantContext->currentTenantId() !== null
-            && $this->permissions->hasRole($user, SystemRole::Owner);
     }
 }

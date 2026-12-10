@@ -10,6 +10,7 @@ use FountainTrade\Core\Audit\AuditLogger;
 use FountainTrade\Core\Authorization\NoPlatformAdministration;
 use FountainTrade\Core\Authorization\PermissionCatalog;
 use FountainTrade\Core\Authorization\TenantPermissionResolver;
+use FountainTrade\Core\Authorization\TwoFactorRequirementResolver;
 use FountainTrade\Core\Calendar\HungarianNameDays;
 use FountainTrade\Core\Console\Commands\AnonymizeExpiredRecords;
 use FountainTrade\Core\Console\Commands\CheckTranslations;
@@ -34,6 +35,7 @@ use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Audit\AuditLogReader;
 use FountainTrade\Core\Contracts\Authorization\PlatformAdministration;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Authorization\TwoFactorRequirement;
 use FountainTrade\Core\Contracts\Calendar\NameDays;
 use FountainTrade\Core\Contracts\Countries\CountryRepository;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
@@ -96,13 +98,16 @@ use FountainTrade\Core\Events\TenantInvitationRevoked;
 use FountainTrade\Core\Events\TenantModuleEntitlementChanged;
 use FountainTrade\Core\Events\TenantProfileUpdated;
 use FountainTrade\Core\Events\TenantSwitched;
+use FountainTrade\Core\Events\TwoFactorLockedOut;
+use FountainTrade\Core\Events\TwoFactorRecoveryCodeUsed;
+use FountainTrade\Core\Events\TwoFactorReset;
 use FountainTrade\Core\Features\FeatureCatalog;
 use FountainTrade\Core\Features\FeatureFlagService;
 use FountainTrade\Core\Features\FeatureValueRepository;
 use FountainTrade\Core\Http\Middleware\EnsureEntitled;
 use FountainTrade\Core\Http\Middleware\EnsureFeatureIsActive;
 use FountainTrade\Core\Http\Middleware\EnsureTenantIsSelected;
-use FountainTrade\Core\Http\Middleware\RequireOwnerTwoFactor;
+use FountainTrade\Core\Http\Middleware\RequireTwoFactor;
 use FountainTrade\Core\Http\Middleware\ResolveSelectedTenant;
 use FountainTrade\Core\I18n\ConfigLocaleRegistry;
 use FountainTrade\Core\I18n\FileTranslationCatalog;
@@ -178,6 +183,10 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Inertia\Inertia;
+use Laravel\Fortify\Events\RecoveryCodesGenerated;
+use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
+use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
+use Laravel\Fortify\Events\TwoFactorAuthenticationEnabled;
 use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
 use LogicException;
 use Spatie\Permission\PermissionRegistrar;
@@ -300,6 +309,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(PermissionCatalog::class);
         $this->app->scoped(TenantPermissionResolver::class);
         $this->app->alias(TenantPermissionResolver::class, TenantPermissions::class);
+        $this->app->scoped(TwoFactorRequirement::class, TwoFactorRequirementResolver::class);
         $this->app->bindIf(PlatformAdministration::class, NoPlatformAdministration::class, true);
     }
 
@@ -331,7 +341,7 @@ final class CoreServiceProvider extends ServiceProvider
             return $permissions->allows($user, $ability);
         });
 
-        $this->app->make(HttpKernel::class)->appendMiddlewareToGroup('web', RequireOwnerTwoFactor::class);
+        $this->app->make(HttpKernel::class)->appendMiddlewareToGroup('web', RequireTwoFactor::class);
 
         Event::listen(JobProcessing::class, function (): void {
             $this->app->make(PermissionRegistrar::class)->clearPermissionsCollection();
@@ -377,6 +387,7 @@ final class CoreServiceProvider extends ServiceProvider
             TenantEntitlementOverridden::class,
             TenantProfileUpdated::class,
             TenantAccessModeChanged::class,
+            TwoFactorReset::class,
         ], RecordAuditEvent::class);
 
         Event::listen([
@@ -384,6 +395,12 @@ final class CoreServiceProvider extends ServiceProvider
             Logout::class,
             Failed::class,
             TwoFactorAuthenticationFailed::class,
+            TwoFactorAuthenticationEnabled::class,
+            TwoFactorAuthenticationConfirmed::class,
+            TwoFactorAuthenticationDisabled::class,
+            RecoveryCodesGenerated::class,
+            TwoFactorRecoveryCodeUsed::class,
+            TwoFactorLockedOut::class,
         ], RecordAuthenticationEvent::class);
 
         Event::listen(TenantCreated::class, SendTenantWelcomeNotification::class);

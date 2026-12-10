@@ -35,6 +35,7 @@ class UserFactory extends Factory
             'two_factor_secret' => null,
             'two_factor_recovery_codes' => null,
             'two_factor_confirmed_at' => null,
+            'two_factor_last_used_step' => null,
         ];
     }
 
@@ -51,11 +52,16 @@ class UserFactory extends Factory
     /**
      * Indicate that the model has two-factor authentication configured.
      */
-    public function withTwoFactor(): static
+    public function withTwoFactor(string $secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', string ...$recoveryCodes): static
     {
+        $recoveryCodes = $recoveryCodes === [] ? ['recovery-code-1', 'recovery-code-2'] : $recoveryCodes;
+
         return $this->state(fn (array $attributes) => [
-            'two_factor_secret' => encrypt('secret'),
-            'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1'])),
+            'two_factor_secret' => encrypt($secret),
+            'two_factor_recovery_codes' => encrypt(json_encode([
+                'version' => 2,
+                'hashes' => array_map(static fn (string $code): string => hash('sha256', $code), $recoveryCodes),
+            ], JSON_THROW_ON_ERROR)),
             'two_factor_confirmed_at' => now(),
         ]);
     }

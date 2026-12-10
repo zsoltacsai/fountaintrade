@@ -60,6 +60,10 @@ Route::middleware(['web', 'feature:core.members', 'auth', 'verified', 'tenant'])
             ->whereNumber('member')
             ->middleware('password.confirm')
             ->name('members.ownership.store');
+        Route::post('members/{member}/two-factor/reset', [TenantMemberController::class, 'resetTwoFactor'])
+            ->whereNumber('member')
+            ->middleware('password.confirm')
+            ->name('members.two-factor.reset');
 
         Route::get('roles', [TenantRoleController::class, 'index'])
             ->name('roles.index');

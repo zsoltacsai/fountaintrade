@@ -7,6 +7,8 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
+use App\Security\TwoFactor\RecoveryCodes;
+use FountainTrade\Core\Contracts\Authorization\TwoFactorRequirement;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
@@ -15,6 +17,11 @@ use Laravel\Fortify\Features;
 
 class SecurityController extends Controller
 {
+    public function __construct(
+        private readonly TwoFactorRequirement $twoFactorRequirement,
+        private readonly RecoveryCodes $recoveryCodes,
+    ) {}
+
     /**
      * Show the user's security settings page.
      */
@@ -45,8 +52,13 @@ class SecurityController extends Controller
         if (Features::canManageTwoFactorAuthentication()) {
             $request->ensureStateIsValid();
 
-            $props['twoFactorEnabled'] = $request->user()->hasEnabledTwoFactorAuthentication();
+            $user = $request->user();
+
+            $props['twoFactorEnabled'] = $user->hasEnabledTwoFactorAuthentication();
             $props['requiresConfirmation'] = Features::optionEnabled(Features::twoFactorAuthentication(), 'confirm');
+            $props['twoFactorRequired'] = $this->twoFactorRequirement->isRequiredFor($user);
+            $props['autoStartSetup'] = ! $props['twoFactorEnabled'] && ($props['twoFactorRequired'] || $request->boolean('setup'));
+            $props['recoveryCodesRemaining'] = $props['twoFactorEnabled'] ? $this->recoveryCodes->remaining($user) : 0;
         }
 
         return Inertia::render('settings/Security', $props);

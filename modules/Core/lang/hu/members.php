@@ -9,6 +9,16 @@ return [
     'role_updated' => 'A szerepkör módosítva.',
     'removed' => 'A tag eltávolítva.',
     'ownership_transferred' => 'A tulajdonjog átadva.',
+    'two_factor_reset' => 'A kétlépcsős azonosítás visszaállítva. A tag a következő belépéskor újra beállítja.',
+    'two_factor' => [
+        'enabled' => 'Kétlépcsős: be',
+        'disabled' => 'Kétlépcsős: ki',
+        'reset' => 'Kétlépcsős visszaállítása',
+        'reset_title' => ':name kétlépcsős azonosításának visszaállítása',
+        'reset_description' => 'Akkor használd, ha :name elvesztette a hitelesítőjét és a helyreállító kódokat is. A titka és a helyreállító kódjai törlődnek; a következő belépéshez új beállítás kell. Erősítsd meg a jelszavaddal.',
+        'reset_submit' => 'Kétlépcsős visszaállítása',
+        'failed' => 'A kétlépcsős azonosítást nem sikerült visszaállítani. Próbáld újra.',
+    ],
     'you' => 'Te',
     'joined' => 'Csatlakozott: :date',
     'status' => [
