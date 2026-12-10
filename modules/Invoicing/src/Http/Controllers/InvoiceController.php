@@ -401,7 +401,8 @@ final readonly class InvoiceController
         Gate::authorize('invoicing.invoices.manage');
 
         try {
-            $data = $this->reconciler->reconcile($invoice)->load('lines')->toData();
+            [$reconciled, $reference] = $this->reconciler->reconcileWithReference($invoice);
+            $data = $reconciled->load('lines')->toData();
         } catch (InvalidInvoice $exception) {
             throw ValidationException::withMessages([
                 'invoice' => $this->errorMessage($exception->reason),
@@ -416,7 +417,9 @@ final readonly class InvoiceController
 
         Inertia::flash('toast', [
             'type' => $reverted ? 'warning' : 'success',
-            'message' => $reverted ? __('invoicing::invoicing.reconcile_reverted') : __('invoicing::invoicing.reconciled'),
+            'message' => $reverted
+                ? __('invoicing::invoicing.reconcile_reverted', ['reference' => $reference ?? '-'])
+                : __('invoicing::invoicing.reconciled'),
         ]);
 
         return redirect()->route('invoicing.index');

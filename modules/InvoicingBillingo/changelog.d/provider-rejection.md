@@ -1,1 +1,2 @@
 - A `POST /documents` 4xx válasza (408, 409, 425, 429 nélkül), az `UnsupportedInvoiceData` és az egyeztetés 404-e `InvoiceProviderRejected`-ként jelenik meg; a többi hiba bizonytalan marad.
+- A `vendor_id` a bérlőből és a számla azonosítójából képződik (számlánként stabil), és a kiállítás POST-ja előtt a `GET /documents/vendor/{id}` ellenőrzi, létezik-e már a bizonylat; ha igen, az adapter átveszi, nem duplikál.

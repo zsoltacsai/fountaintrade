@@ -26,6 +26,16 @@ final readonly class BillingoTenantMappingDirectory
         return BillingoTenantSetting::query()->first();
     }
 
+    public function vendorReference(InvoiceData $invoice): string
+    {
+        return hash('sha256', 'invoice-issue:'.$invoice->id);
+    }
+
+    public function vendorIdForInvoice(InvoiceData $invoice): string
+    {
+        return $this->vendorIdFor($invoice->tenantId, $this->vendorReference($invoice));
+    }
+
     public function vendorIdFor(int $tenantId, string $operationKey): string
     {
         if ($tenantId < 1) {

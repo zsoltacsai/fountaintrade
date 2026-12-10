@@ -299,8 +299,14 @@ final readonly class PrivateApiInvoices
 
         try {
             $data = $this->issuer->issue($invoice, $operationKey, $principal->userId);
-        } catch (InvalidInvoice) {
-            return ApiOutcome::error(409, 'issuing_unavailable', 'The invoice cannot be issued right now.', ['invoice_id' => $invoice->id], invoiceId: $invoice->id);
+        } catch (InvalidInvoice $exception) {
+            $details = ['invoice_id' => $invoice->id];
+
+            if ($exception->reference !== null) {
+                $details['error_reference'] = $exception->reference;
+            }
+
+            return ApiOutcome::error(409, 'issuing_unavailable', 'The invoice cannot be issued right now.', $details, invoiceId: $invoice->id);
         }
 
         $resource = ['data' => InvoiceResource::from($data, $externalReference)];

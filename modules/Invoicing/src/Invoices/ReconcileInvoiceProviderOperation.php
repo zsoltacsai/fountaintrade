@@ -25,6 +25,14 @@ final readonly class ReconcileInvoiceProviderOperation
 
     public function reconcile(Invoice $invoice): Invoice
     {
+        return $this->reconcileWithReference($invoice)[0];
+    }
+
+    /**
+     * @return array{0: Invoice, 1: ?string}
+     */
+    public function reconcileWithReference(Invoice $invoice): array
+    {
         $current = Invoice::query()->findOrFail($invoice->id);
 
         if ($current->status !== InvoiceStatus::Uncertain || $current->operation_key === null || $current->provider_code === null) {
@@ -42,20 +50,22 @@ final readonly class ReconcileInvoiceProviderOperation
             $result = $provider->reconcile($current->load('lines')->toData(), $credentials, $current->operation_key);
         } catch (InvoiceProviderRejected $rejection) {
             if (! $this->graceElapsed($current)) {
-                return $current;
+                $this->failures->recordRejectionWithinGrace($current, $this->operationOf($current), $rejection);
+
+                return [$current, null];
             }
 
             $reverted = $this->revertRejected->revert($current->id, $current->operation_key);
-            $this->failures->record($current, $this->operationOf($current), $rejection, $reverted !== null);
+            $reference = $this->failures->record($current, $this->operationOf($current), $rejection, $reverted !== null);
 
-            return $reverted ?? Invoice::query()->findOrFail($current->id);
+            return [$reverted ?? Invoice::query()->findOrFail($current->id), $reference];
         } catch (\Throwable $failure) {
-            $this->failures->record($current, $this->operationOf($current), $failure, false);
+            $reference = $this->failures->record($current, $this->operationOf($current), $failure, false);
 
-            return $current;
+            return [$current, $reference];
         }
 
-        return $this->results->record($current->id, $current->operation_key, $result);
+        return [$this->results->record($current->id, $current->operation_key, $result), null];
     }
 
     private function graceElapsed(Invoice $invoice): bool

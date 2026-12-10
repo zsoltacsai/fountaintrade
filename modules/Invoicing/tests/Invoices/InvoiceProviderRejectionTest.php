@@ -14,6 +14,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceProviderRejected;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\Invoicing\Invoices\ReconcileInvoiceProviderOperation;
 use FountainTrade\Invoicing\Invoices\RecordInvoiceProviderResult;
 use FountainTrade\Invoicing\Invoices\RevertRejectedInvoice;
 use FountainTrade\Invoicing\Models\Invoice;
@@ -21,6 +22,7 @@ use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use FountainTrade\Invoicing\Tests\Fakes\FakeInvoiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
@@ -165,6 +167,20 @@ final class InvoiceProviderRejectionTest extends TestCase
         $this->assertNull($invoice->provider_code);
     }
 
+    public function test_the_reconciliation_hands_back_the_error_reference_of_the_revert_for_the_toast(): void
+    {
+        [$manager, $invoice] = $this->draftInvoice();
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12))]);
+        FakeInvoiceProvider::$reconcileFailure = InvoiceProviderRejected::because('document_not_found', 404);
+        $this->travel(config('invoicing.rejection_grace_seconds') + 60)->seconds();
+
+        [$reconciled, $reference] = $this->app->make(ReconcileInvoiceProviderOperation::class)->reconcileWithReference($invoice);
+
+        $this->assertSame(InvoiceStatus::Draft, $reconciled->status);
+        $this->assertMatchesRegularExpression('/^[0-9a-z]{26}$/', (string) $reference);
+    }
+
     public function test_a_failed_reconciliation_that_is_not_a_rejection_leaves_the_invoice_uncertain(): void
     {
         [$manager, $invoice] = $this->draftInvoice();
@@ -225,11 +241,102 @@ final class InvoiceProviderRejectionTest extends TestCase
         $this->assertSame(InvoiceStatus::Uncertain, $invoice->fresh()->status);
     }
 
+    public function test_a_rejection_inside_the_grace_period_is_logged_at_info_level_without_a_reference(): void
+    {
+        [$manager, $invoice] = $this->draftInvoice();
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12))]);
+        FakeInvoiceProvider::$reconcileFailure = InvoiceProviderRejected::because('document_not_found', 404);
+        $this->captureFailureLogs();
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.reconcile', ['invoice' => $invoice->id]))
+            ->assertJsonPath('invoice.status', 'uncertain');
+
+        $this->assertCount(1, $this->failureLogs);
+        [$level, $message, $context] = $this->failureLogs[0];
+        $this->assertSame('info', $level);
+        $this->assertSame('invoicing.provider_rejection_within_grace', $message);
+        $this->assertSame('document_not_found', $context['reason']);
+        $this->assertSame(404, $context['http_status']);
+        $this->assertArrayNotHasKey('error_reference', $context);
+    }
+
+    public function test_a_provider_confirmation_arriving_after_the_revert_is_logged_as_an_error_and_never_dropped_silently(): void
+    {
+        [$manager, $invoice] = $this->draftInvoice();
+        $operationKey = 'invoice-issue-'.bin2hex(random_bytes(12));
+        $this->actingAs($manager)->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => $operationKey]);
+        $this->assertNotNull($this->app->make(RevertRejectedInvoice::class)->revert($invoice->id, $operationKey));
+        $this->captureFailureLogs();
+
+        $result = $this->app->make(RecordInvoiceProviderResult::class)->record(
+            $invoice->id,
+            $operationKey,
+            new InvoiceProviderResult(InvoiceStatus::Issued, 'provider-late-1', 'FAKE-2026-077'),
+        );
+
+        $this->assertSame(InvoiceStatus::Draft, $result->status);
+        $this->assertNull($invoice->fresh()->invoice_number);
+        $this->assertCount(1, $this->failureLogs);
+        [$level, $message, $context] = $this->failureLogs[0];
+        $this->assertSame('error', $level);
+        $this->assertSame('invoicing.provider_confirmation_ignored', $message);
+        $this->assertMatchesRegularExpression('/^[0-9a-z]{26}$/', $context['error_reference']);
+        $this->assertSame('provider-late-1', $context['provider_invoice_id']);
+        $this->assertSame('FAKE-2026-077', $context['invoice_number']);
+        $this->assertSame($invoice->id, $context['invoice_id']);
+        $this->assertStringNotContainsString($operationKey, json_encode($context, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_an_unconfirmed_result_after_the_revert_is_ignored_quietly(): void
+    {
+        [$manager, $invoice] = $this->draftInvoice();
+        $operationKey = 'invoice-issue-'.bin2hex(random_bytes(12));
+        $this->actingAs($manager)->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => $operationKey]);
+        $this->app->make(RevertRejectedInvoice::class)->revert($invoice->id, $operationKey);
+        $this->captureFailureLogs();
+
+        $this->app->make(RecordInvoiceProviderResult::class)->record(
+            $invoice->id,
+            $operationKey,
+            new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null),
+        );
+
+        $this->assertSame([], $this->failureLogs);
+        $this->assertSame(InvoiceStatus::Draft, $invoice->fresh()->status);
+    }
+
+    public function test_the_revert_moves_a_past_invoice_date_to_today_so_the_reissue_is_not_blocked_by_an_expired_date(): void
+    {
+        [$manager, $invoice] = $this->draftInvoice();
+        $operationKey = 'invoice-issue-'.bin2hex(random_bytes(12));
+        $this->actingAs($manager)->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => $operationKey]);
+        $this->assertSame('2026-12-02', $invoice->fresh()->invoice_date->toDateString());
+
+        $this->app->make(RevertRejectedInvoice::class)->revert($invoice->id, $operationKey);
+
+        $this->assertSame(Carbon::now('Europe/Budapest')->toDateString(), $invoice->fresh()->invoice_date->toDateString());
+    }
+
+    public function test_the_revert_keeps_a_future_invoice_date(): void
+    {
+        [$manager, $invoice] = $this->draftInvoice();
+        $operationKey = 'invoice-issue-'.bin2hex(random_bytes(12));
+        $this->actingAs($manager)->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => $operationKey]);
+        $future = Carbon::now('Europe/Budapest')->addDays(3)->toDateString();
+        DB::table('invoicing_invoices')->where('id', $invoice->id)->update(['invoice_date' => $future]);
+
+        $this->app->make(RevertRejectedInvoice::class)->revert($invoice->id, $operationKey);
+
+        $this->assertSame($future, $invoice->fresh()->invoice_date->toDateString());
+    }
+
     private function captureFailureLogs(): void
     {
         $this->failureLogs = [];
         Event::listen(MessageLogged::class, function (MessageLogged $event): void {
-            if ($event->message === 'invoicing.provider_operation_failed') {
+            if (str_starts_with($event->message, 'invoicing.provider_')) {
                 $this->failureLogs[] = [$event->level, $event->message, $event->context];
             }
         });

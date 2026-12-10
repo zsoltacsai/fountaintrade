@@ -6,6 +6,7 @@ namespace FountainTrade\Invoicing\Invoices;
 
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Models\Invoice;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 final readonly class RevertRejectedInvoice
@@ -25,6 +26,8 @@ final readonly class RevertRejectedInvoice
             }
 
             $derived = $invoice->original_invoice_id !== null;
+            $today = Carbon::now('Europe/Budapest')->toDateString();
+            $staleDate = $invoice->invoice_date !== null && $invoice->invoice_date->toDateString() < $today;
 
             $invoice->forceFill([
                 'status' => InvoiceStatus::Draft,
@@ -34,6 +37,7 @@ final readonly class RevertRejectedInvoice
                 'invoice_number' => null,
                 'provider_code' => $derived ? $invoice->provider_code : null,
                 'seller_snapshot' => $derived ? $invoice->seller_snapshot : null,
+                'invoice_date' => $staleDate ? $today : $invoice->invoice_date,
             ])->save();
 
             return $invoice;

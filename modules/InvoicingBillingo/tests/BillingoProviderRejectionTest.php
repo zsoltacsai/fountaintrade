@@ -37,6 +37,9 @@ final class BillingoProviderRejectionTest extends TestCase
 
     private bool $connectionFailure = false;
 
+    /** @var array<string, mixed>|null */
+    private ?array $vendorDocument = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -112,6 +115,72 @@ final class BillingoProviderRejectionTest extends TestCase
         Http::assertNotSent(fn (ClientRequest $request): bool => $request->method() === 'POST');
     }
 
+    public function test_a_rejected_invoice_is_reissued_with_the_same_provider_reference_whatever_the_operation_key(): void
+    {
+        $invoice = $this->verifiedInvoice(422);
+        $provider = $this->app->make(BillingoInvoiceProvider::class);
+
+        foreach (['operation-key-first-attempt-1234', 'operation-key-second-attempt-123'] as $operationKey) {
+            try {
+                $provider->issue($invoice, $this->credentials(), $operationKey);
+                $this->fail('Expected a definitive rejection.');
+            } catch (InvoiceProviderRejected) {
+            }
+        }
+
+        $references = [];
+        Http::assertSent(function (ClientRequest $request) use (&$references): bool {
+            if ($request->method() === 'POST' && str_ends_with($request->url(), '/documents')) {
+                $references[] = $request->data()['vendor_id'] ?? null;
+            }
+
+            return true;
+        });
+        $this->assertCount(2, $references);
+        $this->assertNotNull($references[0]);
+        $this->assertSame($references[0], $references[1]);
+        $this->assertSame($this->app->make(BillingoTenantMappingDirectory::class)->vendorIdForInvoice($invoice), $references[0]);
+    }
+
+    public function test_a_document_that_was_created_despite_the_rejection_is_adopted_instead_of_duplicated(): void
+    {
+        $invoice = $this->verifiedInvoice(422);
+        $this->vendorDocument = [
+            'id' => 4242,
+            'invoice_number' => 'FT-2026-4242',
+            'type' => 'invoice',
+            'cancelled' => false,
+            'invoice_date' => CarbonImmutable::today('Europe/Budapest')->toDateString(),
+            'vendor_id' => $this->app->make(BillingoTenantMappingDirectory::class)->vendorIdForInvoice($invoice),
+        ];
+
+        $result = $this->app->make(BillingoInvoiceProvider::class)->issue($invoice, $this->credentials(), 'operation-key-third-attempt-12');
+
+        $this->assertSame(InvoiceStatus::Issued, $result->status);
+        $this->assertSame('4242', $result->providerInvoiceId);
+        $this->assertSame('FT-2026-4242', $result->invoiceNumber);
+        Http::assertNotSent(fn (ClientRequest $request): bool => $request->method() === 'POST');
+    }
+
+    public function test_an_existing_document_with_a_different_date_is_left_uncertain_for_a_human(): void
+    {
+        $invoice = $this->verifiedInvoice(422);
+        $this->vendorDocument = [
+            'id' => 4243,
+            'invoice_number' => 'FT-2026-4243',
+            'type' => 'invoice',
+            'cancelled' => false,
+            'invoice_date' => '2020-01-01',
+            'vendor_id' => $this->app->make(BillingoTenantMappingDirectory::class)->vendorIdForInvoice($invoice),
+        ];
+
+        $result = $this->app->make(BillingoInvoiceProvider::class)->issue($invoice, $this->credentials(), 'operation-key-fourth-attempt-1');
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('invoice_date_mismatch', $result->messageCode);
+        Http::assertNotSent(fn (ClientRequest $request): bool => $request->method() === 'POST');
+    }
+
     private function credentials(): InvoiceProviderCredentials
     {
         return new InvoiceProviderCredentials('billingo', ['api_key' => 'test-api-key']);
@@ -147,6 +216,9 @@ final class BillingoProviderRejectionTest extends TestCase
                 'tax_code' => '12345678-2-42',
                 'address' => ['country_code' => 'HU', 'post_code' => '6720', 'city' => 'Szeged', 'address' => 'Test utca 1'],
             ]),
+            'https://api.billingo.hu/v3/documents/vendor/*' => fn () => $this->vendorDocument === null
+                ? Http::response([], 404)
+                : Http::response($this->vendorDocument),
             'https://api.billingo.hu/v3/documents' => fn () => $this->connectionFailure
                 ? throw new ConnectionException('timeout')
                 : Http::response(['message' => 'rejected', 'api_key' => 'test-api-key'], $this->documentStatus),

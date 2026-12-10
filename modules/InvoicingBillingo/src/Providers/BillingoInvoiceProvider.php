@@ -110,8 +110,14 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
         }
 
         $apiKey = $this->apiKey($credentials);
-        $vendorId = $this->mappings->vendorIdFor($invoice->tenantId, $operationKey);
-        $response = $this->client->post($apiKey, 'documents', $this->mapper->map($invoice, $operationKey));
+        $vendorId = $this->mappings->vendorIdForInvoice($invoice);
+        $existing = $this->documentByVendorId($apiKey, $vendorId);
+
+        if ($existing !== null) {
+            return $this->documentResult($invoice, $existing, $vendorId);
+        }
+
+        $response = $this->client->post($apiKey, 'documents', $this->mapper->map($invoice, $this->mappings->vendorReference($invoice)));
         $document = $response->json();
 
         if (! is_array($document)) {
@@ -245,12 +251,24 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
     public function reconcile(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
         $apiKey = $this->apiKey($credentials);
+        $vendorId = $this->mappings->vendorIdForInvoice($invoice);
+        $document = $this->documentByVendorId($apiKey, $vendorId);
 
+        if ($document === null) {
+            throw InvoiceProviderRejected::because('document_not_found', 404);
+        }
+
+        return $this->documentResult($invoice, $document, $vendorId);
+    }
+
+    /** @return array<array-key, mixed>|null */
+    private function documentByVendorId(string $apiKey, string $vendorId): ?array
+    {
         try {
-            $response = $this->client->get($apiKey, 'documents/vendor/'.rawurlencode($this->mappings->vendorIdFor($invoice->tenantId, $operationKey)));
+            $response = $this->client->get($apiKey, 'documents/vendor/'.rawurlencode($vendorId));
         } catch (BillingoApiException $exception) {
             if ($exception->httpStatus === 404) {
-                throw InvoiceProviderRejected::because('document_not_found', 404);
+                return null;
             }
 
             throw $exception;
@@ -258,7 +276,13 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
 
         $document = $response->json();
 
-        if (! is_array($document)) {
+        return is_array($document) ? $document : [];
+    }
+
+    /** @param array<array-key, mixed> $document */
+    private function documentResult(InvoiceData $invoice, array $document, string $expectedVendorId): InvoiceProviderResult
+    {
+        if ($document === []) {
             return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'invalid_provider_response');
         }
 
@@ -280,7 +304,6 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
             return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'document_type_mismatch');
         }
 
-        $expectedVendorId = $this->mappings->vendorIdFor($invoice->tenantId, $operationKey);
         $returnedVendorId = $document['vendor_id'] ?? null;
 
         if ($returnedVendorId !== null && (! is_string($returnedVendorId) || ! hash_equals($expectedVendorId, $returnedVendorId))) {
