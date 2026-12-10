@@ -22,7 +22,7 @@ A feltétel (`backup.md` 3. pont): más szolgáltató vagy legalább más fiók,
 - **Az alkalmazás fájljai: Hostman S3** (az `AWS_*` változók). A kettő különböző szolgáltató és fiók.
 - A hozzáférési kulcsokat az Owner adja át; a tárba, a naplóba és a chatbe nem kerülnek (`backup.env`, `0600`).
 - **Még nyitott, a Hetzner Objektumtárra vonatkozóan, kipróbálásig ellenőrizendő:** a régió és a végpont címe (EU-régió legyen), a path-style végpont működése az `rclone` S3 `Other` szolgáltatójával, az objektumzár/verziózás támogatottsága és a `prune` törlésével való összhangja (D4), a díjak, a throttling és az 5xx-hibák kezelése, az adatfeldolgozók listájába vétel (DPA). A teljes mentési próba (B1–B11, [`vps-acceptance.md`](vps-acceptance.md)) a kiválasztott tárhelyen lefuttatandó; **eddig valódi S3-szolgáltatón semmi nincs kipróbálva** ([`../backup.md`](../backup.md) 8. pont).
-- A [`owner-decisions.md`](owner-decisions.md) (pilot) D1 pontja a mentés helyére még a korábbi ajánlást (B2) mutatja; a mentés kérdésében ez a fájl a mérvadó.
+- A [`owner-decisions.md`](owner-decisions.md) (pilot) D1 pontja ugyanezt a döntést rögzíti (2026-12-10-i frissítés); a mentés részleteiben ez a fájl a mérvadó.
 
 ## D2. Az `APP_KEY` és az `app.env` további titkainak őrzése
 

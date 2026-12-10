@@ -45,10 +45,10 @@
 | VPS-szolgáltató és méret | döntve: a pilot és az éles VPS szolgáltatója a **Hostman** (a terv eredetileg Contabót, 4 vCPU / 8 GB méretet jelölt, terv 17. pont, 9. döntés: ez elavult); a csomag pontos adatait (vCPU, RAM, lemez, kernel, cgroup) az átvételi jegyzőkönyvben és a terheléses teszt jegyzőkönyvében rögzíteni kell |
 | Szolgáltatott S3 (alkalmazás-fájlok) | döntve: **Hostman S3** (az `AWS_*` változók); a mérés a 0.9 szeleten volt |
 | Külső mentési hely | **más szolgáltató vagy más fiók**, mint az alkalmazás S3-ja ([`../backup.md`](../backup.md) 3. pont); döntve (2026-12-10): **Hetzner Object Storage** (a VPS szolgáltatójától, a Hostmantól független), az alkalmazás fájljai a Hostman S3-on; a kulcsokat az Owner adja át, valódi tárhelyen **nincs kipróbálva** ([`backup-owner-decisions.md`](backup-owner-decisions.md) D1) |
-| Domain és DNS | a nyilvános név a Vendolum (`vendolum.com`); a pilot gazdanevét és a DNS-szolgáltatót a Tulajdonos adja meg |
-| E-mail (SMTP) | a meghívó-levél szinkron megy ki, SMTP nélkül a meghívó nem küldhető; nincs kiválasztva |
-| Riasztási csatorna | webhook (Slack, Mattermost vagy hasonló), az URL az `alert-webhook.url` fájlban; nincs kiválasztva |
-| GitHub-hozzáférés a VPS-hez | a tár privát: olvasási jogú deploy kulcs vagy token kell a projektfájlokhoz, és olvasási jogú token a GHCR-hez |
+| Domain és DNS | döntve: `vendolum.com`, a DNS a Cloudflare-nél (DNS only, A-rekord, proxy nélkül); a pilot gazdanevét és a hozzáférést a Tulajdonos adja meg ([`owner-decisions.md`](owner-decisions.md) D12) |
+| E-mail (SMTP) | a meghívó-levél szinkron megy ki, SMTP nélkül a meghívó nem küldhető; döntve: SMTP vagy Resend API, a kulcsot a Tulajdonos adja telepítéskor, nem kerül a tárba ([`owner-decisions.md`](owner-decisions.md) D3) |
+| Riasztási csatorna | webhook (Slack, Mattermost vagy hasonló), az URL az `alert-webhook.url` fájlban; a csatorna nincs kiválasztva, a külső szívverést a Tulajdonos közlése szerint beállította, nincs kipróbálva ([`owner-decisions.md`](owner-decisions.md) D4) |
+| GitHub-hozzáférés a VPS-hez | a tár privát: csak olvasási deploy kulcs a projektfájlokhoz és külön, lejáró, csak olvasási GHCR-token (döntve, [`owner-decisions.md`](owner-decisions.md) D14); a Tulajdonos hozza létre, nem kerül a tárba |
 
 ## Ismert hiányok és megkötések
 
