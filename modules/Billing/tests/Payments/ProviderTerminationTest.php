@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Billing\Contracts\BillingMode;
 use FountainTrade\Billing\Contracts\CouponRedemption;
 use FountainTrade\Billing\Contracts\CouponRejected;
+use FountainTrade\Billing\Contracts\InvalidSubscriptionTransition;
 use FountainTrade\Billing\Contracts\ProviderCancellationFailed;
 use FountainTrade\Billing\Contracts\SubscriptionStatus;
 use FountainTrade\Billing\Coupons\FriendRegistrationSwitch;
@@ -17,6 +18,7 @@ use FountainTrade\Billing\Models\WebhookEvent;
 use FountainTrade\Billing\Payments\ProviderSubscriptionState;
 use FountainTrade\Billing\Payments\ProviderSubscriptionStatus;
 use FountainTrade\Billing\Privacy\BillingTenantData;
+use FountainTrade\Billing\Subscriptions\SubscriptionManager;
 use FountainTrade\Billing\Tests\Concerns\InteractsWithBilling;
 use FountainTrade\Billing\Tests\Concerns\InteractsWithPayments;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
@@ -153,6 +155,55 @@ final class ProviderTerminationTest extends TestCase
 
         $this->fake()->failChanges(false);
         $this->assertTrue($this->app->make(CouponRedemption::class)->check($tenantId, $code));
+    }
+
+    public function test_a_lost_cancel_response_changes_nothing_locally_and_the_retry_converges(): void
+    {
+        [$tenantId, $state] = $this->linkedTenant();
+        $this->fake()->loseNextCancelResponse();
+        $admin = $this->platformAdmin();
+
+        $this->actingAs($admin)
+            ->from('/admin/billing/tenants/'.$tenantId)
+            ->post('/admin/billing/tenants/'.$tenantId.'/cancel', ['reason' => 'Contract ended'])
+            ->assertSessionHasErrors('subscription');
+
+        $this->assertSame(SubscriptionStatus::Active, $this->subscriptionOf($tenantId)->status);
+        $this->assertSame(ProviderSubscriptionStatus::Canceled, $this->fake()->retrieveSubscription($state->ref)?->status);
+        $this->assertSame('active', $this->linkStatus($tenantId));
+
+        $this->actingAs($admin)
+            ->post('/admin/billing/tenants/'.$tenantId.'/cancel', ['reason' => 'Contract ended'])
+            ->assertSessionHas('status', 'billing-subscription-canceled');
+
+        $this->assertSame(SubscriptionStatus::Canceled, $this->subscriptionOf($tenantId)->status);
+        $this->assertSame('canceled', $this->linkStatus($tenantId));
+    }
+
+    public function test_a_provider_cancellation_that_arrives_after_a_comped_grant_cannot_cancel_it(): void
+    {
+        [$tenantId] = $this->linkedTenant(SubscriptionStatus::Active, BillingMode::Comped);
+
+        try {
+            $this->app->make(SubscriptionManager::class)->cancelFromProvider($tenantId, 'provider:fake');
+            $this->fail('A provider cancellation must not touch a comped grant.');
+        } catch (InvalidSubscriptionTransition) {
+            $this->assertSame(SubscriptionStatus::Active, $this->subscriptionOf($tenantId)->status);
+            $this->assertSame(BillingMode::Comped, $this->subscriptionOf($tenantId)->billing_mode);
+        }
+    }
+
+    public function test_a_provider_that_stopped_before_the_grant_still_lets_the_grant_through(): void
+    {
+        [$tenantId, $state] = $this->linkedTenant();
+        $this->fake()->setStatus($state->ref, ProviderSubscriptionStatus::Canceled);
+
+        $this->actingAs($this->platformAdmin())
+            ->post('/admin/billing/tenants/'.$tenantId.'/comped', ['plan' => 'friend', 'comped_until' => now()->addMonth()->toDateString(), 'reason' => 'Pilot partner'])
+            ->assertSessionHas('status', 'billing-subscription-granted');
+
+        $this->assertSame(BillingMode::Comped, $this->subscriptionOf($tenantId)->billing_mode);
+        $this->assertSame('canceled', $this->linkStatus($tenantId));
     }
 
     public function test_the_billing_eraser_is_registered_and_cancels_every_live_provider_subscription_of_the_tenant(): void

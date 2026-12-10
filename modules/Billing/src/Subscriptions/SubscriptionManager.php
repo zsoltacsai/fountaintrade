@@ -90,8 +90,6 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
             throw $exception;
         }
 
-        $this->terminateProviderBilling($tenantId, SubscriptionTransition::Grant);
-
         $applied = $this->apply(
             $tenantId,
             SubscriptionTransition::Grant,
@@ -110,6 +108,8 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
                     'read_only_since' => null,
                 ]);
             },
+            null,
+            fn () => $this->terminateProviderBilling($tenantId, SubscriptionTransition::Grant),
         );
 
         $this->events->dispatch(new SubscriptionGranted(
@@ -136,8 +136,6 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
 
         $now = CarbonImmutable::now();
 
-        $this->terminateProviderBilling($tenantId, SubscriptionTransition::Cancel);
-
         $applied = $this->apply(
             $tenantId,
             SubscriptionTransition::Cancel,
@@ -150,6 +148,8 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
                 $subscription->grace_ends_at = null;
                 $subscription->read_only_since = Carbon::instance($now);
             },
+            null,
+            fn () => $this->terminateProviderBilling($tenantId, SubscriptionTransition::Cancel),
         );
 
         $this->events->dispatch(new SubscriptionCanceled(
@@ -287,7 +287,7 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
 
     public function cancelFromProvider(int $tenantId, string $source): SubscriptionData
     {
-        return $this->cancelBySystem($tenantId, 'billing.payment.provider_canceled', 'provider_canceled', $source);
+        return $this->cancelBySystem($tenantId, 'billing.payment.provider_canceled', 'provider_canceled', $source, true);
     }
 
     public function cancelAtPeriodEnd(int $tenantId, string $source = 'system:scheduler'): SubscriptionData
@@ -320,7 +320,7 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
         );
     }
 
-    private function cancelBySystem(int $tenantId, string $action, string $reason, string $source): SubscriptionData
+    private function cancelBySystem(int $tenantId, string $action, string $reason, string $source, bool $requirePaid = false): SubscriptionData
     {
         $this->assertTenantExists($tenantId);
 
@@ -338,6 +338,11 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
                 $subscription->grace_ends_at = null;
                 $subscription->read_only_since = Carbon::instance($now);
             },
+            $requirePaid ? static function (Subscription $subscription): void {
+                if ($subscription->billing_mode !== BillingMode::Paid) {
+                    throw InvalidSubscriptionTransition::wrongMode($subscription->status, SubscriptionTransition::Cancel->value, $subscription->billing_mode);
+                }
+            } : null,
         );
     }
 
@@ -490,56 +495,63 @@ final readonly class SubscriptionManager implements SubscriptionAdministration
         string $source,
         Closure $mutate,
         ?Closure $guard = null,
+        ?Closure $beforeTransaction = null,
     ): AppliedTransition {
         try {
-            return Cache::lock('billing:subscription:'.$tenantId, 30)->block($this->lockWaitSeconds(), fn (): AppliedTransition => $this->tenants->runAs($tenantId, fn (): AppliedTransition => $this->database->transaction(
-                function () use ($transition, $reason, $now, $source, $mutate, $guard): AppliedTransition {
-                    $existing = Subscription::query()->lockForUpdate()->first();
-                    $from = $existing?->status;
-                    $to = $this->machine->next($from, $transition);
+            return Cache::lock('billing:subscription:'.$tenantId, $beforeTransaction instanceof Closure ? 120 : 30)->block($this->lockWaitSeconds(), function () use ($tenantId, $transition, $reason, $now, $source, $mutate, $guard, $beforeTransaction): AppliedTransition {
+                if ($beforeTransaction instanceof Closure) {
+                    $beforeTransaction();
+                }
 
-                    if ($existing instanceof Subscription && $guard instanceof Closure) {
-                        $guard($existing);
-                    }
+                return $this->tenants->runAs($tenantId, fn (): AppliedTransition => $this->database->transaction(
+                    function () use ($transition, $reason, $now, $source, $mutate, $guard): AppliedTransition {
+                        $existing = Subscription::query()->lockForUpdate()->first();
+                        $from = $existing?->status;
+                        $to = $this->machine->next($from, $transition);
 
-                    $previousPlan = $existing?->plan_slug;
+                        if ($existing instanceof Subscription && $guard instanceof Closure) {
+                            $guard($existing);
+                        }
 
-                    $subscription = $existing ?? new Subscription([
-                        'public_id' => strtolower((string) Str::ulid()),
-                    ]);
-                    $subscription->status = $to;
-                    $mutate($subscription);
-                    $subscription->save();
+                        $previousPlan = $existing?->plan_slug;
 
-                    if ($transition === SubscriptionTransition::Cancel) {
-                        SubscriptionChange::query()->where('status', SubscriptionChange::SCHEDULED)->update([
-                            'status' => SubscriptionChange::APPLIED,
-                            'scheduled_tenant_id' => null,
+                        $subscription = $existing ?? new Subscription([
+                            'public_id' => strtolower((string) Str::ulid()),
                         ]);
-                    }
+                        $subscription->status = $to;
+                        $mutate($subscription);
+                        $subscription->save();
 
-                    if ($transition === SubscriptionTransition::Activate) {
-                        SubscriptionChange::query()->where('status', SubscriptionChange::SCHEDULED)->update([
-                            'status' => SubscriptionChange::WITHDRAWN,
-                            'scheduled_tenant_id' => null,
+                        if ($transition === SubscriptionTransition::Cancel) {
+                            SubscriptionChange::query()->where('status', SubscriptionChange::SCHEDULED)->update([
+                                'status' => SubscriptionChange::APPLIED,
+                                'scheduled_tenant_id' => null,
+                            ]);
+                        }
+
+                        if ($transition === SubscriptionTransition::Activate) {
+                            SubscriptionChange::query()->where('status', SubscriptionChange::SCHEDULED)->update([
+                                'status' => SubscriptionChange::WITHDRAWN,
+                                'scheduled_tenant_id' => null,
+                            ]);
+                        }
+
+                        SubscriptionEvent::query()->create([
+                            'subscription_id' => $subscription->id,
+                            'event' => 'subscription_'.$transition->value,
+                            'from_status' => $from,
+                            'to_status' => $to,
+                            'billing_mode' => $subscription->billing_mode,
+                            'plan_slug' => $subscription->plan_slug,
+                            'source' => $source,
+                            'note' => $reason,
+                            'occurred_at' => $now,
                         ]);
-                    }
 
-                    SubscriptionEvent::query()->create([
-                        'subscription_id' => $subscription->id,
-                        'event' => 'subscription_'.$transition->value,
-                        'from_status' => $from,
-                        'to_status' => $to,
-                        'billing_mode' => $subscription->billing_mode,
-                        'plan_slug' => $subscription->plan_slug,
-                        'source' => $source,
-                        'note' => $reason,
-                        'occurred_at' => $now,
-                    ]);
-
-                    return new AppliedTransition($subscription->toData(), $subscription->id, $from, $previousPlan);
-                },
-            )));
+                        return new AppliedTransition($subscription->toData(), $subscription->id, $from, $previousPlan);
+                    },
+                ));
+            });
         } catch (InvalidSubscriptionTransition $exception) {
             $this->recordRejection($tenantId, $actorId, $exception);
 

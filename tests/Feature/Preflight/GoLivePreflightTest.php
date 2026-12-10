@@ -144,7 +144,7 @@ final class GoLivePreflightTest extends TestCase
             'error reporting off' => [['error-reporting.dsn' => null], 'error-reporting'],
             'no smtp credentials' => [['mail.mailers.smtp.username' => null], 'mail-smtp-credentials'],
             'invalid platform admin entry' => [['platform.admins' => ['owner@example.org', 'not-an-address']], 'platform-admins'],
-            'live billing mode' => [['billing.mode' => 'live', 'billing.payment_provider' => 'stripe', 'billing.stripe.secret_key' => 'sk_live_abc', 'billing.webhook_secrets' => ['whsec-sentinel']], 'billing-mode'],
+            'live billing mode' => [['billing.mode' => 'live', 'billing.payment_provider' => 'stripe', 'billing.stripe.secret_key' => 'sk_live_abc', 'billing.stripe.product_id' => 'prod_sentinel', 'billing.webhook_secrets' => ['whsec-sentinel']], 'billing-mode'],
             'short identity key' => [['billing.identity_key' => 'short'], 'billing-identity-key'],
             'production nav endpoint' => [['services.nav.base_url' => 'https://api.onlineszamla.nav.gov.hu/invoiceService/v3'], 'nav-invoice-endpoint'],
             'nav receipt production switch' => [['receipt-data.production_enabled' => true], 'nav-receipt-production'],
@@ -194,7 +194,7 @@ final class GoLivePreflightTest extends TestCase
     #[DataProvider('stripeConfigurations')]
     public function test_the_stripe_provider_needs_a_key_that_matches_the_billing_mode(array $config, string $expected): void
     {
-        config(['billing.payment_provider' => 'stripe', 'billing.webhook_secrets' => ['whsec-sentinel'], ...$config]);
+        config(['billing.payment_provider' => 'stripe', 'billing.webhook_secrets' => ['whsec-sentinel'], 'billing.stripe.product_id' => 'prod_sentinel', ...$config]);
 
         [$exit, $report] = $this->preflight();
 
@@ -213,6 +213,30 @@ final class GoLivePreflightTest extends TestCase
             'test key in live mode' => [['billing.mode' => 'live', 'billing.stripe.secret_key' => 'sk_test_abc'], 'fail'],
             'live key in test mode' => [['billing.mode' => 'test', 'billing.stripe.secret_key' => 'sk_live_abc'], 'fail'],
             'matching test key' => [['billing.mode' => 'test', 'billing.stripe.secret_key' => 'rk_test_abc'], 'ok'],
+        ];
+    }
+
+    #[DataProvider('stripeProducts')]
+    public function test_the_stripe_provider_needs_a_product_id_for_plan_changes(?string $product, string $expected): void
+    {
+        config(['billing.payment_provider' => 'stripe', 'billing.mode' => 'test', 'billing.stripe.secret_key' => 'sk_test_abc', 'billing.webhook_secrets' => ['whsec-sentinel'], 'billing.stripe.product_id' => $product]);
+
+        [$exit, $report] = $this->preflight();
+
+        $this->assertSame($expected, $this->statusOf($report, 'billing-stripe-product'));
+        $this->assertSame($expected === 'fail' ? 1 : 0, $exit);
+    }
+
+    /**
+     * @return array<string, array{string|null, string}>
+     */
+    public static function stripeProducts(): array
+    {
+        return [
+            'missing' => [null, 'fail'],
+            'empty' => ['', 'fail'],
+            'not a product id' => ['price_123', 'fail'],
+            'product id' => ['prod_ABC123', 'ok'],
         ];
     }
 

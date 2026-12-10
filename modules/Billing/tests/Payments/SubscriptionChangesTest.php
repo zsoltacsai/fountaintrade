@@ -14,6 +14,7 @@ use FountainTrade\Billing\Lifecycle\LifecycleRunner;
 use FountainTrade\Billing\Models\ProviderSubscription;
 use FountainTrade\Billing\Models\Subscription;
 use FountainTrade\Billing\Models\SubscriptionChange;
+use FountainTrade\Billing\Payments\ProviderRequestFailed;
 use FountainTrade\Billing\Payments\ProviderSubscriptionState;
 use FountainTrade\Billing\Payments\ProviderSubscriptionStatus;
 use FountainTrade\Billing\Subscriptions\SubscriptionManager;
@@ -222,6 +223,21 @@ final class SubscriptionChangesTest extends TestCase
         $this->assertNotSame($keys[0], $keys[1]);
         $this->assertStringStartsWith('billing:change:', $keys[0]);
         $this->assertSame('business', $this->subscriptionOf($tenantId)->plan_slug);
+    }
+
+    public function test_a_card_that_needs_authentication_gets_an_understandable_message_and_the_plan_stays(): void
+    {
+        [$tenantId, $owner] = $this->paidTenant('start');
+        $this->fake()->failChanges(true, ProviderRequestFailed::status(402, 'card_declined'));
+
+        $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])
+            ->assertSessionHasErrors(['change' => __('billing::changes.errors.payment_action_required')]);
+
+        $this->assertSame('start', $this->subscriptionOf($tenantId)->plan_slug);
+
+        $this->fake()->failChanges(true, ProviderRequestFailed::unreachable());
+        $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])
+            ->assertSessionHasErrors(['change' => __('billing::changes.errors.provider_error')]);
     }
 
     public function test_an_upgrade_switches_the_plan_at_the_provider_and_the_entitlements_follow(): void

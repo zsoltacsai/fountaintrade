@@ -20,6 +20,7 @@ use FountainTrade\Core\Contracts\Entitlements\PlanNotFound;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Carbon;
+use Psr\Log\LoggerInterface;
 
 final readonly class WebhookEventProcessor
 {
@@ -30,6 +31,7 @@ final readonly class WebhookEventProcessor
         private ManagesTenantContext $tenants,
         private Dispatcher $events,
         private ProviderSubscriptionTerminator $terminator,
+        private LoggerInterface $logger,
     ) {}
 
     public function process(int $webhookEventId): void
@@ -70,7 +72,7 @@ final readonly class WebhookEventProcessor
 
         $status = match (true) {
             in_array($result, ['not_linked', 'session_mismatch'], true) => WebhookEvent::IGNORED,
-            in_array($result, ['plan_mismatch', 'amount_mismatch', 'duplicate_subscription'], true) => WebhookEvent::FAILED,
+            in_array($result, ['plan_mismatch', 'amount_mismatch', DuplicateSubscriptionAlerts::CODE], true) => WebhookEvent::FAILED,
             default => WebhookEvent::PROCESSED,
         };
 
@@ -134,7 +136,7 @@ final readonly class WebhookEventProcessor
             if ($isPaidActive) {
                 $this->flagDuplicate($tenantId, $subscription, $competing, $event, $state);
 
-                return 'duplicate_subscription';
+                return DuplicateSubscriptionAlerts::CODE;
             }
 
             $this->retire($competing, $tenantId);
@@ -276,6 +278,8 @@ final readonly class WebhookEventProcessor
 
     private function flagDuplicate(int $tenantId, ?Subscription $subscription, ProviderSubscription $existing, WebhookEvent $event, ProviderSubscriptionState $state): void
     {
+        $this->logger->error('billing.payment.duplicate_subscription', ['tenant' => $tenantId, 'event' => $event->provider_event_id]);
+
         $this->events->dispatch(new SubscriptionLifecycleEvent(
             action: 'billing.payment.duplicate_subscription',
             tenantId: $tenantId,

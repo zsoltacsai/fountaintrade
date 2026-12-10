@@ -31,6 +31,7 @@ return [
         'not_cancelable' => 'This subscription cannot be cancelled here.',
         'nothing_scheduled' => 'There is no scheduled cancellation.',
         'provider_error' => 'The payment provider could not process the request. Please try again later.',
+        'payment_action_required' => 'The plan change was not applied because your card could not be charged without extra confirmation (for example 3-D Secure) or was declined. Update or replace your card under "Payment method and invoices", or contact support, then try again.',
         'cancellation_pending' => 'A cancellation is scheduled for the end of the period. Withdraw it before changing your plan.',
     ],
 ];

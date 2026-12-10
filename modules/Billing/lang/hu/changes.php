@@ -31,6 +31,7 @@ return [
         'not_cancelable' => 'Ez az előfizetés itt nem mondható le.',
         'nothing_scheduled' => 'Nincs ütemezett lemondás.',
         'provider_error' => 'A fizetési szolgáltató nem tudta feldolgozni a kérést. Próbáld meg később újra.',
+        'payment_action_required' => 'A csomagváltás nem ment végbe, mert a kártyád nem terhelhető további megerősítés nélkül (például 3-D Secure), vagy elutasították. Frissítsd vagy cseréld le a kártyád a „Fizetési mód és számlák” oldalon, vagy fordulj az ügyfélszolgálathoz, majd próbáld újra.',
         'cancellation_pending' => 'Az időszak végére lemondás van ütemezve. A csomagváltás előtt vond vissza a lemondást.',
     ],
 ];

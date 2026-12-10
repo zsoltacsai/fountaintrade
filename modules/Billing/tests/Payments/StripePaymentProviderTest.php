@@ -579,6 +579,31 @@ final class StripePaymentProviderTest extends TestCase
         $this->assertTrue($deleted[0]->hasHeader('Idempotency-Key', 'billing:cancel_now:sub_c1'));
     }
 
+    public function test_a_delete_that_finds_the_subscription_gone_counts_as_success(): void
+    {
+        Http::fake(['api.stripe.com/v1/subscriptions/sub_race' => Http::sequence()
+            ->push(['id' => 'sub_race', 'status' => 'active'])
+            ->push(['error' => ['code' => 'resource_missing']], 404)]);
+
+        $this->stripe()->cancelNow('sub_race', 'k');
+
+        Http::assertSentCount(2);
+    }
+
+    public function test_a_retried_plan_change_whose_target_price_is_already_in_place_sends_no_update(): void
+    {
+        Http::fake(['api.stripe.com/v1/subscriptions/sub_done' => Http::response([
+            'id' => 'sub_done',
+            'metadata' => ['plan' => 'business'],
+            'items' => ['data' => [['id' => 'si_1', 'quantity' => 1, 'price' => ['unit_amount' => 1990000, 'currency' => 'huf', 'recurring' => ['interval' => 'year']]]]],
+        ])]);
+
+        $this->stripe()->changeSubscription('sub_done', new SubscriptionChangeIntent('business', BillingCycle::Yearly, 'HUF', 19900, 'k'));
+
+        Http::assertSentCount(1);
+        Http::assertNotSent(static fn (Request $request): bool => $request->method() === 'POST');
+    }
+
     public function test_cancel_now_sends_nothing_for_an_already_canceled_or_missing_subscription(): void
     {
         Http::fake([

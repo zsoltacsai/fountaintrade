@@ -101,7 +101,13 @@ final class StripePaymentProvider implements PaymentProvider
             return;
         }
 
-        $this->send('delete', $path, [], $operationKey);
+        try {
+            $this->send('delete', $path, [], $operationKey);
+        } catch (ProviderRequestFailed $exception) {
+            if ($exception->status !== 404) {
+                throw $exception;
+            }
+        }
     }
 
     public function expireCheckout(string $sessionRef): void
@@ -129,6 +135,10 @@ final class StripePaymentProvider implements PaymentProvider
             throw ProviderRequestFailed::malformed();
         }
 
+        if ($this->alreadyApplied($current, $change)) {
+            return;
+        }
+
         $this->send('post', $path, [
             'items' => [[
                 'id' => $itemId,
@@ -143,6 +153,22 @@ final class StripePaymentProvider implements PaymentProvider
             'payment_behavior' => 'error_if_incomplete',
             'metadata' => ['plan' => $change->planSlug],
         ], $change->operationKey);
+    }
+
+    /**
+     * @param  array<string, mixed>  $current
+     */
+    private function alreadyApplied(array $current, SubscriptionChangeIntent $change): bool
+    {
+        [$amountMinor, $currency] = $this->priceOf($current);
+        $item = is_array($current['items']['data'][0] ?? null) ? $current['items']['data'][0] : [];
+        $interval = $item['price']['recurring']['interval'] ?? $item['plan']['interval'] ?? null;
+        $metadata = is_array($current['metadata'] ?? null) ? $current['metadata'] : [];
+
+        return $amountMinor === $change->amountMinor
+            && $currency === strtoupper($change->currency)
+            && $interval === ($change->cycle === BillingCycle::Yearly ? 'year' : 'month')
+            && ($metadata['plan'] ?? null) === $change->planSlug;
     }
 
     public function portalUrl(string $subscriptionRef, string $returnUrl): string

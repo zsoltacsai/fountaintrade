@@ -9,6 +9,7 @@ use FountainTrade\Billing\Events\WebhookReprocessed;
 use FountainTrade\Billing\Http\Requests\ReasonRequest;
 use FountainTrade\Billing\Models\ProviderSubscription;
 use FountainTrade\Billing\Models\WebhookEvent;
+use FountainTrade\Billing\Payments\DuplicateSubscriptionAlerts;
 use FountainTrade\Billing\Payments\PaymentProviderRegistry;
 use FountainTrade\Billing\Payments\WebhookReceiver;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
@@ -27,6 +28,7 @@ final readonly class PaymentController
         private PaymentProviderRegistry $providers,
         private WebhookReceiver $receiver,
         private FeatureFlags $features,
+        private DuplicateSubscriptionAlerts $duplicates,
         private ConfigRepository $config,
         private Dispatcher $events,
     ) {}
@@ -58,6 +60,7 @@ final readonly class PaymentController
                 'secret_configured' => is_array($secrets) && $secrets !== [],
             ],
             'checkout_enabled' => $this->features->active('billing.checkout'),
+            'duplicate_subscriptions' => $this->duplicates->open(),
             'counts' => array_map(static fn (string $key): int => (int) ($counts[$key] ?? 0), array_combine(self::STATUSES, self::STATUSES)),
             'filters' => ['status' => $status],
             'events' => [

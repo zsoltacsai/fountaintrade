@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\Billing\Tests\Payments;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Billing\Console\CheckBillingConfiguration;
+use FountainTrade\Billing\Console\RunPayments;
 use FountainTrade\Billing\Contracts\BillingMode;
 use FountainTrade\Billing\Contracts\SubscriptionStatus;
 use FountainTrade\Billing\Models\ProviderSubscription;
@@ -16,7 +18,9 @@ use FountainTrade\Billing\Tests\Concerns\InteractsWithBilling;
 use FountainTrade\Billing\Tests\Concerns\InteractsWithPayments;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 final class SubscriptionLinkGuardTest extends TestCase
@@ -73,6 +77,29 @@ final class SubscriptionLinkGuardTest extends TestCase
         $audit = DB::table('core_audit_logs')->where('action', 'billing.payment.duplicate_subscription')->sole();
         $this->assertStringContainsString($second->ref, (string) $audit->context);
         $this->assertStringContainsString($first->ref, (string) $audit->context);
+    }
+
+    public function test_an_open_duplicate_is_visible_on_the_payments_page_in_the_log_and_in_the_commands_until_it_is_resolved(): void
+    {
+        [, $subscription] = $this->linkedTenant(SubscriptionStatus::Active);
+        $second = $this->fake()->createSubscription($subscription->public_id, 'start', CarbonImmutable::now()->addDays(30), false, 3990, 'HUF', 'monthly');
+        $this->postWebhook($this->webhookEvent('evt_dup_alert', 'invoice_paid', $second->ref))->assertOk();
+        $admin = $this->platformAdmin();
+
+        $this->actingAs($admin)->get('/admin/billing/payments')
+            ->assertInertia(fn (Assert $page): Assert => $page->where('duplicate_subscriptions', 1));
+
+        Artisan::call(RunPayments::NAME);
+        $this->assertStringContainsString('Duplicate provider subscriptions waiting for a manual decision: 1', Artisan::output());
+        Artisan::call(CheckBillingConfiguration::NAME);
+        $this->assertStringContainsString('Duplicate provider subscriptions waiting for a manual decision: 1', Artisan::output());
+
+        $this->fake()->setStatus($second->ref, ProviderSubscriptionStatus::Canceled);
+        $eventId = WebhookEvent::query()->where('provider_event_id', 'evt_dup_alert')->value('id');
+        $this->actingAs($admin)->post('/admin/billing/payments/events/'.$eventId.'/reprocess', ['reason' => 'Duplicate cancelled at the provider'])->assertRedirect();
+
+        $this->actingAs($admin)->get('/admin/billing/payments')
+            ->assertInertia(fn (Assert $page): Assert => $page->where('duplicate_subscriptions', 0));
     }
 
     public function test_a_new_subscription_replaces_a_lingering_link_of_a_canceled_tenant_after_stopping_the_old_one(): void

@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use JsonException;
 use RuntimeException;
+use Throwable;
 
 final class FakePaymentProvider implements PaymentProvider
 {
@@ -25,6 +26,10 @@ final class FakePaymentProvider implements PaymentProvider
     private bool $checkoutFails = false;
 
     private bool $changesFail = false;
+
+    private bool $loseNextCancelResponse = false;
+
+    private ?Throwable $changeError = null;
 
     /**
      * @var list<SubscriptionChangeIntent>
@@ -78,9 +83,15 @@ final class FakePaymentProvider implements PaymentProvider
         return $this->credentialsMatch;
     }
 
-    public function failChanges(bool $fail = true): void
+    public function loseNextCancelResponse(): void
+    {
+        $this->loseNextCancelResponse = true;
+    }
+
+    public function failChanges(bool $fail = true, ?Throwable $with = null): void
     {
         $this->changesFail = $fail;
+        $this->changeError = $fail ? $with : null;
     }
 
     /**
@@ -134,6 +145,12 @@ final class FakePaymentProvider implements PaymentProvider
 
         if (isset($this->subscriptions[$subscriptionRef])) {
             $this->rebuild($subscriptionRef, ['status' => ProviderSubscriptionStatus::Canceled]);
+        }
+
+        if ($this->loseNextCancelResponse) {
+            $this->loseNextCancelResponse = false;
+
+            throw new RuntimeException('The fake provider lost the response.');
         }
     }
 
@@ -280,7 +297,7 @@ final class FakePaymentProvider implements PaymentProvider
     private function guardChange(): void
     {
         if ($this->changesFail) {
-            throw new RuntimeException('The fake provider refused the change.');
+            throw $this->changeError ?? new RuntimeException('The fake provider refused the change.');
         }
     }
 
