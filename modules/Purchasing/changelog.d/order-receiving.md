@@ -5,3 +5,4 @@
 - Additív szerződésváltozás: `PurchaseReceiptData` (`orderId`, `deliveryNoteNumber`), `PurchaseReceiptLineData` (`orderLineId`), `PurchaseReceived` (`orderId`), `PurchaseOrderChanged` (`PARTIALLY_RECEIVED`, `RECEIVED`), `InvalidPurchase` (`over_receipt`, `unknown_order_line`, `idempotency_conflict`).
 - Új UI: „Áru átvétele” panel a `purchasing/Orders.vue` oldalon; en/hu fordítások.
 - Belső: közös `ReceiptStore` (az önálló és a rendeléshez kötött bevételezés), `OrderAnnouncer`, `Quantity`, `ReceiptPresenter`.
+- A megőrzési anonimizálás a bevételezés szállítólevélszámát is üríti; a `PurchaseReceived` audit-kontextusa az `order_id` kulcsot csak rendeléshez kötött átvételnél hordozza; az önálló átvétel idempotencia-ujjlenyomata a tételek sorrendjétől és írásmódjától független.

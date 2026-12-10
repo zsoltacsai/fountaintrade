@@ -37,9 +37,10 @@ final readonly class ExpiredReceiptAnonymizer implements ExpiredRecordAnonymizer
                     $query->whereNotNull('supplier_id')
                         ->orWhereNotNull('supplier_name')
                         ->orWhereNotNull('note')
+                        ->orWhereNotNull('delivery_note_number')
                         ->orWhereNotNull('actor_id');
                 }),
-            ['supplier_id' => null, 'supplier_name' => null, 'note' => null, 'actor_id' => null],
+            ['supplier_id' => null, 'supplier_name' => null, 'note' => null, 'delivery_note_number' => null, 'actor_id' => null],
             'purchasing_receipts.id',
         ) + $this->clear(
             'purchasing_receipt_lines',

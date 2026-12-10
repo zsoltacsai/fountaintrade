@@ -36,7 +36,7 @@ final readonly class ReceivePurchase
             'supplier_id' => $supplierId,
             'note' => $note,
             'delivery_note_number' => $deliveryNoteNumber,
-            'lines' => $lines,
+            'lines' => $this->canonicalLines($lines),
         ]);
 
         $replayed = $this->store->replay($idempotencyKey, $fingerprint);
@@ -85,5 +85,38 @@ final readonly class ReceivePurchase
         }
 
         return new ReceiptOutcome($receipt->load('lines')->toData(), false);
+    }
+
+    /**
+     * @param  list<array{product_sku: string, quantity: string, unit_cost: string, vat_rate_bp: int}>  $lines
+     * @return list<array{product_sku: string, quantity: string, unit_cost: string, vat_rate_bp: int}>
+     */
+    private function canonicalLines(array $lines): array
+    {
+        $canonical = array_map(static function (array $line): array {
+            $quantity = str_replace(',', '.', trim($line['quantity']));
+            $unitCost = str_replace(',', '.', trim($line['unit_cost']));
+
+            if (preg_match('/^(?:0|[1-9]\d{0,8})(?:\.\d{1,3})?$/', $quantity) === 1) {
+                $quantity = Quantity::format(Quantity::thousandths($quantity));
+            }
+
+            if (preg_match('/^\d{1,9}(?:\.\d{1,2})?$/', $unitCost) === 1) {
+                [$whole, $fraction] = array_pad(explode('.', $unitCost, 2), 2, '');
+                $unitCost = $whole.'.'.str_pad($fraction, 2, '0');
+            }
+
+            return [
+                'product_sku' => trim($line['product_sku']),
+                'quantity' => $quantity,
+                'unit_cost' => $unitCost,
+                'vat_rate_bp' => (int) $line['vat_rate_bp'],
+            ];
+        }, $lines);
+
+        usort($canonical, static fn (array $a, array $b): int => [$a['product_sku'], $a['quantity'], $a['unit_cost'], $a['vat_rate_bp']]
+            <=> [$b['product_sku'], $b['quantity'], $b['unit_cost'], $b['vat_rate_bp']]);
+
+        return $canonical;
     }
 }

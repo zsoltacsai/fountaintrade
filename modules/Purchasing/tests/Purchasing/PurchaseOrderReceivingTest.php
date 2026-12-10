@@ -146,6 +146,55 @@ final class PurchaseOrderReceivingTest extends TestCase
         $this->assertSame(OrderStatus::PartiallyReceived, Order::withoutTenantScope()->findOrFail($orderId)->status);
     }
 
+    public function test_two_lines_of_the_same_product_are_received_independently(): void
+    {
+        [$tenantId, $manager, , $orderId] = $this->placedOrder(lines: [
+            ['product_sku' => 'COF-500', 'quantity' => '2', 'unit_cost' => '1000', 'vat_rate_bp' => 2700],
+            ['product_sku' => 'COF-500', 'quantity' => '3', 'unit_cost' => '900', 'vat_rate_bp' => 2700],
+        ]);
+        $lines = OrderLine::withoutTenantScope()->where('order_id', $orderId)->orderBy('id')->get();
+        $url = route('purchasing.orders.receive', ['order' => $orderId]);
+
+        $this->actingAs($manager)
+            ->postJson($url, $this->receivePayload($lines[0]->id, '1'))
+            ->assertCreated()
+            ->assertJsonPath('order.status', 'partially_received')
+            ->assertJsonPath('order.lines.0.received_quantity', '1.000')
+            ->assertJsonPath('order.lines.1.received_quantity', '0.000')
+            ->assertJsonPath('receipt.net_total', 1000);
+
+        $this->assertDatabaseHas('inventory_stock_levels', ['tenant_id' => $tenantId, 'quantity' => '1.000']);
+
+        $this->actingAs($manager)
+            ->postJson($url, [
+                'idempotency_key' => 'same-product-0002',
+                'lines' => [
+                    ['order_line_id' => $lines[0]->id, 'quantity' => '1'],
+                    ['order_line_id' => $lines[1]->id, 'quantity' => '3'],
+                ],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('order.status', 'received')
+            ->assertJsonPath('receipt.net_total', 3700);
+
+        $this->assertDatabaseHas('inventory_stock_levels', ['tenant_id' => $tenantId, 'quantity' => '5.000']);
+        $this->assertSame('2.000', OrderLine::withoutTenantScope()->findOrFail($lines[0]->id)->received_quantity);
+        $this->assertSame('3.000', OrderLine::withoutTenantScope()->findOrFail($lines[1]->id)->received_quantity);
+    }
+
+    public function test_the_order_receipt_audit_context_carries_the_order_id(): void
+    {
+        [, $manager, , $orderId, $lineId] = $this->placedOrder();
+
+        $this->actingAs($manager)
+            ->postJson(route('purchasing.orders.receive', ['order' => $orderId]), $this->receivePayload($lineId, '1'))
+            ->assertCreated();
+
+        $context = json_decode((string) DB::table('core_audit_logs')->where('action', 'purchasing.receipt.received')->value('context'), true);
+
+        $this->assertSame($orderId, $context['order_id']);
+    }
+
     public function test_a_stock_failure_on_a_later_line_rolls_back_the_whole_receipt(): void
     {
         [$tenantId, $manager, $location, $orderId] = $this->placedOrder(lines: [
@@ -439,6 +488,34 @@ final class PurchaseOrderReceivingTest extends TestCase
         $this->actingAs($manager)->postJson(route('purchasing.receipts.store'), $without)->assertCreated();
 
         $this->assertSame(3, Receipt::withoutTenantScope()->count());
+    }
+
+    public function test_a_standalone_receipt_is_a_replay_regardless_of_line_order_and_number_format(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $location = $this->createLocation($tenantId);
+        $this->createProduct($tenantId);
+        $this->createProduct($tenantId, 'TEA-100', 'Tea');
+        $this->actAsTenant($tenantId);
+        $coffee = ['product_sku' => 'COF-500', 'quantity' => '2', 'unit_cost' => '1000', 'vat_rate_bp' => 2700];
+        $tea = ['product_sku' => 'TEA-100', 'quantity' => '1,5', 'unit_cost' => '500,5', 'vat_rate_bp' => 500];
+        $teaAgain = ['product_sku' => ' TEA-100 ', 'quantity' => '1.500', 'unit_cost' => '500.50', 'vat_rate_bp' => 500];
+        $first = $this->receiptPayload(['location_id' => $location, 'idempotency_key' => 'standalone-key-2', 'lines' => [$coffee, $tea]]);
+        $reordered = $this->receiptPayload(['location_id' => $location, 'idempotency_key' => 'standalone-key-2', 'lines' => [$teaAgain, $coffee]]);
+
+        $id = $this->actingAs($manager)->postJson(route('purchasing.receipts.store'), $first)->assertCreated()->json('receipt.id');
+        $this->actingAs($manager)->postJson(route('purchasing.receipts.store'), $reordered)
+            ->assertOk()
+            ->assertJsonPath('replayed', true)
+            ->assertJsonPath('receipt.id', $id);
+
+        $changed = $this->receiptPayload(['location_id' => $location, 'idempotency_key' => 'standalone-key-2', 'lines' => [$coffee, array_replace($tea, ['quantity' => '2'])]]);
+        $this->actingAs($manager)->postJson(route('purchasing.receipts.store'), $changed)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['idempotency_key']);
+
+        $this->assertSame(1, Receipt::withoutTenantScope()->count());
+        $this->assertSame(2, DB::table('inventory_stock_movements')->count());
     }
 
     public function test_the_order_list_exposes_the_received_quantities_with_a_constant_query_count(): void

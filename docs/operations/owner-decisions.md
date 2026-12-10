@@ -26,6 +26,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | D16 pilot számlakiállítás nélkül | döntve (2026-12-10): a számlák a szolgáltató saját felületén készülnek, Stripe `BILLING_MODE=test`, Barát kód; a Billingo-élesítés a pilot első hetei elé kerül |
 | D17 valódi visszaállítási próba (K-5) | döntve (2026-12-10): a pilot után, vállalt kockázat; az első pilot-hetek végéig kötelező |
 | D18 részben teljesült rendelés lezárása | **nyitott** (javaslat: B) |
+| D19 szállítólevélszám egyedisége | **nyitott** (javaslat: B) |
 
 ## Mi blokkol mit
 
@@ -37,6 +38,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | D11 VPS, D12 domain, D13 kiadás, D14 GitHub-hozzáférés | az első telepítést és a TLS-t | az első telepítés előtt |
 | D15 pilot hatóköre | a flagek bekapcsolását, az onboardingot | az első bérlő előtt |
 | D18 részben teljesült rendelés lezárása | a `purchasing.orders` flag platformszintű bekapcsolását (a hiányzó rész kezelése addig kézi kerülőút); a pilot munkafolyamatát nem | a `purchasing.orders` bekapcsolása előtt |
+| D19 szállítólevélszám egyedisége | nem blokkol: a szállítólevélszám most szabad szöveg, nincs egyediségi szabály; a szabály bevezetése a beszállítói számla egyeztetése (PR4) előtt kell | a beszállítói számla egyeztetése előtt |
 | D4 szívverés, D8 hibafigyelés | nem blokkol, de nélküle a pilot alatt kézi, napi ellenőrzés kell | a pilot első hete |
 | D5 jogi átnézés | az **első külső** bérlőt (belső pilotnál tervezetként, tudomásul vétellel mehet) | az első külső ügyfél előtt |
 | D6 könyvelő | az éles NAV-beküldést és a nyitó adatok modelljét; a sandbox-pilotot nem | az éles NAV előtt |
@@ -205,6 +207,20 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 - **Ajánlás (javaslat, nem döntés):** B. A lemondás és a hiányos teljesítés lezárása különbözik, a riport és a számla-egyeztetés mindkettőt külön kezelné.
 - **Döntés:** _(Tulajdonos tölti ki)_
 
+## D19. A szállítólevélszám egyedisége
+
+- **Kérdés:** kell-e egyediségi szabály a bevételezés `delivery_note_number` mezőjére (ugyanaz a szám kétszer ne szerepeljen). Most a mező szabad szöveg (legfeljebb 64 karakter), **nincs egyediségi szabály**; a kettős rögzítést az idempotencia-kulcs védi, a szállítólevélszám szerinti ellenőrzést **nem**. **Ügynök ezt nem döntötte el, szabályt nem vezettem be.**
+- **Hatás:** ugyanazt a szállítólevelet két külön kulccsal kétszer is be lehet vételezni (dupla készlet); a beszállítói számla egyeztetése (PR4) a szállítólevélszámra támaszkodhat.
+
+| Lehetőség | Hatás |
+|---|---|
+| A) Nincs szabály (a mai viselkedés) | egyszerű; a duplikátumot csak a kezelő veszi észre |
+| B) Szállítónként egyedi (`supplier_id` + normalizált szám, bérlőn belül): ismétlődésnél 422 vagy figyelmeztetés | a leggyakoribb valós hiba (dupla bevételezés) kiszűrhető; a számok szállítónként ismétlődhetnek, a szám nélküli átvétel (nincs `supplier_id` vagy szám) kivétel; az adatbázis-szintű egyediség az anonimizálás utáni `null`-ok miatt részleges indexet igényel |
+| C) Bérlőn belül globálisan egyedi | egyszerűbb, de két szállító azonos számot adhat, ami hamis elutasítás |
+
+- **Ajánlás (javaslat, nem döntés):** B, kezdetben figyelmeztetéssel (a kezelő megerősítheti), az egyeztetés (PR4) előtt.
+- **Döntés:** _(Tulajdonos tölti ki)_
+
 ## Nyitott pontok (a Tulajdonosnál)
 
 A kérdéseket az ügynök nem találja ki; a válasz a Tulajdonosé.
@@ -227,6 +243,7 @@ A kérdéseket az ügynök nem találja ki; a válasz a Tulajdonosé.
 | D7 támogatási cím és válaszidő | a postafiók címe és a vállalt válaszidő | a pilot visszajelzési csatornáját |
 | D9 Stripe-kulcsok | a Stripe API-kulcsok (teszt és éles) | az éles fizetést |
 | D18 részben teljesült rendelés lezárása | döntés az A/B/C lehetőségről (ajánlás: B) | a `purchasing.orders` flag platformszintű bekapcsolását |
+| D19 szállítólevélszám egyedisége | döntés az A/B/C lehetőségről (ajánlás: B, figyelmeztetéssel) | a beszállítói számla egyeztetését (PR4) |
 
 ## Kockázatok
 
