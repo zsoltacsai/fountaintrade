@@ -6,18 +6,26 @@ namespace FountainTrade\Purchasing\Http\Controllers;
 
 use App\Models\User;
 use FountainTrade\Core\Contracts\Money\Money;
+use FountainTrade\Inventory\Contracts\InactiveLocation;
+use FountainTrade\Inventory\Contracts\InvalidStockMovement;
 use FountainTrade\Inventory\Contracts\LocationData;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
+use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
+use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
 use FountainTrade\Purchasing\Contracts\InvalidPurchase;
 use FountainTrade\Purchasing\Contracts\SupplierData;
 use FountainTrade\Purchasing\Contracts\SupplierDirectory;
 use FountainTrade\Purchasing\Http\PurchaseErrors;
+use FountainTrade\Purchasing\Http\ReceiptPresenter;
+use FountainTrade\Purchasing\Http\Requests\ReceiveOrderRequest;
 use FountainTrade\Purchasing\Http\Requests\SaveOrderRequest;
 use FountainTrade\Purchasing\Models\Order;
 use FountainTrade\Purchasing\Models\OrderLine;
 use FountainTrade\Purchasing\Purchasing\OrderStatus;
 use FountainTrade\Purchasing\Purchasing\PurchaseLinePreparer;
 use FountainTrade\Purchasing\Purchasing\PurchaseOrders;
+use FountainTrade\Purchasing\Purchasing\Quantity;
+use FountainTrade\Purchasing\Purchasing\ReceiveOrder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,6 +45,7 @@ final readonly class OrderController
         private LocationDirectory $locations,
         private PurchaseOrders $orders,
         private PurchaseLinePreparer $preparer,
+        private ReceiveOrder $receiving,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -130,6 +139,57 @@ final readonly class OrderController
         $order = $this->guard(fn (): Order => $this->orders->cancel($order, $this->actorId($request)));
 
         return $this->respond($request, $order, 'purchasing::purchasing.orders.order_cancelled');
+    }
+
+    public function receive(ReceiveOrderRequest $request, Order $order): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('purchasing.manage');
+
+        /** @var array{idempotency_key: string, note?: string|null, delivery_note_number?: string|null, lines: list<array{order_line_id: int, quantity: string}>} $validated */
+        $validated = $request->validated();
+
+        try {
+            $outcome = $this->receiving->complete(
+                $order,
+                $validated['idempotency_key'],
+                $validated['note'] ?? null,
+                $validated['delivery_note_number'] ?? null,
+                $this->actorId($request),
+                array_map(static fn (array $line): array => [
+                    'order_line_id' => (int) $line['order_line_id'],
+                    'quantity' => $line['quantity'],
+                ], $validated['lines']),
+            );
+        } catch (InvalidPurchase $exception) {
+            throw PurchaseErrors::toValidation($exception);
+        } catch (InactiveLocation) {
+            throw ValidationException::withMessages([
+                'location_id' => __('purchasing::purchasing.errors.inactive_location'),
+            ]);
+        } catch (ProductNotInCatalog) {
+            throw ValidationException::withMessages([
+                'lines' => __('purchasing::purchasing.errors.unknown_product'),
+            ]);
+        } catch (InvalidStockMovement|StockQuantityOverflow) {
+            throw ValidationException::withMessages([
+                'lines' => __('purchasing::purchasing.errors.stock_rejected'),
+            ]);
+        }
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            $locale = app()->getLocale();
+            $current = $outcome->order ?? $order->load('lines');
+
+            return response()->json([
+                'receipt' => ReceiptPresenter::present($outcome->receipt, $locale),
+                'order' => $this->serializeMany([$current], $locale)[0],
+                'replayed' => $outcome->replayed,
+            ], $outcome->replayed ? 200 : 201);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('purchasing::purchasing.orders.order_received', ['number' => $order->number, 'id' => $outcome->receipt->id])]);
+
+        return redirect()->route('purchasing.orders.index');
     }
 
     /**
@@ -226,12 +286,15 @@ final readonly class OrderController
             'editable' => $order->status->isEditable(),
             'can_place' => $order->status->canTransitionTo(OrderStatus::Ordered),
             'can_cancel' => $order->status->canTransitionTo(OrderStatus::Cancelled),
+            'can_receive' => $order->status->canReceive(),
             'lines' => $order->lines->map(static fn (OrderLine $line): array => [
                 'id' => $line->id,
                 'product_id' => $line->product_id,
                 'product_sku' => $skus[$line->product_id] ?? null,
                 'description' => $line->description,
                 'quantity' => $line->quantity,
+                'received_quantity' => $line->received_quantity,
+                'remaining_quantity' => Quantity::format(max(0, Quantity::thousandths($line->quantity) - Quantity::thousandths($line->received_quantity))),
                 'unit_cost' => Money::ofMinor($line->unit_cost_net, $order->currency_code)->majorAmount(),
                 'unit_cost_net_formatted' => Money::ofMinor($line->unit_cost_net, $order->currency_code)->format($locale),
                 'vat_rate_bp' => $line->vat_rate_basis_points,

@@ -5,15 +5,9 @@ declare(strict_types=1);
 namespace FountainTrade\Purchasing\Purchasing;
 
 use FountainTrade\Inventory\Contracts\LocationDirectory;
-use FountainTrade\Inventory\Contracts\StockLedger;
-use FountainTrade\Inventory\Contracts\StockMovementInput;
-use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Purchasing\Contracts\InvalidPurchase;
-use FountainTrade\Purchasing\Contracts\PurchaseReceiptData;
 use FountainTrade\Purchasing\Contracts\SupplierDirectory;
-use FountainTrade\Purchasing\Events\PurchaseReceived;
-use FountainTrade\Purchasing\Models\Receipt;
-use FountainTrade\Purchasing\Models\ReceiptLine;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 final readonly class ReceivePurchase
@@ -22,7 +16,7 @@ final readonly class ReceivePurchase
         private PurchaseLinePreparer $preparer,
         private SupplierDirectory $suppliers,
         private LocationDirectory $locations,
-        private StockLedger $ledger,
+        private ReceiptStore $store,
     ) {}
 
     /**
@@ -34,7 +28,23 @@ final readonly class ReceivePurchase
         ?string $note,
         ?int $actorId,
         array $lines,
-    ): PurchaseReceiptData {
+        ?string $idempotencyKey = null,
+        ?string $deliveryNoteNumber = null,
+    ): ReceiptOutcome {
+        $fingerprint = $this->store->fingerprint([
+            'location_id' => $locationId,
+            'supplier_id' => $supplierId,
+            'note' => $note,
+            'delivery_note_number' => $deliveryNoteNumber,
+            'lines' => $lines,
+        ]);
+
+        $replayed = $this->store->replay($idempotencyKey, $fingerprint);
+
+        if ($replayed !== null) {
+            return $replayed;
+        }
+
         $currency = $this->preparer->currencyCode();
         $supplier = $supplierId === null ? null : $this->suppliers->find($supplierId);
 
@@ -56,70 +66,24 @@ final readonly class ReceivePurchase
         $totals = $this->preparer->totals($prepared, $currency);
         $connection = DB::connection();
 
-        $receipt = $connection->transaction(function () use (
-            $connection,
-            $locationId,
-            $supplier,
-            $prepared,
-            $totals,
-            $currency,
-            $note,
-            $actorId,
-        ): Receipt {
-            $receipt = Receipt::query()->create([
+        try {
+            $receipt = $connection->transaction(fn () => $this->store->persist($connection, [
                 'supplier_id' => $supplier?->id,
                 'supplier_name' => $supplier?->name,
+                'order_id' => null,
                 'location_id' => $locationId,
-                'currency_code' => $currency,
-                'net_total' => $totals['net']->minorAmount(),
-                'vat_total' => $totals['vat']->minorAmount(),
-                'gross_total' => $totals['gross']->minorAmount(),
+                'currency' => $currency,
+                'totals' => $totals,
                 'note' => $note,
+                'delivery_note_number' => $deliveryNoteNumber,
+                'idempotency_key' => $idempotencyKey,
+                'idempotency_hash' => $idempotencyKey === null ? null : $fingerprint,
                 'actor_id' => $actorId,
-                'received_at' => now(),
-            ]);
+            ], $prepared));
+        } catch (UniqueConstraintViolationException $exception) {
+            return $this->store->replay($idempotencyKey, $fingerprint) ?? throw $exception;
+        }
 
-            foreach ($prepared as $line) {
-                ReceiptLine::query()->create([
-                    'receipt_id' => $receipt->id,
-                    'product_id' => $line['product_id'],
-                    'description' => $line['description'],
-                    'quantity' => $line['quantity'],
-                    'unit_cost_net' => $line['unit_cost_net']->minorAmount(),
-                    'vat_rate_basis_points' => $line['vat_rate_bp'],
-                    'net_total' => $line['net']->minorAmount(),
-                    'vat_total' => $line['vat']->minorAmount(),
-                    'gross_total' => $line['gross']->minorAmount(),
-                ]);
-            }
-
-            foreach ($prepared as $line) {
-                $this->ledger->record(new StockMovementInput(
-                    locationId: $locationId,
-                    productId: $line['product_id'],
-                    quantity: $line['quantity'],
-                    reason: StockMovementReason::Receipt,
-                    note: 'Purchase receipt #'.$receipt->id,
-                    actorId: $actorId,
-                ));
-            }
-
-            $connection->afterCommit(static fn () => event(new PurchaseReceived(
-                tenantId: $receipt->tenant_id,
-                receiptId: $receipt->id,
-                supplierId: $receipt->supplier_id,
-                locationId: $receipt->location_id,
-                currencyCode: $receipt->currency_code,
-                netTotal: $receipt->net_total,
-                vatTotal: $receipt->vat_total,
-                grossTotal: $receipt->gross_total,
-                actorId: $receipt->actor_id,
-                occurredAt: $receipt->received_at->toImmutable(),
-            )));
-
-            return $receipt;
-        });
-
-        return $receipt->load('lines')->toData();
+        return new ReceiptOutcome($receipt->load('lines')->toData(), false);
     }
 }

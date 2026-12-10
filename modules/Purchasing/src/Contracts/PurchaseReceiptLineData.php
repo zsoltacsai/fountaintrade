@@ -16,5 +16,6 @@ final readonly class PurchaseReceiptLineData
         public int $netTotal,
         public int $vatTotal,
         public int $grossTotal,
+        public ?int $orderLineId = null,
     ) {}
 }

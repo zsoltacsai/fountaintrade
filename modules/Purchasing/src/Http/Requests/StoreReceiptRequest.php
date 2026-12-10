@@ -10,12 +10,15 @@ use Illuminate\Foundation\Http\FormRequest;
 final class StoreReceiptRequest extends FormRequest
 {
     use NormalizesPurchaseLines;
+    use NormalizesReceiptHeader;
 
     protected function prepareForValidation(): void
     {
         $this->merge([
             'lines' => $this->normalizedLines(),
             'note' => $this->normalizedNote(),
+            'idempotency_key' => $this->normalizedIdempotencyKey(),
+            'delivery_note_number' => $this->normalizedDeliveryNote(),
         ]);
     }
 
@@ -28,6 +31,7 @@ final class StoreReceiptRequest extends FormRequest
             'supplier_id' => ['nullable', 'integer', 'min:1'],
             'location_id' => ['required', 'integer', 'min:1'],
             'note' => ['nullable', 'string', 'max:500'],
+            ...$this->headerRules(false),
             ...$this->lineRules(),
         ];
     }

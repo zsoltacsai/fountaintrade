@@ -1,0 +1,2 @@
+### 2026-12-10, Claude, Purchasing: bevételezés rendeléshez kötve, idempotencia-kulcs, szállítólevélszám (PR2)
+- Rendeléshez kötött, részleges és teljes bevételezés a `purchasing.orders` flag mögött; részletek, döntések és a kipróbált/nem kipróbált lista: [`docs/handoff/entries/2026-12-10-purchasing-order-receiving.md`](../../../handoff/entries/2026-12-10-purchasing-order-receiving.md). A modul leírása: [`details.md`](../details.md) „Bevételezés rendeléshez kötve” szakasz. Nyitott tulajdonosi döntés: [`owner-decisions.md`](../../../operations/owner-decisions.md) D18.

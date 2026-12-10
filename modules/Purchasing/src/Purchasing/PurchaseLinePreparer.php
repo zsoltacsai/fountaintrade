@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Money\RoundingRule;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
+use FountainTrade\Core\Contracts\Vat\VatBreakdown;
 use FountainTrade\Core\Contracts\Vat\VatCalculator;
 use FountainTrade\Purchasing\Contracts\InvalidPurchase;
 
@@ -74,11 +75,7 @@ final readonly class PurchaseLinePreparer
 
             $unitNet = Money::ofMajor($unitCost, $currency, RoundingRule::HalfUp);
             $this->assertFits($unitNet);
-            $net = $unitNet->multipliedBy($quantity, RoundingRule::HalfUp);
-            $this->assertFits($net);
-            $breakdown = $this->vat->fromNet($net, $line['vat_rate_bp']);
-            $this->assertFits($breakdown->vat);
-            $this->assertFits($breakdown->gross);
+            $breakdown = $this->price($unitNet, $quantity, $line['vat_rate_bp']);
 
             $prepared[] = [
                 'product_id' => $product->id,
@@ -93,6 +90,17 @@ final readonly class PurchaseLinePreparer
         }
 
         return $prepared;
+    }
+
+    public function price(Money $unitNet, string $quantity, int $vatRateBp): VatBreakdown
+    {
+        $net = $unitNet->multipliedBy($quantity, RoundingRule::HalfUp);
+        $this->assertFits($net);
+        $breakdown = $this->vat->fromNet($net, $vatRateBp);
+        $this->assertFits($breakdown->vat);
+        $this->assertFits($breakdown->gross);
+
+        return $breakdown;
     }
 
     /**

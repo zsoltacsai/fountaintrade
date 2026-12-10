@@ -21,8 +21,9 @@ final class PurchaseErrors
         return match ($reason) {
             'unknown_supplier', 'inactive_supplier' => 'supplier_id',
             'unknown_location', 'inactive_location' => 'location_id',
-            'unknown_product', 'inactive_product', 'empty_lines', 'invalid_line', 'amount_too_large' => 'lines',
+            'unknown_product', 'inactive_product', 'empty_lines', 'invalid_line', 'amount_too_large', 'over_receipt', 'unknown_order_line' => 'lines',
             'order_not_editable', 'invalid_order_transition' => 'order',
+            'idempotency_conflict' => 'idempotency_key',
             default => 'purchase',
         };
     }
@@ -41,6 +42,9 @@ final class PurchaseErrors
             'amount_too_large' => __('purchasing::purchasing.errors.amount_too_large'),
             'order_not_editable' => __('purchasing::purchasing.errors.order_not_editable'),
             'invalid_order_transition' => __('purchasing::purchasing.errors.invalid_order_transition'),
+            'over_receipt' => __('purchasing::purchasing.errors.over_receipt'),
+            'unknown_order_line' => __('purchasing::purchasing.errors.unknown_order_line'),
+            'idempotency_conflict' => __('purchasing::purchasing.errors.idempotency_conflict'),
             default => __('purchasing::purchasing.errors.unknown_tenant'),
         };
     }

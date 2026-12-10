@@ -95,7 +95,13 @@ const editSupplierForm = useForm({
     active: true,
 });
 
+const newReceiptKey = (): string =>
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+
 const receiptForm = useForm({
+    idempotency_key: newReceiptKey(),
     supplier_id: null as number | null,
     location_id: props.locations[0]?.id ?? null,
     note: '',
@@ -189,6 +195,7 @@ const submitReceipt = (): void => {
         preserveScroll: true,
         onSuccess: () => {
             receiptForm.reset('supplier_id', 'note');
+            receiptForm.idempotency_key = newReceiptKey();
             receiptForm.lines = [
                 {
                     product_sku: '',

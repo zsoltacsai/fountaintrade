@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $id
  * @property int $tenant_id
  * @property int $receipt_id
+ * @property int|null $order_line_id
  * @property int $product_id
  * @property string $description
  * @property string $quantity
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 #[Fillable([
     'receipt_id',
+    'order_line_id',
     'product_id',
     'description',
     'quantity',
@@ -65,6 +67,7 @@ final class ReceiptLine extends Model
             netTotal: $this->net_total,
             vatTotal: $this->vat_total,
             grossTotal: $this->gross_total,
+            orderLineId: $this->order_line_id,
         );
     }
 }

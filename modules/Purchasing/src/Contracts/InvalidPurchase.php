@@ -72,4 +72,19 @@ final class InvalidPurchase extends RuntimeException
     {
         return new self('amount_too_large');
     }
+
+    public static function overReceipt(): self
+    {
+        return new self('over_receipt');
+    }
+
+    public static function unknownOrderLine(): self
+    {
+        return new self('unknown_order_line');
+    }
+
+    public static function idempotencyConflict(): self
+    {
+        return new self('idempotency_conflict');
+    }
 }
