@@ -11,6 +11,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderDerivedReconciliation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderPreflight;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRejected;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
@@ -23,7 +24,7 @@ use FountainTrade\InvoicingBillingo\Services\BillingoSellerProfileVerifier;
 use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
 use LogicException;
 
-final readonly class BillingoInvoiceProvider implements InvoiceProvider, InvoiceProviderPreflight
+final readonly class BillingoInvoiceProvider implements InvoiceProvider, InvoiceProviderDerivedReconciliation, InvoiceProviderPreflight
 {
     public function __construct(
         private BillingoClient $client,
@@ -164,7 +165,8 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
 
     public function supportsOperation(InvoiceOperation $operation): bool
     {
-        return $operation === InvoiceOperation::Issue && config('invoicing-billingo.issuance_enabled', false);
+        return in_array($operation, [InvoiceOperation::Issue, InvoiceOperation::Storno], true)
+            && config('invoicing-billingo.issuance_enabled', false) === true;
     }
 
     public function isLocallyReady(
@@ -173,6 +175,10 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
         ?InvoiceData $original,
         InvoiceProviderCredentials $credentials,
     ): bool {
+        if ($operation === InvoiceOperation::Storno) {
+            return $this->isStornoLocallyReady($invoice, $original, $credentials);
+        }
+
         if (
             $operation !== InvoiceOperation::Issue
             || $original !== null
@@ -242,14 +248,66 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
 
     public function requestStorno(InvoiceData $invoice, InvoiceData $original, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
-        $this->assertCredentials($credentials);
-        $this->assertOriginalProviderInvoice($invoice, $original);
+        try {
+            return $this->cancelDocument($invoice, $original, $credentials);
+        } catch (UnsupportedInvoiceData $exception) {
+            throw InvoiceProviderRejected::because('unsupported_invoice_data', null, $exception->missingFields);
+        } catch (BillingoApiException $exception) {
+            if ($this->isDefinitiveRejection($exception)) {
+                throw InvoiceProviderRejected::because('provider_http_error', $exception->httpStatus);
+            }
 
-        throw new UnsupportedInvoiceData(['partner_id', 'block_id', 'fulfillment_date', 'due_date', 'payment_method', 'language']);
+            throw $exception;
+        }
+    }
+
+    public function reconcileDerived(InvoiceData $invoice, InvoiceData $original, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
+    {
+        if ($invoice->type !== InvoiceType::Storno || ! $this->hasProviderDocumentId($invoice, $original)) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'derived_reconciliation_unsupported');
+        }
+
+        $apiKey = $this->apiKey($credentials);
+        $originalDocument = $this->document($apiKey, (string) $original->providerInvoiceId);
+
+        if ($originalDocument === null || ($originalDocument['id'] ?? null) !== (int) $original->providerInvoiceId || ! is_bool($originalDocument['cancelled'] ?? null)) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'invalid_provider_response');
+        }
+
+        if ($originalDocument['cancelled'] === false) {
+            throw InvoiceProviderRejected::because('original_not_cancelled');
+        }
+
+        $related = $originalDocument['related_documents'] ?? null;
+        $candidates = [];
+
+        foreach (is_array($related) ? array_slice($related, 0, 10) : [] as $reference) {
+            $relatedId = is_array($reference) ? ($reference['id'] ?? null) : null;
+
+            if (! is_int($relatedId) || $relatedId < 1 || $relatedId === (int) $original->providerInvoiceId) {
+                continue;
+            }
+
+            $candidate = $this->document($apiKey, (string) $relatedId);
+
+            if ($candidate !== null && ($candidate['type'] ?? null) === 'cancellation' && ($candidate['id'] ?? null) === $relatedId) {
+                $candidates[] = $candidate;
+            }
+        }
+
+        if (count($candidates) !== 1) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, $candidates === [] ? 'cancellation_document_not_found' : 'cancellation_document_ambiguous');
+        }
+
+        return $this->cancellationResult($candidates[0]);
     }
 
     public function reconcile(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
+        if ($invoice->type !== InvoiceType::Normal) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'derived_reconciliation_required');
+        }
+
         $apiKey = $this->apiKey($credentials);
         $vendorId = $this->mappings->vendorIdForInvoice($invoice);
         $document = $this->documentByVendorId($apiKey, $vendorId);
@@ -290,17 +348,11 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
         $number = $document['invoice_number'] ?? null;
         $type = $document['type'] ?? null;
         $cancelled = $document['cancelled'] ?? null;
-        $expectedType = match ($invoice->type) {
-            InvoiceType::Normal => 'invoice',
-            InvoiceType::Modification => 'modification',
-            InvoiceType::Storno => 'cancellation',
-        };
-
         if (! is_int($id) || $id < 1 || ! is_string($number) || trim($number) === '' || ! in_array($type, ['invoice', 'modification', 'cancellation'], true) || $cancelled !== false) {
             return new InvoiceProviderResult(InvoiceStatus::Uncertain, is_int($id) && $id > 0 ? (string) $id : null, null, 'document_not_issued');
         }
 
-        if ($type !== $expectedType) {
+        if ($type !== 'invoice') {
             return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'document_type_mismatch');
         }
 
@@ -369,6 +421,116 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
         return is_string($status) && preg_match('/^[A-Za-z0-9._-]{1,64}$/', $status) === 1
             ? ['status' => $status]
             : null;
+    }
+
+    private function cancelDocument(InvoiceData $invoice, InvoiceData $original, InvoiceProviderCredentials $credentials): InvoiceProviderResult
+    {
+        if (config('invoicing-billingo.issuance_enabled', false) !== true) {
+            throw new UnsupportedInvoiceData(['issuance_disabled']);
+        }
+
+        if (
+            $invoice->status !== InvoiceStatus::Uncertain
+            || $invoice->type !== InvoiceType::Storno
+            || ! $this->hasProviderDocumentId($invoice, $original)
+            || $original->invoiceNumber === null
+        ) {
+            throw new UnsupportedInvoiceData(['original_provider_document_id']);
+        }
+
+        $apiKey = $this->apiKey($credentials);
+        $providerId = (string) $original->providerInvoiceId;
+        $current = $this->document($apiKey, $providerId);
+
+        if (
+            $current === null
+            || ($current['id'] ?? null) !== (int) $providerId
+            || ! in_array($current['type'] ?? null, ['invoice', 'modification'], true)
+            || ! is_string($current['invoice_number'] ?? null)
+            || trim($current['invoice_number']) !== trim($original->invoiceNumber)
+            || ! is_bool($current['cancelled'] ?? null)
+        ) {
+            throw InvoiceProviderRejected::because('original_document_mismatch');
+        }
+
+        if ($current['cancelled'] === true) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'original_already_cancelled');
+        }
+
+        $response = $this->client->post($apiKey, 'documents/'.rawurlencode($providerId).'/cancel', [
+            'cancellation_reason' => 'Cancellation requested by the seller',
+        ]);
+        $document = $response->json();
+
+        if (! is_array($document)) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'invalid_provider_response');
+        }
+
+        return $this->cancellationResult($document);
+    }
+
+    /** @param array<array-key, mixed> $document */
+    private function cancellationResult(array $document): InvoiceProviderResult
+    {
+        $id = $document['id'] ?? null;
+        $number = $document['invoice_number'] ?? null;
+        $invoiceDate = $this->parseInvoiceDate($document['invoice_date'] ?? null);
+
+        if (
+            ! is_int($id)
+            || $id < 1
+            || ! is_string($number)
+            || trim($number) === ''
+            || ($document['type'] ?? null) !== 'cancellation'
+            || $invoiceDate === null
+        ) {
+            return new InvoiceProviderResult(
+                InvoiceStatus::Uncertain,
+                is_int($id) && $id > 0 ? (string) $id : null,
+                null,
+                'provider_document_mismatch',
+            );
+        }
+
+        return new InvoiceProviderResult(InvoiceStatus::Issued, (string) $id, trim($number), invoiceDate: $invoiceDate);
+    }
+
+    /** @return array<array-key, mixed>|null */
+    private function document(string $apiKey, string $providerId): ?array
+    {
+        $document = $this->client->get($apiKey, 'documents/'.rawurlencode($providerId))->json();
+
+        return is_array($document) ? $document : null;
+    }
+
+    private function hasProviderDocumentId(InvoiceData $invoice, InvoiceData $original): bool
+    {
+        return $invoice->providerCode === $this->code()
+            && $original->providerCode === $this->code()
+            && $invoice->originalInvoiceId === $original->id
+            && $original->providerInvoiceId !== null
+            && preg_match('/^[1-9][0-9]*$/', $original->providerInvoiceId) === 1;
+    }
+
+    private function isStornoLocallyReady(InvoiceData $invoice, ?InvoiceData $original, InvoiceProviderCredentials $credentials): bool
+    {
+        if (
+            $original === null
+            || $invoice->type !== InvoiceType::Storno
+            || $invoice->status !== InvoiceStatus::Draft
+            || $credentials->providerCode !== $this->code()
+            || $original->status !== InvoiceStatus::Issued
+            || $original->invoiceNumber === null
+            || ! $this->hasProviderDocumentId($invoice, $original)
+        ) {
+            return false;
+        }
+
+        try {
+            return $this->apiKey($credentials) !== '';
+        } catch (BillingoApiException) {
+            return false;
+        }
     }
 
     private function isDefinitiveRejection(BillingoApiException $exception): bool

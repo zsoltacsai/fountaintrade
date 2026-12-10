@@ -6,8 +6,12 @@ namespace FountainTrade\Invoicing\Invoices;
 
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
+use FountainTrade\Invoicing\Contracts\InvoiceProvider;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderDerivedReconciliation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRejected;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
@@ -47,7 +51,7 @@ final readonly class ReconcileInvoiceProviderOperation
         }
 
         try {
-            $result = $provider->reconcile($current->load('lines')->toData(), $credentials, $current->operation_key);
+            $result = $this->providerResult($provider, $current, $credentials);
         } catch (InvoiceProviderRejected $rejection) {
             if (! $this->graceElapsed($current)) {
                 $this->failures->recordRejectionWithinGrace($current, $this->operationOf($current), $rejection);
@@ -83,5 +87,18 @@ final readonly class ReconcileInvoiceProviderOperation
             InvoiceType::Storno => InvoiceOperation::Storno,
             default => InvoiceOperation::Issue,
         };
+    }
+
+    private function providerResult(InvoiceProvider $provider, Invoice $current, InvoiceProviderCredentials $credentials): InvoiceProviderResult
+    {
+        $invoice = $current->load('lines')->toData();
+
+        if ($current->original_invoice_id !== null && $provider instanceof InvoiceProviderDerivedReconciliation) {
+            $original = Invoice::query()->with('lines')->findOrFail($current->original_invoice_id);
+
+            return $provider->reconcileDerived($invoice, $original->toData(), $credentials, (string) $current->operation_key);
+        }
+
+        return $provider->reconcile($invoice, $credentials, (string) $current->operation_key);
     }
 }
