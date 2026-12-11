@@ -8,7 +8,10 @@ use RuntimeException;
 
 final class InvalidPurchase extends RuntimeException
 {
-    private function __construct(public readonly string $reason)
+    /**
+     * @param  array<string, int|string|null>  $context
+     */
+    private function __construct(public readonly string $reason, public readonly array $context = [])
     {
         parent::__construct($reason);
     }
@@ -86,5 +89,19 @@ final class InvalidPurchase extends RuntimeException
     public static function idempotencyConflict(): self
     {
         return new self('idempotency_conflict');
+    }
+
+    public static function closeReasonRequired(): self
+    {
+        return new self('close_reason_required');
+    }
+
+    public static function deliveryNoteConflict(int $receiptId, ?string $supplierName, string $receivedOn): self
+    {
+        return new self('delivery_note_conflict', [
+            'receipt_id' => $receiptId,
+            'supplier_name' => $supplierName,
+            'received_on' => $receivedOn,
+        ]);
     }
 }

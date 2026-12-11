@@ -28,6 +28,13 @@ trait InteractsWithPurchasingTenants
             'updated_at' => now(),
         ]);
 
+        $user = $this->addMember($tenantId, $role);
+
+        return [$tenantId, $user];
+    }
+
+    protected function addMember(int $tenantId, SystemRole $role): User
+    {
         $user = $role === SystemRole::Owner
             ? User::factory()->withTwoFactor()->create()
             : User::factory()->create();
@@ -54,7 +61,7 @@ trait InteractsWithPurchasingTenants
             'tenant_id' => $tenantId,
         ]);
 
-        return [$tenantId, $user];
+        return $user;
     }
 
     protected function actAsTenant(int $tenantId): void

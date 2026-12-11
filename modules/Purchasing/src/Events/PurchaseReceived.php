@@ -20,10 +20,11 @@ final readonly class PurchaseReceived
         public ?int $actorId,
         public CarbonImmutable $occurredAt,
         public ?int $orderId = null,
+        public ?string $deliveryNoteOverrideReason = null,
     ) {}
 
     /**
-     * @return array{tenant_id: int, receipt_id: int, supplier_id: int|null, location_id: int, currency: string, net_total: int, vat_total: int, gross_total: int, actor_id: int|null, occurred_at: string, order_id?: int}
+     * @return array{tenant_id: int, receipt_id: int, supplier_id: int|null, location_id: int, currency: string, net_total: int, vat_total: int, gross_total: int, actor_id: int|null, occurred_at: string, order_id?: int, delivery_note_override_reason?: string}
      */
     public function toAuditContext(): array
     {
@@ -42,6 +43,10 @@ final readonly class PurchaseReceived
 
         if ($this->orderId !== null) {
             $context['order_id'] = $this->orderId;
+        }
+
+        if ($this->deliveryNoteOverrideReason !== null) {
+            $context['delivery_note_override_reason'] = $this->deliveryNoteOverrideReason;
         }
 
         return $context;

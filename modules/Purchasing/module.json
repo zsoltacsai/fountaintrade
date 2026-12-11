@@ -16,12 +16,16 @@
         "purchasing.manage": {
             "description": "Create, edit and delete suppliers and receive goods.",
             "roles": ["manager"]
+        },
+        "purchasing.orders.close": {
+            "description": "Close a partially received purchase order with a shortfall.",
+            "roles": ["manager"]
         }
     },
     "plans": [],
     "features": {
         "purchasing.orders": {
-            "description": "Purchase orders with the draft, ordered, partially received, received and cancelled lifecycle.",
+            "description": "Purchase orders with the draft, ordered, partially received, received, cancelled and closed-with-shortfall lifecycle.",
             "since": "2.0.0"
         }
     },

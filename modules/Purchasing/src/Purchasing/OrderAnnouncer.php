@@ -10,7 +10,7 @@ use Illuminate\Database\Connection;
 
 final readonly class OrderAnnouncer
 {
-    public function announce(Connection $connection, Order $order, string $action, ?OrderStatus $previous, ?int $actorId): void
+    public function announce(Connection $connection, Order $order, string $action, ?OrderStatus $previous, ?int $actorId, ?string $reason = null): void
     {
         $event = new PurchaseOrderChanged(
             action: $action,
@@ -27,6 +27,7 @@ final readonly class OrderAnnouncer
             grossTotal: $order->gross_total,
             actorId: $actorId,
             occurredAt: now()->toImmutable(),
+            reason: $reason,
         );
 
         $connection->afterCommit(static fn () => event($event));

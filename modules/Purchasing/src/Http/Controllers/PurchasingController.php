@@ -144,7 +144,7 @@ final readonly class PurchasingController
     {
         Gate::authorize('purchasing.manage');
 
-        /** @var array{supplier_id?: int|null, location_id: int, note?: string|null, idempotency_key?: string|null, delivery_note_number?: string|null, lines: list<array{product_sku: string, quantity: string, unit_cost: string, vat_rate_bp: int}>} $validated */
+        /** @var array{supplier_id?: int|null, location_id: int, note?: string|null, idempotency_key?: string|null, delivery_note_number?: string|null, delivery_note_override_reason?: string|null, lines: list<array{product_sku: string, quantity: string, unit_cost: string, vat_rate_bp: int}>} $validated */
         $validated = $request->validated();
 
         try {
@@ -156,6 +156,7 @@ final readonly class PurchasingController
                 lines: $validated['lines'],
                 idempotencyKey: $validated['idempotency_key'] ?? null,
                 deliveryNoteNumber: $validated['delivery_note_number'] ?? null,
+                deliveryNoteOverrideReason: $validated['delivery_note_override_reason'] ?? null,
             );
         } catch (InvalidPurchase $exception) {
             throw PurchaseErrors::toValidation($exception);

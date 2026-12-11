@@ -158,6 +158,41 @@ final readonly class PurchaseOrders
         return $cancelled->load('lines');
     }
 
+    public function closeShort(Order $order, string $reason, ?int $actorId): Order
+    {
+        $reason = trim($reason);
+
+        if ($reason === '') {
+            throw InvalidPurchase::closeReasonRequired();
+        }
+
+        $connection = DB::connection();
+
+        $closed = $connection->transaction(function () use ($connection, $order, $reason, $actorId): Order {
+            $locked = $this->lock($order);
+
+            if ($locked->status === OrderStatus::ClosedShort) {
+                return $locked;
+            }
+
+            $this->assertTransition($locked->status, OrderStatus::ClosedShort);
+            $previous = $locked->status;
+
+            $locked->update([
+                'status' => OrderStatus::ClosedShort,
+                'closed_at' => now(),
+                'closed_by' => $actorId,
+                'close_reason' => $reason,
+            ]);
+
+            $this->announcer->announce($connection, $locked, PurchaseOrderChanged::CLOSED_SHORT, $previous, $actorId, $reason);
+
+            return $locked;
+        });
+
+        return $closed->load('lines');
+    }
+
     private function lock(Order $order): Order
     {
         return Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();

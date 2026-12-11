@@ -84,6 +84,9 @@ return [
         'purchasing' => [
             'view' => 'View suppliers and goods receipts',
             'manage' => 'Manage suppliers and record goods receipts',
+            'orders' => [
+                'close' => 'Close a partially received purchase order with a shortfall',
+            ],
         ],
         'reports' => [
             'view' => 'View reports',

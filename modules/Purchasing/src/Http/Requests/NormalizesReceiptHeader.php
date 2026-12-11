@@ -19,7 +19,20 @@ trait NormalizesReceiptHeader
     {
         $number = $this->input('delivery_note_number');
 
-        return is_string($number) && trim($number) !== '' ? trim($number) : null;
+        if (! is_string($number)) {
+            return null;
+        }
+
+        $normalized = trim((string) preg_replace('/\s+/u', ' ', $number));
+
+        return $normalized !== '' ? $normalized : null;
+    }
+
+    protected function normalizedDeliveryNoteOverride(): ?string
+    {
+        $reason = $this->input('delivery_note_override_reason');
+
+        return is_string($reason) && trim($reason) !== '' ? trim($reason) : null;
     }
 
     /**
@@ -30,6 +43,7 @@ trait NormalizesReceiptHeader
         return [
             'idempotency_key' => [$idempotencyRequired ? 'required' : 'nullable', 'string', 'regex:/^[A-Za-z0-9_.:-]{8,64}$/'],
             'delivery_note_number' => ['nullable', 'string', 'max:64'],
+            'delivery_note_override_reason' => ['nullable', 'string', 'min:3', 'max:500'],
         ];
     }
 }

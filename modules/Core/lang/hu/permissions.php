@@ -84,6 +84,9 @@ return [
         'purchasing' => [
             'view' => 'Beszállítók és áruátvételek megtekintése',
             'manage' => 'Beszállítók kezelése és áruátvétel rögzítése',
+            'orders' => [
+                'close' => 'Részben beérkezett beszerzési rendelés lezárása hiánnyal',
+            ],
         ],
         'reports' => [
             'view' => 'Riportok megtekintése',

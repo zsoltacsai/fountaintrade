@@ -29,6 +29,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $actor_id
  * @property CarbonImmutable|null $placed_at
  * @property CarbonImmutable|null $cancelled_at
+ * @property CarbonImmutable|null $closed_at
+ * @property int|null $closed_by
+ * @property string|null $close_reason
  * @property CarbonImmutable $created_at
  * @property-read Collection<int, OrderLine> $lines
  */
@@ -47,6 +50,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'actor_id',
     'placed_at',
     'cancelled_at',
+    'closed_at',
+    'closed_by',
+    'close_reason',
 ])]
 final class Order extends Model
 {
@@ -68,6 +74,7 @@ final class Order extends Model
             'expected_on' => 'immutable_date',
             'placed_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
+            'closed_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
         ];
     }

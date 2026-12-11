@@ -20,6 +20,8 @@ final readonly class PurchaseOrderChanged
 
     public const string RECEIVED = 'received';
 
+    public const string CLOSED_SHORT = 'closed_short';
+
     public function __construct(
         public string $action,
         public int $tenantId,
@@ -35,14 +37,15 @@ final readonly class PurchaseOrderChanged
         public int $grossTotal,
         public ?int $actorId,
         public CarbonImmutable $occurredAt,
+        public ?string $reason = null,
     ) {}
 
     /**
-     * @return array{tenant_id: int, order_id: int, number: int, status: string, previous_status: string|null, supplier_id: int|null, location_id: int, currency: string, net_total: int, vat_total: int, gross_total: int, actor_id: int|null, occurred_at: string}
+     * @return array{tenant_id: int, order_id: int, number: int, status: string, previous_status: string|null, supplier_id: int|null, location_id: int, currency: string, net_total: int, vat_total: int, gross_total: int, actor_id: int|null, occurred_at: string, reason?: string}
      */
     public function toAuditContext(): array
     {
-        return [
+        $context = [
             'tenant_id' => $this->tenantId,
             'order_id' => $this->orderId,
             'number' => $this->number,
@@ -57,5 +60,11 @@ final readonly class PurchaseOrderChanged
             'actor_id' => $this->actorId,
             'occurred_at' => $this->occurredAt->toIso8601String(),
         ];
+
+        if ($this->reason !== null) {
+            $context['reason'] = $this->reason;
+        }
+
+        return $context;
     }
 }

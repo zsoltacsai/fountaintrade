@@ -17,6 +17,7 @@ final readonly class ReceivePurchase
         private SupplierDirectory $suppliers,
         private LocationDirectory $locations,
         private ReceiptStore $store,
+        private DeliveryNoteGuard $deliveryNotes,
     ) {}
 
     /**
@@ -30,12 +31,14 @@ final readonly class ReceivePurchase
         array $lines,
         ?string $idempotencyKey = null,
         ?string $deliveryNoteNumber = null,
+        ?string $deliveryNoteOverrideReason = null,
     ): ReceiptOutcome {
         $fingerprint = $this->store->fingerprint([
             'location_id' => $locationId,
             'supplier_id' => $supplierId,
             'note' => $note,
             'delivery_note_number' => $deliveryNoteNumber,
+            'delivery_note_override_reason' => $deliveryNoteOverrideReason,
             'lines' => $this->canonicalLines($lines),
         ]);
 
@@ -67,24 +70,36 @@ final readonly class ReceivePurchase
         $connection = DB::connection();
 
         try {
-            $receipt = $connection->transaction(fn () => $this->store->persist($connection, [
-                'supplier_id' => $supplier?->id,
-                'supplier_name' => $supplier?->name,
-                'order_id' => null,
-                'location_id' => $locationId,
-                'currency' => $currency,
-                'totals' => $totals,
-                'note' => $note,
-                'delivery_note_number' => $deliveryNoteNumber,
-                'idempotency_key' => $idempotencyKey,
-                'idempotency_hash' => $idempotencyKey === null ? null : $fingerprint,
-                'actor_id' => $actorId,
-            ], $prepared));
+            return $connection->transaction(function () use ($connection, $supplier, $locationId, $currency, $totals, $note, $deliveryNoteNumber, $deliveryNoteOverrideReason, $idempotencyKey, $fingerprint, $actorId, $prepared): ReceiptOutcome {
+                $this->deliveryNotes->lock($supplier?->id, $deliveryNoteNumber);
+                $replayed = $this->store->replay($idempotencyKey, $fingerprint);
+
+                if ($replayed !== null) {
+                    return $replayed;
+                }
+
+                $override = $this->deliveryNotes->overrideReason($supplier?->id, $deliveryNoteNumber, $deliveryNoteOverrideReason);
+
+                $receipt = $this->store->persist($connection, [
+                    'supplier_id' => $supplier?->id,
+                    'supplier_name' => $supplier?->name,
+                    'order_id' => null,
+                    'location_id' => $locationId,
+                    'currency' => $currency,
+                    'totals' => $totals,
+                    'note' => $note,
+                    'delivery_note_number' => $deliveryNoteNumber,
+                    'delivery_note_override_reason' => $override,
+                    'idempotency_key' => $idempotencyKey,
+                    'idempotency_hash' => $idempotencyKey === null ? null : $fingerprint,
+                    'actor_id' => $actorId,
+                ], $prepared);
+
+                return new ReceiptOutcome($receipt->load('lines')->toData(), false);
+            });
         } catch (UniqueConstraintViolationException $exception) {
             return $this->store->replay($idempotencyKey, $fingerprint) ?? throw $exception;
         }
-
-        return new ReceiptOutcome($receipt->load('lines')->toData(), false);
     }
 
     /**

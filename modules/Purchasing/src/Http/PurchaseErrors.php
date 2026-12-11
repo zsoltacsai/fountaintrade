@@ -12,7 +12,7 @@ final class PurchaseErrors
     public static function toValidation(InvalidPurchase $exception): ValidationException
     {
         return ValidationException::withMessages([
-            self::field($exception->reason) => self::message($exception->reason),
+            self::field($exception->reason) => self::message($exception),
         ]);
     }
 
@@ -24,13 +24,15 @@ final class PurchaseErrors
             'unknown_product', 'inactive_product', 'empty_lines', 'invalid_line', 'amount_too_large', 'over_receipt', 'unknown_order_line' => 'lines',
             'order_not_editable', 'invalid_order_transition' => 'order',
             'idempotency_conflict' => 'idempotency_key',
+            'close_reason_required' => 'reason',
+            'delivery_note_conflict' => 'delivery_note_conflict',
             default => 'purchase',
         };
     }
 
-    private static function message(string $reason): string
+    private static function message(InvalidPurchase $exception): string
     {
-        return match ($reason) {
+        return match ($exception->reason) {
             'unknown_supplier' => __('purchasing::purchasing.errors.unknown_supplier'),
             'inactive_supplier' => __('purchasing::purchasing.errors.inactive_supplier'),
             'unknown_location' => __('purchasing::purchasing.errors.unknown_location'),
@@ -45,6 +47,12 @@ final class PurchaseErrors
             'over_receipt' => __('purchasing::purchasing.errors.over_receipt'),
             'unknown_order_line' => __('purchasing::purchasing.errors.unknown_order_line'),
             'idempotency_conflict' => __('purchasing::purchasing.errors.idempotency_conflict'),
+            'close_reason_required' => __('purchasing::purchasing.errors.close_reason_required'),
+            'delivery_note_conflict' => __('purchasing::purchasing.errors.delivery_note_conflict', [
+                'id' => $exception->context['receipt_id'] ?? '',
+                'supplier' => $exception->context['supplier_name'] ?? '-',
+                'date' => $exception->context['received_on'] ?? '',
+            ]),
             default => __('purchasing::purchasing.errors.unknown_tenant'),
         };
     }

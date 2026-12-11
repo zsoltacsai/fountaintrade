@@ -24,6 +24,7 @@ final class ReceiveOrderRequest extends FormRequest
             'note' => $this->normalizedNote(),
             'idempotency_key' => $this->normalizedIdempotencyKey(),
             'delivery_note_number' => $this->normalizedDeliveryNote(),
+            'delivery_note_override_reason' => $this->normalizedDeliveryNoteOverride(),
         ]);
     }
 
