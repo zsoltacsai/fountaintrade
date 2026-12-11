@@ -37,6 +37,7 @@ final readonly class BillingSection implements PreflightSection
             ...$this->stripeKey($provider, $mode),
             ...$this->stripeProduct($provider),
             $this->identityKey(),
+            ...$this->liveInvoicing($mode),
             CheckResult::when(
                 ! $this->active('billing.checkout'),
                 'billing-checkout-flag',
@@ -125,6 +126,34 @@ final readonly class BillingSection implements PreflightSection
             'STRIPE_PRODUCT_ID is set.',
             'STRIPE_PRODUCT_ID is missing or not a Stripe product id (prod_...): plan changes cannot be made.',
         )];
+    }
+
+    /**
+     * @return list<CheckResult>
+     */
+    private function liveInvoicing(mixed $mode): array
+    {
+        if ($mode !== 'live') {
+            return [];
+        }
+
+        $vatStatus = $this->config->get('billing.platform_vat_status');
+
+        return [
+            CheckResult::when(
+                $this->active('billing.platform-invoicing'),
+                'billing-live-invoicing',
+                'The billing.platform-invoicing flag is on, so live charges are recorded in the invoice ledger.',
+                'BILLING_MODE is live but the billing.platform-invoicing flag is off: live charges would have no invoice record and no tax treatment.',
+                CheckStatus::Warn,
+            ),
+            CheckResult::when(
+                in_array($vatStatus, ['aam', 'vat_registered'], true),
+                'billing-platform-vat-status',
+                'BILLING_PLATFORM_VAT_STATUS is aam or vat_registered; the accountant must confirm it before live charging.',
+                'BILLING_PLATFORM_VAT_STATUS is not aam or vat_registered: the tax treatment of live invoices is undefined.',
+            ),
+        ];
     }
 
     private function identityKey(): CheckResult

@@ -39,3 +39,14 @@ A csomagváltás kulcsa kísérletenként egyedi, hogy az elutasított kártya h
 - `DELETE /v1/subscriptions/{id}` válasza (és a 404 kezelése).
 - Lecserélt Checkout lejáratása (`POST /v1/checkout/sessions/{id}/expire`), és a már kifizetett munkamenet viselkedése.
 - SCA-s kártya csomagváltáskor (4. pont) és a bukott kísérlet nyitott számlája (5. pont).
+
+## 7. Éles kapcsolás (B10): kapuk és sorrend
+
+Ez a lista a B10 feltételeit gyűjti; **egyik pontot sem hajtottuk végre**, a staging VPS, a mentés és a valódi Stripe-fiók a tulajdonos és az üzemeltetés dolga.
+
+1. **Kapuk (mind kell):** `BILLING_MODE=live`, `BILLING_PAYMENT_PROVIDER=stripe`, élő (`sk_live_…` / `rk_live_…`) kulcs; az `ft:preflight` csak akkor engedi át, ha a kulcs módja egyezik a `BILLING_MODE`-dal és a `STRIPE_PRODUCT_ID` (`prod_…`), a `BILLING_WEBHOOK_SECRETS` be van állítva.
+2. **Számlázás előfeltétel:** a `billing.platform-invoicing` flag bekapcsolva (az `ft:preflight` `billing-live-invoicing` figyelmeztet, ha éles módban kikapcsolt), és a `BILLING_PLATFORM_VAT_STATUS` (`aam` vagy `vat_registered`) a könyvelővel egyeztetve (`billing-platform-vat-status`). A `review` állapotú számlák (külföldi uniós ügyfél, ismeretlen ország, összeg- vagy csomageltérés, 0 fizetett összeg) kézi ellenőrzést kérnek: az `ft:billing:invoices:export` kimenetében a `review_reason` oszlopban látszanak, az issuer nem hívódik rájuk.
+3. **Mentés és visszaállítás:** éles kapcsolás előtt mentés, visszaállítási próba (`docs/backup.md`); a kék-zöld telepítés automatikus visszalépéssel (`docs/deploy.md`).
+4. **Könyvelői jóváhagyás (D4, D5, D6):** ÁFA-státusz és -kulcs, kerekítés, deviza, uniós B2B (a `docs/modules/Billing/details.md` B9 szakasza javaslatokkal).
+5. **Sorrend:** (a) a 6. pont Stripe test módú ellenőrzőlistája lefut és a napló rögzíti; (b) staging VPS, korlátozott (restricted) éles kulccsal; (c) a `billing.platform-invoicing` flag; (d) a `billing.checkout` flag csak a pilot bérlőre (a Barát kódos bérlők fizetés nélkül maradnak); (e) az első valódi fizetés után ellenőrizni: webhook `processed`, `billing_invoices` sor (`recorded` vagy `review`), a havi export.
+6. **Visszalépés:** a `billing.checkout` flag kikapcsolása új fizetést nem enged; a már élő szolgáltatói előfizetések leállítása a szolgáltatón és a 2. pont szerinti kezelés emberi döntés.
