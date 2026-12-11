@@ -7,7 +7,6 @@ namespace FountainTrade\Purchasing\Purchasing;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Purchasing\Contracts\InvalidPurchase;
 use FountainTrade\Purchasing\Contracts\SupplierDirectory;
-use FountainTrade\Purchasing\Models\Receipt;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -71,10 +70,17 @@ final readonly class ReceivePurchase
         $connection = DB::connection();
 
         try {
-            $receipt = $connection->transaction(function () use ($connection, $supplier, $locationId, $currency, $totals, $note, $deliveryNoteNumber, $deliveryNoteOverrideReason, $idempotencyKey, $fingerprint, $actorId, $prepared): Receipt {
+            return $connection->transaction(function () use ($connection, $supplier, $locationId, $currency, $totals, $note, $deliveryNoteNumber, $deliveryNoteOverrideReason, $idempotencyKey, $fingerprint, $actorId, $prepared): ReceiptOutcome {
+                $this->deliveryNotes->lock($supplier?->id, $deliveryNoteNumber);
+                $replayed = $this->store->replay($idempotencyKey, $fingerprint);
+
+                if ($replayed !== null) {
+                    return $replayed;
+                }
+
                 $override = $this->deliveryNotes->overrideReason($supplier?->id, $deliveryNoteNumber, $deliveryNoteOverrideReason);
 
-                return $this->store->persist($connection, [
+                $receipt = $this->store->persist($connection, [
                     'supplier_id' => $supplier?->id,
                     'supplier_name' => $supplier?->name,
                     'order_id' => null,
@@ -88,12 +94,12 @@ final readonly class ReceivePurchase
                     'idempotency_hash' => $idempotencyKey === null ? null : $fingerprint,
                     'actor_id' => $actorId,
                 ], $prepared);
+
+                return new ReceiptOutcome($receipt->load('lines')->toData(), false);
             });
         } catch (UniqueConstraintViolationException $exception) {
             return $this->store->replay($idempotencyKey, $fingerprint) ?? throw $exception;
         }
-
-        return new ReceiptOutcome($receipt->load('lines')->toData(), false);
     }
 
     /**

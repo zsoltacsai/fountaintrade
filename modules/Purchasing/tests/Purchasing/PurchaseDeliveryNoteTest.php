@@ -7,8 +7,11 @@ namespace FountainTrade\Purchasing\Tests\Purchasing;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Purchasing\Contracts\SupplierData;
+use FountainTrade\Purchasing\Contracts\SupplierDirectory;
 use FountainTrade\Purchasing\Models\OrderLine;
 use FountainTrade\Purchasing\Privacy\ExpiredReceiptAnonymizer;
+use FountainTrade\Purchasing\Purchasing\ReceivePurchase;
 use FountainTrade\Purchasing\Tests\Concerns\InteractsWithPurchasingTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -194,6 +197,62 @@ final class PurchaseDeliveryNoteTest extends TestCase
             ->postJson(route('purchasing.receipts.store'), [...$payload, 'delivery_note_override_reason' => 'Second delivery'])
             ->assertCreated();
         $this->assertSame(2, DB::table('purchasing_receipts')->count());
+    }
+
+    public function test_leading_zeros_are_part_of_the_number(): void
+    {
+        [, $manager, $location, $supplierId] = $this->workspace();
+
+        foreach (['0042', '42'] as $number) {
+            $this->actingAs($manager)
+                ->postJson(route('purchasing.receipts.store'), $this->receiptPayload(['supplier_id' => $supplierId, 'location_id' => $location, 'delivery_note_number' => $number]))
+                ->assertCreated();
+        }
+
+        $this->assertSame(['0042', '42'], DB::table('purchasing_receipts')->orderBy('id')->pluck('delivery_note_number')->all());
+    }
+
+    public function test_a_direct_receipt_replayed_after_a_concurrent_commit_is_a_replay_not_a_conflict(): void
+    {
+        [$tenantId, , $location, $supplierId] = $this->workspace();
+        $service = $this->app->make(ReceivePurchase::class);
+        $lines = [['product_sku' => 'COF-500', 'quantity' => '2', 'unit_cost' => '1000', 'vat_rate_bp' => 2700]];
+        $firstOutcome = null;
+        $inner = $this->app->make(SupplierDirectory::class);
+
+        $this->app->instance(SupplierDirectory::class, new class($inner, static function () use (&$firstOutcome, $service, $location, $supplierId, $lines): void {
+            $firstOutcome = $service->complete($location, $supplierId, null, null, $lines, 'racing-key-0001', 'DN-RACE');
+        }) implements SupplierDirectory
+        {
+
+            private bool $raced = false;
+
+            public function __construct(private SupplierDirectory $inner, private \Closure $race) {}
+
+            public function all(): array
+            {
+                return $this->inner->all();
+            }
+
+            public function find(int|string $id): ?SupplierData
+            {
+                if (! $this->raced) {
+                    $this->raced = true;
+                    ($this->race)();
+                }
+
+                return $this->inner->find($id);
+            }
+        });
+
+        $second = $this->app->make(ReceivePurchase::class)->complete($location, $supplierId, null, null, $lines, 'racing-key-0001', 'DN-RACE');
+
+        $this->assertNotNull($firstOutcome);
+        $this->assertFalse($firstOutcome->replayed);
+        $this->assertTrue($second->replayed);
+        $this->assertSame($firstOutcome->receipt->id, $second->receipt->id);
+        $this->assertSame(1, DB::table('purchasing_receipts')->where('tenant_id', $tenantId)->count());
+        $this->assertDatabaseHas('inventory_stock_levels', ['tenant_id' => $tenantId, 'location_id' => $location, 'quantity' => '2.000']);
     }
 
     public function test_a_receipt_without_a_supplier_is_not_checked(): void

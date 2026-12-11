@@ -105,6 +105,7 @@ final readonly class ReceiveOrder
                     $received[$line->id] = Quantity::thousandths($line->received_quantity) + $incoming;
                 }
 
+                $this->deliveryNotes->lock($locked->supplier_id, $deliveryNoteNumber);
                 $override = $this->deliveryNotes->overrideReason($locked->supplier_id, $deliveryNoteNumber, $deliveryNoteOverrideReason);
                 $totals = $this->preparer->totals($prepared, $locked->currency_code);
                 $receipt = $this->store->persist($connection, [

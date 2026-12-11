@@ -10,13 +10,20 @@ use FountainTrade\Purchasing\Models\Supplier;
 
 final readonly class DeliveryNoteGuard
 {
+    public function lock(?int $supplierId, ?string $deliveryNoteNumber): void
+    {
+        if ($supplierId === null || $deliveryNoteNumber === null) {
+            return;
+        }
+
+        Supplier::query()->whereKey($supplierId)->lockForUpdate()->first(['id']);
+    }
+
     public function overrideReason(?int $supplierId, ?string $deliveryNoteNumber, ?string $requestedOverride): ?string
     {
         if ($supplierId === null || $deliveryNoteNumber === null) {
             return null;
         }
-
-        Supplier::query()->whereKey($supplierId)->lockForUpdate()->first(['id']);
 
         $existing = Receipt::query()
             ->where('supplier_id', $supplierId)
