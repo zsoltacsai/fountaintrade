@@ -157,7 +157,7 @@ return [
             'basis' => 'legal_obligation',
             'action' => 'delete',
             'accounting' => true,
-            'note' => 'Never deleted before the statutory accounting period ends.',
+            'note' => 'Never deleted before the statutory accounting period ends; the invoices of the platform operator tenant (invoicing.retention.platform_tenant_id) keep the buyer snapshot and the stored PDF for invoicing.retention.platform_years (13) from the invoice date.',
         ],
         [
             'id' => 'invoicing.api_calls',

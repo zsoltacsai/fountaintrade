@@ -121,6 +121,13 @@ final class GoLivePreflightTest extends TestCase
             'resend from a reserved domain' => [self::resend(['mail.from.address' => 'noreply@fountaintrade.test']), 'mail-from'],
             'billingo issuance towards a foreign host' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing-billingo.base_url' => 'https://billingo.example.org/v3'], 'invoicing-billingo-endpoint'],
             'billingo issuance over plain http' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing-billingo.base_url' => 'http://api.billingo.hu/v3'], 'invoicing-billingo-endpoint'],
+            'platform retention of zero years' => [['invoicing.retention.platform_years' => '0'], 'invoicing-platform-retention-years'],
+            'platform retention of negative years' => [['invoicing.retention.platform_years' => '-3'], 'invoicing-platform-retention-years'],
+            'platform retention that is not a number' => [['invoicing.retention.platform_years' => 'thirteen'], 'invoicing-platform-retention-years'],
+            'platform retention that is empty' => [['invoicing.retention.platform_years' => ''], 'invoicing-platform-retention-years'],
+            'platform tenant that is not a number' => [['invoicing.retention.platform_tenant_id' => 'abc'], 'invoicing-platform-tenant'],
+            'platform tenant of zero' => [['invoicing.retention.platform_tenant_id' => '0'], 'invoicing-platform-tenant'],
+            'issuance on without a platform tenant' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => null], 'invoicing-platform-tenant'],
         ];
     }
 
@@ -158,7 +165,7 @@ final class GoLivePreflightTest extends TestCase
     {
         return [
             'legal documents not reviewed' => [['legal.reviewed' => false], 'legal-reviewed'],
-            'billingo issuance on' => [['invoicing-billingo.issuance_enabled' => true], 'invoicing-billingo-issuance'],
+            'billingo issuance on' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => 1], 'invoicing-billingo-issuance'],
             'development invoice issuer on' => [['invoicing.development_issuer.enabled' => true], 'invoicing-development-issuer'],
             'unfilled provider placeholder' => [['legal.variables' => ['provider.legal_name' => '[A szolgáltató teljes neve]']], 'legal-placeholders'],
             'no health token' => [['health.token' => null], 'health-token'],
@@ -224,6 +231,20 @@ final class GoLivePreflightTest extends TestCase
         $this->assertSame('ok', $this->statusOf($report, 'invoicing-billingo-endpoint'));
         $this->assertSame('ok', $this->statusOf($report, 'invoicing-development-issuer'));
         $this->assertStringNotContainsString('api_key', json_encode($report, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_the_platform_retention_checks_pass_with_the_default_years_and_a_valid_or_unneeded_tenant(): void
+    {
+        config(['invoicing-billingo.issuance_enabled' => false, 'invoicing.retention.platform_tenant_id' => null]);
+
+        $report = $this->preflight()[1];
+
+        $this->assertSame('ok', $this->statusOf($report, 'invoicing-platform-retention-years'));
+        $this->assertSame('ok', $this->statusOf($report, 'invoicing-platform-tenant'));
+
+        config(['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => '7']);
+
+        $this->assertSame('ok', $this->statusOf($this->preflight()[1], 'invoicing-platform-tenant'));
     }
 
     public function test_an_upper_case_https_scheme_is_accepted(): void

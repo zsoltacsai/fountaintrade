@@ -34,7 +34,7 @@ A nyilvántartás minden személyes adatot tartalmazó adatkörhöz megmondja, m
 | `core.failed_jobs` | 14 nap | jogos érdek | törlés | `queue:prune-failed` (ütemezve) |
 | `import.files` | 7 nap (a főkönyv 90) | szerződés | törlés | `ft:import:prune` |
 | `customers.customers` | amíg a bérlő fennáll | jogos érdek | anonimizálás | kérelemre (S7); a számlán a pillanatkép marad |
-| `invoicing.invoices` | számviteli idő | jogi kötelezettség | törlés a határidő után | a személyes pillanatkép anonimizálása a határidő után: `ft:retention:anonymize-expired`; a számla maga a munkaterülettel együtt: `ft:tenants:finalize` |
+| `invoicing.invoices` | számviteli idő | jogi kötelezettség | törlés a határidő után | a személyes pillanatkép anonimizálása a határidő után: `ft:retention:anonymize-expired` (a platform-bérlő számláinál a kiállítástól számított `INVOICING_PLATFORM_RETENTION_YEARS`, alap 13 év után; a PDF törlése ugyanekkor: `ft:invoicing:prune-pdfs`, jogi tartás: `ft:invoicing:legal-hold`); a számla maga a munkaterülettel együtt: `ft:tenants:finalize` |
 | `invoicing.api_calls` | 180 nap | jogos érdek | törlés | `ft:private-api:prune-calls` |
 | `pos.sales`, `purchasing.receipts` | számviteli idő | jogi kötelezettség | törlés a határidő után | a személyes hivatkozások és a sorok leírásának anonimizálása a határidő után: `ft:retention:anonymize-expired`; a rekord a munkaterülettel együtt: `ft:tenants:finalize` |
 | `pos.offline_conflict_email` | 14 nap (`pos.offline.conflict_email_days`) | hozzájárulás | anonimizálás | `ft:pos:scrub-conflict-emails` (naponta); elfogadáskor, elutasításkor és eszköz visszavonásakor azonnal törlődik |

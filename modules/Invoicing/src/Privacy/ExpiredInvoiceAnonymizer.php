@@ -7,6 +7,7 @@ namespace FountainTrade\Invoicing\Privacy;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Privacy\ErasureOutcome;
 use FountainTrade\Core\Contracts\Privacy\ExpiredRecordAnonymizer;
+use FountainTrade\Invoicing\Invoices\PlatformInvoiceRetention;
 use Illuminate\Database\DatabaseManager;
 
 final readonly class ExpiredInvoiceAnonymizer implements ExpiredRecordAnonymizer
@@ -17,7 +18,10 @@ final readonly class ExpiredInvoiceAnonymizer implements ExpiredRecordAnonymizer
 
     private const int CHUNK = 1000;
 
-    public function __construct(private DatabaseManager $database) {}
+    public function __construct(
+        private DatabaseManager $database,
+        private PlatformInvoiceRetention $platformRetention,
+    ) {}
 
     public function ruleId(): string
     {
@@ -27,6 +31,11 @@ final readonly class ExpiredInvoiceAnonymizer implements ExpiredRecordAnonymizer
     public function anonymizeBefore(int $tenantId, CarbonImmutable $recordedBefore): ErasureOutcome
     {
         $anonymized = 0;
+
+        if ($this->platformRetention->appliesTo($tenantId)) {
+            $platformCutoff = $this->platformRetention->expiredBefore(CarbonImmutable::now());
+            $recordedBefore = $platformCutoff->lessThan($recordedBefore) ? $platformCutoff : $recordedBefore;
+        }
 
         do {
             $ids = $this->database->table('invoicing_invoices')

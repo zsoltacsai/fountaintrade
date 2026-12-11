@@ -8,6 +8,8 @@ use FountainTrade\Core\Contracts\Privacy\ExpiredRecordAnonymizer;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
+use FountainTrade\Invoicing\Console\PruneExpiredInvoicePdfs;
+use FountainTrade\Invoicing\Console\SetInvoiceLegalHold;
 use FountainTrade\Invoicing\Contracts\InvoiceDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
@@ -73,9 +75,16 @@ final class InvoicingServiceProvider extends ServiceProvider
         Event::listen(InvoiceProviderSelected::class, RecordProviderSelectionAudit::class);
         Event::listen(NavTechnicalUserCredentialsChanged::class, RecordNavCredentialsAudit::class);
 
-        $this->commands([PrunePrivateApiCalls::class, ListPrivateApiGrants::class, RevokePrivateApiGrants::class]);
+        $this->commands([
+            PrunePrivateApiCalls::class,
+            ListPrivateApiGrants::class,
+            RevokePrivateApiGrants::class,
+            PruneExpiredInvoicePdfs::class,
+            SetInvoiceLegalHold::class,
+        ]);
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(PrunePrivateApiCalls::NAME)->daily();
+            $schedule->command(PruneExpiredInvoicePdfs::NAME)->daily();
         });
     }
 }

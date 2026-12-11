@@ -1,0 +1,1 @@
+- A platform-bérlő számláinál beállítható megőrzési idő (alap 13 év): a vevő-pillanatkép ennyi ideig megmarad, a tárolt PDF a lejárat után naplózottan törlődik (`ft:invoicing:prune-pdfs`), jogi tartással felfüggeszthető (`ft:invoicing:legal-hold`).

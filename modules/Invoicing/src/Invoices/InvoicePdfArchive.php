@@ -47,7 +47,7 @@ final readonly class InvoicePdfArchive
             );
             $disk = Storage::disk('s3');
 
-            if ($current->pdf_path !== null && $current->pdf_path !== $path) {
+            if ($current->pdf_deleted_at !== null || ($current->pdf_path !== null && $current->pdf_path !== $path)) {
                 throw InvalidInvoice::pdfAlreadyStored();
             }
 
@@ -58,7 +58,7 @@ final readonly class InvoicePdfArchive
                 ]);
             }
 
-            $current->forceFill(['pdf_path' => $path])->save();
+            $current->forceFill(['pdf_path' => $path, 'pdf_sha256' => hash('sha256', $contents)])->save();
 
             return $path;
         }, attempts: 3);
@@ -78,7 +78,7 @@ final readonly class InvoicePdfArchive
 
         $path = $invoice->pdf_path;
 
-        if ($path === null || ! str_starts_with($path, sprintf('tenants/%d/invoices/%d/', $invoice->tenant_id, $invoice->id))) {
+        if ($invoice->pdf_deleted_at !== null || $path === null || ! str_starts_with($path, sprintf('tenants/%d/invoices/%d/', $invoice->tenant_id, $invoice->id))) {
             return null;
         }
 
