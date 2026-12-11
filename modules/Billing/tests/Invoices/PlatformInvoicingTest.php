@@ -29,6 +29,7 @@ use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -411,6 +412,59 @@ final class PlatformInvoicingTest extends TestCase
 
         $this->assertSame(25, $this->recorder()->recordPaid($subscription, $this->fake(), $state));
         $this->assertSame(25, Invoice::withoutTenantScope()->count());
+    }
+
+    public function test_the_redispatch_command_requeues_recorded_live_invoices_only_while_the_flag_is_on(): void
+    {
+        Queue::fake();
+        [$tenantId, , $state, $subscription] = $this->paidTenant('Redispatch Store', true);
+        $this->fake()->addPaidInvoice($state->ref, 'in_wait', 3990, 'HUF', true);
+        $this->recorder()->recordPaid($subscription, $this->fake(), $state);
+        $invoice = Invoice::withoutTenantScope()->where('tenant_id', $tenantId)->sole();
+        $review = $this->liveInvoice($tenantId, $subscription, 'in_review', Invoice::REVIEW, null);
+        $review->forceFill(['review_reason' => 'eu_rate_unresolved'])->save();
+        Queue::assertPushed(RequestPlatformInvoice::class, 1);
+
+        $this->disableFeature('billing.platform-invoicing');
+        $this->assertSame(0, Artisan::call('ft:billing:invoices:redispatch'));
+        Queue::assertPushed(RequestPlatformInvoice::class, 1);
+        Cache::lock('laravel_unique_job:'.RequestPlatformInvoice::class.':'.$invoice->id)->forceRelease();
+
+        $this->enableFeature('billing.platform-invoicing');
+        $this->assertSame(0, Artisan::call('ft:billing:invoices:redispatch'));
+        Queue::assertPushed(RequestPlatformInvoice::class, 2);
+        Queue::assertPushed(RequestPlatformInvoice::class, fn (RequestPlatformInvoice $job): bool => $job->invoiceId === $invoice->id);
+        Queue::assertNotPushed(RequestPlatformInvoice::class, fn (RequestPlatformInvoice $job): bool => $job->invoiceId === $review->id);
+    }
+
+    public function test_an_invoice_with_zero_paid_but_a_positive_total_is_recorded_for_review_and_a_real_zero_total_is_skipped(): void
+    {
+        Queue::fake();
+        [, , $state, $subscription] = $this->paidTenant('Zero Store', true);
+        $this->fake()->addPaidInvoice($state->ref, 'in_zero_paid', 0, 'HUF', true, 'subscription_cycle', 0, 3990);
+        $this->fake()->addPaidInvoice($state->ref, 'in_zero_total', 0, 'HUF', true, 'subscription_cycle', 0, 0);
+
+        $this->recorder()->recordPaid($subscription, $this->fake(), $state);
+
+        $invoice = Invoice::withoutTenantScope()->sole();
+        $this->assertSame(['in_zero_paid', Invoice::REVIEW, 'zero_paid_nonzero_total', 0], [$invoice->provider_invoice_id, $invoice->status, $invoice->review_reason, $invoice->gross_minor]);
+        Queue::assertNotPushed(RequestPlatformInvoice::class);
+    }
+
+    public function test_checkout_mismatches_and_price_differences_send_the_invoice_to_review_instead_of_issuing(): void
+    {
+        Queue::fake();
+        [, , $state, $subscription] = $this->paidTenant('Mismatch Store', true);
+        $this->fake()->addPaidInvoice($state->ref, 'in_plan', 3990, 'HUF', true);
+
+        $this->recorder()->recordPaid($subscription, $this->fake(), $state, 'plan_mismatch');
+
+        $this->fake()->addPaidInvoice($state->ref, 'in_price', 5000, 'HUF', true, 'subscription_cycle');
+        $this->recorder()->recordPaid($subscription, $this->fake(), $state);
+
+        $rows = Invoice::withoutTenantScope()->orderBy('id')->get()->mapWithKeys(fn (Invoice $invoice): array => [$invoice->provider_invoice_id => [$invoice->status, $invoice->review_reason]])->all();
+        $this->assertSame(['in_plan' => [Invoice::REVIEW, 'plan_mismatch'], 'in_price' => [Invoice::REVIEW, 'amount_mismatch']], $rows);
+        Queue::assertNotPushed(RequestPlatformInvoice::class);
     }
 
     public function test_a_difference_between_the_total_and_the_paid_amount_is_flagged(): void

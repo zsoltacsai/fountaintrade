@@ -90,7 +90,7 @@ final readonly class WebhookEventProcessor
         $subscription = $result === 'session_mismatch' ? null : $this->billedSubscription($provider, $state);
 
         if ($subscription instanceof Subscription) {
-            $this->invoices->recordPaid($subscription, $provider, $state);
+            $this->invoices->recordPaid($subscription, $provider, $state, in_array($result, ['plan_mismatch', 'amount_mismatch'], true) ? $result : null);
 
             return;
         }

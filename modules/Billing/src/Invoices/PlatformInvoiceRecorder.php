@@ -36,7 +36,7 @@ final readonly class PlatformInvoiceRecorder
         private Dispatcher $events,
     ) {}
 
-    public function recordPaid(Subscription $subscription, PaymentProvider $provider, ProviderSubscriptionState $state): int
+    public function recordPaid(Subscription $subscription, PaymentProvider $provider, ProviderSubscriptionState $state, ?string $reviewReason = null): int
     {
         if (! $this->features->active(self::FLAG, FeatureContext::platform())) {
             return 0;
@@ -45,11 +45,11 @@ final readonly class PlatformInvoiceRecorder
         $recorded = 0;
 
         foreach ($provider->paidInvoices($state->ref) as $paid) {
-            if ($paid->livemode !== $state->livemode || $paid->grossMinor <= 0) {
+            if ($paid->livemode !== $state->livemode || $this->isNothingToInvoice($paid)) {
                 continue;
             }
 
-            if ($this->record($subscription, $provider->name(), $state, $paid)) {
+            if ($this->record($subscription, $provider->name(), $state, $paid, $reviewReason)) {
                 $recorded++;
             }
         }
@@ -57,7 +57,12 @@ final readonly class PlatformInvoiceRecorder
         return $recorded;
     }
 
-    private function record(Subscription $subscription, string $provider, ProviderSubscriptionState $state, ProviderInvoiceState $paid): bool
+    private function isNothingToInvoice(ProviderInvoiceState $paid): bool
+    {
+        return $paid->grossMinor < 0 || ($paid->grossMinor === 0 && ($paid->totalMinor === null || $paid->totalMinor <= 0));
+    }
+
+    private function record(Subscription $subscription, string $provider, ProviderSubscriptionState $state, ProviderInvoiceState $paid, ?string $forcedReason): bool
     {
         $key = 'billing:'.$provider.':'.$paid->ref.':subscription_invoice';
 
@@ -82,9 +87,13 @@ final readonly class PlatformInvoiceRecorder
         $mismatch = $paid->taxMinor !== $split['tax']
             || ($paid->totalMinor !== null && $paid->totalMinor !== $paid->grossMinor)
             || ($isCycleCharge && $state->amountMinor !== null && $state->amountMinor !== $paid->grossMinor);
+        $reviewReason = $forcedReason
+            ?? $decision->reviewReason
+            ?? ($paid->grossMinor === 0 ? 'zero_paid_nonzero_total' : null)
+            ?? ($mismatch ? 'amount_mismatch' : null);
 
         try {
-            $invoice = $this->tenants->runAs($subscription->tenant_id, fn (): Invoice => $this->create($subscription, $provider, $paid, $decision, $split, $key, $mismatch));
+            $invoice = $this->tenants->runAs($subscription->tenant_id, fn (): Invoice => $this->create($subscription, $provider, $paid, $decision, $split, $key, $mismatch, $reviewReason));
         } catch (UniqueConstraintViolationException) {
             return false;
         }
@@ -101,7 +110,7 @@ final readonly class PlatformInvoiceRecorder
     /**
      * @param  array{net: int, tax: int}  $split
      */
-    private function create(Subscription $subscription, string $provider, ProviderInvoiceState $paid, TaxDecision $decision, array $split, string $key, bool $mismatch): Invoice
+    private function create(Subscription $subscription, string $provider, ProviderInvoiceState $paid, TaxDecision $decision, array $split, string $key, bool $mismatch, ?string $reviewReason): Invoice
     {
         $invoice = new Invoice([
             'public_id' => strtolower((string) Str::ulid()),
@@ -122,13 +131,13 @@ final readonly class PlatformInvoiceRecorder
             'vies_ref' => $decision->viesRef,
             'status' => match (true) {
                 ! $paid->livemode => Invoice::TEST,
-                $decision->reviewReason !== null => Invoice::REVIEW,
+                $reviewReason !== null => Invoice::REVIEW,
                 default => Invoice::RECORDED,
             },
             'paid_at' => $paid->paidAt === null ? null : Carbon::instance($paid->paidAt),
             'invoice_request_key' => $key,
             'amount_mismatch' => $mismatch,
-            'review_reason' => $decision->reviewReason,
+            'review_reason' => $reviewReason,
         ]);
         $invoice->save();
 
