@@ -8,11 +8,12 @@ use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderDerivedReconciliation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderPreflight;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 
-final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderPreflight
+final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderDerivedReconciliation, InvoiceProviderPreflight
 {
     public static bool $ready = true;
 
@@ -31,6 +32,10 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderPrefl
     public static ?\Throwable $reconcileFailure = null;
 
     public static ?\Throwable $stornoFailure = null;
+
+    public static ?InvoiceProviderResult $derivedResult = null;
+
+    public static int $derivedCalls = 0;
 
     public function code(): string
     {
@@ -114,6 +119,17 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderPrefl
         }
 
         return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null);
+    }
+
+    public function reconcileDerived(
+        InvoiceData $invoice,
+        InvoiceData $original,
+        InvoiceProviderCredentials $credentials,
+        string $operationKey,
+    ): InvoiceProviderResult {
+        self::$derivedCalls++;
+
+        return self::$derivedResult ?? new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null);
     }
 
     public function testConnection(InvoiceProviderCredentials $credentials): bool

@@ -1,0 +1,1 @@
+- Új, additív `Contracts\InvoiceProviderDerivedReconciliation`: a származtatott dokumentum (sztornó, módosító) egyeztetése az eredeti dokumentum alapján, ha az adapter megvalósítja.

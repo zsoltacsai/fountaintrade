@@ -57,6 +57,9 @@ final class InvoiceProviderRejectionTest extends TestCase
         FakeInvoiceProvider::$issueResult = null;
         FakeInvoiceProvider::$issueFailure = null;
         FakeInvoiceProvider::$reconcileFailure = null;
+        FakeInvoiceProvider::$stornoFailure = null;
+        FakeInvoiceProvider::$derivedResult = null;
+        FakeInvoiceProvider::$derivedCalls = 0;
         FakeInvoiceProvider::$issueCalls = 0;
         config(['invoicing.providers.fake' => FakeInvoiceProvider::class]);
         Queue::fake();
@@ -224,6 +227,38 @@ final class InvoiceProviderRejectionTest extends TestCase
         $this->assertNotNull($storno->seller_snapshot);
         $this->assertNull($storno->operation_key);
         FakeInvoiceProvider::$stornoFailure = null;
+    }
+
+    public function test_a_derived_document_is_reconciled_through_its_original_not_the_vendor_reference(): void
+    {
+        [$manager, $original] = $this->draftInvoice();
+        $originalKey = 'invoice-issue-'.bin2hex(random_bytes(12));
+        $this->actingAs($manager)->postJson(route('invoicing.issue', ['invoice' => $original->id]), ['operation_key' => $originalKey]);
+        $this->app->make(RecordInvoiceProviderResult::class)->record(
+            $original->id,
+            $originalKey,
+            new InvoiceProviderResult(InvoiceStatus::Issued, 'provider-original-1', 'FAKE-2026-001'),
+        );
+        $this->actingAs($manager)->postJson(route('invoicing.storno', ['invoice' => $original->id]))->assertCreated();
+        $storno = Invoice::withoutTenantScope()->where('invoice_type', 'storno')->firstOrFail();
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $storno->id]), ['operation_key' => 'invoice-storno-'.bin2hex(random_bytes(12))])
+            ->assertJsonPath('invoice.status', 'uncertain');
+        FakeInvoiceProvider::$reconcileFailure = new \RuntimeException('the vendor reference path must not be used');
+        FakeInvoiceProvider::$derivedResult = new InvoiceProviderResult(
+            InvoiceStatus::Issued,
+            'provider-storno-1',
+            'FAKE-2026-002',
+            invoiceDate: CarbonImmutable::parse('2026-12-03'),
+        );
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.reconcile', ['invoice' => $storno->id]))
+            ->assertOk()
+            ->assertJsonPath('invoice.status', 'issued')
+            ->assertJsonPath('invoice.invoice_number', 'FAKE-2026-002');
+
+        $this->assertSame(1, FakeInvoiceProvider::$derivedCalls);
     }
 
     public function test_reverting_is_refused_unless_the_invoice_is_still_the_same_uncertain_operation(): void

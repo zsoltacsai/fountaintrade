@@ -1,0 +1,1 @@
+- Sztornó a Billingóban (`POST /documents/{id}/cancel`, csak BE kiállítási kapcsolónál) és az eredeti dokumentumot olvasó egyeztetés; a módosító okirat fail-closed marad.
