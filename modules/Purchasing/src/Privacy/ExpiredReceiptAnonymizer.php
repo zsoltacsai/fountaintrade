@@ -38,9 +38,10 @@ final readonly class ExpiredReceiptAnonymizer implements ExpiredRecordAnonymizer
                         ->orWhereNotNull('supplier_name')
                         ->orWhereNotNull('note')
                         ->orWhereNotNull('delivery_note_number')
+                        ->orWhereNotNull('delivery_note_override_reason')
                         ->orWhereNotNull('actor_id');
                 }),
-            ['supplier_id' => null, 'supplier_name' => null, 'note' => null, 'delivery_note_number' => null, 'actor_id' => null],
+            ['supplier_id' => null, 'supplier_name' => null, 'note' => null, 'delivery_note_number' => null, 'delivery_note_override_reason' => null, 'actor_id' => null],
             'purchasing_receipts.id',
         ) + $this->clear(
             'purchasing_receipt_lines',
@@ -65,9 +66,11 @@ final readonly class ExpiredReceiptAnonymizer implements ExpiredRecordAnonymizer
                     $query->whereNotNull('supplier_id')
                         ->orWhereNotNull('supplier_name')
                         ->orWhereNotNull('note')
+                        ->orWhereNotNull('close_reason')
+                        ->orWhereNotNull('closed_by')
                         ->orWhereNotNull('actor_id');
                 }),
-            ['supplier_id' => null, 'supplier_name' => null, 'note' => null, 'actor_id' => null],
+            ['supplier_id' => null, 'supplier_name' => null, 'note' => null, 'close_reason' => null, 'closed_by' => null, 'actor_id' => null],
             'purchasing_orders.id',
         ) + $this->clear(
             'purchasing_order_lines',

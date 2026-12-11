@@ -97,6 +97,7 @@ Az `import.run` önmagában nem elég: az adott import célja a saját jogosults
 |---|---|---|---|---|---|
 | `purchasing.view` | ✓ | ✓ | – | – | a beszállítók, az áruátvételek és (a `purchasing.orders` flag mögött) a beszerzési rendelések listájának megtekintése |
 | `purchasing.manage` | ✓ | ✓ | – | – | beszállító létrehozása, módosítása, törlése, áruátvétel rögzítése és (a `purchasing.orders` flag mögött) beszerzési rendelés létrehozása, módosítása, megrendelése és lemondása |
+| `purchasing.orders.close` | ✓ | ✓ | – | – | (a `purchasing.orders` flag mögött) részben beérkezett beszerzési rendelés lezárása hiánnyal, kötelező indoklással |
 
 ## reports
 

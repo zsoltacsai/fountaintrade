@@ -7,6 +7,7 @@ namespace FountainTrade\Purchasing\Purchasing;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Purchasing\Contracts\InvalidPurchase;
 use FountainTrade\Purchasing\Contracts\SupplierDirectory;
+use FountainTrade\Purchasing\Models\Receipt;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -17,6 +18,7 @@ final readonly class ReceivePurchase
         private SupplierDirectory $suppliers,
         private LocationDirectory $locations,
         private ReceiptStore $store,
+        private DeliveryNoteGuard $deliveryNotes,
     ) {}
 
     /**
@@ -30,12 +32,14 @@ final readonly class ReceivePurchase
         array $lines,
         ?string $idempotencyKey = null,
         ?string $deliveryNoteNumber = null,
+        ?string $deliveryNoteOverrideReason = null,
     ): ReceiptOutcome {
         $fingerprint = $this->store->fingerprint([
             'location_id' => $locationId,
             'supplier_id' => $supplierId,
             'note' => $note,
             'delivery_note_number' => $deliveryNoteNumber,
+            'delivery_note_override_reason' => $deliveryNoteOverrideReason,
             'lines' => $this->canonicalLines($lines),
         ]);
 
@@ -67,19 +71,24 @@ final readonly class ReceivePurchase
         $connection = DB::connection();
 
         try {
-            $receipt = $connection->transaction(fn () => $this->store->persist($connection, [
-                'supplier_id' => $supplier?->id,
-                'supplier_name' => $supplier?->name,
-                'order_id' => null,
-                'location_id' => $locationId,
-                'currency' => $currency,
-                'totals' => $totals,
-                'note' => $note,
-                'delivery_note_number' => $deliveryNoteNumber,
-                'idempotency_key' => $idempotencyKey,
-                'idempotency_hash' => $idempotencyKey === null ? null : $fingerprint,
-                'actor_id' => $actorId,
-            ], $prepared));
+            $receipt = $connection->transaction(function () use ($connection, $supplier, $locationId, $currency, $totals, $note, $deliveryNoteNumber, $deliveryNoteOverrideReason, $idempotencyKey, $fingerprint, $actorId, $prepared): Receipt {
+                $override = $this->deliveryNotes->overrideReason($supplier?->id, $deliveryNoteNumber, $deliveryNoteOverrideReason);
+
+                return $this->store->persist($connection, [
+                    'supplier_id' => $supplier?->id,
+                    'supplier_name' => $supplier?->name,
+                    'order_id' => null,
+                    'location_id' => $locationId,
+                    'currency' => $currency,
+                    'totals' => $totals,
+                    'note' => $note,
+                    'delivery_note_number' => $deliveryNoteNumber,
+                    'delivery_note_override_reason' => $override,
+                    'idempotency_key' => $idempotencyKey,
+                    'idempotency_hash' => $idempotencyKey === null ? null : $fingerprint,
+                    'actor_id' => $actorId,
+                ], $prepared);
+            });
         } catch (UniqueConstraintViolationException $exception) {
             return $this->store->replay($idempotencyKey, $fingerprint) ?? throw $exception;
         }

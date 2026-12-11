@@ -37,7 +37,9 @@ type Order = {
     editable: boolean;
     can_place: boolean;
     can_cancel: boolean;
+    can_close_short: boolean;
     can_receive: boolean;
+    close_reason: string | null;
     lines: OrderLine[];
 };
 
@@ -77,6 +79,7 @@ const props = defineProps<{
     suppliers: SupplierOption[];
     locations: LocationOption[];
     canManage: boolean;
+    canCloseOrders: boolean;
 }>();
 
 const { t } = useI18n();
@@ -87,6 +90,7 @@ const statuses = [
     'partially_received',
     'received',
     'cancelled',
+    'closed_short',
 ];
 
 const blankLine = (): FormLine => ({
@@ -119,6 +123,7 @@ const statusLabel = (status: string): string =>
         ),
         received: t('purchasing::purchasing.orders.status.received'),
         cancelled: t('purchasing::purchasing.orders.status.cancelled'),
+        closed_short: t('purchasing::purchasing.orders.status.closed_short'),
     })[status] ?? status;
 
 const priceHints = ref<Record<number, LastPrice>>({});
@@ -242,9 +247,13 @@ const receivingOrder = ref<Order | null>(null);
 const receiveForm = useForm({
     idempotency_key: '',
     delivery_note_number: '',
+    delivery_note_override_reason: '',
     note: '',
     lines: [] as { order_line_id: number; quantity: string }[],
 });
+
+const receiveError = (key: string): string | undefined =>
+    (receiveForm.errors as unknown as Record<string, string | undefined>)[key];
 
 const receiveRows = ref<ReceiveLine[]>([]);
 
@@ -264,6 +273,7 @@ const startReceive = (order: Order): void => {
     receiveForm.clearErrors();
     receiveForm.idempotency_key = newKey();
     receiveForm.delivery_note_number = '';
+    receiveForm.delivery_note_override_reason = '';
     receiveForm.note = '';
     receivingOrder.value = order;
     receiveRows.value = order.lines.map((line) => ({
@@ -356,6 +366,35 @@ const cancel = (order: Order): void => {
             { preserveScroll: true },
         );
     }
+};
+
+const closingOrder = ref<Order | null>(null);
+
+const closeForm = useForm({ reason: '' });
+
+const startCloseShort = (order: Order): void => {
+    closeForm.reset();
+    closeForm.clearErrors();
+    closingOrder.value = order;
+};
+
+const stopCloseShort = (): void => {
+    closingOrder.value = null;
+    closeForm.reset();
+    closeForm.clearErrors();
+};
+
+const submitCloseShort = (): void => {
+    const order = closingOrder.value;
+
+    if (order === null) {
+        return;
+    }
+
+    closeForm.post('/app/purchasing/orders/' + order.id + '/close-short', {
+        preserveScroll: true,
+        onSuccess: () => stopCloseShort(),
+    });
 };
 
 const visit = (query: Record<string, string | number>): void => {
@@ -628,6 +667,47 @@ const goToPage = (page: number): void => {
         </form>
 
         <form
+            v-if="canCloseOrders && closingOrder !== null"
+            class="flex flex-col gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4"
+            @submit.prevent="submitCloseShort"
+        >
+            <h2 class="text-lg font-semibold">
+                {{
+                    t(
+                        'purchasing::purchasing.orders.actions.close_short_title',
+                        {
+                            number: closingOrder.number,
+                        },
+                    )
+                }}
+            </h2>
+            <p class="text-sm text-muted-foreground">
+                {{
+                    t('purchasing::purchasing.orders.actions.close_short_hint')
+                }}
+            </p>
+            <div class="grid gap-2">
+                <Label for="close-reason">{{
+                    t('purchasing::purchasing.orders.actions.close_reason')
+                }}</Label>
+                <Input id="close-reason" v-model="closeForm.reason" />
+                <InputError :message="closeForm.errors.reason" />
+            </div>
+            <div class="flex gap-2">
+                <Button type="submit" :disabled="closeForm.processing">
+                    {{
+                        t(
+                            'purchasing::purchasing.orders.actions.close_short_submit',
+                        )
+                    }}
+                </Button>
+                <Button type="button" variant="ghost" @click="stopCloseShort">
+                    {{ t('purchasing::purchasing.orders.receive.cancel') }}
+                </Button>
+            </div>
+        </form>
+
+        <form
             v-if="canManage && receivingOrder !== null"
             class="flex flex-col gap-4 rounded-lg border border-primary/40 bg-muted/30 p-4"
             @submit.prevent="submitReceive"
@@ -652,6 +732,35 @@ const goToPage = (page: number): void => {
                     />
                     <InputError
                         :message="receiveForm.errors.delivery_note_number"
+                    />
+                </div>
+                <div
+                    v-if="receiveError('delivery_note_conflict')"
+                    class="grid gap-2 rounded-md border border-amber-500/60 bg-amber-500/10 p-3 sm:col-span-2"
+                >
+                    <p class="text-sm font-medium">
+                        {{
+                            t(
+                                'purchasing::purchasing.orders.receive.delivery_note_conflict_title',
+                            )
+                        }}
+                    </p>
+                    <InputError
+                        :message="receiveError('delivery_note_conflict')"
+                    />
+                    <Label for="receive-delivery-note-override">{{
+                        t(
+                            'purchasing::purchasing.orders.receive.delivery_note_override_reason',
+                        )
+                    }}</Label>
+                    <Input
+                        id="receive-delivery-note-override"
+                        v-model="receiveForm.delivery_note_override_reason"
+                    />
+                    <InputError
+                        :message="
+                            receiveForm.errors.delivery_note_override_reason
+                        "
                     />
                 </div>
                 <div class="grid gap-2">
@@ -896,6 +1005,31 @@ const goToPage = (page: number): void => {
                                         }}
                                     </Button>
                                 </div>
+                                <div
+                                    v-if="
+                                        canCloseOrders && order.can_close_short
+                                    "
+                                    class="mt-2 flex flex-wrap justify-end gap-2"
+                                >
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        @click="startCloseShort(order)"
+                                    >
+                                        {{
+                                            t(
+                                                'purchasing::purchasing.orders.actions.close_short',
+                                            )
+                                        }}
+                                    </Button>
+                                </div>
+                                <p
+                                    v-if="order.close_reason"
+                                    class="mt-2 text-right text-xs text-muted-foreground"
+                                >
+                                    {{ order.close_reason }}
+                                </p>
                             </td>
                         </tr>
                         <tr v-if="orders.length === 0">

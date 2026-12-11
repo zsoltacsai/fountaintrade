@@ -1,0 +1,2 @@
+### 2026-12-11, Claude, Purchasing: hiánnyal lezárás és szállítólevélszám-figyelmeztetés (D18 B, D19 B)
+- A részben beérkezett rendelés lezárása hiánnyal (`closed_short`, `purchasing.orders.close` jog, kötelező indok, audit) és a szállítólevélszám beszállítónkénti figyelmeztetése indokkal felülbírálhatóan, a `purchasing.orders` flag mögött; részletek és a kipróbált/nem kipróbált lista: [`docs/handoff/entries/2026-12-11-purchasing-short-close-delivery-note.md`](../../../handoff/entries/2026-12-11-purchasing-short-close-delivery-note.md).

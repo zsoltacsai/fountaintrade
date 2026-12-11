@@ -49,7 +49,7 @@ final readonly class ReceiptStore
     }
 
     /**
-     * @param  array{supplier_id: int|null, supplier_name: string|null, order_id: int|null, location_id: int, currency: string, totals: array{net: Money, vat: Money, gross: Money}, note: string|null, delivery_note_number: string|null, idempotency_key: string|null, idempotency_hash: string|null, actor_id: int|null}  $header
+     * @param  array{supplier_id: int|null, supplier_name: string|null, order_id: int|null, location_id: int, currency: string, totals: array{net: Money, vat: Money, gross: Money}, note: string|null, delivery_note_number: string|null, delivery_note_override_reason: string|null, idempotency_key: string|null, idempotency_hash: string|null, actor_id: int|null}  $header
      * @param  list<array{product_id: int, order_line_id?: int|null, description: string, quantity: string, unit_cost_net: Money, vat_rate_bp: int, net: Money, vat: Money, gross: Money}>  $lines
      */
     public function persist(Connection $connection, array $header, array $lines): Receipt
@@ -65,6 +65,7 @@ final readonly class ReceiptStore
             'gross_total' => $header['totals']['gross']->minorAmount(),
             'note' => $header['note'],
             'delivery_note_number' => $header['delivery_note_number'],
+            'delivery_note_override_reason' => $header['delivery_note_override_reason'],
             'idempotency_key' => $header['idempotency_key'],
             'idempotency_hash' => $header['idempotency_hash'],
             'actor_id' => $header['actor_id'],
@@ -109,6 +110,7 @@ final readonly class ReceiptStore
             actorId: $receipt->actor_id,
             occurredAt: $receipt->received_at->toImmutable(),
             orderId: $receipt->order_id,
+            deliveryNoteOverrideReason: $receipt->delivery_note_override_reason,
         )));
 
         return $receipt;

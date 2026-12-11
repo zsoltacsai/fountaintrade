@@ -11,6 +11,7 @@ enum OrderStatus: string
     case PartiallyReceived = 'partially_received';
     case Received = 'received';
     case Cancelled = 'cancelled';
+    case ClosedShort = 'closed_short';
 
     /**
      * @return list<self>
@@ -20,8 +21,8 @@ enum OrderStatus: string
         return match ($this) {
             self::Draft => [self::Ordered, self::Cancelled],
             self::Ordered => [self::PartiallyReceived, self::Received, self::Cancelled],
-            self::PartiallyReceived => [self::Received],
-            self::Received, self::Cancelled => [],
+            self::PartiallyReceived => [self::Received, self::ClosedShort],
+            self::Received, self::Cancelled, self::ClosedShort => [],
         };
     }
 

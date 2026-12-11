@@ -18,9 +18,10 @@ final class PurchaseOrderStatusTest extends TestCase
         $allowed = [
             'draft' => ['ordered', 'cancelled'],
             'ordered' => ['partially_received', 'received', 'cancelled'],
-            'partially_received' => ['received'],
+            'partially_received' => ['received', 'closed_short'],
             'received' => [],
             'cancelled' => [],
+            'closed_short' => [],
         ];
 
         foreach (OrderStatus::cases() as $from) {
@@ -42,6 +43,8 @@ final class PurchaseOrderStatusTest extends TestCase
         $this->assertFalse(OrderStatus::Ordered->isEditable());
         $this->assertTrue(OrderStatus::Received->isFinal());
         $this->assertTrue(OrderStatus::Cancelled->isFinal());
+        $this->assertTrue(OrderStatus::ClosedShort->isFinal());
+        $this->assertFalse(OrderStatus::ClosedShort->canReceive());
         $this->assertFalse(OrderStatus::PartiallyReceived->isFinal());
     }
 }

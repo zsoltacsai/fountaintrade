@@ -17,6 +17,7 @@ use FountainTrade\Purchasing\Contracts\SupplierData;
 use FountainTrade\Purchasing\Contracts\SupplierDirectory;
 use FountainTrade\Purchasing\Http\PurchaseErrors;
 use FountainTrade\Purchasing\Http\ReceiptPresenter;
+use FountainTrade\Purchasing\Http\Requests\CloseOrderShortRequest;
 use FountainTrade\Purchasing\Http\Requests\ReceiveOrderRequest;
 use FountainTrade\Purchasing\Http\Requests\SaveOrderRequest;
 use FountainTrade\Purchasing\Models\Order;
@@ -95,6 +96,7 @@ final readonly class OrderController
         return Inertia::render('purchasing/Orders', [
             ...$payload,
             'canManage' => Gate::allows('purchasing.manage'),
+            'canCloseOrders' => Gate::allows('purchasing.orders.close'),
         ]);
     }
 
@@ -141,11 +143,23 @@ final readonly class OrderController
         return $this->respond($request, $order, 'purchasing::purchasing.orders.order_cancelled');
     }
 
+    public function closeShort(CloseOrderShortRequest $request, Order $order): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('purchasing.orders.close');
+
+        /** @var array{reason: string} $validated */
+        $validated = $request->validated();
+
+        $order = $this->guard(fn (): Order => $this->orders->closeShort($order, $validated['reason'], $this->actorId($request)));
+
+        return $this->respond($request, $order, 'purchasing::purchasing.orders.order_closed_short');
+    }
+
     public function receive(ReceiveOrderRequest $request, Order $order): RedirectResponse|JsonResponse
     {
         Gate::authorize('purchasing.manage');
 
-        /** @var array{idempotency_key: string, note?: string|null, delivery_note_number?: string|null, lines: list<array{order_line_id: int, quantity: string}>} $validated */
+        /** @var array{idempotency_key: string, note?: string|null, delivery_note_number?: string|null, delivery_note_override_reason?: string|null, lines: list<array{order_line_id: int, quantity: string}>} $validated */
         $validated = $request->validated();
 
         try {
@@ -159,6 +173,7 @@ final readonly class OrderController
                     'order_line_id' => (int) $line['order_line_id'],
                     'quantity' => $line['quantity'],
                 ], $validated['lines']),
+                $validated['delivery_note_override_reason'] ?? null,
             );
         } catch (InvalidPurchase $exception) {
             throw PurchaseErrors::toValidation($exception);
@@ -282,10 +297,13 @@ final readonly class OrderController
             'note' => $order->note,
             'placed_at' => $order->placed_at?->toIso8601String(),
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),
+            'closed_at' => $order->closed_at?->toIso8601String(),
+            'close_reason' => $order->close_reason,
             'created_at' => $order->created_at->toIso8601String(),
             'editable' => $order->status->isEditable(),
             'can_place' => $order->status->canTransitionTo(OrderStatus::Ordered),
             'can_cancel' => $order->status->canTransitionTo(OrderStatus::Cancelled),
+            'can_close_short' => $order->status->canTransitionTo(OrderStatus::ClosedShort),
             'can_receive' => $order->status->canReceive(),
             'lines' => $order->lines->map(static fn (OrderLine $line): array => [
                 'id' => $line->id,

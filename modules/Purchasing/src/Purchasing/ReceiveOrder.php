@@ -20,18 +20,20 @@ final readonly class ReceiveOrder
         private LocationDirectory $locations,
         private ReceiptStore $store,
         private OrderAnnouncer $announcer,
+        private DeliveryNoteGuard $deliveryNotes,
     ) {}
 
     /**
      * @param  list<array{order_line_id: int, quantity: string}>  $lines
      */
-    public function complete(Order $order, string $idempotencyKey, ?string $note, ?string $deliveryNoteNumber, ?int $actorId, array $lines): ReceiptOutcome
+    public function complete(Order $order, string $idempotencyKey, ?string $note, ?string $deliveryNoteNumber, ?int $actorId, array $lines, ?string $deliveryNoteOverrideReason = null): ReceiptOutcome
     {
         $requested = $this->requested($lines);
         $fingerprint = $this->store->fingerprint([
             'order_id' => $order->id,
             'note' => $note,
             'delivery_note_number' => $deliveryNoteNumber,
+            'delivery_note_override_reason' => $deliveryNoteOverrideReason,
             'lines' => $requested,
         ]);
 
@@ -44,7 +46,7 @@ final readonly class ReceiveOrder
         $connection = DB::connection();
 
         try {
-            return $connection->transaction(function () use ($connection, $order, $idempotencyKey, $fingerprint, $note, $deliveryNoteNumber, $actorId, $requested): ReceiptOutcome {
+            return $connection->transaction(function () use ($connection, $order, $idempotencyKey, $fingerprint, $note, $deliveryNoteNumber, $deliveryNoteOverrideReason, $actorId, $requested): ReceiptOutcome {
                 $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
                 $replayed = $this->store->replay($idempotencyKey, $fingerprint);
 
@@ -103,6 +105,7 @@ final readonly class ReceiveOrder
                     $received[$line->id] = Quantity::thousandths($line->received_quantity) + $incoming;
                 }
 
+                $override = $this->deliveryNotes->overrideReason($locked->supplier_id, $deliveryNoteNumber, $deliveryNoteOverrideReason);
                 $totals = $this->preparer->totals($prepared, $locked->currency_code);
                 $receipt = $this->store->persist($connection, [
                     'supplier_id' => $locked->supplier_id,
@@ -113,6 +116,7 @@ final readonly class ReceiveOrder
                     'totals' => $totals,
                     'note' => $note,
                     'delivery_note_number' => $deliveryNoteNumber,
+                    'delivery_note_override_reason' => $override,
                     'idempotency_key' => $idempotencyKey,
                     'idempotency_hash' => $fingerprint,
                     'actor_id' => $actorId,

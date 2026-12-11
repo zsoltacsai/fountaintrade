@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $gross_total
  * @property string|null $note
  * @property string|null $delivery_note_number
+ * @property string|null $delivery_note_override_reason
  * @property string|null $idempotency_key
  * @property string|null $idempotency_hash
  * @property int|null $actor_id
@@ -43,6 +44,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'gross_total',
     'note',
     'delivery_note_number',
+    'delivery_note_override_reason',
     'idempotency_key',
     'idempotency_hash',
     'actor_id',
