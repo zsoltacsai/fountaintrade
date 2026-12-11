@@ -25,6 +25,7 @@ use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class BillingoInvoiceProviderTest extends TestCase
@@ -391,6 +392,44 @@ final class BillingoInvoiceProviderTest extends TestCase
         $this->assertSame(['status' => 'done'], $provider->onlineSzamlaStatus('42', $this->credentials()));
         $this->assertNull($provider->fetchPdf('../42', $this->credentials()));
         $this->assertNull($provider->onlineSzamlaStatus('../42', $this->credentials()));
+    }
+
+    /** @return array<string, array{array<string, mixed>, ?string}> */
+    public static function providerCurrencies(): array
+    {
+        return [
+            'matching currency' => [['currency' => 'HUF'], null],
+            'lower case currency' => [['currency' => 'huf'], null],
+            'no currency in the answer' => [[], null],
+            'foreign currency' => [['currency' => 'EUR'], 'currency_mismatch'],
+            'currency of the wrong type' => [['currency' => 36], 'currency_mismatch'],
+            'a total that differs is not compared' => [['gross_total' => 1.0], null],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    #[DataProvider('providerCurrencies')]
+    public function test_reconciliation_accepts_the_document_only_when_the_currency_agrees(array $extra, ?string $messageCode): void
+    {
+        $invoice = $this->invoice(41);
+        Http::fake([
+            'https://api.billingo.hu/v3/documents/vendor/'.$this->vendorId($invoice) => Http::response([
+                'id' => 42,
+                'invoice_number' => 'FT-2026-42',
+                'type' => 'invoice',
+                'cancelled' => false,
+                'invoice_date' => CarbonImmutable::today('Europe/Budapest')->toDateString(),
+            ] + $extra, 200),
+        ]);
+
+        $result = $this->app->make(BillingoInvoiceProvider::class)->reconcile($invoice, $this->credentials(), 'operation-key-12345678');
+
+        $this->assertSame($messageCode === null ? InvoiceStatus::Issued : InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame($messageCode, $result->messageCode);
+        $this->assertSame($messageCode === null ? 'FT-2026-42' : null, $result->invoiceNumber);
+        $this->assertSame('42', $result->providerInvoiceId);
     }
 
     private function credentials(): InvoiceProviderCredentials

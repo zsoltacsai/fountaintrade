@@ -372,6 +372,12 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
             return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'invoice_date_mismatch');
         }
 
+        $currency = $document['currency'] ?? null;
+
+        if ($currency !== null && (! is_string($currency) || strtoupper($currency) !== $invoice->currencyCode)) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'currency_mismatch');
+        }
+
         return new InvoiceProviderResult(InvoiceStatus::Issued, (string) $id, $number, invoiceDate: $invoiceDate);
     }
 
