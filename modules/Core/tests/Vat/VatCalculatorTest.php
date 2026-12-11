@@ -232,6 +232,17 @@ final class VatCalculatorTest extends TestCase
         $this->assertSame(127, $aggregate->totalGross->minorAmount());
     }
 
+    public function test_aggregate_rounding_of_three_five_forint_lines_at_27_percent_matches_the_per_rate_acceptance_case(): void
+    {
+        $lines = array_fill(0, 3, VatLineInput::fromNet(Money::ofMinor(5, 'HUF'), 2700, 1, 'standard'));
+
+        $perLine = $this->calculator()->summarize($lines, VatRoundingStrategy::PerLine);
+        $this->assertSame([15, 3, 18], [$perLine->totalNet->minorAmount(), $perLine->totalVat->minorAmount(), $perLine->totalGross->minorAmount()]);
+
+        $aggregate = $this->calculator()->summarize($lines, VatRoundingStrategy::Aggregate);
+        $this->assertSame([15, 4, 19], [$aggregate->totalNet->minorAmount(), $aggregate->totalVat->minorAmount(), $aggregate->totalGross->minorAmount()]);
+    }
+
     public function test_multiple_lines_with_mixed_rates_and_country_resolution(): void
     {
         $this->app->make(CountryVatSeeder::class)->run();

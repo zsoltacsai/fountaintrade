@@ -1,0 +1,1 @@
+- Az ÁFA kulcsonként kerekül (D27): a számla ÁFÁ-ja a kulcs nettó összegéből készül, és a kulcs sorai közt oszlik szét (3 × 5 Ft, 27%: nettó 15, ÁFA 4, bruttó 19); a sorok összege továbbra is egyezik a számla összegével.
