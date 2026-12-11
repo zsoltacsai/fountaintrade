@@ -323,7 +323,53 @@ final readonly class DraftInvoices
             ];
         }
 
-        return $prepared;
+        return $this->allocateVatPerRate($prepared, $currency);
+    }
+
+    /**
+     * @param  list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, vat_treatment: string, net: Money, vat: Money, gross: Money}>  $prepared
+     * @return list<array{description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, unit: string|null, vat_rate_code: string|null, vat_treatment: string, net: Money, vat: Money, gross: Money}>
+     */
+    private function allocateVatPerRate(array $prepared, string $currency): array
+    {
+        $groups = [];
+
+        foreach ($prepared as $index => $line) {
+            $groups[$line['vat_rate_bp'].'|'.($line['vat_rate_code'] ?? '')][] = $index;
+        }
+
+        $vatByLine = [];
+
+        foreach ($groups as $indexes) {
+            $rateBasisPoints = $prepared[$indexes[0]]['vat_rate_bp'];
+            $net = Money::zero($currency);
+            $weights = [];
+
+            foreach ($indexes as $index) {
+                $net = $net->plus($prepared[$index]['net']);
+                $weights[] = $prepared[$index]['net']->amount * $rateBasisPoints;
+            }
+
+            if ($net->isNegative() || min($weights) < 0) {
+                continue;
+            }
+
+            $rateVat = $this->vat->fromNet($net, $rateBasisPoints)->vat;
+            $shares = array_sum($weights) > 0 ? $rateVat->allocate($weights) : array_fill(0, count($indexes), Money::zero($currency));
+
+            foreach ($indexes as $position => $index) {
+                $vatByLine[$index] = $shares[$position];
+            }
+        }
+
+        $result = [];
+
+        foreach ($prepared as $index => $line) {
+            $vat = $vatByLine[$index] ?? $line['vat'];
+            $result[] = [...$line, 'vat' => $vat, 'gross' => $line['net']->plus($vat)];
+        }
+
+        return $result;
     }
 
     /**

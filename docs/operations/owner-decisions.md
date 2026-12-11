@@ -34,7 +34,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | D24 hiányzó adószám | döntve (2026-12-14): `review`, 90 nap, utána lejár |
 | D25 öncsalás | döntve (2026-12-14): a pilot után; az ajánlói flag a pilotban ki |
 | D26 zár megtartása lemondás után | döntve (2026-12-14): 30 nap |
-| D27 ÁFA-kerekítés | döntve (2026-12-15): ÁFA-kulcsonként kerekítünk (a kulcs nettó összegére számolt ÁFA), nem soronként; a kód külön szelet, addig a Billingo `summary` a mérvadó; a könyvelői/jogi megerősítés a nyilvános indulás előtt kell, a pilotot nem érinti |
+| D27 ÁFA-kerekítés | döntve (2026-12-15): ÁFA-kulcsonként kerekítünk (a kulcs nettó összegére számolt ÁFA), nem soronként; a kód kész (Invoicing `DraftInvoices`, a kulcs ÁFÁját a kulcs sorai közt osztja szét); a `gross_total`-összevetés az adapteres próbáig (6b) kimarad; a könyvelői/jogi megerősítés a nyilvános indulás előtt kell, a pilotot nem érinti |
 | D28 számla-megőrzés | döntve (2026-12-15): a platform saját számlái 13 év (beállítható), a bérlők számlái a szolgáltatás alatt + 90 nap export-ablak; a nálunk tárolt PDF elérhetőségi másolat; elv: a Számlázz.hu gyakorlata; a megvalósítás a Billingo-élesítés előtti szelet |
 
 ## Mi blokkol mit
@@ -51,7 +51,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | D20 és D21 árváltoztatás | az **első áremelést** (az ÁSZF-záradék, a Resend feladó-domain és a B11b elkészülte előtt áremelés nem hirdethető); a pilotot nem | az első áremelés előtt |
 | D22 árgarancia | a `billing.price-guarantee` flag bekapcsolását (jogi szöveg, a kód igazítása a döntéshez, az `early_customer_guarantee_until` beállítása); a pilotot nem (a flag ki marad) | a flag bekapcsolása előtt |
 | D23–D25 ajánlói program | a `billing.referrals` flag bekapcsolását (a jutalom kézi jóváírása, a nyilvános szabályzat, az adózás, az öncsalás-szabályok kódja); a pilotot nem (a flag ki marad) | a flag bekapcsolása előtt |
-| D27 ÁFA-kerekítés | a soronkénti kerekítés cseréjét ÁFA-kulcsonkénti kerekítésre (külön szelet); a Billingo-sztornó és a számlaösszegek egyezését a nyilvános indulás előtt; a pilotot nem (a pilot számlakiállítás nélkül indul, D16, és a Billingo `summary` a mérvadó) | a nyilvános indulás és az önálló online számlázás előtt |
+| D27 ÁFA-kerekítés | a Billingo-számlaösszegek egyezésének adapteres igazolását (6b) és a könyvelői/jogi megerősítést a nyilvános indulás előtt; a pilotot nem (a pilot számlakiállítás nélkül indul, D16, és a Billingo `summary` a mérvadó) | a nyilvános indulás és az önálló online számlázás előtt |
 | D28 számla-megőrzés | az élő Billingo-számlakiállítást és a platformszámlák kiállítását (életciklus-szabály/objektumzár, jogi tartás, export-ablak, törlés-audit); az ÁSZF megőrzési szövegét az első külső bérlő előtt | a Billingo-élesítés (go-live 6b) előtt |
 | D4 szívverés, D8 hibafigyelés | nem blokkol, de nélküle a pilot alatt kézi, napi ellenőrzés kell | a pilot első hete |
 | D5 jogi átnézés | az **első külső** bérlőt (belső pilotnál tervezetként, tudomásul vétellel mehet) | az első külső ügyfél előtt |
@@ -294,7 +294,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 - **Kérdés:** a számla ÁFA-ját soronként kerekítsük és adjuk össze (a mai kód), vagy ÁFA-kulcsonként a kulcs nettó összegére számolva (a Billingo módja).
 - **Döntés (2026-12-15, a Tulajdonos a koordináló szálon át):** **ÁFA-kulcsonként kerekítünk**: az ÁFA a kulcshoz tartozó sorok nettó összegéből készül, egyszer kerekítve. Indok: a szoftver önálló online számlázóként is működni fog, és a Billingo is így kerekít, így a két oldal összege egyezik.
 - **Mérés (2026-12-11, Billingo próbafiók, nyers API):** 3 × 5 Ft, 27%: a mi soronkénti kerekítésünk nettó 15, ÁFA 3, bruttó 18; a Billingo nettó 15, ÁFA 4, bruttó 19. Ez a kód elfogadási tesztje a későbbi szeleten.
-- **Hatás:** a kód még soronként kerekít (`DraftInvoices`, a Core `VatCalculator`, a Billingo-leképezés): a váltás **külön szelet**, nem része a Billingo-válaszalak javításának. Addig a számla mérvadó összegei a Billingo válaszának `summary` részéből jönnek, és a Billingo-hívás előtti helyi összeg eltérhet. A pilot számlakiállítás nélkül indul (D16), ezért nem érinti.
+- **Hatás (megvalósítva, 2026-12-15):** a `DraftInvoices` a kulcs (`vat_rate_bp` + `vat_rate_code`) ÁFÁját a kulcs nettó összegéből számolja és egyszer kerekíti, majd a kulcs sorai közt legnagyobb maradék módszerrel osztja szét, így a sorokon a nettó + ÁFA = bruttó és a számla összege = a sorok összege marad (a Billingo-leképezés, a modellek, a riport és a privát API változatlan). A sorszintű ÁFA elosztott érték, a számla végösszege a mérvadó. A POS-nyugta (`Pos`) és a beszerzés (`Purchasing`) számításához nem nyúltunk (nem számlák; a nyugta-kerekítés a könyvelői kérdések között van). A Billingo `gross_total` összevetése az adapterben az adapteres próbáig kimarad. A pilot számlakiállítás nélkül indul (D16), ezért nem érinti.
 - **Nyitott:** a könyvelői/jogi megerősítés (a D6 „ÁFA-kerekítés” kérdése) a nyilvános indulás előtt; a pilotot nem blokkolja.
 
 ## D28. Számla-megőrzés: a platform saját számlái és a bérlők számlái
