@@ -60,6 +60,15 @@ type ReceiveLine = {
     quantity: string;
 };
 
+type LastPrice = {
+    unit_cost: string;
+    unit_cost_net_formatted: string;
+    vat_rate_bp: number;
+    supplier_name: string | null;
+    received_at: string;
+    same_supplier: boolean;
+};
+
 const props = defineProps<{
     currency: string;
     status: string | null;
@@ -112,7 +121,87 @@ const statusLabel = (status: string): string =>
         cancelled: t('purchasing::purchasing.orders.status.cancelled'),
     })[status] ?? status;
 
+const priceHints = ref<Record<number, LastPrice>>({});
+
+const suggestPrice = async (index: number): Promise<void> => {
+    const line = orderForm.lines[index];
+    const sku = line?.product_sku.trim() ?? '';
+
+    if (line === undefined || sku === '') {
+        delete priceHints.value[index];
+
+        return;
+    }
+
+    const query = new URLSearchParams({ sku });
+
+    if (orderForm.supplier_id !== null) {
+        query.set('supplier_id', String(orderForm.supplier_id));
+    }
+
+    try {
+        const response = await fetch(
+            '/app/purchasing/orders/last-price?' + query.toString(),
+            {
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+            },
+        );
+
+        if (!response.ok) {
+            return;
+        }
+
+        const body = (await response.json()) as {
+            last_price: LastPrice | null;
+        };
+        const current = orderForm.lines[index];
+
+        if (current === undefined || current.product_sku.trim() !== sku) {
+            return;
+        }
+
+        if (body.last_price === null) {
+            delete priceHints.value[index];
+
+            return;
+        }
+
+        priceHints.value[index] = body.last_price;
+
+        if (current.unit_cost === '' || current.unit_cost === '0.00') {
+            current.unit_cost = body.last_price.unit_cost;
+            current.vat_rate_bp = body.last_price.vat_rate_bp;
+        }
+    } catch {
+        delete priceHints.value[index];
+    }
+};
+
+const useLastPrice = (index: number): void => {
+    const hint = priceHints.value[index];
+    const line = orderForm.lines[index];
+
+    if (hint !== undefined && line !== undefined) {
+        line.unit_cost = hint.unit_cost;
+        line.vat_rate_bp = hint.vat_rate_bp;
+    }
+};
+
+const hintText = (hint: LastPrice): string =>
+    hint.same_supplier
+        ? t('purchasing::purchasing.orders.form.last_cost_supplier', {
+              cost: hint.unit_cost_net_formatted,
+              date: hint.received_at.slice(0, 10),
+          })
+        : t('purchasing::purchasing.orders.form.last_cost_other', {
+              cost: hint.unit_cost_net_formatted,
+              supplier: hint.supplier_name ?? '–',
+              date: hint.received_at.slice(0, 10),
+          });
+
 const resetForm = (): void => {
+    priceHints.value = {};
     editingId.value = null;
     editingNumber.value = null;
     orderForm.reset();
@@ -121,6 +210,7 @@ const resetForm = (): void => {
 };
 
 const startEdit = (order: Order): void => {
+    priceHints.value = {};
     editingId.value = order.id;
     editingNumber.value = order.number;
     orderForm.clearErrors();
@@ -143,6 +233,7 @@ const addLine = (): void => {
 const removeLine = (index: number): void => {
     if (orderForm.lines.length > 1) {
         orderForm.lines.splice(index, 1);
+        priceHints.value = {};
     }
 };
 
@@ -419,6 +510,7 @@ const goToPage = (page: number): void => {
                         <Input
                             :id="'order-line-sku-' + index"
                             v-model="line.product_sku"
+                            @blur="suggestPrice(index)"
                         />
                         <InputError
                             :message="
@@ -450,6 +542,27 @@ const goToPage = (page: number): void => {
                             v-model="line.unit_cost"
                             inputmode="decimal"
                         />
+                        <p
+                            v-if="priceHints[index]"
+                            class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+                        >
+                            <span>{{ hintText(priceHints[index]) }}</span>
+                            <button
+                                v-if="
+                                    line.unit_cost !==
+                                    priceHints[index].unit_cost
+                                "
+                                type="button"
+                                class="text-primary underline-offset-4 hover:underline"
+                                @click="useLastPrice(index)"
+                            >
+                                {{
+                                    t(
+                                        'purchasing::purchasing.orders.form.use_last_cost',
+                                    )
+                                }}
+                            </button>
+                        </p>
                         <InputError
                             :message="
                                 fieldError('lines.' + index + '.unit_cost')

@@ -1,0 +1,2 @@
+### 2026-12-11, Claude, Purchasing: utolsó beszerzési ár javaslata (PR3)
+- Utolsó beszerzési ár a rendelés-űrlapon, a Purchasing modulon belül, a `purchasing.orders` flag mögött; részletek és a kipróbált/nem kipróbált lista: [`docs/handoff/entries/2026-12-11-purchasing-last-purchase-price.md`](../../../handoff/entries/2026-12-11-purchasing-last-purchase-price.md). A modul leírása: [`details.md`](../details.md) „Utolsó beszerzési ár” szakasz. A PR4 terve: [`supplier-invoice-reconciliation-plan.md`](../supplier-invoice-reconciliation-plan.md).
