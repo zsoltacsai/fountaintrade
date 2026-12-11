@@ -17,6 +17,7 @@ use FountainTrade\InvoicingBillingo\Client\BillingoApiException;
 use FountainTrade\InvoicingBillingo\Providers\BillingoInvoiceProvider;
 use FountainTrade\InvoicingBillingo\Services\BillingoSellerProfileVerifier;
 use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
+use FountainTrade\InvoicingBillingo\Tests\Fixtures\BillingoResponses;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as ClientRequest;
@@ -36,6 +37,12 @@ final class BillingoProviderRejectionTest extends TestCase
     private string $profileName = 'Invoice Store Ltd.';
 
     private bool $connectionFailure = false;
+
+    /** @var array<array-key, mixed> */
+    private array $postBody = ['message' => 'rejected', 'api_key' => 'test-api-key'];
+
+    /** @var array<string, mixed>|null */
+    private ?array $createdByPost = null;
 
     /** @var array<string, mixed>|null */
     private ?array $vendorDocument = null;
@@ -113,6 +120,73 @@ final class BillingoProviderRejectionTest extends TestCase
         }
 
         Http::assertNotSent(fn (ClientRequest $request): bool => $request->method() === 'POST');
+    }
+
+    public function test_a_duplicate_vendor_id_answer_adopts_the_document_that_already_exists(): void
+    {
+        $invoice = $this->verifiedInvoice(400);
+        $this->postBody = BillingoResponses::error('Duplicate vendor id. (id:28f4b8a70696f69bfc29dfb964225275)');
+        $this->createdByPost = ['partner' => ['id' => 303, 'name' => 'Test Buyer']] + BillingoResponses::invoice(4242, 'FT-2026-4242', false, CarbonImmutable::today('Europe/Budapest')->toDateString());
+
+        $result = $this->app->make(BillingoInvoiceProvider::class)->issue($invoice, $this->credentials(), self::OPERATION_KEY);
+
+        $this->assertSame(InvoiceStatus::Issued, $result->status);
+        $this->assertSame('4242', $result->providerInvoiceId);
+        $this->assertSame('FT-2026-4242', $result->invoiceNumber);
+        $posts = 0;
+        Http::assertSent(function (ClientRequest $request) use (&$posts): bool {
+            $posts += $request->method() === 'POST' && str_ends_with($request->url(), '/documents') ? 1 : 0;
+
+            return true;
+        });
+        $this->assertSame(1, $posts);
+    }
+
+    /** @return array<string, array{array<string, mixed>, string}> */
+    public static function foreignDocumentsBehindADuplicateVendorId(): array
+    {
+        return [
+            'another partner' => [['partner' => ['id' => 404, 'name' => 'Somebody Else']], 'partner_mismatch'],
+            'another currency' => [['partner' => ['id' => 303, 'name' => 'Test Buyer'], 'currency' => 'EUR'], 'currency_mismatch'],
+            'another date' => [['partner' => ['id' => 303, 'name' => 'Test Buyer'], 'invoice_date' => '2026-01-02'], 'invoice_date_mismatch'],
+            'a cancellation' => [['partner' => ['id' => 303, 'name' => 'Test Buyer'], 'type' => 'cancellation'], 'document_type_mismatch'],
+        ];
+    }
+
+    /** @param array<string, mixed> $overrides */
+    #[DataProvider('foreignDocumentsBehindADuplicateVendorId')]
+    public function test_a_document_found_behind_a_duplicate_vendor_id_is_not_adopted_when_it_does_not_match_the_invoice(array $overrides, string $messageCode): void
+    {
+        $invoice = $this->verifiedInvoice(400);
+        $this->postBody = BillingoResponses::error('Duplicate vendor id. (id:28f4b8a70696f69bfc29dfb964225275)');
+        $this->createdByPost = $overrides + BillingoResponses::invoice(4242, 'FT-2026-4242', false, CarbonImmutable::today('Europe/Budapest')->toDateString());
+
+        $result = $this->app->make(BillingoInvoiceProvider::class)->issue($invoice, $this->credentials(), self::OPERATION_KEY);
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame($messageCode, $result->messageCode);
+        $this->assertNull($result->invoiceNumber);
+    }
+
+    public function test_a_duplicate_vendor_id_answer_without_a_findable_document_stays_uncertain(): void
+    {
+        $invoice = $this->verifiedInvoice(400);
+        $this->postBody = BillingoResponses::error('Duplicate vendor id. (id:28f4b8a70696f69bfc29dfb964225275)');
+
+        $result = $this->app->make(BillingoInvoiceProvider::class)->issue($invoice, $this->credentials(), self::OPERATION_KEY);
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('duplicate_vendor_id_unresolved', $result->messageCode);
+    }
+
+    public function test_another_bad_request_message_is_still_a_definitive_rejection(): void
+    {
+        $invoice = $this->verifiedInvoice(400);
+        $this->postBody = BillingoResponses::error('Something else is wrong.');
+
+        $this->expectException(InvoiceProviderRejected::class);
+
+        $this->app->make(BillingoInvoiceProvider::class)->issue($invoice, $this->credentials(), self::OPERATION_KEY);
     }
 
     public function test_a_rejected_invoice_is_reissued_with_the_same_provider_reference_whatever_the_operation_key(): void
@@ -219,9 +293,15 @@ final class BillingoProviderRejectionTest extends TestCase
             'https://api.billingo.hu/v3/documents/vendor/*' => fn () => $this->vendorDocument === null
                 ? Http::response([], 404)
                 : Http::response($this->vendorDocument),
-            'https://api.billingo.hu/v3/documents' => fn () => $this->connectionFailure
-                ? throw new ConnectionException('timeout')
-                : Http::response(['message' => 'rejected', 'api_key' => 'test-api-key'], $this->documentStatus),
+            'https://api.billingo.hu/v3/documents' => function () {
+                if ($this->connectionFailure) {
+                    throw new ConnectionException('timeout');
+                }
+
+                $this->vendorDocument = $this->createdByPost ?? $this->vendorDocument;
+
+                return Http::response($this->postBody, $this->documentStatus);
+            },
         ]);
     }
 

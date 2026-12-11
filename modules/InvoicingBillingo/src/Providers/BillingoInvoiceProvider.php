@@ -26,6 +26,10 @@ use LogicException;
 
 final readonly class BillingoInvoiceProvider implements InvoiceProvider, InvoiceProviderDerivedReconciliation, InvoiceProviderPreflight
 {
+    private const int LIST_PAGE_SIZE = 100;
+
+    private const int LIST_MAX_PAGES = 5;
+
     public function __construct(
         private BillingoClient $client,
         private BillingoDocumentMapper $mapper,
@@ -118,7 +122,20 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
             return $this->documentResult($invoice, $existing, $vendorId);
         }
 
-        $response = $this->client->post($apiKey, 'documents', $this->mapper->map($invoice, $this->mappings->vendorReference($invoice)));
+        try {
+            $response = $this->client->post($apiKey, 'documents', $this->mapper->map($invoice, $this->mappings->vendorReference($invoice)));
+        } catch (BillingoApiException $exception) {
+            if ($exception->reason !== BillingoApiException::DUPLICATE_VENDOR_ID) {
+                throw $exception;
+            }
+
+            $existing = $this->documentByVendorId($apiKey, $vendorId);
+
+            return $existing === null
+                ? new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'duplicate_vendor_id_unresolved')
+                : $this->documentResult($invoice, $existing, $vendorId);
+        }
+
         $document = $response->json();
 
         if (! is_array($document)) {
@@ -253,6 +270,10 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
         } catch (UnsupportedInvoiceData $exception) {
             throw InvoiceProviderRejected::because('unsupported_invoice_data', null, $exception->missingFields);
         } catch (BillingoApiException $exception) {
+            if ($exception->reason === BillingoApiException::CANNOT_CANCEL_DOCUMENT) {
+                return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'cancellation_state_unknown');
+            }
+
             if ($this->isDefinitiveRejection($exception)) {
                 throw InvoiceProviderRejected::because('provider_http_error', $exception->httpStatus);
             }
@@ -278,21 +299,48 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
             throw InvoiceProviderRejected::because('original_not_cancelled');
         }
 
-        $related = $originalDocument['related_documents'] ?? null;
+        $window = $this->parseInvoiceDate($originalDocument['invoice_date'] ?? null);
+
+        if ($window === null) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'invalid_invoice_date');
+        }
+
+        $originalId = (int) $original->providerInvoiceId;
         $candidates = [];
+        $page = 1;
 
-        foreach (is_array($related) ? array_slice($related, 0, 10) : [] as $reference) {
-            $relatedId = is_array($reference) ? ($reference['id'] ?? null) : null;
+        do {
+            $list = $this->client->get($apiKey, 'documents', [
+                'type' => 'cancellation',
+                'start_date' => $window->toDateString(),
+                'end_date' => CarbonImmutable::today('Europe/Budapest')->addDay()->toDateString(),
+                'per_page' => self::LIST_PAGE_SIZE,
+                'page' => $page,
+            ])->json();
 
-            if (! is_int($relatedId) || $relatedId < 1 || $relatedId === (int) $original->providerInvoiceId) {
-                continue;
+            $items = is_array($list) ? ($list['data'] ?? null) : null;
+
+            if (! is_array($items)) {
+                return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'invalid_provider_response');
             }
 
-            $candidate = $this->document($apiKey, (string) $relatedId);
-
-            if ($candidate !== null && ($candidate['type'] ?? null) === 'cancellation' && ($candidate['id'] ?? null) === $relatedId) {
-                $candidates[] = $candidate;
+            foreach ($items as $item) {
+                if (is_array($item) && $this->cancels($item, $originalId, $original->invoiceNumber)) {
+                    $candidates[] = $item;
+                }
             }
+
+            $lastPage = $list['last_page'] ?? null;
+
+            if (! is_int($lastPage) || $lastPage < 1) {
+                return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'cancellation_lookup_incomplete');
+            }
+
+            $page++;
+        } while ($page <= $lastPage && $page <= self::LIST_MAX_PAGES);
+
+        if ($page <= $lastPage) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null, 'cancellation_lookup_incomplete');
         }
 
         if (count($candidates) !== 1) {
@@ -378,6 +426,12 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
             return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'currency_mismatch');
         }
 
+        $partnerId = is_array($document['partner'] ?? null) ? ($document['partner']['id'] ?? null) : null;
+
+        if ($partnerId !== null && (! is_int($partnerId) || $this->mappings->partnerIdFor($invoice) !== (string) $partnerId)) {
+            return new InvoiceProviderResult(InvoiceStatus::Uncertain, (string) $id, null, 'partner_mismatch');
+        }
+
         return new InvoiceProviderResult(InvoiceStatus::Issued, (string) $id, $number, invoiceDate: $invoiceDate);
     }
 
@@ -417,10 +471,18 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
             return null;
         }
 
-        $payload = $this->client->get(
-            $this->apiKey($credentials),
-            'documents/'.rawurlencode($providerInvoiceId).'/online-szamla',
-        )->json();
+        try {
+            $payload = $this->client->get(
+                $this->apiKey($credentials),
+                'documents/'.rawurlencode($providerInvoiceId).'/online-szamla',
+            )->json();
+        } catch (BillingoApiException $exception) {
+            if ($exception->httpStatus === 404) {
+                return ['status' => 'unknown'];
+            }
+
+            throw $exception;
+        }
 
         $status = is_array($payload) ? ($payload['status'] ?? null) : null;
 
@@ -473,6 +535,32 @@ final readonly class BillingoInvoiceProvider implements InvoiceProvider, Invoice
         }
 
         return $this->cancellationResult($document);
+    }
+
+    /** @param array<array-key, mixed> $document */
+    private function cancels(array $document, int $originalId, ?string $originalNumber): bool
+    {
+        $id = $document['id'] ?? null;
+
+        if (($document['type'] ?? null) !== 'cancellation' || ! is_int($id) || $id < 1 || $id === $originalId) {
+            return false;
+        }
+
+        $related = $document['related_documents'] ?? null;
+
+        foreach (is_array($related) ? array_slice($related, 0, 10) : [] as $reference) {
+            if (! is_array($reference) || ($reference['id'] ?? null) !== $originalId) {
+                continue;
+            }
+
+            $referencedNumber = $reference['invoice_number'] ?? null;
+
+            return $referencedNumber === null
+                || $originalNumber === null
+                || (is_string($referencedNumber) && trim($referencedNumber) === trim($originalNumber));
+        }
+
+        return false;
     }
 
     /** @param array<array-key, mixed> $document */

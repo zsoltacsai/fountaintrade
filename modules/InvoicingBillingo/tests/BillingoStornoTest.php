@@ -14,6 +14,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingBillingo\Client\BillingoApiException;
 use FountainTrade\InvoicingBillingo\Providers\BillingoInvoiceProvider;
 use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
+use FountainTrade\InvoicingBillingo\Tests\Fixtures\BillingoResponses;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -133,6 +134,53 @@ final class BillingoStornoTest extends TestCase
         }
     }
 
+    public function test_a_repeated_cancellation_race_leaves_the_storno_uncertain_for_reconciliation(): void
+    {
+        Http::fake([
+            self::BASE.'/42' => Http::response(BillingoResponses::invoice(42, 'FT-1', false, '2026-12-01')),
+            self::BASE.'/42/cancel' => Http::response(BillingoResponses::error('Cannot cancel the document (id:42).'), 400),
+        ]);
+
+        $result = $this->provider()->requestStorno($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('cancellation_state_unknown', $result->messageCode);
+        $this->assertNull($result->providerInvoiceId);
+    }
+
+    public function test_the_storno_that_lost_the_race_is_then_adopted_by_the_derived_reconciliation(): void
+    {
+        Http::fake([
+            self::BASE.'/42' => Http::sequence()
+                ->push(BillingoResponses::invoice(42, 'FT-1', false, '2026-12-01'))
+                ->push(BillingoResponses::invoice(42, 'FT-1', true, '2026-12-01')),
+            self::BASE.'/42/cancel' => Http::response(BillingoResponses::error('Cannot cancel the document (id:42).'), 400),
+            self::BASE.'?*' => Http::response(BillingoResponses::page([BillingoResponses::cancellation(77, 'ST-1', 42, 'FT-1', '2026-12-10')])),
+        ]);
+
+        $first = $this->provider()->requestStorno($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+        $second = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame('cancellation_state_unknown', $first->messageCode);
+        $this->assertSame(InvoiceStatus::Issued, $second->status);
+        $this->assertSame('ST-1', $second->invoiceNumber);
+    }
+
+    public function test_another_bad_request_answer_to_the_cancellation_is_still_a_definitive_rejection(): void
+    {
+        Http::fake([
+            self::BASE.'/42' => Http::response(BillingoResponses::invoice(42, 'FT-1', false, '2026-12-01')),
+            self::BASE.'/42/cancel' => Http::response(BillingoResponses::error('Something else is wrong.'), 400),
+        ]);
+
+        try {
+            $this->provider()->requestStorno($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+            $this->fail('Expected a definitive rejection.');
+        } catch (InvoiceProviderRejected $rejection) {
+            $this->assertSame(400, $rejection->httpStatus);
+        }
+    }
+
     public function test_an_unreadable_cancellation_response_leaves_the_outcome_uncertain(): void
     {
         Http::fake([
@@ -162,23 +210,47 @@ final class BillingoStornoTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_derived_reconciliation_adopts_the_single_cancellation_document_of_a_cancelled_original(): void
+    public function test_derived_reconciliation_adopts_the_cancellation_listed_for_the_original(): void
     {
-        Http::fake([
-            self::BASE.'/42' => Http::response($this->document(42, 'invoice', 'FT-1', true) + ['related_documents' => [['id' => 77, 'invoice_number' => 'ST-1']]]),
-            self::BASE.'/77' => Http::response($this->document(77, 'cancellation', 'ST-1', true, '2026-12-10')),
-        ]);
+        $this->fakeOriginal(true);
+        $this->fakeList([BillingoResponses::invoice(41, 'FT-0'), BillingoResponses::cancellation(77, 'ST-1', 42, 'FT-1', '2026-12-10')]);
 
         $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
 
         $this->assertSame(InvoiceStatus::Issued, $result->status);
         $this->assertSame('77', $result->providerInvoiceId);
         $this->assertSame('ST-1', $result->invoiceNumber);
+        $this->assertSame('2026-12-10', $result->invoiceDate?->toDateString());
+        Http::assertSent(function (ClientRequest $request): bool {
+            if (! str_contains($request->url(), '/documents?')) {
+                return false;
+            }
+
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            return $query['type'] === 'cancellation'
+                && $query['start_date'] === '2026-12-01'
+                && $query['end_date'] === CarbonImmutable::today('Europe/Budapest')->addDay()->toDateString()
+                && $query['per_page'] === '100'
+                && $query['page'] === '1';
+        });
+    }
+
+    public function test_the_measured_direction_is_used_the_original_does_not_list_its_cancellation(): void
+    {
+        $this->fakeOriginal(true);
+        $this->fakeList([BillingoResponses::cancellation(77, 'ST-1', 42, 'FT-1')]);
+        $this->assertSame([], BillingoResponses::invoice(42, 'FT-1', true)['related_documents']);
+
+        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame(InvoiceStatus::Issued, $result->status);
+        Http::assertSentCount(2);
     }
 
     public function test_derived_reconciliation_reports_an_uncancelled_original_as_a_rejection(): void
     {
-        Http::fake([self::BASE.'/42' => Http::response($this->document(42, 'invoice', 'FT-1', false))]);
+        $this->fakeOriginal(false);
 
         try {
             $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
@@ -186,26 +258,172 @@ final class BillingoStornoTest extends TestCase
         } catch (InvoiceProviderRejected $rejection) {
             $this->assertSame('original_not_cancelled', $rejection->reason);
         }
+
+        Http::assertSentCount(1);
     }
 
-    public function test_derived_reconciliation_stays_uncertain_without_exactly_one_cancellation_document(): void
+    public function test_derived_reconciliation_stays_uncertain_when_two_cancellations_point_at_the_original(): void
     {
-        Http::fake([
-            self::BASE.'/42' => Http::response($this->document(42, 'invoice', 'FT-1', true) + ['related_documents' => [['id' => 77], ['id' => 78]]]),
-            self::BASE.'/77' => Http::response($this->document(77, 'cancellation', 'ST-1', true, '2026-12-10')),
-            self::BASE.'/78' => Http::response($this->document(78, 'cancellation', 'ST-2', true, '2026-12-10')),
-        ]);
+        $this->fakeOriginal(true);
+        $this->fakeList([BillingoResponses::cancellation(77, 'ST-1', 42, 'FT-1'), BillingoResponses::cancellation(78, 'ST-2', 42, 'FT-1')]);
 
-        $ambiguous = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
-        $this->assertSame('cancellation_document_ambiguous', $ambiguous->messageCode);
+        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
 
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('cancellation_document_ambiguous', $result->messageCode);
     }
 
-    public function test_derived_reconciliation_stays_uncertain_when_no_cancellation_document_is_linked(): void
+    /** @return array<string, array{array<array-key, mixed>}> */
+    public static function listsWithoutACancellationOfTheOriginal(): array
     {
-        Http::fake([self::BASE.'/42' => Http::response($this->document(42, 'invoice', 'FT-1', true))]);
-        $missing = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
-        $this->assertSame('cancellation_document_not_found', $missing->messageCode);
+        $unrelated = BillingoResponses::cancellation(77, 'ST-1', 43, 'FT-9');
+
+        return [
+            'empty list' => [[]],
+            'cancellation of another document' => [[$unrelated]],
+            'cancellation with bare integer references' => [[['related_documents' => [42]] + $unrelated]],
+            'cancellation with a string identifier' => [[['related_documents' => [['id' => '42']]] + $unrelated]],
+            'cancellation without references' => [[['related_documents' => []] + $unrelated]],
+            'invoice that references the original' => [[['type' => 'invoice'] + BillingoResponses::cancellation(77, 'ST-1', 42, 'FT-1')]],
+            'the original itself' => [[['related_documents' => [['id' => 42]]] + ['type' => 'cancellation'] + BillingoResponses::invoice(42, 'FT-1', true)]],
+            'a non-array item' => [['ST-1']],
+            'a reference that carries another invoice number' => [[BillingoResponses::cancellation(77, 'ST-1', 42, 'FT-OTHER')]],
+            'a reference whose invoice number is not a string' => [[['related_documents' => [['id' => 42, 'invoice_number' => 1]]] + $unrelated]],
+        ];
+    }
+
+    /** @param array<array-key, mixed> $items */
+    #[DataProvider('listsWithoutACancellationOfTheOriginal')]
+    public function test_derived_reconciliation_stays_uncertain_without_a_valid_cancellation_of_the_original(array $items): void
+    {
+        $this->fakeOriginal(true);
+        $this->fakeList($items);
+
+        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('cancellation_document_not_found', $result->messageCode);
+    }
+
+    public function test_a_reference_without_an_invoice_number_still_identifies_the_original_by_its_id(): void
+    {
+        $this->fakeOriginal(true);
+        $this->fakeList([['related_documents' => [['id' => 42]]] + BillingoResponses::cancellation(77, 'ST-1', 42, 'FT-1')]);
+
+        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame(InvoiceStatus::Issued, $result->status);
+        $this->assertSame('ST-1', $result->invoiceNumber);
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function listingsWithoutAKnownPageCount(): array
+    {
+        return [
+            'no last page' => [['last_page' => null]],
+            'a last page of the wrong type' => [['last_page' => '1']],
+            'a last page below one' => [['last_page' => 0]],
+        ];
+    }
+
+    /** @param array<string, mixed> $override */
+    #[DataProvider('listingsWithoutAKnownPageCount')]
+    public function test_a_listing_without_a_known_page_count_is_not_taken_as_complete(array $override): void
+    {
+        $this->fakeOriginal(true);
+        Http::fake(fn (ClientRequest $request) => str_contains($request->url(), 'type=cancellation')
+            ? Http::response($override + BillingoResponses::page([BillingoResponses::cancellation(77, 'ST-1', 42, 'FT-1')]))
+            : Http::response(BillingoResponses::invoice(42, 'FT-1', true, '2026-12-01')));
+
+        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('cancellation_lookup_incomplete', $result->messageCode);
+    }
+
+    public function test_derived_reconciliation_follows_the_pages_of_the_listing(): void
+    {
+        $pages = [
+            1 => BillingoResponses::page([BillingoResponses::cancellation(70, 'ST-0', 43, 'FT-9')], 1, 2),
+            2 => BillingoResponses::page([BillingoResponses::cancellation(77, 'ST-1', 42, 'FT-1')], 2, 2),
+        ];
+        $requested = [];
+        Http::fake(function (ClientRequest $request) use ($pages, &$requested) {
+            if (! str_contains($request->url(), 'type=cancellation')) {
+                return Http::response(BillingoResponses::invoice(42, 'FT-1', true, '2026-12-01'));
+            }
+
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+            $requested[] = (int) $query['page'];
+
+            return Http::response($pages[(int) $query['page']]);
+        });
+
+        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame(InvoiceStatus::Issued, $result->status);
+        $this->assertSame('77', $result->providerInvoiceId);
+        $this->assertSame([1, 2], $requested);
+    }
+
+    public function test_derived_reconciliation_gives_up_at_the_page_limit_instead_of_guessing(): void
+    {
+        $requested = 0;
+        Http::fake(function (ClientRequest $request) use (&$requested) {
+            if (! str_contains($request->url(), 'type=cancellation')) {
+                return Http::response(BillingoResponses::invoice(42, 'FT-1', true, '2026-12-01'));
+            }
+
+            $requested++;
+
+            return Http::response(BillingoResponses::page([BillingoResponses::cancellation(70, 'ST-0', 43, 'FT-9')], 1, 50));
+        });
+
+        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('cancellation_lookup_incomplete', $result->messageCode);
+        $this->assertSame(5, $requested);
+    }
+
+    public function test_derived_reconciliation_does_not_adopt_a_match_it_cannot_prove_unique(): void
+    {
+        Http::fake(fn (ClientRequest $request) => str_contains($request->url(), 'type=cancellation')
+            ? Http::response(BillingoResponses::page([BillingoResponses::cancellation(77, 'ST-1', 42, 'FT-1')], 1, 50))
+            : Http::response(BillingoResponses::invoice(42, 'FT-1', true, '2026-12-01')));
+
+        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame('cancellation_lookup_incomplete', $result->messageCode);
+    }
+
+    /** @return array<string, array{mixed}> */
+    public static function unreadableListings(): array
+    {
+        return ['no data key' => [['total' => 0]], 'data is not a list' => [['data' => 'x']], 'not json' => ['plain text']];
+    }
+
+    #[DataProvider('unreadableListings')]
+    public function test_an_unreadable_listing_leaves_the_outcome_uncertain(mixed $body): void
+    {
+        Http::fake(fn (ClientRequest $request) => ! str_contains($request->url(), 'type=cancellation')
+            ? Http::response(BillingoResponses::invoice(42, 'FT-1', true, '2026-12-01'))
+            : (is_array($body) ? Http::response($body) : Http::response((string) $body, 200)));
+
+        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('invalid_provider_response', $result->messageCode);
+    }
+
+    public function test_an_original_without_a_readable_invoice_date_cannot_anchor_the_listing(): void
+    {
+        Http::fake([self::BASE.'/42' => Http::response(['invoice_date' => 'yesterday'] + BillingoResponses::invoice(42, 'FT-1', true))]);
+
+        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame('invalid_invoice_date', $result->messageCode);
+        Http::assertSentCount(1);
     }
 
     public function test_the_vendor_reference_reconciliation_does_not_run_for_derived_documents(): void
@@ -216,51 +434,6 @@ final class BillingoStornoTest extends TestCase
 
         $this->assertSame('derived_reconciliation_required', $result->messageCode);
         Http::assertNothingSent();
-    }
-
-    public function test_related_documents_given_as_bare_integers_are_ignored_and_never_fetched(): void
-    {
-        Http::fake([self::BASE.'/42' => Http::response($this->document(42, 'invoice', 'FT-1', true) + ['related_documents' => [77, '78', null, true]])]);
-
-        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
-
-        $this->assertSame('cancellation_document_not_found', $result->messageCode);
-        Http::assertSentCount(1);
-    }
-
-    public function test_related_documents_with_unusable_identifiers_are_skipped(): void
-    {
-        Http::fake([self::BASE.'/42' => Http::response($this->document(42, 'invoice', 'FT-1', true) + ['related_documents' => [['id' => '77'], ['id' => 0], ['id' => 42], ['id' => -3], ['invoice_number' => 'ST-1']]])]);
-
-        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
-
-        $this->assertSame('cancellation_document_not_found', $result->messageCode);
-        Http::assertSentCount(1);
-    }
-
-    public function test_a_related_document_that_is_not_a_cancellation_is_not_adopted(): void
-    {
-        Http::fake([
-            self::BASE.'/42' => Http::response($this->document(42, 'invoice', 'FT-1', true) + ['related_documents' => [['id' => 77]]]),
-            self::BASE.'/77' => Http::response($this->document(77, 'modification', 'MOD-1', false, '2026-12-10')),
-        ]);
-
-        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
-
-        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
-        $this->assertSame('cancellation_document_not_found', $result->messageCode);
-    }
-
-    public function test_a_related_document_whose_identifier_differs_from_the_link_is_not_adopted(): void
-    {
-        Http::fake([
-            self::BASE.'/42' => Http::response($this->document(42, 'invoice', 'FT-1', true) + ['related_documents' => [['id' => 77]]]),
-            self::BASE.'/77' => Http::response($this->document(99, 'cancellation', 'ST-9', true, '2026-12-10')),
-        ]);
-
-        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
-
-        $this->assertSame('cancellation_document_not_found', $result->messageCode);
     }
 
     public function test_a_derived_document_that_is_not_a_storno_is_not_reconciled_through_the_original(): void
@@ -306,12 +479,11 @@ final class BillingoStornoTest extends TestCase
     }
 
     #[DataProvider('derivedLookupFailures')]
-    public function test_a_failing_lookup_of_the_related_document_is_surfaced_without_a_verdict(int $status): void
+    public function test_a_failing_listing_is_surfaced_without_a_verdict(int $status): void
     {
-        Http::fake([
-            self::BASE.'/42' => Http::response($this->document(42, 'invoice', 'FT-1', true) + ['related_documents' => [['id' => 77]]]),
-            self::BASE.'/77' => Http::response(['message' => 'x'], $status),
-        ]);
+        Http::fake(fn (ClientRequest $request) => str_contains($request->url(), 'type=cancellation')
+            ? Http::response(BillingoResponses::error('x'), $status)
+            : Http::response(BillingoResponses::invoice(42, 'FT-1', true, '2026-12-01')));
 
         try {
             $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
@@ -379,7 +551,7 @@ final class BillingoStornoTest extends TestCase
         $vendorA = $directory->vendorIdForInvoice($tenantA);
         $this->assertNotSame($vendorA, $directory->vendorIdForInvoice($tenantB));
         Http::fake([
-            'https://api.billingo.hu/v3/documents/vendor/'.$vendorA => Http::response($this->document(42, 'invoice', 'FT-1', false, CarbonImmutable::today('Europe/Budapest')->toDateString())),
+            'https://api.billingo.hu/v3/documents/vendor/'.$vendorA => Http::response(array_diff_key($this->document(42, 'invoice', 'FT-1', false, CarbonImmutable::today('Europe/Budapest')->toDateString()), ['partner' => true])),
             'https://api.billingo.hu/v3/documents/vendor/*' => Http::response([], 404),
         ]);
 
@@ -433,7 +605,22 @@ final class BillingoStornoTest extends TestCase
     /** @return array<string, mixed> */
     private function document(int $id, string $type, string $number, bool $cancelled, string $date = '2026-12-01'): array
     {
-        return ['id' => $id, 'type' => $type, 'invoice_number' => $number, 'cancelled' => $cancelled, 'invoice_date' => $date];
+        $document = $type === 'cancellation'
+            ? BillingoResponses::cancellation($id, $number, 42, 'FT-1', $date)
+            : BillingoResponses::invoice($id, $number, $cancelled, $date);
+
+        return ['type' => $type] + $document;
+    }
+
+    private function fakeOriginal(bool $cancelled): void
+    {
+        Http::fake([self::BASE.'/42' => Http::response(BillingoResponses::invoice(42, 'FT-1', $cancelled, '2026-12-01'))]);
+    }
+
+    /** @param array<array-key, mixed> $items */
+    private function fakeList(array $items): void
+    {
+        Http::fake([self::BASE.'?*' => Http::response(BillingoResponses::page($items))]);
     }
 
     private function original(string $providerId = '42', InvoiceStatus $status = InvoiceStatus::Issued, string $providerCode = 'billingo'): InvoiceData

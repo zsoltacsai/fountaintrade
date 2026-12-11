@@ -1,0 +1,2 @@
+### 2026-12-15, Claude, InvoicingBillingo: a mért Billingo-válaszalakra igazított egyeztetés és hibakezelés
+- Részletek: [`docs/handoff/entries/2026-12-15-billingo-real-response-shape.md`](../../../handoff/entries/2026-12-15-billingo-real-response-shape.md). A sztornó egyeztetése a `type=cancellation` listából, a `Duplicate vendor id` és az ismételt sztornó 400 kezelése, `onlineSzamlaStatus` 404; a mért válaszalak a `details.md`-ben.
