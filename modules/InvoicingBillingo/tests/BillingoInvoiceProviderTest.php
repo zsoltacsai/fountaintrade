@@ -17,6 +17,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceProviderRejected;
 use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
+use FountainTrade\InvoicingBillingo\Client\BillingoApiException;
 use FountainTrade\InvoicingBillingo\Providers\BillingoInvoiceProvider;
 use FountainTrade\InvoicingBillingo\Providers\InvoicingBillingoServiceProvider;
 use FountainTrade\InvoicingBillingo\Providers\UnsupportedInvoiceData;
@@ -376,6 +377,22 @@ final class BillingoInvoiceProviderTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_a_missing_online_szamla_record_is_reported_as_an_unknown_status_instead_of_an_exception(): void
+    {
+        Http::fake(['https://api.billingo.hu/v3/documents/42/online-szamla' => Http::response(['error' => ['message' => 'NavOnlineSzamla is not found.']], 404)]);
+
+        $this->assertSame(['status' => 'unknown'], $this->app->make(BillingoInvoiceProvider::class)->onlineSzamlaStatus('42', $this->credentials()));
+    }
+
+    public function test_other_online_szamla_failures_still_surface(): void
+    {
+        Http::fake(['https://api.billingo.hu/v3/documents/42/online-szamla' => Http::response([], 500)]);
+
+        $this->expectException(BillingoApiException::class);
+
+        $this->app->make(BillingoInvoiceProvider::class)->onlineSzamlaStatus('42', $this->credentials());
+    }
+
     public function test_pdf_download_and_online_szamla_status_use_provider_document_id(): void
     {
         Http::fake([
@@ -430,6 +447,65 @@ final class BillingoInvoiceProviderTest extends TestCase
         $this->assertSame($messageCode, $result->messageCode);
         $this->assertSame($messageCode === null ? 'FT-2026-42' : null, $result->invoiceNumber);
         $this->assertSame('42', $result->providerInvoiceId);
+    }
+
+    /** @return array<string, array{array<string, mixed>, string|null}> */
+    public static function providerPartners(): array
+    {
+        return [
+            'the mapped partner' => [['partner' => ['id' => 303, 'name' => 'Test Buyer']], null],
+            'no partner in the answer' => [[], null],
+            'a partner without an identifier' => [['partner' => ['name' => 'Test Buyer']], null],
+            'another partner' => [['partner' => ['id' => 404, 'name' => 'Somebody Else']], 'partner_mismatch'],
+            'a partner identifier of the wrong type' => [['partner' => ['id' => '303']], 'partner_mismatch'],
+        ];
+    }
+
+    /** @param array<string, mixed> $extra */
+    #[DataProvider('providerPartners')]
+    public function test_reconciliation_accepts_the_document_only_when_the_partner_agrees(array $extra, ?string $messageCode): void
+    {
+        [$tenantId] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+        $invoice = $this->issueableInvoice($tenantId, invoiceDate: CarbonImmutable::today('Europe/Budapest'));
+        $this->app->make(BillingoTenantMappingDirectory::class)->mapBuyer($invoice, '303');
+        Http::fake([
+            'https://api.billingo.hu/v3/documents/vendor/'.$this->vendorId($invoice) => Http::response([
+                'id' => 42,
+                'invoice_number' => 'FT-2026-42',
+                'type' => 'invoice',
+                'cancelled' => false,
+                'invoice_date' => CarbonImmutable::today('Europe/Budapest')->toDateString(),
+            ] + $extra, 200),
+        ]);
+
+        $result = $this->app->make(BillingoInvoiceProvider::class)->reconcile($invoice, $this->credentials(), 'operation-key-12345678');
+
+        $this->assertSame($messageCode === null ? InvoiceStatus::Issued : InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame($messageCode, $result->messageCode);
+        $this->assertSame($messageCode === null ? 'FT-2026-42' : null, $result->invoiceNumber);
+    }
+
+    public function test_reconciliation_does_not_adopt_a_document_with_a_partner_when_the_buyer_has_no_mapping(): void
+    {
+        [$tenantId] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+        $invoice = $this->issueableInvoice($tenantId, invoiceDate: CarbonImmutable::today('Europe/Budapest'));
+        Http::fake([
+            'https://api.billingo.hu/v3/documents/vendor/'.$this->vendorId($invoice) => Http::response([
+                'id' => 42,
+                'invoice_number' => 'FT-2026-42',
+                'type' => 'invoice',
+                'cancelled' => false,
+                'invoice_date' => CarbonImmutable::today('Europe/Budapest')->toDateString(),
+                'partner' => ['id' => 303],
+            ], 200),
+        ]);
+
+        $result = $this->app->make(BillingoInvoiceProvider::class)->reconcile($invoice, $this->credentials(), 'operation-key-12345678');
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('partner_mismatch', $result->messageCode);
     }
 
     private function credentials(): InvoiceProviderCredentials

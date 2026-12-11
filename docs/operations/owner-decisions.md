@@ -1,6 +1,6 @@
 # Owner-döntések a pilot indulásához
 
-Állapot: 2026-12-14 (a döntések rögzítése; a lap 2026-12-09-én készült; a D20–D26 a Billing B11 nyitott pontjainak döntése). Ezek a döntések a Tulajdonosé (Zsolté); **ügynök nem hozza meg őket**, és nem hoz létre hozzájuk fiókot, kulcsot vagy URL-t. A „Döntés” mezők a Tulajdonos 2026-12-09-i szóbeli döntéseit rögzítik, amelyeket a koordináló (orchestrator) szál adott át; a tárba írt kulcsot, fiókot vagy URL-t egyik sem tartalmaz. Ahol a Tulajdonos a részletet a koordináló szálra bízta, a bejegyzés ezt jelzi. A lista a [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) hivatkozásainak (D1–D15) forrása. Minden tétel: mit blokkol, a lehetőségek, és egy **ajánlás**. A szolgáltatókra vonatkozó megjegyzések általános ismereten alapulnak, a repóban nem ellenőrizhetők: **a döntés előtt a szolgáltató oldalán ellenőrizendők** (ár, régió, funkciók, feltételek változhatnak).
+Állapot: 2026-12-15 (a döntések rögzítése; a lap 2026-12-09-én készült; a D20–D26 a Billing B11 nyitott pontjainak döntése, a D27 az ÁFA-kerekítésé). Ezek a döntések a Tulajdonosé (Zsolté); **ügynök nem hozza meg őket**, és nem hoz létre hozzájuk fiókot, kulcsot vagy URL-t. A „Döntés” mezők a Tulajdonos 2026-12-09-i szóbeli döntéseit rögzítik, amelyeket a koordináló (orchestrator) szál adott át; a tárba írt kulcsot, fiókot vagy URL-t egyik sem tartalmaz. Ahol a Tulajdonos a részletet a koordináló szálra bízta, a bejegyzés ezt jelzi. A lista a [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) hivatkozásainak (D1–D15) forrása. Minden tétel: mit blokkol, a lehetőségek, és egy **ajánlás**. A szolgáltatókra vonatkozó megjegyzések általános ismereten alapulnak, a repóban nem ellenőrizhetők: **a döntés előtt a szolgáltató oldalán ellenőrizendők** (ár, régió, funkciók, feltételek változhatnak).
 
 A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../pilot-install-checklist.md`](../pilot-install-checklist.md) 10. pontja szerint) és ennek a lapnak a „Döntés” soraiban. **Ami a „Döntés” sorban nem szerepel, az nincs eldöntve**; a nyitott kérdések a lap végén, a „Nyitott pontok” szakaszban vannak.
 
@@ -34,6 +34,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | D24 hiányzó adószám | döntve (2026-12-14): `review`, 90 nap, utána lejár |
 | D25 öncsalás | döntve (2026-12-14): a pilot után; az ajánlói flag a pilotban ki |
 | D26 zár megtartása lemondás után | döntve (2026-12-14): 30 nap |
+| D27 ÁFA-kerekítés | döntve (2026-12-15): ÁFA-kulcsonként kerekítünk (a kulcs nettó összegére számolt ÁFA), nem soronként; a kód külön szelet, addig a Billingo `summary` a mérvadó; a könyvelői/jogi megerősítés a nyilvános indulás előtt kell, a pilotot nem érinti |
 
 ## Mi blokkol mit
 
@@ -49,6 +50,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | D20 és D21 árváltoztatás | az **első áremelést** (az ÁSZF-záradék, a Resend feladó-domain és a B11b elkészülte előtt áremelés nem hirdethető); a pilotot nem | az első áremelés előtt |
 | D22 árgarancia | a `billing.price-guarantee` flag bekapcsolását (jogi szöveg, a kód igazítása a döntéshez, az `early_customer_guarantee_until` beállítása); a pilotot nem (a flag ki marad) | a flag bekapcsolása előtt |
 | D23–D25 ajánlói program | a `billing.referrals` flag bekapcsolását (a jutalom kézi jóváírása, a nyilvános szabályzat, az adózás, az öncsalás-szabályok kódja); a pilotot nem (a flag ki marad) | a flag bekapcsolása előtt |
+| D27 ÁFA-kerekítés | a soronkénti kerekítés cseréjét ÁFA-kulcsonkénti kerekítésre (külön szelet); a Billingo-sztornó és a számlaösszegek egyezését a nyilvános indulás előtt; a pilotot nem (a pilot számlakiállítás nélkül indul, D16, és a Billingo `summary` a mérvadó) | a nyilvános indulás és az önálló online számlázás előtt |
 | D4 szívverés, D8 hibafigyelés | nem blokkol, de nélküle a pilot alatt kézi, napi ellenőrzés kell | a pilot első hete |
 | D5 jogi átnézés | az **első külső** bérlőt (belső pilotnál tervezetként, tudomásul vétellel mehet) | az első külső ügyfél előtt |
 | D6 könyvelő | az éles NAV-beküldést és a nyitó adatok modelljét; a sandbox-pilotot nem | az éles NAV előtt |
@@ -285,7 +287,15 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 - **Döntés (2026-12-14, a Tulajdonos a koordináló szálon át):** **30 nap** a lemondás után, utána az aktuális ár (a 30 napon belüli újraaktiválás megtartja a zárat).
 - **Hatás:** megegyezik a mai kóddal (`PriceLockManager::REACTIVATION_DAYS`).
 
-> A Billing modul tervdokumentumának (`../billing-module-design.md`) saját, modulon belüli D-sorszámozása van (D1–D21); az itteni D20–D26 a pilot Owner-döntései, a két sorszám nem azonos.
+## D27. ÁFA-kerekítés: ÁFA-kulcsonként, nem soronként
+
+- **Kérdés:** a számla ÁFA-ját soronként kerekítsük és adjuk össze (a mai kód), vagy ÁFA-kulcsonként a kulcs nettó összegére számolva (a Billingo módja).
+- **Döntés (2026-12-15, a Tulajdonos a koordináló szálon át):** **ÁFA-kulcsonként kerekítünk**: az ÁFA a kulcshoz tartozó sorok nettó összegéből készül, egyszer kerekítve. Indok: a szoftver önálló online számlázóként is működni fog, és a Billingo is így kerekít, így a két oldal összege egyezik.
+- **Mérés (2026-12-11, Billingo próbafiók, nyers API):** 3 × 5 Ft, 27%: a mi soronkénti kerekítésünk nettó 15, ÁFA 3, bruttó 18; a Billingo nettó 15, ÁFA 4, bruttó 19. Ez a kód elfogadási tesztje a későbbi szeleten.
+- **Hatás:** a kód még soronként kerekít (`DraftInvoices`, a Core `VatCalculator`, a Billingo-leképezés): a váltás **külön szelet**, nem része a Billingo-válaszalak javításának. Addig a számla mérvadó összegei a Billingo válaszának `summary` részéből jönnek, és a Billingo-hívás előtti helyi összeg eltérhet. A pilot számlakiállítás nélkül indul (D16), ezért nem érinti.
+- **Nyitott:** a könyvelői/jogi megerősítés (a D6 „ÁFA-kerekítés” kérdése) a nyilvános indulás előtt; a pilotot nem blokkolja.
+
+> A Billing modul tervdokumentumának (`../billing-module-design.md`) saját, modulon belüli D-sorszámozása van (D1–D21); az itteni D20–D27 a pilot Owner-döntései, a két sorszám nem azonos.
 
 ## Nyitott pontok (a Tulajdonosnál)
 

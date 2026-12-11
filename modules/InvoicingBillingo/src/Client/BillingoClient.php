@@ -43,10 +43,29 @@ final class BillingoClient
         }
 
         if (! $response->successful()) {
-            throw new BillingoApiException($response->status());
+            throw new BillingoApiException($response->status(), $this->reasonOf($response));
         }
 
         return $response;
+    }
+
+    private function reasonOf(Response $response): ?string
+    {
+        if ($response->status() !== 400) {
+            return null;
+        }
+
+        $message = $response->json('error.message');
+
+        if (! is_string($message)) {
+            return null;
+        }
+
+        return match (true) {
+            str_starts_with($message, 'Duplicate vendor id') => BillingoApiException::DUPLICATE_VENDOR_ID,
+            str_starts_with($message, 'Cannot cancel the document') => BillingoApiException::CANNOT_CANCEL_DOCUMENT,
+            default => null,
+        };
     }
 
     private function baseUrl(): string
