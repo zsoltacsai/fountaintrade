@@ -15,6 +15,7 @@ A beszerzés magja: beszállítói törzs és áruátvételek, amelyek a válasz
 
 - **Import (megoldva, I3):** a beszállítót csak a `Services\SupplierWriter` írja (űrlap és import egyaránt); az import a Core `ImportTarget` szerződés `Import\SupplierImportTarget` megvalósítása, a `SupplierDirectory` olvasó marad.
 
+- **Architekt (PR3, utolsó beszerzési ár):** a beszerzési ár törzsadatként való visszaírása a Catalogba (új `Catalog\Contracts` felület vagy árszelet, pl. „utolsó beszerzési ár” a terméken) és az egységköltség átadása a `StockMovementInput`-ban; a Purchasing addig csak a saját bevételezéseiből számolt javaslatot ad (`GET /app/purchasing/orders/last-price`).
 - **Architekt:** a készletértékeléshez a `StockLedger`/`StockMovementInput` kiegészítése egységköltséggel (a beszerzési ár átvezetése a készletértékbe).
 
 ## Részletek és napló

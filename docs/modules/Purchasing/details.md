@@ -42,6 +42,15 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - **Szerződés (additív):** `PurchaseReceiptData` (`orderId`, `deliveryNoteNumber`), `PurchaseReceiptLineData` (`orderLineId`), `PurchaseReceived` (záró `orderId`), `PurchaseOrderChanged` (`PARTIALLY_RECEIVED`, `RECEIVED`), `InvalidPurchase` (`over_receipt`, `unknown_order_line`, `idempotency_conflict`). Régi hívók változtatás nélkül működnek.
 - **UI:** `purchasing/Orders.vue` „Áru átvétele” panel (a nyitott mennyiséggel előtöltve, szállítólevélszám, megjegyzés); a kulcs a panel megnyitásakor generálódik, így az ismételt elküldés ugyanazt a kulcsot használja.
 
+## Utolsó beszerzési ár (PR3, `purchasing.orders` flag mögött)
+
+- **Végpont:** `GET /app/purchasing/orders/last-price?sku=<cikkszám>[&supplier_id=<id>]` (`purchasing.view`, `feature:purchasing.orders`, kikapcsolva 404; csak olvas). Válasz: `last_price` (`null`, ha nincs előzmény vagy ismeretlen a cikkszám) vagy `product_id`, `unit_cost` (főegység, a rendelés-űrlap formátumában), `unit_cost_net_formatted`, `vat_rate_bp`, `currency`, `receipt_id`, `supplier_id`, `supplier_name`, `received_at`, `same_supplier`.
+- **Szabály:** a termék legutóbbi bevételezési sorának nettó egységköltsége (`received_at`, majd bizonylat-`id`, majd sor-`id` szerint a legutóbbi), a **bérlő pénznemében** (más pénznemű bizonylat kimarad). Ha `supplier_id` adott és attól a beszállítótól volt átvétel, annak a legutóbbi ára (`same_supplier: true`); ennek híján bármely beszállító legutóbbi ára (`false`). A rendeléshez kötött és az önálló bevételezés egyaránt számít; az anonimizált (beszállító nélküli) bizonylat is, `supplier_name: null`-lal.
+- **Szolgáltatás:** `Purchasing\LastPurchasePrices::forProducts(list<int>, ?int): array<int, LastPurchasePrice>`, legfeljebb 100 termékre, **legfeljebb két lekérdezéssel** (ablakfüggvényes `ROW_NUMBER() OVER (PARTITION BY product_id ...)`, a bérlő azonosítója kifejezetten a feltételben; a második csak a beszállítónál hiányzó termékekre), így a lekérdezésszám a termékek számától független. Bérlő nélkül `unknown_tenant`.
+- **Index:** bővítő migráció `2026_12_11_100000`: `purchasing_receipt_lines (tenant_id, product_id, id)`; új oszlop vagy tábla nincs.
+- **UI:** `purchasing/Orders.vue` rendelés-űrlap: a cikkszám elhagyásakor (blur) lekéri a javaslatot, megjeleníti („Utolsó költség ettől a beszállítótól: … / Utolsó költség: …, <beszállító>”), és ha az egységköltség még üres vagy `0.00`, ki is tölti (az ÁFA-kulccsal együtt); egyébként az „Átvétel” gombbal vehető át. A kérés elveszett vagy késői válasza (közben megváltozott cikkszám) eldobódik.
+- **Nincs** visszaírás a Catalogba és nincs egységköltség a készletmozgásban: ezek Architekt-igények (lásd a modul `AGENTS.md` Szerződés-igények szakaszát); a javaslat csak ajánlás, a rendelés ára a felhasználó által megadott érték.
+
 ## Adatalanyi jogok (7a. S7)
 
 - `Privacy\SupplierPersonalDataSource` és `Privacy\SupplierPersonalDataEraser` (`supplier` tárgy, `priority()` 100): az export a beszállító rekordját és a bevételezései megjegyzéseit adja; a törlő anonimizálja (név `[anonymized #id]`, adószám, e-mail, telefon, cím, megjegyzés ürül, inaktív; a bevételezések `note` mezője is ürül), a bevételezések (`supplier_id`, `supplier_name` pillanatkép) számviteli bizonylatként maradnak (`retained`, `accounting_records`). A felvételhez külön gomb a beszállítói oldalon még nincs; a Core `POST /app/privacy/requests` `subject_type=supplier` értékkel működik.
@@ -86,6 +95,10 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | 30 | azonos kulccsal ismételt átvétel | kétszer küldik | az eredeti bizonylat (200, `replayed`), nincs új készletmozgás, esemény, audit; azonos kulcs más kéréssel 422 (`idempotency_key`); a kulcs bérlőnként független | Teszt |
 | 31 | Pénztáros vagy Könyvelő; idegen bérlő; flag ki | átvételt kísérel meg | 403; 404; 404, az állapot és a készlet változatlan | Teszt |
 | 32 | önálló áruátvétel kulccsal / kulcs nélkül | ismétlik | kulccsal egy bizonylat, kulcs nélkül (a régi viselkedés) két bizonylat | Teszt |
+| 33 | egy termék több bevételezése | az utolsó árat kérik | a legutóbbi `received_at` (azonos időnél a nagyobb azonosító) egységköltsége; azonos beszállítótól előnyben, ennek híján bármely beszállítóé; más pénznemű, idegen bérlői bizonylat kimarad | Teszt |
+| 34 | nincs előzmény vagy ismeretlen cikkszám | az utolsó árat kérik | 200, `last_price: null` | Teszt |
+| 35 | 2, illetve 30 termék | az utolsó árakat kérik a szolgáltatással | a lekérdezésszám azonos | Teszt |
+| 36 | Pénztáros vagy Könyvelő; flag ki; hiányzó vagy hibás paraméter | az utolsó ár végpontját hívja | 403; 404; 422 (`sku`, `supplier_id`) | Teszt |
 
 ## Import: visszavonás (I5)
 
@@ -120,6 +133,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `purchasing_receipt_lines` (`tenant_id`, `receipt_id`, `product_id`, `description`, `quantity` `decimal(12,3)`, `unit_cost_net`, `vat_rate_basis_points`, net/vat/gross; kompozit FK a bizonylatra, cascade; a PR2-vel nullable `order_line_id`, index `(tenant_id, order_line_id)`).
 - `purchasing_orders` (`tenant_id`, `number`, `status` string(20), `supplier_id` nullable FK `nullOnDelete`, `supplier_name` pillanatkép, `location_id`, `currency_code`, net/vat/gross, `expected_on` date nullable, `note`, `actor_id`, `placed_at`, `cancelled_at`, időbélyegek; egyedi `(tenant_id, id)` és `(tenant_id, number)`, index `(tenant_id, status, id)` és `(tenant_id, supplier_id)`). Bővítő (új tábla) migráció: `2026_12_09_100000`.
 - `purchasing_order_lines` (a receipt-sor mezői `order_id`-val, kompozit FK a rendelésre, cascade; index `(tenant_id, order_id, id)` és `(tenant_id, product_id)`; a PR2-vel `received_quantity` `decimal(12,3)`, alapértelmezett 0: a tételre eddig átvett mennyiség).
+- `purchasing_receipt_lines`: a PR3 bővítő migrációja (`2026_12_11_100000`) a `(tenant_id, product_id, id)` indexet adja az utolsó ár lekérdezéséhez.
 - `purchasing_order_sequences` (`tenant_id` elsődleges kulcs, `next_number`): a bérlőnkénti sorszám számlálója, a rendelés tranzakciójában zárolva.
 
 ## Jogosultságok
@@ -139,7 +153,7 @@ A mátrix a `docs/permissions.md` `## purchasing` szakaszában; a Könyvelő olv
 
 ## Nyitott feladatok
 
-- Beszerzési rendelés: **kész** a piszkozat–megrendelés–lemondás rész (PR1) és a rendeléshez kötött, részleges bevételezés idempotencia-kulccsal és szállítólevélszámmal (PR2). Hátra van: a rendelés lezárása a hiányzó rész lemondásával (**nyitott tulajdonosi döntés**, D18, javaslattal), a túlszállítás kezelése (most elutasítva, feltevés), az utolsó beszerzési ár visszaírása (PR3), szállítói számla–átvétel egyeztetés (PR4).
+- Beszerzési rendelés: **kész** a piszkozat–megrendelés–lemondás rész (PR1) és a rendeléshez kötött, részleges bevételezés idempotencia-kulccsal és szállítólevélszámmal (PR2). Hátra van: a rendelés lezárása a hiányzó rész lemondásával (**nyitott tulajdonosi döntés**, D18, javaslattal), a túlszállítás kezelése (most elutasítva, feltevés), az utolsó beszerzési ár javaslata **kész** (PR3, csak a Purchasing-on belül; a Catalog-visszaírás Architekt-igény), szállítói számla–átvétel egyeztetés (PR4, terv: [`supplier-invoice-reconciliation-plan.md`](supplier-invoice-reconciliation-plan.md)).
 - Beszállítói elszámolás, tartozás és fizetési ütemezés; a Cash/Invoicing szeletekkel való összekötés.
 - Devizás beszerzés és árfolyam; most a bérlő pénzneme.
 - Készletértékelés (súlyozott átlag, FIFO) és annak követése az áruátvételkor; most csak mennyiség.

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use FountainTrade\Purchasing\Http\Controllers\HelpController;
+use FountainTrade\Purchasing\Http\Controllers\LastPriceController;
 use FountainTrade\Purchasing\Http\Controllers\OrderController;
 use FountainTrade\Purchasing\Http\Controllers\PurchasingController;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +34,8 @@ Route::middleware(['web', 'feature:purchasing.orders', 'auth', 'verified', 'tena
     ->group(function (): void {
         Route::get('/', [OrderController::class, 'index'])
             ->name('index');
+        Route::get('last-price', LastPriceController::class)
+            ->name('last-price');
         Route::post('/', [OrderController::class, 'store'])
             ->name('store');
         Route::put('{order}', [OrderController::class, 'update'])
