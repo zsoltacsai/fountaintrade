@@ -60,6 +60,7 @@ final class InvoiceProviderRejectionTest extends TestCase
         FakeInvoiceProvider::$stornoFailure = null;
         FakeInvoiceProvider::$derivedResult = null;
         FakeInvoiceProvider::$derivedCalls = 0;
+        FakeInvoiceProvider::$derivedFailure = null;
         FakeInvoiceProvider::$issueCalls = 0;
         config(['invoicing.providers.fake' => FakeInvoiceProvider::class]);
         Queue::fake();
@@ -259,6 +260,90 @@ final class InvoiceProviderRejectionTest extends TestCase
             ->assertJsonPath('invoice.invoice_number', 'FAKE-2026-002');
 
         $this->assertSame(1, FakeInvoiceProvider::$derivedCalls);
+    }
+
+    public function test_a_failing_derived_lookup_is_logged_and_leaves_the_storno_uncertain(): void
+    {
+        [$manager, $original] = $this->draftInvoice();
+        $originalKey = 'invoice-issue-'.bin2hex(random_bytes(12));
+        $this->actingAs($manager)->postJson(route('invoicing.issue', ['invoice' => $original->id]), ['operation_key' => $originalKey]);
+        $this->app->make(RecordInvoiceProviderResult::class)->record(
+            $original->id,
+            $originalKey,
+            new InvoiceProviderResult(InvoiceStatus::Issued, 'provider-original-1', 'FAKE-2026-001'),
+        );
+        $this->actingAs($manager)->postJson(route('invoicing.storno', ['invoice' => $original->id]))->assertCreated();
+        $storno = Invoice::withoutTenantScope()->where('invoice_type', 'storno')->firstOrFail();
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $storno->id]), ['operation_key' => 'invoice-storno-'.bin2hex(random_bytes(12))]);
+        FakeInvoiceProvider::$derivedFailure = new \RuntimeException('Customer Kiss Anna api_key='.self::SECRET);
+        $this->travel(config('invoicing.rejection_grace_seconds') + 60)->seconds();
+        $this->captureFailureLogs();
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.reconcile', ['invoice' => $storno->id]))
+            ->assertOk()
+            ->assertJsonPath('invoice.status', 'uncertain');
+
+        $this->assertSame(InvoiceStatus::Uncertain, $storno->fresh()->status);
+        $this->assertCount(1, $this->failureLogs);
+        [$level, , $context] = $this->failureLogs[0];
+        $this->assertSame('error', $level);
+        $this->assertSame('storno', $context['operation']);
+        $this->assertSame('left_uncertain', $context['outcome']);
+        $this->assertStringNotContainsString(self::SECRET, json_encode($context, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('Kiss Anna', json_encode($context, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_a_derived_document_rejection_after_the_grace_period_returns_the_storno_to_draft(): void
+    {
+        [$manager, $original] = $this->draftInvoice();
+        $originalKey = 'invoice-issue-'.bin2hex(random_bytes(12));
+        $this->actingAs($manager)->postJson(route('invoicing.issue', ['invoice' => $original->id]), ['operation_key' => $originalKey]);
+        $this->app->make(RecordInvoiceProviderResult::class)->record(
+            $original->id,
+            $originalKey,
+            new InvoiceProviderResult(InvoiceStatus::Issued, 'provider-original-1', 'FAKE-2026-001'),
+        );
+        $this->actingAs($manager)->postJson(route('invoicing.storno', ['invoice' => $original->id]))->assertCreated();
+        $storno = Invoice::withoutTenantScope()->where('invoice_type', 'storno')->firstOrFail();
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $storno->id]), ['operation_key' => 'invoice-storno-'.bin2hex(random_bytes(12))]);
+        FakeInvoiceProvider::$derivedFailure = InvoiceProviderRejected::because('original_not_cancelled');
+        $this->captureFailureLogs();
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.reconcile', ['invoice' => $storno->id]))
+            ->assertJsonPath('invoice.status', 'uncertain');
+        $this->assertSame('invoicing.provider_rejection_within_grace', $this->failureLogs[0][1]);
+        $this->assertSame('storno', $this->failureLogs[0][2]['operation']);
+
+        $this->travel(config('invoicing.rejection_grace_seconds') + 60)->seconds();
+
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.reconcile', ['invoice' => $storno->id]))
+            ->assertJsonPath('invoice.status', 'draft');
+        $this->assertSame('fake', $storno->fresh()->provider_code);
+    }
+
+    public function test_a_user_of_another_tenant_cannot_reconcile_an_uncertain_invoice(): void
+    {
+        [$manager, $invoice] = $this->draftInvoice();
+        $this->actingAs($manager)
+            ->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), ['operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12))])
+            ->assertJsonPath('invoice.status', 'uncertain');
+        FakeInvoiceProvider::$reconcileFailure = InvoiceProviderRejected::because('document_not_found', 404);
+        $this->travel(config('invoicing.rejection_grace_seconds') + 60)->seconds();
+        [$otherTenantId, $otherManager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($otherTenantId);
+
+        $this->actingAs($otherManager)
+            ->postJson(route('invoicing.reconcile', ['invoice' => $invoice->id]))
+            ->assertNotFound();
+
+        $invoice->refresh();
+        $this->assertSame(InvoiceStatus::Uncertain, $invoice->status);
+        $this->assertNotNull($invoice->operation_key);
     }
 
     public function test_reverting_is_refused_unless_the_invoice_is_still_the_same_uncertain_operation(): void

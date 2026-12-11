@@ -13,6 +13,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingBillingo\Client\BillingoApiException;
 use FountainTrade\InvoicingBillingo\Providers\BillingoInvoiceProvider;
+use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -215,6 +216,208 @@ final class BillingoStornoTest extends TestCase
 
         $this->assertSame('derived_reconciliation_required', $result->messageCode);
         Http::assertNothingSent();
+    }
+
+    public function test_related_documents_given_as_bare_integers_are_ignored_and_never_fetched(): void
+    {
+        Http::fake([self::BASE.'/42' => Http::response($this->document(42, 'invoice', 'FT-1', true) + ['related_documents' => [77, '78', null, true]])]);
+
+        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame('cancellation_document_not_found', $result->messageCode);
+        Http::assertSentCount(1);
+    }
+
+    public function test_related_documents_with_unusable_identifiers_are_skipped(): void
+    {
+        Http::fake([self::BASE.'/42' => Http::response($this->document(42, 'invoice', 'FT-1', true) + ['related_documents' => [['id' => '77'], ['id' => 0], ['id' => 42], ['id' => -3], ['invoice_number' => 'ST-1']]])]);
+
+        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame('cancellation_document_not_found', $result->messageCode);
+        Http::assertSentCount(1);
+    }
+
+    public function test_a_related_document_that_is_not_a_cancellation_is_not_adopted(): void
+    {
+        Http::fake([
+            self::BASE.'/42' => Http::response($this->document(42, 'invoice', 'FT-1', true) + ['related_documents' => [['id' => 77]]]),
+            self::BASE.'/77' => Http::response($this->document(77, 'modification', 'MOD-1', false, '2026-12-10')),
+        ]);
+
+        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('cancellation_document_not_found', $result->messageCode);
+    }
+
+    public function test_a_related_document_whose_identifier_differs_from_the_link_is_not_adopted(): void
+    {
+        Http::fake([
+            self::BASE.'/42' => Http::response($this->document(42, 'invoice', 'FT-1', true) + ['related_documents' => [['id' => 77]]]),
+            self::BASE.'/77' => Http::response($this->document(99, 'cancellation', 'ST-9', true, '2026-12-10')),
+        ]);
+
+        $result = $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame('cancellation_document_not_found', $result->messageCode);
+    }
+
+    public function test_a_derived_document_that_is_not_a_storno_is_not_reconciled_through_the_original(): void
+    {
+        Http::fake();
+        $modification = $this->data(2, InvoiceStatus::Uncertain, InvoiceType::Modification, 1, 'billingo', null, null);
+
+        $result = $this->provider()->reconcileDerived($modification, $this->original(), $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame(InvoiceStatus::Uncertain, $result->status);
+        $this->assertSame('derived_reconciliation_unsupported', $result->messageCode);
+        Http::assertNothingSent();
+    }
+
+    public function test_a_storno_whose_original_has_no_provider_document_is_not_reconciled(): void
+    {
+        Http::fake();
+        $unlinked = $this->data(1, InvoiceStatus::Issued, InvoiceType::Normal, null, 'billingo', null, 'FT-1');
+
+        $result = $this->provider()->reconcileDerived($this->storno(), $unlinked, $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame('derived_reconciliation_unsupported', $result->messageCode);
+        Http::assertNothingSent();
+    }
+
+    /** @return array<string, array{int}> */
+    public static function derivedLookupFailures(): array
+    {
+        return ['server error' => [500], 'rate limited' => [429], 'not found' => [404], 'unauthorized' => [401]];
+    }
+
+    #[DataProvider('derivedLookupFailures')]
+    public function test_a_failing_lookup_of_the_original_document_is_surfaced_without_a_verdict(int $status): void
+    {
+        Http::fake([self::BASE.'/42' => Http::response(['message' => 'x'], $status)]);
+
+        try {
+            $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+            $this->fail('Expected the provider failure to surface.');
+        } catch (BillingoApiException $exception) {
+            $this->assertSame($status, $exception->httpStatus);
+        }
+    }
+
+    #[DataProvider('derivedLookupFailures')]
+    public function test_a_failing_lookup_of_the_related_document_is_surfaced_without_a_verdict(int $status): void
+    {
+        Http::fake([
+            self::BASE.'/42' => Http::response($this->document(42, 'invoice', 'FT-1', true) + ['related_documents' => [['id' => 77]]]),
+            self::BASE.'/77' => Http::response(['message' => 'x'], $status),
+        ]);
+
+        try {
+            $this->provider()->reconcileDerived($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+            $this->fail('Expected the provider failure to surface.');
+        } catch (BillingoApiException $exception) {
+            $this->assertSame($status, $exception->httpStatus);
+        }
+    }
+
+    public function test_storno_of_a_modification_document_cancels_the_provider_modification(): void
+    {
+        Http::fake([
+            self::BASE.'/42' => Http::response($this->document(42, 'modification', 'MOD-1', false)),
+            self::BASE.'/42/cancel' => Http::response($this->document(77, 'cancellation', 'ST-1', true, '2026-12-10')),
+        ]);
+        $modification = $this->data(1, InvoiceStatus::Issued, InvoiceType::Modification, 5, 'billingo', '42', 'MOD-1');
+
+        $result = $this->provider()->requestStorno($this->storno(), $modification, $this->credentials(), 'operation-key-storno-1234');
+
+        $this->assertSame(InvoiceStatus::Issued, $result->status);
+        $this->assertSame('ST-1', $result->invoiceNumber);
+        Http::assertSent(fn (ClientRequest $request): bool => $request->method() === 'POST' && $request->url() === self::BASE.'/42/cancel');
+    }
+
+    /** @return array<string, array{string}> */
+    public static function documentTypesThatCannotBeCancelled(): array
+    {
+        return ['cancellation' => ['cancellation'], 'proforma' => ['proforma'], 'draft' => ['draft'], 'advance' => ['advance']];
+    }
+
+    #[DataProvider('documentTypesThatCannotBeCancelled')]
+    public function test_a_provider_document_of_another_type_is_never_cancelled(string $type): void
+    {
+        Http::fake([self::BASE.'/42' => Http::response($this->document(42, $type, 'FT-1', false))]);
+
+        try {
+            $this->provider()->requestStorno($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+            $this->fail('Expected a definitive rejection.');
+        } catch (InvoiceProviderRejected $rejection) {
+            $this->assertSame('original_document_mismatch', $rejection->reason);
+        }
+
+        Http::assertNotSent(fn (ClientRequest $request): bool => $request->method() === 'POST');
+    }
+
+    public function test_a_provider_document_with_another_identifier_than_the_original_is_never_cancelled(): void
+    {
+        Http::fake([self::BASE.'/42' => Http::response($this->document(43, 'invoice', 'FT-1', false))]);
+
+        try {
+            $this->provider()->requestStorno($this->storno(), $this->original(), $this->credentials(), 'operation-key-storno-1234');
+            $this->fail('Expected a definitive rejection.');
+        } catch (InvoiceProviderRejected $rejection) {
+            $this->assertSame('original_document_mismatch', $rejection->reason);
+        }
+
+        Http::assertNotSent(fn (ClientRequest $request): bool => $request->method() === 'POST');
+    }
+
+    public function test_the_vendor_reference_is_tenant_scoped_so_another_tenants_invoice_never_reads_the_document(): void
+    {
+        $tenantA = $this->invoiceOfTenant(10, 7);
+        $tenantB = $this->invoiceOfTenant(11, 7);
+        $directory = $this->app->make(BillingoTenantMappingDirectory::class);
+        $vendorA = $directory->vendorIdForInvoice($tenantA);
+        $this->assertNotSame($vendorA, $directory->vendorIdForInvoice($tenantB));
+        Http::fake([
+            'https://api.billingo.hu/v3/documents/vendor/'.$vendorA => Http::response($this->document(42, 'invoice', 'FT-1', false, CarbonImmutable::today('Europe/Budapest')->toDateString())),
+            'https://api.billingo.hu/v3/documents/vendor/*' => Http::response([], 404),
+        ]);
+
+        $own = $this->provider()->reconcile($tenantA, $this->credentials(), 'operation-key-12345678');
+        $this->assertSame(InvoiceStatus::Issued, $own->status);
+
+        try {
+            $this->provider()->reconcile($tenantB, $this->credentials(), 'operation-key-12345678');
+            $this->fail('Expected a definitive rejection.');
+        } catch (InvoiceProviderRejected $rejection) {
+            $this->assertSame('document_not_found', $rejection->reason);
+        }
+    }
+
+    private function invoiceOfTenant(int $tenantId, int $invoiceId): InvoiceData
+    {
+        return new InvoiceData(
+            id: $invoiceId,
+            tenantId: $tenantId,
+            status: InvoiceStatus::Uncertain,
+            buyerName: 'Test Buyer',
+            buyerTaxNumber: null,
+            buyerCountryCode: 'HU',
+            buyerPostalCode: '6720',
+            buyerCity: 'Szeged',
+            buyerAddressLine: 'Test utca 1.',
+            currencyCode: 'HUF',
+            netTotal: 1000,
+            vatTotal: 270,
+            grossTotal: 1270,
+            note: null,
+            actorId: 1,
+            createdAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
+            updatedAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
+            lines: [],
+            type: InvoiceType::Normal,
+            invoiceDate: CarbonImmutable::today('Europe/Budapest'),
+        );
     }
 
     private function provider(): BillingoInvoiceProvider

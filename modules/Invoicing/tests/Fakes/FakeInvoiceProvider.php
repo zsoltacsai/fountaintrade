@@ -37,6 +37,8 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderDeriv
 
     public static int $derivedCalls = 0;
 
+    public static ?\Throwable $derivedFailure = null;
+
     public function code(): string
     {
         return 'fake';
@@ -128,6 +130,10 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderDeriv
         string $operationKey,
     ): InvoiceProviderResult {
         self::$derivedCalls++;
+
+        if (self::$derivedFailure !== null) {
+            throw self::$derivedFailure;
+        }
 
         return self::$derivedResult ?? new InvoiceProviderResult(InvoiceStatus::Uncertain, null, null);
     }
