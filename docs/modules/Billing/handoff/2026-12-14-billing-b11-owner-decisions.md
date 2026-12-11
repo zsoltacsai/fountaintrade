@@ -1,0 +1,2 @@
+### 2026-12-14, Claude, Billing B11: a Tulajdonos döntései rögzítve (`docs/billing-b11-owner-decisions`)
+- Rendszerszintű bejegyzés: [`docs/handoff/entries/2026-12-14-billing-b11-owner-decisions.md`](../../../handoff/entries/2026-12-14-billing-b11-owner-decisions.md); a döntések: [`owner-decisions.md`](../../../operations/owner-decisions.md) D20–D26, a kód eltérései: [`details.md`](../details.md) B11 szakasz.

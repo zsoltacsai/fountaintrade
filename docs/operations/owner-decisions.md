@@ -1,6 +1,6 @@
 # Owner-döntések a pilot indulásához
 
-Állapot: 2026-12-10 (a döntések rögzítése; a lap 2026-12-09-én készült). Ezek a döntések a Tulajdonosé (Zsolté); **ügynök nem hozza meg őket**, és nem hoz létre hozzájuk fiókot, kulcsot vagy URL-t. A „Döntés” mezők a Tulajdonos 2026-12-09-i szóbeli döntéseit rögzítik, amelyeket a koordináló (orchestrator) szál adott át; a tárba írt kulcsot, fiókot vagy URL-t egyik sem tartalmaz. Ahol a Tulajdonos a részletet a koordináló szálra bízta, a bejegyzés ezt jelzi. A lista a [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) hivatkozásainak (D1–D15) forrása. Minden tétel: mit blokkol, a lehetőségek, és egy **ajánlás**. A szolgáltatókra vonatkozó megjegyzések általános ismereten alapulnak, a repóban nem ellenőrizhetők: **a döntés előtt a szolgáltató oldalán ellenőrizendők** (ár, régió, funkciók, feltételek változhatnak).
+Állapot: 2026-12-14 (a döntések rögzítése; a lap 2026-12-09-én készült; a D20–D26 a Billing B11 nyitott pontjainak döntése). Ezek a döntések a Tulajdonosé (Zsolté); **ügynök nem hozza meg őket**, és nem hoz létre hozzájuk fiókot, kulcsot vagy URL-t. A „Döntés” mezők a Tulajdonos 2026-12-09-i szóbeli döntéseit rögzítik, amelyeket a koordináló (orchestrator) szál adott át; a tárba írt kulcsot, fiókot vagy URL-t egyik sem tartalmaz. Ahol a Tulajdonos a részletet a koordináló szálra bízta, a bejegyzés ezt jelzi. A lista a [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) hivatkozásainak (D1–D15) forrása. Minden tétel: mit blokkol, a lehetőségek, és egy **ajánlás**. A szolgáltatókra vonatkozó megjegyzések általános ismereten alapulnak, a repóban nem ellenőrizhetők: **a döntés előtt a szolgáltató oldalán ellenőrizendők** (ár, régió, funkciók, feltételek változhatnak).
 
 A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../pilot-install-checklist.md`](../pilot-install-checklist.md) 10. pontja szerint) és ennek a lapnak a „Döntés” soraiban. **Ami a „Döntés” sorban nem szerepel, az nincs eldöntve**; a nyitott kérdések a lap végén, a „Nyitott pontok” szakaszban vannak.
 
@@ -27,6 +27,13 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | D17 valódi visszaállítási próba (K-5) | döntve (2026-12-10): a pilot után, vállalt kockázat; az első pilot-hetek végéig kötelező |
 | D18 részben teljesült rendelés lezárása | döntve (2026-12-11): B, külön „lezárás hiánnyal” művelet |
 | D19 szállítólevélszám egyedisége | döntve (2026-12-11): B, szállítónként; ütközésnél figyelmeztetés, indokolt felülbírálással |
+| D20 árváltoztatás értesítése | döntve (2026-12-14): 30 nap, e-mail, következő ciklus, díjmentes lemondás; az ÁSZF-záradék és a Resend feladó-domain nyitott |
+| D21 meglévő előfizetések újraárazása (B11b) | döntve (2026-12-14): nem a pilotban, az első áremelés előtt, a D20-szal együtt |
+| D22 korai ügyfél árgarancia | döntve (2026-12-14): 6 hónapos ablak, 12 hónap, csak a fizetett csomag ára; a szöveg jogi jóváhagyása nyitott |
+| D23 ajánlói jutalom | döntve (2026-12-14): számlakredit, egy havi díj mindkét félnek, max. 12 hó; az adózás (D6) és a nyilvános szabályzat nyitott |
+| D24 hiányzó adószám | döntve (2026-12-14): `review`, 90 nap, utána lejár |
+| D25 öncsalás | döntve (2026-12-14): a pilot után; az ajánlói flag a pilotban ki |
+| D26 zár megtartása lemondás után | döntve (2026-12-14): 30 nap |
 
 ## Mi blokkol mit
 
@@ -39,6 +46,9 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | D15 pilot hatóköre | a flagek bekapcsolását, az onboardingot | az első bérlő előtt |
 | D18 részben teljesült rendelés lezárása | döntve; a megvalósítás (a hiánnyal lezárás művelet) a `purchasing.orders` flag platformszintű bekapcsolása előtt kell, a pilot munkafolyamatát nem blokkolja | a `purchasing.orders` bekapcsolása előtt |
 | D19 szállítólevélszám egyedisége | döntve; a megvalósítás (a figyelmeztetés és a felülbírálás) a beszállítói számla egyeztetése (PR4) előtt kell | a beszállítói számla egyeztetése előtt |
+| D20 és D21 árváltoztatás | az **első áremelést** (az ÁSZF-záradék, a Resend feladó-domain és a B11b elkészülte előtt áremelés nem hirdethető); a pilotot nem | az első áremelés előtt |
+| D22 árgarancia | a `billing.price-guarantee` flag bekapcsolását (jogi szöveg, a kód igazítása a döntéshez, az `early_customer_guarantee_until` beállítása); a pilotot nem (a flag ki marad) | a flag bekapcsolása előtt |
+| D23–D25 ajánlói program | a `billing.referrals` flag bekapcsolását (a jutalom kézi jóváírása, a nyilvános szabályzat, az adózás, az öncsalás-szabályok kódja); a pilotot nem (a flag ki marad) | a flag bekapcsolása előtt |
 | D4 szívverés, D8 hibafigyelés | nem blokkol, de nélküle a pilot alatt kézi, napi ellenőrzés kell | a pilot első hete |
 | D5 jogi átnézés | az **első külső** bérlőt (belső pilotnál tervezetként, tudomásul vétellel mehet) | az első külső ügyfél előtt |
 | D6 könyvelő | az éles NAV-beküldést és a nyitó adatok modelljét; a sandbox-pilotot nem | az éles NAV előtt |
@@ -224,6 +234,59 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 - **Döntés (2026-12-11, a Tulajdonos a koordináló szálon át):** **B**. A szállítólevélszám **beszállítónként** egyedi: ha ugyanannál a beszállítónál már van ilyen számú bevételezés, az ütközés először csak **figyelmeztetés**, a konkrét ütköző bevételezés megjelölésével. **Kemény tiltás nincs**; a kezelő tudatosan felülbírálhatja, indoklással, naplózva. Más beszállítóval való egyezés nem ütközés. (A Tulajdonos a bérlőn belüli egyediséget, C, mérlegelés után elvetette: két beszállító használhat azonos számot, az hamis ütközés lenne.) A szám nélküli vagy beszállító nélküli átvétel kivétel, nem ellenőrzött.
 - **Megvalósítás:** [`../modules/Purchasing/details.md`](../modules/Purchasing/details.md), „Hiánnyal lezárás és szállítólevélszám-ellenőrzés” (`delivery_note_conflict` figyelmeztetés, `delivery_note_override_reason`, audit).
 
+## D20. Árváltoztatás értesítése a meglévő előfizetőknek
+
+- **Kérdés:** hogyan és mikorra kell értesíteni a meglévő előfizetőket egy áremelésről (a Billing B11 szelete az értesítést nem valósítja meg, lásd [`../modules/Billing/details.md`](../modules/Billing/details.md) B11).
+- **Döntés (2026-12-14, a Tulajdonos a koordináló szálon át; a koordináló javaslatai elfogadva):** az áremelésről **e-mail megy a számlázási kapcsolattartónak és a Tulajdonosnak, legalább 30 nappal a hatálybalépés előtt**; az új ár **csak a következő számlázási ciklustól** él; az előfizető az értesítéstől az új ár hatályba lépéséig **díjmentesen lemondhat**.
+- **Előfeltételek (nyitottak, a Tulajdonosnál):** az **ÁSZF módosítási záradéka** (jogi átnézés, D5) és a **Resend feladó-domain DNS-beállítása** (D3, D12: SPF, DKIM, DMARC), mert az értesítés a nem megbízható kézbesítésű levelezésre nem építhető.
+- **Hatás:** nincs a pilotra; az első tényleges áremelés előtt kell (D21).
+
+## D21. A meglévő előfizetések újraárazása (B11b)
+
+- **Kérdés:** mikor készüljön el a meglévő szolgáltatói (Stripe) előfizetések újraárazása (a Stripe-előfizetések `price_data`-ja az indításkor rögzül, az árváltozás ma nem érinti őket).
+- **Döntés (2026-12-14, a Tulajdonos a koordináló szálon át):** **nem a pilotban**; csak az **első tényleges áremelés előtt**, a D20 értesítéssel együtt (egy szelet: ütemezés, értesítés, újraárazás a ciklus fordulóján, a zárolt bérlők kivételével).
+- **Hatás:** a pilot és az első fizetős időszak árváltoztatás nélkül megy; az áremelés tilos, amíg a B11b nincs kész.
+
+## D22. Korai ügyfél árgarancia
+
+- **Kérdés:** kik kapnak árzárat, meddig tart, és mire vonatkozik (a Billing B11 `billing.price-guarantee` flagje mögötti szabály).
+- **Döntés (2026-12-14, a Tulajdonos a koordináló szálon át):**
+  - **Jogosult:** minden bérlő, aki az ablak alatt indítja az **első ÉLŐ fizetését** (teszt módú fizetés nem számít). A Barát / comped bérlő nem kap zárat, amíg nem fizet.
+  - **Ablak:** a pilot indulásától **6 hónap** (platform-beállítás: `early_customer_guarantee_until`; **a pilot indulásakor kell beállítani**, addig nincs automatikus zár).
+  - **Hossz:** **12 hónap az első élő fizetéstől.**
+  - **Tárgy:** **csak a fizetett csomag ára**; a csomagváltásra és a kiegészítőkre a zár nem vonatkozik.
+  - **Szöveg (tervezet, jogi jóváhagyás kell):** „Az első élő fizetésed napjától 12 hónapig a fizetett csomagod ára nem emelkedik…” A végleges szöveg jóváhagyása a D5 hatókörébe tartozik; jóváhagyás nélkül a flag nem kapcsolható be.
+- **Hatás:** a pilotban a `billing.price-guarantee` flag **ki marad**. **Eltérés a mai kódtól:** a B11 kód a zárolt árverziót a csomagváltás és a Checkout ajánlatában is használja; a döntés szerint a zár csak a fizetett csomag árára vonatkozik, a csomagváltás és a kiegészítők az aktuális árjegyzékből árazódnak (követő munka, a flag bekapcsolása előtt).
+
+## D23. Ajánlói jutalom
+
+- **Kérdés:** a jutalom formája, mértéke és szabályai (a Billing B11 `billing.referrals` flagje, ma csak `pending` rögzül).
+- **Döntés (2026-12-14, a Tulajdonos a koordináló szálon át):**
+  - **Forma:** **számlakredit (nem pénz)**; **egy havi csomagdíj mindkét félnek**, az ajánlott **első (élő) fizetése után**; ajánlónként **legfeljebb 12 havi kredit**.
+  - **Szabályzat:** nyilvános játékszabály (a bérlői oldalról és a weboldalról elérhető); a jutalom jóváírása **továbbra is kézi**; az **adózási kezelés a könyvelő döntése** (D6).
+  - A Barát / comped bérlő nem ajánlhat és nem kaphat jutalmat, amíg nem fizet.
+- **Hatás:** a pilotban a `billing.referrals` flag **ki marad**. **Eltérés a mai kódtól:** a kód nem ellenőrzi az ajánló fizető státuszát, nem korlátozza a 12 havi kreditet, és a jutalom mértékét nem rögzíti (csak `pending`); ezek követő munkák a flag bekapcsolása előtt.
+
+## D24. Hiányzó adószám az ajánlásnál
+
+- **Kérdés:** mi történik, ha az ajánló vagy az ajánlott adószáma hiányzik a minősítéskor.
+- **Döntés (2026-12-14, a Tulajdonos a koordináló szálon át):** a minősítés `review` státuszba kerül; **jutalom nem jár, amíg mindkét fél meg nem adja az adószámát**; az újraminősítés (`ft:billing:referrals:review --requalify`) az **első fizetés utáni 90 napon belül** lehetséges, **utána az ajánlás lejár** (nem jár jutalom).
+- **Hatás:** **eltérés a mai kódtól:** a 90 napos lejárat nincs megvalósítva (követő munka).
+
+## D25. Öncsalás elleni szabályok
+
+- **Kérdés:** milyen védelem kell az ajánlói jutalom visszaélései ellen (saját magunk ajánlása több bérlővel).
+- **Döntés (2026-12-14, a Tulajdonos a koordináló szálon át):** kizárás, ha **ugyanaz a felhasználó vagy e-mail-tulajdonos két bérlőn** szerepel; az **ajánló fizető, élő előfizetésű** legyen; az **ajánlott bérlő legalább 7 napos** legyen az első fizetésig; a **gyanús eset `review`, nem elutasítás**. Ez **a pilot után** készül; az ajánlói flag a pilotban amúgy is ki marad.
+- **Hatás:** a mai kód csak a saját kódot és az azonos adószámot (első 8 jegy) zárja ki; a többi szabály követő munka a `billing.referrals` bekapcsolása előtt.
+
+## D26. Az árzár megtartása lemondás után
+
+- **Kérdés:** meddig marad meg a zár, ha a bérlő lemondja az előfizetést.
+- **Döntés (2026-12-14, a Tulajdonos a koordináló szálon át):** **30 nap** a lemondás után, utána az aktuális ár (a 30 napon belüli újraaktiválás megtartja a zárat).
+- **Hatás:** megegyezik a mai kóddal (`PriceLockManager::REACTIVATION_DAYS`).
+
+> A Billing modul tervdokumentumának (`../billing-module-design.md`) saját, modulon belüli D-sorszámozása van (D1–D21); az itteni D20–D26 a pilot Owner-döntései, a két sorszám nem azonos.
+
 ## Nyitott pontok (a Tulajdonosnál)
 
 A kérdéseket az ügynök nem találja ki; a válasz a Tulajdonosé.
@@ -245,6 +308,9 @@ A kérdéseket az ügynök nem találja ki; a válasz a Tulajdonosé.
 | Az első éles kiadás időzítése | mikor készül az `rc`, illetve a `v2.0.0`: **csak a Tulajdonos jelére**; a go-live ellenőrzőlista a `main`-ben van, benne a VPS-es CI-futtató `vendolum-docker-1` eltávolításával (kiadás-napi lépés) | az élesítést |
 | D7 támogatási cím és válaszidő | a postafiók címe és a vállalt válaszidő | a pilot visszajelzési csatornáját |
 | D9 Stripe-kulcsok | a Stripe API-kulcsok (teszt és éles) | az éles fizetést |
+| D20 ÁSZF módosítási záradék | a díjváltoztatásra vonatkozó záradék jogi szövege és jóváhagyása (a D5 hatókörében) | az első áremelést |
+| D22 garancia-szöveg | az „Az első élő fizetésed napjától 12 hónapig…” vállalás jogi jóváhagyása; a pilot indulásakor az `early_customer_guarantee_until` beállítása (a pilot indulása + 6 hónap) | a `billing.price-guarantee` flag bekapcsolását |
+| D23 ajánlói szabályzat és adózás | a nyilvános játékszabály szövege és a számlakredit adózási kezelése (a könyvelő, D6) | a `billing.referrals` flag bekapcsolását |
 
 ## Kockázatok
 
