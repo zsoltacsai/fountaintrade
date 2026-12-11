@@ -111,7 +111,7 @@ final class StripePaymentProviderTest extends TestCase
             return $request->url() === 'https://api.stripe.com/v1/checkout/sessions'
                 && $request->hasHeader('Authorization', 'Bearer '.self::KEY)
                 && $request->hasHeader('Idempotency-Key', 'billing:checkout:01JREF')
-                && ! $request->hasHeader('Stripe-Version')
+                && $request->hasHeader('Stripe-Version', '2025-09-30.clover')
                 && $data['mode'] === 'subscription'
                 && $data['client_reference_id'] === '01JREF'
                 && $data['line_items'][0]['price_data']['unit_amount'] === 399000
@@ -135,6 +135,15 @@ final class StripePaymentProviderTest extends TestCase
             && $request->hasHeader('Stripe-Version', '2099-01-01.test'));
         $this->assertSame(1990, ProviderMoney::stripeAmount(1990, 'eur'));
         $this->assertSame(10000, ProviderMoney::stripeAmount(100, 'huf'));
+    }
+
+    public function test_the_pinned_api_version_is_sent_when_none_is_configured(): void
+    {
+        Http::fake(['api.stripe.com/*' => Http::response(['id' => 'cs_test_3', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_3'])]);
+
+        $this->stripe()->createCheckout($this->intent('HUF', 3990, BillingCycle::Monthly));
+
+        Http::assertSent(fn (Request $request): bool => $request->hasHeader('Stripe-Version', '2025-09-30.clover'));
     }
 
     public function test_a_provider_error_is_reported_without_the_response_body_or_the_key(): void

@@ -502,9 +502,15 @@ final class StripePaymentProvider implements PaymentProvider
 
     private function apiVersion(): ?string
     {
-        $version = $this->config->get('billing.stripe.api_version');
+        foreach (['billing.stripe.api_version', 'billing.stripe.pinned_api_version'] as $key) {
+            $version = $this->config->get($key);
 
-        return is_string($version) && $version !== '' ? $version : null;
+            if (is_string($version) && trim($version) !== '') {
+                return trim($version);
+            }
+        }
+
+        return null;
     }
 
     /**

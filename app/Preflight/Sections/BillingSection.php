@@ -36,6 +36,7 @@ final readonly class BillingSection implements PreflightSection
             $this->webhookSecrets($provider),
             ...$this->stripeKey($provider, $mode),
             ...$this->stripeProduct($provider),
+            ...$this->stripeApiVersion($provider),
             $this->identityKey(),
             ...$this->liveInvoicing($mode),
             CheckResult::when(
@@ -125,6 +126,31 @@ final readonly class BillingSection implements PreflightSection
             'billing-stripe-product',
             'STRIPE_PRODUCT_ID is set.',
             'STRIPE_PRODUCT_ID is missing or not a Stripe product id (prod_...): plan changes cannot be made.',
+        )];
+    }
+
+    /**
+     * @return list<CheckResult>
+     */
+    private function stripeApiVersion(string $provider): array
+    {
+        if ($provider !== self::STRIPE_PROVIDER) {
+            return [];
+        }
+
+        $version = $this->config->get('billing.stripe.api_version');
+        $version = is_string($version) ? trim($version) : '';
+        $pinned = $this->config->get('billing.stripe.pinned_api_version');
+
+        if ($version === '') {
+            return [CheckResult::fail('billing-stripe-api-version', 'STRIPE_API_VERSION is empty: the Stripe account default version would apply unpinned.')];
+        }
+
+        return [CheckResult::when(
+            $version === $pinned,
+            'billing-stripe-api-version',
+            'STRIPE_API_VERSION is the pinned, tested version.',
+            'STRIPE_API_VERSION differs from the version the adapter was tested against: align it, and the webhook endpoint version, before charging.',
         )];
     }
 

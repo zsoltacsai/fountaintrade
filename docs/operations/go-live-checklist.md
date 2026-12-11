@@ -46,6 +46,7 @@ A kapu a bérlő első fiókja előtt fut, az első telepítés és a `ft:smoke`
 
 - [ ] `ft:preflight` lefutott, **nincs `FAIL`**.
 - [ ] `ft:preflight --strict` lefutott; minden megmaradt `WARN` mögött tudatos döntés áll, dokumentálva (dátum, ki), különösen: `legal-reviewed` és `legal-placeholders` ([`owner-decisions.md`](owner-decisions.md) D5), `error-reporting` (D8), `billing-mode` (D9), `host-monitor` és a `host-*` ellenőrzések (D4), `update-signing-key`.
+- [ ] Stripe: a `STRIPE_API_VERSION` a rögzített verzió (`2025-09-30.clover`, `ft:preflight` `billing-stripe-api-version` `OK`), és a Dashboardon a webhook-végpont API-verziója ugyanez (dátum, ki). A teszt-kulcs rotálva, a „Probe” tesztobjektumok takarítva: kész, 2026-12-11 (Tulajdonos); az új kulcs és a webhook secret csak az éles telepítéskor kerül az `app.env`-be ([`billing-payments-runbook.md`](billing-payments-runbook.md) 8. pont).
 - [ ] A bérlőnkénti flagek külön átnézve (`ft:flag:list`): az `ft:preflight` csak a platformszintű értéket látja.
 - [ ] Az `ft:preflight` és a [`vps-acceptance.md`](vps-acceptance.md) K2 (`ft-bootstrap check-env`) együtt zöld: az egyik a környezeti fájlt, a másik a futó alkalmazás tényleges konfigurációját nézi.
 

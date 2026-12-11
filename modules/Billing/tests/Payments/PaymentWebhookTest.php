@@ -182,6 +182,41 @@ final class PaymentWebhookTest extends TestCase
         $this->assertSame(0, WebhookEvent::query()->where('status', WebhookEvent::FAILED)->count());
     }
 
+    public function test_a_payment_failure_during_the_first_sca_challenge_is_ignored_and_the_paid_events_still_activate(): void
+    {
+        [$tenantId, $state] = $this->trialingWithProviderSubscription();
+        $this->fake()->setStatus($state->ref, ProviderSubscriptionStatus::PastDue);
+
+        $this->postWebhook($this->webhookEvent('evt_sca_failed', 'invoice_payment_failed', $state->ref))->assertOk();
+
+        $failed = WebhookEvent::query()->where('provider_event_id', 'evt_sca_failed')->firstOrFail();
+        $this->assertSame(WebhookEvent::IGNORED, $failed->status);
+        $this->assertSame('not_linked', $failed->error_code);
+        $this->assertSame(SubscriptionStatus::Trialing, $this->statusOf($tenantId));
+        $this->assertSame(0, ProviderSubscription::withoutTenantScope()->count());
+
+        $this->fake()->setStatus($state->ref, ProviderSubscriptionStatus::Active);
+        $this->postWebhook($this->webhookEvent('evt_sca_paid', 'invoice_paid', $state->ref))->assertOk();
+
+        $this->assertSame(SubscriptionStatus::Active, $this->statusOf($tenantId));
+        $this->assertSame(BillingMode::Paid, $this->subscriptionOf($tenantId)->billing_mode);
+        $this->assertSame(1, ProviderSubscription::withoutTenantScope()->count());
+    }
+
+    public function test_a_payment_failure_event_for_a_linked_subscription_the_provider_still_reports_active_causes_no_past_due(): void
+    {
+        [$tenantId, $state] = $this->paidTenant();
+        $transitions = DB::table('billing_subscription_events')->count();
+
+        $this->postWebhook($this->webhookEvent('evt_sca_renewal_failed', 'invoice_payment_failed', $state->ref))->assertOk();
+
+        $subscription = $this->subscriptionOf($tenantId);
+        $this->assertSame(SubscriptionStatus::Active, $subscription->status);
+        $this->assertNull($subscription->grace_ends_at);
+        $this->assertSame($transitions, DB::table('billing_subscription_events')->count());
+        $this->assertSame(WebhookEvent::PROCESSED, WebhookEvent::query()->where('provider_event_id', 'evt_sca_renewal_failed')->firstOrFail()->status);
+    }
+
     public function test_a_provider_cancellation_cancels_locally_and_is_idempotent(): void
     {
         [$tenantId, $state] = $this->paidTenant();
