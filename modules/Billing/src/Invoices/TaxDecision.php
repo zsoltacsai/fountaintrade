@@ -12,7 +12,13 @@ final readonly class TaxDecision
         public string $customerCountry,
         public ?string $customerVatId,
         public ?string $viesRef,
+        public ?string $reviewReason = null,
     ) {}
+
+    public function withReview(string $reason): self
+    {
+        return new self($this->treatment, $this->rateBasisPoints, $this->customerCountry, $this->customerVatId, $this->viesRef, $this->reviewReason ?? $reason);
+    }
 
     /**
      * @return array{net: int, tax: int}

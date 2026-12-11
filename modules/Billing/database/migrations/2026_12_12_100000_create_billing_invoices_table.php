@@ -34,6 +34,7 @@ return new class extends Migration
             $table->string('invoicing_invoice_id', 64)->nullable();
             $table->string('invoice_request_key', 191)->unique();
             $table->boolean('amount_mismatch')->default(false);
+            $table->string('review_reason', 40)->nullable();
             $table->timestamps();
 
             $table->unique(['provider', 'livemode', 'provider_invoice_id']);

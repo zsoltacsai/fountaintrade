@@ -710,6 +710,39 @@ final class StripePaymentProviderTest extends TestCase
         $this->stripe()->paidInvoices('../customers');
     }
 
+    public function test_more_than_one_page_of_paid_invoices_is_read_with_the_cursor(): void
+    {
+        $first = array_map(static fn (int $n): array => ['id' => 'in_'.$n, 'currency' => 'huf', 'total' => 399000, 'livemode' => false], range(1, 100));
+        Http::fake(['api.stripe.com/v1/invoices*' => Http::sequence()
+            ->push(['data' => $first, 'has_more' => true])
+            ->push(['data' => [['id' => 'in_101', 'currency' => 'huf', 'total' => 399000, 'livemode' => false]], 'has_more' => false]),
+        ]);
+
+        $invoices = $this->stripe()->paidInvoices('sub_page');
+
+        $this->assertCount(101, $invoices);
+        Http::assertSent(fn (Request $request): bool => str_contains($request->url(), 'starting_after=in_100'));
+    }
+
+    public function test_a_list_that_never_ends_fails_instead_of_silently_truncating(): void
+    {
+        Http::fake(['api.stripe.com/v1/invoices*' => Http::response(['data' => [['id' => 'in_x', 'currency' => 'huf', 'total' => 399000]], 'has_more' => true])]);
+
+        $this->expectException(ProviderRequestFailed::class);
+        $this->stripe()->paidInvoices('sub_endless');
+    }
+
+    public function test_the_paid_amount_is_the_gross_and_the_total_is_kept_for_comparison(): void
+    {
+        Http::fake(['api.stripe.com/v1/invoices*' => Http::response(['data' => [
+            ['id' => 'in_c', 'currency' => 'huf', 'total' => 399000, 'amount_paid' => 199000, 'livemode' => false],
+        ]])]);
+
+        $invoice = $this->stripe()->paidInvoices('sub_credit')[0];
+
+        $this->assertSame([1990, 3990], [$invoice->grossMinor, $invoice->totalMinor]);
+    }
+
     public function test_the_cancel_flag_cycle_and_customer_are_read_back_from_stripe(): void
     {
         Http::fake(['api.stripe.com/v1/subscriptions/sub_rb' => Http::response([

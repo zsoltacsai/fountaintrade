@@ -72,8 +72,8 @@ final readonly class WebhookEventProcessor
             $result = 'transition_skipped';
         }
 
-        if ($type === ProviderEventType::InvoicePaid && $result === 'applied') {
-            $this->recordInvoices($provider, $state);
+        if ($type === ProviderEventType::InvoicePaid) {
+            $this->recordInvoices($provider, $state, $event, $result);
         }
 
         $status = match (true) {
@@ -85,17 +85,44 @@ final readonly class WebhookEventProcessor
         $this->finish($event, $status, $result === 'applied' ? null : $result);
     }
 
-    private function recordInvoices(PaymentProvider $provider, ProviderSubscriptionState $state): void
+    private function recordInvoices(PaymentProvider $provider, ProviderSubscriptionState $state, WebhookEvent $event, string $result): void
+    {
+        $subscription = $result === 'session_mismatch' ? null : $this->billedSubscription($provider, $state);
+
+        if ($subscription instanceof Subscription) {
+            $this->invoices->recordPaid($subscription, $provider, $state);
+
+            return;
+        }
+
+        $this->logger->error('billing.invoice.unrecorded', [
+            'webhook_event' => $event->id,
+            'provider' => $provider->name(),
+            'provider_subscription' => $state->ref,
+            'result' => $result,
+        ]);
+    }
+
+    private function billedSubscription(PaymentProvider $provider, ProviderSubscriptionState $state): ?Subscription
     {
         $link = ProviderSubscription::withoutTenantScope()
             ->where('provider', $provider->name())
             ->where('provider_subscription_ref', $state->ref)
             ->first();
-        $subscription = $link instanceof ProviderSubscription ? Subscription::withoutTenantScope()->find($link->subscription_id) : null;
 
-        if ($subscription instanceof Subscription) {
-            $this->invoices->recordPaid($subscription, $provider, $state);
+        if ($link instanceof ProviderSubscription) {
+            return Subscription::withoutTenantScope()->find($link->subscription_id);
         }
+
+        if ($state->clientReference === '') {
+            return null;
+        }
+
+        $session = CheckoutSession::withoutTenantScope()->where('public_id', $state->clientReference)->first();
+
+        return $session instanceof CheckoutSession
+            ? Subscription::withoutTenantScope()->where('tenant_id', $session->tenant_id)->first()
+            : Subscription::withoutTenantScope()->where('public_id', $state->clientReference)->first();
     }
 
     private function apply(WebhookEvent $event, ProviderEventType $type, ProviderSubscriptionState $state): string

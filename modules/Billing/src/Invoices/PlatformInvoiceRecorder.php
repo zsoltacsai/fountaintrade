@@ -45,7 +45,7 @@ final readonly class PlatformInvoiceRecorder
         $recorded = 0;
 
         foreach ($provider->paidInvoices($state->ref) as $paid) {
-            if ($paid->livemode !== $state->livemode) {
+            if ($paid->livemode !== $state->livemode || $paid->grossMinor <= 0) {
                 continue;
             }
 
@@ -68,12 +68,19 @@ final readonly class PlatformInvoiceRecorder
         }
 
         $profile = $this->tenants->runAs($subscription->tenant_id, fn () => $this->profiles->current());
-        $country = $profile->countryCode ?? $this->directory->find($subscription->tenant_id)?->summary->countryCode ?? 'HU';
+        $knownCountry = $profile->countryCode ?? $this->directory->find($subscription->tenant_id)?->summary->countryCode;
+        $country = $knownCountry ?? 'HU';
         $vatId = $profile?->euVatNumber;
         $decision = $this->resolver->resolve($country, $profile?->companyType === CompanyType::Company, $vatId, null);
+
+        if ($knownCountry === null) {
+            $decision = $decision->withReview('country_unknown');
+        }
+
         $split = $decision->split($paid->grossMinor);
         $isCycleCharge = in_array($paid->reason, ['subscription_create', 'subscription_cycle'], true);
         $mismatch = $paid->taxMinor !== $split['tax']
+            || ($paid->totalMinor !== null && $paid->totalMinor !== $paid->grossMinor)
             || ($isCycleCharge && $state->amountMinor !== null && $state->amountMinor !== $paid->grossMinor);
 
         try {
@@ -84,7 +91,7 @@ final readonly class PlatformInvoiceRecorder
 
         $this->audit($subscription, $invoice);
 
-        if ($invoice->status === Invoice::RECORDED) {
+        if ($invoice->status === Invoice::RECORDED && $invoice->review_reason === null) {
             RequestPlatformInvoice::dispatch($invoice->id);
         }
 
@@ -113,10 +120,15 @@ final readonly class PlatformInvoiceRecorder
             'customer_country' => $decision->customerCountry,
             'customer_vat_id' => $decision->customerVatId,
             'vies_ref' => $decision->viesRef,
-            'status' => $paid->livemode ? Invoice::RECORDED : Invoice::TEST,
+            'status' => match (true) {
+                ! $paid->livemode => Invoice::TEST,
+                $decision->reviewReason !== null => Invoice::REVIEW,
+                default => Invoice::RECORDED,
+            },
             'paid_at' => $paid->paidAt === null ? null : Carbon::instance($paid->paidAt),
             'invoice_request_key' => $key,
             'amount_mismatch' => $mismatch,
+            'review_reason' => $decision->reviewReason,
         ]);
         $invoice->save();
 
@@ -133,7 +145,7 @@ final readonly class PlatformInvoiceRecorder
             status: $subscription->status->value,
             source: 'provider:'.$invoice->provider,
             actorId: null,
-            reason: $invoice->amount_mismatch ? 'amount_mismatch' : null,
+            reason: $invoice->review_reason ?? ($invoice->amount_mismatch ? 'amount_mismatch' : null),
             occurredAt: CarbonImmutable::now(),
             details: [
                 'invoice_id' => $invoice->public_id,

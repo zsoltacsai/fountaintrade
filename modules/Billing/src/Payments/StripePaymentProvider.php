@@ -21,6 +21,8 @@ final class StripePaymentProvider implements PaymentProvider
 
     private const string API_BASE = 'https://api.stripe.com';
 
+    private const int MAX_INVOICE_PAGES = 50;
+
     public function __construct(
         private readonly ConfigRepository $config,
         private readonly HttpFactory $http,
@@ -186,16 +188,16 @@ final class StripePaymentProvider implements PaymentProvider
 
     public function paidInvoices(string $subscriptionRef): array
     {
-        $body = $this->send('get', '/v1/invoices?status=paid&limit=20&subscription='.$this->subscriptionPath($subscriptionRef));
-        $data = is_array($body['data'] ?? null) ? $body['data'] : [];
         $invoices = [];
 
-        foreach ($data as $invoice) {
-            if (! is_array($invoice) || ! is_string($invoice['id'] ?? null) || ! is_string($invoice['currency'] ?? null) || ! is_int($invoice['total'] ?? null)) {
+        foreach ($this->paidInvoiceObjects($subscriptionRef) as $invoice) {
+            if (! is_string($invoice['id'] ?? null) || ! is_string($invoice['currency'] ?? null) || ! is_int($invoice['total'] ?? null)) {
                 continue;
             }
 
-            $gross = ProviderMoney::fromStripe($invoice['total'], $invoice['currency']);
+            $paidAmount = is_int($invoice['amount_paid'] ?? null) ? $invoice['amount_paid'] : $invoice['total'];
+            $gross = ProviderMoney::fromStripe($paidAmount, $invoice['currency']);
+            $total = ProviderMoney::fromStripe($invoice['total'], $invoice['currency']);
             $tax = ProviderMoney::fromStripe($this->invoiceTax($invoice), $invoice['currency']);
 
             if ($gross === null || $tax === null) {
@@ -215,10 +217,46 @@ final class StripePaymentProvider implements PaymentProvider
                 is_int($period['end'] ?? null) ? CarbonImmutable::createFromTimestamp($period['end']) : null,
                 is_int($paidAt) ? CarbonImmutable::createFromTimestamp($paidAt) : null,
                 $this->stringOrNull($invoice['billing_reason'] ?? null),
+                $total,
             );
         }
 
         return $invoices;
+    }
+
+    /**
+     * @return list<array<mixed>>
+     */
+    private function paidInvoiceObjects(string $subscriptionRef): array
+    {
+        $objects = [];
+        $startingAfter = null;
+
+        for ($page = 0; $page < self::MAX_INVOICE_PAGES; $page++) {
+            $query = '/v1/invoices?status=paid&limit=100&subscription='.$this->subscriptionPath($subscriptionRef).($startingAfter === null ? '' : '&starting_after='.rawurlencode($startingAfter));
+            $body = $this->send('get', $query);
+            $data = is_array($body['data'] ?? null) ? $body['data'] : [];
+            $last = null;
+
+            foreach ($data as $invoice) {
+                if (is_array($invoice)) {
+                    $objects[] = $invoice;
+                    $last = is_string($invoice['id'] ?? null) ? $invoice['id'] : $last;
+                }
+            }
+
+            if (($body['has_more'] ?? false) !== true) {
+                return $objects;
+            }
+
+            if ($last === null) {
+                throw ProviderRequestFailed::malformed();
+            }
+
+            $startingAfter = $last;
+        }
+
+        throw ProviderRequestFailed::malformed();
     }
 
     /**

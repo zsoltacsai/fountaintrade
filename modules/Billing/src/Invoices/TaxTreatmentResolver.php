@@ -23,9 +23,11 @@ final readonly class TaxTreatmentResolver
         }
 
         if (in_array($country, self::EU, true)) {
-            return $isTaxable && $vatId !== null && $viesRef !== null && $viesRef !== ''
-                ? new TaxDecision(TaxTreatment::ReverseCharge, 0, $country, $vatId, $viesRef)
-                : new TaxDecision(TaxTreatment::Oss, $this->rate(), $country, $vatId, null);
+            if ($isTaxable && $vatId !== null && $viesRef !== null && $viesRef !== '') {
+                return new TaxDecision(TaxTreatment::ReverseCharge, 0, $country, $vatId, $viesRef);
+            }
+
+            return new TaxDecision(TaxTreatment::EuReview, 0, $country, $vatId, null, $isTaxable && $vatId !== null ? 'eu_vat_id_unverified' : 'eu_rate_unresolved');
         }
 
         return new TaxDecision(TaxTreatment::OutOfScope, 0, $country, $vatId, null);

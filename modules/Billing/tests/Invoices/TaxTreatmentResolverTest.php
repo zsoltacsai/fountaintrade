@@ -38,7 +38,7 @@ final class TaxTreatmentResolverTest extends TestCase
         $this->assertSame(4000, array_sum($decision->split(4000)));
     }
 
-    public function test_an_eu_taxable_customer_with_a_verified_vat_id_gets_reverse_charge_and_others_oss(): void
+    public function test_an_eu_taxable_customer_with_a_verified_vat_id_gets_reverse_charge_and_others_manual_review(): void
     {
         $reverse = $this->resolver()->resolve('DE', true, 'DE123456789', 'vies-1');
         $unverified = $this->resolver()->resolve('DE', true, 'DE123456789', null);
@@ -47,9 +47,20 @@ final class TaxTreatmentResolverTest extends TestCase
         $this->assertSame(TaxTreatment::ReverseCharge, $reverse->treatment);
         $this->assertSame(0, $reverse->rateBasisPoints);
         $this->assertSame('vies-1', $reverse->viesRef);
-        $this->assertSame(TaxTreatment::Oss, $unverified->treatment);
-        $this->assertNull($unverified->viesRef);
-        $this->assertSame(TaxTreatment::Oss, $private->treatment);
+        $this->assertSame(TaxTreatment::EuReview, $unverified->treatment);
+        $this->assertSame([0, 'eu_vat_id_unverified', null], [$unverified->rateBasisPoints, $unverified->reviewReason, $unverified->viesRef]);
+        $this->assertSame([TaxTreatment::EuReview, 0, 'eu_rate_unresolved'], [$private->treatment, $private->rateBasisPoints, $private->reviewReason]);
+    }
+
+    public function test_a_foreign_eu_customer_never_gets_the_hungarian_rate_under_either_vat_status(): void
+    {
+        foreach (['aam', 'vat_registered'] as $status) {
+            config(['billing.platform_vat_status' => $status, 'billing.tax.default_rate_basis_points' => 2700]);
+
+            $decision = $this->resolver()->resolve('FR', false, null, null);
+
+            $this->assertSame([TaxTreatment::EuReview, 0, ['net' => 4000, 'tax' => 0]], [$decision->treatment, $decision->rateBasisPoints, $decision->split(4000)]);
+        }
     }
 
     public function test_a_customer_outside_the_eu_is_out_of_scope(): void

@@ -8,6 +8,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use FountainTrade\Billing\Contracts\BillingMode;
 use FountainTrade\Billing\Contracts\SubscriptionStatus;
+use FountainTrade\Billing\Invoices\InvoiceExporter;
 use FountainTrade\Billing\Invoices\InvoiceIssuanceStatus;
 use FountainTrade\Billing\Invoices\PlatformInvoiceIssuer;
 use FountainTrade\Billing\Invoices\PlatformInvoiceRecorder;
@@ -17,11 +18,15 @@ use FountainTrade\Billing\Models\Invoice;
 use FountainTrade\Billing\Models\PlatformSetting;
 use FountainTrade\Billing\Models\ProviderSubscription;
 use FountainTrade\Billing\Models\Subscription;
+use FountainTrade\Billing\Models\WebhookEvent;
 use FountainTrade\Billing\Payments\ProviderSubscriptionState;
+use FountainTrade\Billing\Payments\ProviderSubscriptionStatus;
 use FountainTrade\Billing\Tests\Concerns\InteractsWithBilling;
 use FountainTrade\Billing\Tests\Concerns\InteractsWithPayments;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
+use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -150,7 +155,7 @@ final class PlatformInvoicingTest extends TestCase
         $this->assertSame(0, $this->recorder()->recordPaid($subscription, $this->fake(), $state));
         $this->assertSame($tenantId, $invoice->tenant_id);
 
-        (new RequestPlatformInvoice($invoice->id))->handle($this->app->make(PlatformInvoiceIssuer::class), new NullLogger);
+        (new RequestPlatformInvoice($invoice->id))->handle($this->app->make(PlatformInvoiceIssuer::class), new NullLogger, $this->app->make(FeatureFlags::class));
 
         $invoice->refresh();
         $this->assertSame(Invoice::MANUAL, $invoice->status);
@@ -165,8 +170,8 @@ final class PlatformInvoicingTest extends TestCase
         $this->recorder()->recordPaid($subscription, $this->fake(), $state);
         $invoice = Invoice::withoutTenantScope()->sole();
 
-        (new RequestPlatformInvoice($invoice->id))->handle($issuer, new NullLogger);
-        (new RequestPlatformInvoice($invoice->id))->handle($issuer, new NullLogger);
+        (new RequestPlatformInvoice($invoice->id))->handle($issuer, new NullLogger, $this->app->make(FeatureFlags::class));
+        (new RequestPlatformInvoice($invoice->id))->handle($issuer, new NullLogger, $this->app->make(FeatureFlags::class));
 
         $invoice->refresh();
         $this->assertSame(Invoice::DRAFTED, $invoice->status);
@@ -179,8 +184,8 @@ final class PlatformInvoicingTest extends TestCase
         $this->recorder()->recordPaid($subscription, $this->fake(), $state);
         $second = Invoice::withoutTenantScope()->where('provider_invoice_id', 'in_fail')->sole();
 
-        (new RequestPlatformInvoice($second->id))->handle($failing, new NullLogger);
-        (new RequestPlatformInvoice($second->id))->handle($failing, new NullLogger);
+        (new RequestPlatformInvoice($second->id))->handle($failing, new NullLogger, $this->app->make(FeatureFlags::class));
+        (new RequestPlatformInvoice($second->id))->handle($failing, new NullLogger, $this->app->make(FeatureFlags::class));
 
         $second->refresh();
         $this->assertSame(Invoice::UNCERTAIN, $second->status);
@@ -295,6 +300,144 @@ final class PlatformInvoicingTest extends TestCase
         $this->assertSame(1, Invoice::withoutTenantScope()->where('tenant_id', $withInvoices)->count());
         $this->assertSame(1, Subscription::withoutTenantScope()->where('tenant_id', $withInvoices)->count());
         $this->assertSame(0, Subscription::withoutTenantScope()->where('tenant_id', $plain)->count());
+    }
+
+    public function test_a_paid_invoice_is_recorded_even_when_the_webhook_cannot_apply_the_state(): void
+    {
+        [$tenantId, , $state] = $this->paidTenant('Comped Store');
+        Subscription::withoutTenantScope()->where('tenant_id', $tenantId)->update(['billing_mode' => BillingMode::Comped->value]);
+        $this->fake()->addPaidInvoice($state->ref, 'in_orphan', 3990);
+
+        $this->postWebhook($this->webhookEvent('evt_orphan_inv', 'invoice_paid', $state->ref))->assertOk();
+
+        $this->assertSame('orphan_canceled', WebhookEvent::query()->where('provider_event_id', 'evt_orphan_inv')->sole()->error_code);
+        $this->assertSame(['in_orphan'], Invoice::withoutTenantScope()->where('tenant_id', $tenantId)->pluck('provider_invoice_id')->all());
+    }
+
+    public function test_a_paid_invoice_of_an_unlinked_subscription_is_recorded_through_the_checkout_reference(): void
+    {
+        [$tenantId, , , $subscription] = $this->paidTenant('Unlinked Store');
+        ProviderSubscription::withoutTenantScope()->where('subscription_id', $subscription->id)->delete();
+        $state = $this->fake()->createSubscription($subscription->public_id, 'start', CarbonImmutable::now()->addDays(20), false, 3990, 'HUF', 'monthly');
+        $this->fake()->setStatus($state->ref, ProviderSubscriptionStatus::PastDue);
+        $this->fake()->addPaidInvoice($state->ref, 'in_unlinked', 3990);
+
+        $this->postWebhook($this->webhookEvent('evt_unlinked_inv', 'invoice_paid', $state->ref))->assertOk();
+
+        $this->assertSame('not_linked', WebhookEvent::query()->where('provider_event_id', 'evt_unlinked_inv')->sole()->error_code);
+        $this->assertSame($tenantId, Invoice::withoutTenantScope()->sole()->tenant_id);
+    }
+
+    public function test_a_paid_invoice_that_cannot_be_tied_to_a_tenant_fails_the_webhook_instead_of_vanishing(): void
+    {
+        $state = $this->fake()->createSubscription('unknown-reference', 'start', CarbonImmutable::now()->addDays(20), false, 3990, 'HUF', 'monthly');
+        $this->fake()->addPaidInvoice($state->ref, 'in_lost', 3990);
+
+        $this->postWebhook($this->webhookEvent('evt_lost_inv', 'invoice_paid', $state->ref));
+
+        $this->assertSame(0, Invoice::withoutTenantScope()->count());
+        $this->assertSame(WebhookEvent::FAILED, WebhookEvent::query()->where('provider_event_id', 'evt_lost_inv')->sole()->status);
+    }
+
+    public function test_a_foreign_eu_customer_is_recorded_without_tax_and_marked_for_manual_review_even_under_aam(): void
+    {
+        Queue::fake();
+        [$tenantId, , $state, $subscription] = $this->paidTenant('German Store', true);
+        DB::table('tenants')->where('id', $tenantId)->update(['country_code' => 'DE']);
+        $this->fake()->addPaidInvoice($state->ref, 'in_de', 3990, 'EUR', true);
+
+        $this->recorder()->recordPaid($subscription, $this->fake(), $state);
+
+        $invoice = Invoice::withoutTenantScope()->sole();
+        $this->assertSame(Invoice::REVIEW, $invoice->status);
+        $this->assertSame('eu_review', $invoice->tax_treatment);
+        $this->assertSame('eu_rate_unresolved', $invoice->review_reason);
+        $this->assertSame([3990, 0, 0], [$invoice->net_minor, $invoice->tax_minor, $invoice->tax_rate_basis_points]);
+        Queue::assertNotPushed(RequestPlatformInvoice::class);
+    }
+
+    public function test_a_community_vat_number_is_not_treated_as_plain_oss_and_stays_in_review(): void
+    {
+        Queue::fake();
+        config(['billing.platform_vat_status' => 'vat_registered']);
+        [$tenantId, , $state, $subscription] = $this->paidTenant('Dutch Store', true);
+        $this->app->instance(TenantInvoiceProfileDirectory::class, new FixedInvoiceProfile('NL', 'NL123456789B01'));
+        $this->fake()->addPaidInvoice($state->ref, 'in_nl', 4000, 'HUF', true);
+
+        $this->recorder()->recordPaid($subscription, $this->fake(), $state);
+
+        $invoice = Invoice::withoutTenantScope()->where('tenant_id', $tenantId)->sole();
+        $this->assertSame([Invoice::REVIEW, 'eu_vat_id_unverified', 0, 4000], [$invoice->status, $invoice->review_reason, $invoice->tax_minor, $invoice->net_minor]);
+        $this->assertSame('NL123456789B01', $invoice->customer_vat_id);
+        Queue::assertNotPushed(RequestPlatformInvoice::class);
+    }
+
+    public function test_the_review_reason_is_exported_and_a_review_invoice_is_not_requested_by_a_late_job(): void
+    {
+        [$tenantId, , $state, $subscription] = $this->paidTenant('Export Store', true);
+        DB::table('tenants')->where('id', $tenantId)->update(['country_code' => 'AT']);
+        Queue::fake();
+        $this->fake()->addPaidInvoice($state->ref, 'in_at', 3990, 'EUR', true);
+        $this->recorder()->recordPaid($subscription, $this->fake(), $state);
+        $invoice = Invoice::withoutTenantScope()->sole();
+        $issuer = $this->issuer(InvoiceIssuanceStatus::Drafted, 'inv-1');
+
+        (new RequestPlatformInvoice($invoice->id))->handle($issuer, new NullLogger, $this->app->make(FeatureFlags::class));
+
+        $this->assertSame([], $issuer->requests);
+        $csv = $this->app->make(InvoiceExporter::class)->csv(CarbonImmutable::now(), false);
+        $this->assertStringContainsString('eu_rate_unresolved', $csv);
+    }
+
+    public function test_a_zero_amount_invoice_is_not_recorded_and_a_livemode_mismatch_is_ignored(): void
+    {
+        [, , $state, $subscription] = $this->paidTenant('Mixed Store');
+        $this->fake()->addPaidInvoice($state->ref, 'in_zero', 0);
+        $this->fake()->addPaidInvoice($state->ref, 'in_live_in_test', 3990, 'HUF', true);
+        $this->fake()->addPaidInvoice($state->ref, 'in_ok', 3990);
+
+        $this->recorder()->recordPaid($subscription, $this->fake(), $state);
+
+        $this->assertSame(['in_ok'], Invoice::withoutTenantScope()->pluck('provider_invoice_id')->all());
+    }
+
+    public function test_more_than_twenty_paid_invoices_are_all_recorded(): void
+    {
+        [, , $state, $subscription] = $this->paidTenant('Busy Store');
+
+        foreach (range(1, 25) as $n) {
+            $this->fake()->addPaidInvoice($state->ref, 'in_bulk_'.$n, 3990);
+        }
+
+        $this->assertSame(25, $this->recorder()->recordPaid($subscription, $this->fake(), $state));
+        $this->assertSame(25, Invoice::withoutTenantScope()->count());
+    }
+
+    public function test_a_difference_between_the_total_and_the_paid_amount_is_flagged(): void
+    {
+        [, , $state, $subscription] = $this->paidTenant('Credit Store');
+        $this->fake()->addPaidInvoice($state->ref, 'in_credit', 1990, 'HUF', false, 'subscription_update', 0, 3990);
+
+        $this->recorder()->recordPaid($subscription, $this->fake(), $state);
+
+        $invoice = Invoice::withoutTenantScope()->sole();
+        $this->assertSame([1990, true], [$invoice->gross_minor, $invoice->amount_mismatch]);
+    }
+
+    public function test_the_job_does_nothing_after_the_flag_is_switched_off(): void
+    {
+        Queue::fake();
+        [$tenantId, , $state, $subscription] = $this->paidTenant('Late Store', true);
+        $this->fake()->addPaidInvoice($state->ref, 'in_late', 3990, 'HUF', true);
+        $this->recorder()->recordPaid($subscription, $this->fake(), $state);
+        $invoice = Invoice::withoutTenantScope()->where('tenant_id', $tenantId)->sole();
+        $issuer = $this->issuer(InvoiceIssuanceStatus::Drafted, 'inv-late');
+        $this->disableFeature('billing.platform-invoicing');
+
+        (new RequestPlatformInvoice($invoice->id))->handle($issuer, new NullLogger, $this->app->make(FeatureFlags::class));
+
+        $this->assertSame([], $issuer->requests);
+        $this->assertSame(Invoice::RECORDED, $invoice->refresh()->status);
     }
 
     public function test_the_paid_countries_platform_setting_overrides_the_config(): void

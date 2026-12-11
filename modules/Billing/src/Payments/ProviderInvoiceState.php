@@ -18,5 +18,6 @@ final readonly class ProviderInvoiceState
         public ?CarbonImmutable $periodEnd,
         public ?CarbonImmutable $paidAt,
         public ?string $reason,
+        public ?int $totalMinor = null,
     ) {}
 }

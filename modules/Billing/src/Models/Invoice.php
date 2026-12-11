@@ -33,12 +33,13 @@ use Illuminate\Support\Carbon;
  * @property string|null $invoicing_invoice_id
  * @property string $invoice_request_key
  * @property bool $amount_mismatch
+ * @property string|null $review_reason
  */
 #[Fillable([
     'public_id', 'subscription_id', 'provider', 'provider_invoice_id', 'livemode', 'period_start', 'period_end',
     'currency', 'net_minor', 'tax_minor', 'gross_minor', 'tax_treatment', 'tax_rate_basis_points',
     'customer_country', 'customer_vat_id', 'vies_ref', 'status', 'paid_at', 'invoicing_invoice_id',
-    'invoice_request_key', 'amount_mismatch',
+    'invoice_request_key', 'amount_mismatch', 'review_reason',
 ])]
 final class Invoice extends Model
 {
@@ -47,6 +48,8 @@ final class Invoice extends Model
     public const string RECORDED = 'recorded';
 
     public const string TEST = 'test';
+
+    public const string REVIEW = 'review';
 
     public const string MANUAL = 'manual';
 

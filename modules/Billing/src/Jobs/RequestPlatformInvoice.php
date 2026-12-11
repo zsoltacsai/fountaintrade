@@ -8,9 +8,12 @@ use Carbon\CarbonImmutable;
 use FountainTrade\Billing\Invoices\InvoiceIssuanceStatus;
 use FountainTrade\Billing\Invoices\InvoiceRequest;
 use FountainTrade\Billing\Invoices\PlatformInvoiceIssuer;
+use FountainTrade\Billing\Invoices\PlatformInvoiceRecorder;
 use FountainTrade\Billing\Invoices\TaxTreatment;
 use FountainTrade\Billing\Models\Invoice;
 use FountainTrade\Billing\Models\Subscription;
+use FountainTrade\Core\Contracts\Features\FeatureContext;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -44,11 +47,15 @@ final class RequestPlatformInvoice implements ShouldBeUnique, ShouldQueue
         return (string) $this->invoiceId;
     }
 
-    public function handle(PlatformInvoiceIssuer $issuer, LoggerInterface $logger): void
+    public function handle(PlatformInvoiceIssuer $issuer, LoggerInterface $logger, FeatureFlags $features): void
     {
+        if (! $features->active(PlatformInvoiceRecorder::FLAG, FeatureContext::platform())) {
+            return;
+        }
+
         $invoice = Invoice::withoutTenantScope()->find($this->invoiceId);
 
-        if (! $invoice instanceof Invoice || $invoice->status !== Invoice::RECORDED || ! $invoice->livemode) {
+        if (! $invoice instanceof Invoice || $invoice->status !== Invoice::RECORDED || ! $invoice->livemode || $invoice->review_reason !== null) {
             return;
         }
 

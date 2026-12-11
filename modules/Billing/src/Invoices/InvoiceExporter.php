@@ -13,7 +13,7 @@ final readonly class InvoiceExporter
     private const array HEADER = [
         'invoice_id', 'paid_at', 'tenant_id', 'tenant_name', 'customer_country', 'customer_vat_id', 'currency',
         'net_minor', 'tax_minor', 'gross_minor', 'tax_treatment', 'tax_rate_basis_points', 'period_start',
-        'period_end', 'status', 'provider_invoice_id', 'amount_mismatch', 'livemode',
+        'period_end', 'status', 'provider_invoice_id', 'amount_mismatch', 'livemode', 'review_reason',
     ];
 
     public function __construct(private TenantDirectory $directory) {}
@@ -62,6 +62,7 @@ final readonly class InvoiceExporter
                 $invoice->provider_invoice_id,
                 $invoice->amount_mismatch ? '1' : '0',
                 $invoice->livemode ? '1' : '0',
+                $invoice->review_reason ?? '',
             ]), ',', '"', '');
         }
 

@@ -294,7 +294,7 @@ final class FakePaymentProvider implements PaymentProvider
         $this->rebuild($ref, ['planSlug' => $planSlug]);
     }
 
-    public function addPaidInvoice(string $subscriptionRef, string $invoiceRef, int $grossMinor, string $currency = 'HUF', bool $livemode = false, string $reason = 'subscription_cycle', int $taxMinor = 0): void
+    public function addPaidInvoice(string $subscriptionRef, string $invoiceRef, int $grossMinor, string $currency = 'HUF', bool $livemode = false, string $reason = 'subscription_cycle', int $taxMinor = 0, ?int $totalMinor = null): void
     {
         $this->invoices[$subscriptionRef][] = new ProviderInvoiceState(
             $invoiceRef,
@@ -306,6 +306,7 @@ final class FakePaymentProvider implements PaymentProvider
             CarbonImmutable::now(),
             CarbonImmutable::now(),
             $reason,
+            $totalMinor,
         );
     }
 
