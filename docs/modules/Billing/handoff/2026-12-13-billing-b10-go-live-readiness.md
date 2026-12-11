@@ -1,0 +1,2 @@
+### 2026-12-13, Claude, Billing B10: éles kapcsolás előkészítése, kapuk és futókönyv (`feat/billing-b10-go-live`)
+- Rendszerszintű bejegyzés: [`docs/handoff/entries/2026-12-13-billing-b10-go-live-readiness.md`](../../../handoff/entries/2026-12-13-billing-b10-go-live-readiness.md); a lépések sorrendje: [`docs/operations/billing-payments-runbook.md`](../../../operations/billing-payments-runbook.md) 7. szakasz.

@@ -315,6 +315,34 @@ final class GoLivePreflightTest extends TestCase
         ];
     }
 
+    public function test_live_billing_needs_the_platform_invoicing_flag_and_a_known_vat_status(): void
+    {
+        config(['billing.mode' => 'live', 'billing.payment_provider' => 'stripe', 'billing.stripe.secret_key' => 'sk_live_abc', 'billing.stripe.product_id' => 'prod_sentinel', 'billing.webhook_secrets' => ['whsec-sentinel'], 'billing.platform_vat_status' => 'aam']);
+
+        [, $closed] = $this->preflight();
+        $this->assertSame('warn', $this->statusOf($closed, 'billing-live-invoicing'));
+        $this->assertSame('ok', $this->statusOf($closed, 'billing-platform-vat-status'));
+
+        $this->enableFeature('billing.platform-invoicing');
+        [, $open] = $this->preflight();
+        $this->assertSame('ok', $this->statusOf($open, 'billing-live-invoicing'));
+
+        config(['billing.platform_vat_status' => 'unknown']);
+        [$exit, $invalid] = $this->preflight();
+        $this->assertSame('fail', $this->statusOf($invalid, 'billing-platform-vat-status'));
+        $this->assertSame(1, $exit);
+    }
+
+    public function test_the_live_invoicing_checks_are_not_reported_in_test_mode(): void
+    {
+        config(['billing.mode' => 'test']);
+
+        $ids = array_column($this->preflight()[1]['checks'], 'id');
+
+        $this->assertNotContains('billing-live-invoicing', $ids);
+        $this->assertNotContains('billing-platform-vat-status', $ids);
+    }
+
     public function test_the_stripe_key_is_not_checked_for_other_providers(): void
     {
         config(['billing.stripe.secret_key' => null]);
