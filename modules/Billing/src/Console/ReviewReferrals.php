@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Billing\Console;
+
+use FountainTrade\Billing\Models\Referral;
+use FountainTrade\Billing\Referrals\ReferralProgram;
+use Illuminate\Console\Command;
+
+final class ReviewReferrals extends Command
+{
+    public const string NAME = 'ft:billing:referrals:review';
+
+    protected $signature = self::NAME.' {--requalify : Check the referrals waiting for review again, for example after a tax number was added}';
+
+    protected $description = 'List the qualified referrals with pending rewards and the referrals waiting for review.';
+
+    public function handle(ReferralProgram $program): int
+    {
+        if (! $program->enabled()) {
+            $this->components->warn('The billing.referrals flag is off; nothing was changed.');
+
+            return self::SUCCESS;
+        }
+
+        if ($this->option('requalify')) {
+            Referral::query()->where('status', Referral::REVIEW)->orderBy('id')->each(
+                static fn (Referral $referral): ?Referral => $program->qualify($referral->referee_tenant_id),
+            );
+        }
+
+        $rows = Referral::query()
+            ->whereIn('status', [Referral::REVIEW, Referral::QUALIFIED])
+            ->where(static function ($query): void {
+                $query->where('status', Referral::REVIEW)->orWhere('referrer_reward', Referral::REWARD_PENDING);
+            })
+            ->orderBy('id')
+            ->get()
+            ->map(static fn (Referral $referral): array => [
+                $referral->id,
+                $referral->referrer_tenant_id,
+                $referral->referee_tenant_id,
+                $referral->status,
+                $referral->reject_reason ?? '',
+                $referral->qualified_at?->toDateString() ?? '',
+            ])
+            ->all();
+
+        $this->table(['id', 'referrer', 'referee', 'status', 'reason', 'qualified'], $rows);
+
+        return self::SUCCESS;
+    }
+}

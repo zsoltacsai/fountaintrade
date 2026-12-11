@@ -11,6 +11,7 @@ import {
 } from '@/routes/billing/cancellation';
 import { index as invoicesIndex } from '@/routes/billing/invoices';
 import { store as portalStore } from '@/routes/billing/portal';
+import { show as referralsShow } from '@/routes/billing/referrals';
 
 type SubscriptionView = {
     status: string;
@@ -28,6 +29,7 @@ const props = defineProps<{
     subscription: SubscriptionView | null;
     can_redeem: boolean;
     invoices_enabled: boolean;
+    referrals_enabled: boolean;
     can_change_plan: boolean;
     can_portal: boolean;
     checkout_return: boolean;
@@ -297,6 +299,14 @@ const planName = computed(() =>
             class="text-sm underline"
         >
             {{ t('billing::invoices.link') }}
+        </Link>
+
+        <Link
+            v-if="referrals_enabled"
+            :href="referralsShow().url"
+            class="text-sm underline"
+        >
+            {{ t('billing::referrals.link') }}
         </Link>
 
         <form

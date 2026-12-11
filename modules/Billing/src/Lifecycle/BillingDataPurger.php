@@ -28,6 +28,9 @@ final readonly class BillingDataPurger implements TenantDataPurger
         $removed += $this->database->table('billing_notice_logs')->whereIn('subscription_id', $subscriptions)->delete();
         $removed += $this->database->table('billing_coupon_redemptions')->where('tenant_id', $tenantId)->delete();
         $removed += $this->database->table('billing_trial_claims')->where('tenant_id', $tenantId)->delete();
+        $removed += $this->database->table('billing_price_locks')->where('tenant_id', $tenantId)->delete();
+        $removed += $this->database->table('billing_referrals')->where('referrer_tenant_id', $tenantId)->orWhere('referee_tenant_id', $tenantId)->delete();
+        $removed += $this->database->table('billing_referral_links')->where('tenant_id', $tenantId)->delete();
 
         if ($hasInvoices) {
             return $removed;

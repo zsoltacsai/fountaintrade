@@ -41,6 +41,14 @@
         "billing.platform-invoicing": {
             "description": "Record paid subscription periods as platform invoices, the monthly export for manual issuing and the workspace invoice list.",
             "since": "2.0.0"
+        },
+        "billing.price-guarantee": {
+            "description": "Price lock: a workspace keeps its price version for a guarantee period. Needs the owner's and legal sign-off on the early-customer terms before it is turned on.",
+            "since": "2.0.0"
+        },
+        "billing.referrals": {
+            "description": "Referral links, attribution and qualification of referred workspaces. Rewards are recorded as pending; they need the owner's and legal sign-off before they are applied.",
+            "since": "2.0.0"
         }
     },
     "providers": [

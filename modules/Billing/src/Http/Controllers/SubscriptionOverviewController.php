@@ -46,6 +46,7 @@ final readonly class SubscriptionOverviewController
             'can_change_plan' => $manages && $changes['can_change'] && $this->features->active('billing.checkout'),
             'can_portal' => $manages && $changes['can_portal'] && $this->features->active('billing.checkout'),
             'invoices_enabled' => $this->features->active('billing.platform-invoicing'),
+            'referrals_enabled' => $this->features->active('billing.referrals'),
             'can_redeem' => $this->features->active('billing.coupons') && $manages,
             'subscription' => $subscription instanceof SubscriptionData ? [
                 'status' => $subscription->status->value,

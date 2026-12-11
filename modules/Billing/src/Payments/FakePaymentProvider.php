@@ -58,6 +58,8 @@ final class FakePaymentProvider implements PaymentProvider
 
     private bool $credentialsMatch = true;
 
+    private ProviderMode $mode = ProviderMode::Test;
+
     /**
      * @var array<string, list<ProviderInvoiceState>>
      */
@@ -80,7 +82,12 @@ final class FakePaymentProvider implements PaymentProvider
 
     public function mode(): ProviderMode
     {
-        return ProviderMode::Test;
+        return $this->mode;
+    }
+
+    public function useMode(ProviderMode $mode): void
+    {
+        $this->mode = $mode;
     }
 
     public function credentialsMatchMode(): bool
