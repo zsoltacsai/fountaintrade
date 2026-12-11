@@ -1,6 +1,6 @@
 # Owner-döntések a pilot indulásához
 
-Állapot: 2026-12-15 (a döntések rögzítése; a lap 2026-12-09-én készült; a D20–D26 a Billing B11 nyitott pontjainak döntése, a D27 az ÁFA-kerekítésé). Ezek a döntések a Tulajdonosé (Zsolté); **ügynök nem hozza meg őket**, és nem hoz létre hozzájuk fiókot, kulcsot vagy URL-t. A „Döntés” mezők a Tulajdonos 2026-12-09-i szóbeli döntéseit rögzítik, amelyeket a koordináló (orchestrator) szál adott át; a tárba írt kulcsot, fiókot vagy URL-t egyik sem tartalmaz. Ahol a Tulajdonos a részletet a koordináló szálra bízta, a bejegyzés ezt jelzi. A lista a [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) hivatkozásainak (D1–D15) forrása. Minden tétel: mit blokkol, a lehetőségek, és egy **ajánlás**. A szolgáltatókra vonatkozó megjegyzések általános ismereten alapulnak, a repóban nem ellenőrizhetők: **a döntés előtt a szolgáltató oldalán ellenőrizendők** (ár, régió, funkciók, feltételek változhatnak).
+Állapot: 2026-12-15 (a döntések rögzítése; a lap 2026-12-09-én készült; a D20–D26 a Billing B11 nyitott pontjainak döntése, a D27 az ÁFA-kerekítésé, a D28 a számla-megőrzésé). Ezek a döntések a Tulajdonosé (Zsolté); **ügynök nem hozza meg őket**, és nem hoz létre hozzájuk fiókot, kulcsot vagy URL-t. A „Döntés” mezők a Tulajdonos 2026-12-09-i szóbeli döntéseit rögzítik, amelyeket a koordináló (orchestrator) szál adott át; a tárba írt kulcsot, fiókot vagy URL-t egyik sem tartalmaz. Ahol a Tulajdonos a részletet a koordináló szálra bízta, a bejegyzés ezt jelzi. A lista a [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) hivatkozásainak (D1–D15) forrása. Minden tétel: mit blokkol, a lehetőségek, és egy **ajánlás**. A szolgáltatókra vonatkozó megjegyzések általános ismereten alapulnak, a repóban nem ellenőrizhetők: **a döntés előtt a szolgáltató oldalán ellenőrizendők** (ár, régió, funkciók, feltételek változhatnak).
 
 A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../pilot-install-checklist.md`](../pilot-install-checklist.md) 10. pontja szerint) és ennek a lapnak a „Döntés” soraiban. **Ami a „Döntés” sorban nem szerepel, az nincs eldöntve**; a nyitott kérdések a lap végén, a „Nyitott pontok” szakaszban vannak.
 
@@ -35,6 +35,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | D25 öncsalás | döntve (2026-12-14): a pilot után; az ajánlói flag a pilotban ki |
 | D26 zár megtartása lemondás után | döntve (2026-12-14): 30 nap |
 | D27 ÁFA-kerekítés | döntve (2026-12-15): ÁFA-kulcsonként kerekítünk (a kulcs nettó összegére számolt ÁFA), nem soronként; a kód külön szelet, addig a Billingo `summary` a mérvadó; a könyvelői/jogi megerősítés a nyilvános indulás előtt kell, a pilotot nem érinti |
+| D28 számla-megőrzés | döntve (2026-12-15): a platform saját számlái 13 év (beállítható), a bérlők számlái a szolgáltatás alatt + 90 nap export-ablak; a nálunk tárolt PDF elérhetőségi másolat; elv: a Számlázz.hu gyakorlata; a megvalósítás a Billingo-élesítés előtti szelet |
 
 ## Mi blokkol mit
 
@@ -51,6 +52,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | D22 árgarancia | a `billing.price-guarantee` flag bekapcsolását (jogi szöveg, a kód igazítása a döntéshez, az `early_customer_guarantee_until` beállítása); a pilotot nem (a flag ki marad) | a flag bekapcsolása előtt |
 | D23–D25 ajánlói program | a `billing.referrals` flag bekapcsolását (a jutalom kézi jóváírása, a nyilvános szabályzat, az adózás, az öncsalás-szabályok kódja); a pilotot nem (a flag ki marad) | a flag bekapcsolása előtt |
 | D27 ÁFA-kerekítés | a soronkénti kerekítés cseréjét ÁFA-kulcsonkénti kerekítésre (külön szelet); a Billingo-sztornó és a számlaösszegek egyezését a nyilvános indulás előtt; a pilotot nem (a pilot számlakiállítás nélkül indul, D16, és a Billingo `summary` a mérvadó) | a nyilvános indulás és az önálló online számlázás előtt |
+| D28 számla-megőrzés | az élő Billingo-számlakiállítást és a platformszámlák kiállítását (életciklus-szabály/objektumzár, jogi tartás, export-ablak, törlés-audit); az ÁSZF megőrzési szövegét az első külső bérlő előtt | a Billingo-élesítés (go-live 6b) előtt |
 | D4 szívverés, D8 hibafigyelés | nem blokkol, de nélküle a pilot alatt kézi, napi ellenőrzés kell | a pilot első hete |
 | D5 jogi átnézés | az **első külső** bérlőt (belső pilotnál tervezetként, tudomásul vétellel mehet) | az első külső ügyfél előtt |
 | D6 könyvelő | az éles NAV-beküldést és a nyitó adatok modelljét; a sandbox-pilotot nem | az éles NAV előtt |
@@ -295,7 +297,21 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 - **Hatás:** a kód még soronként kerekít (`DraftInvoices`, a Core `VatCalculator`, a Billingo-leképezés): a váltás **külön szelet**, nem része a Billingo-válaszalak javításának. Addig a számla mérvadó összegei a Billingo válaszának `summary` részéből jönnek, és a Billingo-hívás előtti helyi összeg eltérhet. A pilot számlakiállítás nélkül indul (D16), ezért nem érinti.
 - **Nyitott:** a könyvelői/jogi megerősítés (a D6 „ÁFA-kerekítés” kérdése) a nyilvános indulás előtt; a pilotot nem blokkolja.
 
-> A Billing modul tervdokumentumának (`../billing-module-design.md`) saját, modulon belüli D-sorszámozása van (D1–D21); az itteni D20–D27 a pilot Owner-döntései, a két sorszám nem azonos.
+## D28. Számla-megőrzés: a platform saját számlái és a bérlők számlái
+
+- **Kérdés:** meddig és milyen szabállyal őrizzük a kiállított számlák PDF-jét, és mi történik velük a szerződés megszűnése után.
+- **Állandó elv (a Tulajdonostól, 2026-12-15):** a számlázással kapcsolatos döntéseket a **Számlázz.hu gyakorlata** szerint hozzuk (megőrzés 13 év, 3 hónapos törlési ablak, mezők, külföldi pénznem kezelése stb.); ahol a Számlázz.hu gyakorlata nem derül ki, azt jelezni kell: **mérni vagy megkérdezni kell**, nem találgatunk.
+- **Döntés (2026-12-15, a Tulajdonos a koordináló szálon át):**
+  1. **A platform saját számlái** (mi vagyunk a kiállító): a PDF megőrzése **beállítható érték, alapértéke 13 év** a kiállítástól. Törlés csak a lejárat után, „jogi tartás” jelölés nélkül, naplózva. A számlaadat (szám, összeg, ÁFA, dátum) a főkönyvi rekordban marad, a PDF hash-e megmarad.
+  2. **A bérlők számlái** (a bérlő a kiállító): a tárolás a szolgáltatás futása alatt garantált; a szerződés megszűnése után **90 napos export-ablak**, utána törlés. Az ÁSZF-ben szerepeljen, hogy a megőrzési kötelezettség a **bérlőé**, hogy az export mentése ajánlott, és hogy a bérlő a saját számlázó-szolgáltatójánál (Billingo, Számlázz.hu) **maga felel a szerződéséért és a megőrzésért**.
+  3. **A nálunk tárolt PDF elérhetőségi másolat, nem szabályos archiválás** (1/2018. (VI. 29.) ITM rendelet); a szabályos archiválás a kiállító szolgáltatónál és a bérlőnél van.
+- **A szolgáltatói feltételek nem a mieink (a Tulajdonos pontosítása, 2026-12-15):** a Billingóval és a Számlázz.hu-val az **ügyfél (a bérlő)** áll szerződéses kapcsolatban, a számlázó-fiók az övé; a szolgáltatók megőrzési és megszűnési feltételeit és az ezekre vonatkozó kérdéseket **nem mi tisztázzuk, a szolgáltatók felé kérdést nem küldünk**. A bérlői tájékoztatásban (ÁSZF, onboarding) szerepel, hogy a bérlő a saját számlázó-szolgáltatójánál **maga felel a szerződéséért és a megőrzésért**.
+- **Forrás (nyilvános ÁSZF, 2026-12-15-én olvasva):** a Számlázz.hu ÁSZF (hatály: 2025. június 2.) 4.2.10. és 4.3. pontja: a számlákat legfeljebb a kiállítástól számított 13 évig őrzi, de nem tovább, mint a számlázófiók megszűnéséig; a törlés után egyszer, legfeljebb 3 hónapon belül visszaállítja a fiókot mentésre; a megőrzési kötelezettség a kiállítóé. Ez adja a 13 év és a 3 hónapos ablak elvét. A Billingo nyilvános ÁSZF-je is 13 évet említ, de a tárolást nem ITM-rendelet szerinti archiválásnak minősíti; ennél többet nem vizsgálunk.
+- **Rövid megjegyzés:** a platformszámláknál (mi vagyunk a kiállító) ezért **nem támaszkodunk a szolgáltatói tárolásra**: a saját másolatunk marad.
+- **Nem derült ki (mérni vagy megkérdezni kell, a mi oldalunkról):** a Számlázz.hu ÁFA-kerekítési módja (soronként vagy kulcsonként) és a külföldi pénznem kezelése: az ÁSZF nem tartalmazza; mérhető egy Számlázz.hu próbafiókon (nincs Számlázz.hu-kulcs) vagy a könyvelő erősítheti meg (a D27-tel együtt).
+- **Hatás:** a mai kód a PDF-et privát S3-ra teszi (`tenants/{tenant_id}/invoices/{id}/{sha256}.pdf`), életciklus-szabály, objektumzár, jogi tartás és export-ablak **nincs**; a megvalósítás a Billingo élesítése előtti szelet ([`../modules/Invoicing/details.md`](../modules/Invoicing/details.md), „Számla-megőrzés”). A pilotot nem blokkolja (számlakiállítás nélkül indul, D16).
+
+> A Billing modul tervdokumentumának (`../billing-module-design.md`) saját, modulon belüli D-sorszámozása van (D1–D21); az itteni D20–D28 a pilot Owner-döntései, a két sorszám nem azonos.
 
 ## Nyitott pontok (a Tulajdonosnál)
 
