@@ -1,0 +1,2 @@
+### 2026-12-15, Claude, Billing: Stripe API-verzió rögzítése és az M-3 tanulságok (`feat/billing-stripe-api-version-pin`)
+- Rendszerszintű bejegyzés: [`docs/handoff/entries/2026-12-15-billing-stripe-api-version-pin.md`](../../../handoff/entries/2026-12-15-billing-stripe-api-version-pin.md); a mérés eredménye: [`billing-payments-runbook.md`](../../../operations/billing-payments-runbook.md) 8. pont, az adapter: [`details.md`](../details.md) „B7: Stripe adapter”.

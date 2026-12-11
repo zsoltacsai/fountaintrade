@@ -168,7 +168,7 @@ final class GoLivePreflightTest extends TestCase
             'no smtp credentials' => [['mail.mailers.smtp.username' => null], 'mail-smtp-credentials'],
             'resend key in an unknown format' => [self::resend(['services.resend.key' => 'not-a-resend-key']), 'mail-resend-key-format'],
             'invalid platform admin entry' => [['platform.admins' => ['owner@example.org', 'not-an-address']], 'platform-admins'],
-            'live billing mode' => [['billing.mode' => 'live', 'billing.payment_provider' => 'stripe', 'billing.stripe.secret_key' => 'sk_live_abc', 'billing.stripe.product_id' => 'prod_sentinel', 'billing.webhook_secrets' => ['whsec-sentinel']], 'billing-mode'],
+            'live billing mode' => [['billing.mode' => 'live', 'billing.payment_provider' => 'stripe', 'billing.stripe.secret_key' => 'sk_live_abc', 'billing.stripe.product_id' => 'prod_sentinel', 'billing.stripe.api_version' => '2025-09-30.clover', 'billing.webhook_secrets' => ['whsec-sentinel']], 'billing-mode'],
             'short identity key' => [['billing.identity_key' => 'short'], 'billing-identity-key'],
             'production nav endpoint' => [['services.nav.base_url' => 'https://api.onlineszamla.nav.gov.hu/invoiceService/v3'], 'nav-invoice-endpoint'],
             'nav receipt production switch' => [['receipt-data.production_enabled' => true], 'nav-receipt-production'],
@@ -269,7 +269,7 @@ final class GoLivePreflightTest extends TestCase
     #[DataProvider('stripeConfigurations')]
     public function test_the_stripe_provider_needs_a_key_that_matches_the_billing_mode(array $config, string $expected): void
     {
-        config(['billing.payment_provider' => 'stripe', 'billing.webhook_secrets' => ['whsec-sentinel'], 'billing.stripe.product_id' => 'prod_sentinel', ...$config]);
+        config(['billing.payment_provider' => 'stripe', 'billing.webhook_secrets' => ['whsec-sentinel'], 'billing.stripe.product_id' => 'prod_sentinel', 'billing.stripe.api_version' => '2025-09-30.clover', ...$config]);
 
         [$exit, $report] = $this->preflight();
 
@@ -294,7 +294,7 @@ final class GoLivePreflightTest extends TestCase
     #[DataProvider('stripeProducts')]
     public function test_the_stripe_provider_needs_a_product_id_for_plan_changes(?string $product, string $expected): void
     {
-        config(['billing.payment_provider' => 'stripe', 'billing.mode' => 'test', 'billing.stripe.secret_key' => 'sk_test_abc', 'billing.webhook_secrets' => ['whsec-sentinel'], 'billing.stripe.product_id' => $product]);
+        config(['billing.payment_provider' => 'stripe', 'billing.mode' => 'test', 'billing.stripe.secret_key' => 'sk_test_abc', 'billing.webhook_secrets' => ['whsec-sentinel'], 'billing.stripe.product_id' => $product, 'billing.stripe.api_version' => '2025-09-30.clover']);
 
         [$exit, $report] = $this->preflight();
 
@@ -315,9 +315,33 @@ final class GoLivePreflightTest extends TestCase
         ];
     }
 
+    #[DataProvider('stripeApiVersions')]
+    public function test_the_stripe_provider_needs_the_pinned_api_version(?string $version, string $expected): void
+    {
+        config(['billing.payment_provider' => 'stripe', 'billing.mode' => 'test', 'billing.stripe.secret_key' => 'sk_test_abc', 'billing.webhook_secrets' => ['whsec-sentinel'], 'billing.stripe.product_id' => 'prod_sentinel', 'billing.stripe.api_version' => $version]);
+
+        [$exit, $report] = $this->preflight();
+
+        $this->assertSame($expected, $this->statusOf($report, 'billing-stripe-api-version'));
+        $this->assertSame($expected === 'fail' ? 1 : 0, $exit);
+    }
+
+    /**
+     * @return array<string, array{string|null, string}>
+     */
+    public static function stripeApiVersions(): array
+    {
+        return [
+            'missing' => [null, 'fail'],
+            'empty' => ['', 'fail'],
+            'other version' => ['2020-08-27', 'fail'],
+            'pinned version' => ['2025-09-30.clover', 'ok'],
+        ];
+    }
+
     public function test_live_billing_needs_the_platform_invoicing_flag_and_a_known_vat_status(): void
     {
-        config(['billing.mode' => 'live', 'billing.payment_provider' => 'stripe', 'billing.stripe.secret_key' => 'sk_live_abc', 'billing.stripe.product_id' => 'prod_sentinel', 'billing.webhook_secrets' => ['whsec-sentinel'], 'billing.platform_vat_status' => 'aam']);
+        config(['billing.mode' => 'live', 'billing.payment_provider' => 'stripe', 'billing.stripe.secret_key' => 'sk_live_abc', 'billing.stripe.product_id' => 'prod_sentinel', 'billing.stripe.api_version' => '2025-09-30.clover', 'billing.webhook_secrets' => ['whsec-sentinel'], 'billing.platform_vat_status' => 'aam']);
 
         [, $closed] = $this->preflight();
         $this->assertSame('warn', $this->statusOf($closed, 'billing-live-invoicing'));
