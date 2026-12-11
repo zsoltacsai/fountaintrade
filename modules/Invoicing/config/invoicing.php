@@ -8,6 +8,10 @@ return [
     'retention' => [
         'platform_tenant_id' => null,
         'platform_years' => 13,
+        'object_lock' => [
+            'enabled' => false,
+            'mode' => 'COMPLIANCE',
+        ],
     ],
     'development_issuer' => [
         'enabled' => false,

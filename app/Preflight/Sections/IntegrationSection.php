@@ -82,6 +82,7 @@ final readonly class IntegrationSection implements PreflightSection
                 CheckStatus::Warn,
             ),
             ...$this->platformRetentionResults($issuing),
+            $this->objectLockResult($issuing),
         ];
     }
 
@@ -109,6 +110,34 @@ final readonly class IntegrationSection implements PreflightSection
                     : 'Invoice issuance is on but INVOICING_PLATFORM_TENANT_ID is not set: the platform invoices would not get the extended retention.',
             ),
         ];
+    }
+
+    private function objectLockResult(bool $issuing): CheckResult
+    {
+        $enabled = $this->config->get('invoicing.retention.object_lock.enabled');
+        $mode = $this->config->get('invoicing.retention.object_lock.mode');
+        $tenantId = $this->config->get('invoicing.retention.platform_tenant_id');
+
+        if (! is_bool($enabled)) {
+            return CheckResult::fail('invoicing-object-lock', 'INVOICING_PLATFORM_OBJECT_LOCK_ENABLED is not true or false: platform invoice PDFs are not stored until it is fixed.');
+        }
+
+        if (! $enabled) {
+            return $issuing
+                ? CheckResult::warn('invoicing-object-lock', 'The platform invoice PDFs are stored without Object Lock (write-once): decide it with the S3 provider before issuing platform invoices.')
+                : CheckResult::ok('invoicing-object-lock', 'The platform invoice Object Lock hook is off.');
+        }
+
+        if (! in_array($mode, ['COMPLIANCE', 'GOVERNANCE'], true)) {
+            return CheckResult::fail('invoicing-object-lock', 'INVOICING_PLATFORM_OBJECT_LOCK_MODE is not COMPLIANCE or GOVERNANCE: platform invoice PDFs are not stored until it is fixed.');
+        }
+
+        return CheckResult::when(
+            $tenantId !== null && $this->positiveInt($tenantId, PHP_INT_MAX),
+            'invoicing-object-lock',
+            'Object Lock is on for the platform invoice PDFs ('.$mode.'): the bucket must have been created with Object Lock enabled.',
+            'Object Lock is on but INVOICING_PLATFORM_TENANT_ID is not set: the hook would protect nothing and platform invoice PDFs are not stored.',
+        );
     }
 
     private function positiveInt(mixed $value, int $max): bool

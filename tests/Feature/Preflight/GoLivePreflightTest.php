@@ -127,6 +127,9 @@ final class GoLivePreflightTest extends TestCase
             'platform retention that is empty' => [['invoicing.retention.platform_years' => ''], 'invoicing-platform-retention-years'],
             'platform tenant that is not a number' => [['invoicing.retention.platform_tenant_id' => 'abc'], 'invoicing-platform-tenant'],
             'platform tenant of zero' => [['invoicing.retention.platform_tenant_id' => '0'], 'invoicing-platform-tenant'],
+            'object lock switch that is not a boolean' => [['invoicing.retention.object_lock.enabled' => 'yes'], 'invoicing-object-lock'],
+            'object lock with an unknown mode' => [['invoicing.retention.object_lock.enabled' => true, 'invoicing.retention.object_lock.mode' => 'WORM', 'invoicing.retention.platform_tenant_id' => 1], 'invoicing-object-lock'],
+            'object lock without a platform tenant' => [['invoicing.retention.object_lock.enabled' => true, 'invoicing.retention.platform_tenant_id' => null], 'invoicing-object-lock'],
             'issuance on without a platform tenant' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => null], 'invoicing-platform-tenant'],
         ];
     }
@@ -166,6 +169,7 @@ final class GoLivePreflightTest extends TestCase
         return [
             'legal documents not reviewed' => [['legal.reviewed' => false], 'legal-reviewed'],
             'billingo issuance on' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => 1], 'invoicing-billingo-issuance'],
+            'issuance on without the object lock' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => 1, 'invoicing.retention.object_lock.enabled' => false], 'invoicing-object-lock'],
             'development invoice issuer on' => [['invoicing.development_issuer.enabled' => true], 'invoicing-development-issuer'],
             'unfilled provider placeholder' => [['legal.variables' => ['provider.legal_name' => '[A szolgáltató teljes neve]']], 'legal-placeholders'],
             'no health token' => [['health.token' => null], 'health-token'],
@@ -245,6 +249,10 @@ final class GoLivePreflightTest extends TestCase
         config(['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => '7']);
 
         $this->assertSame('ok', $this->statusOf($this->preflight()[1], 'invoicing-platform-tenant'));
+
+        config(['invoicing.retention.object_lock.enabled' => true, 'invoicing.retention.object_lock.mode' => 'COMPLIANCE']);
+
+        $this->assertSame('ok', $this->statusOf($this->preflight()[1], 'invoicing-object-lock'));
     }
 
     public function test_an_upper_case_https_scheme_is_accepted(): void
