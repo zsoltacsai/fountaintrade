@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\Billing\Providers;
 
 use FountainTrade\Billing\Console\CheckBillingConfiguration;
+use FountainTrade\Billing\Console\ExportInvoices;
+use FountainTrade\Billing\Console\RedispatchInvoices;
 use FountainTrade\Billing\Console\RunLifecycle;
 use FountainTrade\Billing\Console\RunPayments;
 use FountainTrade\Billing\Console\SeedPriceList;
@@ -16,6 +18,8 @@ use FountainTrade\Billing\Contracts\SubscriptionSummary;
 use FountainTrade\Billing\Coupons\CouponRedeemer;
 use FountainTrade\Billing\Events\BillingAuditEvent;
 use FountainTrade\Billing\Events\SubscriptionLifecycleEvent;
+use FountainTrade\Billing\Invoices\ManualInvoiceIssuer;
+use FountainTrade\Billing\Invoices\PlatformInvoiceIssuer;
 use FountainTrade\Billing\Lifecycle\BannerData;
 use FountainTrade\Billing\Lifecycle\BillingDataPurger;
 use FountainTrade\Billing\Listeners\RecordBillingAudit;
@@ -52,6 +56,7 @@ final class BillingServiceProvider extends ServiceProvider
         $this->app->scoped(PublicPriceCatalog::class, EloquentPublicPriceCatalog::class);
         $this->app->scoped(CouponRedemption::class, CouponRedeemer::class);
         $this->app->singleton(FakePaymentProvider::class);
+        $this->app->singleton(PlatformInvoiceIssuer::class, ManualInvoiceIssuer::class);
         $this->app->singleton(BillingDataPurger::class);
         $this->app->tag([BillingDataPurger::class], TenantDataPurger::TAG);
         $this->app->singleton(BillingTenantData::class);
@@ -116,7 +121,7 @@ final class BillingServiceProvider extends ServiceProvider
         ]);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SeedPriceList::class, RunLifecycle::class, RunPayments::class, SweepWebhooks::class, CheckBillingConfiguration::class]);
+            $this->commands([SeedPriceList::class, RunLifecycle::class, RunPayments::class, SweepWebhooks::class, CheckBillingConfiguration::class, ExportInvoices::class, RedispatchInvoices::class]);
         }
     }
 

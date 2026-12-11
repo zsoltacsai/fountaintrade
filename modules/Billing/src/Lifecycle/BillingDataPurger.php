@@ -20,13 +20,20 @@ final readonly class BillingDataPurger implements TenantDataPurger
     {
         $subscriptions = $this->database->table('billing_subscriptions')->where('tenant_id', $tenantId)->pluck('id')->all();
 
+        $hasInvoices = $this->database->table('billing_invoices')->where('tenant_id', $tenantId)->exists();
+
         $removed = $this->database->table('billing_checkout_sessions')->where('tenant_id', $tenantId)->delete();
         $removed += $this->database->table('billing_subscription_changes')->where('tenant_id', $tenantId)->delete();
         $removed += $this->database->table('billing_provider_subscriptions')->where('tenant_id', $tenantId)->delete();
         $removed += $this->database->table('billing_notice_logs')->whereIn('subscription_id', $subscriptions)->delete();
-        $removed += $this->database->table('billing_subscription_events')->where('tenant_id', $tenantId)->delete();
         $removed += $this->database->table('billing_coupon_redemptions')->where('tenant_id', $tenantId)->delete();
         $removed += $this->database->table('billing_trial_claims')->where('tenant_id', $tenantId)->delete();
+
+        if ($hasInvoices) {
+            return $removed;
+        }
+
+        $removed += $this->database->table('billing_subscription_events')->where('tenant_id', $tenantId)->delete();
         $removed += $this->database->table('billing_subscriptions')->where('tenant_id', $tenantId)->delete();
 
         return $removed;

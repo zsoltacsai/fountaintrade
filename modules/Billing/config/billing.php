@@ -12,4 +12,8 @@ return [
     'lock_wait_seconds' => 5,
     'webhook_max_bytes' => 1048576,
     'webhook_payload_retention_days' => 30,
+    'tax' => [
+        'platform_country' => 'HU',
+        'default_rate_basis_points' => 2700,
+    ],
 ];

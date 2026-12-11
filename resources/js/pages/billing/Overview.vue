@@ -9,6 +9,7 @@ import {
     destroy as cancellationDestroy,
     store as cancellationStore,
 } from '@/routes/billing/cancellation';
+import { index as invoicesIndex } from '@/routes/billing/invoices';
 import { store as portalStore } from '@/routes/billing/portal';
 
 type SubscriptionView = {
@@ -26,6 +27,7 @@ type SubscriptionView = {
 const props = defineProps<{
     subscription: SubscriptionView | null;
     can_redeem: boolean;
+    invoices_enabled: boolean;
     can_change_plan: boolean;
     can_portal: boolean;
     checkout_return: boolean;
@@ -288,6 +290,14 @@ const planName = computed(() =>
                 </div>
             </div>
         </section>
+
+        <Link
+            v-if="invoices_enabled"
+            :href="invoicesIndex().url"
+            class="text-sm underline"
+        >
+            {{ t('billing::invoices.link') }}
+        </Link>
 
         <form
             v-if="can_redeem"

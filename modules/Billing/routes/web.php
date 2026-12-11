@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use FountainTrade\Billing\Http\Controllers\Admin\CouponController;
+use FountainTrade\Billing\Http\Controllers\Admin\InvoiceExportController;
 use FountainTrade\Billing\Http\Controllers\Admin\PaymentController;
 use FountainTrade\Billing\Http\Controllers\Admin\PriceController;
 use FountainTrade\Billing\Http\Controllers\Admin\SubscriptionController;
 use FountainTrade\Billing\Http\Controllers\CheckoutController;
+use FountainTrade\Billing\Http\Controllers\InvoiceListController;
 use FountainTrade\Billing\Http\Controllers\PlanSelectorController;
 use FountainTrade\Billing\Http\Controllers\RedeemCouponController;
 use FountainTrade\Billing\Http\Controllers\SubscriptionChangeController;
@@ -41,6 +43,13 @@ Route::middleware(['web', 'feature:billing.subscriptions', 'auth', 'verified', '
             Route::post('change', [SubscriptionChangeController::class, 'upgrade'])->name('change.store');
             Route::post('portal', [SubscriptionChangeController::class, 'portal'])->name('portal.store');
         });
+        Route::middleware('feature:billing.platform-invoicing')->group(function (): void {
+            Route::get('invoices', [InvoiceListController::class, 'index'])->name('invoices.index');
+            Route::get('invoices/{invoice}/pdf', [InvoiceListController::class, 'pdf'])
+                ->where('invoice', '[0-9a-z]{26}')
+                ->middleware('throttle:api')
+                ->name('invoices.pdf');
+        });
         Route::post('redeem', RedeemCouponController::class)
             ->middleware(['feature:billing.coupons', 'throttle:billing-coupons'])
             ->name('redeem');
@@ -52,6 +61,9 @@ Route::middleware(['web', 'feature:billing.subscriptions', 'auth', 'verified', '
     ->group(function (): void {
         Route::get('/', [SubscriptionController::class, 'index'])->name('index');
         Route::get('prices', [PriceController::class, 'index'])->name('prices.index');
+        Route::get('invoices/export', InvoiceExportController::class)
+            ->middleware(['feature:billing.platform-invoicing', 'throttle:api'])
+            ->name('invoices.export');
         Route::post('prices', [PriceController::class, 'store'])
             ->middleware('throttle:api')
             ->name('prices.store');
