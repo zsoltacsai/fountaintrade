@@ -38,8 +38,16 @@ final readonly class EloquentPublicPriceCatalog implements PublicPriceCatalog
 
     public function plans(string $currency): array
     {
-        $book = $this->prices->active();
+        return $this->plansFromBook($this->prices->active(), $currency);
+    }
 
+    /**
+     * @return list<CatalogPlan>
+     *
+     * @throws PriceNotAvailable
+     */
+    public function plansFromBook(PriceBook $book, string $currency): array
+    {
         return array_map(
             fn (PlanData $plan): CatalogPlan => new CatalogPlan(
                 $plan->slug,

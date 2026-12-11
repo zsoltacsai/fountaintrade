@@ -16,7 +16,9 @@ use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Psr\Log\LoggerInterface;
 use Throwable;
 
 final readonly class PriceLockManager
@@ -34,6 +36,7 @@ final readonly class PriceLockManager
         private FeatureFlags $features,
         private Dispatcher $events,
         private PriceList $prices,
+        private LoggerInterface $logger,
     ) {}
 
     public function enabled(): bool
@@ -138,9 +141,19 @@ final readonly class PriceLockManager
             return null;
         }
 
-        $sessionVersion = CheckoutSession::withoutTenantScope()->where('public_id', $state->clientReference)->value('price_version');
+        $sessionVersion = CheckoutSession::withoutTenantScope()->where('public_id', $state->clientReference)->where('tenant_id', $subscription->tenant_id)->value('price_version');
 
-        return $this->grant($subscription->tenant_id, $state->currency, PriceLock::EARLY_CUSTOMER, null, null, self::DEFAULT_MONTHS, is_int($sessionVersion) ? $sessionVersion : null);
+        if (! is_int($sessionVersion)) {
+            $this->logger->warning('billing.price_lock.version_unknown', ['tenant' => $subscription->tenant_id]);
+
+            return null;
+        }
+
+        try {
+            return $this->grant($subscription->tenant_id, $state->currency, PriceLock::EARLY_CUSTOMER, null, null, self::DEFAULT_MONTHS, $sessionVersion);
+        } catch (UniqueConstraintViolationException) {
+            return null;
+        }
     }
 
     private function windowOpen(string $until): bool

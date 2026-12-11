@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace FountainTrade\Billing\Tests\Guarantee;
 
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use FountainTrade\Billing\Contracts\BillingCycle;
 use FountainTrade\Billing\Contracts\BillingMode;
 use FountainTrade\Billing\Contracts\SubscriptionStatus;
 use FountainTrade\Billing\Guarantee\PriceLockManager;
 use FountainTrade\Billing\Guarantee\TenantPriceQuoter;
+use FountainTrade\Billing\Models\CheckoutSession;
 use FountainTrade\Billing\Models\PlatformSetting;
 use FountainTrade\Billing\Models\Price;
 use FountainTrade\Billing\Models\PriceLock;
@@ -26,6 +28,9 @@ use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 final class PriceGuaranteeTest extends TestCase
@@ -60,14 +65,80 @@ final class PriceGuaranteeTest extends TestCase
     }
 
     /**
-     * @return array{0: int, 1: Subscription}
+     * @return array{0: int, 1: Subscription, 2: User}
      */
     private function paidTenant(string $name = 'Guarantee Store'): array
     {
-        [$tenantId] = $this->tenantWithMember(SystemRole::Owner, $name);
+        [$tenantId, $owner] = $this->tenantWithMember(SystemRole::Owner, $name);
         $this->actAsTenant($tenantId);
 
-        return [$tenantId, $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'start')];
+        return [$tenantId, $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'start'), $owner];
+    }
+
+    private function sessionFor(int $tenantId, int $userId, int $version): CheckoutSession
+    {
+        return $this->app->make(ManagesTenantContext::class)->runAs($tenantId, static fn (): CheckoutSession => CheckoutSession::query()->create([
+            'public_id' => strtolower((string) Str::ulid()),
+            'plan_slug' => 'start',
+            'cycle' => 'monthly',
+            'currency' => 'HUF',
+            'addons' => [],
+            'amount_minor' => 3990,
+            'price_version' => $version,
+            'status' => CheckoutSession::PENDING,
+            'provider' => 'fake',
+            'livemode' => true,
+            'created_by' => $userId,
+            'expires_at' => now()->addHour(),
+        ]));
+    }
+
+    private function openWindow(bool $open = true): void
+    {
+        PlatformSetting::query()->updateOrCreate(
+            ['key' => PriceLockManager::WINDOW_SETTING],
+            ['value' => ($open ? CarbonImmutable::now()->addMonth() : CarbonImmutable::now()->subDay())->toIso8601String()],
+        );
+    }
+
+    /**
+     * @return array{0: int, 1: User, 2: ProviderSubscriptionState}
+     */
+    private function startLiveCheckout(string $name = 'First Payer', ?string $taxNumber = '22222222-2-42'): array
+    {
+        config(['billing.mode' => 'live']);
+        $this->fake()->useMode(ProviderMode::Live);
+        [$tenantId, $owner] = $this->tenantWithMember(SystemRole::Owner, $name);
+        $this->profile($tenantId, $taxNumber);
+        $this->actAsTenant($tenantId);
+        $this->createSubscription($tenantId, SubscriptionStatus::Trialing, BillingMode::Trial, 'business');
+        $this->actingAs($owner)->post('/app/billing/checkout', ['plan' => 'start', 'cycle' => 'monthly', 'addons' => []])->assertRedirect();
+        $session = CheckoutSession::withoutTenantScope()->where('tenant_id', $tenantId)->latest('id')->firstOrFail();
+        $state = $this->fake()->createSubscription($session->public_id, 'start', CarbonImmutable::now()->addDays(20), true, $session->amount_minor, 'HUF', 'monthly');
+
+        return [$tenantId, $owner, $state];
+    }
+
+    private function profile(int $tenantId, ?string $taxNumber): void
+    {
+        $this->createProfile($tenantId, $taxNumber, 'owner'.$tenantId.'@example.test');
+        DB::table('core_tenant_profiles')->where('tenant_id', $tenantId)->update(['company_type' => 'company', 'vat_status' => 'general']);
+    }
+
+    private function referredBy(int $refereeId): int
+    {
+        $this->enableFeature('billing.referrals');
+        [$referrerId] = $this->tenantWithMember(SystemRole::Owner, 'Referrer Store');
+        $this->profile($referrerId, '11111111-2-42');
+        $program = $this->app->make(ReferralProgram::class);
+        $this->assertSame('attributed', $program->attribute($refereeId, (string) $program->linkFor($referrerId)?->code, null));
+
+        return $referrerId;
+    }
+
+    private function confirm(ProviderSubscriptionState $state, string $id, string $type = 'checkout_completed'): void
+    {
+        $this->postWebhook($this->webhookEvent($id, $type, $state->ref, true))->assertOk();
     }
 
     private function monthlyStartTotal(int $tenantId): int
@@ -181,65 +252,171 @@ final class PriceGuaranteeTest extends TestCase
 
     public function test_no_early_customer_lock_is_granted_without_the_owner_window_setting(): void
     {
-        [$tenantId, $subscription] = $this->paidTenant();
+        [$tenantId, $subscription, $owner] = $this->paidTenant();
+        $session = $this->sessionFor($tenantId, $owner->id, 1);
 
-        $this->assertNull($this->locks()->grantEarlyCustomer($subscription, $this->liveState('HUF')));
-        $this->assertSame(0, PriceLock::withoutTenantScope()->count());
-
-        PlatformSetting::query()->create(['key' => PriceLockManager::WINDOW_SETTING, 'value' => CarbonImmutable::now()->subDay()->toIso8601String()]);
-        $this->assertNull($this->locks()->grantEarlyCustomer($subscription, $this->liveState('HUF')));
+        $this->assertNull($this->locks()->grantEarlyCustomer($subscription, $this->liveState($session->public_id)));
+        $this->openWindow(false);
+        $this->assertNull($this->locks()->grantEarlyCustomer($subscription, $this->liveState($session->public_id)));
         $this->assertSame(0, PriceLock::withoutTenantScope()->count());
         $this->assertNull($this->locks()->activeFor($tenantId));
     }
 
-    public function test_an_early_customer_lock_is_granted_once_for_a_live_payment_inside_the_window(): void
+    public function test_the_early_customer_lock_takes_the_paid_version_and_never_falls_back_to_the_active_one(): void
     {
-        [$tenantId, $subscription] = $this->paidTenant();
-        PlatformSetting::query()->create(['key' => PriceLockManager::WINDOW_SETTING, 'value' => CarbonImmutable::now()->addMonth()->toIso8601String()]);
+        [$tenantId, $subscription, $owner] = $this->paidTenant();
+        $this->openWindow();
+        $session = $this->sessionFor($tenantId, $owner->id, 1);
+        $this->raisePricesToVersionTwo();
+        $log = Log::spy();
 
-        $this->assertNull($this->locks()->grantEarlyCustomer($subscription, $this->liveState('HUF', false)));
+        $this->assertNull($this->locks()->grantEarlyCustomer($subscription, $this->liveState('unknown-reference')));
+        $log->shouldHaveReceived('warning')->with('billing.price_lock.version_unknown', ['tenant' => $tenantId])->once();
+        $this->assertNull($this->locks()->grantEarlyCustomer($subscription, $this->liveState($session->public_id, false)));
 
-        $lock = $this->locks()->grantEarlyCustomer($subscription, $this->liveState('HUF'));
+        $lock = $this->locks()->grantEarlyCustomer($subscription, $this->liveState($session->public_id));
         $this->assertInstanceOf(PriceLock::class, $lock);
-        $this->assertSame(PriceLock::EARLY_CUSTOMER, $lock->source);
-        $this->assertSame($tenantId, $lock->tenant_id);
-        $this->assertNull($this->locks()->grantEarlyCustomer($subscription, $this->liveState('HUF')));
+        $this->assertSame([PriceLock::EARLY_CUSTOMER, 1, $tenantId], [$lock->source, $lock->price_version, $lock->tenant_id]);
+        $this->assertNull($this->locks()->grantEarlyCustomer($subscription, $this->liveState($session->public_id)));
         $this->assertSame(1, PriceLock::withoutTenantScope()->count());
     }
 
-    public function test_a_live_invoice_webhook_grants_the_early_customer_lock_and_qualifies_the_referral(): void
+    public function test_the_first_live_payment_grants_the_paid_version_lock_and_qualifies_the_referral(): void
     {
-        $this->fake()->useMode(ProviderMode::Live);
-        PlatformSetting::query()->create(['key' => PriceLockManager::WINDOW_SETTING, 'value' => CarbonImmutable::now()->addMonth()->toIso8601String()]);
-        $this->enableFeature('billing.referrals');
-        [$referrerId] = $this->tenantWithMember(SystemRole::Owner, 'Referrer Store');
-        [$tenantId, $subscription] = $this->paidTenant();
-        foreach ([[$referrerId, '11111111-2-42'], [$tenantId, '22222222-2-42']] as [$profileTenant, $taxNumber]) {
-            $this->createProfile($profileTenant, $taxNumber, 'owner'.$profileTenant.'@example.test');
-            DB::table('core_tenant_profiles')->where('tenant_id', $profileTenant)->update(['company_type' => 'company', 'vat_status' => 'general']);
-        }
-        Referral::query()->create(['link_id' => $this->app->make(ReferralProgram::class)->linkFor($referrerId)->id, 'referrer_tenant_id' => $referrerId, 'referee_tenant_id' => $tenantId, 'status' => Referral::ATTRIBUTED]);
-        $state = $this->fake()->createSubscription($subscription->public_id, 'start', CarbonImmutable::now()->addDays(20), true, 3990, 'HUF', 'monthly');
+        $this->openWindow();
+        [$tenantId, , $state] = $this->startLiveCheckout();
+        $this->referredBy($tenantId);
+        $this->raisePricesToVersionTwo();
+
+        $this->confirm($state, 'evt_first');
+
+        $lock = PriceLock::withoutTenantScope()->sole();
+        $this->assertSame([$tenantId, PriceLock::EARLY_CUSTOMER, 1], [$lock->tenant_id, $lock->source, $lock->price_version]);
+        $this->assertSame(Referral::QUALIFIED, Referral::query()->sole()->status);
+    }
+
+    public function test_a_renewal_payment_never_grants_a_lock_even_when_the_window_opens_later(): void
+    {
+        [$tenantId, , $state] = $this->startLiveCheckout();
+        $this->confirm($state, 'evt_first');
+        $this->assertSame(0, PriceLock::withoutTenantScope()->count());
+
+        $this->openWindow();
+        $this->confirm($state, 'evt_renewal', 'invoice_paid');
+
+        $this->assertSame(0, PriceLock::withoutTenantScope()->count());
+        $this->assertNull($this->locks()->activeFor($tenantId));
+    }
+
+    public function test_no_lock_is_granted_after_the_window_closed_but_the_referral_still_qualifies(): void
+    {
+        $this->openWindow(false);
+        [$tenantId, , $state] = $this->startLiveCheckout();
+        $this->referredBy($tenantId);
+
+        $this->confirm($state, 'evt_late');
+
+        $this->assertSame(0, PriceLock::withoutTenantScope()->count());
+        $this->assertSame(Referral::QUALIFIED, Referral::query()->sole()->status);
+    }
+
+    public function test_a_referral_in_review_is_only_requalified_by_the_command_not_by_a_later_payment(): void
+    {
+        [$tenantId, , $state] = $this->startLiveCheckout('Missing Tax', null);
+        $this->referredBy($tenantId);
+
+        $this->confirm($state, 'evt_first');
+        $this->assertSame(Referral::REVIEW, Referral::query()->sole()->status);
+
+        DB::table('core_tenant_profiles')->where('tenant_id', $tenantId)->update(['tax_number' => '22222222-2-42']);
+        $this->confirm($state, 'evt_renewal', 'invoice_paid');
+        $this->assertSame(Referral::REVIEW, Referral::query()->sole()->status);
+
+        $this->assertSame(0, Artisan::call('ft:billing:referrals:review', ['--requalify' => true]));
+        $this->assertSame(Referral::QUALIFIED, Referral::query()->sole()->status);
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'billing.referral.review')->count());
+    }
+
+    public function test_events_arriving_together_stay_quiet_and_the_referral_still_qualifies(): void
+    {
+        $this->openWindow();
+        [$tenantId, , $state] = $this->startLiveCheckout();
+        $this->referredBy($tenantId);
+        $this->locks()->grant($tenantId, 'HUF', PriceLock::EARLY_CUSTOMER, null, null);
+        $log = Log::spy();
+
+        $this->confirm($state, 'evt_checkout');
+        $this->confirm($state, 'evt_invoice', 'invoice_paid');
+
+        $log->shouldNotHaveReceived('error');
+        $this->assertSame(1, PriceLock::withoutTenantScope()->count());
+        $this->assertSame(Referral::QUALIFIED, Referral::query()->sole()->status);
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'billing.referral.qualified')->count());
+    }
+
+    public function test_an_upgrade_is_quoted_from_the_locked_version(): void
+    {
+        $this->fake()->useMode(ProviderMode::Test);
+        [$tenantId, $owner] = $this->tenantWithMember(SystemRole::Owner, 'Upgrade Store');
+        $this->actAsTenant($tenantId);
+        $subscription = $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'start');
+        $state = $this->fake()->createSubscription($subscription->public_id, 'start', CarbonImmutable::now()->addDays(20), false, 3990, 'HUF', 'monthly');
         $this->app->make(ManagesTenantContext::class)->runAs($tenantId, static fn () => ProviderSubscription::query()->create([
             'subscription_id' => $subscription->id,
             'provider' => 'fake',
             'provider_subscription_ref' => $state->ref,
-            'livemode' => true,
+            'livemode' => false,
             'provider_status' => 'active',
             'current_period_end' => CarbonImmutable::now()->addDays(20),
         ]));
-        $this->fake()->addPaidInvoice($state->ref, 'in_guarantee', 3990, 'HUF', true);
+        $lockedTotal = $this->monthlyTotal($tenantId, 'business');
+        $this->locks()->grant($tenantId, 'HUF', PriceLock::ADMIN, null, 'Test');
+        $this->raisePricesToVersionTwo();
 
-        $this->postWebhook($this->webhookEvent('evt_guarantee', 'invoice_paid', $state->ref, true))->assertOk();
+        $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])->assertRedirect(route('billing.overview'));
 
-        $lock = PriceLock::withoutTenantScope()->sole();
-        $this->assertSame($tenantId, $lock->tenant_id);
-        $this->assertSame(PriceLock::EARLY_CUSTOMER, $lock->source);
-        $this->assertSame(Referral::QUALIFIED, Referral::query()->sole()->status);
+        $calls = $this->fake()->changeCalls();
+        $this->assertCount(1, $calls);
+        $this->assertSame($lockedTotal, $calls[0]->amountMinor);
     }
 
-    private function liveState(string $currency, bool $livemode = true): ProviderSubscriptionState
+    public function test_the_plan_cards_show_the_locked_prices_to_a_locked_workspace_only(): void
     {
-        return $this->fake()->createSubscription('ref-'.bin2hex(random_bytes(3)), 'start', CarbonImmutable::now()->addDays(20), $livemode, 3990, $currency, 'monthly');
+        [$lockedTenant, $owner] = $this->tenantWithMember(SystemRole::Owner, 'Locked Store');
+        $this->actAsTenant($lockedTenant);
+        $this->createSubscription($lockedTenant, SubscriptionStatus::Active, BillingMode::Paid, 'start');
+        $listPrice = $this->monthlyTotal($lockedTenant, 'start');
+        $this->locks()->grant($lockedTenant, 'HUF', PriceLock::ADMIN, null, 'Test');
+        $this->raisePricesToVersionTwo();
+
+        $this->actingAs($owner)->get('/app/billing/plans')->assertInertia(fn (Assert $page): Assert => $page
+            ->where('plans', fn ($plans): bool => $this->startMonthly($plans) === $listPrice));
+
+        [$otherTenant, $other] = $this->tenantWithMember(SystemRole::Owner, 'Open Store');
+        $this->actAsTenant($otherTenant);
+
+        $this->actingAs($other)->get('/app/billing/plans')->assertInertia(fn (Assert $page): Assert => $page
+            ->where('plans', fn ($plans): bool => $this->startMonthly($plans) === $listPrice * 2));
+    }
+
+    private function monthlyTotal(int $tenantId, string $plan): int
+    {
+        return $this->app->make(TenantPriceQuoter::class)->quote($tenantId, $plan, [], 'HUF', BillingCycle::Monthly)->total->minorAmount();
+    }
+
+    private function startMonthly(mixed $plans): int
+    {
+        foreach ($plans as $plan) {
+            if ($plan['slug'] === 'start') {
+                return (int) $plan['monthly']['amount'];
+            }
+        }
+
+        return -1;
+    }
+
+    private function liveState(string $clientReference, bool $livemode = true): ProviderSubscriptionState
+    {
+        return $this->fake()->createSubscription($clientReference, 'start', CarbonImmutable::now()->addDays(20), $livemode, 3990, 'HUF', 'monthly');
     }
 }

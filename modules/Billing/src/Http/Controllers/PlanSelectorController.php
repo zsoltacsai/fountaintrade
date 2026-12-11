@@ -39,7 +39,7 @@ final readonly class PlanSelectorController
 
         try {
             $currency = $this->currency();
-            $plans = $this->catalog->plans($currency);
+            $plans = $this->quoter->plans((int) $this->tenant->currentTenantId(), $currency);
         } catch (PriceNotAvailable) {
             return Inertia::render('billing/Plans', ['available' => false, 'can_checkout' => false, 'can_change' => false, 'currency' => null, 'plans' => []]);
         }

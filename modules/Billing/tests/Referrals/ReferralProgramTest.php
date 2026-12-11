@@ -123,6 +123,8 @@ final class ReferralProgramTest extends TestCase
         $this->assertSame(Referral::REWARD_NONE, Referral::query()->sole()->referrer_reward);
 
         DB::table('core_tenant_profiles')->where('tenant_id', $refereeId)->update(['tax_number' => '22222222-2-42']);
+        $this->assertNull($this->program()->qualify($refereeId));
+        $this->assertSame(Referral::REVIEW, Referral::query()->sole()->status);
         $this->assertSame(0, Artisan::call('ft:billing:referrals:review', ['--requalify' => true]));
 
         $this->assertSame(Referral::QUALIFIED, Referral::query()->sole()->status);

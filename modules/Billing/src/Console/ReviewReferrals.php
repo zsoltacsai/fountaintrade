@@ -26,7 +26,7 @@ final class ReviewReferrals extends Command
 
         if ($this->option('requalify')) {
             Referral::query()->where('status', Referral::REVIEW)->orderBy('id')->each(
-                static fn (Referral $referral): ?Referral => $program->qualify($referral->referee_tenant_id),
+                static fn (Referral $referral): ?Referral => $program->qualify($referral->referee_tenant_id, true),
             );
         }
 

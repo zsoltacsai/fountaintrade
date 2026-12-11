@@ -69,6 +69,11 @@ final readonly class WebhookEventProcessor
             return;
         }
 
+        $firstPayment = ! ProviderSubscription::withoutTenantScope()
+            ->where('provider', $event->provider)
+            ->where('provider_subscription_ref', $state->ref)
+            ->exists();
+
         try {
             $result = $this->apply($event, $type, $state);
         } catch (PlanNotFound) {
@@ -81,7 +86,7 @@ final readonly class WebhookEventProcessor
             $this->recordInvoices($provider, $state, $event, $result);
         }
 
-        if ($result === 'applied' && $state->livemode && $state->status === ProviderSubscriptionStatus::Active && in_array($type, [ProviderEventType::CheckoutCompleted, ProviderEventType::InvoicePaid], true)) {
+        if ($firstPayment && $result === 'applied' && $state->livemode && $state->status === ProviderSubscriptionStatus::Active && in_array($type, [ProviderEventType::CheckoutCompleted, ProviderEventType::InvoicePaid], true)) {
             $this->recordPayingCustomer($provider, $state);
         }
 
@@ -102,11 +107,16 @@ final readonly class WebhookEventProcessor
             return;
         }
 
+        $this->followUp($subscription->tenant_id, fn () => $this->locks->grantEarlyCustomer($subscription, $state));
+        $this->followUp($subscription->tenant_id, fn () => $this->referrals->qualify($subscription->tenant_id));
+    }
+
+    private function followUp(int $tenantId, callable $step): void
+    {
         try {
-            $this->locks->grantEarlyCustomer($subscription, $state);
-            $this->referrals->qualify($subscription->tenant_id);
+            $step();
         } catch (Throwable $exception) {
-            $this->logger->error('billing.paying_customer.follow_up_failed', ['tenant' => $subscription->tenant_id, 'error' => $exception::class]);
+            $this->logger->error('billing.paying_customer.follow_up_failed', ['tenant' => $tenantId, 'error' => $exception::class]);
         }
     }
 

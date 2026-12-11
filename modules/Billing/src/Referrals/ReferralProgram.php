@@ -87,13 +87,16 @@ final readonly class ReferralProgram
         return 'attributed';
     }
 
-    public function qualify(int $refereeTenantId): ?Referral
+    public function qualify(int $refereeTenantId, bool $includeReview = false): ?Referral
     {
         if (! $this->enabled()) {
             return null;
         }
 
-        $referral = Referral::query()->where('referee_tenant_id', $refereeTenantId)->whereIn('status', [Referral::ATTRIBUTED, Referral::REVIEW])->first();
+        $referral = Referral::query()
+            ->where('referee_tenant_id', $refereeTenantId)
+            ->whereIn('status', $includeReview ? [Referral::ATTRIBUTED, Referral::REVIEW] : [Referral::ATTRIBUTED])
+            ->first();
 
         if (! $referral instanceof Referral) {
             return null;
@@ -103,29 +106,41 @@ final readonly class ReferralProgram
         $refereeTax = $this->taxNumber($refereeTenantId);
 
         if ($referrerTax === null || $refereeTax === null) {
-            $referral->forceFill(['status' => Referral::REVIEW, 'reject_reason' => 'tax_number_missing'])->save();
-            $this->audit('billing.referral.review', $refereeTenantId, null, 'tax_number_missing', ['referrer_tenant_id' => $referral->referrer_tenant_id]);
-
-            return $referral;
+            return $this->transition($referral, Referral::REVIEW, 'tax_number_missing', 'billing.referral.review');
         }
 
         if ($referrerTax === $refereeTax) {
-            $referral->forceFill(['status' => Referral::REJECTED, 'reject_reason' => 'same_tax_number'])->save();
-            $this->audit('billing.referral.rejected', $refereeTenantId, null, 'same_tax_number', ['referrer_tenant_id' => $referral->referrer_tenant_id]);
-
-            return $referral;
+            return $this->transition($referral, Referral::REJECTED, 'same_tax_number', 'billing.referral.rejected');
         }
 
-        $referral->forceFill([
-            'status' => Referral::QUALIFIED,
-            'reject_reason' => null,
+        return $this->transition($referral, Referral::QUALIFIED, null, 'billing.referral.qualified', [
             'qualified_at' => now(),
             'referrer_reward' => Referral::REWARD_PENDING,
             'referee_reward' => Referral::REWARD_PENDING,
-        ])->save();
-        $this->audit('billing.referral.qualified', $refereeTenantId, null, null, ['referrer_tenant_id' => $referral->referrer_tenant_id]);
+        ]);
+    }
 
-        return $referral;
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function transition(Referral $referral, string $status, ?string $reason, string $action, array $attributes = []): ?Referral
+    {
+        if ($referral->status === $status) {
+            return $referral;
+        }
+
+        $claimed = Referral::query()
+            ->whereKey($referral->id)
+            ->where('status', $referral->status)
+            ->update([...$attributes, 'status' => $status, 'reject_reason' => $reason, 'updated_at' => now()]);
+
+        if ($claimed !== 1) {
+            return null;
+        }
+
+        $this->audit($action, $referral->referee_tenant_id, null, $reason, ['referrer_tenant_id' => $referral->referrer_tenant_id]);
+
+        return $referral->refresh();
     }
 
     private function taxNumber(int $tenantId): ?string
