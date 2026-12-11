@@ -11,6 +11,7 @@ use FountainTrade\Billing\Contracts\PriceNotAvailable;
 use FountainTrade\Billing\Contracts\PublicPriceCatalog;
 use FountainTrade\Billing\Contracts\SubscriptionStatus;
 use FountainTrade\Billing\Events\SubscriptionLifecycleEvent;
+use FountainTrade\Billing\Guarantee\TenantPriceQuoter;
 use FountainTrade\Billing\Models\CheckoutSession;
 use FountainTrade\Billing\Models\PlatformSetting;
 use FountainTrade\Billing\Subscriptions\PlatformBillingQueries;
@@ -29,6 +30,7 @@ final readonly class CheckoutStarter
     public function __construct(
         private CheckoutGate $gate,
         private PublicPriceCatalog $catalog,
+        private TenantPriceQuoter $quoter,
         private TenantDirectory $directory,
         private PlatformBillingQueries $queries,
         private ConfigRepository $config,
@@ -71,7 +73,7 @@ final readonly class CheckoutStarter
             throw CheckoutNotAllowed::because('already_subscribed');
         }
 
-        $quote = $this->catalog->quote($planSlug, $addons, $this->catalog->currencyFor($detail->summary->currencyCode), $cycle);
+        $quote = $this->quoter->quote($tenantId, $planSlug, $addons, $this->catalog->currencyFor($detail->summary->currencyCode), $cycle);
 
         $supersededRefs = array_values(array_filter(CheckoutSession::query()
             ->where('status', CheckoutSession::PENDING)

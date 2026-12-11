@@ -7,6 +7,7 @@ namespace FountainTrade\Billing\Http\Controllers;
 use FountainTrade\Billing\Contracts\CatalogPlan;
 use FountainTrade\Billing\Contracts\PriceNotAvailable;
 use FountainTrade\Billing\Contracts\PublicPriceCatalog;
+use FountainTrade\Billing\Guarantee\TenantPriceQuoter;
 use FountainTrade\Billing\Http\Requests\QuoteRequest;
 use FountainTrade\Billing\Payments\CheckoutGate;
 use FountainTrade\Billing\Prices\QuotePresenter;
@@ -25,6 +26,7 @@ final readonly class PlanSelectorController
         private TenantContext $tenant,
         private TenantDirectory $directory,
         private PublicPriceCatalog $catalog,
+        private TenantPriceQuoter $quoter,
         private QuotePresenter $presenter,
         private CheckoutGate $checkout,
         private FeatureFlags $features,
@@ -37,7 +39,7 @@ final readonly class PlanSelectorController
 
         try {
             $currency = $this->currency();
-            $plans = $this->catalog->plans($currency);
+            $plans = $this->quoter->plans((int) $this->tenant->currentTenantId(), $currency);
         } catch (PriceNotAvailable) {
             return Inertia::render('billing/Plans', ['available' => false, 'can_checkout' => false, 'can_change' => false, 'currency' => null, 'plans' => []]);
         }
@@ -64,7 +66,8 @@ final readonly class PlanSelectorController
         Gate::authorize('billing.subscription.view');
 
         try {
-            $quote = $this->catalog->quote(
+            $quote = $this->quoter->quote(
+                (int) $this->tenant->currentTenantId(),
                 (string) $request->validated('plan'),
                 $request->addons(),
                 $this->currency(),

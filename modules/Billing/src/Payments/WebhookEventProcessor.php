@@ -10,11 +10,13 @@ use FountainTrade\Billing\Contracts\InvalidSubscriptionTransition;
 use FountainTrade\Billing\Contracts\ProviderCancellationFailed;
 use FountainTrade\Billing\Contracts\SubscriptionStatus;
 use FountainTrade\Billing\Events\SubscriptionLifecycleEvent;
+use FountainTrade\Billing\Guarantee\PriceLockManager;
 use FountainTrade\Billing\Invoices\PlatformInvoiceRecorder;
 use FountainTrade\Billing\Models\CheckoutSession;
 use FountainTrade\Billing\Models\ProviderSubscription;
 use FountainTrade\Billing\Models\Subscription;
 use FountainTrade\Billing\Models\WebhookEvent;
+use FountainTrade\Billing\Referrals\ReferralProgram;
 use FountainTrade\Billing\Subscriptions\SubscriptionChanges;
 use FountainTrade\Billing\Subscriptions\SubscriptionManager;
 use FountainTrade\Core\Contracts\Entitlements\PlanNotFound;
@@ -22,6 +24,7 @@ use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Carbon;
 use Psr\Log\LoggerInterface;
+use Throwable;
 
 final readonly class WebhookEventProcessor
 {
@@ -34,6 +37,8 @@ final readonly class WebhookEventProcessor
         private Dispatcher $events,
         private ProviderSubscriptionTerminator $terminator,
         private LoggerInterface $logger,
+        private PriceLockManager $locks,
+        private ReferralProgram $referrals,
     ) {}
 
     public function process(int $webhookEventId): void
@@ -64,6 +69,11 @@ final readonly class WebhookEventProcessor
             return;
         }
 
+        $firstPayment = ! ProviderSubscription::withoutTenantScope()
+            ->where('provider', $event->provider)
+            ->where('provider_subscription_ref', $state->ref)
+            ->exists();
+
         try {
             $result = $this->apply($event, $type, $state);
         } catch (PlanNotFound) {
@@ -76,6 +86,10 @@ final readonly class WebhookEventProcessor
             $this->recordInvoices($provider, $state, $event, $result);
         }
 
+        if ($firstPayment && $result === 'applied' && $state->livemode && $state->status === ProviderSubscriptionStatus::Active && in_array($type, [ProviderEventType::CheckoutCompleted, ProviderEventType::InvoicePaid], true)) {
+            $this->recordPayingCustomer($provider, $state);
+        }
+
         $status = match (true) {
             in_array($result, ['not_linked', 'session_mismatch'], true) => WebhookEvent::IGNORED,
             in_array($result, ['plan_mismatch', 'amount_mismatch', DuplicateSubscriptionAlerts::CODE], true) => WebhookEvent::FAILED,
@@ -83,6 +97,27 @@ final readonly class WebhookEventProcessor
         };
 
         $this->finish($event, $status, $result === 'applied' ? null : $result);
+    }
+
+    private function recordPayingCustomer(PaymentProvider $provider, ProviderSubscriptionState $state): void
+    {
+        $subscription = $this->billedSubscription($provider, $state);
+
+        if (! $subscription instanceof Subscription || $subscription->billing_mode !== BillingMode::Paid) {
+            return;
+        }
+
+        $this->followUp($subscription->tenant_id, fn () => $this->locks->grantEarlyCustomer($subscription, $state));
+        $this->followUp($subscription->tenant_id, fn () => $this->referrals->qualify($subscription->tenant_id));
+    }
+
+    private function followUp(int $tenantId, callable $step): void
+    {
+        try {
+            $step();
+        } catch (Throwable $exception) {
+            $this->logger->error('billing.paying_customer.follow_up_failed', ['tenant' => $tenantId, 'error' => $exception::class]);
+        }
     }
 
     private function recordInvoices(PaymentProvider $provider, ProviderSubscriptionState $state, WebhookEvent $event, string $result): void

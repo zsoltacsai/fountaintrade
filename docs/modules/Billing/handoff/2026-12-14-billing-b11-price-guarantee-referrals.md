@@ -1,0 +1,2 @@
+### 2026-12-14, Claude, Billing B11: árgarancia és ajánlói program, flag mögött (`feat/billing-b11-price-guarantee-referrals`)
+- Rendszerszintű bejegyzés: [`docs/handoff/entries/2026-12-14-billing-b11-price-guarantee-referrals.md`](../../../handoff/entries/2026-12-14-billing-b11-price-guarantee-referrals.md); a szabályok és a nyitott tulajdonosi/jogi döntések: [`details.md`](../details.md) B11 szakasz.

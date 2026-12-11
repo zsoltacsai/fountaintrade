@@ -12,6 +12,7 @@ use FountainTrade\Billing\Contracts\PriceQuote;
 use FountainTrade\Billing\Contracts\PublicPriceCatalog;
 use FountainTrade\Billing\Contracts\SubscriptionStatus;
 use FountainTrade\Billing\Events\SubscriptionLifecycleEvent;
+use FountainTrade\Billing\Guarantee\TenantPriceQuoter;
 use FountainTrade\Billing\Models\ProviderSubscription;
 use FountainTrade\Billing\Models\Subscription;
 use FountainTrade\Billing\Models\SubscriptionChange;
@@ -37,6 +38,7 @@ final readonly class SubscriptionChanges
         private PlatformBillingQueries $queries,
         private TenantDirectory $directory,
         private PublicPriceCatalog $catalog,
+        private TenantPriceQuoter $quoter,
         private SubscriptionManager $manager,
         private ManagesTenantContext $tenants,
         private Dispatcher $events,
@@ -198,8 +200,8 @@ final readonly class SubscriptionChanges
         }
 
         $currency = $this->currency($tenantId);
-        $target = $this->catalog->quote($planSlug, [], $currency, $cycle);
-        $current = $this->catalog->quote($subscription->plan_slug, [], $currency, $currentCycle);
+        $target = $this->quoter->quote($tenantId, $planSlug, [], $currency, $cycle);
+        $current = $this->quoter->quote($tenantId, $subscription->plan_slug, [], $currency, $currentCycle);
 
         $cycleUpgrade = $planSlug === $subscription->plan_slug && $currentCycle === BillingCycle::Monthly && $cycle === BillingCycle::Yearly;
 

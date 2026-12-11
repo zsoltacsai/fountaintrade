@@ -11,6 +11,7 @@ use FountainTrade\Billing\Http\Controllers\CheckoutController;
 use FountainTrade\Billing\Http\Controllers\InvoiceListController;
 use FountainTrade\Billing\Http\Controllers\PlanSelectorController;
 use FountainTrade\Billing\Http\Controllers\RedeemCouponController;
+use FountainTrade\Billing\Http\Controllers\ReferralController;
 use FountainTrade\Billing\Http\Controllers\SubscriptionChangeController;
 use FountainTrade\Billing\Http\Controllers\SubscriptionOverviewController;
 use FountainTrade\Billing\Http\Controllers\WebhookController;
@@ -49,6 +50,12 @@ Route::middleware(['web', 'feature:billing.subscriptions', 'auth', 'verified', '
                 ->where('invoice', '[0-9a-z]{26}')
                 ->middleware('throttle:api')
                 ->name('invoices.pdf');
+        });
+        Route::middleware('feature:billing.referrals')->group(function (): void {
+            Route::get('referrals', [ReferralController::class, 'show'])->name('referrals.show');
+            Route::post('referrals', [ReferralController::class, 'store'])
+                ->middleware('throttle:billing-coupons')
+                ->name('referrals.store');
         });
         Route::post('redeem', RedeemCouponController::class)
             ->middleware(['feature:billing.coupons', 'throttle:billing-coupons'])

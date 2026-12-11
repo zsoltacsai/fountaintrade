@@ -38,8 +38,16 @@ final readonly class EloquentPublicPriceCatalog implements PublicPriceCatalog
 
     public function plans(string $currency): array
     {
-        $book = $this->prices->active();
+        return $this->plansFromBook($this->prices->active(), $currency);
+    }
 
+    /**
+     * @return list<CatalogPlan>
+     *
+     * @throws PriceNotAvailable
+     */
+    public function plansFromBook(PriceBook $book, string $currency): array
+    {
         return array_map(
             fn (PlanData $plan): CatalogPlan => new CatalogPlan(
                 $plan->slug,
@@ -78,6 +86,16 @@ final readonly class EloquentPublicPriceCatalog implements PublicPriceCatalog
 
     public function quote(string $planSlug, array $addons, string $currency, BillingCycle $cycle): PriceQuote
     {
+        return $this->quoteFromBook($this->prices->active(), $planSlug, $addons, $currency, $cycle);
+    }
+
+    /**
+     * @param  list<string>  $addons
+     *
+     * @throws PriceNotAvailable
+     */
+    public function quoteFromBook(PriceBook $book, string $planSlug, array $addons, string $currency, BillingCycle $cycle): PriceQuote
+    {
         $plan = $this->plans->find($planSlug);
 
         if (! $plan instanceof PlanData || ! $plan->isPublic) {
@@ -92,6 +110,6 @@ final readonly class EloquentPublicPriceCatalog implements PublicPriceCatalog
             }
         }
 
-        return $this->calculator->quote($this->prices->active(), $plan, $addons, $currency, $cycle);
+        return $this->calculator->quote($book, $plan, $addons, $currency, $cycle);
     }
 }
