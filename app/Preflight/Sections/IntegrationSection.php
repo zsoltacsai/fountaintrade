@@ -81,6 +81,42 @@ final readonly class IntegrationSection implements PreflightSection
                 'The development invoice issuer is enabled outside local and testing: it numbers invoices that are not legal documents (it stays inert there, the setting must be removed).',
                 CheckStatus::Warn,
             ),
+            ...$this->platformRetentionResults($issuing),
         ];
+    }
+
+    /**
+     * @return list<CheckResult>
+     */
+    private function platformRetentionResults(bool $issuing): array
+    {
+        $tenantId = $this->config->get('invoicing.retention.platform_tenant_id');
+        $tenantGiven = $tenantId !== null;
+
+        return [
+            CheckResult::when(
+                $this->positiveInt($this->config->get('invoicing.retention.platform_years'), 100),
+                'invoicing-platform-retention-years',
+                'INVOICING_PLATFORM_RETENTION_YEARS is a valid number of years: the platform invoice PDFs are deleted only after it.',
+                'INVOICING_PLATFORM_RETENTION_YEARS is not a whole number of years between 1 and 100: the platform invoice PDF deletion and the buyer anonymization refuse to run.',
+            ),
+            CheckResult::when(
+                ! $tenantGiven ? ! $issuing : $this->positiveInt($tenantId, PHP_INT_MAX),
+                'invoicing-platform-tenant',
+                $tenantGiven ? 'INVOICING_PLATFORM_TENANT_ID is a valid tenant id.' : 'INVOICING_PLATFORM_TENANT_ID is not set and invoice issuance is closed.',
+                $tenantGiven
+                    ? 'INVOICING_PLATFORM_TENANT_ID is not a positive whole number: the platform invoice PDF deletion and the buyer anonymization refuse to run.'
+                    : 'Invoice issuance is on but INVOICING_PLATFORM_TENANT_ID is not set: the platform invoices would not get the extended retention.',
+            ),
+        ];
+    }
+
+    private function positiveInt(mixed $value, int $max): bool
+    {
+        if (is_string($value) && preg_match('/^[1-9][0-9]{0,17}$/', trim($value)) === 1) {
+            $value = (int) trim($value);
+        }
+
+        return is_int($value) && $value > 0 && $value <= $max;
     }
 }

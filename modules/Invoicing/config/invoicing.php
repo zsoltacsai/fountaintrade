@@ -5,6 +5,10 @@ declare(strict_types=1);
 return [
     'providers' => [],
     'rejection_grace_seconds' => 900,
+    'retention' => [
+        'platform_tenant_id' => null,
+        'platform_years' => 13,
+    ],
     'development_issuer' => [
         'enabled' => false,
     ],

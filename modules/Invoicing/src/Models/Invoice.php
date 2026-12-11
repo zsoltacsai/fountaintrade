@@ -40,6 +40,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $provider_invoice_id
  * @property string|null $operation_key
  * @property string|null $pdf_path
+ * @property string|null $pdf_sha256
+ * @property CarbonImmutable|null $legal_hold_at
+ * @property CarbonImmutable|null $pdf_deleted_at
  * @property array<string, string|int|null>|null $seller_snapshot
  * @property CarbonImmutable|null $fulfillment_date
  * @property CarbonImmutable|null $invoice_date
@@ -106,6 +109,8 @@ final class Invoice extends Model
             'invoice_date' => 'immutable_date',
             'due_date' => 'immutable_date',
             'issue_attempted_at' => 'immutable_datetime',
+            'legal_hold_at' => 'immutable_datetime',
+            'pdf_deleted_at' => 'immutable_datetime',
             'original_invoice_id' => 'integer',
         ];
     }
@@ -149,7 +154,7 @@ final class Invoice extends Model
             originalInvoiceId: $this->original_invoice_id,
             providerCode: $this->provider_code,
             providerInvoiceId: $this->provider_invoice_id,
-            pdfPath: $this->pdf_path,
+            pdfPath: $this->pdf_deleted_at === null ? $this->pdf_path : null,
             seller: $this->seller_snapshot === null ? null : InvoiceSellerSnapshot::fromArray($this->seller_snapshot),
             fulfillmentDate: $this->fulfillment_date?->toImmutable(),
             dueDate: $this->due_date?->toImmutable(),
