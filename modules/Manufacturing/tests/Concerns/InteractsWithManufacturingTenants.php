@@ -91,4 +91,33 @@ trait InteractsWithManufacturingTenants
             'updated_at' => now(),
         ], $attributes));
     }
+
+    protected function createProduct(int $tenantId, string $sku, string $type = 'raw_material', bool $archived = false): int
+    {
+        return (int) DB::table('catalog_products')->insertGetId([
+            'tenant_id' => $tenantId,
+            'sku' => $sku,
+            'name' => 'Product '.$sku,
+            'type' => $type,
+            'description' => null,
+            'active' => true,
+            'deleted_at' => $archived ? now() : null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    protected function bomPayload(string $product, array $overrides = []): array
+    {
+        return array_replace([
+            'product_sku' => $product,
+            'output_quantity' => '1',
+            'fulfilment' => 'make_to_stock',
+            'lines' => [['component_sku' => 'FLOUR', 'quantity' => '0,5', 'loss_percent' => '10']],
+        ], $overrides);
+    }
 }

@@ -173,6 +173,11 @@ return [
         'purchasing_supplier_updated' => 'Supplier changed',
         'purchasing_supplier_deleted' => 'Supplier deleted',
         'purchasing_receipt_received' => 'Purchase received',
+        'manufacturing_bom_created' => 'Bill of materials created',
+        'manufacturing_bom_updated' => 'Bill of materials changed',
+        'manufacturing_bom_activated' => 'Bill of materials activated',
+        'manufacturing_bom_archived' => 'Bill of materials archived',
+        'manufacturing_bom_deleted' => 'Bill of materials deleted',
         'manufacturing_settings_updated' => 'Manufacturing settings changed',
     ],
 ];

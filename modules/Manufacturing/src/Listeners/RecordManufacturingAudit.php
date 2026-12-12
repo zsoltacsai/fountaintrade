@@ -6,6 +6,7 @@ namespace FountainTrade\Manufacturing\Listeners;
 
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
+use FountainTrade\Manufacturing\Events\BomChanged;
 use FountainTrade\Manufacturing\Events\ManufacturingSettingsChanged;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -17,15 +18,15 @@ final readonly class RecordManufacturingAudit
         private LoggerInterface $logger,
     ) {}
 
-    public function handle(ManufacturingSettingsChanged $event): void
+    public function handle(ManufacturingSettingsChanged|BomChanged $event): void
     {
         try {
             $this->audit->record(new AuditEntry(
-                action: 'manufacturing.settings.updated',
+                action: $event instanceof BomChanged ? 'manufacturing.bom.'.$event->action : 'manufacturing.settings.updated',
                 tenantId: $event->tenantId,
                 actorId: $event->actorId,
-                subjectType: 'manufacturing_settings',
-                subjectId: $event->settingsId,
+                subjectType: $event instanceof BomChanged ? 'manufacturing_bom' : 'manufacturing_settings',
+                subjectId: $event instanceof BomChanged ? $event->bomId : $event->settingsId,
                 context: $event->toAuditContext(),
                 occurredAt: $event->occurredAt,
             ));
