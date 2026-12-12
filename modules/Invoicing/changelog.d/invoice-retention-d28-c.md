@@ -1,0 +1,1 @@
+- A bérlő törlése után a számlák PDF-je 90 napig (`INVOICING_TENANT_EXPORT_DAYS`) megmarad, utána naplózottan törlődik (`ft:invoicing:prune-tenant-pdfs`); az ablakban az üzemeltető ZIP-be exportálhatja (`ft:invoicing:export-tenant-pdfs`), és a számlakönyv a bérlői adatexportban is szerepel.
