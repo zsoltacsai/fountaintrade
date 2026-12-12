@@ -28,6 +28,7 @@ final class PlanSeeder extends Seeder
         'loyalty',
         'discounts',
         'purchasing',
+        'manufacturing',
         'cash-management',
         'invoicing-nav-incoming',
         'channels-woocommerce',

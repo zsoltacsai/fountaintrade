@@ -68,6 +68,7 @@ final readonly class EloquentStockLedger implements StockLedger
     {
         $delta = Quantity::toMillis($movement->quantity);
         $this->assertReasonMatchesQuantity($movement->reason, $delta, $movement->quantity);
+        $this->assertSourceReference($movement->sourceType, $movement->sourceId);
 
         $product = $this->products->find($movement->productId);
 
@@ -140,6 +141,8 @@ final readonly class EloquentStockLedger implements StockLedger
                 'reason' => $movement->reason,
                 'note' => $movement->note,
                 'actor_id' => $movement->actorId,
+                'source_type' => $movement->sourceType,
+                'source_id' => $movement->sourceId,
             ]);
 
             $allocations = $this->lots->apply($entry, $before, $delta, $movement->reason, $movement->lots, $movement->allowNegative);
@@ -171,17 +174,28 @@ final readonly class EloquentStockLedger implements StockLedger
         }, self::TRANSACTION_ATTEMPTS);
     }
 
+    private function assertSourceReference(?string $sourceType, ?int $sourceId): void
+    {
+        $type = $sourceType === null ? null : trim($sourceType);
+
+        if (($type === null || $type === '') !== ($sourceId === null)
+            || ($type !== null && (mb_strlen($type) > 64 || preg_match('/^[a-z0-9_.]+$/', $type) !== 1))
+            || ($sourceId !== null && $sourceId < 1)) {
+            throw InvalidStockMovement::badSourceReference();
+        }
+    }
+
     private function assertReasonMatchesQuantity(StockMovementReason $reason, int $delta, string $quantity): void
     {
         if ($delta === 0) {
             throw InvalidStockMovement::zeroQuantity();
         }
 
-        if (in_array($reason, [StockMovementReason::Receipt, StockMovementReason::TransferIn], true) && $delta < 0) {
+        if (in_array($reason, [StockMovementReason::Receipt, StockMovementReason::TransferIn, StockMovementReason::ProductionOutput], true) && $delta < 0) {
             throw InvalidStockMovement::wrongDirection($reason, $quantity);
         }
 
-        if (in_array($reason, [StockMovementReason::Issue, StockMovementReason::TransferOut], true) && $delta > 0) {
+        if (in_array($reason, [StockMovementReason::Issue, StockMovementReason::TransferOut, StockMovementReason::ProductionConsumption], true) && $delta > 0) {
             throw InvalidStockMovement::wrongDirection($reason, $quantity);
         }
     }

@@ -229,6 +229,9 @@ return [
         'adjustment' => 'Correction',
         'transfer_out' => 'Transfer out',
         'transfer_in' => 'Transfer in',
+        'production_consumption' => 'Production consumption',
+        'production_output' => 'Production output',
+        'production_reversal' => 'Production reversal',
     ],
     'help' => [
         'nav' => 'Help',

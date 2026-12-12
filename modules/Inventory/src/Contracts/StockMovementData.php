@@ -22,5 +22,7 @@ final readonly class StockMovementData
         public ?int $actorId,
         public CarbonImmutable $occurredAt,
         public array $lots = [],
+        public ?string $sourceType = null,
+        public ?int $sourceId = null,
     ) {}
 }
