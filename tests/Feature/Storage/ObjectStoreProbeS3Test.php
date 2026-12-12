@@ -26,8 +26,6 @@ final class ObjectStoreProbeS3Test extends TestCase
         $disk = Storage::build([...$config, 'throw' => true]);
         $this->assertInstanceOf(AwsS3V3Adapter::class, $disk);
 
-        $disk->deleteDirectory('preflight');
-
         $client = $disk->getClient();
         $this->assertInstanceOf(S3Client::class, $client);
 
@@ -35,6 +33,8 @@ final class ObjectStoreProbeS3Test extends TestCase
             $client->createBucket(['Bucket' => (string) $config['bucket']]);
             $client->waitUntil('BucketExists', ['Bucket' => (string) $config['bucket']]);
         }
+
+        $disk->deleteDirectory('preflight');
     }
 
     public function test_a_private_bucket_passes_the_roundtrip_and_rejects_anonymous_reads(): void
