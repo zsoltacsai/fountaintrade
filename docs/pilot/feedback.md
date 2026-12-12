@@ -55,7 +55,7 @@ A javaslat a D7 ajánlásából következik (az első három kategória munkaid�
 1. **Visszaigazolás:** a bejelentő kap egy rövid választ (kategória, hogy foglalkozunk vele; válaszidő csak, ha a Tulajdonos rögzítette).
 2. **Azonosítás:** a hibahivatkozásból a naplóban és a hibafigyelésben ([`../operations/error-reporting.md`](../operations/error-reporting.md)) megkereshető a hiba; a bérlő-azonosító és az időpont a jegyzetbe kerül.
 3. **Hibajegy** a privát tárban (kategória, súlyosság, hivatkozás, bérlő, reprodukció, a bérlő adatának minimuma).
-4. **Döntés:** javítás kiadással; kikapcsolás flaggel (`ft:flag:disable`); visszalépés (`ft-deploy rollback`); adat-visszaállítás ([`../operations/go-live-runbook.md`](../operations/go-live-runbook.md) 2. pont, visszalépési döntési rend).
+4. **Döntés:** javítás kiadással; kikapcsolás flaggel (`ft:flag:disable`); visszalépés (`ft-deploy rollback`); adat-visszaállítás (`docs/operations/go-live-runbook.md` 2. pont, visszalépési döntési rend; a #212-es PR).
 5. **Lezárás:** a bejelentő értesül a megoldásról; az S1 hibákról rövid utólagos jegyzet (mi, miért, mi változott) az átadási naplóba.
 6. **Heti áttekintés** a pilot alatt: nyitott jegyek kategóriánként, ismétlődő hibák, kérések listája.
 
