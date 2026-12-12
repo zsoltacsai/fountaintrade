@@ -65,7 +65,14 @@ final readonly class PriceLockManager
         return $lock;
     }
 
-    public function grant(int $tenantId, string $currency, string $source, ?int $actorId, ?string $reason, int $months = self::DEFAULT_MONTHS, ?int $version = null): ?PriceLock
+    public function coversPlan(PriceLock $lock, string $planSlug): bool
+    {
+        $current = Subscription::withoutTenantScope()->where('id', $lock->subscription_id)->value('plan_slug');
+
+        return is_string($current) && $current === $planSlug && ($lock->plan_slug ?? $current) === $planSlug;
+    }
+
+    public function grant(int $tenantId, string $currency, string $source, ?int $actorId, ?string $reason, int $months = self::DEFAULT_MONTHS, ?int $version = null, ?string $planSlug = null): ?PriceLock
     {
         $subscription = Subscription::withoutTenantScope()->where('tenant_id', $tenantId)->first();
         $version ??= $this->prices->activeVersion();
@@ -76,10 +83,11 @@ final readonly class PriceLockManager
 
         $until = CarbonImmutable::now()->addMonthsNoOverflow($months);
 
-        $lock = $this->tenants->runAs($tenantId, function () use ($subscription, $currency, $source, $actorId, $reason, $version, $until): PriceLock {
+        $lock = $this->tenants->runAs($tenantId, function () use ($subscription, $currency, $source, $actorId, $reason, $version, $until, $planSlug): PriceLock {
             $lock = PriceLock::query()->first() ?? new PriceLock;
             $lock->fill([
                 'subscription_id' => $subscription->id,
+                'plan_slug' => $planSlug,
                 'price_version' => $version,
                 'currency' => strtoupper($currency),
                 'locked_until' => Carbon::instance($until),
@@ -96,6 +104,7 @@ final readonly class PriceLockManager
 
         $this->audit('billing.price_lock.granted', $subscription, $source, $actorId, $reason, [
             'price_version' => $version,
+            'plan_slug' => $planSlug,
             'currency' => strtoupper($currency),
             'locked_until' => $until->toIso8601String(),
         ]);
@@ -141,7 +150,8 @@ final readonly class PriceLockManager
             return null;
         }
 
-        $sessionVersion = CheckoutSession::withoutTenantScope()->where('public_id', $state->clientReference)->where('tenant_id', $subscription->tenant_id)->value('price_version');
+        $session = CheckoutSession::withoutTenantScope()->where('public_id', $state->clientReference)->where('tenant_id', $subscription->tenant_id);
+        $sessionVersion = $session->value('price_version');
 
         if (! is_int($sessionVersion)) {
             $this->logger->warning('billing.price_lock.version_unknown', ['tenant' => $subscription->tenant_id]);
@@ -150,7 +160,7 @@ final readonly class PriceLockManager
         }
 
         try {
-            return $this->grant($subscription->tenant_id, $state->currency, PriceLock::EARLY_CUSTOMER, null, null, self::DEFAULT_MONTHS, $sessionVersion);
+            return $this->grant($subscription->tenant_id, $state->currency, PriceLock::EARLY_CUSTOMER, null, null, self::DEFAULT_MONTHS, $sessionVersion, $session->value('plan_slug'));
         } catch (UniqueConstraintViolationException) {
             return null;
         }

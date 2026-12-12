@@ -49,8 +49,8 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | D18 részben teljesült rendelés lezárása | döntve; a megvalósítás (a hiánnyal lezárás művelet) a `purchasing.orders` flag platformszintű bekapcsolása előtt kell, a pilot munkafolyamatát nem blokkolja | a `purchasing.orders` bekapcsolása előtt |
 | D19 szállítólevélszám egyedisége | döntve; a megvalósítás (a figyelmeztetés és a felülbírálás) a beszállítói számla egyeztetése (PR4) előtt kell | a beszállítói számla egyeztetése előtt |
 | D20 és D21 árváltoztatás | az **első áremelést** (az ÁSZF-záradék, a Resend feladó-domain és a B11b elkészülte előtt áremelés nem hirdethető); a pilotot nem | az első áremelés előtt |
-| D22 árgarancia | a `billing.price-guarantee` flag bekapcsolását (jogi szöveg, a kód igazítása a döntéshez, az `early_customer_guarantee_until` beállítása); a pilotot nem (a flag ki marad) | a flag bekapcsolása előtt |
-| D23–D25 ajánlói program | a `billing.referrals` flag bekapcsolását (a jutalom kézi jóváírása, a nyilvános szabályzat, az adózás, az öncsalás-szabályok kódja); a pilotot nem (a flag ki marad) | a flag bekapcsolása előtt |
+| D22 árgarancia | a `billing.price-guarantee` flag bekapcsolását (jogi szöveg, az `early_customer_guarantee_until` beállítása: `ft:billing:price-lock:window`); a pilotot nem (a flag ki marad) | a flag bekapcsolása előtt |
+| D23–D25 ajánlói program | a `billing.referrals` flag bekapcsolását (a nyilvános szabályzat, az adózás, az öncsalás-szabályok kódja: D25, a pilot után); a pilotot nem (a flag ki marad) | a flag bekapcsolása előtt |
 | D27 ÁFA-kerekítés | a Billingo-számlaösszegek egyezésének adapteres igazolását (6b) és a könyvelői/jogi megerősítést a nyilvános indulás előtt; a pilotot nem (a pilot számlakiállítás nélkül indul, D16, és a Billingo `summary` a mérvadó) | a nyilvános indulás és az önálló online számlázás előtt |
 | D28 számla-megőrzés | az élő Billingo-számlakiállítást és a platformszámlák kiállítását (életciklus-szabály/objektumzár, jogi tartás, export-ablak, törlés-audit); az ÁSZF megőrzési szövegét az első külső bérlő előtt | a Billingo-élesítés (go-live 6b) előtt |
 | D4 szívverés, D8 hibafigyelés | nem blokkol, de nélküle a pilot alatt kézi, napi ellenőrzés kell | a pilot első hete |
@@ -260,7 +260,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
   - **Hossz:** **12 hónap az első élő fizetéstől.**
   - **Tárgy:** **csak a fizetett csomag ára**; a csomagváltásra és a kiegészítőkre a zár nem vonatkozik.
   - **Szöveg (tervezet, jogi jóváhagyás kell):** „Az első élő fizetésed napjától 12 hónapig a fizetett csomagod ára nem emelkedik…” A végleges szöveg jóváhagyása a D5 hatókörébe tartozik; jóváhagyás nélkül a flag nem kapcsolható be.
-- **Hatás:** a pilotban a `billing.price-guarantee` flag **ki marad**. **Eltérés a mai kódtól:** a B11 kód a zárolt árverziót a csomagváltás és a Checkout ajánlatában is használja; a döntés szerint a zár csak a fizetett csomag árára vonatkozik, a csomagváltás és a kiegészítők az aktuális árjegyzékből árazódnak (követő munka, a flag bekapcsolása előtt).
+- **Hatás:** a pilotban a `billing.price-guarantee` flag **ki marad**. **Megvalósítva (2026-12-15):** a zár csak a fizetett csomag sorát köti (a csomaghoz kötött, `plan_slug`); a csomagváltás, más csomag és a kiegészítők az aktuális árjegyzékből árazódnak, a csomagváltás után a zár hatása megszűnik; a ciklusváltás zárolt marad. Az ablak beállítása: `ft:billing:price-lock:window`.
 
 ## D23. Ajánlói jutalom
 
@@ -269,13 +269,13 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
   - **Forma:** **számlakredit (nem pénz)**; **egy havi csomagdíj mindkét félnek**, az ajánlott **első (élő) fizetése után**; ajánlónként **legfeljebb 12 havi kredit**.
   - **Szabályzat:** nyilvános játékszabály (a bérlői oldalról és a weboldalról elérhető); a jutalom jóváírása **továbbra is kézi**; az **adózási kezelés a könyvelő döntése** (D6).
   - A Barát / comped bérlő nem ajánlhat és nem kaphat jutalmat, amíg nem fizet.
-- **Hatás:** a pilotban a `billing.referrals` flag **ki marad**. **Eltérés a mai kódtól:** a kód nem ellenőrzi az ajánló fizető státuszát, nem korlátozza a 12 havi kreditet, és a jutalom mértékét nem rögzíti (csak `pending`); ezek követő munkák a flag bekapcsolása előtt.
+- **Hatás:** a pilotban a `billing.referrals` flag **ki marad**. **Megvalósítva (2026-12-15):** a jutalom egy havi csomagdíj mindkét félnek (`pending`), ajánlónként legfeljebb 12 hó (`capped`), a Barát / comped és a nem fizető ajánló kizárva (`referrer_not_paying` review, a comped nem kap kódot), a kézi jóváírás jelölése: `ft:billing:referrals:credit`. Nyitott: a nyilvános játékszabály szövege és az adózás.
 
 ## D24. Hiányzó adószám az ajánlásnál
 
 - **Kérdés:** mi történik, ha az ajánló vagy az ajánlott adószáma hiányzik a minősítéskor.
 - **Döntés (2026-12-14, a Tulajdonos a koordináló szálon át):** a minősítés `review` státuszba kerül; **jutalom nem jár, amíg mindkét fél meg nem adja az adószámát**; az újraminősítés (`ft:billing:referrals:review --requalify`) az **első fizetés utáni 90 napon belül** lehetséges, **utána az ajánlás lejár** (nem jár jutalom).
-- **Hatás:** **eltérés a mai kódtól:** a 90 napos lejárat nincs megvalósítva (követő munka).
+- **Hatás:** **megvalósítva (2026-12-15):** az első sikeres élő fizetéstől 90 nap után a `--requalify` az ajánlást lejárttá (`rejected`, `review_expired`) teszi.
 
 ## D25. Öncsalás elleni szabályok
 

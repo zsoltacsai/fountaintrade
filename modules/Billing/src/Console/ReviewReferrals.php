@@ -12,7 +12,7 @@ final class ReviewReferrals extends Command
 {
     public const string NAME = 'ft:billing:referrals:review';
 
-    protected $signature = self::NAME.' {--requalify : Check the referrals waiting for review again, for example after a tax number was added}';
+    protected $signature = self::NAME.' {--requalify : Check the referrals waiting for review again, for example after a tax number was added; referrals past the 90 day review window expire}';
 
     protected $description = 'List the qualified referrals with pending rewards and the referrals waiting for review.';
 
@@ -33,7 +33,7 @@ final class ReviewReferrals extends Command
         $rows = Referral::query()
             ->whereIn('status', [Referral::REVIEW, Referral::QUALIFIED])
             ->where(static function ($query): void {
-                $query->where('status', Referral::REVIEW)->orWhere('referrer_reward', Referral::REWARD_PENDING);
+                $query->where('status', Referral::REVIEW)->orWhere('referrer_reward', Referral::REWARD_PENDING)->orWhere('referee_reward', Referral::REWARD_PENDING);
             })
             ->orderBy('id')
             ->get()
@@ -44,10 +44,12 @@ final class ReviewReferrals extends Command
                 $referral->status,
                 $referral->reject_reason ?? '',
                 $referral->qualified_at?->toDateString() ?? '',
+                $referral->referrer_reward.'/'.$referral->referee_reward,
+                $referral->status === Referral::REVIEW ? ($program->reviewDeadline($referral)?->toDateString() ?? '') : '',
             ])
             ->all();
 
-        $this->table(['id', 'referrer', 'referee', 'status', 'reason', 'qualified'], $rows);
+        $this->table(['id', 'referrer', 'referee', 'status', 'reason', 'qualified', 'rewards', 'review until'], $rows);
 
         return self::SUCCESS;
     }

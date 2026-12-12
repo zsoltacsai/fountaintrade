@@ -107,8 +107,41 @@ final readonly class WebhookEventProcessor
             return;
         }
 
+        $paidAt = $this->firstLivePaymentAt($provider, $state);
+
+        if ($paidAt === null) {
+            return;
+        }
+
         $this->followUp($subscription->tenant_id, fn () => $this->locks->grantEarlyCustomer($subscription, $state));
-        $this->followUp($subscription->tenant_id, fn () => $this->referrals->qualify($subscription->tenant_id));
+        $this->followUp($subscription->tenant_id, fn () => $this->referrals->qualify($subscription->tenant_id, false, $paidAt));
+    }
+
+    private function firstLivePaymentAt(PaymentProvider $provider, ProviderSubscriptionState $state): ?CarbonImmutable
+    {
+        try {
+            $invoices = $provider->paidInvoices($state->ref);
+        } catch (Throwable $exception) {
+            $this->logger->error('billing.paying_customer.payment_unconfirmed', ['provider_subscription' => $state->ref, 'error' => $exception::class]);
+
+            return null;
+        }
+
+        $first = null;
+
+        foreach ($invoices as $invoice) {
+            if ($invoice->livemode !== $state->livemode || $invoice->grossMinor <= 0) {
+                continue;
+            }
+
+            $paidAt = $invoice->paidAt ?? CarbonImmutable::now();
+
+            if ($first === null || $paidAt->lessThan($first)) {
+                $first = $paidAt;
+            }
+        }
+
+        return $first;
     }
 
     private function followUp(int $tenantId, callable $step): void

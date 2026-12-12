@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Billing\Providers;
 
 use FountainTrade\Billing\Console\CheckBillingConfiguration;
+use FountainTrade\Billing\Console\CreditReferralReward;
 use FountainTrade\Billing\Console\ExportInvoices;
 use FountainTrade\Billing\Console\GrantPriceLock;
 use FountainTrade\Billing\Console\RedispatchInvoices;
@@ -13,6 +14,7 @@ use FountainTrade\Billing\Console\ReviewReferrals;
 use FountainTrade\Billing\Console\RunLifecycle;
 use FountainTrade\Billing\Console\RunPayments;
 use FountainTrade\Billing\Console\SeedPriceList;
+use FountainTrade\Billing\Console\SetGuaranteeWindow;
 use FountainTrade\Billing\Console\SweepWebhooks;
 use FountainTrade\Billing\Contracts\CouponRedemption;
 use FountainTrade\Billing\Contracts\PublicPriceCatalog;
@@ -124,7 +126,7 @@ final class BillingServiceProvider extends ServiceProvider
         ]);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SeedPriceList::class, RunLifecycle::class, RunPayments::class, SweepWebhooks::class, CheckBillingConfiguration::class, ExportInvoices::class, RedispatchInvoices::class, GrantPriceLock::class, ReleasePriceLock::class, ReviewReferrals::class]);
+            $this->commands([SeedPriceList::class, RunLifecycle::class, RunPayments::class, SweepWebhooks::class, CheckBillingConfiguration::class, ExportInvoices::class, RedispatchInvoices::class, GrantPriceLock::class, ReleasePriceLock::class, ReviewReferrals::class, CreditReferralReward::class, SetGuaranteeWindow::class]);
         }
     }
 

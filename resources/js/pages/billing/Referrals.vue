@@ -45,6 +45,9 @@ function submit(): void {
                 {{ t('billing::referrals.reward_note') }}
             </p>
         </section>
+        <p v-else class="text-sm text-muted-foreground">
+            {{ t('billing::referrals.code_unavailable') }}
+        </p>
 
         <form
             v-if="can_attribute"
