@@ -46,7 +46,7 @@ A1–A8 ([`design.md`](design.md) 13.3 pont): az Inventory új mozgás-okai és 
 
 ## Táblák
 
-Kész (M1): `manufacturing_settings` (`tenant_id` egyedi, `mode`, `default_location_id`, `over_completion_basis_points`, `actor_id`, időbélyegek). Kész (M2): `manufacturing_boms`, `manufacturing_bom_lines`, `manufacturing_bom_line_substitutes` (a költség- és pénznem-oszlopok az M6-ban, a melléktermék tábla az M5-ben jön; a gyerektáblák kompozit bérlői kulccsal, törléskor kaszkád). Kész (M3): `manufacturing_orders`, `manufacturing_order_components`, `manufacturing_order_sequences` (bérlőnkénti sorszám, megjelenítés `GY-000001`). A többi tervezett:
+Kész (M1): `manufacturing_settings` (`tenant_id` egyedi, `mode`, `default_location_id`, `over_completion_basis_points`, `actor_id`, időbélyegek). Kész (M2): `manufacturing_boms`, `manufacturing_bom_lines`, `manufacturing_bom_line_substitutes` (a költség- és pénznem-oszlopok az M6-ban, a melléktermék tábla az M5-ben jön; a gyerektáblák kompozit bérlői kulccsal, törléskor kaszkád). Kész (M3): `manufacturing_orders`, `manufacturing_order_components`, `manufacturing_order_sequences` (bérlőnkénti sorszám, megjelenítés `GY-000001`). Kész (M4): `manufacturing_completions`, `_completion_lines`, `_completion_line_lots` (változhatatlanok; a `type` és `reverses_id` oszlop az M5 visszavonásához már megvan). A többi tervezett:
 
 Előtag: `manufacturing_`. `manufacturing_boms`, `_bom_lines`, `_bom_line_substitutes`, `_bom_outputs`, `_orders`, `_order_components`, `_order_sequences`, `_completions`, `_completion_lines`, `_completion_line_lots`; oszlopok, kulcsok és indexek: [`design.md`](design.md) 12. pont.
 
@@ -58,6 +58,17 @@ Előtag: `manufacturing_`. `manufacturing_boms`, `_bom_lines`, `_bom_line_substi
 - A részletező nézet komponensenként: szükséges, felhasznált, készleten (`StockLedger::levelsAt`), lejárt (`StockLots::forProduct`, csak ha van készlet), máshoz foglalt (ugyanazon telephely többi nyitott rendelésének fennmaradó szükséglete), szabad és hiány. Foglalás nincs tárolva, mindig számolt.
 - Szerződés: `ProductionOrderDirectory` (`find`, `open`, `between`), `ProductionOrderStatus`, `ProductionOrderData`; esemény: `ProductionOrderChanged` (`created`, `updated`, `released`, `cancelled`), audit `manufacturing.order.*`.
 - Ismert kompromisszum: a „máshoz foglalt” számítás a nyitott rendelések komponenssorait olvassa, nagy rendelésszámnál az M7-ben érdemes lehet külön foglalási táblára váltani.
+
+## Készrejelentés (M4, `manufacturing.orders` flag)
+
+- Egy készrejelentés egy tranzakció: a rendelés és komponenseinek zárolása, készlet-előellenőrzés (az összes hiányzó komponens egyben listázva), `ProductionConsumption` mozgások termékazonosító szerint rendezve, majd egy `ProductionOutput` mozgás a jó mennyiségre; minden mozgás `sourceType = manufacturing.completion`, `sourceId = készrejelentés`. Bármely hiba mindent visszagörget (422, `insufficient_components`).
+- A fogyás visszavezetéses (backflush) és halmozott: komponensenként `ceil(bruttó szükséglet × (eddigi kész + selejt + most) / terv)` mínusz az eddig felhasznált, így a teljes terv elérésekor pontosan a szükséglet fogy el, részleges készrejelentéseknél sem csúszik el. A selejt anyagot fogyaszt, késztermék-bevételezés nélkül.
+- Idempotencia: a kliens `operation_key` kulcsa (8–64 karakter) bérlőnként egyedi; ugyanaz a kulcs ugyanarra a rendelésre az első eredményt adja vissza (200), másik rendelésre 422 (`operation_key_reused`).
+- Túlgyártás: a kész és selejt összege legfeljebb `terv × (1 + over_completion_basis_points)`; különben `over_completion`. Ha a kész mennyiség eléri a tervet, a rendelés `closed`; különben `partially_completed` (jó mennyiség van) vagy `in_progress` (csak selejt). Lezárás hiánnyal: `orders.manage`, kötelező indok, idempotens. Indítás (`released → in_progress`) idempotens.
+- Tétel: a komponens tételeit az Inventory FEFO szerint osztja ki (lejárt tételből nem vesz); a kimenet opcionális tételszámot és lejáratot kap. A kiosztott tételek a `manufacturing_completion_line_lots` sorokba kerülnek (tételkövetés).
+- Egyszerű összeszerelés: `POST orders/assemble` egy tranzakcióban létrehoz, kiad, készre jelent és lezár (`orders.manage` és `orders.complete`); az `operation_key` védi a dupla beküldést.
+- Esemény és audit: `ProductionCompleted` (`manufacturing.completion.created`), mellette a rendelés eseménye (`started`, `updated`, `closed`).
+- Ismert kompromisszumok (M5-re halasztva): soronkénti felülírás és helyettesítő választása nincs, a fogyás mindig a rendelés pillanatképéből jön; visszavonás (`reversal`) még nincs; költség nincs (M6).
 
 ## Jogosultságok (javaslat)
 

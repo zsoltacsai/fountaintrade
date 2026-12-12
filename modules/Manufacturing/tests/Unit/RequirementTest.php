@@ -28,4 +28,13 @@ final class RequirementTest extends TestCase
 
         Requirement::grossMillis(999_999_999_999, 999_999_999_999, 1_000, 9_999);
     }
+
+    public function test_the_prorated_requirement_rounds_up_and_reaches_the_total_at_the_plan(): void
+    {
+        $this->assertSame(1_100, Requirement::proratedMillis(2_750, 4_000, 10_000));
+        $this->assertSame(14, Requirement::proratedMillis(35, 4_000, 10_000));
+        $this->assertSame(2_750, Requirement::proratedMillis(2_750, 10_000, 10_000));
+        $this->assertSame(0, Requirement::proratedMillis(2_750, 0, 10_000));
+        $this->assertSame(3_025, Requirement::proratedMillis(2_750, 11_000, 10_000));
+    }
 }

@@ -6,6 +6,7 @@ namespace FountainTrade\Manufacturing\Http;
 
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
+use FountainTrade\Manufacturing\Models\Completion;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Models\ProductionOrderComponent;
 
@@ -50,6 +51,29 @@ final readonly class OrderPresenter
         }
 
         return $names;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function presentCompletion(Completion $completion): array
+    {
+        return [
+            'id' => $completion->id,
+            'sequence' => $completion->sequence,
+            'good_quantity' => $completion->good_quantity,
+            'scrap_quantity' => $completion->scrap_quantity,
+            'lot_number' => $completion->lot_number,
+            'expires_on' => $completion->expires_on?->toDateString(),
+            'occurred_at' => $completion->occurred_at->toIso8601String(),
+            'lines' => array_map(static fn ($line): array => [
+                'kind' => $line->kind,
+                'product_id' => $line->product_id,
+                'quantity' => $line->quantity,
+                'stock_movement_id' => $line->stock_movement_id,
+                'lots' => array_map(static fn ($lot): array => ['lot_number' => $lot->lot_number, 'expires_on' => $lot->expires_on?->toDateString(), 'quantity' => $lot->quantity], array_values($line->lots->all())),
+            ], array_values($completion->lines->all())),
+        ];
     }
 
     /**

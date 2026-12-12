@@ -28,5 +28,10 @@ return [
     'order_not_editable' => 'Only a planned order can be changed.',
     'invalid_order_transition' => 'This action is not possible in the current state of the order.',
     'close_reason_required' => 'Give a reason.',
+    'over_completion' => 'The completed quantity would exceed what the order allows.',
+    'invalid_completion' => 'Give a good or a scrap quantity above zero; a lot number or expiry date needs a good quantity.',
+    'invalid_operation_key' => 'The operation key must be 8 to 64 letters, digits or . _ : - characters.',
+    'operation_key_reused' => 'This operation key already belongs to another order.',
+    'insufficient_components' => 'There is not enough of: :components (product id: needed/available).',
     'generic' => 'The request could not be completed.',
 ];
