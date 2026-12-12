@@ -1,0 +1,3 @@
+- Gyártási rendelés (M3, `manufacturing.orders` flag): `manufacturing_orders`, `_order_components`, `_order_sequences` táblák, tervezett → kiadott → visszavont állapotgép idempotens átmenetekkel, anyagjegyzék-pillanatkép és bcmath-os bruttó szükséglet kiadáskor, készlet-, lejárt- és foglalásszámítás a részletezőben, `ProductionOrderDirectory` szerződés, `ProductionOrderChanged` esemény és audit, lista és szerkesztő nézet, bérlő-purge, adatvédelmi export és törlés, import-visszavonási védelem.
+
+- Az `OrderAvailability` is érvényesíti a `manufacturing.orders` flaget és a modul-jogosultságot; teszt a helyettesítős szükségletre és a kiadás sorzárára.

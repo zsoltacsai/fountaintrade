@@ -22,6 +22,9 @@ final class ProductionErrors
             'unknown_product', 'inactive_product', 'invalid_line', 'duplicate_component', 'self_component', 'empty_bom', 'bom_cycle', 'bom_too_deep', 'substitute_unit_mismatch', 'bom_graph_too_large' => 'lines',
             'invalid_quantity', 'amount_too_large' => 'quantity',
             'invalid_validity', 'validity_overlap' => 'valid_from',
+            'invalid_due_date' => 'due_on',
+            'unknown_location', 'inactive_location' => 'location_id',
+            'close_reason_required' => 'reason',
             default => 'bom',
         };
     }
@@ -47,6 +50,13 @@ final class ProductionErrors
             'feature_disabled' => __('manufacturing::errors.feature_disabled'),
             'substitute_unit_mismatch' => __('manufacturing::errors.substitute_unit_mismatch', ['component' => (string) ($exception->context['component'] ?? ''), 'substitute' => (string) ($exception->context['substitute'] ?? '')]),
             'bom_graph_too_large' => __('manufacturing::errors.bom_graph_too_large'),
+            'invalid_due_date' => __('manufacturing::errors.invalid_due_date'),
+            'no_active_bom' => __('manufacturing::errors.no_active_bom'),
+            'unknown_location' => __('manufacturing::errors.unknown_location'),
+            'inactive_location' => __('manufacturing::errors.inactive_location'),
+            'order_not_editable' => __('manufacturing::errors.order_not_editable'),
+            'invalid_order_transition' => __('manufacturing::errors.invalid_order_transition'),
+            'close_reason_required' => __('manufacturing::errors.close_reason_required'),
             default => __('manufacturing::errors.generic'),
         };
     }

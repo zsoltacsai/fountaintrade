@@ -21,5 +21,12 @@ return [
     'feature_disabled' => 'This part of manufacturing is not available for this workspace.',
     'substitute_unit_mismatch' => 'The substitute :substitute has a different unit than :component. Units are not converted, so use a substitute with the same unit.',
     'bom_graph_too_large' => 'The active bills of materials are too large to check for cycles (at most 50000 component links).',
+    'invalid_due_date' => 'The due date is invalid.',
+    'no_active_bom' => 'This product has no active bill of materials for today.',
+    'unknown_location' => 'The location does not exist.',
+    'inactive_location' => 'The location is not active.',
+    'order_not_editable' => 'Only a planned order can be changed.',
+    'invalid_order_transition' => 'This action is not possible in the current state of the order.',
+    'close_reason_required' => 'Give a reason.',
     'generic' => 'The request could not be completed.',
 ];

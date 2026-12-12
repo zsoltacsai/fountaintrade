@@ -12,6 +12,9 @@ final readonly class ManufacturingDataPurger implements TenantDataPurger
     private const int CHUNK = 1000;
 
     private const array TABLES = [
+        'manufacturing_order_components',
+        'manufacturing_orders',
+        'manufacturing_order_sequences',
         'manufacturing_bom_line_substitutes',
         'manufacturing_bom_lines',
         'manufacturing_boms',

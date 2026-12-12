@@ -101,6 +101,41 @@ final class InvalidProduction extends RuntimeException
         return new self('bom_graph_too_large');
     }
 
+    public static function invalidDueDate(): self
+    {
+        return new self('invalid_due_date');
+    }
+
+    public static function noActiveBom(): self
+    {
+        return new self('no_active_bom');
+    }
+
+    public static function unknownLocation(): self
+    {
+        return new self('unknown_location');
+    }
+
+    public static function inactiveLocation(): self
+    {
+        return new self('inactive_location');
+    }
+
+    public static function orderNotEditable(): self
+    {
+        return new self('order_not_editable');
+    }
+
+    public static function invalidOrderTransition(): self
+    {
+        return new self('invalid_order_transition');
+    }
+
+    public static function closeReasonRequired(): self
+    {
+        return new self('close_reason_required');
+    }
+
     public static function invalidTransition(): self
     {
         return new self('invalid_transition');

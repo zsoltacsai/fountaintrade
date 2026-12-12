@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'title' => 'Gyártási rendelések',
+    'description' => 'Mit, hol és mikorra kell legyártani.',
+    'nav' => 'Gyártási rendelések',
+    'saved' => 'A gyártási rendelés mentve.',
+    'statuses' => [
+        'planned' => 'Tervezett',
+        'released' => 'Kiadott',
+        'in_progress' => 'Folyamatban',
+        'partially_completed' => 'Részben kész',
+        'closed' => 'Lezárt',
+        'cancelled' => 'Visszavont',
+    ],
+    'list' => [
+        'all_statuses' => 'Minden állapot',
+        'new' => 'Új gyártási rendelés',
+        'empty' => 'Még nincs gyártási rendelés.',
+        'number' => 'Szám',
+        'product' => 'Termék',
+        'planned' => 'Tervezett',
+        'completed' => 'Kész',
+        'due' => 'Határidő',
+        'status' => 'Állapot',
+    ],
+    'edit' => [
+        'product' => 'Termék cikkszáma',
+        'location' => 'Telephely',
+        'planned_quantity' => 'Tervezett mennyiség',
+        'due_on' => 'Határidő',
+        'note' => 'Megjegyzés',
+        'save' => 'Mentés',
+        'release' => 'Kiadás',
+        'cancel' => 'Rendelés visszavonása',
+        'cancel_reason' => 'A visszavonás oka',
+        'back' => 'Vissza a listához',
+        'read_only' => 'Csak a tervezett rendelés módosítható.',
+        'bom_version' => 'Anyagjegyzék verziója',
+        'close_reason' => 'Indoklás',
+        'components' => 'Komponensek',
+        'required' => 'Szükséges',
+        'consumed' => 'Felhasznált',
+        'on_hand' => 'Készleten',
+        'expired' => 'Lejárt',
+        'reserved' => 'Máshoz foglalt',
+        'free' => 'Szabad',
+        'shortage' => 'Hiány',
+    ],
+];
