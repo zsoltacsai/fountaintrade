@@ -1,0 +1,2 @@
+### 2026-12-15, Claude, Billing: a csomagszerkezet és az árak rögzítése (D29) (`docs/billing-plan-and-price-decisions`)
+- Rendszerszintű bejegyzés: [`docs/handoff/entries/2026-12-15-billing-plan-price-decisions.md`](../../../handoff/entries/2026-12-15-billing-plan-price-decisions.md); a döntés: [`owner-decisions.md`](../../../operations/owner-decisions.md) D29, a csomagtábla: [`details.md`](../details.md) „Csomagszerkezet és árak”.

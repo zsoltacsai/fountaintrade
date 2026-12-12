@@ -1,6 +1,6 @@
 # Owner-döntések a pilot indulásához
 
-Állapot: 2026-12-15 (a döntések rögzítése; a lap 2026-12-09-én készült; a D20–D26 a Billing B11 nyitott pontjainak döntése, a D27 az ÁFA-kerekítésé, a D28 a számla-megőrzésé). Ezek a döntések a Tulajdonosé (Zsolté); **ügynök nem hozza meg őket**, és nem hoz létre hozzájuk fiókot, kulcsot vagy URL-t. A „Döntés” mezők a Tulajdonos 2026-12-09-i szóbeli döntéseit rögzítik, amelyeket a koordináló (orchestrator) szál adott át; a tárba írt kulcsot, fiókot vagy URL-t egyik sem tartalmaz. Ahol a Tulajdonos a részletet a koordináló szálra bízta, a bejegyzés ezt jelzi. A lista a [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) hivatkozásainak (D1–D15) forrása. Minden tétel: mit blokkol, a lehetőségek, és egy **ajánlás**. A szolgáltatókra vonatkozó megjegyzések általános ismereten alapulnak, a repóban nem ellenőrizhetők: **a döntés előtt a szolgáltató oldalán ellenőrizendők** (ár, régió, funkciók, feltételek változhatnak).
+Állapot: 2026-12-15 (a döntések rögzítése; a lap 2026-12-09-én készült; a D29 a csomagszerkezet és az árak; a D20–D26 a Billing B11 nyitott pontjainak döntése, a D27 az ÁFA-kerekítésé, a D28 a számla-megőrzésé). Ezek a döntések a Tulajdonosé (Zsolté); **ügynök nem hozza meg őket**, és nem hoz létre hozzájuk fiókot, kulcsot vagy URL-t. A „Döntés” mezők a Tulajdonos 2026-12-09-i szóbeli döntéseit rögzítik, amelyeket a koordináló (orchestrator) szál adott át; a tárba írt kulcsot, fiókot vagy URL-t egyik sem tartalmaz. Ahol a Tulajdonos a részletet a koordináló szálra bízta, a bejegyzés ezt jelzi. A lista a [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) hivatkozásainak (D1–D15) forrása. Minden tétel: mit blokkol, a lehetőségek, és egy **ajánlás**. A szolgáltatókra vonatkozó megjegyzések általános ismereten alapulnak, a repóban nem ellenőrizhetők: **a döntés előtt a szolgáltató oldalán ellenőrizendők** (ár, régió, funkciók, feltételek változhatnak).
 
 A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../pilot-install-checklist.md`](../pilot-install-checklist.md) 10. pontja szerint) és ennek a lapnak a „Döntés” soraiban. **Ami a „Döntés” sorban nem szerepel, az nincs eldöntve**; a nyitott kérdések a lap végén, a „Nyitott pontok” szakaszban vannak.
 
@@ -36,6 +36,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | D26 zár megtartása lemondás után | döntve (2026-12-14): 30 nap |
 | D27 ÁFA-kerekítés | döntve (2026-12-15): ÁFA-kulcsonként kerekítünk (a kulcs nettó összegére számolt ÁFA), nem soronként; a kód kész (Invoicing `DraftInvoices`, a kulcs ÁFÁját a kulcs sorai közt osztja szét); a `gross_total`-összevetés az adapteres próbáig (6b) kimarad; a könyvelői/jogi megerősítés a nyilvános indulás előtt kell, a pilotot nem érinti |
 | D28 számla-megőrzés | döntve (2026-12-15): a platform saját számlái 13 év (beállítható), a bérlők számlái a szolgáltatás alatt + 90 nap export-ablak; a nálunk tárolt PDF elérhetőségi másolat; elv: a Számlázz.hu gyakorlata; a megvalósítás a Billingo-élesítés előtti szelet |
+| D29 csomagszerkezet, árak, próba | döntve (2026-12-15): Üzlet 12 990 Ft, Prémium 24 990 Ft nettó/hó, Vállalati egyedi, éves = 10 hó, 30 napos próba, kiegészítők; az AI-keret előzetes (TD20 nyitott); a számlázó funkció csomagbesorolása nyitott; az árak a pilot előtt nem élesek, a kód nem változott |
 
 ## Mi blokkol mit
 
@@ -53,6 +54,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 | D23–D25 ajánlói program | a `billing.referrals` flag bekapcsolását (a nyilvános szabályzat, az adózás, az öncsalás-szabályok kódja: D25, a pilot után); a pilotot nem (a flag ki marad) | a flag bekapcsolása előtt |
 | D27 ÁFA-kerekítés | a Billingo-számlaösszegek egyezésének adapteres igazolását (6b) és a könyvelői/jogi megerősítést a nyilvános indulás előtt; a pilotot nem (a pilot számlakiállítás nélkül indul, D16, és a Billingo `summary` a mérvadó) | a nyilvános indulás és az önálló online számlázás előtt |
 | D28 számla-megőrzés | az élő Billingo-számlakiállítást és a platformszámlák kiállítását (életciklus-szabály/objektumzár, jogi tartás, export-ablak, törlés-audit); az ÁSZF megőrzési szövegét az első külső bérlő előtt | a Billingo-élesítés (go-live 6b) előtt |
+| D29 csomagok és árak | a nyilvános indulást és a platform számlázás bekapcsolását (PlanSeeder, árjegyzék, Stripe-árak, 30 napos próba, új limitkulcsok, a számlázó funkció csomagbesorolása); a pilotot nem (Barát kód, árak nem élesek) | a nyilvános indulás előtt |
 | D4 szívverés, D8 hibafigyelés | nem blokkol, de nélküle a pilot alatt kézi, napi ellenőrzés kell | a pilot első hete |
 | D5 jogi átnézés | az **első külső** bérlőt (belső pilotnál tervezetként, tudomásul vétellel mehet) | az első külső ügyfél előtt |
 | D6 könyvelő | az éles NAV-beküldést és a nyitó adatok modelljét; a sandbox-pilotot nem | az éles NAV előtt |
@@ -312,7 +314,24 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 - **Nem derült ki (mérni vagy megkérdezni kell, a mi oldalunkról):** a Számlázz.hu ÁFA-kerekítési módja (soronként vagy kulcsonként) és a külföldi pénznem kezelése: az ÁSZF nem tartalmazza; mérhető egy Számlázz.hu próbafiókon (nincs Számlázz.hu-kulcs) vagy a könyvelő erősítheti meg (a D27-tel együtt).
 - **Hatás (részben megvalósítva, 2026-12-16):** a platform-bérlő (`INVOICING_PLATFORM_TENANT_ID`) számláinál kész a beállítható megőrzési idő (`INVOICING_PLATFORM_RETENTION_YEARS`, alap 13), a vevő-pillanatkép 13 éves megtartása, a lejárat utáni naplózott PDF-törlés (`ft:invoicing:prune-pdfs`) és a jogi tartás (`ft:invoicing:legal-hold`). Kész (2026-12-17): a platform-bérlő PDF-jei külön S3-előtagon és egy alapból kikapcsolt objektumzár-hook (valódi S3-on nem kipróbált, a szolgáltatótól függ). Kész (2026-12-18): a bérlői számlák PDF-je a törlés végrehajtása után 90 napig megmarad, utána naplózottan törlődik; az ablakban üzemeltetői export (ZIP + manifest), a számlakönyv a bérlői adatexportban. Hátra: az ÁSZF-szöveg; a bérlői PDF-ek életciklus-szabálya, objektumzár és export-ablak **még nincs**; a megvalósítás a Billingo élesítése előtti szelet ([`../modules/Invoicing/details.md`](../modules/Invoicing/details.md), „Számla-megőrzés”). A pilotot nem blokkolja (számlakiállítás nélkül indul, D16).
 
-> A Billing modul tervdokumentumának (`../billing-module-design.md`) saját, modulon belüli D-sorszámozása van (D1–D21); az itteni D20–D28 a pilot Owner-döntései, a két sorszám nem azonos.
+## D29. Csomagszerkezet, árak és a próbaidőszak
+
+- **Kérdés:** milyen csomagok, limitek, árak és kiegészítők legyenek a nyilvános indulástól (a Billing csomagtáblája; a Channels TD5 „csomagbesorolás és korlát” és a TD20 „AI-keret és -ár” kérdésére is válasz).
+- **Döntés (2026-12-15, a Tulajdonos a koordináló szálon át; forrása a 2026-12-12-i piackutatás, a versenytárs-jelentés, a gyenge vagy ellenőrizetlen részek ott jelölve):**
+  1. **Üzlet:** **12 990 Ft/hó nettó** (+27% ÁFA; kb. 35 €). Limit: 3 felhasználó, 1 500 tétel, 1 000 rendelés/hó, 1 telephely, 1 WooCommerce-csatorna, 100 AI-kérés/hó. Tartalom: készlet, beszerzés, értékesítés, számlázás-összekötés.
+  2. **Prémium:** **24 990 Ft/hó nettó** (+27% ÁFA; kb. 68 €). Limit: 10 felhasználó, korlátlan tétel, 5 000 rendelés/hó, 3 telephely, 3 csatorna, 500 AI-kérés/hó. Tartalom: az Üzlet + **Gyártás** (BOM, megrendelés, befejezés, költség) + prioritásos támogatás.
+  3. **Vállalati:** egyedi ajánlat (SLA), nincs listaár.
+  4. **Barát (comped):** marad belső, nem fizető csomag; nem ajánlhat és nem kap jutalmat (D23).
+  5. **Éves fizetés:** 2 hónap ingyen (kb. 17%): az éves díj a havi díj 10-szerese (Üzlet 129 900 Ft, Prémium 249 900 Ft nettó; a végleges kerekítés az árjegyzék feltöltésekor dől el).
+  6. **Nincs végleges ingyenes csomag induláskor: 30 napos PRÓBA** (a mai 14 nap helyett).
+  7. **Kiegészítők (havi, nettó):** Gyártás az Üzlet csomaghoz 6 990 Ft; extra csatorna/csatlakozó 2 990 Ft; extra felhasználó 2 490 Ft; extra telephely 2 990 Ft; AI-csomag (+1 000 kérés) 4 990 Ft.
+  8. **Az AI-kvóta, -keret és -ár előzetes, nem végleges:** a modellszolgáltató és a költség nyitott (Channels TD20); csak forrással igazolt költségre alapozva véglegesíthető.
+  9. **A platform saját számlázóként is működik** (országmodulokkal; a NAV Online Számla csak a magyar modulban, az USA/általános profilban helyi PDF bizonylat, letölthető és e-mailben kiküldhető). **A számlázó funkció csomagbesorolása nyitott:** az Invoicing szál javasolja, a csomagtáblában ([`../modules/Billing/details.md`](../modules/Billing/details.md) „Csomagszerkezet és árak”) helye ki van hagyva.
+- **A pilotban nem él:** az árak a pilot előtt **nem élesek** (a platform számlázás és a `billing.checkout` KI; a pilot Barát kóddal megy, D16); a `PlanSeeder`, az árjegyzék és a Stripe-árak **nem változnak** ezzel a döntéssel.
+- **Eltérés a mai kódtól (követő munka, a nyilvános indulás előtt):** a `PlanSeeder` ma Start (3 990 Ft), Üzlet (7 990 Ft), Prémium (14 990 Ft) és Barát csomagot ismer, más limitekkel (pl. Üzlet: 10 felhasználó, 20 000 tétel, 3 telephely), a Marketplace és az AI kiegészítő 1 000 Ft; a döntésben nincs Start csomag; a limitkulcsok közül hiányzik a csomagonkénti webshop-csatorna és havi rendelésszám (ma csak a Marketplace kiegészítőn van), az AI-keret ma költségkeret (cent), nem kérésszám; a 14 napos próba 30 napra változik; az extra felhasználó, telephely, csatorna és az AI-csomag kiegészítőként új. Ezek a Core (csomagok, limitkulcsok), a Billing (árjegyzék) és a Channels/AI szálak közös, Architekt által egyeztetett munkája.
+- **Hatás:** az árgarancia (D22) az itt rögzített árra vonatkozik, amikor az árak élesednek; a nyilvános ártábla és a jogi szövegek (ÁFA-kulcs, ÁSZF) jóváhagyása a D5 hatókörében marad.
+
+> A Billing modul tervdokumentumának (`../billing-module-design.md`) saját, modulon belüli D-sorszámozása van (D1–D21); az itteni D20–D29 a pilot Owner-döntései, a két sorszám nem azonos.
 
 ## Nyitott pontok (a Tulajdonosnál)
 
@@ -338,6 +357,7 @@ A kérdéseket az ügynök nem találja ki; a válasz a Tulajdonosé.
 | D20 ÁSZF módosítási záradék | a díjváltoztatásra vonatkozó záradék jogi szövege és jóváhagyása (a D5 hatókörében) | az első áremelést |
 | D22 garancia-szöveg | az „Az első élő fizetésed napjától 12 hónapig…” vállalás jogi jóváhagyása; a pilot indulásakor az `early_customer_guarantee_until` beállítása (a pilot indulása + 6 hónap) | a `billing.price-guarantee` flag bekapcsolását |
 | D23 ajánlói szabályzat és adózás | a nyilvános játékszabály szövege és a számlakredit adózási kezelése (a könyvelő, D6) | a `billing.referrals` flag bekapcsolását |
+| D29 AI-keret és -ár (TD20) | a modellszolgáltató és a költség (a kérésszám-keret és az AI-csomag ára ehhez igazítandó); a számlázó funkció csomagbesorolása (Invoicing szál javaslata) | az AI-csomag és a nyilvános ártábla véglegesítését |
 
 ## Kockázatok
 
