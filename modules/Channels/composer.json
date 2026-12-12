@@ -1,0 +1,15 @@
+{
+    "name": "fountaintrade/module-channels",
+    "description": "FountainTrade Channels module.",
+    "type": "library",
+    "version": "2.0.0",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "FountainTrade\\Channels\\": "src/"
+        }
+    }
+}

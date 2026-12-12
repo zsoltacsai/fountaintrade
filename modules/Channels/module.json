@@ -1,0 +1,46 @@
+{
+    "name": "channels",
+    "version": "2.0.0",
+    "description": "Sales channel core: connector contracts, connections, product links, outbound sync and the channel order store.",
+    "requires": {
+        "core": "^2.0",
+        "catalog": "^2.0",
+        "inventory": "^2.0"
+    },
+    "provides": [],
+    "permissions": [],
+    "plans": [],
+    "features": {
+        "channels.connections": {
+            "description": "Connections, pairing, product links and the module pages.",
+            "since": "2.0.0"
+        },
+        "channels.stock-sync": {
+            "description": "Send stock levels to the connected store.",
+            "since": "2.0.0"
+        },
+        "channels.price-sync": {
+            "description": "Send selling prices to the connected store.",
+            "since": "2.0.0"
+        },
+        "channels.orders": {
+            "description": "Webhook receiver, order polling, the channel order store and approval.",
+            "since": "2.0.0"
+        },
+        "channels.product-publish": {
+            "description": "Create and update products in the connected store.",
+            "since": "2.0.0"
+        },
+        "channels.order-documents": {
+            "description": "Customer linking and invoice drafts from approved channel orders.",
+            "since": "2.0.0"
+        },
+        "channels.plugin-pairing": {
+            "description": "Pairing with a store-side connector plugin.",
+            "since": "2.0.0"
+        }
+    },
+    "providers": [
+        "FountainTrade\\Channels\\Providers\\ChannelsServiceProvider"
+    ]
+}

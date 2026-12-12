@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c702a030fb675feace533bd0182875c1",
+    "content-hash": "cbf540e1b12343151876b3ff5b292cca",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1113,6 +1113,32 @@
                 "proprietary"
             ],
             "description": "FountainTrade Catalog module.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-channels",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/Channels",
+                "reference": "ea69533535cec08df07b2751944e7a65ecc4397c"
+            },
+            "require": {
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\Channels\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade Channels module.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
