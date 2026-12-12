@@ -62,5 +62,5 @@ A pilot **számlakiállítás nélkül indul** (D16), a számlákat a szolgálta
 
 ## 7. A lap nem tartalmazza
 
-- Támogatási szint, válaszidő-cél és felelős: a visszajelzési csatornához tartozik (`feedback.md`, ha a PR beolvadt), a vállalt válaszidő Tulajdonosi döntés (D7).
+- Támogatási szint, válaszidő-cél és felelős: a visszajelzési csatornához tartozik ([`feedback.md`](feedback.md)), a vállalt válaszidő Tulajdonosi döntés (D7).
 - Adatvesztés, számlázási hiba esetén az **azonnali teendő**: az érintett művelet leállítása, az Üzemeltető értesítése a 0. pont szerint, és a mentés-visszaállítási döntés ([`../operations/backup-restore-runbook.md`](../operations/backup-restore-runbook.md)); ezt nem a bérlő hajtja végre.

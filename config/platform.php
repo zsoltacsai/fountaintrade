@@ -17,4 +17,5 @@ if (is_string($configured)) {
 
 return [
     'admins' => $admins,
+    'support_email' => env('SUPPORT_EMAIL'),
 ];

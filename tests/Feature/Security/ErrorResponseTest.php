@@ -108,6 +108,43 @@ final class ErrorResponseTest extends TestCase
             ->assertJsonMissingPath('reference');
     }
 
+    public function test_the_server_error_page_shows_the_configured_support_address_with_the_reference(): void
+    {
+        config(['platform.support_email' => 'support@vendolum.example']);
+
+        $response = $this->withSession(['locale' => 'hu'])->get('/_test/http-500', ['Accept' => 'text/html']);
+
+        $response->assertStatus(500);
+        $reference = $this->referenceFrom($response);
+        $response->assertSee('support@vendolum.example', false);
+        $response->assertSee('mailto:support@vendolum.example?subject='.rawurlencode('Hibabejelentés '.$reference), false);
+        $this->assertNoInternalDetails($response);
+    }
+
+    public function test_the_support_address_is_hidden_when_it_is_not_configured_or_not_valid(): void
+    {
+        foreach ([null, '', 'not-an-address'] as $value) {
+            config(['platform.support_email' => $value]);
+
+            $this->get('/_test/http-500', ['Accept' => 'text/html'])
+                ->assertStatus(500)
+                ->assertDontSee('mailto:', false);
+        }
+    }
+
+    public function test_the_support_address_is_not_shown_on_client_error_pages_or_in_json(): void
+    {
+        config(['platform.support_email' => 'support@vendolum.example']);
+
+        $this->get('/_test/does-not-exist', ['Accept' => 'text/html'])
+            ->assertNotFound()
+            ->assertDontSee('support@vendolum.example', false);
+
+        $this->getJson('/_test/http-500')
+            ->assertStatus(500)
+            ->assertDontSee('support@vendolum.example', false);
+    }
+
     private function assertNoInternalDetails(TestResponse $response): void
     {
         $content = (string) $response->getContent();

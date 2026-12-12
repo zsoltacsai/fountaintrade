@@ -12,7 +12,7 @@
 | a levélküldés működik (a regisztráció **megerősített e-mail nélkül nem enged be az `/app`-ba**, ezért az SMTP/Resend nélkül a bérlő nem tud regisztrálni) | [`../operations/email.md`](../operations/email.md) |
 | a `core.invitations` (és a `core.members`, `core.tenant-settings`) flag a böngészős végigkattintás után platformszinten be van kapcsolva | [`../pilot-install-checklist.md`](../pilot-install-checklist.md) 4.1 |
 | a mentés fut, az `ft-backup full` lefutott az első bérlői adat előtt | [`../backup.md`](../backup.md) |
-| a támogatási elérhetőség és a hibabejelentés rendje megvan (a bérlő tudja, hová írjon) | `feedback.md` (ha a PR beolvadt), addig [`troubleshooting.md`](troubleshooting.md) 0. pont |
+| a támogatási elérhetőség és a hibabejelentés rendje megvan (a bérlő tudja, hová írjon) | [`feedback.md`](feedback.md), [`troubleshooting.md`](troubleshooting.md) 0. pont |
 
 ## 1. A menet
 

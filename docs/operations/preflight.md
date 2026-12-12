@@ -32,6 +32,7 @@ docker compose ... exec -T app-<szín> php artisan ft:preflight --json
 | `release-version` | az `FT_VERSION` nem üres és nem `dev` | `WARN` |
 | `update-signing-key` | az `UPDATE_REQUEST_SIGNING_KEY` megvan | `WARN`: az admin felületi egykattintásos frissítés kikapcsolva; az `ft-deploy` ettől működik |
 | `error-reporting` | az `ERROR_REPORTING_DSN` megvan | `WARN`: kikapcsolt; tudatos döntés kell ([`owner-decisions.md`](owner-decisions.md) D8) |
+| `support-contact` | a `SUPPORT_EMAIL` érvényes e-mail-cím (az 5xx hibaoldalon megjelenik) | `WARN`: üres vagy érvénytelen, az oldal nem mutat címet; a cím és a postafiók a Tulajdonos döntése ([`owner-decisions.md`](owner-decisions.md) D7, [`../pilot/feedback.md`](../pilot/feedback.md)) |
 | `readiness-database`, `-redis`, `-storage`, `-migrations`, `-queue` | ugyanazok, mint a `/health/ready` | `FAIL` |
 | `filesystem-default` | a `FILESYSTEM_DISK` `s3` | `FAIL`: helyi lemezen a fájlok az image-cserével elvesznek |
 | `app-files-disk` | a katalógus-képek, az import-fájlok és a számla-PDF-ek lemeze (`APP_FILES_DISK`) S3-kompatibilis (`s3` meghajtó) | `FAIL`, a hibás beállítás nevével |

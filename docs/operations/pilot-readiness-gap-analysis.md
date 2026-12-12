@@ -62,8 +62,8 @@ Az üzemeltetési réteg (kék-zöld telepítő, mentés, figyelő, TLS, hibafig
 
 | # | Téma | Ami van | Hézag | Jelölés | PR |
 |---|---|---|---|---|---|
-| d1 | Hibahivatkozás | az 5xx oldalon és a naplóban ugyanaz az azonosító ([`error-reporting.md`](error-reporting.md), `ErrorReference`) | A felhasználó nem tudja, **hová küldje**; a hibaoldalon nincs támogatási cím | Hézag, megvalósítható (a cím: Owner-döntés, D7) | PR5 |
-| d2 | Visszajelzés, kérés | – | Nincs csatorna, nincs sablon, nincs kategorizálás. A terv 25. G pontja négy hibakategóriát ír (adatvesztés, számlázási hiba, eladási hiba, kozmetikai), de nincs súlyosság, válaszidő-cél és felelős | Hézag, megvalósítható (a vállalt válaszidő: Owner-döntés, D7) | PR5 |
+| d1 | Hibahivatkozás | az 5xx oldalon és a naplóban ugyanaz az azonosító ([`error-reporting.md`](error-reporting.md), `ErrorReference`) | A felhasználó nem tudja, **hová küldje**; a hibaoldalon nincs támogatási cím | Kész: `SUPPORT_EMAIL`, alapból rejtett, [`../pilot/feedback.md`](../pilot/feedback.md); a cím és a postafiók: Owner-döntés (D7) | PR5 |
+| d2 | Visszajelzés, kérés | – | Nincs csatorna, nincs sablon, nincs kategorizálás. A terv 25. G pontja négy hibakategóriát ír (adatvesztés, számlázási hiba, eladási hiba, kozmetikai), de nincs súlyosság, válaszidő-cél és felelős | Kész: [`../pilot/feedback.md`](../pilot/feedback.md) (kategóriák, súlyosság, feldolgozás, sablonok); a vállalt válaszidő: Owner-döntés (D7) | PR5 |
 | d3 | Alkalmazáson belüli űrlap | – | Új tábla, jogosultság, megőrzési szabály (adatvédelmi nyilvántartás), audit, i18n, bérlő-elkülönítési teszt kellene: a Core hatásköre és adatvédelmi hatás. **Nem a pilot indulásához kell**; a csatorna egyszerű változata (cím + feldolgozási rend) elég | Javaslat: a pilot visszajelzése után | – |
 
 ## 4. Javasolt PR-ek (egyszerre egy nyitott, a CI lassú)

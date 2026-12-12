@@ -45,6 +45,7 @@ final readonly class ErrorPage
             'message' => $customMessage ?? __($texts['message']),
             'retry' => $retryAfter === null ? null : trans_choice('errors.page.retry_after', $retryAfter, ['seconds' => $retryAfter]),
             'reference' => $reference,
+            'support' => $this->support($status, $reference),
             'actions' => $this->actions($status, $request),
         ], $status, $headers);
     }
@@ -92,6 +93,25 @@ final readonly class ErrorPage
         }
 
         return [['label' => __('errors.page.home'), 'url' => route('home')]];
+    }
+
+    /**
+     * @return array{address: string, link: string}|null
+     */
+    private function support(int $status, ?string $reference): ?array
+    {
+        $address = config('platform.support_email');
+
+        if ($status < 500 || ! is_string($address) || filter_var($address, FILTER_VALIDATE_EMAIL) === false) {
+            return null;
+        }
+
+        $subject = $reference === null ? __('errors.support.subject') : __('errors.support.subject_reference', ['reference' => $reference]);
+
+        return [
+            'address' => $address,
+            'link' => 'mailto:'.$address.'?subject='.rawurlencode($subject),
+        ];
     }
 
     private function isAuthenticated(Request $request): bool
