@@ -37,6 +37,27 @@ final readonly class PlatformInvoiceRetention
         return $tenantId === null ? null : self::positiveInt($tenantId, PHP_INT_MAX);
     }
 
+    public function isPlatformTenant(int $tenantId): bool
+    {
+        $configured = $this->config->get('invoicing.retention.platform_tenant_id');
+
+        if ($configured === null) {
+            return false;
+        }
+
+        $parsed = self::positiveInt($configured, PHP_INT_MAX);
+
+        if ($parsed !== null) {
+            return $parsed === $tenantId;
+        }
+
+        if (is_numeric($configured) && (int) $configured === $tenantId) {
+            throw new InvalidPlatformRetention(self::INVALID_TENANT);
+        }
+
+        return false;
+    }
+
     public function appliesTo(int $tenantId): bool
     {
         return $this->platformTenantId() === $tenantId;

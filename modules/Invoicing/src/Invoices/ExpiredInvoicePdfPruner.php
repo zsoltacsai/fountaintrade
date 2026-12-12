@@ -31,6 +31,7 @@ final readonly class ExpiredInvoicePdfPruner
     public function __construct(
         private PlatformInvoiceRetention $retention,
         private AuditLog $audit,
+        private InvoicePdfLocation $location,
     ) {}
 
     /**
@@ -101,7 +102,7 @@ final readonly class ExpiredInvoicePdfPruner
     {
         $path = (string) $invoice->pdf_path;
 
-        if (! str_starts_with($path, sprintf('tenants/%d/invoices/%d/', $invoice->tenant_id, $invoice->id))) {
+        if (! $this->location->owns($invoice, $path)) {
             return self::UNEXPECTED_PATH;
         }
 

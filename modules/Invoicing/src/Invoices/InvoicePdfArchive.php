@@ -14,7 +14,10 @@ use Illuminate\Support\Facades\Storage;
 
 final readonly class InvoicePdfArchive
 {
-    public function __construct(private TenantContext $tenantContext) {}
+    public function __construct(
+        private TenantContext $tenantContext,
+        private InvoicePdfLocation $location,
+    ) {}
 
     public function store(Invoice $invoice, string $contents): string
     {
@@ -39,26 +42,21 @@ final readonly class InvoicePdfArchive
                 throw InvalidInvoice::invalidPdf();
             }
 
-            $path = sprintf(
-                'tenants/%d/invoices/%d/%s.pdf',
-                $current->tenant_id,
-                $current->id,
-                hash('sha256', $contents),
-            );
+            $hash = hash('sha256', $contents);
+            $path = $this->location->pathFor($current, $hash);
             $disk = Storage::disk('s3');
 
-            if ($current->pdf_deleted_at !== null || ($current->pdf_path !== null && $current->pdf_path !== $path)) {
+            if ($current->pdf_deleted_at !== null || ($current->pdf_path !== null && ! in_array($current->pdf_path, [$path, $this->location->legacyPathFor($current, $hash)], true))) {
                 throw InvalidInvoice::pdfAlreadyStored();
             }
 
+            $path = $current->pdf_path ?? $path;
+
             if (! $disk->exists($path)) {
-                $disk->put($path, $contents, [
-                    'visibility' => 'private',
-                    'ContentType' => 'application/pdf',
-                ]);
+                $disk->put($path, $contents, $this->location->putOptions($current));
             }
 
-            $current->forceFill(['pdf_path' => $path, 'pdf_sha256' => hash('sha256', $contents)])->save();
+            $current->forceFill(['pdf_path' => $path, 'pdf_sha256' => $hash])->save();
 
             return $path;
         }, attempts: 3);
@@ -78,7 +76,7 @@ final readonly class InvoicePdfArchive
 
         $path = $invoice->pdf_path;
 
-        if ($invoice->pdf_deleted_at !== null || $path === null || ! str_starts_with($path, sprintf('tenants/%d/invoices/%d/', $invoice->tenant_id, $invoice->id))) {
+        if ($invoice->pdf_deleted_at !== null || $path === null || ! $this->location->owns($invoice, $path)) {
             return null;
         }
 
