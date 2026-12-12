@@ -102,6 +102,12 @@ final readonly class IntegrationSection implements PreflightSection
                 'INVOICING_PLATFORM_RETENTION_YEARS is not a whole number of years between 1 and 100: the platform invoice PDF deletion and the buyer anonymization refuse to run.',
             ),
             CheckResult::when(
+                $this->positiveInt($this->config->get('invoicing.retention.tenant_export_days'), 3650),
+                'invoicing-tenant-export-window',
+                'INVOICING_TENANT_EXPORT_DAYS is a valid number of days: the invoice PDFs of an erased workspace are deleted only after it.',
+                'INVOICING_TENANT_EXPORT_DAYS is not a whole number of days between 1 and 3650: the deletion of the invoice PDFs of erased workspaces refuses to run.',
+            ),
+            CheckResult::when(
                 ! $tenantGiven ? ! $issuing : $this->positiveInt($tenantId, PHP_INT_MAX),
                 'invoicing-platform-tenant',
                 $tenantGiven ? 'INVOICING_PLATFORM_TENANT_ID is a valid tenant id.' : 'INVOICING_PLATFORM_TENANT_ID is not set and invoice issuance is closed.',

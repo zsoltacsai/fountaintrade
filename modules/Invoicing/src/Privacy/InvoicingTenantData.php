@@ -5,16 +5,56 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\Privacy;
 
 use FountainTrade\Core\Contracts\Privacy\ErasureOutcome;
+use FountainTrade\Core\Contracts\Privacy\PersonalDataExport;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
+use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
+use FountainTrade\Invoicing\Models\Invoice;
 use Illuminate\Database\DatabaseManager;
 
-final readonly class InvoicingTenantData implements TenantDataEraser
+final readonly class InvoicingTenantData implements TenantDataEraser, TenantPersonalDataSource
 {
     public function __construct(private DatabaseManager $database) {}
 
     public function priority(): int
     {
         return 50;
+    }
+
+    public function collectForTenant(int $tenantId): PersonalDataExport
+    {
+        $records = [];
+
+        Invoice::withoutTenantScope()
+            ->where('tenant_id', $tenantId)
+            ->orderBy('id')
+            ->each(function (Invoice $invoice) use (&$records): void {
+                $records[] = [
+                    'id' => $invoice->id,
+                    'status' => $invoice->status->value,
+                    'invoice_number' => $invoice->invoice_number,
+                    'invoice_type' => $invoice->invoice_type?->value,
+                    'invoice_date' => $invoice->invoice_date?->toDateString(),
+                    'fulfillment_date' => $invoice->fulfillment_date?->toDateString(),
+                    'due_date' => $invoice->due_date?->toDateString(),
+                    'issued_at' => $invoice->issued_at?->toIso8601String(),
+                    'currency_code' => $invoice->currency_code,
+                    'net_total' => $invoice->net_total,
+                    'vat_total' => $invoice->vat_total,
+                    'gross_total' => $invoice->gross_total,
+                    'buyer_name' => $invoice->buyer_name,
+                    'buyer_tax_number' => $invoice->buyer_tax_number,
+                    'buyer_country_code' => $invoice->buyer_country_code,
+                    'buyer_postal_code' => $invoice->buyer_postal_code,
+                    'buyer_city' => $invoice->buyer_city,
+                    'buyer_address_line' => $invoice->buyer_address_line,
+                    'provider_code' => $invoice->provider_code,
+                    'provider_invoice_id' => $invoice->provider_invoice_id,
+                    'pdf_sha256' => $invoice->pdf_sha256,
+                    'pdf_stored' => $invoice->pdf_path !== null && $invoice->pdf_deleted_at === null,
+                ];
+            });
+
+        return new PersonalDataExport('invoicing_invoices', $records, 'The stored PDFs are not part of this file; they stay available for the export window after the erasure (ft:invoicing:export-tenant-pdfs).');
     }
 
     public function eraseTenant(int $tenantId): ErasureOutcome

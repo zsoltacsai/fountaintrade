@@ -125,6 +125,9 @@ final class GoLivePreflightTest extends TestCase
             'platform retention of negative years' => [['invoicing.retention.platform_years' => '-3'], 'invoicing-platform-retention-years'],
             'platform retention that is not a number' => [['invoicing.retention.platform_years' => 'thirteen'], 'invoicing-platform-retention-years'],
             'platform retention that is empty' => [['invoicing.retention.platform_years' => ''], 'invoicing-platform-retention-years'],
+            'tenant export window of zero days' => [['invoicing.retention.tenant_export_days' => '0'], 'invoicing-tenant-export-window'],
+            'tenant export window that is not a number' => [['invoicing.retention.tenant_export_days' => 'soon'], 'invoicing-tenant-export-window'],
+            'tenant export window that is empty' => [['invoicing.retention.tenant_export_days' => ''], 'invoicing-tenant-export-window'],
             'platform tenant that is not a number' => [['invoicing.retention.platform_tenant_id' => 'abc'], 'invoicing-platform-tenant'],
             'platform tenant of zero' => [['invoicing.retention.platform_tenant_id' => '0'], 'invoicing-platform-tenant'],
             'object lock switch that is not a boolean' => [['invoicing.retention.object_lock.enabled' => 'yes'], 'invoicing-object-lock'],
@@ -244,6 +247,7 @@ final class GoLivePreflightTest extends TestCase
         $report = $this->preflight()[1];
 
         $this->assertSame('ok', $this->statusOf($report, 'invoicing-platform-retention-years'));
+        $this->assertSame('ok', $this->statusOf($report, 'invoicing-tenant-export-window'));
         $this->assertSame('ok', $this->statusOf($report, 'invoicing-platform-tenant'));
 
         config(['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => '7']);
