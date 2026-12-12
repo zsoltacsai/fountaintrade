@@ -1,10 +1,10 @@
 # Manufacturing modul – részletek
 
-A modul **még nem létezik a tárban** (`modules/Manufacturing/` nincs); ez a fájl a többi modul `details.md` szerkezetét követi, és a megvalósítás szeleteivel töltődik fel. A teljes terv: [`design.md`](design.md). A napló: [`handoff/`](handoff/) (PR-onként külön fájl, szabály: [`docs/handoff/README.md`](../../handoff/README.md)). A modul `AGENTS.md`-je a modulvázzal (M1) készül.
+A modul váza az M1-gyel létezik (`modules/Manufacturing/`); ez a fájl a többi modul `details.md` szerkezetét követi, és a megvalósítás szeleteivel töltődik fel. A teljes terv: [`design.md`](design.md). A napló: [`handoff/`](handoff/) (PR-onként külön fájl, szabály: [`docs/handoff/README.md`](../../handoff/README.md)). A modul `AGENTS.md`-je a modulvázzal (M1) készül.
 
 ## Jelenlegi állapot (2.0.0, terv)
 
-- **Csak terv készült (2026-12-10), kód, migráció, útvonal és fordítás nincs.** A forrás a terv ([`fountaintrade-plan.md`](../../fountaintrade-plan.md)) 24. pontja és a 16. pont „8a. Manufacturing” sora.
+- **M1 (modulváz) kész:** `module.json` (`requires`: core, catalog, inventory, purchasing; hét jogosultság a `permissions.md` szerint; hat flag), provider, `/app/manufacturing` (áttekintő), `/app/manufacturing/settings` (`GET`/`PUT`, `manufacturing.settings.manage`) és `/app/manufacturing/help`; minden végpont `auth`, `verified`, `tenant`, `entitlement:manufacturing` és a `manufacturing.boms` flag mögött (kikapcsolva 404; az M1 oldalai ezt a flaget használják, mert külön modul-flag nincs). A beállítások a saját `manufacturing_settings` táblában vannak (bérlőnként egy sor; a Core beállítás-tára még nem létezik): `mode` (`simple` alapból, `full`), `default_location_id` (aktív telephely, a `LocationDirectory` ellenőrzi), `over_completion_basis_points` (0–5000, alapból 0). `ManufacturingSettingsChanged` esemény és `manufacturing.settings.updated` audit. Navigáció: a `manufacturing.boms` flag és az `manufacturing.orders.view` jog mögött. A terv szerinti anyagjegyzék és rendelés még nincs. (Eredetileg: csak terv, 2026-12-10.) A forrás a terv ([`fountaintrade-plan.md`](../../fountaintrade-plan.md)) 24. pontja és a 16. pont „8a. Manufacturing” sora.
 - A modul tervezett tartalma: anyagjegyzék (receptúra) verziókkal, gyártási rendelés állapotgéppel, készrejelentés (anyagfogyás és késztermék-bevételezés az Inventory `StockLedger` szerződésén át), önköltség, hiánylista és beszerzési javaslat, riportok; két munkamód (egyszerű összeszerelés, valódi gyártás). Részletek: [`design.md`](design.md) 4–10. pont.
 - A megvalósítás szeletei: M0…M12 ([`design.md`](design.md) 20. pont). **Az M0 elkészült** (Inventory: `ProductionConsumption`, `ProductionOutput`, `ProductionReversal` ok és opcionális forráshivatkozás a mozgáson; Core: a `manufacturing` modul az `business`, `premium` és `friend` csomag alapértelmezett moduljai közt, adatmigrációval a már telepített csomagsorokra); a többi nem indult el. A modul mappája (`modules/Manufacturing/`) és a jogosultság-deklaráció az M1-ben jön.
 
@@ -44,7 +44,9 @@ A1–A8 ([`design.md`](design.md) 13.3 pont): az Inventory új mozgás-okai és 
 | `manufacturing.routing` | műveletek, minőségellenőrzés | M10 |
 | `import.boms` | anyagjegyzék-import | M11 |
 
-## Táblák (tervezett)
+## Táblák
+
+Kész (M1): `manufacturing_settings` (`tenant_id` egyedi, `mode`, `default_location_id`, `over_completion_basis_points`, `actor_id`, időbélyegek). A többi tervezett:
 
 Előtag: `manufacturing_`. `manufacturing_boms`, `_bom_lines`, `_bom_line_substitutes`, `_bom_outputs`, `_orders`, `_order_components`, `_order_sequences`, `_completions`, `_completion_lines`, `_completion_line_lots`; oszlopok, kulcsok és indexek: [`design.md`](design.md) 12. pont.
 

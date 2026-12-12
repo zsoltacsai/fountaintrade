@@ -11,6 +11,7 @@ return [
         'cash' => 'Cash',
         'invoicing' => 'Invoicing',
         'purchasing' => 'Purchasing',
+        'manufacturing' => 'Manufacturing',
         'reports' => 'Reports',
         'inventory' => 'Inventory',
         'import' => 'Import',
@@ -86,6 +87,23 @@ return [
             'manage' => 'Manage suppliers and record goods receipts',
             'orders' => [
                 'close' => 'Close a partially received purchase order with a shortfall',
+            ],
+        ],
+        'manufacturing' => [
+            'boms' => [
+                'view' => 'View bills of materials',
+                'manage' => 'Create, edit, activate and archive bills of materials',
+            ],
+            'orders' => [
+                'view' => 'View production orders, completions, shortages and reports',
+                'manage' => 'Create, release, cancel and close production orders, reverse completions and assemble',
+                'complete' => 'Record a completion on a production order',
+            ],
+            'costs' => [
+                'view' => 'View cost and unit cost data',
+            ],
+            'settings' => [
+                'manage' => 'Change the manufacturing settings',
             ],
         ],
         'reports' => [

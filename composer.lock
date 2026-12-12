@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e8f7cdbfa5acd810c1db47300459c3c5",
+    "content-hash": "c702a030fb675feace533bd0182875c1",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1328,6 +1328,32 @@
                 "proprietary"
             ],
             "description": "Számlázz.hu Agent provider adapter for FountainTrade Invoicing.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-manufacturing",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/Manufacturing",
+                "reference": "7b0b1fa20d450ceb6c9d6e33deeeb8bc188169af"
+            },
+            "require": {
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\Manufacturing\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade Manufacturing module.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

@@ -1,0 +1,128 @@
+<script setup lang="ts">
+import { Head, useForm } from '@inertiajs/vue3';
+import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import { useI18n } from '@/composables/useI18n';
+
+const props = defineProps<{
+    settings: {
+        mode: string;
+        default_location_id: number | null;
+        over_completion_basis_points: number;
+    };
+    modes: { value: string; label: string }[];
+    locations: { id: number; name: string }[];
+    max_over_completion_basis_points: number;
+}>();
+
+const { t } = useI18n();
+
+const form = useForm({
+    mode: props.settings.mode,
+    default_location_id: props.settings.default_location_id as number | null,
+    over_completion_basis_points: props.settings.over_completion_basis_points,
+});
+
+const submit = (): void => {
+    form.put('/app/manufacturing/settings', { preserveScroll: true });
+};
+</script>
+
+<template>
+    <Head :title="t('manufacturing::manufacturing.settings.title')" />
+
+    <div class="mx-auto flex w-full max-w-xl flex-col gap-6 p-6">
+        <Heading
+            :title="t('manufacturing::manufacturing.settings.title')"
+            :description="
+                t('manufacturing::manufacturing.settings.description')
+            "
+        />
+
+        <form class="grid gap-4" @submit.prevent="submit">
+            <div class="grid gap-2">
+                <Label for="manufacturing-mode">{{
+                    t('manufacturing::manufacturing.settings.mode')
+                }}</Label>
+                <select
+                    id="manufacturing-mode"
+                    data-test="manufacturing-mode-select"
+                    v-model="form.mode"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                    <option
+                        v-for="mode in modes"
+                        :key="mode.value"
+                        :value="mode.value"
+                    >
+                        {{ mode.label }}
+                    </option>
+                </select>
+                <InputError :message="form.errors.mode" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="manufacturing-location">{{
+                    t('manufacturing::manufacturing.settings.default_location')
+                }}</Label>
+                <select
+                    id="manufacturing-location"
+                    data-test="manufacturing-location-select"
+                    v-model="form.default_location_id"
+                    class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                    <option :value="null">
+                        {{
+                            t(
+                                'manufacturing::manufacturing.settings.no_location',
+                            )
+                        }}
+                    </option>
+                    <option
+                        v-for="location in locations"
+                        :key="location.id"
+                        :value="location.id"
+                    >
+                        {{ location.name }}
+                    </option>
+                </select>
+                <InputError :message="form.errors.default_location_id" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="manufacturing-over-completion">{{
+                    t('manufacturing::manufacturing.settings.over_completion')
+                }}</Label>
+                <Input
+                    id="manufacturing-over-completion"
+                    data-test="manufacturing-over-completion"
+                    v-model.number="form.over_completion_basis_points"
+                    type="number"
+                    min="0"
+                    :max="max_over_completion_basis_points"
+                    step="1"
+                    required
+                />
+                <p class="text-xs text-muted-foreground">
+                    {{
+                        t(
+                            'manufacturing::manufacturing.settings.over_completion_hint',
+                        )
+                    }}
+                </p>
+                <InputError
+                    :message="form.errors.over_completion_basis_points"
+                />
+            </div>
+
+            <Button type="submit" :disabled="form.processing" class="w-fit">
+                <Spinner v-if="form.processing" />
+                {{ t('manufacturing::manufacturing.settings.save') }}
+            </Button>
+        </form>
+    </div>
+</template>

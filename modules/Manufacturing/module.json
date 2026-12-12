@@ -1,0 +1,72 @@
+{
+    "name": "manufacturing",
+    "version": "2.0.0",
+    "description": "Bills of materials, production orders and assembly that consume components and add finished goods to stock.",
+    "requires": {
+        "core": "^2.0",
+        "catalog": "^2.0",
+        "inventory": "^2.0",
+        "purchasing": "^2.0"
+    },
+    "provides": [],
+    "permissions": {
+        "manufacturing.boms.view": {
+            "description": "List and open bills of materials and their versions.",
+            "roles": ["manager"]
+        },
+        "manufacturing.boms.manage": {
+            "description": "Create, edit, activate and archive bills of materials.",
+            "roles": ["manager"]
+        },
+        "manufacturing.orders.view": {
+            "description": "List production orders, completions, the shortage list and reports.",
+            "roles": ["manager", "accountant"]
+        },
+        "manufacturing.orders.manage": {
+            "description": "Create, release, cancel and close production orders, reverse completions and run simple assembly.",
+            "roles": ["manager"]
+        },
+        "manufacturing.orders.complete": {
+            "description": "Record a completion on a released production order.",
+            "roles": ["manager"]
+        },
+        "manufacturing.costs.view": {
+            "description": "View and export cost and unit cost data.",
+            "roles": ["manager", "accountant"]
+        },
+        "manufacturing.settings.manage": {
+            "description": "Change the manufacturing mode, default location and tolerances.",
+            "roles": []
+        }
+    },
+    "plans": [],
+    "features": {
+        "manufacturing.boms": {
+            "description": "Bill of materials management; also gates the module overview, settings and help pages.",
+            "since": "2.0.0"
+        },
+        "manufacturing.orders": {
+            "description": "Production orders, completions, simple assembly and reversal.",
+            "since": "2.0.0"
+        },
+        "manufacturing.costing": {
+            "description": "Cost and unit cost display and reports.",
+            "since": "2.0.0"
+        },
+        "manufacturing.purchase-suggestions": {
+            "description": "Shortage list and purchase suggestions.",
+            "since": "2.0.0"
+        },
+        "manufacturing.sale-consumption": {
+            "description": "Component consumption at sale and assemblable quantity.",
+            "since": "2.0.0"
+        },
+        "manufacturing.routing": {
+            "description": "Operations and quality control for the full manufacturing mode.",
+            "since": "2.0.0"
+        }
+    },
+    "providers": [
+        "FountainTrade\\Manufacturing\\Providers\\ManufacturingServiceProvider"
+    ]
+}

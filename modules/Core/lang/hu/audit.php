@@ -173,5 +173,6 @@ return [
         'purchasing_supplier_updated' => 'Beszállító módosítva',
         'purchasing_supplier_deleted' => 'Beszállító törölve',
         'purchasing_receipt_received' => 'Beszerzés átvéve',
+        'manufacturing_settings_updated' => 'Gyártási beállítások módosítva',
     ],
 ];

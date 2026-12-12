@@ -1,0 +1,1 @@
+- A `manufacturing` modul jogosultság-címkéi és a `manufacturing.settings.updated` audit-címke (en és hu).

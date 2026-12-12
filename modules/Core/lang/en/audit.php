@@ -173,5 +173,6 @@ return [
         'purchasing_supplier_updated' => 'Supplier changed',
         'purchasing_supplier_deleted' => 'Supplier deleted',
         'purchasing_receipt_received' => 'Purchase received',
+        'manufacturing_settings_updated' => 'Manufacturing settings changed',
     ],
 ];

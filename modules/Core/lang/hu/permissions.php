@@ -11,6 +11,7 @@ return [
         'cash' => 'Pénztár',
         'invoicing' => 'Számlázás',
         'purchasing' => 'Beszerzés',
+        'manufacturing' => 'Gyártás',
         'reports' => 'Riportok',
         'inventory' => 'Készlet',
         'import' => 'Import',
@@ -86,6 +87,23 @@ return [
             'manage' => 'Beszállítók kezelése és áruátvétel rögzítése',
             'orders' => [
                 'close' => 'Részben beérkezett beszerzési rendelés lezárása hiánnyal',
+            ],
+        ],
+        'manufacturing' => [
+            'boms' => [
+                'view' => 'Anyagjegyzékek megtekintése',
+                'manage' => 'Anyagjegyzékek létrehozása, szerkesztése, aktiválása és archiválása',
+            ],
+            'orders' => [
+                'view' => 'Gyártási rendelések, készrejelentések, hiánylista és riportok megtekintése',
+                'manage' => 'Gyártási rendelés létrehozása, kiadása, megszakítása, lezárása, készrejelentés visszavonása és összeszerelés',
+                'complete' => 'Készrejelentés rögzítése gyártási rendelésre',
+            ],
+            'costs' => [
+                'view' => 'Költség- és önköltségadatok megtekintése',
+            ],
+            'settings' => [
+                'manage' => 'A gyártási beállítások módosítása',
             ],
         ],
         'reports' => [

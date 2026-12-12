@@ -12,6 +12,7 @@ import {
     FileText,
     FileUp,
     FolderGit2,
+    Factory,
     KeyRound,
     LayoutGrid,
     MailPlus,
@@ -192,6 +193,13 @@ const mainNavItems = computed<NavItem[]>(() => [
         href: '/app/purchasing',
         icon: Truck,
         permission: 'purchasing.view',
+    },
+    {
+        title: 'manufacturing::manufacturing.nav',
+        href: '/app/manufacturing',
+        icon: Factory,
+        feature: 'manufacturing.boms',
+        permission: 'manufacturing.orders.view',
     },
     {
         title: 'reports::reports.nav',
