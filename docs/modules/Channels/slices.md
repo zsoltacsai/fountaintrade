@@ -1,6 +1,6 @@
 # Channels modulcsalád – megvalósítási szeletek
 
-Állapot: **tervezet, 2026-12-12.** A terv: [`design.md`](design.md); a tulajdonosi döntések: [`owner-decisions.md`](owner-decisions.md). Egyik szelet sem indult el.
+Állapot: **tervezet, 2026-12-12.** A terv: [`design.md`](design.md); a tulajdonosi döntések: [`owner-decisions.md`](owner-decisions.md). A C0 szelet készül (PR a nyitott PR-ok sorára vár); a többi nem indult el.
 
 ## Hogyan kell olvasni
 

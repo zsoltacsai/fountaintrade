@@ -232,6 +232,8 @@ return [
         'production_consumption' => 'Gyártási anyagfelhasználás',
         'production_output' => 'Gyártási bevételezés',
         'production_reversal' => 'Gyártás visszavonása',
+        'channel_sale' => 'Csatornás eladás',
+        'channel_return' => 'Csatornás visszáru',
     ],
     'help' => [
         'nav' => 'Súgó',

@@ -93,7 +93,7 @@ final readonly class StockLotAllocator
      */
     private function issue(StockMovement $movement, int $levelBefore, int $need, StockMovementReason $reason, array $lots, bool $allowNegative): array
     {
-        $enforceExpiry = in_array($reason, [StockMovementReason::Issue, StockMovementReason::TransferOut, StockMovementReason::ProductionConsumption], true);
+        $enforceExpiry = in_array($reason, [StockMovementReason::Issue, StockMovementReason::TransferOut, StockMovementReason::ProductionConsumption, StockMovementReason::ChannelSale], true);
         $today = new DateTimeImmutable('today');
         $lotsBefore = StockLot::query()
             ->where('location_id', $movement->location_id)

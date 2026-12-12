@@ -196,6 +196,8 @@ final readonly class EloquentStockLedger implements StockLedger
             StockMovementReason::ProductionConsumption,
             StockMovementReason::ProductionOutput,
             StockMovementReason::ProductionReversal,
+            StockMovementReason::ChannelSale,
+            StockMovementReason::ChannelReturn,
         ], true)) {
             throw InvalidStockMovement::negativeStockNotAllowed($movement->reason);
         }
@@ -207,11 +209,11 @@ final readonly class EloquentStockLedger implements StockLedger
             throw InvalidStockMovement::zeroQuantity();
         }
 
-        if (in_array($reason, [StockMovementReason::Receipt, StockMovementReason::TransferIn, StockMovementReason::ProductionOutput], true) && $delta < 0) {
+        if (in_array($reason, [StockMovementReason::Receipt, StockMovementReason::TransferIn, StockMovementReason::ProductionOutput, StockMovementReason::ChannelReturn], true) && $delta < 0) {
             throw InvalidStockMovement::wrongDirection($reason, $quantity);
         }
 
-        if (in_array($reason, [StockMovementReason::Issue, StockMovementReason::TransferOut, StockMovementReason::ProductionConsumption], true) && $delta > 0) {
+        if (in_array($reason, [StockMovementReason::Issue, StockMovementReason::TransferOut, StockMovementReason::ProductionConsumption, StockMovementReason::ChannelSale], true) && $delta > 0) {
             throw InvalidStockMovement::wrongDirection($reason, $quantity);
         }
     }

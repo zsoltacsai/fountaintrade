@@ -27,7 +27,7 @@ Jelölések: **ellenőrzött** = a tár adott fájljában utánanéztem; **ellen
 3. A bolt rendelései megbízhatóan, pontosan egyszer beérkeznek, és jóváhagyás után csökkentik a készletet.
 4. A hiba látható és kezelhető: szinkron-monitor, újrapróbálás, hibasor, értesítés.
 5. Egy AI-asszisztens (a felületbe épített vagy a bérlő saját, MCP-n csatlakozó asszisztense) természetes nyelven lekérdezheti a bérlő adatait, és műveletet **javasolhat**, a jogosultsági, bérlői és audit-szabályok megkerülése nélkül.
-6. A közös mag úgy készül, hogy a PrestaShop, a Shopify és a marketplace-csatlakozók ugyanarra a felületre épülhessenek (a terv 12. pontja), de ezek nem részei ennek a tervnek.
+6. A közös mag úgy készül, hogy a PrestaShop, a Shopify és a marketplace-csatlakozók (pl. Pepita, Allegro, foodora, eMAG, Árukereső) ugyanarra a felületre épülhessenek (a terv 12. pontja, a Tulajdonos döntése: [`owner-decisions.md`](owner-decisions.md) „Rögzített döntés”), ezért a `channels` szerződései nem WooCommerce-specifikusak; ezek a csatlakozók nem részei ennek a tervnek.
 
 ### 2.2 Nem-célok
 
