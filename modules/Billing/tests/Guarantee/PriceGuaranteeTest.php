@@ -104,7 +104,7 @@ final class PriceGuaranteeTest extends TestCase
     /**
      * @return array{0: int, 1: User, 2: ProviderSubscriptionState}
      */
-    private function startLiveCheckout(string $name = 'First Payer', ?string $taxNumber = '22222222-2-42'): array
+    private function startLiveCheckout(string $name = 'First Payer', ?string $taxNumber = '22222222-2-42', int $paidMinor = 3990): array
     {
         config(['billing.mode' => 'live']);
         $this->fake()->useMode(ProviderMode::Live);
@@ -115,6 +115,7 @@ final class PriceGuaranteeTest extends TestCase
         $this->actingAs($owner)->post('/app/billing/checkout', ['plan' => 'start', 'cycle' => 'monthly', 'addons' => []])->assertRedirect();
         $session = CheckoutSession::withoutTenantScope()->where('tenant_id', $tenantId)->latest('id')->firstOrFail();
         $state = $this->fake()->createSubscription($session->public_id, 'start', CarbonImmutable::now()->addDays(20), true, $session->amount_minor, 'HUF', 'monthly');
+        $this->fake()->addPaidInvoice($state->ref, 'in_'.$state->ref, $paidMinor, 'HUF', true, 'subscription_create', 0, $session->amount_minor);
 
         return [$tenantId, $owner, $state];
     }
@@ -316,6 +317,33 @@ final class PriceGuaranteeTest extends TestCase
         $lock = PriceLock::withoutTenantScope()->sole();
         $this->assertSame([$tenantId, PriceLock::EARLY_CUSTOMER, 1, 'start'], [$lock->tenant_id, $lock->source, $lock->price_version, $lock->plan_slug]);
         $this->assertSame(Referral::QUALIFIED, Referral::query()->sole()->status);
+    }
+
+    public function test_a_zero_amount_live_checkout_grants_no_lock_and_does_not_qualify_the_referral(): void
+    {
+        $this->openWindow();
+        [$tenantId, , $state] = $this->startLiveCheckout('Free Start', '22222222-2-42', 0);
+        $this->referredBy($tenantId);
+
+        $this->confirm($state, 'evt_free');
+
+        $this->assertSame(SubscriptionStatus::Active, $this->subscriptionOf($tenantId)->status);
+        $this->assertSame(0, PriceLock::withoutTenantScope()->count());
+        $this->assertSame(Referral::ATTRIBUTED, Referral::query()->sole()->status);
+        $this->assertNull(Referral::query()->sole()->first_paid_at);
+    }
+
+    public function test_the_first_positive_live_payment_starts_the_referral_clock_at_its_paid_time(): void
+    {
+        [$tenantId, , $state] = $this->startLiveCheckout('Clock Start', null);
+        $this->referredBy($tenantId);
+
+        $this->confirm($state, 'evt_clock');
+
+        $referral = Referral::query()->sole();
+        $this->assertSame(Referral::REVIEW, $referral->status);
+        $this->assertNotNull($referral->first_paid_at);
+        $this->assertTrue($referral->first_paid_at->diffInSeconds(now()) < 5);
     }
 
     public function test_a_renewal_payment_never_grants_a_lock_even_when_the_window_opens_later(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Billing\Tests\Referrals;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use FountainTrade\Billing\Contracts\BillingMode;
 use FountainTrade\Billing\Contracts\SubscriptionStatus;
 use FountainTrade\Billing\Lifecycle\BillingDataPurger;
@@ -13,10 +14,12 @@ use FountainTrade\Billing\Models\ReferralLink;
 use FountainTrade\Billing\Referrals\ReferralProgram;
 use FountainTrade\Billing\Tests\Concerns\InteractsWithBilling;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class ReferralProgramTest extends TestCase
@@ -175,24 +178,74 @@ final class ReferralProgramTest extends TestCase
         $this->assertSame([Referral::QUALIFIED, Referral::REWARD_CAPPED, Referral::REWARD_PENDING], [$thirteenth->status, $thirteenth->referrer_reward, $thirteenth->referee_reward]);
     }
 
-    public function test_a_referral_in_review_expires_ninety_days_after_the_first_payment(): void
+    /**
+     * @return array<string, array{int, string}>
+     */
+    public static function reviewWindows(): array
+    {
+        return [
+            'day 89' => [89 * 86400, Referral::QUALIFIED],
+            'exactly day 90' => [90 * 86400, Referral::QUALIFIED],
+            'one second after day 90' => [90 * 86400 + 1, Referral::REJECTED],
+        ];
+    }
+
+    #[DataProvider('reviewWindows')]
+    public function test_a_review_expires_ninety_days_after_the_first_successful_payment_in_utc(int $afterSeconds, string $expected): void
+    {
+        $paidAt = CarbonImmutable::parse('2027-03-27 23:30:00', 'Europe/Budapest');
+        [$referrerId] = $this->workspace('Referrer', '11111111-2-42', true);
+        [$refereeId] = $this->workspace('Referee', null);
+        $this->program()->attribute($refereeId, $this->program()->linkFor($referrerId)->code, null);
+        $this->travelTo($paidAt->addHours(5));
+        $this->program()->qualify($refereeId, false, $paidAt);
+        DB::table('core_tenant_profiles')->where('tenant_id', $refereeId)->update(['tax_number' => '22222222-2-42']);
+
+        $review = Referral::query()->sole();
+        $this->assertSame(Referral::REVIEW, $review->status);
+        $this->assertSame('2027-06-25 22:30:00', $this->program()->reviewDeadline($review)?->format('Y-m-d H:i:s'));
+
+        $this->travelTo($paidAt->addSeconds($afterSeconds));
+        $this->assertSame(0, Artisan::call('ft:billing:referrals:review', ['--requalify' => true]));
+
+        $result = Referral::query()->sole();
+        $this->assertSame($expected, $result->status);
+        $this->assertSame($expected === Referral::REJECTED ? 'review_expired' : null, $result->reject_reason);
+    }
+
+    public function test_a_review_without_a_recorded_payment_never_expires(): void
     {
         [$referrerId] = $this->workspace('Referrer', '11111111-2-42', true);
         [$refereeId] = $this->workspace('Referee', null);
         $this->program()->attribute($refereeId, $this->program()->linkFor($referrerId)->code, null);
+        Referral::query()->update(['status' => Referral::REVIEW, 'reject_reason' => 'tax_number_missing', 'created_at' => now()->subDays(400)]);
+
+        $this->assertNull($this->program()->reviewDeadline(Referral::query()->sole()));
+        $this->assertSame(Referral::REVIEW, $this->program()->qualify($refereeId, true)?->status);
+    }
+
+    public function test_the_twelve_month_cap_is_counted_under_a_row_lock_on_the_referrer_inside_a_transaction(): void
+    {
+        [$referrerId] = $this->workspace('Referrer', '11111111-2-42', true);
+        $code = $this->program()->linkFor($referrerId)->code;
+        [$refereeId] = $this->workspace('Referee', '22222222-2-42');
+        $this->program()->attribute($refereeId, $code, null);
+
+        $locks = [];
+        DB::listen(static function ($query) use (&$locks): void {
+            if (str_contains(strtolower($query->sql), 'for update') && str_contains($query->sql, 'billing_referral_links')) {
+                $locks[] = [$query->bindings, DB::transactionLevel()];
+            }
+        });
+
+        $baseLevel = DB::transactionLevel();
         $this->program()->qualify($refereeId);
 
-        $this->travel(80)->days();
-        DB::table('core_tenant_profiles')->where('tenant_id', $refereeId)->update(['tax_number' => '22222222-2-42']);
-        $this->assertSame(0, Artisan::call('ft:billing:referrals:review', ['--requalify' => true]));
-        $this->assertSame(Referral::QUALIFIED, Referral::query()->sole()->status);
-
-        Referral::query()->update(['status' => Referral::REVIEW, 'referrer_reward' => Referral::REWARD_NONE, 'referee_reward' => Referral::REWARD_NONE, 'reject_reason' => 'tax_number_missing', 'created_at' => now()->subDays(95)]);
-        $this->assertSame(0, Artisan::call('ft:billing:referrals:review', ['--requalify' => true]));
-
-        $expired = Referral::query()->sole();
-        $this->assertSame([Referral::REJECTED, 'review_expired', Referral::REWARD_NONE], [$expired->status, $expired->reject_reason, $expired->referrer_reward]);
-        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'billing.referral.rejected')->count());
+        $this->assertCount(1, $locks);
+        $this->assertContains($referrerId, $locks[0][0]);
+        $this->assertGreaterThan($baseLevel, $locks[0][1]);
+        $this->expectException(UniqueConstraintViolationException::class);
+        ReferralLink::query()->create(['tenant_id' => $referrerId, 'code' => 'secondlink12', 'is_active' => true]);
     }
 
     public function test_the_credit_command_marks_a_pending_reward_once_and_the_credit_counts_toward_the_cap(): void

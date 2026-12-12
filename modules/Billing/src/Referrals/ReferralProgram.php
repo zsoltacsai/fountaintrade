@@ -7,7 +7,6 @@ namespace FountainTrade\Billing\Referrals;
 use Carbon\CarbonImmutable;
 use FountainTrade\Billing\Contracts\BillingMode;
 use FountainTrade\Billing\Events\SubscriptionLifecycleEvent;
-use FountainTrade\Billing\Models\ProviderSubscription;
 use FountainTrade\Billing\Models\Referral;
 use FountainTrade\Billing\Models\ReferralLink;
 use FountainTrade\Billing\Models\Subscription;
@@ -97,7 +96,7 @@ final readonly class ReferralProgram
         return 'attributed';
     }
 
-    public function qualify(int $refereeTenantId, bool $includeReview = false): ?Referral
+    public function qualify(int $refereeTenantId, bool $includeReview = false, ?CarbonImmutable $paidAt = null): ?Referral
     {
         if (! $this->enabled()) {
             return null;
@@ -116,23 +115,25 @@ final readonly class ReferralProgram
             return $this->transition($referral, Referral::REJECTED, 'review_expired', 'billing.referral.rejected');
         }
 
+        $clock = $referral->first_paid_at === null ? ['first_paid_at' => ($paidAt ?? CarbonImmutable::now())->utc()] : [];
+
         $referrerTax = $this->taxNumber($referral->referrer_tenant_id);
         $refereeTax = $this->taxNumber($refereeTenantId);
 
         if ($referrerTax === null || $refereeTax === null) {
-            return $this->transition($referral, Referral::REVIEW, 'tax_number_missing', 'billing.referral.review');
+            return $this->transition($referral, Referral::REVIEW, 'tax_number_missing', 'billing.referral.review', $clock);
         }
 
         if ($referrerTax === $refereeTax) {
-            return $this->transition($referral, Referral::REJECTED, 'same_tax_number', 'billing.referral.rejected');
+            return $this->transition($referral, Referral::REJECTED, 'same_tax_number', 'billing.referral.rejected', $clock);
         }
 
         if (! $this->isPaying($referral->referrer_tenant_id)) {
-            return $this->transition($referral, Referral::REVIEW, 'referrer_not_paying', 'billing.referral.review');
+            return $this->transition($referral, Referral::REVIEW, 'referrer_not_paying', 'billing.referral.review', $clock);
         }
 
-        return $this->database->transaction(function () use ($referral): ?Referral {
-            ReferralLink::query()->whereKey($referral->link_id)->lockForUpdate()->first();
+        return $this->database->transaction(function () use ($referral, $clock): ?Referral {
+            ReferralLink::query()->where('tenant_id', $referral->referrer_tenant_id)->lockForUpdate()->first();
 
             $rewarded = Referral::query()
                 ->where('referrer_tenant_id', $referral->referrer_tenant_id)
@@ -140,6 +141,7 @@ final readonly class ReferralProgram
                 ->count() * self::REWARD_MONTHS;
 
             return $this->transition($referral, Referral::QUALIFIED, null, 'billing.referral.qualified', [
+                ...$clock,
                 'qualified_at' => now(),
                 'referrer_reward' => $rewarded + self::REWARD_MONTHS <= self::MAX_REWARD_MONTHS_PER_REFERRER ? Referral::REWARD_PENDING : Referral::REWARD_CAPPED,
                 'referee_reward' => Referral::REWARD_PENDING,
@@ -172,18 +174,16 @@ final readonly class ReferralProgram
         return true;
     }
 
-    public function reviewDeadline(Referral $referral): CarbonImmutable
+    public function reviewDeadline(Referral $referral): ?CarbonImmutable
     {
-        $firstPayment = ProviderSubscription::withoutTenantScope()
-            ->whereIn('subscription_id', Subscription::withoutTenantScope()->where('tenant_id', $referral->referee_tenant_id)->select('id'))
-            ->min('created_at');
-
-        return CarbonImmutable::parse($firstPayment ?? $referral->created_at)->addDays(self::REVIEW_WINDOW_DAYS);
+        return $referral->first_paid_at?->toImmutable()->utc()->addDays(self::REVIEW_WINDOW_DAYS);
     }
 
     private function reviewExpired(Referral $referral): bool
     {
-        return $this->reviewDeadline($referral)->isPast();
+        $deadline = $this->reviewDeadline($referral);
+
+        return $deadline !== null && CarbonImmutable::now()->utc()->greaterThan($deadline);
     }
 
     private function billingMode(int $tenantId): ?BillingMode

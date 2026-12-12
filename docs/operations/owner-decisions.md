@@ -275,7 +275,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 
 - **Kérdés:** mi történik, ha az ajánló vagy az ajánlott adószáma hiányzik a minősítéskor.
 - **Döntés (2026-12-14, a Tulajdonos a koordináló szálon át):** a minősítés `review` státuszba kerül; **jutalom nem jár, amíg mindkét fél meg nem adja az adószámát**; az újraminősítés (`ft:billing:referrals:review --requalify`) az **első fizetés utáni 90 napon belül** lehetséges, **utána az ajánlás lejár** (nem jár jutalom).
-- **Hatás:** **megvalósítva (2026-12-15):** az első fizetéstől 90 nap után a `--requalify` az ajánlást lejárttá (`rejected`, `review_expired`) teszi.
+- **Hatás:** **megvalósítva (2026-12-15):** az első sikeres élő fizetéstől 90 nap után a `--requalify` az ajánlást lejárttá (`rejected`, `review_expired`) teszi.
 
 ## D25. Öncsalás elleni szabályok
 

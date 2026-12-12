@@ -45,7 +45,7 @@ final class ReviewReferrals extends Command
                 $referral->reject_reason ?? '',
                 $referral->qualified_at?->toDateString() ?? '',
                 $referral->referrer_reward.'/'.$referral->referee_reward,
-                $referral->status === Referral::REVIEW ? $program->reviewDeadline($referral)->toDateString() : '',
+                $referral->status === Referral::REVIEW ? ($program->reviewDeadline($referral)?->toDateString() ?? '') : '',
             ])
             ->all();
 
