@@ -1,0 +1,1 @@
+- Csatorna készletmozgás-okok (`ChannelSale` csak negatív, a kiadás szabályaival; `ChannelReturn` csak pozitív), a kézi űrlap nem fogadja őket; `StockLevelReader::levelsFor()` több termék készletszintjére egy lekérdezéssel.

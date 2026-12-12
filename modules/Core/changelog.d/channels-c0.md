@@ -1,0 +1,1 @@
+- A `channels` modul az Üzlet, Prémium és Barát csomag alapértelmezett moduljai közt a `PlanSeeder`ben, és adatmigráció a már telepített csomagsorokra (Start nem kapja).

@@ -31,6 +31,7 @@ final class PlanSeeder extends Seeder
         'manufacturing',
         'cash-management',
         'invoicing-nav-incoming',
+        'channels',
         'channels-woocommerce',
         'exchange-rates',
         'backup',

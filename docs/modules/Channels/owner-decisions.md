@@ -1,8 +1,14 @@
 # Channels modulcsalád – tulajdonosi döntések
 
-Állapot: **tervezet, 2026-12-12. Mind nyitott.** A terv: [`design.md`](design.md); a szeletek: [`slices.md`](slices.md).
+Állapot: **tervezet, 2026-12-12. A táblázat sorai nyitottak, a lenti „Rögzített döntés” kivételével.** A terv: [`design.md`](design.md); a szeletek: [`slices.md`](slices.md).
 
 Ezeket ügynök nem dönti el. A „Javaslat” felülírható alapértelmezés, a mellette álló indoklással; ahol a kérdés pénzt, jogot vagy adatvédelmet érint, ott a javaslat csak a műszaki oldalt mondja meg, **a döntés és a jogi megítélés a Tulajdonosé, illetve a jogászé és a könyvelőé**. A „Mikor kell” oszlop azt a szeletet jelöli, amely a döntés nélkül nem indulhat (**blokkoló**), vagy amely a javaslat szerinti alapértelmezéssel elindítható. A döntés rögzítésének helye a meglévő gyakorlat szerint a [`docs/operations/owner-decisions.md`](../../operations/owner-decisions.md) (a pilot-döntések D-sorszámai); ez a lista TD-sorszámot használ, hogy ne ütközzön.
+
+## Rögzített döntés
+
+| Döntés | Tartalom | Rögzítve |
+|---|---|---|
+| Modulszerkezet és sorrend (a Tulajdonos utasítása „TD1–TD2” jelöléssel; a lenti táblázat TD1 és TD2 sora más kérdés, az továbbra is nyitott) | **Három modul, ebben a sorrendben:** 1) `channels` (általános csatorna-motor és csatlakozó-szerződések), 2) `channels-woocommerce` (WooCommerce csatlakozó), 3) `ai` (AI-csatorna). A szerződések **nem WooCommerce-specifikusak**: később további piactér- és webshop-csatlakozók (pl. Pepita, Allegro, foodora, eMAG, Árukereső, Shopify) ugyanerre a felületre illeszthetők; ezek **nem** része a jelenlegi munkának. A többi TD (TD3, TD5, TD15, TD20, TD22–TD25 és a táblázat többi sora) tulajdonosi döntésre vár: a megvalósítás ezeket nem dönti el és nem épít rájuk; minden flag alapból kikapcsolt; a csomag-besorolás a tervben jelölt javaslat (Üzlet, Prémium, Barát; Start nem), ár, jogi és adatvédelmi tartalom nélkül. | 2026-12-21 (C0 PR) |
 
 ## A) Webshop-csatorna
 

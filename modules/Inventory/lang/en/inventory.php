@@ -232,6 +232,8 @@ return [
         'production_consumption' => 'Production consumption',
         'production_output' => 'Production output',
         'production_reversal' => 'Production reversal',
+        'channel_sale' => 'Channel sale',
+        'channel_return' => 'Channel return',
     ],
     'help' => [
         'nav' => 'Help',

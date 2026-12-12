@@ -14,6 +14,8 @@ enum StockMovementReason: string
     case ProductionConsumption = 'production_consumption';
     case ProductionOutput = 'production_output';
     case ProductionReversal = 'production_reversal';
+    case ChannelSale = 'channel_sale';
+    case ChannelReturn = 'channel_return';
 
     public function label(): string
     {
@@ -26,6 +28,8 @@ enum StockMovementReason: string
             self::ProductionConsumption => __('inventory::inventory.reasons.production_consumption'),
             self::ProductionOutput => __('inventory::inventory.reasons.production_output'),
             self::ProductionReversal => __('inventory::inventory.reasons.production_reversal'),
+            self::ChannelSale => __('inventory::inventory.reasons.channel_sale'),
+            self::ChannelReturn => __('inventory::inventory.reasons.channel_return'),
         };
     }
 
