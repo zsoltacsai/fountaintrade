@@ -1,0 +1,2 @@
+### 2026-12-15, Claude, Billing B11: a kód igazítása a D22–D24 döntésekhez (`feat/billing-b11-decision-alignment`)
+- Rendszerszintű bejegyzés: [`docs/handoff/entries/2026-12-15-billing-b11-decision-alignment.md`](../../../handoff/entries/2026-12-15-billing-b11-decision-alignment.md); a szabályok: [`details.md`](../details.md) B11 szakasz, a döntések: [`owner-decisions.md`](../../../operations/owner-decisions.md) D22–D24.
