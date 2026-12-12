@@ -1,0 +1,70 @@
+# Channels modulcsalád – részletek
+
+A modulok (`channels`, `channels-woocommerce`, `ai`) még nem léteznek; ez a fájl a többi modul `details.md` szerkezetét követi, és a megvalósítás szeleteivel töltődik fel. A teljes terv: [`design.md`](design.md); a szeletek: [`slices.md`](slices.md); a tulajdonosi döntések: [`owner-decisions.md`](owner-decisions.md). A napló: [`handoff/`](handoff/) (PR-onként külön fájl, szabály: [`docs/handoff/README.md`](../../handoff/README.md)). A modulok `AGENTS.md`-je a modulvázzal (C1a, C4, C21) készül; az `ai` modul váza után annak részletei a `docs/modules/Ai/details.md`-be kerülnek.
+
+## Jelenlegi állapot (terv, 2026-12-12)
+
+- **Csak terv; kód, migráció, modulmappa nincs.** A forrás a terv ([`fountaintrade-plan.md`](../../fountaintrade-plan.md)) 12. pontja, a 16. pont „9. Channels mag, Webshop réteg, WooCommerce, AI” sora és a „Vendolum Store Connector Pairing Design” szál (2026-12-06/07) eredménye.
+- A tervezett tartalom: WooCommerce webshop-csatorna (párosítás, termék-összerendelés, készlet és ár kiküldése kívánt állapot alapján, rendelések átvétele újraolvasással és jóváhagyással, szinkron-monitor) és AI-csatorna (eszköz-réteg, MCP-belépő, beépített asszisztens, jóváhagyásos műveletek, költségkeret). Részletek: [`design.md`](design.md) 4–10. pont.
+- A megvalósítás szeletei: C0, C1a–C1c, C2…C15 (webshop) és C20…C28 (AI), [`slices.md`](slices.md). **Egyik sem indult el.**
+- Ami a tárban már létezik és a terv épít rá (ellenőrzött, [`design.md`](design.md) 3. pont): a `channels-woocommerce` modulnév és a `channels-woocommerce.sync` csomag-funkció a Core `PlanSeeder`-ben, az `ai` kiegészítő és az `ai_monthly_budget_cents` korlát, a `channels` és az `ai` sor (`QueueName`, `TenantFairness`).
+
+## Elfogadási feltételek
+
+Minta tizennégy feltétellel: [`design.md`](design.md) 12.4 pont. A szeletenkénti feltételek: [`slices.md`](slices.md). A teljes tábla szeletenként ide kerül (Adott / Amikor / Akkor, [`definition-of-done.md`](../../definition-of-done.md) 4. pont).
+
+## Nyilvános szerződések (tervezett)
+
+`Channels\Contracts`: `ConnectorRegistry`, `ChannelConnector`, `ConnectorCapabilities`, `ConnectionAccess`, `PushResult`, `ConnectorFailure`, a közös DTO-k (`OutboundStock`, `OutboundPrice`, `OutboundProduct`, `RemoteProduct`, `RemoteOrder`, `StoreProfile`, `InboundNotice`), `ConnectionDirectory`, `ChannelOrderDirectory`, `ChannelOrderReportSource`, `InvalidChannelOperation`: [`design.md`](design.md) 4.3 és 11. pont. Egyik sem létezik még.
+
+## Szerződés-igények (tervezett, Architekt)
+
+SZ1–SZ14 ([`design.md`](design.md) 4.5 pont): a `channels` modul a csomagokban; az Inventory `ChannelSale` és `ChannelReturn` mozgás-oka és több termék készletszintjét adó olvasó szerződése; a Customers író szerződése; az Invoicing piszkozat-szerződése; a Reports megjelenítése; a Catalog képkiadása; közös token-kód és kimenő célcím-védelem; az audit eredet-jelölése; az AI eszközeinek hiányzó szerződései; a Manufacturing `AssemblableQuantity`; az al-adatfeldolgozók listája. A modulok `AGENTS.md`-jébe a modulvázzal kerülnek át.
+
+## Kiadott események (tervezett)
+
+`ConnectionChanged`, `ProductLinkChanged`, `ChannelOrderReceived`, `ChannelOrderApproved`, `ChannelOrderRejected`, `ChannelOrderCancelled`, `SyncItemFailed`: [`design.md`](design.md) 4.4 pont.
+
+## Figyelt események (tervezett)
+
+`Inventory\Events\StockChanged`; `Catalog\Events\ProductPriceChanged`, `ProductUpdated`, `ProductArchived`, `ProductRestored`, `ProductDeleted`. A figyelők csak megjelölik a kimenő tételt, hívást nem indítanak ([`design.md`](design.md) 4.4, 7.2, 7.3 pont). A saját eseményeit a `RecordChannelsAudit` naplózza (9.4 pont).
+
+## Beállításkulcsok (tervezett)
+
+Kapcsolatonként a `channels_connections.settings` mezőben: forrás-telephelyek és teljesítő telephely, biztonsági tartalék (darab vagy százalék), összevonási késleltetés, kapcsolatonkénti sebességkorlát, mezőnkénti igazságforrás, importálandó bolti állapotok, lekérdezési időköz ([`design.md`](design.md) 5., 7. pont; az alapértékek: [`owner-decisions.md`](owner-decisions.md) TD9–TD11). Bérlőszintű beállítás nincs tervezve.
+
+## Feature flagek (tervezett, mind alapból kikapcsolva)
+
+| Flag | Cél | Szelet |
+|---|---|---|
+| `channels.connections` | kapcsolat, párosítás, összerendelés, monitor | C3–C5 |
+| `channels.stock-sync` | készlet kiküldése | C6 |
+| `channels.price-sync` | ár kiküldése | C7 |
+| `channels.orders` | webhook, lekérdezés, rendelés-tár, jóváhagyás | C8–C10 |
+| `channels.product-publish` | termék közzététele a boltban | C12 |
+| `channels.order-documents` | vevő-összekötés és számlapiszkozat | C13 |
+| `channels.plugin-pairing` | saját csatlakozó-bővítmény párosítása | C15 |
+| `ai.tools` | eszköz-réteg | C21 |
+| `ai.mcp-server` | MCP-belépő és tokenek | C23 |
+| `ai.actions` | műveletjavaslat és jóváhagyás | C24 |
+| `ai.assistant` | beépített asszisztens | C25–C28 |
+
+## Táblák (tervezett)
+
+Előtag: `channels_`. `channels_connections`, `_connection_locations`, `_pairings`, `_product_links`, `_outbound_items`, `_sync_runs`, `_sync_cursors`, `_inbound_events`, `_orders`, `_order_lines`; oszlopok, kulcsok és indexek: [`design.md`](design.md) 5. pont. A `channels-woocommerce` modulnak nincs táblája. Az `ai` modul táblái (`ai_access_tokens`, `ai_tool_calls`, `ai_action_proposals`, `ai_conversations`, `ai_messages`, `ai_usage_entries`, `ai_budget_reservations`): [`design.md`](design.md) 10.8 pont.
+
+Titkosított (`APP_KEY`-függő) mezők, amelyeket a megvalósításkor a [`app-key-rotation.md`](../../app-key-rotation.md) táblájába fel kell venni: `channels_connections.credentials`, `.webhook_secrets`; `channels_orders.buyer`, `.buyer_note`; `ai_action_proposals.arguments`; `ai_messages` tartalma (ha tároljuk).
+
+## Jogosultságok (javaslat)
+
+`channels.connections.view` / `.manage`, `channels.settings.manage`, `channels.links.manage`, `channels.sync.view` / `.manage`, `channels.orders.view` / `.approve`; `ai.assistant.use`, `ai.tokens.manage`, `ai.actions.approve`, `ai.usage.view`, `ai.settings.manage`. A szerepkör-mátrix: [`design.md`](design.md) 9.1 és 10.9 pont. A [`permissions.md`](../../permissions.md) `## channels` és `## ai` szakasza a modulvázzal készül, mert az a fájl a jogosultsági teszt forrása.
+
+## Döntések
+
+- A terv 12. pontjának döntései érvényesek (motoronként külön modul, közös Webshop réteg; mezőnkénti igazságforrás; készlet eseményből, abszolút értékkel és biztonsági tartalékkal; rendelések jóváhagyással, idempotensen; webshop az Üzlet csomagtól). A terv 25. pontja szerint az AI modul a 2.1-be tartozik.
+- **Nyitott tulajdonosi döntések: TD1–TD28**, javaslattal és indoklással: [`owner-decisions.md`](owner-decisions.md). Ügynök nem dönti el őket; a pénzügyi, jogi és adatvédelmi kérdésekben a terv csak a műszaki oldalt írja le.
+
+## Nyitott feladatok
+
+- A [`design.md`](design.md) 17. pontjának ellenőrizendő tételei (WooCommerce: a C2 mérése; a tár: a megvalósító szeletek; AI: a C23 és a C28 első lépése).
+- A flagek törlésének tervezett kiadása akkor kerül ide, amikor egy funkció minden bérlőn él (`ft-feature-flags`).
