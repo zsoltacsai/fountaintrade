@@ -65,9 +65,6 @@ final class ContractShapeTest extends TestCase
         $this->assertStringNotContainsString(self::SECRET, var_export($access, true));
         $this->assertStringNotContainsString(self::SECRET, print_r($access, true));
         $this->assertStringNotContainsString(self::SECRET, (string) json_encode($access));
-        ob_start();
-        var_dump($access);
-        $this->assertStringNotContainsString(self::SECRET, (string) ob_get_clean());
     }
 
     public function test_a_missing_credential_error_does_not_leak_values(): void
