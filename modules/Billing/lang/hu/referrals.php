@@ -10,7 +10,8 @@ return [
     'your_code' => 'Az ajánlókódod',
     'attributed' => 'Első fizetésre vár',
     'qualified' => 'Teljesült',
-    'reward_note' => 'A jutalmat nem írjuk jóvá automatikusan. A teljesült ajánlásokat rögzítjük, a jutalmat veled külön egyeztetjük.',
+    'reward_note' => 'Az ajánlott munkaterület első élő fizetése után mindkét fél egy havi csomagdíjat kap számlakreditként, ajánlónként legfeljebb 12 havi kreditig. A kreditet kézzel írjuk jóvá, nem automatikusan; a hiányzó adószámú ajánlás 90 napig marad felülvizsgálatra.',
+    'code_unavailable' => 'Ajánlókódot akkor kapsz, ha a munkaterületnek fizetős előfizetése van.',
     'enter' => [
         'title' => 'Ajánlás útján érkeztél?',
         'description' => 'Add meg a kapott kódot az első fizetés előtt. Utólag nem módosítható.',

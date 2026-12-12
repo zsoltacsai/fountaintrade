@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $reject_reason
  * @property int|null $attributed_by
  * @property Carbon|null $qualified_at
+ * @property Carbon|null $created_at
  * @property string $referrer_reward
  * @property string $referee_reward
  */
@@ -34,6 +35,10 @@ final class Referral extends Model
     public const string REWARD_NONE = 'none';
 
     public const string REWARD_PENDING = 'pending';
+
+    public const string REWARD_CREDITED = 'credited';
+
+    public const string REWARD_CAPPED = 'capped';
 
     protected $table = 'billing_referrals';
 

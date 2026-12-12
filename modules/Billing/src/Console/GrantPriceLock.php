@@ -12,7 +12,7 @@ final class GrantPriceLock extends Command
 {
     public const string NAME = 'ft:billing:price-lock:grant';
 
-    protected $signature = self::NAME.' {tenant : The workspace id} {--currency= : The currency of the locked prices (HUF, EUR)} {--months=12 : How long the lock lasts} {--reason= : Why the lock is granted}';
+    protected $signature = self::NAME.' {tenant : The workspace id} {--currency= : The currency of the locked prices (HUF, EUR)} {--months=12 : How long the lock lasts} {--reason= : Why the lock is granted} {--plan= : The paid plan the lock covers (default: the current plan of the workspace)}';
 
     protected $description = 'Lock a workspace to the active price version for a number of months.';
 
@@ -32,7 +32,7 @@ final class GrantPriceLock extends Command
             $this->components->warn('The billing.price-guarantee flag is off; the lock is stored but has no effect until it is turned on.');
         }
 
-        $lock = $locks->grant((int) $this->argument('tenant'), $currency, PriceLock::ADMIN, null, $reason, $months);
+        $lock = $locks->grant((int) $this->argument('tenant'), $currency, PriceLock::ADMIN, null, $reason, $months, null, $this->planOption());
 
         if (! $lock instanceof PriceLock) {
             $this->components->error('The workspace has no subscription or there is no active price version.');
@@ -43,5 +43,12 @@ final class GrantPriceLock extends Command
         $this->components->info(sprintf('Locked to price version %d until %s.', $lock->price_version, $lock->locked_until->toDateString()));
 
         return self::SUCCESS;
+    }
+
+    private function planOption(): ?string
+    {
+        $plan = trim((string) $this->option('plan'));
+
+        return $plan === '' ? null : $plan;
     }
 }

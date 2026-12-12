@@ -129,6 +129,7 @@ final class PriceGuaranteeTest extends TestCase
     {
         $this->enableFeature('billing.referrals');
         [$referrerId] = $this->tenantWithMember(SystemRole::Owner, 'Referrer Store');
+        $this->createSubscription($referrerId, SubscriptionStatus::Active, BillingMode::Paid, 'start');
         $this->profile($referrerId, '11111111-2-42');
         $program = $this->app->make(ReferralProgram::class);
         $this->assertSame('attributed', $program->attribute($refereeId, (string) $program->linkFor($referrerId)?->code, null));
@@ -250,6 +251,28 @@ final class PriceGuaranteeTest extends TestCase
         $this->assertNull($this->locks()->activeFor($tenantId));
     }
 
+    public function test_the_window_command_sets_the_end_to_the_pilot_start_plus_six_months(): void
+    {
+        $this->assertSame(2, Artisan::call('ft:billing:price-lock:window', ['pilot_start' => 'tomorrow']));
+        $this->assertSame(2, Artisan::call('ft:billing:price-lock:window', ['pilot_start' => '2027-01-15', '--months' => 0]));
+        $this->assertNull(PlatformSetting::query()->where('key', PriceLockManager::WINDOW_SETTING)->first());
+
+        $this->assertSame(0, Artisan::call('ft:billing:price-lock:window', ['pilot_start' => '2027-01-15']));
+
+        $until = CarbonImmutable::parse((string) PlatformSetting::query()->where('key', PriceLockManager::WINDOW_SETTING)->firstOrFail()->value);
+        $this->assertSame('2027-07-15', $until->toDateString());
+        $this->assertSame('23:59:59', $until->format('H:i:s'));
+    }
+
+    public function test_the_grant_command_binds_the_lock_to_the_given_plan(): void
+    {
+        [$tenantId] = $this->paidTenant();
+
+        $this->assertSame(0, Artisan::call('ft:billing:price-lock:grant', ['tenant' => $tenantId, '--currency' => 'HUF', '--reason' => 'Test', '--plan' => 'start']));
+
+        $this->assertSame('start', PriceLock::withoutTenantScope()->sole()->plan_slug);
+    }
+
     public function test_no_early_customer_lock_is_granted_without_the_owner_window_setting(): void
     {
         [$tenantId, $subscription, $owner] = $this->paidTenant();
@@ -291,7 +314,7 @@ final class PriceGuaranteeTest extends TestCase
         $this->confirm($state, 'evt_first');
 
         $lock = PriceLock::withoutTenantScope()->sole();
-        $this->assertSame([$tenantId, PriceLock::EARLY_CUSTOMER, 1], [$lock->tenant_id, $lock->source, $lock->price_version]);
+        $this->assertSame([$tenantId, PriceLock::EARLY_CUSTOMER, 1, 'start'], [$lock->tenant_id, $lock->source, $lock->price_version, $lock->plan_slug]);
         $this->assertSame(Referral::QUALIFIED, Referral::query()->sole()->status);
     }
 
@@ -354,7 +377,7 @@ final class PriceGuaranteeTest extends TestCase
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'billing.referral.qualified')->count());
     }
 
-    public function test_an_upgrade_is_quoted_from_the_locked_version(): void
+    public function test_an_upgrade_to_another_plan_is_priced_from_the_current_list_not_the_lock(): void
     {
         $this->fake()->useMode(ProviderMode::Test);
         [$tenantId, $owner] = $this->tenantWithMember(SystemRole::Owner, 'Upgrade Store');
@@ -369,7 +392,7 @@ final class PriceGuaranteeTest extends TestCase
             'provider_status' => 'active',
             'current_period_end' => CarbonImmutable::now()->addDays(20),
         ]));
-        $lockedTotal = $this->monthlyTotal($tenantId, 'business');
+        $versionOneTotal = $this->monthlyTotal($tenantId, 'business');
         $this->locks()->grant($tenantId, 'HUF', PriceLock::ADMIN, null, 'Test');
         $this->raisePricesToVersionTwo();
 
@@ -377,7 +400,42 @@ final class PriceGuaranteeTest extends TestCase
 
         $calls = $this->fake()->changeCalls();
         $this->assertCount(1, $calls);
-        $this->assertSame($lockedTotal, $calls[0]->amountMinor);
+        $this->assertSame($versionOneTotal * 2, $calls[0]->amountMinor);
+    }
+
+    public function test_the_lock_covers_only_the_paid_plan_price_and_never_the_addons_or_another_plan(): void
+    {
+        [$tenantId] = $this->paidTenant();
+        $listStartWithAddon = $this->app->make(TenantPriceQuoter::class)->quote($tenantId, 'start', ['ai'], 'HUF', BillingCycle::Monthly)->total->minorAmount();
+        $listStart = $this->monthlyStartTotal($tenantId);
+        $listAddon = $listStartWithAddon - $listStart;
+        $listBusiness = $this->monthlyTotal($tenantId, 'business');
+        $this->locks()->grant($tenantId, 'HUF', PriceLock::ADMIN, null, 'Test');
+        $this->raisePricesToVersionTwo();
+
+        $quoter = $this->app->make(TenantPriceQuoter::class);
+        $withAddon = $quoter->quote($tenantId, 'start', ['ai'], 'HUF', BillingCycle::Monthly);
+
+        $this->assertSame($listStart + $listAddon * 2, $withAddon->total->minorAmount());
+        $this->assertSame($listStart, $withAddon->lines[0]->amount->minorAmount());
+        $this->assertSame($listBusiness * 2, $this->monthlyTotal($tenantId, 'business'));
+    }
+
+    public function test_the_lock_is_tied_to_the_plan_it_was_granted_for_and_ends_with_a_plan_change(): void
+    {
+        [$tenantId, $subscription] = $this->paidTenant();
+        $quoter = $this->app->make(TenantPriceQuoter::class);
+        $listStart = $this->monthlyStartTotal($tenantId);
+        $listYearly = $quoter->quote($tenantId, 'start', [], 'HUF', BillingCycle::Yearly)->total->minorAmount();
+        $this->locks()->grant($tenantId, 'HUF', PriceLock::EARLY_CUSTOMER, null, null, 12, null, 'start');
+        $this->raisePricesToVersionTwo();
+
+        $this->assertSame($listStart, $this->monthlyStartTotal($tenantId));
+        $this->assertSame($listYearly, $quoter->quote($tenantId, 'start', [], 'HUF', BillingCycle::Yearly)->total->minorAmount());
+
+        Subscription::withoutTenantScope()->whereKey($subscription->id)->update(['plan_slug' => 'business']);
+
+        $this->assertSame($listStart * 2, $this->monthlyStartTotal($tenantId));
     }
 
     public function test_the_plan_cards_show_the_locked_prices_to_a_locked_workspace_only(): void
