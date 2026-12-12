@@ -13,6 +13,7 @@
 | [`backup-gap-analysis.md`](backup-gap-analysis.md) | mentés és visszaállítás: hézagelemzés és PR-sorrend |
 | [`backup-owner-decisions.md`](backup-owner-decisions.md) | a Tulajdonos döntései (külső tárhely, `APP_KEY` őrzése, offline kulcs, objektumzár, megőrzés, bérlői visszaállítás) lehetőségekkel és javaslattal |
 | [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) | hézagelemzés: mi hiányzik ahhoz, hogy az első pilot bérlő élesben használja a rendszert (üzemeltetés, bevezetés, éles-indulási őrök, visszajelzési csatorna), és a javasolt PR-ek |
+| [`../pilot/README.md`](../pilot/README.md) | a pilot bérlő bevezetése: bevezetési menet, Import átállási útmutató, „mit tegyek, ha” lap |
 | [`owner-decisions.md`](owner-decisions.md) | a Tulajdonos döntései a pilothoz (S3, kulcsőrzés, SMTP, szívverés, jogi átnézés, könyvelő, támogatás, pilot bérlő stb.) lehetőségekkel és ajánlással |
 | [`email.md`](email.md) | a levélküldés Resend API-val: működés, telepítés (kulcs, feladó-domain, SPF/DKIM/DMARC a Cloudflare-ben), próbalevél, runbook hiba esetére |
 | [`tls.md`](tls.md) | DNS, TLS-lezárás az edge-en, tanúsítvány kiadása és megújítása (`ft-tls`), HSTS, visszaállás |
