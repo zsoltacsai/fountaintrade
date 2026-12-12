@@ -14,6 +14,9 @@
 | [`backup-owner-decisions.md`](backup-owner-decisions.md) | a Tulajdonos döntései (külső tárhely, `APP_KEY` őrzése, offline kulcs, objektumzár, megőrzés, bérlői visszaállítás) lehetőségekkel és javaslattal |
 | [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) | hézagelemzés: mi hiányzik ahhoz, hogy az első pilot bérlő élesben használja a rendszert (üzemeltetés, bevezetés, éles-indulási őrök, visszajelzési csatorna), és a javasolt PR-ek |
 | [`owner-decisions.md`](owner-decisions.md) | a Tulajdonos döntései a pilothoz (S3, kulcsőrzés, SMTP, szívverés, jogi átnézés, könyvelő, támogatás, pilot bérlő stb.) lehetőségekkel és ajánlással |
+| [`go-live-runbook.md`](go-live-runbook.md) | a kiadás napjának futtatókönyve: kapuk (G0–G7), visszalépési döntési rend, kitölthető jegyzőkönyv |
+| [`secrets-inventory.md`](secrets-inventory.md) | titok-leltár: melyik titok hol van, mi történik az elvesztésekor, helyreállítás, kompromittálás esetén teendők (értékek nélkül) |
+| [`heartbeat.md`](heartbeat.md) | a külső szívverés (dead man's switch) szolgáltató-semleges beállítása és elfogadása |
 | [`email.md`](email.md) | a levélküldés Resend API-val: működés, telepítés (kulcs, feladó-domain, SPF/DKIM/DMARC a Cloudflare-ben), próbalevél, runbook hiba esetére |
 | [`tls.md`](tls.md) | DNS, TLS-lezárás az edge-en, tanúsítvány kiadása és megújítása (`ft-tls`), HSTS, visszaállás |
 | [`routine.md`](routine.md) | napi, heti és havi teendők, frissítés és visszalépés, riasztás esetén teendők, kapacitás |
