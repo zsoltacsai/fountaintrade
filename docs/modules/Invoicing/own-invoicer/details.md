@@ -85,7 +85,7 @@ A szeletenkénti feltételek a [`slices.md`](slices.md)-ben vannak. A funkció e
 5. Az MNB-árfolyam csak az adóhatóságnak tett előzetes bejelentés után alkalmazható; a rendszer nem állíthatja be magától.
 6. A NAV technikai felhasználó ma bérlőnként egy készletben tárolódik; a teszt- és az éles regisztráció külön érvényes, ezért környezetenkénti tárolás kell (SZ5).
 7. PDF-könyvtár, árfolyamforrás, levél-kézbesítési állapot és webhook-fogadó nincs a tárban.
-8. A tárban lévő árjegyzék (Üzlet 7 990 Ft, Prémium 14 990 Ft) eltér a megbízásban szereplő elfogadott áraktól (12 990 Ft, 24 990 Ft).
+8. A tárban lévő árjegyzék (`PlanSeeder`: Üzlet 7 990 Ft, Prémium 14 990 Ft) még nem követi a [D29](../../../operations/owner-decisions.md) elfogadott árait (12 990 Ft, 24 990 Ft); a D29 a számlázó funkció csomagbesorolását nyitva hagyta (TD24).
 9. Az Áfa tv. 10. számú mellékletének szövegét nem sikerült beolvasni (a jogszabálytár oldala a mellékletek előtt levágódott); a NAV-szeletek első lépése az elolvasása (design 13., M0).
 
 ## Nyitott feladatok
