@@ -30,6 +30,9 @@ use App\Preflight\Sections\IntegrationSection;
 use App\Preflight\Sections\LegalSection;
 use App\Preflight\Sections\MailSection;
 use App\Preflight\Sections\ReferenceDataSection;
+use App\Preflight\Sections\StorageSection;
+use App\Preflight\Storage\AppFilesProbe;
+use App\Preflight\Storage\ObjectStoreProbe;
 use App\Security\ProductionConfigurationGuard;
 use App\Updates\UpdateManager;
 use App\Updates\UpdateRequestWriter;
@@ -121,9 +124,12 @@ class AppServiceProvider extends ServiceProvider
             $app->make(QueueCheck::class),
         ]));
 
+        $this->app->bind(AppFilesProbe::class, ObjectStoreProbe::class);
+
         $this->app->bind(PreflightRunner::class, fn (Application $app): PreflightRunner => new PreflightRunner([
             $app->make(ApplicationSection::class),
             $app->make(InfrastructureSection::class),
+            $app->make(StorageSection::class),
             $app->make(MailSection::class),
             $app->make(LegalSection::class),
             $app->make(BillingSection::class),

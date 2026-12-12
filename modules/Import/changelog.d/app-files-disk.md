@@ -1,0 +1,1 @@
+- A forrásfájlok lemeze az `APP_FILES_DISK` környezeti változóból jön (`import.disk`, alapérték a `FILESYSTEM_DISK` értéke (éles telepítésben a compose `s3`-ra állítja)); a lemez átbillentése env-csere, a tárolt útvonalak változatlanok.

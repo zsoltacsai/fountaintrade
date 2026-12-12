@@ -1,0 +1,2 @@
+### 2026-12-12, Claude, Invoicing: a fájlok lemeze az APP_FILES_DISK-ből (`feat/pilot-app-storage`)
+- Készült: a lemez (számla-PDF-ek) az `APP_FILES_DISK` környezeti változóból jön, alapérték a `FILESYSTEM_DISK` értéke (éles telepítésben a compose `s3`-ra állítja); a tárolt útvonalak és a viselkedés változatlan; egy új teszt az átállított lemezre. A részletek és a kipróbált/nem kipróbált lista: `docs/handoff/entries/2026-12-12-app-files-storage.md`.

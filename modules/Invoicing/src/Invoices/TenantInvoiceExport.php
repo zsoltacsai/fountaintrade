@@ -161,7 +161,7 @@ final readonly class TenantInvoiceExport
         }
 
         try {
-            $source = Storage::disk('s3')->readStream($path);
+            $source = Storage::disk($this->location->disk())->readStream($path);
         } catch (Throwable $error) {
             report($error);
 
