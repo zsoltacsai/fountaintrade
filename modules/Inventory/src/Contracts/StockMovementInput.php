@@ -19,5 +19,7 @@ final readonly class StockMovementInput
         public ?int $importRunId = null,
         public bool $allowNegative = false,
         public array $lots = [],
+        public ?string $sourceType = null,
+        public ?int $sourceId = null,
     ) {}
 }

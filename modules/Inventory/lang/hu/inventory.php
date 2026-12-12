@@ -229,6 +229,9 @@ return [
         'adjustment' => 'Korrekció',
         'transfer_out' => 'Átvezetés (ki)',
         'transfer_in' => 'Átvezetés (be)',
+        'production_consumption' => 'Gyártási anyagfelhasználás',
+        'production_output' => 'Gyártási bevételezés',
+        'production_reversal' => 'Gyártás visszavonása',
     ],
     'help' => [
         'nav' => 'Súgó',

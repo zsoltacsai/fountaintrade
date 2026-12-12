@@ -85,6 +85,31 @@ final class PlanAndAddonTest extends TestCase
         $this->assertTrue($ai->priceFor('EUR')->equals(Money::ofMinor(300, 'EUR')));
     }
 
+    public function test_the_manufacturing_migration_adds_the_module_to_existing_paid_plans_once(): void
+    {
+        Plan::query()->whereIn('slug', ['business', 'premium', 'friend'])->get()->each(static function (Plan $plan): void {
+            $plan->default_modules = array_values(array_diff($plan->default_modules, ['manufacturing']));
+            $plan->save();
+        });
+
+        $migration = require database_path('../modules/Core/database/migrations/2026_12_19_100000_add_manufacturing_to_core_plan_modules.php');
+        $migration->up();
+        $migration->up();
+
+        foreach (['business', 'premium', 'friend'] as $slug) {
+            $modules = Plan::query()->where('slug', $slug)->firstOrFail()->default_modules;
+
+            $this->assertSame(1, count(array_keys($modules, 'manufacturing', true)), $slug);
+            $this->assertContains('purchasing', $modules);
+        }
+
+        $this->assertNotContains('manufacturing', Plan::query()->where('slug', 'start')->firstOrFail()->default_modules);
+
+        $migration->down();
+
+        $this->assertContains('manufacturing', Plan::query()->where('slug', 'business')->firstOrFail()->default_modules);
+    }
+
     public function test_plans_differ_in_modules_features_and_limits(): void
     {
         $entitlements = $this->app->make(Entitlements::class);
@@ -105,6 +130,7 @@ final class PlanAndAddonTest extends TestCase
             $this->assertTrue($entitlements->hasModule('catalog'));
             $this->assertTrue($entitlements->hasModule('invoicing'));
             $this->assertFalse($entitlements->hasModule('loyalty'));
+            $this->assertFalse($entitlements->hasModule('manufacturing'));
             $this->assertFalse($entitlements->hasModule('channels-woocommerce'));
             $this->assertFalse($entitlements->hasModule('api'));
             $this->assertFalse($entitlements->canUseFeature('pos.cash-management'));
@@ -121,6 +147,7 @@ final class PlanAndAddonTest extends TestCase
         $context->runAs($businessTenant->id, function () use ($entitlements): void {
             $this->assertTrue($entitlements->hasModule('loyalty'));
             $this->assertTrue($entitlements->hasModule('purchasing'));
+            $this->assertTrue($entitlements->hasModule('manufacturing'));
             $this->assertTrue($entitlements->hasModule('channels-woocommerce'));
             $this->assertTrue($entitlements->canUseFeature('pos.cash-management'));
             $this->assertTrue($entitlements->canUseFeature('reports.advanced'));
@@ -135,6 +162,7 @@ final class PlanAndAddonTest extends TestCase
 
         $context->runAs($premiumTenant->id, function () use ($entitlements): void {
             $this->assertTrue($entitlements->hasModule('api'));
+            $this->assertTrue($entitlements->hasModule('manufacturing'));
             $this->assertTrue($entitlements->canUseFeature('core.custom-roles'));
             $this->assertTrue($entitlements->canUseFeature('support.priority'));
             $this->assertFalse($entitlements->hasModule('marketplace'));

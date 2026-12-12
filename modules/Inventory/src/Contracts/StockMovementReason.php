@@ -11,6 +11,9 @@ enum StockMovementReason: string
     case Adjustment = 'adjustment';
     case TransferOut = 'transfer_out';
     case TransferIn = 'transfer_in';
+    case ProductionConsumption = 'production_consumption';
+    case ProductionOutput = 'production_output';
+    case ProductionReversal = 'production_reversal';
 
     public function label(): string
     {
@@ -20,6 +23,9 @@ enum StockMovementReason: string
             self::Adjustment => __('inventory::inventory.reasons.adjustment'),
             self::TransferOut => __('inventory::inventory.reasons.transfer_out'),
             self::TransferIn => __('inventory::inventory.reasons.transfer_in'),
+            self::ProductionConsumption => __('inventory::inventory.reasons.production_consumption'),
+            self::ProductionOutput => __('inventory::inventory.reasons.production_output'),
+            self::ProductionReversal => __('inventory::inventory.reasons.production_reversal'),
         };
     }
 

@@ -22,10 +22,12 @@ use Illuminate\Support\Carbon;
  * @property StockMovementReason $reason
  * @property string|null $note
  * @property int|null $actor_id
+ * @property string|null $source_type
+ * @property int|null $source_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['location_id', 'product_id', 'quantity', 'reason', 'note', 'actor_id'])]
+#[Fillable(['location_id', 'product_id', 'quantity', 'reason', 'note', 'actor_id', 'source_type', 'source_id'])]
 final class StockMovement extends Model
 {
     use BelongsToTenant;
@@ -69,6 +71,8 @@ final class StockMovement extends Model
             lots: $lots ?? ($this->relationLoaded('allocations')
                 ? array_values($this->allocations->map(static fn (StockMovementLot $allocation): StockLotQuantity => $allocation->toQuantity())->all())
                 : []),
+            sourceType: $this->source_type,
+            sourceId: $this->source_id,
         );
     }
 }

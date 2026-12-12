@@ -6,7 +6,7 @@ A modul **még nem létezik a tárban** (`modules/Manufacturing/` nincs); ez a f
 
 - **Csak terv készült (2026-12-10), kód, migráció, útvonal és fordítás nincs.** A forrás a terv ([`fountaintrade-plan.md`](../../fountaintrade-plan.md)) 24. pontja és a 16. pont „8a. Manufacturing” sora.
 - A modul tervezett tartalma: anyagjegyzék (receptúra) verziókkal, gyártási rendelés állapotgéppel, készrejelentés (anyagfogyás és késztermék-bevételezés az Inventory `StockLedger` szerződésén át), önköltség, hiánylista és beszerzési javaslat, riportok; két munkamód (egyszerű összeszerelés, valódi gyártás). Részletek: [`design.md`](design.md) 4–10. pont.
-- A megvalósítás szeletei: M0…M12 ([`design.md`](design.md) 20. pont). Egyik sem indult el.
+- A megvalósítás szeletei: M0…M12 ([`design.md`](design.md) 20. pont). **Az M0 elkészült** (Inventory: `ProductionConsumption`, `ProductionOutput`, `ProductionReversal` ok és opcionális forráshivatkozás a mozgáson; Core: a `manufacturing` modul az `business`, `premium` és `friend` csomag alapértelmezett moduljai közt, adatmigrációval a már telepített csomagsorokra); a többi nem indult el. A modul mappája (`modules/Manufacturing/`) és a jogosultság-deklaráció az M1-ben jön.
 
 ## Elfogadási feltételek
 
@@ -60,6 +60,6 @@ Előtag: `manufacturing_`. `manufacturing_boms`, `_bom_lines`, `_bom_line_substi
 ## Nyitott feladatok
 
 - A T1–T17 döntések a Tulajdonosnál; a megvalósítás előtt legalább: T1 (csomag), T3 (negatív készlet), T4 (eladáskori fogyasztás pontosítása), T10 (ütemezés), T17 (pilot bérlők és mód).
-- M0 (Architekt): az Inventory új mozgás-okai és a Core csomag- és jogosultság-alapvonala.
+- M0 kész (A1, A2, A7 csomag-része). Maradt: a jogosultságok deklarálása és Core-címkéi, a `permissions.md` szakasz és a beállítás-séma az M1-ben (a `module.json` a forrásuk); a T1 (csomag) javaslata szerint mentünk, a Tulajdonos döntése után igazítható.
 - Az „Ellenőrizendő” lista ([`design.md`](design.md) 19. pont) a megfelelő szelet elején.
 - A készletértékelés (Inventory, Purchasing, Architekt) hiánya miatt az önköltség az első lépcsőben becsült; a könyvelői kérdések a D6 körben.

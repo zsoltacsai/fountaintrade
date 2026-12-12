@@ -68,6 +68,8 @@ final readonly class EloquentStockLedger implements StockLedger
     {
         $delta = Quantity::toMillis($movement->quantity);
         $this->assertReasonMatchesQuantity($movement->reason, $delta, $movement->quantity);
+        $this->assertProductionKeepsStockNonNegative($movement);
+        $sourceType = $this->normalizedSourceType($movement->sourceType, $movement->sourceId);
 
         $product = $this->products->find($movement->productId);
 
@@ -78,7 +80,7 @@ final readonly class EloquentStockLedger implements StockLedger
         $tenantId = $this->tenantId();
         $connection = DB::connection();
 
-        return $connection->transaction(function () use ($movement, $delta, $tenantId): StockMovementData {
+        return $connection->transaction(function () use ($movement, $delta, $tenantId, $sourceType): StockMovementData {
             $location = Location::query()
                 ->whereKey($movement->locationId)
                 ->lockForUpdate()
@@ -140,6 +142,8 @@ final readonly class EloquentStockLedger implements StockLedger
                 'reason' => $movement->reason,
                 'note' => $movement->note,
                 'actor_id' => $movement->actorId,
+                'source_type' => $sourceType,
+                'source_id' => $movement->sourceId,
             ]);
 
             $allocations = $this->lots->apply($entry, $before, $delta, $movement->reason, $movement->lots, $movement->allowNegative);
@@ -171,17 +175,43 @@ final readonly class EloquentStockLedger implements StockLedger
         }, self::TRANSACTION_ATTEMPTS);
     }
 
+    private function normalizedSourceType(?string $sourceType, ?int $sourceId): ?string
+    {
+        $type = $sourceType === null ? null : trim($sourceType);
+
+        if ($type === null && $sourceId === null) {
+            return null;
+        }
+
+        if ($type === null || $sourceId === null || $sourceId < 1 || mb_strlen($type) > 64 || preg_match('/^[a-z0-9_.]+$/', $type) !== 1) {
+            throw InvalidStockMovement::badSourceReference();
+        }
+
+        return $type;
+    }
+
+    private function assertProductionKeepsStockNonNegative(StockMovementInput $movement): void
+    {
+        if ($movement->allowNegative && in_array($movement->reason, [
+            StockMovementReason::ProductionConsumption,
+            StockMovementReason::ProductionOutput,
+            StockMovementReason::ProductionReversal,
+        ], true)) {
+            throw InvalidStockMovement::negativeStockNotAllowed($movement->reason);
+        }
+    }
+
     private function assertReasonMatchesQuantity(StockMovementReason $reason, int $delta, string $quantity): void
     {
         if ($delta === 0) {
             throw InvalidStockMovement::zeroQuantity();
         }
 
-        if (in_array($reason, [StockMovementReason::Receipt, StockMovementReason::TransferIn], true) && $delta < 0) {
+        if (in_array($reason, [StockMovementReason::Receipt, StockMovementReason::TransferIn, StockMovementReason::ProductionOutput], true) && $delta < 0) {
             throw InvalidStockMovement::wrongDirection($reason, $quantity);
         }
 
-        if (in_array($reason, [StockMovementReason::Issue, StockMovementReason::TransferOut], true) && $delta > 0) {
+        if (in_array($reason, [StockMovementReason::Issue, StockMovementReason::TransferOut, StockMovementReason::ProductionConsumption], true) && $delta > 0) {
             throw InvalidStockMovement::wrongDirection($reason, $quantity);
         }
     }
