@@ -1,12 +1,12 @@
 # Channels modulcsalád – részletek
 
-A modulok (`channels`, `channels-woocommerce`, `ai`) még nem léteznek; ez a fájl a többi modul `details.md` szerkezetét követi, és a megvalósítás szeleteivel töltődik fel. A teljes terv: [`design.md`](design.md); a szeletek: [`slices.md`](slices.md); a tulajdonosi döntések: [`owner-decisions.md`](owner-decisions.md). A napló: [`handoff/`](handoff/) (PR-onként külön fájl, szabály: [`docs/handoff/README.md`](../../handoff/README.md)). A modulok `AGENTS.md`-je a modulvázzal (C1, C4, C21) készül; az `ai` modul váza után annak részletei a `docs/modules/Ai/details.md`-be kerülnek.
+A modulok (`channels`, `channels-woocommerce`, `ai`) még nem léteznek; ez a fájl a többi modul `details.md` szerkezetét követi, és a megvalósítás szeleteivel töltődik fel. A teljes terv: [`design.md`](design.md); a szeletek: [`slices.md`](slices.md); a tulajdonosi döntések: [`owner-decisions.md`](owner-decisions.md). A napló: [`handoff/`](handoff/) (PR-onként külön fájl, szabály: [`docs/handoff/README.md`](../../handoff/README.md)). A modulok `AGENTS.md`-je a modulvázzal (C1a, C4, C21) készül; az `ai` modul váza után annak részletei a `docs/modules/Ai/details.md`-be kerülnek.
 
 ## Jelenlegi állapot (terv, 2026-12-12)
 
 - **Csak terv; kód, migráció, modulmappa nincs.** A forrás a terv ([`fountaintrade-plan.md`](../../fountaintrade-plan.md)) 12. pontja, a 16. pont „9. Channels mag, Webshop réteg, WooCommerce, AI” sora és a „Vendolum Store Connector Pairing Design” szál (2026-12-06/07) eredménye.
 - A tervezett tartalom: WooCommerce webshop-csatorna (párosítás, termék-összerendelés, készlet és ár kiküldése kívánt állapot alapján, rendelések átvétele újraolvasással és jóváhagyással, szinkron-monitor) és AI-csatorna (eszköz-réteg, MCP-belépő, beépített asszisztens, jóváhagyásos műveletek, költségkeret). Részletek: [`design.md`](design.md) 4–10. pont.
-- A megvalósítás szeletei: C0…C15 (webshop) és C20…C28 (AI), [`slices.md`](slices.md). **Egyik sem indult el.**
+- A megvalósítás szeletei: C0, C1a–C1c, C2…C15 (webshop) és C20…C28 (AI), [`slices.md`](slices.md). **Egyik sem indult el.**
 - Ami a tárban már létezik és a terv épít rá (ellenőrzött, [`design.md`](design.md) 3. pont): a `channels-woocommerce` modulnév és a `channels-woocommerce.sync` csomag-funkció a Core `PlanSeeder`-ben, az `ai` kiegészítő és az `ai_monthly_budget_cents` korlát, a `channels` és az `ai` sor (`QueueName`, `TenantFairness`).
 
 ## Elfogadási feltételek
@@ -62,7 +62,7 @@ Titkosított (`APP_KEY`-függő) mezők, amelyeket a megvalósításkor a [`app-
 ## Döntések
 
 - A terv 12. pontjának döntései érvényesek (motoronként külön modul, közös Webshop réteg; mezőnkénti igazságforrás; készlet eseményből, abszolút értékkel és biztonsági tartalékkal; rendelések jóváhagyással, idempotensen; webshop az Üzlet csomagtól). A terv 25. pontja szerint az AI modul a 2.1-be tartozik.
-- **Nyitott tulajdonosi döntések: TD1–TD27**, javaslattal és indoklással: [`owner-decisions.md`](owner-decisions.md). Ügynök nem dönti el őket; a pénzügyi, jogi és adatvédelmi kérdésekben a terv csak a műszaki oldalt írja le.
+- **Nyitott tulajdonosi döntések: TD1–TD28**, javaslattal és indoklással: [`owner-decisions.md`](owner-decisions.md). Ügynök nem dönti el őket; a pénzügyi, jogi és adatvédelmi kérdésekben a terv csak a műszaki oldalt írja le.
 
 ## Nyitott feladatok
 

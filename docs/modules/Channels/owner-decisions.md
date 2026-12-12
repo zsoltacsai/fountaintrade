@@ -27,6 +27,8 @@ Ezeket ügynök nem dönti el. A „Javaslat” felülírható alapértelmezés,
 | TD17 | Írja-e vissza a rendszer a rendelés állapotát a boltba (pl. „teljesítve” a jóváhagyáskor), és miről menjen e-mail-értesítés? | nincs visszaírás / visszaírás beállítható; e-mail csak a kapcsolat megszakadásáról / új rendelésről is | **Visszaírás alapból nincs** (a bolti állapotváltás vásárlói e-mailt válthat ki, ez a bérlő üzleti döntése); később kapcsolatonkénti beállítás. **E-mail csak a kapcsolat megszakadásáról**, a többi értesítés a felületen. | C10, C11 |
 | TD27 | Mely pilot bérlőnek van WooCommerce-boltja, és mire van először szüksége (készlet, ár vagy rendelések)? Ez dönti el a C7 és a C8–C10 sorrendjét. | – | – (a Tulajdonos ismeri a pilot bérlőket; a Manufacturing T17 megfelelője) | C7 előtt |
 
+| TD28 | Van-e olvasható 1.x WooCommerce-kód (`stock-manager-app`: `WooCommerceClient`, `wc_push_queue`, `webshop_orders`, `processed_webhook_orders`), amelyet mintának érdemes használni, és mely részei tekintendők bevált szabálynak? A tervező munkamenet ezt a kódot nem olvasta. | van, az ügynökök olvashatják / van, de nem mérvadó / nincs használható | – (a Tulajdonos tudja; ha van, a C6, a C9 és a C10 specifikációként átnézi, és az eltéréseket a naplóban felsorolja; ha nincs, a szabályok forrása a terv és a C2 mérése) | C6 előtt |
+
 ## B) AI-csatorna
 
 | # | Kérdés | Lehetőségek | Javaslat és indoklás | Mikor kell |
