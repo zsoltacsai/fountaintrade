@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'title' => 'Bills of materials',
+    'description' => 'What each product is made of.',
+    'nav' => 'Bills of materials',
+    'saved' => 'Bill of materials saved.',
+    'statuses' => [
+        'draft' => 'Draft',
+        'active' => 'Active',
+        'archived' => 'Archived',
+    ],
+    'fulfilments' => [
+        'make_to_stock' => 'Made to stock',
+        'assemble_on_sale' => 'Assembled at sale',
+    ],
+    'list' => [
+        'search' => 'Search by product',
+        'all_statuses' => 'All states',
+        'new' => 'New bill of materials',
+        'empty' => 'No bills of materials yet.',
+        'version' => 'Version',
+        'lines' => 'Components',
+        'valid' => 'Valid',
+        'archived_warning' => 'Contains an archived component',
+        'where_used' => 'Where is this component used?',
+        'where_used_placeholder' => 'Component SKU',
+        'where_used_empty' => 'Not used in any draft or active bill of materials.',
+    ],
+    'edit' => [
+        'product' => 'Finished product SKU',
+        'output_quantity' => 'Batch size',
+        'output_hint' => 'The quantity of the finished product that the components below make.',
+        'name' => 'Name',
+        'note' => 'Note',
+        'fulfilment' => 'Fulfilment',
+        'valid_from' => 'Valid from',
+        'valid_to' => 'Valid until',
+        'components' => 'Components',
+        'component_sku' => 'Component SKU',
+        'quantity' => 'Quantity',
+        'loss' => 'Loss %',
+        'substitutes' => 'Substitutes (SKU : ratio, separated by commas)',
+        'add_line' => 'Add component',
+        'remove_line' => 'Remove',
+        'save' => 'Save draft',
+        'activate' => 'Activate',
+        'archive' => 'Archive',
+        'new_version' => 'New version',
+        'delete' => 'Delete draft',
+        'read_only' => 'An active or archived version cannot be changed. Create a new version to edit it.',
+        'back' => 'Back to the list',
+    ],
+];

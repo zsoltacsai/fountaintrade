@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Manufacturing\Contracts;
+
+use RuntimeException;
+
+final class InvalidProduction extends RuntimeException
+{
+    /**
+     * @param  array<string, int|string|null>  $context
+     */
+    private function __construct(public readonly string $reason, public readonly array $context = [])
+    {
+        parent::__construct($reason);
+    }
+
+    public static function unknownProduct(string $reference): self
+    {
+        return new self('unknown_product', ['product' => $reference]);
+    }
+
+    public static function inactiveProduct(string $reference): self
+    {
+        return new self('inactive_product', ['product' => $reference]);
+    }
+
+    public static function invalidQuantity(string $value): self
+    {
+        return new self('invalid_quantity', ['value' => $value]);
+    }
+
+    public static function amountTooLarge(): self
+    {
+        return new self('amount_too_large');
+    }
+
+    public static function invalidLine(): self
+    {
+        return new self('invalid_line');
+    }
+
+    public static function duplicateComponent(string $reference): self
+    {
+        return new self('duplicate_component', ['product' => $reference]);
+    }
+
+    public static function selfComponent(): self
+    {
+        return new self('self_component');
+    }
+
+    public static function emptyBom(): self
+    {
+        return new self('empty_bom');
+    }
+
+    public static function bomNotEditable(): self
+    {
+        return new self('bom_not_editable');
+    }
+
+    public static function bomCycle(): self
+    {
+        return new self('bom_cycle');
+    }
+
+    public static function bomTooDeep(): self
+    {
+        return new self('bom_too_deep');
+    }
+
+    public static function draftExists(): self
+    {
+        return new self('draft_exists');
+    }
+
+    public static function invalidValidity(): self
+    {
+        return new self('invalid_validity');
+    }
+
+    public static function validityOverlap(): self
+    {
+        return new self('validity_overlap');
+    }
+
+    public static function featureDisabled(): self
+    {
+        return new self('feature_disabled');
+    }
+
+    public static function substituteUnitMismatch(string $component, string $substitute): self
+    {
+        return new self('substitute_unit_mismatch', ['component' => $component, 'substitute' => $substitute]);
+    }
+
+    public static function bomGraphTooLarge(): self
+    {
+        return new self('bom_graph_too_large');
+    }
+
+    public static function invalidTransition(): self
+    {
+        return new self('invalid_transition');
+    }
+}
