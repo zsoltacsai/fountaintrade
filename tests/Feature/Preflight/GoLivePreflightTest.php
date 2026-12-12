@@ -7,6 +7,9 @@ namespace Tests\Feature\Preflight;
 use App\Health\HealthCheck;
 use App\Health\ReadinessProbe;
 use App\Monitoring\SchedulerHeartbeat;
+use App\Preflight\Storage\AppFilesProbe;
+use App\Preflight\Storage\Exposure;
+use App\Preflight\Storage\ProbeOutcome;
 use FountainTrade\Core\Contracts\Features\FeatureScope;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -689,6 +692,14 @@ final class GoLivePreflightTest extends TestCase
             $this->check('redis', true),
             $this->check('storage', true),
         ]));
+
+        $this->app->instance(AppFilesProbe::class, new class implements AppFilesProbe
+        {
+            public function run(string $disk): ProbeOutcome
+            {
+                return new ProbeOutcome(null, Exposure::Private);
+            }
+        });
     }
 
     /**

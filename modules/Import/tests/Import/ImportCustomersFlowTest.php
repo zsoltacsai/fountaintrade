@@ -75,6 +75,17 @@ final class ImportCustomersFlowTest extends TestCase
         return DB::table('customers_customers')->where('tenant_id', $this->tenantId)->count();
     }
 
+    public function test_an_upload_is_stored_on_the_configured_import_disk(): void
+    {
+        Storage::fake('files');
+        config(['import.disk' => 'files']);
+
+        $run = $this->uploadedRun($this->user, $this->csv('Anna Kovács;anna@example.com;12345678-1-23;Győr'));
+
+        Storage::disk('files')->assertExists("tenants/{$this->tenantId}/imports/{$run->id}/source.csv");
+        Storage::disk('s3')->assertMissing("tenants/{$this->tenantId}/imports/{$run->id}/source.csv");
+    }
+
     public function test_an_upload_is_stored_audited_and_offers_a_mapping(): void
     {
         $run = $this->uploadedRun($this->user, $this->csv('Anna Kovács;anna@example.com;12345678-1-23;Győr'));

@@ -5,6 +5,9 @@ declare(strict_types=1);
 return [
     'providers' => [],
     'rejection_grace_seconds' => 900,
+    'pdf' => [
+        'disk' => config('filesystems.app_files', 's3'),
+    ],
     'retention' => [
         'platform_tenant_id' => null,
         'platform_years' => 13,

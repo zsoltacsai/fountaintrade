@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 return [
     'images' => [
-        'disk' => 's3',
+        'disk' => config('filesystems.app_files', 's3'),
         'max_bytes' => 5 * 1024 * 1024,
         'max_pixels' => 25_000_000,
         'quality' => 82,

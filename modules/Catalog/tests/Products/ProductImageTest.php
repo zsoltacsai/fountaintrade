@@ -61,6 +61,24 @@ final class ProductImageTest extends TestCase
         $this->assertTrue($this->app->make(ProductCatalog::class)->find($product->id)->hasImage);
     }
 
+    public function test_the_image_is_stored_on_the_configured_image_disk(): void
+    {
+        Storage::fake('files');
+        config(['catalog.images.disk' => 'files']);
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $product = $this->createProduct($tenantId);
+        $this->actAsTenant($tenantId);
+
+        $version = (string) $this->actingAs($manager)->postJson(
+            route('catalog.products.image.store', ['product' => $product->id]),
+            ['image' => UploadedFile::fake()->image('photo.jpg', 200, 200)],
+        )->assertCreated()->json('image_version');
+
+        $path = ProductImages::path($tenantId, $product->id, $version, 'thumb');
+        Storage::disk('files')->assertExists($path);
+        Storage::disk('s3')->assertMissing($path);
+    }
+
     public function test_replacing_and_removing_the_image_deletes_the_previous_files(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);

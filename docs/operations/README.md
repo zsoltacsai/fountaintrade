@@ -13,6 +13,7 @@
 | [`backup-gap-analysis.md`](backup-gap-analysis.md) | mentés és visszaállítás: hézagelemzés és PR-sorrend |
 | [`backup-owner-decisions.md`](backup-owner-decisions.md) | a Tulajdonos döntései (külső tárhely, `APP_KEY` őrzése, offline kulcs, objektumzár, megőrzés, bérlői visszaállítás) lehetőségekkel és javaslattal |
 | [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) | hézagelemzés: mi hiányzik ahhoz, hogy az első pilot bérlő élesben használja a rendszert (üzemeltetés, bevezetés, éles-indulási őrök, visszajelzési csatorna), és a javasolt PR-ek |
+| [`../pilot/README.md`](../pilot/README.md) | a pilot bérlő bevezetése: bevezetési menet, Import átállási útmutató, „mit tegyek, ha” lap |
 | [`owner-decisions.md`](owner-decisions.md) | a Tulajdonos döntései a pilothoz (S3, kulcsőrzés, SMTP, szívverés, jogi átnézés, könyvelő, támogatás, pilot bérlő stb.) lehetőségekkel és ajánlással |
 | [`go-live-runbook.md`](go-live-runbook.md) | a kiadás napjának futtatókönyve: kapuk (G0–G7), visszalépési döntési rend, kitölthető jegyzőkönyv |
 | [`secrets-inventory.md`](secrets-inventory.md) | titok-leltár: melyik titok hol van, mi történik az elvesztésekor, helyreállítás, kompromittálás esetén teendők (értékek nélkül) |
@@ -21,6 +22,7 @@
 | [`tls.md`](tls.md) | DNS, TLS-lezárás az edge-en, tanúsítvány kiadása és megújítása (`ft-tls`), HSTS, visszaállás |
 | [`routine.md`](routine.md) | napi, heti és havi teendők, frissítés és visszalépés, riasztás esetén teendők, kapacitás |
 | [`error-reporting.md`](error-reporting.md) | az opcionális hibafigyelés (Sentry-protokoll, GlitchTip): bekapcsolás, adatvédelem, hibakeresés |
+| [`app-storage-runbook.md`](app-storage-runbook.md) | az alkalmazás-fájlok S3-kompatibilis privát vödre (ideiglenesen Hetzner): változók, a mentéstől való elkülönítés, átbillentés Hostman S3-ra vagy AWS S3-ra (`ft:storage:migrate`), visszagörgetés |
 | [`preflight.md`](preflight.md) | az `ft:preflight` artisan parancs: éles-indulási ellenőrzés (üzleti adatot nem módosít) (konfiguráció, levelezés, jogi állapot, számlázási mód, mentés frissessége, törzsadat), titok nélküli kimenettel |
 | [`tenant-domains.md`](tenant-domains.md) | az ügyfél-domainek TLS-e: TXT-igazolás, HTTP-01, tanúsítvány-tár, megújítás, nginx-betöltés (`ft-tenant-tls`) |
 | [`vps-bootstrap-2026-12-08.md`](vps-bootstrap-2026-12-08.md) | az első valódi gépen (Ubuntu 26.04) lefuttatott előkészítés jegyzőkönyve, eltérések |
