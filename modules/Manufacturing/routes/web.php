@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use FountainTrade\Manufacturing\Http\Controllers\BomController;
 use FountainTrade\Manufacturing\Http\Controllers\HelpController;
 use FountainTrade\Manufacturing\Http\Controllers\OverviewController;
 use FountainTrade\Manufacturing\Http\Controllers\SettingsController;
@@ -19,4 +20,30 @@ Route::middleware(['web', 'feature:manufacturing.boms', 'auth', 'verified', 'ten
             ->name('settings.update');
         Route::get('help', [HelpController::class, 'show'])
             ->name('help');
+        Route::get('boms', [BomController::class, 'index'])
+            ->name('boms.index');
+        Route::get('boms/create', [BomController::class, 'create'])
+            ->name('boms.create');
+        Route::get('boms/where-used', [BomController::class, 'whereUsed'])
+            ->name('boms.where-used');
+        Route::post('boms', [BomController::class, 'store'])
+            ->name('boms.store');
+        Route::get('boms/{bom}', [BomController::class, 'show'])
+            ->whereNumber('bom')
+            ->name('boms.show');
+        Route::put('boms/{bom}', [BomController::class, 'update'])
+            ->whereNumber('bom')
+            ->name('boms.update');
+        Route::post('boms/{bom}/versions', [BomController::class, 'newVersion'])
+            ->whereNumber('bom')
+            ->name('boms.versions.store');
+        Route::post('boms/{bom}/activate', [BomController::class, 'activate'])
+            ->whereNumber('bom')
+            ->name('boms.activate');
+        Route::post('boms/{bom}/archive', [BomController::class, 'archive'])
+            ->whereNumber('bom')
+            ->name('boms.archive');
+        Route::delete('boms/{bom}', [BomController::class, 'destroy'])
+            ->whereNumber('bom')
+            ->name('boms.destroy');
     });

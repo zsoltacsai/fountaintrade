@@ -24,6 +24,7 @@ final readonly class OverviewController
         $payload = [
             'mode' => $settings->mode->value,
             'mode_label' => $settings->mode->label(),
+            'can_view_boms' => $request->user() !== null && $this->permissions->allows($request->user(), 'manufacturing.boms.view'),
             'can_manage_settings' => $request->user() !== null && $this->permissions->allows($request->user(), 'manufacturing.settings.manage'),
         ];
 

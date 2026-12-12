@@ -173,6 +173,11 @@ return [
         'purchasing_supplier_updated' => 'Beszállító módosítva',
         'purchasing_supplier_deleted' => 'Beszállító törölve',
         'purchasing_receipt_received' => 'Beszerzés átvéve',
+        'manufacturing_bom_created' => 'Anyagjegyzék létrehozva',
+        'manufacturing_bom_updated' => 'Anyagjegyzék módosítva',
+        'manufacturing_bom_activated' => 'Anyagjegyzék aktiválva',
+        'manufacturing_bom_archived' => 'Anyagjegyzék archiválva',
+        'manufacturing_bom_deleted' => 'Anyagjegyzék törölve',
         'manufacturing_settings_updated' => 'Gyártási beállítások módosítva',
     ],
 ];

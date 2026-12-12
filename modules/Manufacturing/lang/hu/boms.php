@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'title' => 'Anyagjegyzékek',
+    'description' => 'Miből készül az egyes termék.',
+    'nav' => 'Anyagjegyzékek',
+    'saved' => 'Az anyagjegyzék mentve.',
+    'statuses' => [
+        'draft' => 'Piszkozat',
+        'active' => 'Aktív',
+        'archived' => 'Archivált',
+    ],
+    'fulfilments' => [
+        'make_to_stock' => 'Készletre gyártott',
+        'assemble_on_sale' => 'Eladáskor összeszerelt',
+    ],
+    'list' => [
+        'search' => 'Keresés termék szerint',
+        'all_statuses' => 'Minden állapot',
+        'new' => 'Új anyagjegyzék',
+        'empty' => 'Még nincs anyagjegyzék.',
+        'version' => 'Verzió',
+        'lines' => 'Komponensek',
+        'valid' => 'Érvényes',
+        'archived_warning' => 'Archivált komponenst tartalmaz',
+        'where_used' => 'Hol használt ez a komponens?',
+        'where_used_placeholder' => 'Komponens cikkszáma',
+        'where_used_empty' => 'Egyik piszkozat vagy aktív anyagjegyzékben sem szerepel.',
+    ],
+    'edit' => [
+        'product' => 'Késztermék cikkszáma',
+        'output_quantity' => 'Tételméret',
+        'output_hint' => 'A késztermék mennyisége, amelyet az alábbi komponensek adnak.',
+        'name' => 'Név',
+        'note' => 'Megjegyzés',
+        'fulfilment' => 'Teljesítés',
+        'valid_from' => 'Érvényes ettől',
+        'valid_to' => 'Érvényes eddig',
+        'components' => 'Komponensek',
+        'component_sku' => 'Komponens cikkszáma',
+        'quantity' => 'Mennyiség',
+        'loss' => 'Veszteség %',
+        'substitutes' => 'Helyettesítők (cikkszám : arány, vesszővel elválasztva)',
+        'add_line' => 'Komponens hozzáadása',
+        'remove_line' => 'Törlés',
+        'save' => 'Piszkozat mentése',
+        'activate' => 'Aktiválás',
+        'archive' => 'Archiválás',
+        'new_version' => 'Új verzió',
+        'delete' => 'Piszkozat törlése',
+        'read_only' => 'Az aktív vagy archivált verzió nem módosítható. A módosításhoz hozz létre új verziót.',
+        'back' => 'Vissza a listához',
+    ],
+];
