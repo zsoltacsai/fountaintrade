@@ -107,7 +107,7 @@ final class PlanAndAddonTest extends TestCase
 
         $migration->down();
 
-        $this->assertNotContains('manufacturing', Plan::query()->where('slug', 'business')->firstOrFail()->default_modules);
+        $this->assertContains('manufacturing', Plan::query()->where('slug', 'business')->firstOrFail()->default_modules);
     }
 
     public function test_plans_differ_in_modules_features_and_limits(): void

@@ -106,6 +106,39 @@ final class ProductionMovementTest extends TestCase
         $this->assertNull($this->move('1', StockMovementReason::Receipt)->sourceType);
     }
 
+    public function test_the_source_type_is_stored_trimmed(): void
+    {
+        $recorded = $this->ledger->record(new StockMovementInput(
+            locationId: $this->locationId,
+            productId: $this->productId,
+            quantity: '1',
+            reason: StockMovementReason::ProductionOutput,
+            sourceType: '  manufacturing.completion ',
+            sourceId: 3,
+        ));
+
+        $this->assertSame('manufacturing.completion', $recorded->sourceType);
+        $this->assertSame('manufacturing.completion', DB::table('inventory_stock_movements')->value('source_type'));
+    }
+
+    public function test_the_production_reasons_never_take_the_stock_below_zero_even_when_negative_stock_is_allowed(): void
+    {
+        $this->move('2', StockMovementReason::Receipt);
+
+        foreach ([[-5, StockMovementReason::ProductionConsumption], [5, StockMovementReason::ProductionOutput], [-5, StockMovementReason::ProductionReversal]] as [$quantity, $reason]) {
+            $this->assertRejected(fn () => $this->ledger->record(new StockMovementInput(
+                locationId: $this->locationId,
+                productId: $this->productId,
+                quantity: (string) $quantity,
+                reason: $reason,
+                allowNegative: true,
+            )), InvalidStockMovement::class);
+        }
+
+        $this->assertSame('2.000', $this->ledger->level($this->locationId, $this->productId)?->quantity);
+        $this->assertSame(1, DB::table('inventory_stock_movements')->count());
+    }
+
     public function test_a_half_or_malformed_source_reference_is_rejected_and_nothing_is_written(): void
     {
         foreach ([['x.y', null], [null, 4], ['', 4], ['Bad Type', 4], ['x.y', 0], [str_repeat('a', 65), 1]] as [$type, $id]) {
