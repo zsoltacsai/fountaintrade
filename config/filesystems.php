@@ -15,6 +15,8 @@ return [
 
     'default' => env('FILESYSTEM_DISK', 'local'),
 
+    'app_files' => env('APP_FILES_DISK', 's3'),
+
     /*
     |--------------------------------------------------------------------------
     | Filesystem Disks
@@ -56,6 +58,19 @@ return [
             'url' => env('AWS_URL') ?: null,
             'endpoint' => env('AWS_ENDPOINT') ?: null,
             'use_path_style_endpoint' => (bool) env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'throw' => false,
+            'report' => false,
+        ],
+
+        's3_target' => [
+            'driver' => 's3',
+            'key' => env('AWS_TARGET_ACCESS_KEY_ID'),
+            'secret' => env('AWS_TARGET_SECRET_ACCESS_KEY'),
+            'region' => env('AWS_TARGET_DEFAULT_REGION'),
+            'bucket' => env('AWS_TARGET_BUCKET'),
+            'url' => null,
+            'endpoint' => env('AWS_TARGET_ENDPOINT') ?: null,
+            'use_path_style_endpoint' => (bool) env('AWS_TARGET_USE_PATH_STYLE_ENDPOINT', false),
             'throw' => false,
             'report' => false,
         ],

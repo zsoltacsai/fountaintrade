@@ -275,6 +275,31 @@ without_mounts() {
     TOOLS_NETWORK=""
 }
 
+env_file_value() {
+    grep -E "^$2=" "$1" | tail -n 1 | cut -d= -f2- || true
+}
+
+require_separate_targets() {
+    local app_bucket app_endpoint app_key backup_bucket backup_endpoint backup_key
+
+    app_bucket=$(env_file_value "$FT_ENV_FILE" AWS_BUCKET)
+    app_endpoint=$(env_file_value "$FT_ENV_FILE" AWS_ENDPOINT)
+    app_key=$(env_file_value "$FT_ENV_FILE" AWS_ACCESS_KEY_ID)
+    backup_bucket=$(env_file_value "$FT_BACKUP_ENV_FILE" FT_BACKUP_S3_BUCKET)
+    backup_endpoint=$(env_file_value "$FT_BACKUP_ENV_FILE" FT_BACKUP_S3_ENDPOINT)
+    backup_key=$(env_file_value "$FT_BACKUP_ENV_FILE" FT_BACKUP_S3_ACCESS_KEY_ID)
+
+    if [[ -n $backup_bucket && $backup_bucket == "$app_bucket" && ${backup_endpoint%/} == "${app_endpoint%/}" ]]; then
+        STEP_MESSAGE="the backup bucket is the application files bucket: the backup needs its own bucket"
+        return 1
+    fi
+
+    if [[ -n $backup_key && $backup_key == "$app_key" ]]; then
+        STEP_MESSAGE="the backup access key is the application files access key: the backup needs its own key"
+        return 1
+    fi
+}
+
 check_tools() {
     local file
 
@@ -284,6 +309,8 @@ check_tools() {
             return 1
         fi
     done
+
+    require_separate_targets || return 1
 
     if [[ $FT_BACKUP_PULL == 1 ]] && ! docker pull --quiet "$FT_BACKUP_TOOLS_IMAGE" >/dev/null 2>&1; then
         STEP_MESSAGE="cannot pull $FT_BACKUP_TOOLS_IMAGE"

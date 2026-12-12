@@ -15,6 +15,11 @@ final readonly class InvoicePdfLocation
         private PlatformObjectLock $objectLock,
     ) {}
 
+    public function disk(): string
+    {
+        return (string) config('invoicing.pdf.disk', 's3');
+    }
+
     public function pathFor(Invoice $invoice, string $sha256): string
     {
         return $this->directory($invoice).$sha256.'.pdf';

@@ -34,6 +34,10 @@ docker compose ... exec -T app-<szín> php artisan ft:preflight --json
 | `error-reporting` | az `ERROR_REPORTING_DSN` megvan | `WARN`: kikapcsolt; tudatos döntés kell ([`owner-decisions.md`](owner-decisions.md) D8) |
 | `readiness-database`, `-redis`, `-storage`, `-migrations`, `-queue` | ugyanazok, mint a `/health/ready` | `FAIL` |
 | `filesystem-default` | a `FILESYSTEM_DISK` `s3` | `FAIL`: helyi lemezen a fájlok az image-cserével elvesznek |
+| `app-files-disk` | a katalógus-képek, az import-fájlok és a számla-PDF-ek lemeze (`APP_FILES_DISK`) S3-kompatibilis (`s3` meghajtó) | `FAIL`, a hibás beállítás nevével |
+| `app-files-consistency` | a `FILESYSTEM_DISK` és az alkalmazás-fájlok lemeze ugyanaz | `WARN`: a migráció és a mentés egy vödröt fed le |
+| `app-files-roundtrip` | minden alkalmazás-fájl lemezen egy véletlen próbafájl írása, visszaolvasása **sha256-tal összevetve**, törlése és a törlés ellenőrzése | `FAIL`, a hiba osztályával és az S3 hibakódjával (a végpont, a kulcs és a vödörnév nem kerül a kimenetbe) |
+| `app-files-private` | a vödör **névtelen (aláírás nélküli) olvasásra** nem válaszol: sem a próbafájl, sem a vödör listája ([`app-storage-runbook.md`](app-storage-runbook.md)) | 2xx válasz: `FAIL` (nyilvános vödör); a kérés nem futott le vagy 5xx: `WARN` |
 | `queue-connection` | a `QUEUE_CONNECTION` nem `sync` és nem `null` | `FAIL` |
 | `scheduler` | az ütemező szívverésének kora | nincs vagy ≥ 600 s: `FAIL`; ≥ 180 s: `WARN` |
 | `host-monitor` | az `ft-monitor` állapotfájlja (`monitor.json`) olvasható és friss | nincs közzétéve: `WARN`; elavult: `FAIL` |
@@ -83,6 +87,6 @@ A parancs **nincs bekötve a telepítőbe** (`ft-deploy`): a telepítő a DevOps
 
 ## Kipróbálva és nincs kipróbálva
 
-**Kipróbálva (helyben, Docker, PHPUnit):** minden ellenőrzés zöld alapállapotban és a hibaesetekben (59 teszt: `tests/Feature/Preflight/GoLivePreflightTest.php`, `tests/Unit/Preflight/PreflightRunnerTest.php`); a `--strict` és a `--json`; hogy egyetlen titokérték sem kerül a kimenetbe; az összeomló szekció kezelése.
+**Kipróbálva (helyben, Docker, PHPUnit):** a tárolási szakasz (`tests/Feature/Preflight/StorageSectionTest.php`, `ObjectStoreProbeTest.php`) és a próba valódi S3-kompatibilis vödrön (RustFS, `tests/Feature/Storage/ObjectStoreProbeS3Test.php`: privát vödör, névtelenül olvasható vödör, elérhetetlen ellenőrzés); **valódi szolgáltatón (Hetzner, Hostman, AWS) nincs kipróbálva**; minden ellenőrzés zöld alapállapotban és a hibaesetekben (59 teszt: `tests/Feature/Preflight/GoLivePreflightTest.php`, `tests/Unit/Preflight/PreflightRunnerTest.php`); a `--strict` és a `--json`; hogy egyetlen titokérték sem kerül a kimenetbe; az összeomló szekció kezelése.
 
 **Nincs kipróbálva:** valódi, éles stackben (valódi `app.env`, Redis, S3, `ft-monitor` állapotfájl, valódi SMTP-konfiguráció): a teszt a konfigurációt `config()`-gal állítja, a readiness-ellenőrzéseket és az `ft-monitor` állapotfájlját helyettesíti.

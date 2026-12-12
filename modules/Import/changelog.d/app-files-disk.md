@@ -1,0 +1,1 @@
+- A forrásfájlok lemeze az `APP_FILES_DISK` környezeti változóból jön (`import.disk`, alapérték `s3`); a lemez átbillentése env-csere, a tárolt útvonalak változatlanok.

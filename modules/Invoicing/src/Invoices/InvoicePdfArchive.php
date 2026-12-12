@@ -44,7 +44,7 @@ final readonly class InvoicePdfArchive
 
             $hash = hash('sha256', $contents);
             $path = $this->location->pathFor($current, $hash);
-            $disk = Storage::disk('s3');
+            $disk = Storage::disk($this->location->disk());
 
             if ($current->pdf_deleted_at !== null || ($current->pdf_path !== null && ! in_array($current->pdf_path, [$path, $this->location->legacyPathFor($current, $hash)], true))) {
                 throw InvalidInvoice::pdfAlreadyStored();
@@ -80,7 +80,7 @@ final readonly class InvoicePdfArchive
             return null;
         }
 
-        $disk = Storage::disk('s3');
+        $disk = Storage::disk($this->location->disk());
 
         return $disk->exists($path) ? $disk->get($path) : null;
     }

@@ -35,7 +35,7 @@ Forrás: a terv 26. pontja (production-first, kompenzáló intézkedések), a De
 |---|---|
 | `APP_KEY`, `APP_URL` | a kulcs offline példánya a jelszókezelőben (`app-key-rotation.md` 3. pont) |
 | `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `REDIS_PASSWORD` | |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_ENDPOINT` | a szolgáltatott S3 (a szolgáltató még nincs kiválasztva); `AWS_USE_PATH_STYLE_ENDPOINT`, `AWS_URL` opcionális |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_ENDPOINT` | a szolgáltatott S3 (a szolgáltató még nincs kiválasztva); `AWS_USE_PATH_STYLE_ENDPOINT`, `AWS_URL` opcionális; az alkalmazás-fájlok vödre **privát** és **külön kulccsal** van, nem a mentés vödre és kulcsa; ideiglenesen Hetzner, átbillentés és visszagörgetés: [`operations/app-storage-runbook.md`](operations/app-storage-runbook.md) |
 
 | Opcionális, de a pilothoz döntendő | Megjegyzés |
 |---|---|

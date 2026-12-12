@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'disk' => 's3',
+    'disk' => config('filesystems.app_files', 's3'),
     'max_file_bytes' => 20 * 1024 * 1024,
     'max_rows' => 100000,
     'max_columns' => 200,

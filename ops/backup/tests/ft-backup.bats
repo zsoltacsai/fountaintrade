@@ -222,3 +222,34 @@ load helpers
     [ "$status" -eq 1 ]
     [[ $output == *"cannot list the backups"* ]]
 }
+
+@test "a backup into the application files bucket is refused before anything is uploaded" {
+    printf 'AWS_BUCKET=files\nAWS_ENDPOINT=https://s3.example.org\nAWS_ACCESS_KEY_ID=app-key\n' >"$FT_ENV_FILE"
+    printf 'FT_BACKUP_S3_BUCKET=files\nFT_BACKUP_S3_ENDPOINT=https://s3.example.org/\nFT_BACKUP_S3_ACCESS_KEY_ID=backup-key\n' >"$FT_BACKUP_ENV_FILE"
+
+    run fb full
+
+    [ "$status" -eq 1 ]
+    [[ $(last_result) == *"the backup bucket is the application files bucket"* ]]
+    docker_not_called "ft-backup-tools put"
+}
+
+@test "a backup that uses the application files access key is refused" {
+    printf 'AWS_BUCKET=files\nAWS_ENDPOINT=https://s3.example.org\nAWS_ACCESS_KEY_ID=shared-key\n' >"$FT_ENV_FILE"
+    printf 'FT_BACKUP_S3_BUCKET=backups\nFT_BACKUP_S3_ENDPOINT=https://s3.example.org\nFT_BACKUP_S3_ACCESS_KEY_ID=shared-key\n' >"$FT_BACKUP_ENV_FILE"
+
+    run fb full
+
+    [ "$status" -eq 1 ]
+    [[ $(last_result) == *"the backup access key is the application files access key"* ]]
+    docker_not_called "ft-backup-tools put"
+}
+
+@test "a backup in its own bucket with its own key passes the separation check" {
+    printf 'AWS_BUCKET=files\nAWS_ENDPOINT=https://s3.example.org\nAWS_ACCESS_KEY_ID=app-key\n' >"$FT_ENV_FILE"
+    printf 'FT_BACKUP_S3_BUCKET=backups\nFT_BACKUP_S3_ENDPOINT=https://s3.example.org\nFT_BACKUP_S3_ACCESS_KEY_ID=backup-key\n' >"$FT_BACKUP_ENV_FILE"
+
+    run fb full
+
+    [ "$status" -eq 0 ]
+}

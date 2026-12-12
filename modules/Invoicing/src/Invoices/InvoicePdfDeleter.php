@@ -40,7 +40,7 @@ final readonly class InvoicePdfDeleter
         $failure = self::HASH_UNAVAILABLE;
 
         try {
-            $disk = Storage::disk('s3');
+            $disk = Storage::disk($this->location->disk());
             $contents = $disk->get($path);
 
             if (! is_string($contents) || $contents === '') {
