@@ -17,7 +17,10 @@ use FountainTrade\Manufacturing\Contracts\InvalidProduction;
 use FountainTrade\Manufacturing\Contracts\ProductionOrderDirectory;
 use FountainTrade\Manufacturing\Contracts\ProductionOrderStatus;
 use FountainTrade\Manufacturing\Import\BomReferenceGuard;
+use FountainTrade\Manufacturing\Models\BomLineSubstitute;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
+use FountainTrade\Manufacturing\Models\ProductionOrderComponent;
+use FountainTrade\Manufacturing\Orders\OrderAvailability;
 use FountainTrade\Manufacturing\Orders\OrderInput;
 use FountainTrade\Manufacturing\Orders\ProductionOrderWriter;
 use FountainTrade\Manufacturing\Tests\Concerns\InteractsWithManufacturingTenants;
@@ -105,6 +108,40 @@ final class ProductionOrderTest extends TestCase
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'manufacturing.order.released')->count());
         $this->assertSame(2, DB::table('manufacturing_order_components')->where('order_id', $id)->count());
         $this->assertSame($bom, (int) DB::table('manufacturing_orders')->where('id', $id)->value('bom_id'));
+    }
+
+    public function test_substitutes_do_not_change_the_requirement_and_stay_reachable_through_the_snapshot_line(): void
+    {
+        $this->createProduct($this->tenantId, 'GRAIN');
+        $id = (int) $this->actingAs($this->owner)->postJson(route('manufacturing.boms.store'), $this->bomPayload('BREAD', [
+            'output_quantity' => '2',
+            'valid_from' => '2026-01-01',
+            'lines' => [['component_sku' => 'FLOUR', 'quantity' => '0,5', 'loss_percent' => '10', 'substitutes' => [['sku' => 'GRAIN', 'ratio' => '2']]]],
+        ]))->assertCreated()->json('bom.id');
+        $this->actingAs($this->owner)->postJson(route('manufacturing.boms.activate', $id))->assertOk();
+        $orderId = (int) $this->createOrder()->json('order.id');
+
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.release', $orderId))->assertOk()->assertJsonPath('order.components.0.required', '2.750');
+
+        $component = ProductionOrderComponent::query()->where('order_id', $orderId)->firstOrFail();
+        $this->assertNotNull($component->bom_line_id);
+        $this->assertSame(1, BomLineSubstitute::query()->where('bom_line_id', $component->bom_line_id)->count());
+        $this->assertSame($component->component_product_id, (int) DB::table('catalog_products')->where('sku', 'FLOUR')->value('id'));
+    }
+
+    public function test_release_locks_the_order_row(): void
+    {
+        $this->activeBom();
+        $id = (int) $this->createOrder()->json('order.id');
+        $statements = [];
+        DB::listen(static function ($query) use (&$statements): void {
+            $statements[] = strtolower($query->sql);
+        });
+
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.release', $id))->assertOk();
+
+        $locks = array_filter($statements, static fn (string $sql): bool => str_contains($sql, 'manufacturing_orders') && str_contains($sql, 'for update'));
+        $this->assertNotEmpty($locks);
     }
 
     public function test_a_later_bom_version_does_not_change_a_released_order(): void
@@ -252,6 +289,7 @@ final class ProductionOrderTest extends TestCase
 
         $this->disableFeature('manufacturing.orders');
 
+        $this->assertSame([], $this->app->make(OrderAvailability::class)->for($order));
         $this->assertNull($directory->find($id));
         $this->assertSame([], $directory->open());
         foreach ([

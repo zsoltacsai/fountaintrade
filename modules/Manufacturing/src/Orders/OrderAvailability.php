@@ -10,17 +10,22 @@ use FountainTrade\Inventory\Contracts\StockLots;
 use FountainTrade\Manufacturing\Contracts\ProductionOrderStatus;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Models\ProductionOrderComponent;
+use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
 
 final readonly class OrderAvailability
 {
-    public function __construct(private StockLedger $ledger, private StockLots $lots) {}
+    public function __construct(private StockLedger $ledger, private StockLots $lots, private ModuleGate $gate) {}
 
     /**
      * @return array<int, array{required: string, consumed: string, remaining: string, on_hand: string, expired: string, reserved: string, free: string, shortage: string}>
      */
     public function for(ProductionOrder $order, ?CarbonImmutable $today = null): array
     {
+        if (! $this->gate->enabled(ProductionOrderWriter::FLAG)) {
+            return [];
+        }
+
         $order->loadMissing('components');
         $today ??= CarbonImmutable::today();
         $onHand = [];
