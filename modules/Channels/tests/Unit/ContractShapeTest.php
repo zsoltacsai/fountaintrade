@@ -30,6 +30,7 @@ final class ContractShapeTest extends TestCase
     {
         foreach (glob(dirname(__DIR__, 2).'/src/Contracts/*.php') ?: [] as $file) {
             $class = 'FountainTrade\\Channels\\Contracts\\'.basename($file, '.php');
+            \assert(class_exists($class) || interface_exists($class) || enum_exists($class));
 
             if ((new ReflectionClass($class))->isFinal() && ! enum_exists($class) && ! interface_exists($class) && ! is_a($class, \Throwable::class, true) && $class !== ConnectionAccess::class) {
                 yield basename($file, '.php') => [$class];

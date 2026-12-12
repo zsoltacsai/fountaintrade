@@ -31,7 +31,7 @@ final class ConnectionAccess
      */
     public function credentialNames(): array
     {
-        return array_keys(($this->reveal)());
+        return array_map('strval', array_keys(($this->reveal)()));
     }
 
     /**
