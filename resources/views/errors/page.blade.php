@@ -63,6 +63,9 @@
             @isset($reference)
                 <p>{{ __('errors.reference') }} <code>{{ $reference }}</code></p>
             @endisset
+            @isset($support)
+                <p>{{ __('errors.support.contact') }} <a href="{{ $support['link'] }}">{{ $support['address'] }}</a></p>
+            @endisset
             @if (! empty($actions))
                 <div class="actions">
                     @foreach ($actions as $action)

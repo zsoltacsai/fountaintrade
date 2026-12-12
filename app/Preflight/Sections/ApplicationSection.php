@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Preflight\Sections;
 
+use App\Exceptions\SupportAddress;
 use App\Preflight\CheckResult;
 use App\Preflight\CheckStatus;
 use App\Preflight\PreflightSection;
@@ -57,6 +58,7 @@ final readonly class ApplicationSection implements PreflightSection
                 'ERROR_REPORTING_DSN is empty: error reporting is off (log and error reference only); this needs a conscious owner decision.',
                 CheckStatus::Warn,
             ),
+            $this->supportContact(),
         ];
     }
 
@@ -65,6 +67,17 @@ final readonly class ApplicationSection implements PreflightSection
         $value = $this->config->get($key);
 
         return is_string($value) && trim($value) !== '';
+    }
+
+    private function supportContact(): CheckResult
+    {
+        return CheckResult::when(
+            SupportAddress::valid($this->config->get('platform.support_email')) !== null,
+            'support-contact',
+            'SUPPORT_EMAIL is set: the server error page shows the support address.',
+            'SUPPORT_EMAIL is empty or not one plain e-mail address (letters, digits and . _ + - only): the server error page shows no support address; the support address is an owner decision.',
+            CheckStatus::Warn,
+        );
     }
 
     private function url(): CheckResult

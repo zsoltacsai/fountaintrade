@@ -144,6 +144,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
 - **Lehetőségek:** (A) közös postafiók (pl. `support@vendolum.com`; a domain levelezése kell); (B) privát GitHub-hibajegy a belső követéshez, a bérlő e-mailben ír; (C) telefon vagy üzenetküldő (nem követhető, nem ajánlott egyedüli csatornának).
 - **Ajánlás:** A + B: a bérlő a postafiókba ír, a Tulajdonos a kategóriával és a hibahivatkozással privát hibajegyet nyit. A terv négy kategóriájához (adatvesztés, számlázási hiba, eladási hiba, kozmetikai) súlyosság és válaszidő-keret kell; javaslat: az első három „azonnal, a pilot idején munkaidőben a lehető leghamarabb”, a kozmetikai „a következő kiadási ciklusban”. A pontos vállalás a Tulajdonosé; a PR5 ezt dokumentálja és a hibaoldalon a címet (konfigurációból) megjeleníti.
 - **Döntés (2026-12-09):** a támogatás **e-mailen** történik, később ticket-rendszer-integrációval. A postafiók címe és a vállalt válaszidő nincs rögzítve (ajánlás: `support@vendolum.com`; a domain levelezése a D3/D12 függvénye); a ticket-rendszer kiválasztása későbbi döntés.
+- **Döntés (2026-12-12), a címről:** a támogatási cím `contact@vendolum.com` (a Tulajdonos döntése, az üzemeltetői szálon át közölve). A cím konfigurációból jön (`SUPPORT_EMAIL`), a postafiók létezését és a kézbesítést beállításkor ellenőrizni kell. A vállalt válaszidő és a munkaidő a [`../pilot/feedback.md`](../pilot/feedback.md) 4. pontjában **javaslat**, a Tulajdonos jóváhagyására vár.
 
 ## D8. Hibafigyelés a pilot alatt
 
