@@ -21,10 +21,12 @@ use FountainTrade\Manufacturing\Settings\ManufacturingMode;
 use FountainTrade\Manufacturing\Settings\ManufacturingSettingsData;
 use FountainTrade\Manufacturing\Settings\SettingsStore;
 use FountainTrade\Manufacturing\Tests\Concerns\InteractsWithManufacturingTenants;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use PDOException;
 use Tests\TestCase;
 
 final class CompletionTest extends TestCase
@@ -162,6 +164,23 @@ final class CompletionTest extends TestCase
         $this->app->make(SettingsStore::class)->update(new ManufacturingSettingsData(ManufacturingMode::Simple, null, 1_000), null);
         $this->complete($id, ['good_quantity' => '10,5'])->assertCreated()->assertJsonPath('order.status', 'closed');
         $this->assertSame('2.888', $this->consumed($id));
+    }
+
+    public function test_a_unique_key_violation_from_a_concurrent_request_becomes_a_validation_error_and_books_nothing(): void
+    {
+        $this->receive('FLOUR', '4');
+        $this->receive('YEAST', '1');
+        $id = $this->releasedOrder();
+        Completion::creating(static function (): never {
+            throw new UniqueConstraintViolationException('mariadb', 'insert into manufacturing_completions', [], new PDOException('duplicate'));
+        });
+
+        $this->complete($id, ['good_quantity' => '4', 'operation_key' => 'key-race-0001'])->assertStatus(422)->assertJsonValidationErrors('operation_key');
+
+        $this->assertSame(0, DB::table('manufacturing_completions')->count());
+        $this->assertSame('4.000', $this->stock('FLOUR'));
+        $this->assertNull($this->level('BREAD'));
+        Completion::flushEventListeners();
     }
 
     public function test_a_repeated_operation_key_returns_the_first_result_without_booking_twice(): void

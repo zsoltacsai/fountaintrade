@@ -28,6 +28,7 @@ use FountainTrade\Manufacturing\Settings\SettingsStore;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
 use FountainTrade\Manufacturing\Support\Requirement;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 final readonly class CompletionWriter
@@ -66,6 +67,15 @@ final readonly class CompletionWriter
             return $replay;
         }
 
+        try {
+            return $this->book($order, $key, $good, $scrap, $lotNumber, $expiresOn, $actorId);
+        } catch (UniqueConstraintViolationException $exception) {
+            return $this->replay($order, $key) ?? throw InvalidProduction::operationKeyReused();
+        }
+    }
+
+    private function book(ProductionOrder $order, string $key, int $good, int $scrap, ?string $lotNumber, ?string $expiresOn, ?int $actorId): Completion
+    {
         return DB::transaction(function () use ($order, $key, $good, $scrap, $lotNumber, $expiresOn, $actorId): Completion {
             $locked = ProductionOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $replay = $this->replay($locked, $key);
