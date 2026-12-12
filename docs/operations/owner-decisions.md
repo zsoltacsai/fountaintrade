@@ -322,7 +322,7 @@ A döntés rögzítése: dátummal a PR-ban vagy az átadási naplóban (a [`../
   2. **Prémium:** **24 990 Ft/hó nettó** (+27% ÁFA; kb. 68 €). Limit: 10 felhasználó, korlátlan tétel, 5 000 rendelés/hó, 3 telephely, 3 csatorna, 500 AI-kérés/hó. Tartalom: az Üzlet + **Gyártás** (BOM, megrendelés, befejezés, költség) + prioritásos támogatás.
   3. **Vállalati:** egyedi ajánlat (SLA), nincs listaár.
   4. **Barát (comped):** marad belső, nem fizető csomag; nem ajánlhat és nem kap jutalmat (D23).
-  5. **Éves fizetés:** 2 hónap ingyen (kb. 17%): az éves díj a havi díj 10-szerese (Üzlet 129 900 Ft, Prémium 249 900 Ft nettó; a végleges kerekítés az árjegyzék feltöltésekor dől el).
+  5. **Éves fizetés:** 2 hónap ingyen (kb. 17%): az éves díj a havi díj 10-szerese (Üzlet 129 900 Ft, Prémium 249 900 Ft nettó; a végleges kerekítés az árjegyzék feltöltésekor dől el). **A nettó ár az elsődleges, a bruttó (nettó × 1,27, egész forintra kerekítve) tájékoztató:** Üzlet 16 497 Ft/hó (éves 164 973 Ft), Prémium 31 737 Ft/hó (éves 317 373 Ft); a részletes bruttó táblázat a `details.md`-ben.
   6. **Nincs végleges ingyenes csomag induláskor: 30 napos PRÓBA** (a mai 14 nap helyett).
   7. **Kiegészítők (havi, nettó):** Gyártás az Üzlet csomaghoz 6 990 Ft; extra csatorna/csatlakozó 2 990 Ft; extra felhasználó 2 490 Ft; extra telephely 2 990 Ft; AI-csomag (+1 000 kérés) 4 990 Ft.
   8. **Az AI-kvóta, -keret és -ár előzetes, nem végleges:** a modellszolgáltató és a költség nyitott (Channels TD20); csak forrással igazolt költségre alapozva véglegesíthető.

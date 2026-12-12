@@ -162,12 +162,14 @@ A `StripePaymentProvider` (`billing.payment_provider=stripe`) a `PaymentProvider
 
 ## Csomagszerkezet és árak (D29, tervezett, nem élő)
 
-A Tulajdonos 2026-12-15-i döntése ([`../../operations/owner-decisions.md`](../../operations/owner-decisions.md) D29; forrás: a 2026-12-12-i piackutatás). **Docs-only rögzítés:** a `PlanSeeder`, az árjegyzék és a Stripe-árak ezzel **nem változnak**, a flagek (`billing.checkout`, `billing.platform-invoicing`) KI maradnak, az árak a pilot előtt nem élesek (a pilot Barát kóddal, fizetés nélkül megy). Az árak havi nettó értékek (+27% ÁFA).
+A Tulajdonos 2026-12-15-i döntése ([`../../operations/owner-decisions.md`](../../operations/owner-decisions.md) D29; forrás: a 2026-12-12-i piackutatás). **Docs-only rögzítés:** a `PlanSeeder`, az árjegyzék és a Stripe-árak ezzel **nem változnak**, a flagek (`billing.checkout`, `billing.platform-invoicing`) KI maradnak, az árak a pilot előtt nem élesek (a pilot Barát kóddal, fizetés nélkül megy). Az árak havi nettó értékek (+27% ÁFA); **a nettó ár az elsődleges**, a bruttó csak tájékoztató (a nettó ár szorozva 1,27-tel, egész forintra kerekítve; a számlán az ÁFA a D27 szerint kulcsonként számolódik, így a számlán látszó bruttó egy forinttal eltérhet).
 
 | | Üzlet | Prémium | Vállalati | Barát (comped) |
 |---|---|---|---|---|
-| Havi ár (nettó) | 12 990 Ft (kb. 35 €) | 24 990 Ft (kb. 68 €) | egyedi ajánlat (SLA) | nincs, belső, nem fizető |
-| Éves fizetés | 2 hónap ingyen (kb. 17%): 129 900 Ft | 2 hónap ingyen: 249 900 Ft | egyedi | – |
+| Havi ár (nettó, az elsődleges) | 12 990 Ft (kb. 35 €) | 24 990 Ft (kb. 68 €) | egyedi ajánlat (SLA) | nincs, belső, nem fizető |
+| Havi ár (bruttó, +27% ÁFA, tájékoztató) | 16 497 Ft | 31 737 Ft | – | – |
+| Éves fizetés (nettó) | 2 hónap ingyen (kb. 17%): 129 900 Ft | 2 hónap ingyen: 249 900 Ft | egyedi | – |
+| Éves fizetés (bruttó, tájékoztató) | 164 973 Ft | 317 373 Ft | – | – |
 | Felhasználó | 3 | 10 | egyedi | belső |
 | Tétel (termék) | 1 500 | korlátlan | egyedi | belső |
 | Rendelés/hó | 1 000 | 5 000 | egyedi | belső |
@@ -178,7 +180,7 @@ A Tulajdonos 2026-12-15-i döntése ([`../../operations/owner-decisions.md`](../
 | **Platform saját számlázó** (országmodulok; NAV Online Számla csak a magyar modulban, USA/általános profilban helyi PDF bizonylat, letölthető és e-mailben kiküldhető) | **nyitott: az Invoicing szál javasolja** | **nyitott** | **nyitott** | – |
 
 - **Próba:** nincs végleges ingyenes csomag induláskor; **30 napos próba** (a mai 14 nap helyett). A Barát csomag nem ajánlhat és nem kap jutalmat (D23).
-- **Kiegészítők (havi, nettó):** Gyártás az Üzlet csomaghoz 6 990 Ft; extra csatorna/csatlakozó 2 990 Ft; extra felhasználó 2 490 Ft; extra telephely 2 990 Ft; AI-csomag (+1 000 kérés) 4 990 Ft.
+- **Kiegészítők (havi, nettó):** Gyártás az Üzlet csomaghoz 6 990 Ft (bruttó 8 877 Ft); extra csatorna/csatlakozó 2 990 Ft (3 797 Ft); extra felhasználó 2 490 Ft (3 162 Ft); extra telephely 2 990 Ft (3 797 Ft); AI-csomag (+1 000 kérés) 4 990 Ft (6 337 Ft). A zárójeles bruttó csak tájékoztató.
 - **Előzetes:** az AI-kvóta, -keret és -ár (a modellszolgáltató és a költség nyitott, Channels TD20); a végleges kerekítés az árjegyzék feltöltésekor.
 - **A mai kódtól való eltérés (követő munka a nyilvános indulás előtt):** a `PlanSeeder` Start (3 990 Ft), Üzlet (7 990 Ft), Prémium (14 990 Ft) és Barát csomagot, a Marketplace és az AI kiegészítőt (1 000 Ft) tartalmazza, más limitekkel; nincs csomagonkénti webshop-csatorna- és rendelésszám-limitkulcs, az AI-keret költségkeret (cent); a próba 14 nap; az extra felhasználó, telephely, csatorna és az AI-csomag kiegészítő nincs. A döntésben nincs Start csomag.
 
