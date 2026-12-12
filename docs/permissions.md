@@ -91,6 +91,18 @@ Az `import.run` önmagában nem elég: az adott import célja a saját jogosults
 | `invoicing.invoices.view` | ✓ | ✓ | – | ✓ | számlák listájának és adatainak megtekintése |
 | `invoicing.invoices.manage` | ✓ | ✓ | – | – | piszkozat-számla létrehozása, módosítása és törlése |
 
+## manufacturing
+
+| Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
+|---|---|---|---|---|---|
+| `manufacturing.boms.view` | ✓ | ✓ | – | – | anyagjegyzékek és verziók olvasása |
+| `manufacturing.boms.manage` | ✓ | ✓ | – | – | anyagjegyzék létrehozása, szerkesztése, aktiválása, archiválása |
+| `manufacturing.orders.view` | ✓ | ✓ | – | ✓ | a modul áttekintője és súgója, rendelések, készrejelentések, hiánylista, riportok olvasása |
+| `manufacturing.orders.manage` | ✓ | ✓ | – | – | rendelés létrehozása, kiadása, megszakítása, lezárása; visszavonás; egyszerű összeszerelés |
+| `manufacturing.orders.complete` | ✓ | ✓ | – | – | készrejelentés rögzítése kiadott rendelésre |
+| `manufacturing.costs.view` | ✓ | ✓ | – | ✓ | költség- és önköltségadatok megjelenítése és exportja |
+| `manufacturing.settings.manage` | ✓ | – | – | – | gyártási mód, alapértelmezett telephely, túlgyártási tűrés |
+
 ## purchasing
 
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |

@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Manufacturing\Http\Controllers;
+
+use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Manufacturing\Settings\SettingsStore;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
+
+final readonly class OverviewController
+{
+    public function __construct(private SettingsStore $settings, private TenantPermissions $permissions) {}
+
+    public function show(Request $request): InertiaResponse|JsonResponse
+    {
+        Gate::authorize('manufacturing.orders.view');
+
+        $settings = $this->settings->current();
+        $payload = [
+            'mode' => $settings->mode->value,
+            'mode_label' => $settings->mode->label(),
+            'can_manage_settings' => $request->user() !== null && $this->permissions->allows($request->user(), 'manufacturing.settings.manage'),
+        ];
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json($payload);
+        }
+
+        return Inertia::render('manufacturing/Index', $payload);
+    }
+}
