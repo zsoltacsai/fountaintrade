@@ -89,6 +89,24 @@ final class ClientErrorPagesTest extends TestCase
         $this->assertNoInternalDetails($response->getContent());
     }
 
+    public function test_the_unavailable_page_shows_the_support_address_without_a_reference_and_client_errors_do_not(): void
+    {
+        config(['platform.support_email' => 'support@vendolum.example']);
+
+        $this->withSession(['locale' => 'en'])->get('/_test/errors/503')
+            ->assertStatus(503)
+            ->assertSee('mailto:support@vendolum.example?subject='.rawurlencode('Problem report'), false)
+            ->assertDontSee('Reference:', false);
+
+        foreach (['/_test/errors/403', '/_test/errors/404', '/_test/errors/419'] as $uri) {
+            $this->get($uri)->assertDontSee('support@vendolum.example', false);
+        }
+
+        config(['platform.support_email' => null]);
+
+        $this->get('/_test/errors/503')->assertStatus(503)->assertDontSee('mailto:', false);
+    }
+
     public function test_the_page_follows_the_browser_language_on_routes_without_a_session(): void
     {
         $this->get('/_test/errors/does-not-exist', ['Accept-Language' => 'hu'])

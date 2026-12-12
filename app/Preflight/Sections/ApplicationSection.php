@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Preflight\Sections;
 
+use App\Exceptions\SupportAddress;
 use App\Preflight\CheckResult;
 use App\Preflight\CheckStatus;
 use App\Preflight\PreflightSection;
@@ -70,13 +71,11 @@ final readonly class ApplicationSection implements PreflightSection
 
     private function supportContact(): CheckResult
     {
-        $address = $this->config->get('platform.support_email');
-
         return CheckResult::when(
-            is_string($address) && filter_var($address, FILTER_VALIDATE_EMAIL) !== false,
+            SupportAddress::valid($this->config->get('platform.support_email')) !== null,
             'support-contact',
             'SUPPORT_EMAIL is set: the server error page shows the support address.',
-            'SUPPORT_EMAIL is empty or not an e-mail address: the server error page shows no support address; the support address is an owner decision.',
+            'SUPPORT_EMAIL is empty or not one plain e-mail address (letters, digits and . _ + - only): the server error page shows no support address; the support address is an owner decision.',
             CheckStatus::Warn,
         );
     }

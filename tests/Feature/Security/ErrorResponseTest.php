@@ -121,15 +121,62 @@ final class ErrorResponseTest extends TestCase
         $this->assertNoInternalDetails($response);
     }
 
-    public function test_the_support_address_is_hidden_when_it_is_not_configured_or_not_valid(): void
+    public function test_the_english_page_uses_the_english_subject(): void
     {
-        foreach ([null, '', 'not-an-address'] as $value) {
-            config(['platform.support_email' => $value]);
+        config(['platform.support_email' => 'support@vendolum.example']);
 
-            $this->get('/_test/http-500', ['Accept' => 'text/html'])
-                ->assertStatus(500)
-                ->assertDontSee('mailto:', false);
-        }
+        $response = $this->withSession(['locale' => 'en'])->get('/_test/http-500', ['Accept' => 'text/html']);
+
+        $response->assertStatus(500);
+        $response->assertSee('mailto:support@vendolum.example?subject='.rawurlencode('Problem report '.$this->referenceFrom($response)), false);
+    }
+
+    public function test_the_address_is_percent_encoded_in_the_link_and_only_the_subject_is_a_parameter(): void
+    {
+        config(['platform.support_email' => 'help+pilot@vendolum.example']);
+
+        $response = $this->get('/_test/http-500', ['Accept' => 'text/html']);
+
+        $response->assertSee('mailto:help%2Bpilot@vendolum.example?subject=', false);
+        $this->assertSame(1, substr_count((string) $response->getContent(), '?subject='));
+        $this->assertStringNotContainsString('&amp;', (string) $response->getContent());
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function unsafeSupportAddresses(): array
+    {
+        return [
+            'null' => [null],
+            'empty' => [''],
+            'not an address' => ['not-an-address'],
+            'a query parameter' => ['a@vendolum.example?bcc=b@vendolum.example'],
+            'a fragment' => ['a@vendolum.example#x'],
+            'a comma' => ['a@vendolum.example,b@vendolum.example'],
+            'a semicolon' => ['a@vendolum.example;b@vendolum.example'],
+            'two addresses' => ['a@vendolum.example b@vendolum.example'],
+            'a line break' => ["a@vendolum.example\r\nBcc: b@vendolum.example"],
+            'a trailing line break' => ["a@vendolum.example\n"],
+            'an ampersand' => ['a&b@vendolum.example'],
+            'a percent sign' => ['a%40b@vendolum.example'],
+            'a display name' => ['Support <a@vendolum.example>'],
+            'a space' => ['a b@vendolum.example'],
+            'a quoted local part' => ['"a?b"@vendolum.example'],
+            'an address without a dot in the domain' => ['a@localhost'],
+            'a non-string' => [['a@vendolum.example']],
+        ];
+    }
+
+    #[DataProvider('unsafeSupportAddresses')]
+    public function test_an_unsafe_or_invalid_support_address_is_hidden(mixed $value): void
+    {
+        config(['platform.support_email' => $value]);
+
+        $this->get('/_test/http-500', ['Accept' => 'text/html'])
+            ->assertStatus(500)
+            ->assertDontSee('mailto:', false)
+            ->assertDontSee('bcc', false);
     }
 
     public function test_the_support_address_is_not_shown_on_client_error_pages_or_in_json(): void

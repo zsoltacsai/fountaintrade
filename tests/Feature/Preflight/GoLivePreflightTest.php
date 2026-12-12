@@ -184,6 +184,8 @@ final class GoLivePreflightTest extends TestCase
             'error reporting off' => [['error-reporting.dsn' => null], 'error-reporting'],
             'no support address' => [['platform.support_email' => null], 'support-contact'],
             'invalid support address' => [['platform.support_email' => 'not-an-address'], 'support-contact'],
+            'support address with a query parameter' => [['platform.support_email' => 'a@vendolum.example?bcc=b@vendolum.example'], 'support-contact'],
+            'two support addresses' => [['platform.support_email' => 'a@vendolum.example,b@vendolum.example'], 'support-contact'],
             'no smtp credentials' => [['mail.mailers.smtp.username' => null], 'mail-smtp-credentials'],
             'resend key in an unknown format' => [self::resend(['services.resend.key' => 'not-a-resend-key']), 'mail-resend-key-format'],
             'invalid platform admin entry' => [['platform.admins' => ['owner@example.org', 'not-an-address']], 'platform-admins'],

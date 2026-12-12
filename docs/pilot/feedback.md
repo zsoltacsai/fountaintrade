@@ -13,9 +13,9 @@
 
 ## 2. A hibaoldalon megjelenő cím (megvalósítva, alapból rejtett)
 
-- A `SUPPORT_EMAIL` környezeti változó (`config/platform.php` `support_email`; a `compose.prod.yaml` átadja) tölti ki. **Üresen vagy érvénytelen címmel az oldalon semmi nem jelenik meg.**
-- Az 5xx hibaoldalon (500, 503) a „hivatkozási azonosító” alatt egy `mailto:` hivatkozás jelenik meg, a tárgyban a hibahivatkozással (`Hibabejelentés <azonosító>` / `Problem report <id>`, a bérlő nyelvén). 4xx oldalon és JSON-válaszban nem jelenik meg.
-- Az `ft:preflight` `support-contact` ellenőrzése `WARN`, amíg a cím üres vagy nem e-mail-cím; ez tudatos Tulajdonosi döntést kényszerít ki, mielőtt a `--strict` zöld lehetne ([`../operations/preflight.md`](../operations/preflight.md)).
+- A `SUPPORT_EMAIL` környezeti változó (`config/platform.php` `support_email`; a `compose.prod.yaml` átadja) tölti ki. **Üresen vagy érvénytelen címmel az oldalon semmi nem jelenik meg.** Érvényes az egyetlen, egyszerű cím (betű, szám, `.`, `_`, `+`, `-`, a tartományban legalább egy pont); a `?`, `&`, `#`, `%`, szóköz, vessző, pontosvessző, sortörés, megjelenített név és több cím **elutasított** (különben a `mailto:` további paramétert, pl. másolatot nyithatna). A cím a hivatkozásban százalékkódolva szerepel, csak a tárgy külön paraméter.
+- Az 5xx hibaoldalon (500 és 503) egy `mailto:` hivatkozás jelenik meg. **500-nál** a tárgyban a hibahivatkozás szerepel (`Hibabejelentés <azonosító>` / `Problem report <id>`, a bérlő nyelvén). **503-nál** (a „hamarosan újra elérhető vagyunk” oldal) hibahivatkozás nincs, a tárgy általános (`Hibabejelentés` / `Problem report`); a 503 kivételeket a rendszer szándékosan nem jelenti és nem azonosítja. A telepítő saját karbantartási oldala (`ft-deploy maintenance on`, nginx) statikus, **azon cím nem jelenik meg**. 4xx oldalon és JSON-válaszban a cím nem jelenik meg.
+- Az `ft:preflight` `support-contact` ellenőrzése `WARN`, amíg a cím üres vagy nem egyetlen, egyszerű e-mail-cím; ez tudatos Tulajdonosi döntést kényszerít ki, mielőtt a `--strict` zöld lehetne ([`../operations/preflight.md`](../operations/preflight.md)).
 - Beállítás az éles `app.env`-ben: `SUPPORT_EMAIL=contact@vendolum.com`. **A címet csak akkor szabad beállítani, ha a postafiók létezik és figyelt** (D3/D12: a domain levelezése): különben a bérlő egy olvasatlan címre ír. A compose alapértéke üres (rejtett), a beállítás tudatos lépés.
 
 ## 3. Mit adjon meg a bejelentő (sablon)

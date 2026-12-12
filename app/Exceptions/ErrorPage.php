@@ -100,9 +100,9 @@ final readonly class ErrorPage
      */
     private function support(int $status, ?string $reference): ?array
     {
-        $address = config('platform.support_email');
+        $address = SupportAddress::valid(config('platform.support_email'));
 
-        if ($status < 500 || ! is_string($address) || filter_var($address, FILTER_VALIDATE_EMAIL) === false) {
+        if ($status < 500 || $address === null) {
             return null;
         }
 
@@ -110,7 +110,7 @@ final readonly class ErrorPage
 
         return [
             'address' => $address,
-            'link' => 'mailto:'.$address.'?subject='.rawurlencode($subject),
+            'link' => SupportAddress::mailto($address, $subject),
         ];
     }
 
