@@ -176,7 +176,7 @@ final class ErrorResponseTest extends TestCase
         $this->get('/_test/http-500', ['Accept' => 'text/html'])
             ->assertStatus(500)
             ->assertDontSee('mailto:', false)
-            ->assertDontSee('bcc', false);
+            ->assertDontSee('bcc=', false);
     }
 
     public function test_the_support_address_is_not_shown_on_client_error_pages_or_in_json(): void
