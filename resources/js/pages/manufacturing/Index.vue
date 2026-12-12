@@ -7,6 +7,7 @@ defineProps<{
     mode: string;
     mode_label: string;
     can_view_boms: boolean;
+    can_view_orders: boolean;
     can_manage_settings: boolean;
 }>();
 
@@ -44,6 +45,13 @@ const { t } = useI18n();
                 class="underline"
             >
                 {{ t('manufacturing::boms.nav') }}
+            </Link>
+            <Link
+                v-if="can_view_orders"
+                href="/app/manufacturing/orders"
+                class="underline"
+            >
+                {{ t('manufacturing::orders.nav') }}
             </Link>
             <Link href="/app/manufacturing/help" class="underline">
                 {{ t('manufacturing::manufacturing.overview.help_link') }}

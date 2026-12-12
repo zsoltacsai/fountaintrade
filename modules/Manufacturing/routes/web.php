@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use FountainTrade\Manufacturing\Http\Controllers\BomController;
 use FountainTrade\Manufacturing\Http\Controllers\HelpController;
+use FountainTrade\Manufacturing\Http\Controllers\OrderController;
 use FountainTrade\Manufacturing\Http\Controllers\OverviewController;
 use FountainTrade\Manufacturing\Http\Controllers\SettingsController;
 use Illuminate\Support\Facades\Route;
@@ -46,4 +47,28 @@ Route::middleware(['web', 'feature:manufacturing.boms', 'auth', 'verified', 'ten
         Route::delete('boms/{bom}', [BomController::class, 'destroy'])
             ->whereNumber('bom')
             ->name('boms.destroy');
+    });
+
+Route::middleware(['web', 'feature:manufacturing.orders', 'auth', 'verified', 'tenant', 'entitlement:manufacturing'])
+    ->prefix('app/manufacturing')
+    ->name('manufacturing.')
+    ->group(function (): void {
+        Route::get('orders', [OrderController::class, 'index'])
+            ->name('orders.index');
+        Route::get('orders/create', [OrderController::class, 'create'])
+            ->name('orders.create');
+        Route::post('orders', [OrderController::class, 'store'])
+            ->name('orders.store');
+        Route::get('orders/{order}', [OrderController::class, 'show'])
+            ->whereNumber('order')
+            ->name('orders.show');
+        Route::put('orders/{order}', [OrderController::class, 'update'])
+            ->whereNumber('order')
+            ->name('orders.update');
+        Route::post('orders/{order}/release', [OrderController::class, 'release'])
+            ->whereNumber('order')
+            ->name('orders.release');
+        Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])
+            ->whereNumber('order')
+            ->name('orders.cancel');
     });

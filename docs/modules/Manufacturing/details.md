@@ -46,9 +46,18 @@ A1–A8 ([`design.md`](design.md) 13.3 pont): az Inventory új mozgás-okai és 
 
 ## Táblák
 
-Kész (M1): `manufacturing_settings` (`tenant_id` egyedi, `mode`, `default_location_id`, `over_completion_basis_points`, `actor_id`, időbélyegek). Kész (M2): `manufacturing_boms`, `manufacturing_bom_lines`, `manufacturing_bom_line_substitutes` (a költség- és pénznem-oszlopok az M6-ban, a melléktermék tábla az M5-ben jön; a gyerektáblák kompozit bérlői kulccsal, törléskor kaszkád). A többi tervezett:
+Kész (M1): `manufacturing_settings` (`tenant_id` egyedi, `mode`, `default_location_id`, `over_completion_basis_points`, `actor_id`, időbélyegek). Kész (M2): `manufacturing_boms`, `manufacturing_bom_lines`, `manufacturing_bom_line_substitutes` (a költség- és pénznem-oszlopok az M6-ban, a melléktermék tábla az M5-ben jön; a gyerektáblák kompozit bérlői kulccsal, törléskor kaszkád). Kész (M3): `manufacturing_orders`, `manufacturing_order_components`, `manufacturing_order_sequences` (bérlőnkénti sorszám, megjelenítés `GY-000001`). A többi tervezett:
 
 Előtag: `manufacturing_`. `manufacturing_boms`, `_bom_lines`, `_bom_line_substitutes`, `_bom_outputs`, `_orders`, `_order_components`, `_order_sequences`, `_completions`, `_completion_lines`, `_completion_line_lots`; oszlopok, kulcsok és indexek: [`design.md`](design.md) 12. pont.
+
+## Gyártási rendelés (M3, `manufacturing.orders` flag)
+
+- Állapotok: `planned`, `released`, `in_progress`, `partially_completed`, `closed`, `cancelled`; az M3-ban a `planned → released → cancelled` átmenetek élnek, a többi az M4-ben jön. Minden átmenet tranzakció `lockForUpdate`-tel és idempotens: ismételt kiadás vagy visszavonás nem ír új eseményt, audit-sort vagy időbélyeget; érvénytelen átmenet `invalid_order_transition` (422).
+- Kiadáskor pillanatkép készül az aznapra érvényes aktív anyagjegyzékről (`bom_id`, `bom_version`) és a komponensekről; a bruttó szükséglet `ceil(sormennyiség × terv / kimenet × (1 + veszteség))` ezred pontossággal, bcmath-tal számolva (nincs int64 túlcsordulás), 999 999 999,999 felett `amount_too_large`. Későbbi BOM-verzió a kiadott rendelést nem módosítja. Aktív anyagjegyzék nélkül `no_active_bom`; a termék, a komponensek és a telephely aktív kell legyen; a készletet a kiadás nem ellenőrzi.
+- Visszavonáshoz indoklás kell (`close_reason_required`); csak tervezett vagy kiadott (még nem fogyasztott) rendelés vonható vissza.
+- A részletező nézet komponensenként: szükséges, felhasznált, készleten (`StockLedger::levelsAt`), lejárt (`StockLots::forProduct`, csak ha van készlet), máshoz foglalt (ugyanazon telephely többi nyitott rendelésének fennmaradó szükséglete), szabad és hiány. Foglalás nincs tárolva, mindig számolt.
+- Szerződés: `ProductionOrderDirectory` (`find`, `open`, `between`), `ProductionOrderStatus`, `ProductionOrderData`; esemény: `ProductionOrderChanged` (`created`, `updated`, `released`, `cancelled`), audit `manufacturing.order.*`.
+- Ismert kompromisszum: a „máshoz foglalt” számítás a nyitott rendelések komponenssorait olvassa, nagy rendelésszámnál az M7-ben érdemes lehet külön foglalási táblára váltani.
 
 ## Jogosultságok (javaslat)
 

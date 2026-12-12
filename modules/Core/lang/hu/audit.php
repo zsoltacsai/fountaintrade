@@ -178,6 +178,10 @@ return [
         'manufacturing_bom_activated' => 'Anyagjegyzék aktiválva',
         'manufacturing_bom_archived' => 'Anyagjegyzék archiválva',
         'manufacturing_bom_deleted' => 'Anyagjegyzék törölve',
+        'manufacturing_order_created' => 'Gyártási rendelés létrehozva',
+        'manufacturing_order_updated' => 'Gyártási rendelés módosítva',
+        'manufacturing_order_released' => 'Gyártási rendelés kiadva',
+        'manufacturing_order_cancelled' => 'Gyártási rendelés visszavonva',
         'manufacturing_settings_updated' => 'Gyártási beállítások módosítva',
     ],
 ];

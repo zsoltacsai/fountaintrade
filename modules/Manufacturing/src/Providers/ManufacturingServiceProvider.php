@@ -9,10 +9,13 @@ use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use FountainTrade\Manufacturing\Contracts\BomDirectory;
+use FountainTrade\Manufacturing\Contracts\ProductionOrderDirectory;
 use FountainTrade\Manufacturing\Events\BomChanged;
 use FountainTrade\Manufacturing\Events\ManufacturingSettingsChanged;
+use FountainTrade\Manufacturing\Events\ProductionOrderChanged;
 use FountainTrade\Manufacturing\Import\BomReferenceGuard;
 use FountainTrade\Manufacturing\Listeners\RecordManufacturingAudit;
+use FountainTrade\Manufacturing\Orders\EloquentProductionOrderDirectory;
 use FountainTrade\Manufacturing\Privacy\ManufacturingTenantData;
 use FountainTrade\Manufacturing\Services\EloquentBomDirectory;
 use FountainTrade\Manufacturing\Services\ManufacturingDataPurger;
@@ -26,6 +29,7 @@ final class ManufacturingServiceProvider extends ServiceProvider
     {
         $this->app->scoped(SettingsStore::class);
         $this->app->singleton(BomDirectory::class, EloquentBomDirectory::class);
+        $this->app->singleton(ProductionOrderDirectory::class, EloquentProductionOrderDirectory::class);
         $this->app->tag([ManufacturingDataPurger::class], TenantDataPurger::TAG);
         $this->app->tag([BomReferenceGuard::class], ImportRevertGuard::TAG);
         $this->app->tag([ManufacturingTenantData::class], TenantPersonalDataSource::SOURCE_TAG);
@@ -38,6 +42,6 @@ final class ManufacturingServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
         $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'manufacturing');
 
-        Event::listen([ManufacturingSettingsChanged::class, BomChanged::class], RecordManufacturingAudit::class);
+        Event::listen([ManufacturingSettingsChanged::class, BomChanged::class, ProductionOrderChanged::class], RecordManufacturingAudit::class);
     }
 }

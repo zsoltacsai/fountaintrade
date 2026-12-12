@@ -178,6 +178,10 @@ return [
         'manufacturing_bom_activated' => 'Bill of materials activated',
         'manufacturing_bom_archived' => 'Bill of materials archived',
         'manufacturing_bom_deleted' => 'Bill of materials deleted',
+        'manufacturing_order_created' => 'Production order created',
+        'manufacturing_order_updated' => 'Production order changed',
+        'manufacturing_order_released' => 'Production order released',
+        'manufacturing_order_cancelled' => 'Production order cancelled',
         'manufacturing_settings_updated' => 'Manufacturing settings changed',
     ],
 ];

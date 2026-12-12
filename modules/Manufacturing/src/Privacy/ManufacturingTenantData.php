@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
 use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Models\BomLine;
+use FountainTrade\Manufacturing\Models\ProductionOrder;
 
 final readonly class ManufacturingTenantData implements TenantDataEraser, TenantPersonalDataSource
 {
@@ -50,13 +51,28 @@ final readonly class ManufacturingTenantData implements TenantDataEraser, Tenant
                 ];
             });
 
+        ProductionOrder::query()
+            ->withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where(static fn ($query) => $query->whereNotNull('note')->orWhereNotNull('close_reason'))
+            ->orderBy('id')
+            ->each(function (ProductionOrder $order) use (&$records): void {
+                $records[] = [
+                    'id' => $order->id,
+                    'number' => $order->number,
+                    'note' => $order->note,
+                    'close_reason' => $order->close_reason,
+                ];
+            });
+
         return new PersonalDataExport('manufacturing_boms', $records);
     }
 
     public function eraseTenant(int $tenantId): ErasureOutcome
     {
         $cleared = Bom::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->update(['note' => null, 'name' => null, 'actor_id' => null])
-            + BomLine::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->whereNotNull('note')->update(['note' => null]);
+            + BomLine::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->whereNotNull('note')->update(['note' => null])
+            + ProductionOrder::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->update(['note' => null, 'close_reason' => null, 'actor_id' => null]);
 
         return new ErasureOutcome('manufacturing_boms', anonymized: $cleared);
     }

@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'title' => 'Production orders',
+    'description' => 'What to make, where and when.',
+    'nav' => 'Production orders',
+    'saved' => 'The production order is saved.',
+    'statuses' => [
+        'planned' => 'Planned',
+        'released' => 'Released',
+        'in_progress' => 'In progress',
+        'partially_completed' => 'Partially completed',
+        'closed' => 'Closed',
+        'cancelled' => 'Cancelled',
+    ],
+    'list' => [
+        'all_statuses' => 'All states',
+        'new' => 'New production order',
+        'empty' => 'There is no production order yet.',
+        'number' => 'Number',
+        'product' => 'Product',
+        'planned' => 'Planned',
+        'completed' => 'Completed',
+        'due' => 'Due',
+        'status' => 'State',
+    ],
+    'edit' => [
+        'product' => 'Product SKU',
+        'location' => 'Location',
+        'planned_quantity' => 'Planned quantity',
+        'due_on' => 'Due date',
+        'note' => 'Note',
+        'save' => 'Save',
+        'release' => 'Release',
+        'cancel' => 'Cancel order',
+        'cancel_reason' => 'Reason for cancelling',
+        'back' => 'Back to the list',
+        'read_only' => 'Only a planned order can be changed.',
+        'bom_version' => 'Bill of materials version',
+        'close_reason' => 'Reason',
+        'components' => 'Components',
+        'required' => 'Required',
+        'consumed' => 'Consumed',
+        'on_hand' => 'On hand',
+        'expired' => 'Expired',
+        'reserved' => 'Reserved by others',
+        'free' => 'Free',
+        'shortage' => 'Shortage',
+    ],
+];
