@@ -33,5 +33,9 @@ return [
     'invalid_operation_key' => 'The operation key must be 8 to 64 letters, digits or . _ : - characters.',
     'operation_key_reused' => 'This operation key already belongs to another order.',
     'insufficient_components' => 'There is not enough of: :components (product id: needed/available).',
+    'invalid_substitute' => 'The chosen substitute is not allowed for this component.',
+    'invalid_by_product' => 'The by-product is not part of the bill of materials.',
+    'already_reversed' => 'This completion has already been reversed.',
+    'not_reversible' => 'This completion cannot be reversed.',
     'generic' => 'The request could not be completed.',
 ];

@@ -36,6 +36,10 @@ final class SaveBomRequest extends FormRequest
             'lines.*.substitutes' => ['nullable', 'array', 'max:10'],
             'lines.*.substitutes.*.sku' => ['required', 'string', 'max:64'],
             'lines.*.substitutes.*.ratio' => ['required', 'string', 'max:12'],
+            'outputs' => ['nullable', 'array', 'max:20'],
+            'outputs.*.sku' => ['required', 'string', 'max:64'],
+            'outputs.*.quantity' => ['required', 'string', 'max:20'],
+            'outputs.*.cost_share_percent' => ['nullable', 'string', 'max:6'],
         ];
     }
 }

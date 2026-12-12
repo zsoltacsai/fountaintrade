@@ -29,6 +29,11 @@ type Bom = {
     fulfilment: string;
     note: string | null;
     lines: Line[];
+    outputs?: {
+        product: Product;
+        quantity: string;
+        cost_share_percent: string;
+    }[];
 };
 
 const props = defineProps<{
@@ -64,6 +69,12 @@ const form = useForm({
     fulfilment: props.bom?.fulfilment ?? 'make_to_stock',
     valid_from: props.bom?.valid_from ?? '',
     valid_to: props.bom?.valid_to ?? '',
+    outputs: (props.bom?.outputs ?? [])
+        .map(
+            (output) =>
+                `${output.product.sku}:${output.quantity}:${output.cost_share_percent}`,
+        )
+        .join(', '),
     lines: (props.bom?.lines.map((line): FormLine => ({
         component_sku: line.component.sku ?? '',
         quantity: line.quantity,
@@ -88,9 +99,29 @@ const parseSubstitutes = (text: string): { sku: string; ratio: string }[] =>
             return { sku, ratio: ratio ?? '1' };
         });
 
+const parseOutputs = (
+    text: string,
+): { sku: string; quantity: string; cost_share_percent: string }[] =>
+    text
+        .split(',')
+        .map((part) => part.trim())
+        .filter((part) => part !== '')
+        .map((part) => {
+            const [sku, quantity, share] = part
+                .split(':')
+                .map((item) => item.trim());
+
+            return {
+                sku,
+                quantity: quantity ?? '1',
+                cost_share_percent: share ?? '0',
+            };
+        });
+
 const submit = (): void => {
     form.transform((data) => ({
         ...data,
+        outputs: parseOutputs(data.outputs),
         lines: data.lines.map((line) => ({
             ...line,
             substitutes: parseSubstitutes(line.substitutes),
@@ -257,6 +288,20 @@ const act = (path: string, method: 'post' | 'delete' = 'post'): void => {
                         @click="form.lines.splice(index, 1)"
                         >{{ t('manufacturing::boms.edit.remove_line') }}</Button
                     >
+                </div>
+
+                <div class="grid gap-2">
+                    <Label for="bom-outputs">{{
+                        t('manufacturing::boms.edit.outputs')
+                    }}</Label>
+                    <Input
+                        id="bom-outputs"
+                        v-model="form.outputs"
+                        data-test="bom-outputs"
+                        :placeholder="
+                            t('manufacturing::boms.edit.outputs_hint')
+                        "
+                    />
                 </div>
 
                 <Button

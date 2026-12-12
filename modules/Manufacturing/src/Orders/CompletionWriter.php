@@ -19,6 +19,9 @@ use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
 use FountainTrade\Manufacturing\Contracts\InvalidProduction;
 use FountainTrade\Manufacturing\Contracts\ProductionOrderStatus;
 use FountainTrade\Manufacturing\Events\ProductionCompleted;
+use FountainTrade\Manufacturing\Models\Bom;
+use FountainTrade\Manufacturing\Models\BomLineSubstitute;
+use FountainTrade\Manufacturing\Models\BomOutput;
 use FountainTrade\Manufacturing\Models\Completion;
 use FountainTrade\Manufacturing\Models\CompletionLine;
 use FountainTrade\Manufacturing\Models\CompletionLineLot;
@@ -68,15 +71,15 @@ final readonly class CompletionWriter
         }
 
         try {
-            return $this->book($order, $key, $good, $scrap, $lotNumber, $expiresOn, $actorId);
-        } catch (UniqueConstraintViolationException $exception) {
+            return $this->book($order, $input, $key, $good, $scrap, $lotNumber, $expiresOn, $actorId);
+        } catch (UniqueConstraintViolationException) {
             return $this->replay($order, $key) ?? throw InvalidProduction::operationKeyReused();
         }
     }
 
-    private function book(ProductionOrder $order, string $key, int $good, int $scrap, ?string $lotNumber, ?string $expiresOn, ?int $actorId): Completion
+    private function book(ProductionOrder $order, CompletionInput $input, string $key, int $good, int $scrap, ?string $lotNumber, ?string $expiresOn, ?int $actorId): Completion
     {
-        return DB::transaction(function () use ($order, $key, $good, $scrap, $lotNumber, $expiresOn, $actorId): Completion {
+        return DB::transaction(function () use ($order, $input, $key, $good, $scrap, $lotNumber, $expiresOn, $actorId): Completion {
             $locked = ProductionOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $replay = $this->replay($locked, $key);
 
@@ -99,8 +102,9 @@ final readonly class CompletionWriter
             }
 
             $components = ProductionOrderComponent::query()->where('order_id', $locked->id)->orderBy('component_product_id')->lockForUpdate()->get();
-            $consumption = $this->consumption(array_values($components->all()), $processed, $planned);
-            $this->assertAvailable($locked, $consumption);
+            $plan = $this->plan(array_values($components->all()), $this->consumption(array_values($components->all()), $processed, $planned), $input->substitutions);
+            $byProducts = $good > 0 ? $this->byProducts($locked, $good, $input->byProducts) : [];
+            $this->assertAvailable($locked, $plan);
 
             $completion = new Completion;
             $completion->fill([
@@ -119,16 +123,11 @@ final readonly class CompletionWriter
 
             $movementIds = [];
 
-            foreach ($components as $component) {
-                $quantity = $consumption[$component->id] ?? 0;
-
-                if ($quantity <= 0) {
-                    continue;
-                }
-
-                $movement = $this->record($locked, $component->component_product_id, '-'.Quantity::fromMillis($quantity), StockMovementReason::ProductionConsumption, $completion, []);
-                $this->line($completion, 'consumption', $component->component_product_id, $movement, $component->id);
-                $component->consumed_quantity = Quantity::fromMillis(Quantity::toMillis($component->consumed_quantity) + $quantity);
+            foreach ($plan as $item) {
+                $movement = $this->record($locked, $item['product_id'], '-'.Quantity::fromMillis($item['quantity']), StockMovementReason::ProductionConsumption, $completion, []);
+                $this->line($completion, 'consumption', $item['product_id'], $movement, $item['component']->id, $item['substitute'] ? Quantity::fromMillis($item['equivalent']) : null);
+                $component = $item['component'];
+                $component->consumed_quantity = Quantity::fromMillis(Quantity::toMillis($component->consumed_quantity) + $item['equivalent']);
                 $component->save();
                 $movementIds[] = $movement->id;
             }
@@ -137,6 +136,12 @@ final readonly class CompletionWriter
                 $lots = $lotNumber === null ? [] : [new StockLotQuantity($lotNumber, $expiresOn, Quantity::fromMillis($good))];
                 $movement = $this->record($locked, $locked->product_id, Quantity::fromMillis($good), StockMovementReason::ProductionOutput, $completion, $lots);
                 $this->line($completion, 'output', $locked->product_id, $movement, null);
+                $movementIds[] = $movement->id;
+            }
+
+            foreach ($byProducts as $productId => $quantity) {
+                $movement = $this->record($locked, $productId, Quantity::fromMillis($quantity), StockMovementReason::ProductionOutput, $completion, []);
+                $this->line($completion, 'by_product', $productId, $movement, null);
                 $movementIds[] = $movement->id;
             }
 
@@ -198,10 +203,123 @@ final readonly class CompletionWriter
     }
 
     /**
+     * @param  list<ProductionOrderComponent>  $components
      * @param  array<int, int>  $consumption
+     * @param  array<int, int>  $substitutions
+     * @return list<array{product_id: int, quantity: int, component: ProductionOrderComponent, substitute: bool, equivalent: int}>
      */
-    private function assertAvailable(ProductionOrder $order, array $consumption): void
+    private function plan(array $components, array $consumption, array $substitutions): array
     {
+        $known = [];
+
+        foreach ($components as $component) {
+            $known[$component->component_product_id] = true;
+        }
+
+        foreach (array_keys($substitutions) as $productId) {
+            if (! isset($known[$productId])) {
+                throw InvalidProduction::invalidSubstitute();
+            }
+        }
+
+        $plan = [];
+
+        foreach ($components as $component) {
+            $equivalent = $consumption[$component->id] ?? 0;
+
+            if ($equivalent <= 0) {
+                continue;
+            }
+
+            $substituteId = $substitutions[$component->component_product_id] ?? null;
+
+            if ($substituteId === null) {
+                $plan[] = ['product_id' => $component->component_product_id, 'quantity' => $equivalent, 'component' => $component, 'substitute' => false, 'equivalent' => $equivalent];
+
+                continue;
+            }
+
+            $ratio = $component->bom_line_id === null ? null : BomLineSubstitute::query()->where('bom_line_id', $component->bom_line_id)->where('substitute_product_id', $substituteId)->value('ratio');
+
+            if ($ratio === null) {
+                throw InvalidProduction::invalidSubstitute();
+            }
+
+            $quantity = (int) bcdiv(bcadd(bcmul((string) $equivalent, (string) Quantity::ratioToTenThousandths((string) $ratio)), '9999'), '10000', 0);
+            $plan[] = ['product_id' => $substituteId, 'quantity' => $quantity, 'component' => $component, 'substitute' => true, 'equivalent' => $equivalent];
+        }
+
+        usort($plan, static fn (array $left, array $right): int => $left['product_id'] <=> $right['product_id']);
+
+        return $plan;
+    }
+
+    /**
+     * @param  array<int, string>  $overrides
+     * @return array<int, int>
+     */
+    private function byProducts(ProductionOrder $order, int $good, array $overrides): array
+    {
+        $outputs = $order->bom_id === null ? collect() : BomOutput::query()->where('bom_id', $order->bom_id)->orderBy('product_id')->get();
+        $bom = $order->bom_id === null ? null : Bom::query()->find($order->bom_id);
+        $allowed = [];
+
+        foreach ($outputs as $output) {
+            $allowed[$output->product_id] = $output;
+        }
+
+        foreach (array_keys($overrides) as $productId) {
+            if (! isset($allowed[$productId])) {
+                throw InvalidProduction::invalidByProduct();
+            }
+        }
+
+        $cumulativeGood = Quantity::toMillis($order->completed_quantity) + $good;
+        $received = $this->receivedByProducts($order);
+        $result = [];
+
+        foreach ($allowed as $productId => $output) {
+            $quantity = isset($overrides[$productId])
+                ? Quantity::toMillis($overrides[$productId])
+                : ($bom === null ? 0 : max(0, (int) bcdiv(bcmul((string) Quantity::toMillis($output->quantity), (string) $cumulativeGood), (string) Quantity::toMillis($bom->output_quantity), 0) - ($received[$productId] ?? 0)));
+
+            if ($quantity > 0) {
+                $result[$productId] = $quantity;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function receivedByProducts(ProductionOrder $order): array
+    {
+        $received = [];
+        $lines = CompletionLine::query()
+            ->where('kind', 'by_product')
+            ->whereIn('completion_id', Completion::query()->where('order_id', $order->id)->select('id'))
+            ->get(['product_id', 'quantity']);
+
+        foreach ($lines as $line) {
+            $received[$line->product_id] = ($received[$line->product_id] ?? 0) + Quantity::toMillis(ltrim($line->quantity, '-')) * (str_starts_with($line->quantity, '-') ? -1 : 1);
+        }
+
+        return $received;
+    }
+
+    /**
+     * @param  list<array{product_id: int, quantity: int, component: ProductionOrderComponent, substitute: bool, equivalent: int}>  $plan
+     */
+    private function assertAvailable(ProductionOrder $order, array $plan): void
+    {
+        $needed = [];
+
+        foreach ($plan as $item) {
+            $needed[$item['product_id']] = ($needed[$item['product_id']] ?? 0) + $item['quantity'];
+        }
+
         $onHand = [];
 
         foreach ($this->ledger->levelsAt($order->location_id) as $level) {
@@ -210,12 +328,11 @@ final readonly class CompletionWriter
 
         $shortages = [];
 
-        foreach (ProductionOrderComponent::query()->where('order_id', $order->id)->orderBy('component_product_id')->get() as $component) {
-            $needed = $consumption[$component->id] ?? 0;
-            $available = $onHand[$component->component_product_id] ?? 0;
+        foreach ($needed as $productId => $quantity) {
+            $available = $onHand[$productId] ?? 0;
 
-            if ($needed > $available) {
-                $shortages[(string) $component->component_product_id] = Quantity::fromMillis($needed).'/'.Quantity::fromMillis($available);
+            if ($quantity > $available) {
+                $shortages[(string) $productId] = Quantity::fromMillis($quantity).'/'.Quantity::fromMillis($available);
             }
         }
 
@@ -254,7 +371,7 @@ final readonly class CompletionWriter
         }
     }
 
-    private function line(Completion $completion, string $kind, int $productId, StockMovementData $movement, ?int $componentId): void
+    private function line(Completion $completion, string $kind, int $productId, StockMovementData $movement, ?int $componentId, ?string $equivalent = null): void
     {
         $line = CompletionLine::query()->create([
             'completion_id' => $completion->id,
@@ -263,6 +380,8 @@ final readonly class CompletionWriter
             'quantity' => $movement->quantity,
             'order_component_id' => $componentId,
             'stock_movement_id' => $movement->id,
+            'substitute' => $equivalent !== null,
+            'equivalent_quantity' => $equivalent,
         ]);
 
         foreach ($movement->lots as $lot) {

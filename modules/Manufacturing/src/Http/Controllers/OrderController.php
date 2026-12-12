@@ -13,6 +13,7 @@ use FountainTrade\Manufacturing\Http\ProductionErrors;
 use FountainTrade\Manufacturing\Http\Requests\AssembleRequest;
 use FountainTrade\Manufacturing\Http\Requests\CancelOrderRequest;
 use FountainTrade\Manufacturing\Http\Requests\CompleteOrderRequest;
+use FountainTrade\Manufacturing\Http\Requests\ReverseCompletionRequest;
 use FountainTrade\Manufacturing\Http\Requests\SaveOrderRequest;
 use FountainTrade\Manufacturing\Models\Completion;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
@@ -22,6 +23,7 @@ use FountainTrade\Manufacturing\Orders\CompletionWriter;
 use FountainTrade\Manufacturing\Orders\OrderAvailability;
 use FountainTrade\Manufacturing\Orders\OrderInput;
 use FountainTrade\Manufacturing\Orders\ProductionOrderWriter;
+use FountainTrade\Manufacturing\Orders\ReversalWriter;
 use FountainTrade\Manufacturing\Settings\SettingsStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -41,6 +43,7 @@ final readonly class OrderController
         private ProductCatalog $products,
         private LocationDirectory $locations,
         private CompletionWriter $completions,
+        private ReversalWriter $reversals,
         private AssemblyService $assembly,
         private SettingsStore $settings,
     ) {}
@@ -155,6 +158,8 @@ final readonly class OrderController
             $scrap === null ? '0' : (string) $scrap,
             $lot === null ? null : (string) $lot,
             $expires === null ? null : (string) $expires,
+            $this->substitutions((array) $request->validated('substitutions', [])),
+            $this->byProducts((array) $request->validated('by_products', [])),
         ), $request->user()?->id));
 
         if ($request->wantsJson() && ! $request->inertia()) {
@@ -169,6 +174,70 @@ final readonly class OrderController
         Inertia::flash('toast', ['type' => 'success', 'message' => __('manufacturing::orders.completed')]);
 
         return redirect()->route('manufacturing.orders.show', $order);
+    }
+
+    public function reverse(ReverseCompletionRequest $request, ProductionOrder $order, int $completion): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('manufacturing.orders.manage');
+
+        $original = Completion::query()->where('order_id', $order->id)->whereKey($completion)->firstOrFail();
+        $reversal = $this->run(fn (): Completion => $this->reversals->reverse($order, $original, (string) $request->validated('operation_key'), (string) $request->validated('reason'), $request->user()?->id));
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            $fresh = ProductionOrder::query()->with('components')->findOrFail($order->id);
+
+            return response()->json([
+                'order' => $this->presenter->present($fresh, $this->presenter->productsFor([$fresh]), $this->presenter->locationNames(), $this->plainComponents($fresh)),
+                'completion' => $this->presenter->presentCompletion($reversal),
+            ], $reversal->wasRecentlyCreated ? 201 : 200);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('manufacturing::orders.reversed')]);
+
+        return redirect()->route('manufacturing.orders.show', $order);
+    }
+
+    /**
+     * @param  array<int, mixed>  $rows
+     * @return array<int, int>
+     */
+    private function substitutions(array $rows): array
+    {
+        $result = [];
+
+        foreach ($rows as $row) {
+            $component = $this->products->findBySku(trim((string) ($row['component_sku'] ?? '')));
+            $substitute = $this->products->findBySku(trim((string) ($row['substitute_sku'] ?? '')));
+
+            if ($component === null || $substitute === null) {
+                throw ProductionErrors::toValidation(InvalidProduction::invalidSubstitute());
+            }
+
+            $result[$component->id] = $substitute->id;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<int, mixed>  $rows
+     * @return array<int, string>
+     */
+    private function byProducts(array $rows): array
+    {
+        $result = [];
+
+        foreach ($rows as $row) {
+            $product = $this->products->findBySku(trim((string) ($row['sku'] ?? '')));
+
+            if ($product === null) {
+                throw ProductionErrors::toValidation(InvalidProduction::invalidByProduct());
+            }
+
+            $result[$product->id] = (string) ($row['quantity'] ?? '0');
+        }
+
+        return $result;
     }
 
     public function close(CancelOrderRequest $request, ProductionOrder $order): RedirectResponse|JsonResponse

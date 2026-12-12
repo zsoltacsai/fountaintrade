@@ -42,6 +42,8 @@ return [
         'component_sku' => 'Component SKU',
         'quantity' => 'Quantity',
         'loss' => 'Loss %',
+        'outputs' => 'By-products (SKU : quantity : cost share %, separated by commas)',
+        'outputs_hint' => 'For example SCRAP:0.5:10, CRUMBS:1:5',
         'substitutes' => 'Substitutes (SKU : ratio, separated by commas)',
         'add_line' => 'Add component',
         'remove_line' => 'Remove',

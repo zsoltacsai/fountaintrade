@@ -39,6 +39,9 @@ final class ProductionErrors
             'over_completion', 'invalid_completion' => 'good_quantity',
             'invalid_operation_key', 'operation_key_reused' => 'operation_key',
             'insufficient_components' => 'components',
+            'invalid_substitute' => 'substitutions',
+            'invalid_by_product' => 'by_products',
+            'already_reversed', 'not_reversible' => 'completion',
             default => 'bom',
         };
     }
@@ -76,6 +79,10 @@ final class ProductionErrors
             'invalid_operation_key' => __('manufacturing::errors.invalid_operation_key'),
             'operation_key_reused' => __('manufacturing::errors.operation_key_reused'),
             'insufficient_components' => __('manufacturing::errors.insufficient_components', ['components' => self::shortages($exception)]),
+            'invalid_substitute' => __('manufacturing::errors.invalid_substitute'),
+            'invalid_by_product' => __('manufacturing::errors.invalid_by_product'),
+            'already_reversed' => __('manufacturing::errors.already_reversed'),
+            'not_reversible' => __('manufacturing::errors.not_reversible'),
             default => __('manufacturing::errors.generic'),
         };
     }

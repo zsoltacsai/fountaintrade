@@ -14,6 +14,7 @@ use FountainTrade\Manufacturing\Events\BomChanged;
 use FountainTrade\Manufacturing\Events\ManufacturingSettingsChanged;
 use FountainTrade\Manufacturing\Events\ProductionCompleted;
 use FountainTrade\Manufacturing\Events\ProductionOrderChanged;
+use FountainTrade\Manufacturing\Events\ProductionReversed;
 use FountainTrade\Manufacturing\Import\BomReferenceGuard;
 use FountainTrade\Manufacturing\Listeners\RecordManufacturingAudit;
 use FountainTrade\Manufacturing\Orders\EloquentProductionOrderDirectory;
@@ -43,6 +44,6 @@ final class ManufacturingServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
         $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'manufacturing');
 
-        Event::listen([ManufacturingSettingsChanged::class, BomChanged::class, ProductionOrderChanged::class, ProductionCompleted::class], RecordManufacturingAudit::class);
+        Event::listen([ManufacturingSettingsChanged::class, BomChanged::class, ProductionOrderChanged::class, ProductionCompleted::class, ProductionReversed::class], RecordManufacturingAudit::class);
     }
 }

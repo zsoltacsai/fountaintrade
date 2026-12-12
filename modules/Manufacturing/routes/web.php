@@ -78,6 +78,10 @@ Route::middleware(['web', 'feature:manufacturing.orders', 'auth', 'verified', 't
         Route::post('orders/{order}/complete', [OrderController::class, 'complete'])
             ->whereNumber('order')
             ->name('orders.complete');
+        Route::post('orders/{order}/completions/{completion}/reverse', [OrderController::class, 'reverse'])
+            ->whereNumber('order')
+            ->whereNumber('completion')
+            ->name('orders.reverse');
         Route::post('orders/{order}/close', [OrderController::class, 'close'])
             ->whereNumber('order')
             ->name('orders.close');

@@ -34,7 +34,7 @@ final readonly class EloquentBomDirectory implements BomDirectory
             ->where(static fn ($query) => $query->whereNull('valid_to')->orWhereDate('valid_to', '>=', $day))
             ->orderByDesc('valid_from')
             ->orderByDesc('version')
-            ->with('lines.substitutes')
+            ->with('lines.substitutes', 'outputs')
             ->first()
             ?->toData();
     }
@@ -45,7 +45,7 @@ final readonly class EloquentBomDirectory implements BomDirectory
             return null;
         }
 
-        return Bom::query()->with('lines.substitutes')->find($id)?->toData();
+        return Bom::query()->with('lines.substitutes', 'outputs')->find($id)?->toData();
     }
 
     public function whereUsed(int $componentProductId): array
@@ -66,7 +66,7 @@ final readonly class EloquentBomDirectory implements BomDirectory
         return array_values(Bom::query()
             ->whereIn('id', $viaLine->merge($viaSubstitute)->unique()->values())
             ->whereIn('status', [BomStatus::Active->value, BomStatus::Draft->value])
-            ->with('lines.substitutes')
+            ->with('lines.substitutes', 'outputs')
             ->orderBy('product_id')
             ->orderByDesc('version')
             ->get()

@@ -13,6 +13,7 @@ use FountainTrade\Manufacturing\Events\BomChanged;
 use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Models\BomLine;
 use FountainTrade\Manufacturing\Models\BomLineSubstitute;
+use FountainTrade\Manufacturing\Models\BomOutput;
 use FountainTrade\Manufacturing\Support\BomGraph;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
@@ -26,6 +27,8 @@ final readonly class BomWriter
     private const int MAX_SUBSTITUTES = 10;
 
     private const int MAX_LOSS_BASIS_POINTS = 9999;
+
+    private const int MAX_OUTPUTS = 20;
 
     private const string FLAG = 'manufacturing.boms';
 
@@ -53,7 +56,7 @@ final readonly class BomWriter
                 $this->writeLines($bom, $input);
                 $this->announce('created', $bom, $actorId);
 
-                return $bom->load('lines.substitutes');
+                return $bom->load('lines.substitutes', 'outputs');
             });
         } catch (UniqueConstraintViolationException) {
             throw InvalidProduction::draftExists();
@@ -80,10 +83,11 @@ final readonly class BomWriter
             $this->fillHeader($locked, $input);
             $locked->save();
             BomLine::query()->where('bom_id', $locked->id)->delete();
+            BomOutput::query()->where('bom_id', $locked->id)->delete();
             $this->writeLines($locked, $input);
             $this->announce('updated', $locked, $actorId);
 
-            return $locked->load('lines.substitutes');
+            return $locked->load('lines.substitutes', 'outputs');
         });
     }
 
@@ -111,7 +115,7 @@ final readonly class BomWriter
                 throw InvalidProduction::invalidTransition();
             }
 
-            $source->loadMissing('lines.substitutes');
+            $source->loadMissing('lines.substitutes', 'outputs');
             $bom = new Bom;
             $bom->fill([
                 'product_id' => $source->product_id,
@@ -145,9 +149,18 @@ final readonly class BomWriter
                 }
             }
 
+            foreach ($source->outputs as $output) {
+                BomOutput::query()->create([
+                    'bom_id' => $bom->id,
+                    'product_id' => $output->product_id,
+                    'quantity' => $output->quantity,
+                    'cost_share_basis_points' => $output->cost_share_basis_points,
+                ]);
+            }
+
             $this->announce('created', $bom, $actorId);
 
-            return $bom->load('lines.substitutes');
+            return $bom->load('lines.substitutes', 'outputs');
         });
     }
 
@@ -163,7 +176,7 @@ final readonly class BomWriter
                 throw InvalidProduction::invalidTransition();
             }
 
-            $current->load('lines.substitutes');
+            $current->load('lines.substitutes', 'outputs');
 
             if ($current->lines->isEmpty()) {
                 throw InvalidProduction::emptyBom();
@@ -299,6 +312,25 @@ final readonly class BomWriter
             }
         }
 
+        $outputSeen = [];
+
+        if (count($input->outputs) > self::MAX_OUTPUTS) {
+            throw InvalidProduction::invalidLine();
+        }
+
+        foreach ($input->outputs as $output) {
+            if ($output->productId === $input->productId || isset($outputSeen[$output->productId]) || Quantity::toMillis($output->quantity) <= 0 || $output->costShareBasisPoints < 0) {
+                throw InvalidProduction::invalidLine();
+            }
+
+            $outputSeen[$output->productId] = true;
+            $ids[] = $output->productId;
+        }
+
+        if (array_sum(array_map(static fn (BomOutputInput $output): int => $output->costShareBasisPoints, $input->outputs)) > 10_000) {
+            throw InvalidProduction::invalidLine();
+        }
+
         $found = $this->assertUsable($ids);
 
         foreach ($input->lines as $line) {
@@ -361,6 +393,10 @@ final readonly class BomWriter
             foreach ($line->substitutes as $substitute) {
                 $ids[] = $substitute->substitute_product_id;
             }
+        }
+
+        foreach ($bom->outputs as $output) {
+            $ids[] = $output->product_id;
         }
 
         $found = $this->assertUsable($ids);
@@ -447,6 +483,15 @@ final readonly class BomWriter
 
     private function writeLines(Bom $bom, BomInput $input): void
     {
+        foreach ($input->outputs as $output) {
+            BomOutput::query()->create([
+                'bom_id' => $bom->id,
+                'product_id' => $output->productId,
+                'quantity' => Quantity::fromMillis(Quantity::toMillis($output->quantity)),
+                'cost_share_basis_points' => $output->costShareBasisPoints,
+            ]);
+        }
+
         foreach ($input->lines as $index => $line) {
             $row = BomLine::query()->create([
                 'bom_id' => $bom->id,

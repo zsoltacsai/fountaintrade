@@ -10,6 +10,7 @@ final readonly class BomInput
 {
     /**
      * @param  list<BomLineInput>  $lines
+     * @param  list<BomOutputInput>  $outputs
      */
     public function __construct(
         public int $productId,
@@ -20,5 +21,6 @@ final readonly class BomInput
         public ?string $validFrom = null,
         public ?string $validTo = null,
         public array $lines = [],
+        public array $outputs = [],
     ) {}
 }

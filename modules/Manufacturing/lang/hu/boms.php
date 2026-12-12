@@ -42,6 +42,8 @@ return [
         'component_sku' => 'Komponens cikkszáma',
         'quantity' => 'Mennyiség',
         'loss' => 'Veszteség %',
+        'outputs' => 'Melléktermékek (cikkszám : mennyiség : költségmegosztás %, vesszővel elválasztva)',
+        'outputs_hint' => 'Például MARADEK:0,5:10, MORZSA:1:5',
         'substitutes' => 'Helyettesítők (cikkszám : arány, vesszővel elválasztva)',
         'add_line' => 'Komponens hozzáadása',
         'remove_line' => 'Törlés',

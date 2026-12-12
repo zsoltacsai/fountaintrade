@@ -1,0 +1,1 @@
+- Visszavonás (M5, `manufacturing.orders` flag): `reversal` típusú készrejelentés `ProductionReversal` mozgásokkal, BOM-melléktermékek (`manufacturing_bom_outputs`), helyettesítő választása és melléktermék a készrejelentéskor, `ProductionReversed` esemény és audit.

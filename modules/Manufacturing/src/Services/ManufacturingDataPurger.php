@@ -18,6 +18,7 @@ final readonly class ManufacturingDataPurger implements TenantDataPurger
         'manufacturing_order_components',
         'manufacturing_orders',
         'manufacturing_order_sequences',
+        'manufacturing_bom_outputs',
         'manufacturing_bom_line_substitutes',
         'manufacturing_bom_lines',
         'manufacturing_boms',

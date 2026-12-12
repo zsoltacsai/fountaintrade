@@ -7,6 +7,7 @@ return [
     'description' => 'What to make, where and when.',
     'nav' => 'Production orders',
     'saved' => 'The production order is saved.',
+    'reversed' => 'Completion reversed.',
     'completed' => 'The completion is recorded.',
     'statuses' => [
         'planned' => 'Planned',
@@ -56,6 +57,10 @@ return [
         'expires' => 'Expiry date',
         'close' => 'Close with shortfall',
         'closing_reason' => 'Reason for closing',
+        'reversal' => 'Reversal',
+        'reversed' => 'Reversed',
+        'reverse' => 'Reverse',
+        'reverse_reason' => 'Reason for the reversal',
         'completions' => 'Completions',
         'sequence' => '#',
         'assemble' => 'Assembly',
