@@ -30,6 +30,16 @@ type CompletionRow = {
     type: string;
     reversed: boolean;
 };
+type CostSummary = {
+    currency: string | null;
+    material: number;
+    labor: number;
+    overhead: number;
+    by_product_credit: number;
+    total: number;
+    unit_cost: string | null;
+    incomplete: boolean;
+};
 type Order = {
     id: number;
     label: string;
@@ -53,6 +63,8 @@ const props = defineProps<{
     can_manage?: boolean;
     can_complete?: boolean;
     completions?: CompletionRow[];
+    costs?: CostSummary | null;
+    planned_costs?: CostSummary | null;
 }>();
 
 const extraError = (errors: object, key: string): string | undefined =>
@@ -256,6 +268,58 @@ const cancel = (): void => {
                 </Button>
             </div>
         </form>
+
+        <section
+            v-if="order && (costs || planned_costs)"
+            class="grid gap-2"
+            data-test="order-costs"
+        >
+            <h2 class="text-sm font-medium">
+                {{ t('manufacturing::orders.edit.costs') }}
+            </h2>
+            <p class="text-xs text-muted-foreground">
+                {{ t('manufacturing::orders.edit.costs_estimate') }}
+            </p>
+            <table class="w-full text-sm">
+                <thead>
+                    <tr class="border-b text-left">
+                        <th class="py-2" />
+                        <th>
+                            {{ t('manufacturing::orders.edit.cost_planned') }}
+                        </th>
+                        <th>
+                            {{ t('manufacturing::orders.edit.cost_actual') }}
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="key in [
+                            'material',
+                            'labor',
+                            'overhead',
+                            'by_product_credit',
+                            'total',
+                            'unit_cost',
+                        ] as const"
+                        :key="key"
+                        class="border-b"
+                    >
+                        <td class="py-2">
+                            {{ t(`manufacturing::orders.edit.cost_${key}`) }}
+                        </td>
+                        <td>{{ planned_costs?.[key] ?? '' }}</td>
+                        <td>{{ costs?.[key] ?? '' }}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <p
+                v-if="costs?.incomplete || planned_costs?.incomplete"
+                class="text-sm text-destructive"
+            >
+                {{ t('manufacturing::orders.edit.cost_incomplete') }}
+            </p>
+        </section>
 
         <section v-if="order && order.components.length > 0" class="grid gap-2">
             <h2 class="text-sm font-medium">

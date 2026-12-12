@@ -18,6 +18,7 @@ use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
 use FountainTrade\Manufacturing\Contracts\InvalidProduction;
 use FountainTrade\Manufacturing\Contracts\ProductionOrderStatus;
+use FountainTrade\Manufacturing\Costing\OrderCostTotals;
 use FountainTrade\Manufacturing\Events\ProductionReversed;
 use FountainTrade\Manufacturing\Models\Completion;
 use FountainTrade\Manufacturing\Models\CompletionLine;
@@ -96,6 +97,14 @@ final readonly class ReversalWriter
                 'expires_on' => $original->expires_on?->toDateString(),
                 'operation_key' => $key,
                 'reason' => mb_substr($reason, 0, 500),
+                'currency_code' => $original->currency_code,
+                'material_cost' => -$original->material_cost,
+                'labor_cost' => -$original->labor_cost,
+                'overhead_cost' => -$original->overhead_cost,
+                'by_product_credit' => -$original->by_product_credit,
+                'unit_cost' => $original->unit_cost,
+                'cost_source' => $original->cost_source,
+                'cost_incomplete' => $original->cost_incomplete,
                 'actor_id' => $actorId,
                 'occurred_at' => now(),
             ]);
@@ -143,6 +152,7 @@ final readonly class ReversalWriter
             $locked->completed_quantity = Quantity::fromMillis($completed);
             $locked->scrapped_quantity = Quantity::fromMillis(max(0, Quantity::toMillis($locked->scrapped_quantity) - Quantity::toMillis($original->scrap_quantity)));
             $locked->actor_id = $actorId;
+            OrderCostTotals::apply($locked, $reversal);
 
             if ($previous === ProductionOrderStatus::PartiallyCompleted && $completed === 0) {
                 $locked->status = ProductionOrderStatus::InProgress;

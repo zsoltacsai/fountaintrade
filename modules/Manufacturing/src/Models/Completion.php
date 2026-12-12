@@ -23,10 +23,18 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $expires_on
  * @property string $operation_key
  * @property string|null $reason
+ * @property string|null $currency_code
+ * @property int $material_cost
+ * @property int $labor_cost
+ * @property int $overhead_cost
+ * @property int $by_product_credit
+ * @property string|null $unit_cost
+ * @property string $cost_source
+ * @property bool $cost_incomplete
  * @property int|null $actor_id
  * @property Carbon $occurred_at
  */
-#[Fillable(['order_id', 'sequence', 'type', 'reverses_id', 'good_quantity', 'scrap_quantity', 'lot_number', 'expires_on', 'operation_key', 'reason', 'actor_id', 'occurred_at'])]
+#[Fillable(['order_id', 'sequence', 'type', 'reverses_id', 'good_quantity', 'scrap_quantity', 'lot_number', 'expires_on', 'operation_key', 'reason', 'currency_code', 'material_cost', 'labor_cost', 'overhead_cost', 'by_product_credit', 'unit_cost', 'cost_source', 'cost_incomplete', 'actor_id', 'occurred_at'])]
 final class Completion extends Model
 {
     use BelongsToTenant;
@@ -51,6 +59,11 @@ final class Completion extends Model
             'good_quantity' => 'decimal:3',
             'scrap_quantity' => 'decimal:3',
             'expires_on' => 'date',
+            'material_cost' => 'integer',
+            'labor_cost' => 'integer',
+            'overhead_cost' => 'integer',
+            'by_product_credit' => 'integer',
+            'cost_incomplete' => 'boolean',
             'occurred_at' => 'datetime',
         ];
     }

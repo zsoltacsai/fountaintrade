@@ -32,6 +32,8 @@ final readonly class SettingsController
                 'mode' => $current->mode->value,
                 'default_location_id' => $current->defaultLocationId,
                 'over_completion_basis_points' => $current->overCompletionBasisPoints,
+                'labor_rate_per_hour' => $current->laborRatePerHour,
+                'overhead_rate_per_hour' => $current->overheadRatePerHour,
             ],
             'modes' => array_map(
                 static fn (ManufacturingMode $mode): array => ['value' => $mode->value, 'label' => $mode->label()],
@@ -71,6 +73,8 @@ final readonly class SettingsController
             mode: ManufacturingMode::from($request->string('mode')->toString()),
             defaultLocationId: $locationId,
             overCompletionBasisPoints: $request->integer('over_completion_basis_points'),
+            laborRatePerHour: $request->has('labor_rate_per_hour') ? $request->integer('labor_rate_per_hour') : $this->settings->current()->laborRatePerHour,
+            overheadRatePerHour: $request->has('overhead_rate_per_hour') ? $request->integer('overhead_rate_per_hour') : $this->settings->current()->overheadRatePerHour,
         ), $request->user()?->id);
 
         if ($request->wantsJson() && ! $request->inertia()) {
@@ -78,6 +82,8 @@ final readonly class SettingsController
                 'mode' => $saved->mode->value,
                 'default_location_id' => $saved->defaultLocationId,
                 'over_completion_basis_points' => $saved->overCompletionBasisPoints,
+                'labor_rate_per_hour' => $saved->laborRatePerHour,
+                'overhead_rate_per_hour' => $saved->overheadRatePerHour,
             ]]);
         }
 

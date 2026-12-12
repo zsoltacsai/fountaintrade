@@ -22,5 +22,9 @@ final readonly class BomInput
         public ?string $validTo = null,
         public array $lines = [],
         public array $outputs = [],
+        public ?int $laborMinutes = null,
+        public ?int $laborCostFixed = null,
+        public ?int $overheadCostFixed = null,
+        public bool $costsProvided = false,
     ) {}
 }

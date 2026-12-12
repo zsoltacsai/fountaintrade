@@ -27,11 +27,14 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $valid_to
  * @property BomFulfilment $fulfilment
  * @property string|null $note
+ * @property int|null $labor_minutes
+ * @property int|null $labor_cost_fixed
+ * @property int|null $overhead_cost_fixed
  * @property int|null $actor_id
  * @property Carbon|null $activated_at
  * @property Carbon|null $archived_at
  */
-#[Fillable(['product_id', 'version', 'status', 'name', 'output_quantity', 'valid_from', 'valid_to', 'fulfilment', 'note', 'actor_id', 'activated_at', 'archived_at'])]
+#[Fillable(['product_id', 'version', 'status', 'name', 'output_quantity', 'valid_from', 'valid_to', 'fulfilment', 'note', 'labor_minutes', 'labor_cost_fixed', 'overhead_cost_fixed', 'actor_id', 'activated_at', 'archived_at'])]
 final class Bom extends Model
 {
     use BelongsToTenant;
@@ -51,6 +54,9 @@ final class Bom extends Model
             'valid_from' => 'date',
             'valid_to' => 'date',
             'fulfilment' => BomFulfilment::class,
+            'labor_minutes' => 'integer',
+            'labor_cost_fixed' => 'integer',
+            'overhead_cost_fixed' => 'integer',
             'activated_at' => 'datetime',
             'archived_at' => 'datetime',
         ];
@@ -90,6 +96,9 @@ final class Bom extends Model
             note: $this->note,
             lines: array_values($this->lines->map(static fn (BomLine $line): BomLineData => $line->toData())->all()),
             outputs: array_values($this->outputs->map(static fn (BomOutput $output): BomOutputData => $output->toData())->all()),
+            laborMinutes: $this->labor_minutes,
+            laborCostFixed: $this->labor_cost_fixed,
+            overheadCostFixed: $this->overhead_cost_fixed,
         );
     }
 }

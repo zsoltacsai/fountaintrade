@@ -13,6 +13,8 @@ const props = defineProps<{
         mode: string;
         default_location_id: number | null;
         over_completion_basis_points: number;
+        labor_rate_per_hour: number;
+        overhead_rate_per_hour: number;
     };
     modes: { value: string; label: string }[];
     locations: { id: number; name: string }[];
@@ -25,6 +27,8 @@ const form = useForm({
     mode: props.settings.mode,
     default_location_id: props.settings.default_location_id as number | null,
     over_completion_basis_points: props.settings.over_completion_basis_points,
+    labor_rate_per_hour: props.settings.labor_rate_per_hour,
+    overhead_rate_per_hour: props.settings.overhead_rate_per_hour,
 });
 
 const submit = (): void => {
@@ -117,6 +121,39 @@ const submit = (): void => {
                 <InputError
                     :message="form.errors.over_completion_basis_points"
                 />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="manufacturing-labor-rate">{{
+                    t('manufacturing::manufacturing.settings.labor_rate')
+                }}</Label>
+                <Input
+                    id="manufacturing-labor-rate"
+                    v-model.number="form.labor_rate_per_hour"
+                    data-test="manufacturing-labor-rate"
+                    type="number"
+                    min="0"
+                    step="1"
+                />
+                <InputError :message="form.errors.labor_rate_per_hour" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="manufacturing-overhead-rate">{{
+                    t('manufacturing::manufacturing.settings.overhead_rate')
+                }}</Label>
+                <Input
+                    id="manufacturing-overhead-rate"
+                    v-model.number="form.overhead_rate_per_hour"
+                    data-test="manufacturing-overhead-rate"
+                    type="number"
+                    min="0"
+                    step="1"
+                />
+                <p class="text-xs text-muted-foreground">
+                    {{ t('manufacturing::manufacturing.settings.rate_hint') }}
+                </p>
+                <InputError :message="form.errors.overhead_rate_per_hour" />
             </div>
 
             <Button type="submit" :disabled="form.processing" class="w-fit">

@@ -125,6 +125,9 @@ final readonly class BomWriter
                 'output_quantity' => $source->output_quantity,
                 'fulfilment' => $source->fulfilment,
                 'note' => $source->note,
+                'labor_minutes' => $source->labor_minutes,
+                'labor_cost_fixed' => $source->labor_cost_fixed,
+                'overhead_cost_fixed' => $source->overhead_cost_fixed,
                 'actor_id' => $actorId,
             ]);
             $bom->save();
@@ -477,6 +480,13 @@ final readonly class BomWriter
         $bom->note = $this->text($input->note, 500);
         $bom->output_quantity = Quantity::fromMillis(Quantity::toMillis($input->outputQuantity));
         $bom->fulfilment = $input->fulfilment;
+
+        if ($input->costsProvided) {
+            $bom->labor_minutes = $input->laborMinutes;
+            $bom->labor_cost_fixed = $input->laborCostFixed;
+            $bom->overhead_cost_fixed = $input->overheadCostFixed;
+        }
+
         $bom->setAttribute('valid_from', $this->date($input->validFrom));
         $bom->setAttribute('valid_to', $this->date($input->validTo));
     }

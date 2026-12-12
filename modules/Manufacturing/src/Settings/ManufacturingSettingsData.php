@@ -10,6 +10,8 @@ final readonly class ManufacturingSettingsData
         public ManufacturingMode $mode,
         public ?int $defaultLocationId,
         public int $overCompletionBasisPoints,
+        public int $laborRatePerHour = 0,
+        public int $overheadRatePerHour = 0,
     ) {}
 
     public static function defaults(): self

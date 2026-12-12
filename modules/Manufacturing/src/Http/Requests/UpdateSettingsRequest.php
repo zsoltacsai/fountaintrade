@@ -12,6 +12,8 @@ final class UpdateSettingsRequest extends FormRequest
 {
     public const int MAX_OVER_COMPLETION_BASIS_POINTS = 5000;
 
+    public const int MAX_HOURLY_RATE = 100_000_000;
+
     public function authorize(): bool
     {
         return true;
@@ -26,6 +28,8 @@ final class UpdateSettingsRequest extends FormRequest
             'mode' => ['required', 'string', Rule::enum(ManufacturingMode::class)],
             'default_location_id' => ['nullable', 'integer', 'min:1'],
             'over_completion_basis_points' => ['required', 'integer', 'min:0', 'max:'.self::MAX_OVER_COMPLETION_BASIS_POINTS],
+            'labor_rate_per_hour' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_HOURLY_RATE],
+            'overhead_rate_per_hour' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_HOURLY_RATE],
         ];
     }
 }

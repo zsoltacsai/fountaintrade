@@ -21,6 +21,8 @@ final class SettingsStore
             'mode' => $data->mode,
             'default_location_id' => $data->defaultLocationId,
             'over_completion_basis_points' => $data->overCompletionBasisPoints,
+            'labor_rate_per_hour' => $data->laborRatePerHour,
+            'overhead_rate_per_hour' => $data->overheadRatePerHour,
             'actor_id' => $actorId,
         ]);
         $setting->save();
@@ -31,6 +33,8 @@ final class SettingsStore
             mode: $data->mode->value,
             defaultLocationId: $data->defaultLocationId,
             overCompletionBasisPoints: $data->overCompletionBasisPoints,
+            laborRatePerHour: $data->laborRatePerHour,
+            overheadRatePerHour: $data->overheadRatePerHour,
             actorId: $actorId,
             occurredAt: now()->toImmutable(),
         ));

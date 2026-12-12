@@ -28,6 +28,9 @@ type Bom = {
     valid_to: string | null;
     fulfilment: string;
     note: string | null;
+    labor_minutes?: number | null;
+    labor_cost_fixed?: number | null;
+    overhead_cost_fixed?: number | null;
     lines: Line[];
     outputs?: {
         product: Product;
@@ -41,6 +44,7 @@ const props = defineProps<{
     fulfilments: { value: string; label: string }[];
     editable: boolean;
     can_manage?: boolean;
+    can_view_costs?: boolean;
 }>();
 
 const { t } = useI18n();
@@ -69,6 +73,9 @@ const form = useForm({
     fulfilment: props.bom?.fulfilment ?? 'make_to_stock',
     valid_from: props.bom?.valid_from ?? '',
     valid_to: props.bom?.valid_to ?? '',
+    labor_minutes: props.bom?.labor_minutes ?? ('' as number | ''),
+    labor_cost_fixed: props.bom?.labor_cost_fixed ?? ('' as number | ''),
+    overhead_cost_fixed: props.bom?.overhead_cost_fixed ?? ('' as number | ''),
     outputs: (props.bom?.outputs ?? [])
         .map(
             (output) =>
@@ -120,7 +127,14 @@ const parseOutputs = (
 
 const submit = (): void => {
     form.transform((data) => ({
-        ...data,
+        ...(props.can_view_costs
+            ? data
+            : {
+                  ...data,
+                  labor_minutes: undefined,
+                  labor_cost_fixed: undefined,
+                  overhead_cost_fixed: undefined,
+              }),
         outputs: parseOutputs(data.outputs),
         lines: data.lines.map((line) => ({
             ...line,
@@ -288,6 +302,42 @@ const act = (path: string, method: 'post' | 'delete' = 'post'): void => {
                         @click="form.lines.splice(index, 1)"
                         >{{ t('manufacturing::boms.edit.remove_line') }}</Button
                     >
+                </div>
+
+                <div v-if="can_view_costs" class="grid gap-2 sm:grid-cols-3">
+                    <div class="grid gap-2">
+                        <Label for="bom-labor-minutes">{{
+                            t('manufacturing::boms.edit.labor_minutes')
+                        }}</Label>
+                        <Input
+                            id="bom-labor-minutes"
+                            v-model="form.labor_minutes"
+                            data-test="bom-labor-minutes"
+                            inputmode="numeric"
+                        />
+                    </div>
+                    <div class="grid gap-2">
+                        <Label for="bom-labor-fixed">{{
+                            t('manufacturing::boms.edit.labor_cost_fixed')
+                        }}</Label>
+                        <Input
+                            id="bom-labor-fixed"
+                            v-model="form.labor_cost_fixed"
+                            data-test="bom-labor-fixed"
+                            inputmode="numeric"
+                        />
+                    </div>
+                    <div class="grid gap-2">
+                        <Label for="bom-overhead-fixed">{{
+                            t('manufacturing::boms.edit.overhead_cost_fixed')
+                        }}</Label>
+                        <Input
+                            id="bom-overhead-fixed"
+                            v-model="form.overhead_cost_fixed"
+                            data-test="bom-overhead-fixed"
+                            inputmode="numeric"
+                        />
+                    </div>
                 </div>
 
                 <div class="grid gap-2">

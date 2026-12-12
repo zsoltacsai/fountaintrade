@@ -52,9 +52,13 @@ final readonly class BomPresenter
      * @param  array<int, array<string, mixed>>  $products
      * @return array<string, mixed>
      */
-    public function present(BomData $bom, array $products): array
+    public function present(BomData $bom, array $products, bool $withCosts = false): array
     {
-        return [
+        return ($withCosts ? [
+            'labor_minutes' => $bom->laborMinutes,
+            'labor_cost_fixed' => $bom->laborCostFixed,
+            'overhead_cost_fixed' => $bom->overheadCostFixed,
+        ] : []) + [
             'id' => $bom->id,
             'product' => $products[$bom->productId] ?? ['id' => $bom->productId, 'sku' => null, 'name' => null, 'unit' => null, 'archived' => false],
             'version' => $bom->version,
