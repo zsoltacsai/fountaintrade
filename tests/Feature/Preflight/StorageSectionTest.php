@@ -66,6 +66,19 @@ final class StorageSectionTest extends TestCase
         $this->assertSame('warn', $results['app-files-consistency']->status->value);
     }
 
+    public function test_application_files_that_fall_back_to_the_local_disk_fail_in_the_report(): void
+    {
+        config(['catalog.images.disk' => 'local', 'import.disk' => 'local', 'invoicing.pdf.disk' => 'local']);
+
+        $results = $this->sectionResults(new ProbeOutcome(null, Exposure::Private));
+
+        $this->assertSame('fail', $results['app-files-disk']->status->value);
+
+        foreach (['catalog images', 'import files', 'invoice PDFs'] as $label) {
+            $this->assertStringContainsString($label, $results['app-files-disk']->message);
+        }
+    }
+
     public function test_a_failed_probe_fails_the_roundtrip_with_the_reason(): void
     {
         $results = $this->sectionResults(new ProbeOutcome('Aws\S3\Exception\S3Exception (AccessDenied)', Exposure::Private));

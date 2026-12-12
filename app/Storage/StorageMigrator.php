@@ -88,35 +88,64 @@ final readonly class StorageMigrator
         }
 
         try {
-            $hash = hash_init('sha256');
-
-            while (! feof($stream)) {
-                $chunk = fread($stream, 1048576);
-
-                if ($chunk === false) {
-                    return [MigrationOutcome::Failed, 0, 'the source object could not be read'];
-                }
-
-                hash_update($hash, $chunk);
-                fwrite($buffer, $chunk);
-            }
-
-            rewind($buffer);
-            $expected = hash_final($hash);
-
-            $target->writeStream($path, $buffer, ['visibility' => 'private']);
+            $expected = $this->buffer($stream, $buffer);
         } finally {
             fclose($stream);
+        }
+
+        try {
+            if ($expected === null) {
+                return [MigrationOutcome::Failed, 0, 'the source object could not be read'];
+            }
+
+            $target->writeStream($path, $buffer, ['visibility' => 'private']);
+            $matches = $this->digest($target, $path) === $expected;
+        } catch (Throwable $exception) {
+            return [MigrationOutcome::Failed, 0, $this->removePartial($target, $path, $exception::class.' while writing the target object')];
+        } finally {
             fclose($buffer);
         }
 
-        if ($this->digest($target, $path) !== $expected) {
-            $target->delete($path);
-
-            return [MigrationOutcome::Failed, 0, 'the copy did not match the source checksum and was removed'];
+        if (! $matches) {
+            return [MigrationOutcome::Failed, 0, $this->removePartial($target, $path, 'the copy did not match the source checksum')];
         }
 
         return [MigrationOutcome::Copied, $size, $expected];
+    }
+
+    /**
+     * @param  resource  $stream
+     * @param  resource  $buffer
+     */
+    private function buffer($stream, $buffer): ?string
+    {
+        $hash = hash_init('sha256');
+
+        while (! feof($stream)) {
+            $chunk = fread($stream, 1048576);
+
+            if ($chunk === false) {
+                return null;
+            }
+
+            hash_update($hash, $chunk);
+            fwrite($buffer, $chunk);
+        }
+
+        rewind($buffer);
+
+        return hash_final($hash);
+    }
+
+    private function removePartial(FilesystemAdapter $target, string $path, string $reason): string
+    {
+        try {
+            $target->delete($path);
+
+            return $reason.'; the partial target object was removed';
+        } catch (Throwable) {
+            return $reason.'; the partial target object could not be removed, delete it before the next run';
+        }
     }
 
     private function digest(FilesystemAdapter $disk, string $path): string

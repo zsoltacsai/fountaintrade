@@ -9,7 +9,7 @@
 | Változó | Szerep |
 |---|---|
 | `FILESYSTEM_DISK` | az alapértelmezett lemez; élesen `s3` (a `ft:preflight` `filesystem-default` ellenőrzése) |
-| `APP_FILES_DISK` | a katalógus-képek, az import-fájlok és a számla-PDF-ek lemeze; alapérték `s3`. Csak akkor kell megadni, ha másik, a `config/filesystems.php`-ban definiált lemezre mutat |
+| `APP_FILES_DISK` | a katalógus-képek, az import-fájlok és a számla-PDF-ek lemeze; alapérték a `FILESYSTEM_DISK` értéke (éles telepítésben a compose `s3`-ra állítja). Csak akkor kell megadni, ha másik, a `config/filesystems.php`-ban definiált lemezre mutat |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | az **alkalmazás-fájlok** hozzáférési kulcsa; csak erre a vödörre (lásd 2. pont) |
 | `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_ENDPOINT` | régió, vödör, a szolgáltató S3-végpontja |
 | `AWS_USE_PATH_STYLE_ENDPOINT` | `true`, ha a szolgáltató path-style címzést kér (lásd a szolgáltató leírását); egyébként `false` |

@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Storage;
 use League\Flysystem\Config;
 use League\Flysystem\Filesystem;
 use League\Flysystem\Local\LocalFilesystemAdapter;
+use RuntimeException;
 use Tests\TestCase;
 
 final class StorageMigrationTest extends TestCase
@@ -112,6 +113,54 @@ final class StorageMigrationTest extends TestCase
             ->assertFailed();
 
         $this->assertSame([], Storage::build(config('filesystems.disks.damaged'))->allFiles());
+    }
+
+    public function test_a_write_that_fails_midway_leaves_no_partial_object_and_the_next_run_succeeds(): void
+    {
+        $failures = 0;
+
+        Storage::extend('interrupted', function ($app, array $config) use (&$failures): FilesystemAdapter {
+            $adapter = new class($config['root'], $failures) extends LocalFilesystemAdapter
+            {
+                public function __construct(string $root, private int &$failures)
+                {
+                    parent::__construct($root);
+                }
+
+                public function writeStream(string $path, $contents, Config $config): void
+                {
+                    if ($this->failures > 0) {
+                        $this->failures--;
+                        $this->write($path, 'partial', $config);
+
+                        throw new RuntimeException('connection lost');
+                    }
+
+                    parent::writeStream($path, $contents, $config);
+                }
+            };
+
+            return new FilesystemAdapter(new Filesystem($adapter, $config), $adapter, $config);
+        });
+        config(['filesystems.disks.flaky' => ['driver' => 'interrupted', 'root' => storage_path('framework/testing/disks/flaky')]]);
+        Storage::fake('flaky');
+        $failures = 1;
+
+        $this->artisan('ft:storage:migrate', ['from' => 'source', 'to' => 'flaky', '--execute' => true])
+            ->expectsOutputToContain('copied: 2')
+            ->expectsOutputToContain('failed: 1')
+            ->expectsOutputToContain('the partial target object was removed')
+            ->assertFailed();
+
+        $this->assertCount(2, Storage::build(config('filesystems.disks.flaky'))->allFiles());
+
+        $this->artisan('ft:storage:migrate', ['from' => 'source', 'to' => 'flaky', '--execute' => true])
+            ->expectsOutputToContain('copied: 1, identical: 2')
+            ->assertSuccessful();
+
+        foreach (Storage::disk('source')->allFiles() as $path) {
+            $this->assertSame(hash('sha256', (string) Storage::disk('source')->get($path)), hash('sha256', (string) Storage::build(config('filesystems.disks.flaky'))->get($path)), $path);
+        }
     }
 
     public function test_it_refuses_the_same_disk_the_same_location_and_an_unknown_disk(): void

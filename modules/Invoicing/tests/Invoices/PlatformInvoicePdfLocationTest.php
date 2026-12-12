@@ -15,10 +15,12 @@ use FountainTrade\Invoicing\Invoices\InvoicePdfLocation;
 use FountainTrade\Invoicing\Invoices\PlatformObjectLock;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -136,6 +138,41 @@ final class PlatformInvoicePdfLocationTest extends TestCase
 
         $this->actAsTenant($platformTenant);
         $this->assertStringStartsWith('platform/invoices/', $this->app->make(InvoicePdfArchive::class)->store($platform->fresh(), self::PDF));
+    }
+
+    public function test_the_object_lock_parameters_are_sent_to_the_configured_pdf_disk(): void
+    {
+        [$platformTenant, $platformManager] = $this->tenantWithMember(SystemRole::Manager);
+        config([
+            'invoicing.pdf.disk' => 'files',
+            'invoicing.retention.platform_tenant_id' => $platformTenant,
+            'invoicing.retention.object_lock.enabled' => true,
+            'invoicing.retention.object_lock.mode' => 'COMPLIANCE',
+        ]);
+        $invoice = $this->issuedInvoice($platformTenant, $platformManager);
+        DB::table('invoicing_invoices')->where('id', $invoice->id)->update(['invoice_date' => '2026-12-16']);
+
+        $writtenPath = '';
+        $writtenContents = '';
+        $writtenOptions = [];
+        $disk = Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('exists')->andReturn(false);
+        $disk->shouldReceive('put')->once()->withArgs(function (string $path, string $contents, array $options) use (&$writtenPath, &$writtenContents, &$writtenOptions): bool {
+            [$writtenPath, $writtenContents, $writtenOptions] = [$path, $contents, $options];
+
+            return true;
+        });
+        Storage::shouldReceive('disk')->with('files')->andReturn($disk);
+
+        $this->actAsTenant($platformTenant);
+        $path = $this->app->make(InvoicePdfArchive::class)->store($invoice->fresh(), self::PDF);
+
+        $this->assertSame($path, $writtenPath);
+        $this->assertStringStartsWith('platform/invoices/', $writtenPath);
+        $this->assertSame(self::PDF, $writtenContents);
+        $this->assertSame('COMPLIANCE', $writtenOptions['params']['ObjectLockMode'] ?? null);
+        $this->assertSame('2039-12-18', $writtenOptions['params']['ObjectLockRetainUntilDate']->format('Y-m-d'));
+        $this->assertSame('private', $writtenOptions['visibility'] ?? null);
     }
 
     public function test_the_retain_until_date_is_computed_in_utc_whatever_the_default_timezone_and_across_a_leap_day(): void
