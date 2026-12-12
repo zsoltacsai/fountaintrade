@@ -8,6 +8,7 @@ use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
 use FountainTrade\Manufacturing\Contracts\BomData;
 use FountainTrade\Manufacturing\Contracts\BomFulfilment;
 use FountainTrade\Manufacturing\Contracts\BomLineData;
+use FountainTrade\Manufacturing\Contracts\BomOutputData;
 use FountainTrade\Manufacturing\Contracts\BomStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -63,9 +64,17 @@ final class Bom extends Model
         return $this->hasMany(BomLine::class, 'bom_id')->orderBy('line_no');
     }
 
+    /**
+     * @return HasMany<BomOutput, $this>
+     */
+    public function outputs(): HasMany
+    {
+        return $this->hasMany(BomOutput::class, 'bom_id')->orderBy('id');
+    }
+
     public function toData(): BomData
     {
-        $this->loadMissing('lines.substitutes');
+        $this->loadMissing('lines.substitutes', 'outputs');
 
         return new BomData(
             id: $this->id,
@@ -80,6 +89,7 @@ final class Bom extends Model
             fulfilment: $this->fulfilment,
             note: $this->note,
             lines: array_values($this->lines->map(static fn (BomLine $line): BomLineData => $line->toData())->all()),
+            outputs: array_values($this->outputs->map(static fn (BomOutput $output): BomOutputData => $output->toData())->all()),
         );
     }
 }

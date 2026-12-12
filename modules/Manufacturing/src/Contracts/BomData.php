@@ -8,6 +8,7 @@ final readonly class BomData
 {
     /**
      * @param  list<BomLineData>  $lines
+     * @param  list<BomOutputData>  $outputs
      */
     public function __construct(
         public int $id,
@@ -22,5 +23,6 @@ final readonly class BomData
         public BomFulfilment $fulfilment,
         public ?string $note,
         public array $lines = [],
+        public array $outputs = [],
     ) {}
 }

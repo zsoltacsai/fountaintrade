@@ -10,6 +10,7 @@ use FountainTrade\Manufacturing\Events\BomChanged;
 use FountainTrade\Manufacturing\Events\ManufacturingSettingsChanged;
 use FountainTrade\Manufacturing\Events\ProductionCompleted;
 use FountainTrade\Manufacturing\Events\ProductionOrderChanged;
+use FountainTrade\Manufacturing\Events\ProductionReversed;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -20,7 +21,7 @@ final readonly class RecordManufacturingAudit
         private LoggerInterface $logger,
     ) {}
 
-    public function handle(ManufacturingSettingsChanged|BomChanged|ProductionOrderChanged|ProductionCompleted $event): void
+    public function handle(ManufacturingSettingsChanged|BomChanged|ProductionOrderChanged|ProductionCompleted|ProductionReversed $event): void
     {
         try {
             $this->audit->record(new AuditEntry(
@@ -28,6 +29,7 @@ final readonly class RecordManufacturingAudit
                     $event instanceof BomChanged => 'manufacturing.bom.'.$event->action,
                     $event instanceof ProductionOrderChanged => 'manufacturing.order.'.$event->action,
                     $event instanceof ProductionCompleted => 'manufacturing.completion.created',
+                    $event instanceof ProductionReversed => 'manufacturing.completion.reversed',
                     default => 'manufacturing.settings.updated',
                 },
                 tenantId: $event->tenantId,
@@ -35,13 +37,13 @@ final readonly class RecordManufacturingAudit
                 subjectType: match (true) {
                     $event instanceof BomChanged => 'manufacturing_bom',
                     $event instanceof ProductionOrderChanged => 'manufacturing_order',
-                    $event instanceof ProductionCompleted => 'manufacturing_completion',
+                    $event instanceof ProductionCompleted, $event instanceof ProductionReversed => 'manufacturing_completion',
                     default => 'manufacturing_settings',
                 },
                 subjectId: match (true) {
                     $event instanceof BomChanged => $event->bomId,
                     $event instanceof ProductionOrderChanged => $event->orderId,
-                    $event instanceof ProductionCompleted => $event->completionId,
+                    $event instanceof ProductionCompleted, $event instanceof ProductionReversed => $event->completionId,
                     default => $event->settingsId,
                 },
                 context: $event->toAuditContext(),

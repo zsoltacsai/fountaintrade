@@ -27,6 +27,8 @@ type CompletionRow = {
     scrap_quantity: string;
     lot_number: string | null;
     occurred_at: string;
+    type: string;
+    reversed: boolean;
 };
 type Order = {
     id: number;
@@ -68,6 +70,7 @@ const form = useForm({
 
 const cancelForm = useForm({ reason: '' });
 const closeForm = useForm({ reason: '' });
+const reverseForm = useForm({ reason: '', operation_key: '' });
 const newKey = (): string =>
     `ui-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 const completeForm = useForm({
@@ -89,6 +92,14 @@ const complete = (): void => {
             completeForm.operation_key = newKey();
         },
     });
+};
+
+const reverse = (completionId: number): void => {
+    reverseForm.operation_key = newKey();
+    reverseForm.post(
+        `/app/manufacturing/orders/${props.order?.id}/completions/${completionId}/reverse`,
+        { onSuccess: () => reverseForm.reset('reason') },
+    );
 };
 
 const close = (): void => {
@@ -307,6 +318,7 @@ const cancel = (): void => {
                         <th>{{ t('manufacturing::orders.edit.good') }}</th>
                         <th>{{ t('manufacturing::orders.edit.scrap') }}</th>
                         <th>{{ t('manufacturing::orders.edit.lot') }}</th>
+                        <th v-if="can_manage" />
                     </tr>
                 </thead>
                 <tbody>
@@ -319,9 +331,40 @@ const cancel = (): void => {
                         <td>{{ row.good_quantity }}</td>
                         <td>{{ row.scrap_quantity }}</td>
                         <td>{{ row.lot_number ?? '' }}</td>
+                        <td v-if="can_manage">
+                            <span v-if="row.type === 'reversal'">
+                                {{ t('manufacturing::orders.edit.reversal') }}
+                            </span>
+                            <span v-else-if="row.reversed">
+                                {{ t('manufacturing::orders.edit.reversed') }}
+                            </span>
+                            <Button
+                                v-else
+                                type="button"
+                                variant="outline"
+                                :disabled="reverseForm.processing"
+                                data-test="reverse-completion"
+                                @click="reverse(row.id)"
+                            >
+                                {{ t('manufacturing::orders.edit.reverse') }}
+                            </Button>
+                        </td>
                     </tr>
                 </tbody>
             </table>
+            <Input
+                v-if="can_manage"
+                v-model="reverseForm.reason"
+                data-test="reverse-reason"
+                :placeholder="t('manufacturing::orders.edit.reverse_reason')"
+            />
+            <InputError :message="reverseForm.errors.reason" />
+            <InputError
+                :message="extraError(reverseForm.errors, 'completion')"
+            />
+            <InputError
+                :message="extraError(reverseForm.errors, 'components')"
+            />
         </section>
 
         <form

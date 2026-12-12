@@ -50,7 +50,7 @@ final readonly class BomController
             $query->whereIn('product_id', array_map(static fn ($product): int => $product->id, $this->products->search($term, 50)));
         }
 
-        $page = $query->with('lines.substitutes')->paginate(self::PER_PAGE)->withQueryString();
+        $page = $query->with('lines.substitutes', 'outputs')->paginate(self::PER_PAGE)->withQueryString();
         $boms = array_values($page->getCollection()->map(static fn (Bom $bom) => $bom->toData())->all());
         $products = $this->presenter->productsFor($boms);
         $payload = [
@@ -206,7 +206,7 @@ final readonly class BomController
     private function summary(array $bom): array
     {
         $bom['lines_count'] = count($bom['lines']);
-        unset($bom['lines']);
+        unset($bom['lines'], $bom['outputs']);
 
         return $bom;
     }

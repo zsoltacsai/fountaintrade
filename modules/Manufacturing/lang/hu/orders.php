@@ -7,6 +7,7 @@ return [
     'description' => 'Mit, hol és mikorra kell legyártani.',
     'nav' => 'Gyártási rendelések',
     'saved' => 'A gyártási rendelés mentve.',
+    'reversed' => 'Készrejelentés visszavonva.',
     'completed' => 'A készrejelentés rögzítve.',
     'statuses' => [
         'planned' => 'Tervezett',
@@ -56,6 +57,10 @@ return [
         'expires' => 'Szavatossági idő',
         'close' => 'Lezárás hiánnyal',
         'closing_reason' => 'A lezárás oka',
+        'reversal' => 'Visszavonás',
+        'reversed' => 'Visszavonva',
+        'reverse' => 'Visszavon',
+        'reverse_reason' => 'A visszavonás oka',
         'completions' => 'Készrejelentések',
         'sequence' => '#',
         'assemble' => 'Összeszerelés',

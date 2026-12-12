@@ -50,6 +50,23 @@ final class Quantity
         return sprintf('%d.%04d', intdiv($value, 10_000), $value % 10_000);
     }
 
+    public static function shareToBasisPoints(string $value): int
+    {
+        $normalized = str_replace(',', '.', trim($value));
+
+        if (preg_match('/^(\d{1,3})(?:\.(\d{1,2}))?$/', $normalized, $parts) !== 1) {
+            throw InvalidProduction::invalidQuantity($value);
+        }
+
+        $basisPoints = ((int) $parts[1]) * 100 + (int) str_pad($parts[2] ?? '', 2, '0');
+
+        if ($basisPoints > 10_000) {
+            throw InvalidProduction::invalidQuantity($value);
+        }
+
+        return $basisPoints;
+    }
+
     public static function percentToBasisPoints(string $value): int
     {
         $normalized = str_replace(',', '.', trim($value));

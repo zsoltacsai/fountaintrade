@@ -86,6 +86,26 @@ final class InvalidProduction extends RuntimeException
         return new self('validity_overlap');
     }
 
+    public static function invalidSubstitute(): self
+    {
+        return new self('invalid_substitute');
+    }
+
+    public static function invalidByProduct(): self
+    {
+        return new self('invalid_by_product');
+    }
+
+    public static function alreadyReversed(): self
+    {
+        return new self('already_reversed');
+    }
+
+    public static function notReversible(): self
+    {
+        return new self('not_reversible');
+    }
+
     public static function featureDisabled(): self
     {
         return new self('feature_disabled');

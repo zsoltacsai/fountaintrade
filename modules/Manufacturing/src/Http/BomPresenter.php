@@ -7,6 +7,7 @@ namespace FountainTrade\Manufacturing\Http;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Manufacturing\Contracts\BomData;
 use FountainTrade\Manufacturing\Contracts\BomLineData;
+use FountainTrade\Manufacturing\Contracts\BomOutputData;
 use FountainTrade\Manufacturing\Contracts\BomSubstituteData;
 
 final readonly class BomPresenter
@@ -23,6 +24,10 @@ final readonly class BomPresenter
 
         foreach ($boms as $bom) {
             $ids[] = $bom->productId;
+
+            foreach ($bom->outputs as $output) {
+                $ids[] = $output->productId;
+            }
 
             foreach ($bom->lines as $line) {
                 $ids[] = $line->componentProductId;
@@ -61,6 +66,11 @@ final readonly class BomPresenter
             'valid_to' => $bom->validTo,
             'fulfilment' => $bom->fulfilment->value,
             'note' => $bom->note,
+            'outputs' => array_map(fn (BomOutputData $output): array => [
+                'product' => $products[$output->productId] ?? ['id' => $output->productId, 'sku' => null, 'name' => null, 'unit' => null, 'archived' => false],
+                'quantity' => $output->quantity,
+                'cost_share_percent' => $this->percent($output->costShareBasisPoints),
+            ], $bom->outputs),
             'has_archived_component' => $this->hasArchivedComponent($bom, $products),
             'lines' => array_map(fn (BomLineData $line): array => [
                 'id' => $line->id,

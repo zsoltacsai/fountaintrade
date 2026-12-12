@@ -9,6 +9,7 @@ use FountainTrade\Manufacturing\Contracts\BomFulfilment;
 use FountainTrade\Manufacturing\Contracts\InvalidProduction;
 use FountainTrade\Manufacturing\Services\BomInput;
 use FountainTrade\Manufacturing\Services\BomLineInput;
+use FountainTrade\Manufacturing\Services\BomOutputInput;
 use FountainTrade\Manufacturing\Services\BomSubstituteInput;
 use FountainTrade\Manufacturing\Support\Quantity;
 
@@ -42,6 +43,18 @@ final readonly class BomInputMapper
             );
         }
 
+        $outputs = [];
+
+        foreach ((array) ($data['outputs'] ?? []) as $output) {
+            $output = (array) $output;
+            $share = $output['cost_share_percent'] ?? null;
+            $outputs[] = new BomOutputInput(
+                $this->productId((string) $output['sku']),
+                (string) $output['quantity'],
+                $share === null || $share === '' ? 0 : Quantity::shareToBasisPoints((string) $share),
+            );
+        }
+
         return new BomInput(
             productId: $productId ?? $this->productId((string) $data['product_sku']),
             outputQuantity: (string) $data['output_quantity'],
@@ -51,6 +64,7 @@ final readonly class BomInputMapper
             validFrom: isset($data['valid_from']) ? (string) $data['valid_from'] : null,
             validTo: isset($data['valid_to']) ? (string) $data['valid_to'] : null,
             lines: $lines,
+            outputs: $outputs,
         );
     }
 

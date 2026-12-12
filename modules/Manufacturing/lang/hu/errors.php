@@ -33,5 +33,9 @@ return [
     'invalid_operation_key' => 'A műveletkulcs 8–64 betű, szám vagy . _ : - karakter lehet.',
     'operation_key_reused' => 'Ez a műveletkulcs már egy másik rendeléshez tartozik.',
     'insufficient_components' => 'Nincs elég készlet ebből: :components (termékazonosító: szükséges/elérhető).',
+    'invalid_substitute' => 'A választott helyettesítő nem engedélyezett ehhez az alkatrészhez.',
+    'invalid_by_product' => 'A melléktermék nem szerepel az anyagjegyzékben.',
+    'already_reversed' => 'Ezt a készrejelentést már visszavonták.',
+    'not_reversible' => 'Ez a készrejelentés nem vonható vissza.',
     'generic' => 'A kérést nem sikerült végrehajtani.',
 ];

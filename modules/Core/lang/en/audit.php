@@ -183,6 +183,7 @@ return [
         'manufacturing_order_released' => 'Production order released',
         'manufacturing_order_cancelled' => 'Production order cancelled',
         'manufacturing_completion_created' => 'Production completion recorded',
+        'manufacturing_completion_reversed' => 'Production completion reversed',
         'manufacturing_settings_updated' => 'Manufacturing settings changed',
     ],
 ];

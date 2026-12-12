@@ -18,8 +18,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $quantity
  * @property int|null $order_component_id
  * @property int $stock_movement_id
+ * @property bool $substitute
+ * @property string|null $equivalent_quantity
  */
-#[Fillable(['completion_id', 'kind', 'product_id', 'quantity', 'order_component_id', 'stock_movement_id'])]
+#[Fillable(['completion_id', 'kind', 'product_id', 'quantity', 'order_component_id', 'stock_movement_id', 'substitute', 'equivalent_quantity'])]
 final class CompletionLine extends Model
 {
     use BelongsToTenant;
@@ -43,6 +45,8 @@ final class CompletionLine extends Model
             'quantity' => 'decimal:3',
             'order_component_id' => 'integer',
             'stock_movement_id' => 'integer',
+            'substitute' => 'boolean',
+            'equivalent_quantity' => 'decimal:3',
         ];
     }
 

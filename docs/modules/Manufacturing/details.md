@@ -70,6 +70,13 @@ Előtag: `manufacturing_`. `manufacturing_boms`, `_bom_lines`, `_bom_line_substi
 - Esemény és audit: `ProductionCompleted` (`manufacturing.completion.created`), mellette a rendelés eseménye (`started`, `updated`, `closed`).
 - Ismert kompromisszumok (M5-re halasztva): soronkénti felülírás és helyettesítő választása nincs, a fogyás mindig a rendelés pillanatképéből jön; visszavonás (`reversal`) még nincs; költség nincs (M6).
 
+## Visszavonás, helyettesítő, melléktermék (M5, `manufacturing.orders` flag)
+
+- Melléktermék az anyagjegyzéken: `manufacturing_bom_outputs` (termék, mennyiség a BOM kimeneti mennyiségére, költségmegosztás százalék, legfeljebb 20 sor, összeg legfeljebb 100%; a fő termék és az ismétlés tiltott; új verzióba másolódik). A készrejelentés a mellékterméket `ProductionOutput` mozgással, `by_product` típusú sorral veszi be, mennyiség `floor(BOM-mennyiség × kész / BOM-kimenet)`; soronként felülírható (`by_products`), de csak a BOM mellékterméke lehet (`invalid_by_product`).
+- Helyettesítő: a készrejelentés `substitutions` listájában komponensenként választható a BOM-sor helyettesítője (`invalid_substitute` más esetén); a helyettesítő mennyisége `ceil(egyenértékű mennyiség × arány / 10000)`, a komponens `consumed_quantity`-je az egyenértékű mennyiséggel nő, a sor `substitute` és `equivalent_quantity` oszlopot kap.
+- Visszavonás: `POST orders/{order}/completions/{completion}/reverse` (`orders.manage`, kötelező `reason` és `operation_key`). Új, `type = reversal` készrejelentést ír `reverses_id`-val, minden tételre fordított előjelű `ProductionReversal` mozgással és az eredeti tételekkel; a rendelés kész és selejt összesítője, a komponensek felhasznált mennyisége csökken. Készrejelentés csak egyszer vonható vissza (`already_reversed`), a visszavonás nem vonható vissza (`not_reversible`); ha a kimeneti készlet már elfogyott, `insufficient_components`, és semmi nem íródik. Lezárt rendelés lezárt marad (T16); a részleges rendelés a nulla kész után `in_progress`. Esemény: `ProductionReversed` (`manufacturing.completion.reversed`).
+- Ismert kompromisszumok: a visszavonás a rendelés pillanatképét nem állítja vissza lezárt rendelésnél; a költség (M6) még nincs; a mellékterméknek nincs külön tétel- vagy lejárat-megadása.
+
 ## Jogosultságok (javaslat)
 
 `manufacturing.boms.view` / `.manage`, `manufacturing.orders.view` / `.manage` / `.complete`, `manufacturing.costs.view`, `manufacturing.settings.manage`; a szerepkör-mátrix: [`design.md`](design.md) 14.1 pont. A [`permissions.md`](../../permissions.md) `## manufacturing` szakasza a modulvázzal (M1) készül, mert az a fájl a jogosultsági teszt forrása.
