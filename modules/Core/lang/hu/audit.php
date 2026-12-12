@@ -182,6 +182,7 @@ return [
         'manufacturing_order_updated' => 'Gyártási rendelés módosítva',
         'manufacturing_order_released' => 'Gyártási rendelés kiadva',
         'manufacturing_order_cancelled' => 'Gyártási rendelés visszavonva',
+        'manufacturing_completion_created' => 'Készrejelentés rögzítve',
         'manufacturing_settings_updated' => 'Gyártási beállítások módosítva',
     ],
 ];

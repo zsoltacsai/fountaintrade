@@ -28,5 +28,10 @@ return [
     'order_not_editable' => 'Csak a tervezett rendelés módosítható.',
     'invalid_order_transition' => 'Ez a művelet a rendelés jelenlegi állapotában nem végezhető el.',
     'close_reason_required' => 'Adj meg indoklást.',
+    'over_completion' => 'A kész mennyiség meghaladná a rendelés által engedett értéket.',
+    'invalid_completion' => 'Adj meg nullánál nagyobb jó vagy selejt mennyiséget; tételszámhoz és lejárathoz jó mennyiség kell.',
+    'invalid_operation_key' => 'A műveletkulcs 8–64 betű, szám vagy . _ : - karakter lehet.',
+    'operation_key_reused' => 'Ez a műveletkulcs már egy másik rendeléshez tartozik.',
+    'insufficient_components' => 'Nincs elég készlet ebből: :components (termékazonosító: szükséges/elérhető).',
     'generic' => 'A kérést nem sikerült végrehajtani.',
 ];

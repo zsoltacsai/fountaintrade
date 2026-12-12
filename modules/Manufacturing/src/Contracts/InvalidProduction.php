@@ -9,7 +9,7 @@ use RuntimeException;
 final class InvalidProduction extends RuntimeException
 {
     /**
-     * @param  array<string, int|string|null>  $context
+     * @param  array<int|string, int|string|null>  $context
      */
     private function __construct(public readonly string $reason, public readonly array $context = [])
     {
@@ -134,6 +134,34 @@ final class InvalidProduction extends RuntimeException
     public static function closeReasonRequired(): self
     {
         return new self('close_reason_required');
+    }
+
+    public static function overCompletion(): self
+    {
+        return new self('over_completion');
+    }
+
+    public static function invalidCompletion(): self
+    {
+        return new self('invalid_completion');
+    }
+
+    public static function invalidOperationKey(): self
+    {
+        return new self('invalid_operation_key');
+    }
+
+    public static function operationKeyReused(): self
+    {
+        return new self('operation_key_reused');
+    }
+
+    /**
+     * @param  array<int|string, string>  $shortages
+     */
+    public static function insufficientComponents(array $shortages): self
+    {
+        return new self('insufficient_components', $shortages);
     }
 
     public static function invalidTransition(): self

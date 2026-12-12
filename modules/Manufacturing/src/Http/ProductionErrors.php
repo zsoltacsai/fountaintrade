@@ -16,6 +16,17 @@ final class ProductionErrors
         ]);
     }
 
+    private static function shortages(InvalidProduction $exception): string
+    {
+        $parts = [];
+
+        foreach ($exception->context as $product => $line) {
+            $parts[] = $product.': '.$line;
+        }
+
+        return implode(', ', $parts);
+    }
+
     private static function field(string $reason): string
     {
         return match ($reason) {
@@ -25,6 +36,9 @@ final class ProductionErrors
             'invalid_due_date' => 'due_on',
             'unknown_location', 'inactive_location' => 'location_id',
             'close_reason_required' => 'reason',
+            'over_completion', 'invalid_completion' => 'good_quantity',
+            'invalid_operation_key', 'operation_key_reused' => 'operation_key',
+            'insufficient_components' => 'components',
             default => 'bom',
         };
     }
@@ -57,6 +71,11 @@ final class ProductionErrors
             'order_not_editable' => __('manufacturing::errors.order_not_editable'),
             'invalid_order_transition' => __('manufacturing::errors.invalid_order_transition'),
             'close_reason_required' => __('manufacturing::errors.close_reason_required'),
+            'over_completion' => __('manufacturing::errors.over_completion'),
+            'invalid_completion' => __('manufacturing::errors.invalid_completion'),
+            'invalid_operation_key' => __('manufacturing::errors.invalid_operation_key'),
+            'operation_key_reused' => __('manufacturing::errors.operation_key_reused'),
+            'insufficient_components' => __('manufacturing::errors.insufficient_components', ['components' => self::shortages($exception)]),
             default => __('manufacturing::errors.generic'),
         };
     }

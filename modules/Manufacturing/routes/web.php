@@ -68,6 +68,19 @@ Route::middleware(['web', 'feature:manufacturing.orders', 'auth', 'verified', 't
         Route::post('orders/{order}/release', [OrderController::class, 'release'])
             ->whereNumber('order')
             ->name('orders.release');
+        Route::get('orders/assemble', [OrderController::class, 'assembleCreate'])
+            ->name('orders.assemble.create');
+        Route::post('orders/assemble', [OrderController::class, 'assemble'])
+            ->name('orders.assemble');
+        Route::post('orders/{order}/start', [OrderController::class, 'start'])
+            ->whereNumber('order')
+            ->name('orders.start');
+        Route::post('orders/{order}/complete', [OrderController::class, 'complete'])
+            ->whereNumber('order')
+            ->name('orders.complete');
+        Route::post('orders/{order}/close', [OrderController::class, 'close'])
+            ->whereNumber('order')
+            ->name('orders.close');
         Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])
             ->whereNumber('order')
             ->name('orders.cancel');

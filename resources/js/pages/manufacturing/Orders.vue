@@ -45,11 +45,18 @@ const search = (page = 1): void => {
                 :title="t('manufacturing::orders.title')"
                 :description="t('manufacturing::orders.description')"
             />
-            <Button v-if="can_manage" as-child>
-                <Link href="/app/manufacturing/orders/create">{{
-                    t('manufacturing::orders.list.new')
-                }}</Link>
-            </Button>
+            <div v-if="can_manage" class="flex gap-2">
+                <Button variant="outline" as-child>
+                    <Link href="/app/manufacturing/orders/assemble">{{
+                        t('manufacturing::orders.edit.assemble')
+                    }}</Link>
+                </Button>
+                <Button as-child>
+                    <Link href="/app/manufacturing/orders/create">{{
+                        t('manufacturing::orders.list.new')
+                    }}</Link>
+                </Button>
+            </div>
         </div>
 
         <select

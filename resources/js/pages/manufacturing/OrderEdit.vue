@@ -20,6 +20,14 @@ type Component = {
     free?: string;
     shortage?: string;
 };
+type CompletionRow = {
+    id: number;
+    sequence: number;
+    good_quantity: string;
+    scrap_quantity: string;
+    lot_number: string | null;
+    occurred_at: string;
+};
 type Order = {
     id: number;
     label: string;
@@ -41,7 +49,12 @@ const props = defineProps<{
     locations: { id: number; name: string }[];
     editable: boolean;
     can_manage?: boolean;
+    can_complete?: boolean;
+    completions?: CompletionRow[];
 }>();
+
+const extraError = (errors: object, key: string): string | undefined =>
+    (errors as Record<string, string | undefined>)[key];
 
 const { t } = useI18n();
 
@@ -54,6 +67,33 @@ const form = useForm({
 });
 
 const cancelForm = useForm({ reason: '' });
+const closeForm = useForm({ reason: '' });
+const newKey = (): string =>
+    `ui-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+const completeForm = useForm({
+    operation_key: newKey(),
+    good_quantity: '',
+    scrap_quantity: '',
+    lot_number: '',
+    expires_on: '',
+});
+
+const start = (): void => {
+    router.post(`/app/manufacturing/orders/${props.order?.id}/start`);
+};
+
+const complete = (): void => {
+    completeForm.post(`/app/manufacturing/orders/${props.order?.id}/complete`, {
+        onSuccess: () => {
+            completeForm.reset();
+            completeForm.operation_key = newKey();
+        },
+    });
+};
+
+const close = (): void => {
+    closeForm.post(`/app/manufacturing/orders/${props.order?.id}/close`);
+};
 
 const submit = (): void => {
     if (props.order === null) {
@@ -190,6 +230,14 @@ const cancel = (): void => {
                     @click="release"
                     >{{ t('manufacturing::orders.edit.release') }}</Button
                 >
+                <Button
+                    v-if="order && can_complete && order.status === 'released'"
+                    type="button"
+                    variant="outline"
+                    data-test="order-start"
+                    @click="start"
+                    >{{ t('manufacturing::orders.edit.start') }}</Button
+                >
                 <Button as-child variant="link">
                     <Link href="/app/manufacturing/orders">{{
                         t('manufacturing::orders.edit.back')
@@ -242,6 +290,103 @@ const cancel = (): void => {
                 </tbody>
             </table>
         </section>
+
+        <section
+            v-if="order && completions && completions.length > 0"
+            class="grid gap-2"
+        >
+            <h2 class="text-sm font-medium">
+                {{ t('manufacturing::orders.edit.completions') }}
+            </h2>
+            <table class="w-full text-sm" data-test="order-completions">
+                <thead>
+                    <tr class="border-b text-left">
+                        <th class="py-2">
+                            {{ t('manufacturing::orders.edit.sequence') }}
+                        </th>
+                        <th>{{ t('manufacturing::orders.edit.good') }}</th>
+                        <th>{{ t('manufacturing::orders.edit.scrap') }}</th>
+                        <th>{{ t('manufacturing::orders.edit.lot') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr
+                        v-for="row in completions"
+                        :key="row.id"
+                        class="border-b"
+                    >
+                        <td class="py-2">{{ row.sequence }}</td>
+                        <td>{{ row.good_quantity }}</td>
+                        <td>{{ row.scrap_quantity }}</td>
+                        <td>{{ row.lot_number ?? '' }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <form
+            v-if="
+                order &&
+                can_complete &&
+                ['released', 'in_progress', 'partially_completed'].includes(
+                    order.status,
+                )
+            "
+            class="grid gap-2 sm:grid-cols-4"
+            @submit.prevent="complete"
+        >
+            <Input
+                v-model="completeForm.good_quantity"
+                data-test="complete-good"
+                inputmode="decimal"
+                :placeholder="t('manufacturing::orders.edit.good')"
+            />
+            <Input
+                v-model="completeForm.scrap_quantity"
+                data-test="complete-scrap"
+                inputmode="decimal"
+                :placeholder="t('manufacturing::orders.edit.scrap')"
+            />
+            <Input
+                v-model="completeForm.lot_number"
+                :placeholder="t('manufacturing::orders.edit.lot')"
+            />
+            <Input v-model="completeForm.expires_on" type="date" />
+            <InputError
+                :message="
+                    completeForm.errors.good_quantity ||
+                    extraError(completeForm.errors, 'components') ||
+                    completeForm.errors.operation_key
+                "
+            />
+            <Button type="submit" :disabled="completeForm.processing">{{
+                t('manufacturing::orders.edit.complete')
+            }}</Button>
+        </form>
+
+        <form
+            v-if="
+                order &&
+                can_manage &&
+                ['in_progress', 'partially_completed'].includes(order.status)
+            "
+            class="flex flex-wrap items-start gap-2"
+            @submit.prevent="close"
+        >
+            <div class="grid gap-2">
+                <Input
+                    v-model="closeForm.reason"
+                    data-test="order-close-reason"
+                    :placeholder="
+                        t('manufacturing::orders.edit.closing_reason')
+                    "
+                />
+                <InputError :message="closeForm.errors.reason" />
+            </div>
+            <Button type="submit" variant="outline">{{
+                t('manufacturing::orders.edit.close')
+            }}</Button>
+        </form>
 
         <form
             v-if="

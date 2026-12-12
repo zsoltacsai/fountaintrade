@@ -10,12 +10,19 @@ use FountainTrade\Manufacturing\Contracts\InvalidProduction;
 use FountainTrade\Manufacturing\Contracts\ProductionOrderStatus;
 use FountainTrade\Manufacturing\Http\OrderPresenter;
 use FountainTrade\Manufacturing\Http\ProductionErrors;
+use FountainTrade\Manufacturing\Http\Requests\AssembleRequest;
 use FountainTrade\Manufacturing\Http\Requests\CancelOrderRequest;
+use FountainTrade\Manufacturing\Http\Requests\CompleteOrderRequest;
 use FountainTrade\Manufacturing\Http\Requests\SaveOrderRequest;
+use FountainTrade\Manufacturing\Models\Completion;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
+use FountainTrade\Manufacturing\Orders\AssemblyService;
+use FountainTrade\Manufacturing\Orders\CompletionInput;
+use FountainTrade\Manufacturing\Orders\CompletionWriter;
 use FountainTrade\Manufacturing\Orders\OrderAvailability;
 use FountainTrade\Manufacturing\Orders\OrderInput;
 use FountainTrade\Manufacturing\Orders\ProductionOrderWriter;
+use FountainTrade\Manufacturing\Settings\SettingsStore;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,6 +40,9 @@ final readonly class OrderController
         private OrderAvailability $availability,
         private ProductCatalog $products,
         private LocationDirectory $locations,
+        private CompletionWriter $completions,
+        private AssemblyService $assembly,
+        private SettingsStore $settings,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -71,6 +81,17 @@ final readonly class OrderController
         ]);
     }
 
+    public function assembleCreate(Request $request): InertiaResponse|JsonResponse
+    {
+        Gate::authorize('manufacturing.orders.manage');
+        Gate::authorize('manufacturing.orders.complete');
+
+        return $this->respond($request, 'manufacturing/Assemble', [
+            'locations' => $this->activeLocations(),
+            'default_location_id' => $this->settings->current()->defaultLocationId,
+        ]);
+    }
+
     public function show(Request $request, ProductionOrder $order): InertiaResponse|JsonResponse
     {
         Gate::authorize('manufacturing.orders.view');
@@ -85,6 +106,8 @@ final readonly class OrderController
             'locations' => $this->activeLocations(),
             'editable' => $order->status === ProductionOrderStatus::Planned && $canManage,
             'can_manage' => $canManage,
+            'can_complete' => $request->user()?->can('manufacturing.orders.complete') ?? false,
+            'completions' => array_values(Completion::query()->where('order_id', $order->id)->with('lines.lots')->orderBy('sequence')->get()->map(fn (Completion $completion): array => $this->presenter->presentCompletion($completion))->all()),
         ]);
     }
 
@@ -111,6 +134,75 @@ final readonly class OrderController
         return $this->saved($request, $this->run(fn (): ProductionOrder => $this->writer->release($order, $request->user()?->id)), 200);
     }
 
+    public function start(Request $request, ProductionOrder $order): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('manufacturing.orders.complete');
+
+        return $this->saved($request, $this->run(fn (): ProductionOrder => $this->writer->start($order, $request->user()?->id)), 200);
+    }
+
+    public function complete(CompleteOrderRequest $request, ProductionOrder $order): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('manufacturing.orders.complete');
+
+        $good = $request->validated('good_quantity');
+        $scrap = $request->validated('scrap_quantity');
+        $lot = $request->validated('lot_number');
+        $expires = $request->validated('expires_on');
+        $completion = $this->run(fn (): Completion => $this->completions->complete($order, new CompletionInput(
+            (string) $request->validated('operation_key'),
+            $good === null ? '0' : (string) $good,
+            $scrap === null ? '0' : (string) $scrap,
+            $lot === null ? null : (string) $lot,
+            $expires === null ? null : (string) $expires,
+        ), $request->user()?->id));
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            $fresh = ProductionOrder::query()->with('components')->findOrFail($order->id);
+
+            return response()->json([
+                'order' => $this->presenter->present($fresh, $this->presenter->productsFor([$fresh]), $this->presenter->locationNames(), $this->plainComponents($fresh)),
+                'completion' => $this->presenter->presentCompletion($completion),
+            ], $completion->wasRecentlyCreated ? 201 : 200);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('manufacturing::orders.completed')]);
+
+        return redirect()->route('manufacturing.orders.show', $order);
+    }
+
+    public function close(CancelOrderRequest $request, ProductionOrder $order): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('manufacturing.orders.manage');
+
+        return $this->saved($request, $this->run(fn (): ProductionOrder => $this->writer->close($order, (string) $request->validated('reason'), $request->user()?->id)), 200);
+    }
+
+    public function assemble(AssembleRequest $request): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('manufacturing.orders.manage');
+        Gate::authorize('manufacturing.orders.complete');
+
+        $product = $this->products->findBySku(trim((string) $request->validated('product_sku')));
+
+        if ($product === null) {
+            throw ProductionErrors::toValidation(InvalidProduction::unknownProduct((string) $request->validated('product_sku')));
+        }
+
+        $lot = $request->validated('lot_number');
+        $expires = $request->validated('expires_on');
+        $note = $request->validated('note');
+        $order = $this->run(fn (): ProductionOrder => $this->assembly->assemble(
+            new OrderInput($product->id, (int) $request->validated('location_id'), (string) $request->validated('planned_quantity'), null, $note === null ? null : (string) $note),
+            (string) $request->validated('operation_key'),
+            $lot === null ? null : (string) $lot,
+            $expires === null ? null : (string) $expires,
+            $request->user()?->id,
+        ));
+
+        return $this->saved($request, $order, 201);
+    }
+
     public function cancel(CancelOrderRequest $request, ProductionOrder $order): RedirectResponse|JsonResponse
     {
         Gate::authorize('manufacturing.orders.manage');
@@ -119,9 +211,12 @@ final readonly class OrderController
     }
 
     /**
-     * @param  callable(): ProductionOrder  $action
+     * @template T
+     *
+     * @param  callable(): T  $action
+     * @return T
      */
-    private function run(callable $action): ProductionOrder
+    private function run(callable $action): mixed
     {
         try {
             return $action();

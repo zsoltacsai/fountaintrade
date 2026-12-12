@@ -11,7 +11,6 @@ use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Manufacturing\Contracts\BomStatus;
 use FountainTrade\Manufacturing\Contracts\InvalidProduction;
 use FountainTrade\Manufacturing\Contracts\ProductionOrderStatus;
-use FountainTrade\Manufacturing\Events\ProductionOrderChanged;
 use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Models\BomLine;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
@@ -30,6 +29,7 @@ final readonly class ProductionOrderWriter
         private LocationDirectory $locations,
         private OrderNumbers $numbers,
         private ModuleGate $gate,
+        private OrderAnnouncer $announcer,
     ) {}
 
     public function create(OrderInput $input, ?int $actorId): ProductionOrder
@@ -53,7 +53,7 @@ final readonly class ProductionOrderWriter
                 'actor_id' => $actorId,
             ]);
             $order->save();
-            $this->announce('created', $order, null, $actorId);
+            $this->announcer->changed('created', $order, null, $actorId);
 
             return $order->load('components');
         });
@@ -81,7 +81,7 @@ final readonly class ProductionOrderWriter
                 'actor_id' => $actorId,
             ]);
             $locked->save();
-            $this->announce('updated', $locked, ProductionOrderStatus::Planned, $actorId);
+            $this->announcer->changed('updated', $locked, ProductionOrderStatus::Planned, $actorId);
 
             return $locked->load('components');
         });
@@ -148,7 +148,62 @@ final readonly class ProductionOrderWriter
             ]);
             $locked->setAttribute('released_at', now());
             $locked->save();
-            $this->announce('released', $locked, ProductionOrderStatus::Planned, $actorId);
+            $this->announcer->changed('released', $locked, ProductionOrderStatus::Planned, $actorId);
+
+            return $locked->load('components');
+        });
+    }
+
+    public function start(ProductionOrder $order, ?int $actorId): ProductionOrder
+    {
+        $this->gate->assert(self::FLAG);
+
+        return DB::transaction(function () use ($order, $actorId): ProductionOrder {
+            $locked = ProductionOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if (in_array($locked->status, [ProductionOrderStatus::InProgress, ProductionOrderStatus::PartiallyCompleted], true)) {
+                return $locked->load('components');
+            }
+
+            if ($locked->status !== ProductionOrderStatus::Released) {
+                throw InvalidProduction::invalidOrderTransition();
+            }
+
+            $locked->fill(['status' => ProductionOrderStatus::InProgress, 'actor_id' => $actorId]);
+            $locked->setAttribute('started_at', now());
+            $locked->save();
+            $this->announcer->changed('started', $locked, ProductionOrderStatus::Released, $actorId);
+
+            return $locked->load('components');
+        });
+    }
+
+    public function close(ProductionOrder $order, string $reason, ?int $actorId): ProductionOrder
+    {
+        $this->gate->assert(self::FLAG);
+
+        $reason = $this->text($reason, 500);
+
+        if ($reason === null) {
+            throw InvalidProduction::closeReasonRequired();
+        }
+
+        return DB::transaction(function () use ($order, $reason, $actorId): ProductionOrder {
+            $locked = ProductionOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === ProductionOrderStatus::Closed) {
+                return $locked->load('components');
+            }
+
+            if (! in_array($locked->status, [ProductionOrderStatus::InProgress, ProductionOrderStatus::PartiallyCompleted], true)) {
+                throw InvalidProduction::invalidOrderTransition();
+            }
+
+            $previous = $locked->status;
+            $locked->fill(['status' => ProductionOrderStatus::Closed, 'close_reason' => $reason, 'actor_id' => $actorId]);
+            $locked->setAttribute('closed_at', now());
+            $locked->save();
+            $this->announcer->changed('closed', $locked, $previous, $actorId);
 
             return $locked->load('components');
         });
@@ -179,7 +234,7 @@ final readonly class ProductionOrderWriter
             $locked->fill(['status' => ProductionOrderStatus::Cancelled, 'close_reason' => $reason, 'actor_id' => $actorId]);
             $locked->setAttribute('cancelled_at', now());
             $locked->save();
-            $this->announce('cancelled', $locked, $previous, $actorId);
+            $this->announcer->changed('cancelled', $locked, $previous, $actorId);
 
             return $locked->load('components');
         });
@@ -228,28 +283,6 @@ final readonly class ProductionOrderWriter
         if (! $location->active) {
             throw InvalidProduction::inactiveLocation();
         }
-    }
-
-    private function announce(string $action, ProductionOrder $order, ?ProductionOrderStatus $previous, ?int $actorId): void
-    {
-        $event = new ProductionOrderChanged(
-            $action,
-            $order->tenant_id,
-            $order->id,
-            $order->number,
-            $order->status->value,
-            $previous?->value,
-            $order->product_id,
-            $order->location_id,
-            $order->planned_quantity,
-            $order->completed_quantity,
-            $actorId,
-            now()->toImmutable(),
-        );
-
-        DB::connection()->afterCommit(static function () use ($event): void {
-            event($event);
-        });
     }
 
     private function text(?string $value, int $max): ?string
