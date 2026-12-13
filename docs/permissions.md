@@ -103,6 +103,19 @@ Az `import.run` önmagában nem elég: az adott import célja a saját jogosults
 | `manufacturing.costs.view` | ✓ | ✓ | – | ✓ | költség- és önköltségadatok megjelenítése és exportja |
 | `manufacturing.settings.manage` | ✓ | – | – | – | gyártási mód, alapértelmezett telephely, túlgyártási tűrés |
 
+## channels
+
+| Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |
+|---|---|---|---|---|---|
+| `channels.connections.view` | ✓ | ✓ | – | – | kapcsolatok és állapotuk megtekintése (titok nélkül), a modul áttekintője és súgója |
+| `channels.connections.manage` | ✓ | – | – | – | kapcsolat létrehozása, párosítás, újrapárosítás, visszavonás, titokrotáció, élesítés (`shadow` → `live`) |
+| `channels.settings.manage` | ✓ | ✓ | – | – | telephelyek, biztonsági tartalék, igazságforrás, importálandó állapotok, szüneteltetés |
+| `channels.links.manage` | ✓ | ✓ | – | – | termék-összerendelés, kizárás, varázsló |
+| `channels.sync.view` | ✓ | ✓ | – | – | szinkron-monitor, futások, hibasor |
+| `channels.sync.manage` | ✓ | ✓ | – | – | újrapróbálás, kézi szinkron és egyeztetés indítása |
+| `channels.orders.view` | ✓ | ✓ | – | ✓ | webshop-rendelések megtekintése és exportja |
+| `channels.orders.approve` | ✓ | ✓ | – | – | webshop-rendelések jóváhagyása és elutasítása |
+
 ## purchasing
 
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |

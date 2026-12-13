@@ -8,7 +8,55 @@
         "inventory": "^2.0"
     },
     "provides": [],
-    "permissions": [],
+    "permissions": {
+        "channels.connections.view": {
+            "description": "View connections and their state (no secrets).",
+            "roles": [
+                "manager"
+            ]
+        },
+        "channels.connections.manage": {
+            "description": "Create, pair, re-pair, revoke, rotate secrets and take connections live.",
+            "roles": []
+        },
+        "channels.settings.manage": {
+            "description": "Locations, stock reserve, source of truth, imported order states and pausing.",
+            "roles": [
+                "manager"
+            ]
+        },
+        "channels.links.manage": {
+            "description": "Product links, exclusions and the matching wizard.",
+            "roles": [
+                "manager"
+            ]
+        },
+        "channels.sync.view": {
+            "description": "View the sync monitor, runs and the dead-letter queue.",
+            "roles": [
+                "manager"
+            ]
+        },
+        "channels.sync.manage": {
+            "description": "Retry items, start manual sync and reconciliation.",
+            "roles": [
+                "manager"
+            ]
+        },
+        "channels.orders.view": {
+            "description": "View and export channel orders.",
+            "roles": [
+                "manager",
+                "accountant"
+            ]
+        },
+        "channels.orders.approve": {
+            "description": "Approve and reject channel orders.",
+            "roles": [
+                "manager"
+            ]
+        }
+    },
     "plans": [],
     "features": {
         "channels.connections": {

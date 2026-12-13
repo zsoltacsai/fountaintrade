@@ -25,6 +25,7 @@ import {
     Smartphone,
     Tags,
     ShieldCheck,
+    Store,
     Truck,
     Users,
     UsersRound,
@@ -200,6 +201,13 @@ const mainNavItems = computed<NavItem[]>(() => [
         icon: Factory,
         feature: 'manufacturing.boms',
         permission: 'manufacturing.orders.view',
+    },
+    {
+        title: 'channels::channels.nav',
+        href: '/app/channels',
+        icon: Store,
+        feature: 'channels.connections',
+        permission: 'channels.connections.view',
     },
     {
         title: 'reports::reports.nav',

@@ -14,4 +14,10 @@ final class ChannelsServiceProvider extends ServiceProvider
     {
         $this->app->singleton(ConnectorRegistry::class, InMemoryConnectorRegistry::class);
     }
+
+    public function boot(): void
+    {
+        $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
+        $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'channels');
+    }
 }

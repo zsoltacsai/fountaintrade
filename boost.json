@@ -17,6 +17,7 @@
         "inertia-vue-development",
         "tailwindcss-development",
         "ft-billing",
+        "ft-channel-connector",
         "ft-feature-flags",
         "ft-handoff",
         "ft-i18n",

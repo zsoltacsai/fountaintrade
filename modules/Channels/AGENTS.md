@@ -21,7 +21,8 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 
 ## Szerződés-igények
 
-- SZ1–SZ3 (csomag, Inventory okok és olvasó): kész (C0). Nyitott: SZ4–SZ14, részletek: `docs/modules/Channels/design.md` 4.5 pont.
+- Kész: SZ1 (csomag; a kapcsolatszám-korlát kulcsa a C3-ban), SZ2 (Inventory `ChannelSale`/`ChannelReturn`), SZ3 (`StockLevelReader`) – C0.
+- Nyitott, a szelet előtt Architekt-feladat: SZ4 (foglalás: puha, a Channels tábláiból; állásfoglalás), SZ5 (Customers író szerződés, C13), SZ6 (Invoicing piszkozat-szerződés, C13, TD12), SZ7 (Reports megjelenítés, C10 után), SZ8 (Catalog képkiadás, C12), SZ9 (közös token-kód, állásfoglalás, C23), SZ10 (kimenő célcím-védelem közös helye, C3-tól belső osztály), SZ13 (Manufacturing `AssemblableQuantity`, M9 után). SZ11, SZ12, SZ14 az `ai` modulé. Részletek: `docs/modules/Channels/design.md` 4.5 pont.
 
 ## Részletek és napló
 
