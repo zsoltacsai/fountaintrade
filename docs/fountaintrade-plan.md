@@ -51,9 +51,13 @@ Tulajdonosi döntés: a Vendolum **nem lesz e-pénztárgép**. Nincs NAV-engedé
 
 A FountainTrade 2.0 **marad PHP 8.5 / Laravel 13 alapon**. A Laravel for Rust próbaszelet mérései nem támasztották alá a váltást (a PHP PDO tranzakciós teszt gyorsabb volt, a HTTP-mérés a hoszt terhelése miatt nem értékelhető, a keretrendszer béta, a hideg release build kb. 43 perc). A kód az `archive/laravel-rust-spike` ágon van megőrizve, a mérések és az újraértékelés feltételei a `docs/laravel-rust-migration-spike.md` fájlban.
 
+### Döntés (2026-12-13, Tulajdonos): a saját számlázó
+
+A platform saját számlázóként is működik. A 2026-12-01-i döntés lényege (a NAV Online Számla API nem számlakibocsátó) megmarad, de a felosztása módosul (TD1, A változat): a saját számlázó új szolgáltató-adapter (`invoicing-own`, szolgáltató-kód `own`) a meglévő `InvoiceProvider` szerződés mögött, a NAV-adatszolgáltatás pedig az `invoicing-hu` országmodul része, amely az alábbi `Invoicing.NavReporting` szerepét átveszi (a kibocsátó a saját számlázó, a NAV csak az adatot kapja). A Billingo és a Számlázz.hu adapter és az `invoice-provider` szabálya (csak adaptermodul deklarálja) nem változik. Országmodul nélkül a saját számlázó nem választható (TD2, A változat; a 13. pont „Kereskedelmi” szintjének saját PDF-számla ígérete ehhez igazodik). A terv: [`modules/Invoicing/own-invoicer/design.md`](modules/Invoicing/own-invoicer/design.md), a szeletek és a tulajdonosi döntések mellette.
+
 ### Döntés (2026-12-01, Architekt-review)
 
-Az **Invoicing szolgáltató** bocsátja ki a számlát; a NAV Online Számla API az elkészült számla adatait fogadó adatszolgáltatási felület, nem számlakibocsátó. Ezért a tenant számlázója Számlázz.hu vagy Billingo, az `invoice-provider` képesség nem tartalmazhat NAV Online Számla modult. A NAV-adatszolgáltatás külön `Invoicing.NavReporting` integráció, amely egy már kiállított számlát kap meg. A NAV Online Számlázó alkalmazás külön termék; hozzá kiállító API-t nem feltételezünk a NAV Online Számla API-ból.
+Az **Invoicing szolgáltató** bocsátja ki a számlát; a NAV Online Számla API az elkészült számla adatait fogadó adatszolgáltatási felület, nem számlakibocsátó. Ezért a tenant számlázója Számlázz.hu vagy Billingo, az `invoice-provider` képesség nem tartalmazhat NAV Online Számla modult. A NAV-adatszolgáltatás külön `Invoicing.NavReporting` integráció, amely egy már kiállított számlát kap meg (a felosztás 2026-12-13-tól módosul: a NAV-adatszolgáltatás az `invoicing-hu` országmodul része, lásd a fenti Tulajdonosi döntést). A NAV Online Számlázó alkalmazás külön termék; hozzá kiállító API-t nem feltételezünk a NAV Online Számla API-ból.
 
 ## 2. Funkcióleltár (1.6.0) és célmodul
 
@@ -76,7 +80,7 @@ Minden meglévő funkció átkerül egy modulba. A modulok kisebbek, mint a `doc
 | Kedvezménykód, kupon, szintkedvezmény, akciók kezelése | `coupons`, `kedvezmenyek.php` | **Discounts** (új modul, lent: 4.a pont) |
 | Kimenő számla, számlaszám-sorozat, MODIFY/STORNO, sor és háttérfeldolgozó, PDF | `invoices`, `InvoiceService.php`, `InvoiceNumbering.php`, `InvoiceProviderInterface.php` | **Invoicing** (mag) + szolgáltató-modulok |
 | Számlázz.hu | `SzamlazzClient.php`, `SzamlazzInvoiceProvider.php` | **Invoicing.Szamlazz** |
-| NAV Online Számla (számlaadat-szolgáltatás, XML, token-cache) | `NavClient.php`, `NavInvoiceXmlBuilder.php` | **Invoicing.NavReporting** (külön adatszolgáltatási integráció, nem számlakibocsátó) |
+| NAV Online Számla (számlaadat-szolgáltatás, XML, token-cache) | `NavClient.php`, `NavInvoiceXmlBuilder.php` | **Invoicing.NavReporting** (külön adatszolgáltatási integráció, nem számlakibocsátó; 2026-12-13-tól az `invoicing-hu` országmodul NAV-adatszolgáltatási része) |
 | Billingo | nincs | **Invoicing.Billingo** (új) |
 | Beérkezett számlák NAV-ból | `NavIncomingInvoiceSync*.php`, `incoming_invoices` | **Invoicing.NavIncoming** |
 | NAV nyugtaadat-szolgáltatás (2026. 09. 01-től kötelező) | nincs | **ReceiptData** (új; összesítő export, majd M2M) |
@@ -129,7 +133,10 @@ modules/
   Invoicing/
   InvoicingSzamlazz/
   InvoicingBillingo/
-  InvoicingNavReporting/
+  InvoicingNavReporting/   (a saját számlázó bevezetésével az `InvoicingHu` országmodul része, lásd a 2026-12-13-i döntést)
+  InvoicingOwn/            (saját számlázó, tervezett)
+  InvoicingHu/             (magyar országmodul, tervezett)
+  InvoicingUs/             (amerikai országmodul, tervezett)
 lang/                   közös fordítások (en.json, hu.json)
 ```
 
@@ -392,7 +399,7 @@ Az 1.x szabályát (kupon, pont, szint, utalvány) így pontosítjuk: az utalvá
 - Magyar szolgáltatók (csomag szerint választható):
   - **Számlázz.hu**: Számla Agent kulcs, XML API (meglévő tudás az 1.x-ben).
   - **Billingo**: API v3, API-kulcs; dokumentumtömb (számlatömb) kiválasztása, partner-szinkron. Új fejlesztés, a hivatalos API-dokumentációt kezdés előtt ellenőrizni kell.
-  - **NAV Online Számla adatszolgáltatás**: külön `Invoicing.NavReporting` integráció, amely a Számlázz.hu vagy Billingo által már kiállított számlát jelenti; nem számlakibocsátó és nem `invoice-provider` adapter. Közvetlen NAV-os számlakiállító API-t nem feltételezünk az adatszolgáltatási API-ból.
+  - **NAV Online Számla adatszolgáltatás**: a Számlázz.hu vagy Billingo esetén a számlázó végzi; a saját számlázónál (`invoicing-own`) az `invoicing-hu` országmodul NAV-adatszolgáltatási része jelenti a saját kiállítású számlát (2026-12-13-i döntés). Nem `invoice-provider` adapter. Közvetlen NAV-os számlakiállító API-t nem feltételezünk az adatszolgáltatási API-ból.
 - Számlázz.hu és Billingo esetén a NAV-beküldést a számlázó végzi, mi csak az állapotot követjük.
 - Beérkezett számlák (NAV lekérdezés) külön modul, mert csak a NAV technikai felhasználóval működik, a szolgáltatótól független.
 - Devizás számla: a számla devizája eltérhet a bérlő alapdevizájától. A NAV forintos ÁFA-összeget és árfolyamot kér; az árfolyam alapból az MNB hivatalos árfolyama a teljesítés napjára (13. pont), és a számlán tárolva marad. A választott árfolyam-szabályt a könyvelővel egyeztetni kell.
@@ -538,7 +545,7 @@ Döntés: a 2.0.0-ban választható az EU 27 tagállama, az Egyesült Királysá
 | Szint | Mit enged | Országok induláskor |
 |---|---|---|
 | **Teljes** | kassza, nyugta, számla (helyi számlázóval vagy adóhatósági bejelentéssel), készlet, csatornák | Magyarország |
-| **Kereskedelmi** | készlet, termékek, beszerzés, webshop és marketplace csatornák, saját PDF-számla, riportok; a kasszát csak nem fiskális (belső) módban, vagy egyáltalán nem | a többi ország, amíg a helyi kassza- és számlázási modul el nem készül |
+| **Kereskedelmi** | készlet, termékek, beszerzés, webshop és marketplace csatornák, riportok; saját számla csak országmodullal (a saját számlázó országmodul nélkül nem választható, 2026-12-13); a kasszát csak nem fiskális (belső) módban, vagy egyáltalán nem | a többi ország, amíg a helyi kassza- és számlázási modul el nem készül |
 | **Tervezett** | országmodul fejlesztés alatt | a pilot igényei szerint |
 
 Országonként vizsgálandó (kezdés előtt, jogi forrásból ellenőrizni; a lista a tudásom szerinti állapot, nem végleges):
@@ -568,7 +575,7 @@ Sorrend (döntve, 2026-11-27): (1) **Ausztria** (szoftveresen, felhős aláírá
 | **Egyesült Királyság** | GBP | nincs fiskális eszköz-előírás | ÁFA (VAT) a nyugtán; az ÁFA-bevallás digitális (Making Tax Digital) a vállalkozás könyvelésének feladata, mi exportot adunk | `Country.UK`: ÁFA-kulcsok, címformátum (postcode), angol (brit) nyelvi változat |
 | **USA** | USD | nincs fiskális eszköz-előírás | ÁFA nincs; államonként és településenként eltérő forgalmi adó (sales tax), az árak adó nélkül, az adó külön sorban; telephelyenkénti adókulcs, később adómotor (pl. Stripe Tax, Avalara) | `Country.US`: sales tax kezelés, állam és ZIP cím, dátum `MM/DD/YYYY`, Letter papírméret a riportokhoz, amerikai angol |
 
-Az Egyesült Királyság és az USA technikailag egyszerűbb (nincs fiskalizáció), ezért később előrébb hozható, ha pilot ügyfél jön onnan. Amíg egy ország modulja nincs kész, ott a „Kereskedelmi” szint érvényes (készlet, csatornák, webshop, saját vagy helyi e-számla nélkül).
+Az Egyesült Királyság és az USA technikailag egyszerűbb (nincs fiskalizáció), ezért később előrébb hozható, ha pilot ügyfél jön onnan. Amíg egy ország modulja nincs kész, ott a „Kereskedelmi” szint érvényes (készlet, csatornák, webshop; saját vagy helyi e-számla nélkül, a számlát külső szolgáltató állítja ki). A saját számlázó csak ott választható, ahol van hozzá országmodul (`invoicing-hu`, később `invoicing-us`).
 
 **Döntés: saját fiskalizációs modulok** készülnek (`Fiscal.AT`, `Fiscal.SK` stb.), a fiskaltrust csak összehasonlításként. Amit a fiskaltrustról nyilvánosan találtam (2026-11-27):
 - Lefedett országok a saját oldaluk és dokumentációjuk szerint: Ausztria, Németország, Franciaország, Olaszország, Spanyolország, Portugália, Görögország, Belgium, Lengyelország. **Románia, Szlovákia és Csehország nem szerepel** a talált listákban, így az öt országunkból csak Ausztriát és Lengyelországot fedné.
@@ -838,7 +845,7 @@ Alapelv: **egy ügynök = egy modul = egy ág (worktree)**. A modulhatárok (3. 
 | **Inventory és Purchasing** | Inventory, Purchasing, `Inventory.MobileCount` | |
 | **POS** | POS, CashManagement, `POS.CustomerDisplay`, offline PWA | TypeScript a szinkron rétegben; a legnagyobb kockázatú modul, ezért külön review |
 | **Customers és Loyalty** | Customers, Loyalty | |
-| **Invoicing** | Invoicing mag; szolgáltatónként külön ügynök futtatható: `InvoicingSzamlazz`, `InvoicingBillingo`; külön integráció: `InvoicingNavReporting`, NavIncoming, ReceiptData | az 1.x README számlázási fejezetei a specifikáció |
+| **Invoicing** | Invoicing mag; szolgáltatónként külön ügynök futtatható: `InvoicingSzamlazz`, `InvoicingBillingo`; saját számlázó és országmodulok: `InvoicingOwn`, `InvoicingHu` (a NAV-adatszolgáltatással), `InvoicingUs` (a `InvoicingNavReporting` szerepét az `InvoicingHu` veszi át); külön integráció: NavIncoming, ReceiptData | az 1.x README számlázási fejezetei a specifikáció |
 | **Channels (webshop)** | Channels mag, Webshop réteg, WooCommerce, Shopify, PrestaShop (és a PrestaShop-oldali modul), Shoprenter, UNAS | motoronként külön ügynök futtatható a közös réteg elkészülte után |
 | **Channels (feed és marketplace)** | Árukereső, Pepita, Google Merchant, Meta, eMAG, Allegro, foodora, helyi feedek | |
 | **Ország** | `Country.*`, `Fiscal.*`, `EInvoice.*`, ExchangeRates | országonként külön ügynök |
