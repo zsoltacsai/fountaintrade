@@ -24,7 +24,7 @@ final readonly class ManufacturingRetentionRules implements RetentionRuleSource
                 RetentionBasis::LegalObligation,
                 RetentionAction::Anonymize,
                 true,
-                'ft:retention:anonymize-expired',
+                null,
             ),
             new RetentionRule(
                 'manufacturing.orders',
