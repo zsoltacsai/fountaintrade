@@ -42,6 +42,9 @@ final class ProductionErrors
             'invalid_substitute' => 'substitutions',
             'invalid_by_product' => 'by_products',
             'already_reversed', 'not_reversible' => 'completion',
+            'invalid_period' => 'from',
+            'report_too_large' => 'report',
+            'invalid_lot' => 'lot',
             default => 'bom',
         };
     }
@@ -83,6 +86,9 @@ final class ProductionErrors
             'invalid_by_product' => __('manufacturing::errors.invalid_by_product'),
             'already_reversed' => __('manufacturing::errors.already_reversed'),
             'not_reversible' => __('manufacturing::errors.not_reversible'),
+            'invalid_period' => __('manufacturing::errors.invalid_period'),
+            'report_too_large' => __('manufacturing::errors.report_too_large'),
+            'invalid_lot' => __('manufacturing::errors.invalid_lot'),
             default => __('manufacturing::errors.generic'),
         };
     }

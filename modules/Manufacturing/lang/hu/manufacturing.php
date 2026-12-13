@@ -38,6 +38,7 @@ return [
         'intro' => 'A gyártás az összetevőkből késztermékot állít elő: az összetevők készlete csökken, a késztermék készlete nő, egy lépésben.',
         'modes' => 'Az egyszerű összeszerelés egyűrlapos folyamat azoknak, akik raktári alkatrészekből raknak össze termékeket. A valódi gyártás állapotokkal rendelkező gyártási rendeléseket, hiánylistát, később műveleteket és minőségellenőrzést ad. A mód váltása nem töröl adatot.',
         'settings' => 'A beállításokat, vagyis a munkamódot, az alapértelmezett telephelyet és a túlgyártási tűrést (alapból 0) csak a tulajdonos módosíthatja.',
+        'reports' => 'A riportok a készrejelentéseket, a kihozatalt és selejtet, a komponens-fogyást, a nyitott rendeléseket, a költségeket (költségjogosultsággal és bekapcsolt költségszámítással) és a tételkövetést mutatják; mindegyik exportálható CSV-ben. A költségek becsültek, a katalógusárakból számolódnak.',
         'permissions' => 'A vezetők olvashatják és kezelhetik az anyagjegyzékeket és a gyártási rendeléseket. A könyvelők a rendeléseket és a költségadatokat olvashatják.',
     ],
 ];

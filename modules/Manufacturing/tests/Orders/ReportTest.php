@@ -1,0 +1,239 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Manufacturing\Tests\Orders;
+
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Privacy\ExpiredRecordAnonymizer;
+use FountainTrade\Core\Contracts\Privacy\RetentionPolicy;
+use FountainTrade\Inventory\Contracts\StockLedger;
+use FountainTrade\Inventory\Contracts\StockLotQuantity;
+use FountainTrade\Inventory\Contracts\StockMovementInput;
+use FountainTrade\Inventory\Contracts\StockMovementReason;
+use FountainTrade\Manufacturing\Contracts\ManufacturingReportSource;
+use FountainTrade\Manufacturing\Privacy\ExpiredCompletionAnonymizer;
+use FountainTrade\Manufacturing\Tests\Concerns\InteractsWithManufacturingTenants;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+final class ReportTest extends TestCase
+{
+    use InteractsWithManufacturingTenants;
+    use RefreshDatabase;
+
+    private int $tenantId;
+
+    private User $owner;
+
+    private int $locationId;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        foreach (['manufacturing.boms', 'manufacturing.orders', 'manufacturing.costing'] as $flag) {
+            $this->enableFeature($flag);
+        }
+
+        [$this->tenantId, $this->owner] = $this->tenantWithMember();
+        $this->actAsTenant($this->tenantId);
+        $this->locationId = $this->createLocation($this->tenantId);
+        $this->createProduct($this->tenantId, 'BREAD', 'finished_good');
+        $this->createProduct($this->tenantId, 'FLOUR');
+        DB::table('catalog_products')->where('sku', 'FLOUR')->update(['purchase_price_net' => 100, 'price_currency' => 'HUF']);
+        $this->activeBom();
+        $this->receive('FLOUR', '40', [new StockLotQuantity('F-1', null, '40')]);
+    }
+
+    public function test_the_log_yield_and_consumption_reports_follow_a_completion_and_its_reversal(): void
+    {
+        $order = $this->releasedOrder('10');
+        $completion = (int) $this->complete($order, ['good_quantity' => '4', 'scrap_quantity' => '1', 'lot_number' => 'B-1'])->assertCreated()->json('completion.id');
+
+        $log = $this->report('log')->assertOk();
+        $log->assertJsonCount(1, 'rows')->assertJsonPath('rows.0.order', 'GY-000001')->assertJsonPath('rows.0.type', 'completion')->assertJsonPath('rows.0.good_quantity', '4.000')
+            ->assertJsonPath('rows.0.scrap_quantity', '1.000')->assertJsonPath('rows.0.lot_number', 'B-1')->assertJsonPath('rows.0.product_sku', 'BREAD')->assertJsonPath('rows.0.total_cost', 1000);
+        $this->report('yield')->assertOk()->assertJsonPath('rows.0.planned_quantity', '10.000')->assertJsonPath('rows.0.good_quantity', '4.000')->assertJsonPath('rows.0.scrap_quantity', '1.000')
+            ->assertJsonPath('rows.0.scrap_rate_percent', '20.00')->assertJsonPath('rows.0.over_planned_quantity', '0.000');
+        $this->report('consumption')->assertOk()->assertJsonPath('rows.0.product_sku', 'FLOUR')->assertJsonPath('rows.0.consumed_quantity', '10.000');
+
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.reverse', [$order, $completion]), ['operation_key' => 'reverse-0001', 'reason' => 'mistake'])->assertCreated();
+
+        $this->report('log')->assertOk()->assertJsonCount(2, 'rows')->assertJsonPath('rows.1.type', 'reversal');
+        $this->report('yield')->assertOk()->assertJsonPath('rows.0.good_quantity', '0.000')->assertJsonPath('rows.0.scrap_rate_percent', '0.00');
+        $this->report('consumption')->assertOk()->assertJsonPath('rows.0.consumed_quantity', '0.000');
+    }
+
+    public function test_the_open_orders_report_shows_the_remaining_quantity_and_the_delay(): void
+    {
+        $order = $this->releasedOrder('10', '2020-01-01');
+        $this->complete($order, ['good_quantity' => '3'])->assertCreated();
+
+        $response = $this->report('open-orders')->assertOk();
+
+        $response->assertJsonCount(1, 'rows')->assertJsonPath('rows.0.status', 'partially_completed')->assertJsonPath('rows.0.remaining_quantity', '7.000')->assertJsonPath('rows.0.due_on', '2020-01-01');
+        $this->assertGreaterThan(1000, $response->json('rows.0.days_overdue'));
+    }
+
+    public function test_the_cost_report_needs_the_costing_flag_and_the_cost_columns_vanish_without_it(): void
+    {
+        $order = $this->releasedOrder('10');
+        $this->complete($order, ['good_quantity' => '5'])->assertCreated();
+
+        $this->report('cost')->assertOk()->assertJsonPath('rows.0.material_cost', 1000)->assertJsonPath('rows.0.total_cost', 1000)->assertJsonPath('rows.0.unit_cost', '200.0000')->assertJsonPath('rows.0.cost_basis', 'estimated');
+
+        $this->disableFeature('manufacturing.costing');
+        $this->report('cost')->assertNotFound();
+        $columns = $this->report('log')->assertOk()->json('columns');
+        $this->assertNotContains('total_cost', $columns);
+        $this->assertNotContains('unit_cost', $columns);
+    }
+
+    public function test_the_lot_trace_runs_forward_and_backward_and_skips_reversed_completions(): void
+    {
+        $first = $this->releasedOrder('10');
+        $kept = (int) $this->complete($first, ['good_quantity' => '2', 'lot_number' => 'B-1'])->assertCreated()->json('completion.id');
+        $undone = (int) $this->complete($first, ['good_quantity' => '3', 'lot_number' => 'B-2'])->assertCreated()->json('completion.id');
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.reverse', [$first, $undone]), ['operation_key' => 'reverse-0002', 'reason' => 'mistake'])->assertCreated();
+
+        $forward = $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'trace', 'lot' => 'F-1', 'direction' => 'forward']))->assertOk();
+        $forward->assertJsonCount(1, 'rows')->assertJsonPath('rows.0.completion_id', $kept)->assertJsonPath('rows.0.related_kind', 'output')->assertJsonPath('rows.0.related_lot_number', 'B-1')
+            ->assertJsonPath('rows.0.related_product_sku', 'BREAD')->assertJsonPath('rows.0.quantity', '4.000');
+
+        $backward = $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'trace', 'lot' => 'B-1', 'direction' => 'backward']))->assertOk();
+        $backward->assertJsonCount(1, 'rows')->assertJsonPath('rows.0.related_kind', 'consumption')->assertJsonPath('rows.0.related_lot_number', 'F-1')->assertJsonPath('rows.0.related_product_sku', 'FLOUR')->assertJsonPath('rows.0.related_quantity', '4.000');
+
+        $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'trace', 'lot' => 'B-2', 'direction' => 'backward']))->assertOk()->assertJsonCount(0, 'rows');
+        $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'trace', 'lot' => '  ']))->assertStatus(422)->assertJsonValidationErrors('lot');
+    }
+
+    public function test_the_period_is_validated_and_the_reports_respect_permission_and_tenant(): void
+    {
+        $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'log', 'from' => '2026-12-10', 'to' => '2026-12-01']))->assertStatus(422)->assertJsonValidationErrors('from');
+        $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'log', 'from' => '2024-01-01', 'to' => '2026-12-01']))->assertStatus(422)->assertJsonValidationErrors('from');
+        $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'log', 'from' => '2026-02-31']))->assertStatus(422)->assertJsonValidationErrors('from');
+        $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'unknown']))->assertNotFound();
+
+        $order = $this->releasedOrder('10');
+        $this->complete($order, ['good_quantity' => '1'])->assertCreated();
+        $cashier = $this->addMember($this->tenantId, SystemRole::Cashier);
+        $this->actingAs($cashier)->getJson(route('manufacturing.reports.show', ['report' => 'log']))->assertForbidden();
+        $this->actingAs($cashier)->get(route('manufacturing.reports.export', ['report' => 'log']))->assertForbidden();
+
+        [$otherId, $other] = $this->tenantWithMember();
+        $this->actAsTenant($otherId);
+        $this->actingAs($other)->getJson(route('manufacturing.reports.show', ['report' => 'log']))->assertOk()->assertJsonCount(0, 'rows');
+        $this->actingAs($other)->getJson(route('manufacturing.reports.show', ['report' => 'trace', 'lot' => 'F-1']))->assertOk()->assertJsonCount(0, 'rows');
+        $this->actingAs($other);
+        $this->assertSame([], $this->app->make(ManufacturingReportSource::class)->completions(CarbonImmutable::today()->subDays(5), CarbonImmutable::today()));
+    }
+
+    public function test_the_csv_export_uses_semicolons_a_byte_order_mark_and_neutralizes_formulas(): void
+    {
+        $order = $this->releasedOrder('10');
+        $this->complete($order, ['good_quantity' => '1', 'lot_number' => '=1+1'])->assertCreated();
+
+        $csv = $this->actingAs($this->owner)->get(route('manufacturing.reports.export', ['report' => 'log']))->assertOk()->streamedContent();
+
+        $this->assertStringStartsWith("\xEF\xBB\xBFcompletion_id;order;type;", $csv);
+        $this->assertStringContainsString("'=1+1", $csv);
+        $this->assertStringNotContainsString(';=1+1', $csv);
+    }
+
+    public function test_the_report_source_contract_hides_costs_without_the_flag_and_refuses_unauthorized_callers(): void
+    {
+        $order = $this->releasedOrder('10');
+        $this->complete($order, ['good_quantity' => '5'])->assertCreated();
+        $source = $this->app->make(ManufacturingReportSource::class);
+        $period = [CarbonImmutable::today()->subDay(), CarbonImmutable::today()];
+
+        $this->actingAs($this->owner);
+        $rows = $source->completions(...$period);
+        $this->assertCount(1, $rows);
+        $this->assertSame(1000, $rows[0]->totalCost);
+        $this->assertSame('5.000', $rows[0]->goodQuantity);
+
+        $this->disableFeature('manufacturing.costing');
+        $this->assertNull($source->completions(...$period)[0]->totalCost);
+
+        $this->actingAs($this->addMember($this->tenantId, SystemRole::Cashier));
+        $this->expectException(AuthorizationException::class);
+        $source->completions(...$period);
+    }
+
+    public function test_the_completion_retention_rule_exists_and_the_anonymizer_clears_only_expired_recorder_data(): void
+    {
+        $order = $this->releasedOrder('10');
+        $old = (int) $this->complete($order, ['good_quantity' => '1', 'reason' => 'old'])->assertCreated()->json('completion.id');
+        $recent = (int) $this->complete($order, ['good_quantity' => '1'])->assertCreated()->json('completion.id');
+        DB::table('manufacturing_completions')->where('id', $old)->update(['occurred_at' => '2010-01-01 10:00:00', 'reason' => 'free text']);
+        DB::table('manufacturing_completions')->where('id', $recent)->update(['reason' => 'keep']);
+
+        $rule = $this->app->make(RetentionPolicy::class)->rule(ExpiredCompletionAnonymizer::RULE_ID);
+        $this->assertNotNull($rule);
+        $this->assertTrue($rule->accountingException);
+        $this->assertNotNull($this->app->make(RetentionPolicy::class)->rule('manufacturing.orders'));
+        $this->assertContainsOnlyInstancesOf(ExpiredRecordAnonymizer::class, iterator_to_array($this->app->tagged(ExpiredRecordAnonymizer::TAG), false));
+
+        $outcome = $this->app->make(ExpiredCompletionAnonymizer::class)->anonymizeBefore($this->tenantId, CarbonImmutable::parse('2020-01-01'));
+
+        $this->assertSame(1, $outcome->anonymized);
+        $this->assertNull(DB::table('manufacturing_completions')->where('id', $old)->value('actor_id'));
+        $this->assertNull(DB::table('manufacturing_completions')->where('id', $old)->value('reason'));
+        $this->assertSame('keep', DB::table('manufacturing_completions')->where('id', $recent)->value('reason'));
+        $this->assertNotNull(DB::table('manufacturing_completions')->where('id', $recent)->value('actor_id'));
+    }
+
+    /**
+     * @param  array<string, string>  $query
+     * @return TestResponse<JsonResponse>
+     */
+    private function report(string $report, array $query = []): TestResponse
+    {
+        return $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => $report] + $query));
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return TestResponse<JsonResponse>
+     */
+    private function complete(int $orderId, array $payload): TestResponse
+    {
+        return $this->actingAs($this->owner)->postJson(route('manufacturing.orders.complete', $orderId), array_replace(['operation_key' => 'op-'.bin2hex(random_bytes(6))], $payload));
+    }
+
+    private function releasedOrder(string $quantity, ?string $due = null): int
+    {
+        $id = (int) $this->actingAs($this->owner)->postJson(route('manufacturing.orders.store'), array_filter(['product_sku' => 'BREAD', 'location_id' => $this->locationId, 'planned_quantity' => $quantity, 'due_on' => $due]))->assertCreated()->json('order.id');
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.release', $id))->assertOk();
+
+        return $id;
+    }
+
+    private function activeBom(): void
+    {
+        $id = (int) $this->actingAs($this->owner)->postJson(route('manufacturing.boms.store'), $this->bomPayload('BREAD', ['output_quantity' => '1', 'valid_from' => '2026-01-01', 'lines' => [['component_sku' => 'FLOUR', 'quantity' => '2']]]))->assertCreated()->json('bom.id');
+        $this->actingAs($this->owner)->postJson(route('manufacturing.boms.activate', $id))->assertOk();
+    }
+
+    /**
+     * @param  list<StockLotQuantity>  $lots
+     */
+    private function receive(string $sku, string $quantity, array $lots = []): void
+    {
+        $this->app->make(StockLedger::class)->record(new StockMovementInput(
+            locationId: $this->locationId,
+            productId: (int) DB::table('catalog_products')->where('sku', $sku)->value('id'),
+            quantity: $quantity,
+            reason: StockMovementReason::Receipt,
+            lots: $lots,
+        ));
+    }
+}

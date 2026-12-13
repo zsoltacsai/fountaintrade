@@ -37,5 +37,8 @@ return [
     'invalid_by_product' => 'The by-product is not part of the bill of materials.',
     'already_reversed' => 'This completion has already been reversed.',
     'not_reversible' => 'This completion cannot be reversed.',
+    'invalid_period' => 'The period is invalid: use dates (YYYY-MM-DD), the start not after the end, at most 366 days.',
+    'report_too_large' => 'The report has more than :max rows. Narrow the period.',
+    'invalid_lot' => 'Give the lot number to trace.',
     'generic' => 'The request could not be completed.',
 ];

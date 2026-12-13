@@ -19,6 +19,7 @@ const { t } = useI18n();
             <p>{{ t('manufacturing::manufacturing.help.modes') }}</p>
             <p>{{ t('manufacturing::manufacturing.help.settings') }}</p>
             <p>{{ t('manufacturing::manufacturing.help.permissions') }}</p>
+            <p>{{ t('manufacturing::manufacturing.help.reports') }}</p>
         </div>
     </div>
 </template>

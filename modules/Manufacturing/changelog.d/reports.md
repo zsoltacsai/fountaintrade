@@ -1,0 +1,2 @@
+- Riportok: gyártási napló, kihozatal és selejt, komponens-fogyás, nyitott rendelések, önköltség (költségjoggal) és tételkövetés, CSV-exporttal; `ManufacturingReportSource` szerződés.
+- Megőrzési szabályok a készrejelentésekre, rendelésekre és anyagjegyzékekre; a lejárt készrejelentések rögzítője és szabad szöveges oka anonimizálódik.
