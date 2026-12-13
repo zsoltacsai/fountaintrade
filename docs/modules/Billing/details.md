@@ -160,29 +160,33 @@ A `StripePaymentProvider` (`billing.payment_provider=stripe`) a `PaymentProvider
 - **Eltérések a döntésektől (2026-12-15 után):** a D22 (a zár csak a fizetett csomag ára), a D23 (egy havi kredit, 12 hónapos plafon, Barát / comped kizárása, kézi jóváírás jelölése) és a D24 (90 napos lejárat) a kódban megvan. Még követő munka: D25 (öncsalás-szabályok: azonos felhasználó vagy e-mail-tulajdonos két bérlőn, az ajánló élő előfizetése, az ajánlott 7 napos kora; a pilot után), D20 és D21 (értesítés és újraárazás, az első áremelés előtt), a nyilvános játékszabály szövege és a jogi jóváhagyás. A `referrer_not_paying` az ajánló `paid` számlázási módját ellenőrzi, nem azt, hogy az előfizetése éppen élő és nem késedelmes (az a D25 része).
 - **Nincs benne / nincs kipróbálva:** az éles kiállítás (SZ5 hiányzik, ezért a `manual` ág az éles), a VIES-ellenőrzés, a sztornó/jóváírás (B12), a számla e-mailes kézbesítése (a Billing értesítése, javaslat), valódi Stripe-fiók. Kipróbálva: Fake adapterrel és mockolt HTTP-vel (`PlatformInvoicingTest`, `TaxTreatmentResolverTest`, `StripePaymentProviderTest`).
 
-## Csomagszerkezet és árak (D29, tervezett, nem élő)
+## Csomagszerkezet és árak (D29, döntve; nem élő)
 
-A Tulajdonos 2026-12-15-i döntése ([`../../operations/owner-decisions.md`](../../operations/owner-decisions.md) D29; forrás: a 2026-12-12-i piackutatás). **Docs-only rögzítés:** a `PlanSeeder`, az árjegyzék és a Stripe-árak ezzel **nem változnak**, a flagek (`billing.checkout`, `billing.platform-invoicing`) KI maradnak, az árak a pilot előtt nem élesek (a pilot Barát kóddal, fizetés nélkül megy). Az árak havi nettó értékek (+27% ÁFA); **a nettó ár az elsődleges**, a bruttó csak tájékoztató (a nettó ár szorozva 1,27-tel, egész forintra kerekítve; a számlán az ÁFA a D27 szerint kulcsonként számolódik, így a számlán látszó bruttó egy forinttal eltérhet).
+A Tulajdonos 2026-12-15-i döntése (D29, [`../../operations/owner-decisions.md`](../../operations/owner-decisions.md)) és a 2026-12-13-i kiegészítés (belépő csomag, számlázás minden csomagban). A belépő csomag részletei és nyitott pontjai: [`plan-business-package.md`](plan-business-package.md). **Docs-only:** a `PlanSeeder`, az árjegyzék és a Stripe-árak nem változtak, a flagek (`billing.checkout`, `billing.platform-invoicing`) KI maradnak, az árak a pilot előtt nem élesek (a pilot Barát kóddal megy, fizetés nélkül).
 
-| | Üzlet | Prémium | Vállalati | Barát (comped) |
-|---|---|---|---|---|
-| Havi ár (nettó, az elsődleges) | 12 990 Ft (kb. 35 €) | 24 990 Ft (kb. 68 €) | egyedi ajánlat (SLA) | nincs, belső, nem fizető |
-| Havi ár (bruttó, +27% ÁFA, tájékoztató) | 16 497 Ft | 31 737 Ft | – | – |
-| Éves fizetés (nettó) | 2 hónap ingyen (kb. 17%): 129 900 Ft | 2 hónap ingyen: 249 900 Ft | egyedi | – |
-| Éves fizetés (bruttó, tájékoztató) | 164 973 Ft | 317 373 Ft | – | – |
-| Felhasználó | 3 | 10 | egyedi | belső |
-| Tétel (termék) | 1 500 | korlátlan | egyedi | belső |
-| Rendelés/hó | 1 000 | 5 000 | egyedi | belső |
-| Telephely | 1 | 3 | egyedi | belső |
-| Webshop-csatorna (WooCommerce) | 1 | 3 | egyedi | belső |
-| AI-kérés/hó (előzetes) | 100 | 500 | egyedi | belső |
-| Funkciók | készlet, beszerzés, értékesítés, számlázás-összekötés | az Üzlet + Gyártás (BOM, megrendelés, befejezés, költség), prioritásos támogatás | a Prémium + SLA | a belső csomag |
-| **Platform saját számlázó** (országmodulok; NAV Online Számla csak a magyar modulban, USA/általános profilban helyi PDF bizonylat, letölthető és e-mailben kiküldhető) | **nyitott: az Invoicing szál javasolja** | **nyitott** | **nyitott** | – |
+Az árak havi **nettó** értékek (+27% ÁFA); a nettó az elsődleges, a bruttó tájékoztató.
 
-- **Próba:** nincs végleges ingyenes csomag induláskor; **30 napos próba** (a mai 14 nap helyett). A Barát csomag nem ajánlhat és nem kap jutalmat (D23).
-- **Kiegészítők (havi, nettó):** Gyártás az Üzlet csomaghoz 6 990 Ft (bruttó 8 877 Ft); extra csatorna/csatlakozó 2 990 Ft (3 797 Ft); extra felhasználó 2 490 Ft (3 162 Ft); extra telephely 2 990 Ft (3 797 Ft); AI-csomag (+1 000 kérés) 4 990 Ft (6 337 Ft). A zárójeles bruttó csak tájékoztató.
-- **Előzetes:** az AI-kvóta, -keret és -ár (a modellszolgáltató és a költség nyitott, Channels TD20); a végleges kerekítés az árjegyzék feltöltésekor.
-- **A mai kódtól való eltérés (követő munka a nyilvános indulás előtt):** a `PlanSeeder` Start (3 990 Ft), Üzlet (7 990 Ft), Prémium (14 990 Ft) és Barát csomagot, a Marketplace és az AI kiegészítőt (1 000 Ft) tartalmazza, más limitekkel; nincs csomagonkénti webshop-csatorna- és rendelésszám-limitkulcs, az AI-keret költségkeret (cent); a próba 14 nap; az extra felhasználó, telephely, csatorna és az AI-csomag kiegészítő nincs. A döntésben nincs Start csomag.
+| | Kezdő / Starter | Üzlet / Business | Prémium / Premium | Vállalati | Barát (comped) |
+|---|---|---|---|---|---|
+| Havi ár (nettó) | 5 990 Ft (kb. 16 €) | 12 990 Ft (kb. 35 €) | 24 990 Ft (kb. 68 €) | egyedi (SLA) | nincs, belső |
+| Havi ár (bruttó, tájékoztató) | 7 607 Ft | 16 497 Ft | 31 737 Ft | – | – |
+| Éves fizetés (10 hó, nettó) | 59 900 Ft (bruttó 76 073 Ft) | 129 900 Ft (bruttó 164 973 Ft) | 249 900 Ft (bruttó 317 373 Ft) | egyedi | – |
+| Felhasználó | 1 (fix, TD49) | 3 | 10 | egyedi | belső |
+| Telephely | 1 | 1 | 3 | egyedi | belső |
+| Tétel (termék) | 500 | 1 500 | korlátlan | egyedi | belső |
+| Rendelés/hó (lágy limit) | 100 | 1 000 | 5 000 | egyedi | belső |
+| WooCommerce-csatorna | 1 | 1 (+ extra csatorna kiegészítő) | 3 | egyedi | belső |
+| Szinkron-ablak | 15 perc | 5 perc | 5 perc | egyedi | belső |
+| AI-kérés/hó (előzetes) | 0 (nincs AI, TD50) | 100 | 500 | egyedi | belső |
+| Számla/hó (és számla-levél/hó) | 50 (50) | 100 (100) | 500 (500) | egyedi | belső |
+| Funkciók | kassza, készlet, értékesítés, számlázás, 1 WooCommerce-csatorna | a Kezdő + beszerzés, 5 perces szinkron, bővített modulok (hűség, kedvezmény, kassza-munkamenet, többpénznem, haladó riport) | az Üzlet + Gyártás, API, egyedi szerepkör, prioritásos támogatás | a Prémium + SLA | a belső csomag |
+| Platform saját számlázó | minden csomagban (TD24, döntve); indulási háttér: a saját számlázó (TD45, döntve; kockázattal); NAV Online Számla csak a magyar modulban, USA/általános profilban helyi PDF bizonylat | ugyanaz | ugyanaz | ugyanaz | – |
+
+- **Próba:** 30 nap, Üzlet-szintű funkciókkal (TD43); a Barát csomag nem ajánlhat és nem kap jutalmat (D23).
+- **Több pénznem (TD47, előzetes, nem élő):** HUF az alap; EUR, GBP, USD fix árlista, pszichológiai végződéssel. Kezdő: €16,90 / £13,90 / $17,90 (nettó/hó); Üzlet: €34,90 / £29,90 / $37,90; Prémium: €67,90 / £57,90 / $72,90. Éves (10 hó): Kezdő €169 / £139 / $179; Üzlet €349 / £299 / $379; Prémium €679 / £579 / $729. A pénznem a bérlő országából (`currencyFor`). Az ÁFA (OSS, brit ÁFA, USA-államok) és a nettó/bruttó kiírás nyitott (TD51). Részletek: [`plan-business-package.md`](plan-business-package.md) 7. pont.
+- **Kiegészítők (havi, nettó):** Gyártás az Üzlet csomaghoz 6 990 Ft (bruttó 8 877 Ft); extra csatorna/csatlakozó 2 990 Ft (3 797 Ft; Üzlet és Prémium); extra felhasználó 2 490 Ft (3 162 Ft; Üzlet és Prémium, Kezdőn nem, TD49); extra telephely 2 990 Ft (3 797 Ft; minden csomag, Kezdőn az egyetlen kiegészítő); AI-csomag (+1 000 kérés) 4 990 Ft (6 337 Ft; Üzlet és Prémium, Kezdőn nem, TD50). A zárójeles bruttó tájékoztató.
+- **Előzetes:** az AI-kvóta, -keret és -ár (a modellszolgáltató és a költség nyitott, Channels TD20); a Kezdőn nincs AI (TD50), így ez az Üzlet és a Prémium kvótáit érinti.
+- **A mai kódtól való eltérés (követő munka a nyilvános indulás előtt):** a `PlanSeeder` Start (3 990 Ft), Üzlet (7 990 Ft), Prémium (14 990 Ft) és Barát csomagot tartalmaz, más limitekkel; nincs `starter` csomag és nincs csomagonkénti `webshop_channels`, `orders_per_month`, `ai_requests_per_month`, `own_invoices_per_month`, `invoice_emails_per_month` és szinkron-ablak kulcs; az AI-keret cent-alapú; a próba 14 nap; a kiegészítők jogosultsága (`eligible_plans`) nincs.
 
 ## Nyilvános szerződések (`src/Contracts`)
 
