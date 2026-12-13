@@ -13,7 +13,10 @@ use FountainTrade\Invoicing\Console\ExportTenantInvoicePdfs;
 use FountainTrade\Invoicing\Console\PruneExpiredInvoicePdfs;
 use FountainTrade\Invoicing\Console\PruneExpiredTenantInvoicePdfs;
 use FountainTrade\Invoicing\Console\SetInvoiceLegalHold;
+use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfileRegistry;
+use FountainTrade\Invoicing\Contracts\Country\VatTreatmentCatalog;
 use FountainTrade\Invoicing\Contracts\InvoiceDirectory;
+use FountainTrade\Invoicing\Contracts\InvoicePdfStore;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceReportSource;
@@ -25,11 +28,14 @@ use FountainTrade\Invoicing\Events\InvoiceIssued;
 use FountainTrade\Invoicing\Events\InvoiceProviderSelected;
 use FountainTrade\Invoicing\Events\InvoiceUpdated;
 use FountainTrade\Invoicing\Events\NavTechnicalUserCredentialsChanged;
+use FountainTrade\Invoicing\Invoices\ArchivedInvoicePdfStore;
 use FountainTrade\Invoicing\Invoices\ConfiguredInvoiceProviderRegistry;
 use FountainTrade\Invoicing\Invoices\EloquentInvoiceDirectory;
 use FountainTrade\Invoicing\Invoices\EloquentInvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Invoices\EloquentInvoiceReportSource;
 use FountainTrade\Invoicing\Invoices\EloquentNavTechnicalUserSettingsDirectory;
+use FountainTrade\Invoicing\Invoices\ResolverVatTreatmentCatalog;
+use FountainTrade\Invoicing\Invoices\TaggedInvoiceCountryProfileRegistry;
 use FountainTrade\Invoicing\Listeners\RecordInvoiceAudit;
 use FountainTrade\Invoicing\Listeners\RecordNavCredentialsAudit;
 use FountainTrade\Invoicing\Listeners\RecordProviderSelectionAudit;
@@ -42,6 +48,7 @@ use FountainTrade\Invoicing\PrivateApi\Console\PrunePrivateApiCalls;
 use FountainTrade\Invoicing\PrivateApi\Console\RevokePrivateApiGrants;
 use FountainTrade\Invoicing\PrivateApi\EloquentPrivateApiAccess;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -53,6 +60,9 @@ final class InvoicingServiceProvider extends ServiceProvider
         $this->app->singleton(InvoiceDirectory::class, EloquentInvoiceDirectory::class);
         $this->app->singleton(InvoiceReportSource::class, EloquentInvoiceReportSource::class);
         $this->app->singleton(InvoiceProviderRegistry::class, ConfiguredInvoiceProviderRegistry::class);
+        $this->app->singleton(InvoiceCountryProfileRegistry::class, TaggedInvoiceCountryProfileRegistry::class);
+        $this->app->singleton(VatTreatmentCatalog::class, ResolverVatTreatmentCatalog::class);
+        $this->app->bind(InvoicePdfStore::class, ArchivedInvoicePdfStore::class);
         $this->app->scoped(InvoiceProviderSettingsDirectory::class, EloquentInvoiceProviderSettingsDirectory::class);
         $this->app->scoped(NavTechnicalUserSettingsDirectory::class, EloquentNavTechnicalUserSettingsDirectory::class);
         $this->app->singleton(PrivateApiAccess::class, EloquentPrivateApiAccess::class);
@@ -65,6 +75,7 @@ final class InvoicingServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->app->booted(static fn (Application $app): array => $app->make(InvoiceCountryProfileRegistry::class)->all());
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/private-api.php');
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');

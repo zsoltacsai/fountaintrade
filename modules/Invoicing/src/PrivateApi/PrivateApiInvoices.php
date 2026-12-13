@@ -179,7 +179,7 @@ final readonly class PrivateApiInvoices
 
     /**
      * @param  array<string, mixed>  $input
-     * @return array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, buyer_street?: string|null, buyer_house_number?: string|null}
+     * @return array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, buyer_street?: string|null, buyer_house_number?: string|null, buyer_email?: string|null, buyer_eu_vat_number?: string|null, buyer_taxpayer_status?: string|null}
      */
     private static function buyer(array $input): array
     {
@@ -188,7 +188,7 @@ final readonly class PrivateApiInvoices
             'buyer_country_code' => (string) $input['buyer_country_code'],
         ];
 
-        foreach (['buyer_tax_number', 'buyer_postal_code', 'buyer_city', 'buyer_address_line', 'buyer_street', 'buyer_house_number'] as $field) {
+        foreach (['buyer_tax_number', 'buyer_postal_code', 'buyer_city', 'buyer_address_line', 'buyer_street', 'buyer_house_number', 'buyer_email', 'buyer_eu_vat_number', 'buyer_taxpayer_status'] as $field) {
             if (array_key_exists($field, $input)) {
                 $buyer[$field] = $input[$field] === null ? null : (string) $input[$field];
             }
@@ -361,7 +361,7 @@ final readonly class PrivateApiInvoices
     {
         $terms = ['invoice_date' => CarbonImmutable::now($this->timezone->forTenant($principal->tenantId))->toDateString()];
 
-        foreach (['fulfillment_date', 'due_date', 'payment_method', 'language_code'] as $field) {
+        foreach (['fulfillment_date', 'due_date', 'payment_method', 'language_code', 'appearance', 'cash_accounting'] as $field) {
             if (isset($input[$field])) {
                 $terms[$field] = $input[$field];
             }

@@ -6,6 +6,8 @@ namespace FountainTrade\Invoicing\Models;
 
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+use FountainTrade\Invoicing\Contracts\BuyerTaxpayerStatus;
+use FountainTrade\Invoicing\Contracts\InvoiceAppearance;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
@@ -28,6 +30,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $buyer_address_line
  * @property string|null $buyer_street
  * @property string|null $buyer_house_number
+ * @property string|null $buyer_email
+ * @property string|null $buyer_eu_vat_number
+ * @property BuyerTaxpayerStatus|null $buyer_taxpayer_status
+ * @property InvoiceAppearance|null $appearance
+ * @property bool $cash_accounting
+ * @property string|null $exchange_rate
+ * @property string|null $exchange_rate_source
+ * @property CarbonImmutable|null $exchange_rate_date
  * @property string $currency_code
  * @property int $net_total
  * @property int $vat_total
@@ -66,6 +76,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'buyer_address_line',
     'buyer_street',
     'buyer_house_number',
+    'buyer_email',
+    'buyer_eu_vat_number',
+    'buyer_taxpayer_status',
+    'appearance',
+    'cash_accounting',
+    'exchange_rate',
+    'exchange_rate_source',
+    'exchange_rate_date',
     'currency_code',
     'net_total',
     'vat_total',
@@ -112,6 +130,10 @@ final class Invoice extends Model
             'legal_hold_at' => 'immutable_datetime',
             'pdf_deleted_at' => 'immutable_datetime',
             'original_invoice_id' => 'integer',
+            'buyer_taxpayer_status' => BuyerTaxpayerStatus::class,
+            'appearance' => InvoiceAppearance::class,
+            'cash_accounting' => 'boolean',
+            'exchange_rate_date' => 'immutable_date',
         ];
     }
 
@@ -162,6 +184,14 @@ final class Invoice extends Model
             languageCode: $this->language_code,
             issueAttemptedAt: $this->issue_attempted_at?->toImmutable(),
             invoiceDate: $this->invoice_date?->toImmutable(),
+            buyerEmail: $this->buyer_email,
+            buyerEuVatNumber: $this->buyer_eu_vat_number,
+            buyerTaxpayerStatus: $this->buyer_taxpayer_status,
+            appearance: $this->appearance,
+            cashAccounting: (bool) $this->cash_accounting,
+            exchangeRate: $this->exchange_rate,
+            exchangeRateSource: $this->exchange_rate_source,
+            exchangeRateDate: $this->exchange_rate_date?->toImmutable(),
         );
     }
 }

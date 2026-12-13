@@ -34,11 +34,14 @@ trait NormalizesInvoiceInput
             'buyer_address_line' => $this->nullableTrimmed('buyer_address_line'),
             'buyer_street' => $this->nullableTrimmed('buyer_street'),
             'buyer_house_number' => $this->nullableTrimmed('buyer_house_number'),
+            'buyer_email' => $this->nullableTrimmed('buyer_email'),
+            'buyer_eu_vat_number' => $this->upperTrimmed('buyer_eu_vat_number'),
+            'buyer_taxpayer_status' => $this->nullableTrimmed('buyer_taxpayer_status'),
             'note' => $this->nullableTrimmed('note'),
             'lines' => $lines,
         ];
 
-        foreach (['invoice_date', 'fulfillment_date', 'due_date', 'payment_method'] as $field) {
+        foreach (['invoice_date', 'fulfillment_date', 'due_date', 'payment_method', 'appearance'] as $field) {
             if ($this->exists($field)) {
                 $normalized[$field] = $this->nullableTrimmed($field);
             }
@@ -85,8 +88,13 @@ trait NormalizesInvoiceInput
 
     private function countryCode(): ?string
     {
-        $code = $this->nullableTrimmed('buyer_country_code');
+        return $this->upperTrimmed('buyer_country_code');
+    }
 
-        return $code === null ? null : mb_strtoupper($code);
+    private function upperTrimmed(string $key): ?string
+    {
+        $value = $this->nullableTrimmed($key);
+
+        return $value === null ? null : mb_strtoupper($value);
     }
 }

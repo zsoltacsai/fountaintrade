@@ -12,8 +12,8 @@ final readonly class InvoiceInputValidator
     private const array ALLOWED = [
         'external_reference', 'currency', 'expected_totals', 'issue',
         'buyer_name', 'buyer_tax_number', 'buyer_country_code', 'buyer_postal_code', 'buyer_city',
-        'buyer_address_line', 'buyer_street', 'buyer_house_number',
-        'fulfillment_date', 'due_date', 'payment_method', 'language_code', 'note', 'lines',
+        'buyer_address_line', 'buyer_street', 'buyer_house_number', 'buyer_email', 'buyer_eu_vat_number', 'buyer_taxpayer_status',
+        'fulfillment_date', 'due_date', 'payment_method', 'language_code', 'appearance', 'cash_accounting', 'note', 'lines',
     ];
 
     private const array LINE_ALLOWED = ['description', 'quantity', 'unit_price', 'vat_rate_bp', 'unit', 'vat_rate_code'];
@@ -95,6 +95,11 @@ final readonly class InvoiceInputValidator
             'buyer_address_line' => ['nullable', 'string', 'max:255'],
             'buyer_street' => ['nullable', 'string', 'max:255'],
             'buyer_house_number' => ['nullable', 'string', 'max:32'],
+            'buyer_email' => ['nullable', 'string', 'max:255', 'email:rfc'],
+            'buyer_eu_vat_number' => ['nullable', 'string', 'max:32', 'regex:/^[A-Z]{2}[0-9A-Z+*.]{2,30}$/'],
+            'buyer_taxpayer_status' => ['nullable', 'string', 'in:domestic_taxpayer,other,private_person'],
+            'appearance' => ['nullable', 'string', 'in:electronic,paper'],
+            'cash_accounting' => ['nullable', 'boolean'],
             'note' => ['nullable', 'string', 'max:500'],
             'fulfillment_date' => ['nullable', 'date_format:Y-m-d'],
             'due_date' => ['nullable', 'date_format:Y-m-d'],
@@ -128,6 +133,10 @@ final readonly class InvoiceInputValidator
 
         if (is_string($data['buyer_country_code'] ?? null)) {
             $data['buyer_country_code'] = mb_strtoupper($data['buyer_country_code']);
+        }
+
+        if (is_string($data['buyer_eu_vat_number'] ?? null)) {
+            $data['buyer_eu_vat_number'] = mb_strtoupper($data['buyer_eu_vat_number']);
         }
 
         if (is_string($data['currency'] ?? null)) {

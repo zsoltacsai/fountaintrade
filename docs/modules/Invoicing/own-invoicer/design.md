@@ -1,6 +1,6 @@
 # Saját számlázó és országmodulok – terv
 
-Állapot: **jóváhagyott irány, 2026-12-13; kód nem készült**. A Tulajdonos elfogadta az architektúrát (TD1), az országmodul-kötöttséget (TD2), az ütemezést (TD3), a szűk magyar hatókört (TD8) és a csomagirányt (TD24); az OI0a és az OI0b indulhat, minden flag mögött. A döntések: [`owner-decisions.md`](owner-decisions.md) elejének táblája. Eredeti állapot: tervezet, 2026-12-12; a `modules/InvoicingOwn/`, a `modules/InvoicingHu/` és a `modules/InvoicingUs/` mappa nem létezik. A megvalósítás a [`slices.md`](slices.md) szeletei (OI0a, OI0b, OI1…OI20) szerint jön, külön PR-okban. A tulajdonosi döntések listája: [`owner-decisions.md`](owner-decisions.md) (TD1…TD35). A modul-dokumentáció váza: [`details.md`](details.md). A `Contracts`, a közös események, a Core, a `module.json` formátuma és más modulok szerződéseinek változtatása az Architekt hatáskörébe tartozik; a 4.6 pont gyűjti a szerződés-igényeket (SZ1…SZ12).
+Állapot: **jóváhagyott irány, 2026-12-13; az OI0a elkészült (szerződések, PR #232), a többi szelet nem indult**; a `modules/InvoicingOwn/`, a `modules/InvoicingHu/` és a `modules/InvoicingUs/` mappa még nem létezik. A Tulajdonos elfogadta az architektúrát (TD1), az országmodul-kötöttséget (TD2), az ütemezést (TD3), a szűk magyar hatókört (TD8) és a csomagirányt (TD24); az OI0a és az OI0b indulhat, minden flag mögött. A döntések: [`owner-decisions.md`](owner-decisions.md) elejének táblája. Eredeti állapot: tervezet, 2026-12-12; a `modules/InvoicingOwn/`, a `modules/InvoicingHu/` és a `modules/InvoicingUs/` mappa nem létezik. A megvalósítás a [`slices.md`](slices.md) szeletei (OI0a, OI0b, OI1…OI20) szerint jön, külön PR-okban. A tulajdonosi döntések listája: [`owner-decisions.md`](owner-decisions.md) (TD1…TD35). A modul-dokumentáció váza: [`details.md`](details.md). A `Contracts`, a közös események, a Core, a `module.json` formátuma és más modulok szerződéseinek változtatása az Architekt hatáskörébe tartozik; a 4.6 pont gyűjti a szerződés-igényeket (SZ1…SZ12).
 
 Az igény (a Tulajdonostól, 2026-12-12): (1) a platform saját számlázóként is működjön; (2) a NAV-adatkapcsolat magyar sajátosság, ezért a rendszer **hivatalosan csak ott számlázó, ahol van hozzá országmodul** (pl. `invoicing-hu`); (3) ahol a törvény nem ilyen szigorú (pl. USA), a helyi sajátosságoknak megfelelő PDF bizonylat állítható ki országprofil szerint, és a rendszer nem állítja, hogy adóhatósági bejelentés történik, ahol nincs; (4) a számla letölthető (PDF) és a rendszeren keresztül e-mailben kiküldhető (Resend, kézbesítési állapot, újraküldés, audit).
 
@@ -113,7 +113,7 @@ invoicing-us  ──► invoicing (Contracts) ──► core (Contracts)
 
 Típusok (javaslat; a végleges alak az Architekté, az OI0 szeletben):
 
-- `InvoiceCountryProfileRegistry`: `find(string $countryCode): ?InvoiceCountryProfile`, `all(): list<InvoiceCountryProfile>`; a `invoice-country-profile` képességű modulok szolgáltatója regisztrál. Országonként legfeljebb egy profil; kétszeri regisztráció indulási hiba.
+- `InvoiceCountryProfileRegistry`: `find(string $countryCode): ?InvoiceCountryProfile`, `all(): list<InvoiceCountryProfile>`; a `invoice-country-profile` képességű modulok szolgáltatója az `InvoiceCountryProfile::TAG` címkével regisztrál (OI0a). Országonként legfeljebb egy profil; kétszeri regisztráció indulási hiba.
 - `InvoiceCountryProfile`:
   - `countryCode(): string`, `version(): string` (a profil szabályverziója; a bizonylat eltárolja);
   - `assurance(): CountryAssurance` (`TaxAuthorityReporting` | `DocumentOnly`);
@@ -123,6 +123,7 @@ Típusok (javaslat; a végleges alak az Architekté, az OI0 szeletben):
   - `validate(DocumentDraft $draft): list<ProfileViolation>` (a kötelező adattartalom és a hatókör ellenőrzése; nem üres lista esetén a kiállítás elutasítva, mezőszintű hibakóddal);
   - `legalTexts(DocumentDraft $draft): list<LegalText>` (a bizonylatra kötelezően kerülő szövegek, pl. mentesség hivatkozása);
   - `template(): PdfTemplate` (a sablon azonosítója és verziója, a címkék fordítási kulcsai);
+  - `vatCodes(): list<string>` (a profil első hatókörébe tartozó `vat_rate_code` értékek; HU: `standard`, `reduced_1`, `reduced_2`, `aam`; az OI0a `VatTreatmentCatalog`-ja ezekre szűkít);
   - `readiness(int $tenantId): list<ReadinessIssue>` (helyi, hálózat nélküli ellenőrzés: pl. megvan-e az igazolt technikai felhasználó; a kiállítás előtti kapu ezt hívja);
   - `reporter(): ?TaxAuthorityReporter` (csak `TaxAuthorityReporting` szinten nem null);
   - `disclosure(): CountryDisclosure` (fordítási kulcsok: mit végez el a rendszer az országban és mit nem; a felület, a súgó és a PDF lábléce ebből dolgozik).
@@ -130,7 +131,7 @@ Típusok (javaslat; a végleges alak az Architekté, az OI0 szeletben):
 - `IssuedDocumentData`, `DocumentDraft`: az országmodulnak átadott, csak olvasható adat (eladó- és vevő-pillanatkép, tételek, ÁFA-összesítő, pénznem és árfolyam, dátumok, hivatkozás az eredeti bizonylatra, PDF-lenyomatok).
 - `TaxReportingStatusDirectory` (olvasó szerződés a felületnek és a riportoknak): `forInvoice(int $invoiceId): ?TaxReportingStatus`.
 
-A szerződéshez **szerződéses tesztkészlet** jár (elvont `InvoiceCountryProfileContractTest`), amelyet minden országmodul tesztje örököl; a `invoicing-own` tesztjei hamis profillal (`FakeCountryProfile`, `FakeTaxAuthorityReporter`) futnak.
+A szerződéshez **szerződéses tesztkészlet** jár (elvont `AbstractCountryProfileContract`; az OI0a-ban a név nem végződik `Test`-re, mert a PHPUnit az elvont `…Test` osztályra figyelmeztetést ad), amelyet minden országmodul tesztje örököl; a `invoicing-own` tesztjei hamis profillal (`FakeCountryProfile`, `FakeTaxAuthorityReporter`) futnak.
 
 ### 4.5 A saját számlázó a szolgáltatói szerződés mögött
 

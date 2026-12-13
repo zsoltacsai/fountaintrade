@@ -47,6 +47,8 @@ final readonly class InvoiceBuyerPersonalDataSource implements PersonalDataSourc
                 'buyer_postal_code' => $invoice->buyer_postal_code,
                 'buyer_city' => $invoice->buyer_city,
                 'buyer_address_line' => $invoice->buyer_address_line,
+                'buyer_email' => $invoice->buyer_email,
+                'buyer_eu_vat_number' => $invoice->buyer_eu_vat_number,
                 'currency_code' => $invoice->currency_code,
                 'gross_total' => $invoice->gross_total,
                 'created_at' => $invoice->created_at->toIso8601String(),

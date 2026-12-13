@@ -46,5 +46,13 @@ final readonly class InvoiceData
         public ?CarbonImmutable $invoiceDate = null,
         public ?string $buyerStreet = null,
         public ?string $buyerHouseNumber = null,
+        public ?string $buyerEmail = null,
+        public ?string $buyerEuVatNumber = null,
+        public ?BuyerTaxpayerStatus $buyerTaxpayerStatus = null,
+        public ?InvoiceAppearance $appearance = null,
+        public bool $cashAccounting = false,
+        public ?string $exchangeRate = null,
+        public ?string $exchangeRateSource = null,
+        public ?CarbonImmutable $exchangeRateDate = null,
     ) {}
 }
