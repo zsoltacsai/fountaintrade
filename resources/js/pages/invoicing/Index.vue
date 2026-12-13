@@ -70,6 +70,7 @@ const props = defineProps<{
     };
     filters: { search: string; status: string };
     canManage: boolean;
+    canIssue: boolean;
     billingoSettingsUrl: string | null;
     navIncomingSettingsUrl: string | null;
     receiptDataSettingsUrl: string | null;
@@ -1230,7 +1231,9 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                 </Button>
                                 <template v-if="canManage">
                                     <Button
-                                        v-if="invoice.status === 'uncertain'"
+                                        v-if="
+                                            canIssue && invoice.status === 'uncertain'
+                                        "
                                         type="button"
                                         variant="outline"
                                         size="sm"
@@ -1243,7 +1246,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                         }}
                                     </Button>
                                     <Button
-                                        v-if="invoice.status === 'draft'"
+                                        v-if="canIssue && invoice.status === 'draft'"
                                         type="button"
                                         size="sm"
                                         @click="issueInvoice(invoice)"
@@ -1254,6 +1257,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                     </Button>
                                     <Button
                                         v-if="
+                                            canIssue &&
                                             invoice.status === 'issued' &&
                                             invoice.invoice_type !== 'storno'
                                         "
@@ -1270,6 +1274,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                     </Button>
                                     <Button
                                         v-if="
+                                            canIssue &&
                                             invoice.status === 'issued' &&
                                             invoice.invoice_type !== 'storno'
                                         "

@@ -23,6 +23,9 @@ final class InvoicingModuleTest extends TestCase
         $this->assertSame([InvoicingServiceProvider::class], $invoicing->providers);
         $this->assertArrayHasKey('invoicing.invoices.view', $invoicing->permissions);
         $this->assertArrayHasKey('invoicing.invoices.manage', $invoicing->permissions);
+        foreach (['invoicing.invoices.issue', 'invoicing.invoices.send', 'invoicing.tax-reporting.view', 'invoicing.own.manage'] as $permission) {
+            $this->assertArrayHasKey($permission, $invoicing->permissions);
+        }
     }
 
     public function test_invoicing_service_provider_is_registered(): void

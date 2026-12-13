@@ -15,6 +15,22 @@
         "invoicing.invoices.manage": {
             "description": "Create, edit and delete draft invoices.",
             "roles": ["manager"]
+        },
+        "invoicing.invoices.issue": {
+            "description": "Issue invoices and issue modification and storno documents.",
+            "roles": ["manager"]
+        },
+        "invoicing.invoices.send": {
+            "description": "Send issued invoices to the buyer by e-mail and resend them.",
+            "roles": ["manager"]
+        },
+        "invoicing.tax-reporting.view": {
+            "description": "Read the tax authority reporting status, the authority messages and the audit export.",
+            "roles": ["manager", "accountant"]
+        },
+        "invoicing.own.manage": {
+            "description": "Activate and configure the own invoicer: number series, appearance and tax authority credentials.",
+            "roles": []
         }
     },
     "plans": [],

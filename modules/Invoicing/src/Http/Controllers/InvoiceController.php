@@ -135,6 +135,7 @@ final readonly class InvoiceController
         return Inertia::render('invoicing/Index', [
             ...$payload,
             'canManage' => Gate::allows('invoicing.invoices.manage'),
+            'canIssue' => Gate::allows('invoicing.invoices.issue'),
             'billingoSettingsUrl' => Route::has('invoicing.billingo.settings')
                 ? route('invoicing.billingo.settings')
                 : null,
@@ -374,7 +375,7 @@ final readonly class InvoiceController
 
     public function issue(Request $request, Invoice $invoice): RedirectResponse|JsonResponse
     {
-        Gate::authorize('invoicing.invoices.manage');
+        Gate::authorize('invoicing.invoices.issue');
 
         $validated = $request->validate([
             'operation_key' => ['required', 'string', 'min:16', 'max:128', 'regex:/^[A-Za-z0-9._:-]+$/'],
@@ -403,7 +404,7 @@ final readonly class InvoiceController
 
     public function reconcile(Request $request, Invoice $invoice): RedirectResponse|JsonResponse
     {
-        Gate::authorize('invoicing.invoices.manage');
+        Gate::authorize('invoicing.invoices.issue');
 
         try {
             [$reconciled, $reference] = $this->reconciler->reconcileWithReference($invoice);
@@ -432,7 +433,7 @@ final readonly class InvoiceController
 
     public function modification(StoreInvoiceRequest $request, Invoice $invoice): RedirectResponse|JsonResponse
     {
-        Gate::authorize('invoicing.invoices.manage');
+        Gate::authorize('invoicing.invoices.issue');
 
         /** @var InvoiceInput $validated */
         $validated = $request->validated();
@@ -464,7 +465,7 @@ final readonly class InvoiceController
 
     public function storno(Request $request, Invoice $invoice): RedirectResponse|JsonResponse
     {
-        Gate::authorize('invoicing.invoices.manage');
+        Gate::authorize('invoicing.invoices.issue');
 
         try {
             $data = $this->invoices->createStorno($invoice, $this->actorId($request));

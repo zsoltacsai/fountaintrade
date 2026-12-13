@@ -13,7 +13,8 @@ enum PrivateApiScope: string
     public function permission(): string
     {
         return match ($this) {
-            self::InvoicesCreate, self::InvoicesIssue => 'invoicing.invoices.manage',
+            self::InvoicesCreate => 'invoicing.invoices.manage',
+            self::InvoicesIssue => 'invoicing.invoices.issue',
             self::InvoicesRead => 'invoicing.invoices.view',
         };
     }
