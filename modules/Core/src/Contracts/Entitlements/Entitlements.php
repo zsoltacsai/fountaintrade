@@ -10,6 +10,8 @@ interface Entitlements
 
     public function canUseFeature(string $feature): bool;
 
+    public function hasPlan(): bool;
+
     public function limit(string $key): ?int;
 
     public function withinLimit(string $key, int $currentCount): bool;

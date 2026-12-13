@@ -12,6 +12,7 @@ use FountainTrade\Inventory\Http\Requests\StoreLocationRequest;
 use FountainTrade\Inventory\Http\Requests\UpdateLocationRequest;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Models\StockMovement;
+use FountainTrade\Inventory\Services\LocationQuota;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -46,9 +47,10 @@ final readonly class LocationController
         ]);
     }
 
-    public function store(StoreLocationRequest $request): RedirectResponse|JsonResponse
+    public function store(StoreLocationRequest $request, LocationQuota $quota): RedirectResponse|JsonResponse
     {
         Gate::authorize('inventory.locations.manage');
+        $quota->assertRoomForOne();
 
         /** @var array{code: string, name: string, address_line1?: string|null, address_line2?: string|null, city?: string|null, postal_code?: string|null, active?: bool} $validated */
         $validated = $request->validated();

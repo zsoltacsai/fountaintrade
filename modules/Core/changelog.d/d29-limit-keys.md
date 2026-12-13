@@ -1,0 +1,1 @@
+- Új csomag-limitkulcsok (`orders_per_month`, `webshop_channels`, `ai_requests_per_month`, `own_invoices_per_month`, `invoice_emails_per_month`, `channels.sync-interval`) és adatmigráció a meglévő csomagsorokra; a `users` korlát érvényesül a meghívó létrehozásakor és elfogadásakor. Core Contracts: additív `Entitlements::hasPlan()`.

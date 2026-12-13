@@ -165,6 +165,43 @@ final class PlanAndAddonTest extends TestCase
         });
     }
 
+    public function test_the_d29_plans_carry_the_usage_limit_keys(): void
+    {
+        $this->app->make(PlanSeeder::class)->run();
+        $plans = $this->app->make(PlanRepository::class);
+
+        $starter = $plans->get(PlanSlug::Starter)->defaultLimits;
+        $this->assertSame([100, 1, 0, 50, 50, 15], [$starter['orders_per_month'], $starter['webshop_channels'], $starter['ai_requests_per_month'], $starter['own_invoices_per_month'], $starter['invoice_emails_per_month'], $starter['channels.sync-interval']]);
+
+        $business = $plans->get(PlanSlug::Business)->defaultLimits;
+        $this->assertSame([1000, 1, 100, 100, 100, 5], [$business['orders_per_month'], $business['webshop_channels'], $business['ai_requests_per_month'], $business['own_invoices_per_month'], $business['invoice_emails_per_month'], $business['channels.sync-interval']]);
+
+        $premium = $plans->get(PlanSlug::Premium)->defaultLimits;
+        $this->assertSame([5000, 3, 500, 500, 500, 5], [$premium['orders_per_month'], $premium['webshop_channels'], $premium['ai_requests_per_month'], $premium['own_invoices_per_month'], $premium['invoice_emails_per_month'], $premium['channels.sync-interval']]);
+    }
+
+    public function test_the_limit_key_migration_adds_missing_keys_keeps_set_values_and_down_removes_them(): void
+    {
+        $this->app->make(PlanSeeder::class)->run();
+        $plan = Plan::query()->where('slug', 'business')->firstOrFail();
+        $plan->default_limits = ['locations' => 1, 'users' => 3, 'orders_per_month' => 777];
+        $plan->save();
+
+        $migration = require database_path('../modules/Core/database/migrations/2026_12_24_100000_add_d29_limit_keys_to_core_plans.php');
+        $migration->up();
+        $migration->up();
+
+        $limits = Plan::query()->where('slug', 'business')->firstOrFail()->default_limits;
+        $this->assertSame(777, $limits['orders_per_month']);
+        $this->assertSame(1, $limits['webshop_channels']);
+        $this->assertSame(5, $limits['channels.sync-interval']);
+
+        $migration->down();
+
+        $this->assertArrayNotHasKey('webshop_channels', Plan::query()->where('slug', 'business')->firstOrFail()->default_limits);
+        $this->assertSame(3, Plan::query()->where('slug', 'business')->firstOrFail()->default_limits['users']);
+    }
+
     public function test_the_d29_migration_down_restores_the_previous_plan_rows(): void
     {
         $this->app->make(PlanSeeder::class)->run();

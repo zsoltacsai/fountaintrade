@@ -51,6 +51,11 @@ final class InvitationException extends RuntimeException
         return new self(410, 'core::invitations.errors.inviter_no_longer_allowed', 'The inviter can no longer grant the invited role.');
     }
 
+    public static function userLimitReached(): self
+    {
+        return new self(409, 'core::invitations.errors.user_limit_reached', 'The plan user limit is reached.');
+    }
+
     public function statusCode(): int
     {
         return $this->statusCode;

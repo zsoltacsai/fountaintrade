@@ -8,6 +8,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Authorization\RoleAssignmentException;
 use FountainTrade\Core\Authorization\TenantRoleManager;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
 use FountainTrade\Core\Contracts\I18n\LocaleResolver;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
@@ -36,6 +37,7 @@ final readonly class TenantInvitationService
         private LocaleResolver $localeResolver,
         private LocaleRegistry $locales,
         private TenantRoleManager $roles,
+        private Entitlements $entitlements,
     ) {}
 
     /**
@@ -71,6 +73,12 @@ final readonly class TenantInvitationService
         if ($tenant->users()->where('email', $normalizedEmail)->exists()) {
             throw ValidationException::withMessages([
                 'email' => [__('core::invitations.errors.already_member')],
+            ]);
+        }
+
+        if ($this->memberLimitReached($tenant, $normalizedEmail)) {
+            throw ValidationException::withMessages([
+                'email' => [__('core::invitations.errors.user_limit_reached')],
             ]);
         }
 
@@ -206,6 +214,10 @@ final readonly class TenantInvitationService
                     throw InvitationException::inviterNoLongerAllowed();
                 }
 
+                if (! $tenant->users()->whereKey($user->id)->exists() && $this->memberLimitReached($tenant, null)) {
+                    throw InvitationException::userLimitReached();
+                }
+
                 $tenant->users()->syncWithoutDetaching([
                     $user->id => [
                         'status' => TenantMembershipStatus::Active->value,
@@ -230,6 +242,32 @@ final readonly class TenantInvitationService
         ));
 
         return $outcome['user'];
+    }
+
+    private function memberLimitReached(Tenant $tenant, ?string $inviteeEmail): bool
+    {
+        if (! $this->entitlements->hasPlan()) {
+            return false;
+        }
+
+        $limit = $this->entitlements->limit('users');
+
+        if ($limit === null) {
+            return false;
+        }
+
+        $pending = $inviteeEmail === null ? 0 : TenantInvitation::query()
+            ->whereNull('accepted_at')
+            ->where('expires_at', '>', now())
+            ->where('email', '!=', $inviteeEmail)
+            ->count();
+
+        return $this->activeMemberCount($tenant) + $pending + 1 > $limit;
+    }
+
+    private function activeMemberCount(Tenant $tenant): int
+    {
+        return $tenant->users()->wherePivot('status', TenantMembershipStatus::Active->value)->count();
     }
 
     public function revoke(TenantInvitation $invitation, User $actor): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Inventory\Tests\Locations;
 
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Tests\Concerns\InteractsWithInventoryTenants;
@@ -235,5 +236,22 @@ final class LocationManagementTest extends TestCase
         $this->actingAs($cashier)
             ->deleteJson(route('inventory.locations.destroy', ['location' => $location->id]))
             ->assertForbidden();
+    }
+
+    public function test_a_business_workspace_cannot_create_a_second_active_location_but_a_planless_one_can(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, 'business');
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)->post(route('inventory.locations.store'), ['code' => 'ONE', 'name' => 'One', 'active' => true])->assertSessionHasNoErrors();
+        $this->actingAs($manager)->post(route('inventory.locations.store'), ['code' => 'TWO', 'name' => 'Two', 'active' => true])->assertSessionHasErrors('code');
+
+        $this->assertSame(1, Location::query()->count());
+
+        [$planlessId, $planlessManager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($planlessId);
+        $this->actingAs($planlessManager)->post(route('inventory.locations.store'), ['code' => 'A', 'name' => 'A', 'active' => true])->assertSessionHasNoErrors();
+        $this->actingAs($planlessManager)->post(route('inventory.locations.store'), ['code' => 'B', 'name' => 'B', 'active' => true])->assertSessionHasNoErrors();
     }
 }
