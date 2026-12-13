@@ -31,6 +31,8 @@ final readonly class ManufacturingReports implements ManufacturingReportSource
 
     public const int MAX_DAYS = 366;
 
+    public const int MAX_TRACE_DEPTH = 10;
+
     private const int CHUNK = 500;
 
     public function __construct(
@@ -272,37 +274,106 @@ final readonly class ManufacturingReports implements ManufacturingReportSource
         }
 
         $forward = $direction !== 'backward';
-        $seedKinds = $forward ? ['consumption'] : ['output', 'by_product'];
-        $otherKinds = $forward ? ['output', 'by_product'] : ['consumption'];
-        $seedLots = CompletionLineLot::query()->where('lot_number', $lot)->limit(self::MAX_ROWS + 1)->get();
+        $rows = [];
+        $visited = [];
+        $frontier = [['product' => null, 'lot' => $lot]];
+        $truncated = false;
 
-        if ($seedLots->count() > self::MAX_ROWS) {
-            throw InvalidProduction::reportTooLarge();
+        for ($depth = 1; $depth <= self::MAX_TRACE_DEPTH && $frontier !== []; $depth++) {
+            [$stepRows, $next, $seen] = $this->traceStep($frontier, $forward, $depth, self::MAX_ROWS - count($rows));
+            array_push($rows, ...$stepRows);
+            $visited += $seen;
+            $frontier = [];
+
+            foreach ($next as $key => $entry) {
+                if (! isset($visited[$key])) {
+                    $visited[$key] = true;
+                    $frontier[] = $entry;
+                }
+            }
+
+            $truncated = $depth === self::MAX_TRACE_DEPTH && $frontier !== [];
         }
 
-        $seedLines = CompletionLine::query()->whereIn('id', $seedLots->pluck('completion_line_id')->all())->whereIn('kind', $seedKinds)->get()->keyBy('id');
+        return new ReportTable(['depth', 'lot_number', 'product_sku', 'quantity', 'completion_id', 'order', 'occurred_at', 'related_kind', 'related_product_sku', 'related_lot_number', 'related_expires_on', 'related_quantity'], $rows, $truncated);
+    }
+
+    /**
+     * @param  list<array{product: int|null, lot: string}>  $frontier
+     * @return array{0: list<array<string, int|string|bool|null>>, 1: array<string, array{product: int|null, lot: string}>, 2: array<string, true>}
+     */
+    private function traceStep(array $frontier, bool $forward, int $depth, int $room): array
+    {
+        $seedKinds = $forward ? ['consumption'] : ['output', 'by_product'];
+        $otherKinds = $forward ? ['output', 'by_product'] : ['consumption'];
+        $lotNames = array_values(array_unique(array_map(static fn (array $entry): string => $entry['lot'], $frontier)));
+        $wanted = [];
+
+        foreach ($frontier as $entry) {
+            $wanted[$entry['lot']][] = $entry['product'];
+        }
+
+        $seedLots = collect();
+
+        foreach (array_chunk($lotNames, self::CHUNK) as $chunk) {
+            $seedLots = $seedLots->concat(CompletionLineLot::query()->whereIn('lot_number', $chunk)->limit(self::MAX_ROWS + 1)->get());
+
+            if ($seedLots->count() > self::MAX_ROWS) {
+                throw InvalidProduction::reportTooLarge();
+            }
+        }
+
+        $seedLines = collect();
+
+        foreach (array_chunk($seedLots->pluck('completion_line_id')->unique()->all(), self::CHUNK) as $chunk) {
+            $seedLines = $seedLines->concat(CompletionLine::query()->whereIn('id', $chunk)->whereIn('kind', $seedKinds)->get());
+        }
+
+        $seedLines = $seedLines->keyBy('id');
         $completionIds = $seedLines->pluck('completion_id')->unique()->values()->all();
-        $reversed = Completion::query()->whereIn('reverses_id', $completionIds)->pluck('reverses_id')->all();
-        $completions = Completion::query()->whereIn('id', $completionIds)->where('type', 'completion')->whereNotIn('id', $reversed)->get()->keyBy('id');
+        $reversed = [];
+        $completions = collect();
+
+        foreach (array_chunk($completionIds, self::CHUNK) as $chunk) {
+            $reversed = array_merge($reversed, Completion::query()->whereIn('reverses_id', $chunk)->pluck('reverses_id')->all());
+            $completions = $completions->concat(Completion::query()->whereIn('id', $chunk)->where('type', 'completion')->get());
+        }
+
+        $completions = $completions->reject(static fn (Completion $completion): bool => in_array($completion->id, $reversed, true))->keyBy('id');
         $orders = $this->orders($completions->pluck('order_id')->all());
-        $otherLines = CompletionLine::query()->whereIn('completion_id', $completions->keys()->all())->whereIn('kind', $otherKinds)->with('lots')->orderBy('id')->get()->groupBy('completion_id');
+        $otherLines = collect();
+
+        foreach (array_chunk($completions->keys()->all(), self::CHUNK) as $chunk) {
+            $otherLines = $otherLines->concat(CompletionLine::query()->whereIn('completion_id', $chunk)->whereIn('kind', $otherKinds)->with('lots')->orderBy('id')->get());
+        }
+
+        $otherLines = $otherLines->groupBy('completion_id');
         $names = $this->names(array_merge($seedLines->pluck('product_id')->all(), $otherLines->flatten(1)->pluck('product_id')->all()));
         $rows = [];
+        $next = [];
+        $seen = [];
 
         foreach ($seedLots as $seedLot) {
             $seed = $seedLines[$seedLot->completion_line_id] ?? null;
             $completion = $seed === null ? null : ($completions[$seed->completion_id] ?? null);
 
-            if ($seed === null || $completion === null) {
+            if ($seed === null || $completion === null || ! in_array($seed->product_id, $wanted[$seedLot->lot_number] ?? [], true) && ! in_array(null, $wanted[$seedLot->lot_number] ?? [], true)) {
                 continue;
             }
+
+            $seen[$seed->product_id.'|'.$seedLot->lot_number] = true;
 
             foreach ($otherLines[$completion->id] ?? [] as $other) {
                 $lots = $other->lots->isEmpty() ? [null] : $other->lots->all();
 
                 foreach ($lots as $otherLot) {
+                    if (count($rows) >= $room) {
+                        throw InvalidProduction::reportTooLarge();
+                    }
+
                     $rows[] = [
-                        'lot_number' => $lot,
+                        'depth' => $depth,
+                        'lot_number' => $seedLot->lot_number,
                         'product_sku' => $names[$seed->product_id]['sku'] ?? null,
                         'quantity' => Quantity::fromMillis(abs($this->signedMillis($seedLot->quantity))),
                         'completion_id' => $completion->id,
@@ -314,11 +385,15 @@ final readonly class ManufacturingReports implements ManufacturingReportSource
                         'related_expires_on' => $otherLot?->expires_on?->toDateString(),
                         'related_quantity' => Quantity::fromMillis(abs($this->signedMillis($otherLot === null ? $other->quantity : $otherLot->quantity))),
                     ];
+
+                    if ($otherLot !== null) {
+                        $next[$other->product_id.'|'.$otherLot->lot_number] = ['product' => $other->product_id, 'lot' => $otherLot->lot_number];
+                    }
                 }
             }
         }
 
-        return new ReportTable(['lot_number', 'product_sku', 'quantity', 'completion_id', 'order', 'occurred_at', 'related_kind', 'related_product_sku', 'related_lot_number', 'related_expires_on', 'related_quantity'], $rows);
+        return [$rows, $next, $seen];
     }
 
     private function authorize(): void

@@ -34,7 +34,7 @@ final readonly class ReportController
             return response()->json($payload);
         }
 
-        return Inertia::render('manufacturing/Reports', $payload + ['report' => null, 'columns' => [], 'rows' => [], 'from' => null, 'to' => null, 'lot' => null, 'direction' => 'forward']);
+        return Inertia::render('manufacturing/Reports', $payload + ['report' => null, 'columns' => [], 'rows' => [], 'truncated' => false, 'from' => null, 'to' => null, 'lot' => null, 'direction' => 'forward']);
     }
 
     public function show(Request $request, string $report): InertiaResponse|JsonResponse
@@ -45,6 +45,7 @@ final readonly class ReportController
             'report' => $report,
             'columns' => $table->columns,
             'rows' => $table->rows,
+            'truncated' => $table->truncated,
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
             'lot' => $request->query('lot'),

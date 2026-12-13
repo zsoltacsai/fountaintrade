@@ -10,5 +10,5 @@ final readonly class ReportTable
      * @param  list<string>  $columns
      * @param  list<array<string, int|string|bool|null>>  $rows
      */
-    public function __construct(public array $columns, public array $rows) {}
+    public function __construct(public array $columns, public array $rows, public bool $truncated = false) {}
 }

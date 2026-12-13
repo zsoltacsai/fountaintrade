@@ -15,6 +15,7 @@ return [
     'backward' => 'Backward: what was this lot made of',
     'run' => 'Show',
     'export' => 'Export CSV',
+    'truncated_note' => 'The trace stops after 10 production steps; there are further steps beyond this list.',
     'estimated_note' => 'Costs are estimates based on catalogue prices.',
     'reports' => [
         'log' => 'Production log',
@@ -25,6 +26,7 @@ return [
         'trace' => 'Lot tracing',
     ],
     'columns' => [
+        'depth' => 'Step',
         'completion_id' => 'Completion',
         'order' => 'Order',
         'type' => 'Type',

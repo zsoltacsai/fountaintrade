@@ -114,6 +114,65 @@ final class ReportTest extends TestCase
         $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'trace', 'lot' => '  ']))->assertStatus(422)->assertJsonValidationErrors('lot');
     }
 
+    public function test_the_trace_follows_several_production_steps_in_both_directions(): void
+    {
+        $this->createProduct($this->tenantId, 'MID', 'finished_good');
+        $this->createProduct($this->tenantId, 'CAKE', 'finished_good');
+        $this->activate('MID', 'FLOUR');
+        $this->activate('CAKE', 'MID');
+        $mid = $this->orderFor('MID', '4');
+        $this->complete($mid, ['good_quantity' => '4', 'lot_number' => 'M-1'])->assertCreated();
+        $cake = $this->orderFor('CAKE', '2');
+        $this->complete($cake, ['good_quantity' => '2', 'lot_number' => 'K-1'])->assertCreated();
+
+        $forward = $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'trace', 'lot' => 'F-1']))->assertOk();
+        $forward->assertJsonPath('truncated', false)->assertJsonCount(2, 'rows')->assertJsonPath('rows.0.depth', 1)->assertJsonPath('rows.0.related_lot_number', 'M-1')
+            ->assertJsonPath('rows.1.depth', 2)->assertJsonPath('rows.1.lot_number', 'M-1')->assertJsonPath('rows.1.related_lot_number', 'K-1')->assertJsonPath('rows.1.related_product_sku', 'CAKE');
+
+        $backward = $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'trace', 'lot' => 'K-1', 'direction' => 'backward']))->assertOk();
+        $backward->assertJsonCount(2, 'rows')->assertJsonPath('rows.0.related_lot_number', 'M-1')->assertJsonPath('rows.1.depth', 2)->assertJsonPath('rows.1.related_lot_number', 'F-1');
+    }
+
+    public function test_a_cyclic_lot_history_ends_instead_of_looping(): void
+    {
+        $order = $this->releasedOrder('10');
+        $this->insertLinks($order, [['CY-1', ['CY-2']], ['CY-2', ['CY-1']]]);
+
+        $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'trace', 'lot' => 'CY-1']))->assertOk()
+            ->assertJsonCount(2, 'rows')->assertJsonPath('truncated', false);
+    }
+
+    public function test_the_trace_depth_is_limited_and_a_cut_trace_is_flagged(): void
+    {
+        $order = $this->releasedOrder('10');
+        $links = [];
+
+        foreach (range(0, 11) as $index) {
+            $links[] = ['D'.$index, ['D'.($index + 1)]];
+        }
+
+        $this->insertLinks($order, $links);
+
+        $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'trace', 'lot' => 'D0']))->assertOk()
+            ->assertJsonCount(10, 'rows')->assertJsonPath('truncated', true)->assertJsonPath('rows.9.depth', 10);
+        $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'trace', 'lot' => 'D5']))->assertOk()
+            ->assertJsonCount(7, 'rows')->assertJsonPath('truncated', false);
+    }
+
+    public function test_a_trace_that_would_emit_too_many_rows_is_refused(): void
+    {
+        $order = $this->releasedOrder('10');
+        $links = [];
+
+        foreach (range(1, 5001) as $index) {
+            $links[] = ['BIG', ['BIG-'.$index.'-a', 'BIG-'.$index.'-b']];
+        }
+
+        $this->insertLinks($order, $links);
+
+        $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'trace', 'lot' => 'BIG']))->assertStatus(422)->assertJsonValidationErrors('report');
+    }
+
     public function test_the_period_is_validated_and_the_reports_respect_permission_and_tenant(): void
     {
         $this->actingAs($this->owner)->getJson(route('manufacturing.reports.show', ['report' => 'log', 'from' => '2026-12-10', 'to' => '2026-12-01']))->assertStatus(422)->assertJsonValidationErrors('from');
@@ -215,6 +274,76 @@ final class ReportTest extends TestCase
         $this->actingAs($this->owner)->postJson(route('manufacturing.orders.release', $id))->assertOk();
 
         return $id;
+    }
+
+    private function orderFor(string $sku, string $quantity): int
+    {
+        $id = (int) $this->actingAs($this->owner)->postJson(route('manufacturing.orders.store'), ['product_sku' => $sku, 'location_id' => $this->locationId, 'planned_quantity' => $quantity])->assertCreated()->json('order.id');
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.release', $id))->assertOk();
+
+        return $id;
+    }
+
+    private function activate(string $product, string $component): void
+    {
+        $id = (int) $this->actingAs($this->owner)->postJson(route('manufacturing.boms.store'), $this->bomPayload($product, ['output_quantity' => '1', 'valid_from' => '2026-01-01', 'lines' => [['component_sku' => $component, 'quantity' => '1']]]))->assertCreated()->json('bom.id');
+        $this->actingAs($this->owner)->postJson(route('manufacturing.boms.activate', $id))->assertOk();
+    }
+
+    /**
+     * @param  list<array{0: string, 1: list<string>}>  $links
+     */
+    private function insertLinks(int $orderId, array $links): void
+    {
+        $product = (int) DB::table('catalog_products')->where('sku', 'FLOUR')->value('id');
+        $now = now();
+
+        foreach (array_chunk($links, 500, true) as $chunk) {
+            $rows = [];
+
+            foreach ($chunk as $index => $link) {
+                $rows[] = ['tenant_id' => $this->tenantId, 'order_id' => $orderId, 'sequence' => 1000 + $index, 'type' => 'completion', 'operation_key' => 'link-'.str_pad((string) $index, 6, '0', STR_PAD_LEFT), 'occurred_at' => $now, 'created_at' => $now, 'updated_at' => $now];
+            }
+
+            DB::table('manufacturing_completions')->insert($rows);
+        }
+
+        $completionIds = DB::table('manufacturing_completions')->where('operation_key', 'like', 'link-%')->pluck('id', 'sequence')->all();
+        $lines = [];
+
+        foreach ($links as $index => $link) {
+            $completionId = $completionIds[1000 + $index];
+            $lines[] = ['tenant_id' => $this->tenantId, 'completion_id' => $completionId, 'kind' => 'consumption', 'product_id' => $product, 'quantity' => '-1.000', 'stock_movement_id' => 1, 'created_at' => $now, 'updated_at' => $now];
+
+            foreach ($link[1] as $output) {
+                $lines[] = ['tenant_id' => $this->tenantId, 'completion_id' => $completionId, 'kind' => 'output', 'product_id' => $product, 'quantity' => '1.000', 'stock_movement_id' => 1, 'created_at' => $now, 'updated_at' => $now];
+            }
+        }
+
+        foreach (array_chunk($lines, 1000) as $chunk) {
+            DB::table('manufacturing_completion_lines')->insert($chunk);
+        }
+
+        $byCompletion = [];
+
+        foreach (DB::table('manufacturing_completion_lines')->whereIn('completion_id', array_values($completionIds))->orderBy('id')->get(['id', 'completion_id']) as $line) {
+            $byCompletion[$line->completion_id][] = $line->id;
+        }
+
+        $lots = [];
+
+        foreach ($links as $index => $link) {
+            $lineIds = $byCompletion[$completionIds[1000 + $index]];
+            $lots[] = ['tenant_id' => $this->tenantId, 'completion_line_id' => $lineIds[0], 'lot_number' => $link[0], 'quantity' => '-1.000'];
+
+            foreach ($link[1] as $position => $output) {
+                $lots[] = ['tenant_id' => $this->tenantId, 'completion_line_id' => $lineIds[$position + 1], 'lot_number' => $output, 'quantity' => '1.000'];
+            }
+        }
+
+        foreach (array_chunk($lots, 1000) as $chunk) {
+            DB::table('manufacturing_completion_line_lots')->insert($chunk);
+        }
     }
 
     private function activeBom(): void

@@ -12,6 +12,7 @@ const props = defineProps<{
     report: string | null;
     columns: string[];
     rows: Record<string, Cell>[];
+    truncated: boolean;
     from: string | null;
     to: string | null;
     lot: string | null;
@@ -153,6 +154,14 @@ const display = (value: Cell): string =>
                 }}</a>
             </Button>
         </div>
+
+        <p
+            v-if="truncated"
+            class="text-sm text-amber-600"
+            data-test="trace-truncated"
+        >
+            {{ t('manufacturing::reports.truncated_note') }}
+        </p>
 
         <p v-if="report === 'cost'" class="text-sm text-muted-foreground">
             {{ t('manufacturing::reports.estimated_note') }}

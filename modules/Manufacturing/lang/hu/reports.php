@@ -15,6 +15,7 @@ return [
     'backward' => 'Vissza: miből készült ez a tétel',
     'run' => 'Megjelenítés',
     'export' => 'CSV-export',
+    'truncated_note' => 'A nyomon követés 10 gyártási lépés után megáll; a lista után további lépések is vannak.',
     'estimated_note' => 'A költségek becsültek, a katalógusárakból számolódnak.',
     'reports' => [
         'log' => 'Gyártási napló',
@@ -25,6 +26,7 @@ return [
         'trace' => 'Tételkövetés',
     ],
     'columns' => [
+        'depth' => 'Lépés',
         'completion_id' => 'Készrejelentés',
         'order' => 'Rendelés',
         'type' => 'Típus',
