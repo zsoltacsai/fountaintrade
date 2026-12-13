@@ -77,9 +77,13 @@ final readonly class RoutingWriter
 
     public function snapshotForOrder(ProductionOrder $order, ?int $bomId): void
     {
+        if (! $this->gate->enabled(self::FLAG)) {
+            return;
+        }
+
         OrderOperation::query()->where('order_id', $order->id)->delete();
 
-        if ($bomId === null || ! $this->gate->enabled(self::FLAG)) {
+        if ($bomId === null) {
             return;
         }
 
@@ -147,7 +151,7 @@ final readonly class RoutingWriter
             }
 
             $finished = now();
-            $elapsed = $operation->started_at === null ? 0 : max(0, (int) $operation->started_at->diffInMinutes($finished));
+            $elapsed = $operation->started_at === null ? 0 : min(self::MAX_MINUTES, max(0, (int) $operation->started_at->diffInMinutes($finished)));
             $operation->fill(['status' => OrderOperation::DONE, 'actual_minutes' => $actualMinutes ?? $elapsed, 'actor_id' => $actorId]);
             $operation->setAttribute('finished_at', $finished);
             $operation->save();

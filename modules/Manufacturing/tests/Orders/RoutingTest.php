@@ -10,7 +10,9 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
+use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Privacy\ExpiredCompletionAnonymizer;
+use FountainTrade\Manufacturing\Routing\RoutingWriter;
 use FountainTrade\Manufacturing\Tests\Concerns\InteractsWithManufacturingTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
@@ -102,6 +104,26 @@ final class RoutingTest extends TestCase
         $this->actingAs($this->owner)->postJson(route('manufacturing.orders.operations.start', [$order, $operation]))->assertStatus(422);
         $this->actingAs($this->owner)->postJson(route('manufacturing.orders.operations.finish', [$order, $operation]), ['actual_minutes' => -1])->assertStatus(422);
         $this->actingAs($this->owner)->postJson(route('manufacturing.orders.operations.start', [$order, $operation + 999]))->assertStatus(422);
+    }
+
+    public function test_the_automatic_elapsed_time_is_capped_like_the_manual_value(): void
+    {
+        $order = $this->orderWithOperation();
+        $operation = (int) DB::table('manufacturing_order_operations')->where('order_id', $order)->value('id');
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.operations.start', [$order, $operation]))->assertOk();
+        DB::table('manufacturing_order_operations')->where('id', $operation)->update(['started_at' => now()->subMinutes(250_000)]);
+
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.operations.finish', [$order, $operation]))->assertOk()->assertJsonPath('operation.actual_minutes', 100_000);
+    }
+
+    public function test_the_snapshot_keeps_the_existing_operations_when_the_flag_is_off(): void
+    {
+        $order = $this->orderWithOperation();
+        $this->disableFeature('manufacturing.routing');
+
+        $this->app->make(RoutingWriter::class)->snapshotForOrder(ProductionOrder::query()->findOrFail($order), null);
+
+        $this->assertSame(1, DB::table('manufacturing_order_operations')->where('order_id', $order)->count());
     }
 
     public function test_a_cancelled_order_refuses_operation_changes(): void
