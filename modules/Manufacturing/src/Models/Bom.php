@@ -31,10 +31,11 @@ use Illuminate\Support\Carbon;
  * @property int|null $labor_cost_fixed
  * @property int|null $overhead_cost_fixed
  * @property int|null $actor_id
+ * @property int|null $import_run_id
  * @property Carbon|null $activated_at
  * @property Carbon|null $archived_at
  */
-#[Fillable(['product_id', 'version', 'status', 'name', 'output_quantity', 'valid_from', 'valid_to', 'fulfilment', 'note', 'labor_minutes', 'labor_cost_fixed', 'overhead_cost_fixed', 'actor_id', 'activated_at', 'archived_at'])]
+#[Fillable(['product_id', 'version', 'status', 'name', 'output_quantity', 'valid_from', 'valid_to', 'fulfilment', 'note', 'labor_minutes', 'labor_cost_fixed', 'overhead_cost_fixed', 'actor_id', 'import_run_id', 'activated_at', 'archived_at'])]
 final class Bom extends Model
 {
     use BelongsToTenant;
@@ -57,6 +58,7 @@ final class Bom extends Model
             'labor_minutes' => 'integer',
             'labor_cost_fixed' => 'integer',
             'overhead_cost_fixed' => 'integer',
+            'import_run_id' => 'integer',
             'activated_at' => 'datetime',
             'archived_at' => 'datetime',
         ];

@@ -37,13 +37,13 @@ final readonly class BomWriter
 
     public function __construct(private ProductCatalog $products, private ModuleGate $gate) {}
 
-    public function create(BomInput $input, ?int $actorId): Bom
+    public function create(BomInput $input, ?int $actorId, ?int $importRunId = null): Bom
     {
         $this->gate->assert(self::FLAG);
         $this->validate($input);
 
         try {
-            return DB::transaction(function () use ($input, $actorId): Bom {
+            return DB::transaction(function () use ($input, $actorId, $importRunId): Bom {
                 $siblings = Bom::query()->where('product_id', $input->productId)->lockForUpdate()->get();
 
                 if ($siblings->contains(static fn (Bom $existing): bool => $existing->status === BomStatus::Draft)) {
@@ -51,7 +51,7 @@ final readonly class BomWriter
                 }
 
                 $bom = new Bom;
-                $bom->fill(['product_id' => $input->productId, 'version' => (int) $siblings->max('version') + 1, 'status' => BomStatus::Draft, 'actor_id' => $actorId]);
+                $bom->fill(['product_id' => $input->productId, 'version' => (int) $siblings->max('version') + 1, 'status' => BomStatus::Draft, 'actor_id' => $actorId, 'import_run_id' => $importRunId]);
                 $this->fillHeader($bom, $input);
                 $bom->save();
                 $this->writeLines($bom, $input);
@@ -89,6 +89,72 @@ final readonly class BomWriter
             $this->announce('updated', $locked, $actorId);
 
             return $locked->load('lines.substitutes', 'outputs');
+        });
+    }
+
+    public function appendLine(Bom $bom, BomLineInput $line, ?int $actorId): BomLine
+    {
+        $this->gate->assert(self::FLAG);
+
+        return DB::transaction(function () use ($bom, $line, $actorId): BomLine {
+            $locked = Bom::query()->whereKey($bom->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== BomStatus::Draft) {
+                throw InvalidProduction::bomNotEditable();
+            }
+
+            $existing = BomLine::query()->where('bom_id', $locked->id)->get();
+
+            if ($existing->count() >= self::MAX_LINES || Quantity::toMillis($line->quantity) <= 0 || $line->lossBasisPoints < 0 || $line->lossBasisPoints > self::MAX_LOSS_BASIS_POINTS) {
+                throw InvalidProduction::invalidLine();
+            }
+
+            if ($line->componentProductId === $locked->product_id) {
+                throw InvalidProduction::selfComponent();
+            }
+
+            if ($existing->contains(static fn (BomLine $current): bool => $current->component_product_id === $line->componentProductId)) {
+                throw InvalidProduction::duplicateComponent((string) $line->componentProductId);
+            }
+
+            $this->assertUsable([$locked->product_id, $line->componentProductId]);
+            $created = BomLine::query()->create([
+                'bom_id' => $locked->id,
+                'line_no' => (int) $existing->max('line_no') + 1,
+                'component_product_id' => $line->componentProductId,
+                'quantity' => Quantity::fromMillis(Quantity::toMillis($line->quantity)),
+                'loss_basis_points' => $line->lossBasisPoints,
+                'note' => $this->text($line->note, 500),
+            ]);
+            $this->announce('updated', $locked, $actorId);
+
+            return $created;
+        });
+    }
+
+    public function removeLine(Bom $bom, int $lineId, bool $deleteWhenEmpty, ?int $actorId): bool
+    {
+        $this->gate->assert(self::FLAG);
+
+        return DB::transaction(function () use ($bom, $lineId, $deleteWhenEmpty, $actorId): bool {
+            $locked = Bom::query()->whereKey($bom->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== BomStatus::Draft) {
+                throw InvalidProduction::bomNotEditable();
+            }
+
+            BomLine::query()->where('bom_id', $locked->id)->whereKey($lineId)->delete();
+
+            if ($deleteWhenEmpty && ! BomLine::query()->where('bom_id', $locked->id)->exists()) {
+                $this->announce('deleted', $locked, $actorId);
+                $locked->delete();
+
+                return true;
+            }
+
+            $this->announce('updated', $locked, $actorId);
+
+            return false;
         });
     }
 
