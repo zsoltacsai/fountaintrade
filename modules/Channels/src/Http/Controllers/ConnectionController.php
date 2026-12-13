@@ -9,7 +9,7 @@ use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Http\Requests\CreateConnectionRequest;
 use FountainTrade\Channels\Http\Requests\PairConnectionRequest;
 use FountainTrade\Channels\Http\Requests\ReasonRequest;
-use FountainTrade\Channels\Models\Connection;
+use FountainTrade\Channels\Services\ConnectionDetail;
 use FountainTrade\Channels\Services\Connections;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -35,7 +35,7 @@ final readonly class ConnectionController
     public function index(Request $request): InertiaResponse|JsonResponse
     {
         $payload = [
-            'connections' => $this->connections->all()->map(fn (Connection $connection): array => $this->row($connection))->values()->all(),
+            'connections' => array_map(fn (ConnectionDetail $connection): array => $this->row($connection), $this->connections->all()),
             'can_manage' => Gate::allows(Connections::MANAGE),
         ];
 
@@ -119,7 +119,7 @@ final readonly class ConnectionController
         return Inertia::render($component, $payload);
     }
 
-    private function done(Request $request, Connection $connection, string $outcome, int $status = 200): RedirectResponse|JsonResponse
+    private function done(Request $request, ConnectionDetail $connection, string $outcome, int $status = 200): RedirectResponse|JsonResponse
     {
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json(['connection' => $this->row($connection)], $status)->header('Cache-Control', 'no-store');
@@ -133,39 +133,35 @@ final readonly class ConnectionController
     /**
      * @return array<string, mixed>
      */
-    private function row(Connection $connection): array
+    private function row(ConnectionDetail $connection): array
     {
-        $summary = $connection->toSummary();
-
         return [
-            'id' => $summary->id,
-            'connector' => $summary->connector,
-            'name' => $summary->name,
-            'status' => $summary->status->value,
-            'mode' => $summary->mode->value,
-            'base_url' => $summary->baseUrl,
-            'store_name' => $summary->storeName,
-            'store_currency' => $summary->storeCurrency,
-            'fingerprint' => $summary->credentialsFingerprint,
-            'last_verified_at' => $summary->lastVerifiedAt?->toIso8601String(),
-            'paused_reason' => $summary->pausedReason,
+            'id' => $connection->id,
+            'connector' => $connection->connector,
+            'name' => $connection->name,
+            'status' => $connection->status->value,
+            'mode' => $connection->mode->value,
+            'base_url' => $connection->baseUrl,
+            'store_name' => $connection->storeName,
+            'store_currency' => $connection->storeCurrency,
+            'fingerprint' => $connection->credentialsFingerprint,
+            'last_verified_at' => $connection->lastVerifiedAt?->toIso8601String(),
+            'paused_reason' => $connection->pausedReason,
         ];
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function detail(Connection $connection): array
+    private function detail(ConnectionDetail $connection): array
     {
-        $settings = $connection->settings ?? [];
-
         return $this->row($connection) + [
-            'reported_url' => $connection->reported_url,
-            'prices_include_tax' => $connection->prices_include_tax,
-            'platform_version' => is_string($settings['platform_version'] ?? null) ? $settings['platform_version'] : null,
-            'credentials_recorded_at' => $connection->credentials_recorded_at?->toIso8601String(),
-            'has_credentials' => $connection->credentials_fingerprint !== null,
-            'revoked_at' => $connection->revoked_at?->toIso8601String(),
+            'reported_url' => $connection->reportedUrl,
+            'prices_include_tax' => $connection->pricesIncludeTax,
+            'platform_version' => $connection->platformVersion,
+            'credentials_recorded_at' => $connection->credentialsRecordedAt?->toIso8601String(),
+            'has_credentials' => $connection->hasCredentials(),
+            'revoked_at' => $connection->revokedAt?->toIso8601String(),
         ];
     }
 

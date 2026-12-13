@@ -48,6 +48,8 @@ final class FakeConnector implements ChannelConnector
      */
     private array $calls = [];
 
+    public ?\Closure $onVerify = null;
+
     private int $created = 0;
 
     private bool $createResponseLost;
@@ -85,7 +87,11 @@ final class FakeConnector implements ChannelConnector
     {
         $this->enter('verify');
 
-        return new StoreProfile('Fake store', $access->baseUrl, 'HUF', true, '9.9.9');
+        if ($this->onVerify !== null) {
+            ($this->onVerify)($access);
+        }
+
+        return new StoreProfile('Fake store', 'https://'.$access->host(), 'HUF', true, '9.9.9');
     }
 
     public function listProducts(ConnectionAccess $access, ?string $cursor, int $limit): RemoteProductPage

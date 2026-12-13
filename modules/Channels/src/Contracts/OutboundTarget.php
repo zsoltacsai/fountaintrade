@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FountainTrade\Channels\Security;
+namespace FountainTrade\Channels\Contracts;
 
-final readonly class SafeTarget
+final readonly class OutboundTarget
 {
     public function __construct(
         public string $url,

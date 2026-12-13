@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace FountainTrade\Channels\Security;
 
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
+use FountainTrade\Channels\Contracts\OutboundTarget;
+use FountainTrade\Channels\Contracts\OutboundTargets;
 
-final readonly class SafeOutboundUrl
+final readonly class SafeOutboundUrl implements OutboundTargets
 {
     public const string REASON = 'blocked_address';
 
@@ -17,7 +19,7 @@ final readonly class SafeOutboundUrl
     /**
      * @throws InvalidChannelOperation
      */
-    public function target(string $url): SafeTarget
+    public function target(string $url): OutboundTarget
     {
         $url = trim($url);
 
@@ -58,7 +60,7 @@ final readonly class SafeOutboundUrl
 
         $path = rtrim($parts['path'] ?? '', '/');
 
-        return new SafeTarget('https://'.$host.$path, $host, $addresses[0]);
+        return new OutboundTarget('https://'.$host.$path, $host, $addresses[0]);
     }
 
     public static function isPublic(string $address): bool

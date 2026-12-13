@@ -11,6 +11,7 @@ use FountainTrade\Channels\Contracts\ConnectorFailure;
 use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\FieldGroup;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
+use FountainTrade\Channels\Contracts\OutboundTarget;
 use FountainTrade\Channels\Contracts\PriceBasis;
 use FountainTrade\Channels\Contracts\PushItemResult;
 use FountainTrade\Channels\Contracts\PushResult;
@@ -49,7 +50,7 @@ final class ContractShapeTest extends TestCase
 
     public function test_the_connection_access_cannot_be_serialized_or_exported_with_its_secret(): void
     {
-        $access = new ConnectionAccess('https://shop.example', ['key' => 'ck_public', 'secret' => self::SECRET]);
+        $access = new ConnectionAccess(new OutboundTarget('https://shop.example', 'shop.example', '93.184.216.34'), ['key' => 'ck_public', 'secret' => self::SECRET]);
 
         $this->assertSame(self::SECRET, $access->credential('secret'));
         $this->assertSame(['key', 'secret'], $access->credentialNames());
@@ -69,7 +70,7 @@ final class ContractShapeTest extends TestCase
 
     public function test_a_missing_credential_error_does_not_leak_values(): void
     {
-        $access = new ConnectionAccess('https://shop.example', ['secret' => self::SECRET]);
+        $access = new ConnectionAccess(new OutboundTarget('https://shop.example', 'shop.example', '93.184.216.34'), ['secret' => self::SECRET]);
 
         try {
             $access->credential('token');

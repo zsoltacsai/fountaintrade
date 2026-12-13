@@ -14,9 +14,7 @@ final readonly class EloquentConnectionDirectory implements ConnectionDirectory
 
     public function all(): array
     {
-        return array_values($this->connections->all()
-            ->map(static fn ($connection): ConnectionSummary => $connection->toSummary())
-            ->all());
+        return array_map(static fn (ConnectionDetail $connection): ConnectionSummary => $connection->toSummary(), $this->connections->all());
     }
 
     public function find(int $id): ?ConnectionSummary

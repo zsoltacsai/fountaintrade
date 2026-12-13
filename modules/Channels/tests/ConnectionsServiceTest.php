@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace FountainTrade\Channels\Tests;
 
+use FountainTrade\Channels\Contracts\ConnectionAccess;
 use FountainTrade\Channels\Contracts\ConnectionDirectory;
 use FountainTrade\Channels\Contracts\ConnectionStatus;
 use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
+use FountainTrade\Channels\Contracts\OutboundTarget;
 use FountainTrade\Channels\Events\ConnectionChanged;
 use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Channels\Services\ChannelsDataPurger;
+use FountainTrade\Channels\Services\ConnectionDetail;
 use FountainTrade\Channels\Services\Connections;
 use FountainTrade\Channels\Services\InMemoryConnectorRegistry;
 use FountainTrade\Channels\Tests\Concerns\InteractsWithChannelsTenants;
@@ -22,9 +25,13 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Entitlements\PlanSlug;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionClass;
+use ReflectionMethod;
+use ReflectionProperty;
 use Tests\TestCase;
 
 final class ConnectionsServiceTest extends TestCase
@@ -133,8 +140,8 @@ final class ConnectionsServiceTest extends TestCase
 
         $verified = $this->service->verify($connection->id);
         $this->assertSame(ConnectionStatus::Paired, $verified->status);
-        $this->assertSame('Fake store', $verified->settings['store_name']);
-        $this->assertSame('HUF', $verified->store_currency);
+        $this->assertSame('Fake store', $verified->storeName);
+        $this->assertSame('HUF', $verified->storeCurrency);
 
         $this->assertSame(ConnectionStatus::Active, $this->service->confirm($connection->id)->status);
     }
@@ -146,7 +153,7 @@ final class ConnectionsServiceTest extends TestCase
 
         $this->service->pair($connection->id, $this->credentials());
 
-        $this->assertNull($this->service->get($connection->id)->last_verified_at);
+        $this->assertNull($this->service->get($connection->id)->lastVerifiedAt);
         $this->expectException(InvalidChannelOperation::class);
         $this->service->confirm($connection->id);
     }
@@ -184,7 +191,7 @@ final class ConnectionsServiceTest extends TestCase
         $paired = $this->service->pair($connection->id, ['api_key' => 'new-key-9999', 'api_secret' => 'new-secret-0000']);
 
         $this->assertSame($connection->id, $paired->id);
-        $this->assertSame('…9999', $paired->credentials_fingerprint);
+        $this->assertSame('…9999', $paired->credentialsFingerprint);
     }
 
     public function test_the_credentials_are_stored_encrypted(): void
@@ -196,7 +203,9 @@ final class ConnectionsServiceTest extends TestCase
 
         $this->assertStringNotContainsString('key-canary-1234', $raw);
         $this->assertStringNotContainsString('secret-canary-5678', $raw);
-        $this->assertSame($this->credentials(), $this->service->get($connection->id)->credentials);
+        $access = Connection::query()->findOrFail($connection->id)->access(new OutboundTarget('https://shop.example.com', 'shop.example.com', '93.184.216.34'));
+        $this->assertSame('key-canary-1234', $access->credential('api_key'));
+        $this->assertSame('secret-canary-5678', $access->credential('api_secret'));
     }
 
     public function test_pairing_rejects_missing_extra_and_oversized_credentials(): void
@@ -382,7 +391,7 @@ final class ConnectionsServiceTest extends TestCase
         $recovered = $this->service->verify($connection->id);
 
         $this->assertSame(ConnectionStatus::Active, $recovered->status);
-        $this->assertSame(0, $recovered->failure_count);
+        $this->assertSame(0, $recovered->failureCount);
     }
 
     public function test_tenant_a_cannot_reach_the_connection_of_tenant_b_through_the_service(): void
@@ -396,7 +405,7 @@ final class ConnectionsServiceTest extends TestCase
         $this->actAsTenant($this->tenantId);
         $this->actingAs($this->addMember($this->tenantId, SystemRole::Owner));
 
-        $this->assertSame(['Own'], $this->service->all()->pluck('name')->all());
+        $this->assertSame(['Own'], array_map(static fn (ConnectionDetail $c): string => $c->name, $this->service->all()));
 
         foreach ([
             fn () => $this->service->get($foreign->id),
@@ -515,5 +524,68 @@ final class ConnectionsServiceTest extends TestCase
         });
         $this->connector = $failing;
         $this->service = $this->app->make(Connections::class);
+    }
+
+    public function test_the_service_hands_out_no_model_and_no_credentials(): void
+    {
+        $reflection = new ReflectionClass(Connections::class);
+
+        foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+            if ($method->isConstructor()) {
+                continue;
+            }
+
+            $returnType = (string) $method->getReturnType();
+            $this->assertStringNotContainsString('Connection', str_replace(['ConnectionDetail'], '', $returnType), $method->getName());
+            $this->assertContains($returnType, [ConnectionDetail::class, 'array'], $method->getName());
+        }
+
+        $connection = $this->connectionIn(ConnectionStatus::Active);
+        $results = [$this->service->get($connection->id), $this->service->all(), $this->service->verify($connection->id)];
+        $dump = json_encode($results, JSON_THROW_ON_ERROR).var_export($results, true).serialize($results);
+
+        $this->assertStringNotContainsString('key-canary-1234', $dump);
+        $this->assertStringNotContainsString('secret-canary-5678', $dump);
+    }
+
+    public function test_the_connector_receives_the_validated_target_resolved_once(): void
+    {
+        $connection = $this->connectionIn(ConnectionStatus::Paired);
+        $captured = [];
+        $factory = new Factory;
+        $resolver = $this->resolver;
+
+        $this->connector->onVerify = function (ConnectionAccess $access) use (&$captured, $factory, $resolver): void {
+            $lookups = $resolver->lookups;
+            $resolver->hosts['shop.example.com'] = ['10.0.0.5'];
+            $factory->fake(function ($request, array $options) use (&$captured) {
+                $captured['options'] = $options;
+                $captured['url'] = $request->url();
+
+                return Factory::response(['ok' => true]);
+            });
+            $access->http($factory)->get('probe');
+            $captured['lookups'] = $resolver->lookups - $lookups;
+        };
+
+        $this->service->verify($connection->id);
+
+        $this->assertSame(['shop.example.com:443:93.184.216.34'], $captured['options']['curl'][CURLOPT_RESOLVE]);
+        $this->assertFalse($captured['options']['allow_redirects']);
+        $this->assertTrue($captured['options']['verify']);
+        $this->assertSame('https://shop.example.com/probe', $captured['url']);
+        $this->assertSame(0, $captured['lookups']);
+    }
+
+    public function test_the_access_exposes_no_raw_url_and_requires_a_validated_target(): void
+    {
+        $reflection = new ReflectionClass(ConnectionAccess::class);
+
+        $this->assertSame([], $reflection->getProperties(ReflectionProperty::IS_PUBLIC));
+        $this->assertSame(OutboundTarget::class, (string) $reflection->getConstructor()->getParameters()[0]->getType());
+
+        foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+            $this->assertNotContains($method->getName(), ['baseUrl', 'url', 'target']);
+        }
     }
 }

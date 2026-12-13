@@ -7,10 +7,12 @@ namespace FountainTrade\Channels\Providers;
 use FountainTrade\Channels\Contracts\ConnectionDirectory;
 use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
+use FountainTrade\Channels\Contracts\OutboundTargets;
 use FountainTrade\Channels\Events\ConnectionChanged;
 use FountainTrade\Channels\Http\ChannelsErrorRenderer;
 use FountainTrade\Channels\Listeners\RecordChannelsAudit;
 use FountainTrade\Channels\Security\HostResolver;
+use FountainTrade\Channels\Security\SafeOutboundUrl;
 use FountainTrade\Channels\Security\SystemHostResolver;
 use FountainTrade\Channels\Services\ChannelsDataPurger;
 use FountainTrade\Channels\Services\EloquentConnectionDirectory;
@@ -28,6 +30,7 @@ final class ChannelsServiceProvider extends ServiceProvider
     {
         $this->app->singleton(ConnectorRegistry::class, InMemoryConnectorRegistry::class);
         $this->app->bind(HostResolver::class, SystemHostResolver::class);
+        $this->app->bind(OutboundTargets::class, SafeOutboundUrl::class);
         $this->app->singleton(ConnectionDirectory::class, EloquentConnectionDirectory::class);
         $this->app->tag([ChannelsDataPurger::class], TenantDataPurger::TAG);
     }

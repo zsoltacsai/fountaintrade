@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace FountainTrade\Channels\Models;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Channels\Contracts\ConnectionAccess;
 use FountainTrade\Channels\Contracts\ConnectionMode;
 use FountainTrade\Channels\Contracts\ConnectionStatus;
-use FountainTrade\Channels\Contracts\ConnectionSummary;
+use FountainTrade\Channels\Contracts\OutboundTarget;
 use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 
@@ -68,22 +69,8 @@ final class Connection extends Model
         ];
     }
 
-    public function toSummary(): ConnectionSummary
+    public function access(OutboundTarget $target): ConnectionAccess
     {
-        $storeName = $this->settings['store_name'] ?? null;
-
-        return new ConnectionSummary(
-            id: $this->id,
-            connector: $this->connector,
-            name: $this->name,
-            status: $this->status,
-            mode: $this->mode,
-            baseUrl: $this->base_url,
-            storeName: is_string($storeName) ? $storeName : null,
-            storeCurrency: $this->store_currency,
-            credentialsFingerprint: $this->credentials_fingerprint,
-            lastVerifiedAt: $this->last_verified_at,
-            pausedReason: $this->paused_reason,
-        );
+        return new ConnectionAccess($target, $this->getAttributeValue('credentials') ?? []);
     }
 }

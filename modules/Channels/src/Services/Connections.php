@@ -5,20 +5,18 @@ declare(strict_types=1);
 namespace FountainTrade\Channels\Services;
 
 use Carbon\CarbonImmutable;
-use FountainTrade\Channels\Contracts\ConnectionAccess;
 use FountainTrade\Channels\Contracts\ConnectionMode;
 use FountainTrade\Channels\Contracts\ConnectionStatus;
 use FountainTrade\Channels\Contracts\ConnectorFailure;
 use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
+use FountainTrade\Channels\Contracts\OutboundTargets;
 use FountainTrade\Channels\Events\ConnectionChanged;
 use FountainTrade\Channels\Models\Connection;
-use FountainTrade\Channels\Security\SafeOutboundUrl;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Entitlements\LimitExceeded;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -45,29 +43,29 @@ final readonly class Connections
     public function __construct(
         private ChannelsGate $gate,
         private ConnectorRegistry $registry,
-        private SafeOutboundUrl $urls,
+        private OutboundTargets $urls,
         private Entitlements $entitlements,
         private TenantContext $tenantContext,
     ) {}
 
     /**
-     * @return Collection<int, Connection>
+     * @return list<ConnectionDetail>
      */
-    public function all(): Collection
+    public function all(): array
     {
         $this->gate->authorize(self::FLAG, self::VIEW);
 
-        return Connection::query()->orderBy('id')->get();
+        return array_values(Connection::query()->orderBy('id')->get()->map(static fn (Connection $connection): ConnectionDetail => ConnectionDetail::of($connection))->all());
     }
 
-    public function get(int $id): Connection
+    public function get(int $id): ConnectionDetail
     {
         $this->gate->authorize(self::FLAG, self::VIEW);
 
-        return $this->find($id);
+        return ConnectionDetail::of($this->find($id));
     }
 
-    public function create(string $connector, string $name, string $baseUrl): Connection
+    public function create(string $connector, string $name, string $baseUrl): ConnectionDetail
     {
         $this->gate->authorize(self::FLAG, self::MANAGE);
 
@@ -81,7 +79,7 @@ final readonly class Connections
 
         $target = $this->urls->target($baseUrl);
 
-        return DB::transaction(function () use ($connector, $name, $target): Connection {
+        return ConnectionDetail::of(DB::transaction(function () use ($connector, $name, $target): Connection {
             DB::table('tenants')->where('id', $this->tenantContext->currentTenantId())->lockForUpdate()->first();
 
             $existing = Connection::query()->where('status', '!=', ConnectionStatus::Revoked->value)->count();
@@ -104,13 +102,13 @@ final readonly class Connections
             $this->announce($connection, 'created');
 
             return $connection;
-        });
+        }));
     }
 
     /**
      * @param  array<string, mixed>  $credentials
      */
-    public function pair(int $id, array $credentials): Connection
+    public function pair(int $id, array $credentials): ConnectionDetail
     {
         $this->gate->authorize(self::FLAG, self::MANAGE);
 
@@ -120,7 +118,7 @@ final readonly class Connections
         $clean = $this->cleanCredentials($connection->connector, $credentials);
         $this->urls->target($connection->base_url);
 
-        return DB::transaction(function () use ($id, $clean): Connection {
+        return ConnectionDetail::of(DB::transaction(function () use ($id, $clean): Connection {
             $locked = $this->lock($id);
             $this->assertStatus($locked, [ConnectionStatus::Pending, ConnectionStatus::Paired, ConnectionStatus::AuthFailed]);
 
@@ -136,10 +134,10 @@ final readonly class Connections
             $this->announce($locked, 'paired');
 
             return $locked;
-        });
+        }));
     }
 
-    public function verify(int $id): Connection
+    public function verify(int $id): ConnectionDetail
     {
         $this->gate->authorize(self::FLAG, self::MANAGE);
 
@@ -147,18 +145,18 @@ final readonly class Connections
         $this->assertStatus($connection, [ConnectionStatus::Paired, ConnectionStatus::Active, ConnectionStatus::Degraded]);
 
         $connector = $this->registry->get($connection->connector);
-        $this->urls->target($connection->base_url);
+        $target = $this->urls->target($connection->base_url);
         $recordedAt = $connection->credentials_recorded_at;
 
         try {
-            $profile = $connector->verify(new ConnectionAccess($connection->base_url, $connection->credentials ?? []));
+            $profile = $connector->verify($connection->access($target));
         } catch (ConnectorFailure $failure) {
             $this->recordFailure($id, $recordedAt, $failure);
 
             throw ConnectorFailureMapper::map($failure);
         }
 
-        return DB::transaction(function () use ($id, $recordedAt, $profile): Connection {
+        return ConnectionDetail::of(DB::transaction(function () use ($id, $recordedAt, $profile): Connection {
             $locked = $this->lock($id);
 
             if ($locked->credentials_recorded_at?->getTimestamp() !== $recordedAt?->getTimestamp()) {
@@ -183,14 +181,14 @@ final readonly class Connections
             $this->announce($locked, $recovered ? 'recovered' : 'verified');
 
             return $locked;
-        });
+        }));
     }
 
-    public function confirm(int $id): Connection
+    public function confirm(int $id): ConnectionDetail
     {
         $this->gate->authorize(self::FLAG, self::MANAGE);
 
-        return DB::transaction(function () use ($id): Connection {
+        return ConnectionDetail::of(DB::transaction(function () use ($id): Connection {
             $locked = $this->lock($id);
 
             if ($locked->status === ConnectionStatus::Active) {
@@ -207,10 +205,10 @@ final readonly class Connections
             $this->announce($locked, 'activated');
 
             return $locked;
-        });
+        }));
     }
 
-    public function pause(int $id, string $reason): Connection
+    public function pause(int $id, string $reason): ConnectionDetail
     {
         $this->gate->authorize(self::FLAG, self::SETTINGS);
 
@@ -218,7 +216,7 @@ final readonly class Connections
             throw InvalidChannelOperation::because('invalid_reason');
         }
 
-        return DB::transaction(function () use ($id, $reason): Connection {
+        return ConnectionDetail::of(DB::transaction(function () use ($id, $reason): Connection {
             $locked = $this->lock($id);
 
             if ($locked->status === ConnectionStatus::Paused) {
@@ -231,14 +229,14 @@ final readonly class Connections
             $this->announce($locked, 'paused', $reason);
 
             return $locked;
-        });
+        }));
     }
 
-    public function resume(int $id): Connection
+    public function resume(int $id): ConnectionDetail
     {
         $this->gate->authorize(self::FLAG, self::SETTINGS);
 
-        return DB::transaction(function () use ($id): Connection {
+        return ConnectionDetail::of(DB::transaction(function () use ($id): Connection {
             $locked = $this->lock($id);
 
             if ($locked->status === ConnectionStatus::Active) {
@@ -251,10 +249,10 @@ final readonly class Connections
             $this->announce($locked, 'resumed');
 
             return $locked;
-        });
+        }));
     }
 
-    public function revoke(int $id, string $reason): Connection
+    public function revoke(int $id, string $reason): ConnectionDetail
     {
         $this->gate->authorize(self::FLAG, self::MANAGE);
 
@@ -262,7 +260,7 @@ final readonly class Connections
             throw InvalidChannelOperation::because('invalid_reason');
         }
 
-        return DB::transaction(function () use ($id, $reason): Connection {
+        return ConnectionDetail::of(DB::transaction(function () use ($id, $reason): Connection {
             $locked = $this->lock($id);
 
             if ($locked->status === ConnectionStatus::Revoked) {
@@ -284,7 +282,7 @@ final readonly class Connections
             $this->announce($locked, 'revoked', $reason);
 
             return $locked;
-        });
+        }));
     }
 
     private function find(int $id): Connection

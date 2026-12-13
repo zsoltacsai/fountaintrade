@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\Channels\Contracts;
 
 use Closure;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\PendingRequest;
 use SensitiveParameter;
 
 final class ConnectionAccess
@@ -14,9 +16,19 @@ final class ConnectionAccess
     /**
      * @param  array<string, string>  $credentials
      */
-    public function __construct(public readonly string $baseUrl, #[SensitiveParameter] array $credentials)
+    public function __construct(private readonly OutboundTarget $target, #[SensitiveParameter] array $credentials)
     {
         $this->reveal = static fn (): array => $credentials;
+    }
+
+    public function http(Factory $http): PendingRequest
+    {
+        return $http->baseUrl($this->target->url)->withOptions($this->target->requestOptions());
+    }
+
+    public function host(): string
+    {
+        return $this->target->host;
     }
 
     public function credential(string $name): string
@@ -39,7 +51,7 @@ final class ConnectionAccess
      */
     public function __debugInfo(): array
     {
-        return ['baseUrl' => $this->baseUrl, 'credentials' => $this->credentialNames()];
+        return ['host' => $this->target->host, 'credentials' => $this->credentialNames()];
     }
 
     /**
