@@ -10,7 +10,9 @@ use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
 use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Models\BomLine;
+use FountainTrade\Manufacturing\Models\OrderOperation;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
+use FountainTrade\Manufacturing\Models\QualityCheck;
 
 final readonly class ManufacturingTenantData implements TenantDataEraser, TenantPersonalDataSource
 {
@@ -65,6 +67,19 @@ final readonly class ManufacturingTenantData implements TenantDataEraser, Tenant
                 ];
             });
 
+        QualityCheck::query()
+            ->withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->whereNotNull('note')
+            ->orderBy('id')
+            ->each(function (QualityCheck $check) use (&$records): void {
+                $records[] = [
+                    'id' => $check->id,
+                    'order_id' => $check->order_id,
+                    'note' => $check->note,
+                ];
+            });
+
         return new PersonalDataExport('manufacturing_boms', $records);
     }
 
@@ -72,7 +87,9 @@ final readonly class ManufacturingTenantData implements TenantDataEraser, Tenant
     {
         $cleared = Bom::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->update(['note' => null, 'name' => null, 'actor_id' => null])
             + BomLine::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->whereNotNull('note')->update(['note' => null])
-            + ProductionOrder::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->update(['note' => null, 'close_reason' => null, 'actor_id' => null]);
+            + ProductionOrder::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->update(['note' => null, 'close_reason' => null, 'actor_id' => null])
+            + QualityCheck::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->toBase()->update(['note' => null, 'actor_id' => null])
+            + OrderOperation::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->update(['actor_id' => null]);
 
         return new ErasureOutcome('manufacturing_boms', anonymized: $cleared);
     }

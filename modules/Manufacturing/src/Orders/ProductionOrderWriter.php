@@ -16,6 +16,7 @@ use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Models\BomLine;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Models\ProductionOrderComponent;
+use FountainTrade\Manufacturing\Routing\RoutingWriter;
 use FountainTrade\Manufacturing\Shortages\EloquentMaterialRequirements;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
@@ -33,6 +34,7 @@ final readonly class ProductionOrderWriter
         private ModuleGate $gate,
         private OrderAnnouncer $announcer,
         private OrderAvailability $availability,
+        private RoutingWriter $routing,
     ) {}
 
     public function create(OrderInput $input, ?int $actorId): ProductionOrder
@@ -151,6 +153,7 @@ final readonly class ProductionOrderWriter
             ]);
             $locked->setAttribute('released_at', now());
             $locked->save();
+            $this->routing->snapshotForOrder($locked, $bom->id);
             $this->announcer->changed('released', $locked, ProductionOrderStatus::Planned, $actorId);
             $this->reportShortages($locked->load('components'), $actorId);
 

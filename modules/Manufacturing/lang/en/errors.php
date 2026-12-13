@@ -40,5 +40,7 @@ return [
     'invalid_period' => 'The period is invalid: use dates (YYYY-MM-DD), the start not after the end, at most 366 days.',
     'report_too_large' => 'The report has more than :max rows. Narrow the period.',
     'invalid_lot' => 'Give the lot number to trace.',
+    'invalid_operation' => 'The operation is invalid: give a name (at most 120 characters) and minutes between 0 and 100000; a bill of materials can have at most 50 operations; only a draft bill of materials can change them.',
+    'invalid_quality_check' => 'The quality check is invalid: the accepted and rejected quantities must add up to the inspected quantity, which must be above zero, and the completion must belong to the order.',
     'generic' => 'The request could not be completed.',
 ];

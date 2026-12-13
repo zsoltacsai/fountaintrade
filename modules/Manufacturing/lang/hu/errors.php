@@ -40,5 +40,7 @@ return [
     'invalid_period' => 'A időszak érvénytelen: dátumot (ÉÉÉÉ-HH-NN) adj meg, a kezdet ne legyen a vég után, legfeljebb 366 nap.',
     'report_too_large' => 'A riport több mint :max sort tartalmaz. Szűkítsd az időszakot.',
     'invalid_lot' => 'Add meg a nyomon követendő tétel számát.',
+    'invalid_operation' => 'A művelet érvénytelen: adj meg nevet (legfeljebb 120 karakter) és 0 és 100000 közötti perceket; egy anyagjegyzéknek legfeljebb 50 művelete lehet, és csak a piszkozat módosítható.',
+    'invalid_quality_check' => 'A minőségellenőrzés érvénytelen: az elfogadott és az elutasított mennyiség összege egyezzen az ellenőrzött mennyiséggel (ez nulla fölötti), és a készrejelentés a rendeléshez tartozzon.',
     'generic' => 'A kérést nem sikerült végrehajtani.',
 ];
