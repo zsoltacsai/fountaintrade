@@ -1,6 +1,6 @@
 # Saját számlázó és országmodulok – részletek
 
-Állapot: **tervezet, 2026-12-12. Kód nem készült.** Ez a fájl a tervezett modulok (`invoicing-own`, `invoicing-hu`, `invoicing-us`) dokumentációjának váza és a tervezési munka összefoglalója. Amikor egy modul mappája létrejön (OI1, OI6, OI17), a rá vonatkozó szakaszok a modul saját `docs/modules/<Modul>/details.md` fájljába költöznek ([`docs/module-docs.md`](../../../module-docs.md) szerint), és itt hivatkozás marad.
+Állapot: **jóváhagyott irány, 2026-12-13; kód nem készült.** Ez a fájl a tervezett modulok (`invoicing-own`, `invoicing-hu`, `invoicing-us`) dokumentációjának váza és a tervezési munka összefoglalója. Amikor egy modul mappája létrejön (OI1, OI6, OI17), a rá vonatkozó szakaszok a modul saját `docs/modules/<Modul>/details.md` fájljába költöznek ([`docs/module-docs.md`](../../../module-docs.md) szerint), és itt hivatkozás marad.
 
 - Terv: [`design.md`](design.md)
 - Szeletek: [`slices.md`](slices.md)
@@ -11,13 +11,13 @@
 
 | Rész | Állapot |
 |---|---|
-| Terv, szeletek, döntési lista | kész tervezet, tulajdonosi döntésre vár |
+| Terv, szeletek, döntési lista | kész; a Tulajdonos 2026-12-13-án a TD1, TD2, TD3, TD8, TD24 pontot elfogadta, a TD10 és a TD12 részben döntött, a többi nyitott; az OI0a és az OI0b indulhat |
 | Szerződések (`Invoicing\Contracts\Country`, `InvoicePdfStore`) | nincs; OI0a |
 | `invoicing-own` modul | nincs; OI1–OI5, OI9 |
 | `invoicing-hu` modul | nincs; OI6–OI8, OI10–OI13, OI16, OI18 |
 | `invoicing-us` modul | nincs; OI17 |
 | E-mail-kézbesítés a magban | nincs; OI14–OI15 |
-| NAV tesztkörnyezeti mérés | nincs; OI11 (tesztkörnyezeti regisztráció kell: TD10) |
+| NAV tesztkörnyezeti mérés | nincs; OI11 (blokkolt: a TD10 szerinti tesztkörnyezeti regisztráció még nincs meg) |
 | Éles NAV | **tiltva**; csak tulajdonosi jóváhagyással (TD31) |
 
 ## Tervezett modulok és felelős
@@ -79,7 +79,7 @@ A szeletenkénti feltételek a [`slices.md`](slices.md)-ben vannak. A funkció e
 ## Megállapítások a felderítésből (2026-12-12, a tár fájljaiban és hivatalos forrásban ellenőrizve)
 
 1. A saját számlázó a meglévő `InvoiceProvider` szerződés módosítása nélkül megvalósítható: a kiállítás helyi tranzakció, az `uncertain` foglalás és az egyeztetés a megszakadt kiállítást kezeli.
-2. A terv 2026-12-01-i döntése (a NAV nem lehet `invoice-provider`) az új igénnyel úgy fér össze, hogy a kibocsátó a saját számlázó, a NAV-adatszolgáltatás az országmodul része; a terv szövege módosítandó (TD1).
+2. A terv 2026-12-01-i döntése (a NAV nem lehet `invoice-provider`) az új igénnyel úgy fér össze, hogy a kibocsátó a saját számlázó, a NAV-adatszolgáltatás az országmodul része; ezt a Tulajdonos elfogadta (TD1, 2026-12-13), a terv szövege átvezetve.
 3. A számlázó programmal kiállított számla adatait **azonnal** kell beküldeni; a 4 és 1 naptári napos határidő a nyomtatványon kiállított számlára vonatkozik. 2021. január 4. óta a magánszemélynek és a külföldi vevőnek kiállított számla is az adatszolgáltatás körébe tartozik (a magánszemély neve és címe nélkül). A megvalósítói jegyzet két ezzel ellentétes pontja nem érvényes.
 4. A `softwareId` 18 karakter, mintája `[0-9A-Z\-]{18}`; a szoftver előzetes NAV-regisztrációját az olvasott specifikáció nem írja elő; a számlázó programra a 23/2014. NGM rendelet dokumentációs, nyilvántartási, sorszámozási és export-követelményei vonatkoznak.
 5. Az MNB-árfolyam csak az adóhatóságnak tett előzetes bejelentés után alkalmazható; a rendszer nem állíthatja be magától.
@@ -90,6 +90,6 @@ A szeletenkénti feltételek a [`slices.md`](slices.md)-ben vannak. A funkció e
 
 ## Nyitott feladatok
 
-- A tulajdonosi döntések ([`owner-decisions.md`](owner-decisions.md)): az OI0 előtt legalább TD1, TD2, TD24.
+- A tulajdonosi döntések ([`owner-decisions.md`](owner-decisions.md)): az OI0 előtti TD1, TD2, TD24 megvan (2026-12-13); nyitott: a TD12 konkrét `softwareId` értéke és a `contact@vendolum.com` postafiók megerősítése (OI7 előtt), a TD24 keretszámai (üzleti döntés), a TD35 (support rendszer kiválasztása, külön kutatás).
 - A jogi és könyvelői megerősítések (D5, D6) az éles próba előtt; addig minden flag KI.
-- A NAV tesztkörnyezeti regisztráció (TD10) az OI11 előtt.
+- A NAV tesztkörnyezeti regisztráció (TD10: az irány elfogadva, a regisztráció hiányzik) az OI11 előtt.

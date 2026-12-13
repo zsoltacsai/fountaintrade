@@ -1,6 +1,6 @@
 # Saját számlázó és országmodulok – terv
 
-Állapot: **tervezet, 2026-12-12. Kód nem készült**; a `modules/InvoicingOwn/`, a `modules/InvoicingHu/` és a `modules/InvoicingUs/` mappa nem létezik. A megvalósítás a [`slices.md`](slices.md) szeletei (OI0a, OI0b, OI1…OI20) szerint jön, külön PR-okban. A tulajdonosi döntések listája: [`owner-decisions.md`](owner-decisions.md) (TD1…TD34). A modul-dokumentáció váza: [`details.md`](details.md). A `Contracts`, a közös események, a Core, a `module.json` formátuma és más modulok szerződéseinek változtatása az Architekt hatáskörébe tartozik; a 4.6 pont gyűjti a szerződés-igényeket (SZ1…SZ12).
+Állapot: **jóváhagyott irány, 2026-12-13; kód nem készült**. A Tulajdonos elfogadta az architektúrát (TD1), az országmodul-kötöttséget (TD2), az ütemezést (TD3), a szűk magyar hatókört (TD8) és a csomagirányt (TD24); az OI0a és az OI0b indulhat, minden flag mögött. A döntések: [`owner-decisions.md`](owner-decisions.md) elejének táblája. Eredeti állapot: tervezet, 2026-12-12; a `modules/InvoicingOwn/`, a `modules/InvoicingHu/` és a `modules/InvoicingUs/` mappa nem létezik. A megvalósítás a [`slices.md`](slices.md) szeletei (OI0a, OI0b, OI1…OI20) szerint jön, külön PR-okban. A tulajdonosi döntések listája: [`owner-decisions.md`](owner-decisions.md) (TD1…TD35). A modul-dokumentáció váza: [`details.md`](details.md). A `Contracts`, a közös események, a Core, a `module.json` formátuma és más modulok szerződéseinek változtatása az Architekt hatáskörébe tartozik; a 4.6 pont gyűjti a szerződés-igényeket (SZ1…SZ12).
 
 Az igény (a Tulajdonostól, 2026-12-12): (1) a platform saját számlázóként is működjön; (2) a NAV-adatkapcsolat magyar sajátosság, ezért a rendszer **hivatalosan csak ott számlázó, ahol van hozzá országmodul** (pl. `invoicing-hu`); (3) ahol a törvény nem ilyen szigorú (pl. USA), a helyi sajátosságoknak megfelelő PDF bizonylat állítható ki országprofil szerint, és a rendszer nem állítja, hogy adóhatósági bejelentés történik, ahol nincs; (4) a számla letölthető (PDF) és a rendszeren keresztül e-mailben kiküldhető (Resend, kézbesítési állapot, újraküldés, audit).
 
@@ -66,7 +66,7 @@ Jelölések: **ellenőrzött** = a tár adott fájljában vagy a megnevezett hiv
 10. **PDF-motor nincs a tárban** (a `composer.json`-ban nincs PDF-könyvtár; a Billingo-PDF a szolgáltatótól jön).
 11. **Árfolyam:** nincs `exchange-rates` modul (a `PlanSeeder` hivatkozik rá, a mappa nem létezik); a külföldi pénznemű számla forintos ÁFÁja nincs megvalósítva.
 12. **Csomagok:** a Core `PlanSeeder`-ben az `invoicing` modul és az `invoicing.single-provider` funkció a Start csomagtól jár; az `invoicing-nav-incoming` az Üzlettől. Az elfogadott csomagszerkezetet és árakat (Üzlet 12 990 Ft, Prémium 24 990 Ft nettó/hó, Vállalati egyedi, 30 napos próba) a [D29](../../../operations/owner-decisions.md) rögzíti; a kód még nem követi (a seeder 7 990 és 14 990 Ft-ot és Start csomagot tartalmaz). Az árjegyzék frissítése nem ennek a tervnek a része, a 9.2 pont javaslata a D29 csomagjaira épül; a D29 a számlázó funkció csomagbesorolását nyitva hagyta, erre a TD24 ad javaslatot.
-13. **A terv mai szövege ellentmond az igénynek:** a [`fountaintrade-plan.md`](../../../fountaintrade-plan.md) 2026-12-01-i Architekt-döntése szerint „az `invoice-provider` képesség nem tartalmazhat NAV Online Számla modult”, a NAV-adatszolgáltatás külön `Invoicing.NavReporting` integráció. Ez a terv ezt úgy oldja fel, hogy a kibocsátó a saját számlázó (`invoicing-own`), a NAV-adatszolgáltatás pedig az országmodul (`invoicing-hu`) része, amely a terv `Invoicing.NavReporting` szerepét veszi át. A terv szövegének módosítása az OI0 szelet része (TD1).
+13. **A terv 2026-12-01-i szövege ellentmondott az igénynek, a Tulajdonos a felosztást módosította (TD1, 2026-12-13):** a [`fountaintrade-plan.md`](../../../fountaintrade-plan.md) 2026-12-01-i Architekt-döntése szerint „az `invoice-provider` képesség nem tartalmazhat NAV Online Számla modult”, a NAV-adatszolgáltatás külön `Invoicing.NavReporting` integráció. Ez a terv ezt úgy oldja fel, hogy a kibocsátó a saját számlázó (`invoicing-own`), a NAV-adatszolgáltatás pedig az országmodul (`invoicing-hu`) része, amely a terv `Invoicing.NavReporting` szerepét veszi át. A terv szövegét ez a döntés-rögzítő `docs:` változtatás már átvezette (új „Döntés (2026-12-13, Tulajdonos)” bejegyzés, a hivatkozó helyek igazítva); az OI0a ezt nem ismétli.
 
 ## 4. Architektúra
 
@@ -264,7 +264,7 @@ Az `invoicing-us` modulnak nincs táblája. A kézbesítés táblái a magban va
 
 A fizetési határidő és a fizetési mód a törvényi listában nem szerepel, de a számla-minta (Billingo/Számlázz.hu) része: a profil megjeleníti és a fizetési módot megköveteli. A pénznem megjelölése, a megjelenési forma (elektronikus/papír) és a kiállító program megnevezése szintén a mintát követi; a programból (API-ból) kiállított számla jelölése megjegyzésként kerül a bizonylatra (TD22).
 
-### 6.2 Az első kiadás hatóköre (javaslat, TD8)
+### 6.2 Az első kiadás hatóköre (TD8, elfogadva 2026-12-13)
 
 Támogatott: belföldi eladó; vevő belföldi adóalany vagy magánszemély; forint; 27%, 18%, 5% kulcs és alanyi adómentes eladó (`aam`); normál számla, módosító, sztornó; elektronikus és papír megjelenés.
 
@@ -324,7 +324,7 @@ Tárolás és rotáció (az Invoicing mag meglévő tárolójára építve, SZ5)
 - A `softwareId` pontosan 18 karakter, mintája `[0-9A-Z\-]{18}` (F4 `SoftwareIdType`; F3 1.3.3). A `software` blokk kötelező mezői: `softwareId`, `softwareName` (≤ 50), `softwareOperation` (`LOCAL_SOFTWARE` | `ONLINE_SERVICE`), `softwareMainVersion` (≤ 15), `softwareDevName` (≤ 512), `softwareDevContact` (≤ 200, a fejlesztő **élő** e-mail-címe); nem kötelező: `softwareDevCountryCode`, `softwareDevTaxNumber` (F3 1.3.3).
 - Ajánlás az azonosító képzésére: az első két karakter a fejlesztő országkódja, utána a fejlesztő adószáma, a többi karaktert a fejlesztő képzi egyedire; ugyanaz a szoftververzió-példány ugyanazt az azonosítót küldje; a NAV az azonosítót és az e-mail-címet a fejlesztő értesítésére használja üzemeltetési probléma esetén (F3 1.3.3).
 - **A szoftver vagy a fejlesztő előzetes NAV-regisztrációját vagy jóváhagyását a specifikáció nem írja elő**: az interfész bármely, a sémának megfelelő XML-t küldő számlázó program számára elérhető (F3 „Technical requirements”). Ez az olvasott (dátum nélküli) angol példányon alapul; a 2026.02.12-i magyar példányon újra ellenőrizendő (M0).
-- A mai konfiguráció (`FOUNTAINTRADE-2000`, `FountainTrade`, `support@fountaintrade.hu`) formailag megfelel a mintának, de a belső nevet viszi külső rendszerbe, és a kapcsolattartó cím nem a rögzített cím: az értékek tulajdonosi döntést kérnek (TD12, SZ6).
+- A mai konfiguráció (`FOUNTAINTRADE-2000`, `FountainTrade`, `support@fountaintrade.hu`) formailag megfelel a mintának, de a belső nevet viszi külső rendszerbe, és a kapcsolattartó cím nem a rögzített cím. A Tulajdonos döntése (TD12, 2026-12-13): a program neve `Vendolum`, a kapcsolattartó cím `contact@vendolum.com` (a postafiók létezése és olvasása megerősítendő), a `softwareId` 18 karakteres a fenti minta szerint; a konkrét `softwareId` értéket és a fejlesztő adatait a Tulajdonos adja meg. Az OI0b az értékeket konfigurációba veszi (SZ6), az OI7 a konkrét érték és a megerősített postafiók nélkül nem indul.
 
 ### 7.4 Végpontok, hitelesítés, technikai szabályok (F3, F4, F10)
 
@@ -441,7 +441,7 @@ Szabályok: a PDF a bizonylat `payload`-jából készül, nem a piszkozatból; *
 - **USA-sablon** (`invoicing-us`, `DocumentOnly`): „Invoice” cím; eladó neve és címe (adóazonosító nem kötelező); vevő neve és címe; számlaszám; kelte; fizetési feltétel és határidő; tételek; részösszeg; adó soronként megadott mértékkel és megnevezéssel (pl. „Sales tax”); végösszeg; fizetési tudnivalók; megjegyzés. **Nincs** ÁFA-szóhasználat, és nincs adóhatósági beküldésre utaló szöveg. A mezőlista üzleti konvenció: szövetségi szintű kötelező számlaformátumot ez a terv hivatalos forrásból **nem ellenőrzött**, az állami szintű előírások adótanácsadói megerősítést kérnek (TD23).
 - Az USA-profil adókezelése: a rendszer nem számol adót joghatóság szerint; a tétel adómértékét a bérlő adja meg (0 is lehet), az összesítés mértékenként történik (a D27 számítása), a megnevezés szabad szöveg. A profil nem használ ÁFA-kódot (a Core US-törzse csak `exempt` értéket ismer).
 - **Közlés** (`disclosure`): a beállításnál, az aktiválásnál és a súgóban minden profilnál látszik, mit végez el a rendszer és mit nem. HU: „a kiállított számlák adatait a rendszer beküldi a NAV-nak”. US: „a rendszer bizonylatot készít; adóhatósági bejelentés nem történik; az adókötelezettségek megállapítása és teljesítése a felhasználó feladata”. A szövegek jogi átnézést kérnek (D5).
-- Profil nélküli országban a saját számlázó **nem választható** (a szolgáltató-választóban nem jelenik meg; a szerver 422-t ad). A terv 13. pontjának „Kereskedelmi szint: saját PDF-számla” ígérete így országprofilhoz kötött: TD2.
+- Profil nélküli országban a saját számlázó **nem választható** (a szolgáltató-választóban nem jelenik meg; a szerver 422-t ad). A [`fountaintrade-plan.md`](../../../fountaintrade-plan.md) 13. pontjának „Kereskedelmi” szintje ennek megfelelően át van írva (saját számla csak országmodullal): TD2, elfogadva 2026-12-13.
 
 ### 8.3 Letöltés
 
@@ -485,7 +485,7 @@ Szabályok: a PDF a bizonylat `payload`-jából készül, nem a piszkozatból; *
 
 A jogosultság minden kérésen ellenőrzött (`ft-security`); a mátrix a [`permissions.md`](../../../permissions.md) `## invoicing` szakaszával együtt változik.
 
-### 9.2 Csomag és korlát (javaslat; TD24, TD25)
+### 9.2 Csomag és korlát (TD24: az irány elfogadva 2026-12-13, a keretszámok előzetesek; TD25: javaslat)
 
 | | Start | Üzlet (12 990 Ft) | Prémium (24 990 Ft) | Barát |
 |---|---|---|---|---|
@@ -493,7 +493,7 @@ A jogosultság minden kérésen ellenőrzött (`ft-security`); a mátrix a [`per
 | saját számlázó (`invoicing-own` + országmodul) | – | ✓, havi kerettel | ✓, nagyobb kerettel | ✓ |
 | számla e-mail-küldése | – (letöltés igen) | ✓, havi kerettel | ✓, nagyobb kerettel | ✓ |
 
-Indok: a saját számlázó a bérlőnél kiváltja a külső számlázó előfizetését, a platformnál viszont folyamatos költséget és felelősséget jelent (NAV-kapcsolat, megőrzés, támogatás, levélküldés), ezért fizetős csomagba való; a Start csomag belépő ára mellett ez nem fedezhető. A keretek száma üzleti döntés (TD24); a terv csak a kulcsokat adja (`own_invoices_per_month`, `invoice_emails_per_month`).
+Indok: a saját számlázó a bérlőnél kiváltja a külső számlázó előfizetését, a platformnál viszont folyamatos költséget és felelősséget jelent (NAV-kapcsolat, megőrzés, támogatás, levélküldés), ezért fizetős csomagba való; a Start csomag belépő ára mellett ez nem fedezhető. A keretek száma üzleti döntésre vár (TD24); előzetes kiindulás: Üzlet 100 kiállított számla és 100 kiküldött levél havonta, a Prémiumban nagyobb (javaslat: 500 és 500), a Startban nincs. A terv a kulcsokat adja (`own_invoices_per_month`, `invoice_emails_per_month`); a számok konfigurálhatók, a végleges értékek változtathatók.
 
 A [D29](../../../operations/owner-decisions.md) (2026-12-15) szerint a nyilvános indulástól nincs Start csomag (Üzlet, Prémium, Vállalati, Barát, 30 napos próba); a „Start” oszlop a tár mai `PlanSeeder`-ét tükrözi, a D29 bevezetésével megszűnik. A Vállalati csomagban a saját számlázó az egyedi ajánlat része. A D29 a számlázó funkció csomagbesorolását nyitva hagyta: erre a kérdésre ez a táblázat a javaslat (TD24).
 
@@ -577,7 +577,7 @@ Auditált műveletek: aktiválás és kikapcsolás; számlatömb nyitása és z�
 
 ## 13. NAV tesztkörnyezet: mérési terv
 
-A Billingo-mérés mintájára: amit a specifikáció nem mond ki egyértelműen, azt a tesztkörnyezetben megmérjük, a nyers választ rögzített mintaként eltesszük (titok és valódi személyes adat nélkül), és a hamis NAV ebből épül. A méréshez **tesztkörnyezeti regisztráció** kell (`onlineszamla-test.nav.gov.hu`), technikai felhasználóval és kulcsokkal; ezt a Tulajdonos hozza létre, és a titkokat a titokkezelő úton adja át, **nem chatben** (TD10). A mérést kézi indítású parancs végzi (`ft:invoicing-hu:probe`), csak a teszt-hosztra (a hoszt-őr az éles címet elutasítja).
+A Billingo-mérés mintájára: amit a specifikáció nem mond ki egyértelműen, azt a tesztkörnyezetben megmérjük, a nyers választ rögzített mintaként eltesszük (titok és valódi személyes adat nélkül), és a hamis NAV ebből épül. A méréshez **tesztkörnyezeti regisztráció** kell (`onlineszamla-test.nav.gov.hu`), technikai felhasználóval és kulcsokkal; ezt a Tulajdonos hozza létre, és a titkokat a titokkezelő úton adja át, **nem chatben** (TD10: az irány elfogadva 2026-12-13, a konkrét regisztráció még nincs meg, ezért az OI11 blokkolt). A mérést kézi indítású parancs végzi (`ft:invoicing-hu:probe`), csak a teszt-hosztra (a hoszt-őr az éles címet elutasítja).
 
 | # | Mit mérünk | Miért |
 |---|---|---|
@@ -602,7 +602,7 @@ Amit a tesztkörnyezet **nem igazol**: az éles regisztráció és kulcsok műk�
 
 ## 14. Bevezetési terv
 
-1. **Tulajdonosi döntések** (legalább TD1–TD5, TD8, TD10, TD12, TD24): enélkül az OI0 nem indul.
+1. **Tulajdonosi döntések** (TD1, TD2, TD3, TD8, TD24 elfogadva 2026-12-13, ezzel az OI0a és az OI0b indulhat; TD10 és TD12 részben: az OI7 és az OI11 blokkolt, lásd az [`owner-decisions.md`](owner-decisions.md) elejét). A fejlesztés a pilot alatt, kikapcsolt flag mögött folyik (TD3).
 2. **Alapok flag mögött** (OI0–OI5): szerződések, modulváz, sorszám, bizonylat, PDF, módosító/sztornó; hamis országprofillal tesztelve. Élesben semmi nem látszik.
 3. **Magyar profil és NAV tesztkörnyezet** (OI6–OI11): profil, kliens, XML, beküldés, mérés. A mérés eredménye visszahat a tervre (a `design.md` 13. pontjának táblája eredményoszlopot kap).
 4. **Megfelelés és kézbesítés** (OI12–OI15): ellenőrzési export, dokumentáció, e-mail.
@@ -637,6 +637,8 @@ A pilot alatt a funkció **nem kapcsol be**; a pilot bérlők számlái a szolg�
 ## 16. Nyitott és megerősítendő pontok összefoglalva
 
 Jogi, adózási és könyvelői megerősítést kér (ügynök nem dönti el; a tulajdonosi listában részletesen): a számlázó program bejelentési és nyilvántartási kötelezettségei (TD14); a sorszám évenkénti újrakezdése és a több tömb (TD9); az elektronikus számla minősítése, a vevő beleegyezése és a lenyomat szerepe (TD15, TD16); a kiállítás tiltása saját oldali hiba esetén (TD13); az árfolyamszabály és a forintos ÁFA kerekítése (TD18); a készpénzes kerekítés (TD20); a mentességi szövegek (TD21); az ellenőrzési export formátuma (TD19); a megőrzés a saját számlázónál (TD29); a kézbesítési napló megőrzése és az alfeldolgozók (TD28); az USA-profil mezői és közlése (TD23); a felelősség megosztása az ÁSZF-ben (TD30); a mulasztási bírság mértéke.
+
+Új nyitott tétel (TD35): a Tulajdonos support rendszert szeretne mérlegelni (GitHub-alapú, újhullámos, Rust-alapú megoldások); a kiválasztás külön kutatás és döntés, a saját számlázót nem blokkolja.
 
 Mérendő: a 13. pont táblája (M0–M15), a PDF-könyvtárak (OI3), a Resend valódi kézbesítése és webhookja éles fiókkal, a valódi S3 Object Lock (a D28 nyitott pontja).
 

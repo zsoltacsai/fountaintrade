@@ -1,6 +1,6 @@
 # Saját számlázó és országmodulok – megvalósítási szeletek
 
-Állapot: **tervezet, 2026-12-12.** A terv: [`design.md`](design.md); a tulajdonosi döntések: [`owner-decisions.md`](owner-decisions.md). Egyik szelet sem indult el. A szeleteket egy fejlesztő szál (Sonnet 5.5, közepes gondolkodási szint) valósítja meg, ezért minden szelet önállóan érthető, szűk hatókörű, és megmondja, mit **nem** tartalmaz.
+Állapot: **jóváhagyott irány, 2026-12-13; az OI0a és az OI0b indulhat** (a TD1, TD2, TD3, TD8, TD24 elfogadva; a fejlesztés a pilot alatt, kikapcsolt flag mögött folyik). A terv: [`design.md`](design.md); a tulajdonosi döntések: [`owner-decisions.md`](owner-decisions.md). Egyik szelet sem indult el. Blokkolt marad: az OI7 (a konkrét `softwareId` érték és a `contact@vendolum.com` postafiók megerősítése: TD12) és az OI11 (NAV tesztkörnyezeti regisztráció: TD10). A szeleteket egy fejlesztő szál (Sonnet 5.5, közepes gondolkodási szint) valósítja meg, ezért minden szelet önállóan érthető, szűk hatókörű, és megmondja, mit **nem** tartalmaz.
 
 ## Hogyan kell olvasni
 
@@ -18,19 +18,19 @@
 
 | Szelet | Cím | Modul | Flag | Függ | Méret |
 |---|---|---|---|---|---|
-| OI0a | Architekt: országprofil-szerződések, PDF-tár szerződése, számlaadat-bővítés, adókezelési katalógus | Invoicing, Core | – | TD1, TD2 (blokkoló) | L |
-| OI0b | Architekt: csomag, korlátkulcsok, jogosultságok, NAV-kulcsok környezetenként, szoftverkonfiguráció | Core, Invoicing | – | OI0a; TD24 (blokkoló), TD12 | M |
+| OI0a | Architekt: országprofil-szerződések, PDF-tár szerződése, számlaadat-bővítés, adókezelési katalógus | Invoicing, Core | – | TD1, TD2 (elfogadva) | L |
+| OI0b | Architekt: csomag, korlátkulcsok, jogosultságok, NAV-kulcsok környezetenként, szoftverkonfiguráció | Core, Invoicing | – | OI0a; TD24 (irány elfogadva, a keretszámok előzetesek), TD12 (a név és a cím döntve) | M |
 | OI1 | `invoicing-own` modulváz, beállítás, aktiválás, kiállítás előtti kapu | InvoicingOwn | `invoicing-own.provider` | OI0a, OI0b; TD6, TD7, TD25 | M |
 | OI2 | Számlatömb, hézagmentes sorszám, változtathatatlan bizonylat | InvoicingOwn | u.a. | OI1; TD9 (blokkoló) | L |
 | OI3 | PDF-motor mérése és kiválasztása | InvoicingOwn | – | TD5 | S |
 | OI4 | PDF-renderelés, közös sablonváz, tárolás, előnézet | InvoicingOwn | u.a. | OI2, OI3; TD5 (blokkoló), TD15, TD22 | L |
 | OI5 | Módosító és sztornó bizonylat | InvoicingOwn | u.a. | OI4 | M |
-| OI6 | `invoicing-hu` modulváz és a magyar profil (adattartalom, szövegek, sablon) | InvoicingHu | `invoicing-hu.profile` | OI4; TD8 (blokkoló), TD21 | L |
-| OI7 | NAV-kliens alapja: aláírás, token, hoszt-őr, kulcskezelés és rotáció, hamis NAV | InvoicingHu | `invoicing-hu.nav-reporting` | OI0b, OI6; TD11, TD12 (blokkoló), TD34 | L |
+| OI6 | `invoicing-hu` modulváz és a magyar profil (adattartalom, szövegek, sablon) | InvoicingHu | `invoicing-hu.profile` | OI4; TD8 (elfogadva), TD21 | L |
+| OI7 | NAV-kliens alapja: aláírás, token, hoszt-őr, kulcskezelés és rotáció, hamis NAV | InvoicingHu | `invoicing-hu.nav-reporting` | OI0b, OI6; TD11, TD12 (blokkoló: a konkrét `softwareId` és a postafiók megerősítése), TD34 (nincs 1.x kód) | L |
 | OI8 | NAV számla-XML (új számla) sémaellenőrzéssel | InvoicingHu | u.a. | OI7 | L |
 | OI9 | Adatszolgáltatási kimenő sor és állapotgép (hamis adóhatósággal) | InvoicingOwn | – | OI2 | M |
 | OI10 | NAV-beküldés: `manageInvoice`, eredménylekérdezés, elveszett tranzakció, hibabesorolás | InvoicingHu | `invoicing-hu.nav-reporting` | OI8, OI9; TD16 | L |
-| OI11 | NAV tesztkörnyezeti mérés és a hamis NAV frissítése | InvoicingHu | – | OI10; TD10 (blokkoló) | M |
+| OI11 | NAV tesztkörnyezeti mérés és a hamis NAV frissítése | InvoicingHu | – | OI10; TD10 (blokkoló: a regisztráció még nincs meg) | M |
 | OI12 | Megfelelés: ellenőrzési adatexport, tömeges PDF-export, felhasználói dokumentáció | InvoicingHu, InvoicingOwn | a meglévők | OI8, OI10; TD14, TD19, TD29 | M |
 | OI13 | NAV-beküldés módosítóra és sztornóra | InvoicingHu | u.a. | OI5, OI10 | M |
 | OI14 | Architekt: Core levél-szerződés kézbesítési állapottal, Resend-webhook | Core, `app/` | – | – | M |
@@ -47,7 +47,7 @@
 
 ### OI0a – Architekt: országprofil-szerződések, PDF-tár szerződése, számlaadat-bővítés
 
-- **Cél:** a mag szerződései, amelyekre a saját számlázó és az országmodulok épülnek (design 4.4, 4.6: SZ1, SZ2, SZ3, SZ4), és a terv szövegének igazítása (TD1, TD2).
+- **Cél:** a mag szerződései, amelyekre a saját számlázó és az országmodulok épülnek (design 4.4, 4.6: SZ1, SZ2, SZ3, SZ4), (a terv szövegének igazítása a TD1 és a TD2 miatt már megtörtént a döntés-rögzítő `docs:` változtatásban).
 - **Érintett:** `modules/Invoicing/src/Contracts/Country/` (új: `InvoiceCountryProfile`, `InvoiceCountryProfileRegistry`, `CountryAssurance`, `NumberingRules`, `ProfileViolation`, `LegalText`, `PdfTemplate`, `ReadinessIssue`, `CountryDisclosure`, `TaxAuthorityReporter`, `TaxReportReceipt`, `TaxReportOutcome`, `DocumentDraft`, `IssuedDocumentData`, `TaxReportingStatus`, `TaxReportingStatusDirectory`); a nyilvántartás megvalósítása az `Invoices\` alatt; `Contracts\InvoicePdfStore` az `InvoicePdfArchive` fölé; `InvoiceData` és a piszkozat additív mezői (vevő e-mail-címe, adóalanyisága, közösségi adószáma, megjelenési forma, árfolyam és forrása), bővítő migrációval és a kérések ellenőrzésével; az SZ4 első része: a `vat_rate_code` országonként érvényesített adókezelési katalógusának szerződése a magyar első hatókör kódjaira (27%, 18%, 5%, alanyi adómentes); elvont `InvoiceCountryProfileContractTest`; `docs/module-system.md` (a `invoice-country-profile` képesség); `docs/fountaintrade-plan.md` (külön `docs:` commit: a 2026-12-01-i döntés és a 8., 13. pont igazítása); `docs/modules/Invoicing/details.md`.
 - **Nem része:** új modulmappa; bármilyen kiállítási logika; felület az új mezőkhöz a piszkozat-űrlapon túl.
 - **Elfogadás:** (1) a nyilvántartás ismeretlen országra `null`-t ad, kétszeri regisztráció kivétel (egységteszt); (2) a DTO-k `final readonly`; (3) a meglévő adapterek (Billingo, Számlázz.hu) tesztjei változtatás nélkül zöldek, az új mezők alapértéke nem töri a régi piszkozatokat; (4) az `InvoicePdfStore` a meglévő D28-útvonalakra ír (teszt: a platform-bérlő és a többi bérlő előtagja változatlan), törölt PDF nem tárolható újra; (5) a vevő e-mail-címe nem kerül a számla jogi pillanatképébe és az auditba; (6) phpat 0 hiba, a szabályok változatlanok; (7) a gyökér `AGENTS.md` nem nő 32 KiB fölé (`sh scripts/check-agents-size.sh`).

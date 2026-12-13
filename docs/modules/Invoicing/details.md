@@ -145,7 +145,7 @@ A döntés: [`../../operations/owner-decisions.md`](../../operations/owner-decis
 - A provideres kiállítás a Core `VatRateResolver` alapján validálja az explicit országkódot és kulcsot, a számla dátumával; a piszkozatban a kulcs a korábbi adatkompatibilitás miatt opcionális.
 - Billingo és Számlázz is implementál helyi `InvoiceProviderPreflight`-et. A readiness csak helyi mezőket és tenant mappinget ellenőriz; egyik adapter issue- és operation capability-je sincs engedélyezve, amíg a provider account/seller egyezés, a szolgáltatói dátumviselkedés és a jogi mezők tesztfiókban nincsenek igazolva.
 - A `vat_rate_code` értékeinek központi, országonként validált adókezelési katalógusa; a szolgáltató-adapter nem következtethet a kódból pusztán az ÁFA százaléka alapján.
-- Számlakibocsátó-adapterek (Számlázz.hu, Billingo) külön modulok; a mag egy aktív kibocsátót enged bérlőnként. A NAV Online Számla API külön `Invoicing.NavReporting` adatszolgáltatási integráció, nem számlakibocsátó.
+- Számlakibocsátó-adapterek (Számlázz.hu, Billingo) külön modulok; a mag egy aktív kibocsátót enged bérlőnként. A NAV Online Számla API külön `Invoicing.NavReporting` adatszolgáltatási integráció, nem számlakibocsátó. (2026-12-13-tól a saját számlázó, `invoicing-own`, harmadik kibocsátó-adapter, a NAV-adatszolgáltatás az `invoicing-hu` országmodul része; lásd [`own-invoicer/design.md`](own-invoicer/design.md).)
 - A vevő kiválasztása a Customers szerződésből és a snapshot frissítésének szabálya (jelenleg kézi vevőadatok).
 - A piszkozat és a POS-eladás összekötése; most a modul független.
 - Egyidejű, külön adatbázis-kapcsolatokon futó kiállítási terheléspróba.
