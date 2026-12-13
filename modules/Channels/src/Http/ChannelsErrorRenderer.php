@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Channels\Http;
+
+use FountainTrade\Channels\Contracts\InvalidChannelOperation;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+final readonly class ChannelsErrorRenderer
+{
+    private const array NOT_FOUND = ['connection_not_found', 'feature_disabled'];
+
+    private const array FORBIDDEN = ['module_not_entitled'];
+
+    private const array MESSAGES = [
+        'blocked_address' => 'channels::channels.errors.blocked_address',
+        'connection_changed' => 'channels::channels.errors.connection_changed',
+        'invalid_credentials' => 'channels::channels.errors.invalid_credentials',
+        'invalid_name' => 'channels::channels.errors.invalid_name',
+        'invalid_reason' => 'channels::channels.errors.invalid_reason',
+        'invalid_transition' => 'channels::channels.errors.invalid_transition',
+        'limit_exceeded' => 'channels::channels.errors.limit_exceeded',
+        'store_rate_limited' => 'channels::channels.errors.store_rate_limited',
+        'store_unauthorized' => 'channels::channels.errors.store_unauthorized',
+        'store_unreachable' => 'channels::channels.errors.store_unreachable',
+        'tls_error' => 'channels::channels.errors.tls_error',
+        'unknown_connector' => 'channels::channels.errors.unknown_connector',
+        'unsupported_version' => 'channels::channels.errors.unsupported_version',
+        'verification_required' => 'channels::channels.errors.verification_required',
+    ];
+
+    public function __construct(private ExceptionHandler $handler) {}
+
+    public function render(InvalidChannelOperation $exception, Request $request): Response
+    {
+        if (in_array($exception->reason, self::NOT_FOUND, true)) {
+            return $this->handler->render($request, new NotFoundHttpException);
+        }
+
+        if (in_array($exception->reason, self::FORBIDDEN, true)) {
+            return $this->handler->render($request, new AccessDeniedHttpException);
+        }
+
+        $message = $this->message($exception->reason);
+
+        if ($request->expectsJson() && ! $request->inertia()) {
+            return new JsonResponse(['error' => 'channels_error', 'reason' => $exception->reason, 'message' => $message], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return redirect()->back(fallback: '/app/channels/connections')->withErrors(['channels' => $message]);
+    }
+
+    public function message(string $reason): string
+    {
+        $key = self::MESSAGES[$reason] ?? null;
+
+        return $key === null ? __('channels::channels.errors.generic') : __($key);
+    }
+}

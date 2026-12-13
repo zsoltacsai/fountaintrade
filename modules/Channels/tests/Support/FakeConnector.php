@@ -77,6 +77,7 @@ final class FakeConnector implements ChannelConnector
             integerStock: true,
             storesMetadata: true,
             searchesMetadata: true,
+            credentialFields: ['api_key', 'api_secret'],
         );
     }
 

@@ -3,8 +3,14 @@ import { Head, Link } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
 
-defineProps<{
-    connections: unknown[];
+const props = defineProps<{
+    connections: {
+        id: number;
+        name: string;
+        connector: string;
+        status: string;
+        mode: string;
+    }[];
 }>();
 
 const { t } = useI18n();
@@ -19,14 +25,39 @@ const { t } = useI18n();
             :description="t('channels::channels.description')"
         />
 
-        <p class="text-sm" data-test="channels-empty">
+        <p
+            v-if="props.connections.length === 0"
+            class="text-sm"
+            data-test="channels-empty"
+        >
             {{ t('channels::channels.overview.empty') }}
         </p>
+        <ul v-else class="text-sm" data-test="channels-list">
+            <li v-for="connection in props.connections" :key="connection.id">
+                <Link
+                    :href="`/app/channels/connections/${connection.id}`"
+                    class="underline"
+                >
+                    {{ connection.name }}
+                </Link>
+                <span class="text-muted-foreground">
+                    ·
+                    {{
+                        t(
+                            `channels::channels.connections.status.${connection.status}`,
+                        )
+                    }}
+                </span>
+            </li>
+        </ul>
         <p class="text-sm text-muted-foreground">
             {{ t('channels::channels.overview.coming') }}
         </p>
 
         <div class="flex gap-4 text-sm">
+            <Link href="/app/channels/connections" class="underline">
+                {{ t('channels::channels.connections.title') }}
+            </Link>
             <Link href="/app/channels/help" class="underline">
                 {{ t('channels::channels.overview.help_link') }}
             </Link>
