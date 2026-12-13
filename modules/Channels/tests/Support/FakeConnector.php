@@ -1,0 +1,361 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Channels\Tests\Support;
+
+use Carbon\CarbonImmutable;
+use FountainTrade\Channels\Contracts\ChannelConnector;
+use FountainTrade\Channels\Contracts\ConnectionAccess;
+use FountainTrade\Channels\Contracts\ConnectorCapabilities;
+use FountainTrade\Channels\Contracts\ConnectorFailure;
+use FountainTrade\Channels\Contracts\ConnectorFailureReason;
+use FountainTrade\Channels\Contracts\FieldGroup;
+use FountainTrade\Channels\Contracts\InboundNotice;
+use FountainTrade\Channels\Contracts\PriceBasis;
+use FountainTrade\Channels\Contracts\PushItemResult;
+use FountainTrade\Channels\Contracts\PushResult;
+use FountainTrade\Channels\Contracts\RemoteOrder;
+use FountainTrade\Channels\Contracts\RemoteOrderPage;
+use FountainTrade\Channels\Contracts\RemoteProduct;
+use FountainTrade\Channels\Contracts\RemoteProductPage;
+use FountainTrade\Channels\Contracts\RemoteWebhook;
+use FountainTrade\Channels\Contracts\StoreProfile;
+use JsonException;
+use SensitiveParameter;
+
+final class FakeConnector implements ChannelConnector
+{
+    public const string SIGNATURE_HEADER = 'x-fake-signature';
+
+    /**
+     * @var array<string, RemoteProduct>
+     */
+    private array $products = [];
+
+    /**
+     * @var array<string, array{price: ?int, publishKey: ?string}>
+     */
+    private array $extras = [];
+
+    /**
+     * @var array<string, RemoteWebhook>
+     */
+    private array $webhooks = [];
+
+    /**
+     * @var array<string, int>
+     */
+    private array $calls = [];
+
+    private int $created = 0;
+
+    private bool $createResponseLost;
+
+    public function __construct(private readonly StoreScenario $scenario = new StoreScenario)
+    {
+        $this->createResponseLost = $scenario->loseCreateResponse;
+
+        foreach ($scenario->products as $product) {
+            $this->products[$product->externalId] = $product;
+            $this->extras[$product->externalId] = ['price' => $product->priceMinor, 'publishKey' => $product->publishKey];
+        }
+    }
+
+    public function key(): string
+    {
+        return 'fake';
+    }
+
+    public function capabilities(): ConnectorCapabilities
+    {
+        return new ConnectorCapabilities(
+            batchSize: 100,
+            fieldGroups: [FieldGroup::Stock, FieldGroup::Price, FieldGroup::Product],
+            supportsWebhooks: true,
+            priceBasis: PriceBasis::Gross,
+            integerStock: true,
+            storesMetadata: true,
+            searchesMetadata: true,
+        );
+    }
+
+    public function verify(ConnectionAccess $access): StoreProfile
+    {
+        $this->enter('verify');
+
+        return new StoreProfile('Fake store', $access->baseUrl, 'HUF', true, '9.9.9');
+    }
+
+    public function listProducts(ConnectionAccess $access, ?string $cursor, int $limit): RemoteProductPage
+    {
+        $this->enter('listProducts');
+
+        $all = $this->storedProducts();
+        $offset = (int) $cursor;
+
+        return new RemoteProductPage(array_slice($all, $offset, $limit), $offset + $limit < count($all) ? (string) ($offset + $limit) : null);
+    }
+
+    public function pushStock(ConnectionAccess $access, array $items): PushResult
+    {
+        $this->enter('pushStock');
+        $results = [];
+
+        foreach ($items as $item) {
+            $rejection = $this->rejection($item->externalId);
+
+            if ($rejection !== null) {
+                $results[] = $rejection;
+
+                continue;
+            }
+
+            $product = $this->products[$item->externalId];
+            $this->products[$item->externalId] = new RemoteProduct(
+                $product->externalId,
+                $product->externalParentId,
+                $product->sku,
+                $product->name,
+                $product->stockManaged,
+                (string) (int) floor((float) $item->quantity),
+                $product->priceMinor,
+                $product->barcode,
+                $product->publishKey,
+            );
+            $results[] = PushItemResult::ok($item->externalId);
+        }
+
+        return new PushResult($results);
+    }
+
+    public function pushPrices(ConnectionAccess $access, array $items): PushResult
+    {
+        $this->enter('pushPrices');
+        $results = [];
+
+        foreach ($items as $item) {
+            $rejection = $this->rejection($item->externalId);
+
+            if ($rejection !== null) {
+                $results[] = $rejection;
+
+                continue;
+            }
+
+            $this->extras[$item->externalId]['price'] = $item->amountMinor;
+            $results[] = PushItemResult::ok($item->externalId);
+        }
+
+        return new PushResult($results);
+    }
+
+    public function upsertProducts(ConnectionAccess $access, array $items): PushResult
+    {
+        $this->enter('upsertProducts');
+        $results = [];
+
+        foreach ($items as $item) {
+            $externalId = $item->externalId ?? $this->findByPublishKey($item->publishKey);
+
+            if ($externalId === null) {
+                $externalId = 'p'.(++$this->created);
+                $this->products[$externalId] = new RemoteProduct($externalId, null, $item->sku, $item->name, true, $item->stockQuantity, $item->priceMinor);
+                $this->extras[$externalId] = ['price' => $item->priceMinor, 'publishKey' => $item->publishKey];
+                $this->bump('create');
+
+                if ($this->createResponseLost) {
+                    $this->createResponseLost = false;
+
+                    throw ConnectorFailure::of(ConnectorFailureReason::Timeout);
+                }
+            } elseif (isset($this->products[$externalId])) {
+                $existing = $this->products[$externalId];
+                $this->products[$externalId] = new RemoteProduct($externalId, $existing->externalParentId, $item->sku, $item->name, $existing->stockManaged, $item->stockQuantity ?? $existing->stockQuantity);
+                $this->extras[$externalId]['price'] = $item->priceMinor;
+            } else {
+                $results[] = PushItemResult::rejected($item->publishKey, 'remote_missing');
+
+                continue;
+            }
+
+            $results[] = PushItemResult::ok($item->publishKey, $externalId);
+        }
+
+        return new PushResult($results);
+    }
+
+    public function registerWebhooks(ConnectionAccess $access, string $callbackUrl, #[SensitiveParameter] string $secret): array
+    {
+        $this->enter('registerWebhooks');
+        $registered = [];
+
+        foreach (['order.created', 'order.updated', 'order.deleted'] as $topic) {
+            $webhook = new RemoteWebhook('w'.(count($this->webhooks) + 1), $topic, true);
+            $this->webhooks[$webhook->externalId] = $webhook;
+            $registered[] = $webhook;
+        }
+
+        return $registered;
+    }
+
+    public function removeWebhooks(ConnectionAccess $access, array $externalIds): void
+    {
+        $this->enter('removeWebhooks');
+
+        foreach ($externalIds as $externalId) {
+            unset($this->webhooks[$externalId]);
+        }
+    }
+
+    public function verifyWebhook(string $rawBody, array $headers, #[SensitiveParameter] array $secrets): ?InboundNotice
+    {
+        $signature = null;
+
+        foreach ($headers as $name => $value) {
+            if (strtolower((string) $name) === self::SIGNATURE_HEADER) {
+                $signature = $value;
+            }
+        }
+
+        if ($signature === null || ! $this->signedByAny($rawBody, $signature, $secrets)) {
+            return null;
+        }
+
+        try {
+            $payload = json_decode($rawBody, true, 8, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
+        }
+
+        if (! is_array($payload) || ! isset($payload['id'], $payload['topic'], $payload['resource'], $payload['resource_id'])) {
+            throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
+        }
+
+        return new InboundNotice((string) $payload['id'], (string) $payload['topic'], (string) $payload['resource'], (string) $payload['resource_id'], hash('sha256', $rawBody));
+    }
+
+    public function fetchOrder(ConnectionAccess $access, string $externalId): ?RemoteOrder
+    {
+        $this->enter('fetchOrder');
+
+        foreach ($this->scenario->orders as $order) {
+            if ($order->externalId === $externalId) {
+                return $order;
+            }
+        }
+
+        return null;
+    }
+
+    public function listOrdersModifiedSince(ConnectionAccess $access, CarbonImmutable $since, ?string $cursor, int $limit): RemoteOrderPage
+    {
+        $this->enter('listOrdersModifiedSince');
+
+        $matching = array_values(array_filter($this->scenario->orders, static fn (RemoteOrder $order): bool => $order->modifiedAt->greaterThanOrEqualTo($since)));
+        usort($matching, static fn (RemoteOrder $a, RemoteOrder $b): int => [$a->modifiedAt->getTimestamp(), $a->externalId] <=> [$b->modifiedAt->getTimestamp(), $b->externalId]);
+        $offset = (int) $cursor;
+
+        return new RemoteOrderPage(array_slice($matching, $offset, $limit), $offset + $limit < count($matching) ? (string) ($offset + $limit) : null);
+    }
+
+    public function calls(string $operation): int
+    {
+        return $this->calls[$operation] ?? 0;
+    }
+
+    public function createCalls(): int
+    {
+        return $this->calls['create'] ?? 0;
+    }
+
+    /**
+     * @return list<RemoteProduct>
+     */
+    public function storedProducts(): array
+    {
+        return array_values(array_map(fn (RemoteProduct $product): RemoteProduct => $this->current($product), $this->products));
+    }
+
+    /**
+     * @return list<RemoteWebhook>
+     */
+    public function registeredWebhooks(): array
+    {
+        return array_values($this->webhooks);
+    }
+
+    public static function signature(string $rawBody, string $secret): string
+    {
+        return base64_encode(hash_hmac('sha256', $rawBody, $secret, true));
+    }
+
+    private function enter(string $operation): void
+    {
+        $this->bump($operation);
+
+        if ($this->scenario->failure !== null) {
+            throw ConnectorFailure::of($this->scenario->failure, $this->scenario->failureRetryAfter);
+        }
+    }
+
+    private function bump(string $operation): void
+    {
+        $this->calls[$operation] = ($this->calls[$operation] ?? 0) + 1;
+    }
+
+    private function rejection(string $externalId): ?PushItemResult
+    {
+        if (in_array($externalId, $this->scenario->missingExternalIds, true) || ! isset($this->products[$externalId])) {
+            return PushItemResult::rejected($externalId, 'remote_missing');
+        }
+
+        if (in_array($externalId, $this->scenario->rejectedExternalIds, true)) {
+            return PushItemResult::rejected($externalId, 'rejected_value');
+        }
+
+        return null;
+    }
+
+    private function findByPublishKey(string $publishKey): ?string
+    {
+        foreach ($this->extras as $externalId => $extra) {
+            if ($extra['publishKey'] === $publishKey) {
+                return (string) $externalId;
+            }
+        }
+
+        return null;
+    }
+
+    private function current(RemoteProduct $product): RemoteProduct
+    {
+        $extra = $this->extras[$product->externalId] ?? ['price' => null, 'publishKey' => null];
+
+        return new RemoteProduct(
+            $product->externalId,
+            $product->externalParentId,
+            $product->sku,
+            $product->name,
+            $product->stockManaged,
+            $product->stockQuantity,
+            $extra['price'],
+            $product->barcode,
+            $extra['publishKey'],
+        );
+    }
+
+    /**
+     * @param  list<string>  $secrets
+     */
+    private function signedByAny(string $rawBody, string $signature, array $secrets): bool
+    {
+        $matched = false;
+
+        foreach ($secrets as $secret) {
+            $matched = hash_equals(self::signature($rawBody, $secret), $signature) || $matched;
+        }
+
+        return $matched;
+    }
+}
