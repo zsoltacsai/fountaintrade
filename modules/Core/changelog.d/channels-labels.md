@@ -1,0 +1,1 @@
+- A `channels` jogosultsági csoport és a jogosultságok hu/en címkéi.

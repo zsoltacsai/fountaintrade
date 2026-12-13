@@ -12,6 +12,7 @@ return [
         'invoicing' => 'Invoicing',
         'purchasing' => 'Purchasing',
         'manufacturing' => 'Manufacturing',
+        'channels' => 'Channels',
         'reports' => 'Reports',
         'inventory' => 'Inventory',
         'import' => 'Import',
@@ -87,6 +88,26 @@ return [
             'manage' => 'Manage suppliers and record goods receipts',
             'orders' => [
                 'close' => 'Close a partially received purchase order with a shortfall',
+            ],
+        ],
+        'channels' => [
+            'connections' => [
+                'view' => 'View connections and their state',
+                'manage' => 'Create, pair, re-pair and revoke connections, rotate secrets and take a connection live',
+            ],
+            'settings' => [
+                'manage' => 'Change the locations, stock reserve, source of truth and imported order states, and pause a connection',
+            ],
+            'links' => [
+                'manage' => 'Link and exclude products and run the matching wizard',
+            ],
+            'sync' => [
+                'view' => 'View the sync monitor, runs and failed items',
+                'manage' => 'Retry failed items and start a manual sync or reconciliation',
+            ],
+            'orders' => [
+                'view' => 'View and export channel orders',
+                'approve' => 'Approve and reject channel orders',
             ],
         ],
         'manufacturing' => [

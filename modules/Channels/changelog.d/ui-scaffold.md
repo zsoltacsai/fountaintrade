@@ -1,0 +1,1 @@
+- Áttekintő és súgó oldal (C1c, `channels.connections` flag), 8 jogosultság, hu/en fordítás, oldalsáv-elem, `ft-channel-connector` skill, jogosultsági mátrix teszt.

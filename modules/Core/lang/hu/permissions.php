@@ -12,6 +12,7 @@ return [
         'invoicing' => 'Számlázás',
         'purchasing' => 'Beszerzés',
         'manufacturing' => 'Gyártás',
+        'channels' => 'Csatornák',
         'reports' => 'Riportok',
         'inventory' => 'Készlet',
         'import' => 'Import',
@@ -87,6 +88,26 @@ return [
             'manage' => 'Beszállítók kezelése és áruátvétel rögzítése',
             'orders' => [
                 'close' => 'Részben beérkezett beszerzési rendelés lezárása hiánnyal',
+            ],
+        ],
+        'channels' => [
+            'connections' => [
+                'view' => 'Kapcsolatok és állapotuk megtekintése',
+                'manage' => 'Kapcsolatok létrehozása, párosítása, újrapárosítása és visszavonása, titokrotáció, élesítés',
+            ],
+            'settings' => [
+                'manage' => 'Telephelyek, biztonsági tartalék, igazságforrás és importálandó rendelésállapotok beállítása, kapcsolat szüneteltetése',
+            ],
+            'links' => [
+                'manage' => 'Termékek összerendelése és kizárása, a párosító varázsló futtatása',
+            ],
+            'sync' => [
+                'view' => 'A szinkron-monitor, a futások és a hibás tételek megtekintése',
+                'manage' => 'Hibás tételek újrapróbálása, kézi szinkron és egyeztetés indítása',
+            ],
+            'orders' => [
+                'view' => 'Webshop-rendelések megtekintése és exportja',
+                'approve' => 'Webshop-rendelések jóváhagyása és elutasítása',
             ],
         ],
         'manufacturing' => [
