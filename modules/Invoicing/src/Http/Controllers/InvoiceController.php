@@ -48,6 +48,11 @@ use Inertia\Response as InertiaResponse;
  *     buyer_address_line?: string|null,
  *     buyer_street?: string|null,
  *     buyer_house_number?: string|null,
+ *     buyer_email?: string|null,
+ *     buyer_eu_vat_number?: string|null,
+ *     buyer_taxpayer_status?: string|null,
+ *     appearance?: string|null,
+ *     cash_accounting?: bool|null,
  *     note?: string|null,
  *     invoice_date?: string|null,
  *     fulfillment_date?: string|null,
@@ -557,6 +562,8 @@ final readonly class InvoiceController
             'due_date',
             'payment_method',
             'language_code',
+            'appearance',
+            'cash_accounting',
         ]));
     }
 

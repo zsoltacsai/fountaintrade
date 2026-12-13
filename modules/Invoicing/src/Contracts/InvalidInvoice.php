@@ -18,6 +18,11 @@ final class InvalidInvoice extends RuntimeException
         return new self('unknown_tenant');
     }
 
+    public static function unknownInvoice(): self
+    {
+        return new self('unknown_invoice');
+    }
+
     public static function emptyLines(): self
     {
         return new self('empty_lines');

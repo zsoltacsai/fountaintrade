@@ -33,7 +33,7 @@ final readonly class DraftInvoices
     ) {}
 
     /**
-     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, buyer_street?: string|null, buyer_house_number?: string|null}  $buyer
+     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, buyer_street?: string|null, buyer_house_number?: string|null, buyer_email?: string|null, buyer_eu_vat_number?: string|null, buyer_taxpayer_status?: string|null}  $buyer
      * @param  list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int, unit?: string|null, vat_rate_code?: string|null}>  $lines
      * @param  array<string, mixed>  $documentTerms
      */
@@ -136,6 +136,11 @@ final readonly class DraftInvoices
                 'due_date' => $original->due_date,
                 'payment_method' => $original->payment_method,
                 'language_code' => $original->language_code,
+                'appearance' => $original->appearance,
+                'cash_accounting' => $original->cash_accounting,
+                'exchange_rate' => $original->exchange_rate,
+                'exchange_rate_source' => $original->exchange_rate_source,
+                'exchange_rate_date' => $original->exchange_rate_date,
                 'buyer_name' => $original->buyer_name,
                 'buyer_tax_number' => $original->buyer_tax_number,
                 'buyer_country_code' => $original->buyer_country_code,
@@ -144,6 +149,9 @@ final readonly class DraftInvoices
                 'buyer_address_line' => $original->buyer_address_line,
                 'buyer_street' => $original->buyer_street,
                 'buyer_house_number' => $original->buyer_house_number,
+                'buyer_email' => $original->buyer_email,
+                'buyer_eu_vat_number' => $original->buyer_eu_vat_number,
+                'buyer_taxpayer_status' => $original->buyer_taxpayer_status,
                 'currency_code' => $original->currency_code,
                 'net_total' => -$original->net_total,
                 'vat_total' => -$original->vat_total,
@@ -187,7 +195,7 @@ final readonly class DraftInvoices
     }
 
     /**
-     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, buyer_street?: string|null, buyer_house_number?: string|null}  $buyer
+     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, buyer_street?: string|null, buyer_house_number?: string|null, buyer_email?: string|null, buyer_eu_vat_number?: string|null, buyer_taxpayer_status?: string|null}  $buyer
      * @param  list<array{description: string, quantity: string, unit_price: string, vat_rate_bp: int, unit?: string|null, vat_rate_code?: string|null}>  $lines
      * @param  array<string, mixed>  $documentTerms
      */
@@ -267,7 +275,7 @@ final readonly class DraftInvoices
     }
 
     /**
-     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, buyer_street?: string|null, buyer_house_number?: string|null}  $buyer
+     * @param  array{buyer_name: string, buyer_tax_number?: string|null, buyer_country_code: string, buyer_postal_code?: string|null, buyer_city?: string|null, buyer_address_line?: string|null, buyer_street?: string|null, buyer_house_number?: string|null, buyer_email?: string|null, buyer_eu_vat_number?: string|null, buyer_taxpayer_status?: string|null}  $buyer
      * @return array<string, string|null>
      */
     private function buyerAttributes(array $buyer): array
@@ -281,6 +289,9 @@ final readonly class DraftInvoices
             'buyer_address_line' => $buyer['buyer_address_line'] ?? null,
             'buyer_street' => $buyer['buyer_street'] ?? null,
             'buyer_house_number' => $buyer['buyer_house_number'] ?? null,
+            'buyer_email' => $buyer['buyer_email'] ?? null,
+            'buyer_eu_vat_number' => $buyer['buyer_eu_vat_number'] ?? null,
+            'buyer_taxpayer_status' => $buyer['buyer_taxpayer_status'] ?? null,
         ];
     }
 
@@ -437,10 +448,16 @@ final readonly class DraftInvoices
             $attributes['invoice_date'] = $terms['invoice_date'];
         }
 
-        foreach (['fulfillment_date', 'due_date', 'payment_method', 'language_code'] as $field) {
+        foreach (['fulfillment_date', 'due_date', 'payment_method', 'language_code', 'appearance', 'cash_accounting'] as $field) {
             if (array_key_exists($field, $terms)) {
                 $attributes[$field] = $terms[$field];
             } elseif ($original !== null) {
+                $attributes[$field] = $original->{$field};
+            }
+        }
+
+        if ($original !== null) {
+            foreach (['exchange_rate', 'exchange_rate_source', 'exchange_rate_date'] as $field) {
                 $attributes[$field] = $original->{$field};
             }
         }

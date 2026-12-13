@@ -47,6 +47,8 @@ final readonly class InvoicingTenantData implements TenantDataEraser, TenantPers
                     'buyer_postal_code' => $invoice->buyer_postal_code,
                     'buyer_city' => $invoice->buyer_city,
                     'buyer_address_line' => $invoice->buyer_address_line,
+                    'buyer_email' => $invoice->buyer_email,
+                    'buyer_eu_vat_number' => $invoice->buyer_eu_vat_number,
                     'provider_code' => $invoice->provider_code,
                     'provider_invoice_id' => $invoice->provider_invoice_id,
                     'pdf_sha256' => $invoice->pdf_sha256,
