@@ -1,0 +1,6 @@
+### 2026-12-13, Fejlesztés, Pilot VPS-indulás az M12 után: időrendi terv és Tulajdonosi teendők
+- Kiindulás: a Tulajdonos döntése (az üzemeltetői szálon át): a pilot VPS-re telepítése az M12 (Gyártás) merge-e után azonnal induljon, a többi fejlesztés (WooCommerce, saját számlázó, D29) párhuzamosan megy.
+- Készült (csak dokumentáció): új `docs/operations/pilot-vps-launch-plan.md` (állapot, a Tulajdonos teendői időrendben A/B táblával, gépi lépések P1–P14, a Gyártás modul bekapcsolása bérlőszinten a hat flaggel, automatizálási javaslatok, ami nincs kipróbálva); hivatkozás az `operations/README.md`-ből és a `go-live-checklist.md` elejéről.
+- Forrás: `install.md`, `go-live-checklist.md`, `go-live-runbook.md`, `vps-acceptance.md`, `app-storage-runbook.md` (a 2026-12-13-i Hetzner mérésekkel), `owner-decisions.md` (D1–D17), `load-test.md` 12. pont, `modules/Manufacturing/module.json` és `details.md`, `ops/vps/ft-bootstrap`.
+- Nincs kipróbálva: a P1–P14 sorrend valódi VPS-en; az M12 kiadása és a Gyártás modul éles bérlői használata; a mentési vödör külön projektben és a K-5; a terheléses mérés a VPS-en. Az automatizálási javaslatok nincsenek megvalósítva (a telepítő a DevOps/Architekt hatásköre).
+- Nyitott: lásd a lap 2. pontját (VPS-méret megerősítése, DNS, postafiók, Resend, mentési projekt/vödör/kulcs, D2, D4, D14, D10, D5, a kiadás jelzése).
