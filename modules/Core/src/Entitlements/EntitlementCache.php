@@ -35,7 +35,8 @@ use Illuminate\Database\ConnectionInterface;
  *     modules: list<string>,
  *     features: list<string>,
  *     limit_bonuses: array<string, int>,
- *     plan_limits: array<string, array<string, int|null>>
+ *     plan_limits: array<string, array<string, int|null>>,
+ *     eligible_plans: list<string>|null
  * }
  * @phpstan-type CachedCatalog array{
  *     plans: array<string, CachedPlan>,
@@ -192,6 +193,7 @@ final readonly class EntitlementCache
                 'features' => $features,
                 'limit_bonuses' => $addon->limit_bonuses,
                 'plan_limits' => $addon->plan_limits,
+                'eligible_plans' => $addon->eligible_plans,
             ];
         }
 

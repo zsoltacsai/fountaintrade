@@ -1,0 +1,1 @@
+- A próbaidőszak alapértelmezett hossza 30 nap (`billing.trial_days`); a jogosulatlan kiegészítő nem árazható (`PriceNotAvailable`).

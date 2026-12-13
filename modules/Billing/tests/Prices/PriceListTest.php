@@ -41,7 +41,7 @@ final class PriceListTest extends TestCase
         $this->assertSame(0, $this->app->make(InitialPriceSeeder::class)->seed());
         $this->assertSame(0, Artisan::call('ft:billing:prices:seed'));
         $this->assertSame($count, Price::query()->count());
-        $this->assertSame(72, $count);
+        $this->assertSame(104, $count);
     }
 
     public function test_a_changed_plan_catalog_creates_one_inactive_draft_version_and_leaves_the_active_rows_alone(): void
@@ -53,7 +53,7 @@ final class PriceListTest extends TestCase
 
         $this->assertSame(2, $seeder->seedDraftVersionForChangedPrices());
         $this->assertNull($seeder->seedDraftVersionForChangedPrices());
-        $this->assertSame(72, Price::query()->where('price_version', 2)->where('status', Price::STATUS_DRAFT)->count());
+        $this->assertSame(104, Price::query()->where('price_version', 2)->where('status', Price::STATUS_DRAFT)->count());
         $this->assertSame(1, (int) Price::query()->where('status', Price::STATUS_ACTIVE)->max('price_version'));
         $this->assertSame(7990, (int) Price::query()->where('price_version', 1)->where('item_slug', 'business')->where('currency', 'HUF')->where('cycle', 'monthly')->value('amount_minor'));
         $this->assertSame(12990, (int) Price::query()->where('price_version', 2)->where('item_slug', 'business')->where('currency', 'HUF')->where('cycle', 'monthly')->value('amount_minor'));
@@ -98,21 +98,59 @@ final class PriceListTest extends TestCase
 
         $addons = $this->catalog()->addons('HUF');
 
-        $this->assertSame(['ai', 'manufacturing', 'marketplace'], array_map(static fn ($addon): string => $addon->slug, $addons));
+        $this->assertSame(['ai', 'ai-pack', 'extra-channel', 'extra-location', 'extra-user', 'manufacturing', 'marketplace'], array_map(static fn ($addon): string => $addon->slug, $addons));
         $this->assertSame(1000, $addons[0]->monthly->minorAmount());
     }
 
     public function test_the_plan_examples_come_out_of_the_seeded_price_list(): void
     {
         $examples = [
-            ['starter', ['marketplace', 'ai'], 'HUF', 7990],
-            ['starter', ['marketplace'], 'EUR', 1990],
+            ['business', ['marketplace', 'ai'], 'HUF', 14990],
+            ['business', ['marketplace'], 'EUR', 3790],
             ['business', ['manufacturing'], 'HUF', 19980],
             ['premium', ['marketplace', 'ai'], 'HUF', 26990],
         ];
 
         foreach ($examples as [$plan, $addons, $currency, $total]) {
             $this->assertSame($total, $this->catalog()->quote($plan, $addons, $currency, BillingCycle::Monthly)->total->minorAmount());
+        }
+    }
+
+    public function test_the_addon_list_for_a_plan_holds_only_the_addons_it_may_use_and_the_full_list_is_marked(): void
+    {
+        $starter = array_map(static fn ($addon): string => $addon->slug, $this->catalog()->addons('HUF', 'starter'));
+        $this->assertSame(['extra-location'], $starter);
+
+        $business = array_map(static fn ($addon): string => $addon->slug, $this->catalog()->addons('HUF', 'business'));
+        $this->assertContains('extra-user', $business);
+        $this->assertContains('ai-pack', $business);
+        $this->assertContains('manufacturing', $business);
+
+        $premium = array_map(static fn ($addon): string => $addon->slug, $this->catalog()->addons('HUF', 'premium'));
+        $this->assertNotContains('manufacturing', $premium);
+
+        $all = [];
+
+        foreach ($this->catalog()->addons('HUF') as $addon) {
+            $all[$addon->slug] = $addon->eligiblePlans;
+        }
+
+        $this->assertSame(['business'], $all['manufacturing']);
+        $this->assertSame(['starter', 'business', 'premium'], $all['extra-location']);
+    }
+
+    public function test_ineligible_addons_cannot_be_quoted_and_eligible_extras_are_added_to_the_total(): void
+    {
+        $this->assertSame(15480, $this->catalog()->quote('business', ['extra-user'], 'HUF', BillingCycle::Monthly)->total->minorAmount());
+        $this->assertSame(5990 + 2990, $this->catalog()->quote('starter', ['extra-location'], 'HUF', BillingCycle::Monthly)->total->minorAmount());
+
+        foreach (['extra-user', 'extra-channel', 'ai-pack', 'ai', 'manufacturing'] as $addon) {
+            try {
+                $this->catalog()->quote('starter', [$addon], 'HUF', BillingCycle::Monthly);
+                $this->fail($addon.' must not be quotable for Starter.');
+            } catch (PriceNotAvailable) {
+                $this->addToAssertionCount(1);
+            }
         }
     }
 

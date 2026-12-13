@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 return [
     'trial_started' => [
-        'title' => 'Elindult a 14 napos próbaidőszak',
+        'title' => 'Elindult a 30 napos próbaidőszak',
         'body' => 'A Business csomagot :date napjáig használhatod. Válassz csomagot addig, hogy megmaradjon a teljes hozzáférés.',
     ],
     'trial_ending' => [

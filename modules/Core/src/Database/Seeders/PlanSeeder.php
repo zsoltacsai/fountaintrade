@@ -41,6 +41,14 @@ final class PlanSeeder extends Seeder
         'api',
     ];
 
+    private const array NOT_STARTER = [
+        'start',
+        'business',
+        'premium',
+        'enterprise',
+        'friend',
+    ];
+
     private const array START_FEATURES = [
         'pos.offline',
         'pos.receipt',
@@ -283,7 +291,8 @@ final class PlanSeeder extends Seeder
      *     modules: list<string>,
      *     features: list<string>,
      *     limit_bonuses: array<string, int>,
-     *     plan_limits: array<string, array<string, int|null>>
+     *     plan_limits: array<string, array<string, int|null>>,
+     *     eligible_plans: list<string>|null
      * }>
      */
     public static function addons(): array
@@ -300,6 +309,7 @@ final class PlanSeeder extends Seeder
                 'features' => [],
                 'limit_bonuses' => [],
                 'plan_limits' => [],
+                'eligible_plans' => [PlanSlug::Business->value],
             ],
             [
                 'slug' => AddonSlug::Marketplace->value,
@@ -339,6 +349,7 @@ final class PlanSeeder extends Seeder
                         'marketplace_monthly_orders' => 10000,
                     ],
                 ],
+                'eligible_plans' => self::NOT_STARTER,
             ],
             [
                 'slug' => AddonSlug::Ai->value,
@@ -357,7 +368,35 @@ final class PlanSeeder extends Seeder
                     PlanSlug::Enterprise->value => ['ai_monthly_budget_cents' => 500],
                     PlanSlug::Friend->value => ['ai_monthly_budget_cents' => 500],
                 ],
+                'eligible_plans' => self::NOT_STARTER,
             ],
+            self::extraAddon(AddonSlug::ExtraUser, 'Extra felhasználó', 'Extra user', 'Egy további felhasználó.', 'One additional user.', self::minorPrices('2490', '7.00', '6.00', '7.00'), ['users' => 1], [PlanSlug::Business->value, PlanSlug::Premium->value]),
+            self::extraAddon(AddonSlug::ExtraLocation, 'Extra telephely', 'Extra location', 'Egy további telephely.', 'One additional location.', self::minorPrices('2990', '8.00', '7.00', '9.00'), ['locations' => 1], [PlanSlug::Starter->value, PlanSlug::Business->value, PlanSlug::Premium->value]),
+            self::extraAddon(AddonSlug::ExtraChannel, 'Extra csatorna', 'Extra channel', 'Egy további webshop-csatorna.', 'One additional webshop channel.', self::minorPrices('2990', '8.00', '7.00', '9.00'), ['webshop_channels' => 1], [PlanSlug::Business->value, PlanSlug::Premium->value]),
+            self::extraAddon(AddonSlug::AiPack, 'AI-csomag', 'AI pack', 'Havi további 1 000 AI-kérés.', '1,000 additional AI requests per month.', self::minorPrices('4990', '13.00', '11.00', '15.00'), ['ai_requests_per_month' => 1000], [PlanSlug::Business->value, PlanSlug::Premium->value]),
+        ];
+    }
+
+    /**
+     * @param  array<string, int>  $prices
+     * @param  array<string, int>  $limitBonuses
+     * @param  list<string>  $eligiblePlans
+     * @return array{slug: string, name_hu: string, name_en: string, description_hu: string, description_en: string, prices: array<string, int>, modules: list<string>, features: list<string>, limit_bonuses: array<string, int>, plan_limits: array<string, array<string, int|null>>, eligible_plans: list<string>|null}
+     */
+    private static function extraAddon(AddonSlug $slug, string $nameHu, string $nameEn, string $descriptionHu, string $descriptionEn, array $prices, array $limitBonuses, array $eligiblePlans): array
+    {
+        return [
+            'slug' => $slug->value,
+            'name_hu' => $nameHu,
+            'name_en' => $nameEn,
+            'description_hu' => $descriptionHu,
+            'description_en' => $descriptionEn,
+            'prices' => $prices,
+            'modules' => [],
+            'features' => [],
+            'limit_bonuses' => $limitBonuses,
+            'plan_limits' => [],
+            'eligible_plans' => $eligiblePlans,
         ];
     }
 

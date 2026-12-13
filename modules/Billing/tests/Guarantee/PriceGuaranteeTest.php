@@ -434,7 +434,7 @@ final class PriceGuaranteeTest extends TestCase
     public function test_the_lock_covers_only_the_paid_plan_price_and_never_the_addons_or_another_plan(): void
     {
         [$tenantId] = $this->paidTenant();
-        $listStartWithAddon = $this->app->make(TenantPriceQuoter::class)->quote($tenantId, 'starter', ['ai'], 'HUF', BillingCycle::Monthly)->total->minorAmount();
+        $listStartWithAddon = $this->app->make(TenantPriceQuoter::class)->quote($tenantId, 'starter', ['extra-location'], 'HUF', BillingCycle::Monthly)->total->minorAmount();
         $listStart = $this->monthlyStartTotal($tenantId);
         $listAddon = $listStartWithAddon - $listStart;
         $listBusiness = $this->monthlyTotal($tenantId, 'business');
@@ -442,7 +442,7 @@ final class PriceGuaranteeTest extends TestCase
         $this->raisePricesToVersionTwo();
 
         $quoter = $this->app->make(TenantPriceQuoter::class);
-        $withAddon = $quoter->quote($tenantId, 'starter', ['ai'], 'HUF', BillingCycle::Monthly);
+        $withAddon = $quoter->quote($tenantId, 'starter', ['extra-location'], 'HUF', BillingCycle::Monthly);
 
         $this->assertSame($listStart + $listAddon * 2, $withAddon->total->minorAmount());
         $this->assertSame($listStart, $withAddon->lines[0]->amount->minorAmount());

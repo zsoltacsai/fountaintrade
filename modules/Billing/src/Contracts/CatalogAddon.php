@@ -8,6 +8,9 @@ use FountainTrade\Core\Contracts\Money\Money;
 
 final readonly class CatalogAddon
 {
+    /**
+     * @param  list<string>|null  $eligiblePlans  null: purchasable with every plan
+     */
     public function __construct(
         public string $slug,
         public string $nameHu,
@@ -16,5 +19,6 @@ final readonly class CatalogAddon
         public string $descriptionEn,
         public Money $monthly,
         public Money $yearly,
+        public ?array $eligiblePlans = null,
     ) {}
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 return [
     'trial_started' => [
-        'title' => 'Your 14-day trial has started',
+        'title' => 'Your 30-day trial has started',
         'body' => 'You can use the Business plan until :date. Pick a plan before then to keep full access.',
     ],
     'trial_ending' => [

@@ -99,8 +99,8 @@ final readonly class TrialStarter
 
     private function trialDays(): int
     {
-        $days = $this->config->get('billing.trial_days', 14);
+        $days = $this->config->get('billing.trial_days', 30);
 
-        return is_int($days) && $days > 0 ? $days : 14;
+        return is_int($days) && $days > 0 ? $days : 30;
     }
 }

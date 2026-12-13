@@ -9,6 +9,10 @@ enum AddonSlug: string
     case Marketplace = 'marketplace';
     case Ai = 'ai';
     case Manufacturing = 'manufacturing';
+    case ExtraUser = 'extra-user';
+    case ExtraLocation = 'extra-location';
+    case ExtraChannel = 'extra-channel';
+    case AiPack = 'ai-pack';
 
     /**
      * @return list<string>

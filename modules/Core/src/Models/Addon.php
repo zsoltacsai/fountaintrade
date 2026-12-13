@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property list<string> $features
  * @property array<string, int> $limit_bonuses
  * @property array<string, array<string, int|null>> $plan_limits
+ * @property list<string>|null $eligible_plans
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -36,6 +37,7 @@ use Illuminate\Support\Carbon;
     'features',
     'limit_bonuses',
     'plan_limits',
+    'eligible_plans',
 ])]
 final class Addon extends Model
 {
@@ -52,6 +54,7 @@ final class Addon extends Model
             'features' => 'array',
             'limit_bonuses' => 'array',
             'plan_limits' => 'array',
+            'eligible_plans' => 'array',
         ];
     }
 
@@ -75,6 +78,7 @@ final class Addon extends Model
             features: $this->features,
             limitBonuses: $this->limit_bonuses,
             planLimits: $this->plan_limits,
+            eligiblePlans: $this->eligible_plans,
         );
     }
 }

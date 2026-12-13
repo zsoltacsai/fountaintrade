@@ -64,9 +64,13 @@ final readonly class EloquentPublicPriceCatalog implements PublicPriceCatalog
         );
     }
 
-    public function addons(string $currency): array
+    public function addons(string $currency, ?string $plan = null): array
     {
         $book = $this->prices->active();
+        $addons = array_values(array_filter(
+            $this->plans->allAddons(),
+            static fn (AddonData $addon): bool => $plan === null || $addon->isEligibleFor($plan),
+        ));
 
         return array_map(
             fn (AddonData $addon): CatalogAddon => new CatalogAddon(
@@ -79,8 +83,9 @@ final readonly class EloquentPublicPriceCatalog implements PublicPriceCatalog
                     ?? throw PriceNotAvailable::for(Price::TYPE_ADDON, $addon->slug, $currency, BillingCycle::Monthly),
                 $book->amount(Price::TYPE_ADDON, $addon->slug, $currency, BillingCycle::Yearly)
                     ?? throw PriceNotAvailable::for(Price::TYPE_ADDON, $addon->slug, $currency, BillingCycle::Yearly),
+                $addon->eligiblePlans,
             ),
-            $this->plans->allAddons(),
+            $addons,
         );
     }
 
@@ -102,10 +107,14 @@ final readonly class EloquentPublicPriceCatalog implements PublicPriceCatalog
             throw PriceNotAvailable::notSelectable($planSlug);
         }
 
-        $known = array_map(static fn (AddonData $addon): string => $addon->slug, $this->plans->allAddons());
+        $known = [];
+
+        foreach ($this->plans->allAddons() as $addon) {
+            $known[$addon->slug] = $addon;
+        }
 
         foreach ($addons as $slug) {
-            if (! in_array($slug, $known, true)) {
+            if (! isset($known[$slug]) || ! $known[$slug]->isEligibleFor($plan->slug)) {
                 throw PriceNotAvailable::for(Price::TYPE_ADDON, $slug, $currency, $cycle);
             }
         }

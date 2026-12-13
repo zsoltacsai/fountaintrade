@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Core\Tests\Entitlements;
 
+use FountainTrade\Core\Contracts\Entitlements\AddonNotEligible;
 use FountainTrade\Core\Contracts\Entitlements\AddonSlug;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
@@ -18,6 +19,7 @@ use FountainTrade\Core\Models\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 final class PlanAndAddonTest extends TestCase
@@ -47,7 +49,7 @@ final class PlanAndAddonTest extends TestCase
         $this->assertCount(3, $public);
         $this->assertSame(['starter', 'business', 'premium', 'enterprise', 'friend', 'start'], array_map(static fn ($plan): string => $plan->slug, $all));
         $this->assertSame(['starter', 'business', 'premium'], array_map(static fn ($plan): string => $plan->slug, $public));
-        $this->assertCount(3, $plans->allAddons());
+        $this->assertCount(7, $plans->allAddons());
 
         $start = $plans->get(PlanSlug::Start);
         $this->assertFalse($start->isPublic);
@@ -201,6 +203,95 @@ final class PlanAndAddonTest extends TestCase
         $this->assertArrayNotHasKey('webshop_channels', Plan::query()->where('slug', 'business')->firstOrFail()->default_limits);
         $this->assertSame(777, Plan::query()->where('slug', 'business')->firstOrFail()->default_limits['orders_per_month']);
         $this->assertSame(3, Plan::query()->where('slug', 'business')->firstOrFail()->default_limits['users']);
+    }
+
+    public function test_addon_eligibility_blocks_new_ineligible_addons_but_keeps_held_ones(): void
+    {
+        $this->app->make(PlanSeeder::class)->run();
+        $entitlements = $this->app->make(Entitlements::class);
+
+        foreach ([AddonSlug::Ai, AddonSlug::ExtraUser, AddonSlug::ExtraChannel, AddonSlug::AiPack, AddonSlug::Marketplace, AddonSlug::Manufacturing] as $addon) {
+            $starter = Tenant::create(['name' => 'Starter '.$addon->value]);
+
+            try {
+                $entitlements->assignPlanForTenant($starter->id, PlanSlug::Starter, [$addon]);
+                $this->fail($addon->value.' must not be addable to Starter.');
+            } catch (AddonNotEligible) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        $starter = Tenant::create(['name' => 'Starter Location']);
+        $entitlements->assignPlanForTenant($starter->id, PlanSlug::Starter, [AddonSlug::ExtraLocation]);
+        $this->app->make(ManagesTenantContext::class)->runAs($starter->id, function () use ($entitlements): void {
+            $this->assertSame(2, $entitlements->limit('locations'));
+        });
+
+        $business = Tenant::create(['name' => 'Business Extras']);
+        $entitlements->assignPlanForTenant($business->id, PlanSlug::Business, [AddonSlug::ExtraUser, AddonSlug::ExtraChannel, AddonSlug::AiPack, AddonSlug::Manufacturing]);
+        $this->app->make(ManagesTenantContext::class)->runAs($business->id, function () use ($entitlements): void {
+            $this->assertSame(4, $entitlements->limit('users'));
+            $this->assertSame(2, $entitlements->limit('webshop_channels'));
+            $this->assertSame(1100, $entitlements->limit('ai_requests_per_month'));
+            $this->assertTrue($entitlements->hasModule('manufacturing'));
+        });
+
+        $entitlements->assignPlanForTenant($business->id, PlanSlug::Premium, [AddonSlug::ExtraUser, AddonSlug::ExtraChannel, AddonSlug::AiPack, AddonSlug::Manufacturing]);
+        $entitlements->setAddonsForTenant($business->id, [AddonSlug::ExtraUser, AddonSlug::ExtraChannel, AddonSlug::AiPack, AddonSlug::Manufacturing]);
+
+        $this->assertTrue($this->app->make(PlanRepository::class)->getAddon(AddonSlug::ExtraUser)->priceFor('HUF')->equals(Money::ofMinor(2490, 'HUF')));
+        $this->assertTrue($this->app->make(PlanRepository::class)->getAddon(AddonSlug::AiPack)->priceFor('HUF')->equals(Money::ofMinor(4990, 'HUF')));
+        $this->assertTrue($this->app->make(PlanRepository::class)->getAddon(AddonSlug::ExtraLocation)->priceFor('HUF')->equals(Money::ofMinor(2990, 'HUF')));
+    }
+
+    public function test_a_held_addon_survives_a_plan_change_that_makes_it_ineligible_but_cannot_be_added_again(): void
+    {
+        $this->app->make(PlanSeeder::class)->run();
+        $entitlements = $this->app->make(Entitlements::class);
+        $context = $this->app->make(ManagesTenantContext::class);
+
+        $tenant = Tenant::create(['name' => 'Downgraded Shop']);
+        $entitlements->assignPlanForTenant($tenant->id, PlanSlug::Premium, [AddonSlug::ExtraUser, AddonSlug::AiPack]);
+
+        $entitlements->assignPlanForTenant($tenant->id, PlanSlug::Starter, [AddonSlug::ExtraUser, AddonSlug::AiPack]);
+
+        $context->runAs($tenant->id, function () use ($entitlements): void {
+            $this->assertSame(2, $entitlements->limit('users'));
+            $this->assertSame(1000, $entitlements->limit('ai_requests_per_month'));
+        });
+
+        $entitlements->setAddonsForTenant($tenant->id, [AddonSlug::ExtraUser]);
+
+        $context->runAs($tenant->id, function () use ($entitlements): void {
+            $this->assertSame(2, $entitlements->limit('users'));
+            $this->assertSame(0, $entitlements->limit('ai_requests_per_month'));
+        });
+
+        $entitlements->setAddonsForTenant($tenant->id, []);
+
+        try {
+            $entitlements->setAddonsForTenant($tenant->id, [AddonSlug::ExtraUser]);
+            $this->fail('A released ineligible add-on must not be added back.');
+        } catch (AddonNotEligible) {
+            $this->addToAssertionCount(1);
+        }
+
+        $context->runAs($tenant->id, function () use ($entitlements): void {
+            $this->assertSame(1, $entitlements->limit('users'));
+        });
+    }
+
+    public function test_the_eligibility_migration_is_re_runnable(): void
+    {
+        $migration = require database_path('../modules/Core/database/migrations/2026_12_25_100000_add_eligible_plans_to_core_addons.php');
+
+        $migration->down();
+        $migration->down();
+        $migration->up();
+        $migration->up();
+
+        $this->assertTrue(Schema::hasColumn('core_addons', 'eligible_plans'));
+        $this->assertSame(['business'], Addon::query()->where('slug', 'manufacturing')->first()?->eligible_plans);
     }
 
     public function test_the_d29_migration_down_restores_the_previous_plan_rows(): void
