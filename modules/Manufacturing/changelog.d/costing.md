@@ -1,0 +1,1 @@
+- Önköltség, 1. lépcső (M6, `manufacturing.costing` flag): költség-pillanatkép a készrejelentésen és a visszavonáson, bérlői óradíjak, BOM munka- és rezsimezők, tervezett költség, a `ComponentCostSource` felület.

@@ -14,12 +14,14 @@ final readonly class ManufacturingSettingsChanged
         public string $mode,
         public ?int $defaultLocationId,
         public int $overCompletionBasisPoints,
+        public int $laborRatePerHour,
+        public int $overheadRatePerHour,
         public ?int $actorId,
         public CarbonImmutable $occurredAt,
     ) {}
 
     /**
-     * @return array{tenant_id: int, settings_id: int, mode: string, default_location_id: int|null, over_completion_basis_points: int, actor_id: int|null, occurred_at: string}
+     * @return array{tenant_id: int, settings_id: int, mode: string, default_location_id: int|null, over_completion_basis_points: int, labor_rate_per_hour: int, overhead_rate_per_hour: int, actor_id: int|null, occurred_at: string}
      */
     public function toAuditContext(): array
     {
@@ -29,6 +31,8 @@ final readonly class ManufacturingSettingsChanged
             'mode' => $this->mode,
             'default_location_id' => $this->defaultLocationId,
             'over_completion_basis_points' => $this->overCompletionBasisPoints,
+            'labor_rate_per_hour' => $this->laborRatePerHour,
+            'overhead_rate_per_hour' => $this->overheadRatePerHour,
             'actor_id' => $this->actorId,
             'occurred_at' => $this->occurredAt->toIso8601String(),
         ];

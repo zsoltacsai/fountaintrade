@@ -10,6 +10,8 @@ use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use FountainTrade\Manufacturing\Contracts\BomDirectory;
 use FountainTrade\Manufacturing\Contracts\ProductionOrderDirectory;
+use FountainTrade\Manufacturing\Costing\CatalogComponentCostSource;
+use FountainTrade\Manufacturing\Costing\ComponentCostSource;
 use FountainTrade\Manufacturing\Events\BomChanged;
 use FountainTrade\Manufacturing\Events\ManufacturingSettingsChanged;
 use FountainTrade\Manufacturing\Events\ProductionCompleted;
@@ -30,6 +32,7 @@ final class ManufacturingServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(SettingsStore::class);
+        $this->app->bind(ComponentCostSource::class, CatalogComponentCostSource::class);
         $this->app->singleton(BomDirectory::class, EloquentBomDirectory::class);
         $this->app->singleton(ProductionOrderDirectory::class, EloquentProductionOrderDirectory::class);
         $this->app->tag([ManufacturingDataPurger::class], TenantDataPurger::TAG);

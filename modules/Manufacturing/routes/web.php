@@ -35,6 +35,10 @@ Route::middleware(['web', 'feature:manufacturing.boms', 'auth', 'verified', 'ten
         Route::put('boms/{bom}', [BomController::class, 'update'])
             ->whereNumber('bom')
             ->name('boms.update');
+        Route::get('boms/{bom}/cost', [BomController::class, 'cost'])
+            ->whereNumber('bom')
+            ->middleware('feature:manufacturing.costing')
+            ->name('boms.cost');
         Route::post('boms/{bom}/versions', [BomController::class, 'newVersion'])
             ->whereNumber('bom')
             ->name('boms.versions.store');

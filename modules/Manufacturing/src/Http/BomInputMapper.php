@@ -65,7 +65,16 @@ final readonly class BomInputMapper
             validTo: isset($data['valid_to']) ? (string) $data['valid_to'] : null,
             lines: $lines,
             outputs: $outputs,
+            laborMinutes: $this->optionalInt($data['labor_minutes'] ?? null),
+            laborCostFixed: $this->optionalInt($data['labor_cost_fixed'] ?? null),
+            overheadCostFixed: $this->optionalInt($data['overhead_cost_fixed'] ?? null),
+            costsProvided: array_key_exists('labor_minutes', $data) || array_key_exists('labor_cost_fixed', $data) || array_key_exists('overhead_cost_fixed', $data),
         );
+    }
+
+    private function optionalInt(mixed $value): ?int
+    {
+        return $value === null || $value === '' ? null : (int) $value;
     }
 
     private function productId(string $sku): int

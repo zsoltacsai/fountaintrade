@@ -16,9 +16,11 @@ use Illuminate\Database\Eloquent\Model;
  * @property ManufacturingMode $mode
  * @property int|null $default_location_id
  * @property int $over_completion_basis_points
+ * @property int $labor_rate_per_hour
+ * @property int $overhead_rate_per_hour
  * @property int|null $actor_id
  */
-#[Fillable(['mode', 'default_location_id', 'over_completion_basis_points', 'actor_id'])]
+#[Fillable(['mode', 'default_location_id', 'over_completion_basis_points', 'labor_rate_per_hour', 'overhead_rate_per_hour', 'actor_id'])]
 final class ManufacturingSetting extends Model
 {
     use BelongsToTenant;
@@ -34,11 +36,13 @@ final class ManufacturingSetting extends Model
             'mode' => ManufacturingMode::class,
             'default_location_id' => 'integer',
             'over_completion_basis_points' => 'integer',
+            'labor_rate_per_hour' => 'integer',
+            'overhead_rate_per_hour' => 'integer',
         ];
     }
 
     public function toData(): ManufacturingSettingsData
     {
-        return new ManufacturingSettingsData($this->mode, $this->default_location_id, $this->over_completion_basis_points);
+        return new ManufacturingSettingsData($this->mode, $this->default_location_id, $this->over_completion_basis_points, $this->labor_rate_per_hour, $this->overhead_rate_per_hour);
     }
 }

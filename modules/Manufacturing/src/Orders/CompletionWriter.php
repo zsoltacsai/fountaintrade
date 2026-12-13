@@ -18,6 +18,9 @@ use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
 use FountainTrade\Manufacturing\Contracts\InvalidProduction;
 use FountainTrade\Manufacturing\Contracts\ProductionOrderStatus;
+use FountainTrade\Manufacturing\Costing\BookedCosts;
+use FountainTrade\Manufacturing\Costing\CostCalculator;
+use FountainTrade\Manufacturing\Costing\OrderCostTotals;
 use FountainTrade\Manufacturing\Events\ProductionCompleted;
 use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Models\BomLineSubstitute;
@@ -28,6 +31,7 @@ use FountainTrade\Manufacturing\Models\CompletionLineLot;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Models\ProductionOrderComponent;
 use FountainTrade\Manufacturing\Settings\SettingsStore;
+use FountainTrade\Manufacturing\Support\ByProductQuantity;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
 use FountainTrade\Manufacturing\Support\Requirement;
@@ -38,11 +42,14 @@ final readonly class CompletionWriter
 {
     public const string SOURCE_TYPE = 'manufacturing.completion';
 
+    public const string COSTING_FLAG = 'manufacturing.costing';
+
     public function __construct(
         private StockLedger $ledger,
         private SettingsStore $settings,
         private OrderAnnouncer $announcer,
         private ModuleGate $gate,
+        private CostCalculator $costs,
     ) {}
 
     public function complete(ProductionOrder $order, CompletionInput $input, ?int $actorId): Completion
@@ -105,6 +112,21 @@ final readonly class CompletionWriter
             $plan = $this->plan(array_values($components->all()), $this->consumption(array_values($components->all()), $processed, $planned), $input->substitutions);
             $byProducts = $good > 0 ? $this->byProducts($locked, $good, $input->byProducts) : [];
             $this->assertAvailable($locked, $plan);
+            $costs = $this->gate->enabled(self::COSTING_FLAG) ? $this->costs->forCompletion(
+                $locked->bom_id === null ? null : Bom::query()->find($locked->bom_id),
+                array_map(static fn (array $item): array => ['product_id' => $item['product_id'], 'quantity' => $item['quantity']], $plan),
+                $byProducts,
+                $good,
+                $scrap,
+                new BookedCosts(
+                    Quantity::toMillis($locked->completed_quantity) + Quantity::toMillis($locked->scrapped_quantity),
+                    $locked->material_cost,
+                    $locked->labor_cost,
+                    $locked->overhead_cost,
+                    $locked->by_product_credit,
+                    $this->receivedByProducts($locked),
+                ),
+            ) : null;
 
             $completion = new Completion;
             $completion->fill([
@@ -118,7 +140,17 @@ final readonly class CompletionWriter
                 'operation_key' => $key,
                 'actor_id' => $actorId,
                 'occurred_at' => now(),
-            ]);
+            ] + ($costs === null ? [] : [
+                'currency_code' => $costs->currencyCode,
+                'material_cost' => $costs->material,
+                'labor_cost' => $costs->labor,
+                'overhead_cost' => $costs->overhead,
+                'by_product_credit' => $costs->byProductCredit,
+                'unit_cost' => $costs->unitCost,
+                'cost_source' => $costs->source,
+                'cost_rule_version' => $costs->ruleVersion,
+                'cost_incomplete' => $costs->incomplete,
+            ]));
             $completion->save();
 
             $movementIds = [];
@@ -149,6 +181,7 @@ final readonly class CompletionWriter
             $locked->completed_quantity = Quantity::fromMillis($completed);
             $locked->scrapped_quantity = Quantity::fromMillis(Quantity::toMillis($locked->scrapped_quantity) + $scrap);
             $locked->actor_id = $actorId;
+            OrderCostTotals::apply($locked, $completion);
 
             if ($locked->started_at === null) {
                 $locked->setAttribute('started_at', now());
@@ -281,7 +314,7 @@ final readonly class CompletionWriter
         foreach ($allowed as $productId => $output) {
             $quantity = isset($overrides[$productId])
                 ? Quantity::toMillis($overrides[$productId])
-                : ($bom === null ? 0 : max(0, (int) bcdiv(bcmul((string) Quantity::toMillis($output->quantity), (string) $cumulativeGood), (string) Quantity::toMillis($bom->output_quantity), 0) - ($received[$productId] ?? 0)));
+                : ($bom === null ? 0 : max(0, ByProductQuantity::cumulativeMillis($output, $bom, $cumulativeGood) - ($received[$productId] ?? 0)));
 
             if ($quantity > 0) {
                 $result[$productId] = $quantity;

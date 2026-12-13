@@ -9,15 +9,19 @@ use FountainTrade\Manufacturing\Contracts\BomDirectory;
 use FountainTrade\Manufacturing\Contracts\BomFulfilment;
 use FountainTrade\Manufacturing\Contracts\BomStatus;
 use FountainTrade\Manufacturing\Contracts\InvalidProduction;
+use FountainTrade\Manufacturing\Costing\CostEstimator;
 use FountainTrade\Manufacturing\Http\BomInputMapper;
 use FountainTrade\Manufacturing\Http\BomPresenter;
 use FountainTrade\Manufacturing\Http\ProductionErrors;
 use FountainTrade\Manufacturing\Http\Requests\SaveBomRequest;
 use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Services\BomWriter;
+use FountainTrade\Manufacturing\Support\ModuleGate;
+use FountainTrade\Manufacturing\Support\Quantity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -32,6 +36,8 @@ final readonly class BomController
         private BomPresenter $presenter,
         private BomDirectory $directory,
         private ProductCatalog $products,
+        private ModuleGate $gate,
+        private CostEstimator $calculator,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -75,6 +81,34 @@ final readonly class BomController
         ]);
     }
 
+    public function cost(Request $request, Bom $bom): JsonResponse
+    {
+        Gate::authorize('manufacturing.costs.view');
+
+        $quantity = trim((string) $request->query('quantity', ''));
+        try {
+            $millis = Quantity::toMillis($quantity === '' ? $bom->output_quantity : $quantity);
+        } catch (InvalidProduction $exception) {
+            throw ProductionErrors::toValidation($exception);
+        }
+
+        $estimate = $this->calculator->estimate($bom, $millis);
+        $total = $estimate->total() - $estimate->byProductCredit;
+
+        return response()->json(['cost' => [
+            'currency' => $estimate->currencyCode,
+            'quantity' => Quantity::fromMillis($millis),
+            'material' => $estimate->material,
+            'labor' => $estimate->labor,
+            'overhead' => $estimate->overhead,
+            'by_product_credit' => $estimate->byProductCredit,
+            'total' => $total,
+            'unit_cost' => $estimate->unitCost,
+            'incomplete' => $estimate->incomplete,
+            'estimate' => true,
+        ]]);
+    }
+
     public function show(Request $request, Bom $bom): InertiaResponse|JsonResponse
     {
         Gate::authorize('manufacturing.boms.view');
@@ -83,7 +117,8 @@ final readonly class BomController
         $products = $this->presenter->productsFor([$data]);
 
         return $this->respond($request, 'manufacturing/BomEdit', [
-            'bom' => $this->presenter->present($data, $products),
+            'bom' => $this->presenter->present($data, $products, $this->costsAllowed($request)),
+            'can_view_costs' => $this->costsAllowed($request),
             'fulfilments' => $this->fulfilments(),
             'editable' => $bom->status === BomStatus::Draft && ($request->user()?->can('manufacturing.boms.manage') ?? false),
             'can_manage' => $request->user()?->can('manufacturing.boms.manage') ?? false,
@@ -94,7 +129,7 @@ final readonly class BomController
     {
         Gate::authorize('manufacturing.boms.manage');
 
-        $bom = $this->run(fn (): Bom => $this->writer->create($this->mapper->map($request->validated()), $request->user()?->id));
+        $bom = $this->run(fn (): Bom => $this->writer->create($this->mapper->map($this->payload($request)), $request->user()?->id));
 
         return $this->saved($request, $bom, 201);
     }
@@ -103,7 +138,7 @@ final readonly class BomController
     {
         Gate::authorize('manufacturing.boms.manage');
 
-        $saved = $this->run(fn (): Bom => $this->writer->update($bom, $this->mapper->map($request->validated(), $bom->product_id), $request->user()?->id));
+        $saved = $this->run(fn (): Bom => $this->writer->update($bom, $this->mapper->map($this->payload($request), $bom->product_id), $request->user()?->id));
 
         return $this->saved($request, $saved, 200);
     }
@@ -174,12 +209,27 @@ final readonly class BomController
         }
     }
 
+    private function costsAllowed(Request $request): bool
+    {
+        return $this->gate->enabled('manufacturing.costing') && ($request->user()?->can('manufacturing.costs.view') ?? false);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function payload(SaveBomRequest $request): array
+    {
+        $data = $request->validated();
+
+        return $this->costsAllowed($request) ? $data : Arr::except($data, ['labor_minutes', 'labor_cost_fixed', 'overhead_cost_fixed']);
+    }
+
     private function saved(Request $request, Bom $bom, int $status): RedirectResponse|JsonResponse
     {
         if ($request->wantsJson() && ! $request->inertia()) {
             $data = $bom->toData();
 
-            return response()->json(['bom' => $this->presenter->present($data, $this->presenter->productsFor([$data]))], $status);
+            return response()->json(['bom' => $this->presenter->present($data, $this->presenter->productsFor([$data]), $this->costsAllowed($request))], $status);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('manufacturing::boms.saved')]);

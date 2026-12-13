@@ -24,6 +24,9 @@ return [
         'default_location' => 'Default location',
         'no_location' => 'No default location',
         'over_completion' => 'Over-completion tolerance (basis points)',
+        'labor_rate' => 'Labor rate per hour (minor currency units)',
+        'overhead_rate' => 'Overhead rate per hour (minor currency units)',
+        'rate_hint' => 'Whole minor currency units, for example forints. Used for the estimated cost on completions.',
         'over_completion_hint' => 'How far above the planned quantity a completion may go. 100 basis points are 1%. The default 0 allows no over-completion.',
         'save' => 'Save settings',
         'errors' => [

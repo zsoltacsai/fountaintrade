@@ -24,5 +24,8 @@ final readonly class BomData
         public ?string $note,
         public array $lines = [],
         public array $outputs = [],
+        public ?int $laborMinutes = null,
+        public ?int $laborCostFixed = null,
+        public ?int $overheadCostFixed = null,
     ) {}
 }

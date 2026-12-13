@@ -8,6 +8,7 @@ use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Manufacturing\Contracts\InvalidProduction;
 use FountainTrade\Manufacturing\Contracts\ProductionOrderStatus;
+use FountainTrade\Manufacturing\Costing\CostEstimator;
 use FountainTrade\Manufacturing\Http\OrderPresenter;
 use FountainTrade\Manufacturing\Http\ProductionErrors;
 use FountainTrade\Manufacturing\Http\Requests\AssembleRequest;
@@ -15,6 +16,7 @@ use FountainTrade\Manufacturing\Http\Requests\CancelOrderRequest;
 use FountainTrade\Manufacturing\Http\Requests\CompleteOrderRequest;
 use FountainTrade\Manufacturing\Http\Requests\ReverseCompletionRequest;
 use FountainTrade\Manufacturing\Http\Requests\SaveOrderRequest;
+use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Models\Completion;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Orders\AssemblyService;
@@ -25,6 +27,8 @@ use FountainTrade\Manufacturing\Orders\OrderInput;
 use FountainTrade\Manufacturing\Orders\ProductionOrderWriter;
 use FountainTrade\Manufacturing\Orders\ReversalWriter;
 use FountainTrade\Manufacturing\Settings\SettingsStore;
+use FountainTrade\Manufacturing\Support\ModuleGate;
+use FountainTrade\Manufacturing\Support\Quantity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,6 +47,8 @@ final readonly class OrderController
         private ProductCatalog $products,
         private LocationDirectory $locations,
         private CompletionWriter $completions,
+        private ModuleGate $gate,
+        private CostEstimator $calculator,
         private ReversalWriter $reversals,
         private AssemblyService $assembly,
         private SettingsStore $settings,
@@ -103,6 +109,7 @@ final readonly class OrderController
         $products = $this->presenter->productsFor([$order]);
         $availability = $order->status->isOpen() ? $this->availability->for($order) : null;
         $canManage = $request->user()?->can('manufacturing.orders.manage') ?? false;
+        $withCosts = $this->costsVisible($request);
 
         return $this->respond($request, 'manufacturing/OrderEdit', [
             'order' => $this->presenter->present($order, $products, $this->presenter->locationNames(), $availability ?? $this->plainComponents($order)),
@@ -110,7 +117,9 @@ final readonly class OrderController
             'editable' => $order->status === ProductionOrderStatus::Planned && $canManage,
             'can_manage' => $canManage,
             'can_complete' => $request->user()?->can('manufacturing.orders.complete') ?? false,
-            'completions' => array_values(Completion::query()->where('order_id', $order->id)->with('lines.lots')->orderBy('sequence')->get()->map(fn (Completion $completion): array => $this->presenter->presentCompletion($completion))->all()),
+            'completions' => array_values(Completion::query()->where('order_id', $order->id)->with('lines.lots')->orderBy('sequence')->get()->map(fn (Completion $completion): array => $this->presenter->presentCompletion($completion, $withCosts))->all()),
+            'costs' => $withCosts ? $this->presenter->presentCosts($order) : null,
+            'planned_costs' => $withCosts ? $this->plannedCosts($order) : null,
         ]);
     }
 
@@ -167,7 +176,7 @@ final readonly class OrderController
 
             return response()->json([
                 'order' => $this->presenter->present($fresh, $this->presenter->productsFor([$fresh]), $this->presenter->locationNames(), $this->plainComponents($fresh)),
-                'completion' => $this->presenter->presentCompletion($completion),
+                'completion' => $this->presenter->presentCompletion($completion, $this->costsVisible($request)),
             ], $completion->wasRecentlyCreated ? 201 : 200);
         }
 
@@ -188,7 +197,7 @@ final readonly class OrderController
 
             return response()->json([
                 'order' => $this->presenter->present($fresh, $this->presenter->productsFor([$fresh]), $this->presenter->locationNames(), $this->plainComponents($fresh)),
-                'completion' => $this->presenter->presentCompletion($reversal),
+                'completion' => $this->presenter->presentCompletion($reversal, $this->costsVisible($request)),
             ], $reversal->wasRecentlyCreated ? 201 : 200);
         }
 
@@ -312,6 +321,38 @@ final readonly class OrderController
             dueOn: $due === null ? null : (string) $due,
             note: $note === null ? null : (string) $note,
         );
+    }
+
+    private function costsVisible(Request $request): bool
+    {
+        return $this->gate->enabled(CompletionWriter::COSTING_FLAG) && ($request->user()?->can('manufacturing.costs.view') ?? false);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function plannedCosts(ProductionOrder $order): ?array
+    {
+        $bom = $order->bom_id === null ? null : Bom::query()->find($order->bom_id);
+
+        if ($bom === null) {
+            return null;
+        }
+
+        $planned = $this->calculator->estimate($bom, Quantity::toMillis($order->planned_quantity));
+        $total = $planned->total() - $planned->byProductCredit;
+
+        return [
+            'currency' => $planned->currencyCode,
+            'material' => $planned->material,
+            'labor' => $planned->labor,
+            'overhead' => $planned->overhead,
+            'by_product_credit' => $planned->byProductCredit,
+            'total' => $total,
+            'unit_cost' => $planned->unitCost,
+            'incomplete' => $planned->incomplete,
+            'estimate' => true,
+        ];
     }
 
     private function saved(Request $request, ProductionOrder $order, int $status): RedirectResponse|JsonResponse

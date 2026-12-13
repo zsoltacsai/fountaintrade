@@ -24,6 +24,9 @@ return [
         'default_location' => 'Alapértelmezett telephely',
         'no_location' => 'Nincs alapértelmezett telephely',
         'over_completion' => 'Túlgyártási tűrés (bázispont)',
+        'labor_rate' => 'Munkadíj óránként (a pénznem legkisebb egysége)',
+        'overhead_rate' => 'Rezsidíj óránként (a pénznem legkisebb egysége)',
+        'rate_hint' => 'Egész szám a pénznem legkisebb egységében, például forintban. A készrejelentés becsült költségéhez kell.',
         'over_completion_hint' => 'Mennyivel haladhatja meg a készrejelentés a tervezett mennyiséget. 100 bázispont 1%. Az alapérték, a 0, nem enged túlgyártást.',
         'save' => 'Beállítások mentése',
         'errors' => [

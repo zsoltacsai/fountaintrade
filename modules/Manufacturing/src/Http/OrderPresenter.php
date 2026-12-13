@@ -9,6 +9,7 @@ use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Manufacturing\Models\Completion;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Models\ProductionOrderComponent;
+use FountainTrade\Manufacturing\Support\Quantity;
 
 final readonly class OrderPresenter
 {
@@ -56,9 +57,19 @@ final readonly class OrderPresenter
     /**
      * @return array<string, mixed>
      */
-    public function presentCompletion(Completion $completion): array
+    public function presentCompletion(Completion $completion, bool $withCosts = false): array
     {
-        return [
+        return ($withCosts ? ['costs' => [
+            'currency' => $completion->currency_code,
+            'material' => $completion->material_cost,
+            'labor' => $completion->labor_cost,
+            'overhead' => $completion->overhead_cost,
+            'by_product_credit' => $completion->by_product_credit,
+            'unit_cost' => $completion->unit_cost,
+            'source' => $completion->cost_source,
+            'rule_version' => $completion->cost_rule_version,
+            'incomplete' => $completion->cost_incomplete,
+        ]] : []) + [
             'id' => $completion->id,
             'sequence' => $completion->sequence,
             'type' => $completion->type,
@@ -79,6 +90,27 @@ final readonly class OrderPresenter
                 'stock_movement_id' => $line->stock_movement_id,
                 'lots' => array_map(static fn ($lot): array => ['lot_number' => $lot->lot_number, 'expires_on' => $lot->expires_on?->toDateString(), 'quantity' => $lot->quantity], array_values($line->lots->all())),
             ], array_values($completion->lines->all())),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function presentCosts(ProductionOrder $order): array
+    {
+        $completed = Quantity::toMillis($order->completed_quantity);
+        $total = $order->material_cost + $order->labor_cost + $order->overhead_cost - $order->by_product_credit;
+
+        return [
+            'currency' => $order->currency_code,
+            'material' => $order->material_cost,
+            'labor' => $order->labor_cost,
+            'overhead' => $order->overhead_cost,
+            'by_product_credit' => $order->by_product_credit,
+            'total' => $total,
+            'unit_cost' => $completed > 0 ? bcdiv(bcmul((string) $total, '1000'), (string) $completed, 4) : null,
+            'incomplete' => $order->cost_incomplete,
+            'estimate' => true,
         ];
     }
 
