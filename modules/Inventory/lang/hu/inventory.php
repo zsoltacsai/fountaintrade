@@ -15,6 +15,7 @@ return [
         'delete_confirm' => 'Biztosan törlöd: :name?',
         'errors' => [
             'has_stock_data' => 'Készletadatot tartalmazó telephely nem törölhető. Kapcsold ki helyette.',
+            'limit_exceeded' => 'A jelenlegi csomag telephely-korlátját elérted. Válts csomagot, vagy archiválj egy telephelyet.',
             'code_taken' => 'Ez a telephelykód már használatban van ebben a munkaterületen.',
         ],
         'form' => [

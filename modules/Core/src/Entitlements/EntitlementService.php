@@ -74,6 +74,11 @@ final class EntitlementService implements Entitlements
         return $this->resolveCurrent()['features'][$normalized] ?? false;
     }
 
+    public function hasPlan(): bool
+    {
+        return $this->resolveCurrent()['plan'] instanceof PlanData;
+    }
+
     public function limit(string $key): ?int
     {
         $normalized = trim($key);
