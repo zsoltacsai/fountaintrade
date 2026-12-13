@@ -50,7 +50,7 @@ final class NavTechnicalUserEnvironmentTest extends TestCase
 
         $directory->save(self::PRODUCTION_SET, NavEnvironment::Production);
 
-        $this->assertSame('test-login', $this->secret(NavEnvironment::Test, 'login'));
+        $this->assertSame('test-password-1', $this->secret(NavEnvironment::Test, 'password'));
         $this->assertSame('prod-login', $this->secret(NavEnvironment::Production, 'login'));
         $this->assertSame('prod-signing-key', $this->secret(NavEnvironment::Production, 'signing_key'));
         $this->assertSame(1, DB::table('invoicing_nav_technical_user_settings')->count());
