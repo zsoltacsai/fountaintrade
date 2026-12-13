@@ -50,10 +50,13 @@ final readonly class LocationController
     public function store(StoreLocationRequest $request, LocationQuota $quota): RedirectResponse|JsonResponse
     {
         Gate::authorize('inventory.locations.manage');
-        $quota->assertRoomForOne();
 
         /** @var array{code: string, name: string, address_line1?: string|null, address_line2?: string|null, city?: string|null, postal_code?: string|null, active?: bool} $validated */
         $validated = $request->validated();
+
+        if ($validated['active'] ?? true) {
+            $quota->assertRoomForOne();
+        }
 
         try {
             $location = Location::query()->create([
@@ -88,7 +91,7 @@ final readonly class LocationController
         return redirect()->route('inventory.locations.index');
     }
 
-    public function update(UpdateLocationRequest $request, Location $location): RedirectResponse|JsonResponse
+    public function update(UpdateLocationRequest $request, Location $location, LocationQuota $quota): RedirectResponse|JsonResponse
     {
         Gate::authorize('inventory.locations.manage');
 
@@ -105,6 +108,10 @@ final readonly class LocationController
         ]);
 
         if (array_key_exists('active', $validated)) {
+            if ($validated['active']) {
+                $quota->assertRoomToActivate($location);
+            }
+
             $location->active = $validated['active'];
         }
 

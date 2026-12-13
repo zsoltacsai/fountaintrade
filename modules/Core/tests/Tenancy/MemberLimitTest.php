@@ -15,7 +15,9 @@ use FountainTrade\Core\Models\TenantInvitation;
 use FountainTrade\Core\Tenancy\InvitationException;
 use FountainTrade\Core\Tenancy\TenantInvitationService;
 use FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -106,5 +108,63 @@ final class MemberLimitTest extends TestCase
         }
 
         $this->assertNull(TenantInvitation::withoutTenantScope()->where('email', 'late@example.test')->value('accepted_at'));
+    }
+
+    public function test_invitation_creation_and_acceptance_check_the_limit_under_a_tenant_row_lock(): void
+    {
+        Mail::fake();
+        $tenant = Tenant::create(['name' => 'Locked Shop']);
+        $owner = $this->memberWithRole($tenant, SystemRole::Owner);
+        $entitlements = $this->app->make(Entitlements::class);
+        $entitlements->assignPlanForTenant($tenant->id, PlanSlug::Business);
+        $context = $this->app->make(ManagesTenantContext::class);
+        $context->set($tenant->id);
+
+        $statements = [];
+        DB::listen(static function (QueryExecuted $query) use (&$statements): void {
+            $statements[] = strtolower($query->sql);
+        });
+
+        $this->actingAs($owner)->postJson(route('core.invitations.store'), ['email' => 'lock@example.test', 'role' => 'cashier'])->assertCreated();
+
+        $lock = $this->firstIndex($statements, static fn (string $sql): bool => str_contains($sql, 'from `tenants`') && str_contains($sql, 'for update'));
+        $insert = $this->firstIndex($statements, static fn (string $sql): bool => str_contains($sql, 'insert into `core_tenant_invitations`'));
+        $this->assertNotNull($lock);
+        $this->assertNotNull($insert);
+        $this->assertLessThan($insert, $lock);
+
+        $context->runAs($tenant->id, static fn () => TenantInvitation::create([
+            'email' => 'accept@example.test',
+            'role' => 'cashier',
+            'token_hash' => TenantInvitation::hashToken('accept-token'),
+            'invited_by' => $owner->id,
+            'expires_at' => now()->addDay(),
+        ]));
+        $statements = [];
+
+        $this->app->make(TenantInvitationService::class)->accept('accept-token', null, 'Accepted User', 'a-long-password-123');
+
+        $lock = $this->firstIndex($statements, static fn (string $sql): bool => str_contains($sql, 'from `tenants`') && str_contains($sql, 'for update'));
+        $invitationLock = $this->firstIndex($statements, static fn (string $sql): bool => str_contains($sql, 'from `core_tenant_invitations`') && str_contains($sql, 'for update'));
+        $attach = $this->firstIndex($statements, static fn (string $sql): bool => str_contains($sql, 'insert into `core_tenant_user`'));
+        $this->assertNotNull($lock);
+        $this->assertNotNull($invitationLock);
+        $this->assertNotNull($attach);
+        $this->assertLessThan($invitationLock, $lock);
+        $this->assertLessThan($attach, $lock);
+    }
+
+    /**
+     * @param  list<string>  $statements
+     */
+    private function firstIndex(array $statements, callable $matches): ?int
+    {
+        foreach ($statements as $index => $sql) {
+            if ($matches($sql)) {
+                return $index;
+            }
+        }
+
+        return null;
     }
 }

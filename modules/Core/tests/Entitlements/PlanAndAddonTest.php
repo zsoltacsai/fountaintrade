@@ -199,6 +199,7 @@ final class PlanAndAddonTest extends TestCase
         $migration->down();
 
         $this->assertArrayNotHasKey('webshop_channels', Plan::query()->where('slug', 'business')->firstOrFail()->default_limits);
+        $this->assertSame(777, Plan::query()->where('slug', 'business')->firstOrFail()->default_limits['orders_per_month']);
         $this->assertSame(3, Plan::query()->where('slug', 'business')->firstOrFail()->default_limits['users']);
     }
 

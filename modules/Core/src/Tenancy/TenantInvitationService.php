@@ -76,18 +76,20 @@ final readonly class TenantInvitationService
             ]);
         }
 
-        if ($this->memberLimitReached($tenant, $normalizedEmail)) {
-            throw ValidationException::withMessages([
-                'email' => [__('core::invitations.errors.user_limit_reached')],
-            ]);
-        }
-
         $rawToken = bin2hex(random_bytes(32));
         $ttlDaysConfig = config('core_tenancy.invitations.ttl_days', 7);
         $ttlDays = max(1, is_numeric($ttlDaysConfig) ? (int) $ttlDaysConfig : 7);
 
         /** @var array{invitation: TenantInvitation, replaced: list<int>} $created */
-        $created = DB::transaction(static function () use ($normalizedEmail, $role, $rawToken, $inviter, $ttlDays): array {
+        $created = DB::transaction(function () use ($tenant, $normalizedEmail, $role, $rawToken, $inviter, $ttlDays): array {
+            Tenant::query()->whereKey($tenant->id)->lockForUpdate()->first();
+
+            if ($this->memberLimitReached($tenant, $normalizedEmail)) {
+                throw ValidationException::withMessages([
+                    'email' => [__('core::invitations.errors.user_limit_reached')],
+                ]);
+            }
+
             $pending = TenantInvitation::query()
                 ->where('email', $normalizedEmail)
                 ->whereNull('accepted_at');
@@ -179,6 +181,8 @@ final readonly class TenantInvitationService
 
         /** @var array{user: User, invitation: TenantInvitation} $outcome */
         $outcome = DB::transaction(function () use ($resolved, $authenticatedUser, $name, $password): array {
+            Tenant::query()->whereKey($resolved->tenant_id)->lockForUpdate()->first();
+
             $invitation = TenantInvitation::withoutTenantScope()
                 ->lockForUpdate()
                 ->find($resolved->id);

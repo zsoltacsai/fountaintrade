@@ -12,6 +12,15 @@ final readonly class LocationQuota
 {
     public function __construct(private Entitlements $entitlements) {}
 
+    public function assertRoomToActivate(Location $location, string $field = 'active'): void
+    {
+        if ($location->active) {
+            return;
+        }
+
+        $this->assertRoomForOne($field);
+    }
+
     public function assertRoomForOne(string $field = 'code'): void
     {
         if (! $this->entitlements->hasPlan()) {

@@ -254,4 +254,27 @@ final class LocationManagementTest extends TestCase
         $this->actingAs($planlessManager)->post(route('inventory.locations.store'), ['code' => 'A', 'name' => 'A', 'active' => true])->assertSessionHasNoErrors();
         $this->actingAs($planlessManager)->post(route('inventory.locations.store'), ['code' => 'B', 'name' => 'B', 'active' => true])->assertSessionHasNoErrors();
     }
+
+    public function test_reactivating_an_inactive_location_respects_the_location_limit(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, 'business');
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)->post(route('inventory.locations.store'), ['code' => 'ONE', 'name' => 'One', 'active' => true])->assertSessionHasNoErrors();
+        $this->actingAs($manager)->post(route('inventory.locations.store'), ['code' => 'OLD', 'name' => 'Old', 'active' => false])->assertSessionHasNoErrors();
+
+        $inactive = Location::query()->where('code', 'OLD')->firstOrFail();
+
+        $this->actingAs($manager)
+            ->putJson(route('inventory.locations.update', ['location' => $inactive->id]), ['code' => 'OLD', 'name' => 'Old', 'active' => true])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('active');
+
+        $this->assertFalse($inactive->refresh()->active);
+
+        $this->actingAs($manager)
+            ->putJson(route('inventory.locations.update', ['location' => $inactive->id]), ['code' => 'OLD', 'name' => 'Renamed', 'active' => false])
+            ->assertOk();
+    }
 }

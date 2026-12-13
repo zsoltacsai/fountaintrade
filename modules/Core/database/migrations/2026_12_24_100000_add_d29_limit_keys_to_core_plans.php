@@ -18,7 +18,7 @@ return new class extends Migration
 
     /**
      * Adds the limit keys that are missing from existing plan rows; values already set are kept.
-     * down() removes exactly the keys added here.
+     * down() removes only keys that still hold the value this migration would have written, so values an admin set are kept.
      */
     public function up(): void
     {
@@ -44,8 +44,16 @@ return new class extends Migration
                 continue;
             }
 
+            $current = self::decode($plan->default_limits);
+
+            foreach ($keys as $key => $value) {
+                if (array_key_exists($key, $current) && $current[$key] === $value) {
+                    unset($current[$key]);
+                }
+            }
+
             DB::table('core_plans')->where('id', $plan->id)->update([
-                'default_limits' => json_encode(array_diff_key(self::decode($plan->default_limits), $keys), JSON_THROW_ON_ERROR),
+                'default_limits' => json_encode($current, JSON_THROW_ON_ERROR),
             ]);
         }
     }
