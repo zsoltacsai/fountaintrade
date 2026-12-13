@@ -6,6 +6,8 @@ namespace FountainTrade\Manufacturing\Tests\Orders;
 
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Entitlements\PlanSlug;
 use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Contracts\StockLotQuantity;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
@@ -104,6 +106,20 @@ final class SaleConsumptionTest extends TestCase
         $this->assertSame('36.363', $assemblable->for($this->productId('BREAD'), $this->locationId));
 
         $this->assertSame('0.000', $assemblable->for($this->productId('BREAD'), $this->createLocation($this->tenantId)));
+    }
+
+    public function test_both_services_refuse_a_workspace_without_the_manufacturing_entitlement(): void
+    {
+        [$startId] = $this->tenantWithMember(SystemRole::Owner, PlanSlug::Start);
+        $this->actAsTenant($startId);
+        $locationId = $this->createLocation($startId);
+        $this->createProduct($startId, 'SET', 'finished_good');
+        $this->createProduct($startId, 'PART', 'raw_material');
+        $productId = (int) DB::table('catalog_products')->where('tenant_id', $startId)->where('sku', 'SET')->value('id');
+        DB::table('manufacturing_boms')->insert(['tenant_id' => $startId, 'product_id' => $productId, 'version' => 1, 'status' => 'active', 'output_quantity' => '1.000', 'valid_from' => '2026-01-01', 'fulfilment' => 'assemble_on_sale', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->assertNull($this->app->make(SaleComponentResolver::class)->resolve($productId, '1'));
+        $this->assertNull($this->app->make(AssemblableQuantity::class)->for($productId, $locationId));
     }
 
     public function test_another_tenant_sees_nothing_of_the_bill_of_materials(): void
