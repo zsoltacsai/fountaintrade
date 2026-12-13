@@ -75,6 +75,9 @@ Ellenőrzés: `gh api repos/zsoltacsai/fountaintrade/actions/runners --jq '.runn
 - Leállítás: `docker compose stop` (a futó jobot a runner megszakítja; a regisztráció megmarad).
 - Indítás: `docker compose up -d`. A `restart: unless-stopped` miatt a Docker Desktop indulásakor magától elindul, ha nem volt kézzel leállítva.
 - Naplók: `docker compose logs -f runner`, `docker compose logs -f docker`.
+- A konténerek fix neve `ft-gha-runner` és `ft-gha-dind` (a Compose-projekt neve `fountaintrade-ci-runner`, a kötetek `fountaintrade-ci-runner_*` maradnak). A név szándékosan nem tartalmaz `ci` részt: a `docker ps --filter name=...` részsztringre illeszt, és a `ci-run` szűrő a korábbi `fountaintrade-ci-runner-*` nevekre is illeszkedett.
+- A runnert mindig ugyanabból a könyvtárból indítsd (a Compose a könyvtárat a konténer címkéibe írja): `C:\work\ft-ci-runner\ops\ci-runner`, egy leválasztott worktree az `origin/main`-ről (`git worktree add --detach C:/work/ft-ci-runner origin/main`, frissítés: `git -C C:/work/ft-ci-runner checkout --detach origin/main`). Ügynök-worktree-ből ne indítsd, mert a worktree törlésekor a runner címkéi árvák lesznek.
+- Újraindítás vagy átnevezés csak üresjáratban: előbb `gh api repos/zsoltacsai/fountaintrade/actions/runners --jq '.runners[] | [.name,.status,.busy]'` (mindkét runnerre `busy=false`), majd `docker compose up -d --no-build`.
 
 ### Frissítés
 
@@ -141,6 +144,11 @@ Indítás és leállítás ugyanott: `sudo -u ftci docker compose -f compose.yam
 - Egy runner van, ezért a jobok egymás után futnak. A dind build cache-e a jobok között megmarad, így csak az első job építi fel az image-et teljesen.
 - Minden job saját Compose projektnevet (`ft-ci-<run_id>-<attempt>-<job>`) és image-taget (`fountaintrade-app:ci-...`) kap; a jobok utolsó lépése `if: always()` mellett `docker compose --profile ci down --volumes --remove-orphans`, majd törli a job image-tagjét.
 - A `concurrency` beállítás PR-enként leállítja a régebbi futást, ha új commit érkezik; a `main` futásait nem szakítja meg.
+
+### Takarítás a gazdagépen
+
+- Tilos névrészlet szerinti törlés: `docker rm -f $(docker ps -aq --filter name=ci-run)`, `--filter name=ci` és hasonlók. A szűrő részsztringre illeszt, ezért kilőheti a runnert, a dind-et és más szálak futó `docker compose run --rm ci` konténereit is (2026-12-13: a runner kétszer eltűnt emiatt, a futó CI-jobok elbuktak).
+- Takarítás csak a saját Compose-projekt szerint: `docker compose -p <saját ft-* projekt> down --remove-orphans`, vagy `docker ps -aq --filter label=com.docker.compose.project=<saját ft-* projekt>`. A `fountaintrade-ci-runner` projekthez és az `ft-gha-*` konténerekhez nem nyúlunk.
 
 ## Titkok
 

@@ -13,6 +13,7 @@ x-docker-client: &docker-client
 
 services:
     runner:
+        container_name: ft-gha-runner
         build:
             context: .
         image: fountaintrade-ci-runner:2.338.2
@@ -37,6 +38,7 @@ services:
         logging: *logging
 
     docker:
+        container_name: ft-gha-dind
         image: docker:29.9.3-dind
         privileged: true
         restart: unless-stopped
