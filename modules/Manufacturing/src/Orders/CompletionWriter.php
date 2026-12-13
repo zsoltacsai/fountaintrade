@@ -31,6 +31,7 @@ use FountainTrade\Manufacturing\Models\CompletionLineLot;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Models\ProductionOrderComponent;
 use FountainTrade\Manufacturing\Settings\SettingsStore;
+use FountainTrade\Manufacturing\Support\ByProductQuantity;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
 use FountainTrade\Manufacturing\Support\Requirement;
@@ -147,6 +148,7 @@ final readonly class CompletionWriter
                 'by_product_credit' => $costs->byProductCredit,
                 'unit_cost' => $costs->unitCost,
                 'cost_source' => $costs->source,
+                'cost_rule_version' => $costs->ruleVersion,
                 'cost_incomplete' => $costs->incomplete,
             ]));
             $completion->save();
@@ -312,7 +314,7 @@ final readonly class CompletionWriter
         foreach ($allowed as $productId => $output) {
             $quantity = isset($overrides[$productId])
                 ? Quantity::toMillis($overrides[$productId])
-                : ($bom === null ? 0 : max(0, (int) bcdiv(bcmul((string) Quantity::toMillis($output->quantity), (string) $cumulativeGood), (string) Quantity::toMillis($bom->output_quantity), 0) - ($received[$productId] ?? 0)));
+                : ($bom === null ? 0 : max(0, ByProductQuantity::cumulativeMillis($output, $bom, $cumulativeGood) - ($received[$productId] ?? 0)));
 
             if ($quantity > 0) {
                 $result[$productId] = $quantity;

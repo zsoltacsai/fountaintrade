@@ -29,6 +29,7 @@ return new class extends Migration
             $table->bigInteger('by_product_credit')->default(0);
             $table->decimal('unit_cost', 18, 4)->nullable();
             $table->string('cost_source', 20)->default('none');
+            $table->unsignedSmallInteger('cost_rule_version')->default(0);
             $table->boolean('cost_incomplete')->default(false);
         });
 
@@ -48,7 +49,7 @@ return new class extends Migration
             $table->dropColumn(['currency_code', 'material_cost', 'labor_cost', 'overhead_cost', 'by_product_credit', 'cost_incomplete']);
         });
         Schema::table('manufacturing_completions', function (Blueprint $table): void {
-            $table->dropColumn(['currency_code', 'material_cost', 'labor_cost', 'overhead_cost', 'by_product_credit', 'unit_cost', 'cost_source', 'cost_incomplete']);
+            $table->dropColumn(['currency_code', 'material_cost', 'labor_cost', 'overhead_cost', 'by_product_credit', 'unit_cost', 'cost_source', 'cost_rule_version', 'cost_incomplete']);
         });
         Schema::table('manufacturing_boms', function (Blueprint $table): void {
             $table->dropColumn(['labor_minutes', 'labor_cost_fixed', 'overhead_cost_fixed']);

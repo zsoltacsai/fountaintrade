@@ -104,6 +104,7 @@ final readonly class ReversalWriter
                 'by_product_credit' => -$original->by_product_credit,
                 'unit_cost' => $original->unit_cost,
                 'cost_source' => $original->cost_source,
+                'cost_rule_version' => $original->cost_rule_version,
                 'cost_incomplete' => $original->cost_incomplete,
                 'actor_id' => $actorId,
                 'occurred_at' => now(),

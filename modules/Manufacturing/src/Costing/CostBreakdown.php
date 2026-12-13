@@ -15,6 +15,7 @@ final readonly class CostBreakdown
         public ?string $unitCost,
         public bool $incomplete,
         public string $source,
+        public int $ruleVersion = 0,
     ) {}
 
     public function total(): int

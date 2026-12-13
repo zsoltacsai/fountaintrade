@@ -8,7 +8,7 @@ use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Manufacturing\Contracts\InvalidProduction;
 use FountainTrade\Manufacturing\Contracts\ProductionOrderStatus;
-use FountainTrade\Manufacturing\Costing\CostCalculator;
+use FountainTrade\Manufacturing\Costing\CostEstimator;
 use FountainTrade\Manufacturing\Http\OrderPresenter;
 use FountainTrade\Manufacturing\Http\ProductionErrors;
 use FountainTrade\Manufacturing\Http\Requests\AssembleRequest;
@@ -48,7 +48,7 @@ final readonly class OrderController
         private LocationDirectory $locations,
         private CompletionWriter $completions,
         private ModuleGate $gate,
-        private CostCalculator $calculator,
+        private CostEstimator $calculator,
         private ReversalWriter $reversals,
         private AssemblyService $assembly,
         private SettingsStore $settings,

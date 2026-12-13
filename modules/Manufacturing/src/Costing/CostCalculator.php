@@ -11,11 +11,12 @@ use FountainTrade\Manufacturing\Models\BomOutput;
 use FountainTrade\Manufacturing\Settings\SettingsStore;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
-use FountainTrade\Manufacturing\Support\Requirement;
 
 final readonly class CostCalculator
 {
     public const string FLAG = 'manufacturing.costing';
+
+    public const int RULE_VERSION = 1;
 
     public function __construct(
         private ComponentCostSource $prices,
@@ -50,30 +51,7 @@ final readonly class CostCalculator
         $credit = $this->credit($bom, $this->receivedKeys($byProducts, $booked->receivedByProducts), $cumulativeTotal) - $booked->credit;
         $unitCost = $good > 0 ? bcdiv(bcmul((string) ($total - $credit), '1000'), (string) $good, 4) : null;
 
-        return new CostBreakdown($currency, $material, $labor, $overhead, $credit, $unitCost, $incomplete, ComponentCostSource::SOURCE);
-    }
-
-    public function estimate(Bom $bom, int $outputMillis): CostBreakdown
-    {
-        $this->gate->assert(self::FLAG);
-        $bom->loadMissing('lines', 'outputs');
-        $bomOutput = Quantity::toMillis($bom->output_quantity);
-        $consumption = [];
-
-        foreach ($bom->lines as $line) {
-            $consumption[] = [
-                'product_id' => $line->component_product_id,
-                'quantity' => Requirement::grossMillis(Quantity::toMillis($line->quantity), $outputMillis, $bomOutput, $line->loss_basis_points),
-            ];
-        }
-
-        $byProducts = [];
-
-        foreach ($bom->outputs as $output) {
-            $byProducts[$output->product_id] = 1;
-        }
-
-        return $this->forCompletion($bom, $consumption, $byProducts, $outputMillis, 0);
+        return new CostBreakdown($currency, $material, $labor, $overhead, $credit, $unitCost, $incomplete, ComponentCostSource::SOURCE, self::RULE_VERSION);
     }
 
     /**

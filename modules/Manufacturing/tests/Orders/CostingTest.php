@@ -10,12 +10,13 @@ use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Manufacturing\Contracts\InvalidProduction;
-use FountainTrade\Manufacturing\Costing\CostCalculator;
+use FountainTrade\Manufacturing\Costing\CostEstimator;
 use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Settings\ManufacturingMode;
 use FountainTrade\Manufacturing\Settings\ManufacturingSettingsData;
 use FountainTrade\Manufacturing\Settings\SettingsStore;
 use FountainTrade\Manufacturing\Tests\Concerns\InteractsWithManufacturingTenants;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -165,11 +166,45 @@ final class CostingTest extends TestCase
         $this->disableFeature('manufacturing.costing');
 
         try {
-            $this->app->make(CostCalculator::class)->estimate($bom, 1_000);
+            $this->app->make(CostEstimator::class)->estimate($bom, 1_000);
             $this->fail('The calculator ran although the flag is off.');
         } catch (InvalidProduction $exception) {
             $this->assertSame('feature_disabled', $exception->reason);
         }
+    }
+
+    public function test_the_cost_estimator_refuses_callers_without_the_costs_permission(): void
+    {
+        $bom = Bom::query()->findOrFail($this->bom());
+        $cashier = $this->addMember($this->tenantId, SystemRole::Cashier);
+        $this->actingAs($cashier);
+
+        $this->expectException(AuthorizationException::class);
+
+        $this->app->make(CostEstimator::class)->estimate($bom, 2_000);
+    }
+
+    public function test_the_estimate_gives_no_by_product_credit_when_the_quantity_is_too_small_to_yield_one(): void
+    {
+        $bom = $this->bom(['outputs' => [['sku' => 'CRUST', 'quantity' => '1', 'cost_share_percent' => '20']]]);
+
+        $this->actingAs($this->owner)->getJson(route('manufacturing.boms.cost', ['bom' => $bom, 'quantity' => '0.001']))->assertOk()->assertJsonPath('cost.by_product_credit', 0);
+        $this->actingAs($this->owner)->getJson(route('manufacturing.boms.cost', ['bom' => $bom, 'quantity' => '2']))->assertOk()->assertJsonPath('cost.by_product_credit', 902);
+    }
+
+    public function test_reversing_the_only_incomplete_completion_clears_the_order_incomplete_flag(): void
+    {
+        $this->activate($this->bom());
+        $this->stock();
+        DB::table('catalog_products')->where('sku', 'YEAST')->update(['purchase_price_net' => null]);
+        $id = $this->releasedOrder();
+        $completion = (int) $this->complete($id, ['good_quantity' => '4'])->assertCreated()->assertJsonPath('completion.costs.rule_version', 1)->json('completion.id');
+        $this->assertSame(1, (int) DB::table('manufacturing_orders')->where('id', $id)->value('cost_incomplete'));
+
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.reverse', [$id, $completion]), ['operation_key' => 'rev-incomplete-1', 'reason' => 'x'])->assertCreated();
+
+        $this->assertSame(0, (int) DB::table('manufacturing_orders')->where('id', $id)->value('cost_incomplete'));
+        $this->assertSame(1, (int) DB::table('manufacturing_completions')->where('id', $completion)->value('cost_rule_version'));
     }
 
     private function price(string $sku, int $minor): void

@@ -20,6 +20,11 @@ final class OrderCostTotals
         $order->labor_cost += $completion->labor_cost;
         $order->overhead_cost += $completion->overhead_cost;
         $order->by_product_credit += $completion->by_product_credit;
-        $order->cost_incomplete = $order->cost_incomplete || $completion->cost_incomplete;
+        $order->cost_incomplete = Completion::query()
+            ->where('order_id', $order->id)
+            ->where('type', 'completion')
+            ->where('cost_incomplete', true)
+            ->whereNotIn('id', Completion::query()->whereNotNull('reverses_id')->select('reverses_id'))
+            ->exists();
     }
 }

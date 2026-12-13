@@ -67,6 +67,7 @@ final readonly class OrderPresenter
             'by_product_credit' => $completion->by_product_credit,
             'unit_cost' => $completion->unit_cost,
             'source' => $completion->cost_source,
+            'rule_version' => $completion->cost_rule_version,
             'incomplete' => $completion->cost_incomplete,
         ]] : []) + [
             'id' => $completion->id,

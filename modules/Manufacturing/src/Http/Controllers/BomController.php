@@ -9,7 +9,7 @@ use FountainTrade\Manufacturing\Contracts\BomDirectory;
 use FountainTrade\Manufacturing\Contracts\BomFulfilment;
 use FountainTrade\Manufacturing\Contracts\BomStatus;
 use FountainTrade\Manufacturing\Contracts\InvalidProduction;
-use FountainTrade\Manufacturing\Costing\CostCalculator;
+use FountainTrade\Manufacturing\Costing\CostEstimator;
 use FountainTrade\Manufacturing\Http\BomInputMapper;
 use FountainTrade\Manufacturing\Http\BomPresenter;
 use FountainTrade\Manufacturing\Http\ProductionErrors;
@@ -37,7 +37,7 @@ final readonly class BomController
         private BomDirectory $directory,
         private ProductCatalog $products,
         private ModuleGate $gate,
-        private CostCalculator $calculator,
+        private CostEstimator $calculator,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
