@@ -75,7 +75,7 @@ final class AdminSubscriptionPagesTest extends TestCase
         $granted = $this->createTenant('Granted Store');
         $plain = $this->createTenant('Plain Store');
         $this->administration()->grantComped($granted, 'friend', null, $this->admin->id, 'Pilot');
-        $this->app->make(Entitlements::class)->assignPlanForTenant($granted, 'start', [], 'admin:other', 'admin');
+        $this->app->make(Entitlements::class)->assignPlanForTenant($granted, 'starter', [], 'admin:other', 'admin');
 
         $this->actingAs($this->admin)
             ->get('/admin/billing?search=Store')
@@ -116,13 +116,13 @@ final class AdminSubscriptionPagesTest extends TestCase
                 ->where('events.0.source', 'admin:'.$this->admin->id)
                 ->has('plans'));
 
-        $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, 'start', ['marketplace'], 'admin:other', 'admin');
+        $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, 'starter', ['marketplace'], 'admin:other', 'admin');
 
         $this->actingAs($this->admin)
             ->get('/admin/billing/tenants/'.$tenantId)
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->where('drift.expected_plan', 'friend')
-                ->where('drift.actual_plan', 'start')
+                ->where('drift.actual_plan', 'starter')
                 ->where('drift.actual_addons', ['marketplace']));
     }
 

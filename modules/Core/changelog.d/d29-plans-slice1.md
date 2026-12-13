@@ -1,0 +1,1 @@
+- A csomagtábla a D29-re áll: új Kezdő (`starter`) és Vállalati (`enterprise`) csomag, új Gyártás kiegészítő (`manufacturing`), az Üzlet és a Prémium új ára és limitjei, a Gyártás a Prémiumban; a `start` csomag nem publikus marad. Adatmigráció a meglévő sorokra. Core Contracts: additív `PlanSlug` és `AddonSlug` esetek.

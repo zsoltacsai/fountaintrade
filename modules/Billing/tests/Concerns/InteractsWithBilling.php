@@ -64,7 +64,7 @@ trait InteractsWithBilling
         ]);
     }
 
-    protected function createSubscription(int $tenantId, SubscriptionStatus $status, BillingMode $mode, string $plan = 'start', ?CarbonImmutable $compedUntil = null): Subscription
+    protected function createSubscription(int $tenantId, SubscriptionStatus $status, BillingMode $mode, string $plan = 'starter', ?CarbonImmutable $compedUntil = null): Subscription
     {
         return $this->app->make(ManagesTenantContext::class)->runAs($tenantId, fn (): Subscription => Subscription::query()->create([
             'public_id' => strtolower((string) Str::ulid()),

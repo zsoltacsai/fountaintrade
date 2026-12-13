@@ -122,7 +122,7 @@ final class TenantEntitlementIsolationTest extends TestCase
         $tenantA = Tenant::create(['name' => 'Queue Tenant A']);
         $tenantB = Tenant::create(['name' => 'Queue Tenant B']);
 
-        $entitlements->assignPlanForTenant($tenantA->id, PlanSlug::Business);
+        $entitlements->assignPlanForTenant($tenantA->id, PlanSlug::Premium);
         $entitlements->assignPlanForTenant($tenantB->id, PlanSlug::Start);
 
         $context->runAs($tenantA->id, static function (): void {

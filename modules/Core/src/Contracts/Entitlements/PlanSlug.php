@@ -10,6 +10,8 @@ enum PlanSlug: string
     case Business = 'business';
     case Premium = 'premium';
     case Friend = 'friend';
+    case Enterprise = 'enterprise';
+    case Starter = 'starter';
 
     /**
      * @return list<string>

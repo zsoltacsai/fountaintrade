@@ -110,7 +110,7 @@ final class PaymentAdminTest extends TestCase
     public function test_a_failed_event_can_be_reprocessed_with_a_reason_and_it_is_audited(): void
     {
         $tenantId = $this->createTenant();
-        $state = $this->fake()->createSubscription('01lateclientreference', 'start');
+        $state = $this->fake()->createSubscription('01lateclientreference', 'starter');
 
         $this->postWebhook($this->webhookEvent('evt_late', 'checkout_completed', $state->ref))->assertOk();
         $event = WebhookEvent::query()->firstOrFail();
@@ -151,7 +151,7 @@ final class PaymentAdminTest extends TestCase
     {
         $tenantId = $this->createTenant();
         $subscription = $this->createSubscription($tenantId, SubscriptionStatus::Trialing, BillingMode::Trial, 'business');
-        $state = $this->fake()->createSubscription($subscription->public_id, 'start');
+        $state = $this->fake()->createSubscription($subscription->public_id, 'starter');
         $this->postWebhook($this->webhookEvent('evt_ok', 'checkout_completed', $state->ref))->assertOk();
         $reconciler = $this->app->make(ProviderReconciler::class);
 

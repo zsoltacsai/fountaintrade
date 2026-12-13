@@ -43,29 +43,36 @@ final class PlanAndAddonTest extends TestCase
         $all = $plans->all();
         $public = $plans->public();
 
-        $this->assertCount(4, $all);
+        $this->assertCount(6, $all);
         $this->assertCount(3, $public);
-        $this->assertSame(['start', 'business', 'premium', 'friend'], array_map(static fn ($plan): string => $plan->slug, $all));
-        $this->assertSame(['start', 'business', 'premium'], array_map(static fn ($plan): string => $plan->slug, $public));
-        $this->assertCount(2, $plans->allAddons());
+        $this->assertSame(['starter', 'business', 'premium', 'enterprise', 'friend', 'start'], array_map(static fn ($plan): string => $plan->slug, $all));
+        $this->assertSame(['starter', 'business', 'premium'], array_map(static fn ($plan): string => $plan->slug, $public));
+        $this->assertCount(3, $plans->allAddons());
 
         $start = $plans->get(PlanSlug::Start);
+        $this->assertFalse($start->isPublic);
         $this->assertTrue($start->priceFor('HUF')->equals(Money::ofMinor(3990, 'HUF')));
         $this->assertTrue($start->priceFor('EUR')->equals(Money::ofMinor(1090, 'EUR')));
         $this->assertTrue($start->priceFor('GBP')->equals(Money::ofMinor(990, 'GBP')));
         $this->assertTrue($start->priceFor('USD')->equals(Money::ofMinor(1190, 'USD')));
 
+        $starter = $plans->get(PlanSlug::Starter);
+        $this->assertTrue($starter->priceFor('HUF')->equals(Money::ofMinor(5990, 'HUF')));
+        $this->assertTrue($starter->priceFor('EUR')->equals(Money::ofMinor(1690, 'EUR')));
+        $this->assertTrue($starter->priceFor('GBP')->equals(Money::ofMinor(1390, 'GBP')));
+        $this->assertTrue($starter->priceFor('USD')->equals(Money::ofMinor(1790, 'USD')));
+
         $business = $plans->get(PlanSlug::Business);
-        $this->assertTrue($business->priceFor('HUF')->equals(Money::ofMinor(7990, 'HUF')));
-        $this->assertTrue($business->priceFor('EUR')->equals(Money::ofMinor(1990, 'EUR')));
-        $this->assertTrue($business->priceFor('GBP')->equals(Money::ofMinor(1790, 'GBP')));
-        $this->assertTrue($business->priceFor('USD')->equals(Money::ofMinor(2190, 'USD')));
+        $this->assertTrue($business->priceFor('HUF')->equals(Money::ofMinor(12990, 'HUF')));
+        $this->assertTrue($business->priceFor('EUR')->equals(Money::ofMinor(3490, 'EUR')));
+        $this->assertTrue($business->priceFor('GBP')->equals(Money::ofMinor(2990, 'GBP')));
+        $this->assertTrue($business->priceFor('USD')->equals(Money::ofMinor(3790, 'USD')));
 
         $premium = $plans->get(PlanSlug::Premium);
-        $this->assertTrue($premium->priceFor('HUF')->equals(Money::ofMinor(14990, 'HUF')));
-        $this->assertTrue($premium->priceFor('EUR')->equals(Money::ofMinor(3990, 'EUR')));
-        $this->assertTrue($premium->priceFor('GBP')->equals(Money::ofMinor(3490, 'GBP')));
-        $this->assertTrue($premium->priceFor('USD')->equals(Money::ofMinor(4290, 'USD')));
+        $this->assertTrue($premium->priceFor('HUF')->equals(Money::ofMinor(24990, 'HUF')));
+        $this->assertTrue($premium->priceFor('EUR')->equals(Money::ofMinor(6790, 'EUR')));
+        $this->assertTrue($premium->priceFor('GBP')->equals(Money::ofMinor(5790, 'GBP')));
+        $this->assertTrue($premium->priceFor('USD')->equals(Money::ofMinor(7290, 'USD')));
 
         $friend = $plans->get(PlanSlug::Friend);
         $this->assertFalse($friend->isPublic);
@@ -83,6 +90,59 @@ final class PlanAndAddonTest extends TestCase
         $ai = $plans->getAddon(AddonSlug::Ai);
         $this->assertTrue($ai->priceFor('HUF')->equals(Money::ofMinor(1000, 'HUF')));
         $this->assertTrue($ai->priceFor('EUR')->equals(Money::ofMinor(300, 'EUR')));
+    }
+
+    public function test_the_d29_structure_gates_manufacturing_to_premium_and_the_addon(): void
+    {
+        $this->app->make(PlanSeeder::class)->run();
+        $plans = $this->app->make(PlanRepository::class);
+
+        $business = $plans->get(PlanSlug::Business);
+        $premium = $plans->get(PlanSlug::Premium);
+
+        $this->assertNotContains('manufacturing', $business->defaultModules);
+        $this->assertContains('manufacturing', $premium->defaultModules);
+        $this->assertSame(3, $business->defaultLimits['users']);
+        $this->assertSame(1500, $business->defaultLimits['products']);
+        $this->assertSame(1, $business->defaultLimits['locations']);
+        $this->assertSame(10, $premium->defaultLimits['users']);
+        $this->assertNull($premium->defaultLimits['products']);
+        $this->assertSame(3, $premium->defaultLimits['locations']);
+        $this->assertTrue($plans->getAddon(AddonSlug::Manufacturing)->priceFor('HUF')->equals(Money::ofMinor(6990, 'HUF')));
+        $starter = $plans->get(PlanSlug::Starter);
+        $this->assertSame(1, $starter->defaultLimits['users']);
+        $this->assertSame(500, $starter->defaultLimits['products']);
+        $this->assertContains('channels-woocommerce', $starter->defaultModules);
+        $this->assertNotContains('manufacturing', $starter->defaultModules);
+        $this->assertTrue($plans->get(PlanSlug::Enterprise)->priceFor('HUF')->isZero());
+        $this->assertFalse($plans->get(PlanSlug::Enterprise)->isPublic);
+    }
+
+    public function test_the_d29_migration_moves_existing_plans_without_touching_subscriptions(): void
+    {
+        $this->app->make(PlanSeeder::class)->run();
+        Plan::query()->where('slug', 'business')->update([
+            'prices' => ['HUF' => 7990, 'EUR' => 1990, 'GBP' => 1790, 'USD' => 2190],
+            'default_limits' => ['locations' => 3, 'registers' => 3, 'users' => 10, 'products' => 20000, 'storage_mb' => 5120],
+            'sort_order' => 2,
+        ]);
+        Plan::query()->where('slug', 'start')->update(['is_public' => true, 'sort_order' => 1]);
+        $planId = Plan::query()->where('slug', 'start')->firstOrFail()->id;
+
+        $migration = require database_path('../modules/Core/database/migrations/2026_12_23_100000_apply_d29_plan_structure_to_core_plans.php');
+        $migration->up();
+        $migration->up();
+
+        $business = Plan::query()->where('slug', 'business')->firstOrFail();
+        $this->assertSame(12990, $business->prices['HUF']);
+        $this->assertSame(1500, $business->default_limits['products']);
+        $this->assertSame(3, $business->default_limits['registers']);
+        $this->assertNotContains('manufacturing', $business->default_modules);
+        $this->assertContains('purchasing', $business->default_modules);
+
+        $start = Plan::query()->where('slug', 'start')->firstOrFail();
+        $this->assertSame($planId, $start->id);
+        $this->assertFalse($start->is_public);
     }
 
     public function test_the_manufacturing_migration_adds_the_module_to_existing_paid_plans_once(): void
@@ -173,17 +233,17 @@ final class PlanAndAddonTest extends TestCase
         $context->runAs($businessTenant->id, function () use ($entitlements): void {
             $this->assertTrue($entitlements->hasModule('loyalty'));
             $this->assertTrue($entitlements->hasModule('purchasing'));
-            $this->assertTrue($entitlements->hasModule('manufacturing'));
+            $this->assertFalse($entitlements->hasModule('manufacturing'));
             $this->assertTrue($entitlements->hasModule('channels'));
             $this->assertTrue($entitlements->hasModule('channels-woocommerce'));
             $this->assertTrue($entitlements->canUseFeature('pos.cash-management'));
             $this->assertTrue($entitlements->canUseFeature('reports.advanced'));
             $this->assertFalse($entitlements->hasModule('api'));
             $this->assertFalse($entitlements->canUseFeature('core.custom-roles'));
-            $this->assertSame(3, $entitlements->limit('locations'));
+            $this->assertSame(1, $entitlements->limit('locations'));
             $this->assertSame(3, $entitlements->limit('registers'));
-            $this->assertSame(10, $entitlements->limit('users'));
-            $this->assertSame(20000, $entitlements->limit('products'));
+            $this->assertSame(3, $entitlements->limit('users'));
+            $this->assertSame(1500, $entitlements->limit('products'));
             $this->assertSame(5120, $entitlements->limit('storage_mb'));
         });
 
@@ -195,10 +255,10 @@ final class PlanAndAddonTest extends TestCase
             $this->assertTrue($entitlements->canUseFeature('support.priority'));
             $this->assertFalse($entitlements->hasModule('marketplace'));
             $this->assertFalse($entitlements->hasModule('ai'));
-            $this->assertSame(10, $entitlements->limit('locations'));
+            $this->assertSame(3, $entitlements->limit('locations'));
             $this->assertSame(15, $entitlements->limit('registers'));
-            $this->assertSame(50, $entitlements->limit('users'));
-            $this->assertSame(100000, $entitlements->limit('products'));
+            $this->assertSame(10, $entitlements->limit('users'));
+            $this->assertNull($entitlements->limit('products'));
             $this->assertSame(20480, $entitlements->limit('storage_mb'));
         });
 

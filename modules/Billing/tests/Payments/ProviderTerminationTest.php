@@ -47,8 +47,8 @@ final class ProviderTerminationTest extends TestCase
     private function linkedTenant(SubscriptionStatus $status = SubscriptionStatus::Active, BillingMode $mode = BillingMode::Paid, bool $livemode = false): array
     {
         $tenantId = $this->createTenant();
-        $subscription = $this->createSubscription($tenantId, $status, $mode, 'start', $mode === BillingMode::Comped ? CarbonImmutable::now()->addMonth() : null);
-        $state = $this->fake()->createSubscription($subscription->public_id, 'start', CarbonImmutable::now()->addDays(20), $livemode, 3990, 'HUF', 'monthly');
+        $subscription = $this->createSubscription($tenantId, $status, $mode, 'starter', $mode === BillingMode::Comped ? CarbonImmutable::now()->addMonth() : null);
+        $state = $this->fake()->createSubscription($subscription->public_id, 'starter', CarbonImmutable::now()->addDays(20), $livemode, 5990, 'HUF', 'monthly');
         $this->app->make(ManagesTenantContext::class)->runAs($tenantId, static fn () => ProviderSubscription::query()->create([
             'subscription_id' => $subscription->id,
             'provider' => 'fake',
@@ -123,7 +123,7 @@ final class ProviderTerminationTest extends TestCase
 
         $subscription = $this->subscriptionOf($tenantId);
         $this->assertSame(BillingMode::Paid, $subscription->billing_mode);
-        $this->assertSame('start', $subscription->plan_slug);
+        $this->assertSame('starter', $subscription->plan_slug);
     }
 
     public function test_redeeming_a_friend_code_on_a_paid_subscription_stops_the_provider_billing(): void

@@ -58,7 +58,7 @@ final class GraceAndReadOnlyTest extends TestCase
     {
         $this->enableFeature('billing.enforcement');
         [$tenantId, $owner] = $this->tenantWithMember();
-        $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'start');
+        $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'starter');
 
         $data = $this->manager()->failPayment($tenantId, 'provider:test');
 
@@ -73,7 +73,7 @@ final class GraceAndReadOnlyTest extends TestCase
     {
         $this->enableFeature('billing.enforcement');
         [$tenantId] = $this->tenantWithMember();
-        $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'start');
+        $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'starter');
         $this->manager()->failPayment($tenantId, 'provider:test');
 
         $this->assertSame(0, $this->runner()->run(CarbonImmutable::now()->addDays(6))['grace_expired']);
@@ -100,7 +100,7 @@ final class GraceAndReadOnlyTest extends TestCase
     {
         $this->enableFeature('core.invitations');
         [$tenantId, $owner] = $this->tenantWithMember();
-        $this->createSubscription($tenantId, SubscriptionStatus::PastDue, BillingMode::Paid, 'start')
+        $this->createSubscription($tenantId, SubscriptionStatus::PastDue, BillingMode::Paid, 'starter')
             ->forceFill(['grace_ends_at' => now()->subDay()])->save();
 
         $this->runner()->run(CarbonImmutable::now());
@@ -114,7 +114,7 @@ final class GraceAndReadOnlyTest extends TestCase
     public function test_the_grace_reminders_go_out_once_on_day_three_and_six(): void
     {
         [$tenantId, $owner] = $this->tenantWithMember();
-        $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'start');
+        $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'starter');
         $this->manager()->failPayment($tenantId, 'provider:test');
 
         $this->assertSame(0, $this->runner()->run(CarbonImmutable::now()->addDays(2))['reminders']);
@@ -247,7 +247,7 @@ final class GraceAndReadOnlyTest extends TestCase
     {
         $this->enableFeature('billing.enforcement');
         [$tenantId, $owner] = $this->tenantWithMember();
-        $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'start');
+        $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'starter');
         $this->actAsTenant($tenantId);
 
         $this->actingAs($owner)->get('/app/billing')->assertInertia(fn ($page) => $page->where('billing_banner', null));

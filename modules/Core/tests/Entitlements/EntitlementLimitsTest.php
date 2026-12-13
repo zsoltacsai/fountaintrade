@@ -26,7 +26,7 @@ final class EntitlementLimitsTest extends TestCase
         $context = $this->app->make(ManagesTenantContext::class);
 
         $tenant = Tenant::create(['name' => 'Boundary Store']);
-        $entitlements->assignPlanForTenant($tenant->id, PlanSlug::Business);
+        $entitlements->assignPlanForTenant($tenant->id, PlanSlug::Premium);
 
         $context->runAs($tenant->id, function () use ($entitlements): void {
             $limit = $entitlements->limit('locations');

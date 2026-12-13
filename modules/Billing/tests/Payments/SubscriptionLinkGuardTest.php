@@ -42,8 +42,8 @@ final class SubscriptionLinkGuardTest extends TestCase
     private function linkedTenant(SubscriptionStatus $status): array
     {
         $tenantId = $this->createTenant();
-        $subscription = $this->createSubscription($tenantId, $status, BillingMode::Paid, 'start');
-        $state = $this->fake()->createSubscription($subscription->public_id, 'start', CarbonImmutable::now()->addDays(20), false, 3990, 'HUF', 'monthly');
+        $subscription = $this->createSubscription($tenantId, $status, BillingMode::Paid, 'starter');
+        $state = $this->fake()->createSubscription($subscription->public_id, 'starter', CarbonImmutable::now()->addDays(20), false, 5990, 'HUF', 'monthly');
         $this->app->make(ManagesTenantContext::class)->runAs($tenantId, static fn () => ProviderSubscription::query()->create([
             'subscription_id' => $subscription->id,
             'provider' => 'fake',
@@ -64,7 +64,7 @@ final class SubscriptionLinkGuardTest extends TestCase
     public function test_a_second_provider_subscription_never_replaces_the_link_of_an_active_paid_tenant(): void
     {
         [$tenantId, $subscription, $first] = $this->linkedTenant(SubscriptionStatus::Active);
-        $second = $this->fake()->createSubscription($subscription->public_id, 'start', CarbonImmutable::now()->addDays(30), false, 3990, 'HUF', 'monthly');
+        $second = $this->fake()->createSubscription($subscription->public_id, 'starter', CarbonImmutable::now()->addDays(30), false, 5990, 'HUF', 'monthly');
 
         $this->postWebhook($this->webhookEvent('evt_duplicate', 'invoice_paid', $second->ref))->assertOk();
 
@@ -82,7 +82,7 @@ final class SubscriptionLinkGuardTest extends TestCase
     public function test_an_open_duplicate_is_visible_on_the_payments_page_in_the_log_and_in_the_commands_until_it_is_resolved(): void
     {
         [, $subscription] = $this->linkedTenant(SubscriptionStatus::Active);
-        $second = $this->fake()->createSubscription($subscription->public_id, 'start', CarbonImmutable::now()->addDays(30), false, 3990, 'HUF', 'monthly');
+        $second = $this->fake()->createSubscription($subscription->public_id, 'starter', CarbonImmutable::now()->addDays(30), false, 5990, 'HUF', 'monthly');
         $this->postWebhook($this->webhookEvent('evt_dup_alert', 'invoice_paid', $second->ref))->assertOk();
         $admin = $this->platformAdmin();
 
@@ -105,7 +105,7 @@ final class SubscriptionLinkGuardTest extends TestCase
     public function test_a_new_subscription_replaces_a_lingering_link_of_a_canceled_tenant_after_stopping_the_old_one(): void
     {
         [$tenantId, $subscription, $old] = $this->linkedTenant(SubscriptionStatus::Canceled);
-        $new = $this->fake()->createSubscription($subscription->public_id, 'start', CarbonImmutable::now()->addDays(30), false, 3990, 'HUF', 'monthly');
+        $new = $this->fake()->createSubscription($subscription->public_id, 'starter', CarbonImmutable::now()->addDays(30), false, 5990, 'HUF', 'monthly');
 
         $this->postWebhook($this->webhookEvent('evt_resubscribe', 'invoice_paid', $new->ref))->assertOk();
 
@@ -119,7 +119,7 @@ final class SubscriptionLinkGuardTest extends TestCase
     public function test_the_old_subscription_that_cannot_be_stopped_keeps_the_link_and_the_event_retryable(): void
     {
         [$tenantId, $subscription, $old] = $this->linkedTenant(SubscriptionStatus::Canceled);
-        $new = $this->fake()->createSubscription($subscription->public_id, 'start', CarbonImmutable::now()->addDays(30), false, 3990, 'HUF', 'monthly');
+        $new = $this->fake()->createSubscription($subscription->public_id, 'starter', CarbonImmutable::now()->addDays(30), false, 5990, 'HUF', 'monthly');
         $this->fake()->failChanges();
 
         $this->postWebhook($this->webhookEvent('evt_resubscribe_fail', 'invoice_paid', $new->ref));

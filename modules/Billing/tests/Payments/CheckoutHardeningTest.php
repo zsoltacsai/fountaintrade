@@ -43,7 +43,7 @@ final class CheckoutHardeningTest extends TestCase
      */
     private function payload(): array
     {
-        return ['plan' => 'start', 'cycle' => 'monthly', 'addons' => []];
+        return ['plan' => 'starter', 'cycle' => 'monthly', 'addons' => []];
     }
 
     private function latestSession(int $tenantId): CheckoutSession
@@ -91,7 +91,7 @@ final class CheckoutHardeningTest extends TestCase
         $subscription = $this->subscriptionOf($tenantId);
         $this->assertSame(SubscriptionStatus::Active, $subscription->status);
         $this->assertSame(BillingMode::Paid, $subscription->billing_mode);
-        $this->assertSame('start', $subscription->plan_slug);
+        $this->assertSame('starter', $subscription->plan_slug);
         $this->assertSame(1, DB::table('billing_subscriptions')->where('tenant_id', $tenantId)->count());
         $this->assertSame(CheckoutSession::COMPLETED, $session->fresh()->status);
         $this->assertNull($session->fresh()->pending_tenant_id);
@@ -100,9 +100,9 @@ final class CheckoutHardeningTest extends TestCase
     public function test_a_session_payment_recovers_a_past_due_paid_subscription(): void
     {
         $tenantId = $this->createTenant();
-        $this->createSubscription($tenantId, SubscriptionStatus::PastDue, BillingMode::Paid, 'start');
+        $this->createSubscription($tenantId, SubscriptionStatus::PastDue, BillingMode::Paid, 'starter');
         $session = $this->app->make(ManagesTenantContext::class)->runAs($tenantId, fn (): CheckoutSession => $this->manualSession($tenantId));
-        $redirect = $this->fake()->createCheckout(new CheckoutIntent($session->public_id, 'start', [], BillingCycle::Monthly, 'HUF', 3990, 'https://app.test/ok', 'https://app.test/cancel', 'billing:checkout:'.$session->public_id));
+        $redirect = $this->fake()->createCheckout(new CheckoutIntent($session->public_id, 'starter', [], BillingCycle::Monthly, 'HUF', 5990, 'https://app.test/ok', 'https://app.test/cancel', 'billing:checkout:'.$session->public_id));
         $session->forceFill(['provider_session_ref' => $redirect->providerSessionRef])->save();
 
         $this->confirmPayment($session, 'evt_recover');
@@ -157,14 +157,14 @@ final class CheckoutHardeningTest extends TestCase
         config(['billing.lock_wait_seconds' => 1]);
 
         try {
-            $this->app->make(SubscriptionManager::class)->activatePaid($tenantId, 'start', 'test');
+            $this->app->make(SubscriptionManager::class)->activatePaid($tenantId, 'starter', 'test');
             $this->fail('A held tenant lock must block the transition.');
         } catch (LockTimeoutException) {
             $this->assertSame(0, DB::table('billing_subscriptions')->count());
         }
 
         $lock->release();
-        $this->app->make(SubscriptionManager::class)->activatePaid($tenantId, 'start', 'test');
+        $this->app->make(SubscriptionManager::class)->activatePaid($tenantId, 'starter', 'test');
 
         $this->assertSame(1, DB::table('billing_subscriptions')->count());
     }
@@ -230,10 +230,10 @@ final class CheckoutHardeningTest extends TestCase
                 DB::table('billing_checkout_sessions')->insert([
                     'tenant_id' => $tenantId,
                     'public_id' => strtolower((string) Str::ulid()),
-                    'plan_slug' => 'start',
+                    'plan_slug' => 'starter',
                     'cycle' => 'monthly',
                     'currency' => 'HUF',
-                    'amount_minor' => 3990,
+                    'amount_minor' => 5990,
                     'price_version' => 1,
                     'status' => CheckoutSession::PENDING,
                     'pending_tenant_id' => $tenantId,
@@ -300,10 +300,10 @@ final class CheckoutHardeningTest extends TestCase
     {
         $session = new CheckoutSession([
             'public_id' => strtolower((string) Str::ulid()),
-            'plan_slug' => 'start',
+            'plan_slug' => 'starter',
             'cycle' => 'monthly',
             'currency' => 'HUF',
-            'amount_minor' => 3990,
+            'amount_minor' => 5990,
             'price_version' => 1,
             'status' => CheckoutSession::PENDING,
             'provider' => 'fake',

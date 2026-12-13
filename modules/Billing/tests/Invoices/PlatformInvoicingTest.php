@@ -60,8 +60,8 @@ final class PlatformInvoicingTest extends TestCase
     {
         [$tenantId, $owner] = $this->tenantWithMember(SystemRole::Owner, $name);
         $this->actAsTenant($tenantId);
-        $subscription = $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'start');
-        $state = $this->fake()->createSubscription($subscription->public_id, 'start', CarbonImmutable::now()->addDays(20), $livemode, 3990, 'HUF', 'monthly');
+        $subscription = $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'starter');
+        $state = $this->fake()->createSubscription($subscription->public_id, 'starter', CarbonImmutable::now()->addDays(20), $livemode, 5990, 'HUF', 'monthly');
         $this->app->make(ManagesTenantContext::class)->runAs($tenantId, static fn () => ProviderSubscription::query()->create([
             'subscription_id' => $subscription->id,
             'provider' => 'fake',
@@ -96,9 +96,9 @@ final class PlatformInvoicingTest extends TestCase
             'provider_invoice_id' => $ref,
             'livemode' => $livemode,
             'currency' => 'HUF',
-            'net_minor' => 3990,
+            'net_minor' => 5990,
             'tax_minor' => 0,
-            'gross_minor' => 3990,
+            'gross_minor' => 5990,
             'tax_treatment' => 'aam',
             'tax_rate_basis_points' => 0,
             'customer_country' => 'HU',
@@ -113,7 +113,7 @@ final class PlatformInvoicingTest extends TestCase
     {
         $issuer = $this->issuer(InvoiceIssuanceStatus::Drafted, 'inv-x');
         [$tenantId, , $state] = $this->paidTenant();
-        $this->fake()->addPaidInvoice($state->ref, 'in_100', 3990);
+        $this->fake()->addPaidInvoice($state->ref, 'in_100', 5990);
 
         $this->postWebhook($this->webhookEvent('evt_inv_1', 'invoice_paid', $state->ref))->assertOk();
         $this->postWebhook($this->webhookEvent('evt_inv_2', 'invoice_paid', $state->ref))->assertOk();
@@ -124,7 +124,7 @@ final class PlatformInvoicingTest extends TestCase
         $this->assertFalse($invoice->livemode);
         $this->assertSame('billing:fake:in_100:subscription_invoice', $invoice->invoice_request_key);
         $this->assertSame('aam', $invoice->tax_treatment);
-        $this->assertSame([3990, 0, 3990], [$invoice->net_minor, $invoice->tax_minor, $invoice->gross_minor]);
+        $this->assertSame([5990, 0, 5990], [$invoice->net_minor, $invoice->tax_minor, $invoice->gross_minor]);
         $this->assertFalse($invoice->amount_mismatch);
         $this->assertSame([], $issuer->requests);
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'billing.invoice.recorded')->count());
@@ -134,7 +134,7 @@ final class PlatformInvoicingTest extends TestCase
     {
         $this->disableFeature('billing.platform-invoicing');
         [, , $state] = $this->paidTenant();
-        $this->fake()->addPaidInvoice($state->ref, 'in_off', 3990);
+        $this->fake()->addPaidInvoice($state->ref, 'in_off', 5990);
 
         $this->postWebhook($this->webhookEvent('evt_off', 'invoice_paid', $state->ref))->assertOk();
 
@@ -145,7 +145,7 @@ final class PlatformInvoicingTest extends TestCase
     {
         Queue::fake();
         [$tenantId, , $state, $subscription] = $this->paidTenant('Live Store', true);
-        $this->fake()->addPaidInvoice($state->ref, 'in_live', 3990, 'HUF', true);
+        $this->fake()->addPaidInvoice($state->ref, 'in_live', 5990, 'HUF', true);
 
         $recorded = $this->recorder()->recordPaid($subscription, $this->fake(), $state);
 
@@ -167,7 +167,7 @@ final class PlatformInvoicingTest extends TestCase
         Queue::fake();
         $issuer = $this->issuer(InvoiceIssuanceStatus::Drafted, 'inv-77');
         [, , $state, $subscription] = $this->paidTenant('Live Store', true);
-        $this->fake()->addPaidInvoice($state->ref, 'in_draft', 3990, 'HUF', true);
+        $this->fake()->addPaidInvoice($state->ref, 'in_draft', 5990, 'HUF', true);
         $this->recorder()->recordPaid($subscription, $this->fake(), $state);
         $invoice = Invoice::withoutTenantScope()->sole();
 
@@ -181,7 +181,7 @@ final class PlatformInvoicingTest extends TestCase
         $this->assertSame($invoice->invoice_request_key, $issuer->requests[0]->operationKey);
 
         $failing = $this->issuer(new RuntimeException('provider down'));
-        $this->fake()->addPaidInvoice($state->ref, 'in_fail', 3990, 'HUF', true);
+        $this->fake()->addPaidInvoice($state->ref, 'in_fail', 5990, 'HUF', true);
         $this->recorder()->recordPaid($subscription, $this->fake(), $state);
         $second = Invoice::withoutTenantScope()->where('provider_invoice_id', 'in_fail')->sole();
 
@@ -199,7 +199,7 @@ final class PlatformInvoicingTest extends TestCase
         [, , $state, $subscription] = $this->paidTenant('Live Store', true);
         $this->fake()->addPaidInvoice($state->ref, 'in_cycle', 5000, 'HUF', true, 'subscription_cycle');
         $this->fake()->addPaidInvoice($state->ref, 'in_prorated', 1234, 'HUF', true, 'subscription_update');
-        $this->fake()->addPaidInvoice($state->ref, 'in_tax', 3990, 'HUF', true, 'subscription_cycle', 100);
+        $this->fake()->addPaidInvoice($state->ref, 'in_tax', 5990, 'HUF', true, 'subscription_cycle', 100);
 
         $this->recorder()->recordPaid($subscription, $this->fake(), $state);
 
@@ -293,7 +293,7 @@ final class PlatformInvoicingTest extends TestCase
         [$withInvoices, , , $subscription] = $this->paidTenant('Invoiced Store');
         $this->liveInvoice($withInvoices, $subscription, 'in_keep');
         [$plain] = $this->tenantWithMember(SystemRole::Owner, 'Plain Store');
-        $this->createSubscription($plain, SubscriptionStatus::Active, BillingMode::Paid, 'start');
+        $this->createSubscription($plain, SubscriptionStatus::Active, BillingMode::Paid, 'starter');
 
         $this->app->make(BillingDataPurger::class)->purge($withInvoices);
         $this->app->make(BillingDataPurger::class)->purge($plain);
@@ -307,7 +307,7 @@ final class PlatformInvoicingTest extends TestCase
     {
         [$tenantId, , $state] = $this->paidTenant('Comped Store');
         Subscription::withoutTenantScope()->where('tenant_id', $tenantId)->update(['billing_mode' => BillingMode::Comped->value]);
-        $this->fake()->addPaidInvoice($state->ref, 'in_orphan', 3990);
+        $this->fake()->addPaidInvoice($state->ref, 'in_orphan', 5990);
 
         $this->postWebhook($this->webhookEvent('evt_orphan_inv', 'invoice_paid', $state->ref))->assertOk();
 
@@ -319,9 +319,9 @@ final class PlatformInvoicingTest extends TestCase
     {
         [$tenantId, , , $subscription] = $this->paidTenant('Unlinked Store');
         ProviderSubscription::withoutTenantScope()->where('subscription_id', $subscription->id)->delete();
-        $state = $this->fake()->createSubscription($subscription->public_id, 'start', CarbonImmutable::now()->addDays(20), false, 3990, 'HUF', 'monthly');
+        $state = $this->fake()->createSubscription($subscription->public_id, 'starter', CarbonImmutable::now()->addDays(20), false, 5990, 'HUF', 'monthly');
         $this->fake()->setStatus($state->ref, ProviderSubscriptionStatus::PastDue);
-        $this->fake()->addPaidInvoice($state->ref, 'in_unlinked', 3990);
+        $this->fake()->addPaidInvoice($state->ref, 'in_unlinked', 5990);
 
         $this->postWebhook($this->webhookEvent('evt_unlinked_inv', 'invoice_paid', $state->ref))->assertOk();
 
@@ -331,8 +331,8 @@ final class PlatformInvoicingTest extends TestCase
 
     public function test_a_paid_invoice_that_cannot_be_tied_to_a_tenant_fails_the_webhook_instead_of_vanishing(): void
     {
-        $state = $this->fake()->createSubscription('unknown-reference', 'start', CarbonImmutable::now()->addDays(20), false, 3990, 'HUF', 'monthly');
-        $this->fake()->addPaidInvoice($state->ref, 'in_lost', 3990);
+        $state = $this->fake()->createSubscription('unknown-reference', 'starter', CarbonImmutable::now()->addDays(20), false, 5990, 'HUF', 'monthly');
+        $this->fake()->addPaidInvoice($state->ref, 'in_lost', 5990);
 
         $this->postWebhook($this->webhookEvent('evt_lost_inv', 'invoice_paid', $state->ref));
 
@@ -345,7 +345,7 @@ final class PlatformInvoicingTest extends TestCase
         Queue::fake();
         [$tenantId, , $state, $subscription] = $this->paidTenant('German Store', true);
         DB::table('tenants')->where('id', $tenantId)->update(['country_code' => 'DE']);
-        $this->fake()->addPaidInvoice($state->ref, 'in_de', 3990, 'EUR', true);
+        $this->fake()->addPaidInvoice($state->ref, 'in_de', 5990, 'EUR', true);
 
         $this->recorder()->recordPaid($subscription, $this->fake(), $state);
 
@@ -353,7 +353,7 @@ final class PlatformInvoicingTest extends TestCase
         $this->assertSame(Invoice::REVIEW, $invoice->status);
         $this->assertSame('eu_review', $invoice->tax_treatment);
         $this->assertSame('eu_rate_unresolved', $invoice->review_reason);
-        $this->assertSame([3990, 0, 0], [$invoice->net_minor, $invoice->tax_minor, $invoice->tax_rate_basis_points]);
+        $this->assertSame([5990, 0, 0], [$invoice->net_minor, $invoice->tax_minor, $invoice->tax_rate_basis_points]);
         Queue::assertNotPushed(RequestPlatformInvoice::class);
     }
 
@@ -378,7 +378,7 @@ final class PlatformInvoicingTest extends TestCase
         [$tenantId, , $state, $subscription] = $this->paidTenant('Export Store', true);
         DB::table('tenants')->where('id', $tenantId)->update(['country_code' => 'AT']);
         Queue::fake();
-        $this->fake()->addPaidInvoice($state->ref, 'in_at', 3990, 'EUR', true);
+        $this->fake()->addPaidInvoice($state->ref, 'in_at', 5990, 'EUR', true);
         $this->recorder()->recordPaid($subscription, $this->fake(), $state);
         $invoice = Invoice::withoutTenantScope()->sole();
         $issuer = $this->issuer(InvoiceIssuanceStatus::Drafted, 'inv-1');
@@ -394,8 +394,8 @@ final class PlatformInvoicingTest extends TestCase
     {
         [, , $state, $subscription] = $this->paidTenant('Mixed Store');
         $this->fake()->addPaidInvoice($state->ref, 'in_zero', 0);
-        $this->fake()->addPaidInvoice($state->ref, 'in_live_in_test', 3990, 'HUF', true);
-        $this->fake()->addPaidInvoice($state->ref, 'in_ok', 3990);
+        $this->fake()->addPaidInvoice($state->ref, 'in_live_in_test', 5990, 'HUF', true);
+        $this->fake()->addPaidInvoice($state->ref, 'in_ok', 5990);
 
         $this->recorder()->recordPaid($subscription, $this->fake(), $state);
 
@@ -407,7 +407,7 @@ final class PlatformInvoicingTest extends TestCase
         [, , $state, $subscription] = $this->paidTenant('Busy Store');
 
         foreach (range(1, 25) as $n) {
-            $this->fake()->addPaidInvoice($state->ref, 'in_bulk_'.$n, 3990);
+            $this->fake()->addPaidInvoice($state->ref, 'in_bulk_'.$n, 5990);
         }
 
         $this->assertSame(25, $this->recorder()->recordPaid($subscription, $this->fake(), $state));
@@ -418,7 +418,7 @@ final class PlatformInvoicingTest extends TestCase
     {
         Queue::fake();
         [$tenantId, , $state, $subscription] = $this->paidTenant('Redispatch Store', true);
-        $this->fake()->addPaidInvoice($state->ref, 'in_wait', 3990, 'HUF', true);
+        $this->fake()->addPaidInvoice($state->ref, 'in_wait', 5990, 'HUF', true);
         $this->recorder()->recordPaid($subscription, $this->fake(), $state);
         $invoice = Invoice::withoutTenantScope()->where('tenant_id', $tenantId)->sole();
         $review = $this->liveInvoice($tenantId, $subscription, 'in_review', Invoice::REVIEW, null);
@@ -441,7 +441,7 @@ final class PlatformInvoicingTest extends TestCase
     {
         Queue::fake();
         [, , $state, $subscription] = $this->paidTenant('Zero Store', true);
-        $this->fake()->addPaidInvoice($state->ref, 'in_zero_paid', 0, 'HUF', true, 'subscription_cycle', 0, 3990);
+        $this->fake()->addPaidInvoice($state->ref, 'in_zero_paid', 0, 'HUF', true, 'subscription_cycle', 0, 5990);
         $this->fake()->addPaidInvoice($state->ref, 'in_zero_total', 0, 'HUF', true, 'subscription_cycle', 0, 0);
 
         $this->recorder()->recordPaid($subscription, $this->fake(), $state);
@@ -455,7 +455,7 @@ final class PlatformInvoicingTest extends TestCase
     {
         Queue::fake();
         [, , $state, $subscription] = $this->paidTenant('Mismatch Store', true);
-        $this->fake()->addPaidInvoice($state->ref, 'in_plan', 3990, 'HUF', true);
+        $this->fake()->addPaidInvoice($state->ref, 'in_plan', 5990, 'HUF', true);
 
         $this->recorder()->recordPaid($subscription, $this->fake(), $state, 'plan_mismatch');
 
@@ -470,7 +470,7 @@ final class PlatformInvoicingTest extends TestCase
     public function test_a_difference_between_the_total_and_the_paid_amount_is_flagged(): void
     {
         [, , $state, $subscription] = $this->paidTenant('Credit Store');
-        $this->fake()->addPaidInvoice($state->ref, 'in_credit', 1990, 'HUF', false, 'subscription_update', 0, 3990);
+        $this->fake()->addPaidInvoice($state->ref, 'in_credit', 1990, 'HUF', false, 'subscription_update', 0, 5990);
 
         $this->recorder()->recordPaid($subscription, $this->fake(), $state);
 
@@ -482,7 +482,7 @@ final class PlatformInvoicingTest extends TestCase
     {
         Queue::fake();
         [$tenantId, , $state, $subscription] = $this->paidTenant('Late Store', true);
-        $this->fake()->addPaidInvoice($state->ref, 'in_late', 3990, 'HUF', true);
+        $this->fake()->addPaidInvoice($state->ref, 'in_late', 5990, 'HUF', true);
         $this->recorder()->recordPaid($subscription, $this->fake(), $state);
         $invoice = Invoice::withoutTenantScope()->where('tenant_id', $tenantId)->sole();
         $issuer = $this->issuer(InvoiceIssuanceStatus::Drafted, 'inv-late');
@@ -499,7 +499,7 @@ final class PlatformInvoicingTest extends TestCase
         [$tenantId, $owner] = $this->tenantWithMember();
         DB::table('tenants')->where('id', $tenantId)->update(['country_code' => 'PL']);
         $this->actAsTenant($tenantId);
-        $payload = ['plan' => 'start', 'cycle' => 'monthly'];
+        $payload = ['plan' => 'starter', 'cycle' => 'monthly'];
 
         $this->actingAs($owner)->post('/app/billing/checkout', $payload)->assertSessionHasErrors('checkout');
 

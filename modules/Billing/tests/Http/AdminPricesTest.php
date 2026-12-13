@@ -68,28 +68,28 @@ final class AdminPricesTest extends TestCase
                 ->where('active_version', 1)
                 ->where('versions.0.version', 1)
                 ->where('versions.0.status', 'active')
-                ->where('versions.0.rows', 48)
-                ->has('items', 6)
+                ->where('versions.0.rows', 72)
+                ->has('items', 9)
                 ->where('currencies', ['EUR', 'GBP', 'HUF', 'USD'])
-                ->where('active_prices.plan:start.HUF.monthly', '3990')
-                ->where('active_prices.plan:start.EUR.yearly', '109.00'));
+                ->where('active_prices.plan:starter.HUF.monthly', '5990')
+                ->where('active_prices.plan:starter.EUR.yearly', '169.00'));
     }
 
     public function test_a_valid_draft_is_stored_audited_and_does_not_change_the_live_prices(): void
     {
         $matrix = $this->currentMatrix();
-        $matrix['plan:start']['HUF']['monthly'] = '4990';
-        $matrix['plan:start']['HUF']['yearly'] = '49900';
+        $matrix['plan:starter']['HUF']['monthly'] = '4990';
+        $matrix['plan:starter']['HUF']['yearly'] = '49900';
 
         $this->actingAs($this->admin)
             ->post('/admin/billing/prices', ['reason' => 'Autumn price review', 'prices' => $matrix])
             ->assertRedirect()
             ->assertSessionHas('status', 'billing-price-version-created');
 
-        $this->assertSame(48, Price::query()->where('price_version', 2)->where('status', Price::STATUS_DRAFT)->count());
-        $this->assertSame(4990, (int) Price::query()->where('price_version', 2)->where('item_slug', 'start')->where('currency', 'HUF')->where('cycle', 'monthly')->value('amount_minor'));
-        $this->assertSame(3990, $this->app->make(PublicPriceCatalog::class)->quote('start', [], 'HUF', BillingCycle::Monthly)->total->minorAmount());
-        $this->assertSame(1, $this->app->make(PublicPriceCatalog::class)->quote('start', [], 'HUF', BillingCycle::Monthly)->priceVersion);
+        $this->assertSame(72, Price::query()->where('price_version', 2)->where('status', Price::STATUS_DRAFT)->count());
+        $this->assertSame(4990, (int) Price::query()->where('price_version', 2)->where('item_slug', 'starter')->where('currency', 'HUF')->where('cycle', 'monthly')->value('amount_minor'));
+        $this->assertSame(5990, $this->app->make(PublicPriceCatalog::class)->quote('starter', [], 'HUF', BillingCycle::Monthly)->total->minorAmount());
+        $this->assertSame(1, $this->app->make(PublicPriceCatalog::class)->quote('starter', [], 'HUF', BillingCycle::Monthly)->priceVersion);
 
         $audit = DB::table('core_audit_logs')->where('action', 'billing.price_version.created')->sole();
         $this->assertNull($audit->tenant_id);
@@ -102,7 +102,7 @@ final class AdminPricesTest extends TestCase
     public function test_an_ending_that_breaks_the_pricing_rule_is_rejected(): void
     {
         $matrix = $this->currentMatrix();
-        $matrix['plan:start']['HUF']['monthly'] = '4000';
+        $matrix['plan:starter']['HUF']['monthly'] = '4000';
         $matrix['plan:business']['EUR']['monthly'] = '20.00';
         $matrix['addon:ai']['EUR']['monthly'] = '3.50';
 
@@ -110,7 +110,7 @@ final class AdminPricesTest extends TestCase
             ->postJson('/admin/billing/prices', ['reason' => 'Bad endings', 'prices' => $matrix])
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'prices.plan:start.HUF.monthly',
+                'prices.plan:starter.HUF.monthly',
                 'prices.plan:business.EUR.monthly',
                 'prices.addon:ai.EUR.monthly',
             ]);
@@ -122,8 +122,8 @@ final class AdminPricesTest extends TestCase
     {
         $matrix = $this->currentMatrix();
         unset($matrix['plan:premium']['USD']);
-        $matrix['plan:start']['EUR']['monthly'] = 'ten';
-        $matrix['plan:business']['HUF']['monthly'] = '7990.123';
+        $matrix['plan:starter']['EUR']['monthly'] = 'ten';
+        $matrix['plan:business']['HUF']['monthly'] = '12990.123';
 
         $this->actingAs($this->admin)
             ->postJson('/admin/billing/prices', ['prices' => $matrix])
@@ -136,7 +136,7 @@ final class AdminPricesTest extends TestCase
             ->assertJsonValidationErrors([
                 'prices.plan:premium.USD.monthly',
                 'prices.plan:premium.USD.yearly',
-                'prices.plan:start.EUR.monthly',
+                'prices.plan:starter.EUR.monthly',
                 'prices.plan:business.HUF.monthly',
             ]);
 
