@@ -11,10 +11,12 @@ use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Manufacturing\Contracts\BomStatus;
 use FountainTrade\Manufacturing\Contracts\InvalidProduction;
 use FountainTrade\Manufacturing\Contracts\ProductionOrderStatus;
+use FountainTrade\Manufacturing\Events\MaterialShortageDetected;
 use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Models\BomLine;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Models\ProductionOrderComponent;
+use FountainTrade\Manufacturing\Shortages\EloquentMaterialRequirements;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
 use FountainTrade\Manufacturing\Support\Requirement;
@@ -30,6 +32,7 @@ final readonly class ProductionOrderWriter
         private OrderNumbers $numbers,
         private ModuleGate $gate,
         private OrderAnnouncer $announcer,
+        private OrderAvailability $availability,
     ) {}
 
     public function create(OrderInput $input, ?int $actorId): ProductionOrder
@@ -149,8 +152,9 @@ final readonly class ProductionOrderWriter
             $locked->setAttribute('released_at', now());
             $locked->save();
             $this->announcer->changed('released', $locked, ProductionOrderStatus::Planned, $actorId);
+            $this->reportShortages($locked->load('components'), $actorId);
 
-            return $locked->load('components');
+            return $locked;
         });
     }
 
@@ -207,6 +211,24 @@ final readonly class ProductionOrderWriter
 
             return $locked->load('components');
         });
+    }
+
+    private function reportShortages(ProductionOrder $order, ?int $actorId): void
+    {
+        if (! $this->gate->enabled(EloquentMaterialRequirements::FLAG)) {
+            return;
+        }
+
+        foreach ($this->availability->for($order) as $productId => $row) {
+            if (Quantity::toMillis($row['shortage']) <= 0) {
+                continue;
+            }
+
+            $event = new MaterialShortageDetected($order->tenant_id, $order->id, $productId, $order->location_id, $row['shortage'], $actorId, now()->toImmutable());
+            DB::connection()->afterCommit(static function () use ($event): void {
+                event($event);
+            });
+        }
     }
 
     public function cancel(ProductionOrder $order, string $reason, ?int $actorId): ProductionOrder

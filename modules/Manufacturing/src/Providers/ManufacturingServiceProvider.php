@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use FountainTrade\Manufacturing\Contracts\BomDirectory;
+use FountainTrade\Manufacturing\Contracts\MaterialRequirements;
 use FountainTrade\Manufacturing\Contracts\ProductionOrderDirectory;
 use FountainTrade\Manufacturing\Costing\CatalogComponentCostSource;
 use FountainTrade\Manufacturing\Costing\ComponentCostSource;
@@ -24,6 +25,7 @@ use FountainTrade\Manufacturing\Privacy\ManufacturingTenantData;
 use FountainTrade\Manufacturing\Services\EloquentBomDirectory;
 use FountainTrade\Manufacturing\Services\ManufacturingDataPurger;
 use FountainTrade\Manufacturing\Settings\SettingsStore;
+use FountainTrade\Manufacturing\Shortages\EloquentMaterialRequirements;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -35,6 +37,7 @@ final class ManufacturingServiceProvider extends ServiceProvider
         $this->app->bind(ComponentCostSource::class, CatalogComponentCostSource::class);
         $this->app->singleton(BomDirectory::class, EloquentBomDirectory::class);
         $this->app->singleton(ProductionOrderDirectory::class, EloquentProductionOrderDirectory::class);
+        $this->app->singleton(MaterialRequirements::class, EloquentMaterialRequirements::class);
         $this->app->tag([ManufacturingDataPurger::class], TenantDataPurger::TAG);
         $this->app->tag([BomReferenceGuard::class], ImportRevertGuard::TAG);
         $this->app->tag([ManufacturingTenantData::class], TenantPersonalDataSource::SOURCE_TAG);
