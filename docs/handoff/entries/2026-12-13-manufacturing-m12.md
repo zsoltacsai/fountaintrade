@@ -1,0 +1,5 @@
+### 2026-12-13, Claude, Manufacturing M12: pilot-keményítés, fő folyamat teszt, átvizsgálási térkép
+- Készült: `MainFlowTest` (a fő folyamat egy menetben, API-szinten: anyagjegyzék és műveletek, aktiválás, rendelés, kiadás, hiánylista, hiányos és sikeres készrejelentés selejttel, minőségellenőrzés, költség, riportok, visszavonás, készletegyezés az Inventory oldalán); javítás: a selejtarány riport tizedes-kerekítése (`bcdiv` csonkolt, 14,2857 % helyett 14,28 jött; most kerekít, 14,29); `docs/modules/Manufacturing/review-map.md` (átvizsgálási térkép: határok, invariánsok, pénz- és készletutak, kompromisszumok); a flagek élesítési terve a `details.md`-ben.
+- Nincs megépítve: Playwright böngészős fő folyamat (a DoD F2 böngészős része nyitott; a meglévő `e2e/specs` futó, seedelt stacket kér, ez itt nem futott); negatív készlet (T3 nem kérte), vetített lekötés és teljesítménymérés (nincs pilot-adat, ami indokolná).
+- Kipróbálva: `MainFlowTest` és `ReportTest` (13 teszt zöld).
+- Következő: PR-sorrend: M10, M11, M12; külső átvizsgálás a térkép alapján.

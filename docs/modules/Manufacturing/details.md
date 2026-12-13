@@ -133,6 +133,14 @@ Előtag: `manufacturing_`. `manufacturing_boms`, `_bom_lines`, `_bom_line_substi
 - Belépési ellenőrzés: a célpont `plan`, `apply` és `revert` híváskor újraellenőrzi az `import.boms` flaget, az Import és a Manufacturing csomagot és a futás indítójának `manufacturing.boms.manage` jogát; hiány esetén `import_unavailable` / `import_not_permitted` hiba, a visszavonás `not_permitted` okkal kihagy.
 - Nincs: helyettesítők, melléktermékek, költségek és műveletek importja; az import csak piszkozatot hoz létre.
 
+## Flagek élesítési terve és a pilot-keményítés (M12)
+
+- Sorrend bérlőnként (mind alapból kikapcsolt): 1. `manufacturing.boms` (anyagjegyzék, beállítások); 2. `manufacturing.orders` (rendelés, készrejelentés, visszavonás, riportok); 3. `manufacturing.costing` (költség); 4. `manufacturing.purchase-suggestions` (hiánylista); 5. `manufacturing.routing` (műveletek, minőség); 6. `import.boms` (anyagjegyzék-import); 7. `manufacturing.sale-consumption` **csak** az A6 POS-bekötés után (addig bekapcsolva sem változtat az eladáson).
+- Minden lépés előtt mentés, utána a `MainFlowTest` forgatókönyve kézzel a pilot bérlőn (anyagjegyzék, rendelés, készrejelentés, hiánylista, riport, visszavonás), és a készlet egyezésének ellenőrzése az Inventory oldalán.
+- A negatív készlet (T3), a vetített lekötés és a teljesítménymérés nem készült el: a pilot visszajelzése és mérési adat nélkül nincs rájuk szükség bizonyítva. Ha a pilot kéri, külön szelet.
+- Az `MainFlowTest` egy menetben futtatja a fő folyamatot API-szinten (anyagjegyzék és műveletek, aktiválás, rendelés, kiadás, hiánylista, készrejelentés selejttel, minőségellenőrzés, költség, riportok, visszavonás, készletegyezés). A böngészős (Playwright) változat nincs megírva, ezért a DoD F2 böngészős része nyitott.
+- Átvizsgálási térkép: [`review-map.md`](review-map.md).
+
 ## Jogosultságok (javaslat)
 
 `manufacturing.boms.view` / `.manage`, `manufacturing.orders.view` / `.manage` / `.complete`, `manufacturing.costs.view`, `manufacturing.settings.manage`; a szerepkör-mátrix: [`design.md`](design.md) 14.1 pont. A [`permissions.md`](../../permissions.md) `## manufacturing` szakasza a modulvázzal (M1) készül, mert az a fájl a jogosultsági teszt forrása.
