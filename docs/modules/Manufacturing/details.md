@@ -115,6 +115,15 @@ Előtag: `manufacturing_`. `manufacturing_boms`, `_bom_lines`, `_bom_line_substi
 - **Későbbi POS-bekötés (A6) előtt tisztázandó (nyitott pont):** a resolver egyszintű: a BOM komponenseit adja, a félkész komponenst nem bontja tovább alapanyagra (a mélyebb BOM-ot a kassza a félkész saját készletéből fogyasztja), és nem választ helyettesítőt (a BOM helyettesítői csak a gyártási készrejelentésen érvényesek). Az M9 leírása ezt kéri, de a POS-bekötés előtt el kell dönteni, kell-e többszintű bontás és helyettesítő-választás az eladáskor, és ki dönt a kiadandó tételről.
 - **Ami nincs megépítve (A6, POS + Inventory, Architekt):** a POS eladása és visszárúja még nem hívja a resolvert, az offline szinkron (`allowNegative`) viselkedése nincs eldöntve, a kassza nem mutatja az eladható mennyiséget, a Channels készletszinkron nem használja. A komponens-kiadás okát (`StockMovementReason`) és a visszáru megfordítását a POS oldalán kell megvalósítani. Amíg ez nincs, a flag bekapcsolása nem változtat az eladás működésén.
 
+## Műveletek és minőségellenőrzés (M10, `manufacturing.routing` flag, API)
+
+- Táblák: `manufacturing_bom_operations` (sorszám, név, tervezett perc), `manufacturing_order_operations` (a rendelés pillanatképe, állapot `pending`/`in_progress`/`done`, kezdés, befejezés, tényleges perc), `manufacturing_quality_checks` (vizsgált, elfogadott, selejt mennyiség, megjegyzés, `operation_key`, opcionális készrejelentés-hivatkozás; változtathatatlan).
+- Az anyagjegyzék műveletlistáját csak piszkozaton lehet cserélni (`PUT boms/{bom}/operations`, legfeljebb 50 sor, 0–100 000 perc, `boms.manage`); új verzió átveszi a műveleteket. A rendelés kiadásakor a lista pillanatképként másolódik, az újrakiadás idempotens.
+- `POST orders/{order}/operations/{operation}/start|finish` (`orders.complete`): csak kiadott, folyamatban lévő vagy részben teljesített rendelésen; ismétlés idempotens; a tényleges perc megadható, különben az eltelt idő.
+- `POST orders/{order}/quality-checks` (`orders.complete`): `elfogadott + selejt = vizsgált`, vizsgált > 0, megjegyzés legfeljebb 500 karakter; a hivatkozott készrejelentés ugyanahhoz a rendeléshez tartozó `completion` típusú legyen; a tervezett és a lemondott rendelésen nincs minőségellenőrzés.
+- Megőrzés: a minőségellenőrzés rögzítője és megjegyzése a lejárt készrejelentésekkel együtt anonimizálódik; a bérlői export és törlés a megjegyzést és a rögzítőt kezeli.
+- **Nincs megépítve:** Vue felület; újramunka (T16 nyitott tulajdonosi döntés); a befejezetlen művelet nem akadályozza a készrejelentést; a tényleges percek nem költségelemek.
+
 ## Jogosultságok (javaslat)
 
 `manufacturing.boms.view` / `.manage`, `manufacturing.orders.view` / `.manage` / `.complete`, `manufacturing.costs.view`, `manufacturing.settings.manage`; a szerepkör-mátrix: [`design.md`](design.md) 14.1 pont. A [`permissions.md`](../../permissions.md) `## manufacturing` szakasza a modulvázzal (M1) készül, mert az a fájl a jogosultsági teszt forrása.

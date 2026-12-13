@@ -7,6 +7,7 @@ use FountainTrade\Manufacturing\Http\Controllers\HelpController;
 use FountainTrade\Manufacturing\Http\Controllers\OrderController;
 use FountainTrade\Manufacturing\Http\Controllers\OverviewController;
 use FountainTrade\Manufacturing\Http\Controllers\ReportController;
+use FountainTrade\Manufacturing\Http\Controllers\RoutingController;
 use FountainTrade\Manufacturing\Http\Controllers\SettingsController;
 use FountainTrade\Manufacturing\Http\Controllers\ShortageController;
 use Illuminate\Support\Facades\Route;
@@ -41,6 +42,14 @@ Route::middleware(['web', 'feature:manufacturing.boms', 'auth', 'verified', 'ten
             ->whereNumber('bom')
             ->middleware('feature:manufacturing.costing')
             ->name('boms.cost');
+        Route::get('boms/{bom}/operations', [RoutingController::class, 'bomOperations'])
+            ->whereNumber('bom')
+            ->middleware('feature:manufacturing.routing')
+            ->name('boms.operations.index');
+        Route::put('boms/{bom}/operations', [RoutingController::class, 'replaceBomOperations'])
+            ->whereNumber('bom')
+            ->middleware('feature:manufacturing.routing')
+            ->name('boms.operations.update');
         Route::post('boms/{bom}/versions', [BomController::class, 'newVersion'])
             ->whereNumber('bom')
             ->name('boms.versions.store');
@@ -75,6 +84,19 @@ Route::middleware(['web', 'feature:manufacturing.orders', 'auth', 'verified', 't
         Route::get('reports/{report}/export', [ReportController::class, 'export'])
             ->where('report', ReportController::KEYS)
             ->name('reports.export');
+        Route::middleware('feature:manufacturing.routing')->group(function (): void {
+            Route::post('orders/{order}/operations/{operation}/start', [RoutingController::class, 'start'])
+                ->whereNumber('order')
+                ->whereNumber('operation')
+                ->name('orders.operations.start');
+            Route::post('orders/{order}/operations/{operation}/finish', [RoutingController::class, 'finish'])
+                ->whereNumber('order')
+                ->whereNumber('operation')
+                ->name('orders.operations.finish');
+            Route::post('orders/{order}/quality-checks', [RoutingController::class, 'qualityCheck'])
+                ->whereNumber('order')
+                ->name('orders.quality-checks.store');
+        });
         Route::get('orders/create', [OrderController::class, 'create'])
             ->name('orders.create');
         Route::post('orders', [OrderController::class, 'store'])

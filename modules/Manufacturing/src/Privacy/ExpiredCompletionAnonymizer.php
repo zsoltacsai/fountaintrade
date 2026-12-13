@@ -24,14 +24,28 @@ final readonly class ExpiredCompletionAnonymizer implements ExpiredRecordAnonymi
 
     public function anonymizeBefore(int $tenantId, CarbonImmutable $recordedBefore): ErasureOutcome
     {
-        $anonymized = 0;
+        $anonymized = $this->clear('manufacturing_completions', 'occurred_at', $tenantId, $recordedBefore, ['actor_id' => null, 'reason' => null], ['actor_id', 'reason'])
+            + $this->clear('manufacturing_quality_checks', 'occurred_at', $tenantId, $recordedBefore, ['actor_id' => null, 'note' => null], ['actor_id', 'note']);
+
+        return new ErasureOutcome('manufacturing_completions', anonymized: $anonymized);
+    }
+
+    /**
+     * @param  array<string, null>  $values
+     * @param  list<string>  $columns
+     */
+    private function clear(string $table, string $timeColumn, int $tenantId, CarbonImmutable $before, array $values, array $columns): int
+    {
+        $cleared = 0;
 
         do {
-            $ids = $this->database->table('manufacturing_completions')
+            $ids = $this->database->table($table)
                 ->where('tenant_id', $tenantId)
-                ->where('occurred_at', '<', $recordedBefore)
-                ->where(static function ($query): void {
-                    $query->whereNotNull('actor_id')->orWhereNotNull('reason');
+                ->where($timeColumn, '<', $before)
+                ->where(static function ($query) use ($columns): void {
+                    foreach ($columns as $column) {
+                        $query->orWhereNotNull($column);
+                    }
                 })
                 ->orderBy('id')
                 ->limit(self::CHUNK)
@@ -42,9 +56,9 @@ final readonly class ExpiredCompletionAnonymizer implements ExpiredRecordAnonymi
                 break;
             }
 
-            $anonymized += $this->database->table('manufacturing_completions')->whereIn('id', $ids)->update(['actor_id' => null, 'reason' => null]);
+            $cleared += $this->database->table($table)->whereIn('id', $ids)->update($values);
         } while (count($ids) === self::CHUNK);
 
-        return new ErasureOutcome('manufacturing_completions', anonymized: $anonymized);
+        return $cleared;
     }
 }

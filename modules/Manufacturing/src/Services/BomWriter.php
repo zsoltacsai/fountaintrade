@@ -13,6 +13,7 @@ use FountainTrade\Manufacturing\Events\BomChanged;
 use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Models\BomLine;
 use FountainTrade\Manufacturing\Models\BomLineSubstitute;
+use FountainTrade\Manufacturing\Models\BomOperation;
 use FountainTrade\Manufacturing\Models\BomOutput;
 use FountainTrade\Manufacturing\Support\BomGraph;
 use FountainTrade\Manufacturing\Support\ModuleGate;
@@ -159,6 +160,10 @@ final readonly class BomWriter
                     'quantity' => $output->quantity,
                     'cost_share_basis_points' => $output->cost_share_basis_points,
                 ]);
+            }
+
+            foreach (BomOperation::query()->where('bom_id', $source->id)->orderBy('line_no')->get() as $operation) {
+                BomOperation::query()->create(['bom_id' => $bom->id, 'line_no' => $operation->line_no, 'name' => $operation->name, 'planned_minutes' => $operation->planned_minutes]);
             }
 
             $this->announce('created', $bom, $actorId);

@@ -1,0 +1,1 @@
+- Műveletek és minőségellenőrzés (M10, `manufacturing.routing` flag): anyagjegyzék-műveletek, a kiadáskor készülő rendelés-pillanatkép, művelet indítása és befejezése, változtathatatlan és idempotens minőségellenőrzés; API-first, felület és újramunka (T16) nélkül.

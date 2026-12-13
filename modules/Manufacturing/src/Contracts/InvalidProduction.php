@@ -184,6 +184,16 @@ final class InvalidProduction extends RuntimeException
         return new self('insufficient_components', $shortages);
     }
 
+    public static function invalidOperation(): self
+    {
+        return new self('invalid_operation');
+    }
+
+    public static function invalidQualityCheck(): self
+    {
+        return new self('invalid_quality_check');
+    }
+
     public static function invalidPeriod(): self
     {
         return new self('invalid_period');

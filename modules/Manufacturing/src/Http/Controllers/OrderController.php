@@ -18,7 +18,9 @@ use FountainTrade\Manufacturing\Http\Requests\ReverseCompletionRequest;
 use FountainTrade\Manufacturing\Http\Requests\SaveOrderRequest;
 use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Models\Completion;
+use FountainTrade\Manufacturing\Models\OrderOperation;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
+use FountainTrade\Manufacturing\Models\QualityCheck;
 use FountainTrade\Manufacturing\Orders\AssemblyService;
 use FountainTrade\Manufacturing\Orders\CompletionInput;
 use FountainTrade\Manufacturing\Orders\CompletionWriter;
@@ -26,6 +28,8 @@ use FountainTrade\Manufacturing\Orders\OrderAvailability;
 use FountainTrade\Manufacturing\Orders\OrderInput;
 use FountainTrade\Manufacturing\Orders\ProductionOrderWriter;
 use FountainTrade\Manufacturing\Orders\ReversalWriter;
+use FountainTrade\Manufacturing\Routing\RoutingPresenter;
+use FountainTrade\Manufacturing\Routing\RoutingWriter;
 use FountainTrade\Manufacturing\Settings\SettingsStore;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
@@ -110,6 +114,7 @@ final readonly class OrderController
         $availability = $order->status->isOpen() ? $this->availability->for($order) : null;
         $canManage = $request->user()?->can('manufacturing.orders.manage') ?? false;
         $withCosts = $this->costsVisible($request);
+        $routing = $this->gate->enabled(RoutingWriter::FLAG);
 
         return $this->respond($request, 'manufacturing/OrderEdit', [
             'order' => $this->presenter->present($order, $products, $this->presenter->locationNames(), $availability ?? $this->plainComponents($order)),
@@ -120,6 +125,8 @@ final readonly class OrderController
             'completions' => array_values(Completion::query()->where('order_id', $order->id)->with('lines.lots')->orderBy('sequence')->get()->map(fn (Completion $completion): array => $this->presenter->presentCompletion($completion, $withCosts))->all()),
             'costs' => $withCosts ? $this->presenter->presentCosts($order) : null,
             'planned_costs' => $withCosts ? $this->plannedCosts($order) : null,
+            'operations' => $routing ? array_values(OrderOperation::query()->where('order_id', $order->id)->orderBy('line_no')->get()->map(static fn (OrderOperation $operation): array => RoutingPresenter::orderOperation($operation))->all()) : [],
+            'quality_checks' => $routing ? array_values(QualityCheck::query()->where('order_id', $order->id)->orderBy('id')->get()->map(static fn (QualityCheck $check): array => RoutingPresenter::qualityCheck($check))->all()) : [],
         ]);
     }
 
