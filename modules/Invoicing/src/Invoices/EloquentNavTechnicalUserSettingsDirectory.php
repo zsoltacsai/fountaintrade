@@ -5,40 +5,88 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\Invoices;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Invoicing\Contracts\NavCredentialsRotation;
+use FountainTrade\Invoicing\Contracts\NavEnvironment;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserCredentials;
 use FountainTrade\Invoicing\Contracts\NavTechnicalUserSettingsDirectory;
 use FountainTrade\Invoicing\Events\NavTechnicalUserCredentialsChanged;
+use FountainTrade\Invoicing\Models\NavProductionCredential;
 use FountainTrade\Invoicing\Models\NavTechnicalUserSetting;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use SensitiveParameter;
 
 final readonly class EloquentNavTechnicalUserSettingsDirectory implements NavTechnicalUserSettingsDirectory
 {
-    public function credentials(): ?NavTechnicalUserCredentials
+    public function credentials(NavEnvironment $environment = NavEnvironment::Test): ?NavTechnicalUserCredentials
     {
-        $values = NavTechnicalUserSetting::query()->value('credentials');
+        $values = $this->query($environment)->value('credentials');
 
         return is_array($values) ? new NavTechnicalUserCredentials($values) : null;
     }
 
-    public function save(#[SensitiveParameter] array $values): NavTechnicalUserCredentials
+    public function save(#[SensitiveParameter] array $values, NavEnvironment $environment = NavEnvironment::Test): NavTechnicalUserCredentials
     {
-        $setting = NavTechnicalUserSetting::query()->firstOrNew();
+        $setting = $this->query($environment)->firstOrNew();
         $previous = $setting->credentials ?? [];
         $merged = [...$previous, ...$values];
-        $setting->forceFill(['credentials' => $merged])->save();
+        $changes = $this->changes($previous, $merged);
 
-        $this->recordChange($setting->tenant_id, $previous, $merged);
+        if ($changes === null) {
+            $setting->forceFill(['credentials' => $merged])->save();
+
+            return new NavTechnicalUserCredentials($merged);
+        }
+
+        $setting->forceFill(['credentials' => $merged, 'credentials_changed_at' => CarbonImmutable::now()])->save();
+        $this->recordChange($setting->tenant_id, $environment, $changes);
 
         return new NavTechnicalUserCredentials($merged);
+    }
+
+    public function rotation(NavEnvironment $environment = NavEnvironment::Test): ?NavCredentialsRotation
+    {
+        $setting = $this->query($environment)->first();
+
+        if ($setting === null) {
+            return null;
+        }
+
+        return new NavCredentialsRotation(
+            $setting->credentials_changed_at === null ? null : CarbonImmutable::instance($setting->credentials_changed_at),
+            $setting->credentials_verified_at === null ? null : CarbonImmutable::instance($setting->credentials_verified_at),
+        );
+    }
+
+    public function markVerified(NavEnvironment $environment = NavEnvironment::Test): void
+    {
+        $setting = $this->query($environment)->first();
+
+        if ($setting === null) {
+            return;
+        }
+
+        $setting->forceFill(['credentials_verified_at' => CarbonImmutable::now()])->save();
+    }
+
+    /**
+     * @return Builder<NavTechnicalUserSetting>|Builder<NavProductionCredential>
+     */
+    private function query(NavEnvironment $environment): Builder
+    {
+        return match ($environment) {
+            NavEnvironment::Test => NavTechnicalUserSetting::query(),
+            NavEnvironment::Production => NavProductionCredential::query(),
+        };
     }
 
     /**
      * @param  array<string, string>  $previous
      * @param  array<string, string>  $current
+     * @return array{set: list<string>, changed: list<string>, removed: list<string>}|null
      */
-    private function recordChange(int $tenantId, #[SensitiveParameter] array $previous, #[SensitiveParameter] array $current): void
+    private function changes(#[SensitiveParameter] array $previous, #[SensitiveParameter] array $current): ?array
     {
         $set = [];
         $changed = [];
@@ -62,18 +110,27 @@ final readonly class EloquentNavTechnicalUserSettingsDirectory implements NavTec
         }
 
         if ($set === [] && $changed === [] && $removed === []) {
-            return;
+            return null;
         }
 
+        return ['set' => $set, 'changed' => $changed, 'removed' => $removed];
+    }
+
+    /**
+     * @param  array{set: list<string>, changed: list<string>, removed: list<string>}  $changes
+     */
+    private function recordChange(int $tenantId, NavEnvironment $environment, array $changes): void
+    {
         $actorId = Auth::id();
 
         Event::dispatch(new NavTechnicalUserCredentialsChanged(
             tenantId: $tenantId,
             actorId: is_numeric($actorId) ? (int) $actorId : null,
-            set: $set,
-            changed: $changed,
-            removed: $removed,
+            set: $changes['set'],
+            changed: $changes['changed'],
+            removed: $changes['removed'],
             occurredAt: CarbonImmutable::now(),
+            environment: $environment->value,
         ));
     }
 }
