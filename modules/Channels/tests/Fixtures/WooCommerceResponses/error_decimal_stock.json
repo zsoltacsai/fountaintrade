@@ -1,0 +1,27 @@
+{
+    "status": 400,
+    "headers": {
+        "allow": "GET, POST, PUT, PATCH, DELETE",
+        "content-type": "application/json; charset=UTF-8",
+        "link": "<https://shop.example.test/wp-json/>; rel=\"https://api.w.org/\""
+    },
+    "body": {
+        "code": "rest_invalid_param",
+        "message": "Invalid parameter(s): stock_quantity",
+        "data": {
+            "status": 400,
+            "params": {
+                "stock_quantity": "stock_quantity is not of type integer."
+            },
+            "details": {
+                "stock_quantity": {
+                    "code": "rest_invalid_type",
+                    "message": "stock_quantity is not of type integer.",
+                    "data": {
+                        "param": "stock_quantity"
+                    }
+                }
+            }
+        }
+    }
+}

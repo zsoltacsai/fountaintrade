@@ -1,0 +1,13 @@
+{
+    "status": 200,
+    "body": {
+        "environment": {
+            "home_url": "https://shop.example.test",
+            "site_url": "https://shop.example.test",
+            "version": "11.3.2",
+            "wp_version": "7.2",
+            "external_object_cache": null,
+            "php_version": "8.4.28"
+        }
+    }
+}

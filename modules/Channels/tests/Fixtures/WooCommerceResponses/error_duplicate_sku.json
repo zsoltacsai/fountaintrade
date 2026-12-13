@@ -1,0 +1,17 @@
+{
+    "status": 400,
+    "headers": {
+        "allow": "GET, POST, PUT, PATCH, DELETE",
+        "content-type": "application/json; charset=UTF-8",
+        "link": "<https://shop.example.test/wp-json/>; rel=\"https://api.w.org/\""
+    },
+    "body": {
+        "code": "product_invalid_sku",
+        "message": "Invalid or duplicated SKU.",
+        "data": {
+            "status": 400,
+            "resource_id": 10,
+            "unique_sku": "SIM-001-1"
+        }
+    }
+}

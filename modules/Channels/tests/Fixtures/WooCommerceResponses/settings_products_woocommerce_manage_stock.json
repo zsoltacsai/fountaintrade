@@ -1,0 +1,17 @@
+{
+    "status": 200,
+    "headers": {
+        "allow": "GET, POST, PUT, PATCH",
+        "content-type": "application/json; charset=UTF-8",
+        "link": "<https://shop.example.test/wp-json/>; rel=\"https://api.w.org/\""
+    },
+    "body": {
+        "id": "woocommerce_manage_stock",
+        "label": "Manage stock",
+        "description": "Enable stock management",
+        "type": "checkbox",
+        "default": "yes",
+        "value": "yes",
+        "group_id": "products"
+    }
+}

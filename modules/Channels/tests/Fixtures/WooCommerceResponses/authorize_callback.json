@@ -1,0 +1,14 @@
+{
+    "headers": {
+        "user-agent": "WordPress/7.2; https://shop.example.test",
+        "content-length": "193",
+        "content-type": "application/json;charset=UTF-8"
+    },
+    "body": {
+        "key_id": 1,
+        "user_id": "sim-tenant-1",
+        "consumer_key": "ck_fixture",
+        "consumer_secret": "cs_fixture",
+        "key_permissions": "read_write"
+    }
+}

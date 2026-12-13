@@ -1,0 +1,18 @@
+{
+    "status": 200,
+    "headers": {
+        "allow": "GET, POST, PUT, PATCH",
+        "content-type": "application/json; charset=UTF-8",
+        "link": "<https://shop.example.test/wp-json/>; rel=\"https://api.w.org/\""
+    },
+    "body": {
+        "id": "woocommerce_prices_include_tax",
+        "label": "Prices entered with tax",
+        "description": "",
+        "type": "radio",
+        "default": "no",
+        "tip": "This option is important as it will affect how you input prices. If you select \"Yes\", enter prices including your base location's tax rate, the baseline for tax calculations. Changing this option will not update existing products.",
+        "value": "yes",
+        "group_id": "tax"
+    }
+}

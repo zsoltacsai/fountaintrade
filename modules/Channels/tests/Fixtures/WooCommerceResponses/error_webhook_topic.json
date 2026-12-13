@@ -1,0 +1,15 @@
+{
+    "status": 400,
+    "headers": {
+        "allow": "GET, POST",
+        "content-type": "application/json; charset=UTF-8",
+        "link": "<https://shop.example.test/wp-json/>; rel=\"https://api.w.org/\""
+    },
+    "body": {
+        "code": "woocommerce_rest_shop_webhook_invalid_topic",
+        "message": "Webhook topic is required and must be valid.",
+        "data": {
+            "status": 400
+        }
+    }
+}

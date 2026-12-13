@@ -1,0 +1,1 @@
+- WooCommerce tesztkörnyezet (`ops/woocommerce-sim`), mérési dokumentum és fixture-ök a csatlakozó előkészítéséhez (C2); alkalmazáskód nincs.
