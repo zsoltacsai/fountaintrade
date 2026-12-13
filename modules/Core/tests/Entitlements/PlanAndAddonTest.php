@@ -130,6 +130,9 @@ final class PlanAndAddonTest extends TestCase
         $planId = Plan::query()->where('slug', 'start')->firstOrFail()->id;
 
         $migration = require database_path('../modules/Core/database/migrations/2026_12_23_100000_apply_d29_plan_structure_to_core_plans.php');
+        $tenant = Tenant::create(['name' => 'Existing Business']);
+        $this->app->make(Entitlements::class)->assignPlanForTenant($tenant->id, PlanSlug::Business);
+
         $migration->up();
         $migration->up();
 
@@ -143,6 +146,40 @@ final class PlanAndAddonTest extends TestCase
         $start = Plan::query()->where('slug', 'start')->firstOrFail();
         $this->assertSame($planId, $start->id);
         $this->assertFalse($start->is_public);
+
+        $this->app->make(ManagesTenantContext::class)->runAs($tenant->id, function (): void {
+            $entitlements = $this->app->make(Entitlements::class);
+            $this->assertTrue($entitlements->hasModule('manufacturing'));
+            $this->assertSame(3, $entitlements->limit('locations'));
+            $this->assertSame(10, $entitlements->limit('users'));
+            $this->assertSame(20000, $entitlements->limit('products'));
+        });
+
+        $newTenant = Tenant::create(['name' => 'New Business']);
+        $this->app->make(Entitlements::class)->assignPlanForTenant($newTenant->id, PlanSlug::Business);
+        $this->app->make(ManagesTenantContext::class)->runAs($newTenant->id, function (): void {
+            $entitlements = $this->app->make(Entitlements::class);
+            $this->assertFalse($entitlements->hasModule('manufacturing'));
+            $this->assertSame(1, $entitlements->limit('locations'));
+            $this->assertSame(1500, $entitlements->limit('products'));
+        });
+    }
+
+    public function test_the_d29_migration_down_restores_the_previous_plan_rows(): void
+    {
+        $this->app->make(PlanSeeder::class)->run();
+        $migration = require database_path('../modules/Core/database/migrations/2026_12_23_100000_apply_d29_plan_structure_to_core_plans.php');
+
+        $migration->down();
+
+        $business = Plan::query()->where('slug', 'business')->firstOrFail();
+        $this->assertSame(7990, $business->prices['HUF']);
+        $this->assertSame(20000, $business->default_limits['products']);
+        $this->assertSame(3, $business->default_limits['locations']);
+        $this->assertContains('manufacturing', $business->default_modules);
+        $this->assertSame(14990, Plan::query()->where('slug', 'premium')->firstOrFail()->prices['HUF']);
+        $this->assertSame(50, Plan::query()->where('slug', 'premium')->firstOrFail()->default_limits['users']);
+        $this->assertTrue(Plan::query()->where('slug', 'start')->firstOrFail()->is_public);
     }
 
     public function test_the_manufacturing_migration_adds_the_module_to_existing_paid_plans_once(): void
