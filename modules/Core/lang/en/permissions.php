@@ -81,6 +81,14 @@ return [
             'invoices' => [
                 'view' => 'View invoices',
                 'manage' => 'Create, edit and delete draft invoices',
+                'issue' => 'Issue invoices, and issue modification and storno documents',
+                'send' => 'Send issued invoices to the buyer by e-mail',
+            ],
+            'tax-reporting' => [
+                'view' => 'View the tax authority reporting status and messages',
+            ],
+            'own' => [
+                'manage' => 'Activate and configure the own invoicer',
             ],
         ],
         'purchasing' => [

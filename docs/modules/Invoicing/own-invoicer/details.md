@@ -11,7 +11,7 @@
 
 | Rész | Állapot |
 |---|---|
-| Terv, szeletek, döntési lista | kész; a Tulajdonos 2026-12-13-án a TD1, TD2, TD3, TD8, TD24 pontot elfogadta, a TD10 és a TD12 részben döntött, a többi nyitott; az OI0a és az OI0b indulhat |
+| Terv, szeletek, döntési lista | kész; a Tulajdonos 2026-12-13-án a TD1, TD2, TD3, TD8, TD24 pontot elfogadta, a TD10 és a TD12 részben döntött, a többi nyitott; az OI0a elkészült (PR #232), az OI0b Invoicing-specifikus része elkészült és átnézésre vár; a korlátkulcsokat a D29 (#238, #239) vette fel, a modulok csomagba sorolása az OI1 és az OI6 szeletével jön |
 | Szerződések (`Invoicing\Contracts\Country`, `InvoicePdfStore`) | kész (OI0a, 2026-12-13): országprofil-szerződések, nyilvántartás, szerződéses tesztkészlet, `VatTreatmentCatalog`, `InvoicePdfStore`, additív számlamezők; a mag még nem hívja őket |
 | `invoicing-own` modul | nincs; OI1–OI5, OI9 |
 | `invoicing-hu` modul | nincs; OI6–OI8, OI10–OI13, OI16, OI18 |

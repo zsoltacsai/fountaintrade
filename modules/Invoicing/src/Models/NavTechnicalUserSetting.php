@@ -14,10 +14,12 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $tenant_id
  * @property array<string, string> $credentials
+ * @property Carbon|null $credentials_changed_at
+ * @property Carbon|null $credentials_verified_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['credentials'])]
+#[Fillable(['credentials', 'credentials_changed_at', 'credentials_verified_at'])]
 #[Hidden(['credentials'])]
 final class NavTechnicalUserSetting extends Model
 {
@@ -27,6 +29,10 @@ final class NavTechnicalUserSetting extends Model
 
     protected function casts(): array
     {
-        return ['credentials' => 'encrypted:array'];
+        return [
+            'credentials' => 'encrypted:array',
+            'credentials_changed_at' => 'datetime',
+            'credentials_verified_at' => 'datetime',
+        ];
     }
 }

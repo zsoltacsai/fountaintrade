@@ -90,6 +90,12 @@ Az `import.run` önmagában nem elég: az adott import célja a saját jogosults
 |---|---|---|---|---|---|
 | `invoicing.invoices.view` | ✓ | ✓ | – | ✓ | számlák listájának és adatainak megtekintése |
 | `invoicing.invoices.manage` | ✓ | ✓ | – | – | piszkozat-számla létrehozása, módosítása és törlése |
+| `invoicing.invoices.issue` | ✓ | ✓ | – | – | számla kiállítása, egyeztetése (`reconcile`), módosító és sztornó bizonylat; a privát API `invoices:issue` hatóköre is ezt kéri |
+| `invoicing.invoices.send` | ✓ | ✓ | – | – | a kiállított számla e-mailben küldése és újraküldése (a küldés végpontja a saját számlázóval jön) |
+| `invoicing.tax-reporting.view` | ✓ | ✓ | – | ✓ | az adóhatósági beküldés állapota, a hatósági üzenetek és az ellenőrzési export (a felület a saját számlázóval jön) |
+| `invoicing.own.manage` | ✓ | – | – | – | a saját számlázó aktiválása, számlatömb, arculat és az adóhatósági kulcsok (a felület az OI1–OI7 szeletekkel jön; megerősített jelszóval) |
+
+A `invoicing.invoices.issue` és `.send` jogot a `2026_12_26_110000_grant_invoice_issue_and_send_to_custom_roles` adatmigráció minden egyedi szerepkörnek megadja, amelyik ma `invoicing.invoices.manage` jogot tart, így aki a szétválasztás előtt kiállíthatott, utána is kiállíthat; a rendszerszerepkörök (Tulajdonos, Vezető) a modul `module.json` fájlja szerint kapják.
 
 ## manufacturing
 

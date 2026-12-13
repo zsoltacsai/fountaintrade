@@ -1,0 +1,1 @@
+- A NAV-token kérés a közös `invoicing.nav.software` konfigurációból olvassa a szoftveradatokat; a `config/invoicing-nav-incoming.php` csak a `sandbox_url`-t tartja (OI0b).

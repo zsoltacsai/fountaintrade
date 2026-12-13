@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use FountainTrade\Invoicing\Contracts\NavSoftwareIdentifier;
+
 return [
     'providers' => [],
     'rejection_grace_seconds' => 900,
@@ -15,6 +17,18 @@ return [
         'object_lock' => [
             'enabled' => false,
             'mode' => 'COMPLIANCE',
+        ],
+    ],
+    'nav' => [
+        'software' => [
+            'id' => NavSoftwareIdentifier::PLACEHOLDER,
+            'name' => 'Vendolum',
+            'operation' => 'ONLINE_SERVICE',
+            'main_version' => '2.0',
+            'dev_name' => 'Fountainbridge',
+            'dev_contact' => 'contact@vendolum.com',
+            'country_code' => 'HU',
+            'tax_number' => null,
         ],
     ],
     'development_issuer' => [

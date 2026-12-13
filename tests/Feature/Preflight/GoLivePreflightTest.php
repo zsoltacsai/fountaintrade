@@ -61,6 +61,19 @@ final class GoLivePreflightTest extends TestCase
         $this->assertSame('ok', $this->statusOf($report, 'reference-data'));
     }
 
+    public function test_a_real_software_id_passes_and_the_placeholder_only_warns_outside_production(): void
+    {
+        [, $report] = $this->preflight();
+
+        $this->assertSame('ok', $this->statusOf($report, 'invoicing-nav-software-id'));
+
+        config(['app.env' => 'staging', 'invoicing.nav.software.id' => 'FOUNTAINTRADE-2000']);
+
+        [, $report] = $this->preflight();
+
+        $this->assertSame('warn', $this->statusOf($report, 'invoicing-nav-software-id'));
+    }
+
     public function test_the_text_output_lists_every_check_and_a_summary(): void
     {
         $this->artisan('ft:preflight')
@@ -137,6 +150,13 @@ final class GoLivePreflightTest extends TestCase
             'object lock with an unknown mode' => [['invoicing.retention.object_lock.enabled' => true, 'invoicing.retention.object_lock.mode' => 'WORM', 'invoicing.retention.platform_tenant_id' => 1], 'invoicing-object-lock'],
             'object lock without a platform tenant' => [['invoicing.retention.object_lock.enabled' => true, 'invoicing.retention.platform_tenant_id' => null], 'invoicing-object-lock'],
             'issuance on without a platform tenant' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => null], 'invoicing-platform-tenant'],
+            'NAV software id of seventeen characters' => [['invoicing.nav.software.id' => 'FOUNTAINTRADE-200'], 'invoicing-nav-software-id'],
+            'NAV software id with lower case letters' => [['invoicing.nav.software.id' => 'fountaintrade-2000'], 'invoicing-nav-software-id'],
+            'NAV software id of nineteen characters' => [['invoicing.nav.software.id' => 'FOUNTAINTRADE-20000'], 'invoicing-nav-software-id'],
+            'NAV software id with a forbidden character' => [['invoicing.nav.software.id' => 'FOUNTAINTRADE_2000'], 'invoicing-nav-software-id'],
+            'NAV software id that is still the placeholder in production' => [['invoicing.nav.software.id' => 'FOUNTAINTRADE-2000'], 'invoicing-nav-software-id'],
+            'NAV software id that is empty' => [['invoicing.nav.software.id' => ''], 'invoicing-nav-software-id'],
+            'NAV software contact that is not an e-mail address' => [['invoicing.nav.software.dev_contact' => 'support'], 'invoicing-nav-software-contact'],
         ];
     }
 
@@ -663,6 +683,7 @@ final class GoLivePreflightTest extends TestCase
     {
         config([
             'app.env' => 'production',
+            'invoicing.nav.software.id' => 'VENDOLUM-NAV-00001',
             'app.debug' => false,
             'app.url' => 'https://vendolum.com',
             'app.key' => 'base64:'.base64_encode(str_repeat('a', 32)),

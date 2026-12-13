@@ -20,10 +20,11 @@ final readonly class NavTechnicalUserCredentialsChanged
         public array $changed,
         public array $removed,
         public CarbonImmutable $occurredAt,
+        public string $environment = 'test',
     ) {}
 
     /**
-     * @return array{tenant_id: int, actor_id: int|null, set: list<string>, changed: list<string>, removed: list<string>, occurred_at: string}
+     * @return array{tenant_id: int, actor_id: int|null, set: list<string>, changed: list<string>, removed: list<string>, occurred_at: string, environment: string}
      */
     public function toAuditContext(): array
     {
@@ -34,6 +35,7 @@ final readonly class NavTechnicalUserCredentialsChanged
             'changed' => $this->changed,
             'removed' => $this->removed,
             'occurred_at' => $this->occurredAt->toIso8601String(),
+            'environment' => $this->environment,
         ];
     }
 }
