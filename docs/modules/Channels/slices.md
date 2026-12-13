@@ -53,7 +53,7 @@
 ### C1b – Hamis csatlakozó és a csatlakozó szerződéses tesztkészlete
 
 - **Cél:** a közös mag a valódi bolt nélkül tesztelhető; a csatlakozók viselkedését egy közös tesztkészlet rögzíti (design 12.1, 12.2).
-- **Érintett:** `modules/Channels/tests` (`FakeConnector`: memóriabeli bolt termékekkel és rendelésekkel, vezérelhető hibákkal: 429 `Retry-After`-rel, 5xx, időtúllépés, részleges köteg, eltűnt termék, bizonytalan kimenetű létrehozás; hívásszámlálók); elvont `ChannelConnectorContractTest` (a `ChannelConnector` minden műveletére: siker, a `ConnectorFailure` okai, tételenkénti `PushResult`, lapozás), amelyet a `FakeConnector` tesztje örököl; rövid leírás a `details.md`-ben arról, hogyan köti be egy motor-modul ugyanezt a készletet.
+- **Érintett:** `modules/Channels/tests` (`FakeConnector`: memóriabeli bolt termékekkel és rendelésekkel, vezérelhető hibákkal: 429 `Retry-After`-rel, 5xx, időtúllépés, részleges köteg, eltűnt termék, bizonytalan kimenetű létrehozás; hívásszámlálók); elvont `AbstractChannelConnectorContract` (a `ChannelConnector` minden műveletére: siker, a `ConnectorFailure` okai, tételenkénti `PushResult`, lapozás), amelyet a `FakeConnector` tesztje örököl; rövid leírás a `details.md`-ben arról, hogyan köti be egy motor-modul ugyanezt a készletet.
 - **Nem része:** alkalmazáskód a modul `src/` mappájában a C1a típusain túl; HTTP-hívás.
 - **Elfogadás:** (1) a `FakeConnector` átmegy a szerződéses tesztkészleten; (2) a készlet úgy van megírva, hogy a C4 WooCommerce-csatlakozója változtatás nélkül örökölheti (a csatlakozót gyártó metódus az egyetlen felülírandó pont); (3) a hamis csatlakozó élesben nem regisztrálódik (csak a teszt-névtérben él, a szolgáltató nem ismeri); (4) minden vezérelhető hibára van legalább egy teszt.
 

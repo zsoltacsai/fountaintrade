@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FountainTrade\Channels\Tests;
+namespace FountainTrade\Channels\Tests\Support;
 
 use Carbon\CarbonImmutable;
 use Closure;
@@ -21,12 +21,10 @@ use FountainTrade\Channels\Contracts\RemoteOrder;
 use FountainTrade\Channels\Contracts\RemoteOrderLine;
 use FountainTrade\Channels\Contracts\RemoteProduct;
 use FountainTrade\Channels\Contracts\RemoteWebhook;
-use FountainTrade\Channels\Tests\Support\FakeConnector;
-use FountainTrade\Channels\Tests\Support\StoreScenario;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-abstract class ChannelConnectorContractTest extends TestCase
+abstract class AbstractChannelConnectorContract extends TestCase
 {
     protected const string SECRET = 'cs_canary-9876543210';
 
