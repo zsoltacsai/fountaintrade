@@ -276,7 +276,7 @@ Mindegyik az aktuális bérlőre szűr, bérlő-kontextus nélkül `MissingTenan
 | A3 | Inventory (+ Purchasing) | Készletértékelés: egységköltség a bevételező mozgáson, a termék aktuális egységköltségének olvasó szerződése. A Purchasing már kérte (`modules/Purchasing/AGENTS.md`, „Szerződés-igények”); a Manufacturing ugyanerre épít. | M6 2. lépcsője |
 | A4 | Purchasing | `PurchaseOrderDrafting` szerződés: piszkozat rendelés létrehozása sorokból (a beszállítót a hívó adja), forrásmegjegyzéssel. | M7 |
 | A5 | Purchasing | Olvasó szerződés a megrendelt, még be nem érkezett mennyiségre termék × telephely szerint (a PR2 után), és a cikk–beszállító–átfutási idő adataira, ha elkészülnek. | M7 bővítése |
-| A6 | POS (+ Inventory) | Az eladás és a visszáru készletkiadása a `SaleComponentResolver` szerint; az offline szinkron viselkedése. | M9 |
+| A6 | POS (+ Inventory) | Az eladás és a visszáru készletkiadása a `SaleComponentResolver` szerint; az offline szinkron viselkedése. (A Manufacturing oldali szerződések, `SaleComponentResolver` és `AssemblableQuantity`, az M9-ben elkészültek; a POS-bekötés még nincs.) | M9 |
 | A7 | Core | A `manufacturing` modul felvétele a csomagokba (T1 szerint) és a jogosultság-alapvonalba; a beállítás-séma (12. pont). | M0 |
 | A8 | Reports | A gyártási riportok megjelenítése a `ManufacturingReportSource`-ból (a Reports ügynök szelete). | M8 után |
 

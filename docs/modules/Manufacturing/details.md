@@ -14,7 +14,7 @@ Minta nyolc feltétellel: [`design.md`](design.md) 17.3 pont. A teljes tábla sz
 
 ## Nyilvános szerződések (tervezett)
 
-`BomDirectory`, `ProductionOrderDirectory`, `AssemblableQuantity`, `SaleComponentResolver`, `ManufacturingReportSource`, `InvalidProduction`: [`design.md`](design.md) 13.2 pont. Egyik sem létezik még (a `MaterialRequirements` az M7-ben elkészült).
+`BomDirectory`, `ProductionOrderDirectory`, `AssemblableQuantity`, `SaleComponentResolver`, `ManufacturingReportSource`, `InvalidProduction`: [`design.md`](design.md) 13.2 pont. A `MaterialRequirements` (M7), a `ManufacturingReportSource` (M8), az `AssemblableQuantity` és a `SaleComponentResolver` (M9, Manufacturing oldal) elkészült.
 
 ## Szerződés-igények (tervezett, Architekt)
 
@@ -105,6 +105,15 @@ Előtag: `manufacturing_`. `manufacturing_boms`, `_bom_lines`, `_bom_line_substi
 - `Contracts\ManufacturingReportSource::completions(from, to)` → `CompletionReportRow` (a Reports modulnak, A8): a belépési pont a `manufacturing.orders` flaget és az `orders.view` jogot ellenőrzi, a költségmezők (`totalCost`, `unitCost`, `costIncomplete`, `currencyCode`) csak költségjoggal és költség-flaggel töltődnek, különben `null`.
 - Megőrzés (`Privacy\ManufacturingRetentionRules`, a Core `RetentionRuleSource` címkéjével): `manufacturing.completions` (számviteli idő, jogi kötelezettség, anonimizálás; az `ExpiredCompletionAnonymizer` a lejárt készrejelentésekről törli a rögzítőt és a szabad szöveges okot: `ft:retention:anonymize-expired`), `manufacturing.orders` (a munkaterület fennállásáig) és `manufacturing.boms` (a munkaterület fennállásáig).
 - Nincs: a Reports modul oldala és a gyártott/beszerzett készletérték-bontás (A8, A3 után), a riportok időzített küldése. A Playwright E2E fő folyamat az M12 záró szeletbe került (Tulajdonosi koordinátori döntés, 2026-12-13), ott fut egyben a teljes anyagjegyzék → rendelés → készrejelentés → költség → hiánylista → riport → visszavonás folyamat.
+
+## Eladáskori komponens-fogyasztás (M9, `manufacturing.sale-consumption` flag, csak a Manufacturing oldala)
+
+- `Contracts\SaleComponentResolver::resolve(productId, quantity, on = null)` → `list<SaleComponentLine>` (komponens-termék és mennyiség) vagy `null`. `null`, ha a flag kikapcsolt (vagy a bérlő csomagjában nincs Manufacturing), a terméknek nincs érvényes aktív anyagjegyzéke, vagy az anyagjegyzék `fulfilment` értéke `make_to_stock` (T4 javaslat: a készletre gyártott termék eladása a késztermék készletét csökkenti, komponens nem fogy). Csak `assemble_on_sale` anyagjegyzékre ad sorokat.
+- A mennyiség a BOM tételméretére és a veszteségre arányosítva, BCMath-tal, ezredre **felfelé** kerekítve számolódik (`Support\Requirement::grossMillis`, mint a gyártási rendelésnél). Ismert kompromisszum: a kerekítés eladásonként történik, nem halmozottan, ezért sok kis eladás összege legfeljebb ezredekkel haladhatja meg az elméleti fogyást; a halmozott kerekítéshez eladás-szintű állapot kellene.
+- `Contracts\AssemblableQuantity::for(productId, locationId)` → az eladható (összeszerelhető) mennyiség `assemble_on_sale` termékre, egyébként `null`: a legszűkebb komponens szabad készletéből (készlet mínusz a lejárt tételek; a gyártási rendelések puha lekötése **nem** vonódik le, mert a kassza úgysem tartja tiszteletben) számolva, egy szinten (a félkész komponens a saját készletével számít). A szám konzisztens a resolverrel: a visszaadott mennyiségre a resolver legfeljebb a szabad készletet kéri.
+- Jogosultság: nincs `manufacturing.*` jog-ellenőrzés a két belépési ponton, mert a hívó a POS eladási folyamata (a pénztáros nem kap gyártási jogot); a szerződések csak olvasnak. A tenant-kontextus kötelező (`MissingTenantContext`), a flag- és a csomag-ellenőrzés a belépési pontban van.
+- **Későbbi POS-bekötés (A6) előtt tisztázandó (nyitott pont):** a resolver egyszintű: a BOM komponenseit adja, a félkész komponenst nem bontja tovább alapanyagra (a mélyebb BOM-ot a kassza a félkész saját készletéből fogyasztja), és nem választ helyettesítőt (a BOM helyettesítői csak a gyártási készrejelentésen érvényesek). Az M9 leírása ezt kéri, de a POS-bekötés előtt el kell dönteni, kell-e többszintű bontás és helyettesítő-választás az eladáskor, és ki dönt a kiadandó tételről.
+- **Ami nincs megépítve (A6, POS + Inventory, Architekt):** a POS eladása és visszárúja még nem hívja a resolvert, az offline szinkron (`allowNegative`) viselkedése nincs eldöntve, a kassza nem mutatja az eladható mennyiséget, a Channels készletszinkron nem használja. A komponens-kiadás okát (`StockMovementReason`) és a visszáru megfordítását a POS oldalán kell megvalósítani. Amíg ez nincs, a flag bekapcsolása nem változtat az eladás működésén.
 
 ## Jogosultságok (javaslat)
 
