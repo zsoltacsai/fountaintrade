@@ -56,8 +56,11 @@ Kódban (egy fejlesztő): OI0b → OI1 → OI2 → (OI3) → OI4 → OI5 → OI6
 
 A fejlesztés tehát nem a külső válaszokon áll meg, kivéve a fenti napokat; **a TD45 szerinti indulás viszont a jogi és könyvelői válaszokon és a NAV tesztmérésen múlik**, és ezek átfutási ideje nem becsülhető a kódból. Ha ezek a fejlesztés végéig nem érkeznek meg, a kész funkció flag mögött vár. Javasolt: a TD9, a TD5 és a TD12 kérdéseit a Gyártás és a VPS-telepítés ideje alatt előre eldönteni, hogy az OI0b indulásakor ne legyenek útban; a TD10 regisztrációját, a jogi és a könyvelői átnézést (D5, D6) ugyanekkor elindítani, mert ezek átfutása a leghosszabb.
 
-## Nyitott kérdések a TD45-höz (nem döntöm el)
+## A TD45 válaszai (2026-12-13, az orchestrátortól)
 
-1. A Kezdő csomag: a D29 szerint a nyilvános indulástól nincs Start csomag; a TD45 „Kezdő” kerete 50 számla. Ugyanaz a csomag-e, és mi a neve a kódban (`PlanSeeder`)?
-2. A `invoice_emails_per_month` kerete a három csomagban (a TD24 előzetes száma 100 levél volt az Üzletnél).
-3. Ha a saját számlázó a platform saját számlázási háttere is, a platform-bérlő kiállítása éles NAV-hívással jár: ez a TD31 szerinti tulajdonosi jóváhagyás és a jogi/könyvelői válaszok után lehet, a pilot (D16) alatt továbbra sincs.
+1. **Kezdő csomag:** új csomag, kulcs `starter`, 5 990 Ft/hó nettó, 1 felhasználó fix, nincs AI, 1 WooCommerce-csatorna, 100 rendelés/hó. A régi ingyenes `start` sor nem publikus marad, attól független.
+2. **Keretek csomagonként (számla + e-mail/hó):** Kezdő 50 + 50, Üzlet 100 + 100, Prémium 500 + 500. Túllépés a TD25 szerint: figyelmeztet és enged, a keret háromszorosa felett blokk; sztornó és módosító mindig kiállítható. A csomagtáblát a D29 szál építi; a korlátkulcsok neveit (pl. `invoices_per_month`, `invoice_emails_per_month`; a tervben `own_invoices_per_month` szerepel) **az OI0b előtt egyeztetni kell vele**.
+3. **Éles NAV a platform-bérlő számláihoz:** csak a TD31 szerinti írásos tulajdonosi jóváhagyással és a jogi/könyvelői válaszok után; a pilot (D16) számlakiállítás nélkül fut.
+4. **Sorrend:** előbb a Gyártás (M10–M12), utána a pilot VPS-telepítés, utána az OI0b. A platform saját előfizetési számlái (Billing B9, SZ12, TD32) a 21 szelet után külön szeletként jönnek (+3–4 nap), nem előtte.
+
+Hatás a becslésre: az OI0b a `starter` csomag felvételével nem nő érdemben (a csomagtáblát a D29 szál építi, az OI0b csak a korlátkulcsokat és a modulbesorolást köti hozzá); a 21 szelet összege változatlanul ≈ 53 nap (43–63), a külön SZ12 szelettel ≈ 56–57.
