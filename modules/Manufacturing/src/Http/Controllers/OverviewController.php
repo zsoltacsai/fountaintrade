@@ -28,6 +28,7 @@ final readonly class OverviewController
             'can_view_boms' => $request->user() !== null && $this->permissions->allows($request->user(), 'manufacturing.boms.view'),
             'can_view_orders' => $this->features->active('manufacturing.orders'),
             'can_view_shortages' => $request->user() !== null && $this->features->active('manufacturing.orders') && $this->features->active('manufacturing.purchase-suggestions') && $this->permissions->allows($request->user(), 'manufacturing.orders.view'),
+            'can_view_reports' => $request->user() !== null && $this->features->active('manufacturing.orders') && $this->permissions->allows($request->user(), 'manufacturing.orders.view'),
             'can_manage_settings' => $request->user() !== null && $this->permissions->allows($request->user(), 'manufacturing.settings.manage'),
         ];
 

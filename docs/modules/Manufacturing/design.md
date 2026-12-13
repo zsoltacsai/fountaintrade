@@ -398,7 +398,7 @@ A Reports modul (összesítő készletérték „gyártott és beszerzett” bon
 | Audit | minden állapotváltoztató művelet egy sort ír, szabad szöveg nélkül | DoD F4 |
 | Purge és megőrzés | a purger minden táblát ürít, sorrendhiba nélkül; a megőrzési szabály megjelenik az `ft:retention:report`-ban | |
 | Lekérdezésszám | a listák lekérdezésszáma független az elemszámtól (3 és 27 elem) | a Purchasing mintája |
-| E2E (Playwright) | fő folyamat: anyagjegyzék → rendelés → készrejelentés → készlet ellenőrzése az Inventory oldalán; egyszerű összeszerelés | DoD F2 |
+| E2E (Playwright) | fő folyamat: anyagjegyzék → rendelés → készrejelentés → költség → hiánylista → riport → visszavonás, készlet ellenőrzése az Inventory oldalán; egyszerű összeszerelés | DoD F2; **az M12 záró szeletben fut** (Tulajdonosi koordinátori döntés (2026-12-13): az E2E az M12 záró szeletbe kerül) |
 
 Elfogadási feltételek (minta; a teljes tábla szeletenként a `details.md`-be kerül, Adott / Amikor / Akkor formában):
 
@@ -477,11 +477,11 @@ Egy szelet = egy PR = egy ág (`module/manufacturing/<feladat>`, az Architekt sz
 | **M5** | Visszavonás (ellentételezés), helyettesítő választása készrejelentéskor, melléktermék (tábla, bevételezés) | `manufacturing.orders` | M4; T17 | 2,5–3 |
 | **M6** | Önköltség: árforrás 1. lépcső (katalógusár), munka és rezsi, tervezett költség, pillanatkép a készrejelentésen, `manufacturing.costs.view`, költségnézetek; a 2. lépcső (értékelés) külön PR az A3 után | `manufacturing.costing` | M4 (melléktermék-megosztás: M5); T2, T5, T6, T13 | 2,5–3 (+2 a 2. lépcső) |
 | **M7** | Hiánylista (egy- és többszintű), `MaterialRequirements`, beszerzési rendelés piszkozat a Purchasing szerződésén át (A4), `MaterialShortageDetected` | `manufacturing.purchase-suggestions` | M3; A4 (Purchasing, Architekt); teljes tartalom: A5 | 2,5–3 |
-| **M8** | Riportok és CSV-export, tételkövetés, `ManufacturingReportSource`; megőrzési szabályok, adatvédelmi források; E2E fő folyamat; súgó | a meglévők | M4 (költségriport: M6) | 2,5–3 |
+| **M8** | Riportok és CSV-export, tételkövetés, `ManufacturingReportSource`; megőrzési szabályok, adatvédelmi források; súgó (az E2E az M12-ben, lásd ott) | a meglévők | M4 (költségriport: M6) | 2,5–3 |
 | **M9** | Eladáskori komponens-fogyasztás: `SaleComponentResolver`, `AssemblableQuantity`, POS-bekötés (eladás, visszáru, offline) | `manufacturing.sale-consumption` | M2; A6 (POS ügynök, Architekt); T4 | 3,5–4 |
 | **M10** | Valódi gyártás mód bővítése: műveletek és időtartam, minőségellenőrzés (elfogadott, selejt, újramunka) | `manufacturing.routing` | M5; T16 | 4 |
 | **M11** | Anyagjegyzék-import (`boms` célpont) | `import.boms` | M2; az import-motor ellenőrzése (19. pont) | 2 |
-| **M12** | Pilot-keményítés: negatív készlet szelete, ha a T3 kéri; teljesítménymérés és szükség esetén vetített lekötés; flagek élesítési terve | – | M4–M8, pilot-visszajelzés | 2 |
+| **M12** | Pilot-keményítés: negatív készlet szelete, ha a T3 kéri; teljesítménymérés és szükség esetén vetített lekötés; flagek élesítési terve; **E2E fő folyamat (Playwright, DoD F2)**: anyagjegyzék → rendelés → készrejelentés → költség → hiánylista → riport → visszavonás egyben (az M8-ból áthelyezve: Tulajdonosi koordinátori döntés (2026-12-13): az E2E az M12 záró szeletbe kerül) | – | M4–M8, pilot-visszajelzés | 2 |
 
 Összesen kb. 34–39 munkanap; ebben nincs benne az értékelési 2. lépcső (+2 nap) és a QA-körök javítása. Javasolt sorrend és mérföldkövek:
 

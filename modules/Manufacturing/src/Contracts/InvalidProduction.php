@@ -184,6 +184,21 @@ final class InvalidProduction extends RuntimeException
         return new self('insufficient_components', $shortages);
     }
 
+    public static function invalidPeriod(): self
+    {
+        return new self('invalid_period');
+    }
+
+    public static function reportTooLarge(): self
+    {
+        return new self('report_too_large');
+    }
+
+    public static function invalidLot(): self
+    {
+        return new self('invalid_lot');
+    }
+
     public static function invalidTransition(): self
     {
         return new self('invalid_transition');

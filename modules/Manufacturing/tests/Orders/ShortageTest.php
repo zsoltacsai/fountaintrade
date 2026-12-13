@@ -13,6 +13,7 @@ use FountainTrade\Manufacturing\Contracts\MaterialRequirements;
 use FountainTrade\Manufacturing\Contracts\MaterialShortageLine;
 use FountainTrade\Manufacturing\Events\MaterialShortageDetected;
 use FountainTrade\Manufacturing\Http\Controllers\ShortageController;
+use FountainTrade\Manufacturing\Support\CsvCell;
 use FountainTrade\Manufacturing\Tests\Concerns\InteractsWithManufacturingTenants;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -220,7 +221,7 @@ final class ShortageTest extends TestCase
     #[DataProvider('formulaCells')]
     public function test_the_csv_cell_guard_covers_hidden_leading_characters(string $value, bool $neutralized): void
     {
-        $guard = new ReflectionMethod(ShortageController::class, 'cell');
+        $guard = new ReflectionMethod(CsvCell::class, 'neutralize');
 
         $this->assertSame($neutralized ? "'".$value : $value, $guard->invoke(null, $value));
     }

@@ -39,5 +39,6 @@ return [
         'modes' => 'Simple assembly is a one-form flow for businesses that put products together from stocked parts. Full production adds production orders with states, a shortage list and later operations and quality control. Switching the mode never deletes data.',
         'settings' => 'Only the owner can change the settings: the working mode, the default location and the over-completion tolerance, which is 0 by default.',
         'permissions' => 'Managers can read and manage bills of materials and production orders. Accountants can read orders and cost data.',
+        'reports' => 'Reports show completions, yield and scrap, component consumption, open orders, costs (with the cost permission and the costing feature) and lot tracing. Every report can be exported as CSV. Costs are estimates based on catalogue prices.',
     ],
 ];

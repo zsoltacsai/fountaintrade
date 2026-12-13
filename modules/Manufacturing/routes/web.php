@@ -6,6 +6,7 @@ use FountainTrade\Manufacturing\Http\Controllers\BomController;
 use FountainTrade\Manufacturing\Http\Controllers\HelpController;
 use FountainTrade\Manufacturing\Http\Controllers\OrderController;
 use FountainTrade\Manufacturing\Http\Controllers\OverviewController;
+use FountainTrade\Manufacturing\Http\Controllers\ReportController;
 use FountainTrade\Manufacturing\Http\Controllers\SettingsController;
 use FountainTrade\Manufacturing\Http\Controllers\ShortageController;
 use Illuminate\Support\Facades\Route;
@@ -66,6 +67,14 @@ Route::middleware(['web', 'feature:manufacturing.orders', 'auth', 'verified', 't
         Route::get('shortages/export', [ShortageController::class, 'export'])
             ->middleware('feature:manufacturing.purchase-suggestions')
             ->name('shortages.export');
+        Route::get('reports', [ReportController::class, 'index'])
+            ->name('reports.index');
+        Route::get('reports/{report}', [ReportController::class, 'show'])
+            ->where('report', ReportController::KEYS)
+            ->name('reports.show');
+        Route::get('reports/{report}/export', [ReportController::class, 'export'])
+            ->where('report', ReportController::KEYS)
+            ->name('reports.export');
         Route::get('orders/create', [OrderController::class, 'create'])
             ->name('orders.create');
         Route::post('orders', [OrderController::class, 'store'])

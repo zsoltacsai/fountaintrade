@@ -37,5 +37,8 @@ return [
     'invalid_by_product' => 'A melléktermék nem szerepel az anyagjegyzékben.',
     'already_reversed' => 'Ezt a készrejelentést már visszavonták.',
     'not_reversible' => 'Ez a készrejelentés nem vonható vissza.',
+    'invalid_period' => 'A időszak érvénytelen: dátumot (ÉÉÉÉ-HH-NN) adj meg, a kezdet ne legyen a vég után, legfeljebb 366 nap.',
+    'report_too_large' => 'A riport több mint :max sort tartalmaz. Szűkítsd az időszakot.',
+    'invalid_lot' => 'Add meg a nyomon követendő tétel számát.',
     'generic' => 'A kérést nem sikerült végrehajtani.',
 ];

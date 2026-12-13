@@ -8,6 +8,7 @@ use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
 use FountainTrade\Manufacturing\Contracts\MaterialRequirements;
 use FountainTrade\Manufacturing\Contracts\MaterialShortageLine;
+use FountainTrade\Manufacturing\Support\CsvCell;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -58,12 +59,12 @@ final readonly class ShortageController
                 return;
             }
 
-            fwrite($handle, "\xEF\xBB\xBF");
+            fwrite($handle, CsvCell::BYTE_ORDER_MARK);
             fputcsv($handle, ['sku', 'name', 'location', 'required', 'free', 'shortage', 'needed_by', 'orders'], ',', '"', '');
 
             foreach (array_chunk($lines, self::EXPORT_CHUNK) as $chunk) {
                 foreach ($this->rows($chunk) as $row) {
-                    fputcsv($handle, array_map(self::cell(...), [
+                    fputcsv($handle, array_map(CsvCell::neutralize(...), [
                         $row['product']['sku'],
                         $row['product']['name'],
                         $row['location']['name'],
@@ -80,13 +81,6 @@ final readonly class ShortageController
 
             fclose($handle);
         }, 'manufacturing-shortages.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    private static function cell(mixed $value): string
-    {
-        $text = (string) ($value ?? '');
-
-        return preg_match('/^[\s\x00-\x1F\x{007F}\x{00A0}\x{1680}\x{2000}-\x{200F}\x{2028}-\x{202F}\x{205F}-\x{2064}\x{3000}\x{FEFF}]*[=+\-@]/u', $text) === 1 || ($text !== '' && in_array($text[0], ["\t", "\r"], true)) ? "'".$text : $text;
     }
 
     /**
