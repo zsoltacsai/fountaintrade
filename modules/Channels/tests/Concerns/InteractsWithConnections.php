@@ -6,10 +6,10 @@ namespace FountainTrade\Channels\Tests\Concerns;
 
 use FountainTrade\Channels\Contracts\ConnectionStatus;
 use FountainTrade\Channels\Contracts\ConnectorRegistry;
+use FountainTrade\Channels\Contracts\Testing\StoreScenario;
 use FountainTrade\Channels\Models\Connection;
 use FountainTrade\Channels\Security\HostResolver;
 use FountainTrade\Channels\Tests\Support\FakeConnector;
-use FountainTrade\Channels\Tests\Support\StoreScenario;
 
 trait InteractsWithConnections
 {

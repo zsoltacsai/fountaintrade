@@ -50,7 +50,7 @@ final class ChannelsModuleTest extends TestCase
 
         $this->assertInstanceOf(InMemoryConnectorRegistry::class, $registry);
         $this->assertSame($registry, $this->app->make(ConnectorRegistry::class));
-        $this->assertSame([], $registry->keys());
+        $this->assertSame(['woocommerce'], $registry->keys());
     }
 
     /**

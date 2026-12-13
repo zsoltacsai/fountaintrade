@@ -21,6 +21,7 @@ use FountainTrade\Channels\Contracts\RemoteProduct;
 use FountainTrade\Channels\Contracts\RemoteProductPage;
 use FountainTrade\Channels\Contracts\RemoteWebhook;
 use FountainTrade\Channels\Contracts\StoreProfile;
+use FountainTrade\Channels\Contracts\Testing\StoreScenario;
 use JsonException;
 use SensitiveParameter;
 

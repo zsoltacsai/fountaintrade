@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FountainTrade\Channels\Tests\Support;
+namespace FountainTrade\Channels\Contracts\Testing;
 
 use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\RemoteOrder;

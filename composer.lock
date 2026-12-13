@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "cbf540e1b12343151876b3ff5b292cca",
+    "content-hash": "5c04ecf180ec2306632019ca3daff0e9",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1139,6 +1139,34 @@
                 "proprietary"
             ],
             "description": "FountainTrade Channels module.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-channels-woocommerce",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/ChannelsWooCommerce",
+                "reference": "8863d32b698fc3591c1de762aca131fcd9e85667"
+            },
+            "require": {
+                "fountaintrade/module-channels": "^2.0",
+                "fountaintrade/module-core": "^2.0",
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\ChannelsWooCommerce\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade WooCommerce connector engine for the Channels module.",
             "transport-options": {
                 "symlink": true,
                 "relative": true
