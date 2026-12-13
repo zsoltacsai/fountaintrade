@@ -10,6 +10,7 @@ use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\OutboundProduct;
 use FountainTrade\Channels\Contracts\OutboundStock;
+use FountainTrade\Channels\Contracts\OutboundTarget;
 use FountainTrade\Channels\Contracts\PushStatus;
 use FountainTrade\Channels\Contracts\RemoteProduct;
 use FountainTrade\Channels\Tests\Support\FakeConnector;
@@ -20,7 +21,7 @@ final class FakeConnectorControlsTest extends TestCase
 {
     private function access(): ConnectionAccess
     {
-        return new ConnectionAccess('https://shop.example', ['key' => 'k', 'secret' => 's']);
+        return new ConnectionAccess(new OutboundTarget('https://shop.example', 'shop.example', '93.184.216.34'), ['key' => 'k', 'secret' => 's']);
     }
 
     public function test_a_rate_limit_carries_the_retry_after_and_counts_the_call(): void

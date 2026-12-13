@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Channels\Services;
+
+use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
+use Illuminate\Support\Facades\DB;
+
+final readonly class ChannelsDataPurger implements TenantDataPurger
+{
+    private const int CHUNK = 1000;
+
+    private const array TABLES = [
+        'channels_pairings',
+        'channels_connection_locations',
+        'channels_connections',
+    ];
+
+    public function module(): string
+    {
+        return 'channels';
+    }
+
+    public function purge(int $tenantId): int
+    {
+        $removed = 0;
+
+        foreach (self::TABLES as $table) {
+            do {
+                $deleted = DB::table($table)->where('tenant_id', $tenantId)->limit(self::CHUNK)->delete();
+                $removed += $deleted;
+            } while ($deleted > 0);
+        }
+
+        return $removed;
+    }
+}

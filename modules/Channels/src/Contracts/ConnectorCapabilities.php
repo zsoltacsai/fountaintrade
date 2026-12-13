@@ -8,6 +8,7 @@ final readonly class ConnectorCapabilities
 {
     /**
      * @param  list<FieldGroup>  $fieldGroups
+     * @param  list<string>  $credentialFields
      */
     public function __construct(
         public int $batchSize,
@@ -20,6 +21,7 @@ final readonly class ConnectorCapabilities
         public bool $providesRevision = false,
         public bool $storesMetadata = false,
         public bool $searchesMetadata = false,
+        public array $credentialFields = [],
     ) {}
 
     public function supports(FieldGroup $group): bool

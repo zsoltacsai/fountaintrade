@@ -14,6 +14,7 @@ use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Contracts\OutboundPrice;
 use FountainTrade\Channels\Contracts\OutboundProduct;
 use FountainTrade\Channels\Contracts\OutboundStock;
+use FountainTrade\Channels\Contracts\OutboundTarget;
 use FountainTrade\Channels\Contracts\PriceBasis;
 use FountainTrade\Channels\Contracts\PushItemResult;
 use FountainTrade\Channels\Contracts\PushResult;
@@ -46,7 +47,7 @@ abstract class AbstractChannelConnectorContract extends TestCase
 
     protected function access(): ConnectionAccess
     {
-        return new ConnectionAccess('https://shop.example', ['key' => 'ck_public', 'secret' => self::SECRET]);
+        return new ConnectionAccess(new OutboundTarget('https://shop.example', 'shop.example', '93.184.216.34'), ['key' => 'ck_public', 'secret' => self::SECRET]);
     }
 
     /**
