@@ -1,0 +1,11 @@
+{
+    "status": 200,
+    "headers": {
+        "allow": "GET, POST",
+        "content-type": "application/json; charset=UTF-8",
+        "link": "<https://shop.example.test/wp-json/>; rel=\"https://api.w.org/\"",
+        "x-wp-total": "0",
+        "x-wp-totalpages": "0"
+    },
+    "body": []
+}

@@ -1,0 +1,15 @@
+{
+    "status": 413,
+    "headers": {
+        "allow": "POST, PUT, PATCH",
+        "content-type": "application/json; charset=UTF-8",
+        "link": "<https://shop.example.test/wp-json/>; rel=\"https://api.w.org/\""
+    },
+    "body": {
+        "code": "woocommerce_rest_request_entity_too_large",
+        "message": "Unable to accept more than 100 items for this request.",
+        "data": {
+            "status": 413
+        }
+    }
+}

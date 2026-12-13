@@ -1,0 +1,144 @@
+{
+    "status": 200,
+    "headers": {
+        "allow": "POST, PUT, PATCH",
+        "content-type": "application/json; charset=UTF-8",
+        "link": "<https://shop.example.test/wp-json/>; rel=\"https://api.w.org/\""
+    },
+    "body": {
+        "update": [
+            {
+                "id": 14,
+                "type": "variation",
+                "date_created": "2026-12-13T06:58:26",
+                "date_created_gmt": "2026-12-13T05:58:26",
+                "date_modified": "2026-12-13T06:58:55",
+                "date_modified_gmt": "2026-12-13T05:58:55",
+                "description": "",
+                "permalink": "https://shop.example.test/product/sim-variable-product/?attribute_size=S",
+                "sku": "SIM-VAR-S",
+                "global_unique_id": "",
+                "price": "3200",
+                "regular_price": "3200",
+                "sale_price": "",
+                "date_on_sale_from": null,
+                "date_on_sale_from_gmt": null,
+                "date_on_sale_to": null,
+                "date_on_sale_to_gmt": null,
+                "on_sale": false,
+                "status": "publish",
+                "purchasable": true,
+                "virtual": false,
+                "downloadable": false,
+                "downloads": [],
+                "download_limit": -1,
+                "download_expiry": -1,
+                "tax_status": "taxable",
+                "tax_class": "parent",
+                "manage_stock": true,
+                "stock_quantity": 6,
+                "stock_status": "instock",
+                "backorders": "no",
+                "backorders_allowed": false,
+                "backordered": false,
+                "low_stock_amount": null,
+                "weight": "",
+                "dimensions": {
+                    "length": "",
+                    "width": "",
+                    "height": ""
+                },
+                "shipping_class": "",
+                "shipping_class_id": 0,
+                "image": null,
+                "gallery_image_ids": [],
+                "attributes": [
+                    {
+                        "id": 0,
+                        "name": "Size",
+                        "slug": "size",
+                        "option": "S"
+                    }
+                ],
+                "menu_order": 0,
+                "meta_data": [],
+                "name": "S",
+                "parent_id": 13,
+                "customs_commodity_code": null,
+                "customs_country_of_origin": null,
+                "customs_description": null
+            },
+            {
+                "id": 15,
+                "type": "variation",
+                "date_created": "2026-12-13T06:58:26",
+                "date_created_gmt": "2026-12-13T05:58:26",
+                "date_modified": "2026-12-13T06:58:55",
+                "date_modified_gmt": "2026-12-13T05:58:55",
+                "description": "",
+                "permalink": "https://shop.example.test/product/sim-variable-product/?attribute_size=M",
+                "sku": "SIM-VAR-M",
+                "global_unique_id": "",
+                "price": "3175",
+                "regular_price": "3175",
+                "sale_price": "",
+                "date_on_sale_from": null,
+                "date_on_sale_from_gmt": null,
+                "date_on_sale_to": null,
+                "date_on_sale_to_gmt": null,
+                "on_sale": false,
+                "status": "publish",
+                "purchasable": true,
+                "virtual": false,
+                "downloadable": false,
+                "downloads": [],
+                "download_limit": -1,
+                "download_expiry": -1,
+                "tax_status": "taxable",
+                "tax_class": "parent",
+                "manage_stock": true,
+                "stock_quantity": 2,
+                "stock_status": "instock",
+                "backorders": "no",
+                "backorders_allowed": false,
+                "backordered": false,
+                "low_stock_amount": null,
+                "weight": "",
+                "dimensions": {
+                    "length": "",
+                    "width": "",
+                    "height": ""
+                },
+                "shipping_class": "",
+                "shipping_class_id": 0,
+                "image": null,
+                "gallery_image_ids": [],
+                "attributes": [
+                    {
+                        "id": 0,
+                        "name": "Size",
+                        "slug": "size",
+                        "option": "M"
+                    }
+                ],
+                "menu_order": 0,
+                "meta_data": [],
+                "name": "M",
+                "parent_id": 13,
+                "customs_commodity_code": null,
+                "customs_country_of_origin": null,
+                "customs_description": null
+            },
+            {
+                "id": 999,
+                "error": {
+                    "code": "woocommerce_rest_product_variation_invalid_id",
+                    "message": "Invalid ID.",
+                    "data": {
+                        "status": 404
+                    }
+                }
+            }
+        ]
+    }
+}

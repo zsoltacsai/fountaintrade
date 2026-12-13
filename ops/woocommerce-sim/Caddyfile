@@ -1,0 +1,16 @@
+{
+	local_certs
+	auto_https disable_redirects
+}
+
+https://localhost {
+	tls internal
+	reverse_proxy wordpress:80 {
+		header_up X-Forwarded-Proto https
+	}
+}
+
+https://receiver-tls.sim.test {
+	tls internal
+	reverse_proxy receiver:8080
+}

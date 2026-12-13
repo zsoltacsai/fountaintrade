@@ -1,0 +1,8 @@
+{
+    "headers": {
+        "user-agent": "WooCommerce/11.3.2 Hookshot (WordPress/7.2)",
+        "content-length": "12",
+        "content-type": "application/x-www-form-urlencoded"
+    },
+    "raw_body": "webhook_id=1"
+}

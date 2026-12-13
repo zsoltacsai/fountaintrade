@@ -1,0 +1,217 @@
+{
+    "status": 200,
+    "headers": {
+        "allow": "GET, POST",
+        "content-type": "application/json; charset=UTF-8",
+        "link": "<https://shop.example.test/wp-json/>; rel=\"https://api.w.org/\"",
+        "x-wp-total": "1",
+        "x-wp-totalpages": "1"
+    },
+    "body": [
+        {
+            "id": 16,
+            "parent_id": 0,
+            "status": "processing",
+            "currency": "HUF",
+            "version": "11.3.2",
+            "prices_include_tax": true,
+            "date_created": "2026-12-13T06:58:27",
+            "date_modified": "2026-12-13T06:58:27",
+            "discount_total": "0",
+            "discount_tax": "0",
+            "shipping_total": "1000",
+            "shipping_tax": "270",
+            "cart_tax": "1350",
+            "total": "7620",
+            "total_tax": "1620",
+            "customer_id": 2,
+            "order_key": "wc_order_fixture",
+            "billing": {
+                "first_name": "Sim",
+                "last_name": "Buyer",
+                "company": "",
+                "address_1": "Sim utca 2",
+                "address_2": "",
+                "city": "Budapest",
+                "state": "",
+                "postcode": "1011",
+                "country": "HU",
+                "email": "buyer@example.invalid",
+                "phone": "+3600000000"
+            },
+            "shipping": {
+                "first_name": "Sim",
+                "last_name": "Buyer",
+                "company": "",
+                "address_1": "Sim utca 2",
+                "address_2": "",
+                "city": "Budapest",
+                "state": "",
+                "postcode": "1011",
+                "country": "HU",
+                "phone": "+3600000000"
+            },
+            "payment_method": "",
+            "payment_method_title": "",
+            "transaction_id": "",
+            "customer_ip_address": "127.0.0.1",
+            "customer_user_agent": "WP CLI 2.12.0",
+            "created_via": "",
+            "customer_note": "Sim note",
+            "date_completed": null,
+            "date_paid": "2026-12-13T06:58:27",
+            "cart_hash": "",
+            "number": "16",
+            "meta_data": [
+                {
+                    "id": 148,
+                    "key": "_shipping_email",
+                    "value": "buyer@example.invalid"
+                }
+            ],
+            "line_items": [
+                {
+                    "id": 1,
+                    "name": "Sim simple product",
+                    "product_id": 10,
+                    "variation_id": 0,
+                    "quantity": 2,
+                    "tax_class": "",
+                    "subtotal": "2000",
+                    "subtotal_tax": "540",
+                    "total": "2000",
+                    "total_tax": "540",
+                    "taxes": [
+                        {
+                            "id": 1,
+                            "total": "540",
+                            "subtotal": "540"
+                        }
+                    ],
+                    "meta_data": [
+                        {
+                            "id": 37,
+                            "key": "_reduced_stock",
+                            "value": "2",
+                            "display_key": "_reduced_stock",
+                            "display_value": "2"
+                        }
+                    ],
+                    "sku": "SIM-001",
+                    "global_unique_id": "",
+                    "price": 1000,
+                    "image": {
+                        "id": "",
+                        "src": ""
+                    },
+                    "parent_name": null
+                },
+                {
+                    "id": 2,
+                    "name": "Sim variable product - S",
+                    "product_id": 13,
+                    "variation_id": 14,
+                    "quantity": 1,
+                    "tax_class": "",
+                    "subtotal": "2500",
+                    "subtotal_tax": "675",
+                    "total": "2500",
+                    "total_tax": "675",
+                    "taxes": [
+                        {
+                            "id": 1,
+                            "total": "675",
+                            "subtotal": "675"
+                        }
+                    ],
+                    "meta_data": [
+                        {
+                            "id": 19,
+                            "key": "size",
+                            "value": "S",
+                            "display_key": "Size",
+                            "display_value": "S"
+                        },
+                        {
+                            "id": 38,
+                            "key": "_reduced_stock",
+                            "value": "1",
+                            "display_key": "_reduced_stock",
+                            "display_value": "1"
+                        }
+                    ],
+                    "sku": "SIM-VAR-S",
+                    "global_unique_id": "",
+                    "price": 2500,
+                    "image": {
+                        "id": 0,
+                        "src": ""
+                    },
+                    "parent_name": "Sim variable product"
+                }
+            ],
+            "tax_lines": [
+                {
+                    "id": 5,
+                    "rate_code": "HU-AFA-1",
+                    "rate_id": 1,
+                    "label": "AFA",
+                    "compound": false,
+                    "tax_total": "1350",
+                    "shipping_tax_total": "270",
+                    "rate_percent": 27,
+                    "meta_data": []
+                }
+            ],
+            "shipping_lines": [
+                {
+                    "id": 3,
+                    "method_title": "Flat rate",
+                    "method_id": "flat_rate",
+                    "instance_id": "",
+                    "total": "1000",
+                    "total_tax": "270",
+                    "taxes": [
+                        {
+                            "id": 1,
+                            "total": "270",
+                            "subtotal": ""
+                        }
+                    ],
+                    "tax_status": "taxable",
+                    "meta_data": []
+                }
+            ],
+            "fee_lines": [
+                {
+                    "id": 4,
+                    "name": "Handling fee",
+                    "tax_class": "",
+                    "tax_status": "taxable",
+                    "amount": "",
+                    "total": "500",
+                    "total_tax": "135",
+                    "taxes": [
+                        {
+                            "id": 1,
+                            "total": "135",
+                            "subtotal": ""
+                        }
+                    ],
+                    "meta_data": []
+                }
+            ],
+            "coupon_lines": [],
+            "refunds": [],
+            "payment_url": "https://shop.example.test/checkout/order-pay/16/?pay_for_order=true&key=wc_order_fixture",
+            "is_editable": false,
+            "needs_payment": false,
+            "needs_processing": true,
+            "date_created_gmt": "2026-12-13T05:58:27",
+            "date_modified_gmt": "2026-12-13T05:58:27",
+            "date_completed_gmt": null,
+            "date_paid_gmt": "2026-12-13T05:58:27",
+            "currency_symbol": "Ft"
+        }
+    ]
+}

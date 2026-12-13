@@ -1,0 +1,125 @@
+{
+    "status": 200,
+    "headers": {
+        "allow": "POST, PUT, PATCH",
+        "content-type": "application/json; charset=UTF-8",
+        "link": "<https://shop.example.test/wp-json/>; rel=\"https://api.w.org/\""
+    },
+    "body": {
+        "update": [
+            {
+                "id": 99999,
+                "error": {
+                    "code": "woocommerce_rest_product_invalid_id",
+                    "message": "Invalid ID.",
+                    "data": {
+                        "status": 400
+                    }
+                }
+            },
+            {
+                "id": 10,
+                "name": "Sim simple product",
+                "slug": "sim-simple-product",
+                "permalink": "https://shop.example.test/product/sim-simple-product/",
+                "date_created": "2026-12-13T06:58:25",
+                "date_created_gmt": "2026-12-13T05:58:25",
+                "date_modified": "2026-12-13T06:58:46",
+                "date_modified_gmt": "2026-12-13T05:58:46",
+                "type": "simple",
+                "status": "publish",
+                "featured": false,
+                "catalog_visibility": "visible",
+                "description": "",
+                "short_description": "",
+                "sku": "SIM-001",
+                "price": "1300",
+                "regular_price": "1300",
+                "sale_price": "",
+                "date_on_sale_from": null,
+                "date_on_sale_from_gmt": null,
+                "date_on_sale_to": null,
+                "date_on_sale_to_gmt": null,
+                "on_sale": false,
+                "purchasable": true,
+                "total_sales": 2,
+                "virtual": false,
+                "downloadable": false,
+                "downloads": [],
+                "download_limit": -1,
+                "download_expiry": -1,
+                "external_url": "",
+                "button_text": "",
+                "tax_status": "taxable",
+                "tax_class": "",
+                "manage_stock": true,
+                "stock_quantity": 11,
+                "backorders": "no",
+                "backorders_allowed": false,
+                "backordered": false,
+                "low_stock_amount": null,
+                "sold_individually": false,
+                "weight": "",
+                "dimensions": {
+                    "length": "",
+                    "width": "",
+                    "height": ""
+                },
+                "shipping_required": true,
+                "shipping_taxable": true,
+                "shipping_class": "",
+                "shipping_class_id": 0,
+                "reviews_allowed": true,
+                "average_rating": "0",
+                "rating_count": 0,
+                "upsell_ids": [],
+                "cross_sell_ids": [],
+                "parent_id": 0,
+                "purchase_note": "",
+                "categories": [
+                    {
+                        "id": 15,
+                        "name": "Uncategorized",
+                        "slug": "uncategorized"
+                    }
+                ],
+                "brands": [],
+                "tags": [],
+                "images": [],
+                "attributes": [],
+                "default_attributes": [],
+                "variations": [],
+                "grouped_products": [],
+                "menu_order": 0,
+                "price_html": "<span class=\"woocommerce-Price-amount amount\"><bdi><span class=\"woocommerce-Price-currencySymbol\" translate=\"no\" dir=\"auto\">&#70;&#116;</span>1,024</bdi></span>",
+                "related_ids": [
+                    13,
+                    11,
+                    12
+                ],
+                "meta_data": [],
+                "stock_status": "instock",
+                "has_options": false,
+                "post_password": "",
+                "global_unique_id": "",
+                "customs_commodity_code": null,
+                "customs_country_of_origin": null,
+                "customs_description": null,
+                "permalink_template": "https://shop.example.test/product/%pagename%/",
+                "generated_slug": "sim-simple-product"
+            },
+            {
+                "id": 11,
+                "error": {
+                    "code": "product_invalid_sku",
+                    "message": "Invalid or duplicated SKU.",
+                    "data": {
+                        "status": 400,
+                        "resource_id": 10,
+                        "unique_sku": "SIM-001-1"
+                    }
+                }
+            }
+        ]
+    }
+}

@@ -1,0 +1,18 @@
+{
+    "status": 200,
+    "headers": {
+        "allow": "GET, POST, PUT, PATCH",
+        "content-type": "application/json; charset=UTF-8",
+        "link": "<https://shop.example.test/wp-json/>; rel=\"https://api.w.org/\""
+    },
+    "body": {
+        "id": "woocommerce_currency",
+        "label": "Currency",
+        "description": "This controls what currency prices are listed at in the catalog and which currency gateways will take payments in.",
+        "type": "select",
+        "default": "USD",
+        "tip": "This controls what currency prices are listed at in the catalog and which currency gateways will take payments in.",
+        "value": "HUF",
+        "group_id": "general"
+    }
+}

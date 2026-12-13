@@ -1,0 +1,123 @@
+name: ${SIM_PROJECT:-ft-woo-sim}
+
+services:
+    db:
+        image: mariadb:12.3.3@sha256:4aaf88b3106382c8c18e49f0cec60267be618fc22f858c4503afb2a2555afed3
+        environment:
+            MARIADB_DATABASE: wordpress
+            MARIADB_USER: wordpress
+            MARIADB_PASSWORD: sim-only-db-password
+            MARIADB_ROOT_PASSWORD: sim-only-root-password
+        volumes:
+            - db-data:/var/lib/mysql
+        healthcheck:
+            test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+            interval: 3s
+            timeout: 5s
+            retries: 40
+            start_period: 10s
+
+    wordpress:
+        image: wordpress:7.2-php8.4-apache@sha256:02455f508d81449410453411396cdaadf630c5f950c062af4bd195e8301a22e4
+        depends_on:
+            db:
+                condition: service_healthy
+        environment:
+            WORDPRESS_DB_HOST: db
+            WORDPRESS_DB_NAME: wordpress
+            WORDPRESS_DB_USER: wordpress
+            WORDPRESS_DB_PASSWORD: sim-only-db-password
+            WORDPRESS_CONFIG_EXTRA: |
+                if (isset($$_SERVER['HTTP_X_FORWARDED_PROTO']) && $$_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https') { $$_SERVER['HTTPS'] = 'on'; }
+                define('WP_ENVIRONMENT_TYPE', 'local');
+        volumes:
+            - wp-html:/var/www/html
+            - ./setup/sim-mu.php:/var/www/html/wp-content/mu-plugins/sim.php:ro
+        healthcheck:
+            test: ["CMD-SHELL", "curl -s -o /dev/null -w '%{http_code}' http://localhost/wp-login.php | grep -qE '^(200|301|302)$'"]
+            interval: 3s
+            timeout: 5s
+            retries: 60
+            start_period: 10s
+
+    output-init:
+        image: wordpress:cli-2.12-php8.4@sha256:df224f633697444bbd1d2ca54b357b4f86834f82a74881b3e1acfbcc761025bb
+        user: "0:0"
+        entrypoint: ["chown", "33:33", "/output"]
+        volumes:
+            - sim-output:/output
+        restart: "no"
+
+    setup:
+        image: wordpress:cli-2.12-php8.4@sha256:df224f633697444bbd1d2ca54b357b4f86834f82a74881b3e1acfbcc761025bb
+        user: "33:33"
+        depends_on:
+            wordpress:
+                condition: service_healthy
+            output-init:
+                condition: service_completed_successfully
+        environment:
+            WORDPRESS_DB_HOST: db
+            WORDPRESS_DB_NAME: wordpress
+            WORDPRESS_DB_USER: wordpress
+            WORDPRESS_DB_PASSWORD: sim-only-db-password
+            SIM_SITE_URL: https://localhost:${SIM_HTTPS_PORT:-18443}
+            SIM_WOOCOMMERCE_VERSION: ${SIM_WOOCOMMERCE_VERSION:-11.3.2}
+        volumes:
+            - wp-html:/var/www/html
+            - ./setup:/setup:ro
+            - ./setup/sim-mu.php:/var/www/html/wp-content/mu-plugins/sim.php:ro
+            - sim-output:/output
+        entrypoint: ["sh", "/setup/setup.sh"]
+        restart: "no"
+
+    receiver:
+        image: wordpress:cli-2.12-php8.4@sha256:df224f633697444bbd1d2ca54b357b4f86834f82a74881b3e1acfbcc761025bb
+        user: "33:33"
+        depends_on:
+            output-init:
+                condition: service_completed_successfully
+        networks:
+            default:
+                aliases:
+                    - receiver.sim.test
+        entrypoint: ["php", "-S", "0.0.0.0:8080", "/setup/receiver.php"]
+        volumes:
+            - ./setup:/setup:ro
+            - sim-output:/output
+        healthcheck:
+            test: ["CMD-SHELL", "php -r 'exit(@file_get_contents(\"http://localhost:8080/health\") === \"ok\" ? 0 : 1);'"]
+            interval: 3s
+            timeout: 5s
+            retries: 20
+
+    proxy:
+        image: caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+        depends_on:
+            wordpress:
+                condition: service_healthy
+            setup:
+                condition: service_completed_successfully
+            receiver:
+                condition: service_healthy
+        networks:
+            default:
+                aliases:
+                    - receiver-tls.sim.test
+        ports:
+            - "127.0.0.1:${SIM_HTTPS_PORT:-18443}:443"
+        volumes:
+            - ./Caddyfile:/etc/caddy/Caddyfile:ro
+            - caddy-data:/data
+        healthcheck:
+            test: ["CMD-SHELL", "wget -q --no-check-certificate -O /dev/null https://localhost/wp-login.php"]
+            interval: 3s
+            timeout: 5s
+            retries: 40
+            start_period: 5s
+
+volumes:
+    db-data:
+    wp-html:
+    caddy-data:
+    sim-output:
