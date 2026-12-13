@@ -2,7 +2,7 @@
 
 Állapot: 2026-12-12. A bérlői fájlok (számla-PDF-ek, katalógus-képek, import-fájlok, bérlői adatexportok) egy **S3-kompatibilis privát vödörben** vannak. A kód szolgáltató-független: a vödör címét és kulcsait kizárólag környezeti változók adják, Hetzner-, Hostman- vagy AWS-specifikus ág nincs benne. A Tulajdonos döntése szerint a pilot **ideiglenesen a Hetzner Object Storage-ra** megy, mert a Hostman S3 késik; a Hostman S3-ra vagy az AWS S3-ra a tárolás bármikor átbillenthető ezen a lapon leírt módon. A pilot nem vár a Hostman S3-ra.
 
-**Mi van kipróbálva és mi nem.** Helyben, Dockerben, RustFS-en (S3-kompatibilis) lefutott: a másolóparancs tesztjei, a próba (írás, visszaolvasás sha256-tal, törlés, névtelen olvasás vizsgálata) és a `ft:preflight` tárolási szakasza. **Valódi Hetzner Object Storage-on semmi nincs kipróbálva** (kulcs nem volt), ugyanígy Hostman S3-on és AWS S3-on sem. Az alábbi szolgáltatói állítások (végpontforma, kulcs-hatókör, objektumzár, az AWS SDK és a szolgáltató ellenőrzőösszeg-kezelése) **általános ismeretek, a szolgáltató oldalán ellenőrizendők**. A valódi próba kulcsra váró lépés a [`go-live-checklist.md`](go-live-checklist.md) 7. pontjában.
+**Mi van kipróbálva és mi nem.** Helyben, Dockerben, RustFS-en (S3-kompatibilis) lefutott: a másolóparancs tesztjei, a próba (írás, visszaolvasás sha256-tal, törlés, névtelen olvasás vizsgálata) és a `ft:preflight` tárolási szakasza. **Valódi Hetzner Object Storage-on (nbg1) 2026-12-13-án a 2. pont „Mért tapasztalatok” szakasza szerinti próba lefutott**; Hostman S3-on és AWS S3-on semmi nincs kipróbálva. A Hetznerre vonatkozó állítások a mért részen túl (objektumzár támogatása, a két bucket külön projektbe tétele) **ellenőrizendők a szolgáltatónál**. A fennmaradó valódi lépések a [`go-live-checklist.md`](go-live-checklist.md) 7. pontjában vannak.
 
 ## 1. Beállítás (`app.env`)
 
@@ -25,9 +25,33 @@ A `compose.prod.yaml` ezeket az `app`, a `worker` és a `scheduler` konténerekn
 2. **Külön hozzáférési kulcspár az alkalmazás-fájloknak**: ez az `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. **Nem** a mentés kulcsa (`FT_BACKUP_S3_*`, [`backup-owner-decisions.md`](backup-owner-decisions.md) D1): a mentés külön vödörbe, külön kulccsal megy, hogy az alkalmazás kulcsának kiszivárgása vagy hibája ne érje el a mentést, és fordítva.
 3. **Ellenőrizendő a szolgáltatónál:** ha a hozzáférési kulcs a projekt összes vödrére érvényes (nem vödrönként szűkíthető), akkor a mentési vödör és az alkalmazás-vödör **külön projektbe** kerül, különben a „külön kulcs” nem ad elkülönítést. Ezt a Tulajdonos a vezérlőpulton nézi meg; addig a kulcs-elkülönítés nem tekinthető teljesítettnek.
 4. **A mentés és az alkalmazás-fájlok ugyanannál a szolgáltatónál** (amíg a Hostman S3 késik, mindkettő Hetzner): a mentés alapelve („más szolgáltató vagy legalább más fiók”, [`../backup.md`](../backup.md) 2. pont) ilyenkor **csak külön fiókkal vagy projekttel** teljesül, és egy szolgáltatói kiesés mindkettőt érintheti. Ez ideiglenes, vállalt kockázat, a Tulajdonos elfogadása kell; a Hostman S3-ra átbillentés (a lap 4. pontja) helyreállítja az elvet.
-5. Végpont, régió, címzési mód: a szolgáltató leírása szerint az `AWS_ENDPOINT`, `AWS_DEFAULT_REGION`, `AWS_USE_PATH_STYLE_ENDPOINT` értékekbe (a Hetzner végpontja helyszínenként más; az érték nem titok, de nincs a tárban sem, a Tulajdonos adja).
+5. Végpont, régió, címzési mód: a szolgáltató leírása szerint az `AWS_ENDPOINT` (**`https://` sémával**), `AWS_DEFAULT_REGION`, `AWS_USE_PATH_STYLE_ENDPOINT` értékekbe (a Hetzner végpontja helyszínenként más, például `https://nbg1.your-objectstorage.com` régió `nbg1`; mért: `false` címzési mód működik; az érték nem titok, de nincs a tárban sem, a Tulajdonos adja).
 6. Objektumzár (Object Lock): a **vödör létrehozásakor** kell bekapcsolni, utólag nem mindenhol lehet; a pilotban a platformszámlák zárja kikapcsolva marad (D28), a szolgáltató támogatását az élesítés előtt ellenőrizni kell.
 7. Az AWS SDK újabb kiadásai alapból ellenőrzőösszeget küldhetnek a feltöltésekhez, amelyet néhány S3-kompatibilis szolgáltató nem fogad el: ha a `ft:preflight` `app-files-roundtrip` ellenőrzése `InvalidRequest`/`XAmzContentSHA256Mismatch` jellegű hibát ad, ez az első gyanú (a javítás külön, ellenőrzött PR).
+
+### Mért tapasztalatok (Hetzner Object Storage, nbg1, 2026-12-13)
+
+A Tulajdonos által létrehozott privát vödrön, az alkalmazás-fájlok külön kulcsával, a repón kívül futtatott próba (a kulcsfájlokat a futás végén töröltük; a bucket neve és a kulcsok nincsenek a tárban):
+
+| Mit | Eredmény |
+|---|---|
+| végpont | `https://nbg1.your-objectstorage.com` (régió: `nbg1`); **az `AWS_ENDPOINT`-nak `https://`-sel kell kezdődnie**: séma nélkül a kliens `UnresolvedEndpointException`-nel megáll |
+| címzési mód | `AWS_USE_PATH_STYLE_ENDPOINT=false` (virtual-host stílus) működik |
+| írás, visszaolvasás, listázás, törlés | működik; a visszaolvasott tartalom sha256-ja egyezik, a törlés után az objektum nem található |
+| az AWS SDK alap ellenőrzőösszege | nem okozott hibát (a 2. pont 7. alpontjának gyanúja ezen a szolgáltatón nem igazolódott) |
+| névtelen hozzáférés | objektum olvasása, a vödör listázása és névtelen írás: mind `403`; a vödör ACL-jén nincs csoport-jogosultság, a policy státusz `IsPublic=false` |
+| presigned URL | az érvényesség alatt `200` és egyező tartalom; lejárat után `403` |
+| többrészes feltöltés | 5 MiB + 1 MiB, a visszaolvasott tartalom sha256-ja egyezik; a megszakítás (abort) működik |
+| `ft:preflight` tárolási szakasza | `app-files-disk`, `app-files-consistency`, `app-files-roundtrip`, `app-files-private`: mind `OK` |
+| `/health` storage ellenőrzés, privát PDF írás, `temporaryUrl` | `OK`, `200` |
+| verziózás | **sosem volt bekapcsolva** |
+| Object Lock | **nincs bekapcsolva** (`ObjectLockConfigurationNotFoundError`): a D28 platformszámla-zár ([`owner-decisions.md`](owner-decisions.md)) ezen a vödrön **nem használható**; az Object Lock a vödör létrehozásakor kapcsolható be, utólag nem biztos, hogy lehet. Ha a platformszámlák zárja kell, új, zárral létrehozott vödör kell, és előbb a szolgáltatónál ellenőrizendő a támogatás (ez nincs igazolva). A pilotban a zár kikapcsolva marad |
+| kulcs-hatókör | a kulcs **3 vödröt lát** (`ListBuckets`): projekt-szintű, nem vödrönként szűkített. A 3. alpont szerint a mentési vödör **csak külön Hetzner-projektben** ad valódi elkülönítést; különben a „külön kulcs” nem védi a mentést, és ez vállalt kockázat (Tulajdonosi elfogadás kell) |
+| maradék | a próba után nem maradt objektum, verzió vagy törlési jelölő |
+
+**Nem lett kipróbálva:** a `ft:storage:migrate` két valódi vödör között; nagy fájlok és teljesítmény; életciklus-szabályok; a mentési vödör és kulcsa; a hálózat a valódi VPS-ről; CORS; felületi lépések (számla-PDF, kép és import feltöltése) valódi vödörrel.
+
+**Kulcsrotálás:** a próbához átadott kulcs a Hetzneren érvényes maradt. Ha nem ez lesz az éles `app.env` kulcsa, a Tulajdonos vonja vissza; ha ez lesz, az **élesítéskor új kulcspárra cseréljük** (új kulcs a Hetzner vezérlőpultján, az `app.env` `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` cseréje, újraindítás, `ft:preflight`, a régi kulcs törlése), mert a próba kulcsa egy fejlesztői gépen át ment.
 
 ## 3. Ellenőrzés: `ft:preflight`
 
