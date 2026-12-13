@@ -36,8 +36,8 @@ final class AdminPagesTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page
                 ->component('admin/plans/Index')
-                ->has('plans', 4)
-                ->has('addons', 2),
+                ->has('plans', 6)
+                ->has('addons', 3),
             );
     }
 
