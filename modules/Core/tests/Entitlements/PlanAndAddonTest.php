@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Core\Tests\Entitlements;
 
+use FountainTrade\Core\Contracts\Entitlements\AddonNotEligible;
 use FountainTrade\Core\Contracts\Entitlements\AddonSlug;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
@@ -47,7 +48,7 @@ final class PlanAndAddonTest extends TestCase
         $this->assertCount(3, $public);
         $this->assertSame(['starter', 'business', 'premium', 'enterprise', 'friend', 'start'], array_map(static fn ($plan): string => $plan->slug, $all));
         $this->assertSame(['starter', 'business', 'premium'], array_map(static fn ($plan): string => $plan->slug, $public));
-        $this->assertCount(3, $plans->allAddons());
+        $this->assertCount(7, $plans->allAddons());
 
         $start = $plans->get(PlanSlug::Start);
         $this->assertFalse($start->isPublic);
@@ -201,6 +202,45 @@ final class PlanAndAddonTest extends TestCase
         $this->assertArrayNotHasKey('webshop_channels', Plan::query()->where('slug', 'business')->firstOrFail()->default_limits);
         $this->assertSame(777, Plan::query()->where('slug', 'business')->firstOrFail()->default_limits['orders_per_month']);
         $this->assertSame(3, Plan::query()->where('slug', 'business')->firstOrFail()->default_limits['users']);
+    }
+
+    public function test_addon_eligibility_blocks_new_ineligible_addons_but_keeps_held_ones(): void
+    {
+        $this->app->make(PlanSeeder::class)->run();
+        $entitlements = $this->app->make(Entitlements::class);
+
+        foreach ([AddonSlug::Ai, AddonSlug::ExtraUser, AddonSlug::ExtraChannel, AddonSlug::AiPack, AddonSlug::Marketplace, AddonSlug::Manufacturing] as $addon) {
+            $starter = Tenant::create(['name' => 'Starter '.$addon->value]);
+
+            try {
+                $entitlements->assignPlanForTenant($starter->id, PlanSlug::Starter, [$addon]);
+                $this->fail($addon->value.' must not be addable to Starter.');
+            } catch (AddonNotEligible) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        $starter = Tenant::create(['name' => 'Starter Location']);
+        $entitlements->assignPlanForTenant($starter->id, PlanSlug::Starter, [AddonSlug::ExtraLocation]);
+        $this->app->make(ManagesTenantContext::class)->runAs($starter->id, function () use ($entitlements): void {
+            $this->assertSame(2, $entitlements->limit('locations'));
+        });
+
+        $business = Tenant::create(['name' => 'Business Extras']);
+        $entitlements->assignPlanForTenant($business->id, PlanSlug::Business, [AddonSlug::ExtraUser, AddonSlug::ExtraChannel, AddonSlug::AiPack, AddonSlug::Manufacturing]);
+        $this->app->make(ManagesTenantContext::class)->runAs($business->id, function () use ($entitlements): void {
+            $this->assertSame(4, $entitlements->limit('users'));
+            $this->assertSame(2, $entitlements->limit('webshop_channels'));
+            $this->assertSame(1100, $entitlements->limit('ai_requests_per_month'));
+            $this->assertTrue($entitlements->hasModule('manufacturing'));
+        });
+
+        $entitlements->assignPlanForTenant($business->id, PlanSlug::Premium, [AddonSlug::ExtraUser, AddonSlug::ExtraChannel, AddonSlug::AiPack, AddonSlug::Manufacturing]);
+        $entitlements->setAddonsForTenant($business->id, [AddonSlug::ExtraUser, AddonSlug::ExtraChannel, AddonSlug::AiPack, AddonSlug::Manufacturing]);
+
+        $this->assertTrue($this->app->make(PlanRepository::class)->getAddon(AddonSlug::ExtraUser)->priceFor('HUF')->equals(Money::ofMinor(2490, 'HUF')));
+        $this->assertTrue($this->app->make(PlanRepository::class)->getAddon(AddonSlug::AiPack)->priceFor('HUF')->equals(Money::ofMinor(4990, 'HUF')));
+        $this->assertTrue($this->app->make(PlanRepository::class)->getAddon(AddonSlug::ExtraLocation)->priceFor('HUF')->equals(Money::ofMinor(2990, 'HUF')));
     }
 
     public function test_the_d29_migration_down_restores_the_previous_plan_rows(): void

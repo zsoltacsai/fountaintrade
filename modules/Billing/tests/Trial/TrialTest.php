@@ -60,7 +60,7 @@ final class TrialTest extends TestCase
         $this->assertSame(SubscriptionStatus::Trialing, $subscription->status);
         $this->assertSame(BillingMode::Trial, $subscription->billing_mode);
         $this->assertSame('business', $subscription->plan_slug);
-        $this->assertEqualsWithDelta(CarbonImmutable::now()->addDays(14)->timestamp, $subscription->trial_ends_at?->timestamp, 5);
+        $this->assertEqualsWithDelta(CarbonImmutable::now()->addDays(30)->timestamp, $subscription->trial_ends_at?->timestamp, 5);
 
         $this->app->make(ManagesTenantContext::class)->runAs($tenantId, function (): void {
             $this->assertSame('business', $this->app->make(Entitlements::class)->currentPlan()?->slug);
@@ -146,12 +146,12 @@ final class TrialTest extends TestCase
 
         $this->assertSame(0, $runner->run(CarbonImmutable::now()->addDays(5))['reminders']);
 
-        $this->assertSame(1, $runner->run(CarbonImmutable::now()->addDays(12))['reminders']);
-        $this->assertSame(0, $runner->run(CarbonImmutable::now()->addDays(12))['reminders']);
+        $this->assertSame(1, $runner->run(CarbonImmutable::now()->addDays(28))['reminders']);
+        $this->assertSame(0, $runner->run(CarbonImmutable::now()->addDays(28))['reminders']);
         $this->assertSame(1, DB::table('core_notifications')->where('notifiable_id', $ownerId)->where('data', 'like', '%trial_ending%')->count());
 
-        $first = $runner->run(CarbonImmutable::now()->addDays(15));
-        $second = $runner->run(CarbonImmutable::now()->addDays(15));
+        $first = $runner->run(CarbonImmutable::now()->addDays(31));
+        $second = $runner->run(CarbonImmutable::now()->addDays(31));
 
         $this->assertSame(1, $first['trials_expired']);
         $this->assertSame(0, $second['trials_expired']);

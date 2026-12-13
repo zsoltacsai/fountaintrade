@@ -68,8 +68,8 @@ final class AdminPricesTest extends TestCase
                 ->where('active_version', 1)
                 ->where('versions.0.version', 1)
                 ->where('versions.0.status', 'active')
-                ->where('versions.0.rows', 72)
-                ->has('items', 9)
+                ->where('versions.0.rows', 104)
+                ->has('items', 13)
                 ->where('currencies', ['EUR', 'GBP', 'HUF', 'USD'])
                 ->where('active_prices.plan:starter.HUF.monthly', '5990')
                 ->where('active_prices.plan:starter.EUR.yearly', '169.00'));
@@ -86,7 +86,7 @@ final class AdminPricesTest extends TestCase
             ->assertRedirect()
             ->assertSessionHas('status', 'billing-price-version-created');
 
-        $this->assertSame(72, Price::query()->where('price_version', 2)->where('status', Price::STATUS_DRAFT)->count());
+        $this->assertSame(104, Price::query()->where('price_version', 2)->where('status', Price::STATUS_DRAFT)->count());
         $this->assertSame(4990, (int) Price::query()->where('price_version', 2)->where('item_slug', 'starter')->where('currency', 'HUF')->where('cycle', 'monthly')->value('amount_minor'));
         $this->assertSame(5990, $this->app->make(PublicPriceCatalog::class)->quote('starter', [], 'HUF', BillingCycle::Monthly)->total->minorAmount());
         $this->assertSame(1, $this->app->make(PublicPriceCatalog::class)->quote('starter', [], 'HUF', BillingCycle::Monthly)->priceVersion);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Core\Entitlements;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Entitlements\AddonNotEligible;
 use FountainTrade\Core\Contracts\Entitlements\AddonNotFound;
 use FountainTrade\Core\Contracts\Entitlements\AddonSlug;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
@@ -204,6 +205,8 @@ final class EntitlementService implements Entitlements
                     ? array_values(array_filter($existing->addons, is_string(...)))
                     : [];
 
+                $this->assertAddonsEligible($planModel->slug, $normalizedAddons, $previousAddons);
+
                 if (! $existing instanceof TenantEntitlement) {
                     TenantEntitlement::query()->create([
                         'plan_id' => $planModel->id,
@@ -273,6 +276,7 @@ final class EntitlementService implements Entitlements
                 }
 
                 $previousAddons = array_values(array_filter($existing->addons, is_string(...)));
+                $this->assertAddonsEligible($existing->plan->slug, $normalizedAddons, $previousAddons);
                 $changed = $previousAddons !== $normalizedAddons;
 
                 if ($changed) {
@@ -832,6 +836,25 @@ final class EntitlementService implements Entitlements
         }
 
         return $normalized;
+    }
+
+    /**
+     * @param  list<string>  $addons
+     * @param  list<string>  $alreadyHeld
+     */
+    private function assertAddonsEligible(string $planSlug, array $addons, array $alreadyHeld): void
+    {
+        $added = array_values(array_diff($addons, $alreadyHeld));
+
+        if ($added === []) {
+            return;
+        }
+
+        foreach (Addon::query()->whereIn('slug', $added)->get() as $addon) {
+            if (! $addon->toData()->isEligibleFor($planSlug)) {
+                throw AddonNotEligible::for($addon->slug, $planSlug);
+            }
+        }
     }
 
     /**

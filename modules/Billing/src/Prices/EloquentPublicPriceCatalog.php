@@ -102,10 +102,14 @@ final readonly class EloquentPublicPriceCatalog implements PublicPriceCatalog
             throw PriceNotAvailable::notSelectable($planSlug);
         }
 
-        $known = array_map(static fn (AddonData $addon): string => $addon->slug, $this->plans->allAddons());
+        $known = [];
+
+        foreach ($this->plans->allAddons() as $addon) {
+            $known[$addon->slug] = $addon;
+        }
 
         foreach ($addons as $slug) {
-            if (! in_array($slug, $known, true)) {
+            if (! isset($known[$slug]) || ! $known[$slug]->isEligibleFor($plan->slug)) {
                 throw PriceNotAvailable::for(Price::TYPE_ADDON, $slug, $currency, $cycle);
             }
         }

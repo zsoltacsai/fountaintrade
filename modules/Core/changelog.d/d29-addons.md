@@ -1,0 +1,1 @@
+- Új kiegészítők (extra felhasználó, telephely, csatorna, AI-csomag) limit-bónusszal és a kiegészítők csomag-jogosultsága (`core_addons.eligible_plans`, bővítő migráció); az új, jogosulatlan kiegészítő hozzáadása `AddonNotEligible`-t dob. Core Contracts: additív `AddonSlug` esetek, `AddonData::isEligibleFor()`, `AddonNotEligible`.

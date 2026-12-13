@@ -16,6 +16,7 @@ final readonly class AddonData
      * @param  list<string>  $features
      * @param  array<string, int>  $limitBonuses
      * @param  array<string, array<string, int|null>>  $planLimits
+     * @param  list<string>|null  $eligiblePlans
      */
     public function __construct(
         public int $id,
@@ -29,6 +30,7 @@ final readonly class AddonData
         public array $features,
         public array $limitBonuses,
         public array $planLimits,
+        public ?array $eligiblePlans = null,
     ) {}
 
     public function priceFor(Currency|string $currency): Money
@@ -40,6 +42,13 @@ final readonly class AddonData
             $this->slug,
             $resolved->code,
         ));
+    }
+
+    public function isEligibleFor(PlanSlug|string $plan): bool
+    {
+        $slug = $plan instanceof PlanSlug ? $plan->value : $plan;
+
+        return $this->eligiblePlans === null || in_array($slug, $this->eligiblePlans, true);
     }
 
     /**

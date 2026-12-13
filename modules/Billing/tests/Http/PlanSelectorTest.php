@@ -98,7 +98,7 @@ final class PlanSelectorTest extends TestCase
 
         $this->actingAs($owner)
             ->postJson('/app/billing/quote', [
-                'plan' => 'starter',
+                'plan' => 'business',
                 'addons' => ['marketplace', 'ai'],
                 'cycle' => 'monthly',
                 'currency' => 'USD',
@@ -106,7 +106,7 @@ final class PlanSelectorTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('currency', 'HUF')
-            ->assertJsonPath('total.amount', 7990)
+            ->assertJsonPath('total.amount', 14990)
             ->assertJsonPath('discount.amount', 0)
             ->assertJsonCount(3, 'lines');
 
