@@ -158,6 +158,12 @@ final class FakeConnector implements ChannelConnector
         foreach ($items as $item) {
             $externalId = $item->externalId ?? $this->findByPublishKey($item->publishKey);
 
+            if ($item->externalId === null && $externalId !== null && ($this->products[$externalId]->sku ?? $item->sku) !== $item->sku) {
+                $results[] = PushItemResult::rejected($item->publishKey, 'publish_key_conflict');
+
+                continue;
+            }
+
             if ($externalId === null) {
                 $externalId = 'p'.(++$this->created);
                 $this->products[$externalId] = new RemoteProduct($externalId, null, $item->sku, $item->name, true, $item->stockQuantity, $item->priceMinor);

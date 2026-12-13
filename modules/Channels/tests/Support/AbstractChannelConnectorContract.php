@@ -10,6 +10,7 @@ use FountainTrade\Channels\Contracts\ChannelConnector;
 use FountainTrade\Channels\Contracts\ConnectionAccess;
 use FountainTrade\Channels\Contracts\ConnectorFailure;
 use FountainTrade\Channels\Contracts\ConnectorFailureReason;
+use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Contracts\OutboundPrice;
 use FountainTrade\Channels\Contracts\OutboundProduct;
 use FountainTrade\Channels\Contracts\OutboundStock;
@@ -91,6 +92,9 @@ abstract class AbstractChannelConnectorContract extends TestCase
             'listProducts' => fn (ChannelConnector $c) => $c->listProducts($this->access(), null, 10),
             'pushStock' => fn (ChannelConnector $c) => $c->pushStock($this->access(), [new OutboundStock('1', '1')]),
             'pushPrices' => fn (ChannelConnector $c) => $c->pushPrices($this->access(), [new OutboundPrice('1', 100, 'HUF', PriceBasis::Gross)]),
+            'upsertProducts' => fn (ChannelConnector $c) => $c->upsertProducts($this->access(), [$this->outbound('key-f', 'SKU-F')]),
+            'registerWebhooks' => fn (ChannelConnector $c) => $c->registerWebhooks($this->access(), 'https://app.example/hooks/x', self::SECRET),
+            'removeWebhooks' => fn (ChannelConnector $c) => $c->removeWebhooks($this->access(), ['w1']),
             'fetchOrder' => fn (ChannelConnector $c) => $c->fetchOrder($this->access(), '1'),
             'listOrdersModifiedSince' => fn (ChannelConnector $c) => $c->listOrdersModifiedSince($this->access(), CarbonImmutable::parse('2026-01-01'), null, 10),
         ];
@@ -199,6 +203,72 @@ abstract class AbstractChannelConnectorContract extends TestCase
         $this->assertCount(1, $items);
         $this->assertSame($items[0]->externalId, $this->item($retry, 'key-2')->externalId);
         $this->assertSame('key-2', $items[0]->publishKey);
+    }
+
+    public function test_the_secrets_stay_out_of_failures_output_and_exported_forms(): void
+    {
+        $log = tempnam(sys_get_temp_dir(), 'channels-log');
+        $previous = ini_set('error_log', (string) $log);
+        ob_start();
+
+        try {
+            foreach (ConnectorFailureReason::cases() as $reason) {
+                $connector = $this->makeConnector((new StoreScenario)->withFailure($reason, 30));
+
+                foreach ([
+                    fn () => $connector->verify($this->access()),
+                    fn () => $connector->pushStock($this->access(), [new OutboundStock('1', '1')]),
+                    fn () => $connector->registerWebhooks($this->access(), 'https://app.example/hooks/x', self::SECRET),
+                ] as $call) {
+                    try {
+                        $call();
+                    } catch (ConnectorFailure $failure) {
+                        $this->assertNoSecret($failure, $reason->value);
+                    }
+                }
+            }
+        } finally {
+            $output = (string) ob_get_clean();
+            ini_set('error_log', (string) $previous);
+        }
+
+        $this->assertStringNotContainsString(self::SECRET, $output);
+        $this->assertStringNotContainsString(self::SECRET, (string) file_get_contents((string) $log));
+        unlink((string) $log);
+
+        $access = $this->access();
+        $this->assertStringNotContainsString(self::SECRET, var_export($access, true));
+        $this->assertStringNotContainsString(self::SECRET, print_r($access, true));
+        $this->assertStringNotContainsString(self::SECRET, (string) json_encode($access));
+        $this->expectException(InvalidChannelOperation::class);
+        serialize($access);
+    }
+
+    public function test_the_same_publish_key_with_a_different_product_is_a_conflict_not_an_overwrite(): void
+    {
+        $connector = $this->makeConnector(new StoreScenario);
+        $connector->upsertProducts($this->access(), [$this->outbound('key-9', 'SKU-ONE')]);
+
+        $result = $connector->upsertProducts($this->access(), [$this->outbound('key-9', 'SKU-OTHER')]);
+
+        $this->assertSame(PushStatus::Rejected, $this->item($result, 'key-9')->status);
+        $this->assertSame('publish_key_conflict', $this->item($result, 'key-9')->errorCode);
+        $items = $connector->listProducts($this->access(), null, 10)->items;
+        $this->assertCount(1, $items);
+        $this->assertSame('SKU-ONE', $items[0]->sku);
+    }
+
+    public function test_the_same_publish_key_with_the_same_product_updates_it_in_place(): void
+    {
+        $connector = $this->makeConnector(new StoreScenario);
+        $connector->upsertProducts($this->access(), [$this->outbound('key-8', 'SKU-SAME')]);
+
+        $renamed = new OutboundProduct('key-8', null, 'SKU-SAME', 'Renamed', 'Description', 3000, 'HUF', '3');
+        $this->assertSame(PushStatus::Ok, $this->item($connector->upsertProducts($this->access(), [$renamed]), 'key-8')->status);
+
+        $items = $connector->listProducts($this->access(), null, 10)->items;
+        $this->assertCount(1, $items);
+        $this->assertSame('Renamed', $items[0]->name);
     }
 
     public function test_updating_a_missing_remote_product_is_rejected_for_that_item(): void
@@ -321,12 +391,26 @@ abstract class AbstractChannelConnectorContract extends TestCase
         } catch (ConnectorFailure $failure) {
             $this->assertSame($reason, $failure->reason, $operation);
             $this->assertSame($retryAfter, $failure->retryAfterSeconds, $operation);
-            $this->assertStringNotContainsString(self::SECRET, $failure->getMessage());
+            $this->assertNoSecret($failure, $operation);
 
             return;
         }
 
         $this->fail($operation.' must fail with '.$reason->value);
+    }
+
+    private function assertNoSecret(\Throwable $failure, string $context): void
+    {
+        $forms = [$failure->getMessage(), $failure->getTraceAsString(), (string) $failure, (string) json_encode($failure->getMessage())];
+
+        for ($previous = $failure->getPrevious(); $previous !== null; $previous = $previous->getPrevious()) {
+            $forms[] = (string) $previous;
+        }
+
+        foreach ($forms as $form) {
+            $this->assertStringNotContainsString(self::SECRET, $form, $context);
+            $this->assertStringNotContainsString('ck_public', $form, $context);
+        }
     }
 
     private function item(PushResult $result, string $key): PushItemResult
