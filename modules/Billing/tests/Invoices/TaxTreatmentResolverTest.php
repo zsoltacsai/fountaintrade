@@ -23,7 +23,7 @@ final class TaxTreatmentResolverTest extends TestCase
 
         $this->assertSame(TaxTreatment::Aam, $decision->treatment);
         $this->assertSame(0, $decision->rateBasisPoints);
-        $this->assertSame(['net' => 3990, 'tax' => 0], $decision->split(3990));
+        $this->assertSame(['net' => 5990, 'tax' => 0], $decision->split(5990));
     }
 
     public function test_a_vat_registered_platform_charges_the_configured_domestic_rate_and_splits_the_gross(): void

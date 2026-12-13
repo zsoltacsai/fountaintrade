@@ -28,7 +28,6 @@ final class PlanSeeder extends Seeder
         'loyalty',
         'discounts',
         'purchasing',
-        'manufacturing',
         'cash-management',
         'invoicing-nav-incoming',
         'channels',
@@ -38,6 +37,7 @@ final class PlanSeeder extends Seeder
     ];
 
     private const array PREMIUM_ONLY_MODULES = [
+        'manufacturing',
         'api',
     ];
 
@@ -114,13 +114,33 @@ final class PlanSeeder extends Seeder
 
         return [
             [
+                'slug' => PlanSlug::Starter->value,
+                'name_hu' => 'Kezdő',
+                'name_en' => 'Starter',
+                'description_hu' => 'Egy felhasználó, egy telephely, egy webshop-csatorna.',
+                'description_en' => 'One user, one location, one webshop channel.',
+                'is_public' => true,
+                'sort_order' => 1,
+                'prices' => self::minorPrices('5990', '16.90', '13.90', '17.90'),
+                'default_limits' => [
+                    'locations' => 1,
+                    'registers' => 1,
+                    'users' => 1,
+                    'products' => 500,
+                    'storage_mb' => 2048,
+                ],
+                'default_modules' => [...self::START_MODULES, 'channels', 'channels-woocommerce'],
+                'default_features' => [...self::START_FEATURES, 'channels-woocommerce.sync'],
+                'included_addons' => [],
+            ],
+            [
                 'slug' => PlanSlug::Start->value,
                 'name_hu' => 'Start',
                 'name_en' => 'Start',
                 'description_hu' => 'Egy kisbolt, egy kassza.',
                 'description_en' => 'One small shop, one register.',
-                'is_public' => true,
-                'sort_order' => 1,
+                'is_public' => false,
+                'sort_order' => 9,
                 'prices' => self::minorPrices('3990', '10.90', '9.90', '11.90'),
                 'default_limits' => [
                     'locations' => 1,
@@ -137,16 +157,16 @@ final class PlanSeeder extends Seeder
                 'slug' => PlanSlug::Business->value,
                 'name_hu' => 'Üzlet',
                 'name_en' => 'Business',
-                'description_hu' => 'Több telephely, webshop.',
-                'description_en' => 'Multiple locations, webshop.',
+                'description_hu' => 'Készlet, beszerzés, értékesítés és egy webshop-csatorna.',
+                'description_en' => 'Stock, purchasing, sales and one webshop channel.',
                 'is_public' => true,
                 'sort_order' => 2,
-                'prices' => self::minorPrices('7990', '19.90', '17.90', '21.90'),
+                'prices' => self::minorPrices('12990', '34.90', '29.90', '37.90'),
                 'default_limits' => [
-                    'locations' => 3,
+                    'locations' => 1,
                     'registers' => 3,
-                    'users' => 10,
-                    'products' => 20000,
+                    'users' => 3,
+                    'products' => 1500,
                     'storage_mb' => 5120,
                 ],
                 'default_modules' => $businessModules,
@@ -157,17 +177,37 @@ final class PlanSeeder extends Seeder
                 'slug' => PlanSlug::Premium->value,
                 'name_hu' => 'Prémium',
                 'name_en' => 'Premium',
-                'description_hu' => 'Lánc, nagy forgalom.',
-                'description_en' => 'Retail chain, high volume.',
+                'description_hu' => 'Az Üzlet és a Gyártás, három telephely, prioritásos támogatás.',
+                'description_en' => 'Business plus Manufacturing, three locations, priority support.',
                 'is_public' => true,
                 'sort_order' => 3,
-                'prices' => self::minorPrices('14990', '39.90', '34.90', '42.90'),
+                'prices' => self::minorPrices('24990', '67.90', '57.90', '72.90'),
                 'default_limits' => [
-                    'locations' => 10,
+                    'locations' => 3,
                     'registers' => 15,
-                    'users' => 50,
-                    'products' => 100000,
+                    'users' => 10,
+                    'products' => null,
                     'storage_mb' => 20480,
+                ],
+                'default_modules' => $premiumModules,
+                'default_features' => [...$businessFeatures, 'api.access', 'core.custom-roles', 'support.priority'],
+                'included_addons' => [],
+            ],
+            [
+                'slug' => PlanSlug::Enterprise->value,
+                'name_hu' => 'Vállalati',
+                'name_en' => 'Enterprise',
+                'description_hu' => 'Egyedi ajánlat, SLA.',
+                'description_en' => 'Custom quote, SLA.',
+                'is_public' => false,
+                'sort_order' => 4,
+                'prices' => self::minorPrices('0', '0.00', '0.00', '0.00'),
+                'default_limits' => [
+                    'locations' => null,
+                    'registers' => null,
+                    'users' => null,
+                    'products' => null,
+                    'storage_mb' => null,
                 ],
                 'default_modules' => $premiumModules,
                 'default_features' => [...$businessFeatures, 'api.access', 'core.custom-roles', 'support.priority'],
@@ -180,7 +220,7 @@ final class PlanSeeder extends Seeder
                 'description_hu' => 'Csak kóddal hívható elő.',
                 'description_en' => 'Available by invite code only.',
                 'is_public' => false,
-                'sort_order' => 4,
+                'sort_order' => 5,
                 'prices' => self::minorPrices('0', '0.00', '0.00', '0.00'),
                 'default_limits' => [
                     'locations' => 100,
@@ -214,6 +254,18 @@ final class PlanSeeder extends Seeder
     {
         return [
             [
+                'slug' => AddonSlug::Manufacturing->value,
+                'name_hu' => 'Gyártás',
+                'name_en' => 'Manufacturing',
+                'description_hu' => 'Alapanyag-lista, gyártási megrendelés, befejezés és költség.',
+                'description_en' => 'Bills of materials, production orders, completion and cost.',
+                'prices' => self::minorPrices('6990', '19.00', '16.00', '21.00'),
+                'modules' => ['manufacturing'],
+                'features' => [],
+                'limit_bonuses' => [],
+                'plan_limits' => [],
+            ],
+            [
                 'slug' => AddonSlug::Marketplace->value,
                 'name_hu' => 'Marketplace',
                 'name_en' => 'Marketplace',
@@ -226,6 +278,10 @@ final class PlanSeeder extends Seeder
                     'storage_mb' => 3072,
                 ],
                 'plan_limits' => [
+                    PlanSlug::Starter->value => [
+                        'marketplace_channels' => 0,
+                        'marketplace_monthly_orders' => 0,
+                    ],
                     PlanSlug::Start->value => [
                         'marketplace_channels' => 2,
                         'marketplace_monthly_orders' => 300,
@@ -237,6 +293,10 @@ final class PlanSeeder extends Seeder
                     PlanSlug::Premium->value => [
                         'marketplace_channels' => null,
                         'marketplace_monthly_orders' => 10000,
+                    ],
+                    PlanSlug::Enterprise->value => [
+                        'marketplace_channels' => null,
+                        'marketplace_monthly_orders' => null,
                     ],
                     PlanSlug::Friend->value => [
                         'marketplace_channels' => null,
@@ -258,6 +318,7 @@ final class PlanSeeder extends Seeder
                     PlanSlug::Start->value => ['ai_monthly_budget_cents' => 150],
                     PlanSlug::Business->value => ['ai_monthly_budget_cents' => 150],
                     PlanSlug::Premium->value => ['ai_monthly_budget_cents' => 150],
+                    PlanSlug::Enterprise->value => ['ai_monthly_budget_cents' => 500],
                     PlanSlug::Friend->value => ['ai_monthly_budget_cents' => 500],
                 ],
             ],

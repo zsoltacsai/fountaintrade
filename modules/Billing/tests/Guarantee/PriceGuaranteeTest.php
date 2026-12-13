@@ -72,18 +72,18 @@ final class PriceGuaranteeTest extends TestCase
         [$tenantId, $owner] = $this->tenantWithMember(SystemRole::Owner, $name);
         $this->actAsTenant($tenantId);
 
-        return [$tenantId, $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'start'), $owner];
+        return [$tenantId, $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'starter'), $owner];
     }
 
     private function sessionFor(int $tenantId, int $userId, int $version): CheckoutSession
     {
         return $this->app->make(ManagesTenantContext::class)->runAs($tenantId, static fn (): CheckoutSession => CheckoutSession::query()->create([
             'public_id' => strtolower((string) Str::ulid()),
-            'plan_slug' => 'start',
+            'plan_slug' => 'starter',
             'cycle' => 'monthly',
             'currency' => 'HUF',
             'addons' => [],
-            'amount_minor' => 3990,
+            'amount_minor' => 5990,
             'price_version' => $version,
             'status' => CheckoutSession::PENDING,
             'provider' => 'fake',
@@ -104,7 +104,7 @@ final class PriceGuaranteeTest extends TestCase
     /**
      * @return array{0: int, 1: User, 2: ProviderSubscriptionState}
      */
-    private function startLiveCheckout(string $name = 'First Payer', ?string $taxNumber = '22222222-2-42', int $paidMinor = 3990): array
+    private function startLiveCheckout(string $name = 'First Payer', ?string $taxNumber = '22222222-2-42', int $paidMinor = 5990): array
     {
         config(['billing.mode' => 'live']);
         $this->fake()->useMode(ProviderMode::Live);
@@ -112,9 +112,9 @@ final class PriceGuaranteeTest extends TestCase
         $this->profile($tenantId, $taxNumber);
         $this->actAsTenant($tenantId);
         $this->createSubscription($tenantId, SubscriptionStatus::Trialing, BillingMode::Trial, 'business');
-        $this->actingAs($owner)->post('/app/billing/checkout', ['plan' => 'start', 'cycle' => 'monthly', 'addons' => []])->assertRedirect();
+        $this->actingAs($owner)->post('/app/billing/checkout', ['plan' => 'starter', 'cycle' => 'monthly', 'addons' => []])->assertRedirect();
         $session = CheckoutSession::withoutTenantScope()->where('tenant_id', $tenantId)->latest('id')->firstOrFail();
-        $state = $this->fake()->createSubscription($session->public_id, 'start', CarbonImmutable::now()->addDays(20), true, $session->amount_minor, 'HUF', 'monthly');
+        $state = $this->fake()->createSubscription($session->public_id, 'starter', CarbonImmutable::now()->addDays(20), true, $session->amount_minor, 'HUF', 'monthly');
         $this->fake()->addPaidInvoice($state->ref, 'in_'.$state->ref, $paidMinor, 'HUF', true, 'subscription_create', 0, $session->amount_minor);
 
         return [$tenantId, $owner, $state];
@@ -130,7 +130,7 @@ final class PriceGuaranteeTest extends TestCase
     {
         $this->enableFeature('billing.referrals');
         [$referrerId] = $this->tenantWithMember(SystemRole::Owner, 'Referrer Store');
-        $this->createSubscription($referrerId, SubscriptionStatus::Active, BillingMode::Paid, 'start');
+        $this->createSubscription($referrerId, SubscriptionStatus::Active, BillingMode::Paid, 'starter');
         $this->profile($referrerId, '11111111-2-42');
         $program = $this->app->make(ReferralProgram::class);
         $this->assertSame('attributed', $program->attribute($refereeId, (string) $program->linkFor($referrerId)?->code, null));
@@ -145,7 +145,7 @@ final class PriceGuaranteeTest extends TestCase
 
     private function monthlyStartTotal(int $tenantId): int
     {
-        return $this->app->make(TenantPriceQuoter::class)->quote($tenantId, 'start', [], 'HUF', BillingCycle::Monthly)->total->minorAmount();
+        return $this->app->make(TenantPriceQuoter::class)->quote($tenantId, 'starter', [], 'HUF', BillingCycle::Monthly)->total->minorAmount();
     }
 
     public function test_a_lock_keeps_the_locked_version_while_the_active_version_changes(): void
@@ -158,7 +158,7 @@ final class PriceGuaranteeTest extends TestCase
 
         $this->assertSame($unlocked, $this->monthlyStartTotal($tenantId));
         $this->assertSame($unlocked * 2, $this->monthlyStartTotal($otherTenant));
-        $quote = $this->app->make(TenantPriceQuoter::class)->quote($tenantId, 'start', [], 'HUF', BillingCycle::Monthly);
+        $quote = $this->app->make(TenantPriceQuoter::class)->quote($tenantId, 'starter', [], 'HUF', BillingCycle::Monthly);
         $this->assertSame(1, $quote->priceVersion);
     }
 
@@ -166,22 +166,22 @@ final class PriceGuaranteeTest extends TestCase
     {
         [$lockedTenant, $owner] = $this->tenantWithMember(SystemRole::Owner, 'Locked Store');
         $this->actAsTenant($lockedTenant);
-        $this->createSubscription($lockedTenant, SubscriptionStatus::Active, BillingMode::Paid, 'start');
+        $this->createSubscription($lockedTenant, SubscriptionStatus::Active, BillingMode::Paid, 'starter');
         $this->locks()->grant($lockedTenant, 'HUF', PriceLock::ADMIN, null, 'Test');
         $this->raisePricesToVersionTwo();
 
         $this->actingAs($owner)
-            ->postJson('/app/billing/quote', ['plan' => 'start', 'cycle' => 'monthly'])
+            ->postJson('/app/billing/quote', ['plan' => 'starter', 'cycle' => 'monthly'])
             ->assertOk()
-            ->assertJsonPath('total.amount', 3990);
+            ->assertJsonPath('total.amount', 5990);
 
         [$otherTenant, $other] = $this->tenantWithMember(SystemRole::Owner, 'Open Store');
         $this->actAsTenant($otherTenant);
 
         $this->actingAs($other)
-            ->postJson('/app/billing/quote', ['plan' => 'start', 'cycle' => 'monthly'])
+            ->postJson('/app/billing/quote', ['plan' => 'starter', 'cycle' => 'monthly'])
             ->assertOk()
-            ->assertJsonPath('total.amount', 7980);
+            ->assertJsonPath('total.amount', 11980);
     }
 
     public function test_the_lock_does_not_apply_to_another_currency_or_with_the_flag_off(): void
@@ -190,12 +190,12 @@ final class PriceGuaranteeTest extends TestCase
         $this->locks()->grant($tenantId, 'HUF', PriceLock::ADMIN, null, 'Test');
         $this->raisePricesToVersionTwo();
 
-        $eur = $this->app->make(TenantPriceQuoter::class)->quote($tenantId, 'start', [], 'EUR', BillingCycle::Monthly);
+        $eur = $this->app->make(TenantPriceQuoter::class)->quote($tenantId, 'starter', [], 'EUR', BillingCycle::Monthly);
         $this->assertSame(2, $eur->priceVersion);
 
         $this->disableFeature('billing.price-guarantee');
         $this->assertNull($this->locks()->activeFor($tenantId));
-        $this->assertSame(2, $this->app->make(TenantPriceQuoter::class)->quote($tenantId, 'start', [], 'HUF', BillingCycle::Monthly)->priceVersion);
+        $this->assertSame(2, $this->app->make(TenantPriceQuoter::class)->quote($tenantId, 'starter', [], 'HUF', BillingCycle::Monthly)->priceVersion);
     }
 
     public function test_an_expired_or_released_lock_no_longer_applies(): void
@@ -269,9 +269,9 @@ final class PriceGuaranteeTest extends TestCase
     {
         [$tenantId] = $this->paidTenant();
 
-        $this->assertSame(0, Artisan::call('ft:billing:price-lock:grant', ['tenant' => $tenantId, '--currency' => 'HUF', '--reason' => 'Test', '--plan' => 'start']));
+        $this->assertSame(0, Artisan::call('ft:billing:price-lock:grant', ['tenant' => $tenantId, '--currency' => 'HUF', '--reason' => 'Test', '--plan' => 'starter']));
 
-        $this->assertSame('start', PriceLock::withoutTenantScope()->sole()->plan_slug);
+        $this->assertSame('starter', PriceLock::withoutTenantScope()->sole()->plan_slug);
     }
 
     public function test_no_early_customer_lock_is_granted_without_the_owner_window_setting(): void
@@ -315,7 +315,7 @@ final class PriceGuaranteeTest extends TestCase
         $this->confirm($state, 'evt_first');
 
         $lock = PriceLock::withoutTenantScope()->sole();
-        $this->assertSame([$tenantId, PriceLock::EARLY_CUSTOMER, 1, 'start'], [$lock->tenant_id, $lock->source, $lock->price_version, $lock->plan_slug]);
+        $this->assertSame([$tenantId, PriceLock::EARLY_CUSTOMER, 1, 'starter'], [$lock->tenant_id, $lock->source, $lock->price_version, $lock->plan_slug]);
         $this->assertSame(Referral::QUALIFIED, Referral::query()->sole()->status);
     }
 
@@ -410,8 +410,8 @@ final class PriceGuaranteeTest extends TestCase
         $this->fake()->useMode(ProviderMode::Test);
         [$tenantId, $owner] = $this->tenantWithMember(SystemRole::Owner, 'Upgrade Store');
         $this->actAsTenant($tenantId);
-        $subscription = $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'start');
-        $state = $this->fake()->createSubscription($subscription->public_id, 'start', CarbonImmutable::now()->addDays(20), false, 3990, 'HUF', 'monthly');
+        $subscription = $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'starter');
+        $state = $this->fake()->createSubscription($subscription->public_id, 'starter', CarbonImmutable::now()->addDays(20), false, 5990, 'HUF', 'monthly');
         $this->app->make(ManagesTenantContext::class)->runAs($tenantId, static fn () => ProviderSubscription::query()->create([
             'subscription_id' => $subscription->id,
             'provider' => 'fake',
@@ -434,7 +434,7 @@ final class PriceGuaranteeTest extends TestCase
     public function test_the_lock_covers_only_the_paid_plan_price_and_never_the_addons_or_another_plan(): void
     {
         [$tenantId] = $this->paidTenant();
-        $listStartWithAddon = $this->app->make(TenantPriceQuoter::class)->quote($tenantId, 'start', ['ai'], 'HUF', BillingCycle::Monthly)->total->minorAmount();
+        $listStartWithAddon = $this->app->make(TenantPriceQuoter::class)->quote($tenantId, 'starter', ['ai'], 'HUF', BillingCycle::Monthly)->total->minorAmount();
         $listStart = $this->monthlyStartTotal($tenantId);
         $listAddon = $listStartWithAddon - $listStart;
         $listBusiness = $this->monthlyTotal($tenantId, 'business');
@@ -442,7 +442,7 @@ final class PriceGuaranteeTest extends TestCase
         $this->raisePricesToVersionTwo();
 
         $quoter = $this->app->make(TenantPriceQuoter::class);
-        $withAddon = $quoter->quote($tenantId, 'start', ['ai'], 'HUF', BillingCycle::Monthly);
+        $withAddon = $quoter->quote($tenantId, 'starter', ['ai'], 'HUF', BillingCycle::Monthly);
 
         $this->assertSame($listStart + $listAddon * 2, $withAddon->total->minorAmount());
         $this->assertSame($listStart, $withAddon->lines[0]->amount->minorAmount());
@@ -454,12 +454,12 @@ final class PriceGuaranteeTest extends TestCase
         [$tenantId, $subscription] = $this->paidTenant();
         $quoter = $this->app->make(TenantPriceQuoter::class);
         $listStart = $this->monthlyStartTotal($tenantId);
-        $listYearly = $quoter->quote($tenantId, 'start', [], 'HUF', BillingCycle::Yearly)->total->minorAmount();
-        $this->locks()->grant($tenantId, 'HUF', PriceLock::EARLY_CUSTOMER, null, null, 12, null, 'start');
+        $listYearly = $quoter->quote($tenantId, 'starter', [], 'HUF', BillingCycle::Yearly)->total->minorAmount();
+        $this->locks()->grant($tenantId, 'HUF', PriceLock::EARLY_CUSTOMER, null, null, 12, null, 'starter');
         $this->raisePricesToVersionTwo();
 
         $this->assertSame($listStart, $this->monthlyStartTotal($tenantId));
-        $this->assertSame($listYearly, $quoter->quote($tenantId, 'start', [], 'HUF', BillingCycle::Yearly)->total->minorAmount());
+        $this->assertSame($listYearly, $quoter->quote($tenantId, 'starter', [], 'HUF', BillingCycle::Yearly)->total->minorAmount());
 
         Subscription::withoutTenantScope()->whereKey($subscription->id)->update(['plan_slug' => 'business']);
 
@@ -470,8 +470,8 @@ final class PriceGuaranteeTest extends TestCase
     {
         [$lockedTenant, $owner] = $this->tenantWithMember(SystemRole::Owner, 'Locked Store');
         $this->actAsTenant($lockedTenant);
-        $this->createSubscription($lockedTenant, SubscriptionStatus::Active, BillingMode::Paid, 'start');
-        $listPrice = $this->monthlyTotal($lockedTenant, 'start');
+        $this->createSubscription($lockedTenant, SubscriptionStatus::Active, BillingMode::Paid, 'starter');
+        $listPrice = $this->monthlyTotal($lockedTenant, 'starter');
         $this->locks()->grant($lockedTenant, 'HUF', PriceLock::ADMIN, null, 'Test');
         $this->raisePricesToVersionTwo();
 
@@ -493,7 +493,7 @@ final class PriceGuaranteeTest extends TestCase
     private function startMonthly(mixed $plans): int
     {
         foreach ($plans as $plan) {
-            if ($plan['slug'] === 'start') {
+            if ($plan['slug'] === 'starter') {
                 return (int) $plan['monthly']['amount'];
             }
         }
@@ -503,6 +503,6 @@ final class PriceGuaranteeTest extends TestCase
 
     private function liveState(string $clientReference, bool $livemode = true): ProviderSubscriptionState
     {
-        return $this->fake()->createSubscription($clientReference, 'start', CarbonImmutable::now()->addDays(20), $livemode, 3990, 'HUF', 'monthly');
+        return $this->fake()->createSubscription($clientReference, 'starter', CarbonImmutable::now()->addDays(20), $livemode, 5990, 'HUF', 'monthly');
     }
 }

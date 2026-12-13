@@ -17,7 +17,7 @@ trait InteractsWithManufacturingTenants
     /**
      * @return array{0: int, 1: User}
      */
-    protected function tenantWithMember(SystemRole $role = SystemRole::Owner, PlanSlug $plan = PlanSlug::Business): array
+    protected function tenantWithMember(SystemRole $role = SystemRole::Owner, PlanSlug $plan = PlanSlug::Premium): array
     {
         $tenantId = (int) DB::table('tenants')->insertGetId([
             'name' => 'Manufacturing Store',

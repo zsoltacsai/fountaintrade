@@ -22,7 +22,7 @@ final class PlanSelectorTest extends TestCase
         $this->actAsTenant($tenantId);
 
         $this->actingAs($owner)->get('/app/billing/plans')->assertNotFound();
-        $this->actingAs($owner)->postJson('/app/billing/quote', ['plan' => 'start', 'cycle' => 'monthly'])->assertNotFound();
+        $this->actingAs($owner)->postJson('/app/billing/quote', ['plan' => 'starter', 'cycle' => 'monthly'])->assertNotFound();
     }
 
     protected function setUp(): void
@@ -39,7 +39,7 @@ final class PlanSelectorTest extends TestCase
         $this->actAsTenant($tenantId);
 
         $this->actingAs($cashier)->get('/app/billing/plans')->assertForbidden();
-        $this->actingAs($cashier)->postJson('/app/billing/quote', ['plan' => 'start', 'cycle' => 'monthly'])->assertForbidden();
+        $this->actingAs($cashier)->postJson('/app/billing/quote', ['plan' => 'starter', 'cycle' => 'monthly'])->assertForbidden();
     }
 
     public function test_the_page_lists_the_public_plans_in_the_workspace_currency(): void
@@ -56,9 +56,9 @@ final class PlanSelectorTest extends TestCase
                 ->where('available', true)
                 ->where('currency', 'HUF')
                 ->has('plans', 3)
-                ->where('plans.0.slug', 'start')
-                ->where('plans.0.monthly.amount', 3990)
-                ->where('plans.0.yearly.amount', 39900)
+                ->where('plans.0.slug', 'starter')
+                ->where('plans.0.monthly.amount', 5990)
+                ->where('plans.0.yearly.amount', 59900)
                 ->missing('addons'));
     }
 
@@ -86,7 +86,7 @@ final class PlanSelectorTest extends TestCase
             ->assertInertia(fn (Assert $page): Assert => $page->where('available', false)->where('plans', []));
 
         $this->actingAs($owner)
-            ->postJson('/app/billing/quote', ['plan' => 'start', 'cycle' => 'monthly'])
+            ->postJson('/app/billing/quote', ['plan' => 'starter', 'cycle' => 'monthly'])
             ->assertUnprocessable();
     }
 
@@ -98,7 +98,7 @@ final class PlanSelectorTest extends TestCase
 
         $this->actingAs($owner)
             ->postJson('/app/billing/quote', [
-                'plan' => 'start',
+                'plan' => 'starter',
                 'addons' => ['marketplace', 'ai'],
                 'cycle' => 'monthly',
                 'currency' => 'USD',
@@ -106,14 +106,14 @@ final class PlanSelectorTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('currency', 'HUF')
-            ->assertJsonPath('total.amount', 5990)
+            ->assertJsonPath('total.amount', 7990)
             ->assertJsonPath('discount.amount', 0)
             ->assertJsonCount(3, 'lines');
 
         $this->actingAs($owner)
             ->postJson('/app/billing/quote', ['plan' => 'business', 'cycle' => 'yearly'])
             ->assertOk()
-            ->assertJsonPath('total.amount', 79900);
+            ->assertJsonPath('total.amount', 129900);
     }
 
     public function test_an_unselectable_plan_an_unknown_addon_and_a_bad_cycle_are_rejected(): void
@@ -123,7 +123,7 @@ final class PlanSelectorTest extends TestCase
         $this->actAsTenant($tenantId);
 
         $this->actingAs($owner)->postJson('/app/billing/quote', ['plan' => 'friend', 'cycle' => 'monthly'])->assertUnprocessable();
-        $this->actingAs($owner)->postJson('/app/billing/quote', ['plan' => 'start', 'addons' => ['nope'], 'cycle' => 'monthly'])->assertUnprocessable();
-        $this->actingAs($owner)->postJson('/app/billing/quote', ['plan' => 'start', 'cycle' => 'weekly'])->assertUnprocessable()->assertJsonValidationErrors('cycle');
+        $this->actingAs($owner)->postJson('/app/billing/quote', ['plan' => 'starter', 'addons' => ['nope'], 'cycle' => 'monthly'])->assertUnprocessable();
+        $this->actingAs($owner)->postJson('/app/billing/quote', ['plan' => 'starter', 'cycle' => 'weekly'])->assertUnprocessable()->assertJsonValidationErrors('cycle');
     }
 }

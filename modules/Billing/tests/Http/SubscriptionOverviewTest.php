@@ -45,7 +45,7 @@ final class SubscriptionOverviewTest extends TestCase
         [$tenantA, $ownerA] = $this->tenantWithMember(SystemRole::Owner, 'Store A');
         [$tenantB] = $this->tenantWithMember(SystemRole::Owner, 'Store B');
         $admin = $this->platformAdmin();
-        $this->administration()->grantComped($tenantA, 'start', null, $admin->id, 'A');
+        $this->administration()->grantComped($tenantA, 'starter', null, $admin->id, 'A');
         $this->administration()->grantComped($tenantB, 'friend', null, $admin->id, 'B');
         $this->actAsTenant($tenantA);
 
@@ -55,7 +55,7 @@ final class SubscriptionOverviewTest extends TestCase
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->where('subscription.status', 'active')
                 ->where('subscription.billing_mode', 'comped')
-                ->where('subscription.plan_name_en', 'Start')
+                ->where('subscription.plan_name_en', 'Starter')
                 ->missing('subscription.plan')
                 ->missing('subscription.public_id')
                 ->missing('subscription.id')
@@ -79,7 +79,7 @@ final class SubscriptionOverviewTest extends TestCase
     {
         $this->enableBilling();
         [$tenantId, $owner] = $this->tenantWithMember();
-        $this->createSubscription($tenantId, SubscriptionStatus::PastDue, BillingMode::Paid, 'start')
+        $this->createSubscription($tenantId, SubscriptionStatus::PastDue, BillingMode::Paid, 'starter')
             ->forceFill([
                 'trial_ends_at' => '2026-12-20 10:00:00',
                 'grace_ends_at' => '2026-12-27 10:00:00',

@@ -45,12 +45,12 @@ final class SubscriptionChangesTest extends TestCase
     /**
      * @return array{0: int, 1: User, 2: ProviderSubscriptionState}
      */
-    private function paidTenant(string $plan = 'start', BillingCycle $cycle = BillingCycle::Monthly, SubscriptionStatus $status = SubscriptionStatus::Active): array
+    private function paidTenant(string $plan = 'starter', BillingCycle $cycle = BillingCycle::Monthly, SubscriptionStatus $status = SubscriptionStatus::Active): array
     {
         [$tenantId, $owner] = $this->tenantWithMember();
         $this->actAsTenant($tenantId);
         $subscription = $this->createSubscription($tenantId, $status, BillingMode::Paid, $plan);
-        $state = $this->fake()->createSubscription($subscription->public_id, $plan, CarbonImmutable::now()->addDays(20), false, 3990, 'HUF', $cycle->value);
+        $state = $this->fake()->createSubscription($subscription->public_id, $plan, CarbonImmutable::now()->addDays(20), false, 5990, 'HUF', $cycle->value);
         $this->app->make(ManagesTenantContext::class)->runAs($tenantId, static fn () => ProviderSubscription::query()->create([
             'subscription_id' => $subscription->id,
             'provider' => 'fake',
@@ -182,7 +182,7 @@ final class SubscriptionChangesTest extends TestCase
         foreach ([[SubscriptionStatus::Active, BillingMode::Comped], [SubscriptionStatus::Suspended, BillingMode::Paid], [SubscriptionStatus::PastDue, BillingMode::Paid], [SubscriptionStatus::Canceled, BillingMode::Paid]] as [$status, $mode]) {
             [$tenantId, $owner] = $this->tenantWithMember(SystemRole::Owner, 'Store '.$status->value.$mode->value);
             $this->actAsTenant($tenantId);
-            $this->createSubscription($tenantId, $status, $mode, 'start');
+            $this->createSubscription($tenantId, $status, $mode, 'starter');
 
             $this->actingAs($owner)->post('/app/billing/cancellation')
                 ->assertSessionHasErrors(['cancellation' => __('billing::changes.errors.not_cancelable')]);
@@ -195,8 +195,8 @@ final class SubscriptionChangesTest extends TestCase
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $this->actAsTenant($tenantId);
-        $subscription = $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'start');
-        $state = $this->fake()->createSubscription($subscription->public_id, 'start');
+        $subscription = $this->createSubscription($tenantId, SubscriptionStatus::Active, BillingMode::Paid, 'starter');
+        $state = $this->fake()->createSubscription($subscription->public_id, 'starter');
         $this->app->make(ManagesTenantContext::class)->runAs($tenantId, static fn () => ProviderSubscription::query()->create(['subscription_id' => $subscription->id, 'provider' => 'fake', 'provider_subscription_ref' => $state->ref, 'livemode' => false, 'provider_status' => 'active']));
 
         $this->actingAs($manager)->post('/app/billing/cancellation')->assertForbidden();
@@ -211,7 +211,7 @@ final class SubscriptionChangesTest extends TestCase
 
     public function test_every_upgrade_attempt_gets_its_own_idempotency_key_so_a_declined_card_is_not_replayed(): void
     {
-        [$tenantId, $owner] = $this->paidTenant('start');
+        [$tenantId, $owner] = $this->paidTenant('starter');
         $this->fake()->failChanges();
 
         $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])->assertSessionHasErrors('change');
@@ -227,13 +227,13 @@ final class SubscriptionChangesTest extends TestCase
 
     public function test_a_card_that_needs_authentication_gets_an_understandable_message_and_the_plan_stays(): void
     {
-        [$tenantId, $owner] = $this->paidTenant('start');
+        [$tenantId, $owner] = $this->paidTenant('starter');
         $this->fake()->failChanges(true, ProviderRequestFailed::status(402, 'card_declined'));
 
         $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])
             ->assertSessionHasErrors(['change' => __('billing::changes.errors.payment_action_required')]);
 
-        $this->assertSame('start', $this->subscriptionOf($tenantId)->plan_slug);
+        $this->assertSame('starter', $this->subscriptionOf($tenantId)->plan_slug);
 
         $this->fake()->failChanges(true, ProviderRequestFailed::unreachable());
         $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])
@@ -242,7 +242,7 @@ final class SubscriptionChangesTest extends TestCase
 
     public function test_an_upgrade_switches_the_plan_at_the_provider_and_the_entitlements_follow(): void
     {
-        [$tenantId, $owner, $state] = $this->paidTenant('start');
+        [$tenantId, $owner, $state] = $this->paidTenant('starter');
 
         $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])->assertRedirect(route('billing.overview'));
 
@@ -251,7 +251,7 @@ final class SubscriptionChangesTest extends TestCase
         $this->assertSame('business', $calls[0]->planSlug);
         $this->assertSame(BillingCycle::Monthly, $calls[0]->cycle);
         $this->assertSame('HUF', $calls[0]->currency);
-        $this->assertGreaterThan(3990, $calls[0]->amountMinor);
+        $this->assertGreaterThan(5990, $calls[0]->amountMinor);
         $this->assertSame('business', $this->fake()->retrieveSubscription($state->ref)?->planSlug);
         $this->assertSame('business', $this->subscriptionOf($tenantId)->plan_slug);
         $this->assertSame(SubscriptionStatus::Active, $this->subscriptionOf($tenantId)->status);
@@ -263,19 +263,19 @@ final class SubscriptionChangesTest extends TestCase
 
     public function test_switching_from_monthly_to_yearly_on_the_same_plan_is_an_upgrade(): void
     {
-        [$tenantId, $owner] = $this->paidTenant('start', BillingCycle::Monthly);
+        [$tenantId, $owner] = $this->paidTenant('starter', BillingCycle::Monthly);
 
-        $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'start', 'cycle' => 'yearly'])->assertRedirect(route('billing.overview'));
+        $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'starter', 'cycle' => 'yearly'])->assertRedirect(route('billing.overview'));
 
         $this->assertSame(BillingCycle::Yearly, $this->fake()->changeCalls()[0]->cycle);
-        $this->assertSame('start', $this->subscriptionOf($tenantId)->plan_slug);
+        $this->assertSame('starter', $this->subscriptionOf($tenantId)->plan_slug);
     }
 
     public function test_downgrades_and_no_ops_are_refused_without_touching_the_provider(): void
     {
         [$tenantId, $owner] = $this->paidTenant('business', BillingCycle::Yearly);
 
-        $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'start', 'cycle' => 'yearly'])
+        $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'starter', 'cycle' => 'yearly'])
             ->assertSessionHasErrors(['change' => __('billing::changes.errors.downgrade_unavailable')]);
         $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])
             ->assertSessionHasErrors(['change' => __('billing::changes.errors.downgrade_unavailable')]);
@@ -288,12 +288,12 @@ final class SubscriptionChangesTest extends TestCase
 
     public function test_a_plan_change_is_refused_when_the_payment_is_overdue_or_a_cancellation_is_scheduled(): void
     {
-        [, $overdueOwner] = $this->paidTenant('start', BillingCycle::Monthly, SubscriptionStatus::PastDue);
+        [, $overdueOwner] = $this->paidTenant('starter', BillingCycle::Monthly, SubscriptionStatus::PastDue);
 
         $this->actingAs($overdueOwner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])
             ->assertSessionHasErrors(['change' => __('billing::changes.errors.payment_due')]);
 
-        [, $owner] = $this->paidTenant('start');
+        [, $owner] = $this->paidTenant('starter');
         $this->actingAs($owner)->post('/app/billing/cancellation')->assertRedirect();
 
         $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])
@@ -303,13 +303,13 @@ final class SubscriptionChangesTest extends TestCase
 
     public function test_a_provider_failure_during_an_upgrade_changes_nothing_locally(): void
     {
-        [$tenantId, $owner] = $this->paidTenant('start');
+        [$tenantId, $owner] = $this->paidTenant('starter');
         $this->fake()->failChanges();
 
         $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])
             ->assertSessionHasErrors(['change' => __('billing::changes.errors.provider_error')]);
 
-        $this->assertSame('start', $this->subscriptionOf($tenantId)->plan_slug);
+        $this->assertSame('starter', $this->subscriptionOf($tenantId)->plan_slug);
     }
 
     public function test_the_portal_redirects_to_the_provider_page_for_a_paid_subscriber_only(): void
@@ -346,7 +346,7 @@ final class SubscriptionChangesTest extends TestCase
 
     public function test_a_plan_changed_at_the_provider_is_followed_locally(): void
     {
-        [$tenantId, , $state] = $this->paidTenant('start');
+        [$tenantId, , $state] = $this->paidTenant('starter');
 
         $this->fake()->setPlan($state->ref, 'business');
         $this->postWebhook($this->webhookEvent('evt_plan', 'subscription_updated', $state->ref))->assertOk();
@@ -372,7 +372,7 @@ final class SubscriptionChangesTest extends TestCase
 
     public function test_a_payment_recovery_webhook_also_syncs_the_plan_and_the_cancel_flag(): void
     {
-        [$tenantId, , $state] = $this->paidTenant('start', BillingCycle::Monthly, SubscriptionStatus::PastDue);
+        [$tenantId, , $state] = $this->paidTenant('starter', BillingCycle::Monthly, SubscriptionStatus::PastDue);
 
         $this->fake()->setPlan($state->ref, 'business');
         $this->fake()->setCancelFlag($state->ref, true);
@@ -386,14 +386,14 @@ final class SubscriptionChangesTest extends TestCase
 
     public function test_an_upgrade_is_refused_while_the_provider_has_a_cancellation_pending(): void
     {
-        [$tenantId, $owner, $state] = $this->paidTenant('start');
+        [$tenantId, $owner, $state] = $this->paidTenant('starter');
         $this->fake()->setCancelFlag($state->ref, true);
 
         $this->actingAs($owner)->post('/app/billing/change', ['plan' => 'business', 'cycle' => 'monthly'])
             ->assertSessionHasErrors(['change' => __('billing::changes.errors.cancellation_pending')]);
 
         $this->assertSame([], $this->fake()->changeCalls());
-        $this->assertSame('start', $this->subscriptionOf($tenantId)->plan_slug);
+        $this->assertSame('starter', $this->subscriptionOf($tenantId)->plan_slug);
     }
 
     public function test_activating_a_paid_subscription_closes_a_scheduled_trial_cancellation(): void

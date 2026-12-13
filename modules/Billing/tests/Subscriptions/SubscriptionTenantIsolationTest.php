@@ -25,7 +25,7 @@ final class SubscriptionTenantIsolationTest extends TestCase
         $tenantA = $this->createTenant('Store A');
         $tenantB = $this->createTenant('Store B');
         $admin = $this->platformAdmin();
-        $this->administration()->grantComped($tenantA, 'start', null, $admin->id, 'A');
+        $this->administration()->grantComped($tenantA, 'starter', null, $admin->id, 'A');
         $this->administration()->grantComped($tenantB, 'friend', null, $admin->id, 'B');
 
         $context = $this->app->make(ManagesTenantContext::class);
@@ -55,7 +55,7 @@ final class SubscriptionTenantIsolationTest extends TestCase
         $this->administration()->grantComped($tenantB, 'friend', null, $this->platformAdmin()->id, 'B');
 
         $foreign = Subscription::withoutTenantScope()->where('tenant_id', $tenantB)->sole();
-        $foreign->plan_slug = 'start';
+        $foreign->plan_slug = 'starter';
 
         $this->expectException(MissingTenantContext::class);
 

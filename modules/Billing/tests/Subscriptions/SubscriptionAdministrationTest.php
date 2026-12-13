@@ -98,7 +98,7 @@ final class SubscriptionAdministrationTest extends TestCase
         $admin = $this->platformAdmin();
         $entitlements = $this->app->make(Entitlements::class);
 
-        $this->administration()->grantComped($tenantId, 'start', null, $admin->id, 'Trial partner');
+        $this->administration()->grantComped($tenantId, 'starter', null, $admin->id, 'Trial partner');
         $entitlements->setLimitOverrideForTenant($tenantId, 'users', 99, 'admin:override', 'admin');
         $entitlements->setFeatureOverrideForTenant($tenantId, 'pos.offline', false, 'admin:override', 'admin');
 
@@ -228,7 +228,7 @@ final class SubscriptionAdministrationTest extends TestCase
         $admin = $this->platformAdmin();
 
         $this->administration()->grantComped($first, 'friend', null, $admin->id, 'A');
-        $this->administration()->grantComped($second, 'start', null, $admin->id, 'B');
+        $this->administration()->grantComped($second, 'starter', null, $admin->id, 'B');
 
         $summary = $this->app->make(SubscriptionSummary::class);
 

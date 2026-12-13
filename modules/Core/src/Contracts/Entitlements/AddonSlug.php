@@ -8,6 +8,7 @@ enum AddonSlug: string
 {
     case Marketplace = 'marketplace';
     case Ai = 'ai';
+    case Manufacturing = 'manufacturing';
 
     /**
      * @return list<string>

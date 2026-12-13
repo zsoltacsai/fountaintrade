@@ -41,7 +41,22 @@ final class PriceListTest extends TestCase
         $this->assertSame(0, $this->app->make(InitialPriceSeeder::class)->seed());
         $this->assertSame(0, Artisan::call('ft:billing:prices:seed'));
         $this->assertSame($count, Price::query()->count());
-        $this->assertSame(6 * 4 * 2, $count);
+        $this->assertSame(72, $count);
+    }
+
+    public function test_a_changed_plan_catalog_creates_one_inactive_draft_version_and_leaves_the_active_rows_alone(): void
+    {
+        $seeder = $this->app->make(InitialPriceSeeder::class);
+        $this->assertNull($seeder->seedDraftVersionForChangedPrices());
+
+        Price::query()->where('item_slug', 'business')->where('currency', 'HUF')->where('cycle', 'monthly')->update(['amount_minor' => 7990]);
+
+        $this->assertSame(2, $seeder->seedDraftVersionForChangedPrices());
+        $this->assertNull($seeder->seedDraftVersionForChangedPrices());
+        $this->assertSame(72, Price::query()->where('price_version', 2)->where('status', Price::STATUS_DRAFT)->count());
+        $this->assertSame(1, (int) Price::query()->where('status', Price::STATUS_ACTIVE)->max('price_version'));
+        $this->assertSame(7990, (int) Price::query()->where('price_version', 1)->where('item_slug', 'business')->where('currency', 'HUF')->where('cycle', 'monthly')->value('amount_minor'));
+        $this->assertSame(12990, (int) Price::query()->where('price_version', 2)->where('item_slug', 'business')->where('currency', 'HUF')->where('cycle', 'monthly')->value('amount_minor'));
     }
 
     public function test_the_yearly_price_is_ten_times_the_monthly_price(): void
@@ -77,23 +92,23 @@ final class PriceListTest extends TestCase
     {
         $plans = $this->catalog()->plans('EUR');
 
-        $this->assertSame(['start', 'business', 'premium'], array_map(static fn ($plan): string => $plan->slug, $plans));
-        $this->assertSame(1090, $plans[0]->monthly->minorAmount());
-        $this->assertSame(10900, $plans[0]->yearly->minorAmount());
+        $this->assertSame(['starter', 'business', 'premium'], array_map(static fn ($plan): string => $plan->slug, $plans));
+        $this->assertSame(1690, $plans[0]->monthly->minorAmount());
+        $this->assertSame(16900, $plans[0]->yearly->minorAmount());
 
         $addons = $this->catalog()->addons('HUF');
 
-        $this->assertSame(['ai', 'marketplace'], array_map(static fn ($addon): string => $addon->slug, $addons));
+        $this->assertSame(['ai', 'manufacturing', 'marketplace'], array_map(static fn ($addon): string => $addon->slug, $addons));
         $this->assertSame(1000, $addons[0]->monthly->minorAmount());
     }
 
     public function test_the_plan_examples_come_out_of_the_seeded_price_list(): void
     {
         $examples = [
-            ['start', ['marketplace', 'ai'], 'HUF', 5990],
-            ['start', ['marketplace', 'ai'], 'EUR', 1690],
-            ['business', ['marketplace'], 'EUR', 2290],
-            ['premium', ['marketplace', 'ai'], 'HUF', 16990],
+            ['starter', ['marketplace', 'ai'], 'HUF', 7990],
+            ['starter', ['marketplace'], 'EUR', 1990],
+            ['business', ['manufacturing'], 'HUF', 19980],
+            ['premium', ['marketplace', 'ai'], 'HUF', 26990],
         ];
 
         foreach ($examples as [$plan, $addons, $currency, $total]) {
@@ -112,7 +127,7 @@ final class PriceListTest extends TestCase
 
         $this->expectException(PriceNotAvailable::class);
 
-        $this->catalog()->quote('start', ['nope'], 'HUF', BillingCycle::Monthly);
+        $this->catalog()->quote('starter', ['nope'], 'HUF', BillingCycle::Monthly);
     }
 
     public function test_the_currency_falls_back_to_euro_when_the_list_has_no_price_in_it(): void

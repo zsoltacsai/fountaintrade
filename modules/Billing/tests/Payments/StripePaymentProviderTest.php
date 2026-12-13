@@ -72,9 +72,9 @@ final class StripePaymentProviderTest extends TestCase
         return $this->app->make(CheckoutGate::class)->reason();
     }
 
-    private function intent(string $currency = 'HUF', int $amount = 3990, BillingCycle $cycle = BillingCycle::Monthly): CheckoutIntent
+    private function intent(string $currency = 'HUF', int $amount = 5990, BillingCycle $cycle = BillingCycle::Monthly): CheckoutIntent
     {
-        return new CheckoutIntent('01JREF', 'start', [], $cycle, $currency, $amount, 'https://app.test/ok', 'https://app.test/cancel', 'billing:checkout:01JREF');
+        return new CheckoutIntent('01JREF', 'starter', [], $cycle, $currency, $amount, 'https://app.test/ok', 'https://app.test/cancel', 'billing:checkout:01JREF');
     }
 
     /**
@@ -114,11 +114,11 @@ final class StripePaymentProviderTest extends TestCase
                 && $request->hasHeader('Stripe-Version', '2025-09-30.clover')
                 && $data['mode'] === 'subscription'
                 && $data['client_reference_id'] === '01JREF'
-                && $data['line_items'][0]['price_data']['unit_amount'] === 399000
+                && $data['line_items'][0]['price_data']['unit_amount'] === 599000
                 && $data['line_items'][0]['price_data']['currency'] === 'huf'
                 && $data['line_items'][0]['price_data']['recurring']['interval'] === 'month'
                 && $data['subscription_data']['metadata']['client_reference'] === '01JREF'
-                && $data['subscription_data']['metadata']['plan'] === 'start'
+                && $data['subscription_data']['metadata']['plan'] === 'starter'
                 && $data['success_url'] === 'https://app.test/ok';
         });
     }
@@ -141,7 +141,7 @@ final class StripePaymentProviderTest extends TestCase
     {
         Http::fake(['api.stripe.com/*' => Http::response(['id' => 'cs_test_3', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_3'])]);
 
-        $this->stripe()->createCheckout($this->intent('HUF', 3990, BillingCycle::Monthly));
+        $this->stripe()->createCheckout($this->intent('HUF', 5990, BillingCycle::Monthly));
 
         Http::assertSent(fn (Request $request): bool => $request->hasHeader('Stripe-Version', '2025-09-30.clover'));
     }
@@ -351,7 +351,7 @@ final class StripePaymentProviderTest extends TestCase
         $sequence = Http::sequence();
 
         foreach (array_keys($map) as $stripeStatus) {
-            $sequence->push(['id' => 'sub_s', 'status' => $stripeStatus, 'current_period_end' => 1900000000, 'metadata' => ['client_reference' => 'r', 'plan' => 'start']]);
+            $sequence->push(['id' => 'sub_s', 'status' => $stripeStatus, 'current_period_end' => 1900000000, 'metadata' => ['client_reference' => 'r', 'plan' => 'starter']]);
         }
 
         Http::fake(['api.stripe.com/*' => $sequence]);
@@ -370,12 +370,12 @@ final class StripePaymentProviderTest extends TestCase
         [$tenantId, $owner] = $this->tenantWithMember(SystemRole::Owner);
         $this->actAsTenant($tenantId);
 
-        $this->actingAs($owner)->post('/app/billing/checkout', ['plan' => 'start', 'cycle' => 'monthly', 'addons' => []])->assertRedirect();
+        $this->actingAs($owner)->post('/app/billing/checkout', ['plan' => 'starter', 'cycle' => 'monthly', 'addons' => []])->assertRedirect();
 
         return [$tenantId, CheckoutSession::withoutTenantScope()->sole()];
     }
 
-    private function confirmStripeSubscription(CheckoutSession $session, string $plan = 'start', ?int $unitAmount = 399000, string $currency = 'huf'): void
+    private function confirmStripeSubscription(CheckoutSession $session, string $plan = 'starter', ?int $unitAmount = 599000, string $currency = 'huf'): void
     {
         $body = [
             'id' => 'sub_e2e',
@@ -418,11 +418,11 @@ final class StripePaymentProviderTest extends TestCase
     public static function mismatchingSubscriptions(): array
     {
         return [
-            'a different amount' => ['start', 100000, 'huf', 'amount_mismatch'],
-            'a different currency' => ['start', 399000, 'eur', 'amount_mismatch'],
-            'a different plan' => ['business', 399000, 'huf', 'plan_mismatch'],
-            'no price at all' => ['start', null, 'huf', 'amount_mismatch'],
-            'an amount not divisible by one hundred' => ['start', 399050, 'huf', 'amount_mismatch'],
+            'a different amount' => ['starter', 100000, 'huf', 'amount_mismatch'],
+            'a different currency' => ['starter', 599000, 'eur', 'amount_mismatch'],
+            'a different plan' => ['business', 599000, 'huf', 'plan_mismatch'],
+            'no price at all' => ['starter', null, 'huf', 'amount_mismatch'],
+            'an amount not divisible by one hundred' => ['starter', 599050, 'huf', 'amount_mismatch'],
         ];
     }
 
@@ -442,20 +442,20 @@ final class StripePaymentProviderTest extends TestCase
         $audit = DB::table('core_audit_logs')->where('action', 'billing.payment.mismatch')->sole();
         $this->assertSame('billing_checkout', $audit->subject_type);
         $this->assertSame($session->public_id, $audit->subject_id);
-        $this->assertStringContainsString('"expected_amount_minor":3990', (string) $audit->context);
+        $this->assertStringContainsString('"expected_amount_minor":5990', (string) $audit->context);
         $this->assertStringNotContainsString(self::KEY, (string) $audit->context);
     }
 
     public function test_the_amount_and_currency_are_read_back_in_the_internal_unit(): void
     {
-        Http::fake(['api.stripe.com/*' => Http::response(['id' => 'sub_p', 'status' => 'active', 'metadata' => ['client_reference' => 'r', 'plan' => 'start'], 'items' => ['data' => [['quantity' => 1, 'price' => ['unit_amount' => 399000, 'currency' => 'huf']]]]])]);
+        Http::fake(['api.stripe.com/*' => Http::response(['id' => 'sub_p', 'status' => 'active', 'metadata' => ['client_reference' => 'r', 'plan' => 'starter'], 'items' => ['data' => [['quantity' => 1, 'price' => ['unit_amount' => 599000, 'currency' => 'huf']]]]])]);
 
         $state = $this->stripe()->retrieveSubscription('sub_p');
 
-        $this->assertSame(3990, $state?->amountMinor);
+        $this->assertSame(5990, $state?->amountMinor);
         $this->assertSame('HUF', $state->currency);
         $this->assertSame(1990, ProviderMoney::fromStripe(1990, 'eur'));
-        $this->assertNull(ProviderMoney::fromStripe(399050, 'huf'));
+        $this->assertNull(ProviderMoney::fromStripe(599050, 'huf'));
     }
 
     public function test_a_paused_stripe_subscription_changes_nothing_locally(): void
@@ -464,7 +464,7 @@ final class StripePaymentProviderTest extends TestCase
         $this->confirmStripeSubscription($session);
         $this->assertSame(SubscriptionStatus::Active, $this->subscriptionOf($tenantId)->status);
 
-        $this->subscriptionBody = ['id' => 'sub_e2e', 'status' => 'paused', 'livemode' => false, 'metadata' => ['client_reference' => $session->public_id, 'plan' => 'start']];
+        $this->subscriptionBody = ['id' => 'sub_e2e', 'status' => 'paused', 'livemode' => false, 'metadata' => ['client_reference' => $session->public_id, 'plan' => 'starter']];
         $payload = json_encode($this->stripeEvent('evt_paused', 'customer.subscription.updated', ['id' => 'sub_e2e']), JSON_THROW_ON_ERROR);
 
         $this->call('POST', '/billing/webhooks/stripe', [], [], [], ['HTTP_STRIPE_SIGNATURE' => $this->stripeHeaders($payload)[StripePaymentProvider::SIGNATURE_HEADER], 'CONTENT_TYPE' => 'application/json'], $payload)->assertOk();
@@ -691,7 +691,7 @@ final class StripePaymentProviderTest extends TestCase
             [
                 'id' => 'in_1',
                 'currency' => 'huf',
-                'total' => 399000,
+                'total' => 599000,
                 'total_taxes' => [['amount' => 0]],
                 'livemode' => false,
                 'billing_reason' => 'subscription_cycle',
@@ -699,14 +699,14 @@ final class StripePaymentProviderTest extends TestCase
                 'lines' => ['data' => [['period' => ['start' => 1900000000, 'end' => 1902592000]]]],
             ],
             ['id' => 'in_2', 'currency' => 'eur', 'total' => 1990, 'tax' => 380, 'livemode' => true],
-            ['id' => 'in_bad', 'currency' => 'huf', 'total' => 399050],
+            ['id' => 'in_bad', 'currency' => 'huf', 'total' => 599050],
             ['currency' => 'eur', 'total' => 100],
         ]])]);
 
         $invoices = $this->stripe()->paidInvoices('sub_inv');
 
         $this->assertCount(2, $invoices);
-        $this->assertSame(['in_1', 'HUF', 3990, 0, 'subscription_cycle', false], [$invoices[0]->ref, $invoices[0]->currency, $invoices[0]->grossMinor, $invoices[0]->taxMinor, $invoices[0]->reason, $invoices[0]->livemode]);
+        $this->assertSame(['in_1', 'HUF', 5990, 0, 'subscription_cycle', false], [$invoices[0]->ref, $invoices[0]->currency, $invoices[0]->grossMinor, $invoices[0]->taxMinor, $invoices[0]->reason, $invoices[0]->livemode]);
         $this->assertSame(1900000100, $invoices[0]->paidAt?->getTimestamp());
         $this->assertSame(1902592000, $invoices[0]->periodEnd?->getTimestamp());
         $this->assertSame(['in_2', 'EUR', 1990, 380, true], [$invoices[1]->ref, $invoices[1]->currency, $invoices[1]->grossMinor, $invoices[1]->taxMinor, $invoices[1]->livemode]);
@@ -721,10 +721,10 @@ final class StripePaymentProviderTest extends TestCase
 
     public function test_more_than_one_page_of_paid_invoices_is_read_with_the_cursor(): void
     {
-        $first = array_map(static fn (int $n): array => ['id' => 'in_'.$n, 'currency' => 'huf', 'total' => 399000, 'livemode' => false], range(1, 100));
+        $first = array_map(static fn (int $n): array => ['id' => 'in_'.$n, 'currency' => 'huf', 'total' => 599000, 'livemode' => false], range(1, 100));
         Http::fake(['api.stripe.com/v1/invoices*' => Http::sequence()
             ->push(['data' => $first, 'has_more' => true])
-            ->push(['data' => [['id' => 'in_101', 'currency' => 'huf', 'total' => 399000, 'livemode' => false]], 'has_more' => false]),
+            ->push(['data' => [['id' => 'in_101', 'currency' => 'huf', 'total' => 599000, 'livemode' => false]], 'has_more' => false]),
         ]);
 
         $invoices = $this->stripe()->paidInvoices('sub_page');
@@ -735,7 +735,7 @@ final class StripePaymentProviderTest extends TestCase
 
     public function test_a_list_that_never_ends_fails_instead_of_silently_truncating(): void
     {
-        Http::fake(['api.stripe.com/v1/invoices*' => Http::response(['data' => [['id' => 'in_x', 'currency' => 'huf', 'total' => 399000]], 'has_more' => true])]);
+        Http::fake(['api.stripe.com/v1/invoices*' => Http::response(['data' => [['id' => 'in_x', 'currency' => 'huf', 'total' => 599000]], 'has_more' => true])]);
 
         $this->expectException(ProviderRequestFailed::class);
         $this->stripe()->paidInvoices('sub_endless');
@@ -744,12 +744,12 @@ final class StripePaymentProviderTest extends TestCase
     public function test_the_paid_amount_is_the_gross_and_the_total_is_kept_for_comparison(): void
     {
         Http::fake(['api.stripe.com/v1/invoices*' => Http::response(['data' => [
-            ['id' => 'in_c', 'currency' => 'huf', 'total' => 399000, 'amount_paid' => 199000, 'livemode' => false],
+            ['id' => 'in_c', 'currency' => 'huf', 'total' => 599000, 'amount_paid' => 199000, 'livemode' => false],
         ]])]);
 
         $invoice = $this->stripe()->paidInvoices('sub_credit')[0];
 
-        $this->assertSame([1990, 3990], [$invoice->grossMinor, $invoice->totalMinor]);
+        $this->assertSame([1990, 5990], [$invoice->grossMinor, $invoice->totalMinor]);
     }
 
     public function test_the_cancel_flag_cycle_and_customer_are_read_back_from_stripe(): void
@@ -759,8 +759,8 @@ final class StripePaymentProviderTest extends TestCase
             'status' => 'active',
             'customer' => 'cus_5',
             'cancel_at_period_end' => true,
-            'metadata' => ['client_reference' => 'r', 'plan' => 'start'],
-            'items' => ['data' => [['price' => ['unit_amount' => 399000, 'currency' => 'huf', 'recurring' => ['interval' => 'year']], 'current_period_end' => 1900000000]]],
+            'metadata' => ['client_reference' => 'r', 'plan' => 'starter'],
+            'items' => ['data' => [['price' => ['unit_amount' => 599000, 'currency' => 'huf', 'recurring' => ['interval' => 'year']], 'current_period_end' => 1900000000]]],
         ])]);
 
         $state = $this->stripe()->retrieveSubscription('sub_rb');

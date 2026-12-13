@@ -1,0 +1,1 @@
+- Az `InitialPriceSeeder` az éves árat a havi díj tízszereseként számolja, az első árverziót csak üres árjegyzékbe írja, megváltozott csomagárak esetén pedig új, inaktív árverziót (draft) készít; az aktív verzió sorai nem módosulnak.

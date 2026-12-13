@@ -42,7 +42,7 @@ final class CheckoutTest extends TestCase
      */
     private function payload(array $extra = []): array
     {
-        return ['plan' => 'start', 'cycle' => 'monthly', 'addons' => [], ...$extra];
+        return ['plan' => 'starter', 'cycle' => 'monthly', 'addons' => [], ...$extra];
     }
 
     private function checkoutSession(int $tenantId): CheckoutSession
@@ -61,9 +61,9 @@ final class CheckoutTest extends TestCase
 
         $session = $this->checkoutSession($tenantId);
         $this->assertSame(CheckoutSession::PENDING, $session->status);
-        $this->assertSame('start', $session->plan_slug);
+        $this->assertSame('starter', $session->plan_slug);
         $this->assertSame('HUF', $session->currency);
-        $this->assertSame(3990, $session->amount_minor);
+        $this->assertSame(5990, $session->amount_minor);
         $this->assertSame('fake', $session->provider);
         $this->assertFalse($session->livemode);
         $this->assertSame('cs_fake_000001', $session->provider_session_ref);
@@ -71,13 +71,13 @@ final class CheckoutTest extends TestCase
         $intent = $this->fake()->checkoutIntent('cs_fake_000001');
         $this->assertNotNull($intent);
         $this->assertSame($session->public_id, $intent->clientReference);
-        $this->assertSame(3990, $intent->amountMinor);
+        $this->assertSame(5990, $intent->amountMinor);
         $this->assertSame('HUF', $intent->currency);
         $this->assertSame('billing:checkout:'.$session->public_id, $intent->operationKey);
 
         $audit = DB::table('core_audit_logs')->where('action', 'billing.checkout.started')->first();
         $this->assertNotNull($audit);
-        $this->assertStringContainsString('"amount_minor":3990', (string) $audit->context);
+        $this->assertStringContainsString('"amount_minor":5990', (string) $audit->context);
         $this->assertStringNotContainsString('@', (string) $audit->context);
         $this->assertSame(0, DB::table('billing_subscriptions')->count());
     }
@@ -178,7 +178,7 @@ final class CheckoutTest extends TestCase
         $this->assertNull($this->app->make(CheckoutGate::class)->provider());
 
         try {
-            $this->app->make(CheckoutStarter::class)->start($tenantId, 1, 'start', [], BillingCycle::Monthly, 'https://example.test/ok', 'https://example.test/cancel');
+            $this->app->make(CheckoutStarter::class)->start($tenantId, 1, 'starter', [], BillingCycle::Monthly, 'https://example.test/ok', 'https://example.test/cancel');
             $this->fail('The checkout must not start in production with the Fake provider.');
         } catch (CheckoutNotAllowed $exception) {
             $this->assertSame('provider_unavailable', $exception->reason);
@@ -238,7 +238,7 @@ final class CheckoutTest extends TestCase
         $this->actingAs($ownerA)->post('/app/billing/checkout', $this->payload(['cycle' => 'yearly']))->assertRedirect();
 
         $this->assertSame(CheckoutSession::EXPIRED, $firstA->fresh()->status);
-        $this->assertSame(39900, $this->checkoutSession($tenantA)->amount_minor);
+        $this->assertSame(59900, $this->checkoutSession($tenantA)->amount_minor);
     }
 
     public function test_a_new_checkout_expires_the_replaced_session_at_the_provider_and_survives_an_expiry_failure(): void

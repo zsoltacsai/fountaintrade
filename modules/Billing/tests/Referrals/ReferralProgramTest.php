@@ -49,7 +49,7 @@ final class ReferralProgramTest extends TestCase
         $this->createProfile($tenantId, $taxNumber, strtolower(str_replace(' ', '', $name)).'@example.test');
         DB::table('core_tenant_profiles')->where('tenant_id', $tenantId)->update(['company_type' => 'company', 'vat_status' => 'general']);
         $this->actAsTenant($tenantId);
-        $this->createSubscription($tenantId, SubscriptionStatus::Active, $paying ? BillingMode::Paid : BillingMode::Trial, 'start');
+        $this->createSubscription($tenantId, SubscriptionStatus::Active, $paying ? BillingMode::Paid : BillingMode::Trial, 'starter');
 
         return [$tenantId, $owner];
     }

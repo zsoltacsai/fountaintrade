@@ -41,7 +41,7 @@ final class PaymentWebhookTest extends TestCase
     /**
      * @return array{0: int, 1: ProviderSubscriptionState}
      */
-    private function trialingWithProviderSubscription(string $plan = 'start'): array
+    private function trialingWithProviderSubscription(string $plan = 'starter'): array
     {
         $tenantId = $this->createTenant();
         $subscription = $this->createSubscription($tenantId, SubscriptionStatus::Trialing, BillingMode::Trial, 'business');
@@ -79,7 +79,7 @@ final class PaymentWebhookTest extends TestCase
         $subscription = $this->subscriptionOf($tenantId);
         $this->assertSame(SubscriptionStatus::Active, $subscription->status);
         $this->assertSame(BillingMode::Paid, $subscription->billing_mode);
-        $this->assertSame('start', $subscription->plan_slug);
+        $this->assertSame('starter', $subscription->plan_slug);
         $this->assertNull($subscription->trial_ends_at);
         $this->assertSame(SubscriptionStatus::Trialing, $this->statusOf($other));
 
@@ -93,7 +93,7 @@ final class PaymentWebhookTest extends TestCase
         $this->assertSame($state->ref, $link->provider_subscription_ref);
 
         $this->app->make(ManagesTenantContext::class)->runAs($tenantId, function (): void {
-            $this->assertSame('start', $this->app->make(Entitlements::class)->currentPlan()?->slug);
+            $this->assertSame('starter', $this->app->make(Entitlements::class)->currentPlan()?->slug);
         });
         $this->assertSame(1, DB::table('billing_subscription_events')->where('event', 'subscription_activated')->where('source', 'provider:fake')->count());
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'billing.subscription.activated')->count());
@@ -245,13 +245,13 @@ final class PaymentWebhookTest extends TestCase
     {
         $tenantId = $this->createTenant();
         $subscription = $this->administration()->grantComped($tenantId, 'friend', null, 1, 'Pilot');
-        $state = $this->fake()->createSubscription($subscription->publicId, 'start');
+        $state = $this->fake()->createSubscription($subscription->publicId, 'starter');
 
         $this->postWebhook($this->webhookEvent('evt_comped', 'checkout_completed', $state->ref))->assertOk();
 
         $stored = $this->subscriptionOf($tenantId);
         $this->assertSame(BillingMode::Paid, $stored->billing_mode);
-        $this->assertSame('start', $stored->plan_slug);
+        $this->assertSame('starter', $stored->plan_slug);
         $this->assertNull($stored->comped_until);
     }
 
@@ -280,7 +280,7 @@ final class PaymentWebhookTest extends TestCase
     {
         $tenantId = $this->createTenant();
         $subscription = $this->createSubscription($tenantId, SubscriptionStatus::Trialing, BillingMode::Trial, 'business');
-        $state = $this->fake()->createSubscription($subscription->public_id, 'start', null, true);
+        $state = $this->fake()->createSubscription($subscription->public_id, 'starter', null, true);
 
         $this->postWebhook($this->webhookEvent('evt_state_live', 'checkout_completed', $state->ref))->assertOk();
 
@@ -290,7 +290,7 @@ final class PaymentWebhookTest extends TestCase
 
     public function test_an_event_for_an_unknown_subscription_fails_with_a_code_but_is_still_acknowledged(): void
     {
-        $state = $this->fake()->createSubscription('01unknownclientreference', 'start');
+        $state = $this->fake()->createSubscription('01unknownclientreference', 'starter');
 
         $this->postWebhook($this->webhookEvent('evt_orphan', 'checkout_completed', $state->ref))->assertOk();
 
@@ -382,7 +382,7 @@ final class PaymentWebhookTest extends TestCase
     {
         $tenantId = $this->createTenant();
         $subscription = $this->createSubscription($tenantId, SubscriptionStatus::Canceled, BillingMode::Comped, 'friend');
-        $state = $this->fake()->createSubscription($subscription->public_id, 'start');
+        $state = $this->fake()->createSubscription($subscription->public_id, 'starter');
 
         $this->postWebhook($this->webhookEvent('evt_resub', 'checkout_completed', $state->ref))->assertOk();
 
