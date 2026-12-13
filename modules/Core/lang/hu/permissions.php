@@ -81,6 +81,14 @@ return [
             'invoices' => [
                 'view' => 'Számlák megtekintése',
                 'manage' => 'Piszkozat-számlák létrehozása, szerkesztése és törlése',
+                'issue' => 'Számla kiállítása, módosító és sztornó bizonylat kiállítása',
+                'send' => 'Kiállított számla elküldése a vevőnek e-mailben',
+            ],
+            'tax-reporting' => [
+                'view' => 'Az adóhatósági beküldés állapotának és üzeneteinek megtekintése',
+            ],
+            'own' => [
+                'manage' => 'A saját számlázó aktiválása és beállítása',
             ],
         ],
         'purchasing' => [
