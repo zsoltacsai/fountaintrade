@@ -1,0 +1,4 @@
+### 2026-12-13, Claude, Invoicing: a saját számlázó megvalósítói becslése (docs-only, `docs/own-invoicer-estimate`)
+- Készült: `docs/modules/Invoicing/own-invoicer/estimate.md`: szeletenkénti becslés az OI0b–OI20 szeletekre (kb. 53 munkanap, 43–63; QA-körökkel kb. 60–65 nap), kritikus útvonal, a blokkolók táblája naponként (TD9, TD5, TD15, TD22, TD12 maradék, TD11, TD10 és a többi), a TD45 válaszai és hatásuk (a SZ12 külön szelet +3–4 nap); a Tulajdonos későbbi döntése is szerepel: a fejlesztés párhuzamosan fut, az OI0b nem várja a pilot VPS-telepítést.
+- Nincs kód, nincs futtatott teszt; a becslés megvalósítói vélemény, nem terv és nem döntés. A számok a megvalósítás során változhatnak.
+- Következő: az OI0b Invoicing-specifikus része (`module/invoicing/own-foundations`, külön PR), majd az OI1.
