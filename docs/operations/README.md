@@ -15,6 +15,7 @@
 | [`pilot-readiness-gap-analysis.md`](pilot-readiness-gap-analysis.md) | hézagelemzés: mi hiányzik ahhoz, hogy az első pilot bérlő élesben használja a rendszert (üzemeltetés, bevezetés, éles-indulási őrök, visszajelzési csatorna), és a javasolt PR-ek |
 | [`../pilot/README.md`](../pilot/README.md) | a pilot bérlő bevezetése: bevezetési menet, Import átállási útmutató, „mit tegyek, ha” lap |
 | [`owner-decisions.md`](owner-decisions.md) | a Tulajdonos döntései a pilothoz (S3, kulcsőrzés, SMTP, szívverés, jogi átnézés, könyvelő, támogatás, pilot bérlő stb.) lehetőségekkel és ajánlással |
+| [`pilot-vps-launch-plan.md`](pilot-vps-launch-plan.md) | a pilot VPS-indulás időrendi terve az M12 (Gyártás) után: Tulajdonosi teendők időrendben, gépi lépések, a Gyártás modul bekapcsolása, automatizálási javaslatok |
 | [`go-live-runbook.md`](go-live-runbook.md) | a kiadás napjának futtatókönyve: kapuk (G0–G7), visszalépési döntési rend, kitölthető jegyzőkönyv |
 | [`secrets-inventory.md`](secrets-inventory.md) | titok-leltár: melyik titok hol van, mi történik az elvesztésekor, helyreállítás, kompromittálás esetén teendők (értékek nélkül) |
 | [`heartbeat.md`](heartbeat.md) | a külső szívverés (dead man's switch) szolgáltató-semleges beállítása és elfogadása |

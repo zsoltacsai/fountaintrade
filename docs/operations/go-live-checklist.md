@@ -1,6 +1,6 @@
 # Go-live ellenőrzőlista (VPS, első éles indulás)
 
-Ez a lista az első éles kiadás napjára készül. A `docs/pilot-install-checklist.md` a pilot telepítést, a [`vps-acceptance.md`](vps-acceptance.md) a VPS-en elvégzendő átvételi próbákat írja le; ez a lap a kettő közötti **ütemezést és a kiadás előtti takarítást** rögzíti. Kipipálni csak az szabad, ami ténylegesen megtörtént.
+Ez a lista az első éles kiadás napjára készül. A `docs/pilot-install-checklist.md` a pilot telepítést, a [`vps-acceptance.md`](vps-acceptance.md) a VPS-en elvégzendő átvételi próbákat írja le; ez a lap a kettő közötti **ütemezést és a kiadás előtti takarítást** rögzíti. Kipipálni csak az szabad, ami ténylegesen megtörtént. A pilot VPS-indulás **időrendi terve és a Tulajdonosi teendők** az M12 (Gyártás) után: [`pilot-vps-launch-plan.md`](pilot-vps-launch-plan.md).
 
 ## 1. A kiadás előtt (bármikor elvégezhető)
 
