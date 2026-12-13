@@ -1232,7 +1232,8 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                 <template v-if="canManage">
                                     <Button
                                         v-if="
-                                            canIssue && invoice.status === 'uncertain'
+                                            canIssue &&
+                                            invoice.status === 'uncertain'
                                         "
                                         type="button"
                                         variant="outline"
@@ -1246,7 +1247,10 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                         }}
                                     </Button>
                                     <Button
-                                        v-if="canIssue && invoice.status === 'draft'"
+                                        v-if="
+                                            canIssue &&
+                                            invoice.status === 'draft'
+                                        "
                                         type="button"
                                         size="sm"
                                         @click="issueInvoice(invoice)"
