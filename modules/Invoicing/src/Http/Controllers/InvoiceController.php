@@ -136,6 +136,7 @@ final readonly class InvoiceController
             ...$payload,
             'canManage' => Gate::allows('invoicing.invoices.manage'),
             'canIssue' => Gate::allows('invoicing.invoices.issue'),
+            'canSend' => Gate::allows('invoicing.invoices.send'),
             'billingoSettingsUrl' => Route::has('invoicing.billingo.settings')
                 ? route('invoicing.billingo.settings')
                 : null,

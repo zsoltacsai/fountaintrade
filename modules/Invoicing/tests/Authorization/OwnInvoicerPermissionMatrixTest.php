@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
@@ -97,6 +98,58 @@ final class OwnInvoicerPermissionMatrixTest extends TestCase
 
         $this->assertSame(['invoicing.invoices.issue', 'invoicing.invoices.manage', 'invoicing.invoices.send'], $names($roleWithManage));
         $this->assertSame(['invoicing.invoices.view'], $names($roleWithViewOnly));
+    }
+
+    public function test_the_list_page_passes_each_right_separately_to_the_ui(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($manager)->get(route('invoicing.index'))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
+            ->where('canManage', true)
+            ->where('canIssue', true)
+            ->where('canSend', true));
+
+        $this->revokeFromManager('invoicing.invoices.manage');
+
+        $this->actingAs($manager)->get(route('invoicing.index'))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
+            ->where('canManage', false)
+            ->where('canIssue', true)
+            ->where('canSend', true));
+
+        $this->revokeFromManager('invoicing.invoices.issue');
+        $this->revokeFromManager('invoicing.invoices.send');
+
+        $this->actingAs($manager)->get(route('invoicing.index'))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
+            ->where('canManage', false)
+            ->where('canIssue', false)
+            ->where('canSend', false));
+    }
+
+    public function test_a_holder_of_issue_without_manage_can_still_issue_over_http(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+
+        $created = $this->actingAs($manager)->postJson(route('invoicing.store'), $this->invoicePayload());
+        $created->assertCreated();
+        $invoiceId = (int) $created->json('invoice.id');
+
+        $this->revokeFromManager('invoicing.invoices.manage');
+
+        $this->actingAs($manager)->postJson(route('invoicing.store'), $this->invoicePayload())->assertForbidden();
+        $this->assertNotSame(403, $this->actingAs($manager)->postJson(route('invoicing.issue', $invoiceId))->getStatusCode());
+    }
+
+    private function revokeFromManager(string $permission): void
+    {
+        $permissionId = (int) DB::table('core_permissions')->where('name', $permission)->value('id');
+        DB::table('core_role_has_permissions')
+            ->whereIn('role_id', DB::table('core_roles')->where('name', SystemRole::Manager->value)->whereNull('tenant_id')->pluck('id'))
+            ->where('permission_id', $permissionId)
+            ->delete();
+        $this->app->make(PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->app->make(TenantPermissions::class)->forget();
     }
 
     private function customRole(int $tenantId, string $name): int

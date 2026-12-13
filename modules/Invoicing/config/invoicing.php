@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use FountainTrade\Invoicing\Contracts\NavSoftwareIdentifier;
+
 return [
     'providers' => [],
     'rejection_grace_seconds' => 900,
@@ -19,7 +21,7 @@ return [
     ],
     'nav' => [
         'software' => [
-            'id' => 'FOUNTAINTRADE-2000',
+            'id' => NavSoftwareIdentifier::PLACEHOLDER,
             'name' => 'Vendolum',
             'operation' => 'ONLINE_SERVICE',
             'main_version' => '2.0',

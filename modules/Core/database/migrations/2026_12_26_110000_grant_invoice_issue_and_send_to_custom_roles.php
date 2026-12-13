@@ -7,6 +7,10 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\PermissionRegistrar;
 
+/**
+ * Forward-only: down() is intentionally empty. The grants cannot be told apart from the ones a tenant
+ * owner gives to a custom role later, so rolling back would take rights away that were granted by hand.
+ */
 return new class extends Migration
 {
     private const string SOURCE = 'invoicing.invoices.manage';

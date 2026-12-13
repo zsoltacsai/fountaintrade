@@ -46,7 +46,7 @@ return [
         'tax_number' => env('NAV_TAX_NUMBER'),
         'timeout' => (int) env('NAV_TIMEOUT', 5),
         'software' => [
-            'id' => env('NAV_SOFTWARE_ID', 'FOUNTAINTRADE-2000'),
+            'id' => env('NAV_SOFTWARE_ID', \FountainTrade\Invoicing\Contracts\NavSoftwareIdentifier::PLACEHOLDER),
             'name' => env('NAV_SOFTWARE_NAME', 'Vendolum'),
             'operation' => env('NAV_SOFTWARE_OPERATION', 'ONLINE_SERVICE'),
             'main_version' => env('NAV_SOFTWARE_MAIN_VERSION', '2.0'),

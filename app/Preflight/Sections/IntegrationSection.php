@@ -9,6 +9,7 @@ use App\Preflight\CheckStatus;
 use App\Preflight\PreflightSection;
 use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
+use FountainTrade\Invoicing\Contracts\NavSoftwareIdentifier;
 use Illuminate\Contracts\Config\Repository;
 
 final readonly class IntegrationSection implements PreflightSection
@@ -81,12 +82,7 @@ final readonly class IntegrationSection implements PreflightSection
                 'The development invoice issuer is enabled outside local and testing: it numbers invoices that are not legal documents (it stays inert there, the setting must be removed).',
                 CheckStatus::Warn,
             ),
-            CheckResult::when(
-                is_string($this->config->get('invoicing.nav.software.id')) && preg_match('/^[0-9A-Z\-]{18}$/D', (string) $this->config->get('invoicing.nav.software.id')) === 1,
-                'invoicing-nav-software-id',
-                'The NAV software identifier has the 18 character form the NAV expects.',
-                'NAV_SOFTWARE_ID is not 18 characters of digits, upper case letters and hyphens: the NAV rejects the requests that carry it.',
-            ),
+            $this->navSoftwareIdResult(),
             CheckResult::when(
                 is_string($this->config->get('invoicing.nav.software.dev_contact')) && filter_var($this->config->get('invoicing.nav.software.dev_contact'), FILTER_VALIDATE_EMAIL) !== false,
                 'invoicing-nav-software-contact',
@@ -96,6 +92,23 @@ final readonly class IntegrationSection implements PreflightSection
             ...$this->platformRetentionResults($issuing),
             $this->objectLockResult($issuing),
         ];
+    }
+
+    private function navSoftwareIdResult(): CheckResult
+    {
+        $id = $this->config->get('invoicing.nav.software.id');
+
+        if (! NavSoftwareIdentifier::isWellFormed($id)) {
+            return CheckResult::fail('invoicing-nav-software-id', 'NAV_SOFTWARE_ID is not 18 characters of digits, upper case letters and hyphens: the NAV rejects the requests that carry it.');
+        }
+
+        if (NavSoftwareIdentifier::isPlaceholder($id)) {
+            return $this->config->get('app.env') === 'production'
+                ? CheckResult::fail('invoicing-nav-software-id', 'NAV_SOFTWARE_ID is still the placeholder value: set the software identifier the owner registered before the production run.')
+                : CheckResult::warn('invoicing-nav-software-id', 'NAV_SOFTWARE_ID is still the placeholder value: the owner has to give the real software identifier before the NAV production run.');
+        }
+
+        return CheckResult::ok('invoicing-nav-software-id', 'The NAV software identifier has the 18 character form the NAV expects and is not the placeholder.');
     }
 
     /**

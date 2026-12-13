@@ -71,6 +71,7 @@ const props = defineProps<{
     filters: { search: string; status: string };
     canManage: boolean;
     canIssue: boolean;
+    canSend: boolean;
     billingoSettingsUrl: string | null;
     navIncomingSettingsUrl: string | null;
     receiptDataSettingsUrl: string | null;
@@ -1229,7 +1230,7 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                         {{ t('invoicing::invoicing.form.pdf') }}
                                     </a>
                                 </Button>
-                                <template v-if="canManage">
+                                <template v-if="canManage || canIssue">
                                     <Button
                                         v-if="
                                             canIssue &&
@@ -1294,7 +1295,10 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                         }}
                                     </Button>
                                     <Button
-                                        v-if="invoice.status === 'draft'"
+                                        v-if="
+                                            canManage &&
+                                            invoice.status === 'draft'
+                                        "
                                         type="button"
                                         variant="outline"
                                         size="sm"
@@ -1305,7 +1309,10 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                         }}
                                     </Button>
                                     <Button
-                                        v-if="invoice.status === 'draft'"
+                                        v-if="
+                                            canManage &&
+                                            invoice.status === 'draft'
+                                        "
                                         type="button"
                                         variant="destructive"
                                         size="sm"

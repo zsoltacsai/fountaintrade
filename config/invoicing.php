@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use FountainTrade\Invoicing\Contracts\NavSoftwareIdentifier;
+
 $platformTenantId = env('INVOICING_PLATFORM_TENANT_ID');
 
 return [
@@ -16,7 +18,7 @@ return [
     ],
     'nav' => [
         'software' => [
-            'id' => env('NAV_SOFTWARE_ID', 'FOUNTAINTRADE-2000'),
+            'id' => env('NAV_SOFTWARE_ID', NavSoftwareIdentifier::PLACEHOLDER),
             'name' => env('NAV_SOFTWARE_NAME', 'Vendolum'),
             'operation' => env('NAV_SOFTWARE_OPERATION', 'ONLINE_SERVICE'),
             'main_version' => env('NAV_SOFTWARE_MAIN_VERSION', '2.0'),
