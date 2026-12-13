@@ -14,7 +14,7 @@ Minta nyolc feltétellel: [`design.md`](design.md) 17.3 pont. A teljes tábla sz
 
 ## Nyilvános szerződések (tervezett)
 
-`BomDirectory`, `ProductionOrderDirectory`, `MaterialRequirements`, `AssemblableQuantity`, `SaleComponentResolver`, `ManufacturingReportSource`, `InvalidProduction`: [`design.md`](design.md) 13.2 pont. Egyik sem létezik még.
+`BomDirectory`, `ProductionOrderDirectory`, `AssemblableQuantity`, `SaleComponentResolver`, `ManufacturingReportSource`, `InvalidProduction`: [`design.md`](design.md) 13.2 pont. Egyik sem létezik még (a `MaterialRequirements` az M7-ben elkészült).
 
 ## Szerződés-igények (tervezett, Architekt)
 
@@ -86,6 +86,14 @@ Előtag: `manufacturing_`. `manufacturing_boms`, `_bom_lines`, `_bom_line_substi
 - A költség a készrejelentésen pillanatkép (a készrejelentés változhatatlan); a visszavonás az eredeti összegeket megfordítja, és a rendelés összesítőjét (`material_cost`, `labor_cost`, `overhead_cost`, `by_product_credit`, `cost_incomplete`) frissíti.
 - Láthatóság: a költség és a BOM munka-/rezsimezői csak `manufacturing.costs.view` jogosultsággal és bekapcsolt flaggel jelennek meg (rendelés-részlet `costs`, `planned_costs`, készrejelentés `costs`, `GET boms/{bom}/cost`); a BOM mentése e jogosultság nélkül nem írja felül a tárolt költségmezőket. Flag nélkül nem keletkezik költségadat (`cost_source = none`).
 - Nincs: a gyártott termék katalógusárának automatikus frissítése (T13), a rezsi mérlegértékbe vonása (T6), tényleges munkaidő a készrejelentésen, költségriport és CSV (M8).
+
+## Hiánylista (M7, `manufacturing.purchase-suggestions` flag)
+
+- `GET shortages` (JSON vagy oldal) és `GET shortages/export` (CSV), `manufacturing.orders.view` jogosultsággal; a flag és a `manufacturing.orders` flag nélkül 404, a szolgáltatás üres listát ad. Az `expand=1` a félkész hiányt az aktív anyagjegyzékén át alapanyag-szükségletté bontja (legfeljebb 10 menet; a szabad félkész készlet előbb fogy).
+- Számítás lekérdezéskor: a nyitott rendelések komponensenként hátralévő mennyisége telephely × termék szerint összegezve, mínusz a szabad készlet (a lejárt tételek nélkül); a legkorábbi határidő és az érintett rendelések. A rendelések közti lekötés itt egy összegben jelenik meg, nem rendelésenként.
+- `Contracts\MaterialRequirements` (`shortages(bool $expandToRawMaterials)` → `MaterialShortageLine`) a Purchasing felé szóló szerződés. `MaterialShortageDetected` esemény rendelés kiadásakor, komponensenként; értesítés és audit-bejegyzés nincs rá kötve.
+- A szolgáltatás belépési pontja (`MaterialRequirements::shortages`) a flaget és a `manufacturing.orders.view` jogosultságot is ellenőrzi (jogosultság nélkül `AuthorizationException`). A CSV a képletként értelmezhető cellákat aposztróffal kezdi (`=`, `+`, `-`, `@`).
+- **Nem része (blokkolt):** beszerzési rendelés piszkozat a hiánylistáról. A Purchasing `PurchaseOrderDrafting` szerződése (A4) nem létezik, a szerződést az Architekt adja; a „már megrendelve” oszlop és a rendelési pont az A5-től (Purchasing PR2) függ. A gomb addig nincs a felületen.
 
 ## Jogosultságok (javaslat)
 

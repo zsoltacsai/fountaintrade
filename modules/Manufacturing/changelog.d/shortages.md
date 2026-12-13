@@ -1,0 +1,1 @@
+- Hiánylista (M7, `manufacturing.purchase-suggestions` flag): `MaterialRequirements` szerződés, egy- és többszintű hiánylista, CSV export, `MaterialShortageDetected` esemény; a beszerzési rendelés piszkozat az A4 szerződés után.
