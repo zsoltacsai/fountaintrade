@@ -137,6 +137,12 @@ final class GoLivePreflightTest extends TestCase
             'object lock with an unknown mode' => [['invoicing.retention.object_lock.enabled' => true, 'invoicing.retention.object_lock.mode' => 'WORM', 'invoicing.retention.platform_tenant_id' => 1], 'invoicing-object-lock'],
             'object lock without a platform tenant' => [['invoicing.retention.object_lock.enabled' => true, 'invoicing.retention.platform_tenant_id' => null], 'invoicing-object-lock'],
             'issuance on without a platform tenant' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => null], 'invoicing-platform-tenant'],
+            'NAV software id of seventeen characters' => [['invoicing.nav.software.id' => 'FOUNTAINTRADE-200'], 'invoicing-nav-software-id'],
+            'NAV software id with lower case letters' => [['invoicing.nav.software.id' => 'fountaintrade-2000'], 'invoicing-nav-software-id'],
+            'NAV software id of nineteen characters' => [['invoicing.nav.software.id' => 'FOUNTAINTRADE-20000'], 'invoicing-nav-software-id'],
+            'NAV software id with a forbidden character' => [['invoicing.nav.software.id' => 'FOUNTAINTRADE_2000'], 'invoicing-nav-software-id'],
+            'NAV software id that is empty' => [['invoicing.nav.software.id' => ''], 'invoicing-nav-software-id'],
+            'NAV software contact that is not an e-mail address' => [['invoicing.nav.software.dev_contact' => 'support'], 'invoicing-nav-software-contact'],
         ];
     }
 

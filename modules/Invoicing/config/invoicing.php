@@ -17,6 +17,18 @@ return [
             'mode' => 'COMPLIANCE',
         ],
     ],
+    'nav' => [
+        'software' => [
+            'id' => 'FOUNTAINTRADE-2000',
+            'name' => 'Vendolum',
+            'operation' => 'ONLINE_SERVICE',
+            'main_version' => '2.0',
+            'dev_name' => 'Fountainbridge',
+            'dev_contact' => 'contact@vendolum.com',
+            'country_code' => 'HU',
+            'tax_number' => null,
+        ],
+    ],
     'development_issuer' => [
         'enabled' => false,
     ],

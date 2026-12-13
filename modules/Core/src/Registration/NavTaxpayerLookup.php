@@ -116,11 +116,11 @@ final readonly class NavTaxpayerLookup implements TaxpayerLookup
             'timeout' => $timeout,
             'software' => [
                 'id' => $this->nonEmptyString($software['id'] ?? null) ?? 'FOUNTAINTRADE-2000',
-                'name' => $this->nonEmptyString($software['name'] ?? null) ?? 'FountainTrade',
+                'name' => $this->nonEmptyString($software['name'] ?? null) ?? 'Vendolum',
                 'operation' => $this->nonEmptyString($software['operation'] ?? null) ?? 'ONLINE_SERVICE',
                 'main_version' => $this->nonEmptyString($software['main_version'] ?? null) ?? '2.0',
-                'dev_name' => $this->nonEmptyString($software['dev_name'] ?? null) ?? 'FountainTrade',
-                'dev_contact' => $this->nonEmptyString($software['dev_contact'] ?? null) ?? 'support@fountaintrade.hu',
+                'dev_name' => $this->nonEmptyString($software['dev_name'] ?? null) ?? 'Fountainbridge',
+                'dev_contact' => $this->nonEmptyString($software['dev_contact'] ?? null) ?? 'contact@vendolum.com',
             ],
         ];
     }

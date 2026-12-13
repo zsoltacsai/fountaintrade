@@ -97,7 +97,7 @@ final readonly class NavOnlineInvoiceTokenExchange
         $this->cryptoElement($writer, 'common:requestSignature', $signature, 'SHA3-512');
         $writer->endElement();
         $writer->startElement('software');
-        $software = config('invoicing-nav-incoming.software');
+        $software = config('invoicing.nav.software');
         $this->element($writer, 'softwareId', (string) $software['id']);
         $this->element($writer, 'softwareName', (string) $software['name']);
         $this->element($writer, 'softwareOperation', (string) $software['operation']);

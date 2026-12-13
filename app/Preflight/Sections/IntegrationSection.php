@@ -81,6 +81,18 @@ final readonly class IntegrationSection implements PreflightSection
                 'The development invoice issuer is enabled outside local and testing: it numbers invoices that are not legal documents (it stays inert there, the setting must be removed).',
                 CheckStatus::Warn,
             ),
+            CheckResult::when(
+                is_string($this->config->get('invoicing.nav.software.id')) && preg_match('/^[0-9A-Z\-]{18}$/D', (string) $this->config->get('invoicing.nav.software.id')) === 1,
+                'invoicing-nav-software-id',
+                'The NAV software identifier has the 18 character form the NAV expects.',
+                'NAV_SOFTWARE_ID is not 18 characters of digits, upper case letters and hyphens: the NAV rejects the requests that carry it.',
+            ),
+            CheckResult::when(
+                is_string($this->config->get('invoicing.nav.software.dev_contact')) && filter_var($this->config->get('invoicing.nav.software.dev_contact'), FILTER_VALIDATE_EMAIL) !== false,
+                'invoicing-nav-software-contact',
+                'The NAV software contact address is a valid e-mail address.',
+                'NAV_SOFTWARE_DEV_CONTACT is not a valid e-mail address: the NAV writes operational problems to it.',
+            ),
             ...$this->platformRetentionResults($issuing),
             $this->objectLockResult($issuing),
         ];
