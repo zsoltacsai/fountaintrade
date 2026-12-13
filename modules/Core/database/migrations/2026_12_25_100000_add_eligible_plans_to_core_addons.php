@@ -19,12 +19,16 @@ return new class extends Migration
     /**
      * Expand-only: a nullable column (null means every plan) and the eligibility of the existing add-ons.
      * Add-ons a workspace already holds are not touched; the rule applies to add-ons added afterwards.
+     * Re-runnable: the column is added only when missing. down() drops the column and with it the stored
+     * eligibility lists; they are not restorable, re-running up() writes the defaults of this migration.
      */
     public function up(): void
     {
-        Schema::table('core_addons', function (Blueprint $table): void {
-            $table->json('eligible_plans')->nullable()->after('plan_limits');
-        });
+        if (! Schema::hasColumn('core_addons', 'eligible_plans')) {
+            Schema::table('core_addons', function (Blueprint $table): void {
+                $table->json('eligible_plans')->nullable()->after('plan_limits');
+            });
+        }
 
         foreach (self::ELIGIBLE as $slug => $plans) {
             DB::table('core_addons')->where('slug', $slug)->update(['eligible_plans' => json_encode($plans, JSON_THROW_ON_ERROR)]);
@@ -37,8 +41,10 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('core_addons', function (Blueprint $table): void {
-            $table->dropColumn('eligible_plans');
-        });
+        if (Schema::hasColumn('core_addons', 'eligible_plans')) {
+            Schema::table('core_addons', function (Blueprint $table): void {
+                $table->dropColumn('eligible_plans');
+            });
+        }
     }
 };

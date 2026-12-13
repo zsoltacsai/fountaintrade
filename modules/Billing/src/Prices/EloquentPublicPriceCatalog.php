@@ -64,9 +64,13 @@ final readonly class EloquentPublicPriceCatalog implements PublicPriceCatalog
         );
     }
 
-    public function addons(string $currency): array
+    public function addons(string $currency, ?string $plan = null): array
     {
         $book = $this->prices->active();
+        $addons = array_values(array_filter(
+            $this->plans->allAddons(),
+            static fn (AddonData $addon): bool => $plan === null || $addon->isEligibleFor($plan),
+        ));
 
         return array_map(
             fn (AddonData $addon): CatalogAddon => new CatalogAddon(
@@ -79,8 +83,9 @@ final readonly class EloquentPublicPriceCatalog implements PublicPriceCatalog
                     ?? throw PriceNotAvailable::for(Price::TYPE_ADDON, $addon->slug, $currency, BillingCycle::Monthly),
                 $book->amount(Price::TYPE_ADDON, $addon->slug, $currency, BillingCycle::Yearly)
                     ?? throw PriceNotAvailable::for(Price::TYPE_ADDON, $addon->slug, $currency, BillingCycle::Yearly),
+                $addon->eligiblePlans,
             ),
-            $this->plans->allAddons(),
+            $addons,
         );
     }
 

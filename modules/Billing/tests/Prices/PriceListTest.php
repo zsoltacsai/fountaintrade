@@ -116,6 +116,29 @@ final class PriceListTest extends TestCase
         }
     }
 
+    public function test_the_addon_list_for_a_plan_holds_only_the_addons_it_may_use_and_the_full_list_is_marked(): void
+    {
+        $starter = array_map(static fn ($addon): string => $addon->slug, $this->catalog()->addons('HUF', 'starter'));
+        $this->assertSame(['extra-location'], $starter);
+
+        $business = array_map(static fn ($addon): string => $addon->slug, $this->catalog()->addons('HUF', 'business'));
+        $this->assertContains('extra-user', $business);
+        $this->assertContains('ai-pack', $business);
+        $this->assertContains('manufacturing', $business);
+
+        $premium = array_map(static fn ($addon): string => $addon->slug, $this->catalog()->addons('HUF', 'premium'));
+        $this->assertNotContains('manufacturing', $premium);
+
+        $all = [];
+
+        foreach ($this->catalog()->addons('HUF') as $addon) {
+            $all[$addon->slug] = $addon->eligiblePlans;
+        }
+
+        $this->assertSame(['business'], $all['manufacturing']);
+        $this->assertSame(['starter', 'business', 'premium'], $all['extra-location']);
+    }
+
     public function test_ineligible_addons_cannot_be_quoted_and_eligible_extras_are_added_to_the_total(): void
     {
         $this->assertSame(15480, $this->catalog()->quote('business', ['extra-user'], 'HUF', BillingCycle::Monthly)->total->minorAmount());
