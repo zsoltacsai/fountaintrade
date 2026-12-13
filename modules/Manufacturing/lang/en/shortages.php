@@ -16,5 +16,6 @@ return [
     'orders' => 'Orders',
     'export' => 'Export CSV',
     'semi_level' => 'Show at semi-finished level',
+    'export_too_large' => 'The export would exceed :max rows. Narrow the list or export from the shortage page in parts.',
     'raw_level' => 'Break down to raw materials',
 ];

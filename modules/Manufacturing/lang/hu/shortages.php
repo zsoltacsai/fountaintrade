@@ -16,5 +16,6 @@ return [
     'orders' => 'Rendelések',
     'export' => 'CSV export',
     'semi_level' => 'Félkész szinten',
+    'export_too_large' => 'Az export meghaladná a :max sort. Szűkítsd a listát, vagy exportálj részletekben.',
     'raw_level' => 'Alapanyagig bontva',
 ];

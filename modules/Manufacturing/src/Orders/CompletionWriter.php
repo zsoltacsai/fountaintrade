@@ -21,6 +21,7 @@ use FountainTrade\Manufacturing\Contracts\ProductionOrderStatus;
 use FountainTrade\Manufacturing\Costing\BookedCosts;
 use FountainTrade\Manufacturing\Costing\CostCalculator;
 use FountainTrade\Manufacturing\Costing\OrderCostTotals;
+use FountainTrade\Manufacturing\Events\MaterialShortageDetected;
 use FountainTrade\Manufacturing\Events\ProductionCompleted;
 use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Models\BomLineSubstitute;
@@ -31,6 +32,7 @@ use FountainTrade\Manufacturing\Models\CompletionLineLot;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Models\ProductionOrderComponent;
 use FountainTrade\Manufacturing\Settings\SettingsStore;
+use FountainTrade\Manufacturing\Shortages\EloquentMaterialRequirements;
 use FountainTrade\Manufacturing\Support\ByProductQuantity;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
@@ -81,6 +83,31 @@ final readonly class CompletionWriter
             return $this->book($order, $input, $key, $good, $scrap, $lotNumber, $expiresOn, $actorId);
         } catch (UniqueConstraintViolationException) {
             return $this->replay($order, $key) ?? throw InvalidProduction::operationKeyReused();
+        } catch (InvalidProduction $exception) {
+            $this->reportShortages($order, $exception, $actorId);
+
+            throw $exception;
+        }
+    }
+
+    private function reportShortages(ProductionOrder $order, InvalidProduction $exception, ?int $actorId): void
+    {
+        if ($exception->reason !== 'insufficient_components' || ! $this->gate->enabled(EloquentMaterialRequirements::FLAG)) {
+            return;
+        }
+
+        foreach ($exception->context as $productId => $figures) {
+            $parts = explode('/', (string) $figures);
+
+            if (count($parts) !== 2 || ! is_numeric($parts[0]) || ! is_numeric($parts[1])) {
+                continue;
+            }
+
+            $missing = Quantity::toMillis($parts[0]) - Quantity::toMillis($parts[1]);
+
+            if ($missing > 0) {
+                event(new MaterialShortageDetected($order->tenant_id, $order->id, (int) $productId, $order->location_id, Quantity::fromMillis($missing), $actorId, now()->toImmutable()));
+            }
         }
     }
 
