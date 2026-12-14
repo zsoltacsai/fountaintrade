@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Manufacturing\Tests\Import;
 
 use App\Models\User;
+use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Import\ImportAction;
 use FountainTrade\Core\Contracts\Import\ImportContext;
 use FountainTrade\Core\Contracts\Import\ImportIssue;
@@ -34,6 +35,7 @@ final class BomImportTargetTest extends TestCase
         parent::setUp();
 
         $this->enableFeature('manufacturing.boms');
+        $this->enableFeature('import.boms');
         [$this->tenantId, $this->user] = $this->tenantWithMember();
         $this->actAsTenant($this->tenantId);
         $this->createProduct($this->tenantId, 'BREAD', 'finished_good');
@@ -157,11 +159,45 @@ final class BomImportTargetTest extends TestCase
         $this->apply(options: ['fulfilment' => 'assemble_on_sale']);
         $this->assertSame('assemble_on_sale', DB::table('manufacturing_boms')->value('fulfilment'));
 
-        [$otherId] = $this->tenantWithMember();
+        [$otherId, $other] = $this->tenantWithMember();
         $this->actAsTenant($otherId);
         $this->createProduct($otherId, 'BREAD', 'finished_good');
         $this->createProduct($otherId, 'FLOUR');
-        $this->assertSame(ImportAction::Create, $this->target()->plan($this->record(), $this->context(ImportMode::Plan, runId: 11))->action);
+        $this->assertSame(ImportAction::Create, $this->target()->plan($this->record(), new ImportContext(11, $other->id, ImportMode::Plan))->action);
+    }
+
+    public function test_the_target_does_nothing_when_its_flag_is_switched_off_after_the_run_was_queued(): void
+    {
+        $first = $this->apply();
+        $this->disableFeature('import.boms');
+
+        $applied = $this->apply(['component_sku' => 'WATER']);
+        $planned = $this->target()->plan($this->record(), $this->context(ImportMode::Plan));
+
+        $this->assertSame(ImportOutcome::Failed, $applied->outcome);
+        $this->assertSame(['import_unavailable'], array_map(static fn (ImportIssue $issue): string => $issue->code, $applied->issues));
+        $this->assertSame(ImportAction::Invalid, $planned->action);
+        $this->assertSame(1, DB::table('manufacturing_bom_lines')->count());
+        $this->assertNotNull($first->change);
+        $this->assertSame('not_permitted', $this->target()->revert($first->change, $this->context(ImportMode::Revert))->reason);
+        $this->assertSame(1, DB::table('manufacturing_bom_lines')->count());
+    }
+
+    public function test_the_target_checks_the_permission_of_the_user_who_started_the_run(): void
+    {
+        $first = $this->apply();
+        $cashier = $this->addMember($this->tenantId, SystemRole::Cashier);
+        $asCashier = new ImportContext(7, $cashier->id, ImportMode::Apply);
+
+        $denied = $this->target()->apply($this->record(['component_sku' => 'WATER']), $asCashier);
+        $this->assertSame(ImportOutcome::Failed, $denied->outcome);
+        $this->assertSame(['import_not_permitted'], array_map(static fn (ImportIssue $issue): string => $issue->code, $denied->issues));
+        $this->assertSame(ImportOutcome::Failed, $this->target()->apply($this->record(['component_sku' => 'WATER']), new ImportContext(7, null, ImportMode::Apply))->outcome);
+        $this->assertSame(ImportOutcome::Failed, $this->target()->apply($this->record(['component_sku' => 'WATER']), new ImportContext(7, 999_999, ImportMode::Apply))->outcome);
+        $this->assertSame(ImportAction::Invalid, $this->target()->plan($this->record(), new ImportContext(7, $cashier->id, ImportMode::Plan))->action);
+        $this->assertNotNull($first->change);
+        $this->assertSame('not_permitted', $this->target()->revert($first->change, new ImportContext(7, $cashier->id, ImportMode::Revert))->reason);
+        $this->assertSame(1, DB::table('manufacturing_bom_lines')->count());
     }
 
     public function test_the_decimal_parser_accepts_only_plain_decimals(): void

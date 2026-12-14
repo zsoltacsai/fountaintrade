@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace FountainTrade\Manufacturing\Import;
 
+use App\Models\User;
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Catalog\Contracts\ProductData;
+use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Import\ImportAction;
 use FountainTrade\Core\Contracts\Import\ImportChange;
 use FountainTrade\Core\Contracts\Import\ImportContext;
@@ -27,6 +30,7 @@ use FountainTrade\Manufacturing\Models\BomLine;
 use FountainTrade\Manufacturing\Services\BomInput;
 use FountainTrade\Manufacturing\Services\BomLineInput;
 use FountainTrade\Manufacturing\Services\BomWriter;
+use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
 use Illuminate\Support\Facades\DB;
 
@@ -47,9 +51,16 @@ final readonly class BomImportTarget implements ImportTarget
         'output_quantity_mismatch' => 'manufacturing::import.issues.output_quantity_mismatch',
         'component_already_listed' => 'manufacturing::import.issues.component_already_listed',
         'new_version_of_active' => 'manufacturing::import.issues.new_version_of_active',
+        'import_unavailable' => 'manufacturing::import.issues.import_unavailable',
+        'import_not_permitted' => 'manufacturing::import.issues.import_not_permitted',
     ];
 
-    public function __construct(private ProductCatalog $products, private BomWriter $writer) {}
+    public function __construct(private ProductCatalog $products,
+        private BomWriter $writer,
+        private ModuleGate $gate,
+        private Entitlements $entitlements,
+        private TenantPermissions $permissions,
+    ) {}
 
     public function key(): string
     {
@@ -106,6 +117,12 @@ final readonly class BomImportTarget implements ImportTarget
 
     public function plan(ImportRecord $record, ImportContext $context): ImportPlan
     {
+        $denied = $this->denial($context);
+
+        if ($denied !== null) {
+            return new ImportPlan(ImportAction::Invalid, issues: [$denied]);
+        }
+
         $row = $this->resolve($record, $context, false);
 
         return new ImportPlan($row->action, $row->bomId, $row->action === ImportAction::Create ? ['component'] : [], $row->issues, $row->key);
@@ -113,6 +130,12 @@ final readonly class BomImportTarget implements ImportTarget
 
     public function apply(ImportRecord $record, ImportContext $context): ImportResult
     {
+        $denied = $this->denial($context);
+
+        if ($denied !== null) {
+            return new ImportResult(ImportOutcome::Failed, issues: [$denied]);
+        }
+
         return DB::transaction(function () use ($record, $context): ImportResult {
             $row = $this->resolve($record, $context, true);
 
@@ -127,6 +150,10 @@ final readonly class BomImportTarget implements ImportTarget
 
     public function revert(ImportChange $change, ImportContext $context): RevertResult
     {
+        if ($this->denial($context) !== null) {
+            return RevertResult::skipped('not_permitted');
+        }
+
         $componentId = $change->before['component_product_id'] ?? null;
         $created = ($change->before['created_bom'] ?? false) === true;
 
@@ -155,6 +182,21 @@ final readonly class BomImportTarget implements ImportTarget
 
             return RevertResult::reverted();
         });
+    }
+
+    private function denial(ImportContext $context): ?ImportIssue
+    {
+        if (! $this->gate->enabled(self::FLAG) || ! $this->entitlements->hasModule('import')) {
+            return new ImportIssue('import_unavailable', 'output_sku');
+        }
+
+        $user = $context->actorId === null ? null : User::query()->find($context->actorId);
+
+        if ($user === null || ! $this->permissions->allows($user, $this->requiredPermission())) {
+            return new ImportIssue('import_not_permitted', 'output_sku');
+        }
+
+        return null;
     }
 
     private function write(BomImportRow $row, ImportContext $context): ImportResult

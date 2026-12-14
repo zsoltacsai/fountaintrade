@@ -31,5 +31,7 @@ return [
         'output_quantity_mismatch' => 'A tételméret eltér az ugyanahhoz a termékhez tartozó korábbi sorokban megadottól.',
         'component_already_listed' => 'A komponens már szerepel az import által létrehozott piszkozatban, ezért a sor kimaradt.',
         'new_version_of_active' => 'A terméknek van aktív anyagjegyzéke; az import új piszkozat-verziót hoz létre, amelyet neked kell aktiválnod.',
+        'import_unavailable' => 'Az anyagjegyzék-import nem érhető el ennél a munkaterületnél (a funkció ki van kapcsolva, vagy a modul nincs a csomagban).',
+        'import_not_permitted' => 'Az importot indító felhasználónak már nincs joga az anyagjegyzékek kezeléséhez.',
     ],
 ];

@@ -31,5 +31,7 @@ return [
         'output_quantity_mismatch' => 'The batch size differs from the one given in the earlier rows of the same product.',
         'component_already_listed' => 'The component is already in the draft created by this import, so the row was skipped.',
         'new_version_of_active' => 'The product has an active bill of materials; the import creates a new draft version that you have to activate yourself.',
+        'import_unavailable' => 'The bills of materials import is not available for this workspace (feature switched off or module not in the plan).',
+        'import_not_permitted' => 'The user who started the import no longer has the permission to manage bills of materials.',
     ],
 ];
