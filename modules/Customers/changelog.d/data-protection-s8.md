@@ -1,1 +1,0 @@
-- Adatvédelmi alapok S8: `Privacy\CustomerTenantData` (bérlői export és a munkaterület törlésekor az összes vevő anonimizálása); a szolgáltató címkézi a Core `TenantPersonalDataSource` és `TenantDataEraser` szerződésekhez.

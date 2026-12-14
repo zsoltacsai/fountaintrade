@@ -2,7 +2,11 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Customers/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Customers`.
 
-## 2.0.0 (fejlesztés alatt)
+## 2.0.0
+
+- Adatvédelmi alapok S8: `Privacy\CustomerTenantData` (bérlői export és a munkaterület törlésekor az összes vevő anonimizálása); a szolgáltató címkézi a Core `TenantPersonalDataSource` és `TenantDataEraser` szerződésekhez.
+- Adatvédelmi alapok S8 QA: a munkaterület törlésekor a vevők anonimizálása csak a módosult sort számolja.
+- Adatvédelmi alapok S7 (7a., D4): `Privacy\CustomerPersonalDataSource` és `CustomerPersonalDataEraser` (vevő export és anonimizálás), regisztrálva a Core címkéin.
 
 - A vevőlista (`customers.index`) és a `CustomerDirectory` (`find`, `search`) a Core `PersonalDataAccessLog` szerződésén át `privacy.access.*` bejegyzést ír az audit naplóba (cél, rekordszám, adatkörök; érték nélkül).
 - Új Customers modul (`fountaintrade/module-customers` 2.0.0, `core ^2.0`): path-csomag, `module.json`, `CustomersServiceProvider`, migráció, fordítások, teszt.

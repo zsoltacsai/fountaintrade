@@ -1,1 +1,0 @@
-- Adatvédelmi alapok S8 QA: a bérlői életciklus kérései zárolva, tranzakcióban futnak; a beragadt `pending` export `core_retention.tenant_export_stale_hours` (2) óra után újrakérhető; az ütemezett törlés értesítése a címzett nyelvén, lokalizált dátummal.

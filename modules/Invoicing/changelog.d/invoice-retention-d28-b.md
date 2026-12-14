@@ -1,1 +1,0 @@
-- A platform-bérlő számláinak PDF-je külön S3-előtagra kerül (`platform/invoices/`), és egy alapból kikapcsolt, beállítható Object Lock/WORM hook (`INVOICING_PLATFORM_OBJECT_LOCK_ENABLED`) védheti a lejáratig.

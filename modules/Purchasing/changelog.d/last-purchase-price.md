@@ -1,2 +1,0 @@
-- Utolsó beszerzési ár javaslata a rendelés-űrlapon a `purchasing.orders` feature flag mögött: `GET /app/purchasing/orders/last-price` (a termék legutóbbi bevételezési egységköltsége a bérlő pénznemében, azonos beszállítótól előnyben), az űrlap a cikkszám megadásakor megjeleníti és az üres egységköltséget kitölti; a lekérdezésszám a termékek számától független.
-- Új bővítő migráció (`2026_12_11_100000`): index a `purchasing_receipt_lines (tenant_id, product_id, id)` oszlopaira; új en/hu fordítási kulcsok.

@@ -1,1 +1,0 @@
-- A `products` korlát a kézi termékűrlapon és az archivált termék visszaállításán is érvényes (`ProductQuota`); additív szerződések: `ProductIdLookup`, `ProductCategoryCatalog`.

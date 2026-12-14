@@ -1,1 +1,0 @@
-- Audit-címkék a gyártási rendelések eseményeihez (`manufacturing_order_created`, `_updated`, `_released`, `_cancelled`), en és hu.

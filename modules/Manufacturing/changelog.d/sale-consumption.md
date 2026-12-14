@@ -1,1 +1,0 @@
-- Eladáskori komponens-fogyasztás (Manufacturing oldal): `SaleComponentResolver` és `AssemblableQuantity` szerződés a `manufacturing.sale-consumption` flag mögött; a POS-bekötés külön szelet.

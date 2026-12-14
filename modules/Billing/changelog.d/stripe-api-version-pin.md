@@ -1,1 +1,0 @@
-- Stripe: az adapter alapból a rögzített `2025-09-30.clover` API-verziót küldi (`billing.stripe.pinned_api_version`); a `STRIPE_API_VERSION` felülírja. Az `ft:preflight` `billing-stripe-api-version` ellenőrzése hibázik üres vagy eltérő értéknél.

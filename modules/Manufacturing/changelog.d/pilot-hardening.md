@@ -1,1 +1,0 @@
-- Pilot-keményítés (M12): fő folyamat teszt egy menetben, a selejtarány-riport kerekít (korábban csonkolt), flagek élesítési terve és átvizsgálási térkép.

@@ -1,1 +1,0 @@
-- Anyagjegyzék-import (M11, `import.boms` flag): a `boms` import-célpont piszkozat-verziókat épít soronként (egy sor egy komponens), soha nem aktivál; a futás visszavonható.

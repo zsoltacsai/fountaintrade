@@ -1,1 +1,0 @@
-- Adatvédelmi alapok: `Privacy\ExpiredReceiptAnonymizer` (`ExpiredRecordAnonymizer`): a számviteli idő lejárta után a bevételezések beszállító-hivatkozása és neve, megjegyzése és a készítő azonosítója ürül; az összegek maradnak.

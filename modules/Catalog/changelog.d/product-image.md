@@ -1,1 +1,0 @@
-- Termékkép: feltöltés, csere, törlés és kiszolgálás (WebP, három méret, bérlői tárolás); `ProductData::$hasImage`.

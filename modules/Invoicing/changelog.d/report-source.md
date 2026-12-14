@@ -1,1 +1,0 @@
-- Új, additív `Contracts\InvoiceReportSource` (`totalsBetween`) és `InvoiceTotals`: adatbázis-szintű számla-összesítés a Reports modul riportjához (`Invoices\EloquentInvoiceReportSource`); az `InvoiceDirectory` változatlan.

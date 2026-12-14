@@ -1,1 +1,0 @@
-- Új, additív `Contracts\SaleReportSource` (`dailyTotals`, `productTotals`) és DTO-i (`SaleDailyTotals`, `SaleProductTotals`): adatbázis-szintű napi és termékenkénti eladási összesítés a Reports modul riportjaihoz (`Sales\EloquentSaleReportSource`); a `SaleDirectory` változatlan.

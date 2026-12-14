@@ -1,1 +1,0 @@
-- Pilot-migráció: átállási áttekintő (`/app/import/migration`) a javasolt lépéssorrenddel, a lépések állapotával és a következő lépéssel, valamint letölthető átállási jelentés (CSV, fájlnév és cellaérték nélkül); az `import/Index` a `?target=` lekérdezéssel előválasztja a célpontot.

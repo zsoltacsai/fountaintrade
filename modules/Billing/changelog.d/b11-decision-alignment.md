@@ -1,1 +1,0 @@
-- B11: az árzár csak a fizetett csomag árát köti (új nullable `plan_slug`), az ajánlói jutalom egy havi kredit mindkét félnek 12 hónapos plafonnal, a Barát / comped és a nem fizető ajánló kizárva, a hiányzó adószámú ajánlás 90 nap után lejár; új parancsok: `ft:billing:price-lock:window`, `ft:billing:referrals:credit`.

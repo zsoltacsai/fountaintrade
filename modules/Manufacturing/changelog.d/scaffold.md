@@ -1,1 +1,0 @@
-- Új Manufacturing modul váza (`fountaintrade/module-manufacturing` 2.0.0): `module.json`, jogosultságok és feature flagek, áttekintő, beállítások (mód, alapértelmezett telephely, túlgyártási tűrés) és súgó oldal a `manufacturing.boms` flag mögött, `manufacturing_settings` tábla, `ManufacturingSettingsChanged` esemény és audit.

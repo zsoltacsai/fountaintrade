@@ -1,1 +1,0 @@
-- Végleges lefedettségi tábla az offline témához (`docs/modules/Pos/offline.md`); a ReceiptData a POS `roundingTotal` mezőjét olvassa.

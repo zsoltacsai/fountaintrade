@@ -1,1 +1,0 @@
-- `StockMovementInput::$allowNegative` (opcionális, alapérték `false`): igaz értéknél a kiadás a készletszintet nulla alá is viheti (`InsufficientStock` nélkül); az offline POS szinkron használja, a többi hívó viselkedése nem változik.

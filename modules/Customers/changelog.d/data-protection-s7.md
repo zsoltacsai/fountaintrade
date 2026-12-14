@@ -1,1 +1,0 @@
-- Adatvédelmi alapok S7 (7a., D4): `Privacy\CustomerPersonalDataSource` és `CustomerPersonalDataEraser` (vevő export és anonimizálás), regisztrálva a Core címkéin.

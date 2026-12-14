@@ -1,1 +1,0 @@
-- A kiállítás és az egyeztetés a Billingo-válasz `currency` mezőjét is összeveti a számla pénznemével (`currency_mismatch`, `uncertain` marad; a mező hiánya nem hiba). Új tesztek a sztornó és a származtatott egyeztetés széleseteire.

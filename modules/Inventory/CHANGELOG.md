@@ -2,7 +2,15 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Inventory/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Inventory`.
 
-## 2.0.0 (fejlesztés alatt)
+## 2.0.0
+
+- A készletlista keresése, kategória- és állapotszűrője (`low`, `zero`) és 50 soros lapozása.
+- `StockMovementInput::$allowNegative` (opcionális, alapérték `false`): igaz értéknél a kiadás a készletszintet nulla alá is viheti (`InsufficientStock` nélkül); az offline POS szinkron használja, a többi hívó viselkedése nem változik.
+- Gyártási készletmozgás-okok (`ProductionConsumption`, `ProductionOutput`, `ProductionReversal`), a kézi űrlap nem fogadja őket; opcionális forráshivatkozás (`sourceType`, `sourceId`) a `StockMovementInput` és a `StockMovementData` szerződésen, additív oszlopokkal.
+- Tétel (LOT) és szavatossági idő: tételes bevételezés és kiadás, FEFO szerinti fogyás (lejárt tételből nem adunk ki), tételek az átvezetésben, lejárat szerinti tétellista és figyelmeztetés; additív `StockLots` szerződés.
+- A telephely létrehozása érvényesíti a csomag `locations` korlátját (`LocationQuota`); csomag nélküli bérlőre nem érvényes.
+- Csatorna készletmozgás-okok (`ChannelSale` csak negatív, a kiadás szabályaival; `ChannelReturn` csak pozitív), a kézi űrlap nem fogadja őket; `StockLevelReader::levelsFor()` több termék készletszintjére egy lekérdezéssel.
+- Archivált terméken csak csökkentő készletmozgás; `InventoryDataPurger` a bérlő-purge-hoz.
 
 - Készlet-kiegészítés (`feat/catalog-inventory-completion`): alacsony készlet küszöbök (`inventory_stock_thresholds`, `LowStockMonitor`, `LowStockReached` esemény a küszöb átlépésekor, napi átlag-kiadás alapú készletnapok), telephelyek közötti átvezetés (`inventory_stock_transfers`, `StockTransfers`, azonnali, atomi, `TransferOut`/`TransferIn` mozgások) és leltár (`inventory_stock_takes`, `StockTakes`; a különbség a számolás pillanatában várt készlethez képest keletkezik, a lezáráskor `Adjustment` mozgásként).
 - Szerződés (additív): `LowStockMonitor`, `LowStockItem`, `StockTransfers` (+ input/data/hiba), `StockTakes` (+ data/status/hiba), `StockMovementReason::TransferOut|TransferIn`, események: `LowStockReached`, `StockThresholdChanged`, `StockTransferred`, `StockTakeStatusChanged`; a kézi mozgásűrlap csak a kézi okokat fogadja.

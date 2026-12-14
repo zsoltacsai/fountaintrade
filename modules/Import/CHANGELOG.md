@@ -2,7 +2,11 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Import/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Import`.
 
-## 2.0.0 (fejlesztés alatt)
+## 2.0.0
+
+- Pilot-migráció: átállási áttekintő (`/app/import/migration`) a javasolt lépéssorrenddel, a lépések állapotával és a következő lépéssel, valamint letölthető átállási jelentés (CSV, fájlnév és cellaérték nélkül); az `import/Index` a `?target=` lekérdezéssel előválasztja a célpontot.
+- Új `import.boms` feature flag a Manufacturing `boms` import-célpontjához (a célpont a Manufacturing modulban él).
+- A forrásfájlok lemeze az `APP_FILES_DISK` környezeti változóból jön (`import.disk`, alapérték a `FILESYSTEM_DISK` értéke (éles telepítésben a compose `s3`-ra állítja)); a lemez átbillentése env-csere, a tárolt útvonalak változatlanok.
 
 - I5: futás visszavonása (`import.undo` flag és jogosultság, alapból ki): a befejezett futás létrehozott és módosított rekordjait a célpont `revert()`-je állítja vissza (törlés hivatkozás nélkül, a módosult mezők visszaírása, készletnél ellenmozgás), csak ha a rekord azóta nem változott (HMAC-ujjlenyomat) és nincs rá hivatkozás. Új `import_run_changes` tábla (a korábbi állapot titkosítva), új `import_runs` oszlopok és állapotok (`reverting`, `reverted`, `partially_reverted`), `POST runs/{run}/revert`, `GET runs/{run}/revert-report.csv`, értesítés és audit, `ft:import:prune` a lejárt változásokra, `import.undo_window_days` (14).
 - I6: mentett hozzárendelés-sablonok (`import_templates`, `GET/POST templates`, `DELETE templates/{id}`; fejléc-alapú feloldás, `import.max_templates` 50) és sablon-választás a futás oldalán.

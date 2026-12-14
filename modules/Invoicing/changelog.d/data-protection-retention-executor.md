@@ -1,1 +1,0 @@
-- Adatvédelmi alapok: `Privacy\ExpiredInvoiceAnonymizer` (`ExpiredRecordAnonymizer`): a számviteli idő lejárta után a számlák vevő-pillanatképe (név, adószám, cím, megjegyzés, készítő) anonimizálódik; a számla összegei és sorai maradnak.

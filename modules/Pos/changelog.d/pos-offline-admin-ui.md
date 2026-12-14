@@ -1,1 +1,0 @@
-- Eszköz- és ütközéskezelő felület (`/app/pos/devices`, `/app/pos/conflicts`, `pos.offline` flag és `pos.devices.manage` jog): eszköz felvétele, új párosítókód, visszavonás; az offline ütközések elfogadása és elutasítása. A JSON-felület változatlan, additív mezőkkel (`location_name`, `device_name`).

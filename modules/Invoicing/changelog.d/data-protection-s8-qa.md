@@ -1,1 +1,0 @@
-- Adatvédelmi alapok S8 QA: a munkaterület törlésének `retained` kimenete az API-kérés-nyilvántartást (`invoicing_api_requests`) is tartalmazza.

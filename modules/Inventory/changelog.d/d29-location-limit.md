@@ -1,1 +1,0 @@
-- A telephely létrehozása érvényesíti a csomag `locations` korlátját (`LocationQuota`); csomag nélküli bérlőre nem érvényes.
