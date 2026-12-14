@@ -69,7 +69,7 @@ tests() {
     fi
 }
 
-bats_directories='ops/deploy/tests ops/backup/tests ops/release/tests docker/php/tests ops/monitor/tests ops/vps/tests loadtest/tests scripts/tests'
+bats_directories='ops/backup/tests ops/deploy/tests ops/vps/tests loadtest/tests ops/release/tests ops/monitor/tests scripts/tests docker/php/tests'
 
 shard_bats_directories() {
     if [ -z "$shard" ]; then
@@ -104,7 +104,7 @@ shellchecks() {
 }
 
 deploy_scripts() {
-    if [ -z "$shard" ] || [ "${shard%/*}" = 1 ]; then
+    if [ -z "$shard" ] || [ "${shard%/*}" = "${shard#*/}" ]; then
         shellchecks
     fi
     directories=$(shard_bats_directories)

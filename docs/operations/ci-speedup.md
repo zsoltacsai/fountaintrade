@@ -34,7 +34,7 @@ Következtetések, amelyekre a változtatások épülnek:
 | Döntés a futtatandó jobokról | nincs | **`plan` job** (`scripts/ci-plan.sh`): docs-only felismerés, `main`-futás újrafelhasználása, compat-döntés; kimenete a `heavy`, `reuse`, `compat`, `compat_base` |
 | `tests` | egy PHPUnit-folyamat | **N párhuzamos shard egy jobon belül** (`scripts/ci-shards.sh`, alapból 4) |
 | `compat` | egy folyamat, a futtatóban döntött a kihagyásról | a döntés a `plan`-ben; N párhuzamos shard az előző kiadás tesztkészletén |
-| `deploy` | sorosan minden bats-könyvtár | 3 párhuzamos csoport (a shellcheck az elsőben) |
+| `deploy` | sorosan minden bats-könyvtár | 3 párhuzamos csoport (a shellcheck az utolsóban; a könyvtárak a mért bats-idők szerint osztva: ~160 / 150 / 120 s) |
 | `CI Gate` | mind a hat `success` | minden job **pontosan azt az eredményt** adja, amit a `plan` várt (`success`, illetve kihagyásnál `skipped`); `scripts/ci-gate.sh` |
 | Függőség-gyorsítótár | nincs | `ft-ci-cache` Docker-kötet (composer és npm), `compose.ci.yaml` |
 | Concurrency | PR-onként megszakítja a régit, `main`-en nem | változatlan (lásd 6. pont) |
