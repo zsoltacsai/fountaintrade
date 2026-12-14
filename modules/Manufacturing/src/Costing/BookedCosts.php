@@ -16,5 +16,8 @@ final readonly class BookedCosts
         public int $overhead = 0,
         public int $credit = 0,
         public array $receivedByProducts = [],
+        public ?int $laborRate = null,
+        public ?int $overheadRate = null,
+        public bool $hasUncostedUnits = false,
     ) {}
 }

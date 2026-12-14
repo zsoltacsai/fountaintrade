@@ -34,6 +34,8 @@ use Illuminate\Support\Carbon;
  * @property int $overhead_cost
  * @property int $by_product_credit
  * @property bool $cost_incomplete
+ * @property int|null $labor_rate_snapshot
+ * @property int|null $overhead_rate_snapshot
  * @property int|null $actor_id
  * @property Carbon|null $released_at
  * @property Carbon|null $started_at
@@ -41,7 +43,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $cancelled_at
  * @property Carbon|null $created_at
  */
-#[Fillable(['number', 'status', 'product_id', 'bom_id', 'bom_version', 'location_id', 'planned_quantity', 'completed_quantity', 'scrapped_quantity', 'due_on', 'note', 'close_reason', 'currency_code', 'material_cost', 'labor_cost', 'overhead_cost', 'by_product_credit', 'cost_incomplete', 'actor_id', 'released_at', 'started_at', 'closed_at', 'cancelled_at'])]
+#[Fillable(['number', 'status', 'product_id', 'bom_id', 'bom_version', 'location_id', 'planned_quantity', 'completed_quantity', 'scrapped_quantity', 'due_on', 'note', 'close_reason', 'currency_code', 'material_cost', 'labor_cost', 'overhead_cost', 'by_product_credit', 'cost_incomplete', 'labor_rate_snapshot', 'overhead_rate_snapshot', 'actor_id', 'released_at', 'started_at', 'closed_at', 'cancelled_at'])]
 final class ProductionOrder extends Model
 {
     use BelongsToTenant;
@@ -67,6 +69,8 @@ final class ProductionOrder extends Model
             'overhead_cost' => 'integer',
             'by_product_credit' => 'integer',
             'cost_incomplete' => 'boolean',
+            'labor_rate_snapshot' => 'integer',
+            'overhead_rate_snapshot' => 'integer',
             'scrapped_quantity' => 'decimal:3',
             'due_on' => 'date',
             'released_at' => 'datetime',

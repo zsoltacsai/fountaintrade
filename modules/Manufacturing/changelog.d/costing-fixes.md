@@ -1,0 +1,1 @@
+- Önköltség-javítások (átvizsgálás): az óradíj pillanatképe a rendelés kiadásakor (nincs negatív munkadíj), a költség-flag menet közbeni bekapcsolása csak a költséggel könyvelt darabokat számolja, a hiányos félkész költség a szülőt is hiányossá teszi, nulla és negatív forrás-egységköltség érvénytelen.
