@@ -1,1 +1,0 @@
-- Audit-címkék a gyártási műveletekhez és a minőségellenőrzéshez (Manufacturing M10).

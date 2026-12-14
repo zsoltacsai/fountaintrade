@@ -1,1 +1,0 @@
-- Adatvédelmi alapok S7 (7a., D4): `Privacy\InvoiceBuyerPersonalDataSource` és `InvoiceBuyerPersonalDataEraser` (adószám-egyezés, a számla érintetlen); a `module.json` `requires` listája bővül a `customers` modullal.

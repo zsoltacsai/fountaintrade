@@ -1,1 +1,0 @@
-- Az `ArchiveInvoicePdf` feladat az `invoicing` soron fut (`QueueName::Invoicing`).

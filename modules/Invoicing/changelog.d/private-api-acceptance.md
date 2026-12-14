@@ -1,1 +1,0 @@
-- A privát számlázó-API belső útmutatója 1.2.0: az átvételi teszt (terv 18.5) alapján pontosítva a kiértékelési sorrend, a pénzegység és kerekítés, a keresés válasza, a `can_issue` jelentése, az ütközések sorrendje és a sandbox-elvárások; az API viselkedése nem változott.

@@ -1,1 +1,0 @@
-- Az egyedi szerepkörök, amelyek `invoicing.invoices.manage` jogot tartanak, adatmigrációval (`2026_12_26_110000_grant_invoice_issue_and_send_to_custom_roles`) megkapják az `invoicing.invoices.issue` és `.send` jogot (OI0b); a Core adószám-lekérdezésének NAV-szoftver alapértékei a Vendolum névre és `contact@vendolum.com` címre váltottak (TD12).

@@ -1,1 +1,0 @@
-- Audit-címke a gyártási készrejelentés visszavonásához (`manufacturing_completion_reversed`), en és hu.

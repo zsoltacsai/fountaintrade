@@ -1,1 +1,0 @@
-- Adatvédelmi alapok S7 QA (kizárólag bővítés): új `Contracts\Privacy\PrivacyRequestClosed`; a `PrivacyRequests` új `findOpen` és `paginateForTenant` metódusa; a `PrivacyRequests::open` idempotens (nyitott azonos típusú kérelem esetén azt adja vissza); a `core.privacy.manage` jogosultság címkéi (en, hu).

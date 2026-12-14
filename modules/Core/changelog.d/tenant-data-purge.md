@@ -1,1 +1,0 @@
-- `Contracts\Tenancy\TenantDataPurger` (címke `core.tenancy.data-purgers`) és `TenantDataPurge` futtató: a modulok a bérlő adatait FK-biztos sorrendben törlik, a függő modul előbb.

@@ -1,1 +1,0 @@
-- A számla-PDF-ek lemeze az `APP_FILES_DISK` környezeti változóból jön (`invoicing.pdf.disk`, alapérték a `FILESYSTEM_DISK` értéke (éles telepítésben a compose `s3`-ra állítja); `InvoicePdfLocation::disk()`): az archiválás, a törlés, a bérlői export és a PDF-olvasás ugyanazt a lemezt használja; a tárolt útvonalak változatlanok.

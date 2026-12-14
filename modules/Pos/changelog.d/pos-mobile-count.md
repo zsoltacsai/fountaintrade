@@ -1,1 +1,0 @@
-- Mobil leltár kamerával (`pos.mobile-count` flag): az offline terminál a telephely nyitott leltárába számol (`GET /api/v1/pos/stock-take`, `PUT /api/v1/pos/stock-take/counts`), vonalkódot a kamerával olvas; a `/pos-terminal` útvonalakon a kamera engedélyezett (`camera=(self)`).

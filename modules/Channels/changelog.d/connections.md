@@ -1,1 +1,0 @@
-- Kapcsolatok: létrehozás, kézi párosítás, ellenőrzés, megerősítés, szüneteltetés, visszavonás; titkosított titoktár, célcím-védelem (`SafeOutboundUrl`), kapcsolatszám-korlát, audit, purger, `ConnectionDirectory` szerződés és három oldal (`channels.connections` flag mögött).

@@ -2,7 +2,14 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/InvoicingBillingo/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog InvoicingBillingo`.
 
-## 2.0.0 (fejlesztés alatt)
+## 2.0.0
+
+- Sztornó a Billingóban (`POST /documents/{id}/cancel`, csak BE kiállítási kapcsolónál) és az eredeti dokumentumot olvasó egyeztetés; a módosító okirat fail-closed marad.
+- A kiállítás és az egyeztetés a Billingo-válasz `currency` mezőjét is összeveti a számla pénznemével (`currency_mismatch`, `uncertain` marad; a mező hiánya nem hiba). Új tesztek a sztornó és a származtatott egyeztetés széleseteire.
+- A sztornó egyeztetése a mért Billingo-válaszalakhoz igazodik: a sztornót a `type=cancellation` listából (lapozva, legfeljebb 5 oldal, az eredeti számladátumától) keresi azon `related_documents[].id` alapján; a `Duplicate vendor id` 400 a meglévő dokumentum átvétele (nem végleges elutasítás); az ismételt sztornó `Cannot cancel the document` 400 `uncertain`; az `onlineSzamlaStatus` 404-re `unknown` állapotot ad.
+- A `POST /documents` 4xx válasza (408, 409, 425, 429 nélkül), az `UnsupportedInvoiceData` és az egyeztetés 404-e `InvoiceProviderRejected`-ként jelenik meg; a többi hiba bizonytalan marad.
+- A `vendor_id` a bérlőből és a számla azonosítójából képződik (számlánként stabil), és a kiállítás POST-ja előtt a `GET /documents/vendor/{id}` ellenőrzi, létezik-e már a bizonylat; ha igen, az adapter átveszi, nem duplikál.
+- Az `issuance_enabled` az `INVOICING_BILLINGO_ISSUANCE_ENABLED` környezeti változóból jön (alapból KI); BE állapotban a provider felkerül az `invoicing.providers` listába.
 
 - Javítva a Billingo beállítási oldal Vite+ formázása.
 - Javítva a Billingo konfigurációs katalógus és az issue provider teszt Pint-formázása.

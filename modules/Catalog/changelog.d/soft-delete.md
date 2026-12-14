@@ -1,1 +1,0 @@
-- Termék, kategória és márka archiválása és visszaállítása (soft delete); az archivált cikkszám és vonalkód foglalt marad; `ProductData::archived`; `ProductArchived` és `ProductRestored` esemény; import `product_archived` hiba; `CatalogDataPurger` a bérlő-purge-hoz.

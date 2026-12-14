@@ -1,1 +1,0 @@
-- Adatvédelmi alapok S4 QA (7a., D2): a `ConsentLog::history()` felhasználó megadásakor csak a `user_id` szerint (bérlő-kontextusban az aktuális bérlőre szűrve), vendégnél a `visitor_id` szerint (`user_id IS NULL`) ad vissza; a korábbi VAGY-kapcsolat megszűnt; aláírás nem változott.

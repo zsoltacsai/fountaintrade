@@ -1,1 +1,0 @@
-- Adatvédelmi alapok S7 QA: a beszállító törlésekor a bevételezések szabad szövegű megjegyzése is ürül, az export tartalmazza a megjegyzéseket (`SupplierPersonalDataEraser`, `SupplierPersonalDataSource`).

@@ -1,1 +1,0 @@
-- Audit-címke a gyártási készrejelentéshez (`manufacturing_completion_created`), en és hu.

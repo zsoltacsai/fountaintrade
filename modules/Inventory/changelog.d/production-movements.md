@@ -1,1 +1,0 @@
-- Gyártási készletmozgás-okok (`ProductionConsumption`, `ProductionOutput`, `ProductionReversal`), a kézi űrlap nem fogadja őket; opcionális forráshivatkozás (`sourceType`, `sourceId`) a `StockMovementInput` és a `StockMovementData` szerződésen, additív oszlopokkal.

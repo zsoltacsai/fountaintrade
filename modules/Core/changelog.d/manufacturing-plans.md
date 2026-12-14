@@ -1,1 +1,0 @@
-- A `manufacturing` modul a `business`, `premium` és `friend` csomag alapértelmezett moduljai közt, adatmigrációval a már telepített csomagsorokra.

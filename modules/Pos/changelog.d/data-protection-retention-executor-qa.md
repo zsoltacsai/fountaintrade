@@ -1,1 +1,0 @@
-- Adatvédelmi alapok QA: az `ExpiredSaleAnonymizer` az eladás- és visszáru-sorok leírását, a visszáru okát és készítőjét, a napi zárás megjegyzését és készítőjét is anonimizálja.

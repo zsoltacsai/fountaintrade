@@ -1,1 +1,0 @@
-- B10 előkészítés: az `ft:preflight` éles módban (`BILLING_MODE=live`) jelzi, ha a `billing.platform-invoicing` flag kikapcsolt, és hibát ad ismeretlen `BILLING_PLATFORM_VAT_STATUS` esetén; a fizetések futókönyve az éles kapcsolás kapuival és sorrendjével bővült. Séma- és szerződésváltozás nincs.

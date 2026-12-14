@@ -1,1 +1,0 @@
-- Adatvédelmi alapok QA: az `ExpiredReceiptAnonymizer` a bevételezés-sorok leírását is anonimizálja.

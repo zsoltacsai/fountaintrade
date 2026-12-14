@@ -1,1 +1,0 @@
-- Új `channels` modul: modulváz, a `channels.*` feature flagek és a platformfüggetlen csatlakozó-felület (`ChannelConnector`, `ConnectorRegistry`, `ConnectorCapabilities`, `ConnectionAccess`, `PushResult`, `ConnectorFailure`, DTO-k); tábla, felület és csatlakozó még nincs.

@@ -1,1 +1,0 @@
-- Az `InvoiceProviderVolume` szerződés és az `EloquentInvoiceProviderVolume` megszűnt (OI2): a saját számlázó kvótája a kiállított saját bizonylatokat számolja, a magbeli számlák `uncertain` állapota önmagát is beleszámolta volna.

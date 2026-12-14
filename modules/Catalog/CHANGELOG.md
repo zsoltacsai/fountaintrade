@@ -2,7 +2,13 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Catalog/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Catalog`.
 
-## 2.0.0 (fejlesztés alatt)
+## 2.0.0
+
+- Termék, kategória és márka archiválása és visszaállítása (soft delete); az archivált cikkszám és vonalkód foglalt marad; `ProductData::archived`; `ProductArchived` és `ProductRestored` esemény; import `product_archived` hiba; `CatalogDataPurger` a bérlő-purge-hoz.
+- A `products` korlát a kézi termékűrlapon és az archivált termék visszaállításán is érvényes (`ProductQuota`); additív szerződések: `ProductIdLookup`, `ProductCategoryCatalog`.
+- Termékkép: feltöltés, csere, törlés és kiszolgálás (WebP, három méret, bérlői tárolás); `ProductData::$hasImage`.
+- `ProductCatalog::changedSince` és `ProductData::$updatedAt` (additív): kulcslapozott különbség a POS offline terminál katalógus-szinkronjához.
+- A képek lemeze az `APP_FILES_DISK` környezeti változóból jön (`catalog.images.disk`, alapérték a `FILESYSTEM_DISK` értéke (éles telepítésben a compose `s3`-ra állítja)); a lemez átbillentése env-csere, a tárolt útvonalak változatlanok ([`docs/operations/app-storage-runbook.md`](../../../docs/operations/app-storage-runbook.md)).
 
 - Katalógus-kiegészítés (`feat/catalog-inventory-completion`): márkák (`catalog_brands`, `catalog_products.brand_id`, kompozit FK, CRUD, audit), ártörténet (`catalog_price_history`, forrásjelölés kézi/import, `ProductPriceChanged` esemény, `GET products/{product}/price-history`), kereső és lapozott terméklista (szűrés márka, kategória, típus, aktív szerint), belső EAN-13 vonalkód-generálás (`catalog_barcode_sequences`, `200` előtag, bérlőnként számláló) és címkenyomtatás (`catalog/Labels`, EAN-13/EAN-8/UPC-A SVG).
 - Szerződés (additív): `ProductCatalog::findMany`, `ProductCatalog::search`, `ProductData::$brandId` (záró, alapértékes), `ProductPriceHistory`, `PriceChangeData`, `PriceChangeSource`, `Events\ProductPriceChanged`.

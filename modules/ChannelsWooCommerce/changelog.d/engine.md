@@ -1,1 +1,0 @@
-- WooCommerce csatlakozó (`woocommerce`): REST-kliens a célcím-védelmen át, `verify()` (név, pénznem, adóbeállítás, verzió; 3.5 alatt `unsupported_version`), `listProducts()` (lapozás, változatok, ár a bolt tizedeshelyeivel); az írás, a webhook és a rendelés a későbbi szeletekben.

@@ -1,1 +1,0 @@
-- A `manufacturing.bom.*` audit-műveletek címkéi (en és hu).

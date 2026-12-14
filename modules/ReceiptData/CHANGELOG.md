@@ -2,7 +2,10 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/ReceiptData/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog ReceiptData`.
 
-## 2.0.0 (fejlesztés alatt)
+## 2.0.0
+
+- A kerekítés forrása a POS `roundingTotal` mezője (a fizetési módból származtatott `CashRounding` megszűnt); az offline eszközsorozat (`FT-D01-000017`) sorszáma egy sorozatként befogadott.
+- A `SubmitReceiptData` feladat az `invoicing` soron fut (`QueueName::Invoicing`).
 
 - **Éles NAV eNyugta előkészítése (alapból kikapcsolva):** `NavReceiptEndpoint` az éles hosttal bővítve (`receipt-if.enyugta.nav.gov.hu`), de csak a `RECEIPT_DATA_PRODUCTION_ENABLED` környezeti kapcsoló és az új `receipt-data.enyugta-production` flag együtt nyitja; környezetenként külön host-ellenőrzés; a beküldés sora környezetet kap (`receipt_data_submissions.environment`, bővítő migráció); külön, titkosított éles hitelesítő (`receipt_data_production_credentials`, `ft:receipt-data:production-credentials`), a sandbox hitelesítő éles kérésben nem használható.
 - **Készpénz-kerekítés:** a napi összesítő a ténylegesen fizetett bruttót viszi (készpénznél 5 forintra kerekítve, kártyánál nem; `CashRounding`); a kerekítési különbözet a bizonylat legnagyobb kategóriájába kerül; az előnézet új additív mezői: `*_rounding_minor`, `*_settled_minor`, `totalRoundingMinor`, `totalSettledMinor`. Felülírja a 2026-12-06-i „a bizonylat bruttója” döntést.

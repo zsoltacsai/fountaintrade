@@ -1,1 +1,0 @@
-- Teszt-oldali hamis csatlakozó (`FakeConnector`, vezérelhető hibákkal) és a csatlakozó szerződéses tesztkészlete (`AbstractChannelConnectorContract`), amelyet egy motor-modul egyetlen gyártó metódus felülírásával örököl; alkalmazáskód nem változott.

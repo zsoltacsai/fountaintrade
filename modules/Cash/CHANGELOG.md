@@ -2,7 +2,7 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Cash/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Cash`.
 
-## 2.0.0 (fejlesztés alatt)
+## 2.0.0
 
 - A `RecordCashSale` a készpénzes eladás kerekített összegét (`grossTotal + roundingTotal`) rögzíti mozgásként; a POS visszárú a kerekített készpénzt adja vissza (`recordRefund`). A `CashBook` szerződés nem változott.
 - `CashBook::windowSummary(startsAt, endsAt, locationId)`: a napi/időszaki összesítő félig nyitott `[startsAt, endsAt)` időablakra (a határok saját időzónájukat őrzik, tárolás előtt az alkalmazás időzónájára váltva); a `rangeSummary` ezt hívja, és a napot a hívó `CarbonImmutable` időzónájában értelmezi (UTC hívónál változatlan). A POS napi zárása a bérlői időzóna szerinti ablakkal hívja.

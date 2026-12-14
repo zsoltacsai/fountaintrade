@@ -1,1 +1,0 @@
-- E-mailes digitális nyugta (`pos.receipt-email` flag): küldés az eladás oldaláról (`POST pos/sales/{sale}/receipt-email`) és az offline terminál opcionális `receipt_email` mezőjéből; a cím nem kerül tárolásra (a kliensről és az ütközésből a feldolgozás után törlődik), az audit maszkolt címet rögzít.
