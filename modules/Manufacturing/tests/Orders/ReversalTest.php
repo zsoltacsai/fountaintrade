@@ -80,6 +80,17 @@ final class ReversalTest extends TestCase
         $this->complete($id, ['good_quantity' => '1', 'by_products' => [['sku' => 'YEAST', 'quantity' => '1']]])->assertJsonValidationErrors('by_products');
     }
 
+    public function test_a_by_product_override_is_capped_to_a_multiple_of_the_expected_quantity(): void
+    {
+        $this->activate($this->bom(['outputs' => [['sku' => 'CRUST', 'quantity' => '0,1']]]));
+        $this->receive('FLOUR', '10');
+        $this->receive('YEAST', '1');
+        $id = $this->releasedOrder();
+
+        $this->complete($id, ['good_quantity' => '1', 'by_products' => [['sku' => 'CRUST', 'quantity' => '999999']]])->assertStatus(422)->assertJsonValidationErrors('by_products');
+        $this->assertSame(0, DB::table('manufacturing_completions')->count());
+    }
+
     public function test_by_products_are_received_cumulatively_so_partial_completions_lose_nothing(): void
     {
         $this->activate($this->bom(['output_quantity' => '3', 'outputs' => [['sku' => 'CRUST', 'quantity' => '1']]]));

@@ -46,6 +46,10 @@ final readonly class CompletionWriter
 
     public const string COSTING_FLAG = 'manufacturing.costing';
 
+    private const int BY_PRODUCT_OVERRIDE_FACTOR = 10;
+
+    private const int BY_PRODUCT_OVERRIDE_FLOOR_MILLIS = 1000;
+
     public function __construct(
         private StockLedger $ledger,
         private SettingsStore $settings,
@@ -338,9 +342,16 @@ final readonly class CompletionWriter
         $result = [];
 
         foreach ($allowed as $productId => $output) {
-            $quantity = isset($overrides[$productId])
-                ? Quantity::toMillis($overrides[$productId])
-                : ($bom === null ? 0 : max(0, ByProductQuantity::cumulativeMillis($output, $bom, $cumulativeGood) - ($received[$productId] ?? 0)));
+            $expected = $bom === null ? 0 : max(0, ByProductQuantity::cumulativeMillis($output, $bom, $cumulativeGood) - ($received[$productId] ?? 0));
+            $quantity = $expected;
+
+            if (isset($overrides[$productId])) {
+                $quantity = Quantity::toMillis($overrides[$productId]);
+
+                if ($quantity > max($expected * self::BY_PRODUCT_OVERRIDE_FACTOR, self::BY_PRODUCT_OVERRIDE_FLOOR_MILLIS)) {
+                    throw InvalidProduction::invalidByProduct();
+                }
+            }
 
             if ($quantity > 0) {
                 $result[$productId] = $quantity;
