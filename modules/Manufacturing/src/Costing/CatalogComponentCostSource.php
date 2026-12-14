@@ -41,7 +41,7 @@ final readonly class CatalogComponentCostSource implements ComponentCostSource
     {
         $completion = Completion::query()
             ->where('type', 'completion')
-            ->whereNotNull('unit_cost')
+            ->where('unit_cost', '>', 0)
             ->whereNotNull('currency_code')
             ->whereIn('order_id', ProductionOrder::query()->where('product_id', $productId)->select('id'))
             ->whereNotIn('id', Completion::query()->whereNotNull('reverses_id')->select('reverses_id'))
@@ -52,6 +52,6 @@ final readonly class CatalogComponentCostSource implements ComponentCostSource
             return null;
         }
 
-        return new ComponentUnitCost(bcadd($completion->unit_cost, '0', 4), $completion->currency_code);
+        return new ComponentUnitCost(bcadd($completion->unit_cost, '0', 4), $completion->currency_code, $completion->cost_incomplete);
     }
 }

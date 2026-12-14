@@ -10,6 +10,7 @@ use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Manufacturing\Contracts\InvalidProduction;
+use FountainTrade\Manufacturing\Costing\CatalogComponentCostSource;
 use FountainTrade\Manufacturing\Costing\CostEstimator;
 use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Settings\ManufacturingMode;
@@ -205,6 +206,90 @@ final class CostingTest extends TestCase
 
         $this->assertSame(0, (int) DB::table('manufacturing_orders')->where('id', $id)->value('cost_incomplete'));
         $this->assertSame(1, (int) DB::table('manufacturing_completions')->where('id', $completion)->value('cost_rule_version'));
+    }
+
+    public function test_a_rate_change_between_partial_completions_never_books_a_negative_cost(): void
+    {
+        $this->activate($this->bom());
+        $this->stock();
+        $id = $this->releasedOrder();
+        $first = $this->complete($id, ['good_quantity' => '5'])->assertCreated();
+        $this->app->make(SettingsStore::class)->update(new ManufacturingSettingsData(ManufacturingMode::Simple, null, 0, 600, 200), null);
+
+        $second = $this->complete($id, ['good_quantity' => '5'])->assertCreated();
+
+        $this->assertSame(7_750, $first->json('completion.costs.labor'));
+        $this->assertSame(7_750, $second->json('completion.costs.labor'));
+        $this->assertGreaterThanOrEqual(0, (float) $second->json('completion.costs.unit_cost'));
+    }
+
+    public function test_an_order_without_a_rate_snapshot_never_books_a_negative_cost_after_a_rate_drop(): void
+    {
+        $this->activate($this->bom());
+        $this->stock();
+        $id = $this->releasedOrder();
+        $this->complete($id, ['good_quantity' => '5'])->assertCreated();
+        DB::table('manufacturing_orders')->where('id', $id)->update(['labor_rate_snapshot' => null, 'overhead_rate_snapshot' => null]);
+        $this->app->make(SettingsStore::class)->update(new ManufacturingSettingsData(ManufacturingMode::Simple, null, 0, 600, 200), null);
+
+        $second = $this->complete($id, ['good_quantity' => '5'])->assertCreated();
+
+        $this->assertSame(0, $second->json('completion.costs.labor'));
+        $this->assertSame(0, $second->json('completion.costs.overhead'));
+        $this->assertGreaterThanOrEqual(0, (float) $second->json('completion.costs.unit_cost'));
+    }
+
+    public function test_enabling_costing_mid_order_costs_only_the_units_completed_with_costing_on(): void
+    {
+        $this->activate($this->bom());
+        $this->stock();
+        $id = $this->releasedOrder();
+        $this->disableFeature('manufacturing.costing');
+        $this->complete($id, ['good_quantity' => '5'])->assertCreated();
+        $this->enableFeature('manufacturing.costing');
+
+        $second = $this->complete($id, ['good_quantity' => '5'])->assertCreated();
+
+        $second->assertJsonPath('completion.costs.labor', 7_750)->assertJsonPath('completion.costs.incomplete', true);
+        $this->assertSame(7_750, (int) DB::table('manufacturing_orders')->where('id', $id)->value('labor_cost'));
+        $this->assertSame(1, (int) DB::table('manufacturing_orders')->where('id', $id)->value('cost_incomplete'));
+    }
+
+    public function test_an_incomplete_semi_finished_cost_marks_the_parent_incomplete(): void
+    {
+        DB::table('catalog_products')->where('sku', 'YEAST')->update(['purchase_price_net' => null]);
+        $this->activate($this->bom(['lines' => [['component_sku' => 'FLOUR', 'quantity' => '1'], ['component_sku' => 'YEAST', 'quantity' => '0.01']]]));
+        $semi = (int) $this->actingAs($this->owner)->postJson(route('manufacturing.boms.store'), $this->bomPayload('CRUST', ['output_quantity' => '1', 'valid_from' => '2026-01-01', 'lines' => [['component_sku' => 'FLOUR', 'quantity' => '1'], ['component_sku' => 'YEAST', 'quantity' => '0.01']]]))->assertCreated()->json('bom.id');
+        $this->activate($semi);
+        $parent = (int) $this->actingAs($this->owner)->postJson(route('manufacturing.boms.store'), $this->bomPayload('BREAD', ['output_quantity' => '1', 'valid_from' => '2026-02-01', 'lines' => [['component_sku' => 'CRUST', 'quantity' => '1']]]))->assertCreated()->json('bom.id');
+        $this->activate($parent);
+        $this->stock();
+
+        $crustOrder = (int) $this->actingAs($this->owner)->postJson(route('manufacturing.orders.store'), ['product_sku' => 'CRUST', 'location_id' => $this->locationId, 'planned_quantity' => '4'])->assertCreated()->json('order.id');
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.release', $crustOrder))->assertOk();
+        $this->complete($crustOrder, ['good_quantity' => '4'])->assertCreated()->assertJsonPath('completion.costs.incomplete', true);
+
+        $breadOrder = (int) $this->actingAs($this->owner)->postJson(route('manufacturing.orders.store'), ['product_sku' => 'BREAD', 'location_id' => $this->locationId, 'planned_quantity' => '2'])->assertCreated()->json('order.id');
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.release', $breadOrder))->assertOk();
+
+        $this->complete($breadOrder, ['good_quantity' => '2'])->assertCreated()->assertJsonPath('completion.costs.incomplete', true);
+    }
+
+    public function test_a_zero_or_negative_produced_cost_is_not_used_as_a_component_source(): void
+    {
+        $this->activate($this->bom());
+        $this->stock();
+        $id = $this->releasedOrder();
+        $this->complete($id, ['good_quantity' => '2'])->assertCreated();
+        $source = $this->app->make(CatalogComponentCostSource::class);
+        $product = (int) DB::table('catalog_products')->where('sku', 'BREAD')->value('id');
+
+        $this->assertArrayHasKey($product, $source->unitCosts([$product]));
+
+        foreach (['-3800.0000', '0.0000'] as $value) {
+            DB::table('manufacturing_completions')->update(['unit_cost' => $value]);
+            $this->assertSame([], $source->unitCosts([$product]));
+        }
     }
 
     private function price(string $sku, int $minor): void

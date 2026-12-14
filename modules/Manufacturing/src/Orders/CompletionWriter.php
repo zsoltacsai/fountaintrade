@@ -145,14 +145,7 @@ final readonly class CompletionWriter
                 $byProducts,
                 $good,
                 $scrap,
-                new BookedCosts(
-                    Quantity::toMillis($locked->completed_quantity) + Quantity::toMillis($locked->scrapped_quantity),
-                    $locked->material_cost,
-                    $locked->labor_cost,
-                    $locked->overhead_cost,
-                    $locked->by_product_credit,
-                    $this->receivedByProducts($locked),
-                ),
+                $this->bookedCosts($locked),
             ) : null;
 
             $completion = new Completion;
@@ -349,6 +342,35 @@ final readonly class CompletionWriter
         }
 
         return $result;
+    }
+
+    private function bookedCosts(ProductionOrder $order): BookedCosts
+    {
+        $costed = 0;
+        $uncosted = false;
+        $reversed = Completion::query()->whereNotNull('reverses_id')->select('reverses_id');
+
+        foreach (Completion::query()->where('order_id', $order->id)->where('type', 'completion')->whereNotIn('id', $reversed)->get(['good_quantity', 'scrap_quantity', 'currency_code']) as $completion) {
+            if ($completion->currency_code === null) {
+                $uncosted = true;
+
+                continue;
+            }
+
+            $costed += Quantity::toMillis($completion->good_quantity) + Quantity::toMillis($completion->scrap_quantity);
+        }
+
+        return new BookedCosts(
+            $costed,
+            $order->material_cost,
+            $order->labor_cost,
+            $order->overhead_cost,
+            $order->by_product_credit,
+            $this->receivedByProducts($order),
+            $order->labor_rate_snapshot,
+            $order->overhead_rate_snapshot,
+            $uncosted,
+        );
     }
 
     /**

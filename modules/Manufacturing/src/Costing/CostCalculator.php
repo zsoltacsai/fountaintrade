@@ -43,9 +43,10 @@ final readonly class CostCalculator
         $booked ??= new BookedCosts;
         $currency = $this->currencyCode();
         [$material, $incomplete] = $this->material($consumption, $currency);
-        [$cumulativeLabor, $cumulativeOverhead] = $this->conversion($bom, $booked->units + $good + $scrap);
-        $labor = $cumulativeLabor - $booked->labor;
-        $overhead = $cumulativeOverhead - $booked->overhead;
+        [$cumulativeLabor, $cumulativeOverhead] = $this->conversion($bom, $booked->units + $good + $scrap, $booked->laborRate, $booked->overheadRate);
+        $labor = max(0, $cumulativeLabor - $booked->labor);
+        $overhead = max(0, $cumulativeOverhead - $booked->overhead);
+        $incomplete = $incomplete || $booked->hasUncostedUnits;
         $total = $material + $labor + $overhead;
         $cumulativeTotal = $booked->material + $booked->labor + $booked->overhead + $total;
         $credit = $this->credit($bom, $this->receivedKeys($byProducts, $booked->receivedByProducts), $cumulativeTotal) - $booked->credit;
@@ -73,6 +74,8 @@ final readonly class CostCalculator
                 continue;
             }
 
+            $incomplete = $incomplete || $cost->incomplete;
+
             $total += $this->round(bcdiv(bcmul($cost->amount, (string) $item['quantity'], 4), '1000', 6));
         }
 
@@ -82,7 +85,7 @@ final readonly class CostCalculator
     /**
      * @return array{0: int, 1: int}
      */
-    private function conversion(?Bom $bom, int $units): array
+    private function conversion(?Bom $bom, int $units, ?int $laborRate, ?int $overheadRate): array
     {
         if ($bom === null) {
             return [0, 0];
@@ -91,8 +94,8 @@ final readonly class CostCalculator
         $settings = $this->settings->current();
         $minutes = (string) ($bom->labor_minutes ?? 0);
         $output = (string) Quantity::toMillis($bom->output_quantity);
-        $labor = bcadd(bcdiv(bcmul($minutes, (string) $settings->laborRatePerHour), '60', 6), (string) ($bom->labor_cost_fixed ?? 0), 6);
-        $overhead = bcadd(bcdiv(bcmul($minutes, (string) $settings->overheadRatePerHour), '60', 6), (string) ($bom->overhead_cost_fixed ?? 0), 6);
+        $labor = bcadd(bcdiv(bcmul($minutes, (string) ($laborRate ?? $settings->laborRatePerHour)), '60', 6), (string) ($bom->labor_cost_fixed ?? 0), 6);
+        $overhead = bcadd(bcdiv(bcmul($minutes, (string) ($overheadRate ?? $settings->overheadRatePerHour)), '60', 6), (string) ($bom->overhead_cost_fixed ?? 0), 6);
 
         return [
             $this->round(bcdiv(bcmul($labor, (string) $units, 6), $output, 6)),

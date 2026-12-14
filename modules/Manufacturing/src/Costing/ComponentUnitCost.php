@@ -9,5 +9,5 @@ final readonly class ComponentUnitCost
     /**
      * @param  numeric-string  $amount
      */
-    public function __construct(public string $amount, public string $currencyCode) {}
+    public function __construct(public string $amount, public string $currencyCode, public bool $incomplete = false) {}
 }
