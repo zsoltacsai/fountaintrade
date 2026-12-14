@@ -115,7 +115,7 @@ final class ConnectionsHttpTest extends TestCase
 
         $this->actingAs($this->owner)->get(route('channels.connections.create'))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('channels/connections/Create')->where('connectors.0.key', 'fake'));
+            ->assertInertia(fn (Assert $page) => $page->component('channels/connections/Create')->where('connectors', static fn ($connectors): bool => in_array('fake', array_column(is_array($connectors) ? $connectors : $connectors->toArray(), 'key'), true)));
 
         $this->actingAs($this->owner)->get(route('channels.index'))
             ->assertInertia(fn (Assert $page) => $page->component('channels/Index')->has('connections', 1));

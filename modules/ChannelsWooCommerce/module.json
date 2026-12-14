@@ -1,0 +1,17 @@
+{
+    "name": "channels-woocommerce",
+    "version": "2.0.0",
+    "description": "WooCommerce connector engine for the Channels module: REST client, store verification and catalogue reading.",
+    "requires": {
+        "core": "^2.0",
+        "channels": "^2.0"
+    },
+    "provides": [
+        "channel-connector"
+    ],
+    "permissions": [],
+    "plans": [],
+    "providers": [
+        "FountainTrade\\ChannelsWooCommerce\\Providers\\ChannelsWooCommerceServiceProvider"
+    ]
+}

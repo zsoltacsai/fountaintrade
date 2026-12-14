@@ -13,8 +13,8 @@ use FountainTrade\Channels\Contracts\OutboundStock;
 use FountainTrade\Channels\Contracts\OutboundTarget;
 use FountainTrade\Channels\Contracts\PushStatus;
 use FountainTrade\Channels\Contracts\RemoteProduct;
+use FountainTrade\Channels\Contracts\Testing\StoreScenario;
 use FountainTrade\Channels\Tests\Support\FakeConnector;
-use FountainTrade\Channels\Tests\Support\StoreScenario;
 use Tests\TestCase;
 
 final class FakeConnectorControlsTest extends TestCase
@@ -96,7 +96,7 @@ final class FakeConnectorControlsTest extends TestCase
 
     public function test_the_fake_connector_is_not_part_of_the_application(): void
     {
-        $this->assertSame([], $this->app->make(ConnectorRegistry::class)->keys());
+        $this->assertNotContains('fake', $this->app->make(ConnectorRegistry::class)->keys());
         $this->assertStringContainsString(DIRECTORY_SEPARATOR.'tests'.DIRECTORY_SEPARATOR, (string) (new \ReflectionClass(FakeConnector::class))->getFileName());
         $this->assertFileDoesNotExist(dirname(__DIR__).'/src/Services/FakeConnector.php');
     }

@@ -1,0 +1,318 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\ChannelsWooCommerce;
+
+use Brick\Math\BigDecimal;
+use Brick\Math\Exception\MathException;
+use Brick\Math\RoundingMode;
+use Carbon\CarbonImmutable;
+use FountainTrade\Channels\Contracts\ChannelConnector;
+use FountainTrade\Channels\Contracts\ConnectionAccess;
+use FountainTrade\Channels\Contracts\ConnectorCapabilities;
+use FountainTrade\Channels\Contracts\ConnectorFailure;
+use FountainTrade\Channels\Contracts\ConnectorFailureReason;
+use FountainTrade\Channels\Contracts\FieldGroup;
+use FountainTrade\Channels\Contracts\InboundNotice;
+use FountainTrade\Channels\Contracts\InvalidChannelOperation;
+use FountainTrade\Channels\Contracts\PriceBasis;
+use FountainTrade\Channels\Contracts\PushResult;
+use FountainTrade\Channels\Contracts\RemoteOrder;
+use FountainTrade\Channels\Contracts\RemoteOrderPage;
+use FountainTrade\Channels\Contracts\RemoteProduct;
+use FountainTrade\Channels\Contracts\RemoteProductPage;
+use FountainTrade\Channels\Contracts\StoreProfile;
+use FountainTrade\ChannelsWooCommerce\Http\WooCommerceClient;
+use SensitiveParameter;
+
+final readonly class WooCommerceConnector implements ChannelConnector
+{
+    public const string KEY = 'woocommerce';
+
+    public const string MINIMUM_VERSION = '3.5';
+
+    private const int BATCH_SIZE = 100;
+
+    private const int MAX_VARIATION_PAGES = 20;
+
+    public function __construct(private WooCommerceClient $client) {}
+
+    public function key(): string
+    {
+        return self::KEY;
+    }
+
+    public function capabilities(): ConnectorCapabilities
+    {
+        return new ConnectorCapabilities(
+            batchSize: self::BATCH_SIZE,
+            fieldGroups: [FieldGroup::Stock, FieldGroup::Price, FieldGroup::Product],
+            supportsWebhooks: true,
+            priceBasis: PriceBasis::StoreDeclared,
+            integerStock: true,
+            signatureHasTimestamp: false,
+            signatureHasNonce: false,
+            providesRevision: false,
+            storesMetadata: true,
+            searchesMetadata: false,
+            credentialFields: ['consumer_key', 'consumer_secret'],
+        );
+    }
+
+    public function verify(ConnectionAccess $access): StoreProfile
+    {
+        $status = $this->client->get($access, 'system_status')->body;
+        $environment = is_array($status['environment'] ?? null) ? $status['environment'] : [];
+        $version = $this->text($environment['version'] ?? null);
+
+        if ($version === null || preg_match('/^\d+(\.\d+)*/', $version) !== 1) {
+            throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
+        }
+
+        if (version_compare($version, self::MINIMUM_VERSION, '<')) {
+            throw ConnectorFailure::of(ConnectorFailureReason::UnsupportedVersion);
+        }
+
+        $currency = $this->settingValue($access, 'general/woocommerce_currency');
+
+        if ($currency === null || preg_match('/^[A-Za-z]{3}$/', $currency) !== 1) {
+            throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
+        }
+
+        $includesTax = $this->settingValue($access, 'tax/woocommerce_prices_include_tax');
+        $home = $this->text($environment['home_url'] ?? null) ?? 'https://'.$access->host();
+        $host = parse_url($home, PHP_URL_HOST);
+
+        return new StoreProfile(
+            name: is_string($host) && $host !== '' ? $host : $access->host(),
+            url: $home,
+            currencyCode: strtoupper($currency),
+            pricesIncludeTax: match ($includesTax) {
+                'yes' => true,
+                'no' => false,
+                default => null,
+            },
+            platformVersion: $version,
+        );
+    }
+
+    public function listProducts(ConnectionAccess $access, ?string $cursor, int $limit): RemoteProductPage
+    {
+        $position = $this->readCursor($cursor);
+        $decimals = $position['decimals'] ?? $this->priceDecimals($access);
+        $limit = max(1, min($limit, self::BATCH_SIZE));
+        $perPage = $position['perPage'] ?? $limit;
+        $page = $position['page'];
+
+        $response = $this->client->get($access, 'products', ['per_page' => $perPage, 'page' => $page, 'orderby' => 'id', 'order' => 'asc']);
+        $rows = array_values($response->body);
+        $items = [];
+        $row = $position['row'];
+        $variationPage = $position['variationPage'];
+        $variationOffset = $position['variationOffset'];
+
+        for ($count = count($rows); $row < $count; $row++) {
+            $data = $rows[$row];
+
+            if (! is_array($data) || ! isset($data['id'])) {
+                throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
+            }
+
+            $parent = $this->product($data, null, $decimals);
+
+            if ($variationPage === 0) {
+                if (count($items) >= $limit) {
+                    return $this->partial($page, $decimals, $perPage, $row, 0, 0, $items);
+                }
+
+                $items[] = $parent;
+                $variationPage = 1;
+            }
+
+            if (($data['type'] ?? null) === 'variable') {
+                while (true) {
+                    $variations = $this->client->get($access, 'products/'.rawurlencode($parent->externalId).'/variations', ['per_page' => self::BATCH_SIZE, 'page' => $variationPage]);
+                    $body = array_values($variations->body);
+
+                    for ($index = $variationOffset, $total = count($body); $index < $total; $index++) {
+                        if (! is_array($body[$index]) || ! isset($body[$index]['id'])) {
+                            throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
+                        }
+
+                        if (count($items) >= $limit) {
+                            return $this->partial($page, $decimals, $perPage, $row, $variationPage, $index, $items);
+                        }
+
+                        $items[] = $this->product($body[$index], $parent->externalId, $decimals);
+                    }
+
+                    $more = $variations->totalPages === null ? count($body) === self::BATCH_SIZE : $variationPage < $variations->totalPages;
+
+                    if (! $more) {
+                        break;
+                    }
+
+                    if ($variationPage >= self::MAX_VARIATION_PAGES) {
+                        throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
+                    }
+
+                    $variationPage++;
+                    $variationOffset = 0;
+                }
+            }
+
+            $variationPage = 0;
+            $variationOffset = 0;
+        }
+
+        $hasMore = $response->totalPages !== null ? $page < $response->totalPages : count($rows) === $perPage;
+
+        return new RemoteProductPage($items, $hasMore ? ($page + 1).':'.$decimals : null);
+    }
+
+    /**
+     * @param  list<RemoteProduct>  $items
+     */
+    private function partial(int $page, int $decimals, int $perPage, int $row, int $variationPage, int $variationOffset, array $items): RemoteProductPage
+    {
+        return new RemoteProductPage($items, implode(':', [$page, $decimals, $perPage, $row, $variationPage, $variationOffset]));
+    }
+
+    public function pushStock(ConnectionAccess $access, array $items): PushResult
+    {
+        throw $this->notAvailable();
+    }
+
+    public function pushPrices(ConnectionAccess $access, array $items): PushResult
+    {
+        throw $this->notAvailable();
+    }
+
+    public function upsertProducts(ConnectionAccess $access, array $items): PushResult
+    {
+        throw $this->notAvailable();
+    }
+
+    public function registerWebhooks(ConnectionAccess $access, string $callbackUrl, #[SensitiveParameter] string $secret): array
+    {
+        throw $this->notAvailable();
+    }
+
+    public function removeWebhooks(ConnectionAccess $access, array $externalIds): void
+    {
+        throw $this->notAvailable();
+    }
+
+    public function verifyWebhook(string $rawBody, array $headers, #[SensitiveParameter] array $secrets): ?InboundNotice
+    {
+        throw $this->notAvailable();
+    }
+
+    public function fetchOrder(ConnectionAccess $access, string $externalId): ?RemoteOrder
+    {
+        throw $this->notAvailable();
+    }
+
+    public function listOrdersModifiedSince(ConnectionAccess $access, CarbonImmutable $since, ?string $cursor, int $limit): RemoteOrderPage
+    {
+        throw $this->notAvailable();
+    }
+
+    private function notAvailable(): InvalidChannelOperation
+    {
+        return InvalidChannelOperation::because('operation_not_available');
+    }
+
+    private function settingValue(ConnectionAccess $access, string $path): ?string
+    {
+        return $this->text($this->client->get($access, 'settings/'.$path)->body['value'] ?? null);
+    }
+
+    private function priceDecimals(ConnectionAccess $access): int
+    {
+        $value = $this->settingValue($access, 'general/woocommerce_price_num_decimals');
+
+        if ($value === null || ! ctype_digit($value) || (int) $value > 8) {
+            throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
+        }
+
+        return (int) $value;
+    }
+
+    /**
+     * @return array{page: int, decimals: ?int, perPage: ?int, row: int, variationPage: int, variationOffset: int}
+     */
+    private function readCursor(?string $cursor): array
+    {
+        $start = ['page' => 1, 'decimals' => null, 'perPage' => null, 'row' => 0, 'variationPage' => 0, 'variationOffset' => 0];
+
+        if ($cursor === null || $cursor === '') {
+            return $start;
+        }
+
+        if (preg_match('/^(\d{1,6}):(\d)(?::(\d{1,3}):(\d{1,3}):(\d{1,2}):(\d{1,3}))?$/', $cursor, $matches) !== 1 || (int) $matches[1] < 1) {
+            throw InvalidChannelOperation::because('invalid_cursor');
+        }
+
+        $position = ['page' => (int) $matches[1], 'decimals' => (int) $matches[2]] + $start;
+
+        if (count($matches) === 7) {
+            [, , , $perPage, $row, $variationPage, $variationOffset] = $matches;
+            $position['perPage'] = (int) $perPage;
+            $position['row'] = (int) $row;
+            $position['variationPage'] = (int) $variationPage;
+            $position['variationOffset'] = (int) $variationOffset;
+
+            if ($position['perPage'] < 1 || $position['perPage'] > self::BATCH_SIZE || $position['row'] >= $position['perPage'] || $position['variationPage'] > self::MAX_VARIATION_PAGES || $position['variationOffset'] >= self::BATCH_SIZE) {
+                throw InvalidChannelOperation::because('invalid_cursor');
+            }
+        }
+
+        return $position;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $row
+     */
+    private function product(array $row, ?string $parentId, int $decimals): RemoteProduct
+    {
+        $id = $this->text($row['id'] ?? null);
+        $name = $this->text($row['name'] ?? null);
+        $sku = $this->text($row['sku'] ?? null);
+        $managed = ($row['manage_stock'] ?? false) === true;
+        $quantity = $managed && isset($row['stock_quantity']) && is_numeric($row['stock_quantity']) ? (string) $row['stock_quantity'] : null;
+
+        if ($id === null || ! ctype_digit($id)) {
+            throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
+        }
+
+        return new RemoteProduct(
+            externalId: $id,
+            externalParentId: $parentId,
+            sku: $sku === '' ? null : $sku,
+            name: $name ?? ($sku ?? $id),
+            stockManaged: $managed,
+            stockQuantity: $quantity,
+            priceMinor: $this->minor($this->text($row['regular_price'] ?? null), $decimals),
+        );
+    }
+
+    private function minor(?string $price, int $decimals): ?int
+    {
+        if ($price === null || $price === '' || preg_match('/^\d+(\.\d+)?$/', $price) !== 1) {
+            return null;
+        }
+
+        try {
+            return BigDecimal::of($price)->multipliedBy(BigDecimal::of(10)->power(max(0, $decimals)))->toScale(0, RoundingMode::HalfUp)->toInt();
+        } catch (MathException) {
+            return null;
+        }
+    }
+
+    private function text(mixed $value): ?string
+    {
+        return is_string($value) || is_int($value) || is_float($value) ? (string) $value : null;
+    }
+}

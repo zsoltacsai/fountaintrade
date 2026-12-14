@@ -23,7 +23,7 @@ docker compose -f ops/woocommerce-sim/compose.yaml down -v
 ```
 
 - A `up --wait` addig vár, amíg a telepítés lefutott és minden egészség-ellenőrzés zöld (kb. 1 perc).
-- A `run-all.sh` a mérőszkripteket futtatja, a nyers kérések és válaszok az `output/raw/` mappába kerülnek (gitignorált), majd a `build-fixtures.sh` a `modules/Channels/tests/Fixtures/WooCommerceResponses/` mappába írja a megtisztított fixture-öket.
+- A `run-all.sh` a mérőszkripteket futtatja, a nyers kérések és válaszok az `output/raw/` mappába kerülnek (gitignorált), majd a `build-fixtures.sh` a `modules/ChannelsWooCommerce/tests/Fixtures/WooCommerceResponses/` mappába írja a megtisztított fixture-öket.
 - Port: `SIM_HTTPS_PORT` (alapból 18443); projektnév: `SIM_PROJECT` (alapból `ft-woo-sim`). A telepítés és a mérés a `sh` és a `curl` használja a gazdagépen.
 - A bolt belépőadatai és az API-kulcsok kizárólag erre a környezetre érvényesek (`sim-only-…` jelszavak, a kulcsok a telepítéskor jönnek létre az `output/keys.json` fájlba); valódi adat vagy titok nincs bennük, és a kulcsok nem kerülnek a tárba.
 - Más WooCommerce-verzió: `SIM_WOOCOMMERCE_VERSION=<verzió> docker compose … up`, ha a WordPress- és PHP-image illik hozzá.

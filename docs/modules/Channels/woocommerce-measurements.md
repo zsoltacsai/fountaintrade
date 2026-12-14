@@ -1,6 +1,6 @@
 # Channels: WooCommerce mérések (C2)
 
-Ez a fájl a [`design.md`](design.md) 17. pontjának 1–8. kérdésére ad **mért** választ, a C2 szelet környezetében. A mérés alkalmazáskódot nem érint; a környezet és a mérőszkriptek az [`ops/woocommerce-sim/`](../../../ops/woocommerce-sim/README.md) alatt vannak, a válaszokból készült fixture-ök a `modules/Channels/tests/Fixtures/WooCommerceResponses/` alatt (a C4 átveszi őket).
+Ez a fájl a [`design.md`](design.md) 17. pontjának 1–8. kérdésére ad **mért** választ, a C2 szelet környezetében. A mérés alkalmazáskódot nem érint; a környezet és a mérőszkriptek az [`ops/woocommerce-sim/`](../../../ops/woocommerce-sim/README.md) alatt vannak, a válaszokból készült fixture-ök a `modules/ChannelsWooCommerce/tests/Fixtures/WooCommerceResponses/` alatt (a C4 átveszi őket).
 
 ## A mérés környezete
 
