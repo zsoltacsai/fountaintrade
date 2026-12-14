@@ -150,7 +150,7 @@ final readonly class ManufacturingReports implements ManufacturingReportSource
                 'planned_quantity' => Quantity::fromMillis($group['planned']),
                 'good_quantity' => Quantity::fromMillis(max(0, $group['good'])),
                 'scrap_quantity' => Quantity::fromMillis(max(0, $group['scrap'])),
-                'scrap_rate_percent' => $processed > 0 ? bcdiv((string) ($group['scrap'] * 100), (string) $processed, 2) : '0.00',
+                'scrap_rate_percent' => $processed > 0 ? bcadd(bcdiv((string) ($group['scrap'] * 100), (string) $processed, 6), '0.005', 2) : '0.00',
                 'over_planned_quantity' => Quantity::fromMillis(max(0, $processed - $group['planned'])),
             ];
         }

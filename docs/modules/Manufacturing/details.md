@@ -133,6 +133,15 @@ Előtag: `manufacturing_`. `manufacturing_boms`, `_bom_lines`, `_bom_line_substi
 - Belépési ellenőrzés: a célpont `plan`, `apply` és `revert` híváskor újraellenőrzi az `import.boms` flaget, az Import és a Manufacturing csomagot és a futás indítójának `manufacturing.boms.manage` jogát; hiány esetén `import_unavailable` / `import_not_permitted` hiba, a visszavonás `not_permitted` okkal kihagy.
 - Nincs: helyettesítők, melléktermékek, költségek és műveletek importja; az import csak piszkozatot hoz létre.
 
+## Flagek élesítési terve és a pilot-keményítés (M12)
+
+- A flagek bérlőszinten kapcsolhatók, a pilot bérlőre, a Tulajdonos döntésével: `ft:flag:enable <flag> --tenant=<id> --by=<név> --reason="…"` (platformszinten nem); visszalépés `ft:flag:disable ...` (azonnali, az útvonal 404). Összhangban a `docs/operations/pilot-vps-launch-plan.md` 4. pontjával.
+- **Kiadási jegyzet, sorrend (a hat Gyártás-flag, mind alapból kikapcsolt):** 1. `manufacturing.boms` (anyagjegyzék, áttekintő, beállítások); 2. `manufacturing.orders` (rendelés, készrejelentés, visszavonás, riportok); 3. szükség szerint `manufacturing.costing` (költség és költségriport) és `manufacturing.purchase-suggestions` (hiánylista); 4. `manufacturing.sale-consumption` választható, de az A6 POS-bekötésig **hatástalan** (az eladás nem hívja a resolvert), ezért bekapcsolása addig nem hoz semmit; 5. `manufacturing.routing` **csak API, felület nélkül**, ezért a pilotra nem javasolt, amíg a felület nincs meg (a pilotterv szerint is csak kiadási jegyzet-ajánlásra). Külön, **nem Gyártás-flag**: `import.boms` (az Import modul flagje; anyagjegyzék-import, csak ha a pilot táblázatból viszi be a recepteket).
+- Az első gyártási rendelés előtt friss `ft-backup full` kell (a Gyártás az éles bérlői adaton fut, D10). Minden flag után: a bérlő jogosultságai (`docs/permissions.md`; a `manufacturing.settings.manage` alapból senkié), egy próba-gyártási rendelés végigvitele és a készletmozgások ellenőrzése az Inventory oldalán; a `MainFlowTest` forgatókönyve a mérce.
+- A negatív készlet (T3), a vetített lekötés és a teljesítménymérés nem készült el: a pilot visszajelzése és mérési adat nélkül nincs rájuk szükség bizonyítva. Ha a pilot kéri, külön szelet.
+- Az `MainFlowTest` egy menetben futtatja a fő folyamatot API-szinten (anyagjegyzék és műveletek, aktiválás, rendelés, kiadás, hiánylista, készrejelentés selejttel, minőségellenőrzés, költség, riportok, visszavonás, készletegyezés). A böngészős (Playwright) változat nincs megírva, ezért a DoD F2 böngészős része nyitott.
+- Átvizsgálási térkép: [`review-map.md`](review-map.md).
+
 ## Jogosultságok (javaslat)
 
 `manufacturing.boms.view` / `.manage`, `manufacturing.orders.view` / `.manage` / `.complete`, `manufacturing.costs.view`, `manufacturing.settings.manage`; a szerepkör-mátrix: [`design.md`](design.md) 14.1 pont. A [`permissions.md`](../../permissions.md) `## manufacturing` szakasza a modulvázzal (M1) készül, mert az a fájl a jogosultsági teszt forrása.
