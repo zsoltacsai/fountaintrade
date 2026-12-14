@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use FountainTrade\InvoicingOwn\Http\Controllers\OwnInvoicerController;
+use FountainTrade\InvoicingOwn\Http\Controllers\OwnSeriesController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:invoicing-own.provider', 'throttle:invoicing-own-manage'])
@@ -12,4 +13,6 @@ Route::middleware(['web', 'auth', 'verified', 'tenant', 'feature:invoicing-own.p
         Route::get('/', [OwnInvoicerController::class, 'show'])->name('show');
         Route::post('activate', [OwnInvoicerController::class, 'activate'])->name('activate');
         Route::post('deactivate', [OwnInvoicerController::class, 'deactivate'])->name('deactivate');
+        Route::post('series', [OwnSeriesController::class, 'store'])->name('series.store');
+        Route::post('series/{series}/close', [OwnSeriesController::class, 'close'])->whereNumber('series')->name('series.close');
     });

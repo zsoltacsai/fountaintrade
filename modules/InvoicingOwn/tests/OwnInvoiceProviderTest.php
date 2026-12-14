@@ -10,6 +10,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRejected;
 use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
+use FountainTrade\InvoicingOwn\Numbering\OwnSeriesManager;
 use FountainTrade\InvoicingOwn\Providers\OwnInvoiceProvider;
 use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -98,6 +99,11 @@ final class OwnInvoiceProviderTest extends TestCase
         $this->assertFalse($provider->isLocallyReady($invoice, InvoiceOperation::Issue, null, $credentials));
 
         config(['invoicing-own.issuance_enabled' => true]);
+        $this->assertFalse($provider->isLocallyReady($invoice, InvoiceOperation::Issue, null, $credentials));
+        $this->assertFalse($provider->supportsOperation(InvoiceOperation::Issue));
+
+        $this->openSeries($owner);
+        $this->assertTrue($provider->supportsOperation(InvoiceOperation::Issue));
         $this->assertTrue($provider->isLocallyReady($invoice, InvoiceOperation::Issue, null, $credentials));
         $this->assertFalse($provider->isLocallyReady($this->invoiceData('DE'), InvoiceOperation::Issue, null, $credentials));
         $this->assertFalse($provider->isLocallyReady($this->invoiceData(null), InvoiceOperation::Issue, null, $credentials));
@@ -141,6 +147,11 @@ final class OwnInvoiceProviderTest extends TestCase
 
         config(['invoicing-own.approved_declarations_versions' => []]);
         $this->assertFalse($provider->isAvailableForCurrentTenant());
+    }
+
+    private function openSeries(User $owner): void
+    {
+        $this->app->make(OwnSeriesManager::class)->openSeries($owner->id, 'FT', null, (int) now('Europe/Budapest')->format('Y'), null);
     }
 
     private function activate(User $owner): void

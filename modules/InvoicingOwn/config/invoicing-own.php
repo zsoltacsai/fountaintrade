@@ -6,6 +6,7 @@ return [
     'issuance_enabled' => false,
     'declarations_version' => '2026-12-14-draft',
     'approved_declarations_versions' => [],
+    'numbering_confirmed' => false,
     'declarations' => [
         'taxable_person',
         'registered_in_online_invoicing',

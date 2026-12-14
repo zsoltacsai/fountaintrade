@@ -6,12 +6,13 @@
 
 ## Cél
 
-A saját számlázó (`own` provider) bérlői bekapcsolása és az `OwnInvoiceProvider` váza. Számlát még nem állít ki: minden művelet `InvoiceProviderRejected`-et dob (OI1). A kiállítás a `invoicing-own.provider` flag és az `INVOICING_OWN_ISSUANCE_ENABLED` kapcsoló mögött van, alapból KI.
+A saját számlázó (`own` provider) bérlői bekapcsolása és az `OwnInvoiceProvider` váza. Az OI2 óta a normál számla kiállítása (hézagmentes sorszám, változtathatatlan bizonylat) működik; módosító, sztornó és PDF még nincs: azok `InvoiceProviderRejected`-et dobnak. A kiállítás a `invoicing-own.provider` flag és az `INVOICING_OWN_ISSUANCE_ENABLED` kapcsoló mögött van, alapból KI.
 
 ## Szabályok
 
 - Aktiválni és kikapcsolni csak az `invoicing.own.manage` jogosultsággal (csak a Tulajdonos), megerősített jelszóval lehet; az aktiválás nyilatkozatai és verziójuk auditnaplóba kerülnek.
 - A havi kvótaellenőrzés és az írás ugyanazon a bérlői zár alatt fut (`OwnInvoiceQuota::admit`).
+- A számozási minta (TD9) a sorozat adata, nem kód; a bizonylat nem módosítható és nem törölhető (adatbázis-trigger, `RESTRICT` idegen kulcsok); élesben a sorozat-nyitás és a kiállítás a TD9 könyvelői megerősítésig (`INVOICING_OWN_NUMBERING_CONFIRMED`) tiltott.
 - Új bérlői adat purgert, exportot és megőrzési szabályt kap; titkot ez a modul nem tárol.
 
 ## Szerződés-igények

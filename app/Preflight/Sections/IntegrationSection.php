@@ -83,6 +83,12 @@ final readonly class IntegrationSection implements PreflightSection
                 'The own invoicer issuance is ON in production but the declaration wording version is a draft or not in INVOICING_OWN_APPROVED_DECLARATIONS_VERSIONS: activation and selection are refused until the legal review (D5) approves a version.',
             ),
             CheckResult::when(
+                $this->config->get('invoicing-own.issuance_enabled') !== true || $this->config->get('app.env') !== 'production' || $this->config->get('invoicing-own.numbering_confirmed') === true,
+                'invoicing-own-numbering',
+                'The own invoicer numbering pattern does not need the accountant confirmation here (issuance closed or not production) or is confirmed.',
+                'The own invoicer issuance is ON in production but the numbering pattern (TD9) is not confirmed by the accountant (INVOICING_OWN_NUMBERING_CONFIRMED): opening a series and issuing are refused.',
+            ),
+            CheckResult::when(
                 ! $issuing || $endpointIsSecure,
                 'invoicing-billingo-endpoint',
                 $issuing ? 'The Billingo API endpoint is the https production host.' : 'The Billingo endpoint is not used while issuance is closed.',

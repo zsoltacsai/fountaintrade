@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingOwn\Tests\Concerns;
 
+use App\Models\User;
 use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfile;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfileRegistry;
@@ -13,8 +15,14 @@ use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
+use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
+use FountainTrade\InvoicingOwn\Models\OwnSeries;
+use FountainTrade\InvoicingOwn\Numbering\OwnSeriesManager;
 use FountainTrade\InvoicingOwn\Tests\Fakes\StaticCountryProfileRegistry;
 use FountainTrade\InvoicingOwn\Tests\Fakes\StubCountryProfile;
+use Illuminate\Database\ConnectionInterface;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\InteractsWithTenants;
 
 trait PreparesOwnInvoicer
@@ -32,31 +40,32 @@ trait PreparesOwnInvoicer
         );
     }
 
-    protected function invoiceData(?string $sellerCountry = 'HU'): InvoiceData
+    /**
+     * @return array{0: int, 1: User}
+     */
+    protected function readyTenant(?string $prefix = 'FT'): array
     {
-        return new InvoiceData(
-            id: 1,
-            tenantId: 1,
-            status: InvoiceStatus::Draft,
-            buyerName: 'Test Buyer',
-            buyerTaxNumber: null,
-            buyerCountryCode: 'HU',
-            buyerPostalCode: '6720',
-            buyerCity: 'Szeged',
-            buyerAddressLine: 'Test utca 1.',
-            currencyCode: 'HUF',
-            netTotal: 1000,
-            vatTotal: 270,
-            grossTotal: 1270,
-            note: null,
-            actorId: 1,
-            createdAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
-            updatedAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
-            lines: [new InvoiceLineData(1, 'Test line', '1', 1000, 2700, 1000, 270, 1270, 'db', 'HU_STANDARD', VatTreatment::Standard)],
-            type: InvoiceType::Normal,
-            seller: $sellerCountry === null ? null : new InvoiceSellerSnapshot('Invoice Store Ltd.', null, 'company', '12345678-2-42', null, null, null, null, 'general', $sellerCountry, '6720', 'Szeged', 'Test utca', null, '1', null, null, null, '11111111-22222222-33333333', null, null, 'wire_transfer', 8),
-            providerCode: 'own',
-        );
+        $this->useProfiles();
+        $this->enableFeature('invoicing-own.provider');
+        config(['invoicing-own.issuance_enabled' => true]);
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+        Artisan::call('ft:plans:seed');
+        $entitlements = $this->app->make(Entitlements::class);
+        $entitlements->assignPlanForTenant($tenantId, 'business');
+        $entitlements->setLimitOverrideForTenant($tenantId, (string) config('invoicing-own.quota.monthly_limit_key'), null);
+        $this->app->make(OwnInvoicerActivation::class)->activate($owner, 'password', $this->allDeclarations(), null, null);
+
+        if ($prefix !== null) {
+            $this->app->make(OwnSeriesManager::class)->openSeries($owner->id, $prefix, null, (int) CarbonImmutable::now('Europe/Budapest')->format('Y'), null);
+        }
+
+        return [$tenantId, $owner];
+    }
+
+    protected function openSeriesRow(): OwnSeries
+    {
+        return OwnSeries::query()->whereNull('closed_at')->firstOrFail();
     }
 
     /**
@@ -68,5 +77,93 @@ trait PreparesOwnInvoicer
         $declarations = config('invoicing-own.declarations');
 
         return $declarations;
+    }
+
+    protected function insertInvoiceRow(int $tenantId, string $operationKey, ?ConnectionInterface $connection = null): int
+    {
+        return (int) ($connection ?? DB::connection())->table('invoicing_invoices')->insertGetId([
+            'tenant_id' => $tenantId,
+            'status' => 'uncertain',
+            'buyer_name' => 'Test Buyer',
+            'buyer_country_code' => 'HU',
+            'currency_code' => 'HUF',
+            'net_total' => 15,
+            'vat_total' => 4,
+            'gross_total' => 19,
+            'provider_code' => 'own',
+            'operation_key' => $operationKey,
+            'invoice_date' => CarbonImmutable::now('Europe/Budapest')->toDateString(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    protected function insertRawDocument(int $tenantId, int $seriesId, int $sequence, ?string $sha = null, ?ConnectionInterface $connection = null): void
+    {
+        $connection ??= DB::connection();
+        $key = sprintf('raw-%d-%d-%d', $tenantId, $seriesId, $sequence).bin2hex(random_bytes(4));
+        $invoiceId = $this->insertInvoiceRow($tenantId, $key, $connection);
+        $number = sprintf('RAW-%06d', $sequence);
+        $payload = json_encode(['document' => ['number' => $number]], JSON_THROW_ON_ERROR);
+
+        $connection->table('invoicing_own_documents')->insert([
+            'tenant_id' => $tenantId,
+            'invoice_id' => $invoiceId,
+            'series_id' => $seriesId,
+            'sequence_number' => $sequence,
+            'document_number' => $number,
+            'operation_key' => $key,
+            'type' => 'normal',
+            'profile_country_code' => 'HU',
+            'profile_version' => '1.0.0',
+            'issued_at' => now(),
+            'invoice_date' => now()->toDateString(),
+            'currency_code' => 'HUF',
+            'net_total' => 15,
+            'tax_total' => 4,
+            'gross_total' => 19,
+            'payload' => $payload,
+            'payload_sha256' => $sha ?? hash('sha256', $payload),
+            'created_at' => now(),
+        ]);
+    }
+
+    /**
+     * @param  list<InvoiceLineData>|null  $lines
+     */
+    protected function invoiceData(?string $sellerCountry = 'HU', int $id = 1, int $tenantId = 1, ?CarbonImmutable $invoiceDate = null, ?array $lines = null, ?int $netTotal = null): InvoiceData
+    {
+        return new InvoiceData(
+            id: $id,
+            tenantId: $tenantId,
+            status: InvoiceStatus::Uncertain,
+            buyerName: 'Test Buyer',
+            buyerTaxNumber: null,
+            buyerCountryCode: 'HU',
+            buyerPostalCode: '6720',
+            buyerCity: 'Szeged',
+            buyerAddressLine: 'Test utca 1.',
+            currencyCode: 'HUF',
+            netTotal: $netTotal ?? 15,
+            vatTotal: 4,
+            grossTotal: 19,
+            note: null,
+            actorId: 1,
+            createdAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
+            updatedAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),
+            lines: $lines ?? [
+                new InvoiceLineData(1, 'Line one', '1', 5, 2700, 5, 2, 7, 'db', 'HU_STANDARD', VatTreatment::Standard),
+                new InvoiceLineData(2, 'Line two', '1', 5, 2700, 5, 1, 6, 'db', 'HU_STANDARD', VatTreatment::Standard),
+                new InvoiceLineData(3, 'Line three', '1', 5, 2700, 5, 1, 6, 'db', 'HU_STANDARD', VatTreatment::Standard),
+            ],
+            type: InvoiceType::Normal,
+            seller: $sellerCountry === null ? null : new InvoiceSellerSnapshot('Invoice Store Ltd.', null, 'company', '12345678-2-42', null, null, null, null, 'general', $sellerCountry, '6720', 'Szeged', 'Test utca', null, '1', null, null, null, '11111111-22222222-33333333', null, null, 'wire_transfer', 8),
+            providerCode: 'own',
+            invoiceDate: $invoiceDate ?? CarbonImmutable::today('Europe/Budapest'),
+            fulfillmentDate: CarbonImmutable::today('Europe/Budapest'),
+            dueDate: CarbonImmutable::today('Europe/Budapest')->addDays(8),
+            paymentMethod: 'transfer',
+            languageCode: 'hu',
+        );
     }
 }
