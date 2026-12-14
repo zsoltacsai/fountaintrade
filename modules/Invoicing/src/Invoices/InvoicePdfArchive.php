@@ -19,7 +19,7 @@ final readonly class InvoicePdfArchive
         private InvoicePdfLocation $location,
     ) {}
 
-    public function store(Invoice $invoice, string $contents): string
+    public function store(Invoice $invoice, string $contents, bool $pendingIssue = false): string
     {
         $tenantId = $this->tenantContext->currentTenantId();
 
@@ -35,10 +35,10 @@ final readonly class InvoicePdfArchive
             throw InvalidInvoice::invalidPdf();
         }
 
-        return DB::transaction(function () use ($invoice, $contents): string {
+        return DB::transaction(function () use ($invoice, $contents, $pendingIssue): string {
             $current = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
 
-            if ($current->status !== InvoiceStatus::Issued) {
+            if ($current->status !== InvoiceStatus::Issued && ! ($pendingIssue && $current->status === InvoiceStatus::Uncertain)) {
                 throw InvalidInvoice::invalidPdf();
             }
 

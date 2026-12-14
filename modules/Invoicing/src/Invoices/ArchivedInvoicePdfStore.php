@@ -16,7 +16,7 @@ final readonly class ArchivedInvoicePdfStore implements InvoicePdfStore
     public function store(int $invoiceId, string $bytes): StoredPdf
     {
         $invoice = $this->invoice($invoiceId);
-        $this->archive->store($invoice, $bytes);
+        $this->archive->store($invoice, $bytes, true);
         $stored = $this->invoice($invoiceId);
 
         return new StoredPdf($stored->id, (string) $stored->pdf_sha256, strlen($bytes));

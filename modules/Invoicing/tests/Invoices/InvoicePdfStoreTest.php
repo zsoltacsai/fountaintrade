@@ -115,6 +115,19 @@ final class InvoicePdfStoreTest extends TestCase
         }
     }
 
+    public function test_an_invoice_that_is_pending_issue_can_receive_its_pdf_before_the_provider_result_is_recorded(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $invoice = $this->issuedInvoice($tenantId, $manager);
+        Invoice::withoutTenantScope()->whereKey($invoice->id)->update(['status' => 'uncertain']);
+        $this->actAsTenant($tenantId);
+
+        $stored = $this->store()->store($invoice->id, self::PDF);
+
+        $this->assertSame(hash('sha256', self::PDF), $stored->sha256);
+        $this->assertSame(self::PDF, $this->store()->contents($invoice->id));
+    }
+
     private function store(): InvoicePdfStore
     {
         return $this->app->make(InvoicePdfStore::class);

@@ -41,9 +41,11 @@ final readonly class DocumentDraft
         public ?string $note,
     ) {}
 
-    public static function fromInvoice(InvoiceData $invoice): self
+    public static function fromInvoice(InvoiceData $invoice, ?InvoiceSellerSnapshot $seller = null): self
     {
-        if ($invoice->seller === null) {
+        $seller ??= $invoice->seller;
+
+        if ($seller === null) {
             throw InvalidInvoice::missingSellerProfile();
         }
 
@@ -64,7 +66,7 @@ final readonly class DocumentDraft
         return new self(
             tenantId: $invoice->tenantId,
             type: $invoice->type,
-            seller: $invoice->seller,
+            seller: $seller,
             buyer: new DocumentBuyer(
                 name: $invoice->buyerName,
                 taxNumber: $invoice->buyerTaxNumber,
