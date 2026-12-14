@@ -110,7 +110,8 @@ final readonly class CompletionWriter
             $missing = Quantity::toMillis($parts[0]) - Quantity::toMillis($parts[1]);
 
             if ($missing > 0) {
-                event(new MaterialShortageDetected($order->tenant_id, $order->id, (int) $productId, $order->location_id, Quantity::fromMillis($missing), $actorId, now()->toImmutable()));
+                $event = new MaterialShortageDetected($order->tenant_id, $order->id, (int) $productId, $order->location_id, Quantity::fromMillis($missing), $actorId, now()->toImmutable());
+                DB::connection()->afterCommit(static fn () => event($event));
             }
         }
     }

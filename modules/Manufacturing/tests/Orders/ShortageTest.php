@@ -151,6 +151,19 @@ final class ShortageTest extends TestCase
         $this->assertSame(0, DB::table('manufacturing_completions')->count());
     }
 
+    public function test_a_failed_assembly_does_not_announce_a_shortage_for_the_rolled_back_order(): void
+    {
+        $this->bom('BREAD', [['component_sku' => 'FLOUR', 'quantity' => '1']]);
+        $this->receive('FLOUR', '1');
+        Event::fake([MaterialShortageDetected::class]);
+
+        $payload = ['product_sku' => 'BREAD', 'location_id' => $this->locationId, 'planned_quantity' => '10', 'operation_key' => 'assemble-fail-1'];
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.assemble'), $payload)->assertStatus(422)->assertJsonValidationErrors('components');
+
+        Event::assertNotDispatched(MaterialShortageDetected::class, static fn (MaterialShortageDetected $event): bool => $event->shortageQuantity === '9.000');
+        $this->assertSame(0, DB::table('manufacturing_orders')->count());
+    }
+
     public function test_a_three_level_bom_breaks_down_to_the_raw_material(): void
     {
         $this->createProduct($this->tenantId, 'MID', 'finished_good');
