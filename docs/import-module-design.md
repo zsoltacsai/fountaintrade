@@ -438,7 +438,7 @@ A további szeletek feltételei az ő PR-jükkel készülnek ugyanebben a formá
 
 ### 11.3 Szeletenkénti definition of done
 
-Minden szelet: a [`definition-of-done.md`](definition-of-done.md) 1. pontja (P1–P15) és 2. pontja (F1–F9) teljesül, az alábbi kiegészítésekkel:
+Minden szelet: a [`definition-of-done.md`](definition-of-done.md) 1. pontja (P1–P15) és 2. pontja (F1–F10) teljesül, az alábbi kiegészítésekkel:
 
 - **F1** a szelet elfogadási feltételei a fenti formában az első PR leírásában és a modul `details.md`-jében, bizonyítékkal.
 - **F3** az `import.*` jogosultságok mátrixa a `docs/permissions.md`-ben, minden cellára teszttel; a célpont jogosultságával kombinálva is.

@@ -27,7 +27,7 @@
 - [ ] P7 `declare(strict_types=1)`, nincs magyarázó megjegyzés
 - [ ] P8 új szöveg kulccsal, `en` és `hu`, hiányzó kulcs nélkül
 - [ ] P9 migráció visszafordítható, vagy indokolva, miért nem
-- [ ] P10 `ft-security`: hibaválasz, napló, CSRF, rate limit, titok, jogosultság
+- [ ] P10 `ft-security`: hibaválasz, napló, CSRF, rate limit, titok, jogosultság, kimenő kérés (SSRF), versenyhelyzet (zár), felső korlátok, adat életciklusa (P10g–P10j)
 - [ ] P11 nincs AI-hivatkozás a commitokban és a PR-ben
 - [ ] P12 a „Nincs kipróbálva” szakasz kitöltve
 - [ ] P13 új átadási napló bejegyzés-fájl (`docs/handoff/entries/`; modulmunkánál `handoff/` és `changelog.d/`), a közös naplófájlok érintetlenek
