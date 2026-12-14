@@ -23,8 +23,8 @@
 
 | # | Teendő | Mire kell | Hogyan adja át |
 |---|---|---|---|
-| 1 | **A VPS megerősítése és a hozzáférés** (D11): a Hostman gép adatai és SSH-hozzáférés (root vagy sudo, kulcsos belépés). A 2026-12-08-án előkészített gép: 8 vCPU, 16 GB, 310 GB, Ubuntu 26.04; a terv 4 vCPU / 8 GB értéke elavult, a **végleges méretet a Tulajdonos erősíti meg** (a terheléses szintek: 4 vCPU/8 GB és 6 vCPU/12 GB) | minden gépes lépés | a gép címe és a belépés módja a Tulajdonossal egyeztetve; a magánkulcs nem kerül chatbe |
-| 2 | **Cloudflare/DNS** (D12): a pilot gazdaneve (pl. `vendolum.com`), A-rekord a VPS címére (DNS only, proxy nélkül, nincs AAAA), CAA `letsencrypt.org`; SPF/DKIM/DMARC a Resendhez | TLS-kiadás, levelezés | a Tulajdonos állítja be, vagy szűk DNS-jogot ad; a rekordokat az ügynök ellenőrzi (`dig`) |
+| 1 | ~~A VPS megerősítése és a hozzáférés (D11)~~ **Lezárva (2026-12-14, a Tulajdonos jelzése):** a gép 8 vCPU / 16 GB / 310 GB, Ubuntu 26.04 (élőben ellenőrizve 2026-12-14-én, egyezik a [`vps-bootstrap-2026-12-08.md`](vps-bootstrap-2026-12-08.md)-vel; a terv 4 vCPU / 8 GB értéke elavult, a méret a terheléses szintek fölött van); a kulcsos SSH az üzemeltetői környezetből működik | – | – |
+| 2 | ~~Cloudflare/DNS (D12)~~ **Részben lezárva (2026-12-14):** a `vendolum.com` A-rekordja a VPS címére mutat (`213.182.213.208`), nincs AAAA, a CAA tartalmazza a `letsencrypt.org`-ot, a Let's Encrypt tanúsítvány kibocsátva (lejár: 2027-03-08). **Hátra:** a Resendhez szükséges SPF/DKIM/DMARC rekordok (a 4. tétellel együtt) | Resend | a Tulajdonos állítja be |
 | 3 | **`contact@vendolum.com` postafiók** (D7) létrehozása és figyelése; a vállalt válaszidő és a munkaidő jóváhagyása ([`../pilot/feedback.md`](../pilot/feedback.md) 4. pont) | a hibaoldal támogatási címe, a bérlők ide írnak | a Tulajdonos; a kézbesítést valós levéllel ellenőrizzük |
 | 4 | **Resend (e-mail, D3)**: fiók, a feladó-domain `Verified`, korlátozott API-kulcs | a meghívó- és regisztrációs levél (nélküle a bérlő nem tud regisztrálni) | kulcs: titokkérő felület ([`email.md`](email.md)) |
 | 5 | **Hetzner, mentés**: **külön projekt, külön vödör, külön kulcspár** a mentésnek (a mostani kulcs projekt-szintű: 3 vödröt lát); az alkalmazás-fájl vödörre **új kulcspár élesítéskor**, a próba kulcsának visszavonása; ha a D28 platformszámla-zár kell, **új, Object Lockkal létrehozott vödör** (a Hetzner támogatása előbb ellenőrzendő) | mentés, K-5, D28 | kulcsok: titokkérő felület; a vödrök és projektek a konzolon a Tulajdonosnál |
@@ -93,3 +93,15 @@ Ami **nem** automatizálható: a Tulajdonosi döntések és fiókok (1. pont tá
 ## 6. Nincs kipróbálva
 
 A lap sorrendje, a P1–P14 lépések összessége és az automatizálási javaslatok valódi VPS-en nincsenek végigjátszva; az M12 kiadása és a Gyártás modul éles bérlői használata nincs kipróbálva; a mentési vödör (külön projekt) és a K-5 nincs kipróbálva; a terheléses mérés a valódi VPS-en nincs lefuttatva.
+
+## 7. A VPS állapota (2026-12-14, élő ellenőrzés)
+
+| Lépés | Állapot |
+|---|---|
+| P1 gép-előkészítés | **kész és élőben ellenőrizve**: SSH kulccsal, `ft-bootstrap preflight` `0 failed, 0 warnings`, Docker 29.10.1, 8 vCPU / 15 986 MB / 310 GB (7% használt), a gép 5 napja fut |
+| P2 projektfájlok | **frissítve** a `main` `7230c151` commitjára (`git archive`, az előző állapot mentve: `/root/fountaintrade-opt-before-20261214.tgz`); `ft-bootstrap install --no-enable` újrafutott, a meglévő konfigurációkat (`deploy.env`, `backup.env`, `monitor.env`) megtartotta |
+| P3 titkok | az `app.env` létrejött (`0600`): `APP_KEY`, `PASSKEYS_USER_HANDLE_SECRET`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `REDIS_PASSWORD`, `HEALTH_TOKEN`, `BILLING_IDENTITY_KEY`; `APP_URL=https://vendolum.com` beállítva. **Az `APP_KEY` csak a szerveren van**: a jelszókezelőbe tétele a D2 szerint a Tulajdonos teendője, bérlői adat előtt. Hiányzik: `AWS_*` (5 érték), `PLATFORM_ADMINS`, `MAIL_*`/`RESEND_API_KEY`, `SUPPORT_EMAIL`, `BILLING_*` |
+| P7 TLS | a tanúsítvány megvan (lejár: 2027-03-08), az edge `http` módban; az `ft-tls enable` az első kiadással jön |
+| P8 figyelés | `ft-monitor check`: `disk ok`, `backup crit`, `binlog crit` (nincs mentés), `drill warn`; szívverés nincs (D4) |
+| P9 első telepítés | **blokkolt**: nincs kiadási címke és kiadás (`gh release list` üres, `git tag` üres), így nincs aláírt image a GHCR-ben; a címkét a Tulajdonos jelzésére (D13) készítjük, és a gépnek olvasási GHCR-token kell (D14) |
+| a második CI-futtató | a gépen fut (`fountaintrade-ci-runner-*`, a `docker` démon egy CI-feladatot futtat); **érintetlen**, eltávolítása csak kifejezett engedéllyel |
