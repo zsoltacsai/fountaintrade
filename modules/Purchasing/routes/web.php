@@ -8,7 +8,7 @@ use FountainTrade\Purchasing\Http\Controllers\OrderController;
 use FountainTrade\Purchasing\Http\Controllers\PurchasingController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['web', 'auth', 'verified', 'tenant'])
+Route::middleware(['web', 'auth', 'verified', 'tenant', 'entitlement:purchasing'])
     ->prefix('app/purchasing')
     ->name('purchasing.')
     ->group(function (): void {
@@ -28,7 +28,7 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
             ->name('help');
     });
 
-Route::middleware(['web', 'feature:purchasing.orders', 'auth', 'verified', 'tenant'])
+Route::middleware(['web', 'feature:purchasing.orders', 'auth', 'verified', 'tenant', 'entitlement:purchasing,purchasing.orders'])
     ->prefix('app/purchasing/orders')
     ->name('purchasing.orders.')
     ->group(function (): void {

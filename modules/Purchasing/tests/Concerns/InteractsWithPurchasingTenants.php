@@ -7,6 +7,8 @@ namespace FountainTrade\Purchasing\Tests\Concerns;
 use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
+use FountainTrade\Core\Contracts\Entitlements\PlanSlug;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Purchasing\Models\Supplier;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +18,7 @@ trait InteractsWithPurchasingTenants
     /**
      * @return array{0: int, 1: User}
      */
-    protected function tenantWithMember(SystemRole $role = SystemRole::Owner): array
+    protected function tenantWithMember(SystemRole $role = SystemRole::Owner, ?PlanSlug $plan = PlanSlug::Business): array
     {
         $tenantId = (int) DB::table('tenants')->insertGetId([
             'name' => 'Purchasing Store',
@@ -27,6 +29,10 @@ trait InteractsWithPurchasingTenants
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        if ($plan !== null) {
+            $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, $plan);
+        }
 
         $user = $this->addMember($tenantId, $role);
 
