@@ -6,6 +6,7 @@ namespace FountainTrade\InvoicingOwn\Tests\Fakes;
 
 use FountainTrade\Invoicing\Contracts\InvoicePdfStore;
 use FountainTrade\Invoicing\Contracts\StoredPdf;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 final class FlakyPdfStore implements InvoicePdfStore
@@ -16,6 +17,7 @@ final class FlakyPdfStore implements InvoicePdfStore
         private readonly InvoicePdfStore $inner,
         private int $failures,
         private readonly bool $failAfterStoring,
+        private readonly ?string $tamperPrefix = null,
     ) {}
 
     public function store(int $invoiceId, string $bytes): StoredPdf
@@ -32,7 +34,15 @@ final class FlakyPdfStore implements InvoicePdfStore
             throw new RuntimeException('object store answer lost');
         }
 
-        return $this->inner->store($invoiceId, $bytes);
+        $stored = $this->inner->store($invoiceId, $bytes);
+
+        if ($this->tamperPrefix !== null) {
+            foreach (Storage::disk('s3')->allFiles($this->tamperPrefix) as $path) {
+                Storage::disk('s3')->put($path, '%PDF-1.7 overwritten in between %%EOF');
+            }
+        }
+
+        return $stored;
     }
 
     public function contents(int $invoiceId): ?string

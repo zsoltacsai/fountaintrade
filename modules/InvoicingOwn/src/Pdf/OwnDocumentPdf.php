@@ -96,6 +96,8 @@ final readonly class OwnDocumentPdf
             $archived = $this->store->contents($document->invoice_id);
 
             if ($archived === null || ! hash_equals($digest, hash('sha256', $archived))) {
+                Log::critical('invoicing-own.pdf.archive_digest_mismatch', ['document_id' => $document->id, 'tenant_id' => $document->tenant_id]);
+
                 throw new RuntimeException('The archived own invoice PDF could not be read back with the rendered digest.');
             }
 
@@ -112,7 +114,7 @@ final readonly class OwnDocumentPdf
             $staged = $document;
 
             return PdfCompletion::Stored;
-        });
+        }, attempts: 3);
 
         if ($staged !== null && DB::transactionLevel() === 0) {
             $this->staging->discard($staged, $this->renderer->name(), $this->renderer->version());

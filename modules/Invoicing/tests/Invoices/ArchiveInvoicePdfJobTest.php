@@ -107,6 +107,22 @@ final class ArchiveInvoicePdfJobTest extends TestCase
         self::assertSame(FakeInvoiceProvider::$pdfContents, $this->app->make(InvoicePdfArchive::class)->contents($invoice->fresh()));
     }
 
+    public function test_it_declares_a_timeout_below_every_queue_retry_after(): void
+    {
+        $job = new ArchiveInvoicePdf(1, 1);
+
+        self::assertSame(60, $job->timeout);
+        self::assertTrue($job->failOnTimeout);
+        self::assertSame(5, $job->tries);
+        self::assertSame([15, 60, 180, 600], $job->backoff);
+
+        foreach (config('queue.connections') as $connection) {
+            if (isset($connection['retry_after'])) {
+                self::assertGreaterThan($job->timeout, (int) $connection['retry_after']);
+            }
+        }
+    }
+
     public function test_it_runs_on_the_invoicing_queue(): void
     {
         self::assertSame('invoicing', (new ArchiveInvoicePdf(1, 1))->queue);

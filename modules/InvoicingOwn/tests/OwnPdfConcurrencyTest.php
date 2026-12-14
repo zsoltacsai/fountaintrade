@@ -13,12 +13,15 @@ use FountainTrade\InvoicingOwn\Pdf\PdfRenderer;
 use FountainTrade\InvoicingOwn\Providers\OwnInvoiceProvider;
 use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
 use FountainTrade\InvoicingOwn\Tests\Fakes\SpyPdfRenderer;
+use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
 
+#[Group('s3')]
 final class OwnPdfConcurrencyTest extends TestCase
 {
     use DatabaseTruncation;
@@ -54,6 +57,16 @@ final class OwnPdfConcurrencyTest extends TestCase
     {
         [$tenantId] = $this->readyTenant();
         Storage::purge('s3');
+        $disk = Storage::disk('s3');
+        $this->assertInstanceOf(AwsS3V3Adapter::class, $disk);
+        $bucket = (string) config('filesystems.disks.s3.bucket');
+        $client = $disk->getClient();
+
+        if (! $client->doesBucketExistV2($bucket)) {
+            $client->createBucket(['Bucket' => $bucket]);
+            $client->waitUntil('BucketExists', ['Bucket' => $bucket]);
+        }
+
         $this->app->instance(PdfRenderer::class, new SpyPdfRenderer(failing: true));
         $this->app->forgetInstance(OwnInvoiceProvider::class);
         $invoiceId = $this->insertInvoiceRow($tenantId, 'parallel-pdf');

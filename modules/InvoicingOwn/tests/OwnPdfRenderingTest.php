@@ -26,6 +26,8 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -82,8 +84,11 @@ final class OwnPdfRenderingTest extends TestCase
         }
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function test_a_two_hundred_line_invoice_renders_within_the_measured_budget(): void
     {
+        ini_set('memory_limit', '256M');
         [$tenantId] = $this->readyTenant();
         $lines = [];
 
@@ -100,7 +105,7 @@ final class OwnPdfRenderingTest extends TestCase
         $this->assertLessThan(15, $seconds);
         $this->assertGreaterThan(3, PdfText::pageCount($pdf));
         $this->assertStringContainsString('Árvíztűrő tükörfúrógép 200', PdfText::extract($pdf));
-        $this->assertLessThan(256 * 1024 * 1024, memory_get_peak_usage());
+        $this->assertLessThan(256 * 1024 * 1024, memory_get_peak_usage(true));
     }
 
     public function test_the_preview_is_watermarked_has_no_number_and_is_not_stored(): void

@@ -48,6 +48,9 @@ final readonly class DompdfRenderer implements PdfRenderer
             $output = $dompdf->output();
         } catch (Throwable $failure) {
             throw PdfRenderFailed::because('dompdf_failed', $failure);
+        } finally {
+            unset($canvas, $dompdf);
+            gc_collect_cycles();
         }
 
         if (! str_starts_with($output, '%PDF-')) {
@@ -66,6 +69,7 @@ final readonly class DompdfRenderer implements PdfRenderer
         $options->set('isRemoteEnabled', false);
         $options->set('isPhpEnabled', false);
         $options->set('isJavascriptEnabled', false);
+        $options->set('isFontSubsettingEnabled', true);
         $options->set('isHtml5ParserEnabled', true);
         $options->set('chroot', $chroot);
         $options->set('defaultFont', self::FONT);

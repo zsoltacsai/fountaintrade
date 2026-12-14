@@ -32,6 +32,12 @@ final class OwnDocumentFile extends Model
 
     protected static function booted(): void
     {
+        self::creating(static function (self $file): void {
+            if (! OwnDocument::query()->whereKey($file->document_id)->exists()) {
+                throw new LogicException('Missing own document for this tenant.');
+            }
+        });
+
         self::saving(static function (self $file): void {
             if ($file->exists) {
                 throw new LogicException('A stored own document file is immutable.');

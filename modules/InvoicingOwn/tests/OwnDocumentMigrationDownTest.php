@@ -68,6 +68,19 @@ final class OwnDocumentMigrationDownTest extends TestCase
         $this->assertTrue(Schema::hasTable('invoicing_own_documents'));
     }
 
+    public function test_the_previous_release_can_recreate_the_empty_documents_table_with_the_files_table_present(): void
+    {
+        $documents = require dirname(__DIR__).'/database/migrations/2026_12_28_110000_create_invoicing_own_documents_table.php';
+        $columns = require dirname(__DIR__).'/database/migrations/2026_12_29_100000_add_render_columns_to_invoicing_own_documents_table.php';
+
+        $documents->down();
+        $this->assertFalse(Schema::hasTable('invoicing_own_documents'));
+        $this->assertTrue(Schema::hasTable('invoicing_own_document_files'));
+        $documents->up();
+        $columns->up();
+        $this->assertTrue(Schema::hasColumn('invoicing_own_documents', 'renderer'));
+    }
+
     private function runMigration(string $direction): void
     {
         $files = [

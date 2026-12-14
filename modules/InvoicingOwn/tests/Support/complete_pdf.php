@@ -5,6 +5,7 @@ declare(strict_types=1);
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\InvoicingOwn\Pdf\OwnDocumentPdf;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
 
 $root = dirname(__DIR__, 4);
 
@@ -12,6 +13,10 @@ require $root.'/vendor/autoload.php';
 
 $app = require $root.'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
+
+if (DB::connection()->getDriverName() === 'mariadb') {
+    DB::statement('SET SESSION innodb_snapshot_isolation = ON');
+}
 
 /** @var list<string> $arguments */
 $arguments = $_SERVER['argv'];

@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('invoicing_own_document_files', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('tenant_id')->constrained('tenants')->restrictOnDelete();
-            $table->foreignId('document_id')->unique()->constrained('invoicing_own_documents')->restrictOnDelete();
+            $table->unsignedBigInteger('document_id')->unique();
             $table->char('sha256', 64);
             $table->char('sha3_512', 128);
             $table->unsignedInteger('bytes');

@@ -28,6 +28,7 @@ use FountainTrade\InvoicingOwn\Tests\Fakes\FlakyPdfStore;
 use FountainTrade\InvoicingOwn\Tests\Fakes\SpyPdfRenderer;
 use FountainTrade\InvoicingOwn\Tests\Support\PdfText;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -35,6 +36,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use LogicException;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 final class OwnPdfCompletionTest extends TestCase
@@ -262,6 +264,33 @@ final class OwnPdfCompletionTest extends TestCase
         ]);
     }
 
+    public function test_a_file_requires_a_document_belonging_to_the_current_tenant(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $this->insertRawDocument($tenantId, $this->openSeriesRow()->id, 1);
+        $id = OwnDocument::query()->sole()->id;
+        [$otherTenant] = $this->tenantWithMember();
+
+        foreach ([[$otherTenant, $id], [$tenantId, $id + 1]] as [$tenant, $document]) {
+            try {
+                $this->actAsTenant($tenant);
+                OwnDocumentFile::query()->create([
+                    'document_id' => $document,
+                    'sha256' => str_repeat('a', 64),
+                    'sha3_512' => str_repeat('b', 128),
+                    'bytes' => 1,
+                    'rendered_at' => now(),
+                    'renderer' => 'dompdf',
+                    'renderer_version' => '1',
+                    'created_at' => now(),
+                ]);
+                $this->fail('The document must exist in the file tenant.');
+            } catch (LogicException $exception) {
+                $this->assertStringContainsString('Missing own document for this tenant', $exception->getMessage());
+            }
+        }
+    }
+
     public function test_the_verify_command_checks_the_stored_pdf_digest(): void
     {
         [$tenantId] = $this->readyTenant();
@@ -346,7 +375,9 @@ final class OwnPdfCompletionTest extends TestCase
         $this->assertSame(hash('sha256', (string) $before), OwnDocumentFile::query()->sole()->sha256);
     }
 
-    public function test_a_damaged_staged_object_is_never_adopted(): void
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_a_damaged_staged_object_is_discarded_and_the_pdf_is_rendered_again(bool $preservePdfMarkers): void
     {
         [$tenantId] = $this->readyTenant();
         $renderer = $this->useRenderer(new SpyPdfRenderer);
@@ -355,15 +386,63 @@ final class OwnPdfCompletionTest extends TestCase
         $this->app->instance(InvoicePdfStore::class, new FlakyPdfStore($this->app->make(InvoicePdfStore::class), 1, false));
         $this->provider()->issue($invoice, $this->credentials(), 'pdf-key-14');
         $document = OwnDocument::query()->sole();
-        Storage::disk('s3')->put($this->staging()->path($document, $renderer->name(), $renderer->version()), 'truncated');
+        $stagedPath = $this->staging()->path($document, $renderer->name(), $renderer->version());
+        $original = (string) Storage::disk('s3')->get($stagedPath);
+        Storage::disk('s3')->put($stagedPath, $preservePdfMarkers ? substr($original, 0, 32)."%PDF-1.7\ntampered\n%%EOF" : 'truncated');
         $log = Log::spy();
 
         $result = $this->provider()->reconcile($invoice, $this->credentials(), 'pdf-key-14');
 
         $this->assertSame(InvoiceStatus::Issued, $result->status);
+        $this->assertSame(2, $renderer->renders);
+        $file = OwnDocumentFile::query()->sole();
+        $pdf = (string) $this->provider()->fetchPdf((string) $document->id, $this->credentials());
+        $this->assertStringStartsWith('%PDF-', $pdf);
+        $this->assertSame($file->sha256, hash('sha256', $pdf));
+        $this->assertSame($pdf, $this->staging()->read($document, $renderer->name(), $renderer->version()));
+        $log->shouldHaveReceived('critical')->withArgs(static fn (string $message): bool => $message === 'invoicing-own.pdf.staged_invalid')->once();
+    }
+
+    public function test_an_overwrite_during_staging_stops_before_archiving_or_recording_a_file(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $disk = $this->createMock(Filesystem::class);
+        $disk->method('exists')->willReturn(false, true);
+        $disk->expects($this->once())->method('put')->willReturn(true);
+        $disk->method('get')->willReturnCallback(static function (): string {
+            $other = "%PDF-1.7\noverwritten\n%%EOF";
+
+            return hash('sha256', OwnDocument::query()->sole()->payload_sha256.$other, true).$other;
+        });
+        $disk->expects($this->once())->method('delete')->willReturn(true);
+        Storage::set('staging', $disk);
+        config(['invoicing-own.pdf.staging_disk' => 'staging']);
+        $log = Log::spy();
+
+        $result = $this->issue($tenantId, 'staging-overwrite');
+
+        $this->assertSame(InvoiceStatus::Issued, $result->status);
+        $this->assertSame(0, OwnDocumentFile::query()->count());
+        $this->assertSame([], Storage::disk('s3')->allFiles());
+        $log->shouldHaveReceived('critical')->withArgs(static fn (string $message): bool => $message === 'invoicing-own.pdf.staging_digest_mismatch')->once();
+    }
+
+    public function test_an_object_overwritten_after_the_store_fails_the_digest_check_and_records_no_file_row(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $renderer = $this->useRenderer(new SpyPdfRenderer);
+        $invoiceId = $this->insertInvoiceRow($tenantId, 'pdf-key-19');
+        $prefix = sprintf('tenants/%d/invoices/%d', $tenantId, $invoiceId);
+        $this->app->instance(InvoicePdfStore::class, new FlakyPdfStore($this->app->make(InvoicePdfStore::class), 0, false, $prefix));
+        $log = Log::spy();
+
+        $result = $this->provider()->issue($this->invoiceData(id: $invoiceId, tenantId: $tenantId), $this->credentials(), 'pdf-key-19');
+
+        $this->assertSame(InvoiceStatus::Issued, $result->status);
         $this->assertSame(0, OwnDocumentFile::query()->count());
         $this->assertSame(1, $renderer->renders);
-        $log->shouldHaveReceived('critical')->withArgs(static fn (string $message): bool => $message === 'invoicing-own.pdf.staged_invalid')->once();
+        $log->shouldHaveReceived('critical')->withArgs(static fn (string $message): bool => $message === 'invoicing-own.pdf.archive_digest_mismatch')->once();
+        $this->assertNull($this->provider()->fetchPdf((string) OwnDocument::query()->sole()->id, $this->credentials()));
     }
 
     public function test_a_repeated_issue_of_an_issued_invoice_is_refused_and_the_pdf_is_completed_by_the_archive_job(): void
