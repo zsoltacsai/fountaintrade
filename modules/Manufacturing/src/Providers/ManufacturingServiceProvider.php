@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Manufacturing\Providers;
 
 use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
+use FountainTrade\Core\Contracts\Import\ImportTarget;
 use FountainTrade\Core\Contracts\Privacy\ExpiredRecordAnonymizer;
 use FountainTrade\Core\Contracts\Privacy\RetentionRuleSource;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
@@ -23,6 +24,7 @@ use FountainTrade\Manufacturing\Events\ManufacturingSettingsChanged;
 use FountainTrade\Manufacturing\Events\ProductionCompleted;
 use FountainTrade\Manufacturing\Events\ProductionOrderChanged;
 use FountainTrade\Manufacturing\Events\ProductionReversed;
+use FountainTrade\Manufacturing\Import\BomImportTarget;
 use FountainTrade\Manufacturing\Import\BomReferenceGuard;
 use FountainTrade\Manufacturing\Listeners\RecordManufacturingAudit;
 use FountainTrade\Manufacturing\Orders\EloquentProductionOrderDirectory;
@@ -54,6 +56,8 @@ final class ManufacturingServiceProvider extends ServiceProvider
         $this->app->tag([ManufacturingRetentionRules::class], RetentionRuleSource::TAG);
         $this->app->tag([ExpiredCompletionAnonymizer::class], ExpiredRecordAnonymizer::TAG);
         $this->app->tag([ManufacturingDataPurger::class], TenantDataPurger::TAG);
+        $this->app->scoped(BomImportTarget::class);
+        $this->app->tag([BomImportTarget::class], ImportTarget::TAG);
         $this->app->tag([BomReferenceGuard::class], ImportRevertGuard::TAG);
         $this->app->tag([ManufacturingTenantData::class], TenantPersonalDataSource::SOURCE_TAG);
         $this->app->tag([ManufacturingTenantData::class], TenantDataEraser::ERASER_TAG);

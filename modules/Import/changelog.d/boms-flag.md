@@ -1,0 +1,1 @@
+- Új `import.boms` feature flag a Manufacturing `boms` import-célpontjához (a célpont a Manufacturing modulban él).

@@ -124,6 +124,15 @@ Előtag: `manufacturing_`. `manufacturing_boms`, `_bom_lines`, `_bom_line_substi
 - Megőrzés: a minőségellenőrzés rögzítője és megjegyzése a lejárt készrejelentésekkel együtt anonimizálódik; a bérlői export és törlés a megjegyzést és a rögzítőt kezeli.
 - **Nincs megépítve:** Vue felület; újramunka (T16 nyitott tulajdonosi döntés); a befejezetlen művelet nem akadályozza a készrejelentést; a tényleges percek nem költségelemek.
 
+## Anyagjegyzék-import (M11, `import.boms` flag)
+
+- A `boms` célpont (`Import\BomImportTarget`, jog `manufacturing.boms.manage` az `import.run` mellett; az `import.boms` flag az Import modul leíróján él, mint a többi `import.*`): egy sor = egy komponenssor (`output_sku`, `output_quantity` opcionális, alapból 1, `component_sku`, `quantity`, `loss_percent` opcionális). Természetes kulcs: kimenő termék + komponens; az import-motor a fájlon belüli ismétlést `duplicate_key_in_file` hibával jelzi.
+- A sor-alapú motor bővítése nem kellett: az első sor piszkozat-verziót hoz létre (`manufacturing_boms.import_run_id` = a futás), a további sorok ugyanennek a futásnak a piszkozatához fűződnek. Más forrásból származó piszkozat vagy eltérő tételméret hiba (`draft_exists`, `output_quantity_mismatch`); aktív anyagjegyzék mellett új piszkozat-verzió készül figyelmeztetéssel. Az import soha nem aktivál: a körkörösség és az érvényesség az aktiváláskor derül ki.
+- A mennyiség legfeljebb három, a veszteség legfeljebb két tizedes (százalék, 100 alatt); ezres tagoló nincs, a `.` és a `,` tizedesjel. Archivált termék és önmaga komponense hiba.
+- Visszavonás: a futás sorait fordított sorrendben szedi le; a piszkozatból törli a sort, és a futás által létrehozott, üressé vált piszkozatot is; aktivált vagy kézzel módosított sort nem bánt (`modified_since_import`).
+- Belépési ellenőrzés: a célpont `plan`, `apply` és `revert` híváskor újraellenőrzi az `import.boms` flaget, az Import és a Manufacturing csomagot és a futás indítójának `manufacturing.boms.manage` jogát; hiány esetén `import_unavailable` / `import_not_permitted` hiba, a visszavonás `not_permitted` okkal kihagy.
+- Nincs: helyettesítők, melléktermékek, költségek és műveletek importja; az import csak piszkozatot hoz létre.
+
 ## Jogosultságok (javaslat)
 
 `manufacturing.boms.view` / `.manage`, `manufacturing.orders.view` / `.manage` / `.complete`, `manufacturing.costs.view`, `manufacturing.settings.manage`; a szerepkör-mátrix: [`design.md`](design.md) 14.1 pont. A [`permissions.md`](../../permissions.md) `## manufacturing` szakasza a modulvázzal (M1) készül, mert az a fájl a jogosultsági teszt forrása.

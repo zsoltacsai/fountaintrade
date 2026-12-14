@@ -205,7 +205,7 @@ A profil rétege (soronkénti szabály-kiértékelés, ÁFA-levezetés) a méré
 - `config/import.php`: `disk` (`s3`), `max_file_bytes`, `max_rows`, `max_columns`, `max_cells` (sor × oszlop, munkafüzetnél), `max_cell_length`, `chunk_size`, `preview_rows`, `upload_retention_hours`, `file_retention_days`, `ledger_retention_days`, `stalled_after_minutes`, `problems_per_page`, `require_clean_blocking_warnings` (figyelmeztetés-kódok, amelyeket az `error_policy=require_clean` hibaként kezel és az indítást `blocking_warnings_present` (422) hibával tiltja; ma: `quantity_separator_ambiguous`); `archive.*` (`max_entries`, `max_entry_bytes`, `max_total_bytes`, `max_ratio`), `spreadsheet.*` (`window_cells`, `max_seconds`, `max_memory_bytes`).
 - `undo_window_days` (14), `max_templates` (50).
 - `migration.order` (a célpontkulcsok sorrendje az átállási áttekintőn: `suppliers`, `products`, `stock`, `customers`), `migration.requires` (célpont → előbb kész lépések, ma `stock` → `products`; csak tájékoztat).
-- Feature flagek: `import.customers`, `import.products`, `import.suppliers`, `import.stock`, `import.undo` (alapból ki).
+- Feature flagek: `import.customers`, `import.products`, `import.suppliers`, `import.stock`, `import.boms` (a Manufacturing `boms` célpontja), `import.undo` (alapból ki).
 
 ## Táblák
 

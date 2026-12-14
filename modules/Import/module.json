@@ -38,6 +38,10 @@
             "description": "Opening stock import from CSV files (inventory).",
             "since": "2.0.0"
         },
+        "import.boms": {
+            "description": "Bill of materials import from CSV files (Manufacturing import target).",
+            "since": "2.0.0"
+        },
         "import.undo": {
             "description": "Revert a finished import run within the undo window.",
             "since": "2.0.0"
