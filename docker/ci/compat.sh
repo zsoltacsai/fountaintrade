@@ -8,7 +8,15 @@ PREPARED_DIR=${FT_COMPAT_BASE_DIR:-}
 FORCE=${FT_COMPAT_FORCE:-0}
 SMOKE_PORT=${FT_COMPAT_SMOKE_PORT:-8089}
 SUMMARY=${FT_COMPAT_SUMMARY:-}
+MODE=${FT_COMPAT_MODE:-run}
+OUTPUT=${FT_COMPAT_OUTPUT:-}
+SHARD=${FT_CI_SHARD:-}
+ROOT_DIR=$PWD
 BASE_SOURCE=""
+if [ "$MODE" = resolve ] && [ -z "$OUTPUT" ]; then
+    printf 'FT_COMPAT_MODE=resolve needs FT_COMPAT_OUTPUT\n' >&2
+    exit 64
+fi
 CHANGE_PATTERN='^(database/migrations/|modules/[^/]+/database/migrations/|release-manifest\.json$|app/Database/|app/Deploy/|app/Console/Commands/|config/deploy\.php$|docker/ci/compat\.sh$)'
 
 say() {
@@ -25,6 +33,9 @@ summary() {
 skip() {
     printf '::warning title=compat skipped::%s\n' "$1"
     summary "compat: SKIPPED: $1"
+    if [ "$MODE" = resolve ]; then
+        printf 'compat=false\n' >>"$OUTPUT"
+    fi
     exit 0
 }
 
@@ -43,10 +54,12 @@ resolve_base() {
         [ -d "$PREPARED_DIR" ] || fail "FT_COMPAT_BASE_DIR is not a directory: $PREPARED_DIR"
         BASE_REF=${BASE_REF:-prepared}
         BASE_SOURCE="prepared on the host (FT_COMPAT_BASE_DIR)"
+        summary "compat: base $BASE_REF ($BASE_SOURCE)"
         return 0
     fi
 
     if ! git_ rev-parse --git-dir >/dev/null 2>&1; then
+        [ "$MODE" != resolve ] || fail "the git history is not reachable, so the previous release cannot be resolved"
         skip "the git history is not reachable in this container (a git worktree); run scripts/ci-compat.sh on the host"
     fi
 
@@ -73,6 +86,11 @@ resolve_base() {
 
     if [ "$FORCE" != 1 ] && ! git_ diff --name-only "$BASE_REF" HEAD | grep -Eq "$CHANGE_PATTERN"; then
         skip "no migration change since $BASE_REF; the probe did not run"
+    fi
+
+    if [ "$MODE" = resolve ]; then
+        printf 'compat=true\ncompat_base=%s\n' "$(git_ rev-parse --verify "$BASE_REF^{commit}")" >>"$OUTPUT"
+        exit 0
     fi
 }
 
@@ -152,8 +170,18 @@ probe() {
     say "smoke test of $BASE_REF on the $phase schema"
     base_smoke "$phase"
 
-    say "test suite of $BASE_REF on the $phase schema"
-    (cd "$BASE_DIR" && php artisan test) || fail "the test suite of $BASE_REF fails on the $phase schema"
+    say "test suite of $BASE_REF on the $phase schema${SHARD:+ (shard $SHARD)}"
+    base_tests || fail "the test suite of $BASE_REF fails on the $phase schema"
+}
+
+base_tests() {
+    if [ -z "$SHARD" ]; then
+        (cd "$BASE_DIR" && php artisan test)
+        return
+    fi
+
+    php "$ROOT_DIR/docker/ci/phpunit-shard.php" --root="$BASE_DIR" --shard="$SHARD" --out=phpunit.shard.xml || return 1
+    (cd "$BASE_DIR" && vendor/bin/phpunit --configuration=phpunit.shard.xml --do-not-cache-result)
 }
 
 resolve_base

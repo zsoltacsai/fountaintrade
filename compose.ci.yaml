@@ -1,0 +1,12 @@
+services:
+    ci:
+        environment:
+            COMPOSER_CACHE_DIR: /var/cache/ft-ci/composer
+            npm_config_cache: /var/cache/ft-ci/npm
+        volumes:
+            - ci-cache:/var/cache/ft-ci
+
+volumes:
+    ci-cache:
+        name: ft-ci-cache
+        external: true
