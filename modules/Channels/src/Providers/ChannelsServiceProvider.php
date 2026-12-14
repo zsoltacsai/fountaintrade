@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace FountainTrade\Channels\Providers;
 
+use FountainTrade\Catalog\Events\ProductArchived;
+use FountainTrade\Catalog\Events\ProductDeleted;
 use FountainTrade\Channels\Contracts\ConnectionDirectory;
 use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Contracts\OutboundTargets;
 use FountainTrade\Channels\Events\ConnectionChanged;
+use FountainTrade\Channels\Events\ProductLinksChanged;
 use FountainTrade\Channels\Http\ChannelsErrorRenderer;
+use FountainTrade\Channels\Import\ProductLinkReferenceGuard;
+use FountainTrade\Channels\Listeners\ExcludeLinksOfRemovedProducts;
 use FountainTrade\Channels\Listeners\RecordChannelsAudit;
 use FountainTrade\Channels\Security\HostResolver;
 use FountainTrade\Channels\Security\SafeOutboundUrl;
@@ -17,6 +22,7 @@ use FountainTrade\Channels\Security\SystemHostResolver;
 use FountainTrade\Channels\Services\ChannelsDataPurger;
 use FountainTrade\Channels\Services\EloquentConnectionDirectory;
 use FountainTrade\Channels\Services\InMemoryConnectorRegistry;
+use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Exceptions\Handler;
@@ -33,6 +39,7 @@ final class ChannelsServiceProvider extends ServiceProvider
         $this->app->bind(OutboundTargets::class, SafeOutboundUrl::class);
         $this->app->singleton(ConnectionDirectory::class, EloquentConnectionDirectory::class);
         $this->app->tag([ChannelsDataPurger::class], TenantDataPurger::TAG);
+        $this->app->tag([ProductLinkReferenceGuard::class], ImportRevertGuard::TAG);
     }
 
     public function boot(): void
@@ -42,6 +49,9 @@ final class ChannelsServiceProvider extends ServiceProvider
         $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'channels');
 
         Event::listen(ConnectionChanged::class, RecordChannelsAudit::class);
+        Event::listen(ProductLinksChanged::class, RecordChannelsAudit::class);
+        Event::listen(ProductArchived::class, ExcludeLinksOfRemovedProducts::class);
+        Event::listen(ProductDeleted::class, ExcludeLinksOfRemovedProducts::class);
 
         $this->callAfterResolving(ExceptionHandler::class, function (ExceptionHandler $handler): void {
             if ($handler instanceof Handler) {

@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Channels\Models;
+
+use Carbon\CarbonImmutable;
+use FountainTrade\Channels\Contracts\LinkStatus;
+use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property int $connection_id
+ * @property int $product_id
+ * @property string|null $external_id
+ * @property string|null $external_parent_id
+ * @property string|null $external_sku
+ * @property LinkStatus $status
+ * @property string $matched_by
+ * @property int|null $created_by
+ * @property CarbonImmutable|null $created_at
+ */
+final class ProductLink extends Model
+{
+    use BelongsToTenant;
+
+    protected $table = 'channels_product_links';
+
+    protected $guarded = [];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'status' => LinkStatus::class,
+            'created_at' => 'immutable_datetime',
+            'publish_claimed_until' => 'immutable_datetime',
+            'stock_synced_at' => 'immutable_datetime',
+            'price_synced_at' => 'immutable_datetime',
+        ];
+    }
+}
