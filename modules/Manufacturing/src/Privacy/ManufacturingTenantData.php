@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
 use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Models\BomLine;
+use FountainTrade\Manufacturing\Models\Completion;
 use FountainTrade\Manufacturing\Models\OrderOperation;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Models\QualityCheck;
@@ -80,6 +81,19 @@ final readonly class ManufacturingTenantData implements TenantDataEraser, Tenant
                 ];
             });
 
+        Completion::query()
+            ->withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->whereNotNull('reason')
+            ->orderBy('id')
+            ->each(function (Completion $completion) use (&$records): void {
+                $records[] = [
+                    'id' => $completion->id,
+                    'order_id' => $completion->order_id,
+                    'reason' => $completion->reason,
+                ];
+            });
+
         return new PersonalDataExport('manufacturing_boms', $records);
     }
 
@@ -89,6 +103,7 @@ final readonly class ManufacturingTenantData implements TenantDataEraser, Tenant
             + BomLine::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->whereNotNull('note')->update(['note' => null])
             + ProductionOrder::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->update(['note' => null, 'close_reason' => null, 'actor_id' => null])
             + QualityCheck::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->toBase()->update(['note' => null, 'actor_id' => null])
+            + Completion::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->toBase()->update(['reason' => null, 'actor_id' => null])
             + OrderOperation::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->update(['actor_id' => null]);
 
         return new ErasureOutcome('manufacturing_boms', anonymized: $cleared);
