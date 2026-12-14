@@ -159,6 +159,10 @@ cmd_objects_drop() {
     local bucket
     bucket=$(restore_bucket "$1")
     require_restore_bucket "$bucket"
+    if [[ ${FT_BACKUP_RESTORE_BUCKET_KEEP:-0} == 1 ]]; then
+        rclone delete "source:$bucket" --rmdirs 2>/dev/null || true
+        return 0
+    fi
     rclone purge "source:$bucket" 2>/dev/null || true
 }
 
