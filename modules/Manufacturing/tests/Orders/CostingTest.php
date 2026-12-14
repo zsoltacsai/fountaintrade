@@ -12,6 +12,7 @@ use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Manufacturing\Contracts\InvalidProduction;
 use FountainTrade\Manufacturing\Costing\CatalogComponentCostSource;
 use FountainTrade\Manufacturing\Costing\CostEstimator;
+use FountainTrade\Manufacturing\Costing\RateSnapshotBackfill;
 use FountainTrade\Manufacturing\Models\Bom;
 use FountainTrade\Manufacturing\Settings\ManufacturingMode;
 use FountainTrade\Manufacturing\Settings\ManufacturingSettingsData;
@@ -236,7 +237,60 @@ final class CostingTest extends TestCase
 
         $this->assertSame(0, $second->json('completion.costs.labor'));
         $this->assertSame(0, $second->json('completion.costs.overhead'));
+        $this->assertTrue($second->json('completion.costs.incomplete'));
         $this->assertGreaterThanOrEqual(0, (float) $second->json('completion.costs.unit_cost'));
+    }
+
+    public function test_the_backfill_fills_open_orders_without_completions_and_leaves_the_partly_completed_ones_null(): void
+    {
+        $this->activate($this->bom());
+        $this->stock();
+        $untouched = $this->releasedOrder();
+        $partial = $this->releasedOrder();
+        $this->complete($partial, ['good_quantity' => '5'])->assertCreated();
+        DB::table('manufacturing_orders')->whereIn('id', [$untouched, $partial])->update(['labor_rate_snapshot' => null, 'overhead_rate_snapshot' => null]);
+
+        $this->assertSame(1, RateSnapshotBackfill::run());
+
+        $this->assertSame(6_000, (int) DB::table('manufacturing_orders')->where('id', $untouched)->value('labor_rate_snapshot'));
+        $this->assertSame(2_000, (int) DB::table('manufacturing_orders')->where('id', $untouched)->value('overhead_rate_snapshot'));
+        $this->assertNull(DB::table('manufacturing_orders')->where('id', $partial)->value('labor_rate_snapshot'));
+
+        $this->complete($partial, ['good_quantity' => '5'])->assertCreated()->assertJsonPath('completion.costs.incomplete', true);
+        $this->assertSame(1, (int) DB::table('manufacturing_orders')->where('id', $partial)->value('cost_incomplete'));
+    }
+
+    public function test_rate_changes_flag_toggles_reversals_and_retries_keep_the_rows_equal_to_the_order_totals(): void
+    {
+        DB::table('catalog_products')->where('sku', 'YEAST')->update(['purchase_price_net' => null]);
+        $lines = [['component_sku' => 'FLOUR', 'quantity' => '1'], ['component_sku' => 'YEAST', 'quantity' => '0.01']];
+        $this->activate($this->bom(['lines' => $lines]));
+        $this->activate((int) $this->actingAs($this->owner)->postJson(route('manufacturing.boms.store'), $this->bomPayload('CRUST', ['output_quantity' => '1', 'valid_from' => '2026-01-01', 'lines' => $lines]))->assertCreated()->json('bom.id'));
+        $this->activate((int) $this->actingAs($this->owner)->postJson(route('manufacturing.boms.store'), $this->bomPayload('BREAD', ['output_quantity' => '1', 'valid_from' => '2026-02-01', 'lines' => [['component_sku' => 'CRUST', 'quantity' => '1']]]))->assertCreated()->json('bom.id'));
+        $this->stock();
+        $crust = $this->orderFor('CRUST', '4');
+
+        $first = $this->complete($crust, ['good_quantity' => '2', 'operation_key' => 'combined-key-0001'])->assertCreated();
+        $this->complete($crust, ['good_quantity' => '2', 'operation_key' => 'combined-key-0001'])->assertOk();
+        $this->app->make(SettingsStore::class)->update(new ManufacturingSettingsData(ManufacturingMode::Simple, null, 0, 600, 200), null);
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.reverse', [$crust, $first->json('completion.id')]), ['operation_key' => 'combined-rev-0001', 'reason' => 'Mistake'])->assertCreated();
+        $this->disableFeature('manufacturing.costing');
+        $this->complete($crust, ['good_quantity' => '1'])->assertCreated();
+        $this->enableFeature('manufacturing.costing');
+        $this->complete($crust, ['good_quantity' => '1'])->assertCreated()->assertJsonPath('completion.costs.incomplete', true);
+
+        $sums = DB::table('manufacturing_completions')->where('order_id', $crust)->selectRaw('SUM(material_cost) AS material, SUM(labor_cost) AS labor, SUM(overhead_cost) AS overhead, SUM(by_product_credit) AS credit')->first();
+        $order = DB::table('manufacturing_orders')->where('id', $crust)->first();
+        $this->assertSame((int) $order->material_cost, (int) $sums->material);
+        $this->assertSame((int) $order->labor_cost, (int) $sums->labor);
+        $this->assertSame((int) $order->overhead_cost, (int) $sums->overhead);
+        $this->assertSame((int) $order->by_product_credit, (int) $sums->credit);
+        $this->assertSame(1, (int) $order->cost_incomplete);
+        $this->assertSame(4, DB::table('manufacturing_completions')->where('order_id', $crust)->count());
+        $this->assertGreaterThanOrEqual(0, (int) $order->labor_cost);
+
+        $bread = $this->orderFor('BREAD', '2');
+        $this->complete($bread, ['good_quantity' => '2'])->assertCreated()->assertJsonPath('completion.costs.incomplete', true);
     }
 
     public function test_enabling_costing_mid_order_costs_only_the_units_completed_with_costing_on(): void
@@ -334,6 +388,14 @@ final class CostingTest extends TestCase
     private function activate(int $id): void
     {
         $this->actingAs($this->owner)->postJson(route('manufacturing.boms.activate', $id))->assertOk();
+    }
+
+    private function orderFor(string $sku, string $quantity): int
+    {
+        $id = (int) $this->actingAs($this->owner)->postJson(route('manufacturing.orders.store'), ['product_sku' => $sku, 'location_id' => $this->locationId, 'planned_quantity' => $quantity])->assertCreated()->json('order.id');
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.release', $id))->assertOk();
+
+        return $id;
     }
 
     private function releasedOrder(): int

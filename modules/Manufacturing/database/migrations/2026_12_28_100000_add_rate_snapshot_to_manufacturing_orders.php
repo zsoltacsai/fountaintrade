@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use FountainTrade\Manufacturing\Costing\RateSnapshotBackfill;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -14,6 +15,8 @@ return new class extends Migration
             $table->unsignedBigInteger('labor_rate_snapshot')->nullable();
             $table->unsignedBigInteger('overhead_rate_snapshot')->nullable();
         });
+
+        RateSnapshotBackfill::run();
     }
 
     public function down(): void

@@ -348,6 +348,7 @@ final readonly class CompletionWriter
     {
         $costed = 0;
         $uncosted = false;
+        $booked = false;
         $reversed = Completion::query()->whereNotNull('reverses_id')->select('reverses_id');
 
         foreach (Completion::query()->where('order_id', $order->id)->where('type', 'completion')->whereNotIn('id', $reversed)->get(['good_quantity', 'scrap_quantity', 'currency_code']) as $completion) {
@@ -358,7 +359,10 @@ final readonly class CompletionWriter
             }
 
             $costed += Quantity::toMillis($completion->good_quantity) + Quantity::toMillis($completion->scrap_quantity);
+            $booked = true;
         }
+
+        $uncosted = $uncosted || ($booked && $order->labor_rate_snapshot === null);
 
         return new BookedCosts(
             $costed,
