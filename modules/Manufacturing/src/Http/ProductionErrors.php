@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Manufacturing\Http;
 
+use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Manufacturing\Contracts\InvalidProduction;
 use Illuminate\Validation\ValidationException;
 
@@ -18,10 +19,14 @@ final class ProductionErrors
 
     private static function shortages(InvalidProduction $exception): string
     {
+        $ids = array_values(array_filter(array_map('intval', array_keys($exception->context))));
+        $products = $ids === [] ? [] : app(ProductCatalog::class)->findMany($ids);
         $parts = [];
 
         foreach ($exception->context as $product => $line) {
-            $parts[] = $product.': '.$line;
+            $label = isset($products[(int) $product]) ? $products[(int) $product]->sku : __('manufacturing::errors.unknown_component');
+            $figures = preg_match('/^\d+\.\d{3}\/\d+\.\d{3}$/', (string) $line) === 1 ? (string) $line : __('manufacturing::errors.insufficient_stock');
+            $parts[] = $label.': '.$figures;
         }
 
         return implode(', ', $parts);

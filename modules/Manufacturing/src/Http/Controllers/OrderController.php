@@ -346,7 +346,7 @@ final readonly class OrderController
             return null;
         }
 
-        $planned = $this->calculator->estimate($bom, Quantity::toMillis($order->planned_quantity));
+        $planned = $this->run(fn () => $this->calculator->estimate($bom, Quantity::toMillis($order->planned_quantity)));
         $total = $planned->total() - $planned->byProductCredit;
 
         return [

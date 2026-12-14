@@ -39,12 +39,17 @@ use FountainTrade\Manufacturing\Support\Quantity;
 use FountainTrade\Manufacturing\Support\Requirement;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 final readonly class CompletionWriter
 {
     public const string SOURCE_TYPE = 'manufacturing.completion';
 
     public const string COSTING_FLAG = 'manufacturing.costing';
+
+    private const int BY_PRODUCT_OVERRIDE_FACTOR = 10;
+
+    private const int BY_PRODUCT_OVERRIDE_FLOOR_MILLIS = 1000;
 
     public function __construct(
         private StockLedger $ledger,
@@ -56,6 +61,8 @@ final readonly class CompletionWriter
 
     public function complete(ProductionOrder $order, CompletionInput $input, ?int $actorId): Completion
     {
+        Gate::authorize('manufacturing.orders.complete');
+
         $this->gate->assert(ProductionOrderWriter::FLAG);
 
         $key = $this->operationKey($input->operationKey);
@@ -73,16 +80,17 @@ final readonly class CompletionWriter
             throw InvalidProduction::invalidCompletion();
         }
 
-        $replay = $this->replay($order, $key);
+        $fingerprint = $this->fingerprint($input, $good, $scrap, $lotNumber, $expiresOn);
+        $replay = $this->replay($order, $key, $good, $scrap, $lotNumber, $expiresOn, $fingerprint);
 
         if ($replay !== null) {
             return $replay;
         }
 
         try {
-            return $this->book($order, $input, $key, $good, $scrap, $lotNumber, $expiresOn, $actorId);
+            return $this->book($order, $input, $key, $good, $scrap, $lotNumber, $expiresOn, $fingerprint, $actorId);
         } catch (UniqueConstraintViolationException) {
-            return $this->replay($order, $key) ?? throw InvalidProduction::operationKeyReused();
+            return $this->replay($order, $key, $good, $scrap, $lotNumber, $expiresOn, $fingerprint) ?? throw InvalidProduction::operationKeyReused();
         } catch (InvalidProduction $exception) {
             $this->reportShortages($order, $exception, $actorId);
 
@@ -106,16 +114,17 @@ final readonly class CompletionWriter
             $missing = Quantity::toMillis($parts[0]) - Quantity::toMillis($parts[1]);
 
             if ($missing > 0) {
-                event(new MaterialShortageDetected($order->tenant_id, $order->id, (int) $productId, $order->location_id, Quantity::fromMillis($missing), $actorId, now()->toImmutable()));
+                $event = new MaterialShortageDetected($order->tenant_id, $order->id, (int) $productId, $order->location_id, Quantity::fromMillis($missing), $actorId, now()->toImmutable());
+                DB::connection()->afterCommit(static fn () => event($event));
             }
         }
     }
 
-    private function book(ProductionOrder $order, CompletionInput $input, string $key, int $good, int $scrap, ?string $lotNumber, ?string $expiresOn, ?int $actorId): Completion
+    private function book(ProductionOrder $order, CompletionInput $input, string $key, int $good, int $scrap, ?string $lotNumber, ?string $expiresOn, string $fingerprint, ?int $actorId): Completion
     {
-        return DB::transaction(function () use ($order, $input, $key, $good, $scrap, $lotNumber, $expiresOn, $actorId): Completion {
+        return DB::transaction(function () use ($order, $input, $key, $good, $scrap, $lotNumber, $expiresOn, $fingerprint, $actorId): Completion {
             $locked = ProductionOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
-            $replay = $this->replay($locked, $key);
+            $replay = $this->replay($locked, $key, $good, $scrap, $lotNumber, $expiresOn, $fingerprint);
 
             if ($replay !== null) {
                 return $replay;
@@ -158,6 +167,7 @@ final readonly class CompletionWriter
                 'lot_number' => $lotNumber,
                 'expires_on' => $expiresOn,
                 'operation_key' => $key,
+                'request_fingerprint' => $fingerprint,
                 'actor_id' => $actorId,
                 'occurred_at' => now(),
             ] + ($costs === null ? [] : [
@@ -224,7 +234,7 @@ final readonly class CompletionWriter
         });
     }
 
-    private function replay(ProductionOrder $order, string $key): ?Completion
+    private function replay(ProductionOrder $order, string $key, int $good, int $scrap, ?string $lotNumber, ?string $expiresOn, string $fingerprint): ?Completion
     {
         $existing = Completion::query()->where('operation_key', $key)->first();
 
@@ -232,11 +242,30 @@ final readonly class CompletionWriter
             return null;
         }
 
-        if ($existing->order_id !== $order->id) {
+        $sameContent = $existing->order_id === $order->id
+            && $existing->type === 'completion'
+            && Quantity::toMillis($existing->good_quantity) === $good
+            && Quantity::toMillis($existing->scrap_quantity) === $scrap
+            && $existing->lot_number === $lotNumber
+            && ($existing->request_fingerprint === null
+                ? $existing->expires_on?->toDateString() === $expiresOn
+                : hash_equals($existing->request_fingerprint, $fingerprint));
+
+        if (! $sameContent) {
             throw InvalidProduction::operationKeyReused();
         }
 
         return $existing->load('lines.lots');
+    }
+
+    private function fingerprint(CompletionInput $input, int $good, int $scrap, ?string $lotNumber, ?string $expiresOn): string
+    {
+        $substitutions = $input->substitutions;
+        $byProducts = array_map(static fn (string $quantity): string => trim($quantity), $input->byProducts);
+        ksort($substitutions);
+        ksort($byProducts);
+
+        return hash('sha256', json_encode([$good, $scrap, $lotNumber, $expiresOn, $substitutions, $byProducts], JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -332,9 +361,16 @@ final readonly class CompletionWriter
         $result = [];
 
         foreach ($allowed as $productId => $output) {
-            $quantity = isset($overrides[$productId])
-                ? Quantity::toMillis($overrides[$productId])
-                : ($bom === null ? 0 : max(0, ByProductQuantity::cumulativeMillis($output, $bom, $cumulativeGood) - ($received[$productId] ?? 0)));
+            $expected = $bom === null ? 0 : max(0, ByProductQuantity::cumulativeMillis($output, $bom, $cumulativeGood) - ($received[$productId] ?? 0));
+            $quantity = $expected;
+
+            if (isset($overrides[$productId])) {
+                $quantity = Quantity::toMillis($overrides[$productId]);
+
+                if ($quantity > max($expected * self::BY_PRODUCT_OVERRIDE_FACTOR, self::BY_PRODUCT_OVERRIDE_FLOOR_MILLIS)) {
+                    throw InvalidProduction::invalidByProduct();
+                }
+            }
 
             if ($quantity > 0) {
                 $result[$productId] = $quantity;
@@ -445,7 +481,7 @@ final readonly class CompletionWriter
                 sourceId: $completion->id,
             ));
         } catch (InsufficientStock|InsufficientLotStock|InvalidStockLot $exception) {
-            throw InvalidProduction::insufficientComponents([(string) $productId => $exception->getMessage()]);
+            throw InvalidProduction::insufficientComponents([(string) $productId => 'insufficient']);
         } catch (InactiveLocation) {
             throw InvalidProduction::inactiveLocation();
         } catch (ProductNotInCatalog) {

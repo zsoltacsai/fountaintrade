@@ -29,6 +29,7 @@ use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 final readonly class ReversalWriter
 {
@@ -40,6 +41,8 @@ final readonly class ReversalWriter
 
     public function reverse(ProductionOrder $order, Completion $completion, string $operationKey, string $reason, ?int $actorId): Completion
     {
+        Gate::authorize('manufacturing.orders.manage');
+
         $this->gate->assert(ProductionOrderWriter::FLAG);
         $key = trim($operationKey);
 
@@ -53,7 +56,7 @@ final readonly class ReversalWriter
             throw InvalidProduction::closeReasonRequired();
         }
 
-        $replay = $this->replay($order, $completion, $key);
+        $replay = $this->replay($order, $completion, $key, $reason);
 
         if ($replay !== null) {
             return $replay;
@@ -62,7 +65,7 @@ final readonly class ReversalWriter
         try {
             return $this->book($order, $completion, $key, $reason, $actorId);
         } catch (UniqueConstraintViolationException) {
-            return $this->replay($order, $completion, $key) ?? throw InvalidProduction::operationKeyReused();
+            return $this->replay($order, $completion, $key, $reason) ?? throw InvalidProduction::operationKeyReused();
         }
     }
 
@@ -71,7 +74,7 @@ final readonly class ReversalWriter
         return DB::transaction(function () use ($order, $completion, $key, $reason, $actorId): Completion {
             $locked = ProductionOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $original = Completion::query()->whereKey($completion->id)->lockForUpdate()->firstOrFail();
-            $replay = $this->replay($locked, $original, $key);
+            $replay = $this->replay($locked, $original, $key, $reason);
 
             if ($replay !== null) {
                 return $replay;
@@ -167,7 +170,7 @@ final readonly class ReversalWriter
         });
     }
 
-    private function replay(ProductionOrder $order, Completion $completion, string $key): ?Completion
+    private function replay(ProductionOrder $order, Completion $completion, string $key, string $reason): ?Completion
     {
         $existing = Completion::query()->where('operation_key', $key)->first();
 
@@ -175,7 +178,7 @@ final readonly class ReversalWriter
             return null;
         }
 
-        if ($existing->order_id !== $order->id || $existing->reverses_id !== $completion->id) {
+        if ($existing->order_id !== $order->id || $existing->reverses_id !== $completion->id || $existing->reason !== mb_substr($reason, 0, 500)) {
             throw InvalidProduction::operationKeyReused();
         }
 
@@ -200,7 +203,7 @@ final readonly class ReversalWriter
                 sourceId: $reversal->id,
             ));
         } catch (InsufficientStock|InsufficientLotStock|InvalidStockLot $exception) {
-            throw InvalidProduction::insufficientComponents([(string) $productId => $exception->getMessage()]);
+            throw InvalidProduction::insufficientComponents([(string) $productId => 'insufficient']);
         } catch (InactiveLocation) {
             throw InvalidProduction::inactiveLocation();
         } catch (ProductNotInCatalog) {

@@ -11,6 +11,7 @@ use FountainTrade\Inventory\Contracts\StockLotQuantity;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Manufacturing\Models\Completion;
+use FountainTrade\Manufacturing\Privacy\ManufacturingTenantData;
 use FountainTrade\Manufacturing\Tests\Concerns\InteractsWithManufacturingTenants;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -78,6 +79,49 @@ final class ReversalTest extends TestCase
         $this->complete($id, ['good_quantity' => '2', 'by_products' => [['sku' => 'CRUST', 'quantity' => '3']]])->assertCreated();
         $this->assertSame('4.000', $this->stock('CRUST'));
         $this->complete($id, ['good_quantity' => '1', 'by_products' => [['sku' => 'YEAST', 'quantity' => '1']]])->assertJsonValidationErrors('by_products');
+    }
+
+    public function test_the_reversal_reason_is_exported_and_erased_with_the_personal_data(): void
+    {
+        $this->activate($this->bom());
+        $this->receive('FLOUR', '10');
+        $this->receive('YEAST', '1');
+        $id = $this->releasedOrder();
+        $completion = (int) $this->complete($id, ['good_quantity' => '2'])->assertCreated()->json('completion.id');
+        $this->reverse($id, $completion, ['reason' => 'Anna dropped the tray'])->assertCreated();
+
+        $records = $this->app->make(ManufacturingTenantData::class)->collectForTenant($this->tenantId)->records;
+        $this->assertContains('Anna dropped the tray', array_column($records, 'reason'));
+
+        $this->app->make(ManufacturingTenantData::class)->eraseTenant($this->tenantId);
+        $this->assertSame(0, DB::table('manufacturing_completions')->whereNotNull('reason')->count());
+        $this->assertSame(0, DB::table('manufacturing_completions')->whereNotNull('actor_id')->count());
+    }
+
+    public function test_a_reversal_replays_only_for_the_same_reason(): void
+    {
+        $this->activate($this->bom());
+        $this->receive('FLOUR', '10');
+        $this->receive('YEAST', '1');
+        $id = $this->releasedOrder();
+        $completion = (int) $this->complete($id, ['good_quantity' => '2'])->assertCreated()->json('completion.id');
+        $payload = ['operation_key' => 'rev-reason-0001', 'reason' => 'Wrong batch'];
+
+        $first = $this->reverse($id, $completion, $payload)->assertCreated();
+
+        $this->reverse($id, $completion, $payload)->assertOk()->assertJsonPath('completion.id', $first->json('completion.id'));
+        $this->reverse($id, $completion, array_replace($payload, ['reason' => 'Another reason']))->assertStatus(422)->assertJsonValidationErrors('operation_key');
+    }
+
+    public function test_a_by_product_override_is_capped_to_a_multiple_of_the_expected_quantity(): void
+    {
+        $this->activate($this->bom(['outputs' => [['sku' => 'CRUST', 'quantity' => '0,1']]]));
+        $this->receive('FLOUR', '10');
+        $this->receive('YEAST', '1');
+        $id = $this->releasedOrder();
+
+        $this->complete($id, ['good_quantity' => '1', 'by_products' => [['sku' => 'CRUST', 'quantity' => '999999']]])->assertStatus(422)->assertJsonValidationErrors('by_products');
+        $this->assertSame(0, DB::table('manufacturing_completions')->count());
     }
 
     public function test_by_products_are_received_cumulatively_so_partial_completions_lose_nothing(): void

@@ -44,6 +44,7 @@ final readonly class EloquentMaterialRequirements implements MaterialRequirement
         $free = $this->freeStock(array_keys($demand), $today);
 
         if ($expandToRawMaterials) {
+            $this->addOpenOutput($free, $today);
             $this->expand($demand, $meta, $free, $today);
         }
 
@@ -155,6 +156,31 @@ final readonly class EloquentMaterialRequirements implements MaterialRequirement
         }
 
         return $total;
+    }
+
+    /**
+     * @param  array<string, int>  $free
+     */
+    private function addOpenOutput(array &$free, CarbonImmutable $today): void
+    {
+        $open = array_map(static fn (ProductionOrderStatus $status): string => $status->value, ProductionOrderStatus::openStatuses());
+        $output = [];
+
+        foreach (ProductionOrder::query()->whereIn('status', $open)->get(['product_id', 'location_id', 'planned_quantity', 'completed_quantity']) as $order) {
+            $remaining = max(0, Quantity::toMillis($order->planned_quantity) - Quantity::toMillis($order->completed_quantity));
+
+            if ($remaining > 0) {
+                $key = $order->location_id.'|'.$order->product_id;
+                $output[$key] = ($output[$key] ?? 0) + $remaining;
+            }
+        }
+
+        $missing = array_values(array_diff(array_keys($output), array_keys($free)));
+        $free += $this->freeStock($missing, $today);
+
+        foreach ($output as $key => $quantity) {
+            $free[$key] += $quantity;
+        }
     }
 
     /**

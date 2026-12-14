@@ -53,6 +53,7 @@ final class CostingTest extends TestCase
 
         $this->price('FLOUR', 400);
         $this->price('YEAST', 20_000);
+        $this->actingAs($this->owner);
         $this->app->make(SettingsStore::class)->update(new ManufacturingSettingsData(ManufacturingMode::Simple, null, 0, 6_000, 2_000), null);
     }
 
@@ -194,6 +195,13 @@ final class CostingTest extends TestCase
         $this->actingAs($this->owner)->getJson(route('manufacturing.boms.cost', ['bom' => $bom, 'quantity' => '2']))->assertOk()->assertJsonPath('cost.by_product_credit', 902);
     }
 
+    public function test_the_cost_endpoint_answers_422_for_an_oversized_quantity(): void
+    {
+        $bom = $this->bom(['lines' => [['component_sku' => 'FLOUR', 'quantity' => '5000']]]);
+
+        $this->actingAs($this->owner)->getJson(route('manufacturing.boms.cost', ['bom' => $bom, 'quantity' => '999999999']))->assertStatus(422)->assertJsonValidationErrors('quantity');
+    }
+
     public function test_reversing_the_only_incomplete_completion_clears_the_order_incomplete_flag(): void
     {
         $this->activate($this->bom());
@@ -215,6 +223,7 @@ final class CostingTest extends TestCase
         $this->stock();
         $id = $this->releasedOrder();
         $first = $this->complete($id, ['good_quantity' => '5'])->assertCreated();
+        $this->actingAs($this->owner);
         $this->app->make(SettingsStore::class)->update(new ManufacturingSettingsData(ManufacturingMode::Simple, null, 0, 600, 200), null);
 
         $second = $this->complete($id, ['good_quantity' => '5'])->assertCreated();
@@ -231,6 +240,7 @@ final class CostingTest extends TestCase
         $id = $this->releasedOrder();
         $this->complete($id, ['good_quantity' => '5'])->assertCreated();
         DB::table('manufacturing_orders')->where('id', $id)->update(['labor_rate_snapshot' => null, 'overhead_rate_snapshot' => null]);
+        $this->actingAs($this->owner);
         $this->app->make(SettingsStore::class)->update(new ManufacturingSettingsData(ManufacturingMode::Simple, null, 0, 600, 200), null);
 
         $second = $this->complete($id, ['good_quantity' => '5'])->assertCreated();

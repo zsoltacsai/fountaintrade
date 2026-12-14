@@ -18,6 +18,22 @@ Gyártás és összeszerelés: anyagjegyzék (receptúra) verziókkal, gyártás
 - Végpontok: `auth`, `verified`, `tenant`, `entitlement:manufacturing`, `feature:<flag>`, jogosultság; a jogosultsági mátrix a `docs/permissions.md` `## manufacturing` szakasza.
 - A készrejelentés és gyermektáblái változhatatlanok; költség és önköltség csak a `manufacturing.costs.view` jogosultsággal látszik.
 
+## Jogosultsági mátrix
+
+A tulajdonos (`owner`) minden jogot megkap; a táblázat a `module.json` alapértelmezett szerepköreit mutatja (teszt: `PermissionMatrixTest`, a mátrix és a `module.json` egyezése is ellenőrzött).
+
+| Jog | owner | manager | accountant | cashier |
+|---|---|---|---|---|
+| `manufacturing.boms.view` | igen | igen | nem | nem |
+| `manufacturing.boms.manage` | igen | igen | nem | nem |
+| `manufacturing.orders.view` | igen | igen | igen | nem |
+| `manufacturing.orders.manage` | igen | igen | nem | nem |
+| `manufacturing.orders.complete` | igen | igen | nem | nem |
+| `manufacturing.costs.view` | igen | igen | igen | nem |
+| `manufacturing.settings.manage` | igen | nem | nem | nem |
+
+A jogot a szolgáltatások belépési pontján is ellenőrizzük (`Gate::authorize`), nem csak az útvonalon.
+
 ## Szerződés-igények
 
 - A1, A2, A7 (csomag): kész (M0). Nyitott: A3 (készletértékelés), A4–A5 (Purchasing), A6 (POS), A8 (Reports); részletek: `docs/modules/Manufacturing/design.md` 13.3 pont.

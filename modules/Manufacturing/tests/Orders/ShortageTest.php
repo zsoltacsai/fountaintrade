@@ -79,6 +79,17 @@ final class ShortageTest extends TestCase
             ->assertJsonCount(1, 'lines')->assertJsonPath('lines.0.product.sku', 'FLOUR')->assertJsonPath('lines.0.required_quantity', '12.000')->assertJsonPath('lines.0.shortage_quantity', '7.000');
     }
 
+    public function test_the_expanded_list_counts_an_open_semi_finished_order_as_supply(): void
+    {
+        $this->bom('SEMI', [['component_sku' => 'FLOUR', 'quantity' => '1']]);
+        $this->bom('BREAD', [['component_sku' => 'SEMI', 'quantity' => '1']]);
+        $this->releasedOrder('SEMI', '10', null);
+        $this->releasedOrder('BREAD', '10', null);
+
+        $this->actingAs($this->owner)->getJson(route('manufacturing.shortages.index', ['expand' => 1]))->assertOk()
+            ->assertJsonCount(1, 'lines')->assertJsonPath('lines.0.product.sku', 'FLOUR')->assertJsonPath('lines.0.required_quantity', '10.000')->assertJsonPath('lines.0.shortage_quantity', '10.000');
+    }
+
     public function test_releasing_an_order_with_a_shortage_announces_it_per_component(): void
     {
         $this->bom('BREAD', [['component_sku' => 'FLOUR', 'quantity' => '0.5']]);
@@ -138,6 +149,19 @@ final class ShortageTest extends TestCase
 
         Event::assertDispatched(MaterialShortageDetected::class, static fn (MaterialShortageDetected $event): bool => $event->orderId === $id && $event->shortageQuantity === '6.000');
         $this->assertSame(0, DB::table('manufacturing_completions')->count());
+    }
+
+    public function test_a_failed_assembly_does_not_announce_a_shortage_for_the_rolled_back_order(): void
+    {
+        $this->bom('BREAD', [['component_sku' => 'FLOUR', 'quantity' => '1']]);
+        $this->receive('FLOUR', '1');
+        Event::fake([MaterialShortageDetected::class]);
+
+        $payload = ['product_sku' => 'BREAD', 'location_id' => $this->locationId, 'planned_quantity' => '10', 'operation_key' => 'assemble-fail-1'];
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.assemble'), $payload)->assertStatus(422)->assertJsonValidationErrors('components');
+
+        Event::assertNotDispatched(MaterialShortageDetected::class, static fn (MaterialShortageDetected $event): bool => $event->shortageQuantity === '9.000');
+        $this->assertSame(0, DB::table('manufacturing_orders')->count());
     }
 
     public function test_a_three_level_bom_breaks_down_to_the_raw_material(): void

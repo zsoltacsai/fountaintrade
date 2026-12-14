@@ -127,6 +127,20 @@ final class BomManagementTest extends TestCase
         $this->assertSame('draft', DB::table('manufacturing_boms')->where('id', $loop)->value('status'));
     }
 
+    public function test_an_activation_waits_for_the_tenant_wide_lock_and_is_refused_when_it_stays_held(): void
+    {
+        $bom = $this->createBom('DOUGH', ['lines' => [['component_sku' => 'FLOUR', 'quantity' => '1']]]);
+        $holder = DB::connectUsing('activation-lock-holder', (array) config('database.connections.'.config('database.default')), true);
+        $name = 'manufacturing.bom-activation.'.$this->tenantId;
+        $this->assertSame(1, (int) $holder->selectOne('SELECT GET_LOCK(?, 0) AS acquired', [$name])->acquired);
+
+        $this->actingAs($this->owner)->postJson(route('manufacturing.boms.activate', $bom))->assertStatus(422);
+        $this->assertSame('draft', DB::table('manufacturing_boms')->where('id', $bom)->value('status'));
+
+        $holder->selectOne('SELECT RELEASE_LOCK(?) AS released', [$name]);
+        $this->actingAs($this->owner)->postJson(route('manufacturing.boms.activate', $bom))->assertOk();
+    }
+
     public function test_a_substitute_that_would_close_a_cycle_is_refused(): void
     {
         $bread = $this->createBom('BREAD', ['lines' => [['component_sku' => 'DOUGH', 'quantity' => '1']]]);

@@ -92,7 +92,12 @@ final readonly class BomController
             throw ProductionErrors::toValidation($exception);
         }
 
-        $estimate = $this->calculator->estimate($bom, $millis);
+        try {
+            $estimate = $this->calculator->estimate($bom, $millis);
+        } catch (InvalidProduction $exception) {
+            throw ProductionErrors::toValidation($exception);
+        }
+
         $total = $estimate->total() - $estimate->byProductCredit;
 
         return response()->json(['cost' => [

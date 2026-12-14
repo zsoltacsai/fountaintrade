@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $lot_number
  * @property Carbon|null $expires_on
  * @property string $operation_key
+ * @property string|null $request_fingerprint
  * @property string|null $reason
  * @property string|null $currency_code
  * @property int $material_cost
@@ -35,7 +36,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $actor_id
  * @property Carbon $occurred_at
  */
-#[Fillable(['order_id', 'sequence', 'type', 'reverses_id', 'good_quantity', 'scrap_quantity', 'lot_number', 'expires_on', 'operation_key', 'reason', 'currency_code', 'material_cost', 'labor_cost', 'overhead_cost', 'by_product_credit', 'unit_cost', 'cost_source', 'cost_rule_version', 'cost_incomplete', 'actor_id', 'occurred_at'])]
+#[Fillable(['order_id', 'sequence', 'type', 'reverses_id', 'good_quantity', 'scrap_quantity', 'lot_number', 'expires_on', 'operation_key', 'request_fingerprint', 'reason', 'currency_code', 'material_cost', 'labor_cost', 'overhead_cost', 'by_product_credit', 'unit_cost', 'cost_source', 'cost_rule_version', 'cost_incomplete', 'actor_id', 'occurred_at'])]
 final class Completion extends Model
 {
     use BelongsToTenant;
