@@ -73,7 +73,7 @@ final readonly class CompletionWriter
             throw InvalidProduction::invalidCompletion();
         }
 
-        $replay = $this->replay($order, $key);
+        $replay = $this->replay($order, $key, $good, $scrap, $lotNumber);
 
         if ($replay !== null) {
             return $replay;
@@ -82,7 +82,7 @@ final readonly class CompletionWriter
         try {
             return $this->book($order, $input, $key, $good, $scrap, $lotNumber, $expiresOn, $actorId);
         } catch (UniqueConstraintViolationException) {
-            return $this->replay($order, $key) ?? throw InvalidProduction::operationKeyReused();
+            return $this->replay($order, $key, $good, $scrap, $lotNumber) ?? throw InvalidProduction::operationKeyReused();
         } catch (InvalidProduction $exception) {
             $this->reportShortages($order, $exception, $actorId);
 
@@ -115,7 +115,7 @@ final readonly class CompletionWriter
     {
         return DB::transaction(function () use ($order, $input, $key, $good, $scrap, $lotNumber, $expiresOn, $actorId): Completion {
             $locked = ProductionOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
-            $replay = $this->replay($locked, $key);
+            $replay = $this->replay($locked, $key, $good, $scrap, $lotNumber);
 
             if ($replay !== null) {
                 return $replay;
@@ -224,7 +224,7 @@ final readonly class CompletionWriter
         });
     }
 
-    private function replay(ProductionOrder $order, string $key): ?Completion
+    private function replay(ProductionOrder $order, string $key, int $good, int $scrap, ?string $lotNumber): ?Completion
     {
         $existing = Completion::query()->where('operation_key', $key)->first();
 
@@ -232,7 +232,13 @@ final readonly class CompletionWriter
             return null;
         }
 
-        if ($existing->order_id !== $order->id) {
+        $sameContent = $existing->order_id === $order->id
+            && $existing->type === 'completion'
+            && Quantity::toMillis($existing->good_quantity) === $good
+            && Quantity::toMillis($existing->scrap_quantity) === $scrap
+            && $existing->lot_number === $lotNumber;
+
+        if (! $sameContent) {
             throw InvalidProduction::operationKeyReused();
         }
 

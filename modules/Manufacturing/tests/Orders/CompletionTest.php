@@ -253,9 +253,25 @@ final class CompletionTest extends TestCase
         $this->assertSame($first->json('order.id'), $second->json('order.id'));
         $this->assertSame(1, DB::table('manufacturing_orders')->count());
         $this->assertSame('10.000', $this->stock('BREAD'));
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.assemble'), array_replace($payload, ['planned_quantity' => '5']))->assertStatus(422)->assertJsonValidationErrors('operation_key');
         $this->actingAs($this->owner)->postJson(route('manufacturing.orders.assemble'), array_replace($payload, ['operation_key' => 'assemble-0002', 'planned_quantity' => '100']))->assertJsonValidationErrors('components');
         $this->assertSame(1, DB::table('manufacturing_orders')->count());
         $this->actingAs($this->owner)->getJson(route('manufacturing.orders.assemble.create'))->assertOk()->assertJsonCount(1, 'locations');
+    }
+
+    public function test_a_reused_operation_key_with_other_content_or_type_is_rejected(): void
+    {
+        $this->receive('FLOUR', '8');
+        $this->receive('YEAST', '2');
+        $id = $this->releasedOrder();
+
+        $first = $this->complete($id, ['good_quantity' => '2', 'operation_key' => 'key-same-0001'])->assertCreated();
+        $this->complete($id, ['good_quantity' => '3', 'operation_key' => 'key-same-0001'])->assertStatus(422)->assertJsonValidationErrors('operation_key');
+        $this->complete($id, ['good_quantity' => '2', 'scrap_quantity' => '1', 'operation_key' => 'key-same-0001'])->assertStatus(422)->assertJsonValidationErrors('operation_key');
+
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.reverse', [$id, $first->json('completion.id')]), ['operation_key' => 'key-rev-00001', 'reason' => 'Wrong batch'])->assertCreated();
+        $this->complete($id, ['good_quantity' => '2', 'operation_key' => 'key-rev-00001'])->assertStatus(422)->assertJsonValidationErrors('operation_key');
+        $this->assertSame(2, DB::table('manufacturing_completions')->count());
     }
 
     public function test_completions_are_immutable_and_covered_by_the_purge(): void

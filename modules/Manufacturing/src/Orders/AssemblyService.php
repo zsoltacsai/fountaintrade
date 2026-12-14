@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace FountainTrade\Manufacturing\Orders;
 
+use FountainTrade\Manufacturing\Contracts\InvalidProduction;
 use FountainTrade\Manufacturing\Models\Completion;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
+use FountainTrade\Manufacturing\Support\Quantity;
 use Illuminate\Support\Facades\DB;
 
 final readonly class AssemblyService
@@ -17,7 +19,19 @@ final readonly class AssemblyService
         $existing = Completion::query()->where('operation_key', trim($operationKey))->first();
 
         if ($existing !== null) {
-            return ProductionOrder::query()->with('components')->findOrFail($existing->order_id);
+            $order = ProductionOrder::query()->with('components')->findOrFail($existing->order_id);
+
+            $sameContent = $existing->type === 'completion'
+                && $order->product_id === $input->productId
+                && Quantity::toMillis($order->planned_quantity) === Quantity::toMillis($input->plannedQuantity)
+                && Quantity::toMillis($existing->good_quantity) === Quantity::toMillis($input->plannedQuantity)
+                && $existing->lot_number === $this->lot($lotNumber);
+
+            if (! $sameContent) {
+                throw InvalidProduction::operationKeyReused();
+            }
+
+            return $order;
         }
 
         return DB::transaction(function () use ($input, $operationKey, $lotNumber, $expiresOn, $actorId): ProductionOrder {
@@ -27,5 +41,12 @@ final readonly class AssemblyService
 
             return ProductionOrder::query()->with('components')->findOrFail($order->id);
         });
+    }
+
+    private function lot(?string $value): ?string
+    {
+        $trimmed = $value === null ? null : trim($value);
+
+        return $trimmed === null || $trimmed === '' ? null : mb_substr($trimmed, 0, 64);
     }
 }
