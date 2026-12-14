@@ -1,0 +1,21 @@
+{
+    "name": "invoicing-own",
+    "version": "2.0.0",
+    "description": "Own invoice issuer provider: tenant activation, country profile selection and the own invoice provider adapter.",
+    "requires": {
+        "core": "^2.0",
+        "invoicing": "^2.0"
+    },
+    "provides": ["invoice-provider"],
+    "permissions": [],
+    "plans": [],
+    "features": {
+        "invoicing-own.provider": {
+            "description": "Own invoice issuer provider and its tenant activation. Issuance additionally needs the INVOICING_OWN_ISSUANCE_ENABLED switch.",
+            "since": "2.0.0"
+        }
+    },
+    "providers": [
+        "FountainTrade\\InvoicingOwn\\Providers\\InvoicingOwnServiceProvider"
+    ]
+}

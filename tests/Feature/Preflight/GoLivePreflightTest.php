@@ -195,6 +195,7 @@ final class GoLivePreflightTest extends TestCase
         return [
             'legal documents not reviewed' => [['legal.reviewed' => false], 'legal-reviewed'],
             'billingo issuance on' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => 1], 'invoicing-billingo-issuance'],
+            'own issuance on' => [['invoicing-own.issuance_enabled' => true], 'invoicing-own-issuance'],
             'issuance on without the object lock' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => 1, 'invoicing.retention.object_lock.enabled' => false], 'invoicing-object-lock'],
             'development invoice issuer on' => [['invoicing.development_issuer.enabled' => true], 'invoicing-development-issuer'],
             'unfilled provider placeholder' => [['legal.variables' => ['provider.legal_name' => '[A szolgáltató teljes neve]']], 'legal-placeholders'],

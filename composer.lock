@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5c04ecf180ec2306632019ca3daff0e9",
+    "content-hash": "479064f0f3db9460ddb0ebe63d2d5dd9",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1355,6 +1355,34 @@
                 "proprietary"
             ],
             "description": "Tenant-scoped NAV technical user settings and Online Invoice sandbox connectivity.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "fountaintrade/module-invoicing-own",
+            "version": "2.0.0",
+            "dist": {
+                "type": "path",
+                "url": "modules/InvoicingOwn",
+                "reference": "e7a2db536bf67a78680732dbed73e0ccd81b9306"
+            },
+            "require": {
+                "fountaintrade/module-core": "^2.0",
+                "fountaintrade/module-invoicing": "^2.0",
+                "php": "^8.5"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FountainTrade\\InvoicingOwn\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "FountainTrade own invoice issuer provider.",
             "transport-options": {
                 "symlink": true,
                 "relative": true

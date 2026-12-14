@@ -1,0 +1,20 @@
+# InvoicingOwn modul – részletek
+
+A rövid, kötelező rész: [`modules/InvoicingOwn/AGENTS.md`](../../../modules/InvoicingOwn/AGENTS.md). A terv: [`docs/modules/Invoicing/own-invoicer/`](../Invoicing/own-invoicer/design.md) (OI1 a `slices.md`-ben).
+
+## Jelenlegi állapot (OI1)
+
+- **Kapcsolók:** a `invoicing-own.provider` bérlői flag (alapból KI) és az `invoicing-own.issuance_enabled` konfiguráció (`INVOICING_OWN_ISSUANCE_ENABLED`, alapból `false`). Flag nélkül az `/app/invoicing/own` útvonalak 404-et adnak. A kapcsoló KI állapotában az `own` nincs az `invoicing.providers` listában.
+- **Tábla:** `invoicing_own_settings` (`tenant_id` egyedi): `profile_country_code`, `profile_version`, `activated_at/by`, `deactivated_at/by`, `declarations_version`, `declarations` (JSON, csak a nyilatkozatok kulcsai). Titkot nem tárol. A kiválasztott számlatömb, megjelenés és márka a későbbi szeleteké (OI2…).
+- **Aktiválás (TD7):** csak az `invoicing.own.manage` jogosultsággal (csak a Tulajdonos), megerősített jelszóval (`current_password`). Mind a négy nyilatkozatot el kell fogadni (`taxable_person`, `registered_in_online_invoicing`, `retention_is_tenant_responsibility`, `buyer_consent_for_electronic_invoice`); a szöveg verziója (`declarations_version`) a konfigurációban van, a szövegek jogi átnézése (D5) még hátravan, ezért a verzió `-draft`. Az aktiválás feltétele, hogy a cég országához legyen országprofil (OI0a); a profil `disclosure()` és `readiness()` értékeit az oldal mutatja. Az aktiválás és a kikapcsolás auditnaplóba kerül (`invoicing-own.activated|deactivated`), az országgal, a profil- és nyilatkozat-verzióval; jelszó nem kerül bele. Az aktiválás és a kikapcsolás a bérlői sor `lockForUpdate`-jével szerializált.
+- **Védelem:** `throttle:invoicing-own-manage` (10/perc felhasználónként+IP, 60/perc IP-nként), szerveroldali Gate és FormRequest, a nyilatkozat-lista felülről korlátos (a konfigurált lista hossza, tételenként legfeljebb 64 karakter).
+- **Provider (`own`):** `configurationRules()` üres, `isAsync()` hamis, `supportsOperation()` mindenre hamis; `issue`, `requestModification`, `requestStorno`, `reconcile`, `enqueue` `InvoiceProviderRejected('own_issuance_not_implemented')`-et dob. `InvoiceProviderAvailability`: csak akkor választható, ha a flag aktív, a bérlő aktivált és van országprofil; az Invoicing `selectProvider` és az `availableCodes()` ezt érvényesíti. Preflight: a kapcsoló BE, a bérlő aktivált, az eladó országa az aktivált profilé, és a profil `readiness()` listája üres (a nyitott számlatömb feltétel az OI2-vel jön).
+- **Kvóta (TD25/TD40, P10h):** `OwnInvoiceQuota::admit()` a bérlői sor zárja alatt számolja a naptári havi (a bérlő időzónájában) kiállított `own` normál számlákat az `InvoiceProviderVolume` szerződésen át (állapot `issued` vagy `uncertain`, a `issue_attempted_at` szerint), és a határt az `own_invoices_per_month` korlátból veszi. A határ alatt `Within`; a határ felett, a háromszorosáig `OverLimitWarning` (kiállítható, figyelmeztetéssel); a háromszoros fölött `OwnInvoiceQuotaExceeded`. Sztornó és módosítás mindig engedett. A korlát hiánya (`null`) = nincs korlát. A kvótaszámláló kibocsátás-szelet (OI2) előtt még nem hívódik a kiállítási úton, mert az nincs.
+- **Adatéletciklus (P10j):** `OwnInvoicingDataPurger` (törlés a bérlő végleges törlésekor). A tábla nem tartalmaz személyes adatot (a `activated_by` felhasználóazonosító), ezért külön exportforrás és megőrzési idő nincs; a bérlő adatainak törlésével törlődik.
+- **Csomag:** a provider-modulokhoz (`invoicing-billingo`, `invoicing-szamlazz`) hasonlóan az `invoicing-own` nincs a csomagok modullistájában; a szolgáltatást a flag és a kapcsoló szabályozza, a havi mennyiséget a D29 korlátkulcsai (`own_invoices_per_month`, `invoice_emails_per_month`). Ha az `invoicing-own` modul külön csomag-jogosultság legyen, az külön döntés.
+
+## Nyitott feladatok
+
+- OI2: számlatömb, számozás, tényleges kiállítás; a kvótakapu bekötése a kiállítási útba.
+- A nyilatkozatok szövege jogi átnézésre vár (D5).
+- A saját számlázó csomag-jogosultsága (modul a csomagokban) külön döntés.

@@ -70,6 +70,13 @@ final readonly class IntegrationSection implements PreflightSection
                 CheckStatus::Warn,
             ),
             CheckResult::when(
+                $this->config->get('invoicing-own.issuance_enabled') !== true,
+                'invoicing-own-issuance',
+                'Own invoicer issuance is closed: the own provider is not selectable and no invoice is issued by this system.',
+                'Own invoicer issuance is ON: tenants with an activated own invoicer can select it; the pilot starts without invoicing, so this needs the owner decision (go-live checklist).',
+                CheckStatus::Warn,
+            ),
+            CheckResult::when(
                 ! $issuing || $endpointIsSecure,
                 'invoicing-billingo-endpoint',
                 $issuing ? 'The Billingo API endpoint is the https production host.' : 'The Billingo endpoint is not used while issuance is closed.',

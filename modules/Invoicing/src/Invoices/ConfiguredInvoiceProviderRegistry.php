@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\Invoices;
 
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderAvailability;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
 use LogicException;
 
@@ -18,7 +19,13 @@ final readonly class ConfiguredInvoiceProviderRegistry implements InvoiceProvide
         $codes = [];
 
         foreach (array_keys(config('invoicing.providers', [])) as $code) {
-            if (is_string($code) && $this->find($code) !== null) {
+            if (! is_string($code)) {
+                continue;
+            }
+
+            $provider = $this->find($code);
+
+            if ($provider !== null && $this->availableForTenant($provider)) {
                 $codes[] = $code;
             }
         }
@@ -26,6 +33,11 @@ final readonly class ConfiguredInvoiceProviderRegistry implements InvoiceProvide
         sort($codes);
 
         return $codes;
+    }
+
+    public function availableForTenant(InvoiceProvider $provider): bool
+    {
+        return ! $provider instanceof InvoiceProviderAvailability || $provider->isAvailableForCurrentTenant();
     }
 
     public function find(string $code): ?InvoiceProvider
