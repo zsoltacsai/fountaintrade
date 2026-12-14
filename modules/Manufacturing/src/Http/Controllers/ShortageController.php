@@ -6,8 +6,10 @@ namespace FountainTrade\Manufacturing\Http\Controllers;
 
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Inventory\Contracts\LocationDirectory;
+use FountainTrade\Manufacturing\Contracts\InvalidProduction;
 use FountainTrade\Manufacturing\Contracts\MaterialRequirements;
 use FountainTrade\Manufacturing\Contracts\MaterialShortageLine;
+use FountainTrade\Manufacturing\Http\ProductionErrors;
 use FountainTrade\Manufacturing\Support\CsvCell;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,7 +35,7 @@ final readonly class ShortageController
         Gate::authorize('manufacturing.orders.view');
 
         $expand = $request->boolean('expand');
-        $payload = ['lines' => $this->rows($this->requirements->shortages($expand)), 'expand' => $expand];
+        $payload = ['lines' => $this->rows($this->shortages($expand)), 'expand' => $expand];
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json($payload);
@@ -46,7 +48,7 @@ final readonly class ShortageController
     {
         Gate::authorize('manufacturing.orders.view');
 
-        $lines = $this->requirements->shortages($request->boolean('expand'));
+        $lines = $this->shortages($request->boolean('expand'));
 
         if (count($lines) > self::MAX_EXPORT_ROWS) {
             return response()->json(['message' => __('manufacturing::shortages.export_too_large', ['max' => self::MAX_EXPORT_ROWS]), 'errors' => ['export' => ['export_too_large']]], 422);
@@ -81,6 +83,18 @@ final readonly class ShortageController
 
             fclose($handle);
         }, 'manufacturing-shortages.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * @return list<MaterialShortageLine>
+     */
+    private function shortages(bool $expand): array
+    {
+        try {
+            return $this->requirements->shortages($expand);
+        } catch (InvalidProduction $exception) {
+            throw ProductionErrors::toValidation($exception);
+        }
     }
 
     /**
