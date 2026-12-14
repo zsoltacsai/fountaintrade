@@ -20,6 +20,7 @@ use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 final readonly class BomWriter
 {
@@ -35,10 +36,16 @@ final readonly class BomWriter
 
     private const int MAX_GRAPH_EDGES = 50_000;
 
+    private const string ACTIVATION_LOCK_PREFIX = 'manufacturing.bom-activation.';
+
+    private const int ACTIVATION_LOCK_WAIT_SECONDS = 3;
+
     public function __construct(private ProductCatalog $products, private ModuleGate $gate) {}
 
     public function create(BomInput $input, ?int $actorId, ?int $importRunId = null): Bom
     {
+        Gate::authorize('manufacturing.boms.manage');
+
         $this->gate->assert(self::FLAG);
         $this->validate($input);
 
@@ -66,6 +73,8 @@ final readonly class BomWriter
 
     public function update(Bom $bom, BomInput $input, ?int $actorId): Bom
     {
+        Gate::authorize('manufacturing.boms.manage');
+
         $this->gate->assert(self::FLAG);
 
         return DB::transaction(function () use ($bom, $input, $actorId): Bom {
@@ -94,6 +103,8 @@ final readonly class BomWriter
 
     public function appendLine(Bom $bom, BomLineInput $line, ?int $actorId): BomLine
     {
+        Gate::authorize('manufacturing.boms.manage');
+
         $this->gate->assert(self::FLAG);
 
         return DB::transaction(function () use ($bom, $line, $actorId): BomLine {
@@ -134,6 +145,8 @@ final readonly class BomWriter
 
     public function removeLine(Bom $bom, int $lineId, bool $deleteWhenEmpty, ?int $actorId): bool
     {
+        Gate::authorize('manufacturing.boms.manage');
+
         $this->gate->assert(self::FLAG);
 
         return DB::transaction(function () use ($bom, $lineId, $deleteWhenEmpty, $actorId): bool {
@@ -160,6 +173,8 @@ final readonly class BomWriter
 
     public function newVersion(Bom $source, ?int $actorId): Bom
     {
+        Gate::authorize('manufacturing.boms.manage');
+
         $this->gate->assert(self::FLAG);
 
         try {
@@ -240,9 +255,11 @@ final readonly class BomWriter
 
     public function activate(Bom $bom, ?int $actorId): Bom
     {
+        Gate::authorize('manufacturing.boms.manage');
+
         $this->gate->assert(self::FLAG);
 
-        return DB::transaction(function () use ($bom, $actorId): Bom {
+        return $this->withActivationLock($bom->tenant_id, fn (): Bom => DB::transaction(function () use ($bom, $actorId): Bom {
             $siblings = Bom::query()->where('product_id', $bom->product_id)->lockForUpdate()->get();
             $current = $siblings->firstWhere('id', $bom->id);
 
@@ -288,11 +305,35 @@ final readonly class BomWriter
             $this->announce('activated', $current, $actorId);
 
             return $current;
-        });
+        }));
+    }
+
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    private function withActivationLock(int $tenantId, callable $callback): mixed
+    {
+        $name = self::ACTIVATION_LOCK_PREFIX.$tenantId;
+        $acquired = DB::selectOne('SELECT GET_LOCK(?, ?) AS acquired', [$name, self::ACTIVATION_LOCK_WAIT_SECONDS]);
+
+        if ((int) ($acquired->acquired ?? 0) !== 1) {
+            throw InvalidProduction::invalidTransition();
+        }
+
+        try {
+            return $callback();
+        } finally {
+            DB::selectOne('SELECT RELEASE_LOCK(?) AS released', [$name]);
+        }
     }
 
     public function archive(Bom $bom, ?int $actorId): Bom
     {
+        Gate::authorize('manufacturing.boms.manage');
+
         $this->gate->assert(self::FLAG);
 
         return DB::transaction(function () use ($bom, $actorId): Bom {
@@ -314,6 +355,8 @@ final readonly class BomWriter
 
     public function delete(Bom $bom, ?int $actorId): void
     {
+        Gate::authorize('manufacturing.boms.manage');
+
         $this->gate->assert(self::FLAG);
 
         DB::transaction(function () use ($bom, $actorId): void {

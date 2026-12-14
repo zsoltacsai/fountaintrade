@@ -23,6 +23,7 @@ use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
 use FountainTrade\Manufacturing\Support\Requirement;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 final readonly class ProductionOrderWriter
 {
@@ -41,6 +42,8 @@ final readonly class ProductionOrderWriter
 
     public function create(OrderInput $input, ?int $actorId): ProductionOrder
     {
+        Gate::authorize('manufacturing.orders.manage');
+
         $this->gate->assert(self::FLAG);
 
         $planned = $this->validate($input);
@@ -68,6 +71,8 @@ final readonly class ProductionOrderWriter
 
     public function update(ProductionOrder $order, OrderInput $input, ?int $actorId): ProductionOrder
     {
+        Gate::authorize('manufacturing.orders.manage');
+
         $this->gate->assert(self::FLAG);
 
         $planned = $this->validate($input);
@@ -96,6 +101,8 @@ final readonly class ProductionOrderWriter
 
     public function release(ProductionOrder $order, ?int $actorId, ?CarbonImmutable $on = null): ProductionOrder
     {
+        Gate::authorize('manufacturing.orders.manage');
+
         $this->gate->assert(self::FLAG);
 
         return DB::transaction(function () use ($order, $actorId, $on): ProductionOrder {
@@ -167,6 +174,8 @@ final readonly class ProductionOrderWriter
 
     public function start(ProductionOrder $order, ?int $actorId): ProductionOrder
     {
+        Gate::authorize('manufacturing.orders.complete');
+
         $this->gate->assert(self::FLAG);
 
         return DB::transaction(function () use ($order, $actorId): ProductionOrder {
@@ -191,6 +200,8 @@ final readonly class ProductionOrderWriter
 
     public function close(ProductionOrder $order, string $reason, ?int $actorId): ProductionOrder
     {
+        Gate::authorize('manufacturing.orders.manage');
+
         $this->gate->assert(self::FLAG);
 
         $reason = $this->text($reason, 500);
@@ -240,6 +251,8 @@ final readonly class ProductionOrderWriter
 
     public function cancel(ProductionOrder $order, string $reason, ?int $actorId): ProductionOrder
     {
+        Gate::authorize('manufacturing.orders.manage');
+
         $this->gate->assert(self::FLAG);
 
         $reason = $this->text($reason, 500);

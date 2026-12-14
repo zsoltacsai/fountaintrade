@@ -163,6 +163,7 @@ final class CompletionTest extends TestCase
 
         $this->complete($id, ['good_quantity' => '10,5'])->assertJsonValidationErrors('good_quantity');
 
+        $this->actingAs($this->owner);
         $this->app->make(SettingsStore::class)->update(new ManufacturingSettingsData(ManufacturingMode::Simple, null, 1_000), null);
         $this->complete($id, ['good_quantity' => '10,5'])->assertCreated()->assertJsonPath('order.status', 'closed');
         $this->assertSame('2.888', $this->consumed($id));

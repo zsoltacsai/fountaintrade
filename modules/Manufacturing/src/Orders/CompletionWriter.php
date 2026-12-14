@@ -39,6 +39,7 @@ use FountainTrade\Manufacturing\Support\Quantity;
 use FountainTrade\Manufacturing\Support\Requirement;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 final readonly class CompletionWriter
 {
@@ -60,6 +61,8 @@ final readonly class CompletionWriter
 
     public function complete(ProductionOrder $order, CompletionInput $input, ?int $actorId): Completion
     {
+        Gate::authorize('manufacturing.orders.complete');
+
         $this->gate->assert(ProductionOrderWriter::FLAG);
 
         $key = $this->operationKey($input->operationKey);

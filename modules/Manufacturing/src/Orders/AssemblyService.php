@@ -9,6 +9,7 @@ use FountainTrade\Manufacturing\Models\Completion;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Support\Quantity;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 final readonly class AssemblyService
 {
@@ -16,6 +17,9 @@ final readonly class AssemblyService
 
     public function assemble(OrderInput $input, string $operationKey, ?string $lotNumber, ?string $expiresOn, ?int $actorId): ProductionOrder
     {
+        Gate::authorize('manufacturing.orders.manage');
+        Gate::authorize('manufacturing.orders.complete');
+
         $existing = Completion::query()->where('operation_key', trim($operationKey))->first();
 
         if ($existing !== null) {

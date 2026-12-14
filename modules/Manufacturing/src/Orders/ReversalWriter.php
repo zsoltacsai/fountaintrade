@@ -29,6 +29,7 @@ use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 final readonly class ReversalWriter
 {
@@ -40,6 +41,8 @@ final readonly class ReversalWriter
 
     public function reverse(ProductionOrder $order, Completion $completion, string $operationKey, string $reason, ?int $actorId): Completion
     {
+        Gate::authorize('manufacturing.orders.manage');
+
         $this->gate->assert(ProductionOrderWriter::FLAG);
         $key = trim($operationKey);
 

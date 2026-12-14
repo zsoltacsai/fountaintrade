@@ -32,6 +32,7 @@ use FountainTrade\Manufacturing\Services\BomLineInput;
 use FountainTrade\Manufacturing\Services\BomWriter;
 use FountainTrade\Manufacturing\Support\ModuleGate;
 use FountainTrade\Manufacturing\Support\Quantity;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 final readonly class BomImportTarget implements ImportTarget
@@ -136,7 +137,7 @@ final readonly class BomImportTarget implements ImportTarget
             return new ImportResult(ImportOutcome::Failed, issues: [$denied]);
         }
 
-        return DB::transaction(function () use ($record, $context): ImportResult {
+        return $this->asActor($context, fn (): ImportResult => DB::transaction(function () use ($record, $context): ImportResult {
             $row = $this->resolve($record, $context, true);
 
             return match ($row->action) {
@@ -145,7 +146,7 @@ final readonly class BomImportTarget implements ImportTarget
                 ImportAction::Unchanged => new ImportResult(ImportOutcome::Unchanged, $row->bomId, $row->issues, $row->key),
                 ImportAction::Create, ImportAction::Update => $this->write($row, $context),
             };
-        });
+        }));
     }
 
     public function revert(ImportChange $change, ImportContext $context): RevertResult
@@ -161,7 +162,7 @@ final readonly class BomImportTarget implements ImportTarget
             return RevertResult::skipped('record_missing');
         }
 
-        return DB::transaction(function () use ($change, $componentId, $created, $context): RevertResult {
+        return $this->asActor($context, fn (): RevertResult => DB::transaction(function () use ($change, $componentId, $created, $context): RevertResult {
             $bom = Bom::query()->whereKey((int) $change->entityId)->lockForUpdate()->first();
 
             if ($bom === null) {
@@ -181,7 +182,34 @@ final readonly class BomImportTarget implements ImportTarget
             $this->writer->removeLine($bom, $line->id, $created, $context->actorId);
 
             return RevertResult::reverted();
-        });
+        }));
+    }
+
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    private function asActor(ImportContext $context, callable $callback): mixed
+    {
+        $user = $context->actorId === null ? null : User::query()->find($context->actorId);
+        $guard = Auth::guard();
+        $previous = $guard->user();
+
+        if ($user !== null) {
+            $guard->setUser($user);
+        }
+
+        try {
+            return $callback();
+        } finally {
+            if ($previous !== null) {
+                $guard->setUser($previous);
+            } else {
+                $guard->forgetUser();
+            }
+        }
     }
 
     private function denial(ImportContext $context): ?ImportIssue

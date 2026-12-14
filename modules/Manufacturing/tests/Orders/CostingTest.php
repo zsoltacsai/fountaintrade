@@ -53,6 +53,7 @@ final class CostingTest extends TestCase
 
         $this->price('FLOUR', 400);
         $this->price('YEAST', 20_000);
+        $this->actingAs($this->owner);
         $this->app->make(SettingsStore::class)->update(new ManufacturingSettingsData(ManufacturingMode::Simple, null, 0, 6_000, 2_000), null);
     }
 
@@ -222,6 +223,7 @@ final class CostingTest extends TestCase
         $this->stock();
         $id = $this->releasedOrder();
         $first = $this->complete($id, ['good_quantity' => '5'])->assertCreated();
+        $this->actingAs($this->owner);
         $this->app->make(SettingsStore::class)->update(new ManufacturingSettingsData(ManufacturingMode::Simple, null, 0, 600, 200), null);
 
         $second = $this->complete($id, ['good_quantity' => '5'])->assertCreated();
@@ -238,6 +240,7 @@ final class CostingTest extends TestCase
         $id = $this->releasedOrder();
         $this->complete($id, ['good_quantity' => '5'])->assertCreated();
         DB::table('manufacturing_orders')->where('id', $id)->update(['labor_rate_snapshot' => null, 'overhead_rate_snapshot' => null]);
+        $this->actingAs($this->owner);
         $this->app->make(SettingsStore::class)->update(new ManufacturingSettingsData(ManufacturingMode::Simple, null, 0, 600, 200), null);
 
         $second = $this->complete($id, ['good_quantity' => '5'])->assertCreated();

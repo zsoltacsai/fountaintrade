@@ -86,6 +86,7 @@ final class BomGuardsTest extends TestCase
             BomFulfilment::MakeToStock,
             lines: [new BomLineInput((int) DB::table('catalog_products')->where('sku', 'FLOUR')->value('id'), '1')],
         );
+        $this->actingAs($this->owner);
         $bom = $writer->create($input, null);
         $writer->activate($bom, null);
         $this->assertNotNull($directory->find($bom->id));
@@ -103,7 +104,7 @@ final class BomGuardsTest extends TestCase
 
     public function test_a_plan_without_the_module_is_refused_at_the_service_level(): void
     {
-        [$startTenant] = $this->tenantWithMember(SystemRole::Owner, PlanSlug::Start);
+        [$startTenant, $startOwner] = $this->tenantWithMember(SystemRole::Owner, PlanSlug::Start);
         $this->actAsTenant($startTenant);
         $this->createProduct($startTenant, 'S-OUT', 'finished_good');
         $this->createProduct($startTenant, 'S-IN');
@@ -114,6 +115,7 @@ final class BomGuardsTest extends TestCase
             lines: [new BomLineInput((int) DB::table('catalog_products')->where('sku', 'S-IN')->value('id'), '1')],
         );
         $writer = $this->app->make(BomWriter::class);
+        $this->actingAs($startOwner);
 
         $this->assertRefused(static fn () => $writer->create($input, null));
         $this->assertNull($this->app->make(BomDirectory::class)->activeFor($input->productId));
