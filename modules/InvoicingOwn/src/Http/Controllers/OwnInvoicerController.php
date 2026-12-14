@@ -12,6 +12,7 @@ use FountainTrade\InvoicingOwn\Activation\ActivationRefused;
 use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
 use FountainTrade\InvoicingOwn\Http\Requests\ActivateOwnInvoicerRequest;
 use FountainTrade\InvoicingOwn\Http\Requests\DeactivateOwnInvoicerRequest;
+use FountainTrade\InvoicingOwn\Numbering\OwnSeriesManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,7 @@ final readonly class OwnInvoicerController
     public function __construct(
         private OwnInvoicerActivation $activation,
         private TenantContext $tenants,
+        private OwnSeriesManager $series,
     ) {}
 
     public function show(Request $request): InertiaResponse|JsonResponse
@@ -119,6 +121,8 @@ final readonly class OwnInvoicerController
             'activated_at' => $setting?->activated_at?->toIso8601String(),
             'issuance_enabled' => config('invoicing-own.issuance_enabled') === true,
             'declarations_version' => (string) config('invoicing-own.declarations_version'),
+            'numbering_confirmed' => $this->series->numberingConfirmed(),
+            'series' => array_map(OwnSeriesController::present(...), $this->series->all()),
             'declarations_approved' => $this->activation->declarationsApproved(),
             'declarations' => $this->activation->requiredDeclarations(),
             'profile' => $profile === null ? null : $this->profilePayload($profile, $tenantId),

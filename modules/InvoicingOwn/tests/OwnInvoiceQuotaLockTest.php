@@ -51,7 +51,9 @@ final class OwnInvoiceQuotaLockTest extends TestCase
         $this->mock(Entitlements::class, static function ($mock): void {
             $mock->shouldReceive('limit')->with('own_invoices_per_month')->andReturn(1);
         });
-        $this->issuedInvoices($tenantId, 2);
+        $seriesId = $this->seedSeries($tenantId);
+        $this->insertRawDocument($tenantId, $seriesId, 1);
+        $this->insertRawDocument($tenantId, $seriesId, 2);
 
         $second = DB::connection('second');
         $second->beginTransaction();
@@ -72,7 +74,8 @@ final class OwnInvoiceQuotaLockTest extends TestCase
 
         $this->assertCount(0, $writes);
 
-        $this->markIssued($second, $tenantId);
+        $this->insertRawDocument($tenantId, $seriesId, 3, null, $second);
+        $this->insertRawDocument($tenantId, $seriesId, 4, null, $second);
         $second->commit();
 
         $this->expectException(OwnInvoiceQuotaExceeded::class);
@@ -107,38 +110,17 @@ final class OwnInvoiceQuotaLockTest extends TestCase
         $connection->statement('SET SESSION innodb_lock_wait_timeout = '.$seconds);
     }
 
-    private function issuedInvoices(int $tenantId, int $count): void
+    private function seedSeries(int $tenantId): int
     {
-        for ($index = 0; $index < $count; $index++) {
-            $id = DB::table('invoicing_invoices')->insertGetId($this->invoiceRow($tenantId, 'issued'));
-            $this->assertGreaterThan(0, $id);
-        }
-    }
-
-    private function markIssued(Connection $connection, int $tenantId): void
-    {
-        $connection->table('invoicing_invoices')->insert($this->invoiceRow($tenantId, 'issued'));
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function invoiceRow(int $tenantId, string $status): array
-    {
-        return [
+        return (int) DB::table('invoicing_own_series')->insertGetId([
             'tenant_id' => $tenantId,
-            'status' => $status,
-            'buyer_name' => 'Buyer',
-            'buyer_country_code' => 'HU',
-            'currency_code' => 'HUF',
-            'net_total' => 1000,
-            'vat_total' => 270,
-            'gross_total' => 1270,
-            'invoice_type' => 'normal',
-            'provider_code' => 'own',
-            'issue_attempted_at' => now(),
+            'prefix' => 'LOCK',
+            'pattern' => '{prefix}-{sequence}',
+            'sequence_width' => 6,
+            'next_sequence' => 1,
+            'opened_at' => now(),
             'created_at' => now(),
             'updated_at' => now(),
-        ];
+        ]);
     }
 }

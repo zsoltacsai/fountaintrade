@@ -1,0 +1,165 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\InvoicingOwn\Documents;
+
+use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Audit\AuditEntry;
+use FountainTrade\Core\Contracts\Audit\AuditLog;
+use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
+use FountainTrade\Invoicing\Contracts\Country\DocumentDraft;
+use FountainTrade\Invoicing\Contracts\InvoiceData;
+use FountainTrade\Invoicing\Contracts\InvoiceOperation;
+use FountainTrade\Invoicing\Contracts\InvoiceType;
+use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
+use FountainTrade\InvoicingOwn\Models\OwnDocument;
+use FountainTrade\InvoicingOwn\Quota\OwnInvoiceQuota;
+use FountainTrade\InvoicingOwn\Quota\OwnInvoiceQuotaExceeded;
+use FountainTrade\InvoicingOwn\Quota\QuotaOutcome;
+
+final readonly class IssueOwnDocument
+{
+    public const int MAX_LINES = 1000;
+
+    public function __construct(
+        private OwnInvoicerActivation $activation,
+        private OwnInvoiceQuota $quota,
+        private OwnDocumentWriter $writer,
+        private TenantTimezone $timezones,
+        private AuditLog $audit,
+    ) {}
+
+    /**
+     * @throws OwnIssueRefused
+     * @throws OwnInvoiceQuotaExceeded
+     */
+    public function issue(InvoiceData $invoice, string $operationKey): OwnDocument
+    {
+        $existing = OwnDocument::query()->where('operation_key', $operationKey)->first();
+
+        if ($existing !== null) {
+            if ($existing->invoice_id !== $invoice->id) {
+                throw OwnIssueRefused::because('operation_key_conflict');
+            }
+
+            return $existing;
+        }
+
+        $seller = $invoice->seller;
+        $profile = $this->activation->sellerProfile();
+
+        if ($seller === null || $invoice->type !== InvoiceType::Normal || $profile === null || $profile->countryCode() !== strtoupper($seller->countryCode)) {
+            throw OwnIssueRefused::because('invalid_invoice_state');
+        }
+
+        $issuedAt = now()->toImmutable();
+        $issueDate = CarbonImmutable::parse($issuedAt->setTimezone($this->timezones->forTenant($invoice->tenantId))->toDateString());
+
+        if ($invoice->invoiceDate === null || $invoice->invoiceDate->toDateString() !== $issueDate->toDateString()) {
+            throw OwnIssueRefused::because('invoice_date_must_be_today');
+        }
+
+        $violations = $this->amountViolations($invoice);
+
+        $draft = DocumentDraft::fromInvoice($invoice);
+
+        foreach ($profile->validate($draft) as $violation) {
+            $violations[] = $violation->field.':'.$violation->code;
+        }
+
+        if ($violations !== []) {
+            throw OwnIssueRefused::because('invalid_document', array_slice($violations, 0, 50));
+        }
+
+        $input = new OwnDocumentInput(
+            invoiceId: $invoice->id,
+            operationKey: $operationKey,
+            issueDate: $issueDate,
+            issuedAt: $issuedAt,
+            fulfillmentDate: $invoice->fulfillmentDate,
+            dueDate: $invoice->dueDate,
+            currencyCode: $invoice->currencyCode,
+            netTotal: $invoice->netTotal,
+            taxTotal: $invoice->vatTotal,
+            grossTotal: $invoice->grossTotal,
+            profileCountryCode: $profile->countryCode(),
+            profileVersion: $profile->version(),
+            numbering: $profile->numbering(),
+            body: OwnDocumentPayload::body($draft, $profile),
+        );
+
+        $outcome = $this->quota->admit(InvoiceOperation::Issue, function (QuotaOutcome $quota) use ($input, $invoice): OwnDocument|OwnIssueRefused {
+            try {
+                $document = $this->writer->write($input);
+            } catch (OwnIssueRefused $refused) {
+                return $refused;
+            }
+
+            if ($quota === QuotaOutcome::OverLimitWarning) {
+                $this->record('invoicing-own.quota.over_limit', $invoice, ['document_number' => $document->document_number]);
+            }
+
+            return $document;
+        });
+
+        if ($outcome instanceof OwnIssueRefused) {
+            if (in_array($outcome->reason, ['issue_date_before_last_issued', 'series_exhausted', 'series_year_mismatch'], true)) {
+                $this->record('invoicing-own.issue.refused', $invoice, ['reason' => $outcome->reason]);
+            }
+
+            throw $outcome;
+        }
+
+        return $outcome;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function amountViolations(InvoiceData $invoice): array
+    {
+        $violations = [];
+
+        if ($invoice->lines === []) {
+            $violations[] = 'lines:required';
+        }
+
+        if (count($invoice->lines) > self::MAX_LINES) {
+            $violations[] = 'lines:too_many';
+        }
+
+        $net = $vat = $gross = 0;
+
+        foreach ($invoice->lines as $line) {
+            if ($line->netTotal + $line->vatTotal !== $line->grossTotal) {
+                $violations[] = 'line.'.$line->id.':amount_mismatch';
+            }
+
+            $net += $line->netTotal;
+            $vat += $line->vatTotal;
+            $gross += $line->grossTotal;
+        }
+
+        if ($net !== $invoice->netTotal || $vat !== $invoice->vatTotal || $gross !== $invoice->grossTotal) {
+            $violations[] = 'totals:sum_mismatch';
+        }
+
+        return $violations;
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function record(string $action, InvoiceData $invoice, array $context): void
+    {
+        $this->audit->record(new AuditEntry(
+            action: $action,
+            tenantId: $invoice->tenantId,
+            subjectType: 'invoicing_invoice',
+            subjectId: $invoice->id,
+            context: $context,
+            occurredAt: now()->toImmutable(),
+        ));
+    }
+}

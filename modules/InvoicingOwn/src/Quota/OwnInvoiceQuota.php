@@ -9,18 +9,15 @@ use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
-use FountainTrade\Invoicing\Contracts\InvoiceProviderVolume;
 use Illuminate\Support\Facades\DB;
 
 final readonly class OwnInvoiceQuota
 {
-    public const string PROVIDER_CODE = 'own';
-
     public function __construct(
         private TenantContext $tenants,
         private TenantTimezone $timezones,
         private Entitlements $entitlements,
-        private InvoiceProviderVolume $volume,
+        private IssuedDocumentCounter $counter,
     ) {}
 
     /**
@@ -53,7 +50,7 @@ final readonly class OwnInvoiceQuota
         $zone = $this->timezones->forTenant($tenantId);
         $start = now()->setTimezone($zone)->startOfMonth()->toImmutable();
         $appZone = (string) config('app.timezone');
-        $used = $this->volume->issuedCount(self::PROVIDER_CODE, $start->setTimezone($appZone), $start->addMonth()->setTimezone($appZone));
+        $used = $this->counter->count($start->setTimezone($appZone), $start->addMonth()->setTimezone($appZone));
 
         if ($used < $limit) {
             return QuotaOutcome::Within;

@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\InvoicingOwn\Models;
+
+use Carbon\CarbonImmutable;
+use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
+use Illuminate\Database\Eloquent\Model;
+use LogicException;
+
+/**
+ * @property int $id
+ * @property int $tenant_id
+ * @property int $invoice_id
+ * @property int $series_id
+ * @property int $sequence_number
+ * @property string $document_number
+ * @property string $operation_key
+ * @property string $type
+ * @property string $profile_country_code
+ * @property string $profile_version
+ * @property CarbonImmutable $issued_at
+ * @property CarbonImmutable $invoice_date
+ * @property string $currency_code
+ * @property int $net_total
+ * @property int $tax_total
+ * @property int $gross_total
+ * @property string $payload
+ * @property string $payload_sha256
+ */
+final class OwnDocument extends Model
+{
+    use BelongsToTenant;
+
+    public const UPDATED_AT = null;
+
+    protected $table = 'invoicing_own_documents';
+
+    protected $guarded = [];
+
+    protected static function booted(): void
+    {
+        self::saving(static function (self $document): void {
+            if ($document->exists) {
+                throw new LogicException('An issued own document is immutable.');
+            }
+        });
+
+        self::deleting(static function (): never {
+            throw new LogicException('An issued own document is immutable.');
+        });
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'issued_at' => 'immutable_datetime',
+            'invoice_date' => 'immutable_date',
+            'fulfillment_date' => 'immutable_date',
+            'due_date' => 'immutable_date',
+        ];
+    }
+}

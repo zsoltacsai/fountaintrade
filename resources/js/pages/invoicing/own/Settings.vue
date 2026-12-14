@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,17 @@ const props = defineProps<{
     issuance_enabled: boolean;
     declarations_version: string;
     declarations_approved: boolean;
+    numbering_confirmed: boolean;
+    series: {
+        id: number;
+        prefix: string;
+        pattern: string;
+        sequence_width: number;
+        year: number | null;
+        next_sequence: number;
+        last_issued_date: string | null;
+        open: boolean;
+    }[];
     declarations: string[];
     profile: Profile;
 }>();
@@ -32,6 +43,32 @@ const activateForm = useForm({
     declarations: [] as string[],
 });
 const deactivateForm = useForm({ password: '' });
+const seriesForm = useForm({
+    prefix: '',
+    pattern: '{prefix}-{year}-{sequence}',
+    year: new Date().getFullYear(),
+    sequence_width: 6,
+});
+
+const openSeries = (): void => {
+    seriesForm
+        .transform((data) => ({
+            ...data,
+            year: data.pattern.includes('{year}') ? data.year : null,
+        }))
+        .post('/app/invoicing/own/series', {
+            preserveScroll: true,
+            onSuccess: () => seriesForm.reset('prefix'),
+        });
+};
+
+const closeSeries = (id: number): void => {
+    router.post(
+        `/app/invoicing/own/series/${id}/close`,
+        {},
+        { preserveScroll: true },
+    );
+};
 
 const toggleDeclaration = (key: string, checked: boolean): void => {
     activateForm.declarations = checked
@@ -196,6 +233,110 @@ const deactivate = (): void => {
                 </Button>
             </div>
         </form>
+
+        <section
+            v-if="props.active"
+            class="grid gap-3 rounded-lg border border-border p-4"
+        >
+            <h2 class="text-lg font-semibold">
+                {{ t('invoicing-own::own.series.heading') }}
+            </h2>
+            <p
+                v-if="!props.numbering_confirmed"
+                class="rounded-md border border-border p-3 text-sm"
+            >
+                {{ t('invoicing-own::own.series.unconfirmed') }}
+            </p>
+            <ul class="grid gap-1 text-sm">
+                <li
+                    v-for="item in props.series"
+                    :key="item.id"
+                    class="flex flex-wrap items-center gap-3"
+                >
+                    <span class="font-medium">{{ item.prefix }}</span>
+                    <span>{{ item.pattern }}</span>
+                    <span v-if="item.year !== null">{{ item.year }}</span>
+                    <span>
+                        {{
+                            t('invoicing-own::own.series.next', {
+                                next: item.next_sequence,
+                            })
+                        }}
+                    </span>
+                    <span v-if="!item.open">
+                        {{ t('invoicing-own::own.series.closed_label') }}
+                    </span>
+                    <Button
+                        v-else
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        @click="closeSeries(item.id)"
+                    >
+                        {{ t('invoicing-own::own.series.close') }}
+                    </Button>
+                </li>
+            </ul>
+            <form
+                class="grid gap-3 sm:grid-cols-2"
+                @submit.prevent="openSeries"
+            >
+                <div class="grid gap-2">
+                    <Label for="own-series-prefix">
+                        {{ t('invoicing-own::own.series.prefix') }}
+                    </Label>
+                    <Input
+                        id="own-series-prefix"
+                        v-model="seriesForm.prefix"
+                        maxlength="16"
+                        required
+                    />
+                    <InputError :message="seriesForm.errors.prefix" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="own-series-pattern">
+                        {{ t('invoicing-own::own.series.pattern') }}
+                    </Label>
+                    <Input
+                        id="own-series-pattern"
+                        v-model="seriesForm.pattern"
+                        maxlength="64"
+                    />
+                    <InputError :message="seriesForm.errors.pattern" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="own-series-year">
+                        {{ t('invoicing-own::own.series.year') }}
+                    </Label>
+                    <Input
+                        id="own-series-year"
+                        v-model.number="seriesForm.year"
+                        type="number"
+                        min="2000"
+                        max="2100"
+                    />
+                    <InputError :message="seriesForm.errors.year" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="own-series-width">
+                        {{ t('invoicing-own::own.series.sequence_width') }}
+                    </Label>
+                    <Input
+                        id="own-series-width"
+                        v-model.number="seriesForm.sequence_width"
+                        type="number"
+                        min="1"
+                        max="9"
+                    />
+                    <InputError :message="seriesForm.errors.sequence_width" />
+                </div>
+                <div class="sm:col-span-2">
+                    <Button type="submit" :disabled="seriesForm.processing">
+                        {{ t('invoicing-own::own.series.open') }}
+                    </Button>
+                </div>
+            </form>
+        </section>
 
         <form
             v-if="props.active"

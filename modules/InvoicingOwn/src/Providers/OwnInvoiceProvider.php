@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingOwn\Providers;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
@@ -12,13 +13,24 @@ use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderPreflight;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRejected;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
+use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
+use FountainTrade\InvoicingOwn\Documents\IssueOwnDocument;
+use FountainTrade\InvoicingOwn\Documents\OwnIssueRefused;
+use FountainTrade\InvoicingOwn\Models\OwnDocument;
+use FountainTrade\InvoicingOwn\Numbering\OwnSeriesManager;
+use FountainTrade\InvoicingOwn\Quota\OwnInvoiceQuotaExceeded;
 
 final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProviderAvailability, InvoiceProviderPreflight
 {
     public const string CODE = 'own';
 
-    public function __construct(private OwnInvoicerActivation $activation) {}
+    public function __construct(
+        private OwnInvoicerActivation $activation,
+        private OwnSeriesManager $series,
+        private IssueOwnDocument $issuer,
+    ) {}
 
     public function code(): string
     {
@@ -55,7 +67,25 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
 
     public function issue(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
-        throw $this->notImplemented();
+        if ($invoice->providerCode !== self::CODE || $invoice->type !== InvoiceType::Normal || $invoice->status !== InvoiceStatus::Uncertain) {
+            throw InvoiceProviderRejected::because('invalid_invoice_state');
+        }
+
+        $existing = OwnDocument::query()->where('operation_key', $operationKey)->first();
+
+        if ($existing === null && ! $this->issuanceReady()) {
+            throw InvoiceProviderRejected::because('own_issuance_not_ready');
+        }
+
+        try {
+            $document = $this->issuer->issue($invoice, $operationKey);
+        } catch (OwnIssueRefused $refused) {
+            throw InvoiceProviderRejected::because($refused->reason, null, $refused->details);
+        } catch (OwnInvoiceQuotaExceeded) {
+            throw InvoiceProviderRejected::because('quota_exceeded');
+        }
+
+        return $this->result($document);
     }
 
     public function enqueue(InvoiceData $invoice, InvoiceOperation $operation, string $operationKey): void
@@ -65,7 +95,7 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
 
     public function supportsOperation(InvoiceOperation $operation): bool
     {
-        return false;
+        return $operation === InvoiceOperation::Issue && $this->issuanceReady();
     }
 
     public function requestModification(
@@ -88,7 +118,13 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
 
     public function reconcile(InvoiceData $invoice, InvoiceProviderCredentials $credentials, string $operationKey): InvoiceProviderResult
     {
-        throw $this->notImplemented();
+        $document = OwnDocument::query()->where('operation_key', $operationKey)->where('invoice_id', $invoice->id)->first();
+
+        if ($document === null) {
+            throw InvoiceProviderRejected::because('document_not_found');
+        }
+
+        return $this->result($document);
     }
 
     public function testConnection(InvoiceProviderCredentials $credentials): bool
@@ -106,7 +142,21 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
     {
         return config('invoicing-own.issuance_enabled') === true
             && $this->isAvailableForCurrentTenant()
+            && $this->series->numberingConfirmed()
+            && $this->series->open() !== null
             && $this->activation->sellerProfile()?->readiness($this->tenantId()) === [];
+    }
+
+    private function result(OwnDocument $document): InvoiceProviderResult
+    {
+        return new InvoiceProviderResult(
+            InvoiceStatus::Issued,
+            (string) $document->id,
+            $document->document_number,
+            null,
+            CarbonImmutable::parse($document->issued_at),
+            CarbonImmutable::parse($document->invoice_date),
+        );
     }
 
     private function tenantId(): int

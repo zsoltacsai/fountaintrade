@@ -7,12 +7,12 @@ namespace FountainTrade\InvoicingOwn\Tests;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
-use FountainTrade\Invoicing\Contracts\InvoiceProviderVolume;
+use FountainTrade\InvoicingOwn\Quota\IssuedDocumentCounter;
 use FountainTrade\InvoicingOwn\Quota\OwnInvoiceQuota;
 use FountainTrade\InvoicingOwn\Quota\OwnInvoiceQuotaExceeded;
 use FountainTrade\InvoicingOwn\Quota\QuotaOutcome;
 use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
-use FountainTrade\InvoicingOwn\Tests\Fakes\FixedProviderVolume;
+use FountainTrade\InvoicingOwn\Tests\Fakes\FixedDocumentCounter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -72,11 +72,11 @@ final class OwnInvoiceQuotaTest extends TestCase
             }
         });
         $level = 0;
-        $volume = new FixedProviderVolume(0, function () use (&$events, &$level): void {
+        $counter = new FixedDocumentCounter(0, function () use (&$events, &$level): void {
             $events[] = 'count';
             $level = DB::transactionLevel();
         });
-        $this->app->instance(InvoiceProviderVolume::class, $volume);
+        $this->app->instance(IssuedDocumentCounter::class, $counter);
 
         $this->app->make(OwnInvoiceQuota::class)->admit(InvoiceOperation::Issue, function () use (&$events): void {
             $events[] = 'write';
@@ -90,13 +90,13 @@ final class OwnInvoiceQuotaTest extends TestCase
     {
         $this->prepare(limit: 5);
         $this->travelTo(CarbonImmutable::parse('2026-12-31 23:30:00', 'UTC'));
-        $volume = new FixedProviderVolume(0);
-        $this->app->instance(InvoiceProviderVolume::class, $volume);
+        $counter = new FixedDocumentCounter(0);
+        $this->app->instance(IssuedDocumentCounter::class, $counter);
 
         $this->app->make(OwnInvoiceQuota::class)->admit(InvoiceOperation::Issue, static fn (): null => null);
 
-        $this->assertNotNull($volume->from);
-        $this->assertSame('2027-01-01 00:00:00', $volume->from->setTimezone('Europe/Budapest')->format('Y-m-d H:i:s'));
+        $this->assertNotNull($counter->from);
+        $this->assertSame('2027-01-01 00:00:00', $counter->from->setTimezone('Europe/Budapest')->format('Y-m-d H:i:s'));
     }
 
     private function prepare(?int $limit): void
@@ -110,7 +110,7 @@ final class OwnInvoiceQuotaTest extends TestCase
 
     private function quota(int $count): OwnInvoiceQuota
     {
-        $this->app->instance(InvoiceProviderVolume::class, new FixedProviderVolume($count));
+        $this->app->instance(IssuedDocumentCounter::class, new FixedDocumentCounter($count));
         $this->app->forgetInstance(OwnInvoiceQuota::class);
 
         return $this->app->make(OwnInvoiceQuota::class);
