@@ -1,0 +1,5 @@
+### 2026-12-14, Fejlesztés, Core: a törzsadat-feltöltés az expand lépések közé
+- Készült: a `CoreServiceProvider` a `ft:reference:seed` parancsot a `deploy.expand_commands` listára veszi (mint a `ft:plans:seed` és a `ft:permissions:sync`), a `SeedReferenceData` új `NAME` állandót kapott; teszt: `CountryRegistryTest::test_the_installer_runs_the_reference_seed_in_the_expand_phase`. Részletek és háttér: [`docs/handoff/entries/2026-12-14-prod-db-trigger-and-heartbeat-fix.md`](../../../handoff/entries/2026-12-14-prod-db-trigger-and-heartbeat-fix.md).
+- Döntés: az operátor kérésére (az Architekt hatáskörű Core-változtatás a javító PR-ban, jelezve a PR-ben); a seed `updateOrCreate`, így ismételt futása biztonságos, de felülírja a kézzel módosított ÁFA-sort: ha a platformadmin később szerkeszthetővé teszi a kulcsokat, ezt a lépést újra kell értékelni.
+- Kipróbálva: `CountryRegistryTest` (a meglévő és az új eset) zöld.
+- Nincs kipróbálva: a lépés valódi `ft-deploy` frissítésen (a következő kiadástól fut).

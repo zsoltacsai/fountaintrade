@@ -91,6 +91,7 @@ x-app-environment: &app-environment
     NAV_PASSWORD: "${NAV_PASSWORD:-}"
     NAV_SIGNING_KEY: "${NAV_SIGNING_KEY:-}"
     NAV_TAX_NUMBER: "${NAV_TAX_NUMBER:-}"
+    NAV_SOFTWARE_ID: "${NAV_SOFTWARE_ID:-VENDOLUM-INV-00001}"
     RECEIPT_DATA_PRODUCTION_ENABLED: "${RECEIPT_DATA_PRODUCTION_ENABLED:-false}"
     INVOICING_BILLINGO_ISSUANCE_ENABLED: "${INVOICING_BILLINGO_ISSUANCE_ENABLED:-false}"
     INVOICING_OWN_ISSUANCE_ENABLED: "${INVOICING_OWN_ISSUANCE_ENABLED:-false}"
@@ -236,6 +237,7 @@ services:
         logging: *logging
         command:
             - "--log-bin=mariadb-bin"
+            - "--log-bin-trust-function-creators=1"
             - "--binlog-format=ROW"
             - "--server-id=1"
             - "--sync-binlog=1"

@@ -9,7 +9,9 @@ use Illuminate\Console\Command;
 
 final class SeedReferenceData extends Command
 {
-    protected $signature = 'ft:reference:seed';
+    public const string NAME = 'ft:reference:seed';
+
+    protected $signature = self::NAME;
 
     protected $description = 'Seed countries and VAT rates reference data';
 

@@ -96,7 +96,7 @@ ft-deploy install X.Y.Z
 ft-deploy status
 ```
 
-Az `install` egyszer fut, az expand fázisú migrációkat és a törzsadat-szinkront is lefuttatja (a részletek: [`../deploy.md`](../deploy.md) 3. pont és [`../pilot-install-checklist.md`](../pilot-install-checklist.md) 3. pont; a `ft:reference:seed` nincs a telepítő lépései közt, lásd ott). A művelet eredménye a `/var/lib/fountaintrade/deploy.log` `result` sora (`success`, `rolled_back`, `refused`, `failed`, `rollback_failed`).
+Az `install` egyszer fut, az expand fázisú migrációkat és a törzsadat-szinkront is lefuttatja (a részletek: [`../deploy.md`](../deploy.md) 3. pont és [`../pilot-install-checklist.md`](../pilot-install-checklist.md) 3. pont; a `ft:reference:seed` a `2.0.0-alpha.2`-től a telepítő expand lépései közt van, az `alpha.1`-nél kézzel kellett). A művelet eredménye a `/var/lib/fountaintrade/deploy.log` `result` sora (`success`, `rolled_back`, `refused`, `failed`, `rollback_failed`).
 
 Az első fiók, a Tulajdonos 2FA-ja, a bérlő és a flagek: [`../pilot-install-checklist.md`](../pilot-install-checklist.md) 3–4. pont.
 
