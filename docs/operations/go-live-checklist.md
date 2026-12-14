@@ -35,6 +35,7 @@ A VPS-en egy második GitHub Actions futtató fut (`vendolum-docker-1`, nem root
 ## 5. A kiadás napja
 
 - [ ] A kiadás (tag, GHCR image, `release-meta.json`, cosign-aláírás) a Tulajdonos jelzése után készül; előtte nem jön létre release.
+- [ ] **A csak olvasási GHCR-token megújítása (D14):** a token a VPS-en van (`/etc/fountaintrade/ghcr-read.token`, `0600`, root), 90 napos érvényű (létrehozva: 2026-12-14, lejár kb. 2027-03-14); a lejárat előtt (naptári emlékeztető kb. 2027-03-01) új token a titokkérő felületen, `docker login ghcr.io` a VPS-en, a régi token visszavonása. Lejárt tokennel az `ft-deploy` nem tud image-et húzni, a futó stack nem érintett.
 - [ ] `ft-deploy install` az első kiadással, `ft-deploy status` és a `/status.json` rendben.
 - [ ] A mentés lefutott a kiadás előtt, a visszaállítás igazolt.
 - [ ] A feature flagek alapból kikapcsolva; a külső rendszerek (NAV, Számlázz.hu, WooCommerce) tesztmódban.
