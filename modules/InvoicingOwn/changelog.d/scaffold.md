@@ -1,0 +1,2 @@
+- Új modul (OI1): `invoicing-own` váz, `invoicing_own_settings` tábla, `OwnInvoiceProvider` (minden művelet elutasít, `InvoiceProviderAvailability` és preflight), Tulajdonos-aktiválás nyilatkozatokkal és auditnaplóval, havi kvótakapu bérlői zár alatt, purger.
+- QA javítás: az aktiválás jog- és jelszóellenőrzése a szolgáltatásban van, élesben jóváhagyott nyilatkozat-verzió kell, a jogi bizonyíték külön, törlés ellen védett táblába kerül, a kvótazárhoz valódi kétkapcsolatos teszt készült.

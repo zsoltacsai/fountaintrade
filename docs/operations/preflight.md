@@ -61,6 +61,8 @@ docker compose ... exec -T app-<szín> php artisan ft:preflight --json
 | `billing-checkout-flag` | a `billing.checkout` flag platformszinten KI | `WARN`, ha BE |
 | `platform-flags` | a platformszinten bekapcsolt flagek listája | tájékoztató (`OK`) |
 | `invoicing-billingo-issuance` | az `INVOICING_BILLINGO_ISSUANCE_ENABLED` KI (a Billingo nem választható, élő számla nem készül) | `WARN`, ha BE (a pilot számlakiállítás nélkül indul: tulajdonosi döntés) |
+| `invoicing-own-issuance` | az `INVOICING_OWN_ISSUANCE_ENABLED` KI (a saját számlázó nem választható, élő számla nem készül) | `WARN`, ha BE (a pilot számlakiállítás nélkül indul: tulajdonosi döntés) |
+| `invoicing-own-declarations` | a saját számlázó nyilatkozat-szövegverziója jóváhagyott (`INVOICING_OWN_APPROVED_DECLARATIONS_VERSIONS`), ha a kiállítás BE és az `APP_ENV=production` | `FAIL`, ha a verzió `-draft` vagy nincs a jóváhagyott listában (jogi átnézés előtt élesben nem aktiválható, nem választható) |
 | `invoicing-billingo-endpoint` | BE kapcsolónál a Billingo API alap-URL-je `https://api.billingo.hu`; KI kapcsolónál nem használt | `FAIL`, ha BE és nem az |
 | `invoicing-development-issuer` | a fejlesztői számozó (`invoicing.development_issuer.enabled`) KI, vagy `local`/`testing` környezet | `WARN`, ha éles környezetben BE (a kód ott nem használja, de a beállítást el kell távolítani) |
 | `nav-invoice-endpoint` | a platformszintű `NAV_BASE_URL` a NAV teszt rendszerre mutat | `WARN`, ha nem |

@@ -11,5 +11,7 @@ interface InvoiceProviderRegistry
      */
     public function availableCodes(): array;
 
+    public function availableForTenant(InvoiceProvider $provider): bool;
+
     public function find(string $code): ?InvoiceProvider;
 }

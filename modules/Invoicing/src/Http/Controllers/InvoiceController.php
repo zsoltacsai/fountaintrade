@@ -209,7 +209,7 @@ final readonly class InvoiceController
         ]);
         $provider = $this->providers->find($validated['provider_code']);
 
-        if ($provider === null) {
+        if ($provider === null || ! $this->providers->availableForTenant($provider)) {
             throw ValidationException::withMessages([
                 'provider_code' => __('invoicing::invoicing.errors.provider_unavailable'),
             ]);
