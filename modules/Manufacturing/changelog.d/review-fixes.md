@@ -1,0 +1,1 @@
+- Átvizsgálási javítások: melléktermék-felülírás korlátja, hiánylista-bontás nyitó félkész rendelésekkel, 422 a becslés és hiánylista hibáira, kulcs-visszajátszás típus és tartalom szerint, indok a személyes adat exportban, cikkszám a hiányhibákban, jog-ellenőrzés a szolgáltatásokban, aktiválási zár, beállítások upsert, jogosultsági mátrix teszt.

@@ -24,7 +24,7 @@ final class ProductionErrors
         $parts = [];
 
         foreach ($exception->context as $product => $line) {
-            $label = ($products[(int) $product] ?? null)?->sku ?? __('manufacturing::errors.unknown_component');
+            $label = isset($products[(int) $product]) ? $products[(int) $product]->sku : __('manufacturing::errors.unknown_component');
             $figures = preg_match('/^\d+\.\d{3}\/\d+\.\d{3}$/', (string) $line) === 1 ? (string) $line : __('manufacturing::errors.insufficient_stock');
             $parts[] = $label.': '.$figures;
         }
