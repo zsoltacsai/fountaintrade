@@ -15,7 +15,9 @@ final class CompleteOwnPdfs extends Command
 {
     public const string NAME = 'ft:invoicing-own:complete-pdf';
 
-    protected $signature = self::NAME.' {--document= : Complete only this document id} {--tenant= : Complete only this tenant id} {--limit=100 : Maximum number of documents per run} {--approve-renderer-change : Render with the running renderer version although it differs from the recorded one (needs --document and --reason)} {--reason= : Operator reason for the approved renderer change}';
+    public const int MAXIMUM_BUDGET_SECONDS = 60;
+
+    protected $signature = self::NAME.' {--document= : Complete only this document id} {--tenant= : Complete only this tenant id} {--limit=100 : Maximum number of documents per run} {--max-seconds= : Do not start a new document after this many seconds (1-60, default from the configuration)} {--approve-renderer-change : Render with the running renderer version although it differs from the recorded one (needs --document and --reason)} {--reason= : Operator reason for the approved renderer change}';
 
     protected $description = 'Continue the interrupted first PDF rendering of issued own documents that have no stored PDF yet.';
 
@@ -27,8 +29,10 @@ final class CompleteOwnPdfs extends Command
         $approve = $this->option('approve-renderer-change') === true;
         $reason = is_string($this->option('reason')) ? trim((string) $this->option('reason')) : '';
 
-        if ($document === false || $tenant === false || $limit === false || $limit < 1 || $limit > 1000) {
-            $this->components->error('The document, tenant and limit options must be positive integers (limit at most 1000).');
+        $budget = $this->numericOption('max-seconds') ?? (int) config('invoicing-own.pdf.completion_budget_seconds');
+
+        if ($document === false || $tenant === false || $limit === false || $limit < 1 || $limit > 1000 || $budget === false || $budget < 1 || $budget > self::MAXIMUM_BUDGET_SECONDS) {
+            $this->components->error('The document, tenant, limit and max-seconds options must be positive integers (limit at most 1000, max-seconds at most 60).');
 
             return self::INVALID;
         }
@@ -42,7 +46,13 @@ final class CompleteOwnPdfs extends Command
         $stored = $skipped = $failed = 0;
         $minimumAge = $document === null ? (int) config('invoicing-own.pdf.pending_min_age_seconds') : 0;
 
+        $startedAt = hrtime(true);
+
         foreach ($pending->olderThan($minimumAge, $limit, $tenant, $document) as $row) {
+            if ((hrtime(true) - $startedAt) / 1_000_000_000 >= $budget) {
+                break;
+            }
+
             try {
                 $completion = $tenants->runAs($row['tenant_id'], static fn () => $pdf->complete($row['id'], $approve, null, $approve ? $reason : null));
             } catch (Throwable $failure) {

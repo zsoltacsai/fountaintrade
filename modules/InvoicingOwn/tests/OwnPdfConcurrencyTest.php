@@ -7,6 +7,8 @@ namespace FountainTrade\InvoicingOwn\Tests;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\InvoicingOwn\Models\OwnDocument;
 use FountainTrade\InvoicingOwn\Models\OwnDocumentFile;
+use FountainTrade\InvoicingOwn\Pdf\DompdfRenderer;
+use FountainTrade\InvoicingOwn\Pdf\OwnPdfStaging;
 use FountainTrade\InvoicingOwn\Pdf\PdfRenderer;
 use FountainTrade\InvoicingOwn\Providers\OwnInvoiceProvider;
 use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
@@ -88,6 +90,9 @@ final class OwnPdfConcurrencyTest extends TestCase
         $this->assertSame(['already_stored', 'stored'], $outcomes);
         $this->assertSame(1, OwnDocumentFile::withoutTenantScope()->count());
         $this->assertCount(1, Storage::disk('s3')->allFiles($prefix));
+
+        $renderer = new DompdfRenderer;
+        $this->assertFalse(Storage::disk('s3')->exists($this->app->make(OwnPdfStaging::class)->path($document, $renderer->name(), $renderer->version())));
     }
 
     /**

@@ -17,6 +17,7 @@ final class SpyPdfRenderer implements PdfRenderer
         private readonly PdfRenderer $inner = new DompdfRenderer,
         private readonly bool $failing = false,
         private readonly ?string $versionOverride = null,
+        private readonly int $delayMicroseconds = 0,
     ) {}
 
     public function name(): string
@@ -32,6 +33,10 @@ final class SpyPdfRenderer implements PdfRenderer
     public function render(PdfRenderRequest $request): string
     {
         $this->renders++;
+
+        if ($this->delayMicroseconds > 0) {
+            usleep($this->delayMicroseconds);
+        }
 
         if ($this->failing) {
             throw PdfRenderFailed::because('forced_failure');

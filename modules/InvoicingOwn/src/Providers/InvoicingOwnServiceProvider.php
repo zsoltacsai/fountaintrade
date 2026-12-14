@@ -60,7 +60,7 @@ final class InvoicingOwnServiceProvider extends ServiceProvider
         }
 
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
-            $schedule->command(CompleteOwnPdfs::NAME)->everyFiveMinutes()->withoutOverlapping();
+            $schedule->command(CompleteOwnPdfs::NAME)->everyFiveMinutes()->withoutOverlapping(10);
         });
 
         $this->loadViewsFrom(dirname(__DIR__, 2).'/resources/views', 'invoicing-own');

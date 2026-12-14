@@ -55,7 +55,8 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
 
     public function isAvailableForCurrentTenant(): bool
     {
-        return $this->activation->flagActive()
+        return config('invoicing-own.pdf_download_hardened') === true
+            && $this->activation->flagActive()
             && $this->activation->isActive()
             && $this->activation->declarationsApproved($this->activation->settings()?->declarations_version)
             && $this->activation->sellerProfile() !== null;

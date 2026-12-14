@@ -40,10 +40,14 @@ final readonly class IssueOwnDocument
      */
     public function issue(InvoiceData $invoice, string $operationKey): OwnDocument
     {
+        if (count($invoice->lines) > self::MAX_LINES) {
+            throw OwnIssueRefused::because('invalid_document', ['lines:too_many']);
+        }
+
         $existing = OwnDocument::query()->where('operation_key', $operationKey)->first();
 
         if ($existing !== null) {
-            if ($existing->invoice_id !== $invoice->id) {
+            if ($existing->invoice_id !== $invoice->id || $existing->tenant_id !== $invoice->tenantId) {
                 throw OwnIssueRefused::because('operation_key_conflict');
             }
 

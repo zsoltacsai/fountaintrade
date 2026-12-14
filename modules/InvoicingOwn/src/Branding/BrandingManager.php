@@ -53,17 +53,23 @@ final readonly class BrandingManager
         $logo = $this->logos->process($bytes);
         $tenantId = (int) $this->tenants->currentTenantId();
 
-        DB::table('invoicing_own_logos')->insertOrIgnore([
-            'tenant_id' => $tenantId,
-            'sha256' => $logo->sha256,
-            'mime' => $logo->mime,
-            'width' => $logo->width,
-            'height' => $logo->height,
-            'contents' => $logo->contents,
-            'created_at' => now(),
-        ]);
-
-        $this->save($actorId, ['logo_sha256' => $logo->sha256], 'invoicing-own.branding.logo_set', ['logo_sha256' => $logo->sha256]);
+        $this->save(
+            $actorId,
+            ['logo_sha256' => $logo->sha256],
+            'invoicing-own.branding.logo_set',
+            ['logo_sha256' => $logo->sha256],
+            static function () use ($tenantId, $logo): void {
+                DB::table('invoicing_own_logos')->insertOrIgnore([
+                    'tenant_id' => $tenantId,
+                    'sha256' => $logo->sha256,
+                    'mime' => $logo->mime,
+                    'width' => $logo->width,
+                    'height' => $logo->height,
+                    'contents' => $logo->contents,
+                    'created_at' => now(),
+                ]);
+            },
+        );
 
         return $logo;
     }
@@ -81,13 +87,18 @@ final readonly class BrandingManager
     /**
      * @param  array<string, mixed>  $attributes
      * @param  array<string, mixed>  $context
+     * @param  (callable(): void)|null  $beforeSave
      */
-    private function save(int $actorId, array $attributes, string $action, array $context = []): void
+    private function save(int $actorId, array $attributes, string $action, array $context = [], ?callable $beforeSave = null): void
     {
         $tenantId = (int) $this->tenants->currentTenantId();
 
-        $setting = DB::transaction(function () use ($tenantId, $attributes): OwnInvoicingSetting {
+        $setting = DB::transaction(function () use ($tenantId, $attributes, $beforeSave): OwnInvoicingSetting {
             DB::table('tenants')->where('id', $tenantId)->lockForUpdate()->value('id');
+            if ($beforeSave !== null) {
+                $beforeSave();
+            }
+
             $setting = OwnInvoicingSetting::query()->first() ?? new OwnInvoicingSetting;
             $setting->fill($attributes)->save();
 

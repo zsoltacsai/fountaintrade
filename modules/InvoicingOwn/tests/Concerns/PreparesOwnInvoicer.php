@@ -36,6 +36,7 @@ trait PreparesOwnInvoicer
     protected function useProfiles(?array $profiles = null): void
     {
         Storage::fake('s3');
+        config(['invoicing-own.pdf_download_hardened' => true]);
         $this->app->make('translator')->addLines([
             'stub.invoice.title' => 'Stub számla',
             'stub.legal.footer' => 'Stub kötelező jogi szöveg',
@@ -165,12 +166,12 @@ trait PreparesOwnInvoicer
     /**
      * @param  list<InvoiceLineData>|null  $lines
      */
-    protected function invoiceData(?string $sellerCountry = 'HU', int $id = 1, int $tenantId = 1, ?CarbonImmutable $invoiceDate = null, ?array $lines = null, ?int $netTotal = null, ?int $vatTotal = null, ?int $grossTotal = null): InvoiceData
+    protected function invoiceData(?string $sellerCountry = 'HU', int $id = 1, int $tenantId = 1, ?CarbonImmutable $invoiceDate = null, ?array $lines = null, ?int $netTotal = null, ?int $vatTotal = null, ?int $grossTotal = null, ?InvoiceStatus $status = null): InvoiceData
     {
         return new InvoiceData(
             id: $id,
             tenantId: $tenantId,
-            status: InvoiceStatus::Uncertain,
+            status: $status ?? InvoiceStatus::Uncertain,
             buyerName: 'Test Buyer',
             buyerTaxNumber: null,
             buyerCountryCode: 'HU',

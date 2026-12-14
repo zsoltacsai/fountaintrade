@@ -9,6 +9,7 @@ use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\Country\NumberingRules;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
+use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRejected;
 use FountainTrade\InvoicingOwn\Documents\IssueOwnDocument;
@@ -72,6 +73,49 @@ final class OwnLimitsTest extends TestCase
 
         $this->assertSame(1, OwnDocument::query()->count());
         $this->assertSame(2, $this->openSeriesRow()->next_sequence);
+    }
+
+    public function test_the_provider_stays_unavailable_until_the_download_hardening_gate_is_open(): void
+    {
+        $this->readyTenant();
+        $provider = $this->app->make(OwnInvoiceProvider::class);
+
+        $this->assertTrue($provider->isAvailableForCurrentTenant());
+
+        config(['invoicing-own.pdf_download_hardened' => false]);
+
+        $this->assertFalse($provider->isAvailableForCurrentTenant());
+        $this->assertFalse($provider->supportsOperation(InvoiceOperation::Issue));
+    }
+
+    public function test_a_replayed_operation_key_is_checked_against_the_invoice_tenant_and_the_line_limit(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $provider = $this->app->make(OwnInvoiceProvider::class);
+        $invoiceId = $this->insertInvoiceRow($tenantId, 'replay-key');
+        $first = $provider->issue($this->invoiceWithLines($invoiceId, $tenantId, 2), new InvoiceProviderCredentials('own', []), 'replay-key');
+
+        $again = $provider->issue($this->invoiceWithLines($invoiceId, $tenantId, 2), new InvoiceProviderCredentials('own', []), 'replay-key');
+        $this->assertSame($first->invoiceNumber, $again->invoiceNumber);
+
+        try {
+            $provider->issue($this->invoiceWithLines($invoiceId, $tenantId, IssueOwnDocument::MAX_LINES + 1), new InvoiceProviderCredentials('own', []), 'replay-key');
+            $this->fail('A replay above the line limit must be refused.');
+        } catch (InvoiceProviderRejected $rejected) {
+            $this->assertSame('invalid_document', $rejected->reason);
+            $this->assertContains('lines:too_many', $rejected->details);
+        }
+
+        $other = $this->insertInvoiceRow($tenantId, 'replay-other');
+
+        try {
+            $provider->issue($this->invoiceWithLines($other, $tenantId, 2), new InvoiceProviderCredentials('own', []), 'replay-key');
+            $this->fail('A key of another invoice must be refused.');
+        } catch (InvoiceProviderRejected $rejected) {
+            $this->assertSame('operation_key_conflict', $rejected->reason);
+        }
+
+        $this->assertSame(1, OwnDocument::query()->count());
     }
 
     public function test_the_hundredth_series_can_be_opened_and_the_next_one_is_refused(): void

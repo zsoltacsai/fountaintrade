@@ -30,9 +30,10 @@ final readonly class DompdfRenderer implements PdfRenderer
     public function render(PdfRenderRequest $request): string
     {
         $this->ensureMemory();
+        $options = $this->options();
 
         try {
-            $dompdf = new Dompdf($this->options());
+            $dompdf = new Dompdf($options);
             $dompdf->setPaper('A4');
             $dompdf->loadHtml($request->html, 'UTF-8');
             $dompdf->addInfo('Title', $request->title);
@@ -77,8 +78,16 @@ final readonly class DompdfRenderer implements PdfRenderer
 
     private function directory(string $path): string
     {
-        if (! is_dir($path)) {
-            mkdir($path, 0700, true);
+        if ($path === '') {
+            throw PdfRenderFailed::because('directory_not_configured');
+        }
+
+        if (! is_dir($path) && ! @mkdir($path, 0700, true) && ! is_dir($path)) {
+            throw PdfRenderFailed::because('directory_not_creatable');
+        }
+
+        if (! is_writable($path)) {
+            throw PdfRenderFailed::because('directory_not_writable');
         }
 
         return $path;

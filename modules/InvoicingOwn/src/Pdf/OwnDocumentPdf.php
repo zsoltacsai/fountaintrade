@@ -22,6 +22,7 @@ final readonly class OwnDocumentPdf
         private PdfRenderer $renderer,
         private DocumentHtml $html,
         private InvoicePdfStore $store,
+        private OwnPdfStaging $staging,
         private AuditLog $audit,
     ) {}
 
@@ -38,7 +39,9 @@ final readonly class OwnDocumentPdf
 
     public function complete(int $documentId, bool $approveRendererChange = false, ?int $approvedBy = null, ?string $reason = null): PdfCompletion
     {
-        return DB::transaction(function () use ($documentId, $approveRendererChange, $approvedBy, $reason): PdfCompletion {
+        $staged = null;
+
+        $completion = DB::transaction(function () use ($documentId, $approveRendererChange, $approvedBy, $reason, &$staged): PdfCompletion {
             $document = OwnDocument::query()->whereKey($documentId)->lockForUpdate()->firstOrFail();
 
             if (OwnDocumentFile::query()->where('document_id', $document->id)->lockForUpdate()->exists()) {
@@ -70,17 +73,35 @@ final readonly class OwnDocumentPdf
                 ], $approvedBy);
             }
 
-            $payload = $this->payload($document);
-            $bytes = $this->renderer->render(new PdfRenderRequest(
-                $this->html->render($payload, false),
-                $this->html->title($payload, false),
-                $document->issued_at,
-                $this->html->pageLabel($payload),
-            ));
+            $bytes = $this->staging->read($document, $this->renderer->name(), $this->renderer->version());
+
+            if ($bytes === null) {
+                $payload = $this->payload($document);
+                $bytes = $this->renderer->render(new PdfRenderRequest(
+                    $this->html->render($payload, false),
+                    $this->html->title($payload, false),
+                    $document->issued_at,
+                    $this->html->pageLabel($payload),
+                ));
+                $this->staging->write($document, $this->renderer->name(), $this->renderer->version(), $bytes);
+            }
+
+            $digest = hash('sha256', $bytes);
+            $stored = $this->store->store($document->invoice_id, $bytes);
+
+            if ($stored->sha256 !== $digest) {
+                throw new RuntimeException('The archived own invoice PDF differs from the rendered one.');
+            }
+
+            $archived = $this->store->contents($document->invoice_id);
+
+            if ($archived === null || ! hash_equals($digest, hash('sha256', $archived))) {
+                throw new RuntimeException('The archived own invoice PDF could not be read back with the rendered digest.');
+            }
 
             OwnDocumentFile::query()->create([
                 'document_id' => $document->id,
-                'sha256' => hash('sha256', $bytes),
+                'sha256' => $digest,
                 'sha3_512' => hash('sha3-512', $bytes),
                 'bytes' => strlen($bytes),
                 'rendered_at' => now(),
@@ -88,14 +109,16 @@ final readonly class OwnDocumentPdf
                 'renderer_version' => $this->renderer->version(),
             ]);
 
-            $stored = $this->store->store($document->invoice_id, $bytes);
-
-            if ($stored->sha256 !== hash('sha256', $bytes)) {
-                throw new RuntimeException('The archived own invoice PDF differs from the rendered one.');
-            }
+            $staged = $document;
 
             return PdfCompletion::Stored;
         });
+
+        if ($staged !== null && DB::transactionLevel() === 0) {
+            $this->staging->discard($staged, $this->renderer->name(), $this->renderer->version());
+        }
+
+        return $completion;
     }
 
     /**

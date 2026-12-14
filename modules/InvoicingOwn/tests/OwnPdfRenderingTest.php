@@ -10,10 +10,13 @@ use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
+use FountainTrade\InvoicingOwn\Branding\BrandingManager;
 use FountainTrade\InvoicingOwn\Models\OwnDocument;
 use FountainTrade\InvoicingOwn\Models\OwnDocumentFile;
+use FountainTrade\InvoicingOwn\Models\OwnInvoicingSetting;
 use FountainTrade\InvoicingOwn\Models\OwnLogo;
 use FountainTrade\InvoicingOwn\Pdf\DompdfRenderer;
+use FountainTrade\InvoicingOwn\Pdf\PdfRenderFailed;
 use FountainTrade\InvoicingOwn\Pdf\PdfRenderRequest;
 use FountainTrade\InvoicingOwn\Providers\OwnInvoiceProvider;
 use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
@@ -21,7 +24,9 @@ use FountainTrade\InvoicingOwn\Tests\Support\PdfText;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Tests\TestCase;
 
 final class OwnPdfRenderingTest extends TestCase
@@ -165,6 +170,41 @@ final class OwnPdfRenderingTest extends TestCase
         $this->actingAs($owner)->postJson($url, ['logo' => UploadedFile::fake()->createWithContent('logo.jpg', $this->image('jpeg', 600, 200))])->assertOk();
         $this->assertSame(2, OwnLogo::query()->count());
         $this->actingAs($owner)->deleteJson(route('invoicing.own.branding.logo.destroy'))->assertOk()->assertJsonPath('branding.has_logo', false);
+    }
+
+    public function test_a_failing_settings_save_leaves_no_logo_row_behind(): void
+    {
+        [, $owner] = $this->readyTenant();
+        $event = 'eloquent.saving: '.OwnInvoicingSetting::class;
+        Event::listen($event, static function (): never {
+            throw new RuntimeException('forced settings failure');
+        });
+
+        try {
+            $this->app->make(BrandingManager::class)->storeLogo($owner->id, $this->image('png', 50, 50));
+            $this->fail('The failing settings save must surface.');
+        } catch (RuntimeException) {
+            Event::forget($event);
+        }
+
+        $this->assertSame(0, OwnLogo::query()->count());
+        $this->assertNull(OwnInvoicingSetting::query()->first()?->logo_sha256);
+    }
+
+    public function test_an_unwritable_work_directory_fails_with_a_clear_code(): void
+    {
+        config(['invoicing-own.pdf.work_directory' => '/proc/own-pdf-work']);
+
+        try {
+            (new DompdfRenderer)->render(new PdfRenderRequest('<p>x</p>', 't', CarbonImmutable::now(), '{PAGE}'));
+            $this->fail('An unusable work directory must fail.');
+        } catch (PdfRenderFailed $failure) {
+            $this->assertSame('directory_not_creatable', $failure->getMessage());
+        }
+
+        config(['invoicing-own.pdf.work_directory' => '']);
+        $this->expectExceptionMessage('directory_not_configured');
+        (new DompdfRenderer)->render(new PdfRenderRequest('<p>x</p>', 't', CarbonImmutable::now(), '{PAGE}'));
     }
 
     public function test_the_footer_text_has_a_documented_upper_bound(): void

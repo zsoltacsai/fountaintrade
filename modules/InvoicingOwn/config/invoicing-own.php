@@ -17,7 +17,10 @@ return [
         'monthly_limit_key' => 'own_invoices_per_month',
         'hard_limit_multiple' => 3,
     ],
+    'pdf_download_hardened' => false,
     'pdf' => [
+        'staging_disk' => config('filesystems.app_files', 's3'),
+        'completion_budget_seconds' => 45,
         'work_directory' => storage_path('app/own-pdf/work'),
         'chroot' => storage_path('app/own-pdf/chroot'),
         'pending_alert_minutes' => 15,
