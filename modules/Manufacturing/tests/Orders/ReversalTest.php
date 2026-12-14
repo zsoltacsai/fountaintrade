@@ -98,6 +98,21 @@ final class ReversalTest extends TestCase
         $this->assertSame(0, DB::table('manufacturing_completions')->whereNotNull('actor_id')->count());
     }
 
+    public function test_a_reversal_replays_only_for_the_same_reason(): void
+    {
+        $this->activate($this->bom());
+        $this->receive('FLOUR', '10');
+        $this->receive('YEAST', '1');
+        $id = $this->releasedOrder();
+        $completion = (int) $this->complete($id, ['good_quantity' => '2'])->assertCreated()->json('completion.id');
+        $payload = ['operation_key' => 'rev-reason-0001', 'reason' => 'Wrong batch'];
+
+        $first = $this->reverse($id, $completion, $payload)->assertCreated();
+
+        $this->reverse($id, $completion, $payload)->assertOk()->assertJsonPath('completion.id', $first->json('completion.id'));
+        $this->reverse($id, $completion, array_replace($payload, ['reason' => 'Another reason']))->assertStatus(422)->assertJsonValidationErrors('operation_key');
+    }
+
     public function test_a_by_product_override_is_capped_to_a_multiple_of_the_expected_quantity(): void
     {
         $this->activate($this->bom(['outputs' => [['sku' => 'CRUST', 'quantity' => '0,1']]]));

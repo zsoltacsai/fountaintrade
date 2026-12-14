@@ -4,10 +4,21 @@ declare(strict_types=1);
 
 namespace FountainTrade\Manufacturing\Tests\Authorization;
 
+use Closure;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Manufacturing\Contracts\BomFulfilment;
+use FountainTrade\Manufacturing\Models\Bom;
+use FountainTrade\Manufacturing\Models\Completion;
+use FountainTrade\Manufacturing\Models\ProductionOrder;
 use FountainTrade\Manufacturing\Orders\AssemblyService;
+use FountainTrade\Manufacturing\Orders\CompletionInput;
+use FountainTrade\Manufacturing\Orders\CompletionWriter;
 use FountainTrade\Manufacturing\Orders\OrderInput;
 use FountainTrade\Manufacturing\Orders\ProductionOrderWriter;
+use FountainTrade\Manufacturing\Orders\ReversalWriter;
+use FountainTrade\Manufacturing\Services\BomInput;
+use FountainTrade\Manufacturing\Services\BomLineInput;
+use FountainTrade\Manufacturing\Services\BomWriter;
 use FountainTrade\Manufacturing\Settings\ManufacturingSettingsData;
 use FountainTrade\Manufacturing\Settings\SettingsStore;
 use FountainTrade\Manufacturing\Tests\Concerns\InteractsWithManufacturingTenants;
@@ -109,43 +120,76 @@ final class PermissionMatrixTest extends TestCase
 
     public function test_the_services_refuse_a_caller_without_the_permission(): void
     {
-        $this->enableFeature('manufacturing.boms');
-        $this->enableFeature('manufacturing.orders');
         [$tenantId, $cashier] = $this->tenantWithMember(SystemRole::Cashier);
-        $this->actAsTenant($tenantId);
-        $locationId = $this->createLocation($tenantId);
-        $productId = $this->createProduct($tenantId, 'BREAD', 'finished_good');
+        $calls = $this->serviceCalls($tenantId, $cashier->id);
         $this->actingAs($cashier);
 
-        $calls = [
-            fn () => $this->app->make(ProductionOrderWriter::class)->create(new OrderInput($productId, $locationId, '1'), $cashier->id),
-            fn () => $this->app->make(AssemblyService::class)->assemble(new OrderInput($productId, $locationId, '1'), 'assemble-deny-1', null, null, $cashier->id),
-            fn () => $this->app->make(SettingsStore::class)->update(ManufacturingSettingsData::defaults(), $cashier->id),
-        ];
+        $this->assertEveryCallIsRefused($calls);
+    }
 
-        foreach ($calls as $call) {
+    public function test_the_services_refuse_a_guest_caller(): void
+    {
+        [$tenantId] = $this->tenantWithMember();
+        $calls = $this->serviceCalls($tenantId, null);
+
+        $this->assertEveryCallIsRefused($calls);
+    }
+
+    /**
+     * @param  array<string, Closure(): mixed>  $calls
+     */
+    private function assertEveryCallIsRefused(array $calls): void
+    {
+        foreach ($calls as $name => $call) {
             try {
                 $call();
-                $this->fail('A service call without the permission was accepted.');
+                $this->fail("{$name} was accepted without the permission.");
             } catch (AuthorizationException) {
                 $this->addToAssertionCount(1);
             }
         }
 
         $this->assertSame(0, DB::table('manufacturing_orders')->count());
+        $this->assertSame(0, DB::table('manufacturing_boms')->count());
+        $this->assertSame(0, DB::table('manufacturing_completions')->count());
     }
 
-    public function test_the_services_refuse_a_guest_caller(): void
+    /**
+     * @return array<string, Closure(): mixed>
+     */
+    private function serviceCalls(int $tenantId, ?int $actorId): array
     {
         $this->enableFeature('manufacturing.boms');
         $this->enableFeature('manufacturing.orders');
-        [$tenantId] = $this->tenantWithMember();
         $this->actAsTenant($tenantId);
         $locationId = $this->createLocation($tenantId);
         $productId = $this->createProduct($tenantId, 'BREAD', 'finished_good');
+        $orders = $this->app->make(ProductionOrderWriter::class);
+        $boms = $this->app->make(BomWriter::class);
+        $bomInput = new BomInput($productId, '1', BomFulfilment::MakeToStock, lines: [new BomLineInput($productId, '1')]);
+        $orderInput = new OrderInput($productId, $locationId, '1');
+        $bom = new Bom;
+        $order = new ProductionOrder;
 
-        $this->expectException(AuthorizationException::class);
-
-        $this->app->make(ProductionOrderWriter::class)->create(new OrderInput($productId, $locationId, '1'), null);
+        return [
+            'BomWriter::create' => fn () => $boms->create($bomInput, $actorId),
+            'BomWriter::update' => fn () => $boms->update($bom, $bomInput, $actorId),
+            'BomWriter::appendLine' => fn () => $boms->appendLine($bom, new BomLineInput($productId, '1'), $actorId),
+            'BomWriter::removeLine' => fn () => $boms->removeLine($bom, 1, false, $actorId),
+            'BomWriter::newVersion' => fn () => $boms->newVersion($bom, $actorId),
+            'BomWriter::activate' => fn () => $boms->activate($bom, $actorId),
+            'BomWriter::archive' => fn () => $boms->archive($bom, $actorId),
+            'BomWriter::delete' => fn () => $boms->delete($bom, $actorId),
+            'ProductionOrderWriter::create' => fn () => $orders->create($orderInput, $actorId),
+            'ProductionOrderWriter::update' => fn () => $orders->update($order, $orderInput, $actorId),
+            'ProductionOrderWriter::release' => fn () => $orders->release($order, $actorId),
+            'ProductionOrderWriter::start' => fn () => $orders->start($order, $actorId),
+            'ProductionOrderWriter::close' => fn () => $orders->close($order, 'Reason', $actorId),
+            'ProductionOrderWriter::cancel' => fn () => $orders->cancel($order, 'Reason', $actorId),
+            'CompletionWriter::complete' => fn () => $this->app->make(CompletionWriter::class)->complete($order, new CompletionInput('deny-complete-1', '1'), $actorId),
+            'ReversalWriter::reverse' => fn () => $this->app->make(ReversalWriter::class)->reverse($order, new Completion, 'deny-reverse-1', 'Reason', $actorId),
+            'AssemblyService::assemble' => fn () => $this->app->make(AssemblyService::class)->assemble($orderInput, 'assemble-deny-1', null, null, $actorId),
+            'SettingsStore::update' => fn () => $this->app->make(SettingsStore::class)->update(ManufacturingSettingsData::defaults(), $actorId),
+        ];
     }
 }

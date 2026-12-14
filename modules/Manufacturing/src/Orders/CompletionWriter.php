@@ -80,16 +80,17 @@ final readonly class CompletionWriter
             throw InvalidProduction::invalidCompletion();
         }
 
-        $replay = $this->replay($order, $key, $good, $scrap, $lotNumber);
+        $fingerprint = $this->fingerprint($input, $good, $scrap, $lotNumber, $expiresOn);
+        $replay = $this->replay($order, $key, $good, $scrap, $lotNumber, $expiresOn, $fingerprint);
 
         if ($replay !== null) {
             return $replay;
         }
 
         try {
-            return $this->book($order, $input, $key, $good, $scrap, $lotNumber, $expiresOn, $actorId);
+            return $this->book($order, $input, $key, $good, $scrap, $lotNumber, $expiresOn, $fingerprint, $actorId);
         } catch (UniqueConstraintViolationException) {
-            return $this->replay($order, $key, $good, $scrap, $lotNumber) ?? throw InvalidProduction::operationKeyReused();
+            return $this->replay($order, $key, $good, $scrap, $lotNumber, $expiresOn, $fingerprint) ?? throw InvalidProduction::operationKeyReused();
         } catch (InvalidProduction $exception) {
             $this->reportShortages($order, $exception, $actorId);
 
@@ -119,11 +120,11 @@ final readonly class CompletionWriter
         }
     }
 
-    private function book(ProductionOrder $order, CompletionInput $input, string $key, int $good, int $scrap, ?string $lotNumber, ?string $expiresOn, ?int $actorId): Completion
+    private function book(ProductionOrder $order, CompletionInput $input, string $key, int $good, int $scrap, ?string $lotNumber, ?string $expiresOn, string $fingerprint, ?int $actorId): Completion
     {
-        return DB::transaction(function () use ($order, $input, $key, $good, $scrap, $lotNumber, $expiresOn, $actorId): Completion {
+        return DB::transaction(function () use ($order, $input, $key, $good, $scrap, $lotNumber, $expiresOn, $fingerprint, $actorId): Completion {
             $locked = ProductionOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
-            $replay = $this->replay($locked, $key, $good, $scrap, $lotNumber);
+            $replay = $this->replay($locked, $key, $good, $scrap, $lotNumber, $expiresOn, $fingerprint);
 
             if ($replay !== null) {
                 return $replay;
@@ -166,6 +167,7 @@ final readonly class CompletionWriter
                 'lot_number' => $lotNumber,
                 'expires_on' => $expiresOn,
                 'operation_key' => $key,
+                'request_fingerprint' => $fingerprint,
                 'actor_id' => $actorId,
                 'occurred_at' => now(),
             ] + ($costs === null ? [] : [
@@ -232,7 +234,7 @@ final readonly class CompletionWriter
         });
     }
 
-    private function replay(ProductionOrder $order, string $key, int $good, int $scrap, ?string $lotNumber): ?Completion
+    private function replay(ProductionOrder $order, string $key, int $good, int $scrap, ?string $lotNumber, ?string $expiresOn, string $fingerprint): ?Completion
     {
         $existing = Completion::query()->where('operation_key', $key)->first();
 
@@ -244,13 +246,26 @@ final readonly class CompletionWriter
             && $existing->type === 'completion'
             && Quantity::toMillis($existing->good_quantity) === $good
             && Quantity::toMillis($existing->scrap_quantity) === $scrap
-            && $existing->lot_number === $lotNumber;
+            && $existing->lot_number === $lotNumber
+            && ($existing->request_fingerprint === null
+                ? $existing->expires_on?->toDateString() === $expiresOn
+                : hash_equals($existing->request_fingerprint, $fingerprint));
 
         if (! $sameContent) {
             throw InvalidProduction::operationKeyReused();
         }
 
         return $existing->load('lines.lots');
+    }
+
+    private function fingerprint(CompletionInput $input, int $good, int $scrap, ?string $lotNumber, ?string $expiresOn): string
+    {
+        $substitutions = $input->substitutions;
+        $byProducts = array_map(static fn (string $quantity): string => trim($quantity), $input->byProducts);
+        ksort($substitutions);
+        ksort($byProducts);
+
+        return hash('sha256', json_encode([$good, $scrap, $lotNumber, $expiresOn, $substitutions, $byProducts], JSON_THROW_ON_ERROR));
     }
 
     /**

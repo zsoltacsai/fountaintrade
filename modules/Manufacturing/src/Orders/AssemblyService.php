@@ -29,7 +29,11 @@ final readonly class AssemblyService
                 && $order->product_id === $input->productId
                 && Quantity::toMillis($order->planned_quantity) === Quantity::toMillis($input->plannedQuantity)
                 && Quantity::toMillis($existing->good_quantity) === Quantity::toMillis($input->plannedQuantity)
-                && $existing->lot_number === $this->lot($lotNumber);
+                && $order->location_id === $input->locationId
+                && $order->due_on?->toDateString() === InputNormalizer::date($input->dueOn)
+                && $order->note === InputNormalizer::text($input->note, 500)
+                && $existing->lot_number === InputNormalizer::text($lotNumber, 64)
+                && $existing->expires_on?->toDateString() === InputNormalizer::date($expiresOn);
 
             if (! $sameContent) {
                 throw InvalidProduction::operationKeyReused();
@@ -45,12 +49,5 @@ final readonly class AssemblyService
 
             return ProductionOrder::query()->with('components')->findOrFail($order->id);
         });
-    }
-
-    private function lot(?string $value): ?string
-    {
-        $trimmed = $value === null ? null : trim($value);
-
-        return $trimmed === null || $trimmed === '' ? null : mb_substr($trimmed, 0, 64);
     }
 }

@@ -14,8 +14,10 @@ use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Manufacturing\Contracts\InvalidProduction;
 use FountainTrade\Manufacturing\Models\Completion;
 use FountainTrade\Manufacturing\Models\ProductionOrder;
+use FountainTrade\Manufacturing\Orders\AssemblyService;
 use FountainTrade\Manufacturing\Orders\CompletionInput;
 use FountainTrade\Manufacturing\Orders\CompletionWriter;
+use FountainTrade\Manufacturing\Orders\OrderInput;
 use FountainTrade\Manufacturing\Orders\ProductionOrderWriter;
 use FountainTrade\Manufacturing\Settings\ManufacturingMode;
 use FountainTrade\Manufacturing\Settings\ManufacturingSettingsData;
@@ -275,6 +277,69 @@ final class CompletionTest extends TestCase
         $this->actingAs($this->owner)->postJson(route('manufacturing.orders.reverse', [$id, $first->json('completion.id')]), ['operation_key' => 'key-rev-00001', 'reason' => 'Wrong batch'])->assertCreated();
         $this->complete($id, ['good_quantity' => '2', 'operation_key' => 'key-rev-00001'])->assertStatus(422)->assertJsonValidationErrors('operation_key');
         $this->assertSame(2, DB::table('manufacturing_completions')->count());
+    }
+
+    public function test_every_field_of_a_completion_request_is_part_of_the_replay_check(): void
+    {
+        $this->receive('FLOUR', '8');
+        $this->receive('YEAST', '2');
+        $id = $this->releasedOrder();
+        $base = ['good_quantity' => '2', 'lot_number' => 'L-1', 'expires_on' => '2030-01-01', 'operation_key' => 'key-fields-0001', 'by_products' => [['sku' => 'YEAST', 'quantity' => '1']], 'substitutions' => [['component_sku' => 'FLOUR', 'substitute_sku' => 'YEAST']]];
+        $first = $this->complete($id, array_replace($base, ['by_products' => [], 'substitutions' => []]))->assertCreated();
+
+        $this->complete($id, array_replace($base, ['by_products' => [], 'substitutions' => []]))->assertOk()->assertJsonPath('completion.id', $first->json('completion.id'));
+
+        foreach (['expires_on' => '2031-01-01', 'lot_number' => 'L-2', 'by_products' => $base['by_products'], 'substitutions' => $base['substitutions']] as $field => $value) {
+            $this->complete($id, array_replace($base, ['by_products' => [], 'substitutions' => [], $field => $value]))->assertStatus(422)->assertJsonValidationErrors('operation_key');
+        }
+
+        $this->assertSame(1, DB::table('manufacturing_completions')->count());
+    }
+
+    public function test_a_legacy_completion_without_a_fingerprint_is_still_compared_by_its_fields(): void
+    {
+        $this->receive('FLOUR', '8');
+        $this->receive('YEAST', '2');
+        $id = $this->releasedOrder();
+        $payload = ['good_quantity' => '2', 'expires_on' => '2030-01-01', 'lot_number' => 'L-1', 'operation_key' => 'key-legacy-0001'];
+        $this->complete($id, $payload)->assertCreated();
+        DB::table('manufacturing_completions')->update(['request_fingerprint' => null]);
+
+        $this->complete($id, $payload)->assertOk();
+        $this->complete($id, array_replace($payload, ['expires_on' => '2031-01-01']))->assertStatus(422)->assertJsonValidationErrors('operation_key');
+    }
+
+    public function test_every_field_of_an_assembly_request_is_part_of_the_replay_check(): void
+    {
+        $this->receive('FLOUR', '4');
+        $this->receive('YEAST', '1');
+        $otherLocation = $this->createLocation($this->tenantId);
+        $payload = ['product_sku' => 'BREAD', 'location_id' => $this->locationId, 'planned_quantity' => '10', 'operation_key' => 'assemble-fields-1', 'lot_number' => 'A-1', 'expires_on' => '2030-01-01', 'note' => 'First'];
+        $first = $this->actingAs($this->owner)->postJson(route('manufacturing.orders.assemble'), $payload)->assertCreated();
+
+        $this->actingAs($this->owner)->postJson(route('manufacturing.orders.assemble'), $payload)->assertCreated()->assertJsonPath('order.id', $first->json('order.id'));
+
+        foreach (['expires_on' => '2031-01-01', 'location_id' => $otherLocation, 'note' => 'Other', 'lot_number' => 'A-2', 'planned_quantity' => '5'] as $field => $value) {
+            $this->actingAs($this->owner)->postJson(route('manufacturing.orders.assemble'), array_replace($payload, [$field => $value]))->assertStatus(422)->assertJsonValidationErrors('operation_key');
+        }
+
+        $this->assertSame(1, DB::table('manufacturing_orders')->count());
+    }
+
+    public function test_the_assembly_service_compares_the_due_date_of_a_replayed_key(): void
+    {
+        $this->receive('FLOUR', '4');
+        $this->receive('YEAST', '1');
+        $productId = (int) DB::table('catalog_products')->where('sku', 'BREAD')->value('id');
+        $service = $this->app->make(AssemblyService::class);
+        $this->actingAs($this->owner);
+
+        $first = $service->assemble(new OrderInput($productId, $this->locationId, '10', '2030-02-01'), 'assemble-due-0001', null, null, $this->owner->id);
+
+        $this->assertSame($first->id, $service->assemble(new OrderInput($productId, $this->locationId, '10', '2030-02-01'), 'assemble-due-0001', null, null, $this->owner->id)->id);
+        $this->expectException(InvalidProduction::class);
+
+        $service->assemble(new OrderInput($productId, $this->locationId, '10', '2030-03-01'), 'assemble-due-0001', null, null, $this->owner->id);
     }
 
     public function test_completions_are_immutable_and_covered_by_the_purge(): void
