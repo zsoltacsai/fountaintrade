@@ -17,6 +17,7 @@ use FountainTrade\Channels\Contracts\FieldGroup;
 use FountainTrade\Channels\Contracts\InboundNotice;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
 use FountainTrade\Channels\Contracts\PriceBasis;
+use FountainTrade\Channels\Contracts\PushItemResult;
 use FountainTrade\Channels\Contracts\PushResult;
 use FountainTrade\Channels\Contracts\RemoteOrder;
 use FountainTrade\Channels\Contracts\RemoteOrderPage;
@@ -181,7 +182,67 @@ final readonly class WooCommerceConnector implements ChannelConnector
 
     public function pushStock(ConnectionAccess $access, array $items): PushResult
     {
-        throw $this->notAvailable();
+        if (count($items) > self::BATCH_SIZE) {
+            throw InvalidChannelOperation::because('batch_too_large');
+        }
+
+        $results = [];
+        $groups = [];
+
+        foreach ($items as $item) {
+            if (preg_match('/^\d{1,9}$/', $item->quantity) !== 1 || preg_match('/^\d+$/', $item->externalId) !== 1) {
+                $results[] = PushItemResult::rejected($item->externalId, 'invalid_quantity');
+
+                continue;
+            }
+
+            $groups[$item->externalParentId ?? ''][] = ['id' => (int) $item->externalId, 'stock_quantity' => (int) $item->quantity];
+        }
+
+        foreach ($groups as $parent => $updates) {
+            $path = $parent === '' ? 'products/batch' : 'products/'.rawurlencode((string) $parent).'/variations/batch';
+            $body = $this->client->post($access, $path, ['update' => $updates])->body;
+            $rows = is_array($body['update'] ?? null) ? $body['update'] : [];
+            $answered = [];
+
+            foreach ($rows as $row) {
+                if (! is_array($row) || ! is_scalar($row['id'] ?? null)) {
+                    continue;
+                }
+
+                $id = (string) $row['id'];
+                $answered[(int) $id] = true;
+                $results[] = $this->stockResult($id, $row);
+            }
+
+            foreach ($updates as $update) {
+                if (! isset($answered[$update['id']])) {
+                    $results[] = PushItemResult::retryable((string) $update['id'], 'no_result');
+                }
+            }
+        }
+
+        return new PushResult($results);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $row
+     */
+    private function stockResult(string $id, array $row): PushItemResult
+    {
+        $error = $row['error'] ?? null;
+
+        if (is_array($error)) {
+            $code = is_string($error['code'] ?? null) ? $error['code'] : '';
+
+            return PushItemResult::rejected($id, str_ends_with($code, '_invalid_id') ? 'remote_missing' : 'rejected');
+        }
+
+        if (($row['manage_stock'] ?? null) === false || ! array_key_exists('stock_quantity', $row) || $row['stock_quantity'] === null) {
+            return PushItemResult::rejected($id, 'stock_not_managed');
+        }
+
+        return PushItemResult::ok($id);
     }
 
     public function pushPrices(ConnectionAccess $access, array $items): PushResult

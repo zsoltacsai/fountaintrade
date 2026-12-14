@@ -19,6 +19,10 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $external_sku
  * @property LinkStatus $status
  * @property string $matched_by
+ * @property string|null $stock_synced_hash
+ * @property string|null $price_synced_hash
+ * @property string|null $product_synced_hash
+ * @property string|null $warning
  * @property int|null $created_by
  * @property CarbonImmutable|null $created_at
  */

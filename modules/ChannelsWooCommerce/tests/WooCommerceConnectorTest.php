@@ -10,7 +10,6 @@ use FountainTrade\Channels\Contracts\ConnectorFailure;
 use FountainTrade\Channels\Contracts\ConnectorFailureReason;
 use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
-use FountainTrade\Channels\Contracts\OutboundStock;
 use FountainTrade\Channels\Contracts\OutboundTarget;
 use FountainTrade\ChannelsWooCommerce\Http\WooCommerceClient;
 use FountainTrade\ChannelsWooCommerce\Tests\Support\Fixtures;
@@ -347,7 +346,6 @@ final class WooCommerceConnectorTest extends TestCase
     {
         $connector = $this->connector($this->factory([]));
         $calls = [
-            fn () => $connector->pushStock($this->access(), [new OutboundStock('1', '1')]),
             fn () => $connector->pushPrices($this->access(), []),
             fn () => $connector->upsertProducts($this->access(), []),
             fn () => $connector->registerWebhooks($this->access(), 'https://app.example/h', 'secret'),

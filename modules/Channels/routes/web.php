@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use FountainTrade\Channels\Http\Controllers\ConnectionController;
 use FountainTrade\Channels\Http\Controllers\HelpController;
+use FountainTrade\Channels\Http\Controllers\OutboundController;
 use FountainTrade\Channels\Http\Controllers\OverviewController;
 use FountainTrade\Channels\Http\Controllers\ProductLinkController;
 use FountainTrade\Channels\Http\Controllers\WizardController;
@@ -54,6 +55,9 @@ Route::middleware(['web', 'feature:channels.connections', 'auth', 'verified', 't
             Route::get('links/products', [ProductLinkController::class, 'search'])->name('links.search');
             Route::post('links/exclude', [ProductLinkController::class, 'exclude'])->name('links.exclude');
             Route::delete('links/{link}', [ProductLinkController::class, 'destroy'])->whereNumber('link')->name('links.destroy');
+            Route::get('outbound', [OutboundController::class, 'show'])->middleware('feature:channels.stock-sync')->name('outbound.show');
+            Route::put('outbound', [OutboundController::class, 'update'])->middleware('feature:channels.stock-sync')->name('outbound.update');
+            Route::post('outbound/live', [OutboundController::class, 'live'])->middleware(['feature:channels.stock-sync', 'password.confirm'])->name('outbound.live');
             Route::get('wizard', [WizardController::class, 'show'])->name('wizard.show');
             Route::post('wizard/start', [WizardController::class, 'start'])->name('wizard.start');
             Route::post('wizard/{run}/resume', [WizardController::class, 'resume'])->whereNumber('run')->name('wizard.resume');

@@ -6,6 +6,9 @@ namespace FountainTrade\Channels\Providers;
 
 use FountainTrade\Catalog\Events\ProductArchived;
 use FountainTrade\Catalog\Events\ProductDeleted;
+use FountainTrade\Channels\Console\DispatchOutboundCommand;
+use FountainTrade\Channels\Console\PauseConnectionCommand;
+use FountainTrade\Channels\Console\ResumeConnectionCommand;
 use FountainTrade\Channels\Contracts\ConnectionDirectory;
 use FountainTrade\Channels\Contracts\ConnectorRegistry;
 use FountainTrade\Channels\Contracts\InvalidChannelOperation;
@@ -15,6 +18,7 @@ use FountainTrade\Channels\Events\ProductLinksChanged;
 use FountainTrade\Channels\Http\ChannelsErrorRenderer;
 use FountainTrade\Channels\Import\ProductLinkReferenceGuard;
 use FountainTrade\Channels\Listeners\ExcludeLinksOfRemovedProducts;
+use FountainTrade\Channels\Listeners\MarkStockForOutbound;
 use FountainTrade\Channels\Listeners\RecordChannelsAudit;
 use FountainTrade\Channels\Security\HostResolver;
 use FountainTrade\Channels\Security\SafeOutboundUrl;
@@ -22,11 +26,15 @@ use FountainTrade\Channels\Security\SystemHostResolver;
 use FountainTrade\Channels\Services\ChannelsDataPurger;
 use FountainTrade\Channels\Services\EloquentConnectionDirectory;
 use FountainTrade\Channels\Services\InMemoryConnectorRegistry;
+use FountainTrade\Channels\Services\NoOpenOrderDeductions;
+use FountainTrade\Channels\Services\OpenOrderDeductions;
 use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use FountainTrade\Inventory\Contracts\LocationReferenceGuard;
 use FountainTrade\Inventory\Contracts\TableLocationReferenceGuard;
+use FountainTrade\Inventory\Events\StockChanged;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\Request;
@@ -42,6 +50,7 @@ final class ChannelsServiceProvider extends ServiceProvider
         $this->app->singleton(ConnectorRegistry::class, InMemoryConnectorRegistry::class);
         $this->app->bind(HostResolver::class, SystemHostResolver::class);
         $this->app->bind(OutboundTargets::class, SafeOutboundUrl::class);
+        $this->app->bind(OpenOrderDeductions::class, NoOpenOrderDeductions::class);
         $this->app->scoped(ConnectionDirectory::class, EloquentConnectionDirectory::class);
         $this->app->tag([ChannelsDataPurger::class], TenantDataPurger::TAG);
         $this->app->tag([ProductLinkReferenceGuard::class], ImportRevertGuard::TAG);
@@ -55,8 +64,15 @@ final class ChannelsServiceProvider extends ServiceProvider
 
         Event::listen(ConnectionChanged::class, RecordChannelsAudit::class);
         Event::listen(ProductLinksChanged::class, RecordChannelsAudit::class);
+        Event::listen(StockChanged::class, MarkStockForOutbound::class);
         Event::listen(ProductArchived::class, ExcludeLinksOfRemovedProducts::class);
         Event::listen(ProductDeleted::class, ExcludeLinksOfRemovedProducts::class);
+
+        $this->commands([DispatchOutboundCommand::class, PauseConnectionCommand::class, ResumeConnectionCommand::class]);
+
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            $schedule->command(DispatchOutboundCommand::NAME)->everyMinute()->withoutOverlapping();
+        });
 
         $this->callAfterResolving(ExceptionHandler::class, function (ExceptionHandler $handler): void {
             if ($handler instanceof Handler) {
