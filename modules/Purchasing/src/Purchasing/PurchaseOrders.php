@@ -57,7 +57,7 @@ final readonly class PurchaseOrders
             $this->announcer->announce($connection, $order, PurchaseOrderChanged::CREATED, null, $actorId);
 
             return $order;
-        });
+        }, TransactionAttempts::CONCURRENT_WRITE);
 
         return $order->load('lines');
     }

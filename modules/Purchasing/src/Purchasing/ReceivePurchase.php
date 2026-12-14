@@ -96,7 +96,7 @@ final readonly class ReceivePurchase
                 ], $prepared);
 
                 return new ReceiptOutcome($receipt->load('lines')->toData(), false);
-            });
+            }, TransactionAttempts::CONCURRENT_WRITE);
         } catch (UniqueConstraintViolationException $exception) {
             return $this->store->replay($idempotencyKey, $fingerprint) ?? throw $exception;
         }

@@ -149,7 +149,7 @@ final readonly class ReceiveOrder
                 }
 
                 return new ReceiptOutcome($receipt->load('lines')->toData(), false, $locked->load('lines'));
-            });
+            }, TransactionAttempts::CONCURRENT_WRITE);
         } catch (UniqueConstraintViolationException $exception) {
             return $this->store->replay($idempotencyKey, $fingerprint) ?? throw $exception;
         }
