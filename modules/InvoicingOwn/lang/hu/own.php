@@ -62,4 +62,36 @@ return [
         'no_country_profile' => 'A cége országához nincs számlázási profil.',
         'declarations_incomplete' => 'Minden nyilatkozatot el kell fogadni.',
     ],
+    'branding' => [
+        'heading' => 'Arculat',
+        'footer_text' => 'Lábléc-szöveg',
+        'footer_hint' => 'Legfeljebb :max karakter; minden számla alján megjelenik.',
+        'default_appearance' => 'Megjelenési forma',
+        'appearance' => [
+            'electronic' => 'Elektronikus számla',
+            'paper' => 'Papír alapú számla',
+        ],
+        'logo' => 'Logó',
+        'logo_hint' => 'PNG vagy JPEG, legfeljebb 1 MiB; a rendszer újrakódolja és legfeljebb 600×200 képpontra kicsinyíti.',
+        'logo_remove' => 'Logó törlése',
+        'save' => 'Mentés',
+        'updated' => 'Az arculat mentve.',
+        'logo_saved' => 'A logó mentve.',
+        'logo_removed' => 'A logó törölve.',
+        'errors' => [
+            'logo_too_large' => 'A logó túl nagy.',
+            'logo_type_not_allowed' => 'Csak PNG vagy JPEG logó tölthető fel.',
+            'logo_dimensions_not_allowed' => 'A logó mérete nem megengedett.',
+            'logo_unreadable' => 'A logó nem olvasható.',
+            'footer_too_long' => 'A lábléc-szöveg túl hosszú.',
+        ],
+    ],
+    'preview' => [
+        'errors' => [
+            'not_a_draft' => 'Csak piszkozat előnézete készíthető.',
+            'too_many_lines' => 'A számlának a megengedettnél több tétele van.',
+            'no_country_profile' => 'A cége országához nincs számlázási profil.',
+            'missing_seller_profile' => 'Az előnézethez töltse ki a cég számlázási adatait.',
+        ],
+    ],
 ];

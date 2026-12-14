@@ -1,0 +1,334 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\InvoicingOwn\Tests;
+
+use FountainTrade\Invoicing\Contracts\InvoiceAppearance;
+use FountainTrade\Invoicing\Contracts\InvoiceData;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
+use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\InvoicingOwn\Branding\BrandingManager;
+use FountainTrade\InvoicingOwn\Console\CompleteOwnPdfs;
+use FountainTrade\InvoicingOwn\Console\VerifyOwnDocuments;
+use FountainTrade\InvoicingOwn\Documents\IssueOwnDocument;
+use FountainTrade\InvoicingOwn\Models\OwnDocument;
+use FountainTrade\InvoicingOwn\Models\OwnDocumentFile;
+use FountainTrade\InvoicingOwn\Pdf\OwnDocumentPdf;
+use FountainTrade\InvoicingOwn\Pdf\OwnPdfPending;
+use FountainTrade\InvoicingOwn\Pdf\PdfCompletion;
+use FountainTrade\InvoicingOwn\Pdf\PdfRenderer;
+use FountainTrade\InvoicingOwn\Pdf\PdfRenderFailed;
+use FountainTrade\InvoicingOwn\Providers\OwnInvoiceProvider;
+use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
+use FountainTrade\InvoicingOwn\Tests\Fakes\SpyPdfRenderer;
+use FountainTrade\InvoicingOwn\Tests\Support\PdfText;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use LogicException;
+use Tests\TestCase;
+
+final class OwnPdfCompletionTest extends TestCase
+{
+    use PreparesOwnInvoicer;
+    use RefreshDatabase;
+
+    public function test_the_issued_document_has_a_stored_pdf_with_the_mandatory_fields_and_recorded_render_versions(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $result = $this->issue($tenantId, 'pdf-key-1');
+
+        $document = OwnDocument::query()->sole();
+        $file = OwnDocumentFile::query()->sole();
+        $bytes = $this->provider()->fetchPdf((string) $result->providerInvoiceId, $this->credentials());
+
+        $this->assertNotNull($bytes);
+        $this->assertSame('dompdf', $document->renderer);
+        $this->assertSame($document->renderer, $file->renderer);
+        $this->assertSame($document->renderer_version, $file->renderer_version);
+        $this->assertSame('1.0.0', $document->template_version);
+        $this->assertSame('electronic', $document->appearance);
+        $this->assertSame(hash('sha256', $bytes), $file->sha256);
+        $this->assertSame(hash('sha3-512', $bytes), $file->sha3_512);
+        $this->assertSame(strlen($bytes), $file->bytes);
+
+        $text = PdfText::extract($bytes);
+
+        foreach (['Stub számla', $document->document_number, 'Invoice Store Ltd.', '12345678-2-42', 'Test Buyer', 'Line one', 'Line three', 'Stub kötelező jogi szöveg', 'Elektronikus számla', 'Oldal 1 / 1'] as $expected) {
+            $this->assertStringContainsString($expected, $text);
+        }
+    }
+
+    public function test_the_pdf_goes_to_the_d28_prefix_of_the_core_archive(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $this->issue($tenantId, 'pdf-key-d28');
+
+        $document = OwnDocument::query()->sole();
+        $file = OwnDocumentFile::query()->sole();
+        Storage::disk('s3')->assertExists(sprintf('tenants/%d/invoices/%d/%s.pdf', $tenantId, $document->invoice_id, $file->sha256));
+        $this->assertSame(
+            sprintf('tenants/%d/invoices/%d/%s.pdf', $tenantId, $document->invoice_id, $file->sha256),
+            DB::table('invoicing_invoices')->where('id', $document->invoice_id)->value('pdf_path'),
+        );
+    }
+
+    public function test_fetching_twice_returns_identical_bytes_and_the_renderer_does_not_run_again(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $spy = $this->useRenderer(new SpyPdfRenderer);
+        $result = $this->issue($tenantId, 'pdf-key-2');
+
+        $first = $this->provider()->fetchPdf((string) $result->providerInvoiceId, $this->credentials());
+        $second = $this->provider()->fetchPdf((string) $result->providerInvoiceId, $this->credentials());
+
+        $this->assertNotNull($first);
+        $this->assertSame($first, $second);
+        $this->assertSame(1, $spy->renders);
+    }
+
+    public function test_a_render_failure_leaves_the_document_without_a_pdf_and_reconcile_completes_it_without_a_new_number(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $this->useRenderer(new SpyPdfRenderer(failing: true));
+        $invoiceId = $this->insertInvoiceRow($tenantId, 'pdf-key-3');
+        $invoice = $this->invoiceData(id: $invoiceId, tenantId: $tenantId);
+
+        try {
+            $this->provider()->issue($invoice, $this->credentials(), 'pdf-key-3');
+            $this->fail('A failing renderer must fail the issue.');
+        } catch (PdfRenderFailed) {
+            $this->assertSame(1, OwnDocument::query()->count());
+            $this->assertSame(0, OwnDocumentFile::query()->count());
+        }
+
+        $document = OwnDocument::query()->sole();
+        $this->assertNull($this->provider()->fetchPdf((string) $document->id, $this->credentials()));
+
+        $working = $this->useRenderer(new SpyPdfRenderer);
+        $result = $this->provider()->reconcile($invoice, $this->credentials(), 'pdf-key-3');
+
+        $this->assertSame(InvoiceStatus::Issued, $result->status);
+        $this->assertSame($document->document_number, $result->invoiceNumber);
+        $this->assertSame(1, $working->renders);
+        $this->assertSame(1, OwnDocument::query()->count());
+        $this->assertSame(1, OwnDocumentFile::query()->count());
+        $this->assertSame(2, $this->openSeriesRow()->next_sequence);
+        $this->assertNotNull($this->provider()->fetchPdf((string) $document->id, $this->credentials()));
+    }
+
+    public function test_the_completion_works_from_the_closed_payload_and_not_from_later_settings(): void
+    {
+        [$tenantId, $owner] = $this->readyTenant();
+        $branding = $this->app->make(BrandingManager::class);
+        $branding->updateTexts($owner->id, 'Régi lábléc szöveg', InvoiceAppearance::Paper);
+        $this->useRenderer(new SpyPdfRenderer(failing: true));
+        $invoiceId = $this->insertInvoiceRow($tenantId, 'pdf-key-4');
+        $invoice = $this->invoiceData(id: $invoiceId, tenantId: $tenantId);
+
+        try {
+            $this->provider()->issue($invoice, $this->credentials(), 'pdf-key-4');
+        } catch (PdfRenderFailed) {
+        }
+
+        $branding->updateTexts($owner->id, 'Új lábléc szöveg', InvoiceAppearance::Electronic);
+        DB::table('invoicing_invoices')->where('id', $invoiceId)->update(['buyer_name' => 'Changed Buyer']);
+        $this->useRenderer(new SpyPdfRenderer);
+        $this->provider()->reconcile($invoice, $this->credentials(), 'pdf-key-4');
+
+        $document = OwnDocument::query()->sole();
+        $text = PdfText::extract((string) $this->provider()->fetchPdf((string) $document->id, $this->credentials()));
+
+        $this->assertSame('paper', $document->appearance);
+        $this->assertStringContainsString('Régi lábléc szöveg', $text);
+        $this->assertStringContainsString('Papír alapú számla', $text);
+        $this->assertStringContainsString('Test Buyer', $text);
+        $this->assertStringNotContainsString('Új lábléc szöveg', $text);
+        $this->assertStringNotContainsString('Changed Buyer', $text);
+    }
+
+    public function test_a_different_renderer_version_holds_the_pdf_back_and_raises_an_alert(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $this->useRenderer(new SpyPdfRenderer(failing: true, versionOverride: '0.0.1-recorded'));
+        $invoiceId = $this->insertInvoiceRow($tenantId, 'pdf-key-5');
+        $invoice = $this->invoiceData(id: $invoiceId, tenantId: $tenantId);
+
+        try {
+            $this->provider()->issue($invoice, $this->credentials(), 'pdf-key-5');
+        } catch (PdfRenderFailed) {
+        }
+
+        $running = $this->useRenderer(new SpyPdfRenderer);
+        $log = Log::spy();
+
+        try {
+            $this->provider()->reconcile($invoice, $this->credentials(), 'pdf-key-5');
+            $this->fail('A renderer version change must hold the PDF back.');
+        } catch (OwnPdfPending $pending) {
+            $this->assertStringContainsString(PdfCompletion::RendererMismatch->value, $pending->getMessage());
+        }
+
+        $this->assertSame(0, $running->renders);
+        $this->assertSame(0, OwnDocumentFile::query()->count());
+        $log->shouldHaveReceived('critical')->withArgs(static fn (string $message): bool => $message === 'invoicing-own.pdf.renderer_mismatch')->once();
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'invoicing-own.pdf.renderer_mismatch')->count());
+
+        $document = OwnDocument::query()->sole();
+        $this->assertSame(1, Artisan::call(CompleteOwnPdfs::NAME, ['--document' => (string) $document->id]));
+        $this->assertSame(0, OwnDocumentFile::query()->count());
+        $this->assertSame(2, Artisan::call(CompleteOwnPdfs::NAME, ['--document' => (string) $document->id, '--approve-renderer-change' => true]));
+
+        $this->assertSame(0, Artisan::call(CompleteOwnPdfs::NAME, ['--document' => (string) $document->id, '--approve-renderer-change' => true, '--reason' => 'Operator approved the dompdf upgrade']));
+        $file = OwnDocumentFile::query()->sole();
+        $this->assertSame($running->version(), $file->renderer_version);
+        $this->assertSame('0.0.1-recorded', $document->refresh()->renderer_version);
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'invoicing-own.pdf.renderer_change_approved')->count());
+    }
+
+    public function test_an_existing_file_row_is_never_rendered_again(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $this->issue($tenantId, 'pdf-key-6');
+        $document = OwnDocument::query()->sole();
+        $spy = $this->useRenderer(new SpyPdfRenderer);
+
+        $completion = $this->app->make(OwnDocumentPdf::class)->complete($document->id);
+
+        $this->assertSame(PdfCompletion::AlreadyStored, $completion);
+        $this->assertSame(0, $spy->renders);
+        $this->assertSame(1, OwnDocumentFile::query()->count());
+    }
+
+    public function test_the_completion_command_finishes_old_pending_documents_and_skips_fresh_ones(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $this->useRenderer(new SpyPdfRenderer(failing: true));
+
+        foreach (['pdf-key-7a' => 120, 'pdf-key-7b' => 120, 'pdf-key-7c' => 0] as $key => $ageSeconds) {
+            $this->travelTo(now()->subSeconds($ageSeconds));
+
+            try {
+                $this->provider()->issue($this->invoiceData(id: $this->insertInvoiceRow($tenantId, $key), tenantId: $tenantId), $this->credentials(), $key);
+            } catch (PdfRenderFailed) {
+            }
+
+            $this->travelBack();
+        }
+
+        $working = $this->useRenderer(new SpyPdfRenderer);
+
+        $this->assertSame(0, Artisan::call(CompleteOwnPdfs::NAME));
+        $this->assertSame(2, $working->renders);
+        $this->assertSame(2, OwnDocumentFile::query()->count());
+        $this->assertSame(1, DB::table('invoicing_own_documents as d')->leftJoin('invoicing_own_document_files as f', 'f.document_id', '=', 'd.id')->whereNull('f.id')->count());
+        $this->assertStringContainsString('1 still pending', Artisan::output());
+    }
+
+    public function test_the_file_row_is_immutable_and_unique_per_document(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $this->issue($tenantId, 'pdf-key-8');
+        $file = OwnDocumentFile::query()->sole();
+
+        try {
+            $file->forceFill(['bytes' => 1])->save();
+            $this->fail('A stored file row must not be updated.');
+        } catch (LogicException) {
+        }
+
+        try {
+            $file->delete();
+            $this->fail('A stored file row must not be deleted.');
+        } catch (LogicException) {
+        }
+
+        foreach (['UPDATE invoicing_own_document_files SET bytes = 1', 'DELETE FROM invoicing_own_document_files'] as $statement) {
+            try {
+                DB::statement($statement);
+                $this->fail('The database must refuse: '.$statement);
+            } catch (QueryException $exception) {
+                $this->assertStringContainsString('immutable', $exception->getMessage());
+            }
+        }
+
+        $this->expectException(QueryException::class);
+        DB::table('invoicing_own_document_files')->insert([
+            'tenant_id' => $tenantId,
+            'document_id' => $file->document_id,
+            'sha256' => str_repeat('a', 64),
+            'sha3_512' => str_repeat('b', 128),
+            'bytes' => 1,
+            'rendered_at' => now(),
+            'renderer' => 'dompdf',
+            'renderer_version' => '1',
+            'created_at' => now(),
+        ]);
+    }
+
+    public function test_the_verify_command_checks_the_stored_pdf_digest(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $this->issue($tenantId, 'pdf-key-9');
+        $document = OwnDocument::query()->sole();
+
+        $this->assertSame(0, Artisan::call(VerifyOwnDocuments::NAME));
+
+        $path = (string) DB::table('invoicing_invoices')->where('id', $document->invoice_id)->value('pdf_path');
+        Storage::disk('s3')->put($path, "%PDF-1.7\ntampered\n%%EOF");
+
+        $this->assertSame(1, Artisan::call(VerifyOwnDocuments::NAME));
+        $this->assertStringContainsString('stored PDF SHA-256 mismatch', Artisan::output());
+        $this->assertSame(0, Artisan::call(VerifyOwnDocuments::NAME, ['--skip-pdf' => true]));
+    }
+
+    public function test_without_a_file_row_the_fetch_returns_null_and_the_download_is_refused(): void
+    {
+        [$tenantId, $owner] = $this->readyTenant();
+        $this->useRenderer(new SpyPdfRenderer(failing: true));
+        $invoiceId = $this->insertInvoiceRow($tenantId, 'pdf-key-10');
+
+        try {
+            $this->provider()->issue($this->invoiceData(id: $invoiceId, tenantId: $tenantId), $this->credentials(), 'pdf-key-10');
+        } catch (PdfRenderFailed) {
+        }
+
+        $document = OwnDocument::query()->sole();
+        $this->assertNull($this->provider()->fetchPdf((string) $document->id, $this->credentials()));
+        $this->assertNull($this->provider()->fetchPdf('not-a-number', $this->credentials()));
+        $this->actingAs($owner)->get(route('invoicing.pdf', $invoiceId))->assertNotFound();
+    }
+
+    private function useRenderer(SpyPdfRenderer $renderer): SpyPdfRenderer
+    {
+        $this->app->instance(PdfRenderer::class, $renderer);
+        $this->app->forgetInstance(IssueOwnDocument::class);
+        $this->app->forgetInstance(OwnInvoiceProvider::class);
+
+        return $renderer;
+    }
+
+    private function provider(): OwnInvoiceProvider
+    {
+        $this->app->forgetInstance(OwnInvoiceProvider::class);
+
+        return $this->app->make(OwnInvoiceProvider::class);
+    }
+
+    private function credentials(): InvoiceProviderCredentials
+    {
+        return new InvoiceProviderCredentials('own', []);
+    }
+
+    private function issue(int $tenantId, string $key, ?InvoiceData $invoice = null): InvoiceProviderResult
+    {
+        $invoiceId = $this->insertInvoiceRow($tenantId, $key);
+
+        return $this->provider()->issue($invoice ?? $this->invoiceData(id: $invoiceId, tenantId: $tenantId), $this->credentials(), $key);
+    }
+}

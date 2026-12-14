@@ -31,6 +31,8 @@ final class OwnInvoiceProviderTest extends TestCase
     public function test_the_provider_describes_itself_and_rejects_every_operation(): void
     {
         $this->useProfiles();
+        [$tenantId] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
         $provider = $this->app->make(OwnInvoiceProvider::class);
         $credentials = new InvoiceProviderCredentials('own', []);
 

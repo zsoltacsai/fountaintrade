@@ -19,6 +19,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property int|null $deactivated_by
  * @property string|null $declarations_version
  * @property list<string>|null $declarations
+ * @property string|null $default_appearance
+ * @property string|null $footer_text
+ * @property string|null $logo_sha256
  */
 final class OwnInvoicingSetting extends Model
 {
@@ -35,6 +38,9 @@ final class OwnInvoicingSetting extends Model
         'deactivated_by',
         'declarations_version',
         'declarations',
+        'default_appearance',
+        'footer_text',
+        'logo_sha256',
     ];
 
     public function isActive(): bool

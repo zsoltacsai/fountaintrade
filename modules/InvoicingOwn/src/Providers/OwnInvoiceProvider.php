@@ -7,6 +7,7 @@ namespace FountainTrade\InvoicingOwn\Providers;
 use Carbon\CarbonImmutable;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
+use FountainTrade\Invoicing\Contracts\InvoicePdfStore;
 use FountainTrade\Invoicing\Contracts\InvoiceProvider;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderAvailability;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
@@ -19,8 +20,11 @@ use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
 use FountainTrade\InvoicingOwn\Documents\IssueOwnDocument;
 use FountainTrade\InvoicingOwn\Documents\OwnIssueRefused;
 use FountainTrade\InvoicingOwn\Models\OwnDocument;
+use FountainTrade\InvoicingOwn\Models\OwnDocumentFile;
 use FountainTrade\InvoicingOwn\Numbering\OwnSeriesManager;
+use FountainTrade\InvoicingOwn\Pdf\OwnDocumentPdf;
 use FountainTrade\InvoicingOwn\Quota\OwnInvoiceQuotaExceeded;
+use RuntimeException;
 
 final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProviderAvailability, InvoiceProviderPreflight
 {
@@ -30,6 +34,8 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
         private OwnInvoicerActivation $activation,
         private OwnSeriesManager $series,
         private IssueOwnDocument $issuer,
+        private OwnDocumentPdf $pdf,
+        private InvoicePdfStore $store,
     ) {}
 
     public function code(): string
@@ -85,6 +91,8 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
             throw InvoiceProviderRejected::because('quota_exceeded');
         }
 
+        $this->pdf->ensure($document);
+
         return $this->result($document);
     }
 
@@ -124,6 +132,8 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
             throw InvoiceProviderRejected::because('document_not_found');
         }
 
+        $this->pdf->ensure($document);
+
         return $this->result($document);
     }
 
@@ -135,7 +145,28 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
 
     public function fetchPdf(string $providerInvoiceId, InvoiceProviderCredentials $credentials): ?string
     {
-        return null;
+        if (preg_match('/^[1-9][0-9]{0,18}$/', $providerInvoiceId) !== 1) {
+            return null;
+        }
+
+        $document = OwnDocument::query()->whereKey((int) $providerInvoiceId)->first();
+        $file = $document === null ? null : OwnDocumentFile::query()->where('document_id', $document->id)->first();
+
+        if ($document === null || $file === null) {
+            return null;
+        }
+
+        $bytes = $this->store->contents($document->invoice_id);
+
+        if ($bytes === null) {
+            return null;
+        }
+
+        if (! hash_equals($file->sha256, hash('sha256', $bytes))) {
+            throw new RuntimeException('The stored own invoice PDF does not match its recorded digest.');
+        }
+
+        return $bytes;
     }
 
     private function issuanceReady(): bool

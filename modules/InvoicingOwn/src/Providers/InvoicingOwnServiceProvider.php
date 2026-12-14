@@ -6,15 +6,19 @@ namespace FountainTrade\InvoicingOwn\Providers;
 
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
 use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
+use FountainTrade\InvoicingOwn\Console\CompleteOwnPdfs;
 use FountainTrade\InvoicingOwn\Console\VerifyOwnDocuments;
 use FountainTrade\InvoicingOwn\Documents\IssueOwnDocument;
 use FountainTrade\InvoicingOwn\Documents\OwnDocumentWriter;
 use FountainTrade\InvoicingOwn\Lifecycle\OwnInvoicingDataPurger;
 use FountainTrade\InvoicingOwn\Numbering\OwnSeriesManager;
+use FountainTrade\InvoicingOwn\Pdf\DompdfRenderer;
+use FountainTrade\InvoicingOwn\Pdf\PdfRenderer;
 use FountainTrade\InvoicingOwn\Quota\EloquentIssuedDocumentCounter;
 use FountainTrade\InvoicingOwn\Quota\IssuedDocumentCounter;
 use FountainTrade\InvoicingOwn\Quota\OwnInvoiceQuota;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -31,6 +35,7 @@ final class InvoicingOwnServiceProvider extends ServiceProvider
         $this->app->scoped(OwnDocumentWriter::class);
         $this->app->scoped(IssueOwnDocument::class);
         $this->app->bind(IssuedDocumentCounter::class, EloquentIssuedDocumentCounter::class);
+        $this->app->bind(PdfRenderer::class, DompdfRenderer::class);
         $this->app->tag([OwnInvoicingDataPurger::class], TenantDataPurger::TAG);
     }
 
@@ -45,10 +50,20 @@ final class InvoicingOwnServiceProvider extends ServiceProvider
             Limit::perMinute(60)->by('ip:'.$request->ip()),
         ]);
 
+        RateLimiter::for('invoicing-own-preview', static fn (Request $request): array => [
+            Limit::perMinute(20)->by('user:'.($request->user()?->getAuthIdentifier() ?? 'guest').'|'.$request->ip()),
+            Limit::perMinute(120)->by('ip:'.$request->ip()),
+        ]);
+
         if ($this->app->runningInConsole()) {
-            $this->commands([VerifyOwnDocuments::class]);
+            $this->commands([VerifyOwnDocuments::class, CompleteOwnPdfs::class]);
         }
 
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            $schedule->command(CompleteOwnPdfs::NAME)->everyFiveMinutes()->withoutOverlapping();
+        });
+
+        $this->loadViewsFrom(dirname(__DIR__, 2).'/resources/views', 'invoicing-own');
         $this->loadMigrationsFrom(dirname(__DIR__, 2).'/database/migrations');
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
         $this->loadTranslationsFrom(dirname(__DIR__, 2).'/lang', 'invoicing-own');

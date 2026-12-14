@@ -23,6 +23,7 @@ use FountainTrade\InvoicingOwn\Tests\Fakes\StubCountryProfile;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\InteractsWithTenants;
 
 trait PreparesOwnInvoicer
@@ -34,6 +35,12 @@ trait PreparesOwnInvoicer
      */
     protected function useProfiles(?array $profiles = null): void
     {
+        Storage::fake('s3');
+        $this->app->make('translator')->addLines([
+            'stub.invoice.title' => 'Stub számla',
+            'stub.legal.footer' => 'Stub kötelező jogi szöveg',
+        ], 'hu');
+
         $this->app->instance(
             InvoiceCountryProfileRegistry::class,
             new StaticCountryProfileRegistry($profiles ?? [new StubCountryProfile('HU')]),
@@ -79,11 +86,11 @@ trait PreparesOwnInvoicer
         return $declarations;
     }
 
-    protected function insertInvoiceRow(int $tenantId, string $operationKey, ?ConnectionInterface $connection = null): int
+    protected function insertInvoiceRow(int $tenantId, string $operationKey, ?ConnectionInterface $connection = null, string $status = 'uncertain'): int
     {
         return (int) ($connection ?? DB::connection())->table('invoicing_invoices')->insertGetId([
             'tenant_id' => $tenantId,
-            'status' => 'uncertain',
+            'status' => $status,
             'buyer_name' => 'Test Buyer',
             'buyer_country_code' => 'HU',
             'currency_code' => 'HUF',
@@ -96,6 +103,33 @@ trait PreparesOwnInvoicer
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+    }
+
+    protected function insertDraftInvoice(int $tenantId, int $lineCount = 2): int
+    {
+        $invoiceId = $this->insertInvoiceRow($tenantId, 'draft-'.bin2hex(random_bytes(6)), null, 'draft');
+        DB::table('invoicing_invoices')->where('id', $invoiceId)->update(['operation_key' => null, 'provider_code' => 'own']);
+
+        for ($index = 1; $index <= $lineCount; $index++) {
+            DB::table('invoicing_invoice_lines')->insert([
+                'tenant_id' => $tenantId,
+                'invoice_id' => $invoiceId,
+                'description' => 'Draft line '.$index,
+                'quantity' => '1.000',
+                'unit_price_net' => 5,
+                'vat_rate_basis_points' => 2700,
+                'net_total' => 5,
+                'vat_total' => 1,
+                'gross_total' => 6,
+                'unit' => 'db',
+                'vat_rate_code' => 'HU_STANDARD',
+                'vat_treatment' => 'standard',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        return $invoiceId;
     }
 
     protected function insertRawDocument(int $tenantId, int $seriesId, int $sequence, ?string $sha = null, ?ConnectionInterface $connection = null): void

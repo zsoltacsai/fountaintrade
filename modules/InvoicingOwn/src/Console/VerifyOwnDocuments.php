@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingOwn\Console;
 
+use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
+use FountainTrade\Invoicing\Contracts\InvoicePdfStore;
 use FountainTrade\InvoicingOwn\Documents\CanonicalJson;
 use FountainTrade\InvoicingOwn\Models\OwnDocument;
 use FountainTrade\InvoicingOwn\Models\OwnSeries;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use JsonException;
+use stdClass;
 
 final class VerifyOwnDocuments extends Command
 {
@@ -19,11 +22,13 @@ final class VerifyOwnDocuments extends Command
 
     private const int MAX_REPORTED = 100;
 
-    protected $signature = self::NAME.' {--tenant= : Verify only this tenant id}';
+    protected $signature = self::NAME.' {--tenant= : Verify only this tenant id} {--skip-pdf : Do not read and digest the stored PDFs}';
 
-    protected $description = 'Verify the own invoice documents: payload digests, document numbers and gapless series.';
+    protected $description = 'Verify the own invoice documents: payload digests, stored PDF digests, document numbers and gapless series.';
 
-    public function handle(): int
+    private int $missingPdfs = 0;
+
+    public function handle(ManagesTenantContext $tenants, InvoicePdfStore $store): int
     {
         $tenant = $this->option('tenant');
         $tenantId = is_string($tenant) && ctype_digit($tenant) ? (int) $tenant : null;
@@ -39,12 +44,22 @@ final class VerifyOwnDocuments extends Command
 
         OwnDocument::withoutTenantScope()
             ->when($tenantId !== null, static fn ($query) => $query->where('tenant_id', $tenantId))
-            ->chunkById(self::CHUNK, function ($documents) use (&$problems, &$checked): void {
+            ->chunkById(self::CHUNK, function ($documents) use (&$problems, &$checked, $tenants, $store): void {
+                $files = DB::table('invoicing_own_document_files')->whereIn('document_id', $documents->modelKeys())->get()->keyBy('document_id');
+
                 foreach ($documents as $document) {
                     $checked++;
 
                     foreach ($this->documentProblems($document) as $problem) {
                         $problems[] = $problem;
+                    }
+
+                    $file = $files->get($document->id);
+
+                    if ($this->option('skip-pdf') !== true && $file !== null) {
+                        foreach ($this->pdfProblems($document, $file, $tenants, $store) as $problem) {
+                            $problems[] = $problem;
+                        }
                     }
                 }
             });
@@ -63,6 +78,10 @@ final class VerifyOwnDocuments extends Command
 
         if ($problems !== []) {
             return self::FAILURE;
+        }
+
+        if ($this->missingPdfs > 0) {
+            $this->components->warn(sprintf('%d stored PDF(s) could not be read (deleted by retention or missing).', $this->missingPdfs));
         }
 
         $this->components->info(sprintf('Own documents verified: %d.', $checked));
@@ -94,6 +113,37 @@ final class VerifyOwnDocuments extends Command
 
         if (($decoded['document']['number'] ?? null) !== $document->document_number) {
             $problems[] = $label.': payload number differs from the document number';
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function pdfProblems(OwnDocument $document, stdClass $file, ManagesTenantContext $tenants, InvoicePdfStore $store): array
+    {
+        $label = sprintf('document %d (tenant %d, %s)', $document->id, $document->tenant_id, $document->document_number);
+        $bytes = $tenants->runAs($document->tenant_id, static fn (): ?string => $store->contents($document->invoice_id));
+
+        if ($bytes === null) {
+            $this->missingPdfs++;
+
+            return [];
+        }
+
+        $problems = [];
+
+        if (! hash_equals((string) $file->sha256, hash('sha256', $bytes))) {
+            $problems[] = $label.': stored PDF SHA-256 mismatch';
+        }
+
+        if (! hash_equals((string) $file->sha3_512, hash('sha3-512', $bytes))) {
+            $problems[] = $label.': stored PDF SHA3-512 mismatch';
+        }
+
+        if ((int) $file->bytes !== strlen($bytes)) {
+            $problems[] = $label.': stored PDF size mismatch';
         }
 
         return $problems;

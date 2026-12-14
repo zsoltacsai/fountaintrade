@@ -120,6 +120,10 @@ final class OwnLimitsTest extends TestCase
             profileCountryCode: 'HU',
             profileVersion: '1.0.0',
             numbering: new NumberingRules(true, '/^[A-Z0-9-]+$/', 50, true),
+            templateVersion: '1.0.0',
+            renderer: 'dompdf',
+            rendererVersion: '3.1.6',
+            appearance: 'electronic',
             body: ['pad' => str_repeat('a', $padding)],
         ));
     }

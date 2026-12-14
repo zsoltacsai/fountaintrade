@@ -26,6 +26,10 @@ final readonly class OwnDocumentInput
         public string $profileCountryCode,
         public string $profileVersion,
         public NumberingRules $numbering,
+        public string $templateVersion,
+        public string $renderer,
+        public string $rendererVersion,
+        public string $appearance,
         public array $body,
     ) {}
 }

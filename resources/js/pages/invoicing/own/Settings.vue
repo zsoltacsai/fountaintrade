@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,11 @@ const props = defineProps<{
     }[];
     declarations: string[];
     profile: Profile;
+    branding: {
+        footer_text: string | null;
+        default_appearance: string;
+        has_logo: boolean;
+    };
 }>();
 
 const { t } = useI18n();
@@ -43,6 +49,55 @@ const activateForm = useForm({
     declarations: [] as string[],
 });
 const deactivateForm = useForm({ password: '' });
+const brandingForm = useForm({
+    footer_text: props.branding.footer_text ?? '',
+    default_appearance: props.branding.default_appearance,
+});
+const logoVersion = ref(0);
+const logoError = ref<string | null>(null);
+
+const saveBranding = (): void => {
+    brandingForm
+        .transform((data) => ({
+            ...data,
+            footer_text: data.footer_text === '' ? null : data.footer_text,
+        }))
+        .put('/app/invoicing/own/branding', { preserveScroll: true });
+};
+
+const uploadLogo = (event: Event): void => {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+
+    if (!file) {
+        return;
+    }
+
+    logoError.value = null;
+    router.post(
+        '/app/invoicing/own/branding/logo',
+        { logo: file },
+        {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                logoVersion.value += 1;
+            },
+            onError: (errors) => {
+                logoError.value = errors.logo ?? null;
+            },
+            onFinish: () => {
+                input.value = '';
+            },
+        },
+    );
+};
+
+const removeLogo = (): void => {
+    router.delete('/app/invoicing/own/branding/logo', {
+        preserveScroll: true,
+    });
+};
 const seriesForm = useForm({
     prefix: '',
     pattern: '{prefix}-{year}-{sequence}',
@@ -336,6 +391,102 @@ const deactivate = (): void => {
                     </Button>
                 </div>
             </form>
+        </section>
+
+        <section
+            v-if="props.active"
+            class="grid gap-4 rounded-lg border border-border p-4"
+        >
+            <h2 class="text-lg font-semibold">
+                {{ t('invoicing-own::own.branding.heading') }}
+            </h2>
+            <form class="grid gap-3" @submit.prevent="saveBranding">
+                <div class="grid gap-2">
+                    <Label for="own-branding-footer">
+                        {{ t('invoicing-own::own.branding.footer_text') }}
+                    </Label>
+                    <Input
+                        id="own-branding-footer"
+                        v-model="brandingForm.footer_text"
+                        maxlength="500"
+                    />
+                    <p class="text-xs text-muted-foreground">
+                        {{
+                            t('invoicing-own::own.branding.footer_hint', {
+                                max: 500,
+                            })
+                        }}
+                    </p>
+                    <InputError :message="brandingForm.errors.footer_text" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="own-branding-appearance">
+                        {{
+                            t('invoicing-own::own.branding.default_appearance')
+                        }}
+                    </Label>
+                    <select
+                        id="own-branding-appearance"
+                        v-model="brandingForm.default_appearance"
+                        class="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                        <option value="electronic">
+                            {{
+                                t(
+                                    'invoicing-own::own.branding.appearance.electronic',
+                                )
+                            }}
+                        </option>
+                        <option value="paper">
+                            {{
+                                t(
+                                    'invoicing-own::own.branding.appearance.paper',
+                                )
+                            }}
+                        </option>
+                    </select>
+                    <InputError
+                        :message="brandingForm.errors.default_appearance"
+                    />
+                </div>
+                <div>
+                    <Button type="submit" :disabled="brandingForm.processing">
+                        {{ t('invoicing-own::own.branding.save') }}
+                    </Button>
+                </div>
+            </form>
+            <div class="grid gap-2">
+                <Label for="own-branding-logo">
+                    {{ t('invoicing-own::own.branding.logo') }}
+                </Label>
+                <img
+                    v-if="props.branding.has_logo"
+                    :src="`/app/invoicing/own/branding/logo?v=${logoVersion}`"
+                    alt=""
+                    class="max-h-16 w-auto self-start rounded border border-border"
+                />
+                <input
+                    id="own-branding-logo"
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    class="text-sm"
+                    @change="uploadLogo"
+                />
+                <p class="text-xs text-muted-foreground">
+                    {{ t('invoicing-own::own.branding.logo_hint') }}
+                </p>
+                <InputError :message="logoError ?? undefined" />
+                <div v-if="props.branding.has_logo">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        @click="removeLogo"
+                    >
+                        {{ t('invoicing-own::own.branding.logo_remove') }}
+                    </Button>
+                </div>
+            </div>
         </section>
 
         <form

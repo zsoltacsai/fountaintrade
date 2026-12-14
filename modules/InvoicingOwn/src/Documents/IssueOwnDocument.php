@@ -13,14 +13,16 @@ use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
+use FountainTrade\InvoicingOwn\Branding\BrandingManager;
 use FountainTrade\InvoicingOwn\Models\OwnDocument;
+use FountainTrade\InvoicingOwn\Pdf\PdfRenderer;
 use FountainTrade\InvoicingOwn\Quota\OwnInvoiceQuota;
 use FountainTrade\InvoicingOwn\Quota\OwnInvoiceQuotaExceeded;
 use FountainTrade\InvoicingOwn\Quota\QuotaOutcome;
 
 final readonly class IssueOwnDocument
 {
-    public const int MAX_LINES = 1000;
+    public const int MAX_LINES = 300;
 
     public function __construct(
         private OwnInvoicerActivation $activation,
@@ -28,6 +30,8 @@ final readonly class IssueOwnDocument
         private OwnDocumentWriter $writer,
         private TenantTimezone $timezones,
         private AuditLog $audit,
+        private BrandingManager $branding,
+        private PdfRenderer $renderer,
     ) {}
 
     /**
@@ -72,6 +76,8 @@ final readonly class IssueOwnDocument
             throw OwnIssueRefused::because('invalid_document', array_slice($violations, 0, 50));
         }
 
+        $branding = $this->branding->current();
+        $appearance = $draft->appearance ?? $branding->defaultAppearance;
         $input = new OwnDocumentInput(
             invoiceId: $invoice->id,
             operationKey: $operationKey,
@@ -86,7 +92,11 @@ final readonly class IssueOwnDocument
             profileCountryCode: $profile->countryCode(),
             profileVersion: $profile->version(),
             numbering: $profile->numbering(),
-            body: OwnDocumentPayload::body($draft, $profile),
+            templateVersion: $profile->template()->version,
+            renderer: $this->renderer->name(),
+            rendererVersion: $this->renderer->version(),
+            appearance: $appearance->value,
+            body: OwnDocumentPayload::body($draft, $profile, $branding, $appearance),
         );
 
         $outcome = $this->quota->admit(InvoiceOperation::Issue, function (QuotaOutcome $quota) use ($input, $invoice): OwnDocument|OwnIssueRefused {
