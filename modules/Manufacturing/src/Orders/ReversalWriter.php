@@ -200,7 +200,7 @@ final readonly class ReversalWriter
                 sourceId: $reversal->id,
             ));
         } catch (InsufficientStock|InsufficientLotStock|InvalidStockLot $exception) {
-            throw InvalidProduction::insufficientComponents([(string) $productId => $exception->getMessage()]);
+            throw InvalidProduction::insufficientComponents([(string) $productId => 'insufficient']);
         } catch (InactiveLocation) {
             throw InvalidProduction::inactiveLocation();
         } catch (ProductNotInCatalog) {

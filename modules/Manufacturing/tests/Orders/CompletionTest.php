@@ -114,7 +114,9 @@ final class CompletionTest extends TestCase
         $this->receive('YEAST', '1');
         $id = $this->releasedOrder();
 
-        $this->complete($id, ['good_quantity' => '10'])->assertJsonValidationErrors('components');
+        $message = (string) $this->complete($id, ['good_quantity' => '10'])->assertJsonValidationErrors('components')->json('errors.components.0');
+        $this->assertStringContainsString('FLOUR: ', $message);
+        $this->assertDoesNotMatchRegularExpression('/\b\d+: /', $message);
 
         $this->assertSame(0, DB::table('manufacturing_completions')->count());
         $this->assertSame('1.000', $this->stock('FLOUR'));
