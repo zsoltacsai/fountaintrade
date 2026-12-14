@@ -7,6 +7,7 @@ namespace FountainTrade\ChannelsWooCommerce\Http;
 use FountainTrade\Channels\Contracts\ConnectionAccess;
 use FountainTrade\Channels\Contracts\ConnectorFailure;
 use FountainTrade\Channels\Contracts\ConnectorFailureReason;
+use FountainTrade\ChannelsWooCommerce\TransportFailure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Response;
@@ -19,8 +20,6 @@ final readonly class WooCommerceClient
     private const int MAX_BODY_BYTES = 8_388_608;
 
     private const int MAX_RETRY_AFTER_SECONDS = 86_400;
-
-    private const array TLS_CURL_CODES = [35, 51, 58, 59, 60, 64, 66, 77, 82, 83, 90, 91];
 
     public function __construct(private Factory $http) {}
 
@@ -40,7 +39,7 @@ final readonly class WooCommerceClient
                 ->acceptJson()
                 ->get(self::API_BASE.ltrim($path, '/'), $query);
         } catch (ConnectionException $exception) {
-            throw ConnectorFailure::of($this->connectionFailure($exception));
+            throw ConnectorFailure::of(TransportFailure::reasonOf($exception));
         } catch (Throwable) {
             throw ConnectorFailure::of(ConnectorFailureReason::Unavailable);
         }
@@ -92,24 +91,5 @@ final readonly class WooCommerceClient
         }
 
         return min((int) $value, self::MAX_RETRY_AFTER_SECONDS);
-    }
-
-    private function connectionFailure(ConnectionException $exception): ConnectorFailureReason
-    {
-        $message = $exception->getMessage();
-
-        if (preg_match('/cURL error (\d+)/', $message, $matches) === 1) {
-            $code = (int) $matches[1];
-
-            if ($code === 28) {
-                return ConnectorFailureReason::Timeout;
-            }
-
-            if (in_array($code, self::TLS_CURL_CODES, true)) {
-                return ConnectorFailureReason::TlsError;
-            }
-        }
-
-        return stripos($message, 'timed out') !== false ? ConnectorFailureReason::Timeout : ConnectorFailureReason::Unavailable;
     }
 }
