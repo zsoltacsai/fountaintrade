@@ -1,6 +1,6 @@
 # Definition of done és elfogadási feltételek (0.11)
 
-Állapot: tervezet, 2026-11-28. **Jóváhagyásra vár (Zsolt).** A jóváhagyás után ez a dokumentum minden PR-re, modulra, funkcióra és kiadásra kötelező. A terv: [`fountaintrade-plan.md`](fountaintrade-plan.md) (16., 20., 25. és 26. pont).
+Állapot: **Jóváhagyva (Zsolt, 2026-12-14).** Ez a dokumentum minden PR-re, modulra, funkcióra és kiadásra kötelező. Első változat: 2026-11-28; a P10g–P10j és az F10 (2026-12-14) Zsolt jóváhagyásával került be. A terv: [`fountaintrade-plan.md`](fountaintrade-plan.md) (16., 20., 25. és 26. pont).
 
 Minden pont igen/nem alapon dönthető el. Az „Ellenőrzi” oszlop jelölései:
 
@@ -35,6 +35,10 @@ A PR-sablon ([`.github/pull_request_template.md`](../.github/pull_request_templa
 | P10d | – rate limit: belépés, kód, PIN, regisztráció és API jellegű új útvonalon elnevezett limiter és 429-teszt | Teszt (`RateLimitTest` mintájára); Review | ilyen útvonal van |
 | P10e | – titok: környezeti változóból, `config()`-on át; nincs a tárban, a válaszban, az Inertia-propban; új titok a skill „Új titok felvétele” lépései szerint | CI (`SourceHygieneTest`: `env()`); Review | titok érintett |
 | P10f | – jogosultság: minden műveletnél szerveroldali Policy vagy Gate; bemenet `FormRequest`-tel vagy `validate()`-tel; a válasz mezői engedélylistával | Teszt; Review | vezérlő vagy válasz változik |
+| P10g | – kimenő kérés (SSRF): minden kimenő HTTP-hívás kizárólag az ellenőrzött célon át megy, és a feloldott IP-hez rögzített (DNS-rebinding ellen); tiltott a privát, loopback, link-local és metadata (`169.254.169.254`) tartomány, az IPv6, az IPv4-mapped és a numerikus (decimális, oktális, hexa) IP-forma; a `userinfo`, a nem `https` séma és a nem alapértelmezett port elutasított; átirányítás nincs követve; a csatlakozó nyers URL-t nem kap; teszt: hamis feloldó, amely a második lekérdezésre privát címet ad | Teszt; Review | kimenő HTTP-hívás van |
+| P10h | – versenyhelyzet: a kvóta- vagy limitellenőrzés és az írás ugyanazon bérlői szintű zár alatt fut (`lockForUpdate` a bérlő soron), mindenhol azonos zárolási sorrenddel, holtpont nélkül; teszt bizonyítja a zárat és a sorrendet | Teszt; Review | limit vagy kvóta érintett |
+| P10i | – felső korlát: minden bemenetnek és számított értéknek (hossz, tartomány, sorszám, feltöltési méret, időtartam, CSV-sorok) dokumentált és tesztelt felső korlátja van; a számított érték ugyanazt a korlátot kapja, mint a kézzel megadott | Teszt; Review | bemenet vagy számított érték változik |
+| P10j | – adat életciklusa: az új bérlői adathoz tartozik törlő (purger), export és megőrzési szabály (a számviteli jellegű adat nem törlődik automatikusan); a titok visszavonáskor törlődik; a szolgáltatás nem ad vissza titkot tartalmazó objektumot (összegző objektum vagy DTO), a titok csak kijelölt ponton hagyja el a réteget | Teszt; Review | új bérlői adat vagy titok |
 | P11 | A commit üzenetekben és a PR-leírásban nincs AI-hivatkozás (`Co-Authored-By`, „Generated with”, ügynök- vagy modellnév). | Review; Kézi (`git log origin/main..HEAD`) | mindig |
 | P12 | A PR-leírás magyarul, külön szakaszokban: mi készült; mi van kipróbálva (parancs és valós eredmény); **mi nincs kipróbálva**; eltérés a DoD-tól (ha van). | Review | mindig |
 | P13 | Új bejegyzés-fájl a `docs/handoff/entries/` alatt ([`ft-handoff`](../.ai/skills/ft-handoff/SKILL.md), [`docs/handoff/README.md`](handoff/README.md)); modulmunkánál a modul `handoff/` mappájában és `changelog.d/` részletében is. A közös naplófájlokat nem módosítja. | Review | mindig |
@@ -56,6 +60,7 @@ Egy tétel (pl. 1.1, 3.2) akkor kész, ha az összes PR-je teljesíti az 1. pont
 | F7 | A félkész vagy bekapcsolásra váró funkció feature flag mögött van, alapból kikapcsolva (a terv 26. pontja; flag-rendszer: 0.14). A 0.14 előtt: élesben az útvonala és a menüpontja nem regisztrálódik. | Teszt; Review |
 | F8 | A `Contracts` felületeken szerződéses teszt; kiadott esemény tesztelve (`Event::fake()`); a modul verziója a `module.json`-ban és a `composer.json`-ban egyezik. | Teszt; CI |
 | F9 | Külső rendszer (NAV, Számlázz.hu, Billingo, WooCommerce stb.) csak tesztmódban; a tesztben `Http::fake()` és `Http::preventStrayRequests()`. | Teszt; Review |
+| F10 | LLM-biztonság (az AI-csatorna, Channels C20–C28 és minden LLM-et hívó funkció): a modell kimenete nem megbízható, nem kerül SQL-be, shellbe vagy fájlútvonalba; a jogosultságot a kód érvényesíti, nem a prompt; az eszközök jogosultsága szűkített; a visszafordíthatatlan művelethez megerősítés kell; token-, ráta- és rekurziókorlát van; a kontextusban nincs titok és nincs más bérlő adata; teszt: prompt-injekciós és bérlő-elkülönítési eset | Teszt; Review |
 
 ## 3. Egy szakasz vagy kiadás
 

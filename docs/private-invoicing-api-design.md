@@ -493,7 +493,7 @@ Minden tesztet MariaDB-n (a `docker compose run --rm test` szolgáltatáson) kel
 
 **Kézi, a kibocsátás engedélyezése előtt (nincs kipróbálva, amíg el nem készül):** teljes lánc szolgáltatói **tesztfiókkal** (WooCommerce teszt-áruház és WP CareGrid staging → API → piszkozat → kiállítás), éles szolgáltatói kulccsal ügynök nem dolgozik. Biztonsági átnézés a `security-review` és a `code-review` skillekkel (DoD F6).
 
-Elfogadási kritérium a PR-ekre: a DoD 1. pontja (P1–P15) és a 2. pont (F1–F9): különösen F3 (jogosultsági mátrix: a platform admin, a grant nélküli felhasználó, a tokenes hívó), F4 (audit), F7 (flag), F9 (külső rendszer csak tesztmódban).
+Elfogadási kritérium a PR-ekre: a DoD 1. pontja (P1–P15) és a 2. pont (F1–F10): különösen F3 (jogosultsági mátrix: a platform admin, a grant nélküli felhasználó, a tokenes hívó), F4 (audit), F7 (flag), F9 (külső rendszer csak tesztmódban).
 
 ## 15. Szeletelés, becslés, függőségek
 

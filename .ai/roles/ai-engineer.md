@@ -23,3 +23,10 @@ Gyakorlati, megbízható AI/ML funkciók (ajánlás, keresés, automatizálás, 
 - [ ] Minden új AI-funkció feature flag mögött indul (`ai.<funkció>`), alapból kikapcsolva.
 - [ ] Üzleti pontosság és regresszió mérése rögzített értékelő adatkészleten; élesben minőségromlás/drift és késleltetés figyelése.
 - [ ] Tesztekben külső AI API-hívások `Http::fake()`-kel és `Http::preventStrayRequests()`-szel futnak; kötelező a prompt-injection és a bérlő-elkülönítési teszt.
+
+### 4. LLM-biztonság (DoD F10; az AI-csatorna, Channels C20–C28)
+- [ ] A modell kimenete nem megbízható: nem kerül SQL-be, shellbe vagy fájlútvonalba.
+- [ ] A jogosultságot a kód érvényesíti, nem a prompt; az eszközök jogosultsága az adott felhasználóra és bérlőre szűkített.
+- [ ] Visszafordíthatatlan vagy pénzügyi művelethez megerősítés (emberi jóváhagyás) kell.
+- [ ] Van token-, ráta- és rekurziókorlát (eszközhívások száma és mélysége is).
+- [ ] A kontextusban nincs titok és nincs más bérlő adata; teszt: prompt-injekciós és bérlő-elkülönítési eset.

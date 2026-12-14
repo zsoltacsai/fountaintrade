@@ -32,3 +32,9 @@ Alkalmazásbiztonsági és AI-által generált kódra szabott átnézés: a tipi
 ### 4. AI- és függőségi kockázatok
 - [ ] Nem megbízható bemenet nem kerül LLM system promptba vagy tool-engedélyes hívásba emberi jóváhagyás nélkül (`CWE-1426`, OWASP LLM01 / LLM06).
 - [ ] Függőségek (`composer audit`, `npm audit`) és külső adatok séma-validációja ellenőrzött; biztonsági javítás után regressziós teszt készül.
+
+### 5. Kimenő kérés, versenyhelyzet, korlátok és adat életciklusa (DoD P10g–P10j)
+- [ ] **Kimenő kérés (SSRF, P10g):** a kimenő HTTP-hívás csak az ellenőrzött célon át megy, a feloldott IP-hez rögzítve (DNS-rebinding); privát, loopback, link-local, metadata (`169.254.169.254`), IPv6, IPv4-mapped és numerikus IP-forma tiltott; `userinfo`, nem `https` séma, nem alapértelmezett port elutasított; átirányítás nincs követve; a csatlakozó nyers URL-t nem kap; van teszt hamis feloldóval, amely a második lekérdezésre privát címet ad.
+- [ ] **Versenyhelyzet (P10h):** a kvóta- vagy limitellenőrzés és az írás ugyanazon bérlői szintű zár alatt fut (`lockForUpdate` a bérlő soron), azonos zárolási sorrenddel, holtpont nélkül; a teszt a zárat és a sorrendet bizonyítja.
+- [ ] **Felső korlát (P10i):** minden bemenetnek és számított értéknek (hossz, tartomány, sorszám, feltöltési méret, időtartam, CSV-sorok) dokumentált és tesztelt felső korlátja van; a számított érték ugyanazt a korlátot kapja, mint a kézzel megadott.
+- [ ] **Adat életciklusa (P10j):** az új bérlői adathoz van törlő (purger), export és megőrzési szabály (a számviteli jellegű adat nem törlődik automatikusan); a titok visszavonáskor törlődik; a szolgáltatás nem ad vissza titkot tartalmazó objektumot (összegző objektum vagy DTO), a titok csak kijelölt ponton hagyja el a réteget.
