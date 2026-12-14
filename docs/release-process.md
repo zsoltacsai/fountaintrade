@@ -65,6 +65,7 @@ Kiadási felelős: a tulajdonos vagy a kijelölt ügynök. A kiadás mindig a `m
 2. [ ] Kiadási ág (`chore/release-X.Y.Z`) a `main`-ről, és ezek **egy PR-ban**:
    - [ ] a megváltozott modulok `module.json` és `composer.json` verziója léptetve, a `CHANGELOG.md`-ben `## X.Y.Z` szakasz (a „fejlesztés alatt” jelölés nélkül);
    - [ ] `php artisan ft:release:manifest X.Y.Z` (a `release-manifest.json` utolsó eleme);
+   - [ ] utána `docker compose run --rm --no-deps app npx vp fmt release-manifest.json`: a parancs többsoros JSON-t ír, a `frontend` job `vp check` lépése pedig egysoros tömböt vár (a `2.0.0-alpha.1` kiadásnál ezen bukott el a PR első futása)
    - [ ] `release.json` átnézve: `min_upgrade_from`, `requires_maintenance` (ha igen: indok);
    - [ ] ha van contract-migráció: az `UnusedSince` és a manifest szerint a határ a jegyzetben látszik; a mentés-horog működik;
    - [ ] `bash ops/release/ft-release check X.Y.Z` zöld (a CI-ben a címkén a `release.yml` is lefuttatja; helyben: `docker compose run --rm --no-deps --entrypoint bash ci ops/release/ft-release check X.Y.Z`).
