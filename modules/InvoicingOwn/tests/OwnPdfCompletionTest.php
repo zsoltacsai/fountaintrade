@@ -6,9 +6,11 @@ namespace FountainTrade\InvoicingOwn\Tests;
 
 use FountainTrade\Invoicing\Contracts\InvoiceAppearance;
 use FountainTrade\Invoicing\Contracts\InvoiceData;
+use FountainTrade\Invoicing\Contracts\InvoicePdfStore;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderResult;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
+use FountainTrade\Invoicing\Contracts\StoredPdf;
 use FountainTrade\InvoicingOwn\Branding\BrandingManager;
 use FountainTrade\InvoicingOwn\Console\CompleteOwnPdfs;
 use FountainTrade\InvoicingOwn\Console\VerifyOwnDocuments;
@@ -16,10 +18,8 @@ use FountainTrade\InvoicingOwn\Documents\IssueOwnDocument;
 use FountainTrade\InvoicingOwn\Models\OwnDocument;
 use FountainTrade\InvoicingOwn\Models\OwnDocumentFile;
 use FountainTrade\InvoicingOwn\Pdf\OwnDocumentPdf;
-use FountainTrade\InvoicingOwn\Pdf\OwnPdfPending;
 use FountainTrade\InvoicingOwn\Pdf\PdfCompletion;
 use FountainTrade\InvoicingOwn\Pdf\PdfRenderer;
-use FountainTrade\InvoicingOwn\Pdf\PdfRenderFailed;
 use FountainTrade\InvoicingOwn\Providers\OwnInvoiceProvider;
 use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
 use FountainTrade\InvoicingOwn\Tests\Fakes\SpyPdfRenderer;
@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use LogicException;
+use RuntimeException;
 use Tests\TestCase;
 
 final class OwnPdfCompletionTest extends TestCase
@@ -99,13 +100,12 @@ final class OwnPdfCompletionTest extends TestCase
         $invoiceId = $this->insertInvoiceRow($tenantId, 'pdf-key-3');
         $invoice = $this->invoiceData(id: $invoiceId, tenantId: $tenantId);
 
-        try {
-            $this->provider()->issue($invoice, $this->credentials(), 'pdf-key-3');
-            $this->fail('A failing renderer must fail the issue.');
-        } catch (PdfRenderFailed) {
-            $this->assertSame(1, OwnDocument::query()->count());
-            $this->assertSame(0, OwnDocumentFile::query()->count());
-        }
+        $issued = $this->provider()->issue($invoice, $this->credentials(), 'pdf-key-3');
+
+        $this->assertSame(InvoiceStatus::Issued, $issued->status);
+        $this->assertSame(1, OwnDocument::query()->count());
+        $this->assertSame(0, OwnDocumentFile::query()->count());
+        $this->assertSame(2, $this->openSeriesRow()->next_sequence);
 
         $document = OwnDocument::query()->sole();
         $this->assertNull($this->provider()->fetchPdf((string) $document->id, $this->credentials()));
@@ -131,10 +131,7 @@ final class OwnPdfCompletionTest extends TestCase
         $invoiceId = $this->insertInvoiceRow($tenantId, 'pdf-key-4');
         $invoice = $this->invoiceData(id: $invoiceId, tenantId: $tenantId);
 
-        try {
-            $this->provider()->issue($invoice, $this->credentials(), 'pdf-key-4');
-        } catch (PdfRenderFailed) {
-        }
+        $this->provider()->issue($invoice, $this->credentials(), 'pdf-key-4');
 
         $branding->updateTexts($owner->id, 'Új lábléc szöveg', InvoiceAppearance::Electronic);
         DB::table('invoicing_invoices')->where('id', $invoiceId)->update(['buyer_name' => 'Changed Buyer']);
@@ -159,20 +156,14 @@ final class OwnPdfCompletionTest extends TestCase
         $invoiceId = $this->insertInvoiceRow($tenantId, 'pdf-key-5');
         $invoice = $this->invoiceData(id: $invoiceId, tenantId: $tenantId);
 
-        try {
-            $this->provider()->issue($invoice, $this->credentials(), 'pdf-key-5');
-        } catch (PdfRenderFailed) {
-        }
+        $this->provider()->issue($invoice, $this->credentials(), 'pdf-key-5');
 
         $running = $this->useRenderer(new SpyPdfRenderer);
         $log = Log::spy();
 
-        try {
-            $this->provider()->reconcile($invoice, $this->credentials(), 'pdf-key-5');
-            $this->fail('A renderer version change must hold the PDF back.');
-        } catch (OwnPdfPending $pending) {
-            $this->assertStringContainsString(PdfCompletion::RendererMismatch->value, $pending->getMessage());
-        }
+        $held = $this->provider()->reconcile($invoice, $this->credentials(), 'pdf-key-5');
+
+        $this->assertSame(InvoiceStatus::Issued, $held->status);
 
         $this->assertSame(0, $running->renders);
         $this->assertSame(0, OwnDocumentFile::query()->count());
@@ -213,10 +204,7 @@ final class OwnPdfCompletionTest extends TestCase
         foreach (['pdf-key-7a' => 120, 'pdf-key-7b' => 120, 'pdf-key-7c' => 0] as $key => $ageSeconds) {
             $this->travelTo(now()->subSeconds($ageSeconds));
 
-            try {
-                $this->provider()->issue($this->invoiceData(id: $this->insertInvoiceRow($tenantId, $key), tenantId: $tenantId), $this->credentials(), $key);
-            } catch (PdfRenderFailed) {
-            }
+            $this->provider()->issue($this->invoiceData(id: $this->insertInvoiceRow($tenantId, $key), tenantId: $tenantId), $this->credentials(), $key);
 
             $this->travelBack();
         }
@@ -293,15 +281,58 @@ final class OwnPdfCompletionTest extends TestCase
         $this->useRenderer(new SpyPdfRenderer(failing: true));
         $invoiceId = $this->insertInvoiceRow($tenantId, 'pdf-key-10');
 
-        try {
-            $this->provider()->issue($this->invoiceData(id: $invoiceId, tenantId: $tenantId), $this->credentials(), 'pdf-key-10');
-        } catch (PdfRenderFailed) {
-        }
+        $this->provider()->issue($this->invoiceData(id: $invoiceId, tenantId: $tenantId), $this->credentials(), 'pdf-key-10');
 
         $document = OwnDocument::query()->sole();
         $this->assertNull($this->provider()->fetchPdf((string) $document->id, $this->credentials()));
         $this->assertNull($this->provider()->fetchPdf('not-a-number', $this->credentials()));
         $this->actingAs($owner)->get(route('invoicing.pdf', $invoiceId))->assertNotFound();
+    }
+
+    public function test_a_storage_failure_after_the_number_is_allocated_keeps_the_issue_and_leaves_the_pdf_retryable(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $invoiceId = $this->insertInvoiceRow($tenantId, 'pdf-key-11');
+        $invoice = $this->invoiceData(id: $invoiceId, tenantId: $tenantId);
+        $this->app->instance(InvoicePdfStore::class, new class implements InvoicePdfStore
+        {
+            public function store(int $invoiceId, string $bytes): StoredPdf
+            {
+                throw new RuntimeException('object store down');
+            }
+
+            public function contents(int $invoiceId): ?string
+            {
+                return null;
+            }
+        });
+
+        $result = $this->provider()->issue($invoice, $this->credentials(), 'pdf-key-11');
+
+        $this->assertSame(InvoiceStatus::Issued, $result->status);
+        $this->assertNotNull($result->invoiceNumber);
+        $this->assertSame(1, OwnDocument::query()->count());
+        $this->assertSame(0, OwnDocumentFile::query()->count());
+        $this->assertSame(2, $this->openSeriesRow()->next_sequence);
+    }
+
+    public function test_the_archive_fetch_completes_a_pending_pdf_exactly_once(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $this->useRenderer(new SpyPdfRenderer(failing: true));
+        $invoiceId = $this->insertInvoiceRow($tenantId, 'pdf-key-12');
+        $this->provider()->issue($this->invoiceData(id: $invoiceId, tenantId: $tenantId), $this->credentials(), 'pdf-key-12');
+        $document = OwnDocument::query()->sole();
+        $this->assertSame(0, OwnDocumentFile::query()->count());
+
+        $working = $this->useRenderer(new SpyPdfRenderer);
+        $first = $this->provider()->fetchPdf((string) $document->id, $this->credentials());
+        $second = $this->provider()->fetchPdf((string) $document->id, $this->credentials());
+
+        $this->assertNotNull($first);
+        $this->assertSame($first, $second);
+        $this->assertSame(1, $working->renders);
+        $this->assertSame(1, OwnDocumentFile::query()->count());
     }
 
     private function useRenderer(SpyPdfRenderer $renderer): SpyPdfRenderer

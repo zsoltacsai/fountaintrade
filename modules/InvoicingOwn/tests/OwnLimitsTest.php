@@ -71,6 +71,7 @@ final class OwnLimitsTest extends TestCase
         }
 
         $this->assertSame(1, OwnDocument::query()->count());
+        $this->assertSame(2, $this->openSeriesRow()->next_sequence);
     }
 
     public function test_the_hundredth_series_can_be_opened_and_the_next_one_is_refused(): void

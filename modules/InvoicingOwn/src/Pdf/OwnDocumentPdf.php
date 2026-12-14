@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use JsonException;
 use RuntimeException;
+use Throwable;
 
 final readonly class OwnDocumentPdf
 {
@@ -24,15 +25,14 @@ final readonly class OwnDocumentPdf
         private AuditLog $audit,
     ) {}
 
-    /**
-     * @throws OwnPdfPending
-     */
-    public function ensure(OwnDocument $document): void
+    public function attempt(OwnDocument $document): PdfCompletion
     {
-        $completion = $this->complete($document->id);
+        try {
+            return $this->complete($document->id);
+        } catch (Throwable $failure) {
+            Log::error('invoicing-own.pdf.completion_failed', ['document_id' => $document->id, 'tenant_id' => $document->tenant_id, 'exception' => $failure::class]);
 
-        if (! $completion->hasPdf()) {
-            throw OwnPdfPending::because($completion);
+            return PdfCompletion::Failed;
         }
     }
 

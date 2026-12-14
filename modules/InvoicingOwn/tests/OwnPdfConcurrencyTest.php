@@ -8,7 +8,6 @@ use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\InvoicingOwn\Models\OwnDocument;
 use FountainTrade\InvoicingOwn\Models\OwnDocumentFile;
 use FountainTrade\InvoicingOwn\Pdf\PdfRenderer;
-use FountainTrade\InvoicingOwn\Pdf\PdfRenderFailed;
 use FountainTrade\InvoicingOwn\Providers\OwnInvoiceProvider;
 use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
 use FountainTrade\InvoicingOwn\Tests\Fakes\SpyPdfRenderer;
@@ -59,11 +58,7 @@ final class OwnPdfConcurrencyTest extends TestCase
         $prefix = sprintf('tenants/%d/invoices/%d', $tenantId, $invoiceId);
         Storage::disk('s3')->deleteDirectory($prefix);
 
-        try {
-            $this->app->make(OwnInvoiceProvider::class)->issue($this->invoiceData(id: $invoiceId, tenantId: $tenantId), new InvoiceProviderCredentials('own', []), 'parallel-pdf');
-            $this->fail('The first rendering must fail.');
-        } catch (PdfRenderFailed) {
-        }
+        $this->app->make(OwnInvoiceProvider::class)->issue($this->invoiceData(id: $invoiceId, tenantId: $tenantId), new InvoiceProviderCredentials('own', []), 'parallel-pdf');
 
         $document = OwnDocument::query()->sole();
         $gate = tempnam(sys_get_temp_dir(), 'own-pdf-gate-');

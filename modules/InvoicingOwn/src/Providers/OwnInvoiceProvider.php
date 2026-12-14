@@ -91,7 +91,7 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
             throw InvoiceProviderRejected::because('quota_exceeded');
         }
 
-        $this->pdf->ensure($document);
+        $this->pdf->attempt($document);
 
         return $this->result($document);
     }
@@ -132,7 +132,7 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
             throw InvoiceProviderRejected::because('document_not_found');
         }
 
-        $this->pdf->ensure($document);
+        $this->pdf->attempt($document);
 
         return $this->result($document);
     }
@@ -152,7 +152,16 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
         $document = OwnDocument::query()->whereKey((int) $providerInvoiceId)->first();
         $file = $document === null ? null : OwnDocumentFile::query()->where('document_id', $document->id)->first();
 
-        if ($document === null || $file === null) {
+        if ($document === null) {
+            return null;
+        }
+
+        if ($file === null) {
+            $this->pdf->attempt($document);
+            $file = OwnDocumentFile::query()->where('document_id', $document->id)->first();
+        }
+
+        if ($file === null) {
             return null;
         }
 
