@@ -28,6 +28,7 @@
 | [`tenant-domains.md`](tenant-domains.md) | az ügyfél-domainek TLS-e: TXT-igazolás, HTTP-01, tanúsítvány-tár, megújítás, nginx-betöltés (`ft-tenant-tls`) |
 | [`vps-bootstrap-2026-12-08.md`](vps-bootstrap-2026-12-08.md) | az első valódi gépen (Ubuntu 26.04) lefuttatott előkészítés jegyzőkönyve, eltérések |
 | [`vps-acceptance.md`](vps-acceptance.md) | **VPS-átvételi lista**: mit kell a valódi gépen lefuttatni és milyen eredmény fogadható el |
+| [`ci-speedup.md`](ci-speedup.md) | a CI gyorsítása: mért kiinduló idők, párhuzamos shardok, docs-only kihagyás, a `main`-futás újrafelhasználása, gyorsítótár, beállítható változók, a VPS-futtató védelmének javaslatai |
 | [`coverage.md`](coverage.md) | a terv 7., 10. és 14. szakaszának lefedettségi táblája: terv-pont, PR, állapot, mi van még hátra a VPS-en |
 
 ## Sorrend dióhéjban

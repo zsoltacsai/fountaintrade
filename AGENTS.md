@@ -56,7 +56,7 @@ A részletes parancsok a `README.md`-ben vannak. A legfontosabbak:
 
 ## CI
 
-- A workflow: `.github/workflows/ci.yml`; jobok: `lint`, `static`, `tests`, `frontend`, `deploy` (shellcheck, bats), `compat` (az előző kiadás az új sémán, `docs/deploy.md` 7. pont) és az összesítő **`CI Gate`** (`needs:` mind a hatra, `if: always()`, csak akkor zöld, ha mindegyik `success`).
+- A workflow: `.github/workflows/ci.yml`; jobok: `plan` (mit kell futtatni), `lint`, `static`, `tests`, `frontend`, `deploy` (shellcheck, bats), `compat` (az előző kiadás az új sémán, `docs/deploy.md` 7. pont) és az összesítő **`CI Gate`** (`needs:` mindre, `if: always()`; csak akkor zöld, ha minden job pontosan azt az eredményt adta, amit a `plan` várt: lefutott → `success`, kihagyott → `skipped`). A `tests`, `compat` és `deploy` párhuzamos shardokban fut egy jobon belül; docs-only változásnál a nehéz jobok kimaradnak: `docs/operations/ci-speedup.md`.
 - **PR csak zöld `CI Gate`-tel olvad be a `main`-be**; a `main` védelmében ez lesz az egyetlen kötelező ellenőrzés. A telepítés később csak zöld `CI Gate` és tag után indulhat.
 - A workflow lépései és a `docker compose run --rm ci` (`docker/ci/run.sh`) egyeznek; új ellenőrzés mindkettőbe egyszerre kerül (a `run.sh`-ba, a workflow ezt hívja).
 - Modulhatárok (phpat, `tests/Architecture/ModuleBoundaries.php`, a Larastannal fut): modulból más modulnak csak a `Contracts` és `Events` névtere használható; az `App` és a `Database` réteg modulból csak `Contracts`-ot és `Events`-et használhat; modul nem hivatkozhat az `App\Http` alá. Ezek a szabályok az Architekt hatáskörébe tartoznak; más ügynök nem lazíthat rajtuk.

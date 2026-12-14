@@ -24,7 +24,7 @@ gh variable list --repo zsoltacsai/fountaintrade
 
 - Az érték mindig JSON-tömb (`["ubuntu-latest"]`), akkor is, ha egy elemű. Üres érték vagy törölt változó = self-hosted.
 - A változó futás **indulásakor** értékelődik ki: a már futó vagy sorban álló futás a régi futtatón marad. Váltás után a függőben lévő PR-ekre új futás kell (`gh run rerun <id>` vagy új commit). A sorban várakozó (`queued`) futás, ha a self-hosted runner nem érhető el, nem vált át magától: állítsd le (`gh run cancel <id>`), és indítsd újra a váltás után.
-- Az ellenőrzések nevei (`lint`, `static`, `tests`, `frontend`, `deploy`, `compat`, `CI Gate`) és a `CI Gate` logikája mindkét módban azonos, a `main` védelme nem változik.
+- Az ellenőrzések nevei (`plan`, `lint`, `static`, `tests`, `frontend`, `deploy`, `compat`, `CI Gate`) és a `CI Gate` logikája mindkét módban azonos, a `main` védelme nem változik. A nehéz jobok (`tests`, `compat`, `deploy`) futtatója külön is állítható a `CI_RUNS_ON_HEAVY` változóval ([`operations/ci-speedup.md`](operations/ci-speedup.md)); alapból a `CI_RUNS_ON`-t követik.
 - A `CI Gate` is a `CI_RUNS_ON` szerinti futtatón megy; GitHub-hosted módban ez futásonként 1 számlázott perc.
 
 ## Mi különbözik GitHub-hosted módban
@@ -44,7 +44,7 @@ A lépések (`docker compose run --rm ... ci <lépés>`) mindkét módban azonos
 - A `lint` job írja vissza a gyorsítótárat (`export-cache: "true"`, `mode=max`, `ignore-error=true`); a többi job csak olvassa. Így nincs hat egyidejű írás ugyanarra a kulcsra.
 - A gyorsítótár a **ref szerint látható**: a `main` push-futás írja, a PR-ok onnan olvasnak; a PR saját ágára is ír. A `Dockerfile` (vagy a build kontextus rétegeit érintő fájl) módosítása után az első futásban mind a hat job hidegen épít, utána meleg a gyorsítótár.
 - A GitHub tárenként 10 GB gyorsítótárat tart; a régit magától törli.
-- A Composer- és npm-csomagok nincsenek gyorsítótárazva (self-hosted módban sem: a `vendor` és `node_modules` volume jobonként új); ez a következő, kis kockázatú lépés lehet, ha a percek szűkössé válnak.
+- A Composer- és npm-csomagok az `ft-ci-cache` Docker-kötetben vannak gyorsítótárazva (`compose.ci.yaml`); GitHub-hosted módban a kötet futásonként új, tehát ott csak a futáson belüli shardok osztoznak rajta. A `vendor` és `node_modules` kötetek jobonként (shardonként) újak.
 
 ## GitHub-percek
 
