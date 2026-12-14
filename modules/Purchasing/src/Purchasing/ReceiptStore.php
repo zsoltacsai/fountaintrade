@@ -17,6 +17,8 @@ use Illuminate\Database\Connection;
 
 final readonly class ReceiptStore
 {
+    public const string SOURCE_TYPE = 'purchasing.receipt';
+
     public function __construct(private StockLedger $ledger) {}
 
     /**
@@ -95,6 +97,8 @@ final readonly class ReceiptStore
                 reason: StockMovementReason::Receipt,
                 note: 'Purchase receipt #'.$receipt->id,
                 actorId: $header['actor_id'],
+                sourceType: self::SOURCE_TYPE,
+                sourceId: $receipt->id,
             ));
         }
 
