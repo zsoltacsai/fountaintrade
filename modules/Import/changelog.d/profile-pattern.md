@@ -1,0 +1,1 @@
+- A hibás reguláris kifejezést tartalmazó importprofil elutasítása nem ad külön PHP-figyelmeztetést.
