@@ -12,6 +12,10 @@ final readonly class ChannelsDataPurger implements TenantDataPurger
     private const int CHUNK = 1000;
 
     private const array TABLES = [
+        'channels_link_candidates',
+        'channels_sync_cursors',
+        'channels_sync_runs',
+        'channels_product_links',
         'channels_pairings',
         'channels_connection_locations',
         'channels_connections',

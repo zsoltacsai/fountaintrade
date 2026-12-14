@@ -291,6 +291,22 @@ const act = (action: string) => router.post(`${base.value}/${action}`);
             </div>
         </form>
 
+        <div
+            v-if="['paired', 'active', 'degraded', 'paused'].includes(status)"
+            class="flex gap-4 text-sm"
+        >
+            <Link
+                :href="`${base}/links`"
+                class="underline"
+                data-test="open-links"
+            >
+                {{ t('channels::channels.links.title') }}
+            </Link>
+            <Link :href="`${base}/wizard`" class="underline">
+                {{ t('channels::channels.links.wizard') }}
+            </Link>
+        </div>
+
         <Link href="/app/channels/connections" class="text-sm underline">
             {{ t('channels::channels.connections.back') }}
         </Link>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Channels\Listeners;
 
 use FountainTrade\Channels\Events\ConnectionChanged;
+use FountainTrade\Channels\Events\ProductLinksChanged;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use Psr\Log\LoggerInterface;
@@ -17,11 +18,11 @@ final readonly class RecordChannelsAudit
         private LoggerInterface $logger,
     ) {}
 
-    public function handle(ConnectionChanged $event): void
+    public function handle(ConnectionChanged|ProductLinksChanged $event): void
     {
         try {
             $this->audit->record(new AuditEntry(
-                action: 'channels.connection.'.$event->action,
+                action: ($event instanceof ConnectionChanged ? 'channels.connection.' : 'channels.links.').$event->action,
                 tenantId: $event->tenantId,
                 actorId: $event->actorId,
                 subjectType: 'channels_connection',

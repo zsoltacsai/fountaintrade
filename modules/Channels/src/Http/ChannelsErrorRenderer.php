@@ -14,7 +14,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final readonly class ChannelsErrorRenderer
 {
-    private const array NOT_FOUND = ['connection_not_found', 'feature_disabled'];
+    private const array NOT_FOUND = ['connection_not_found', 'feature_disabled', 'run_not_found', 'link_not_found', 'candidate_not_found'];
 
     private const array FORBIDDEN = ['module_not_entitled'];
 
@@ -32,6 +32,12 @@ final readonly class ChannelsErrorRenderer
         'tls_error' => 'channels::channels.errors.tls_error',
         'unknown_connector' => 'channels::channels.errors.unknown_connector',
         'unsupported_version' => 'channels::channels.errors.unsupported_version',
+        'wizard_running' => 'channels::channels.errors.wizard_running',
+        'run_not_ready' => 'channels::channels.errors.run_not_ready',
+        'product_not_found' => 'channels::channels.errors.product_not_found',
+        'link_conflict' => 'channels::channels.errors.link_conflict',
+        'invalid_selection' => 'channels::channels.errors.invalid_selection',
+        'invalid_filter' => 'channels::channels.errors.invalid_filter',
         'verification_required' => 'channels::channels.errors.verification_required',
     ];
 
