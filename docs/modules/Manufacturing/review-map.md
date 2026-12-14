@@ -39,8 +39,8 @@ Az utolsó (M12) szelet mellékleteként készült, a külső átvizsgálás (Fa
 
 - Eladáskori resolver egyszintű, a kerekítés eladásonként (nem halmozott); a POS-bekötés előtt tisztázandó (`details.md`, M9).
 - T16 (újramunka, lezárt rendelés újranyitása) nincs megépítve; a befejezetlen művelet nem akadályozza a készrejelentést; a tényleges percek nem költségelemek.
-- Az M10 és az M11 csak API/import, Vue felület nélkül; az Import felületén át a teljes menet nincs kipróbálva (csak a célpont közvetlen hívása).
-- A negatív készlet szelete (T3), a vetített lekötés és a teljesítménymérés nem készült el: a pilot visszajelzése nélkül nincs mire építeni (lásd az élesítési tervet a `details.md`-ben).
+- Az M10 csak API, Vue felület nélkül; az M11 import menete HTTP-szinten tesztelt (`modules/Import/tests/Import/ImportBomsFlowTest.php`), böngészőben nem.
+- A negatív készlet szelete (T3), a vetített lekötés és a teljesítménymérés nem készült el: a pilot visszajelzése nélkül nincs mire építeni (lásd a kiadási jegyzetet a `details.md` M12 szakaszában).
 - A böngészős (Playwright) fő folyamat nem készült el; helyette az API-szintű `MainFlowTest` fut egy menetben (lásd lent).
 
 ## 6. Hol kezdd
