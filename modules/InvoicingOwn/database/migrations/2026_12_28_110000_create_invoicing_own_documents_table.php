@@ -55,6 +55,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (Schema::hasTable('invoicing_own_documents') && DB::table('invoicing_own_documents')->exists()) {
+            throw new RuntimeException('The invoicing_own_documents table holds issued legal documents and is not dropped.');
+        }
+
         Schema::dropIfExists('invoicing_own_documents');
     }
 };

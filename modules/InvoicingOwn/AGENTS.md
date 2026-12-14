@@ -13,6 +13,7 @@ A saját számlázó (`own` provider) bérlői bekapcsolása és az `OwnInvoiceP
 - Aktiválni és kikapcsolni csak az `invoicing.own.manage` jogosultsággal (csak a Tulajdonos), megerősített jelszóval lehet; az aktiválás nyilatkozatai és verziójuk auditnaplóba kerülnek.
 - A havi kvótaellenőrzés és az írás ugyanazon a bérlői zár alatt fut (`OwnInvoiceQuota::admit`).
 - A számozási minta (TD9) a sorozat adata, nem kód; a bizonylat nem módosítható és nem törölhető (adatbázis-trigger, `RESTRICT` idegen kulcsok); élesben a sorozat-nyitás és a kiállítás a TD9 könyvelői megerősítésig (`INVOICING_OWN_NUMBERING_CONFIRMED`) tiltott.
+- A bérlőtörlés a saját bizonylat export- és megőrzési döntéséig nem engedélyezhető (a bizonylat idegen kulcsai `RESTRICT`-ek, a `down()` migráció sem töröl bizonylatot).
 - Új bérlői adat purgert, exportot és megőrzési szabályt kap; titkot ez a modul nem tárol.
 
 ## Szerződés-igények

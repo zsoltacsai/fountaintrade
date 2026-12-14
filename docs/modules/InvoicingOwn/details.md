@@ -40,7 +40,7 @@ A rövid, kötelező rész: [`modules/InvoicingOwn/AGENTS.md`](../../../modules/
 ## Nyitott feladatok
 
 - **TD9:** a számozási minta könyvelői megerősítése (a Tulajdonostól kérjük); addig élesben a sorozat-nyitás és a kiállítás tiltott.
-- **Bizonylatok és bérlőtörlés (P10j):** a kiállított bizonylatok megőrzési ideje és a bérlő törlésekor követendő eljárás (a számviteli megőrzés miatt valószínűleg nem törölhetők) jogi/könyvelői döntés; amíg nincs, semmi nem törli őket. Az export a bérlő adatai közé az OI12-vel kerül.
+- **KAPU – bérlőtörlés (P10j, nyitott jogi/könyvelői döntés):** a saját bizonylat export- és megőrzési szabálya még nincs megoldva (a purger csak a beállítást törli, a bizonylatot nem; az export az OI12-vel jön). **A bérlőtörlés csak az export és a megőrzés megoldása után engedélyezhető** azoknál a bérlőknél, akiknek van saját bizonylatuk; addig a `RESTRICT` idegen kulcsok védik a bizonylatot (a törlés idegenkulcs-hibával elutasított). Ez az OI2 tudatosan **részleges** szelet a P10j-ből: a bizonylat bérlői adat és változtathatatlan, de a törlés/megőrzés/export lezáratlan. A bizonylattábla `down()` migrációja sem töröl: ha van sor, kivételt dob (üres táblánál eldobja).
 - OI3…: PDF (OI4), módosító és sztornó (OI5), adatszolgáltatás (OI9), a számla megjelenése és a számlatömb-választó.
 - A nyilatkozatok szövege jogi átnézésre vár (D5).
 - A saját számlázó csomag-jogosultsága (modul a csomagokban) külön döntés.

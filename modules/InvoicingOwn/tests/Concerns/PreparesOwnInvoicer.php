@@ -131,7 +131,7 @@ trait PreparesOwnInvoicer
     /**
      * @param  list<InvoiceLineData>|null  $lines
      */
-    protected function invoiceData(?string $sellerCountry = 'HU', int $id = 1, int $tenantId = 1, ?CarbonImmutable $invoiceDate = null, ?array $lines = null, ?int $netTotal = null): InvoiceData
+    protected function invoiceData(?string $sellerCountry = 'HU', int $id = 1, int $tenantId = 1, ?CarbonImmutable $invoiceDate = null, ?array $lines = null, ?int $netTotal = null, ?int $vatTotal = null, ?int $grossTotal = null): InvoiceData
     {
         return new InvoiceData(
             id: $id,
@@ -145,8 +145,8 @@ trait PreparesOwnInvoicer
             buyerAddressLine: 'Test utca 1.',
             currencyCode: 'HUF',
             netTotal: $netTotal ?? 15,
-            vatTotal: 4,
-            grossTotal: 19,
+            vatTotal: $vatTotal ?? 4,
+            grossTotal: $grossTotal ?? 19,
             note: null,
             actorId: 1,
             createdAt: CarbonImmutable::parse('2026-12-01T10:00:00+01:00'),

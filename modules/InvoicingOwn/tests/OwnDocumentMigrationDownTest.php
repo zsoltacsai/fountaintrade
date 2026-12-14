@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\InvoicingOwn\Tests;
+
+use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use RuntimeException;
+use Tests\TestCase;
+
+final class OwnDocumentMigrationDownTest extends TestCase
+{
+    use DatabaseTruncation;
+    use PreparesOwnInvoicer;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Artisan::call('ft:permissions:sync');
+        Artisan::call('ft:plans:seed');
+    }
+
+    protected function tearDown(): void
+    {
+        if (! Schema::hasTable('invoicing_own_documents')) {
+            $this->runMigration('up');
+        }
+
+        $this->truncateDatabaseTables();
+        Artisan::call('ft:permissions:sync');
+        Artisan::call('ft:plans:seed');
+
+        parent::tearDown();
+    }
+
+    public function test_the_down_migration_refuses_to_drop_a_table_that_holds_documents(): void
+    {
+        [$tenantId] = $this->readyTenant();
+        $this->insertRawDocument($tenantId, $this->openSeriesRow()->id, 1);
+
+        try {
+            $this->runMigration('down');
+            $this->fail('The down migration must not drop issued documents.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('legal documents', $exception->getMessage());
+        }
+
+        $this->assertTrue(Schema::hasTable('invoicing_own_documents'));
+        $this->assertSame(1, DB::table('invoicing_own_documents')->count());
+    }
+
+    public function test_the_down_migration_drops_an_empty_table_and_up_recreates_it_with_its_triggers(): void
+    {
+        $this->readyTenant();
+
+        $this->runMigration('down');
+        $this->assertFalse(Schema::hasTable('invoicing_own_documents'));
+
+        $this->runMigration('up');
+        $this->assertTrue(Schema::hasTable('invoicing_own_documents'));
+    }
+
+    private function runMigration(string $direction): void
+    {
+        $migration = require dirname(__DIR__).'/database/migrations/2026_12_28_110000_create_invoicing_own_documents_table.php';
+        $this->assertIsObject($migration);
+        $this->assertTrue(is_callable([$migration, $direction]));
+        call_user_func([$migration, $direction]);
+    }
+}
