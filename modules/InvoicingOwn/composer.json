@@ -6,6 +6,7 @@
     "license": "proprietary",
     "require": {
         "php": "^8.5",
+        "dompdf/dompdf": "^3.1",
         "fountaintrade/module-core": "^2.0",
         "fountaintrade/module-invoicing": "^2.0"
     },
