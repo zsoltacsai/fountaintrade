@@ -89,8 +89,9 @@ return new class extends Migration
             $table->string('external_id', 64);
             $table->string('external_parent_id', 64)->nullable();
             $table->string('external_sku', 190)->nullable();
-            $table->string('name', 190);
+            $table->string('name', 500);
             $table->string('bucket', 12);
+            $table->string('reason', 24)->nullable();
             $table->unsignedBigInteger('matched_product_id')->nullable();
             $table->string('matched_by', 12)->nullable();
             $table->string('decision', 12)->default('pending');

@@ -23,6 +23,8 @@ final readonly class LinkWizardRunner
 
     public const int MAX_CANDIDATES = 50_000;
 
+    public const int MAX_NAME_LENGTH = 500;
+
     private const int MAX_RETRY_DELAY = 300;
 
     public function __construct(
@@ -114,7 +116,13 @@ final readonly class LinkWizardRunner
             }
 
             $sku = $item->sku === null || trim($item->sku) === '' ? null : trim($item->sku);
-            [$product, $by] = $sku === null ? [null, null] : $this->match($sku, $item->barcode);
+            $reason = match (true) {
+                $sku === null => 'sku_missing',
+                mb_strlen($sku) > LinkWriter::MAX_SKU_LENGTH => 'sku_too_long',
+                mb_strlen($item->name) > self::MAX_NAME_LENGTH => 'name_too_long',
+                default => null,
+            };
+            [$product, $by] = $reason !== null ? [null, null] : $this->match((string) $sku, $item->barcode);
 
             if ($product !== null) {
                 $matches[$item->externalId] = $product->id;
@@ -125,9 +133,10 @@ final readonly class LinkWizardRunner
                 'run_id' => $run->id,
                 'external_id' => $item->externalId,
                 'external_parent_id' => $item->externalParentId,
-                'external_sku' => $sku === null ? null : mb_substr($sku, 0, 190),
-                'name' => mb_substr($item->name, 0, 190),
-                'bucket' => $sku === null ? LinkCandidate::AMBIGUOUS : ($product === null ? LinkCandidate::SHOP_ONLY : LinkCandidate::MATCHED),
+                'external_sku' => $reason === 'sku_too_long' ? null : $sku,
+                'name' => $reason === 'name_too_long' ? $item->externalId : $item->name,
+                'bucket' => $reason !== null ? LinkCandidate::AMBIGUOUS : ($product === null ? LinkCandidate::SHOP_ONLY : LinkCandidate::MATCHED),
+                'reason' => $reason,
                 'matched_product_id' => $product?->id,
                 'matched_by' => $by,
                 'decision' => LinkCandidate::PENDING,
@@ -141,6 +150,7 @@ final readonly class LinkWizardRunner
             foreach ($rows as $index => $row) {
                 if ($row['matched_product_id'] !== null && in_array($row['matched_product_id'], $taken, true)) {
                     $rows[$index]['bucket'] = LinkCandidate::AMBIGUOUS;
+                    $rows[$index]['reason'] = 'product_taken';
                 }
             }
         }

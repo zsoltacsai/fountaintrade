@@ -170,6 +170,7 @@ final readonly class LinkWizard
                 matchedProductSku: $candidate->matched_product_id === null ? null : ($products[$candidate->matched_product_id] ?? null)?->sku,
                 matchedProductName: $candidate->matched_product_id === null ? null : ($products[$candidate->matched_product_id] ?? null)?->name,
                 matchedBy: $candidate->matched_by,
+                reason: $candidate->reason,
             ), $candidates)),
             total: $paginator->total(),
             page: $page,

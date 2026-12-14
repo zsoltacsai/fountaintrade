@@ -248,6 +248,46 @@ final class ProductLinkWizardTest extends TestCase
         $this->assertSame(0, LinkCandidate::query()->where('run_id', $first->id)->count());
     }
 
+    public function test_overlong_values_are_never_truncated_into_matching_data(): void
+    {
+        $prefix = str_repeat('a', 190);
+        $this->world([
+            $this->remote('r1', $prefix.'1'),
+            $this->remote('r2', $prefix.'2'),
+            new RemoteProduct('r3', null, 'OK', str_repeat('n', 501), false, null),
+        ]);
+        $run = $this->wizard->start($this->connectionId);
+        $this->drain($run->id);
+
+        $rows = $this->wizard->candidates($run->id, 'ambiguous', 1, 50)->rows;
+
+        $this->assertSame(['r1', 'r2', 'r3'], array_map(static fn ($row): string => $row->externalId, $rows));
+        $this->assertSame(['sku_too_long', 'sku_too_long', 'name_too_long'], array_map(static fn ($row): ?string => $row->reason, $rows));
+        $this->assertNull($rows[0]->externalSku);
+        $this->assertNull($rows[0]->matchedProductId);
+        $this->assertSame('r3', $rows[2]->name);
+        $this->assertSame(0, $this->wizard->status($run->id)->summary['matched']);
+        $this->assertSame(0, LinkCandidate::query()->where('external_sku', $prefix)->count());
+    }
+
+    public function test_the_link_writer_refuses_an_overlong_sku_instead_of_truncating_it(): void
+    {
+        $this->world([]);
+        $writer = $this->app->make(LinkWriter::class);
+        $product = $this->catalogProduct($this->tenantId, 'W');
+
+        try {
+            $writer->insert($this->connectionId, $product, 'e1', null, str_repeat('b', 191), LinkStatus::Linked, 'manual', null);
+            $this->fail('An overlong SKU was stored.');
+        } catch (InvalidChannelOperation $exception) {
+            $this->assertSame('sku_too_long', $exception->reason);
+        }
+
+        $this->assertSame(0, ProductLink::query()->count());
+        $this->assertTrue($writer->insert($this->connectionId, $product, 'e1', null, str_repeat('b', 190), LinkStatus::Linked, 'manual', null));
+        $this->assertSame(str_repeat('b', 190), ProductLink::query()->value('external_sku'));
+    }
+
     public function test_the_selection_and_the_page_size_have_upper_bounds(): void
     {
         $this->world([$this->remote('r1', 'A')]);

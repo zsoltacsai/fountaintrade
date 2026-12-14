@@ -65,6 +65,7 @@ final readonly class WizardController
                 'matched_product_sku' => $row->matchedProductSku,
                 'matched_product_name' => $row->matchedProductName,
                 'matched_by' => $row->matchedBy,
+                'reason' => $row->reason,
             ], $page->rows),
             'total' => $total,
             'page' => $current,

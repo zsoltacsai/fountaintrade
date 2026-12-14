@@ -183,6 +183,12 @@ return [
             'product' => 'Vendolum product',
             'decision' => 'Decision',
         ],
+        'reason' => [
+            'sku_missing' => 'No SKU',
+            'sku_too_long' => 'The SKU is longer than 190 characters',
+            'name_too_long' => 'The name is longer than 500 characters',
+            'product_taken' => 'The Vendolum product is already linked',
+        ],
         'decision' => [
             'pending' => 'Pending',
             'linked' => 'Linked',
@@ -233,6 +239,7 @@ return [
         'product_not_found' => 'This Vendolum product was not found or is archived.',
         'link_conflict' => 'This product or store product is already linked.',
         'invalid_selection' => 'You can select at most 1000 results at once.',
+        'sku_too_long' => 'The SKU is longer than 190 characters, so it cannot be linked.',
         'invalid_filter' => 'The search or filter value is invalid.',
     ],
 ];

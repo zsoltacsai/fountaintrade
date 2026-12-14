@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $external_sku
  * @property string $name
  * @property string $bucket
+ * @property string|null $reason
  * @property int|null $matched_product_id
  * @property string|null $matched_by
  * @property string $decision

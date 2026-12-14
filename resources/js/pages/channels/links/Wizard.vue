@@ -28,6 +28,7 @@ const props = defineProps<{
         matched_product_sku: string | null;
         matched_product_name: string | null;
         matched_by: string | null;
+        reason: string | null;
     }[];
     total: number;
     page: number;
@@ -248,7 +249,16 @@ const link = (candidateId: number, productId: number) =>
                             />
                         </td>
                         <td class="py-2">{{ candidate.name }}</td>
-                        <td class="py-2">{{ candidate.external_sku }}</td>
+                        <td class="py-2">
+                            {{ candidate.external_sku }}
+                            <span v-if="candidate.reason" class="text-xs">
+                                {{
+                                    t(
+                                        `channels::channels.wizard.reason.${candidate.reason}`,
+                                    )
+                                }}
+                            </span>
+                        </td>
                         <td class="py-2">
                             <template v-if="candidate.matched_product_id">
                                 {{ candidate.matched_product_sku }}

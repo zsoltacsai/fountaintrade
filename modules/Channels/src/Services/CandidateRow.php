@@ -18,5 +18,6 @@ final readonly class CandidateRow
         public ?string $matchedProductSku,
         public ?string $matchedProductName,
         public ?string $matchedBy,
+        public ?string $reason = null,
     ) {}
 }

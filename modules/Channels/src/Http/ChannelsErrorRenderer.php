@@ -37,6 +37,7 @@ final readonly class ChannelsErrorRenderer
         'product_not_found' => 'channels::channels.errors.product_not_found',
         'link_conflict' => 'channels::channels.errors.link_conflict',
         'invalid_selection' => 'channels::channels.errors.invalid_selection',
+        'sku_too_long' => 'channels::channels.errors.sku_too_long',
         'invalid_filter' => 'channels::channels.errors.invalid_filter',
         'verification_required' => 'channels::channels.errors.verification_required',
     ];

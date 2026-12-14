@@ -183,6 +183,12 @@ return [
             'product' => 'Vendolum-termék',
             'decision' => 'Döntés',
         ],
+        'reason' => [
+            'sku_missing' => 'Nincs cikkszám',
+            'sku_too_long' => 'A cikkszám 190 karakternél hosszabb',
+            'name_too_long' => 'A név 500 karakternél hosszabb',
+            'product_taken' => 'A Vendolum-termék már össze van rendelve',
+        ],
         'decision' => [
             'pending' => 'Függőben',
             'linked' => 'Összerendelve',
@@ -233,6 +239,7 @@ return [
         'product_not_found' => 'Ez a Vendolum-termék nem található, vagy archivált.',
         'link_conflict' => 'Ez a termék vagy bolti termék már össze van rendelve.',
         'invalid_selection' => 'Legfeljebb 1000 találatot jelölhetsz ki egyszerre.',
+        'sku_too_long' => 'A cikkszám 190 karakternél hosszabb, ezért nem rendelhető össze.',
         'invalid_filter' => 'A keresés vagy a szűrő értéke érvénytelen.',
     ],
 ];
