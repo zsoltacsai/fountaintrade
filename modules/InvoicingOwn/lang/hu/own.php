@@ -11,6 +11,7 @@ return [
         'active' => 'Aktív',
         'inactive' => 'Nem aktív',
         'issuance_off' => 'A kiállítás ezen a telepítésen ki van kapcsolva. A bekapcsolás rögzül, de számla még nem állítható ki.',
+        'declarations_unapproved' => 'A nyilatkozatok szövege még nincs jóváhagyva éles használatra, ezért a saját számlázó itt nem kapcsolható be.',
         'no_profile' => 'A cége országához nincs számlázási országprofil, ezért a saját számlázó nem kapcsolható be.',
     ],
     'profile' => [
@@ -33,6 +34,8 @@ return [
     'activate' => 'Bekapcsolás',
     'deactivate' => 'Kikapcsolás',
     'errors' => [
+        'password_invalid' => 'A jelszó helytelen.',
+        'declarations_not_approved' => 'A nyilatkozatok szövegét még nem hagyták jóvá éles használatra.',
         'no_country_profile' => 'A cége országához nincs számlázási profil.',
         'declarations_incomplete' => 'Minden nyilatkozatot el kell fogadni.',
     ],

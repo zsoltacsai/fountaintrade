@@ -39,6 +39,7 @@ final readonly class OwnInvoiceProvider implements InvoiceProvider, InvoiceProvi
     {
         return $this->activation->flagActive()
             && $this->activation->isActive()
+            && $this->activation->declarationsApproved($this->activation->settings()?->declarations_version)
             && $this->activation->sellerProfile() !== null;
     }
 

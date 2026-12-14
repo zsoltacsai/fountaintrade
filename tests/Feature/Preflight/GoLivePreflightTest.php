@@ -104,6 +104,8 @@ final class GoLivePreflightTest extends TestCase
     {
         return [
             'not production' => [['app.env' => 'local'], 'app-env'],
+            'own issuance on in production with the draft declarations' => [['invoicing-own.issuance_enabled' => true, 'invoicing-own.declarations_version' => '2026-12-14-draft', 'invoicing-own.approved_declarations_versions' => ['2026-12-14-draft']], 'invoicing-own-declarations'],
+            'own issuance on in production with an unlisted declarations version' => [['invoicing-own.issuance_enabled' => true, 'invoicing-own.declarations_version' => '2027-01-10', 'invoicing-own.approved_declarations_versions' => []], 'invoicing-own-declarations'],
             'debug on' => [['app.debug' => true], 'app-debug'],
             'http url' => [['app.url' => 'http://vendolum.com'], 'app-url'],
             'localhost url' => [['app.url' => 'https://localhost'], 'app-url'],
@@ -195,7 +197,7 @@ final class GoLivePreflightTest extends TestCase
         return [
             'legal documents not reviewed' => [['legal.reviewed' => false], 'legal-reviewed'],
             'billingo issuance on' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => 1], 'invoicing-billingo-issuance'],
-            'own issuance on' => [['invoicing-own.issuance_enabled' => true], 'invoicing-own-issuance'],
+            'own issuance on' => [['invoicing-own.issuance_enabled' => true, 'invoicing-own.declarations_version' => '2027-01-10', 'invoicing-own.approved_declarations_versions' => ['2027-01-10']], 'invoicing-own-issuance'],
             'issuance on without the object lock' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => 1, 'invoicing.retention.object_lock.enabled' => false], 'invoicing-object-lock'],
             'development invoice issuer on' => [['invoicing.development_issuer.enabled' => true], 'invoicing-development-issuer'],
             'unfilled provider placeholder' => [['legal.variables' => ['provider.legal_name' => '[A szolgáltató teljes neve]']], 'legal-placeholders'],
@@ -254,6 +256,16 @@ final class GoLivePreflightTest extends TestCase
         config(['services.resend.key' => '']);
 
         $this->assertNull($this->findCheck($this->preflight()[1], 'mail-resend-key'));
+    }
+
+    public function test_the_own_declarations_check_passes_with_an_approved_version_and_when_issuance_is_closed(): void
+    {
+        [, $closed] = $this->preflight();
+        $this->assertSame('ok', $this->statusOf($closed, 'invoicing-own-declarations'));
+
+        config(['invoicing-own.issuance_enabled' => true, 'invoicing-own.declarations_version' => '2027-01-10', 'invoicing-own.approved_declarations_versions' => ['2027-01-10']]);
+        [, $approved] = $this->preflight();
+        $this->assertSame('ok', $this->statusOf($approved, 'invoicing-own-declarations'));
     }
 
     public function test_billingo_issuance_is_closed_by_default_and_the_report_carries_no_credentials(): void

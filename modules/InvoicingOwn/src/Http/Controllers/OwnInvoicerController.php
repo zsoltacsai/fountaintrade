@@ -45,18 +45,18 @@ final readonly class OwnInvoicerController
         Gate::authorize('invoicing.own.manage');
 
         $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
 
         try {
             $this->activation->activate(
-                $actor instanceof User ? $actor->id : 0,
+                $actor,
+                (string) $request->validated('password'),
                 array_values(array_map('strval', (array) $request->validated('declarations'))),
                 $request->ip(),
                 $request->userAgent(),
             );
         } catch (ActivationRefused $refused) {
-            throw ValidationException::withMessages([
-                'declarations' => $this->refusal($refused),
-            ]);
+            $this->fail($refused);
         }
 
         return $this->respond($request, (string) __('invoicing-own::own.activated'));
@@ -67,7 +67,13 @@ final readonly class OwnInvoicerController
         Gate::authorize('invoicing.own.manage');
 
         $actor = $request->user();
-        $this->activation->deactivate($actor instanceof User ? $actor->id : 0, $request->ip(), $request->userAgent());
+        abort_unless($actor instanceof User, 403);
+
+        try {
+            $this->activation->deactivate($actor, (string) $request->validated('password'), $request->ip(), $request->userAgent());
+        } catch (ActivationRefused $refused) {
+            $this->fail($refused);
+        }
 
         return $this->respond($request, (string) __('invoicing-own::own.deactivated'));
     }
@@ -83,12 +89,20 @@ final readonly class OwnInvoicerController
         return back();
     }
 
-    private function refusal(ActivationRefused $refused): string
+    private function fail(ActivationRefused $refused): never
     {
-        return match ($refused->reason) {
-            'no_country_profile' => __('invoicing-own::own.errors.no_country_profile'),
-            default => __('invoicing-own::own.errors.declarations_incomplete'),
-        };
+        abort_if($refused->reason === 'not_authorized', 403);
+
+        $field = $refused->reason === 'password_invalid' ? 'password' : 'declarations';
+
+        throw ValidationException::withMessages([
+            $field => match ($refused->reason) {
+                'password_invalid' => __('invoicing-own::own.errors.password_invalid'),
+                'no_country_profile' => __('invoicing-own::own.errors.no_country_profile'),
+                'declarations_not_approved' => __('invoicing-own::own.errors.declarations_not_approved'),
+                default => __('invoicing-own::own.errors.declarations_incomplete'),
+            },
+        ]);
     }
 
     /**
@@ -105,6 +119,7 @@ final readonly class OwnInvoicerController
             'activated_at' => $setting?->activated_at?->toIso8601String(),
             'issuance_enabled' => config('invoicing-own.issuance_enabled') === true,
             'declarations_version' => (string) config('invoicing-own.declarations_version'),
+            'declarations_approved' => $this->activation->declarationsApproved(),
             'declarations' => $this->activation->requiredDeclarations(),
             'profile' => $profile === null ? null : $this->profilePayload($profile, $tenantId),
         ];

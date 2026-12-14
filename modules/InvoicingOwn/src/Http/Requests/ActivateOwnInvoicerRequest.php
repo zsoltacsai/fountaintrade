@@ -18,7 +18,7 @@ final class ActivateOwnInvoicerRequest extends FormRequest
         $declarations = (array) config('invoicing-own.declarations', []);
 
         return [
-            'password' => ['required', 'string', 'max:255', 'current_password'],
+            'password' => ['required', 'string', 'max:255'],
             'declarations' => ['required', 'array', 'max:'.max(1, count($declarations))],
             'declarations.*' => ['required', 'string', 'max:64', Rule::in($declarations)],
         ];

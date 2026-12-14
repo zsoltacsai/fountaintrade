@@ -11,6 +11,7 @@ return [
         'active' => 'Active',
         'inactive' => 'Not active',
         'issuance_off' => 'Issuing is switched off on this installation. Activation is recorded, but no invoice can be issued yet.',
+        'declarations_unapproved' => 'The declaration wording is not approved for production yet, so the own invoicer cannot be activated here.',
         'no_profile' => 'No invoicing country profile exists for your company country, so the own invoicer cannot be activated.',
     ],
     'profile' => [
@@ -33,6 +34,8 @@ return [
     'activate' => 'Activate',
     'deactivate' => 'Deactivate',
     'errors' => [
+        'password_invalid' => 'The password is incorrect.',
+        'declarations_not_approved' => 'The declaration wording has not been approved for production use yet.',
         'no_country_profile' => 'There is no invoicing profile for your company country.',
         'declarations_incomplete' => 'Every declaration must be accepted.',
     ],

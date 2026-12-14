@@ -77,6 +77,12 @@ final readonly class IntegrationSection implements PreflightSection
                 CheckStatus::Warn,
             ),
             CheckResult::when(
+                $this->config->get('invoicing-own.issuance_enabled') !== true || $this->config->get('app.env') !== 'production' || $this->ownDeclarationsApproved(),
+                'invoicing-own-declarations',
+                'The own invoicer declaration wording is not required to be approved here (issuance closed or not production) or is approved.',
+                'The own invoicer issuance is ON in production but the declaration wording version is a draft or not in INVOICING_OWN_APPROVED_DECLARATIONS_VERSIONS: activation and selection are refused until the legal review (D5) approves a version.',
+            ),
+            CheckResult::when(
                 ! $issuing || $endpointIsSecure,
                 'invoicing-billingo-endpoint',
                 $issuing ? 'The Billingo API endpoint is the https production host.' : 'The Billingo endpoint is not used while issuance is closed.',
@@ -99,6 +105,14 @@ final readonly class IntegrationSection implements PreflightSection
             ...$this->platformRetentionResults($issuing),
             $this->objectLockResult($issuing),
         ];
+    }
+
+    private function ownDeclarationsApproved(): bool
+    {
+        $version = (string) $this->config->get('invoicing-own.declarations_version');
+
+        return ! str_ends_with($version, '-draft')
+            && in_array($version, (array) $this->config->get('invoicing-own.approved_declarations_versions', []), true);
     }
 
     private function navSoftwareIdResult(): CheckResult

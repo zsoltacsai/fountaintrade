@@ -14,6 +14,6 @@ final class DeactivateOwnInvoicerRequest extends FormRequest
      */
     public function rules(): array
     {
-        return ['password' => ['required', 'string', 'max:255', 'current_password']];
+        return ['password' => ['required', 'string', 'max:255']];
     }
 }

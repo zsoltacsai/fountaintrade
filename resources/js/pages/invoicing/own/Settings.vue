@@ -21,6 +21,7 @@ const props = defineProps<{
     activated_at: string | null;
     issuance_enabled: boolean;
     declarations_version: string;
+    declarations_approved: boolean;
     declarations: string[];
     profile: Profile;
 }>();
@@ -78,6 +79,12 @@ const deactivate = (): void => {
             {{ t('invoicing-own::own.status.issuance_off') }}
         </p>
         <p
+            v-if="!props.declarations_approved"
+            class="rounded-md border border-border p-3 text-sm"
+        >
+            {{ t('invoicing-own::own.status.declarations_unapproved') }}
+        </p>
+        <p
             v-if="props.profile === null"
             class="rounded-md border border-border p-3 text-sm"
         >
@@ -131,7 +138,11 @@ const deactivate = (): void => {
         </section>
 
         <form
-            v-if="!props.active && props.profile !== null"
+            v-if="
+                !props.active &&
+                props.profile !== null &&
+                props.declarations_approved
+            "
             class="grid gap-4 rounded-lg border border-border p-4"
             @submit.prevent="activate"
         >

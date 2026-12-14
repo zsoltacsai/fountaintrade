@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingOwn\Tests;
 
+use App\Models\User;
 use FountainTrade\Invoicing\Contracts\InvoiceOperation;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderCredentials;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderRegistry;
@@ -57,7 +58,7 @@ final class OwnInvoiceProviderTest extends TestCase
         $this->enableFeature('invoicing-own.provider');
         $this->assertFalse($provider->isAvailableForCurrentTenant());
 
-        $this->activate($owner->id);
+        $this->activate($owner);
         $this->assertTrue($provider->isAvailableForCurrentTenant());
         $this->assertTrue($provider->testConnection(new InvoiceProviderCredentials('own', [])));
 
@@ -79,7 +80,7 @@ final class OwnInvoiceProviderTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('provider_code');
 
         $this->enableFeature('invoicing-own.provider');
-        $this->activate($owner->id);
+        $this->activate($owner);
         $this->assertContains('own', $this->app->make(InvoiceProviderRegistry::class)->availableCodes());
     }
 
@@ -89,7 +90,7 @@ final class OwnInvoiceProviderTest extends TestCase
         $this->enableFeature('invoicing-own.provider');
         [$tenantId, $owner] = $this->tenantWithMember();
         $this->actAsTenant($tenantId);
-        $this->activate($owner->id);
+        $this->activate($owner);
         $provider = $this->app->make(OwnInvoiceProvider::class);
         $invoice = $this->invoiceData('HU');
         $credentials = new InvoiceProviderCredentials('own', []);
@@ -102,8 +103,48 @@ final class OwnInvoiceProviderTest extends TestCase
         $this->assertFalse($provider->isLocallyReady($this->invoiceData(null), InvoiceOperation::Issue, null, $credentials));
     }
 
-    private function activate(int $actorId): void
+    public function test_in_production_a_draft_declarations_version_makes_the_provider_unavailable_and_unselectable(): void
     {
-        $this->app->make(OwnInvoicerActivation::class)->activate($actorId, $this->allDeclarations(), null, null);
+        $this->useProfiles();
+        $this->enableFeature('invoicing-own.provider');
+        config(['invoicing.providers.own' => OwnInvoiceProvider::class, 'invoicing-own.issuance_enabled' => true]);
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+        $this->activate($owner);
+        $provider = $this->app->make(OwnInvoiceProvider::class);
+        $this->assertTrue($provider->isAvailableForCurrentTenant());
+
+        config(['app.env' => 'production']);
+
+        $this->assertFalse($provider->isAvailableForCurrentTenant());
+        $this->assertFalse($provider->isLocallyReady($this->invoiceData('HU'), InvoiceOperation::Issue, null, new InvoiceProviderCredentials('own', [])));
+        $this->assertNotContains('own', $this->app->make(InvoiceProviderRegistry::class)->availableCodes());
+        $this->actingAs($owner)->putJson(route('invoicing.provider.select'), ['provider_code' => 'own'])
+            ->assertUnprocessable()->assertJsonValidationErrors('provider_code');
+
+        config(['invoicing-own.declarations_version' => '2026-12-14-draft', 'invoicing-own.approved_declarations_versions' => ['2026-12-14-draft']]);
+        $this->assertFalse($provider->isAvailableForCurrentTenant());
+    }
+
+    public function test_in_production_an_activation_under_an_approved_version_is_selectable_but_a_later_version_change_is_not(): void
+    {
+        $this->useProfiles();
+        $this->enableFeature('invoicing-own.provider');
+        config(['app.env' => 'production']);
+        config(['invoicing-own.declarations_version' => '2027-01-10', 'invoicing-own.approved_declarations_versions' => ['2027-01-10']]);
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+        $this->activate($owner);
+        $provider = $this->app->make(OwnInvoiceProvider::class);
+
+        $this->assertTrue($provider->isAvailableForCurrentTenant());
+
+        config(['invoicing-own.approved_declarations_versions' => []]);
+        $this->assertFalse($provider->isAvailableForCurrentTenant());
+    }
+
+    private function activate(User $owner): void
+    {
+        $this->app->make(OwnInvoicerActivation::class)->activate($owner, 'password', $this->allDeclarations(), null, null);
     }
 }

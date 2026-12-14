@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingOwn\Tests;
 
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\InvoicingOwn\Activation\ActivationRefused;
+use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
 use FountainTrade\InvoicingOwn\Tests\Concerns\PreparesOwnInvoicer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -156,6 +158,85 @@ final class OwnInvoicerActivationTest extends TestCase
 
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'invoicing-own.deactivated')->count());
         $this->assertNotNull(DB::table('invoicing_own_settings')->where('tenant_id', $tenantId)->value('deactivated_at'));
+    }
+
+    public function test_the_service_itself_refuses_an_actor_who_is_not_the_owner_or_whose_password_is_wrong(): void
+    {
+        [$tenantId, $owner] = $this->tenantWithMember();
+        [, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        DB::table('core_tenant_user')->where('user_id', $manager->id)->update(['tenant_id' => $tenantId]);
+        DB::table('core_model_has_roles')->where('model_id', $manager->id)->update(['tenant_id' => $tenantId]);
+        $this->actAsTenant($tenantId);
+        $service = $this->app->make(OwnInvoicerActivation::class);
+
+        foreach ([[$manager, 'password', 'not_authorized'], [$owner, 'wrong-password', 'password_invalid'], [$owner, '', 'password_invalid']] as [$actor, $password, $reason]) {
+            try {
+                $service->activate($actor, $password, $this->allDeclarations(), null, null);
+                $this->fail('The activation must be refused.');
+            } catch (ActivationRefused $refused) {
+                $this->assertSame($reason, $refused->reason);
+            }
+        }
+
+        $service->activate($owner, 'password', $this->allDeclarations(), null, null);
+
+        foreach ([[$manager, 'password', 'not_authorized'], [$owner, 'wrong-password', 'password_invalid']] as [$actor, $password, $reason]) {
+            try {
+                $service->deactivate($actor, $password, null, null);
+                $this->fail('The deactivation must be refused.');
+            } catch (ActivationRefused $refused) {
+                $this->assertSame($reason, $refused->reason);
+            }
+        }
+
+        $this->assertTrue($service->isActive());
+        $this->assertSame(1, DB::table('invoicing_own_activation_evidence')->count());
+    }
+
+    public function test_in_production_a_draft_declarations_version_cannot_be_activated(): void
+    {
+        $this->enableFeature('invoicing-own.provider');
+        config(['app.env' => 'production']);
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($owner)->getJson(route('invoicing.own.show'))->assertJsonPath('declarations_approved', false);
+        $this->actingAs($owner)->postJson(route('invoicing.own.activate'), [
+            'password' => 'password',
+            'declarations' => $this->allDeclarations(),
+        ])->assertUnprocessable()->assertJsonValidationErrors('declarations');
+
+        config(['invoicing-own.approved_declarations_versions' => ['2026-12-14-draft']]);
+        $this->actingAs($owner)->postJson(route('invoicing.own.activate'), [
+            'password' => 'password',
+            'declarations' => $this->allDeclarations(),
+        ])->assertUnprocessable();
+
+        $this->assertSame(0, DB::table('invoicing_own_settings')->count());
+        $this->assertSame(0, DB::table('invoicing_own_activation_evidence')->count());
+
+        config(['invoicing-own.declarations_version' => '2027-01-10', 'invoicing-own.approved_declarations_versions' => ['2027-01-10']]);
+        $this->actingAs($owner)->postJson(route('invoicing.own.activate'), [
+            'password' => 'password',
+            'declarations' => $this->allDeclarations(),
+        ])->assertOk()->assertJsonPath('active', true);
+    }
+
+    public function test_the_legal_evidence_row_is_written_for_every_activation_and_deactivation(): void
+    {
+        $this->enableFeature('invoicing-own.provider');
+        [$tenantId, $owner] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+
+        $this->actingAs($owner)->postJson(route('invoicing.own.activate'), ['password' => 'password', 'declarations' => $this->allDeclarations()])->assertOk();
+        $this->actingAs($owner)->postJson(route('invoicing.own.deactivate'), ['password' => 'password'])->assertOk();
+
+        $rows = DB::table('invoicing_own_activation_evidence')->where('tenant_id', $tenantId)->orderBy('id')->get();
+        $this->assertSame(['activated', 'deactivated'], $rows->pluck('event')->all());
+        $this->assertSame([$owner->id, $owner->id], $rows->pluck('actor_user_id')->map(static fn ($id): int => (int) $id)->all());
+        $this->assertSame('2026-12-14-draft', $rows[0]->declarations_version);
+        $this->assertSame($this->allDeclarations(), json_decode((string) $rows[0]->declarations, true, 8, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('password', json_encode($rows->all(), JSON_THROW_ON_ERROR));
     }
 
     public function test_the_management_routes_are_rate_limited(): void
