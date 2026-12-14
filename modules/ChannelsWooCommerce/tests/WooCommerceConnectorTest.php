@@ -168,6 +168,119 @@ final class WooCommerceConnectorTest extends TestCase
         $this->assertSame(2000, $items[1]->priceMinor);
     }
 
+    public function test_the_limit_bounds_parents_and_variations_together_and_paging_yields_each_item_once(): void
+    {
+        $catalogue = [
+            10 => 3,
+            11 => 0,
+            12 => 5,
+            13 => 250,
+        ];
+        $factory = $this->catalogueFactory($catalogue);
+        $connector = $this->connector($factory);
+        $seen = [];
+        $cursor = null;
+        $calls = 0;
+
+        do {
+            $page = $connector->listProducts($this->access(), $cursor, 4);
+            $this->assertLessThanOrEqual(4, count($page->items));
+
+            foreach ($page->items as $item) {
+                $seen[] = $item->externalId;
+            }
+
+            $cursor = $page->nextCursor;
+            $calls++;
+        } while ($cursor !== null && $calls < 200);
+
+        $expected = [];
+
+        foreach ($catalogue as $id => $variations) {
+            $expected[] = (string) $id;
+
+            for ($n = 1; $n <= $variations; $n++) {
+                $expected[] = $id * 1000 + $n.'';
+            }
+        }
+
+        $this->assertSame($expected, $seen);
+        $this->assertSame(count(array_unique($seen)), count($seen));
+    }
+
+    public function test_more_variation_pages_than_the_upper_bound_fail_explicitly_instead_of_truncating(): void
+    {
+        $connector = $this->connector($this->catalogueFactory([7 => 2_500]));
+
+        $this->expectFailure(ConnectorFailureReason::InvalidResponse, function () use ($connector): void {
+            $cursor = null;
+
+            do {
+                $cursor = $connector->listProducts($this->access(), $cursor, 100)->nextCursor;
+            } while ($cursor !== null);
+        });
+    }
+
+    /**
+     * @param  array<int, int>  $catalogue
+     */
+    private function catalogueFactory(array $catalogue): Factory
+    {
+        $factory = new Factory;
+        $factory->fake(function (Request $request) use ($catalogue) {
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+            $perPage = (int) ($query['per_page'] ?? 10);
+            $page = (int) ($query['page'] ?? 1);
+
+            if (str_ends_with($path, 'woocommerce_price_num_decimals')) {
+                return Factory::response(['value' => '0'], 200);
+            }
+
+            if (preg_match('#/products/(\d+)/variations$#', $path, $matches) === 1) {
+                $id = (int) $matches[1];
+                $all = range(1, $catalogue[$id]);
+                $rows = array_map(static fn (int $n): array => ['id' => $id * 1000 + $n, 'name' => 'V', 'sku' => '', 'manage_stock' => false, 'stock_quantity' => null, 'regular_price' => '1'], array_slice($all, ($page - 1) * $perPage, $perPage));
+
+                return Factory::response($rows, 200, ['X-WP-TotalPages' => (string) max(1, (int) ceil(count($all) / $perPage))]);
+            }
+
+            $ids = array_keys($catalogue);
+            $rows = array_map(static fn (int $id): array => ['id' => $id, 'type' => $catalogue[$id] > 0 ? 'variable' : 'simple', 'name' => 'P', 'sku' => '', 'manage_stock' => false, 'stock_quantity' => null, 'regular_price' => '1'], array_slice($ids, ($page - 1) * $perPage, $perPage));
+
+            return Factory::response($rows, 200, ['X-WP-TotalPages' => (string) max(1, (int) ceil(count($ids) / $perPage))]);
+        });
+
+        return $factory;
+    }
+
+    #[DataProvider('outOfRangeCursors')]
+    public function test_a_cursor_outside_the_documented_bounds_is_refused_without_a_call(string $cursor): void
+    {
+        $factory = $this->factory([]);
+
+        try {
+            $this->connector($factory)->listProducts($this->access(), $cursor, 10);
+            $this->fail('An out-of-range cursor was accepted.');
+        } catch (InvalidChannelOperation $exception) {
+            $this->assertSame('invalid_cursor', $exception->reason);
+        }
+
+        $factory->assertNothingSent();
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function outOfRangeCursors(): iterable
+    {
+        yield 'per page above the batch size' => ['1:0:101:0:0:0'];
+        yield 'row beyond the page' => ['1:0:10:10:0:0'];
+        yield 'variation page above the bound' => ['1:0:10:0:21:0'];
+        yield 'variation offset beyond the batch' => ['1:0:10:0:1:100'];
+        yield 'zero per page' => ['1:0:0:0:0:0'];
+    }
+
     public function test_a_malformed_cursor_is_refused_without_a_call(): void
     {
         $factory = $this->factory([]);

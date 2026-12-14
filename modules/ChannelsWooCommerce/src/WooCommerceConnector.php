@@ -99,34 +99,84 @@ final readonly class WooCommerceConnector implements ChannelConnector
 
     public function listProducts(ConnectionAccess $access, ?string $cursor, int $limit): RemoteProductPage
     {
-        [$page, $decimals] = $this->readCursor($cursor);
+        $position = $this->readCursor($cursor);
+        $decimals = $position['decimals'] ?? $this->priceDecimals($access);
+        $limit = max(1, min($limit, self::BATCH_SIZE));
+        $perPage = $position['perPage'] ?? $limit;
+        $page = $position['page'];
 
-        if ($decimals === null) {
-            $decimals = $this->priceDecimals($access);
-        }
-
-        $perPage = max(1, min($limit, self::BATCH_SIZE));
         $response = $this->client->get($access, 'products', ['per_page' => $perPage, 'page' => $page, 'orderby' => 'id', 'order' => 'asc']);
+        $rows = array_values($response->body);
         $items = [];
+        $row = $position['row'];
+        $variationPage = $position['variationPage'];
+        $variationOffset = $position['variationOffset'];
 
-        foreach ($response->body as $row) {
-            if (! is_array($row) || ! isset($row['id'])) {
+        for ($count = count($rows); $row < $count; $row++) {
+            $data = $rows[$row];
+
+            if (! is_array($data) || ! isset($data['id'])) {
                 throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
             }
 
-            $parent = $this->product($row, null, $decimals);
-            $items[] = $parent;
+            $parent = $this->product($data, null, $decimals);
 
-            if (($row['type'] ?? null) === 'variable') {
-                foreach ($this->variations($access, $parent->externalId, $decimals) as $variation) {
-                    $items[] = $variation;
+            if ($variationPage === 0) {
+                if (count($items) >= $limit) {
+                    return $this->partial($page, $decimals, $perPage, $row, 0, 0, $items);
+                }
+
+                $items[] = $parent;
+                $variationPage = 1;
+            }
+
+            if (($data['type'] ?? null) === 'variable') {
+                while (true) {
+                    $variations = $this->client->get($access, 'products/'.rawurlencode($parent->externalId).'/variations', ['per_page' => self::BATCH_SIZE, 'page' => $variationPage]);
+                    $body = array_values($variations->body);
+
+                    for ($index = $variationOffset, $total = count($body); $index < $total; $index++) {
+                        if (! is_array($body[$index]) || ! isset($body[$index]['id'])) {
+                            throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
+                        }
+
+                        if (count($items) >= $limit) {
+                            return $this->partial($page, $decimals, $perPage, $row, $variationPage, $index, $items);
+                        }
+
+                        $items[] = $this->product($body[$index], $parent->externalId, $decimals);
+                    }
+
+                    $more = $variations->totalPages === null ? count($body) === self::BATCH_SIZE : $variationPage < $variations->totalPages;
+
+                    if (! $more) {
+                        break;
+                    }
+
+                    if ($variationPage >= self::MAX_VARIATION_PAGES) {
+                        throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
+                    }
+
+                    $variationPage++;
+                    $variationOffset = 0;
                 }
             }
+
+            $variationPage = 0;
+            $variationOffset = 0;
         }
 
-        $hasMore = $response->totalPages !== null ? $page < $response->totalPages : count($response->body) === $perPage;
+        $hasMore = $response->totalPages !== null ? $page < $response->totalPages : count($rows) === $perPage;
 
         return new RemoteProductPage($items, $hasMore ? ($page + 1).':'.$decimals : null);
+    }
+
+    /**
+     * @param  list<RemoteProduct>  $items
+     */
+    private function partial(int $page, int $decimals, int $perPage, int $row, int $variationPage, int $variationOffset, array $items): RemoteProductPage
+    {
+        return new RemoteProductPage($items, implode(':', [$page, $decimals, $perPage, $row, $variationPage, $variationOffset]));
     }
 
     public function pushStock(ConnectionAccess $access, array $items): PushResult
@@ -191,45 +241,35 @@ final readonly class WooCommerceConnector implements ChannelConnector
     }
 
     /**
-     * @return array{0: int, 1: ?int}
+     * @return array{page: int, decimals: ?int, perPage: ?int, row: int, variationPage: int, variationOffset: int}
      */
     private function readCursor(?string $cursor): array
     {
+        $start = ['page' => 1, 'decimals' => null, 'perPage' => null, 'row' => 0, 'variationPage' => 0, 'variationOffset' => 0];
+
         if ($cursor === null || $cursor === '') {
-            return [1, null];
+            return $start;
         }
 
-        if (preg_match('/^(\d{1,6}):(\d)$/', $cursor, $matches) !== 1 || (int) $matches[1] < 1) {
+        if (preg_match('/^(\d{1,6}):(\d)(?::(\d{1,3}):(\d{1,3}):(\d{1,2}):(\d{1,3}))?$/', $cursor, $matches) !== 1 || (int) $matches[1] < 1) {
             throw InvalidChannelOperation::because('invalid_cursor');
         }
 
-        return [(int) $matches[1], (int) $matches[2]];
-    }
+        $position = ['page' => (int) $matches[1], 'decimals' => (int) $matches[2]] + $start;
 
-    /**
-     * @return list<RemoteProduct>
-     */
-    private function variations(ConnectionAccess $access, string $parentId, int $decimals): array
-    {
-        $items = [];
+        if (count($matches) === 7) {
+            [, , , $perPage, $row, $variationPage, $variationOffset] = $matches;
+            $position['perPage'] = (int) $perPage;
+            $position['row'] = (int) $row;
+            $position['variationPage'] = (int) $variationPage;
+            $position['variationOffset'] = (int) $variationOffset;
 
-        for ($page = 1; $page <= self::MAX_VARIATION_PAGES; $page++) {
-            $response = $this->client->get($access, 'products/'.rawurlencode($parentId).'/variations', ['per_page' => self::BATCH_SIZE, 'page' => $page]);
-
-            foreach ($response->body as $row) {
-                if (! is_array($row) || ! isset($row['id'])) {
-                    throw ConnectorFailure::of(ConnectorFailureReason::InvalidResponse);
-                }
-
-                $items[] = $this->product($row, $parentId, $decimals);
-            }
-
-            if ($response->totalPages === null ? count($response->body) < self::BATCH_SIZE : $page >= $response->totalPages) {
-                break;
+            if ($position['perPage'] < 1 || $position['perPage'] > self::BATCH_SIZE || $position['row'] >= $position['perPage'] || $position['variationPage'] > self::MAX_VARIATION_PAGES || $position['variationOffset'] >= self::BATCH_SIZE) {
+                throw InvalidChannelOperation::because('invalid_cursor');
             }
         }
 
-        return $items;
+        return $position;
     }
 
     /**
