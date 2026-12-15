@@ -229,4 +229,28 @@ final class CustomRoleTest extends TestCase
 
         $this->assertSame(['core.roles.view'], $plain->fresh()?->permissions()->pluck('name')->all());
     }
+
+    public function test_the_service_does_not_let_a_role_manager_delete_a_role_that_holds_more_than_they_do(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $service = $this->app->make(CustomRoleService::class);
+        $service->create($owner, 'Role admin', ['core.roles.view', 'core.roles.manage']);
+        $senior = $service->create($owner, 'Senior', ['core.roles.view', 'core.settings.manage']);
+        $roleAdmin = $this->memberWithRole($this->tenant, 'Role admin');
+
+        try {
+            $service->delete($roleAdmin, $senior);
+            $this->fail('The service let the actor delete a role that holds more than they do.');
+        } catch (RoleAssignmentException $exception) {
+            $this->assertSame('core::roles.errors.role_not_assignable', $exception->translationKey());
+            $this->assertSame(403, $exception->statusCode());
+        }
+
+        $this->assertNotNull(Role::query()->find($senior->id));
+        $this->assertEqualsCanonicalizing(['core.roles.view', 'core.settings.manage'], $senior->fresh()?->permissions()->pluck('name')->all());
+
+        $service->delete($owner, $senior);
+
+        $this->assertNull(Role::query()->find($senior->id));
+    }
 }
