@@ -1,5 +1,5 @@
 {
-    "name": "cash",
+    "name": "cash-management",
     "version": "2.0.1",
     "description": "Cash registers, sessions and cash movements.",
     "requires": {
@@ -9,16 +9,30 @@
     },
     "provides": [],
     "permissions": {
-        "cash.view": {
+        "cash-management.view": {
             "description": "List cash registers, sessions and movements.",
             "roles": ["manager", "cashier"]
         },
-        "cash.manage": {
-            "description": "Create registers, open and close sessions and record cash movements.",
+        "cash-management.manage": {
+            "description": "Open and close sessions and record cash movements.",
             "roles": ["manager", "cashier"]
+        },
+        "cash-management.registers.manage": {
+            "description": "Create cash registers.",
+            "roles": ["manager"]
+        },
+        "cash-management.close.approve-difference": {
+            "description": "Close a cash session with a difference without a written justification.",
+            "roles": ["manager"]
         }
     },
     "plans": [],
+    "features": {
+        "cash-management.sessions": {
+            "description": "Cash registers, sessions and movements; also gates the cash movement a POS cash sale or return writes.",
+            "since": "2.0.0"
+        }
+    },
     "providers": [
         "FountainTrade\\Cash\\Providers\\CashServiceProvider"
     ]

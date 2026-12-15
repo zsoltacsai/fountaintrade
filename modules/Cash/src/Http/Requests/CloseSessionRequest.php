@@ -17,6 +17,7 @@ final class CloseSessionRequest extends FormRequest
         return [
             'session_id' => ['required', 'integer', 'min:1'],
             'counted_cash' => ['required', 'string', 'max:16', 'regex:/^\d{1,9}([.,]\d{1,2})?$/'],
+            'note' => ['nullable', 'string', 'max:500'],
         ];
     }
 
@@ -24,6 +25,7 @@ final class CloseSessionRequest extends FormRequest
     {
         $this->merge([
             'counted_cash' => is_string($this->input('counted_cash')) ? trim((string) $this->input('counted_cash')) : $this->input('counted_cash'),
+            'note' => is_string($this->input('note')) ? trim((string) $this->input('note')) : $this->input('note'),
         ]);
     }
 }

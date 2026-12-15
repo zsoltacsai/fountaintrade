@@ -32,6 +32,7 @@ final class ReturnManagementTest extends TestCase
         $this->actAsTenant($tenantId);
 
         $cash = $this->app->make(CashBook::class);
+        $this->actingAs($manager);
         $register = $cash->createRegister($locationId, 'Desk 1', 'HUF', $manager->id);
         $session = $cash->open($register->id, '5000', $manager->id);
 
@@ -218,6 +219,7 @@ final class ReturnManagementTest extends TestCase
         $this->actAsTenant($tenantId);
 
         $cash = $this->app->make(CashBook::class);
+        $this->actingAs($manager);
         $register = $cash->createRegister($locationId, 'Main', 'HUF', $manager->id);
         $session = $cash->open($register->id, '0', $manager->id);
 

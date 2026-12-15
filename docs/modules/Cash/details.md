@@ -6,11 +6,11 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - `cash_registers`, `cash_sessions`, `cash_movements` táblák; `CashRegister`, `CashSession`, `CashMovement` modellek a `BelongsToTenant` traittal.
 - Telephelyenként egy pénztár; pénztáranként egyszerre egy nyitott kassza.
-- `/app/cash` oldal: pénztár létrehozása, kassza nyitása nyitó összeggel, befizetés/kifizetés rögzítése, kassza zárása a megszámolt készpénzzel (várt, megszámolt, eltérés), legutóbbi kasszák és mozgások; JSON-válasz is.
-- A készpénzes POS-eladás a `Pos\Events\SaleCompleted` eseményen át automatikusan mozgást kap a telephely nyitott kasszájához (a kerekített fizetendő összeggel, `grossTotal + roundingTotal`, magyar forintnál 5/0 Ft szabály); kártyás eladás nem mozdít készpénzt.
+- `/app/cash` oldal: pénztár létrehozása, kassza nyitása nyitó összeggel, befizetés/kifizetés és kihagyott eladás pótlása (sale típus, hivatkozással) rögzítése, kassza zárása a megszámolt készpénzzel (várt, megszámolt, eltérés), legutóbbi kasszák és mozgások; JSON-válasz is.
+- A készpénzes POS-eladás a `Pos\Events\SaleCompleted` eseményen át automatikusan mozgást kap a telephely nyitott kasszájához (a kerekített fizetendő összeggel, `grossTotal + roundingTotal`, magyar forintnál 5/0 Ft szabály), az esemény `occurredAt` idejével; kártyás eladás nem mozdít készpénzt. Ha a mozgás nem rögzíthető, a hiba nem néma: `cash.sale_movement_failed` hibanapló és `cash.sale_movement.missed` auditsor készül, a kihagyott eladás kézzel pótolható.
 - A pénznem a bérlő pénzneme; az összegek egész minor egységben, `Money`-val.
 - Súgó: `/app/cash/help` (`cash/Help`), en/hu.
-- Nincs feature flag: a Tulajdonos, a Vezető és a Pénztáros számára teljes szelet.
+- **Modulkapu** (`Support\CashGate`): a modul kulcsa `cash-management` (egyezik a csomagok `cash-management` moduljával; a jogosultságok `cash-management.view` és `cash-management.manage`). Minden útvonalon és a `CashBook` belépési pontjain három feltétel együtt kell: a `cash-management.sessions` feature flag (alapból kikapcsolva, platform-szinten kapcsolható), a bérlő csomagja tartalmazza a `cash-management` modult és a `cash-management.sessions` funkciót (Üzlet csomagtól), és a felhasználónak jogosultsága van. A POS felé néző belépési pontok (`recordSale`, `recordRefund`, `windowSummary`) a `pos.cash-management` funkciót is kérik.
 
 ## Elfogadási feltételek
 
@@ -25,15 +25,29 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | 7 | nyitott kassza | befizetés/kifizetés | a várt készpénz változik, audit készül | Teszt |
 | 8 | nyitott kassza | zárás eltérő megszámolt összeggel | a különbözet rögzítve, a kassza lezárva | Teszt |
 | 9 | lezárt kassza | mozgás | 422, nincs mozgás | Teszt |
-| 10 | nyitott kassza | készpénzes POS-eladás | mozgás a bruttó összeggel; kártyánál nincs | Teszt |
+| 10 | nyitott kassza | készpénzes POS-eladás | mozgás a bruttó összeggel, az eladás idejével; kártyánál nincs | Teszt |
 | 11 | Könyvelő | listázna vagy kezelne | 403 | Teszt (mátrix) |
+| 12 | két napon átnyúló kassza | napi összesítő mindkét napra | ablak eleji egyenleg = nyitó + az ablak előtti mozgások, várt = ehhez az ablak mozgásai; megszámolt és eltérés csak a záró napon | Teszt |
+| 13 | kikapcsolt flag vagy Start csomag | útvonal / szolgáltatás | 404 / 403; írás `module_unavailable`, olvasás üres, `recordSale` null | Teszt |
+| 14 | aktív pénztár, nincs nyitott kassza | `SaleCompleted` | hibanapló és `cash.sale_movement.missed` audit, nincs néma kihagyás | Teszt |
+| 15 | kihagyott POS-eladás | kézi sale mozgás hivatkozással | rögzül egyszer; ugyanaz a hivatkozás másodszor 422 | Teszt |
+| 16 | pénztárral és kasszával rendelkező bérlő | véglegesítés (purger) | a mozgások, kasszák és pénztárak törlődnek, a bérlősor törölhető | Teszt |
+| 17 | Pénztáros | pénztárat hozna létre | 403 (útvonal és szolgáltatás is); Tulajdonos és Vezető létrehozhat | Teszt |
+| 18 | Pénztáros | zárás eltéréssel, indoklás nélkül | 422 a `note` mezőn, a kassza nyitva marad; indoklással lezárul, a `closing_note` rögzül; Vezető indoklás nélkül is zárhat | Teszt |
+| 19 | két bérlő | azonos eladás-hivatkozás (`#5`) | mindkettő a saját mozgását kapja, a másik bérlőé nem ütközik | Teszt |
+| 20 | ugyanaz a hivatkozás másodszor (POS) | `recordSale` és `recordRefund` | a meglévő mozgás tér vissza, nincs második mozgás; egyidejű ütközésnél (másik kapcsolat) is | Teszt (valódi második kapcsolat) |
+| 21 | aktív pénztár nélküli telephely, a modul engedélyezett | készpénzes `SaleCompleted` | `cash.sale_movement.missed` audit `no_active_register` okkal; modul nélküli bérlőnél néma | Teszt |
+| 22 | két kapcsolat, azonos hely | egyidejű pénztár-létrehozás | 422 `register_exists`, nincs 500 | Teszt (valódi második kapcsolat) |
 
 ## Nyilvános szerződések
 
-- `Contracts\CashBook`: `registers`, `register`, `createRegister`, `current`, `sessions`, `session`, `movements`, `open`, `close`, `recordMovement` (opcionális `reference`), `recordSale`, `recordRefund`, `dailySummary`, `rangeSummary`, `windowSummary` (félig nyitott `[startsAt, endsAt)` időablak, a határ saját időzónájával; a POS napi zárása a bérlői napi ablakkal hívja); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
-  - **Hiányzó pénztár vs. zárt kassza:** ha egy telephelyhez egyáltalán nincs aktív pénztár konfigurálva, a `recordSale` és a `recordRefund` szándékosan `warning` naplót ír (`cash.sale_movement_skipped` / `cash.refund_movement_skipped`, `reason: no_active_register`) és `null`-t ad vissza (így a kasszamodul nélküli telephelyen az eladás és a visszárú is működik). Ha viszont létezik aktív pénztár a telephelyen, de nincs nyitott kassza (`no_open_session`), a `recordRefund` `CashOperationRejected::noOpenSession()` kivételt dob, így a hívó visszárú-tranzakció teljes egészében visszagördül.
+- `Contracts\CashBook`: `registers`, `register`, `createRegister`, `current`, `sessions`, `session`, `movements`, `open`, `close`, `recordMovement` (opcionális `reference` és `occurredAt`), `recordSale` (opcionális `occurredAt`), `recordRefund`, `dailySummary`, `rangeSummary`, `windowSummary` (félig nyitott `[startsAt, endsAt)` időablak, a határ saját időzónájával; a POS napi zárása a bérlői napi ablakkal hívja); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
+  - **Ablak-alapú összesítő:** minden ablakra az egyenleg az ablak elejéről indul (a pénztár első érintett kasszájának nyitó összege plusz az ablak előtti mozgások), a várt összeg az utolsó érintett kassza ablak végi egyenlege (nyitó + az ablak előtti és az ablakbeli mozgások). Megszámolt összeg és eltérés csak abba az ablakba kerül, amelyikbe a kassza `closed_at` ideje esik; a lezárt és nyitott kasszák darabszáma ugyanezt követi. Egy pénztáron egy ablakban több kassza esetén az összeg pénztáronként az első nyitóra és az utolsó várt összegre épül (ismert korlát, lásd Nyitott feladatok).
+  - **Mozgás ideje:** az `occurredAt` a kassza nyitási idejére és az aktuális időre szorított; hiánya esetén a rögzítés ideje.
+  - **Hiányzó pénztár vs. zárt kassza:** ha egy telephelyhez nincs aktív pénztár, a `recordSale` és a `recordRefund` `warning` naplót ír (`cash.sale_movement_skipped` / `cash.refund_movement_skipped`, `reason: no_active_register`) és `null`-t ad vissza. Ha van aktív pénztár, de nincs nyitott kassza, mindkettő `CashOperationRejected::noOpenSession()` kivételt dob (a visszárú hívója visszagördül; a `RecordCashSale` listener naplózza és auditálja). A `recordSale` ugyanarra a hivatkozásra idempotens: a második hívás a meglévő mozgást adja.
+  - **Modulkapu:** kapu nélküli bérlőnél (flag ki vagy csomag nélkül) az olvasók (`registers`, `current`, `sessions`, `movements`, `windowSummary`) üres eredményt adnak, a `recordSale` és a `recordRefund` `null`-t, az írók (`createRegister`, `open`, `close`, `recordMovement`) `CashOperationRejected::moduleUnavailable()` kivételt dobnak. A felhasználó által hívott belépési pontok (`createRegister`, `open`, `close`, `recordMovement`: `cash-management.manage`; `sessions`, `session`, `movements`: `cash-management.view`) a szolgáltatásban is ellenőriznek; a POS felé néző belépési pontok (`registers`, `current`, `recordSale`, `recordRefund`, `windowSummary`) a hívó POS-jogosultságára támaszkodnak.
 - `Contracts\CashRegisterData`, `CashSessionData`, `CashMovementData`, `CashDailySummaryData`, `CashSessionSummaryData`, `CashSessionStatus`, `CashMovementType`.
-- `Contracts\CashOperationRejected` (ok-kulcsok a fordítási üzenethez, köztük `insufficient_cash`).
+- `Contracts\CashOperationRejected` (ok-kulcsok a fordítási üzenethez, köztük `insufficient_cash`, `module_unavailable`, `duplicate_reference`, `reference_required`).
 
 ## Kiadott események
 
@@ -42,7 +56,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 ## Figyelt események
 
 - A saját eseményeit a `RecordCashAudit` naplózza (`cash.register.created`, `cash.session.opened`, `cash.session.closed`, `cash.movement.recorded`).
-- `Pos\Events\SaleCompleted` → `RecordCashSale`: készpénzes eladásnál mozgás a nyitott kasszában; hiba esetén naplóz, az eladás megmarad.
+- `Pos\Events\SaleCompleted` → `RecordCashSale`: készpénzes eladásnál mozgás a nyitott kasszában az eladás idejével; hiba esetén `cash.sale_movement_failed` hibanapló és `cash.sale_movement.missed` auditsor (ok, hivatkozás, összeg), az eladás megmarad, a listener nem dob. Ha az eladás helyén nincs aktív pénztár, de a modul az adott bérlőnek engedélyezett, ugyanígy `no_active_register` okkal naplóz és auditál; modul nélküli bérlőnél a listener néma.
 
 ## Táblák
 
@@ -52,12 +66,20 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 ## Jogosultságok
 
-- `cash.view` és `cash.manage` (Tulajdonos, Vezető, Pénztáros); a mátrix a `docs/permissions.md` `## cash` szakaszában.
+- `cash-management.view` és `cash-management.manage` (Tulajdonos, Vezető, Pénztáros); `cash-management.registers.manage` és `cash-management.close.approve-difference` (Tulajdonos, Vezető); a mátrix a `docs/permissions.md` `## cash-management` szakaszában. A korábbi `cash.view` és `cash.manage` sorok a visszagörgetési ablak végéig a helyükön maradnak; a Core `2026_12_27_100000_grant_cash_management_permissions_to_existing_holders` adatmigrációja az új nevekre másolja a meglévő egyedi szerepkör- és közvetlen jogosultság-kiosztásokat.
+
+## Adat életciklusa (P10j)
+
+- Törlő: `Services\CashDataPurger` (`TenantDataPurger::TAG`): mozgások, kasszák, pénztárak sorrendben (a kompozit RESTRICT/cascade kulcsok miatt), a bérlő végleges törlése előtt.
+- Export és törlési kérés: `Privacy\CashTenantData` (`TenantPersonalDataSource` és `TenantDataEraser`): a mozgások megjegyzése és kezelő-azonosítója, a kasszák nyitó/záró kezelője az exportba kerül; a törlési kérés nullázza őket, az összegek és időpontok (számviteli adat) megmaradnak.
+- Megőrzés: a `cash.records` szabály (`modules/Core/config/retention.php`) számviteli, automatikusan nem törlődik.
 
 ## Nyitott feladatok
 
 - Napi zárás riport, ÁFA-bontás, pénztárgép-fiskalizáció, nyugta; banki letét és átadás.
 - Több pénztár egy telephelyen (most egy), pénztár inaktiválása és a kassza átadása.
-- A POS-eladás és a készpénzmozgás egy tranzakcióban; most a POS commitja után külön tranzakció (hiba esetén naplózott kihagyás).
+- A POS-eladás és a készpénzmozgás egy tranzakcióban; most a POS commitja után külön tranzakció (hiba esetén naplózott és auditált kihagyás, kézi pótlással).
 - Készpénzes visszárú/utalvány mozgástípus; most sale/in/out van.
 - Nagy adathalmaz: a kassza- és mozgáslista 20 sorig lapozatlan.
+- Egy pénztáron egy ablakban több kassza: az összesítő az első nyitó és az utolsó várt összeg alapján számol, a köztes kasszák átvitele nincs modellezve.
+- A második csomag (PR2): az összegek felső korlátja és 422, a nyitott kassza a mozgásűrlapon 20 kassza fölött, kézi mozgás idempotenciakulcsa és egyedi hivatkozás.

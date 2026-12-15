@@ -9,10 +9,12 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\EnablesCashManagement;
 use Tests\Concerns\SeedsCoreVatReferenceData;
 
 trait InteractsWithPosTenants
 {
+    use EnablesCashManagement;
     use SeedsCoreVatReferenceData;
 
     /**
@@ -31,6 +33,8 @@ trait InteractsWithPosTenants
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        $this->enableCashManagement($tenantId);
 
         $user = $this->addTenantMember($tenantId, $role);
 

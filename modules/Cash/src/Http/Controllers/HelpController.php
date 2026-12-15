@@ -12,7 +12,7 @@ final readonly class HelpController
 {
     public function show(): InertiaResponse
     {
-        Gate::authorize('cash.view');
+        Gate::authorize('cash-management.view');
 
         return Inertia::render('cash/Help');
     }

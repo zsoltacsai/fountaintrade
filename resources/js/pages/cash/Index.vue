@@ -78,6 +78,7 @@ const props = defineProps<{
     open_sessions: { id: number; register_name: string }[];
     movement_types: MovementType[];
     canManage: boolean;
+    canManageRegisters: boolean;
 }>();
 
 const { t } = useI18n();
@@ -89,11 +90,14 @@ const registerForm = useForm({
 
 const openAmounts = reactive<Record<number, string>>({});
 const closeAmounts = reactive<Record<number, string>>({});
+const closeNotes = reactive<Record<number, string>>({});
+const closeErrors = reactive<Record<number, string>>({});
 
 const movementForm = useForm({
     session_id: props.open_sessions[0]?.id ?? null,
     type: props.movement_types[0]?.value ?? 'in',
     amount: '',
+    reference: '',
     note: '',
 });
 
@@ -121,8 +125,16 @@ const closeSession = (session: CurrentSession): void => {
         {
             session_id: session.id,
             counted_cash: closeAmounts[session.id] ?? '0',
+            note: closeNotes[session.id] ?? '',
         },
-        { preserveScroll: true },
+        {
+            preserveScroll: true,
+            onStart: () => delete closeErrors[session.id],
+            onError: (errors) => {
+                closeErrors[session.id] =
+                    errors.note ?? errors.counted_cash ?? '';
+            },
+        },
     );
 };
 
@@ -130,51 +142,53 @@ const recordMovement = (): void => {
     movementForm.post('/app/cash/movements', {
         preserveScroll: true,
         onSuccess: () => {
-            movementForm.reset('amount', 'note');
+            movementForm.reset('amount', 'reference', 'note');
         },
     });
 };
 </script>
 
 <template>
-    <Head :title="t('cash::cash.title')" />
+    <Head :title="t('cash-management::cash.title')" />
 
     <div class="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
         <div class="flex flex-col gap-2">
             <Heading
-                :title="t('cash::cash.title')"
-                :description="t('cash::cash.description')"
+                :title="t('cash-management::cash.title')"
+                :description="t('cash-management::cash.description')"
             />
             <a
                 href="/app/cash/help"
                 class="w-fit text-sm text-primary underline-offset-4 hover:underline"
             >
-                {{ t('cash::cash.help.nav') }}
+                {{ t('cash-management::cash.help.nav') }}
             </a>
         </div>
 
         <p
-            v-if="canManage && locations.length === 0"
+            v-if="canManageRegisters && locations.length === 0"
             class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
         >
-            {{ t('cash::cash.no_locations') }}
+            {{ t('cash-management::cash.no_locations') }}
         </p>
 
         <form
-            v-if="canManage && locations.length > 0"
+            v-if="canManageRegisters && locations.length > 0"
             class="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-3"
             @submit.prevent="createRegister"
         >
             <div class="grid gap-2">
                 <Label for="register-name">{{
-                    t('cash::cash.form.register_name')
+                    t('cash-management::cash.form.register_name')
                 }}</Label>
                 <Input
                     id="register-name"
                     v-model="registerForm.name"
                     required
                     :placeholder="
-                        t('cash::cash.form.register_name_placeholder')
+                        t(
+                            'cash-management::cash.form.register_name_placeholder',
+                        )
                     "
                 />
                 <InputError :message="registerForm.errors.name" />
@@ -182,7 +196,7 @@ const recordMovement = (): void => {
 
             <div class="grid gap-2">
                 <Label for="register-location">{{
-                    t('cash::cash.form.location')
+                    t('cash-management::cash.form.location')
                 }}</Label>
                 <select
                     id="register-location"
@@ -203,30 +217,38 @@ const recordMovement = (): void => {
             <div class="flex items-end justify-end">
                 <Button type="submit" :disabled="registerForm.processing">
                     <Spinner v-if="registerForm.processing" />
-                    {{ t('cash::cash.form.create_register') }}
+                    {{ t('cash-management::cash.form.create_register') }}
                 </Button>
             </div>
         </form>
 
         <div class="flex flex-col gap-3">
             <h2 class="text-lg font-semibold">
-                {{ t('cash::cash.registers') }}
+                {{ t('cash-management::cash.registers') }}
             </h2>
             <div class="overflow-hidden rounded-xl border bg-card shadow-card">
                 <Table>
                     <TableHeader>
                         <TableRow>
                             <TableHead class="font-medium">
-                                {{ t('cash::cash.columns.register') }}
+                                {{
+                                    t('cash-management::cash.columns.register')
+                                }}
                             </TableHead>
                             <TableHead class="font-medium">
-                                {{ t('cash::cash.columns.status') }}
+                                {{ t('cash-management::cash.columns.status') }}
                             </TableHead>
                             <TableHead class="font-medium">
-                                {{ t('cash::cash.form.opening_float') }}
+                                {{
+                                    t(
+                                        'cash-management::cash.form.opening_float',
+                                    )
+                                }}
                             </TableHead>
                             <TableHead class="font-medium">
-                                {{ t('cash::cash.form.counted_cash') }}
+                                {{
+                                    t('cash-management::cash.form.counted_cash')
+                                }}
                             </TableHead>
                         </TableRow>
                     </TableHeader>
@@ -249,7 +271,11 @@ const recordMovement = (): void => {
                                     <span
                                         class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-900"
                                     >
-                                        {{ t('cash::cash.status.open') }}
+                                        {{
+                                            t(
+                                                'cash-management::cash.status.open',
+                                            )
+                                        }}
                                     </span>
                                     <div class="mt-1 text-xs">
                                         {{
@@ -262,7 +288,9 @@ const recordMovement = (): void => {
                                     v-else
                                     class="rounded-full bg-muted px-2 py-0.5 text-xs"
                                 >
-                                    {{ t('cash::cash.status.closed') }}
+                                    {{
+                                        t('cash-management::cash.status.closed')
+                                    }}
                                 </span>
                             </TableCell>
                             <TableCell>
@@ -283,7 +311,9 @@ const recordMovement = (): void => {
                                         size="sm"
                                         @click="openSession(register)"
                                     >
-                                        {{ t('cash::cash.form.open') }}
+                                        {{
+                                            t('cash-management::cash.form.open')
+                                        }}
                                     </Button>
                                 </div>
                                 <span
@@ -302,30 +332,56 @@ const recordMovement = (): void => {
                                         canManage &&
                                         register.current_session !== null
                                     "
-                                    class="flex gap-2"
+                                    class="flex flex-col gap-2"
                                 >
+                                    <div class="flex gap-2">
+                                        <Input
+                                            v-model="
+                                                closeAmounts[
+                                                    register.current_session.id
+                                                ]
+                                            "
+                                            class="w-28"
+                                            inputmode="decimal"
+                                            placeholder="0.00"
+                                        />
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            @click="
+                                                closeSession(
+                                                    register.current_session,
+                                                )
+                                            "
+                                        >
+                                            {{
+                                                t(
+                                                    'cash-management::cash.form.close',
+                                                )
+                                            }}
+                                        </Button>
+                                    </div>
                                     <Input
                                         v-model="
-                                            closeAmounts[
+                                            closeNotes[
                                                 register.current_session.id
                                             ]
                                         "
-                                        class="w-28"
-                                        inputmode="decimal"
-                                        placeholder="0.00"
-                                    />
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        @click="
-                                            closeSession(
-                                                register.current_session,
+                                        maxlength="500"
+                                        :placeholder="
+                                            t(
+                                                'cash-management::cash.form.close_note_placeholder',
                                             )
                                         "
-                                    >
-                                        {{ t('cash::cash.form.close') }}
-                                    </Button>
+                                    />
+                                    <InputError
+                                        :message="
+                                            closeErrors[
+                                                register.current_session.id
+                                            ]
+                                        "
+                                    />
                                 </div>
                             </TableCell>
                         </TableRow>
@@ -334,7 +390,7 @@ const recordMovement = (): void => {
                                 colspan="4"
                                 class="p-6 text-center text-muted-foreground"
                             >
-                                {{ t('cash::cash.empty_registers') }}
+                                {{ t('cash-management::cash.empty_registers') }}
                             </TableCell>
                         </TableRow>
                     </TableBody>
@@ -349,7 +405,7 @@ const recordMovement = (): void => {
         >
             <div class="grid gap-2">
                 <Label for="movement-session">{{
-                    t('cash::cash.form.session')
+                    t('cash-management::cash.form.session')
                 }}</Label>
                 <select
                     id="movement-session"
@@ -369,7 +425,7 @@ const recordMovement = (): void => {
 
             <div class="grid gap-2">
                 <Label for="movement-type">{{
-                    t('cash::cash.form.type')
+                    t('cash-management::cash.form.type')
                 }}</Label>
                 <select
                     id="movement-type"
@@ -389,7 +445,7 @@ const recordMovement = (): void => {
 
             <div class="grid gap-2">
                 <Label for="movement-amount">{{
-                    t('cash::cash.form.amount')
+                    t('cash-management::cash.form.amount')
                 }}</Label>
                 <Input
                     id="movement-amount"
@@ -399,14 +455,30 @@ const recordMovement = (): void => {
                 <InputError :message="movementForm.errors.amount" />
             </div>
 
+            <div v-if="movementForm.type === 'sale'" class="grid gap-2">
+                <Label for="movement-reference">{{
+                    t('cash-management::cash.form.reference')
+                }}</Label>
+                <Input
+                    id="movement-reference"
+                    v-model="movementForm.reference"
+                    :placeholder="
+                        t('cash-management::cash.form.reference_placeholder')
+                    "
+                />
+                <InputError :message="movementForm.errors.reference" />
+            </div>
+
             <div class="grid gap-2">
                 <Label for="movement-note">{{
-                    t('cash::cash.form.note')
+                    t('cash-management::cash.form.note')
                 }}</Label>
                 <Input
                     id="movement-note"
                     v-model="movementForm.note"
-                    :placeholder="t('cash::cash.form.note_placeholder')"
+                    :placeholder="
+                        t('cash-management::cash.form.note_placeholder')
+                    "
                 />
                 <InputError :message="movementForm.errors.note" />
             </div>
@@ -414,36 +486,54 @@ const recordMovement = (): void => {
             <div class="flex items-end justify-end">
                 <Button type="submit" :disabled="movementForm.processing">
                     <Spinner v-if="movementForm.processing" />
-                    {{ t('cash::cash.form.add_movement') }}
+                    {{ t('cash-management::cash.form.add_movement') }}
                 </Button>
             </div>
         </form>
 
         <div class="flex flex-col gap-3">
             <h2 class="text-lg font-semibold">
-                {{ t('cash::cash.sessions') }}
+                {{ t('cash-management::cash.sessions') }}
             </h2>
             <div class="overflow-hidden rounded-xl border bg-card shadow-card">
                 <Table>
                     <TableHeader>
                         <TableRow>
                             <TableHead class="font-medium">
-                                {{ t('cash::cash.columns.register') }}
+                                {{
+                                    t('cash-management::cash.columns.register')
+                                }}
                             </TableHead>
                             <TableHead class="font-medium">
-                                {{ t('cash::cash.columns.status') }}
+                                {{ t('cash-management::cash.columns.status') }}
                             </TableHead>
                             <TableHead class="font-medium">
-                                {{ t('cash::cash.columns.opening_float') }}
+                                {{
+                                    t(
+                                        'cash-management::cash.columns.opening_float',
+                                    )
+                                }}
                             </TableHead>
                             <TableHead class="font-medium">
-                                {{ t('cash::cash.columns.expected_cash') }}
+                                {{
+                                    t(
+                                        'cash-management::cash.columns.expected_cash',
+                                    )
+                                }}
                             </TableHead>
                             <TableHead class="font-medium">
-                                {{ t('cash::cash.columns.counted_cash') }}
+                                {{
+                                    t(
+                                        'cash-management::cash.columns.counted_cash',
+                                    )
+                                }}
                             </TableHead>
                             <TableHead class="font-medium">
-                                {{ t('cash::cash.columns.difference') }}
+                                {{
+                                    t(
+                                        'cash-management::cash.columns.difference',
+                                    )
+                                }}
                             </TableHead>
                         </TableRow>
                     </TableHeader>
@@ -469,7 +559,7 @@ const recordMovement = (): void => {
                                 colspan="6"
                                 class="p-6 text-center text-muted-foreground"
                             >
-                                {{ t('cash::cash.empty_sessions') }}
+                                {{ t('cash-management::cash.empty_sessions') }}
                             </TableCell>
                         </TableRow>
                     </TableBody>
@@ -479,26 +569,30 @@ const recordMovement = (): void => {
 
         <div class="flex flex-col gap-3">
             <h2 class="text-lg font-semibold">
-                {{ t('cash::cash.movements') }}
+                {{ t('cash-management::cash.movements') }}
             </h2>
             <div class="overflow-hidden rounded-xl border bg-card shadow-card">
                 <Table>
                     <TableHeader>
                         <TableRow>
                             <TableHead class="font-medium">
-                                {{ t('cash::cash.columns.session') }}
+                                {{ t('cash-management::cash.columns.session') }}
                             </TableHead>
                             <TableHead class="font-medium">
-                                {{ t('cash::cash.columns.type') }}
+                                {{ t('cash-management::cash.columns.type') }}
                             </TableHead>
                             <TableHead class="font-medium">
-                                {{ t('cash::cash.columns.amount') }}
+                                {{ t('cash-management::cash.columns.amount') }}
                             </TableHead>
                             <TableHead class="font-medium">
-                                {{ t('cash::cash.columns.note') }}
+                                {{ t('cash-management::cash.columns.note') }}
                             </TableHead>
                             <TableHead class="font-medium">
-                                {{ t('cash::cash.columns.occurred_at') }}
+                                {{
+                                    t(
+                                        'cash-management::cash.columns.occurred_at',
+                                    )
+                                }}
                             </TableHead>
                         </TableRow>
                     </TableHeader>
@@ -524,7 +618,7 @@ const recordMovement = (): void => {
                                 colspan="5"
                                 class="p-6 text-center text-muted-foreground"
                             >
-                                {{ t('cash::cash.empty_movements') }}
+                                {{ t('cash-management::cash.empty_movements') }}
                             </TableCell>
                         </TableRow>
                     </TableBody>

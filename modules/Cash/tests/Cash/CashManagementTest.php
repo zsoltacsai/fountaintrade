@@ -210,6 +210,7 @@ final class CashManagementTest extends TestCase
 
         $this->actAsTenant($tenantA);
         $locationA = $this->createLocation($tenantA);
+        $this->actingAs($managerA);
         $registerA = $this->createRegister($locationA);
 
         $this->actingAs($managerA)
@@ -254,7 +255,7 @@ final class CashManagementTest extends TestCase
         $this->actingAs($manager)->get(route('cash.help'))->assertOk();
     }
 
-    public function test_a_cash_sale_without_an_active_register_logs_a_warning(): void
+    public function test_a_cash_sale_without_an_active_register_logs_and_audits_the_miss(): void
     {
         $log = Log::spy();
 
@@ -277,9 +278,14 @@ final class CashManagementTest extends TestCase
             'sale_id' => $saleId,
             'reason' => 'no_active_register',
         ]);
+        $this->assertDatabaseHas('core_audit_logs', [
+            'action' => 'cash.sale_movement.missed',
+            'tenant_id' => $tenantId,
+            'subject_id' => (string) $saleId,
+        ]);
     }
 
-    public function test_a_cash_sale_without_an_open_session_logs_a_warning(): void
+    public function test_a_cash_sale_without_an_open_session_is_logged_and_audited_not_swallowed(): void
     {
         $log = Log::spy();
 
@@ -288,20 +294,20 @@ final class CashManagementTest extends TestCase
         $this->actAsTenant($tenantId);
         $this->createRegister($locationId);
 
-        $this->actingAs($manager)
-            ->post(route('pos.store'), $this->salePayload($locationId))
-            ->assertRedirect(route('pos.index'))
-            ->assertSessionHasNoErrors();
-
-        $saleId = (int) DB::table('pos_sales')->value('id');
+        event($this->completedSale($tenantId, $locationId, 41, 2000, CarbonImmutable::now()));
 
         $this->assertSame(0, DB::table('cash_movements')->count());
-
-        $log->shouldHaveReceived('warning')->once()->with('cash.sale_movement_skipped', [
+        $log->shouldHaveReceived('error')->once()->with('cash.sale_movement_failed', [
             'tenant_id' => $tenantId,
+            'sale_id' => 41,
             'location_id' => $locationId,
-            'sale_id' => $saleId,
+            'reference' => '#41',
             'reason' => 'no_open_session',
+        ]);
+        $this->assertDatabaseHas('core_audit_logs', [
+            'action' => 'cash.sale_movement.missed',
+            'tenant_id' => $tenantId,
+            'subject_id' => '41',
         ]);
     }
 

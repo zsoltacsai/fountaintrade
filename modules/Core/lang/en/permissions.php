@@ -8,7 +8,7 @@ return [
         'catalog' => 'Catalog',
         'customers' => 'Customers',
         'pos' => 'Point of sale',
-        'cash' => 'Cash',
+        'cash-management' => 'Cash',
         'invoicing' => 'Invoicing',
         'purchasing' => 'Purchasing',
         'manufacturing' => 'Manufacturing',
@@ -73,9 +73,15 @@ return [
                 'manage' => 'Pair offline devices and resolve sync conflicts',
             ],
         ],
-        'cash' => [
+        'cash-management' => [
             'view' => 'View cash registers and cash movements',
-            'manage' => 'Manage cash registers and record cash movements',
+            'manage' => 'Open and close cash sessions and record cash movements',
+            'registers' => [
+                'manage' => 'Create cash registers',
+            ],
+            'close' => [
+                'approve-difference' => 'Close a cash session with a difference without a written justification',
+            ],
         ],
         'invoicing' => [
             'invoices' => [

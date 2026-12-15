@@ -18,16 +18,26 @@ final class StoreCashMovementRequest extends FormRequest
     {
         return [
             'session_id' => ['required', 'integer', 'min:1'],
-            'type' => ['required', Rule::in([CashMovementType::In->value, CashMovementType::Out->value])],
+            'type' => ['required', Rule::in(array_column(CashMovementType::cases(), 'value'))],
             'amount' => ['required', 'string', 'max:16', 'regex:/^\d{1,9}([.,]\d{1,2})?$/'],
+            'reference' => ['nullable', 'required_if:type,'.CashMovementType::Sale->value, 'string', 'regex:/^#\d{1,18}$/'],
             'note' => ['nullable', 'string', 'max:500'],
         ];
     }
 
     protected function prepareForValidation(): void
     {
+        $reference = is_string($this->input('reference')) ? trim((string) $this->input('reference')) : null;
+
+        if ($this->input('type') !== CashMovementType::Sale->value || $reference === '') {
+            $reference = null;
+        } elseif ($reference !== null && ctype_digit($reference)) {
+            $reference = '#'.$reference;
+        }
+
         $this->merge([
             'amount' => is_string($this->input('amount')) ? trim((string) $this->input('amount')) : $this->input('amount'),
+            'reference' => $reference,
             'note' => is_string($this->input('note')) && trim((string) $this->input('note')) !== '' ? trim((string) $this->input('note')) : null,
         ]);
     }

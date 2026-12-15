@@ -26,8 +26,17 @@ final class PermissionMatrixTest extends TestCase
             [SystemRole::Cashier, true],
             [SystemRole::Accountant, false],
         ] as [$role, $allowed]) {
-            yield "cash.view {$role->value}" => ['cash.view', $role, $allowed];
-            yield "cash.manage {$role->value}" => ['cash.manage', $role, $allowed];
+            yield "cash-management.view {$role->value}" => ['cash-management.view', $role, $allowed];
+            yield "cash-management.manage {$role->value}" => ['cash-management.manage', $role, $allowed];
+        }
+
+        foreach ([
+            [SystemRole::Owner, true],
+            [SystemRole::Manager, true],
+            [SystemRole::Cashier, false],
+            [SystemRole::Accountant, false],
+        ] as [$role, $allowed]) {
+            yield "cash-management.registers.manage {$role->value}" => ['cash-management.registers.manage', $role, $allowed];
         }
     }
 
@@ -38,15 +47,20 @@ final class PermissionMatrixTest extends TestCase
         $locationId = $this->createLocation($tenantId);
         $this->actAsTenant($tenantId);
 
-        $response = $permission === 'cash.view'
-            ? $this->actingAs($user)->getJson(route('cash.index'))
-            : $this->actingAs($user)->postJson(route('cash.registers.store'), [
+        $response = match ($permission) {
+            'cash-management.view' => $this->actingAs($user)->getJson(route('cash.index')),
+            'cash-management.manage' => $this->actingAs($user)->postJson(route('cash.open'), [
+                'register_id' => 999999,
+                'opening_float' => '0',
+            ]),
+            default => $this->actingAs($user)->postJson(route('cash.registers.store'), [
                 'location_id' => $locationId,
                 'name' => 'Front desk',
-            ]);
+            ]),
+        };
 
         if ($allowed) {
-            $this->assertContains($response->getStatusCode(), [200, 201], "[{$role->value}] should be allowed [{$permission}].");
+            $this->assertContains($response->getStatusCode(), [200, 201, 422], "[{$role->value}] should be allowed [{$permission}].");
         } else {
             $response->assertForbidden();
         }

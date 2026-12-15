@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $expected_cash
  * @property int|null $counted_cash
  * @property int|null $difference
+ * @property string|null $closing_note
  * @property int|null $opened_by
  * @property CarbonImmutable $opened_at
  * @property int|null $closed_by
@@ -34,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'expected_cash',
     'counted_cash',
     'difference',
+    'closing_note',
     'opened_by',
     'opened_at',
     'closed_by',

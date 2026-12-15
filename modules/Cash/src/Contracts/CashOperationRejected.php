@@ -67,4 +67,24 @@ final class CashOperationRejected extends RuntimeException
     {
         return new self('insufficient_cash');
     }
+
+    public static function moduleUnavailable(): self
+    {
+        return new self('module_unavailable');
+    }
+
+    public static function duplicateReference(): self
+    {
+        return new self('duplicate_reference');
+    }
+
+    public static function referenceRequired(): self
+    {
+        return new self('reference_required');
+    }
+
+    public static function justificationRequired(): self
+    {
+        return new self('justification_required');
+    }
 }

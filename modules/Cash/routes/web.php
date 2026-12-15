@@ -6,7 +6,7 @@ use FountainTrade\Cash\Http\Controllers\CashController;
 use FountainTrade\Cash\Http\Controllers\HelpController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['web', 'auth', 'verified', 'tenant'])
+Route::middleware(['web', 'feature:cash-management.sessions', 'auth', 'verified', 'tenant', 'entitlement:cash-management,cash-management.sessions'])
     ->prefix('app/cash')
     ->name('cash.')
     ->group(function (): void {

@@ -169,6 +169,7 @@ return [
         'cash_session_opened' => 'Till opened',
         'cash_session_closed' => 'Till closed',
         'cash_movement_recorded' => 'Cash movement recorded',
+        'cash_sale_movement_missed' => 'POS cash sale not recorded in the till',
         'purchasing_supplier_created' => 'Supplier created',
         'purchasing_supplier_updated' => 'Supplier changed',
         'purchasing_supplier_deleted' => 'Supplier deleted',
