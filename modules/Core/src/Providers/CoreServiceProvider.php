@@ -270,6 +270,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->scoped(NotificationCenter::class, NotificationService::class);
         $this->app->scoped(NotificationInbox::class, DatabaseNotificationInbox::class);
 
+        $this->registerDeployStep($this->app->make(ConfigRepository::class), 'deploy.expand_commands', SeedReferenceData::NAME);
         $this->registerEntitlementServices();
         $this->registerPermissionServices();
     }

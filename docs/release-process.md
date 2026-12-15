@@ -70,6 +70,7 @@ Kiadási felelős: a tulajdonos vagy a kijelölt ügynök. A kiadás mindig a `m
    - [ ] ha van contract-migráció: az `UnusedSince` és a manifest szerint a határ a jegyzetben látszik; a mentés-horog működik;
    - [ ] `bash ops/release/ft-release check X.Y.Z` zöld (a CI-ben a címkén a `release.yml` is lefuttatja; helyben: `docker compose run --rm --no-deps --entrypoint bash ci ops/release/ft-release check X.Y.Z`).
 3. [ ] A PR beolvad a `main`-be (zöld `CI Gate`).
+   - [ ] **Éles-szerű próba a címkézés előtt** (kötelező, a `2.0.0-alpha.1` tanulsága: a `CI Gate` zöldje mellett a telepítés a trigger-es migráción elbukott, mert a CI adatbázisában nincs binlog): a `main` commitjából épített image-gel, eldobható, éles beállítású környezetben (`compose.prod.yaml` mariadb-je binlogosan, nem-SUPER alkalmazás-felhasználóval, üres adatbázis) teljes `ft-deploy install` lefut `ready` és `smoke` zölddel, és az `ft:preflight` nem ad `FAIL`-t a kiadás saját hibái miatt; az eredmény a kiadási PR-ben. Az automatizálás külön szelet.
 4. [ ] Címke a beolvadt commiton: `git tag vX.Y.Z <sha> && git push origin vX.Y.Z` (a címkét csak a tulajdonos teszi fel; a `main` védett, a címke nem).
 5. [ ] A `release.yml` lefut (a Release lépéseit a 6. pont írja le); ha elbukik, a 8. pont.
 6. [ ] Ellenőrzés a kiadás után:

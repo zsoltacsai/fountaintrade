@@ -23,6 +23,19 @@ final class NavSoftwareConfigurationTest extends TestCase
         $this->assertFalse(NavSoftwareIdentifier::isWellFormed(null));
     }
 
+    public function test_the_production_stack_passes_a_registered_form_software_identifier_to_the_application(): void
+    {
+        $compose = (string) file_get_contents(base_path('compose.prod.yaml'));
+
+        $this->assertSame(1, preg_match('/^\s+NAV_SOFTWARE_ID: "\$\{NAV_SOFTWARE_ID:-([^}"]+)\}"$/m', $compose, $match));
+
+        $identifier = $match[1] ?? '';
+
+        $this->assertSame('VENDOLUM-INV-00001', $identifier);
+        $this->assertTrue(NavSoftwareIdentifier::isWellFormed($identifier));
+        $this->assertFalse(NavSoftwareIdentifier::isPlaceholder($identifier));
+    }
+
     public function test_the_software_data_carry_the_public_brand_and_a_valid_contact_address(): void
     {
         $software = config('invoicing.nav.software');

@@ -22,10 +22,12 @@ final readonly class SchedulerHeartbeat
     public function ageSeconds(): ?int
     {
         try {
-            $timestamp = $this->cache->get(self::KEY);
+            $stored = $this->cache->get(self::KEY);
         } catch (Throwable) {
             return null;
         }
+
+        $timestamp = is_string($stored) && ctype_digit($stored) ? (int) $stored : $stored;
 
         return is_int($timestamp) ? max(0, CarbonImmutable::now()->getTimestamp() - $timestamp) : null;
     }

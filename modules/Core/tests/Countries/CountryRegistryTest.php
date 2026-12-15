@@ -31,6 +31,11 @@ final class CountryRegistryTest extends TestCase
         $this->assertInstanceOf(CountryRepository::class, $this->app->make(CountryRepository::class));
     }
 
+    public function test_the_installer_runs_the_reference_seed_in_the_expand_phase(): void
+    {
+        $this->assertContains('ft:reference:seed', config('deploy.expand_commands'));
+    }
+
     public function test_seeder_populates_eu27_uk_and_us_with_correct_capability_levels_and_is_idempotent(): void
     {
         $this->assertTrue(Schema::hasTable('core_countries'));

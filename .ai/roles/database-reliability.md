@@ -23,6 +23,7 @@ MariaDB 12.3 LTS sématervezés, lekérdezés-optimalizálás (`EXPLAIN`), index
 - [ ] Háromkiadásos `expand → N+1 → contract` minta betartva: a rendes `migrations/` mappába csak bővítő lépés kerül, az előző image hibátlanul fut az új sémán (`compat` CI-job).
 - [ ] Meglévő nagy táblák módosításánál `OnlineSchema` és megfelelő algoritmus (`Instant` / `Inplace`), zárolási várakozási idő (`lock_wait_timeout`) korlátozása, és nincs adatmásolás a migráció `up()` metódusában.
 - [ ] Minden contract-migráció a `contract/` mappában van, `#[UnusedSince('N')]` attribútummal, pontosan egy művelettel és idempotens végrehajtással (`IF EXISTS` / `dropIfExists`), mert MariaDB-ben a DDL implicit commitol.
+- [ ] Trigger, tárolt függvény vagy más privilegizált DDL esetén a migráció az éles beállítású MariaDB-n is lefut (bekapcsolt binlog, nem-SUPER alkalmazás-felhasználó): a `compose.prod.yaml` mariadb-je `--log-bin-trust-function-creators=1`-gyel indul, a képességet a modul `module.json`-ja jelzi (a manifest-mező bevezetéséig a PR-leírás; DoD P9; a `2026_12_28_110000_create_invoicing_own_documents_table` az 1419-es hibán bukott a `2.0.0-alpha.1` telepítésénél).
 - [ ] `down()` minden bővítő migrációban visszafordítja az `up()`-ot (`migrate` → `migrate:rollback` → `migrate` próba lefutott, DoD P9).
 
 ### 4. Megbízhatóság, kapcsolatok és visszaállítás (`docs/backup.md`)
