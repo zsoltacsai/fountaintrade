@@ -134,6 +134,8 @@ final class GoLivePreflightTest extends TestCase
             'real provider without webhook secrets' => [['billing.payment_provider' => 'stripe', 'billing.webhook_secrets' => []], 'billing-webhook-secrets'],
             'local filesystem' => [['filesystems.default' => 'local'], 'filesystem-default'],
             'synchronous queue' => [['queue.default' => 'sync'], 'queue-connection'],
+            'redis retry_after below the longest job timeout' => [['queue.connections.redis.retry_after' => 90], 'queue-retry-after'],
+            'worker timeout above the redis retry_after' => [['queue.connections.redis.retry_after' => 3900, 'queues.worker_timeout' => 4000], 'queue-retry-after'],
             'resend without a key' => [self::resend(['services.resend.key' => '']), 'mail-resend-key'],
             'resend with a blank key' => [self::resend(['services.resend.key' => '   ']), 'mail-resend-key'],
             'resend over plain http' => [self::resend(['services.resend.base_url' => 'http://api.resend.com']), 'mail-resend-endpoint'],

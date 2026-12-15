@@ -32,6 +32,7 @@ use Illuminate\Contracts\Filesystem\Factory as Filesystems;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Query\Builder;
 use LogicException;
+use RuntimeException;
 use stdClass;
 use Throwable;
 
@@ -211,7 +212,9 @@ final readonly class DatabaseTenantLifecycle implements TenantLifecycle
             $exports = $this->context->runAs($tenantId, fn (): array => $this->collect($tenantId));
             $contents = $this->renderer->json($exports);
             $path = 'tenant-exports/'.$tenantId.'/'.$requestId.'-'.bin2hex(random_bytes(8)).'.json';
-            $this->files->disk($this->disk())->put($path, $contents);
+            if ($this->files->disk($this->disk())->put($path, $contents) !== true) {
+                throw new RuntimeException('The tenant export could not be written to the storage disk.');
+            }
         } catch (Throwable $error) {
             report($error);
             $this->table()->where('id', $requestId)->update([

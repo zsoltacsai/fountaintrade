@@ -37,6 +37,10 @@ Szerep-szabályok (nem jogosultságok, a `TenantRoleManager` és a `RoleAssignme
 
 A feature flag kezelése (`ft:flag:*`) platform-szintű, ezért nem bérlői jogosultság.
 
+**Egyedi szerepkör módosítása.** A hívó csak olyan szerepkört módosíthat, amelynek *jelenlegi* jogosultságai és *új* jogosultságai is mind a hívó saját jogosultságai közé tartoznak; így a kisebb jogú szerepkör-kezelő nem csupaszíthatja le a nála magasabb jogú tagok szerepkörét (403, `role_not_assignable`).
+
+**Csak olvasható mód (a `billing.enforcement` flag mögött).** A `tenant` middleware a nem biztonságos (nem `GET`/`HEAD`) kéréseket tiltja (403 `billing_read_only`), kivéve ezeket az útvonalcsoportokat: `billing.*`, `core.tenants.*` (bérlőváltás), `core.notifications.*`, `core.tenant-lifecycle.*` (a munkaterület exportja és törlése), `core.privacy-requests.*` (adatalanyi kérelmek teljesítése), `core.tenant-settings.dpa.accept` (adatfeldolgozási megállapodás elfogadása) és `logout`. Indok: a bérlő az adatait akkor is kikérhesse és törölhesse, ha a csomagja lejárt, és a jogszabályi határidős teendők ne akadjanak el. Teszt: `modules/Core/tests/Tenancy/ReadOnlyModeAllowedRoutesTest`.
+
 ## catalog
 
 | Jogosultság | Tulajdonos (owner) | Vezető (manager) | Pénztáros (cashier) | Könyvelő (accountant) | Mit enged |

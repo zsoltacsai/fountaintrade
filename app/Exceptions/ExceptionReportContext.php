@@ -23,7 +23,7 @@ final readonly class ExceptionReportContext
         if ($request instanceof Request) {
             $context['request'] = [
                 'method' => $request->getMethod(),
-                'path' => '/'.ltrim($request->path(), '/'),
+                'path' => '/'.ltrim($request->route()?->uri() ?? 'unrouted', '/'),
                 'route' => $request->route()?->getName(),
                 'input_keys' => array_keys($request->input()),
             ];

@@ -80,6 +80,21 @@ final class MoneyTest extends TestCase
         Money::ofMajor(13.90, 'EUR');
     }
 
+    public function test_adding_or_subtracting_beyond_the_integer_range_fails_with_a_domain_error(): void
+    {
+        $max = Money::ofMinor(PHP_INT_MAX, 'HUF');
+
+        try {
+            $max->plus(Money::ofMinor(1, 'HUF'));
+            $this->fail('The overflowing sum was accepted.');
+        } catch (InvalidArgumentException $error) {
+            $this->assertStringContainsString('supported range', $error->getMessage());
+        }
+
+        $this->expectException(InvalidArgumentException::class);
+        Money::ofMinor(-PHP_INT_MAX, 'HUF')->minus(Money::ofMinor(2, 'HUF'));
+    }
+
     public function test_integer_arithmetic_operations_preserve_precision(): void
     {
         $a = Money::ofMinor(1000, 'EUR');

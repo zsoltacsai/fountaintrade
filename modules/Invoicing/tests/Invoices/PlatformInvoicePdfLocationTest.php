@@ -161,7 +161,7 @@ final class PlatformInvoicePdfLocationTest extends TestCase
             [$writtenPath, $writtenContents, $writtenOptions] = [$path, $contents, $options];
 
             return true;
-        });
+        })->andReturn(true);
         Storage::shouldReceive('disk')->with('files')->andReturn($disk);
 
         $this->actAsTenant($platformTenant);

@@ -4,6 +4,7 @@ set -u
 : "${QUEUE_WORKERS:=critical,default,mail:2;invoicing:2;channels,feeds,ai:2}"
 : "${QUEUE_WORKER_TRIES:=3}"
 : "${QUEUE_WORKER_MAX_TIME:=3600}"
+: "${QUEUE_WORKER_TIMEOUT:=60}"
 : "${QUEUE_WORKER_SLEEP:=3}"
 : "${QUEUE_WORKER_RESPAWN_DELAY:=1}"
 : "${QUEUE_WORKER_MIN_UPTIME:=10}"
@@ -66,7 +67,7 @@ run_slot() {
 
     while ((stop == 0)); do
         started=$SECONDS
-        "${artisan[@]}" queue:work "--queue=$queues" "--sleep=$QUEUE_WORKER_SLEEP" "--tries=$QUEUE_WORKER_TRIES" "--max-time=$QUEUE_WORKER_MAX_TIME" &
+        "${artisan[@]}" queue:work "--queue=$queues" "--sleep=$QUEUE_WORKER_SLEEP" "--tries=$QUEUE_WORKER_TRIES" "--max-time=$QUEUE_WORKER_MAX_TIME" "--timeout=$QUEUE_WORKER_TIMEOUT" &
         child=$!
 
         code=0

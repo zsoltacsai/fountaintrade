@@ -16,7 +16,9 @@ final class BuildTenantExport implements ShouldQueue
     use InteractsWithQueue;
     use Queueable;
 
-    public int $tries = 2;
+    public int $tries = 1;
+
+    public int $timeout = 900;
 
     public function __construct(
         public readonly int $tenantId,

@@ -76,6 +76,8 @@ return [
         'name_taken' => 'A role with this name already exists.',
         'unknown_permission' => 'One of the permissions does not exist.',
         'role_in_use' => 'This role is still assigned to members. Give them another role first.',
+        'roles_manage_required' => 'You are not allowed to manage roles.',
         'custom_roles_not_entitled' => 'Custom roles are not part of your plan.',
+        'two_factor_self_service' => 'This member belongs to other workspaces or administers the platform, so a workspace cannot reset their two-factor authentication. They can sign in with a recovery code, or contact support.',
     ],
 ];

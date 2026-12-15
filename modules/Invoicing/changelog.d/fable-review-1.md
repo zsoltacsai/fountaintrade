@@ -1,0 +1,1 @@
+- Javítás (Fable-átvizsgálás K4): az `InvoicePdfArchive::store` és a `TenantInvoiceExport` hibát dob, ha az objektumtár írása sikertelen; a számla `pdf_path` mezője nem jelöl nem létező fájlt, az export nem naplóz sikert.

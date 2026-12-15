@@ -18,10 +18,12 @@ use FountainTrade\Customers\Privacy\CustomerTenantData;
 use FountainTrade\Pos\Models\Sale;
 use FountainTrade\Purchasing\Models\Supplier;
 use FountainTrade\Purchasing\Privacy\SupplierTenantData;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -252,6 +254,25 @@ final class TenantLifecycleTest extends TestCase
         $this->assertSame($first->id, $second->id);
         $this->assertSame(1, DB::table('core_tenant_lifecycle_requests')->where('type', 'deletion')->count());
         $this->assertSame(1, DB::table('core_notifications')->where('tenant_id', $this->tenant->id)->count());
+    }
+
+    public function test_a_failed_storage_write_fails_the_export_request_without_notifying_the_owner(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('put')->once()->andReturn(false);
+        Storage::set('exports', $disk);
+
+        $id = (int) $this->actingAs($owner)->postJson(route('core.tenant-lifecycle.export.request'))
+            ->assertStatus(202)
+            ->json('request.id');
+
+        $request = DB::table('core_tenant_lifecycle_requests')->where('id', $id)->first();
+
+        $this->assertSame('failed', $request->status);
+        $this->assertNull($request->file_path);
+        $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'tenant.export.failed')->count());
+        $this->assertSame(0, DB::table('core_notifications')->where('tenant_id', $this->tenant->id)->count());
     }
 
     public function test_an_export_stuck_in_pending_can_be_requested_again_after_the_stale_window(): void

@@ -31,6 +31,11 @@ final class RoleAssignmentException extends RuntimeException
         return new self(403, 'core::roles.errors.role_not_assignable', 'The role grants more than the actor holds.');
     }
 
+    public static function twoFactorSelfServiceOnly(): self
+    {
+        return new self(403, 'core::roles.errors.two_factor_self_service', 'The member belongs to other workspaces or administers the platform, so the two-factor authentication cannot be reset from one workspace.');
+    }
+
     public static function memberNotManageable(): self
     {
         return new self(403, 'core::roles.errors.member_not_manageable', 'The member holds more than the actor.');
@@ -69,6 +74,11 @@ final class RoleAssignmentException extends RuntimeException
     public static function customRolesNotEntitled(): self
     {
         return new self(403, 'core::roles.errors.custom_roles_not_entitled', 'The plan of the tenant does not include custom roles.');
+    }
+
+    public static function rolesManagementDenied(): self
+    {
+        return new self(403, 'core::roles.errors.roles_manage_required', 'The actor may not manage roles.');
     }
 
     public function statusCode(): int
