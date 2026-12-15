@@ -1,1 +1,0 @@
-- Új `Contracts\SaleReportSource::windowTotals()`, `SaleWindow` és `SaleWindowTotals` a vezérlőpulthoz: ablakonkénti és pénznemenkénti összegzés egy lekérdezéssel, a hívó által számolt időzóna-helyes határokkal.

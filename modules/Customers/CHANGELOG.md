@@ -2,6 +2,17 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Customers/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Customers`.
 
+## 2.0.1
+
+- Javítás (Fable K2): a `CustomerDirectory` kötése `scoped`, így a bérlői környezetet tároló szolgáltatás nem marad meg a sorfeldolgozó kérései között.
+- Javítás: a `/app/customers` útvonalcsoport `entitlement:customers` mögött van; a `CustomerDirectory::search()` kikapcsolt modulnál üres listát ad.
+- Javítás: az adószám érvényesítése (ASCII, belföldi cégnél 8-1-2, EU-s cégnél a Core országminta), a duplikált adószám figyelmeztetéssel menthető; a túl hosszú kulcs már nem 500-as hiba.
+- Javítás: a vevőlista szerveroldalon lapozott (alapból 50, legfeljebb 100 sor oldalanként), a `pagination` objektummal és oldalváltóval.
+- Javítás: a JSON-ban szám típusú mezők szöveggé alakulnak, a nem szöveges érték 422-t ad, nem némán `null`-t.
+- Javítás: a vevő kézi törlése megkérdezi a hivatkozás-őröket; hivatkozott vevőnél 409, a vevő megmarad; a törlési audit nem tartalmazza a nevet.
+- Javítás: az import az e-mail- és adószám-kulcsot bájtpontosan egyezteti (az ékezet-érzéketlen rendezés nem von össze különböző vevőket), a terv, az alkalmazás és a visszavonás ütközésvizsgálata is.
+- Új: `anonymized_at` jelző (bővítő migráció); az anonimizált vevő nem szerkeszthető, a `CustomerDirectory` nem adja vissza; a módosítás zárolt soron ellenőriz, és az űrlap verziót (`updated_at`) küld.
+
 ## 2.0.0
 
 - Adatvédelmi alapok S8: `Privacy\CustomerTenantData` (bérlői export és a munkaterület törlésekor az összes vevő anonimizálása); a szolgáltató címkézi a Core `TenantPersonalDataSource` és `TenantDataEraser` szerződésekhez.

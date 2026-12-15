@@ -2,6 +2,12 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Pos/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Pos`.
 
+## 2.1.0
+
+- Vonalkódos kassza az eladási oldalon a `pos.barcode-sale` flag mögött: vonalkód-olvasó mező, termékkereső (`GET /app/pos/products/search`), vonalkód-feloldó (`GET /app/pos/products/barcode`), kosár és szerver által számolt összesítő (`POST /app/pos/quote`); a `POST /app/pos` az `X-Sale-Key` fejléccel tartós idempotenciát kap (`pos_sale_submissions`, az eladással egy tranzakcióban). Bekapcsolt flagnél az online eladás a katalógus árát és ÁFA-kulcsát használja (`LinePricing`); a `Checkout` additív paraméterekkel bővült, az offline szinkron nem érintett. A kereső és az összesítő szolgáltatás maga is ellenőrzi a flaget, az entitlementet és a jogot (`TillGate`).
+- Új `Contracts\SaleReportSource::windowTotals()`, `SaleWindow` és `SaleWindowTotals` a vezérlőpulthoz: ablakonkénti és pénznemenkénti összegzés egy lekérdezéssel, a hívó által számolt időzóna-helyes határokkal.
+- Új (Fable, Inventory 3. találat): a modul `LocationReferenceGuard`-ot (`TableLocationReferenceGuard`) címkéz a telephelyet hivatkozó oszlopaira; a hivatkozott telephely nem törölhető.
+
 ## 2.0.0
 
 - Új, additív `Contracts\SaleReportSource` (`dailyTotals`, `productTotals`) és DTO-i (`SaleDailyTotals`, `SaleProductTotals`): adatbázis-szintű napi és termékenkénti eladási összesítés a Reports modul riportjaihoz (`Sales\EloquentSaleReportSource`); a `SaleDirectory` változatlan.

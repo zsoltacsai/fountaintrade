@@ -2,7 +2,7 @@
     "name": "fountaintrade/module-import",
     "description": "FountainTrade Import module.",
     "type": "library",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "license": "proprietary",
     "require": {
         "php": "^8.5"

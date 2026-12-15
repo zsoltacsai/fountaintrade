@@ -2,6 +2,18 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Inventory/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Inventory`.
 
+## 2.1.0
+
+- Új `Contracts\LowStockMonitor::mostUrgent()` és `LowStockSummary` a vezérlőpulthoz: a legsürgősebb tételek adatbázis-oldali rendezéssel és korláttal, az összes alacsony készletű tétel számával.
+- Javítás (Fable): a tételes bevételezés negatív szinten csak a bevételezés utáni pozitív szintig követ tételt, és a termék további kiadása nem blokkolódik.
+- Javítás (Fable): a leltár lezárása a nem könyvelhető sort 422-ben megnevezi (nem 500), a nyitott leltárból sor törölhető (`StockTakes::removeLine`), archivált termék nem számolható a készlete fölé.
+- Új (Fable): a kézi mozgás és az átvezetés `operation_key` mezővel idempotens (`inventory_operations` tábla, bővítő migráció); `OperationKeyReused`.
+- Javítás (Fable): a telephely-kvóta a Core `QuotaGate`-jén át, a bérlő sorának zárolásával fut.
+- Javítás (Fable): a `StockReferenceGuard` a küszöböt és a leltársort is hivatkozásnak számítja.
+- Új (Fable): `Privacy\InventoryTenantData` a bérlői személyesadat-exporthoz.
+- Új (Fable, 3. találat): `Contracts\LocationReferenceGuard` és `TableLocationReferenceGuard`; a telephely törlése 409, ha bármely modul hivatkozik rá (`Services\LocationReferences`); a séma-vizsgáló teszt őrzi, hogy új `location_id` oszlopot guard deklaráljon.
+- Változás: telephelyet törölni csak inaktív állapotban lehet (409 `must_be_inactive`); a felület a törlés gombot aktív telephelynél letiltja.
+
 ## 2.0.0
 
 - A készletlista keresése, kategória- és állapotszűrője (`low`, `zero`) és 50 soros lapozása.

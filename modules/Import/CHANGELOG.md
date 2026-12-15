@@ -2,6 +2,11 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Import/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Import`.
 
+## 2.1.0
+
+- Javítás (Fable-átvizsgálás M1): a `ProcessImportRun` `WithoutOverlapping` zárat kap (`import-run:<id>`, lejárat = az időkorlát), így a sor újrakiadása nem futtathatja párhuzamosan ugyanazt az importot.
+- A hibás reguláris kifejezést tartalmazó importprofil elutasítása nem ad külön PHP-figyelmeztetést.
+
 ## 2.0.0
 
 - Pilot-migráció: átállási áttekintő (`/app/import/migration`) a javasolt lépéssorrenddel, a lépések állapotával és a következő lépéssel, valamint letölthető átállási jelentés (CSV, fájlnév és cellaérték nélkül); az `import/Index` a `?target=` lekérdezéssel előválasztja a célpontot.

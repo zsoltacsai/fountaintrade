@@ -2,6 +2,12 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Invoicing/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Invoicing`.
 
+## 2.1.0
+
+- Javítás (Fable-átvizsgálás K4): az `InvoicePdfArchive::store` és a `TenantInvoiceExport` hibát dob, ha az objektumtár írása sikertelen; a számla `pdf_path` mezője nem jelöl nem létező fájlt, az export nem naplóz sikert.
+- Javítás (Fable K2): a `PrivateApiAccess` kötése `scoped`, így a bérlői környezetet tároló szolgáltatás nem marad meg a sorfeldolgozó kérései között.
+- A PDF-tár íráskor már az első számlaolvasást zárolja. Az archiváló feladat időkorlátja 60 másodperc.
+
 ## 2.0.0
 
 - Az ÁFA kulcsonként kerekül (D27): a számla ÁFÁ-ja a kulcs nettó összegéből készül, és a kulcs sorai közt oszlik szét (3 × 5 Ft, 27%: nettó 15, ÁFA 4, bruttó 19); a sorok összege továbbra is egyezik a számla összegével.

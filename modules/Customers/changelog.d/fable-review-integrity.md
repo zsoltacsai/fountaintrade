@@ -1,3 +1,0 @@
-- Javítás: a vevő kézi törlése megkérdezi a hivatkozás-őröket; hivatkozott vevőnél 409, a vevő megmarad; a törlési audit nem tartalmazza a nevet.
-- Javítás: az import az e-mail- és adószám-kulcsot bájtpontosan egyezteti (az ékezet-érzéketlen rendezés nem von össze különböző vevőket), a terv, az alkalmazás és a visszavonás ütközésvizsgálata is.
-- Új: `anonymized_at` jelző (bővítő migráció); az anonimizált vevő nem szerkeszthető, a `CustomerDirectory` nem adja vissza; a módosítás zárolt soron ellenőriz, és az űrlap verziót (`updated_at`) küld.

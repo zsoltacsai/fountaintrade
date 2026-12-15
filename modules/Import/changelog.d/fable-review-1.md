@@ -1,1 +1,0 @@
-- Javítás (Fable-átvizsgálás M1): a `ProcessImportRun` `WithoutOverlapping` zárat kap (`import-run:<id>`, lejárat = az időkorlát), így a sor újrakiadása nem futtathatja párhuzamosan ugyanazt az importot.

@@ -2,6 +2,11 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Channels/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Channels`.
 
+## 2.0.1
+
+- Javítás (Fable K3): a `ProcessLinkWizardPage` feladat `$tries = 0`, `$maxExceptions = 3` és `retryUntil()` (6 óra) beállítást kap, hogy a `TenantFairness` elhalasztása ne használja el a próbálkozásait.
+- Új (Fable, Inventory 3. találat): a modul `LocationReferenceGuard`-ot (`TableLocationReferenceGuard`) címkéz a telephelyet hivatkozó oszlopaira; a hivatkozott telephely nem törölhető.
+
 ## 2.0.0
 
 - WooCommerce tesztkörnyezet (`ops/woocommerce-sim`), mérési dokumentum és fixture-ök a csatlakozó előkészítéséhez (C2); alkalmazáskód nincs.

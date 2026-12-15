@@ -1,6 +1,6 @@
 {
     "name": "manufacturing",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Bills of materials, production orders and assembly that consume components and add finished goods to stock.",
     "requires": {
         "core": "^2.0",

@@ -1,1 +1,0 @@
-- A PDF-tár íráskor már az első számlaolvasást zárolja. Az archiváló feladat időkorlátja 60 másodperc.

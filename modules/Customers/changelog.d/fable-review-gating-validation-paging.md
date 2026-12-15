@@ -1,4 +1,0 @@
-- Javítás: a `/app/customers` útvonalcsoport `entitlement:customers` mögött van; a `CustomerDirectory::search()` kikapcsolt modulnál üres listát ad.
-- Javítás: az adószám érvényesítése (ASCII, belföldi cégnél 8-1-2, EU-s cégnél a Core országminta), a duplikált adószám figyelmeztetéssel menthető; a túl hosszú kulcs már nem 500-as hiba.
-- Javítás: a vevőlista szerveroldalon lapozott (alapból 50, legfeljebb 100 sor oldalanként), a `pagination` objektummal és oldalváltóval.
-- Javítás: a JSON-ban szám típusú mezők szöveggé alakulnak, a nem szöveges érték 422-t ad, nem némán `null`-t.
