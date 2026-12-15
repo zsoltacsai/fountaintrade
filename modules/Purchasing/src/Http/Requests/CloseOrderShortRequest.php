@@ -6,6 +6,7 @@ namespace FountainTrade\Purchasing\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 final class CloseOrderShortRequest extends FormRequest
 {
@@ -16,6 +17,11 @@ final class CloseOrderShortRequest extends FormRequest
         $this->merge([
             'reason' => is_string($reason) ? trim($reason) : $reason,
         ]);
+    }
+
+    public function authorize(): bool
+    {
+        return Gate::allows('purchasing.orders.close');
     }
 
     /**

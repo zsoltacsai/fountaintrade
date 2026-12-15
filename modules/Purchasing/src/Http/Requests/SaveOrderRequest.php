@@ -6,6 +6,7 @@ namespace FountainTrade\Purchasing\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 final class SaveOrderRequest extends FormRequest
 {
@@ -20,6 +21,11 @@ final class SaveOrderRequest extends FormRequest
             'note' => $this->normalizedNote(),
             'expected_on' => is_string($expectedOn) && trim($expectedOn) !== '' ? trim($expectedOn) : null,
         ]);
+    }
+
+    public function authorize(): bool
+    {
+        return Gate::allows('purchasing.manage');
     }
 
     /**
