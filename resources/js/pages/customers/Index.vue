@@ -47,8 +47,18 @@ type CustomerItem = {
     updated_at: string | null;
 };
 
+type Pagination = {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+};
+
 const props = defineProps<{
     customers: CustomerItem[];
+    pagination: Pagination;
     types: CustomerTypeOption[];
     countries: CountryOption[];
     search: string;
@@ -149,8 +159,24 @@ const clearSearch = (): void => {
     submitSearch();
 };
 
-const filterQuery = (): { query?: { q: string } } =>
-    props.search === '' ? {} : { query: { q: props.search } };
+const listQuery = (page: number): Record<string, string | number> => ({
+    ...(props.search === '' ? {} : { q: props.search }),
+    ...(page > 1 ? { page } : {}),
+});
+
+const filterQuery = (): { query?: Record<string, string | number> } => {
+    const query = listQuery(props.pagination.current_page);
+
+    return Object.keys(query).length === 0 ? {} : { query };
+};
+
+const goToPage = (page: number): void => {
+    router.get(
+        customersIndex.url({ query: listQuery(page) }),
+        {},
+        { preserveState: true, preserveScroll: true },
+    );
+};
 
 const submitCreate = (): void => {
     createForm.post(storeCustomer.url(filterQuery()), {
@@ -215,13 +241,9 @@ const removeCustomer = (customer: CustomerItem): void => {
         return;
     }
 
-    router.delete(
-        destroyCustomer.url(
-            customer.id,
-            props.search === '' ? undefined : { query: { q: props.search } },
-        ),
-        { preserveScroll: true },
-    );
+    router.delete(destroyCustomer.url(customer.id, filterQuery()), {
+        preserveScroll: true,
+    });
 };
 </script>
 
@@ -781,6 +803,44 @@ const removeCustomer = (customer: CustomerItem): void => {
                     </tr>
                 </tbody>
             </table>
+
+            <div
+                v-if="pagination.total > 0"
+                class="flex flex-wrap items-center justify-between gap-3 p-3 text-sm text-muted-foreground"
+                data-test="customers-pagination"
+            >
+                <span>
+                    {{
+                        t('customers::customers.pagination.summary', {
+                            from: pagination.from ?? 0,
+                            to: pagination.to ?? 0,
+                            total: pagination.total,
+                        })
+                    }}
+                </span>
+                <div class="flex gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        :disabled="pagination.current_page <= 1"
+                        @click="goToPage(pagination.current_page - 1)"
+                    >
+                        {{ t('customers::customers.pagination.previous') }}
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        :disabled="
+                            pagination.current_page >= pagination.last_page
+                        "
+                        @click="goToPage(pagination.current_page + 1)"
+                    >
+                        {{ t('customers::customers.pagination.next') }}
+                    </Button>
+                </div>
+            </div>
         </div>
     </div>
 </template>

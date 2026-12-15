@@ -31,7 +31,11 @@ use Inertia\Response as InertiaResponse;
 
 final readonly class CustomerController
 {
-    public function index(Request $request, CountryRepository $countries, PersonalDataAccessLog $accessLog): InertiaResponse|JsonResponse
+    public const int DEFAULT_PER_PAGE = 50;
+
+    public const int MAX_PER_PAGE = 100;
+
+    public function index(Request $request, CountryRepository $countries, PersonalDataAccessLog $accessLog): InertiaResponse|JsonResponse|RedirectResponse
     {
         Gate::authorize('customers.view');
 
@@ -50,8 +54,17 @@ final readonly class CustomerController
             });
         }
 
+        $perPage = $this->perPage($request);
+        $page = $query->paginate($perPage);
+
+        if ($page->currentPage() > $page->lastPage()) {
+            $request->session()->reflash();
+
+            return $this->pageRedirect($request, $page->lastPage());
+        }
+
         $countryNames = $this->countryNames($countries);
-        $customers = $query->get()
+        $customers = $page->getCollection()
             ->map(static fn (Customer $customer): array => self::serialize($customer, $countryNames))
             ->values()
             ->all();
@@ -73,6 +86,14 @@ final readonly class CustomerController
             'types' => self::typeOptions(),
             'countries' => $this->countryOptions($countries),
             'search' => $search,
+            'pagination' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'per_page' => $page->perPage(),
+                'total' => $page->total(),
+                'from' => $page->firstItem(),
+                'to' => $page->lastItem(),
+            ],
         ];
 
         if ($request->wantsJson() && ! $request->inertia()) {
@@ -90,14 +111,16 @@ final readonly class CustomerController
         Gate::authorize('customers.manage');
 
         $customer = $writer->create($this->attributes($request), $this->actorId($request));
+        $duplicateTaxNumber = $this->hasDuplicateTaxNumber($customer);
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json([
                 'customer' => self::serialize($customer, $this->countryNames(app(CountryRepository::class))),
+                'warnings' => $duplicateTaxNumber ? ['duplicate_tax_number'] : [],
             ], 201);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('customers::customers.created', ['name' => $customer->name])]);
+        $this->flashSaved($customer, 'created', $duplicateTaxNumber);
 
         return $this->indexRedirect($request);
     }
@@ -119,13 +142,16 @@ final readonly class CustomerController
             return $this->conflict($request, 'changed_meanwhile');
         }
 
+        $duplicateTaxNumber = $this->hasDuplicateTaxNumber($customer);
+
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json([
                 'customer' => self::serialize($customer, $this->countryNames(app(CountryRepository::class))),
+                'warnings' => $duplicateTaxNumber ? ['duplicate_tax_number'] : [],
             ]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('customers::customers.updated', ['name' => $customer->name])]);
+        $this->flashSaved($customer, 'updated', $duplicateTaxNumber);
 
         return $this->indexRedirect($request);
     }
@@ -149,6 +175,59 @@ final readonly class CustomerController
         Inertia::flash('toast', ['type' => 'success', 'message' => __('customers::customers.deleted', ['name' => $name])]);
 
         return $this->indexRedirect($request);
+    }
+
+    private function hasDuplicateTaxNumber(Customer $customer): bool
+    {
+        $key = $customer->tax_number_key;
+
+        if ($key === null || $key === '') {
+            return false;
+        }
+
+        return Customer::query()->where('tax_number_key', $key)->whereKeyNot($customer->id)->exists();
+    }
+
+    private function flashSaved(Customer $customer, string $action, bool $duplicateTaxNumber): void
+    {
+        if ($duplicateTaxNumber) {
+            Inertia::flash('toast', ['type' => 'warning', 'message' => __('customers::customers.duplicate_tax_number')]);
+
+            return;
+        }
+
+        $message = $action === 'created'
+            ? __('customers::customers.created', ['name' => $customer->name])
+            : __('customers::customers.updated', ['name' => $customer->name]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+    }
+
+    private function perPage(Request $request): int
+    {
+        $value = $request->query('per_page');
+
+        if (! is_string($value) || ! ctype_digit($value)) {
+            return self::DEFAULT_PER_PAGE;
+        }
+
+        return max(1, min((int) $value, self::MAX_PER_PAGE));
+    }
+
+    private function pageRedirect(Request $request, int $page): RedirectResponse
+    {
+        return redirect()->route('customers.index', array_filter([
+            'q' => $this->searchQuery($request),
+            'per_page' => $request->query('per_page'),
+            'page' => $page > 1 ? $page : null,
+        ], static fn (mixed $value): bool => $value !== null && $value !== ''));
+    }
+
+    private function searchQuery(Request $request): ?string
+    {
+        $search = $request->query('q');
+
+        return is_string($search) && trim($search) !== '' ? $search : null;
     }
 
     private function conflict(Request $request, string $reason): RedirectResponse|JsonResponse
@@ -263,10 +342,14 @@ final readonly class CustomerController
 
     private function indexRedirect(Request $request): RedirectResponse
     {
-        $search = $request->query('q');
-        $filters = is_string($search) && trim($search) !== '' ? ['q' => $search] : [];
+        return $this->pageRedirect($request, $this->pageOf($request));
+    }
 
-        return redirect()->route('customers.index', $filters);
+    private function pageOf(Request $request): int
+    {
+        $page = $request->query('page');
+
+        return is_string($page) && ctype_digit($page) ? max(1, (int) $page) : 1;
     }
 
     private function actorId(Request $request): ?int

@@ -17,6 +17,12 @@ return [
         'anonymized' => 'Ez a vevő anonimizálva van, ezért már nem szerkeszthető.',
         'changed_meanwhile' => 'A vevő közben megváltozott. Töltsd újra a listát, és próbáld újra.',
     ],
+    'duplicate_tax_number' => 'Mentve. Ez az adószám már egy másik vevőnél is szerepel.',
+    'pagination' => [
+        'summary' => ':from–:to / :total',
+        'previous' => 'Előző',
+        'next' => 'Következő',
+    ],
     'delete_confirm' => 'Biztosan törlöd a(z) :name vevőt?',
     'search' => [
         'label' => 'Keresés',
@@ -62,5 +68,7 @@ return [
     ],
     'validation' => [
         'unknown_country' => 'Válassz országot a listából.',
+        'tax_number_format' => 'Az adószám csak betűket és számjegyeket tartalmazhat (a szóközt és a kötőjelet figyelmen kívül hagyjuk).',
+        'tax_number_country' => 'Az adószám nem felel meg a kiválasztott vevőtípus és ország formátumának.',
     ],
 ];

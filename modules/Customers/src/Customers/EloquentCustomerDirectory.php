@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Customers\Customers;
 
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessKind;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
@@ -13,7 +14,10 @@ use FountainTrade\Customers\Models\Customer;
 
 final readonly class EloquentCustomerDirectory implements CustomerDirectory
 {
-    public function __construct(private PersonalDataAccessLog $accessLog) {}
+    public function __construct(
+        private PersonalDataAccessLog $accessLog,
+        private Entitlements $entitlements,
+    ) {}
 
     public function find(int|string $id): ?CustomerData
     {
@@ -39,7 +43,7 @@ final readonly class EloquentCustomerDirectory implements CustomerDirectory
     {
         $term = trim($term);
 
-        if ($term === '') {
+        if ($term === '' || ! $this->entitlements->hasModule('customers')) {
             return [];
         }
 

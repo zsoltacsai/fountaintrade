@@ -26,7 +26,7 @@ final readonly class CustomerRules
             'type' => ['required', Rule::enum(CustomerType::class)],
             'email' => ['nullable', 'string', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:32'],
-            'tax_number' => ['nullable', 'string', 'max:32'],
+            'tax_number' => ['nullable', 'string', 'max:32', new CustomerTaxNumberRule($countries)],
             'country_code' => [
                 'nullable',
                 'string',

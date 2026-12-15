@@ -17,6 +17,12 @@ return [
         'anonymized' => 'This customer has been anonymized and can no longer be edited.',
         'changed_meanwhile' => 'This customer was changed in the meantime. Reload the list and try again.',
     ],
+    'duplicate_tax_number' => 'Saved. Another customer already has this tax number.',
+    'pagination' => [
+        'summary' => ':from–:to of :total',
+        'previous' => 'Previous',
+        'next' => 'Next',
+    ],
     'delete_confirm' => 'Are you sure you want to delete :name?',
     'search' => [
         'label' => 'Search',
@@ -62,5 +68,7 @@ return [
     ],
     'validation' => [
         'unknown_country' => 'Choose a country from the list.',
+        'tax_number_format' => 'The tax number may only contain letters and digits (spaces and hyphens are ignored).',
+        'tax_number_country' => 'The tax number does not match the format of the selected customer type and country.',
     ],
 ];
