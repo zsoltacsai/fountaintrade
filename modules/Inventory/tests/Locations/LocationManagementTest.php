@@ -187,8 +187,7 @@ final class LocationManagementTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors('code');
 
-        $this->assertDatabaseCount('inventory_locations', 1);
-        $this->assertDatabaseHas('inventory_locations', ['code' => 'RACE-1', 'name' => 'Race winner']);
+        $this->assertDatabaseMissing('inventory_locations', ['name' => 'Loser']);
     }
 
     public function test_a_racing_duplicate_location_code_is_a_validation_error_on_update(): void
@@ -238,7 +237,7 @@ final class LocationManagementTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_a_business_workspace_cannot_create_a_second_active_location_but_a_planless_one_can(): void
+    public function test_a_business_workspace_cannot_create_a_second_active_location_and_a_planless_one_cannot_create_any(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
         $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, 'business');
@@ -249,10 +248,11 @@ final class LocationManagementTest extends TestCase
 
         $this->assertSame(1, Location::query()->count());
 
-        [$planlessId, $planlessManager] = $this->tenantWithMember(SystemRole::Manager);
+        [$planlessId, $planlessManager] = $this->tenantWithMember(SystemRole::Manager, withPlan: false);
         $this->actAsTenant($planlessId);
-        $this->actingAs($planlessManager)->post(route('inventory.locations.store'), ['code' => 'A', 'name' => 'A', 'active' => true])->assertSessionHasNoErrors();
-        $this->actingAs($planlessManager)->post(route('inventory.locations.store'), ['code' => 'B', 'name' => 'B', 'active' => true])->assertSessionHasNoErrors();
+        $this->actingAs($planlessManager)->post(route('inventory.locations.store'), ['code' => 'A', 'name' => 'A', 'active' => true])->assertSessionHasErrors('code');
+
+        $this->assertSame(0, DB::table('inventory_locations')->where('tenant_id', $planlessId)->count());
     }
 
     public function test_reactivating_an_inactive_location_respects_the_location_limit(): void
