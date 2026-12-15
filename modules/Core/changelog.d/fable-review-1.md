@@ -2,5 +2,6 @@
 - Javítás (K4): a munkaterület-export írásának sikertelen eredménye `failed` állapotot ad (nem `ready`), értesítés nélkül.
 - Javítás (K5): csak olvasható módban engedett a `core.tenant-lifecycle.*`, a `core.privacy-requests.*` és a DPA elfogadása.
 - Javítás (K6): egyedi szerepkör módosításához a szerkesztett szerepkör *jelenlegi* jogosultságai is a hívó jogai közé kell tartozzanak.
+- Javítás (QA): a `CustomRoleService::create`, `update` és `delete` a service belépési pontján ellenőrzi a `core.custom-roles` csomagfunkciót és a hívó `core.roles.manage` jogosultságát (`RoleAssignmentException::rolesManagementDenied()`, 403); a törlés is csomagfüggő lett, és a hívó jogai közé nem tartozó szerepkört nem törölhet.
 - Javítás (M1): a `BuildTenantExport` időkorlátja 900 s, egy próbálkozás.
 - Javítás: a `Money::plus` és `minus` túlcsordulásnál `InvalidArgumentException`-t dob `TypeError` helyett.

@@ -248,7 +248,7 @@ final class MembersAndRolesPagesTest extends TestCase
         }
     }
 
-    public function test_custom_roles_need_the_entitlement_but_deleting_and_listing_do_not(): void
+    public function test_custom_roles_need_the_entitlement_for_every_change_but_listing_does_not(): void
     {
         $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
 
@@ -277,6 +277,12 @@ final class MembersAndRolesPagesTest extends TestCase
             ->putJson(route('core.roles.update', ['role' => $roleId]), ['name' => 'Stock manager', 'permissions' => []])
             ->assertForbidden();
 
+        $this->actingAs($owner)
+            ->deleteJson(route('core.roles.destroy', ['role' => $roleId]))
+            ->assertForbidden()
+            ->assertJsonPath('message', __('core::roles.errors.custom_roles_not_entitled'));
+
+        $this->grantCustomRoles($this->tenant, 'premium');
         $this->actingAs($owner)
             ->deleteJson(route('core.roles.destroy', ['role' => $roleId]))
             ->assertOk();

@@ -23,6 +23,8 @@ final readonly class CustomRoleService
 
     public const string FEATURE = 'core.custom-roles';
 
+    public const string MANAGE_PERMISSION = 'core.roles.manage';
+
     public function __construct(
         private PermissionCatalog $catalog,
         private ConnectionInterface $database,
@@ -58,6 +60,7 @@ final readonly class CustomRoleService
     {
         $tenantId = $this->currentTenantId();
         $this->assertEntitled();
+        $this->assertMayManageRoles($actor);
         $name = $this->validName($name);
         $permissions = $this->validPermissions($actor, $permissions);
 
@@ -95,6 +98,7 @@ final readonly class CustomRoleService
     {
         $tenantId = $this->currentTenantId();
         $this->assertEntitled();
+        $this->assertMayManageRoles($actor);
         $role = $this->find($role->id);
         $name = $this->validName($name);
         $permissions = $this->validPermissions($actor, $permissions);
@@ -133,7 +137,10 @@ final readonly class CustomRoleService
     public function delete(User $actor, Role $role): void
     {
         $tenantId = $this->currentTenantId();
+        $this->assertEntitled();
+        $this->assertMayManageRoles($actor);
         $role = $this->find($role->id);
+        $this->assertCanManage($actor, $role);
 
         $assigned = $this->database->table('core_model_has_roles')->where('role_id', $role->id)->exists();
 
@@ -161,6 +168,13 @@ final readonly class CustomRoleService
     {
         if (! $this->isEntitled()) {
             throw RoleAssignmentException::customRolesNotEntitled();
+        }
+    }
+
+    private function assertMayManageRoles(User $actor): void
+    {
+        if (! $this->permissions()->allows($actor, self::MANAGE_PERMISSION)) {
+            throw RoleAssignmentException::rolesManagementDenied();
         }
     }
 

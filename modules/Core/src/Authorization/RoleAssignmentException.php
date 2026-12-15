@@ -76,6 +76,11 @@ final class RoleAssignmentException extends RuntimeException
         return new self(403, 'core::roles.errors.custom_roles_not_entitled', 'The plan of the tenant does not include custom roles.');
     }
 
+    public static function rolesManagementDenied(): self
+    {
+        return new self(403, 'core::roles.errors.roles_manage_required', 'The actor may not manage roles.');
+    }
+
     public function statusCode(): int
     {
         return $this->statusCode;
