@@ -3,6 +3,7 @@ set -eu
 
 php_ready=0
 node_ready=0
+shard=${FT_CI_SHARD:-}
 
 section() {
     printf '\n==> %s\n' "$1"
@@ -38,6 +39,8 @@ lint() {
     composer audit --locked --no-interaction
     section 'i18n translation keys'
     php artisan ft:i18n:check --no-interaction
+    section 'phpunit shards cover every test file exactly once'
+    php docker/ci/phpunit-shard.php --verify="${FT_CI_SHARDS:-2}"
     section 'AGENTS.md size (Codex 32 KiB chain)'
     sh scripts/check-agents-size.sh
     section 'handoff log entries and frozen archives'
@@ -56,13 +59,44 @@ static_analysis() {
 
 tests() {
     php_dependencies
-    section 'phpunit'
-    php artisan test
+    if [ -n "$shard" ]; then
+        section 'migrate:fresh (a shard may start with a test that does not migrate)'
+        php artisan migrate:fresh --force --no-interaction
+        section 'object store bucket (created by whichever s3 test runs first in a full run)'
+        sh docker/ci/ensure-bucket.sh
+        section "phpunit shard $shard"
+        php docker/ci/phpunit-shard.php --shard="$shard" --out=phpunit.shard.xml
+        vendor/bin/phpunit --configuration=phpunit.shard.xml --do-not-cache-result
+    else
+        section 'phpunit'
+        php artisan test
+    fi
 }
 
-deploy_scripts() {
+bats_directories='ops/backup/tests ops/deploy/tests ops/vps/tests loadtest/tests ops/release/tests ops/monitor/tests scripts/tests docker/php/tests'
+
+shard_bats_directories() {
+    if [ -z "$shard" ]; then
+        printf '%s' "$bats_directories"
+        return 0
+    fi
+
+    index=${shard%/*}
+    count=${shard#*/}
+    position=0
+    selected=''
+    for directory in $bats_directories; do
+        if [ $((position % count + 1)) -eq "$index" ]; then
+            selected="$selected $directory"
+        fi
+        position=$((position + 1))
+    done
+    printf '%s' "$selected"
+}
+
+shellchecks() {
     section 'shellcheck (deployer, backup, release, monitor, load test, hooks, simulation, compatibility probe)'
-    shellcheck -x -P ops/deploy ops/deploy/ft-deploy ops/deploy/hooks/*.sh ops/deploy/tests/stubs/* docker/php/entrypoint-prod.sh docker/ci/compat.sh scripts/ci-compat.sh scripts/check-agents-size.sh scripts/check-private-api-concealment.sh
+    shellcheck -x -P ops/deploy ops/deploy/ft-deploy ops/deploy/hooks/*.sh ops/deploy/tests/stubs/* docker/php/entrypoint-prod.sh docker/ci/compat.sh docker/ci/ensure-bucket.sh scripts/ci-compat.sh scripts/check-agents-size.sh scripts/check-private-api-concealment.sh scripts/ci-plan.sh scripts/ci-shards.sh scripts/ci-down.sh scripts/ci-gate.sh
     shellcheck -x -P docker/php docker/php/ft-worker docker/php/tests/stubs/*
     shellcheck -x -P scripts scripts/check-handoff-log.sh scripts/handoff-log-build.sh scripts/lib/handoff-log.sh
     shellcheck -x -P ops/backup ops/backup/ft-backup ops/backup/ft-backup-report ops/backup/tools/ft-backup-tools ops/backup/tests/stubs/*
@@ -71,8 +105,18 @@ deploy_scripts() {
     shellcheck -x -P ops/monitor ops/monitor/ft-monitor ops/monitor/ft-alert-webhook ops/monitor/tests/helpers.bash ops/monitor/tests/stubs/*
     shellcheck -x -P ops/vps ops/vps/ft-bootstrap ops/vps/ft-tls ops/vps/ft-tenant-tls ops/vps/tests/helpers.bash ops/vps/tests/stubs/*
     shellcheck -x -P loadtest loadtest/verdict.sh loadtest/vps-500.sh loadtest/vps-tier.sh
-    section 'bats (deployer, backup, release, worker, monitor, vps, load test, scripts)'
-    bats ops/deploy/tests ops/backup/tests ops/release/tests docker/php/tests ops/monitor/tests ops/vps/tests loadtest/tests scripts/tests
+}
+
+deploy_scripts() {
+    if [ -z "$shard" ] || [ "${shard%/*}" = "${shard#*/}" ]; then
+        shellchecks
+    fi
+    directories=$(shard_bats_directories)
+    if [ -n "$directories" ]; then
+        section "bats ($directories)"
+        # shellcheck disable=SC2086
+        bats $directories
+    fi
 }
 
 compat() {

@@ -18,9 +18,42 @@ defaults:
     run:
         shell: bash
 
+env:
+    COMPOSE_FILE: compose.yaml:compose.ci.yaml
+    FT_CI_SHARDS: ${{ vars.CI_SHARDS || '2' }}
+    FT_CI_DEPLOY_GROUPS: ${{ vars.CI_DEPLOY_GROUPS || '2' }}
+
 jobs:
+    plan:
+        name: plan
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
+        timeout-minutes: 10
+        permissions:
+            contents: read
+            pull-requests: read
+            checks: read
+        outputs:
+            heavy: ${{ steps.plan.outputs.heavy }}
+            reuse: ${{ steps.plan.outputs.reuse }}
+            docs_only: ${{ steps.plan.outputs.docs_only }}
+            compat: ${{ steps.plan.outputs.compat }}
+            compat_base: ${{ steps.plan.outputs.compat_base }}
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+                  fetch-depth: 0
+            - name: Decide what this run has to do
+              id: plan
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+              run: bash scripts/ci-plan.sh
+
     lint:
         name: lint
+        needs: plan
+        if: needs.plan.outputs.reuse != 'true'
         runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
         timeout-minutes: 20
         env:
@@ -35,18 +68,20 @@ jobs:
               with:
                   image: ${{ env.APP_IMAGE }}
                   export-cache: "true"
-            - name: Pint, composer audit, translations (and on a tag, the release manifest)
+            - name: Pint, composer audit, translations, shard coverage (and on a tag, the release manifest)
               env:
                   FT_RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
-              run: docker compose run --rm --no-deps -e FT_RELEASE_TAG ci lint
+              run: docker compose run --rm --no-deps -e FT_RELEASE_TAG -e FT_CI_SHARDS ci lint
             - name: Clean up
               if: always() && runner.environment == 'self-hosted'
               run: |
-                  docker compose --profile ci down --volumes --remove-orphans
+                  bash scripts/ci-down.sh "$COMPOSE_PROJECT_NAME"
                   docker image rm --force "$APP_IMAGE" || true
 
     static:
         name: static
+        needs: plan
+        if: needs.plan.outputs.heavy == 'true'
         runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
         timeout-minutes: 20
         env:
@@ -65,12 +100,14 @@ jobs:
             - name: Clean up
               if: always() && runner.environment == 'self-hosted'
               run: |
-                  docker compose --profile ci down --volumes --remove-orphans
+                  bash scripts/ci-down.sh "$COMPOSE_PROJECT_NAME"
                   docker image rm --force "$APP_IMAGE" || true
 
     tests:
         name: tests
-        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
+        needs: plan
+        if: needs.plan.outputs.heavy == 'true'
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON_HEAVY || vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
         timeout-minutes: 30
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-tests
@@ -83,16 +120,18 @@ jobs:
               uses: ./.github/actions/ci-image
               with:
                   image: ${{ env.APP_IMAGE }}
-            - name: PHPUnit on MariaDB and RustFS
-              run: docker compose run --rm ci tests
+            - name: PHPUnit in parallel shards, each on its own MariaDB, RustFS and Redis
+              run: bash scripts/ci-shards.sh tests "$FT_CI_SHARDS"
             - name: Clean up
               if: always() && runner.environment == 'self-hosted'
               run: |
-                  docker compose --profile ci down --volumes --remove-orphans
+                  bash scripts/ci-down.sh "$COMPOSE_PROJECT_NAME" $(seq -f "$COMPOSE_PROJECT_NAME-s%g" 1 "$FT_CI_SHARDS")
                   docker image rm --force "$APP_IMAGE" || true
 
     frontend:
         name: frontend
+        needs: plan
+        if: needs.plan.outputs.heavy == 'true'
         runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
         timeout-minutes: 30
         env:
@@ -111,12 +150,14 @@ jobs:
             - name: Clean up
               if: always() && runner.environment == 'self-hosted'
               run: |
-                  docker compose --profile ci down --volumes --remove-orphans
+                  bash scripts/ci-down.sh "$COMPOSE_PROJECT_NAME"
                   docker image rm --force "$APP_IMAGE" || true
 
     deploy:
         name: deploy
-        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
+        needs: plan
+        if: needs.plan.outputs.heavy == 'true'
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON_HEAVY || vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
         timeout-minutes: 30
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-deploy
@@ -129,17 +170,19 @@ jobs:
               uses: ./.github/actions/ci-image
               with:
                   image: ${{ env.APP_IMAGE }}
-            - name: Shellcheck and bats for the deployer
-              run: docker compose run --rm --no-deps ci deploy
+            - name: Shellcheck and bats for the deployer, in parallel groups
+              run: bash scripts/ci-shards.sh --no-deps deploy "$FT_CI_DEPLOY_GROUPS"
             - name: Clean up
               if: always() && runner.environment == 'self-hosted'
               run: |
-                  docker compose --profile ci down --volumes --remove-orphans
+                  bash scripts/ci-down.sh "$COMPOSE_PROJECT_NAME" $(seq -f "$COMPOSE_PROJECT_NAME-s%g" 1 "$FT_CI_DEPLOY_GROUPS")
                   docker image rm --force "$APP_IMAGE" || true
 
     compat:
         name: compat
-        runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
+        needs: plan
+        if: needs.plan.outputs.heavy == 'true' && needs.plan.outputs.compat == 'true'
+        runs-on: ${{ fromJSON(vars.CI_RUNS_ON_HEAVY || vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
         timeout-minutes: 40
         env:
             COMPOSE_PROJECT_NAME: ft-ci-${{ github.run_id }}-${{ github.run_attempt }}-compat
@@ -153,11 +196,10 @@ jobs:
               uses: ./.github/actions/ci-image
               with:
                   image: ${{ env.APP_IMAGE }}
-            - name: The previous release on the new schema
+            - name: The previous release on the new schema, in parallel shards
               env:
-                  FT_COMPAT_FORCE: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '0' }}
-                  FT_COMPAT_SUMMARY: storage/ft-compat-summary.md
-              run: docker compose run --rm -e FT_COMPAT_FORCE -e FT_COMPAT_SUMMARY ci compat
+                  FT_COMPAT_BASE: ${{ needs.plan.outputs.compat_base }}
+              run: bash scripts/ci-shards.sh --compat-base "$FT_COMPAT_BASE" -e FT_COMPAT_SUMMARY=storage/ft-compat-summary.md compat "$FT_CI_SHARDS"
             - name: Compat summary
               if: always()
               run: |
@@ -169,31 +211,30 @@ jobs:
             - name: Clean up
               if: always() && runner.environment == 'self-hosted'
               run: |
-                  docker compose --profile ci down --volumes --remove-orphans
+                  bash scripts/ci-down.sh "$COMPOSE_PROJECT_NAME" $(seq -f "$COMPOSE_PROJECT_NAME-s%g" 1 "$FT_CI_SHARDS")
                   docker image rm --force "$APP_IMAGE" || true
 
     gate:
         name: CI Gate
         if: always()
-        needs: [lint, static, tests, frontend, deploy, compat]
+        needs: [plan, lint, static, tests, frontend, deploy, compat]
         runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","linux","fountaintrade"]') }}
         timeout-minutes: 5
         steps:
-            - name: Require every job to succeed
+            - uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+                  sparse-checkout: scripts
+            - name: Require every job to have the result the plan expects
               env:
-                  LINT: ${{ needs.lint.result }}
-                  STATIC: ${{ needs.static.result }}
-                  TESTS: ${{ needs.tests.result }}
-                  FRONTEND: ${{ needs.frontend.result }}
-                  DEPLOY: ${{ needs.deploy.result }}
-                  COMPAT: ${{ needs.compat.result }}
-              run: |
-                  failed=0
-                  for job in LINT STATIC TESTS FRONTEND DEPLOY COMPAT; do
-                      result="${!job}"
-                      echo "${job,,}: ${result}"
-                      if [ "$result" != "success" ]; then
-                          failed=1
-                      fi
-                  done
-                  exit "$failed"
+                  PLAN_RESULT: ${{ needs.plan.result }}
+                  PLAN_REUSE: ${{ needs.plan.outputs.reuse }}
+                  PLAN_HEAVY: ${{ needs.plan.outputs.heavy }}
+                  PLAN_COMPAT: ${{ needs.plan.outputs.compat }}
+                  LINT_RESULT: ${{ needs.lint.result }}
+                  STATIC_RESULT: ${{ needs.static.result }}
+                  TESTS_RESULT: ${{ needs.tests.result }}
+                  FRONTEND_RESULT: ${{ needs.frontend.result }}
+                  DEPLOY_RESULT: ${{ needs.deploy.result }}
+                  COMPAT_RESULT: ${{ needs.compat.result }}
+              run: bash scripts/ci-gate.sh

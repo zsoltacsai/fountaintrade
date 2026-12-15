@@ -141,9 +141,10 @@ Indítás és leállítás ugyanott: `sudo -u ftci docker compose -f compose.yam
 
 ## Párhuzamos futások és takarítás
 
-- Egy runner van, ezért a jobok egymás után futnak. A dind build cache-e a jobok között megmarad, így csak az első job építi fel az image-et teljesen.
-- Minden job saját Compose projektnevet (`ft-ci-<run_id>-<attempt>-<job>`) és image-taget (`fountaintrade-app:ci-...`) kap; a jobok utolsó lépése `if: always()` mellett `docker compose --profile ci down --volumes --remove-orphans`, majd törli a job image-tagjét.
+- Futtatónként egyszerre egy job fut (két futtató van: `b16-docker-1`, `vendolum-docker-1`), ezért a jobok sorban állnak; a nehéz jobok (`tests`, `compat`, `deploy`) ezért egy jobon belül párhuzamos shardokat futtatnak (`scripts/ci-shards.sh`), hogy a gép többi magját is használják. A dind build cache-e a jobok között megmarad, így csak az első job építi fel az image-et teljesen.
+- Minden job saját Compose projektnevet (`ft-ci-<run_id>-<attempt>-<job>`, shardoknál `...-s<N>`) és image-taget (`fountaintrade-app:ci-...`) kap; a jobok utolsó lépése `if: always()` mellett `scripts/ci-down.sh <projektek>` (`docker compose -p <projekt> down --remove-orphans` és a projekt kötetei), majd törli a job image-tagjét. A `ft-ci-cache` (composer- és npm-gyorsítótár) külső kötet, a takarítás nem törli.
 - A `concurrency` beállítás PR-enként leállítja a régebbi futást, ha új commit érkezik; a `main` futásait nem szakítja meg.
+- A CI gyorsításának mérései, a shardolás, a docs-only kihagyás, a `main`-futás újrafelhasználása és a VPS védelmének javaslatai: [`operations/ci-speedup.md`](operations/ci-speedup.md).
 
 ### Takarítás a gazdagépen
 

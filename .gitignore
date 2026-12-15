@@ -9,6 +9,8 @@
 /storage/pail
 /storage/ft-compat
 /storage/ft-compat-summary.md
+/.ci-shards
+/phpunit.shard*.xml
 /storage/handoff-view
 /storage/worktree-setup.status*
 /resources/js/actions

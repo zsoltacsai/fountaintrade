@@ -13,6 +13,10 @@ inputs:
 runs:
     using: composite
     steps:
+        - name: Dependency cache volume
+          shell: bash
+          run: docker volume create ft-ci-cache >/dev/null
+
         - name: Build image (compose)
           if: runner.environment != 'github-hosted'
           shell: bash
