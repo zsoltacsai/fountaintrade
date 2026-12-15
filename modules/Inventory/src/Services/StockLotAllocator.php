@@ -179,9 +179,6 @@ final readonly class StockLotAllocator
         ));
     }
 
-    /**
-     * @return Collection<int, StockLot>
-     */
     private function lotSum(StockMovement $movement): int
     {
         return $this->sum(StockLot::query()
@@ -191,6 +188,9 @@ final readonly class StockLotAllocator
             ->get());
     }
 
+    /**
+     * @return Collection<int, StockLot>
+     */
     private function fefoOrder(StockMovement $movement): Collection
     {
         return StockLot::query()

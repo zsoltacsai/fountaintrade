@@ -9,6 +9,7 @@ use FountainTrade\Inventory\Contracts\OperationKeyReused;
 use FountainTrade\Inventory\Models\Operation;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 final readonly class IdempotentOperations
 {
@@ -21,6 +22,7 @@ final readonly class IdempotentOperations
      * @return array{0: TResult, 1: bool}
      *
      * @throws OperationKeyReused
+     * @throws Throwable
      */
     public function run(string $kind, ?string $key, array $payload, Closure $perform, Closure $replay): array
     {
