@@ -298,51 +298,49 @@ final class ReportTest extends TestCase
         $product = (int) DB::table('catalog_products')->where('sku', 'FLOUR')->value('id');
         $now = now();
 
-        foreach (array_chunk($links, 500, true) as $chunk) {
+        foreach (array_chunk($links, 250, true) as $chunk) {
             $rows = [];
+            $keys = [];
 
             foreach ($chunk as $index => $link) {
-                $rows[] = ['tenant_id' => $this->tenantId, 'order_id' => $orderId, 'sequence' => 1000 + $index, 'type' => 'completion', 'operation_key' => 'link-'.str_pad((string) $index, 6, '0', STR_PAD_LEFT), 'occurred_at' => $now, 'created_at' => $now, 'updated_at' => $now];
+                $key = 'link-'.str_pad((string) $index, 6, '0', STR_PAD_LEFT);
+                $keys[$index] = $key;
+                $rows[] = ['tenant_id' => $this->tenantId, 'order_id' => $orderId, 'sequence' => 1000 + $index, 'type' => 'completion', 'operation_key' => $key, 'occurred_at' => $now, 'created_at' => $now, 'updated_at' => $now];
             }
 
             DB::table('manufacturing_completions')->insert($rows);
-        }
+            $completionIds = DB::table('manufacturing_completions')->whereIn('operation_key', array_values($keys))->pluck('id', 'operation_key')->all();
+            $lines = [];
 
-        $completionIds = DB::table('manufacturing_completions')->where('operation_key', 'like', 'link-%')->pluck('id', 'sequence')->all();
-        $lines = [];
+            foreach ($chunk as $index => $link) {
+                $completionId = $completionIds[$keys[$index]];
+                $lines[] = ['tenant_id' => $this->tenantId, 'completion_id' => $completionId, 'kind' => 'consumption', 'product_id' => $product, 'quantity' => '-1.000', 'stock_movement_id' => 1, 'created_at' => $now, 'updated_at' => $now];
 
-        foreach ($links as $index => $link) {
-            $completionId = $completionIds[1000 + $index];
-            $lines[] = ['tenant_id' => $this->tenantId, 'completion_id' => $completionId, 'kind' => 'consumption', 'product_id' => $product, 'quantity' => '-1.000', 'stock_movement_id' => 1, 'created_at' => $now, 'updated_at' => $now];
-
-            foreach ($link[1] as $output) {
-                $lines[] = ['tenant_id' => $this->tenantId, 'completion_id' => $completionId, 'kind' => 'output', 'product_id' => $product, 'quantity' => '1.000', 'stock_movement_id' => 1, 'created_at' => $now, 'updated_at' => $now];
+                foreach ($link[1] as $output) {
+                    $lines[] = ['tenant_id' => $this->tenantId, 'completion_id' => $completionId, 'kind' => 'output', 'product_id' => $product, 'quantity' => '1.000', 'stock_movement_id' => 1, 'created_at' => $now, 'updated_at' => $now];
+                }
             }
-        }
 
-        foreach (array_chunk($lines, 1000) as $chunk) {
-            DB::table('manufacturing_completion_lines')->insert($chunk);
-        }
+            DB::table('manufacturing_completion_lines')->insert($lines);
+            $byCompletion = [];
 
-        $byCompletion = [];
-
-        foreach (DB::table('manufacturing_completion_lines')->whereIn('completion_id', array_values($completionIds))->orderBy('id')->get(['id', 'completion_id']) as $line) {
-            $byCompletion[$line->completion_id][] = $line->id;
-        }
-
-        $lots = [];
-
-        foreach ($links as $index => $link) {
-            $lineIds = $byCompletion[$completionIds[1000 + $index]];
-            $lots[] = ['tenant_id' => $this->tenantId, 'completion_line_id' => $lineIds[0], 'lot_number' => $link[0], 'quantity' => '-1.000'];
-
-            foreach ($link[1] as $position => $output) {
-                $lots[] = ['tenant_id' => $this->tenantId, 'completion_line_id' => $lineIds[$position + 1], 'lot_number' => $output, 'quantity' => '1.000'];
+            foreach (DB::table('manufacturing_completion_lines')->whereIn('completion_id', array_values($completionIds))->orderBy('id')->get(['id', 'completion_id']) as $line) {
+                $byCompletion[$line->completion_id][] = $line->id;
             }
-        }
 
-        foreach (array_chunk($lots, 1000) as $chunk) {
-            DB::table('manufacturing_completion_line_lots')->insert($chunk);
+            $lots = [];
+
+            foreach ($chunk as $index => $link) {
+                $lineIds = $byCompletion[$completionIds[$keys[$index]]];
+                $lots[] = ['tenant_id' => $this->tenantId, 'completion_line_id' => $lineIds[0], 'lot_number' => $link[0], 'quantity' => '-1.000'];
+
+                foreach ($link[1] as $position => $output) {
+                    $lots[] = ['tenant_id' => $this->tenantId, 'completion_line_id' => $lineIds[$position + 1], 'lot_number' => $output, 'quantity' => '1.000'];
+                }
+            }
+
+            DB::table('manufacturing_completion_line_lots')->insert($lots);
+            unset($rows, $lines, $lots, $byCompletion, $completionIds);
         }
     }
 
