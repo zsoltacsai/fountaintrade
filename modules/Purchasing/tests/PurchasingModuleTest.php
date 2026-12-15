@@ -18,7 +18,7 @@ final class PurchasingModuleTest extends TestCase
 
         $purchasing = $modules->get('purchasing');
 
-        $this->assertSame('2.0.0', $purchasing->version);
+        $this->assertSame(json_decode((string) file_get_contents(dirname(__DIR__).'/module.json'), true, 32, JSON_THROW_ON_ERROR)['version'], $purchasing->version);
         $this->assertSame(['core' => '^2.0', 'catalog' => '^2.0', 'inventory' => '^2.0'], $purchasing->requires);
         $this->assertSame([PurchasingServiceProvider::class], $purchasing->providers);
         $this->assertArrayHasKey('purchasing.view', $purchasing->permissions);

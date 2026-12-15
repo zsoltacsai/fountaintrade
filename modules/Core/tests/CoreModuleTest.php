@@ -18,7 +18,7 @@ final class CoreModuleTest extends TestCase
 
         $core = $modules->get('core');
 
-        $this->assertSame('2.0.0', $core->version);
+        $this->assertSame(json_decode((string) file_get_contents(dirname(__DIR__).'/module.json'), true, 32, JSON_THROW_ON_ERROR)['version'], $core->version);
         $this->assertSame([], $core->requires);
         $this->assertSame([CoreServiceProvider::class], $core->providers);
         $this->assertSame(realpath(dirname(__DIR__)), realpath($core->path));

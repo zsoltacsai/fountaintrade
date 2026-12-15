@@ -1,6 +1,6 @@
 {
     "name": "inventory",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "description": "Locations, stock levels and stock movements.",
     "requires": {
         "core": "^2.0",

@@ -1,1 +1,0 @@
-- Javítás (Fable K7): a termék létrehozása és visszaállítása a Core `QuotaGate`-jén át fut, így párhuzamos kérések sem lépik túl a `products` limitet; a csomag nélküli bérlő (0 limit) továbbra sem hozhat létre terméket.

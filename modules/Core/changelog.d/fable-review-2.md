@@ -1,2 +1,0 @@
-- Új szerződés (Fable K7): `Contracts\Entitlements\QuotaGate` és `TenantQuotaGate`: a bérlő `tenants` sorának zárolása, számlálás és írás egy tranzakcióban.
-- Javítás (K2): a bérlői környezetet tároló szolgáltatások (adatvédelem, bérlő-életciklus, hozzájárulás-napló) `scoped` kötésűek, nem singletonok; architektúra-teszt őrzi.

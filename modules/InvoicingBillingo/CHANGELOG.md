@@ -2,6 +2,10 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/InvoicingBillingo/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog InvoicingBillingo`.
 
+## 2.0.1
+
+- Javítás (Fable K2): a `BillingoBuyerFingerprint` és a `BillingoSellerProfileVerifier` `scoped` kötésű (nem singleton), mert bérlői környezetet használnak.
+
 ## 2.0.0
 
 - Sztornó a Billingóban (`POST /documents/{id}/cancel`, csak BE kiállítási kapcsolónál) és az eredeti dokumentumot olvasó egyeztetés; a módosító okirat fail-closed marad.

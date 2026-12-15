@@ -2,6 +2,10 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Catalog/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Catalog`.
 
+## 2.0.1
+
+- Javítás (Fable K7): a termék létrehozása és visszaállítása a Core `QuotaGate`-jén át fut, így párhuzamos kérések sem lépik túl a `products` limitet; a csomag nélküli bérlő (0 limit) továbbra sem hozhat létre terméket.
+
 ## 2.0.0
 
 - Termék, kategória és márka archiválása és visszaállítása (soft delete); az archivált cikkszám és vonalkód foglalt marad; `ProductData::archived`; `ProductArchived` és `ProductRestored` esemény; import `product_archived` hiba; `CatalogDataPurger` a bérlő-purge-hoz.

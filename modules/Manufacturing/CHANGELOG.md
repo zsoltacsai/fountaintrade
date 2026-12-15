@@ -2,6 +2,11 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Manufacturing/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Manufacturing`.
 
+## 2.1.0
+
+- Javítás (Fable K2): a `MaterialRequirements` és a `ManufacturingReportSource` `scoped` kötésű (nem singleton), mert bérlői környezetet használnak.
+- Új (Fable, Inventory 3. találat): a modul `LocationReferenceGuard`-ot (`TableLocationReferenceGuard`) címkéz a telephelyet hivatkozó oszlopaira; a hivatkozott telephely nem törölhető.
+
 ## 2.0.0
 
 - Hiánylista (M7, `manufacturing.purchase-suggestions` flag): `MaterialRequirements` szerződés, egy- és többszintű hiánylista, CSV export, `MaterialShortageDetected` esemény; a beszerzési rendelés piszkozat az A4 szerződés után.

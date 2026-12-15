@@ -1,1 +1,0 @@
-- Javítás (Fable K2): a `MaterialRequirements` és a `ManufacturingReportSource` `scoped` kötésű (nem singleton), mert bérlői környezetet használnak.

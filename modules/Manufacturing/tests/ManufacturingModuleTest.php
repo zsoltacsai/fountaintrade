@@ -14,7 +14,7 @@ final class ManufacturingModuleTest extends TestCase
     {
         $module = $this->app->make(ModuleManager::class)->get('manufacturing');
 
-        $this->assertSame('2.0.0', $module->version);
+        $this->assertSame(json_decode((string) file_get_contents(dirname(__DIR__).'/module.json'), true, 32, JSON_THROW_ON_ERROR)['version'], $module->version);
         $this->assertSame([ManufacturingServiceProvider::class], $module->providers);
         $this->assertSame(['core', 'catalog', 'inventory', 'purchasing'], array_keys($module->requires));
         $this->assertSame(realpath(dirname(__DIR__)), realpath($module->path));

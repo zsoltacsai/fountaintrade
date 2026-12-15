@@ -18,7 +18,7 @@ final class CashModuleTest extends TestCase
 
         $cash = $modules->get('cash');
 
-        $this->assertSame('2.0.0', $cash->version);
+        $this->assertSame(json_decode((string) file_get_contents(dirname(__DIR__).'/module.json'), true, 32, JSON_THROW_ON_ERROR)['version'], $cash->version);
         $this->assertSame(['core' => '^2.0', 'inventory' => '^2.0', 'pos' => '^2.0'], $cash->requires);
         $this->assertSame([CashServiceProvider::class], $cash->providers);
         $this->assertArrayHasKey('cash.view', $cash->permissions);

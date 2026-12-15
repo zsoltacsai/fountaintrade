@@ -2,6 +2,11 @@
 
 > **Archívum.** Ez a fájl változatlan archívum, új sor nem kerül ide (a CI ellenőrzi). Az új változás külön fájl: `modules/Purchasing/changelog.d/<téma>.md`; a szabály: [`docs/handoff/README.md`](../../docs/handoff/README.md). Összefésült nézet: `bash scripts/handoff-log-build.sh --changelog Purchasing`.
 
+## 2.0.1
+
+- Új `Contracts\OpenPurchaseOrders` (`count()`) a vezérlőpult nyitott beszerzés kártyájához.
+- Új (Fable, Inventory 3. találat): a modul `LocationReferenceGuard`-ot (`TableLocationReferenceGuard`) címkéz a telephelyet hivatkozó oszlopaira; a hivatkozott telephely nem törölhető.
+
 ## 2.0.0
 
 - Hiánnyal lezárás (D18 B) a `purchasing.orders` feature flag mögött: `POST /app/purchasing/orders/{order}/close-short` a részben beérkezett rendelést új végállapotba (`closed_short`) viszi kötelező indokkal; az átvett mennyiség marad, a művelet a `purchasing.orders.close` joghoz kötött, auditált. A `PurchaseOrderChanged` új `CLOSED_SHORT` művelettel és opcionális `reason` mezővel bővült.

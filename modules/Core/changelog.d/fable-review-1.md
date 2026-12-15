@@ -1,7 +1,0 @@
-- Javítás (Fable-átvizsgálás M2): a tag 2FA-visszaállítása bérlői szinten csak akkor engedett, ha a tagnak ez az egyetlen aktív tagsága, nem Tulajdonos másik munkaterületen és nem platform admin; minden visszaállításról e-mail megy az érintettnek (`TwoFactorResetMail`).
-- Javítás (K4): a munkaterület-export írásának sikertelen eredménye `failed` állapotot ad (nem `ready`), értesítés nélkül.
-- Javítás (K5): csak olvasható módban engedett a `core.tenant-lifecycle.*`, a `core.privacy-requests.*` és a DPA elfogadása.
-- Javítás (K6): egyedi szerepkör módosításához a szerkesztett szerepkör *jelenlegi* jogosultságai is a hívó jogai közé kell tartozzanak.
-- Javítás (QA): a `CustomRoleService::create` és `update` a service belépési pontján ellenőrzi a `core.custom-roles` csomagfunkciót, mindhárom művelet (a `delete` is) a hívó `core.roles.manage` jogosultságát (`RoleAssignmentException::rolesManagementDenied()`, 403); a törlés csomagfüggetlen marad, de a hívó jogai közé nem tartozó szerepkört nem törölhet.
-- Javítás (M1): a `BuildTenantExport` időkorlátja 900 s, egy próbálkozás.
-- Javítás: a `Money::plus` és `minus` túlcsordulásnál `InvalidArgumentException`-t dob `TypeError` helyett.

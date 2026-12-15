@@ -1,1 +1,0 @@
-- Új `Contracts\OpenPurchaseOrders` (`count()`) a vezérlőpult nyitott beszerzés kártyájához.

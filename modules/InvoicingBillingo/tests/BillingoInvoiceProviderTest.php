@@ -45,7 +45,7 @@ final class BillingoInvoiceProviderTest extends TestCase
         $modules = $this->app->make(ModuleManager::class);
 
         $this->assertTrue($modules->has('invoicing-billingo'));
-        $this->assertSame('2.0.0', $modules->get('invoicing-billingo')->version);
+        $this->assertSame(json_decode((string) file_get_contents(dirname(__DIR__).'/module.json'), true, 32, JSON_THROW_ON_ERROR)['version'], $modules->get('invoicing-billingo')->version);
 
         $composer = json_decode((string) file_get_contents(dirname(__DIR__).'/composer.json'), true, 32, JSON_THROW_ON_ERROR);
         $manifest = json_decode((string) file_get_contents(dirname(__DIR__).'/module.json'), true, 32, JSON_THROW_ON_ERROR);
