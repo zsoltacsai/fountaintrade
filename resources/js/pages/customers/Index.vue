@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -631,32 +639,28 @@ const removeCustomer = (customer: CustomerItem): void => {
             </div>
         </form>
 
-        <div class="overflow-x-auto rounded-lg border border-border">
-            <table class="w-full border-collapse text-sm">
-                <thead class="bg-muted/40 text-left text-muted-foreground">
-                    <tr>
-                        <th class="p-3 font-medium">
+        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead class="font-medium">
                             {{ t('customers::customers.form.name') }}
-                        </th>
-                        <th class="p-3 font-medium">
+                        </TableHead>
+                        <TableHead class="font-medium">
                             {{ t('customers::customers.form.type') }}
-                        </th>
-                        <th class="p-3 font-medium">
+                        </TableHead>
+                        <TableHead class="font-medium">
                             {{ t('customers::customers.form.email') }}
-                        </th>
-                        <th class="p-3 font-medium">
+                        </TableHead>
+                        <TableHead class="font-medium">
                             {{ t('customers::customers.form.address_line') }}
-                        </th>
-                        <th class="p-3 text-right font-medium"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="customer in customers"
-                        :key="customer.id"
-                        class="border-t border-border"
-                    >
-                        <td class="p-3">
+                        </TableHead>
+                        <TableHead class="text-right font-medium"></TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="customer in customers" :key="customer.id">
+                        <TableCell>
                             <div class="font-medium">{{ customer.name }}</div>
                             <div
                                 v-if="customer.tax_number"
@@ -664,8 +668,8 @@ const removeCustomer = (customer: CustomerItem): void => {
                             >
                                 {{ customer.tax_number }}
                             </div>
-                        </td>
-                        <td class="p-3">
+                        </TableCell>
+                        <TableCell>
                             <span
                                 class="rounded-full bg-muted px-2 py-0.5 text-xs"
                             >
@@ -683,8 +687,8 @@ const removeCustomer = (customer: CustomerItem): void => {
                             >
                                 {{ t('customers::customers.inactive') }}
                             </span>
-                        </td>
-                        <td class="p-3 text-muted-foreground">
+                        </TableCell>
+                        <TableCell class="text-muted-foreground">
                             <div v-if="customer.email">
                                 {{ customer.email }}
                             </div>
@@ -697,8 +701,8 @@ const removeCustomer = (customer: CustomerItem): void => {
                             >
                                 –
                             </div>
-                        </td>
-                        <td class="p-3 text-muted-foreground">
+                        </TableCell>
+                        <TableCell class="text-muted-foreground">
                             <div>
                                 {{
                                     [customer.postal_code, customer.city]
@@ -712,8 +716,8 @@ const removeCustomer = (customer: CustomerItem): void => {
                             <div class="text-xs">
                                 {{ customer.country_name ?? '' }}
                             </div>
-                        </td>
-                        <td class="p-3 text-right">
+                        </TableCell>
+                        <TableCell class="text-right">
                             <div
                                 v-if="canManage"
                                 class="flex justify-end gap-2"
@@ -791,18 +795,18 @@ const removeCustomer = (customer: CustomerItem): void => {
                                     }}
                                 </Button>
                             </div>
-                        </td>
-                    </tr>
-                    <tr v-if="customers.length === 0">
-                        <td
+                        </TableCell>
+                    </TableRow>
+                    <TableRow v-if="customers.length === 0">
+                        <TableCell
                             colspan="5"
                             class="p-6 text-center text-muted-foreground"
                         >
                             {{ t('customers::customers.empty') }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
 
             <div
                 v-if="pagination.total > 0"

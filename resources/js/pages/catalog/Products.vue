@@ -995,9 +995,12 @@ const removeProduct = (product: ProductItem): void => {
                         <TableHead class="max-lg:hidden">{{
                             t('catalog::products.categories.title')
                         }}</TableHead>
-                        <TableHead class="text-right">{{
-                            t('catalog::products.form.sale_price_gross')
-                        }}</TableHead>
+                        <TableHead
+                            class="text-right max-sm:whitespace-normal"
+                            >{{
+                                t('catalog::products.form.sale_price_gross')
+                            }}</TableHead
+                        >
                         <TableHead class="w-px">
                             <span class="sr-only">{{
                                 t('ui.table.row_actions')
@@ -1020,7 +1023,7 @@ const removeProduct = (product: ProductItem): void => {
                                 {{ product.barcode }}
                             </div>
                         </TableCell>
-                        <TableCell class="min-w-48">
+                        <TableCell class="sm:min-w-48">
                             <div class="flex items-center gap-3">
                                 <img
                                     v-if="product.image_version"
