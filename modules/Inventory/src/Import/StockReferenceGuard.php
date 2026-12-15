@@ -7,6 +7,8 @@ namespace FountainTrade\Inventory\Import;
 use FountainTrade\Core\Contracts\Import\ImportRevertGuard;
 use FountainTrade\Inventory\Models\StockLevel;
 use FountainTrade\Inventory\Models\StockMovement;
+use FountainTrade\Inventory\Models\StockTakeLine;
+use FountainTrade\Inventory\Models\StockThreshold;
 
 final readonly class StockReferenceGuard implements ImportRevertGuard
 {
@@ -17,6 +19,8 @@ final readonly class StockReferenceGuard implements ImportRevertGuard
         }
 
         return StockLevel::query()->where('product_id', $entityId)->exists()
-            || StockMovement::query()->where('product_id', $entityId)->exists();
+            || StockMovement::query()->where('product_id', $entityId)->exists()
+            || StockThreshold::query()->where('product_id', $entityId)->exists()
+            || StockTakeLine::query()->where('product_id', $entityId)->exists();
     }
 }
