@@ -112,7 +112,7 @@ final class PermissionMatrixTest extends TestCase
                 'pos.sales.view' => $this->actingAs($user)->getJson(route('pos.index')),
                 'pos.sales.sell' => $this->actingAs($user)->postJson(route('pos.store'), $this->salePayload($locationId)),
                 'pos.closings.view' => $this->actingAs($user)->getJson(route('pos.closings.index')),
-                'pos.closings.manage' => $this->actingAs($user)->postJson(route('pos.closings.store'), ['date' => now()->toDateString()]),
+                'pos.closings.manage' => $this->actingAs($user)->postJson(route('pos.closings.store'), ['date' => now()->subDays(2)->toDateString()]),
                 'pos.sales.manual-line' => $this->actingAs($user)->postJson(route('pos.store'), $this->salePayload($locationId)),
                 'pos.sales.approve-manual-line' => $this->actingAs($user)->postJson(route('pos.store'), $this->salePayload($locationId)),
                 'pos.settings.manage' => $this->actingAs($user)->getJson(route('pos.settings.edit')),

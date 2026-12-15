@@ -1,0 +1,3 @@
+### 2026-12-14, POS szál, POS: Fable záró átvizsgálás javítása (A)
+- Részletek: `docs/handoff/entries/2026-12-14-pos-fable-review-a.md`. A napi zárás csak befejezett napra, a lezárt ablak védett, a készpénzes eladás kassza nélkül 422 (ahol van pénztár), az offline készletelutasítás ütközés, az eszköz-API ellenőrzi a bérlő állapotát, módját, a modul jogosultságát és a tagságot.
+- Elő-QA javítás (2026-12-15): a zárás és az eladás/visszáru versenyét közös bérlősor-zár zárja ki (`ClosingLock`: zárás `FOR UPDATE`, eladás és visszáru megosztott zár, a zártság zárolt újraellenőrzése a tranzakción belül). Valódi, két külön kapcsolatos teszt: `ClosingRaceTest`.

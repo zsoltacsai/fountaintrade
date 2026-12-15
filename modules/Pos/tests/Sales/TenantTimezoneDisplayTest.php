@@ -103,19 +103,20 @@ final class TenantTimezoneDisplayTest extends TestCase
         [$tenantId, $user] = $this->tenantWithMember();
         $this->setTimezone($tenantId, 'America/New_York');
         $this->actAsTenant($tenantId);
-        CarbonImmutable::setTestNow(CarbonImmutable::parse(self::INSTANT, 'UTC'));
+        $closedAt = CarbonImmutable::parse(self::INSTANT, 'UTC')->addDay();
+        CarbonImmutable::setTestNow($closedAt);
 
         $response = $this->actingAs($user)
             ->postJson(route('pos.closings.store'), ['date' => '2026-07-01'])
             ->assertCreated();
 
-        $this->assertSame($this->formatted('America/New_York'), $response->json('closing.closed_at_formatted'));
+        $this->assertSame($this->formatted('America/New_York', $closedAt), $response->json('closing.closed_at_formatted'));
     }
 
-    private function formatted(string $timezone): string
+    private function formatted(string $timezone, ?CarbonImmutable $at = null): string
     {
         return $this->app->make(IntlFormatter::class)->formatDateTime(
-            CarbonImmutable::parse(self::INSTANT, 'UTC'),
+            $at ?? CarbonImmutable::parse(self::INSTANT, 'UTC'),
             app()->getLocale(),
             $timezone,
         );

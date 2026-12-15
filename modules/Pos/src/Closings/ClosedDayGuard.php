@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FountainTrade\Pos\Closings;
+
+use Carbon\CarbonImmutable;
+use FountainTrade\Pos\Models\DailyClosing;
+use Illuminate\Database\QueryException;
+
+final readonly class ClosedDayGuard
+{
+    private const int NEIGHBOUR_DAYS = 2;
+
+    private const int RECORD_CHANGED = 1020;
+
+    public function isClosed(int $locationId, CarbonImmutable $at): bool
+    {
+        return $this->closedWindowEnd($locationId, $at) instanceof CarbonImmutable;
+    }
+
+    public function isClosedUnderLock(int $locationId, CarbonImmutable $at, ?string $connection = null): bool
+    {
+        try {
+            return $this->closedWindowEnd($locationId, $at, true, $connection) instanceof CarbonImmutable;
+        } catch (QueryException $exception) {
+            if (($exception->errorInfo[1] ?? null) === self::RECORD_CHANGED) {
+                return true;
+            }
+
+            throw $exception;
+        }
+    }
+
+    public function firstOpenInstant(int $locationId, CarbonImmutable $at): CarbonImmutable
+    {
+        $instant = $at;
+
+        for ($guard = 0; $guard < 10; $guard++) {
+            $end = $this->closedWindowEnd($locationId, $instant);
+
+            if (! $end instanceof CarbonImmutable) {
+                return $instant;
+            }
+
+            $instant = $end;
+        }
+
+        return $instant;
+    }
+
+    private function closedWindowEnd(int $locationId, CarbonImmutable $at, bool $locking = false, ?string $connection = null): ?CarbonImmutable
+    {
+        $query = DailyClosing::on($connection)
+            ->whereIn('scope_key', [DailyClosingService::scopeKey(null), DailyClosingService::scopeKey($locationId)])
+            ->whereBetween('closing_date', [
+                $at->subDays(self::NEIGHBOUR_DAYS)->toDateString(),
+                $at->addDays(self::NEIGHBOUR_DAYS)->toDateString(),
+            ]);
+
+        $closings = $locking ? $query->sharedLock()->get() : $query->get();
+
+        foreach ($closings as $closing) {
+            $window = $closing->window();
+
+            if ($at >= $window->startsAt && $at < $window->endsAt) {
+                return $window->endsAt;
+            }
+        }
+
+        return null;
+    }
+}

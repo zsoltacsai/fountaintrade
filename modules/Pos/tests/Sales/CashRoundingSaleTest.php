@@ -295,8 +295,9 @@ final class CashRoundingSaleTest extends TestCase
             ]))
             ->assertCreated();
 
-        $today = $this->app->make(DailyClosingService::class)->today();
-        $closing = $this->app->make(DailyClosingService::class)->close($today, null, null, $manager->id);
+        $saleDay = $this->app->make(DailyClosingService::class)->today();
+        $this->travelTo(now()->addDay());
+        $closing = $this->app->make(DailyClosingService::class)->close($saleDay, null, null, $manager->id);
         $rounding = [];
         $netGross = [];
 

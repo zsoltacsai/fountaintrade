@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Tests\Offline;
 
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use FountainTrade\Cash\Contracts\CashBook;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Pos\Models\DailyClosing;
 use FountainTrade\Pos\Models\Device;
 use FountainTrade\Pos\Models\OfflineConflict;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithOfflineDevices;
@@ -299,10 +301,11 @@ final class OfflineSaleSyncTest extends TestCase
 
     public function test_a_sale_from_a_closed_day_is_a_conflict_and_accepting_it_uses_the_server_time(): void
     {
+        $this->travelTo('2026-12-09 01:00:00');
         $this->actAsTenant($this->tenantId);
         $this->actingAs($this->manager)->postJson(route('pos.closings.store'), ['date' => '2026-12-08'])->assertCreated();
 
-        $payload = $this->offlineSale(1, ['device_completed_at' => '2026-12-08 09:00:00']);
+        $payload = $this->offlineSale(1, ['device_completed_at' => '2026-12-08 22:30:00']);
         $response = $this->apiPost('pos.api.sales.store', $this->token, $payload)
             ->assertAccepted()
             ->assertJsonPath('conflict.reason', 'closed_day');
@@ -319,10 +322,54 @@ final class OfflineSaleSyncTest extends TestCase
 
         $sale = DB::table('pos_sales')->first();
         $this->assertNotNull($sale);
-        $this->assertSame('2026-12-08 12:00:00', $sale->completed_at);
-        $this->assertSame('2026-12-08 09:00:00', $sale->device_completed_at);
+        $this->assertSame('2026-12-09 01:00:00', $sale->completed_at);
+        $this->assertSame('2026-12-08 22:30:00', $sale->device_completed_at);
         $this->assertSame(1, DB::table('core_audit_logs')->where('action', 'pos.offline.conflict_accepted')->count());
         $this->assertSame((int) $sale->id, (int) DB::table('pos_offline_conflicts')->value('sale_id'));
+    }
+
+    public function test_accepting_a_closed_day_conflict_lands_on_the_next_open_instant(): void
+    {
+        $this->travelTo('2026-12-09 01:00:00');
+        $this->actAsTenant($this->tenantId);
+        $this->actingAs($this->manager)->postJson(route('pos.closings.store'), ['date' => '2026-12-08'])->assertCreated();
+
+        $conflictId = (int) $this->apiPost('pos.api.sales.store', $this->token, $this->offlineSale(1, ['device_completed_at' => '2026-12-08 22:30:00']))
+            ->assertAccepted()
+            ->json('conflict.id');
+
+        DailyClosing::forTenant($this->tenantId, fn () => DailyClosing::query()->create([
+            'closing_date' => '2026-12-09',
+            'location_id' => null,
+            'scope_key' => 'all',
+            'currency_code' => 'HUF',
+            'sales_count' => 0,
+            'returns_count' => 0,
+            'sales_net_total' => 0,
+            'sales_vat_total' => 0,
+            'sales_gross_total' => 0,
+            'returns_net_total' => 0,
+            'returns_vat_total' => 0,
+            'returns_gross_total' => 0,
+            'net_total' => 0,
+            'vat_total' => 0,
+            'gross_total' => 0,
+            'vat_breakdown' => [],
+            'payment_breakdown' => [],
+            'cash_summary' => [],
+            'note' => null,
+            'actor_id' => null,
+            'closed_at' => CarbonImmutable::parse('2026-12-09 00:30:00', 'UTC'),
+        ]));
+
+        $this->actAsTenant($this->tenantId);
+        $this->enableFeature('pos.offline');
+        $this->actingAs($this->manager)
+            ->postJson(route('pos.conflicts.accept', ['conflict' => $conflictId]))
+            ->assertOk()
+            ->assertJsonPath('conflict.status', 'accepted');
+
+        $this->assertSame('2026-12-10 00:00:00', DB::table('pos_sales')->value('completed_at'));
     }
 
     public function test_a_manager_accepts_a_window_conflict_and_keeps_the_device_time(): void

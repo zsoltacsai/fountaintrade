@@ -89,6 +89,24 @@ final class OfflineReturnSyncTest extends TestCase
         $this->assertSame(1, DB::table('pos_returns')->count());
     }
 
+    public function test_a_return_that_stock_rejects_is_a_conflict_instead_of_a_server_error(): void
+    {
+        $sale = $this->offlineSale(1, ['lines' => [
+            ['product_sku' => 'RET-1', 'quantity' => '2', 'unit_price' => '1000', 'vat_rate_code' => 'standard'],
+        ]]);
+        $this->apiPost('pos.api.sales.store', $this->token, $sale)->assertCreated();
+
+        DB::table('catalog_products')->where('id', $this->productId)->update(['deleted_at' => now()]);
+
+        $this->apiPost('pos.api.returns.store', $this->token, $this->offlineReturn(2, $sale['client_uuid']))
+            ->assertAccepted()
+            ->assertJsonPath('conflict.reason', 'invalid_return');
+        $this->assertSame('stock_rejected', DB::table('pos_offline_conflicts')->value('detail'));
+
+        $this->assertSame(0, DB::table('pos_returns')->count());
+        $this->assertSame(2, (int) DB::table('pos_devices')->where('id', $this->device->id)->value('last_device_sequence'));
+    }
+
     public function test_a_return_for_more_than_was_sold_is_a_conflict(): void
     {
         $sale = $this->offlineSale(1);

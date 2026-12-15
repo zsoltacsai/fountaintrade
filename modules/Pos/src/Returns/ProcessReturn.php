@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Returns;
 
 use Brick\Math\BigRational;
+use Carbon\CarbonImmutable;
 use FountainTrade\Cash\Contracts\CashBook;
 use FountainTrade\Cash\Contracts\CashOperationRejected;
 use FountainTrade\Core\Contracts\Money\Money;
@@ -13,6 +14,8 @@ use FountainTrade\Core\Contracts\Vat\VatCalculator;
 use FountainTrade\Inventory\Contracts\StockLedger;
 use FountainTrade\Inventory\Contracts\StockMovementInput;
 use FountainTrade\Inventory\Contracts\StockMovementReason;
+use FountainTrade\Pos\Closings\ClosedDayGuard;
+use FountainTrade\Pos\Closings\ClosingLock;
 use FountainTrade\Pos\Contracts\InvalidSaleReturn;
 use FountainTrade\Pos\Contracts\PaymentMethod;
 use FountainTrade\Pos\Contracts\ReturnType;
@@ -36,6 +39,8 @@ final readonly class ProcessReturn
         private CashBook $cash,
         private VatCalculator $vat,
         private ReceiptNumberSequence $receiptNumbers,
+        private ClosedDayGuard $closedDays,
+        private ClosingLock $closing,
     ) {}
 
     /**
@@ -106,10 +111,16 @@ final readonly class ProcessReturn
             $actorId,
             $offline,
         ): SaleReturn {
+            $this->closing->shared();
+
             $sale = Sale::query()->whereKey($saleId)->lockForUpdate()->first();
 
             if (! $sale instanceof Sale) {
                 throw InvalidSaleReturn::unknownSale();
+            }
+
+            if ($this->closedDays->isClosedUnderLock($sale->location_id, $offline->returnedAt ?? CarbonImmutable::now())) {
+                throw InvalidSaleReturn::dayClosed();
             }
 
             $saleLines = SaleLine::query()
