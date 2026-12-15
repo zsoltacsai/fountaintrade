@@ -328,15 +328,25 @@ final class StockLotTest extends TestCase
         $this->assertSame([], $this->lots->forProduct($this->locationId, $this->productId));
     }
 
-    public function test_a_lot_receipt_that_only_covers_the_negative_level_creates_no_lot(): void
+    public function test_a_lot_receipt_that_does_not_lift_a_negative_level_above_zero_creates_no_lot(): void
     {
         $this->ledger->record(new StockMovementInput($this->locationId, $this->productId, '-5', StockMovementReason::Issue, allowNegative: true));
 
-        $movement = $this->receive('3', 'B', $this->day(30));
+        $movement = $this->ledger->record(new StockMovementInput($this->locationId, $this->productId, '3', StockMovementReason::Receipt, allowNegative: true, lots: [new StockLotQuantity('B', $this->day(30), '3')]));
 
         $this->assertSame([], $movement->lots);
         $this->assertSame('-2.000', $this->ledger->level($this->locationId, $this->productId)?->quantity);
         $this->assertSame(0, DB::table('inventory_stock_lots')->where('tenant_id', $this->tenantId)->count());
+    }
+
+    public function test_a_lot_receipt_larger_than_the_negative_level_tracks_only_the_part_above_zero(): void
+    {
+        $this->ledger->record(new StockMovementInput($this->locationId, $this->productId, '-5', StockMovementReason::Issue, allowNegative: true));
+
+        $movement = $this->receive('8', 'B', $this->day(30));
+
+        $this->assertSame(['B' => '3.000'], $this->byLot($movement->lots));
+        $this->assertSame('3.000', $this->ledger->level($this->locationId, $this->productId)?->quantity);
     }
 
     public function test_an_offline_sale_next_to_an_expired_lot_keeps_later_lot_receipts_and_issues_consistent(): void

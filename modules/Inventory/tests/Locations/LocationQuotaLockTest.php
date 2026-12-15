@@ -9,6 +9,7 @@ use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Services\LocationQuota;
 use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,7 @@ final class LocationQuotaLockTest extends TestCase
         try {
             $this->app->make(ManagesTenantContext::class)->set($tenantId);
             DB::statement('SET SESSION innodb_lock_wait_timeout = 1');
+            DB::statement('SET SESSION innodb_snapshot_isolation = 0');
 
             $probe->beginTransaction();
             $probe->table('tenants')->where('id', $tenantId)->lockForUpdate()->first();
@@ -50,7 +52,7 @@ final class LocationQuotaLockTest extends TestCase
                     $written = true;
                 });
                 $this->fail('The location quota did not wait for the tenant row lock.');
-            } catch (QueryException $exception) {
+            } catch (DeadlockException|QueryException $exception) {
                 $this->assertStringContainsString('Lock wait timeout', $exception->getMessage());
             }
 
