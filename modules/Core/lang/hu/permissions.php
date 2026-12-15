@@ -8,7 +8,7 @@ return [
         'catalog' => 'Katalógus',
         'customers' => 'Vevők',
         'pos' => 'Kassza',
-        'cash' => 'Pénztár',
+        'cash-management' => 'Pénztár',
         'invoicing' => 'Számlázás',
         'purchasing' => 'Beszerzés',
         'manufacturing' => 'Gyártás',
@@ -73,9 +73,15 @@ return [
                 'manage' => 'Offline eszközök párosítása és szinkron-ütközések kezelése',
             ],
         ],
-        'cash' => [
+        'cash-management' => [
             'view' => 'Pénztárak és pénzmozgások megtekintése',
-            'manage' => 'Pénztárak kezelése és pénzmozgások rögzítése',
+            'manage' => 'Kasszák nyitása és zárása, pénzmozgások rögzítése',
+            'registers' => [
+                'manage' => 'Pénztárak létrehozása',
+            ],
+            'close' => [
+                'approve-difference' => 'Kassza zárása eltéréssel írásos indoklás nélkül',
+            ],
         ],
         'invoicing' => [
             'invoices' => [

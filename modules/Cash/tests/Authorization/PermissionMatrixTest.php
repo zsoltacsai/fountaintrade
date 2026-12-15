@@ -47,15 +47,20 @@ final class PermissionMatrixTest extends TestCase
         $locationId = $this->createLocation($tenantId);
         $this->actAsTenant($tenantId);
 
-        $response = $permission === 'cash-management.view'
-            ? $this->actingAs($user)->getJson(route('cash.index'))
-            : $this->actingAs($user)->postJson(route('cash.registers.store'), [
+        $response = match ($permission) {
+            'cash-management.view' => $this->actingAs($user)->getJson(route('cash.index')),
+            'cash-management.manage' => $this->actingAs($user)->postJson(route('cash.open'), [
+                'register_id' => 999999,
+                'opening_float' => '0',
+            ]),
+            default => $this->actingAs($user)->postJson(route('cash.registers.store'), [
                 'location_id' => $locationId,
                 'name' => 'Front desk',
-            ]);
+            ]),
+        };
 
         if ($allowed) {
-            $this->assertContains($response->getStatusCode(), [200, 201], "[{$role->value}] should be allowed [{$permission}].");
+            $this->assertContains($response->getStatusCode(), [200, 201, 422], "[{$role->value}] should be allowed [{$permission}].");
         } else {
             $response->assertForbidden();
         }
