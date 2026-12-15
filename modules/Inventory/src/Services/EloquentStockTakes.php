@@ -6,6 +6,9 @@ namespace FountainTrade\Inventory\Services;
 
 use FountainTrade\Catalog\Contracts\ProductCatalog;
 use FountainTrade\Inventory\Contracts\InactiveLocation;
+use FountainTrade\Inventory\Contracts\InsufficientLotStock;
+use FountainTrade\Inventory\Contracts\InvalidStockLot;
+use FountainTrade\Inventory\Contracts\InvalidStockMovement;
 use FountainTrade\Inventory\Contracts\InvalidStockTake;
 use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
 use FountainTrade\Inventory\Contracts\StockLedger;
@@ -66,11 +69,13 @@ final readonly class EloquentStockTakes implements StockTakes
             throw InvalidStockTake::negativeCount($countedQuantity);
         }
 
-        if ($this->products->find($productId) === null) {
+        $product = $this->products->find($productId);
+
+        if ($product === null) {
             throw ProductNotInCatalog::forProduct($productId);
         }
 
-        return DB::connection()->transaction(function () use ($stockTakeId, $productId, $counted): StockTakeData {
+        return DB::connection()->transaction(function () use ($stockTakeId, $productId, $counted, $product): StockTakeData {
             $take = StockTake::query()->whereKey($stockTakeId)->lockForUpdate()->firstOrFail();
 
             if ($take->status !== StockTakeStatus::Open) {
@@ -81,6 +86,10 @@ final readonly class EloquentStockTakes implements StockTakes
                 ->where('location_id', $take->location_id)
                 ->where('product_id', $productId)
                 ->value('quantity');
+
+            if ($product->archived && $counted > Quantity::toMillis((string) ($expected ?? '0'))) {
+                throw InvalidStockTake::archivedIncrease($productId);
+            }
 
             $values = [
                 'expected_quantity' => Quantity::fromMillis(Quantity::toMillis((string) ($expected ?? '0'))),
@@ -123,14 +132,18 @@ final readonly class EloquentStockTakes implements StockTakes
                 $line->applied_variance = Quantity::fromMillis($variance);
 
                 if ($variance !== 0) {
-                    $movement = $this->ledger->record(new StockMovementInput(
-                        locationId: $take->location_id,
-                        productId: $line->product_id,
-                        quantity: Quantity::fromMillis($variance),
-                        reason: StockMovementReason::Adjustment,
-                        note: 'Stocktake #'.$take->id,
-                        actorId: $actorId,
-                    ));
+                    try {
+                        $movement = $this->ledger->record(new StockMovementInput(
+                            locationId: $take->location_id,
+                            productId: $line->product_id,
+                            quantity: Quantity::fromMillis($variance),
+                            reason: StockMovementReason::Adjustment,
+                            note: 'Stocktake #'.$take->id,
+                            actorId: $actorId,
+                        ));
+                    } catch (ProductNotInCatalog|InvalidStockMovement|InvalidStockLot|InsufficientLotStock) {
+                        throw InvalidStockTake::lineRejected($take->id, $line->product_id);
+                    }
                     $line->movement_id = $movement->id;
                     $adjusted++;
                 }
@@ -144,6 +157,23 @@ final readonly class EloquentStockTakes implements StockTakes
             $take->save();
 
             $this->announce($connection, $take, $lines->count(), $adjusted, $actorId);
+
+            return $this->data($take->load('lines'));
+        });
+    }
+
+    public function removeLine(int|string $stockTakeId, int|string $productId): StockTakeData
+    {
+        return DB::connection()->transaction(function () use ($stockTakeId, $productId): StockTakeData {
+            $take = StockTake::query()->whereKey($stockTakeId)->lockForUpdate()->firstOrFail();
+
+            if ($take->status !== StockTakeStatus::Open) {
+                throw InvalidStockTake::notOpen($take->id);
+            }
+
+            if (StockTakeLine::query()->where('stock_take_id', $take->id)->where('product_id', $productId)->delete() === 0) {
+                throw InvalidStockTake::lineNotFound($take->id, $productId);
+            }
 
             return $this->data($take->load('lines'));
         });

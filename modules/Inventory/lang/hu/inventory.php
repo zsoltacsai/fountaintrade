@@ -196,6 +196,8 @@ return [
         'complete_confirm' => 'Lezárod a leltárat, és korrekcióként könyveled a különbségeket?',
         'cancel_confirm' => 'Elveted a leltárat? A számlálások elvesznek, a készlet nem változik.',
         'no_lines' => 'Még egy termék sincs megszámolva.',
+        'remove_line' => 'Eltávolítás',
+        'remove_line_confirm' => 'Eltávolítod a sort a leltárból? A leltár lezárásakor a termék nem kap korrekciót.',
         'status' => [
             'open' => 'Nyitott',
             'completed' => 'Lezárt',
@@ -222,6 +224,8 @@ return [
             'invalid_count' => 'A megszámolt mennyiség nulla vagy pozitív szám lehet, legfeljebb három tizedessel.',
             'cannot_complete' => 'A leltár nem zárható le: nem nyitott, vagy nincs megszámolt termék.',
             'conflict' => 'A leltár nem zárható le: a készlet a számlálás óta változott, és a korrekció negatívba vagy a tartomány fölé vinné. Számold újra a terméket.',
+            'line_rejected' => 'A leltár nem zárható le: :product korrekcióját elutasították (a termék már nem érhető el, vagy a tételei nem engedik a korrekciót). Töröld a sort, vagy számold újra a terméket.',
+            'archived_increase' => 'Archivált termék nem számolható a jelenlegi készlete fölé; legfeljebb a jelenlegi mennyiséget add meg.',
         ],
     ],
     'reasons' => [

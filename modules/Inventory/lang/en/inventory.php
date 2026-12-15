@@ -196,6 +196,8 @@ return [
         'complete_confirm' => 'Complete the stocktake and book the differences as corrections?',
         'cancel_confirm' => 'Cancel the stocktake? The counts are discarded and the stock stays unchanged.',
         'no_lines' => 'No product has been counted yet.',
+        'remove_line' => 'Remove',
+        'remove_line_confirm' => 'Remove this line from the stocktake? The product is not corrected when the stocktake is completed.',
         'status' => [
             'open' => 'Open',
             'completed' => 'Completed',
@@ -222,6 +224,8 @@ return [
             'invalid_count' => 'The counted quantity must be zero or a positive number with at most three decimals.',
             'cannot_complete' => 'The stocktake cannot be completed: it is not open or nothing has been counted.',
             'conflict' => 'The stocktake cannot be completed: the stock changed since the count and the correction would make it negative or too large. Count the product again.',
+            'line_rejected' => 'The stocktake cannot be completed: the correction of :product was rejected (the product is no longer available or its lots do not allow the correction). Remove the line or count the product again.',
+            'archived_increase' => 'An archived product cannot be counted above its current stock; count at most the current quantity.',
         ],
     ],
     'reasons' => [
