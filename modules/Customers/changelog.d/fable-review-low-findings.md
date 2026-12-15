@@ -1,0 +1,2 @@
+- Javítás: a keresésben a `%`, `_` és `\` karakter szó szerinti (a lista és a `CustomerDirectory::search()` is); a `CustomerDirectory::find()` nem numerikus szöveges azonosítóra `null`-t ad.
+- Javítás: a `customers.customer.created` és `.updated` audit kontextus nem tartalmazza a vevő nevét.

@@ -36,7 +36,8 @@ final class CustomerAuditTest extends TestCase
 
         $createdContext = $this->auditContext('customers.customer.created');
 
-        $this->assertSame('Audit customer', $createdContext['name'] ?? null);
+        $this->assertArrayNotHasKey('name', $createdContext);
+        $this->assertSame($customer->id, $createdContext['customer_id'] ?? null);
         $this->assertSame(CustomerType::PrivatePerson->value, $createdContext['type'] ?? null);
         $this->assertArrayNotHasKey('email', $createdContext);
         $this->assertArrayNotHasKey('phone', $createdContext);
@@ -50,7 +51,7 @@ final class CustomerAuditTest extends TestCase
 
         $updatedContext = $this->auditContext('customers.customer.updated');
 
-        $this->assertSame('Audited rename', $updatedContext['name'] ?? null);
+        $this->assertArrayNotHasKey('name', $updatedContext);
         $this->assertSame(CustomerType::DomesticCompany->value, $updatedContext['type'] ?? null);
 
         $this->actingAs($manager)

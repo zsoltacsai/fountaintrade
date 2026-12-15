@@ -20,14 +20,13 @@ final readonly class CustomerUpdated
     ) {}
 
     /**
-     * @return array{tenant_id: int, customer_id: int, name: string, type: string, actor_id: int|null, occurred_at: string, import_run_id?: int}
+     * @return array{tenant_id: int, customer_id: int, type: string, actor_id: int|null, occurred_at: string, import_run_id?: int}
      */
     public function toAuditContext(): array
     {
         $context = [
             'tenant_id' => $this->tenantId,
             'customer_id' => $this->customerId,
-            'name' => $this->name,
             'type' => $this->type->value,
             'actor_id' => $this->actorId,
             'occurred_at' => $this->occurredAt->toIso8601String(),

@@ -19,6 +19,7 @@ use FountainTrade\Customers\Http\Requests\UpdateCustomerRequest;
 use FountainTrade\Customers\Models\Customer;
 use FountainTrade\Customers\Services\CustomerDeletion;
 use FountainTrade\Customers\Services\CustomerWriter;
+use FountainTrade\Customers\Services\LikePattern;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -44,7 +45,7 @@ final readonly class CustomerController
         $query = Customer::query()->orderBy('name')->orderBy('id');
 
         if ($search !== '') {
-            $pattern = '%'.$search.'%';
+            $pattern = LikePattern::contains($search);
 
             $query->where(static function ($builder) use ($pattern): void {
                 $builder->where('name', 'like', $pattern)
