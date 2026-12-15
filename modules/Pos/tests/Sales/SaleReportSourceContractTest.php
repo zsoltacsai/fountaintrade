@@ -9,9 +9,12 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 use FountainTrade\Pos\Contracts\SaleReportSource;
+use FountainTrade\Pos\Contracts\SaleWindow;
+use FountainTrade\Pos\Contracts\SaleWindowTotals;
 use FountainTrade\Pos\Tests\Concerns\InteractsWithPosTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use Tests\TestCase;
 
 final class SaleReportSourceContractTest extends TestCase
@@ -78,6 +81,77 @@ final class SaleReportSourceContractTest extends TestCase
         $source->dailyTotals(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-31'));
     }
 
+    public function test_window_totals_sum_each_half_open_window_per_currency_for_the_current_tenant_only(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        [$otherTenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $otherLocationId = $this->createLocation($otherTenantId);
+
+        $this->insertSale($tenantId, $locationId, '2026-12-02 22:30:00', [['Late', '1.000', 100, 127]]);
+        $this->insertSale($tenantId, $locationId, '2026-12-02 08:00:00', [['Early', '1.000', 200, 254]]);
+        $this->insertSale($tenantId, $locationId, '2026-12-02 09:00:00', [['Euro', '1.000', 300, 300]], 'EUR');
+        $this->insertSale($tenantId, $locationId, '2026-12-01 21:59:59', [['Before', '1.000', 900, 900]]);
+        $this->insertSale($tenantId, $locationId, '2026-12-03 22:00:00', [['AtEnd', '1.000', 900, 900]]);
+        $this->insertSale($otherTenantId, $otherLocationId, '2026-12-02 09:00:00', [['Other', '1.000', 5000, 5000]]);
+        $this->actAsTenant($tenantId);
+
+        $totals = $this->source()->windowTotals([
+            new SaleWindow(CarbonImmutable::parse('2026-12-01 22:00:00', 'UTC'), CarbonImmutable::parse('2026-12-03 22:00:00', 'UTC')),
+            new SaleWindow(CarbonImmutable::parse('2026-12-02 00:00:00', 'UTC'), CarbonImmutable::parse('2026-12-02 12:00:00', 'UTC')),
+            new SaleWindow(CarbonImmutable::parse('2026-12-10 00:00:00', 'UTC'), CarbonImmutable::parse('2026-12-11 00:00:00', 'UTC')),
+        ]);
+
+        $this->assertSame([
+            [0, 'EUR', 1, 300],
+            [1, 'EUR', 1, 300],
+            [0, 'HUF', 2, 381],
+            [1, 'HUF', 1, 254],
+        ], array_map(static fn (SaleWindowTotals $row): array => [$row->window, $row->currencyCode, $row->count, $row->grossTotal], $totals));
+    }
+
+    public function test_window_totals_honour_the_timezone_of_the_window_bounds(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+
+        $this->insertSale($tenantId, $locationId, '2026-12-01 23:30:00', [['Budapest midnight hour', '1.000', 100, 100]]);
+        $this->actAsTenant($tenantId);
+
+        $startsAt = CarbonImmutable::parse('2026-12-02 00:00:00', 'Europe/Budapest');
+        $totals = $this->source()->windowTotals([new SaleWindow($startsAt, $startsAt->addDay())]);
+
+        $this->assertCount(1, $totals);
+        $this->assertSame(100, $totals[0]->grossTotal);
+    }
+
+    public function test_window_totals_are_empty_without_windows_or_sales(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+
+        $this->assertSame([], $this->source()->windowTotals([]));
+        $this->assertSame([], $this->source()->windowTotals([new SaleWindow(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-02'))]));
+    }
+
+    public function test_a_window_cannot_end_before_it_starts(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        new SaleWindow(CarbonImmutable::parse('2026-12-02'), CarbonImmutable::parse('2026-12-01'));
+    }
+
+    public function test_window_totals_require_a_tenant_context(): void
+    {
+        $source = $this->source();
+
+        $this->app->make(ManagesTenantContext::class)->clear();
+
+        $this->expectException(MissingTenantContext::class);
+
+        $source->windowTotals([new SaleWindow(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-02'))]);
+    }
+
     private function source(): SaleReportSource
     {
         return $this->app->make(SaleReportSource::class);
@@ -86,7 +160,7 @@ final class SaleReportSourceContractTest extends TestCase
     /**
      * @param  list<array{0: string, 1: string, 2: int, 3: int}>  $lines
      */
-    private function insertSale(int $tenantId, int $locationId, string $completedAt, array $lines): void
+    private function insertSale(int $tenantId, int $locationId, string $completedAt, array $lines, string $currency = 'HUF'): void
     {
         $net = array_sum(array_column($lines, 2));
         $gross = array_sum(array_column($lines, 3));
@@ -95,7 +169,7 @@ final class SaleReportSourceContractTest extends TestCase
             'tenant_id' => $tenantId,
             'location_id' => $locationId,
             'customer_id' => null,
-            'currency_code' => 'HUF',
+            'currency_code' => $currency,
             'payment_method' => 'cash',
             'net_total' => $net,
             'vat_total' => $gross - $net,

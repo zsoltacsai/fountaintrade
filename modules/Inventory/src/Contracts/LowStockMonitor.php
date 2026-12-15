@@ -27,4 +27,11 @@ interface LowStockMonitor
      * @throws MissingTenantContext
      */
     public function lowStock(int|string|null $locationId = null): array;
+
+    /**
+     * The $limit most urgent low stock items (lowest stock relative to the minimum first) and the total number of low stock items.
+     *
+     * @throws MissingTenantContext
+     */
+    public function mostUrgent(int $limit): LowStockSummary;
 }

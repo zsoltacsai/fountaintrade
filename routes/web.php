@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\ConsentController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DashboardDataController;
 use App\Http\Controllers\LegalDocumentController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Middleware\SetPublicLocale;
@@ -48,6 +49,17 @@ Route::middleware(['auth', 'verified', 'tenant'])
     ->prefix('app')
     ->group(function (): void {
         Route::get('/', DashboardController::class)->name('dashboard');
+
+        Route::prefix('dashboard')
+            ->name('dashboard.')
+            ->controller(DashboardDataController::class)
+            ->group(function (): void {
+                Route::get('summary', 'summary')->name('summary');
+                Route::get('series', 'series')->middleware('heavy')->name('series');
+                Route::get('low-stock', 'lowStock')->name('low-stock');
+                Route::get('recent-sales', 'recentSales')->name('recent-sales');
+                Route::get('open-purchasing', 'openPurchasing')->name('open-purchasing');
+            });
     });
 
 require __DIR__.'/admin.php';

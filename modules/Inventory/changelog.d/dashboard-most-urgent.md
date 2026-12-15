@@ -1,0 +1,1 @@
+- Új `Contracts\LowStockMonitor::mostUrgent()` és `LowStockSummary` a vezérlőpulthoz: a legsürgősebb tételek adatbázis-oldali rendezéssel és korláttal, az összes alacsony készletű tétel számával.
