@@ -20,6 +20,7 @@ final readonly class ProductLookup
     private const int CANDIDATE_LIMIT = 30;
 
     public function __construct(
+        private TillGate $gate,
         private ProductCatalog $products,
         private LocationDirectory $locations,
         private StockLedger $ledger,
@@ -32,6 +33,7 @@ final readonly class ProductLookup
      */
     public function byCode(string $code, int $locationId, string $locale): array
     {
+        $this->gate->authorize();
         $this->assertSellableLocation($locationId);
 
         $code = trim($code);
@@ -60,6 +62,7 @@ final readonly class ProductLookup
      */
     public function search(string $term, int $locationId, string $locale): array
     {
+        $this->gate->authorize();
         $this->assertSellableLocation($locationId);
 
         $term = trim($term);

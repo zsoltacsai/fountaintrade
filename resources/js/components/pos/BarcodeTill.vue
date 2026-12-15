@@ -374,6 +374,11 @@ watch(
     { deep: true },
 );
 
+const priceChanged = computed(
+    (): boolean =>
+        quote.value?.lines.some((line) => line.price_mismatch) ?? false,
+);
+
 const canSubmit = computed(
     (): boolean =>
         hasCart.value &&
@@ -381,6 +386,7 @@ const canSubmit = computed(
         !form.processing &&
         !quoteBusy.value &&
         quote.value !== null &&
+        !priceChanged.value &&
         !(isCash.value && quote.value.cash_short),
 );
 
@@ -1150,6 +1156,11 @@ const lineTotal = (index: number): string =>
                 >
                     {{ t('pos::pos.till.updating') }}
                 </p>
+                <Alert v-if="priceChanged" variant="warning" role="status">
+                    <AlertDescription class="text-current">{{
+                        t('pos::pos.till.errors.price_changed')
+                    }}</AlertDescription>
+                </Alert>
                 <InputError :message="submitIssue ?? undefined" />
                 <InputError :message="fieldError('sale')" />
 

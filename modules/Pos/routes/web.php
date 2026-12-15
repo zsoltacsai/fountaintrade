@@ -13,7 +13,6 @@ use FountainTrade\Pos\Http\Controllers\SaleController;
 use FountainTrade\Pos\Http\Controllers\SaleLookupController;
 use FountainTrade\Pos\Http\Controllers\SettingsController;
 use FountainTrade\Pos\Http\Controllers\TerminalController;
-use FountainTrade\Pos\Http\Middleware\GuardSaleSubmission;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', 'verified', 'tenant'])
@@ -23,7 +22,6 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
         Route::get('/', [SaleController::class, 'index'])
             ->name('index');
         Route::post('/', [SaleController::class, 'store'])
-            ->middleware(GuardSaleSubmission::class)
             ->name('store');
         Route::middleware(['feature:pos.barcode-sale', 'entitlement:pos', 'throttle:pos-lookup'])->group(function (): void {
             Route::get('products/barcode', [SaleLookupController::class, 'barcode'])

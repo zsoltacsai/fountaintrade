@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Http\Controllers;
 
 use App\Models\User;
-use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use FountainTrade\Core\Contracts\Money\Money;
@@ -36,6 +35,9 @@ use FountainTrade\Pos\Receipts\ReceiptEmailer;
 use FountainTrade\Pos\Receipts\ReceiptService;
 use FountainTrade\Pos\Returns\QuantityMillis;
 use FountainTrade\Pos\Sales\Checkout;
+use FountainTrade\Pos\Sales\SaleKeyConflict;
+use FountainTrade\Pos\Sales\SaleSubmissionLedger;
+use FountainTrade\Pos\Sales\TillGate;
 use FountainTrade\Pos\Settings\PosSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -61,7 +63,8 @@ final readonly class SaleController
         private TenantTimezone $timezones,
         private PosSettings $settings,
         private FeatureFlags $features,
-        private Entitlements $entitlements,
+        private TillGate $till,
+        private SaleSubmissionLedger $submissions,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -121,7 +124,7 @@ final readonly class SaleController
             'canViewClosings' => Gate::allows('pos.closings.view'),
             'canUseManualLines' => Gate::allows('pos.sales.manual-line') && (! $this->settings->enabled(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL) || Gate::allows('pos.sales.approve-manual-line')),
             'manualLineRequiresApproval' => $this->settings->enabled(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL),
-            'barcodeSaleEnabled' => $this->features->active('pos.barcode-sale') && $this->entitlements->hasModule('pos'),
+            'barcodeSaleEnabled' => $this->till->enabled(),
             'saleSoundEnabled' => $this->features->active('pos.sale-sound') && $this->settings->enabled(PosSettings::SALE_SOUND),
             'canManageSettings' => Gate::allows('pos.settings.manage'),
         ]);
@@ -176,16 +179,33 @@ final readonly class SaleController
 
         $this->authorizeManualLines($validated['lines']);
 
+        $catalogPricing = $this->till->enabled();
+        $key = $this->saleKey($request);
+        $replayed = false;
+
         try {
-            $sale = $this->checkout->complete(
-                locationId: (int) $validated['location_id'],
-                customerId: isset($validated['customer_id']) ? (int) $validated['customer_id'] : null,
-                paymentMethod: PaymentMethod::from($validated['payment_method']),
-                cashReceived: $validated['cash_received'] ?? null,
-                note: $validated['note'] ?? null,
-                actorId: $this->actorId($request),
-                lines: $validated['lines'],
-            );
+            if ($key === null) {
+                $sale = $this->complete($request, $validated, $catalogPricing);
+            } else {
+                $recorded = null;
+                $result = $this->submissions->run(
+                    $key,
+                    $this->requestHash($request, $validated),
+                    function () use ($request, $validated, $catalogPricing, &$recorded): int {
+                        $recorded = $this->complete($request, $validated, $catalogPricing);
+
+                        return $recorded->id;
+                    },
+                );
+                $replayed = $result['replayed'];
+                $sale = $replayed ? $this->sales->find($result['sale_id']) : $recorded;
+
+                if ($sale === null) {
+                    abort(404);
+                }
+            }
+        } catch (SaleKeyConflict) {
+            throw ValidationException::withMessages(['sale' => __('pos::pos.till.errors.key_conflict')]);
         } catch (InvalidSale $exception) {
             throw ValidationException::withMessages([
                 $this->invalidSaleField($exception->reason) => $this->invalidSaleMessage($exception->reason),
@@ -221,13 +241,78 @@ final readonly class SaleController
                     'token' => $receipt->receiptToken,
                     'url' => $receipt->receiptUrl,
                 ],
-            ], 201);
+            ], $replayed ? 200 : 201, $replayed ? ['Idempotent-Replayed' => 'true'] : []);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('pos::pos.sale_completed', ['id' => $sale->receiptNumber ?? $sale->id])]);
         Inertia::flash('receipt_sale_id', $sale->id);
 
         return redirect()->route('pos.index');
+    }
+
+    /**
+     * @param  array{location_id: int, customer_id?: int|null, payment_method: string, cash_received?: string|null, note?: string|null, lines: list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_code: string, price_basis?: string|null}>}  $validated
+     */
+    private function complete(StoreSaleRequest $request, array $validated, bool $catalogPricing): SaleData
+    {
+        return $this->checkout->complete(
+            locationId: (int) $validated['location_id'],
+            customerId: isset($validated['customer_id']) ? (int) $validated['customer_id'] : null,
+            paymentMethod: PaymentMethod::from($validated['payment_method']),
+            cashReceived: $validated['cash_received'] ?? null,
+            note: $validated['note'] ?? null,
+            actorId: $this->actorId($request),
+            lines: $validated['lines'],
+            catalogPricing: $catalogPricing,
+            allowManualPrices: $this->canSetManualPrices(),
+        );
+    }
+
+    private function canSetManualPrices(): bool
+    {
+        return Gate::allows('pos.sales.manual-line')
+            && (! $this->settings->enabled(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL) || Gate::allows('pos.sales.approve-manual-line'));
+    }
+
+    private function saleKey(Request $request): ?string
+    {
+        $key = $request->header(SaleSubmissionLedger::HEADER);
+
+        if ($key === null) {
+            return null;
+        }
+
+        if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $key) !== 1) {
+            throw ValidationException::withMessages(['sale' => __('pos::pos.till.errors.invalid_key')]);
+        }
+
+        return strtolower($key);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function requestHash(Request $request, array $validated): string
+    {
+        $user = $request->user();
+        $lines = array_map(static fn (array $line): array => [
+            'sku' => strtolower((string) ($line['product_sku'] ?? '')),
+            'description' => (string) ($line['description'] ?? ''),
+            'quantity' => str_replace(',', '.', (string) $line['quantity']),
+            'unit_price' => str_replace(',', '.', (string) $line['unit_price']),
+            'vat_rate_code' => (string) $line['vat_rate_code'],
+            'price_basis' => (string) ($line['price_basis'] ?? 'net'),
+        ], $validated['lines']);
+
+        return hash('sha256', json_encode([
+            'user' => $user === null ? 0 : $user->getAuthIdentifier(),
+            'location_id' => (int) $validated['location_id'],
+            'customer_id' => isset($validated['customer_id']) ? (int) $validated['customer_id'] : null,
+            'payment_method' => $validated['payment_method'],
+            'cash_received' => str_replace(',', '.', (string) ($validated['cash_received'] ?? '')),
+            'note' => (string) ($validated['note'] ?? ''),
+            'lines' => $lines,
+        ], JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -430,7 +515,7 @@ final readonly class SaleController
             'unknown_location', 'inactive_location' => 'location_id',
             'unknown_customer' => 'customer_id',
             'cash_short' => 'cash_received',
-            'unknown_product', 'inactive_product', 'invalid_line', 'empty_lines' => 'lines',
+            'unknown_product', 'inactive_product', 'invalid_line', 'empty_lines', 'price_mismatch', 'manual_price_forbidden' => 'lines',
             default => 'sale',
         };
     }
@@ -447,6 +532,8 @@ final readonly class SaleController
             'inactive_product' => __('pos::pos.errors.inactive_product'),
             'invalid_line' => __('pos::pos.errors.invalid_line'),
             'cash_short' => __('pos::pos.errors.cash_short'),
+            'price_mismatch' => __('pos::pos.errors.price_mismatch'),
+            'manual_price_forbidden' => __('pos::pos.errors.manual_price_forbidden'),
             default => __('pos::pos.errors.stock_rejected'),
         };
     }

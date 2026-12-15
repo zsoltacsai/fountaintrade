@@ -144,7 +144,7 @@ export function createTillApi(
 
 export type Quote = {
     currency: string;
-    lines: { gross_total_formatted: string }[];
+    lines: { gross_total_formatted: string; price_mismatch: boolean }[];
     vat_breakdown: {
         vat_rate_code: string;
         rate_basis_points: number;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\Pos\Sales;
 
+use FountainTrade\Catalog\Contracts\ProductCatalog;
+use FountainTrade\Catalog\Contracts\ProductData;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Money\RoundingRule;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
@@ -17,6 +19,9 @@ use FountainTrade\Pos\Contracts\PaymentMethod;
 final readonly class SaleQuote
 {
     public function __construct(
+        private TillGate $gate,
+        private ProductCatalog $products,
+        private LinePricing $pricing,
         private TenantContext $tenantContext,
         private TenantDirectory $tenants,
         private VatCalculator $vat,
@@ -25,7 +30,7 @@ final readonly class SaleQuote
     ) {}
 
     /**
-     * @param  list<array{quantity: string, unit_price: string, vat_rate_code: string, price_basis?: string|null}>  $lines
+     * @param  list<array{product_sku?: string|null, quantity: string, unit_price: string, vat_rate_code: string, price_basis?: string|null}>  $lines
      * @return array<string, mixed>
      *
      * @throws InvalidSale
@@ -33,6 +38,8 @@ final readonly class SaleQuote
      */
     public function calculate(array $lines, PaymentMethod $paymentMethod, ?string $cashReceived, string $locale): array
     {
+        $this->gate->authorize();
+
         $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
         $tenant = $tenantId > 0 ? $this->tenants->find($tenantId) : null;
 
@@ -56,10 +63,11 @@ final readonly class SaleQuote
                 throw InvalidSale::invalidLine();
             }
 
-            $unitPrice = Money::ofMajor(str_replace(',', '.', $line['unit_price']), $currency, RoundingRule::HalfUp);
-            $rate = $this->vatRates->resolve($tenant->summary->countryCode, $line['vat_rate_code'], $date);
+            $priced = $this->pricing->resolve($this->product($line['product_sku'] ?? null), $line, $currency);
+            $unitPrice = Money::ofMajor($priced->unitPrice, $currency, RoundingRule::HalfUp);
+            $rate = $this->vatRates->resolve($tenant->summary->countryCode, $priced->vatRateCode, $date);
 
-            if (($line['price_basis'] ?? 'net') === 'gross') {
+            if ($priced->priceBasis === 'gross') {
                 $split = $this->vat->fromGross($unitPrice->multipliedBy($quantity, RoundingRule::HalfUp), $rate->rateBasisPoints, $rate->code);
             } else {
                 $split = $this->vat->fromNet($unitPrice->multipliedBy($quantity, RoundingRule::HalfUp), $rate->rateBasisPoints, $rate->code);
@@ -70,6 +78,10 @@ final readonly class SaleQuote
             $gross = $gross->plus($split->gross);
 
             $quotedLines[] = [
+                'unit_price' => $priced->unitPrice,
+                'price_basis' => $priced->priceBasis,
+                'vat_rate_code' => $priced->vatRateCode,
+                'price_mismatch' => $priced->priceMismatch,
                 'net_total' => $split->net->minorAmount(),
                 'vat_total' => $split->vat->minorAmount(),
                 'gross_total' => $split->gross->minorAmount(),
@@ -128,5 +140,29 @@ final readonly class SaleQuote
             'paid_total_formatted' => $paid->format($locale),
             'change_total_formatted' => $change->format($locale),
         ];
+    }
+
+    /**
+     * @throws InvalidSale
+     */
+    private function product(?string $sku): ?ProductData
+    {
+        $sku = trim((string) $sku);
+
+        if ($sku === '') {
+            return null;
+        }
+
+        $product = $this->products->findBySku($sku);
+
+        if ($product === null) {
+            throw InvalidSale::unknownProduct($sku);
+        }
+
+        if (! $product->active) {
+            throw InvalidSale::inactiveProduct($sku);
+        }
+
+        return $product;
     }
 }
