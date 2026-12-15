@@ -32,8 +32,8 @@ final class ReportPageTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('reports/Index')
-                ->where('period.from', CarbonImmutable::today()->startOfMonth()->toDateString())
-                ->where('period.to', CarbonImmutable::today()->toDateString())
+                ->where('period.from', CarbonImmutable::now('Europe/Budapest')->startOfMonth()->toDateString())
+                ->where('period.to', CarbonImmutable::now('Europe/Budapest')->toDateString())
                 ->where('sales.count', 0)
                 ->where('purchases.count', 0)
                 ->where('invoices.count', 0)

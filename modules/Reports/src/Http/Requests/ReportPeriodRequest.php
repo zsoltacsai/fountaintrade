@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Reports\Http\Requests;
 
+use FountainTrade\Core\Contracts\Tenancy\TenantTimezone;
 use FountainTrade\Reports\Reports\ReportPeriod;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -45,6 +46,7 @@ final class ReportPeriodRequest extends FormRequest
         return ReportPeriod::fromInput(
             is_string($from) ? $from : null,
             is_string($to) ? $to : null,
+            app(TenantTimezone::class)->current(),
         );
     }
 }

@@ -4,12 +4,12 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 ## Jelenlegi állapot (2.0.0, fejlesztés alatt)
 
-- `/app/reports` oldal időszakválasztóval (alapból az aktuális hónap), összesítő kártyákkal, napi eladási táblával, top termékekkel, áruátvétel- és piszkozat-számla-összesítővel, valamint készlettáblával; JSON-válasz is.
+- `/app/reports` oldal időszakválasztóval (alapból az aktuális hónap), összesítő kártyákkal, napi eladási táblával, top termékekkel, áruátvétel- és kiállított számla-összesítővel (a sztornó számlák külön, jelölt sorban), valamint készlettáblával; JSON-válasz is.
 - `/app/reports/help` súgó en/hu.
-- CSV-export: `/app/reports/export/sales|purchases|stock` (pontosvesszős elválasztó, UTF-8 BOM, `text/csv`).
-- Az időszak zárt (`from`–`to`, naptári napok), legfeljebb 366 nap; érvénytelen időszak 422.
+- CSV-export: `/app/reports/export/sales|purchases|stock` (pontosvesszős elválasztó, UTF-8 BOM, `text/csv`; `fputcsv` üres escape-karakterrel, a képletvédelem ezzel nem kerülhető meg `\"` karakterpárral).
+- Az időszak zárt (`from`–`to`), legfeljebb 366 nap; érvénytelen időszak 422. A napok a **bérlő időzónájának naptári napjai** (`TenantTimezone`), az alapértelmezett időszak a bérlő mai hónapja. A három forrás-szerződés félnyitott `[from, to)` pillanat-határokat kap (a `ClosingWindow::ofDays` szemantikája), a napi bontás a helyi napot az átállásoknál (DST) állandó eltolású szakaszokra darabolva képezi (`ReportPeriod::segments()`, a POS `dailyTotals` `$utcOffsetSeconds` paramétere), így a havi és napi összeg egyezik a zárásokéval.
 - Az összegek a bérlő pénznemében, egész minor egységben számolva, a Core `Money`-val formázva.
-- Nincs feature flag: a Tulajdonos, a Vezető és a Könyvelő számára teljes szelet.
+- Nincs feature flag: a Tulajdonos, a Vezető és a Könyvelő számára teljes szelet. Csomag-kapu: minden útvonal `entitlement:reports`, az export `entitlement:reports.csv-export` mögött van (csomag nélküli bérlő 403-at kap); a CSV-gombok csomag nélkül nem jelennek meg.
 - Az összesítés adatbázis-szintű (2026-12-11): az eladási és számla-összesítő `SUM`/`COUNT`/`GROUP BY` lekérdezés a `SaleReportSource` és az `InvoiceReportSource` szerződésen át, az áruátvétel-lista tételsorok nélkül, a készlettábla termékei egyetlen kötegelt kereséssel (`ProductCatalog::findMany`). A top termékek a termékleírásonként összevont sorokból, folyamatosan metszett jelöltlistával készülnek, így a memóriahasználat nem függ az eladások és tételek számától.
 
 ## Elfogadási feltételek
@@ -31,10 +31,15 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | 13 | több helyszín, több termék készletsora | az új (kötegelt) és a régi (termékenkénti keresés) készletriport fut | a sorok és a sorrend azonos | Teszt (`ReportAggregationParityTest`) |
 | 14 | 50 000 eladás, 150 000 tétel egy bérlőnél, egy hónapon | az eladási riport fut | a memórianövekedés 24 MB alatt marad, az összegek és a legjobb termék egyezik a közvetlen SQL-összeggel | Teszt (`ReportMemoryTest`) |
 | 15 | egy bérlő már fut egy riportot (a zár foglalt) | második riport- vagy exportkérés ugyanattól a bérlőtől | `429` `Retry-After`-rel; másik bérlő és a súgó nem érintett; a zár a kérés után szabad | Teszt (`ReportHeavyLimitTest`) |
+| 16 | eladás, áruátvétel és számla helyi (budapesti) éjfél után 30 perccel, UTC szerint még az előző napon | a napi és a havi riport fut | mindhárom a helyi napon és hónapban szerepel; az alapértelmezett időszak a bérlő mai napja | Teszt (`ReportCorrectnessTest`) |
+| 17 | időszak az őszi vagy tavaszi óraátállás körül | a napi bontás fut | a nap a helyi naptári nap, az átállás napja egy sorba összegződik | Teszt (`ReportCorrectnessTest`, `SaleReportSourceContractTest`) |
+| 18 | piszkozat, bizonytalan és kiállított számla, valamint kiállított sztornó | a riport fut | az összesítő csak a kiállítottat adja, a sztornó külön (`storno_*`) | Teszt (`ReportCorrectnessTest`, `InvoiceReportSourceContractTest`) |
+| 19 | `\"` karakterpárt tartalmazó beszállítónév | CSV-export | szabványos olvasóval egy cella marad | Teszt (`ReportCorrectnessTest`) |
+| 20 | csomag nélküli bérlő | riportot vagy exportot kér | 403 | Teszt (`ReportCorrectnessTest`) |
 
 ## Nyilvános szerződések
 
-- Nincs saját `Contracts` felület; a modul fogyasztó. A felhasznált szerződések: `SaleReportSource::dailyTotals` és `productTotals` (Pos), `PurchaseReportSource::receiptsBetween` (Purchasing), `InvoiceReportSource::totalsBetween` (Invoicing), `LocationDirectory::all`, `StockLedger::levelsAt`, `ProductCatalog::findMany`. A három `*ReportSource` szerződés 2026-12-11-én került be (additív; a `SaleDirectory`, `PurchaseReceiptDirectory`, `InvoiceDirectory` `between` módszerei változatlanok, a Reports már nem használja őket).
+- Nincs saját `Contracts` felület; a modul fogyasztó. A felhasznált szerződések: `SaleReportSource::dailyTotals(from, to, utcOffsetSeconds)` és `productTotals` (Pos; félnyitott `[from, to)` pillanatok), `PurchaseReportSource::receiptsBetween` (Purchasing), `InvoiceReportSource::totalsBetween` (Invoicing), `LocationDirectory::all`, `StockLedger::levelsAt`, `ProductCatalog::findMany`. A három `*ReportSource` szerződés 2026-12-11-én került be (additív; a `SaleDirectory`, `PurchaseReceiptDirectory`, `InvoiceDirectory` `between` módszerei változatlanok, a Reports már nem használja őket).
 
 ## Kiadott események
 

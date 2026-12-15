@@ -32,7 +32,7 @@ final class PurchaseReportSourceContractTest extends TestCase
         $this->insertReceipt($otherTenantId, $otherLocationId, 'Other Supplier', '2026-12-05 08:00:00', 100, 27, 127);
         $this->actAsTenant($tenantId);
 
-        $receipts = $this->app->make(PurchaseReportSource::class)->receiptsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-31'));
+        $receipts = $this->app->make(PurchaseReportSource::class)->receiptsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'));
 
         $this->assertSame([$earlier, $later], array_map(static fn ($receipt): int => $receipt->id, $receipts));
         $this->assertNull($receipts[0]->supplierName);
@@ -49,7 +49,7 @@ final class PurchaseReportSourceContractTest extends TestCase
 
         $this->expectException(MissingTenantContext::class);
 
-        $source->receiptsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-31'));
+        $source->receiptsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'));
     }
 
     private function insertReceipt(int $tenantId, int $locationId, ?string $supplierName, string $receivedAt, int $net, int $vat, int $gross): int

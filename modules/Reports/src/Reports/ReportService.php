@@ -28,18 +28,29 @@ final readonly class ReportService
 
     public function sales(ReportPeriod $period): SalesReport
     {
+        $days = [];
+
+        foreach ($period->segments() as $segment) {
+            foreach ($this->saleReports->dailyTotals($segment->startsAt, $segment->endsAt, $segment->utcOffsetSeconds) as $day) {
+                $total = $days[$day->date] ?? [0, 0, 0, 0];
+                $days[$day->date] = [$total[0] + $day->count, $total[1] + $day->netTotal, $total[2] + $day->vatTotal, $total[3] + $day->grossTotal];
+            }
+        }
+
+        ksort($days);
+
         $rows = [];
         $net = 0;
         $vat = 0;
         $gross = 0;
         $count = 0;
 
-        foreach ($this->saleReports->dailyTotals($period->from, $period->to) as $day) {
-            $rows[] = new DailySalesRow($day->date, $day->count, $day->netTotal, $day->vatTotal, $day->grossTotal);
-            $count += $day->count;
-            $net += $day->netTotal;
-            $vat += $day->vatTotal;
-            $gross += $day->grossTotal;
+        foreach ($days as $date => [$dayCount, $dayNet, $dayVat, $dayGross]) {
+            $rows[] = new DailySalesRow((string) $date, $dayCount, $dayNet, $dayVat, $dayGross);
+            $count += $dayCount;
+            $net += $dayNet;
+            $vat += $dayVat;
+            $gross += $dayGross;
         }
 
         return new SalesReport($count, $net, $vat, $gross, $rows, $this->topProducts($period));
@@ -52,11 +63,11 @@ final readonly class ReportService
         $vat = 0;
         $gross = 0;
 
-        foreach ($this->purchaseReports->receiptsBetween($period->from, $period->to) as $receipt) {
+        foreach ($this->purchaseReports->receiptsBetween($period->startsAt(), $period->endsAt()) as $receipt) {
             $net += $receipt->netTotal;
             $vat += $receipt->vatTotal;
             $gross += $receipt->grossTotal;
-            $rows[] = new PurchaseReportRow($receipt->id, $receipt->supplierName, $receipt->receivedAt, $receipt->netTotal, $receipt->vatTotal, $receipt->grossTotal);
+            $rows[] = new PurchaseReportRow($receipt->id, $receipt->supplierName, $receipt->receivedAt->setTimezone($period->timezone), $receipt->netTotal, $receipt->vatTotal, $receipt->grossTotal);
         }
 
         return new PurchaseReport(count($rows), $net, $vat, $gross, $rows);
@@ -64,9 +75,18 @@ final readonly class ReportService
 
     public function invoices(ReportPeriod $period): InvoiceReport
     {
-        $totals = $this->invoiceReports->totalsBetween($period->from, $period->to);
+        $totals = $this->invoiceReports->totalsBetween($period->startsAt(), $period->endsAt());
 
-        return new InvoiceReport($totals->count, $totals->netTotal, $totals->vatTotal, $totals->grossTotal);
+        return new InvoiceReport(
+            $totals->count,
+            $totals->netTotal,
+            $totals->vatTotal,
+            $totals->grossTotal,
+            $totals->stornoCount,
+            $totals->stornoNetTotal,
+            $totals->stornoVatTotal,
+            $totals->stornoGrossTotal,
+        );
     }
 
     /**
@@ -103,7 +123,7 @@ final readonly class ReportService
     {
         $candidates = [];
 
-        foreach ($this->saleReports->productTotals($period->from, $period->to) as $product) {
+        foreach ($this->saleReports->productTotals($period->startsAt(), $period->endsAt()) as $product) {
             $candidates[] = new ProductSalesRow($product->description, $this->fromMillis($this->toMillis($product->quantity)), $product->netTotal, $product->grossTotal);
 
             if (count($candidates) >= self::CANDIDATE_BUFFER) {

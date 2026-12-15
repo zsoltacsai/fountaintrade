@@ -31,7 +31,7 @@ final class ReportMemoryTest extends TestCase
         $this->seedBusyMonth($tenantId, $locationId);
         $this->actAsTenant($tenantId);
 
-        $period = ReportPeriod::fromInput('2026-12-01', '2026-12-31');
+        $period = ReportPeriod::fromInput('2026-12-01', '2026-12-31', 'UTC');
         $reports = $this->app->make(ReportService::class);
 
         DB::connection()->disableQueryLog();

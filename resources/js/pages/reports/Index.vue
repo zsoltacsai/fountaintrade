@@ -65,7 +65,10 @@ const props = defineProps<{
     currency: string;
     sales: SalesReport;
     purchases: PurchaseReport;
-    invoices: Totals;
+    invoices: Totals & {
+        storno_count: number;
+        storno_gross_total_formatted: string;
+    };
     stock: StockRow[];
     canExport: boolean;
 }>();
@@ -185,6 +188,14 @@ const exportLinks = computed<
                     {{ invoices.net_total_formatted }} ·
                     {{ t('reports::reports.labels.vat') }}:
                     {{ invoices.vat_total_formatted }}
+                </p>
+                <p
+                    v-if="invoices.storno_count > 0"
+                    class="text-xs text-muted-foreground"
+                >
+                    {{ t('reports::reports.summary.invoices_storno') }}:
+                    {{ invoices.storno_count }} ·
+                    {{ invoices.storno_gross_total_formatted }}
                 </p>
             </div>
         </div>

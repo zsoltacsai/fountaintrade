@@ -16,17 +16,23 @@ use Illuminate\Database\Query\JoinClause;
 
 final readonly class EloquentSaleReportSource implements SaleReportSource
 {
-    public function dailyTotals(CarbonImmutable $from, CarbonImmutable $to): array
+    public function dailyTotals(CarbonImmutable $from, CarbonImmutable $to, int $utcOffsetSeconds): array
     {
+        $shift = $utcOffsetSeconds - $this->storedBound($from)->getOffset();
+        $isSqlite = (new Sale)->getConnection()->getDriverName() === 'sqlite';
+
         $rows = $this->inPeriod(Sale::query(), $from, $to)
             ->toBase()
-            ->selectRaw('DATE(pos_sales.completed_at) AS sale_date')
+            ->selectRaw(
+                $isSqlite ? 'date(pos_sales.completed_at, ?) AS sale_date' : 'DATE(DATE_ADD(pos_sales.completed_at, INTERVAL ? SECOND)) AS sale_date',
+                [$isSqlite ? sprintf('%+d seconds', $shift) : $shift],
+            )
             ->selectRaw('COUNT(*) AS sale_count')
             ->selectRaw('SUM(pos_sales.net_total) AS net_total')
             ->selectRaw('SUM(pos_sales.vat_total) AS vat_total')
             ->selectRaw('SUM(pos_sales.gross_total) AS gross_total')
-            ->groupByRaw('DATE(pos_sales.completed_at)')
-            ->orderByRaw('DATE(pos_sales.completed_at)')
+            ->groupBy('sale_date')
+            ->orderBy('sale_date')
             ->get();
 
         $totals = [];
@@ -124,7 +130,9 @@ final readonly class EloquentSaleReportSource implements SaleReportSource
      */
     private function inPeriod(Builder $query, CarbonImmutable $from, CarbonImmutable $to): Builder
     {
-        return $query->whereBetween('pos_sales.completed_at', [$this->storedBound($from->startOfDay()), $this->storedBound($to->endOfDay())]);
+        return $query
+            ->where('pos_sales.completed_at', '>=', $this->storedBound($from))
+            ->where('pos_sales.completed_at', '<', $this->storedBound($to));
     }
 
     private function usesBinaryCollation(): bool

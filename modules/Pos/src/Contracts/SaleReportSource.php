@@ -14,7 +14,7 @@ interface SaleReportSource
      *
      * @throws MissingTenantContext
      */
-    public function dailyTotals(CarbonImmutable $from, CarbonImmutable $to): array;
+    public function dailyTotals(CarbonImmutable $from, CarbonImmutable $to, int $utcOffsetSeconds): array;
 
     /**
      * @return iterable<SaleProductTotals>

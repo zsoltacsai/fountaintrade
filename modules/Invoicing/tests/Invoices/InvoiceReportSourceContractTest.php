@@ -31,7 +31,7 @@ final class InvoiceReportSourceContractTest extends TestCase
         $this->insertInvoice($otherTenantId, '2026-12-10 10:00:00', 5000, 0, 5000);
         $this->actAsTenant($tenantId);
 
-        $totals = $this->source()->totalsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-31'));
+        $totals = $this->source()->totalsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'));
 
         $this->assertSame(2, $totals->count);
         $this->assertSame(1200, $totals->netTotal);
@@ -39,12 +39,43 @@ final class InvoiceReportSourceContractTest extends TestCase
         $this->assertSame(1524, $totals->grossTotal);
     }
 
+    public function test_only_issued_invoices_count_and_storno_invoices_are_reported_separately(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $this->insertInvoice($tenantId, '2026-12-10 10:00:00', 1000, 270, 1270, 'draft');
+        $this->insertInvoice($tenantId, '2026-12-10 10:00:00', 2000, 540, 2540, 'uncertain');
+        $this->insertInvoice($tenantId, '2026-12-10 10:00:00', 4000, 1080, 5080);
+        $this->insertInvoice($tenantId, '2026-12-11 10:00:00', -4000, -1080, -5080, 'issued', 'storno');
+        $this->actAsTenant($tenantId);
+
+        $totals = $this->source()->totalsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'));
+
+        $this->assertSame([1, 4000, 1080, 5080], [$totals->count, $totals->netTotal, $totals->vatTotal, $totals->grossTotal]);
+        $this->assertSame([1, -4000, -1080, -5080], [$totals->stornoCount, $totals->stornoNetTotal, $totals->stornoVatTotal, $totals->stornoGrossTotal]);
+    }
+
+    public function test_the_upper_bound_is_exclusive_and_the_instants_are_not_rounded_to_utc_days(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $this->insertInvoice($tenantId, '2026-12-31 22:59:59', 100, 27, 127);
+        $this->insertInvoice($tenantId, '2026-12-31 23:00:00', 200, 54, 254);
+        $this->actAsTenant($tenantId);
+
+        $totals = $this->source()->totalsBetween(
+            CarbonImmutable::parse('2026-12-01 00:00:00', 'Europe/Budapest'),
+            CarbonImmutable::parse('2027-01-01 00:00:00', 'Europe/Budapest'),
+        );
+
+        $this->assertSame(1, $totals->count);
+        $this->assertSame(127, $totals->grossTotal);
+    }
+
     public function test_an_empty_period_yields_zero_totals(): void
     {
         [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
         $this->actAsTenant($tenantId);
 
-        $totals = $this->source()->totalsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-31'));
+        $totals = $this->source()->totalsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'));
 
         $this->assertSame([0, 0, 0, 0], [$totals->count, $totals->netTotal, $totals->vatTotal, $totals->grossTotal]);
     }
@@ -57,7 +88,7 @@ final class InvoiceReportSourceContractTest extends TestCase
 
         $this->expectException(MissingTenantContext::class);
 
-        $source->totalsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-31'));
+        $source->totalsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'));
     }
 
     private function source(): InvoiceReportSource
@@ -65,11 +96,13 @@ final class InvoiceReportSourceContractTest extends TestCase
         return $this->app->make(InvoiceReportSource::class);
     }
 
-    private function insertInvoice(int $tenantId, string $createdAt, int $net, int $vat, int $gross): void
+    private function insertInvoice(int $tenantId, string $createdAt, int $net, int $vat, int $gross, string $status = 'issued', ?string $type = null): void
     {
         DB::table('invoicing_invoices')->insert([
             'tenant_id' => $tenantId,
-            'status' => 'draft',
+            'status' => $status,
+            'invoice_type' => $type,
+            'issued_at' => $status === 'issued' ? $createdAt : null,
             'buyer_name' => 'Kiss Anna',
             'buyer_tax_number' => null,
             'buyer_country_code' => 'HU',

@@ -1,0 +1,4 @@
+- Az időszak és a napi bontás a bérlő időzónájának naptári napja szerint számol (DST-biztos, a nap az átállásoknál darabolt, állandó eltolású szakaszokra bontva); az alapértelmezett időszak a bérlő mai napja.
+- A számla-összesítő csak a kiállított (`issued`) számlákat adja össze a kiállítás ideje szerint; a sztornó számlák külön, jelölt sorban szerepelnek. A kártya címe „Kiállított számlák”.
+- A CSV-export üres escape-karakterrel ír (`fputcsv(..., ';', '"', '')`), így a `\"` karakterpár nem töri szét a cellát (képletbeszúrás ellen).
+- Az útvonalak a `reports` modul entitlementjét, az export a `reports.csv-export` funkciót is megköveteli; a CSV-gombok csomag nélkül nem jelennek meg.

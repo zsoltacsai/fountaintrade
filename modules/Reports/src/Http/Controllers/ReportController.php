@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Reports\Http\Controllers;
 
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDirectory;
@@ -30,6 +31,7 @@ final readonly class ReportController
         private ReportService $reports,
         private TenantContext $tenantContext,
         private TenantDirectory $tenants,
+        private Entitlements $entitlements,
     ) {}
 
     public function index(ReportPeriodRequest $request): InertiaResponse|JsonResponse
@@ -67,7 +69,7 @@ final readonly class ReportController
 
         return Inertia::render('reports/Index', [
             ...$payload,
-            'canExport' => Gate::allows('reports.export'),
+            'canExport' => Gate::allows('reports.export') && $this->entitlements->canUseFeature('reports.csv-export'),
         ]);
     }
 
@@ -93,13 +95,13 @@ final readonly class ReportController
             }
 
             fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, array_map($this->sanitizeCsvCell(...), $headers), ';');
+            fputcsv($output, array_map($this->sanitizeCsvCell(...), $headers), ';', '"', '');
 
             foreach ($rows as $row) {
                 fputcsv($output, array_map(
                     fn (string|int $cell): string|int => is_int($cell) ? $cell : $this->sanitizeCsvCell($cell),
                     $row,
-                ), ';');
+                ), ';', '"', '');
             }
 
             fclose($output);
@@ -240,7 +242,7 @@ final readonly class ReportController
     }
 
     /**
-     * @return array{count: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string}
+     * @return array{count: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string, storno_count: int, storno_net_total: int, storno_vat_total: int, storno_gross_total: int, storno_net_total_formatted: string, storno_vat_total_formatted: string, storno_gross_total_formatted: string}
      */
     private function serializeInvoices(InvoiceReport $report, string $currency, string $locale): array
     {
@@ -252,6 +254,13 @@ final readonly class ReportController
             'net_total_formatted' => $this->format($report->netTotal, $currency, $locale),
             'vat_total_formatted' => $this->format($report->vatTotal, $currency, $locale),
             'gross_total_formatted' => $this->format($report->grossTotal, $currency, $locale),
+            'storno_count' => $report->stornoCount,
+            'storno_net_total' => $report->stornoNetTotal,
+            'storno_vat_total' => $report->stornoVatTotal,
+            'storno_gross_total' => $report->stornoGrossTotal,
+            'storno_net_total_formatted' => $this->format($report->stornoNetTotal, $currency, $locale),
+            'storno_vat_total_formatted' => $this->format($report->stornoVatTotal, $currency, $locale),
+            'storno_gross_total_formatted' => $this->format($report->stornoGrossTotal, $currency, $locale),
         ];
     }
 

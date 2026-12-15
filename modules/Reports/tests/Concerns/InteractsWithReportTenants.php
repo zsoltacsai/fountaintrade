@@ -7,6 +7,8 @@ namespace FountainTrade\Reports\Tests\Concerns;
 use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
+use FountainTrade\Core\Contracts\Entitlements\PlanSlug;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use Illuminate\Support\Facades\DB;
 
@@ -15,7 +17,7 @@ trait InteractsWithReportTenants
     /**
      * @return array{0: int, 1: User}
      */
-    protected function tenantWithMember(SystemRole $role = SystemRole::Owner): array
+    protected function tenantWithMember(SystemRole $role = SystemRole::Owner, ?PlanSlug $plan = PlanSlug::Start): array
     {
         $tenantId = (int) DB::table('tenants')->insertGetId([
             'name' => 'Report Store',
@@ -26,6 +28,10 @@ trait InteractsWithReportTenants
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        if ($plan !== null) {
+            $this->app->make(Entitlements::class)->assignPlanForTenant($tenantId, $plan);
+        }
 
         $user = $role === SystemRole::Owner
             ? User::factory()->withTwoFactor()->create()
@@ -176,11 +182,13 @@ trait InteractsWithReportTenants
         ]);
     }
 
-    protected function createInvoice(int $tenantId, string $createdAt, string $buyerName, int $net, int $vat, int $gross): int
+    protected function createInvoice(int $tenantId, string $createdAt, string $buyerName, int $net, int $vat, int $gross, string $status = 'issued', ?string $type = null): int
     {
         return (int) DB::table('invoicing_invoices')->insertGetId([
             'tenant_id' => $tenantId,
-            'status' => 'draft',
+            'status' => $status,
+            'invoice_type' => $type,
+            'issued_at' => $status === 'issued' ? $createdAt : null,
             'buyer_name' => $buyerName,
             'buyer_tax_number' => null,
             'buyer_country_code' => 'HU',

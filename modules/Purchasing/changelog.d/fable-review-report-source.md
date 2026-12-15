@@ -1,0 +1,1 @@
+- `PurchaseReportSource::receiptsBetween`: a határok félnyitott `[from, to)` pillanatok (korábban a nap kezdete és vége UTC-ben).
