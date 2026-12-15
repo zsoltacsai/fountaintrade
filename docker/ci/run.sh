@@ -60,6 +60,10 @@ static_analysis() {
 tests() {
     php_dependencies
     if [ -n "$shard" ]; then
+        section 'migrate:fresh (a shard may start with a test that does not migrate)'
+        php artisan migrate:fresh --force --no-interaction
+        section 'object store bucket (created by whichever s3 test runs first in a full run)'
+        sh docker/ci/ensure-bucket.sh
         section "phpunit shard $shard"
         php docker/ci/phpunit-shard.php --shard="$shard" --out=phpunit.shard.xml
         vendor/bin/phpunit --configuration=phpunit.shard.xml --do-not-cache-result
@@ -92,7 +96,7 @@ shard_bats_directories() {
 
 shellchecks() {
     section 'shellcheck (deployer, backup, release, monitor, load test, hooks, simulation, compatibility probe)'
-    shellcheck -x -P ops/deploy ops/deploy/ft-deploy ops/deploy/hooks/*.sh ops/deploy/tests/stubs/* docker/php/entrypoint-prod.sh docker/ci/compat.sh scripts/ci-compat.sh scripts/check-agents-size.sh scripts/check-private-api-concealment.sh scripts/ci-plan.sh scripts/ci-shards.sh scripts/ci-down.sh scripts/ci-gate.sh
+    shellcheck -x -P ops/deploy ops/deploy/ft-deploy ops/deploy/hooks/*.sh ops/deploy/tests/stubs/* docker/php/entrypoint-prod.sh docker/ci/compat.sh docker/ci/ensure-bucket.sh scripts/ci-compat.sh scripts/check-agents-size.sh scripts/check-private-api-concealment.sh scripts/ci-plan.sh scripts/ci-shards.sh scripts/ci-down.sh scripts/ci-gate.sh
     shellcheck -x -P docker/php docker/php/ft-worker docker/php/tests/stubs/*
     shellcheck -x -P scripts scripts/check-handoff-log.sh scripts/handoff-log-build.sh scripts/lib/handoff-log.sh
     shellcheck -x -P ops/backup ops/backup/ft-backup ops/backup/ft-backup-report ops/backup/tools/ft-backup-tools ops/backup/tests/stubs/*

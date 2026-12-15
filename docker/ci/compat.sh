@@ -180,6 +180,7 @@ base_tests() {
         return
     fi
 
+    sh "$ROOT_DIR/docker/ci/ensure-bucket.sh"
     php "$ROOT_DIR/docker/ci/phpunit-shard.php" --root="$BASE_DIR" --shard="$SHARD" --out=phpunit.shard.xml || return 1
     (cd "$BASE_DIR" && vendor/bin/phpunit --configuration=phpunit.shard.xml --do-not-cache-result)
 }
