@@ -169,6 +169,7 @@ return [
         'code' => 'kód',
         'recovery_code' => 'helyreállító kód',
         'country_code' => 'ország',
+        'plan' => 'csomag',
         'company_type' => 'vállalkozás típusa',
         'legal_name' => 'hivatalos cégnév',
         'short_name' => 'rövid név',

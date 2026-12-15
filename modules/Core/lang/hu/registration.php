@@ -12,6 +12,20 @@ return [
         'bank' => 'Bankszámla és fizetési alapértékek',
         'account' => 'Tulajdonosi fiók és kapcsolattartó',
         'legal' => 'Jogi nyilatkozatok',
+        'plan' => 'Csomag',
+        'plan_description' => 'Válaszd ki a csomagot, amellyel az új szervezeted indul. A csomagot később is módosíthatod.',
+    ],
+    'plan' => [
+        'limit_users' => 'Felhasználó: :count',
+        'limit_locations' => 'Telephely: :count',
+        'limit_products' => 'Termék: :count',
+        'unlimited' => 'korlátlan',
+        'note' => 'A regisztráció nem kér fizetést. A fizetésről és a próbaidőről a regisztráció után tájékoztatunk.',
+        'empty' => 'Jelenleg nem választható csomag. Próbáld újra később.',
+    ],
+    'referral' => [
+        'activated' => 'Ajánló kód aktiválva',
+        'description' => 'Az ajánló kódot a regisztráció után ellenőrizzük. A jóváírás csak az első sikeres, éles fizetés után jár, a próbaidő alatt nem; a kód érvénytelensége nem akadályozza a regisztrációt.',
     ],
     'fields' => [
         'country_code' => 'Ország',

@@ -95,7 +95,9 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => $request->session()->get('status'),
         ]));
 
-        Fortify::registerView(fn () => Inertia::render('auth/Register', app(TenantRegistration::class)->viewData()));
+        Fortify::registerView(fn (Request $request) => Inertia::render('auth/Register', app(TenantRegistration::class)->viewData(
+            is_string($request->query('ref')) ? $request->query('ref') : null,
+        )));
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/TwoFactorChallenge'));
 

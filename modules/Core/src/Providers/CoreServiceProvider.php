@@ -13,6 +13,7 @@ use FountainTrade\Core\Authorization\TenantPermissionResolver;
 use FountainTrade\Core\Authorization\TwoFactorRequirementResolver;
 use FountainTrade\Core\Calendar\HungarianNameDays;
 use FountainTrade\Core\Console\Commands\AnonymizeExpiredRecords;
+use FountainTrade\Core\Console\Commands\BackfillTenantPlans;
 use FountainTrade\Core\Console\Commands\CheckTranslations;
 use FountainTrade\Core\Console\Commands\DisableFeatureFlag;
 use FountainTrade\Core\Console\Commands\EnableFeatureFlag;
@@ -281,6 +282,7 @@ final class CoreServiceProvider extends ServiceProvider
     {
         $config = $this->app->make(ConfigRepository::class);
         $this->registerDeployStep($config, 'deploy.expand_commands', SeedPlans::NAME);
+        $this->registerDeployStep($config, 'deploy.expand_commands', BackfillTenantPlans::NAME);
 
         $this->app->scoped(EntitlementCache::class, function (): EntitlementCache {
             $store = config('entitlements.cache_store');
@@ -434,6 +436,7 @@ final class CoreServiceProvider extends ServiceProvider
                 DisableFeatureFlag::class,
                 PurgeFeatureFlags::class,
                 SeedPlans::class,
+                BackfillTenantPlans::class,
                 SeedReferenceData::class,
                 CheckTranslations::class,
                 PruneAuditLogs::class,

@@ -12,6 +12,20 @@ return [
         'bank' => 'Bank and payment defaults',
         'account' => 'Owner account and contact',
         'legal' => 'Terms and consents',
+        'plan' => 'Plan',
+        'plan_description' => 'Choose the plan your new workspace starts with. You can change it later.',
+    ],
+    'plan' => [
+        'limit_users' => 'Users: :count',
+        'limit_locations' => 'Locations: :count',
+        'limit_products' => 'Products: :count',
+        'unlimited' => 'unlimited',
+        'note' => 'Registration does not ask for payment. We will tell you about payment and the trial after you register.',
+        'empty' => 'No plan can be selected right now. Please try again later.',
+    ],
+    'referral' => [
+        'activated' => 'Referral code activated',
+        'description' => 'We check the referral code after you register. The reward is only given after the first successful live payment, not during the trial; an invalid code does not block your registration.',
     ],
     'fields' => [
         'country_code' => 'Country',

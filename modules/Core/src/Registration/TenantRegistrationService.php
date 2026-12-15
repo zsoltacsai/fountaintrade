@@ -12,6 +12,11 @@ use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Countries\CountryData;
 use FountainTrade\Core\Contracts\Countries\CountryRepository;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
+use FountainTrade\Core\Contracts\Entitlements\PlanData;
+use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
+use FountainTrade\Core\Contracts\Features\FeatureContext;
+use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\I18n\LocaleRegistry;
 use FountainTrade\Core\Contracts\Legal\DpaAcceptances;
 use FountainTrade\Core\Contracts\Tenancy\CompanyType;
@@ -28,6 +33,7 @@ use FountainTrade\Core\Tenancy\TenantSelector;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -37,6 +43,8 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class TenantRegistrationService implements TenantRegistration
 {
+    public const string PLAN_SOURCE = 'registration';
+
     public function __construct(
         private CountryRepository $countries,
         private LocaleRegistry $locales,
@@ -48,6 +56,9 @@ final readonly class TenantRegistrationService implements TenantRegistration
         private ConfigRepository $config,
         private AuditLog $audit,
         private DpaAcceptances $dpa,
+        private Entitlements $entitlements,
+        private PlanRepository $plans,
+        private FeatureFlags $features,
     ) {}
 
     public function register(array $input): User
@@ -57,6 +68,8 @@ final readonly class TenantRegistrationService implements TenantRegistration
         $country = $this->countries->find($countryCode);
 
         $validated = $this->validate($normalized, $countryCode, $country);
+        $planSlug = (string) $validated['plan'];
+        $referralCode = $this->activeReferralCode($normalized['referral_code'] ?? null);
 
         if (! $country instanceof CountryData) {
             throw ValidationException::withMessages([
@@ -74,7 +87,7 @@ final readonly class TenantRegistrationService implements TenantRegistration
         $timezone = $this->nullableString($validated['timezone'] ?? null) ?? $country->defaultTimezone;
 
         /** @var array{user: User, tenant: Tenant} $created */
-        $created = $this->database->transaction(function () use (
+        $created = $this->guardingUniqueness(fn (): array => $this->database->transaction(function () use (
             $validated,
             $country,
             $now,
@@ -83,6 +96,7 @@ final readonly class TenantRegistrationService implements TenantRegistration
             $userLocale,
             $tenantLocale,
             $timezone,
+            $planSlug,
         ): array {
             $user = User::create([
                 'name' => $validated['name'],
@@ -157,8 +171,12 @@ final readonly class TenantRegistrationService implements TenantRegistration
 
             $this->dpa->accept($tenant->id, $user->id, $userLocale ?? $tenantLocale, DpaAcceptances::SOURCE_REGISTRATION);
 
+            $this->entitlements->assignPlanForTenant($tenant->id, $planSlug, [], 'user:'.$user->id, self::PLAN_SOURCE);
+
             return ['user' => $user, 'tenant' => $tenant];
-        });
+        }));
+
+        $this->entitlements->forget($created['tenant']->id);
 
         $this->audit->record(new AuditEntry(
             action: 'tenant.profile.created',
@@ -180,6 +198,8 @@ final readonly class TenantRegistrationService implements TenantRegistration
             userId: $created['user']->id,
             countryCode: $created['tenant']->country_code,
             occurredAt: $now,
+            planSlug: $planSlug,
+            referralCode: $referralCode,
         ));
 
         return $created['user'];
@@ -194,9 +214,13 @@ final readonly class TenantRegistrationService implements TenantRegistration
         }
     }
 
-    public function viewData(): array
+    public function viewData(?string $referralCode = null): array
     {
+        $activeReferralCode = $this->activeReferralCode($referralCode);
+
         return [
+            'plans' => $this->planOptions(),
+            'referral' => ['active' => $activeReferralCode !== null, 'code' => $activeReferralCode],
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
             'countries' => array_map(
                 static fn (CountryData $country): array => [
@@ -283,6 +307,10 @@ final readonly class TenantRegistrationService implements TenantRegistration
             }
         }
 
+        if (isset($input['plan']) && is_string($input['plan'])) {
+            $input['plan'] = Str::lower(trim($input['plan']));
+        }
+
         if (isset($input['default_payment_terms_days']) && $input['default_payment_terms_days'] === '') {
             $input['default_payment_terms_days'] = null;
         }
@@ -328,6 +356,7 @@ final readonly class TenantRegistrationService implements TenantRegistration
         $requiresState = $country instanceof CountryData && (($country->addressFormat['requires_state'] ?? false) === true);
 
         $vatStatusRules = ['required', 'string', Rule::enum(VatStatus::class)];
+        $selectablePlans = array_map(static fn (PlanData $plan): string => $plan->slug, $this->selectablePlans());
 
         if (! $isHungary) {
             $vatStatusRules[] = Rule::notIn([VatStatus::Kata->value]);
@@ -345,6 +374,7 @@ final readonly class TenantRegistrationService implements TenantRegistration
             'timezone' => ['nullable', 'string', 'timezone:all', 'max:64'],
             'password' => ['required', 'string', Password::default(), 'confirmed'],
             'country_code' => ['required', 'string', 'size:2', Rule::exists('core_countries', 'code')],
+            'plan' => ['required', 'string', Rule::in($selectablePlans)],
             'company_type' => ['required', 'string', Rule::enum(CompanyType::class)],
             'legal_name' => ['required', 'string', 'max:255'],
             'short_name' => ['nullable', 'string', 'max:120'],
@@ -393,6 +423,74 @@ final readonly class TenantRegistrationService implements TenantRegistration
         $validated = $validator->validate();
 
         return $validated;
+    }
+
+    /**
+     * @template TResult
+     *
+     * @param  callable(): TResult  $callback
+     * @return TResult
+     */
+    private function guardingUniqueness(callable $callback): mixed
+    {
+        try {
+            return $callback();
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages([
+                'email' => [__('validation.unique', ['attribute' => __('validation.attributes.email')])],
+            ]);
+        }
+    }
+
+    /**
+     * @return list<PlanData>
+     */
+    private function selectablePlans(): array
+    {
+        $configured = $this->config->get('core_tenancy.registration.plans', []);
+        $allowed = is_array($configured) ? array_values(array_filter($configured, is_string(...))) : [];
+
+        return array_values(array_filter(
+            $this->plans->public(),
+            static fn (PlanData $plan): bool => in_array($plan->slug, $allowed, true),
+        ));
+    }
+
+    /**
+     * @return list<array{slug: string, name_hu: string, name_en: string, description_hu: string, description_en: string, limits: array<string, int|null>, modules: list<string>}>
+     */
+    private function planOptions(): array
+    {
+        return array_map(static fn (PlanData $plan): array => [
+            'slug' => $plan->slug,
+            'name_hu' => $plan->nameHu,
+            'name_en' => $plan->nameEn,
+            'description_hu' => $plan->descriptionHu,
+            'description_en' => $plan->descriptionEn,
+            'limits' => array_intersect_key($plan->defaultLimits, array_flip(['users', 'locations', 'products'])),
+            'modules' => $plan->defaultModules,
+        ], $this->selectablePlans());
+    }
+
+    private function activeReferralCode(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $code = Str::lower(trim($value));
+
+        if (preg_match('/^[a-z0-9]{12}$/', $code) !== 1) {
+            return null;
+        }
+
+        $flag = $this->config->get('core_tenancy.registration.referral_flag');
+
+        if (! is_string($flag) || $flag === '' || ! $this->features->defined($flag) || ! $this->features->active($flag, FeatureContext::platform())) {
+            return null;
+        }
+
+        return $code;
     }
 
     private function resolveUserLocale(mixed $locale): ?string
