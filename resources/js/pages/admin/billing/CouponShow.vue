@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useI18n } from '@/composables/useI18n';
@@ -159,54 +167,50 @@ function revoke(code: CodeRow): void {
                     {{ revokeForm.errors.reason }}
                 </span>
             </label>
-            <div class="overflow-x-auto rounded-xl border">
-                <table class="w-full text-sm">
-                    <thead class="bg-muted/50 text-left">
-                        <tr>
-                            <th class="px-4 py-2 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>
                                 {{ t('billing::coupons.admin.show.hint') }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('billing::coupons.admin.columns.status') }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('billing::coupons.admin.show.tenant') }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{
                                     t('billing::coupons.admin.show.redeemed_at')
                                 }}
-                            </th>
-                            <th class="px-4 py-2" />
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="code in codes"
-                            :key="code.id"
-                            class="border-t"
-                        >
-                            <td class="px-4 py-2 font-mono">
+                            </TableHead>
+                            <TableHead></TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-for="code in codes" :key="code.id">
+                            <TableCell class="font-mono">
                                 …{{ code.hint }}
-                            </td>
-                            <td class="px-4 py-2">
+                            </TableCell>
+                            <TableCell>
                                 {{
                                     t(
                                         `billing::coupons.admin.code_status.${code.status}`,
                                     )
                                 }}
-                            </td>
-                            <td class="px-4 py-2 text-muted-foreground">
+                            </TableCell>
+                            <TableCell class="text-muted-foreground">
                                 {{ code.tenant ?? '—' }}
-                            </td>
-                            <td class="px-4 py-2 text-muted-foreground">
+                            </TableCell>
+                            <TableCell class="text-muted-foreground">
                                 {{
                                     code.redeemed_at
                                         ? formatDateTime(code.redeemed_at)
                                         : '—'
                                 }}
-                            </td>
-                            <td class="px-4 py-2 text-right">
+                            </TableCell>
+                            <TableCell class="text-right">
                                 <button
                                     v-if="code.status === 'available'"
                                     type="button"
@@ -218,10 +222,10 @@ function revoke(code: CodeRow): void {
                                         t('billing::coupons.admin.show.revoke')
                                     }}
                                 </button>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </section>
     </div>

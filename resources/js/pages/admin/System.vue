@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useI18n } from '@/composables/useI18n';
@@ -139,36 +147,41 @@ function depth(value: number | null): string {
                 <h2 class="text-sm font-semibold">
                     {{ t('admin.system.queues') }}
                 </h2>
-                <table class="mt-2 w-full text-sm">
-                    <thead class="text-left text-xs text-muted-foreground">
-                        <tr>
-                            <th class="font-normal">&nbsp;</th>
-                            <th class="text-right font-normal">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>&nbsp;</TableHead>
+                            <TableHead class="text-right">
                                 {{ t('admin.system.queue.pending') }}
-                            </th>
-                            <th class="text-right font-normal">
+                            </TableHead>
+                            <TableHead class="text-right">
                                 {{ t('admin.system.queue.delayed') }}
-                            </th>
-                            <th class="text-right font-normal">
+                            </TableHead>
+                            <TableHead class="text-right">
                                 {{ t('admin.system.queue.reserved') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="(queue, name) in metrics.queues" :key="name">
-                            <td class="font-mono text-xs">{{ name }}</td>
-                            <td class="text-right">
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
+                            v-for="(queue, name) in metrics.queues"
+                            :key="name"
+                        >
+                            <TableCell class="font-mono text-xs">{{
+                                name
+                            }}</TableCell>
+                            <TableCell class="text-right">
                                 {{ depth(queue.pending) }}
-                            </td>
-                            <td class="text-right">
+                            </TableCell>
+                            <TableCell class="text-right">
                                 {{ depth(queue.delayed) }}
-                            </td>
-                            <td class="text-right">
+                            </TableCell>
+                            <TableCell class="text-right">
                                 {{ depth(queue.reserved) }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
                 <dl class="mt-3 grid gap-1 text-sm">
                     <div class="flex justify-between gap-4">
                         <dt class="text-xs text-muted-foreground">

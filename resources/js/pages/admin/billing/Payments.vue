@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { reactive } from 'vue';
 import { useI18n } from '@/composables/useI18n';
@@ -198,57 +206,53 @@ function reprocessable(event: EventRow): boolean {
             <h2 class="text-lg font-medium">
                 {{ t('billing::payments.admin.log') }}
             </h2>
-            <div class="overflow-x-auto rounded-xl border">
-                <table class="w-full text-sm">
-                    <thead class="bg-muted/50 text-left">
-                        <tr>
-                            <th class="px-4 py-2 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>
                                 {{
                                     t('billing::payments.admin.column_received')
                                 }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('billing::payments.admin.column_type') }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('billing::payments.admin.column_status') }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{
                                     t('billing::payments.admin.column_attempts')
                                 }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('billing::payments.admin.column_code') }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('billing::payments.admin.column_action') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="event in events.data"
-                            :key="event.id"
-                            class="border-t"
-                        >
-                            <td class="px-4 py-2">
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-for="event in events.data" :key="event.id">
+                            <TableCell>
                                 {{ formatDateTime(event.received_at) }}
-                            </td>
-                            <td class="px-4 py-2">{{ event.type }}</td>
-                            <td class="px-4 py-2">
+                            </TableCell>
+                            <TableCell>{{ event.type }}</TableCell>
+                            <TableCell>
                                 {{
                                     t(
                                         'billing::payments.admin.status.' +
                                             event.status,
                                     )
                                 }}
-                            </td>
-                            <td class="px-4 py-2">{{ event.attempts }}</td>
-                            <td class="px-4 py-2">
+                            </TableCell>
+                            <TableCell>{{ event.attempts }}</TableCell>
+                            <TableCell>
                                 {{ event.error_code ?? '–' }}
-                            </td>
-                            <td class="px-4 py-2">
+                            </TableCell>
+                            <TableCell>
                                 <form
                                     v-if="reprocessable(event)"
                                     class="flex flex-wrap gap-2"
@@ -276,18 +280,18 @@ function reprocessable(event: EventRow): boolean {
                                         }}
                                     </button>
                                 </form>
-                            </td>
-                        </tr>
-                        <tr v-if="events.data.length === 0">
-                            <td
+                            </TableCell>
+                        </TableRow>
+                        <TableRow v-if="events.data.length === 0">
+                            <TableCell
                                 colspan="6"
-                                class="px-4 py-6 text-center text-muted-foreground"
+                                class="text-center text-muted-foreground"
                             >
                                 {{ t('billing::payments.admin.empty') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
             <div class="flex justify-end gap-2 text-sm">
                 <button
@@ -332,44 +336,40 @@ function reprocessable(event: EventRow): boolean {
                 {{ t('billing::payments.admin.drift_none') }}
             </p>
             <div v-else class="overflow-x-auto rounded-xl border">
-                <table class="w-full text-sm">
-                    <thead class="bg-muted/50 text-left">
-                        <tr>
-                            <th class="px-4 py-2 font-medium">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>
                                 {{ t('billing::payments.admin.drift_tenant') }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{
                                     t('billing::payments.admin.drift_provider')
                                 }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('billing::payments.admin.drift_code') }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('billing::payments.admin.drift_checked') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="row in drift"
-                            :key="row.tenant_id"
-                            class="border-t"
-                        >
-                            <td class="px-4 py-2">#{{ row.tenant_id }}</td>
-                            <td class="px-4 py-2">{{ row.provider_status }}</td>
-                            <td class="px-4 py-2">{{ row.drift }}</td>
-                            <td class="px-4 py-2">
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-for="row in drift" :key="row.tenant_id">
+                            <TableCell>#{{ row.tenant_id }}</TableCell>
+                            <TableCell>{{ row.provider_status }}</TableCell>
+                            <TableCell>{{ row.drift }}</TableCell>
+                            <TableCell>
                                 {{
                                     row.last_reconciled_at
                                         ? formatDateTime(row.last_reconciled_at)
                                         : '–'
                                 }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </section>
     </div>

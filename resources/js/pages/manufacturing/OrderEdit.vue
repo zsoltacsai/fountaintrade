@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -280,20 +288,20 @@ const cancel = (): void => {
             <p class="text-xs text-muted-foreground">
                 {{ t('manufacturing::orders.edit.costs_estimate') }}
             </p>
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="border-b text-left">
-                        <th class="py-2" />
-                        <th>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead></TableHead>
+                        <TableHead>
                             {{ t('manufacturing::orders.edit.cost_planned') }}
-                        </th>
-                        <th>
+                        </TableHead>
+                        <TableHead>
                             {{ t('manufacturing::orders.edit.cost_actual') }}
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
+                        </TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow
                         v-for="key in [
                             'material',
                             'labor',
@@ -303,16 +311,15 @@ const cancel = (): void => {
                             'unit_cost',
                         ] as const"
                         :key="key"
-                        class="border-b"
                     >
-                        <td class="py-2">
+                        <TableCell>
                             {{ t(`manufacturing::orders.edit.cost_${key}`) }}
-                        </td>
-                        <td>{{ planned_costs?.[key] ?? '' }}</td>
-                        <td>{{ costs?.[key] ?? '' }}</td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                        <TableCell>{{ planned_costs?.[key] ?? '' }}</TableCell>
+                        <TableCell>{{ costs?.[key] ?? '' }}</TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
             <p
                 v-if="costs?.incomplete || planned_costs?.incomplete"
                 class="text-sm text-destructive"
@@ -325,33 +332,46 @@ const cancel = (): void => {
             <h2 class="text-sm font-medium">
                 {{ t('manufacturing::orders.edit.components') }}
             </h2>
-            <table class="w-full text-sm" data-test="order-components">
-                <thead>
-                    <tr class="border-b text-left">
-                        <th class="py-2">SKU</th>
-                        <th>{{ t('manufacturing::orders.edit.required') }}</th>
-                        <th>{{ t('manufacturing::orders.edit.consumed') }}</th>
-                        <th>{{ t('manufacturing::orders.edit.on_hand') }}</th>
-                        <th>{{ t('manufacturing::orders.edit.expired') }}</th>
-                        <th>{{ t('manufacturing::orders.edit.reserved') }}</th>
-                        <th>{{ t('manufacturing::orders.edit.free') }}</th>
-                        <th>{{ t('manufacturing::orders.edit.shortage') }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
+            <Table data-test="order-components">
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>SKU</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::orders.edit.required')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::orders.edit.consumed')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::orders.edit.on_hand')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::orders.edit.expired')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::orders.edit.reserved')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::orders.edit.free')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::orders.edit.shortage')
+                        }}</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow
                         v-for="component in order.components"
                         :key="component.line_no"
-                        class="border-b"
                     >
-                        <td class="py-2">{{ component.product.sku }}</td>
-                        <td>{{ component.required }}</td>
-                        <td>{{ component.consumed }}</td>
-                        <td>{{ component.on_hand ?? '' }}</td>
-                        <td>{{ component.expired ?? '' }}</td>
-                        <td>{{ component.reserved ?? '' }}</td>
-                        <td>{{ component.free ?? '' }}</td>
-                        <td
+                        <TableCell>{{ component.product.sku }}</TableCell>
+                        <TableCell>{{ component.required }}</TableCell>
+                        <TableCell>{{ component.consumed }}</TableCell>
+                        <TableCell>{{ component.on_hand ?? '' }}</TableCell>
+                        <TableCell>{{ component.expired ?? '' }}</TableCell>
+                        <TableCell>{{ component.reserved ?? '' }}</TableCell>
+                        <TableCell>{{ component.free ?? '' }}</TableCell>
+                        <TableCell
                             :class="
                                 component.shortage &&
                                 component.shortage !== '0.000'
@@ -360,10 +380,10 @@ const cancel = (): void => {
                             "
                         >
                             {{ component.shortage ?? '' }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </section>
 
         <section
@@ -373,29 +393,31 @@ const cancel = (): void => {
             <h2 class="text-sm font-medium">
                 {{ t('manufacturing::orders.edit.completions') }}
             </h2>
-            <table class="w-full text-sm" data-test="order-completions">
-                <thead>
-                    <tr class="border-b text-left">
-                        <th class="py-2">
+            <Table data-test="order-completions">
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>
                             {{ t('manufacturing::orders.edit.sequence') }}
-                        </th>
-                        <th>{{ t('manufacturing::orders.edit.good') }}</th>
-                        <th>{{ t('manufacturing::orders.edit.scrap') }}</th>
-                        <th>{{ t('manufacturing::orders.edit.lot') }}</th>
-                        <th v-if="can_manage" />
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="row in completions"
-                        :key="row.id"
-                        class="border-b"
-                    >
-                        <td class="py-2">{{ row.sequence }}</td>
-                        <td>{{ row.good_quantity }}</td>
-                        <td>{{ row.scrap_quantity }}</td>
-                        <td>{{ row.lot_number ?? '' }}</td>
-                        <td v-if="can_manage">
+                        </TableHead>
+                        <TableHead>{{
+                            t('manufacturing::orders.edit.good')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::orders.edit.scrap')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::orders.edit.lot')
+                        }}</TableHead>
+                        <TableHead v-if="can_manage"></TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="row in completions" :key="row.id">
+                        <TableCell>{{ row.sequence }}</TableCell>
+                        <TableCell>{{ row.good_quantity }}</TableCell>
+                        <TableCell>{{ row.scrap_quantity }}</TableCell>
+                        <TableCell>{{ row.lot_number ?? '' }}</TableCell>
+                        <TableCell v-if="can_manage">
                             <span v-if="row.type === 'reversal'">
                                 {{ t('manufacturing::orders.edit.reversal') }}
                             </span>
@@ -412,10 +434,10 @@ const cancel = (): void => {
                             >
                                 {{ t('manufacturing::orders.edit.reverse') }}
                             </Button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
             <Input
                 v-if="can_manage"
                 v-model="reverseForm.reason"

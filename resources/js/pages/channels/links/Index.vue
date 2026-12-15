@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -95,64 +103,73 @@ const exclude = (productId: number) =>
             {{ t('channels::channels.links.empty') }}
         </p>
 
-        <table v-else class="w-full text-left text-sm">
-            <thead>
-                <tr class="border-b">
-                    <th class="py-2">
-                        {{ t('channels::channels.links.columns.product') }}
-                    </th>
-                    <th class="py-2">
-                        {{ t('channels::channels.links.columns.external') }}
-                    </th>
-                    <th class="py-2">
-                        {{ t('channels::channels.links.columns.status') }}
-                    </th>
-                    <th class="py-2">
-                        {{ t('channels::channels.links.columns.matched_by') }}
-                    </th>
-                    <th v-if="can_manage" class="py-2" />
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="link in links" :key="link.id" class="border-b">
-                    <td class="py-2">
-                        {{ link.product_sku }} {{ link.product_name }}
-                    </td>
-                    <td class="py-2">
-                        {{ link.external_sku ?? link.external_id }}
-                    </td>
-                    <td class="py-2">
-                        {{
-                            t(`channels::channels.links.status.${link.status}`)
-                        }}
-                    </td>
-                    <td class="py-2">
-                        {{
-                            t(
-                                `channels::channels.links.matched_by.${link.matched_by}`,
-                            )
-                        }}
-                    </td>
-                    <td v-if="can_manage" class="flex gap-2 py-2">
-                        <Button
-                            v-if="link.status !== 'excluded'"
-                            size="sm"
-                            variant="outline"
-                            @click="exclude(link.product_id)"
-                        >
-                            {{ t('channels::channels.links.exclude') }}
-                        </Button>
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            @click="remove(link.id)"
-                        >
-                            {{ t('channels::channels.links.remove') }}
-                        </Button>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+        <div
+            v-else
+            class="overflow-hidden rounded-xl border bg-card shadow-card"
+        >
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>
+                            {{ t('channels::channels.links.columns.product') }}
+                        </TableHead>
+                        <TableHead>
+                            {{ t('channels::channels.links.columns.external') }}
+                        </TableHead>
+                        <TableHead>
+                            {{ t('channels::channels.links.columns.status') }}
+                        </TableHead>
+                        <TableHead>
+                            {{
+                                t('channels::channels.links.columns.matched_by')
+                            }}
+                        </TableHead>
+                        <TableHead v-if="can_manage"></TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="link in links" :key="link.id">
+                        <TableCell>
+                            {{ link.product_sku }} {{ link.product_name }}
+                        </TableCell>
+                        <TableCell>
+                            {{ link.external_sku ?? link.external_id }}
+                        </TableCell>
+                        <TableCell>
+                            {{
+                                t(
+                                    `channels::channels.links.status.${link.status}`,
+                                )
+                            }}
+                        </TableCell>
+                        <TableCell>
+                            {{
+                                t(
+                                    `channels::channels.links.matched_by.${link.matched_by}`,
+                                )
+                            }}
+                        </TableCell>
+                        <TableCell v-if="can_manage" class="flex gap-2">
+                            <Button
+                                v-if="link.status !== 'excluded'"
+                                size="sm"
+                                variant="outline"
+                                @click="exclude(link.product_id)"
+                            >
+                                {{ t('channels::channels.links.exclude') }}
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                @click="remove(link.id)"
+                            >
+                                {{ t('channels::channels.links.remove') }}
+                            </Button>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
+        </div>
 
         <div class="flex items-center gap-3 text-sm">
             <Button

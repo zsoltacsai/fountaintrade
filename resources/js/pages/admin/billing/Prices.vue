@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { useI18n } from '@/composables/useI18n';
 import { index as billingIndex } from '@/routes/admin/billing';
@@ -86,37 +94,33 @@ function fieldError(
             <h2 class="text-lg font-medium">
                 {{ t('billing::prices.admin.versions') }}
             </h2>
-            <div class="overflow-x-auto rounded-xl border">
-                <table class="w-full text-sm">
-                    <thead class="bg-muted/50 text-left">
-                        <tr>
-                            <th class="px-4 py-2 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>
                                 {{ t('billing::prices.admin.version') }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('billing::prices.admin.status') }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('billing::prices.admin.rows') }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('billing::prices.admin.valid_from') }}
-                            </th>
-                            <th class="px-4 py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('billing::prices.admin.created_at') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="row in versions"
-                            :key="row.version"
-                            class="border-t"
-                        >
-                            <td class="px-4 py-2 font-medium">
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-for="row in versions" :key="row.version">
+                            <TableCell class="font-medium">
                                 v{{ row.version }}
-                            </td>
-                            <td class="px-4 py-2">
+                            </TableCell>
+                            <TableCell>
                                 <span
                                     class="rounded-full border px-2 py-0.5 text-xs"
                                 >
@@ -126,33 +130,33 @@ function fieldError(
                                         )
                                     }}
                                 </span>
-                            </td>
-                            <td class="px-4 py-2">{{ row.rows }}</td>
-                            <td class="px-4 py-2 text-muted-foreground">
+                            </TableCell>
+                            <TableCell>{{ row.rows }}</TableCell>
+                            <TableCell class="text-muted-foreground">
                                 {{
                                     row.valid_from
                                         ? formatDate(row.valid_from)
                                         : '—'
                                 }}
-                            </td>
-                            <td class="px-4 py-2 text-muted-foreground">
+                            </TableCell>
+                            <TableCell class="text-muted-foreground">
                                 {{
                                     row.created_at
                                         ? formatDate(row.created_at)
                                         : '—'
                                 }}
-                            </td>
-                        </tr>
-                        <tr v-if="versions.length === 0">
-                            <td
+                            </TableCell>
+                        </TableRow>
+                        <TableRow v-if="versions.length === 0">
+                            <TableCell
                                 colspan="5"
-                                class="px-4 py-6 text-center text-muted-foreground"
+                                class="text-center text-muted-foreground"
                             >
                                 {{ t('billing::prices.admin.empty') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </section>
 
@@ -170,17 +174,16 @@ function fieldError(
                 </p>
             </div>
 
-            <div class="overflow-x-auto rounded-xl border">
-                <table class="w-full text-sm">
-                    <thead class="bg-muted/50 text-left">
-                        <tr>
-                            <th class="px-3 py-2 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>
                                 {{ t('billing::prices.admin.item') }}
-                            </th>
-                            <th
+                            </TableHead>
+                            <TableHead
                                 v-for="currency in currencies"
                                 :key="currency"
-                                class="px-3 py-2 font-medium"
                             >
                                 {{ currency }}
                                 <span
@@ -189,16 +192,16 @@ function fieldError(
                                     {{ t('billing::prices.admin.monthly') }} /
                                     {{ t('billing::prices.admin.yearly') }}
                                 </span>
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="item in items"
                             :key="item.key"
-                            class="border-t align-top"
+                            class="align-top"
                         >
-                            <th class="px-3 py-2 text-left font-medium">
+                            <TableHead>
                                 {{ itemName(item) }}
                                 <span
                                     class="block text-xs font-normal text-muted-foreground"
@@ -207,11 +210,10 @@ function fieldError(
                                         t(`billing::prices.admin.${item.type}`)
                                     }}
                                 </span>
-                            </th>
-                            <td
+                            </TableHead>
+                            <TableCell
                                 v-for="currency in currencies"
                                 :key="currency"
-                                class="px-3 py-2"
                             >
                                 <div class="flex gap-1">
                                     <template
@@ -255,10 +257,10 @@ function fieldError(
                                         </div>
                                     </template>
                                 </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
 
             <label class="flex max-w-xl flex-col gap-1 text-sm">

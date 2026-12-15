@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import { useI18n } from '@/composables/useI18n';
@@ -34,56 +42,63 @@ const { t, formatCurrency, formatDate } = useI18n();
             {{ t('billing::invoices.empty') }}
         </p>
 
-        <table v-else class="w-full text-left text-sm">
-            <thead>
-                <tr class="border-b text-muted-foreground">
-                    <th class="py-2 pr-4 font-medium">
-                        {{ t('billing::invoices.paid_at') }}
-                    </th>
-                    <th class="py-2 pr-4 font-medium">
-                        {{ t('billing::invoices.period') }}
-                    </th>
-                    <th class="py-2 pr-4 font-medium">
-                        {{ t('billing::invoices.amount') }}
-                    </th>
-                    <th class="py-2"></th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr
-                    v-for="invoice in invoices"
-                    :key="invoice.id"
-                    class="border-b"
-                >
-                    <td class="py-2 pr-4">
-                        {{ invoice.paid_at ? formatDate(invoice.paid_at) : '' }}
-                    </td>
-                    <td class="py-2 pr-4">
-                        <template
-                            v-if="invoice.period_start && invoice.period_end"
-                        >
-                            {{ formatDate(invoice.period_start) }} –
-                            {{ formatDate(invoice.period_end) }}
-                        </template>
-                    </td>
-                    <td class="py-2 pr-4">
-                        {{ formatCurrency(invoice.gross) }}
-                    </td>
-                    <td class="py-2 text-right">
-                        <a
-                            v-if="invoice.can_download"
-                            :href="`/app/billing/invoices/${invoice.id}/pdf`"
-                            class="underline"
-                        >
-                            {{ t('billing::invoices.download') }}
-                        </a>
-                        <span v-else class="text-muted-foreground">{{
-                            t('billing::invoices.pending')
-                        }}</span>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+        <div
+            v-else
+            class="overflow-hidden rounded-xl border bg-card shadow-card"
+        >
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>
+                            {{ t('billing::invoices.paid_at') }}
+                        </TableHead>
+                        <TableHead>
+                            {{ t('billing::invoices.period') }}
+                        </TableHead>
+                        <TableHead>
+                            {{ t('billing::invoices.amount') }}
+                        </TableHead>
+                        <TableHead></TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="invoice in invoices" :key="invoice.id">
+                        <TableCell>
+                            {{
+                                invoice.paid_at
+                                    ? formatDate(invoice.paid_at)
+                                    : ''
+                            }}
+                        </TableCell>
+                        <TableCell>
+                            <template
+                                v-if="
+                                    invoice.period_start && invoice.period_end
+                                "
+                            >
+                                {{ formatDate(invoice.period_start) }} –
+                                {{ formatDate(invoice.period_end) }}
+                            </template>
+                        </TableCell>
+                        <TableCell>
+                            {{ formatCurrency(invoice.gross) }}
+                        </TableCell>
+                        <TableCell class="text-right">
+                            <a
+                                v-if="invoice.can_download"
+                                :href="`/app/billing/invoices/${invoice.id}/pdf`"
+                                class="underline"
+                            >
+                                {{ t('billing::invoices.download') }}
+                            </a>
+                            <span v-else class="text-muted-foreground">{{
+                                t('billing::invoices.pending')
+                            }}</span>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
+        </div>
 
         <Link :href="overview().url" class="text-sm underline">
             {{ t('billing::invoices.back') }}

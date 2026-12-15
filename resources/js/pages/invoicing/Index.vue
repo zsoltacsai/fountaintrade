@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -1148,36 +1156,36 @@ const reconcileInvoice = (invoice: Invoice): void => {
             </Button>
         </form>
 
-        <div class="overflow-x-auto rounded-lg border border-border">
-            <table class="w-full border-collapse text-sm">
-                <thead class="bg-muted/40 text-left text-muted-foreground">
-                    <tr>
-                        <th class="p-3 font-medium">#</th>
-                        <th class="p-3 font-medium">
+        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>#</TableHead>
+                        <TableHead>
                             {{ t('invoicing::invoicing.form.buyer_name') }}
-                        </th>
-                        <th class="p-3 font-medium">
+                        </TableHead>
+                        <TableHead>
                             {{ t('invoicing::invoicing.totals.gross') }}
-                        </th>
-                        <th class="p-3 font-medium">
+                        </TableHead>
+                        <TableHead>
                             {{ t('invoicing::invoicing.form.lines') }}
-                        </th>
-                        <th class="p-3 text-right font-medium"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
+                        </TableHead>
+                        <TableHead class="text-right"></TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow
                         v-for="invoice in invoices"
                         :key="invoice.id"
-                        class="border-t border-border align-top"
+                        class="align-top"
                     >
-                        <td class="p-3 font-mono text-xs">
+                        <TableCell class="font-mono text-xs">
                             {{ invoice.invoice_number ?? invoice.id }}
                             <div class="text-muted-foreground">
                                 {{ invoice.status_label }}
                             </div>
-                        </td>
-                        <td class="p-3">
+                        </TableCell>
+                        <TableCell>
                             <div class="font-medium">
                                 {{ invoice.buyer_name }}
                             </div>
@@ -1192,8 +1200,8 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                 {{ invoice.buyer_postal_code ?? '' }}
                                 {{ invoice.buyer_city ?? '' }}
                             </div>
-                        </td>
-                        <td class="p-3">
+                        </TableCell>
+                        <TableCell>
                             <div class="font-medium">
                                 {{ invoice.gross_total_formatted }}
                             </div>
@@ -1203,8 +1211,8 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                 {{ t('invoicing::invoicing.totals.vat') }}:
                                 {{ invoice.vat_total_formatted }}
                             </div>
-                        </td>
-                        <td class="p-3">
+                        </TableCell>
+                        <TableCell>
                             <div
                                 v-for="line in invoice.lines"
                                 :key="line.id"
@@ -1213,8 +1221,8 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                 {{ line.quantity }} × {{ line.description }} —
                                 {{ line.gross_total_formatted }}
                             </div>
-                        </td>
-                        <td class="p-3 text-right">
+                        </TableCell>
+                        <TableCell class="text-right">
                             <div class="flex justify-end gap-2">
                                 <Button
                                     v-if="invoice.has_pdf"
@@ -1326,22 +1334,22 @@ const reconcileInvoice = (invoice: Invoice): void => {
                                     </Button>
                                 </template>
                             </div>
-                        </td>
-                    </tr>
-                    <tr v-if="invoices.length === 0">
-                        <td
+                        </TableCell>
+                    </TableRow>
+                    <TableRow v-if="invoices.length === 0">
+                        <TableCell
                             colspan="5"
-                            class="p-6 text-center text-muted-foreground"
+                            class="text-center text-muted-foreground"
                         >
                             {{
                                 filters.search || filters.status
                                     ? t('invoicing::invoicing.list.no_results')
                                     : t('invoicing::invoicing.empty')
                             }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
 
         <nav

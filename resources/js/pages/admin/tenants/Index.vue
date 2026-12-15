@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { useI18n } from '@/composables/useI18n';
@@ -94,34 +102,30 @@ function apply(): void {
             </button>
         </form>
 
-        <div class="overflow-x-auto rounded-xl border">
-            <table class="w-full text-sm">
-                <thead class="bg-muted/50 text-left">
-                    <tr>
-                        <th class="px-4 py-2 font-medium">
+        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>
                             {{ t('admin.tenants.name') }}
-                        </th>
-                        <th class="px-4 py-2 font-medium">
+                        </TableHead>
+                        <TableHead>
                             {{ t('admin.tenants.plan') }}
-                        </th>
-                        <th class="px-4 py-2 font-medium">
+                        </TableHead>
+                        <TableHead>
                             {{ t('admin.tenants.status') }}
-                        </th>
-                        <th class="px-4 py-2 font-medium">
+                        </TableHead>
+                        <TableHead>
                             {{ t('admin.tenants.users') }}
-                        </th>
-                        <th class="px-4 py-2 font-medium">
+                        </TableHead>
+                        <TableHead>
                             {{ t('admin.tenants.created') }}
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="tenant in tenants.data"
-                        :key="tenant.id"
-                        class="border-t"
-                    >
-                        <td class="px-4 py-2">
+                        </TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="tenant in tenants.data" :key="tenant.id">
+                        <TableCell>
                             <Link
                                 :href="`/admin/tenants/${tenant.id}`"
                                 class="font-medium underline-offset-4 hover:underline"
@@ -133,11 +137,11 @@ function apply(): void {
                             >
                                 {{ tenant.slug }}
                             </span>
-                        </td>
-                        <td class="px-4 py-2">
+                        </TableCell>
+                        <TableCell>
                             {{ tenant.plan_name ?? '—' }}
-                        </td>
-                        <td class="px-4 py-2">
+                        </TableCell>
+                        <TableCell>
                             <span
                                 class="rounded-full border px-2 py-0.5 text-xs"
                             >
@@ -145,22 +149,22 @@ function apply(): void {
                                     statusLabels[tenant.status] ?? tenant.status
                                 }}
                             </span>
-                        </td>
-                        <td class="px-4 py-2">{{ tenant.users_count }}</td>
-                        <td class="px-4 py-2 text-muted-foreground">
+                        </TableCell>
+                        <TableCell>{{ tenant.users_count }}</TableCell>
+                        <TableCell class="text-muted-foreground">
                             {{ tenant.created_at?.slice(0, 10) }}
-                        </td>
-                    </tr>
-                    <tr v-if="tenants.data.length === 0">
-                        <td
+                        </TableCell>
+                    </TableRow>
+                    <TableRow v-if="tenants.data.length === 0">
+                        <TableCell
                             colspan="5"
-                            class="px-4 py-6 text-center text-muted-foreground"
+                            class="text-center text-muted-foreground"
                         >
                             {{ t('admin.tenants.empty') }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
 
         <div class="flex items-center justify-between text-sm">

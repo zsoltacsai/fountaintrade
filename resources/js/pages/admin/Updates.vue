@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from '@/composables/useI18n';
@@ -548,53 +556,52 @@ onBeforeUnmount(stopPolling);
                 {{ t('admin.updates.history_empty') }}
             </p>
             <div v-else class="mt-3 overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead class="text-xs text-muted-foreground">
-                        <tr>
-                            <th class="py-1 pr-4 font-medium">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>
                                 {{ t('admin.updates.col_time') }}
-                            </th>
-                            <th class="py-1 pr-4 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('admin.updates.col_command') }}
-                            </th>
-                            <th class="py-1 pr-4 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('admin.updates.col_versions') }}
-                            </th>
-                            <th class="py-1 pr-4 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('admin.updates.col_status') }}
-                            </th>
-                            <th class="py-1 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('admin.updates.col_message') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="entry in history"
                             :key="entry.deploy_id"
-                            class="border-t"
                         >
-                            <td class="py-1.5 pr-4 whitespace-nowrap">
+                            <TableCell class="whitespace-nowrap">
                                 {{ formatDateTime(entry.ts) }}
-                            </td>
-                            <td class="py-1.5 pr-4 font-mono text-xs">
+                            </TableCell>
+                            <TableCell class="font-mono text-xs">
                                 {{ entry.command }}
-                            </td>
-                            <td
-                                class="py-1.5 pr-4 font-mono text-xs whitespace-nowrap"
+                            </TableCell>
+                            <TableCell
+                                class="font-mono text-xs whitespace-nowrap"
                             >
                                 {{ entry.from_version ?? '-' }} →
                                 {{ entry.to_version ?? '-' }}
-                            </td>
-                            <td class="py-1.5 pr-4">
+                            </TableCell>
+                            <TableCell>
                                 {{ statusLabel(entry.status) }}
-                            </td>
-                            <td class="py-1.5 text-xs text-muted-foreground">
+                            </TableCell>
+                            <TableCell class="text-xs text-muted-foreground">
                                 {{ entry.message }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </section>
     </div>

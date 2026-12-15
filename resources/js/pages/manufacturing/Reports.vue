@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -173,38 +181,26 @@ const display = (value: Cell): string =>
             </p>
 
             <div v-else class="overflow-x-auto">
-                <table class="w-full text-sm" data-test="report-table">
-                    <thead>
-                        <tr class="border-b text-left">
-                            <th
-                                v-for="column in columns"
-                                :key="column"
-                                class="py-2 pr-3"
-                            >
+                <Table data-test="report-table">
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead v-for="column in columns" :key="column">
                                 {{
                                     t(
                                         `manufacturing::reports.columns.${column}`,
                                     )
                                 }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="(row, index) in rows"
-                            :key="index"
-                            class="border-b"
-                        >
-                            <td
-                                v-for="column in columns"
-                                :key="column"
-                                class="py-2 pr-3"
-                            >
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-for="(row, index) in rows" :key="index">
+                            <TableCell v-for="column in columns" :key="column">
                                 {{ display(row[column] ?? null) }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </template>
     </div>

@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -55,7 +63,7 @@ const whereUsed = async (): Promise<void> => {
     <Head :title="t('manufacturing::boms.title')" />
 
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
-        <div class="flex items-start justify-between gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-4">
             <Heading
                 :title="t('manufacturing::boms.title')"
                 :description="t('manufacturing::boms.description')"
@@ -96,43 +104,61 @@ const whereUsed = async (): Promise<void> => {
             {{ t('manufacturing::boms.list.empty') }}
         </p>
 
-        <table v-else class="w-full text-sm" data-test="bom-table">
-            <thead>
-                <tr class="border-b text-left">
-                    <th class="py-2">SKU</th>
-                    <th>{{ t('manufacturing::boms.edit.name') }}</th>
-                    <th>{{ t('manufacturing::boms.list.version') }}</th>
-                    <th>{{ t('manufacturing::boms.list.lines') }}</th>
-                    <th>{{ t('manufacturing::boms.list.valid') }}</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="bom in boms" :key="bom.id" class="border-b">
-                    <td class="py-2">
-                        <Link
-                            :href="`/app/manufacturing/boms/${bom.id}`"
-                            class="underline"
-                            >{{ bom.product.sku }}</Link
+        <div
+            v-else
+            class="overflow-hidden rounded-xl border bg-card shadow-card"
+        >
+            <Table data-test="bom-table">
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>SKU</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::boms.edit.name')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::boms.list.version')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::boms.list.lines')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::boms.list.valid')
+                        }}</TableHead>
+                        <TableHead></TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="bom in boms" :key="bom.id">
+                        <TableCell>
+                            <Link
+                                :href="`/app/manufacturing/boms/${bom.id}`"
+                                class="underline"
+                                >{{ bom.product.sku }}</Link
+                            >
+                        </TableCell>
+                        <TableCell>{{ bom.product.name }}</TableCell>
+                        <TableCell
+                            >v{{ bom.version }} ·
+                            {{ bom.status_label }}</TableCell
                         >
-                    </td>
-                    <td>{{ bom.product.name }}</td>
-                    <td>v{{ bom.version }} · {{ bom.status_label }}</td>
-                    <td>{{ bom.lines_count }}</td>
-                    <td>
-                        {{ bom.valid_from ?? '' }}
-                        {{ bom.valid_to ? '– ' + bom.valid_to : '' }}
-                    </td>
-                    <td class="text-amber-600">
-                        {{
-                            bom.has_archived_component
-                                ? t('manufacturing::boms.list.archived_warning')
-                                : ''
-                        }}
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+                        <TableCell>{{ bom.lines_count }}</TableCell>
+                        <TableCell>
+                            {{ bom.valid_from ?? '' }}
+                            {{ bom.valid_to ? '– ' + bom.valid_to : '' }}
+                        </TableCell>
+                        <TableCell class="text-amber-600">
+                            {{
+                                bom.has_archived_component
+                                    ? t(
+                                          'manufacturing::boms.list.archived_warning',
+                                      )
+                                    : ''
+                            }}
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
+        </div>
 
         <div v-if="pagination.last_page > 1" class="flex gap-2 text-sm">
             <Button

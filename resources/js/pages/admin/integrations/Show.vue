@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router, useForm, useHttp } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { useI18n } from '@/composables/useI18n';
@@ -555,59 +563,55 @@ function dismiss(): void {
                 {{ t('admin.integrations.calls.empty') }}
             </p>
             <div v-else class="mt-2 overflow-x-auto">
-                <table class="w-full text-left text-xs">
-                    <thead class="text-muted-foreground">
-                        <tr>
-                            <th class="py-1 pr-3">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>
                                 {{ t('admin.integrations.calls.time') }}
-                            </th>
-                            <th class="py-1 pr-3">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('admin.integrations.calls.request') }}
-                            </th>
-                            <th class="py-1 pr-3">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('admin.integrations.calls.status') }}
-                            </th>
-                            <th class="py-1 pr-3">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('admin.integrations.calls.invoice') }}
-                            </th>
-                            <th class="py-1 pr-3">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('admin.integrations.calls.ip') }}
-                            </th>
-                            <th class="py-1">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('admin.integrations.calls.request_id') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="call in calls"
-                            :key="call.id"
-                            class="border-t"
-                        >
-                            <td class="py-1 pr-3">
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-for="call in calls" :key="call.id">
+                            <TableCell>
                                 {{ formatDateTime(call.occurred_at) }}
-                            </td>
-                            <td class="py-1 pr-3 font-mono">
+                            </TableCell>
+                            <TableCell class="font-mono">
                                 {{ call.method }} {{ call.route }}
-                            </td>
-                            <td class="py-1 pr-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ call.status
                                 }}<span v-if="call.error_code">
                                     · {{ call.error_code }}</span
                                 ><span v-if="call.replayed"> · ↺</span>
-                            </td>
-                            <td class="py-1 pr-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ call.invoice_id ?? '–' }}
-                            </td>
-                            <td class="py-1 pr-3 font-mono">
+                            </TableCell>
+                            <TableCell class="font-mono">
                                 {{ call.ip ?? '–' }}
-                            </td>
-                            <td class="py-1 font-mono">
+                            </TableCell>
+                            <TableCell class="font-mono">
                                 {{ call.request_id }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </section>
     </div>

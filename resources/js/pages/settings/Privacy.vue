@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -215,39 +223,38 @@ function allowedLabel(value: boolean | undefined): string {
             </p>
 
             <div v-else class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead class="text-muted-foreground">
-                        <tr>
-                            <th class="py-2 pe-4 font-medium">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>
                                 {{ t('settings.privacy.history.date') }}
-                            </th>
-                            <th class="py-2 pe-4 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('settings.privacy.history.analytics') }}
-                            </th>
-                            <th class="py-2 pe-4 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('settings.privacy.history.marketing') }}
-                            </th>
-                            <th class="py-2 font-medium">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('settings.privacy.history.source') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="entry in props.history"
                             :key="entry.id"
-                            class="border-t"
                         >
-                            <td class="py-2 pe-4">
+                            <TableCell>
                                 {{ formatDateTime(entry.recordedAt) }}
-                            </td>
-                            <td class="py-2 pe-4">
+                            </TableCell>
+                            <TableCell>
                                 {{ allowedLabel(entry.categories.analytics) }}
-                            </td>
-                            <td class="py-2 pe-4">
+                            </TableCell>
+                            <TableCell>
                                 {{ allowedLabel(entry.categories.marketing) }}
-                            </td>
-                            <td class="py-2">
+                            </TableCell>
+                            <TableCell>
                                 {{ sourceLabel(entry.source) }}
                                 <span
                                     v-if="entry.globalPrivacyControl"
@@ -255,10 +262,10 @@ function allowedLabel(value: boolean | undefined): string {
                                 >
                                     {{ t('settings.privacy.gpc_marker') }}
                                 </span>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </section>
 

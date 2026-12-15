@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -214,118 +222,132 @@ const link = (candidateId: number, productId: number) =>
             <p v-if="candidates.length === 0" class="text-sm">
                 {{ t('channels::channels.wizard.empty') }}
             </p>
-            <table v-else class="w-full text-left text-sm">
-                <thead>
-                    <tr class="border-b">
-                        <th v-if="bucket === 'matched'" class="py-2" />
-                        <th class="py-2">
-                            {{ t('channels::channels.wizard.columns.shop') }}
-                        </th>
-                        <th class="py-2">
-                            {{ t('channels::channels.wizard.columns.sku') }}
-                        </th>
-                        <th class="py-2">
-                            {{ t('channels::channels.wizard.columns.product') }}
-                        </th>
-                        <th class="py-2">
-                            {{
-                                t('channels::channels.wizard.columns.decision')
-                            }}
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="candidate in candidates"
-                        :key="candidate.id"
-                        class="border-b align-top"
-                    >
-                        <td v-if="bucket === 'matched'" class="py-2">
-                            <input
-                                v-model="selected"
-                                type="checkbox"
-                                :value="candidate.id"
-                                :disabled="candidate.decision !== 'pending'"
-                            />
-                        </td>
-                        <td class="py-2">{{ candidate.name }}</td>
-                        <td class="py-2">
-                            {{ candidate.external_sku }}
-                            <span v-if="candidate.reason" class="text-xs">
+            <div
+                v-else
+                class="overflow-hidden rounded-xl border bg-card shadow-card"
+            >
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead v-if="bucket === 'matched'"></TableHead>
+                            <TableHead>
+                                {{
+                                    t('channels::channels.wizard.columns.shop')
+                                }}
+                            </TableHead>
+                            <TableHead>
+                                {{ t('channels::channels.wizard.columns.sku') }}
+                            </TableHead>
+                            <TableHead>
                                 {{
                                     t(
-                                        `channels::channels.wizard.reason.${candidate.reason}`,
+                                        'channels::channels.wizard.columns.product',
                                     )
                                 }}
-                            </span>
-                        </td>
-                        <td class="py-2">
-                            <template v-if="candidate.matched_product_id">
-                                {{ candidate.matched_product_sku }}
-                                {{ candidate.matched_product_name }}
-                            </template>
-                            <div
-                                v-else-if="
-                                    can_manage &&
-                                    candidate.decision === 'pending'
-                                "
-                                class="flex flex-col gap-1"
-                            >
-                                <form
-                                    class="flex gap-2"
-                                    @submit.prevent="search(candidate.id)"
-                                >
-                                    <Input
-                                        v-model="terms[candidate.id]"
-                                        maxlength="100"
-                                        :placeholder="
-                                            t(
-                                                'channels::channels.wizard.search_product',
-                                            )
-                                        "
-                                    />
-                                </form>
-                                <Button
-                                    v-for="product in found[candidate.id] ?? []"
-                                    :key="product.id"
-                                    size="sm"
-                                    variant="outline"
-                                    @click="link(candidate.id, product.id)"
-                                >
+                            </TableHead>
+                            <TableHead>
+                                {{
+                                    t(
+                                        'channels::channels.wizard.columns.decision',
+                                    )
+                                }}
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
+                            v-for="candidate in candidates"
+                            :key="candidate.id"
+                            class="align-top"
+                        >
+                            <TableCell v-if="bucket === 'matched'">
+                                <input
+                                    v-model="selected"
+                                    type="checkbox"
+                                    :value="candidate.id"
+                                    :disabled="candidate.decision !== 'pending'"
+                                />
+                            </TableCell>
+                            <TableCell>{{ candidate.name }}</TableCell>
+                            <TableCell>
+                                {{ candidate.external_sku }}
+                                <span v-if="candidate.reason" class="text-xs">
                                     {{
                                         t(
-                                            'channels::channels.wizard.link_product',
+                                            `channels::channels.wizard.reason.${candidate.reason}`,
                                         )
-                                    }}: {{ product.sku }} {{ product.name }}
-                                </Button>
-                            </div>
-                        </td>
-                        <td class="py-2">
-                            {{
-                                t(
-                                    `channels::channels.wizard.decision.${candidate.decision}`,
-                                )
-                            }}
-                            <Button
-                                v-if="
-                                    can_manage &&
-                                    candidate.decision === 'pending' &&
-                                    bucket !== 'matched'
-                                "
-                                size="sm"
-                                variant="outline"
-                                @click="
-                                    post(
-                                        `${run.id}/candidates/${candidate.id}/dismiss`,
+                                    }}
+                                </span>
+                            </TableCell>
+                            <TableCell>
+                                <template v-if="candidate.matched_product_id">
+                                    {{ candidate.matched_product_sku }}
+                                    {{ candidate.matched_product_name }}
+                                </template>
+                                <div
+                                    v-else-if="
+                                        can_manage &&
+                                        candidate.decision === 'pending'
+                                    "
+                                    class="flex flex-col gap-1"
+                                >
+                                    <form
+                                        class="flex gap-2"
+                                        @submit.prevent="search(candidate.id)"
+                                    >
+                                        <Input
+                                            v-model="terms[candidate.id]"
+                                            maxlength="100"
+                                            :placeholder="
+                                                t(
+                                                    'channels::channels.wizard.search_product',
+                                                )
+                                            "
+                                        />
+                                    </form>
+                                    <Button
+                                        v-for="product in found[candidate.id] ??
+                                        []"
+                                        :key="product.id"
+                                        size="sm"
+                                        variant="outline"
+                                        @click="link(candidate.id, product.id)"
+                                    >
+                                        {{
+                                            t(
+                                                'channels::channels.wizard.link_product',
+                                            )
+                                        }}: {{ product.sku }} {{ product.name }}
+                                    </Button>
+                                </div>
+                            </TableCell>
+                            <TableCell>
+                                {{
+                                    t(
+                                        `channels::channels.wizard.decision.${candidate.decision}`,
                                     )
-                                "
-                            >
-                                {{ t('channels::channels.wizard.dismiss') }}
-                            </Button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                                }}
+                                <Button
+                                    v-if="
+                                        can_manage &&
+                                        candidate.decision === 'pending' &&
+                                        bucket !== 'matched'
+                                    "
+                                    size="sm"
+                                    variant="outline"
+                                    @click="
+                                        post(
+                                            `${run.id}/candidates/${candidate.id}/dismiss`,
+                                        )
+                                    "
+                                >
+                                    {{ t('channels::channels.wizard.dismiss') }}
+                                </Button>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
+            </div>
 
             <div class="flex items-center gap-3 text-sm">
                 <Button

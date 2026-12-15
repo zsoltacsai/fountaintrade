@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { useI18n } from '@/composables/useI18n';
 import { index as billingIndex } from '@/routes/admin/billing';
@@ -150,60 +158,56 @@ function issue(): void {
             </form>
         </section>
 
-        <div class="overflow-x-auto rounded-xl border">
-            <table class="w-full text-sm">
-                <thead class="bg-muted/50 text-left">
-                    <tr>
-                        <th class="px-4 py-2 font-medium">
+        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>
                             {{ t('billing::coupons.admin.columns.name') }}
-                        </th>
-                        <th class="px-4 py-2 font-medium">
+                        </TableHead>
+                        <TableHead>
                             {{ t('billing::coupons.admin.columns.plan') }}
-                        </th>
-                        <th class="px-4 py-2 font-medium">
+                        </TableHead>
+                        <TableHead>
                             {{ t('billing::coupons.admin.columns.issued_to') }}
-                        </th>
-                        <th class="px-4 py-2 font-medium">
+                        </TableHead>
+                        <TableHead>
                             {{ t('billing::coupons.admin.columns.codes') }}
-                        </th>
-                        <th class="px-4 py-2 font-medium">
+                        </TableHead>
+                        <TableHead>
                             {{ t('billing::coupons.admin.columns.expires') }}
-                        </th>
-                        <th class="px-4 py-2 font-medium">
+                        </TableHead>
+                        <TableHead>
                             {{ t('billing::coupons.admin.columns.status') }}
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="coupon in coupons"
-                        :key="coupon.id"
-                        class="border-t"
-                    >
-                        <td class="px-4 py-2">
+                        </TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="coupon in coupons" :key="coupon.id">
+                        <TableCell>
                             <Link
                                 :href="couponShow.url(coupon.id)"
                                 class="font-medium underline-offset-4 hover:underline"
                             >
                                 {{ coupon.name }}
                             </Link>
-                        </td>
-                        <td class="px-4 py-2">{{ coupon.plan ?? '—' }}</td>
-                        <td class="px-4 py-2 text-muted-foreground">
+                        </TableCell>
+                        <TableCell>{{ coupon.plan ?? '—' }}</TableCell>
+                        <TableCell class="text-muted-foreground">
                             {{ coupon.issued_to ?? '—' }}
-                        </td>
-                        <td class="px-4 py-2">
+                        </TableCell>
+                        <TableCell>
                             {{ coupon.codes_redeemed }} /
                             {{ coupon.codes_total }}
-                        </td>
-                        <td class="px-4 py-2 text-muted-foreground">
+                        </TableCell>
+                        <TableCell class="text-muted-foreground">
                             {{
                                 coupon.expires_at
                                     ? formatDate(coupon.expires_at)
                                     : '—'
                             }}
-                        </td>
-                        <td class="px-4 py-2">
+                        </TableCell>
+                        <TableCell>
                             <span
                                 class="rounded-full border px-2 py-0.5 text-xs"
                             >
@@ -217,18 +221,18 @@ function issue(): void {
                                           )
                                 }}
                             </span>
-                        </td>
-                    </tr>
-                    <tr v-if="coupons.length === 0">
-                        <td
+                        </TableCell>
+                    </TableRow>
+                    <TableRow v-if="coupons.length === 0">
+                        <TableCell
                             colspan="6"
-                            class="px-4 py-6 text-center text-muted-foreground"
+                            class="text-center text-muted-foreground"
                         >
                             {{ t('billing::coupons.admin.show.empty') }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
 
         <form
