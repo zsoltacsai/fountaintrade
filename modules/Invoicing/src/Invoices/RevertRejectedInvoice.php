@@ -35,6 +35,7 @@ final readonly class RevertRejectedInvoice
                 'issue_attempted_at' => null,
                 'issued_at' => null,
                 'invoice_number' => null,
+                'provider_message_code' => null,
                 'provider_code' => $derived ? $invoice->provider_code : null,
                 'seller_snapshot' => $derived ? $invoice->seller_snapshot : null,
                 'invoice_date' => $staleDate ? $today : $invoice->invoice_date,

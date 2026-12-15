@@ -38,11 +38,16 @@ final readonly class RecordInvoiceProviderResult
                 'status' => $issued ? InvoiceStatus::Issued : InvoiceStatus::Uncertain,
                 'invoice_number' => $issued ? $result->invoiceNumber : null,
                 'provider_invoice_id' => $result->providerInvoiceId,
+                'provider_message_code' => $issued ? null : $result->messageCode,
                 'issued_at' => $issued ? ($result->issuedAt ?? now()->toImmutable()) : null,
                 'invoice_date' => $issued && $result->invoiceDate !== null
                     ? $result->invoiceDate->toDateString()
                     : $invoice->invoice_date,
             ])->save();
+
+            if (! $issued) {
+                $this->failures->recordUncertainResult($invoice, $result);
+            }
 
             return [$invoice, $issued];
         });

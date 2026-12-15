@@ -52,6 +52,22 @@ final readonly class ProviderFailureLog
         return $reference;
     }
 
+    public function recordUncertainResult(Invoice $invoice, InvoiceProviderResult $result): string
+    {
+        $reference = Str::lower((string) Str::ulid());
+
+        Log::error('invoicing.provider_result_uncertain', [
+            'error_reference' => $reference,
+            'tenant_id' => $invoice->tenant_id,
+            'invoice_id' => $invoice->id,
+            'provider' => $invoice->provider_code,
+            'provider_invoice_id' => $result->providerInvoiceId,
+            'message_code' => $result->messageCode,
+        ]);
+
+        return $reference;
+    }
+
     public function recordRejectionWithinGrace(Invoice $invoice, ?InvoiceOperation $operation, InvoiceProviderRejected $rejection): void
     {
         Log::info('invoicing.provider_rejection_within_grace', [

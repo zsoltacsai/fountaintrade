@@ -71,6 +71,27 @@ use Inertia\Response as InertiaResponse;
  */
 final readonly class InvoiceController
 {
+    private const array UNCERTAIN_REASON_KEYS = [
+        'invalid_provider_response' => 'invoicing::invoicing.uncertain_reasons.invalid_provider_response',
+        'provider_document_mismatch' => 'invoicing::invoicing.uncertain_reasons.provider_document_mismatch',
+        'duplicate_vendor_id_unresolved' => 'invoicing::invoicing.uncertain_reasons.duplicate_vendor_id_unresolved',
+        'document_not_issued' => 'invoicing::invoicing.uncertain_reasons.document_not_issued',
+        'document_type_mismatch' => 'invoicing::invoicing.uncertain_reasons.document_type_mismatch',
+        'operation_reference_mismatch' => 'invoicing::invoicing.uncertain_reasons.operation_reference_mismatch',
+        'invalid_invoice_date' => 'invoicing::invoicing.uncertain_reasons.invalid_invoice_date',
+        'invoice_date_mismatch' => 'invoicing::invoicing.uncertain_reasons.invoice_date_mismatch',
+        'currency_mismatch' => 'invoicing::invoicing.uncertain_reasons.currency_mismatch',
+        'partner_mismatch' => 'invoicing::invoicing.uncertain_reasons.partner_mismatch',
+        'provider_totals_mismatch' => 'invoicing::invoicing.uncertain_reasons.provider_totals_mismatch',
+        'provider_items_mismatch' => 'invoicing::invoicing.uncertain_reasons.provider_items_mismatch',
+        'provider_document_unverifiable' => 'invoicing::invoicing.uncertain_reasons.provider_document_unverifiable',
+        'cancellation_state_unknown' => 'invoicing::invoicing.uncertain_reasons.cancellation_state_unknown',
+        'cancellation_document_not_found' => 'invoicing::invoicing.uncertain_reasons.cancellation_document_not_found',
+        'cancellation_document_ambiguous' => 'invoicing::invoicing.uncertain_reasons.cancellation_document_ambiguous',
+        'cancellation_lookup_incomplete' => 'invoicing::invoicing.uncertain_reasons.cancellation_lookup_incomplete',
+        'original_already_cancelled' => 'invoicing::invoicing.uncertain_reasons.original_already_cancelled',
+    ];
+
     private const int PAGE_SIZE = 20;
 
     private const int MAX_PAGE = 1000;
@@ -508,6 +529,8 @@ final readonly class InvoiceController
             'provider_code' => $invoice->providerCode,
             'provider_invoice_id' => $invoice->providerInvoiceId,
             'has_pdf' => $invoice->pdfPath !== null,
+            'uncertain_reason' => $invoice->status === InvoiceStatus::Uncertain ? $invoice->providerMessageCode : null,
+            'uncertain_reason_label' => $invoice->status === InvoiceStatus::Uncertain && $invoice->providerMessageCode !== null ? $this->uncertainReasonLabel($invoice->providerMessageCode) : null,
             'buyer_name' => $invoice->buyerName,
             'buyer_tax_number' => $invoice->buyerTaxNumber,
             'buyer_country_code' => $invoice->buyerCountryCode,
@@ -543,6 +566,15 @@ final readonly class InvoiceController
                 'gross_total_formatted' => Money::ofMinor($line->grossTotal, $invoice->currencyCode)->format($locale),
             ], $invoice->lines),
         ];
+    }
+
+    private function uncertainReasonLabel(string $code): string
+    {
+        $key = self::UNCERTAIN_REASON_KEYS[$code] ?? null;
+
+        return $key === null
+            ? __('invoicing::invoicing.uncertain_reasons.unknown', ['code' => $code])
+            : __($key);
     }
 
     private function currencyCode(): string
