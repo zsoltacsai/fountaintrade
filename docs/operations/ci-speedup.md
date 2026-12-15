@@ -32,9 +32,9 @@ Következtetések, amelyekre a változtatások épülnek:
 | Téma | Régi | Új |
 |---|---|---|
 | Döntés a futtatandó jobokról | nincs | **`plan` job** (`scripts/ci-plan.sh`): docs-only felismerés, `main`-futás újrafelhasználása, compat-döntés; kimenete a `heavy`, `reuse`, `compat`, `compat_base` |
-| `tests` | egy PHPUnit-folyamat | **N párhuzamos shard egy jobon belül** (`scripts/ci-shards.sh`, alapból 4) |
+| `tests` | egy PHPUnit-folyamat | **N párhuzamos shard egy jobon belül** (`scripts/ci-shards.sh`, alapból 2) |
 | `compat` | egy folyamat, a futtatóban döntött a kihagyásról | a döntés a `plan`-ben; N párhuzamos shard az előző kiadás tesztkészletén |
-| `deploy` | sorosan minden bats-könyvtár | 3 párhuzamos csoport (a shellcheck az utolsóban; a könyvtárak a mért bats-idők szerint osztva: ~160 / 150 / 120 s) |
+| `deploy` | sorosan minden bats-könyvtár | párhuzamos csoportok, alapból 2 (a shellcheck az utolsóban; a könyvtárak a mért bats-idők szerint osztva) |
 | `CI Gate` | mind a hat `success` | minden job **pontosan azt az eredményt** adja, amit a `plan` várt (`success`, illetve kihagyásnál `skipped`); `scripts/ci-gate.sh` |
 | Függőség-gyorsítótár | nincs | `ft-ci-cache` Docker-kötet (composer és npm), `compose.ci.yaml` |
 | Concurrency | PR-onként megszakítja a régit, `main`-en nem | változatlan (lásd 6. pont) |
@@ -79,14 +79,24 @@ Ha mindkettő igaz, `reuse=true`: a `plan` és a `CI Gate` fut, a többi job kim
 
 A gyorsítótár takarítása a dind-ben: `docker volume rm ft-ci-cache` (a következő job újra létrehozza); a `scripts/ci-down.sh` nem nyúl hozzá.
 
+## 2.5 GitHub-hosted futtató (`CI_RUNS_ON=["ubuntu-latest"]`, 2026-12-15-től)
+
+A saját futtatók felfüggesztése óta a szűk keresztmetszet a **perc-keret** (privát tár, jobonként felfelé kerekített számlázás), nem a sor. Ezért:
+
+- a shardok száma alapból **2** (a 2 vCPU/7 GB-os VM-en több shard memóriát és kerekítést kockáztat, percet alig spórol); a shardok egy jobon belül futnak, így nem nő a számlázott jobok száma (a mátrixnál minden shard külön jobként kerekítődne);
+- a docs-only PR ~4 percet fogyaszt (`plan` 1, `lint` 2, gate 1) a teljes futás ~26 perce helyett, a `main`-futás újrafelhasználással ~2 percet;
+- a `concurrency` megszakítja a felülírt PR-futást;
+- a Docker-réteg-gyorsítótár `type=gha`; az `ft-ci-cache` kötet hosted módban futásonként új (nem gyorsít, nem is árt), `actions/cache` nem éri meg (a composer letöltése ~10 s);
+- a mért kiindulás hosted módon (régi szerkezet, `49470667524`): 26 számlázott perc, ebből tests 5, compat 7, deploy 7, lint/static/frontend 2–2–2, gate 1; a falióra-idő 6,5 perc. Az új szerkezet mérése a PR leírásában van.
+
 ## 3. Beállítások (Actions-változók)
 
 Mind opcionális; alapértékkel a viselkedés az itt leírt.
 
 | Változó | Alap | Hatás |
 |---|---|---|
-| `CI_SHARDS` | `4` | a `tests` és a `compat` shardjainak száma egy jobon belül; `1` = egyetlen folyamat (mint régen, de az új szerkezetben) |
-| `CI_DEPLOY_GROUPS` | `3` | a `deploy` bats-csoportjainak száma (legfeljebb 8 könyvtár van) |
+| `CI_SHARDS` | `2` | a `tests` és a `compat` shardjainak száma egy jobon belül; `1` = egyetlen folyamat (mint régen, de az új szerkezetben) |
+| `CI_DEPLOY_GROUPS` | `2` | a `deploy` bats-csoportjainak száma (legfeljebb 8 könyvtár van) |
 | `CI_RUNS_ON` | self-hosted | minden job futtatója ([`../ci-runners.md`](../ci-runners.md)) |
 | `CI_RUNS_ON_HEAVY` | `CI_RUNS_ON` | **csak** a nehéz jobok (`tests`, `compat`, `deploy`) futtatója; lásd 5. pont |
 
@@ -110,7 +120,7 @@ Mind opcionális; alapértékkel a viselkedés az itt leírt.
    ```
 
    Visszalépés: `gh variable delete CI_RUNS_ON_HEAVY --repo zsoltacsai/fountaintrade`. Következmény: a `lint`, `static`, `frontend` és a `plan` továbbra is mindkét futtatóra mehet, a nehéz jobok csak a B16-ra; a futás ideje a B16 sebességétől függ.
-2. **Több futtató-példány a B16-on** (a gépen új `ops/ci-runner` példány, `RUNNER_NAME=b16-docker-2`, `fountaintrade-heavy` címkével, saját Compose-projektnévvel és dind-del): így a nehéz jobok párhuzamosan futnak, és a VPS-nek nem kell nehéz jobot adni. Memória: egy futó 4 shard ~3–4 GB.
+2. **Több futtató-példány a B16-on** (a gépen új `ops/ci-runner` példány, `RUNNER_NAME=b16-docker-2`, `fountaintrade-heavy` címkével, saját Compose-projektnévvel és dind-del): így a nehéz jobok párhuzamosan futnak, és a VPS-nek nem kell nehéz jobot adni. Memória: egy futó 4 shard (CI_SHARDS=4) ~3–4 GB.
 3. **CPU-súly a VPS dind-jén** (a pilot elsőbbségéhez; a `ops/ci-runner/compose.vps.yaml` `docker` szolgáltatásához): `cpu_shares: 128` (az alap 1024) azt adja, hogy a CI csak a pilot által használatlan CPU-t kapja, a `cpuset` mellett. Ezt a gépen kell kipróbálni és mérni (pilot health-próbák a CI-futás alatt); itt **nincs kipróbálva**.
 4. `CI_SHARDS=2` mindkét futtatón a csúcsterhelést felezi, a futásidő rovására.
 

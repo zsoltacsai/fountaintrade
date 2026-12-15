@@ -20,8 +20,8 @@ defaults:
 
 env:
     COMPOSE_FILE: compose.yaml:compose.ci.yaml
-    FT_CI_SHARDS: ${{ vars.CI_SHARDS || '4' }}
-    FT_CI_DEPLOY_GROUPS: ${{ vars.CI_DEPLOY_GROUPS || '3' }}
+    FT_CI_SHARDS: ${{ vars.CI_SHARDS || '2' }}
+    FT_CI_DEPLOY_GROUPS: ${{ vars.CI_DEPLOY_GROUPS || '2' }}
 
 jobs:
     plan:

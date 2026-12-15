@@ -40,7 +40,7 @@ lint() {
     section 'i18n translation keys'
     php artisan ft:i18n:check --no-interaction
     section 'phpunit shards cover every test file exactly once'
-    php docker/ci/phpunit-shard.php --verify="${FT_CI_SHARDS:-4}"
+    php docker/ci/phpunit-shard.php --verify="${FT_CI_SHARDS:-2}"
     section 'AGENTS.md size (Codex 32 KiB chain)'
     sh scripts/check-agents-size.sh
     section 'handoff log entries and frozen archives'
