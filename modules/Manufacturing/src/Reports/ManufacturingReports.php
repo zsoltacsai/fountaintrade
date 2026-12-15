@@ -341,9 +341,31 @@ final readonly class ManufacturingReports implements ManufacturingReportSource
 
         $completions = $completions->reject(static fn (Completion $completion): bool => in_array($completion->id, $reversed, true))->keyBy('id');
         $orders = $this->orders($completions->pluck('order_id')->all());
+        $matched = [];
+
+        foreach ($seedLots as $seedLot) {
+            $seed = $seedLines[$seedLot->completion_line_id] ?? null;
+            $completion = $seed === null ? null : ($completions[$seed->completion_id] ?? null);
+
+            if ($completion !== null && (in_array($seed->product_id, $wanted[$seedLot->lot_number] ?? [], true) || in_array(null, $wanted[$seedLot->lot_number] ?? [], true))) {
+                $matched[$completion->id] = true;
+            }
+        }
+
+        $matchedIds = array_keys($matched);
+        $lineCount = 0;
+
+        foreach (array_chunk($matchedIds, self::CHUNK) as $chunk) {
+            $lineCount += CompletionLine::query()->whereIn('completion_id', $chunk)->whereIn('kind', $otherKinds)->count();
+
+            if ($lineCount > $room) {
+                throw InvalidProduction::reportTooLarge();
+            }
+        }
+
         $otherLines = collect();
 
-        foreach (array_chunk($completions->keys()->all(), self::CHUNK) as $chunk) {
+        foreach (array_chunk($matchedIds, self::CHUNK) as $chunk) {
             $otherLines = $otherLines->concat(CompletionLine::query()->whereIn('completion_id', $chunk)->whereIn('kind', $otherKinds)->with('lots')->orderBy('id')->get());
         }
 
