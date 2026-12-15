@@ -33,6 +33,8 @@ return [
         'amount' => 'Összeg',
         'note' => 'Megjegyzés',
         'note_placeholder' => 'Opcionális megjegyzés',
+        'reference' => 'Eladás hivatkozása',
+        'reference_placeholder' => 'pl. #123 (kihagyott POS-eladás pótlása)',
         'add_movement' => 'Mozgás rögzítése',
     ],
     'registers' => 'Pénztárak',
@@ -76,5 +78,8 @@ return [
         'invalid_amount' => 'Adj meg érvényes készpénzösszeget.',
         'negative_cash' => 'A készpénzösszeg nem lehet negatív.',
         'insufficient_cash' => 'Nincs elég készpénz a kasszában ehhez a kifizetéshez.',
+        'module_unavailable' => 'A pénztárkezelés ennél a munkaterületnél nem érhető el.',
+        'duplicate_reference' => 'Ezzel a hivatkozással már van rögzített készpénzes eladás.',
+        'reference_required' => 'Add meg az eladás hivatkozását (például #123).',
     ],
 ];

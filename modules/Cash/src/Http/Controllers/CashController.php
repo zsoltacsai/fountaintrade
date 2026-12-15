@@ -40,7 +40,7 @@ final readonly class CashController
 
     public function index(Request $request): InertiaResponse|JsonResponse
     {
-        Gate::authorize('cash.view');
+        Gate::authorize('cash-management.view');
 
         $locale = app()->getLocale();
         $registers = $this->cash->registers();
@@ -114,7 +114,7 @@ final readonly class CashController
             'movement_types' => array_map(static fn (CashMovementType $type): array => [
                 'value' => $type->value,
                 'label' => $type->label(),
-            ], [CashMovementType::In, CashMovementType::Out]),
+            ], [CashMovementType::In, CashMovementType::Out, CashMovementType::Sale]),
         ];
 
         if ($request->wantsJson() && ! $request->inertia()) {
@@ -123,13 +123,13 @@ final readonly class CashController
 
         return Inertia::render('cash/Index', [
             ...$payload,
-            'canManage' => Gate::allows('cash.manage'),
+            'canManage' => Gate::allows('cash-management.manage'),
         ]);
     }
 
     public function storeRegister(StoreRegisterRequest $request): RedirectResponse|JsonResponse
     {
-        Gate::authorize('cash.manage');
+        Gate::authorize('cash-management.manage');
 
         /** @var array{location_id: int, name: string} $validated */
         $validated = $request->validated();
@@ -157,14 +157,14 @@ final readonly class CashController
             ]], 201);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('cash::cash.register_created', ['name' => $register->name])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('cash-management::cash.register_created', ['name' => $register->name])]);
 
         return redirect()->route('cash.index');
     }
 
     public function open(OpenSessionRequest $request): RedirectResponse|JsonResponse
     {
-        Gate::authorize('cash.manage');
+        Gate::authorize('cash-management.manage');
 
         /** @var array{register_id: int, opening_float: string} $validated */
         $validated = $request->validated();
@@ -185,14 +185,14 @@ final readonly class CashController
             return response()->json(['session' => ['id' => $session->id, 'status' => $session->status->value]], 201);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('cash::cash.session_opened')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('cash-management::cash.session_opened')]);
 
         return redirect()->route('cash.index');
     }
 
     public function close(CloseSessionRequest $request): RedirectResponse|JsonResponse
     {
-        Gate::authorize('cash.manage');
+        Gate::authorize('cash-management.manage');
 
         /** @var array{session_id: int, counted_cash: string} $validated */
         $validated = $request->validated();
@@ -221,16 +221,16 @@ final readonly class CashController
             ]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('cash::cash.session_closed')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('cash-management::cash.session_closed')]);
 
         return redirect()->route('cash.index');
     }
 
     public function storeMovement(StoreCashMovementRequest $request): RedirectResponse|JsonResponse
     {
-        Gate::authorize('cash.manage');
+        Gate::authorize('cash-management.manage');
 
-        /** @var array{session_id: int, type: string, amount: string, note?: string|null} $validated */
+        /** @var array{session_id: int, type: string, amount: string, reference?: string|null, note?: string|null} $validated */
         $validated = $request->validated();
 
         try {
@@ -240,10 +240,13 @@ final readonly class CashController
                 amount: $validated['amount'],
                 note: $validated['note'] ?? null,
                 actorId: $this->actorId($request),
+                reference: $validated['reference'] ?? null,
             );
         } catch (CashOperationRejected $exception) {
+            $field = in_array($exception->reason, ['duplicate_reference', 'reference_required'], true) ? 'reference' : 'amount';
+
             throw ValidationException::withMessages([
-                'amount' => $this->cashErrorMessage($exception->reason),
+                $field => $this->cashErrorMessage($exception->reason),
             ]);
         }
 
@@ -257,7 +260,7 @@ final readonly class CashController
             ]], 201);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('cash::cash.movement_recorded')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('cash-management::cash.movement_recorded')]);
 
         return redirect()->route('cash.index');
     }
@@ -270,17 +273,20 @@ final readonly class CashController
     private function cashErrorMessage(string $reason): string
     {
         return match ($reason) {
-            'unknown_register' => __('cash::cash.errors.unknown_register'),
-            'unknown_location' => __('cash::cash.errors.unknown_location'),
-            'register_exists' => __('cash::cash.errors.register_exists'),
-            'invalid_currency' => __('cash::cash.errors.invalid_currency'),
-            'session_already_open' => __('cash::cash.errors.session_already_open'),
-            'no_open_session' => __('cash::cash.errors.no_open_session'),
-            'session_closed' => __('cash::cash.errors.session_closed'),
-            'unknown_session' => __('cash::cash.errors.unknown_session'),
-            'negative_cash' => __('cash::cash.errors.negative_cash'),
-            'insufficient_cash' => __('cash::cash.errors.insufficient_cash'),
-            default => __('cash::cash.errors.invalid_amount'),
+            'unknown_register' => __('cash-management::cash.errors.unknown_register'),
+            'unknown_location' => __('cash-management::cash.errors.unknown_location'),
+            'register_exists' => __('cash-management::cash.errors.register_exists'),
+            'invalid_currency' => __('cash-management::cash.errors.invalid_currency'),
+            'session_already_open' => __('cash-management::cash.errors.session_already_open'),
+            'no_open_session' => __('cash-management::cash.errors.no_open_session'),
+            'session_closed' => __('cash-management::cash.errors.session_closed'),
+            'unknown_session' => __('cash-management::cash.errors.unknown_session'),
+            'negative_cash' => __('cash-management::cash.errors.negative_cash'),
+            'insufficient_cash' => __('cash-management::cash.errors.insufficient_cash'),
+            'module_unavailable' => __('cash-management::cash.errors.module_unavailable'),
+            'duplicate_reference' => __('cash-management::cash.errors.duplicate_reference'),
+            'reference_required' => __('cash-management::cash.errors.reference_required'),
+            default => __('cash-management::cash.errors.invalid_amount'),
         };
     }
 

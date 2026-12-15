@@ -186,6 +186,7 @@ final class DailyClosingTimezoneTest extends TestCase
         $this->actAsTenant($tenantId);
 
         $cash = $this->app->make(CashBook::class);
+        $this->actingAs($manager);
         $register = $cash->createRegister($locationId, 'Front Desk', 'HUF', $manager->id);
         $session = $cash->open($register->id, '10000', $manager->id);
         DB::table('cash_sessions')->where('id', $session->id)->update(['opened_at' => '2026-12-09 08:00:00']);

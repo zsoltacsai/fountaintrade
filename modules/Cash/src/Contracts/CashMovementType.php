@@ -13,9 +13,9 @@ enum CashMovementType: string
     public function label(): string
     {
         return match ($this) {
-            self::Sale => __('cash::cash.movement_types.sale'),
-            self::In => __('cash::cash.movement_types.in'),
-            self::Out => __('cash::cash.movement_types.out'),
+            self::Sale => __('cash-management::cash.movement_types.sale'),
+            self::In => __('cash-management::cash.movement_types.in'),
+            self::Out => __('cash-management::cash.movement_types.out'),
         };
     }
 }
