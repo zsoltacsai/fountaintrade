@@ -106,11 +106,12 @@ final class VatMappingRecoveryTest extends TestCase
         $this->actAsTenant($tenantId);
         $this->mappings()->save($tenantId, $this->standardRate(), '27%', $this->day('2021-01-01'), null);
         $mappingId = (int) DB::table('receipt_data_nav_vat_category_mappings')->where('tenant_id', $tenantId)->value('id');
-        $failures = $this->failDeletesWithDeadlock(2);
+        $failures = 0;
+        $this->failDeletesWithDeadlock(2, $failures);
 
         $this->assertTrue($this->mappings()->delete($tenantId, $mappingId));
 
-        $this->assertSame(2, $failures->count);
+        $this->assertSame(2, $failures);
         $this->assertDatabaseMissing('receipt_data_nav_vat_category_mappings', ['id' => $mappingId]);
     }
 
@@ -121,34 +122,28 @@ final class VatMappingRecoveryTest extends TestCase
         $this->actAsTenant($tenantId);
         $this->mappings()->save($tenantId, $this->standardRate(), '27%', $this->day('2021-01-01'), null);
         $mappingId = (int) DB::table('receipt_data_nav_vat_category_mappings')->where('tenant_id', $tenantId)->value('id');
-        $failures = $this->failDeletesWithDeadlock(100);
+        $failures = 0;
+        $this->failDeletesWithDeadlock(100, $failures);
 
         $this->assertFalse($this->mappings()->delete($tenantId, $mappingId));
 
-        $this->assertSame(3, $failures->count);
+        $this->assertSame(3, $failures);
         $this->assertDatabaseHas('receipt_data_nav_vat_category_mappings', ['id' => $mappingId]);
     }
 
-    private function failDeletesWithDeadlock(int $times): object
+    private function failDeletesWithDeadlock(int $times, int &$failures): void
     {
-        $failures = new class
-        {
-            public int $count = 0;
-        };
-
-        DB::beforeExecuting(static function (string $query, array $bindings, Connection $connection) use ($failures, $times): void {
-            if (! str_starts_with($query, 'delete from `receipt_data_nav_vat_category_mappings`') || $failures->count >= $times) {
+        DB::beforeExecuting(static function (string $query, array $bindings, Connection $connection) use ($times, &$failures): void {
+            if (! str_starts_with($query, 'delete from `receipt_data_nav_vat_category_mappings`') || $failures >= $times) {
                 return;
             }
 
-            $failures->count++;
+            $failures++;
             $driverException = new PDOException('Deadlock found when trying to get lock');
             $driverException->errorInfo = ['40001', 1213, 'Deadlock found when trying to get lock'];
 
             throw new QueryException((string) $connection->getName(), $query, $bindings, $driverException);
         });
-
-        return $failures;
     }
 
     private function mappings(): NavVatCategoryMappings

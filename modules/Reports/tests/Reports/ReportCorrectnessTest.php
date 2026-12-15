@@ -121,8 +121,8 @@ final class ReportCorrectnessTest extends TestCase
         $sales = $this->csvRows('sales', $manager);
         $purchases = $this->csvRows('purchases', $manager);
 
-        $this->assertSame(['OTHER_CURRENCY_NOT_INCLUDED', 'EUR', '2'], array_slice(end($sales), 0, 3));
-        $this->assertSame(['OTHER_CURRENCY_NOT_INCLUDED', 'EUR', '1'], array_slice(end($purchases), 0, 3));
+        $this->assertSame(['OTHER_CURRENCY_NOT_INCLUDED', 'EUR', '2'], array_slice($sales[count($sales) - 1], 0, 3));
+        $this->assertSame(['OTHER_CURRENCY_NOT_INCLUDED', 'EUR', '1'], array_slice($purchases[count($purchases) - 1], 0, 3));
         $this->assertCount(4, $sales);
         $this->assertCount(3, $purchases);
     }
