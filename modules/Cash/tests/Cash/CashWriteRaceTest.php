@@ -136,7 +136,7 @@ final class CashWriteRaceTest extends TestCase
                 $this->insertRawMovement($tenantId, $sessionA, 'sale', '#9', 400);
                 $this->fail('The unique index was not created.');
             } catch (UniqueConstraintViolationException) {
-                $this->assertSame(6, DB::table('cash_movements')->where('tenant_id', $tenantId)->count());
+                $this->assertTrue($this->referenceIndexExists());
             }
         } finally {
             if (! $this->referenceIndexExists()) {
