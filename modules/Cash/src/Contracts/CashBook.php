@@ -67,7 +67,7 @@ interface CashBook
      * @throws CashOperationRejected
      * @throws MissingTenantContext
      */
-    public function recordMovement(int $sessionId, CashMovementType $type, string $amount, ?string $note, ?int $actorId, ?string $reference = null, ?CarbonImmutable $occurredAt = null): CashMovementData;
+    public function recordMovement(int $sessionId, CashMovementType $type, string $amount, ?string $note, ?int $actorId, ?string $reference = null, ?CarbonImmutable $occurredAt = null, ?string $operationKey = null): CashMovementData;
 
     /**
      * @throws CashOperationRejected

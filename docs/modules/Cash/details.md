@@ -38,11 +38,16 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | 20 | ugyanaz a hivatkozás másodszor (POS) | `recordSale` és `recordRefund` | a meglévő mozgás tér vissza, nincs második mozgás; egyidejű ütközésnél (másik kapcsolat) is | Teszt (valódi második kapcsolat) |
 | 21 | aktív pénztár nélküli telephely, a modul engedélyezett | készpénzes `SaleCompleted` | `cash.sale_movement.missed` audit `no_active_register` okkal; modul nélküli bérlőnél néma | Teszt |
 | 22 | két kapcsolat, azonos hely | egyidejű pénztár-létrehozás | 422 `register_exists`, nincs 500 | Teszt (valódi második kapcsolat) |
+| 23 | 20 kasszánál több, a legutóbbiak között nem szereplő nyitott kassza | oldal megnyitása | a nyitott kassza a mozgásűrlap választójában szerepel | Teszt |
+| 24 | a határt meghaladó összeg (nyitó, megszámolt, mozgás vagy a várt összeg) | rögzítés | 422 `amount_too_large`, nincs 500 és nincs elveszett POS-mozgás hallgatólagosan | Teszt |
+| 25 | kétszer beküldött azonos mozgás (azonos `operation_key`) | rögzítés | egy mozgás, azonos válasz; eltérő adattal 422 | Teszt |
 
 ## Nyilvános szerződések
 
-- `Contracts\CashBook`: `registers`, `register`, `createRegister`, `current`, `sessions`, `session`, `movements`, `open`, `close`, `recordMovement` (opcionális `reference` és `occurredAt`), `recordSale` (opcionális `occurredAt`), `recordRefund`, `dailySummary`, `rangeSummary`, `windowSummary` (félig nyitott `[startsAt, endsAt)` időablak, a határ saját időzónájával; a POS napi zárása a bérlői napi ablakkal hívja); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
+- `Contracts\CashBook`: `registers`, `register`, `createRegister`, `current`, `sessions`, `session`, `movements`, `open`, `close`, `recordMovement` (opcionális `reference`, `occurredAt` és `operationKey`), `recordSale` (opcionális `occurredAt`), `recordRefund`, `dailySummary`, `rangeSummary`, `windowSummary` (félig nyitott `[startsAt, endsAt)` időablak, a határ saját időzónájával; a POS napi zárása a bérlői napi ablakkal hívja); bérlőre szűrve, kontextus nélkül `MissingTenantContext`.
   - **Ablak-alapú összesítő:** minden ablakra az egyenleg az ablak elejéről indul (a pénztár első érintett kasszájának nyitó összege plusz az ablak előtti mozgások), a várt összeg az utolsó érintett kassza ablak végi egyenlege (nyitó + az ablak előtti és az ablakbeli mozgások). Megszámolt összeg és eltérés csak abba az ablakba kerül, amelyikbe a kassza `closed_at` ideje esik; a lezárt és nyitott kasszák darabszáma ugyanezt követi. Egy pénztáron egy ablakban több kassza esetén az összeg pénztáronként az első nyitóra és az utolsó várt összegre épül (ismert korlát, lásd Nyitott feladatok).
+  - **Felső korlát (P10i):** minden összeg (nyitó, megszámolt, mozgás) és a kassza számított várt összege legfeljebb `CashLimits::MAX_MINOR_AMOUNT` (2 000 000 000) a pénznem legkisebb egységében; a kérés 9 egész számjegyet enged, a szolgáltatás pénznemenként is ellenőriz, túllépésnél `CashOperationRejected::amountTooLarge()` (422, a POS-eladásnál a listener naplózza és auditálja).
+  - **Idempotencia:** a kézi mozgás űrlaponként generált `operation_key` kulcsot küld (bérlőnként egyedi); azonos kulcs és azonos adat a meglévő mozgást adja vissza, azonos kulcs eltérő adattal `duplicate_operation` (422). A `reference` bérlőnként egyedi (egyedi index): a `recordSale` és a `recordRefund` ugyanarra a hivatkozásra a meglévő mozgást adja, a kézi mozgás `duplicate_reference` hibát kap.
   - **Mozgás ideje:** az `occurredAt` a kassza nyitási idejére és az aktuális időre szorított; hiánya esetén a rögzítés ideje.
   - **Hiányzó pénztár vs. zárt kassza:** ha egy telephelyhez nincs aktív pénztár, a `recordSale` és a `recordRefund` `warning` naplót ír (`cash.sale_movement_skipped` / `cash.refund_movement_skipped`, `reason: no_active_register`) és `null`-t ad vissza. Ha van aktív pénztár, de nincs nyitott kassza, mindkettő `CashOperationRejected::noOpenSession()` kivételt dob (a visszárú hívója visszagördül; a `RecordCashSale` listener naplózza és auditálja). A `recordSale` ugyanarra a hivatkozásra idempotens: a második hívás a meglévő mozgást adja.
   - **Modulkapu:** kapu nélküli bérlőnél (flag ki vagy csomag nélkül) az olvasók (`registers`, `current`, `sessions`, `movements`, `windowSummary`) üres eredményt adnak, a `recordSale` és a `recordRefund` `null`-t, az írók (`createRegister`, `open`, `close`, `recordMovement`) `CashOperationRejected::moduleUnavailable()` kivételt dobnak. A felhasználó által hívott belépési pontok (`createRegister`, `open`, `close`, `recordMovement`: `cash-management.manage`; `sessions`, `session`, `movements`: `cash-management.view`) a szolgáltatásban is ellenőriznek; a POS felé néző belépési pontok (`registers`, `current`, `recordSale`, `recordRefund`, `windowSummary`) a hívó POS-jogosultságára támaszkodnak.
@@ -62,7 +67,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 
 - `cash_registers` (`tenant_id`, `location_id`, `name`, `currency_code`, `active`; egyedi `(tenant_id, location_id)`, valamint `(tenant_id, id)`).
 - `cash_sessions` (`tenant_id`, `register_id`, `status`, `opening_float`, `expected_cash`, `counted_cash`, `difference`, `opened_by`, `opened_at`, `closed_by`, `closed_at`; kompozit FK a pénztárra, RESTRICT).
-- `cash_movements` (`tenant_id`, `session_id`, `type`, `amount` előjeles, `reference`, `note`, `actor_id`, `occurred_at`; kompozit FK a kasszára, cascade).
+- `cash_movements` (`tenant_id`, `session_id`, `type`, `amount` előjeles, `reference` (egyedi bérlőnként és típusonként), `operation_key` (egyedi bérlőnként, nullable), `note`, `actor_id`, `occurred_at`; kompozit FK a kasszára, cascade).
 
 ## Jogosultságok
 
@@ -82,4 +87,3 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - Készpénzes visszárú/utalvány mozgástípus; most sale/in/out van.
 - Nagy adathalmaz: a kassza- és mozgáslista 20 sorig lapozatlan.
 - Egy pénztáron egy ablakban több kassza: az összesítő az első nyitó és az utolsó várt összeg alapján számol, a köztes kasszák átvitele nincs modellezve.
-- A második csomag (PR2): az összegek felső korlátja és 422, a nyitott kassza a mozgásűrlapon 20 kassza fölött, kézi mozgás idempotenciakulcsa és egyedi hivatkozás.

@@ -11,7 +11,6 @@ use FountainTrade\Cash\Contracts\CashMovementType;
 use FountainTrade\Cash\Contracts\CashOperationRejected;
 use FountainTrade\Cash\Contracts\CashRegisterData;
 use FountainTrade\Cash\Contracts\CashSessionData;
-use FountainTrade\Cash\Contracts\CashSessionStatus;
 use FountainTrade\Cash\Http\Requests\CloseSessionRequest;
 use FountainTrade\Cash\Http\Requests\OpenSessionRequest;
 use FountainTrade\Cash\Http\Requests\StoreCashMovementRequest;
@@ -53,13 +52,19 @@ final readonly class CashController
             $currencies[$register->id] = $register->currencyCode;
         }
 
+        $currents = [];
+
+        foreach ($registers as $register) {
+            $currents[$register->id] = $this->cash->current($register->id);
+        }
+
         $sessions = $this->cash->sessions(20);
         $movements = $this->cash->movements(null, 20);
 
         $payload = [
             'currency' => $currency,
-            'registers' => array_map(function (CashRegisterData $register) use ($locale): array {
-                $current = $this->cash->current($register->id);
+            'registers' => array_map(function (CashRegisterData $register) use ($locale, $currents): array {
+                $current = $currents[$register->id];
 
                 return [
                     'id' => $register->id,
@@ -110,7 +115,7 @@ final readonly class CashController
             'open_sessions' => array_values(array_map(static fn (CashSessionData $session): array => [
                 'id' => $session->id,
                 'register_name' => $registerNames[$session->registerId] ?? '#'.$session->registerId,
-            ], array_filter($sessions, static fn (CashSessionData $session): bool => $session->status === CashSessionStatus::Open))),
+            ], array_filter($currents))),
             'movement_types' => array_map(static fn (CashMovementType $type): array => [
                 'value' => $type->value,
                 'label' => $type->label(),
@@ -232,7 +237,7 @@ final readonly class CashController
     {
         Gate::authorize('cash-management.manage');
 
-        /** @var array{session_id: int, type: string, amount: string, reference?: string|null, note?: string|null} $validated */
+        /** @var array{session_id: int, type: string, amount: string, reference?: string|null, operation_key?: string|null, note?: string|null} $validated */
         $validated = $request->validated();
 
         try {
@@ -243,9 +248,14 @@ final readonly class CashController
                 note: $validated['note'] ?? null,
                 actorId: $this->actorId($request),
                 reference: $validated['reference'] ?? null,
+                operationKey: $validated['operation_key'] ?? null,
             );
         } catch (CashOperationRejected $exception) {
-            $field = in_array($exception->reason, ['duplicate_reference', 'reference_required'], true) ? 'reference' : 'amount';
+            $field = match ($exception->reason) {
+                'duplicate_reference', 'reference_required' => 'reference',
+                'duplicate_operation' => 'operation_key',
+                default => 'amount',
+            };
 
             throw ValidationException::withMessages([
                 $field => $this->cashErrorMessage($exception->reason),
@@ -289,6 +299,8 @@ final readonly class CashController
             'duplicate_reference' => __('cash-management::cash.errors.duplicate_reference'),
             'reference_required' => __('cash-management::cash.errors.reference_required'),
             'justification_required' => __('cash-management::cash.errors.justification_required'),
+            'amount_too_large' => __('cash-management::cash.errors.amount_too_large'),
+            'duplicate_operation' => __('cash-management::cash.errors.duplicate_operation'),
             default => __('cash-management::cash.errors.invalid_amount'),
         };
     }

@@ -83,5 +83,7 @@ return [
         'duplicate_reference' => 'Ezzel a hivatkozással már van rögzített készpénzes eladás.',
         'reference_required' => 'Add meg az eladás hivatkozását (például #123).',
         'justification_required' => 'A számolt összeg eltér a várttól: add meg az indoklást.',
+        'amount_too_large' => 'Az összeg túl nagy (a határ 2 000 000 000 a pénznem legkisebb egységében).',
+        'duplicate_operation' => 'Ezt a beküldést már rögzítettük, más adatokkal.',
     ],
 ];
