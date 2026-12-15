@@ -18,7 +18,7 @@ final class CustomersModuleTest extends TestCase
 
         $customers = $modules->get('customers');
 
-        $this->assertSame('2.0.0', $customers->version);
+        $this->assertSame(json_decode((string) file_get_contents(dirname(__DIR__).'/module.json'), true, 32, JSON_THROW_ON_ERROR)['version'], $customers->version);
         $this->assertSame(['core' => '^2.0'], $customers->requires);
         $this->assertSame([CustomersServiceProvider::class], $customers->providers);
         $this->assertArrayHasKey('customers.view', $customers->permissions);

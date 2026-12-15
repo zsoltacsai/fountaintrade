@@ -19,7 +19,7 @@ final class BillingModuleTest extends TestCase
 
         $billing = $modules->get('billing');
 
-        $this->assertSame('2.0.0', $billing->version);
+        $this->assertSame(json_decode((string) file_get_contents(dirname(__DIR__).'/module.json'), true, 32, JSON_THROW_ON_ERROR)['version'], $billing->version);
         $this->assertSame(['core' => '^2.0'], $billing->requires);
         $this->assertSame([BillingServiceProvider::class], $billing->providers);
         $this->assertSame([], $billing->plans);

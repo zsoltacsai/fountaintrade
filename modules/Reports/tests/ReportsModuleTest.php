@@ -18,7 +18,7 @@ final class ReportsModuleTest extends TestCase
 
         $reports = $modules->get('reports');
 
-        $this->assertSame('2.0.0', $reports->version);
+        $this->assertSame(json_decode((string) file_get_contents(dirname(__DIR__).'/module.json'), true, 32, JSON_THROW_ON_ERROR)['version'], $reports->version);
         $this->assertSame(['core', 'catalog', 'inventory', 'pos', 'purchasing', 'invoicing'], array_keys($reports->requires));
         $this->assertSame([ReportsServiceProvider::class], $reports->providers);
         $this->assertArrayHasKey('reports.view', $reports->permissions);

@@ -18,7 +18,7 @@ final class PosModuleTest extends TestCase
 
         $pos = $modules->get('pos');
 
-        $this->assertSame('2.0.0', $pos->version);
+        $this->assertSame(json_decode((string) file_get_contents(dirname(__DIR__).'/module.json'), true, 32, JSON_THROW_ON_ERROR)['version'], $pos->version);
         $this->assertSame(['core' => '^2.0', 'catalog' => '^2.0', 'customers' => '^2.0', 'inventory' => '^2.0'], $pos->requires);
         $this->assertSame([PosServiceProvider::class], $pos->providers);
         $this->assertArrayHasKey('pos.sales.view', $pos->permissions);

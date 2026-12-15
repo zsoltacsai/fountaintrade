@@ -14,7 +14,7 @@ final class InvoicingNavIncomingModuleTest extends TestCase
     {
         $module = $this->app->make(ModuleManager::class)->get('invoicing-nav-incoming');
 
-        $this->assertSame('2.0.0', $module->version);
+        $this->assertSame(json_decode((string) file_get_contents(dirname(__DIR__).'/module.json'), true, 32, JSON_THROW_ON_ERROR)['version'], $module->version);
         $this->assertSame(['core' => '^2.0', 'invoicing' => '^2.0'], $module->requires);
         $this->assertSame([InvoicingNavIncomingServiceProvider::class], $module->providers);
     }
