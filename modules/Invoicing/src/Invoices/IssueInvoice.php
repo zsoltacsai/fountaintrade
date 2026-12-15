@@ -19,7 +19,6 @@ use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
 use FountainTrade\Invoicing\Events\InvoiceIssued;
-use FountainTrade\Invoicing\Jobs\ArchiveInvoicePdf;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Models\InvoiceNumberSeries;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +32,7 @@ final readonly class IssueInvoice
         private VatRateResolver $vatRates,
         private RevertRejectedInvoice $revertRejected,
         private ProviderFailureLog $failures,
+        private RecordInvoiceProviderResult $recorder,
     ) {}
 
     public function issue(Invoice $invoice, string $operationKey, ?int $actorId): InvoiceData
@@ -178,7 +178,7 @@ final readonly class IssueInvoice
                 throw InvalidInvoice::originalNotIssued();
             }
 
-            if (! $provider->supportsOperation($operation)) {
+            if (! $this->providers->availableForTenant($provider) || ! $provider->supportsOperation($operation)) {
                 throw InvalidInvoice::providerUnavailable();
             }
 
@@ -221,6 +221,7 @@ final readonly class IssueInvoice
                 'status' => InvoiceStatus::Uncertain,
                 'invoice_type' => $current->invoice_type ?? 'normal',
                 'issue_attempted_at' => now()->toImmutable(),
+                'provider_message_code' => null,
                 'issued_at' => null,
                 'operation_key' => $operationKey,
                 'actor_id' => $actorId,
@@ -265,45 +266,7 @@ final readonly class IssueInvoice
             return $reserved->toData();
         }
 
-        $providerResultIsIssued = $result->status === InvoiceStatus::Issued
-            && $result->invoiceNumber !== null
-            && $result->providerInvoiceId !== null;
-
-        $updated = DB::transaction(function () use ($reserved, $result, $providerResultIsIssued): Invoice {
-            $current = Invoice::query()->with('lines')->lockForUpdate()->findOrFail($reserved->id);
-            $current->forceFill([
-                'status' => $providerResultIsIssued ? InvoiceStatus::Issued : InvoiceStatus::Uncertain,
-                'provider_invoice_id' => $result->providerInvoiceId,
-                'invoice_number' => $providerResultIsIssued ? $result->invoiceNumber : null,
-                'issued_at' => $providerResultIsIssued ? ($result->issuedAt ?? now()->toImmutable()) : null,
-                'invoice_date' => $providerResultIsIssued && $result->invoiceDate !== null
-                    ? $result->invoiceDate->toDateString()
-                    : $current->invoice_date,
-            ])->save();
-
-            return $current;
-        });
-
-        if ($updated->status === InvoiceStatus::Issued) {
-            $event = new InvoiceIssued(
-                tenantId: $updated->tenant_id,
-                invoiceId: $updated->id,
-                invoiceNumber: $updated->invoice_number,
-                buyerName: $updated->buyer_name,
-                currencyCode: $updated->currency_code,
-                netTotal: $updated->net_total,
-                vatTotal: $updated->vat_total,
-                grossTotal: $updated->gross_total,
-                actorId: $actorId,
-                occurredAt: $updated->issued_at->toImmutable(),
-            );
-            event($event);
-
-            if ($updated->provider_invoice_id !== null) {
-                ArchiveInvoicePdf::dispatch($updated->tenant_id, $updated->id)->afterCommit();
-                $updated->refresh();
-            }
-        }
+        $updated = $this->recorder->record($reserved->id, $operationKey, $result);
 
         return $updated->toData();
     }

@@ -29,6 +29,8 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderDeriv
 
     public static ?\Throwable $issueFailure = null;
 
+    public static ?\Closure $whileIssuing = null;
+
     public static ?\Throwable $reconcileFailure = null;
 
     public static ?\Throwable $stornoFailure = null;
@@ -62,6 +64,10 @@ final class FakeInvoiceProvider implements InvoiceProvider, InvoiceProviderDeriv
         string $operationKey,
     ): InvoiceProviderResult {
         self::$issueCalls++;
+
+        if (self::$whileIssuing !== null) {
+            (self::$whileIssuing)($invoice, $operationKey);
+        }
 
         if (self::$issueFailure !== null) {
             throw self::$issueFailure;
