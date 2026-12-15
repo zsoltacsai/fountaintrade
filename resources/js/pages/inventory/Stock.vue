@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -451,77 +459,76 @@ const quantityClass = (quantity: string): string =>
                         t('inventory::inventory.stock.filters.apply')
                     }}</Button>
                 </form>
-                <div class="overflow-x-auto rounded-lg border border-border">
-                    <table class="w-full border-collapse text-sm">
-                        <thead
-                            class="bg-muted/40 text-left text-muted-foreground"
-                        >
-                            <tr>
-                                <th class="p-3 font-medium">
+                <div
+                    class="overflow-hidden rounded-xl border bg-card shadow-card"
+                >
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead class="font-medium">
                                     {{
                                         t(
                                             'inventory::inventory.stock.table.product',
                                         )
                                     }}
-                                </th>
-                                <th class="p-3 font-medium">
+                                </TableHead>
+                                <TableHead class="font-medium">
                                     {{
                                         t(
                                             'inventory::inventory.stock.table.sku',
                                         )
                                     }}
-                                </th>
-                                <th class="p-3 text-right font-medium">
+                                </TableHead>
+                                <TableHead class="text-right font-medium">
                                     {{
                                         t(
                                             'inventory::inventory.stock.table.quantity',
                                         )
                                     }}
-                                </th>
-                                <th class="p-3 text-right font-medium">
+                                </TableHead>
+                                <TableHead class="text-right font-medium">
                                     {{
                                         t(
                                             'inventory::inventory.stock.table.updated_at',
                                         )
                                     }}
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow
                                 v-for="level in levels"
                                 :key="level.product_id"
-                                class="border-t border-border"
                             >
-                                <td class="p-3 font-medium">
+                                <TableCell class="font-medium">
                                     {{ level.name ?? level.product_id }}
-                                </td>
-                                <td class="p-3 font-mono text-xs">
+                                </TableCell>
+                                <TableCell class="font-mono text-xs">
                                     {{ level.sku ?? '' }}
-                                </td>
-                                <td class="p-3 text-right font-mono">
+                                </TableCell>
+                                <TableCell class="text-right font-mono">
                                     {{ formatQuantity(level.quantity) }}
-                                </td>
-                                <td
-                                    class="p-3 text-right text-muted-foreground"
+                                </TableCell>
+                                <TableCell
+                                    class="text-right text-muted-foreground"
                                 >
                                     {{
                                         level.updated_at
                                             ? formatDateTime(level.updated_at)
                                             : ''
                                     }}
-                                </td>
-                            </tr>
-                            <tr v-if="levels.length === 0">
-                                <td
+                                </TableCell>
+                            </TableRow>
+                            <TableRow v-if="levels.length === 0">
+                                <TableCell
                                     colspan="4"
                                     class="p-6 text-center text-muted-foreground"
                                 >
                                     {{ t('inventory::inventory.stock.empty') }}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                                </TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
                 </div>
                 <div
                     v-if="pagination.last_page > 1"
@@ -567,56 +574,55 @@ const quantityClass = (quantity: string): string =>
                 <h2 class="text-sm font-medium">
                     {{ t('inventory::inventory.stock.movements.title') }}
                 </h2>
-                <div class="overflow-x-auto rounded-lg border border-border">
-                    <table class="w-full border-collapse text-sm">
-                        <thead
-                            class="bg-muted/40 text-left text-muted-foreground"
-                        >
-                            <tr>
-                                <th class="p-3 font-medium">
+                <div
+                    class="overflow-hidden rounded-xl border bg-card shadow-card"
+                >
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead class="font-medium">
                                     {{
                                         t(
                                             'inventory::inventory.stock.movements.created_at',
                                         )
                                     }}
-                                </th>
-                                <th class="p-3 font-medium">
+                                </TableHead>
+                                <TableHead class="font-medium">
                                     {{
                                         t(
                                             'inventory::inventory.stock.movements.product',
                                         )
                                     }}
-                                </th>
-                                <th class="p-3 text-right font-medium">
+                                </TableHead>
+                                <TableHead class="text-right font-medium">
                                     {{
                                         t(
                                             'inventory::inventory.stock.movements.quantity',
                                         )
                                     }}
-                                </th>
-                                <th class="p-3 font-medium">
+                                </TableHead>
+                                <TableHead class="font-medium">
                                     {{
                                         t(
                                             'inventory::inventory.stock.movements.reason',
                                         )
                                     }}
-                                </th>
-                                <th class="p-3 font-medium">
+                                </TableHead>
+                                <TableHead class="font-medium">
                                     {{
                                         t(
                                             'inventory::inventory.stock.movements.note',
                                         )
                                     }}
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow
                                 v-for="movement in movements"
                                 :key="movement.id"
-                                class="border-t border-border"
                             >
-                                <td class="p-3 text-muted-foreground">
+                                <TableCell class="text-muted-foreground">
                                     {{
                                         movement.created_at
                                             ? formatDateTime(
@@ -624,8 +630,8 @@ const quantityClass = (quantity: string): string =>
                                               )
                                             : ''
                                     }}
-                                </td>
-                                <td class="p-3">
+                                </TableCell>
+                                <TableCell>
                                     <div class="font-medium">
                                         {{
                                             movement.name ?? movement.product_id
@@ -636,15 +642,17 @@ const quantityClass = (quantity: string): string =>
                                     >
                                         {{ movement.sku ?? '' }}
                                     </div>
-                                </td>
-                                <td
-                                    class="p-3 text-right font-mono"
+                                </TableCell>
+                                <TableCell
+                                    class="text-right font-mono"
                                     :class="quantityClass(movement.quantity)"
                                 >
                                     {{ formatQuantity(movement.quantity) }}
-                                </td>
-                                <td class="p-3">{{ movement.reason_label }}</td>
-                                <td class="p-3 text-muted-foreground">
+                                </TableCell>
+                                <TableCell>{{
+                                    movement.reason_label
+                                }}</TableCell>
+                                <TableCell class="text-muted-foreground">
                                     {{ movement.note ?? '' }}
                                     <div
                                         v-for="lot in movement.lots"
@@ -657,10 +665,10 @@ const quantityClass = (quantity: string): string =>
                                         </template>
                                         {{ formatQuantity(lot.quantity) }}
                                     </div>
-                                </td>
-                            </tr>
-                            <tr v-if="movements.length === 0">
-                                <td
+                                </TableCell>
+                            </TableRow>
+                            <TableRow v-if="movements.length === 0">
+                                <TableCell
                                     colspan="5"
                                     class="p-6 text-center text-muted-foreground"
                                 >
@@ -669,10 +677,10 @@ const quantityClass = (quantity: string): string =>
                                             'inventory::inventory.stock.empty_movements',
                                         )
                                     }}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                                </TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
                 </div>
             </div>
         </template>

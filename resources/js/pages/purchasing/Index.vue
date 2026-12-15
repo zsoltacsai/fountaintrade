@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -415,49 +423,50 @@ const submitReceipt = (): void => {
             <h2 class="text-lg font-semibold">
                 {{ t('purchasing::purchasing.suppliers') }}
             </h2>
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full border-collapse text-sm">
-                    <thead class="bg-muted/40 text-left text-muted-foreground">
-                        <tr>
-                            <th class="p-3 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'purchasing::purchasing.form.supplier_name',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{
                                     t('purchasing::purchasing.form.tax_number')
                                 }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('purchasing::purchasing.form.email') }}
-                            </th>
-                            <th class="p-3 text-right font-medium"></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
+                            </TableHead>
+                            <TableHead
+                                class="text-right font-medium"
+                            ></TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="supplier in suppliers"
                             :key="supplier.id"
-                            class="border-t border-border"
                         >
-                            <td class="p-3">
+                            <TableCell>
                                 <div class="font-medium">
                                     {{ supplier.name }}
                                 </div>
                                 <div class="text-xs text-muted-foreground">
                                     {{ supplier.city ?? '' }}
                                 </div>
-                            </td>
-                            <td class="p-3 font-mono text-xs">
+                            </TableCell>
+                            <TableCell class="font-mono text-xs">
                                 {{ supplier.tax_number ?? '' }}
-                            </td>
-                            <td class="p-3 text-muted-foreground">
+                            </TableCell>
+                            <TableCell class="text-muted-foreground">
                                 {{ supplier.email ?? '' }}
-                            </td>
-                            <td class="p-3 text-right">
+                            </TableCell>
+                            <TableCell class="text-right">
                                 <div
                                     v-if="canManage"
                                     class="flex justify-end gap-2"
@@ -487,20 +496,20 @@ const submitReceipt = (): void => {
                                         }}
                                     </Button>
                                 </div>
-                            </td>
-                        </tr>
-                        <tr v-if="suppliers.length === 0">
-                            <td
+                            </TableCell>
+                        </TableRow>
+                        <TableRow v-if="suppliers.length === 0">
+                            <TableCell
                                 colspan="4"
                                 class="p-6 text-center text-muted-foreground"
                             >
                                 {{
                                     t('purchasing::purchasing.empty_suppliers')
                                 }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </div>
 
@@ -683,42 +692,42 @@ const submitReceipt = (): void => {
             <h2 class="text-lg font-semibold">
                 {{ t('purchasing::purchasing.receipts') }}
             </h2>
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full border-collapse text-sm">
-                    <thead class="bg-muted/40 text-left text-muted-foreground">
-                        <tr>
-                            <th class="p-3 font-medium">#</th>
-                            <th class="p-3 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead class="font-medium">#</TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('purchasing::purchasing.form.supplier') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('purchasing::purchasing.totals.gross') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'purchasing::purchasing.form.receipt_lines',
                                     )
                                 }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="receipt in receipts"
                             :key="receipt.id"
-                            class="border-t border-border align-top"
+                            class="align-top"
                         >
-                            <td class="p-3 font-mono text-xs">
+                            <TableCell class="font-mono text-xs">
                                 {{ receipt.id }}
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ receipt.supplier_name ?? '–' }}
                                 <div class="text-xs text-muted-foreground">
                                     {{ receipt.received_at }}
                                 </div>
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 <div class="font-medium">
                                     {{ receipt.gross_total_formatted }}
                                 </div>
@@ -731,8 +740,8 @@ const submitReceipt = (): void => {
                                     }}:
                                     {{ receipt.vat_total_formatted }}
                                 </div>
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 <div
                                     v-for="line in receipt.lines"
                                     :key="line.id"
@@ -742,18 +751,18 @@ const submitReceipt = (): void => {
                                     {{ line.description }} —
                                     {{ line.gross_total_formatted }}
                                 </div>
-                            </td>
-                        </tr>
-                        <tr v-if="receipts.length === 0">
-                            <td
+                            </TableCell>
+                        </TableRow>
+                        <TableRow v-if="receipts.length === 0">
+                            <TableCell
                                 colspan="4"
                                 class="p-6 text-center text-muted-foreground"
                             >
                                 {{ t('purchasing::purchasing.empty_receipts') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </div>
     </div>

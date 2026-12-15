@@ -611,6 +611,7 @@
     "ui.table.previous": "Previous page",
     "ui.table.next": "Next page",
     "ui.table.details": "Details",
+    "ui.table.row_actions": "Row actions",
     "ui.table.empty.title": "No results",
     "ui.loading": "Loading…",
     "dashboard.refresh": "Refresh",

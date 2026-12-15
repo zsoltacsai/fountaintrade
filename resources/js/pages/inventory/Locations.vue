@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -342,32 +350,28 @@ const removeLocation = (location: LocationItem): void => {
             </div>
         </form>
 
-        <div class="overflow-x-auto rounded-lg border border-border">
-            <table class="w-full border-collapse text-sm">
-                <thead class="bg-muted/40 text-left text-muted-foreground">
-                    <tr>
-                        <th class="p-3 font-medium">
+        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead class="font-medium">
                             {{ t('inventory::inventory.locations.form.code') }}
-                        </th>
-                        <th class="p-3 font-medium">
+                        </TableHead>
+                        <TableHead class="font-medium">
                             {{ t('inventory::inventory.locations.form.name') }}
-                        </th>
-                        <th class="p-3 font-medium">
+                        </TableHead>
+                        <TableHead class="font-medium">
                             {{ t('inventory::inventory.locations.form.city') }}
-                        </th>
-                        <th class="p-3 text-right font-medium"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="location in locations"
-                        :key="location.id"
-                        class="border-t border-border"
-                    >
-                        <td class="p-3 font-mono text-xs">
+                        </TableHead>
+                        <TableHead class="text-right font-medium"></TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="location in locations" :key="location.id">
+                        <TableCell class="font-mono text-xs">
                             {{ location.code }}
-                        </td>
-                        <td class="p-3">
+                        </TableCell>
+                        <TableCell>
                             <div class="font-medium">{{ location.name }}</div>
                             <div
                                 v-if="location.address_line1"
@@ -375,11 +379,11 @@ const removeLocation = (location: LocationItem): void => {
                             >
                                 {{ location.address_line1 }}
                             </div>
-                        </td>
-                        <td class="p-3 text-muted-foreground">
+                        </TableCell>
+                        <TableCell class="text-muted-foreground">
                             {{ location.city ?? '' }}
-                        </td>
-                        <td class="p-3 text-right">
+                        </TableCell>
+                        <TableCell class="text-right">
                             <div class="flex items-center justify-end gap-2">
                                 <span
                                     v-if="!location.active"
@@ -419,18 +423,18 @@ const removeLocation = (location: LocationItem): void => {
                                     </Button>
                                 </template>
                             </div>
-                        </td>
-                    </tr>
-                    <tr v-if="locations.length === 0">
-                        <td
+                        </TableCell>
+                    </TableRow>
+                    <TableRow v-if="locations.length === 0">
+                        <TableCell
                             colspan="4"
                             class="p-6 text-center text-muted-foreground"
                         >
                             {{ t('inventory::inventory.locations.empty') }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
     </div>
 </template>

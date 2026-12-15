@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -228,47 +236,47 @@ const lineError = (index: number, field: string): string | undefined =>
             <h2 class="text-sm font-medium">
                 {{ t('inventory::inventory.transfers.recent') }}
             </h2>
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full border-collapse text-sm">
-                    <thead class="bg-muted/40 text-left text-muted-foreground">
-                        <tr>
-                            <th class="p-3 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'inventory::inventory.transfers.table.date',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'inventory::inventory.transfers.table.route',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'inventory::inventory.transfers.table.lines',
                                     )
                                 }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="transfer in transfers"
                             :key="transfer.id"
-                            class="border-t border-border align-top"
+                            class="align-top"
                         >
-                            <td class="p-3">
+                            <TableCell>
                                 {{ formatDateTime(transfer.occurred_at) }}
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ locationName(transfer.from_location_id) }} →
                                 {{ locationName(transfer.to_location_id) }}
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 <div
                                     v-for="line in transfer.lines"
                                     :key="line.product_id"
@@ -285,18 +293,18 @@ const lineError = (index: number, field: string): string | undefined =>
                                         })
                                     }}
                                 </div>
-                            </td>
-                        </tr>
-                        <tr v-if="transfers.length === 0">
-                            <td
+                            </TableCell>
+                        </TableRow>
+                        <TableRow v-if="transfers.length === 0">
+                            <TableCell
                                 colspan="3"
                                 class="p-6 text-center text-muted-foreground"
                             >
                                 {{ t('inventory::inventory.transfers.empty') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </div>
     </div>

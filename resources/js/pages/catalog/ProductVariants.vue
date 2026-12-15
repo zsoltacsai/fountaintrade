@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -309,36 +317,34 @@ const removeVariant = (variant: VariantItem): void => {
             </div>
         </form>
 
-        <div class="overflow-x-auto rounded-lg border border-border">
-            <table class="w-full border-collapse text-sm">
-                <thead class="bg-muted/40 text-left text-muted-foreground">
-                    <tr>
-                        <th class="p-3 font-medium">
+        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead class="font-medium">
                             {{ t('catalog::products.variants.form.sku') }}
-                        </th>
-                        <th class="p-3 font-medium">
+                        </TableHead>
+                        <TableHead class="font-medium">
                             {{ t('catalog::products.variants.form.name') }}
-                        </th>
-                        <th class="p-3 font-medium">
+                        </TableHead>
+                        <TableHead class="font-medium">
                             {{ t('catalog::products.variants.form.size') }}
-                        </th>
-                        <th class="p-3 font-medium">
+                        </TableHead>
+                        <TableHead class="font-medium">
                             {{ t('catalog::products.variants.form.color') }}
-                        </th>
-                        <th
+                        </TableHead>
+                        <TableHead
                             v-if="canManage"
-                            class="p-3 text-right font-medium"
-                        ></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="variant in variants"
-                        :key="variant.id"
-                        class="border-t border-border"
-                    >
-                        <td class="p-3 font-mono text-xs">{{ variant.sku }}</td>
-                        <td class="p-3">
+                            class="text-right font-medium"
+                        ></TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="variant in variants" :key="variant.id">
+                        <TableCell class="font-mono text-xs">{{
+                            variant.sku
+                        }}</TableCell>
+                        <TableCell>
                             <div class="font-medium">{{ variant.name }}</div>
                             <span
                                 v-if="!variant.active"
@@ -346,14 +352,14 @@ const removeVariant = (variant: VariantItem): void => {
                             >
                                 {{ t('catalog::products.inactive') }}
                             </span>
-                        </td>
-                        <td class="p-3 text-muted-foreground">
+                        </TableCell>
+                        <TableCell class="text-muted-foreground">
                             {{ variant.size ?? '–' }}
-                        </td>
-                        <td class="p-3 text-muted-foreground">
+                        </TableCell>
+                        <TableCell class="text-muted-foreground">
                             {{ variant.color ?? '–' }}
-                        </td>
-                        <td v-if="canManage" class="p-3 text-right">
+                        </TableCell>
+                        <TableCell v-if="canManage" class="text-right">
                             <div class="flex justify-end gap-2">
                                 <Button
                                     type="button"
@@ -380,18 +386,18 @@ const removeVariant = (variant: VariantItem): void => {
                                     }}
                                 </Button>
                             </div>
-                        </td>
-                    </tr>
-                    <tr v-if="variants.length === 0">
-                        <td
+                        </TableCell>
+                    </TableRow>
+                    <TableRow v-if="variants.length === 0">
+                        <TableCell
                             :colspan="canManage ? 5 : 4"
                             class="p-6 text-center text-muted-foreground"
                         >
                             {{ t('catalog::products.variants.empty') }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
     </div>
 </template>

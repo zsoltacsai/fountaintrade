@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -772,61 +780,60 @@ const goToPage = (page: number): void => {
                 </div>
             </div>
 
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full border-collapse text-sm">
-                    <thead class="bg-muted/40 text-left text-muted-foreground">
-                        <tr>
-                            <th class="p-3 font-medium"></th>
-                            <th class="p-3 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead class="font-medium"></TableHead>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'purchasing::purchasing.orders.receive.ordered',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'purchasing::purchasing.orders.receive.received',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'purchasing::purchasing.orders.receive.remaining',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'purchasing::purchasing.orders.receive.incoming',
                                     )
                                 }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="row in receiveRows"
                             :key="row.order_line_id"
-                            class="border-t border-border"
                         >
-                            <td class="p-3">{{ row.label }}</td>
-                            <td class="p-3">{{ row.ordered }}</td>
-                            <td class="p-3">{{ row.received }}</td>
-                            <td class="p-3">{{ row.remaining }}</td>
-                            <td class="p-3">
+                            <TableCell>{{ row.label }}</TableCell>
+                            <TableCell>{{ row.ordered }}</TableCell>
+                            <TableCell>{{ row.received }}</TableCell>
+                            <TableCell>{{ row.remaining }}</TableCell>
+                            <TableCell>
                                 <Input
                                     v-model="row.quantity"
                                     inputmode="decimal"
                                     class="w-28"
                                 />
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
             <InputError :message="receiveForm.errors.lines" />
             <InputError :message="receiveForm.errors.idempotency_key" />
@@ -869,51 +876,51 @@ const goToPage = (page: number): void => {
                 </select>
             </div>
 
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full border-collapse text-sm">
-                    <thead class="bg-muted/40 text-left text-muted-foreground">
-                        <tr>
-                            <th class="p-3 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'purchasing::purchasing.orders.columns.number',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'purchasing::purchasing.orders.columns.supplier',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'purchasing::purchasing.orders.columns.status',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'purchasing::purchasing.orders.columns.gross',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 font-medium"></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
+                            </TableHead>
+                            <TableHead class="font-medium"></TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="order in orders"
                             :key="order.id"
-                            class="border-t border-border align-top"
+                            class="align-top"
                         >
-                            <td class="p-3 font-mono text-xs">
+                            <TableCell class="font-mono text-xs">
                                 {{ order.number }}
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ order.supplier_name ?? '–' }}
                                 <div
                                     v-if="order.expected_on"
@@ -935,11 +942,11 @@ const goToPage = (page: number): void => {
                                     {{ line.description }} —
                                     {{ line.gross_total_formatted }}
                                 </div>
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ statusLabel(order.status) }}
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 <div class="font-medium">
                                     {{ order.gross_total_formatted }}
                                 </div>
@@ -948,8 +955,8 @@ const goToPage = (page: number): void => {
                                         t('purchasing::purchasing.totals.net')
                                     }}: {{ order.net_total_formatted }}
                                 </div>
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 <div
                                     v-if="canManage"
                                     class="flex flex-wrap justify-end gap-2"
@@ -1030,18 +1037,18 @@ const goToPage = (page: number): void => {
                                 >
                                     {{ order.close_reason }}
                                 </p>
-                            </td>
-                        </tr>
-                        <tr v-if="orders.length === 0">
-                            <td
+                            </TableCell>
+                        </TableRow>
+                        <TableRow v-if="orders.length === 0">
+                            <TableCell
                                 colspan="5"
                                 class="p-6 text-center text-muted-foreground"
                             >
                                 {{ t('purchasing::purchasing.orders.empty') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
 
             <div

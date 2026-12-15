@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import type { RequestPayload } from '@inertiajs/core';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
@@ -877,39 +885,38 @@ const sizeKb = computed(() =>
                 </div>
             </div>
 
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full text-left text-sm">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
                     <caption class="sr-only">
                         {{ t('import::import.mapping.preview') }}
                     </caption>
-                    <thead class="bg-muted/50">
-                        <tr>
-                            <th
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead
                                 v-for="(header, index) in preview.headers"
                                 :key="index"
                                 scope="col"
                                 class="p-2"
                             >
                                 {{ header }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="(row, rowIndex) in preview.rows"
                             :key="rowIndex"
-                            class="border-t border-border"
                         >
-                            <td
+                            <TableCell
                                 v-for="(cell, cellIndex) in row"
                                 :key="cellIndex"
                                 class="p-2"
                             >
                                 {{ cell }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
 
             <div class="grid gap-3 sm:grid-cols-2">
@@ -1183,32 +1190,37 @@ const sizeKb = computed(() =>
                         {{ item.message }} ({{ formatNumber(item.count) }})
                     </li>
                 </ul>
-                <div class="overflow-x-auto rounded-lg border border-border">
-                    <table class="w-full text-left text-sm">
+                <div
+                    class="overflow-hidden rounded-xl border bg-card shadow-card"
+                >
+                    <Table>
                         <caption class="sr-only">
                             {{ t('import::import.revert.skipped_title') }}
                         </caption>
-                        <thead class="bg-muted/40 text-xs">
-                            <tr>
-                                <th scope="col" class="px-3 py-2">
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead scope="col" class="px-3 py-2">
                                     {{ t('import::import.revert.row') }}
-                                </th>
-                                <th scope="col" class="px-3 py-2">
+                                </TableHead>
+                                <TableHead scope="col" class="px-3 py-2">
                                     {{ t('import::import.revert.reason') }}
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow
                                 v-for="item in revert.skipped_rows"
                                 :key="item.row_number"
-                                class="border-t border-border"
                             >
-                                <td class="px-3 py-2">{{ item.row_number }}</td>
-                                <td class="px-3 py-2">{{ item.message }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                                <TableCell class="px-3 py-2">{{
+                                    item.row_number
+                                }}</TableCell>
+                                <TableCell class="px-3 py-2">{{
+                                    item.message
+                                }}</TableCell>
+                            </TableRow>
+                        </TableBody>
+                    </Table>
                 </div>
             </div>
         </section>
@@ -1253,50 +1265,49 @@ const sizeKb = computed(() =>
             </p>
 
             <div v-else class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full text-left text-sm">
+                <Table>
                     <caption class="sr-only">
                         {{ t('import::import.problems.title') }}
                     </caption>
-                    <thead class="bg-muted/50">
-                        <tr>
-                            <th scope="col" class="p-3">
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead scope="col">
                                 {{ t('import::import.problems.row') }}
-                            </th>
-                            <th scope="col" class="p-3">
+                            </TableHead>
+                            <TableHead scope="col">
                                 {{ t('import::import.problems.field') }}
-                            </th>
-                            <th scope="col" class="p-3">
+                            </TableHead>
+                            <TableHead scope="col">
                                 {{ t('import::import.problems.severity') }}
-                            </th>
-                            <th scope="col" class="p-3">
+                            </TableHead>
+                            <TableHead scope="col">
                                 {{ t('import::import.problems.message') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
                         <template
                             v-for="problem in problems.data"
                             :key="problem.row_number"
                         >
-                            <tr
+                            <TableRow
                                 v-for="(issue, index) in problem.issues"
                                 :key="problem.row_number + '-' + index"
-                                class="border-t border-border"
                             >
-                                <td class="p-3">{{ problem.row_number }}</td>
-                                <td class="p-3">{{ issue.field ?? '' }}</td>
-                                <td class="p-3">
+                                <TableCell>{{ problem.row_number }}</TableCell>
+                                <TableCell>{{ issue.field ?? '' }}</TableCell>
+                                <TableCell>
                                     {{
                                         t(
                                             `import::import.problems.severities.${issue.severity}`,
                                         )
                                     }}
-                                </td>
-                                <td class="p-3">{{ issue.message }}</td>
-                            </tr>
+                                </TableCell>
+                                <TableCell>{{ issue.message }}</TableCell>
+                            </TableRow>
                         </template>
-                    </tbody>
-                </table>
+                    </TableBody>
+                </Table>
             </div>
 
             <div

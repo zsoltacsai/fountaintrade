@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -236,62 +244,58 @@ const submit = (): void => {
             </p>
 
             <div v-else class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full text-left text-sm">
+                <Table>
                     <caption class="sr-only">
                         {{ t('import::import.runs.title') }}
                     </caption>
-                    <thead class="bg-muted/50">
-                        <tr>
-                            <th scope="col" class="p-3">
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead scope="col">
                                 {{ t('import::import.runs.file') }}
-                            </th>
-                            <th scope="col" class="p-3">
+                            </TableHead>
+                            <TableHead scope="col">
                                 {{ t('import::import.runs.target') }}
-                            </th>
-                            <th scope="col" class="p-3">
+                            </TableHead>
+                            <TableHead scope="col">
                                 {{ t('import::import.runs.status') }}
-                            </th>
-                            <th scope="col" class="p-3">
+                            </TableHead>
+                            <TableHead scope="col">
                                 {{ t('import::import.runs.rows') }}
-                            </th>
-                            <th scope="col" class="p-3">
+                            </TableHead>
+                            <TableHead scope="col">
                                 {{ t('import::import.runs.date') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="run in runs"
-                            :key="run.id"
-                            class="border-t border-border"
-                        >
-                            <td class="p-3">
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-for="run in runs" :key="run.id">
+                            <TableCell>
                                 <Link
                                     :href="showRun.url(run.id)"
                                     class="underline"
                                 >
                                     {{ run.original_name }}
                                 </Link>
-                            </td>
-                            <td class="p-3">{{ run.target_label }}</td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>{{ run.target_label }}</TableCell>
+                            <TableCell>
                                 <Badge variant="secondary">{{
                                     t(`import::import.status.${run.status}`)
                                 }}</Badge>
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ formatNumber(run.rows.total) }}
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 {{
                                     run.created_at
                                         ? formatDateTime(run.created_at)
                                         : ''
                                 }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </section>
     </div>
