@@ -53,7 +53,7 @@ final readonly class DraftInvoices
         array $documentTerms = [],
     ): InvoiceData {
         $currency = $this->currencyCode();
-        $rateDate = CarbonImmutable::parse($documentTerms['invoice_date'] ?? now());
+        $rateDate = CarbonImmutable::parse($documentTerms['invoice_date'] ?? $this->today());
         $prepared = $this->prepareLines($lines, $currency, $buyer['buyer_country_code'], $rateDate);
         $totals = $this->totals($prepared, $currency);
         $connection = DB::connection();
@@ -73,6 +73,8 @@ final readonly class DraftInvoices
                 if ($original === null || $original->status !== InvoiceStatus::Issued || $original->invoice_type === InvoiceType::Storno) {
                     throw InvalidInvoice::originalNotIssued();
                 }
+
+                $this->assertCanBeCorrected($original, $type);
             }
 
             $invoice = Invoice::query()->create([
@@ -111,6 +113,35 @@ final readonly class DraftInvoices
         return $invoice->load('lines')->toData();
     }
 
+    private function today(): string
+    {
+        return CarbonImmutable::now('Europe/Budapest')->toDateString();
+    }
+
+    private function assertCanBeCorrected(Invoice $original, InvoiceType $correction): void
+    {
+        $related = Invoice::query()
+            ->where('original_invoice_id', $original->id)
+            ->whereIn('invoice_type', [InvoiceType::Storno->value, InvoiceType::Modification->value])
+            ->get(['invoice_type', 'status']);
+
+        foreach ($related as $other) {
+            $isOpen = $other->status !== InvoiceStatus::Issued;
+
+            if ($other->invoice_type === InvoiceType::Storno) {
+                throw $correction === InvoiceType::Storno ? InvalidInvoice::alreadyIssued() : InvalidInvoice::originalCancelled();
+            }
+
+            if ($isOpen) {
+                throw InvalidInvoice::correctionInProgress();
+            }
+
+            if ($correction === InvoiceType::Storno) {
+                throw InvalidInvoice::originalModified();
+            }
+        }
+    }
+
     public function createStorno(Invoice $original, ?int $actorId): InvoiceData
     {
         $connection = DB::connection();
@@ -131,13 +162,15 @@ final readonly class DraftInvoices
                 throw InvalidInvoice::alreadyIssued();
             }
 
+            $this->assertCanBeCorrected($original, InvoiceType::Storno);
+
             $storno = Invoice::query()->create([
                 'status' => InvoiceStatus::Draft,
                 'invoice_type' => InvoiceType::Storno,
                 'original_invoice_id' => $original->id,
                 'provider_code' => $original->provider_code,
                 'seller_snapshot' => $original->seller_snapshot,
-                'invoice_date' => now()->toDateString(),
+                'invoice_date' => $this->today(),
                 'fulfillment_date' => $original->fulfillment_date,
                 'due_date' => $original->due_date,
                 'payment_method' => $original->payment_method,
@@ -208,12 +241,12 @@ final readonly class DraftInvoices
     public function update(Invoice $invoice, array $buyer, array $lines, ?string $note, ?int $actorId, array $documentTerms = []): InvoiceData
     {
         $currency = $this->currencyCode();
-        $rateDate = CarbonImmutable::parse($documentTerms['invoice_date'] ?? $invoice->invoice_date ?? now());
+        $rateDate = CarbonImmutable::parse($documentTerms['invoice_date'] ?? $invoice->invoice_date ?? $this->today());
         $prepared = $this->prepareLines($lines, $currency, $buyer['buyer_country_code'], $rateDate);
         $totals = $this->totals($prepared, $currency);
         $connection = DB::connection();
 
-        $connection->transaction(function () use ($connection, $invoice, $buyer, $prepared, $totals, $currency, $note, $actorId, $documentTerms): void {
+        $updated = $connection->transaction(function () use ($connection, $invoice, $buyer, $prepared, $totals, $currency, $note, $actorId, $documentTerms): Invoice {
             $invoice = Invoice::query()->lockForUpdate()->findOrFail($invoice->id);
 
             if ($invoice->status !== InvoiceStatus::Draft) {
@@ -249,9 +282,11 @@ final readonly class DraftInvoices
                 actorId: $actorId,
                 occurredAt: now()->toImmutable(),
             )));
+
+            return $invoice;
         });
 
-        return $invoice->load('lines')->toData();
+        return $updated->load('lines')->toData();
     }
 
     public function delete(Invoice $invoice, ?int $actorId): void

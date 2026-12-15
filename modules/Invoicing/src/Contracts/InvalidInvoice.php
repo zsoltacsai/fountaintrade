@@ -78,6 +78,21 @@ final class InvalidInvoice extends RuntimeException
         return new self('original_not_issued');
     }
 
+    public static function originalCancelled(): self
+    {
+        return new self('original_cancelled');
+    }
+
+    public static function originalModified(): self
+    {
+        return new self('original_modified');
+    }
+
+    public static function correctionInProgress(): self
+    {
+        return new self('correction_in_progress');
+    }
+
     public static function notUncertain(): self
     {
         return new self('not_uncertain');

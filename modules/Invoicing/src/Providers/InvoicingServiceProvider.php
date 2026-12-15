@@ -53,8 +53,11 @@ use FountainTrade\Invoicing\PrivateApi\Console\PrunePrivateApiCalls;
 use FountainTrade\Invoicing\PrivateApi\Console\RevokePrivateApiGrants;
 use FountainTrade\Invoicing\PrivateApi\EloquentPrivateApiAccess;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 final class InvoicingServiceProvider extends ServiceProvider
@@ -82,6 +85,11 @@ final class InvoicingServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        RateLimiter::for('invoicing-provider-calls', static fn (Request $request): array => [
+            Limit::perMinute(20)->by('user:'.($request->user()?->getAuthIdentifier() ?? 'guest').'|'.$request->ip()),
+            Limit::perMinute(120)->by('ip:'.$request->ip()),
+        ]);
+
         $this->app->booted(static fn (Application $app): array => $app->make(InvoiceCountryProfileRegistry::class)->all());
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/web.php');
         $this->loadRoutesFrom(dirname(__DIR__, 2).'/routes/private-api.php');
