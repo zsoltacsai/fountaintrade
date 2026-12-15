@@ -1,0 +1,1 @@
+- Új `Contracts\SaleReportSource::completionsBetween()` és `SaleCompletion` a vezérlőpult idősoraihoz (félig nyitott időablak, időzóna-független).

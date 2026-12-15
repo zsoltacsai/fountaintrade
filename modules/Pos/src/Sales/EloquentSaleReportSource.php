@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Sales;
 
 use Carbon\CarbonImmutable;
+use FountainTrade\Pos\Contracts\SaleCompletion;
 use FountainTrade\Pos\Contracts\SaleDailyTotals;
 use FountainTrade\Pos\Contracts\SaleProductTotals;
 use FountainTrade\Pos\Contracts\SaleReportSource;
@@ -63,6 +64,21 @@ final readonly class EloquentSaleReportSource implements SaleReportSource
                 (int) $row->net_total,
                 (int) $row->gross_total,
             );
+        }
+    }
+
+    public function completionsBetween(CarbonImmutable $startsAt, CarbonImmutable $endsAt): iterable
+    {
+        $sales = Sale::query()
+            ->select(['id', 'completed_at', 'gross_total'])
+            ->where('completed_at', '>=', $this->storedBound($startsAt))
+            ->where('completed_at', '<', $this->storedBound($endsAt))
+            ->orderBy('completed_at')
+            ->orderBy('id')
+            ->cursor();
+
+        foreach ($sales as $sale) {
+            yield new SaleCompletion($sale->completed_at->toImmutable(), $sale->gross_total);
         }
     }
 

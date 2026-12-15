@@ -78,6 +78,58 @@ final class SaleReportSourceContractTest extends TestCase
         $source->dailyTotals(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-31'));
     }
 
+    public function test_completions_cover_the_half_open_window_in_completion_order_for_the_current_tenant_only(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        [$otherTenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $otherLocationId = $this->createLocation($otherTenantId);
+
+        $this->insertSale($tenantId, $locationId, '2026-12-02 22:30:00', [['Late', '1.000', 100, 127]]);
+        $this->insertSale($tenantId, $locationId, '2026-12-02 08:00:00', [['Early', '1.000', 200, 254]]);
+        $this->insertSale($tenantId, $locationId, '2026-12-01 21:59:59', [['Before', '1.000', 900, 900]]);
+        $this->insertSale($tenantId, $locationId, '2026-12-03 22:00:00', [['AtEnd', '1.000', 900, 900]]);
+        $this->insertSale($otherTenantId, $otherLocationId, '2026-12-02 09:00:00', [['Other', '1.000', 5000, 5000]]);
+        $this->actAsTenant($tenantId);
+
+        $completions = [];
+
+        foreach ($this->source()->completionsBetween(CarbonImmutable::parse('2026-12-01 22:00:00', 'UTC'), CarbonImmutable::parse('2026-12-03 22:00:00', 'UTC')) as $completion) {
+            $completions[] = [$completion->completedAt->utc()->format('Y-m-d H:i:s'), $completion->grossTotal];
+        }
+
+        $this->assertSame([['2026-12-02 08:00:00', 254], ['2026-12-02 22:30:00', 127]], $completions);
+    }
+
+    public function test_completions_honour_the_timezone_of_the_window_bounds(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+
+        $this->insertSale($tenantId, $locationId, '2026-12-01 23:30:00', [['Budapest midnight hour', '1.000', 100, 100]]);
+        $this->actAsTenant($tenantId);
+
+        $startsAt = CarbonImmutable::parse('2026-12-02 00:00:00', 'Europe/Budapest');
+        $count = 0;
+
+        foreach ($this->source()->completionsBetween($startsAt, $startsAt->addDay()) as $ignored) {
+            $count++;
+        }
+
+        $this->assertSame(1, $count);
+    }
+
+    public function test_completions_require_a_tenant_context(): void
+    {
+        $source = $this->source();
+
+        $this->app->make(ManagesTenantContext::class)->clear();
+
+        $this->expectException(MissingTenantContext::class);
+
+        iterator_to_array($source->completionsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-02')));
+    }
+
     private function source(): SaleReportSource
     {
         return $this->app->make(SaleReportSource::class);
