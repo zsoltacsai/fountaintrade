@@ -14,6 +14,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Contracts\InvoiceType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -117,9 +118,6 @@ final class Invoice extends Model
     {
         return [
             'status' => InvoiceStatus::class,
-            'net_total' => 'integer',
-            'vat_total' => 'integer',
-            'gross_total' => 'integer',
             'invoice_type' => InvoiceType::class,
             'seller_snapshot' => 'array',
             'issued_at' => 'immutable_datetime',
@@ -135,6 +133,24 @@ final class Invoice extends Model
             'cash_accounting' => 'boolean',
             'exchange_rate_date' => 'immutable_date',
         ];
+    }
+
+    /** @return Attribute<int, int> */
+    protected function netTotal(): Attribute
+    {
+        return WideMoneyAttribute::for('net_minor', 'net_total');
+    }
+
+    /** @return Attribute<int, int> */
+    protected function vatTotal(): Attribute
+    {
+        return WideMoneyAttribute::for('vat_minor', 'vat_total');
+    }
+
+    /** @return Attribute<int, int> */
+    protected function grossTotal(): Attribute
+    {
+        return WideMoneyAttribute::for('gross_minor', 'gross_total');
     }
 
     /**

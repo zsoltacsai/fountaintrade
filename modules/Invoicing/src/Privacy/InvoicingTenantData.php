@@ -13,6 +13,22 @@ use Illuminate\Database\DatabaseManager;
 
 final readonly class InvoicingTenantData implements TenantDataEraser, TenantPersonalDataSource
 {
+    public const array ERASED_TABLES = [
+        'invoicing_api_calls',
+        'invoicing_api_tokens',
+        'invoicing_api_grants',
+        'invoicing_provider_settings',
+        'invoicing_nav_technical_user_settings',
+        'invoicing_nav_production_credentials',
+    ];
+
+    public const array RETAINED_TABLES = [
+        'invoicing_invoices',
+        'invoicing_invoice_lines',
+        'invoicing_number_series',
+        'invoicing_api_requests',
+    ];
+
     public function __construct(private DatabaseManager $database) {}
 
     public function priority(): int
@@ -63,13 +79,7 @@ final readonly class InvoicingTenantData implements TenantDataEraser, TenantPers
     {
         $deleted = 0;
 
-        foreach ([
-            'invoicing_api_calls',
-            'invoicing_api_tokens',
-            'invoicing_api_grants',
-            'invoicing_provider_settings',
-            'invoicing_nav_technical_user_settings',
-        ] as $table) {
+        foreach (self::ERASED_TABLES as $table) {
             $deleted += $this->database->table($table)->where('tenant_id', $tenantId)->delete();
         }
 

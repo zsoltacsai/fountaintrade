@@ -1,0 +1,1 @@
+- `BillingoTenantData`: a bérlő törlésekor a Billingo-beállítás, a partner- és az ÁFA-megfeleltetés törlődik.

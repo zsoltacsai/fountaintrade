@@ -97,6 +97,7 @@ return [
     'errors' => [
         'empty_lines' => 'Add at least one line.',
         'invalid_line' => 'A line is invalid: check the description, the quantity and the unit price.',
+        'amount_out_of_range' => 'A line may be at most :line and the invoice at most :total (in the invoice currency, net per line and gross for the invoice).',
         'invalid_vat_treatment' => 'Each line needs a valid VAT code for the seller country, invoice date and VAT rate.',
         'due_date_before_fulfillment' => 'The due date must not precede the fulfillment date.',
         'unknown_tenant' => 'The workspace could not be resolved.',

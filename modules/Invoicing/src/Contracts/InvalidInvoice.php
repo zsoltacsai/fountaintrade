@@ -38,6 +38,11 @@ final class InvalidInvoice extends RuntimeException
         return new self('invalid_vat_treatment');
     }
 
+    public static function amountOutOfRange(): self
+    {
+        return new self('amount_out_of_range');
+    }
+
     public static function alreadyIssued(): self
     {
         return new self('already_issued');

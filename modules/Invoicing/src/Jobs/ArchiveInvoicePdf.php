@@ -12,13 +12,16 @@ use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Invoices\InvoicePdfArchive;
 use FountainTrade\Invoicing\Models\Invoice;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Throwable;
 
-final class ArchiveInvoicePdf implements ShouldQueue, TenantAware
+final class ArchiveInvoicePdf implements ShouldBeUnique, ShouldQueue, TenantAware
 {
     use Dispatchable;
     use InteractsWithQueue;
@@ -30,6 +33,8 @@ final class ArchiveInvoicePdf implements ShouldQueue, TenantAware
     public int $timeout = 60;
 
     public bool $failOnTimeout = true;
+
+    public int $uniqueFor = 3600;
 
     /** @var list<int> */
     public array $backoff = [15, 60, 180, 600];
@@ -44,6 +49,20 @@ final class ArchiveInvoicePdf implements ShouldQueue, TenantAware
     public function tenantId(): int
     {
         return $this->tenantId;
+    }
+
+    public function uniqueId(): string
+    {
+        return $this->tenantId.':'.$this->invoiceId;
+    }
+
+    public function failed(Throwable $exception): void
+    {
+        Log::error('invoicing.pdf_archive_failed', [
+            'tenant_id' => $this->tenantId,
+            'invoice_id' => $this->invoiceId,
+            'failure' => $exception::class,
+        ]);
     }
 
     public function handle(

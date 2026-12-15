@@ -97,6 +97,7 @@ return [
     'errors' => [
         'empty_lines' => 'Adj hozzá legalább egy tételt.',
         'invalid_line' => 'Egy tétel érvénytelen: ellenőrizd a leírást, a mennyiséget és az egységárat.',
+        'amount_out_of_range' => 'Egy tétel legfeljebb :line, a számla legfeljebb :total lehet (a számla pénznemében, tételenként nettó, a számlán bruttó értékkel).',
         'invalid_vat_treatment' => 'Minden tételhez érvényes ÁFA-kód kell az eladó országa, a számla kelte és az ÁFA-kulcs szerint.',
         'due_date_before_fulfillment' => 'A fizetési határidő nem lehet korábbi a teljesítés dátumánál.',
         'unknown_tenant' => 'A munkaterület nem oldható fel.',

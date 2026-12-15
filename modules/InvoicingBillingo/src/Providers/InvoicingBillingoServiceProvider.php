@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace FountainTrade\InvoicingBillingo\Providers;
 
+use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\InvoicingBillingo\Client\BillingoClient;
+use FountainTrade\InvoicingBillingo\Privacy\BillingoTenantData;
 use FountainTrade\InvoicingBillingo\Services\BillingoBuyerFingerprint;
 use FountainTrade\InvoicingBillingo\Services\BillingoConfigurationCatalog;
 use FountainTrade\InvoicingBillingo\Services\BillingoDocumentMapper;
@@ -24,6 +26,7 @@ final class InvoicingBillingoServiceProvider extends ServiceProvider
         $this->app->scoped(BillingoDocumentMapper::class);
         $this->app->scoped(BillingoTenantMappingDirectory::class);
         $this->app->scoped(BillingoInvoiceProvider::class);
+        $this->app->tag([BillingoTenantData::class], TenantDataEraser::ERASER_TAG);
     }
 
     public function boot(): void

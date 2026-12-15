@@ -9,9 +9,9 @@ use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Models\Invoice;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use RuntimeException;
 
 final readonly class InvoicePdfArchive
 {
@@ -53,8 +53,12 @@ final readonly class InvoicePdfArchive
 
             $path = $current->pdf_path ?? $path;
 
-            if (! $disk->exists($path) && $disk->put($path, $contents, $this->location->putOptions($current)) !== true) {
-                throw new RuntimeException('The invoice PDF could not be written to the storage disk.');
+            if (! $disk->exists($path)) {
+                $written = $disk->put($path, $contents, $this->location->putOptions($current));
+
+                if ($written === false || ! $this->stored($disk, $path)) {
+                    throw InvoicePdfWriteFailed::forInvoice($current->id);
+                }
             }
 
             $current->forceFill(['pdf_path' => $path, 'pdf_sha256' => $hash])->save();
@@ -84,5 +88,10 @@ final readonly class InvoicePdfArchive
         $disk = Storage::disk($this->location->disk());
 
         return $disk->exists($path) ? $disk->get($path) : null;
+    }
+
+    private function stored(Filesystem $disk, string $path): bool
+    {
+        return $disk->exists($path);
     }
 }

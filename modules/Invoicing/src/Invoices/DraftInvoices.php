@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Invoices;
 
+use Brick\Math\BigDecimal;
+use Brick\Math\Exception\MathException;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Money\Money;
 use FountainTrade\Core\Contracts\Money\RoundingRule;
@@ -25,6 +27,10 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class DraftInvoices
 {
+    public const string MAX_LINE_NET_MAJOR = '99999999999';
+
+    public const string MAX_INVOICE_GROSS_MAJOR = '999999999999';
+
     public function __construct(
         private TenantContext $tenantContext,
         private TenantDirectory $tenants,
@@ -315,6 +321,8 @@ final readonly class DraftInvoices
                 throw InvalidInvoice::invalidLine();
             }
 
+            $this->assertLineAmountInRange($line['unit_price'], $quantity);
+
             $unitNet = Money::ofMajor($line['unit_price'], $currency, RoundingRule::HalfUp);
             $net = $unitNet->multipliedBy($quantity, RoundingRule::HalfUp);
             $breakdown = $this->vat->fromNet($net, $line['vat_rate_bp']);
@@ -399,7 +407,26 @@ final readonly class DraftInvoices
             $gross = $gross->plus($line['gross']);
         }
 
+        $limit = Money::ofMajor(self::MAX_INVOICE_GROSS_MAJOR, $currency, RoundingRule::HalfUp);
+
+        if ($gross->greaterThan($limit)) {
+            throw InvalidInvoice::amountOutOfRange();
+        }
+
         return ['net' => $net, 'vat' => $vat, 'gross' => $gross];
+    }
+
+    private function assertLineAmountInRange(string $unitPrice, string $quantity): void
+    {
+        try {
+            $lineNet = BigDecimal::of(str_replace(',', '.', trim($unitPrice)))->multipliedBy($quantity);
+        } catch (MathException) {
+            throw InvalidInvoice::invalidLine();
+        }
+
+        if ($lineNet->isGreaterThan(self::MAX_LINE_NET_MAJOR)) {
+            throw InvalidInvoice::amountOutOfRange();
+        }
     }
 
     /**
