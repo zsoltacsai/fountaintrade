@@ -105,7 +105,7 @@ final class OperationIdempotencyTest extends TestCase
         $this->actingAs($manager)->postJson(route('inventory.transfers.store'), $payload)->assertUnprocessable()->assertJsonValidationErrors('operation_key');
     }
 
-    public function test_the_same_key_may_be_used_by_another_tenant_and_not_across_kinds(): void
+    public function test_the_same_key_may_be_used_by_another_tenant(): void
     {
         [$tenantA, $managerA] = $this->tenantWithMember(SystemRole::Manager);
         [$tenantB, $managerB] = $this->tenantWithMember(SystemRole::Manager);
