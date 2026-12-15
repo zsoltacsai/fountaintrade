@@ -1,0 +1,3 @@
+- Záró átvizsgálás (PR1): a bérlő törlése az éles NAV technikai felhasználót is törli, és minden bérlői `invoicing_*` táblára döntést követel a teszt.
+- Összegkorlát (tétel nettó: 99 999 999 999, számla bruttó: 999 999 999 999 fő egységben) a webes és a privát API úton azonosan, 422-vel; a pénzoszlopok bővítő migrációval `bigint`-re bővültek (`*_minor`, `ft:invoicing:backfill-money-columns`).
+- A sikertelen PDF-írás nem rögzül tároltként (`InvoicePdfWriteFailed`); egyedi, hibanaplózó `ArchiveInvoicePdf` és ütemezett `ft:invoicing:archive-missing-pdfs`.
