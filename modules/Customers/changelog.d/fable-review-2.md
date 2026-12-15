@@ -1,0 +1,1 @@
+- Javítás (Fable K2): a `CustomerDirectory` kötése `scoped`, így a bérlői környezetet tároló szolgáltatás nem marad meg a sorfeldolgozó kérései között.

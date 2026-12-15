@@ -37,7 +37,7 @@ final class ChannelsServiceProvider extends ServiceProvider
         $this->app->singleton(ConnectorRegistry::class, InMemoryConnectorRegistry::class);
         $this->app->bind(HostResolver::class, SystemHostResolver::class);
         $this->app->bind(OutboundTargets::class, SafeOutboundUrl::class);
-        $this->app->singleton(ConnectionDirectory::class, EloquentConnectionDirectory::class);
+        $this->app->scoped(ConnectionDirectory::class, EloquentConnectionDirectory::class);
         $this->app->tag([ChannelsDataPurger::class], TenantDataPurger::TAG);
         $this->app->tag([ProductLinkReferenceGuard::class], ImportRevertGuard::TAG);
     }

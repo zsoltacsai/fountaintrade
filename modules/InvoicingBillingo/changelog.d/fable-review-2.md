@@ -1,0 +1,1 @@
+- Javítás (Fable K2): a `BillingoBuyerFingerprint` és a `BillingoSellerProfileVerifier` `scoped` kötésű (nem singleton), mert bérlői környezetet használnak.

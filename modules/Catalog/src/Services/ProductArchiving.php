@@ -40,10 +40,9 @@ final readonly class ProductArchiving
     {
         $connection = DB::connection();
 
-        $connection->transaction(function () use ($connection, $product, $actorId): void {
+        $this->quota->guard(fn () => $connection->transaction(function () use ($connection, $product, $actorId): void {
             $locked = Product::query()->onlyTrashed()->whereKey($product->getKey())->lockForUpdate()->firstOrFail();
 
-            $this->quota->assertRoomForOne('product');
             $locked->restore();
 
             $event = new ProductRestored(
@@ -57,6 +56,6 @@ final readonly class ProductArchiving
             );
 
             $connection->afterCommit(static fn () => event($event));
-        });
+        }), 'product');
     }
 }

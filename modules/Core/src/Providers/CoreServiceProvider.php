@@ -40,6 +40,7 @@ use FountainTrade\Core\Contracts\Calendar\NameDays;
 use FountainTrade\Core\Contracts\Countries\CountryRepository;
 use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Entitlements\PlanRepository;
+use FountainTrade\Core\Contracts\Entitlements\QuotaGate;
 use FountainTrade\Core\Contracts\Features\FeatureContext;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\Features\ManagesFeatureFlags;
@@ -84,6 +85,7 @@ use FountainTrade\Core\Countries\EloquentCountryRepository;
 use FountainTrade\Core\Entitlements\EloquentPlanRepository;
 use FountainTrade\Core\Entitlements\EntitlementCache;
 use FountainTrade\Core\Entitlements\EntitlementService;
+use FountainTrade\Core\Entitlements\TenantQuotaGate;
 use FountainTrade\Core\Events\FeatureFlagChanged;
 use FountainTrade\Core\Events\PlanChanged;
 use FountainTrade\Core\Events\RoleAssigned;
@@ -239,24 +241,24 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singleton(AuditContextSanitizer::class);
         $this->app->singleton(AuditLog::class, AuditLogger::class);
         $this->app->singleton(AuditLogReader::class, AuditLogger::class);
-        $this->app->singleton(ConsentLog::class, DatabaseConsentLog::class);
-        $this->app->singleton(PersonalDataAccessLog::class, AuditPersonalDataAccessLog::class);
-        $this->app->singleton(ConsentState::class, CookieConsentState::class);
+        $this->app->scoped(ConsentLog::class, DatabaseConsentLog::class);
+        $this->app->scoped(PersonalDataAccessLog::class, AuditPersonalDataAccessLog::class);
+        $this->app->scoped(ConsentState::class, CookieConsentState::class);
         $this->app->singleton(CookieRegistry::class, ConfigCookieRegistry::class);
-        $this->app->singleton(PrivacyRegimes::class, ConfigPrivacyRegimes::class);
-        $this->app->singleton(DataProcessingAgreement::class, TenantDataProcessingAgreement::class);
-        $this->app->singleton(DpaAcceptances::class, DatabaseDpaAcceptances::class);
-        $this->app->singleton(TenantPrivacyTemplates::class, TenantPrivacyTemplateDocuments::class);
+        $this->app->scoped(PrivacyRegimes::class, ConfigPrivacyRegimes::class);
+        $this->app->scoped(DataProcessingAgreement::class, TenantDataProcessingAgreement::class);
+        $this->app->scoped(DpaAcceptances::class, DatabaseDpaAcceptances::class);
+        $this->app->scoped(TenantPrivacyTemplates::class, TenantPrivacyTemplateDocuments::class);
         $this->app->singleton(ChunkedDeleter::class);
         $this->app->tag([ConfigRetentionRuleSource::class], RetentionRuleSource::TAG);
-        $this->app->singleton(RetentionPolicy::class, TaggedRetentionPolicy::class);
-        $this->app->singleton(PrivacyRequests::class, DatabasePrivacyRequests::class);
-        $this->app->singleton(PersonalDataSubjectRights::class, TaggedPersonalDataSubjectRights::class);
+        $this->app->scoped(RetentionPolicy::class, TaggedRetentionPolicy::class);
+        $this->app->scoped(PrivacyRequests::class, DatabasePrivacyRequests::class);
+        $this->app->scoped(PersonalDataSubjectRights::class, TaggedPersonalDataSubjectRights::class);
         $this->app->singleton(PersonalDataExportRenderer::class, JsonCsvPersonalDataExportRenderer::class);
-        $this->app->singleton(TenantLifecycle::class, DatabaseTenantLifecycle::class);
-        $this->app->singleton(ExpiredRecordRetention::class, TaggedExpiredRecordRetention::class);
-        $this->app->singleton(TenantFinalization::class, DatabaseTenantFinalization::class);
-        $this->app->singleton(PrivacyDeadlineReminders::class);
+        $this->app->scoped(TenantLifecycle::class, DatabaseTenantLifecycle::class);
+        $this->app->scoped(ExpiredRecordRetention::class, TaggedExpiredRecordRetention::class);
+        $this->app->scoped(TenantFinalization::class, DatabaseTenantFinalization::class);
+        $this->app->scoped(PrivacyDeadlineReminders::class);
         $this->app->singleton(CoreTenantData::class);
         $this->app->tag([CoreTenantData::class], TenantPersonalDataSource::SOURCE_TAG);
         $this->app->tag([CoreTenantData::class], TenantDataEraser::ERASER_TAG);
@@ -293,6 +295,7 @@ final class CoreServiceProvider extends ServiceProvider
 
         $this->app->scoped(EntitlementService::class);
         $this->app->alias(EntitlementService::class, Entitlements::class);
+        $this->app->scoped(QuotaGate::class, TenantQuotaGate::class);
     }
 
     private function registerPermissionServices(): void

@@ -29,7 +29,7 @@ final class CustomersServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(CustomerDirectory::class, EloquentCustomerDirectory::class);
+        $this->app->scoped(CustomerDirectory::class, EloquentCustomerDirectory::class);
         $this->app->scoped(CustomerTaxKeyRepair::class);
         $this->app->scoped(CustomerImportTarget::class);
         $this->app->tag([CustomerImportTarget::class], ImportTarget::TAG);

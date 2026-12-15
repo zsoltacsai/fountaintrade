@@ -47,12 +47,12 @@ final class ManufacturingServiceProvider extends ServiceProvider
     {
         $this->app->scoped(SettingsStore::class);
         $this->app->bind(ComponentCostSource::class, CatalogComponentCostSource::class);
-        $this->app->singleton(BomDirectory::class, EloquentBomDirectory::class);
-        $this->app->singleton(ProductionOrderDirectory::class, EloquentProductionOrderDirectory::class);
-        $this->app->singleton(SaleComponentResolver::class, EloquentSaleComponentResolver::class);
-        $this->app->singleton(AssemblableQuantity::class, EloquentAssemblableQuantity::class);
-        $this->app->singleton(MaterialRequirements::class, EloquentMaterialRequirements::class);
-        $this->app->singleton(ManufacturingReportSource::class, ManufacturingReports::class);
+        $this->app->scoped(BomDirectory::class, EloquentBomDirectory::class);
+        $this->app->scoped(ProductionOrderDirectory::class, EloquentProductionOrderDirectory::class);
+        $this->app->scoped(SaleComponentResolver::class, EloquentSaleComponentResolver::class);
+        $this->app->scoped(AssemblableQuantity::class, EloquentAssemblableQuantity::class);
+        $this->app->scoped(MaterialRequirements::class, EloquentMaterialRequirements::class);
+        $this->app->scoped(ManufacturingReportSource::class, ManufacturingReports::class);
         $this->app->tag([ManufacturingRetentionRules::class], RetentionRuleSource::TAG);
         $this->app->tag([ExpiredCompletionAnonymizer::class], ExpiredRecordAnonymizer::TAG);
         $this->app->tag([ManufacturingDataPurger::class], TenantDataPurger::TAG);

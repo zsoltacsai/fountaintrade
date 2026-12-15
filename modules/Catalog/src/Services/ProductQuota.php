@@ -4,19 +4,27 @@ declare(strict_types=1);
 
 namespace FountainTrade\Catalog\Services;
 
+use Closure;
 use FountainTrade\Catalog\Models\Product;
-use FountainTrade\Core\Contracts\Entitlements\Entitlements;
+use FountainTrade\Core\Contracts\Entitlements\LimitExceeded;
+use FountainTrade\Core\Contracts\Entitlements\QuotaGate;
 use Illuminate\Validation\ValidationException;
 
 final readonly class ProductQuota
 {
-    public function __construct(private Entitlements $entitlements) {}
+    public function __construct(private QuotaGate $gate) {}
 
-    public function assertRoomForOne(string $field = 'sku'): void
+    /**
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $write
+     * @return TResult
+     */
+    public function guard(Closure $write, string $field = 'sku'): mixed
     {
-        $limit = $this->entitlements->limit('products');
-
-        if ($limit !== null && Product::query()->count() + 1 > $limit) {
+        try {
+            return $this->gate->within('products', static fn (): int => Product::query()->count(), $write);
+        } catch (LimitExceeded) {
             throw ValidationException::withMessages([$field => __('catalog::products.limit_exceeded')]);
         }
     }

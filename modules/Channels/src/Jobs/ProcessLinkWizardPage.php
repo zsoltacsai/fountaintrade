@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Channels\Jobs;
 
+use DateTimeInterface;
 use FountainTrade\Channels\Services\LinkWizardRunner;
 use FountainTrade\Core\Contracts\Features\RequiresFeature;
 use FountainTrade\Core\Contracts\Queue\TenantFairness;
@@ -19,7 +20,9 @@ final class ProcessLinkWizardPage implements ShouldQueue, TenantAware
     use InteractsWithQueue;
     use Queueable;
 
-    public int $tries = 3;
+    public int $tries = 0;
+
+    public int $maxExceptions = 3;
 
     public int $timeout = 120;
 
@@ -39,6 +42,11 @@ final class ProcessLinkWizardPage implements ShouldQueue, TenantAware
     public function middleware(): array
     {
         return [new RequiresFeature('channels.connections'), new TenantFairness];
+    }
+
+    public function retryUntil(): DateTimeInterface
+    {
+        return now()->addHours(6);
     }
 
     public function handle(LinkWizardRunner $runner): void
