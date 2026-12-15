@@ -137,7 +137,6 @@ final readonly class CustomRoleService
     public function delete(User $actor, Role $role): void
     {
         $tenantId = $this->currentTenantId();
-        $this->assertEntitled();
         $this->assertMayManageRoles($actor);
         $role = $this->find($role->id);
         $this->assertCanManage($actor, $role);

@@ -29,7 +29,7 @@ Szerep-szabályok (nem jogosultságok, a `TenantRoleManager` és a `RoleAssignme
 | `core.members.manage` | ✓ | ✓ | – | – | tag szerepének módosítása, tag eltávolítása (a szerep-szabályok szerint) |
 | `core.invitations.manage` | ✓ | ✓ | – | – | meghívók listája, küldése és visszavonása |
 | `core.roles.view` | ✓ | ✓ | – | – | a rendszer- és az egyedi szerepkörök listája a jogosultságaikkal |
-| `core.roles.manage` | ✓ | – | – | – | egyedi szerepkör létrehozása, módosítása, törlése (a három művelet csak a `core.custom-roles` funkciót tartalmazó csomagban: Prémium, Barát; a jogosultságot és a csomagot a `CustomRoleService` maga is ellenőrzi) |
+| `core.roles.manage` | ✓ | – | – | – | egyedi szerepkör létrehozása, módosítása, törlése (létrehozás és módosítás csak a `core.custom-roles` funkciót tartalmazó csomagban: Prémium, Barát) |
 | `core.audit.view` | ✓ | – | – | – | a tevékenységnapló (audit) olvasása: ki, mikor, mit tett a bérlőben; IP-cím, eszköz és a payload személyes adata nélkül (a bérlő jelenlegi tagjának neve az aktorként megjelenik); csak a bérlő saját sorai; export nincs |
 | `core.privacy.manage` | ✓ | – | – | – | adatalanyi kérelmek felvétele és kezelése: a vevő vagy beszállító adatainak exportja (JSON/CSV), anonimizálása és a kérelem lezárása; a nyilvántartás személyes adat értéket nem tárol; a bérlői adatvédelmi sablonok (vásárlói tájékoztató, 30. cikk nyilvántartás, válaszlevelek) megnyitása és letöltése (S10) |
 | `core.settings.view` | ✓ | ✓ | – | ✓ | a bérlő beállításai és a bérlőprofil (név, nyelv, ország, pénznem, kapcsolattartó, időzóna) |

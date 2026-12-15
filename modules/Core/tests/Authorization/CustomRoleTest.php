@@ -185,7 +185,7 @@ final class CustomRoleTest extends TestCase
         $this->assertSame(1, Role::query()->where('tenant_id', $this->tenant->id)->count());
     }
 
-    public function test_the_service_refuses_every_mutation_without_the_custom_roles_entitlement(): void
+    public function test_the_service_refuses_create_and_update_without_the_custom_roles_entitlement_but_still_deletes(): void
     {
         $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
         $service = $this->app->make(CustomRoleService::class);
@@ -196,7 +196,6 @@ final class CustomRoleTest extends TestCase
         foreach ([
             'create' => static fn () => $service->create($owner, 'Other', []),
             'update' => static fn () => $service->update($owner, $role, 'Renamed', []),
-            'delete' => static fn () => $service->delete($owner, $role),
         ] as $name => $call) {
             try {
                 $call();
@@ -207,6 +206,10 @@ final class CustomRoleTest extends TestCase
         }
 
         $this->assertSame('Viewer', $role->fresh()?->name);
+
+        $service->delete($owner, $role);
+
+        $this->assertNull(Role::query()->find($role->id));
     }
 
     public function test_the_service_does_not_let_an_actor_raise_a_role_above_their_own_permissions(): void
