@@ -100,7 +100,7 @@ final readonly class NavVatCategoryMappings
             'updated_at' => now(),
         ];
 
-        return $this->withConflictRetry(fn () => DB::transaction(function () use ($tenantId, $rate, $keys, $values, $validFrom, $validTo): void {
+        return $this->withConflictRetry(fn (): bool => DB::transaction(function () use ($tenantId, $rate, $keys, $values, $validFrom, $validTo): bool {
             $this->lockTenant($tenantId);
 
             $existing = DB::table('receipt_data_nav_vat_category_mappings')
@@ -140,12 +140,14 @@ final readonly class NavVatCategoryMappings
                 ],
                 occurredAt: CarbonImmutable::now(),
             ));
+
+            return true;
         }));
     }
 
     public function delete(int $tenantId, int $id): bool
     {
-        return DB::transaction(function () use ($tenantId, $id): bool {
+        return $this->withConflictRetry(fn (): bool => DB::transaction(function () use ($tenantId, $id): bool {
             $this->lockTenant($tenantId);
 
             $row = DB::table('receipt_data_nav_vat_category_mappings')
@@ -170,7 +172,7 @@ final readonly class NavVatCategoryMappings
             ));
 
             return true;
-        });
+        }));
     }
 
     private function lockTenant(int $tenantId): void
@@ -179,15 +181,13 @@ final readonly class NavVatCategoryMappings
     }
 
     /**
-     * @param  Closure(): mixed  $write
+     * @param  Closure(): bool  $write
      */
     private function withConflictRetry(Closure $write): bool
     {
         for ($attempt = 1; $attempt <= self::ATTEMPTS; $attempt++) {
             try {
-                $write();
-
-                return true;
+                return $write();
             } catch (QueryException $exception) {
                 if (! in_array((int) ($exception->errorInfo[1] ?? 0), self::CONFLICT_CODES, true)) {
                     throw $exception;

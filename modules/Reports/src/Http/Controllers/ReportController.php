@@ -136,6 +136,8 @@ final readonly class ReportController
             $this->major($report->grossTotal, $currency),
         ];
 
+        array_push($rows, ...$this->otherCurrencyRows($report->otherCurrencies));
+
         return ['sales', ['date', 'sales', 'net', 'vat', 'gross'], $rows];
     }
 
@@ -158,7 +160,24 @@ final readonly class ReportController
             ];
         }
 
+        array_push($rows, ...$this->otherCurrencyRows($report->otherCurrencies));
+
         return ['purchases', ['receipt', 'supplier', 'received_at', 'net', 'vat', 'gross'], $rows];
+    }
+
+    /**
+     * @param  array<string, int>  $otherCurrencies
+     * @return list<list<string|int>>
+     */
+    private function otherCurrencyRows(array $otherCurrencies): array
+    {
+        $rows = [];
+
+        foreach ($otherCurrencies as $code => $count) {
+            $rows[] = ['OTHER_CURRENCY_NOT_INCLUDED', (string) $code, $count];
+        }
+
+        return $rows;
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FountainTrade\Reports\Tests\Reports;
 
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Reports\Reports\ReportPeriod;
@@ -106,6 +107,26 @@ final class ReportCorrectnessTest extends TestCase
         $this->assertSame($name, $cells[1]);
     }
 
+    public function test_the_csv_lists_the_documents_left_out_because_of_another_currency(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->createSale($tenantId, $locationId, '2026-12-05 10:00:00', [self::LINE]);
+        $this->createSale($tenantId, $locationId, '2026-12-05 11:00:00', [self::LINE], 'EUR');
+        $this->createSale($tenantId, $locationId, '2026-12-05 12:00:00', [self::LINE], 'EUR');
+        $this->createPurchase($tenantId, $locationId, 'Forint Supplier', '2026-12-06 08:00:00', 1000, 270, 1270);
+        $this->createPurchase($tenantId, $locationId, 'Euro Supplier', '2026-12-06 09:00:00', 3000, 810, 3810, 'EUR');
+        $this->actAsTenant($tenantId);
+
+        $sales = $this->csvRows('sales', $manager);
+        $purchases = $this->csvRows('purchases', $manager);
+
+        $this->assertSame(['OTHER_CURRENCY_NOT_INCLUDED', 'EUR', '2'], array_slice(end($sales), 0, 3));
+        $this->assertSame(['OTHER_CURRENCY_NOT_INCLUDED', 'EUR', '1'], array_slice(end($purchases), 0, 3));
+        $this->assertCount(4, $sales);
+        $this->assertCount(3, $purchases);
+    }
+
     public function test_the_invoice_summary_counts_only_issued_invoices_and_reports_storno_separately(): void
     {
         [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
@@ -157,5 +178,18 @@ final class ReportCorrectnessTest extends TestCase
 
         $this->actingAs($manager)->getJson(route('reports.index', $this->reportQuery()))->assertForbidden();
         $this->actingAs($manager)->get(route('reports.export', [...$this->reportQuery(), 'report' => 'sales']))->assertForbidden();
+    }
+
+    /**
+     * @return list<list<string|null>>
+     */
+    private function csvRows(string $report, User $user): array
+    {
+        $csv = $this->actingAs($user)
+            ->get(route('reports.export', [...$this->reportQuery(), 'report' => $report]))
+            ->assertOk()
+            ->streamedContent();
+
+        return array_map(static fn (string $line): array => str_getcsv($line, ';', '"', ''), array_values(array_filter(explode("\n", trim($csv)))));
     }
 }

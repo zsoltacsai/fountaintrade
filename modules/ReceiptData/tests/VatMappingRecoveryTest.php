@@ -9,8 +9,11 @@ use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatRateResolver;
 use FountainTrade\ReceiptData\Services\BudapestCalendarDay;
 use FountainTrade\ReceiptData\Services\NavVatCategoryMappings;
+use Illuminate\Database\Connection;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PDOException;
 use Tests\Concerns\InteractsWithTenants;
 use Tests\Concerns\SeedsCoreVatReferenceData;
 use Tests\TestCase;
@@ -94,6 +97,58 @@ final class VatMappingRecoveryTest extends TestCase
 
         $this->assertDatabaseMissing('receipt_data_nav_vat_category_mappings', ['id' => $mappingId]);
         $this->assertDatabaseHas('core_audit_logs', ['action' => 'receipt_data.vat_mapping.deleted', 'tenant_id' => $tenantId]);
+    }
+
+    public function test_a_delete_that_meets_a_deadlock_is_retried(): void
+    {
+        $this->seedCoreVatReferenceData();
+        [$tenantId] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+        $this->mappings()->save($tenantId, $this->standardRate(), '27%', $this->day('2021-01-01'), null);
+        $mappingId = (int) DB::table('receipt_data_nav_vat_category_mappings')->where('tenant_id', $tenantId)->value('id');
+        $failures = $this->failDeletesWithDeadlock(2);
+
+        $this->assertTrue($this->mappings()->delete($tenantId, $mappingId));
+
+        $this->assertSame(2, $failures->count);
+        $this->assertDatabaseMissing('receipt_data_nav_vat_category_mappings', ['id' => $mappingId]);
+    }
+
+    public function test_a_delete_that_keeps_meeting_a_deadlock_gives_up_without_an_error(): void
+    {
+        $this->seedCoreVatReferenceData();
+        [$tenantId] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+        $this->mappings()->save($tenantId, $this->standardRate(), '27%', $this->day('2021-01-01'), null);
+        $mappingId = (int) DB::table('receipt_data_nav_vat_category_mappings')->where('tenant_id', $tenantId)->value('id');
+        $failures = $this->failDeletesWithDeadlock(100);
+
+        $this->assertFalse($this->mappings()->delete($tenantId, $mappingId));
+
+        $this->assertSame(3, $failures->count);
+        $this->assertDatabaseHas('receipt_data_nav_vat_category_mappings', ['id' => $mappingId]);
+    }
+
+    private function failDeletesWithDeadlock(int $times): object
+    {
+        $failures = new class
+        {
+            public int $count = 0;
+        };
+
+        DB::beforeExecuting(static function (string $query, array $bindings, Connection $connection) use ($failures, $times): void {
+            if (! str_starts_with($query, 'delete from `receipt_data_nav_vat_category_mappings`') || $failures->count >= $times) {
+                return;
+            }
+
+            $failures->count++;
+            $driverException = new PDOException('Deadlock found when trying to get lock');
+            $driverException->errorInfo = ['40001', 1213, 'Deadlock found when trying to get lock'];
+
+            throw new QueryException((string) $connection->getName(), $query, $bindings, $driverException);
+        });
+
+        return $failures;
     }
 
     private function mappings(): NavVatCategoryMappings
