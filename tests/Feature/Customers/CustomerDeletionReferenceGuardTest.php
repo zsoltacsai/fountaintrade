@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Customers;
 
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Models\Tenant;
 use FountainTrade\Core\Tests\Concerns\InteractsWithTenantRoles;
 use FountainTrade\Customers\Contracts\CustomerType;
@@ -27,6 +28,7 @@ final class CustomerDeletionReferenceGuardTest extends TestCase
 
         $this->tenant = Tenant::create(['name' => 'Guard Store', 'country_code' => 'HU']);
         $this->actAsTenant($this->tenant);
+        $this->app->make(Entitlements::class)->enableModuleForTenant($this->tenant->id, 'customers');
     }
 
     public function test_a_customer_with_a_real_sale_cannot_be_deleted(): void

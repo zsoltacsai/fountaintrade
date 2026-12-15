@@ -45,31 +45,48 @@ final readonly class CustomerInputNormalizer
 
     private function trimmed(mixed $value): mixed
     {
-        return is_string($value) ? trim($value) : $value;
+        $text = $this->textual($value);
+
+        return is_string($text) ? trim($text) : $text;
     }
 
-    private function nullableTrimmed(mixed $value): ?string
+    private function nullableTrimmed(mixed $value): mixed
     {
-        if (! is_string($value)) {
-            return null;
+        $text = $this->textual($value);
+
+        if (! is_string($text)) {
+            return $text;
         }
 
-        $trimmed = trim($value);
+        $trimmed = trim($text);
 
         return $trimmed === '' ? null : $trimmed;
     }
 
-    private function email(mixed $value): ?string
+    private function textual(mixed $value): mixed
+    {
+        if (is_int($value)) {
+            return (string) $value;
+        }
+
+        if (is_float($value) && is_finite($value) && floor($value) === $value && abs($value) < 1.0E+15) {
+            return (string) (int) $value;
+        }
+
+        return $value;
+    }
+
+    private function email(mixed $value): mixed
     {
         $email = $this->nullableTrimmed($value);
 
-        return $email === null ? null : mb_strtolower($email);
+        return is_string($email) ? mb_strtolower($email) : $email;
     }
 
-    private function countryCode(mixed $value): ?string
+    private function countryCode(mixed $value): mixed
     {
         $country = $this->nullableTrimmed($value);
 
-        return $country === null ? null : mb_strtoupper($country);
+        return is_string($country) ? mb_strtoupper($country) : $country;
     }
 }

@@ -295,7 +295,7 @@ final readonly class CustomerImportTarget implements ImportTarget
             ? $this->forCreate($provided, $context, $issues)
             : $this->forUpdate($existing, $provided, $taxKey);
 
-        $issues = [...$issues, ...$this->validate($merged)];
+        $issues = [...$issues, ...$this->validate($merged, $existing)];
 
         if ($this->hasErrors($issues)) {
             return Resolution::invalid($issues, $existing, $key);
@@ -395,9 +395,15 @@ final readonly class CustomerImportTarget implements ImportTarget
      * @param  array<string, mixed>  $merged
      * @return list<ImportIssue>
      */
-    private function validate(array $merged): array
+    private function validate(array $merged, ?Customer $existing = null): array
     {
-        $validator = Validator::make($merged, $this->rules->rules());
+        $rules = $this->rules->rules();
+
+        if ($existing !== null && $this->taxNumberUnchanged($existing, $merged)) {
+            $rules['tax_number'] = ['nullable', 'string', 'max:32'];
+        }
+
+        $validator = Validator::make($merged, $rules);
 
         if (! $validator->fails()) {
             return [];
@@ -416,6 +422,16 @@ final readonly class CustomerImportTarget implements ImportTarget
         }
 
         return $issues;
+    }
+
+    /**
+     * @param  array<string, mixed>  $merged
+     */
+    private function taxNumberUnchanged(Customer $existing, array $merged): bool
+    {
+        $mergedKey = CustomerInputNormalizer::taxNumberKey($this->stringOf($merged['tax_number'] ?? null));
+
+        return $mergedKey === $existing->tax_number_key;
     }
 
     /**

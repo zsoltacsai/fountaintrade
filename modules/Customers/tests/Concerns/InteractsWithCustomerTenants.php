@@ -7,6 +7,7 @@ namespace FountainTrade\Customers\Tests\Concerns;
 use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Authorization\TenantPermissions;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Tenancy\ManagesTenantContext;
 use FountainTrade\Customers\Contracts\CustomerType;
 use FountainTrade\Customers\Models\Customer;
@@ -28,6 +29,8 @@ trait InteractsWithCustomerTenants
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        $this->app->make(Entitlements::class)->enableModuleForTenant($tenantId, 'customers');
 
         $user = $role === SystemRole::Owner
             ? User::factory()->withTwoFactor()->create()

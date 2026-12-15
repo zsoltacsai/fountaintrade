@@ -101,7 +101,7 @@ final class CustomerAccessAuditTest extends TestCase
         $this->actingAs($managerA)->getJson(route('customers.index'))->assertOk();
 
         $this->assertSame($tenantA, (int) $this->accessRow('privacy.access.listed')['tenant_id']);
-        $this->assertSame(0, DB::table('core_audit_logs')->where('tenant_id', $tenantB)->count());
+        $this->assertSame(0, DB::table('core_audit_logs')->where('tenant_id', $tenantB)->where('action', 'like', 'privacy.access.%')->count());
         $this->assertNotSame($tenantA, $tenantB);
     }
 
