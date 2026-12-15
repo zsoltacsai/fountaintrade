@@ -11,6 +11,8 @@ import {
     watch,
 } from 'vue';
 import InputError from '@/components/InputError.vue';
+import SegmentedControl from '@/components/SegmentedControl.vue';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -92,6 +94,12 @@ const fallbackVatRate = computed(
     (): string => props.vatRates[0]?.value ?? 'standard',
 );
 const isCash = computed((): boolean => form.payment_method === 'cash');
+const paymentOptions = computed(() =>
+    props.paymentMethods.map((method) => ({
+        value: method.value,
+        label: method.label,
+    })),
+);
 const issues = computed(() => cartIssues(cart.value));
 const hasCart = computed((): boolean => cart.value.length > 0);
 const listboxId = `${uid}-results`;
@@ -435,6 +443,26 @@ const submitCustomerSearch = (): void => {
     );
 };
 
+const isStrayPrintableKey = (event: KeyboardEvent): boolean => {
+    if (
+        event.key.length !== 1 ||
+        event.key === ' ' ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey
+    ) {
+        return false;
+    }
+
+    const target = event.target;
+
+    return (
+        target instanceof Element &&
+        target.closest('input, textarea, select, [contenteditable="true"]') ===
+            null
+    );
+};
+
 const onWindowKeydown = (event: KeyboardEvent): void => {
     if (event.key === 'F2') {
         event.preventDefault();
@@ -445,6 +473,8 @@ const onWindowKeydown = (event: KeyboardEvent): void => {
     } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
         submit();
+    } else if (isStrayPrintableKey(event)) {
+        scanEl.value?.$el.focus();
     }
 };
 
@@ -518,26 +548,29 @@ const lineTotal = (index: number): string =>
                     />
                     <div
                         :id="`${uid}-feedback`"
-                        class="min-h-6 text-sm"
-                        :role="
-                            scanFeedback?.kind === 'error' ? 'alert' : 'status'
-                        "
-                        :aria-live="
-                            scanFeedback?.kind === 'error'
-                                ? 'assertive'
-                                : 'polite'
-                        "
+                        class="min-h-12"
+                        aria-live="polite"
                         data-test="till-feedback"
                     >
-                        <p
+                        <Alert
                             v-if="scanFeedback?.kind === 'error'"
-                            class="rounded-md border border-red-300 bg-red-50 px-3 py-2 font-medium text-red-900"
+                            variant="danger"
+                            class="py-3 text-base font-medium"
                         >
-                            {{ scanFeedback.text }}
-                        </p>
-                        <p v-else-if="scanFeedback" class="text-green-700">
-                            {{ scanFeedback.text }}
-                        </p>
+                            <AlertDescription class="text-current">{{
+                                scanFeedback.text
+                            }}</AlertDescription>
+                        </Alert>
+                        <Alert
+                            v-else-if="scanFeedback"
+                            variant="success"
+                            role="status"
+                            class="py-2"
+                        >
+                            <AlertDescription class="text-current">{{
+                                scanFeedback.text
+                            }}</AlertDescription>
+                        </Alert>
                     </div>
                 </div>
 
@@ -570,7 +603,7 @@ const lineTotal = (index: number): string =>
                         :id="listboxId"
                         role="listbox"
                         :aria-label="t('pos::pos.till.search_results')"
-                        class="absolute top-full z-20 mt-1 max-h-80 w-full overflow-auto rounded-md border border-border bg-background shadow-lg"
+                        class="absolute top-full z-20 mt-1 max-h-80 w-full overflow-auto rounded-lg border border-border bg-popover shadow-popover"
                         data-test="till-results"
                     >
                         <li
@@ -642,8 +675,7 @@ const lineTotal = (index: number): string =>
                         <Button
                             type="button"
                             variant="ghost"
-                            size="sm"
-                            class="min-h-11"
+                            size="lg"
                             :disabled="!hasCart"
                             data-test="till-clear"
                             @click="
@@ -655,16 +687,14 @@ const lineTotal = (index: number): string =>
                             {{ t('pos::pos.till.clear') }}
                         </Button>
                     </div>
-                    <p
-                        v-if="clearArmed"
-                        class="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900"
-                        role="status"
-                    >
-                        {{ t('pos::pos.till.clear_armed') }}
-                    </p>
+                    <Alert v-if="clearArmed" variant="warning" role="status">
+                        <AlertDescription class="text-current">{{
+                            t('pos::pos.till.clear_armed')
+                        }}</AlertDescription>
+                    </Alert>
 
                     <div
-                        class="overflow-x-auto rounded-lg border border-border"
+                        class="overflow-x-auto rounded-xl border border-border bg-card shadow-card"
                     >
                         <table
                             class="w-full border-collapse text-sm"
@@ -674,7 +704,7 @@ const lineTotal = (index: number): string =>
                                 {{ t('pos::pos.till.cart') }}
                             </caption>
                             <thead
-                                class="bg-muted/40 text-left text-muted-foreground"
+                                class="bg-muted text-left text-muted-foreground"
                             >
                                 <tr>
                                     <th scope="col" class="p-3 font-medium">
@@ -806,8 +836,7 @@ const lineTotal = (index: number): string =>
                                             <Button
                                                 type="button"
                                                 variant="outline"
-                                                size="icon"
-                                                class="size-11"
+                                                size="icon-lg"
                                                 :aria-label="
                                                     t(
                                                         'pos::pos.till.decrease',
@@ -852,8 +881,7 @@ const lineTotal = (index: number): string =>
                                             <Button
                                                 type="button"
                                                 variant="outline"
-                                                size="icon"
-                                                class="size-11"
+                                                size="icon-lg"
                                                 :aria-label="
                                                     t(
                                                         'pos::pos.till.increase',
@@ -877,7 +905,7 @@ const lineTotal = (index: number): string =>
                                                     entry.sku === line.sku,
                                             )"
                                             :key="issue.code"
-                                            class="mt-1 text-xs text-red-700"
+                                            class="mt-1 text-xs text-danger-soft-foreground"
                                             role="alert"
                                         >
                                             {{
@@ -903,8 +931,7 @@ const lineTotal = (index: number): string =>
                                         <Button
                                             type="button"
                                             variant="ghost"
-                                            size="icon"
-                                            class="size-11"
+                                            size="icon-lg"
                                             :aria-label="
                                                 t('pos::pos.till.remove', {
                                                     name: line.name,
@@ -932,7 +959,7 @@ const lineTotal = (index: number): string =>
             </div>
 
             <aside
-                class="flex flex-col gap-4 rounded-lg border border-border p-4 lg:col-span-2"
+                class="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-card lg:col-span-2"
                 :aria-label="t('pos::pos.totals.gross')"
             >
                 <div v-if="locations.length > 1" class="grid gap-2">
@@ -956,34 +983,16 @@ const lineTotal = (index: number): string =>
                 </div>
 
                 <div class="grid gap-2">
-                    <span :id="`${uid}-method`" class="text-sm font-medium">{{
+                    <span class="text-sm font-medium">{{
                         t('pos::pos.form.payment_method')
                     }}</span>
-                    <div
-                        class="grid grid-cols-2 gap-2"
-                        role="group"
-                        :aria-labelledby="`${uid}-method`"
-                    >
-                        <Button
-                            v-for="method in paymentMethods"
-                            :key="method.value"
-                            type="button"
-                            class="min-h-12"
-                            :variant="
-                                form.payment_method === method.value
-                                    ? 'default'
-                                    : 'outline'
-                            "
-                            :aria-pressed="form.payment_method === method.value"
-                            :data-test="`till-method-${method.value}`"
-                            @click="
-                                form.payment_method = method.value;
-                                focusScan();
-                            "
-                        >
-                            {{ method.label }}
-                        </Button>
-                    </div>
+                    <SegmentedControl
+                        v-model="form.payment_method"
+                        :options="paymentOptions"
+                        :label="t('pos::pos.form.payment_method')"
+                        size="lg"
+                        data-test="till-method"
+                    />
                     <InputError :message="form.errors.payment_method" />
                 </div>
 
@@ -1073,7 +1082,7 @@ const lineTotal = (index: number): string =>
                             form.cash_received.trim() !== '' &&
                             !quote.cash_short
                         "
-                        class="text-lg font-semibold text-green-700"
+                        class="text-lg font-semibold text-success-soft-foreground"
                         data-test="till-change"
                         aria-live="polite"
                     >
@@ -1086,7 +1095,7 @@ const lineTotal = (index: number): string =>
                             form.cash_received.trim() !== '' &&
                             quote.cash_short
                         "
-                        class="text-sm text-red-700"
+                        class="text-sm text-danger-soft-foreground"
                         role="alert"
                     >
                         {{ t('pos::pos.till.cash_short') }}
@@ -1108,7 +1117,7 @@ const lineTotal = (index: number): string =>
                         <Button
                             type="button"
                             variant="outline"
-                            class="min-h-11"
+                            size="lg"
                             @click="submitCustomerSearch"
                         >
                             {{ t('pos::pos.form.search') }}
@@ -1146,7 +1155,7 @@ const lineTotal = (index: number): string =>
 
                 <Button
                     type="button"
-                    class="min-h-14 text-lg"
+                    size="xl"
                     data-test="till-pay"
                     :disabled="!canSubmit"
                     @click="submit"
