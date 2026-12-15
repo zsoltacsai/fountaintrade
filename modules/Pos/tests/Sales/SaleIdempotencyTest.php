@@ -82,6 +82,61 @@ final class SaleIdempotencyTest extends TestCase
         $this->assertSame(1, Sale::withoutTenantScope()->where('tenant_id', $tenantId)->count());
     }
 
+    public function test_the_same_values_in_another_number_format_replay_the_original_sale(): void
+    {
+        [$tenantId, $manager, $locationId] = $this->till();
+        $key = (string) Str::uuid();
+        $line = static fn (string $quantity, string $price): array => [[
+            'product_sku' => null,
+            'description' => 'Manual line',
+            'quantity' => $quantity,
+            'unit_price' => $price,
+            'vat_rate_code' => 'standard',
+        ]];
+
+        $first = $this->actingAs($manager)
+            ->postJson(route('pos.store'), $this->salePayload($locationId, ['cash_received' => '2000', 'lines' => $line('2', '500')]), [SaleSubmissionLedger::HEADER => $key])
+            ->assertCreated();
+
+        $second = $this->actingAs($manager)
+            ->postJson(route('pos.store'), $this->salePayload($locationId, ['cash_received' => '2000.00', 'lines' => $line('2.000', '500.00')]), [SaleSubmissionLedger::HEADER => $key])
+            ->assertOk()
+            ->assertHeader('Idempotent-Replayed', 'true');
+
+        $third = $this->actingAs($manager)
+            ->postJson(route('pos.store'), $this->salePayload($locationId, ['cash_received' => '2000,0', 'lines' => $line('2,0', '500,0')]), [SaleSubmissionLedger::HEADER => $key])
+            ->assertOk()
+            ->assertHeader('Idempotent-Replayed', 'true');
+
+        $this->assertSame($first->json('sale.id'), $second->json('sale.id'));
+        $this->assertSame($first->json('sale.id'), $third->json('sale.id'));
+        $this->assertSame(1, Sale::withoutTenantScope()->where('tenant_id', $tenantId)->count());
+    }
+
+    public function test_a_real_value_change_in_another_number_format_is_still_a_conflict(): void
+    {
+        [$tenantId, $manager, $locationId] = $this->till();
+        $key = (string) Str::uuid();
+        $line = static fn (string $quantity): array => [[
+            'product_sku' => null,
+            'description' => 'Manual line',
+            'quantity' => $quantity,
+            'unit_price' => '500',
+            'vat_rate_code' => 'standard',
+        ]];
+
+        $this->actingAs($manager)
+            ->postJson(route('pos.store'), $this->salePayload($locationId, ['lines' => $line('2')]), [SaleSubmissionLedger::HEADER => $key])
+            ->assertCreated();
+
+        $this->actingAs($manager)
+            ->postJson(route('pos.store'), $this->salePayload($locationId, ['lines' => $line('2.500')]), [SaleSubmissionLedger::HEADER => $key])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('sale');
+
+        $this->assertSame(1, Sale::withoutTenantScope()->where('tenant_id', $tenantId)->count());
+    }
+
     public function test_a_rejected_sale_leaves_no_key_behind(): void
     {
         [$tenantId, $manager, $locationId] = $this->till();

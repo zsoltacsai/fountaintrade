@@ -36,6 +36,7 @@ use FountainTrade\Pos\Receipts\ReceiptService;
 use FountainTrade\Pos\Returns\QuantityMillis;
 use FountainTrade\Pos\Sales\Checkout;
 use FountainTrade\Pos\Sales\SaleKeyConflict;
+use FountainTrade\Pos\Sales\SaleRequestFingerprint;
 use FountainTrade\Pos\Sales\SaleSubmissionLedger;
 use FountainTrade\Pos\Sales\TillGate;
 use FountainTrade\Pos\Settings\PosSettings;
@@ -290,29 +291,13 @@ final readonly class SaleController
     }
 
     /**
-     * @param  array<string, mixed>  $validated
+     * @param  array{location_id: int, customer_id?: int|null, payment_method: string, cash_received?: string|null, note?: string|null, lines: list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_code: string, price_basis?: string|null}>}  $validated
      */
     private function requestHash(Request $request, array $validated): string
     {
         $user = $request->user();
-        $lines = array_map(static fn (array $line): array => [
-            'sku' => strtolower((string) ($line['product_sku'] ?? '')),
-            'description' => (string) ($line['description'] ?? ''),
-            'quantity' => str_replace(',', '.', (string) $line['quantity']),
-            'unit_price' => str_replace(',', '.', (string) $line['unit_price']),
-            'vat_rate_code' => (string) $line['vat_rate_code'],
-            'price_basis' => (string) ($line['price_basis'] ?? 'net'),
-        ], $validated['lines']);
 
-        return hash('sha256', json_encode([
-            'user' => $user === null ? 0 : $user->getAuthIdentifier(),
-            'location_id' => (int) $validated['location_id'],
-            'customer_id' => isset($validated['customer_id']) ? (int) $validated['customer_id'] : null,
-            'payment_method' => $validated['payment_method'],
-            'cash_received' => str_replace(',', '.', (string) ($validated['cash_received'] ?? '')),
-            'note' => (string) ($validated['note'] ?? ''),
-            'lines' => $lines,
-        ], JSON_THROW_ON_ERROR));
+        return SaleRequestFingerprint::of($user === null ? 0 : $user->getAuthIdentifier(), $validated);
     }
 
     /**
