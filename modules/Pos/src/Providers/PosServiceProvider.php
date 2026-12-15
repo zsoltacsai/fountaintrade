@@ -9,6 +9,9 @@ use FountainTrade\Core\Contracts\Privacy\ExpiredRecordAnonymizer;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Inventory\Contracts\LocationReferenceGuard;
+use FountainTrade\Inventory\Contracts\TableLocationReferenceGuard;
 use FountainTrade\Pos\Closings\EloquentDailyClosingDirectory;
 use FountainTrade\Pos\Console\ScrubConflictReceiptEmails;
 use FountainTrade\Pos\Contracts\DailyClosingDirectory;
@@ -38,6 +41,8 @@ final class PosServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->scoped('pos.location-references', fn (): TableLocationReferenceGuard => new TableLocationReferenceGuard($this->app->make(TenantContext::class), ['pos_sales.location_id', 'pos_returns.location_id', 'pos_daily_closings.location_id', 'pos_devices.location_id', 'pos_offline_conflicts.location_id']));
+        $this->app->tag(['pos.location-references'], LocationReferenceGuard::TAG);
         $this->mergeConfigFrom(dirname(__DIR__, 2).'/config/pos.php', 'pos');
         $this->app->singleton(SaleDirectory::class, EloquentSaleDirectory::class);
         $this->app->singleton(SaleReportSource::class, EloquentSaleReportSource::class);

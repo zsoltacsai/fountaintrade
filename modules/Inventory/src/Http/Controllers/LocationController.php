@@ -13,6 +13,7 @@ use FountainTrade\Inventory\Http\Requests\UpdateLocationRequest;
 use FountainTrade\Inventory\Models\Location;
 use FountainTrade\Inventory\Models\StockMovement;
 use FountainTrade\Inventory\Services\LocationQuota;
+use FountainTrade\Inventory\Services\LocationReferences;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -136,7 +137,7 @@ final readonly class LocationController
         return redirect()->route('inventory.locations.index');
     }
 
-    public function destroy(Request $request, Location $location): RedirectResponse|JsonResponse
+    public function destroy(Request $request, Location $location, LocationReferences $references): RedirectResponse|JsonResponse
     {
         Gate::authorize('inventory.locations.manage');
 
@@ -148,31 +149,37 @@ final readonly class LocationController
         $tenantId = $location->tenant_id;
 
         try {
-            $deleted = DB::connection()->transaction(static function () use ($locationId): bool {
+            $outcome = DB::connection()->transaction(static function () use ($locationId, $references): string {
                 $locked = Location::query()->whereKey($locationId)->lockForUpdate()->firstOrFail();
 
-                if (StockMovement::query()->where('location_id', $locked->id)->exists()) {
-                    return false;
+                if ($locked->active) {
+                    return 'active';
+                }
+
+                if (StockMovement::query()->where('location_id', $locked->id)->exists() || $references->isReferenced($locked->id)) {
+                    return 'in_use';
                 }
 
                 $locked->delete();
 
-                return true;
+                return 'deleted';
             });
         } catch (QueryException $exception) {
             if (! self::isIntegrityConstraintViolation($exception)) {
                 throw $exception;
             }
 
-            $deleted = false;
+            $outcome = 'in_use';
         }
 
-        if (! $deleted) {
+        if ($outcome !== 'deleted') {
+            $message = __($outcome === 'active' ? 'inventory::inventory.locations.errors.must_be_inactive' : 'inventory::inventory.locations.errors.has_stock_data');
+
             if ($request->wantsJson() && ! $request->inertia()) {
-                return response()->json(['message' => __('inventory::inventory.locations.errors.has_stock_data')], 409);
+                return response()->json(['message' => $message], 409);
             }
 
-            Inertia::flash('toast', ['type' => 'error', 'message' => __('inventory::inventory.locations.errors.has_stock_data')]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
 
             return back();
         }

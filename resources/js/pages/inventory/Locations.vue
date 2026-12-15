@@ -408,6 +408,7 @@ const removeLocation = (location: LocationItem): void => {
                                         type="button"
                                         variant="destructive"
                                         size="sm"
+                                        :disabled="location.active"
                                         @click="removeLocation(location)"
                                     >
                                         {{

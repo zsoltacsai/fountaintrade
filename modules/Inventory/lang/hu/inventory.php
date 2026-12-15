@@ -14,7 +14,8 @@ return [
         'inactive' => 'Inaktív',
         'delete_confirm' => 'Biztosan törlöd: :name?',
         'errors' => [
-            'has_stock_data' => 'Készletadatot tartalmazó telephely nem törölhető. Kapcsold ki helyette.',
+            'must_be_inactive' => 'A törlés előtt inaktiváld a telephelyet, hogy a törlés közben ne keletkezzen rajta új adat.',
+            'has_stock_data' => 'Készletadatot tartalmazó, vagy pénztár, rendelés, eszköz vagy csatorna-kapcsolat által használt telephely nem törölhető. Kapcsold ki helyette.',
             'limit_exceeded' => 'A jelenlegi csomag telephely-korlátját elérted. Válts csomagot, vagy archiválj egy telephelyet.',
             'code_taken' => 'Ez a telephelykód már használatban van ebben a munkaterületen.',
         ],

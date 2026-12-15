@@ -14,7 +14,8 @@ return [
         'inactive' => 'Inactive',
         'delete_confirm' => 'Are you sure you want to delete :name?',
         'errors' => [
-            'has_stock_data' => 'A location that still has stock data cannot be deleted. Deactivate it instead.',
+            'must_be_inactive' => 'Deactivate the location before deleting it, so no new records are created at it while it is being removed.',
+            'has_stock_data' => 'A location that has stock data or is used by a register, order, device or channel connection cannot be deleted. Deactivate it instead.',
             'limit_exceeded' => 'You have reached the location limit of the current plan. Change plan or deactivate a location.',
             'code_taken' => 'This location code is already used in this workspace.',
         ],

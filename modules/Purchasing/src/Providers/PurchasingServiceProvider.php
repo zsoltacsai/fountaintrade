@@ -11,6 +11,9 @@ use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
+use FountainTrade\Inventory\Contracts\LocationReferenceGuard;
+use FountainTrade\Inventory\Contracts\TableLocationReferenceGuard;
 use FountainTrade\Purchasing\Console\BackfillSupplierTaxNumberKeys;
 use FountainTrade\Purchasing\Contracts\PurchaseReceiptDirectory;
 use FountainTrade\Purchasing\Contracts\PurchaseReportSource;
@@ -39,6 +42,8 @@ final class PurchasingServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->scoped('purchasing.location-references', fn (): TableLocationReferenceGuard => new TableLocationReferenceGuard($this->app->make(TenantContext::class), ['purchasing_receipts.location_id', 'purchasing_orders.location_id']));
+        $this->app->tag(['purchasing.location-references'], LocationReferenceGuard::TAG);
         $this->app->singleton(SupplierDirectory::class, EloquentSupplierDirectory::class);
         $this->app->singleton(PurchaseReceiptDirectory::class, EloquentReceiptDirectory::class);
         $this->app->singleton(PurchaseReportSource::class, EloquentPurchaseReportSource::class);

@@ -1,0 +1,2 @@
+- Új (Fable, 3. találat): `Contracts\LocationReferenceGuard` és `TableLocationReferenceGuard`; a telephely törlése 409, ha bármely modul hivatkozik rá (`Services\LocationReferences`); a séma-vizsgáló teszt őrzi, hogy új `location_id` oszlopot guard deklaráljon.
+- Változás: telephelyet törölni csak inaktív állapotban lehet (409 `must_be_inactive`); a felület a törlés gombot aktív telephelynél letiltja.

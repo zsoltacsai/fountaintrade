@@ -10,7 +10,10 @@ use FountainTrade\Core\Contracts\Privacy\ExpiredRecordAnonymizer;
 use FountainTrade\Core\Contracts\Privacy\RetentionRuleSource;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
+use FountainTrade\Core\Contracts\Tenancy\TenantContext;
 use FountainTrade\Core\Contracts\Tenancy\TenantDataPurger;
+use FountainTrade\Inventory\Contracts\LocationReferenceGuard;
+use FountainTrade\Inventory\Contracts\TableLocationReferenceGuard;
 use FountainTrade\Manufacturing\Contracts\AssemblableQuantity;
 use FountainTrade\Manufacturing\Contracts\BomDirectory;
 use FountainTrade\Manufacturing\Contracts\ManufacturingReportSource;
@@ -45,6 +48,8 @@ final class ManufacturingServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->scoped('manufacturing.location-references', fn (): TableLocationReferenceGuard => new TableLocationReferenceGuard($this->app->make(TenantContext::class), ['manufacturing_settings.default_location_id', 'manufacturing_orders.location_id']));
+        $this->app->tag(['manufacturing.location-references'], LocationReferenceGuard::TAG);
         $this->app->scoped(SettingsStore::class);
         $this->app->bind(ComponentCostSource::class, CatalogComponentCostSource::class);
         $this->app->scoped(BomDirectory::class, EloquentBomDirectory::class);

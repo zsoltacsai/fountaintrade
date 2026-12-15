@@ -1,0 +1,3 @@
+### 2026-12-15, Core szál, Inventory: telephely-hivatkozás őr
+- Részletek: [`docs/handoff/entries/2026-12-15-inventory-location-reference-guard.md`](../../../handoff/entries/2026-12-15-inventory-location-reference-guard.md).
+- Tudott korlát (verseny): a hivatkozó modulok írásai nem zárolják a telephely sorát, ezért a törlés tranzakciója és egy másik modul párhuzamos beszúrása között elvi időablak marad, amelyben árva hivatkozás keletkezhet (a `LocationReferenceGuardTest` ezt nem állítja ellenkezőleg, külön teszt rögzíti). Kompenzáció: törölni csak inaktív telephelyet lehet (409 `must_be_inactive`), így az inaktív állapotot ellenőrző írások már leálltak. Követő feladat: a hivatkozó írások share-lockja a telephely során, vagy FK/trigger alapú védelem.
