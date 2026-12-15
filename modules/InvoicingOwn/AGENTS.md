@@ -6,7 +6,7 @@
 
 ## Cél
 
-A saját számlázó (`own` provider) bérlői bekapcsolása és az `OwnInvoiceProvider` váza. Az OI2 óta a normál számla kiállítása (hézagmentes sorszám, változtathatatlan bizonylat) működik; módosító, sztornó és PDF még nincs: azok `InvoiceProviderRejected`-et dobnak. A kiállítás a `invoicing-own.provider` flag és az `INVOICING_OWN_ISSUANCE_ENABLED` kapcsoló mögött van, alapból KI.
+A saját számlázó (`own` provider) bérlői bekapcsolása és az `OwnInvoiceProvider` váza. Az OI2 óta a normál számla kiállítása (hézagmentes sorszám, változtathatatlan bizonylat), az OI4 óta a PDF (dompdf a `PdfRenderer` mögött, egyszer renderelve és tárolva), az előnézet és az arculat működik; módosító és sztornó még nincs: azok `InvoiceProviderRejected`-et dobnak. A kiállítás a `invoicing-own.provider` flag és az `INVOICING_OWN_ISSUANCE_ENABLED` kapcsoló mögött van, alapból KI.
 
 ## Szabályok
 
@@ -14,6 +14,7 @@ A saját számlázó (`own` provider) bérlői bekapcsolása és az `OwnInvoiceP
 - A havi kvótaellenőrzés és az írás ugyanazon a bérlői zár alatt fut (`OwnInvoiceQuota::admit`).
 - A számozási minta (TD9) a sorozat adata, nem kód; a bizonylat nem módosítható és nem törölhető (adatbázis-trigger, `RESTRICT` idegen kulcsok); élesben a sorozat-nyitás és a kiállítás a TD9 könyvelői megerősítésig (`INVOICING_OWN_NUMBERING_CONFIRMED`) tiltott.
 - A bérlőtörlés a saját bizonylat export- és megőrzési döntéséig nem engedélyezhető (a bizonylat idegen kulcsai `RESTRICT`-ek, a `down()` migráció sem töröl bizonylatot).
+- A PDF egyszer készül a lezárt `payload`-ból; meglévő fájlsorhoz semmilyen kódút nem renderel újra, a megszakadt első renderelést a `reconcile` és az `ft:invoicing-own:complete-pdf` folytatja (rögzített renderelő-verzió, eltérésnél megáll). A sablonba kerülő szöveg mindig kimenet-kódolt; a motor nem tölt be külső erőforrást.
 - Új bérlői adat purgert, exportot és megőrzési szabályt kap; titkot ez a modul nem tárol.
 
 ## Szerződés-igények

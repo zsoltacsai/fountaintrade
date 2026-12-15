@@ -10,7 +10,9 @@ use FountainTrade\Invoicing\Contracts\InvalidInvoice;
 use FountainTrade\Invoicing\Contracts\InvoicePdfStore;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -113,6 +115,38 @@ final class InvoicePdfStoreTest extends TestCase
                 $this->assertSame('invalid_pdf', $exception->reason);
             }
         }
+    }
+
+    public function test_an_invoice_that_is_pending_issue_can_receive_its_pdf_before_the_provider_result_is_recorded(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $invoice = $this->issuedInvoice($tenantId, $manager);
+        Invoice::withoutTenantScope()->whereKey($invoice->id)->update(['status' => 'uncertain']);
+        $this->actAsTenant($tenantId);
+
+        $stored = $this->store()->store($invoice->id, self::PDF);
+
+        $this->assertSame(hash('sha256', self::PDF), $stored->sha256);
+        $this->assertSame(self::PDF, $this->store()->contents($invoice->id));
+    }
+
+    public function test_the_store_reads_the_invoice_with_a_lock_before_any_unlocked_read(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $invoice = $this->issuedInvoice($tenantId, $manager);
+        $this->actAsTenant($tenantId);
+        $invoiceReads = [];
+        DB::listen(static function (QueryExecuted $query) use (&$invoiceReads): void {
+            if (str_starts_with(strtolower($query->sql), 'select') && str_contains($query->sql, 'invoicing_invoices')) {
+                $invoiceReads[] = strtolower($query->sql);
+            }
+        });
+
+        $this->store()->store($invoice->id, self::PDF);
+
+        $this->assertNotSame([], $invoiceReads);
+        $this->assertStringContainsString('for update', $invoiceReads[0]);
+        $this->assertSame([], array_values(array_filter($invoiceReads, static fn (string $sql): bool => ! str_contains($sql, 'for update'))));
     }
 
     private function store(): InvoicePdfStore

@@ -62,4 +62,36 @@ return [
         'no_country_profile' => 'There is no invoicing profile for your company country.',
         'declarations_incomplete' => 'Every declaration must be accepted.',
     ],
+    'branding' => [
+        'heading' => 'Branding',
+        'footer_text' => 'Footer text',
+        'footer_hint' => 'Up to :max characters; printed at the bottom of every invoice.',
+        'default_appearance' => 'Invoice form',
+        'appearance' => [
+            'electronic' => 'Electronic invoice',
+            'paper' => 'Paper invoice',
+        ],
+        'logo' => 'Logo',
+        'logo_hint' => 'PNG or JPEG up to 1 MiB; it is re-encoded and scaled down to at most 600×200 pixels.',
+        'logo_remove' => 'Remove logo',
+        'save' => 'Save',
+        'updated' => 'Branding saved.',
+        'logo_saved' => 'Logo saved.',
+        'logo_removed' => 'Logo removed.',
+        'errors' => [
+            'logo_too_large' => 'The logo is too large.',
+            'logo_type_not_allowed' => 'Only PNG or JPEG logos can be uploaded.',
+            'logo_dimensions_not_allowed' => 'The logo dimensions are not allowed.',
+            'logo_unreadable' => 'The logo cannot be read.',
+            'footer_too_long' => 'The footer text is too long.',
+        ],
+    ],
+    'preview' => [
+        'errors' => [
+            'not_a_draft' => 'Only a draft can be previewed.',
+            'too_many_lines' => 'The invoice has more lines than allowed.',
+            'no_country_profile' => 'There is no invoicing profile for your company’s country.',
+            'missing_seller_profile' => 'Fill in the company invoicing details to preview.',
+        ],
+    ],
 ];

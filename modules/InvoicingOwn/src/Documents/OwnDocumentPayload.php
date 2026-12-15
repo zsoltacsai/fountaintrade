@@ -6,16 +6,23 @@ namespace FountainTrade\InvoicingOwn\Documents;
 
 use FountainTrade\Invoicing\Contracts\Country\DocumentDraft;
 use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfile;
+use FountainTrade\Invoicing\Contracts\InvoiceAppearance;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
+use FountainTrade\InvoicingOwn\Branding\Branding;
 
 final class OwnDocumentPayload
 {
     /**
      * @return array<string, mixed>
      */
-    public static function body(DocumentDraft $draft, InvoiceCountryProfile $profile): array
+    public static function body(DocumentDraft $draft, InvoiceCountryProfile $profile, Branding $branding, InvoiceAppearance $appearance): array
     {
+        $template = $profile->template();
+
         return [
+            'template' => ['id' => $template->identifier, 'version' => $template->version, 'label_keys' => $template->labelKeys],
+            'appearance' => $appearance->value,
+            'branding' => $branding->snapshot(),
             'profile' => ['country' => $profile->countryCode(), 'version' => $profile->version(), 'assurance' => $profile->assurance()->value],
             'type' => $draft->type->value,
             'seller' => get_object_vars($draft->seller),

@@ -12,6 +12,7 @@
         "php": "^8.5",
         "brick/money": "^0.15.2",
         "composer/semver": "^3.4",
+        "dompdf/dompdf": "^3.1",
         "fountaintrade/module-billing": "^2.0",
         "fountaintrade/module-cash": "^2.0",
         "fountaintrade/module-catalog": "^2.0",

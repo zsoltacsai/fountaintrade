@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-WORK_DIR=${FT_COMPAT_WORK_DIR:-/tmp/ft-compat}
+WORK_DIR=${FT_COMPAT_WORK_DIR:-/tmp/ft-compat/work}
 BASE_DIR=$WORK_DIR/base
 BASE_REF=${FT_COMPAT_BASE_REF:-}
 PREPARED_DIR=${FT_COMPAT_BASE_DIR:-}

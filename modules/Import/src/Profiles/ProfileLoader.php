@@ -221,8 +221,15 @@ final class ProfileLoader
             throw new InvalidProfile($path.'.value: unknown column.');
         }
 
-        if ($operator === 'matches' && @preg_match(ProfileCondition::delimited((string) $argument), '') === false) {
-            throw new InvalidProfile($path.'.value: invalid pattern.');
+        if ($operator === 'matches') {
+            set_error_handler(static fn (): bool => true, E_WARNING);
+            try {
+                if (preg_match(ProfileCondition::delimited((string) $argument), '') === false) {
+                    throw new InvalidProfile($path.'.value: invalid pattern.');
+                }
+            } finally {
+                restore_error_handler();
+            }
         }
 
         if (in_array($operator, ['in', 'not_in'], true)) {

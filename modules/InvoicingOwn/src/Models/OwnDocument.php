@@ -28,6 +28,10 @@ use LogicException;
  * @property int $gross_total
  * @property string $payload
  * @property string $payload_sha256
+ * @property string|null $template_version
+ * @property string|null $renderer
+ * @property string|null $renderer_version
+ * @property string|null $appearance
  */
 final class OwnDocument extends Model
 {

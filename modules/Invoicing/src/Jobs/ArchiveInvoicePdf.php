@@ -27,6 +27,10 @@ final class ArchiveInvoicePdf implements ShouldQueue, TenantAware
 
     public int $tries = 5;
 
+    public int $timeout = 60;
+
+    public bool $failOnTimeout = true;
+
     /** @var list<int> */
     public array $backoff = [15, 60, 180, 600];
 

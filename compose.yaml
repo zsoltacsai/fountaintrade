@@ -144,6 +144,8 @@ services:
     ci:
         <<: *test
         profiles: ["ci"]
+        tmpfs:
+            - /tmp/ft-compat:size=1g
         depends_on:
             mariadb-test:
                 condition: service_healthy

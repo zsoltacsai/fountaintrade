@@ -89,6 +89,18 @@ final readonly class IntegrationSection implements PreflightSection
                 'The own invoicer issuance is ON in production but the numbering pattern (TD9) is not confirmed by the accountant (INVOICING_OWN_NUMBERING_CONFIRMED): opening a series and issuing are refused.',
             ),
             CheckResult::when(
+                $this->config->get('invoicing-own.issuance_enabled') !== true || $this->config->get('invoicing-own.pdf_download_hardened') === true,
+                'invoicing-own-download-hardening',
+                'The own invoicer PDF download hardening gate (OI4c) is not required here (issuance closed) or is open.',
+                'The own invoicer issuance is ON but the PDF download hardening (OI4c: attachment disposition and download audit) is not done: the own provider stays unavailable for every tenant.',
+            ),
+            CheckResult::when(
+                $this->config->get('invoicing-own.issuance_enabled') !== true || $this->ownPdfDirectoriesWritable(),
+                'invoicing-own-pdf-directories',
+                'The own invoicer PDF work directories are not needed here (issuance closed) or are writable by the application user.',
+                'The own invoicer issuance is ON but the PDF work or chroot directory (invoicing-own.pdf.work_directory, invoicing-own.pdf.chroot) is not writable and cannot be created by the application user: no PDF can be rendered (the app-storage volume must be writable, the root file system may stay read-only).',
+            ),
+            CheckResult::when(
                 ! $issuing || $endpointIsSecure,
                 'invoicing-billingo-endpoint',
                 $issuing ? 'The Billingo API endpoint is the https production host.' : 'The Billingo endpoint is not used while issuance is closed.',
@@ -205,5 +217,22 @@ final readonly class IntegrationSection implements PreflightSection
         }
 
         return is_int($value) && $value > 0 && $value <= $max;
+    }
+
+    private function ownPdfDirectoriesWritable(): bool
+    {
+        foreach (['invoicing-own.pdf.work_directory', 'invoicing-own.pdf.chroot'] as $key) {
+            $path = (string) $this->config->get($key);
+
+            while ($path !== '' && ! is_dir($path) && dirname($path) !== $path) {
+                $path = dirname($path);
+            }
+
+            if ($path === '' || ! is_dir($path) || ! is_writable($path)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

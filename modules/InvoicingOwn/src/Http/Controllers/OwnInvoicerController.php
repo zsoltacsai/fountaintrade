@@ -10,6 +10,7 @@ use FountainTrade\Invoicing\Contracts\Country\InvoiceCountryProfile;
 use FountainTrade\Invoicing\Contracts\Country\ReadinessIssue;
 use FountainTrade\InvoicingOwn\Activation\ActivationRefused;
 use FountainTrade\InvoicingOwn\Activation\OwnInvoicerActivation;
+use FountainTrade\InvoicingOwn\Branding\BrandingManager;
 use FountainTrade\InvoicingOwn\Http\Requests\ActivateOwnInvoicerRequest;
 use FountainTrade\InvoicingOwn\Http\Requests\DeactivateOwnInvoicerRequest;
 use FountainTrade\InvoicingOwn\Numbering\OwnSeriesManager;
@@ -27,6 +28,7 @@ final readonly class OwnInvoicerController
         private OwnInvoicerActivation $activation,
         private TenantContext $tenants,
         private OwnSeriesManager $series,
+        private BrandingManager $branding,
     ) {}
 
     public function show(Request $request): InertiaResponse|JsonResponse
@@ -123,6 +125,7 @@ final readonly class OwnInvoicerController
             'declarations_version' => (string) config('invoicing-own.declarations_version'),
             'numbering_confirmed' => $this->series->numberingConfirmed(),
             'series' => array_map(OwnSeriesController::present(...), $this->series->all()),
+            'branding' => OwnBrandingController::present($this->branding),
             'declarations_approved' => $this->activation->declarationsApproved(),
             'declarations' => $this->activation->requiredDeclarations(),
             'profile' => $profile === null ? null : $this->profilePayload($profile, $tenantId),

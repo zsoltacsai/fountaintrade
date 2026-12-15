@@ -106,6 +106,8 @@ final class GoLivePreflightTest extends TestCase
             'not production' => [['app.env' => 'local'], 'app-env'],
             'own issuance on in production with the draft declarations' => [['invoicing-own.issuance_enabled' => true, 'invoicing-own.declarations_version' => '2026-12-14-draft', 'invoicing-own.approved_declarations_versions' => ['2026-12-14-draft']], 'invoicing-own-declarations'],
             'own issuance on in production with an unlisted declarations version' => [['invoicing-own.issuance_enabled' => true, 'invoicing-own.declarations_version' => '2027-01-10', 'invoicing-own.approved_declarations_versions' => []], 'invoicing-own-declarations'],
+            'own issuance on without the PDF download hardening' => [['invoicing-own.issuance_enabled' => true, 'invoicing-own.declarations_version' => '2027-01-10', 'invoicing-own.approved_declarations_versions' => ['2027-01-10'], 'invoicing-own.numbering_confirmed' => true, 'invoicing-own.pdf_download_hardened' => false], 'invoicing-own-download-hardening'],
+            'own issuance on without a PDF work directory' => [['invoicing-own.issuance_enabled' => true, 'invoicing-own.declarations_version' => '2027-01-10', 'invoicing-own.approved_declarations_versions' => ['2027-01-10'], 'invoicing-own.numbering_confirmed' => true, 'invoicing-own.pdf_download_hardened' => true, 'invoicing-own.pdf.work_directory' => ''], 'invoicing-own-pdf-directories'],
             'own issuance on in production without the accountant-confirmed numbering' => [['invoicing-own.issuance_enabled' => true, 'invoicing-own.declarations_version' => '2027-01-10', 'invoicing-own.approved_declarations_versions' => ['2027-01-10'], 'invoicing-own.numbering_confirmed' => false], 'invoicing-own-numbering'],
             'debug on' => [['app.debug' => true], 'app-debug'],
             'http url' => [['app.url' => 'http://vendolum.com'], 'app-url'],
@@ -198,7 +200,7 @@ final class GoLivePreflightTest extends TestCase
         return [
             'legal documents not reviewed' => [['legal.reviewed' => false], 'legal-reviewed'],
             'billingo issuance on' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => 1], 'invoicing-billingo-issuance'],
-            'own issuance on' => [['invoicing-own.issuance_enabled' => true, 'invoicing-own.declarations_version' => '2027-01-10', 'invoicing-own.approved_declarations_versions' => ['2027-01-10'], 'invoicing-own.numbering_confirmed' => true], 'invoicing-own-issuance'],
+            'own issuance on' => [['invoicing-own.issuance_enabled' => true, 'invoicing-own.declarations_version' => '2027-01-10', 'invoicing-own.approved_declarations_versions' => ['2027-01-10'], 'invoicing-own.numbering_confirmed' => true, 'invoicing-own.pdf_download_hardened' => true], 'invoicing-own-issuance'],
             'issuance on without the object lock' => [['invoicing-billingo.issuance_enabled' => true, 'invoicing.retention.platform_tenant_id' => 1, 'invoicing.retention.object_lock.enabled' => false], 'invoicing-object-lock'],
             'development invoice issuer on' => [['invoicing.development_issuer.enabled' => true], 'invoicing-development-issuer'],
             'unfilled provider placeholder' => [['legal.variables' => ['provider.legal_name' => '[A szolgáltató teljes neve]']], 'legal-placeholders'],
@@ -267,6 +269,18 @@ final class GoLivePreflightTest extends TestCase
         config(['invoicing-own.issuance_enabled' => true, 'invoicing-own.declarations_version' => '2027-01-10', 'invoicing-own.approved_declarations_versions' => ['2027-01-10']]);
         [, $approved] = $this->preflight();
         $this->assertSame('ok', $this->statusOf($approved, 'invoicing-own-declarations'));
+    }
+
+    public function test_the_own_pdf_checks_pass_when_issuance_is_closed_and_when_the_gate_and_directories_are_in_order(): void
+    {
+        [, $closed] = $this->preflight();
+        $this->assertSame('ok', $this->statusOf($closed, 'invoicing-own-download-hardening'));
+        $this->assertSame('ok', $this->statusOf($closed, 'invoicing-own-pdf-directories'));
+
+        config(['invoicing-own.issuance_enabled' => true, 'invoicing-own.pdf_download_hardened' => true]);
+        [, $open] = $this->preflight();
+        $this->assertSame('ok', $this->statusOf($open, 'invoicing-own-download-hardening'));
+        $this->assertSame('ok', $this->statusOf($open, 'invoicing-own-pdf-directories'));
     }
 
     public function test_the_own_numbering_check_passes_when_confirmed_and_when_issuance_is_closed(): void
