@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
+use FountainTrade\Invoicing\Console\BackfillInvoiceMoney;
 use FountainTrade\Invoicing\Console\ExportTenantInvoicePdfs;
 use FountainTrade\Invoicing\Console\PruneExpiredInvoicePdfs;
 use FountainTrade\Invoicing\Console\PruneExpiredTenantInvoicePdfs;
@@ -74,6 +75,7 @@ final class InvoicingServiceProvider extends ServiceProvider
         $this->app->tag([InvoicingTenantData::class], TenantDataEraser::ERASER_TAG);
         $this->app->tag([InvoicingTenantData::class], TenantPersonalDataSource::SOURCE_TAG);
         $this->app->tag([ExpiredInvoiceAnonymizer::class], ExpiredRecordAnonymizer::TAG);
+        $this->registerDeployStep(BackfillInvoiceMoney::NAME);
     }
 
     public function boot(): void
@@ -101,11 +103,21 @@ final class InvoicingServiceProvider extends ServiceProvider
             PruneExpiredTenantInvoicePdfs::class,
             ExportTenantInvoicePdfs::class,
             SetInvoiceLegalHold::class,
+            BackfillInvoiceMoney::class,
         ]);
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(PrunePrivateApiCalls::NAME)->daily();
             $schedule->command(PruneExpiredInvoicePdfs::NAME)->daily();
             $schedule->command(PruneExpiredTenantInvoicePdfs::NAME)->daily();
         });
+    }
+
+    private function registerDeployStep(string $command): void
+    {
+        $commands = config('deploy.expand_commands', []);
+
+        if (is_array($commands) && ! in_array($command, $commands, true)) {
+            config(['deploy.expand_commands' => [...$commands, $command]]);
+        }
     }
 }

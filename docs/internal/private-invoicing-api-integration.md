@@ -2,7 +2,7 @@
 
 Belső, nem publikus dokumentum. Nem kerül a `public/` mappába, a fordításokba, a marketing oldalra vagy nyilvános tárba. Az API létezését a rendes felhasználó nem láthatja. A terv: [`docs/private-invoicing-api-design.md`](../private-invoicing-api-design.md); a modul leírása: [`docs/modules/Invoicing/details.md`](../modules/Invoicing/details.md).
 
-- Útmutató-verzió: **1.2.0** (API: `v1`). Változásnapló: a 15. pontban.
+- Útmutató-verzió: **1.3.0** (API: `v1`). Változásnapló: a 15. pontban.
 - Az útmutató önálló: más tár ügynöke is egyedül ebből tud csatlakozni. A projekt-skill ([`ft-private-invoicing-api`](../../.ai/skills/ft-private-invoicing-api/SKILL.md)) csak a kemény szabályokat ismétli, a referencia itt van.
 
 ## 1. Mi ez és mire való
@@ -167,6 +167,8 @@ Forma: `{"error": {"code": "snake_case", "message": "English text", "details": {
 
 Tokenenként percenként 60 hívás, `POST`-ra 20; kiállításra percenként 20 (bérlőnként és tokenenként); hozzáférésenként napi kiállítási plafon (alap 200). `429` csak érvényes tokennek jár. Az érvénytelen tokenes kérések IP-nként percenként 30-ig számolódnak, de továbbra is 404-et kapnak.
 
+Összegkorlát (a webes felülettel azonos): egy tétel nettó értéke (egységár × mennyiség) legfeljebb 99 999 999 999, a számla bruttó összege legfeljebb 999 999 999 999 a számla pénznemének fő egységében; ennél nagyobb bemenet `422 validation_failed`, nem készül tervezet.
+
 ## 11. Tesztelés
 
 - **Éles számla kiállítása tesztből tilos.** Teszt csak `sandbox` módú hozzáféréssel fut; az indulásnál a `GET /self` `mode` mezőjét ellenőrizni kell, és ha nem `sandbox`, a teszt leáll.
@@ -205,6 +207,7 @@ Az API verziója az útvonalban van (`v1`). Szabály: mezőt hozzáadni szabad, 
 
 | Dátum | Útmutató | Változás | Kit érint |
 |---|---|---|---|
+| 2026-12-14 | 1.3.0 | a tétel nettó értéke legfeljebb 99 999 999 999, a számla bruttó összege legfeljebb 999 999 999 999 (fő egységben); a korlát fölött `422 validation_failed` (eddig a nagy összeg `500 server_error`-t adhatott) | minden integráló |
 | 2026-12-09 | 1.2.0 | pontosítások az átvételi teszt (terv 18.5) két köre alapján: az ellenőrzések sorrendje (sandboxban `invoices:issue` nélkül `403`), a pénzegység (legkisebb egység, ISO 4217) és a kerekítés, a keresés válasza, mezőtípusok, teljes példa-válasz, a `can_issue` jelentése, az ütközések sorrendje, `Content-Type`, időkorlát, sandbox-elvárások a PDF-re és a kiállításra; **nincs viselkedésváltozás** | minden integráló |
 | 2026-12-07 | 1.1.0 | `GET /invoices/{id}/pdf`; `sandbox` és `live` mód (`mode` a `GET /self` válaszában, `409 sandbox_mode`); `ft:private-api:list` és `ft:private-api:revoke`; a teljes útmutató és a gépi blokk | minden integráló |
 | 2026-12-05 | 1.0.0 | első szelet: `GET /self`, `POST/GET /invoices`, `GET /invoices/{id}`, `POST /invoices/{id}/issue` | minden integráló |

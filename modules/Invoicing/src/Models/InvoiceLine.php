@@ -8,6 +8,7 @@ use FountainTrade\Core\Contracts\Tenancy\BelongsToTenant;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use FountainTrade\Invoicing\Contracts\InvoiceLineData;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -50,12 +51,32 @@ final class InvoiceLine extends Model
     protected function casts(): array
     {
         return [
-            'unit_price_net' => 'integer',
             'vat_rate_basis_points' => 'integer',
-            'net_total' => 'integer',
-            'vat_total' => 'integer',
-            'gross_total' => 'integer',
         ];
+    }
+
+    /** @return Attribute<int, int> */
+    protected function unitPriceNet(): Attribute
+    {
+        return WideMoneyAttribute::for('unit_price_net_minor', 'unit_price_net');
+    }
+
+    /** @return Attribute<int, int> */
+    protected function netTotal(): Attribute
+    {
+        return WideMoneyAttribute::for('net_minor', 'net_total');
+    }
+
+    /** @return Attribute<int, int> */
+    protected function vatTotal(): Attribute
+    {
+        return WideMoneyAttribute::for('vat_minor', 'vat_total');
+    }
+
+    /** @return Attribute<int, int> */
+    protected function grossTotal(): Attribute
+    {
+        return WideMoneyAttribute::for('gross_minor', 'gross_total');
     }
 
     public function toData(): InvoiceLineData

@@ -572,7 +572,7 @@ final readonly class InvoiceController
     private function errorField(string $reason): string
     {
         return match ($reason) {
-            'empty_lines', 'invalid_line' => 'lines',
+            'empty_lines', 'invalid_line', 'amount_out_of_range' => 'lines',
             default => 'invoice',
         };
     }
@@ -582,6 +582,7 @@ final readonly class InvoiceController
         return match ($reason) {
             'empty_lines' => __('invoicing::invoicing.errors.empty_lines'),
             'invalid_line' => __('invoicing::invoicing.errors.invalid_line'),
+            'amount_out_of_range' => __('invoicing::invoicing.errors.amount_out_of_range', ['line' => number_format((int) DraftInvoices::MAX_LINE_NET_MAJOR, 0, '.', ' '), 'total' => number_format((int) DraftInvoices::MAX_INVOICE_GROSS_MAJOR, 0, '.', ' ')]),
             'invalid_vat_treatment' => __('invoicing::invoicing.errors.invalid_vat_treatment'),
             'already_issued' => __('invoicing::invoicing.errors.already_issued'),
             'operation_key_conflict' => __('invoicing::invoicing.errors.operation_key_conflict'),

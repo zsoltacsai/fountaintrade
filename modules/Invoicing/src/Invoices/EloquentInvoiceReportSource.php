@@ -17,9 +17,9 @@ final readonly class EloquentInvoiceReportSource implements InvoiceReportSource
             ->whereBetween('created_at', [$from->startOfDay(), $to->endOfDay()])
             ->toBase()
             ->selectRaw('COUNT(*) AS invoice_count')
-            ->selectRaw('COALESCE(SUM(net_total), 0) AS net_total')
-            ->selectRaw('COALESCE(SUM(vat_total), 0) AS vat_total')
-            ->selectRaw('COALESCE(SUM(gross_total), 0) AS gross_total')
+            ->selectRaw('COALESCE(SUM(COALESCE(net_minor, net_total)), 0) AS net_total')
+            ->selectRaw('COALESCE(SUM(COALESCE(vat_minor, vat_total)), 0) AS vat_total')
+            ->selectRaw('COALESCE(SUM(COALESCE(gross_minor, gross_total)), 0) AS gross_total')
             ->first();
 
         return new InvoiceTotals(
