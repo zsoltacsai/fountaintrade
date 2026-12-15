@@ -4,6 +4,7 @@ import { Printer, ShoppingCart } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import BarcodeTill from '@/components/pos/BarcodeTill.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -86,12 +87,14 @@ const props = defineProps<{
     canUseManualLines: boolean;
     manualLineRequiresApproval: boolean;
     saleSoundEnabled: boolean;
+    barcodeSaleEnabled: boolean;
     canManageSettings: boolean;
 }>();
 
 const { t } = useI18n();
 
 const customerQuery = ref(props.customer_query);
+const manualSaleOpen = ref(false);
 
 const createForm = useForm({
     location_id: props.locations[0]?.id ?? null,
@@ -213,8 +216,42 @@ const submit = (): void => {
             {{ t('pos::pos.no_locations') }}
         </p>
 
+        <BarcodeTill
+            v-if="barcodeSaleEnabled && canSell && locations.length > 0"
+            :locations="locations"
+            :customers="customers"
+            :customer-query="customer_query"
+            :payment-methods="payment_methods"
+            :vat-rates="vat_rates"
+            :currency="currency"
+            :sale-sound-enabled="saleSoundEnabled"
+        />
+
+        <div
+            v-if="
+                barcodeSaleEnabled &&
+                canSell &&
+                canUseManualLines &&
+                locations.length > 0
+            "
+        >
+            <Button
+                type="button"
+                variant="outline"
+                :aria-expanded="manualSaleOpen"
+                data-test="manual-sale-toggle"
+                @click="manualSaleOpen = !manualSaleOpen"
+            >
+                {{ t('pos::pos.till.manual_sale') }}
+            </Button>
+        </div>
+
         <form
-            v-if="canSell && locations.length > 0"
+            v-if="
+                canSell &&
+                locations.length > 0 &&
+                (!barcodeSaleEnabled || (canUseManualLines && manualSaleOpen))
+            "
             class="flex flex-col gap-6 rounded-lg border border-border p-4"
             @submit.prevent="submit"
         >

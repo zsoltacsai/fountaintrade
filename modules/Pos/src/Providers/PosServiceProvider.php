@@ -69,6 +69,7 @@ final class PosServiceProvider extends ServiceProvider
 
         RateLimiter::for('pos-pair', static fn (Request $request): Limit => Limit::perMinute(5)->by('pos-pair:'.$request->ip()));
         RateLimiter::for('pos-receipt-email', static fn (Request $request): Limit => Limit::perMinute(20)->by('pos-receipt-email:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        RateLimiter::for('pos-lookup', static fn (Request $request): Limit => Limit::perMinute(240)->by('pos-lookup:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
         RateLimiter::for('pos-api', static fn (Request $request): Limit => Limit::perMinute(300)
             ->by('pos-api:'.hash('sha256', (string) ($request->bearerToken() ?? $request->ip()))));
 

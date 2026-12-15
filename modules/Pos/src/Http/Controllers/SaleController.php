@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FountainTrade\Pos\Http\Controllers;
 
 use App\Models\User;
+use FountainTrade\Core\Contracts\Entitlements\Entitlements;
 use FountainTrade\Core\Contracts\Features\FeatureFlags;
 use FountainTrade\Core\Contracts\I18n\IntlFormatter;
 use FountainTrade\Core\Contracts\Money\Money;
@@ -60,6 +61,7 @@ final readonly class SaleController
         private TenantTimezone $timezones,
         private PosSettings $settings,
         private FeatureFlags $features,
+        private Entitlements $entitlements,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -119,6 +121,7 @@ final readonly class SaleController
             'canViewClosings' => Gate::allows('pos.closings.view'),
             'canUseManualLines' => Gate::allows('pos.sales.manual-line') && (! $this->settings->enabled(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL) || Gate::allows('pos.sales.approve-manual-line')),
             'manualLineRequiresApproval' => $this->settings->enabled(PosSettings::MANUAL_LINE_REQUIRES_APPROVAL),
+            'barcodeSaleEnabled' => $this->features->active('pos.barcode-sale') && $this->entitlements->hasModule('pos'),
             'saleSoundEnabled' => $this->features->active('pos.sale-sound') && $this->settings->enabled(PosSettings::SALE_SOUND),
             'canManageSettings' => Gate::allows('pos.settings.manage'),
         ]);
