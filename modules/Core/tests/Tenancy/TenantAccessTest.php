@@ -30,6 +30,7 @@ final class TenantAccessTest extends TestCase
         $this->enableFeature('core.notifications');
         $this->enableFeature('billing.enforcement');
         $this->tenant = Tenant::create(['name' => 'Alpha Store', 'settings' => ['locale' => 'en']]);
+        $this->grantPlan($this->tenant);
     }
 
     private function access(): TenantAccess
@@ -99,6 +100,7 @@ final class TenantAccessTest extends TestCase
     public function test_restoring_full_mode_lifts_the_block_and_other_workspaces_are_unaffected(): void
     {
         $other = Tenant::create(['name' => 'Beta Store', 'settings' => ['locale' => 'en']]);
+        $this->grantPlan($other);
         $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
         $otherOwner = $this->memberWithRole($other, SystemRole::Owner);
         $this->access()->set($this->tenant->id, TenantAccessMode::ReadOnly, 'billing:test');
@@ -118,6 +120,7 @@ final class TenantAccessTest extends TestCase
     public function test_the_owners_of_a_workspace_are_listed_without_other_roles_or_other_workspaces(): void
     {
         $other = Tenant::create(['name' => 'Beta Store', 'settings' => ['locale' => 'en']]);
+        $this->grantPlan($other);
         $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
         $this->memberWithRole($this->tenant, SystemRole::Manager);
         $this->memberWithRole($other, SystemRole::Owner);

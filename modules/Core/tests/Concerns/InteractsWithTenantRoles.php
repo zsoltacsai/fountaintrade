@@ -49,6 +49,11 @@ trait InteractsWithTenantRoles
         });
     }
 
+    protected function grantPlan(Tenant $tenant, string $plan = 'premium'): void
+    {
+        $this->app->make(Entitlements::class)->assignPlanForTenant($tenant->id, $plan, actor: 'test');
+    }
+
     protected function grantCustomRoles(Tenant $tenant, string $plan = 'premium'): void
     {
         $this->app->make(Entitlements::class)->assignPlanForTenant($tenant->id, $plan, actor: 'test');

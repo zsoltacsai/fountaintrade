@@ -1,0 +1,1 @@
+- A tagmeghívás létrehozása és elfogadása a `QuotaGate`-en át fut; csomag nélküli bérlőnél a `users` limit 0 (nem hívhat meg senkit), a `hasPlan()` megkerülés kikerült.
