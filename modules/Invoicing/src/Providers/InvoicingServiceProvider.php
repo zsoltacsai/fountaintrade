@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Privacy\PersonalDataEraser;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataSource;
 use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
+use FountainTrade\Invoicing\Console\ArchiveMissingInvoicePdfs;
 use FountainTrade\Invoicing\Console\BackfillInvoiceMoney;
 use FountainTrade\Invoicing\Console\ExportTenantInvoicePdfs;
 use FountainTrade\Invoicing\Console\PruneExpiredInvoicePdfs;
@@ -104,11 +105,13 @@ final class InvoicingServiceProvider extends ServiceProvider
             ExportTenantInvoicePdfs::class,
             SetInvoiceLegalHold::class,
             BackfillInvoiceMoney::class,
+            ArchiveMissingInvoicePdfs::class,
         ]);
         $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
             $schedule->command(PrunePrivateApiCalls::NAME)->daily();
             $schedule->command(PruneExpiredInvoicePdfs::NAME)->daily();
             $schedule->command(PruneExpiredTenantInvoicePdfs::NAME)->daily();
+            $schedule->command(ArchiveMissingInvoicePdfs::NAME)->everyFifteenMinutes()->withoutOverlapping();
         });
     }
 
