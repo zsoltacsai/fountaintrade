@@ -41,6 +41,19 @@ final class PurchaseReportSourceContractTest extends TestCase
         $this->assertSame([2000, 540, 2540], [$receipts[1]->netTotal, $receipts[1]->vatTotal, $receipts[1]->grossTotal]);
     }
 
+    public function test_every_receipt_carries_its_own_currency(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->insertReceipt($tenantId, $locationId, 'Euro Supplier', '2026-12-03 08:00:00', 100, 27, 127, 'EUR');
+        $this->insertReceipt($tenantId, $locationId, 'Forint Supplier', '2026-12-04 08:00:00', 200, 54, 254);
+        $this->actAsTenant($tenantId);
+
+        $receipts = $this->app->make(PurchaseReportSource::class)->receiptsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'));
+
+        $this->assertSame(['EUR', 'HUF'], array_map(static fn ($receipt): string => $receipt->currencyCode, $receipts));
+    }
+
     public function test_the_contract_requires_a_tenant_context(): void
     {
         $source = $this->app->make(PurchaseReportSource::class);
@@ -52,14 +65,14 @@ final class PurchaseReportSourceContractTest extends TestCase
         $source->receiptsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'));
     }
 
-    private function insertReceipt(int $tenantId, int $locationId, ?string $supplierName, string $receivedAt, int $net, int $vat, int $gross): int
+    private function insertReceipt(int $tenantId, int $locationId, ?string $supplierName, string $receivedAt, int $net, int $vat, int $gross, string $currency = 'HUF'): int
     {
         return (int) DB::table('purchasing_receipts')->insertGetId([
             'tenant_id' => $tenantId,
             'supplier_id' => null,
             'supplier_name' => $supplierName,
             'location_id' => $locationId,
-            'currency_code' => 'HUF',
+            'currency_code' => $currency,
             'net_total' => $net,
             'vat_total' => $vat,
             'gross_total' => $gross,

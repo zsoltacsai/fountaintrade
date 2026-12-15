@@ -39,7 +39,7 @@ final class ReportMemoryTest extends TestCase
         memory_reset_peak_usage();
         $before = memory_get_usage();
 
-        $report = $reports->sales($period);
+        $report = $reports->sales($period, 'HUF');
 
         $growth = memory_get_peak_usage() - $before;
 

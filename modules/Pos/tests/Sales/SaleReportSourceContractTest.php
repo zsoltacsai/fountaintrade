@@ -99,6 +99,29 @@ final class SaleReportSourceContractTest extends TestCase
         $this->assertSame(['Coffee' => ['1.750', 600, 762], 'coffee' => ['1.000', 100, 127]], $totals);
     }
 
+    public function test_totals_are_never_summed_across_currencies(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->insertSale($tenantId, $locationId, '2026-12-02 09:00:00', [['Coffee', '1.000', 500, 635]]);
+        $this->insertSale($tenantId, $locationId, '2026-12-02 10:00:00', [['Coffee', '2.000', 700, 889]], 'EUR');
+        $this->actAsTenant($tenantId);
+
+        $days = $this->source()->dailyTotals(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'), 0);
+
+        $this->assertSame([['EUR', 889], ['HUF', 635]], array_map(static fn ($day): array => [$day->currencyCode, $day->grossTotal], $days));
+
+        $products = [];
+
+        foreach ($this->source()->productTotals(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01')) as $product) {
+            $products[$product->currencyCode] = [$product->quantity, $product->grossTotal];
+        }
+
+        ksort($products);
+
+        $this->assertSame(['EUR' => ['2.000', 889], 'HUF' => ['1.000', 635]], $products);
+    }
+
     public function test_the_contract_requires_a_tenant_context(): void
     {
         $source = $this->source();

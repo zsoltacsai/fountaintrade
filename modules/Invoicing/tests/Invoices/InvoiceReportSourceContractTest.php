@@ -31,7 +31,7 @@ final class InvoiceReportSourceContractTest extends TestCase
         $this->insertInvoice($otherTenantId, '2026-12-10 10:00:00', 5000, 0, 5000);
         $this->actAsTenant($tenantId);
 
-        $totals = $this->source()->totalsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'));
+        $totals = $this->source()->totalsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'))[0];
 
         $this->assertSame(2, $totals->count);
         $this->assertSame(1200, $totals->netTotal);
@@ -48,7 +48,7 @@ final class InvoiceReportSourceContractTest extends TestCase
         $this->insertInvoice($tenantId, '2026-12-11 10:00:00', -4000, -1080, -5080, 'issued', 'storno');
         $this->actAsTenant($tenantId);
 
-        $totals = $this->source()->totalsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'));
+        $totals = $this->source()->totalsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'))[0];
 
         $this->assertSame([1, 4000, 1080, 5080], [$totals->count, $totals->netTotal, $totals->vatTotal, $totals->grossTotal]);
         $this->assertSame([1, -4000, -1080, -5080], [$totals->stornoCount, $totals->stornoNetTotal, $totals->stornoVatTotal, $totals->stornoGrossTotal]);
@@ -64,20 +64,30 @@ final class InvoiceReportSourceContractTest extends TestCase
         $totals = $this->source()->totalsBetween(
             CarbonImmutable::parse('2026-12-01 00:00:00', 'Europe/Budapest'),
             CarbonImmutable::parse('2027-01-01 00:00:00', 'Europe/Budapest'),
-        );
+        )[0];
 
         $this->assertSame(1, $totals->count);
         $this->assertSame(127, $totals->grossTotal);
     }
 
-    public function test_an_empty_period_yields_zero_totals(): void
+    public function test_totals_are_reported_per_currency(): void
     {
         [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $this->insertInvoice($tenantId, '2026-12-05 10:00:00', 1000, 270, 1270);
+        $this->insertInvoice($tenantId, '2026-12-06 10:00:00', 2000, 540, 2540, 'issued', null, 'EUR');
         $this->actAsTenant($tenantId);
 
         $totals = $this->source()->totalsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'));
 
-        $this->assertSame([0, 0, 0, 0], [$totals->count, $totals->netTotal, $totals->vatTotal, $totals->grossTotal]);
+        $this->assertSame([['EUR', 1, 2540], ['HUF', 1, 1270]], array_map(static fn ($row): array => [$row->currencyCode, $row->count, $row->grossTotal], $totals));
+    }
+
+    public function test_an_empty_period_yields_no_totals(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+
+        $this->assertSame([], $this->source()->totalsBetween(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01')));
     }
 
     public function test_the_contract_requires_a_tenant_context(): void
@@ -96,7 +106,7 @@ final class InvoiceReportSourceContractTest extends TestCase
         return $this->app->make(InvoiceReportSource::class);
     }
 
-    private function insertInvoice(int $tenantId, string $createdAt, int $net, int $vat, int $gross, string $status = 'issued', ?string $type = null): void
+    private function insertInvoice(int $tenantId, string $createdAt, int $net, int $vat, int $gross, string $status = 'issued', ?string $type = null, string $currency = 'HUF'): void
     {
         DB::table('invoicing_invoices')->insert([
             'tenant_id' => $tenantId,
@@ -109,7 +119,7 @@ final class InvoiceReportSourceContractTest extends TestCase
             'buyer_postal_code' => null,
             'buyer_city' => null,
             'buyer_address_line' => null,
-            'currency_code' => 'HUF',
+            'currency_code' => $currency,
             'net_total' => $net,
             'vat_total' => $vat,
             'gross_total' => $gross,

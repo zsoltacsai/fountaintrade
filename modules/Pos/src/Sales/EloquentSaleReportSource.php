@@ -23,6 +23,7 @@ final readonly class EloquentSaleReportSource implements SaleReportSource
 
         $rows = $this->inPeriod(Sale::query(), $from, $to)
             ->toBase()
+            ->select('pos_sales.currency_code')
             ->selectRaw(
                 $isSqlite ? 'date(pos_sales.completed_at, ?) AS sale_date' : 'DATE(DATE_ADD(pos_sales.completed_at, INTERVAL ? SECOND)) AS sale_date',
                 [$isSqlite ? sprintf('%+d seconds', $shift) : $shift],
@@ -31,8 +32,9 @@ final readonly class EloquentSaleReportSource implements SaleReportSource
             ->selectRaw('SUM(pos_sales.net_total) AS net_total')
             ->selectRaw('SUM(pos_sales.vat_total) AS vat_total')
             ->selectRaw('SUM(pos_sales.gross_total) AS gross_total')
-            ->groupBy('sale_date')
+            ->groupBy('sale_date', 'pos_sales.currency_code')
             ->orderBy('sale_date')
+            ->orderBy('pos_sales.currency_code')
             ->get();
 
         $totals = [];
@@ -44,6 +46,7 @@ final readonly class EloquentSaleReportSource implements SaleReportSource
                 (int) $row->net_total,
                 (int) $row->vat_total,
                 (int) $row->gross_total,
+                (string) $row->currency_code,
             );
         }
 
@@ -58,10 +61,12 @@ final readonly class EloquentSaleReportSource implements SaleReportSource
                 $join->on('pos_sale_lines.sale_id', '=', 'pos_sales.id')
                     ->on('pos_sale_lines.tenant_id', '=', 'pos_sales.tenant_id');
             })
+            ->select('pos_sales.currency_code')
             ->selectRaw('MIN(pos_sale_lines.description) AS description')
             ->selectRaw('SUM(pos_sale_lines.quantity) AS quantity')
             ->selectRaw('SUM(pos_sale_lines.net_total) AS net_total')
             ->selectRaw('SUM(pos_sale_lines.gross_total) AS gross_total')
+            ->groupBy('pos_sales.currency_code')
             ->groupByRaw($this->usesBinaryCollation() ? 'BINARY pos_sale_lines.description' : 'pos_sale_lines.description');
 
         foreach ($query->cursor() as $row) {
@@ -70,6 +75,7 @@ final readonly class EloquentSaleReportSource implements SaleReportSource
                 (string) $row->quantity,
                 (int) $row->net_total,
                 (int) $row->gross_total,
+                (string) $row->currency_code,
             );
         }
     }

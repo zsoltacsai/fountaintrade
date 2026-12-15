@@ -5,16 +5,22 @@ declare(strict_types=1);
 namespace FountainTrade\ReceiptData\Services;
 
 use Carbon\CarbonImmutable;
+use Closure;
 use FountainTrade\Core\Contracts\Audit\AuditEntry;
 use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
 final readonly class NavVatCategoryMappings
 {
+    private const int ATTEMPTS = 3;
+
+    private const array CONFLICT_CODES = [1020, 1062, 1205, 1213];
+
     public function __construct(private AuditLog $audit) {}
 
     /**
@@ -94,7 +100,9 @@ final readonly class NavVatCategoryMappings
             'updated_at' => now(),
         ];
 
-        DB::transaction(function () use ($tenantId, $rate, $keys, $values, $validFrom, $validTo): void {
+        return $this->withConflictRetry(fn () => DB::transaction(function () use ($tenantId, $rate, $keys, $values, $validFrom, $validTo): void {
+            $this->lockTenant($tenantId);
+
             $existing = DB::table('receipt_data_nav_vat_category_mappings')
                 ->where('tenant_id', $tenantId)
                 ->where('vat_rate_code', $rate->code)
@@ -132,14 +140,14 @@ final readonly class NavVatCategoryMappings
                 ],
                 occurredAt: CarbonImmutable::now(),
             ));
-        });
-
-        return true;
+        }));
     }
 
     public function delete(int $tenantId, int $id): bool
     {
         return DB::transaction(function () use ($tenantId, $id): bool {
+            $this->lockTenant($tenantId);
+
             $row = DB::table('receipt_data_nav_vat_category_mappings')
                 ->where('tenant_id', $tenantId)
                 ->where('id', $id)
@@ -163,6 +171,31 @@ final readonly class NavVatCategoryMappings
 
             return true;
         });
+    }
+
+    private function lockTenant(int $tenantId): void
+    {
+        DB::table('tenants')->where('id', $tenantId)->lockForUpdate()->value('id');
+    }
+
+    /**
+     * @param  Closure(): mixed  $write
+     */
+    private function withConflictRetry(Closure $write): bool
+    {
+        for ($attempt = 1; $attempt <= self::ATTEMPTS; $attempt++) {
+            try {
+                $write();
+
+                return true;
+            } catch (QueryException $exception) {
+                if (! in_array((int) ($exception->errorInfo[1] ?? 0), self::CONFLICT_CODES, true)) {
+                    throw $exception;
+                }
+            }
+        }
+
+        return false;
     }
 
     public function categoryMatchesRate(string $navCategoryName, VatRateData $rate): bool

@@ -6,6 +6,9 @@ namespace FountainTrade\Reports\Reports;
 
 final readonly class InvoiceReport
 {
+    /**
+     * @param  array<string, int>  $otherCurrencies
+     */
     public function __construct(
         public int $count,
         public int $netTotal,
@@ -15,5 +18,6 @@ final readonly class InvoiceReport
         public int $stornoNetTotal = 0,
         public int $stornoVatTotal = 0,
         public int $stornoGrossTotal = 0,
+        public array $otherCurrencies = [],
     ) {}
 }

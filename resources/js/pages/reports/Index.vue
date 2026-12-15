@@ -23,6 +23,7 @@ type Totals = {
     net_total_formatted: string;
     vat_total_formatted: string;
     gross_total_formatted: string;
+    other_currencies: Record<string, number>;
 };
 
 type SalesReport = Totals & {
@@ -74,6 +75,11 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+
+const otherCurrencyList = (counts: Record<string, number>): string =>
+    Object.entries(counts)
+        .map(([currency, count]) => `${currency} (${count})`)
+        .join(', ');
 
 const from = ref(props.period.from);
 const to = ref(props.period.to);
@@ -159,6 +165,17 @@ const exportLinks = computed<
                     {{ t('reports::reports.labels.vat') }}:
                     {{ sales.vat_total_formatted }}
                 </p>
+                <p
+                    v-if="otherCurrencyList(sales.other_currencies)"
+                    class="text-xs text-amber-600"
+                    data-test="other-currencies"
+                >
+                    {{
+                        t('reports::reports.labels.other_currencies', {
+                            list: otherCurrencyList(sales.other_currencies),
+                        })
+                    }}
+                </p>
             </div>
             <div class="rounded-lg border border-border p-4">
                 <p class="text-sm text-muted-foreground">
@@ -173,6 +190,17 @@ const exportLinks = computed<
                     {{ purchases.net_total_formatted }} ·
                     {{ t('reports::reports.labels.vat') }}:
                     {{ purchases.vat_total_formatted }}
+                </p>
+                <p
+                    v-if="otherCurrencyList(purchases.other_currencies)"
+                    class="text-xs text-amber-600"
+                    data-test="other-currencies"
+                >
+                    {{
+                        t('reports::reports.labels.other_currencies', {
+                            list: otherCurrencyList(purchases.other_currencies),
+                        })
+                    }}
                 </p>
             </div>
             <div class="rounded-lg border border-border p-4">
@@ -196,6 +224,17 @@ const exportLinks = computed<
                     {{ t('reports::reports.summary.invoices_storno') }}:
                     {{ invoices.storno_count }} ·
                     {{ invoices.storno_gross_total_formatted }}
+                </p>
+                <p
+                    v-if="otherCurrencyList(invoices.other_currencies)"
+                    class="text-xs text-amber-600"
+                    data-test="other-currencies"
+                >
+                    {{
+                        t('reports::reports.labels.other_currencies', {
+                            list: otherCurrencyList(invoices.other_currencies),
+                        })
+                    }}
                 </p>
             </div>
         </div>

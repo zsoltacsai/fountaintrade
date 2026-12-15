@@ -26,18 +26,26 @@ final readonly class ReportService
         private ProductCatalog $products,
     ) {}
 
-    public function sales(ReportPeriod $period): SalesReport
+    public function sales(ReportPeriod $period, string $currency): SalesReport
     {
         $days = [];
+        $other = [];
 
         foreach ($period->segments() as $segment) {
             foreach ($this->saleReports->dailyTotals($segment->startsAt, $segment->endsAt, $segment->utcOffsetSeconds) as $day) {
+                if ($day->currencyCode !== $currency) {
+                    $other[$day->currencyCode] = ($other[$day->currencyCode] ?? 0) + $day->count;
+
+                    continue;
+                }
+
                 $total = $days[$day->date] ?? [0, 0, 0, 0];
                 $days[$day->date] = [$total[0] + $day->count, $total[1] + $day->netTotal, $total[2] + $day->vatTotal, $total[3] + $day->grossTotal];
             }
         }
 
         ksort($days);
+        ksort($other);
 
         $rows = [];
         $net = 0;
@@ -53,39 +61,62 @@ final readonly class ReportService
             $gross += $dayGross;
         }
 
-        return new SalesReport($count, $net, $vat, $gross, $rows, $this->topProducts($period));
+        return new SalesReport($count, $net, $vat, $gross, $rows, $this->topProducts($period, $currency), $other);
     }
 
-    public function purchases(ReportPeriod $period): PurchaseReport
+    public function purchases(ReportPeriod $period, string $currency): PurchaseReport
     {
         $rows = [];
+        $other = [];
         $net = 0;
         $vat = 0;
         $gross = 0;
 
         foreach ($this->purchaseReports->receiptsBetween($period->startsAt(), $period->endsAt()) as $receipt) {
+            if ($receipt->currencyCode !== $currency) {
+                $other[$receipt->currencyCode] = ($other[$receipt->currencyCode] ?? 0) + 1;
+
+                continue;
+            }
+
             $net += $receipt->netTotal;
             $vat += $receipt->vatTotal;
             $gross += $receipt->grossTotal;
             $rows[] = new PurchaseReportRow($receipt->id, $receipt->supplierName, $receipt->receivedAt->setTimezone($period->timezone), $receipt->netTotal, $receipt->vatTotal, $receipt->grossTotal);
         }
 
-        return new PurchaseReport(count($rows), $net, $vat, $gross, $rows);
+        ksort($other);
+
+        return new PurchaseReport(count($rows), $net, $vat, $gross, $rows, $other);
     }
 
-    public function invoices(ReportPeriod $period): InvoiceReport
+    public function invoices(ReportPeriod $period, string $currency): InvoiceReport
     {
-        $totals = $this->invoiceReports->totalsBetween($period->startsAt(), $period->endsAt());
+        $own = null;
+        $other = [];
+
+        foreach ($this->invoiceReports->totalsBetween($period->startsAt(), $period->endsAt()) as $totals) {
+            if ($totals->currencyCode === $currency) {
+                $own = $totals;
+
+                continue;
+            }
+
+            $other[$totals->currencyCode] = $totals->count + $totals->stornoCount;
+        }
+
+        ksort($other);
 
         return new InvoiceReport(
-            $totals->count,
-            $totals->netTotal,
-            $totals->vatTotal,
-            $totals->grossTotal,
-            $totals->stornoCount,
-            $totals->stornoNetTotal,
-            $totals->stornoVatTotal,
-            $totals->stornoGrossTotal,
+            $own->count ?? 0,
+            $own->netTotal ?? 0,
+            $own->vatTotal ?? 0,
+            $own->grossTotal ?? 0,
+            $own->stornoCount ?? 0,
+            $own->stornoNetTotal ?? 0,
+            $own->stornoVatTotal ?? 0,
+            $own->stornoGrossTotal ?? 0,
+            $other,
         );
     }
 
@@ -119,11 +150,15 @@ final readonly class ReportService
     /**
      * @return list<ProductSalesRow>
      */
-    private function topProducts(ReportPeriod $period): array
+    private function topProducts(ReportPeriod $period, string $currency): array
     {
         $candidates = [];
 
         foreach ($this->saleReports->productTotals($period->startsAt(), $period->endsAt()) as $product) {
+            if ($product->currencyCode !== $currency) {
+                continue;
+            }
+
             $candidates[] = new ProductSalesRow($product->description, $this->fromMillis($this->toMillis($product->quantity)), $product->netTotal, $product->grossTotal);
 
             if (count($candidates) >= self::CANDIDATE_BUFFER) {

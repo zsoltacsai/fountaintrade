@@ -7,6 +7,7 @@ namespace FountainTrade\Invoicing\Contracts;
 final readonly class InvoiceTotals
 {
     public function __construct(
+        public string $currencyCode,
         public int $count,
         public int $netTotal,
         public int $vatTotal,

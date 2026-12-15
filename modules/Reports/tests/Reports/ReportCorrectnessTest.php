@@ -81,7 +81,7 @@ final class ReportCorrectnessTest extends TestCase
 
         $this->actAsTenant($tenantId);
 
-        $report = $this->app->make(ReportService::class)->sales(ReportPeriod::fromInput('2026-03-28', '2026-03-30', 'Europe/Budapest'));
+        $report = $this->app->make(ReportService::class)->sales(ReportPeriod::fromInput('2026-03-28', '2026-03-30', 'Europe/Budapest'), 'HUF');
 
         $this->assertSame(['2026-03-28' => 1, '2026-03-29' => 2, '2026-03-30' => 1], array_column(array_map(static fn ($row): array => [$row->date, $row->count], $report->daily), 1, 0));
         $this->assertSame(4, $report->count);
@@ -123,6 +123,31 @@ final class ReportCorrectnessTest extends TestCase
             ->assertJsonPath('invoices.gross_total', 2540)
             ->assertJsonPath('invoices.storno_count', 1)
             ->assertJsonPath('invoices.storno_net_total', -2000);
+    }
+
+    public function test_documents_in_other_currencies_are_not_added_to_the_tenant_currency_totals(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->createSale($tenantId, $locationId, '2026-12-05 10:00:00', [self::LINE]);
+        $this->createSale($tenantId, $locationId, '2026-12-05 11:00:00', [[...self::LINE, 'description' => 'Euro Coffee', 'gross_total' => 5000]], 'EUR');
+        $this->createPurchase($tenantId, $locationId, 'Forint Supplier', '2026-12-06 08:00:00', 1000, 270, 1270);
+        $this->createPurchase($tenantId, $locationId, 'Euro Supplier', '2026-12-06 09:00:00', 3000, 810, 3810, 'EUR');
+        $this->createInvoice($tenantId, '2026-12-07 09:00:00', 'Forint Buyer', 1000, 270, 1270);
+        $this->createInvoice($tenantId, '2026-12-07 10:00:00', 'Euro Buyer', 4000, 1080, 5080, 'issued', null, 'EUR');
+        $this->actAsTenant($tenantId);
+
+        $response = $this->actingAs($manager)->getJson(route('reports.index', $this->reportQuery()))->assertOk();
+
+        $response->assertJsonPath('sales.gross_total', 1270)
+            ->assertJsonPath('sales.other_currencies', ['EUR' => 1])
+            ->assertJsonPath('sales.top_products.0.description', 'Coffee')
+            ->assertJsonCount(1, 'sales.top_products')
+            ->assertJsonPath('purchases.gross_total', 1270)
+            ->assertJsonPath('purchases.other_currencies', ['EUR' => 1])
+            ->assertJsonCount(1, 'purchases.rows')
+            ->assertJsonPath('invoices.gross_total', 1270)
+            ->assertJsonPath('invoices.other_currencies', ['EUR' => 1]);
     }
 
     public function test_a_tenant_without_the_reports_module_gets_403_on_the_page_and_the_export(): void

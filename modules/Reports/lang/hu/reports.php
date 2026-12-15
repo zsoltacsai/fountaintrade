@@ -19,6 +19,7 @@ return [
         'invoices_storno' => 'Ebből külön: sztornó számlák',
     ],
     'labels' => [
+        'other_currencies' => 'Más pénznemű bizonylatok (darab), az összegben nincsenek benne: :list',
         'count' => 'Darab',
         'net' => 'Nettó',
         'vat' => 'ÁFA',

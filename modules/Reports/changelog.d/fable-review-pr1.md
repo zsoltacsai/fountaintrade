@@ -2,3 +2,4 @@
 - A számla-összesítő csak a kiállított (`issued`) számlákat adja össze a kiállítás ideje szerint; a sztornó számlák külön, jelölt sorban szerepelnek. A kártya címe „Kiállított számlák”.
 - A CSV-export üres escape-karakterrel ír (`fputcsv(..., ';', '"', '')`), így a `\"` karakterpár nem töri szét a cellát (képletbeszúrás ellen).
 - Az útvonalak a `reports` modul entitlementjét, az export a `reports.csv-export` funkciót is megköveteli; a CSV-gombok csomag nélkül nem jelennek meg.
+- A riport összegei csak a bérlő pénznemében lévő bizonylatokból állnak; a más pénznemű bizonylatok nem adódnak hozzá, a kártyákon „Más pénznemű bizonylatok” megjegyzés mutatja a darabszámukat (`other_currencies`). A CSV-export a más pénznemű sorokat nem tartalmazza.

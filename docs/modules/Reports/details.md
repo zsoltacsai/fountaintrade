@@ -8,7 +8,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 - `/app/reports/help` súgó en/hu.
 - CSV-export: `/app/reports/export/sales|purchases|stock` (pontosvesszős elválasztó, UTF-8 BOM, `text/csv`; `fputcsv` üres escape-karakterrel, a képletvédelem ezzel nem kerülhető meg `\"` karakterpárral).
 - Az időszak zárt (`from`–`to`), legfeljebb 366 nap; érvénytelen időszak 422. A napok a **bérlő időzónájának naptári napjai** (`TenantTimezone`), az alapértelmezett időszak a bérlő mai hónapja. A három forrás-szerződés félnyitott `[from, to)` pillanat-határokat kap (a `ClosingWindow::ofDays` szemantikája), a napi bontás a helyi napot az átállásoknál (DST) állandó eltolású szakaszokra darabolva képezi (`ReportPeriod::segments()`, a POS `dailyTotals` `$utcOffsetSeconds` paramétere), így a havi és napi összeg egyezik a zárásokéval.
-- Az összegek a bérlő pénznemében, egész minor egységben számolva, a Core `Money`-val formázva.
+- Az összegek a bérlő pénznemében, egész minor egységben számolva, a Core `Money`-val formázva. Más pénznemű bizonylat nem adódik hozzá (a források pénznemenként csoportosítanak, a Reports a bérlő pénznemét veszi); a darabszámukat a kártyák „Más pénznemű bizonylatok” megjegyzése mutatja, a CSV nem tartalmazza őket.
 - Nincs feature flag: a Tulajdonos, a Vezető és a Könyvelő számára teljes szelet. Csomag-kapu: minden útvonal `entitlement:reports`, az export `entitlement:reports.csv-export` mögött van (csomag nélküli bérlő 403-at kap); a CSV-gombok csomag nélkül nem jelennek meg.
 - Az összesítés adatbázis-szintű (2026-12-11): az eladási és számla-összesítő `SUM`/`COUNT`/`GROUP BY` lekérdezés a `SaleReportSource` és az `InvoiceReportSource` szerződésen át, az áruátvétel-lista tételsorok nélkül, a készlettábla termékei egyetlen kötegelt kereséssel (`ProductCatalog::findMany`). A top termékek a termékleírásonként összevont sorokból, folyamatosan metszett jelöltlistával készülnek, így a memóriahasználat nem függ az eladások és tételek számától.
 
@@ -36,6 +36,7 @@ A modul `AGENTS.md`-jéből kiszervezett szakaszok, változatlan tartalommal. A 
 | 18 | piszkozat, bizonytalan és kiállított számla, valamint kiállított sztornó | a riport fut | az összesítő csak a kiállítottat adja, a sztornó külön (`storno_*`) | Teszt (`ReportCorrectnessTest`, `InvoiceReportSourceContractTest`) |
 | 19 | `\"` karakterpárt tartalmazó beszállítónév | CSV-export | szabványos olvasóval egy cella marad | Teszt (`ReportCorrectnessTest`) |
 | 20 | csomag nélküli bérlő | riportot vagy exportot kér | 403 | Teszt (`ReportCorrectnessTest`) |
+| 21 | HUF és EUR bizonylat ugyanabban az időszakban | a riport fut | az összeg csak a bérlő pénznemét adja, a másik pénznem darabszámként külön jelenik meg | Teszt (`ReportCorrectnessTest`, a három `*ReportSourceContractTest`) |
 
 ## Nyilvános szerződések
 

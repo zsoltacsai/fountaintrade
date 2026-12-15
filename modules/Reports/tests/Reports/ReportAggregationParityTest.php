@@ -45,7 +45,7 @@ final class ReportAggregationParityTest extends TestCase
         $period = ReportPeriod::fromInput('2026-12-01', '2026-12-10', 'UTC');
 
         $expected = $this->legacy()->sales($period);
-        $actual = $this->reports()->sales($period);
+        $actual = $this->reports()->sales($period, 'HUF');
 
         $this->assertGreaterThan(0, $expected->count);
         $this->assertSame($this->encode($expected), $this->encode($actual));
@@ -70,7 +70,7 @@ final class ReportAggregationParityTest extends TestCase
         $period = ReportPeriod::fromInput('2026-12-01', '2026-12-10', 'UTC');
 
         $expected = $this->legacy()->sales($period);
-        $actual = $this->reports()->sales($period);
+        $actual = $this->reports()->sales($period, 'HUF');
 
         $this->assertCount(10, $actual->topProducts);
         $this->assertSame($this->encode($expected), $this->encode($actual));
@@ -92,7 +92,7 @@ final class ReportAggregationParityTest extends TestCase
         $this->actAsTenant($tenantId);
 
         $period = ReportPeriod::fromInput('2026-12-01', '2026-12-31', 'UTC');
-        $actual = $this->reports()->sales($period);
+        $actual = $this->reports()->sales($period, 'HUF');
 
         $this->assertCount(count($names), $actual->topProducts);
         $this->assertSame($this->encode($this->legacy()->sales($period)), $this->encode($actual));
@@ -111,7 +111,7 @@ final class ReportAggregationParityTest extends TestCase
         $this->actAsTenant($tenantId);
 
         $period = ReportPeriod::fromInput('2026-12-01', '2026-12-10', 'UTC');
-        $actual = $this->reports()->sales($period);
+        $actual = $this->reports()->sales($period, 'HUF');
 
         $this->assertSame(3, $actual->count);
         $this->assertSame(['2026-12-01', '2026-12-05', '2026-12-10'], array_map(static fn ($row): string => $row->date, $actual->daily));
@@ -125,9 +125,9 @@ final class ReportAggregationParityTest extends TestCase
 
         $period = ReportPeriod::fromInput('2026-12-01', '2026-12-10', 'UTC');
 
-        $this->assertSame($this->encode($this->legacy()->sales($period)), $this->encode($this->reports()->sales($period)));
-        $this->assertSame($this->encode($this->legacy()->invoices($period)), $this->encode($this->reports()->invoices($period)));
-        $this->assertSame($this->encode($this->legacy()->purchases($period)), $this->encode($this->reports()->purchases($period)));
+        $this->assertSame($this->encode($this->legacy()->sales($period)), $this->encode($this->reports()->sales($period, 'HUF')));
+        $this->assertSame($this->encode($this->legacy()->invoices($period)), $this->encode($this->reports()->invoices($period, 'HUF')));
+        $this->assertSame($this->encode($this->legacy()->purchases($period)), $this->encode($this->reports()->purchases($period, 'HUF')));
     }
 
     #[DataProvider('seeds')]
@@ -155,8 +155,8 @@ final class ReportAggregationParityTest extends TestCase
 
         $this->assertGreaterThan(0, $this->legacy()->purchases($period)->count);
         $this->assertGreaterThan(0, $this->legacy()->invoices($period)->count);
-        $this->assertSame($this->encode($this->legacy()->purchases($period)), $this->encode($this->reports()->purchases($period)));
-        $this->assertSame($this->encode($this->legacy()->invoices($period)), $this->encode($this->reports()->invoices($period)));
+        $this->assertSame($this->encode($this->legacy()->purchases($period)), $this->encode($this->reports()->purchases($period, 'HUF')));
+        $this->assertSame($this->encode($this->legacy()->invoices($period)), $this->encode($this->reports()->invoices($period, 'HUF')));
     }
 
     public function test_stock_report_matches_the_legacy_calculation(): void

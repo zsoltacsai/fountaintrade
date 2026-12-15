@@ -11,5 +11,6 @@ final readonly class SaleProductTotals
         public string $quantity,
         public int $netTotal,
         public int $grossTotal,
+        public string $currencyCode,
     ) {}
 }

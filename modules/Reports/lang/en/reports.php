@@ -19,6 +19,7 @@ return [
         'invoices_storno' => 'Reported separately: storno invoices',
     ],
     'labels' => [
+        'other_currencies' => 'Documents in other currencies (count), not included in the totals: :list',
         'count' => 'Count',
         'net' => 'Net',
         'vat' => 'VAT',

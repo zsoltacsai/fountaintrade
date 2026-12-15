@@ -48,9 +48,9 @@ final readonly class ReportController
                 'to' => $period->to->toDateString(),
             ],
             'currency' => $currency,
-            'sales' => $this->serializeSales($this->reports->sales($period), $currency, $locale),
-            'purchases' => $this->serializePurchases($this->reports->purchases($period), $currency, $locale),
-            'invoices' => $this->serializeInvoices($this->reports->invoices($period), $currency, $locale),
+            'sales' => $this->serializeSales($this->reports->sales($period, $currency), $currency, $locale),
+            'purchases' => $this->serializePurchases($this->reports->purchases($period, $currency), $currency, $locale),
+            'invoices' => $this->serializeInvoices($this->reports->invoices($period, $currency), $currency, $locale),
             'stock' => array_map(
                 static fn (StockReportRow $row): array => [
                     'location_id' => $row->locationId,
@@ -115,7 +115,7 @@ final readonly class ReportController
      */
     private function salesCsv(ReportPeriod $period, string $currency): array
     {
-        $report = $this->reports->sales($period);
+        $report = $this->reports->sales($period, $currency);
         $rows = [];
 
         foreach ($report->daily as $day) {
@@ -144,7 +144,7 @@ final readonly class ReportController
      */
     private function purchasesCsv(ReportPeriod $period, string $currency): array
     {
-        $report = $this->reports->purchases($period);
+        $report = $this->reports->purchases($period, $currency);
         $rows = [];
 
         foreach ($report->rows as $row) {
@@ -181,7 +181,7 @@ final readonly class ReportController
     }
 
     /**
-     * @return array{count: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string, daily: list<array{date: string, count: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string}>, top_products: list<array{description: string, quantity: string, net_total: int, gross_total: int, net_total_formatted: string, gross_total_formatted: string}>}
+     * @return array{count: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string, other_currencies: array<string, int>, daily: list<array{date: string, count: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string}>, top_products: list<array{description: string, quantity: string, net_total: int, gross_total: int, net_total_formatted: string, gross_total_formatted: string}>}
      */
     private function serializeSales(SalesReport $report, string $currency, string $locale): array
     {
@@ -193,6 +193,7 @@ final readonly class ReportController
             'net_total_formatted' => $this->format($report->netTotal, $currency, $locale),
             'vat_total_formatted' => $this->format($report->vatTotal, $currency, $locale),
             'gross_total_formatted' => $this->format($report->grossTotal, $currency, $locale),
+            'other_currencies' => $report->otherCurrencies,
             'daily' => array_map(fn (DailySalesRow $row): array => [
                 'date' => $row->date,
                 'count' => $row->count,
@@ -215,7 +216,7 @@ final readonly class ReportController
     }
 
     /**
-     * @return array{count: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string, rows: list<array{id: int, supplier_name: string|null, received_at: string, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string}>}
+     * @return array{count: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string, other_currencies: array<string, int>, rows: list<array{id: int, supplier_name: string|null, received_at: string, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string}>}
      */
     private function serializePurchases(PurchaseReport $report, string $currency, string $locale): array
     {
@@ -227,6 +228,7 @@ final readonly class ReportController
             'net_total_formatted' => $this->format($report->netTotal, $currency, $locale),
             'vat_total_formatted' => $this->format($report->vatTotal, $currency, $locale),
             'gross_total_formatted' => $this->format($report->grossTotal, $currency, $locale),
+            'other_currencies' => $report->otherCurrencies,
             'rows' => array_map(fn (PurchaseReportRow $row): array => [
                 'id' => $row->id,
                 'supplier_name' => $row->supplierName,
@@ -242,7 +244,7 @@ final readonly class ReportController
     }
 
     /**
-     * @return array{count: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string, storno_count: int, storno_net_total: int, storno_vat_total: int, storno_gross_total: int, storno_net_total_formatted: string, storno_vat_total_formatted: string, storno_gross_total_formatted: string}
+     * @return array{count: int, net_total: int, vat_total: int, gross_total: int, net_total_formatted: string, vat_total_formatted: string, gross_total_formatted: string, storno_count: int, storno_net_total: int, storno_vat_total: int, storno_gross_total: int, storno_net_total_formatted: string, storno_vat_total_formatted: string, storno_gross_total_formatted: string, other_currencies: array<string, int>}
      */
     private function serializeInvoices(InvoiceReport $report, string $currency, string $locale): array
     {
@@ -261,6 +263,7 @@ final readonly class ReportController
             'storno_net_total_formatted' => $this->format($report->stornoNetTotal, $currency, $locale),
             'storno_vat_total_formatted' => $this->format($report->stornoVatTotal, $currency, $locale),
             'storno_gross_total_formatted' => $this->format($report->stornoGrossTotal, $currency, $locale),
+            'other_currencies' => $report->otherCurrencies,
         ];
     }
 

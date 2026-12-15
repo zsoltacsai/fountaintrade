@@ -119,7 +119,7 @@ trait InteractsWithReportTenants
     /**
      * @param  list<array{description: string, quantity: string, unit_price_net: int, vat_rate_bp: int, net_total: int, vat_total: int, gross_total: int}>  $lines
      */
-    protected function createSale(int $tenantId, int $locationId, string $completedAt, array $lines): int
+    protected function createSale(int $tenantId, int $locationId, string $completedAt, array $lines, string $currency = 'HUF'): int
     {
         $net = array_sum(array_column($lines, 'net_total'));
         $vat = array_sum(array_column($lines, 'vat_total'));
@@ -129,7 +129,7 @@ trait InteractsWithReportTenants
             'tenant_id' => $tenantId,
             'location_id' => $locationId,
             'customer_id' => null,
-            'currency_code' => 'HUF',
+            'currency_code' => $currency,
             'payment_method' => 'cash',
             'net_total' => $net,
             'vat_total' => $vat,
@@ -163,14 +163,14 @@ trait InteractsWithReportTenants
         return $saleId;
     }
 
-    protected function createPurchase(int $tenantId, int $locationId, string $supplierName, string $receivedAt, int $net, int $vat, int $gross): int
+    protected function createPurchase(int $tenantId, int $locationId, string $supplierName, string $receivedAt, int $net, int $vat, int $gross, string $currency = 'HUF'): int
     {
         return (int) DB::table('purchasing_receipts')->insertGetId([
             'tenant_id' => $tenantId,
             'supplier_id' => null,
             'supplier_name' => $supplierName,
             'location_id' => $locationId,
-            'currency_code' => 'HUF',
+            'currency_code' => $currency,
             'net_total' => $net,
             'vat_total' => $vat,
             'gross_total' => $gross,
@@ -182,7 +182,7 @@ trait InteractsWithReportTenants
         ]);
     }
 
-    protected function createInvoice(int $tenantId, string $createdAt, string $buyerName, int $net, int $vat, int $gross, string $status = 'issued', ?string $type = null): int
+    protected function createInvoice(int $tenantId, string $createdAt, string $buyerName, int $net, int $vat, int $gross, string $status = 'issued', ?string $type = null, string $currency = 'HUF'): int
     {
         return (int) DB::table('invoicing_invoices')->insertGetId([
             'tenant_id' => $tenantId,
@@ -195,7 +195,7 @@ trait InteractsWithReportTenants
             'buyer_postal_code' => null,
             'buyer_city' => null,
             'buyer_address_line' => null,
-            'currency_code' => 'HUF',
+            'currency_code' => $currency,
             'net_total' => $net,
             'vat_total' => $vat,
             'gross_total' => $gross,
