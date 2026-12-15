@@ -5,19 +5,26 @@ declare(strict_types=1);
 namespace FountainTrade\InvoicingBillingo\Http\Controllers;
 
 use FountainTrade\Core\Contracts\Tenancy\TenantInvoiceProfileDirectory;
+use FountainTrade\Invoicing\Contracts\InvoiceData;
 use FountainTrade\Invoicing\Contracts\InvoiceDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
 use FountainTrade\Invoicing\Contracts\InvoiceSellerSnapshot;
 use FountainTrade\InvoicingBillingo\Client\BillingoApiException;
+use FountainTrade\InvoicingBillingo\Services\BillingoConfigurationAudit;
 use FountainTrade\InvoicingBillingo\Services\BillingoConfigurationCatalog;
+use FountainTrade\InvoicingBillingo\Services\BillingoPartnerVerifier;
 use FountainTrade\InvoicingBillingo\Services\BillingoSellerProfileVerifier;
 use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
+use FountainTrade\InvoicingBillingo\Services\BillingoVatCodeRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
+use InvalidArgumentException;
 use RuntimeException;
 
 final readonly class BillingoConfigurationController
@@ -29,6 +36,8 @@ final readonly class BillingoConfigurationController
         private BillingoConfigurationCatalog $catalog,
         private TenantInvoiceProfileDirectory $sellerProfiles,
         private BillingoSellerProfileVerifier $sellerVerifier,
+        private BillingoPartnerVerifier $partnerVerifier,
+        private BillingoConfigurationAudit $audit,
     ) {}
 
     public function catalog(): JsonResponse
@@ -67,7 +76,17 @@ final readonly class BillingoConfigurationController
             'buyer_tax_number' => ['prohibited'],
             'buyer_fingerprint' => ['prohibited'],
         ]);
-        $mapping = $this->directory->mapBuyer($invoice, $validated['partner_id']);
+        $this->assertPartnerMatches($invoice, $validated['partner_id']);
+        $previous = $this->directory->partnerIdFor($invoice);
+        $mapping = DB::transaction(function () use ($invoice, $validated, $previous, $request) {
+            $mapping = $this->directory->mapBuyer($invoice, $validated['partner_id']);
+            $this->audit->record('partner_saved', $request->user()?->id, 'invoicing_invoice', $invoice->id, [
+                'previous_partner_id' => $previous,
+                'partner_id' => $validated['partner_id'],
+            ]);
+
+            return $mapping;
+        });
 
         if (! $request->wantsJson()) {
             Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing-billingo::billingo.saved')]);
@@ -83,7 +102,13 @@ final readonly class BillingoConfigurationController
         Gate::authorize('invoicing.invoices.manage');
         $invoice = $this->invoices->find($invoiceId);
         abort_if($invoice === null, 404);
-        abort_unless($this->directory->deleteBuyer($invoice), 404);
+        $previous = $this->directory->partnerIdFor($invoice);
+        DB::transaction(function () use ($invoice, $previous, $request): void {
+            abort_unless($this->directory->deleteBuyer($invoice), 404);
+            $this->audit->record('partner_deleted', $request->user()?->id, 'invoicing_invoice', $invoice->id, [
+                'previous_partner_id' => $previous,
+            ]);
+        });
 
         if (! $request->wantsJson()) {
             Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing-billingo::billingo.deleted')]);
@@ -143,7 +168,15 @@ final readonly class BillingoConfigurationController
                 (string) $settings->invoice_block_id,
                 (string) $settings->seller_bank_account_id,
             );
-            $settings = $this->directory->markSellerVerified($fingerprint);
+            $settings = DB::transaction(function () use ($fingerprint, $request, $settings) {
+                $verified = $this->directory->markSellerVerified($fingerprint);
+                $this->audit->record('seller_verified', $request->user()?->id, 'billingo_settings', (int) $verified->getKey(), [
+                    'invoice_block_id' => $settings->invoice_block_id,
+                    'seller_bank_account_id' => $settings->seller_bank_account_id,
+                ]);
+
+                return $verified;
+            });
         } catch (BillingoApiException) {
             return $this->verificationFailure($request, 502, 'unavailable');
         } catch (RuntimeException) {
@@ -157,6 +190,26 @@ final readonly class BillingoConfigurationController
         Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing-billingo::billingo.seller_verification.verified')]);
 
         return back();
+    }
+
+    private function assertPartnerMatches(InvoiceData $invoice, string $partnerId): void
+    {
+        $credentials = $this->providerSettings->credentialsFor('billingo');
+        $apiKey = $credentials?->secret('api_key');
+
+        if ($credentials === null || $apiKey === null || trim($apiKey) === '') {
+            throw ValidationException::withMessages(['partner_id' => __('invoicing-billingo::billingo.partner.unavailable')]);
+        }
+
+        try {
+            $mismatch = $this->partnerVerifier->mismatch($invoice, $partnerId, $apiKey);
+        } catch (BillingoApiException) {
+            throw ValidationException::withMessages(['partner_id' => __('invoicing-billingo::billingo.partner.unavailable')]);
+        }
+
+        if ($mismatch !== null) {
+            throw ValidationException::withMessages(['partner_id' => __('invoicing-billingo::billingo.partner.mismatch')]);
+        }
     }
 
     private function verificationFailure(Request $request, int $status, string $reason): JsonResponse|RedirectResponse
@@ -182,7 +235,18 @@ final readonly class BillingoConfigurationController
             'invoice_block_id' => ['required', 'string', 'regex:/^[1-9][0-9]{0,18}$/D'],
             'seller_bank_account_id' => ['required', 'string', 'regex:/^[1-9][0-9]{0,18}$/D'],
         ]);
-        $settings = $this->directory->saveSettings($validated['invoice_block_id'], $validated['seller_bank_account_id']);
+        $previous = $this->directory->settings();
+        $settings = DB::transaction(function () use ($validated, $previous, $request) {
+            $saved = $this->directory->saveSettings($validated['invoice_block_id'], $validated['seller_bank_account_id']);
+            $this->audit->record('settings_saved', $request->user()?->id, 'billingo_settings', (int) $saved->getKey(), [
+                'previous_invoice_block_id' => $previous?->invoice_block_id,
+                'previous_seller_bank_account_id' => $previous?->seller_bank_account_id,
+                'invoice_block_id' => $saved->invoice_block_id,
+                'seller_bank_account_id' => $saved->seller_bank_account_id,
+            ]);
+
+            return $saved;
+        });
 
         $settingsData = [
             'invoice_block_id' => $settings->invoice_block_id,
@@ -207,6 +271,7 @@ final readonly class BillingoConfigurationController
             'vat_rate_code' => $mapping->vat_rate_code,
             'rate_basis_points' => $mapping->rate_basis_points,
             'billingo_vat_code' => $mapping->billingo_vat_code,
+            'consistent' => BillingoVatCodeRules::matches($mapping->billingo_vat_code, $mapping->rate_basis_points),
         ], $this->directory->vatMappings())]);
     }
 
@@ -218,7 +283,22 @@ final readonly class BillingoConfigurationController
             'rate_basis_points' => ['required', 'integer', 'between:0,10000'],
             'billingo_vat_code' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9._%-]+$/D'],
         ]);
-        $mapping = $this->directory->mapVatRate($validated['vat_rate_code'], (int) $validated['rate_basis_points'], $validated['billingo_vat_code']);
+
+        try {
+            $previous = $this->directory->vatCodeFor($validated['vat_rate_code'], (int) $validated['rate_basis_points']);
+            $mapping = DB::transaction(function () use ($validated, $previous, $request) {
+                $mapping = $this->directory->mapVatRate($validated['vat_rate_code'], (int) $validated['rate_basis_points'], $validated['billingo_vat_code']);
+                $this->audit->record('vat_mapping_saved', $request->user()?->id, 'billingo_vat_mapping', $validated['vat_rate_code'], [
+                    'rate_basis_points' => (int) $validated['rate_basis_points'],
+                    'previous_billingo_vat_code' => $previous,
+                    'billingo_vat_code' => $mapping->billingo_vat_code,
+                ]);
+
+                return $mapping;
+            });
+        } catch (InvalidArgumentException) {
+            throw ValidationException::withMessages(['billingo_vat_code' => __('invoicing-billingo::billingo.errors.vat_code_mismatch')]);
+        }
 
         $mappingData = [
             'vat_rate_code' => $mapping->vat_rate_code,
@@ -239,7 +319,10 @@ final readonly class BillingoConfigurationController
     {
         Gate::authorize('invoicing.invoices.manage');
         abort_unless(preg_match('/^[A-Za-z0-9._-]{1,64}$/D', $vatRateCode) === 1, 404);
-        abort_unless($this->directory->deleteVatMapping($vatRateCode), 404);
+        DB::transaction(function () use ($vatRateCode, $request): void {
+            abort_unless($this->directory->deleteVatMapping($vatRateCode), 404);
+            $this->audit->record('vat_mapping_deleted', $request->user()?->id, 'billingo_vat_mapping', $vatRateCode);
+        });
 
         if (! $request->wantsJson()) {
             Inertia::flash('toast', ['type' => 'success', 'message' => __('invoicing-billingo::billingo.deleted')]);

@@ -29,6 +29,9 @@ return [
         'invoice_block' => 'Számlatömb azonosítója',
         'bank_account' => 'Eladói bankszámla azonosítója',
     ],
+    'errors' => [
+        'vat_code_mismatch' => 'A Billingo ÁFA-kódnak egyeznie kell az ÁFA-kulccsal: a százalékos kód ugyanazt a kulcsot kívánja, a többi kód csak 0%-os kulcshoz használható.',
+    ],
     'vat' => [
         'title' => 'ÁFA-kód megfeleltetések',
         'empty' => 'Nincs beállított ÁFA-megfeleltetés.',
@@ -41,5 +44,7 @@ return [
         'empty' => 'Billingo-partner hozzárendelése előtt hozz létre egy számlát.',
         'invoice' => 'Számla vevője',
         'provider_id' => 'Billingo partnerazonosító',
+        'unavailable' => 'A Billingo-partner most nem ellenőrizhető. Próbáld újra később.',
+        'mismatch' => 'A Billingo-partner nem egyezik a számla vevőjével (név vagy adószám).',
     ],
 ];

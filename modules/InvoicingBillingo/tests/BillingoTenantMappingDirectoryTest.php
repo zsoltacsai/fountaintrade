@@ -30,6 +30,8 @@ final class BillingoTenantMappingDirectoryTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->enableFeature('invoicing-billingo.provider');
+        config(['invoicing-billingo.installation_id' => 'test-installation']);
         config(['app.key' => 'test-application-key']);
         $this->tenantA = $this->createTenant('billingo-a');
         $this->tenantB = $this->createTenant('billingo-b');

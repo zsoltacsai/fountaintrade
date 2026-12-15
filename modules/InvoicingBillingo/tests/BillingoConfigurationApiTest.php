@@ -6,8 +6,11 @@ namespace FountainTrade\InvoicingBillingo\Tests;
 
 use App\Models\User;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
+use FountainTrade\Invoicing\Contracts\InvoiceProviderSettingsDirectory;
+use FountainTrade\InvoicingBillingo\Providers\BillingoInvoiceProvider;
 use FountainTrade\InvoicingBillingo\Tests\Concerns\InteractsWithBillingoTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -15,6 +18,13 @@ final class BillingoConfigurationApiTest extends TestCase
 {
     use InteractsWithBillingoTenants;
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->enableFeature('invoicing-billingo.provider');
+        config(['invoicing-billingo.installation_id' => 'test-installation']);
+    }
 
     public function test_manager_can_read_and_update_only_the_current_tenant_settings(): void
     {
@@ -135,6 +145,9 @@ final class BillingoConfigurationApiTest extends TestCase
     private function createInvoice(int $tenantId, User $user): int
     {
         $this->actAsTenant($tenantId);
+        config(['invoicing.providers.billingo' => BillingoInvoiceProvider::class]);
+        $this->app->make(InvoiceProviderSettingsDirectory::class)->select('billingo', ['api_key' => 'test-api-key']);
+        Http::fake(['https://api.billingo.hu/v3/partners/*' => Http::response(['id' => 1, 'name' => 'Kiss Anna'])]);
         $response = $this->actingAs($user)->postJson(route('invoicing.store'), $this->invoicePayload());
         $response->assertCreated();
 

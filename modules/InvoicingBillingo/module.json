@@ -11,7 +11,7 @@
     "plans": [],
     "features": {
         "invoicing-billingo.provider": {
-            "description": "Billingo invoice provider adapter, pending complete invoice data contract.",
+            "description": "Makes the Billingo invoice provider selectable for the tenants the flag is switched on for (also needs INVOICING_BILLINGO_ISSUANCE_ENABLED and an installation id).",
             "since": "2.0.0"
         }
     },

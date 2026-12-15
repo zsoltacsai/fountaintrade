@@ -1,2 +1,2 @@
-### 2026-12-15, Claude, Invoicing: záró átvizsgálás, PR2 (K3, K4, K5)
+### 2026-12-15, fejlesztő szál, Invoicing: záró átvizsgálás, PR2 (K3, K4, K5)
 - Készült: a részleteket a rendszerszintű bejegyzés tartalmazza: [`docs/handoff/entries/2026-12-15-invoicing-fable-review-pr2.md`](../../../handoff/entries/2026-12-15-invoicing-fable-review-pr2.md); a modul leírása a Billingo-modul `details.md` „Végső átvizsgálás javításai: PR2” szakaszában. Szerződésváltozás: `InvoiceData::$providerMessageCode`.

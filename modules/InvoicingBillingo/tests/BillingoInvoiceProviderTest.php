@@ -23,6 +23,7 @@ use FountainTrade\InvoicingBillingo\Providers\InvoicingBillingoServiceProvider;
 use FountainTrade\InvoicingBillingo\Providers\UnsupportedInvoiceData;
 use FountainTrade\InvoicingBillingo\Services\BillingoDocumentMapper;
 use FountainTrade\InvoicingBillingo\Services\BillingoTenantMappingDirectory;
+use FountainTrade\InvoicingBillingo\Tests\Fixtures\BillingoResponses;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -37,6 +38,8 @@ final class BillingoInvoiceProviderTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->enableFeature('invoicing-billingo.provider');
+        config(['invoicing-billingo.installation_id' => 'test-installation']);
         Http::preventStrayRequests();
     }
 
@@ -182,17 +185,17 @@ final class BillingoInvoiceProviderTest extends TestCase
 
     public function test_reconciliation_uses_the_tenant_scoped_vendor_reference_and_checks_the_date(): void
     {
-        $invoice = $this->invoice();
+        $invoice = $this->mappedInvoice();
         $vendorId = $this->vendorId($invoice);
         $invoiceDate = CarbonImmutable::today('Europe/Budapest')->toDateString();
         Http::fake([
-            'https://api.billingo.hu/v3/documents/vendor/'.$vendorId => Http::response([
+            'https://api.billingo.hu/v3/documents/vendor/'.$vendorId => Http::response(BillingoResponses::matching($invoice, [
                 'id' => 42,
                 'invoice_number' => 'FT-2026-42',
                 'type' => 'invoice',
                 'cancelled' => false,
                 'invoice_date' => $invoiceDate,
-            ], 200),
+            ]), 200),
         ]);
 
         $result = $this->app->make(BillingoInvoiceProvider::class)->reconcile(
@@ -250,6 +253,7 @@ final class BillingoInvoiceProviderTest extends TestCase
         $draftVendorId = $this->vendorId($draftInvoice);
         Http::fake([
             'https://api.billingo.hu/v3/documents/vendor/'.$missingVendorId => Http::response([], 404),
+            'https://api.billingo.hu/v3/documents/vendor/'.$this->app->make(BillingoTenantMappingDirectory::class)->legacyVendorIdForInvoice($missingInvoice) => Http::response([], 404),
             'https://api.billingo.hu/v3/documents/vendor/'.$draftVendorId => Http::response([
                 'id' => 43,
                 'invoice_number' => 'DRAFT-43',
@@ -420,7 +424,7 @@ final class BillingoInvoiceProviderTest extends TestCase
             'no currency in the answer' => [[], null],
             'foreign currency' => [['currency' => 'EUR'], 'currency_mismatch'],
             'currency of the wrong type' => [['currency' => 36], 'currency_mismatch'],
-            'a total that differs is not compared' => [['gross_total' => 1.0], null],
+            'a document total that differs' => [['gross_total' => 1.0], 'provider_totals_mismatch'],
         ];
     }
 
@@ -428,17 +432,17 @@ final class BillingoInvoiceProviderTest extends TestCase
      * @param  array<string, mixed>  $extra
      */
     #[DataProvider('providerCurrencies')]
-    public function test_reconciliation_accepts_the_document_only_when_the_currency_agrees(array $extra, ?string $messageCode): void
+    public function test_reconciliation_accepts_the_document_only_when_the_currency_and_totals_agree(array $extra, ?string $messageCode): void
     {
-        $invoice = $this->invoice(41);
+        $invoice = $this->mappedInvoice();
         Http::fake([
-            'https://api.billingo.hu/v3/documents/vendor/'.$this->vendorId($invoice) => Http::response([
+            'https://api.billingo.hu/v3/documents/vendor/'.$this->vendorId($invoice) => Http::response(BillingoResponses::matching($invoice, [
                 'id' => 42,
                 'invoice_number' => 'FT-2026-42',
                 'type' => 'invoice',
                 'cancelled' => false,
                 'invoice_date' => CarbonImmutable::today('Europe/Budapest')->toDateString(),
-            ] + $extra, 200),
+            ], $extra), 200),
         ]);
 
         $result = $this->app->make(BillingoInvoiceProvider::class)->reconcile($invoice, $this->credentials(), 'operation-key-12345678');
@@ -469,14 +473,15 @@ final class BillingoInvoiceProviderTest extends TestCase
         $this->actAsTenant($tenantId);
         $invoice = $this->issueableInvoice($tenantId, invoiceDate: CarbonImmutable::today('Europe/Budapest'));
         $this->app->make(BillingoTenantMappingDirectory::class)->mapBuyer($invoice, '303');
+        $this->app->make(BillingoTenantMappingDirectory::class)->mapVatRate('HU_STANDARD', 2700, '27%');
         Http::fake([
-            'https://api.billingo.hu/v3/documents/vendor/'.$this->vendorId($invoice) => Http::response([
+            'https://api.billingo.hu/v3/documents/vendor/'.$this->vendorId($invoice) => Http::response(BillingoResponses::matching($invoice, [
                 'id' => 42,
                 'invoice_number' => 'FT-2026-42',
                 'type' => 'invoice',
                 'cancelled' => false,
                 'invoice_date' => CarbonImmutable::today('Europe/Budapest')->toDateString(),
-            ] + $extra, 200),
+            ], $extra), 200),
         ]);
 
         $result = $this->app->make(BillingoInvoiceProvider::class)->reconcile($invoice, $this->credentials(), 'operation-key-12345678');
@@ -537,6 +542,15 @@ final class BillingoInvoiceProviderTest extends TestCase
             type: InvoiceType::Normal,
             invoiceDate: CarbonImmutable::today('Europe/Budapest'),
         );
+    }
+
+    private function mappedInvoice(): InvoiceData
+    {
+        [$tenantId] = $this->tenantWithMember();
+        $this->actAsTenant($tenantId);
+        $this->app->make(BillingoTenantMappingDirectory::class)->mapVatRate('HU_STANDARD', 2700, '27%');
+
+        return $this->issueableInvoice($tenantId, invoiceDate: CarbonImmutable::today('Europe/Budapest'));
     }
 
     private function issueableInvoice(
