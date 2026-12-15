@@ -1,4 +1,4 @@
-### 2026-12-15, Claude, Purchasing: a Fable záró átvizsgálás javításai (PR3: alacsony találatok)
+### 2026-12-15, fejlesztő szál, Purchasing: a Fable záró átvizsgálás javításai (PR3: alacsony találatok)
 - Készült (javítva): részátvétel kerekítése (a lezáró részátvétel a maradékot veszi fel); jogosultság a validáció előtt (`FormRequest::authorize()`); inaktív és anonimizált beszállító az önálló bevételezésen; a 0 egységköltség nem lesz utolsó beszerzési ár; a sorszám-holtpont és a beszállító-törlés holtpont-gyanúja a PR1 újrapróbálkozásával és a PR2 zárolási sorrendjével kezelt.
 - Kipróbálva: lásd a PR-leírást (`PurchaseReviewLowFindingsTest`).
 - **Nem javított alacsony találatok, prioritás szerint:**
