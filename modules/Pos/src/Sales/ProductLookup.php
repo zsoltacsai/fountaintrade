@@ -130,7 +130,7 @@ final readonly class ProductLookup
             'price_basis' => $basis,
             'price_formatted' => $price instanceof Money ? $price->format($locale) : null,
             'vat_rate_code' => $product->vatRateCode,
-            'stock' => $this->ledger->level($locationId, $product->id)?->quantity ?? '0',
+            'stock' => $this->ledger->level($locationId, $product->id)->quantity ?? '0',
         ];
     }
 }

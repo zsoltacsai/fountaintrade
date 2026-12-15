@@ -524,8 +524,8 @@ const lineTotal = (index: number): string =>
         :aria-label="t('pos::pos.till.title')"
         @click="onRootClick"
     >
-        <div class="grid gap-4 lg:grid-cols-5">
-            <div class="flex flex-col gap-4 lg:col-span-3">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-5">
+            <div class="flex min-w-0 flex-col gap-4 lg:col-span-3">
                 <div class="grid gap-2">
                     <Label :for="`${uid}-scan`" class="text-base">{{
                         t('pos::pos.till.scan_label')
@@ -959,7 +959,7 @@ const lineTotal = (index: number): string =>
             </div>
 
             <aside
-                class="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-card lg:col-span-2"
+                class="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-card lg:col-span-2"
                 :aria-label="t('pos::pos.totals.gross')"
             >
                 <div v-if="locations.length > 1" class="grid gap-2">
