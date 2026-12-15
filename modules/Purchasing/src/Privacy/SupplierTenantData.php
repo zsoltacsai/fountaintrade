@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Privacy\TenantDataEraser;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
 use FountainTrade\Purchasing\Models\Order;
 use FountainTrade\Purchasing\Models\Receipt;
+use FountainTrade\Purchasing\Models\ReceiptReversal;
 use FountainTrade\Purchasing\Models\Supplier;
 
 final readonly class SupplierTenantData implements TenantDataEraser, TenantPersonalDataSource
@@ -53,6 +54,49 @@ final readonly class SupplierTenantData implements TenantDataEraser, TenantPerso
                     'id' => $receipt->id,
                     'received_at' => $receipt->received_at->toIso8601String(),
                     'note' => $receipt->note,
+                ];
+            });
+
+        Receipt::query()
+            ->withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->whereNotNull('delivery_note_override_reason')
+            ->orderBy('id')
+            ->each(function (Receipt $receipt) use (&$records): void {
+                $records[] = [
+                    'record' => 'receipt_delivery_note_override_reason',
+                    'id' => $receipt->id,
+                    'received_at' => $receipt->received_at->toIso8601String(),
+                    'reason' => $receipt->delivery_note_override_reason,
+                ];
+            });
+
+        ReceiptReversal::query()
+            ->withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->whereNotNull('reason')
+            ->orderBy('id')
+            ->each(function (ReceiptReversal $reversal) use (&$records): void {
+                $records[] = [
+                    'record' => 'receipt_reversal_reason',
+                    'id' => $reversal->id,
+                    'receipt_id' => $reversal->receipt_id,
+                    'reversed_at' => $reversal->reversed_at->toIso8601String(),
+                    'reason' => $reversal->reason,
+                ];
+            });
+
+        Order::query()
+            ->withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->whereNotNull('close_reason')
+            ->orderBy('id')
+            ->each(function (Order $order) use (&$records): void {
+                $records[] = [
+                    'record' => 'order_close_reason',
+                    'id' => $order->id,
+                    'closed_at' => $order->closed_at?->toIso8601String(),
+                    'reason' => $order->close_reason,
                 ];
             });
 
@@ -104,8 +148,11 @@ final readonly class SupplierTenantData implements TenantDataEraser, TenantPerso
 
         $receipts = Receipt::query()->withoutGlobalScopes()->where('tenant_id', $tenantId);
         $retained = (clone $receipts)->count();
-        $cleared = (clone $receipts)->whereNotNull('note')->update(['note' => null])
-            + Order::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->update(['note' => null, 'supplier_name' => null]);
+        $cleared = (clone $receipts)->where(static function ($query): void {
+            $query->whereNotNull('note')->orWhereNotNull('delivery_note_override_reason');
+        })->update(['note' => null, 'delivery_note_override_reason' => null])
+            + ReceiptReversal::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->whereNotNull('reason')->update(['reason' => null])
+            + Order::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->update(['note' => null, 'supplier_name' => null, 'close_reason' => null]);
 
         return new ErasureOutcome(
             'purchasing_suppliers',

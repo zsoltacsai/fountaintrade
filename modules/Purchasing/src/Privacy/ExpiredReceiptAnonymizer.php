@@ -58,6 +58,18 @@ final readonly class ExpiredReceiptAnonymizer implements ExpiredRecordAnonymizer
         );
 
         $anonymized += $this->clear(
+            'purchasing_receipt_reversals',
+            $this->database->table('purchasing_receipt_reversals')
+                ->where('tenant_id', $tenantId)
+                ->where('reversed_at', '<', $recordedBefore)
+                ->where(static function (Builder $query): void {
+                    $query->whereNotNull('reason')->orWhereNotNull('actor_id');
+                }),
+            ['reason' => null, 'actor_id' => null],
+            'purchasing_receipt_reversals.id',
+        );
+
+        $anonymized += $this->clear(
             'purchasing_orders',
             $this->database->table('purchasing_orders')
                 ->where('tenant_id', $tenantId)
