@@ -19,6 +19,12 @@ return [
         'reset_submit' => 'Reset two-factor',
         'failed' => 'The two-factor authentication could not be reset. Try again.',
     ],
+    'two_factor_mail' => [
+        'subject' => 'Your two-factor authentication was reset',
+        'greeting' => 'Hello,',
+        'body' => 'An owner or manager of the :tenant workspace reset the two-factor authentication of your account. You will be asked to set it up again at your next sign-in.',
+        'warning' => 'If you did not expect this, change your password and contact the workspace owner or support right away.',
+    ],
     'you' => 'You',
     'joined' => 'Joined on :date',
     'status' => [

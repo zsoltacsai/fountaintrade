@@ -6,6 +6,21 @@ $integer = static fn (string $key, int $default): int => (int) env($key, $defaul
 
 return [
 
+    'worker_timeout' => $integer('QUEUE_WORKER_TIMEOUT', 60),
+
+    'jobs' => [
+        \App\Database\Backfill\Backfill::class,
+        \App\Mail\Resend\SendResendMessage::class,
+        \FountainTrade\Billing\Jobs\ProcessBillingWebhookEvent::class,
+        \FountainTrade\Billing\Jobs\RequestPlatformInvoice::class,
+        \FountainTrade\Channels\Jobs\ProcessLinkWizardPage::class,
+        \FountainTrade\Core\Jobs\BuildTenantExport::class,
+        \FountainTrade\Import\Jobs\ProcessImportRun::class,
+        \FountainTrade\Invoicing\Jobs\ArchiveInvoicePdf::class,
+        \FountainTrade\Pos\Receipts\ReceiptMail::class,
+        \FountainTrade\ReceiptData\Jobs\SubmitReceiptData::class,
+    ],
+
     'names' => ['critical', 'default', 'invoicing', 'channels', 'feeds', 'ai', 'mail'],
 
     'tenant_fairness' => [

@@ -101,7 +101,9 @@ final readonly class TenantInvoiceExport
             }
 
             try {
-                Storage::disk($this->disk())->writeStream($path, $stream, ['visibility' => 'private']);
+                if (Storage::disk($this->disk())->writeStream($path, $stream, ['visibility' => 'private']) !== true) {
+                    throw new RuntimeException('The export archive could not be written to the storage disk.');
+                }
             } finally {
                 fclose($stream);
             }

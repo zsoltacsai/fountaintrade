@@ -98,6 +98,7 @@ final readonly class CustomRoleService
         $role = $this->find($role->id);
         $name = $this->validName($name);
         $permissions = $this->validPermissions($actor, $permissions);
+        $this->assertCanManage($actor, $role);
 
         if ($name !== $role->name) {
             $this->assertNameIsFree($tenantId, $name);
@@ -198,6 +199,15 @@ final readonly class CustomRoleService
         }
 
         return $permissions;
+    }
+
+    private function assertCanManage(User $actor, Role $role): void
+    {
+        $current = $role->permissions()->pluck('name')->map(static fn (mixed $name): string => (string) $name)->all();
+
+        if (array_diff($current, $this->permissions()->permissionsFor($actor)) !== []) {
+            throw RoleAssignmentException::roleNotAssignable();
+        }
     }
 
     private function assertNameIsFree(int $tenantId, string $name): void

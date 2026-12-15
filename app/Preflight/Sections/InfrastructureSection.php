@@ -10,6 +10,7 @@ use App\Monitoring\SchedulerHeartbeat;
 use App\Preflight\CheckResult;
 use App\Preflight\CheckStatus;
 use App\Preflight\PreflightSection;
+use App\Queue\QueuedJobTimeouts;
 use Illuminate\Contracts\Config\Repository;
 
 final readonly class InfrastructureSection implements PreflightSection
@@ -54,9 +55,31 @@ final readonly class InfrastructureSection implements PreflightSection
             'QUEUE_CONNECTION must not be sync or null.',
         );
 
+        $results[] = $this->queueRetryAfter();
         $results[] = $this->scheduler();
 
         return [...$results, ...$this->hostChecks()];
+    }
+
+    private function queueRetryAfter(): CheckResult
+    {
+        $connection = $this->config->get('queue.default');
+        $settings = is_string($connection) ? $this->config->get('queue.connections.'.$connection) : null;
+
+        if (! is_array($settings) || ! isset($settings['retry_after'])) {
+            return CheckResult::ok('queue-retry-after', 'The queue connection does not re-deliver reserved jobs by timeout.');
+        }
+
+        $retryAfter = (int) $settings['retry_after'];
+        $jobs = array_values(array_filter((array) $this->config->get('queues.jobs', []), static fn (mixed $class): bool => is_string($class) && class_exists($class)));
+        $longest = (new QueuedJobTimeouts($jobs, (int) $this->config->get('queues.worker_timeout', 60)))->longest();
+
+        return CheckResult::when(
+            $retryAfter > $longest,
+            'queue-retry-after',
+            "The queue retry_after ({$retryAfter} s) is above the longest job timeout ({$longest} s).",
+            "The queue retry_after ({$retryAfter} s) must be above the longest job timeout ({$longest} s): a running job would be delivered to a second worker. Raise REDIS_QUEUE_RETRY_AFTER.",
+        );
     }
 
     private function scheduler(): CheckResult

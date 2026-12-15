@@ -14,6 +14,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Throwable;
@@ -40,6 +41,14 @@ final class ProcessImportRun implements ShouldQueue, TenantAware
     public function tenantId(): int
     {
         return $this->tenantId;
+    }
+
+    /**
+     * @return list<object>
+     */
+    public function middleware(): array
+    {
+        return [(new WithoutOverlapping('import-run:'.$this->runId))->expireAfter($this->timeout)->dontRelease()];
     }
 
     public function handle(RunProcessor $processor, RunReverter $reverter): void

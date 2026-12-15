@@ -19,6 +19,12 @@ return [
         'reset_submit' => 'Kétlépcsős visszaállítása',
         'failed' => 'A kétlépcsős azonosítást nem sikerült visszaállítani. Próbáld újra.',
     ],
+    'two_factor_mail' => [
+        'subject' => 'A kétlépcsős azonosításod vissza lett állítva',
+        'greeting' => 'Üdvözlünk!',
+        'body' => 'A(z) :tenant munkaterület tulajdonosa vagy egyik vezetője visszaállította a fiókod kétlépcsős azonosítását. A következő belépéskor újra be kell állítanod.',
+        'warning' => 'Ha ez nem várt, azonnal változtass jelszót, és fordulj a munkaterület tulajdonosához vagy az ügyfélszolgálathoz.',
+    ],
     'you' => 'Te',
     'joined' => 'Csatlakozott: :date',
     'status' => [

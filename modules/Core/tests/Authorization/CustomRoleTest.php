@@ -128,4 +128,32 @@ final class CustomRoleTest extends TestCase
         );
         $this->assertTrue($roles['accountant']['system']);
     }
+
+    public function test_a_role_manager_cannot_edit_a_role_that_holds_more_than_they_do(): void
+    {
+        $owner = $this->memberWithRole($this->tenant, SystemRole::Owner);
+        $senior = $this->actingAs($owner)
+            ->postJson(route('core.roles.store'), ['name' => 'Senior', 'permissions' => ['core.members.view', 'core.settings.view', 'core.roles.view']])
+            ->assertCreated()
+            ->json('role.id');
+        $this->actingAs($owner)
+            ->postJson(route('core.roles.store'), ['name' => 'Role admin', 'permissions' => ['core.roles.view', 'core.roles.manage']])
+            ->assertCreated();
+        $roleAdmin = $this->memberWithRole($this->tenant, 'Role admin');
+
+        $this->actingAs($roleAdmin)
+            ->putJson(route('core.roles.update', ['role' => $senior]), ['name' => 'Senior', 'permissions' => []])
+            ->assertForbidden();
+        $this->actingAs($roleAdmin)
+            ->putJson(route('core.roles.update', ['role' => $senior]), ['name' => 'Renamed', 'permissions' => ['core.roles.view']])
+            ->assertForbidden();
+
+        $role = Role::query()->whereKey($senior)->firstOrFail();
+        $this->assertSame('Senior', $role->name);
+        $this->assertEqualsCanonicalizing(['core.members.view', 'core.settings.view', 'core.roles.view'], $role->permissions()->pluck('name')->all());
+
+        $this->actingAs($owner)
+            ->putJson(route('core.roles.update', ['role' => $senior]), ['name' => 'Senior', 'permissions' => ['core.members.view']])
+            ->assertOk();
+    }
 }

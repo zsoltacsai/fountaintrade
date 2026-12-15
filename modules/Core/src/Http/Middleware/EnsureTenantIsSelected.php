@@ -21,7 +21,7 @@ final readonly class EnsureTenantIsSelected
     /**
      * @var list<string>
      */
-    private const array READ_ONLY_ALLOWED_ROUTES = ['billing.*', 'core.tenants.*', 'core.notifications.*', 'logout'];
+    private const array READ_ONLY_ALLOWED_ROUTES = ['billing.*', 'core.tenants.*', 'core.notifications.*', 'core.tenant-lifecycle.*', 'core.privacy-requests.*', 'core.tenant-settings.dpa.accept', 'logout'];
 
     public function __construct(
         private TenantSelector $selector,

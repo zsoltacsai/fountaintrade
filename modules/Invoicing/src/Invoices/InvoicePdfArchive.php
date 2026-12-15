@@ -11,6 +11,7 @@ use FountainTrade\Invoicing\Contracts\InvoiceStatus;
 use FountainTrade\Invoicing\Models\Invoice;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 final readonly class InvoicePdfArchive
 {
@@ -52,8 +53,8 @@ final readonly class InvoicePdfArchive
 
             $path = $current->pdf_path ?? $path;
 
-            if (! $disk->exists($path)) {
-                $disk->put($path, $contents, $this->location->putOptions($current));
+            if (! $disk->exists($path) && $disk->put($path, $contents, $this->location->putOptions($current)) !== true) {
+                throw new RuntimeException('The invoice PDF could not be written to the storage disk.');
             }
 
             $current->forceFill(['pdf_path' => $path, 'pdf_sha256' => $hash])->save();

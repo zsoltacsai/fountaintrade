@@ -8,8 +8,11 @@ use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Invoicing\Invoices\InvoicePdfArchive;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
+use RuntimeException;
 use Tests\TestCase;
 
 final class InvoicePdfArchiveTest extends TestCase
@@ -88,5 +91,28 @@ final class InvoicePdfArchiveTest extends TestCase
 
         $this->expectExceptionMessage('invalid_pdf');
         $this->app->make(InvoicePdfArchive::class)->store($invoice, 'not-a-pdf');
+    }
+
+    public function test_a_failed_storage_write_is_not_recorded_as_a_stored_pdf(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->actAsTenant($tenantId);
+        $this->actingAs($manager)->post(route('invoicing.store'), $this->invoicePayload());
+        $invoice = Invoice::withoutTenantScope()->firstOrFail();
+        $this->actingAs($manager)->postJson(route('invoicing.issue', ['invoice' => $invoice->id]), [
+            'operation_key' => 'invoice-issue-'.bin2hex(random_bytes(12)),
+        ])->assertOk();
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('exists')->andReturn(false);
+        $disk->shouldReceive('put')->once()->andReturn(false);
+        Storage::set('s3', $disk);
+
+        try {
+            $this->app->make(InvoicePdfArchive::class)->store($invoice->refresh(), "%PDF-1.7\ninvoice-content\n%%EOF");
+            $this->fail('The failed write was not reported.');
+        } catch (RuntimeException) {
+            $this->assertNull($invoice->refresh()->pdf_path);
+            $this->assertNull($invoice->pdf_sha256);
+        }
     }
 }

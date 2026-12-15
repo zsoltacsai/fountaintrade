@@ -4,18 +4,23 @@ declare(strict_types=1);
 
 namespace FountainTrade\Invoicing\Tests\Invoices;
 
+use Carbon\CarbonImmutable;
 use FountainTrade\Core\Contracts\Authorization\SystemRole;
 use FountainTrade\Core\Contracts\Privacy\TenantLifecycle;
 use FountainTrade\Core\Contracts\Privacy\TenantPersonalDataSource;
 use FountainTrade\Invoicing\Invoices\ExpiredTenantInvoicePdfPruner;
+use FountainTrade\Invoicing\Invoices\TenantInvoiceExport;
 use FountainTrade\Invoicing\Models\Invoice;
 use FountainTrade\Invoicing\Privacy\InvoicingTenantData;
 use FountainTrade\Invoicing\Tests\Concerns\InteractsWithInvoiceTenants;
 use FountainTrade\Invoicing\Tests\Concerns\StoresInvoicePdfs;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
+use RuntimeException;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -75,6 +80,23 @@ final class TenantInvoiceExportTest extends TestCase
 
         $this->assertNotFalse($archive->getFromName('invoice-'.$good->id.'.pdf'));
         $this->assertFalse($archive->getFromName('invoice-'.$tampered->id.'.pdf'));
+    }
+
+    public function test_a_failed_archive_write_aborts_the_export_without_an_audit_entry(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $this->storedInvoice($tenantId, $manager, 'a');
+        $this->erase($tenantId, $manager);
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('writeStream')->once()->andReturn(false);
+        Storage::set('exports', $disk);
+
+        try {
+            $this->app->make(TenantInvoiceExport::class)->build($tenantId, CarbonImmutable::now());
+            $this->fail('The failed write was not reported.');
+        } catch (RuntimeException) {
+            $this->assertSame(0, DB::table('core_audit_logs')->where('action', 'invoicing.tenant_pdfs.exported')->count());
+        }
     }
 
     public function test_the_command_refuses_a_bad_id_and_a_workspace_without_stored_pdfs(): void

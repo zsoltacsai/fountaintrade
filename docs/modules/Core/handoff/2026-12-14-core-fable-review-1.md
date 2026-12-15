@@ -1,0 +1,2 @@
+### 2026-12-14, Claude, Core: a Fable záró átvizsgálás javításai, 1. rész
+- Készült: M2 (2FA-visszaállítás határa és értesítő e-mail), K4 (export-írás ellenőrzése), K5 (csak olvasható módban engedett útvonalak), K6 (szerepkör-módosítás tartalmazási ellenőrzése), `BuildTenantExport` időkorlát, `Money` túlcsordulás, a naplóba kerülő útvonal sablonra cserélése. Részletek: [`docs/handoff/entries/2026-12-14-core-fable-review-1.md`](../../../handoff/entries/2026-12-14-core-fable-review-1.md).

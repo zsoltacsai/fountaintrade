@@ -124,3 +124,26 @@ wait_for_starts() {
 
     [ "$(started)" -ge 5 ]
 }
+
+@test "every worker gets an explicit job timeout that can be tuned" {
+    export QUEUE_WORKERS='critical'
+
+    "$WORKER" 2>/dev/null &
+    local pid=$!
+    wait_for_starts 1
+    kill -TERM "$pid"
+    wait "$pid"
+
+    grep -q -- '--max-time=3600 --timeout=60' "$WORKER_LOG"
+
+    : >"$WORKER_LOG"
+    export QUEUE_WORKER_TIMEOUT=240
+
+    "$WORKER" 2>/dev/null &
+    pid=$!
+    wait_for_starts 1
+    kill -TERM "$pid"
+    wait "$pid"
+
+    grep -q -- '--timeout=240' "$WORKER_LOG"
+}

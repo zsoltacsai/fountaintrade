@@ -77,5 +77,6 @@ return [
         'unknown_permission' => 'Az egyik jogosultság nem létezik.',
         'role_in_use' => 'Ezt a szerepkört még tagok használják. Előbb adj nekik másik szerepkört.',
         'custom_roles_not_entitled' => 'Az egyedi szerepkör nem része a csomagodnak.',
+        'two_factor_self_service' => 'Ez a tag más munkaterületeknek is tagja, vagy a platformot üzemelteti, ezért egy munkaterület nem állíthatja vissza a kétlépcsős azonosítását. Helyreállító kóddal léphet be, vagy fordulhat az ügyfélszolgálathoz.',
     ],
 ];

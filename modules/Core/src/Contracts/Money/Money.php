@@ -111,12 +111,20 @@ final readonly class Money implements JsonSerializable, Stringable
     {
         $this->assertSameCurrency($other);
 
+        if ($other->amount > 0 ? $this->amount > PHP_INT_MAX - $other->amount : $this->amount < PHP_INT_MIN - $other->amount) {
+            throw self::overflow();
+        }
+
         return new self($this->amount + $other->amount, $this->currency);
     }
 
     public function minus(self $other): self
     {
         $this->assertSameCurrency($other);
+
+        if ($other->amount > 0 ? $this->amount < PHP_INT_MIN + $other->amount : $this->amount > PHP_INT_MAX + $other->amount) {
+            throw self::overflow();
+        }
 
         return new self($this->amount - $other->amount, $this->currency);
     }
@@ -307,6 +315,11 @@ final readonly class Money implements JsonSerializable, Stringable
     public function __toString(): string
     {
         return sprintf('%s %s', $this->currency->code, $this->majorAmount());
+    }
+
+    private static function overflow(): InvalidArgumentException
+    {
+        return new InvalidArgumentException('The monetary amount exceeds the supported range of 64-bit minor units.');
     }
 
     private static function resolveCurrency(Currency|string $currency): Currency

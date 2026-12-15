@@ -31,6 +31,11 @@ final class RoleAssignmentException extends RuntimeException
         return new self(403, 'core::roles.errors.role_not_assignable', 'The role grants more than the actor holds.');
     }
 
+    public static function twoFactorSelfServiceOnly(): self
+    {
+        return new self(403, 'core::roles.errors.two_factor_self_service', 'The member belongs to other workspaces or administers the platform, so the two-factor authentication cannot be reset from one workspace.');
+    }
+
     public static function memberNotManageable(): self
     {
         return new self(403, 'core::roles.errors.member_not_manageable', 'The member holds more than the actor.');
