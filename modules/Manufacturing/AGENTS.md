@@ -36,6 +36,7 @@ A jogot a szolgáltatások belépési pontján is ellenőrizzük (`Gate::authori
 
 ## Szerződés-igények
 
+- **T3 (negatív készlet), Architekt:** az Inventory a gyártási okoknál elutasítja az `allowNegative: true` kérést (`EloquentStockLedger`, `InvalidStockMovement`); a bérlői beállítással engedélyezhető negatív komponenskészlethez az Inventory szerződés- és szabályváltozása kell (külön ágon, `negative_stock` jelöléssel és audittal a készrejelentésen). Amíg ez nincs, a gyártás nem vihet negatívba.
 - A1, A2, A7 (csomag): kész (M0). Nyitott: A3 (készletértékelés), A4–A5 (Purchasing), A6 (POS), A8 (Reports); részletek: `docs/modules/Manufacturing/design.md` 13.3 pont.
 
 ## Részletek és napló
