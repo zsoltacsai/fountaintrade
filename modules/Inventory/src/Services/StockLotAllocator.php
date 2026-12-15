@@ -26,7 +26,7 @@ final readonly class StockLotAllocator
     public function apply(StockMovement $movement, int $levelBefore, int $delta, StockMovementReason $reason, array $lots, bool $allowNegative = false): array
     {
         return $delta > 0
-            ? $this->receive($movement, $delta, $lots)
+            ? $this->receive($movement, $levelBefore, $delta, $lots)
             : $this->issue($movement, $levelBefore, -$delta, $reason, $lots, $allowNegative);
     }
 
@@ -34,10 +34,11 @@ final readonly class StockLotAllocator
      * @param  list<StockLotQuantity>  $lots
      * @return list<StockLotQuantity>
      */
-    private function receive(StockMovement $movement, int $delta, array $lots): array
+    private function receive(StockMovement $movement, int $levelBefore, int $delta, array $lots): array
     {
         $total = 0;
         $allocations = [];
+        $room = $lots === [] ? 0 : max(0, $levelBefore + $delta - $this->lotSum($movement));
 
         foreach ($lots as $input) {
             $quantity = self::lotMillis($input->quantity);
@@ -49,6 +50,13 @@ final readonly class StockLotAllocator
             $total += $quantity;
             $number = self::lotNumber($input->lotNumber);
             $expiresOn = self::expiry($input->expiresOn);
+            $tracked = min($quantity, $room);
+            $room -= $tracked;
+
+            if ($tracked === 0) {
+                continue;
+            }
+
             $lot = $this->find($movement, $number);
 
             if ($lot === null) {
@@ -69,15 +77,15 @@ final readonly class StockLotAllocator
                 $lot->setAttribute('expires_on', $expiresOn);
             }
 
-            $after = Quantity::toMillis($lot->quantity) + $quantity;
+            $after = Quantity::toMillis($lot->quantity) + $tracked;
 
             if ($after > Quantity::maxMillis()) {
-                throw StockQuantityOverflow::forLevel($movement->location_id, $movement->product_id, $lot->quantity, Quantity::fromMillis($quantity));
+                throw StockQuantityOverflow::forLevel($movement->location_id, $movement->product_id, $lot->quantity, Quantity::fromMillis($tracked));
             }
 
             $lot->quantity = Quantity::fromMillis($after);
             $lot->save();
-            $allocations[] = $this->record($movement, $lot, $quantity);
+            $allocations[] = $this->record($movement, $lot, $tracked);
         }
 
         if ($total > $delta) {
@@ -156,7 +164,7 @@ final readonly class StockLotAllocator
             }
         }
 
-        if (! $allowNegative && $remaining > $levelBefore - $lotSum) {
+        if (! $allowNegative && $remaining > max(0, $levelBefore - $lotSum)) {
             throw InsufficientStock::forLevel(
                 $movement->location_id,
                 $movement->product_id,
@@ -174,6 +182,15 @@ final readonly class StockLotAllocator
     /**
      * @return Collection<int, StockLot>
      */
+    private function lotSum(StockMovement $movement): int
+    {
+        return $this->sum(StockLot::query()
+            ->where('location_id', $movement->location_id)
+            ->where('product_id', $movement->product_id)
+            ->lockForUpdate()
+            ->get());
+    }
+
     private function fefoOrder(StockMovement $movement): Collection
     {
         return StockLot::query()

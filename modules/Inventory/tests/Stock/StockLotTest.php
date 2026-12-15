@@ -312,6 +312,52 @@ final class StockLotTest extends TestCase
         $this->assertSame([], $this->lots->forProduct($this->locationId, $this->productId));
     }
 
+    public function test_a_lot_receipt_onto_a_negative_level_tracks_only_the_positive_level_after_it_and_the_product_stays_issuable(): void
+    {
+        $this->ledger->record(new StockMovementInput($this->locationId, $this->productId, '-2', StockMovementReason::Issue, allowNegative: true));
+
+        $movement = $this->receive('3', 'B', $this->day(30));
+
+        $this->assertSame(['B' => '1.000'], $this->byLot($movement->lots));
+        $this->assertSame('1.000', $this->ledger->level($this->locationId, $this->productId)?->quantity);
+        $this->assertSame('1.000', $this->lots->forProduct($this->locationId, $this->productId)[0]->quantity);
+
+        $this->issue('1');
+
+        $this->assertSame('0.000', $this->ledger->level($this->locationId, $this->productId)?->quantity);
+        $this->assertSame([], $this->lots->forProduct($this->locationId, $this->productId));
+    }
+
+    public function test_a_lot_receipt_that_only_covers_the_negative_level_creates_no_lot(): void
+    {
+        $this->ledger->record(new StockMovementInput($this->locationId, $this->productId, '-5', StockMovementReason::Issue, allowNegative: true));
+
+        $movement = $this->receive('3', 'B', $this->day(30));
+
+        $this->assertSame([], $movement->lots);
+        $this->assertSame('-2.000', $this->ledger->level($this->locationId, $this->productId)?->quantity);
+        $this->assertSame(0, DB::table('inventory_stock_lots')->where('tenant_id', $this->tenantId)->count());
+    }
+
+    public function test_an_offline_sale_next_to_an_expired_lot_keeps_later_lot_receipts_and_issues_consistent(): void
+    {
+        $this->receive('5', 'OLD', $this->day(-1));
+        $this->ledger->record(new StockMovementInput($this->locationId, $this->productId, '-2', StockMovementReason::Issue, allowNegative: true));
+
+        $this->assertSame('3.000', $this->ledger->level($this->locationId, $this->productId)?->quantity);
+
+        $this->receive('4', 'NEW', $this->day(30));
+
+        $lotSum = array_sum(array_map(static fn ($lot): float => (float) $lot->quantity, $this->lots->forProduct($this->locationId, $this->productId)));
+        $this->assertSame(7.0, $lotSum);
+        $this->assertSame('7.000', $this->ledger->level($this->locationId, $this->productId)?->quantity);
+
+        $this->issue('2');
+
+        $this->assertRejected(fn () => $this->issue('1'), InsufficientStock::class);
+        $this->assertSame('5.000', $this->ledger->level($this->locationId, $this->productId)?->quantity);
+    }
+
     private function receive(string $quantity, string $lot, ?string $expiresOn = null): StockMovementData
     {
         return $this->ledger->record(new StockMovementInput($this->locationId, $this->productId, $quantity, StockMovementReason::Receipt, lots: [new StockLotQuantity($lot, $expiresOn, $quantity)]));
