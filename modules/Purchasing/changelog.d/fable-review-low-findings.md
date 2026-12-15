@@ -1,0 +1,3 @@
+- A rendelés tételét lezáró részátvétel a korábbi részátvételek összegeit levonja a tétel összegéből, így a bevételezések összege egyezik a rendelés összegével (kerekítés).
+- A Purchasing kéréseinek jogosultság-ellenőrzése a `FormRequest::authorize()`-ban van: jogosulatlan szerepkör hibás törzzsel is 403-at kap.
+- Az önálló bevételezés elutasítja az inaktív (így az anonimizált) beszállítót; a 0 egységköltségű sor nem lesz az utolsó beszerzési ár.
