@@ -9,7 +9,7 @@ A projekt-szintű szabályok a gyökér `AGENTS.md`-ben vannak; ez a fájl csak 
 
 ## Cél
 
-A vevőtörzs kezelése a számlázáshoz és az eladáshoz: vevő neve, típusa, számlázási alapadatai, elérhetőségei és címe. A vevő azonosítója és adatai más modulok (POS, Invoicing, Loyalty, Import) számára a `Contracts\CustomerDirectory` olvasási felületén érhetők el. A modul szándékosan nem tartalmaz adószám-lekérdezést, GDPR exportot/törlést, pontrendszert vagy POS-integrációt.
+A vevőtörzs kezelése a számlázáshoz és az eladáshoz: vevő neve, típusa, számlázási alapadatai, elérhetőségei és címe. A vevő azonosítója és adatai más modulok (POS, Invoicing, Loyalty, Import) számára a `Contracts\CustomerDirectory` olvasási felületén érhetők el. A modul szándékosan nem tartalmaz adószám-lekérdezést, pontrendszert vagy POS-integrációt; az adatalanyi export és anonimizálás (S7, S8) a Core adatvédelmi szerződésein át működik.
 
 ## Szerződés-igények
 

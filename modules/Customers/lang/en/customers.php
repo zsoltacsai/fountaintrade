@@ -11,6 +11,12 @@ return [
     'deleted' => 'Customer :name deleted.',
     'empty' => 'There are no customers yet. Add the first one above.',
     'inactive' => 'Inactive',
+    'anonymized' => 'Anonymized',
+    'conflicts' => [
+        'referenced' => 'This customer is linked to sales and cannot be deleted. Anonymize the personal data through a data-subject request instead.',
+        'anonymized' => 'This customer has been anonymized and can no longer be edited.',
+        'changed_meanwhile' => 'This customer was changed in the meantime. Reload the list and try again.',
+    ],
     'delete_confirm' => 'Are you sure you want to delete :name?',
     'search' => [
         'label' => 'Search',

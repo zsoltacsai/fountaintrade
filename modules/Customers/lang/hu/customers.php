@@ -11,6 +11,12 @@ return [
     'deleted' => ':name vevő törölve.',
     'empty' => 'Még nincs vevő. Add hozzá az elsőt fent.',
     'inactive' => 'Inaktív',
+    'anonymized' => 'Anonimizált',
+    'conflicts' => [
+        'referenced' => 'Ez a vevő eladásokhoz kapcsolódik, ezért nem törölhető. A személyes adatai adatigénylésen keresztül anonimizálhatók.',
+        'anonymized' => 'Ez a vevő anonimizálva van, ezért már nem szerkeszthető.',
+        'changed_meanwhile' => 'A vevő közben megváltozott. Töltsd újra a listát, és próbáld újra.',
+    ],
     'delete_confirm' => 'Biztosan törlöd a(z) :name vevőt?',
     'search' => [
         'label' => 'Keresés',

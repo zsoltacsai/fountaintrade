@@ -17,7 +17,7 @@ final readonly class EloquentCustomerDirectory implements CustomerDirectory
 
     public function find(int|string $id): ?CustomerData
     {
-        $customer = Customer::query()->find($id);
+        $customer = Customer::query()->whereNull('anonymized_at')->find($id);
 
         if (! $customer instanceof Customer) {
             return null;
@@ -48,6 +48,7 @@ final readonly class EloquentCustomerDirectory implements CustomerDirectory
 
         /** @var list<CustomerData> $customers */
         $customers = Customer::query()
+            ->whereNull('anonymized_at')
             ->where(static function ($query) use ($pattern): void {
                 $query->where('name', 'like', $pattern)
                     ->orWhere('email', 'like', $pattern)

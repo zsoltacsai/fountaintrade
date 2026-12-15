@@ -11,6 +11,9 @@ use FountainTrade\Core\Contracts\Privacy\PersonalDataAccess;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessKind;
 use FountainTrade\Core\Contracts\Privacy\PersonalDataAccessLog;
 use FountainTrade\Customers\Contracts\CustomerType;
+use FountainTrade\Customers\Exceptions\CustomerAnonymized;
+use FountainTrade\Customers\Exceptions\CustomerChangedMeanwhile;
+use FountainTrade\Customers\Exceptions\CustomerReferenced;
 use FountainTrade\Customers\Http\Requests\StoreCustomerRequest;
 use FountainTrade\Customers\Http\Requests\UpdateCustomerRequest;
 use FountainTrade\Customers\Models\Customer;
@@ -20,7 +23,9 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -101,7 +106,18 @@ final readonly class CustomerController
     {
         Gate::authorize('customers.manage');
 
-        $customer = $writer->update($customer, $this->attributes($request), $this->actorId($request));
+        try {
+            $customer = $writer->update(
+                $customer,
+                $this->attributes($request),
+                $this->actorId($request),
+                expectedUpdatedAt: $this->expectedUpdatedAt($request),
+            );
+        } catch (CustomerAnonymized) {
+            return $this->conflict($request, 'anonymized');
+        } catch (CustomerChangedMeanwhile) {
+            return $this->conflict($request, 'changed_meanwhile');
+        }
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json([
@@ -120,7 +136,11 @@ final readonly class CustomerController
 
         $name = $customer->name;
 
-        $deletion->delete($customer, $this->actorId($request));
+        try {
+            $deletion->delete($customer, $this->actorId($request));
+        } catch (CustomerReferenced) {
+            return $this->conflict($request, 'referenced');
+        }
 
         if ($request->wantsJson() && ! $request->inertia()) {
             return response()->json(['deleted' => true]);
@@ -131,9 +151,39 @@ final readonly class CustomerController
         return $this->indexRedirect($request);
     }
 
+    private function conflict(Request $request, string $reason): RedirectResponse|JsonResponse
+    {
+        $message = match ($reason) {
+            'referenced' => __('customers::customers.conflicts.referenced'),
+            'anonymized' => __('customers::customers.conflicts.anonymized'),
+            default => __('customers::customers.conflicts.changed_meanwhile'),
+        };
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            $payload = ['message' => $message, 'reason' => $reason];
+
+            if ($reason === 'referenced' && Route::has('core.privacy-requests.index')) {
+                $payload['privacy_requests_url'] = route('core.privacy-requests.index');
+            }
+
+            return response()->json($payload, 409);
+        }
+
+        Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
+
+        return $this->indexRedirect($request);
+    }
+
+    private function expectedUpdatedAt(Request $request): ?Carbon
+    {
+        $value = $request->input('updated_at');
+
+        return is_string($value) && $value !== '' ? Carbon::parse($value) : null;
+    }
+
     /**
      * @param  array<string, string>  $countryNames
-     * @return array{id: int, name: string, type: string, type_label: string, email: string|null, phone: string|null, tax_number: string|null, country_code: string|null, country_name: string|null, postal_code: string|null, city: string|null, address_line: string|null, notes: string|null, active: bool, updated_at: string|null}
+     * @return array{id: int, name: string, type: string, type_label: string, email: string|null, phone: string|null, tax_number: string|null, country_code: string|null, country_name: string|null, postal_code: string|null, city: string|null, address_line: string|null, notes: string|null, active: bool, anonymized: bool, updated_at: string|null}
      */
     private static function serialize(Customer $customer, array $countryNames): array
     {
@@ -154,6 +204,7 @@ final readonly class CustomerController
             'address_line' => $customer->address_line,
             'notes' => $customer->notes,
             'active' => $customer->active,
+            'anonymized' => $customer->isAnonymized(),
             'updated_at' => $customer->updated_at?->toIso8601String(),
         ];
     }

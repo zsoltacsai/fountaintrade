@@ -43,6 +43,7 @@ final readonly class CustomerPersonalDataEraser implements PersonalDataEraser
             'address_line' => null,
             'notes' => null,
             'active' => false,
+            'anonymized_at' => $customer->anonymized_at ?? now(),
         ])->save();
 
         return new ErasureOutcome('customers', anonymized: 1);

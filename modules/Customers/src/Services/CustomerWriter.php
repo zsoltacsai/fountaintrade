@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace FountainTrade\Customers\Services;
 
+use Carbon\CarbonInterface;
 use FountainTrade\Customers\Contracts\CustomerType;
 use FountainTrade\Customers\Events\CustomerCreated;
 use FountainTrade\Customers\Events\CustomerUpdated;
+use FountainTrade\Customers\Exceptions\CustomerAnonymized;
+use FountainTrade\Customers\Exceptions\CustomerChangedMeanwhile;
 use FountainTrade\Customers\Models\Customer;
 use Illuminate\Support\Facades\DB;
 
@@ -53,12 +56,25 @@ final readonly class CustomerWriter
 
     /**
      * @param  array{name: string, type: CustomerType, email?: string|null, phone?: string|null, tax_number?: string|null, country_code?: string|null, postal_code?: string|null, city?: string|null, address_line?: string|null, notes?: string|null, active?: bool}  $attributes
+     *
+     * @throws CustomerAnonymized
+     * @throws CustomerChangedMeanwhile
      */
-    public function update(Customer $customer, array $attributes, ?int $actorId, ?int $importRunId = null): Customer
+    public function update(Customer $customer, array $attributes, ?int $actorId, ?int $importRunId = null, ?CarbonInterface $expectedUpdatedAt = null): Customer
     {
         $connection = DB::connection();
 
-        return $connection->transaction(function () use ($connection, $customer, $attributes, $actorId, $importRunId): Customer {
+        return $connection->transaction(function () use ($connection, $customer, $attributes, $actorId, $importRunId, $expectedUpdatedAt): Customer {
+            $customer = Customer::query()->whereKey($customer->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($customer->isAnonymized()) {
+                throw new CustomerAnonymized($customer->id);
+            }
+
+            if ($expectedUpdatedAt !== null && $customer->updated_at?->getTimestamp() !== $expectedUpdatedAt->getTimestamp()) {
+                throw new CustomerChangedMeanwhile($customer->id);
+            }
+
             $customer->fill([
                 'name' => $attributes['name'],
                 'type' => $attributes['type'],
