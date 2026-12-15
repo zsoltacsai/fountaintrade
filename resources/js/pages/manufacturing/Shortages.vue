@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
@@ -34,7 +42,7 @@ const toggle = (): void => {
     <Head :title="t('manufacturing::shortages.title')" />
 
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
-        <div class="flex items-start justify-between gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-4">
             <Heading
                 :title="t('manufacturing::shortages.title')"
                 :description="t('manufacturing::shortages.description')"
@@ -64,45 +72,61 @@ const toggle = (): void => {
             {{ t('manufacturing::shortages.empty') }}
         </p>
 
-        <table v-else class="w-full text-sm" data-test="shortage-table">
-            <thead>
-                <tr class="border-b text-left">
-                    <th class="py-2">
-                        {{ t('manufacturing::shortages.product') }}
-                    </th>
-                    <th>{{ t('manufacturing::shortages.location') }}</th>
-                    <th>{{ t('manufacturing::shortages.required') }}</th>
-                    <th>{{ t('manufacturing::shortages.free') }}</th>
-                    <th>{{ t('manufacturing::shortages.shortage') }}</th>
-                    <th>{{ t('manufacturing::shortages.needed_by') }}</th>
-                    <th>{{ t('manufacturing::shortages.orders') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr
-                    v-for="line in lines"
-                    :key="`${line.location.id}-${line.product.sku}`"
-                    class="border-b"
-                >
-                    <td class="py-2">
-                        {{ line.product.sku }} · {{ line.product.name }}
-                    </td>
-                    <td>{{ line.location.name }}</td>
-                    <td>{{ line.required_quantity }}</td>
-                    <td>{{ line.free_quantity }}</td>
-                    <td>{{ line.shortage_quantity }}</td>
-                    <td>{{ line.needed_by ?? '' }}</td>
-                    <td>
-                        <Link
-                            v-for="id in line.order_ids"
-                            :key="id"
-                            :href="`/app/manufacturing/orders/${id}`"
-                            class="mr-1 underline"
-                            >#{{ id }}</Link
-                        >
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+        <div
+            v-else
+            class="overflow-hidden rounded-xl border bg-card shadow-card"
+        >
+            <Table data-test="shortage-table">
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>
+                            {{ t('manufacturing::shortages.product') }}
+                        </TableHead>
+                        <TableHead>{{
+                            t('manufacturing::shortages.location')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::shortages.required')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::shortages.free')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::shortages.shortage')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::shortages.needed_by')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::shortages.orders')
+                        }}</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow
+                        v-for="line in lines"
+                        :key="`${line.location.id}-${line.product.sku}`"
+                    >
+                        <TableCell>
+                            {{ line.product.sku }} · {{ line.product.name }}
+                        </TableCell>
+                        <TableCell>{{ line.location.name }}</TableCell>
+                        <TableCell>{{ line.required_quantity }}</TableCell>
+                        <TableCell>{{ line.free_quantity }}</TableCell>
+                        <TableCell>{{ line.shortage_quantity }}</TableCell>
+                        <TableCell>{{ line.needed_by ?? '' }}</TableCell>
+                        <TableCell>
+                            <Link
+                                v-for="id in line.order_ids"
+                                :key="id"
+                                :href="`/app/manufacturing/orders/${id}`"
+                                class="mr-1 underline"
+                                >#{{ id }}</Link
+                            >
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
+        </div>
     </div>
 </template>

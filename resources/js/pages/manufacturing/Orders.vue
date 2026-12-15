@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -40,7 +48,7 @@ const search = (page = 1): void => {
     <Head :title="t('manufacturing::orders.title')" />
 
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
-        <div class="flex items-start justify-between gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-4">
             <Heading
                 :title="t('manufacturing::orders.title')"
                 :description="t('manufacturing::orders.description')"
@@ -81,36 +89,54 @@ const search = (page = 1): void => {
             {{ t('manufacturing::orders.list.empty') }}
         </p>
 
-        <table v-else class="w-full text-sm" data-test="order-table">
-            <thead>
-                <tr class="border-b text-left">
-                    <th class="py-2">
-                        {{ t('manufacturing::orders.list.number') }}
-                    </th>
-                    <th>{{ t('manufacturing::orders.list.product') }}</th>
-                    <th>{{ t('manufacturing::orders.list.planned') }}</th>
-                    <th>{{ t('manufacturing::orders.list.completed') }}</th>
-                    <th>{{ t('manufacturing::orders.list.due') }}</th>
-                    <th>{{ t('manufacturing::orders.list.status') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="order in orders" :key="order.id" class="border-b">
-                    <td class="py-2">
-                        <Link
-                            :href="`/app/manufacturing/orders/${order.id}`"
-                            class="underline"
-                            >{{ order.label }}</Link
+        <div
+            v-else
+            class="overflow-hidden rounded-xl border bg-card shadow-card"
+        >
+            <Table data-test="order-table">
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>
+                            {{ t('manufacturing::orders.list.number') }}
+                        </TableHead>
+                        <TableHead>{{
+                            t('manufacturing::orders.list.product')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::orders.list.planned')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::orders.list.completed')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::orders.list.due')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('manufacturing::orders.list.status')
+                        }}</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="order in orders" :key="order.id">
+                        <TableCell>
+                            <Link
+                                :href="`/app/manufacturing/orders/${order.id}`"
+                                class="underline"
+                                >{{ order.label }}</Link
+                            >
+                        </TableCell>
+                        <TableCell
+                            >{{ order.product.sku }} ·
+                            {{ order.product.name }}</TableCell
                         >
-                    </td>
-                    <td>{{ order.product.sku }} · {{ order.product.name }}</td>
-                    <td>{{ order.planned_quantity }}</td>
-                    <td>{{ order.completed_quantity }}</td>
-                    <td>{{ order.due_on ?? '' }}</td>
-                    <td>{{ order.status_label }}</td>
-                </tr>
-            </tbody>
-        </table>
+                        <TableCell>{{ order.planned_quantity }}</TableCell>
+                        <TableCell>{{ order.completed_quantity }}</TableCell>
+                        <TableCell>{{ order.due_on ?? '' }}</TableCell>
+                        <TableCell>{{ order.status_label }}</TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
+        </div>
 
         <div v-if="pagination.last_page > 1" class="flex gap-2 text-sm">
             <Button

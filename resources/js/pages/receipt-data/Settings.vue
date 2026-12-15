@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, router } from '@inertiajs/vue3';
 import { reactive, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -268,6 +276,7 @@ const loadPreview = (): void => {
             </p>
             <Button
                 type="button"
+                class="max-sm:h-auto max-sm:py-2 max-sm:whitespace-normal"
                 variant="outline"
                 :disabled="!configured"
                 @click="testConnection"
@@ -288,6 +297,7 @@ const loadPreview = (): void => {
             <div class="flex flex-wrap gap-2">
                 <Button
                     type="button"
+                    class="max-sm:h-auto max-sm:py-2 max-sm:whitespace-normal"
                     variant="outline"
                     :disabled="!configured"
                     @click="loadReferenceData"
@@ -296,6 +306,7 @@ const loadPreview = (): void => {
                 </Button>
                 <Button
                     type="button"
+                    class="max-sm:h-auto max-sm:py-2 max-sm:whitespace-normal"
                     :disabled="
                         !configured ||
                         referenceData?.issuingSoftware.includes(
@@ -544,47 +555,47 @@ const loadPreview = (): void => {
                 {{ t('receipt-data::receipt.preview_unavailable') }}
             </p>
             <div v-if="preview?.vatCategories.length" class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead>
-                        <tr class="border-b border-border">
-                            <th class="p-2">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>
                                 {{ t('receipt-data::receipt.vat_rate') }}
-                            </th>
-                            <th class="p-2">
+                            </TableHead>
+                            <TableHead>
                                 {{
                                     t(
                                         'receipt-data::receipt.nav_vat_categories',
                                     )
                                 }}
-                            </th>
-                            <th class="p-2 text-right">
+                            </TableHead>
+                            <TableHead class="text-right">
                                 {{ t('receipt-data::receipt.table_net') }}
-                            </th>
-                            <th class="p-2 text-right">
+                            </TableHead>
+                            <TableHead class="text-right">
                                 {{ t('receipt-data::receipt.table_vat') }}
-                            </th>
-                            <th class="p-2 text-right">
+                            </TableHead>
+                            <TableHead class="text-right">
                                 {{ t('receipt-data::receipt.table_gross') }}
-                            </th>
-                            <th class="p-2 text-right">
+                            </TableHead>
+                            <TableHead class="text-right">
                                 {{ t('receipt-data::receipt.sales_gross') }}
-                            </th>
-                            <th class="p-2 text-right">
+                            </TableHead>
+                            <TableHead class="text-right">
                                 {{
                                     t(
                                         'receipt-data::receipt.modifications_gross',
                                     )
                                 }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="(category, index) in preview.vatCategories"
                             :key="`${index}-${category.vat_rate_code}-${category.vat_treatment}-${category.nav_category_name}`"
-                            class="border-b border-border last:border-0"
+                            class="last:border-0"
                         >
-                            <td class="p-2">
+                            <TableCell>
                                 {{
                                     formatNumber(
                                         category.vat_rate_basis_points / 100,
@@ -597,28 +608,28 @@ const loadPreview = (): void => {
                                     · {{ category.vat_rate_code }} ·
                                     {{ category.vat_treatment }}
                                 </span>
-                            </td>
-                            <td class="p-2">
+                            </TableCell>
+                            <TableCell>
                                 {{ category.nav_category_name ?? '—' }}
-                            </td>
-                            <td class="p-2 text-right">
+                            </TableCell>
+                            <TableCell class="text-right">
                                 {{ category.total_net_formatted }}
-                            </td>
-                            <td class="p-2 text-right">
+                            </TableCell>
+                            <TableCell class="text-right">
                                 {{ category.total_vat_formatted }}
-                            </td>
-                            <td class="p-2 text-right">
+                            </TableCell>
+                            <TableCell class="text-right">
                                 {{ category.total_gross_formatted }}
-                            </td>
-                            <td class="p-2 text-right">
+                            </TableCell>
+                            <TableCell class="text-right">
                                 {{ category.sale_gross_formatted }}
-                            </td>
-                            <td class="p-2 text-right">
+                            </TableCell>
+                            <TableCell class="text-right">
                                 {{ category.modifying_gross_formatted }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
             <div
                 v-if="preview?.blockingRequirements.length"
@@ -652,7 +663,12 @@ const loadPreview = (): void => {
                 {{ t('receipt-data::receipt.submission_description') }}
             </p>
             <div>
-                <Button type="button" :disabled="!preview" @click="submitDay">
+                <Button
+                    type="button"
+                    class="max-sm:h-auto max-sm:py-2 max-sm:whitespace-normal"
+                    :disabled="!preview"
+                    @click="submitDay"
+                >
                     {{ t('receipt-data::receipt.submit_day') }}
                 </Button>
             </div>
@@ -660,62 +676,62 @@ const loadPreview = (): void => {
                 {{ t('receipt-data::receipt.submission_empty') }}
             </p>
             <div v-else class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead>
-                        <tr class="border-b border-border">
-                            <th class="p-2">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>
                                 {{ t('receipt-data::receipt.date') }}
-                            </th>
-                            <th class="p-2">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('receipt-data::receipt.sales_count') }}
-                            </th>
-                            <th class="p-2">
+                            </TableHead>
+                            <TableHead>
                                 {{
                                     t(
                                         'receipt-data::receipt.modifications_count',
                                     )
                                 }}
-                            </th>
-                            <th class="p-2 text-right">
+                            </TableHead>
+                            <TableHead class="text-right">
                                 {{ t('receipt-data::receipt.gross') }}
-                            </th>
-                            <th class="p-2">
+                            </TableHead>
+                            <TableHead>
                                 {{
                                     t(
                                         'receipt-data::receipt.submission_attempts',
                                     )
                                 }}
-                            </th>
-                            <th class="p-2"></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
+                            </TableHead>
+                            <TableHead></TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="submission in submissions"
                             :key="submission.id"
-                            class="border-b border-border last:border-0"
+                            class="last:border-0"
                         >
-                            <td class="p-2">
+                            <TableCell>
                                 {{ submission.applicableDate }}
                                 <span
                                     class="block text-xs text-muted-foreground"
                                 >
                                     {{ submission.serialNumber }}
                                 </span>
-                            </td>
-                            <td class="p-2">
+                            </TableCell>
+                            <TableCell>
                                 {{ submission.saleDocumentCount }}
-                            </td>
-                            <td class="p-2">
+                            </TableCell>
+                            <TableCell>
                                 {{ submission.modifyingDocumentCount }}
-                            </td>
-                            <td class="p-2 text-right">
+                            </TableCell>
+                            <TableCell class="text-right">
                                 {{ submission.totalGrossFormatted }}
-                            </td>
-                            <td class="p-2">
+                            </TableCell>
+                            <TableCell>
                                 {{ submission.attempts }}
-                            </td>
-                            <td class="p-2">
+                            </TableCell>
+                            <TableCell>
                                 <span class="font-medium">
                                     {{
                                         t(
@@ -754,10 +770,10 @@ const loadPreview = (): void => {
                                         )
                                     }}
                                 </Button>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </section>
 

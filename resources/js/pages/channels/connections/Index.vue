@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
@@ -47,58 +55,70 @@ const { t } = useI18n();
             {{ t('channels::channels.connections.empty') }}
         </p>
 
-        <table v-else class="w-full text-left text-sm">
-            <thead>
-                <tr class="border-b">
-                    <th class="py-2">
-                        {{ t('channels::channels.connections.columns.name') }}
-                    </th>
-                    <th class="py-2">
-                        {{
-                            t(
-                                'channels::channels.connections.columns.connector',
-                            )
-                        }}
-                    </th>
-                    <th class="py-2">
-                        {{ t('channels::channels.connections.columns.status') }}
-                    </th>
-                    <th class="py-2">
-                        {{ t('channels::channels.connections.columns.mode') }}
-                    </th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr
-                    v-for="connection in connections"
-                    :key="connection.id"
-                    class="border-b"
-                >
-                    <td class="py-2">
-                        <Link
-                            :href="`/app/channels/connections/${connection.id}`"
-                            class="underline"
-                        >
-                            {{ connection.name }}
-                        </Link>
-                    </td>
-                    <td class="py-2">{{ connection.connector }}</td>
-                    <td class="py-2">
-                        {{
-                            t(
-                                `channels::channels.connections.status.${connection.status}`,
-                            )
-                        }}
-                    </td>
-                    <td class="py-2">
-                        {{
-                            t(
-                                `channels::channels.connections.mode.${connection.mode}`,
-                            )
-                        }}
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+        <div
+            v-else
+            class="overflow-hidden rounded-xl border bg-card shadow-card"
+        >
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>
+                            {{
+                                t('channels::channels.connections.columns.name')
+                            }}
+                        </TableHead>
+                        <TableHead>
+                            {{
+                                t(
+                                    'channels::channels.connections.columns.connector',
+                                )
+                            }}
+                        </TableHead>
+                        <TableHead>
+                            {{
+                                t(
+                                    'channels::channels.connections.columns.status',
+                                )
+                            }}
+                        </TableHead>
+                        <TableHead>
+                            {{
+                                t('channels::channels.connections.columns.mode')
+                            }}
+                        </TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow
+                        v-for="connection in connections"
+                        :key="connection.id"
+                    >
+                        <TableCell>
+                            <Link
+                                :href="`/app/channels/connections/${connection.id}`"
+                                class="underline"
+                            >
+                                {{ connection.name }}
+                            </Link>
+                        </TableCell>
+                        <TableCell>{{ connection.connector }}</TableCell>
+                        <TableCell>
+                            {{
+                                t(
+                                    `channels::channels.connections.status.${connection.status}`,
+                                )
+                            }}
+                        </TableCell>
+                        <TableCell>
+                            {{
+                                t(
+                                    `channels::channels.connections.mode.${connection.mode}`,
+                                )
+                            }}
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
+        </div>
     </div>
 </template>

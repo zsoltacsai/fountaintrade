@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import { useI18n } from '@/composables/useI18n';
@@ -311,71 +319,67 @@ function problemLabel(code: string): string {
                 {{ t('admin.integrations.grants.empty') }}
             </p>
             <div v-else class="mt-2 overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead class="text-xs text-muted-foreground">
-                        <tr>
-                            <th class="py-1 pr-3">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>
                                 {{ t('admin.integrations.grants.tenant') }}
-                            </th>
-                            <th class="py-1 pr-3">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('admin.integrations.grants.user') }}
-                            </th>
-                            <th class="py-1 pr-3">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('admin.integrations.grants.status') }}
-                            </th>
-                            <th class="py-1 pr-3">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('admin.integrations.grants.mode') }}
-                            </th>
-                            <th class="py-1 pr-3">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('admin.integrations.grants.expires') }}
-                            </th>
-                            <th class="py-1 pr-3">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('admin.integrations.grants.tokens') }}
-                            </th>
-                            <th class="py-1">
+                            </TableHead>
+                            <TableHead>
                                 {{ t('admin.integrations.grants.last_used') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="grant in grants"
-                            :key="grant.id"
-                            class="border-t"
-                        >
-                            <td class="py-2 pr-3">
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-for="grant in grants" :key="grant.id">
+                            <TableCell>
                                 <Link
                                     :href="`/admin/integrations/grants/${grant.id}`"
                                     class="underline underline-offset-4"
                                 >
                                     {{ grant.tenant_name }}
                                 </Link>
-                            </td>
-                            <td class="py-2 pr-3">{{ grant.user_email }}</td>
-                            <td class="py-2 pr-3">
+                            </TableCell>
+                            <TableCell>{{ grant.user_email }}</TableCell>
+                            <TableCell>
                                 {{
                                     t(
                                         `admin.integrations.status.${grant.status}`,
                                     )
                                 }}
-                            </td>
-                            <td class="py-2 pr-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ t(`admin.integrations.mode.${grant.mode}`) }}
-                            </td>
-                            <td class="py-2 pr-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ formatDateTime(grant.expires_at) }}
-                            </td>
-                            <td class="py-2 pr-3">{{ grant.active_tokens }}</td>
-                            <td class="py-2">
+                            </TableCell>
+                            <TableCell>{{ grant.active_tokens }}</TableCell>
+                            <TableCell>
                                 {{
                                     grant.last_used_at
                                         ? formatDateTime(grant.last_used_at)
                                         : '–'
                                 }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </section>
     </div>

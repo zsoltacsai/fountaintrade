@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link } from '@inertiajs/vue3';
 import { useI18n } from '@/composables/useI18n';
 
@@ -45,43 +53,43 @@ const { t } = useI18n();
             </Link>
         </div>
 
-        <div class="overflow-x-auto rounded-xl border">
-            <table class="w-full text-sm">
-                <thead class="bg-muted/50 text-left">
-                    <tr>
-                        <th class="px-4 py-2 font-medium">
+        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>
                             {{ t('admin.plans.slug') }}
-                        </th>
-                        <th class="px-4 py-2 font-medium">
+                        </TableHead>
+                        <TableHead>
                             {{ t('admin.plans.name') }}
-                        </th>
-                        <th class="px-4 py-2 font-medium">
+                        </TableHead>
+                        <TableHead>
                             {{ t('admin.plans.prices') }}
-                        </th>
-                        <th class="px-4 py-2 font-medium">
+                        </TableHead>
+                        <TableHead>
                             {{ t('admin.plans.limits') }}
-                        </th>
-                        <th class="px-4 py-2 font-medium">
+                        </TableHead>
+                        <TableHead>
                             {{ t('admin.plans.public') }}
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
+                        </TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow
                         v-for="plan in plans"
                         :key="plan.slug"
-                        class="border-t align-top"
+                        class="align-top"
                     >
-                        <td class="px-4 py-2 font-mono text-xs">
+                        <TableCell class="font-mono text-xs">
                             {{ plan.slug }}
-                        </td>
-                        <td class="px-4 py-2">
+                        </TableCell>
+                        <TableCell>
                             <p class="font-medium">{{ plan.name }}</p>
                             <p class="text-xs text-muted-foreground">
                                 {{ plan.description }}
                             </p>
-                        </td>
-                        <td class="px-4 py-2 font-mono text-xs">
+                        </TableCell>
+                        <TableCell class="font-mono text-xs">
                             <span
                                 v-for="(amount, currency) in plan.prices"
                                 :key="currency"
@@ -89,8 +97,8 @@ const { t } = useI18n();
                             >
                                 {{ currency }} {{ amount }}
                             </span>
-                        </td>
-                        <td class="px-4 py-2 font-mono text-xs">
+                        </TableCell>
+                        <TableCell class="font-mono text-xs">
                             <span
                                 v-for="(limit, key) in plan.limits"
                                 :key="key"
@@ -98,13 +106,13 @@ const { t } = useI18n();
                             >
                                 {{ key }}: {{ limit ?? '∞' }}
                             </span>
-                        </td>
-                        <td class="px-4 py-2">
+                        </TableCell>
+                        <TableCell>
                             {{ plan.is_public ? '✓' : '—' }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
 
         <section>
