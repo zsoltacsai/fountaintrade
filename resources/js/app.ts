@@ -1,5 +1,6 @@
 import { createInertiaApp } from '@inertiajs/vue3';
 import { initializeTheme } from '@/composables/useAppearance';
+import { initializeDensity } from '@/composables/useDensity';
 import { initializeI18nFromDocument, listenForI18nUpdates } from '@/i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
@@ -37,7 +38,7 @@ async function bootstrap(): Promise<void> {
             });
         },
         progress: {
-            color: '#4B5563',
+            color: '#4F46E5',
         },
     });
 }
@@ -45,5 +46,6 @@ async function bootstrap(): Promise<void> {
 void bootstrap();
 
 initializeTheme();
+initializeDensity();
 initializeFlashToast();
 initializeTenantSelection();

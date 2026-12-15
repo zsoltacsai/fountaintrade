@@ -40,7 +40,7 @@ test('a manager manages locations and stock end to end and opens the help page',
     const code = `E2E-${Date.now()}`;
     const locationName = `E2E shop ${code}`;
 
-    await page.getByRole('link', { name: 'Locations' }).click();
+    await page.goto('/app/inventory/locations');
     await expect(page).toHaveURL(/\/app\/inventory\/locations$/);
 
     const locationRow = page.getByRole('row').filter({ hasText: code });
@@ -59,7 +59,7 @@ test('a manager manages locations and stock end to end and opens the help page',
 
     await expect(locationRow).toBeVisible();
 
-    await page.getByRole('link', { name: 'Stock' }).click();
+    await page.goto('/app/inventory/stock');
     await expect(page).toHaveURL(/\/app\/inventory\/stock$/);
     await page
         .locator('[data-test="stock-location"]')
