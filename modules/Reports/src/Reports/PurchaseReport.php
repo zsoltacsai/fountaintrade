@@ -8,6 +8,7 @@ final readonly class PurchaseReport
 {
     /**
      * @param  list<PurchaseReportRow>  $rows
+     * @param  array<string, int>  $otherCurrencies
      */
     public function __construct(
         public int $count,
@@ -15,5 +16,6 @@ final readonly class PurchaseReport
         public int $vatTotal,
         public int $grossTotal,
         public array $rows,
+        public array $otherCurrencies = [],
     ) {}
 }

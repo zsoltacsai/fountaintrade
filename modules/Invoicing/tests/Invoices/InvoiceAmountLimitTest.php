@@ -123,7 +123,8 @@ final class InvoiceAmountLimitTest extends TestCase
         $legacy = Invoice::withoutTenantScope()->with('lines')->findOrFail($id);
         $this->assertSame(1270, $legacy->gross_total);
         $this->assertSame(1000, $legacy->lines[0]->unit_price_net);
-        $this->assertSame(1270, $this->app->make(InvoiceReportSource::class)->totalsBetween(CarbonImmutable::today(), CarbonImmutable::today())->grossTotal);
+        DB::table('invoicing_invoices')->where('id', $id)->update(['status' => 'issued', 'issued_at' => now()]);
+        $this->assertSame(1270, $this->app->make(InvoiceReportSource::class)->totalsBetween(CarbonImmutable::today(), CarbonImmutable::tomorrow())[0]->grossTotal);
 
         $this->assertSame(0, Artisan::call('ft:invoicing:backfill-money-columns'));
 
@@ -141,7 +142,8 @@ final class InvoiceAmountLimitTest extends TestCase
             'lines' => [['description' => 'Large', 'quantity' => '100', 'unit_price' => '999999999', 'vat_rate_bp' => 2700]],
         ]))->assertCreated();
 
-        $totals = $this->app->make(InvoiceReportSource::class)->totalsBetween(CarbonImmutable::today(), CarbonImmutable::today());
+        DB::table('invoicing_invoices')->update(['status' => 'issued', 'issued_at' => now()]);
+        $totals = $this->app->make(InvoiceReportSource::class)->totalsBetween(CarbonImmutable::today(), CarbonImmutable::tomorrow())[0];
 
         $this->assertSame(126999999873, $totals->grossTotal);
     }

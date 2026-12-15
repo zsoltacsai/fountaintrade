@@ -15,5 +15,6 @@ final readonly class PurchaseReceiptSummary
         public int $netTotal,
         public int $vatTotal,
         public int $grossTotal,
+        public string $currencyCode,
     ) {}
 }

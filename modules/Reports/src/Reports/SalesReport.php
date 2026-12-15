@@ -9,6 +9,7 @@ final readonly class SalesReport
     /**
      * @param  list<DailySalesRow>  $daily
      * @param  list<ProductSalesRow>  $topProducts
+     * @param  array<string, int>  $otherCurrencies
      */
     public function __construct(
         public int $count,
@@ -17,5 +18,6 @@ final readonly class SalesReport
         public int $grossTotal,
         public array $daily,
         public array $topProducts,
+        public array $otherCurrencies = [],
     ) {}
 }

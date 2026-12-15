@@ -176,8 +176,10 @@ final readonly class ReceiptDataSettingsController
             && $candidate['valid_from'] === $validated['nav_valid_from']
             && $candidate['valid_to'] === ($validated['nav_valid_to'] ?? null));
         $rate = $this->vatRates->find('HU', $validated['vat_rate_code'], BudapestCalendarDay::of(now()));
+        $mismatch = $category !== null && $rate !== null && ! $this->vatCategoryMappings->categoryMatchesRate($category['name'], $rate);
         $saved = $category !== null
             && $rate !== null
+            && ! $mismatch
             && $this->vatCategoryMappings->save(
                 $tenantId,
                 $rate,
@@ -188,7 +190,11 @@ final readonly class ReceiptDataSettingsController
 
         Inertia::flash('toast', [
             'type' => $saved ? 'success' : 'error',
-            'message' => __($saved ? 'receipt-data::receipt.vat_mapping_saved' : 'receipt-data::receipt.vat_mapping_failed'),
+            'message' => __(match (true) {
+                $saved => 'receipt-data::receipt.vat_mapping_saved',
+                $mismatch => 'receipt-data::receipt.vat_mapping_rate_mismatch',
+                default => 'receipt-data::receipt.vat_mapping_failed',
+            }),
         ]);
 
         if ($categories !== null) {
@@ -200,6 +206,20 @@ final readonly class ReceiptDataSettingsController
                 'issuingSoftware' => $previous['issuingSoftware'] ?? [],
             ]);
         }
+
+        return back();
+    }
+
+    public function deleteVatMapping(int $mapping): RedirectResponse
+    {
+        Gate::authorize('invoicing.invoices.manage');
+        $tenantId = $this->authorizeHungarianTenant();
+        $deleted = $this->vatCategoryMappings->delete($tenantId, $mapping);
+
+        Inertia::flash('toast', [
+            'type' => $deleted ? 'success' : 'error',
+            'message' => __($deleted ? 'receipt-data::receipt.vat_mapping_deleted' : 'receipt-data::receipt.vat_mapping_delete_failed'),
+        ]);
 
         return back();
     }

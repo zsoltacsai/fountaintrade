@@ -14,8 +14,9 @@ final readonly class EloquentPurchaseReportSource implements PurchaseReportSourc
     public function receiptsBetween(CarbonImmutable $from, CarbonImmutable $to): array
     {
         return array_values(Receipt::query()
-            ->select(['id', 'tenant_id', 'supplier_name', 'received_at', 'net_total', 'vat_total', 'gross_total'])
-            ->whereBetween('received_at', [$from->startOfDay(), $to->endOfDay()])
+            ->select(['id', 'tenant_id', 'supplier_name', 'received_at', 'net_total', 'vat_total', 'gross_total', 'currency_code'])
+            ->where('received_at', '>=', $this->storedBound($from))
+            ->where('received_at', '<', $this->storedBound($to))
             ->orderBy('received_at')
             ->orderBy('id')
             ->get()
@@ -26,7 +27,13 @@ final readonly class EloquentPurchaseReportSource implements PurchaseReportSourc
                 $receipt->net_total,
                 $receipt->vat_total,
                 $receipt->gross_total,
+                $receipt->currency_code,
             ))
             ->all());
+    }
+
+    private function storedBound(CarbonImmutable $bound): CarbonImmutable
+    {
+        return $bound->setTimezone((string) config('app.timezone'));
     }
 }

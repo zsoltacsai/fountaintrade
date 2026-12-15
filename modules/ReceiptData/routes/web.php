@@ -20,6 +20,10 @@ Route::middleware(['web', 'feature:receipt-data.enyugta', 'auth', 'verified', 't
         Route::post('settings/vat-mappings', [ReceiptDataSettingsController::class, 'saveVatMapping'])
             ->middleware('throttle:nav-sandbox')
             ->name('settings.vat-mappings');
+        Route::delete('settings/vat-mappings/{mapping}', [ReceiptDataSettingsController::class, 'deleteVatMapping'])
+            ->whereNumber('mapping')
+            ->middleware('throttle:nav-sandbox')
+            ->name('settings.vat-mappings.delete');
         Route::post('settings/register-software', [ReceiptDataSettingsController::class, 'registerSoftware'])
             ->middleware('throttle:nav-sandbox')
             ->name('settings.register-software');

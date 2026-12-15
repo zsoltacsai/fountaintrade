@@ -15,9 +15,11 @@ return [
     'summary' => [
         'sales' => 'Eladások',
         'purchases' => 'Beszerzések',
-        'invoices' => 'Piszkozat-számlák',
+        'invoices' => 'Kiállított számlák',
+        'invoices_storno' => 'Ebből külön: sztornó számlák',
     ],
     'labels' => [
+        'other_currencies' => 'Más pénznemű bizonylatok (darab), az összegben nincsenek benne: :list',
         'count' => 'Darab',
         'net' => 'Nettó',
         'vat' => 'ÁFA',
@@ -56,7 +58,7 @@ return [
         'intro' => 'A riportok oldal a kiválasztott időszak csak olvasható számait és az aktuális készletet mutatja. Az összegek a munkaterület pénznemében vannak.',
         'sales' => 'A napi eladások és a tíz legjobban fogyó termék a kasszából jön, a kézi és a katalógus-tételekkel együtt.',
         'purchases' => 'Az áruátvételek a beszerzésből jönnek; a beszállító neve a bizonylaton tárolt pillanatkép.',
-        'invoices' => 'A piszkozat-számlák a létrehozásuk dátuma szerint számolódnak és összegződnek.',
+        'invoices' => 'A kiállított számlák a kiállításuk napja szerint számolódnak és összegződnek; a piszkozatok és a még el nem fogadott számlák nem. A sztornó számlák külön sorban, negatív összeggel szerepelnek, és nem módosítják a kiállított számlák összegét.',
         'stock' => 'A készlet a telephelyenkénti és termékenkénti aktuális mennyiséget listázza.',
         'export' => 'A CSV-fájlok pontosvesszős elválasztót és UTF-8 kódolást használnak, így a táblázatkezelőben tisztán nyílnak meg.',
         'permissions' => 'A Tulajdonos, a Vezető és a Könyvelő nyithatja meg és exportálhatja a riportokat.',

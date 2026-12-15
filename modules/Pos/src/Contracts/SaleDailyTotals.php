@@ -12,5 +12,6 @@ final readonly class SaleDailyTotals
         public int $netTotal,
         public int $vatTotal,
         public int $grossTotal,
+        public string $currencyCode,
     ) {}
 }

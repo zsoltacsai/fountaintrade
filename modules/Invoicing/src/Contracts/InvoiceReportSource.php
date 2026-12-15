@@ -10,7 +10,9 @@ use FountainTrade\Core\Contracts\Tenancy\MissingTenantContext;
 interface InvoiceReportSource
 {
     /**
+     * @return list<InvoiceTotals>
+     *
      * @throws MissingTenantContext
      */
-    public function totalsBetween(CarbonImmutable $from, CarbonImmutable $to): InvoiceTotals;
+    public function totalsBetween(CarbonImmutable $from, CarbonImmutable $to): array;
 }

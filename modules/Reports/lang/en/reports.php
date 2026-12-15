@@ -15,9 +15,11 @@ return [
     'summary' => [
         'sales' => 'Sales',
         'purchases' => 'Purchases',
-        'invoices' => 'Draft invoices',
+        'invoices' => 'Issued invoices',
+        'invoices_storno' => 'Reported separately: storno invoices',
     ],
     'labels' => [
+        'other_currencies' => 'Documents in other currencies (count), not included in the totals: :list',
         'count' => 'Count',
         'net' => 'Net',
         'vat' => 'VAT',
@@ -56,7 +58,7 @@ return [
         'intro' => 'The reports page shows read-only figures for the chosen period and the current stock on hand. Amounts are in the workspace currency.',
         'sales' => 'Daily sales and the top ten products come from the point of sale, including manual and catalogue lines.',
         'purchases' => 'Goods receipts come from purchasing; the supplier name is the snapshot stored on the receipt.',
-        'invoices' => 'Draft invoices are counted and summed by their creation date.',
+        'invoices' => 'Issued invoices are counted and summed by the day they were issued; drafts and invoices the provider has not accepted yet are left out. Storno invoices are shown in their own line with a negative amount and do not change the issued total.',
         'stock' => 'Stock on hand lists the current quantity per location and product.',
         'export' => 'The CSV files use a semicolon separator and UTF-8 encoding, so they open cleanly in a spreadsheet.',
         'permissions' => 'The Owner, the Manager and the Accountant can open and export the reports.',

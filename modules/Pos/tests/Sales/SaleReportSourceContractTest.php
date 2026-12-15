@@ -36,7 +36,7 @@ final class SaleReportSourceContractTest extends TestCase
         $this->insertSale($otherTenantId, $otherLocationId, '2026-12-02 09:00:00', [['Coffee', '5.000', 5000, 5000]]);
         $this->actAsTenant($tenantId);
 
-        $days = $this->source()->dailyTotals(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-31'));
+        $days = $this->source()->dailyTotals(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'), 0);
 
         $this->assertCount(2, $days);
         $this->assertSame('2026-12-02', $days[0]->date);
@@ -45,6 +45,35 @@ final class SaleReportSourceContractTest extends TestCase
         $this->assertSame(889, $days[0]->grossTotal);
         $this->assertSame('2026-12-04', $days[1]->date);
         $this->assertSame(1270, $days[1]->grossTotal);
+    }
+
+    public function test_daily_totals_group_by_the_local_day_of_the_given_offset_and_exclude_the_upper_bound(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+
+        $this->insertSale($tenantId, $locationId, '2026-12-31 22:59:59', [['Coffee', '1.000', 100, 127]]);
+        $this->insertSale($tenantId, $locationId, '2026-12-31 23:30:00', [['Coffee', '1.000', 200, 254]]);
+        $this->insertSale($tenantId, $locationId, '2026-12-31 23:00:00', [['Coffee', '1.000', 300, 381]]);
+        $this->insertSale($tenantId, $locationId, '2027-01-01 23:00:00', [['Coffee', '1.000', 9000, 9000]]);
+        $this->actAsTenant($tenantId);
+
+        $days = $this->source()->dailyTotals(
+            CarbonImmutable::parse('2026-12-01 00:00:00', 'Europe/Budapest'),
+            CarbonImmutable::parse('2027-01-02 00:00:00', 'Europe/Budapest'),
+            3600,
+        );
+
+        $this->assertSame(['2026-12-31', '2027-01-01'], array_map(static fn ($day): string => $day->date, $days));
+        $this->assertSame([1, 2], array_map(static fn ($day): int => $day->count, $days));
+
+        $shortened = $this->source()->dailyTotals(
+            CarbonImmutable::parse('2026-12-01 00:00:00', 'Europe/Budapest'),
+            CarbonImmutable::parse('2027-01-01 00:00:00', 'Europe/Budapest'),
+            3600,
+        );
+
+        $this->assertSame(1, array_sum(array_map(static fn ($day): int => $day->count, $shortened)));
     }
 
     public function test_product_totals_sum_identical_descriptions_exactly_and_skip_other_tenants(): void
@@ -61,13 +90,36 @@ final class SaleReportSourceContractTest extends TestCase
 
         $totals = [];
 
-        foreach ($this->source()->productTotals(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-31')) as $product) {
+        foreach ($this->source()->productTotals(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01')) as $product) {
             $totals[$product->description] = [$product->quantity, $product->netTotal, $product->grossTotal];
         }
 
         ksort($totals);
 
         $this->assertSame(['Coffee' => ['1.750', 600, 762], 'coffee' => ['1.000', 100, 127]], $totals);
+    }
+
+    public function test_totals_are_never_summed_across_currencies(): void
+    {
+        [$tenantId] = $this->tenantWithMember(SystemRole::Manager);
+        $locationId = $this->createLocation($tenantId);
+        $this->insertSale($tenantId, $locationId, '2026-12-02 09:00:00', [['Coffee', '1.000', 500, 635]]);
+        $this->insertSale($tenantId, $locationId, '2026-12-02 10:00:00', [['Coffee', '2.000', 700, 889]], 'EUR');
+        $this->actAsTenant($tenantId);
+
+        $days = $this->source()->dailyTotals(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'), 0);
+
+        $this->assertSame([['EUR', 889], ['HUF', 635]], array_map(static fn ($day): array => [$day->currencyCode, $day->grossTotal], $days));
+
+        $products = [];
+
+        foreach ($this->source()->productTotals(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01')) as $product) {
+            $products[$product->currencyCode] = [$product->quantity, $product->grossTotal];
+        }
+
+        ksort($products);
+
+        $this->assertSame(['EUR' => ['2.000', 889], 'HUF' => ['1.000', 635]], $products);
     }
 
     public function test_the_contract_requires_a_tenant_context(): void
@@ -78,7 +130,7 @@ final class SaleReportSourceContractTest extends TestCase
 
         $this->expectException(MissingTenantContext::class);
 
-        $source->dailyTotals(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2026-12-31'));
+        $source->dailyTotals(CarbonImmutable::parse('2026-12-01'), CarbonImmutable::parse('2027-01-01'), 0);
     }
 
     public function test_window_totals_sum_each_half_open_window_per_currency_for_the_current_tenant_only(): void

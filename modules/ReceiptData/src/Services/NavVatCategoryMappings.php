@@ -5,15 +5,28 @@ declare(strict_types=1);
 namespace FountainTrade\ReceiptData\Services;
 
 use Carbon\CarbonImmutable;
+use Closure;
+use FountainTrade\Core\Contracts\Audit\AuditEntry;
+use FountainTrade\Core\Contracts\Audit\AuditLog;
 use FountainTrade\Core\Contracts\Vat\VatRateData;
 use FountainTrade\Core\Contracts\Vat\VatTreatment;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use stdClass;
+use Throwable;
 
 final readonly class NavVatCategoryMappings
 {
+    private const int ATTEMPTS = 3;
+
+    private const array CONFLICT_CODES = [1020, 1062, 1205, 1213];
+
+    public function __construct(private AuditLog $audit) {}
+
     /**
-     * @return list<array{vat_rate_code: string, vat_treatment: string, core_rate_valid_from: string, core_rate_valid_to: ?string, nav_category_name: string, nav_valid_from: string, nav_valid_to: ?string, valid_from: string, valid_to: ?string}>
+     * @return list<array{id: int, vat_rate_code: string, vat_treatment: string, core_rate_valid_from: string, core_rate_valid_to: ?string, nav_category_name: string, nav_valid_from: string, nav_valid_to: ?string, valid_from: string, valid_to: ?string}>
      */
     public function forTenant(int $tenantId): array
     {
@@ -23,6 +36,7 @@ final readonly class NavVatCategoryMappings
             ->orderBy('core_rate_valid_from')
             ->orderBy('nav_valid_from')
             ->get([
+                'id',
                 'vat_rate_code',
                 'vat_treatment',
                 'core_rate_valid_from',
@@ -34,6 +48,7 @@ final readonly class NavVatCategoryMappings
                 'valid_to',
             ])
             ->map(static fn (object $mapping): array => [
+                'id' => (int) $mapping->id,
                 'vat_rate_code' => (string) $mapping->vat_rate_code,
                 'vat_treatment' => (string) $mapping->vat_treatment,
                 'core_rate_valid_from' => (string) $mapping->core_rate_valid_from,
@@ -86,15 +101,138 @@ final readonly class NavVatCategoryMappings
             'valid_to' => $validTo?->toDateString(),
             'updated_at' => now(),
         ];
-        $query = DB::table('receipt_data_nav_vat_category_mappings')->where($keys);
 
-        if ($query->exists()) {
-            $query->update($values);
-        } else {
-            $query->insert($keys + $values + ['created_at' => now()]);
+        return $this->withConflictRetry(fn (): bool => DB::transaction(function () use ($tenantId, $rate, $keys, $values, $validFrom, $validTo): bool {
+            $this->lockTenant($tenantId);
+
+            $existing = DB::table('receipt_data_nav_vat_category_mappings')
+                ->where('tenant_id', $tenantId)
+                ->where('vat_rate_code', $rate->code)
+                ->where('core_rate_valid_from', $rate->validFrom->toDateString())
+                ->lockForUpdate()
+                ->get();
+
+            $replaced = $existing
+                ->filter(static fn (stdClass $row): bool => (string) $row->nav_valid_from !== $keys['nav_valid_from']
+                    && substr((string) $row->valid_from, 0, 10) <= ($validTo?->toDateString() ?? '9999-12-31')
+                    && ($row->valid_to === null || substr((string) $row->valid_to, 0, 10) >= $validFrom->toDateString()));
+            $previous = $existing->first(static fn (stdClass $row): bool => (string) $row->nav_valid_from === $keys['nav_valid_from']);
+
+            if ($replaced->isNotEmpty()) {
+                DB::table('receipt_data_nav_vat_category_mappings')->whereIn('id', $replaced->pluck('id')->all())->delete();
+            }
+
+            if ($previous !== null) {
+                DB::table('receipt_data_nav_vat_category_mappings')->where('id', $previous->id)->update($values);
+            } else {
+                DB::table('receipt_data_nav_vat_category_mappings')->insert($keys + $values + ['created_at' => now()]);
+            }
+
+            $this->audit->record(new AuditEntry(
+                action: 'receipt_data.vat_mapping.saved',
+                tenantId: $tenantId,
+                subjectType: 'receipt_data_nav_vat_category_mapping',
+                subjectId: $rate->code,
+                context: [
+                    'vat_rate_code' => $rate->code,
+                    'nav_category_name' => $values['nav_category_name'],
+                    'nav_valid_from' => $keys['nav_valid_from'],
+                    'previous' => $previous === null ? null : $this->summary($previous),
+                    'replaced' => $replaced->map(fn (stdClass $row): array => $this->summary($row))->values()->all(),
+                ],
+                occurredAt: CarbonImmutable::now(),
+            ));
+
+            return true;
+        }));
+    }
+
+    public function delete(int $tenantId, int $id): bool
+    {
+        return $this->withConflictRetry(fn (): bool => DB::transaction(function () use ($tenantId, $id): bool {
+            $this->lockTenant($tenantId);
+
+            $row = DB::table('receipt_data_nav_vat_category_mappings')
+                ->where('tenant_id', $tenantId)
+                ->where('id', $id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($row === null) {
+                return false;
+            }
+
+            DB::table('receipt_data_nav_vat_category_mappings')->where('id', $id)->delete();
+
+            $this->audit->record(new AuditEntry(
+                action: 'receipt_data.vat_mapping.deleted',
+                tenantId: $tenantId,
+                subjectType: 'receipt_data_nav_vat_category_mapping',
+                subjectId: (string) $row->vat_rate_code,
+                context: ['deleted' => $this->summary($row)],
+                occurredAt: CarbonImmutable::now(),
+            ));
+
+            return true;
+        }));
+    }
+
+    private function lockTenant(int $tenantId): void
+    {
+        DB::table('tenants')->where('id', $tenantId)->lockForUpdate()->value('id');
+    }
+
+    /**
+     * @param  Closure(): bool  $write
+     */
+    private function withConflictRetry(Closure $write): bool
+    {
+        for ($attempt = 1; $attempt <= self::ATTEMPTS; $attempt++) {
+            try {
+                return $write();
+            } catch (QueryException|DeadlockException $exception) {
+                if (! in_array($this->conflictCode($exception), self::CONFLICT_CODES, true)) {
+                    throw $exception;
+                }
+            }
         }
 
-        return true;
+        return false;
+    }
+
+    private function conflictCode(Throwable $exception): int
+    {
+        for ($current = $exception; $current !== null; $current = $current->getPrevious()) {
+            if ($current instanceof QueryException) {
+                return (int) ($current->errorInfo[1] ?? 0);
+            }
+        }
+
+        return 0;
+    }
+
+    public function categoryMatchesRate(string $navCategoryName, VatRateData $rate): bool
+    {
+        if (preg_match('/^(\d+(?:[.,]\d+)?)\s*%$/', trim($navCategoryName), $matches) !== 1) {
+            return true;
+        }
+
+        return (int) round(((float) str_replace(',', '.', $matches[1])) * 100) === $rate->rateBasisPoints;
+    }
+
+    /**
+     * @return array{vat_rate_code: string, nav_category_name: string, nav_valid_from: string, nav_valid_to: ?string, valid_from: string, valid_to: ?string}
+     */
+    private function summary(stdClass $row): array
+    {
+        return [
+            'vat_rate_code' => (string) $row->vat_rate_code,
+            'nav_category_name' => (string) $row->nav_category_name,
+            'nav_valid_from' => substr((string) $row->nav_valid_from, 0, 10),
+            'nav_valid_to' => $row->nav_valid_to === null ? null : substr((string) $row->nav_valid_to, 0, 10),
+            'valid_from' => substr((string) $row->valid_from, 0, 10),
+            'valid_to' => $row->valid_to === null ? null : substr((string) $row->valid_to, 0, 10),
+        ];
     }
 
     /**
