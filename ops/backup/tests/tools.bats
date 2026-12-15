@@ -40,3 +40,12 @@ tools() {
     [ "$status" -eq 3 ]
     [ ! -s "$RCLONE_LOG" ]
 }
+
+@test "objects-drop fails when emptying the kept restore bucket fails" {
+    printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >>"$RCLONE_LOG"\nexit 1\n' >"$BATS_TEST_TMPDIR/bin/rclone"
+
+    FT_BACKUP_RESTORE_BUCKET_KEEP=1 run tools objects-drop drill
+
+    [ "$status" -eq 1 ]
+    [[ $output == *"could not empty the restore bucket fountaintrade-restore-drill"* ]]
+}
