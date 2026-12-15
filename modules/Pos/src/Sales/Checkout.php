@@ -43,6 +43,7 @@ final readonly class Checkout
         private VatRateResolver $vatRates,
         private ReceiptNumberSequence $receiptNumbers,
         private SaleVatDate $vatDates,
+        private LinePricing $pricing,
     ) {}
 
     /**
@@ -57,6 +58,8 @@ final readonly class Checkout
         ?int $actorId,
         array $lines,
         ?OfflineSaleInput $offline = null,
+        bool $catalogPricing = false,
+        bool $allowManualPrices = true,
     ): SaleData {
         $tenantId = (int) ($this->tenantContext->currentTenantId() ?? 0);
         $tenant = $tenantId > 0 ? $this->tenants->find($tenantId) : null;
@@ -80,7 +83,7 @@ final readonly class Checkout
             throw InvalidSale::unknownCustomer();
         }
 
-        $prepared = $this->prepareLines($lines, $currency, $tenant->summary->countryCode, $tenantId, $offline);
+        $prepared = $this->prepareLines($lines, $currency, $tenant->summary->countryCode, $tenantId, $offline, $catalogPricing && $offline === null, $allowManualPrices);
         $netTotal = Money::zero($currency);
         $vatTotal = Money::zero($currency);
         $grossTotal = Money::zero($currency);
@@ -222,7 +225,7 @@ final readonly class Checkout
      * @param  list<array{product_sku?: string|null, description?: string|null, quantity: string, unit_price: string, vat_rate_code: string, price_basis?: string|null}>  $lines
      * @return list<array{product_id: int|null, unknown_sku: string|null, is_manual: bool, description: string, quantity: string, unit_price_net: Money, vat_rate_bp: int, vat_rate_code: string, vat_treatment: VatTreatment, net: Money, vat: Money, gross: Money}>
      */
-    private function prepareLines(array $lines, string $currency, string $countryCode, int $tenantId, ?OfflineSaleInput $offline): array
+    private function prepareLines(array $lines, string $currency, string $countryCode, int $tenantId, ?OfflineSaleInput $offline, bool $catalogPricing, bool $allowManualPrices): array
     {
         if ($lines === []) {
             throw InvalidSale::emptyLines();
@@ -255,8 +258,29 @@ final readonly class Checkout
             }
 
             $priceBasis = ($line['price_basis'] ?? 'net') === 'gross' ? 'gross' : 'net';
-            $unitPrice = Money::ofMajor($line['unit_price'], $currency, RoundingRule::HalfUp);
-            $vatRate = $this->vatRates->resolve($countryCode, $line['vat_rate_code'], $this->vatDates->at($tenantId, $offline?->vatAt));
+            $unitPriceInput = $line['unit_price'];
+            $vatRateCode = $line['vat_rate_code'];
+            $manualPrice = $product === null;
+
+            if ($catalogPricing && $product !== null) {
+                $priced = $this->pricing->resolve($product, $line, $currency);
+
+                if ($priced->priceMismatch) {
+                    throw InvalidSale::priceMismatch();
+                }
+
+                if ($priced->manualPrice && ! $allowManualPrices) {
+                    throw InvalidSale::manualPriceForbidden();
+                }
+
+                $priceBasis = $priced->priceBasis;
+                $unitPriceInput = $priced->unitPrice;
+                $vatRateCode = $priced->vatRateCode;
+                $manualPrice = $priced->manualPrice;
+            }
+
+            $unitPrice = Money::ofMajor($unitPriceInput, $currency, RoundingRule::HalfUp);
+            $vatRate = $this->vatRates->resolve($countryCode, $vatRateCode, $this->vatDates->at($tenantId, $offline?->vatAt));
 
             if ($priceBasis === 'gross') {
                 $breakdown = $this->vat->fromGross($unitPrice->multipliedBy($quantity, RoundingRule::HalfUp), $vatRate->rateBasisPoints, $vatRate->code);
@@ -269,7 +293,7 @@ final readonly class Checkout
             $prepared[] = [
                 'product_id' => $product?->id,
                 'unknown_sku' => $unknownSku,
-                'is_manual' => $product === null,
+                'is_manual' => $manualPrice,
                 'description' => mb_substr($description, 0, 255),
                 'quantity' => $quantity,
                 'unit_price_net' => $unitNet,

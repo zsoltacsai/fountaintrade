@@ -65,6 +65,10 @@
             "description": "Mobile stock count with the camera on the offline terminal; the counts are synced into the open stock take.",
             "since": "2.0.0"
         },
+        "pos.barcode-sale": {
+            "description": "Barcode till on the sale screen: scanner field, product search, cart with server-side totals and cash change.",
+            "since": "2.0.0"
+        },
         "pos.customer-display": {
             "description": "Customer display: a second screen on the till and a paired tablet showing the sale in progress.",
             "since": "2.0.0"

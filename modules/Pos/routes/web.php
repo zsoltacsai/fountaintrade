@@ -10,6 +10,7 @@ use FountainTrade\Pos\Http\Controllers\ReceiptController;
 use FountainTrade\Pos\Http\Controllers\ReceiptEmailController;
 use FountainTrade\Pos\Http\Controllers\ReturnController;
 use FountainTrade\Pos\Http\Controllers\SaleController;
+use FountainTrade\Pos\Http\Controllers\SaleLookupController;
 use FountainTrade\Pos\Http\Controllers\SettingsController;
 use FountainTrade\Pos\Http\Controllers\TerminalController;
 use Illuminate\Support\Facades\Route;
@@ -22,6 +23,14 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
             ->name('index');
         Route::post('/', [SaleController::class, 'store'])
             ->name('store');
+        Route::middleware(['feature:pos.barcode-sale', 'entitlement:pos', 'throttle:pos-lookup'])->group(function (): void {
+            Route::get('products/barcode', [SaleLookupController::class, 'barcode'])
+                ->name('products.barcode');
+            Route::get('products/search', [SaleLookupController::class, 'search'])
+                ->name('products.search');
+            Route::post('quote', [SaleLookupController::class, 'quote'])
+                ->name('quote');
+        });
         Route::get('sales/{sale}', [SaleController::class, 'show'])
             ->whereNumber('sale')
             ->name('sales.show');

@@ -57,4 +57,14 @@ final class InvalidSale extends RuntimeException
     {
         return new self('cash_short');
     }
+
+    public static function priceMismatch(): self
+    {
+        return new self('price_mismatch');
+    }
+
+    public static function manualPriceForbidden(): self
+    {
+        return new self('manual_price_forbidden');
+    }
 }

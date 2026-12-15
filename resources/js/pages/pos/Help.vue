@@ -17,6 +17,7 @@ const { t } = useI18n();
 
         <div class="flex flex-col gap-4 text-sm leading-6">
             <p>{{ t('pos::pos.help.steps') }}</p>
+            <p>{{ t('pos::pos.help.barcode') }}</p>
             <p>{{ t('pos::pos.help.stock') }}</p>
             <p>{{ t('pos::pos.help.cash') }}</p>
             <p>{{ t('pos::pos.help.receipts') }}</p>
