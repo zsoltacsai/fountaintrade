@@ -13,6 +13,10 @@ export const alertVariants = cva(
         default: "bg-card text-card-foreground",
         destructive:
           "text-destructive bg-card [&>svg]:text-current *:data-[slot=alert-description]:text-destructive/90",
+        success: "border-success/30 bg-success-soft text-success-soft-foreground",
+        warning: "border-warning/40 bg-warning-soft text-warning-soft-foreground",
+        danger: "border-danger/30 bg-danger-soft text-danger-soft-foreground",
+        info: "border-info/30 bg-info-soft text-info-soft-foreground",
       },
     },
     defaultVariants: {

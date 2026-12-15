@@ -13,4 +13,11 @@ export type NavItem = {
     isActive?: boolean;
     feature?: string | readonly string[];
     permission?: string;
+    children?: NavItem[];
+};
+
+export type NavSection = {
+    key: string;
+    label: string;
+    items: NavItem[];
 };
