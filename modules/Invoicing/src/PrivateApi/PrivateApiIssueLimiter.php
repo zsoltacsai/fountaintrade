@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace FountainTrade\Invoicing\PrivateApi;
 
 use Illuminate\Cache\RateLimiter;
+use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
 
 final readonly class PrivateApiIssueLimiter
@@ -12,7 +14,25 @@ final readonly class PrivateApiIssueLimiter
     public function __construct(
         private RateLimiter $limiter,
         private ConfigRepository $config,
+        private CacheFactory $cache,
     ) {}
+
+    public function claim(PrivateApiPrincipal $principal): ?int
+    {
+        try {
+            return $this->cache->store()->lock('private-api-issue-claim:grant:'.$principal->grantId, 5)->block(3, function () use ($principal): ?int {
+                $retryAfter = $this->retryAfter($principal);
+
+                if ($retryAfter === null) {
+                    $this->hit($principal);
+                }
+
+                return $retryAfter;
+            });
+        } catch (LockTimeoutException) {
+            return 1;
+        }
+    }
 
     public function retryAfter(PrivateApiPrincipal $principal): ?int
     {
