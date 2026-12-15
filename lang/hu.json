@@ -611,6 +611,7 @@
     "ui.table.previous": "Előző oldal",
     "ui.table.next": "Következő oldal",
     "ui.table.details": "Részletek",
+    "ui.table.row_actions": "Sorműveletek",
     "ui.table.empty.title": "Nincs találat",
     "ui.loading": "Betöltés…",
     "dashboard.refresh": "Frissítés",

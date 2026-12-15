@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -199,57 +207,53 @@ const exportLinks = computed<
             <h2 class="text-lg font-semibold">
                 {{ t('reports::reports.sales.daily_title') }}
             </h2>
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full border-collapse text-sm">
-                    <thead class="bg-muted/40 text-left text-muted-foreground">
-                        <tr>
-                            <th class="p-3 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.date') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.count') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.net') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.vat') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.gross') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="day in sales.daily"
-                            :key="day.date"
-                            class="border-t border-border"
-                        >
-                            <td class="p-3 font-mono text-xs">
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-for="day in sales.daily" :key="day.date">
+                            <TableCell class="font-mono text-xs">
                                 {{ day.date }}
-                            </td>
-                            <td class="p-3">{{ day.count }}</td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>{{ day.count }}</TableCell>
+                            <TableCell>
                                 {{ day.net_total_formatted }}
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ day.vat_total_formatted }}
-                            </td>
-                            <td class="p-3 font-medium">
+                            </TableCell>
+                            <TableCell class="font-medium">
                                 {{ day.gross_total_formatted }}
-                            </td>
-                        </tr>
-                        <tr v-if="sales.daily.length === 0">
-                            <td
+                            </TableCell>
+                        </TableRow>
+                        <TableRow v-if="sales.daily.length === 0">
+                            <TableCell
                                 colspan="5"
                                 class="p-6 text-center text-muted-foreground"
                             >
                                 {{ t('reports::reports.sales.empty') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </div>
 
@@ -257,51 +261,50 @@ const exportLinks = computed<
             <h2 class="text-lg font-semibold">
                 {{ t('reports::reports.sales.top_title') }}
             </h2>
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full border-collapse text-sm">
-                    <thead class="bg-muted/40 text-left text-muted-foreground">
-                        <tr>
-                            <th class="p-3 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.product') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.quantity') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.net') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.gross') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="product in sales.top_products"
                             :key="product.description"
-                            class="border-t border-border"
                         >
-                            <td class="p-3">{{ product.description }}</td>
-                            <td class="p-3 font-mono text-xs">
+                            <TableCell>{{ product.description }}</TableCell>
+                            <TableCell class="font-mono text-xs">
                                 {{ product.quantity }}
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ product.net_total_formatted }}
-                            </td>
-                            <td class="p-3 font-medium">
+                            </TableCell>
+                            <TableCell class="font-medium">
                                 {{ product.gross_total_formatted }}
-                            </td>
-                        </tr>
-                        <tr v-if="sales.top_products.length === 0">
-                            <td
+                            </TableCell>
+                        </TableRow>
+                        <TableRow v-if="sales.top_products.length === 0">
+                            <TableCell
                                 colspan="4"
                                 class="p-6 text-center text-muted-foreground"
                             >
                                 {{ t('reports::reports.sales.empty') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </div>
 
@@ -309,61 +312,61 @@ const exportLinks = computed<
             <h2 class="text-lg font-semibold">
                 {{ t('reports::reports.purchases.title') }}
             </h2>
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full border-collapse text-sm">
-                    <thead class="bg-muted/40 text-left text-muted-foreground">
-                        <tr>
-                            <th class="p-3 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.receipt') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.supplier') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.received_at') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.net') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.vat') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.gross') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="row in purchases.rows"
-                            :key="row.id"
-                            class="border-t border-border"
-                        >
-                            <td class="p-3 font-mono text-xs">{{ row.id }}</td>
-                            <td class="p-3">{{ row.supplier_name ?? '–' }}</td>
-                            <td class="p-3 font-mono text-xs">
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-for="row in purchases.rows" :key="row.id">
+                            <TableCell class="font-mono text-xs">{{
+                                row.id
+                            }}</TableCell>
+                            <TableCell>{{
+                                row.supplier_name ?? '–'
+                            }}</TableCell>
+                            <TableCell class="font-mono text-xs">
                                 {{ row.received_at }}
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ row.net_total_formatted }}
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ row.vat_total_formatted }}
-                            </td>
-                            <td class="p-3 font-medium">
+                            </TableCell>
+                            <TableCell class="font-medium">
                                 {{ row.gross_total_formatted }}
-                            </td>
-                        </tr>
-                        <tr v-if="purchases.rows.length === 0">
-                            <td
+                            </TableCell>
+                        </TableRow>
+                        <TableRow v-if="purchases.rows.length === 0">
+                            <TableCell
                                 colspan="6"
                                 class="p-6 text-center text-muted-foreground"
                             >
                                 {{ t('reports::reports.purchases.empty') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </div>
 
@@ -371,49 +374,48 @@ const exportLinks = computed<
             <h2 class="text-lg font-semibold">
                 {{ t('reports::reports.stock.title') }}
             </h2>
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full border-collapse text-sm">
-                    <thead class="bg-muted/40 text-left text-muted-foreground">
-                        <tr>
-                            <th class="p-3 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.location') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.sku') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.product') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('reports::reports.labels.quantity') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="row in stock"
                             :key="row.location_id + '-' + (row.sku ?? '')"
-                            class="border-t border-border"
                         >
-                            <td class="p-3">{{ row.location_name }}</td>
-                            <td class="p-3 font-mono text-xs">
+                            <TableCell>{{ row.location_name }}</TableCell>
+                            <TableCell class="font-mono text-xs">
                                 {{ row.sku ?? '–' }}
-                            </td>
-                            <td class="p-3">{{ row.product_name ?? '–' }}</td>
-                            <td class="p-3 font-mono text-xs">
+                            </TableCell>
+                            <TableCell>{{ row.product_name ?? '–' }}</TableCell>
+                            <TableCell class="font-mono text-xs">
                                 {{ row.quantity }}
-                            </td>
-                        </tr>
-                        <tr v-if="stock.length === 0">
-                            <td
+                            </TableCell>
+                        </TableRow>
+                        <TableRow v-if="stock.length === 0">
+                            <TableCell
                                 colspan="4"
                                 class="p-6 text-center text-muted-foreground"
                             >
                                 {{ t('reports::reports.stock.empty') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </div>
     </div>

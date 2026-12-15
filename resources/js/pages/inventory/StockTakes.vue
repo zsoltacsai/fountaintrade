@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -108,48 +116,44 @@ const submit = (): void => {
             </div>
         </form>
 
-        <div class="overflow-x-auto rounded-lg border border-border">
-            <table class="w-full border-collapse text-sm">
-                <thead class="bg-muted/40 text-left text-muted-foreground">
-                    <tr>
-                        <th class="p-3 font-medium">
+        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead class="font-medium">
                             {{ t('inventory::inventory.transfers.table.date') }}
-                        </th>
-                        <th class="p-3 font-medium">
+                        </TableHead>
+                        <TableHead class="font-medium">
                             {{ t('inventory::inventory.stock.location') }}
-                        </th>
-                        <th class="p-3 font-medium">
+                        </TableHead>
+                        <TableHead class="font-medium">
                             {{
                                 t(
                                     'inventory::inventory.stock_takes.table.status',
                                 )
                             }}
-                        </th>
-                        <th class="p-3 text-right font-medium">
+                        </TableHead>
+                        <TableHead class="text-right font-medium">
                             {{
                                 t('inventory::inventory.transfers.table.lines')
                             }}
-                        </th>
-                        <th class="p-3 text-right font-medium"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="take in stock_takes"
-                        :key="take.id"
-                        class="border-t border-border"
-                    >
-                        <td class="p-3">
+                        </TableHead>
+                        <TableHead class="text-right font-medium"></TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="take in stock_takes" :key="take.id">
+                        <TableCell>
                             {{ formatDateTime(take.opened_at) }}
-                        </td>
-                        <td class="p-3">
+                        </TableCell>
+                        <TableCell>
                             {{ take.location_name ?? `#${take.location_id}` }}
-                        </td>
-                        <td class="p-3">{{ take.status_label }}</td>
-                        <td class="p-3 text-right tabular-nums">
+                        </TableCell>
+                        <TableCell>{{ take.status_label }}</TableCell>
+                        <TableCell class="text-right tabular-nums">
                             {{ take.line_count }}
-                        </td>
-                        <td class="p-3 text-right">
+                        </TableCell>
+                        <TableCell class="text-right">
                             <Button variant="outline" size="sm" as-child>
                                 <Link :href="showStockTake.url(take.id)">
                                     {{
@@ -159,18 +163,18 @@ const submit = (): void => {
                                     }}
                                 </Link>
                             </Button>
-                        </td>
-                    </tr>
-                    <tr v-if="stock_takes.length === 0">
-                        <td
+                        </TableCell>
+                    </TableRow>
+                    <TableRow v-if="stock_takes.length === 0">
+                        <TableCell
                             colspan="5"
                             class="p-6 text-center text-muted-foreground"
                         >
                             {{ t('inventory::inventory.stock_takes.empty') }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
     </div>
 </template>

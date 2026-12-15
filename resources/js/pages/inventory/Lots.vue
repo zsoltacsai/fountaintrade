@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -179,52 +187,48 @@ const formatQuantity = (quantity: string): string =>
                 </div>
             </div>
 
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full border-collapse text-sm">
-                    <thead class="bg-muted/40 text-left text-muted-foreground">
-                        <tr>
-                            <th class="p-3 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead class="font-medium">
                                 {{
                                     t('inventory::inventory.lots.table.product')
                                 }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'inventory::inventory.lots.table.lot_number',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'inventory::inventory.lots.table.expires_on',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 text-right font-medium">
+                            </TableHead>
+                            <TableHead class="text-right font-medium">
                                 {{
                                     t(
                                         'inventory::inventory.lots.table.days_left',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 text-right font-medium">
+                            </TableHead>
+                            <TableHead class="text-right font-medium">
                                 {{
                                     t(
                                         'inventory::inventory.lots.table.quantity',
                                     )
                                 }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="lot in lots"
-                            :key="lot.id"
-                            class="border-t border-border"
-                        >
-                            <td class="p-3">
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-for="lot in lots" :key="lot.id">
+                            <TableCell>
                                 <div class="font-medium">
                                     {{ lot.name ?? lot.product_id }}
                                 </div>
@@ -233,9 +237,11 @@ const formatQuantity = (quantity: string): string =>
                                 >
                                     {{ lot.sku ?? '' }}
                                 </div>
-                            </td>
-                            <td class="p-3 font-mono">{{ lot.lot_number }}</td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell class="font-mono">{{
+                                lot.lot_number
+                            }}</TableCell>
+                            <TableCell>
                                 <template v-if="lot.expires_on">
                                     {{ formatDate(lot.expires_on) }}
                                     <span
@@ -252,24 +258,24 @@ const formatQuantity = (quantity: string): string =>
                                 <span v-else class="text-muted-foreground">{{
                                     t('inventory::inventory.lots.no_expiry')
                                 }}</span>
-                            </td>
-                            <td class="p-3 text-right font-mono">
+                            </TableCell>
+                            <TableCell class="text-right font-mono">
                                 {{ lot.days_left ?? '' }}
-                            </td>
-                            <td class="p-3 text-right font-mono">
+                            </TableCell>
+                            <TableCell class="text-right font-mono">
                                 {{ formatQuantity(lot.quantity) }}
-                            </td>
-                        </tr>
-                        <tr v-if="lots.length === 0">
-                            <td
+                            </TableCell>
+                        </TableRow>
+                        <TableRow v-if="lots.length === 0">
+                            <TableCell
                                 colspan="5"
                                 class="p-6 text-center text-muted-foreground"
                             >
                                 {{ t('inventory::inventory.lots.empty') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
 
             <div

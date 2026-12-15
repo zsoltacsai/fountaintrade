@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -158,74 +166,70 @@ const formatQuantity = (quantity: string): string =>
                 </div>
             </form>
 
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full border-collapse text-sm">
-                    <thead class="bg-muted/40 text-left text-muted-foreground">
-                        <tr>
-                            <th class="p-3 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead class="font-medium">
                                 {{
                                     t(
                                         'inventory::inventory.stock.table.product',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('inventory::inventory.stock.table.sku') }}
-                            </th>
-                            <th class="p-3 text-right font-medium">
+                            </TableHead>
+                            <TableHead class="text-right font-medium">
                                 {{
                                     t(
                                         'inventory::inventory.stock.table.quantity',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 text-right font-medium">
+                            </TableHead>
+                            <TableHead class="text-right font-medium">
                                 {{
                                     t(
                                         'inventory::inventory.low_stock.table.minimum',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 text-right font-medium">
+                            </TableHead>
+                            <TableHead class="text-right font-medium">
                                 {{
                                     t(
                                         'inventory::inventory.low_stock.table.shortage',
                                     )
                                 }}
-                            </th>
-                            <th class="p-3 text-right font-medium">
+                            </TableHead>
+                            <TableHead class="text-right font-medium">
                                 {{
                                     t(
                                         'inventory::inventory.low_stock.table.days_of_cover',
                                     )
                                 }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="row in items"
-                            :key="row.product_id"
-                            class="border-t border-border"
-                        >
-                            <td class="p-3">
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-for="row in items" :key="row.product_id">
+                            <TableCell>
                                 {{ row.name ?? `#${row.product_id}` }}
-                            </td>
-                            <td class="p-3 text-muted-foreground">
+                            </TableCell>
+                            <TableCell class="text-muted-foreground">
                                 {{ row.sku ?? '-' }}
-                            </td>
-                            <td class="p-3 text-right tabular-nums">
+                            </TableCell>
+                            <TableCell class="text-right tabular-nums">
                                 {{ formatQuantity(row.quantity) }}
-                            </td>
-                            <td class="p-3 text-right tabular-nums">
+                            </TableCell>
+                            <TableCell class="text-right tabular-nums">
                                 {{ formatQuantity(row.min_quantity) }}
-                            </td>
-                            <td
-                                class="p-3 text-right text-amber-600 tabular-nums"
+                            </TableCell>
+                            <TableCell
+                                class="text-right text-amber-600 tabular-nums"
                             >
                                 {{ formatQuantity(row.shortage) }}
-                            </td>
-                            <td class="p-3 text-right tabular-nums">
+                            </TableCell>
+                            <TableCell class="text-right tabular-nums">
                                 {{
                                     row.days_of_cover === null
                                         ? '-'
@@ -233,18 +237,18 @@ const formatQuantity = (quantity: string): string =>
                                               maximumFractionDigits: 1,
                                           })
                                 }}
-                            </td>
-                        </tr>
-                        <tr v-if="items.length === 0">
-                            <td
+                            </TableCell>
+                        </TableRow>
+                        <TableRow v-if="items.length === 0">
+                            <TableCell
                                 colspan="6"
                                 class="p-6 text-center text-muted-foreground"
                             >
                                 {{ t('inventory::inventory.low_stock.empty') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </template>
     </div>

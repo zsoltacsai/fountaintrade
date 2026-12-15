@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -204,39 +212,39 @@ const recordMovement = (): void => {
             <h2 class="text-lg font-semibold">
                 {{ t('cash::cash.registers') }}
             </h2>
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full border-collapse text-sm">
-                    <thead class="bg-muted/40 text-left text-muted-foreground">
-                        <tr>
-                            <th class="p-3 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead class="font-medium">
                                 {{ t('cash::cash.columns.register') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('cash::cash.columns.status') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('cash::cash.form.opening_float') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('cash::cash.form.counted_cash') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="register in registers"
                             :key="register.id"
-                            class="border-t border-border align-top"
+                            class="align-top"
                         >
-                            <td class="p-3">
+                            <TableCell>
                                 <div class="font-medium">
                                     {{ register.name }}
                                 </div>
                                 <div class="text-xs text-muted-foreground">
                                     {{ register.currency }}
                                 </div>
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 <div v-if="register.current_session">
                                     <span
                                         class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-900"
@@ -256,8 +264,8 @@ const recordMovement = (): void => {
                                 >
                                     {{ t('cash::cash.status.closed') }}
                                 </span>
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 <div
                                     v-if="
                                         canManage && !register.current_session
@@ -287,8 +295,8 @@ const recordMovement = (): void => {
                                             .opening_float_formatted
                                     }}
                                 </span>
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 <div
                                     v-if="
                                         canManage &&
@@ -319,18 +327,18 @@ const recordMovement = (): void => {
                                         {{ t('cash::cash.form.close') }}
                                     </Button>
                                 </div>
-                            </td>
-                        </tr>
-                        <tr v-if="registers.length === 0">
-                            <td
+                            </TableCell>
+                        </TableRow>
+                        <TableRow v-if="registers.length === 0">
+                            <TableCell
                                 colspan="4"
                                 class="p-6 text-center text-muted-foreground"
                             >
                                 {{ t('cash::cash.empty_registers') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </div>
 
@@ -415,61 +423,57 @@ const recordMovement = (): void => {
             <h2 class="text-lg font-semibold">
                 {{ t('cash::cash.sessions') }}
             </h2>
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full border-collapse text-sm">
-                    <thead class="bg-muted/40 text-left text-muted-foreground">
-                        <tr>
-                            <th class="p-3 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead class="font-medium">
                                 {{ t('cash::cash.columns.register') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('cash::cash.columns.status') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('cash::cash.columns.opening_float') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('cash::cash.columns.expected_cash') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('cash::cash.columns.counted_cash') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('cash::cash.columns.difference') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="session in sessions"
-                            :key="session.id"
-                            class="border-t border-border"
-                        >
-                            <td class="p-3">{{ session.register_name }}</td>
-                            <td class="p-3">{{ session.status_label }}</td>
-                            <td class="p-3">
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow v-for="session in sessions" :key="session.id">
+                            <TableCell>{{ session.register_name }}</TableCell>
+                            <TableCell>{{ session.status_label }}</TableCell>
+                            <TableCell>
                                 {{ session.opening_float_formatted }}
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ session.expected_cash_formatted }}
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ session.counted_cash_formatted ?? '–' }}
-                            </td>
-                            <td class="p-3">
+                            </TableCell>
+                            <TableCell>
                                 {{ session.difference_formatted ?? '–' }}
-                            </td>
-                        </tr>
-                        <tr v-if="sessions.length === 0">
-                            <td
+                            </TableCell>
+                        </TableRow>
+                        <TableRow v-if="sessions.length === 0">
+                            <TableCell
                                 colspan="6"
                                 class="p-6 text-center text-muted-foreground"
                             >
                                 {{ t('cash::cash.empty_sessions') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </div>
 
@@ -477,55 +481,54 @@ const recordMovement = (): void => {
             <h2 class="text-lg font-semibold">
                 {{ t('cash::cash.movements') }}
             </h2>
-            <div class="overflow-x-auto rounded-lg border border-border">
-                <table class="w-full border-collapse text-sm">
-                    <thead class="bg-muted/40 text-left text-muted-foreground">
-                        <tr>
-                            <th class="p-3 font-medium">
+            <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead class="font-medium">
                                 {{ t('cash::cash.columns.session') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('cash::cash.columns.type') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('cash::cash.columns.amount') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('cash::cash.columns.note') }}
-                            </th>
-                            <th class="p-3 font-medium">
+                            </TableHead>
+                            <TableHead class="font-medium">
                                 {{ t('cash::cash.columns.occurred_at') }}
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
+                            </TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        <TableRow
                             v-for="movement in movements"
                             :key="movement.id"
-                            class="border-t border-border"
                         >
-                            <td class="p-3">#{{ movement.session_id }}</td>
-                            <td class="p-3">{{ movement.type_label }}</td>
-                            <td class="p-3">
+                            <TableCell>#{{ movement.session_id }}</TableCell>
+                            <TableCell>{{ movement.type_label }}</TableCell>
+                            <TableCell>
                                 {{ movement.amount_formatted }}
-                            </td>
-                            <td class="p-3 text-xs text-muted-foreground">
+                            </TableCell>
+                            <TableCell class="text-xs text-muted-foreground">
                                 {{ movement.note ?? movement.reference ?? '' }}
-                            </td>
-                            <td class="p-3 text-xs text-muted-foreground">
+                            </TableCell>
+                            <TableCell class="text-xs text-muted-foreground">
                                 {{ movement.occurred_at }}
-                            </td>
-                        </tr>
-                        <tr v-if="movements.length === 0">
-                            <td
+                            </TableCell>
+                        </TableRow>
+                        <TableRow v-if="movements.length === 0">
+                            <TableCell
                                 colspan="5"
                                 class="p-6 text-center text-muted-foreground"
                             >
                                 {{ t('cash::cash.empty_movements') }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </TableCell>
+                        </TableRow>
+                    </TableBody>
+                </Table>
             </div>
         </div>
     </div>

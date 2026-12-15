@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -161,41 +169,39 @@ const restoreBrand = (item: BrandItem): void => {
             </Link>
         </div>
 
-        <div class="overflow-x-auto rounded-lg border border-border">
-            <table class="w-full border-collapse text-sm">
-                <thead class="bg-muted/40 text-left text-muted-foreground">
-                    <tr>
-                        <th class="p-3 font-medium">
+        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead class="font-medium">
                             {{ t('catalog::products.brands.form.name') }}
-                        </th>
-                        <th class="p-3 font-medium">
+                        </TableHead>
+                        <TableHead class="font-medium">
                             {{
                                 t(
                                     'catalog::products.brands.product_count_heading',
                                 )
                             }}
-                        </th>
-                        <th
+                        </TableHead>
+                        <TableHead
                             v-if="canManage"
-                            class="p-3 text-right font-medium"
-                        ></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="brand in brands"
-                        :key="brand.id"
-                        class="border-t border-border"
-                    >
-                        <td class="p-3 font-medium">{{ brand.name }}</td>
-                        <td class="p-3 text-muted-foreground">
+                            class="text-right font-medium"
+                        ></TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow v-for="brand in brands" :key="brand.id">
+                        <TableCell class="font-medium">{{
+                            brand.name
+                        }}</TableCell>
+                        <TableCell class="text-muted-foreground">
                             {{
                                 t('catalog::products.brands.product_count', {
                                     count: brand.products_count,
                                 })
                             }}
-                        </td>
-                        <td v-if="canManage" class="p-3 text-right">
+                        </TableCell>
+                        <TableCell v-if="canManage" class="text-right">
                             <div class="flex justify-end gap-2">
                                 <Button
                                     v-if="brand.archived"
@@ -237,18 +243,18 @@ const restoreBrand = (item: BrandItem): void => {
                                     </Button>
                                 </template>
                             </div>
-                        </td>
-                    </tr>
-                    <tr v-if="brands.length === 0">
-                        <td
+                        </TableCell>
+                    </TableRow>
+                    <TableRow v-if="brands.length === 0">
+                        <TableCell
                             :colspan="canManage ? 3 : 2"
                             class="p-6 text-center text-muted-foreground"
                         >
                             {{ t('catalog::products.brands.empty') }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
 
         <Link

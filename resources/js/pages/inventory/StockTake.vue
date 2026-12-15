@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -169,60 +177,59 @@ const format = (value: string): string =>
             </div>
         </form>
 
-        <div class="overflow-x-auto rounded-lg border border-border">
-            <table class="w-full border-collapse text-sm">
-                <thead class="bg-muted/40 text-left text-muted-foreground">
-                    <tr>
-                        <th class="p-3 font-medium">
+        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead class="font-medium">
                             {{ t('inventory::inventory.stock.table.product') }}
-                        </th>
-                        <th class="p-3 font-medium">
+                        </TableHead>
+                        <TableHead class="font-medium">
                             {{ t('inventory::inventory.stock.table.sku') }}
-                        </th>
-                        <th class="p-3 text-right font-medium">
+                        </TableHead>
+                        <TableHead class="text-right font-medium">
                             {{
                                 t(
                                     'inventory::inventory.stock_takes.table.expected',
                                 )
                             }}
-                        </th>
-                        <th class="p-3 text-right font-medium">
+                        </TableHead>
+                        <TableHead class="text-right font-medium">
                             {{
                                 t(
                                     'inventory::inventory.stock_takes.table.counted',
                                 )
                             }}
-                        </th>
-                        <th class="p-3 text-right font-medium">
+                        </TableHead>
+                        <TableHead class="text-right font-medium">
                             {{
                                 t(
                                     'inventory::inventory.stock_takes.table.variance',
                                 )
                             }}
-                        </th>
-                        <th class="p-3"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
+                        </TableHead>
+                        <TableHead></TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow
                         v-for="line in stock_take.lines"
                         :key="line.product_id"
-                        class="border-t border-border"
                     >
-                        <td class="p-3">
+                        <TableCell>
                             {{ line.name ?? `#${line.product_id}` }}
-                        </td>
-                        <td class="p-3 text-muted-foreground">
+                        </TableCell>
+                        <TableCell class="text-muted-foreground">
                             {{ line.sku ?? '-' }}
-                        </td>
-                        <td class="p-3 text-right tabular-nums">
+                        </TableCell>
+                        <TableCell class="text-right tabular-nums">
                             {{ format(line.expected_quantity) }}
-                        </td>
-                        <td class="p-3 text-right tabular-nums">
+                        </TableCell>
+                        <TableCell class="text-right tabular-nums">
                             {{ format(line.counted_quantity) }}
-                        </td>
-                        <td
-                            class="p-3 text-right tabular-nums"
+                        </TableCell>
+                        <TableCell
+                            class="text-right tabular-nums"
                             :class="
                                 Number(line.variance) < 0
                                     ? 'text-amber-600'
@@ -232,8 +239,8 @@ const format = (value: string): string =>
                             "
                         >
                             {{ format(line.variance) }}
-                        </td>
-                        <td class="p-3 text-right">
+                        </TableCell>
+                        <TableCell class="text-right">
                             <Button
                                 v-if="canManage && isOpen"
                                 type="button"
@@ -247,18 +254,18 @@ const format = (value: string): string =>
                                     )
                                 }}
                             </Button>
-                        </td>
-                    </tr>
-                    <tr v-if="stock_take.lines.length === 0">
-                        <td
+                        </TableCell>
+                    </TableRow>
+                    <TableRow v-if="stock_take.lines.length === 0">
+                        <TableCell
                             colspan="6"
                             class="p-6 text-center text-muted-foreground"
                         >
                             {{ t('inventory::inventory.stock_takes.no_lines') }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
     </div>
 </template>

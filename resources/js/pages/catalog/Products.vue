@@ -3,10 +3,21 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import RowActions from '@/components/RowActions.vue';
+import StatusBadge from '@/components/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { useI18n } from '@/composables/useI18n';
 import {
     destroy as destroyProduct,
@@ -968,35 +979,39 @@ const removeProduct = (product: ProductItem): void => {
             }}</Button>
         </form>
 
-        <div class="overflow-x-auto rounded-lg border border-border">
-            <table class="w-full border-collapse text-sm">
-                <thead class="bg-muted/40 text-left text-muted-foreground">
-                    <tr>
-                        <th class="p-3 font-medium">
-                            {{ t('catalog::products.form.sku') }}
-                        </th>
-                        <th class="p-3 font-medium">
-                            {{ t('catalog::products.form.name') }}
-                        </th>
-                        <th class="p-3 font-medium">
-                            {{ t('catalog::products.form.type') }}
-                        </th>
-                        <th class="p-3 font-medium">
-                            {{ t('catalog::products.categories.title') }}
-                        </th>
-                        <th class="p-3 text-right font-medium">
-                            {{ t('catalog::products.form.sale_price_gross') }}
-                        </th>
-                        <th class="p-3 text-right font-medium"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
+        <div class="overflow-hidden rounded-xl border bg-card shadow-card">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead class="max-sm:hidden">{{
+                            t('catalog::products.form.sku')
+                        }}</TableHead>
+                        <TableHead>{{
+                            t('catalog::products.form.name')
+                        }}</TableHead>
+                        <TableHead class="max-md:hidden">{{
+                            t('catalog::products.form.type')
+                        }}</TableHead>
+                        <TableHead class="max-lg:hidden">{{
+                            t('catalog::products.categories.title')
+                        }}</TableHead>
+                        <TableHead class="text-right">{{
+                            t('catalog::products.form.sale_price_gross')
+                        }}</TableHead>
+                        <TableHead class="w-px">
+                            <span class="sr-only">{{
+                                t('ui.table.row_actions')
+                            }}</span>
+                        </TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    <TableRow
                         v-for="product in products"
                         :key="product.id"
-                        class="border-t border-border"
+                        class="group/row"
                     >
-                        <td class="p-3 font-mono text-xs">
+                        <TableCell class="font-mono text-xs max-sm:hidden">
                             <div>{{ product.sku }}</div>
                             <div
                                 v-if="product.barcode"
@@ -1004,8 +1019,8 @@ const removeProduct = (product: ProductItem): void => {
                             >
                                 {{ product.barcode }}
                             </div>
-                        </td>
-                        <td class="p-3">
+                        </TableCell>
+                        <TableCell class="min-w-48">
                             <div class="flex items-center gap-3">
                                 <img
                                     v-if="product.image_version"
@@ -1016,41 +1031,56 @@ const removeProduct = (product: ProductItem): void => {
                                         })
                                     "
                                     loading="lazy"
-                                    class="size-10 shrink-0 rounded object-cover"
+                                    class="size-10 shrink-0 rounded-lg object-cover"
                                 />
-                                <div>
+                                <div class="min-w-0">
                                     <div class="font-medium">
                                         {{ product.name }}
                                     </div>
                                     <div
+                                        class="font-mono text-xs text-muted-foreground sm:hidden"
+                                    >
+                                        {{ product.sku }}
+                                    </div>
+                                    <div
                                         v-if="product.description"
-                                        class="text-xs text-muted-foreground"
+                                        class="line-clamp-2 text-xs text-muted-foreground"
                                     >
                                         {{ product.description }}
                                     </div>
+                                    <div
+                                        v-if="
+                                            product.archived || !product.active
+                                        "
+                                        class="mt-1"
+                                    >
+                                        <StatusBadge
+                                            :tone="
+                                                product.archived
+                                                    ? 'neutral'
+                                                    : 'warning'
+                                            "
+                                        >
+                                            {{
+                                                product.archived
+                                                    ? t(
+                                                          'catalog::products.archived_badge',
+                                                      )
+                                                    : t(
+                                                          'catalog::products.inactive',
+                                                      )
+                                            }}
+                                        </StatusBadge>
+                                    </div>
                                 </div>
                             </div>
-                        </td>
-                        <td class="p-3">
-                            <span
-                                class="rounded-full bg-muted px-2 py-0.5 text-xs"
-                            >
+                        </TableCell>
+                        <TableCell class="max-md:hidden">
+                            <StatusBadge tone="neutral" :dot="false">
                                 {{ product.type_label }}
-                            </span>
-                            <span
-                                v-if="product.archived"
-                                class="ml-2 rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-900"
-                            >
-                                {{ t('catalog::products.archived_badge') }}
-                            </span>
-                            <span
-                                v-else-if="!product.active"
-                                class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900"
-                            >
-                                {{ t('catalog::products.inactive') }}
-                            </span>
-                        </td>
-                        <td class="p-3 text-muted-foreground">
+                            </StatusBadge>
+                        </TableCell>
+                        <TableCell class="text-muted-foreground max-lg:hidden">
                             {{
                                 product.category_name ??
                                 t('catalog::products.categories.uncategorized')
@@ -1061,8 +1091,8 @@ const removeProduct = (product: ProductItem): void => {
                             >
                                 ({{ t('catalog::products.archived_badge') }})
                             </span>
-                        </td>
-                        <td class="p-3 text-right tabular-nums">
+                        </TableCell>
+                        <TableCell class="text-right whitespace-nowrap tabular">
                             <template v-if="product.sale_price_gross !== null">
                                 {{ product.sale_price_gross }}
                                 {{ product.price_currency }}
@@ -1073,91 +1103,116 @@ const removeProduct = (product: ProductItem): void => {
                                     / {{ product.unit }}
                                 </span>
                             </template>
-                        </td>
-                        <td class="p-3 text-right">
-                            <div class="flex justify-end gap-2">
+                        </TableCell>
+                        <TableCell class="text-right whitespace-nowrap">
+                            <div class="flex items-center justify-end gap-1">
                                 <Button
-                                    v-if="!product.archived"
-                                    variant="outline"
-                                    size="sm"
-                                    as-child
-                                >
-                                    <Link :href="variantsIndex.url(product.id)">
-                                        {{
-                                            t('catalog::products.variants.open')
-                                        }}
-                                        ({{ product.variants_count }})
-                                    </Link>
-                                </Button>
-                                <Button
-                                    v-if="!product.archived"
-                                    variant="outline"
-                                    size="sm"
-                                    as-child
-                                >
-                                    <Link
-                                        :href="
-                                            labelsIndex.url({
-                                                query: { 'ids[]': product.id },
-                                            })
-                                        "
-                                    >
-                                        {{ t('catalog::products.labels.open') }}
-                                    </Link>
-                                </Button>
-                                <Button
-                                    v-if="canManage && product.archived"
+                                    v-if="canManage && !product.archived"
                                     type="button"
                                     variant="outline"
                                     size="sm"
-                                    @click="restoreArchivedProduct(product)"
+                                    class="max-sm:hidden"
+                                    @click="startEdit(product)"
                                 >
-                                    {{ t('catalog::products.restore') }}
+                                    {{ t('catalog::products.form.edit') }}
                                 </Button>
-                                <template v-else-if="canManage">
-                                    <Button
-                                        v-if="!product.barcode"
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        @click="generateProductBarcode(product)"
+                                <RowActions
+                                    v-if="!product.archived || canManage"
+                                    :label="
+                                        t('ui.table.row_actions') +
+                                        ': ' +
+                                        product.name
+                                    "
+                                >
+                                    <DropdownMenuItem
+                                        v-if="canManage && !product.archived"
+                                        class="sm:hidden"
+                                        @select="startEdit(product)"
+                                    >
+                                        {{ t('catalog::products.form.edit') }}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        v-if="!product.archived"
+                                        as-child
+                                    >
+                                        <Link
+                                            :href="
+                                                variantsIndex.url(product.id)
+                                            "
+                                        >
+                                            {{
+                                                t(
+                                                    'catalog::products.variants.open',
+                                                )
+                                            }}
+                                            ({{ product.variants_count }})
+                                        </Link>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        v-if="!product.archived"
+                                        as-child
+                                    >
+                                        <Link
+                                            :href="
+                                                labelsIndex.url({
+                                                    query: {
+                                                        'ids[]': product.id,
+                                                    },
+                                                })
+                                            "
+                                        >
+                                            {{
+                                                t(
+                                                    'catalog::products.labels.open',
+                                                )
+                                            }}
+                                        </Link>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        v-if="
+                                            canManage &&
+                                            !product.archived &&
+                                            !product.barcode
+                                        "
+                                        @select="
+                                            generateProductBarcode(product)
+                                        "
                                     >
                                         {{
                                             t(
                                                 'catalog::products.barcode_generation.generate',
                                             )
                                         }}
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        @click="startEdit(product)"
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        v-if="canManage && product.archived"
+                                        @select="
+                                            restoreArchivedProduct(product)
+                                        "
                                     >
-                                        {{ t('catalog::products.form.edit') }}
-                                    </Button>
-                                    <Button
-                                        type="button"
+                                        {{ t('catalog::products.restore') }}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        v-if="canManage && !product.archived"
                                         variant="destructive"
-                                        size="sm"
-                                        @click="removeProduct(product)"
+                                        @select="removeProduct(product)"
                                     >
                                         {{ t('catalog::products.archive') }}
-                                    </Button>
-                                </template>
+                                    </DropdownMenuItem>
+                                </RowActions>
                             </div>
-                        </td>
-                    </tr>
-                    <tr v-if="products.length === 0">
-                        <td
+                        </TableCell>
+                    </TableRow>
+                    <TableRow v-if="products.length === 0">
+                        <TableCell
                             colspan="6"
                             class="p-6 text-center text-muted-foreground"
                         >
                             {{ t('catalog::products.empty') }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </div>
 
         <div
