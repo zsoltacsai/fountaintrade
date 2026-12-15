@@ -129,6 +129,8 @@ final class TenantInvitationTest extends TestCase
             'name' => 'New Manager',
             'password' => 'StrongPass123!',
             'password_confirmation' => 'StrongPass123!',
+            'terms_accepted' => true,
+            'privacy_accepted' => true,
         ])->assertRedirect(route('dashboard'));
 
         $newUser = User::query()->where('email', 'newbie@example.test')->firstOrFail();
@@ -198,7 +200,7 @@ final class TenantInvitationTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($accountant)
-            ->post(route('invitations.accept', ['token' => $rawToken]))
+            ->post(route('invitations.accept', ['token' => $rawToken]), ['terms_accepted' => true, 'privacy_accepted' => true])
             ->assertRedirect(route('dashboard'));
 
         $this->assertSame(
@@ -366,6 +368,8 @@ final class TenantInvitationTest extends TestCase
             'name' => 'Deputy',
             'password' => 'StrongPass123!',
             'password_confirmation' => 'StrongPass123!',
+            'terms_accepted' => true,
+            'privacy_accepted' => true,
         ])->assertStatus(410)->assertJsonPath('message', __('core::invitations.errors.inviter_no_longer_allowed'));
 
         $this->assertFalse(User::query()->where('email', 'deputy@example.test')->exists());
@@ -392,7 +396,7 @@ final class TenantInvitationTest extends TestCase
         $context->clear();
 
         $this->actingAs($invitee)
-            ->postJson(route('invitations.accept', ['token' => $rawToken]))
+            ->postJson(route('invitations.accept', ['token' => $rawToken]), ['terms_accepted' => true, 'privacy_accepted' => true])
             ->assertStatus(410);
 
         $this->assertFalse(TenantUser::query()->where('tenant_id', $tenant->id)->where('user_id', $invitee->id)->exists());

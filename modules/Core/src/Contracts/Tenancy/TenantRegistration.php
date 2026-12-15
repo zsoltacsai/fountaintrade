@@ -19,5 +19,5 @@ interface TenantRegistration
     /**
      * @return array<string, mixed>
      */
-    public function viewData(): array;
+    public function viewData(?string $referralCode = null): array;
 }

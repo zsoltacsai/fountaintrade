@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { Head, useForm, useHttp } from '@inertiajs/vue3';
-import { Building2, Search } from '@lucide/vue';
+import { Building2, Gift, Layers, Search } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -36,6 +36,16 @@ type CountryOption = {
     address_format: Record<string, unknown>;
 };
 
+type PlanOption = {
+    slug: string;
+    name_hu: string;
+    name_en: string;
+    description_hu: string;
+    description_en: string;
+    limits: Record<string, number | null>;
+    modules: string[];
+};
+
 type TaxpayerPayload = {
     tax_number: string;
     legal_name: string;
@@ -64,6 +74,11 @@ const props = defineProps<{
     companyTypes: string[];
     vatStatuses: string[];
     paymentMethods: string[];
+    plans: PlanOption[];
+    referral: {
+        active: boolean;
+        code: string | null;
+    };
     legalVersions: {
         terms: string;
         privacy: string;
@@ -94,6 +109,8 @@ const initialCountry = computed((): CountryOption | undefined =>
 );
 
 const form = useForm({
+    plan: '',
+    referral_code: props.referral.code ?? '',
     country_code: defaultCountryCode.value,
     company_type: props.companyTypes[1] ?? props.companyTypes[0] ?? 'company',
     legal_name: '',
@@ -330,6 +347,24 @@ const lookupTaxpayer = async (): Promise<void> => {
     }
 };
 
+const planName = (plan: PlanOption): string =>
+    locale.value === 'hu' ? plan.name_hu : plan.name_en;
+
+const planDescription = (plan: PlanOption): string =>
+    locale.value === 'hu' ? plan.description_hu : plan.description_en;
+
+const planLimitLabels = (plan: PlanOption): string[] =>
+    (['users', 'locations', 'products'] as const)
+        .filter((key) => key in plan.limits)
+        .map((key) =>
+            t(`core::registration.plan.limit_${key}`, {
+                count:
+                    plan.limits[key] === null
+                        ? t('core::registration.plan.unlimited')
+                        : String(plan.limits[key]),
+            }),
+        );
+
 const submit = (): void => {
     form.post(store.url(), {
         onFinish: () => {
@@ -344,6 +379,74 @@ const submit = (): void => {
         <Head :title="t('auth.register.head')" />
 
         <form class="flex flex-col gap-6" @submit.prevent="submit">
+            <Alert v-if="props.referral.active" data-test="referral-activated">
+                <Gift />
+                <AlertTitle>{{
+                    t('core::registration.referral.activated')
+                }}</AlertTitle>
+                <AlertDescription>{{
+                    t('core::registration.referral.description')
+                }}</AlertDescription>
+            </Alert>
+
+            <Card data-test="register-plan-card">
+                <CardHeader>
+                    <CardTitle class="flex items-center gap-2 text-base">
+                        <Layers class="size-4 text-muted-foreground" />
+                        {{ t('core::registration.sections.plan') }}
+                    </CardTitle>
+                    <CardDescription>
+                        {{ t('core::registration.sections.plan_description') }}
+                    </CardDescription>
+                </CardHeader>
+                <CardContent class="grid gap-4">
+                    <p
+                        v-if="props.plans.length === 0"
+                        class="text-sm text-muted-foreground"
+                    >
+                        {{ t('core::registration.plan.empty') }}
+                    </p>
+                    <div
+                        v-else
+                        class="grid gap-3 sm:grid-cols-3"
+                        role="radiogroup"
+                    >
+                        <label
+                            v-for="plan in props.plans"
+                            :key="plan.slug"
+                            class="flex cursor-pointer flex-col gap-2 rounded-lg border p-4 text-sm has-[:checked]:border-primary has-[:checked]:ring-2 has-[:checked]:ring-primary/30"
+                            :data-test="`register-plan-${plan.slug}`"
+                        >
+                            <span class="flex items-center gap-2 font-medium">
+                                <input
+                                    v-model="form.plan"
+                                    type="radio"
+                                    name="plan"
+                                    :value="plan.slug"
+                                    required
+                                />
+                                {{ planName(plan) }}
+                            </span>
+                            <span class="text-muted-foreground">{{
+                                planDescription(plan)
+                            }}</span>
+                            <ul class="grid gap-0.5 text-xs">
+                                <li
+                                    v-for="label in planLimitLabels(plan)"
+                                    :key="label"
+                                >
+                                    {{ label }}
+                                </li>
+                            </ul>
+                        </label>
+                    </div>
+                    <InputError :message="form.errors.plan" />
+                    <p class="text-xs text-muted-foreground">
+                        {{ t('core::registration.plan.note') }}
+                    </p>
+                </CardContent>
+            </Card>
+
             <Card>
                 <CardHeader>
                     <CardTitle class="flex items-center gap-2 text-base">

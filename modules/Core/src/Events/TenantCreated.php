@@ -13,6 +13,8 @@ final readonly class TenantCreated
         public int $userId,
         public string $countryCode,
         public CarbonImmutable $occurredAt,
+        public ?string $planSlug = null,
+        public ?string $referralCode = null,
     ) {}
 
     /**

@@ -169,6 +169,7 @@ return [
         'code' => 'code',
         'recovery_code' => 'recovery code',
         'country_code' => 'country',
+        'plan' => 'plan',
         'company_type' => 'business type',
         'legal_name' => 'legal company name',
         'short_name' => 'short name',

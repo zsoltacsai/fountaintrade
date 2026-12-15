@@ -101,7 +101,7 @@ final class MemberLimitTest extends TestCase
         $entitlements->assignPlanForTenant($tenant->id, PlanSlug::Starter);
 
         try {
-            $this->app->make(TenantInvitationService::class)->accept('late-token', null, 'Late User', 'a-long-password-123');
+            $this->app->make(TenantInvitationService::class)->accept('late-token', null, 'Late User', 'a-long-password-123', legalAccepted: true);
             $this->fail('The invitation must not be accepted above the user limit.');
         } catch (InvitationException $exception) {
             $this->assertSame(409, $exception->statusCode());
@@ -142,7 +142,7 @@ final class MemberLimitTest extends TestCase
         ]));
         $statements = [];
 
-        $this->app->make(TenantInvitationService::class)->accept('accept-token', null, 'Accepted User', 'a-long-password-123');
+        $this->app->make(TenantInvitationService::class)->accept('accept-token', null, 'Accepted User', 'a-long-password-123', legalAccepted: true);
 
         $lock = $this->firstIndex($statements, static fn (string $sql): bool => str_contains($sql, 'from `tenants`') && str_contains($sql, 'for update'));
         $invitationLock = $this->firstIndex($statements, static fn (string $sql): bool => str_contains($sql, 'from `core_tenant_invitations`') && str_contains($sql, 'for update'));

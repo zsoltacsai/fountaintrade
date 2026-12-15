@@ -34,6 +34,8 @@ class RegistrationTest extends TestCase
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('auth/Register')
                 ->has('countries', 29)
+                ->has('plans', 3)
+                ->where('referral.active', false)
                 ->has('legalVersions.terms')
                 ->has('legalVersions.privacy'));
     }
@@ -43,6 +45,7 @@ class RegistrationTest extends TestCase
         Notification::fake();
 
         $response = $this->post(route('register.store'), [
+            'plan' => 'business',
             'country_code' => 'HU',
             'company_type' => 'company',
             'legal_name' => 'Test Kft.',

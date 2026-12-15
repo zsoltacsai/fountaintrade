@@ -43,6 +43,9 @@ return [
         'password' => 'Password',
         'confirm_password' => 'Confirm password',
         'register' => 'Create account and join',
+        'plan_note' => 'You join :tenant under its existing plan. You do not choose a plan or create a workspace of your own.',
+        'terms_accepted' => 'I accept the Terms of Service (version :version)',
+        'privacy_accepted' => 'I acknowledge the Privacy Policy (version :version)',
     ],
     'mail' => [
         'subject' => 'You have been invited to join :tenant',

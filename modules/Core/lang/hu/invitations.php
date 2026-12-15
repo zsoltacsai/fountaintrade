@@ -43,6 +43,9 @@ return [
         'password' => 'Jelszó',
         'confirm_password' => 'Jelszó megerősítése',
         'register' => 'Fiók létrehozása és csatlakozás',
+        'plan_note' => 'A(z) :tenant meglévő csomagja alatt csatlakozol. Nem kell csomagot választanod, és saját munkaterület sem jön létre.',
+        'terms_accepted' => 'Elfogadom az Általános Szerződési Feltételeket (:version verzió)',
+        'privacy_accepted' => 'Tudomásul veszem az Adatkezelési tájékoztatót (:version verzió)',
     ],
     'mail' => [
         'subject' => 'Meghívást kaptál a(z) :tenant munkaterületre',

@@ -10,6 +10,7 @@ use FountainTrade\Core\Contracts\Features\FeatureScope;
 use FountainTrade\Core\Contracts\Features\ManagesFeatureFlags;
 use FountainTrade\Core\Features\FeatureCatalog;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -30,7 +31,7 @@ abstract class TestCase extends BaseTestCase
      */
     protected function setUpTraits()
     {
-        if (! RefreshDatabaseState::$migrated && in_array(RefreshDatabase::class, class_uses_recursive(static::class), true)) {
+        if (! RefreshDatabaseState::$migrated && array_intersect([RefreshDatabase::class, DatabaseTruncation::class], class_uses_recursive(static::class)) !== []) {
             $this->migrateToTheFinalSchema();
         }
 

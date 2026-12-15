@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 return [
+    'verification' => [
+        'deadline' => 'This link is valid for :hours hours. An account whose email address is not verified by then is deleted together with its workspace.',
+    ],
     'sections' => [
         'country' => 'Country and defaults',
         'country_description' => 'Choose the country of your business first. Currency, timezone, tax ID format and available fields adapt automatically.',
@@ -12,6 +15,20 @@ return [
         'bank' => 'Bank and payment defaults',
         'account' => 'Owner account and contact',
         'legal' => 'Terms and consents',
+        'plan' => 'Plan',
+        'plan_description' => 'Choose the plan your new workspace starts with. You can change it later.',
+    ],
+    'plan' => [
+        'limit_users' => 'Users: :count',
+        'limit_locations' => 'Locations: :count',
+        'limit_products' => 'Products: :count',
+        'unlimited' => 'unlimited',
+        'note' => 'Registration does not ask for payment. We will tell you about payment and the trial after you register.',
+        'empty' => 'No plan can be selected right now. Please try again later.',
+    ],
+    'referral' => [
+        'activated' => 'Referral code activated',
+        'description' => 'We check the referral code after you register. The reward is only given after the first successful live payment, not during the trial; an invalid code does not block your registration.',
     ],
     'fields' => [
         'country_code' => 'Country',

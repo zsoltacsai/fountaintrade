@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
 import InputError from '@/components/InputError.vue';
+import LegalConsentFields from '@/components/LegalConsentFields.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
@@ -19,7 +20,12 @@ const props = defineProps<{
     expiresAt: string;
     userExists: boolean;
     isAuthenticated: boolean;
+    legalRequired: boolean;
     passwordRules: string;
+    legalVersions: {
+        terms: string;
+        privacy: string;
+    };
 }>();
 
 defineOptions({
@@ -31,11 +37,16 @@ defineOptions({
 
 const { t } = useI18n();
 
-const acceptForm = useForm({});
+const acceptForm = useForm({
+    terms_accepted: false,
+    privacy_accepted: false,
+});
 const registerForm = useForm({
     name: '',
     password: '',
     password_confirmation: '',
+    terms_accepted: false,
+    privacy_accepted: false,
 });
 
 const submitAccept = (): void => {
@@ -88,6 +99,14 @@ const submitRegister = (): void => {
             class="flex flex-col gap-4"
             @submit.prevent="submitAccept"
         >
+            <LegalConsentFields
+                v-if="legalRequired"
+                v-model:terms="acceptForm.terms_accepted"
+                v-model:privacy="acceptForm.privacy_accepted"
+                :versions="legalVersions"
+                :terms-error="acceptForm.errors.terms_accepted"
+                :privacy-error="acceptForm.errors.privacy_accepted"
+            />
             <Button
                 type="submit"
                 class="w-full"
@@ -103,6 +122,17 @@ const submitRegister = (): void => {
             class="flex flex-col gap-6"
             @submit.prevent="submitRegister"
         >
+            <p
+                class="text-sm text-muted-foreground"
+                data-test="invitation-plan-note"
+            >
+                {{
+                    t('core::invitations.accept.plan_note', {
+                        tenant: tenantName,
+                    })
+                }}
+            </p>
+
             <div class="grid gap-4">
                 <div class="grid gap-2">
                     <Label for="name">{{
@@ -154,6 +184,14 @@ const submitRegister = (): void => {
                         :message="registerForm.errors.password_confirmation"
                     />
                 </div>
+
+                <LegalConsentFields
+                    v-model:terms="registerForm.terms_accepted"
+                    v-model:privacy="registerForm.privacy_accepted"
+                    :versions="legalVersions"
+                    :terms-error="registerForm.errors.terms_accepted"
+                    :privacy-error="registerForm.errors.privacy_accepted"
+                />
 
                 <Button
                     type="submit"

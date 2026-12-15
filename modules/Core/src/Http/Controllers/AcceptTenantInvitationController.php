@@ -52,6 +52,7 @@ final readonly class AcceptTenantInvitationController
             'expiresAt' => $invitation->expires_at->toIso8601String(),
             'userExists' => $userExists,
             'isAuthenticated' => $authenticatedUser instanceof User,
+            'legalRequired' => ! $authenticatedUser instanceof User || $this->invitations->requiresLegalAcceptance($authenticatedUser),
         ];
 
         if ($request->wantsJson() && ! $request->inertia()) {
@@ -62,6 +63,10 @@ final readonly class AcceptTenantInvitationController
             ...$payload,
             'token' => $token,
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            'legalVersions' => [
+                'terms' => $this->legalVersion('terms_version'),
+                'privacy' => $this->legalVersion('privacy_version'),
+            ],
         ]);
     }
 
@@ -77,7 +82,11 @@ final readonly class AcceptTenantInvitationController
 
         if ($authenticatedUser instanceof User) {
             try {
-                $this->invitations->accept($token, authenticatedUser: $authenticatedUser);
+                $this->invitations->accept(
+                    $token,
+                    authenticatedUser: $authenticatedUser,
+                    legalAccepted: $request->boolean('terms_accepted') && $request->boolean('privacy_accepted'),
+                );
             } catch (InvitationException $exception) {
                 abort($exception->statusCode(), __($exception->translationKey()));
             }
@@ -105,6 +114,8 @@ final readonly class AcceptTenantInvitationController
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string', Password::default(), 'confirmed'],
+            'terms_accepted' => ['required', 'accepted'],
+            'privacy_accepted' => ['required', 'accepted'],
         ]);
 
         try {
@@ -112,6 +123,7 @@ final readonly class AcceptTenantInvitationController
                 token: $token,
                 name: $validated['name'],
                 password: $validated['password'],
+                legalAccepted: true,
             );
         } catch (InvitationException $exception) {
             abort($exception->statusCode(), __($exception->translationKey()));
@@ -121,6 +133,13 @@ final readonly class AcceptTenantInvitationController
         $request->session()->regenerate();
 
         return $this->acceptedResponse($request);
+    }
+
+    private function legalVersion(string $key): string
+    {
+        $value = config('core_tenancy.legal.'.$key, '2026-11');
+
+        return is_string($value) && $value !== '' ? $value : '2026-11';
     }
 
     private function acceptedResponse(Request $request): RedirectResponse|JsonResponse

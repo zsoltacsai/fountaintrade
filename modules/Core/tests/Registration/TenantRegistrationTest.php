@@ -156,6 +156,7 @@ final class TenantRegistrationTest extends TestCase
         Notification::fake();
 
         $response = $this->post(route('register.store'), [
+            'plan' => 'starter',
             'country_code' => 'DE',
             'company_type' => 'sole_proprietor',
             'legal_name' => 'Mueller Handel e.K.',
@@ -358,6 +359,7 @@ final class TenantRegistrationTest extends TestCase
     private function hungarianPayload(array $overrides = []): array
     {
         return array_replace([
+            'plan' => 'business',
             'country_code' => 'HU',
             'company_type' => 'company',
             'legal_name' => 'Minta Kereskedelmi Kft.',

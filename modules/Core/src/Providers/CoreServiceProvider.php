@@ -13,6 +13,7 @@ use FountainTrade\Core\Authorization\TenantPermissionResolver;
 use FountainTrade\Core\Authorization\TwoFactorRequirementResolver;
 use FountainTrade\Core\Calendar\HungarianNameDays;
 use FountainTrade\Core\Console\Commands\AnonymizeExpiredRecords;
+use FountainTrade\Core\Console\Commands\BackfillTenantPlans;
 use FountainTrade\Core\Console\Commands\CheckTranslations;
 use FountainTrade\Core\Console\Commands\DisableFeatureFlag;
 use FountainTrade\Core\Console\Commands\EnableFeatureFlag;
@@ -24,6 +25,7 @@ use FountainTrade\Core\Console\Commands\PruneInvitations;
 use FountainTrade\Core\Console\Commands\PruneNotifications;
 use FountainTrade\Core\Console\Commands\PrunePermissions;
 use FountainTrade\Core\Console\Commands\PruneTenantExports;
+use FountainTrade\Core\Console\Commands\PruneUnverifiedRegistrations;
 use FountainTrade\Core\Console\Commands\PurgeDeletedTenants;
 use FountainTrade\Core\Console\Commands\PurgeFeatureFlags;
 use FountainTrade\Core\Console\Commands\RemindPrivacyDeadlines;
@@ -119,6 +121,7 @@ use FountainTrade\Core\Legal\DatabaseDpaAcceptances;
 use FountainTrade\Core\Legal\MarkdownLegalDocuments;
 use FountainTrade\Core\Legal\TenantDataProcessingAgreement;
 use FountainTrade\Core\Legal\TenantPrivacyTemplateDocuments;
+use FountainTrade\Core\Listeners\ClearRegistrationExpiry;
 use FountainTrade\Core\Listeners\LogFeatureFlagChange;
 use FountainTrade\Core\Listeners\RecordAuditEvent;
 use FountainTrade\Core\Listeners\RecordAuthenticationEvent;
@@ -150,6 +153,7 @@ use FountainTrade\Core\Privacy\PrivacyDeadlineReminders;
 use FountainTrade\Core\Privacy\TaggedExpiredRecordRetention;
 use FountainTrade\Core\Privacy\TaggedPersonalDataSubjectRights;
 use FountainTrade\Core\Privacy\TaggedRetentionPolicy;
+use FountainTrade\Core\Registration\EmailVerificationDeadline;
 use FountainTrade\Core\Registration\NavTaxpayerLookup;
 use FountainTrade\Core\Registration\TenantRegistrationService;
 use FountainTrade\Core\Tenancy\CurrentTenantContext;
@@ -167,6 +171,7 @@ use FountainTrade\Core\Vat\VatCalculatorService;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Cache\CacheManager;
 use Illuminate\Console\Scheduling\CallbackEvent;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
@@ -281,6 +286,7 @@ final class CoreServiceProvider extends ServiceProvider
     {
         $config = $this->app->make(ConfigRepository::class);
         $this->registerDeployStep($config, 'deploy.expand_commands', SeedPlans::NAME);
+        $this->registerDeployStep($config, 'deploy.expand_commands', BackfillTenantPlans::NAME);
 
         $this->app->scoped(EntitlementCache::class, function (): EntitlementCache {
             $store = config('entitlements.cache_store');
@@ -408,6 +414,7 @@ final class CoreServiceProvider extends ServiceProvider
         ], RecordAuthenticationEvent::class);
 
         Event::listen(TenantCreated::class, SendTenantWelcomeNotification::class);
+        Event::listen(Verified::class, ClearRegistrationExpiry::class);
 
         $this->app->make(Router::class)->aliasMiddleware(EnsureFeatureIsActive::ALIAS, EnsureFeatureIsActive::class);
         $this->app->make(Router::class)->aliasMiddleware(EnsureEntitled::ALIAS, EnsureEntitled::class);
@@ -418,6 +425,7 @@ final class CoreServiceProvider extends ServiceProvider
             return $this->when(static fn (): bool => app(FeatureFlags::class)->active($flag, FeatureContext::platform()));
         });
 
+        $this->app->make(EmailVerificationDeadline::class)->register();
         $this->registerTenantSelection();
         $this->registerScheduleTenantMacro();
         $this->registerQueueTenantPropagation();
@@ -434,12 +442,14 @@ final class CoreServiceProvider extends ServiceProvider
                 DisableFeatureFlag::class,
                 PurgeFeatureFlags::class,
                 SeedPlans::class,
+                BackfillTenantPlans::class,
                 SeedReferenceData::class,
                 CheckTranslations::class,
                 PruneAuditLogs::class,
                 PruneConsentLogs::class,
                 PruneNotifications::class,
                 PruneInvitations::class,
+                PruneUnverifiedRegistrations::class,
                 PruneTenantExports::class,
                 PurgeDeletedTenants::class,
                 FinalizeDeletedTenants::class,
