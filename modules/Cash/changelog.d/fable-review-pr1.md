@@ -1,0 +1,5 @@
+- A modul kulcsa `cash-management` (egyezik a csomagokkal), a jogosultságok `cash-management.view` és `cash-management.manage`; új `cash-management.sessions` feature flag (alapból kikapcsolva). Az útvonalak és a `CashBook` belépési pontjai flaget, csomag-jogosultságot és jogosultságot is ellenőriznek (`Support\CashGate`).
+- A napi összesítő ablak-alapú: ablak eleji egyenleg (nyitó + az ablak előtti mozgások), ablak végi várt összeg, megszámolt összeg és eltérés csak a záró ablakban; a több napon átnyúló kassza már nem torzít.
+- `CashBook::recordSale` és `recordMovement` új, opcionális `occurredAt` paramétert kap (az eladás ideje, a kassza nyitására és az aktuális időre szorítva); a `recordSale` ugyanarra a hivatkozásra idempotens, és nyitott kassza nélkül (aktív pénztárnál) `CashOperationRejected`-et dob. A `RecordCashSale` a hibát naplózza és `cash.sale_movement.missed` auditsorral rögzíti.
+- Kihagyott eladás kézi pótlása: `sale` típusú mozgás hivatkozással (egyszer rögzíthető).
+- `CashDataPurger` (mozgás, kassza, pénztár sorrend) és `CashTenantData` (export és törlési kérés): a bérlő végleges törlése már nem bukik FK-hibával.
