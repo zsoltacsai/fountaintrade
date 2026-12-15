@@ -36,6 +36,12 @@ interface StockTakes
      * @throws InvalidStockTake
      * @throws MissingTenantContext
      */
+    public function removeLine(int|string $stockTakeId, int|string $productId): StockTakeData;
+
+    /**
+     * @throws InvalidStockTake
+     * @throws MissingTenantContext
+     */
     public function cancel(int|string $stockTakeId, ?int $actorId = null): StockTakeData;
 
     /**

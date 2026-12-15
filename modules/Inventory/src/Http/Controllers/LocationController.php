@@ -54,20 +54,18 @@ final readonly class LocationController
         /** @var array{code: string, name: string, address_line1?: string|null, address_line2?: string|null, city?: string|null, postal_code?: string|null, active?: bool} $validated */
         $validated = $request->validated();
 
-        if ($validated['active'] ?? true) {
-            $quota->assertRoomForOne();
-        }
+        $create = static fn (): Location => Location::query()->create([
+            'code' => $validated['code'],
+            'name' => $validated['name'],
+            'address_line1' => $validated['address_line1'] ?? null,
+            'address_line2' => $validated['address_line2'] ?? null,
+            'city' => $validated['city'] ?? null,
+            'postal_code' => $validated['postal_code'] ?? null,
+            'active' => $validated['active'] ?? true,
+        ]);
 
         try {
-            $location = Location::query()->create([
-                'code' => $validated['code'],
-                'name' => $validated['name'],
-                'address_line1' => $validated['address_line1'] ?? null,
-                'address_line2' => $validated['address_line2'] ?? null,
-                'city' => $validated['city'] ?? null,
-                'postal_code' => $validated['postal_code'] ?? null,
-                'active' => $validated['active'] ?? true,
-            ]);
+            $location = ($validated['active'] ?? true) ? $quota->guard($create) : $create();
         } catch (QueryException $exception) {
             self::assertLocationCodeIsFree($exception);
         }
@@ -107,16 +105,14 @@ final readonly class LocationController
             'postal_code' => $validated['postal_code'] ?? null,
         ]);
 
-        if (array_key_exists('active', $validated)) {
-            if ($validated['active']) {
-                $quota->assertRoomToActivate($location);
-            }
+        $activating = ($validated['active'] ?? false) && ! $location->active;
 
+        if (array_key_exists('active', $validated)) {
             $location->active = $validated['active'];
         }
 
         try {
-            $location->save();
+            $activating ? $quota->guard(static fn (): bool => $location->save(), 'active') : $location->save();
         } catch (QueryException $exception) {
             self::assertLocationCodeIsFree($exception);
         }

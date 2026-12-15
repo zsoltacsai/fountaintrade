@@ -12,6 +12,7 @@ use FountainTrade\Inventory\Contracts\StockMovementReason;
 use FountainTrade\Inventory\Contracts\StockTakes;
 use FountainTrade\Inventory\Tests\Concerns\InteractsWithInventoryTenants;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -137,6 +138,71 @@ final class StockTakeTest extends TestCase
 
         $this->assertDatabaseHas('inventory_stock_levels', ['location_id' => $location->id, 'product_id' => $coffee, 'quantity' => '10.000']);
         $this->assertSame('open', $takes->find($take->id)?->status->value);
+    }
+
+    public function test_completing_a_stocktake_with_an_unavailable_product_is_a_validation_error_and_the_line_can_be_removed(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $location = $this->createLocation($tenantId);
+        [$coffee] = $this->createProduct($tenantId, 'COF-1');
+        [$tea] = $this->createProduct($tenantId, 'TEA-1');
+        $this->createStockLevel($tenantId, $location->id, $coffee, '10.000');
+        $this->createStockLevel($tenantId, $location->id, $tea, '4.000');
+        $this->actAsTenant($tenantId);
+        $id = $this->actingAs($manager)->postJson(route('inventory.stock-takes.store'), ['location_id' => $location->id])->json('stock_take.id');
+        $count = route('inventory.stock-takes.count', ['stockTake' => $id]);
+        $this->actingAs($manager)->postJson($count, ['product_sku' => 'COF-1', 'counted_quantity' => '12'])->assertOk();
+        $this->actingAs($manager)->postJson($count, ['product_sku' => 'TEA-1', 'counted_quantity' => '3'])->assertOk();
+
+        DB::table('catalog_products')->where('id', $coffee)->update(['deleted_at' => now()]);
+
+        $response = $this->actingAs($manager)->postJson(route('inventory.stock-takes.complete', ['stockTake' => $id]))
+            ->assertUnprocessable()->assertJsonValidationErrors('stock_take');
+        $this->assertStringContainsString('COF-1', (string) $response->json('errors.stock_take.0'));
+        $this->assertSame('open', $this->app->make(StockTakes::class)->find($id)?->status->value);
+        $this->assertDatabaseHas('inventory_stock_levels', ['product_id' => $tea, 'quantity' => '4.000']);
+
+        $this->actingAs($manager)->deleteJson(route('inventory.stock-takes.lines.destroy', ['stockTake' => $id, 'product' => $coffee]))->assertOk()->assertJsonPath('line_count', 1);
+        $this->actingAs($manager)->deleteJson(route('inventory.stock-takes.lines.destroy', ['stockTake' => $id, 'product' => $coffee]))->assertNotFound();
+        $this->actingAs($manager)->postJson(route('inventory.stock-takes.complete', ['stockTake' => $id]))->assertOk();
+        $this->assertDatabaseHas('inventory_stock_levels', ['product_id' => $tea, 'quantity' => '3.000']);
+    }
+
+    public function test_an_archived_product_cannot_be_counted_above_its_stock_and_lines_of_closed_stocktakes_cannot_be_removed(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $location = $this->createLocation($tenantId);
+        [$coffee] = $this->createProduct($tenantId, 'COF-1');
+        $this->createStockLevel($tenantId, $location->id, $coffee, '10.000');
+        $this->actAsTenant($tenantId);
+        $id = $this->actingAs($manager)->postJson(route('inventory.stock-takes.store'), ['location_id' => $location->id])->json('stock_take.id');
+        $count = route('inventory.stock-takes.count', ['stockTake' => $id]);
+
+        DB::table('catalog_products')->where('id', $coffee)->update(['deleted_at' => now()]);
+
+        $this->actingAs($manager)->postJson($count, ['product_sku' => 'COF-1', 'counted_quantity' => '12'])->assertUnprocessable()->assertJsonValidationErrors('counted_quantity');
+        $this->actingAs($manager)->postJson($count, ['product_sku' => 'COF-1', 'counted_quantity' => '9'])->assertOk();
+        $this->actingAs($manager)->postJson(route('inventory.stock-takes.complete', ['stockTake' => $id]))->assertOk();
+        $this->assertDatabaseHas('inventory_stock_levels', ['product_id' => $coffee, 'quantity' => '9.000']);
+
+        $this->actingAs($manager)->deleteJson(route('inventory.stock-takes.lines.destroy', ['stockTake' => $id, 'product' => $coffee]))
+            ->assertUnprocessable()->assertJsonValidationErrors('stock_take');
+    }
+
+    public function test_a_cashier_cannot_remove_a_stocktake_line(): void
+    {
+        [$tenantId, $manager] = $this->tenantWithMember(SystemRole::Manager);
+        $location = $this->createLocation($tenantId);
+        [$coffee] = $this->createProduct($tenantId, 'COF-1');
+        $this->actAsTenant($tenantId);
+        $id = $this->actingAs($manager)->postJson(route('inventory.stock-takes.store'), ['location_id' => $location->id])->json('stock_take.id');
+        $this->actingAs($manager)->postJson(route('inventory.stock-takes.count', ['stockTake' => $id]), ['product_sku' => 'COF-1', 'counted_quantity' => '1'])->assertOk();
+        $cashier = User::factory()->create();
+        $this->joinInventoryTenant($tenantId, $cashier, SystemRole::Cashier);
+        $this->actAsTenant($tenantId);
+        $this->app->forgetScopedInstances();
+
+        $this->actingAs($cashier)->deleteJson(route('inventory.stock-takes.lines.destroy', ['stockTake' => $id, 'product' => $coffee]))->assertForbidden();
     }
 
     public function test_stocktakes_are_tenant_isolated_and_a_cashier_is_forbidden(): void

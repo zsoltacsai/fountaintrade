@@ -44,6 +44,9 @@ Route::middleware(['web', 'auth', 'verified', 'tenant'])
         Route::post('stock-takes/{stockTake}/complete', [StockTakeController::class, 'complete'])
             ->whereNumber('stockTake')
             ->name('stock-takes.complete');
+        Route::delete('stock-takes/{stockTake}/lines/{product}', [StockTakeController::class, 'removeLine'])
+            ->whereNumber(['stockTake', 'product'])
+            ->name('stock-takes.lines.destroy');
         Route::post('stock-takes/{stockTake}/cancel', [StockTakeController::class, 'cancel'])
             ->whereNumber('stockTake')
             ->name('stock-takes.cancel');

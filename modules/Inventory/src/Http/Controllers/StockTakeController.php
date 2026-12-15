@@ -148,8 +148,10 @@ final readonly class StockTakeController
 
         try {
             $take = $this->stockTakes->count($stockTake, $product->id, (string) $validated['counted_quantity']);
-        } catch (InvalidStockTake) {
-            throw ValidationException::withMessages(['product_sku' => __('inventory::inventory.stock_takes.errors.not_open')]);
+        } catch (InvalidStockTake $rejected) {
+            throw ValidationException::withMessages($rejected->reason === InvalidStockTake::REASON_ARCHIVED_INCREASE
+                ? ['counted_quantity' => __('inventory::inventory.stock_takes.errors.archived_increase')]
+                : ['product_sku' => __('inventory::inventory.stock_takes.errors.not_open')]);
         } catch (InvalidStockMovement) {
             throw ValidationException::withMessages(['counted_quantity' => __('inventory::inventory.stock_takes.errors.invalid_count')]);
         } catch (ProductNotInCatalog) {
@@ -169,8 +171,10 @@ final readonly class StockTakeController
 
         try {
             $take = $this->stockTakes->complete($stockTake, self::actorId($request));
-        } catch (InvalidStockTake) {
-            throw ValidationException::withMessages(['stock_take' => __('inventory::inventory.stock_takes.errors.cannot_complete')]);
+        } catch (InvalidStockTake $rejected) {
+            throw ValidationException::withMessages(['stock_take' => $rejected->reason === InvalidStockTake::REASON_LINE_REJECTED
+                ? __('inventory::inventory.stock_takes.errors.line_rejected', ['product' => $this->productLabel($rejected->productId)])
+                : __('inventory::inventory.stock_takes.errors.cannot_complete')]);
         } catch (InsufficientStock|StockQuantityOverflow|InactiveLocation) {
             throw ValidationException::withMessages(['stock_take' => __('inventory::inventory.stock_takes.errors.conflict')]);
         }
@@ -180,6 +184,25 @@ final readonly class StockTakeController
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('inventory::inventory.stock_takes.completed')]);
+
+        return redirect()->route('inventory.stock-takes.show', ['stockTake' => $take->id]);
+    }
+
+    public function removeLine(Request $request, int $stockTake, int $product): RedirectResponse|JsonResponse
+    {
+        Gate::authorize('inventory.stock.manage');
+
+        try {
+            $take = $this->stockTakes->removeLine($stockTake, $product);
+        } catch (InvalidStockTake $rejected) {
+            abort_if($rejected->reason === InvalidStockTake::REASON_LINE_NOT_FOUND, 404);
+
+            throw ValidationException::withMessages(['stock_take' => __('inventory::inventory.stock_takes.errors.not_open')]);
+        }
+
+        if ($request->wantsJson() && ! $request->inertia()) {
+            return response()->json(['line_count' => count($take->lines)]);
+        }
 
         return redirect()->route('inventory.stock-takes.show', ['stockTake' => $take->id]);
     }
@@ -199,6 +222,17 @@ final readonly class StockTakeController
         }
 
         return redirect()->route('inventory.stock-takes.index');
+    }
+
+    private function productLabel(int|string|null $productId): string
+    {
+        if ($productId === null) {
+            return '-';
+        }
+
+        $product = $this->products->findMany([(int) $productId])[(int) $productId] ?? null;
+
+        return $product === null ? '#'.$productId : $product->sku.' ('.$product->name.')';
     }
 
     private static function actorId(Request $request): ?int

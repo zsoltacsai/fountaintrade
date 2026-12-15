@@ -14,6 +14,7 @@ import {
     count as countStockTake,
     index as stockTakesIndex,
 } from '@/routes/inventory/stock-takes';
+import { destroy as removeStockTakeLine } from '@/routes/inventory/stock-takes/lines';
 
 type StockTakeLine = {
     product_id: number;
@@ -82,6 +83,24 @@ const cancel = (): void => {
     }
 
     router.post(cancelStockTake.url(props.stock_take.id));
+};
+
+const removeLine = (line: StockTakeLine): void => {
+    if (
+        !window.confirm(
+            t('inventory::inventory.stock_takes.remove_line_confirm'),
+        )
+    ) {
+        return;
+    }
+
+    router.delete(
+        removeStockTakeLine.url({
+            stockTake: props.stock_take.id,
+            product: line.product_id,
+        }),
+        { preserveScroll: true },
+    );
 };
 
 const format = (value: string): string =>
@@ -181,6 +200,7 @@ const format = (value: string): string =>
                                 )
                             }}
                         </th>
+                        <th class="p-3"></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -213,10 +233,25 @@ const format = (value: string): string =>
                         >
                             {{ format(line.variance) }}
                         </td>
+                        <td class="p-3 text-right">
+                            <Button
+                                v-if="canManage && isOpen"
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                @click="removeLine(line)"
+                            >
+                                {{
+                                    t(
+                                        'inventory::inventory.stock_takes.remove_line',
+                                    )
+                                }}
+                            </Button>
+                        </td>
                     </tr>
                     <tr v-if="stock_take.lines.length === 0">
                         <td
-                            colspan="5"
+                            colspan="6"
                             class="p-6 text-center text-muted-foreground"
                         >
                             {{ t('inventory::inventory.stock_takes.no_lines') }}

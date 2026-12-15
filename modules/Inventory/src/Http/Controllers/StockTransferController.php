@@ -12,6 +12,7 @@ use FountainTrade\Inventory\Contracts\InsufficientStock;
 use FountainTrade\Inventory\Contracts\InvalidStockLot;
 use FountainTrade\Inventory\Contracts\InvalidStockMovement;
 use FountainTrade\Inventory\Contracts\InvalidStockTransfer;
+use FountainTrade\Inventory\Contracts\OperationKeyReused;
 use FountainTrade\Inventory\Contracts\ProductNotInCatalog;
 use FountainTrade\Inventory\Contracts\StockQuantityOverflow;
 use FountainTrade\Inventory\Contracts\StockTransferData;
@@ -21,6 +22,8 @@ use FountainTrade\Inventory\Contracts\StockTransferLineInput;
 use FountainTrade\Inventory\Contracts\StockTransfers;
 use FountainTrade\Inventory\Http\Requests\StoreStockTransferRequest;
 use FountainTrade\Inventory\Models\Location;
+use FountainTrade\Inventory\Services\IdempotentOperations;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,6 +37,7 @@ final readonly class StockTransferController
     public function __construct(
         private StockTransfers $transfers,
         private ProductCatalog $products,
+        private IdempotentOperations $operations,
     ) {}
 
     public function index(Request $request): InertiaResponse|JsonResponse
@@ -78,7 +82,7 @@ final readonly class StockTransferController
     {
         Gate::authorize('inventory.stock.manage');
 
-        /** @var array{from_location_id: int|string, to_location_id: int|string, note?: string|null, lines: list<array{product_sku: string, quantity: string}>} $validated */
+        /** @var array{from_location_id: int|string, to_location_id: int|string, note?: string|null, operation_key?: string|null, lines: list<array{product_sku: string, quantity: string}>} $validated */
         $validated = $request->validated();
         $lines = [];
 
@@ -93,13 +97,25 @@ final readonly class StockTransferController
         }
 
         try {
-            $transfer = $this->transfers->transfer(new StockTransferInput(
-                fromLocationId: (int) $validated['from_location_id'],
-                toLocationId: (int) $validated['to_location_id'],
-                lines: $lines,
-                note: $validated['note'] ?? null,
-                actorId: self::actorId($request),
-            ));
+            [$transfer, $replayed] = $this->operations->run(
+                'transfer',
+                $validated['operation_key'] ?? null,
+                ['from' => (int) $validated['from_location_id'], 'to' => (int) $validated['to_location_id'], 'note' => $validated['note'] ?? null, 'lines' => array_map(static fn (StockTransferLineInput $line): array => [$line->productId, $line->quantity], $lines)],
+                function () use ($validated, $lines, $request): array {
+                    $made = $this->transfers->transfer(new StockTransferInput(
+                        fromLocationId: (int) $validated['from_location_id'],
+                        toLocationId: (int) $validated['to_location_id'],
+                        lines: $lines,
+                        note: $validated['note'] ?? null,
+                        actorId: self::actorId($request),
+                    ));
+
+                    return [$made->id, $made];
+                },
+                fn (int $id): StockTransferData => $this->transfers->find($id) ?? throw new ModelNotFoundException,
+            );
+        } catch (OperationKeyReused) {
+            throw ValidationException::withMessages(['operation_key' => __('inventory::inventory.stock.errors.operation_key_reused')]);
         } catch (InvalidStockTransfer) {
             throw ValidationException::withMessages(['lines' => __('inventory::inventory.transfers.errors.invalid')]);
         } catch (ProductNotInCatalog) {
@@ -120,7 +136,7 @@ final readonly class StockTransferController
                 'from_location_id' => $transfer->fromLocationId,
                 'to_location_id' => $transfer->toLocationId,
                 'lines' => array_map(static fn (StockTransferLineData $line): array => ['product_id' => $line->productId, 'quantity' => $line->quantity], $transfer->lines),
-            ]], 201);
+            ]], $replayed ? 200 : 201);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('inventory::inventory.transfers.recorded', ['count' => count($transfer->lines)])]);

@@ -1,0 +1,6 @@
+- Javítás (Fable): a tételes bevételezés negatív szinten csak a bevételezés utáni pozitív szintig követ tételt, és a termék további kiadása nem blokkolódik.
+- Javítás (Fable): a leltár lezárása a nem könyvelhető sort 422-ben megnevezi (nem 500), a nyitott leltárból sor törölhető (`StockTakes::removeLine`), archivált termék nem számolható a készlete fölé.
+- Új (Fable): a kézi mozgás és az átvezetés `operation_key` mezővel idempotens (`inventory_operations` tábla, bővítő migráció); `OperationKeyReused`.
+- Javítás (Fable): a telephely-kvóta a Core `QuotaGate`-jén át, a bérlő sorának zárolásával fut.
+- Javítás (Fable): a `StockReferenceGuard` a küszöböt és a leltársort is hivatkozásnak számítja.
+- Új (Fable): `Privacy\InventoryTenantData` a bérlői személyesadat-exporthoz.

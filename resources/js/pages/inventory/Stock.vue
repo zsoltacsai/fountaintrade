@@ -114,6 +114,9 @@ const applyFilters = (pageNumber = 1): void => {
     );
 };
 
+const newOperationKey = (): string =>
+    `ui-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
 const movementForm = useForm({
     product_sku: '',
     reason: props.reasons[0]?.value ?? 'receipt',
@@ -121,6 +124,7 @@ const movementForm = useForm({
     note: '',
     lot_number: '',
     expires_on: '',
+    operation_key: newOperationKey(),
 });
 
 const changeLocation = (event: Event): void => {
@@ -152,6 +156,7 @@ const submitMovement = (): void => {
                 'lot_number',
                 'expires_on',
             );
+            movementForm.operation_key = newOperationKey();
         },
     });
 };
@@ -346,6 +351,7 @@ const quantityClass = (quantity: string): string =>
                         type="date"
                     />
                     <InputError :message="movementForm.errors.expires_on" />
+                    <InputError :message="movementForm.errors.operation_key" />
                 </div>
 
                 <div class="flex items-end justify-end sm:col-span-2">
